@@ -224,33 +224,6 @@ func loadOHLaoChannelCostsForBusiness(ctx context.Context, d *Deps, r ohlaoBilli
 			out[channelID] = fallback
 		}
 	}
-	manualCosts, err := loadOHLaoManualChannelCosts(ctx, d, r, channelIDs)
-	if err != nil {
-		return nil, err
-	}
-	for channelID, manual := range manualCosts {
-		if channels != nil && !allowedChannelIDs[channelID] {
-			continue
-		}
-		existing, ok := out[channelID]
-		if !ok {
-			out[channelID] = manual
-			continue
-		}
-		existing.Cost += manual.Cost
-		if existing.Source == "" {
-			existing.Source = manual.Source
-		} else if manual.Source != "" && !strings.Contains(existing.Source, manual.Source) {
-			existing.Source += "+" + manual.Source
-		}
-		if existing.CoverageStart == nil || (manual.CoverageStart != nil && manual.CoverageStart.Before(*existing.CoverageStart)) {
-			existing.CoverageStart = manual.CoverageStart
-		}
-		if existing.CoverageEnd == nil || (manual.CoverageEnd != nil && manual.CoverageEnd.After(*existing.CoverageEnd)) {
-			existing.CoverageEnd = manual.CoverageEnd
-		}
-		out[channelID] = existing
-	}
 	return out, nil
 }
 
@@ -269,51 +242,6 @@ func resolveOHLaoNonBeijingTodayCost(
 		return balanceResult, true
 	}
 	return ohlaoChannelCostResult{}, false
-}
-
-func loadOHLaoManualChannelCosts(ctx context.Context, d *Deps, r ohlaoBillingRange, channelIDs map[uint]bool) (map[uint]ohlaoChannelCostResult, error) {
-	out := map[uint]ohlaoChannelCostResult{}
-	if d == nil || d.DB == nil {
-		return out, nil
-	}
-	type row struct {
-		ChannelID uint
-		Cost      float64
-		FirstDate string
-		LastDate  string
-	}
-	query := d.DB.WithContext(ctx).
-		Table("ohlao_channel_manual_costs").
-		Select("channel_id, coalesce(sum(amount), 0) as cost, min(cost_date) as first_date, max(cost_date) as last_date").
-		Where("cost_date >= ? and cost_date <= ?", r.StartLabel, r.EndLabel).
-		Group("channel_id")
-	if len(channelIDs) > 0 {
-		ids := make([]uint, 0, len(channelIDs))
-		for id := range channelIDs {
-			ids = append(ids, id)
-		}
-		query = query.Where("channel_id in ?", ids)
-	}
-	var rows []row
-	if err := query.Scan(&rows).Error; err != nil {
-		return nil, err
-	}
-	loc := r.Start.Location()
-	for _, item := range rows {
-		if item.ChannelID == 0 || item.Cost <= 0 {
-			continue
-		}
-		coverageStart, _ := parseOHLaoBillingDate(item.FirstDate, loc)
-		coverageEnd, _ := parseOHLaoBillingDate(item.LastDate, loc)
-		coverageEnd = coverageEnd.AddDate(0, 0, 1)
-		out[item.ChannelID] = ohlaoChannelCostResult{
-			Cost:          item.Cost,
-			Source:        "manual_recharge",
-			CoverageStart: &coverageStart,
-			CoverageEnd:   &coverageEnd,
-		}
-	}
-	return out, nil
 }
 
 func loadOHLaoTodayBalanceCosts(ctx context.Context, d *Deps, r ohlaoBillingRange, channelIDs map[uint]bool) (map[uint]ohlaoChannelCostResult, error) {
@@ -977,8 +905,14 @@ func buildOHLaoRateMonitorItems(
 					if upstreamKey.GroupRatio > 0 {
 						ratio := upstreamKey.GroupRatio
 						margin := group.RateMultiplier - ratio
+						discountRate := effectiveChannelDiscountRate(channel.DiscountRate)
+						effectiveRatio := math.Round(ratio*discountRate*10000) / 10000
+						effectiveMargin := math.Round((group.RateMultiplier-effectiveRatio)*10000) / 10000
 						item.UpstreamRatio = &ratio
 						item.Margin = &margin
+						item.ChannelDiscountRate = discountRate
+						item.EffectiveUpstreamRatio = &effectiveRatio
+						item.EffectiveMargin = &effectiveMargin
 					} else {
 						item.MatchSource = "已匹配 key，但上游组倍率缺失"
 					}
@@ -1014,6 +948,13 @@ func accountKeyMatchesUpstreamKey(account ohlaoAccountKeyBaseline, keyBySecret m
 	return ok
 }
 
+func effectiveChannelDiscountRate(v float64) float64 {
+	if math.IsNaN(v) || math.IsInf(v, 0) || v <= 0 {
+		return 1
+	}
+	return v
+}
+
 func baseRateMonitorItem(channel storage.Channel, account ohlaoAccountKeyBaseline, group ohlaoSchedulerGroupRate, matchSource string) ohlaoRateMonitorItem {
 	return ohlaoRateMonitorItem{
 		ChannelID:             channel.ID,
@@ -1021,6 +962,7 @@ func baseRateMonitorItem(channel storage.Channel, account ohlaoAccountKeyBaselin
 		ChannelType:           string(channel.Type),
 		ChannelURL:            channel.SiteURL,
 		ChannelMonitorEnabled: channel.MonitorEnabled,
+		ChannelDiscountRate:   effectiveChannelDiscountRate(channel.DiscountRate),
 		AccountID:             account.ID,
 		AccountName:           account.Name,
 		AccountStatus:         account.Status,

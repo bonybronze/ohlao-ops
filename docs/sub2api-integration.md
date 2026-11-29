@@ -36,6 +36,7 @@ SUB2API_ADMIN_API_KEY=your-admin-api-key
 | **经营分析** (`/analysis`) | 实时汇总客户扣费收入、渠道采购成本、外部摊销与毛利率 |
 | **财务核账** (`/ledger`) | 自动逐页采集、核对日账、防重补采队列，并支持确认历史日账、套餐账与充值记录对账 |
 
-## 三、能力自检接口
+## 三、能力自检与存储边界
 
-登录后可访问 `GET /api/system/capabilities` 查看当前运行的数据库驱动、`sub2api_connected` 状态、`sub2api_writer_mode`（`api` 或 `db`）以及全部后台任务心跳。
+- 登录后可访问 `GET /api/system/capabilities` 查看当前运行的数据库驱动、`sub2api_connected` 状态、`sub2api_writer_mode`（`api` 或 `db`）以及全部后台任务心跳。
+- 倍率守护的暂停/豁免状态表（`ohlao_rate_guard_group_pauses`、`ohlao_rate_guard_emergency_groups`、`ohlao_rate_guard_account_exemptions`）为保证与主站 `accounts`、`account_groups`、`scheduler_outbox` 的单事务 `FOR UPDATE` 行锁一致性而驻留在 Sub2API 数据库中。

@@ -5,9 +5,12 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"net/url"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -56,10 +59,15 @@ type channelService interface {
 
 // Deps 把所有 handler 需要的依赖打包传入。
 type Deps struct {
-	channelSyncMu   sync.Mutex
-	rateMonitorMu   sync.Mutex
-	rateMonitorJobs map[string]*rateMonitorRefresh
-	asyncWG         sync.WaitGroup
+	channelSyncMu        sync.Mutex
+	rateMonitorMu        sync.Mutex
+	rateMonitorJobs      map[string]*rateMonitorRefresh
+	groupStatusMu        sync.Mutex
+	groupStatusCacheAt   time.Time
+	groupStatusCacheData []ohlaoGroupStatus
+	cashflowMu           sync.Mutex
+	cashflowCache        map[string]ohlaoCashflowCacheEntry
+	asyncWG              sync.WaitGroup
 	defaultLimiter  *auth.LoginRateLimiter
 	defaultLimiterOnce sync.Once
 	ShutdownCtx     context.Context
@@ -143,11 +151,10 @@ func Register(r *gin.Engine, d *Deps) {
 	}
 }
 
-// registerFrontend 把嵌入的前端 dist 挂在根路径，并处理 SPA fallback：
+// registerFrontend 把嵌入的前端 dist 挂在根路径，并支持任意运行时子路径（/、/ops/ 等）：
 //
-//   - GET /assets/*  → 直接返回文件
-//   - GET /          → 返回 index.html
-//   - GET /channels  → 返回 index.html（React Router 客户端路由）
+//   - GET /assets/* 或 <prefix>/assets/* → 直接返回静态资源并设置长缓存
+//   - GET / 或 SPA 客户端路由            → 动态注入 <prefix> 与 window.__OPS_BASE_PATH__ 后返回 index.html
 //
 // /api/*、/healthz 都已被前面的具体路由占了，不会走到这里。
 // 安全起见仍然做一次前缀拦截，避免任何意外情况下"未鉴权读 index.html"压到 /api 上。
@@ -163,19 +170,126 @@ func registerFrontend(r *gin.Engine, dist fs.FS) {
 			return
 		}
 
-		// 文件存在就直接 serve，否则回落到 index.html。
+		prefix := resolveFrontendBasePath(c.Request)
 		clean := strings.TrimPrefix(path, "/")
+		if prefix != "" {
+			prefixTrimmed := strings.TrimPrefix(prefix, "/")
+			if clean == prefixTrimmed {
+				clean = ""
+			} else if strings.HasPrefix(clean, prefixTrimmed+"/") {
+				clean = strings.TrimPrefix(clean, prefixTrimmed+"/")
+			}
+		}
 		clean = strings.TrimPrefix(clean, "monitor/")
 		clean = strings.TrimPrefix(clean, "ops/")
-		if clean == "" || clean == "index.html" {
-			c.Request.URL.Path = "/"
-		} else if _, err := fs.Stat(dist, clean); err != nil {
-			c.Request.URL.Path = "/"
-		} else {
-			c.Request.URL.Path = "/" + clean
+
+		if clean != "" && clean != "index.html" {
+			if info, err := fs.Stat(dist, clean); err == nil && !info.IsDir() {
+				if strings.HasPrefix(clean, "assets/") {
+					c.Header("Cache-Control", "public, max-age=31536000, immutable")
+				}
+				c.Request.URL.Path = "/" + clean
+				fileServer.ServeHTTP(c.Writer, c.Request)
+				return
+			}
 		}
+
+		if serveSPAIndexHTML(c, dist, prefix) {
+			return
+		}
+		c.Request.URL.Path = "/"
 		fileServer.ServeHTTP(c.Writer, c.Request)
 	})
+}
+
+func serveSPAIndexHTML(c *gin.Context, dist fs.FS, prefix string) bool {
+	raw, err := fs.ReadFile(dist, "index.html")
+	if err != nil {
+		return false
+	}
+	html := string(raw)
+	assetBase := prefix + "/assets/"
+	rootAssetPrefix := prefix + "/"
+	html = strings.ReplaceAll(html, `src="./assets/`, `src="`+assetBase)
+	html = strings.ReplaceAll(html, `href="./assets/`, `href="`+assetBase)
+	html = strings.ReplaceAll(html, `"./assets/`, `"`+assetBase)
+	html = strings.ReplaceAll(html, `href="./icon`, `href="`+rootAssetPrefix+`icon`)
+	html = strings.ReplaceAll(html, `href="./apple-icon`, `href="`+rootAssetPrefix+`apple-icon`)
+
+	encodedPrefix, err := json.Marshal(prefix)
+	if err != nil {
+		encodedPrefix = []byte(`""`)
+	}
+	inject := `<script>window.__OPS_BASE_PATH__=` + string(encodedPrefix) + `;</script>`
+	if idx := strings.Index(strings.ToLower(html), "<head>"); idx >= 0 {
+		insertAt := idx + len("<head>")
+		html = html[:insertAt] + "\n    " + inject + html[insertAt:]
+	} else {
+		html = inject + html
+	}
+
+	c.Header("Cache-Control", "no-cache")
+	c.Header("Content-Type", "text/html; charset=utf-8")
+	c.Status(http.StatusOK)
+	if c.Request.Method != http.MethodHead {
+		_, _ = c.Writer.WriteString(html)
+	}
+	return true
+}
+
+func resolveFrontendBasePath(r *http.Request) string {
+	if raw := strings.TrimSpace(os.Getenv("OPS_BASE_PATH")); raw != "" {
+		return normalizeFrontendBasePath(raw)
+	}
+	if raw := strings.TrimSpace(os.Getenv("SERVER_BASE_URL")); raw != "" {
+		if u, err := url.Parse(raw); err == nil {
+			if p := normalizeFrontendBasePath(u.Path); p != "" {
+				return p
+			}
+		}
+	}
+	if r != nil {
+		if headerPrefix := strings.TrimSpace(r.Header.Get("X-Forwarded-Prefix")); headerPrefix != "" {
+			first := strings.TrimSpace(strings.Split(headerPrefix, ",")[0])
+			if p := normalizeFrontendBasePath(first); p != "" {
+				return p
+			}
+		}
+		reqPath := r.URL.Path
+		for _, builtin := range []string{"/ops", "/monitor"} {
+			if reqPath == builtin || strings.HasPrefix(reqPath, builtin+"/") {
+				return builtin
+			}
+		}
+	}
+	return ""
+}
+
+func normalizeFrontendBasePath(raw string) string {
+	s := strings.TrimSpace(raw)
+	if s == "" || s == "/" || s == "." || s == "./" || s == "/." {
+		return ""
+	}
+	if !strings.HasPrefix(s, "/") {
+		s = "/" + s
+	}
+	s = strings.TrimRight(s, "/")
+	if s == "" || s == "/" {
+		return ""
+	}
+	// Reject suspicious characters (e.g. quotes, angle brackets, backslashes, whitespace)
+	// before rewriting HTML attributes or scripts.
+	for i := 0; i < len(s); i++ {
+		ch := s[i]
+		if (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '/' || ch == '-' || ch == '_' {
+			continue
+		}
+		return ""
+	}
+	if strings.Contains(s, "..") {
+		return ""
+	}
+	return s
 }
 
 // fail 统一错误响应。

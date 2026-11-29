@@ -29,6 +29,8 @@ type Service struct {
 
 // New 构造 Service。secret 推荐 32 字节以上；若为空报错。
 // 调用方应在 secret 为空时回退到 APP_SECRET。
+// 内部使用 sha256(secret || username || password) 派生实际 HMAC 密钥，
+// 从而在管理员账号或密码变更后自动吊销全部历史 Token。
 func New(username, password, secret string, ttl time.Duration) (*Service, error) {
 	if username == "" || password == "" {
 		return nil, errors.New("auth username / password are required")
@@ -39,10 +41,13 @@ func New(username, password, secret string, ttl time.Duration) (*Service, error)
 	if ttl <= 0 {
 		ttl = 7 * 24 * time.Hour
 	}
+	sum := sha256.Sum256([]byte(secret + "\x00" + username + "\x00" + password))
+	derived := make([]byte, len(sum))
+	copy(derived, sum[:])
 	return &Service{
 		username: username,
 		password: password,
-		secret:   []byte(secret),
+		secret:   derived,
 		tokenTTL: ttl,
 	}, nil
 }
@@ -129,32 +134,41 @@ func (s *Service) Username() string { return s.username }
 // TokenTTL 返回登录 token 的有效期。
 func (s *Service) TokenTTL() time.Duration { return s.tokenTTL }
 
-// Middleware 校验 Authorization 头。不通过返回 401。
-//
-// 路径白名单（不需要鉴权）：
-//   - "/healthz"
-//   - "/api/version"
-//   - "/api/auth/login"
-//   - "/api/ohlao/group-status"（Tailscale 内部机器人只读状态源）
-//   - "/api/ohlao/affiliate/summary"（端点自身校验二呆专用令牌）
-func (s *Service) Middleware() gin.HandlerFunc {
-	whitelist := map[string]struct{}{
-		"/healthz":                     {},
-		"/api/version":                 {},
-		"/api/auth/login":              {},
-		"/api/ohlao/group-status":      {},
-		"/api/ohlao/affiliate/summary": {},
+var publicPathWhitelist = map[string]struct{}{
+	"/healthz":                     {},
+	"/api/version":                 {},
+	"/api/auth/login":              {},
+	"/api/ohlao/group-status":      {},
+	"/api/ohlao/affiliate/summary": {},
+}
+
+func normalizeAuthPath(path string) string {
+	if strings.HasPrefix(path, "/monitor/api/") {
+		return "/api/" + strings.TrimPrefix(path, "/monitor/api/")
 	}
+	return path
+}
+
+// IsPublicPath reports whether a request path skips the global login middleware.
+// Endpoints in this whitelist are responsible for their own access control if needed.
+func IsPublicPath(fullPath, rawPath string) bool {
+	if _, ok := publicPathWhitelist[normalizeAuthPath(fullPath)]; ok {
+		return true
+	}
+	if _, ok := publicPathWhitelist[normalizeAuthPath(rawPath)]; ok {
+		return true
+	}
+	return false
+}
+
+// Middleware 校验 Authorization 头。不通过返回 401。
+func (s *Service) Middleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		if _, ok := whitelist[c.FullPath()]; ok {
+		if IsPublicPath(c.FullPath(), c.Request.URL.Path) {
 			c.Next()
 			return
 		}
-		if _, ok := whitelist[c.Request.URL.Path]; ok {
-			c.Next()
-			return
-		}
-		token := extractToken(c.Request)
+		token := ExtractToken(c.Request)
 		if token == "" {
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "missing token"})
 			return
@@ -169,7 +183,11 @@ func (s *Service) Middleware() gin.HandlerFunc {
 	}
 }
 
-func extractToken(r *http.Request) string {
+// ExtractToken extracts the bearer, query, or cookie token from an HTTP request.
+func ExtractToken(r *http.Request) string {
+	if r == nil {
+		return ""
+	}
 	h := r.Header.Get("Authorization")
 	if strings.HasPrefix(h, "Bearer ") {
 		return strings.TrimSpace(strings.TrimPrefix(h, "Bearer "))

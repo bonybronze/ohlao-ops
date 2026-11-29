@@ -8,6 +8,7 @@ import type { OHLaoDailyAccountingSnapshot, OHLaoRateMonitorSnapshot } from '@/l
 const mockApiFetch = vi.fn()
 const mockUseOHLaoRateMonitor = vi.fn()
 const mockUseOwnedSiteAccountLedger = vi.fn()
+const mockUseOHLaoCashflowSummary = vi.fn()
 
 beforeAll(() => {
   globalThis.ResizeObserver = class ResizeObserver {
@@ -68,6 +69,7 @@ vi.mock('@/lib/queries', () => ({
   }),
   useOHLaoRateMonitor: (...args: unknown[]) => mockUseOHLaoRateMonitor(...args),
   useOwnedSiteAccountLedger: (...args: unknown[]) => mockUseOwnedSiteAccountLedger(...args),
+  useOHLaoCashflowSummary: (...args: unknown[]) => mockUseOHLaoCashflowSummary(...args),
 }))
 
 describe('AnalysisPage', () => {
@@ -142,6 +144,40 @@ describe('AnalysisPage', () => {
       refetch: vi.fn(),
     })
 
+    mockUseOHLaoCashflowSummary.mockReturnValue({
+      data: {
+        range_key: 'today',
+        range_label: '今日',
+        range_start: today,
+        range_end: today,
+        generated_at: '2026-11-29T07:00:00Z',
+        sub2api_connected: true,
+        cash_in: {
+          balance_recharge_revenue: 150,
+          balance_orders: 3,
+          subscription_revenue: 50,
+          subscription_orders: 1,
+          total_revenue: 200,
+          total_orders: 4,
+        },
+        cash_out: {
+          raw_channel_recharge: 100,
+          discounted_channel_recharge: 70,
+          recharge_records: 2,
+          external_purchase_cost: 15,
+          external_cost_records: 1,
+          total_paid: 85,
+        },
+        net_cashflow: 115,
+        channels: [],
+      },
+      loading: false,
+      fetching: false,
+      error: null,
+      refetch: vi.fn(),
+      forceRefetch: vi.fn().mockResolvedValue(undefined),
+    })
+
     const monthlySnapshot: OHLaoDailyAccountingSnapshot = {
       generated_at: '2026-11-29T07:00:00Z',
       range_key: 'month',
@@ -202,6 +238,11 @@ describe('AnalysisPage', () => {
     )
 
     expect(mockUseOHLaoRateMonitor).toHaveBeenCalledWith([], 'today', expect.any(String), expect.any(String), 'business')
+    expect(screen.getByText('消耗核算口径')).toBeTruthy()
+    expect(screen.getByText('现金收支口径')).toBeTruthy()
+    expect(screen.getByText('$200.0000')).toBeTruthy()
+    expect(screen.getByText('$85.0000')).toBeTruthy()
+    expect(screen.getByText('$115.0000')).toBeTruthy()
     expect(screen.getByText('自建号池分析')).toBeTruthy()
     expect(screen.getByText('展开账号成本明细（按需加载）')).toBeTruthy()
     expect(mockUseOwnedSiteAccountLedger).not.toHaveBeenCalled()

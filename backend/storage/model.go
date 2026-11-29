@@ -53,6 +53,7 @@ type Channel struct {
 	BalanceThreshold       float64        `gorm:"default:0" json:"balance_threshold"`
 	RechargeMultiplier     *float64       `json:"recharge_multiplier,omitempty"`
 	RechargeMultiplierMode string         `gorm:"size:16;not null;default:'divide'" json:"recharge_multiplier_mode"`
+	DiscountRate           float64        `gorm:"not null;default:1" json:"discount_rate"`
 	// NonBeijingDayReset switches daily supplier-cost collection to the
 	// Beijing-time balance ledger instead of the upstream "today" counter.
 	NonBeijingDayReset bool `gorm:"default:false" json:"non_beijing_day_reset"`
@@ -240,21 +241,6 @@ type OHLaoBusinessExternalCost struct {
 }
 
 func (OHLaoBusinessExternalCost) TableName() string { return "ohlao_business_external_costs" }
-
-// OHLaoChannelManualCost 保存无法自动采集时手工补录的渠道充值/成本。
-type OHLaoChannelManualCost struct {
-	ID          uint      `gorm:"primaryKey" json:"id"`
-	ChannelID   uint      `gorm:"not null;index" json:"channel_id"`
-	ChannelName string    `gorm:"size:128" json:"channel_name,omitempty"`
-	CostDate    string    `gorm:"size:16;not null;index" json:"cost_date"`
-	Amount      float64   `gorm:"not null" json:"amount"`
-	Currency    string    `gorm:"size:16;not null;default:'USD'" json:"currency"`
-	Note        string    `gorm:"size:512" json:"note,omitempty"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
-}
-
-func (OHLaoChannelManualCost) TableName() string { return "ohlao_channel_manual_costs" }
 
 // OHLaoChannelProfitReconciliation stores an operator-confirmed operating cost
 // for one channel and one billing range. It never changes upstream evidence.

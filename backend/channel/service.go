@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"sync"
 	"time"
@@ -27,6 +28,8 @@ const SessionRefreshThreshold = 5 * time.Minute
 const tokenSessionTTL = 365 * 24 * time.Hour
 
 // Service 渠道领域服务。
+var ErrInvalidInput = errors.New("invalid channel input")
+
 type Service struct {
 	Channels     *storage.Channels
 	AuthSessions *storage.AuthSessions
@@ -161,6 +164,7 @@ type CreateInput struct {
 	BalanceThreshold       float64
 	RechargeMultiplier     *float64
 	RechargeMultiplierMode string
+	DiscountRate           *float64
 	NonBeijingDayReset     bool
 	MonitorEnabled         bool
 	// ReuseCredentialChannelID is used only by the unsaved login dry-run.
@@ -189,6 +193,10 @@ func (s *Service) Create(in CreateInput) (*storage.Channel, error) {
 	if err != nil {
 		return nil, err
 	}
+	discountRate, err := normalizeCreateDiscountRate(in.DiscountRate)
+	if err != nil {
+		return nil, err
+	}
 
 	enc, err := s.Cipher.Encrypt(rawCred)
 	if err != nil {
@@ -213,6 +221,7 @@ func (s *Service) Create(in CreateInput) (*storage.Channel, error) {
 		BalanceThreshold:       in.BalanceThreshold,
 		RechargeMultiplier:     normalizeRechargeMultiplier(in.RechargeMultiplier),
 		RechargeMultiplierMode: connector.NormalizeRechargeMultiplierMode(in.RechargeMultiplierMode),
+		DiscountRate:           discountRate,
 		NonBeijingDayReset:     in.NonBeijingDayReset,
 		MonitorEnabled:         in.MonitorEnabled,
 	}
@@ -247,6 +256,7 @@ type UpdateInput struct {
 	BalanceThreshold       *float64
 	RechargeMultiplier     *float64
 	RechargeMultiplierMode *string
+	DiscountRate           *float64
 	NonBeijingDayReset     *bool
 	MonitorEnabled         *bool
 }
@@ -391,6 +401,13 @@ func (s *Service) Update(id uint, in UpdateInput) (*storage.Channel, error) {
 	if in.RechargeMultiplierMode != nil {
 		c.RechargeMultiplierMode = connector.NormalizeRechargeMultiplierMode(*in.RechargeMultiplierMode)
 	}
+	if in.DiscountRate != nil {
+		discountRate, err := normalizeDiscountRateValue(*in.DiscountRate)
+		if err != nil {
+			return nil, err
+		}
+		c.DiscountRate = discountRate
+	}
 	if in.NonBeijingDayReset != nil {
 		c.NonBeijingDayReset = *in.NonBeijingDayReset
 	}
@@ -408,6 +425,20 @@ func normalizeRechargeMultiplier(v *float64) *float64 {
 		return nil
 	}
 	return v
+}
+
+func normalizeCreateDiscountRate(v *float64) (float64, error) {
+	if v == nil {
+		return 1, nil
+	}
+	return normalizeDiscountRateValue(*v)
+}
+
+func normalizeDiscountRateValue(v float64) (float64, error) {
+	if math.IsNaN(v) || math.IsInf(v, 0) || v < 0.01 || v > 2.0 {
+		return 0, fmt.Errorf("%w: discount_rate must be between 0.01 and 2.0", ErrInvalidInput)
+	}
+	return v, nil
 }
 
 func normalizeUsageStatsPath(channelType storage.ChannelType, raw string) (string, error) {
@@ -1064,6 +1095,12 @@ func (s *Service) TestLoginCandidate(ctx context.Context, in CreateInput) error 
 		BalanceThreshold:       in.BalanceThreshold,
 		RechargeMultiplier:     normalizeRechargeMultiplier(in.RechargeMultiplier),
 		RechargeMultiplierMode: connector.NormalizeRechargeMultiplierMode(in.RechargeMultiplierMode),
+		DiscountRate: func() float64 {
+			if v, err := normalizeCreateDiscountRate(in.DiscountRate); err == nil {
+				return v
+			}
+			return 1
+		}(),
 		MonitorEnabled:         in.MonitorEnabled,
 	}
 	if mode == storage.CredentialModeToken {

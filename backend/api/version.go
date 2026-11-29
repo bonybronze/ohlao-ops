@@ -10,8 +10,10 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/bejix/upstream-ops/backend/auth"
 	"github.com/bejix/upstream-ops/backend/config"
 	"github.com/bejix/upstream-ops/backend/global"
 	"github.com/gin-gonic/gin"
@@ -21,12 +23,29 @@ const (
 	defaultGitHubRepoURL       = "https://github.com/margetrp-hub/ohlao-ops"
 	defaultGitHubLatestRelease = "https://api.github.com/repos/margetrp-hub/ohlao-ops/releases/latest"
 	githubTokenEnv             = "OPS_GITHUB_TOKEN"
+	versionCacheTTL            = 15 * time.Minute
+	versionErrorCacheTTL       = 60 * time.Second
 )
+
+type versionCacheEntry struct {
+	latest     string
+	releaseURL string
+	errMsg     string
+	cachedAt   time.Time
+}
 
 var (
 	githubLatestReleaseURL = defaultGitHubLatestRelease
 	githubReleaseClient    = &http.Client{Timeout: 2 * time.Second}
+	versionCacheMu         sync.Mutex
+	versionCache           = map[string]versionCacheEntry{}
 )
+
+func resetVersionCache() {
+	versionCacheMu.Lock()
+	versionCache = map[string]versionCacheEntry{}
+	versionCacheMu.Unlock()
+}
 
 type versionResponse struct {
 	Name            string `json:"name"`
@@ -46,9 +65,26 @@ type githubReleaseResponse struct {
 
 func registerVersion(api *gin.RouterGroup, d *Deps) {
 	api.GET("/version", func(c *gin.Context) {
-		force := c.Query("force") == "1" || strings.EqualFold(c.Query("force"), "true")
+		wantForce := c.Query("force") == "1" || strings.EqualFold(c.Query("force"), "true")
+		force := wantForce && canForceVersionRefresh(c, d)
 		c.JSON(http.StatusOK, buildVersionResponse(c.Request.Context(), d, force))
 	})
+}
+
+func canForceVersionRefresh(c *gin.Context, d *Deps) bool {
+	if d == nil || d.Runtime == nil {
+		return false
+	}
+	authSvc := d.Runtime.CurrentAuth()
+	if authSvc == nil {
+		return true
+	}
+	if tok := auth.ExtractToken(c.Request); tok != "" {
+		if _, err := authSvc.Verify(tok); err == nil {
+			return true
+		}
+	}
+	return false
 }
 
 func buildVersionResponse(ctx context.Context, d *Deps, force bool) versionResponse {
@@ -61,12 +97,35 @@ func buildVersionResponse(ctx context.Context, d *Deps, force bool) versionRespo
 		proxyCfg = d.Runtime.CurrentProxy()
 	}
 	repoURL, latestReleaseURL := versionSource(app)
+	cacheKey := repoURL + "|" + latestReleaseURL
 
 	resp := versionResponse{
 		Name:    "ohlao-ops",
 		Title:   app.Title,
 		Version: global.VERSION,
 		RepoURL: repoURL,
+	}
+
+	versionCacheMu.Lock()
+	defer versionCacheMu.Unlock()
+
+	if !force {
+		if entry, ok := versionCache[cacheKey]; ok {
+			ttl := versionCacheTTL
+			if entry.errMsg != "" {
+				ttl = versionErrorCacheTTL
+			}
+			if time.Since(entry.cachedAt) < ttl {
+				if entry.errMsg != "" {
+					resp.UpdateError = entry.errMsg
+					return resp
+				}
+				resp.LatestVersion = entry.latest
+				resp.ReleaseURL = entry.releaseURL
+				resp.UpdateAvailable = isVersionNewer(entry.latest, global.VERSION)
+				return resp
+			}
+		}
 	}
 
 	client := versionCheckClient(proxyCfg, force)
@@ -78,8 +137,10 @@ func buildVersionResponse(ctx context.Context, d *Deps, force bool) versionRespo
 	}
 	if err != nil {
 		resp.UpdateError = err.Error()
+		versionCache[cacheKey] = versionCacheEntry{errMsg: resp.UpdateError, cachedAt: time.Now()}
 		return resp
 	}
+	versionCache[cacheKey] = versionCacheEntry{latest: latest, releaseURL: releaseURL, cachedAt: time.Now()}
 	resp.LatestVersion = latest
 	resp.ReleaseURL = releaseURL
 	resp.UpdateAvailable = isVersionNewer(latest, global.VERSION)

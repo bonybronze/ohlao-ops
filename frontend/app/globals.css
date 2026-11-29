@@ -7,6 +7,9 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
+  --ops-shell-gap: 0.75rem;
+  --ops-card-pad: 1rem;
+  --ops-table-py: 0.5rem;
   --ops-ease-standard: var(--ui-ease);
   --ops-ease-emphasized: cubic-bezier(0.16, 1, 0.3, 1);
   --ops-motion-fast: var(--ui-fast);
@@ -192,9 +195,40 @@ html.ui-theme {
   .ops-workspace-scroll {
     overscroll-behavior: contain;
     background-image:
-      linear-gradient(color-mix(in srgb, var(--ui-border) 18%, transparent) 1px, transparent 1px),
-      linear-gradient(90deg, color-mix(in srgb, var(--ui-border) 18%, transparent) 1px, transparent 1px);
-    background-size: 48px 48px;
+      radial-gradient(64rem 24rem at 12% -8%, color-mix(in srgb, var(--brand) 6%, transparent), transparent 65%),
+      radial-gradient(48rem 22rem at 92% 0%, color-mix(in srgb, var(--info) 5%, transparent), transparent 60%);
+    background-attachment: local;
+  }
+
+  .ops-kpi-hero {
+    position: relative;
+    border-radius: var(--ui-panel-radius);
+    border: 1px solid var(--ui-frame, var(--border));
+    background: linear-gradient(
+      145deg,
+      color-mix(in srgb, var(--brand) 6%, var(--card)) 0%,
+      var(--card) 58%
+    );
+    box-shadow: var(--ui-shadow);
+  }
+
+  .ops-dual-track-card {
+    border-radius: var(--ui-panel-radius);
+    border: 1px solid var(--ui-frame, var(--border));
+    background: var(--card);
+    box-shadow: var(--ui-shadow);
+  }
+
+  [data-ui-density="compact"] {
+    --ops-shell-gap: 0.5rem;
+    --ops-card-pad: 0.75rem;
+    --ops-table-py: 0.35rem;
+  }
+
+  [data-ui-density="compact"] [data-slot="table-head"],
+  [data-ui-density="compact"] [data-slot="table-cell"] {
+    padding-top: var(--ops-table-py);
+    padding-bottom: var(--ops-table-py);
   }
 
   .ops-brand-mark {

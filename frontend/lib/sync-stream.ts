@@ -3,8 +3,7 @@
  */
 
 import { getToken, notifyUnauthorized } from "@/lib/api"
-
-const APP_BASE = import.meta.env.BASE_URL.replace(/\/$/, "")
+import { withAppBase } from "@/lib/base-path"
 
 export type ProgressStage =
   | "captcha"
@@ -49,7 +48,7 @@ async function streamSSE(
   const url = path.startsWith("http")
     ? path
     : path.startsWith("/api")
-      ? `${APP_BASE}${path}`
+      ? withAppBase(path)
       : path
   const res = await fetch(url, {
     method: "POST",

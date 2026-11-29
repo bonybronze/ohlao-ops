@@ -52,7 +52,7 @@ jobs:
             type=semver,pattern={{major}}.{{minor}},value=${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
             type=raw,value=latest
 
-      - name: Build and push multi-arch image (root /)
+      - name: Build and push multi-arch universal image
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -60,7 +60,5 @@ jobs:
           platforms: linux/amd64,linux/arm64
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          build-args: |
-            VITE_BASE_PATH=/
           cache-from: type=gha,scope=ohlao-ops-ghcr
           cache-to: type=gha,mode=max,scope=ohlao-ops-ghcr

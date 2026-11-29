@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -83,6 +84,7 @@ type channelInput struct {
 	BalanceThreshold       float64                `json:"balance_threshold"`
 	RechargeMultiplier     *float64               `json:"recharge_multiplier"`
 	RechargeMultiplierMode string                 `json:"recharge_multiplier_mode"`
+	DiscountRate           *float64               `json:"discount_rate"`
 	NonBeijingDayReset     bool                   `json:"non_beijing_day_reset"`
 	MonitorEnabled         bool                   `json:"monitor_enabled"`
 }
@@ -107,6 +109,7 @@ type channelUpdateInput struct {
 	BalanceThreshold       *float64                `json:"balance_threshold"`
 	RechargeMultiplier     *float64                `json:"recharge_multiplier"`
 	RechargeMultiplierMode *string                 `json:"recharge_multiplier_mode"`
+	DiscountRate           *float64                `json:"discount_rate"`
 	NonBeijingDayReset     *bool                   `json:"non_beijing_day_reset"`
 	MonitorEnabled         *bool                   `json:"monitor_enabled"`
 }
@@ -130,6 +133,7 @@ type channelLoginTestInput struct {
 	BalanceThreshold       float64                `json:"balance_threshold"`
 	RechargeMultiplier     *float64               `json:"recharge_multiplier"`
 	RechargeMultiplierMode string                 `json:"recharge_multiplier_mode"`
+	DiscountRate           *float64               `json:"discount_rate"`
 	NonBeijingDayReset     bool                   `json:"non_beijing_day_reset"`
 	MonitorEnabled         bool                   `json:"monitor_enabled"`
 }
@@ -219,11 +223,16 @@ func createChannel(c *gin.Context, d *Deps) {
 		BalanceThreshold:       in.BalanceThreshold,
 		RechargeMultiplier:     in.RechargeMultiplier,
 		RechargeMultiplierMode: in.RechargeMultiplierMode,
+		DiscountRate:           in.DiscountRate,
 		NonBeijingDayReset:     in.NonBeijingDayReset,
 		MonitorEnabled:         in.MonitorEnabled,
 	})
 	if err != nil {
-		fail(c, http.StatusInternalServerError, err)
+		status := http.StatusInternalServerError
+		if errors.Is(err, channel.ErrInvalidInput) {
+			status = http.StatusBadRequest
+		}
+		fail(c, status, err)
 		return
 	}
 	clearChannelRateMonitorCache(c.Request.Context(), d)
@@ -314,11 +323,16 @@ func updateChannel(c *gin.Context, d *Deps) {
 		BalanceThreshold:       in.BalanceThreshold,
 		RechargeMultiplier:     in.RechargeMultiplier,
 		RechargeMultiplierMode: in.RechargeMultiplierMode,
+		DiscountRate:           in.DiscountRate,
 		NonBeijingDayReset:     in.NonBeijingDayReset,
 		MonitorEnabled:         in.MonitorEnabled,
 	})
 	if err != nil {
-		fail(c, http.StatusInternalServerError, err)
+		status := http.StatusInternalServerError
+		if errors.Is(err, channel.ErrInvalidInput) {
+			status = http.StatusBadRequest
+		}
+		fail(c, status, err)
 		return
 	}
 	clearChannelRateMonitorCache(c.Request.Context(), d)
@@ -555,6 +569,7 @@ func testUnsavedLogin(c *gin.Context, d *Deps) {
 		BalanceThreshold:         in.BalanceThreshold,
 		RechargeMultiplier:       in.RechargeMultiplier,
 		RechargeMultiplierMode:   in.RechargeMultiplierMode,
+		DiscountRate:             in.DiscountRate,
 		MonitorEnabled:           in.MonitorEnabled,
 	}); err != nil {
 		progress.Fail(ctx, progress.StageError, err.Error())

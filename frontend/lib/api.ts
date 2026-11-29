@@ -7,10 +7,20 @@
  *   - 401 时触发 onUnauthorized，让上层清空 state、回到登录页
  */
 
+import { withAppBase } from "@/lib/base-path"
+
 const TOKEN_KEY = "uh_token"
 export const REMEMBERED_USERNAME_KEY = "uh_remembered_username"
-const APP_BASE = import.meta.env.BASE_URL.replace(/\/$/, "")
-const API_BASE = `${APP_BASE}/api`
+
+function resolveApiUrl(path: string): string {
+  if (path.startsWith("http://") || path.startsWith("https://")) {
+    return path
+  }
+  if (path.startsWith("/api")) {
+    return withAppBase(path)
+  }
+  return withAppBase(`/api${path.startsWith("/") ? path : `/${path}`}`)
+}
 
 let unauthorizedHandler: (() => void) | null = null
 
@@ -61,11 +71,7 @@ export async function apiFetch<T = unknown>(
   path: string,
   options: FetchOptions = {},
 ): Promise<T> {
-  const url = path.startsWith("http")
-    ? path
-    : path.startsWith("/api")
-      ? `${APP_BASE}${path}`
-      : `${API_BASE}${path.startsWith("/") ? path : `/${path}`}`
+  const url = resolveApiUrl(path)
 
   const headers = new Headers(options.headers)
   headers.set("Accept", "application/json")
@@ -146,11 +152,7 @@ export async function apiFetch<T = unknown>(
 }
 
 export async function apiDownload(path: string): Promise<Blob> {
-  const url = path.startsWith("http")
-    ? path
-    : path.startsWith("/api")
-      ? `${APP_BASE}${path}`
-      : `${API_BASE}${path.startsWith("/") ? path : `/${path}`}`
+  const url = resolveApiUrl(path)
   const headers = new Headers({ Accept: "application/octet-stream" })
   const token = getToken()
   if (token) headers.set("Authorization", `Bearer ${token}`)

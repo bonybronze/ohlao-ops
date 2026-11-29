@@ -44,13 +44,6 @@ type ohlaoBusinessExternalCostInput struct {
 	Note            string  `json:"note"`
 }
 
-type ohlaoChannelManualCostInput struct {
-	ChannelID uint    `json:"channel_id"`
-	Amount    float64 `json:"amount"`
-	CostDate  string  `json:"cost_date"`
-	Note      string  `json:"note"`
-}
-
 type ohlaoChannelProfitReconciliationInput struct {
 	ChannelID                  uint    `json:"channel_id"`
 	ConfirmedCost              float64 `json:"confirmed_cost"`
@@ -67,15 +60,6 @@ type ohlaoBusinessExternalCostSnapshot struct {
 	RangeLabel string                              `json:"range_label"`
 	RangeStart string                              `json:"range_start"`
 	RangeEnd   string                              `json:"range_end"`
-}
-
-type ohlaoChannelManualCostSnapshot struct {
-	Items      []storage.OHLaoChannelManualCost `json:"items"`
-	Total      float64                          `json:"total"`
-	RangeKey   string                           `json:"range_key"`
-	RangeLabel string                           `json:"range_label"`
-	RangeStart string                           `json:"range_start"`
-	RangeEnd   string                           `json:"range_end"`
 }
 
 type ohlaoChannelCostSyncItem struct {

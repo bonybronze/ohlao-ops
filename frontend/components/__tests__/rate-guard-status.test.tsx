@@ -91,6 +91,7 @@ describe('RateGuardStatus', () => {
       subscription_enabled: false,
       proxy_enabled: false,
       balance_threshold: 0,
+      discount_rate: 1,
       recharge_multiplier_mode: 'divide',
       non_beijing_day_reset: false,
       monitor_enabled: true,

@@ -90,19 +90,8 @@ func (m *Manager) CurrentUpstream() config.UpstreamConfig {
 }
 
 func (m *Manager) AuthMiddleware() gin.HandlerFunc {
-	whitelist := map[string]struct{}{
-		"/healthz":                     {},
-		"/api/version":                 {},
-		"/api/auth/login":              {},
-		"/api/ohlao/group-status":      {},
-		"/api/ohlao/affiliate/summary": {},
-	}
 	return func(c *gin.Context) {
-		if _, ok := whitelist[c.FullPath()]; ok {
-			c.Next()
-			return
-		}
-		if _, ok := whitelist[c.Request.URL.Path]; ok {
+		if auth.IsPublicPath(c.FullPath(), c.Request.URL.Path) {
 			c.Next()
 			return
 		}

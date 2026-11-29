@@ -11,7 +11,9 @@ import { AddChannelProvider } from '@/lib/add-channel-context'
 import { AddOwnedSiteProvider } from '@/lib/add-owned-site-context'
 import { AuthGate } from '@/components/auth/auth-gate'
 import { AppShell } from '@/components/app-shell'
+import { WorkspaceErrorBoundary } from '@/components/error-boundary'
 import { Toaster } from '@/components/ui/sonner'
+import { getRouterBasename } from '@/lib/base-path'
 import '@/app/globals.css'
 
 const DashboardPage = lazy(() => import('@/app/page'))
@@ -29,7 +31,7 @@ const SettingsPage = lazy(() => import('@/app/settings-page'))
 const RechargeLedgerPage = lazy(() => import('@/app/recharge-ledger-page'))
 const SubscriptionLedgerPage = lazy(() => import('@/app/subscription-ledger-page'))
 
-const routerBase = import.meta.env.BASE_URL.replace(/\/$/, '') || undefined
+const routerBase = getRouterBasename()
 
 function PageLoading() {
   return (
@@ -63,29 +65,31 @@ createRoot(document.getElementById('root')!).render(
               <BrowserRouter basename={routerBase}>
                 <AddOwnedSiteProvider>
                   <AddChannelProvider>
-                    <Routes>
-                      <Route element={<AppShell />}>
-                        <Route index element={lazyPage(DashboardPage)} />
-                        <Route path="runtime" element={lazyPage(RuntimePage)} />
-                        <Route path="scheduler" element={lazyPage(SchedulerPage)} />
-                        <Route path="rates" element={lazyPage(RatesPage)} />
-                        <Route path="channels" element={lazyPage(ChannelsPage)} />
-                        <Route path="operations" element={<OperationsRedirect />} />
-                        <Route path="pools" element={lazyPage(AccountPoolsPage)} />
-                        <Route path="status" element={lazyPage(AccountPoolsPage)} />
-                        <Route path="proxy-pools" element={lazyPage(ProxyPoolsPage)} />
-                        <Route path="analysis" element={lazyPage(AnalysisPage)} />
-                        <Route path="ledger" element={lazyPage(LedgerHistoryPage)} />
-                        <Route path="ledger/today" element={lazyPage(AnalysisPage)} />
-                        <Route path="ledger/usage" element={<Navigate to="/ledger" replace />} />
-                        <Route path="ledger/subscriptions" element={lazyPage(SubscriptionLedgerPage)} />
-                        <Route path="ledger/recharges" element={lazyPage(RechargeLedgerPage)} />
-                        <Route path="ledger/reconcile" element={<Navigate to="/ledger" replace />} />
-                        <Route path="captcha" element={lazyPage(CaptchaPage)} />
-                        <Route path="notifications" element={lazyPage(NotificationsPage)} />
-                        <Route path="settings" element={lazyPage(SettingsPage)} />
-                      </Route>
-                    </Routes>
+                    <WorkspaceErrorBoundary>
+                      <Routes>
+                        <Route element={<AppShell />}>
+                          <Route index element={lazyPage(DashboardPage)} />
+                          <Route path="runtime" element={lazyPage(RuntimePage)} />
+                          <Route path="scheduler" element={lazyPage(SchedulerPage)} />
+                          <Route path="rates" element={lazyPage(RatesPage)} />
+                          <Route path="channels" element={lazyPage(ChannelsPage)} />
+                          <Route path="operations" element={<OperationsRedirect />} />
+                          <Route path="pools" element={lazyPage(AccountPoolsPage)} />
+                          <Route path="status" element={lazyPage(AccountPoolsPage)} />
+                          <Route path="proxy-pools" element={lazyPage(ProxyPoolsPage)} />
+                          <Route path="analysis" element={lazyPage(AnalysisPage)} />
+                          <Route path="ledger" element={lazyPage(LedgerHistoryPage)} />
+                          <Route path="ledger/today" element={lazyPage(AnalysisPage)} />
+                          <Route path="ledger/usage" element={<Navigate to="/ledger" replace />} />
+                          <Route path="ledger/subscriptions" element={lazyPage(SubscriptionLedgerPage)} />
+                          <Route path="ledger/recharges" element={lazyPage(RechargeLedgerPage)} />
+                          <Route path="ledger/reconcile" element={<Navigate to="/ledger" replace />} />
+                          <Route path="captcha" element={lazyPage(CaptchaPage)} />
+                          <Route path="notifications" element={lazyPage(NotificationsPage)} />
+                          <Route path="settings" element={lazyPage(SettingsPage)} />
+                        </Route>
+                      </Routes>
+                    </WorkspaceErrorBoundary>
                   </AddChannelProvider>
                 </AddOwnedSiteProvider>
               </BrowserRouter>

@@ -461,3 +461,77 @@ func TestClearLoginInfoKeepsPasswordCredential(t *testing.T) {
 		t.Fatalf("auth session = %#v, want nil", saved)
 	}
 }
+
+func TestChannelDiscountRateValidationAndDefault(t *testing.T) {
+	svc, _ := testService(t)
+
+	defaultCh, err := svc.Create(CreateInput{
+		Name:           "default-discount",
+		Type:           storage.ChannelTypeNewAPI,
+		SiteURL:        "https://default.example.com",
+		Username:       "u1",
+		Password:       "p1",
+		CredentialMode: storage.CredentialModePassword,
+	})
+	if err != nil {
+		t.Fatalf("create default discount channel: %v", err)
+	}
+	if defaultCh.DiscountRate != 1 {
+		t.Fatalf("default discount_rate = %v, want 1", defaultCh.DiscountRate)
+	}
+
+	rate65 := 0.65
+	discounted, err := svc.Create(CreateInput{
+		Name:           "discounted",
+		Type:           storage.ChannelTypeNewAPI,
+		SiteURL:        "https://discount.example.com",
+		Username:       "u2",
+		Password:       "p2",
+		CredentialMode: storage.CredentialModePassword,
+		DiscountRate:   &rate65,
+	})
+	if err != nil {
+		t.Fatalf("create discounted channel: %v", err)
+	}
+	if discounted.DiscountRate != 0.65 {
+		t.Fatalf("created discount_rate = %v, want 0.65", discounted.DiscountRate)
+	}
+
+	for _, invalid := range []float64{0, -0.5, 2.5} {
+		v := invalid
+		if _, err := svc.Create(CreateInput{
+			Name:           "bad-discount",
+			Type:           storage.ChannelTypeNewAPI,
+			SiteURL:        "https://bad.example.com",
+			Username:       "u3",
+			Password:       "p3",
+			CredentialMode: storage.CredentialModePassword,
+			DiscountRate:   &v,
+		}); err == nil {
+			t.Fatalf("expected error for invalid discount_rate=%v", invalid)
+		}
+	}
+
+	rate80 := 0.8
+	updated, err := svc.Update(discounted.ID, UpdateInput{DiscountRate: &rate80})
+	if err != nil {
+		t.Fatalf("update discount_rate: %v", err)
+	}
+	if updated.DiscountRate != 0.8 {
+		t.Fatalf("updated discount_rate = %v, want 0.8", updated.DiscountRate)
+	}
+
+	keepName := "discounted-renamed"
+	kept, err := svc.Update(discounted.ID, UpdateInput{Name: &keepName})
+	if err != nil {
+		t.Fatalf("update without discount_rate: %v", err)
+	}
+	if kept.DiscountRate != 0.8 {
+		t.Fatalf("discount_rate drifted to %v, want 0.8", kept.DiscountRate)
+	}
+
+	tooSmall := 0.005
+	if _, err := svc.Update(discounted.ID, UpdateInput{DiscountRate: &tooSmall}); err == nil {
+		t.Fatal("expected error for discount_rate < 0.01")
+	}
+}

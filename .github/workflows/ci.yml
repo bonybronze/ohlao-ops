@@ -82,7 +82,6 @@ jobs:
       - name: Vet and race-test backend
         env:
           OPS_GUARD_TEST_DSN: postgres://postgres:ops-guard-test-only@127.0.0.1:5432/ops_guard_test?sslmode=disable
-          OPS_GROUPING_TEST_DSN: postgres://postgres:ops-guard-test-only@127.0.0.1:5432/ops_guard_test?sslmode=disable
         run: |
           go vet ./...
           go test -race -timeout 10m ./...

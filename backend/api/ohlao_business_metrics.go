@@ -7,12 +7,47 @@ import (
 	"encoding/hex"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/bejix/upstream-ops/backend/storage"
 	"github.com/lib/pq"
 	"gorm.io/gorm"
 )
+
+type ohlaoBusinessCacheEntry struct {
+	items     []ohlaoBusinessAnalysis
+	expiresAt time.Time
+}
+
+type ohlaoBusinessFlight struct {
+	wg    sync.WaitGroup
+	items []ohlaoBusinessAnalysis
+	err   error
+}
+
+var (
+	ohlaoBusinessCacheMu    sync.Mutex
+	ohlaoBusinessCache      = map[string]ohlaoBusinessCacheEntry{}
+	ohlaoBusinessFlightsMu  sync.Mutex
+	ohlaoBusinessFlights    = map[string]*ohlaoBusinessFlight{}
+	ohlaoBusinessCacheTTL   = 60 * time.Second
+)
+
+func cloneOHLaoBusinessItems(items []ohlaoBusinessAnalysis) []ohlaoBusinessAnalysis {
+	out := make([]ohlaoBusinessAnalysis, len(items))
+	copy(out, items)
+	for i := range out {
+		if len(items[i].AttributionSignatures) > 0 {
+			sigs := make([]string, len(items[i].AttributionSignatures))
+			copy(sigs, items[i].AttributionSignatures)
+			out[i].AttributionSignatures = sigs
+		}
+	}
+	return out
+}
 
 func applyOHLaoBusinessAttributions(ctx context.Context, opsDB *gorm.DB, items []ohlaoBusinessAnalysis, channels []storage.Channel) error {
 	if opsDB == nil || len(items) == 0 {
@@ -68,8 +103,72 @@ func applyOHLaoBusinessAttributions(ctx context.Context, opsDB *gorm.DB, items [
 }
 
 
-func loadOHLaoBusinessAnalysis(ctx context.Context, db *sql.DB, meta map[int64]ohlaoBusinessAccountMeta, r ohlaoBillingRange, _ map[uint]ohlaoChannelCostResult) ([]ohlaoBusinessAnalysis, error) {
+func loadOHLaoBusinessAnalysis(ctx context.Context, db *sql.DB, meta map[int64]ohlaoBusinessAccountMeta, r ohlaoBillingRange, costResults map[uint]ohlaoChannelCostResult) ([]ohlaoBusinessAnalysis, error) {
 	accountIDs := sortedRateMonitorAccountIDs(meta)
+	var b strings.Builder
+	b.WriteString(r.Start.UTC().Format(time.RFC3339))
+	b.WriteByte('|')
+	b.WriteString(r.End.UTC().Format(time.RFC3339))
+	b.WriteByte('|')
+	for i, id := range accountIDs {
+		if i > 0 {
+			b.WriteByte(',')
+		}
+		b.WriteString(strconv.FormatInt(id, 10))
+	}
+	cacheKey := b.String()
+	now := time.Now()
+
+	ohlaoBusinessCacheMu.Lock()
+	if entry, ok := ohlaoBusinessCache[cacheKey]; ok && now.Before(entry.expiresAt) {
+		ohlaoBusinessCacheMu.Unlock()
+		return cloneOHLaoBusinessItems(entry.items), nil
+	}
+	ohlaoBusinessCacheMu.Unlock()
+
+	ohlaoBusinessFlightsMu.Lock()
+	if fl, ok := ohlaoBusinessFlights[cacheKey]; ok {
+		ohlaoBusinessFlightsMu.Unlock()
+		fl.wg.Wait()
+		if fl.err != nil {
+			return nil, fl.err
+		}
+		return cloneOHLaoBusinessItems(fl.items), nil
+	}
+	fl := &ohlaoBusinessFlight{}
+	fl.wg.Add(1)
+	ohlaoBusinessFlights[cacheKey] = fl
+	ohlaoBusinessFlightsMu.Unlock()
+
+	items, err := computeOHLaoBusinessAnalysis(ctx, db, meta, accountIDs, r, costResults)
+	fl.items = items
+	fl.err = err
+	fl.wg.Done()
+
+	ohlaoBusinessFlightsMu.Lock()
+	delete(ohlaoBusinessFlights, cacheKey)
+	ohlaoBusinessFlightsMu.Unlock()
+
+	if err != nil {
+		return nil, err
+	}
+	ohlaoBusinessCacheMu.Lock()
+	if len(ohlaoBusinessCache) >= 32 {
+		for k, v := range ohlaoBusinessCache {
+			if time.Now().After(v.expiresAt) || len(ohlaoBusinessCache) >= 32 {
+				delete(ohlaoBusinessCache, k)
+			}
+		}
+	}
+	ohlaoBusinessCache[cacheKey] = ohlaoBusinessCacheEntry{
+		items:     cloneOHLaoBusinessItems(items),
+		expiresAt: time.Now().Add(ohlaoBusinessCacheTTL),
+	}
+	ohlaoBusinessCacheMu.Unlock()
+	return cloneOHLaoBusinessItems(items), nil
+}
+
+func computeOHLaoBusinessAnalysis(ctx context.Context, db *sql.DB, meta map[int64]ohlaoBusinessAccountMeta, accountIDs []int64, r ohlaoBillingRange, _ map[uint]ohlaoChannelCostResult) ([]ohlaoBusinessAnalysis, error) {
 	internalEmails := ohlaoInternalUserEmails()
 	items := []ohlaoBusinessAnalysis{}
 

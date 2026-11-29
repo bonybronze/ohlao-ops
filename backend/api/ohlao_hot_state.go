@@ -282,32 +282,175 @@ func generateOHLaoRuntimeHotState(ctx context.Context, window ohlaoRuntimeWindow
 
 func loadOHLaoRuntimeHotState(ctx context.Context, db *sql.DB, windowMinutes int, limit int, out *ohlaoRuntimeHotStateSnapshot) error {
 	var (
-		wg         sync.WaitGroup
-		summaryErr error
-		byAccount  []ohlaoRuntimeHotStateItem
-		byModel    []ohlaoRuntimeHotStateItem
-		byChannel  []ohlaoRuntimeHotStateItem
+		summaryRaw   []byte
+		byAccountRaw []byte
+		byModelRaw   []byte
+		byChannelRaw []byte
 	)
-	wg.Add(4)
-	go func() {
-		defer wg.Done()
-		summaryErr = loadOHLaoRuntimeHotStateSummary(ctx, db, windowMinutes, &out.Summary)
-	}()
-	go func() {
-		defer wg.Done()
-		byAccount, _ = loadOHLaoRuntimeHotStateByAccount(ctx, db, windowMinutes, limit)
-	}()
-	go func() {
-		defer wg.Done()
-		byModel, _ = loadOHLaoRuntimeHotStateByModel(ctx, db, windowMinutes, limit)
-	}()
-	go func() {
-		defer wg.Done()
-		byChannel, _ = loadOHLaoRuntimeHotStateByChannel(ctx, db, windowMinutes, limit)
-	}()
-	wg.Wait()
-	if summaryErr != nil {
-		return summaryErr
+	err := db.QueryRowContext(ctx, `
+		WITH base AS MATERIALIZED (
+			SELECT
+				account_id,
+				channel_id,
+				COALESCE(NULLIF(requested_model, ''), NULLIF(upstream_model, ''), model, 'unknown') AS model_name,
+				stream,
+				image_count,
+				first_token_ms,
+				duration_ms,
+				output_tokens,
+				cache_read_tokens,
+				cache_creation_tokens + cache_creation_5m_tokens + cache_creation_1h_tokens AS cache_create_tokens,
+				CASE
+					WHEN duration_ms > 0 AND output_tokens > 0
+					THEN output_tokens::double precision / GREATEST(duration_ms::double precision / 1000.0, 0.001)
+				END AS tps
+			FROM usage_logs
+			WHERE created_at > NOW() - ($1::int * INTERVAL '1 minute')
+		),
+		err_summary AS (
+			SELECT COUNT(*) AS errors
+			FROM ops_error_logs
+			WHERE created_at > NOW() - ($1::int * INTERVAL '1 minute')
+		),
+		err_acc AS (
+			SELECT account_id, COUNT(*) AS errors
+			FROM ops_error_logs
+			WHERE created_at > NOW() - ($1::int * INTERVAL '1 minute') AND account_id IS NOT NULL
+			GROUP BY account_id
+		),
+		err_model AS (
+			SELECT COALESCE(NULLIF(requested_model, ''), NULLIF(upstream_model, ''), model, 'unknown') AS model_name, COUNT(*) AS errors
+			FROM ops_error_logs
+			WHERE created_at > NOW() - ($1::int * INTERVAL '1 minute')
+			GROUP BY 1
+		),
+		summary_agg AS (
+			SELECT json_build_object(
+				'requests', COUNT(*),
+				'errors', COALESCE((SELECT errors FROM err_summary), 0),
+				'stream', COUNT(*) FILTER (WHERE stream = true),
+				'non_stream', COUNT(*) FILTER (WHERE COALESCE(stream, false) = false),
+				'image_requests', COUNT(*) FILTER (WHERE COALESCE(image_count, 0) > 0),
+				'cache_read_tokens', COALESCE(SUM(cache_read_tokens), 0),
+				'cache_create_tokens', COALESCE(SUM(cache_create_tokens), 0),
+				'output_tokens', COALESCE(SUM(output_tokens), 0),
+				'ttft_p50_ms', (percentile_disc(0.5) WITHIN GROUP (ORDER BY first_token_ms) FILTER (WHERE first_token_ms IS NOT NULL))::bigint,
+				'ttft_p90_ms', (percentile_disc(0.9) WITHIN GROUP (ORDER BY first_token_ms) FILTER (WHERE first_token_ms IS NOT NULL))::bigint,
+				'ttft_p95_ms', (percentile_disc(0.95) WITHIN GROUP (ORDER BY first_token_ms) FILTER (WHERE first_token_ms IS NOT NULL))::bigint,
+				'avg_tps', AVG(tps) FILTER (WHERE tps IS NOT NULL),
+				'tps_p50', percentile_disc(0.5) WITHIN GROUP (ORDER BY tps) FILTER (WHERE tps IS NOT NULL),
+				'tps_p90', percentile_disc(0.9) WITHIN GROUP (ORDER BY tps) FILTER (WHERE tps IS NOT NULL)
+			) AS payload
+			FROM base
+		),
+		account_agg AS (
+			SELECT COALESCE(json_agg(t ORDER BY requests DESC), '[]'::json) AS payload FROM (
+				SELECT
+					b.account_id,
+					COALESCE(a.name, '') AS account_name,
+					COUNT(*) AS requests,
+					COALESCE(e.errors, 0) AS errors,
+					COALESCE(SUM(b.output_tokens), 0) AS output_tokens,
+					COALESCE(SUM(b.cache_read_tokens), 0) AS cache_read_tokens,
+					COALESCE(SUM(b.cache_create_tokens), 0) AS cache_create_tokens,
+					(percentile_disc(0.5) WITHIN GROUP (ORDER BY b.first_token_ms) FILTER (WHERE b.first_token_ms IS NOT NULL))::bigint AS ttft_p50_ms,
+					(percentile_disc(0.9) WITHIN GROUP (ORDER BY b.first_token_ms) FILTER (WHERE b.first_token_ms IS NOT NULL))::bigint AS ttft_p90_ms,
+					AVG(b.tps) FILTER (WHERE b.tps IS NOT NULL) AS avg_tps,
+					percentile_disc(0.5) WITHIN GROUP (ORDER BY b.tps) FILTER (WHERE b.tps IS NOT NULL) AS tps_p50
+				FROM base b
+				LEFT JOIN accounts a ON a.id = b.account_id
+				LEFT JOIN err_acc e ON e.account_id = b.account_id
+				GROUP BY b.account_id, a.name, e.errors
+				ORDER BY COUNT(*) DESC
+				LIMIT $2
+			) t
+		),
+		model_agg AS (
+			SELECT COALESCE(json_agg(t ORDER BY requests DESC), '[]'::json) AS payload FROM (
+				SELECT
+					b.model_name AS model,
+					COUNT(*) AS requests,
+					COALESCE(e.errors, 0) AS errors,
+					COALESCE(SUM(b.output_tokens), 0) AS output_tokens,
+					COALESCE(SUM(b.cache_read_tokens), 0) AS cache_read_tokens,
+					COALESCE(SUM(b.cache_create_tokens), 0) AS cache_create_tokens,
+					(percentile_disc(0.5) WITHIN GROUP (ORDER BY b.first_token_ms) FILTER (WHERE b.first_token_ms IS NOT NULL))::bigint AS ttft_p50_ms,
+					(percentile_disc(0.9) WITHIN GROUP (ORDER BY b.first_token_ms) FILTER (WHERE b.first_token_ms IS NOT NULL))::bigint AS ttft_p90_ms,
+					AVG(b.tps) FILTER (WHERE b.tps IS NOT NULL) AS avg_tps,
+					percentile_disc(0.5) WITHIN GROUP (ORDER BY b.tps) FILTER (WHERE b.tps IS NOT NULL) AS tps_p50
+				FROM base b
+				LEFT JOIN err_model e ON e.model_name = b.model_name
+				GROUP BY b.model_name, e.errors
+				ORDER BY COUNT(*) DESC
+				LIMIT $2
+			) t
+		),
+		channel_agg AS (
+			SELECT COALESCE(json_agg(t ORDER BY requests DESC), '[]'::json) AS payload FROM (
+				SELECT
+					b.channel_id,
+					COUNT(*) AS requests,
+					0::bigint AS errors,
+					COALESCE(SUM(b.output_tokens), 0) AS output_tokens,
+					COALESCE(SUM(b.cache_read_tokens), 0) AS cache_read_tokens,
+					COALESCE(SUM(b.cache_create_tokens), 0) AS cache_create_tokens,
+					(percentile_disc(0.5) WITHIN GROUP (ORDER BY b.first_token_ms) FILTER (WHERE b.first_token_ms IS NOT NULL))::bigint AS ttft_p50_ms,
+					(percentile_disc(0.9) WITHIN GROUP (ORDER BY b.first_token_ms) FILTER (WHERE b.first_token_ms IS NOT NULL))::bigint AS ttft_p90_ms,
+					AVG(b.tps) FILTER (WHERE b.tps IS NOT NULL) AS avg_tps,
+					percentile_disc(0.5) WITHIN GROUP (ORDER BY b.tps) FILTER (WHERE b.tps IS NOT NULL) AS tps_p50
+				FROM base b
+				GROUP BY b.channel_id
+				ORDER BY COUNT(*) DESC
+				LIMIT $2
+			) t
+		)
+		SELECT
+			(SELECT payload FROM summary_agg),
+			(SELECT payload FROM account_agg),
+			(SELECT payload FROM model_agg),
+			(SELECT payload FROM channel_agg)
+	`, windowMinutes, limit).Scan(&summaryRaw, &byAccountRaw, &byModelRaw, &byChannelRaw)
+	if err != nil {
+		return err
+	}
+	if len(summaryRaw) > 0 {
+		if err := json.Unmarshal(summaryRaw, &out.Summary); err != nil {
+			return err
+		}
+		out.Summary.ErrorRate = rate(out.Summary.Errors, out.Summary.Requests)
+	}
+	byAccount := []ohlaoRuntimeHotStateItem{}
+	if len(byAccountRaw) > 0 {
+		_ = json.Unmarshal(byAccountRaw, &byAccount)
+		for i := range byAccount {
+			if byAccount[i].AccountID != nil {
+				byAccount[i].Key = fmt.Sprintf("#%d", *byAccount[i].AccountID)
+			}
+			if byAccount[i].AccountName != "" {
+				byAccount[i].Key = byAccount[i].AccountName
+			}
+			byAccount[i].ErrorRate = rate(byAccount[i].Errors, byAccount[i].Requests)
+		}
+	}
+	byModel := []ohlaoRuntimeHotStateItem{}
+	if len(byModelRaw) > 0 {
+		_ = json.Unmarshal(byModelRaw, &byModel)
+		for i := range byModel {
+			byModel[i].Key = byModel[i].Model
+			byModel[i].ErrorRate = rate(byModel[i].Errors, byModel[i].Requests)
+		}
+	}
+	byChannel := []ohlaoRuntimeHotStateItem{}
+	if len(byChannelRaw) > 0 {
+		_ = json.Unmarshal(byChannelRaw, &byChannel)
+		for i := range byChannel {
+			if byChannel[i].ChannelID != nil {
+				byChannel[i].Key = fmt.Sprintf("channel #%d", *byChannel[i].ChannelID)
+			} else {
+				byChannel[i].Key = "unknown channel"
+			}
+			byChannel[i].ErrorRate = rate(byChannel[i].Errors, byChannel[i].Requests)
+		}
 	}
 	out.ByAccount = byAccount
 	out.ByModel = byModel
@@ -370,7 +513,7 @@ func RegisterRuntimeHotStateJob(runner interface {
 		}
 		return false
 	}
-	interval := time.Duration(clampInt(envInt("OPS_REDIS_HOT_STATE_COLLECTOR_INTERVAL_SECONDS", 10), 5, 300)) * time.Second
+	interval := time.Duration(clampInt(envInt("OPS_REDIS_HOT_STATE_COLLECTOR_INTERVAL_SECONDS", 30), 5, 300)) * time.Second
 	limit := clampInt(envInt("OPS_REDIS_HOT_STATE_LIMIT", 12), 5, 30)
 	if log != nil {
 		labels := make([]string, 0, len(windows))

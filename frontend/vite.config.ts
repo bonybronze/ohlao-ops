@@ -7,10 +7,9 @@ import { fileURLToPath } from 'node:url'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 const BACKEND_TARGET = process.env.VITE_BACKEND_URL ?? 'http://localhost:8418'
-const BASE_PATH = process.env.VITE_BASE_PATH ?? '/'
 
-export default defineConfig({
-  base: BASE_PATH,
+export default defineConfig(({ command }) => ({
+  base: process.env.VITE_BASE_PATH ?? (command === 'serve' ? '/' : './'),
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
@@ -53,4 +52,4 @@ export default defineConfig({
       '/healthz': { target: BACKEND_TARGET, changeOrigin: true },
     },
   },
-})
+}))

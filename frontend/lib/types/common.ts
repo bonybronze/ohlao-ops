@@ -72,6 +72,7 @@ export interface Channel {
   balance_threshold: number
   recharge_multiplier?: number | null
   recharge_multiplier_mode: RechargeMultiplierMode
+  discount_rate: number
   non_beijing_day_reset: boolean
   monitor_enabled: boolean
   last_balance?: number | null

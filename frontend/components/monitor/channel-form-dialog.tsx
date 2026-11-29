@@ -74,6 +74,7 @@ interface FormState {
   balance_threshold: string
   recharge_multiplier: string
   recharge_multiplier_mode: RechargeMultiplierMode
+  discount_rate: string
   non_beijing_day_reset: boolean
   monitor_enabled: boolean
   turnstile_enabled: boolean
@@ -105,6 +106,7 @@ function initialState(c?: Channel | null): FormState {
     balance_threshold: c?.balance_threshold != null ? String(c.balance_threshold) : "0",
     recharge_multiplier: c?.recharge_multiplier != null ? String(c.recharge_multiplier) : "",
     recharge_multiplier_mode: rechargeMultiplierMode,
+    discount_rate: c?.discount_rate != null && c.discount_rate > 0 ? String(c.discount_rate) : "1",
     non_beijing_day_reset: c?.non_beijing_day_reset ?? false,
     monitor_enabled: c?.monitor_enabled ?? true,
     turnstile_enabled: c?.turnstile_enabled ?? false,
@@ -261,6 +263,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
       balance_threshold: 0,
       recharge_multiplier: 0,
       recharge_multiplier_mode: form.recharge_multiplier_mode,
+      discount_rate: Number(form.discount_rate.trim() || "1") || 1,
       non_beijing_day_reset: form.non_beijing_day_reset,
       monitor_enabled: form.monitor_enabled,
       turnstile_enabled: !isTokenMode && form.turnstile_enabled,
@@ -348,6 +351,10 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
         if (!Number.isFinite(rechargeMultiplier) || rechargeMultiplier <= 0) {
           throw new Error("充值倍率必须大于 0，或留空跟随上游")
         }
+      }
+      const discountRate = Number(form.discount_rate.trim() || "1")
+      if (!Number.isFinite(discountRate) || discountRate < 0.01 || discountRate > 2) {
+        throw new Error("采购折扣系数必须在 0.01 到 2 之间")
       }
       const loginExtraParams = isTokenMode ? "" : form.login_extra_params.trim()
       const urlAliases = normalizeURLAliasLines(form.url_aliases)
@@ -439,6 +446,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
           balance_threshold: threshold,
           recharge_multiplier: rechargeMultiplier,
           recharge_multiplier_mode: form.recharge_multiplier_mode,
+          discount_rate: discountRate,
           non_beijing_day_reset: form.non_beijing_day_reset,
           monitor_enabled: form.monitor_enabled,
           turnstile_enabled: !isTokenMode && form.turnstile_enabled,
@@ -471,6 +479,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
             balance_threshold: threshold,
             recharge_multiplier: rechargeMultiplier,
             recharge_multiplier_mode: form.recharge_multiplier_mode,
+            discount_rate: discountRate,
             non_beijing_day_reset: form.non_beijing_day_reset,
             monitor_enabled: form.monitor_enabled,
             turnstile_enabled: !isTokenMode && form.turnstile_enabled,
@@ -897,6 +906,24 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
                 </SelectContent>
               </Select>
             </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="channel-discount-rate">采购折扣系数（默认 1 为原价）</Label>
+            <Input
+              id="channel-discount-rate"
+              type="number"
+              step="0.01"
+              min="0.01"
+              max="2"
+              placeholder="1"
+              value={form.discount_rate}
+              onChange={(e) => setForm({ ...form, discount_rate: e.target.value })}
+              disabled={submitting}
+            />
+            <p className="text-[11px] text-muted-foreground">
+              例如 0.7 代表七折充值成本，用于计算双轨实付现金流与折后上游倍率（有效范围 0.01 ~ 2.0）。
+            </p>
           </div>
 
           <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">

@@ -156,7 +156,7 @@ func AutoMigrate(db *gorm.DB) error {
 	if err := dropDeletedAtColumns(db); err != nil {
 		return err
 	}
-	return db.AutoMigrate(
+	if err := db.AutoMigrate(
 		&Channel{},
 		&OwnedSite{},
 		&OwnedPoolAccountCost{},
@@ -185,7 +185,6 @@ func AutoMigrate(db *gorm.DB) error {
 		&OHLaoRateGuardStatus{},
 		&OHLaoBusinessAttribution{},
 		&OHLaoBusinessExternalCost{},
-		&OHLaoChannelManualCost{},
 		&OHLaoChannelProfitReconciliation{},
 		&OHLaoDailyAccountingClosure{},
 		&OHLaoDailyAccountingRawSnapshot{},
@@ -194,7 +193,27 @@ func AutoMigrate(db *gorm.DB) error {
 		&AdaptiveDispatchEvent{},
 		&AIAdvisorConfig{},
 		&AIAdvisorRun{},
-	)
+	); err != nil {
+		return err
+	}
+	if err := db.Model(&Channel{}).Where("discount_rate IS NULL OR discount_rate <= 0").Update("discount_rate", 1).Error; err != nil {
+		return err
+	}
+	return dropEmptyRetiredTable(db, "ohlao_channel_manual_costs")
+}
+
+func dropEmptyRetiredTable(db *gorm.DB, tableName string) error {
+	if !db.Migrator().HasTable(tableName) {
+		return nil
+	}
+	var cnt int64
+	if err := db.Table(tableName).Count(&cnt).Error; err != nil {
+		return nil
+	}
+	if cnt == 0 {
+		_ = db.Migrator().DropTable(tableName)
+	}
+	return nil
 }
 
 func dropDeletedAtColumns(db *gorm.DB) error {

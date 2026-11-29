@@ -33,6 +33,7 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 import { CaptchaFormDialog } from "@/components/monitor/captcha-form-dialog";
 import { NotificationFormDialog } from "@/components/monitor/notification-form-dialog";
 import { apiFetch, getToken } from "@/lib/api";
+import { withAppBase } from "@/lib/base-path";
 import { useTriggerRefresh } from "@/lib/refresh-context";
 import type {
   AppVersion,
@@ -516,8 +517,7 @@ export default function SettingsPage() {
   async function handleDownloadBackup(file: SystemBackupFile) {
     setDownloadingBackup(file.name);
     try {
-      const base = import.meta.env.BASE_URL.replace(/\/$/, "");
-      const res = await fetch(`${base}/api${file.download_path}`, {
+      const res = await fetch(withAppBase(`/api${file.download_path}`), {
         headers: getToken()
           ? {
               Authorization: `Bearer ${getToken()}`,

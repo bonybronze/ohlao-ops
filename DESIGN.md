@@ -4,7 +4,7 @@
 
 ## Runtime and pages
 
-生产是一套 Go API/采集/调度进程，内嵌 React / TypeScript / Vite / Tailwind 前端。**PostgreSQL 18** 是生产默认推荐运行数据库（支持与 Sub2API 共用实例并使用独立库）；同时支持显式配置 `DATABASE_DRIVER=sqlite` 单文件轻量模式，供个人站长或纯上游监控快速免运维试用。Node 只参与构建与前端单测，Python 只用于显式本地校验、隐私审计、干净开源导出与发布辅助（`scripts/release.py`）。
+生产是一套 Go API/采集/调度进程，内嵌 React / TypeScript / Vite / Tailwind 前端。**PostgreSQL 18** 是生产默认推荐运行数据库（支持与 Sub2API 共用实例并使用独立库）；同时支持显式配置 `DATABASE_DRIVER=sqlite` 单文件轻量模式，供个人站长或纯上游监控快速免运维试用。Node 只参与构建与前端单测，Python 只用于显式本地校验、隐私审计与发布规划辅助（`scripts/release.py`）。
 
 | 左侧分组 | 左侧入口 | 路由 | 职责 | 页面 owner |
 | --- | --- | --- | --- | --- |
@@ -119,6 +119,6 @@
 
 ## Verification
 
-公共机制验收覆盖真实 Service 会话复用/退避/凭据恢复、并发上限、关闭监控不登录、取消回执、日结失败恢复、按需 `include_details=false` 摘要与单日详情查询、充值对账活跃渠道默认过滤及合理差额不再误判 `cost_disputed`、登录 IP 限流防护和已确认历史保护；PostgreSQL 验收覆盖分组应用/重复提交/未知回执/撤销/冲突及事务回滚。前端通过 `frontend/vitest.config.ts` 覆盖导航拆分、设计系统圆角 token 对齐、首页 3 步新手引导、倍率守护 5 类未知归因、多周期经营分析与按需号池折叠、充值对账 `-$0.50` 容差及优雅降级组件。
+公共机制验收覆盖真实 Service 会话复用/退避/凭据恢复、并发上限、关闭监控不登录、取消回执、日结失败恢复、按需 `include_details=false` 摘要与单日详情查询、充值对账活跃渠道默认过滤及合理差额不再误判 `cost_disputed`、登录 IP 限流防护和已确认历史保护。前端通过 `frontend/vitest.config.ts` 覆盖导航拆分、设计系统圆角 token 对齐、首页 3 步新手引导、倍率守护 5 类未知归因、多周期经营分析与按需号池折叠、充值对账 `-$0.50` 容差及优雅降级组件。
 
 固定验收命令见 `README.md`、`.github/workflows/ci.yml` 与单入口本地脚本 `scripts/release.py`（`audit` 扫描硬编码私人主机/路径/密钥；`verify` 依次执行 `audit`、`go vet`、`go test ./backend/... ./cmd/...`、`pnpm test`、`pnpm typecheck` 与 `pnpm build`）。CI 使用 PostgreSQL 18.4，`.github/workflows/publish-image.yml` 负责自动发布多架构 GHCR 容器镜像。

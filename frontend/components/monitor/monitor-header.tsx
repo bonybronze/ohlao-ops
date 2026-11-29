@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react"
 import { useLocation } from "react-router-dom"
 import { useTheme } from "next-themes"
-import { Check, ChevronDown, LogOut, Palette, Pencil, Plus, RefreshCw, Sun, Moon } from "lucide-react"
+import { Check, ChevronDown, LogOut, Palette, Pencil, Plus, RefreshCw, Search, Sun, Moon } from "lucide-react"
+import { openCommandPalette } from "@/components/command-palette"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { workspaceSection, workspaceTitle } from "@/lib/ops-navigation"
 import { Button } from "@/components/ui/button"
@@ -38,7 +39,7 @@ import { useTriggerRefresh } from "@/lib/refresh-context"
 import { useAppVersion, useChannels, useMainInstanceConfig, useOwnedSites, useSystemConfig } from "@/lib/queries"
 import type { AppVersion, Channel, ChannelType, OwnedSite } from "@/lib/api-types"
 import { channelTypeLabel, relativeTime } from "@/lib/format"
-import { DESIGN_PRESETS, PALETTE_PRESETS, useDesignPreferences } from "@/components/theme-provider"
+import { DENSITY_PRESETS, DESIGN_PRESETS, PALETTE_PRESETS, useDesignPreferences } from "@/components/theme-provider"
 import { toast } from "sonner"
 
 const MAIN_INSTANCE_NAME_KEY = "ohlao_ops_main_instance_name_v1"
@@ -59,7 +60,7 @@ interface HeaderInstance {
 export function MonitorHeader() {
   const location = useLocation()
   const { resolvedTheme, setTheme } = useTheme()
-  const { design, palette, setDesign, setPalette } = useDesignPreferences()
+  const { design, palette, density, setDesign, setPalette, setDensity } = useDesignPreferences()
   const { username, authDisabled, logout } = useAuth()
   const { openAddSite, openAddPool, openEditSite } = useAddOwnedSite()
   const { selectedInstanceID, selectInstance: setSelectedInstanceID } = useOpsWorkspace()
@@ -274,6 +275,17 @@ export function MonitorHeader() {
       </div>
 
       <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-8 gap-2 px-2 text-xs text-muted-foreground shadow-none hover:text-foreground sm:px-2.5"
+          onClick={openCommandPalette}
+          aria-label="打开命令面板"
+        >
+          <Search className="size-3.5" />
+          <span className="hidden md:inline">快速跳转</span>
+          <kbd className="hidden rounded border border-border bg-muted px-1 py-0.2 font-mono text-[10px] md:inline-block">⌘K</kbd>
+        </Button>
         {!globalPage ? <span className="hidden text-[11px] text-muted-foreground xl:inline">
           上次采集 <span className="ml-1 text-foreground">{relativeTime(lastCollectedAt)}</span>
         </span> : null}
@@ -332,6 +344,14 @@ export function MonitorHeader() {
                   {item.label}
                 </span>
                 {palette === item.value ? <Check className="size-3.5" /> : null}
+              </DropdownMenuItem>
+            ))}
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel className="text-xs text-muted-foreground">信息密度</DropdownMenuLabel>
+            {DENSITY_PRESETS.map((item) => (
+              <DropdownMenuItem key={item.value} className="cursor-pointer justify-between text-xs" onSelect={() => setDensity(item.value)}>
+                <span>{item.label}</span>
+                {density === item.value ? <Check className="size-3.5" /> : null}
               </DropdownMenuItem>
             ))}
           </DropdownMenuContent>

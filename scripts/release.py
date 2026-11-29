@@ -193,7 +193,7 @@ def cmd_plan(args: argparse.Namespace) -> int:
         "commands": [
             f"git fetch origin --tags && git checkout {head}",
             (
-                f"docker build --build-arg VITE_BASE_PATH={args.base_path} "
+                f"docker build "
                 f"--label org.opencontainers.image.revision={head} -t {image} ."
             ),
             (
@@ -219,10 +219,10 @@ def main() -> int:
     p_verify.set_defaults(func=cmd_verify)
 
     p_plan = sub.add_parser("plan", help="Print immutable SHA build & deploy plan without executing remotely")
-    p_plan.add_argument("--tag", required=True, help="Release tag such as v0.1.5")
+    p_plan.add_argument("--tag", required=True, help="Release tag such as v0.2.0")
     p_plan.add_argument("--app-dir", default="/opt/ohlao-ops", help="Target host app directory")
     p_plan.add_argument("--host", default="your-ops-host", help="Target host label")
-    p_plan.add_argument("--base-path", default="/", help="Frontend VITE_BASE_PATH (/ or /ops/)")
+    p_plan.add_argument("--base-path", default="/", help="Deprecated build flag (runtime OPS_BASE_PATH now controls subpaths)")
     p_plan.set_defaults(func=cmd_plan)
 
     args = parser.parse_args()

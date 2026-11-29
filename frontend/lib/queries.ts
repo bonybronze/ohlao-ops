@@ -17,6 +17,7 @@ import type {
   NotificationLogPage,
   OHLaoBillingSummary,
   OHLaoBusinessExternalCostSnapshot,
+  OHLaoCashflowSummary,
   OHLaoRateMonitorSnapshot,
   OHLaoRateGuardStatus,
   OHLaoRechargeLedgerSnapshot,
@@ -475,4 +476,42 @@ export function useOHLaoBusinessExternalCosts(range = "today", start?: string, e
     if (end) params.set("end", end)
   }
   return useApi<OHLaoBusinessExternalCostSnapshot>(enabled ? `/ohlao/business-external-costs?${params.toString()}` : null)
+}
+
+export function useOHLaoCashflowSummary(
+  range = "today",
+  start = "",
+  end = "",
+  month = "",
+  enabled = true,
+) {
+  const params = new URLSearchParams({ range })
+  if (range === "month" && month) {
+    params.set("month", month)
+  }
+  if (range === "custom" && start && end) {
+    params.set("start", start)
+    params.set("end", end)
+  }
+  const path = enabled ? `/ohlao/cashflow-summary?${params.toString()}` : null
+  const query = useApi<OHLaoCashflowSummary>(path)
+  const [forceLoading, setForceLoading] = useState(false)
+
+  async function forceRefetch() {
+    if (!path) return
+    setForceLoading(true)
+    try {
+      const separator = path.includes("?") ? "&" : "?"
+      const data = await apiFetch<OHLaoCashflowSummary>(`${path}${separator}force=1`)
+      query.setData(data)
+    } finally {
+      setForceLoading(false)
+    }
+  }
+
+  return {
+    ...query,
+    fetching: query.fetching || forceLoading,
+    forceRefetch,
+  }
 }

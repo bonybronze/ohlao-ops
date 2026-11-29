@@ -572,6 +572,9 @@ type ohlaoRateMonitorItem struct {
 	UpstreamGroupDescription string   `json:"upstream_group_description,omitempty"`
 	UpstreamRatio            *float64 `json:"upstream_ratio,omitempty"`
 	Margin                   *float64 `json:"margin,omitempty"`
+	ChannelDiscountRate      float64  `json:"channel_discount_rate"`
+	EffectiveUpstreamRatio   *float64 `json:"effective_upstream_ratio,omitempty"`
+	EffectiveMargin          *float64 `json:"effective_margin,omitempty"`
 	Matched                  bool     `json:"matched"`
 	MatchSource              string   `json:"match_source"`
 }
@@ -593,7 +596,7 @@ func registerOHLao(g *gin.RouterGroup, d *Deps) {
 		}
 		c.JSON(http.StatusOK, gin.H{"data": d.CPUGuard.Status()})
 	})
-	g.GET("/ohlao/group-status", ohlaoGroupStatuses)
+	g.GET("/ohlao/group-status", func(c *gin.Context) { ohlaoGroupStatuses(c, d) })
 	g.GET("/ohlao/affiliate/summary", ohlaoAffiliateSummary)
 	g.GET("/ohlao/scheduler/accounts", func(c *gin.Context) { ohlaoSchedulerAccounts(c, d) })
 	g.GET("/ohlao/scheduler/adaptive", func(c *gin.Context) { ohlaoAdaptiveDispatch(c, d) })
@@ -612,15 +615,13 @@ func registerOHLao(g *gin.RouterGroup, d *Deps) {
 	g.GET("/ohlao/recharge-ledger", func(c *gin.Context) { ohlaoRechargeLedger(c, d) })
 	g.POST("/ohlao/recharge-ledger/sync", func(c *gin.Context) { ohlaoRechargeLedgerSync(c, d) })
 	g.GET("/ohlao/subscription-ledger", func(c *gin.Context) { ohlaoSubscriptionLedger(c, d) })
+	g.GET("/ohlao/cashflow-summary", func(c *gin.Context) { ohlaoCashflowSummary(c, d) })
 	g.GET("/ohlao/business-attributions", func(c *gin.Context) { ohlaoListBusinessAttributions(c, d) })
 	g.POST("/ohlao/business-attributions", func(c *gin.Context) { ohlaoSaveBusinessAttribution(c, d) })
 	g.DELETE("/ohlao/business-attributions", func(c *gin.Context) { ohlaoDeleteBusinessAttribution(c, d) })
 	g.GET("/ohlao/business-external-costs", func(c *gin.Context) { ohlaoListBusinessExternalCosts(c, d) })
 	g.POST("/ohlao/business-external-costs", func(c *gin.Context) { ohlaoCreateBusinessExternalCost(c, d) })
 	g.DELETE("/ohlao/business-external-costs/:id", func(c *gin.Context) { ohlaoDeleteBusinessExternalCost(c, d) })
-	g.GET("/ohlao/channel-manual-costs", func(c *gin.Context) { ohlaoListChannelManualCosts(c, d) })
-	g.POST("/ohlao/channel-manual-costs", func(c *gin.Context) { ohlaoCreateChannelManualCost(c, d) })
-	g.DELETE("/ohlao/channel-manual-costs/:id", func(c *gin.Context) { ohlaoDeleteChannelManualCost(c, d) })
 	g.POST("/ohlao/channel-profit-reconciliations", func(c *gin.Context) { ohlaoSaveChannelProfitReconciliation(c, d) })
 	g.DELETE("/ohlao/channel-profit-reconciliations/:id", func(c *gin.Context) { ohlaoDeleteChannelProfitReconciliation(c, d) })
 	g.GET("/ohlao/daily-accounting-closures", func(c *gin.Context) { ohlaoListDailyAccountingClosures(c, d) })

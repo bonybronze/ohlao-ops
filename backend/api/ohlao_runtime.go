@@ -2,15 +2,19 @@ package api
 
 import (
 	"context"
+	"crypto/subtle"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
+	"os"
 	"sort"
 	"strings"
 	"time"
 
+	"github.com/bejix/upstream-ops/backend/auth"
 	"github.com/bejix/upstream-ops/backend/storage"
 	"github.com/gin-gonic/gin"
 	"github.com/lib/pq"
@@ -36,7 +40,24 @@ func ohlaoRuntimeWindowFromQuery(raw string) ohlaoRuntimeWindow {
 }
 
 
-func ohlaoGroupStatuses(c *gin.Context) {
+const groupStatusCacheTTL = 5 * time.Second
+
+func ohlaoGroupStatuses(c *gin.Context, d *Deps) {
+	if !authorizeOHLaoGroupStatus(c, d) {
+		fail(c, http.StatusForbidden, errors.New("forbidden"))
+		return
+	}
+
+	if d != nil {
+		d.groupStatusMu.Lock()
+		defer d.groupStatusMu.Unlock()
+		if len(d.groupStatusCacheData) > 0 && time.Since(d.groupStatusCacheAt) < groupStatusCacheTTL {
+			c.Header("Cache-Control", "no-store")
+			c.JSON(http.StatusOK, gin.H{"data": d.groupStatusCacheData, "generated_at": d.groupStatusCacheAt})
+			return
+		}
+	}
+
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
 	defer cancel()
 
@@ -52,8 +73,69 @@ func ohlaoGroupStatuses(c *gin.Context) {
 		fail(c, http.StatusInternalServerError, err)
 		return
 	}
+	if d != nil {
+		d.groupStatusCacheData = items
+		d.groupStatusCacheAt = observedAt
+	}
 	c.Header("Cache-Control", "no-store")
 	c.JSON(http.StatusOK, gin.H{"data": items, "generated_at": observedAt})
+}
+
+func authorizeOHLaoGroupStatus(c *gin.Context, d *Deps) bool {
+	if c == nil || c.Request == nil {
+		return false
+	}
+	if d != nil && d.Runtime != nil {
+		authSvc := d.Runtime.CurrentAuth()
+		if authSvc == nil {
+			return true
+		}
+		if tok := auth.ExtractToken(c.Request); tok != "" {
+			if _, err := authSvc.Verify(tok); err == nil {
+				return true
+			}
+		}
+	}
+
+	var expectedTokens []string
+	for _, envKey := range []string{"OPS_STATUS_TOKEN", "OPS_AFFILIATE_TOKEN"} {
+		if val := strings.TrimSpace(os.Getenv(envKey)); val != "" {
+			expectedTokens = append(expectedTokens, val)
+		}
+	}
+	if len(expectedTokens) > 0 {
+		candidates := []string{
+			strings.TrimSpace(c.GetHeader("X-Ops-Status-Token")),
+			strings.TrimSpace(c.Query("token")),
+		}
+		for _, expected := range expectedTokens {
+			for _, provided := range candidates {
+				if len(provided) == len(expected) && subtle.ConstantTimeCompare([]byte(provided), []byte(expected)) == 1 {
+					return true
+				}
+			}
+		}
+		return false
+	}
+
+	return isInternalStatusRequestIP(c.Request.RemoteAddr)
+}
+
+var tailscaleCGNATNet = &net.IPNet{
+	IP:   net.IPv4(100, 64, 0, 0),
+	Mask: net.CIDRMask(10, 32),
+}
+
+func isInternalStatusRequestIP(remoteAddr string) bool {
+	host := strings.TrimSpace(remoteAddr)
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	ip := net.ParseIP(host)
+	if ip == nil {
+		return false
+	}
+	return ip.IsLoopback() || (tailscaleCGNATNet != nil && tailscaleCGNATNet.Contains(ip))
 }
 
 func ohlaoBillingSummaryView(c *gin.Context, d *Deps) {

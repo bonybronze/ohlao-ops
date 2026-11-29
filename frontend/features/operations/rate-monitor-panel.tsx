@@ -365,7 +365,7 @@ export function GroupRateMonitorPanel({
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="h-9 border-warning/30 px-2 text-xs text-warning"
+                    className="h-9 whitespace-nowrap shrink-0 border-warning/30 px-2 text-xs text-warning"
                     onClick={() => setShowRateErrors(true)}
                   >
                     {errors.length} 个读取失败
@@ -431,7 +431,7 @@ export function GroupRateMonitorPanel({
                           type="button"
                           variant="outline"
                           size="sm"
-                          className="h-7 shrink-0 px-2 text-xs"
+                          className="h-7 whitespace-nowrap shrink-0 px-2 text-xs"
                           onClick={() => setSelectedGroup(group)}
                         >
                           详情
@@ -575,11 +575,23 @@ export function GroupRateMonitorPanel({
                             <div className="max-w-56 truncate text-xs text-muted-foreground" title={entry.upstream_group_description}>{entry.upstream_group_description}</div>
                           ) : null}
                         </TableCell>
-                        <TableCell className="font-mono text-xs">{formatRatio(entry.upstream_ratio)}</TableCell>
+                        <TableCell className="font-mono text-xs">
+                          <div>{formatRatio(entry.upstream_ratio)}</div>
+                          {entry.channel_discount_rate != null && Math.abs(entry.channel_discount_rate - 1) > 0.0001 && entry.effective_upstream_ratio != null ? (
+                            <div className="mt-0.5 inline-flex items-center rounded bg-brand/10 px-1.5 py-0.5 text-[10px] text-brand whitespace-nowrap">
+                              折后 ×{formatRatio(entry.effective_upstream_ratio)}
+                            </div>
+                          ) : null}
+                        </TableCell>
                         <TableCell>
-                          <span className={cn("rounded-full px-2 py-1 font-mono text-xs", rateEntryMarginToneClass(entry))}>
+                          <span className={cn("rounded-full px-2 py-1 font-mono text-xs whitespace-nowrap", rateEntryMarginToneClass(entry))}>
                             {formatMargin(entry.margin)}
                           </span>
+                          {entry.channel_discount_rate != null && Math.abs(entry.channel_discount_rate - 1) > 0.0001 && entry.effective_margin != null ? (
+                            <div className="mt-1 font-mono text-[10px] text-muted-foreground whitespace-nowrap">
+                              折后差额 {formatMargin(entry.effective_margin)}
+                            </div>
+                          ) : null}
                           {isRateMonitorEntryInverted(entry) && !isRateMonitorEntryActive(entry) ? (
                             <div className="mt-1 text-[10px] text-muted-foreground">已暂停，不推送</div>
                           ) : null}

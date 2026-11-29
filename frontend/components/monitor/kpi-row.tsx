@@ -141,14 +141,17 @@ export function KpiRow() {
 
   return (
     <div className="grid grid-cols-1 gap-3 @min-[560px]:grid-cols-2 @min-[800px]:grid-cols-3 @min-[1160px]:grid-cols-6">
-      {kpis.map((k) => (
+      {kpis.map((k, index) => (
         <Card
           key={k.label}
-          className="relative min-w-0 gap-2 border p-2.5 shadow-none"
+          className={cn(
+            "relative min-w-0 gap-2 border p-2.5 shadow-none transition-colors",
+            index === 0 ? "ops-kpi-hero" : "ops-surface",
+          )}
         >
           <div className="flex min-w-0 flex-col">
             <span className="min-h-5 pr-6 text-xs text-muted-foreground">{k.label}</span>
-            <p className="mt-1 text-lg font-semibold tracking-tight text-foreground">{k.value}</p>
+            <p className="mt-1 font-mono text-lg font-semibold tracking-tight text-foreground tabular-nums">{k.value}</p>
             <p className="mt-1 min-w-0 text-xs">{k.footer}</p>
           </div>
           <span className={cn("absolute right-2.5 top-2.5 flex size-5 items-center justify-center rounded-sm", k.iconBg)}>

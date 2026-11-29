@@ -4,10 +4,16 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
+	"github.com/bejix/upstream-ops/backend/auth"
+	"github.com/bejix/upstream-ops/backend/config"
 	"github.com/bejix/upstream-ops/backend/global"
+	"github.com/bejix/upstream-ops/backend/runtimeconfig"
 	"github.com/gin-gonic/gin"
 )
 
@@ -90,6 +96,7 @@ func TestVersionEndpointExplainsPrivateRepoToken(t *testing.T) {
 
 func withGitHubReleaseServer(t *testing.T, status int, body string) {
 	t.Helper()
+	resetVersionCache()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(status)
@@ -124,4 +131,68 @@ func requestVersion(t *testing.T) versionResponse {
 		t.Fatalf("decode response: %v", err)
 	}
 	return resp
+}
+
+func TestVersionEndpointCachesAndProtectsForce(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	resetVersionCache()
+
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n := hits.Add(1)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"tag_name":"v999.0.` + string(rune('0'+n)) + `","html_url":"https://github.com/margetrp-hub/ohlao-ops/releases"}`))
+	}))
+	t.Cleanup(srv.Close)
+
+	oldURL := githubLatestReleaseURL
+	oldClient := githubReleaseClient
+	githubLatestReleaseURL = srv.URL
+	githubReleaseClient = srv.Client()
+	t.Cleanup(func() {
+		githubLatestReleaseURL = oldURL
+		githubReleaseClient = oldClient
+		resetVersionCache()
+	})
+
+	cfgPath := filepath.Join(t.TempDir(), "config.yaml")
+	cfg := &config.Config{Auth: config.AuthConfig{Enabled: true, Username: "admin", Password: "secret", SessionTTLHours: 1}}
+	if err := config.Save(cfgPath, cfg); err != nil {
+		t.Fatal(err)
+	}
+	authSvc, err := auth.New("admin", "secret", "unit-secret", time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mgr := runtimeconfig.New(cfgPath, "unit-secret", nil, nil, nil, nil, authSvc, nil, config.ProxyConfig{}, config.UpstreamConfig{}, nil)
+
+	r := gin.New()
+	registerVersion(r.Group("/api"), &Deps{Runtime: mgr})
+
+	// 1. Initial call warms cache.
+	rec1 := httptest.NewRecorder()
+	r.ServeHTTP(rec1, httptest.NewRequest(http.MethodGet, "/api/version", nil))
+	if rec1.Code != http.StatusOK || hits.Load() != 1 {
+		t.Fatalf("first call code=%d hits=%d", rec1.Code, hits.Load())
+	}
+
+	// 2. Anonymous ?force=1 must still hit cache.
+	rec2 := httptest.NewRecorder()
+	r.ServeHTTP(rec2, httptest.NewRequest(http.MethodGet, "/api/version?force=1", nil))
+	if rec2.Code != http.StatusOK || hits.Load() != 1 {
+		t.Fatalf("anonymous force bypassed cache: hits=%d", hits.Load())
+	}
+
+	// 3. Authenticated admin ?force=1 bypasses cache.
+	tok, _, err := authSvc.Login("admin", "secret")
+	if err != nil {
+		t.Fatal(err)
+	}
+	req3 := httptest.NewRequest(http.MethodGet, "/api/version?force=1", nil)
+	req3.Header.Set("Authorization", "Bearer "+tok)
+	rec3 := httptest.NewRecorder()
+	r.ServeHTTP(rec3, req3)
+	if rec3.Code != http.StatusOK || hits.Load() != 2 {
+		t.Fatalf("authenticated force did not refresh: code=%d hits=%d", rec3.Code, hits.Load())
+	}
 }

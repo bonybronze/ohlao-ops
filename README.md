@@ -67,7 +67,6 @@ docker compose up -d
 ```bash
 docker pull ghcr.io/margetrp-hub/ohlao-ops:latest
 ```
-```
 
 - 完整环境变量与目录说明请见 [`.env.example`](.env.example) 与 [`config.example.yaml`](config.example.yaml)。
 - 详细部署教程、子路径挂载及 HTTPS 反代示例请参考：
@@ -93,7 +92,7 @@ docker pull ghcr.io/margetrp-hub/ohlao-ops:latest
 
 - Go `1.24+`（或兼容 Go toolchain）
 - Node.js `22+` & `pnpm 9+`
-- Python `3.10+`（运行本地一站式校验与开源发行导出脚本）
+- Python `3.10+`（运行本地一站式校验、隐私审计与发布规划脚本）
 
 ### 常用开发命令
 

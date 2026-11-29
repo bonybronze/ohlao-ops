@@ -117,7 +117,7 @@ export function BalanceOverview() {
   const activeDot = isMobile ? { r: 4, strokeWidth: 0 } : { r: 5, strokeWidth: 0 }
 
   return (
-    <Card className="ops-surface ops-card-motion border shadow-none lg:h-100">
+    <Card className="ops-surface ops-card-motion flex h-full flex-col border shadow-none lg:min-h-100">
       <CardHeader className="flex shrink-0 flex-row items-center justify-between pb-2">
         <CardTitle className="text-sm font-semibold">资金与成本趋势</CardTitle>
         <div className="flex rounded-md border border-border/70 bg-muted/25 p-0.5" aria-label="趋势周期">

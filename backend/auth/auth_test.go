@@ -50,3 +50,25 @@ func TestRememberedLoginLifetimeAndCredentials(t *testing.T) {
 		}
 	}
 }
+
+func TestPasswordChangeInvalidatesExistingTokens(t *testing.T) {
+	oldSvc, err := New("admin", "old-password", "shared-secret", 7*24*time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tok, _, err := oldSvc.Login("admin", "old-password")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sub, err := oldSvc.Verify(tok); err != nil || sub != "admin" {
+		t.Fatalf("verify before password change failed: sub=%q err=%v", sub, err)
+	}
+
+	newSvc, err := New("admin", "new-password", "shared-secret", 7*24*time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := newSvc.Verify(tok); err == nil {
+		t.Fatal("token issued before password change must be rejected")
+	}
+}

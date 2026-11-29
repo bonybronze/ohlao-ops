@@ -53,9 +53,9 @@ function MainInstanceHome() {
       ) : (
         <HomeHealthSummary accounts={scheduler.data?.items ?? []} loading={scheduler.loading} />
       )}
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-5">
-        <div className="lg:col-span-3"><BalanceOverview /></div>
-        <div className="lg:col-span-2"><MultiplierChanges /></div>
+      <div className="grid grid-cols-1 items-stretch gap-3 lg:grid-cols-5">
+        <div className="flex min-w-0 flex-col lg:col-span-3"><BalanceOverview /></div>
+        <div className="flex min-w-0 flex-col lg:col-span-2"><MultiplierChanges /></div>
       </div>
       <BottomPanels />
     </>

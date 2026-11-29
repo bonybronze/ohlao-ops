@@ -20,7 +20,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { InstanceDataNotice } from "@/components/monitor/instance-data-notice"
 import { Sub2APIRequiredNotice } from "@/components/monitor/sub2api-required-notice"
 import { apiDownload, apiFetch } from "@/lib/api"
-import { useChannels, useOHLaoRateMonitor, useOwnedSites, useSystemCapabilities } from "@/lib/queries"
+import { useChannels, useOHLaoCashflowSummary, useOHLaoRateMonitor, useOwnedSites, useSystemCapabilities } from "@/lib/queries"
 import { useTriggerRefresh } from "@/lib/refresh-context"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import { syncChannelStream } from "@/lib/sync-stream"
@@ -146,6 +146,7 @@ export default function AnalysisPage() {
 
   const today = todayDateString()
   const rateMonitor = useOHLaoRateMonitor(rateMonitorChannelIDs, "today", today, today, "business")
+  const cashflow = useOHLaoCashflowSummary(analysisRange, customStart, customEnd, "", true)
   const isRateMonitorCurrent = rateMonitor.data
     ? isBillingForSelectedRange(rateMonitor.data.billing, "today", today, today)
     : false
@@ -229,9 +230,11 @@ export default function AnalysisPage() {
     try {
       if (analysisRange === "today") {
         await rateMonitor.forceRefetchNow()
+        await cashflow.forceRefetch().catch(() => {})
         refresh()
       } else if (historyQuery) {
         await loadHistory(historyQuery)
+        await cashflow.forceRefetch().catch(() => {})
       }
       const refreshedAt = new Date().toLocaleTimeString("zh-CN", {
         hour: "2-digit",
@@ -286,6 +289,23 @@ export default function AnalysisPage() {
 
   const summary = historySnapshot?.summary
   const channelSummary = historySnapshot?.channel_summary ?? []
+  const maxChannelAbsMargin = Math.max(...channelSummary.map((item) => Math.abs(item.channel_margin)), 1)
+
+  const accrualRevenue = analysisRange === "today"
+    ? (billing?.today_user_billed_cost ?? billing?.today_billed_cost ?? 0)
+    : (summary?.customer_revenue ?? 0)
+  const accrualCost = analysisRange === "today"
+    ? (billing?.today_actual_cost ?? 0)
+    : ((summary?.channel_cost ?? 0) + (summary?.external_cost ?? 0))
+  const accrualProfit = analysisRange === "today"
+    ? (billing?.today_profit ?? 0)
+    : (summary?.operating_profit ?? 0)
+  const accrualMarginRate = accrualRevenue > 0 ? accrualProfit / accrualRevenue : null
+  const cashflowData = cashflow.data
+  const discountSavings = Math.max(
+    (cashflowData?.cash_out.raw_channel_recharge ?? 0) - (cashflowData?.cash_out.discounted_channel_recharge ?? 0),
+    0,
+  )
 
   return (
     <div className="space-y-4">
@@ -366,6 +386,105 @@ export default function AnalysisPage() {
           </Button>
         </div>
       </div>
+
+      <section aria-label="双轨经营对照" className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+        <Card className="ops-dual-track-card py-0">
+          <CardHeader className="flex flex-row items-center justify-between border-b border-border/70 px-4 py-2.5">
+            <div>
+              <CardTitle className="text-sm font-semibold">消耗核算口径</CardTitle>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">按实际 API 调用计费收入与上游消耗成本核算毛利</p>
+            </div>
+            <Badge variant="outline" className="text-[11px] whitespace-nowrap shrink-0">Accrual / Usage</Badge>
+          </CardHeader>
+          <CardContent className="grid grid-cols-3 gap-3 px-4 py-3">
+            <div>
+              <p className="text-[11px] text-muted-foreground">消耗计费收入</p>
+              <p className="mt-1 font-mono text-base font-semibold text-brand tabular-nums">
+                {money(accrualRevenue, { precise: true })}
+              </p>
+            </div>
+            <div>
+              <p className="text-[11px] text-muted-foreground">消耗对应成本</p>
+              <p className="mt-1 font-mono text-base font-semibold text-warning tabular-nums">
+                {money(accrualCost, { precise: true })}
+              </p>
+            </div>
+            <div>
+              <p className="text-[11px] text-muted-foreground">账面毛利</p>
+              <p className={cn("mt-1 font-mono text-base font-semibold tabular-nums", accrualProfit < 0 ? "text-danger" : "text-success")}>
+                {money(accrualProfit, { precise: true })}
+              </p>
+              {accrualMarginRate != null ? (
+                <p className="text-[10px] text-muted-foreground">毛利率 {percentText(accrualMarginRate)}</p>
+              ) : null}
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="ops-dual-track-card py-0">
+          <CardHeader className="flex flex-row items-center justify-between border-b border-border/70 px-4 py-2.5">
+            <div>
+              <CardTitle className="text-sm font-semibold">现金收支口径</CardTitle>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">客户订单实收现金 vs 渠道折后实付充值与外购支出</p>
+            </div>
+            <Badge
+              variant="outline"
+              className={cn(
+                "text-[11px] whitespace-nowrap shrink-0",
+                cashflowData?.sub2api_connected ? "border-success/40 text-success" : "text-muted-foreground",
+              )}
+            >
+              {cashflowData == null
+                ? (cashflow.loading ? "加载中" : "待刷新")
+                : cashflowData.sub2api_connected
+                  ? "Cashflow · 折后实付"
+                  : "Sub2API 未连 · 仅统计实付"}
+            </Badge>
+          </CardHeader>
+          <CardContent className="grid grid-cols-3 gap-3 px-4 py-3">
+            <div>
+              <p className="text-[11px] text-muted-foreground">实收现金（含订阅）</p>
+              <p className="mt-1 font-mono text-base font-semibold text-brand tabular-nums">
+                {cashflowData ? money(cashflowData.cash_in.total_revenue, { precise: true }) : "—"}
+              </p>
+              {cashflowData ? (
+                <p className="text-[10px] text-muted-foreground">
+                  余额 {money(cashflowData.cash_in.balance_recharge_revenue)} · 订阅 {money(cashflowData.cash_in.subscription_revenue)}
+                </p>
+              ) : null}
+            </div>
+            <div>
+              <p className="text-[11px] text-muted-foreground">折后实付支出</p>
+              <p className="mt-1 font-mono text-base font-semibold text-warning tabular-nums">
+                {cashflowData ? money(cashflowData.cash_out.total_paid, { precise: true }) : "—"}
+              </p>
+              {cashflowData ? (
+                <p className="text-[10px] text-muted-foreground">
+                  折后充值 {money(cashflowData.cash_out.discounted_channel_recharge)}
+                  {discountSavings > 0.005 ? `（省 ${money(discountSavings)}）` : ""}
+                  {cashflowData.cash_out.external_purchase_cost > 0 ? ` + 外购 ${money(cashflowData.cash_out.external_purchase_cost)}` : ""}
+                </p>
+              ) : null}
+            </div>
+            <div>
+              <p className="text-[11px] text-muted-foreground">净现金流结余</p>
+              <p
+                className={cn(
+                  "mt-1 font-mono text-base font-semibold tabular-nums",
+                  (cashflowData?.net_cashflow ?? 0) < 0 ? "text-danger" : "text-success",
+                )}
+              >
+                {cashflowData ? money(cashflowData.net_cashflow, { precise: true }) : "—"}
+              </p>
+              {cashflowData ? (
+                <p className="text-[10px] text-muted-foreground">
+                  收款 {cashflowData.cash_in.total_orders} 笔 · 充值 {cashflowData.cash_out.recharge_records} 笔
+                </p>
+              ) : null}
+            </div>
+          </CardContent>
+        </Card>
+      </section>
 
       {analysisRange === "today" ? (
         <>
@@ -518,7 +637,15 @@ export default function AnalysisPage() {
                       <TableCell className="text-right font-mono text-xs tabular-nums">{money(ch.customer_revenue, { precise: true })}</TableCell>
                       <TableCell className="text-right font-mono text-xs tabular-nums">{money(ch.channel_cost, { precise: true })}</TableCell>
                       <TableCell className={cn("text-right font-mono text-xs font-semibold tabular-nums", ch.channel_margin < 0 ? "text-danger" : "text-success")}>
-                        {money(ch.channel_margin, { precise: true })}
+                        <div className="flex flex-col items-end gap-1">
+                          <span>{money(ch.channel_margin, { precise: true })}</span>
+                          <span className="h-1 w-20 overflow-hidden rounded-full bg-muted/60">
+                            <span
+                              className={cn("block h-full rounded-full", ch.channel_margin < 0 ? "bg-danger/70" : "bg-success/75")}
+                              style={{ width: `${Math.max(Math.round((Math.abs(ch.channel_margin) / maxChannelAbsMargin) * 100), 6)}%` }}
+                            />
+                          </span>
+                        </div>
                       </TableCell>
                       <TableCell className={cn("pr-4 text-right font-mono text-xs font-semibold tabular-nums", ch.channel_margin < 0 ? "text-danger" : "text-success")}>
                         {percentText(ch.profit_rate)}

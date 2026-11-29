@@ -21,6 +21,9 @@ export interface OHLaoRateMonitorEntry {
   upstream_group_description?: string
   upstream_ratio?: number
   margin?: number
+  channel_discount_rate?: number
+  effective_upstream_ratio?: number
+  effective_margin?: number
   matched: boolean
   match_source: string
 }
@@ -83,27 +86,6 @@ export interface OHLaoBusinessExternalCostItem {
 
 export interface OHLaoBusinessExternalCostSnapshot {
   items: OHLaoBusinessExternalCostItem[]
-  total: number
-  range_key: string
-  range_label: string
-  range_start: string
-  range_end: string
-}
-
-export interface OHLaoChannelManualCostItem {
-  id: number
-  channel_id: number
-  channel_name?: string
-  cost_date: string
-  amount: number
-  currency: string
-  note?: string
-  created_at: string
-  updated_at: string
-}
-
-export interface OHLaoChannelManualCostSnapshot {
-  items: OHLaoChannelManualCostItem[]
   total: number
   range_key: string
   range_label: string
@@ -573,4 +555,41 @@ export interface OHLaoRateGuardStatus {
     failure_since?: string
     last_success_at?: string
   }[]
+}
+
+export interface OHLaoCashflowChannelItem {
+  channel_id: number
+  channel_name: string
+  discount_rate: number
+  raw_recharge: number
+  discounted_paid: number
+  records: number
+}
+
+export interface OHLaoCashflowSummary {
+  range_key: string
+  range_label: string
+  range_start: string
+  range_end: string
+  generated_at: string
+  sub2api_connected: boolean
+  sub2api_error?: string
+  cash_in: {
+    balance_recharge_revenue: number
+    balance_orders: number
+    subscription_revenue: number
+    subscription_orders: number
+    total_revenue: number
+    total_orders: number
+  }
+  cash_out: {
+    raw_channel_recharge: number
+    discounted_channel_recharge: number
+    recharge_records: number
+    external_purchase_cost: number
+    external_cost_records: number
+    total_paid: number
+  }
+  net_cashflow: number
+  channels: OHLaoCashflowChannelItem[]
 }
