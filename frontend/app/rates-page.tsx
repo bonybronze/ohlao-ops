@@ -12,7 +12,7 @@ import { useChannels, useOHLaoRateMonitor, useOwnedSites, useSystemCapabilities 
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import type { Channel } from "@/lib/api-types"
 import { buildManagedSites, todayDateString } from "@/features/operations/shared"
-import { GroupRateMonitorPanel } from "@/features/operations/channel-views"
+import { GroupRateMonitorPanel } from "@/features/operations/rate-monitor-panel"
 
 export default function RatesPage() {
   const channels = useChannels()

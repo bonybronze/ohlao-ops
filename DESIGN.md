@@ -90,8 +90,6 @@
 
 投影归 `api/ohlao_rate_guard_status.go`，只存一行最新快照，不新增无限历史表；并向后兼容输出 `inverted_accounts`、`unknown_breakdown`（5 类结构化归因：`channel_disabled`、`channel_fetch_error`、`no_channel_match`、`unmapped_key`、`missing_upstream_ratio`，五者之和等于 `unknown_relations`）与 `unknown_samples`（最多 30 条采样）。渠道错误复用现有诊断，恢复即清除。UI 归 `frontend/components/monitor/rate-guard-status.tsx`，展示倒挂账号、5 类归因计数、「检查渠道 / 管理渠道 Key」跳转与「应急放行倒挂来源」自动/手动开关（直接对接 `/ohlao/scheduler/adaptive`）。连续失败计数保留 API 兼容，不再混作醒目的执行失败次数；刷新失败保留旧快照并提示，刷新按钮只读，不触发守护写入。
 
-分组归 `api/ohlao_grouping.go`：预览 → 重验实时价格/配置 → 幂等应用 → 事务回执/读回；未知网络结果按原操作 ID 查回。撤销只移除本次新增关系，发现后续人工改动则拒绝覆盖。账号命名、绑定字段与 0.01 加价条件不变。退役的 `/groups` 设计页不重新上线；接口及回归测试保留。恢复边界见 [部署说明](deploy/README.md#key-grouping-workflow)。
-
 ## Retained exceptions
 
 | 例外 | owner 与保留原因 | 不合并的边界 |
@@ -123,4 +121,4 @@
 
 公共机制验收覆盖真实 Service 会话复用/退避/凭据恢复、并发上限、关闭监控不登录、取消回执、日结失败恢复、按需 `include_details=false` 摘要与单日详情查询、充值对账活跃渠道默认过滤及合理差额不再误判 `cost_disputed`、登录 IP 限流防护和已确认历史保护；PostgreSQL 验收覆盖分组应用/重复提交/未知回执/撤销/冲突及事务回滚。前端通过 `frontend/vitest.config.ts` 覆盖导航拆分、设计系统圆角 token 对齐、首页 3 步新手引导、倍率守护 5 类未知归因、多周期经营分析与按需号池折叠、充值对账 `-$0.50` 容差及优雅降级组件。
 
-固定验收命令见 `README.md`、`.github/workflows/ci.yml` 与单入口本地脚本 `scripts/release.py`（`audit` 扫描硬编码私人主机/路径/密钥；`verify` 依次执行 `audit`、`go vet`、`go test ./backend/... ./cmd/...`、`pnpm test`、`pnpm typecheck` 与 `pnpm build`；`export-oss` 一键生成零私人提交历史的干净开源发行仓）。CI 使用 PostgreSQL 18.4，`.github/workflows/publish-image.yml` 负责自动发布多架构 GHCR 容器镜像。
+固定验收命令见 `README.md`、`.github/workflows/ci.yml` 与单入口本地脚本 `scripts/release.py`（`audit` 扫描硬编码私人主机/路径/密钥；`verify` 依次执行 `audit`、`go vet`、`go test ./backend/... ./cmd/...`、`pnpm test`、`pnpm typecheck` 与 `pnpm build`）。CI 使用 PostgreSQL 18.4，`.github/workflows/publish-image.yml` 负责自动发布多架构 GHCR 容器镜像。

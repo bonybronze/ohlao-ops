@@ -1,22 +1,20 @@
 #!/usr/bin/env python3
-"""Single-entrypoint local audit, verification, release planning, and clean OSS exporter for OHLao Ops.
+"""Single-entrypoint local audit, verification, and release planning helper for OHLao Ops.
 
 Safety:
 - Read-only with respect to production hosts, Git remotes, and production databases.
-- Designed so local builds/tests and open-source leak audits run cleanly in CI or on any contributor machine.
+- Designed so local builds/tests and leak audits run cleanly in CI or on any contributor machine.
 """
 
 from __future__ import annotations
 
 import argparse
-import io
 import json
 import os
 import pathlib
 import re
 import shutil
 import subprocess
-import tarfile
 from datetime import datetime, timezone
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -208,43 +206,8 @@ def cmd_plan(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_export_oss(args: argparse.Namespace) -> int:
-    findings = scan_tracked_audit()
-    if findings:
-        print(json.dumps({"ok": False, "error": "audit failed before export", "findings": findings}, ensure_ascii=False, indent=2))
-        return 1
-
-    out_dir = pathlib.Path(args.out).resolve()
-    if out_dir.exists() and any(out_dir.iterdir()):
-        if not args.force:
-            raise SystemExit(f"Output directory is not empty: {out_dir} (pass --force to replace)")
-        shutil.rmtree(out_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
-
-    proc = subprocess.run(["git", "archive", "--format=tar", "HEAD"], cwd=str(ROOT), stdout=subprocess.PIPE, check=True)
-    with tarfile.open(fileobj=io.BytesIO(proc.stdout), mode="r:") as tf:
-        try:
-            tf.extractall(out_dir, filter="data")
-        except TypeError:
-            tf.extractall(out_dir)
-
-    rc, _ = run(["git", "init", "-b", "main"], out_dir)
-    if rc != 0:
-        raise RuntimeError("git init failed in exported directory")
-    rc, _ = run(["git", "config", "user.name", "OHLao Ops Maintainers"], out_dir)
-    rc, _ = run(["git", "config", "user.email", "maintainers@example.com"], out_dir)
-    rc, _ = run(["git", "add", "-A"], out_dir)
-    rc, msg = run(["git", "commit", "-m", f"feat: initial open-source release v{read_app_version()}"], out_dir)
-    if rc != 0:
-        raise RuntimeError(f"git commit failed: {msg}")
-
-    _, exported_sha = run(["git", "rev-parse", "HEAD"], out_dir)
-    print(json.dumps({"ok": True, "exported_to": str(out_dir), "commit": exported_sha, "version": read_app_version()}, ensure_ascii=False, indent=2))
-    return 0
-
-
 def main() -> int:
-    parser = argparse.ArgumentParser(description="OHLao Ops local release, audit & OSS export helper")
+    parser = argparse.ArgumentParser(description="OHLao Ops local release, audit & verify helper")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_audit = sub.add_parser("audit", help="Scan tracked files for private IPs, domains, keys, and local paths")
@@ -256,16 +219,11 @@ def main() -> int:
     p_verify.set_defaults(func=cmd_verify)
 
     p_plan = sub.add_parser("plan", help="Print immutable SHA build & deploy plan without executing remotely")
-    p_plan.add_argument("--tag", required=True, help="Release tag such as v0.0.36")
+    p_plan.add_argument("--tag", required=True, help="Release tag such as v0.1.5")
     p_plan.add_argument("--app-dir", default="/opt/ohlao-ops", help="Target host app directory")
     p_plan.add_argument("--host", default="your-ops-host", help="Target host label")
     p_plan.add_argument("--base-path", default="/", help="Frontend VITE_BASE_PATH (/ or /ops/)")
     p_plan.set_defaults(func=cmd_plan)
-
-    p_export = sub.add_parser("export-oss", help="Export clean single-commit open-source repo with zero private history")
-    p_export.add_argument("--out", required=True, help="Destination directory for the clean OSS repository")
-    p_export.add_argument("--force", action="store_true", help="Overwrite destination directory if non-empty")
-    p_export.set_defaults(func=cmd_export_oss)
 
     args = parser.parse_args()
     return args.func(args)

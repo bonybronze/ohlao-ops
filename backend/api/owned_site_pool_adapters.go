@@ -309,14 +309,6 @@ func ownedPoolGatewayBillingURLs(site *storage.OwnedSite) []string {
 	return out
 }
 
-func ownedPoolGatewayHostKey(raw string) string {
-	keys := ownedPoolGatewayMatchKeys(raw, false)
-	if len(keys) == 0 {
-		return ""
-	}
-	return strings.TrimPrefix(keys[0], "host:")
-}
-
 func ownedPoolGatewayMatchKeys(raw string, configured bool) []string {
 	value := strings.TrimSpace(raw)
 	if value == "" {

@@ -17,7 +17,6 @@ import (
 
 var sub2DBPool = sub2api.NewDBPool(func(oldDB *sql.DB) {
 	rateGuardStorageReady.Delete(oldDB)
-	groupingJournalReady.Delete(oldDB)
 })
 
 func openSub2DB(ctx context.Context) (*sql.DB, error) {
@@ -585,7 +584,6 @@ type ohlaoRateMonitorError struct {
 
 
 func registerOHLao(g *gin.RouterGroup, d *Deps) {
-	registerOHLaoGrouping(g, d)
 	g.GET("/ohlao/runtime", ohlaoRuntime)
 	g.GET("/ohlao/runtime-hot-state", ohlaoRuntimeHotState)
 	g.GET("/ohlao/system/cpu-guard", func(c *gin.Context) {

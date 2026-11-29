@@ -36,13 +36,6 @@ for required_path in "$compose_file" "$env_file"; do
   fi
 done
 
-github_token="$(sed -n 's/^OHLAO_OPS_GITHUB_TOKEN=//p' "$env_file" | tail -n 1)"
-if [ -z "${github_token//[[:space:]]/}" ]; then
-  echo "OHLAO_OPS_GITHUB_TOKEN must be set for private-repository update checks" >&2
-  exit 1
-fi
-unset github_token
-
 docker image inspect "$image" >/dev/null
 case "$(uname -m)" in
   x86_64) host_arch=amd64 ;;

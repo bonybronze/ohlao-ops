@@ -67,7 +67,7 @@ class ReleaseDeployTests(unittest.TestCase):
             database.write_text('before-deploy\n')
             original = 'services:\n  app:\n    image: ohlao-ops:v0.0.1\n'
             (root / 'docker-compose.ohlao.yml').write_text(original)
-            (root / '.env').write_text('OHLAO_OPS_GITHUB_TOKEN=isolated-test-value\n')
+            (root / '.env').write_text('AUTH_ENABLED=true\n')
             (root / 'current-image').write_text('ohlao-ops:v0.0.1')
             for name, source in [('docker', DOCKER), ('sleep', '#!/bin/sh\nexit 0\n')]:
                 path = root / 'bin' / name

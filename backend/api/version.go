@@ -21,7 +21,6 @@ const (
 	defaultGitHubRepoURL       = "https://github.com/margetrp-hub/ohlao-ops"
 	defaultGitHubLatestRelease = "https://api.github.com/repos/margetrp-hub/ohlao-ops/releases/latest"
 	githubTokenEnv             = "OPS_GITHUB_TOKEN"
-	legacyGitHubTokenEnv       = "OHLAO_OPS_GITHUB_TOKEN"
 )
 
 var (
@@ -160,7 +159,7 @@ func fetchLatestGitHubRelease(ctx context.Context, client *http.Client, latestRe
 }
 
 func githubToken() string {
-	for _, envName := range []string{githubTokenEnv, legacyGitHubTokenEnv, "GITHUB_TOKEN"} {
+	for _, envName := range []string{githubTokenEnv, "GITHUB_TOKEN"} {
 		if token := strings.TrimSpace(os.Getenv(envName)); token != "" {
 			return token
 		}

@@ -7,7 +7,7 @@ import { useAnnouncements, useChannels, useOwnedSites, useRateChanges } from "@/
 import { useTriggerRefresh } from "@/lib/refresh-context"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import { buildManagedSites } from "@/features/operations/shared"
-import { UpstreamActivityCard } from "@/features/operations/channel-views"
+import { UpstreamActivityCard } from "@/features/operations/upstream-activity-card"
 
 export default function ChannelsPage() {
   const channels = useChannels()

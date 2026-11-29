@@ -113,16 +113,8 @@ go test ./backend/... ./cmd/...
 # 3. 本地一键完整验证（隐私扫描 + Go + 前端测试与构建）
 python scripts/release.py verify
 
-# 4. 仅运行开源脱敏与密钥泄露静态扫描
+# 4. 仅运行脱敏与密钥泄露静态扫描
 python scripts/release.py audit
-```
-
-### 导出干净开源发布包（Maintainer 工具）
-
-如果你在私人仓库开发迭代，希望向 GitHub 公开仓库同步一个不带私人提交历史的纯净 MIT 代码快照：
-
-```bash
-python scripts/release.py export-oss --out ../ohlao-ops-oss
 ```
 
 ---

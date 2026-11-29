@@ -1,10 +1,8 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { Plus, RefreshCw, type LucideIcon } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { RefreshCw, type LucideIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
 import {
   Select,
   SelectContent,
@@ -14,82 +12,9 @@ import {
 } from "@/components/ui/select"
 import { cn } from "@/lib/utils"
 import {
-  managedSiteTypeLabel,
   PANEL_REFRESH_INTERVALS,
-  yesterdayDateString,
-  type BillingRangeKey,
-  type ManagedSiteView,
   type PanelRefreshIntervalKey,
 } from "@/features/operations/shared"
-
-export function ManagedSiteSwitcher({
-  sites,
-  selectedID,
-  onSelect,
-  onAdd,
-}: {
-  sites: ManagedSiteView[]
-  selectedID: string
-  onSelect: (siteID: string) => void
-  onAdd: () => void
-}) {
-  return (
-    <Card className="border border-border shadow-none">
-      <CardContent className="flex flex-col gap-3 p-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto pb-1 lg:pb-0">
-          {sites.map((site) => {
-            const active = selectedID === site.id
-            const unhealthy = site.site?.enabled && site.site.last_error
-            const statusText = site.kind === "main"
-              ? "实例"
-              : !site.site?.enabled
-                ? "停用"
-                : unhealthy
-                  ? "异常"
-                  : "正常"
-            return (
-              <button
-                key={site.id}
-                type="button"
-                onClick={() => onSelect(site.id)}
-                className={cn(
-                  "min-w-[190px] rounded-lg border px-3 py-2 text-left transition-colors",
-                  active
-                    ? "border-brand bg-brand/10 text-foreground"
-                    : "border-border bg-background hover:bg-muted/50",
-                )}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-sm font-semibold">{site.name}</span>
-                  <Badge
-                    variant="outline"
-                    className={
-                      unhealthy
-                        ? "border-danger/30 text-danger"
-                        : site.type === "newapi"
-                          ? "border-brand/30 text-brand"
-                          : "border-success/30 text-success"
-                    }
-                  >
-                    {statusText}
-                  </Badge>
-                </div>
-                <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
-                  <span>{managedSiteTypeLabel(site.type)}</span>
-                  <span>{site.channels?.length ?? 0} 个连接器</span>
-                </div>
-              </button>
-            )
-          })}
-        </div>
-        <Button variant="outline" size="sm" className="h-8 shrink-0 gap-1.5" onClick={onAdd}>
-          <Plus className="size-3.5" />
-          添加站点
-        </Button>
-      </CardContent>
-    </Card>
-  )
-}
 
 export function BusinessFinanceMetric({
   label,
@@ -255,74 +180,6 @@ export function Segmented({
           </Button>
         )
       })}
-    </div>
-  )
-}
-
-export function DateRangeControl({
-  value,
-  customStart,
-  customEnd,
-  loading,
-  hideToday = false,
-  onChange,
-  onCustomStartChange,
-  onCustomEndChange,
-}: {
-  value: BillingRangeKey
-  customStart: string
-  customEnd: string
-  loading?: boolean
-  hideToday?: boolean
-  onChange: (value: BillingRangeKey) => void
-  onCustomStartChange: (value: string) => void
-  onCustomEndChange: (value: string) => void
-}) {
-  const latestCustomDate = hideToday ? yesterdayDateString() : undefined
-  const rangeItems = [
-    { value: "today", label: "今日" },
-    { value: "yesterday", label: "昨日" },
-    { value: "month", label: "本月" },
-    { value: "last_month", label: "上月" },
-    { value: "7d", label: "近7天" },
-    { value: "30d", label: "近30天" },
-    { value: "total", label: "累计" },
-    { value: "custom", label: "自定义" },
-  ].filter((item) => !hideToday || item.value !== "today")
-
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Segmented
-        value={value}
-        items={rangeItems}
-        onChange={(next) => onChange(next as BillingRangeKey)}
-      />
-      {loading ? (
-        <span className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-brand/30 bg-brand/5 px-2.5 text-xs font-medium text-brand" aria-live="polite">
-          <RefreshCw className="size-3.5 animate-spin" />
-          更新中
-        </span>
-      ) : null}
-      {value === "custom" ? (
-        <div className="flex items-center gap-1 rounded-lg border border-border bg-muted/30 p-1">
-          <input
-            type="date"
-            value={customStart}
-            max={latestCustomDate && customEnd > latestCustomDate ? latestCustomDate : customEnd}
-            onChange={(event) => onCustomStartChange(event.target.value)}
-            className="h-7 rounded-md border border-border bg-background px-2 text-xs outline-none"
-          />
-          <span className="px-1 text-xs text-muted-foreground">至</span>
-          <input
-            type="date"
-            value={customEnd}
-            min={customStart}
-            max={latestCustomDate}
-            onChange={(event) => onCustomEndChange(event.target.value)}
-            className="h-7 rounded-md border border-border bg-background px-2 text-xs outline-none"
-          />
-        </div>
-      ) : null}
     </div>
   )
 }

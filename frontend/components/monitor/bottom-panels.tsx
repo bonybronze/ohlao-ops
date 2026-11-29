@@ -11,9 +11,7 @@ import {
   KeyRound,
   Pencil,
   Plus,
-  Send,
   ShieldX,
-  TestTube2,
   Trash2,
 } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -31,7 +29,6 @@ import {
   useAnnouncements,
   useCaptchaConfigs,
   useDashboardSummary,
-  useNotificationChannels,
   useNotificationLogs,
 } from "@/lib/queries"
 import { apiFetch } from "@/lib/api"
@@ -39,13 +36,10 @@ import { useTriggerRefresh } from "@/lib/refresh-context"
 import { channelTypeLabel, dateTime, decimal, money, relativeTime } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { CaptchaFormDialog } from "@/components/monitor/captcha-form-dialog"
-import { NotificationFormDialog } from "@/components/monitor/notification-form-dialog"
 import type { LucideIcon } from "lucide-react"
 import type {
   CaptchaConfig,
-  NotificationChannel,
   NotificationEvent,
-  NotificationChannelType,
   NotificationLog,
   NotificationLogPage,
   UpstreamAnnouncement,
@@ -664,197 +658,6 @@ function formatCaptchaBalance(c: CaptchaConfig) {
   if (c.last_balance == null) return "余额 —"
   if (c.balance_unit === "points") return `${decimal(c.last_balance, 0)} 点`
   return money(c.last_balance, { precise: true })
-}
-
-const notifyTypeIcon: Partial<Record<NotificationChannelType, LucideIcon>> = {
-  telegram: Send,
-  webhook: Send,
-  email: Send,
-  wecom: Send,
-  dingtalk: Send,
-  feishu: Send,
-  serverchan3: Send,
-}
-
-export function NotificationStatus() {
-  const { data, loading } = useNotificationChannels()
-  const logs = useNotificationLogs(1, 10)
-  const refresh = useTriggerRefresh()
-  const { confirm, dialog: confirmDialog } = useConfirm()
-  const [editing, setEditing] = useState<NotificationChannel | null>(null)
-  const [open, setOpen] = useState(false)
-  const [busy, setBusy] = useState<number | null>(null)
-
-  const totalLogs = logs.data?.items ?? []
-  const lastSent = totalLogs.length > 0 ? totalLogs[0] : null
-  const recentFailed = totalLogs.filter((l) => !l.success).length
-
-  async function handleDelete(c: NotificationChannel) {
-    const ok = await confirm({
-      title: `删除通知渠道 ${c.name}？`,
-      description: "删除后系统将不再向该渠道推送告警，历史发送记录会保留以便审计。",
-      confirmLabel: "删除",
-      destructive: true,
-    })
-    if (!ok) return
-    setBusy(c.id)
-    try {
-      await apiFetch(`/notifications/channels/${c.id}`, { method: "DELETE" })
-      toast.success(`已删除 ${c.name}`)
-      refresh()
-    } catch (e) {
-      const err = e as Error
-      toast.error(err.message || "删除失败")
-    } finally {
-      setBusy(null)
-    }
-  }
-
-  async function handleTest(c: NotificationChannel) {
-    setBusy(c.id)
-    try {
-      const res = await apiFetch<{ ok: boolean; error?: string }>(
-        `/notifications/channels/${c.id}/test`,
-        { method: "POST" },
-      )
-      if (res.ok) {
-        toast.success(`已发送测试消息到 ${c.name}`)
-      } else {
-        toast.error(`测试失败：${res.error ?? "未知错误"}`)
-      }
-      refresh()
-    } catch (e) {
-      const err = e as Error
-      toast.error(err.message || "测试失败")
-    } finally {
-      setBusy(null)
-    }
-  }
-
-  return (
-    <Card className="border border-border shadow-none">
-      <CardHeader className="flex flex-row items-center justify-between pb-2">
-        <CardTitle className="text-base font-semibold">{"通知渠道"}</CardTitle>
-        <Button
-          size="sm"
-          variant="outline"
-          className="h-7 gap-1 text-xs"
-          onClick={() => {
-            setEditing(null)
-            setOpen(true)
-          }}
-        >
-          <Plus className="size-3" />
-          {"新增"}
-        </Button>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        {loading ? (
-          <p className="text-xs text-muted-foreground">{"加载中…"}</p>
-        ) : !data || data.length === 0 ? (
-          <p className="text-xs text-muted-foreground">{"暂未配置通知渠道"}</p>
-        ) : (
-          <ul className="divide-y divide-border rounded-lg border border-border">
-            {data.map((c) => {
-              const Icon = notifyTypeIcon[c.type] ?? Send
-              const subCount = parseSubCount(c.subscriptions)
-              return (
-                <li key={c.id} className="flex items-center justify-between gap-2 px-3 py-2">
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <Icon className={cn("size-4 shrink-0", c.enabled ? "text-brand" : "text-muted-foreground")} />
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-foreground">{c.name}</p>
-                      <p className="text-[11px] text-muted-foreground">
-                        {c.type}
-                        {" · "}
-                        {subCount === 0 ? "订阅全部" : `${subCount} 条订阅`}
-                        {!c.enabled ? " · 已禁用" : ""}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-0.5">
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      className="h-7 w-7"
-                      title="测试发送"
-                      disabled={busy === c.id}
-                      onClick={() => handleTest(c)}
-                    >
-                      <TestTube2 className="size-3.5" />
-                    </Button>
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      className="h-7 w-7"
-                      title="编辑"
-                      onClick={() => {
-                        setEditing(c)
-                        setOpen(true)
-                      }}
-                    >
-                      <Pencil className="size-3.5" />
-                    </Button>
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      className="h-7 w-7 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                      title="删除"
-                      disabled={busy === c.id}
-                      onClick={() => handleDelete(c)}
-                    >
-                      <Trash2 className="size-3.5" />
-                    </Button>
-                  </div>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-
-        <div className="divide-y divide-border rounded-lg border border-border">
-          <div className="flex items-center justify-between px-4 py-2.5">
-            <span className="text-xs text-muted-foreground">{"上次发送"}</span>
-            <span className="text-xs font-medium text-foreground">
-              {lastSent ? relativeTime(lastSent.sent_at) : "—"}
-            </span>
-          </div>
-          <div className="flex items-center justify-between px-4 py-2.5">
-            <span className="text-xs text-muted-foreground">{"近 10 条失败"}</span>
-            <span
-              className={cn(
-                "text-xs font-semibold",
-                recentFailed === 0 ? "text-success" : "text-danger",
-              )}
-            >
-              {recentFailed}
-            </span>
-          </div>
-        </div>
-      </CardContent>
-
-      <NotificationFormDialog
-        open={open}
-        onOpenChange={(v) => {
-          setOpen(v)
-          if (!v) setEditing(null)
-        }}
-        channel={editing}
-      />
-
-      {confirmDialog}
-    </Card>
-  )
-}
-
-function parseSubCount(raw?: string): number {
-  if (!raw) return 0
-  try {
-    const arr = JSON.parse(raw)
-    return Array.isArray(arr) ? arr.length : 0
-  } catch {
-    return 0
-  }
 }
 
 function announcementTitle(item: UpstreamAnnouncement): string {

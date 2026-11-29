@@ -1,4 +1,3 @@
-import { channelTypeLabel, money } from "@/lib/format"
 import type {
   Channel,
   ChannelType,
@@ -17,7 +16,6 @@ export type ManagedSiteType = ChannelType | "mixed"
 export type BillingRangeKey = "today" | "yesterday" | "month" | "last_month" | "total" | "7d" | "30d" | "custom"
 export type HealthTone = "normal" | "degraded" | "down" | "idle"
 export type RateGridColumnCount = "2" | "3" | "4"
-export type BusinessAttributionKind = "api_key_url" | "oauth_pool" | "owned_pool" | "channel" | "ignore"
 
 export interface ManagedSiteView {
   id: string
@@ -47,7 +45,6 @@ export interface GroupRateMonitorCard {
 export const ANNOUNCEMENT_READ_KEY = "ohlao_ops_read_announcements_v1"
 export const ANNOUNCEMENT_DISMISSED_KEY = "ohlao_ops_dismissed_announcements_v1"
 export const RATE_GRID_COLUMNS_KEY = "ohlao_ops_rate_grid_columns_v1"
-export const BUSINESS_EXTERNAL_COST_KEY_PREFIX = "ohlao_ops_business_external_cost_v1"
 export const RATE_GRID_COLUMN_OPTIONS: { value: RateGridColumnCount; label: string }[] = [
   { value: "2", label: "2列" },
   { value: "3", label: "3列" },
@@ -192,42 +189,9 @@ export function todayDateString() {
   return formatLocalDate(new Date())
 }
 
-export function yesterdayDateString() {
-  const date = new Date()
-  date.setDate(date.getDate() - 1)
-  return formatLocalDate(date)
-}
-
-export function defaultCustomStart() {
-  const date = new Date()
-  date.setDate(date.getDate() - 6)
-  return formatLocalDate(date)
-}
-
 export function formatLocalDate(date: Date) {
   const localTime = date.getTime() - date.getTimezoneOffset() * 60_000
   return new Date(localTime).toISOString().slice(0, 10)
-}
-
-export function compactDateTimeLabel(value?: string) {
-  if (!value) return "-"
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value.slice(0, 16)
-  const day = formatLocalDate(date)
-  const hour = String(date.getHours()).padStart(2, "0")
-  const minute = String(date.getMinutes()).padStart(2, "0")
-  return `${day} ${hour}:${minute}`
-}
-
-export function billingRangeLabel(value: BillingRangeKey) {
-  if (value === "yesterday") return "昨日"
-  if (value === "month") return "本月"
-  if (value === "last_month") return "上月"
-  if (value === "total") return "累计"
-  if (value === "7d") return "近7天"
-  if (value === "30d") return "近30天"
-  if (value === "custom") return "自定义"
-  return "今日"
 }
 
 export function isBillingForSelectedRange(
@@ -271,11 +235,6 @@ export function ownedPoolKindLabel(site: OwnedSite) {
   if (kind === "cpa") return "CPA"
   if (kind === "codex2api") return "Codex2API"
   return kind ? kind.toUpperCase() : "自建号池"
-}
-
-export function managedSiteTypeLabel(type: ManagedSiteType) {
-  if (type === "mixed") return "多类型"
-  return channelTypeLabel(type)
 }
 
 export function channelBelongsToSite(channel: Channel, site: OwnedSite) {
@@ -338,40 +297,10 @@ export function formatCompactNumber(value: number | null | undefined) {
   return new Intl.NumberFormat("zh-CN", { notation: "compact", maximumFractionDigits: 1 }).format(value)
 }
 
-export function formatSignedMoney(value: number | null | undefined) {
-  const amount = value ?? 0
-  if (!Number.isFinite(amount) || Math.abs(amount) < 0.000001) return "$0.00"
-  return `${amount > 0 ? "+" : "-"}${money(Math.abs(amount), { precise: true })}`
-}
-
-export function formatSignedNumber(value: number | null | undefined) {
-  const amount = value ?? 0
-  if (!Number.isFinite(amount) || amount === 0) return "0"
-  return `${amount > 0 ? "+" : "-"}${formatCompactNumber(Math.abs(amount))}`
-}
-
-export function formatCount(value: number | null | undefined) {
-  return Math.round(value ?? 0).toLocaleString("zh-CN")
-}
-
-export function businessChannelTypeLabel(type: string) {
-  if (type === "newapi" || type === "sub2api") return channelTypeLabel(type)
-  if (type === "api_key") return "API Key"
-  if (type === "oauth") return "OAuth"
-  if (type === "endpoint") return "端点"
-  return type ? type.toUpperCase() : "-"
-}
-
 export function businessProfitTextClass(value: number) {
   if (value < -0.000001) return "text-danger"
   if (value > 0.000001) return "text-success"
   return "text-muted-foreground"
-}
-
-export function businessProfitPillClass(value: number) {
-  if (value < -0.000001) return "bg-danger/10 text-danger"
-  if (value > 0.000001) return "bg-success/10 text-success"
-  return "bg-muted text-muted-foreground"
 }
 
 export function modelHintForChannel(channel: Channel, logs: MonitorLog[]) {
