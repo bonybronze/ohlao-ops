@@ -1,0 +1,719 @@
+"use client"
+
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { toast } from "sonner"
+import {
+  Bell,
+  CheckCheck,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  ExternalLink,
+  Globe2,
+  PauseCircle,
+  Pencil,
+  PlayCircle,
+  Plus,
+  RefreshCw,
+  Signal,
+  Trash2,
+  X,
+} from "lucide-react"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Switch } from "@/components/ui/switch"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import { apiFetch } from "@/lib/api"
+import { channelTypeLabel, money, relativeTime } from "@/lib/format"
+import { useMonitorLogs, useOHLaoRuntimeSnapshot } from "@/lib/queries"
+import { cn } from "@/lib/utils"
+import type {
+  Channel,
+  MonitorLog,
+  OHLaoRateMonitorEntry,
+  OHLaoRateMonitorError,
+  OwnedSite,
+  RateChangeLog,
+  UpstreamAnnouncement,
+} from "@/lib/api-types"
+import {
+  ANNOUNCEMENT_DISMISSED_KEY,
+  ANNOUNCEMENT_READ_KEY,
+  announcementReadID,
+  buildLoginBuckets,
+  channelIssueLabel,
+  channelStatusClass,
+  formatCompactNumber,
+  formatMargin,
+  formatMsNumber,
+  formatPercent,
+  formatPercentNumber,
+  formatRatio,
+  formatRatioRange,
+  formatTokensPerSecond,
+  isLowBalanceChannel,
+  isPriceAnnouncement,
+  isRateGridColumnCount,
+  isRateMonitorEntryActive,
+  isRateMonitorEntryInverted,
+  jobLabel,
+  loginBucketMeta,
+  loginBucketOf,
+  marginToneClass,
+  modelHintForChannel,
+  p50,
+  RATE_GRID_CLASS,
+  RATE_GRID_COLUMN_OPTIONS,
+  RATE_GRID_COLUMNS_KEY,
+  rateEntryMarginToneClass,
+  type CollapsedBuckets,
+  type GroupRateMonitorCard,
+  type GroupRateMonitorEntry,
+  type HealthTone,
+  type LoginBucketKey,
+  type RateGridColumnCount,
+} from "@/features/operations/shared"
+import { Metric, PanelRefreshControl, usePanelAutoRefresh } from "@/features/operations/ui-controls"
+
+
+export function groupRateMonitorEntriesByChannel(entries: OHLaoRateMonitorEntry[]) {
+  const grouped = new Map<number, OHLaoRateMonitorEntry[]>()
+  for (const entry of entries) {
+    const list = grouped.get(entry.channel_id) ?? []
+    list.push(entry)
+    grouped.set(entry.channel_id, list)
+  }
+  return grouped
+}
+
+export function buildGroupRateMonitor(entries: OHLaoRateMonitorEntry[]): GroupRateMonitorCard[] {
+  const grouped = new Map<string, GroupRateMonitorEntry[]>()
+
+  for (const entry of entries) {
+    const key = entry.local_group
+    const list = grouped.get(key) ?? []
+    list.push(entry)
+    grouped.set(key, list)
+  }
+
+  return Array.from(grouped.values())
+    .map((entries) => {
+      const localRatios = Array.from(new Set(entries.map((entry) => entry.local_ratio))).sort((a, b) => a - b)
+      const upstreamRatios = Array.from(new Set(entries
+        .map((entry) => entry.upstream_ratio)
+        .filter((ratio): ratio is number => ratio != null)
+      )).sort((a, b) => a - b)
+      const activeEntries = entries.filter(isRateMonitorEntryActive)
+      const activeMargins = activeEntries
+        .map((entry) => entry.margin)
+        .filter((margin): margin is number => margin != null)
+      const margins = entries
+        .map((entry) => entry.margin)
+        .filter((margin): margin is number => margin != null)
+      const channelIDs = new Set(entries.map((entry) => entry.channel_id))
+      return {
+        group_name: entries[0].local_group,
+        local_ratios: localRatios,
+        upstream_ratios: upstreamRatios,
+        entries: entries.sort(compareGroupMonitorEntries),
+        channel_count: channelIDs.size,
+        inverted_count: entries.filter(isActiveRateMonitorInversion).length,
+        inactive_inverted_count: entries.filter((entry) => isRateMonitorEntryInverted(entry) && !isRateMonitorEntryActive(entry) && !entry.rate_guard_exempt).length,
+        exempt_inverted_count: entries.filter((entry) => isRateMonitorEntryInverted(entry) && entry.rate_guard_exempt === true).length,
+        unmatched_count: activeEntries.filter((entry) => !entry.matched || entry.margin == null).length,
+        min_margin: activeMargins.length > 0 ? [...activeMargins].sort((a, b) => a - b)[0] : margins.length > 0 ? [...margins].sort((a, b) => a - b)[0] : undefined,
+      }
+    })
+    .sort(compareGroupMonitorCards)
+}
+
+export function compareGroupMonitorEntries(a: GroupRateMonitorEntry, b: GroupRateMonitorEntry) {
+  const riskA = groupRateEntryRiskRank(a)
+  const riskB = groupRateEntryRiskRank(b)
+  return (
+    riskA - riskB ||
+    a.local_ratio - b.local_ratio ||
+    a.channel_name.localeCompare(b.channel_name, "zh-Hans-CN") ||
+    a.account_name.localeCompare(b.account_name, "zh-Hans-CN")
+  )
+}
+
+export function compareGroupMonitorCards(a: GroupRateMonitorCard, b: GroupRateMonitorCard) {
+  const riskA = a.inverted_count > 0 ? 0 : a.unmatched_count > 0 ? 1 : 2
+  const riskB = b.inverted_count > 0 ? 0 : b.unmatched_count > 0 ? 1 : 2
+  return (
+    riskA - riskB ||
+    (a.min_margin ?? Number.POSITIVE_INFINITY) - (b.min_margin ?? Number.POSITIVE_INFINITY) ||
+    a.group_name.localeCompare(b.group_name, "zh-Hans-CN")
+  )
+}
+
+export function isActiveRateMonitorInversion(entry: OHLaoRateMonitorEntry) {
+  return isRateMonitorEntryActive(entry) && entry.matched && isRateMonitorEntryInverted(entry)
+}
+
+export function groupRateEntryRiskRank(entry: OHLaoRateMonitorEntry) {
+  if (isActiveRateMonitorInversion(entry)) return 0
+  if (isRateMonitorEntryActive(entry) && (!entry.matched || entry.margin == null)) return 1
+  if (isRateMonitorEntryInverted(entry) && entry.rate_guard_exempt !== true) return 2
+  return 3
+}
+
+export function rateMonitorEntryKey(entry: OHLaoRateMonitorEntry) {
+  return [
+    entry.channel_id,
+    entry.account_id,
+    entry.local_group,
+    entry.local_ratio,
+    entry.upstream_key_id ?? entry.key_tail ?? "",
+  ].join(":")
+}
+
+export function InlineRateBadge({ entries }: { entries: OHLaoRateMonitorEntry[] }) {
+  if (entries.length === 0) return <span className="text-xs text-muted-foreground">未匹配 key</span>
+  const activeEntries = entries.filter(isRateMonitorEntryActive)
+  const inverted = entries.filter(isActiveRateMonitorInversion).length
+  const inactiveInverted = entries.filter((item) => isRateMonitorEntryInverted(item) && !isRateMonitorEntryActive(item) && !item.rate_guard_exempt).length
+  const exemptInverted = entries.filter((item) => isRateMonitorEntryInverted(item) && item.rate_guard_exempt === true).length
+  const unmatched = activeEntries.filter((item) => !item.matched || item.margin == null).length
+  const minMargin = activeEntries
+    .map((item) => item.margin)
+    .filter((item): item is number => item != null)
+    .sort((a, b) => a - b)[0]
+  const localGroups = new Set(entries.map((entry) => entry.local_group)).size
+  return (
+    <span className={cn("inline-flex max-w-64 items-center gap-1 truncate rounded-md border px-2 py-1 text-xs", inverted > 0 ? "border-danger/30 bg-danger/5 text-danger" : "border-border bg-muted/30")}>
+      <span className="truncate">{localGroups} 个我方分组</span>
+      <span className="font-mono text-muted-foreground">
+        {inverted > 0 ? `${inverted} 启用倒挂` : unmatched > 0 ? `${unmatched} 未匹配` : exemptInverted > 0 ? `${exemptInverted} 已豁免` : inactiveInverted > 0 ? `${inactiveInverted} 暂停倒挂` : formatMargin(minMargin)}
+      </span>
+    </span>
+  )
+}
+
+export function groupRateCardKey(group: GroupRateMonitorCard) {
+  return group.group_name
+}
+
+export function GroupRateMonitorPanel({
+  entries,
+  errors,
+  canWrite,
+  loading,
+  onRefresh,
+}: {
+  entries: OHLaoRateMonitorEntry[]
+  errors: { channel_id: number; channel_name: string; message: string }[]
+  canWrite: boolean
+  loading: boolean
+  onRefresh: () => void
+}) {
+  const [selectedGroup, setSelectedGroup] = useState<GroupRateMonitorCard | null>(null)
+  const [showRateErrors, setShowRateErrors] = useState(false)
+  const [busyAccount, setBusyAccount] = useState<number | null>(null)
+  const [gridColumns, setGridColumns] = useState<RateGridColumnCount>("3")
+  const [groupRateDrafts, setGroupRateDrafts] = useState<Record<string, string>>({})
+  const [savingGroupRate, setSavingGroupRate] = useState<string | null>(null)
+  const groups = useMemo(
+    () => buildGroupRateMonitor(entries),
+    [entries],
+  )
+  const inverted = groups.reduce((sum, group) => sum + group.inverted_count, 0)
+  const inactiveInverted = groups.reduce((sum, group) => sum + group.inactive_inverted_count, 0)
+  const exemptInverted = groups.reduce((sum, group) => sum + group.exempt_inverted_count, 0)
+  const unmatched = groups.reduce((sum, group) => sum + group.unmatched_count, 0)
+  const coveredChannels = new Set(entries.map((entry) => entry.channel_id)).size
+  const refreshControl = usePanelAutoRefresh(onRefresh, "0")
+
+  useEffect(() => {
+    if (typeof window === "undefined") return
+    const stored = window.localStorage.getItem(RATE_GRID_COLUMNS_KEY)
+    if (isRateGridColumnCount(stored)) setGridColumns(stored)
+  }, [])
+
+  useEffect(() => {
+    if (typeof window === "undefined") return
+    window.localStorage.setItem(RATE_GRID_COLUMNS_KEY, gridColumns)
+  }, [gridColumns])
+
+  useEffect(() => {
+    setGroupRateDrafts((current) => {
+      const next = { ...current }
+      const activeKeys = new Set<string>()
+      for (const group of groups) {
+        const key = groupRateCardKey(group)
+        activeKeys.add(key)
+        if (next[key] == null) {
+          next[key] = group.local_ratios.length === 1 ? formatRatio(group.local_ratios[0]) : ""
+        }
+      }
+      for (const key of Object.keys(next)) {
+        if (!activeKeys.has(key)) delete next[key]
+      }
+      return next
+    })
+  }, [groups])
+
+  async function toggleAccount(entry: OHLaoRateMonitorEntry, next: boolean) {
+    setBusyAccount(entry.account_id)
+    try {
+      await apiFetch(`/ohlao/scheduler/accounts/${entry.account_id}/${next ? "resume" : "pause"}`, {
+        method: "POST",
+        body: JSON.stringify({
+          reason: next
+            ? "resume from OHLao Ops rate monitor"
+            : `pause from OHLao Ops rate monitor: ${entry.local_group} margin ${formatMargin(entry.margin)}`,
+        }),
+      })
+      toast.success(`${entry.account_name} 已${next ? "恢复" : "暂停"}调度`)
+      onRefresh()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "操作失败")
+    } finally {
+      setBusyAccount(null)
+    }
+  }
+
+  function setGroupRateDraft(group: GroupRateMonitorCard, value: string) {
+    const key = groupRateCardKey(group)
+    setGroupRateDrafts((current) => ({
+      ...current,
+      [key]: value,
+    }))
+  }
+
+  async function saveGroupRate(group: GroupRateMonitorCard) {
+    const key = groupRateCardKey(group)
+    const raw = (groupRateDrafts[key] ?? "").trim()
+    const rate = Number(raw)
+    if (!raw || !Number.isFinite(rate) || rate < 0 || rate > 100) {
+      toast.error("请输入 0 到 100 之间的倍率")
+      return
+    }
+    setSavingGroupRate(key)
+    try {
+      await apiFetch("/ohlao/groups/rate", {
+        method: "PATCH",
+        body: JSON.stringify({
+          group_name: group.group_name,
+          rate_multiplier: rate,
+        }),
+      })
+      toast.success(`${group.group_name} 已更新为 ${formatRatio(rate)}`)
+      onRefresh()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "更新分组倍率失败")
+    } finally {
+      setSavingGroupRate(null)
+    }
+  }
+
+  const selectedGroupKey = selectedGroup ? groupRateCardKey(selectedGroup) : ""
+  const selectedGroupDraft = selectedGroup ? groupRateDrafts[selectedGroupKey] ?? "" : ""
+  const selectedGroupDraftRate = Number(selectedGroupDraft)
+  const selectedGroupCurrentRate = selectedGroup?.local_ratios.length === 1 ? selectedGroup.local_ratios[0] : undefined
+  const canSaveSelectedGroupRate = selectedGroup != null
+    && canWrite
+    && selectedGroupDraft.trim() !== ""
+    && Number.isFinite(selectedGroupDraftRate)
+    && selectedGroupDraftRate >= 0
+    && selectedGroupDraftRate <= 100
+    && (selectedGroupCurrentRate == null || Math.abs(selectedGroupDraftRate - selectedGroupCurrentRate) > 0.000001)
+
+  return (
+    <>
+      <Card className="flex h-full w-full flex-col border border-border/70 bg-card/95 shadow-sm shadow-black/5 dark:bg-card/80">
+        <CardHeader className="pb-3">
+          <div className="flex flex-col gap-3">
+            <div className="max-w-xl">
+              <CardTitle className="text-base font-semibold">倍率监控</CardTitle>
+              <p className="mt-1 text-xs text-muted-foreground">
+                按 Key 对比上游分组和我方倍率。
+              </p>
+            </div>
+            <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/15 p-2 xl:flex-row xl:items-center xl:justify-between">
+              <div className="flex flex-wrap items-center gap-2">
+                <RateHeaderPill label="分组" value={groups.length} />
+                <RateHeaderPill label="渠道" value={coveredChannels} />
+                <RateHeaderPill label="启用倒挂" value={inverted} tone={inverted > 0 ? "danger" : "success"} />
+                {inactiveInverted > 0 ? <RateHeaderPill label="暂停倒挂" value={inactiveInverted} tone="muted" /> : null}
+                {exemptInverted > 0 ? <RateHeaderPill label="已豁免" value={exemptInverted} tone="muted" /> : null}
+                <RateHeaderPill label="未匹配" value={unmatched} tone={unmatched > 0 ? "warning" : "muted"} />
+                {errors.length > 0 ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-9 border-warning/30 px-2 text-xs text-warning"
+                    onClick={() => setShowRateErrors(true)}
+                  >
+                    {errors.length} 个读取失败
+                  </Button>
+                ) : null}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex h-9 items-center gap-2 rounded-md border border-border bg-background px-2">
+                  <span className="text-xs text-muted-foreground">每行</span>
+                  <Select
+                    value={gridColumns}
+                    onValueChange={(value) => {
+                      if (isRateGridColumnCount(value)) setGridColumns(value)
+                    }}
+                  >
+                    <SelectTrigger className="h-7 w-[78px] border-0 bg-transparent px-1 text-xs shadow-none focus:ring-0">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {RATE_GRID_COLUMN_OPTIONS.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <PanelRefreshControl label="同步" loading={loading} control={refreshControl} manualOnly />
+              </div>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {groups.length > 0 ? (
+            <div className="space-y-3">
+              <div className={cn("grid gap-3", RATE_GRID_CLASS[gridColumns])}>
+                {groups.map((group) => {
+                  const groupKey = groupRateCardKey(group)
+                  const openCount = group.entries.filter(isRateMonitorEntryActive).length
+                  return (
+                    <div
+                      key={groupKey}
+                      className={cn(
+                        "rounded-lg border border-l-4 bg-background p-2.5 text-left transition-colors hover:border-brand/40 hover:bg-brand/5",
+                        group.inverted_count > 0
+                          ? "border-danger/30 border-l-danger/70"
+                          : group.unmatched_count > 0
+                            ? "border-warning/30 border-l-warning/70"
+                            : "border-border border-l-success/60",
+                      )}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold leading-5 text-foreground">{group.group_name}</p>
+                          <div className="mt-1 flex flex-wrap items-center gap-1">
+                            <GroupRateStatusBadge group={group} />
+                            <span className="rounded-full border border-border bg-muted/30 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                              上游 {formatRatioRange(group.upstream_ratios)}
+                            </span>
+                          </div>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-7 shrink-0 px-2 text-xs"
+                          onClick={() => setSelectedGroup(group)}
+                        >
+                          详情
+                        </Button>
+                      </div>
+
+                      <div className="mt-2 rounded-md bg-muted/25 px-2 py-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] text-muted-foreground">我方倍率</span>
+                          <span className="truncate font-mono text-sm font-semibold text-foreground">
+                            {group.local_ratios.map(formatRatio).join(" / ")}
+                          </span>
+                        </div>
+                        <p className="mt-1 truncate text-[11px] text-muted-foreground">
+                          打开后可调整
+                        </p>
+                      </div>
+
+                      <div className="mt-2 grid grid-cols-3 gap-1.5 text-[11px] text-muted-foreground">
+                        <span className={cn("truncate rounded-full px-1.5 py-0.5 font-mono", group.inverted_count > 0 ? marginToneClass(group.min_margin) : group.inactive_inverted_count > 0 ? "bg-muted text-muted-foreground" : marginToneClass(group.min_margin))}>
+                          差额 {formatMargin(group.min_margin)}
+                        </span>
+                        <span className="truncate rounded-full border border-border bg-muted/30 px-1.5 py-0.5">
+                          渠道 {group.channel_count}
+                        </span>
+                        <span className="truncate rounded-full border border-border bg-muted/30 px-1.5 py-0.5">
+                          开启 {openCount}/{group.entries.length}
+                        </span>
+                        {group.inactive_inverted_count > 0 ? (
+                          <span className="col-span-3 truncate rounded-full border border-border bg-muted/30 px-1.5 py-0.5 text-muted-foreground">
+                            暂停倒挂 {group.inactive_inverted_count} 条，不计入告警
+                          </span>
+                        ) : null}
+                        {group.exempt_inverted_count > 0 ? (
+                          <span className="col-span-3 truncate rounded-full border border-border bg-muted/30 px-1.5 py-0.5 text-muted-foreground">
+                            倍率豁免 {group.exempt_inverted_count} 条，不移除、不告警
+                          </span>
+                        ) : null}
+                        {group.local_ratios.length > 1 ? (
+                          <span className="col-span-3 truncate rounded-full bg-warning/10 px-1.5 py-0.5 text-warning">
+                            多个我方倍率：{group.local_ratios.map(formatRatio).join(" / ")}
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-lg border border-dashed border-border px-6 py-8 text-center">
+              <p className="text-sm font-medium">{loading ? "正在读取倍率..." : "还没有可对比的分组倍率"}</p>
+              <p className="mt-1 text-xs text-muted-foreground">先配置 API Key，并确保能读取上游分组。</p>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Dialog open={selectedGroup != null} onOpenChange={(open) => !open && setSelectedGroup(null)}>
+        <DialogContent className="w-[calc(100vw-32px)] sm:max-w-5xl">
+          <DialogHeader>
+            <DialogTitle>{selectedGroup?.group_name ?? "倍率监控"} · 详细对比</DialogTitle>
+          </DialogHeader>
+          {selectedGroup ? (
+            <div className="space-y-3">
+              <div className="rounded-lg border border-border bg-muted/20 p-3">
+                <div className="space-y-3">
+                  <div>
+                    <p className="text-sm font-semibold text-foreground">调整本地倍率</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      保存后更新 Sub2API 分组「{selectedGroup.group_name}」倍率。
+                    </p>
+                  </div>
+                  <div className="flex w-full max-w-md items-center gap-2">
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="0.001"
+                      value={selectedGroupDraft}
+                      disabled={!canWrite || savingGroupRate === selectedGroupKey}
+                      onChange={(event) => setGroupRateDraft(selectedGroup, event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") saveGroupRate(selectedGroup)
+                      }}
+                      className="h-9 min-w-0 flex-1 rounded-md border border-border bg-background px-3 font-mono text-sm outline-none focus:border-brand"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="h-9 shrink-0 px-3 text-xs"
+                      disabled={!canSaveSelectedGroupRate || savingGroupRate === selectedGroupKey}
+                      onClick={() => saveGroupRate(selectedGroup)}
+                    >
+                      {savingGroupRate === selectedGroupKey ? "保存中" : "保存倍率"}
+                    </Button>
+                  </div>
+                </div>
+                {selectedGroup.local_ratios.length > 1 ? (
+                  <p className="mt-2 rounded-md bg-warning/10 px-2 py-1.5 text-xs text-warning">
+                    当前存在多个本地倍率：{selectedGroup.local_ratios.map(formatRatio).join(" / ")}，保存后统一写入该分组。
+                  </p>
+                ) : null}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <GroupRateStatusBadge group={selectedGroup} />
+                <Badge variant="outline">{selectedGroup.channel_count} 个渠道</Badge>
+                <Badge variant="outline">我方倍率 {selectedGroup.local_ratios.map(formatRatio).join(" / ")}</Badge>
+                <Badge variant="outline">上游倍率 {formatRatioRange(selectedGroup.upstream_ratios)}</Badge>
+              </div>
+              <div className="max-h-[64vh] overflow-y-auto rounded-lg border border-border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="pl-4">监控渠道 / Key</TableHead>
+                      <TableHead>我方分组</TableHead>
+                      <TableHead>我方倍率</TableHead>
+                      <TableHead>上游分组</TableHead>
+                      <TableHead>上游倍率</TableHead>
+                      <TableHead>差额</TableHead>
+                      <TableHead>调度</TableHead>
+                      <TableHead>匹配方式</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {selectedGroup.entries.map((entry) => (
+                      <TableRow key={rateMonitorEntryKey(entry)}>
+                        <TableCell className="pl-4">
+                          <div className="max-w-64 truncate font-medium" title={entry.channel_name}>{entry.channel_name}</div>
+                          <div className="max-w-64 truncate text-xs text-muted-foreground" title={entry.upstream_key_name || entry.account_name}>
+                            {entry.upstream_key_name || entry.account_name}{entry.key_tail ? ` · ****${entry.key_tail}` : ""}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="max-w-48 truncate font-medium" title={entry.local_group}>{entry.local_group}</div>
+                        </TableCell>
+                        <TableCell className="font-mono text-xs">{formatRatio(entry.local_ratio)}</TableCell>
+                        <TableCell>
+                          <div className="max-w-56 truncate font-medium" title={entry.upstream_group}>{entry.upstream_group || "-"}</div>
+                          {entry.upstream_group_description ? (
+                            <div className="max-w-56 truncate text-xs text-muted-foreground" title={entry.upstream_group_description}>{entry.upstream_group_description}</div>
+                          ) : null}
+                        </TableCell>
+                        <TableCell className="font-mono text-xs">{formatRatio(entry.upstream_ratio)}</TableCell>
+                        <TableCell>
+                          <span className={cn("rounded-full px-2 py-1 font-mono text-xs", rateEntryMarginToneClass(entry))}>
+                            {formatMargin(entry.margin)}
+                          </span>
+                          {isRateMonitorEntryInverted(entry) && !isRateMonitorEntryActive(entry) ? (
+                            <div className="mt-1 text-[10px] text-muted-foreground">已暂停，不推送</div>
+                          ) : null}
+                        </TableCell>
+                        <TableCell>
+                          <AccountDispatchSwitch entry={entry} canWrite={canWrite} busy={busyAccount === entry.account_id} onToggle={toggleAccount} />
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground">{entry.match_source}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </div>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showRateErrors} onOpenChange={setShowRateErrors}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>渠道读取失败</DialogTitle>
+          </DialogHeader>
+          <div className="max-h-[60vh] space-y-2 overflow-y-auto pr-1">
+            {errors.map((error) => (
+              <div key={`${error.channel_id}:${error.message}`} className="rounded-lg border border-warning/25 bg-warning/5 px-3 py-2">
+                <p className="text-sm font-medium text-foreground">{error.channel_name}</p>
+                <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-5 text-muted-foreground">{error.message}</p>
+              </div>
+            ))}
+            {errors.length === 0 ? (
+              <p className="rounded-lg border border-dashed border-border px-3 py-6 text-center text-sm text-muted-foreground">暂无读取失败。</p>
+            ) : null}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}
+
+export function AccountDispatchSwitch({
+  entry,
+  canWrite,
+  busy,
+  onToggle,
+  compact = false,
+}: {
+  entry: OHLaoRateMonitorEntry
+  canWrite: boolean
+  busy: boolean
+  onToggle: (entry: OHLaoRateMonitorEntry, next: boolean) => void
+  compact?: boolean
+}) {
+  return (
+    <div
+      className={cn("flex shrink-0 items-center gap-1.5", compact ? "scale-90 origin-right" : "")}
+      title={entry.rate_guard_exempt ? "倍率豁免已开启，不自动移除分组，也不发送倒挂告警" : entry.channel_monitor_enabled === false ? "渠道监控已暂停，不计入倒挂告警" : entry.schedulable ? "当前账号参与 Sub2API 调度" : "当前账号已暂停调度"}
+      onClick={(event) => event.stopPropagation()}
+      onKeyDown={(event) => event.stopPropagation()}
+    >
+      <Switch
+        checked={entry.schedulable}
+        disabled={!canWrite || busy}
+        onCheckedChange={(checked) => onToggle(entry, checked)}
+        aria-label={`${entry.account_name} 调度开关`}
+      />
+      <span className={cn("text-[11px]", isRateMonitorEntryActive(entry) ? "text-success" : "text-warning")}>
+        {entry.rate_guard_exempt ? "豁免" : entry.channel_monitor_enabled === false ? "渠道停" : entry.schedulable ? "开" : "关"}
+      </span>
+    </div>
+  )
+}
+
+export function RateHeaderPill({
+  label,
+  value,
+  tone = "muted",
+}: {
+  label: string
+  value: number
+  tone?: "muted" | "success" | "warning" | "danger"
+}) {
+  const toneClass = {
+    muted: "border-border bg-muted/20 text-muted-foreground",
+    success: "border-success/30 bg-success/5 text-success",
+    warning: "border-warning/30 bg-warning/5 text-warning",
+    danger: "border-danger/30 bg-danger/5 text-danger",
+  }[tone]
+  return (
+    <span className={cn("inline-flex h-9 items-center gap-1 rounded-md border px-2 text-xs", toneClass)}>
+      <span>{label}</span>
+      <span className="font-mono font-semibold">{value}</span>
+    </span>
+  )
+}
+
+
+export function GroupRateStatusBadge({ group }: { group: GroupRateMonitorCard }) {
+  const badges: ReactNode[] = []
+  if (group.inverted_count > 0) {
+    badges.push(
+      <Badge key="inverted" variant="outline" className="border-danger/30 px-1.5 py-0 text-[10px] text-danger">
+        {group.inverted_count} 启用倒挂
+      </Badge>,
+    )
+  }
+  if (group.inactive_inverted_count > 0) {
+    badges.push(
+      <Badge key="inactive-inverted" variant="outline" className="border-border px-1.5 py-0 text-[10px] text-muted-foreground">
+        {group.inactive_inverted_count} 暂停倒挂
+      </Badge>,
+    )
+  }
+  if (group.exempt_inverted_count > 0) {
+    badges.push(
+      <Badge key="exempt-inverted" variant="outline" className="border-border px-1.5 py-0 text-[10px] text-muted-foreground">
+        {group.exempt_inverted_count} 已豁免
+      </Badge>,
+    )
+  }
+  if (group.unmatched_count > 0) {
+    badges.push(
+      <Badge key="unmatched" variant="outline" className="border-warning/30 px-1.5 py-0 text-[10px] text-warning">
+        {group.unmatched_count} 未匹配
+      </Badge>,
+    )
+  }
+  if (badges.length === 0) {
+    badges.push(
+      <Badge key="safe" variant="outline" className="border-success/30 px-1.5 py-0 text-[10px] text-success">
+        正常
+      </Badge>,
+    )
+  }
+  return <>{badges}</>
+}
+

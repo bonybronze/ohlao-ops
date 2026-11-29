@@ -1,0 +1,126 @@
+# OPS 流程与规则
+
+本文件是当前实现的规则入口。公共机制只保留一个代码 owner，业务例外归对应流程。历史设计与验收从 Git 和发布记录追溯，不把退役方案继续列为运行规则。
+
+## Runtime and pages
+
+生产是一套 Go API/采集/调度进程，内嵌 React / TypeScript / Vite / Tailwind 前端。**PostgreSQL 18** 是生产默认推荐运行数据库（支持与 Sub2API 共用实例并使用独立库）；同时支持显式配置 `DATABASE_DRIVER=sqlite` 单文件轻量模式，供个人站长或纯上游监控快速免运维试用。Node 只参与构建与前端单测，Python 只用于显式本地校验、隐私审计、干净开源导出与发布辅助（`scripts/release.py`）。
+
+| 左侧分组 | 左侧入口 | 路由 | 职责 | 页面 owner |
+| --- | --- | --- | --- | --- |
+| 总览 | 首页 | `/` | 余额、成本、趋势、引导卡片、倍率变更和公告 | `frontend/app/page.tsx` |
+| 监控与调度 | 实时监控 | `/runtime` | 号池状态、在线观测、采集日志与任务心跳 | `frontend/app/runtime-page.tsx` |
+| 监控与调度 | 动态调度 | `/scheduler` | 自适应并发、三档健康调度（演练/调权/临停）、分组灰度、一键回滚与按需 AI 顾问 | `frontend/app/scheduler-page.tsx` |
+| 渠道与倍率 | 倍率守护 | `/rates` | 倍率守护健康面板、5 类未知归因、上下游倍率对比 | `frontend/app/rates-page.tsx` |
+| 渠道与倍率 | 渠道管理 | `/channels` | 上游渠道 CRUD、凭证连接检查、余额日志与公告 | `frontend/app/channels-page.tsx` |
+| 经营与财务 | 经营分析 | `/analysis` | 多周期经营闭环（今日实时 `view=business` / 近7天 / 本月 / 上月 / 自定义）、趋势图表、渠道累计毛利排行与 Excel 导出 | `frontend/app/analysis-page.tsx` |
+| 经营与财务 | 财务核账 | `/ledger` | 历史日结确认（含原始差异对比与按需加载明细）、外购成本管理、套餐订阅账与活跃渠道充值对账 | `frontend/app/ledger-history-page.tsx`、`subscription-ledger-page.tsx`、`recharge-ledger-page.tsx`、`features/ledger/external-costs-drawer.tsx` |
+| 全局配置 | 系统设置 | `/settings` | 全局配置、认证/环境锁定状态、代理与备份、通知路由 | `frontend/app/settings-page.tsx` |
+
+7 个主工作区及设置页在单页常驻外壳中切换，同时对所有历史兼容路径（如 `/operations` → `/rates`、`/ledger/today` → `/analysis`、`/monitor/runtime` → `/runtime`）保留透明兼容路由。`app-shell.tsx` 持有外壳与独立内容滚动区，`ops-navigation.ts` 统一导航分组与位置标题，`workspace-sidebar.tsx` 持有左侧分组入口、折叠与设置；`monitor-header.tsx` 保留实例切换、刷新、主题切换与添加站点操作。桌面导航可完全隐藏并记住选择，手机使用同一导航的抽屉。切页只替换内容，隐藏导航不触发采集或重新读取数据。前端业务面板与类型按域拆分为 `frontend/features/{operations,ledger,pools,scheduler,settings}/` 与 `frontend/lib/types/`（`api-types.ts` 保留全量 barrel 导出），按路由懒加载独立 chunk。
+
+视觉真实消费自研 MIT 开源设计系统 **`@ai-design-system/{tokens,styles,effects,stream,react}@0.7.0`**（锁定 tgz 存于 `frontend/vendor/`）。全站默认启用 **`data-ui-design="base"`**（`--ui-panel-radius: 12px`、`--ui-radius: 6px`），在 `globals.css` 导入 `core.css` 与 `languages.css` 并将 `--radius-lg`/`--radius-xl` 严格对齐 `--ui-panel-radius`、控件 `--radius`/`--radius-md` 对齐 `--ui-radius`，彻底消除上下圆角/直角混用的几何割裂。`theme-provider.tsx` 与顶栏「主题风格」菜单支持 `base`（默认）/ `geist`（墨界）/ `astryx` / `industrial` 四套语言和四套配色实时切换并持久化；基础行为复用 `frontend/components/ui` 的 React/Radix 控件，新引导与降级模块（`OnboardingGuide`、`Sub2APIRequiredNotice`）直接消费 `@ai-design-system/react/core` 原语。
+
+未接入 Sub2API 的新站或纯上游监控模式通过 `/api/system/capabilities` 自动识别能力边界：首页仅展示“开始使用 3 步引导”与上游渠道指标，禁用无效的 Sub2API 查询，动态调度、经营闭环、套餐账与账号池页面平滑展示 `Sub2APIRequiredNotice` 接入指南而不出现红框报错。
+
+页面名称和实例范围只在常驻顶栏显示，正文从本页的子导航、筛选或内容开始，不重复标题和“当前实例”横条。全局设置使用“全局配置”范围标记，不显示无效的实例切换。核账子导航与日期/刷新共用 `ledger-section-tabs.tsx`，按内容容器宽度同行或分行，不挤压标签和日期控件。
+
+渠道卡片按实际可用宽度排列，统计区按卡片自身宽度切换两列/三列，不用窗口宽度推断侧栏内空间。金额完整展示并使用等宽数字，余额详情同时支持鼠标和键盘。表格只在自身容器内横向滚动，统一首尾留白、行高和金额字形。
+
+首次读取显示与内容匹配的骨架和“—”，不把尚未读取冒充零值；刷新保留当前内容，操作反馈使用实际 `fetching` 状态。读取失败显示错误与重试，只有成功的空结果才显示空态。套餐账仅在已接入的主实例读取，不在副实例后台请求主站账目。
+
+## Shared mechanisms
+
+| 公共流程 | 唯一 owner | 接入入口与边界 |
+| --- | --- | --- |
+| 双轨库连接与外接池防护 | `backend/storage/storage.go`、`cmd/server/main.go`、`backend/sub2api/db.go` | 默认推荐 PostgreSQL（注入 30s `statement_timeout` 与 `idle_in_transaction_session_timeout` 并配置 `ConnMaxLifetime`/`ConnMaxIdleTime`）；显式允许 `DATABASE_DRIVER=sqlite`（WAL + busy_timeout）轻量单文件模式；外接 Sub2API/NewAPI 池按 DSN 健康复用并在停机时由 `api.CloseExternalDatabases` 关闭 |
+| Sub2API 调度写适配器 | `backend/sub2api/writer.go` | 支持 `db`（事务 SQL + `scheduler_outbox`）与 `api`（Admin HTTP API）双模式写入，保留写入开关与审计记录，不改变金钱/分组写入不重试原则 |
+| 安全头与登录防爆破 | `backend/auth/ratelimit.go`、`backend/api/api.go`、`backend/api/auth.go` | 按客户端 IP 滑动窗口限制登录失败（10 分钟 10 次失败拦截返回 HTTP `429` + `Retry-After`，登录成功重置）；全局响应头注入 `nosniff`/`SAMEORIGIN`/`Referrer-Policy` 及 10MB 请求体上限 |
+| 系统能力发现接口 | `backend/api/capabilities.go`、`frontend/lib/queries.ts` | `GET /api/system/capabilities` 输出 `app_title`、`version`、`database_driver`、`auth_enabled`、`sub2api_configured`、`sub2api_connected`、`sub2api_writer_mode` 及任务心跳，驱动前端按能力优雅降级 |
+| 后台任务生命周期 | `backend/jobs/runner.go`、`cmd/server/main.go` | 统一周期任务注册、心跳观测与受控停止；停机按 `srv.Shutdown` → `jobRunner.Stop` → `sch.Stop` → `cpuGuard.Stop` → `apiDeps.WaitAsync` → `CloseExternalDatabases` → `sqlDB.Close` 顺序收口 |
+| 运行热态聚合缓存 | `backend/api/ohlao_hot_state.go` | `loadOHLaoRuntimeHotState` 并发聚合查询并接入 8s TTL 本地缓存 + `singleflight` 合并防击穿，可选由 `jobs.Runner` 后台周期预热 |
+| 业务 API 与采集分域 | `backend/api/ohlao_{routes,runtime,scheduler_control}.go`、`ohlao_business_{analysis,attribution,metrics}.go`、`ohlao_rate_{monitor,comparison}.go`、`owned_site_pool_{collectors,adapters}.go` | 按单一职责拆分为清晰模块化 Go 文件，消除超千行耦合文件 |
+| 渠道连接准备 | `backend/channel/connection.go` 的 `PrepareConnector` | API、监控、使用记录、充值账单、成本历史共用 connector/凭据/HTTP/代理准备；不提前登录，可先检查能力 |
+| 会话准备 | 同文件的 `PrepareSession` + `channel/session_control.go` | 渠道服务、余额/倍率、日统计复用会话和原退避；调用者仍持有超时与业务错误 |
+| 渠道并发 | `backend/monitor/collection.go` 的 `RunChannelBatch` | 定时采集、手工全量同步、倍率 Key、充值成本回查、两种日统计共用实时并发配置；API 适配归 `backend/api/collection.go` |
+| 自动渠道范围 | `storage.ChannelRepo.ListMonitorEnabled` 与业务范围筛选 | 自动余额/倍率、守护、日结、补采、累计成本回查只联系开启监控且在范围内的渠道 |
+| 本地读取与采集分离 | `backend/api/ohlao_rate_monitor_async.go` | 按范围合并后台任务并受 `ShutdownCtx` 与 `asyncWG` 托管，先返回本地证据和任务状态，上游失败保留旧证据 |
+| 前端公共读取 | `frontend/lib/queries.ts` 的 `useApi` | 同会话同 URL 合并在途请求；支持 `staleTimeMs` 分层刷新，准静态配置不随 30s tick 盲目轮询；范围/会话变化不显示上一范围数据；`loading` 表示首次等待，`fetching` 表示实际请求 |
+| 常规轮询与聚焦节流 | `frontend/lib/refresh-context.tsx` | 全局 30 秒、隐藏页暂停全局轮询、切回聚焦/显隐切换至少 15 秒节流；倍率后台任务有可见页 1 秒状态跟进；账本保留原专用刷新，不额外叠加新定时器 |
+| 运行配置 | `backend/config`、`runtimeconfig`、`scheduler` | 配置是频次与并发的事实源，支持标准开源环境变量 `APP_TITLE`、`OPS_GITHUB_TOKEN`、`OPS_AFFILIATE_TOKEN` 并向后兼容历史变量 |
+| 自适应调度与 AI 顾问 | `backend/dispatch/service.go`、`backend/api/ohlao_adaptive.go`、`ohlao_ai_advisor.go` | 收敛为 `observe`（演练预览）/ `priority`（自动调权）/ `full`（调权+临停）三档，彻底退役 Shadow 影子重放；支持保守/平衡/激进预设、分组灰度生效、动态短窗、`half_open` 主动探活（默认关闭，`observe` 与非灰度分组严禁探测，内置 10 分钟账号冷却并跳过 404 模型不匹配误判；健康探活按账号 `credentials.model_mapping` 与近期调用自动选模，未解析模型则跳过不发空请求）、低余额前瞻降权、一键回滚人工基线、审计流水（`adaptive_dispatch_events`）及 AI 顾问默认仅按需诊断（`auto_schedule=false`）+ 单条建议一键采纳 |
+
+并发上限按每轮任务生效，不宣称为整个进程的全局上限。取消停止排队，已开始的工作遵守同一 context；倍率和日统计回执保留未执行渠道的身份与取消错误。同类监控轮次互斥、同渠道采集锁和会话登录锁仍由原 owner 分别维护。
+
+前端继续使用已有的 800ms 完成响应共享窗口，没有延长缓存或裁剪数据。倍率单选/多选共用 `/channels/rates` 批量读取；倍率守护页使用已有 `view=rates` 轻量路径；经营分析今日视图使用 `view=business` 轻量路径（跳过逐 Key 倍率明细），多周期分析与历史日结列表使用 `daily-accounting-closures?include_details=false` 仅返回日汇与 `channel_summary`，单日明细通过 `GET /ohlao/daily-accounting-closures/:id` 按需读取；渠道真实采购成本优先由渠道快照裁定，不再因订阅折算差额误标 `cost_disputed`；套餐账启用 30s 内存缓存并纳入 Sub2API 活跃 `user_subscriptions`；充值对账默认仅列活跃渠道（`include_archived=true` 可切回）并以 `-$0.50` 作为余额倒挂容差。
+
+登录配置由 `config.AuthEnvironmentOverrides` 统一环境字段归属；启动和 `LoadRuntime` 热应用共用同一解析规则，未设置环境的字段继续采用文件值。设置页显示有效值并锁定环境控制项，不返回环境密码/签名密钥；保存只修改文件拥有的字段，不把环境值写回文件。`LoadFile` 仍供持久化编辑使用，其他调度/业务配置热应用优先级不变。解析或鉴权构建失败时保留当前登录服务，修正配置后可重新应用；环境未改变的有效会话不因热应用失效。
+
+## Collection and accounting
+
+真实入口：定时采集/日结、手工同步、核账页“立即补采 / 重采原始账”。`monitor` 采集，`scheduler` 定时触发，API 编排人工入口，`storage/accounting_collection.go` 保存补采状态，`api/ohlao_daily_accounting*.go` 持有校验与确认规则。
+
+| 状态转换 | 事实源及外部效果 | 失败、未知与恢复 |
+| --- | --- | --- |
+| 选择渠道 → 会话准备 → 联系上游 | 当前渠道配置、连接与会话 owner | 关闭监控不自动登录；单渠道失败不阻断其他渠道 |
+| 逐页采集 → 立即保存 | `channel_usage_records`，唯一 `(channel_id, upstream_usage_id)` | 第二页失败保留第一页；重跑按 ID 去重，不声称支持上游没有的游标续传 |
+| 明细/统计 → 校验 → 日账确认 | 原始快照、金额/条数、已确认日账 | 部分或失败不能自动确认为完整日；成功时事务创建缺失日账 |
+| 失败/缺口 → 持久化补采 | `next_retry_at`、`consecutive_failures` | 重启保留队列；每轮最多三天，先最近两个已结束日，再从有记录的最早核账尝试找旧缺口 |
+| 已确认 → 迟到数据/人工重采 | 原确认账与新原始快照分别保留 | 最近两天继续补迟到数据，已确认旧日不自动重拉；差异由操作者显式核对/采纳，不自动覆盖总账 |
+
+两个日结 cron 都先采集再确认。常规余额轮也采集今日 Sub2API 明细并扫漏日，不重复执行逐 Key 审计分页。显式审计保留原完整审计链路。
+
+账目补采按 15/30/60/120/240/360 分钟持久化退避，近期成功日一小时后可再查迟到数据。操作者可从历史页立即补采；SSE 断开或超时保留已保存页和失败记录，下轮接续补采同一天。回执不确定时先读回账目和任务状态。
+
+已保存记录不会因上游返回空列表或删除账单而删除。既未采到、上游又已删除的数据，仍需上游导出、已有备份或明确的人工对账；空响应不能证明历史消费为零。
+
+## Guard and grouping
+
+倍率扫描、规则判定与写入继续归 `backend/api/ohlao_rate_guard*.go`。共用连接/并发机制，不和账目确认混成一个流程。
+
+| 状态 | 含义 | 证据、处理入口与后续 |
+| --- | --- | --- |
+| `unknown` | 没有有效扫描 | 显示无有效扫描；进入“动态调度”检查是否启用 |
+| `healthy` | 本轮完成且覆盖正常 | 最近执行、覆盖率、实际 cron 推导的下轮计划 |
+| `degraded` | 本轮执行，但渠道错误/关系未覆盖 | 分开展示运行状态、异常渠道和未覆盖数；详情显示错误、异常起点和最后成功；检查渠道打开原编辑器，倍率明细进入倍率守护页 |
+| `partial` | 本轮未处理完 | 保留关系/旧暂停迁移进度与游标；下轮重新核验后续跑 |
+| `failed` | 本轮执行失败 | 保留最近扫描，不借用旧轮次处理数量；进入实时监控查看错误，下轮按原规则重试 |
+| `stale` | 已超过执行窗口 | 至少三分钟或实际 cron 下一次后两分钟仍未更新；进入实时监控核查，计划时间不冒充执行时间 |
+| `disabled` | 写入关闭，仅观测 | 继续比较，不自动移除或恢复关系，保留明确提示 |
+
+投影归 `api/ohlao_rate_guard_status.go`，只存一行最新快照，不新增无限历史表；并向后兼容输出 `inverted_accounts`、`unknown_breakdown`（5 类结构化归因：`channel_disabled`、`channel_fetch_error`、`no_channel_match`、`unmapped_key`、`missing_upstream_ratio`，五者之和等于 `unknown_relations`）与 `unknown_samples`（最多 30 条采样）。渠道错误复用现有诊断，恢复即清除。UI 归 `frontend/components/monitor/rate-guard-status.tsx`，展示倒挂账号、5 类归因计数、「检查渠道 / 管理渠道 Key」跳转与「应急放行倒挂来源」自动/手动开关（直接对接 `/ohlao/scheduler/adaptive`）。连续失败计数保留 API 兼容，不再混作醒目的执行失败次数；刷新失败保留旧快照并提示，刷新按钮只读，不触发守护写入。
+
+分组归 `api/ohlao_grouping.go`：预览 → 重验实时价格/配置 → 幂等应用 → 事务回执/读回；未知网络结果按原操作 ID 查回。撤销只移除本次新增关系，发现后续人工改动则拒绝覆盖。账号命名、绑定字段与 0.01 加价条件不变。退役的 `/groups` 设计页不重新上线；接口及回归测试保留。恢复边界见 [部署说明](deploy/README.md#key-grouping-workflow)。
+
+## Retained exceptions
+
+| 例外 | owner 与保留原因 | 不合并的边界 |
+| --- | --- | --- |
+| 人工渠道操作 | `channel.Service` 与各 API | 自动跳过关闭监控；显式登录测试/核对仍可选它，不自动重新启用监控 |
+| 强制测试/未保存凭据 | `channel/session_control.go`、原登录测试入口 | 显式测试绕过退避，改凭据解除旧退避，取消不算失败；普通采集不强制登录 |
+| 两种退避 | 会话 owner / 账目队列 owner | 登录 1/2/4/8/15 分钟；账目持久化 15/30/60/120/240/360 分钟，含义与恢复动作不同 |
+| 可选上游能力 | connector 与 `PrepareConnector` 调用者 | 不支持使用明细、充值账单、成本历史时先返回能力错误，不为了检查能力先登录 |
+| 主站账号健康测试 | `api/ohlao_scheduler_health.go` | 对主站账号发送真实模型探测，保留每批最多四个及原请求超时；不是渠道登录采集，不套用渠道 worker 配置 |
+| 上游数据口径 | NewAPI/Sub2API connector、核账服务 | 日汇总、原始明细、充值账单各用真实能力；钱包原始金额与归一成本分开，乘/除倍率和非北京时间重置不硬合并 |
+| 保护和人工决定 | 守护/分组 owner | 人工暂停、永久豁免、未知倍率保护、特殊定价、旧暂停迁移和部分执行游标均保留；页面刷新不能修改它们 |
+| 金钱与关系写入 | 兑换/充值 connector、分组事务 | 不加入通用 HTTP 自动重试；分组沿用操作 ID/事务回执；充值/兑换结果未知先查上游账单/余额，不能因页面超时重复提交 |
+| 历史确认账 | 日结 owner | 自动只补允许的日期；已确认旧账保留，人工采纳差异走原确认入口 |
+| 外部只读站点依赖 | owned-site/只读数据源 | OPS 同机迁移不代表关联站点也迁移；只读外部数据源不是第二个 OPS 服务/库 |
+
+新增例外应写在负责它的业务入口和此表，说明触发条件、事实源、责任人/下轮处理窗口和可达动作。不用一个通用重试器吞掉“未执行、已执行但回执未知、人工暂停、已确认”的区别。
+
+## Retention and retirement
+
+使用明细只在对应总账已确认后，按七天窗口、每日凌晨（`0 25 4 * * *`）清理。监控日志、调度审计流水、AI 顾问记录默认保留 14 天，余额与打码余额快照保留 30 天，通知与公告保留 30 天（`0` 表示永久保留），不等同于财务账本保留策略。
+
+已归档历史日不会再被自动补采拉回。人工明确重采是例外，应带日期和核对目的，不加入常规全站扫描。
+
+彻底退役 Shadow Mode 影子重放与孤儿统计表（历史配置 `mode: shadow` 自动降级为 `observe`）、遗留财务接口与表（`ohlao_ledger.go`、`ohlao_usage_ledger.go`、`ohlao_usage_ledger_adjustments` 及 7 个废弃前端视图），清理重复连接初始化、手写 4/6/8 worker 循环、多选倍率逐渠道请求、旧版混用直角/圆角几何覆盖、以及与公开项目无关的私人部署硬编码。旧实现可从 Git 恢复；不删除渠道、凭据、账本、人工调整或恢复备份。
+
+生产保留当前程序及一份可恢复回滚材料，数据库备份保留当前及上一份。应用回滚继续用当前 PostgreSQL，不把备份覆盖到已有新写入的库。`deploy/` 与 `scripts/test-release-deploy.py` 持有部署/失败回滚流程。
+
+## Verification
+
+公共机制验收覆盖真实 Service 会话复用/退避/凭据恢复、并发上限、关闭监控不登录、取消回执、日结失败恢复、按需 `include_details=false` 摘要与单日详情查询、充值对账活跃渠道默认过滤及合理差额不再误判 `cost_disputed`、登录 IP 限流防护和已确认历史保护；PostgreSQL 验收覆盖分组应用/重复提交/未知回执/撤销/冲突及事务回滚。前端通过 `frontend/vitest.config.ts` 覆盖导航拆分、设计系统圆角 token 对齐、首页 3 步新手引导、倍率守护 5 类未知归因、多周期经营分析与按需号池折叠、充值对账 `-$0.50` 容差及优雅降级组件。
+
+固定验收命令见 `README.md`、`.github/workflows/ci.yml` 与单入口本地脚本 `scripts/release.py`（`audit` 扫描硬编码私人主机/路径/密钥；`verify` 依次执行 `audit`、`go vet`、`go test ./backend/... ./cmd/...`、`pnpm test`、`pnpm typecheck` 与 `pnpm build`；`export-oss` 一键生成零私人提交历史的干净开源发行仓）。CI 使用 PostgreSQL 18.4，`.github/workflows/publish-image.yml` 负责自动发布多架构 GHCR 容器镜像。

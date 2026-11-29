@@ -1,0 +1,500 @@
+"use client"
+
+import { useCallback, useEffect, useRef, useState } from "react"
+import { apiFetch, getToken } from "@/lib/api"
+import { collectRateMonitor } from "@/lib/rate-monitor"
+import { useRefreshTick } from "@/lib/refresh-context"
+import type {
+  AppVersion,
+  BalanceTrendPoint,
+  CaptchaConfig,
+  Channel,
+  ChannelPage,
+  CostTrendPoint,
+  DashboardSummary,
+  MonitorLog,
+  NotificationChannel,
+  NotificationLog,
+  NotificationLogPage,
+  OHLaoBillingSummary,
+  OHLaoBusinessExternalCostSnapshot,
+  OHLaoChannelManualCostSnapshot,
+  OHLaoRateMonitorSnapshot,
+  OHLaoRateGuardStatus,
+  OHLaoRechargeLedgerSnapshot,
+  OHLaoSubscriptionLedgerSnapshot,
+  OHLaoAdaptiveDispatchSnapshot,
+  OHLaoAIAdvisorConfig,
+  OHLaoRuntimeHotStateSnapshot,
+  OHLaoRuntimeSnapshot,
+  OHLaoSchedulerSnapshot,
+  OwnedPoolAccountLedger,
+  OwnedSiteNewAPIInstanceSnapshot,
+  OwnedPoolSnapshot,
+  OwnedSite,
+  MainInstanceConfig,
+  ProxyPool,
+  RateChangeLog,
+  RateChangeLogPage,
+  RateSnapshot,
+  SystemBackupStatus,
+  SystemCapabilities,
+	SystemConfigResponse,
+	UpstreamAnnouncementPage,
+} from "@/lib/api-types"
+
+export interface AccountingSourceStatus {
+  connected: boolean
+  host: string
+  port: number
+  database: string
+  latest_usage_at?: string
+  error?: string
+}
+
+export interface QueryState<T> {
+  data: T | null
+  loading: boolean
+  fetching: boolean
+  error: string | null
+  refetch: () => void
+  setData: (data: T) => void
+}
+
+type OHLaoRateMonitorSnapshotWithCache = OHLaoRateMonitorSnapshot & {
+  cache_status?: string
+  cache_token?: string
+}
+
+/**
+ * 同一登录会话、同一 URL 的在途请求共享 Promise，手动和定时刷新也合并。
+ *
+ * 为什么需要：useDashboardSummary() 在 5 个组件里都被调用，没去重的话每次 mount /
+ * refresh 都会发 5 个相同请求。开发环境叠加 StrictMode 翻倍后会更夸张。
+ */
+const inflight = new Map<string, Promise<unknown>>()
+
+/** Cache 已完成的响应一小段时间，便于同一帧内挂载的多个组件共享结果（即使第一次的 Promise 已经 resolve）。 */
+interface CacheEntry {
+  data: unknown
+  expiresAt: number
+}
+const cache = new Map<string, CacheEntry>()
+const CACHE_TTL_MS = 800
+const MAX_CACHE_ENTRIES = 32
+
+function pruneCache(now: number) {
+  for (const [key, entry] of cache) {
+    if (entry.expiresAt <= now) cache.delete(key)
+  }
+  while (cache.size >= MAX_CACHE_ENTRIES) {
+    const oldestKey = cache.keys().next().value
+    if (oldestKey == null) break
+    cache.delete(oldestKey)
+  }
+}
+
+function cacheKey(path: string, tick: number, bump: number) {
+  return `${path}#${tick}#${bump}`
+}
+
+function fetchShared<T>(path: string, scope: string, key: string): Promise<T> {
+  const now = Date.now()
+  pruneCache(now)
+
+  const existing = inflight.get(scope) as Promise<T> | undefined
+  if (existing) return existing
+
+  const cached = cache.get(key)
+  if (cached && cached.expiresAt > now) {
+    return Promise.resolve(cached.data as T)
+  }
+
+  const p = apiFetch<T>(path)
+    .then((d) => {
+      cache.set(key, { data: d, expiresAt: Date.now() + CACHE_TTL_MS })
+      return d
+    })
+    .finally(() => {
+      // 只合并在途读取；后续主动刷新仍可读取新数据。
+      inflight.delete(scope)
+    })
+  inflight.set(scope, p)
+  return p
+}
+
+export interface UseApiOptions {
+  watchRefresh?: boolean
+  staleTimeMs?: number
+}
+
+/**
+ * useApi 通用数据获取 hook（stale-while-revalidate）。
+ * - 首次加载：loading = true，组件显示加载占位
+ * - 后续刷新（refresh tick / refetch）：保留旧 data 继续展示，loading 不切回 true，后台静默拉新
+ * - 同会话、同 URL 的在途读取共享一次请求；范围变化不显示上一范围的数据
+ * - 配置 staleTimeMs 时，自动 globalTick 在过期窗口内不重发请求，手动 refetch 仍强制刷新
+ */
+function useApi<T>(path: string | null, watchRefreshOrOptions: boolean | UseApiOptions = true): QueryState<T> {
+  const watchRefresh = typeof watchRefreshOrOptions === "boolean" ? watchRefreshOrOptions : (watchRefreshOrOptions.watchRefresh ?? true)
+  const staleTimeMs = typeof watchRefreshOrOptions === "boolean" ? 0 : (watchRefreshOrOptions.staleTimeMs ?? 0)
+  const scope = `${getToken() ?? ""}:${path}`
+  const [result, setResult] = useState<{ scope: string; value: T } | null>(null)
+  const data = result?.scope === scope ? result.value : null
+  const [loading, setLoading] = useState<boolean>(path !== null)
+  const [fetching, setFetching] = useState<boolean>(path !== null)
+  const [error, setError] = useState<string | null>(null)
+  const [bump, setBump] = useState(0)
+  const refreshTick = useRefreshTick()
+  const globalTick = watchRefresh ? refreshTick : 0
+  const lastFetchedRef = useRef<{ scope: string; at: number } | null>(null)
+  const prevTriggerRef = useRef<{ scope: string; bump: number }>({ scope, bump })
+  const refetch = useCallback(() => setBump((b) => b + 1), [])
+
+  useEffect(() => {
+    const prev = prevTriggerRef.current
+    const autoTickOnly = prev.scope === scope && prev.bump === bump
+    prevTriggerRef.current = { scope, bump }
+
+    if (path === null) {
+      setLoading(false)
+      setFetching(false)
+      setError(null)
+      return
+    }
+    if (
+      autoTickOnly &&
+      staleTimeMs > 0 &&
+      lastFetchedRef.current?.scope === scope &&
+      Date.now() - lastFetchedRef.current.at < staleTimeMs
+    ) {
+      return
+    }
+    let cancelled = false
+    // 关键：只有第一次（还没拿到过数据）才展示 loading；后续 polling / refetch 静默进行，
+    // 避免组件因 loading=true 短暂消失再回来造成"闪屏"。
+    if (data === null) setLoading(true)
+    setFetching(true)
+    setError(null)
+    fetchShared<T>(path, scope, cacheKey(scope, globalTick, bump))
+      .then((d) => {
+        if (cancelled) return
+        lastFetchedRef.current = { scope, at: Date.now() }
+        setResult({ scope, value: d })
+      })
+      .catch((e: Error) => {
+        if (cancelled) return
+        setError(e.message)
+      })
+      .finally(() => {
+        if (cancelled) return
+        setLoading(false)
+        setFetching(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [path, scope, bump, globalTick, staleTimeMs])
+
+  return {
+    data,
+    loading,
+    fetching,
+    error,
+    refetch,
+    setData: (nextData) => {
+      if (path !== null) {
+        lastFetchedRef.current = { scope, at: Date.now() }
+        setResult({ scope, value: nextData })
+      }
+    },
+  }
+}
+
+export function useDashboardSummary() {
+  return useApi<DashboardSummary>("/dashboard/summary")
+}
+
+export function useOHLaoBillingSummary() {
+  return useApi<OHLaoBillingSummary>("/ohlao/billing-summary")
+}
+
+export function useOHLaoRechargeLedger(start: string, end: string, channelID?: number, includeArchived = false) {
+  const params = new URLSearchParams()
+  if (start && end) {
+    params.set("start", start)
+    params.set("end", end)
+  }
+  if (channelID != null && channelID > 0) params.set("channel_ids", String(channelID))
+  if (includeArchived) params.set("include_archived", "true")
+  const query = params.toString()
+  return useApi<OHLaoRechargeLedgerSnapshot>(`/ohlao/recharge-ledger${query ? `?${query}` : ""}`, false)
+}
+
+export function useAppVersion() {
+  return useApi<AppVersion>("/version", false)
+}
+
+export function useSystemCapabilities() {
+  return useApi<SystemCapabilities>("/system/capabilities", { staleTimeMs: 60_000 })
+}
+
+export function useSystemBackupStatus() {
+  return useApi<SystemBackupStatus>("/settings/backup/status", { staleTimeMs: 120_000 })
+}
+
+export function useMainInstanceConfig() {
+  return useApi<MainInstanceConfig>("/instances/main/config", false)
+}
+
+export function useBalanceTrend(days = 7) {
+  return useApi<BalanceTrendPoint[]>(`/dashboard/balance-trend?days=${days}`)
+}
+
+export function useCostTrend(days = 7) {
+  return useApi<CostTrendPoint[]>(`/dashboard/cost-trend?days=${days}`)
+}
+
+export function useChannels() {
+  return useApi<Channel[]>("/channels")
+}
+
+export function useMonitorLogs(limit = 360, channelID?: number) {
+  const q = new URLSearchParams()
+  q.set("limit", String(limit))
+  if (channelID != null) q.set("channel_id", String(channelID))
+  return useApi<MonitorLog[]>(`/monitor-logs?${q.toString()}`)
+}
+
+export function useOwnedSites() {
+  return useApi<OwnedSite[]>("/owned-sites", { staleTimeMs: 120_000 })
+}
+
+export function useOwnedSitePoolSnapshot(siteID: number | null, enabled = true) {
+  return useApi<OwnedPoolSnapshot>(siteID != null && enabled ? `/owned-sites/${siteID}/pool-snapshot` : null)
+}
+
+export function useOwnedSiteAccountLedger(siteID: number | null, enabled = true, range?: string, start?: string, end?: string) {
+  const q = new URLSearchParams()
+  if (range) q.set("range", range)
+  if (start) q.set("start", start)
+  if (end) q.set("end", end)
+  const suffix = q.toString()
+  return useApi<OwnedPoolAccountLedger>(siteID != null && enabled ? `/owned-sites/${siteID}/account-ledger${suffix ? `?${suffix}` : ""}` : null)
+}
+
+export function useProxyPools() {
+  return useApi<ProxyPool[]>("/proxy-pools", { staleTimeMs: 120_000 })
+}
+
+export function useChannelsPage(page = 1, pageSize = 9) {
+  return useApi<ChannelPage>(`/channels?page=${page}&page_size=${pageSize}`)
+}
+
+export function useChannelRates(channelID: number | null) {
+  const query = useApi<RateSnapshot[]>(channelID == null ? null : "/channels/rates")
+  return { ...query, data: query.data?.filter((rate) => rate.channel_id === channelID) ?? null }
+}
+
+// 单选、多选都复用同一份渠道倍率读取，选择变化只筛选已有结果。
+export function useMultiChannelRates(channelIDs: number[]) {
+  const query = useApi<RateSnapshot[]>(channelIDs.length > 0 ? "/channels/rates" : null)
+  const selected = new Set(channelIDs)
+  return { ...query, data: query.data?.filter((rate) => selected.has(rate.channel_id)) ?? null }
+}
+
+export function useRateChanges(page = 1, pageSize = 20, channelID?: number) {
+  const q = new URLSearchParams()
+  q.set("page", String(page))
+  q.set("page_size", String(pageSize))
+  if (channelID != null) q.set("channel_id", String(channelID))
+  return useApi<RateChangeLogPage>(`/rate-changes?${q.toString()}`)
+}
+
+export function useNotificationChannels() {
+  return useApi<NotificationChannel[]>("/notifications/channels", { staleTimeMs: 60_000 })
+}
+
+export function useNotificationLogs(page = 1, pageSize = 20) {
+  return useApi<NotificationLogPage>(
+    `/notifications/logs?page=${page}&page_size=${pageSize}`,
+  )
+}
+
+export function useAnnouncements(page = 1, pageSize = 20) {
+  return useApi<UpstreamAnnouncementPage>(
+    `/announcements?page=${page}&page_size=${pageSize}`,
+  )
+}
+
+export function useCaptchaConfigs(enabled = true) {
+  return useApi<CaptchaConfig[]>(enabled ? "/captcha-configs" : null)
+}
+
+export function useSystemConfig() {
+  // Settings are edited locally. Do not let the global dashboard refresh overwrite
+  // an in-progress form; save/apply already trigger an explicit refetch.
+  return useApi<SystemConfigResponse>("/settings/config", false)
+}
+
+export function useOHLaoSubscriptionLedger(range: string, start = "", end = "", enabled = true) {
+  const params = new URLSearchParams({ range })
+  if (range === "custom" && start && end) {
+    params.set("start", start)
+    params.set("end", end)
+  }
+  const path = enabled ? `/ohlao/subscription-ledger?${params.toString()}` : null
+  const query = useApi<OHLaoSubscriptionLedgerSnapshot>(path, false)
+  const [forceLoading, setForceLoading] = useState(false)
+
+  async function forceRefetch() {
+    if (!path) return
+    setForceLoading(true)
+    try {
+      const separator = path.includes("?") ? "&" : "?"
+      const data = await apiFetch<OHLaoSubscriptionLedgerSnapshot>(`${path}${separator}force=1`)
+      query.setData(data)
+    } finally {
+      setForceLoading(false)
+    }
+  }
+
+  return {
+    ...query,
+    fetching: query.fetching || forceLoading,
+    forceRefetch,
+  }
+}
+
+export function useAccountingSourceStatus() {
+  return useApi<AccountingSourceStatus>("/settings/accounting-source", { staleTimeMs: 60_000 })
+}
+
+export function useOHLaoRuntimeSnapshot(window = "5m", watchRefresh = true, enabled = true) {
+		const params = new URLSearchParams()
+		params.set("window", window)
+		return useApi<OHLaoRuntimeSnapshot>(enabled ? `/ohlao/runtime?${params.toString()}` : null, watchRefresh)
+}
+
+export function useOHLaoRuntimeHotState(window = "5m", watchRefresh = true, enabled = true) {
+  const params = new URLSearchParams()
+  params.set("window", window)
+  return useApi<OHLaoRuntimeHotStateSnapshot>(
+    enabled ? `/ohlao/runtime-hot-state?${params.toString()}` : null,
+    watchRefresh,
+  )
+}
+
+export function useOHLaoSchedulerAccounts(q = "", limit = 80, enabled = true) {
+  const params = new URLSearchParams()
+  params.set("limit", String(limit))
+  if (q.trim()) params.set("q", q.trim())
+  return useApi<OHLaoSchedulerSnapshot>(enabled ? `/ohlao/scheduler/accounts?${params.toString()}` : null)
+}
+
+export function useOHLaoAdaptiveDispatch(enabled = true) {
+  return useApi<OHLaoAdaptiveDispatchSnapshot>(enabled ? "/ohlao/scheduler/adaptive" : null)
+}
+
+export function useOHLaoAIAdvisor(enabled = true) {
+  return useApi<OHLaoAIAdvisorConfig>(enabled ? "/ohlao/scheduler/ai-advisor" : null)
+}
+
+export function useOHLaoRateGuardStatus() {
+  return useApi<OHLaoRateGuardStatus>("/ohlao/rate-guard/status")
+}
+
+export function useOHLaoRateMonitor(channelIDs: number[] | null, range = "today", start?: string, end?: string, ratesOnly: boolean | "rates" | "business" = false) {
+  const key = channelIDs?.slice().sort((a, b) => a - b).join(",") ?? ""
+  const params = new URLSearchParams()
+  if (key) params.set("channel_ids", key)
+  params.set("range", range)
+  if (ratesOnly === "business") params.set("view", "business")
+  else if (ratesOnly) params.set("view", "rates")
+  if (range === "custom") {
+    if (start) params.set("start", start)
+    if (end) params.set("end", end)
+  }
+  const path = channelIDs == null ? null : `/ohlao/rate-monitor?${params.toString()}`
+  const query = useApi<OHLaoRateMonitorSnapshotWithCache>(path)
+  const [forceLoading, setForceLoading] = useState(false)
+  const [forceError, setForceError] = useState<string | null>(null)
+  const forceRequestRef = useRef<Promise<OHLaoRateMonitorSnapshotWithCache> | null>(null)
+  const activePath = useRef(path)
+  activePath.current = path
+
+  useEffect(() => {
+    forceRequestRef.current = null
+    setForceLoading(false)
+    setForceError(null)
+  }, [path])
+
+  useEffect(() => {
+    if (!query.data?.refreshing || document.visibilityState !== "visible") return
+    const timer = window.setTimeout(query.refetch, 1000)
+    return () => window.clearTimeout(timer)
+  }, [query.data])
+
+  function forceRefetchNow() {
+    if (path == null) return Promise.reject(new Error("当前实例尚未加载完成"))
+    if (forceRequestRef.current) return forceRequestRef.current
+
+    const separator = path.includes("?") ? "&" : "?"
+    const token = String(Date.now())
+    setForceLoading(true)
+    setForceError(null)
+    const request = collectRateMonitor(`${path}${separator}force=1&force_token=${token}`)
+      .then((data) => {
+        if (activePath.current === path) query.setData(data)
+        return data
+      })
+      .finally(() => {
+        if (activePath.current === path) {
+          forceRequestRef.current = null
+          setForceLoading(false)
+        }
+      })
+    forceRequestRef.current = request
+    return request
+  }
+
+  function forceRefetch() {
+    void forceRefetchNow().catch((error: Error) => {
+      if (activePath.current === path) setForceError(error.message)
+    })
+  }
+
+  return {
+    ...query,
+    loading: query.loading || Boolean(query.data?.refreshing && !query.data.has_snapshot),
+    refreshing: forceLoading || Boolean(query.data?.refreshing),
+    error: forceError || query.error || query.data?.refresh_error || null,
+    forceRefetch,
+    forceRefetchNow,
+  }
+}
+
+export function useOwnedSiteNewAPIInstanceSnapshot(siteID: number | null, enabled = true) {
+  return useApi<OwnedSiteNewAPIInstanceSnapshot>(siteID != null && enabled ? `/owned-sites/${siteID}/newapi-snapshot` : null)
+}
+
+export function useOHLaoBusinessExternalCosts(range = "today", start?: string, end?: string, enabled = true) {
+  const params = new URLSearchParams()
+  params.set("range", range)
+  if (range === "custom") {
+    if (start) params.set("start", start)
+    if (end) params.set("end", end)
+  }
+  return useApi<OHLaoBusinessExternalCostSnapshot>(enabled ? `/ohlao/business-external-costs?${params.toString()}` : null)
+}
+
+export function useOHLaoChannelManualCosts(channelIDs: number[] | null, range = "today", start?: string, end?: string, enabled = true) {
+  const params = new URLSearchParams()
+  params.set("range", range)
+  if (channelIDs && channelIDs.length > 0) params.set("channel_ids", channelIDs.slice().sort((a, b) => a - b).join(","))
+  if (range === "custom") {
+    if (start) params.set("start", start)
+    if (end) params.set("end", end)
+  }
+  return useApi<OHLaoChannelManualCostSnapshot>(channelIDs == null || !enabled ? null : `/ohlao/channel-manual-costs?${params.toString()}`)
+}

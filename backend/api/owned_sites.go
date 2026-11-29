@@ -1,0 +1,376 @@
+package api
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/bejix/upstream-ops/backend/storage"
+	"github.com/gin-gonic/gin"
+)
+
+func registerOwnedSites(g *gin.RouterGroup, d *Deps) {
+	gp := g.Group("/owned-sites")
+	gp.GET("", func(c *gin.Context) { listOwnedSites(c, d) })
+	gp.POST("", func(c *gin.Context) { createOwnedSite(c, d) })
+	gp.PUT("/:id", func(c *gin.Context) { updateOwnedSite(c, d) })
+	gp.DELETE("/:id", func(c *gin.Context) { deleteOwnedSite(c, d) })
+	gp.POST("/:id/check", func(c *gin.Context) { checkOwnedSite(c, d) })
+	gp.GET("/:id/pool-snapshot", func(c *gin.Context) { collectOwnedSitePoolSnapshot(c, d) })
+	gp.POST("/:id/pool-snapshot", func(c *gin.Context) { collectOwnedSitePoolSnapshot(c, d) })
+	gp.GET("/:id/account-ledger", func(c *gin.Context) { collectOwnedSiteAccountLedger(c, d) })
+	gp.GET("/:id/newapi-snapshot", func(c *gin.Context) { getOwnedSiteNewAPIInstanceSnapshot(c, d) })
+	gp.PATCH("/:id/account-ledger-cost", func(c *gin.Context) { updateOwnedSiteAccountLedgerCost(c, d) })
+}
+
+type ownedSiteInput struct {
+	Name             string `json:"name" binding:"required"`
+	URL              string `json:"url" binding:"required"`
+	SiteKind         string `json:"site_kind"`
+	ExpectedStatus   int    `json:"expected_status"`
+	Enabled          bool   `json:"enabled"`
+	SortOrder        int    `json:"sort_order"`
+	CollectorURL     string `json:"collector_url"`
+	BillingURLs      string `json:"billing_urls"`
+	CollectorSecret  string `json:"collector_secret"`
+	CollectorEnabled bool   `json:"collector_enabled"`
+}
+
+type ownedSiteUpdateInput struct {
+	Name             *string `json:"name"`
+	URL              *string `json:"url"`
+	SiteKind         *string `json:"site_kind"`
+	ExpectedStatus   *int    `json:"expected_status"`
+	Enabled          *bool   `json:"enabled"`
+	SortOrder        *int    `json:"sort_order"`
+	CollectorURL     *string `json:"collector_url"`
+	BillingURLs      *string `json:"billing_urls"`
+	CollectorSecret  *string `json:"collector_secret"`
+	CollectorEnabled *bool   `json:"collector_enabled"`
+}
+
+func listOwnedSites(c *gin.Context, d *Deps) {
+	list, err := d.OwnedSites.List()
+	if err != nil {
+		fail(c, http.StatusInternalServerError, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": list})
+}
+
+func createOwnedSite(c *gin.Context, d *Deps) {
+	var in ownedSiteInput
+	if err := c.ShouldBindJSON(&in); err != nil {
+		fail(c, http.StatusBadRequest, err)
+		return
+	}
+	siteURL, err := normalizeOwnedSiteURL(in.URL)
+	if err != nil {
+		fail(c, http.StatusBadRequest, err)
+		return
+	}
+	status := in.ExpectedStatus
+	if status == 0 {
+		status = http.StatusOK
+	}
+	collectorURL := strings.TrimSpace(in.CollectorURL)
+	if collectorURL != "" {
+		collectorURL, err = normalizeCollectorURL(collectorURL)
+		if err != nil {
+			fail(c, http.StatusBadRequest, err)
+			return
+		}
+	}
+	secretCipher := ""
+	if strings.TrimSpace(in.CollectorSecret) != "" {
+		if d.Cipher == nil {
+			fail(c, http.StatusInternalServerError, fmt.Errorf("cipher is not configured"))
+			return
+		}
+		secretCipher, err = d.Cipher.Encrypt(strings.TrimSpace(in.CollectorSecret))
+		if err != nil {
+			fail(c, http.StatusInternalServerError, err)
+			return
+		}
+	}
+	site := &storage.OwnedSite{
+		Name:                  strings.TrimSpace(in.Name),
+		URL:                   siteURL,
+		SiteKind:              normalizeOwnedSiteKind(in.SiteKind, in.Name, siteURL),
+		ExpectedStatus:        status,
+		Enabled:               in.Enabled,
+		SortOrder:             in.SortOrder,
+		CollectorURL:          collectorURL,
+		BillingURLs:           normalizeOwnedSiteBillingURLs(in.BillingURLs),
+		CollectorSecretCipher: secretCipher,
+		CollectorEnabled:      in.CollectorEnabled,
+	}
+	if site.Name == "" {
+		fail(c, http.StatusBadRequest, fmt.Errorf("name is required"))
+		return
+	}
+	if err := d.OwnedSites.Create(site); err != nil {
+		fail(c, http.StatusInternalServerError, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": site})
+}
+
+func updateOwnedSite(c *gin.Context, d *Deps) {
+	id, err := parseUintParam(c, "id")
+	if err != nil {
+		fail(c, http.StatusBadRequest, err)
+		return
+	}
+	site, err := d.OwnedSites.FindByID(id)
+	if err != nil {
+		fail(c, http.StatusNotFound, err)
+		return
+	}
+	var in ownedSiteUpdateInput
+	if err := c.ShouldBindJSON(&in); err != nil {
+		fail(c, http.StatusBadRequest, err)
+		return
+	}
+	if in.Name != nil {
+		site.Name = strings.TrimSpace(*in.Name)
+	}
+	if in.URL != nil {
+		site.URL, err = normalizeOwnedSiteURL(*in.URL)
+		if err != nil {
+			fail(c, http.StatusBadRequest, err)
+			return
+		}
+	}
+	if in.SiteKind != nil {
+		site.SiteKind = normalizeOwnedSiteKind(*in.SiteKind, site.Name, site.URL)
+	}
+	if in.ExpectedStatus != nil {
+		site.ExpectedStatus = *in.ExpectedStatus
+	}
+	if site.ExpectedStatus == 0 {
+		site.ExpectedStatus = http.StatusOK
+	}
+	if in.Enabled != nil {
+		site.Enabled = *in.Enabled
+	}
+	if in.SortOrder != nil {
+		site.SortOrder = *in.SortOrder
+	}
+	if in.CollectorURL != nil {
+		raw := strings.TrimSpace(*in.CollectorURL)
+		if raw == "" {
+			site.CollectorURL = ""
+		} else {
+			site.CollectorURL, err = normalizeCollectorURL(raw)
+			if err != nil {
+				fail(c, http.StatusBadRequest, err)
+				return
+			}
+		}
+	}
+	if in.BillingURLs != nil {
+		site.BillingURLs = normalizeOwnedSiteBillingURLs(*in.BillingURLs)
+	}
+	if in.CollectorSecret != nil && strings.TrimSpace(*in.CollectorSecret) != "" {
+		if d.Cipher == nil {
+			fail(c, http.StatusInternalServerError, fmt.Errorf("cipher is not configured"))
+			return
+		}
+		site.CollectorSecretCipher, err = d.Cipher.Encrypt(strings.TrimSpace(*in.CollectorSecret))
+		if err != nil {
+			fail(c, http.StatusInternalServerError, err)
+			return
+		}
+	}
+	if in.CollectorEnabled != nil {
+		site.CollectorEnabled = *in.CollectorEnabled
+	}
+	if site.SiteKind == "" {
+		site.SiteKind = normalizeOwnedSiteKind("", site.Name, site.URL)
+	}
+	if site.Name == "" {
+		fail(c, http.StatusBadRequest, fmt.Errorf("name is required"))
+		return
+	}
+	if err := d.OwnedSites.Update(site); err != nil {
+		fail(c, http.StatusInternalServerError, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": site})
+}
+
+func deleteOwnedSite(c *gin.Context, d *Deps) {
+	id, err := parseUintParam(c, "id")
+	if err != nil {
+		fail(c, http.StatusBadRequest, err)
+		return
+	}
+	if err := d.OwnedSites.Delete(id); err != nil {
+		fail(c, http.StatusInternalServerError, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": gin.H{"ok": true}})
+}
+
+func checkOwnedSite(c *gin.Context, d *Deps) {
+	id, err := parseUintParam(c, "id")
+	if err != nil {
+		fail(c, http.StatusBadRequest, err)
+		return
+	}
+	site, err := d.OwnedSites.FindByID(id)
+	if err != nil {
+		fail(c, http.StatusNotFound, err)
+		return
+	}
+	status, latency, checkErr := probeOwnedSite(c.Request.Context(), site.URL)
+	now := time.Now()
+	errText := ""
+	if checkErr != nil {
+		errText = checkErr.Error()
+	} else if site.ExpectedStatus > 0 && status != nil && *status != site.ExpectedStatus {
+		errText = fmt.Sprintf("status %d, expected %d", *status, site.ExpectedStatus)
+	}
+	if err := d.OwnedSites.UpdateCheck(site.ID, status, latency, now, errText); err != nil {
+		fail(c, http.StatusInternalServerError, err)
+		return
+	}
+	site.LastStatus = status
+	site.LastLatencyMS = latency
+	site.LastCheckedAt = &now
+	site.LastError = errText
+	c.JSON(http.StatusOK, gin.H{"data": site})
+}
+
+func normalizeOwnedSiteURL(raw string) (string, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "", fmt.Errorf("url is required")
+	}
+	if !strings.Contains(trimmed, "://") {
+		trimmed = "https://" + trimmed
+	}
+	parsed, err := url.Parse(trimmed)
+	if err != nil || parsed.Host == "" {
+		return "", fmt.Errorf("invalid url")
+	}
+	if parsed.Scheme != "http" && parsed.Scheme != "https" {
+		return "", fmt.Errorf("url scheme must be http or https")
+	}
+	return parsed.String(), nil
+}
+
+func normalizeCollectorURL(raw string) (string, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "", nil
+	}
+	if !strings.Contains(trimmed, "://") {
+		trimmed = "http://" + trimmed
+	}
+	parsed, err := url.Parse(trimmed)
+	if err != nil || parsed.Host == "" {
+		return "", fmt.Errorf("invalid collector url")
+	}
+	if parsed.Scheme != "http" && parsed.Scheme != "https" {
+		return "", fmt.Errorf("collector url scheme must be http or https")
+	}
+	parsed.Path = strings.TrimRight(parsed.Path, "/")
+	return parsed.String(), nil
+}
+
+func normalizeOwnedSiteBillingURLs(raw string) string {
+	parts := strings.FieldsFunc(raw, func(r rune) bool {
+		return r == '\n' || r == '\r' || r == ',' || r == ';' || r == ' '
+	})
+	out := make([]string, 0, len(parts))
+	seen := map[string]bool{}
+	for _, part := range parts {
+		value := strings.TrimSpace(part)
+		if value == "" {
+			continue
+		}
+		if !strings.Contains(value, "://") {
+			value = "http://" + value
+		}
+		parsed, err := url.Parse(value)
+		if err != nil || parsed.Host == "" {
+			continue
+		}
+		parsed.Path = strings.TrimRight(parsed.Path, "/")
+		normalized := parsed.String()
+		key := strings.ToLower(normalized)
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		out = append(out, normalized)
+	}
+	return strings.Join(out, "\n")
+}
+
+func normalizeOwnedSiteKind(kind, name, rawURL string) string {
+	value := strings.ToLower(strings.TrimSpace(kind))
+	switch value {
+	case "sub2api", "newapi", "codex2api", "cpa", "custom":
+		return value
+	}
+	text := strings.ToLower(name + " " + rawURL)
+	switch {
+	case strings.Contains(text, "codex2api") || strings.Contains(text, "codex2api-health"):
+		return "codex2api"
+	case strings.Contains(text, "cpa") || strings.Contains(text, "cli-proxy") || strings.Contains(text, "cliproxy"):
+		return "cpa"
+	case strings.Contains(text, "newapi") || strings.Contains(text, "/api/status"):
+		return "newapi"
+	case strings.Contains(text, "sub2api") || strings.Contains(text, "studio-api"):
+		return "sub2api"
+	default:
+		return "custom"
+	}
+}
+
+func probeOwnedSite(ctx context.Context, rawURL string) (*int, *int64, error) {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	client := &http.Client{Timeout: 10 * time.Second}
+	start := time.Now()
+	status, err := doOwnedSiteProbe(ctx, client, http.MethodHead, rawURL)
+	if err != nil || (status != nil && *status == http.StatusMethodNotAllowed) {
+		status, err = doOwnedSiteProbe(ctx, client, http.MethodGet, rawURL)
+	}
+	elapsed := time.Since(start).Milliseconds()
+	if err != nil {
+		return status, &elapsed, err
+	}
+	return status, &elapsed, nil
+}
+
+func doOwnedSiteProbe(ctx context.Context, client *http.Client, method string, rawURL string) (*int, error) {
+	req, err := http.NewRequestWithContext(ctx, method, rawURL, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "OHLao-Ops/1.0")
+	res, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer res.Body.Close()
+	status := res.StatusCode
+	return &status, nil
+}
+
+func parseUintParam(c *gin.Context, name string) (uint, error) {
+	raw := c.Param(name)
+	n, err := strconv.ParseUint(raw, 10, 64)
+	if err != nil || n == 0 {
+		return 0, fmt.Errorf("invalid %s", name)
+	}
+	return uint(n), nil
+}

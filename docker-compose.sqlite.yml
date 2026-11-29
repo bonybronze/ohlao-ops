@@ -1,0 +1,39 @@
+name: ohlao-ops-lite
+
+# 轻量单容器体验模板（内置 SQLite，无需 PostgreSQL，适合 1C1G 小鸡快速体验纯上游监控）
+# 用法：cp .env.example .env && docker compose -f docker-compose.sqlite.yml up -d --build
+services:
+  app:
+    build:
+      context: .
+      args:
+        VITE_BASE_PATH: ${VITE_BASE_PATH:-/}
+    image: ${OPS_IMAGE:-ohlao-ops:local}
+    container_name: ohlao-ops-lite
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "32m"
+        max-file: "3"
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      APP_TITLE: ${APP_TITLE:-OHLao Ops}
+      SERVER_PORT: 8418
+      SERVER_MODE: release
+      DATABASE_DRIVER: sqlite
+      DATABASE_PATH: /app/data/ohlao-ops.db
+      APP_SECRET: ${APP_SECRET:?请先在 .env 中设置 APP_SECRET}
+      AUTH_ENABLED: ${AUTH_ENABLED:-true}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?请先在 .env 中设置 ADMIN_PASSWORD}
+    ports:
+      - "${OPS_PORT:-8418}:8418"
+    volumes:
+      - ./data:/app/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O- http://localhost:8418/healthz >/dev/null"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s

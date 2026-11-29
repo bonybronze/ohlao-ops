@@ -1,0 +1,475 @@
+import type {
+  CaptchaProviderType,
+  CredentialMode,
+  NotificationChannelType,
+  NotificationEvent,
+  RechargeMultiplierMode,
+  ChannelType,
+  NotificationLog,
+  OHLaoSourceState,
+  UpstreamAnnouncement,
+} from "@/lib/types/common"
+
+export interface SystemAuthConfig {
+  enabled: boolean
+  username: string
+  password: string
+  tokenSecret: string
+  sessionTTLHours: number
+}
+
+export interface AppConfig {
+  title: string
+  notificationPrefix: string
+  repoURL?: string
+  latestReleaseURL?: string
+}
+
+export interface OHLaoBillingSummary {
+  generated_at: string
+  source: OHLaoSourceState
+  today_customer_revenue: number
+  today_internal_revenue: number
+  today_requests: number
+}
+
+export interface SystemSchedulerRetentionConfig {
+  cron: string
+  monitorLogsDays: number
+  balanceSnapshotsDays: number
+  notificationLogsDays: number
+  announcementsDays: number
+  aiAdvisorRunsDays: number
+  dispatchEventsDays: number
+  captchaSnapshotsDays: number
+  usageRecordsCleanupCron: string
+  usageRecordsDays: number
+}
+
+export interface SystemCPUGuardConfig {
+  enabled: boolean
+  intervalSeconds: number
+  cpuThreshold: number
+  loadThreshold: number
+  cooldownSeconds: number
+  retentionDays: number
+}
+
+export interface SchedulerPriorityPreset {
+  label: string
+  priority: number
+}
+
+export type AdaptiveDispatchMode = "observe" | "priority" | "full"
+
+export type AdaptiveDispatchPreset = "conservative" | "balanced" | "aggressive" | "custom"
+
+export interface SystemAdaptiveDispatchConfig {
+  enabled: boolean
+  cron: string
+  mode: AdaptiveDispatchMode
+  preset: AdaptiveDispatchPreset
+  priorityProfile: "performance" | "balanced" | "profit"
+  enabled_group_ids?: number[]
+  autoPriority: boolean
+  autoPause: boolean
+  autoRecover: boolean
+  balance_guard_enabled: boolean
+  half_open_probe_enabled: boolean
+  emergencyManual: boolean
+  emergencyAuto: boolean
+  rateGuardRecoveryMargin: number
+  queueGuardEnabled: boolean
+  minAvailablePerGroup: number
+  queueDepthThreshold: number
+  minRequests1m: number
+  observeErrors1m: number
+  observeErrorRate: number
+  degradeErrors1m: number
+  degradeErrorRate: number
+  openErrors1m: number
+  openErrorRate: number
+  degradeConsecutive: number
+  openConsecutive: number
+  probeSuccesses1m: number
+  stableSuccesses15m: number
+  recoveryErrorRate15m: number
+  shortSlowMinRequests1m: number
+  shortSlowTTFTP90Ms: number
+  longSlowMinRequests15m: number
+  longSlowTTFTP90Ms: number
+  confirmationSeconds: number
+  cooldownSeconds: number
+  observePriority: number
+  degradedPriority: number
+  openPriority: number
+  runTimeoutSeconds: number
+}
+
+export interface SystemSchedulerConfig {
+  balanceCron: string
+  rateCron: string
+  rateGuardCron?: string
+  dailyAccountingCron: string
+  dailyReconcileCron: string
+  concurrency: number
+  priorityPresets: SchedulerPriorityPreset[]
+  cpuGuard: SystemCPUGuardConfig
+  adaptive: SystemAdaptiveDispatchConfig
+  retention: SystemSchedulerRetentionConfig
+}
+
+export interface SystemNotificationsConfig {
+  batchRateChanges: boolean
+  minChangePct: number
+  balanceLowEnabled: boolean
+  balanceLowCooldownMinutes: number
+  rateMarginInversionCooldownMinutes: number
+  balanceBurnRateEnabled: boolean
+  balanceBurnRateWindowMinutes: number
+  balanceBurnRateMinDrop: number
+  balanceBurnRateMaxHours: number
+  activeGroupBalanceRiskEnabled: boolean
+  activeGroupRemainingThresholdPct: number
+  subscriptionDailyRemainingThresholdPct: number
+  subscriptionWeeklyRemainingThresholdPct: number
+  subscriptionMonthlyRemainingThresholdPct: number
+  subscriptionExpiryThresholdHours: number
+  subscriptionAlertCooldownMinutes: number
+  schedulerKeyErrorRateThresholdPct: number
+  schedulerKeyErrorMinRequests1m: number
+  schedulerKeyAlertCooldownMinutes: number
+  sendMaxAttempts: number
+}
+
+export interface SystemProxyConfig {
+  enabled: boolean
+  versionCheckEnabled: boolean
+  protocol: "http" | "https" | "socks5"
+  host: string
+  port: number
+  username: string
+  password: string
+}
+
+export interface SystemUpstreamConfig {
+  timeoutSeconds: number
+  userAgent: string
+  multiInstanceMonitoringEnabled: boolean
+  collectorRequireSecureLink: boolean
+}
+
+export interface SystemAccountingConfig {
+  sub2APIHost: string
+  sub2APIPort: number
+}
+
+export interface MainInstanceConfig {
+  api_base_url: string
+  admin_api_key_configured: boolean
+  database_host: string
+  database_port: number
+}
+
+export interface SystemBackupRemoteConfig {
+  enabled: boolean
+  provider: string
+  endpoint: string
+  region: string
+  bucket: string
+  prefix: string
+  accessKeyID: string
+  secretAccessKey: string
+}
+
+export interface SystemBackupConfig {
+  objectLine: string
+  remote: SystemBackupRemoteConfig
+}
+
+export interface SystemConfig {
+  app: AppConfig
+  accounting: SystemAccountingConfig
+  auth: SystemAuthConfig
+  scheduler: SystemSchedulerConfig
+  notifications: SystemNotificationsConfig
+  proxy: SystemProxyConfig
+  upstream: SystemUpstreamConfig
+  backup: SystemBackupConfig
+}
+
+export interface SystemConfigResponse {
+  config_path: string
+  auth_environment: Partial<Record<keyof SystemAuthConfig, string>>
+  config: SystemConfig
+}
+
+export interface SystemBackupFile {
+  name: string
+  size_bytes: number
+  created_at: string
+  download_path: string
+}
+
+export interface SystemBackupStatus {
+  config_path: string
+  database_driver: string
+  database_path?: string
+  backup_dir: string
+  object_line: string
+  remote: SystemBackupRemoteStatus
+  lines: SystemBackupLine[]
+  backups: SystemBackupFile[]
+  latest_backup?: SystemBackupFile | null
+  note: string
+}
+
+export interface SystemBackupRemoteStatus {
+  enabled: boolean
+  provider: string
+  endpoint?: string
+  bucket?: string
+  prefix?: string
+  region?: string
+  object_prefix?: string
+  configured: boolean
+}
+
+export interface SystemBackupLine {
+  key: string
+  name: string
+  owner: string
+  source: string
+  local_path?: string
+  remote_prefix?: string
+  mode: string
+  note: string
+}
+
+export interface SystemBackupRemoteUpload {
+  enabled: boolean
+  attempted: boolean
+  ok: boolean
+  provider?: string
+  bucket?: string
+  object_key?: string
+  error?: string
+}
+
+export interface SystemBackupCreateResult {
+  message: string
+  backup: SystemBackupFile
+  remote_upload: SystemBackupRemoteUpload
+  status: SystemBackupStatus
+}
+
+export interface AppVersion {
+  name: string
+  title: string
+  version: string
+  latest_version?: string
+  update_available?: boolean
+  repo_url?: string
+  release_url?: string
+  update_error?: string
+}
+
+export interface ApplyConfigResult {
+  applied_sections: string[]
+  message: string
+}
+
+export interface ChannelRedeemResult {
+  message: string
+  type: string
+  value: number
+  new_balance?: number
+  new_concurrency?: number
+  group_name?: string
+  validity_days?: number
+}
+
+export type RechargePaymentMethod = "alipay" | "wxpay"
+export type SubscriptionPaymentMethod =
+  | "balance"
+  | "alipay"
+  | "wxpay"
+  | "stripe"
+  | "creem"
+  | "waffo_pancake"
+  | string
+
+export interface ChannelRechargeMethod {
+  type: RechargePaymentMethod
+  name: string
+  min_amount: number
+  max_amount: number
+}
+
+export interface ChannelRechargeInfo {
+  amount_label: string
+  amount_step: number
+  min_amount: number
+  max_amount: number
+  preset_amounts: number[]
+  help_text?: string
+  help_image_url?: string
+  alipay_force_qrcode: boolean
+  methods: ChannelRechargeMethod[]
+}
+
+export interface ChannelRechargeLaunch {
+  mode: "qrcode" | "redirect" | "form" | "success"
+  qr_code?: string
+  pay_url?: string
+  form_action?: string
+  form_fields?: Record<string, string>
+  expires_at?: string
+}
+
+export interface ChannelSubscriptionMethod {
+  type: SubscriptionPaymentMethod
+  name: string
+}
+
+export interface ChannelSubscriptionPlan {
+  id: string
+  name: string
+  description?: string
+  price: number
+  currency?: string
+  validity?: string
+  group_name?: string
+  quota?: number
+  daily_limit_usd?: number | null
+  weekly_limit_usd?: number | null
+  monthly_limit_usd?: number | null
+  features?: string[]
+  payment_methods?: string[]
+}
+
+export interface ChannelSubscriptionInfo {
+  plans: ChannelSubscriptionPlan[]
+  methods: ChannelSubscriptionMethod[]
+}
+
+export type ChannelSubscriptionLaunch = ChannelRechargeLaunch
+
+export interface ChannelSubscriptionUsageWindow {
+  limit_usd: number
+  used_usd: number
+  remaining_usd: number
+  remaining_percent: number
+  used_percent: number
+  window_start?: string | null
+  resets_at?: string | null
+  resets_in_seconds: number
+}
+
+export interface ChannelSubscriptionUsage {
+  id: number
+  group_id: number
+  group_name: string
+  status: string
+  starts_at?: string | null
+  expires_at?: string | null
+  expires_in_days: number
+  daily?: ChannelSubscriptionUsageWindow | null
+  weekly?: ChannelSubscriptionUsageWindow | null
+  monthly?: ChannelSubscriptionUsageWindow | null
+}
+
+export interface ChannelSubscriptionUsageInfo {
+  items: ChannelSubscriptionUsage[]
+}
+
+export type ChannelAPIKeyStatus = "active" | "disabled" | "expired" | "quota_exhausted" | "unknown"
+
+export interface ChannelAPIKey {
+  id: number
+  key: string
+  name: string
+  status: ChannelAPIKeyStatus | string
+  group?: string
+  group_name?: string
+  group_description?: string
+  group_ratio: number
+  group_id?: number | null
+  quota: number
+  quota_used: number
+  unlimited_quota: boolean
+  expired_time: number
+  expires_at?: string | null
+  created_at?: string | null
+  updated_at?: string | null
+  last_used_at?: string | null
+  allow_ips?: string
+  ip_whitelist?: string[]
+  ip_blacklist?: string[]
+  model_limits_enabled: boolean
+  model_limits?: string
+  cross_group_retry: boolean
+  rate_limit_5h: number
+  rate_limit_1d: number
+  rate_limit_7d: number
+  usage_5h: number
+  usage_1d: number
+  usage_7d: number
+}
+
+export interface ChannelAPIKeyPage {
+  items: ChannelAPIKey[]
+  total: number
+  page: number
+  page_size: number
+  pages: number
+}
+
+export interface NotificationLogPage {
+  items: NotificationLog[]
+  total: number
+  page: number
+  page_size: number
+  pages: number
+}
+
+export interface UpstreamAnnouncementPage {
+  items: UpstreamAnnouncement[]
+  total: number
+  page: number
+  page_size: number
+  pages: number
+}
+
+export interface ChannelAPIKeyGroup {
+  id?: number | null
+  name: string
+  description?: string
+  ratio: number
+}
+
+export interface ChannelAPIKeyReveal {
+  key: string
+}
+
+export interface SystemCapabilities {
+  app_title: string
+  version: string
+  database_driver: string
+  auth_enabled: boolean
+  sub2api_configured: boolean
+  sub2api_connected: boolean
+  sub2api_error?: string
+  sub2api_writer_mode: string
+  redis_hot_state_enabled: boolean
+  jobs: Array<{
+    name: string
+    running: boolean
+    last_started_at?: string
+    last_finished_at?: string
+    last_success_at?: string
+    last_duration_ms: number
+    last_error?: string
+    consecutive_failures: number
+  }>
+}

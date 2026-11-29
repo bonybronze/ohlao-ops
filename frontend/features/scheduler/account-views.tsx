@@ -1,0 +1,844 @@
+"use client"
+
+import { type ReactNode } from "react"
+import {
+  ChevronRight,
+  Pause,
+  Play,
+  Power,
+  RefreshCw,
+  ShieldCheck,
+  type LucideIcon,
+} from "lucide-react"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent } from "@/components/ui/card"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Switch } from "@/components/ui/switch"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import { money, relativeTime } from "@/lib/format"
+import { cn } from "@/lib/utils"
+import type {
+  OHLaoSchedulerAccount,
+  OHLaoSchedulerGroup,
+  OHLaoSchedulerGroupAccountCheckResult,
+  OHLaoSchedulerGroupAccountCheckSummary,
+  SchedulerPriorityPreset,
+} from "@/lib/api-types"
+import {
+  accountCardClass,
+  isActiveStatus,
+  isCoolingAccount,
+  isMainCandidate,
+  isReserveCandidate,
+  isSlowAccount,
+  ms,
+  percent,
+  priorityOptions,
+  relatedNames,
+  type AccountActiveToggleHandler,
+  type AccountPriorityChangeHandler,
+  type AccountRateGuardToggleHandler,
+  type AccountScheduleToggleHandler,
+  type AccountSection,
+  type AccountViewProps,
+  type GroupAccountCheckState,
+  type GroupMode,
+} from "@/features/scheduler/shared"
+
+export function GroupAccountCheckDialog({
+  state,
+  onOpenChange,
+  onRun,
+}: {
+  state: GroupAccountCheckState
+  onOpenChange: (open: boolean) => void
+  onRun: (group: OHLaoSchedulerGroup) => void
+}) {
+  const results = Object.values(state.results).sort((a, b) => a.account_name.localeCompare(b.account_name) || a.account_id - b.account_id)
+  const model = state.group?.default_mapped_model?.trim() || "平台默认测试模型"
+
+  return (
+    <Dialog open={state.open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[85vh] w-[calc(100vw-2rem)] overflow-hidden sm:max-w-4xl">
+        <DialogHeader>
+          <DialogTitle>{state.group?.name ?? "分组"} · 账号可用性</DialogTitle>
+          <DialogDescription>
+            使用 {model} 强制逐个测试该分组当前 active 账号，不会由其他账号兜底。
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="outline">账号 {state.total}</Badge>
+          <Badge variant="outline" className="border-success/30 text-success">可用 {state.healthy}</Badge>
+          <Badge variant="outline" className={state.failed > 0 ? "border-danger/30 text-danger" : ""}>异常 {state.failed}</Badge>
+          <span className="text-xs text-muted-foreground">进度 {state.completed}/{state.total}</span>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="ml-auto gap-1.5"
+            disabled={state.running || !state.group}
+            onClick={() => state.group && onRun(state.group)}
+          >
+            <RefreshCw className={cn("size-3.5", state.running && "animate-spin motion-reduce:animate-none")} />
+            {state.running ? "检查中" : "重新检查"}
+          </Button>
+        </div>
+
+        {state.error ? (
+          <div className="rounded-md border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">{state.error}</div>
+        ) : null}
+
+        <div className="min-h-48 overflow-auto rounded-lg border border-border">
+          <Table className="min-w-[720px]">
+            <TableHeader>
+              <TableRow>
+                <TableHead>账号</TableHead>
+                <TableHead>平台</TableHead>
+                <TableHead>调度状态</TableHead>
+                <TableHead>测试模型</TableHead>
+                <TableHead>耗时</TableHead>
+                <TableHead className="min-w-64">结果</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {results.map((result) => (
+                <TableRow key={result.account_id}>
+                  <TableCell className="font-medium">{result.account_name || `#${result.account_id}`}</TableCell>
+                  <TableCell>{result.platform || "-"}</TableCell>
+                  <TableCell>{result.schedulable ? "参与调度" : "已暂停"}</TableCell>
+                  <TableCell className="font-mono text-xs">{result.model_id || model}</TableCell>
+                  <TableCell>{result.status === "checking" ? "-" : `${result.latency_ms}ms`}</TableCell>
+                  <TableCell>
+                    {result.status === "checking" ? (
+                      <span className="text-muted-foreground">检查中</span>
+                    ) : result.ok ? (
+                      <span className="text-success">可用</span>
+                    ) : (
+                      <span className="break-words text-danger">{result.error || "测试失败"}</span>
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))}
+              {results.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={6} className="h-40 text-center text-muted-foreground">
+                    {state.running ? "正在读取该分组账号" : state.error ? "无法开始检查" : state.total === 0 ? "该分组没有 active 账号" : "暂无检查结果"}
+                  </TableCell>
+                </TableRow>
+              ) : null}
+            </TableBody>
+          </Table>
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+export function isGroupAccountCheckResult(data: unknown): data is OHLaoSchedulerGroupAccountCheckResult {
+  if (!data || typeof data !== "object") return false
+  const value = data as Partial<OHLaoSchedulerGroupAccountCheckResult>
+  return typeof value.group_id === "number" && typeof value.account_id === "number" && typeof value.status === "string"
+}
+
+export function isGroupAccountCheckSummary(data: unknown): data is OHLaoSchedulerGroupAccountCheckSummary {
+  if (!data || typeof data !== "object") return false
+  const value = data as Partial<OHLaoSchedulerGroupAccountCheckSummary>
+  return typeof value.group_id === "number" && typeof value.total === "number" && typeof value.healthy === "number" && typeof value.failed === "number" && !("account_id" in value)
+}
+
+export function SectionPoolSummary({ section }: { section: AccountSection }) {
+  return (
+    <div className="mb-2 grid grid-cols-2 gap-1.5 lg:grid-cols-5">
+      <PoolMiniStat label="主池候选" value={`${section.main.length}`} tone="success" />
+      <PoolMiniStat label="观察保底" value={`${section.reserve.length}`} tone={section.reserve.length > 0 ? "warning" : "muted"} />
+      <PoolMiniStat label="暂停冷却" value={`${section.blocked.length}`} tone={section.blocked.length > 0 ? "warning" : "muted"} />
+      <PoolMiniStat label="错误率" value={percent(section.errorRate)} tone={section.errors > 0 ? "danger" : "success"} />
+      <PoolMiniStat label="TTFT" value={ms(section.ttftP50)} tone="muted" />
+    </div>
+  )
+}
+
+export function PoolMiniStat({
+  label,
+  value,
+  tone,
+}: {
+  label: string
+  value: string
+  tone: "muted" | "success" | "warning" | "danger"
+}) {
+  const toneClass = {
+    muted: "text-foreground",
+    success: "text-success",
+    warning: "text-warning",
+    danger: "text-danger",
+  }[tone]
+  return (
+    <div className="min-w-0 rounded-md border border-border/60 bg-card/60 px-2 py-1.5">
+      <p className="truncate text-[11px] text-muted-foreground">{label}</p>
+      <p className={cn("mt-0.5 truncate font-mono text-sm font-semibold tabular-nums", toneClass)}>{value}</p>
+    </div>
+  )
+}
+
+export function AccountCards({
+  section,
+  mode,
+  canWrite,
+  priorityPresets,
+  savingPriorityID,
+  activeSavingID,
+  onPriorityChange,
+  onToggleActive,
+  scheduleSavingID,
+  onToggleSchedulable,
+  rateGuardSavingID,
+  onToggleRateGuardExemption,
+}: {
+  section: AccountSection
+  mode: GroupMode
+  canWrite: boolean
+  priorityPresets: SchedulerPriorityPreset[]
+  savingPriorityID: number | null
+  activeSavingID: number | null
+  onPriorityChange: AccountPriorityChangeHandler
+  onToggleActive: AccountActiveToggleHandler
+  scheduleSavingID: number | null
+  onToggleSchedulable: AccountScheduleToggleHandler
+  rateGuardSavingID: number | null
+  onToggleRateGuardExemption: AccountRateGuardToggleHandler
+}) {
+  return (
+    <div className="grid grid-cols-1 gap-1.5 lg:grid-cols-2 2xl:grid-cols-3">
+      {section.accounts.map((account) => (
+        <div key={account.id} className={cn("rounded-md border p-2 transition-colors duration-200", accountCardClass(account))}>
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold">{account.name}</p>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">
+                #{account.id} · {account.platform || "unknown"} · 并发 {account.concurrency}
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-col items-end gap-1">
+              <AccountPoolBadge account={account} />
+              {isSlowAccount(account) ? <SlowSourceBadge account={account} /> : null}
+            </div>
+          </div>
+          <p className="mt-1 truncate text-[10px] text-muted-foreground" title={relatedNames(account, mode).join(" / ")}>
+            {relatedNames(account, mode).slice(0, 3).join(" / ") || "未归类"}
+          </p>
+          <div className="mt-1 grid grid-cols-4 gap-1 text-xs">
+            <Metric label="请求" value={`${account.requests_1h}`} />
+            <Metric label="错误" value={`${account.errors_1h}`} danger={account.errors_1h > 0} />
+            <Metric label="P50" value={ms(account.ttft_p50_ms)} />
+            <Metric label="P90" value={ms(account.ttft_p90_ms)} danger={isSlowAccount(account)} />
+          </div>
+          <div className="mt-1.5 flex flex-wrap items-center gap-1">
+            <AccountPriorityControl
+              account={account}
+              disabled={!canWrite}
+              presets={priorityPresets}
+              saving={savingPriorityID === account.id}
+              onChange={onPriorityChange}
+            />
+            <AccountActiveToggle
+              account={account}
+              disabled={!canWrite}
+              saving={activeSavingID === account.id}
+              onToggle={onToggleActive}
+            />
+            <AccountScheduleToggle
+              account={account}
+              disabled={!canWrite}
+              saving={scheduleSavingID === account.id}
+              onToggle={onToggleSchedulable}
+            />
+            <AccountRateGuardControl
+              account={account}
+              disabled={!canWrite}
+              saving={rateGuardSavingID === account.id}
+              onToggle={onToggleRateGuardExemption}
+            />
+            {isCoolingAccount(account) ? <Badge variant="outline" className="border-warning/30 text-warning">冷却中</Badge> : null}
+            {account.status && account.status !== "active" ? <Badge variant="outline" className="border-danger/30 text-danger">{account.status}</Badge> : null}
+          </div>
+          {account.latest_error_message ? (
+            <p className="mt-1 truncate rounded-md bg-danger/5 px-2 py-1 text-[11px] leading-4 text-muted-foreground" title={account.latest_error_message}>
+              {account.latest_error_status ? `${account.latest_error_status} · ` : ""}{account.latest_error_message}
+            </p>
+          ) : null}
+          <div className="mt-1 flex items-center justify-between">
+            <span className="text-[11px] text-muted-foreground">{relativeTime(account.latest_error_at || account.updated_at)}</span>
+            <AccountScheduleState account={account} />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export function AccountTable({
+  section,
+  mode,
+  canWrite,
+  priorityPresets,
+  savingPriorityID,
+  activeSavingID,
+  onPriorityChange,
+  onToggleActive,
+  scheduleSavingID,
+  onToggleSchedulable,
+  rateGuardSavingID,
+  onToggleRateGuardExemption,
+}: {
+  section: AccountSection
+  mode: GroupMode
+  canWrite: boolean
+  priorityPresets: SchedulerPriorityPreset[]
+  savingPriorityID: number | null
+  activeSavingID: number | null
+  onPriorityChange: AccountPriorityChangeHandler
+  onToggleActive: AccountActiveToggleHandler
+  scheduleSavingID: number | null
+  onToggleSchedulable: AccountScheduleToggleHandler
+  rateGuardSavingID: number | null
+  onToggleRateGuardExemption: AccountRateGuardToggleHandler
+}) {
+  return (
+    <div className="overflow-x-auto rounded-lg border border-border">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead className="pl-4">账号</TableHead>
+            <TableHead>{mode === "group" ? "渠道" : "分组"}</TableHead>
+            <TableHead>状态</TableHead>
+            <TableHead>近 1 小时</TableHead>
+            <TableHead>最近错误</TableHead>
+            <TableHead className="pr-4 text-right">监测</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {section.accounts.map((account) => (
+            <TableRow key={`${section.name}-${account.id}`}>
+              <TableCell className="pl-4">
+                <div className="flex min-w-0 flex-col">
+                  <span className="max-w-64 truncate font-medium">{account.name}</span>
+                  <span className="text-xs text-muted-foreground">
+                    #{account.id} · {account.platform || "unknown"} · 并发 {account.concurrency}
+                  </span>
+                </div>
+              </TableCell>
+              <TableCell>
+                <div className="flex max-w-72 flex-wrap gap-1">
+                  {relatedNames(account, mode).slice(0, 4).map((name) => (
+                    <Badge key={name} variant="outline" className="max-w-36 truncate">{name}</Badge>
+                  ))}
+                </div>
+              </TableCell>
+              <TableCell>
+                <div className="flex min-w-[260px] flex-wrap items-center gap-1">
+                  <Badge variant="outline" className={!isActiveStatus(account) ? "border-danger/30 text-danger" : account.schedulable ? "border-success/30 text-success" : "border-warning/30 text-warning"}>
+                    {!isActiveStatus(account) ? "账号已停用" : account.schedulable ? "可调度" : "已暂停"}
+                  </Badge>
+                  <AccountPoolBadge account={account} />
+                  {isSlowAccount(account) ? <SlowSourceBadge account={account} /> : null}
+                  <AccountPriorityControl
+                    account={account}
+                    disabled={!canWrite}
+                    presets={priorityPresets}
+                    saving={savingPriorityID === account.id}
+                    onChange={onPriorityChange}
+                    compact
+                  />
+                  <AccountActiveToggle
+                    account={account}
+                    disabled={!canWrite}
+                    saving={activeSavingID === account.id}
+                    onToggle={onToggleActive}
+                    compact
+                  />
+                  <AccountScheduleToggle
+                    account={account}
+                    disabled={!canWrite}
+                    saving={scheduleSavingID === account.id}
+                    onToggle={onToggleSchedulable}
+                    compact
+                  />
+                  <AccountRateGuardControl
+                    account={account}
+                    disabled={!canWrite}
+                    saving={rateGuardSavingID === account.id}
+                    onToggle={onToggleRateGuardExemption}
+                    compact
+                  />
+                  <span className={cn("text-xs", account.status === "active" ? "text-muted-foreground" : "text-danger")}>
+                    {account.status || "-"}
+                  </span>
+                </div>
+              </TableCell>
+              <TableCell>
+                <div className="space-y-1 text-xs">
+                  <div>请求 <span className="font-mono font-semibold">{account.requests_1h}</span></div>
+                  <div>
+                    错误{" "}
+                    <span className={cn("font-mono font-semibold", account.errors_1h > 0 ? "text-danger" : "text-success")}>
+                      {account.errors_1h}
+                    </span>
+                  </div>
+                  <div>P50 <span className="font-mono">{ms(account.ttft_p50_ms)}</span></div>
+                  <div>P90 <span className={cn("font-mono", isSlowAccount(account) ? "text-danger" : "")}>{ms(account.ttft_p90_ms)}</span></div>
+                </div>
+              </TableCell>
+              <TableCell>
+                <div className="max-w-80 text-xs">
+                  <div className="flex items-center gap-2">
+                    {account.latest_error_status ? (
+                      <Badge variant="outline" className="border-danger/30 text-danger">
+                        {account.latest_error_status}
+                      </Badge>
+                    ) : null}
+                    <span className="truncate text-muted-foreground">{account.latest_error_type || "无"}</span>
+                  </div>
+                  {account.latest_error_message ? (
+                    <p className="mt-1 line-clamp-2 leading-5 text-muted-foreground" title={account.latest_error_message}>
+                      {account.latest_error_message}
+                    </p>
+                  ) : null}
+                  {account.latest_error_at ? (
+                    <p className="mt-1 text-muted-foreground">{relativeTime(account.latest_error_at)}</p>
+                  ) : null}
+                </div>
+              </TableCell>
+              <TableCell className="pr-4 text-right">
+                <AccountScheduleState account={account} />
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  )
+}
+
+export function AccountChecklist({
+  section,
+  mode,
+  canWrite,
+  priorityPresets,
+  savingPriorityID,
+  activeSavingID,
+  onToggleActive,
+  scheduleSavingID,
+  onPriorityChange,
+  onToggleSchedulable,
+  rateGuardSavingID,
+  onToggleRateGuardExemption,
+}: {
+  section: AccountSection
+  mode: GroupMode
+  canWrite: boolean
+  priorityPresets: SchedulerPriorityPreset[]
+  savingPriorityID: number | null
+  activeSavingID: number | null
+  onToggleActive: AccountActiveToggleHandler
+  scheduleSavingID: number | null
+  onPriorityChange: AccountPriorityChangeHandler
+  onToggleSchedulable: AccountScheduleToggleHandler
+  rateGuardSavingID: number | null
+  onToggleRateGuardExemption: AccountRateGuardToggleHandler
+}) {
+  return (
+    <div className="space-y-2">
+      {section.accounts.map((account) => (
+        <div key={account.id} className="flex flex-col gap-3 rounded-lg border border-border px-3 py-3 xl:flex-row xl:items-center xl:justify-between">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className={cn("mt-1.5 size-2.5 rounded-full", account.errors_1h > 0 ? "bg-danger" : account.schedulable ? "bg-success" : "bg-warning")} />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium">{account.name}</p>
+              <p className="truncate text-xs text-muted-foreground">
+                #{account.id} · {account.platform || "unknown"} · {relatedNames(account, mode).slice(0, 2).join(" / ") || "未归类"}
+              </p>
+              {account.latest_error_message ? (
+                <p className="mt-1 line-clamp-1 text-xs text-danger">{account.latest_error_message}</p>
+              ) : null}
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center justify-between gap-3 xl:justify-end">
+            <span className="text-xs text-muted-foreground">请求 {account.requests_1h}</span>
+            <span className={cn("text-xs", account.errors_1h > 0 ? "text-danger" : "text-muted-foreground")}>错误 {account.errors_1h}</span>
+            <span className={cn("font-mono text-xs", isSlowAccount(account) ? "text-danger" : "")}>P90 {ms(account.ttft_p90_ms)}</span>
+            {isSlowAccount(account) ? <SlowSourceBadge account={account} /> : null}
+            <AccountPriorityControl
+              account={account}
+              disabled={!canWrite}
+              presets={priorityPresets}
+              saving={savingPriorityID === account.id}
+              onChange={onPriorityChange}
+              compact
+            />
+            <AccountActiveToggle
+              account={account}
+              disabled={!canWrite}
+              saving={activeSavingID === account.id}
+              onToggle={onToggleActive}
+              compact
+            />
+            <AccountScheduleState account={account} />
+            <AccountScheduleToggle
+              account={account}
+              disabled={!canWrite}
+              saving={scheduleSavingID === account.id}
+              onToggle={onToggleSchedulable}
+              compact
+            />
+            <AccountRateGuardControl
+              account={account}
+              disabled={!canWrite}
+              saving={rateGuardSavingID === account.id}
+              onToggle={onToggleRateGuardExemption}
+              compact
+            />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export function AccountPriorityControl({
+  account,
+  disabled,
+  presets,
+  saving,
+  onChange,
+  compact = false,
+}: {
+  account: OHLaoSchedulerAccount
+  disabled: boolean
+  presets: SchedulerPriorityPreset[]
+  saving: boolean
+  onChange: AccountPriorityChangeHandler
+  compact?: boolean
+}) {
+  const options = priorityOptions(account.priority, presets)
+  return (
+    <Select
+      value={String(account.priority)}
+      disabled={disabled || saving}
+      onValueChange={(value) => {
+        const priority = Number.parseInt(value, 10)
+        if (!Number.isFinite(priority) || priority === account.priority) return
+        onChange(account, priority)
+      }}
+    >
+      <SelectTrigger
+        className={cn(
+          "h-7 border-border/70 bg-background/70 px-2 text-xs shadow-none",
+          compact ? "w-[104px]" : "w-[124px]",
+          saving && "opacity-70",
+        )}
+        aria-label={`${account.name} 优先级`}
+      >
+        <SelectValue placeholder={`优先级 ${account.priority}`} />
+      </SelectTrigger>
+      <SelectContent align="start">
+        {options.map((option) => (
+          <SelectItem key={`${option.priority}-${option.label}`} value={String(option.priority)}>
+            {option.label} · {option.priority}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
+}
+
+export function AccountScheduleState({ account }: { account: OHLaoSchedulerAccount }) {
+  if (!isActiveStatus(account)) {
+    return <Badge variant="outline" className="border-danger/30 text-danger">账号已停用</Badge>
+  }
+  const cooling = isCoolingAccount(account)
+  return (
+    <Badge variant="outline" className={account.schedulable && !cooling ? "border-success/30 text-success" : "border-warning/30 text-warning"}>
+      {cooling ? "冷却中" : account.schedulable ? "参与调度" : "已关闭"}
+    </Badge>
+  )
+}
+
+export function AccountActiveToggle({
+  account,
+  disabled,
+  saving,
+  onToggle,
+  compact = false,
+}: {
+  account: OHLaoSchedulerAccount
+  disabled: boolean
+  saving: boolean
+  onToggle: AccountActiveToggleHandler
+  compact?: boolean
+}) {
+  const active = account.status === "active"
+  const Icon = saving ? RefreshCw : Power
+  return (
+    <Button
+      type="button"
+      size="sm"
+      variant="outline"
+      disabled={disabled || saving}
+      onClick={() => onToggle(account)}
+      title={disabled ? "无写入权限" : active ? "停用该账号" : "启用该账号"}
+      aria-label={`${active ? "停用" : "启用"} ${account.name || `#${account.id}`}`}
+      className={cn(
+        "h-7 gap-1 px-2 text-xs shadow-none",
+        compact ? "px-1.5" : "",
+        active ? "text-warning hover:text-warning" : "text-success hover:text-success",
+        saving && "opacity-70",
+      )}
+    >
+      <Icon className={cn("size-3.5", saving && "animate-spin motion-reduce:animate-none")} />
+      {compact ? null : saving ? "处理中" : active ? "停用" : "启用"}
+    </Button>
+  )
+}
+
+export function AccountRateGuardControl({
+  account,
+  disabled,
+  saving,
+  onToggle,
+  compact = false,
+}: {
+  account: OHLaoSchedulerAccount
+  disabled: boolean
+  saving: boolean
+  onToggle: AccountRateGuardToggleHandler
+  compact?: boolean
+}) {
+  const label = account.rate_guard_exempt ? "倍率豁免已开启" : "倍率守卫生效"
+  return (
+    <label
+      className={cn(
+        "flex h-7 items-center gap-1.5 rounded-md border border-border/70 bg-background/70 px-2 text-xs",
+        compact && "px-1.5",
+        account.rate_guard_exempt ? "border-primary/30 text-primary" : "text-muted-foreground",
+        (disabled || saving) && "opacity-60",
+      )}
+      title={`${label}；只影响倍率倒挂自动移组，不影响健康检查、优先级或手动暂停`}
+    >
+      <ShieldCheck className={cn("size-3.5", saving && "animate-pulse motion-reduce:animate-none")} />
+      {compact ? null : <span>{account.rate_guard_exempt ? "倍率豁免" : "倍率守卫"}</span>}
+      <Switch
+        checked={account.rate_guard_exempt}
+        disabled={disabled || saving}
+        onCheckedChange={() => onToggle(account)}
+        aria-label={`${account.name} 倍率守卫豁免`}
+        className="scale-75"
+      />
+    </label>
+  )
+}
+
+export function AccountScheduleToggle({
+  account,
+  disabled,
+  saving,
+  onToggle,
+  compact = false,
+}: {
+  account: OHLaoSchedulerAccount
+  disabled: boolean
+  saving: boolean
+  onToggle: AccountScheduleToggleHandler
+  compact?: boolean
+}) {
+  const willPause = account.schedulable
+  const Icon = saving ? RefreshCw : willPause ? Pause : Power
+  return (
+    <Button
+      type="button"
+      size="sm"
+      variant="outline"
+      disabled={disabled || saving}
+      onClick={() => onToggle(account)}
+      title={disabled ? "无写入权限" : willPause ? "暂停该账号调度" : "恢复该账号调度"}
+      aria-label={`${willPause ? "暂停" : "恢复"} ${account.name || `#${account.id}`} 调度`}
+      className={cn(
+        "h-7 gap-1 px-2 text-xs shadow-none",
+        compact ? "px-1.5" : "",
+        willPause ? "text-warning hover:text-warning" : "text-success hover:text-success",
+        saving && "opacity-70",
+      )}
+    >
+      <Icon className={cn("size-3.5", saving && "animate-spin motion-reduce:animate-none")} />
+      {compact ? null : saving ? "处理中" : willPause ? "暂停" : "恢复"}
+    </Button>
+  )
+}
+
+export function AccountPoolBadge({ account }: { account: OHLaoSchedulerAccount }) {
+  if (isMainCandidate(account)) {
+    return <Badge variant="outline" className="border-success/30 text-success transition-colors duration-200">主池</Badge>
+  }
+  if (isReserveCandidate(account)) {
+    return <Badge variant="outline" className="border-warning/30 text-warning transition-colors duration-200">观察保底</Badge>
+  }
+  return <Badge variant="outline" className="border-muted-foreground/30 text-muted-foreground transition-colors duration-200">暂停冷却</Badge>
+}
+
+export function SlowSourceBadge({ account }: { account: OHLaoSchedulerAccount }) {
+  return (
+    <Badge variant="outline" className="border-danger/30 text-danger transition-colors duration-200">
+      慢源 · {ms(account.ttft_p90_ms)}
+    </Badge>
+  )
+}
+
+export function StrategyMetric({
+  label,
+  value,
+  hint,
+  tone = "muted",
+}: {
+  label: string
+  value: string
+  hint: string
+  tone?: "muted" | "success" | "warning"
+}) {
+  const toneClass = {
+    muted: "text-foreground",
+    success: "text-success",
+    warning: "text-warning",
+  }[tone]
+  return (
+    <div className="min-w-0 rounded-lg border border-border/60 bg-card/80 px-3 py-2.5">
+      <p className="truncate text-[11px] text-muted-foreground">{label}</p>
+      <p className={cn("mt-1 truncate font-mono text-sm font-semibold tabular-nums", toneClass)}>{value}</p>
+      <p className="mt-1 truncate text-[10px] text-muted-foreground" title={hint}>{hint}</p>
+    </div>
+  )
+}
+
+export function SchedulerSkeleton() {
+  return (
+    <div className="space-y-3" aria-hidden="true">
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="overflow-hidden rounded-lg border border-border bg-background/50">
+          <div className="flex items-center justify-between border-b border-border bg-muted/30 px-4 py-3">
+            <div className="flex min-w-0 items-center gap-2">
+              <div className="size-4 shrink-0 rounded bg-muted animate-pulse motion-reduce:animate-none" />
+              <div className="space-y-1.5">
+                <div className="h-3.5 w-32 rounded bg-muted animate-pulse motion-reduce:animate-none" />
+                <div className="h-3 w-48 rounded bg-muted/70 animate-pulse motion-reduce:animate-none" />
+              </div>
+            </div>
+            <div className="h-5 w-16 rounded-full bg-muted animate-pulse motion-reduce:animate-none" />
+          </div>
+          {i === 0 ? (
+            <div className="grid grid-cols-1 gap-1.5 p-2.5 lg:grid-cols-2 2xl:grid-cols-3">
+              {[0, 1, 2, 3].map((j) => (
+                <div key={j} className="h-24 rounded-md border border-border/60 bg-muted/20 animate-pulse motion-reduce:animate-none" />
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export function SchedulerStat({
+  icon: Icon,
+  label,
+  value,
+  hint,
+  tone = "brand",
+}: {
+  icon: LucideIcon
+  label: string
+  value: string
+  hint: string
+  tone?: "brand" | "success" | "warning" | "danger"
+}) {
+  const toneClass = {
+    brand: "bg-brand/10 text-brand",
+    success: "bg-success/10 text-success",
+    warning: "bg-warning/10 text-warning",
+    danger: "bg-danger/10 text-danger",
+  }[tone]
+  return (
+    <Card className="border border-border shadow-none last:col-span-2 xl:last:col-span-1">
+      <CardContent className="flex items-start justify-between gap-2 p-2.5 sm:p-3">
+        <div className="min-w-0">
+          <p className="text-[11px] text-muted-foreground sm:text-xs">{label}</p>
+          <p className="mt-0.5 text-xl font-bold tracking-tight sm:text-2xl">{value}</p>
+          <p className="mt-0.5 truncate text-[10px] text-muted-foreground sm:text-xs">{hint}</p>
+        </div>
+        <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-md sm:size-9", toneClass)}>
+          <Icon className="size-4" />
+        </span>
+      </CardContent>
+    </Card>
+  )
+}
+
+export function Segmented({
+  value,
+  items,
+  onChange,
+}: {
+  value: string
+  items: Array<{ value: string; label: string; icon?: LucideIcon }>
+  onChange: (value: string) => void
+}) {
+  return (
+    <div className="flex w-fit rounded-lg border border-border bg-muted/30 p-1">
+      {items.map((item) => {
+        const Icon = item.icon
+        return (
+          <Button
+            key={item.value}
+            type="button"
+            size="sm"
+            variant={value === item.value ? "default" : "ghost"}
+            className="h-7 gap-1.5 px-2 text-xs"
+            onClick={() => onChange(item.value)}
+          >
+            {Icon ? <Icon className="size-3.5" /> : null}
+            {item.label}
+          </Button>
+        )
+      })}
+    </div>
+  )
+}
+
+export function Metric({ label, value, danger = false }: { label: string; value: string; danger?: boolean }) {
+  return (
+    <div className="rounded-md bg-muted/40 px-1.5 py-1">
+      <p className="text-[10px] text-muted-foreground">{label}</p>
+      <p className={cn("mt-0.5 truncate font-mono text-xs font-semibold transition-colors duration-200", danger && "text-danger")}>{value}</p>
+    </div>
+  )
+}

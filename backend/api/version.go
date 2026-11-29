@@ -1,0 +1,209 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/bejix/upstream-ops/backend/config"
+	"github.com/bejix/upstream-ops/backend/global"
+	"github.com/gin-gonic/gin"
+)
+
+const (
+	defaultGitHubRepoURL       = "https://github.com/margetrp-hub/ohlao-ops"
+	defaultGitHubLatestRelease = "https://api.github.com/repos/margetrp-hub/ohlao-ops/releases/latest"
+	githubTokenEnv             = "OPS_GITHUB_TOKEN"
+	legacyGitHubTokenEnv       = "OHLAO_OPS_GITHUB_TOKEN"
+)
+
+var (
+	githubLatestReleaseURL = defaultGitHubLatestRelease
+	githubReleaseClient    = &http.Client{Timeout: 2 * time.Second}
+)
+
+type versionResponse struct {
+	Name            string `json:"name"`
+	Title           string `json:"title"`
+	Version         string `json:"version"`
+	LatestVersion   string `json:"latest_version"`
+	UpdateAvailable bool   `json:"update_available"`
+	RepoURL         string `json:"repo_url"`
+	ReleaseURL      string `json:"release_url"`
+	UpdateError     string `json:"update_error"`
+}
+
+type githubReleaseResponse struct {
+	TagName string `json:"tag_name"`
+	HTMLURL string `json:"html_url"`
+}
+
+func registerVersion(api *gin.RouterGroup, d *Deps) {
+	api.GET("/version", func(c *gin.Context) {
+		force := c.Query("force") == "1" || strings.EqualFold(c.Query("force"), "true")
+		c.JSON(http.StatusOK, buildVersionResponse(c.Request.Context(), d, force))
+	})
+}
+
+func buildVersionResponse(ctx context.Context, d *Deps, force bool) versionResponse {
+	app := config.AppConfig{Title: "OHLao Ops"}
+	proxyCfg := config.ProxyConfig{}
+	if d != nil && d.Runtime != nil {
+		if cfg, err := config.LoadFile(d.Runtime.ConfigPath()); err == nil {
+			app = cfg.App
+		}
+		proxyCfg = d.Runtime.CurrentProxy()
+	}
+	repoURL, latestReleaseURL := versionSource(app)
+
+	resp := versionResponse{
+		Name:    "ohlao-ops",
+		Title:   app.Title,
+		Version: global.VERSION,
+		RepoURL: repoURL,
+	}
+
+	client := versionCheckClient(proxyCfg, force)
+	latest, releaseURL, err := fetchLatestGitHubRelease(ctx, client, latestReleaseURL, repoURL)
+	if err != nil && client != githubReleaseClient {
+		// A stale or unavailable egress proxy must not make GitHub update checks
+		// look broken when the OPS host can reach GitHub directly.
+		latest, releaseURL, err = fetchLatestGitHubRelease(ctx, githubReleaseClient, latestReleaseURL, repoURL)
+	}
+	if err != nil {
+		resp.UpdateError = err.Error()
+		return resp
+	}
+	resp.LatestVersion = latest
+	resp.ReleaseURL = releaseURL
+	resp.UpdateAvailable = isVersionNewer(latest, global.VERSION)
+	return resp
+}
+
+func versionSource(app config.AppConfig) (string, string) {
+	repoURL := strings.TrimSpace(app.RepoURL)
+	if repoURL == "" {
+		repoURL = defaultGitHubRepoURL
+	}
+	latestReleaseURL := strings.TrimSpace(app.LatestReleaseURL)
+	if latestReleaseURL == "" {
+		latestReleaseURL = githubLatestReleaseURL
+	}
+	return repoURL, latestReleaseURL
+}
+
+func versionCheckClient(proxyCfg config.ProxyConfig, force bool) *http.Client {
+	if !proxyCfg.VersionCheckEnabled && !force {
+		return githubReleaseClient
+	}
+	proxyURL, err := proxyCfg.ActiveURL()
+	if err != nil || proxyURL == "" {
+		return githubReleaseClient
+	}
+	u, err := url.Parse(proxyURL)
+	if err != nil {
+		return githubReleaseClient
+	}
+	return &http.Client{
+		Timeout: githubReleaseClient.Timeout,
+		Transport: &http.Transport{
+			Proxy: http.ProxyURL(u),
+		},
+	}
+}
+
+func fetchLatestGitHubRelease(ctx context.Context, client *http.Client, latestReleaseURL, repoURL string) (string, string, error) {
+	if client == nil {
+		client = githubReleaseClient
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, latestReleaseURL, nil)
+	if err != nil {
+		return "", "", err
+	}
+	req.Header.Set("Accept", "application/vnd.github+json")
+	req.Header.Set("User-Agent", "ohlao-ops")
+	if token := githubToken(); token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", "", err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		if resp.StatusCode == http.StatusNotFound && githubToken() == "" {
+			return "", "", fmt.Errorf("github latest release status %d; private repo needs %s", resp.StatusCode, githubTokenEnv)
+		}
+		return "", "", fmt.Errorf("github latest release status %d", resp.StatusCode)
+	}
+
+	var release githubReleaseResponse
+	if err := json.NewDecoder(resp.Body).Decode(&release); err != nil {
+		return "", "", err
+	}
+	if strings.TrimSpace(release.TagName) == "" {
+		return "", "", errors.New("github latest release missing tag_name")
+	}
+	if strings.TrimSpace(release.HTMLURL) == "" {
+		release.HTMLURL = repoURL
+	}
+	return release.TagName, release.HTMLURL, nil
+}
+
+func githubToken() string {
+	for _, envName := range []string{githubTokenEnv, legacyGitHubTokenEnv, "GITHUB_TOKEN"} {
+		if token := strings.TrimSpace(os.Getenv(envName)); token != "" {
+			return token
+		}
+	}
+	return ""
+}
+
+func isVersionNewer(latest, current string) bool {
+	lv, ok := parseVersion(latest)
+	if !ok {
+		return false
+	}
+	cv, ok := parseVersion(current)
+	if !ok {
+		return false
+	}
+	for i := range lv {
+		if lv[i] > cv[i] {
+			return true
+		}
+		if lv[i] < cv[i] {
+			return false
+		}
+	}
+	return false
+}
+
+func parseVersion(v string) ([3]int, bool) {
+	var out [3]int
+	v = strings.TrimSpace(strings.TrimPrefix(v, "v"))
+	if i := strings.IndexAny(v, "-+"); i >= 0 {
+		v = v[:i]
+	}
+	parts := strings.Split(v, ".")
+	if len(parts) != 3 {
+		return out, false
+	}
+	for i, p := range parts {
+		n, err := strconv.Atoi(p)
+		if err != nil || n < 0 {
+			return out, false
+		}
+		out[i] = n
+	}
+	return out, true
+}

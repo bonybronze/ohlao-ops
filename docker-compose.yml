@@ -1,0 +1,73 @@
+name: ohlao-ops
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: ohlao-ops-pg
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${OPS_DATABASE_NAME:-ohlao_ops}
+      POSTGRES_USER: ${OPS_DATABASE_USER:-ops}
+      POSTGRES_PASSWORD: ${OPS_DATABASE_PASSWORD:?请先在 .env 中设置 OPS_DATABASE_PASSWORD}
+    volumes:
+      - ops-pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-ops} -d $${OPS_DATABASE_NAME:-ohlao_ops}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      args:
+        VITE_BASE_PATH: ${VITE_BASE_PATH:-/}
+    image: ${OPS_IMAGE:-ohlao-ops:local}
+    container_name: ohlao-ops
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options:
+        max-size: "32m"
+        max-file: "3"
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      APP_TITLE: ${APP_TITLE:-OHLao Ops}
+      SERVER_PORT: 8418
+      SERVER_MODE: release
+      DATABASE_DRIVER: postgres
+      DATABASE_HOST: postgres
+      DATABASE_PORT: 5432
+      DATABASE_USER: ${OPS_DATABASE_USER:-ops}
+      DATABASE_PASSWORD: ${OPS_DATABASE_PASSWORD:?请先在 .env 中设置 OPS_DATABASE_PASSWORD}
+      DATABASE_NAME: ${OPS_DATABASE_NAME:-ohlao_ops}
+      DATABASE_SSLMODE: disable
+      APP_SECRET: ${APP_SECRET:?请先在 .env 中设置 APP_SECRET}
+      AUTH_ENABLED: ${AUTH_ENABLED:-true}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?请先在 .env 中设置 ADMIN_PASSWORD}
+      SUB2API_DATABASE_DSN: ${SUB2API_DATABASE_DSN:-}
+      SUB2API_WRITE_MODE: ${SUB2API_WRITE_MODE:-}
+      SUB2API_ADMIN_URL: ${SUB2API_ADMIN_URL:-}
+      SUB2API_ADMIN_API_KEY: ${SUB2API_ADMIN_API_KEY:-}
+      SUB2API_SCHEDULER_WRITE_DISABLED: ${SUB2API_SCHEDULER_WRITE_DISABLED:-false}
+      SUB2API_REDIS_ADDR: ${SUB2API_REDIS_ADDR:-}
+      SUB2API_REDIS_PASSWORD: ${SUB2API_REDIS_PASSWORD:-}
+      OPS_REDIS_HOT_STATE_ENABLED: ${OPS_REDIS_HOT_STATE_ENABLED:-false}
+      OPS_GITHUB_TOKEN: ${OPS_GITHUB_TOKEN:-}
+    ports:
+      - "${OPS_PORT:-8418}:8418"
+    volumes:
+      - ./data:/app/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O- http://localhost:8418/healthz >/dev/null"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  ops-pg-data:

@@ -1,0 +1,24 @@
+name: 问题反馈（Bug Report）
+description: 报告运行报错、上游渠道兼容或 UI 异常
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述
+      description: 清晰描述发生了什么，以及你预期的正常行为。
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 版本与部署方式
+      placeholder: 例如：v0.0.36 / Docker PG 一键版 / SQLite 轻量版
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 相关日志或截图
+      description: 请粘贴脱敏后的日志片段（注意隐藏密码、密钥与域名）。

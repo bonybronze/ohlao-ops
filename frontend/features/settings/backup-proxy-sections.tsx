@@ -1,0 +1,743 @@
+import type { Dispatch, SetStateAction } from "react";
+import { Archive, Database, Download, Network, RefreshCw, Server, ShieldCheck } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import type {
+  SystemBackupFile,
+  SystemBackupStatus,
+  SystemConfig,
+} from "@/lib/api-types";
+import { relativeTime } from "@/lib/format";
+import type { AccountingSourceStatus, QueryState } from "@/lib/queries";
+import { cn } from "@/lib/utils";
+import {
+  compactPath,
+  EmptyLine,
+  formatBytes,
+  num,
+  previewBackupObjectPath,
+  type SystemSettingScope,
+} from "@/features/settings/shared";
+import {
+  EmptyPanel,
+  Field,
+  InlineSwitch,
+  MiniMetric,
+  NoteBox,
+  SectionCard,
+  StatusBox,
+} from "@/features/settings/primitives";
+
+export interface SettingsBackupProxySectionsProps {
+  form: SystemConfig;
+  setForm: Dispatch<SetStateAction<SystemConfig | null>>;
+  systemScope: SystemSettingScope;
+  accountingSource: QueryState<AccountingSourceStatus>;
+  backupStatus: QueryState<SystemBackupStatus>;
+  backupInfo: SystemBackupStatus | null | undefined;
+  testingProxy: boolean;
+  creatingBackup: boolean;
+  downloadingBackup: string | null;
+  handleTestProxy: () => void;
+  handleCreateBackup: () => void;
+  handleDownloadBackup: (file: SystemBackupFile) => void;
+}
+
+export function SettingsBackupProxySections({
+  form,
+  setForm,
+  systemScope,
+  accountingSource,
+  backupStatus,
+  backupInfo,
+  testingProxy,
+  creatingBackup,
+  downloadingBackup,
+  handleTestProxy,
+  handleCreateBackup,
+  handleDownloadBackup,
+}: SettingsBackupProxySectionsProps) {
+  return (
+    <>
+          <SectionCard
+            icon={<Server className="size-4 text-indigo-600" />}
+            title="上游请求"
+            description="配置渠道访问上游站点时使用的超时时间、User-Agent 和多实例监控模式。"
+            className={systemScope !== "upstream" ? "hidden" : undefined}
+          >
+            <div className="mb-4 rounded-md border border-border/70 bg-background/50 p-3">
+              <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Database className="size-4 text-emerald-600" />
+                  <div>
+                    <p className="text-sm font-medium text-foreground">账务数据源状态</p>
+                    <p className="mt-1 text-xs text-muted-foreground">客户扣费来自当前主实例的 Sub2API 主库。主机、端口和连接配置请在顶部“编辑实例”中维护。</p>
+                  </div>
+                </div>
+                <Badge variant="outline" className={accountingSource.data?.connected ? "border-success/30 text-success" : "border-warning/30 text-warning"}>
+                  {accountingSource.data?.connected ? "已连接" : "未连接"}
+                </Badge>
+              </div>
+              <div className="mt-3 grid gap-2 rounded-md border border-border/60 bg-muted/15 px-3 py-2 text-xs text-muted-foreground sm:grid-cols-2">
+                <span>当前连接：{accountingSource.data?.host ? `${accountingSource.data.host}:${accountingSource.data.port}` : "—"}</span>
+                <span>最新客户用量：{accountingSource.data?.latest_usage_at ? relativeTime(accountingSource.data.latest_usage_at) : "—"}</span>
+              </div>
+            </div>
+            <div className="mb-4 grid gap-4 md:grid-cols-2">
+              <InlineSwitch
+                id="multi-instance-monitoring"
+                label="启用多实例监控"
+                description="开启后顶部实例选择会显示副站；未接入 collector 的副站会提示先部署副站采集服务。"
+                checked={Boolean(form.upstream.multiInstanceMonitoringEnabled)}
+                onCheckedChange={(checked) =>
+                  setForm((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          upstream: {
+                            ...prev.upstream,
+                            multiInstanceMonitoringEnabled: checked,
+                          },
+                        }
+                      : prev,
+                  )
+                }
+              />
+              <InlineSwitch
+                id="collector-secure-link"
+                label="要求安全链路"
+                description="副站 collector 必须走 HTTPS、内网隧道或 WireGuard，并使用独立密钥鉴权。"
+                checked={form.upstream.collectorRequireSecureLink !== false}
+                onCheckedChange={(checked) =>
+                  setForm((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          upstream: {
+                            ...prev.upstream,
+                            collectorRequireSecureLink: checked,
+                          },
+                        }
+                      : prev,
+                  )
+                }
+              />
+              <NoteBox title="副站接入说明">
+                多实例模式只是打开中心侧选择能力。要看到副站真实实时数据，还需要在副站部署 collector/adapter，并在中心配置受控监控地址与密钥；未接入前不会用主站数据冒充副站。
+              </NoteBox>
+            </div>
+            <div className="grid gap-4 md:grid-cols-2">
+              <Field label="超时时间（秒）" description="小于等于 0 时使用默认 30 秒。">
+                <Input
+                  type="number"
+                  min={0}
+                  value={String(form.upstream.timeoutSeconds)}
+                  onChange={(e) =>
+                    setForm((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            upstream: {
+                              ...prev.upstream,
+                              timeoutSeconds: num(e.target.value),
+                            },
+                          }
+                        : prev,
+                    )
+                  }
+                />
+              </Field>
+              <Field label="User-Agent" description="为空时使用 upstream-ops/0.1。">
+                <Input
+                  value={form.upstream.userAgent}
+                  placeholder="upstream-ops/0.1"
+                  onChange={(e) =>
+                    setForm((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            upstream: {
+                              ...prev.upstream,
+                              userAgent: e.target.value,
+                            },
+                          }
+                        : prev,
+                    )
+                  }
+                />
+              </Field>
+            </div>
+          </SectionCard>
+
+          <SectionCard
+            icon={<Network className="size-4 text-cyan-600" />}
+            title="代理 IP"
+            description="配置渠道上游请求使用的全局代理。只有渠道里开启代理 IP 的账号会使用这里的配置。"
+            className={systemScope !== "proxy" ? "hidden" : undefined}
+            action={
+              <Button
+                size="sm"
+                variant="outline"
+                className="border-border bg-background"
+                onClick={handleTestProxy}
+                disabled={testingProxy}
+              >
+                <RefreshCw
+                  className={cn("size-3.5", testingProxy ? "animate-spin" : "")}
+                />
+                {testingProxy ? "测试中..." : "测试代理"}
+              </Button>
+            }
+          >
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              <InlineSwitch
+                id="proxy-enabled"
+                label="启用全局代理"
+                description="关闭后所有已勾选代理 IP 的对象也会保持直连。"
+                checked={form.proxy.enabled}
+                onCheckedChange={(checked) =>
+                  setForm((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          proxy: { ...prev.proxy, enabled: checked },
+                        }
+                      : prev,
+                  )
+                }
+              />
+              <InlineSwitch
+                id="proxy-version-check"
+                label="检测更新走代理"
+                description="开启后顶部自动检测更新和这里的检测更新会使用代理。"
+                checked={form.proxy.versionCheckEnabled}
+                onCheckedChange={(checked) =>
+                  setForm((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          proxy: {
+                            ...prev.proxy,
+                            versionCheckEnabled: checked,
+                          },
+                        }
+                      : prev,
+                  )
+                }
+              />
+              <Field label="协议" description="支持 HTTP、HTTPS 和 SOCKS5。">
+                <Select
+                  value={form.proxy.protocol}
+                  onValueChange={(value) =>
+                    setForm((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            proxy: {
+                              ...prev.proxy,
+                              protocol: value as "http" | "https" | "socks5",
+                            },
+                          }
+                        : prev,
+                    )
+                  }
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="http">HTTP</SelectItem>
+                    <SelectItem value="https">HTTPS</SelectItem>
+                    <SelectItem value="socks5">SOCKS5</SelectItem>
+                  </SelectContent>
+                </Select>
+              </Field>
+              <Field label="主机" description="代理服务器地址，不含协议。">
+                <Input
+                  value={form.proxy.host}
+                  placeholder="127.0.0.1"
+                  onChange={(e) =>
+                    setForm((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            proxy: { ...prev.proxy, host: e.target.value },
+                          }
+                        : prev,
+                    )
+                  }
+                />
+              </Field>
+              <Field label="端口" description="代理服务监听端口。">
+                <Input
+                  type="number"
+                  value={String(form.proxy.port || "")}
+                  placeholder="7890"
+                  onChange={(e) =>
+                    setForm((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            proxy: { ...prev.proxy, port: num(e.target.value) },
+                          }
+                        : prev,
+                    )
+                  }
+                />
+              </Field>
+              <Field label="账号（可选）" description="代理认证用户名。">
+                <Input
+                  value={form.proxy.username}
+                  onChange={(e) =>
+                    setForm((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            proxy: { ...prev.proxy, username: e.target.value },
+                          }
+                        : prev,
+                    )
+                  }
+                />
+              </Field>
+              <Field label="密码（可选）" description="代理认证密码。">
+                <Input
+                  type="password"
+                  value={form.proxy.password}
+                  onChange={(e) =>
+                    setForm((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            proxy: { ...prev.proxy, password: e.target.value },
+                          }
+                        : prev,
+                    )
+                  }
+                />
+              </Field>
+            </div>
+          </SectionCard>
+
+          <SectionCard
+            icon={<Archive className="size-4 text-slate-600" />}
+            title="OPS 数据备份"
+            description="备份 OPS 自身的 SQLite 数据、配置文件和元信息，用于回滚设置、迁移监控数据或上线前留档。"
+            className={systemScope !== "backup" ? "hidden" : undefined}
+            action={
+              <Button
+                size="sm"
+                variant="outline"
+                className="border-border bg-background"
+                onClick={handleCreateBackup}
+                disabled={creatingBackup}
+              >
+                <Archive
+                  className={cn(
+                    "size-3.5",
+                    creatingBackup ? "animate-pulse" : "",
+                  )}
+                />
+                {creatingBackup ? "备份中..." : "创建备份"}
+              </Button>
+            }
+          >
+            {backupStatus.loading && !backupInfo ? (
+              <EmptyLine text="备份状态加载中..." />
+            ) : backupStatus.error ? (
+              <EmptyPanel
+                title="备份状态读取失败"
+                description={backupStatus.error}
+              />
+            ) : backupInfo ? (
+              <div className="space-y-4">
+                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                  <MiniMetric
+                    title="备份对象线"
+                    value={backupInfo.object_line}
+                    hint="OPS 自身，不是 Sub2API 主库"
+                  />
+                  <MiniMetric
+                    title="数据库类型"
+                    value={backupInfo.database_driver.toUpperCase()}
+                    hint={backupInfo.database_path || "非文件型数据库"}
+                  />
+                  <MiniMetric
+                    title="最新备份"
+                    value={
+                      backupInfo.latest_backup
+                        ? relativeTime(backupInfo.latest_backup.created_at)
+                        : "暂无"
+                    }
+                    hint={
+                      backupInfo.latest_backup
+                        ? formatBytes(backupInfo.latest_backup.size_bytes)
+                        : "点击右上角创建"
+                    }
+                  />
+                  <MiniMetric
+                    title="备份数量"
+                    value={String(backupInfo.backups.length)}
+                    hint={backupInfo.backup_dir}
+                  />
+                </div>
+
+                <NoteBox title="边界说明">{backupInfo.note}</NoteBox>
+                <div className="grid gap-3 xl:grid-cols-2">
+                  {backupInfo.lines.map((line) => (
+                    <div
+                      key={line.key}
+                      className="rounded-lg border border-border bg-background/80 p-4"
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge
+                          variant="outline"
+                          className="border-border bg-muted/40"
+                        >
+                          {line.key}
+                        </Badge>
+                        <p className="text-sm font-semibold text-foreground">
+                          {line.name}
+                        </p>
+                      </div>
+                      <div className="mt-3 grid gap-2 text-xs text-muted-foreground sm:grid-cols-2">
+                        <span>负责人：{line.owner}</span>
+                        <span>模式：{line.mode}</span>
+                        <span className="sm:col-span-2">来源：{line.source}</span>
+                        {line.remote_prefix ? (
+                          <span className="sm:col-span-2">
+                            R2 前缀：{line.remote_prefix}
+                          </span>
+                        ) : null}
+                      </div>
+                      <p className="mt-3 text-xs leading-5 text-muted-foreground">
+                        {line.note}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="rounded-lg border border-border bg-background/75 p-4">
+                  <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                    <div>
+                      <p className="text-sm font-semibold text-foreground">
+                        OPS 自身备份远端存储
+                      </p>
+                      <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                        这里配置的是 OPS 自身备份包同步到 CF/R2，不是 Sub2API 主库备份配置。
+                      </p>
+                    </div>
+                    <Badge
+                      variant="outline"
+                      className={cn(
+                        "w-fit border-transparent",
+                        backupInfo.remote.enabled && backupInfo.remote.configured
+                          ? "bg-emerald-50 text-emerald-700"
+                          : backupInfo.remote.enabled
+                            ? "bg-amber-50 text-amber-700"
+                            : "bg-slate-100 text-slate-500",
+                      )}
+                    >
+                      {backupInfo.remote.enabled
+                        ? backupInfo.remote.configured
+                          ? "远端已配置"
+                          : "缺少远端参数"
+                        : "仅本地备份"}
+                    </Badge>
+                  </div>
+                  <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                    <Field label="备份对象线" description="用于标识这条备份线，建议固定为 ops-self。">
+                      <Input
+                        value={form.backup.objectLine}
+                        placeholder="ops-self"
+                        onChange={(e) =>
+                          setForm((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  backup: {
+                                    ...prev.backup,
+                                    objectLine: e.target.value,
+                                  },
+                                }
+                              : prev,
+                          )
+                        }
+                      />
+                    </Field>
+                    <InlineSwitch
+                      id="backup-remote-enabled"
+                      label="同步到 CF/R2"
+                      description="创建 OPS 本地备份后，自动上传同一个 tar.gz 到远端对象存储。"
+                      checked={form.backup.remote.enabled}
+                      onCheckedChange={(checked) =>
+                        setForm((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                backup: {
+                                  ...prev.backup,
+                                  remote: {
+                                    ...prev.backup.remote,
+                                    enabled: checked,
+                                  },
+                                },
+                              }
+                            : prev,
+                        )
+                      }
+                    />
+                    <Field label="存储类型" description="Cloudflare R2 使用 S3 兼容协议。">
+                      <Select
+                        value={form.backup.remote.provider || "r2"}
+                        onValueChange={(value) =>
+                          setForm((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  backup: {
+                                    ...prev.backup,
+                                    remote: {
+                                      ...prev.backup.remote,
+                                      provider: value,
+                                    },
+                                  },
+                                }
+                              : prev,
+                          )
+                        }
+                      >
+                        <SelectTrigger className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="r2">Cloudflare R2</SelectItem>
+                          <SelectItem value="s3">S3 兼容</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </Field>
+                    <Field label="Region" description="R2 通常使用 auto。">
+                      <Input
+                        value={form.backup.remote.region}
+                        placeholder="auto"
+                        onChange={(e) =>
+                          setForm((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  backup: {
+                                    ...prev.backup,
+                                    remote: {
+                                      ...prev.backup.remote,
+                                      region: e.target.value,
+                                    },
+                                  },
+                                }
+                              : prev,
+                          )
+                        }
+                      />
+                    </Field>
+                    <Field label="S3 API Endpoint" description="例如 Cloudflare R2 的 account endpoint。">
+                      <Input
+                        value={form.backup.remote.endpoint}
+                        placeholder="https://xxxx.r2.cloudflarestorage.com"
+                        onChange={(e) =>
+                          setForm((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  backup: {
+                                    ...prev.backup,
+                                    remote: {
+                                      ...prev.backup.remote,
+                                      endpoint: e.target.value,
+                                    },
+                                  },
+                                }
+                              : prev,
+                          )
+                        }
+                      />
+                    </Field>
+                    <Field label="Bucket" description="R2 桶名称。">
+                      <Input
+                        value={form.backup.remote.bucket}
+                        onChange={(e) =>
+                          setForm((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  backup: {
+                                    ...prev.backup,
+                                    remote: {
+                                      ...prev.backup.remote,
+                                      bucket: e.target.value,
+                                    },
+                                  },
+                                }
+                              : prev,
+                          )
+                        }
+                      />
+                    </Field>
+                    <Field label="OPS 远端前缀" description="建议固定为 backups/ops-self，和 Sub2API 的 backups/ 根线分开。">
+                      <Input
+                        value={form.backup.remote.prefix}
+                        placeholder="backups/ops-self"
+                        onChange={(e) =>
+                          setForm((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  backup: {
+                                    ...prev.backup,
+                                    remote: {
+                                      ...prev.backup.remote,
+                                      prefix: e.target.value,
+                                    },
+                                  },
+                                }
+                              : prev,
+                          )
+                        }
+                      />
+                    </Field>
+                    <Field label="Access Key ID" description="仅用于 OPS 自身备份上传。">
+                      <Input
+                        value={form.backup.remote.accessKeyID}
+                        onChange={(e) =>
+                          setForm((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  backup: {
+                                    ...prev.backup,
+                                    remote: {
+                                      ...prev.backup.remote,
+                                      accessKeyID: e.target.value,
+                                    },
+                                  },
+                                }
+                              : prev,
+                          )
+                        }
+                      />
+                    </Field>
+                    <Field label="Secret Access Key" description="保存到 OPS 配置文件，页面不把它当 Sub2API 密钥使用。">
+                      <Input
+                        type="password"
+                        value={form.backup.remote.secretAccessKey}
+                        onChange={(e) =>
+                          setForm((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  backup: {
+                                    ...prev.backup,
+                                    remote: {
+                                      ...prev.backup.remote,
+                                      secretAccessKey: e.target.value,
+                                    },
+                                  },
+                                }
+                              : prev,
+                          )
+                        }
+                      />
+                    </Field>
+                  </div>
+                  <div className="mt-4 grid gap-3 lg:grid-cols-2">
+                    <StatusBox
+                      title="当前远端对象线"
+                      value={form.backup.objectLine || "ops-self"}
+                      hint="只代表 OPS 自身备份线；Sub2API 主库由 Sub2API 备份任务负责。"
+                    />
+                    <StatusBox
+                      title="R2 对象路径预览"
+                      value={compactPath(previewBackupObjectPath(form))}
+                      hint={previewBackupObjectPath(form)}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid gap-3 lg:grid-cols-2">
+                  <StatusBox
+                    title="配置文件"
+                    value={compactPath(backupInfo.config_path)}
+                    hint={backupInfo.config_path}
+                  />
+                  <StatusBox
+                    title="备份目录"
+                    value={compactPath(backupInfo.backup_dir)}
+                    hint={backupInfo.backup_dir}
+                  />
+                </div>
+
+                {backupInfo.backups.length === 0 ? (
+                  <EmptyPanel
+                    title="还没有 OPS 备份"
+                    description="建议在升级、迁移、批量导入渠道或调整通知规则之前手动创建一份。"
+                  />
+                ) : (
+                  <div className="overflow-hidden rounded-lg border border-border">
+                    <div className="grid grid-cols-[minmax(0,1fr)_120px_120px] gap-3 border-b border-border bg-muted/35 px-3 py-2 text-[11px] font-medium text-muted-foreground">
+                      <span>备份文件</span>
+                      <span>大小</span>
+                      <span className="text-right">操作</span>
+                    </div>
+                    <div className="divide-y divide-border">
+                      {backupInfo.backups.slice(0, 8).map((file) => (
+                        <div
+                          key={file.name}
+                          className="grid grid-cols-[minmax(0,1fr)_120px_120px] items-center gap-3 px-3 py-2.5 text-sm"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate font-medium text-foreground">
+                              {file.name}
+                            </p>
+                            <p className="text-[11px] text-muted-foreground">
+                              {relativeTime(file.created_at)}
+                            </p>
+                          </div>
+                          <span className="text-xs text-muted-foreground">
+                            {formatBytes(file.size_bytes)}
+                          </span>
+                          <div className="flex justify-end">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-8 px-2"
+                              onClick={() => handleDownloadBackup(file)}
+                              disabled={downloadingBackup === file.name}
+                            >
+                              <Download
+                                className={cn(
+                                  "size-3.5",
+                                  downloadingBackup === file.name
+                                    ? "animate-bounce"
+                                    : "",
+                                )}
+                              />
+                              下载
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : null}
+          </SectionCard>
+    </>
+  );
+}

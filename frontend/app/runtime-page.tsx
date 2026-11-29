@@ -1,0 +1,1352 @@
+"use client"
+
+import { useEffect, useMemo, useRef, useState } from "react"
+import { Navigate, useSearchParams } from "react-router-dom"
+import type { LucideIcon } from "lucide-react"
+import {
+  Activity,
+  AlertTriangle,
+  Bot,
+  ChevronDown,
+  CheckCircle2,
+  Clock3,
+  Cpu,
+  Database,
+  Gauge,
+  HardDrive,
+  Layers3,
+  Network,
+  RefreshCw,
+  Server,
+  Timer,
+} from "lucide-react"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible"
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import type {
+  OHLaoErrorLog,
+  OHLaoHotAccount,
+  OHLaoJobHeartbeat,
+  OHLaoOpsStats,
+  OHLaoRuntimeHotStateItem,
+  OHLaoRuntimeHotStateSnapshot,
+  OHLaoServerStatus,
+} from "@/lib/api-types"
+import { dateTime, relativeTime } from "@/lib/format"
+import { useOHLaoRuntimeHotState, useOHLaoRuntimeSnapshot, useSystemCapabilities } from "@/lib/queries"
+import { useTriggerRefresh } from "@/lib/refresh-context"
+import { cn } from "@/lib/utils"
+import { useOpsWorkspace } from "@/lib/ops-workspace-context"
+import { InstanceDataNotice } from "@/components/monitor/instance-data-notice"
+import { MonitorWorkspaceTabs } from "@/components/monitor/monitor-workspace-tabs"
+import { Sub2APIRequiredNotice } from "@/components/monitor/sub2api-required-notice"
+
+const WINDOWS = [
+  { key: "1m", label: "1分钟" },
+  { key: "5m", label: "5分钟" },
+  { key: "15m", label: "15分钟" },
+  { key: "30m", label: "30分钟" },
+  { key: "1h", label: "1小时" },
+  { key: "6h", label: "6小时" },
+] as const
+
+const REFRESH_INTERVALS = [
+  { key: "0", label: "手动", ms: 0 },
+  { key: "10", label: "10秒", ms: 10_000 },
+  { key: "30", label: "30秒", ms: 30_000 },
+  { key: "60", label: "1分钟", ms: 60_000 },
+  { key: "300", label: "5分钟", ms: 300_000 },
+] as const
+
+type RuntimeWindowKey = (typeof WINDOWS)[number]["key"]
+type RefreshIntervalKey = (typeof REFRESH_INTERVALS)[number]["key"]
+type GroupMode = "group" | "channel"
+
+export default function RuntimePage() {
+  const [searchParams] = useSearchParams()
+  const { isMainInstance, selectedInstanceID } = useOpsWorkspace()
+  const capabilities = useSystemCapabilities()
+  const schedulerView = searchParams.get("view") === "scheduler"
+  const sub2Connected = capabilities.data ? capabilities.data.sub2api_connected : true
+  const [windowKey, setWindowKey] = useState<RuntimeWindowKey>("5m")
+  const [refreshIntervalKey, setRefreshIntervalKey] = useState<RefreshIntervalKey>("30")
+  const [nowMs, setNowMs] = useState(() => Date.now())
+  const [nextRefreshAt, setNextRefreshAt] = useState(() => Date.now() + 30_000)
+  const runtimeEnabled = isMainInstance && !schedulerView && sub2Connected
+  const snapshot = useOHLaoRuntimeSnapshot(windowKey, false, runtimeEnabled)
+  const hotState = useOHLaoRuntimeHotState(windowKey, false, runtimeEnabled)
+  const refresh = useTriggerRefresh()
+  const data = snapshot.data
+  const pool = data?.account_pool
+  const traffic = data?.traffic
+  const ops = data?.ops
+  const server = data?.server
+  const windowLabel = data?.window?.label ?? WINDOWS.find((item) => item.key === windowKey)?.label ?? "5分钟"
+  const [errorDetail, setErrorDetail] = useState<OHLaoErrorLog | null>(null)
+  const [groupMode, setGroupMode] = useState<GroupMode>("group")
+  const [manualRefreshing, setManualRefreshing] = useState(false)
+  const refreshFeedbackTimer = useRef<number | null>(null)
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({
+    heartbeats: true,
+    hotAccounts: true,
+  })
+  const refreshInterval = REFRESH_INTERVALS.find((item) => item.key === refreshIntervalKey) ?? REFRESH_INTERVALS[2]
+  const lastRefreshTime = data?.generated_at ?? null
+  const countdownSeconds = refreshInterval.ms > 0 ? Math.max(0, Math.ceil((nextRefreshAt - nowMs) / 1000)) : null
+
+  function triggerRuntimeRefresh() {
+    if (schedulerView) return
+    showManualRefreshFeedback()
+    refresh()
+    snapshot.refetch()
+    hotState.refetch()
+    if (refreshInterval.ms > 0) {
+      setNextRefreshAt(Date.now() + refreshInterval.ms)
+    }
+  }
+
+  function showManualRefreshFeedback() {
+    setManualRefreshing(true)
+    if (refreshFeedbackTimer.current) window.clearTimeout(refreshFeedbackTimer.current)
+    refreshFeedbackTimer.current = window.setTimeout(() => {
+      setManualRefreshing(false)
+      refreshFeedbackTimer.current = null
+    }, 1200)
+  }
+
+  useEffect(() => {
+    if (!isMainInstance || schedulerView) return
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000)
+    return () => window.clearInterval(id)
+  }, [isMainInstance, schedulerView])
+
+  useEffect(() => {
+    return () => {
+      if (refreshFeedbackTimer.current) window.clearTimeout(refreshFeedbackTimer.current)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!isMainInstance || schedulerView) return
+    if (refreshInterval.ms <= 0) return
+    setNextRefreshAt(Date.now() + refreshInterval.ms)
+  }, [isMainInstance, refreshInterval.ms, schedulerView])
+
+  useEffect(() => {
+    if (!isMainInstance || refreshInterval.ms <= 0 || schedulerView) return
+    const id = window.setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return
+      refresh()
+      snapshot.refetch()
+      hotState.refetch()
+      setNextRefreshAt(Date.now() + refreshInterval.ms)
+    }, refreshInterval.ms)
+    return () => window.clearInterval(id)
+  }, [isMainInstance, refresh, refreshInterval.ms, schedulerView])
+
+  if (schedulerView) {
+    return <Navigate to="/scheduler" replace />
+  }
+
+  if (!isMainInstance) {
+    return (
+      <div className="space-y-3">
+        <MonitorWorkspaceTabs />
+        <InstanceDataNotice
+          title="当前副站尚未接入实时监控数据源"
+          detail={`当前选择的实例（${selectedInstanceID}）不会读取或展示主站数据。接入该副站的运行采集器后，这里会显示它自己的监控状态。`}
+        />
+      </div>
+    )
+  }
+
+  if (capabilities.data && !capabilities.data.sub2api_connected) {
+    return (
+      <div className="space-y-3">
+        <MonitorWorkspaceTabs />
+        <Sub2APIRequiredNotice feature="实时监控与运行热态" />
+      </div>
+    )
+  }
+
+  function setPanelCollapsed(key: string, next: boolean) {
+    setCollapsed((current) => ({ ...current, [key]: next }))
+  }
+
+  return (
+    <div className="space-y-3">
+      <MonitorWorkspaceTabs />
+      <div className="flex justify-end">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center xl:justify-end">
+          <WindowSelector value={windowKey} onChange={setWindowKey} />
+          <RefreshControls
+            intervalKey={refreshIntervalKey}
+            onIntervalChange={(value) => setRefreshIntervalKey(value)}
+            countdownSeconds={countdownSeconds}
+            lastRefreshTime={lastRefreshTime}
+            loading={manualRefreshing || snapshot.loading || hotState.loading}
+            onRefresh={triggerRuntimeRefresh}
+          />
+          <SourceBadge connected={data?.source.connected} error={data?.source.error} />
+        </div>
+      </div>
+
+          <StatusStrip server={server} generatedAt={data?.generated_at} loading={manualRefreshing || snapshot.loading} />
+
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+            <MetricCard
+              icon={Activity}
+              label={`近 ${windowLabel} 请求`}
+              value={compact(traffic?.requests)}
+              hint={`流式 ${compact(traffic?.stream)} · 非流 ${compact(traffic?.non_stream)}`}
+            />
+            <MetricCard
+              icon={AlertTriangle}
+              label={`近 ${windowLabel} 错误率`}
+              value={percent(traffic?.error_rate)}
+              hint={`错误 ${compact(traffic?.errors)} · 429 ${compact(ops?.upstream_429_count)}`}
+              tone={(traffic?.errors ?? 0) > 0 ? "danger" : "success"}
+            />
+            <MetricCard
+              icon={Timer}
+              label="首 token"
+              value={ms(traffic?.ttft_p50_ms)}
+              hint={`P90 ${ms(traffic?.ttft_p90_ms)} · 样本 ${compact(ops?.samples)}`}
+            />
+            <MetricCard
+              icon={Database}
+              label="开启账号"
+              value={compact(pool?.schedulable)}
+              hint={`关闭 ${compact(pool?.unschedulable)} · 冷却 ${compact(pool?.cooling)}`}
+              tone={(pool?.cooling ?? 0) > 0 ? "warning" : "success"}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+            <OpsPanel
+              ops={ops}
+              windowLabel={windowLabel}
+              collapsed={Boolean(collapsed.ops)}
+              onCollapsedChange={(next) => setPanelCollapsed("ops", next)}
+            />
+            <RuntimeCompactPanel
+              server={server}
+              traffic={traffic}
+              ops={ops}
+              windowLabel={windowLabel}
+              heartbeats={data?.heartbeats ?? []}
+              heartbeatsCollapsed={collapsed.heartbeats !== false}
+              onHeartbeatsCollapsedChange={(next) => setPanelCollapsed("heartbeats", next)}
+              collapsed={Boolean(collapsed.resource)}
+              onCollapsedChange={(next) => setPanelCollapsed("resource", next)}
+            />
+          </div>
+
+          <GroupTable
+            groups={data?.groups ?? []}
+            windowLabel={windowLabel}
+            loading={snapshot.loading}
+            collapsed={Boolean(collapsed.groups)}
+            onCollapsedChange={(next) => setPanelCollapsed("groups", next)}
+          />
+
+          <RuntimeHotStatePanel
+            snapshot={hotState.data}
+            loading={hotState.loading}
+            windowLabel={windowLabel}
+            collapsed={Boolean(collapsed.hotState)}
+            onCollapsedChange={(next) => setPanelCollapsed("hotState", next)}
+          />
+
+          <HotAccountPanel
+            items={data?.hot_accounts ?? []}
+            mode={groupMode}
+            onModeChange={setGroupMode}
+            collapsed={Boolean(collapsed.hotAccounts)}
+            onCollapsedChange={(next) => setPanelCollapsed("hotAccounts", next)}
+          />
+
+          <ErrorTable
+            title={`近 ${windowLabel} 最新错误`}
+            items={data?.errors ?? []}
+            onOpen={setErrorDetail}
+            collapsed={Boolean(collapsed.errors)}
+            onCollapsedChange={(next) => setPanelCollapsed("errors", next)}
+          />
+
+          <ErrorDetailDialog error={errorDetail} onOpenChange={(open) => !open && setErrorDetail(null)} />
+    </div>
+  )
+}
+
+function DetachedInstanceNotice({ instanceID }: { instanceID: string }) {
+  return (
+    <Card className="border-dashed bg-muted/20">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Server className="size-4 text-muted-foreground" />
+          该实例还没有接入实时监控数据源
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3 text-sm text-muted-foreground">
+        <p>
+          当前选择的是 <span className="font-mono text-foreground">{instanceID}</span>，但实时监控接口目前只连接主站
+          Sub2API 数据库。为了避免误判，这里不会继续展示主站指标。
+        </p>
+        <div className="grid gap-2 rounded-lg border border-border bg-background p-3 text-xs sm:grid-cols-3">
+          <div>
+            <p className="font-semibold text-foreground">1. 副站采集端</p>
+            <p className="mt-1">在副站部署轻量 collector 或开放受控监控 API。</p>
+          </div>
+          <div>
+            <p className="font-semibold text-foreground">2. 中心数据源</p>
+            <p className="mt-1">在 OHLao Ops 中为实例配置监控地址和密钥。</p>
+          </div>
+          <div>
+            <p className="font-semibold text-foreground">3. 页面按实例切换</p>
+            <p className="mt-1">实时监控、智能调度、状态监控分别读取选中实例。</p>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
+function WindowSelector({
+  value,
+  onChange,
+}: {
+  value: RuntimeWindowKey
+  onChange: (value: RuntimeWindowKey) => void
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-1 rounded-lg border border-border bg-background/80 p-1">
+      {WINDOWS.map((item) => (
+        <Button
+          key={item.key}
+          type="button"
+          size="sm"
+          variant={value === item.key ? "default" : "ghost"}
+          className="h-8 px-3 text-xs"
+          onClick={() => onChange(item.key)}
+        >
+          {item.label}
+        </Button>
+      ))}
+    </div>
+  )
+}
+
+function RefreshControls({
+  intervalKey,
+  onIntervalChange,
+  countdownSeconds,
+  lastRefreshTime,
+  loading,
+  onRefresh,
+}: {
+  intervalKey: RefreshIntervalKey
+  onIntervalChange: (value: RefreshIntervalKey) => void
+  countdownSeconds: number | null
+  lastRefreshTime?: string | null
+  loading: boolean
+  onRefresh: () => void
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-background/80 p-1.5">
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="h-8 gap-1.5 border-border bg-background px-2.5 text-xs"
+        onClick={onRefresh}
+        aria-busy={loading}
+      >
+        <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
+        {loading ? "刷新中" : "手动刷新"}
+      </Button>
+      <div className="flex items-center gap-1.5 rounded-lg bg-muted/35 px-2 py-1">
+        <Clock3 className="size-3.5 text-muted-foreground" />
+        <span className="text-xs text-muted-foreground">刷新</span>
+        <Select value={intervalKey} onValueChange={(value) => onIntervalChange(value as RefreshIntervalKey)}>
+          <SelectTrigger size="sm" className="h-7 w-[76px] border-border bg-background px-2 text-xs">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent align="end">
+            {REFRESH_INTERVALS.map((item) => (
+              <SelectItem key={item.key} value={item.key}>
+                {item.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="flex items-center gap-2 px-1.5 text-xs text-muted-foreground">
+        <span>上次 {timeOnly(lastRefreshTime)}</span>
+        <span className="hidden h-3 w-px bg-border sm:inline-block" />
+        <span>{countdownSeconds == null ? "自动刷新关闭" : `倒数 ${countdownSeconds}s`}</span>
+      </div>
+    </div>
+  )
+}
+
+function StatusStrip({
+  server,
+  generatedAt,
+  loading,
+}: {
+  server?: OHLaoServerStatus
+  generatedAt?: string
+  loading: boolean
+}) {
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/25 px-3 py-2 text-xs sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-wrap items-center gap-2">
+        <Pill
+          icon={server?.healthy ? CheckCircle2 : AlertTriangle}
+          tone={server?.healthy ? "success" : "warning"}
+          label={server?.stale ? "服务器采集延迟" : "服务器在线"}
+        />
+        <Pill icon={Cpu} label={`CPU ${decimal(server?.cpu_usage_percent, 1)}%`} />
+        <Pill icon={HardDrive} label={`内存 ${decimal(server?.memory_usage_percent, 1)}%`} />
+        <Pill
+          icon={Database}
+          tone={server?.db_ok ? "success" : "danger"}
+          label={`DB ${server?.db_ok ? "正常" : "异常"}`}
+        />
+        <Pill
+          icon={Network}
+          tone={server?.redis_ok ? "success" : "danger"}
+          label={`Redis ${server?.redis_ok ? "正常" : "异常"}`}
+        />
+      </div>
+      <div className="text-muted-foreground">
+        {loading ? "刷新中" : `上次采集 ${relativeTime(generatedAt)}`}
+      </div>
+    </div>
+  )
+}
+
+function SourceBadge({ connected, error }: { connected?: boolean; error?: string }) {
+  if (connected) {
+    return (
+      <Badge className="border-success/30 bg-success/10 text-success" variant="outline">
+        Sub2API 数据源正常
+      </Badge>
+    )
+  }
+  return (
+    <Badge className="max-w-full border-danger/30 bg-danger/10 text-danger" variant="outline" title={error}>
+      数据源未连接
+    </Badge>
+  )
+}
+
+function MetricCard({
+  icon: Icon,
+  label,
+  value,
+  hint,
+  tone = "brand",
+}: {
+  icon: LucideIcon
+  label: string
+  value: string
+  hint: string
+  tone?: "brand" | "success" | "warning" | "danger"
+}) {
+  const toneClass = {
+    brand: "bg-brand/10 text-brand",
+    success: "bg-success/10 text-success",
+    warning: "bg-warning/10 text-warning",
+    danger: "bg-danger/10 text-danger",
+  }[tone]
+  return (
+    <Card className="border border-border bg-background/90 shadow-none">
+      <CardContent className="flex items-start justify-between gap-2.5 p-3">
+        <div className="min-w-0">
+          <p className="text-xs text-muted-foreground">{label}</p>
+          <p className="mt-0.5 text-xl font-bold tracking-tight">{value}</p>
+          <p className="mt-1 truncate text-xs text-muted-foreground">{hint}</p>
+        </div>
+        <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-md", toneClass)}>
+          <Icon className="size-4" />
+        </span>
+      </CardContent>
+    </Card>
+	)
+}
+
+function PanelTitle({
+	icon: Icon,
+	title,
+	badge,
+}: {
+	icon?: LucideIcon
+	title: string
+	badge?: string
+}) {
+	return (
+		<CardTitle className="flex min-w-0 items-center gap-2 text-base font-semibold">
+			{Icon ? <Icon className="size-4 shrink-0 text-brand" /> : null}
+			<span className="truncate">{title}</span>
+			{badge ? (
+				<Badge variant="outline" className="shrink-0 border-border text-muted-foreground">
+					{badge}
+				</Badge>
+			) : null}
+		</CardTitle>
+	)
+}
+
+function CollapseButton({
+	collapsed,
+	onClick,
+}: {
+	collapsed: boolean
+	onClick: () => void
+}) {
+	return (
+		<Button
+			type="button"
+			size="sm"
+			variant="ghost"
+			className="h-8 shrink-0 gap-1.5 px-2 text-xs text-muted-foreground"
+			onClick={onClick}
+		>
+			<ChevronDown className={cn("size-4 transition-transform", collapsed && "-rotate-90")} />
+			{collapsed ? "展开" : "收起"}
+		</Button>
+	)
+}
+
+function OpsPanel({
+  ops,
+  windowLabel,
+  collapsed,
+  onCollapsedChange,
+}: {
+  ops?: OHLaoOpsStats
+  windowLabel: string
+  collapsed: boolean
+  onCollapsedChange: (next: boolean) => void
+}) {
+  return (
+    <Card className="h-full border border-border bg-background/90 shadow-none">
+      <CardHeader className="flex flex-row items-center justify-between gap-3 pb-2">
+        <PanelTitle icon={Gauge} title="Sub2API 运维监控数据" />
+        <CollapseButton collapsed={collapsed} onClick={() => onCollapsedChange(!collapsed)} />
+      </CardHeader>
+      {!collapsed ? (
+        <CardContent className="space-y-3">
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+            <MiniStat label={`近 ${windowLabel} 成功`} value={compact(ops?.success_count)} />
+            <MiniStat label="错误总数" value={compact(ops?.error_count_total)} tone={(ops?.error_count_total ?? 0) > 0 ? "danger" : "success"} />
+            <MiniStat label="平均 QPS" value={decimal(ops?.avg_qps, 2)} />
+            <MiniStat label="平均 TPS" value={compact(ops?.avg_tps)} />
+          </div>
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
+            <SignalBox label="上游 429" value={compact(ops?.upstream_429_count)} tone={(ops?.upstream_429_count ?? 0) > 0 ? "warning" : "success"} />
+            <SignalBox label="上游 529" value={compact(ops?.upstream_529_count)} tone={(ops?.upstream_529_count ?? 0) > 0 ? "warning" : "success"} />
+            <SignalBox label="业务限流" value={compact(ops?.business_limited_count)} tone={(ops?.business_limited_count ?? 0) > 0 ? "warning" : "success"} />
+          </div>
+          <div className="grid grid-cols-1 gap-2">
+            <SplitRow label="窗口 Token" value={compact(ops?.token_consumed)} />
+            <SplitRow label="账号切换" value={compact(ops?.account_switch_count)} />
+            <SplitRow label="耗时 P50/P90" value={`${ms(ops?.duration_p50_ms)} / ${ms(ops?.duration_p90_ms)}`} />
+            <SplitRow label="TTFT P50/P90" value={`${ms(ops?.ttft_p50_ms)} / ${ms(ops?.ttft_p90_ms)}`} />
+          </div>
+        </CardContent>
+      ) : null}
+    </Card>
+  )
+}
+
+function RuntimeHotStatePanel({
+  snapshot,
+  loading,
+  windowLabel,
+  collapsed,
+  onCollapsedChange,
+}: {
+  snapshot: OHLaoRuntimeHotStateSnapshot | null
+  loading: boolean
+  windowLabel: string
+  collapsed: boolean
+  onCollapsedChange: (next: boolean) => void
+}) {
+  const summary = snapshot?.summary
+  const redis = snapshot?.redis
+  let redisLabel = "未启用"
+  let redisTone: "default" | "success" | "warning" | "danger" = "default"
+  if (redis?.error) {
+    redisLabel = "异常"
+    redisTone = "danger"
+  } else if (redis?.stale) {
+    redisLabel = "快照过期"
+    redisTone = "warning"
+  } else if (redis?.hit) {
+    redisLabel = "Redis命中"
+    redisTone = "success"
+  } else if (redis?.wrote) {
+    redisLabel = "已回填"
+    redisTone = "success"
+  } else if (redis?.enabled) {
+    redisLabel = "等待快照"
+    redisTone = "warning"
+  }
+
+  return (
+    <Card className="border border-border bg-background/90 shadow-none">
+      <CardHeader className="flex flex-row items-center justify-between gap-3 pb-2">
+        <PanelTitle icon={Database} title="Redis 热态快照" badge={`近 ${windowLabel}`} />
+        <div className="flex shrink-0 items-center gap-2">
+          <Badge variant="outline" className={cn("border-border", toneText(redisTone))}>
+            {redisLabel}
+          </Badge>
+          <CollapseButton collapsed={collapsed} onClick={() => onCollapsedChange(!collapsed)} />
+        </div>
+      </CardHeader>
+      {!collapsed ? (
+        <CardContent className="space-y-2">
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+            <MiniStat label="请求" value={compact(summary?.requests)} />
+            <MiniStat label="TTFT P50/P95" value={`${ms(summary?.ttft_p50_ms)} / ${ms(summary?.ttft_p95_ms)}`} />
+            <MiniStat label="TPS P50/P90" value={`${tps(summary?.tps_p50)} / ${tps(summary?.tps_p90)}`} />
+            <MiniStat label="错误率" value={percent(summary?.error_rate)} tone={(summary?.errors ?? 0) > 0 ? "danger" : "success"} />
+          </div>
+          <div className="grid grid-cols-2 gap-2 text-xs lg:grid-cols-4">
+            <SplitRow label="Redis key" value={redis?.key ?? "-"} />
+            <SplitRow label="TTL" value={redis?.ttl_seconds ? `${redis.ttl_seconds}s` : "-"} />
+            <SplitRow label="快照年龄" value={redis?.age_seconds != null ? `${redis.age_seconds}s` : "-"} />
+            <SplitRow label="生成时间" value={timeOnly(snapshot?.generated_at)} />
+          </div>
+          {redis?.error ? (
+            <div className="rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">
+              {redis.error}
+            </div>
+          ) : null}
+          <div className="grid grid-cols-1 gap-2 xl:grid-cols-3">
+            <RuntimeHotStateTable title="账号" items={snapshot?.by_account ?? []} loading={loading} />
+            <RuntimeHotStateTable title="模型" items={snapshot?.by_model ?? []} loading={loading} />
+            <RuntimeHotStateTable title="渠道" items={snapshot?.by_channel ?? []} loading={loading} />
+          </div>
+        </CardContent>
+      ) : null}
+    </Card>
+  )
+}
+
+function RuntimeHotStateTable({
+  title,
+  items,
+  loading,
+}: {
+  title: string
+  items: OHLaoRuntimeHotStateItem[]
+  loading: boolean
+}) {
+  const visibleItems = items.slice(0, 6)
+  return (
+    <div className="min-w-0 rounded-lg border border-border bg-muted/15">
+      <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-1.5">
+        <p className="text-sm font-medium text-foreground">{title}</p>
+        <Badge variant="outline" className="border-border text-muted-foreground">
+          {items.length}
+        </Badge>
+      </div>
+      <div className="max-h-48 overflow-y-auto">
+        <Table className="min-w-[420px]">
+          <TableHeader>
+            <TableRow>
+              <TableHead className="pl-3">对象</TableHead>
+              <TableHead>请求/错</TableHead>
+              <TableHead>TTFT</TableHead>
+              <TableHead className="pr-3">TPS</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {visibleItems.map((item) => (
+              <TableRow key={`${title}-${item.key}-${item.account_id ?? item.channel_id ?? item.model ?? ""}`}>
+                <TableCell className="max-w-[180px] truncate pl-3 font-medium" title={item.key}>
+                  {item.key}
+                </TableCell>
+                <TableCell>
+                  <span className={cn(item.errors > 0 ? "text-danger" : "text-muted-foreground")}>
+                    {compact(item.requests)} / {compact(item.errors)}
+                  </span>
+                </TableCell>
+                <TableCell>{ms(item.ttft_p50_ms)}</TableCell>
+                <TableCell className="pr-3">{tps(item.tps_p50 ?? item.avg_tps)}</TableCell>
+              </TableRow>
+            ))}
+            {items.length > visibleItems.length ? (
+              <TableRow>
+                <TableCell colSpan={4} className="px-3 py-2 text-center text-xs text-muted-foreground">
+                  还有 {items.length - visibleItems.length} 条，展开窗口可查看详情
+                </TableCell>
+              </TableRow>
+            ) : null}
+            {!loading && items.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={4} className="px-3 py-6 text-center text-sm text-muted-foreground">
+                  暂无数据
+                </TableCell>
+              </TableRow>
+            ) : null}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
+  )
+}
+
+function RuntimeCompactPanel({
+  server,
+  traffic,
+  ops,
+  windowLabel,
+  heartbeats,
+  heartbeatsCollapsed,
+  onHeartbeatsCollapsedChange,
+  collapsed,
+  onCollapsedChange,
+}: {
+  server?: OHLaoServerStatus
+  traffic?: NonNullable<ReturnType<typeof useOHLaoRuntimeSnapshot>["data"]>["traffic"]
+  ops?: OHLaoOpsStats
+  windowLabel: string
+  heartbeats: OHLaoJobHeartbeat[]
+  heartbeatsCollapsed: boolean
+  onHeartbeatsCollapsedChange: (next: boolean) => void
+  collapsed: boolean
+  onCollapsedChange: (next: boolean) => void
+}) {
+  return (
+    <Card className="border border-border bg-background/90 shadow-none">
+      <CardHeader className="flex flex-row items-center justify-between gap-3 pb-2">
+        <PanelTitle icon={Server} title="运行资源" badge={`近 ${windowLabel}`} />
+        <CollapseButton collapsed={collapsed} onClick={() => onCollapsedChange(!collapsed)} />
+      </CardHeader>
+      {!collapsed ? (
+        <CardContent className="space-y-3">
+          <div className="grid grid-cols-2 gap-2">
+            <MiniStat label="CPU" value={`${decimal(server?.cpu_usage_percent, 1)}%`} tone={(server?.cpu_usage_percent ?? 0) >= 80 ? "danger" : (server?.cpu_usage_percent ?? 0) >= 60 ? "warning" : "default"} />
+            <MiniStat label="内存" value={`${decimal(server?.memory_usage_percent, 1)}%`} tone={(server?.memory_usage_percent ?? 0) >= 85 ? "danger" : (server?.memory_usage_percent ?? 0) >= 65 ? "warning" : "default"} />
+            <MiniStat label="Go 协程" value={compact(server?.goroutine_count)} />
+            <MiniStat label="Redis" value={`${compact(server?.redis_conn_idle)} / ${compact(server?.redis_conn_total)}`} tone={server?.redis_ok ? "success" : "danger"} />
+          </div>
+          <div className="grid grid-cols-2 gap-2 text-xs">
+            <SplitRow label="流式" value={compact(traffic?.stream)} />
+            <SplitRow label="非流式" value={compact(traffic?.non_stream)} />
+            <SplitRow label="生图" value={compact(traffic?.image_requests)} />
+            <SplitRow label="最大 QPS" value={decimal(ops?.max_qps, 2)} />
+            <SplitRow label="缓存创建" value={compact(traffic?.cache_create_tokens)} />
+            <SplitRow label="缓存读取" value={compact(traffic?.cache_read_tokens)} />
+          </div>
+          <HeartbeatList
+            items={heartbeats}
+            collapsed={heartbeatsCollapsed}
+            onCollapsedChange={onHeartbeatsCollapsedChange}
+          />
+        </CardContent>
+      ) : null}
+    </Card>
+  )
+}
+
+function HeartbeatList({
+  items,
+  collapsed,
+  onCollapsedChange,
+}: {
+  items: OHLaoJobHeartbeat[]
+  collapsed: boolean
+  onCollapsedChange: (next: boolean) => void
+}) {
+  return (
+    <Collapsible open={!collapsed} onOpenChange={(open) => onCollapsedChange(!open)}>
+      <div className="space-y-2">
+        <CollapsibleTrigger asChild>
+          <button className="flex w-full items-center justify-between gap-3 rounded-lg px-1 py-1 text-left text-sm font-medium hover:bg-muted/35">
+            <span className="flex min-w-0 items-center gap-2">
+              <Bot className="size-4 text-brand" />
+              任务心跳
+              <Badge variant="outline" className="border-border text-muted-foreground">
+                {items.length}
+              </Badge>
+            </span>
+            <ChevronDown className={cn("size-4 text-muted-foreground transition-transform", collapsed && "-rotate-90")} />
+          </button>
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <div className="max-h-48 space-y-2 overflow-y-auto pr-1">
+            {items.map((item) => {
+              const failed = Boolean(item.last_error_at && (!item.last_success_at || new Date(item.last_error_at) > new Date(item.last_success_at)))
+              return (
+                <div key={item.job_name} className="rounded-lg border border-border bg-background/60 px-3 py-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate text-sm font-medium">{jobName(item.job_name)}</span>
+                    <Badge variant="outline" className={failed ? "border-danger/30 text-danger" : "border-success/30 text-success"}>
+                      {failed ? "异常" : "正常"}
+                    </Badge>
+                  </div>
+                  <p className="mt-1 truncate text-xs text-muted-foreground" title={item.last_error || item.last_result}>
+                    {failed ? item.last_error || "最近失败" : item.last_result || `耗时 ${ms(item.last_duration_ms)}`}
+                  </p>
+                </div>
+              )
+            })}
+            {items.length === 0 ? (
+              <div className="rounded-lg border border-border px-3 py-5 text-center text-sm text-muted-foreground">
+                暂无任务心跳
+              </div>
+            ) : null}
+          </div>
+        </CollapsibleContent>
+      </div>
+    </Collapsible>
+  )
+}
+
+function GroupTable({
+	groups,
+	windowLabel,
+	loading,
+	collapsed,
+	onCollapsedChange,
+}: {
+	groups: NonNullable<ReturnType<typeof useOHLaoRuntimeSnapshot>["data"]>["groups"]
+	windowLabel: string
+	loading: boolean
+	collapsed: boolean
+	onCollapsedChange: (next: boolean) => void
+}) {
+	return (
+		<Card className="h-full border border-border bg-background/90 shadow-none">
+			<CardHeader className="flex flex-row items-center justify-between gap-3 pb-2">
+				<PanelTitle icon={Layers3} title="分组运行态" badge={`${groups.length}组`} />
+				<CollapseButton collapsed={collapsed} onClick={() => onCollapsedChange(!collapsed)} />
+			</CardHeader>
+			{!collapsed ? (
+				<CardContent className="px-0">
+					<div className="max-h-[420px] overflow-y-auto">
+						<Table className="min-w-[720px]">
+							<TableHeader>
+								<TableRow>
+									<TableHead className="pl-6">分组</TableHead>
+									<TableHead>请求</TableHead>
+									<TableHead>错误率</TableHead>
+									<TableHead>非流</TableHead>
+									<TableHead>生图</TableHead>
+									<TableHead>TTFT</TableHead>
+									<TableHead className="pr-6">缓存读</TableHead>
+								</TableRow>
+							</TableHeader>
+							<TableBody>
+								{groups.map((g) => (
+									<TableRow key={`${g.group_id ?? "none"}-${g.group_name}`}>
+										<TableCell className="pl-6">
+											<div className="flex min-w-0 flex-col">
+												<span className="truncate font-medium">{g.group_name}</span>
+												{g.platform ? <span className="text-xs text-muted-foreground">{g.platform}</span> : null}
+											</div>
+										</TableCell>
+										<TableCell>{g.has_sample === false ? <span className="text-muted-foreground">无样本</span> : compact(g.requests)}</TableCell>
+										<TableCell>
+											<span className={cn(g.has_sample === false ? "text-muted-foreground" : g.errors > 0 ? "text-danger" : "text-success")}>
+												{percent(g.error_rate)}
+											</span>
+										</TableCell>
+										<TableCell>{compact(g.non_stream_requests)}</TableCell>
+										<TableCell>{compact(g.image_requests)}</TableCell>
+										<TableCell>{ms(g.ttft_p50_ms)}</TableCell>
+										<TableCell className="pr-6">{compact(g.cache_read_tokens)}</TableCell>
+									</TableRow>
+								))}
+								{!loading && groups.length === 0 ? (
+									<TableRow>
+										<TableCell colSpan={7} className="px-6 py-8 text-center text-sm text-muted-foreground">
+											暂无近 {windowLabel} 请求数据
+										</TableCell>
+									</TableRow>
+								) : null}
+							</TableBody>
+						</Table>
+					</div>
+				</CardContent>
+			) : null}
+		</Card>
+	)
+}
+
+function ErrorTable({
+	title,
+	items,
+	onOpen,
+	collapsed,
+	onCollapsedChange,
+}: {
+	title: string
+	items: OHLaoErrorLog[]
+	onOpen: (item: OHLaoErrorLog) => void
+	collapsed: boolean
+	onCollapsedChange: (next: boolean) => void
+}) {
+	return (
+		<Card className="border border-border bg-background/90 shadow-none">
+			<CardHeader className="flex flex-row items-center justify-between gap-3 pb-2">
+				<PanelTitle title={title} badge={`${items.length}条`} />
+				<CollapseButton collapsed={collapsed} onClick={() => onCollapsedChange(!collapsed)} />
+			</CardHeader>
+			{!collapsed ? (
+				<CardContent>
+					<div className="max-h-64 space-y-2 overflow-y-auto pr-1">
+						{items.map((e) => {
+							const statusLabel = errorStatusLabel(e.status_code, e.message)
+							const message = e.message ? compactErrorMessage(e.message) : "-"
+							return (
+								<button
+									key={e.id}
+									type="button"
+									className="grid w-full grid-cols-1 gap-2 rounded-lg border border-border bg-muted/15 px-3 py-2 text-left transition-colors hover:bg-muted/35 lg:grid-cols-[minmax(150px,0.9fr)_minmax(120px,0.75fr)_90px_110px_minmax(220px,1.6fr)_86px] lg:items-center"
+									onClick={() => onOpen(e)}
+								>
+									<span className="min-w-0 truncate text-sm font-medium">{e.account_name || `#${e.account_id ?? "-"}`}</span>
+									<span className="min-w-0 truncate text-xs text-muted-foreground">{e.group_name || e.model || "未分组"}</span>
+									<span>
+										{statusLabel !== "-" ? (
+											<Badge variant="outline" className="border-danger/30 bg-danger/5 text-danger">
+												{statusLabel}
+											</Badge>
+										) : (
+											<span className="text-xs text-muted-foreground">-</span>
+										)}
+									</span>
+									<span className="truncate text-xs text-muted-foreground">{e.error_type || e.error_owner || "-"}</span>
+									<span className="min-w-0 truncate text-xs text-foreground/85" title={e.message}>
+										{message}
+									</span>
+									<span className="text-xs text-muted-foreground lg:text-right">{relativeTime(e.created_at)}</span>
+								</button>
+							)
+						})}
+						{items.length === 0 ? (
+							<div className="rounded-lg border border-border px-4 py-8 text-center text-sm text-muted-foreground">
+								暂无错误
+							</div>
+						) : null}
+					</div>
+				</CardContent>
+			) : null}
+		</Card>
+	)
+}
+
+function HotAccountPanel({
+	items,
+	mode,
+	onModeChange,
+	collapsed,
+	onCollapsedChange,
+}: {
+	items: OHLaoHotAccount[]
+	mode: GroupMode
+	onModeChange: (mode: GroupMode) => void
+	collapsed: boolean
+	onCollapsedChange: (next: boolean) => void
+}) {
+	const grouped = useMemo(() => groupAccounts(items, mode), [items, mode])
+	const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({})
+
+	function setSectionCollapsed(key: string, next: boolean) {
+		setCollapsedSections((current) => ({ ...current, [key]: next }))
+	}
+
+	return (
+		<Card className="border border-border bg-background/90 shadow-none">
+			<CardHeader className="flex flex-col gap-3 pb-2 sm:flex-row sm:items-center sm:justify-between">
+				<PanelTitle title="高频/异常账号" badge={`${items.length}个`} />
+				<div className="flex items-center gap-2">
+					<div className="flex rounded-lg border border-border bg-muted/30 p-1">
+						<Button
+							type="button"
+							size="sm"
+							variant={mode === "group" ? "default" : "ghost"}
+							className="h-7 px-2 text-xs"
+							onClick={() => onModeChange("group")}
+						>
+							按分组
+						</Button>
+						<Button
+							type="button"
+							size="sm"
+							variant={mode === "channel" ? "default" : "ghost"}
+							className="h-7 px-2 text-xs"
+							onClick={() => onModeChange("channel")}
+						>
+							按渠道
+						</Button>
+					</div>
+					<CollapseButton collapsed={collapsed} onClick={() => onCollapsedChange(!collapsed)} />
+				</div>
+			</CardHeader>
+			{!collapsed ? (
+				<CardContent className="px-0">
+					<div className="max-h-[360px] space-y-3 overflow-y-auto px-4 pb-4">
+						{grouped.map((section) => {
+							const sectionKey = `${mode}:${section.name}`
+							const sectionCollapsed = Boolean(collapsedSections[sectionKey])
+							return (
+							<Collapsible
+								key={sectionKey}
+								open={!sectionCollapsed}
+								onOpenChange={(open) => setSectionCollapsed(sectionKey, !open)}
+								className="rounded-lg border border-border bg-background/60"
+							>
+								<div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
+									<CollapsibleTrigger asChild>
+										<button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left">
+											<ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform", sectionCollapsed && "-rotate-90")} />
+											<div className="min-w-0">
+												<p className="truncate text-sm font-semibold">{section.name}</p>
+												<p className="text-xs text-muted-foreground">
+													{section.accounts.length} 个账号 · 开启 {section.schedulable} · 关闭 {section.paused} · 错误 {section.errors} · 请求 {section.requests}
+												</p>
+											</div>
+										</button>
+									</CollapsibleTrigger>
+									<Badge variant="outline" className={section.errors > 0 ? "shrink-0 border-danger/30 text-danger" : "shrink-0 border-success/30 text-success"}>
+										{section.errors > 0 ? "有异常" : "稳定"}
+									</Badge>
+								</div>
+								<CollapsibleContent>
+									<div className="divide-y divide-border">
+										{section.accounts.map((a) => (
+											<div key={`${section.name}-${a.account_id}`} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 px-3 py-2.5">
+												<div className="min-w-0">
+													<div className="flex min-w-0 items-center gap-2">
+														<p className="truncate text-sm font-medium">{a.name}</p>
+														<Badge variant="outline" className={a.schedulable ? "border-success/30 text-success" : "border-warning/30 text-warning"}>
+															{a.schedulable ? "可调度" : "已关闭"}
+														</Badge>
+													</div>
+													<p className="mt-0.5 truncate text-xs text-muted-foreground">
+														{mode === "group" ? labelList(a.channels, a.platform || "未知渠道") : labelList(a.groups, "未分组")}
+													</p>
+													<p className="mt-1 text-xs text-muted-foreground">
+														请求 <span className="font-mono text-foreground">{compact(a.requests)}</span>
+														{" · "}
+														错误 <span className={cn("font-mono", a.errors > 0 ? "text-danger" : "text-success")}>{compact(a.errors)}</span>
+														{" · "}
+														TTFT <span className="font-mono text-foreground">{ms(a.ttft_p50_ms)}</span>
+													</p>
+													<HotAccountError account={a} />
+												</div>
+												<div className="flex items-start gap-2 pt-1">
+													<HotAccountScheduleState account={a} />
+												</div>
+											</div>
+										))}
+									</div>
+								</CollapsibleContent>
+							</Collapsible>
+							)
+						})}
+						{grouped.length === 0 ? (
+							<div className="rounded-lg border border-border px-4 py-8 text-center text-sm text-muted-foreground">
+								暂无高频账号
+							</div>
+						) : null}
+					</div>
+				</CardContent>
+			) : null}
+		</Card>
+	)
+}
+
+function HotAccountScheduleState({ account }: { account: OHLaoHotAccount }) {
+	return (
+		<Badge variant="outline" className={account.schedulable ? "border-success/30 text-success" : "border-warning/30 text-warning"}>
+			{account.schedulable ? "监测中" : "已关闭"}
+		</Badge>
+	)
+}
+
+function HotAccountError({ account }: { account: OHLaoHotAccount }) {
+	if (!account.latest_error) return null
+	const code = errorCodeFromMessage(account.latest_error)
+	const message = compactErrorMessage(account.latest_error)
+	return (
+		<div className="mt-1.5 flex min-w-0 items-center gap-2 rounded-md border border-danger/20 bg-danger/5 px-2 py-1.5">
+			<Badge variant="outline" className="shrink-0 border-danger/30 bg-background/60 px-1.5 py-0 text-[11px] text-danger">
+				{code ? `HTTP ${code}` : "最近错误"}
+			</Badge>
+			<span className="shrink-0 text-[11px] text-muted-foreground">
+				{relativeTime(account.latest_error_at)}
+			</span>
+			<span className="min-w-0 truncate text-xs text-foreground/90" title={account.latest_error}>
+				{message}
+			</span>
+		</div>
+	)
+}
+
+function ErrorDetailDialog({ error, onOpenChange }: { error: OHLaoErrorLog | null; onOpenChange: (open: boolean) => void }) {
+  return (
+    <Dialog open={Boolean(error)} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[85vh] overflow-hidden sm:max-w-2xl">
+        {error ? (
+          <>
+            <DialogHeader>
+              <DialogTitle>错误详情</DialogTitle>
+            </DialogHeader>
+            <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+              <Detail label="状态码" value={error.status_code ?? "-"} danger={Boolean(error.status_code && error.status_code >= 400)} />
+              <Detail label="类型" value={error.error_type || "-"} />
+              <Detail label="来源" value={error.error_owner || "-"} />
+              <Detail label="时间" value={dateTime(error.created_at)} />
+              <Detail label="账号" value={error.account_name || `#${error.account_id ?? "-"}`} wide />
+              <Detail label="分组" value={error.group_name || "未分组"} wide />
+              <Detail label="模型" value={error.model || "-"} wide />
+              <Detail label="平台" value={error.platform || "-"} wide />
+            </div>
+            <div className="max-h-[42vh] overflow-y-auto rounded-lg border border-border bg-muted/30 p-3">
+              <p className="whitespace-pre-wrap break-words font-mono text-xs leading-5 text-foreground">
+                {error.message || "无错误摘要"}
+              </p>
+            </div>
+          </>
+        ) : null}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function Detail({ label, value, wide, danger }: { label: string; value: string | number; wide?: boolean; danger?: boolean }) {
+  return (
+    <div className={cn("rounded-lg border border-border bg-background/50 px-3 py-2", wide && "col-span-2")}>
+      <p className="text-[11px] text-muted-foreground">{label}</p>
+      <p className={cn("mt-0.5 truncate text-sm font-medium", danger && "text-danger")} title={String(value)}>
+        {value}
+      </p>
+    </div>
+  )
+}
+
+function MiniStat({
+  label,
+  value,
+  tone = "default",
+}: {
+  label: string
+  value: string
+  tone?: "default" | "success" | "warning" | "danger"
+}) {
+  return (
+    <div className={cn("rounded-lg border border-border bg-muted/25 px-3 py-2", toneText(tone))}>
+      <p className="text-[11px] text-muted-foreground">{label}</p>
+      <p className="mt-1 font-mono text-lg font-semibold">{value}</p>
+    </div>
+  )
+}
+
+function SignalBox({ label, value, tone }: { label: string; value: string; tone: "success" | "warning" | "danger" }) {
+  return (
+    <div className={cn("rounded-lg border px-3 py-2", toneBox(tone))}>
+      <p className="text-xs opacity-80">{label}</p>
+      <p className="mt-1 font-mono text-lg font-semibold">{value}</p>
+    </div>
+  )
+}
+
+function SplitRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex min-h-9 min-w-0 items-center justify-between gap-3 rounded-lg border border-border bg-background/55 px-3 py-2">
+      <span className="whitespace-nowrap text-sm text-muted-foreground">{label}</span>
+      <span className="min-w-0 text-right font-mono text-base font-semibold leading-tight text-foreground">{value}</span>
+    </div>
+  )
+}
+
+function Pill({
+  icon: Icon,
+  label,
+  tone = "default",
+}: {
+  icon: LucideIcon
+  label: string
+  tone?: "default" | "success" | "warning" | "danger"
+}) {
+  return (
+    <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1", tonePill(tone))}>
+      <Icon className="size-3.5" />
+      {label}
+    </span>
+  )
+}
+
+function groupAccounts(items: OHLaoHotAccount[], mode: GroupMode) {
+  const map = new Map<string, OHLaoHotAccount[]>()
+  for (const item of items) {
+    const keys = mode === "group"
+      ? (item.groups.length > 0 ? item.groups : ["未分组"])
+      : (item.channels.length > 0 ? item.channels : [item.platform || "未知渠道"])
+    for (const key of keys) {
+      const list = map.get(key) ?? []
+      list.push(item)
+      map.set(key, list)
+    }
+  }
+  return Array.from(map.entries())
+    .map(([name, accounts]) => ({
+      name,
+      accounts: accounts.slice().sort((a, b) => b.errors - a.errors || b.requests - a.requests),
+      errors: accounts.reduce((sum, a) => sum + a.errors, 0),
+      requests: accounts.reduce((sum, a) => sum + a.requests, 0),
+      schedulable: accounts.filter((a) => a.schedulable).length,
+      paused: accounts.filter((a) => !a.schedulable).length,
+    }))
+    .sort((a, b) => b.errors - a.errors || b.requests - a.requests)
+}
+
+function labelList(values: string[], fallback: string) {
+  return values.length > 0 ? values.join(" / ") : fallback
+}
+
+function errorCodeFromMessage(message?: string) {
+  return message?.match(/\b([45]\d{2})\b/)?.[1]
+}
+
+function errorStatusLabel(statusCode?: number | null, message?: string) {
+  const upstreamCode = errorCodeFromMessage(message)
+  if (upstreamCode && (!statusCode || statusCode < 400)) return `上游 ${upstreamCode}`
+  if (statusCode) return String(statusCode)
+  return upstreamCode ? `HTTP ${upstreamCode}` : "-"
+}
+
+function compactErrorMessage(message: string) {
+  return message
+    .replace(/\s+/g, " ")
+    .replace(/^Recovered upstream error\s*/i, "上游返回 ")
+    .trim()
+}
+
+function toneText(tone: "default" | "success" | "warning" | "danger") {
+  switch (tone) {
+    case "success":
+      return "text-success"
+    case "warning":
+      return "text-warning"
+    case "danger":
+      return "text-danger"
+    default:
+      return "text-foreground"
+  }
+}
+
+function tonePill(tone: "default" | "success" | "warning" | "danger") {
+  switch (tone) {
+    case "success":
+      return "border-success/30 bg-success/10 text-success"
+    case "warning":
+      return "border-warning/30 bg-warning/10 text-warning"
+    case "danger":
+      return "border-danger/30 bg-danger/10 text-danger"
+    default:
+      return "border-border bg-background/70 text-muted-foreground"
+  }
+}
+
+function toneBox(tone: "success" | "warning" | "danger") {
+  switch (tone) {
+    case "success":
+      return "border-success/25 bg-success/10 text-success"
+    case "warning":
+      return "border-warning/25 bg-warning/10 text-warning"
+    case "danger":
+      return "border-danger/25 bg-danger/10 text-danger"
+  }
+}
+
+function jobName(name: string) {
+  switch (name) {
+    case "ops_metrics_collector":
+      return "指标采集"
+    case "ops_alert_evaluator":
+      return "告警评估"
+    case "ops_preaggregation_hourly":
+      return "小时聚合"
+    case "ops_preaggregation_daily":
+      return "每日聚合"
+    case "ops_cleanup":
+      return "日志清理"
+    default:
+      return name
+  }
+}
+
+function compact(value?: number | null) {
+  if (value == null || !Number.isFinite(value)) return "0"
+  return value.toLocaleString("en-US", { maximumFractionDigits: 0 })
+}
+
+function decimal(value?: number | null, digits = 1) {
+  if (value == null || !Number.isFinite(value)) return "0"
+  return value.toLocaleString("en-US", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: digits,
+  })
+}
+
+function percent(value?: number | null) {
+  if (value == null || !Number.isFinite(value)) return "0%"
+  return `${(value * 100).toFixed(value > 0 && value < 0.01 ? 2 : 1)}%`
+}
+
+function ms(value?: number | null) {
+  if (value == null || !Number.isFinite(value)) return "-"
+  return `${Math.round(value)}ms`
+}
+
+function tps(value?: number | null) {
+  if (value == null || !Number.isFinite(value)) return "-"
+  return `${decimal(value, 1)}/s`
+}
+
+function timeOnly(iso?: string | null) {
+  if (!iso) return "-"
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return "-"
+  return d.toLocaleTimeString("zh-CN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  })
+}

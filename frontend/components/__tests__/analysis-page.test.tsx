@@ -1,0 +1,231 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import AnalysisPage from '@/app/analysis-page'
+import { todayDateString } from '@/features/operations/shared'
+import type { OHLaoDailyAccountingSnapshot, OHLaoRateMonitorSnapshot } from '@/lib/api-types'
+
+const mockApiFetch = vi.fn()
+const mockUseOHLaoRateMonitor = vi.fn()
+const mockUseOwnedSiteAccountLedger = vi.fn()
+
+beforeAll(() => {
+  globalThis.ResizeObserver = class ResizeObserver {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+})
+
+vi.mock('@/lib/api', () => ({
+  apiFetch: (...args: unknown[]) => mockApiFetch(...args),
+  apiDownload: vi.fn(),
+}))
+
+vi.mock('@/lib/ops-workspace-context', () => ({
+  useOpsWorkspace: () => ({
+    isMainInstance: true,
+    selectedInstanceID: 'main',
+    selectInstance: vi.fn(),
+  }),
+}))
+
+vi.mock('@/lib/refresh-context', () => ({
+  useTriggerRefresh: () => vi.fn(),
+}))
+
+vi.mock('@/lib/queries', () => ({
+  useChannels: () => ({
+    data: [],
+    loading: false,
+    fetching: false,
+    error: null,
+    refetch: vi.fn(),
+  }),
+  useOwnedSites: () => ({
+    data: [
+      {
+        id: 11,
+        name: 'CPA Pool Demo',
+        url: 'https://cpa.example.com',
+        site_kind: 'cpa',
+        collector_enabled: true,
+        check_interval_minutes: 5,
+        status: 'online',
+      },
+    ],
+    loading: false,
+    fetching: false,
+    error: null,
+    refetch: vi.fn(),
+  }),
+  useSystemCapabilities: () => ({
+    data: { sub2api_connected: true },
+    loading: false,
+    fetching: false,
+    error: null,
+    refetch: vi.fn(),
+  }),
+  useOHLaoRateMonitor: (...args: unknown[]) => mockUseOHLaoRateMonitor(...args),
+  useOwnedSiteAccountLedger: (...args: unknown[]) => mockUseOwnedSiteAccountLedger(...args),
+}))
+
+describe('AnalysisPage', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    const today = todayDateString()
+    const monitorSnapshot: OHLaoRateMonitorSnapshot = {
+      generated_at: '2026-11-29T07:00:00Z',
+      has_snapshot: true,
+      refreshing: false,
+      source: { connected: true },
+      can_write: true,
+      items: [],
+      business: [],
+      business_channels: [
+        {
+          channel_id: 1,
+          channel_name: 'DemoUpstream',
+          channel_type: 'newapi',
+          account_id: 1,
+          account_name: 'DemoUpstream-01',
+          platform: 'openai',
+          schedulable: true,
+          requests: 100,
+          image_requests: 0,
+          images: 0,
+          actual_cost: 12.5,
+          billed_cost: 25,
+          profit: 12.5,
+          profit_rate: 0.5,
+          local_usage_cost: 25,
+          cost_disputed: false,
+        },
+      ],
+      billing: {
+        range_key: 'today',
+        range_start: today,
+        range_end: today,
+        range_label: '今日',
+        today_actual_cost: 12.5,
+        today_billed_cost: 25,
+        today_user_billed_cost: 25,
+        today_profit: 12.5,
+        today_requests: 100,
+        total_actual_cost: 12.5,
+        total_billed_cost: 25,
+        total_profit: 12.5,
+        total_requests: 100,
+        range_user_billed_cost: 25,
+        range_channel_balance_cost: 12.5,
+        range_profit: 12.5,
+        range_requests: 100,
+      },
+    }
+
+    mockUseOHLaoRateMonitor.mockReturnValue({
+      data: monitorSnapshot,
+      loading: false,
+      fetching: false,
+      refreshing: false,
+      error: null,
+      refetch: vi.fn(),
+      forceRefetch: vi.fn(),
+      forceRefetchNow: vi.fn(),
+    })
+
+    mockUseOwnedSiteAccountLedger.mockReturnValue({
+      data: { items: [], summary: { total_accounts: 0, billed_cost_usd: 0, cost_usd: 0 } },
+      loading: false,
+      fetching: false,
+      error: null,
+      refetch: vi.fn(),
+    })
+
+    const monthlySnapshot: OHLaoDailyAccountingSnapshot = {
+      generated_at: '2026-11-29T07:00:00Z',
+      range_key: 'month',
+      range_label: '本月',
+      range_start: '2026-11-01',
+      range_end: '2026-11-28',
+      pending_dates: [],
+      items: [
+        {
+          id: 101,
+          business_date: '2026-11-28',
+          customer_revenue: 120,
+          channel_cost: 40,
+          external_cost: 10,
+          administrator_cost: 0,
+          channel_margin: 80,
+          operating_profit: 70,
+          profit_rate: 70 / 120,
+          channel_details: [],
+          version: 1,
+          confirmed_at: '2026-11-29T01:00:00Z',
+          updated_at: '2026-11-29T01:00:00Z',
+        },
+      ],
+      channel_summary: [
+        {
+          channel_id: 1,
+          channel_name: 'DemoUpstream',
+          channel_type: 'newapi',
+          days: 1,
+          requests: 320,
+          customer_revenue: 120,
+          administrator_cost: 0,
+          channel_cost: 40,
+          channel_margin: 80,
+          profit_rate: 80 / 120,
+        },
+      ],
+      summary: {
+        confirmed_days: 1,
+        customer_revenue: 120,
+        channel_cost: 40,
+        external_cost: 10,
+        administrator_cost: 0,
+        channel_margin: 80,
+        operating_profit: 70,
+        profit_rate: 70 / 120,
+      },
+    }
+    mockApiFetch.mockResolvedValue(monthlySnapshot)
+  })
+
+  it('renders today dashboard with collapsed owned pool finance panel without eager ledger requests', () => {
+    render(
+      <MemoryRouter>
+        <AnalysisPage />
+      </MemoryRouter>,
+    )
+
+    expect(mockUseOHLaoRateMonitor).toHaveBeenCalledWith([], 'today', expect.any(String), expect.any(String), 'business')
+    expect(screen.getByText('自建号池分析')).toBeTruthy()
+    expect(screen.getByText('展开账号成本明细（按需加载）')).toBeTruthy()
+    expect(mockUseOwnedSiteAccountLedger).not.toHaveBeenCalled()
+  })
+
+  it('switches to monthly range, requests closures with include_details=false, and renders channel profit ranking', async () => {
+    render(
+      <MemoryRouter>
+        <AnalysisPage />
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: '本月' }))
+
+    await waitFor(() => {
+      expect(mockApiFetch).toHaveBeenCalledTimes(1)
+    })
+    const requestedPath = String(mockApiFetch.mock.calls[0]?.[0] ?? '')
+    expect(requestedPath).toContain('/ohlao/daily-accounting-closures?')
+    expect(requestedPath).toContain('include_details=false')
+    expect(requestedPath).toContain('range=month')
+
+    expect(await screen.findByText('渠道累计毛利排行')).toBeTruthy()
+    expect(screen.getByText('DemoUpstream')).toBeTruthy()
+    expect(screen.getByText('320')).toBeTruthy()
+  })
+})

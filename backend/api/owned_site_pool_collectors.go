@@ -1,0 +1,456 @@
+package api
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/bejix/upstream-ops/backend/storage"
+	"github.com/gin-gonic/gin"
+)
+
+type ownedPoolSnapshot struct {
+	GeneratedAt time.Time          `json:"generated_at"`
+	Source      ohlaoSourceState   `json:"source"`
+	SiteID      uint               `json:"site_id"`
+	SiteName    string             `json:"site_name"`
+	Kind        string             `json:"kind"`
+	Summary     ownedPoolSummary   `json:"summary"`
+	Accounts    []ownedPoolAccount `json:"accounts"`
+	Metrics     map[string]any     `json:"metrics,omitempty"`
+}
+
+type ownedPoolSummary struct {
+	Total           int64   `json:"total"`
+	Active          int64   `json:"active"`
+	Available       int64   `json:"available"`
+	Unavailable     int64   `json:"unavailable"`
+	Error           int64   `json:"error"`
+	RateLimited     int64   `json:"rate_limited"`
+	ActiveRequests  int64   `json:"active_requests"`
+	TotalRequests   int64   `json:"total_requests"`
+	SuccessRequests int64   `json:"success_requests"`
+	ErrorRequests   int64   `json:"error_requests"`
+	QPS             float64 `json:"qps,omitempty"`
+	TPS             float64 `json:"tps,omitempty"`
+	ErrorRate       float64 `json:"error_rate,omitempty"`
+}
+
+type ownedPoolAccount struct {
+	ID              string   `json:"id,omitempty"`
+	Name            string   `json:"name,omitempty"`
+	Email           string   `json:"email,omitempty"`
+	Status          string   `json:"status,omitempty"`
+	PlanType        string   `json:"plan_type,omitempty"`
+	HealthTier      string   `json:"health_tier,omitempty"`
+	Available       bool     `json:"available"`
+	ActiveRequests  int64    `json:"active_requests"`
+	TotalRequests   int64    `json:"total_requests"`
+	SuccessRequests int64    `json:"success_requests"`
+	ErrorRequests   int64    `json:"error_requests"`
+	UsagePercent5h  *float64 `json:"usage_percent_5h,omitempty"`
+	UsagePercent7d  *float64 `json:"usage_percent_7d,omitempty"`
+	LastUsedAt      string   `json:"last_used_at,omitempty"`
+	Reset5hAt       string   `json:"reset_5h_at,omitempty"`
+	Reset7dAt       string   `json:"reset_7d_at,omitempty"`
+	ProxyURL        string   `json:"proxy_url,omitempty"`
+	LatestError     string   `json:"latest_error,omitempty"`
+}
+
+type ownedPoolAccountLedger struct {
+	GeneratedAt time.Time                     `json:"generated_at"`
+	Source      ohlaoSourceState              `json:"source"`
+	SiteID      uint                          `json:"site_id"`
+	SiteName    string                        `json:"site_name"`
+	Kind        string                        `json:"kind"`
+	Summary     ownedPoolAccountLedgerSummary `json:"summary"`
+	Items       []ownedPoolAccountLedgerItem  `json:"items"`
+}
+
+type ownedPoolAccountLedgerSummary struct {
+	TotalAccounts          int64    `json:"total_accounts"`
+	ActiveAccounts         int64    `json:"active_accounts"`
+	DisabledAccounts       int64    `json:"disabled_accounts"`
+	TotalRequests          int64    `json:"total_requests"`
+	SuccessRequests        int64    `json:"success_requests"`
+	FailureRequests        int64    `json:"failure_requests"`
+	TotalTokens            int64    `json:"total_tokens"`
+	InputTokens            int64    `json:"input_tokens"`
+	OutputTokens           int64    `json:"output_tokens"`
+	ReasoningTokens        int64    `json:"reasoning_tokens"`
+	CachedTokens           int64    `json:"cached_tokens"`
+	ManualCost             float64  `json:"manual_cost"`
+	GatewaySource          string   `json:"gateway_source,omitempty"`
+	GatewayRangeLabel      string   `json:"gateway_range_label,omitempty"`
+	GatewayRequests        int64    `json:"gateway_requests"`
+	GatewayBilledCost      float64  `json:"gateway_billed_cost"`
+	GatewayTotalRequests   int64    `json:"gateway_total_requests"`
+	GatewayTotalBilledCost float64  `json:"gateway_total_billed_cost"`
+	GatewayAccountCount    int64    `json:"gateway_account_count"`
+	GatewayAccountNames    []string `json:"gateway_account_names,omitempty"`
+	GatewayMatchedBaseURL  string   `json:"gateway_matched_base_url,omitempty"`
+	GatewayBillingError    string   `json:"gateway_billing_error,omitempty"`
+}
+
+type ownedPoolAccountLedgerItem struct {
+	ID                      string  `json:"id"`
+	Name                    string  `json:"name"`
+	DisplayName             string  `json:"display_name,omitempty"`
+	AccountKind             string  `json:"account_kind,omitempty"`
+	Provider                string  `json:"provider,omitempty"`
+	PlanType                string  `json:"plan_type,omitempty"`
+	FileName                string  `json:"file_name,omitempty"`
+	Disabled                bool    `json:"disabled"`
+	Deleted                 bool    `json:"deleted"`
+	TotalRequests           int64   `json:"total_requests"`
+	SuccessRequests         int64   `json:"success_requests"`
+	FailureRequests         int64   `json:"failure_requests"`
+	InputTokens             int64   `json:"input_tokens"`
+	OutputTokens            int64   `json:"output_tokens"`
+	ReasoningTokens         int64   `json:"reasoning_tokens"`
+	CachedTokens            int64   `json:"cached_tokens"`
+	TotalTokens             int64   `json:"total_tokens"`
+	ManualCost              float64 `json:"manual_cost"`
+	GatewayBilledCost       float64 `json:"gateway_billed_cost"`
+	GatewayRequests         int64   `json:"gateway_requests"`
+	GatewayBillingAllocated bool    `json:"gateway_billing_allocated,omitempty"`
+	GatewayBillingBasis     string  `json:"gateway_billing_basis,omitempty"`
+	Currency                string  `json:"currency"`
+	Note                    string  `json:"note,omitempty"`
+	FirstUsedAt             string  `json:"first_used_at,omitempty"`
+	LastUsedAt              string  `json:"last_used_at,omitempty"`
+	StatsUpdatedAt          string  `json:"stats_updated_at,omitempty"`
+}
+
+type accountLedgerCostInput struct {
+	AccountID   string  `json:"account_id" binding:"required"`
+	AccountName string  `json:"account_name"`
+	AccountKind string  `json:"account_kind"`
+	ManualCost  float64 `json:"manual_cost"`
+	Currency    string  `json:"currency"`
+	Note        string  `json:"note"`
+}
+
+func collectOwnedSitePoolSnapshot(c *gin.Context, d *Deps) {
+	id, err := parseUintParam(c, "id")
+	if err != nil {
+		fail(c, http.StatusBadRequest, err)
+		return
+	}
+	site, err := d.OwnedSites.FindByID(id)
+	if err != nil {
+		fail(c, http.StatusNotFound, err)
+		return
+	}
+
+	snapshot, collectErr := collectOwnedPool(c.Request.Context(), d, site)
+	now := time.Now()
+	errText := ""
+	if collectErr != nil {
+		errText = collectErr.Error()
+		snapshot = emptyOwnedPoolSnapshot(site, errText)
+	}
+	if err := d.OwnedSites.UpdatePoolCheck(site.ID, now, errText); err != nil {
+		fail(c, http.StatusInternalServerError, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": snapshot})
+}
+
+func collectOwnedSiteAccountLedger(c *gin.Context, d *Deps) {
+	id, err := parseUintParam(c, "id")
+	if err != nil {
+		fail(c, http.StatusBadRequest, err)
+		return
+	}
+	site, err := d.OwnedSites.FindByID(id)
+	if err != nil {
+		fail(c, http.StatusNotFound, err)
+		return
+	}
+	billingRange := ohlaoBillingRangeFromQuery(c)
+	ledger, err := collectOwnedPoolAccountLedger(c.Request.Context(), d, site, billingRange)
+	if err != nil {
+		fail(c, http.StatusBadGateway, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": ledger})
+}
+
+func updateOwnedSiteAccountLedgerCost(c *gin.Context, d *Deps) {
+	id, err := parseUintParam(c, "id")
+	if err != nil {
+		fail(c, http.StatusBadRequest, err)
+		return
+	}
+	site, err := d.OwnedSites.FindByID(id)
+	if err != nil {
+		fail(c, http.StatusNotFound, err)
+		return
+	}
+	var in accountLedgerCostInput
+	if err := c.ShouldBindJSON(&in); err != nil {
+		fail(c, http.StatusBadRequest, err)
+		return
+	}
+	accountID := strings.TrimSpace(in.AccountID)
+	if accountID == "" {
+		fail(c, http.StatusBadRequest, fmt.Errorf("account_id is required"))
+		return
+	}
+	currency := strings.TrimSpace(in.Currency)
+	if currency == "" {
+		currency = "USD"
+	}
+	row := &storage.OwnedPoolAccountCost{
+		SiteID:      site.ID,
+		AccountID:   accountID,
+		AccountName: strings.TrimSpace(in.AccountName),
+		AccountKind: strings.TrimSpace(in.AccountKind),
+		ManualCost:  in.ManualCost,
+		Currency:    currency,
+		Note:        strings.TrimSpace(in.Note),
+	}
+	if err := d.OwnedSites.UpsertAccountCost(row); err != nil {
+		fail(c, http.StatusInternalServerError, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": row})
+}
+
+func collectOwnedPool(ctx context.Context, d *Deps, site *storage.OwnedSite) (*ownedPoolSnapshot, error) {
+	kind := normalizeOwnedSiteKind(site.SiteKind, site.Name, site.URL)
+	if kind != "codex2api" && kind != "cpa" {
+		return nil, fmt.Errorf("site kind %q has no account collector", kind)
+	}
+	if !site.CollectorEnabled {
+		return nil, fmt.Errorf("collector is disabled")
+	}
+	baseURL := strings.TrimSpace(site.CollectorURL)
+	if baseURL == "" {
+		baseURL = defaultCollectorURL(site)
+	}
+	if baseURL == "" {
+		return nil, fmt.Errorf("collector url is empty")
+	}
+	secret := ""
+	if site.CollectorSecretCipher != "" {
+		if d.Cipher == nil {
+			return nil, fmt.Errorf("cipher is not configured")
+		}
+		raw, err := d.Cipher.Decrypt(site.CollectorSecretCipher)
+		if err != nil {
+			return nil, err
+		}
+		secret = raw
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	switch kind {
+	case "codex2api":
+		return collectCodex2APIPool(ctx, site, baseURL, secret)
+	case "cpa":
+		return collectCPAPool(ctx, site, baseURL, secret)
+	default:
+		return nil, fmt.Errorf("unsupported collector kind: %s", kind)
+	}
+}
+
+func collectOwnedPoolAccountLedger(ctx context.Context, d *Deps, site *storage.OwnedSite, billingRange ohlaoBillingRange) (*ownedPoolAccountLedger, error) {
+	kind := normalizeOwnedSiteKind(site.SiteKind, site.Name, site.URL)
+	if kind != "cpa" && kind != "codex2api" {
+		return nil, fmt.Errorf("site kind %q has no account ledger collector", kind)
+	}
+	if !site.CollectorEnabled {
+		return nil, fmt.Errorf("collector is disabled")
+	}
+	baseURL := strings.TrimSpace(site.CollectorURL)
+	if baseURL == "" {
+		baseURL = defaultCollectorURL(site)
+	}
+	secret := ""
+	if site.CollectorSecretCipher != "" {
+		if d.Cipher == nil {
+			return nil, fmt.Errorf("cipher is not configured")
+		}
+		raw, err := d.Cipher.Decrypt(site.CollectorSecretCipher)
+		if err != nil {
+			return nil, err
+		}
+		secret = raw
+	}
+	if baseURL == "" {
+		return nil, fmt.Errorf("collector url is empty")
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+
+	costs, err := d.OwnedSites.ListAccountCosts(site.ID)
+	if err != nil {
+		return nil, err
+	}
+	gatewayBilling, gatewayBillingErr := loadOwnedPoolGatewayBilling(ctx, site, baseURL, billingRange)
+	if kind == "codex2api" {
+		return collectCodex2APIAccountLedger(ctx, site, baseURL, secret, costs, billingRange, gatewayBilling, gatewayBillingErr)
+	}
+	if kind == "cpa" {
+		return collectCPAAccountLedger(ctx, site, baseURL, secret, costs, billingRange, gatewayBilling, gatewayBillingErr)
+	}
+
+	var raw any
+	var collectErr error
+	for _, candidate := range accountLedgerCandidateURLs(baseURL, kind) {
+		collectErr = getCollectorJSON(ctx, candidate, secret, &raw)
+		if collectErr == nil {
+			break
+		}
+	}
+	if collectErr != nil {
+		return billingOnlyAccountLedger(site, kind, billingRange, gatewayBilling, gatewayBillingErr, collectErr), nil
+	}
+
+	accountMaps := extractObjectList(raw)
+	items := make([]ownedPoolAccountLedgerItem, 0, len(accountMaps))
+	for _, item := range accountMaps {
+		ledgerItem := normalizeOwnedPoolAccountLedgerItem(item)
+		if ledgerItem.ID == "" {
+			continue
+		}
+		if cost, ok := costs[ledgerItem.ID]; ok {
+			ledgerItem.ManualCost = cost.ManualCost
+			ledgerItem.Currency = cost.Currency
+			ledgerItem.Note = cost.Note
+			if ledgerItem.Currency == "" {
+				ledgerItem.Currency = "USD"
+			}
+		}
+		items = append(items, ledgerItem)
+	}
+	sort.SliceStable(items, func(i, j int) bool {
+		if items[i].Disabled != items[j].Disabled {
+			return !items[i].Disabled
+		}
+		if items[i].TotalRequests != items[j].TotalRequests {
+			return items[i].TotalRequests > items[j].TotalRequests
+		}
+		return items[i].Name < items[j].Name
+	})
+
+	ledger := &ownedPoolAccountLedger{
+		GeneratedAt: time.Now(),
+		Source:      ohlaoSourceState{Connected: true},
+		SiteID:      site.ID,
+		SiteName:    site.Name,
+		Kind:        kind,
+		Summary:     summarizeAccountLedger(items),
+		Items:       items,
+	}
+	applyGatewayBillingToAccountLedger(ledger, billingRange, gatewayBilling, gatewayBillingErr)
+	return ledger, nil
+}
+
+func applyAccountLedgerCosts(items []ownedPoolAccountLedgerItem, costs map[string]storage.OwnedPoolAccountCost) {
+	for i := range items {
+		if cost, ok := costs[items[i].ID]; ok {
+			items[i].ManualCost = cost.ManualCost
+			items[i].Currency = cost.Currency
+			items[i].Note = cost.Note
+			if items[i].Currency == "" {
+				items[i].Currency = "USD"
+			}
+		}
+	}
+}
+
+func sortAccountLedgerItems(items []ownedPoolAccountLedgerItem) {
+	sort.SliceStable(items, func(i, j int) bool {
+		if items[i].Disabled != items[j].Disabled {
+			return !items[i].Disabled
+		}
+		if items[i].TotalRequests != items[j].TotalRequests {
+			return items[i].TotalRequests > items[j].TotalRequests
+		}
+		return items[i].Name < items[j].Name
+	})
+}
+
+func normalizeOwnedPoolAccountLedgerItem(raw map[string]any) ownedPoolAccountLedgerItem {
+	id := firstString(raw, "id", "account_id", "identity", "email", "name", "file_name")
+	name := firstString(raw, "displayName", "display_name", "name", "email", "account")
+	if name == "" {
+		name = id
+	}
+	currency := firstString(raw, "currency")
+	if currency == "" {
+		currency = "USD"
+	}
+	item := ownedPoolAccountLedgerItem{
+		ID:              id,
+		Name:            name,
+		DisplayName:     firstString(raw, "displayName", "display_name"),
+		AccountKind:     firstString(raw, "auth_type_name", "account_kind", "type"),
+		Provider:        firstString(raw, "provider", "type"),
+		PlanType:        firstString(raw, "plan_type", "plan"),
+		FileName:        firstString(raw, "file_name", "filename", "file"),
+		Disabled:        firstBool(raw, "disabled", "is_disabled"),
+		Deleted:         firstBool(raw, "is_deleted", "deleted"),
+		TotalRequests:   firstInt64(raw, "total_requests", "requests"),
+		SuccessRequests: firstInt64(raw, "success_count", "success_requests"),
+		FailureRequests: firstInt64(raw, "failure_count", "failure_requests", "error_requests"),
+		InputTokens:     firstInt64(raw, "input_tokens"),
+		OutputTokens:    firstInt64(raw, "output_tokens"),
+		ReasoningTokens: firstInt64(raw, "reasoning_tokens"),
+		CachedTokens:    firstInt64(raw, "cached_tokens", "cache_read_tokens"),
+		TotalTokens:     firstInt64(raw, "total_tokens"),
+		Currency:        currency,
+		FirstUsedAt:     firstString(raw, "first_used_at", "firstUsedAt"),
+		LastUsedAt:      firstString(raw, "last_used_at", "lastUsedAt"),
+		StatsUpdatedAt:  firstString(raw, "stats_updated_at", "updated_at"),
+	}
+	if item.TotalTokens == 0 {
+		item.TotalTokens = item.InputTokens + item.OutputTokens + item.ReasoningTokens
+	}
+	if item.AccountKind == "" {
+		item.AccountKind = "oauth"
+	}
+	return item
+}
+
+func summarizeAccountLedger(items []ownedPoolAccountLedgerItem) ownedPoolAccountLedgerSummary {
+	var s ownedPoolAccountLedgerSummary
+	s.TotalAccounts = int64(len(items))
+	for _, item := range items {
+		if item.Disabled || item.Deleted {
+			s.DisabledAccounts++
+		} else {
+			s.ActiveAccounts++
+		}
+		s.TotalRequests += item.TotalRequests
+		s.SuccessRequests += item.SuccessRequests
+		s.FailureRequests += item.FailureRequests
+		s.TotalTokens += item.TotalTokens
+		s.InputTokens += item.InputTokens
+		s.OutputTokens += item.OutputTokens
+		s.ReasoningTokens += item.ReasoningTokens
+		s.CachedTokens += item.CachedTokens
+		s.ManualCost += item.ManualCost
+	}
+	return s
+}
+
+func emptyOwnedPoolSnapshot(site *storage.OwnedSite, errText string) *ownedPoolSnapshot {
+	return &ownedPoolSnapshot{
+		GeneratedAt: time.Now(),
+		Source:      ohlaoSourceState{Connected: false, Error: errText},
+		SiteID:      site.ID,
+		SiteName:    site.Name,
+		Kind:        normalizeOwnedSiteKind(site.SiteKind, site.Name, site.URL),
+		Accounts:    []ownedPoolAccount{},
+	}
+}
+

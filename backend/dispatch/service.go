@@ -1,0 +1,1275 @@
+package dispatch
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"math"
+	"os"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/bejix/upstream-ops/backend/config"
+	"github.com/bejix/upstream-ops/backend/notify"
+	"github.com/bejix/upstream-ops/backend/storage"
+	"github.com/bejix/upstream-ops/backend/sub2api"
+	"github.com/lib/pq"
+	"gorm.io/gorm"
+)
+
+const (
+	advisoryLockKey       int64 = 0x4f484c414f444953
+	autoPausePrefix             = "ohlao-auto:"
+	queueMetricMaxAge           = 2 * time.Minute
+	maxHalfOpenProbes           = 2
+	halfOpenProbeTimeout        = 12 * time.Second
+	halfOpenProbeCooldown       = 10 * time.Minute
+)
+
+// DBProvider supplies the shared Sub2API PostgreSQL pool without coupling the
+// dispatch package to HTTP handlers.
+type DBProvider func(context.Context) (*sql.DB, error)
+
+// AccountProber probes an account on demand using a low-cost model request.
+// Returning (false, "") indicates active probing is unavailable/unconfigured.
+type AccountProber func(ctx context.Context, accountID int64) (ok bool, detail string)
+
+type snapshotBundle struct {
+	Accounts   []accountSnapshot
+	Metrics    map[int64]Metrics
+	GroupNames map[int64]string
+	QueueDepth int64
+	QueueGuard bool
+}
+
+type Service struct {
+	cfg        config.AdaptiveDispatchConfig
+	opsDB      *gorm.DB
+	states     *storage.AdaptiveDispatchStates
+	provider   DBProvider
+	dispatcher *notify.Dispatcher
+	writer     sub2api.Writer
+	prober     AccountProber
+	log        *slog.Logger
+
+	// loadSnapshotFn lets unit tests inject deterministic snapshots without a
+	// live PostgreSQL Sub2API database.
+	loadSnapshotFn func(ctx context.Context, now time.Time) (*snapshotBundle, error)
+
+	queueGuardActive bool
+	queueDepth       int64
+	probeMu          sync.Mutex
+	lastProbeAt      map[int64]time.Time
+}
+
+func NewService(cfg config.AdaptiveDispatchConfig, opsDB *gorm.DB, provider DBProvider, log *slog.Logger, dispatchers ...*notify.Dispatcher) *Service {
+	var dispatcher *notify.Dispatcher
+	if len(dispatchers) > 0 {
+		dispatcher = dispatchers[0]
+	}
+	return &Service{
+		cfg:         cfg.WithDefaults(),
+		opsDB:       opsDB,
+		states:      storage.NewAdaptiveDispatchStates(opsDB),
+		provider:    provider,
+		dispatcher:  dispatcher,
+		log:         log,
+		lastProbeAt: map[int64]time.Time{},
+	}
+}
+
+// SetWriter overrides the Sub2API mutation writer used by automated dispatch.
+func (s *Service) SetWriter(w sub2api.Writer) {
+	if s != nil {
+		s.writer = w
+	}
+}
+
+// SetProber attaches the active model probe helper used to break half_open
+// starvation deadlocks.
+func (s *Service) SetProber(prober AccountProber) {
+	if s != nil {
+		s.prober = prober
+	}
+}
+
+func (s *Service) Config() config.AdaptiveDispatchConfig {
+	if s == nil {
+		return config.AdaptiveDispatchConfig{}.WithDefaults()
+	}
+	return s.cfg
+}
+
+func (s *Service) getWriter() sub2api.Writer {
+	if s != nil && s.writer != nil {
+		return s.writer
+	}
+	outbox := func(ctx context.Context, tx *sql.Tx, accountID int64, payload any) error {
+		return enqueueOutbox(ctx, tx, accountID, payload)
+	}
+	return sub2api.NewWriter(sub2api.WriterConfigFromEnv(s.provider, outbox))
+}
+
+func (s *Service) Run(ctx context.Context) error {
+	if s == nil || !s.cfg.Enabled || (s.provider == nil && s.loadSnapshotFn == nil) {
+		return nil
+	}
+
+	started := time.Now()
+	run := &storage.AdaptiveDispatchRun{
+		ID:           1,
+		LastRunAt:    &started,
+		Mode:         s.cfg.Mode,
+		WriteEnabled: adaptiveWritesEnabled(),
+	}
+
+	var conn *sql.Conn
+	var bundle *snapshotBundle
+	var err error
+	if s.loadSnapshotFn != nil {
+		bundle, err = s.loadSnapshotFn(ctx, started)
+		if err != nil {
+			return s.finishRun(ctx, run, started, err)
+		}
+	} else {
+		db, dbErr := s.provider(ctx)
+		if dbErr != nil {
+			return s.finishRun(ctx, run, started, fmt.Errorf("open sub2api db: %w", dbErr))
+		}
+		conn, err = db.Conn(ctx)
+		if err != nil {
+			return s.finishRun(ctx, run, started, fmt.Errorf("get sub2api db connection: %w", err))
+		}
+		defer conn.Close()
+
+		locked, lockErr := tryAdvisoryLock(ctx, conn)
+		if lockErr != nil {
+			return s.finishRun(ctx, run, started, fmt.Errorf("acquire adaptive dispatch lock: %w", lockErr))
+		}
+		if !locked {
+			return nil
+		}
+		defer func() {
+			_, _ = conn.ExecContext(context.Background(), "select pg_advisory_unlock($1)", advisoryLockKey)
+		}()
+
+		bundle, err = s.loadLiveSnapshot(ctx, conn, started)
+		if err != nil {
+			return s.finishRun(ctx, run, started, err)
+		}
+	}
+
+	now := time.Now()
+	s.queueDepth = bundle.QueueDepth
+	s.queueGuardActive = bundle.QueueGuard
+	accounts := bundle.Accounts
+	run.Accounts = len(accounts)
+
+	if s.cfg.BalanceGuardEnabled {
+		s.applyLowBalanceSignals(ctx, accounts, bundle.Metrics)
+	}
+
+	previous, err := s.states.List(ctx)
+	if err != nil {
+		return s.finishRun(ctx, run, started, fmt.Errorf("load adaptive states: %w", err))
+	}
+	stateByID := make(map[int64]storage.AdaptiveDispatchState, len(previous))
+	for _, row := range previous {
+		stateByID[row.AccountID] = row
+	}
+
+	availableByGroup := availableGroups(accounts, now)
+	decisions := make([]decision, 0, len(accounts))
+	policy := NewPolicy(s.cfg)
+	for _, account := range accounts {
+		row := stateByID[account.ID]
+		initializeState(&row, account)
+		item := evaluateAccount(policy, account, row, bundle.Metrics[account.ID], now)
+		decisions = append(decisions, item)
+	}
+
+	enabledGroups := buildGroupIDSet(s.cfg.EnabledGroupIDs)
+	if s.cfg.HalfOpenProbeEnabled && s.prober != nil && s.cfg.Mode != "observe" && adaptiveWritesEnabled() {
+		s.probeHalfOpenAccounts(ctx, decisions, enabledGroups, now)
+	}
+
+	sort.SliceStable(decisions, func(i, j int) bool {
+		if decisions[i].evaluation.State == StateOpen && decisions[j].evaluation.State != StateOpen {
+			return true
+		}
+		if decisions[j].evaluation.State == StateOpen && decisions[i].evaluation.State != StateOpen {
+			return false
+		}
+		if decisions[i].metrics.SourceErrorRate1m != decisions[j].metrics.SourceErrorRate1m {
+			return decisions[i].metrics.SourceErrorRate1m > decisions[j].metrics.SourceErrorRate1m
+		}
+		return decisions[i].account.ID < decisions[j].account.ID
+	})
+
+	stateRows := make([]storage.AdaptiveDispatchState, 0, len(decisions))
+	activeIDs := make([]int64, 0, len(decisions))
+	for _, item := range decisions {
+		activeIDs = append(activeIDs, item.account.ID)
+		run.Decisions++
+		row := item.row
+		item.evaluation = confirmEvaluation(s.cfg, &row, item.evaluation, now)
+		if item.evaluation.State != State(row.State) {
+			transitioned := now
+			row.LastTransitionAt = &transitioned
+			row.State = string(item.evaluation.State)
+		}
+		row.RecommendedState = string(item.evaluation.State)
+		copyMetrics(&row, item.metrics)
+		row.LastReason = item.evaluation.Reason
+		row.ActualPriority = item.account.Priority
+		row.ActualAvailable = accountAvailable(item.account, now)
+
+		if err := s.apply(ctx, item.account, &row, item.evaluation, item.metrics, availableByGroup, enabledGroups, bundle.GroupNames, now); err != nil {
+			row.LastAction = "error"
+			row.LastReason = err.Error()
+			run.Blocked++
+			if s.log != nil {
+				s.log.Warn("adaptive dispatch action failed", "account_id", item.account.ID, "err", err)
+			}
+		} else if row.ActionApplied {
+			run.Applied++
+		} else if row.LastAction == "blocked" {
+			run.Blocked++
+		}
+		if row.PlannedChanged {
+			run.PlannedChanges++
+		}
+		stateRows = append(stateRows, row)
+	}
+
+	if err := s.states.SaveMany(ctx, stateRows); err != nil {
+		return s.finishRun(ctx, run, started, fmt.Errorf("save adaptive states: %w", err))
+	}
+	if _, pruneErr := s.states.PruneInactiveStates(ctx, activeIDs); pruneErr != nil && s.log != nil {
+		s.log.Warn("prune inactive adaptive states", "err", pruneErr)
+	}
+	s.dispatchKeyErrorRateAlerts(ctx, decisions, now)
+
+	run.LastSuccessAt = &now
+	run.LastResult = fmt.Sprintf("accounts=%d decisions=%d applied=%d blocked=%d planned_changes=%d", run.Accounts, run.Decisions, run.Applied, run.Blocked, run.PlannedChanges)
+	return s.finishRun(ctx, run, started, nil)
+}
+
+func (s *Service) loadLiveSnapshot(ctx context.Context, conn *sql.Conn, now time.Time) (*snapshotBundle, error) {
+	accounts, err := loadAccounts(ctx, conn)
+	if err != nil {
+		return nil, fmt.Errorf("load accounts: %w", err)
+	}
+	groupNames, err := loadGroupNames(ctx, conn)
+	if err != nil {
+		if s.log != nil {
+			s.log.Warn("load adaptive group names", "err", err)
+		}
+		groupNames = map[int64]string{}
+	}
+	var queueDepth int64
+	var queueGuard bool
+	if s.cfg.QueueGuardEnabled {
+		depth, sampledAt, ok, queueErr := loadLatestQueueDepth(ctx, conn)
+		if queueErr != nil {
+			if s.log != nil {
+				s.log.Warn("load adaptive queue depth", "err", queueErr)
+			}
+		} else if ok && !sampledAt.Before(now.Add(-queueMetricMaxAge)) {
+			queueDepth = depth
+			queueGuard = depth >= s.cfg.QueueDepthThreshold
+		}
+	}
+	costRates, err := loadChannelBalanceCostRates(ctx, s.opsDB, now)
+	if err != nil {
+		if s.log != nil {
+			s.log.Warn("load adaptive channel-balance cost ledger", "err", err)
+		}
+		costRates = map[int64]float64{}
+	}
+	shortWindowSec := shortMetricWindowSeconds(s.cfg.Cron)
+	metrics, err := loadMetrics(ctx, conn, accounts, s.cfg, costRates, shortWindowSec)
+	if err != nil {
+		return nil, fmt.Errorf("load account metrics: %w", err)
+	}
+	return &snapshotBundle{
+		Accounts:   accounts,
+		Metrics:    metrics,
+		GroupNames: groupNames,
+		QueueDepth: queueDepth,
+		QueueGuard: queueGuard,
+	}, nil
+}
+
+func (s *Service) canProbeAccount(accountID int64, now time.Time) bool {
+	s.probeMu.Lock()
+	defer s.probeMu.Unlock()
+	if s.lastProbeAt == nil {
+		return true
+	}
+	last, ok := s.lastProbeAt[accountID]
+	return !ok || now.Sub(last) >= halfOpenProbeCooldown
+}
+
+func (s *Service) recordAccountProbe(accountID int64, now time.Time) {
+	s.probeMu.Lock()
+	defer s.probeMu.Unlock()
+	if s.lastProbeAt == nil {
+		s.lastProbeAt = map[int64]time.Time{}
+	}
+	s.lastProbeAt[accountID] = now
+}
+
+func isModelNotSupportedError(detail string) bool {
+	lower := strings.ToLower(detail)
+	return strings.Contains(lower, "404") ||
+		strings.Contains(lower, "model_not_found") ||
+		strings.Contains(lower, "not supported") ||
+		strings.Contains(lower, "not available")
+}
+
+func (s *Service) probeHalfOpenAccounts(ctx context.Context, decisions []decision, enabledGroups map[int64]struct{}, now time.Time) {
+	probed := 0
+	for i := range decisions {
+		if probed >= maxHalfOpenProbes {
+			break
+		}
+		item := &decisions[i]
+		if item.evaluation.State != StateHalfOpen || item.metrics.Successes1m > 0 {
+			continue
+		}
+		if item.account.Status != "active" || !item.account.Schedulable {
+			continue
+		}
+		if len(enabledGroups) > 0 && !hasAnyGroup(item.account.GroupIDs, enabledGroups) {
+			continue
+		}
+		if !s.canProbeAccount(item.account.ID, now) {
+			continue
+		}
+		probed++
+		s.recordAccountProbe(item.account.ID, now)
+		probeCtx, cancel := context.WithTimeout(ctx, halfOpenProbeTimeout)
+		ok, detail := s.prober(probeCtx, item.account.ID)
+		cancel()
+		if ok {
+			if item.metrics.Successes1m < s.cfg.ProbeSuccesses1m {
+				item.metrics.Successes1m = s.cfg.ProbeSuccesses1m
+			}
+			item.row.ProbeSuccesses++
+			item.evaluation = Evaluation{
+				State:  StateObserve,
+				Reason: "half_open 主动探活成功；进入观察期恢复",
+			}
+			continue
+		}
+		if strings.TrimSpace(detail) != "" {
+			if isModelNotSupportedError(detail) {
+				if s.log != nil {
+					s.log.Warn("adaptive dispatch probe skipped model mismatch", "account_id", item.account.ID, "detail", detail)
+				}
+				continue
+			}
+			item.metrics.HardErrors1m++
+			item.metrics.ConsecutiveHard++
+			transitioned := now
+			item.row.LastTransitionAt = &transitioned
+			item.evaluation = Evaluation{
+				State:  StateOpen,
+				Reason: "half_open 主动探活失败：" + detail,
+			}
+		}
+	}
+}
+
+func (s *Service) applyLowBalanceSignals(ctx context.Context, accounts []accountSnapshot, metrics map[int64]Metrics) {
+	if s == nil || s.opsDB == nil || len(accounts) == 0 || metrics == nil {
+		return
+	}
+	var channels []storage.Channel
+	if err := s.opsDB.WithContext(ctx).
+		Where("monitor_enabled = ? AND balance_threshold > 0 AND last_balance IS NOT NULL AND last_balance <= balance_threshold", true).
+		Find(&channels).Error; err != nil {
+		if s.log != nil {
+			s.log.Warn("load low-balance channels for adaptive guard", "err", err)
+		}
+		return
+	}
+	if len(channels) == 0 {
+		return
+	}
+	byID := make(map[int64]storage.Channel, len(channels))
+	byLowerName := make(map[string]storage.Channel, len(channels))
+	for _, ch := range channels {
+		byID[int64(ch.ID)] = ch
+		if name := strings.ToLower(strings.TrimSpace(ch.Name)); name != "" {
+			byLowerName[name] = ch
+		}
+	}
+	for _, account := range accounts {
+		var matched *storage.Channel
+		if account.ChannelID > 0 {
+			if ch, ok := byID[account.ChannelID]; ok {
+				matched = &ch
+			}
+		}
+		if matched == nil && account.Name != "" {
+			lowerAcc := strings.ToLower(strings.TrimSpace(account.Name))
+			for name, ch := range byLowerName {
+				if lowerAcc == name || strings.HasPrefix(lowerAcc, name+"-") {
+					copyCh := ch
+					matched = &copyCh
+					break
+				}
+			}
+		}
+		if matched == nil || matched.LastBalance == nil {
+			continue
+		}
+		m := metrics[account.ID]
+		m.LowBalance = true
+		m.LowBalanceReason = fmt.Sprintf("上游渠道 %s 余额 %.2f ≤ 阈值 %.2f，提前平滑降权", matched.Name, *matched.LastBalance, matched.BalanceThreshold)
+		metrics[account.ID] = m
+	}
+}
+
+func (s *Service) dispatchKeyErrorRateAlerts(ctx context.Context, decisions []decision, now time.Time) {
+	if s == nil || s.dispatcher == nil {
+		return
+	}
+	policy := s.dispatcher.Policy()
+	if policy.SchedulerKeyErrorRateThreshold <= 0 || policy.SchedulerKeyErrorMinRequests1m <= 0 {
+		return
+	}
+	for _, item := range decisions {
+		if !accountAvailable(item.account, now) || item.metrics.Attempts1m < policy.SchedulerKeyErrorMinRequests1m || item.metrics.SourceErrorRate1m < policy.SchedulerKeyErrorRateThreshold {
+			continue
+		}
+		if err := s.dispatcher.Dispatch(ctx, notify.Message{
+			Event:       storage.EventSchedulerKeyErrorRateHigh,
+			CooldownKey: uint(item.account.ID),
+			Subject:     fmt.Sprintf("调度 Key 错误率过高: %s", item.account.Name),
+			Body: fmt.Sprintf(
+				"账号: %s (#%d)\n平台: %s\n短窗请求: %d\n成功: %d\n上游错误率: %.1f%%\n硬错误: %d，软错误: %d，限流: %d\nTTFT P90: %dms",
+				item.account.Name,
+				item.account.ID,
+				item.account.Platform,
+				item.metrics.Attempts1m,
+				item.metrics.Successes1m,
+				item.metrics.SourceErrorRate1m*100,
+				item.metrics.HardErrors1m,
+				item.metrics.SoftErrors1m,
+				item.metrics.RateLimitErrors1m,
+				item.metrics.ShortTTFTP90Ms,
+			),
+		}); err != nil && s.log != nil {
+			s.log.Warn("send scheduler key error-rate alert", "account_id", item.account.ID, "err", err)
+		}
+	}
+}
+
+type decision struct {
+	account    accountSnapshot
+	row        storage.AdaptiveDispatchState
+	metrics    Metrics
+	evaluation Evaluation
+}
+
+func evaluateAccount(policy Policy, account accountSnapshot, row storage.AdaptiveDispatchState, metrics Metrics, now time.Time) decision {
+	result := policy.Evaluate(State(row.State), valueTime(row.LastTransitionAt), metrics, now)
+	return decision{account: account, row: row, metrics: metrics, evaluation: result}
+}
+
+// confirmEvaluation prevents a transient sample from changing normal dispatch
+// state. Hard-open protection remains immediate; all other state changes must
+// persist for ConfirmationSeconds before the normal policy can act on them.
+func confirmEvaluation(cfg config.AdaptiveDispatchConfig, row *storage.AdaptiveDispatchState, next Evaluation, now time.Time) Evaluation {
+	if row == nil {
+		return next
+	}
+	current := normalizeState(State(row.State))
+	if next.State == current {
+		row.CandidateState = ""
+		row.CandidateSince = nil
+		return next
+	}
+	if next.State == StateOpen || cfg.ConfirmationSeconds <= 0 {
+		row.CandidateState = ""
+		row.CandidateSince = nil
+		return next
+	}
+	if row.CandidateState != string(next.State) || row.CandidateSince == nil {
+		candidateAt := now
+		row.CandidateState = string(next.State)
+		row.CandidateSince = &candidateAt
+		return Evaluation{State: current, Reason: fmt.Sprintf("candidate %s; confirming for %ds", next.State, cfg.ConfirmationSeconds)}
+	}
+	if now.Before(row.CandidateSince.Add(time.Duration(cfg.ConfirmationSeconds) * time.Second)) {
+		remaining := int(row.CandidateSince.Add(time.Duration(cfg.ConfirmationSeconds) * time.Second).Sub(now).Round(time.Second).Seconds())
+		return Evaluation{State: current, Reason: fmt.Sprintf("candidate %s; %ds remaining", next.State, maxInt(remaining, 0))}
+	}
+	row.CandidateState = ""
+	row.CandidateSince = nil
+	return next
+}
+
+func initializeState(row *storage.AdaptiveDispatchState, account accountSnapshot) {
+	if row.AccountID == 0 {
+		row.AccountID = account.ID
+		row.State = string(StateHealthy)
+		row.RecommendedState = string(StateHealthy)
+	}
+	row.AccountName = account.Name
+	row.Platform = account.Platform
+	if !row.HasBaselinePriority {
+		row.BaselinePriority = account.Priority
+		row.HasBaselinePriority = true
+	}
+	if row.PriorityApplied && account.Priority != row.AutoPriority {
+		// An operator or another OPS job changed the value. Treat the new value
+		// as the baseline instead of restoring over an external decision.
+		row.BaselinePriority = account.Priority
+		row.AutoPriority = 0
+		row.PriorityApplied = false
+	}
+	if !row.PriorityApplied {
+		row.BaselinePriority = account.Priority
+	}
+	if strings.HasPrefix(strings.TrimSpace(account.TempReason), autoPausePrefix) {
+		row.PauseApplied = true
+	}
+}
+
+func copyMetrics(row *storage.AdaptiveDispatchState, metrics Metrics) {
+	row.Attempts1m = metrics.Attempts1m
+	row.Successes1m = metrics.Successes1m
+	row.HardErrors1m = metrics.HardErrors1m
+	row.SoftErrors1m = metrics.SoftErrors1m
+	row.RateLimitErrors1m = metrics.RateLimitErrors1m
+	row.ModelErrors1m = metrics.ModelErrors1m
+	row.SourceErrorRate1m = metrics.SourceErrorRate1m
+	row.Attempts15m = metrics.Attempts15m
+	row.Successes15m = metrics.Successes15m
+	row.SourceErrors15m = metrics.SourceErrors15m
+	row.SourceErrorRate15m = metrics.SourceErrorRate15m
+	row.ShortTTFTP90Ms = metrics.ShortTTFTP90Ms
+	row.LongTTFTP90Ms = metrics.LongTTFTP90Ms
+	row.ConsecutiveFailures = metrics.ConsecutiveFailures
+	row.ShortSlow = metrics.ShortSlow
+	row.LongSlow = metrics.LongSlow
+}
+
+func (s *Service) apply(
+	ctx context.Context,
+	account accountSnapshot,
+	row *storage.AdaptiveDispatchState,
+	evaluation Evaluation,
+	metrics Metrics,
+	availableByGroup map[int64]int,
+	enabledGroups map[int64]struct{},
+	groupNames map[int64]string,
+	now time.Time,
+) error {
+	row.LastAction = "observe"
+	row.ActionApplied = false
+
+	plan := s.planAction(account, *row, evaluation, metrics, availableByGroup, now)
+	recordPlannedState(row, account, plan, now)
+
+	if s.cfg.Mode == "observe" || !adaptiveWritesEnabled() {
+		return nil
+	}
+	if len(enabledGroups) > 0 && !hasAnyGroup(account.GroupIDs, enabledGroups) {
+		row.LastAction = "gray_skip"
+		return nil
+	}
+
+	targetPriority := plan.targetPriority
+	if plan.blocked {
+		row.LastAction = "blocked"
+		row.LastReason = plan.blockedReason
+		if plan.priorityChanged && plan.pauseBlocked {
+			return s.applyAccountUpdate(ctx, account, row, targetPriority, true, false, false, plan.reason, groupNames, now)
+		}
+		return nil
+	}
+	if !plan.priorityChanged && !plan.pauseCandidate && !plan.recoveryCandidate {
+		return nil
+	}
+	err := s.applyAccountUpdate(ctx, account, row, targetPriority, plan.priorityChanged, plan.pauseCandidate, plan.recoveryCandidate, plan.reason, groupNames, now)
+	if err == nil && row.PauseApplied && plan.pauseCandidate {
+		decrementAvailableGroups(account, availableByGroup)
+	}
+	return err
+}
+
+type actionPlan struct {
+	targetPriority    int64
+	priorityChanged   bool
+	pauseCandidate    bool
+	recoveryCandidate bool
+	holdingPause      bool
+	pauseBlocked      bool
+	blocked           bool
+	blockedReason     string
+	proposedAvailable bool
+	reason            string
+}
+
+func (s *Service) planAction(account accountSnapshot, row storage.AdaptiveDispatchState, evaluation Evaluation, metrics Metrics, availableByGroup map[int64]int, now time.Time) actionPlan {
+	policy := NewPolicy(s.cfg)
+	targetPriority := policy.PriorityForState(row.BaselinePriority, evaluation.State)
+	reason := evaluation.Reason
+	if evaluation.State == StateHealthy {
+		if objectivePriority, objectiveReason := policy.PriorityForObjective(row.BaselinePriority, evaluation.State, metrics); objectiveReason != "" {
+			targetPriority = objectivePriority
+			reason = objectiveReason
+		}
+	}
+	plan := actionPlan{
+		targetPriority:    targetPriority,
+		priorityChanged:   s.cfg.AutoPriority && account.Priority != targetPriority,
+		proposedAvailable: accountAvailable(account, now),
+		reason:            reason,
+	}
+	effectiveMode := s.cfg.Mode
+	if effectiveMode == "observe" {
+		effectiveMode = "full"
+	}
+	pauseApplied := row.PauseApplied
+	pauseOwned := strings.HasPrefix(strings.TrimSpace(account.TempReason), autoPausePrefix)
+	if effectiveMode == "full" {
+		plan.pauseCandidate = evaluation.State == StateOpen && s.cfg.AutoPause && !pauseApplied && (account.TempUntil == nil || !account.TempUntil.After(now))
+	}
+	shouldRecoverPause := evaluation.State != StateOpen || s.cfg.Mode != "full" || !s.cfg.AutoPause
+	plan.recoveryCandidate = shouldRecoverPause && s.cfg.AutoRecover && pauseApplied && pauseOwned
+	if account.Status != "active" || !account.Schedulable {
+		if plan.priorityChanged || plan.pauseCandidate || plan.recoveryCandidate {
+			plan.blocked = true
+			plan.blockedReason = "account is not active or is manually unschedulable"
+		}
+		return plan
+	}
+	if plan.pauseCandidate {
+		if reason := PauseProtectionReasonWithMinimum(account.GroupIDs, availableByGroup, s.cfg.MinAvailablePerGroup); reason != "" {
+			plan.pauseBlocked = true
+			plan.blocked = true
+			plan.blockedReason = "pause blocked: " + reason
+			return plan
+		}
+		if s.queueGuardActive {
+			plan.pauseBlocked = true
+			plan.blocked = true
+			plan.blockedReason = fmt.Sprintf("pause blocked: queue guard active (%d >= %d)", s.queueDepth, s.cfg.QueueDepthThreshold)
+			return plan
+		}
+		plan.proposedAvailable = false
+	}
+	if plan.recoveryCandidate {
+		plan.proposedAvailable = true
+		plan.holdingPause = false
+	}
+	return plan
+}
+
+func recordPlannedState(row *storage.AdaptiveDispatchState, account accountSnapshot, plan actionPlan, now time.Time) {
+	row.ActualPriority = account.Priority
+	row.ActualAvailable = accountAvailable(account, now)
+	row.PlannedPriority = account.Priority
+	if plan.priorityChanged {
+		row.PlannedPriority = plan.targetPriority
+	}
+	row.PlannedAvailable = plan.proposedAvailable
+	row.PlannedAction = plannedActionLabel(plan)
+	row.PlannedReason = plan.reason
+	if plan.blocked && plan.blockedReason != "" {
+		row.PlannedReason = strings.TrimSpace(plan.reason + "; " + plan.blockedReason)
+	}
+	row.PlannedBlocked = plan.blocked
+	row.PlannedChanged = plan.priorityChanged || plan.pauseCandidate || plan.recoveryCandidate || row.ActualAvailable != plan.proposedAvailable
+}
+
+func plannedActionLabel(plan actionPlan) string {
+	if plan.blocked {
+		return "blocked"
+	}
+	switch {
+	case plan.priorityChanged && plan.recoveryCandidate:
+		return "priority_recover"
+	case plan.priorityChanged && plan.pauseCandidate:
+		return "priority_pause"
+	case plan.priorityChanged && plan.holdingPause:
+		return "priority_hold"
+	case plan.priorityChanged:
+		return "priority"
+	case plan.pauseCandidate:
+		return "pause"
+	case plan.recoveryCandidate:
+		return "recover"
+	case plan.holdingPause:
+		return "hold_pause"
+	default:
+		return "none"
+	}
+}
+
+func accountAvailable(account accountSnapshot, now time.Time) bool {
+	return account.Status == "active" && account.Schedulable && (account.TempUntil == nil || !account.TempUntil.After(now))
+}
+
+func decrementAvailableGroups(account accountSnapshot, availableByGroup map[int64]int) {
+	for _, groupID := range account.GroupIDs {
+		if availableByGroup[groupID] > 0 {
+			availableByGroup[groupID]--
+		}
+	}
+}
+
+func (s *Service) applyAccountUpdate(
+	ctx context.Context,
+	account accountSnapshot,
+	row *storage.AdaptiveDispatchState,
+	targetPriority int64,
+	priorityChanged bool,
+	pauseCandidate bool,
+	recoveryCandidate bool,
+	reason string,
+	groupNames map[int64]string,
+	now time.Time,
+) error {
+	writer := s.getWriter()
+	prevPriority := account.Priority
+	priorityApplied := false
+	pauseApplied := false
+	pauseRecovered := false
+
+	if priorityChanged {
+		if _, err := writer.SetAccountPriority(ctx, account.ID, targetPriority, reason); err != nil {
+			return err
+		}
+		priorityApplied = true
+	}
+
+	if pauseCandidate {
+		expires := now.Add(time.Duration(s.cfg.CooldownSeconds) * time.Second)
+		pauseReason := autoPausePrefix + " state=" + row.RecommendedState
+		if err := writer.SetAccountTempPause(ctx, account.ID, expires, pauseReason); err != nil {
+			return err
+		}
+		pauseApplied = true
+	} else if recoveryCandidate {
+		cleared, err := writer.ClearAccountAutoPause(ctx, account.ID, autoPausePrefix)
+		if err != nil {
+			return err
+		}
+		pauseRecovered = cleared
+	}
+
+	if !priorityApplied && !pauseApplied && !pauseRecovered {
+		return nil
+	}
+
+	if priorityApplied {
+		row.AutoPriority = targetPriority
+		row.PriorityApplied = targetPriority != row.BaselinePriority
+	}
+	if pauseApplied {
+		row.PauseApplied = true
+	}
+	if pauseRecovered {
+		row.PauseApplied = false
+	}
+	row.ActionApplied = true
+	row.LastActionAt = &now
+	switch {
+	case priorityApplied && pauseApplied:
+		row.LastAction = "priority_pause"
+	case priorityApplied && pauseRecovered:
+		row.LastAction = "priority_recover"
+	case priorityApplied:
+		row.LastAction = "priority"
+	case pauseApplied:
+		row.LastAction = "pause"
+	default:
+		row.LastAction = "recover"
+	}
+
+	evTarget := prevPriority
+	if priorityApplied {
+		evTarget = targetPriority
+	}
+	if err := s.states.RecordEvent(ctx, &storage.AdaptiveDispatchEvent{
+		AccountID:        account.ID,
+		AccountName:      account.Name,
+		GroupNames:       formatAccountGroupNames(account.GroupIDs, groupNames),
+		Action:           row.LastAction,
+		PreviousPriority: prevPriority,
+		TargetPriority:   evTarget,
+		Reason:           reason,
+		Mode:             s.cfg.Mode,
+		CreatedAt:        now,
+	}); err != nil && s.log != nil {
+		s.log.Warn("record adaptive dispatch event", "account_id", account.ID, "err", err)
+	}
+	return nil
+}
+
+func (s *Service) finishRun(ctx context.Context, run *storage.AdaptiveDispatchRun, started time.Time, runErr error) error {
+	now := time.Now()
+	run.DurationMs = now.Sub(started).Milliseconds()
+	run.UpdatedAt = now
+	if runErr != nil {
+		run.LastErrorAt = &now
+		run.LastError = runErr.Error()
+		if s.log != nil {
+			s.log.Warn("adaptive dispatch run failed", "err", runErr)
+		}
+	}
+	saveCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if err := s.states.SaveRun(saveCtx, run); err != nil && runErr == nil {
+		return fmt.Errorf("save adaptive dispatch heartbeat: %w", err)
+	}
+	return runErr
+}
+
+func tryAdvisoryLock(ctx context.Context, conn *sql.Conn) (bool, error) {
+	var locked bool
+	if err := conn.QueryRowContext(ctx, "select pg_try_advisory_lock($1)", advisoryLockKey).Scan(&locked); err != nil {
+		return false, err
+	}
+	return locked, nil
+}
+
+func adaptiveWritesEnabled() bool {
+	return !strings.EqualFold(strings.TrimSpace(os.Getenv("SUB2API_SCHEDULER_WRITE_DISABLED")), "true")
+}
+
+type accountSnapshot struct {
+	ID          int64
+	Name        string
+	Platform    string
+	Status      string
+	Schedulable bool
+	Priority    int64
+	ChannelID   int64
+	GroupIDs    []int64
+	TempUntil   *time.Time
+	TempReason  string
+}
+
+func loadAccounts(ctx context.Context, conn *sql.Conn) ([]accountSnapshot, error) {
+	rows, err := conn.QueryContext(ctx, `
+		select a.id, coalesce(a.name, ''), coalesce(a.platform, ''), coalesce(a.status, ''),
+		       coalesce(a.schedulable, false), coalesce(a.priority, 0),
+		       case
+		         when coalesce(a.extra->'ohlao_upstream_binding'->>'channel_id', '') ~ '^[0-9]+$'
+		         then (a.extra->'ohlao_upstream_binding'->>'channel_id')::bigint
+		         else 0
+		       end,
+		       a.temp_unschedulable_until, coalesce(a.temp_unschedulable_reason, ''),
+		       coalesce(array_agg(ag.group_id order by ag.group_id) filter (where ag.group_id is not null), '{}')
+		from accounts a
+		left join account_groups ag on ag.account_id = a.id
+		where a.deleted_at is null
+		group by a.id
+		order by a.id
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	accounts := []accountSnapshot{}
+	for rows.Next() {
+		var account accountSnapshot
+		var groups pq.Int64Array
+		if err := rows.Scan(&account.ID, &account.Name, &account.Platform, &account.Status, &account.Schedulable, &account.Priority, &account.ChannelID, &account.TempUntil, &account.TempReason, &groups); err != nil {
+			return nil, err
+		}
+		account.GroupIDs = append([]int64(nil), groups...)
+		accounts = append(accounts, account)
+	}
+	return accounts, rows.Err()
+}
+
+func loadGroupNames(ctx context.Context, conn *sql.Conn) (map[int64]string, error) {
+	rows, err := conn.QueryContext(ctx, `select id, coalesce(name, '') from groups where deleted_at is null`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int64]string{}
+	for rows.Next() {
+		var id int64
+		var name string
+		if err := rows.Scan(&id, &name); err != nil {
+			return nil, err
+		}
+		out[id] = name
+	}
+	return out, rows.Err()
+}
+
+func loadLatestQueueDepth(ctx context.Context, conn *sql.Conn) (int64, time.Time, bool, error) {
+	var sampledAt sql.NullTime
+	var queueDepth sql.NullInt64
+	err := conn.QueryRowContext(ctx, `
+		select created_at, concurrency_queue_depth::bigint
+		from ops_system_metrics
+		order by created_at desc
+		limit 1
+	`).Scan(&sampledAt, &queueDepth)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, time.Time{}, false, nil
+	}
+	if err != nil {
+		return 0, time.Time{}, false, err
+	}
+	if !sampledAt.Valid || !queueDepth.Valid || queueDepth.Int64 < 0 {
+		return 0, time.Time{}, false, nil
+	}
+	return queueDepth.Int64, sampledAt.Time, true, nil
+}
+
+type usageMetric struct {
+	Successes1m    int64
+	Successes15m   int64
+	Successes1h    int64
+	CostRows1h     int64
+	Revenue1h      sql.NullFloat64
+	UpstreamCost1h sql.NullFloat64
+	P901m          sql.NullInt64
+	P9015m         sql.NullInt64
+	LastSuccess    sql.NullTime
+}
+
+type errorMetric struct {
+	AccountID int64
+	CreatedAt time.Time
+	Class     ErrorClass
+}
+
+func loadMetrics(ctx context.Context, conn *sql.Conn, accounts []accountSnapshot, cfg config.AdaptiveDispatchConfig, costRates map[int64]float64, shortWindowSec int) (map[int64]Metrics, error) {
+	ids := make([]int64, 0, len(accounts))
+	for _, account := range accounts {
+		ids = append(ids, account.ID)
+	}
+	result := make(map[int64]Metrics, len(accounts))
+	if len(ids) == 0 {
+		return result, nil
+	}
+	usage, err := loadUsageMetrics(ctx, conn, ids, shortWindowSec)
+	if err != nil {
+		return nil, err
+	}
+	errorLookbackSec := maxInt(900, shortWindowSec)
+	errorsByAccount, err := loadErrorMetrics(ctx, conn, ids, errorLookbackSec)
+	if err != nil {
+		return nil, err
+	}
+	cutoffShort := time.Now().Add(-time.Duration(shortWindowSec) * time.Second)
+	for _, account := range accounts {
+		u := usage[account.ID]
+		m := Metrics{
+			Successes1m:     u.Successes1m,
+			Successes15m:    u.Successes15m,
+			Attempts1m:      u.Successes1m,
+			Attempts15m:     u.Successes15m,
+			ProfitSamples1h: u.Successes1h,
+		}
+		if costRate, ok := costRates[account.ID]; ok && u.Revenue1h.Valid && u.Successes1h > 0 && u.Revenue1h.Float64 > 0 {
+			m.ProfitKnown = true
+			m.ProfitMargin1h = 1 - costRate
+			m.ProfitPerRequest1h = u.Revenue1h.Float64 * m.ProfitMargin1h / float64(u.Successes1h)
+		}
+		if u.P901m.Valid {
+			m.ShortTTFTP90Ms = u.P901m.Int64
+			m.ShortSlow = u.Successes1m >= cfg.ShortSlowMinRequests1m && u.P901m.Int64 >= cfg.ShortSlowTTFTP90Ms
+		}
+		if u.P9015m.Valid {
+			m.LongTTFTP90Ms = u.P9015m.Int64
+			m.LongSlow = u.Successes15m >= cfg.LongSlowMinRequests15m && u.P9015m.Int64 >= cfg.LongSlowTTFTP90Ms
+		}
+		lastSuccess := time.Time{}
+		if u.LastSuccess.Valid {
+			lastSuccess = u.LastSuccess.Time
+		}
+		for _, item := range errorsByAccount[account.ID] {
+			if item.Class == ErrorModelOnly {
+				if item.CreatedAt.After(cutoffShort) {
+					m.ModelErrors1m++
+				}
+				continue
+			}
+			if item.Class == ErrorIgnored {
+				continue
+			}
+			withinShort := item.CreatedAt.After(cutoffShort)
+			switch item.Class {
+			case ErrorSourceHard:
+				m.Attempts15m++
+				m.SourceErrors15m++
+				if item.CreatedAt.After(lastSuccess) {
+					m.ConsecutiveFailures++
+					m.ConsecutiveHard++
+				}
+				if withinShort {
+					m.HardErrors1m++
+				}
+			case ErrorSourceSoft:
+				m.Attempts15m++
+				m.SourceErrors15m++
+				if item.CreatedAt.After(lastSuccess) {
+					m.ConsecutiveFailures++
+				}
+				if withinShort {
+					m.SoftErrors1m++
+				}
+			case ErrorRateLimit:
+				m.Attempts15m++
+				m.RateLimitErrors15m++
+				if withinShort {
+					m.RateLimitErrors1m++
+				}
+			}
+		}
+		m.SourceErrorRate1m = sourceErrorRate(m.Successes1m, m.HardErrors1m, m.SoftErrors1m, m.RateLimitErrors1m)
+		m.SourceErrorRate15m = sourceErrorRate(m.Successes15m, m.SourceErrors15m, 0, m.RateLimitErrors15m)
+		m.Attempts1m += m.HardErrors1m + m.SoftErrors1m + m.RateLimitErrors1m
+		result[account.ID] = m
+	}
+	return result, nil
+}
+
+func loadChannelBalanceCostRates(ctx context.Context, opsDB *gorm.DB, at time.Time) (map[int64]float64, error) {
+	rates := map[int64]float64{}
+	if opsDB == nil {
+		return rates, nil
+	}
+	loc := time.FixedZone("Asia/Shanghai", 8*60*60)
+	date := at.In(loc).Format("2006-01-02")
+	freshAfter := at.Add(-20 * time.Minute)
+	var rows []storage.OHLaoAdaptiveAccountCostDaily
+	if err := opsDB.WithContext(ctx).
+		Where("cost_date = ? AND coverage_complete = ? AND customer_billed > 0 AND synced_at >= ?", date, true, freshAfter).
+		Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		rate := row.ChannelBalanceCost / row.CustomerBilled
+		if row.AccountID <= 0 || math.IsNaN(rate) || math.IsInf(rate, 0) || rate < 0 {
+			continue
+		}
+		rates[row.AccountID] = rate
+	}
+	return rates, nil
+}
+
+func loadUsageMetrics(ctx context.Context, conn *sql.Conn, ids []int64, shortWindowSec int) (map[int64]usageMetric, error) {
+	rows, err := conn.QueryContext(ctx, `
+		select account_id,
+		       count(*) filter (where created_at > now() - make_interval(secs => $2)),
+		       count(*) filter (where created_at > now() - interval '15 minutes'),
+		       count(*),
+		       count(*) filter (where account_stats_cost is not null),
+		       sum(actual_cost)::double precision,
+		       (sum(account_stats_cost * account_rate_multiplier) filter (where account_stats_cost is not null))::double precision,
+		       percentile_disc(0.9) within group (order by first_token_ms)
+		         filter (where created_at > now() - make_interval(secs => $2) and first_token_ms is not null),
+		       percentile_disc(0.9) within group (order by first_token_ms)
+		         filter (where first_token_ms is not null),
+		       max(created_at)
+		from usage_logs
+		where account_id = any($1) and created_at > now() - interval '1 hour'
+		group by account_id
+	`, pq.Array(ids), shortWindowSec)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	result := map[int64]usageMetric{}
+	for rows.Next() {
+		var id int64
+		var metric usageMetric
+		if err := rows.Scan(&id, &metric.Successes1m, &metric.Successes15m, &metric.Successes1h, &metric.CostRows1h, &metric.Revenue1h, &metric.UpstreamCost1h, &metric.P901m, &metric.P9015m, &metric.LastSuccess); err != nil {
+			return nil, err
+		}
+		result[id] = metric
+	}
+	return result, rows.Err()
+}
+
+func loadErrorMetrics(ctx context.Context, conn *sql.Conn, ids []int64, lookbackSec int) (map[int64][]errorMetric, error) {
+	rows, err := conn.QueryContext(ctx, `
+		select account_id, created_at, status_code, upstream_status_code,
+		       coalesce(error_owner, ''), coalesce(error_source, ''), coalesce(error_type, ''),
+		       coalesce(provider_error_code, ''), coalesce(network_error_type, ''),
+		       left(coalesce(error_message, upstream_error_message, upstream_error_detail, error_body, ''), 1000)
+		from ops_error_logs
+		where account_id = any($1) and created_at > now() - make_interval(secs => $2)
+		order by account_id, created_at asc
+	`, pq.Array(ids), lookbackSec)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	result := map[int64][]errorMetric{}
+	for rows.Next() {
+		var id int64
+		var created time.Time
+		var status, upstream sql.NullInt64
+		var sample ErrorSample
+		if err := rows.Scan(&id, &created, &status, &upstream, &sample.ErrorOwner, &sample.ErrorSource, &sample.ErrorType, &sample.ProviderErrorCode, &sample.NetworkErrorType, &sample.Message); err != nil {
+			return nil, err
+		}
+		if status.Valid {
+			sample.StatusCode = int(status.Int64)
+		}
+		if upstream.Valid {
+			sample.UpstreamStatusCode = int(upstream.Int64)
+		}
+		result[id] = append(result[id], errorMetric{AccountID: id, CreatedAt: created, Class: ClassifyError(sample)})
+	}
+	return result, rows.Err()
+}
+
+// shortMetricWindowSeconds aligns the short metrics window with twice the
+// scheduler period (clamped to [60, 600]) so faults are never missed between runs.
+func shortMetricWindowSeconds(cronExpr string) int {
+	intervalSec := cronIntervalSeconds(cronExpr)
+	win := intervalSec * 2
+	if win < 60 {
+		return 60
+	}
+	if win > 600 {
+		return 600
+	}
+	return win
+}
+
+func cronIntervalSeconds(expr string) int {
+	fields := strings.Fields(strings.TrimSpace(expr))
+	if len(fields) != 6 {
+		return 30
+	}
+	secField, minField, hourField := fields[0], fields[1], fields[2]
+	if strings.HasPrefix(secField, "*/") {
+		if n, err := strconv.Atoi(strings.TrimPrefix(secField, "*/")); err == nil && n > 0 {
+			return n
+		}
+	}
+	if strings.HasPrefix(minField, "*/") {
+		if m, err := strconv.Atoi(strings.TrimPrefix(minField, "*/")); err == nil && m > 0 {
+			return m * 60
+		}
+	}
+	if strings.HasPrefix(hourField, "*/") {
+		if h, err := strconv.Atoi(strings.TrimPrefix(hourField, "*/")); err == nil && h > 0 {
+			return h * 3600
+		}
+	}
+	return 30
+}
+
+func sourceErrorRate(successes, hard, soft, rateLimit int64) float64 {
+	denominator := successes + hard + soft + rateLimit
+	if denominator <= 0 {
+		return 0
+	}
+	return float64(hard+soft) / float64(denominator)
+}
+
+func availableGroups(accounts []accountSnapshot, now time.Time) map[int64]int {
+	result := map[int64]int{}
+	for _, account := range accounts {
+		if !accountAvailable(account, now) {
+			continue
+		}
+		for _, groupID := range account.GroupIDs {
+			result[groupID]++
+		}
+	}
+	return result
+}
+
+func buildGroupIDSet(ids []int64) map[int64]struct{} {
+	if len(ids) == 0 {
+		return nil
+	}
+	set := make(map[int64]struct{}, len(ids))
+	for _, id := range ids {
+		if id > 0 {
+			set[id] = struct{}{}
+		}
+	}
+	if len(set) == 0 {
+		return nil
+	}
+	return set
+}
+
+func hasAnyGroup(groupIDs []int64, target map[int64]struct{}) bool {
+	if len(target) == 0 {
+		return true
+	}
+	for _, id := range groupIDs {
+		if _, ok := target[id]; ok {
+			return true
+		}
+	}
+	return false
+}
+
+func formatAccountGroupNames(groupIDs []int64, names map[int64]string) string {
+	if len(groupIDs) == 0 {
+		return ""
+	}
+	parts := make([]string, 0, len(groupIDs))
+	for _, id := range groupIDs {
+		if label := strings.TrimSpace(names[id]); label != "" {
+			parts = append(parts, label)
+		} else {
+			parts = append(parts, fmt.Sprintf("#%d", id))
+		}
+	}
+	return strings.Join(parts, ", ")
+}
+
+func enqueueOutbox(ctx context.Context, exec interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+}, accountID int64, payload any) error {
+	var raw any
+	if payload != nil {
+		encoded, err := json.Marshal(payload)
+		if err != nil {
+			return err
+		}
+		raw = encoded
+	}
+	_, err := exec.ExecContext(ctx, `
+		insert into scheduler_outbox (event_type, account_id, payload)
+		values ('account_changed', $1, $2)
+	`, accountID, raw)
+	return err
+}
+
+func valueTime(t *time.Time) time.Time {
+	if t == nil {
+		return time.Time{}
+	}
+	return *t
+}
+
+func maxInt(a, b int) int {
+	if a > b {
+		return a
+	}
+	return b
+}

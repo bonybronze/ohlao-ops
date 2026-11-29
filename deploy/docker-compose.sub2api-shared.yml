@@ -1,0 +1,78 @@
+name: ohlao-ops
+
+# 与现有 Sub2API（同机 PostgreSQL + Redis）共享网络的编排模板
+# 用法：docker compose -f deploy/docker-compose.sub2api-shared.yml up -d
+services:
+  app:
+    build:
+      context: ..
+      args:
+        VITE_BASE_PATH: ${VITE_BASE_PATH:-/}
+    image: ${OPS_IMAGE:-ohlao-ops:latest}
+    container_name: ohlao-ops
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "32m"
+        max-file: "3"
+    cpu_shares: 256
+    mem_limit: 1024m
+    mem_reservation: 192m
+    memswap_limit: 2048m
+    pids_limit: 512
+    command: ["-config", "/app/data/config.yaml"]
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      APP_TITLE: ${APP_TITLE:-OHLao Ops}
+      SERVER_PORT: 8418
+      DATABASE_DRIVER: postgres
+      DATABASE_HOST: ${OPS_DATABASE_HOST:-postgres}
+      DATABASE_PORT: ${OPS_DATABASE_PORT:-5432}
+      DATABASE_USER: ${OPS_DATABASE_USER:-sub2api}
+      DATABASE_PASSWORD: ${OPS_DATABASE_PASSWORD:?OPS_DATABASE_PASSWORD is required}
+      DATABASE_NAME: ${OPS_DATABASE_NAME:-ohlao_ops}
+      DATABASE_SSLMODE: ${OPS_DATABASE_SSLMODE:-disable}
+      DATABASE_MAX_OPEN_CONNS: ${OPS_DATABASE_MAX_OPEN_CONNS:-20}
+      DATABASE_MAX_IDLE_CONNS: ${OPS_DATABASE_MAX_IDLE_CONNS:-5}
+      SERVER_MODE: ${SERVER_MODE:-release}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      APP_SECRET: ${APP_SECRET:?APP_SECRET is required}
+      AUTH_ENABLED: ${AUTH_ENABLED:-true}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD is required}
+      AUTH_TOKEN_SECRET: ${AUTH_TOKEN_SECRET:-}
+      OPS_GITHUB_TOKEN: ${OPS_GITHUB_TOKEN:-}
+      OPS_AFFILIATE_TOKEN: ${OPS_AFFILIATE_TOKEN:-}
+      SUB2API_DATABASE_DSN: ${SUB2API_DATABASE_DSN:-}
+      SUB2API_WRITE_MODE: ${SUB2API_WRITE_MODE:-}
+      SUB2API_ADMIN_URL: ${SUB2API_ADMIN_URL:-}
+      SUB2API_ADMIN_API_KEY: ${SUB2API_ADMIN_API_KEY:-}
+      SUB2API_SCHEDULER_WRITE_DISABLED: ${SUB2API_SCHEDULER_WRITE_DISABLED:-false}
+      SUB2API_REDIS_ADDR: ${SUB2API_REDIS_ADDR:-redis:6379}
+      SUB2API_REDIS_PASSWORD: ${SUB2API_REDIS_PASSWORD:-}
+      SUB2API_REDIS_DB: ${SUB2API_REDIS_DB:-0}
+      OPS_REDIS_HOT_STATE_ENABLED: ${OPS_REDIS_HOT_STATE_ENABLED:-false}
+      OPS_REDIS_HOT_STATE_TTL_SECONDS: ${OPS_REDIS_HOT_STATE_TTL_SECONDS:-90}
+      OPS_REDIS_HOT_STATE_KEY_PREFIX: ${OPS_REDIS_HOT_STATE_KEY_PREFIX:-ops:runtime_hot_state}
+      OPS_REDIS_HOT_STATE_COLLECTOR_ENABLED: ${OPS_REDIS_HOT_STATE_COLLECTOR_ENABLED:-true}
+      OPS_REDIS_HOT_STATE_COLLECTOR_INTERVAL_SECONDS: ${OPS_REDIS_HOT_STATE_COLLECTOR_INTERVAL_SECONDS:-10}
+      OPS_REDIS_HOT_STATE_STALE_SECONDS: ${OPS_REDIS_HOT_STATE_STALE_SECONDS:-30}
+      OPS_REDIS_HOT_STATE_WINDOWS: ${OPS_REDIS_HOT_STATE_WINDOWS:-1m,5m,15m}
+    ports:
+      - "${OPS_BIND_ADDR:-127.0.0.1}:${OPS_PORT:-8418}:8418"
+    volumes:
+      - ./data:/app/data
+    networks:
+      - sub2api
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O- http://localhost:8418/healthz >/dev/null"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+networks:
+  sub2api:
+    external: true
+    name: ${SUB2API_DOCKER_NETWORK:-sub2api_sub2api-network}

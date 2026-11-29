@@ -1,0 +1,20 @@
+# Nginx 子路径反代示例（将 https://your-domain.example/ops/ 转发至本地 8418）
+# 构建镜像时需传：--build-arg VITE_BASE_PATH=/ops/
+
+location = /ops {
+    return 301 /ops/;
+}
+
+location ^~ /ops/ {
+    proxy_pass http://127.0.0.1:8418/;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+
+    # 支持 SSE 实时采集与同步流
+    proxy_buffering off;
+    proxy_cache off;
+    proxy_read_timeout 300s;
+}

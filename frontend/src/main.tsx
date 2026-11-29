@@ -1,0 +1,99 @@
+import { lazy, StrictMode, Suspense, type ComponentType } from 'react'
+import { createRoot } from 'react-dom/client'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import '@fontsource-variable/geist'
+import '@fontsource-variable/geist-mono'
+import { ThemeProvider } from '@/components/theme-provider'
+import { AuthProvider } from '@/lib/auth-context'
+import { RefreshProvider } from '@/lib/refresh-context'
+import { OpsWorkspaceProvider } from '@/lib/ops-workspace-context'
+import { AddChannelProvider } from '@/lib/add-channel-context'
+import { AddOwnedSiteProvider } from '@/lib/add-owned-site-context'
+import { AuthGate } from '@/components/auth/auth-gate'
+import { AppShell } from '@/components/app-shell'
+import { Toaster } from '@/components/ui/sonner'
+import '@/app/globals.css'
+
+const DashboardPage = lazy(() => import('@/app/page'))
+const CaptchaPage = lazy(() => import('@/app/captcha-page'))
+const NotificationsPage = lazy(() => import('@/app/notifications-page'))
+const RatesPage = lazy(() => import('@/app/rates-page'))
+const ChannelsPage = lazy(() => import('@/app/channels-page'))
+const AnalysisPage = lazy(() => import('@/app/analysis-page'))
+const LedgerHistoryPage = lazy(() => import('@/app/ledger-history-page'))
+const AccountPoolsPage = lazy(() => import('@/app/account-pools-page'))
+const ProxyPoolsPage = lazy(() => import('@/app/proxy-pools-page'))
+const RuntimePage = lazy(() => import('@/app/runtime-page'))
+const SchedulerPage = lazy(() => import('@/app/scheduler-page'))
+const SettingsPage = lazy(() => import('@/app/settings-page'))
+const RechargeLedgerPage = lazy(() => import('@/app/recharge-ledger-page'))
+const SubscriptionLedgerPage = lazy(() => import('@/app/subscription-ledger-page'))
+
+const routerBase = import.meta.env.BASE_URL.replace(/\/$/, '') || undefined
+
+function PageLoading() {
+  return (
+    <div className="ops-panel px-4 py-8 text-center text-sm text-muted-foreground">
+      加载页面中...
+    </div>
+  )
+}
+
+function lazyPage(Component: ComponentType) {
+  return (
+    <Suspense fallback={<PageLoading />}>
+      <Component />
+    </Suspense>
+  )
+}
+
+function OperationsRedirect() {
+  const location = useLocation()
+  const tab = new URLSearchParams(location.search).get('tab')
+  return <Navigate to={tab === 'channels' ? '/channels' : '/rates'} replace />
+}
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>
+      <AuthProvider>
+        <AuthGate>
+          <RefreshProvider>
+            <OpsWorkspaceProvider>
+              <BrowserRouter basename={routerBase}>
+                <AddOwnedSiteProvider>
+                  <AddChannelProvider>
+                    <Routes>
+                      <Route element={<AppShell />}>
+                        <Route index element={lazyPage(DashboardPage)} />
+                        <Route path="runtime" element={lazyPage(RuntimePage)} />
+                        <Route path="scheduler" element={lazyPage(SchedulerPage)} />
+                        <Route path="rates" element={lazyPage(RatesPage)} />
+                        <Route path="channels" element={lazyPage(ChannelsPage)} />
+                        <Route path="operations" element={<OperationsRedirect />} />
+                        <Route path="pools" element={lazyPage(AccountPoolsPage)} />
+                        <Route path="status" element={lazyPage(AccountPoolsPage)} />
+                        <Route path="proxy-pools" element={lazyPage(ProxyPoolsPage)} />
+                        <Route path="analysis" element={lazyPage(AnalysisPage)} />
+                        <Route path="ledger" element={lazyPage(LedgerHistoryPage)} />
+                        <Route path="ledger/today" element={lazyPage(AnalysisPage)} />
+                        <Route path="ledger/usage" element={<Navigate to="/ledger" replace />} />
+                        <Route path="ledger/subscriptions" element={lazyPage(SubscriptionLedgerPage)} />
+                        <Route path="ledger/recharges" element={lazyPage(RechargeLedgerPage)} />
+                        <Route path="ledger/reconcile" element={<Navigate to="/ledger" replace />} />
+                        <Route path="captcha" element={lazyPage(CaptchaPage)} />
+                        <Route path="notifications" element={lazyPage(NotificationsPage)} />
+                        <Route path="settings" element={lazyPage(SettingsPage)} />
+                      </Route>
+                    </Routes>
+                  </AddChannelProvider>
+                </AddOwnedSiteProvider>
+              </BrowserRouter>
+            </OpsWorkspaceProvider>
+          </RefreshProvider>
+          <Toaster richColors closeButton position="top-right" />
+        </AuthGate>
+      </AuthProvider>
+    </ThemeProvider>
+  </StrictMode>,
+)

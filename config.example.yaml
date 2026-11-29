@@ -1,0 +1,51 @@
+# OHLao Ops 配置文件示例（所有敏感项也可全部通过环境变量传入，无需明文写入此文件）
+app:
+  title: "OHLao Ops"
+  notificationPrefix: "[上游监控] "
+  repoURL: "https://github.com/margetrp-hub/ohlao-ops"
+  latestReleaseURL: "https://api.github.com/repos/margetrp-hub/ohlao-ops/releases/latest"
+
+server:
+  port: 8418
+  mode: release
+  baseURL: "http://localhost:8418"
+
+database:
+  driver: postgres # 支持 postgres（生产推荐）或 sqlite（轻量单文件试用）
+  host: postgres
+  port: 5432
+  user: ops
+  name: ohlao_ops
+  sslMode: disable
+  maxOpenConns: 20
+  maxIdleConns: 5
+
+auth:
+  enabled: true
+  username: admin
+  sessionTTLHours: 168
+
+scheduler:
+  balanceCron: "37 */15 * * * *"
+  rateCron: "13 */30 * * * *"
+  dailyAccountingCron: "0 1 0 * * *"
+  dailyReconcileCron: "0 1 3 * * *"
+  concurrency: 4
+  cpuGuard:
+    enabled: true
+    intervalSeconds: 60
+    cpuThreshold: 85
+    loadThreshold: 3.2
+    cooldownSeconds: 300
+    retentionDays: 7
+
+notifications:
+  batchRateChanges: true
+  minChangePct: 0
+  balanceLowEnabled: true
+  balanceLowCooldownMinutes: 60
+  sendMaxAttempts: 3
+
+log:
+  level: info
+  format: text

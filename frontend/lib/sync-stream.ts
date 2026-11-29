@@ -1,0 +1,147 @@
+/**
+ * SSE 流读取：用 fetch 而非 EventSource，以便附带 Authorization Bearer 头。
+ */
+
+import { getToken, notifyUnauthorized } from "@/lib/api"
+
+const APP_BASE = import.meta.env.BASE_URL.replace(/\/$/, "")
+
+export type ProgressStage =
+  | "captcha"
+  | "session"
+  | "login"
+  | "balance"
+  | "cost"
+  | "subscription"
+  | "rates"
+  | "health"
+  | "done"
+  | "error"
+
+export interface ProgressEvent {
+  stage: ProgressStage
+  message: string
+  ok?: boolean
+  data?: unknown
+  time: string
+  channel_id?: number
+  channel_name?: string
+  index?: number
+  total?: number
+}
+
+export interface SyncOptions {
+  onEvent: (ev: ProgressEvent) => void
+  signal?: AbortSignal
+  body?: unknown
+}
+
+/**
+ * streamSSE 通用 SSE 读取器：POST 指定 path，逐条消费 data 帧。
+ * 401 → 触发全局登出回调；其他非 2xx 抛错。
+ */
+async function streamSSE(
+  path: string,
+  options: SyncOptions,
+): Promise<void> {
+  const { onEvent, signal } = options
+  const token = getToken()
+  const url = path.startsWith("http")
+    ? path
+    : path.startsWith("/api")
+      ? `${APP_BASE}${path}`
+      : path
+  const res = await fetch(url, {
+    method: "POST",
+    headers: {
+      Accept: "text/event-stream",
+      ...(options.body !== undefined ? { "Content-Type": "application/json" } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+    signal,
+  })
+
+  if (res.status === 401) {
+    notifyUnauthorized()
+    throw new Error("未登录或会话已过期")
+  }
+  if (!res.ok) {
+    const body = await res.text().catch(() => "")
+    throw new Error(`${path} 请求失败 (${res.status}): ${body || res.statusText}`)
+  }
+  if (!res.body) {
+    throw new Error("浏览器不支持流式响应")
+  }
+
+  const reader = res.body.getReader()
+  const decoder = new TextDecoder("utf-8")
+  let buf = ""
+
+  try {
+    while (true) {
+      const { value, done } = await reader.read()
+      if (done) {
+        if (buf.trim()) flushBlock(buf, onEvent)
+        return
+      }
+      buf += decoder.decode(value, { stream: true })
+      let idx
+      // eslint-disable-next-line no-cond-assign
+      while ((idx = buf.indexOf("\n\n")) >= 0) {
+        const block = buf.slice(0, idx)
+        buf = buf.slice(idx + 2)
+        flushBlock(block, onEvent)
+      }
+    }
+  } finally {
+    reader.releaseLock()
+  }
+}
+
+function flushBlock(block: string, onEvent: (ev: ProgressEvent) => void) {
+  const lines = block.split("\n")
+  const dataLines: string[] = []
+  for (const line of lines) {
+    if (line.startsWith("data:")) {
+      dataLines.push(line.slice(5).trimStart())
+    }
+  }
+  if (dataLines.length === 0) return
+  const payload = dataLines.join("\n")
+  try {
+    const ev = JSON.parse(payload) as ProgressEvent
+    onEvent(ev)
+  } catch {
+    // 忽略不合法的帧
+  }
+}
+
+/** 触发 /api/channels/:id/sync（余额 + 倍率）。 */
+export function syncChannelStream(channelID: number, options: SyncOptions) {
+  return streamSSE(`/api/channels/${channelID}/sync`, options)
+}
+
+/** 触发 /api/channels/sync-all（余额 + 消费，逐渠道串行）。 */
+export function syncAllChannelsStream(options: SyncOptions) {
+  return streamSSE("/api/channels/sync-all", options)
+}
+
+export function retryDailyAccountingStream(date: string, options: SyncOptions) {
+  return streamSSE("/api/ohlao/daily-accounting/retry", { ...options, body: { business_date: date } })
+}
+
+/** 按 Sub2API 分组逐个测试当前 active 调度账号。 */
+export function checkSchedulerGroupAccountsStream(groupID: number, options: SyncOptions) {
+  return streamSSE(`/api/ohlao/scheduler/groups/${groupID}/check-accounts`, options)
+}
+
+/** 触发 /api/channels/:id/test-login（仅登录验证，session 落库以便后续 sync 复用）。 */
+export function testLoginStream(channelID: number, options: SyncOptions) {
+  return streamSSE(`/api/channels/${channelID}/test-login`, options)
+}
+
+/** 触发 /api/channels/test-login（使用未保存表单做登录 dry-run，不落库）。 */
+export function testUnsavedLoginStream(options: SyncOptions) {
+  return streamSSE("/api/channels/test-login", options)
+}

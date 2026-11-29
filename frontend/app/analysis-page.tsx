@@ -1,0 +1,541 @@
+"use client"
+
+import { useEffect, useMemo, useRef, useState } from "react"
+import { Link } from "react-router-dom"
+import { toast } from "sonner"
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts"
+import { ChartNoAxesCombined, Download, ReceiptText, RefreshCw } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { InstanceDataNotice } from "@/components/monitor/instance-data-notice"
+import { Sub2APIRequiredNotice } from "@/components/monitor/sub2api-required-notice"
+import { apiDownload, apiFetch } from "@/lib/api"
+import { useChannels, useOHLaoRateMonitor, useOwnedSites, useSystemCapabilities } from "@/lib/queries"
+import { useTriggerRefresh } from "@/lib/refresh-context"
+import { useOpsWorkspace } from "@/lib/ops-workspace-context"
+import { syncChannelStream } from "@/lib/sync-stream"
+import { channelTypeLabel, money, relativeTime } from "@/lib/format"
+import { cn } from "@/lib/utils"
+import type {
+  ChannelType,
+  OHLaoBusinessAnalysisItem,
+  OHLaoDailyAccountingSnapshot,
+} from "@/lib/api-types"
+import {
+  buildManagedSites,
+  isBillingForSelectedRange,
+  isOwnedAccountPoolSite,
+  todayDateString,
+} from "@/features/operations/shared"
+import { TodayOperationsDashboard } from "@/features/ledger/today-dashboard"
+
+type AnalysisRangeKey = "today" | "7d" | "month" | "last_month" | "custom"
+
+function shanghaiDate(offsetDays = 0) {
+  const d = new Date()
+  d.setDate(d.getDate() + offsetDays)
+  return d.toLocaleDateString("en-CA", { timeZone: "Asia/Shanghai" })
+}
+
+function shanghaiMonth() {
+  return shanghaiDate(0).slice(0, 7)
+}
+
+function buildClosureQuery(range: Exclude<AnalysisRangeKey, "today">, customStart: string, customEnd: string) {
+  const params = new URLSearchParams({ include_details: "false" })
+  if (range === "7d") {
+    params.set("range", "custom")
+    params.set("start", shanghaiDate(-7))
+    params.set("end", shanghaiDate(-1))
+  } else if (range === "month") {
+    params.set("range", "month")
+    params.set("month", shanghaiMonth())
+  } else if (range === "last_month") {
+    params.set("range", "last_month")
+  } else {
+    params.set("range", "custom")
+    params.set("start", customStart)
+    params.set("end", customEnd)
+  }
+  return params.toString()
+}
+
+function percentText(value?: number) {
+  if (value == null || !Number.isFinite(value)) return "—"
+  return `${(value * 100).toFixed(1)}%`
+}
+
+interface TrendPoint {
+  date: string
+  revenue: number
+  cost: number
+  profit: number
+}
+
+function AnalysisTrendTooltip({
+  active,
+  payload,
+  label,
+}: {
+  active?: boolean
+  payload?: Array<{ dataKey?: string; value: number }>
+  label?: string
+}) {
+  if (!active || !payload?.length) return null
+  const revenue = payload.find((p) => p.dataKey === "revenue")?.value
+  const cost = payload.find((p) => p.dataKey === "cost")?.value
+  const profit = payload.find((p) => p.dataKey === "profit")?.value
+  return (
+    <div className="rounded-[var(--ui-radius)] border border-border bg-popover px-3 py-2 text-xs shadow-md">
+      <p className="mb-1 font-medium text-muted-foreground">{label}</p>
+      {revenue != null ? <p className="font-mono text-brand">客户收入：{money(revenue, { precise: true })}</p> : null}
+      {cost != null ? <p className="font-mono text-warning">总成本：{money(cost, { precise: true })}</p> : null}
+      {profit != null ? (
+        <p className={cn("font-mono font-semibold", profit < 0 ? "text-danger" : "text-success")}>
+          经营利润：{money(profit, { precise: true })}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
+export default function AnalysisPage() {
+  const { isMainInstance, selectedInstanceID, selectInstance } = useOpsWorkspace()
+  const capabilities = useSystemCapabilities()
+  const channels = useChannels()
+  const ownedSites = useOwnedSites()
+  const refresh = useTriggerRefresh()
+
+  const [analysisRange, setAnalysisRange] = useState<AnalysisRangeKey>("today")
+  const [customStart, setCustomStart] = useState(() => shanghaiDate(-14))
+  const [customEnd, setCustomEnd] = useState(() => shanghaiDate(-1))
+  const [historySnapshot, setHistorySnapshot] = useState<OHLaoDailyAccountingSnapshot | null>(null)
+  const [historyLoading, setHistoryLoading] = useState(false)
+  const [historyError, setHistoryError] = useState<string | null>(null)
+  const [manualRefreshing, setManualRefreshing] = useState(false)
+  const [collectingChannelID, setCollectingChannelID] = useState<number | null>(null)
+  const refreshFeedbackTimer = useRef<number | null>(null)
+
+  const allChannels = channels.data ?? []
+  const siteList = ownedSites.data ?? []
+  const accountPoolSites = useMemo(() => siteList.filter(isOwnedAccountPoolSite), [siteList])
+  const managedSites = useMemo(() => buildManagedSites(siteList, allChannels), [siteList, allChannels])
+  const selectedSite = managedSites.find((site) => site.id === selectedInstanceID) ?? managedSites[0]
+  const siteScopedChannels = selectedSite?.channels ?? []
+  const siteScopedChannelIDs = useMemo(() => siteScopedChannels.map((channel) => channel.id), [siteScopedChannels])
+  const sub2Connected = capabilities.data ? capabilities.data.sub2api_connected : true
+
+  const rateMonitorChannelIDs =
+    analysisRange === "today" && isMainInstance && sub2Connected
+      ? selectedSite?.id === "main"
+        ? []
+        : siteScopedChannelIDs.length > 0
+          ? siteScopedChannelIDs
+          : null
+      : null
+
+  const today = todayDateString()
+  const rateMonitor = useOHLaoRateMonitor(rateMonitorChannelIDs, "today", today, today, "business")
+  const isRateMonitorCurrent = rateMonitor.data
+    ? isBillingForSelectedRange(rateMonitor.data.billing, "today", today, today)
+    : false
+  const currentRateMonitor = isRateMonitorCurrent ? rateMonitor.data : null
+  const rateMonitorLoading = rateMonitor.loading || Boolean(rateMonitor.data && !isRateMonitorCurrent && !rateMonitor.error)
+  const topRefreshLoading =
+    analysisRange === "today"
+      ? manualRefreshing || channels.loading || ownedSites.loading || rateMonitorLoading || rateMonitor.refreshing
+      : manualRefreshing || historyLoading
+  const billing = currentRateMonitor?.has_snapshot ? currentRateMonitor.billing : undefined
+
+  const historyQuery = useMemo(
+    () => (analysisRange === "today" ? null : buildClosureQuery(analysisRange, customStart, customEnd)),
+    [analysisRange, customEnd, customStart],
+  )
+
+  async function loadHistory(query: string) {
+    setHistoryLoading(true)
+    setHistoryError(null)
+    try {
+      const data = await apiFetch<OHLaoDailyAccountingSnapshot>(`/ohlao/daily-accounting-closures?${query}`)
+      setHistorySnapshot(data)
+    } catch (error) {
+      setHistoryError(error instanceof Error ? error.message : "读取历史经营数据失败")
+    } finally {
+      setHistoryLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    if (!isMainInstance || !sub2Connected || !historyQuery) return
+    void loadHistory(historyQuery)
+  }, [historyQuery, isMainInstance, sub2Connected])
+
+  useEffect(() => {
+    if (ownedSites.loading || channels.loading) return
+    if (!managedSites.some((site) => site.id === selectedInstanceID)) selectInstance("main")
+  }, [channels.loading, managedSites, ownedSites.loading, selectInstance, selectedInstanceID])
+
+  useEffect(() => {
+    return () => {
+      if (refreshFeedbackTimer.current) window.clearTimeout(refreshFeedbackTimer.current)
+    }
+  }, [])
+
+  const trendPoints = useMemo<TrendPoint[]>(() => {
+    const items = historySnapshot?.items ?? []
+    return items
+      .slice()
+      .sort((a, b) => a.business_date.localeCompare(b.business_date))
+      .map((item) => ({
+        date: item.business_date.slice(5),
+        revenue: Number(item.customer_revenue.toFixed(2)),
+        cost: Number((item.channel_cost + item.external_cost).toFixed(2)),
+        profit: Number(item.operating_profit.toFixed(2)),
+      }))
+  }, [historySnapshot?.items])
+
+  if (!isMainInstance) {
+    return (
+      <div className="space-y-3">
+        <InstanceDataNotice
+          title="当前副站尚未接入独立经营分析"
+          detail={`当前选择的实例（${selectedInstanceID}）不会回退展示 Sub2API 主站的经营分析。接入副站账本后，这里会显示副站自己的经营利润看板。`}
+        />
+      </div>
+    )
+  }
+
+  if (capabilities.data && !capabilities.data.sub2api_connected) {
+    return <Sub2APIRequiredNotice feature="经营毛利分析" />
+  }
+
+  async function refreshAll() {
+    if (manualRefreshing) return
+    if (refreshFeedbackTimer.current) {
+      window.clearTimeout(refreshFeedbackTimer.current)
+      refreshFeedbackTimer.current = null
+    }
+    setManualRefreshing(true)
+    try {
+      if (analysisRange === "today") {
+        await rateMonitor.forceRefetchNow()
+        refresh()
+      } else if (historyQuery) {
+        await loadHistory(historyQuery)
+      }
+      const refreshedAt = new Date().toLocaleTimeString("zh-CN", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: false,
+        timeZone: "Asia/Shanghai",
+      })
+      toast.success(`经营分析已刷新 · ${refreshedAt}`)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "经营分析刷新失败")
+    } finally {
+      setManualRefreshing(false)
+    }
+  }
+
+  async function recollectChannel(item: OHLaoBusinessAnalysisItem) {
+    if (item.channel_id <= 0 || collectingChannelID != null) return
+    setCollectingChannelID(item.channel_id)
+    let failure = ""
+    try {
+      await syncChannelStream(item.channel_id, {
+        onEvent: (event) => {
+          if (event.stage === "error" || event.ok === false) failure = event.message || "采集失败"
+        },
+      })
+      if (failure) throw new Error(failure)
+      channels.refetch()
+      await rateMonitor.forceRefetchNow()
+      toast.success(`${item.channel_name} 采集完成`)
+    } catch (error) {
+      toast.error(`${item.channel_name} 采集失败：${error instanceof Error ? error.message : "未知错误"}`)
+    } finally {
+      setCollectingChannelID(null)
+    }
+  }
+
+  async function exportHistoryExcel() {
+    if (!historyQuery || (historySnapshot?.items.length ?? 0) === 0) return
+    try {
+      const blob = await apiDownload(`/ohlao/daily-accounting-closures.xlsx?${historyQuery}`)
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement("a")
+      anchor.href = url
+      anchor.download = `OHLao经营分析-${historySnapshot?.range_label ?? analysisRange}-${shanghaiDate()}.xlsx`
+      anchor.click()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "导出 Excel 失败")
+    }
+  }
+
+  const summary = historySnapshot?.summary
+  const channelSummary = historySnapshot?.channel_summary ?? []
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+            <ChartNoAxesCombined className="size-4 text-brand" />
+            <span>渠道经营分析</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1 rounded-[var(--ui-radius)] border border-border/70 bg-muted/25 p-0.5">
+            {(
+              [
+                ["today", "今日实时"],
+                ["7d", "近7天"],
+                ["month", "本月"],
+                ["last_month", "上月"],
+                ["custom", "自定义"],
+              ] as Array<[AnalysisRangeKey, string]>
+            ).map(([value, label]) => (
+              <Button
+                key={value}
+                type="button"
+                size="sm"
+                variant={analysisRange === value ? "default" : "ghost"}
+                className="h-7 rounded-[calc(var(--ui-radius)-2px)] px-2.5 text-xs"
+                onClick={() => setAnalysisRange(value)}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+          {analysisRange === "custom" ? (
+            <div className="flex items-center gap-1.5">
+              <input
+                type="date"
+                aria-label="分析开始日期"
+                value={customStart}
+                max={customEnd}
+                onChange={(e) => setCustomStart(e.target.value)}
+                className="h-8 rounded-[var(--ui-radius)] border border-input bg-background px-2 text-xs"
+              />
+              <span className="text-xs text-muted-foreground">至</span>
+              <input
+                type="date"
+                aria-label="分析结束日期"
+                value={customEnd}
+                min={customStart}
+                max={shanghaiDate(-1)}
+                onChange={(e) => setCustomEnd(e.target.value)}
+                className="h-8 rounded-[var(--ui-radius)] border border-input bg-background px-2 text-xs"
+              />
+            </div>
+          ) : null}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {analysisRange !== "today" ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-9 gap-1.5"
+              onClick={() => void exportHistoryExcel()}
+              disabled={!historySnapshot || historySnapshot.items.length === 0 || historyLoading}
+            >
+              <Download className="size-3.5" />
+              导出 Excel
+            </Button>
+          ) : null}
+          <Button asChild variant="outline" size="sm" className="h-9 gap-1.5">
+            <Link to="/ledger">
+              <ReceiptText className="size-3.5" />
+              前往财务核账
+            </Link>
+          </Button>
+          <Button variant="outline" size="sm" className="h-9 min-w-24 gap-1.5" onClick={refreshAll} disabled={topRefreshLoading} aria-busy={topRefreshLoading}>
+            <RefreshCw className={cn("size-3.5", topRefreshLoading ? "animate-spin" : "")} />
+            {topRefreshLoading ? "刷新中" : "刷新"}
+          </Button>
+        </div>
+      </div>
+
+      {analysisRange === "today" ? (
+        <>
+          <div role="status" className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            {rateMonitor.error ? (
+              <span className="text-warning">采集失败：{rateMonitor.error}</span>
+            ) : rateMonitor.refreshing ? (
+              <span className="inline-flex items-center gap-1.5">
+                <RefreshCw className="size-3 animate-spin" />
+                {currentRateMonitor?.has_snapshot ? "后台更新中" : "正在首次采集"}
+              </span>
+            ) : null}
+            {currentRateMonitor?.has_snapshot ? <span>数据采集于 {relativeTime(currentRateMonitor.generated_at)}</span> : null}
+            {rateMonitor.error ? (
+              <Button variant="outline" size="sm" className="h-6 px-2 text-xs" onClick={rateMonitor.forceRefetch} disabled={rateMonitor.refreshing}>
+                重试采集
+              </Button>
+            ) : null}
+          </div>
+          <TodayOperationsDashboard
+            businessChannels={currentRateMonitor?.business_channels ?? []}
+            billing={billing}
+            ownedPoolSites={accountPoolSites}
+            loading={rateMonitorLoading}
+            collectingChannelID={collectingChannelID}
+            onRecollect={recollectChannel}
+          />
+        </>
+      ) : (
+        <div className="space-y-4">
+          {historyError ? (
+            <div role="alert" className="rounded-[var(--ui-radius)] border border-danger/30 bg-danger/5 px-3 py-2 text-xs text-danger">
+              {historyError}
+            </div>
+          ) : null}
+
+          <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
+            <Card className="rounded-[var(--ui-panel-radius)] border-border/70 py-0 shadow-none">
+              <CardContent className="p-3">
+                <p className="text-xs text-muted-foreground">已结账天数</p>
+                <p className="mt-1.5 font-mono text-lg font-semibold tabular-nums">
+                  {historyLoading && !historySnapshot ? "—" : `${summary?.confirmed_days ?? 0} 天`}
+                </p>
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  {(historySnapshot?.pending_dates.length ?? 0) > 0
+                    ? `另有 ${historySnapshot?.pending_dates.length} 天待核对`
+                    : `${historySnapshot?.range_label ?? "历史周期"}完整已结`}
+                </p>
+              </CardContent>
+            </Card>
+            <Card className="rounded-[var(--ui-panel-radius)] border-border/70 py-0 shadow-none">
+              <CardContent className="p-3">
+                <p className="text-xs text-muted-foreground">客户收入</p>
+                <p className="mt-1.5 font-mono text-lg font-semibold text-brand tabular-nums">
+                  {historyLoading && !historySnapshot ? "—" : money(summary?.customer_revenue ?? 0, { precise: true })}
+                </p>
+                <p className="mt-1 text-[11px] text-muted-foreground">已排除管理员用量</p>
+              </CardContent>
+            </Card>
+            <Card className="rounded-[var(--ui-panel-radius)] border-border/70 py-0 shadow-none">
+              <CardContent className="p-3">
+                <p className="text-xs text-muted-foreground">渠道采购成本</p>
+                <p className="mt-1.5 font-mono text-lg font-semibold text-warning tabular-nums">
+                  {historyLoading && !historySnapshot ? "—" : money(summary?.channel_cost ?? 0, { precise: true })}
+                </p>
+                <p className="mt-1 text-[11px] text-muted-foreground">日结确认上游扣款</p>
+              </CardContent>
+            </Card>
+            <Card className="rounded-[var(--ui-panel-radius)] border-border/70 py-0 shadow-none">
+              <CardContent className="p-3">
+                <p className="text-xs text-muted-foreground">外购成本</p>
+                <p className="mt-1.5 font-mono text-lg font-semibold tabular-nums">
+                  {historyLoading && !historySnapshot ? "—" : money(summary?.external_cost ?? 0, { precise: true })}
+                </p>
+                <p className="mt-1 text-[11px] text-muted-foreground">人工登记月租/买号等费用</p>
+              </CardContent>
+            </Card>
+            <Card className="rounded-[var(--ui-panel-radius)] border-border/70 py-0 shadow-none">
+              <CardContent className="p-3">
+                <p className="text-xs text-muted-foreground">经营净利润</p>
+                <p className={cn("mt-1.5 font-mono text-lg font-semibold tabular-nums", (summary?.operating_profit ?? 0) < 0 ? "text-danger" : "text-success")}>
+                  {historyLoading && !historySnapshot ? "—" : money(summary?.operating_profit ?? 0, { precise: true })}
+                </p>
+                <p className="mt-1 text-[11px] text-muted-foreground">综合毛利率 {percentText(summary?.profit_rate)}</p>
+              </CardContent>
+            </Card>
+          </div>
+
+          <Card className="rounded-[var(--ui-panel-radius)] border-border/70 py-0 shadow-none">
+            <CardHeader className="flex flex-row items-center justify-between border-b border-border/70 px-4 py-3">
+              <div>
+                <CardTitle className="text-sm font-semibold">每日收入、成本与利润趋势</CardTitle>
+                <p className="mt-0.5 text-xs text-muted-foreground">口径基于已确认日结账本（总成本 = 渠道采购成本 + 外购成本）。</p>
+              </div>
+              <Badge variant="outline" className="text-xs text-muted-foreground">{trendPoints.length} 个交易日</Badge>
+            </CardHeader>
+            <CardContent className="px-4 py-4">
+              {trendPoints.length > 0 ? (
+                <div className="h-64 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={trendPoints} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" className="stroke-border/60" />
+                      <XAxis dataKey="date" tick={{ fontSize: 11 }} />
+                      <YAxis tick={{ fontSize: 11 }} tickFormatter={(v: number) => `$${v}`} width={52} />
+                      <Tooltip content={<AnalysisTrendTooltip />} />
+                      <Area type="monotone" dataKey="revenue" name="客户收入" stroke="var(--color-brand, #3b82f6)" fill="var(--color-brand, #3b82f6)" fillOpacity={0.14} strokeWidth={2} />
+                      <Area type="monotone" dataKey="cost" name="总成本" stroke="var(--color-warning, #f59e0b)" fill="var(--color-warning, #f59e0b)" fillOpacity={0.08} strokeWidth={1.75} />
+                      <Area type="monotone" dataKey="profit" name="经营利润" stroke="var(--color-success, #10b981)" fill="var(--color-success, #10b981)" fillOpacity={0.12} strokeWidth={2} />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+              ) : (
+                <p className="py-12 text-center text-xs text-muted-foreground">
+                  {historyLoading ? "正在加载趋势数据..." : "所选周期内暂无已确认日结记录。"}
+                </p>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card className="rounded-[var(--ui-panel-radius)] border-border/70 py-0 shadow-none">
+            <CardHeader className="flex flex-row items-center justify-between border-b border-border/70 px-4 py-3">
+              <div>
+                <CardTitle className="text-sm font-semibold">渠道累计毛利排行</CardTitle>
+                <p className="mt-0.5 text-xs text-muted-foreground">按渠道价差毛利从高到低排序，辅助判断高毛利主力与倒挂渠道。</p>
+              </div>
+              <Badge variant="outline" className="text-xs text-muted-foreground">{channelSummary.length} 个渠道</Badge>
+            </CardHeader>
+            <CardContent className="overflow-x-auto p-0">
+              <Table className="min-w-[820px]">
+                <TableHeader className="bg-muted/35">
+                  <TableRow>
+                    <TableHead className="pl-4">渠道</TableHead>
+                    <TableHead className="text-right">活跃天数</TableHead>
+                    <TableHead className="text-right">请求次数</TableHead>
+                    <TableHead className="text-right">客户收入</TableHead>
+                    <TableHead className="text-right">渠道成本</TableHead>
+                    <TableHead className="text-right">渠道毛利</TableHead>
+                    <TableHead className="pr-4 text-right">毛利率</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {channelSummary.map((ch) => (
+                    <TableRow key={`${ch.channel_id}-${ch.channel_name}`}>
+                      <TableCell className="pl-4">
+                        <p className="font-medium">{ch.channel_name}</p>
+                        {ch.channel_type ? <p className="text-[11px] text-muted-foreground">{channelTypeLabel(ch.channel_type as ChannelType)}</p> : null}
+                      </TableCell>
+                      <TableCell className="text-right font-mono text-xs tabular-nums">{ch.days} 天</TableCell>
+                      <TableCell className="text-right font-mono text-xs tabular-nums">{ch.requests.toLocaleString()}</TableCell>
+                      <TableCell className="text-right font-mono text-xs tabular-nums">{money(ch.customer_revenue, { precise: true })}</TableCell>
+                      <TableCell className="text-right font-mono text-xs tabular-nums">{money(ch.channel_cost, { precise: true })}</TableCell>
+                      <TableCell className={cn("text-right font-mono text-xs font-semibold tabular-nums", ch.channel_margin < 0 ? "text-danger" : "text-success")}>
+                        {money(ch.channel_margin, { precise: true })}
+                      </TableCell>
+                      <TableCell className={cn("pr-4 text-right font-mono text-xs font-semibold tabular-nums", ch.channel_margin < 0 ? "text-danger" : "text-success")}>
+                        {percentText(ch.profit_rate)}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                  {!historyLoading && channelSummary.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={7} className="h-24 text-center text-xs text-muted-foreground">当前周期没有可统计的渠道明细。</TableCell>
+                    </TableRow>
+                  ) : null}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+    </div>
+  )
+}

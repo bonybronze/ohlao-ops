@@ -1,0 +1,370 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import '@ai-design-system/tokens/tokens.css';
+@import '@ai-design-system/react/core.css' layer(components);
+@import '@ai-design-system/react/languages.css' layer(components);
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --ops-ease-standard: var(--ui-ease);
+  --ops-ease-emphasized: cubic-bezier(0.16, 1, 0.3, 1);
+  --ops-motion-fast: var(--ui-fast);
+  --ops-motion-medium: var(--ui-normal);
+  --ops-motion-page: var(--ui-enter);
+  --background: var(--ui-canvas);
+  --foreground: var(--ui-text);
+  --card: var(--ui-surface);
+  --card-foreground: var(--ui-text);
+  --popover: var(--ui-raised);
+  --popover-foreground: var(--ui-text);
+  --primary: var(--ui-accent);
+  --primary-foreground: var(--ui-on-accent);
+  --secondary: var(--ui-soft);
+  --secondary-foreground: var(--ui-text);
+  --muted: var(--ui-soft);
+  --muted-foreground: var(--ui-muted);
+  --accent: var(--ui-accent-soft);
+  --accent-foreground: var(--ui-text);
+  --destructive: oklch(0.577 0.245 27.325);
+  --destructive-foreground: #ffffff;
+  --border: var(--ui-border);
+  --input: var(--ui-input-border);
+  --ring: var(--ui-accent);
+  --chart-1: oklch(0.646 0.222 41.116);
+  --chart-2: oklch(0.6 0.118 184.704);
+  --chart-3: oklch(0.398 0.07 227.392);
+  --chart-4: oklch(0.828 0.189 84.429);
+  --chart-5: oklch(0.769 0.188 70.08);
+  --radius: var(--ui-radius);
+  --sidebar: var(--ui-surface);
+  --sidebar-foreground: var(--ui-text);
+  --sidebar-primary: var(--ui-accent);
+  --sidebar-primary-foreground: var(--ui-on-accent);
+  --sidebar-accent: var(--ui-soft);
+  --sidebar-accent-foreground: var(--ui-text);
+  --sidebar-border: var(--ui-border);
+  --sidebar-ring: var(--ui-accent);
+  --success: var(--ui-success);
+  --success-foreground: var(--ui-success-soft);
+  --warning: var(--ui-warning);
+  --warning-foreground: var(--ui-warning-soft);
+  --danger: var(--ui-danger);
+  --danger-foreground: var(--ui-danger-soft);
+  --brand: var(--ui-accent);
+  --brand-foreground: var(--ui-on-accent);
+}
+
+.dark {
+  --destructive: oklch(0.54 0.18 25);
+  --chart-1: oklch(0.488 0.243 264.376);
+  --chart-2: oklch(0.696 0.17 162.48);
+  --chart-3: oklch(0.769 0.188 70.08);
+  --chart-4: oklch(0.627 0.265 303.9);
+  --chart-5: oklch(0.645 0.246 16.439);
+}
+
+/* Keep existing rem-based page geometry while consuming the library's type family. */
+html.ui-theme {
+  font-size: 16px;
+}
+
+@theme inline {
+  --font-sans: var(--ui-font-sans), 'PingFang SC', 'Microsoft YaHei UI', sans-serif;
+  --font-mono: 'Geist Mono Variable', 'Cascadia Code', Consolas, monospace;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-danger: var(--danger);
+  --color-danger-foreground: var(--danger-foreground);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --radius-sm: max(0px, calc(var(--ui-radius) - 2px));
+  --radius-md: var(--ui-radius);
+  --radius-lg: var(--ui-panel-radius);
+  --radius-xl: var(--ui-panel-radius);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    scroll-behavior: smooth;
+  }
+
+  .dark {
+    color-scheme: dark;
+  }
+
+  * {
+    @apply border-border outline-ring/50;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklch, var(--muted-foreground) 34%, transparent) transparent;
+  }
+  body {
+    @apply bg-background text-foreground font-sans;
+    letter-spacing: 0;
+  }
+
+  button,
+  input,
+  textarea,
+  select {
+    letter-spacing: 0;
+  }
+
+  ::selection {
+    background: color-mix(in oklch, var(--brand) 22%, transparent);
+  }
+
+  *::-webkit-scrollbar {
+    width: 9px;
+    height: 9px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    min-height: 36px;
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background: color-mix(in oklch, var(--muted-foreground) 32%, transparent);
+    background-clip: content-box;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in oklch, var(--foreground) 38%, transparent);
+    background-clip: content-box;
+  }
+
+  *::-webkit-scrollbar-button {
+    width: 0;
+    height: 0;
+    display: none;
+  }
+
+  *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+}
+
+@layer components {
+  .ops-shell {
+    position: relative;
+    isolation: isolate;
+    background: var(--background);
+  }
+
+  .ops-workspace-scroll {
+    overscroll-behavior: contain;
+    background-image:
+      linear-gradient(color-mix(in srgb, var(--ui-border) 18%, transparent) 1px, transparent 1px),
+      linear-gradient(90deg, color-mix(in srgb, var(--ui-border) 18%, transparent) 1px, transparent 1px);
+    background-size: 48px 48px;
+  }
+
+  .ops-brand-mark {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border: 1px solid var(--foreground);
+    color: var(--foreground);
+    font: 500 12px/1 var(--font-mono);
+    letter-spacing: -0.08em;
+  }
+
+  .ops-navigation-link {
+    height: 38px;
+    padding-inline: 12px;
+    border: 1px solid transparent;
+    border-radius: var(--ui-radius);
+    color: var(--muted-foreground);
+    font-size: 13px;
+    transition: color var(--ui-fast) var(--ui-ease), background-color var(--ui-fast) var(--ui-ease);
+  }
+
+  .ops-navigation-link[data-active="true"] {
+    border-color: var(--border);
+    background: var(--ui-soft);
+    color: var(--foreground);
+    font-weight: 500;
+  }
+
+  .ops-navigation-link[data-active="true"]::after {
+    content: "";
+    width: 4px;
+    height: 4px;
+    margin-left: auto;
+    background: currentColor;
+  }
+
+  .ops-surface {
+    border-color: var(--ui-frame, var(--border));
+    background: var(--card);
+    box-shadow: var(--ui-shadow);
+  }
+
+  .ops-panel {
+    border-radius: var(--ui-panel-radius);
+    border: 1px solid var(--ui-frame, var(--border));
+    background: var(--card);
+    box-shadow: var(--ui-shadow);
+  }
+
+  .ops-status-live {
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--success) 22%, transparent);
+  }
+
+  .ops-page-transition {
+    animation: ops-page-in var(--ops-motion-page) var(--ops-ease-emphasized) both;
+  }
+
+  [data-slot="tabs-list"] {
+    scroll-behavior: smooth;
+  }
+
+  [data-slot="tabs-trigger"] {
+    transition-duration: var(--ops-motion-fast);
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+    transition-timing-function: var(--ops-ease-standard);
+  }
+
+  [data-slot="tabs-trigger"][data-state="active"] {
+    color: var(--foreground);
+  }
+
+  [data-slot="tabs-content"][data-state="active"] {
+    animation: ops-tab-in var(--ops-motion-medium) var(--ops-ease-emphasized) both;
+  }
+
+  [data-slot="card"].ops-card-motion {
+    transition-duration: var(--ops-motion-medium);
+    transition-property: border-color;
+    transition-timing-function: var(--ops-ease-standard);
+  }
+
+  [data-slot="button"].ops-button-motion {
+    transition-duration: var(--ops-motion-fast);
+    transition-property: background-color, border-color, box-shadow, color, opacity, transform;
+    transition-timing-function: var(--ops-ease-standard);
+  }
+
+  [data-slot="dialog-content"][data-state="open"],
+  [data-slot="popover-content"][data-state="open"],
+  [data-slot="select-content"][data-state="open"],
+  [data-slot="dropdown-menu-content"][data-state="open"] {
+    animation-duration: 180ms;
+    animation-timing-function: var(--ops-ease-emphasized);
+  }
+
+  .ops-soft-enter {
+    animation: ops-soft-in var(--ops-motion-medium) var(--ops-ease-emphasized) both;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    [data-slot="card"].ops-card-motion:hover {
+      border-color: color-mix(in srgb, var(--border) 80%, var(--foreground));
+    }
+  }
+
+  [data-slot="button"].ops-button-motion:active:not(:disabled) {
+    transform: translateY(0) scale(0.985);
+  }
+}
+
+@keyframes ops-page-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ops-tab-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ops-soft-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.995);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 1ms !important;
+  }
+
+  .ops-page-transition,
+  .ops-soft-enter,
+  [data-slot="tabs-content"][data-state="active"] {
+    animation: none !important;
+  }
+
+  [data-slot="button"].ops-button-motion,
+  [data-slot="card"].ops-card-motion,
+  [data-slot="tabs-trigger"][data-state="active"] {
+    transform: none !important;
+  }
+
+}

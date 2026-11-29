@@ -1,0 +1,90 @@
+name: Verify OPS
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: Exact revision to verify before release or deployment
+        type: string
+        required: false
+    outputs:
+      source_sha:
+        description: Immutable app commit that passed verification
+        value: ${{ jobs.verify.outputs.source_sha }}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ops-verify-${{ github.workflow }}-${{ inputs.ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      guard-postgres:
+        image: postgres:18.4-alpine
+        env:
+          POSTGRES_DB: ops_guard_test
+          POSTGRES_PASSWORD: ops-guard-test-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d ops_guard_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    outputs:
+      source_sha: ${{ steps.source.outputs.sha }}
+    defaults:
+      run:
+        working-directory: source
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          path: source
+      - name: Record checked-out source identity
+        id: source
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Check out current deployment verifier
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: deployment-tooling
+      - name: Open-source privacy & hygiene audit
+        run: python3 scripts/release.py audit
+      - name: Check deployment success and rollback paths
+        run: python3 ../deployment-tooling/scripts/test-release-deploy.py
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: source/go.mod
+          cache-dependency-path: source/go.sum
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: source/frontend/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: source/frontend/pnpm-lock.yaml
+      - name: Install, test, typecheck and build frontend
+        working-directory: source/frontend
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm test
+          pnpm typecheck
+          pnpm build
+      - name: Vet and race-test backend
+        env:
+          OPS_GUARD_TEST_DSN: postgres://postgres:ops-guard-test-only@127.0.0.1:5432/ops_guard_test?sslmode=disable
+          OPS_GROUPING_TEST_DSN: postgres://postgres:ops-guard-test-only@127.0.0.1:5432/ops_guard_test?sslmode=disable
+        run: |
+          go vet ./...
+          go test -race -timeout 10m ./...
+      - name: Build deployable image
+        run: docker build --tag ohlao-ops:verify .

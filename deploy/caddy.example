@@ -1,0 +1,17 @@
+# Caddy 反代示例（自动 HTTPS）
+
+# 方式一：独立子域名（使用默认 VITE_BASE_PATH=/ 镜像）
+ops.your-domain.example {
+    reverse_proxy 127.0.0.1:8418 {
+        flush_interval -1
+    }
+}
+
+# 方式二：挂在主站 /ops/ 子路径下（构建镜像时传 --build-arg VITE_BASE_PATH=/ops/）
+# your-domain.example {
+#     handle_path /ops/* {
+#         reverse_proxy 127.0.0.1:8418 {
+#             flush_interval -1
+#         }
+#     }
+# }
