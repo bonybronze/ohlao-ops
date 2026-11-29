@@ -409,10 +409,6 @@ func loadOHLaoAccountKeyBaselines(ctx context.Context, db *sql.DB) ([]ohlaoAccou
 	return items, rows.Err()
 }
 
-func scopedRateMonitorAccountIDs(channels []storage.Channel, accounts []ohlaoAccountKeyBaseline, channelIDs map[uint]bool) []int64 {
-	return sortedRateMonitorAccountIDs(scopedRateMonitorAccountMeta(channels, accounts, channelIDs))
-}
-
 func scopedRateMonitorAccountMetaFromItems(items []ohlaoRateMonitorItem, channels []storage.Channel, accounts []ohlaoAccountKeyBaseline, channelIDs map[uint]bool) map[int64]ohlaoBusinessAccountMeta {
 	meta := scopedRateMonitorAccountMeta(channels, accounts, channelIDs)
 	accountByID := make(map[int64]ohlaoAccountKeyBaseline, len(accounts))

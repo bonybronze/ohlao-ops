@@ -719,7 +719,7 @@ export default function SettingsPage() {
                   </Field>
                   <Field
                     label="版本接口"
-                    description="GitHub 私仓需要服务器环境变量 OHLAO_OPS_GITHUB_TOKEN。"
+                    description="GitHub 私仓需要服务器环境变量 OPS_GITHUB_TOKEN。"
                   >
                     <Input
                       value={form.app.latestReleaseURL ?? ""}

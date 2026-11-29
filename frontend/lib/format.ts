@@ -72,11 +72,6 @@ export function formatRatio(value: number | null | undefined) {
   })
 }
 
-/** 把倍率渲染成"1.20 → 1.50"。 */
-export function ratioArrow(from: number | null | undefined, to: number) {
-  return `${formatRatio(from)} → ${formatRatio(to)}`
-}
-
 /** 计算变化方向 / 百分比文案，比如 "+25.0%"。 */
 export function ratioDelta(from: number | null | undefined, to: number) {
   if (from == null || from === 0) {

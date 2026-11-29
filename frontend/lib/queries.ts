@@ -9,7 +9,6 @@ import type {
   BalanceTrendPoint,
   CaptchaConfig,
   Channel,
-  ChannelPage,
   CostTrendPoint,
   DashboardSummary,
   MonitorLog,
@@ -18,7 +17,6 @@ import type {
   NotificationLogPage,
   OHLaoBillingSummary,
   OHLaoBusinessExternalCostSnapshot,
-  OHLaoChannelManualCostSnapshot,
   OHLaoRateMonitorSnapshot,
   OHLaoRateGuardStatus,
   OHLaoRechargeLedgerSnapshot,
@@ -30,7 +28,6 @@ import type {
   OHLaoSchedulerSnapshot,
   OwnedPoolAccountLedger,
   OwnedSiteNewAPIInstanceSnapshot,
-  OwnedPoolSnapshot,
   OwnedSite,
   MainInstanceConfig,
   ProxyPool,
@@ -270,10 +267,6 @@ export function useOwnedSites() {
   return useApi<OwnedSite[]>("/owned-sites", { staleTimeMs: 120_000 })
 }
 
-export function useOwnedSitePoolSnapshot(siteID: number | null, enabled = true) {
-  return useApi<OwnedPoolSnapshot>(siteID != null && enabled ? `/owned-sites/${siteID}/pool-snapshot` : null)
-}
-
 export function useOwnedSiteAccountLedger(siteID: number | null, enabled = true, range?: string, start?: string, end?: string) {
   const q = new URLSearchParams()
   if (range) q.set("range", range)
@@ -285,10 +278,6 @@ export function useOwnedSiteAccountLedger(siteID: number | null, enabled = true,
 
 export function useProxyPools() {
   return useApi<ProxyPool[]>("/proxy-pools", { staleTimeMs: 120_000 })
-}
-
-export function useChannelsPage(page = 1, pageSize = 9) {
-  return useApi<ChannelPage>(`/channels?page=${page}&page_size=${pageSize}`)
 }
 
 export function useChannelRates(channelID: number | null) {
@@ -486,15 +475,4 @@ export function useOHLaoBusinessExternalCosts(range = "today", start?: string, e
     if (end) params.set("end", end)
   }
   return useApi<OHLaoBusinessExternalCostSnapshot>(enabled ? `/ohlao/business-external-costs?${params.toString()}` : null)
-}
-
-export function useOHLaoChannelManualCosts(channelIDs: number[] | null, range = "today", start?: string, end?: string, enabled = true) {
-  const params = new URLSearchParams()
-  params.set("range", range)
-  if (channelIDs && channelIDs.length > 0) params.set("channel_ids", channelIDs.slice().sort((a, b) => a - b).join(","))
-  if (range === "custom") {
-    if (start) params.set("start", start)
-    if (end) params.set("end", end)
-  }
-  return useApi<OHLaoChannelManualCostSnapshot>(channelIDs == null || !enabled ? null : `/ohlao/channel-manual-costs?${params.toString()}`)
 }

@@ -386,51 +386,6 @@ func RegisterRuntimeHotStateJob(runner interface {
 	return true
 }
 
-func StartOHLaoRuntimeHotStateCollector(ctx context.Context, log *slog.Logger) {
-	cfg := ohlaoRuntimeHotStateRedisConfigFromEnv("")
-	if !cfg.Enabled || !envBoolDefault("OPS_REDIS_HOT_STATE_COLLECTOR_ENABLED", true) {
-		if log != nil {
-			log.Info("runtime hot state collector disabled")
-		}
-		return
-	}
-
-	windows := ohlaoRuntimeHotStateCollectorWindows()
-	if len(windows) == 0 {
-		if log != nil {
-			log.Warn("runtime hot state collector has no windows")
-		}
-		return
-	}
-	interval := time.Duration(clampInt(envInt("OPS_REDIS_HOT_STATE_COLLECTOR_INTERVAL_SECONDS", 10), 5, 300)) * time.Second
-	limit := clampInt(envInt("OPS_REDIS_HOT_STATE_LIMIT", 12), 5, 30)
-
-	if log != nil {
-		labels := make([]string, 0, len(windows))
-		for _, window := range windows {
-			labels = append(labels, window.Key)
-		}
-		log.Info("runtime hot state collector started", "interval", interval.String(), "windows", strings.Join(labels, ","))
-	}
-
-	go func() {
-		runOHLaoRuntimeHotStateCollector(ctx, cfg, windows, limit, log)
-		ticker := time.NewTicker(interval)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				if log != nil {
-					log.Info("runtime hot state collector stopped")
-				}
-				return
-			case <-ticker.C:
-				runOHLaoRuntimeHotStateCollector(ctx, cfg, windows, limit, log)
-			}
-		}
-	}()
-}
-
 func runOHLaoRuntimeHotStateCollector(ctx context.Context, cfg ohlaoRuntimeHotStateRedisConfig, windows []ohlaoRuntimeWindow, limit int, log *slog.Logger) {
 	for _, window := range windows {
 		select {

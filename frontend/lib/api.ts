@@ -159,5 +159,3 @@ export async function apiDownload(path: string): Promise<Blob> {
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
   return res.blob()
 }
-
-export const TOKEN_STORAGE_KEY = TOKEN_KEY

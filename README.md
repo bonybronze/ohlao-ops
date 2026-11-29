@@ -58,8 +58,15 @@ docker compose -f docker-compose.sqlite.yml up -d
 ```bash
 cp .env.example .env
 # 修改 .env 中的 POSTGRES_PASSWORD、APP_SECRET、ADMIN_PASSWORD
-# 如需启用 Sub2API 联动，取消注释并填入 SUB2API_DATABASE_URL / SUB2API_ADMIN_BASE_URL
+# 如需启用 Sub2API 联动，取消注释并填入 SUB2API_DATABASE_DSN / SUB2API_ADMIN_URL / SUB2API_ADMIN_API_KEY
 docker compose up -d
+```
+
+或直接拉取 GitHub Container Registry 官方多架构镜像（`linux/amd64` / `linux/arm64`）：
+
+```bash
+docker pull ghcr.io/margetrp-hub/ohlao-ops:latest
+```
 ```
 
 - 完整环境变量与目录说明请见 [`.env.example`](.env.example) 与 [`config.example.yaml`](config.example.yaml)。

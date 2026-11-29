@@ -115,7 +115,7 @@
 
 已归档历史日不会再被自动补采拉回。人工明确重采是例外，应带日期和核对目的，不加入常规全站扫描。
 
-彻底退役 Shadow Mode 影子重放与孤儿统计表（历史配置 `mode: shadow` 自动降级为 `observe`）、遗留财务接口与表（`ohlao_ledger.go`、`ohlao_usage_ledger.go`、`ohlao_usage_ledger_adjustments` 及 7 个废弃前端视图），清理重复连接初始化、手写 4/6/8 worker 循环、多选倍率逐渠道请求、旧版混用直角/圆角几何覆盖、以及与公开项目无关的私人部署硬编码。旧实现可从 Git 恢复；不删除渠道、凭据、账本、人工调整或恢复备份。
+彻底退役 Shadow Mode 影子重放与孤儿统计表（历史配置 `mode: shadow` 自动降级为 `observe`）、遗留财务接口与表（`ohlao_ledger.go`、`ohlao_usage_ledger.go`、`usage-ledger/{capture,backfill,reconcile}`、`channel-cost-history/sync`、`ohlao_usage_ledger_adjustments` 及 7 个废弃前端视图），`v0.1.5` 全仓整理进一步清理 31 个零引用前端组件与重复 hooks、卸载 21 个未使用第三方 npm 依赖、清除孤立后台启动入口（`StartOHLaoAIAdvisor`、`StartOHLaoRuntimeHotStateCollector` 等）与历史一次性脚本 `bulk_close_daily_accounting.py`，清理重复连接初始化、手写 4/6/8 worker 循环、多选倍率逐渠道请求、旧版混用直角/圆角几何覆盖、以及与公开项目无关的私人部署硬编码。旧实现可从 Git 恢复；不删除渠道、凭据、账本、人工调整或恢复备份。
 
 生产保留当前程序及一份可恢复回滚材料，数据库备份保留当前及上一份。应用回滚继续用当前 PostgreSQL，不把备份覆盖到已有新写入的库。`deploy/` 与 `scripts/test-release-deploy.py` 持有部署/失败回滚流程。
 

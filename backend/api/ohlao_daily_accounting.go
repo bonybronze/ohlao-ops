@@ -963,21 +963,6 @@ func persistOHLaoDailyAccountingRawSnapshot(ctx context.Context, d *Deps, closur
 	}).Error
 }
 
-func rawInputFromOHLaoClosure(row storage.OHLaoDailyAccountingClosure) (ohlaoDailyAccountingRawSnapshotInput, error) {
-	view, err := dailyAccountingClosureView(row)
-	if err != nil {
-		return ohlaoDailyAccountingRawSnapshotInput{}, err
-	}
-	return ohlaoDailyAccountingRawSnapshotInput{
-		ohlaoDailyAccountingClosureInput: ohlaoDailyAccountingClosureInput{
-			BusinessDate: view.BusinessDate, CustomerRevenue: view.CustomerRevenue,
-			ChannelCost: view.ChannelCost, ExternalCost: view.ExternalCost,
-			AdministratorCost: view.AdministratorCost, ChannelDetails: view.ChannelDetails,
-			SourceGeneratedAt: view.SourceGeneratedAt,
-		},
-	}, nil
-}
-
 func ohlaoCreateDailyAccountingClosure(c *gin.Context, d *Deps) {
 	if d == nil || d.DB == nil {
 		fail(c, http.StatusInternalServerError, errors.New("ops database is not configured"))

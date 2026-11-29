@@ -1154,25 +1154,6 @@ func RunScheduledAIAdvisorTick(ctx context.Context, d *Deps) error {
 	return nil
 }
 
-func StartOHLaoAIAdvisor(ctx context.Context, d *Deps) {
-	if d == nil || d.DB == nil || d.Cipher == nil {
-		return
-	}
-	go func() {
-		timer := time.NewTimer(15 * time.Second)
-		defer timer.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-timer.C:
-				runScheduledAIAdvisor(ctx, d)
-				timer.Reset(30 * time.Second)
-			}
-		}
-	}()
-}
-
 func runScheduledAIAdvisor(ctx context.Context, d *Deps) {
 	checkCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	cfg, err := loadAIAdvisorConfig(checkCtx, d)
