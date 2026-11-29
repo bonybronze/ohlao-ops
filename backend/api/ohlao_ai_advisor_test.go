@@ -1,17 +1,45 @@
 package api
 
 import (
+	"context"
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/bejix/upstream-ops/backend/crypto"
 	"github.com/bejix/upstream-ops/backend/storage"
+	"github.com/bejix/upstream-ops/backend/sub2api"
 	"github.com/gin-gonic/gin"
 )
+
+type fakeAIAdvisorWriter struct {
+	priorityCalls []int64
+}
+
+func (f *fakeAIAdvisorWriter) Mode() string { return "fake" }
+func (f *fakeAIAdvisorWriter) SetAccountSchedulable(ctx context.Context, accountID int64, schedulable bool, reason string) (*sub2api.AccountSchedulableResult, error) {
+	return &sub2api.AccountSchedulableResult{ID: accountID, Schedulable: schedulable}, nil
+}
+func (f *fakeAIAdvisorWriter) SetAccountActive(ctx context.Context, accountID int64, active bool, reason string) (*sub2api.AccountActiveResult, error) {
+	return &sub2api.AccountActiveResult{ID: accountID, Active: active}, nil
+}
+func (f *fakeAIAdvisorWriter) SetAccountPriority(ctx context.Context, accountID int64, priority int64, reason string) (*sub2api.AccountPriorityResult, error) {
+	f.priorityCalls = append(f.priorityCalls, accountID*1000+priority)
+	return &sub2api.AccountPriorityResult{ID: accountID, Priority: priority}, nil
+}
+func (f *fakeAIAdvisorWriter) SetAccountTempPause(ctx context.Context, accountID int64, until time.Time, reason string) error {
+	return nil
+}
+func (f *fakeAIAdvisorWriter) ClearAccountAutoPause(ctx context.Context, accountID int64, reasonPrefix string) (bool, error) {
+	return true, nil
+}
+func (f *fakeAIAdvisorWriter) SetGroupRate(ctx context.Context, groupName string, rateMultiplier float64) (*sub2api.GroupRateResult, error) {
+	return &sub2api.GroupRateResult{GroupName: groupName, RateMultiplier: rateMultiplier}, nil
+}
 
 func TestAIAdvisorConfigDoesNotExposeAPIKey(t *testing.T) {
 	gin.SetMode(gin.TestMode)
@@ -151,5 +179,91 @@ func TestAIAdvisorResultJSONRemainsStructured(t *testing.T) {
 	}
 	if strings.Contains(string(raw), "API key") {
 		t.Fatalf("unexpected secret-like field in result: %s", raw)
+	}
+}
+
+func TestAIAdvisorInputRankPrioritizesActiveErrorsAndRuleChanges(t *testing.T) {
+	slow := int64(12000)
+	errItem := aiAdvisorAccountInput{ID: 1, Errors1h: 2, Requests1h: 10, Priority: 100, RulePriority: 100, RuleAvailable: true, HealthState: "healthy"}
+	slowItem := aiAdvisorAccountInput{ID: 2, TTFTP90Ms: &slow, Requests1h: 10, Priority: 100, RulePriority: 100, RuleAvailable: true, HealthState: "healthy"}
+	ruleItem := aiAdvisorAccountInput{ID: 3, Requests1h: 10, Priority: 100, RulePriority: 20, RuleAvailable: true, HealthState: "healthy"}
+	activeItem := aiAdvisorAccountInput{ID: 4, Requests1h: 10, Priority: 100, RulePriority: 100, RuleAvailable: true, HealthState: "healthy"}
+	idleItem := aiAdvisorAccountInput{ID: 5, Requests1h: 0, Priority: 100, RulePriority: 100, RuleAvailable: true, HealthState: "healthy"}
+
+	if aiAdvisorInputRank(errItem) != 0 || aiAdvisorInputRank(slowItem) != 0 {
+		t.Fatalf("active error/slow items must rank 0")
+	}
+	if aiAdvisorInputRank(ruleItem) != 1 {
+		t.Fatalf("rule change item rank = %d, want 1", aiAdvisorInputRank(ruleItem))
+	}
+	if aiAdvisorInputRank(activeItem) != 2 || aiAdvisorInputRank(idleItem) != 3 {
+		t.Fatalf("active/idle ranks = (%d, %d), want (2, 3)", aiAdvisorInputRank(activeItem), aiAdvisorInputRank(idleItem))
+	}
+}
+
+func TestAIAdvisorEffectiveAuthorityAndGuardedAutoApply(t *testing.T) {
+	t.Setenv("SUB2API_SCHEDULER_WRITE_DISABLED", "false")
+	db := openTestDB(t)
+	now := time.Now()
+	if err := db.Create(&storage.AIAdvisorConfig{
+		ID:                  1,
+		Authority:           "guarded_auto",
+		ConfidenceThreshold: 0.75,
+	}).Error; err != nil {
+		t.Fatalf("seed advisor cfg: %v", err)
+	}
+	view, err := buildAIAdvisorConfigView(context.Background(), &Deps{DB: db})
+	if err != nil {
+		t.Fatalf("buildAIAdvisorConfigView: %v", err)
+	}
+	if view.EffectiveAuthority != "guarded_auto" || !view.AutomaticActionsEnabled {
+		t.Fatalf("expected guarded_auto active, got effective=%q auto=%v", view.EffectiveAuthority, view.AutomaticActionsEnabled)
+	}
+
+	pGood := int64(40)
+	pBigJump := int64(500)
+	pDegraded := int64(60)
+	ruleStates := map[int64]storage.AdaptiveDispatchState{
+		1: {
+			AccountID: 1, AccountName: "ACC-1", State: "healthy", RecommendedState: "healthy",
+			BaselinePriority: 100, HasBaselinePriority: true, PlannedPriority: 80, PlannedAvailable: true,
+		},
+		2: {
+			AccountID: 2, AccountName: "ACC-2", State: "healthy", RecommendedState: "healthy",
+			BaselinePriority: 100, HasBaselinePriority: true, PlannedPriority: 100, PlannedAvailable: true,
+		},
+		3: {
+			AccountID: 3, AccountName: "ACC-3", State: "degraded", RecommendedState: "degraded",
+			BaselinePriority: 100, HasBaselinePriority: true, PlannedPriority: 600, PlannedAvailable: true,
+		},
+	}
+	store := storage.NewAdaptiveDispatchStates(db)
+	for _, st := range ruleStates {
+		row := st
+		_ = store.Save(context.Background(), &row)
+	}
+	accountByID := map[int64]ohlaoSchedulerAccount{
+		1: {ID: 1, Name: "ACC-1", Status: "active", Schedulable: true, Priority: 100, Groups: []string{"g1"}},
+		2: {ID: 2, Name: "ACC-2", Status: "active", Schedulable: true, Priority: 100, Groups: []string{"g1"}},
+		3: {ID: 3, Name: "ACC-3", Status: "active", Schedulable: true, Priority: 100, Groups: []string{"g1"}},
+	}
+	eval := &aiAdvisorEvaluationResult{
+		Recommendations: []aiAdvisorRecommendation{
+			{AccountID: 1, Action: "prioritize", TargetPriority: &pGood, Eligible: true, Reason: "high margin"},
+			{AccountID: 2, Action: "deprioritize", TargetPriority: &pBigJump, Eligible: true, Reason: "excessive jump"},
+			{AccountID: 3, Action: "prioritize", TargetPriority: &pDegraded, Eligible: true, Reason: "degraded should block"},
+		},
+	}
+	writer := &fakeAIAdvisorWriter{}
+	applied := applyGuardedAutoAIRecommendations(context.Background(), db, writer, eval, ruleStates, accountByID, now)
+	if applied != 1 || len(writer.priorityCalls) != 1 || writer.priorityCalls[0] != 1*1000+40 {
+		t.Fatalf("guarded_auto applied = %d calls = %v, want 1 call [1040]", applied, writer.priorityCalls)
+	}
+	var updated storage.AdaptiveDispatchState
+	if err := db.Where("account_id = ?", 1).First(&updated).Error; err != nil {
+		t.Fatalf("reload state: %v", err)
+	}
+	if updated.BaselinePriority != 100 || !updated.PriorityApplied || updated.AutoPriority != 40 || updated.LastAction != "ai_auto_apply" {
+		t.Fatalf("unexpected updated state (baseline must stay 100): %+v", updated)
 	}
 }

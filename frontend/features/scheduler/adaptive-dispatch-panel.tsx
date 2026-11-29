@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
-import { ChevronDown, History, Layers3, Play, RotateCcw, Save, ShieldCheck, Undo2 } from "lucide-react"
+import { ChevronDown, History, Layers3, Play, RefreshCw, RotateCcw, Save, ShieldCheck, Undo2 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -31,6 +31,7 @@ import type {
   AdaptiveDispatchPreset,
   OHLaoAdaptiveDispatchPatch,
   OHLaoAdaptiveDispatchSnapshot,
+  OHLaoAdaptiveRecalibrateResult,
   OHLaoAdaptiveRollbackResult,
   OHLaoSchedulerGroup,
 } from "@/lib/api-types"
@@ -92,6 +93,7 @@ export function AdaptiveDispatchPanel({
   const [saving, setSaving] = useState(false)
   const [running, setRunning] = useState(false)
   const [rollingBack, setRollingBack] = useState(false)
+  const [recalibrating, setRecalibrating] = useState(false)
   const current = adaptiveToDraft(snapshot)
   const dirty = JSON.stringify(draft) !== JSON.stringify(current)
   const run = snapshot?.run
@@ -247,7 +249,34 @@ export function AdaptiveDispatchPanel({
     }
   }
 
-  const busy = loading || saving || running || rollingBack
+  async function recalibrateBaseline() {
+    if (!snapshot) return
+    setRecalibrating(true)
+    try {
+      const res = await apiFetch<OHLaoAdaptiveRecalibrateResult>("/ohlao/scheduler/adaptive/recalibrate", {
+        method: "POST",
+      })
+      if (res.snapshot) {
+        onSaved(res.snapshot)
+      }
+      toast.success(`基线校准完成：已清理 ${res.recalibrated} 个滞留/停调账号状态`)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "基线校准失败")
+    } finally {
+      setRecalibrating(false)
+    }
+  }
+
+  const busy = loading || saving || running || rollingBack || recalibrating
+  const poolCounts = snapshot?.counts ?? {}
+  const poolItems = [
+    { key: "healthy", label: "健康", value: poolCounts.healthy ?? 0, tone: "bg-success/80", text: "text-success" },
+    { key: "observe", label: "观察", value: poolCounts.observe ?? 0, tone: "bg-primary/75", text: "text-primary" },
+    { key: "degraded", label: "降级", value: poolCounts.degraded ?? 0, tone: "bg-warning/85", text: "text-warning" },
+    { key: "half_open", label: "探活", value: poolCounts.half_open ?? 0, tone: "bg-sky-500/80", text: "text-sky-600 dark:text-sky-400" },
+    { key: "open", label: "熔断", value: poolCounts.open ?? 0, tone: "bg-danger/85", text: "text-danger" },
+  ]
+  const poolTotal = poolItems.reduce((sum, item) => sum + item.value, 0)
 
   return (
     <Card className="border border-border shadow-none">
@@ -275,6 +304,18 @@ export function AdaptiveDispatchPanel({
           <Badge variant="outline" className={snapshot?.can_write ? "border-success/30 text-success" : "border-warning/30 text-warning"}>
             Sub2 写入 {snapshot?.can_write ? "可用" : "锁定"}
           </Badge>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="gap-1.5"
+            onClick={recalibrateBaseline}
+            disabled={!snapshot || busy}
+            title="清理历史滞留死锁并将 OPS 基准优先级重锚为当前 Sub2API 线上值"
+          >
+            <RefreshCw className={cn("size-3.5", recalibrating && "animate-spin motion-reduce:animate-none")} />
+            {recalibrating ? "校准中" : "校准基线"}
+          </Button>
           <Button
             type="button"
             variant="outline"
@@ -310,6 +351,35 @@ export function AdaptiveDispatchPanel({
           <AdaptiveMetric label="拟议变更" value={`${run?.planned_changes ?? 0}`} tone={(run?.planned_changes ?? 0) > 0 ? "warning" : "muted"} />
           <AdaptiveMetric label="保底拦截" value={`${run?.blocked ?? 0}`} tone={(run?.blocked ?? 0) > 0 ? "danger" : "muted"} />
         </div>
+
+        {poolTotal > 0 ? (
+          <div className="space-y-1.5 rounded-[var(--ui-radius)] border border-border/60 bg-background/50 px-3 py-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <span className="font-medium text-foreground">五态健康池分布（共 {poolTotal} 个账号）</span>
+              <div className="flex flex-wrap items-center gap-3">
+                {poolItems.map((item) => (
+                  <span key={item.key} className="inline-flex items-center gap-1 font-mono">
+                    <span className={cn("size-2 rounded-full", item.tone)} />
+                    <span className="text-muted-foreground">{item.label}</span>
+                    <span className={cn("font-semibold", item.value > 0 ? item.text : "text-muted-foreground")}>{item.value}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+            <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-muted/60">
+              {poolItems.map((item) =>
+                item.value > 0 ? (
+                  <div
+                    key={item.key}
+                    className={item.tone}
+                    style={{ width: `${(item.value / poolTotal) * 100}%` }}
+                    title={`${item.label}: ${item.value}`}
+                  />
+                ) : null,
+              )}
+            </div>
+          </div>
+        ) : null}
 
         <div className="grid grid-cols-1 gap-2 lg:grid-cols-3">
           <label className="flex min-h-16 items-center justify-between gap-3 rounded-[var(--ui-radius)] border border-border/60 px-3 py-2.5">
@@ -591,6 +661,7 @@ export function AdaptiveDispatchPanel({
                   <TableHead>短窗</TableHead>
                   <TableHead>15 分钟</TableHead>
                   <TableHead>TTFT P90</TableHead>
+                  <TableHead>折后毛利</TableHead>
                   <TableHead>判定原因</TableHead>
                 </TableRow>
               </TableHeader>
@@ -614,6 +685,23 @@ export function AdaptiveDispatchPanel({
                     <TableCell className="font-mono text-xs">{item.hard_errors_1m + item.soft_errors_1m}/{item.attempts_1m} · {percent(item.source_error_rate_1m)}</TableCell>
                     <TableCell className="font-mono text-xs">{item.source_errors_15m}/{item.attempts_15m} · {percent(item.source_error_rate_15m)}</TableCell>
                     <TableCell className="font-mono text-xs">{ms(item.long_ttft_p90_ms || item.short_ttft_p90_ms)}</TableCell>
+                    <TableCell className="whitespace-nowrap text-xs">
+                      {item.profit_known ? (
+                        <div>
+                          <p className={cn("font-mono", (item.profit_margin_1h ?? 0) < 0.12 ? "text-warning" : "text-success")}>
+                            {((item.profit_margin_1h ?? 0) * 100).toFixed(1)}%
+                          </p>
+                          <p className="mt-0.5 text-[10px] text-muted-foreground">
+                            {costSourceLabel(item.cost_source)}
+                            {item.discount_rate && item.discount_rate > 0 && item.discount_rate !== 1
+                              ? ` · ${item.discount_rate.toFixed(2)}x`
+                              : ""}
+                          </p>
+                        </div>
+                      ) : (
+                        <span className="text-muted-foreground">-</span>
+                      )}
+                    </TableCell>
                     <TableCell>
                       <p className="max-w-72 truncate text-xs text-muted-foreground" title={item.planned_reason || item.last_reason}>
                         {(item.planned_reason || item.last_reason) || "-"}
@@ -767,12 +855,22 @@ export function plannedActionLabel(action?: string) {
   switch (action) {
     case "priority":
       return "自动调权"
+    case "priority_pause":
+      return "降权并临停"
+    case "priority_recover":
+      return "调权恢复"
     case "pause":
       return "自动临停"
     case "recover":
       return "恢复基线"
     case "rollback":
       return "人工回滚"
+    case "recalibrate":
+      return "基线校准"
+    case "inactive_skip":
+      return "停调跳过"
+    case "ai_auto_apply":
+      return "AI 自动调权"
     case "ai_apply":
       return "AI 采纳执行"
     case "gray_skip":
@@ -783,6 +881,19 @@ export function plannedActionLabel(action?: string) {
       return "演练仅观测"
     default:
       return "保持现状"
+  }
+}
+
+export function costSourceLabel(source?: string) {
+  switch (source) {
+    case "ledger_daily":
+      return "日账实测"
+    case "realtime_1h":
+      return "1h折后"
+    case "contract_ratio":
+      return "契约折后"
+    default:
+      return "实测"
   }
 }
 

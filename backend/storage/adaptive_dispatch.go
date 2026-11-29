@@ -65,6 +65,11 @@ type AdaptiveDispatchState struct {
 	LongTTFTP90Ms      int64   `json:"long_ttft_p90_ms"`
 	ShortSlow          bool    `json:"short_slow"`
 	LongSlow           bool    `json:"long_slow"`
+	ProfitKnown        bool    `json:"profit_known"`
+	ProfitMargin1h     float64 `json:"profit_margin_1h"`
+	ProfitPerRequest1h float64 `json:"profit_per_request_1h"`
+	CostSource         string  `gorm:"size:32" json:"cost_source,omitempty"`
+	DiscountRate       float64 `json:"discount_rate"`
 
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`

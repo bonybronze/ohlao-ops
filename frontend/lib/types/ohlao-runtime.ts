@@ -370,6 +370,11 @@ export interface OHLaoAdaptiveDispatchState {
   long_ttft_p90_ms: number
   short_slow: boolean
   long_slow: boolean
+  profit_known?: boolean
+  profit_margin_1h?: number
+  profit_per_request_1h?: number
+  cost_source?: string
+  discount_rate?: number
   created_at?: string
   updated_at: string
 }
@@ -402,6 +407,11 @@ export interface OHLaoAdaptiveRollbackResult {
   rolled_back: number
   failed: number
   errors: string[]
+  snapshot: OHLaoAdaptiveDispatchSnapshot
+}
+
+export interface OHLaoAdaptiveRecalibrateResult {
+  recalibrated: number
   snapshot: OHLaoAdaptiveDispatchSnapshot
 }
 
@@ -474,7 +484,7 @@ export interface OHLaoAIAdvisorConfig {
   model: string
   api_key_configured: boolean
   authority: AIAdvisorAuthority
-  effective_authority: "advisory"
+  effective_authority: AIAdvisorAuthority
   automatic_actions_enabled: boolean
   interval_minutes: number
   timeout_seconds: number

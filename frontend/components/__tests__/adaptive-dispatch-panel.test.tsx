@@ -106,6 +106,11 @@ const mockSnapshot: OHLaoAdaptiveDispatchSnapshot = {
       long_ttft_p90_ms: 900,
       short_slow: false,
       long_slow: false,
+      profit_known: true,
+      profit_margin_1h: 0.365,
+      profit_per_request_1h: 0.012,
+      cost_source: 'ledger_daily',
+      discount_rate: 0.7,
       updated_at: '2026-11-29T07:59:30Z',
     },
   ],
@@ -153,6 +158,9 @@ describe('AdaptiveDispatchPanel', () => {
 
     expect(screen.queryByText(/影子/)).not.toBeInTheDocument()
     expect(screen.getByText(/近期自动变更审计流水/)).toBeInTheDocument()
+    expect(screen.getByText(/五态健康池分布/)).toBeInTheDocument()
+    expect(screen.getByText('36.5%')).toBeInTheDocument()
+    expect(screen.getByText('日账实测 · 0.70x')).toBeInTheDocument()
     expect(screen.getByText('P20 → P300')).toBeInTheDocument()
 
     // Switch preset to aggressive and verify threshold hint/state changes and save enables
@@ -162,6 +170,12 @@ describe('AdaptiveDispatchPanel', () => {
     // Toggle gray group chip
     fireEvent.click(screen.getByRole('button', { name: 'group-alpha' }))
     expect(screen.getByText(/仅对已选 1 个分组生效/)).toBeInTheDocument()
+
+    // Click recalibrate baseline button
+    fireEvent.click(screen.getByRole('button', { name: /校准基线/ }))
+    await waitFor(() => {
+      expect(apiSpy).toHaveBeenCalledWith('/ohlao/scheduler/adaptive/recalibrate', { method: 'POST' })
+    })
 
     // Click rollback baseline button
     fireEvent.click(screen.getByRole('button', { name: /一键回滚人工基线/ }))

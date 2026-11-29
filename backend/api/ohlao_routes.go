@@ -603,6 +603,7 @@ func registerOHLao(g *gin.RouterGroup, d *Deps) {
 	g.PATCH("/ohlao/scheduler/adaptive", func(c *gin.Context) { ohlaoSetAdaptiveDispatch(c, d) })
 	g.POST("/ohlao/scheduler/adaptive/run", func(c *gin.Context) { ohlaoRunAdaptiveDispatch(c, d) })
 	g.POST("/ohlao/scheduler/adaptive/rollback", func(c *gin.Context) { ohlaoRollbackAdaptiveDispatch(c, d) })
+	g.POST("/ohlao/scheduler/adaptive/recalibrate", func(c *gin.Context) { ohlaoRecalibrateAdaptiveDispatch(c, d) })
 	g.GET("/ohlao/scheduler/ai-advisor", func(c *gin.Context) { ohlaoAIAdvisorConfig(c, d) })
 	g.PUT("/ohlao/scheduler/ai-advisor", func(c *gin.Context) { ohlaoSaveAIAdvisorConfig(c, d) })
 	g.POST("/ohlao/scheduler/ai-advisor/test", func(c *gin.Context) { ohlaoTestAIAdvisor(c, d) })

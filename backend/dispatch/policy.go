@@ -144,6 +144,8 @@ type Metrics struct {
 	ProfitKnown         bool
 	ProfitMargin1h      float64
 	ProfitPerRequest1h  float64
+	CostSource          string
+	DiscountRate        float64
 	LowBalance          bool
 	LowBalanceReason    string
 }
@@ -180,6 +182,11 @@ func (p Policy) Evaluate(current State, lastTransition time.Time, metrics Metric
 		if metrics.Successes1m >= p.cfg.ProbeSuccesses1m {
 			return Evaluation{State: StateObserve, Reason: "probe traffic succeeded"}
 		}
+		if p.cfg.CooldownSeconds > 0 && !lastTransition.IsZero() &&
+			now.Sub(lastTransition) >= time.Duration(p.cfg.CooldownSeconds)*time.Second &&
+			!metrics.LowBalance && !metrics.ShortSlow {
+			return Evaluation{State: StateObserve, Reason: "idle cooldown passed with zero errors; entering observe"}
+		}
 		return Evaluation{State: StateHalfOpen, Reason: "waiting for probe traffic"}
 	}
 
@@ -212,6 +219,19 @@ func (p Policy) Evaluate(current State, lastTransition time.Time, metrics Metric
 				return Evaluation{State: StateObserve, Reason: "stable traffic recovered; keep observing"}
 			}
 			return Evaluation{State: StateHealthy, Reason: "stable traffic recovered"}
+		}
+		idleWindow := time.Duration(maxInt64(int64(p.cfg.CooldownSeconds), 300)) * time.Second
+		if current == StateObserve {
+			idleWindow *= 2
+		}
+		if !lastTransition.IsZero() && now.Sub(lastTransition) >= idleWindow &&
+			metrics.HardErrors1m == 0 && metrics.SoftErrors1m == 0 &&
+			metrics.SourceErrors15m == 0 && metrics.ConsecutiveFailures == 0 &&
+			!metrics.LongSlow && !metrics.LowBalance {
+			if current == StateDegraded {
+				return Evaluation{State: StateObserve, Reason: "idle cooldown passed with zero source errors; stepping down to observe"}
+			}
+			return Evaluation{State: StateHealthy, Reason: "idle cooldown passed with zero source errors; restoring healthy"}
 		}
 		if metrics.LowBalance && current == StateObserve {
 			reason := strings.TrimSpace(metrics.LowBalanceReason)
@@ -292,13 +312,36 @@ func (p Policy) PriorityForState(baseline int64, state State) int64 {
 // promoted automatically.
 func (p Policy) PriorityForObjective(baseline int64, state State, metrics Metrics) (int64, string) {
 	if normalizeState(state) != StateHealthy || metrics.LongSlow || !metrics.ProfitKnown ||
-		metrics.ProfitSamples1h < int64(p.cfg.StableSuccesses15m) || metrics.LongTTFTP90Ms <= 0 ||
-		metrics.ProfitMargin1h <= 0 || baseline >= p.cfg.ObservePriority {
+		baseline >= p.cfg.ObservePriority {
+		return baseline, ""
+	}
+	isContractRatio := metrics.CostSource == "contract_ratio"
+	if !isContractRatio && (metrics.ProfitSamples1h < int64(p.cfg.StableSuccesses15m) || metrics.LongTTFTP90Ms <= 0) {
+		return baseline, ""
+	}
+	if metrics.ProfitMargin1h < 0.12 {
+		softCap := maxInt64(baseline, p.cfg.ObservePriority-20)
+		if baseline >= softCap {
+			return baseline, ""
+		}
+		demoted := baseline + 80
+		if demoted > softCap {
+			demoted = softCap
+		}
+		if demoted <= baseline {
+			return baseline, ""
+		}
+		return demoted, fmt.Sprintf("低毛利温和后置：折后毛利 %.1f%%（来源 %s）", metrics.ProfitMargin1h*100, costSourceLabel(metrics.CostSource))
+	}
+	if metrics.ProfitMargin1h <= 0 {
 		return baseline, ""
 	}
 
 	marginScore := clampFloat(metrics.ProfitMargin1h/0.70, 0, 1)
-	speedScore := clampFloat(1-float64(metrics.LongTTFTP90Ms)/20_000, 0, 1)
+	speedScore := 0.65
+	if metrics.LongTTFTP90Ms > 0 {
+		speedScore = clampFloat(1-float64(metrics.LongTTFTP90Ms)/20_000, 0, 1)
+	}
 	stabilityScore := clampFloat(1-metrics.SourceErrorRate15m*5, 0, 1)
 	profile := p.cfg.PriorityProfile
 	target := int64(80)
@@ -309,23 +352,41 @@ func (p Policy) PriorityForObjective(baseline int64, state State, metrics Metric
 		score = marginScore*0.65 + speedScore*0.35
 		label = "高性能"
 	} else if profile == "profit" {
-		if metrics.Successes15m < int64(p.cfg.StableSuccesses15m) ||
-			metrics.SourceErrorRate15m >= p.cfg.RecoveryErrorRate15m {
+		if !isContractRatio && (metrics.Successes15m < int64(p.cfg.StableSuccesses15m) ||
+			metrics.SourceErrorRate15m >= p.cfg.RecoveryErrorRate15m) {
+			return baseline, ""
+		}
+		if isContractRatio && metrics.SourceErrorRate15m >= p.cfg.RecoveryErrorRate15m {
 			return baseline, ""
 		}
 		marginScore := clampFloat(metrics.ProfitMargin1h/0.90, 0, 1)
-		perRequestScore := clampFloat(metrics.ProfitPerRequest1h/0.03, 0, 1)
-		score = marginScore*0.60 + perRequestScore*0.40
-		target = 10 + int64(math.Round((1-score)*80))
-		if metrics.ProfitPerRequest1h <= 0 {
+		perRequestScore := 0.50
+		if metrics.ProfitPerRequest1h > 0 {
+			perRequestScore = clampFloat(metrics.ProfitPerRequest1h/0.03, 0, 1)
+		} else if !isContractRatio {
 			return baseline, ""
 		}
+		score = marginScore*0.60 + perRequestScore*0.40
+		target = 10 + int64(math.Round((1-score)*80))
 		label = "高毛利"
 	}
 	if score < 0.58 || target >= baseline {
 		return baseline, ""
 	}
 	return target, fmt.Sprintf("%s优先：评分 %.2f，毛利 %.1f%%，TTFT P90 %dms", label, score, metrics.ProfitMargin1h*100, metrics.LongTTFTP90Ms)
+}
+
+func costSourceLabel(source string) string {
+	switch source {
+	case "ledger_daily":
+		return "日账实测"
+	case "realtime_1h":
+		return "1h折后估算"
+	case "contract_ratio":
+		return "渠道契约折后"
+	default:
+		return "实测"
+	}
 }
 
 func PauseProtectionReason(groupIDs []int64, availableByGroup map[int64]int) string {

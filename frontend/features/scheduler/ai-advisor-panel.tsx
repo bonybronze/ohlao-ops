@@ -293,11 +293,28 @@ export function AIAdvisorPanel({
           </AIAdvisorField>
         </div>
 
-        <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-5">
           <AIAdvisorNumberField label="AI 评估间隔（分钟）" value={draft.interval_minutes} disabled={busy} onChange={(interval_minutes) => updateDraft({ interval_minutes })} />
           <AIAdvisorNumberField label="超时（秒）" value={draft.timeout_seconds} disabled={busy} onChange={(timeout_seconds) => updateDraft({ timeout_seconds })} />
           <AIAdvisorNumberField label="输出 token" value={draft.max_output_tokens} disabled={busy} onChange={(max_output_tokens) => updateDraft({ max_output_tokens })} />
           <AIAdvisorNumberField label="每日 token 上限" value={draft.daily_token_budget} disabled={busy} onChange={(daily_token_budget) => updateDraft({ daily_token_budget })} />
+          <AIAdvisorField
+            label="执行权限"
+            hint={snapshot?.effective_authority === "guarded_auto" ? "受控自动调权已激活" : "受控自动模式受安全护栏约束"}
+          >
+            <Select
+              value={draft.authority}
+              disabled={busy}
+              onValueChange={(value) => updateDraft({ authority: value as AIAdvisorAuthority })}
+            >
+              <SelectTrigger className="h-8 text-xs" aria-label="AI 执行权限"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="advisory">仅建议 (advisory)</SelectItem>
+                <SelectItem value="approval">待人工采纳 (approval)</SelectItem>
+                <SelectItem value="guarded_auto">受控自动调权 (guarded_auto)</SelectItem>
+              </SelectContent>
+            </Select>
+          </AIAdvisorField>
         </div>
 
         <div className="flex flex-wrap items-end justify-between gap-2 rounded-md border border-border/70 bg-background/60 p-2.5">
@@ -381,9 +398,17 @@ export function AIAdvisorResult({
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-background/60 px-3 py-2">
         <div className="min-w-0">
           <p className="text-xs font-medium">{result.summary}</p>
-          <p className="mt-0.5 text-[10px] text-muted-foreground">整体置信度 {Math.round(result.confidence * 100)}% · 建议由人工确认后执行</p>
+          <p className="mt-0.5 text-[10px] text-muted-foreground">
+            整体置信度 {Math.round(result.confidence * 100)}% ·{" "}
+            {result.automatic_actions_applied ? "已按安全护栏自动下发部分建议，高风险动作仍需人工确认" : "建议由人工确认后执行"}
+          </p>
         </div>
-        <Badge variant="outline" className="text-muted-foreground">{result.recommendations.length} 条建议</Badge>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {result.automatic_actions_applied ? (
+            <Badge variant="outline" className="border-primary/40 text-primary">已自动下发调权</Badge>
+          ) : null}
+          <Badge variant="outline" className="text-muted-foreground">{result.recommendations.length} 条建议</Badge>
+        </div>
       </div>
       {result.recommendations.length > 0 ? (
         <div className="max-h-64 overflow-auto">

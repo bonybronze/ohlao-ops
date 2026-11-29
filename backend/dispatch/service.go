@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"net/url"
 	"os"
 	"sort"
 	"strconv"
@@ -190,6 +191,10 @@ func (s *Service) Run(ctx context.Context) error {
 	for _, account := range accounts {
 		row := stateByID[account.ID]
 		initializeState(&row, account)
+		if isOperatorDisabled(account) {
+			decisions = append(decisions, evaluateDisabledAccount(account, row, bundle.Metrics[account.ID]))
+			continue
+		}
 		item := evaluateAccount(policy, account, row, bundle.Metrics[account.ID], now)
 		decisions = append(decisions, item)
 	}
@@ -286,15 +291,15 @@ func (s *Service) loadLiveSnapshot(ctx context.Context, conn *sql.Conn, now time
 			queueGuard = depth >= s.cfg.QueueDepthThreshold
 		}
 	}
-	costRates, err := loadChannelBalanceCostRates(ctx, s.opsDB, now)
+	econSignals, err := loadEconomicSignals(ctx, s.opsDB, accounts, now)
 	if err != nil {
 		if s.log != nil {
-			s.log.Warn("load adaptive channel-balance cost ledger", "err", err)
+			s.log.Warn("load adaptive economic signals", "err", err)
 		}
-		costRates = map[int64]float64{}
+		econSignals = economicSignals{}
 	}
 	shortWindowSec := shortMetricWindowSeconds(s.cfg.Cron)
-	metrics, err := loadMetrics(ctx, conn, accounts, s.cfg, costRates, shortWindowSec)
+	metrics, err := loadMetrics(ctx, conn, accounts, s.cfg, econSignals, shortWindowSec)
 	if err != nil {
 		return nil, fmt.Errorf("load account metrics: %w", err)
 	}
@@ -481,6 +486,29 @@ type decision struct {
 	evaluation Evaluation
 }
 
+func evaluateDisabledAccount(account accountSnapshot, row storage.AdaptiveDispatchState, metrics Metrics) decision {
+	row.State = string(StateHealthy)
+	row.RecommendedState = string(StateHealthy)
+	row.CandidateState = ""
+	row.CandidateSince = nil
+	row.ConsecutiveFailures = 0
+	row.ProbeSuccesses = 0
+	row.PriorityApplied = false
+	row.AutoPriority = 0
+	row.BaselinePriority = account.Priority
+	row.HasBaselinePriority = true
+	return decision{
+		account:    account,
+		row:        row,
+		metrics:    metrics,
+		evaluation: Evaluation{State: StateHealthy, Reason: "账号未启用或已人工停调，静默待命"},
+	}
+}
+
+func isOperatorDisabled(account accountSnapshot) bool {
+	return account.Status != "active" || !account.Schedulable
+}
+
 func evaluateAccount(policy Policy, account accountSnapshot, row storage.AdaptiveDispatchState, metrics Metrics, now time.Time) decision {
 	result := policy.Evaluate(State(row.State), valueTime(row.LastTransitionAt), metrics, now)
 	return decision{account: account, row: row, metrics: metrics, evaluation: result}
@@ -563,6 +591,11 @@ func copyMetrics(row *storage.AdaptiveDispatchState, metrics Metrics) {
 	row.ConsecutiveFailures = metrics.ConsecutiveFailures
 	row.ShortSlow = metrics.ShortSlow
 	row.LongSlow = metrics.LongSlow
+	row.ProfitKnown = metrics.ProfitKnown
+	row.ProfitMargin1h = metrics.ProfitMargin1h
+	row.ProfitPerRequest1h = metrics.ProfitPerRequest1h
+	row.CostSource = metrics.CostSource
+	row.DiscountRate = metrics.DiscountRate
 }
 
 func (s *Service) apply(
@@ -581,6 +614,11 @@ func (s *Service) apply(
 
 	plan := s.planAction(account, *row, evaluation, metrics, availableByGroup, now)
 	recordPlannedState(row, account, plan, now)
+
+	if isOperatorDisabled(account) {
+		row.LastAction = "inactive_skip"
+		return nil
+	}
 
 	if s.cfg.Mode == "observe" || !adaptiveWritesEnabled() {
 		return nil
@@ -649,12 +687,12 @@ func (s *Service) planAction(account accountSnapshot, row storage.AdaptiveDispat
 	}
 	shouldRecoverPause := evaluation.State != StateOpen || s.cfg.Mode != "full" || !s.cfg.AutoPause
 	plan.recoveryCandidate = shouldRecoverPause && s.cfg.AutoRecover && pauseApplied && pauseOwned
-	if account.Status != "active" || !account.Schedulable {
-		if plan.priorityChanged || plan.pauseCandidate || plan.recoveryCandidate {
-			plan.blocked = true
-			plan.blockedReason = "account is not active or is manually unschedulable"
+	if isOperatorDisabled(account) {
+		return actionPlan{
+			targetPriority:    account.Priority,
+			proposedAvailable: false,
+			reason:            "账号未启用或已人工停调，跳过动态调权",
 		}
-		return plan
 	}
 	if plan.pauseCandidate {
 		if reason := PauseProtectionReasonWithMinimum(account.GroupIDs, availableByGroup, s.cfg.MinAvailablePerGroup); reason != "" {
@@ -855,6 +893,7 @@ type accountSnapshot struct {
 	ID          int64
 	Name        string
 	Platform    string
+	BaseURL     string
 	Status      string
 	Schedulable bool
 	Priority    int64
@@ -866,7 +905,9 @@ type accountSnapshot struct {
 
 func loadAccounts(ctx context.Context, conn *sql.Conn) ([]accountSnapshot, error) {
 	rows, err := conn.QueryContext(ctx, `
-		select a.id, coalesce(a.name, ''), coalesce(a.platform, ''), coalesce(a.status, ''),
+		select a.id, coalesce(a.name, ''), coalesce(a.platform, ''),
+		       coalesce(a.credentials->>'base_url', ''),
+		       coalesce(a.status, ''),
 		       coalesce(a.schedulable, false), coalesce(a.priority, 0),
 		       case
 		         when coalesce(a.extra->'ohlao_upstream_binding'->>'channel_id', '') ~ '^[0-9]+$'
@@ -890,7 +931,7 @@ func loadAccounts(ctx context.Context, conn *sql.Conn) ([]accountSnapshot, error
 	for rows.Next() {
 		var account accountSnapshot
 		var groups pq.Int64Array
-		if err := rows.Scan(&account.ID, &account.Name, &account.Platform, &account.Status, &account.Schedulable, &account.Priority, &account.ChannelID, &account.TempUntil, &account.TempReason, &groups); err != nil {
+		if err := rows.Scan(&account.ID, &account.Name, &account.Platform, &account.BaseURL, &account.Status, &account.Schedulable, &account.Priority, &account.ChannelID, &account.TempUntil, &account.TempReason, &groups); err != nil {
 			return nil, err
 		}
 		account.GroupIDs = append([]int64(nil), groups...)
@@ -956,7 +997,7 @@ type errorMetric struct {
 	Class     ErrorClass
 }
 
-func loadMetrics(ctx context.Context, conn *sql.Conn, accounts []accountSnapshot, cfg config.AdaptiveDispatchConfig, costRates map[int64]float64, shortWindowSec int) (map[int64]Metrics, error) {
+func loadMetrics(ctx context.Context, conn *sql.Conn, accounts []accountSnapshot, cfg config.AdaptiveDispatchConfig, econSignals economicSignals, shortWindowSec int) (map[int64]Metrics, error) {
 	ids := make([]int64, 0, len(accounts))
 	for _, account := range accounts {
 		ids = append(ids, account.ID)
@@ -984,11 +1025,7 @@ func loadMetrics(ctx context.Context, conn *sql.Conn, accounts []accountSnapshot
 			Attempts15m:     u.Successes15m,
 			ProfitSamples1h: u.Successes1h,
 		}
-		if costRate, ok := costRates[account.ID]; ok && u.Revenue1h.Valid && u.Successes1h > 0 && u.Revenue1h.Float64 > 0 {
-			m.ProfitKnown = true
-			m.ProfitMargin1h = 1 - costRate
-			m.ProfitPerRequest1h = u.Revenue1h.Float64 * m.ProfitMargin1h / float64(u.Successes1h)
-		}
+		applyAccountEconomicSignal(&m, account.ID, u, econSignals)
 		if u.P901m.Valid {
 			m.ShortTTFTP90Ms = u.P901m.Int64
 			m.ShortSlow = u.Successes1m >= cfg.ShortSlowMinRequests1m && u.P901m.Int64 >= cfg.ShortSlowTTFTP90Ms
@@ -1048,26 +1085,237 @@ func loadMetrics(ctx context.Context, conn *sql.Conn, accounts []accountSnapshot
 	return result, nil
 }
 
-func loadChannelBalanceCostRates(ctx context.Context, opsDB *gorm.DB, at time.Time) (map[int64]float64, error) {
-	rates := map[int64]float64{}
-	if opsDB == nil {
-		return rates, nil
+type ledgerCostSignal struct {
+	CostRate     float64
+	DiscountRate float64
+}
+
+type contractCostSignal struct {
+	CostRate     float64
+	DiscountRate float64
+}
+
+type economicSignals struct {
+	AccountDiscounts map[int64]float64
+	LedgerRates      map[int64]ledgerCostSignal
+	ContractRates    map[int64]contractCostSignal
+}
+
+func effectiveDiscountRate(v float64) float64 {
+	if math.IsNaN(v) || math.IsInf(v, 0) || v <= 0 {
+		return 1
 	}
+	return v
+}
+
+func normalizeURLHostKey(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return ""
+	}
+	if !strings.Contains(trimmed, "://") {
+		trimmed = "https://" + trimmed
+	}
+	parsed, err := url.Parse(trimmed)
+	if err != nil {
+		return ""
+	}
+	return strings.ToLower(strings.TrimSpace(parsed.Host))
+}
+
+func applyAccountEconomicSignal(m *Metrics, accountID int64, u usageMetric, signals economicSignals) {
+	discountRate := 1.0
+	if d, ok := signals.AccountDiscounts[accountID]; ok && d > 0 {
+		discountRate = d
+	}
+	m.DiscountRate = discountRate
+
+	if sig, ok := signals.LedgerRates[accountID]; ok && u.Revenue1h.Valid && u.Successes1h > 0 && u.Revenue1h.Float64 > 0 {
+		m.ProfitKnown = true
+		m.ProfitMargin1h = 1 - sig.CostRate
+		m.ProfitPerRequest1h = u.Revenue1h.Float64 * m.ProfitMargin1h / float64(u.Successes1h)
+		m.CostSource = "ledger_daily"
+		m.DiscountRate = sig.DiscountRate
+		return
+	}
+	if u.CostRows1h > 0 && u.Successes1h > 0 && u.Revenue1h.Valid && u.Revenue1h.Float64 > 0 && u.UpstreamCost1h.Valid && u.UpstreamCost1h.Float64 > 0 {
+		discountedCost := u.UpstreamCost1h.Float64 * discountRate
+		costRate := discountedCost / u.Revenue1h.Float64
+		if !math.IsNaN(costRate) && !math.IsInf(costRate, 0) && costRate >= 0 {
+			m.ProfitKnown = true
+			m.ProfitMargin1h = 1 - costRate
+			m.ProfitPerRequest1h = (u.Revenue1h.Float64 - discountedCost) / float64(u.Successes1h)
+			m.CostSource = "realtime_1h"
+			m.DiscountRate = discountRate
+			return
+		}
+	}
+	if contract, ok := signals.ContractRates[accountID]; ok {
+		m.ProfitKnown = true
+		m.ProfitMargin1h = 1 - contract.CostRate
+		m.ProfitPerRequest1h = 0
+		m.CostSource = "contract_ratio"
+		m.DiscountRate = contract.DiscountRate
+		return
+	}
+	if sig, ok := signals.LedgerRates[accountID]; ok {
+		m.ProfitKnown = true
+		m.ProfitMargin1h = 1 - sig.CostRate
+		m.ProfitPerRequest1h = 0
+		m.CostSource = "ledger_daily"
+		m.DiscountRate = sig.DiscountRate
+	}
+}
+
+func loadEconomicSignals(ctx context.Context, opsDB *gorm.DB, accounts []accountSnapshot, at time.Time) (economicSignals, error) {
+	signals := economicSignals{
+		AccountDiscounts: map[int64]float64{},
+		LedgerRates:      map[int64]ledgerCostSignal{},
+		ContractRates:    map[int64]contractCostSignal{},
+	}
+	if opsDB == nil {
+		return signals, nil
+	}
+
+	var channels []storage.Channel
+	if err := opsDB.WithContext(ctx).Where("archived_at IS NULL").Find(&channels).Error; err != nil {
+		return signals, err
+	}
+	discountByChannelID := make(map[uint]float64, len(channels))
+	discountByHost := map[string]float64{}
+	for _, ch := range channels {
+		d := effectiveDiscountRate(ch.DiscountRate)
+		discountByChannelID[ch.ID] = d
+		if host := normalizeURLHostKey(ch.SiteURL); host != "" {
+			discountByHost[host] = d
+		}
+		if strings.TrimSpace(ch.URLAliasesJSON) != "" {
+			var aliases []string
+			if json.Unmarshal([]byte(ch.URLAliasesJSON), &aliases) == nil {
+				for _, alias := range aliases {
+					if host := normalizeURLHostKey(alias); host != "" {
+						discountByHost[host] = d
+					}
+				}
+			}
+		}
+	}
+	for _, account := range accounts {
+		d := 1.0
+		if account.ChannelID > 0 {
+			if cd, ok := discountByChannelID[uint(account.ChannelID)]; ok {
+				d = cd
+			}
+		} else if host := normalizeURLHostKey(account.BaseURL); host != "" {
+			if hd, ok := discountByHost[host]; ok {
+				d = hd
+			}
+		}
+		signals.AccountDiscounts[account.ID] = d
+	}
+
 	loc := time.FixedZone("Asia/Shanghai", 8*60*60)
 	date := at.In(loc).Format("2006-01-02")
-	freshAfter := at.Add(-20 * time.Minute)
-	var rows []storage.OHLaoAdaptiveAccountCostDaily
+	freshAfter := at.Add(-4 * time.Hour)
+	var ledgerRows []storage.OHLaoAdaptiveAccountCostDaily
 	if err := opsDB.WithContext(ctx).
-		Where("cost_date = ? AND coverage_complete = ? AND customer_billed > 0 AND synced_at >= ?", date, true, freshAfter).
-		Find(&rows).Error; err != nil {
-		return nil, err
+		Where("cost_date = ? AND customer_billed > 0 AND channel_balance_cost > 0 AND synced_at >= ?", date, freshAfter).
+		Order("synced_at desc").
+		Find(&ledgerRows).Error; err != nil {
+		return signals, err
 	}
-	for _, row := range rows {
-		rate := row.ChannelBalanceCost / row.CustomerBilled
-		if row.AccountID <= 0 || math.IsNaN(rate) || math.IsInf(rate, 0) || rate < 0 {
+	for _, row := range ledgerRows {
+		if row.AccountID <= 0 {
 			continue
 		}
-		rates[row.AccountID] = rate
+		if _, exists := signals.LedgerRates[row.AccountID]; exists {
+			continue
+		}
+		discountRate := 1.0
+		if row.ChannelID > 0 {
+			if cd, ok := discountByChannelID[row.ChannelID]; ok {
+				discountRate = cd
+			}
+		} else if ad, ok := signals.AccountDiscounts[row.AccountID]; ok {
+			discountRate = ad
+		}
+		rawRate := row.ChannelBalanceCost / row.CustomerBilled
+		costRate := rawRate * discountRate
+		if math.IsNaN(costRate) || math.IsInf(costRate, 0) || costRate < 0 {
+			continue
+		}
+		signals.LedgerRates[row.AccountID] = ledgerCostSignal{
+			CostRate:     costRate,
+			DiscountRate: discountRate,
+		}
+	}
+
+	var cacheRow storage.OHLaoRateMonitorCache
+	cacheErr := opsDB.WithContext(ctx).
+		Where("range_key = ?", "today").
+		Order("updated_at desc").
+		First(&cacheRow).Error
+	if errors.Is(cacheErr, gorm.ErrRecordNotFound) {
+		cacheErr = opsDB.WithContext(ctx).
+			Order("updated_at desc").
+			First(&cacheRow).Error
+	}
+	if cacheErr == nil && strings.TrimSpace(cacheRow.PayloadJSON) != "" {
+		var payload struct {
+			Items []struct {
+				AccountID              int64    `json:"account_id"`
+				LocalRatio             float64  `json:"local_ratio"`
+				UpstreamRatio          *float64 `json:"upstream_ratio"`
+				EffectiveUpstreamRatio *float64 `json:"effective_upstream_ratio"`
+				ChannelDiscountRate    float64  `json:"channel_discount_rate"`
+			} `json:"items"`
+		}
+		if json.Unmarshal([]byte(cacheRow.PayloadJSON), &payload) == nil {
+			for _, item := range payload.Items {
+				if item.AccountID <= 0 || item.LocalRatio <= 0 {
+					continue
+				}
+				discountRate := 1.0
+				if item.ChannelDiscountRate > 0 && !math.IsNaN(item.ChannelDiscountRate) && !math.IsInf(item.ChannelDiscountRate, 0) {
+					discountRate = item.ChannelDiscountRate
+				} else if ad, ok := signals.AccountDiscounts[item.AccountID]; ok {
+					discountRate = ad
+				}
+				effRatio := 0.0
+				if item.EffectiveUpstreamRatio != nil && *item.EffectiveUpstreamRatio > 0 {
+					effRatio = *item.EffectiveUpstreamRatio
+				} else if item.UpstreamRatio != nil && *item.UpstreamRatio > 0 {
+					effRatio = *item.UpstreamRatio * discountRate
+				}
+				if effRatio <= 0 {
+					continue
+				}
+				costRate := effRatio / item.LocalRatio
+				if math.IsNaN(costRate) || math.IsInf(costRate, 0) || costRate < 0 {
+					continue
+				}
+				if existing, ok := signals.ContractRates[item.AccountID]; ok && existing.CostRate >= costRate {
+					continue
+				}
+				signals.ContractRates[item.AccountID] = contractCostSignal{
+					CostRate:     costRate,
+					DiscountRate: discountRate,
+				}
+			}
+		}
+	}
+
+	return signals, nil
+}
+
+func loadChannelBalanceCostRates(ctx context.Context, opsDB *gorm.DB, at time.Time) (map[int64]float64, error) {
+	signals, err := loadEconomicSignals(ctx, opsDB, nil, at)
+	if err != nil {
+		return nil, err
+	}
+	rates := make(map[int64]float64, len(signals.LedgerRates))
+	for id, sig := range signals.LedgerRates {
+		rates[id] = sig.CostRate
 	}
 	return rates, nil
 }
@@ -1078,9 +1326,9 @@ func loadUsageMetrics(ctx context.Context, conn *sql.Conn, ids []int64, shortWin
 		       count(*) filter (where created_at > now() - make_interval(secs => $2)),
 		       count(*) filter (where created_at > now() - interval '15 minutes'),
 		       count(*),
-		       count(*) filter (where account_stats_cost is not null),
+		       count(*) filter (where coalesce(account_stats_cost, total_cost) is not null),
 		       sum(actual_cost)::double precision,
-		       (sum(account_stats_cost * account_rate_multiplier) filter (where account_stats_cost is not null))::double precision,
+		       (sum(coalesce(account_stats_cost, total_cost) * coalesce(account_rate_multiplier, 1)) filter (where coalesce(account_stats_cost, total_cost) is not null))::double precision,
 		       percentile_disc(0.9) within group (order by first_token_ms)
 		         filter (where created_at > now() - make_interval(secs => $2) and first_token_ms is not null),
 		       percentile_disc(0.9) within group (order by first_token_ms)

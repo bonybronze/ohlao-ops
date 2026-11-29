@@ -297,4 +297,58 @@ func TestPriorityModeStillRecoversAutoPause(t *testing.T) {
 	}
 }
 
+func TestPolicyIdleCooldownBreaksDeadlocks(t *testing.T) {
+	policy := NewPolicy(config.AdaptiveDispatchConfig{CooldownSeconds: 300}.WithDefaults())
+	now := time.Now()
+
+	halfToObserve := policy.Evaluate(StateHalfOpen, now.Add(-6*time.Minute), Metrics{}, now)
+	if halfToObserve.State != StateObserve {
+		t.Fatalf("half_open idle cooldown = %q, want observe", halfToObserve.State)
+	}
+
+	degradedToObserve := policy.Evaluate(StateDegraded, now.Add(-6*time.Minute), Metrics{}, now)
+	if degradedToObserve.State != StateObserve {
+		t.Fatalf("degraded idle cooldown = %q, want observe", degradedToObserve.State)
+	}
+
+	observeWait := policy.Evaluate(StateObserve, now.Add(-6*time.Minute), Metrics{}, now)
+	if observeWait.State != StateObserve {
+		t.Fatalf("observe before 2*cooldown = %q, want observe", observeWait.State)
+	}
+
+	observeToHealthy := policy.Evaluate(StateObserve, now.Add(-11*time.Minute), Metrics{}, now)
+	if observeToHealthy.State != StateHealthy {
+		t.Fatalf("observe idle cooldown = %q, want healthy", observeToHealthy.State)
+	}
+
+	lowBalanceObserve := policy.Evaluate(StateObserve, now.Add(-15*time.Minute), Metrics{LowBalance: true}, now)
+	if lowBalanceObserve.State != StateObserve {
+		t.Fatalf("low-balance observe should stay observe, got %q", lowBalanceObserve.State)
+	}
+}
+
+func TestPolicyLowMarginSoftDemotesHealthyAccount(t *testing.T) {
+	policy := NewPolicy(config.AdaptiveDispatchConfig{PriorityProfile: "profit"}.WithDefaults())
+	demoted, reason := policy.PriorityForObjective(100, StateHealthy, Metrics{
+		ProfitKnown:        true,
+		ProfitSamples1h:    20,
+		LongTTFTP90Ms:      3_000,
+		ProfitMargin1h:     0.05,
+		ProfitPerRequest1h: 0.001,
+		CostSource:         "realtime_1h",
+	})
+	if demoted != 180 || reason == "" {
+		t.Fatalf("low margin soft demote = (%d, %q), want (180, non-empty)", demoted, reason)
+	}
+
+	promotedContract, reasonContract := policy.PriorityForObjective(100, StateHealthy, Metrics{
+		ProfitKnown:    true,
+		ProfitMargin1h: 0.72,
+		CostSource:     "contract_ratio",
+	})
+	if promotedContract >= 100 || reasonContract == "" {
+		t.Fatalf("contract_ratio profitable account should promote below 100, got (%d, %q)", promotedContract, reasonContract)
+	}
+}
+
 func ptrTime(value time.Time) *time.Time { return &value }

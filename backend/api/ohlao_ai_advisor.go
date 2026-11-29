@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/bejix/upstream-ops/backend/storage"
+	"github.com/bejix/upstream-ops/backend/sub2api"
 	"github.com/gin-gonic/gin"
 	"github.com/go-resty/resty/v2"
 	"github.com/lib/pq"
@@ -29,7 +30,7 @@ const (
 	defaultAIAdvisorMaxOutputTokens  = 800
 	defaultAIAdvisorDailyTokenBudget = int64(500_000)
 	defaultAIAdvisorConfidence       = 0.75
-	aiAdvisorMaxInputAccounts        = 32
+	aiAdvisorMaxInputAccounts        = 48
 )
 
 var aiAdvisorRunGate = make(chan struct{}, 1)
@@ -150,6 +151,8 @@ type aiAdvisorAccountInput struct {
 	UpstreamCost1h         float64  `json:"upstream_cost_1h"`
 	GrossProfit1h          float64  `json:"gross_profit_1h"`
 	Margin1h               *float64 `json:"margin_1h,omitempty"`
+	ChannelDiscountRate    float64  `json:"channel_discount_rate"`
+	EconomicsSource        string   `json:"economics_source,omitempty"`
 	EconomicsSamples1h     int64    `json:"economics_samples_1h"`
 	HealthState            string   `json:"health_state"`
 	TemporarilyUnavailable bool     `json:"temporarily_unavailable"`
@@ -162,19 +165,17 @@ type aiAdvisorAccountEconomics struct {
 }
 
 func aiAdvisorInputRank(item aiAdvisorAccountInput) int {
-	if item.RulePriority != item.Priority || !item.RuleAvailable {
+	if item.Errors1h > 0 || (item.TTFTP90Ms != nil && *item.TTFTP90Ms >= 10000) {
 		return 0
 	}
-	if item.HealthState != "healthy" && item.HealthState != "unknown" {
+	if item.RulePriority != item.Priority || !item.RuleAvailable ||
+		(item.HealthState != "healthy" && item.HealthState != "unknown") {
 		return 1
 	}
-	if item.Errors1h > 0 {
+	if item.Requests1h > 0 {
 		return 2
 	}
-	if item.Requests1h > 0 {
-		return 3
-	}
-	return 4
+	return 3
 }
 
 func ohlaoAIAdvisorConfig(c *gin.Context, d *Deps) {
@@ -340,6 +341,12 @@ func buildAIAdvisorConfigView(ctx context.Context, d *Deps) (*aiAdvisorConfigVie
 	for i := range runs {
 		views = append(views, aiAdvisorRunToView(&runs[i]))
 	}
+	writesAllowed := !strings.EqualFold(strings.TrimSpace(os.Getenv("SUB2API_SCHEDULER_WRITE_DISABLED")), "true")
+	effectiveAuthority := cfg.Authority
+	if !writesAllowed && cfg.Authority == "guarded_auto" {
+		effectiveAuthority = "approval"
+	}
+	automaticEnabled := writesAllowed && cfg.Authority == "guarded_auto"
 	view := &aiAdvisorConfigView{
 		Enabled:                 cfg.Enabled,
 		AutoSchedule:            cfg.AutoSchedule,
@@ -347,8 +354,8 @@ func buildAIAdvisorConfigView(ctx context.Context, d *Deps) (*aiAdvisorConfigVie
 		Model:                   cfg.Model,
 		APIKeyConfigured:        cfg.APIKeyCipher != "",
 		Authority:               cfg.Authority,
-		EffectiveAuthority:      "advisory",
-		AutomaticActionsEnabled: false,
+		EffectiveAuthority:      effectiveAuthority,
+		AutomaticActionsEnabled: automaticEnabled,
 		IntervalMinutes:         cfg.IntervalMinutes,
 		TimeoutSeconds:          cfg.TimeoutSeconds,
 		MaxOutputTokens:         cfg.MaxOutputTokens,
@@ -780,8 +787,12 @@ func runAIAdvisorEvaluation(ctx context.Context, d *Deps, trigger string) (view 
 			ruleStates[state.AccountID] = state
 		}
 	}
+	discountByChannelName, discountByHost := loadAIAdvisorChannelDiscounts(ctx, d.DB)
 	focusGroups := map[string]struct{}{}
 	for _, account := range accounts {
+		if !account.Schedulable || !strings.EqualFold(account.Status, "active") {
+			continue
+		}
 		state := ruleStates[account.ID].RecommendedState
 		if account.Requests1h <= 0 && account.Errors1h <= 0 && (state == "" || state == "healthy") {
 			continue
@@ -794,6 +805,9 @@ func runAIAdvisorEvaluation(ctx context.Context, d *Deps, trigger string) (view 
 	accountByID := make(map[int64]ohlaoSchedulerAccount, len(accounts))
 	now := time.Now()
 	for _, account := range accounts {
+		if !account.Schedulable || !strings.EqualFold(account.Status, "active") {
+			continue
+		}
 		ruleState, hasRuleState := ruleStates[account.ID]
 		state := ruleState.RecommendedState
 		if state == "" {
@@ -812,15 +826,28 @@ func runAIAdvisorEvaluation(ctx context.Context, d *Deps, trigger string) (view 
 			continue
 		}
 		accountByID[account.ID] = account
+		discountRate := resolveAIAdvisorAccountDiscount(account, ruleState, hasRuleState, discountByChannelName, discountByHost)
 		economic := economics[account.ID]
+		discountedUpstream := economic.UpstreamCost * discountRate
 		grossProfit := 0.0
 		var margin *float64
+		economicsSource := ""
 		if economic.Samples > 0 {
-			grossProfit = economic.Revenue - economic.UpstreamCost
+			grossProfit = economic.Revenue - discountedUpstream
 		}
 		if economic.Samples > 0 && economic.Revenue > 0 {
 			value := grossProfit / economic.Revenue
 			margin = &value
+			economicsSource = "realtime_1h"
+		}
+		if hasRuleState && ruleState.ProfitKnown && (ruleState.CostSource == "ledger_daily" || margin == nil) {
+			value := ruleState.ProfitMargin1h
+			margin = &value
+			economicsSource = ruleState.CostSource
+			if economic.Samples > 0 && economic.Revenue > 0 {
+				grossProfit = economic.Revenue * value
+				discountedUpstream = economic.Revenue - grossProfit
+			}
 		}
 		rulePriority := account.Priority
 		ruleAvailable := account.TempUnschedulableUntil == nil || !account.TempUnschedulableUntil.After(now)
@@ -845,9 +872,11 @@ func runAIAdvisorEvaluation(ctx context.Context, d *Deps, trigger string) (view 
 			TTFTP50Ms:              account.TTFTP50Ms,
 			TTFTP90Ms:              account.TTFTP90Ms,
 			Revenue1h:              economic.Revenue,
-			UpstreamCost1h:         economic.UpstreamCost,
+			UpstreamCost1h:         discountedUpstream,
 			GrossProfit1h:          grossProfit,
 			Margin1h:               margin,
+			ChannelDiscountRate:    discountRate,
+			EconomicsSource:        economicsSource,
 			EconomicsSamples1h:     economic.Samples,
 			HealthState:            state,
 			TemporarilyUnavailable: account.TempUnschedulableUntil != nil && account.TempUnschedulableUntil.After(now),
@@ -876,6 +905,30 @@ func runAIAdvisorEvaluation(ctx context.Context, d *Deps, trigger string) (view 
 	}
 	accountByID = selectedAccounts
 	run.InputAccounts = len(input)
+	if len(input) == 0 {
+		result := &aiAdvisorEvaluationResult{
+			GeneratedAt:             time.Now(),
+			Summary:                 "当前无可调度活跃账号，跳过本次 AI 评估",
+			Confidence:              1,
+			Recommendations:         []aiAdvisorRecommendation{},
+			AutomaticActionsApplied: false,
+		}
+		rawResult, marshalErr := json.Marshal(result)
+		if marshalErr != nil {
+			return nil, marshalErr
+		}
+		run.Status = "completed"
+		run.Summary = result.Summary
+		run.ResultJSON = string(rawResult)
+		finished := time.Now()
+		run.FinishedAt = &finished
+		run.DurationMS = finished.Sub(started).Milliseconds()
+		if err := d.DB.WithContext(ctx).Save(run).Error; err != nil {
+			return nil, err
+		}
+		converted := aiAdvisorRunToView(run)
+		return &converted, nil
+	}
 	dispatchEvidence, err := loadAIAdvisorDispatchEvidence(ctx, d)
 	if err != nil {
 		return nil, fmt.Errorf("load AI advisor dispatch evidence: %w", err)
@@ -937,6 +990,12 @@ func runAIAdvisorEvaluation(ctx context.Context, d *Deps, trigger string) (view 
 	}
 	result.GeneratedAt = time.Now()
 	result.AutomaticActionsApplied = false
+	if cfg.Authority == "guarded_auto" && !strings.EqualFold(strings.TrimSpace(os.Getenv("SUB2API_SCHEDULER_WRITE_DISABLED")), "true") {
+		applied := applyGuardedAutoAIRecommendations(ctx, d.DB, newSub2APIWriter(), result, ruleStates, accountByID, time.Now())
+		if applied > 0 {
+			result.AutomaticActionsApplied = true
+		}
+	}
 	rawResult, err := json.Marshal(result)
 	if err != nil {
 		return nil, err
@@ -961,9 +1020,9 @@ func loadAIAdvisorAccountEconomics(ctx context.Context, db *sql.DB, accountIDs [
 	}
 	rows, err := db.QueryContext(ctx, `
 		select account_id,
-		       count(account_stats_cost),
+		       count(coalesce(account_stats_cost, total_cost)),
 		       coalesce(sum(actual_cost), 0)::double precision,
-		       coalesce(sum(coalesce(account_stats_cost, 0) * coalesce(account_rate_multiplier, 1)), 0)::double precision
+		       coalesce(sum(coalesce(account_stats_cost, total_cost) * coalesce(account_rate_multiplier, 1)), 0)::double precision
 		from usage_logs
 		where account_id = any($1)
 		  and created_at > now() - interval '1 hour'
@@ -982,6 +1041,186 @@ func loadAIAdvisorAccountEconomics(ctx context.Context, db *sql.DB, accountIDs [
 		result[accountID] = item
 	}
 	return result, rows.Err()
+}
+
+func loadAIAdvisorChannelDiscounts(ctx context.Context, db *gorm.DB) (map[string]float64, map[string]float64) {
+	byName := map[string]float64{}
+	byHost := map[string]float64{}
+	if db == nil {
+		return byName, byHost
+	}
+	var channels []storage.Channel
+	if err := db.WithContext(ctx).Where("archived_at IS NULL").Find(&channels).Error; err != nil {
+		return byName, byHost
+	}
+	for _, ch := range channels {
+		d := effectiveChannelDiscountRate(ch.DiscountRate)
+		if name := strings.ToLower(strings.TrimSpace(ch.Name)); name != "" {
+			byName[name] = d
+		}
+		if host := normalizeAIAdvisorURLHost(ch.SiteURL); host != "" {
+			byHost[host] = d
+		}
+		if strings.TrimSpace(ch.URLAliasesJSON) != "" {
+			var aliases []string
+			if json.Unmarshal([]byte(ch.URLAliasesJSON), &aliases) == nil {
+				for _, alias := range aliases {
+					if host := normalizeAIAdvisorURLHost(alias); host != "" {
+						byHost[host] = d
+					}
+				}
+			}
+		}
+	}
+	return byName, byHost
+}
+
+func normalizeAIAdvisorURLHost(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return ""
+	}
+	if !strings.Contains(trimmed, "://") {
+		trimmed = "https://" + trimmed
+	}
+	parsed, err := url.Parse(trimmed)
+	if err != nil {
+		return ""
+	}
+	return strings.ToLower(strings.TrimSpace(parsed.Host))
+}
+
+func resolveAIAdvisorAccountDiscount(
+	account ohlaoSchedulerAccount,
+	ruleState storage.AdaptiveDispatchState,
+	hasRuleState bool,
+	byName map[string]float64,
+	byHost map[string]float64,
+) float64 {
+	if hasRuleState && ruleState.DiscountRate > 0 && !math.IsNaN(ruleState.DiscountRate) && !math.IsInf(ruleState.DiscountRate, 0) {
+		return ruleState.DiscountRate
+	}
+	for _, chName := range account.Channels {
+		if d, ok := byName[strings.ToLower(strings.TrimSpace(chName))]; ok {
+			return d
+		}
+	}
+	if host := normalizeAIAdvisorURLHost(account.BaseURL); host != "" {
+		if d, ok := byHost[host]; ok {
+			return d
+		}
+	}
+	return 1.0
+}
+
+func applyGuardedAutoAIRecommendations(
+	ctx context.Context,
+	opsDB *gorm.DB,
+	writer sub2api.Writer,
+	result *aiAdvisorEvaluationResult,
+	ruleStates map[int64]storage.AdaptiveDispatchState,
+	accountByID map[int64]ohlaoSchedulerAccount,
+	now time.Time,
+) int {
+	if opsDB == nil || writer == nil || result == nil {
+		return 0
+	}
+	store := storage.NewAdaptiveDispatchStates(opsDB)
+	applied := 0
+	for _, rec := range result.Recommendations {
+		if !rec.Eligible || rec.RequiresApproval || rec.TargetPriority == nil {
+			continue
+		}
+		target := *rec.TargetPriority
+		if target < 10 || target > 899 {
+			continue
+		}
+		account, ok := accountByID[rec.AccountID]
+		if !ok || !account.Schedulable || !strings.EqualFold(account.Status, "active") {
+			continue
+		}
+		if account.TempUnschedulableUntil != nil && account.TempUnschedulableUntil.After(now) {
+			continue
+		}
+		diff := target - account.Priority
+		if diff < 0 {
+			diff = -diff
+		}
+		if diff == 0 || diff > 200 {
+			continue
+		}
+		ruleState, hasRule := ruleStates[rec.AccountID]
+		if hasRule {
+			if !ruleState.PlannedAvailable || (ruleState.RecommendedState != "" && ruleState.RecommendedState != "healthy") {
+				continue
+			}
+			switch rec.Action {
+			case "prioritize":
+				if target >= account.Priority || target >= ruleState.PlannedPriority {
+					continue
+				}
+			case "deprioritize":
+				if target <= account.Priority || target <= ruleState.PlannedPriority {
+					continue
+				}
+			case "adjust_priority":
+				if ruleState.PlannedPriority < account.Priority && (target < ruleState.PlannedPriority || target >= account.Priority) {
+					continue
+				}
+				if ruleState.PlannedPriority > account.Priority && (target > ruleState.PlannedPriority || target <= account.Priority) {
+					continue
+				}
+			default:
+				continue
+			}
+		} else if rec.Action != "prioritize" && rec.Action != "deprioritize" && rec.Action != "adjust_priority" {
+			continue
+		}
+
+		reason := truncateText(fmt.Sprintf("ohlao-ai-auto:%s: %s", rec.Action, strings.TrimSpace(rec.Reason)), 220)
+		if _, err := writer.SetAccountPriority(ctx, rec.AccountID, target, reason); err != nil {
+			continue
+		}
+
+		var st storage.AdaptiveDispatchState
+		if hasRule {
+			st = ruleState
+		} else {
+			_ = opsDB.WithContext(ctx).Where("account_id = ?", rec.AccountID).First(&st).Error
+		}
+		if st.AccountID == 0 {
+			st.AccountID = rec.AccountID
+			st.State = "healthy"
+			st.RecommendedState = "healthy"
+		}
+		st.AccountName = account.Name
+		st.Platform = account.Platform
+		if !st.HasBaselinePriority {
+			st.BaselinePriority = account.Priority
+			st.HasBaselinePriority = true
+		}
+		st.PriorityApplied = true
+		st.AutoPriority = target
+		st.ActualPriority = target
+		st.ActionApplied = true
+		st.LastAction = "ai_auto_apply"
+		st.LastReason = truncateText(fmt.Sprintf("[AI自动:%s] %s", rec.Action, rec.Reason), 500)
+		st.LastActionAt = &now
+		_ = store.Save(ctx, &st)
+		_ = store.RecordEvent(ctx, &storage.AdaptiveDispatchEvent{
+			AccountID:        rec.AccountID,
+			AccountName:      account.Name,
+			GroupNames:       strings.Join(account.Groups, ", "),
+			Action:           "ai_auto_apply",
+			PreviousPriority: account.Priority,
+			TargetPriority:   target,
+			Reason:           truncateText(fmt.Sprintf("[AI自动:%s] %s", rec.Action, rec.Reason), 500),
+			Mode:             "guarded_auto",
+			CreatedAt:        now,
+		})
+		applied++
+	}
+	return applied
 }
 
 func loadAIAdvisorDispatchEvidence(ctx context.Context, d *Deps) (map[string]any, error) {

@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"net/http"
@@ -247,6 +248,153 @@ func ohlaoRollbackAdaptiveDispatch(c *gin.Context, d *Deps) {
 		"failed":      failed,
 		"errors":      errMsgs,
 		"snapshot":    snapshot,
+	}})
+}
+
+// ohlaoRecalibrateAdaptiveDispatch clears stale state-machine lockups and
+// re-anchors account baseline priorities to live Sub2API values without
+// mutating upstream account priorities.
+func ohlaoRecalibrateAdaptiveDispatch(c *gin.Context, d *Deps) {
+	if d == nil || d.DB == nil {
+		fail(c, http.StatusServiceUnavailable, errors.New("adaptive dispatch storage is unavailable"))
+		return
+	}
+	ctx, cancel := contextWithTimeout(c, 25*time.Second)
+	defer cancel()
+
+	sub2DB, err := openSub2DB(ctx)
+	if err != nil {
+		fail(c, http.StatusServiceUnavailable, fmt.Errorf("sub2api database is unavailable: %w", err))
+		return
+	}
+	defer sub2DB.Close()
+
+	type liveAccount struct {
+		priority    int64
+		status      string
+		schedulable bool
+		tempUntil   sql.NullTime
+		tempReason  string
+	}
+	rows, err := sub2DB.QueryContext(ctx, `
+		select id, coalesce(priority, 0), coalesce(status, ''), coalesce(schedulable, false),
+		       temp_unschedulable_until, coalesce(temp_unschedulable_reason, '')
+		from accounts
+		where deleted_at is null
+	`)
+	if err != nil {
+		fail(c, http.StatusInternalServerError, err)
+		return
+	}
+	defer rows.Close()
+
+	liveByID := map[int64]liveAccount{}
+	for rows.Next() {
+		var id int64
+		var item liveAccount
+		if scanErr := rows.Scan(&id, &item.priority, &item.status, &item.schedulable, &item.tempUntil, &item.tempReason); scanErr != nil {
+			fail(c, http.StatusInternalServerError, scanErr)
+			return
+		}
+		liveByID[id] = item
+	}
+	if err := rows.Err(); err != nil {
+		fail(c, http.StatusInternalServerError, err)
+		return
+	}
+
+	store := storage.NewAdaptiveDispatchStates(d.DB)
+	states, err := store.List(ctx)
+	if err != nil {
+		fail(c, http.StatusInternalServerError, err)
+		return
+	}
+
+	now := time.Now()
+	recalibrated := 0
+	for i := range states {
+		st := &states[i]
+		live, ok := liveByID[st.AccountID]
+		if !ok {
+			continue
+		}
+		disabled := live.status != "active" || !live.schedulable
+		hasAutoPause := live.tempUntil.Valid && live.tempUntil.Time.After(now) &&
+			strings.HasPrefix(strings.TrimSpace(live.tempReason), "ohlao-auto:")
+		needReset := disabled || (!st.PriorityApplied && !hasAutoPause && (st.State != string(dispatch.StateHealthy) ||
+			st.RecommendedState != string(dispatch.StateHealthy) ||
+			st.CandidateState != "" ||
+			st.PlannedChanged ||
+			st.PlannedBlocked ||
+			st.BaselinePriority != live.priority ||
+			st.PauseApplied))
+		if !needReset {
+			continue
+		}
+		if !hasAutoPause {
+			st.PauseApplied = false
+		}
+		if disabled {
+			st.PriorityApplied = false
+			st.AutoPriority = 0
+		}
+		if !st.PriorityApplied {
+			st.BaselinePriority = live.priority
+			st.HasBaselinePriority = true
+		}
+		available := !disabled && !(live.tempUntil.Valid && live.tempUntil.Time.After(now))
+		st.State = string(dispatch.StateHealthy)
+		st.RecommendedState = string(dispatch.StateHealthy)
+		st.CandidateState = ""
+		st.CandidateSince = nil
+		st.ConsecutiveFailures = 0
+		st.ProbeSuccesses = 0
+		st.ActualPriority = live.priority
+		st.ActualAvailable = available
+		st.PlannedPriority = live.priority
+		st.PlannedAvailable = available
+		st.PlannedAction = "none"
+		st.PlannedReason = "基线校准：已清理滞留状态并重锚基准优先级"
+		st.PlannedChanged = false
+		st.PlannedBlocked = false
+		st.ActionApplied = false
+		st.LastAction = "recalibrate"
+		st.LastReason = "基线校准：已清理滞留状态并重锚基准优先级"
+		st.LastActionAt = &now
+		st.LastTransitionAt = &now
+		if saveErr := store.Save(ctx, st); saveErr != nil {
+			fail(c, http.StatusInternalServerError, saveErr)
+			return
+		}
+		recalibrated++
+	}
+
+	if recalibrated > 0 {
+		if run, runErr := store.Run(ctx); runErr == nil && run != nil {
+			run.Blocked = 0
+			run.PlannedChanges = 0
+			run.LastResult = fmt.Sprintf("recalibrated=%d", recalibrated)
+			run.UpdatedAt = now
+			_ = store.SaveRun(ctx, run)
+		}
+		_ = store.RecordEvent(ctx, &storage.AdaptiveDispatchEvent{
+			AccountID:   0,
+			AccountName: fmt.Sprintf("全量基线校准（%d 个账号）", recalibrated),
+			Action:      "recalibrate",
+			Reason:      "已清理历史滞留状态及非活跃账号阻塞噪音，重新锚定当前线上基准优先级",
+			Mode:        "recalibrate",
+			CreatedAt:   now,
+		})
+	}
+
+	snapshot, err := buildOHLaoAdaptiveDispatchSnapshot(ctx, d)
+	if err != nil {
+		fail(c, http.StatusInternalServerError, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": gin.H{
+		"recalibrated": recalibrated,
+		"snapshot":     snapshot,
 	}})
 }
 

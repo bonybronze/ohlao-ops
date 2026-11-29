@@ -2,8 +2,10 @@ package dispatch
 
 import (
 	"context"
+	"database/sql"
 	"io"
 	"log/slog"
+	"math"
 	"path/filepath"
 	"testing"
 	"time"
@@ -280,5 +282,164 @@ func TestServiceHalfOpenProbeCooldownAnd404DoesNotReopen(t *testing.T) {
 	}
 	if probeCalls != 1 {
 		t.Fatalf("expected probe cooldown to prevent second probe call, got %d", probeCalls)
+	}
+}
+
+func TestServiceManualDisabledAccountsDoNotEmitBlockedNoise(t *testing.T) {
+	db := openDispatchTestDB(t)
+	now := time.Now()
+	store := storage.NewAdaptiveDispatchStates(db)
+	past := now.Add(-20 * time.Minute)
+	if err := store.Save(context.Background(), &storage.AdaptiveDispatchState{
+		AccountID:        201,
+		AccountName:      "DISABLED-DEADLOCK",
+		State:            string(StateDegraded),
+		RecommendedState: string(StateDegraded),
+		LastTransitionAt: &past,
+		BaselinePriority: 20,
+		HasBaselinePriority: true,
+	}); err != nil {
+		t.Fatalf("seed disabled deadlock state: %v", err)
+	}
+
+	cfg := config.DefaultAdaptiveDispatchConfig()
+	cfg.Mode = "full"
+	svc := NewService(cfg, db, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	writer := &fakeSub2Writer{}
+	svc.SetWriter(writer)
+	svc.loadSnapshotFn = func(ctx context.Context, _ time.Time) (*snapshotBundle, error) {
+		return &snapshotBundle{
+			Accounts: []accountSnapshot{
+				{ID: 201, Name: "DISABLED-DEADLOCK", Status: "active", Schedulable: false, Priority: 50, GroupIDs: []int64{10}},
+			},
+			Metrics:    map[int64]Metrics{},
+			GroupNames: map[int64]string{10: "grp-a"},
+		}, nil
+	}
+
+	if err := svc.Run(context.Background()); err != nil {
+		t.Fatalf("service run: %v", err)
+	}
+	if len(writer.priorityCalls) != 0 || len(writer.pausedCalls) != 0 {
+		t.Fatalf("disabled account must not trigger sub2api writes, got %+v", writer)
+	}
+	run, err := store.Run(context.Background())
+	if err != nil {
+		t.Fatalf("load run: %v", err)
+	}
+	if run.Blocked != 0 || run.PlannedChanges != 0 {
+		t.Fatalf("expected zero blocked/planned_changes for disabled accounts, got blocked=%d planned_changes=%d", run.Blocked, run.PlannedChanges)
+	}
+	states, _ := store.List(context.Background())
+	if len(states) != 1 || states[0].LastAction != "inactive_skip" || states[0].State != string(StateHealthy) || states[0].PlannedBlocked {
+		t.Fatalf("unexpected disabled account state: %+v", states)
+	}
+}
+
+func TestLoadEconomicSignalsThreeTiersAndDiscountMargin(t *testing.T) {
+	db := openDispatchTestDB(t)
+	now := time.Now()
+	ch1 := storage.Channel{
+		Name:         "DiscountChannel",
+		Type:         "newapi",
+		SiteURL:      "https://up-a.example.com",
+		DiscountRate: 0.7,
+	}
+	if err := db.Create(&ch1).Error; err != nil {
+		t.Fatalf("create ch1: %v", err)
+	}
+	ch2 := storage.Channel{
+		Name:         "FullPriceChannel",
+		Type:         "newapi",
+		SiteURL:      "https://up-b.example.com",
+		DiscountRate: 1.0,
+	}
+	if err := db.Create(&ch2).Error; err != nil {
+		t.Fatalf("create ch2: %v", err)
+	}
+
+	loc := time.FixedZone("Asia/Shanghai", 8*60*60)
+	date := now.In(loc).Format("2006-01-02")
+	// Even with coverage_complete=false, single account ledger cost must be accepted and discounted.
+	if err := db.Create(&storage.OHLaoAdaptiveAccountCostDaily{
+		CostDate:           date,
+		AccountID:          301,
+		ChannelID:          ch1.ID,
+		CustomerBilled:     100,
+		ChannelBalanceCost: 80,
+		RequestCount:       50,
+		CostSource:         "channel_today",
+		CoverageComplete:   false,
+		SyncedAt:           now.Add(-30 * time.Minute),
+	}).Error; err != nil {
+		t.Fatalf("create ledger row: %v", err)
+	}
+
+	// Tier 3 contract ratio cache for account 303 (effective 0.92 vs local 1.0 => 8% margin => soft demote)
+	// and account 304 (effective 0.35 vs local 1.0 => 65% margin => promote).
+	cacheJSON := `{"items":[
+		{"account_id":303,"local_ratio":1.0,"effective_upstream_ratio":0.92,"channel_discount_rate":1.0},
+		{"account_id":304,"local_ratio":1.0,"effective_upstream_ratio":0.35,"channel_discount_rate":0.7}
+	]}`
+	if err := db.Create(&storage.OHLaoRateMonitorCache{
+		CacheKey:    "today|all",
+		RangeKey:    "today",
+		RangeStart:  date,
+		RangeEnd:    date,
+		ChannelKey:  "all",
+		PayloadJSON: cacheJSON,
+	}).Error; err != nil {
+		t.Fatalf("create rate monitor cache: %v", err)
+	}
+
+	accounts := []accountSnapshot{
+		{ID: 301, Name: "LEDGER-ACC", ChannelID: int64(ch1.ID), Priority: 100},
+		{ID: 302, Name: "RT1H-HOST-MATCH", BaseURL: "https://up-a.example.com/v1", Priority: 100},
+		{ID: 303, Name: "CONTRACT-LOW", ChannelID: int64(ch2.ID), Priority: 100},
+		{ID: 304, Name: "CONTRACT-HIGH", ChannelID: int64(ch1.ID), Priority: 100},
+	}
+	signals, err := loadEconomicSignals(context.Background(), db, accounts, now)
+	if err != nil {
+		t.Fatalf("loadEconomicSignals: %v", err)
+	}
+
+	// Tier 1: ledger_daily with coverage_complete=false & discount 0.7 => costRate=0.56 => margin=0.44
+	var m301 Metrics
+	applyAccountEconomicSignal(&m301, 301, usageMetric{
+		Successes1h: 25,
+		Revenue1h:   sql.NullFloat64{Float64: 10, Valid: true},
+	}, signals)
+	if !m301.ProfitKnown || m301.CostSource != "ledger_daily" || math.Abs(m301.ProfitMargin1h-0.44) > 1e-6 {
+		t.Fatalf("account 301 Tier 1 mismatch: %+v", m301)
+	}
+
+	// Tier 2: realtime_1h matched by BaseURL host to ch1 (0.7) => cost=12*0.7=8.4 => margin=0.16
+	var m302 Metrics
+	applyAccountEconomicSignal(&m302, 302, usageMetric{
+		Successes1h:    20,
+		CostRows1h:     20,
+		Revenue1h:      sql.NullFloat64{Float64: 10, Valid: true},
+		UpstreamCost1h: sql.NullFloat64{Float64: 12, Valid: true},
+	}, signals)
+	if !m302.ProfitKnown || m302.CostSource != "realtime_1h" || math.Abs(m302.ProfitMargin1h-0.16) > 1e-6 {
+		t.Fatalf("account 302 Tier 2 mismatch: %+v", m302)
+	}
+
+	// Tier 3 low margin (8%) => PriorityForObjective soft demotes from 100 to 180
+	var m303 Metrics
+	applyAccountEconomicSignal(&m303, 303, usageMetric{}, signals)
+	if !m303.ProfitKnown || m303.CostSource != "contract_ratio" || math.Abs(m303.ProfitMargin1h-0.08) > 1e-6 {
+		t.Fatalf("account 303 Tier 3 mismatch: %+v", m303)
+	}
+	policy := NewPolicy(config.AdaptiveDispatchConfig{PriorityProfile: "profit"}.WithDefaults())
+	if target, _ := policy.PriorityForObjective(100, StateHealthy, m303); target != 180 {
+		t.Fatalf("account 303 soft demote priority = %d, want 180", target)
+	}
+
+	// Tier 3 high margin (65%) => PriorityForObjective promotes below baseline 100
+	var m304 Metrics
+	applyAccountEconomicSignal(&m304, 304, usageMetric{}, signals)
+	if target, _ := policy.PriorityForObjective(100, StateHealthy, m304); target >= 100 {
+		t.Fatalf("account 304 contract_ratio promotion = %d, want < 100", target)
 	}
 }
