@@ -267,7 +267,6 @@ func ohlaoRecalibrateAdaptiveDispatch(c *gin.Context, d *Deps) {
 		fail(c, http.StatusServiceUnavailable, fmt.Errorf("sub2api database is unavailable: %w", err))
 		return
 	}
-	defer sub2DB.Close()
 
 	type liveAccount struct {
 		priority    int64
