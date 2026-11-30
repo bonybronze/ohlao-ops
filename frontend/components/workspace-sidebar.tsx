@@ -1,5 +1,5 @@
 import { Link, useLocation } from "react-router-dom"
-import { Settings, X } from "lucide-react"
+import { ArrowUpRight, Settings, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   Sidebar,
@@ -15,12 +15,21 @@ import { useAppVersion, useSystemCapabilities } from "@/lib/queries"
 import { workspaceNavigationGroups, workspaceSection } from "@/lib/ops-navigation"
 import { cn } from "@/lib/utils"
 
+function GitHubMark() {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className="size-4 shrink-0" aria-hidden="true">
+      <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z" />
+    </svg>
+  )
+}
+
 export function WorkspaceSidebar() {
   const location = useLocation()
   const { setOpenMobile } = useSidebar()
   const version = useAppVersion()
   const capabilities = useSystemCapabilities()
   const appTitle = version.data?.title?.trim() || "OHLao Ops"
+  const repoURL = version.data?.repo_url?.trim() || "https://github.com/margetrp-hub/ohlao-ops"
   const activeSection = workspaceSection(location.pathname, location.search)
   const sub2apiConnected = capabilities.data?.sub2api_connected ?? false
 
@@ -75,12 +84,27 @@ export function WorkspaceSidebar() {
             {sub2apiConnected ? "Sub2API 已连接" : "Sub2API 未连接"}
           </span>
         </div>
-        <SidebarMenu>
+        <SidebarMenu className="gap-1">
           <SidebarMenuItem>
             <SidebarMenuButton asChild isActive={activeSection === "/settings"} tooltip="系统设置" className="ops-navigation-link">
               <Link to="/settings" aria-current={activeSection === "/settings" ? "page" : undefined} onClick={() => setOpenMobile(false)}>
                 <Settings strokeWidth={1.6} /><span>系统设置</span>
               </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton asChild tooltip="GitHub 项目仓库" className="ops-navigation-link">
+              <a
+                href={repoURL}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="打开 GitHub 项目仓库"
+                onClick={() => setOpenMobile(false)}
+              >
+                <GitHubMark />
+                <span>GitHub</span>
+                <ArrowUpRight className="ml-auto size-3.5 text-muted-foreground/70 group-data-[collapsible=icon]:hidden" />
+              </a>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
