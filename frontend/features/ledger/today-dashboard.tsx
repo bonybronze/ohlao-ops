@@ -35,6 +35,7 @@ import {
   type BillingRangeKey,
 } from "@/features/operations/shared"
 import { BusinessFinanceMetric } from "@/features/operations/ui-controls"
+import { ChannelCompareBarChart, FinanceBreakdownDonutCard } from "@/components/charts/finance-charts"
 
 export function OwnedPoolFinancePanel({
   sites,
@@ -543,6 +544,53 @@ export function TodayOperationsDashboard({
             </CardContent>
           </Card>
         ))}
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
+        <div className="min-w-0 lg:col-span-7">
+          <ChannelCompareBarChart
+            title="今日渠道收支对比"
+            subtitle="活跃渠道今日客户扣费与上游扣款对照"
+            badgeText={rows.length > 0 ? `Top ${Math.min(rows.length, 8)}` : undefined}
+            mode="income_vs_cost"
+            primaryLabel="客户扣费"
+            secondaryLabel="渠道扣款"
+            data={rows.slice(0, 8).map((item) => {
+              const margin = item.billed_cost - item.actual_cost
+              return {
+                name: item.channel_name,
+                primary: Number(item.billed_cost.toFixed(4)),
+                secondary: Number(item.actual_cost.toFixed(4)),
+                margin: Number(margin.toFixed(4)),
+                profitRate: item.billed_cost > 0 ? margin / item.billed_cost : null,
+              }
+            })}
+            emptyText={loading ? "正在采集今日渠道对比数据…" : "今日暂无活跃渠道收支数据"}
+          />
+        </div>
+        <div className="min-w-0 lg:col-span-5">
+          <FinanceBreakdownDonutCard
+            title="今日经营结构"
+            subtitle="消耗口径毛利、上游扣款与内部用量分布"
+            centerLabel="预估毛利率"
+            centerValue={profitRate != null ? formatPercent(profitRate) : "—"}
+            centerTone={profit < 0 ? "danger" : issueCount > 0 ? "warning" : "success"}
+            slices={[
+              { name: "预估净毛利", value: Math.max(profit, 0), color: "var(--success)" },
+              { name: "渠道扣款", value: Math.max(upstreamDeduction, 0), color: "var(--warning)" },
+              { name: "管理员使用", value: Math.max(administratorBilled, 0), color: "var(--chart-3)" },
+            ]}
+            dotMatrixLabel={rows.length > 0 ? `渠道健康分布：${rows.length - issueCount} 正常 · ${issueCount} 关注` : undefined}
+            dotMatrix={
+              rows.length > 0
+                ? Array.from({ length: 12 }, (_, idx) => {
+                    const healthySlots = Math.round(((rows.length - issueCount) / rows.length) * 12)
+                    return idx < healthySlots ? "success" : "warning"
+                  })
+                : undefined
+            }
+          />
+        </div>
       </div>
 
       <div className="overflow-hidden rounded-[var(--ui-panel-radius)] border border-border/70">

@@ -12,6 +12,7 @@ import { Sub2APIRequiredNotice } from "@/components/monitor/sub2api-required-not
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import { useOHLaoSubscriptionLedger, useSystemCapabilities } from "@/lib/queries"
 import { money } from "@/lib/format"
+import { SubscriptionDailyChart } from "@/components/charts/finance-charts"
 
 type SubscriptionRange = "today" | "yesterday" | "7d" | "30d" | "month" | "custom"
 
@@ -87,6 +88,24 @@ export default function SubscriptionLedgerPage() {
       </div>
 
       {ledger.error ? <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--ui-radius)] border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger"><span>{ledger.data ? "刷新失败，保留上次结果。" : "套餐账读取失败。"}{ledger.error}</span><Button variant="outline" size="sm" onClick={() => void ledger.forceRefetch()} disabled={ledger.fetching}>重试</Button></div> : null}
+
+      {(ledger.data?.days.length ?? 0) > 0 ? (
+        <SubscriptionDailyChart
+          title="套餐每日付款收入与用量消耗趋势"
+          subtitle="柱状统计在线售卖付款实收，面积折线追踪活跃订阅每日用量折算与请求量"
+          badgeText={`${ledger.data?.days.length ?? 0} 天`}
+          days={(ledger.data?.days ?? [])
+            .slice()
+            .sort((a, b) => a.date.localeCompare(b.date))
+            .map((day) => ({
+              date: day.date.slice(5),
+              revenue: Number(day.payment_revenue.toFixed(4)),
+              usageCost: Number(day.usage_cost.toFixed(4)),
+              requests: day.usage_requests,
+              orders: day.orders,
+            }))}
+        />
+      ) : null}
 
       <Card className="gap-0 rounded-[var(--ui-panel-radius)] py-0 shadow-none">
         <CardHeader className="border-b border-border/70 px-4 py-3">

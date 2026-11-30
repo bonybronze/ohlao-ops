@@ -14,6 +14,7 @@ import { apiFetch } from "@/lib/api"
 import { money, relativeTime } from "@/lib/format"
 import { useOHLaoRechargeLedger } from "@/lib/queries"
 import { cn } from "@/lib/utils"
+import { ChannelBalanceBarChart, ChannelCompareBarChart } from "@/components/charts/finance-charts"
 import type { OHLaoRechargeLedgerItem, OHLaoRechargeLedgerSyncSnapshot } from "@/lib/api-types"
 
 type RangeKey = "today" | "yesterday" | "7d" | "30d" | "all" | "custom"
@@ -163,6 +164,44 @@ export function RechargeLedgerView() {
   }), [channelRows, statusFilter])
   const changeItems = items.filter((item) => item.delta_amount !== 0)
   const rangeNet = (summary?.range_recharge ?? 0) - (summary?.range_consumption ?? 0)
+  const compareChartData = useMemo(() => {
+    return channelRows
+      .filter((item) => item.range_recharge > 0 || (item.range_consumption ?? 0) > 0)
+      .slice()
+      .sort((a, b) => (b.range_recharge + (b.range_consumption ?? 0)) - (a.range_recharge + (a.range_consumption ?? 0)))
+      .slice(0, 8)
+      .map((item) => {
+        const consumption = item.range_consumption ?? 0
+        return {
+          name: item.channel_name || `渠道 #${item.channel_id}`,
+          primary: Number(item.range_recharge.toFixed(4)),
+          secondary: Number(consumption.toFixed(4)),
+          margin: Number((item.range_recharge - consumption).toFixed(4)),
+        }
+      })
+  }, [channelRows])
+  const balanceChartData = useMemo(() => {
+    return channelRows
+      .filter((item) => stageBalance(item) != null)
+      .slice()
+      .sort((a, b) => {
+        const aNeg = isNegativeBalance(stageBalance(a)) ? 1 : 0
+        const bNeg = isNegativeBalance(stageBalance(b)) ? 1 : 0
+        if (aNeg !== bNeg) return bNeg - aNeg
+        return Math.abs(stageBalance(b) ?? 0) - Math.abs(stageBalance(a) ?? 0)
+      })
+      .slice(0, 10)
+      .map((item) => {
+        const bal = stageBalance(item) ?? 0
+        return {
+          name: item.channel_name || `渠道 #${item.channel_id}`,
+          balance: Number(bal.toFixed(4)),
+          recharge: Number(item.range_recharge.toFixed(4)),
+          consumption: Number((item.range_consumption ?? 0).toFixed(4)),
+          negative: isNegativeBalance(bal),
+        }
+      })
+  }, [channelRows])
   const selectedVisibleCount = filteredChannelRows.reduce((count, item) => count + (selectedChannelIDs.has(item.channel_id) ? 1 : 0), 0)
   const allVisibleSelected = filteredChannelRows.length > 0 && selectedVisibleCount === filteredChannelRows.length
   const someVisibleSelected = selectedVisibleCount > 0 && !allVisibleSelected
@@ -298,6 +337,28 @@ export function RechargeLedgerView() {
         <LedgerMetric label="阶段剩余余额" value={money(summary?.ending_balance ?? 0, { precise: true })} hint={summary?.ending_balance_complete === false ? `${pendingRows.length} 个渠道缺少结束边界余额` : "范围结束时的余额合计"} icon={WalletCards} tone={summary?.ending_balance_complete === false ? "warning" : "brand"} />
         <LedgerMetric label="区间净流入" value={money(rangeNet, { precise: true })} hint="区间充值 - 区间消耗" icon={CircleAlert} tone={summary?.consumption_complete === false ? "warning" : rangeNet >= 0 ? "success" : "danger"} />
       </div>
+
+      {channelRows.length > 0 ? (
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+          <ChannelCompareBarChart
+            title="渠道阶段充值 vs 消耗对比"
+            subtitle="按区间资金规模展示活跃 Top 8 渠道充值注入与消耗核销"
+            badgeText={compareChartData.length > 0 ? `Top ${compareChartData.length}` : undefined}
+            mode="income_vs_cost"
+            primaryLabel="区间充值"
+            secondaryLabel="区间消耗"
+            data={compareChartData}
+            emptyText="当前范围各渠道均无新增充值或消耗。"
+          />
+          <ChannelBalanceBarChart
+            title="渠道期末余额与风险分布"
+            subtitle="优先聚焦负余额预警渠道，并按资金体量呈现阶段末剩余额度"
+            badgeText={balanceChartData.length > 0 ? `Top ${balanceChartData.length}` : undefined}
+            data={balanceChartData}
+            emptyText="当前范围尚无阶段余额采样。"
+          />
+        </div>
+      ) : null}
 
       {ledger.error ? <div className="rounded-[var(--ui-radius)] border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">{ledger.error}</div> : null}
 

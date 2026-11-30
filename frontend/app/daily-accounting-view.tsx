@@ -30,6 +30,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { LedgerSectionTabs } from "@/components/ledger/ledger-section-tabs"
 import { ExternalCostsDrawer } from "@/features/ledger/external-costs-drawer"
+import {
+  FinanceBreakdownDonutCard,
+  FinanceDailyTrendChart,
+  type FinanceDailyPoint,
+} from "@/components/charts/finance-charts"
 import { apiDownload, apiFetch } from "@/lib/api"
 import { collectRateMonitor } from "@/lib/rate-monitor"
 import { retryDailyAccountingStream } from "@/lib/sync-stream"
@@ -207,6 +212,7 @@ export default function DailyAccountingView() {
   const [manualDate, setManualDate] = useState(localDate(-1))
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [externalCostsOpen, setExternalCostsOpen] = useState(false)
+  const [chartsExpanded, setChartsExpanded] = useState(true)
   const [retryingDate, setRetryingDate] = useState<string | null>(null)
   const [retryPhase, setRetryPhase] = useState("")
   const { confirm, dialog: confirmDialog } = useConfirm()
@@ -529,6 +535,31 @@ export default function DailyAccountingView() {
   const mismatchCount = snapshot?.items.filter(accountingValuesDiffer).length ?? 0
   const uncollectedRawCount = snapshot?.items.filter((item) => !item.raw_snapshot).length ?? 0
   const pendingRawByDate = new Map((snapshot?.unconfirmed_raw_attempts ?? []).map((attempt) => [attempt.business_date, attempt]))
+  const chartTrendPoints = useMemo<FinanceDailyPoint[]>(() => {
+    return (snapshot?.items ?? [])
+      .slice()
+      .sort((a, b) => a.business_date.localeCompare(b.business_date))
+      .map((item) => ({
+        date: item.business_date.slice(5),
+        revenue: Number(item.customer_revenue.toFixed(4)),
+        cost: Number((item.channel_cost + item.external_cost).toFixed(4)),
+        channelCost: Number(item.channel_cost.toFixed(4)),
+        externalCost: Number(item.external_cost.toFixed(4)),
+        adminCost: Number(item.administrator_cost.toFixed(4)),
+        profit: Number(item.operating_profit.toFixed(4)),
+        profitRate: item.profit_rate ?? null,
+        mismatch: accountingValuesDiffer(item),
+      }))
+  }, [snapshot?.items])
+  const reconciliationDots = useMemo<Array<"success" | "warning" | "danger" | "idle">>(() => {
+    const rows = (snapshot?.items ?? []).slice().sort((a, b) => a.business_date.localeCompare(b.business_date))
+    if (rows.length === 0) return []
+    return rows.slice(-12).map((item) => {
+      const hasRaw = Boolean(item.latest_raw_snapshot ?? item.raw_snapshot)
+      if (!hasRaw) return "warning"
+      return accountingValuesDiffer(item) ? "danger" : "success"
+    })
+  }, [snapshot?.items])
 
   return (
     <div className="space-y-4">
@@ -568,6 +599,56 @@ export default function DailyAccountingView() {
         <AccountingMetric label="管理员成本" value={money(summary?.administrator_cost ?? 0, { precise: true })} hint="单独列示，不分摊" icon={CalendarDays} />
         <AccountingMetric label="最终利润" value={money(summary?.operating_profit ?? 0, { precise: true })} hint={`毛利率 ${percent(summary?.profit_rate)}`} icon={Calculator} tone={(summary?.operating_profit ?? 0) < 0 ? "danger" : "success"} />
       </div>
+
+      {(snapshot?.items.length ?? 0) > 0 ? (
+        <section className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <span className="font-medium text-foreground">历史日结可视化总览</span>
+              <span>已结账 {snapshot?.items.length ?? 0} 天 · 一致 {Math.max((snapshot?.items.length ?? 0) - mismatchCount - uncollectedRawCount, 0)} · 不一致 {mismatchCount}</span>
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-7 gap-1 px-2 text-xs text-muted-foreground"
+              onClick={() => setChartsExpanded((prev) => !prev)}
+            >
+              {chartsExpanded ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
+              {chartsExpanded ? "收起图表" : "展开图表"}
+            </Button>
+          </div>
+          {chartsExpanded ? (
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
+              <div className="min-w-0 lg:col-span-8">
+                <FinanceDailyTrendChart
+                  title="日结收入、成本与利润趋势"
+                  subtitle="柱状对比客户收入与总成本，折线追踪净利润及毛利率，红点提示两账不一致日。"
+                  badgeText={`${chartTrendPoints.length} 个交易日`}
+                  points={chartTrendPoints}
+                />
+              </div>
+              <div className="min-w-0 lg:col-span-4">
+                <FinanceBreakdownDonutCard
+                  title="账期资金拆解与对账健康"
+                  subtitle="利润、成本构成及近 12 个已结账日两账校验分布"
+                  centerLabel="账期毛利率"
+                  centerValue={percent(summary?.profit_rate)}
+                  centerTone={(summary?.operating_profit ?? 0) < 0 ? "danger" : mismatchCount > 0 ? "warning" : "success"}
+                  slices={[
+                    { name: "最终利润", value: Math.max(summary?.operating_profit ?? 0, 0), color: "var(--success)" },
+                    { name: "渠道成本", value: Math.max(summary?.channel_cost ?? 0, 0), color: "var(--warning)" },
+                    { name: "外购成本", value: Math.max(summary?.external_cost ?? 0, 0), color: "var(--chart-4)" },
+                    { name: "管理员成本", value: Math.max(summary?.administrator_cost ?? 0, 0), color: "var(--chart-3)" },
+                  ]}
+                  dotMatrix={reconciliationDots}
+                  dotMatrixLabel={`近期对账健康：绿=一致 · 红=有差 (${mismatchCount}) · 黄=待采 (${uncollectedRawCount})`}
+                />
+              </div>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
 
       {(snapshot?.pending_dates.length ?? 0) > 0 ? (
         <Card className="gap-0 rounded-[var(--ui-panel-radius)] border-warning/40 bg-warning/[0.03] py-0 shadow-none">

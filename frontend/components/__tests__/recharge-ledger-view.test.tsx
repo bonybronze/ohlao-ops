@@ -89,6 +89,8 @@ describe('RechargeLedgerView', () => {
 
     expect(screen.getByText('MicroTailUpstream')).toBeTruthy()
     expect(screen.getByText('RealNegativeUpstream')).toBeTruthy()
+    expect(screen.getByText('渠道阶段充值 vs 消耗对比')).toBeTruthy()
+    expect(screen.getByText('渠道期末余额与风险分布')).toBeTruthy()
     expect(screen.getAllByText('余额倒挂')).toHaveLength(1)
     expect(screen.getByText('正常')).toBeTruthy()
 

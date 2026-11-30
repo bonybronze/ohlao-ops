@@ -3,20 +3,17 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Link } from "react-router-dom"
 import { toast } from "sonner"
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts"
 import { ChartNoAxesCombined, Download, ReceiptText, RefreshCw } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import {
+  ChannelCompareBarChart,
+  FinanceBreakdownDonutCard,
+  FinanceDailyTrendChart,
+  type FinanceDailyPoint,
+} from "@/components/charts/finance-charts"
 import { InstanceDataNotice } from "@/components/monitor/instance-data-notice"
 import { Sub2APIRequiredNotice } from "@/components/monitor/sub2api-required-notice"
 import { apiDownload, apiFetch } from "@/lib/api"
@@ -73,40 +70,6 @@ function buildClosureQuery(range: Exclude<AnalysisRangeKey, "today">, customStar
 function percentText(value?: number) {
   if (value == null || !Number.isFinite(value)) return "—"
   return `${(value * 100).toFixed(1)}%`
-}
-
-interface TrendPoint {
-  date: string
-  revenue: number
-  cost: number
-  profit: number
-}
-
-function AnalysisTrendTooltip({
-  active,
-  payload,
-  label,
-}: {
-  active?: boolean
-  payload?: Array<{ dataKey?: string; value: number }>
-  label?: string
-}) {
-  if (!active || !payload?.length) return null
-  const revenue = payload.find((p) => p.dataKey === "revenue")?.value
-  const cost = payload.find((p) => p.dataKey === "cost")?.value
-  const profit = payload.find((p) => p.dataKey === "profit")?.value
-  return (
-    <div className="rounded-[var(--ui-radius)] border border-border bg-popover px-3 py-2 text-xs shadow-md">
-      <p className="mb-1 font-medium text-muted-foreground">{label}</p>
-      {revenue != null ? <p className="font-mono text-brand">客户收入：{money(revenue, { precise: true })}</p> : null}
-      {cost != null ? <p className="font-mono text-warning">总成本：{money(cost, { precise: true })}</p> : null}
-      {profit != null ? (
-        <p className={cn("font-mono font-semibold", profit < 0 ? "text-danger" : "text-success")}>
-          经营利润：{money(profit, { precise: true })}
-        </p>
-      ) : null}
-    </div>
-  )
 }
 
 export default function AnalysisPage() {
@@ -192,16 +155,20 @@ export default function AnalysisPage() {
     }
   }, [])
 
-  const trendPoints = useMemo<TrendPoint[]>(() => {
+  const trendPoints = useMemo<FinanceDailyPoint[]>(() => {
     const items = historySnapshot?.items ?? []
     return items
       .slice()
       .sort((a, b) => a.business_date.localeCompare(b.business_date))
       .map((item) => ({
         date: item.business_date.slice(5),
-        revenue: Number(item.customer_revenue.toFixed(2)),
-        cost: Number((item.channel_cost + item.external_cost).toFixed(2)),
-        profit: Number(item.operating_profit.toFixed(2)),
+        revenue: Number(item.customer_revenue.toFixed(4)),
+        cost: Number((item.channel_cost + item.external_cost).toFixed(4)),
+        channelCost: Number(item.channel_cost.toFixed(4)),
+        externalCost: Number(item.external_cost.toFixed(4)),
+        adminCost: Number(item.administrator_cost.toFixed(4)),
+        profit: Number(item.operating_profit.toFixed(4)),
+        profitRate: item.profit_rate ?? null,
       }))
   }, [historySnapshot?.items])
 
@@ -396,28 +363,44 @@ export default function AnalysisPage() {
             </div>
             <Badge variant="outline" className="text-[11px] whitespace-nowrap shrink-0">Accrual / Usage</Badge>
           </CardHeader>
-          <CardContent className="grid grid-cols-3 gap-3 px-4 py-3">
-            <div>
-              <p className="text-[11px] text-muted-foreground">消耗计费收入</p>
-              <p className="mt-1 font-mono text-base font-semibold text-brand tabular-nums">
-                {money(accrualRevenue, { precise: true })}
-              </p>
+          <CardContent className="space-y-2.5 px-4 py-3">
+            <div className="grid grid-cols-3 gap-3">
+              <div>
+                <p className="text-[11px] text-muted-foreground">消耗计费收入</p>
+                <p className="mt-1 font-mono text-base font-semibold text-brand tabular-nums">
+                  {money(accrualRevenue, { precise: true })}
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] text-muted-foreground">消耗对应成本</p>
+                <p className="mt-1 font-mono text-base font-semibold text-warning tabular-nums">
+                  {money(accrualCost, { precise: true })}
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] text-muted-foreground">账面毛利</p>
+                <p className={cn("mt-1 font-mono text-base font-semibold tabular-nums", accrualProfit < 0 ? "text-danger" : "text-success")}>
+                  {money(accrualProfit, { precise: true })}
+                </p>
+                {accrualMarginRate != null ? (
+                  <p className="text-[10px] text-muted-foreground">毛利率 {percentText(accrualMarginRate)}</p>
+                ) : null}
+              </div>
             </div>
-            <div>
-              <p className="text-[11px] text-muted-foreground">消耗对应成本</p>
-              <p className="mt-1 font-mono text-base font-semibold text-warning tabular-nums">
-                {money(accrualCost, { precise: true })}
-              </p>
-            </div>
-            <div>
-              <p className="text-[11px] text-muted-foreground">账面毛利</p>
-              <p className={cn("mt-1 font-mono text-base font-semibold tabular-nums", accrualProfit < 0 ? "text-danger" : "text-success")}>
-                {money(accrualProfit, { precise: true })}
-              </p>
-              {accrualMarginRate != null ? (
-                <p className="text-[10px] text-muted-foreground">毛利率 {percentText(accrualMarginRate)}</p>
-              ) : null}
-            </div>
+            {accrualRevenue > 0 || accrualCost > 0 ? (
+              <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-muted/50" aria-hidden="true">
+                <span
+                  className="h-full bg-warning/80 transition-all"
+                  style={{ width: `${Math.min(100, Math.round((accrualCost / Math.max(accrualRevenue, accrualCost, 0.01)) * 100))}%` }}
+                />
+                {accrualProfit > 0 ? (
+                  <span
+                    className="h-full bg-success/80 transition-all"
+                    style={{ width: `${Math.max(0, Math.round((accrualProfit / Math.max(accrualRevenue, 0.01)) * 100))}%` }}
+                  />
+                ) : null}
+              </div>
+            ) : null}
           </CardContent>
         </Card>
 
@@ -441,47 +424,67 @@ export default function AnalysisPage() {
                   : "Sub2API 未连 · 仅统计实付"}
             </Badge>
           </CardHeader>
-          <CardContent className="grid grid-cols-3 gap-3 px-4 py-3">
-            <div>
-              <p className="text-[11px] text-muted-foreground">实收现金（含订阅）</p>
-              <p className="mt-1 font-mono text-base font-semibold text-brand tabular-nums">
-                {cashflowData ? money(cashflowData.cash_in.total_revenue, { precise: true }) : "—"}
-              </p>
-              {cashflowData ? (
-                <p className="text-[10px] text-muted-foreground">
-                  余额 {money(cashflowData.cash_in.balance_recharge_revenue)} · 订阅 {money(cashflowData.cash_in.subscription_revenue)}
+          <CardContent className="space-y-2.5 px-4 py-3">
+            <div className="grid grid-cols-3 gap-3">
+              <div>
+                <p className="text-[11px] text-muted-foreground">实收现金（含订阅）</p>
+                <p className="mt-1 font-mono text-base font-semibold text-brand tabular-nums">
+                  {cashflowData ? money(cashflowData.cash_in.total_revenue, { precise: true }) : "—"}
                 </p>
-              ) : null}
-            </div>
-            <div>
-              <p className="text-[11px] text-muted-foreground">折后实付支出</p>
-              <p className="mt-1 font-mono text-base font-semibold text-warning tabular-nums">
-                {cashflowData ? money(cashflowData.cash_out.total_paid, { precise: true }) : "—"}
-              </p>
-              {cashflowData ? (
-                <p className="text-[10px] text-muted-foreground">
-                  折后充值 {money(cashflowData.cash_out.discounted_channel_recharge)}
-                  {discountSavings > 0.005 ? `（省 ${money(discountSavings)}）` : ""}
-                  {cashflowData.cash_out.external_purchase_cost > 0 ? ` + 外购 ${money(cashflowData.cash_out.external_purchase_cost)}` : ""}
+                {cashflowData ? (
+                  <p className="text-[10px] text-muted-foreground">
+                    余额 {money(cashflowData.cash_in.balance_recharge_revenue)} · 订阅 {money(cashflowData.cash_in.subscription_revenue)}
+                  </p>
+                ) : null}
+              </div>
+              <div>
+                <p className="text-[11px] text-muted-foreground">折后实付支出</p>
+                <p className="mt-1 font-mono text-base font-semibold text-warning tabular-nums">
+                  {cashflowData ? money(cashflowData.cash_out.total_paid, { precise: true }) : "—"}
                 </p>
-              ) : null}
-            </div>
-            <div>
-              <p className="text-[11px] text-muted-foreground">净现金流结余</p>
-              <p
-                className={cn(
-                  "mt-1 font-mono text-base font-semibold tabular-nums",
-                  (cashflowData?.net_cashflow ?? 0) < 0 ? "text-danger" : "text-success",
-                )}
-              >
-                {cashflowData ? money(cashflowData.net_cashflow, { precise: true }) : "—"}
-              </p>
-              {cashflowData ? (
-                <p className="text-[10px] text-muted-foreground">
-                  收款 {cashflowData.cash_in.total_orders} 笔 · 充值 {cashflowData.cash_out.recharge_records} 笔
+                {cashflowData ? (
+                  <p className="text-[10px] text-muted-foreground">
+                    折后充值 {money(cashflowData.cash_out.discounted_channel_recharge)}
+                    {discountSavings > 0.005 ? `（省 ${money(discountSavings)}）` : ""}
+                    {cashflowData.cash_out.external_purchase_cost > 0 ? ` + 外购 ${money(cashflowData.cash_out.external_purchase_cost)}` : ""}
+                  </p>
+                ) : null}
+              </div>
+              <div>
+                <p className="text-[11px] text-muted-foreground">净现金流结余</p>
+                <p
+                  className={cn(
+                    "mt-1 font-mono text-base font-semibold tabular-nums",
+                    (cashflowData?.net_cashflow ?? 0) < 0 ? "text-danger" : "text-success",
+                  )}
+                >
+                  {cashflowData ? money(cashflowData.net_cashflow, { precise: true }) : "—"}
                 </p>
-              ) : null}
+                {cashflowData ? (
+                  <p className="text-[10px] text-muted-foreground">
+                    收款 {cashflowData.cash_in.total_orders} 笔 · 充值 {cashflowData.cash_out.recharge_records} 笔
+                  </p>
+                ) : null}
+              </div>
             </div>
+            {cashflowData && (cashflowData.cash_in.total_revenue > 0 || cashflowData.cash_out.total_paid > 0) ? (
+              <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-muted/50" aria-hidden="true">
+                <span
+                  className="h-full bg-warning/80 transition-all"
+                  style={{
+                    width: `${Math.min(100, Math.round((cashflowData.cash_out.total_paid / Math.max(cashflowData.cash_in.total_revenue, cashflowData.cash_out.total_paid, 0.01)) * 100))}%`,
+                  }}
+                />
+                {cashflowData.net_cashflow > 0 ? (
+                  <span
+                    className="h-full bg-success/80 transition-all"
+                    style={{
+                      width: `${Math.max(0, Math.round((cashflowData.net_cashflow / Math.max(cashflowData.cash_in.total_revenue, 0.01)) * 100))}%`,
+                    }}
+                  />
+                ) : null}
+              </div>
+            ) : null}
           </CardContent>
         </Card>
       </section>
@@ -573,36 +576,54 @@ export default function AnalysisPage() {
             </Card>
           </div>
 
-          <Card className="rounded-[var(--ui-panel-radius)] border-border/70 py-0 shadow-none">
-            <CardHeader className="flex flex-row items-center justify-between border-b border-border/70 px-4 py-3">
-              <div>
-                <CardTitle className="text-sm font-semibold">每日收入、成本与利润趋势</CardTitle>
-                <p className="mt-0.5 text-xs text-muted-foreground">口径基于已确认日结账本（总成本 = 渠道采购成本 + 外购成本）。</p>
-              </div>
-              <Badge variant="outline" className="text-xs text-muted-foreground">{trendPoints.length} 个交易日</Badge>
-            </CardHeader>
-            <CardContent className="px-4 py-4">
-              {trendPoints.length > 0 ? (
-                <div className="h-64 w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={trendPoints} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" className="stroke-border/60" />
-                      <XAxis dataKey="date" tick={{ fontSize: 11 }} />
-                      <YAxis tick={{ fontSize: 11 }} tickFormatter={(v: number) => `$${v}`} width={52} />
-                      <Tooltip content={<AnalysisTrendTooltip />} />
-                      <Area type="monotone" dataKey="revenue" name="客户收入" stroke="var(--color-brand, #3b82f6)" fill="var(--color-brand, #3b82f6)" fillOpacity={0.14} strokeWidth={2} />
-                      <Area type="monotone" dataKey="cost" name="总成本" stroke="var(--color-warning, #f59e0b)" fill="var(--color-warning, #f59e0b)" fillOpacity={0.08} strokeWidth={1.75} />
-                      <Area type="monotone" dataKey="profit" name="经营利润" stroke="var(--color-success, #10b981)" fill="var(--color-success, #10b981)" fillOpacity={0.12} strokeWidth={2} />
-                    </AreaChart>
-                  </ResponsiveContainer>
-                </div>
-              ) : (
-                <p className="py-12 text-center text-xs text-muted-foreground">
-                  {historyLoading ? "正在加载趋势数据..." : "所选周期内暂无已确认日结记录。"}
-                </p>
-              )}
-            </CardContent>
-          </Card>
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
+            <div className="min-w-0 lg:col-span-8">
+              <FinanceDailyTrendChart
+                title="每日收入、成本与利润趋势"
+                subtitle="口径基于已确认日结账本（柱为收支对照，线为净利润与日毛利率 %）。"
+                badgeText={`${trendPoints.length} 个交易日`}
+                points={trendPoints}
+                emptyText={historyLoading ? "正在加载趋势数据..." : "所选周期内暂无已确认日结记录。"}
+              />
+            </div>
+            <div className="min-w-0 lg:col-span-4">
+              <FinanceBreakdownDonutCard
+                title="账期收支与成本结构"
+                subtitle="已确认日结收入构成与费用占比"
+                centerLabel="综合毛利率"
+                centerValue={percentText(summary?.profit_rate)}
+                centerTone={(summary?.operating_profit ?? 0) < 0 ? "danger" : "success"}
+                slices={[
+                  { name: "经营净利润", value: Math.max(summary?.operating_profit ?? 0, 0), color: "var(--success)" },
+                  { name: "渠道采购成本", value: Math.max(summary?.channel_cost ?? 0, 0), color: "var(--warning)" },
+                  { name: "外购成本", value: Math.max(summary?.external_cost ?? 0, 0), color: "var(--chart-4)" },
+                  { name: "管理员用量", value: Math.max(summary?.administrator_cost ?? 0, 0), color: "var(--chart-3)" },
+                ]}
+              />
+            </div>
+          </div>
+
+          {channelSummary.length > 0 ? (
+            <ChannelCompareBarChart
+              title="渠道累计毛利分布"
+              subtitle="按净毛利总额横向呈现盈利主力与亏损渠道（Top 10）"
+              badgeText={`${channelSummary.length} 个渠道`}
+              mode="margin_rank"
+              primaryLabel="客户收入"
+              secondaryLabel="渠道成本"
+              data={channelSummary
+                .slice()
+                .sort((a, b) => Math.abs(b.channel_margin) - Math.abs(a.channel_margin))
+                .slice(0, 10)
+                .map((ch) => ({
+                  name: ch.channel_name,
+                  primary: Number(ch.customer_revenue.toFixed(4)),
+                  secondary: Number(ch.channel_cost.toFixed(4)),
+                  margin: Number(ch.channel_margin.toFixed(4)),
+                  profitRate: ch.profit_rate ?? null,
+                }))}
+            />
+          ) : null}
 
           <Card className="rounded-[var(--ui-panel-radius)] border-border/70 py-0 shadow-none">
             <CardHeader className="flex flex-row items-center justify-between border-b border-border/70 px-4 py-3">
