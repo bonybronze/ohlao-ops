@@ -157,8 +157,16 @@ describe('AnalysisPage', () => {
           balance_orders: 3,
           subscription_revenue: 50,
           subscription_orders: 1,
-          total_revenue: 200,
-          total_orders: 4,
+          online_revenue: 200,
+          online_orders: 4,
+          cdk_redeem_revenue: 40,
+          cdk_redeem_orders: 2,
+          admin_manual_revenue: 60,
+          admin_manual_orders: 1,
+          bonus_credit_total: 25,
+          bonus_credit_records: 2,
+          total_revenue: 300,
+          total_orders: 7,
         },
         cash_out: {
           raw_channel_recharge: 100,
@@ -168,7 +176,7 @@ describe('AnalysisPage', () => {
           external_cost_records: 1,
           total_paid: 85,
         },
-        net_cashflow: 115,
+        net_cashflow: 215,
         channels: [],
       },
       loading: false,
@@ -230,7 +238,8 @@ describe('AnalysisPage', () => {
     mockApiFetch.mockResolvedValue(monthlySnapshot)
   })
 
-  it('renders today dashboard with collapsed owned pool finance panel without eager ledger requests', () => {
+  it('renders today dashboard with CDK/manual defaults, bonus toggle recalculation, and collapsed owned pool panel', () => {
+    window.localStorage.removeItem('ohlao.cashflow.inclusions.v1')
     render(
       <MemoryRouter>
         <AnalysisPage />
@@ -242,15 +251,25 @@ describe('AnalysisPage', () => {
     expect(screen.getByText('现金收支口径')).toBeTruthy()
     expect(screen.getByText('今日渠道收支对比')).toBeTruthy()
     expect(screen.getByText('今日经营结构')).toBeTruthy()
-    expect(screen.getByText('$200.0000')).toBeTruthy()
+    expect(screen.getByText('$300.0000')).toBeTruthy()
     expect(screen.getByText('$85.0000')).toBeTruthy()
-    expect(screen.getByText('$115.0000')).toBeTruthy()
+    expect(screen.getByText('$215.0000')).toBeTruthy()
     expect(screen.getByText('自建号池分析')).toBeTruthy()
     expect(screen.getByText('展开账号成本明细（按需加载）')).toBeTruthy()
     expect(mockUseOwnedSiteAccountLedger).not.toHaveBeenCalled()
+
+    // Toggle bonus inclusion on -> cash_in 300 + 25 = 325, net = 240.
+    fireEvent.click(screen.getByRole('button', { name: '赠金' }))
+    expect(screen.getByText('$325.0000')).toBeTruthy()
+    expect(screen.getByText('$240.0000')).toBeTruthy()
+
+    // Toggle admin manual off -> 325 - 60 = 265, net = 180.
+    fireEvent.click(screen.getByRole('button', { name: '管理员手动' }))
+    expect(screen.getByText('$265.0000')).toBeTruthy()
+    expect(screen.getByText('$180.0000')).toBeTruthy()
   })
 
-  it('switches to monthly range, requests closures with include_details=false, and renders channel profit ranking', async () => {
+  it('switches to monthly range, requests closures with include_details=false, and links to channel ranking page', async () => {
     render(
       <MemoryRouter>
         <AnalysisPage />
@@ -270,8 +289,8 @@ describe('AnalysisPage', () => {
     expect(await screen.findByText('每日收入、成本与利润趋势')).toBeTruthy()
     expect(screen.getByText('账期收支与成本结构')).toBeTruthy()
     expect(screen.getByText('渠道累计毛利分布')).toBeTruthy()
-    expect(screen.getByText('渠道累计毛利排行')).toBeTruthy()
-    expect(screen.getByText('DemoUpstream')).toBeTruthy()
-    expect(screen.getByText('320')).toBeTruthy()
+    const rankLink = screen.getByRole('link', { name: /查看全部渠道排行/ })
+    expect(rankLink.getAttribute('href')).toBe('/analysis/channels')
+    expect(screen.queryByText('渠道累计毛利排行')).toBeNull()
   })
 })

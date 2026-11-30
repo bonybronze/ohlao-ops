@@ -27,10 +27,13 @@ const GroupStatusPage = lazy(() => import('@/app/group-status-page'))
 const AccountPoolsPage = lazy(() => import('@/app/account-pools-page'))
 const ProxyPoolsPage = lazy(() => import('@/app/proxy-pools-page'))
 const RuntimePage = lazy(() => import('@/app/runtime-page'))
+const RuntimeAlertsPage = lazy(() => import('@/app/runtime-alerts-page'))
 const SchedulerPage = lazy(() => import('@/app/scheduler-page'))
 const SettingsPage = lazy(() => import('@/app/settings-page'))
 const RechargeLedgerPage = lazy(() => import('@/app/recharge-ledger-page'))
+const RechargeEventsPage = lazy(() => import('@/app/recharge-events-page'))
 const SubscriptionLedgerPage = lazy(() => import('@/app/subscription-ledger-page'))
+const AnalysisChannelsPage = lazy(() => import('@/app/analysis-channels-page'))
 
 const routerBase = getRouterBasename()
 
@@ -71,6 +74,7 @@ createRoot(document.getElementById('root')!).render(
                         <Route element={<AppShell />}>
                           <Route index element={lazyPage(DashboardPage)} />
                           <Route path="runtime" element={lazyPage(RuntimePage)} />
+                          <Route path="runtime/alerts" element={lazyPage(RuntimeAlertsPage)} />
                           <Route path="scheduler" element={lazyPage(SchedulerPage)} />
                           <Route path="rates" element={lazyPage(RatesPage)} />
                           <Route path="channels" element={lazyPage(ChannelsPage)} />
@@ -79,11 +83,13 @@ createRoot(document.getElementById('root')!).render(
                           <Route path="status" element={lazyPage(GroupStatusPage)} />
                           <Route path="proxy-pools" element={lazyPage(ProxyPoolsPage)} />
                           <Route path="analysis" element={lazyPage(AnalysisPage)} />
+                          <Route path="analysis/channels" element={lazyPage(AnalysisChannelsPage)} />
                           <Route path="ledger" element={lazyPage(LedgerHistoryPage)} />
                           <Route path="ledger/today" element={lazyPage(AnalysisPage)} />
                           <Route path="ledger/usage" element={<Navigate to="/ledger" replace />} />
                           <Route path="ledger/subscriptions" element={lazyPage(SubscriptionLedgerPage)} />
                           <Route path="ledger/recharges" element={lazyPage(RechargeLedgerPage)} />
+                          <Route path="ledger/recharges/events" element={lazyPage(RechargeEventsPage)} />
                           <Route path="ledger/reconcile" element={<Navigate to="/ledger" replace />} />
                           <Route path="captcha" element={lazyPage(CaptchaPage)} />
                           <Route path="notifications" element={lazyPage(NotificationsPage)} />

@@ -499,6 +499,7 @@ export function ChannelCompareBarChart({
   title,
   subtitle,
   badgeText,
+  headerExtra,
   data,
   mode,
   primaryLabel = "客户扣费",
@@ -508,6 +509,7 @@ export function ChannelCompareBarChart({
   title: string
   subtitle: string
   badgeText?: string
+  headerExtra?: React.ReactNode
   data: ChannelCompareDatum[]
   mode: "income_vs_cost" | "margin_rank"
   primaryLabel?: string
@@ -527,11 +529,14 @@ export function ChannelCompareBarChart({
           <CardTitle className="text-sm font-semibold">{title}</CardTitle>
           <p className="mt-0.5 truncate text-xs text-muted-foreground">{subtitle}</p>
         </div>
-        {badgeText ? (
-          <Badge variant="outline" className="shrink-0 text-xs text-muted-foreground">
-            {badgeText}
-          </Badge>
-        ) : null}
+        <div className="flex shrink-0 items-center gap-2">
+          {headerExtra}
+          {badgeText ? (
+            <Badge variant="outline" className="shrink-0 text-xs text-muted-foreground">
+              {badgeText}
+            </Badge>
+          ) : null}
+        </div>
       </CardHeader>
       <CardContent className="flex flex-1 flex-col justify-between px-4 py-3.5">
         <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">

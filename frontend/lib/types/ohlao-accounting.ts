@@ -579,6 +579,20 @@ export interface OHLaoCashflowSummary {
     balance_orders: number
     subscription_revenue: number
     subscription_orders: number
+    online_revenue?: number
+    online_orders?: number
+    cdk_redeem_revenue?: number
+    cdk_redeem_orders?: number
+    admin_manual_revenue?: number
+    admin_manual_orders?: number
+    order_bonus_amount?: number
+    promo_bonus_amount?: number
+    promo_bonus_records?: number
+    affiliate_transfer_amount?: number
+    affiliate_transfer_records?: number
+    affiliate_accrued_amount?: number
+    bonus_credit_total?: number
+    bonus_credit_records?: number
     total_revenue: number
     total_orders: number
   }

@@ -3,11 +3,10 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Link } from "react-router-dom"
 import { toast } from "sonner"
-import { ChartNoAxesCombined, Download, ReceiptText, RefreshCw } from "lucide-react"
+import { ArrowUpRight, ChartNoAxesCombined, Check, Download, ReceiptText, RefreshCw } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import {
   ChannelCompareBarChart,
   FinanceBreakdownDonutCard,
@@ -21,13 +20,15 @@ import { useChannels, useOHLaoCashflowSummary, useOHLaoRateMonitor, useOwnedSite
 import { useTriggerRefresh } from "@/lib/refresh-context"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import { syncChannelStream } from "@/lib/sync-stream"
-import { channelTypeLabel, money, relativeTime } from "@/lib/format"
+import { money, relativeTime } from "@/lib/format"
 import { cn } from "@/lib/utils"
-import type {
-  ChannelType,
-  OHLaoBusinessAnalysisItem,
-  OHLaoDailyAccountingSnapshot,
-} from "@/lib/api-types"
+import type { OHLaoBusinessAnalysisItem, OHLaoDailyAccountingSnapshot } from "@/lib/api-types"
+import {
+  buildClosureQuery,
+  percentText,
+  shanghaiDate,
+  type AnalysisRangeKey,
+} from "@/features/ledger/accounting-range"
 import {
   buildManagedSites,
   isBillingForSelectedRange,
@@ -36,40 +37,34 @@ import {
 } from "@/features/operations/shared"
 import { TodayOperationsDashboard } from "@/features/ledger/today-dashboard"
 
-type AnalysisRangeKey = "today" | "7d" | "month" | "last_month" | "custom"
+const CASHFLOW_INCLUSIONS_STORAGE_KEY = "ohlao.cashflow.inclusions.v1"
 
-function shanghaiDate(offsetDays = 0) {
-  const d = new Date()
-  d.setDate(d.getDate() + offsetDays)
-  return d.toLocaleDateString("en-CA", { timeZone: "Asia/Shanghai" })
+interface CashflowInclusions {
+  includeCDK: boolean
+  includeAdminManual: boolean
+  includeBonus: boolean
 }
 
-function shanghaiMonth() {
-  return shanghaiDate(0).slice(0, 7)
+const DEFAULT_CASHFLOW_INCLUSIONS: CashflowInclusions = {
+  includeCDK: true,
+  includeAdminManual: true,
+  includeBonus: false,
 }
 
-function buildClosureQuery(range: Exclude<AnalysisRangeKey, "today">, customStart: string, customEnd: string) {
-  const params = new URLSearchParams({ include_details: "false" })
-  if (range === "7d") {
-    params.set("range", "custom")
-    params.set("start", shanghaiDate(-7))
-    params.set("end", shanghaiDate(-1))
-  } else if (range === "month") {
-    params.set("range", "month")
-    params.set("month", shanghaiMonth())
-  } else if (range === "last_month") {
-    params.set("range", "last_month")
-  } else {
-    params.set("range", "custom")
-    params.set("start", customStart)
-    params.set("end", customEnd)
+function readCashflowInclusions(): CashflowInclusions {
+  if (typeof window === "undefined") return DEFAULT_CASHFLOW_INCLUSIONS
+  try {
+    const raw = window.localStorage.getItem(CASHFLOW_INCLUSIONS_STORAGE_KEY)
+    if (!raw) return DEFAULT_CASHFLOW_INCLUSIONS
+    const parsed = JSON.parse(raw) as Partial<CashflowInclusions>
+    return {
+      includeCDK: typeof parsed.includeCDK === "boolean" ? parsed.includeCDK : true,
+      includeAdminManual: typeof parsed.includeAdminManual === "boolean" ? parsed.includeAdminManual : true,
+      includeBonus: typeof parsed.includeBonus === "boolean" ? parsed.includeBonus : false,
+    }
+  } catch {
+    return DEFAULT_CASHFLOW_INCLUSIONS
   }
-  return params.toString()
-}
-
-function percentText(value?: number) {
-  if (value == null || !Number.isFinite(value)) return "—"
-  return `${(value * 100).toFixed(1)}%`
 }
 
 export default function AnalysisPage() {
@@ -87,6 +82,7 @@ export default function AnalysisPage() {
   const [historyError, setHistoryError] = useState<string | null>(null)
   const [manualRefreshing, setManualRefreshing] = useState(false)
   const [collectingChannelID, setCollectingChannelID] = useState<number | null>(null)
+  const [cashflowInclusions, setCashflowInclusions] = useState<CashflowInclusions>(readCashflowInclusions)
   const refreshFeedbackTimer = useRef<number | null>(null)
 
   const allChannels = channels.data ?? []
@@ -256,7 +252,6 @@ export default function AnalysisPage() {
 
   const summary = historySnapshot?.summary
   const channelSummary = historySnapshot?.channel_summary ?? []
-  const maxChannelAbsMargin = Math.max(...channelSummary.map((item) => Math.abs(item.channel_margin)), 1)
 
   const accrualRevenue = analysisRange === "today"
     ? (billing?.today_user_billed_cost ?? billing?.today_billed_cost ?? 0)
@@ -269,10 +264,47 @@ export default function AnalysisPage() {
     : (summary?.operating_profit ?? 0)
   const accrualMarginRate = accrualRevenue > 0 ? accrualProfit / accrualRevenue : null
   const cashflowData = cashflow.data
+  const cashIn = cashflowData?.cash_in
+  const onlineRevenue = cashIn
+    ? (cashIn.online_revenue ?? (cashIn.balance_recharge_revenue + cashIn.subscription_revenue))
+    : 0
+  const onlineOrders = cashIn
+    ? (cashIn.online_orders ?? (cashIn.balance_orders + cashIn.subscription_orders))
+    : 0
+  const cdkRevenue = cashIn?.cdk_redeem_revenue ?? 0
+  const cdkOrders = cashIn?.cdk_redeem_orders ?? 0
+  const adminManualRevenue = cashIn?.admin_manual_revenue ?? 0
+  const adminManualOrders = cashIn?.admin_manual_orders ?? 0
+  const bonusCreditTotal = cashIn?.bonus_credit_total ?? 0
+  const bonusCreditRecords = cashIn?.bonus_credit_records ?? 0
+  const effectiveCashIn =
+    onlineRevenue +
+    (cashflowInclusions.includeCDK ? cdkRevenue : 0) +
+    (cashflowInclusions.includeAdminManual ? adminManualRevenue : 0) +
+    (cashflowInclusions.includeBonus ? bonusCreditTotal : 0)
+  const effectiveCashInOrders =
+    onlineOrders +
+    (cashflowInclusions.includeCDK ? cdkOrders : 0) +
+    (cashflowInclusions.includeAdminManual ? adminManualOrders : 0) +
+    (cashflowInclusions.includeBonus ? bonusCreditRecords : 0)
+  const totalCashOut = cashflowData?.cash_out.total_paid ?? 0
+  const effectiveNetCashflow = effectiveCashIn - totalCashOut
   const discountSavings = Math.max(
     (cashflowData?.cash_out.raw_channel_recharge ?? 0) - (cashflowData?.cash_out.discounted_channel_recharge ?? 0),
     0,
   )
+
+  function toggleCashflowInclusion(key: keyof CashflowInclusions) {
+    setCashflowInclusions((current) => {
+      const next = { ...current, [key]: !current[key] }
+      try {
+        window.localStorage.setItem(CASHFLOW_INCLUSIONS_STORAGE_KEY, JSON.stringify(next))
+      } catch {
+        // Ignore storage write errors in restricted privacy contexts.
+      }
+      return next
+    })
+  }
 
   return (
     <div className="space-y-4">
@@ -405,31 +437,59 @@ export default function AnalysisPage() {
         </Card>
 
         <Card className="ops-dual-track-card py-0">
-          <CardHeader className="flex flex-row items-center justify-between border-b border-border/70 px-4 py-2.5">
+          <CardHeader className="flex flex-col gap-2 border-b border-border/70 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <CardTitle className="text-sm font-semibold">现金收支口径</CardTitle>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">客户订单实收现金 vs 渠道折后实付充值与外购支出</p>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">客户订单/CDK/手动实收 vs 渠道折后实付充值与外购支出</p>
             </div>
-            <Badge
-              variant="outline"
-              className={cn(
-                "text-[11px] whitespace-nowrap shrink-0",
-                cashflowData?.sub2api_connected ? "border-success/40 text-success" : "text-muted-foreground",
-              )}
-            >
-              {cashflowData == null
-                ? (cashflow.loading ? "加载中" : "待刷新")
-                : cashflowData.sub2api_connected
-                  ? "Cashflow · 折后实付"
-                  : "Sub2API 未连 · 仅统计实付"}
-            </Badge>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { key: "includeCDK", label: "CDK 兑换", amount: cdkRevenue },
+                  { key: "includeAdminManual", label: "管理员手动", amount: adminManualRevenue },
+                  { key: "includeBonus", label: "赠金", amount: bonusCreditTotal },
+                ] as const
+              ).map((toggle) => {
+                const active = cashflowInclusions[toggle.key]
+                return (
+                  <button
+                    key={toggle.key}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => toggleCashflowInclusion(toggle.key)}
+                    className={cn(
+                      "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition-colors",
+                      active
+                        ? "border-brand/40 bg-brand/10 text-brand"
+                        : "border-dashed border-border bg-transparent text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    <Check className={cn("size-3", active ? "opacity-100" : "opacity-30")} />
+                    <span>{toggle.label}</span>
+                  </button>
+                )
+              })}
+              <Badge
+                variant="outline"
+                className={cn(
+                  "text-[11px] whitespace-nowrap shrink-0",
+                  cashflowData?.sub2api_connected ? "border-success/40 text-success" : "text-muted-foreground",
+                )}
+              >
+                {cashflowData == null
+                  ? (cashflow.loading ? "加载中" : "待刷新")
+                  : cashflowData.sub2api_connected
+                    ? "Cashflow · 折后实付"
+                    : "Sub2API 未连 · 仅统计实付"}
+              </Badge>
+            </div>
           </CardHeader>
           <CardContent className="space-y-2.5 px-4 py-3">
             <div className="grid grid-cols-3 gap-3">
               <div>
-                <p className="text-[11px] text-muted-foreground">实收现金（含订阅）</p>
+                <p className="text-[11px] text-muted-foreground">实收现金（含已选入账）</p>
                 <p className="mt-1 font-mono text-base font-semibold text-brand tabular-nums">
-                  {cashflowData ? money(cashflowData.cash_in.total_revenue, { precise: true }) : "—"}
+                  {cashflowData ? money(effectiveCashIn, { precise: true }) : "—"}
                 </p>
                 {cashflowData ? (
                   <p className="text-[10px] text-muted-foreground">
@@ -440,7 +500,7 @@ export default function AnalysisPage() {
               <div>
                 <p className="text-[11px] text-muted-foreground">折后实付支出</p>
                 <p className="mt-1 font-mono text-base font-semibold text-warning tabular-nums">
-                  {cashflowData ? money(cashflowData.cash_out.total_paid, { precise: true }) : "—"}
+                  {cashflowData ? money(totalCashOut, { precise: true }) : "—"}
                 </p>
                 {cashflowData ? (
                   <p className="text-[10px] text-muted-foreground">
@@ -455,31 +515,48 @@ export default function AnalysisPage() {
                 <p
                   className={cn(
                     "mt-1 font-mono text-base font-semibold tabular-nums",
-                    (cashflowData?.net_cashflow ?? 0) < 0 ? "text-danger" : "text-success",
+                    effectiveNetCashflow < 0 ? "text-danger" : "text-success",
                   )}
                 >
-                  {cashflowData ? money(cashflowData.net_cashflow, { precise: true }) : "—"}
+                  {cashflowData ? money(effectiveNetCashflow, { precise: true }) : "—"}
                 </p>
                 {cashflowData ? (
                   <p className="text-[10px] text-muted-foreground">
-                    收款 {cashflowData.cash_in.total_orders} 笔 · 充值 {cashflowData.cash_out.recharge_records} 笔
+                    入账 {effectiveCashInOrders} 笔 · 充值 {cashflowData.cash_out.recharge_records} 笔
                   </p>
                 ) : null}
               </div>
             </div>
-            {cashflowData && (cashflowData.cash_in.total_revenue > 0 || cashflowData.cash_out.total_paid > 0) ? (
+            {cashflowData ? (
+              <div className="grid grid-cols-2 gap-1.5 rounded-md border border-border/60 bg-muted/20 px-2.5 py-1.5 text-[10px] text-muted-foreground sm:grid-cols-4">
+                <span>在线支付 {money(onlineRevenue)}（{onlineOrders} 笔）</span>
+                <span className={cashflowInclusions.includeCDK ? "text-foreground" : "opacity-60"}>
+                  CDK 兑换 {money(cdkRevenue)}（{cdkOrders} 笔）{cashflowInclusions.includeCDK ? "" : "· 未计入"}
+                </span>
+                <span className={cashflowInclusions.includeAdminManual ? "text-foreground" : "opacity-60"}>
+                  管理员手动 {money(adminManualRevenue)}（{adminManualOrders} 笔）{cashflowInclusions.includeAdminManual ? "" : "· 未计入"}
+                </span>
+                <span
+                  className={cashflowInclusions.includeBonus ? "text-foreground" : "opacity-75"}
+                  title={`含返现转入 ${money(cashIn?.affiliate_transfer_amount ?? 0)}、满赠 ${money(cashIn?.order_bonus_amount ?? 0)}、优惠码 ${money(cashIn?.promo_bonus_amount ?? 0)}`}
+                >
+                  赠金 {money(bonusCreditTotal)}（{bonusCreditRecords} 笔）{cashflowInclusions.includeBonus ? "· 已计入" : "· 仅展示"}
+                </span>
+              </div>
+            ) : null}
+            {cashflowData && (effectiveCashIn > 0 || totalCashOut > 0) ? (
               <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-muted/50" aria-hidden="true">
                 <span
                   className="h-full bg-warning/80 transition-all"
                   style={{
-                    width: `${Math.min(100, Math.round((cashflowData.cash_out.total_paid / Math.max(cashflowData.cash_in.total_revenue, cashflowData.cash_out.total_paid, 0.01)) * 100))}%`,
+                    width: `${Math.min(100, Math.round((totalCashOut / Math.max(effectiveCashIn, totalCashOut, 0.01)) * 100))}%`,
                   }}
                 />
-                {cashflowData.net_cashflow > 0 ? (
+                {effectiveNetCashflow > 0 ? (
                   <span
                     className="h-full bg-success/80 transition-all"
                     style={{
-                      width: `${Math.max(0, Math.round((cashflowData.net_cashflow / Math.max(cashflowData.cash_in.total_revenue, 0.01)) * 100))}%`,
+                      width: `${Math.max(0, Math.round((effectiveNetCashflow / Math.max(effectiveCashIn, 0.01)) * 100))}%`,
                     }}
                   />
                 ) : null}
@@ -608,6 +685,14 @@ export default function AnalysisPage() {
               title="渠道累计毛利分布"
               subtitle="按净毛利总额横向呈现盈利主力与亏损渠道（Top 10）"
               badgeText={`${channelSummary.length} 个渠道`}
+              headerExtra={(
+                <Button asChild variant="outline" size="sm" className="h-7 gap-1 px-2.5 text-xs">
+                  <Link to="/analysis/channels">
+                    查看全部渠道排行
+                    <ArrowUpRight className="size-3.5" />
+                  </Link>
+                </Button>
+              )}
               mode="margin_rank"
               primaryLabel="客户收入"
               secondaryLabel="渠道成本"
@@ -624,64 +709,6 @@ export default function AnalysisPage() {
                 }))}
             />
           ) : null}
-
-          <Card className="rounded-[var(--ui-panel-radius)] border-border/70 py-0 shadow-none">
-            <CardHeader className="flex flex-row items-center justify-between border-b border-border/70 px-4 py-3">
-              <div>
-                <CardTitle className="text-sm font-semibold">渠道累计毛利排行</CardTitle>
-                <p className="mt-0.5 text-xs text-muted-foreground">按渠道价差毛利从高到低排序，辅助判断高毛利主力与倒挂渠道。</p>
-              </div>
-              <Badge variant="outline" className="text-xs text-muted-foreground">{channelSummary.length} 个渠道</Badge>
-            </CardHeader>
-            <CardContent className="overflow-x-auto p-0">
-              <Table className="min-w-[820px]">
-                <TableHeader className="bg-muted/35">
-                  <TableRow>
-                    <TableHead className="pl-4">渠道</TableHead>
-                    <TableHead className="text-right">活跃天数</TableHead>
-                    <TableHead className="text-right">请求次数</TableHead>
-                    <TableHead className="text-right">客户收入</TableHead>
-                    <TableHead className="text-right">渠道成本</TableHead>
-                    <TableHead className="text-right">渠道毛利</TableHead>
-                    <TableHead className="pr-4 text-right">毛利率</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {channelSummary.map((ch) => (
-                    <TableRow key={`${ch.channel_id}-${ch.channel_name}`}>
-                      <TableCell className="pl-4">
-                        <p className="font-medium">{ch.channel_name}</p>
-                        {ch.channel_type ? <p className="text-[11px] text-muted-foreground">{channelTypeLabel(ch.channel_type as ChannelType)}</p> : null}
-                      </TableCell>
-                      <TableCell className="text-right font-mono text-xs tabular-nums">{ch.days} 天</TableCell>
-                      <TableCell className="text-right font-mono text-xs tabular-nums">{ch.requests.toLocaleString()}</TableCell>
-                      <TableCell className="text-right font-mono text-xs tabular-nums">{money(ch.customer_revenue, { precise: true })}</TableCell>
-                      <TableCell className="text-right font-mono text-xs tabular-nums">{money(ch.channel_cost, { precise: true })}</TableCell>
-                      <TableCell className={cn("text-right font-mono text-xs font-semibold tabular-nums", ch.channel_margin < 0 ? "text-danger" : "text-success")}>
-                        <div className="flex flex-col items-end gap-1">
-                          <span>{money(ch.channel_margin, { precise: true })}</span>
-                          <span className="h-1 w-20 overflow-hidden rounded-full bg-muted/60">
-                            <span
-                              className={cn("block h-full rounded-full", ch.channel_margin < 0 ? "bg-danger/70" : "bg-success/75")}
-                              style={{ width: `${Math.max(Math.round((Math.abs(ch.channel_margin) / maxChannelAbsMargin) * 100), 6)}%` }}
-                            />
-                          </span>
-                        </div>
-                      </TableCell>
-                      <TableCell className={cn("pr-4 text-right font-mono text-xs font-semibold tabular-nums", ch.channel_margin < 0 ? "text-danger" : "text-success")}>
-                        {percentText(ch.profit_rate)}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                  {!historyLoading && channelSummary.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={7} className="h-24 text-center text-xs text-muted-foreground">当前周期没有可统计的渠道明细。</TableCell>
-                    </TableRow>
-                  ) : null}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
         </div>
       )}
     </div>

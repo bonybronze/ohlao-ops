@@ -1,5 +1,6 @@
 "use client"
 
+import { useNavigate } from "react-router-dom"
 import { LedgerSectionTabs } from "@/components/ledger/ledger-section-tabs"
 import { RechargeLedgerView } from "@/app/recharge-ledger-view"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
@@ -8,6 +9,7 @@ import { InstanceDataNotice } from "@/components/monitor/instance-data-notice"
 import { Sub2APIRequiredNotice } from "@/components/monitor/sub2api-required-notice"
 
 export default function RechargeLedgerPage() {
+  const navigate = useNavigate()
   const { isMainInstance, selectedInstanceID } = useOpsWorkspace()
   const capabilities = useSystemCapabilities()
   if (!isMainInstance) {
@@ -27,7 +29,7 @@ export default function RechargeLedgerPage() {
   return (
     <div className="flex flex-1 flex-col gap-3">
       <LedgerSectionTabs value="recharges" />
-      <RechargeLedgerView />
+      <RechargeLedgerView view="summary" onOpenEvents={() => navigate("/ledger/recharges/events")} />
     </div>
   )
 }

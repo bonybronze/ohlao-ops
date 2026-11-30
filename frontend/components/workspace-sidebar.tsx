@@ -1,5 +1,6 @@
+import { useState } from "react"
 import { Link, useLocation } from "react-router-dom"
-import { ArrowUpRight, Settings, X } from "lucide-react"
+import { ArrowUpRight, ChevronRight, Settings, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   Sidebar,
@@ -7,8 +8,12 @@ import {
   SidebarFooter,
   SidebarHeader,
   SidebarMenu,
+  SidebarMenuAction,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
   useSidebar,
 } from "@/components/ui/sidebar"
 import { useAppVersion, useSystemCapabilities } from "@/lib/queries"
@@ -32,6 +37,15 @@ export function WorkspaceSidebar() {
   const repoURL = version.data?.repo_url?.trim() || "https://github.com/margetrp-hub/ohlao-ops"
   const activeSection = workspaceSection(location.pathname, location.search)
   const sub2apiConnected = capabilities.data?.sub2api_connected ?? false
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({
+    "/runtime": true,
+    "/analysis": true,
+    "/ledger": true,
+  })
+
+  function toggleGroupExpanded(path: string) {
+    setExpandedGroups((current) => ({ ...current, [path]: !(current[path] ?? false) }))
+  }
 
   return (
     <Sidebar collapsible="icon" className="ops-workspace-sidebar">
@@ -53,16 +67,72 @@ export function WorkspaceSidebar() {
             <div key={group.label}>
               <p className="mb-1.5 px-3 text-[11px] font-medium text-muted-foreground group-data-[collapsible=icon]:hidden">{group.label}</p>
               <SidebarMenu className="gap-1">
-                {group.items.map((item) => (
-                  <SidebarMenuItem key={item.path}>
-                    <SidebarMenuButton asChild isActive={activeSection === item.path} tooltip={item.label} className="ops-navigation-link">
-                      <Link to={item.path} aria-current={activeSection === item.path ? "page" : undefined} onClick={() => setOpenMobile(false)}>
-                        <item.icon strokeWidth={1.6} />
-                        <span>{item.label}</span>
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
+                {group.items.map((item) => {
+                  const hasChildren = Boolean(item.children && item.children.length > 0)
+                  const inSection = activeSection === item.path
+                  const normalizedPath = location.pathname === "/ledger/today" ? "/analysis" : location.pathname
+                  const matchedChild = item.children?.some((sub) => sub.path === normalizedPath) ?? false
+                  const isOpen = hasChildren && (inSection || Boolean(expandedGroups[item.path]))
+                  return (
+                    <SidebarMenuItem key={item.path}>
+                      <SidebarMenuButton
+                        asChild
+                        isActive={inSection && !matchedChild}
+                        tooltip={item.label}
+                        className="ops-navigation-link"
+                      >
+                        <Link
+                          to={item.path}
+                          aria-current={inSection && !hasChildren ? "page" : undefined}
+                          onClick={() => {
+                            if (hasChildren) {
+                              setExpandedGroups((current) => ({ ...current, [item.path]: true }))
+                            }
+                            setOpenMobile(false)
+                          }}
+                        >
+                          <item.icon strokeWidth={1.6} />
+                          <span>{item.label}</span>
+                        </Link>
+                      </SidebarMenuButton>
+                      {hasChildren ? (
+                        <SidebarMenuAction
+                          type="button"
+                          aria-label={`${isOpen ? "收起" : "展开"}${item.label}二级菜单`}
+                          aria-expanded={isOpen}
+                          onClick={(event) => {
+                            event.preventDefault()
+                            event.stopPropagation()
+                            toggleGroupExpanded(item.path)
+                          }}
+                        >
+                          <ChevronRight className={cn("size-3.5 transition-transform duration-150", isOpen && "rotate-90")} />
+                        </SidebarMenuAction>
+                      ) : null}
+                      {hasChildren && isOpen ? (
+                        <SidebarMenuSub>
+                          {item.children!.map((sub) => {
+                            const subActive = normalizedPath === sub.path
+                            return (
+                              <SidebarMenuSubItem key={sub.path}>
+                                <SidebarMenuSubButton asChild size="sm" isActive={subActive}>
+                                  <Link
+                                    to={sub.path}
+                                    aria-current={subActive ? "page" : undefined}
+                                    onClick={() => setOpenMobile(false)}
+                                  >
+                                    {sub.icon ? <sub.icon className="size-3.5" strokeWidth={1.6} /> : null}
+                                    <span>{sub.label}</span>
+                                  </Link>
+                                </SidebarMenuSubButton>
+                              </SidebarMenuSubItem>
+                            )
+                          })}
+                        </SidebarMenuSub>
+                      ) : null}
+                    </SidebarMenuItem>
+                  )
+                })}
               </SidebarMenu>
             </div>
           ))}

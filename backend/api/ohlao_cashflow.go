@@ -22,12 +22,26 @@ type ohlaoCashflowCacheEntry struct {
 }
 
 type ohlaoCashflowCashIn struct {
-	BalanceRechargeRevenue float64 `json:"balance_recharge_revenue"`
-	BalanceOrders          int64   `json:"balance_orders"`
-	SubscriptionRevenue    float64 `json:"subscription_revenue"`
-	SubscriptionOrders     int64   `json:"subscription_orders"`
-	TotalRevenue           float64 `json:"total_revenue"`
-	TotalOrders            int64   `json:"total_orders"`
+	BalanceRechargeRevenue  float64 `json:"balance_recharge_revenue"`
+	BalanceOrders           int64   `json:"balance_orders"`
+	SubscriptionRevenue     float64 `json:"subscription_revenue"`
+	SubscriptionOrders      int64   `json:"subscription_orders"`
+	OnlineRevenue           float64 `json:"online_revenue"`
+	OnlineOrders            int64   `json:"online_orders"`
+	CDKRedeemRevenue        float64 `json:"cdk_redeem_revenue"`
+	CDKRedeemOrders         int64   `json:"cdk_redeem_orders"`
+	AdminManualRevenue      float64 `json:"admin_manual_revenue"`
+	AdminManualOrders       int64   `json:"admin_manual_orders"`
+	OrderBonusAmount        float64 `json:"order_bonus_amount"`
+	PromoBonusAmount        float64 `json:"promo_bonus_amount"`
+	PromoBonusRecords       int64   `json:"promo_bonus_records"`
+	AffiliateTransferAmount float64 `json:"affiliate_transfer_amount"`
+	AffiliateTransferOrders int64   `json:"affiliate_transfer_records"`
+	AffiliateAccruedAmount  float64 `json:"affiliate_accrued_amount"`
+	BonusCreditTotal        float64 `json:"bonus_credit_total"`
+	BonusCreditRecords      int64   `json:"bonus_credit_records"`
+	TotalRevenue            float64 `json:"total_revenue"`
+	TotalOrders             int64   `json:"total_orders"`
 }
 
 type ohlaoCashflowCashOut struct {
@@ -211,29 +225,68 @@ func buildOHLaoCashflowSummary(ctx context.Context, d *Deps, r ohlaoBillingRange
 	return out, nil
 }
 
+func finalizeCashflowCashIn(result *ohlaoCashflowCashIn, orderBonusRecords int64) {
+	if result == nil {
+		return
+	}
+	result.BalanceRechargeRevenue = roundCashflowAmount(result.BalanceRechargeRevenue)
+	result.SubscriptionRevenue = roundCashflowAmount(result.SubscriptionRevenue)
+	result.OnlineRevenue = roundCashflowAmount(result.BalanceRechargeRevenue + result.SubscriptionRevenue)
+	result.OnlineOrders = result.BalanceOrders + result.SubscriptionOrders
+	result.CDKRedeemRevenue = roundCashflowAmount(result.CDKRedeemRevenue)
+	result.AdminManualRevenue = roundCashflowAmount(result.AdminManualRevenue)
+	result.OrderBonusAmount = roundCashflowAmount(result.OrderBonusAmount)
+	result.PromoBonusAmount = roundCashflowAmount(result.PromoBonusAmount)
+	result.AffiliateTransferAmount = roundCashflowAmount(result.AffiliateTransferAmount)
+	result.AffiliateAccruedAmount = roundCashflowAmount(result.AffiliateAccruedAmount)
+	result.BonusCreditTotal = roundCashflowAmount(result.OrderBonusAmount + result.PromoBonusAmount + result.AffiliateTransferAmount)
+	result.BonusCreditRecords = orderBonusRecords + result.PromoBonusRecords + result.AffiliateTransferOrders
+	// Online payment, CDK redemption, and admin manual credits count toward real cash-in by default; bonuses remain separate.
+	result.TotalRevenue = roundCashflowAmount(result.OnlineRevenue + result.CDKRedeemRevenue + result.AdminManualRevenue)
+	result.TotalOrders = result.OnlineOrders + result.CDKRedeemOrders + result.AdminManualOrders
+}
+
 func querySub2CashIn(ctx context.Context, db *sql.DB, start, end time.Time) (ohlaoCashflowCashIn, error) {
+	var result ohlaoCashflowCashIn
+	var orderBonusRecords int64
+
 	rows, err := db.QueryContext(ctx, `
 		select
 			case when lower(coalesce(order_type, 'balance')) = 'subscription' then 'subscription' else 'balance' end as order_kind,
 			coalesce(sum(greatest(amount - coalesce(refund_amount, 0), 0)), 0),
-			count(*)
+			count(*),
+			coalesce(sum(coalesce(bonus_amount, 0)), 0),
+			coalesce(sum(case when coalesce(bonus_amount, 0) > 0 then 1 else 0 end), 0)
 		from payment_orders
 		where upper(status) = 'COMPLETED'
 		  and completed_at >= $1 and completed_at < $2
 		group by 1
 	`, start, end)
 	if err != nil {
-		return ohlaoCashflowCashIn{}, err
+		// Backward-compatible fallback for older schemas without bonus_amount.
+		rows, err = db.QueryContext(ctx, `
+			select
+				case when lower(coalesce(order_type, 'balance')) = 'subscription' then 'subscription' else 'balance' end as order_kind,
+				coalesce(sum(greatest(amount - coalesce(refund_amount, 0), 0)), 0),
+				count(*),
+				0::numeric,
+				0::bigint
+			from payment_orders
+			where upper(status) = 'COMPLETED'
+			  and completed_at >= $1 and completed_at < $2
+			group by 1
+		`, start, end)
+		if err != nil {
+			return ohlaoCashflowCashIn{}, err
+		}
 	}
-	defer rows.Close()
-
-	var result ohlaoCashflowCashIn
 	for rows.Next() {
 		var kind string
-		var amount float64
-		var orders int64
-		if err := rows.Scan(&kind, &amount, &orders); err != nil {
-			return ohlaoCashflowCashIn{}, err
+		var amount, bonus float64
+		var orders, bonusCnt int64
+		if scanErr := rows.Scan(&kind, &amount, &orders, &bonus, &bonusCnt); scanErr != nil {
+			rows.Close()
+			return ohlaoCashflowCashIn{}, scanErr
 		}
 		if kind == "subscription" {
 			result.SubscriptionRevenue += amount
@@ -242,13 +295,91 @@ func querySub2CashIn(ctx context.Context, db *sql.DB, start, end time.Time) (ohl
 			result.BalanceRechargeRevenue += amount
 			result.BalanceOrders += orders
 		}
+		result.OrderBonusAmount += bonus
+		orderBonusRecords += bonusCnt
 	}
-	if err := rows.Err(); err != nil {
-		return ohlaoCashflowCashIn{}, err
+	if rowErr := rows.Err(); rowErr != nil {
+		rows.Close()
+		return ohlaoCashflowCashIn{}, rowErr
 	}
-	result.BalanceRechargeRevenue = roundCashflowAmount(result.BalanceRechargeRevenue)
-	result.SubscriptionRevenue = roundCashflowAmount(result.SubscriptionRevenue)
-	result.TotalRevenue = roundCashflowAmount(result.BalanceRechargeRevenue + result.SubscriptionRevenue)
-	result.TotalOrders = result.BalanceOrders + result.SubscriptionOrders
+	rows.Close()
+
+	// CDK redemption & admin manual balance adjustments (strictly positive credits for non-admin users).
+	if rcRows, rcErr := db.QueryContext(ctx, `
+		select
+			case
+				when rc.type = 'admin_balance' then 'admin_manual'
+				when rc.type = 'balance' and coalesce(rc.code, '') not like 'PAY-%' then 'cdk_redeem'
+				else 'other'
+			end as kind,
+			coalesce(sum(rc.value), 0),
+			count(*)
+		from redeem_codes rc
+		left join users u on u.id = rc.used_by
+		where rc.used_at >= $1 and rc.used_at < $2
+		  and rc.value > 0
+		  and coalesce(u.role, '') <> 'admin'
+		  and (rc.type = 'admin_balance' or (rc.type = 'balance' and coalesce(rc.code, '') not like 'PAY-%'))
+		group by 1
+	`, start, end); rcErr == nil {
+		for rcRows.Next() {
+			var kind string
+			var amount float64
+			var cnt int64
+			if scanErr := rcRows.Scan(&kind, &amount, &cnt); scanErr == nil {
+				if kind == "admin_manual" {
+					result.AdminManualRevenue += amount
+					result.AdminManualOrders += cnt
+				} else if kind == "cdk_redeem" {
+					result.CDKRedeemRevenue += amount
+					result.CDKRedeemOrders += cnt
+				}
+			}
+		}
+		rcRows.Close()
+	}
+
+	// Promo code bonus grants (non-admin users).
+	var promoSum float64
+	var promoCnt int64
+	if err := db.QueryRowContext(ctx, `
+		select coalesce(sum(p.bonus_amount), 0), count(*)
+		from promo_code_usages p
+		left join users u on u.id = p.user_id
+		where p.used_at >= $1 and p.used_at < $2
+		  and coalesce(p.bonus_amount, 0) > 0
+		  and coalesce(u.role, '') <> 'admin'
+	`, start, end).Scan(&promoSum, &promoCnt); err == nil {
+		result.PromoBonusAmount = promoSum
+		result.PromoBonusRecords = promoCnt
+	}
+
+	// Affiliate rebate credits (transfer = credited into user wallet; accrue = accrued pending/earned).
+	if affRows, affErr := db.QueryContext(ctx, `
+		select lower(coalesce(a.action, '')), coalesce(sum(a.amount), 0), count(*)
+		from user_affiliate_ledger a
+		left join users u on u.id = a.user_id
+		where a.created_at >= $1 and a.created_at < $2
+		  and coalesce(a.amount, 0) > 0
+		  and coalesce(u.role, '') <> 'admin'
+		group by 1
+	`, start, end); affErr == nil {
+		for affRows.Next() {
+			var action string
+			var amount float64
+			var cnt int64
+			if scanErr := affRows.Scan(&action, &amount, &cnt); scanErr == nil {
+				if action == "transfer" {
+					result.AffiliateTransferAmount += amount
+					result.AffiliateTransferOrders += cnt
+				} else if action == "accrue" {
+					result.AffiliateAccruedAmount += amount
+				}
+			}
+		}
+		affRows.Close()
+	}
+
+	finalizeCashflowCashIn(&result, orderBonusRecords)
 	return result, nil
 }

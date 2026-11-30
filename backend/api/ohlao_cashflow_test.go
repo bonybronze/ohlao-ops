@@ -189,3 +189,35 @@ func TestOHLaoCashflowSummaryExcludesBaselineAndAppliesChannelDiscount(t *testin
 		t.Fatalf("expected forced total_paid=160, got %v", forced.CashOut.TotalPaid)
 	}
 }
+
+func TestFinalizeCashflowCashInSeparatesBonusCreditsFromDefaultRevenue(t *testing.T) {
+	in := ohlaoCashflowCashIn{
+		BalanceRechargeRevenue:  5092.0,
+		BalanceOrders:           191,
+		SubscriptionRevenue:     0,
+		SubscriptionOrders:      0,
+		CDKRedeemRevenue:        290.0,
+		CDKRedeemOrders:         8,
+		AdminManualRevenue:      650.0,
+		AdminManualOrders:       3,
+		OrderBonusAmount:        12.5,
+		PromoBonusAmount:        7.0,
+		PromoBonusRecords:       2,
+		AffiliateTransferAmount: 710.225,
+		AffiliateTransferOrders: 24,
+		AffiliateAccruedAmount:  151.05,
+	}
+
+	finalizeCashflowCashIn(&in, 1)
+
+	if math.Abs(in.OnlineRevenue-5092.0) > 1e-6 || in.OnlineOrders != 191 {
+		t.Fatalf("unexpected online revenue/orders: %+v", in)
+	}
+	if math.Abs(in.TotalRevenue-6032.0) > 1e-6 || in.TotalOrders != 202 {
+		t.Fatalf("expected total_revenue=6032 and total_orders=202 (online+cdk+admin_manual), got %+v", in)
+	}
+	// Bonus credits = 12.5 + 7.0 + 710.225 = 729.725 (affiliate accrued does not double-count into bonus total).
+	if math.Abs(in.BonusCreditTotal-729.725) > 1e-6 || in.BonusCreditRecords != 27 {
+		t.Fatalf("unexpected bonus credit total/records: %+v", in)
+	}
+}

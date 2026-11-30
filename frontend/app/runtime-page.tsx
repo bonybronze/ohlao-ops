@@ -1,11 +1,12 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
-import { Navigate, useSearchParams } from "react-router-dom"
+import { Link, Navigate, useSearchParams } from "react-router-dom"
 import type { LucideIcon } from "lucide-react"
 import {
   Activity,
   AlertTriangle,
+  ArrowUpRight,
   Bot,
   ChevronDown,
   CheckCircle2,
@@ -88,7 +89,7 @@ type RuntimeWindowKey = (typeof WINDOWS)[number]["key"]
 type RefreshIntervalKey = (typeof REFRESH_INTERVALS)[number]["key"]
 type GroupMode = "group" | "channel"
 
-export default function RuntimePage() {
+export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "alerts" } = {}) {
   const [searchParams] = useSearchParams()
   const { isMainInstance, selectedInstanceID } = useOpsWorkspace()
   const capabilities = useSystemCapabilities()
@@ -267,41 +268,69 @@ export default function RuntimePage() {
             />
           </div>
 
-          <GroupTable
-            groups={data?.groups ?? []}
-            windowLabel={windowLabel}
-            loading={snapshot.loading}
-            collapsed={Boolean(collapsed.groups)}
-            onCollapsedChange={(next) => setPanelCollapsed("groups", next)}
-          />
+          {view === "overview" ? (
+            <>
+              <GroupTable
+                groups={data?.groups ?? []}
+                windowLabel={windowLabel}
+                loading={snapshot.loading}
+                collapsed={Boolean(collapsed.groups)}
+                onCollapsedChange={(next) => setPanelCollapsed("groups", next)}
+              />
 
-          <RuntimeHotStatePanel
-            snapshot={hotState.data}
-            loading={hotState.loading}
-            windowLabel={windowLabel}
-            collapsed={Boolean(collapsed.hotState)}
-            onCollapsedChange={(next) => setPanelCollapsed("hotState", next)}
-          />
+              <div className="ops-surface flex flex-col gap-2 rounded-lg border px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-2.5 text-xs">
+                  <AlertTriangle className={cn("size-4 shrink-0", (data?.errors?.length ?? 0) > 0 || (hotState.data?.by_account?.length ?? 0) > 0 ? "text-warning" : "text-muted-foreground")} />
+                  <div>
+                    <p className="font-medium text-foreground">异常与热态账号已独立拆页</p>
+                    <p className="text-[11px] text-muted-foreground">
+                      热态账号 {hotState.data?.by_account?.length ?? 0} 个 · 热点账号 {data?.hot_accounts?.length ?? 0} 个 · 最新错误 {data?.errors?.length ?? 0} 条
+                    </p>
+                  </div>
+                </div>
+                <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
+                  <Link to="/runtime/alerts">
+                    前往异常与热态
+                    <ArrowUpRight className="size-3.5" />
+                  </Link>
+                </Button>
+              </div>
+            </>
+          ) : (
+            <>
+              <RuntimeHotStatePanel
+                snapshot={hotState.data}
+                loading={hotState.loading}
+                windowLabel={windowLabel}
+                collapsed={Boolean(collapsed.hotState)}
+                onCollapsedChange={(next) => setPanelCollapsed("hotState", next)}
+              />
 
-          <HotAccountPanel
-            items={data?.hot_accounts ?? []}
-            mode={groupMode}
-            onModeChange={setGroupMode}
-            collapsed={Boolean(collapsed.hotAccounts)}
-            onCollapsedChange={(next) => setPanelCollapsed("hotAccounts", next)}
-          />
+              <HotAccountPanel
+                items={data?.hot_accounts ?? []}
+                mode={groupMode}
+                onModeChange={setGroupMode}
+                collapsed={false}
+                onCollapsedChange={(next) => setPanelCollapsed("hotAccounts", next)}
+              />
 
-          <ErrorTable
-            title={`近 ${windowLabel} 最新错误`}
-            items={data?.errors ?? []}
-            onOpen={setErrorDetail}
-            collapsed={Boolean(collapsed.errors)}
-            onCollapsedChange={(next) => setPanelCollapsed("errors", next)}
-          />
+              <ErrorTable
+                title={`近 ${windowLabel} 最新错误`}
+                items={data?.errors ?? []}
+                onOpen={setErrorDetail}
+                collapsed={Boolean(collapsed.errors)}
+                onCollapsedChange={(next) => setPanelCollapsed("errors", next)}
+              />
+            </>
+          )}
 
           <ErrorDetailDialog error={errorDetail} onOpenChange={(open) => !open && setErrorDetail(null)} />
     </div>
   )
+}
+
+export default function RuntimePage() {
+  return <RuntimeWorkspace view="overview" />
 }
 
 function DetachedInstanceNotice({ instanceID }: { instanceID: string }) {

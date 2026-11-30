@@ -29,21 +29,42 @@ describe('ops-navigation', () => {
     expect(workspaceSection('/operations')).toBe('/rates')
     expect(workspaceSection('/operations', '?tab=channels')).toBe('/channels')
     expect(workspaceSection('/runtime', '?view=scheduler')).toBe('/scheduler')
+    expect(workspaceSection('/runtime/alerts')).toBe('/runtime')
     expect(workspaceSection('/ledger/today')).toBe('/analysis')
+    expect(workspaceSection('/analysis/channels')).toBe('/analysis')
     expect(workspaceSection('/pools')).toBe('/runtime')
     expect(workspaceSection('/status')).toBe('/runtime')
     expect(workspaceSection('/ledger/subscriptions')).toBe('/ledger')
+    expect(workspaceSection('/ledger/recharges/events')).toBe('/ledger')
     expect(workspaceSection('/notifications')).toBe('/settings')
   })
 
   it('resolves descriptive Chinese titles for primary and auxiliary routes', () => {
     expect(workspaceTitle('/scheduler')).toBe('动态调度')
+    expect(workspaceTitle('/runtime/alerts')).toBe('实时监控 · 异常与热态')
     expect(workspaceTitle('/status')).toBe('状态监控')
     expect(workspaceTitle('/pools')).toBe('号池管理')
     expect(workspaceTitle('/rates')).toBe('倍率守护')
     expect(workspaceTitle('/channels')).toBe('渠道管理')
     expect(workspaceTitle('/analysis')).toBe('经营分析')
+    expect(workspaceTitle('/analysis/channels')).toBe('经营分析 · 渠道毛利排行')
     expect(workspaceTitle('/ledger')).toBe('财务核账')
     expect(workspaceTitle('/ledger/subscriptions')).toBe('财务核账 · 套餐账')
+    expect(workspaceTitle('/ledger/recharges')).toBe('财务核账 · 充值汇总')
+    expect(workspaceTitle('/ledger/recharges/events')).toBe('财务核账 · 充值明细')
+  })
+
+  it('exposes expandable children for runtime, analysis, and ledger sections', () => {
+    const runtime = workspaceNavigation.find((item) => item.path === '/runtime')
+    const analysis = workspaceNavigation.find((item) => item.path === '/analysis')
+    const ledger = workspaceNavigation.find((item) => item.path === '/ledger')
+    expect(runtime?.children?.map((c) => c.path)).toEqual(['/runtime', '/runtime/alerts', '/status', '/pools'])
+    expect(analysis?.children?.map((c) => c.path)).toEqual(['/analysis', '/analysis/channels'])
+    expect(ledger?.children?.map((c) => c.path)).toEqual([
+      '/ledger',
+      '/ledger/subscriptions',
+      '/ledger/recharges',
+      '/ledger/recharges/events',
+    ])
   })
 })
