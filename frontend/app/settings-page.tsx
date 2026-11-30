@@ -79,13 +79,10 @@ import {
 } from "@/features/settings/shared";
 import {
   CompactNumberField,
-  EmptyPanel,
   Field,
   InlineSwitch,
-  MiniMetric,
   NoteBox,
   SectionCard,
-  StatusBox,
   SystemSettingsScopeTabs,
 } from "@/features/settings/primitives";
 import { SettingsNotificationsTab } from "@/features/settings/notifications-tab";
@@ -93,6 +90,8 @@ import { SettingsCaptchaTab } from "@/features/settings/captcha-tab";
 
 import { SettingsSchedulerSection } from "@/features/settings/scheduler-adaptive-section";
 import { SettingsBackupProxySections } from "@/features/settings/backup-proxy-sections";
+
+type SettingsTopTab = "system" | "notifications" | "captcha";
 export default function SettingsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const query = useSystemConfig();
@@ -128,9 +127,15 @@ export default function SettingsPage() {
     null,
   );
   const [busyCaptchaID, setBusyCaptchaID] = useState<number | null>(null);
-  const requestedTab = searchParams.get("tab") === "notifications" ? "notifications" : "system";
+  const rawTabParam = searchParams.get("tab");
+  const requestedTab: SettingsTopTab =
+    rawTabParam === "notifications"
+      ? "notifications"
+      : rawTabParam === "captcha"
+        ? "captcha"
+        : "system";
   const requestedNotificationScope = searchParams.get("scope") === "delivery" ? "delivery" : "routes";
-  const [activeTab, setActiveTab] = useState(requestedTab);
+  const [activeTab, setActiveTab] = useState<SettingsTopTab>(requestedTab);
   const [systemScope, setSystemScope] = useState<SystemSettingScope>("basic");
   const [notificationScope, setNotificationScope] = useState(requestedNotificationScope);
   const [notificationDialogMode, setNotificationDialogMode] =
@@ -158,10 +163,17 @@ export default function SettingsPage() {
   }, [requestedNotificationScope, requestedTab]);
 
   function changeSettingsTab(value: string) {
-    const nextTab = value === "notifications" ? "notifications" : "system";
+    const nextTab: SettingsTopTab =
+      value === "notifications"
+        ? "notifications"
+        : value === "captcha"
+          ? "captcha"
+          : "system";
     setActiveTab(nextTab);
     if (nextTab === "notifications") {
       setSearchParams({ tab: "notifications", scope: notificationScope });
+    } else if (nextTab === "captcha") {
+      setSearchParams({ tab: "captcha" });
     } else {
       setSearchParams({});
     }
@@ -196,9 +208,15 @@ export default function SettingsPage() {
   const backupInfo = backupStatus.data;
   const activeScope = SYSTEM_SETTING_SCOPES.find((item) => item.value === systemScope);
   const isDirty = initialForm ? JSON.stringify(form) !== JSON.stringify(initialForm) : false;
-  const isCurrentScopeDirty = initialForm
-    ? JSON.stringify(scopeSnapshot(form, systemScope)) !== JSON.stringify(scopeSnapshot(initialForm, systemScope))
-    : false;
+  const dirtyScopes: Partial<Record<SystemSettingScope, boolean>> = {};
+  if (initialForm) {
+    for (const item of SYSTEM_SETTING_SCOPES) {
+      dirtyScopes[item.value] =
+        JSON.stringify(scopeSnapshot(form, item.value)) !==
+        JSON.stringify(scopeSnapshot(initialForm, item.value));
+    }
+  }
+  const isCurrentScopeDirty = Boolean(dirtyScopes[systemScope]);
 
   async function handleDeleteNotification(channel: NotificationChannel) {
     const ok = await confirm({
@@ -546,66 +564,69 @@ export default function SettingsPage() {
 
   return (
     <section className="space-y-4">
-      <header className="space-y-2">
-        <p className="text-xs leading-5 text-muted-foreground">
-          系统配置保存后需应用；通知渠道和验证码服务保存即生效。
-        </p>
-        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-          <MiniMetric
-            title="当前作用域"
-            value={activeScope?.label ?? "基础"}
-            hint={activeScope?.hint}
-          />
-          <MiniMetric
-            title="编辑状态"
-            value={isCurrentScopeDirty ? "本节未保存" : isDirty ? "其他节未保存" : configSavedPendingApply ? "已保存待应用" : "与文件同步"}
-            hint={isCurrentScopeDirty ? "可撤销当前作用域" : "保存与应用分开执行"}
-            danger={isDirty || configSavedPendingApply}
-          />
-          <MiniMetric
-            title="自适应调度"
-            value={form.scheduler.adaptive.enabled ? form.scheduler.adaptive.mode : "已关闭"}
-            hint={form.scheduler.adaptive.enabled ? `每轮 ${form.scheduler.adaptive.cron}` : "不会自动调整优先级"}
-          />
-          <MiniMetric
-            title="通知健康"
-            value={`${enabledNotificationCount} 个启用 · ${recentFailed} 次失败`}
-            hint={`${routedEventCount}/${NOTIFICATION_EVENT_GROUPS.length} 类事件已订阅`}
-            danger={recentFailed > 0}
-          />
-        </div>
-      </header>
-
       <Tabs value={activeTab} onValueChange={changeSettingsTab} className="space-y-4">
-        <TabsList className="h-auto w-full justify-start overflow-x-auto rounded-lg border border-border/70 bg-card/85 p-1 shadow-sm shadow-black/5 dark:bg-card/70">
-          <TabsTrigger value="system" className="px-4 py-2">
-            系统设置
-          </TabsTrigger>
-          <TabsTrigger value="notifications" className="px-4 py-2">
-            通知渠道
-          </TabsTrigger>
-          <TabsTrigger value="captcha" className="px-4 py-2">
-            验证码服务
-          </TabsTrigger>
-        </TabsList>
+        <div
+          className="ops-surface flex flex-col gap-2.5 rounded-[var(--ui-panel-radius)] border px-3 py-2 lg:flex-row lg:items-center lg:justify-between"
+          title="系统配置保存后需点击应用生效；通知渠道与验证码服务保存即生效。"
+        >
+          <TabsList className="h-auto w-fit justify-start overflow-x-auto rounded-md border border-border/70 bg-background/70 p-0.5 shadow-none">
+            <TabsTrigger value="system" className="px-3.5 py-1.5 text-xs sm:text-sm">
+              系统设置
+            </TabsTrigger>
+            <TabsTrigger value="notifications" className="px-3.5 py-1.5 text-xs sm:text-sm">
+              通知渠道
+            </TabsTrigger>
+            <TabsTrigger value="captcha" className="px-3.5 py-1.5 text-xs sm:text-sm">
+              验证码服务
+            </TabsTrigger>
+          </TabsList>
 
-        <TabsContent value="system" className="space-y-4">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <SystemSettingsScopeTabs value={systemScope} onChange={setSystemScope} />
-            <Button
-              type="button"
-              size="sm"
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+            <Badge
               variant="outline"
-              className="shrink-0 gap-1.5 self-end border-border bg-background sm:self-auto"
-              onClick={resetCurrentScope}
-              disabled={!isCurrentScopeDirty}
-              title="只撤销当前作用域的未保存修改"
+              className="border-border/75 bg-background/60 font-normal text-muted-foreground"
+              title={form.scheduler.adaptive.enabled ? `每轮 ${form.scheduler.adaptive.cron}` : "不会自动调整优先级"}
             >
-              <RotateCcw className="size-3.5" />
-              撤销本节
-            </Button>
+              调度：<span className="ml-1 font-mono font-semibold text-foreground">{form.scheduler.adaptive.enabled ? form.scheduler.adaptive.mode : "已关闭"}</span>
+            </Badge>
+            <Badge
+              variant="outline"
+              className={cn(
+                "bg-background/60 font-normal",
+                recentFailed > 0 ? "border-danger/35 text-danger" : "border-border/75 text-muted-foreground",
+              )}
+              title={`已订阅 ${routedEventCount}/${NOTIFICATION_EVENT_GROUPS.length} 类事件`}
+            >
+              通知：{enabledNotificationCount} 启用 · {recentFailed} 失败
+            </Badge>
+            <Badge
+              variant="outline"
+              className={cn(
+                "bg-background/60 font-normal",
+                isDirty || configSavedPendingApply
+                  ? "border-warning/40 text-warning"
+                  : "border-success/35 text-success",
+              )}
+            >
+              {isDirty ? "存在未保存修改" : configSavedPendingApply ? "已保存待应用" : "配置已同步"}
+            </Badge>
           </div>
-          <div className="space-y-4">
+        </div>
+
+        <TabsContent value="system">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+            <aside className="w-full shrink-0 space-y-2 lg:sticky lg:top-3 lg:w-56">
+              <SystemSettingsScopeTabs
+                value={systemScope}
+                onChange={setSystemScope}
+                dirtyScopes={dirtyScopes}
+              />
+              <p className="hidden px-2 text-[11px] leading-5 text-muted-foreground lg:block">
+                系统配置保存写入文件，应用后运行时策略立即更新；通知与验证码保存即生效。
+              </p>
+            </aside>
+
+            <div className="min-w-0 flex-1 space-y-4">
               <SectionCard
                 icon={<MonitorCog className="size-4 text-violet-600" />}
                 title="应用信息"
@@ -1211,43 +1232,57 @@ export default function SettingsPage() {
             handleDownloadBackup={handleDownloadBackup}
           />
 
-          <div
-            className="flex flex-wrap items-center gap-3 border-t border-border pt-5"
-          >
-            <Button onClick={handleSave} disabled={saving || applying || !isDirty}>
-              {saving ? "保存中..." : "保存"}
-            </Button>
-            <Button
-              variant="outline"
-              onClick={handleApply}
-              disabled={saving || applying}
-            >
-              {applying ? "应用中..." : "应用"}
-            </Button>
-            <span
-              className={cn(
-                "text-xs",
-                isDirty || configSavedPendingApply
-                  ? "font-medium text-amber-700"
-                  : "text-muted-foreground",
-            )}
-            >
-              {isDirty
-                ? `当前“${activeScope?.label ?? "本节"}”有未保存修改。`
-                : configSavedPendingApply
-                  ? "配置已保存但尚未应用，点击应用后才会立即生效。"
-                  : "配置已与文件同步；保存写入文件，应用让运行时策略立即更新。"}
-            </span>
-            <span className="ml-auto inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+          <div className="ops-surface flex flex-col gap-3 rounded-[var(--ui-panel-radius)] border px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-w-0 items-center gap-2 text-xs">
               {isDirty || configSavedPendingApply ? (
-                <CircleAlert className="size-3.5 text-amber-600" />
+                <CircleAlert className="size-3.5 shrink-0 text-warning" />
               ) : (
-                <CheckCircle2 className="size-3.5 text-emerald-600" />
+                <CheckCircle2 className="size-3.5 shrink-0 text-success" />
               )}
-              {isDirty ? "未保存" : configSavedPendingApply ? "待应用" : "已同步"}
-            </span>
+              <span
+                className={cn(
+                  "truncate",
+                  isDirty || configSavedPendingApply
+                    ? "font-medium text-warning"
+                    : "text-muted-foreground",
+                )}
+              >
+                {isDirty
+                  ? `“${activeScope?.label ?? "当前"}”存在未保存修改（${isCurrentScopeDirty ? "本节可撤销" : "位于其他分类"}）。`
+                  : configSavedPendingApply
+                    ? "配置已写入文件，点击“应用”让运行时策略立即更新。"
+                    : "配置已与文件同步；保存写入文件，应用让运行时策略立即生效。"}
+              </span>
+            </div>
+
+            <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="gap-1.5 text-xs"
+                onClick={resetCurrentScope}
+                disabled={!isCurrentScopeDirty || saving || applying}
+                title="只撤销当前分类的未保存修改"
+              >
+                <RotateCcw className="size-3.5" />
+                撤销本节
+              </Button>
+              <Button size="sm" onClick={handleSave} disabled={saving || applying || !isDirty}>
+                {saving ? "保存中..." : "保存"}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={handleApply}
+                disabled={saving || applying}
+              >
+                {applying ? "应用中..." : "应用"}
+              </Button>
+            </div>
           </div>
-        </div>
+          </div>
+          </div>
         </TabsContent>
 
 

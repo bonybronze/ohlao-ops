@@ -70,45 +70,54 @@ export function CompactNumberField({
 export function SystemSettingsScopeTabs({
   value,
   onChange,
+  dirtyScopes,
 }: {
   value: SystemSettingScope;
   onChange: (value: SystemSettingScope) => void;
+  dirtyScopes?: Partial<Record<SystemSettingScope, boolean>>;
 }) {
   return (
-    <div className="grid grid-cols-2 gap-1.5 rounded-lg border border-border/70 bg-card/80 p-1.5 shadow-sm shadow-black/5 dark:bg-card/60 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
+    <nav
+      aria-label="系统设置分类"
+      className="ops-surface flex flex-row gap-1 overflow-x-auto rounded-[var(--ui-panel-radius)] border p-1.5 lg:flex-col lg:overflow-visible"
+    >
       {SYSTEM_SETTING_SCOPES.map((item) => {
         const Icon = item.icon as LucideIcon;
         const active = value === item.value;
+        const dirty = Boolean(dirtyScopes?.[item.value]);
         return (
           <button
             key={item.value}
             type="button"
             onClick={() => onChange(item.value)}
             className={cn(
-              "group flex min-h-12 items-center gap-2 rounded-md border px-2.5 py-1.5 text-left transition-colors",
+              "group flex shrink-0 items-center gap-2.5 rounded-[var(--ui-radius)] border px-2.5 py-2 text-left transition-colors lg:w-full",
               active
-                ? "border-brand/35 bg-brand/10 text-foreground shadow-sm shadow-brand/10"
-                : "border-transparent bg-transparent text-muted-foreground hover:border-border hover:bg-muted/35 hover:text-foreground",
+                ? "border-brand/35 bg-brand/10 text-foreground"
+                : "border-transparent bg-transparent text-muted-foreground hover:border-border/70 hover:bg-muted/40 hover:text-foreground",
             )}
           >
             <span
               className={cn(
-                "flex size-7 shrink-0 items-center justify-center rounded-md",
+                "flex size-7 shrink-0 items-center justify-center rounded-md transition-colors",
                 active
                   ? "bg-brand text-brand-foreground"
-                  : "bg-muted text-muted-foreground group-hover:text-foreground",
+                  : "bg-muted/80 text-muted-foreground group-hover:text-foreground",
               )}
             >
-              <Icon className="size-4" />
+              <Icon className="size-3.5" />
             </span>
-            <span className="min-w-0">
-              <span className="block truncate text-sm font-semibold">{item.label}</span>
-              <span className="block truncate text-[11px]">{item.hint}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-xs font-semibold">{item.label}</span>
+              <span className="hidden truncate text-[11px] text-muted-foreground lg:block">{item.hint}</span>
             </span>
+            {dirty ? (
+              <span className="size-1.5 shrink-0 rounded-full bg-warning" title="本节有未保存修改" />
+            ) : null}
           </button>
         );
       })}
-    </div>
+    </nav>
   );
 }
 
@@ -128,7 +137,7 @@ export function SectionCard({
   children: React.ReactNode;
 }) {
   return (
-    <section className={cn("rounded-lg border border-border/70 bg-card/90 p-3.5 shadow-sm shadow-black/5 dark:bg-card/70", className)}>
+    <section className={cn("ops-surface rounded-[var(--ui-panel-radius)] border p-4 shadow-none", className)}>
       <div className="mb-3.5 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-1">
           <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
@@ -184,7 +193,7 @@ export function NoteBox({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-2xl border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
+    <div className="rounded-[var(--ui-radius)] border border-border/75 bg-background/60 px-4 py-3 text-sm text-muted-foreground">
       <p className="text-xs font-semibold text-foreground">
         {title}
       </p>
@@ -232,7 +241,7 @@ export function MiniMetric({
   danger?: boolean;
 }) {
   return (
-    <div className="rounded-2xl border border-border bg-background/80 px-4 py-3">
+    <div className="rounded-[var(--ui-radius)] border border-border/75 bg-background/60 px-3.5 py-2.5">
       <p className="text-[11px] text-muted-foreground">{title}</p>
       <p
         className={cn(

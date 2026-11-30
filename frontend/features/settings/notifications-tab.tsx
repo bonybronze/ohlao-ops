@@ -46,7 +46,7 @@ export function SettingsNotificationsTab({
   return (
         <TabsContent value="notifications" className="space-y-4">
           <Tabs value={notificationScope} onValueChange={changeNotificationScope} className="space-y-4">
-            <TabsList className="h-auto w-full justify-start overflow-x-auto rounded-lg border border-border/70 bg-card/85 p-1 shadow-sm shadow-black/5 dark:bg-card/70">
+            <TabsList className="ops-surface h-auto w-fit justify-start overflow-x-auto rounded-lg border p-1 shadow-none">
               <TabsTrigger value="routes" className="px-4 py-2">
                 消息订阅
               </TabsTrigger>
