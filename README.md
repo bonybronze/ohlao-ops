@@ -1,6 +1,7 @@
 # OHLao Ops
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+![Author: ohlao](https://img.shields.io/badge/Author-ohlao-111827.svg)
 
 面向 **API 中转站长群体** 打造的开源运维、倍率守护、动态调度与经营核账工作台（MIT License）。
 
@@ -120,6 +121,7 @@ python scripts/release.py audit
 
 ## 文档与贡献
 
+- 作者：**ohlao**
 - 架构与模块唯一 owner 约定：[`DESIGN.md`](DESIGN.md)
 - 贡献指南与 PR 规范：[`CONTRIBUTING.md`](CONTRIBUTING.md)
 - 开源协议：[`LICENSE`](LICENSE) (MIT)

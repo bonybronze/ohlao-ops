@@ -1,6 +1,8 @@
 {
   "name": "upstream-ops-web",
   "version": "0.0.5",
+  "author": "ohlao",
+  "homepage": "https://github.com/margetrp-hub/ohlao-ops",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.4.0",

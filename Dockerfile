@@ -51,6 +51,9 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build \
 
 # ---------- Stage 3: 运行时 ----------
 FROM alpine:3.23
+LABEL org.opencontainers.image.authors="ohlao" \
+      org.opencontainers.image.vendor="ohlao" \
+      org.opencontainers.image.source="https://github.com/margetrp-hub/ohlao-ops"
 RUN apk add --no-cache ca-certificates postgresql18-client tzdata wget && \
     mkdir -p /app/data
 WORKDIR /app

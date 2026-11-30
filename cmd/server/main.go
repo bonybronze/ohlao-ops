@@ -20,6 +20,7 @@ import (
 	"github.com/bejix/upstream-ops/backend/config"
 	"github.com/bejix/upstream-ops/backend/cpuguard"
 	"github.com/bejix/upstream-ops/backend/crypto"
+	"github.com/bejix/upstream-ops/backend/global"
 	"github.com/bejix/upstream-ops/backend/jobs"
 	"github.com/bejix/upstream-ops/backend/logger"
 	"github.com/bejix/upstream-ops/backend/monitor"
@@ -62,7 +63,7 @@ func main() {
 	if storage.DBDriver(driver) == storage.DBDriverSQLite {
 		log.Warn("running in lightweight SQLite trial mode; PostgreSQL is recommended for production workloads", "path", cfg.Database.ToStorageConfig().SQLitePath())
 	}
-	log.Info("starting OHLao Ops", "title", cfg.App.Title, "port", cfg.Server.Port, "mode", cfg.Server.Mode, "db_driver", driver)
+	log.Info("starting OHLao Ops", "title", cfg.App.Title, "version", global.VERSION, "author", global.AUTHOR, "port", cfg.Server.Port, "mode", cfg.Server.Mode, "db_driver", driver)
 
 	if _, err := os.Stat(resolvedConfigPath); errors.Is(err, os.ErrNotExist) {
 		if err := config.Save(resolvedConfigPath, cfg); err != nil {

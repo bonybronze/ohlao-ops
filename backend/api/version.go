@@ -50,6 +50,7 @@ func resetVersionCache() {
 type versionResponse struct {
 	Name            string `json:"name"`
 	Title           string `json:"title"`
+	Author          string `json:"author"`
 	Version         string `json:"version"`
 	LatestVersion   string `json:"latest_version"`
 	UpdateAvailable bool   `json:"update_available"`
@@ -102,6 +103,7 @@ func buildVersionResponse(ctx context.Context, d *Deps, force bool) versionRespo
 	resp := versionResponse{
 		Name:    "ohlao-ops",
 		Title:   app.Title,
+		Author:  global.AUTHOR,
 		Version: global.VERSION,
 		RepoURL: repoURL,
 	}

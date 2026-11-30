@@ -266,6 +266,7 @@ export interface SystemBackupCreateResult {
 export interface AppVersion {
   name: string
   title: string
+  author?: string
   version: string
   latest_version?: string
   update_available?: boolean
