@@ -73,8 +73,8 @@ export function workspaceTitle(pathname: string, search = "") {
     "/proxy-pools": "代理池",
     "/captcha": "验证码服务",
     "/notifications": "通知管理",
-    "/pools": "账号号池",
-    "/status": "账号号池",
+    "/pools": "号池管理",
+    "/status": "状态监控",
     "/ledger/subscriptions": "财务核账 · 套餐账",
     "/ledger/recharges": "财务核账 · 充值记录",
   }

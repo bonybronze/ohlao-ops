@@ -1,7 +1,7 @@
 "use client"
 
-import { useState } from "react"
-import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis, CartesianGrid } from "recharts"
+import { useId, useState } from "react"
+import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis, CartesianGrid } from "recharts"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { useIsMobile } from "@/hooks/use-mobile"
@@ -22,10 +22,11 @@ function formatY(n: number) {
  */
 function niceCeil(n: number): number {
   if (!Number.isFinite(n) || n <= 0) return 10
-  const padded = n * 1.15
+  const padded = n * 1.12
   const mag = Math.pow(10, Math.floor(Math.log10(padded)))
   const norm = padded / mag
-  const step = norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10
+  const steps = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]
+  const step = steps.find((s) => norm <= s) ?? 10
   return step * mag
 }
 
@@ -51,16 +52,20 @@ function ChartTooltip({ active, payload, label }: { active?: boolean; payload?: 
   const balance = payload.find((p) => p.dataKey === "balance")?.value
   const cost = payload.find((p) => p.dataKey === "cost")?.value
   return (
-    <div className="rounded-lg border border-border bg-popover px-3 py-2 shadow-md">
-      <p className="text-xs text-muted-foreground">{label}</p>
+    <div className="rounded-lg border border-border/80 bg-popover/90 px-3 py-2 shadow-md backdrop-blur-md">
+      <p className="text-[11px] text-muted-foreground">{label}</p>
       {balance != null ? (
-        <p className="text-sm font-semibold text-brand">
-          {"余额："}{money(balance)}
+        <p className="mt-1 flex items-center gap-1.5 font-mono text-xs font-semibold text-foreground tabular-nums">
+          <span className="size-1.5 rounded-full bg-brand" />
+          <span className="text-muted-foreground">余额</span>
+          <span className="text-brand">{money(balance)}</span>
         </p>
       ) : null}
       {cost != null ? (
-        <p className="mt-1 text-sm font-semibold text-warning">
-          {"消费："}{money(cost)}
+        <p className="mt-1 flex items-center gap-1.5 font-mono text-xs font-semibold text-foreground tabular-nums">
+          <span className="size-1.5 rounded-full bg-warning" />
+          <span className="text-muted-foreground">消费</span>
+          <span className="text-warning">{money(cost)}</span>
         </p>
       ) : null}
     </div>
@@ -69,6 +74,7 @@ function ChartTooltip({ active, payload, label }: { active?: boolean; payload?: 
 
 export function BalanceOverview() {
   const isMobile = useIsMobile()
+  const gradPrefix = useId().replace(/:/g, "")
   const [days, setDays] = useState<7 | 30>(7)
   const trend = useBalanceTrend(days)
   const costTrend = useCostTrend(days)
@@ -117,7 +123,7 @@ export function BalanceOverview() {
   const activeDot = isMobile ? { r: 4, strokeWidth: 0 } : { r: 5, strokeWidth: 0 }
 
   return (
-    <Card className="ops-surface ops-card-motion flex h-full flex-col border shadow-none lg:min-h-100">
+    <Card className="ops-surface ops-card-motion flex h-full min-h-0 flex-col border shadow-none">
       <CardHeader className="flex shrink-0 flex-row items-center justify-between pb-2">
         <CardTitle className="text-sm font-semibold">资金与成本趋势</CardTitle>
         <div className="flex rounded-md border border-border/70 bg-muted/25 p-0.5" aria-label="趋势周期">
@@ -153,7 +159,7 @@ export function BalanceOverview() {
             </span>
           </span>
         </div>
-        <div className="h-52 min-h-0 w-full sm:h-60 lg:h-auto lg:flex-1">
+        <div className="h-52 min-h-0 w-full sm:h-56 lg:h-auto lg:flex-1">
           {isLoading ? (
             <div className="flex h-full items-center justify-center text-xs text-muted-foreground">{"加载中…"}</div>
           ) : data.length === 0 ? (
@@ -162,8 +168,18 @@ export function BalanceOverview() {
             </div>
           ) : (
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={data} margin={chartMargin}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+              <AreaChart data={data} margin={chartMargin}>
+                <defs>
+                  <linearGradient id={`${gradPrefix}-balance`} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="var(--brand)" stopOpacity={0.22} />
+                    <stop offset="100%" stopColor="var(--brand)" stopOpacity={0.01} />
+                  </linearGradient>
+                  <linearGradient id={`${gradPrefix}-cost`} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="var(--warning)" stopOpacity={0.18} />
+                    <stop offset="100%" stopColor="var(--warning)" stopOpacity={0.01} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" strokeOpacity={0.45} vertical={false} />
                 <XAxis
                   dataKey="day"
                   tickLine={false}
@@ -192,25 +208,29 @@ export function BalanceOverview() {
                   domain={[0, costMax]}
                 />
                 <Tooltip content={<ChartTooltip />} cursor={{ stroke: "var(--border)", strokeDasharray: "4 4" }} />
-                <Line
+                <Area
                   type="monotone"
                   dataKey="balance"
                   stroke="var(--brand)"
                   strokeWidth={2}
+                  fill={`url(#${gradPrefix}-balance)`}
+                  fillOpacity={1}
                   dot={dot}
                   activeDot={{ ...activeDot, fill: "var(--brand)" }}
                 />
-                <Line
+                <Area
                   yAxisId="cost"
                   type="monotone"
                   dataKey="cost"
                   stroke="var(--warning)"
                   strokeWidth={2}
+                  fill={`url(#${gradPrefix}-cost)`}
+                  fillOpacity={1}
                   connectNulls={false}
                   dot={dot}
                   activeDot={{ ...activeDot, fill: "var(--warning)" }}
                 />
-              </LineChart>
+              </AreaChart>
             </ResponsiveContainer>
           )}
         </div>

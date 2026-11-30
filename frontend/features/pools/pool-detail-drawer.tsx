@@ -30,6 +30,7 @@ export function AccountPoolPanel({
   loading,
   checking,
   deleting,
+  showGroupStatus = false,
   onEdit,
   onCheck,
   onDelete,
@@ -42,12 +43,16 @@ export function AccountPoolPanel({
   loading: boolean
   checking: number | null
   deleting: number | null
+  showGroupStatus?: boolean
   onEdit: (site: OwnedSite) => void
   onCheck: (site: OwnedSite) => void
   onDelete: (site: OwnedSite) => void
 }) {
   const sourceOK = Boolean(source?.connected) && !source?.error
-  const groupRows = useMemo(() => buildAccountGroupStatuses(accounts, groups), [accounts, groups])
+  const groupRows = useMemo(
+    () => (showGroupStatus ? buildAccountGroupStatuses(accounts, groups) : []),
+    [accounts, groups, showGroupStatus],
+  )
 
   return (
     <Card className="border border-border shadow-none">
@@ -55,10 +60,10 @@ export function AccountPoolPanel({
         <div>
           <CardTitle className="flex items-center gap-2 text-base font-semibold">
             <Server className="size-4" />
-            状态监控
+            {showGroupStatus ? "状态监控" : "号池管理"}
           </CardTitle>
           <p className="mt-1 text-xs text-muted-foreground">
-            按刷新时间展示渠道、账号和号池状态。
+            {showGroupStatus ? "按刷新时间展示渠道、账号和号池状态。" : "管理 CPA / Codex2API 等自建号池总账与采集入口。"}
           </p>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
@@ -79,7 +84,7 @@ export function AccountPoolPanel({
         ) : null}
 
         <div className="space-y-3">
-          <GroupedStatusTable groups={groupRows} loading={loading} />
+          {showGroupStatus ? <GroupedStatusTable groups={groupRows} loading={loading} /> : null}
 
           <details className="group rounded-lg border border-border bg-background">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-2.5 [&::-webkit-details-marker]:hidden">

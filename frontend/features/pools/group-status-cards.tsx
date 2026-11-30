@@ -1,0 +1,667 @@
+"use client"
+
+import { useMemo, useState } from "react"
+import { Activity, ChevronRight, Layers, Search } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
+import { Card, CardContent } from "@/components/ui/card"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { cn } from "@/lib/utils"
+import type {
+  OHLaoGroupStatusItem,
+  OHLaoGroupStatusTimelinePoint,
+  OHLaoSchedulerGroup,
+} from "@/lib/api-types"
+import {
+  accountChannelLabel,
+  formatCompactNumber,
+  formatMs,
+  formatPercent,
+  formatRateMultiplier,
+  hasMonitorStatusSample,
+  isMonitorStatusRowEnabled,
+  toneBadgeClass,
+  toneDotClass,
+  toneTextClass,
+  type AccountGroupStatus,
+  type StatusFilter,
+  type StatusTone,
+} from "@/features/pools/shared"
+import { StatusOverviewMetric } from "@/features/pools/pool-cards"
+
+export type GroupStatusWindow = "1h" | "6h" | "24h"
+type SortMode = "attention" | "platform"
+
+const WINDOW_OPTIONS: Array<{ key: GroupStatusWindow; label: string; startLabel: string }> = [
+  { key: "1h", label: "1小时", startLabel: "1小时前" },
+  { key: "6h", label: "6小时", startLabel: "6小时前" },
+  { key: "24h", label: "24小时", startLabel: "24小时前" },
+]
+
+interface MergedGroupCardModel {
+  key: string
+  name: string
+  platform: string
+  rateMultiplier?: number
+  availableAccounts: number
+  totalAccounts: number
+  requests: number
+  errors: number
+  errorRate: number
+  hasTraffic: boolean
+  p90TTFTMs: number | null
+  tone: StatusTone
+  statusLabel: string
+  timeline: OHLaoGroupStatusTimelinePoint[]
+  detailGroup?: AccountGroupStatus
+}
+
+function platformOrder(platform?: string, name?: string) {
+  const p = `${platform ?? ""} ${name ?? ""}`.toLowerCase()
+  if (p.includes("openai") || p.includes("gpt") || p.includes("codex")) return 0
+  if (p.includes("anthropic") || p.includes("claude") || p.includes("kiro")) return 1
+  if (p.includes("gemini") || p.includes("google") || p.includes("antigravity")) return 2
+  if (p.includes("grok") || p.includes("xai")) return 3
+  return 4
+}
+
+function platformLabel(platform?: string) {
+  switch ((platform ?? "").toLowerCase()) {
+    case "openai":
+      return "OpenAI"
+    case "anthropic":
+      return "Claude"
+    case "gemini":
+      return "Gemini"
+    case "antigravity":
+      return "Antigravity"
+    default:
+      return platform ? platform.toUpperCase() : "通用"
+  }
+}
+
+function toneFromBackendStatus(
+  status: string,
+  totalAccounts: number,
+  availableAccounts: number,
+  requests: number,
+  errorRate: number,
+): { tone: StatusTone; label: string } {
+  if (totalAccounts > 0 && availableAccounts === 0) {
+    return { tone: "danger", label: "无可用号" }
+  }
+  switch (status) {
+    case "unavailable":
+      return { tone: "danger", label: "异常" }
+    case "degraded":
+      return { tone: "warning", label: "波动" }
+    case "operational":
+      return { tone: "success", label: "正常" }
+    default:
+      if (requests > 0) {
+        if (errorRate >= 20) return { tone: "danger", label: "异常" }
+        if (errorRate >= 5) return { tone: "warning", label: "波动" }
+        return { tone: "success", label: "正常" }
+      }
+      return { tone: "idle", label: availableAccounts > 0 ? "待命" : "无账号" }
+  }
+}
+
+function barColorClass(status: string) {
+  switch (status) {
+    case "operational":
+      return "bg-emerald-500/85 hover:bg-emerald-400"
+    case "degraded":
+      return "bg-amber-500/85 hover:bg-amber-400"
+    case "unavailable":
+      return "bg-rose-500/85 hover:bg-rose-400"
+    default:
+      return "bg-muted-foreground/20 hover:bg-muted-foreground/35"
+  }
+}
+
+function formatBucketRange(point: OHLaoGroupStatusTimelinePoint) {
+  const fmt = (iso?: string) => {
+    if (!iso) return ""
+    const d = new Date(iso)
+    if (Number.isNaN(d.getTime())) return ""
+    return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })
+  }
+  const s = fmt(point.bucket_start)
+  const e = fmt(point.checked_at)
+  if (s && e) return `${s}-${e}`
+  return e || s || "时段"
+}
+
+export function GroupStatusCards({
+  apiStatuses,
+  groupRows,
+  catalogGroups = [],
+  windowKey,
+  onWindowChange,
+  loading,
+}: {
+  apiStatuses: OHLaoGroupStatusItem[]
+  groupRows: AccountGroupStatus[]
+  catalogGroups?: OHLaoSchedulerGroup[]
+  windowKey: GroupStatusWindow
+  onWindowChange: (next: GroupStatusWindow) => void
+  loading: boolean
+}) {
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all")
+  const [sortMode, setSortMode] = useState<SortMode>("platform")
+  const [searchQuery, setSearchQuery] = useState("")
+  const [selectedGroupName, setSelectedGroupName] = useState<string | null>(null)
+
+  const cards = useMemo(() => {
+    const detailByName = new Map<string, AccountGroupStatus>()
+    for (const g of groupRows) {
+      detailByName.set(g.name.trim(), g)
+    }
+    const platformByName = new Map<string, string>()
+    for (const g of catalogGroups) {
+      if (g.name?.trim()) platformByName.set(g.name.trim(), g.platform ?? "")
+    }
+
+    const merged: MergedGroupCardModel[] = []
+    const seen = new Set<string>()
+
+    for (const apiItem of apiStatuses) {
+      const name = apiItem.group_name.trim()
+      if (!name) continue
+      seen.add(name)
+      const detail = detailByName.get(name)
+      const totalAccounts = apiItem.total_accounts
+      const availableAccounts = apiItem.available_accounts
+      const requests = apiItem.monitor_requests ?? detail?.requests ?? 0
+      const errors = apiItem.window_errors ?? detail?.errors ?? 0
+      const errorRate =
+        apiItem.monitor_error_rate != null
+          ? apiItem.monitor_error_rate * 100
+          : requests > 0
+            ? (errors / requests) * 100
+            : 0
+      const resolved = toneFromBackendStatus(
+        apiItem.status,
+        totalAccounts,
+        availableAccounts,
+        requests,
+        errorRate,
+      )
+      merged.push({
+        key: `g:${apiItem.group_id}:${name}`,
+        name,
+        platform: apiItem.platform || platformByName.get(name) || "",
+        rateMultiplier: apiItem.rate_multiplier || detail?.rateMultiplier,
+        availableAccounts,
+        totalAccounts,
+        requests,
+        errors,
+        errorRate,
+        hasTraffic: requests > 0,
+        p90TTFTMs: apiItem.p90_ttft_ms ?? detail?.ttftMs ?? null,
+        tone: resolved.tone,
+        statusLabel: resolved.label,
+        timeline: apiItem.timeline ?? [],
+        detailGroup: detail,
+      })
+    }
+
+    // Fallback: if API statuses are still loading/empty, derive from groupRows
+    if (merged.length === 0 && groupRows.length > 0) {
+      for (const detail of groupRows) {
+        if (seen.has(detail.name)) continue
+        merged.push({
+          key: detail.id,
+          name: detail.name,
+          platform: platformByName.get(detail.name) || "",
+          rateMultiplier: detail.rateMultiplier,
+          availableAccounts: detail.activeRows.length,
+          totalAccounts: detail.rows.length,
+          requests: detail.requests,
+          errors: detail.errors,
+          errorRate: detail.errorRate,
+          hasTraffic: detail.requests > 0,
+          p90TTFTMs: detail.ttftMs ?? null,
+          tone: detail.tone,
+          statusLabel: detail.statusLabel,
+          timeline: [],
+          detailGroup: detail,
+        })
+      }
+    }
+
+    const tonePriority: Record<StatusTone, number> = {
+      danger: 3,
+      warning: 2,
+      success: 1,
+      idle: 0,
+    }
+    return merged.sort((a, b) => {
+      if (sortMode === "attention") {
+        return (
+          tonePriority[b.tone] - tonePriority[a.tone] ||
+          b.requests - a.requests ||
+          a.name.localeCompare(b.name)
+        )
+      }
+      const pDiff = platformOrder(a.platform, a.name) - platformOrder(b.platform, b.name)
+      if (pDiff !== 0) return pDiff
+      const rA = a.rateMultiplier ?? Number.MAX_SAFE_INTEGER
+      const rB = b.rateMultiplier ?? Number.MAX_SAFE_INTEGER
+      if (rA !== rB) return rA - rB
+      return a.name.localeCompare(b.name)
+    })
+  }, [apiStatuses, catalogGroups, groupRows, sortMode])
+
+  const dangerCount = cards.filter((c) => c.tone === "danger").length
+  const warningCount = cards.filter((c) => c.tone === "warning").length
+  const healthyCount = cards.filter((c) => c.tone === "success").length
+  const idleCount = cards.filter((c) => c.tone === "idle").length
+
+  const totalAvail = cards.reduce((acc, c) => acc + c.availableAccounts, 0)
+  const totalAcc = cards.reduce((acc, c) => acc + c.totalAccounts, 0)
+  const sumRequests = cards.reduce((acc, c) => acc + c.requests, 0)
+  const sumErrors = cards.reduce((acc, c) => acc + c.errors, 0)
+  const overallErrRate = sumRequests > 0 ? (sumErrors / sumRequests) * 100 : 0
+
+  const normalizedQuery = searchQuery.trim().toLowerCase()
+  const filteredCards = cards.filter((card) => {
+    const matchFilter =
+      statusFilter === "all" ||
+      (statusFilter === "attention" && (card.tone === "danger" || card.tone === "warning")) ||
+      (statusFilter === "healthy" && card.tone === "success") ||
+      (statusFilter === "paused" && card.tone === "idle")
+    if (!matchFilter) return false
+    if (!normalizedQuery) return true
+    if (card.name.toLowerCase().includes(normalizedQuery)) return true
+    if (card.platform.toLowerCase().includes(normalizedQuery)) return true
+    if (card.detailGroup) {
+      return (
+        card.detailGroup.rows.some((r) => r.name.toLowerCase().includes(normalizedQuery)) ||
+        card.detailGroup.channelGroups.some((ch) => ch.name.toLowerCase().includes(normalizedQuery))
+      )
+    }
+    return false
+  })
+
+  const windowMeta = WINDOW_OPTIONS.find((w) => w.key === windowKey) ?? WINDOW_OPTIONS[1]
+  const selectedCard = selectedGroupName
+    ? cards.find((c) => c.name === selectedGroupName) ?? null
+    : null
+
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
+        <StatusOverviewMetric label="异常分组" value={String(dangerCount)} tone={dangerCount > 0 ? "danger" : "success"} />
+        <StatusOverviewMetric label="需观察/波动" value={String(warningCount)} tone={warningCount > 0 ? "warning" : "success"} />
+        <StatusOverviewMetric label="正常分组" value={String(healthyCount)} tone="success" />
+        <StatusOverviewMetric label="分组可用实例合计" value={`${totalAvail}/${totalAcc}`} tone={totalAvail > 0 ? "brand" : "warning"} />
+        <StatusOverviewMetric
+          label={`近 ${windowMeta.label}错误率`}
+          value={formatPercent(overallErrRate)}
+          tone={overallErrRate >= 10 ? "danger" : overallErrRate > 1 ? "warning" : "success"}
+        />
+      </div>
+
+      <div className="flex flex-col gap-2 rounded-lg border border-border bg-background/80 p-2.5 xl:flex-row xl:items-center xl:justify-between">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1 rounded-md border border-border bg-muted/20 p-0.5">
+            {([
+              ["all", `全部 ${cards.length}`],
+              ["attention", `异常/波动 ${dangerCount + warningCount}`],
+              ["healthy", `正常 ${healthyCount}`],
+              ["paused", `待命/无号 ${idleCount}`],
+            ] as Array<[StatusFilter, string]>).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={statusFilter === value}
+                className={cn(
+                  "h-7 rounded px-2.5 text-xs font-medium transition-colors",
+                  statusFilter === value
+                    ? "bg-foreground text-background shadow-sm"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                )}
+                onClick={() => setStatusFilter(value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-0.5 rounded-md border border-border bg-muted/20 p-0.5" aria-label="统计时段">
+            {WINDOW_OPTIONS.map((opt) => (
+              <button
+                key={opt.key}
+                type="button"
+                aria-pressed={windowKey === opt.key}
+                className={cn(
+                  "h-7 rounded px-2.5 text-xs font-medium transition-colors",
+                  windowKey === opt.key
+                    ? "bg-brand text-brand-foreground shadow-sm"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                )}
+                onClick={() => onWindowChange(opt.key)}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-0.5 rounded-md border border-border bg-muted/20 p-0.5">
+            {([
+              ["platform", "按平台"],
+              ["attention", "异常优先"],
+            ] as Array<[SortMode, string]>).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={sortMode === value}
+                className={cn(
+                  "h-7 rounded px-2 text-xs font-medium transition-colors",
+                  sortMode === value
+                    ? "bg-background text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+                onClick={() => setSortMode(value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="relative w-full xl:w-72">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            className="h-8 pl-8 text-xs"
+            placeholder="搜索分组、平台、账号或渠道"
+          />
+        </div>
+      </div>
+
+      {loading && cards.length === 0 ? (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+          {Array.from({ length: 8 }).map((_, idx) => (
+            <div key={idx} className="h-40 animate-pulse rounded-lg border border-border bg-muted/20" />
+          ))}
+        </div>
+      ) : filteredCards.length === 0 ? (
+        <div className="rounded-lg border border-dashed border-border px-4 py-12 text-center text-sm text-muted-foreground">
+          当前筛选条件下没有匹配的分组
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+          {filteredCards.map((card) => (
+            <GroupHealthMiniCard
+              key={card.key}
+              card={card}
+              windowStartLabel={windowMeta.startLabel}
+              onOpenDetail={() => setSelectedGroupName(card.name)}
+            />
+          ))}
+        </div>
+      )}
+
+      <Dialog open={Boolean(selectedCard)} onOpenChange={(open) => !open && setSelectedGroupName(null)}>
+        <DialogContent className="max-h-[85vh] overflow-hidden sm:max-w-4xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              {selectedCard ? <span className={cn("size-2.5 rounded-full", toneDotClass(selectedCard.tone))} /> : null}
+              <span>{selectedCard?.name}</span>
+              {selectedCard?.rateMultiplier != null && selectedCard.rateMultiplier > 0 ? (
+                <Badge variant="outline" className="font-mono text-xs">x{formatRateMultiplier(selectedCard.rateMultiplier)}</Badge>
+              ) : null}
+              {selectedCard ? (
+                <Badge variant="outline" className={cn("text-xs", toneBadgeClass(selectedCard.tone))}>
+                  {selectedCard.statusLabel}
+                </Badge>
+              ) : null}
+            </DialogTitle>
+            <DialogDescription>
+              {selectedCard
+                ? `近 ${windowMeta.label} 请求 ${formatCompactNumber(selectedCard.requests)} · 错误 ${formatCompactNumber(selectedCard.errors)} · 错误率 ${formatPercent(selectedCard.errorRate)} · 可用账号 ${selectedCard.availableAccounts}/${selectedCard.totalAccounts}`
+                : ""}
+            </DialogDescription>
+          </DialogHeader>
+
+          {selectedCard ? (
+            <div className="max-h-[62vh] space-y-3 overflow-y-auto pr-1">
+              {selectedCard.detailGroup && selectedCard.detailGroup.channelGroups.length > 0 ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {selectedCard.detailGroup.channelGroups.map((channel) => (
+                    <Badge
+                      key={`${selectedCard.key}:${channel.name}`}
+                      variant="outline"
+                      className={cn("px-2 py-0.5 text-xs", toneBadgeClass(channel.tone))}
+                    >
+                      {channel.name} · {channel.rows.length} 路
+                    </Badge>
+                  ))}
+                </div>
+              ) : null}
+
+              {selectedCard.detailGroup && selectedCard.detailGroup.rows.length > 0 ? (
+                <div className="overflow-x-auto rounded-md border border-border">
+                  <div className="min-w-[680px]">
+                    <div className="grid grid-cols-[minmax(190px,2fr)_78px_minmax(130px,1.2fr)_76px_64px_72px_80px] items-center gap-2 border-b border-border bg-muted/30 px-3 py-1.5 text-[11px] font-medium text-muted-foreground">
+                      <span>账号 / Key</span>
+                      <span>状态</span>
+                      <span>渠道</span>
+                      <span>1h请求</span>
+                      <span>1h错误</span>
+                      <span>错误率</span>
+                      <span>TTFT</span>
+                    </div>
+                    {selectedCard.detailGroup.rows.map((row) => (
+                      <div
+                        key={`${selectedCard.key}:${row.id}`}
+                        className="grid grid-cols-[minmax(190px,2fr)_78px_minmax(130px,1.2fr)_76px_64px_72px_80px] items-center gap-2 border-b border-border px-3 py-2 text-xs last:border-b-0"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate font-medium text-foreground">{row.name}</p>
+                          <p
+                            className={cn("mt-0.5 truncate text-[10px]", row.errorText ? toneTextClass(row.tone) : "text-muted-foreground")}
+                            title={row.errorText || row.subline}
+                          >
+                            {row.errorText || row.subline}
+                          </p>
+                        </div>
+                        <Badge
+                          variant="outline"
+                          className={cn("w-fit px-1.5 py-0 text-[10px]", toneBadgeClass(hasMonitorStatusSample(row) ? row.tone : "idle"))}
+                        >
+                          {hasMonitorStatusSample(row) ? row.statusLabel : isMonitorStatusRowEnabled(row) ? "无调用" : "已暂停"}
+                        </Badge>
+                        <span className="truncate text-muted-foreground" title={row.account ? accountChannelLabel(row.account) : row.sourceLabel}>
+                          {row.account ? accountChannelLabel(row.account) : row.sourceLabel}
+                        </span>
+                        <span className="tabular-nums text-foreground">{formatCompactNumber(row.requests)}</span>
+                        <span className={cn("tabular-nums", (row.errors ?? 0) > 0 ? "text-warning" : "text-foreground")}>
+                          {formatCompactNumber(row.errors)}
+                        </span>
+                        <span
+                          className={cn(
+                            "tabular-nums",
+                            (row.errorRate ?? 0) >= 10 ? "text-danger" : (row.errorRate ?? 0) > 1 ? "text-warning" : "text-success",
+                          )}
+                        >
+                          {hasMonitorStatusSample(row) && row.errorRate != null ? formatPercent(row.errorRate) : "-"}
+                        </span>
+                        <span className="tabular-nums text-foreground">{formatMs(row.ttftMs ?? row.latencyMs)}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-md border border-dashed border-border px-4 py-8 text-center text-xs text-muted-foreground">
+                  当前分组下暂无关联账号明细（或未开启对应账号拉取）
+                </div>
+              )}
+            </div>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}
+
+function GroupHealthMiniCard({
+  card,
+  windowStartLabel,
+  onOpenDetail,
+}: {
+  card: MergedGroupCardModel
+  windowStartLabel: string
+  onOpenDetail: () => void
+}) {
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null)
+  const hoveredPoint = hoveredIdx != null ? card.timeline[hoveredIdx] ?? null : null
+  const availRate = card.hasTraffic ? Math.max(0, 100 - card.errorRate) : null
+
+  return (
+    <Card
+      className={cn(
+        "ops-surface ops-card-motion group cursor-pointer border transition-colors hover:border-brand/45",
+        card.tone === "danger"
+          ? "border-danger/35"
+          : card.tone === "warning"
+            ? "border-warning/35"
+            : "border-border",
+      )}
+      onClick={onOpenDetail}
+    >
+      <CardContent className="space-y-2.5 p-3">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5">
+              <span className={cn("size-2 shrink-0 rounded-full", toneDotClass(card.tone))} />
+              <p className="truncate text-sm font-semibold text-foreground" title={card.name}>
+                {card.name}
+              </p>
+            </div>
+            <div className="mt-1 flex flex-wrap items-center gap-1.5 pl-3.5 text-[10px] text-muted-foreground">
+              <span className="rounded bg-muted/60 px-1.5 py-0.5 font-medium">{platformLabel(card.platform)}</span>
+              {card.rateMultiplier != null && card.rateMultiplier > 0 ? (
+                <span className="rounded bg-muted/60 px-1.5 py-0.5 font-mono">x{formatRateMultiplier(card.rateMultiplier)}</span>
+              ) : null}
+              <span className="inline-flex items-center gap-0.5 tabular-nums">
+                <Layers className="size-2.5" />
+                {card.availableAccounts}/{card.totalAccounts}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1">
+            <Badge variant="outline" className={cn("px-1.5 py-0 text-[10px]", toneBadgeClass(card.tone))}>
+              {card.statusLabel}
+            </Badge>
+            <ChevronRight className="size-3.5 text-muted-foreground opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100" />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-3 gap-1.5 rounded-md border border-border/60 bg-muted/20 px-2 py-1.5 text-[11px]">
+          <div>
+            <p className="text-[10px] text-muted-foreground">请求 / 错</p>
+            <p className="font-mono font-semibold text-foreground">
+              {formatCompactNumber(card.requests)}
+              <span className="text-muted-foreground">/</span>
+              <span className={card.errors > 0 ? "text-danger" : "text-muted-foreground"}>
+                {formatCompactNumber(card.errors)}
+              </span>
+            </p>
+          </div>
+          <div>
+            <p className="text-[10px] text-muted-foreground">可用率</p>
+            <p
+              className={cn(
+                "font-mono font-semibold",
+                availRate == null
+                  ? "text-muted-foreground"
+                  : availRate >= 95
+                    ? "text-success"
+                    : availRate >= 80
+                      ? "text-warning"
+                      : "text-danger",
+              )}
+            >
+              {availRate == null ? "-" : formatPercent(availRate)}
+            </p>
+          </div>
+          <div>
+            <p className="text-[10px] text-muted-foreground">P90 TTFT</p>
+            <p
+              className={cn(
+                "font-mono font-semibold",
+                (card.p90TTFTMs ?? 0) > 12_000
+                  ? "text-danger"
+                  : (card.p90TTFTMs ?? 0) > 6_000
+                    ? "text-warning"
+                    : "text-foreground",
+              )}
+            >
+              {formatMs(card.p90TTFTMs)}
+            </p>
+          </div>
+        </div>
+
+        <div
+          className="space-y-1"
+          onMouseLeave={() => setHoveredIdx(null)}
+        >
+          <div className="flex h-5 items-stretch gap-[3px]">
+            {card.timeline.length > 0 ? (
+              card.timeline.map((pt, idx) => {
+                const reqs = pt.requests ?? 0
+                const errs = pt.errors ?? 0
+                const errRatePct = pt.error_rate != null ? `${(pt.error_rate * 100).toFixed(1)}%` : "-"
+                const tip = `${formatBucketRange(pt)} · 请求 ${reqs} · 错误 ${errs} (${errRatePct})${pt.p90_ttft_ms != null ? ` · P90 ${pt.p90_ttft_ms}ms` : ""}`
+                return (
+                  <div
+                    key={idx}
+                    title={tip}
+                    onMouseEnter={() => setHoveredIdx(idx)}
+                    className={cn(
+                      "flex-1 rounded-[2px] transition-all",
+                      barColorClass(pt.status),
+                      hoveredIdx === idx && "scale-y-110 ring-1 ring-foreground/40",
+                    )}
+                  />
+                )
+              })
+            ) : (
+              Array.from({ length: 20 }).map((_, idx) => (
+                <div key={idx} className="flex-1 rounded-[2px] bg-muted-foreground/15" />
+              ))
+            )}
+          </div>
+          <div className="flex h-4 items-center justify-between text-[10px] text-muted-foreground">
+            {hoveredPoint ? (
+              <span className="truncate font-mono text-foreground">
+                {formatBucketRange(hoveredPoint)} · {hoveredPoint.requests ?? 0} req / {hoveredPoint.errors ?? 0} err
+                {hoveredPoint.p90_ttft_ms != null ? ` · ${hoveredPoint.p90_ttft_ms}ms` : ""}
+              </span>
+            ) : (
+              <>
+                <span>{windowStartLabel}</span>
+                <span className="inline-flex items-center gap-1">
+                  <Activity className="size-2.5 text-muted-foreground/70" />
+                  现在
+                </span>
+              </>
+            )}
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  )
+}

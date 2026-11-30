@@ -586,3 +586,35 @@ export interface OHLaoOpenAIFastPolicyRule {
   model_whitelist?: string[]
   fallback_action?: string
 }
+
+export interface OHLaoGroupStatusTimelinePoint {
+  status: string
+  checked_at?: string
+  bucket_start?: string
+  requests?: number
+  errors?: number
+  error_rate?: number
+  p90_ttft_ms?: number
+}
+
+export interface OHLaoGroupStatusItem {
+  group_id: number
+  group_name: string
+  platform?: string
+  rate_multiplier: number
+  total_accounts: number
+  available_accounts: number
+  status: string
+  status_source: string
+  status_reason?: string
+  monitor_checked_at?: string
+  monitor_window_minutes?: number
+  monitor_requests?: number
+  monitor_error_rate?: number
+  p90_ttft_ms?: number
+  window_key?: string
+  bucket_seconds?: number
+  window_errors?: number
+  timeline?: OHLaoGroupStatusTimelinePoint[]
+  observed_at: string
+}

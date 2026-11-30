@@ -521,14 +521,120 @@ export default function SchedulerPage() {
             </div>
           ) : null}
 
-          <div className="max-h-[720px] space-y-3 overflow-y-auto pr-1">
+          <div
+            className={cn(
+              "max-h-[720px] overflow-y-auto pr-1",
+              viewMode === "cards"
+                ? "grid grid-cols-1 items-start gap-3 md:grid-cols-2 xl:grid-cols-3"
+                : "space-y-3",
+            )}
+          >
             {snapshot.loading && sections.length === 0 ? (
-              <SchedulerSkeleton />
+              <div className={viewMode === "cards" ? "md:col-span-2 xl:col-span-3" : undefined}>
+                <SchedulerSkeleton />
+              </div>
             ) : null}
             {sections.map((section) => {
               const isCollapsed = expandedSection !== section.name
+              const slowCount = section.accounts.filter(isSlowAccount).length
+              if (viewMode === "cards" && isCollapsed) {
+                const statusDotClass =
+                  section.errors > 0
+                    ? "bg-danger"
+                    : section.schedulable > 0
+                      ? "bg-success"
+                      : "bg-warning"
+                return (
+                  <div
+                    key={section.name}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => toggleSection(section.name)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault()
+                        toggleSection(section.name)
+                      }
+                    }}
+                    className="ops-surface ops-card-motion group flex cursor-pointer flex-col justify-between gap-2.5 rounded-lg border p-3 text-left transition-colors hover:border-brand/45"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className={cn("size-2 shrink-0 rounded-full", statusDotClass)} />
+                        <p className="truncate text-sm font-semibold text-foreground" title={section.name}>
+                          {section.name}
+                        </p>
+                      </div>
+                      <Badge
+                        variant="outline"
+                        className={cn(
+                          "shrink-0 px-1.5 py-0 text-[11px] tabular-nums",
+                          section.errors > 0 ? "border-danger/30 text-danger" : "border-success/30 text-success",
+                        )}
+                      >
+                        请求 {section.requests}
+                      </Badge>
+                    </div>
+
+                    <div className="grid grid-cols-4 gap-1.5 rounded-md border border-border/70 bg-background/55 px-2 py-1.5 text-center">
+                      <div>
+                        <p className="text-[10px] text-muted-foreground">可调度</p>
+                        <p className="font-mono text-xs font-semibold text-success tabular-nums">{section.schedulable}</p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] text-muted-foreground">已暂停</p>
+                        <p className="font-mono text-xs font-semibold text-muted-foreground tabular-nums">{section.paused}</p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] text-muted-foreground">错误</p>
+                        <p className={cn("font-mono text-xs font-semibold tabular-nums", section.errors > 0 ? "text-danger" : "text-foreground")}>
+                          {section.errors}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] text-muted-foreground">慢源</p>
+                        <p className={cn("font-mono text-xs font-semibold tabular-nums", slowCount > 0 ? "text-warning" : "text-foreground")}>
+                          {slowCount}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 pt-0.5 text-xs">
+                      <span className="inline-flex items-center gap-1 text-muted-foreground tabular-nums">
+                        <ChevronRight className="size-3.5 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+                        共 {section.accounts.length} 个账号
+                      </span>
+                      {groupMode === "group" && section.group ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-7 gap-1 px-2 text-[11px]"
+                          disabled={groupCheck.running}
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            void checkGroupAccounts(section.group!)
+                          }}
+                        >
+                          <Activity className={cn("size-3", groupCheck.running && groupCheck.group?.id === section.group.id && "animate-pulse")} />
+                          {groupCheck.running && groupCheck.group?.id === section.group.id
+                            ? `检查中 ${groupCheck.completed}/${groupCheck.total || "-"}`
+                            : "检查账号"}
+                        </Button>
+                      ) : null}
+                    </div>
+                  </div>
+                )
+              }
+
               return (
-                <div key={section.name} className="overflow-hidden rounded-lg border border-border bg-background/50">
+                <div
+                  key={section.name}
+                  className={cn(
+                    "overflow-hidden rounded-lg border border-border bg-background/50",
+                    viewMode === "cards" && !isCollapsed && "md:col-span-2 xl:col-span-3",
+                  )}
+                >
                   <div className="flex flex-col gap-2 border-b border-border bg-muted/30 px-3 py-2.5 sm:flex-row sm:items-center">
                     <button
                       type="button"
@@ -539,7 +645,7 @@ export default function SchedulerPage() {
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold">{section.name}</p>
                         <p className="text-xs text-muted-foreground">
-                          {section.accounts.length} 个账号 · 可调度 {section.schedulable} · 已暂停 {section.paused} · 错误 {section.errors} · 慢源 {section.accounts.filter(isSlowAccount).length}
+                          {section.accounts.length} 个账号 · 可调度 {section.schedulable} · 已暂停 {section.paused} · 错误 {section.errors} · 慢源 {slowCount}
                         </p>
                       </div>
                     </button>
@@ -623,7 +729,7 @@ export default function SchedulerPage() {
             })}
 
             {!snapshot.loading && sections.length === 0 ? (
-              <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border px-6 py-10 text-center">
+              <div className={cn("flex flex-col items-center gap-2 rounded-lg border border-dashed border-border px-6 py-10 text-center", viewMode === "cards" && "md:col-span-2 xl:col-span-3")}>
                 {query ? (
                   <>
                     <Search className="size-6 text-muted-foreground/60" />

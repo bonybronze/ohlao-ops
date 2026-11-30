@@ -40,7 +40,47 @@ func ohlaoRuntimeWindowFromQuery(raw string) ohlaoRuntimeWindow {
 }
 
 
-const groupStatusCacheTTL = 5 * time.Second
+const (
+	groupStatusCacheTTL       = 5 * time.Second
+	groupStatusWindowCacheTTL = 15 * time.Second
+)
+
+type ohlaoGroupStatusWindowSpec struct {
+	Key            string
+	Duration       time.Duration
+	BucketDuration time.Duration
+	BucketCount    int
+}
+
+func parseOHLaoGroupStatusWindow(raw string) (ohlaoGroupStatusWindowSpec, bool) {
+	trimmed := strings.ToLower(strings.TrimSpace(raw))
+	if trimmed == "" {
+		return ohlaoGroupStatusWindowSpec{}, false
+	}
+	switch trimmed {
+	case "6h", "360", "360m":
+		return ohlaoGroupStatusWindowSpec{
+			Key:            "6h",
+			Duration:       6 * time.Hour,
+			BucketDuration: 15 * time.Minute,
+			BucketCount:    24,
+		}, true
+	case "24h", "1d", "1440", "1440m":
+		return ohlaoGroupStatusWindowSpec{
+			Key:            "24h",
+			Duration:       24 * time.Hour,
+			BucketDuration: 1 * time.Hour,
+			BucketCount:    24,
+		}, true
+	default:
+		return ohlaoGroupStatusWindowSpec{
+			Key:            "1h",
+			Duration:       1 * time.Hour,
+			BucketDuration: 3 * time.Minute,
+			BucketCount:    20,
+		}, true
+	}
+}
 
 func ohlaoGroupStatuses(c *gin.Context, d *Deps) {
 	if !authorizeOHLaoGroupStatus(c, d) {
@@ -48,17 +88,32 @@ func ohlaoGroupStatuses(c *gin.Context, d *Deps) {
 		return
 	}
 
+	windowSpec, hasWindow := parseOHLaoGroupStatusWindow(c.Query("window"))
 	if d != nil {
 		d.groupStatusMu.Lock()
-		defer d.groupStatusMu.Unlock()
-		if len(d.groupStatusCacheData) > 0 && time.Since(d.groupStatusCacheAt) < groupStatusCacheTTL {
+		if hasWindow {
+			if entry, ok := d.groupStatusWindowCache[windowSpec.Key]; ok && len(entry.data) > 0 && time.Since(entry.at) < groupStatusWindowCacheTTL {
+				d.groupStatusMu.Unlock()
+				c.Header("Cache-Control", "no-store")
+				c.JSON(http.StatusOK, gin.H{"data": entry.data, "generated_at": entry.at})
+				return
+			}
+		} else if len(d.groupStatusCacheData) > 0 && time.Since(d.groupStatusCacheAt) < groupStatusCacheTTL {
+			cachedData := d.groupStatusCacheData
+			cachedAt := d.groupStatusCacheAt
+			d.groupStatusMu.Unlock()
 			c.Header("Cache-Control", "no-store")
-			c.JSON(http.StatusOK, gin.H{"data": d.groupStatusCacheData, "generated_at": d.groupStatusCacheAt})
+			c.JSON(http.StatusOK, gin.H{"data": cachedData, "generated_at": cachedAt})
 			return
 		}
+		d.groupStatusMu.Unlock()
 	}
 
-	ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
+	timeout := 5 * time.Second
+	if hasWindow {
+		timeout = 8 * time.Second
+	}
+	ctx, cancel := context.WithTimeout(c.Request.Context(), timeout)
 	defer cancel()
 
 	db, err := openSub2DB(ctx)
@@ -68,14 +123,28 @@ func ohlaoGroupStatuses(c *gin.Context, d *Deps) {
 	}
 
 	observedAt := time.Now().UTC()
-	items, err := loadOHLaoGroupStatuses(ctx, db, observedAt)
+	var items []ohlaoGroupStatus
+	if hasWindow {
+		items, err = loadOHLaoGroupStatusesWithWindow(ctx, db, observedAt, windowSpec)
+	} else {
+		items, err = loadOHLaoGroupStatuses(ctx, db, observedAt)
+	}
 	if err != nil {
 		fail(c, http.StatusInternalServerError, err)
 		return
 	}
 	if d != nil {
-		d.groupStatusCacheData = items
-		d.groupStatusCacheAt = observedAt
+		d.groupStatusMu.Lock()
+		if hasWindow {
+			if d.groupStatusWindowCache == nil {
+				d.groupStatusWindowCache = make(map[string]groupStatusWindowCacheEntry)
+			}
+			d.groupStatusWindowCache[windowSpec.Key] = groupStatusWindowCacheEntry{at: observedAt, data: items}
+		} else {
+			d.groupStatusCacheData = items
+			d.groupStatusCacheAt = observedAt
+		}
+		d.groupStatusMu.Unlock()
 	}
 	c.Header("Cache-Control", "no-store")
 	c.JSON(http.StatusOK, gin.H{"data": items, "generated_at": observedAt})
@@ -1161,4 +1230,207 @@ func ohlaoGroupAvailabilityStatus(totalAccounts, availableAccounts int64) string
 		return "unavailable"
 	}
 	return "observing"
+}
+
+type groupBucketCounter struct {
+	Successes int64
+	Errors    int64
+	P90TTFT   *int64
+}
+
+func loadOHLaoGroupStatusesWithWindow(
+	ctx context.Context,
+	db *sql.DB,
+	observedAt time.Time,
+	spec ohlaoGroupStatusWindowSpec,
+) ([]ohlaoGroupStatus, error) {
+	items, err := loadOHLaoGroupStatuses(ctx, db, observedAt)
+	if err != nil {
+		return nil, err
+	}
+	if len(items) == 0 {
+		return items, nil
+	}
+
+	bucketSec := int64(spec.BucketDuration.Seconds())
+	endAligned := observedAt.UTC().Truncate(spec.BucketDuration).Add(spec.BucketDuration)
+	startAligned := endAligned.Add(-time.Duration(spec.BucketCount) * spec.BucketDuration)
+
+	type groupBucketKey struct {
+		groupID int64
+		bucket  int
+	}
+	counters := make(map[groupBucketKey]*groupBucketCounter)
+	getCounter := func(gid int64, idx int) *groupBucketCounter {
+		k := groupBucketKey{groupID: gid, bucket: idx}
+		c := counters[k]
+		if c == nil {
+			c = &groupBucketCounter{}
+			counters[k] = c
+		}
+		return c
+	}
+
+	// Query bucketed usage_logs (successes + p90 ttft) per group_id.
+	usageRows, err := db.QueryContext(ctx, `
+		select
+			group_id,
+			floor(extract(epoch from (created_at - $1::timestamptz)) / $2::double precision)::int as bucket_idx,
+			count(*) as reqs,
+			percentile_disc(0.9) within group (order by first_token_ms) filter (where first_token_ms is not null) as p90_ttft
+		from usage_logs
+		where group_id is not null
+		  and created_at >= $1::timestamptz
+		  and created_at < $3::timestamptz
+		group by group_id, bucket_idx
+	`, startAligned, float64(bucketSec), endAligned)
+	if err != nil {
+		return nil, fmt.Errorf("load group status window usage buckets: %w", err)
+	}
+	defer usageRows.Close()
+	for usageRows.Next() {
+		var gid int64
+		var idx int
+		var reqs int64
+		var p90 sql.NullInt64
+		if scanErr := usageRows.Scan(&gid, &idx, &reqs, &p90); scanErr != nil {
+			return nil, scanErr
+		}
+		if idx < 0 || idx >= spec.BucketCount {
+			continue
+		}
+		c := getCounter(gid, idx)
+		c.Successes += reqs
+		if p90.Valid {
+			v := p90.Int64
+			c.P90TTFT = &v
+		}
+	}
+	if err := usageRows.Err(); err != nil {
+		return nil, err
+	}
+
+	// Query bucketed ops_error_logs per group_id.
+	errRows, err := db.QueryContext(ctx, `
+		select
+			group_id,
+			floor(extract(epoch from (created_at - $1::timestamptz)) / $2::double precision)::int as bucket_idx,
+			count(*) as errs
+		from ops_error_logs
+		where group_id is not null
+		  and created_at >= $1::timestamptz
+		  and created_at < $3::timestamptz
+		group by group_id, bucket_idx
+	`, startAligned, float64(bucketSec), endAligned)
+	if err != nil {
+		return nil, fmt.Errorf("load group status window error buckets: %w", err)
+	}
+	defer errRows.Close()
+	for errRows.Next() {
+		var gid, errs int64
+		var idx int
+		if scanErr := errRows.Scan(&gid, &idx, &errs); scanErr != nil {
+			return nil, scanErr
+		}
+		if idx < 0 || idx >= spec.BucketCount {
+			continue
+		}
+		c := getCounter(gid, idx)
+		c.Errors += errs
+	}
+	if err := errRows.Err(); err != nil {
+		return nil, err
+	}
+
+	// Query overall window P90 TTFT per group_id.
+	windowP90ByGroup := make(map[int64]int64)
+	p90Rows, err := db.QueryContext(ctx, `
+		select
+			group_id,
+			percentile_disc(0.9) within group (order by first_token_ms) filter (where first_token_ms is not null) as p90_ttft
+		from usage_logs
+		where group_id is not null
+		  and created_at >= $1::timestamptz
+		  and created_at < $2::timestamptz
+		group by group_id
+	`, startAligned, endAligned)
+	if err == nil {
+		defer p90Rows.Close()
+		for p90Rows.Next() {
+			var gid int64
+			var p90 sql.NullInt64
+			if p90Rows.Scan(&gid, &p90) == nil && p90.Valid {
+				windowP90ByGroup[gid] = p90.Int64
+			}
+		}
+	}
+
+	for i := range items {
+		item := &items[i]
+		item.WindowKey = spec.Key
+		item.BucketSeconds = bucketSec
+		item.MonitorWindowMin = int(spec.Duration.Minutes())
+
+		timeline := make([]ohlaoGroupTimelinePoint, 0, spec.BucketCount)
+		var totalReqs, totalErrs int64
+		for idx := 0; idx < spec.BucketCount; idx++ {
+			bStart := startAligned.Add(time.Duration(idx) * spec.BucketDuration)
+			c := counters[groupBucketKey{groupID: item.GroupID, bucket: idx}]
+			pt := ohlaoGroupTimelinePoint{
+				Status:      "idle",
+				BucketStart: timePtr(bStart),
+				CheckedAt:   timePtr(bStart.Add(spec.BucketDuration)),
+			}
+			if c != nil {
+				reqs := c.Successes + c.Errors
+				pt.Requests = reqs
+				pt.Errors = c.Errors
+				pt.P90TTFTMs = c.P90TTFT
+				totalReqs += reqs
+				totalErrs += c.Errors
+				if reqs > 0 {
+					er := float64(c.Errors) / float64(reqs)
+					pt.ErrorRate = &er
+					pt.Status = groupBucketStatus(reqs, c.Errors)
+				}
+			}
+			timeline = append(timeline, pt)
+		}
+		item.Timeline = timeline
+		item.MonitorRequests = totalReqs
+		item.WindowErrors = totalErrs
+		if totalReqs > 0 {
+			rate := float64(totalErrs) / float64(totalReqs)
+			item.MonitorErrorRate = &rate
+		} else {
+			item.MonitorErrorRate = nil
+		}
+		if p90, ok := windowP90ByGroup[item.GroupID]; ok {
+			v := p90
+			item.P90TTFTMs = &v
+		}
+		if item.TotalAccounts > 0 && item.AvailableAccounts == 0 {
+			item.Status = "unavailable"
+			item.StatusReason = "no_available_accounts"
+		} else if totalReqs > 0 && (item.Status == "observing" || item.StatusSource == "account_capacity") {
+			item.Status = groupBucketStatus(totalReqs, totalErrs)
+			item.StatusSource = "usage_window"
+		}
+	}
+
+	return items, nil
+}
+
+func groupBucketStatus(requests, errs int64) string {
+	if requests <= 0 {
+		return "idle"
+	}
+	errRate := float64(errs) / float64(requests)
+	if errRate >= 0.20 && (requests >= 5 || errs >= 2) {
+		return "unavailable"
+	}
+	if errRate >= 0.05 {
+		return "degraded"
+	}
+	return "operational"
 }

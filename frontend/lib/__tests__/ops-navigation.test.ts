@@ -38,6 +38,8 @@ describe('ops-navigation', () => {
 
   it('resolves descriptive Chinese titles for primary and auxiliary routes', () => {
     expect(workspaceTitle('/scheduler')).toBe('动态调度')
+    expect(workspaceTitle('/status')).toBe('状态监控')
+    expect(workspaceTitle('/pools')).toBe('号池管理')
     expect(workspaceTitle('/rates')).toBe('倍率守护')
     expect(workspaceTitle('/channels')).toBe('渠道管理')
     expect(workspaceTitle('/analysis')).toBe('经营分析')

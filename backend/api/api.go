@@ -57,15 +57,21 @@ type channelService interface {
 	RevealAPIKey(ctx context.Context, channelID uint, keyID int64) (string, error)
 }
 
+type groupStatusWindowCacheEntry struct {
+	at   time.Time
+	data []ohlaoGroupStatus
+}
+
 // Deps 把所有 handler 需要的依赖打包传入。
 type Deps struct {
-	channelSyncMu        sync.Mutex
-	rateMonitorMu        sync.Mutex
-	rateMonitorJobs      map[string]*rateMonitorRefresh
-	groupStatusMu        sync.Mutex
-	groupStatusCacheAt   time.Time
-	groupStatusCacheData []ohlaoGroupStatus
-	cashflowMu           sync.Mutex
+	channelSyncMu          sync.Mutex
+	rateMonitorMu          sync.Mutex
+	rateMonitorJobs        map[string]*rateMonitorRefresh
+	groupStatusMu          sync.Mutex
+	groupStatusCacheAt     time.Time
+	groupStatusCacheData   []ohlaoGroupStatus
+	groupStatusWindowCache map[string]groupStatusWindowCacheEntry
+	cashflowMu             sync.Mutex
 	cashflowCache        map[string]ohlaoCashflowCacheEntry
 	asyncWG              sync.WaitGroup
 	defaultLimiter  *auth.LoginRateLimiter

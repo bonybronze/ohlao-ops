@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowUpRight, CircleDollarSign, DollarSign, MessageSquare, Wallet } from "lucide-react"
+import { ArrowUpRight, CircleDollarSign, DollarSign, Scale, ShieldCheck, Wallet } from "lucide-react"
 import { Card } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
 import { useDashboardSummary, useOHLaoBillingSummary, useRateChanges } from "@/lib/queries"
@@ -8,19 +8,31 @@ import { money } from "@/lib/format"
 import type { LucideIcon } from "lucide-react"
 import type { ReactNode } from "react"
 
-interface Kpi {
+interface SecondaryKpi {
   label: string
   value: ReactNode
   icon: LucideIcon
   iconBg: string
   iconColor: string
   footer: ReactNode
+  dots?: Array<"success" | "danger" | "idle">
 }
 
 function countTodayChanges(changes: { changed_at: string }[]) {
   const startOfDay = new Date()
   startOfDay.setHours(0, 0, 0, 0)
   return changes.filter((c) => new Date(c.changed_at) >= startOfDay).length
+}
+
+function buildHealthDots(active: number, failed: number, total: number, count = 12): Array<"success" | "danger" | "idle"> {
+  if (total <= 0) return Array.from({ length: count }, () => "idle")
+  const failedDots = failed > 0 ? Math.max(1, Math.round((failed / total) * count)) : 0
+  const activeDots = active > 0 ? Math.max(1, Math.min(count - failedDots, Math.round((active / total) * count))) : 0
+  return Array.from({ length: count }, (_, idx) => {
+    if (idx < activeDots) return "success"
+    if (idx < activeDots + failedDots) return "danger"
+    return "idle"
+  })
 }
 
 export function KpiRow() {
@@ -38,53 +50,12 @@ export function KpiRow() {
   const lowest = data?.lowest_balance ?? null
   const billingReady = billing.data?.source.connected === true
   const todayRevenue = billing.data?.today_customer_revenue ?? 0
+  const todaySpread = todayRevenue - todayTotalCost
 
   const todayChangeCount = countTodayChanges(recentChanges.data?.items ?? [])
+  const healthDots = buildHealthDots(active, failed, total, 12)
 
-  const kpis: Kpi[] = [
-    {
-      label: "总余额",
-      value: money(totalBalance),
-      icon: DollarSign,
-      iconBg: "bg-brand/10",
-      iconColor: "text-brand",
-      footer: lowest ? (
-        <span className="text-muted-foreground">
-          {"最低："}
-          <span className="font-medium text-foreground">{lowest.name}</span>
-          {" "}
-          <span className="text-warning">{money(lowest.balance)}</span>
-        </span>
-      ) : (
-        <span className="text-muted-foreground">{"—"}</span>
-      ),
-    },
-    {
-      label: "今日客户收入",
-      value: billingReady ? money(todayRevenue) : "—",
-      icon: CircleDollarSign,
-      iconBg: "bg-success/10",
-      iconColor: "text-success",
-      footer: (
-        <span className="text-muted-foreground">
-          {billingReady
-            ? `${billing.data?.today_requests ?? 0} 次请求 · 已排除内部账号`
-            : billing.loading ? "正在读取客户账本" : "纯上游模式 · 待接入主站"}
-        </span>
-      ),
-    },
-    {
-      label: "今日渠道成本",
-      value: money(todayTotalCost),
-      icon: Wallet,
-      iconBg: "bg-warning/10",
-      iconColor: "text-warning",
-      footer: (
-        <span className="text-muted-foreground">
-          {todayTotalCost > 0 ? "按渠道扣款统计" : "今日暂无成本"}
-        </span>
-      ),
-    },
+  const secondaryKpis: SecondaryKpi[] = [
     {
       label: "累计渠道成本",
       value: money(totalCost),
@@ -93,31 +64,33 @@ export function KpiRow() {
       iconColor: "text-brand",
       footer: (
         <span className="text-muted-foreground">
-          {totalCost > 0 ? "全渠道累计成本" : "暂无累计成本"}
+          {totalCost > 0 ? "全渠道累计统计" : "暂无累计成本"}
         </span>
       ),
     },
     {
-      label: "渠道状态",
+      label: "渠道健康状态",
       value: (
-        <span>
-          {active}
-          <span className="mx-1 text-lg font-normal text-muted-foreground">{"/"}</span>
-          <span className="text-lg font-normal text-muted-foreground">{total}</span>
+        <span className="inline-flex items-baseline gap-1">
+          <span>{active}</span>
+          <span className="text-sm font-normal text-muted-foreground">/ {total}</span>
         </span>
       ),
-      icon: MessageSquare,
+      icon: ShieldCheck,
       iconBg: "bg-success/10",
       iconColor: "text-success",
+      dots: healthDots,
       footer: (
         <span className="text-muted-foreground">
-          <span className="text-success font-medium">{active} 健康</span>
+          <span className="font-medium text-success">{active} 健康</span>
           {failed > 0 ? (
             <>
               {" · "}
-              <span className="text-danger font-medium">{failed} 失败</span>
+              <span className="font-medium text-danger">{failed} 异常</span>
             </>
-          ) : null}
+          ) : (
+            " · 稳定运行"
+          )}
         </span>
       ),
     },
@@ -133,32 +106,134 @@ export function KpiRow() {
       iconColor: "text-danger",
       footer: (
         <span className="text-muted-foreground">
-          {todayChangeCount > 0 ? `检测到 ${todayChangeCount} 次变动` : "今日无变动"}
+          {todayChangeCount > 0 ? `今日检测到 ${todayChangeCount} 次变更` : "今日倍率平稳"}
+        </span>
+      ),
+    },
+    {
+      label: billingReady ? "今日账面毛利差" : "模式覆盖范围",
+      value: billingReady ? (
+        <span className={cn(todaySpread < 0 ? "text-danger" : "text-success")}>
+          {todaySpread >= 0 ? `+${money(todaySpread)}` : money(todaySpread)}
+        </span>
+      ) : (
+        <span>{total} 个上游</span>
+      ),
+      icon: Scale,
+      iconBg: billingReady ? (todaySpread < 0 ? "bg-danger/10" : "bg-success/10") : "bg-brand/10",
+      iconColor: billingReady ? (todaySpread < 0 ? "text-danger" : "text-success") : "text-brand",
+      footer: (
+        <span className="text-muted-foreground">
+          {billingReady
+            ? "今日客户收入 − 渠道成本"
+            : billing.loading ? "正在读取客户账本" : "纯上游模式 · 待接入主站"}
         </span>
       ),
     },
   ]
 
   return (
-    <div className="grid grid-cols-1 gap-3 @min-[560px]:grid-cols-2 @min-[800px]:grid-cols-3 @min-[1160px]:grid-cols-6">
-      {kpis.map((k, index) => (
-        <Card
-          key={k.label}
-          className={cn(
-            "relative min-w-0 gap-2 border p-2.5 shadow-none transition-colors",
-            index === 0 ? "ops-kpi-hero" : "ops-surface",
-          )}
-        >
-          <div className="flex min-w-0 flex-col">
-            <span className="min-h-5 pr-6 text-xs text-muted-foreground">{k.label}</span>
-            <p className="mt-1 font-mono text-lg font-semibold tracking-tight text-foreground tabular-nums">{k.value}</p>
-            <p className="mt-1 min-w-0 text-xs">{k.footer}</p>
+    <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
+      <Card className="ops-kpi-hero ops-card-motion flex min-w-0 flex-col justify-between gap-3 border p-4 shadow-none lg:col-span-5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-medium text-muted-foreground">当前总余额</span>
+              <span className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-background/60 px-2 py-0.5 text-[10px] text-muted-foreground">
+                <span className={cn("size-1.5 rounded-full", failed > 0 ? "bg-warning" : "bg-success")} />
+                {total} 渠道快照
+              </span>
+            </div>
+            <p className="mt-1.5 font-mono text-3xl font-semibold tracking-tight text-foreground tabular-nums">
+              {money(totalBalance)}
+            </p>
           </div>
-          <span className={cn("absolute right-2.5 top-2.5 flex size-5 items-center justify-center rounded-sm", k.iconBg)}>
-            <k.icon className={cn("size-3", k.iconColor)} />
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-brand/12 text-brand">
+            <CircleDollarSign className="size-4" />
           </span>
-        </Card>
-      ))}
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5">
+          <div className="min-w-0 rounded-md border border-border/70 bg-background/55 px-3 py-2">
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[11px] text-muted-foreground">今日客户收入</span>
+              <span className="size-1.5 rounded-full bg-success" />
+            </div>
+            <p className="mt-0.5 font-mono text-base font-semibold text-success tabular-nums">
+              {billingReady ? money(todayRevenue) : "—"}
+            </p>
+            <p className="mt-0.5 truncate text-[10px] text-muted-foreground">
+              {billingReady
+                ? `${billing.data?.today_requests ?? 0} 次请求 · 排除内部号`
+                : billing.loading ? "读取中…" : "未接入主站账本"}
+            </p>
+          </div>
+          <div className="min-w-0 rounded-md border border-border/70 bg-background/55 px-3 py-2">
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[11px] text-muted-foreground">今日渠道成本</span>
+              <Wallet className="size-3 text-warning" />
+            </div>
+            <p className="mt-0.5 font-mono text-base font-semibold text-warning tabular-nums">
+              {money(todayTotalCost)}
+            </p>
+            <p className="mt-0.5 truncate text-[10px] text-muted-foreground">
+              {todayTotalCost > 0 ? "按渠道余额扣减统计" : "今日暂无扣减"}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-2 text-xs">
+          {lowest ? (
+            <span className="truncate text-muted-foreground">
+              最低余额：<span className="font-medium text-foreground">{lowest.name}</span>{" "}
+              <span className="font-mono text-warning tabular-nums">{money(lowest.balance)}</span>
+            </span>
+          ) : (
+            <span className="text-muted-foreground">最低余额渠道：暂无告警</span>
+          )}
+        </div>
+      </Card>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:col-span-7">
+        {secondaryKpis.map((k) => (
+          <Card
+            key={k.label}
+            className="ops-surface ops-card-motion relative flex min-w-0 flex-col justify-between gap-2 border p-3.5 shadow-none"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <span className="text-xs text-muted-foreground">{k.label}</span>
+                <p className="mt-1 font-mono text-xl font-semibold tracking-tight text-foreground tabular-nums">
+                  {k.value}
+                </p>
+              </div>
+              <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-sm", k.iconBg)}>
+                <k.icon className={cn("size-3.5", k.iconColor)} />
+              </span>
+            </div>
+            <div className="space-y-1.5">
+              {k.dots ? (
+                <div className="flex items-center gap-1" aria-hidden="true">
+                  {k.dots.map((tone, idx) => (
+                    <span
+                      key={idx}
+                      className={cn(
+                        "h-1.5 flex-1 rounded-full",
+                        tone === "success"
+                          ? "bg-success/80"
+                          : tone === "danger"
+                            ? "bg-danger/85"
+                            : "bg-muted-foreground/20",
+                      )}
+                    />
+                  ))}
+                </div>
+              ) : null}
+              <p className="truncate text-[11px]">{k.footer}</p>
+            </div>
+          </Card>
+        ))}
+      </div>
     </div>
   )
 }

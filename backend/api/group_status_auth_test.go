@@ -91,3 +91,38 @@ func TestGroupStatusAuthorization(t *testing.T) {
 		t.Fatalf("admin token request rejected with %d", okAdminRec.Code)
 	}
 }
+
+func TestParseOHLaoGroupStatusWindowAndBucketStatus(t *testing.T) {
+	if _, ok := parseOHLaoGroupStatusWindow(""); ok {
+		t.Fatal("empty window must preserve legacy non-windowed path")
+	}
+	for _, tc := range []struct {
+		raw      string
+		wantKey  string
+		wantCnt  int
+		wantMins int
+	}{
+		{"1h", "1h", 20, 60},
+		{"6h", "6h", 24, 360},
+		{"24h", "24h", 24, 1440},
+		{"unknown", "1h", 20, 60},
+	} {
+		spec, ok := parseOHLaoGroupStatusWindow(tc.raw)
+		if !ok || spec.Key != tc.wantKey || spec.BucketCount != tc.wantCnt || int(spec.Duration.Minutes()) != tc.wantMins {
+			t.Fatalf("window %q => (%+v, %v), want key=%s count=%d mins=%d", tc.raw, spec, ok, tc.wantKey, tc.wantCnt, tc.wantMins)
+		}
+	}
+
+	if got := groupBucketStatus(0, 0); got != "idle" {
+		t.Fatalf("idle status = %q", got)
+	}
+	if got := groupBucketStatus(100, 1); got != "operational" {
+		t.Fatalf("operational status = %q", got)
+	}
+	if got := groupBucketStatus(100, 8); got != "degraded" {
+		t.Fatalf("degraded status = %q", got)
+	}
+	if got := groupBucketStatus(20, 5); got != "unavailable" {
+		t.Fatalf("unavailable status = %q", got)
+	}
+}

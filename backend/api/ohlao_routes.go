@@ -299,15 +299,22 @@ type ohlaoGroupStatus struct {
 	MonitorWindowMin  int                       `json:"monitor_window_minutes,omitempty"`
 	MonitorRequests   int64                     `json:"monitor_requests,omitempty"`
 	MonitorErrorRate  *float64                  `json:"monitor_error_rate,omitempty"`
+	P90TTFTMs         *int64                    `json:"p90_ttft_ms,omitempty"`
+	WindowKey         string                    `json:"window_key,omitempty"`
+	BucketSeconds     int64                     `json:"bucket_seconds,omitempty"`
+	WindowErrors      int64                     `json:"window_errors,omitempty"`
 	Timeline          []ohlaoGroupTimelinePoint `json:"timeline,omitempty"`
 	ObservedAt        time.Time                 `json:"observed_at"`
 }
 
 type ohlaoGroupTimelinePoint struct {
-	Status    string     `json:"status"`
-	CheckedAt *time.Time `json:"checked_at,omitempty"`
-	Requests  int64      `json:"requests,omitempty"`
-	ErrorRate *float64   `json:"error_rate,omitempty"`
+	Status      string     `json:"status"`
+	CheckedAt   *time.Time `json:"checked_at,omitempty"`
+	BucketStart *time.Time `json:"bucket_start,omitempty"`
+	Requests    int64      `json:"requests,omitempty"`
+	Errors      int64      `json:"errors,omitempty"`
+	ErrorRate   *float64   `json:"error_rate,omitempty"`
+	P90TTFTMs   *int64     `json:"p90_ttft_ms,omitempty"`
 }
 
 type ohlaoV2Thresholds struct {

@@ -631,8 +631,19 @@ export default function DailyAccountingView() {
           </div>
         </CardHeader>
         <CardContent className="overflow-x-auto p-0">
-          <Table className="min-w-[1240px]">
-            <TableHeader><TableRow><TableHead className="pl-4">日期</TableHead><TableHead className="text-right">客户收入</TableHead><TableHead className="text-right">渠道成本</TableHead><TableHead className="text-right">外购成本</TableHead><TableHead className="text-right">管理员使用</TableHead><TableHead className="text-right">最终利润</TableHead><TableHead className="text-right">毛利率</TableHead><TableHead className="pr-4 text-right">操作</TableHead></TableRow></TableHeader>
+          <Table className="w-full">
+            <TableHeader>
+              <TableRow>
+                <TableHead className="px-2.5 pl-3.5">日期</TableHead>
+                <TableHead className="px-2.5 text-right">客户收入</TableHead>
+                <TableHead className="px-2.5 text-right">渠道成本</TableHead>
+                <TableHead className="px-2.5 text-right">外购成本</TableHead>
+                <TableHead className="px-2.5 text-right">管理员使用</TableHead>
+                <TableHead className="px-2.5 text-right">最终利润</TableHead>
+                <TableHead className="px-2.5 text-right">毛利率</TableHead>
+                <TableHead className="w-[236px] whitespace-normal px-2.5 pr-3.5 text-right">操作</TableHead>
+              </TableRow>
+            </TableHeader>
             <TableBody>
               {(snapshot?.items ?? []).map((item) => {
                 const mismatch = accountingValuesDiffer(item)
@@ -643,7 +654,7 @@ export default function DailyAccountingView() {
                 const adoptingThisRaw = adoptingRawID === item.id
                 return (
                   <TableRow key={item.id} className={cn(mismatch && "bg-danger/[0.035]")}>
-                    <TableCell className="pl-4">
+                    <TableCell className="px-2.5 pl-3.5">
                       <p className="font-medium">{item.business_date}</p>
                       <p className="text-xs text-muted-foreground">核对账 {relativeTime(item.updated_at)}</p>
                       {!raw ? <Badge variant="outline" className="mt-1 h-5 text-[10px] text-muted-foreground">待采原始账</Badge>
@@ -656,25 +667,36 @@ export default function DailyAccountingView() {
                     <AccountingComparisonCell confirmed={item.external_cost} raw={raw?.external_cost} />
                     <AccountingComparisonCell confirmed={item.administrator_cost} raw={raw?.administrator_cost} />
                     <AccountingComparisonCell confirmed={item.operating_profit} raw={raw?.operating_profit} tone={item.operating_profit < 0 ? "danger" : "success"} strong />
-                    <TableCell className="text-right font-mono align-top">
+                    <TableCell className="px-2.5 text-right font-mono align-top">
                       <p>{percent(item.profit_rate)}</p>
                       {raw ? <p className="mt-1 text-[11px] text-muted-foreground">原始 {percent(raw.profit_rate)}</p> : <p className="mt-1 text-[11px] text-muted-foreground">原始 -</p>}
                     </TableCell>
-                    <TableCell className="pr-4 text-right align-top">
-                      <div className="flex flex-wrap justify-end gap-1.5">
-                        <Button variant="outline" size="sm" className="h-7 gap-1 px-2" onClick={() => void retryDay(item.business_date)} disabled={retryingDate != null || adoptingRawID != null} title="补采明细并校验完整性；保留已确认账目，差异由管理员核对">
-                          {collectingThisRaw ? <LoaderCircle className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}{collectingThisRaw ? "采集中" : raw ? "重采原始账" : "采集原始账"}
+                    <TableCell className="w-[236px] whitespace-normal px-2.5 pr-3.5 text-right align-top">
+                      <div className="flex flex-wrap justify-end gap-1">
+                        <Button variant="outline" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={() => void retryDay(item.business_date)} disabled={retryingDate != null || adoptingRawID != null} title={raw ? "重采原始账：补采明细并校验完整性；保留已确认账目，差异由管理员核对" : "采集原始账：补充原始渠道数据并校验完整性"}>
+                          {collectingThisRaw ? <LoaderCircle className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}{collectingThisRaw ? "采集中" : raw ? "重采" : "采集"}
                         </Button>
-                        <Button variant="outline" size="sm" className="h-7 gap-1 px-2" onClick={() => void collectDay(item.business_date, true)} disabled={collecting || retryingDate != null || adoptingRawID != null} title="按当前本地账务口径重算；结果需管理员确认后保存">
-                          <Calculator className="size-3.5" />重算本地账
+                        <Button variant="outline" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={() => void collectDay(item.business_date, true)} disabled={collecting || retryingDate != null || adoptingRawID != null} title="重算本地账：按当前本地账务口径重算；结果需管理员确认后保存">
+                          <Calculator className="size-3.5" />重算
                         </Button>
-                        {raw && mismatch ? <Button variant="outline" size="sm" className="h-7 gap-1 border-danger/30 px-2 text-danger hover:text-danger" onClick={() => void adoptRawSnapshot(item)} disabled={retryingDate != null || adoptingRawID != null}><ArrowRightLeft className="size-3.5" />{adoptingThisRaw ? "替换中" : "采用原始账"}</Button> : null}
-                        <Button variant="outline" size="sm" className="h-7 gap-1 px-2" onClick={() => void openClosureDetails(item)} disabled={retryingDate != null || adoptingRawID != null}><Eye className="size-3.5" />查看/调整</Button>
+                        {raw && mismatch ? <Button variant="outline" size="sm" className="h-7 gap-1 border-danger/30 px-2 text-xs text-danger hover:text-danger" onClick={() => void adoptRawSnapshot(item)} disabled={retryingDate != null || adoptingRawID != null} title="采用原始账替换当前已确认日账"><ArrowRightLeft className="size-3.5" />{adoptingThisRaw ? "替换中" : "采用"}</Button> : null}
+                        <Button variant="outline" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={() => void openClosureDetails(item)} disabled={retryingDate != null || adoptingRawID != null} title="查看或手动调整当天各渠道日结明细"><Eye className="size-3.5" />详情</Button>
                       </div>
-                      {collectingThisRaw ? <p className="mt-1 text-xs text-muted-foreground">{retryPhase}</p> : null}
-                      {raw?.next_retry_at && raw.collection_status !== "success" ? <p className="mt-1 text-xs text-muted-foreground">后台下次补采：{new Date(raw.next_retry_at).toLocaleString()}</p> : null}
-                      {raw ? <p className={cn("mt-1.5 text-[10px]", raw.warning_channels > 0 || raw.collection_status === "failed" ? "text-warning" : "text-muted-foreground")}>{latestRaw ? "最新重采" : "冻结原始账"} {relativeTime(raw.collected_at)} · 校验 {raw.verified_channels} · 注意 {raw.warning_channels}{raw.collection_status === "failed" ? " · 失败" : raw.collection_status === "partial" ? " · 部分失败" : ""}</p> : null}
-                      {latestRaw?.collection_error ? <p className="mt-1 text-[10px] text-warning">{latestRaw.collection_error}</p> : null}
+                      {collectingThisRaw ? <p className="mt-1 break-words text-right text-xs text-muted-foreground">{retryPhase}</p> : null}
+                      {raw?.next_retry_at && raw.collection_status !== "success" ? <p className="mt-1 break-words text-right text-xs text-muted-foreground">后台下次补采：{new Date(raw.next_retry_at).toLocaleString()}</p> : null}
+                      {raw ? (
+                        <p
+                          className={cn("mt-1.5 line-clamp-2 break-words text-right text-[10px]", raw.warning_channels > 0 || raw.collection_status === "failed" ? "text-warning" : "text-muted-foreground")}
+                          title={`${latestRaw ? "最新重采" : "冻结原始账"} ${relativeTime(raw.collected_at)} · 校验 ${raw.verified_channels} · 注意 ${raw.warning_channels}${raw.collection_status === "failed" ? " · 失败" : raw.collection_status === "partial" ? " · 部分失败" : ""}`}
+                        >
+                          {latestRaw ? "最新重采" : "冻结原始账"} {relativeTime(raw.collected_at)} · 校验 {raw.verified_channels} · 注意 {raw.warning_channels}{raw.collection_status === "failed" ? " · 失败" : raw.collection_status === "partial" ? " · 部分失败" : ""}
+                        </p>
+                      ) : null}
+                      {latestRaw?.collection_error ? (
+                        <p className="mt-1 line-clamp-2 break-words text-right text-[10px] text-warning" title={latestRaw.collection_error}>
+                          {latestRaw.collection_error}
+                        </p>
+                      ) : null}
                     </TableCell>
                   </TableRow>
                 )
@@ -852,7 +874,7 @@ function AccountingComparisonCell({ confirmed, raw, tone = "default", strong = f
   const difference = raw == null ? null : raw - confirmed
   const differs = difference != null && Math.abs(difference) > accountingDifferenceEpsilon
   return (
-    <TableCell className="text-right align-top font-mono">
+    <TableCell className="px-2.5 text-right align-top font-mono">
       <p className={cn(strong && "font-semibold", tone === "brand" && "text-brand", tone === "success" && "text-success", tone === "danger" && "text-danger")}>{money(confirmed, { precise: true })}</p>
       <p className="mt-1 text-[11px] text-muted-foreground">原始 {raw == null ? "-" : money(raw, { precise: true })}</p>
       {differs ? <p className="text-[10px] font-semibold text-danger">差额 {difference > 0 ? "+" : ""}{money(difference, { precise: true })}</p> : raw != null ? <p className="text-[10px] text-success">一致</p> : null}

@@ -202,8 +202,9 @@ export default function RuntimePage() {
   return (
     <div className="space-y-3">
       <MonitorWorkspaceTabs />
-      <div className="flex justify-end">
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center xl:justify-end">
+      <div className="ops-surface flex flex-col gap-2 rounded-lg border px-2.5 py-1.5 lg:flex-row lg:items-center lg:justify-between">
+        <StatusStrip server={server} />
+        <div className="flex flex-wrap items-center gap-1.5 lg:justify-end">
           <WindowSelector value={windowKey} onChange={setWindowKey} />
           <RefreshControls
             intervalKey={refreshIntervalKey}
@@ -216,8 +217,6 @@ export default function RuntimePage() {
           <SourceBadge connected={data?.source.connected} error={data?.source.error} />
         </div>
       </div>
-
-          <StatusStrip server={server} generatedAt={data?.generated_at} loading={manualRefreshing || snapshot.loading} />
 
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
             <MetricCard
@@ -346,14 +345,14 @@ function WindowSelector({
   onChange: (value: RuntimeWindowKey) => void
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-1 rounded-lg border border-border bg-background/80 p-1">
+    <div className="flex flex-wrap items-center gap-0.5 rounded-md border border-border bg-background/80 p-0.5">
       {WINDOWS.map((item) => (
         <Button
           key={item.key}
           type="button"
           size="sm"
           variant={value === item.key ? "default" : "ghost"}
-          className="h-8 px-3 text-xs"
+          className="h-7 px-1.5 text-[11px]"
           onClick={() => onChange(item.key)}
         >
           {item.label}
@@ -379,23 +378,22 @@ function RefreshControls({
   onRefresh: () => void
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-background/80 p-1.5">
+    <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-border bg-background/80 p-0.5">
       <Button
         type="button"
-        variant="outline"
+        variant="ghost"
         size="sm"
-        className="h-8 gap-1.5 border-border bg-background px-2.5 text-xs"
+        className="h-7 gap-1 px-2 text-xs"
         onClick={onRefresh}
         aria-busy={loading}
       >
         <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
-        {loading ? "刷新中" : "手动刷新"}
+        {loading ? "刷新中" : "刷新"}
       </Button>
-      <div className="flex items-center gap-1.5 rounded-lg bg-muted/35 px-2 py-1">
-        <Clock3 className="size-3.5 text-muted-foreground" />
-        <span className="text-xs text-muted-foreground">刷新</span>
+      <div className="flex items-center gap-1 rounded bg-muted/40 px-1.5 py-0.5">
+        <Clock3 className="size-3 text-muted-foreground" />
         <Select value={intervalKey} onValueChange={(value) => onIntervalChange(value as RefreshIntervalKey)}>
-          <SelectTrigger size="sm" className="h-7 w-[76px] border-border bg-background px-2 text-xs">
+          <SelectTrigger size="sm" className="h-6 w-[68px] border-0 bg-transparent px-1 text-xs shadow-none">
             <SelectValue />
           </SelectTrigger>
           <SelectContent align="end">
@@ -407,10 +405,10 @@ function RefreshControls({
           </SelectContent>
         </Select>
       </div>
-      <div className="flex items-center gap-2 px-1.5 text-xs text-muted-foreground">
-        <span>上次 {timeOnly(lastRefreshTime)}</span>
+      <div className="flex items-center gap-1.5 px-1.5 text-[11px] tabular-nums text-muted-foreground">
+        <span>{timeOnly(lastRefreshTime)}</span>
         <span className="hidden h-3 w-px bg-border sm:inline-block" />
-        <span>{countdownSeconds == null ? "自动刷新关闭" : `倒数 ${countdownSeconds}s`}</span>
+        <span>{countdownSeconds == null ? "自动关" : `${countdownSeconds}s`}</span>
       </div>
     </div>
   )
@@ -418,37 +416,28 @@ function RefreshControls({
 
 function StatusStrip({
   server,
-  generatedAt,
-  loading,
 }: {
   server?: OHLaoServerStatus
-  generatedAt?: string
-  loading: boolean
 }) {
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/25 px-3 py-2 text-xs sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex flex-wrap items-center gap-2">
-        <Pill
-          icon={server?.healthy ? CheckCircle2 : AlertTriangle}
-          tone={server?.healthy ? "success" : "warning"}
-          label={server?.stale ? "服务器采集延迟" : "服务器在线"}
-        />
-        <Pill icon={Cpu} label={`CPU ${decimal(server?.cpu_usage_percent, 1)}%`} />
-        <Pill icon={HardDrive} label={`内存 ${decimal(server?.memory_usage_percent, 1)}%`} />
-        <Pill
-          icon={Database}
-          tone={server?.db_ok ? "success" : "danger"}
-          label={`DB ${server?.db_ok ? "正常" : "异常"}`}
-        />
-        <Pill
-          icon={Network}
-          tone={server?.redis_ok ? "success" : "danger"}
-          label={`Redis ${server?.redis_ok ? "正常" : "异常"}`}
-        />
-      </div>
-      <div className="text-muted-foreground">
-        {loading ? "刷新中" : `上次采集 ${relativeTime(generatedAt)}`}
-      </div>
+    <div className="flex flex-wrap items-center gap-1.5 text-xs">
+      <Pill
+        icon={server?.healthy ? CheckCircle2 : AlertTriangle}
+        tone={server?.healthy ? "success" : "warning"}
+        label={server?.stale ? "采集延迟" : "服务器在线"}
+      />
+      <Pill icon={Cpu} label={`CPU ${decimal(server?.cpu_usage_percent, 1)}%`} />
+      <Pill icon={HardDrive} label={`内存 ${decimal(server?.memory_usage_percent, 1)}%`} />
+      <Pill
+        icon={Database}
+        tone={server?.db_ok ? "success" : "danger"}
+        label={`DB ${server?.db_ok ? "正常" : "异常"}`}
+      />
+      <Pill
+        icon={Network}
+        tone={server?.redis_ok ? "success" : "danger"}
+        label={`Redis ${server?.redis_ok ? "正常" : "异常"}`}
+      />
     </div>
   )
 }
@@ -456,13 +445,17 @@ function StatusStrip({
 function SourceBadge({ connected, error }: { connected?: boolean; error?: string }) {
   if (connected) {
     return (
-      <Badge className="border-success/30 bg-success/10 text-success" variant="outline">
-        Sub2API 数据源正常
+      <Badge
+        className="shrink-0 border-success/30 bg-success/10 text-success"
+        variant="outline"
+        title="Sub2API 数据源正常"
+      >
+        数据源正常
       </Badge>
     )
   }
   return (
-    <Badge className="max-w-full border-danger/30 bg-danger/10 text-danger" variant="outline" title={error}>
+    <Badge className="max-w-full shrink-0 border-danger/30 bg-danger/10 text-danger" variant="outline" title={error}>
       数据源未连接
     </Badge>
   )
@@ -488,7 +481,7 @@ function MetricCard({
     danger: "bg-danger/10 text-danger",
   }[tone]
   return (
-    <Card className="border border-border bg-background/90 shadow-none">
+    <Card className="ops-surface border shadow-none">
       <CardContent className="flex items-start justify-between gap-2.5 p-3">
         <div className="min-w-0">
           <p className="text-xs text-muted-foreground">{label}</p>

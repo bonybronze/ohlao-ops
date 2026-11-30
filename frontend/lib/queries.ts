@@ -24,6 +24,7 @@ import type {
   OHLaoSubscriptionLedgerSnapshot,
   OHLaoAdaptiveDispatchSnapshot,
   OHLaoAIAdvisorConfig,
+  OHLaoGroupStatusItem,
   OHLaoRuntimeHotStateSnapshot,
   OHLaoRuntimeSnapshot,
   OHLaoSchedulerSnapshot,
@@ -380,6 +381,15 @@ export function useOHLaoSchedulerAccounts(q = "", limit = 80, enabled = true) {
   params.set("limit", String(limit))
   if (q.trim()) params.set("q", q.trim())
   return useApi<OHLaoSchedulerSnapshot>(enabled ? `/ohlao/scheduler/accounts?${params.toString()}` : null)
+}
+
+export function useOHLaoGroupStatuses(windowKey: "1h" | "6h" | "24h" = "6h", enabled = true) {
+  const params = new URLSearchParams()
+  params.set("window", windowKey)
+  return useApi<OHLaoGroupStatusItem[]>(
+    enabled ? `/ohlao/group-status?${params.toString()}` : null,
+    { staleTimeMs: 15_000 },
+  )
 }
 
 export function useOHLaoAdaptiveDispatch(enabled = true) {
