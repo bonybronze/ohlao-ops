@@ -54,4 +54,16 @@ describe('open-source pool ecosystem recognition', () => {
     expect(isAccountPoolSite(namedPool)).toBe(true)
     expect(isPlatformSite(namedPool)).toBe(false)
   })
+
+  it('does not treat custom probes named 主站 as duplicate platform instances', () => {
+    const customMainProbe = mockSite({
+      name: 'OHLao 主站',
+      url: 'https://ohlaoo.com/',
+      site_kind: 'custom',
+      site_role: '',
+    })
+
+    expect(isAccountPoolSite(customMainProbe)).toBe(false)
+    expect(isPlatformSite(customMainProbe)).toBe(false)
+  })
 })

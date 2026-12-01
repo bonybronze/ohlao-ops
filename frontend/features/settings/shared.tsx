@@ -42,7 +42,7 @@ export const SYSTEM_SETTING_SCOPES = [
   { value: "auth", label: "登录", hint: "账号与令牌", icon: ShieldCheck },
   { value: "scheduler", label: "调度", hint: "采集与保留", icon: Clock3 },
   { value: "notify-policy", label: "策略", hint: "告警阈值", icon: Bell },
-  { value: "upstream", label: "上游", hint: "连接与多站", icon: Server },
+  { value: "upstream", label: "上游", hint: "连接、多站与账务", icon: Server },
   { value: "proxy", label: "代理", hint: "出口与测速", icon: Network },
   { value: "backup", label: "备份", hint: "OPS 数据", icon: Archive },
 ] as const;

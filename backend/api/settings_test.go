@@ -195,3 +195,63 @@ func TestSaveSettingsKeepsAppVersion(t *testing.T) {
 		t.Fatalf("upstream = %#v", got.Upstream)
 	}
 }
+
+func TestSettingsInternalUserEmailsPersistenceAndClear(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	configureInternalUserEmails(nil, false)
+	t.Cleanup(func() {
+		configureInternalUserEmails(nil, false)
+	})
+
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := config.Save(path, &config.Config{App: config.AppConfig{Title: "Ops"}}); err != nil {
+		t.Fatalf("save config: %v", err)
+	}
+	r := gin.New()
+	api := r.Group("/api")
+	registerSettings(api, &Deps{
+		Runtime: runtimeconfig.New(path, "", nil, nil, nil, nil, nil, nil, config.ProxyConfig{}, config.UpstreamConfig{}, nil),
+	})
+
+	saveBody := `{
+		"app":{"title":"Ops","notificationPrefix":"[Ops] "},
+		"accounting":{"internalUserEmails":[" Admin@Example.com, ops@example.com ","admin@example.com"]},
+		"auth":{"enabled":false,"username":"admin","password":"","tokenSecret":"","sessionTTLHours":168},
+		"scheduler":{"balanceCron":"37 */15 * * * *","rateCron":"13 */30 * * * *","concurrency":4},
+		"notifications":{"batchRateChanges":true,"sendMaxAttempts":3},
+		"upstream":{"timeoutSeconds":30}
+	}`
+	req := httptest.NewRequest(http.MethodPut, "/api/settings/config", strings.NewReader(saveBody))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("save status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+
+	got := ohlaoInternalUserEmails()
+	if len(got) != 2 || got[0] != "admin@example.com" || got[1] != "ops@example.com" {
+		t.Fatalf("ohlaoInternalUserEmails = %#v, want [admin@example.com ops@example.com]", got)
+	}
+
+	clearBody := `{
+		"app":{"title":"Ops","notificationPrefix":"[Ops] "},
+		"accounting":{"internalUserEmails":[],"internalUserEmailsConfigured":true},
+		"auth":{"enabled":false,"username":"admin","password":"","tokenSecret":"","sessionTTLHours":168},
+		"scheduler":{"balanceCron":"37 */15 * * * *","rateCron":"13 */30 * * * *","concurrency":4},
+		"notifications":{"batchRateChanges":true,"sendMaxAttempts":3},
+		"upstream":{"timeoutSeconds":30}
+	}`
+	clearReq := httptest.NewRequest(http.MethodPut, "/api/settings/config", strings.NewReader(clearBody))
+	clearReq.Header.Set("Content-Type", "application/json")
+	clearRec := httptest.NewRecorder()
+	r.ServeHTTP(clearRec, clearReq)
+	if clearRec.Code != http.StatusOK {
+		t.Fatalf("clear status = %d, body = %s", clearRec.Code, clearRec.Body.String())
+	}
+
+	cleared := ohlaoInternalUserEmails()
+	if len(cleared) != 0 {
+		t.Fatalf("cleared ohlaoInternalUserEmails = %#v, want empty slice", cleared)
+	}
+}

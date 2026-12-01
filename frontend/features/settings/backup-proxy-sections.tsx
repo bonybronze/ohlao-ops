@@ -1,5 +1,5 @@
-import type { Dispatch, SetStateAction } from "react";
-import { Archive, Database, Download, Network, RefreshCw, Server, ShieldCheck } from "lucide-react";
+import { useState, type Dispatch, type SetStateAction } from "react";
+import { Archive, Database, Download, Network, Plus, RefreshCw, Server, ShieldCheck, UserX, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -65,6 +65,56 @@ export function SettingsBackupProxySections({
   handleCreateBackup,
   handleDownloadBackup,
 }: SettingsBackupProxySectionsProps) {
+  const [internalEmailDraft, setInternalEmailDraft] = useState("");
+  const [internalEmailError, setInternalEmailError] = useState<string | null>(null);
+  const internalEmails = form.accounting.internalUserEmails ?? [];
+
+  function handleAddInternalEmails() {
+    const tokens = internalEmailDraft
+      .split(/[\s,;]+/)
+      .map((item) => item.trim().toLowerCase())
+      .filter(Boolean);
+    if (tokens.length === 0) {
+      setInternalEmailError("请输入至少一个需要屏蔽的管理员或测试账号邮箱。");
+      return;
+    }
+    const invalid = tokens.filter((item) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(item));
+    if (invalid.length > 0) {
+      setInternalEmailError(`邮箱格式无效：${invalid.join("、")}`);
+      return;
+    }
+    setForm((prev) => {
+      if (!prev) return prev;
+      const existing = prev.accounting.internalUserEmails ?? [];
+      const merged = Array.from(new Set([...existing.map((e) => e.trim().toLowerCase()), ...tokens]));
+      return {
+        ...prev,
+        accounting: {
+          ...prev.accounting,
+          internalUserEmails: merged,
+          internalUserEmailsConfigured: true,
+        },
+      };
+    });
+    setInternalEmailDraft("");
+    setInternalEmailError(null);
+  }
+
+  function handleRemoveInternalEmail(targetEmail: string) {
+    setForm((prev) => {
+      if (!prev) return prev;
+      const next = (prev.accounting.internalUserEmails ?? []).filter((item) => item !== targetEmail);
+      return {
+        ...prev,
+        accounting: {
+          ...prev.accounting,
+          internalUserEmails: next,
+          internalUserEmailsConfigured: true,
+        },
+      };
+    });
+  }
+
   return (
     <>
           <SectionCard
@@ -90,6 +140,76 @@ export function SettingsBackupProxySections({
                 <span>当前连接：{accountingSource.data?.host ? `${accountingSource.data.host}:${accountingSource.data.port}` : "—"}</span>
                 <span>最新客户用量：{accountingSource.data?.latest_usage_at ? relativeTime(accountingSource.data.latest_usage_at) : "—"}</span>
               </div>
+            </div>
+            <div className="mb-4 rounded-md border border-border/70 bg-background/50 p-3">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="flex items-start gap-2">
+                  <UserX className="mt-0.5 size-4 text-amber-600" />
+                  <div>
+                    <p className="text-sm font-medium text-foreground">内部屏蔽账号（排除内部号）</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      经营总览、实时监控与渠道毛利核算会自动剔除以下邮箱用户的请求及账面消费，仅留真实客户营收。支持粘贴逗号/空格分隔的多个邮箱；保存或应用后立即生效并清空旧缓存。
+                    </p>
+                  </div>
+                </div>
+                <Badge variant="outline" className="text-[11px]">
+                  已屏蔽 {internalEmails.length} 个
+                </Badge>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {internalEmails.length === 0 ? (
+                  <span className="text-xs text-muted-foreground">
+                    当前未屏蔽任何内部账号，所有用户均计入客户收入与请求统计。
+                  </span>
+                ) : (
+                  internalEmails.map((email) => (
+                    <span
+                      key={email}
+                      className="inline-flex items-center gap-1 rounded-full border border-border/80 bg-muted/40 py-0.5 pl-2.5 pr-1 text-xs text-foreground"
+                    >
+                      <span className="font-mono">{email}</span>
+                      <button
+                        type="button"
+                        aria-label={`移除屏蔽账号 ${email}`}
+                        onClick={() => handleRemoveInternalEmail(email)}
+                        className="inline-flex size-4 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-destructive/15 hover:text-destructive"
+                      >
+                        <X className="size-3" />
+                      </button>
+                    </span>
+                  ))
+                )}
+              </div>
+              <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+                <Input
+                  value={internalEmailDraft}
+                  placeholder="输入管理员或测试号邮箱，如 test@example.com（支持逗号或空格分隔批量添加）"
+                  onChange={(e) => {
+                    setInternalEmailDraft(e.target.value);
+                    if (internalEmailError) setInternalEmailError(null);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleAddInternalEmails();
+                    }
+                  }}
+                  className="h-8 flex-1 text-xs"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={handleAddInternalEmails}
+                  className="h-8 shrink-0 gap-1"
+                >
+                  <Plus className="size-3.5" />
+                  添加屏蔽账号
+                </Button>
+              </div>
+              {internalEmailError ? (
+                <p className="mt-1.5 text-xs text-destructive">{internalEmailError}</p>
+              ) : null}
             </div>
             <div className="mb-4 grid gap-4 md:grid-cols-2">
               <InlineSwitch

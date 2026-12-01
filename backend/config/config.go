@@ -57,8 +57,29 @@ type DatabaseConfig struct {
 // AccountingConfig is the legacy fallback for the Sub2API billing source.
 // New deployments keep the endpoint with the owning instance instead.
 type AccountingConfig struct {
-	Sub2APIHost string `mapstructure:"sub2APIHost" yaml:"sub2APIHost" json:"sub2APIHost"`
-	Sub2APIPort int    `mapstructure:"sub2APIPort" yaml:"sub2APIPort" json:"sub2APIPort"`
+	Sub2APIHost                  string   `mapstructure:"sub2APIHost" yaml:"sub2APIHost" json:"sub2APIHost"`
+	Sub2APIPort                  int      `mapstructure:"sub2APIPort" yaml:"sub2APIPort" json:"sub2APIPort"`
+	InternalUserEmails           []string `mapstructure:"internalUserEmails" yaml:"internalUserEmails" json:"internalUserEmails"`
+	InternalUserEmailsConfigured bool     `mapstructure:"internalUserEmailsConfigured" yaml:"internalUserEmailsConfigured,omitempty" json:"internalUserEmailsConfigured,omitempty"`
+}
+
+// NormalizeInternalUserEmails splits delimiter-separated entries, lowercases, and deduplicates emails.
+func NormalizeInternalUserEmails(inputs []string) []string {
+	emails := []string{}
+	seen := make(map[string]bool, len(inputs))
+	for _, raw := range inputs {
+		for _, part := range strings.FieldsFunc(raw, func(r rune) bool {
+			return r == ',' || r == ';' || r == '\n' || r == '\r' || r == '\t' || r == ' '
+		}) {
+			email := strings.ToLower(strings.TrimSpace(part))
+			if email == "" || seen[email] {
+				continue
+			}
+			seen[email] = true
+			emails = append(emails, email)
+		}
+	}
+	return emails
 }
 
 func (d DatabaseConfig) ToStorageConfig() storage.DBConfig {

@@ -467,22 +467,20 @@ func scopedRateMonitorAccountMeta(channels []storage.Channel, accounts []ohlaoAc
 }
 
 func ohlaoInternalUserEmails() []string {
-	raw := strings.TrimSpace(os.Getenv("OHLAO_INTERNAL_USER_EMAILS"))
-	if raw == "" {
-		raw = "7066237@qq.com"
-	}
-	emails := []string{}
-	seen := map[string]bool{}
-	for _, part := range strings.FieldsFunc(raw, func(r rune) bool {
-		return r == ',' || r == ';' || r == '\n' || r == '\t' || r == ' '
-	}) {
-		email := strings.ToLower(strings.TrimSpace(part))
-		if email != "" && !seen[email] {
-			emails = append(emails, email)
-			seen[email] = true
+	internalUserEmailsOverride.RLock()
+	configured := internalUserEmailsOverride.configured
+	override := append([]string(nil), internalUserEmailsOverride.emails...)
+	internalUserEmailsOverride.RUnlock()
+	if configured {
+		if override == nil {
+			return []string{}
 		}
+		return override
 	}
-	return emails
+	if fromEnv := parseInternalUserEmailsEnv(); len(fromEnv) > 0 {
+		return fromEnv
+	}
+	return []string{"7066237@qq.com"}
 }
 
 func isOHLaoLocalPoolBaseURL(raw string) bool {

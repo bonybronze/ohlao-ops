@@ -135,6 +135,10 @@ func getSettingsConfig(c *gin.Context, d *Deps) {
 	}
 	accounting := effectiveMainAccountingSourceConfig(*cfg)
 	configureSub2APIEndpoint(accounting.Sub2APIHost, accounting.Sub2APIPort)
+	configureInternalUserEmails(accounting.InternalUserEmails, accounting.InternalUserEmailsConfigured)
+	if !accounting.InternalUserEmailsConfigured && len(accounting.InternalUserEmails) == 0 {
+		accounting.InternalUserEmails = effectiveInternalUserEmails(accounting)
+	}
 	c.JSON(http.StatusOK, gin.H{
 		"data": gin.H{
 			"config_path":      d.Runtime.ConfigPath(),
@@ -205,10 +209,21 @@ func saveSettingsConfig(c *gin.Context, d *Deps) {
 	cfg.Proxy = in.Proxy
 	cfg.Upstream = in.Upstream.WithDefaults()
 	cfg.Backup = in.Backup.WithDefaults()
+	if in.Accounting.InternalUserEmails != nil || in.Accounting.InternalUserEmailsConfigured {
+		cfg.Accounting.InternalUserEmails = config.NormalizeInternalUserEmails(in.Accounting.InternalUserEmails)
+		cfg.Accounting.InternalUserEmailsConfigured = true
+	}
 
 	if err := config.Save(path, cfg); err != nil {
 		fail(c, http.StatusInternalServerError, err)
 		return
+	}
+	if cfg.Accounting.InternalUserEmailsConfigured || len(cfg.Accounting.InternalUserEmails) > 0 {
+		configureInternalUserEmails(cfg.Accounting.InternalUserEmails, cfg.Accounting.InternalUserEmailsConfigured)
+		clearOHLaoBusinessCache()
+		if d.DB != nil {
+			_ = clearOHLaoRateMonitorCache(c.Request.Context(), d.DB)
+		}
 	}
 
 	c.JSON(http.StatusOK, gin.H{
@@ -223,6 +238,11 @@ func applySettingsConfig(c *gin.Context, d *Deps) {
 	if cfg, err := config.LoadFile(d.Runtime.ConfigPath()); err == nil {
 		accounting := effectiveMainAccountingSourceConfig(*cfg)
 		configureSub2APIEndpoint(accounting.Sub2APIHost, accounting.Sub2APIPort)
+		configureInternalUserEmails(accounting.InternalUserEmails, accounting.InternalUserEmailsConfigured)
+		clearOHLaoBusinessCache()
+		if d.DB != nil {
+			_ = clearOHLaoRateMonitorCache(c.Request.Context(), d.DB)
+		}
 	}
 	result, err := d.Runtime.ApplyFromFile()
 	if err != nil {

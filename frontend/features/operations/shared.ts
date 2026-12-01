@@ -232,8 +232,7 @@ export function isPlatformSite(site: OwnedSite) {
     text.includes("sub2api") ||
     text.includes("oneapi") ||
     text.includes("veloera") ||
-    text.includes("副站") ||
-    text.includes("主站")
+    text.includes("副站")
   )
 }
 

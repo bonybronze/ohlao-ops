@@ -162,6 +162,8 @@ export interface SystemUpstreamConfig {
 export interface SystemAccountingConfig {
   sub2APIHost: string
   sub2APIPort: number
+  internalUserEmails?: string[]
+  internalUserEmailsConfigured?: boolean
 }
 
 export interface MainInstanceConfig {

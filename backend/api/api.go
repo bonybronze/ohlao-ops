@@ -108,6 +108,7 @@ func Register(r *gin.Engine, d *Deps) {
 		if cfg, err := config.LoadFile(d.Runtime.ConfigPath()); err == nil {
 			accounting := effectiveMainAccountingSourceConfig(*cfg)
 			configureSub2APIEndpoint(accounting.Sub2APIHost, accounting.Sub2APIPort)
+			configureInternalUserEmails(accounting.InternalUserEmails, accounting.InternalUserEmailsConfigured)
 		}
 	}
 	r.GET("/healthz", func(c *gin.Context) {

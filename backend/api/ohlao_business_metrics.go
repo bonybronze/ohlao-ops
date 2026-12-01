@@ -36,6 +36,12 @@ var (
 	ohlaoBusinessCacheTTL   = 60 * time.Second
 )
 
+func clearOHLaoBusinessCache() {
+	ohlaoBusinessCacheMu.Lock()
+	ohlaoBusinessCache = map[string]ohlaoBusinessCacheEntry{}
+	ohlaoBusinessCacheMu.Unlock()
+}
+
 func cloneOHLaoBusinessItems(items []ohlaoBusinessAnalysis) []ohlaoBusinessAnalysis {
 	out := make([]ohlaoBusinessAnalysis, len(items))
 	copy(out, items)

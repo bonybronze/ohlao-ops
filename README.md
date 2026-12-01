@@ -2,16 +2,23 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Author: ohlao](https://img.shields.io/badge/Author-ohlao-111827.svg)
-[![Release: v1.1.2](https://img.shields.io/badge/Release-v1.1.2-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.1.2)
+[![Release: v1.1.3](https://img.shields.io/badge/Release-v1.1.3-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.1.3)
 ![QQ交流群: 260789529](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-260789529-12B7F5.svg)
 
-面向 **API 中转站长群体** 打造的开源运维、安全防护、动态调度与经营核账工作台（MIT License），现已发布 **`v1.1.2` 稳定版**。
+面向 **API 中转站长群体** 打造的开源运维、安全防护、动态调度与经营核账工作台（MIT License），现已发布 **`v1.1.3` 稳定版**。
 
 无论你是刚搭建第一个站的新手站长、需要用大白话看懂各类报错与安全风险，还是同时运维 **Sub2API / NewAPI / One-API / Codex2API / CPA / LiteLLM** 多套号池，**OHLao Ops** 都能让你在 3 分钟内拉起一套开箱即用的现代化控制台——覆盖 **实时安全防护中心（DDoS/爆破/批量注册/资金支付异动/多渠道秒级报警与新手白话百科）、GitHub 全开源生态号池整体总览、工作台告警中心、默认「液态玻璃」与「曜石黑金」材质主题、温柔智能调度、API Key 免登录直连与全链路现金流核账**。
 
 > 支持通过环境变量 `APP_TITLE` 自定义站台品牌名（默认 `OHLao Ops`），支持与 **Sub2API / NewAPI** 深度联动，亦支持无主站纯上游独立运行。
 
 ![OHLao Ops v1.0.0 默认液态玻璃 · 冰川工作台与告警处理中心](docs/images/theme-liquid-glass.png)
+
+---
+
+## v1.1.3 内部屏蔽账号配置与多站识别收敛（2026-12-01）
+
+- **内部屏蔽账号（排除内部号）可视化管理**：在「系统设置 → 上游」新增「内部屏蔽账号」面板，支持直观展示当前屏蔽邮箱胶囊、回车/批量添加与一键移除，持久化写入 `config.yaml`（`accounting.internalUserEmails`），保存或应用后实时热生效并自动清空经营与监控统计缓存，同时平滑兼容 `OHLAO_INTERNAL_USER_EMAILS` 环境变量。
+- **收敛顶栏多实例主站重复项**：收紧 `isPlatformSite()` 识别规则，不再将 `site_kind="custom"` 探活站点仅因名称包含「主站」就作为独立实例重复展示在顶栏实例选择菜单中。
 
 ---
 

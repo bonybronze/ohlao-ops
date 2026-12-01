@@ -22,6 +22,43 @@ var sub2APIEndpointOverride struct {
 	port int
 }
 
+var internalUserEmailsOverride struct {
+	sync.RWMutex
+	configured bool
+	emails     []string
+}
+
+func configureInternalUserEmails(emails []string, configured bool) {
+	normalized := config.NormalizeInternalUserEmails(emails)
+	isConfigured := configured || len(normalized) > 0
+	internalUserEmailsOverride.Lock()
+	internalUserEmailsOverride.configured = isConfigured
+	if isConfigured {
+		internalUserEmailsOverride.emails = normalized
+	} else {
+		internalUserEmailsOverride.emails = nil
+	}
+	internalUserEmailsOverride.Unlock()
+}
+
+func parseInternalUserEmailsEnv() []string {
+	raw := strings.TrimSpace(os.Getenv("OHLAO_INTERNAL_USER_EMAILS"))
+	if raw == "" {
+		return nil
+	}
+	return config.NormalizeInternalUserEmails([]string{raw})
+}
+
+func effectiveInternalUserEmails(configured config.AccountingConfig) []string {
+	if configured.InternalUserEmailsConfigured || len(configured.InternalUserEmails) > 0 {
+		return config.NormalizeInternalUserEmails(configured.InternalUserEmails)
+	}
+	if fromEnv := parseInternalUserEmailsEnv(); len(fromEnv) > 0 {
+		return fromEnv
+	}
+	return []string{"7066237@qq.com"}
+}
+
 func configureSub2APIEndpoint(host string, port int) {
 	host = strings.TrimSpace(host)
 	if host == "" || port <= 0 || port > 65535 {
@@ -72,14 +109,21 @@ func effectiveAccountingSourceConfig(configured config.AccountingConfig) config.
 }
 
 func effectiveMainAccountingSourceConfig(cfg config.Config) config.AccountingConfig {
+	emails := config.NormalizeInternalUserEmails(cfg.Accounting.InternalUserEmails)
+	configured := cfg.Accounting.InternalUserEmailsConfigured || len(emails) > 0
 	main := cfg.Instances.Main
 	if strings.TrimSpace(main.DatabaseHost) != "" && main.DatabasePort > 0 {
 		return config.AccountingConfig{
-			Sub2APIHost: main.DatabaseHost,
-			Sub2APIPort: main.DatabasePort,
+			Sub2APIHost:                  main.DatabaseHost,
+			Sub2APIPort:                  main.DatabasePort,
+			InternalUserEmails:           emails,
+			InternalUserEmailsConfigured: configured,
 		}
 	}
-	return effectiveAccountingSourceConfig(cfg.Accounting)
+	out := effectiveAccountingSourceConfig(cfg.Accounting)
+	out.InternalUserEmails = emails
+	out.InternalUserEmailsConfigured = configured
+	return out
 }
 
 type accountingSourceStatus struct {
