@@ -382,9 +382,9 @@ function CompactDonutTile({
           </Badge>
         ) : null}
       </div>
-      <div className="flex items-center gap-3">
-        <div className="relative h-28 w-28 shrink-0">
-          <SafeChartBox heightClass="h-28">
+      <div className="flex items-center gap-2.5">
+        <div className="relative h-24 w-24 shrink-0">
+          <SafeChartBox heightClass="h-24">
             <PieChart>
               <Pie
                 data={chartData}
@@ -392,8 +392,8 @@ function CompactDonutTile({
                 nameKey="name"
                 cx="50%"
                 cy="50%"
-                innerRadius={28}
-                outerRadius={44}
+                innerRadius={25}
+                outerRadius={39}
                 paddingAngle={nonZero.length > 1 ? 2 : 0}
                 stroke="none"
               >
@@ -418,16 +418,16 @@ function CompactDonutTile({
           </div>
         </div>
 
-        <div className="min-w-0 flex-1 space-y-1">
+        <div className="min-w-0 flex-1 space-y-1.5">
           {slices.map((s) => {
             const pct = total > 0 ? ((s.value / total) * 100).toFixed(0) : "0"
             return (
-              <div key={s.name} className="flex items-center justify-between gap-2 text-[11px]">
-                <span className="inline-flex min-w-0 items-center gap-1.5 text-muted-foreground">
+              <div key={s.name} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11px]">
+                <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-muted-foreground">
                   <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: s.color }} />
-                  <span className="truncate">{s.name}</span>
+                  <span>{s.name}</span>
                 </span>
-                <span className="shrink-0 font-mono text-foreground">
+                <span className="ml-auto shrink-0 font-mono text-foreground tabular-nums">
                   {compactCount(s.value)} <span className="text-[10px] text-muted-foreground">({pct}%)</span>
                 </span>
               </div>

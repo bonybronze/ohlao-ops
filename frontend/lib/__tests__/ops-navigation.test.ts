@@ -9,7 +9,7 @@ import {
 describe('ops-navigation', () => {
   it('exposes 4 clear workspace groups and 7 top-level navigation items', () => {
     expect(workspaceNavigationGroups.map((g) => g.label)).toEqual([
-      '总览',
+      '核心',
       '监控与调度',
       '渠道与倍率',
       '经营与财务',

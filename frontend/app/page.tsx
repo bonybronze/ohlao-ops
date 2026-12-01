@@ -1,7 +1,7 @@
 "use client"
 
-import { useMemo } from "react"
-import { Activity, AlertTriangle, ArrowRight, CheckCircle2, CircleAlert, CircleDollarSign, Clock3, KeyRound, Server, ShieldAlert, Users, Wallet } from "lucide-react"
+import { useMemo, useState } from "react"
+import { Activity, AlertTriangle, ArrowRight, CheckCircle2, ChevronDown, ChevronUp, CircleAlert, CircleDollarSign, Clock3, KeyRound, Server, ShieldAlert, Users, Wallet } from "lucide-react"
 import { Link } from "react-router-dom"
 import { KpiRow } from "@/components/monitor/kpi-row"
 import { BalanceOverview } from "@/components/monitor/balance-overview"
@@ -104,7 +104,7 @@ interface WorkbenchAlertItem {
   cta: string
 }
 
-function WorkbenchAlertsCenter({
+export function WorkbenchAlertsCenter({
   sub2Connected,
   channels,
   schedulerAccounts,
@@ -289,6 +289,7 @@ function WorkbenchAlertsCenter({
     return items.sort((a, b) => (a.severity === b.severity ? b.count - a.count : a.severity === "critical" ? -1 : 1))
   }, [sub2Connected, channels, schedulerAccounts, schedulerGroups, groupStatuses, rateGuard, captchas])
 
+  const [expanded, setExpanded] = useState(false)
   const criticalCount = alerts.filter((a) => a.severity === "critical").length
   const warningCount = alerts.length - criticalCount
 
@@ -298,67 +299,105 @@ function WorkbenchAlertsCenter({
 
   return (
     <Card className="ops-surface ops-card-motion border shadow-none">
-      <CardHeader className="flex flex-col gap-2 pb-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-2">
-          {alerts.length > 0 ? (
-            <ShieldAlert className={criticalCount > 0 ? "size-4 text-danger" : "size-4 text-warning"} />
-          ) : (
-            <CheckCircle2 className="size-4 text-success" />
-          )}
-          <CardTitle className="text-sm font-semibold">工作台 · 告警与急需处理</CardTitle>
-          {alerts.length > 0 ? (
-            <div className="flex items-center gap-1.5">
+      <CardHeader className="flex flex-row items-center justify-between gap-2 py-2.5">
+        {alerts.length > 0 ? (
+          <button
+            type="button"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((prev) => !prev)}
+            className="flex min-w-0 flex-1 items-center justify-between gap-3 rounded-md text-left transition-colors hover:opacity-90"
+          >
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <ShieldAlert className={criticalCount > 0 ? "size-4 shrink-0 text-danger" : "size-4 shrink-0 text-warning"} />
+              <span className="shrink-0 text-sm font-semibold text-foreground">告警与急需处理</span>
               {criticalCount > 0 ? (
-                <Badge variant="outline" className="border-danger/35 bg-danger/10 text-[11px] text-danger tabular-nums">
+                <Badge variant="outline" className="shrink-0 whitespace-nowrap border-danger/35 bg-danger/10 text-[11px] text-danger tabular-nums">
                   急需处理 {criticalCount}
                 </Badge>
               ) : null}
               {warningCount > 0 ? (
-                <Badge variant="outline" className="border-warning/35 bg-warning/10 text-[11px] text-warning tabular-nums">
+                <Badge variant="outline" className="shrink-0 whitespace-nowrap border-warning/35 bg-warning/10 text-[11px] text-warning tabular-nums">
                   预警 {warningCount}
                 </Badge>
               ) : null}
+              <Badge variant="outline" className="shrink-0 whitespace-nowrap border-border/75 bg-background/60 text-[11px] text-muted-foreground tabular-nums">
+                共 {alerts.length} 项
+              </Badge>
+              <div className="hidden items-center gap-1.5 lg:flex">
+                {alerts.slice(0, 5).map((item) => (
+                  <span
+                    key={item.id}
+                    className={`inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[11px] tabular-nums ${
+                      item.severity === "critical"
+                        ? "bg-danger/10 text-danger"
+                        : "bg-warning/10 text-warning"
+                    }`}
+                  >
+                    <span>{item.category}</span>
+                    <span className="font-mono font-semibold">{item.count}</span>
+                  </span>
+                ))}
+              </div>
             </div>
-          ) : (
-            <Badge variant="outline" className="border-success/35 bg-success/10 text-[11px] text-success">
-              运行平稳
-            </Badge>
-          )}
-        </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 text-xs">
-          <Link
-            to="/channels"
-            className="inline-flex items-center gap-1 rounded-md border border-border/75 bg-background/60 px-2 py-1 text-[11px] text-muted-foreground transition-colors hover:border-brand/40 hover:text-foreground"
-          >
-            <Wallet className="size-3" />
-            渠道管理
-          </Link>
-          <Link
-            to="/scheduler"
-            className="inline-flex items-center gap-1 rounded-md border border-border/75 bg-background/60 px-2 py-1 text-[11px] text-muted-foreground transition-colors hover:border-brand/40 hover:text-foreground"
-          >
-            动态调度
-          </Link>
-          <Link
-            to="/runtime/alerts"
-            className="inline-flex items-center gap-1 rounded-md border border-border/75 bg-background/60 px-2 py-1 text-[11px] text-muted-foreground transition-colors hover:border-brand/40 hover:text-foreground"
-          >
-            异常明细
-          </Link>
-        </div>
-      </CardHeader>
-
-      <CardContent className="pt-0">
-        {alerts.length === 0 ? (
-          <div className="flex items-center justify-between gap-2 rounded-lg border border-success/25 bg-success/5 px-3 py-2 text-xs text-muted-foreground">
-            <span>全链路监测正常：上游渠道余额、倍率守护与分组健康均无急需处理事项。</span>
-            <Link to="/runtime" className="inline-flex shrink-0 items-center gap-1 font-medium text-foreground hover:text-primary">
-              进入实时监控
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border/75 bg-background/60 px-2 py-1 text-[11px] font-medium text-muted-foreground hover:text-foreground">
+              {expanded ? (
+                <>
+                  收起
+                  <ChevronUp className="size-3.5" />
+                </>
+              ) : (
+                <>
+                  展开全部
+                  <ChevronDown className="size-3.5" />
+                </>
+              )}
+            </span>
+          </button>
+        ) : (
+          <div className="flex w-full items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="size-4 shrink-0 text-success" />
+              <span className="text-sm font-semibold text-foreground">告警与急需处理</span>
+              <Badge variant="outline" className="shrink-0 whitespace-nowrap border-success/35 bg-success/10 text-[11px] text-success tabular-nums">
+                0 项待处理 · 运行平稳
+              </Badge>
+            </div>
+            <Link to="/runtime" className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground">
+              实时监控
               <ArrowRight className="size-3" />
             </Link>
           </div>
-        ) : (
+        )}
+      </CardHeader>
+
+      {expanded && alerts.length > 0 ? (
+        <CardContent className="space-y-2.5 border-t border-border/60 pt-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="text-[11px] text-muted-foreground">点击任意告警卡片可直达对应处理页面</span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Link
+                to="/channels"
+                className="inline-flex items-center gap-1 rounded-md border border-border/75 bg-background/60 px-2 py-1 text-[11px] text-muted-foreground transition-colors hover:border-brand/40 hover:text-foreground"
+              >
+                <Wallet className="size-3" />
+                渠道管理
+              </Link>
+              <Link
+                to="/scheduler"
+                className="inline-flex items-center gap-1 rounded-md border border-border/75 bg-background/60 px-2 py-1 text-[11px] text-muted-foreground transition-colors hover:border-brand/40 hover:text-foreground"
+              >
+                动态调度
+              </Link>
+              <Link
+                to="/runtime/alerts"
+                className="inline-flex items-center gap-1 rounded-md border border-border/75 bg-background/60 px-2 py-1 text-[11px] text-muted-foreground transition-colors hover:border-brand/40 hover:text-foreground"
+              >
+                异常明细
+              </Link>
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
             {alerts.map((item) => (
               <Link
@@ -391,8 +430,8 @@ function WorkbenchAlertsCenter({
               </Link>
             ))}
           </div>
-        )}
-      </CardContent>
+        </CardContent>
+      ) : null}
     </Card>
   )
 }

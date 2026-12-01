@@ -2,10 +2,10 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Author: ohlao](https://img.shields.io/badge/Author-ohlao-111827.svg)
-[![Release: v1.0.0](https://img.shields.io/badge/Release-v1.0.0-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.0.0)
+[![Release: v1.0.1](https://img.shields.io/badge/Release-v1.0.1-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.0.1)
 ![QQ交流群: 260789529](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-260789529-12B7F5.svg)
 
-面向 **API 中转站长群体** 打造的开源运维、倍率守护、动态调度与经营核账工作台（MIT License），现已发布 **`v1.0.0` 正式预览版**。
+面向 **API 中转站长群体** 打造的开源运维、倍率守护、动态调度与经营核账工作台（MIT License），现已发布 **`v1.0.1` 正式预览版**。
 
 无论你只想先管理几个上游 API 站点的余额、倍率变动与买卡密充值入口，还是已经接入 **Sub2API / NewAPI** 运行上百个账号与多分组流量，**OHLao Ops** 都能让你在 3 分钟内拉起一套开箱即用的现代化控制台——覆盖 **工作台全局告警处理中心、默认「液态玻璃」与「曜石黑金」等 6 套材质主题、分组可用总额度去重汇总、保留人工开档位控制权的温和智能调度、API Key 免登录直连与 NewAPI 多会话防卡死修复、倍率防倒挂保护及全链路现金流核账**。
 
@@ -19,7 +19,7 @@
 
 | 站长日常痛点 | OHLao Ops v1.0.0 解决方案 |
 | --- | --- |
-| **每天登录要切好几个页面找异常、余额低或被暂停的账号** | **工作台告警与急需处理中心 (`/`)**：将原首页升级为全局**工作台**，在核心 KPI 下方自动聚合渠道异常、余额耗尽/低阈值、调度异常冷却、分组高错误与倍率倒挂告警，点击任意告警卡片一键直达处理页。 |
+| **每天登录要切好几个页面找异常、余额低或被暂停的账号** | **工作台告警与急需处理中心 (`/`)**：将原首页升级为全局**工作台**，在核心 KPI 下方自动聚合渠道异常、余额耗尽/低阈值、调度异常冷却、分组高错误与倍率倒挂告警；**平时仅展示紧凑数字摘要，点击即可按需展开查看全部明细并直达处理页**。 |
 | **上游只发了 API Key (`sk-...`) 没有管理后台账密，或者 NewAPI 会话暴涨卡死** | **双平台 API Key 免登录接入 + NewAPI 会话防卡死**：Sub2API 与 NewAPI 均支持 **API Key (`sk-...`) 免登录查询与采集**，也可按需使用 Access Token 或账密+打码；通过 `SessionCheckTTL` 会话复用、瞬态错误禁止重登与单渠道 90s 超时边界，治本消除 NewAPI 多登录会话暴涨与并发卡死。 |
 | **渠道没钱了要翻收藏夹找上游发卡网买卡密** | **渠道「外部充值 / 买卡密」快捷外链**：渠道表单支持选填「外部充值地址」（严格校验 `http/https`），保存后在渠道卡片一键直达外部发卡站购买卡密，再回站内一键兑换。 |
 | **多个账号属于同一个上游渠道，分组里却看不出真实可用总额度** | **分组可用总额度严格去重汇总 + 温和智能调度 (`/scheduler`)**：按组内绑定的上游渠道严格去重累加余额并提示低余额渠道与 OAuth 配额余量；调度引擎保留站长手动开档位控制权，持续 `429` 仅平滑退让优先级而严禁直接熔断，支持连续梯度评分与一键回滚基线。 |
@@ -122,7 +122,7 @@ docker compose up -d
 - 也可直接拉取 GitHub Container Registry 官方多架构镜像（`linux/amd64` / `linux/arm64`）：
 
 ```bash
-docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.0.0
+docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.0.1
 ```
 
 - 详细文档导航：

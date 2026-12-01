@@ -54,7 +54,7 @@ export function WorkspaceSidebar() {
           <span className="ops-brand-mark" aria-hidden="true">OPS</span>
           <span className="min-w-0 group-data-[collapsible=icon]:hidden">
             <span className="block truncate text-sm font-semibold tracking-tight">{appTitle}</span>
-            <span className="mt-0.5 block font-mono text-[10px] tracking-[0.12em] text-muted-foreground">WORKSPACE</span>
+            <span className="mt-0.5 block font-mono text-[10px] tracking-[0.12em] text-muted-foreground">WORKBENCH</span>
           </span>
         </Link>
         <Button variant="ghost" size="icon" className="ml-auto size-8 shrink-0 md:hidden" aria-label="关闭导航" onClick={() => setOpenMobile(false)}>

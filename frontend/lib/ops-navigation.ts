@@ -3,7 +3,7 @@ import {
   AlertTriangle,
   Bot,
   ChartNoAxesCombined,
-  Home,
+  Gauge,
   Layers,
   ListChecks,
   PackageCheck,
@@ -35,8 +35,8 @@ export interface WorkspaceNavGroup {
 
 export const workspaceNavigationGroups: WorkspaceNavGroup[] = [
   {
-    label: "总览",
-    items: [{ path: "/", label: "工作台", icon: Home }],
+    label: "核心",
+    items: [{ path: "/", label: "工作台", icon: Gauge }],
   },
   {
     label: "监控与调度",
