@@ -1,8 +1,6 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
-@import '@ai-design-system/tokens/tokens.css';
-@import '@ai-design-system/react/core.css' layer(components);
-@import '@ai-design-system/react/languages.css' layer(components);
+@import '@ai-design-system/react/layered.css';
 
 @custom-variant dark (&:is(.dark *));
 
@@ -166,11 +164,6 @@
 .ui-theme[data-ui-design='liquid-glass'][data-ui-mode='dark'] {
   --ui-shadow: 0 4px 18px rgba(0, 0, 0, 0.36), 0 18px 44px rgba(0, 0, 0, 0.28);
   --ui-overlay-shadow: 0 28px 76px rgba(0, 0, 0, 0.58);
-}
-
-/* Keep existing rem-based page geometry while consuming the library's type family. */
-html.ui-theme {
-  font-size: 16px;
 }
 
 @theme inline {
