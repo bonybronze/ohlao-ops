@@ -6,20 +6,27 @@ import type { LucideIcon } from "lucide-react"
 import {
   Activity,
   AlertTriangle,
+  ArrowLeftRight,
   ArrowUpRight,
+  Ban,
   Bot,
   ChevronDown,
   CheckCircle2,
   Clock3,
+  Coins,
   Cpu,
   Database,
+  Flame,
   Gauge,
   HardDrive,
+  Image,
   Layers3,
   Network,
   RefreshCw,
   Server,
+  ShieldAlert,
   Timer,
+  Zap,
 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -65,7 +72,6 @@ import { useTriggerRefresh } from "@/lib/refresh-context"
 import { cn } from "@/lib/utils"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import { InstanceDataNotice } from "@/components/monitor/instance-data-notice"
-import { MonitorWorkspaceTabs } from "@/components/monitor/monitor-workspace-tabs"
 import { Sub2APIRequiredNotice } from "@/components/monitor/sub2api-required-notice"
 
 const WINDOWS = [
@@ -178,7 +184,6 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
   if (!isMainInstance) {
     return (
       <div className="space-y-3">
-        <MonitorWorkspaceTabs />
         <InstanceDataNotice
           title="当前副站尚未接入实时监控数据源"
           detail={`当前选择的实例（${selectedInstanceID}）不会读取或展示主站数据。接入该副站的运行采集器后，这里会显示它自己的监控状态。`}
@@ -190,7 +195,6 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
   if (capabilities.data && !capabilities.data.sub2api_connected) {
     return (
       <div className="space-y-3">
-        <MonitorWorkspaceTabs />
         <Sub2APIRequiredNotice feature="实时监控与运行热态" />
       </div>
     )
@@ -202,7 +206,6 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
 
   return (
     <div className="space-y-3">
-      <MonitorWorkspaceTabs />
       <div className="ops-surface flex flex-col gap-2 rounded-lg border px-2.5 py-1.5 lg:flex-row lg:items-center lg:justify-between">
         <StatusStrip server={server} />
         <div className="flex flex-wrap items-center gap-1.5 lg:justify-end">
@@ -579,6 +582,23 @@ function OpsPanel({
   collapsed: boolean
   onCollapsedChange: (next: boolean) => void
 }) {
+  const successCount = Math.max(0, ops?.success_count ?? 0)
+  const errorCount = Math.max(0, ops?.error_count_total ?? 0)
+  const totalRequests = successCount + errorCount
+  const successRatePct = totalRequests > 0 ? Math.max(0, Math.min(100, (successCount / totalRequests) * 100)) : 100
+  const errPct = totalRequests > 0 ? Math.max(0, 100 - successRatePct) : 0
+
+  const count429 = Math.max(0, ops?.upstream_429_count ?? 0)
+  const count529 = Math.max(0, ops?.upstream_529_count ?? 0)
+  const countBizLimit = Math.max(0, ops?.business_limited_count ?? 0)
+  const signalDenominator = Math.max(1, errorCount, count429 + count529 + countBizLimit)
+
+  const durationP50 = Math.max(0, ops?.duration_p50_ms ?? 0)
+  const durationP90 = Math.max(durationP50, ops?.duration_p90_ms ?? 0)
+  const ttftP50 = Math.max(0, ops?.ttft_p50_ms ?? 0)
+  const ttftP90 = Math.max(ttftP50, ops?.ttft_p90_ms ?? 0)
+  const latencyScaleMax = Math.max(durationP90, ttftP90, 1000)
+
   return (
     <Card className="h-full border border-border bg-background/90 shadow-none">
       <CardHeader className="flex flex-row items-center justify-between gap-3 pb-2">
@@ -587,22 +607,107 @@ function OpsPanel({
       </CardHeader>
       {!collapsed ? (
         <CardContent className="space-y-3">
-          <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-            <MiniStat label={`近 ${windowLabel} 成功`} value={compact(ops?.success_count)} />
-            <MiniStat label="错误总数" value={compact(ops?.error_count_total)} tone={(ops?.error_count_total ?? 0) > 0 ? "danger" : "success"} />
-            <MiniStat label="平均 QPS" value={decimal(ops?.avg_qps, 2)} />
-            <MiniStat label="平均 TPS" value={compact(ops?.avg_tps)} />
+          <div className="grid grid-cols-1 gap-2 lg:grid-cols-12">
+            <div className="rounded-lg border border-border bg-muted/20 px-3 py-2.5 lg:col-span-6">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                  {errorCount > 0 ? (
+                    <AlertTriangle className="size-3.5 text-warning" />
+                  ) : (
+                    <CheckCircle2 className="size-3.5 text-success" />
+                  )}
+                  近 {windowLabel} 健康占比
+                </span>
+                <Badge
+                  variant="outline"
+                  className={cn(
+                    "px-1.5 py-0 font-mono text-[10px]",
+                    successRatePct >= 95
+                      ? "border-success/35 bg-success/10 text-success"
+                      : successRatePct >= 80
+                        ? "border-warning/35 bg-warning/10 text-warning"
+                        : "border-danger/35 bg-danger/10 text-danger",
+                  )}
+                >
+                  {totalRequests > 0 ? `${successRatePct.toFixed(1)}%` : "待流量"}
+                </Badge>
+              </div>
+              <div className="mt-2 flex items-baseline justify-between gap-2 text-xs">
+                <span className="inline-flex items-center gap-1 font-mono font-semibold text-foreground">
+                  <CheckCircle2 className="size-3 text-success" />
+                  成功 {compact(successCount)}
+                </span>
+                <span className={cn("inline-flex items-center gap-1 font-mono font-semibold", errorCount > 0 ? "text-danger" : "text-muted-foreground")}>
+                  <AlertTriangle className="size-3" />
+                  错误 {compact(errorCount)}
+                </span>
+              </div>
+              <div className="mt-2 flex h-2 w-full overflow-hidden rounded-full bg-muted/60">
+                <div
+                  className="h-full bg-emerald-500/85 transition-all"
+                  style={{ width: `${totalRequests > 0 ? successRatePct : 0}%` }}
+                />
+                {errPct > 0 ? (
+                  <div
+                    className="h-full bg-rose-500/85 transition-all"
+                    style={{ width: `${errPct}%` }}
+                  />
+                ) : null}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 lg:col-span-6">
+              <MiniStat icon={Gauge} label="平均 QPS" value={decimal(ops?.avg_qps, 2)} hint="每秒请求" />
+              <MiniStat icon={Zap} label="平均 TPS" value={compact(ops?.avg_tps)} hint="每秒 Token" tone="brand" />
+            </div>
           </div>
+
           <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
-            <SignalBox label="上游 429" value={compact(ops?.upstream_429_count)} tone={(ops?.upstream_429_count ?? 0) > 0 ? "warning" : "success"} />
-            <SignalBox label="上游 529" value={compact(ops?.upstream_529_count)} tone={(ops?.upstream_529_count ?? 0) > 0 ? "warning" : "success"} />
-            <SignalBox label="业务限流" value={compact(ops?.business_limited_count)} tone={(ops?.business_limited_count ?? 0) > 0 ? "warning" : "success"} />
+            <SignalBox
+              icon={Flame}
+              label="上游 429"
+              value={compact(count429)}
+              ratioPct={count429 > 0 ? Math.max(8, Math.round((count429 / signalDenominator) * 100)) : 0}
+              tone={count429 > 0 ? "warning" : "success"}
+            />
+            <SignalBox
+              icon={ShieldAlert}
+              label="上游 529"
+              value={compact(count529)}
+              ratioPct={count529 > 0 ? Math.max(8, Math.round((count529 / signalDenominator) * 100)) : 0}
+              tone={count529 > 0 ? "warning" : "success"}
+            />
+            <SignalBox
+              icon={Ban}
+              label="业务限流"
+              value={compact(countBizLimit)}
+              ratioPct={countBizLimit > 0 ? Math.max(8, Math.round((countBizLimit / signalDenominator) * 100)) : 0}
+              tone={countBizLimit > 0 ? "warning" : "success"}
+            />
           </div>
-          <div className="grid grid-cols-1 gap-2">
-            <SplitRow label="窗口 Token" value={compact(ops?.token_consumed)} />
-            <SplitRow label="账号切换" value={compact(ops?.account_switch_count)} />
-            <SplitRow label="耗时 P50/P90" value={`${ms(ops?.duration_p50_ms)} / ${ms(ops?.duration_p90_ms)}`} />
-            <SplitRow label="TTFT P50/P90" value={`${ms(ops?.ttft_p50_ms)} / ${ms(ops?.ttft_p90_ms)}`} />
+
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <SplitRow icon={Coins} label="窗口 Token" value={compact(ops?.token_consumed)} />
+            <SplitRow icon={ArrowLeftRight} label="账号切换" value={compact(ops?.account_switch_count)} />
+          </div>
+
+          <div className="space-y-2 rounded-lg border border-border/80 bg-muted/15 px-3 py-2.5">
+            <LatencySplitBar
+              icon={Clock3}
+              label="端到端耗时 P50 / P90"
+              p50Ms={durationP50}
+              p90Ms={durationP90}
+              scaleMaxMs={latencyScaleMax}
+            />
+            <LatencySplitBar
+              icon={Timer}
+              label="首字 TTFT P50 / P90"
+              p50Ms={ttftP50}
+              p90Ms={ttftP90}
+              scaleMaxMs={latencyScaleMax}
+              accentClass="bg-sky-500"
+              tailClass="bg-sky-500/35"
+            />
           </div>
         </CardContent>
       ) : null}
@@ -770,8 +875,24 @@ function RuntimeCompactPanel({
   collapsed: boolean
   onCollapsedChange: (next: boolean) => void
 }) {
+  const cpuPct = Math.max(0, Math.min(100, server?.cpu_usage_percent ?? 0))
+  const memPct = Math.max(0, Math.min(100, server?.memory_usage_percent ?? 0))
+  const redisIdle = Math.max(0, server?.redis_conn_idle ?? 0)
+  const redisTotal = Math.max(0, server?.redis_conn_total ?? 0)
+  const redisPct = redisTotal > 0 ? Math.max(0, Math.min(100, (redisIdle / redisTotal) * 100)) : 0
+
+  const streamCount = Math.max(0, traffic?.stream ?? 0)
+  const nonStreamCount = Math.max(0, traffic?.non_stream ?? 0)
+  const imageCount = Math.max(0, traffic?.image_requests ?? 0)
+  const mixTotal = streamCount + nonStreamCount + imageCount
+
+  const cacheCreate = Math.max(0, traffic?.cache_create_tokens ?? 0)
+  const cacheRead = Math.max(0, traffic?.cache_read_tokens ?? 0)
+  const cacheTotal = cacheCreate + cacheRead
+  const cacheReadRatio = cacheTotal > 0 ? Math.round((cacheRead / cacheTotal) * 1000) / 10 : 0
+
   return (
-    <Card className="border border-border bg-background/90 shadow-none">
+    <Card className="h-full border border-border bg-background/90 shadow-none">
       <CardHeader className="flex flex-row items-center justify-between gap-3 pb-2">
         <PanelTitle icon={Server} title="运行资源" badge={`近 ${windowLabel}`} />
         <CollapseButton collapsed={collapsed} onClick={() => onCollapsedChange(!collapsed)} />
@@ -779,19 +900,100 @@ function RuntimeCompactPanel({
       {!collapsed ? (
         <CardContent className="space-y-3">
           <div className="grid grid-cols-2 gap-2">
-            <MiniStat label="CPU" value={`${decimal(server?.cpu_usage_percent, 1)}%`} tone={(server?.cpu_usage_percent ?? 0) >= 80 ? "danger" : (server?.cpu_usage_percent ?? 0) >= 60 ? "warning" : "default"} />
-            <MiniStat label="内存" value={`${decimal(server?.memory_usage_percent, 1)}%`} tone={(server?.memory_usage_percent ?? 0) >= 85 ? "danger" : (server?.memory_usage_percent ?? 0) >= 65 ? "warning" : "default"} />
-            <MiniStat label="Go 协程" value={compact(server?.goroutine_count)} />
-            <MiniStat label="Redis" value={`${compact(server?.redis_conn_idle)} / ${compact(server?.redis_conn_total)}`} tone={server?.redis_ok ? "success" : "danger"} />
+            <ResourceRingGaugeCard
+              icon={Cpu}
+              label="CPU"
+              valueText={`${decimal(server?.cpu_usage_percent, 1)}%`}
+              percent={cpuPct}
+              tone={cpuPct >= 80 ? "danger" : cpuPct >= 60 ? "warning" : "success"}
+            />
+            <ResourceRingGaugeCard
+              icon={HardDrive}
+              label="内存"
+              valueText={`${decimal(server?.memory_usage_percent, 1)}%`}
+              percent={memPct}
+              tone={memPct >= 85 ? "danger" : memPct >= 65 ? "warning" : "brand"}
+            />
+            <MiniStat
+              icon={Activity}
+              label="Go 协程"
+              value={compact(server?.goroutine_count)}
+              hint="实时活跃协程"
+              tone="brand"
+            />
+            <ResourceRingGaugeCard
+              icon={Network}
+              label="Redis 连接池"
+              valueText={`${compact(redisIdle)} / ${compact(redisTotal)}`}
+              percent={redisPct}
+              tone={server?.redis_ok ? "success" : "danger"}
+            />
           </div>
-          <div className="grid grid-cols-2 gap-2 text-xs">
-            <SplitRow label="流式" value={compact(traffic?.stream)} />
-            <SplitRow label="非流式" value={compact(traffic?.non_stream)} />
-            <SplitRow label="生图" value={compact(traffic?.image_requests)} />
-            <SplitRow label="最大 QPS" value={decimal(ops?.max_qps, 2)} />
-            <SplitRow label="缓存创建" value={compact(traffic?.cache_create_tokens)} />
-            <SplitRow label="缓存读取" value={compact(traffic?.cache_read_tokens)} />
+
+          <div className="rounded-lg border border-border/80 bg-muted/15 px-3 py-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+                <Layers3 className="size-3.5 text-brand" />
+                请求类型构成
+              </span>
+              <Badge variant="outline" className="gap-1 border-border bg-background/70 px-1.5 py-0 font-mono text-[10px] text-foreground">
+                <Gauge className="size-3 text-brand" />
+                最大 QPS {decimal(ops?.max_qps, 2)}
+              </Badge>
+            </div>
+            <div className="mt-2 flex h-2 w-full overflow-hidden rounded-full bg-muted/60">
+              {mixTotal > 0 ? (
+                <>
+                  <div className="h-full bg-brand/85 transition-all" style={{ width: `${(streamCount / mixTotal) * 100}%` }} />
+                  <div className="h-full bg-amber-500/85 transition-all" style={{ width: `${(nonStreamCount / mixTotal) * 100}%` }} />
+                  <div className="h-full bg-emerald-500/85 transition-all" style={{ width: `${(imageCount / mixTotal) * 100}%` }} />
+                </>
+              ) : null}
+            </div>
+            <div className="mt-2 grid grid-cols-3 gap-2 text-[11px]">
+              <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                <Zap className="size-3 text-brand" />
+                流式 <strong className="font-mono text-foreground">{compact(streamCount)}</strong>
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                <Layers3 className="size-3 text-warning" />
+                非流 <strong className="font-mono text-foreground">{compact(nonStreamCount)}</strong>
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                <Image className="size-3 text-success" />
+                生图 <strong className="font-mono text-foreground">{compact(imageCount)}</strong>
+              </span>
+            </div>
           </div>
+
+          <div className="rounded-lg border border-border/80 bg-muted/15 px-3 py-2.5">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+                <Database className="size-3.5 text-success" />
+                缓存命中效率
+              </span>
+              <Badge variant="outline" className="border-success/35 bg-success/10 px-1.5 py-0 font-mono text-[10px] text-success">
+                读取占比 {cacheTotal > 0 ? `${cacheReadRatio}%` : "0%"}
+              </Badge>
+            </div>
+            <div className="mt-2 flex h-2 w-full overflow-hidden rounded-full bg-muted/60">
+              <div
+                className="h-full bg-emerald-500/85 transition-all"
+                style={{ width: `${cacheTotal > 0 ? cacheReadRatio : 0}%` }}
+              />
+              {cacheCreate > 0 && cacheTotal > 0 ? (
+                <div
+                  className="h-full bg-amber-500/75 transition-all"
+                  style={{ width: `${Math.max(0, 100 - cacheReadRatio)}%` }}
+                />
+              ) : null}
+            </div>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+              <span>读取 <strong className="font-mono text-foreground">{compact(cacheRead)}</strong></span>
+              <span>创建 <strong className="font-mono text-foreground">{compact(cacheCreate)}</strong></span>
+            </div>
+          </div>
+
           <HeartbeatList
             items={heartbeats}
             collapsed={heartbeatsCollapsed}
@@ -1182,37 +1384,166 @@ function Detail({ label, value, wide, danger }: { label: string; value: string |
   )
 }
 
+function ResourceRingGaugeCard({
+  icon: Icon,
+  label,
+  valueText,
+  percent: pct,
+  tone = "brand",
+}: {
+  icon: LucideIcon
+  label: string
+  valueText: string
+  percent: number
+  tone?: "brand" | "success" | "warning" | "danger"
+}) {
+  const safePct = Math.max(0, Math.min(100, Number.isFinite(pct) ? pct : 0))
+  const r = 13
+  const circumference = 2 * Math.PI * r
+  const dashOffset = circumference - (safePct / 100) * circumference
+  const strokeClass =
+    tone === "danger"
+      ? "stroke-rose-500"
+      : tone === "warning"
+        ? "stroke-amber-500"
+        : tone === "success"
+          ? "stroke-emerald-500"
+          : "stroke-brand"
+
+  return (
+    <div className={cn("flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/25 px-3 py-2", tone === "danger" ? "text-danger" : tone === "warning" ? "text-warning" : tone === "success" ? "text-success" : "text-foreground")}>
+      <div className="min-w-0">
+        <p className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
+          <Icon className="size-3.5 shrink-0" />
+          <span className="truncate">{label}</span>
+        </p>
+        <p className="mt-1 font-mono text-base font-semibold leading-tight">{valueText}</p>
+      </div>
+      <div className="relative flex size-9 shrink-0 items-center justify-center">
+        <svg className="size-9 -rotate-90" viewBox="0 0 36 36" aria-hidden="true">
+          <circle cx="18" cy="18" r={r} fill="none" strokeWidth="3.5" className="stroke-muted/50" />
+          <circle
+            cx="18"
+            cy="18"
+            r={r}
+            fill="none"
+            strokeWidth="3.5"
+            strokeLinecap="round"
+            strokeDasharray={circumference}
+            strokeDashoffset={dashOffset}
+            className={cn("transition-all", strokeClass)}
+          />
+        </svg>
+        <span className="absolute font-mono text-[9px] font-semibold text-foreground">{Math.round(safePct)}</span>
+      </div>
+    </div>
+  )
+}
+
+function LatencySplitBar({
+  icon: Icon,
+  label,
+  p50Ms,
+  p90Ms,
+  scaleMaxMs,
+  accentClass = "bg-brand",
+  tailClass = "bg-brand/35",
+}: {
+  icon: LucideIcon
+  label: string
+  p50Ms: number
+  p90Ms: number
+  scaleMaxMs: number
+  accentClass?: string
+  tailClass?: string
+}) {
+  const denom = Math.max(scaleMaxMs, p90Ms, 1)
+  const p50Width = Math.max(0, Math.min(100, (p50Ms / denom) * 100))
+  const p90Width = Math.max(p50Width, Math.min(100, (p90Ms / denom) * 100))
+
+  return (
+    <div className="space-y-1">
+      <div className="flex items-center justify-between gap-2 text-xs">
+        <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+          <Icon className="size-3.5 shrink-0" />
+          {label}
+        </span>
+        <span className="font-mono font-semibold text-foreground">
+          {p50Ms > 0 ? ms(p50Ms) : "-"} <span className="text-muted-foreground">/</span> {p90Ms > 0 ? ms(p90Ms) : "-"}
+        </span>
+      </div>
+      <div className="relative h-2 w-full overflow-hidden rounded-full bg-muted/60">
+        <div className={cn("absolute inset-y-0 left-0 rounded-full transition-all", tailClass)} style={{ width: `${p90Width}%` }} />
+        <div className={cn("absolute inset-y-0 left-0 rounded-full transition-all", accentClass)} style={{ width: `${p50Width}%` }} />
+      </div>
+    </div>
+  )
+}
+
 function MiniStat({
+  icon: Icon,
   label,
   value,
+  hint,
   tone = "default",
 }: {
+  icon?: LucideIcon
   label: string
   value: string
-  tone?: "default" | "success" | "warning" | "danger"
+  hint?: string
+  tone?: "default" | "brand" | "success" | "warning" | "danger"
 }) {
+  const textClass = tone === "brand" ? "text-brand" : toneText(tone)
   return (
-    <div className={cn("rounded-lg border border-border bg-muted/25 px-3 py-2", toneText(tone))}>
-      <p className="text-[11px] text-muted-foreground">{label}</p>
-      <p className="mt-1 font-mono text-lg font-semibold">{value}</p>
+    <div className={cn("rounded-lg border border-border bg-muted/25 px-3 py-2", textClass)}>
+      <p className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
+        {Icon ? <Icon className="size-3.5 shrink-0" /> : null}
+        <span className="truncate">{label}</span>
+      </p>
+      <p className="mt-1 font-mono text-base font-semibold leading-tight">{value}</p>
+      {hint ? <p className="mt-0.5 truncate text-[10px] text-muted-foreground">{hint}</p> : null}
     </div>
   )
 }
 
-function SignalBox({ label, value, tone }: { label: string; value: string; tone: "success" | "warning" | "danger" }) {
+function SignalBox({
+  icon: Icon,
+  label,
+  value,
+  ratioPct = 0,
+  tone,
+}: {
+  icon?: LucideIcon
+  label: string
+  value: string
+  ratioPct?: number
+  tone: "success" | "warning" | "danger"
+}) {
+  const barClass = tone === "danger" ? "bg-rose-500/80" : tone === "warning" ? "bg-amber-500/80" : "bg-emerald-500/75"
   return (
     <div className={cn("rounded-lg border px-3 py-2", toneBox(tone))}>
-      <p className="text-xs opacity-80">{label}</p>
-      <p className="mt-1 font-mono text-lg font-semibold">{value}</p>
+      <div className="flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 text-xs opacity-85">
+          {Icon ? <Icon className="size-3.5 shrink-0" /> : null}
+          {label}
+        </span>
+        <span className="font-mono text-base font-semibold">{value}</span>
+      </div>
+      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-background/40">
+        <div className={cn("h-full rounded-full transition-all", barClass)} style={{ width: `${Math.max(0, Math.min(100, ratioPct))}%` }} />
+      </div>
     </div>
   )
 }
 
-function SplitRow({ label, value }: { label: string; value: string }) {
+function SplitRow({ icon: Icon, label, value }: { icon?: LucideIcon; label: string; value: string }) {
   return (
     <div className="flex min-h-9 min-w-0 items-center justify-between gap-3 rounded-lg border border-border bg-background/55 px-3 py-2">
-      <span className="whitespace-nowrap text-sm text-muted-foreground">{label}</span>
-      <span className="min-w-0 text-right font-mono text-base font-semibold leading-tight text-foreground">{value}</span>
+      <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground">
+        {Icon ? <Icon className="size-3.5 shrink-0" /> : null}
+        {label}
+      </span>
+      <span className="min-w-0 text-right font-mono text-sm font-semibold leading-tight text-foreground">{value}</span>
     </div>
   )
 }

@@ -25,7 +25,7 @@ export function AppShell() {
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <MonitorHeader />
         <div ref={contentRef} className="ops-workspace-scroll min-h-0 flex-1 overflow-auto" data-slot="workspace-scroll">
-          <main id="workspace-content" tabIndex={-1} className="@container mx-auto flex w-full max-w-360 flex-col px-3 pb-6 pt-3 outline-none sm:px-4 sm:pt-4">
+          <main id="workspace-content" tabIndex={-1} className="@container flex w-full max-w-none flex-col px-2.5 pb-4 pt-2.5 outline-none sm:px-3.5 sm:pt-3">
             <div key={location.pathname} className="ops-page-transition flex min-h-0 flex-1 flex-col gap-[var(--ops-shell-gap,0.75rem)]">
               <Outlet />
             </div>

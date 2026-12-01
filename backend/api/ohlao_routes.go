@@ -604,6 +604,7 @@ func registerOHLao(g *gin.RouterGroup, d *Deps) {
 		c.JSON(http.StatusOK, gin.H{"data": d.CPUGuard.Status()})
 	})
 	g.GET("/ohlao/group-status", func(c *gin.Context) { ohlaoGroupStatuses(c, d) })
+	g.GET("/ohlao/admin/group-status", func(c *gin.Context) { ohlaoAdminGroupStatuses(c, d) })
 	g.GET("/ohlao/affiliate/summary", ohlaoAffiliateSummary)
 	g.GET("/ohlao/scheduler/accounts", func(c *gin.Context) { ohlaoSchedulerAccounts(c, d) })
 	g.GET("/ohlao/scheduler/adaptive", func(c *gin.Context) { ohlaoAdaptiveDispatch(c, d) })

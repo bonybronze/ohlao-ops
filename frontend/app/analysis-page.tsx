@@ -567,23 +567,31 @@ export default function AnalysisPage() {
       </section>
 
       {analysisRange === "today" ? (
-        <>
-          <div role="status" className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            {rateMonitor.error ? (
-              <span className="text-warning">采集失败：{rateMonitor.error}</span>
-            ) : rateMonitor.refreshing ? (
-              <span className="inline-flex items-center gap-1.5">
-                <RefreshCw className="size-3 animate-spin" />
-                {currentRateMonitor?.has_snapshot ? "后台更新中" : "正在首次采集"}
-              </span>
-            ) : null}
-            {currentRateMonitor?.has_snapshot ? <span>数据采集于 {relativeTime(currentRateMonitor.generated_at)}</span> : null}
-            {rateMonitor.error ? (
-              <Button variant="outline" size="sm" className="h-6 px-2 text-xs" onClick={rateMonitor.forceRefetch} disabled={rateMonitor.refreshing}>
-                重试采集
-              </Button>
-            ) : null}
-          </div>
+        <div className="space-y-3">
+          {rateMonitor.error || rateMonitor.refreshing || currentRateMonitor?.has_snapshot ? (
+            <div role="status" className="flex flex-wrap items-center justify-between gap-2 px-0.5 text-xs text-muted-foreground">
+              <div className="flex flex-wrap items-center gap-2">
+                {rateMonitor.error ? (
+                  <span className="text-warning">采集失败：{rateMonitor.error}</span>
+                ) : rateMonitor.refreshing ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <RefreshCw className="size-3 animate-spin" />
+                    {currentRateMonitor?.has_snapshot ? "后台更新中" : "正在首次采集"}
+                  </span>
+                ) : null}
+                {currentRateMonitor?.has_snapshot ? (
+                  <span title="实时数据持续变化，不含外购号池/月度分摊成本；正式入账请以财务核账日结为准">
+                    实时看板 · 数据采集于 {relativeTime(currentRateMonitor.generated_at)}
+                  </span>
+                ) : null}
+              </div>
+              {rateMonitor.error ? (
+                <Button variant="outline" size="sm" className="h-6 px-2 text-xs" onClick={rateMonitor.forceRefetch} disabled={rateMonitor.refreshing}>
+                  重试采集
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
           <TodayOperationsDashboard
             businessChannels={currentRateMonitor?.business_channels ?? []}
             billing={billing}
@@ -592,7 +600,7 @@ export default function AnalysisPage() {
             collectingChannelID={collectingChannelID}
             onRecollect={recollectChannel}
           />
-        </>
+        </div>
       ) : (
         <div className="space-y-4">
           {historyError ? (

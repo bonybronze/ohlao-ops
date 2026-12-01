@@ -7,7 +7,6 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { InstanceDataNotice } from "@/components/monitor/instance-data-notice"
-import { MonitorWorkspaceTabs } from "@/components/monitor/monitor-workspace-tabs"
 import { GroupStatusCards, type GroupStatusWindow } from "@/features/pools/group-status-cards"
 import { buildAccountGroupStatuses } from "@/features/pools/shared"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
@@ -46,7 +45,6 @@ export default function GroupStatusPage() {
   if (!isMainInstance) {
     return (
       <div className="space-y-3">
-        <MonitorWorkspaceTabs />
         <InstanceDataNotice
           title="当前副站尚未接入分组状态接口"
           detail={`当前选择的实例（${selectedInstanceID}）不会回退展示主站的分组状态与时段健康条。`}
@@ -71,7 +69,6 @@ export default function GroupStatusPage() {
 
   return (
     <div className="space-y-3">
-      <MonitorWorkspaceTabs />
       <Card className="border border-border shadow-none">
         <CardHeader className="flex flex-col gap-2 pb-2 lg:flex-row lg:items-center lg:justify-between">
           <div>
@@ -84,6 +81,11 @@ export default function GroupStatusPage() {
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2">
+            {groupStatuses.error ? (
+              <Badge variant="outline" className="border-warning/40 bg-warning/10 text-warning" title={groupStatuses.error}>
+                时段条暂不可用
+              </Badge>
+            ) : null}
             <Badge variant="outline" className={sourceOK ? "border-success/30 text-success" : "border-danger/30 text-danger"}>
               {sourceOK ? "数据源正常" : "数据源异常"}
             </Badge>

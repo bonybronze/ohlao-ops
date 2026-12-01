@@ -15,7 +15,6 @@ import { useTriggerRefresh } from "@/lib/refresh-context"
 import { cn } from "@/lib/utils"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import { InstanceDataNotice } from "@/components/monitor/instance-data-notice"
-import { MonitorWorkspaceTabs } from "@/components/monitor/monitor-workspace-tabs"
 import type { OHLaoSchedulerAccount, OHLaoSchedulerGroup, OHLaoSourceState, OwnedPoolAccountLedgerItem, OwnedSite } from "@/lib/api-types"
 
 import { accountPoolTypeLabel, buildAccountGroupStatuses, formatCompactNumber, formatMs, formatPercent, healthCardClass, ledgerToneClass, toneBadgeClass, type StatusTone } from "@/features/pools/shared"

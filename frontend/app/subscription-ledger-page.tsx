@@ -36,7 +36,6 @@ export default function SubscriptionLedgerPage() {
   if (!isMainInstance) {
     return (
       <div className="space-y-3">
-        <LedgerSectionTabs value="subscriptions" />
         <InstanceDataNotice
           title="当前副站尚未接入独立套餐账"
           detail={`当前选择的实例（${selectedInstanceID}）不会回退展示 Sub2API 主站的套餐数据。`}

@@ -520,20 +520,7 @@ export function TodayOperationsDashboard({
   ]
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-3">
-        <div>
-          <h3 className="text-base font-semibold">今日经营看板</h3>
-          <p className="mt-1 text-xs text-muted-foreground">实时数据持续变化，不含外购号池/月度分摊成本；正式入账请以财务核账日结为准。</p>
-        </div>
-        <div className="flex items-center gap-2 text-xs">
-          <Badge variant="outline" className="border-success/30 text-success">渠道 {rows.length}</Badge>
-          <Badge variant="outline" className={issueCount > 0 ? "border-warning/30 text-warning" : "border-success/30 text-success"}>
-            {!billing ? "尚未取得数据" : issueCount > 0 ? `需关注 ${issueCount}` : "运行正常"}
-          </Badge>
-        </div>
-      </div>
-
+    <div className="space-y-3">
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-3 xl:grid-cols-5">
         {metrics.map((metric) => (
           <Card key={metric.label} className="rounded-[var(--ui-panel-radius)] border-border/70 shadow-none">

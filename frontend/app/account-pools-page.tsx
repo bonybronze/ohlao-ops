@@ -15,7 +15,6 @@ import { useTriggerRefresh } from "@/lib/refresh-context"
 import { cn } from "@/lib/utils"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import { InstanceDataNotice } from "@/components/monitor/instance-data-notice"
-import { MonitorWorkspaceTabs } from "@/components/monitor/monitor-workspace-tabs"
 import type { OHLaoSchedulerAccount, OHLaoSchedulerGroup, OHLaoSourceState, OwnedPoolAccountLedgerItem, OwnedSite } from "@/lib/api-types"
 
 import { isAccountPoolSite } from "@/features/pools/shared"
@@ -51,7 +50,6 @@ export default function AccountPoolsPage() {
   if (!isMainInstance) {
     return (
       <div className="space-y-3">
-        <MonitorWorkspaceTabs />
         <InstanceDataNotice
           title="当前副站尚未接入账号池状态接口"
           detail={`当前选择的实例（${selectedInstanceID}）不会回退展示 Sub2API 主站的账号和号池数据。接入副站采集器后，这里会显示副站自己的状态。`}
@@ -105,7 +103,6 @@ export default function AccountPoolsPage() {
 
   return (
     <div className="space-y-3">
-      <MonitorWorkspaceTabs />
       <div className="flex justify-end">
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" className="gap-1.5" onClick={syncAll}>

@@ -15,7 +15,6 @@ import { useTriggerRefresh } from "@/lib/refresh-context"
 import { cn } from "@/lib/utils"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import { InstanceDataNotice } from "@/components/monitor/instance-data-notice"
-import { MonitorWorkspaceTabs } from "@/components/monitor/monitor-workspace-tabs"
 import type { OHLaoSchedulerAccount, OHLaoSchedulerGroup, OHLaoSourceState, OwnedPoolAccountLedgerItem, OwnedSite } from "@/lib/api-types"
 
 import { accountChannelLabel, accountCooldownText, accountGroupNames, accountGroupStatusLabel, accountOverallTone, accountPerformanceText, accountPoolTypeLabel, accountRecentErrorText, accountStatusLabel, clampPercent, formatCompactNumber, formatMs, formatPercent, formatRateMultiplier, hasMonitorStatusSample, healthBarsForRow, healthCardClass, healthIconClass, isAccountPoolSite, isMonitorStatusRowActive, isMonitorStatusRowEnabled, ledgerToneClass, ownedSiteStatusRow, toneBadgeClass, toneDotClass, toneTextClass, type AccountGroupStatus, type MonitorStatusRow, type StatusFilter, type StatusTone } from "@/features/pools/shared"

@@ -387,7 +387,7 @@ export function useOHLaoGroupStatuses(windowKey: "1h" | "6h" | "24h" = "6h", ena
   const params = new URLSearchParams()
   params.set("window", windowKey)
   return useApi<OHLaoGroupStatusItem[]>(
-    enabled ? `/ohlao/group-status?${params.toString()}` : null,
+    enabled ? `/ohlao/admin/group-status?${params.toString()}` : null,
     { staleTimeMs: 15_000 },
   )
 }

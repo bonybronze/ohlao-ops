@@ -44,7 +44,7 @@ export function SettingsNotificationsTab({
   onDeleteNotification,
 }: SettingsNotificationsTabProps) {
   return (
-        <TabsContent value="notifications" className="space-y-4">
+        <div className="space-y-4">
           <Tabs value={notificationScope} onValueChange={changeNotificationScope} className="space-y-4">
             <TabsList className="ops-surface h-auto w-fit justify-start overflow-x-auto rounded-lg border p-1 shadow-none">
               <TabsTrigger value="routes" className="px-4 py-2">
@@ -140,6 +140,6 @@ export function SettingsNotificationsTab({
               </SectionCard>
             </TabsContent>
           </Tabs>
-        </TabsContent>
+        </div>
   )
 }

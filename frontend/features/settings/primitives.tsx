@@ -1,7 +1,7 @@
 "use client"
 
 import type { ReactNode } from "react"
-import type { LucideIcon } from "lucide-react"
+import { Bell, KeyRound, type LucideIcon } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
@@ -71,25 +71,59 @@ export function SystemSettingsScopeTabs({
   value,
   onChange,
   dirtyScopes,
+  activeSection = "system",
+  onSelectSection,
+  notificationHint,
+  captchaHint,
 }: {
   value: SystemSettingScope;
   onChange: (value: SystemSettingScope) => void;
   dirtyScopes?: Partial<Record<SystemSettingScope, boolean>>;
+  activeSection?: "system" | "notifications" | "captcha";
+  onSelectSection?: (tab: "system" | "notifications" | "captcha", scope?: SystemSettingScope) => void;
+  notificationHint?: string;
+  captchaHint?: string;
 }) {
+  const extraItems: Array<{
+    tab: "notifications" | "captcha";
+    label: string;
+    hint: string;
+    icon: LucideIcon;
+  }> = [
+    {
+      tab: "notifications",
+      label: "通知渠道",
+      hint: notificationHint || "订阅与出口",
+      icon: Bell,
+    },
+    {
+      tab: "captcha",
+      label: "验证码服务",
+      hint: captchaHint || "余额与自动过码",
+      icon: KeyRound,
+    },
+  ];
+
   return (
     <nav
       aria-label="系统设置分类"
       className="ops-surface flex flex-row gap-1 overflow-x-auto rounded-[var(--ui-panel-radius)] border p-1.5 lg:flex-col lg:overflow-visible"
     >
+      <p className="hidden px-2 pb-1 pt-0.5 text-[10px] font-medium text-muted-foreground lg:block">
+        系统配置
+      </p>
       {SYSTEM_SETTING_SCOPES.map((item) => {
         const Icon = item.icon as LucideIcon;
-        const active = value === item.value;
+        const active = activeSection === "system" && value === item.value;
         const dirty = Boolean(dirtyScopes?.[item.value]);
         return (
           <button
             key={item.value}
             type="button"
-            onClick={() => onChange(item.value)}
+            onClick={() => {
+              onChange(item.value);
+              onSelectSection?.("system", item.value);
+            }}
             className={cn(
               "group flex shrink-0 items-center gap-2.5 rounded-[var(--ui-radius)] border px-2.5 py-2 text-left transition-colors lg:w-full",
               active
@@ -114,6 +148,44 @@ export function SystemSettingsScopeTabs({
             {dirty ? (
               <span className="size-1.5 shrink-0 rounded-full bg-warning" title="本节有未保存修改" />
             ) : null}
+          </button>
+        );
+      })}
+
+      <div className="mx-1 my-1 hidden border-t border-border/60 lg:block" />
+      <p className="hidden px-2 pb-1 pt-0.5 text-[10px] font-medium text-muted-foreground lg:block">
+        通知与验证
+      </p>
+
+      {extraItems.map((item) => {
+        const Icon = item.icon;
+        const active = activeSection === item.tab;
+        return (
+          <button
+            key={item.tab}
+            type="button"
+            onClick={() => onSelectSection?.(item.tab)}
+            className={cn(
+              "group flex shrink-0 items-center gap-2.5 rounded-[var(--ui-radius)] border px-2.5 py-2 text-left transition-colors lg:w-full",
+              active
+                ? "border-brand/35 bg-brand/10 text-foreground"
+                : "border-transparent bg-transparent text-muted-foreground hover:border-border/70 hover:bg-muted/40 hover:text-foreground",
+            )}
+          >
+            <span
+              className={cn(
+                "flex size-7 shrink-0 items-center justify-center rounded-md transition-colors",
+                active
+                  ? "bg-brand text-brand-foreground"
+                  : "bg-muted/80 text-muted-foreground group-hover:text-foreground",
+              )}
+            >
+              <Icon className="size-3.5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-xs font-semibold">{item.label}</span>
+              <span className="hidden truncate text-[11px] text-muted-foreground lg:block">{item.hint}</span>
+            </span>
           </button>
         );
       })}
@@ -234,19 +306,32 @@ export function MiniMetric({
   value,
   hint,
   danger = false,
+  tone,
 }: {
   title: string;
   value: string;
   hint?: string;
   danger?: boolean;
+  tone?: "default" | "success" | "warning" | "danger" | "brand";
 }) {
+  const resolvedTone = tone ?? (danger ? "danger" : "default");
+  const valueClass =
+    resolvedTone === "danger"
+      ? "text-destructive"
+      : resolvedTone === "success"
+        ? "text-emerald-700 dark:text-emerald-400"
+        : resolvedTone === "warning"
+          ? "text-amber-700 dark:text-amber-400"
+          : resolvedTone === "brand"
+            ? "text-brand"
+            : "text-foreground";
   return (
     <div className="rounded-[var(--ui-radius)] border border-border/75 bg-background/60 px-3.5 py-2.5">
       <p className="text-[11px] text-muted-foreground">{title}</p>
       <p
         className={cn(
-          "mt-1 text-sm font-semibold",
-          danger ? "text-destructive" : "text-foreground",
+          "mt-1 font-mono text-sm font-semibold tabular-nums",
+          valueClass,
         )}
       >
         {value}

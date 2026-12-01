@@ -281,6 +281,21 @@ export function formatCaptchaBalance(item: CaptchaConfig) {
   return money(item.last_balance, { precise: true });
 }
 
+export function formatCaptchaBalanceSummary(items: CaptchaConfig[]) {
+  const candidates = items.some((item) => item.enabled && item.last_balance != null)
+    ? items.filter((item) => item.enabled && item.last_balance != null)
+    : items.filter((item) => item.last_balance != null);
+  if (candidates.length === 0) return "未获取";
+  const totals = new Map<string, number>();
+  for (const item of candidates) {
+    const unit = item.balance_unit === "points" ? "points" : "usd";
+    totals.set(unit, (totals.get(unit) ?? 0) + (item.last_balance ?? 0));
+  }
+  return Array.from(totals.entries())
+    .map(([unit, value]) => (unit === "points" ? `${decimal(value, 0)} 点` : money(value, { precise: true })))
+    .join(" / ");
+}
+
 export function formatBytes(value: number) {
   if (!Number.isFinite(value) || value <= 0) return "0 B";
   const units = ["B", "KB", "MB", "GB"];

@@ -126,3 +126,44 @@ func TestParseOHLaoGroupStatusWindowAndBucketStatus(t *testing.T) {
 		t.Fatalf("unavailable status = %q", got)
 	}
 }
+
+func TestAdminGroupStatusRequiresAuth(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	cfgPath := filepath.Join(t.TempDir(), "config.yaml")
+	cfg := &config.Config{Auth: config.AuthConfig{Enabled: true, Username: "admin", Password: "secret", SessionTTLHours: 1}}
+	if err := config.Save(cfgPath, cfg); err != nil {
+		t.Fatal(err)
+	}
+	authSvc, err := auth.New("admin", "secret", "unit-secret", time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mgr := runtimeconfig.New(cfgPath, "unit-secret", nil, nil, nil, nil, authSvc, nil, config.ProxyConfig{}, config.UpstreamConfig{}, nil)
+	d := &Deps{Runtime: mgr}
+
+	r := gin.New()
+	r.Use(mgr.AuthMiddleware())
+	r.GET("/api/ohlao/admin/group-status", func(c *gin.Context) { ohlaoAdminGroupStatuses(c, d) })
+
+	anonReq := httptest.NewRequest(http.MethodGet, "/api/ohlao/admin/group-status?window=6h", nil)
+	anonReq.RemoteAddr = "127.0.0.1:4321"
+	anonRec := httptest.NewRecorder()
+	r.ServeHTTP(anonRec, anonReq)
+	if anonRec.Code != http.StatusUnauthorized {
+		t.Fatalf("anonymous /api/ohlao/admin/group-status status = %d, want 401", anonRec.Code)
+	}
+
+	adminTok, _, err := authSvc.Login("admin", "secret")
+	if err != nil {
+		t.Fatal(err)
+	}
+	adminReq := httptest.NewRequest(http.MethodGet, "/api/ohlao/admin/group-status?window=6h", nil)
+	adminReq.RemoteAddr = "192.0.2.10:12345"
+	adminReq.Header.Set("Authorization", "Bearer "+adminTok)
+	adminRec := httptest.NewRecorder()
+	r.ServeHTTP(adminRec, adminReq)
+	if adminRec.Code == http.StatusUnauthorized || adminRec.Code == http.StatusForbidden {
+		t.Fatalf("authenticated /api/ohlao/admin/group-status rejected with %d", adminRec.Code)
+	}
+}

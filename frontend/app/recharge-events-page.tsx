@@ -1,7 +1,6 @@
 "use client"
 
 import { useNavigate } from "react-router-dom"
-import { LedgerSectionTabs } from "@/components/ledger/ledger-section-tabs"
 import { RechargeLedgerView } from "@/app/recharge-ledger-view"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import { useSystemCapabilities } from "@/lib/queries"
@@ -16,7 +15,6 @@ export default function RechargeEventsPage() {
   if (!isMainInstance) {
     return (
       <div className="flex flex-1 flex-col gap-3">
-        <LedgerSectionTabs value="recharge-events" />
         <InstanceDataNotice
           title="当前副站尚未接入独立充值明细"
           detail={`当前选择的实例（${selectedInstanceID}）不会回退展示主站充值变化明细。接入副站账本后，这里会显示副站自己的明细流水。`}
@@ -29,7 +27,6 @@ export default function RechargeEventsPage() {
   }
   return (
     <div className="flex flex-1 flex-col gap-3">
-      <LedgerSectionTabs value="recharge-events" />
       <RechargeLedgerView view="events" onOpenSummary={() => navigate("/ledger/recharges")} />
     </div>
   )

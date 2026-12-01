@@ -28,7 +28,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { CaptchaFormDialog } from "@/components/monitor/captcha-form-dialog";
 import { NotificationFormDialog } from "@/components/monitor/notification-form-dialog";
@@ -66,6 +65,7 @@ import {
   DEFAULT_PRIORITY_PRESETS,
   EmptyLine,
   formatBytes,
+  formatCaptchaBalanceSummary,
   NOTIFICATION_EVENT_GROUPS,
   num,
   previewBackupObjectPath,
@@ -564,69 +564,51 @@ export default function SettingsPage() {
 
   return (
     <section className="space-y-4">
-      <Tabs value={activeTab} onValueChange={changeSettingsTab} className="space-y-4">
-        <div
-          className="ops-surface flex flex-col gap-2.5 rounded-[var(--ui-panel-radius)] border px-3 py-2 lg:flex-row lg:items-center lg:justify-between"
-          title="系统配置保存后需点击应用生效；通知渠道与验证码服务保存即生效。"
-        >
-          <TabsList className="h-auto w-fit justify-start overflow-x-auto rounded-md border border-border/70 bg-background/70 p-0.5 shadow-none">
-            <TabsTrigger value="system" className="px-3.5 py-1.5 text-xs sm:text-sm">
-              系统设置
-            </TabsTrigger>
-            <TabsTrigger value="notifications" className="px-3.5 py-1.5 text-xs sm:text-sm">
-              通知渠道
-            </TabsTrigger>
-            <TabsTrigger value="captcha" className="px-3.5 py-1.5 text-xs sm:text-sm">
-              验证码服务
-            </TabsTrigger>
-          </TabsList>
-
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-            <Badge
-              variant="outline"
-              className="border-border/75 bg-background/60 font-normal text-muted-foreground"
-              title={form.scheduler.adaptive.enabled ? `每轮 ${form.scheduler.adaptive.cron}` : "不会自动调整优先级"}
-            >
-              调度：<span className="ml-1 font-mono font-semibold text-foreground">{form.scheduler.adaptive.enabled ? form.scheduler.adaptive.mode : "已关闭"}</span>
-            </Badge>
-            <Badge
-              variant="outline"
-              className={cn(
-                "bg-background/60 font-normal",
-                recentFailed > 0 ? "border-danger/35 text-danger" : "border-border/75 text-muted-foreground",
-              )}
-              title={`已订阅 ${routedEventCount}/${NOTIFICATION_EVENT_GROUPS.length} 类事件`}
-            >
-              通知：{enabledNotificationCount} 启用 · {recentFailed} 失败
-            </Badge>
-            <Badge
-              variant="outline"
-              className={cn(
-                "bg-background/60 font-normal",
-                isDirty || configSavedPendingApply
-                  ? "border-warning/40 text-warning"
-                  : "border-success/35 text-success",
-              )}
-            >
-              {isDirty ? "存在未保存修改" : configSavedPendingApply ? "已保存待应用" : "配置已同步"}
-            </Badge>
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+        <aside className="w-full shrink-0 space-y-2 lg:sticky lg:top-3 lg:w-52">
+          <SystemSettingsScopeTabs
+            value={systemScope}
+            onChange={setSystemScope}
+            dirtyScopes={dirtyScopes}
+            activeSection={activeTab}
+            onSelectSection={(nextTab, scope) => {
+              if (scope) setSystemScope(scope);
+              changeSettingsTab(nextTab);
+            }}
+            notificationHint={`${enabledNotificationCount} 启用 · ${recentFailed} 失败`}
+            captchaHint={
+              (captchas.data?.length ?? 0) > 0
+                ? `${captchas.data?.length ?? 0} 个 · ${formatCaptchaBalanceSummary(captchas.data ?? [])}`
+                : "暂未配置"
+            }
+          />
+          <div className="hidden space-y-1.5 rounded-[var(--ui-panel-radius)] border border-border/60 bg-background/60 p-2.5 text-[11px] lg:block">
+            <div className="flex items-center justify-between gap-2 text-muted-foreground">
+              <span>动态调度</span>
+              <span className="font-mono font-semibold text-foreground">
+                {form.scheduler.adaptive.enabled ? form.scheduler.adaptive.mode : "已关闭"}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2 text-muted-foreground">
+              <span>配置状态</span>
+              <span
+                className={cn(
+                  "font-medium",
+                  isDirty || configSavedPendingApply ? "text-warning" : "text-success",
+                )}
+              >
+                {isDirty ? "存在未保存" : configSavedPendingApply ? "待应用" : "已同步"}
+              </span>
+            </div>
+            <p className="border-t border-border/50 pt-1.5 leading-4 text-muted-foreground/85">
+              系统配置需保存并应用；通知与验证码即时生效。
+            </p>
           </div>
-        </div>
+        </aside>
 
-        <TabsContent value="system">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
-            <aside className="w-full shrink-0 space-y-2 lg:sticky lg:top-3 lg:w-56">
-              <SystemSettingsScopeTabs
-                value={systemScope}
-                onChange={setSystemScope}
-                dirtyScopes={dirtyScopes}
-              />
-              <p className="hidden px-2 text-[11px] leading-5 text-muted-foreground lg:block">
-                系统配置保存写入文件，应用后运行时策略立即更新；通知与验证码保存即生效。
-              </p>
-            </aside>
-
-            <div className="min-w-0 flex-1 space-y-4">
+        <div className="min-w-0 flex-1 space-y-4">
+          {activeTab === "system" ? (
+            <>
               <SectionCard
                 icon={<MonitorCog className="size-4 text-violet-600" />}
                 title="应用信息"
@@ -1281,11 +1263,8 @@ export default function SettingsPage() {
               </Button>
             </div>
           </div>
-          </div>
-          </div>
-        </TabsContent>
-
-
+          </>
+          ) : activeTab === "notifications" ? (
         <SettingsNotificationsTab
           notificationScope={notificationScope}
           changeNotificationScope={changeNotificationScope}
@@ -1314,7 +1293,7 @@ export default function SettingsPage() {
           }}
           onDeleteNotification={handleDeleteNotification}
         />
-
+          ) : (
         <SettingsCaptchaTab
           items={captchas.data ?? []}
           loading={captchas.loading}
@@ -1330,8 +1309,9 @@ export default function SettingsPage() {
           onRefreshBalance={handleRefreshCaptchaBalance}
           onDelete={handleDeleteCaptcha}
         />
-
-      </Tabs>
+          )}
+        </div>
+      </div>
 
       <NotificationFormDialog
         open={notificationOpen}

@@ -87,7 +87,14 @@ func ohlaoGroupStatuses(c *gin.Context, d *Deps) {
 		fail(c, http.StatusForbidden, errors.New("forbidden"))
 		return
 	}
+	serveOHLaoGroupStatuses(c, d)
+}
 
+func ohlaoAdminGroupStatuses(c *gin.Context, d *Deps) {
+	serveOHLaoGroupStatuses(c, d)
+}
+
+func serveOHLaoGroupStatuses(c *gin.Context, d *Deps) {
 	windowSpec, hasWindow := parseOHLaoGroupStatusWindow(c.Query("window"))
 	if d != nil {
 		d.groupStatusMu.Lock()
