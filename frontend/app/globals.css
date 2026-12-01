@@ -67,6 +67,107 @@
   --chart-5: oklch(0.645 0.246 16.439);
 }
 
+/* ---------- 冰川青蓝（Liquid Glass 默认配色，浅色 & 深色） ---------- */
+.ui-theme[data-ui-palette='glacier'] {
+  --ui-canvas: #eef4fb;
+  --ui-surface: #ffffff;
+  --ui-raised: #f8fbff;
+  --ui-soft: #e6eff9;
+  --ui-text: #0f172a;
+  --ui-muted: #52627a;
+  --ui-border: #d4e0ee;
+  --ui-input-border: #9fb4cc;
+  --ui-accent: #0e63e5;
+  --ui-on-accent: #ffffff;
+  --ui-accent-soft: #e4efff;
+  --ui-frame: rgba(15, 23, 42, 0.09);
+  --chart-1: #0e63e5;
+  --chart-2: #0ea5e9;
+  --chart-3: #10b981;
+  --chart-4: #6366f1;
+  --chart-5: #f59e0b;
+}
+
+.ui-theme[data-ui-palette='glacier'][data-ui-mode='dark'] {
+  --ui-canvas: #070d19;
+  --ui-surface: #0e1729;
+  --ui-raised: #142038;
+  --ui-soft: #16233d;
+  --ui-text: #eaf1fc;
+  --ui-muted: #93a6c4;
+  --ui-border: #1e2f4f;
+  --ui-input-border: #334c78;
+  --ui-accent: #5cb2ff;
+  --ui-on-accent: #071326;
+  --ui-accent-soft: rgba(92, 178, 255, 0.16);
+  --ui-frame: rgba(148, 197, 255, 0.16);
+  --chart-1: #5cb2ff;
+  --chart-2: #38bdf8;
+  --chart-3: #34d399;
+  --chart-4: #818cf8;
+  --chart-5: #fbbf24;
+}
+
+/* ---------- 黑金流光（24K 香槟金 × 曜石黑，浅/深双模全量补齐） ---------- */
+.ui-theme[data-ui-palette='black-gold'] {
+  --ui-canvas: #f7f3ea;
+  --ui-surface: #fffdf8;
+  --ui-raised: #ffffff;
+  --ui-soft: #efe8d8;
+  --ui-text: #1c1811;
+  --ui-muted: #6c614c;
+  --ui-border: #e1d7c0;
+  --ui-input-border: #b8a477;
+  --ui-accent: #9a7014;
+  --ui-on-accent: #ffffff;
+  --ui-accent-soft: #f5ebd2;
+  --ui-frame: rgba(154, 112, 20, 0.18);
+  --chart-1: #b58922;
+  --chart-2: #d4af37;
+  --chart-3: #2a7f62;
+  --chart-4: #c27828;
+  --chart-5: #6c6352;
+}
+
+.ui-theme[data-ui-palette='black-gold'][data-ui-mode='dark'] {
+  --ui-canvas: #080706;
+  --ui-surface: #12100d;
+  --ui-raised: #191612;
+  --ui-soft: #1e1a14;
+  --ui-text: #f7f0df;
+  --ui-muted: #aba087;
+  --ui-border: rgba(226, 190, 104, 0.22);
+  --ui-input-border: rgba(226, 190, 104, 0.36);
+  --ui-accent: #e2be68;
+  --ui-on-accent: #171206;
+  --ui-accent-soft: rgba(226, 190, 104, 0.15);
+  --ui-frame: rgba(226, 190, 104, 0.24);
+  --ui-success: #45c486;
+  --ui-success-soft: rgba(69, 196, 134, 0.15);
+  --ui-warning: #f0b849;
+  --ui-warning-soft: rgba(240, 184, 73, 0.16);
+  --ui-danger: #f06a6a;
+  --ui-danger-soft: rgba(240, 106, 106, 0.16);
+  --chart-1: #e2be68;
+  --chart-2: #f4d98c;
+  --chart-3: #45c486;
+  --chart-4: #d98236;
+  --chart-5: #8e8268;
+}
+
+/* ---------- Liquid Glass 液态玻璃设计语言（默认启用） ---------- */
+.ui-theme[data-ui-design='liquid-glass'] {
+  --ui-radius: 10px;
+  --ui-panel-radius: 16px;
+  --ui-shadow: 0 2px 10px rgba(15, 23, 42, 0.045), 0 12px 32px rgba(15, 23, 42, 0.035);
+  --ui-overlay-shadow: 0 24px 64px rgba(10, 15, 28, 0.22);
+}
+
+.ui-theme[data-ui-design='liquid-glass'][data-ui-mode='dark'] {
+  --ui-shadow: 0 4px 18px rgba(0, 0, 0, 0.36), 0 18px 44px rgba(0, 0, 0, 0.28);
+  --ui-overlay-shadow: 0 28px 76px rgba(0, 0, 0, 0.58);
+}
+
 /* Keep existing rem-based page geometry while consuming the library's type family. */
 html.ui-theme {
   font-size: 16px;
@@ -203,9 +304,43 @@ html.ui-theme {
 
   .dark .ops-workspace-scroll {
     background-image:
-      radial-gradient(60rem 26rem at 8% -6%, color-mix(in srgb, var(--brand) 6%, transparent), transparent 64%),
-      radial-gradient(50rem 24rem at 92% 2%, color-mix(in srgb, var(--success) 4%, transparent), transparent 60%),
-      radial-gradient(46rem 22rem at 52% 100%, color-mix(in srgb, var(--warning) 2.5%, transparent), transparent 68%);
+      radial-gradient(64rem 28rem at 8% -6%, color-mix(in srgb, var(--brand) 12%, transparent), transparent 64%),
+      radial-gradient(52rem 26rem at 92% 2%, color-mix(in srgb, var(--success) 7%, transparent), transparent 60%),
+      radial-gradient(48rem 24rem at 52% 100%, color-mix(in srgb, var(--brand) 6%, transparent), transparent 68%);
+  }
+
+  /* Liquid Glass 极光漫反射与黑金琉璃流光背景 */
+  [data-ui-design='liquid-glass'] .ops-workspace-scroll {
+    background-image:
+      radial-gradient(72rem 34rem at 6% -8%, color-mix(in srgb, var(--brand) 14%, transparent), transparent 62%),
+      radial-gradient(56rem 30rem at 94% 4%, color-mix(in srgb, #38bdf8 11%, transparent), transparent 58%),
+      radial-gradient(50rem 26rem at 50% 102%, color-mix(in srgb, var(--success) 6%, transparent), transparent 68%);
+  }
+
+  [data-ui-design='liquid-glass'][data-ui-mode='dark'] .ops-workspace-scroll {
+    background-image:
+      radial-gradient(72rem 34rem at 6% -8%, color-mix(in srgb, var(--brand) 20%, transparent), transparent 62%),
+      radial-gradient(56rem 30rem at 94% 4%, color-mix(in srgb, #38bdf8 12%, transparent), transparent 58%),
+      radial-gradient(50rem 26rem at 50% 102%, color-mix(in srgb, var(--brand) 8%, transparent), transparent 68%);
+  }
+
+  [data-ui-design='liquid-glass'][data-ui-palette='black-gold'][data-ui-mode='dark'] .ops-workspace-scroll {
+    background-image:
+      radial-gradient(68rem 32rem at 10% -6%, rgba(226, 190, 104, 0.16), transparent 60%),
+      radial-gradient(54rem 28rem at 92% 6%, rgba(197, 145, 42, 0.11), transparent 58%),
+      radial-gradient(46rem 24rem at 50% 102%, rgba(226, 190, 104, 0.06), transparent 66%);
+  }
+
+  [data-ui-palette='black-gold'][data-ui-mode='dark'] .ops-navigation-link[data-active='true'] {
+    border-color: rgba(226, 190, 104, 0.34);
+    background: linear-gradient(90deg, rgba(226, 190, 104, 0.16), rgba(226, 190, 104, 0.05));
+    color: #f8efd9;
+    box-shadow: inset 0 1px 0 rgba(255, 232, 168, 0.16);
+  }
+
+  [data-ui-palette='black-gold'][data-ui-mode='dark'] .ops-navigation-link[data-active='true']::after {
+    background: #e2be68;
+    box-shadow: 0 0 8px rgba(226, 190, 104, 0.65);
   }
 
   .ops-kpi-hero {
@@ -347,9 +482,101 @@ html.ui-theme {
     animation: ops-tab-in var(--ops-motion-medium) var(--ops-ease-emphasized) both;
   }
 
+  /* 全主题精工质感统一升级：等宽对齐数字、焦点光环、玻璃棱线与卡片表面层次 */
+  [data-slot="table"],
+  [data-slot="badge"],
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  [data-slot="card"],
+  [data-slot="dialog-content"],
+  [data-slot="dropdown-menu-content"],
+  [data-slot="popover-content"] {
+    box-shadow: var(--ui-shadow);
+  }
+
+  [data-slot="dialog-content"],
+  [data-slot="dropdown-menu-content"],
+  [data-slot="popover-content"] {
+    box-shadow: var(--ui-overlay-shadow);
+  }
+
+  [data-ui-design='liquid-glass'] [data-slot="card"],
+  [data-ui-design='liquid-glass'] .ops-dual-track-card {
+    background: color-mix(in srgb, var(--card) 74%, transparent);
+    border-color: color-mix(in srgb, var(--ui-frame, var(--border)) 82%, rgba(255, 255, 255, 0.48));
+    backdrop-filter: blur(20px) saturate(165%);
+    -webkit-backdrop-filter: blur(20px) saturate(165%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.72),
+      0 2px 10px rgba(15, 23, 42, 0.045),
+      0 12px 32px rgba(15, 23, 42, 0.04);
+  }
+
+  [data-ui-design='liquid-glass'][data-ui-mode='dark'] [data-slot="card"],
+  [data-ui-design='liquid-glass'][data-ui-mode='dark'] .ops-dual-track-card {
+    background: color-mix(in srgb, var(--card) 76%, transparent);
+    border-color: color-mix(in srgb, var(--ui-frame, var(--border)) 92%, rgba(255, 255, 255, 0.14));
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.11),
+      0 4px 18px rgba(0, 0, 0, 0.34);
+  }
+
+  [data-ui-design='liquid-glass'] [data-slot="dialog-content"],
+  [data-ui-design='liquid-glass'] [data-slot="dropdown-menu-content"],
+  [data-ui-design='liquid-glass'] [data-slot="popover-content"] {
+    background: color-mix(in srgb, var(--popover) 84%, transparent);
+    backdrop-filter: blur(24px) saturate(175%);
+    -webkit-backdrop-filter: blur(24px) saturate(175%);
+    border-color: color-mix(in srgb, var(--ui-frame, var(--border)) 88%, rgba(255, 255, 255, 0.55));
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.68),
+      var(--ui-overlay-shadow);
+  }
+
+  [data-ui-design='liquid-glass'][data-ui-mode='dark'] [data-slot="dialog-content"],
+  [data-ui-design='liquid-glass'][data-ui-mode='dark'] [data-slot="dropdown-menu-content"],
+  [data-ui-design='liquid-glass'][data-ui-mode='dark'] [data-slot="popover-content"] {
+    background: color-mix(in srgb, var(--popover) 88%, transparent);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.12),
+      var(--ui-overlay-shadow);
+  }
+
+  /* 黑金 × 液态玻璃 深度融合棱线高光 */
+  [data-ui-design='liquid-glass'][data-ui-palette='black-gold'][data-ui-mode='dark'] [data-slot="card"],
+  [data-ui-design='liquid-glass'][data-ui-palette='black-gold'][data-ui-mode='dark'] .ops-surface,
+  [data-ui-design='liquid-glass'][data-ui-palette='black-gold'][data-ui-mode='dark'] .ops-panel,
+  [data-ui-design='liquid-glass'][data-ui-palette='black-gold'][data-ui-mode='dark'] .ops-kpi-hero,
+  [data-ui-design='liquid-glass'][data-ui-palette='black-gold'][data-ui-mode='dark'] [data-slot="dialog-content"] {
+    border-color: rgba(226, 190, 104, 0.24);
+    box-shadow:
+      inset 0 1px 0 rgba(244, 217, 140, 0.22),
+      0 8px 28px rgba(0, 0, 0, 0.45);
+  }
+
+  /* 非液态玻璃主题同样强化材质辨识度 */
+  [data-ui-design='geist'] [data-slot="card"],
+  [data-ui-design='industrial'] [data-slot="card"] {
+    box-shadow: 0 1px 0 color-mix(in srgb, var(--border) 70%, transparent);
+  }
+
+  [data-ui-design='astryx'] [data-slot="card"],
+  [data-ui-design='soft'] [data-slot="card"] {
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, #ffffff 42%, transparent),
+      var(--ui-shadow);
+  }
+
+  :where(button, a, input, select, textarea, [role="button"]):focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--ring) 72%, transparent);
+    outline-offset: 2px;
+  }
+
   [data-slot="card"].ops-card-motion {
     transition-duration: var(--ops-motion-medium);
-    transition-property: border-color;
+    transition-property: border-color, box-shadow, transform;
     transition-timing-function: var(--ops-ease-standard);
   }
 

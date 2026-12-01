@@ -296,6 +296,15 @@ type ohlaoSchedulerAccount struct {
 	LatestErrorType         string                    `json:"latest_error_type,omitempty"`
 	LatestErrorMessage      string                    `json:"latest_error_message,omitempty"`
 	LatestErrorAt           *time.Time                `json:"latest_error_at,omitempty"`
+	EWMAErrorRate           float64                   `json:"ewma_error_rate,omitempty"`
+	EWMATTFTMs              float64                   `json:"ewma_ttft_ms,omitempty"`
+	NativeCooldownUntil     *time.Time                `json:"native_cooldown_until,omitempty"`
+	NativeCooldownReason    string                    `json:"native_cooldown_reason,omitempty"`
+	GroupTTFTBaselineMs     int64                     `json:"group_ttft_baseline_ms,omitempty"`
+	QuotaRemainingPct       *float64                  `json:"quota_remaining_pct,omitempty"`
+	QuotaResetAt            *time.Time                `json:"quota_reset_at,omitempty"`
+	ChannelKey              string                    `json:"channel_key,omitempty"`
+	ChannelDegraded         bool                      `json:"channel_degraded,omitempty"`
 	UpdatedAt               time.Time                 `json:"updated_at"`
 }
 
@@ -307,22 +316,35 @@ type ohlaoSchedulerGroupRate struct {
 }
 
 type ohlaoSchedulerGroup struct {
-	ID                 int64   `json:"id"`
-	Name               string  `json:"name"`
-	Platform           string  `json:"platform"`
-	Status             string  `json:"status"`
-	RateMultiplier     float64 `json:"rate_multiplier"`
-	DefaultMappedModel string  `json:"default_mapped_model,omitempty"`
+	ID                     int64    `json:"id"`
+	Name                   string   `json:"name"`
+	Platform               string   `json:"platform"`
+	Status                 string   `json:"status"`
+	RateMultiplier         float64  `json:"rate_multiplier"`
+	DefaultMappedModel     string   `json:"default_mapped_model,omitempty"`
+	AvailableBalanceUSD    *float64 `json:"available_balance_usd,omitempty"`
+	BalanceChannelCount    int      `json:"balance_channel_count,omitempty"`
+	LowBalanceChannelCount int      `json:"low_balance_channel_count,omitempty"`
+	QuotaAccountCount      int      `json:"quota_account_count,omitempty"`
+	AvgQuotaRemainingPct   *float64 `json:"avg_quota_remaining_pct,omitempty"`
+	PriorityMin            *int64   `json:"priority_min,omitempty"`
+	PriorityMax            *int64   `json:"priority_max,omitempty"`
+	SchedulingMode         string   `json:"scheduling_mode,omitempty"`
 }
 
 type ohlaoGroupStatus struct {
-	GroupID           int64                     `json:"group_id"`
-	GroupName         string                    `json:"group_name"`
-	Platform          string                    `json:"platform,omitempty"`
-	RateMultiplier    float64                   `json:"rate_multiplier"`
-	TotalAccounts     int64                     `json:"total_accounts"`
-	AvailableAccounts int64                     `json:"available_accounts"`
-	Status            string                    `json:"status"`
+	GroupID                int64                     `json:"group_id"`
+	GroupName              string                    `json:"group_name"`
+	Platform               string                    `json:"platform,omitempty"`
+	RateMultiplier         float64                   `json:"rate_multiplier"`
+	TotalAccounts          int64                     `json:"total_accounts"`
+	AvailableAccounts      int64                     `json:"available_accounts"`
+	AvailableBalanceUSD    *float64                  `json:"available_balance_usd,omitempty"`
+	BalanceChannelCount    int                       `json:"balance_channel_count,omitempty"`
+	LowBalanceChannelCount int                       `json:"low_balance_channel_count,omitempty"`
+	QuotaAccountCount      int                       `json:"quota_account_count,omitempty"`
+	AvgQuotaRemainingPct   *float64                  `json:"avg_quota_remaining_pct,omitempty"`
+	Status                 string                    `json:"status"`
 	StatusSource      string                    `json:"status_source"`
 	StatusReason      string                    `json:"status_reason,omitempty"`
 	MonitorCheckedAt  *time.Time                `json:"monitor_checked_at,omitempty"`

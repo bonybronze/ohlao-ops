@@ -111,10 +111,13 @@ export function BalanceOverview() {
   const costMax = data.length > 0 ? niceCeil(Math.max(...costValues)) : 10
   const isLoading = trend.loading || costTrend.loading
   const periodCost = data.reduce((sum, point) => sum + (point.cost ?? 0), 0)
-  const averageCost = data.length > 0 ? periodCost / data.length : 0
+  const averageCost = data.length > 0 ? Math.round((periodCost / data.length) * 100) / 100 : 0
   const latestBalance = data.at(-1)?.balance ?? null
   const firstBalance = data[0]?.balance ?? null
-  const balanceDelta = latestBalance != null && firstBalance != null ? latestBalance - firstBalance : null
+  const balanceDelta =
+    latestBalance != null && firstBalance != null
+      ? Math.round((latestBalance - firstBalance) * 10000) / 10000
+      : null
   const xInterval = Math.max(0, Math.ceil(data.length / (isMobile ? 4 : 8)) - 1)
   const chartMargin = isMobile
     ? { top: 6, right: 4, left: -18, bottom: 0 }

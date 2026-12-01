@@ -2,88 +2,85 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Author: ohlao](https://img.shields.io/badge/Author-ohlao-111827.svg)
-[![Release: v0.3.0](https://img.shields.io/badge/Release-v0.3.0-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v0.3.0)
+[![Release: v1.0.0](https://img.shields.io/badge/Release-v1.0.0-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.0.0)
 ![QQ交流群: 260789529](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-260789529-12B7F5.svg)
 
-面向 **API 中转站长群体** 打造的开源运维、倍率守护、动态调度与经营核账工作台（MIT License）。
+面向 **API 中转站长群体** 打造的开源运维、倍率守护、动态调度与经营核账工作台（MIT License），现已发布 **`v1.0.0` 正式预览版**。
 
-无论你是刚搭建完第一个中转站、需要盯住十几个上游面板的余额和倍率变化，还是已经接入 Sub2API 运行上百个号池与渠道账户，**OHLao Ops** 都能让你在 3 分钟内拉起一套开箱即用的可视化控制台——覆盖 **Recharts 多维监控、对齐 Sub2API 的可选错误忽略、24 时段分组健康状态、保留人工开档位控制权的温和智能调度、倍率防倒挂保护与全链路现金流核账**。
+无论你只想先管理几个上游 API 站点的余额、倍率变动与买卡密充值入口，还是已经接入 **Sub2API / NewAPI** 运行上百个账号与多分组流量，**OHLao Ops** 都能让你在 3 分钟内拉起一套开箱即用的现代化控制台——覆盖 **工作台全局告警处理中心、默认「液态玻璃」与「曜石黑金」等 6 套材质主题、分组可用总额度去重汇总、保留人工开档位控制权的温和智能调度、API Key 免登录直连与 NewAPI 多会话防卡死修复、倍率防倒挂保护及全链路现金流核账**。
 
-> 支持通过环境变量 `APP_TITLE` 自定义站台品牌名（默认 `OHLao Ops`），支持与任意版本 **Sub2API / NewAPI** 及纯上游多站组合运行。
+> 支持通过环境变量 `APP_TITLE` 自定义站台品牌名（默认 `OHLao Ops`），支持与 **Sub2API / NewAPI** 深度联动，亦支持无主站纯上游独立运行。
 
-![OHLao Ops 运行总览 — 请求/错误/首字延迟趋势与多维监控图表](docs/images/runtime-overview.png)
+![OHLao Ops v1.0.0 默认液态玻璃 · 冰川工作台与告警处理中心](docs/images/theme-liquid-glass.png)
 
 ---
 
-## 核心能力与解决的站长痛点
+## v1.0.0 核心特性与痛点解决
 
-| 站长日常痛点 | OHLao Ops 解决方案 |
+| 站长日常痛点 | OHLao Ops v1.0.0 解决方案 |
 | --- | --- |
-| **监控告警被客户端 4xx、模型 404 刷屏，看不清真实上游健康度** | **对齐 Sub2API 的可选错误忽略过滤 + Recharts 图表**：默认忽略 `client_4xx`、`model_404`，按需开关 `recovered_200` 与 `rate_limit_429`（跨页持久化同步）；以请求/错误/P90 TTFT 组合趋势图、调用构成环形图、P50/P90 延迟分组柱图、请求/缓存分布双环图与 Top 8 错误指纹聚类直观呈现真实健康率。 |
-| **多分组跑满后偶发抖动，不确定是单个节点慢还是整组不可用** | **24 时段分组健康状态监控 (`/status`)**：按 `1h / 6h / 24h` 窗口渲染 24 根绿/橙/红时段健康柱条，支持错误过滤重算与下钻分组账号明细；管理端接口严格执行 JWT 鉴权。 |
-| **全自动强控调度容易误杀主力保供账号、触发雪崩熔断** | **保留站长手动开档位的温和智能调度 (`/scheduler`)**：由站长自主把控档位开关（`observe` 演练 / `priority` 调权 / `full` 调权+临停）；持续 `429` 仅平滑降级至退让优先级而严禁直接熔断，无上游码 `499`/EOF/超时归类软错误容错，支持 `balanced`（25–80）与 `performance`（20–50）连续梯度评分与一键回滚人工基线。 |
-| **上游突然改分组倍率，来不及调价直接倒挂亏本** | **倍率守护引擎 (`/rates`)**：实时扫描对比上游渠道与本站倍率，倒挂立即自动保护（暂停/豁免可调），并展示 5 类未知归因明细（`unmapped_key` / `missing_upstream_ratio` 等）。 |
-| **账面消耗毛利与实际资金回笼对不上，CDK/人工/赠金混在一起** | **经营分析与现金流三口径闭环 (`/analysis` & `/ledger`)**：集成多周期毛利与渠道累计排行，现金收支口径支持 `CDK 兑换` / `管理员手动` / `赠金` 三枚持久化开关实时重算净现金流，配套历史日结、外购成本抽屉、套餐账与充值汇总/明细。 |
-| **刚起步只想监控几个上游站，不想配重型数据库与 Sub2API** | **零门槛双轨部署**：不接 Sub2API 也能直接跑纯上游余额与倍率监控，提供 **PostgreSQL 18**（生产首选）与 **SQLite**（单文件 10 秒拉起）双数据库支持。 |
-| **界面标签层层套娃、打码平台余额欠费了才发现** | **统一单栏工作台与多主题系统**：收拢全局与设置内部横向冗余 Tab 至左侧统一单栏导航；验证码服务页置顶高亮「可用总余额」；顶栏支持 **Base / Geist / Astryx / Industrial** 四套设计语言及四套配色深浅色无缝切换。 |
+| **每天登录要切好几个页面找异常、余额低或被暂停的账号** | **工作台告警与急需处理中心 (`/`)**：将原首页升级为全局**工作台**，在核心 KPI 下方自动聚合渠道异常、余额耗尽/低阈值、调度异常冷却、分组高错误与倍率倒挂告警，点击任意告警卡片一键直达处理页。 |
+| **上游只发了 API Key (`sk-...`) 没有管理后台账密，或者 NewAPI 会话暴涨卡死** | **双平台 API Key 免登录接入 + NewAPI 会话防卡死**：Sub2API 与 NewAPI 均支持 **API Key (`sk-...`) 免登录查询与采集**，也可按需使用 Access Token 或账密+打码；通过 `SessionCheckTTL` 会话复用、瞬态错误禁止重登与单渠道 90s 超时边界，治本消除 NewAPI 多登录会话暴涨与并发卡死。 |
+| **渠道没钱了要翻收藏夹找上游发卡网买卡密** | **渠道「外部充值 / 买卡密」快捷外链**：渠道表单支持选填「外部充值地址」（严格校验 `http/https`），保存后在渠道卡片一键直达外部发卡站购买卡密，再回站内一键兑换。 |
+| **多个账号属于同一个上游渠道，分组里却看不出真实可用总额度** | **分组可用总额度严格去重汇总 + 温和智能调度 (`/scheduler`)**：按组内绑定的上游渠道严格去重累加余额并提示低余额渠道与 OAuth 配额余量；调度引擎保留站长手动开档位控制权，持续 `429` 仅平滑退让优先级而严禁直接熔断，支持连续梯度评分与一键回滚基线。 |
+| **监控告警被客户端 4xx、模型 404 刷屏，看不清真实上游健康度** | **对齐 Sub2API 的可选错误忽略过滤 + Recharts 多维图表 (`/runtime` & `/status`)**：默认忽略 `client_4xx` / `model_404`，按需持久化开关 `recovered_200` / `rate_limit_429`；配套 24 时段分组健康趋势柱条，管理端点严格 JWT 鉴权隔离。 |
+| **渠道配置表单弹窗太窄折行、默认皮肤缺乏质感与层级** | **液态玻璃默认 + 曜石黑金融合 + 全站宽弹窗重构**：默认启用 **液态玻璃 · 冰川（Liquid Glass · Glacier）**，完整融合 **曜石黑金（Black-Gold）** 等 6 套设计语言质感增强，顶栏支持一键切换主题组合；渠道表单重构为双栏宽弹窗并加宽全站编辑弹窗。 |
+| **账面消耗毛利与实际资金回笼对不上，或只做纯上游不想接重型组件** | **经营分析闭环 + 同/跨机自由部署**：支持 `CDK 兑换` / `管理员手动` / `赠金` 三口径开关实时重算净现金流；提供 **SQLite 轻量单文件**、**同 Sub2API 服务器共享 Docker 网络** 与 **跨服务器安全隧道** 三种零门槛落地方案。 |
 
 ---
 
-## 界面预览
+## 界面预览（100% 脱敏实机渲染）
 
-> 以下截图均基于真实构建界面与 100% 脱敏演示数据渲染。
+### 1. 工作台：默认「液态玻璃 · 冰川」主题 + 告警与急需处理中心 (`/`)
+通透磨砂与柔和折射描边默认开箱即用，整合全局资产 KPI、告警与急需处理跳转卡、7 天资金/消费双轴趋势、倍率变更追踪与上游公告：
 
-### 1. 运行总览：Recharts 多维趋势、调用健康构成与错误忽略开关
-支持自由勾选 `client_4xx` / `model_404` / `recovered_200` / `rate_limit_429` 实时重算窗口健康度，同屏联动请求与 P90 TTFT 柱线趋势、调用构成环图、P50/P90 延迟柱状图、请求类型/缓存命中双环图及分位运行态明细：
+![OHLao Ops 工作台（液态玻璃 · 冰川）](docs/images/theme-liquid-glass.png)
 
-![OHLao Ops 运行总览](docs/images/runtime-overview.png)
+### 2. 曜石黑金 · 液态玻璃融合暗色主题：Recharts 多维运行总览 (`/runtime`)
+支持在顶栏一键切换 **曜石黑金（Black-Gold · 暗色）**，深沉曜石底色叠加琥珀金光晕与半透明磨砂图表，清晰呈现请求/错误/P90 TTFT 趋势、调用健康构成、延迟分布与 Top 8 错误指纹聚类：
 
-### 2. 分组状态监控：24 时段绿/橙/红健康趋势条
-按平台与关注度排序展示全部业务分组的在线可用率、近时段请求/错与 P90 TTFT，点击任意卡片即可下钻组内账号列表：
+![OHLao Ops 运行总览（曜石黑金 · 液态玻璃融合）](docs/images/theme-black-gold.png)
 
-![OHLao Ops 24 时段分组状态监控](docs/images/group-status.png)
-
-### 3. 智能调度工作台：保留手动开档位 + 5 维状态微条概览
-保留站长对每组档位与调权基线的完全掌控，温和执行 429 平滑降权与软错误容错，支持一键恢复人工基线与按需 AI 顾问评估：
+### 3. 智能调度中心：分组可用总额度去重汇总 + 温和调度 (`/scheduler`)
+同屏展示每个分组的 **去重可用总额度与渠道数**（或 OAuth 配额余量百分比）、优先级跨度及 5 维状态概览，由站长自主掌控档位并一键恢复基线：
 
 ![OHLao Ops 动态智能调度](docs/images/scheduler.png)
 
-### 4. 经营分析与现金收支闭环：三口径实时开关 + 渠道收支对比
-打通消耗利润核算与现金流实收（在线支付 / CDK 兑换 / 管理员手动 / 赠金开关），同步追踪自建号池扣费与 Top 渠道收支毛利：
+### 4. 更多业务核心视图
+| 24 时段分组健康监控 (`/status`) | 经营分析与三口径净现金流 (`/analysis`) | 统一单栏系统设置与打码余额 (`/settings`) |
+| :---: | :---: | :---: |
+| ![分组状态监控](docs/images/group-status.png) | ![经营分析](docs/images/analysis.png) | ![系统设置](docs/images/settings.png) |
 
-![OHLao Ops 经营分析与现金收支](docs/images/analysis.png)
-
-### 5. 统一单栏系统设置与验证码余额高亮
-左侧单栏收拢基础配置、调度、策略、上游、代理、备份、通知渠道与打码服务，置顶展示各打码平台可用总余额与消耗明细：
-
-![OHLao Ops 统一单栏系统设置与验证码余额](docs/images/settings.png)
+> 设计系统说明：内置 **Liquid Glass（默认） / Base / Geist / Astryx / Industrial / Editorial** 六套设计语言与 **Glacier / Classic / Obsidian / Black-Gold** 四套配色，支持深浅色模式及舒适/紧凑密度切换。
 
 ---
 
 ## 工作区结构一览
 
-1. **总览 / 首页 (`/`)**：全站余额汇总、余额与成本曲线、近期倍率变更提醒、上游公告与新手 3 步引导。
+1. **工作台 (`/`)**：全局余额与今日收支差 KPI、**告警与急需处理中心**（一键点击跳转排查）、7 天余额/消费趋势曲线、倍率变更提醒、上游公告与快速上手向导。
 2. **实时监控（二级导航）**
    - **运行总览 (`/runtime`)**：Recharts 组合趋势图、运维健康双图、资源与缓存双环图、分组运行态及服务端负载。
    - **异常与热态 (`/runtime/alerts`)**：Top 8 错误指纹聚类卡（区分真实上游与已忽略噪声）、热态号池与最新错误日志明细。
    - **状态监控 (`/status`)**：各分组 24 时段健康柱条与可用账号率实时巡检。
    - **号池管理 (`/pools`)** & **代理池 (`/proxy-pools`)**：自建号池与出口代理健康度管理。
-3. **动态调度 (`/scheduler`)**：人工档位开关、策略参数与连续评分梯度、分段告警、基线回滚与 AI 顾问。
+3. **动态调度 (`/scheduler`)**：保留手动开档位、分组去重可用额度、连续梯度评分（`balanced` 25–80 / `performance` 20–50）、原生冷却协同避让、基线回滚与 AI 顾问。
 4. **渠道与倍率**
    - **倍率守护 (`/rates`)**：全局守护状态、上下游倍率倒挂检测表与 5 类未知归因排障。
-   - **渠道管理 (`/channels`)**：NewAPI / Sub2API 多上游接入、Turnstile 验证码绑定与代理配置。
+   - **渠道管理 (`/channels`)**：NewAPI / Sub2API 双平台接入（**API Key `sk-...` / Token / 账密+打码**）、选填 **外部买卡密入口**、余额阈值、代理与关联域名合并核算。
 5. **经营与财务（二级导航）**
    - **经营分析 (`/analysis`)** & **渠道毛利排行 (`/analysis/channels`)**：多周期收支利润结构、现金流三口径开关与渠道排行导出。
    - **财务核账 (`/ledger`)**：历史日结 (`/ledger`)、套餐账 (`/ledger/subscriptions`)、充值汇总 (`/ledger/recharges`) 与充值变动明细 (`/ledger/recharges/events`)。
-6. **全局设置 (`/settings`)**：统一单栏承载系统配置（7 项分类）、通知路由（Telegram / 飞书 / 钉钉 / 企业微信 / Webhook / Email）与验证码服务余额监控。
+6. **全局设置 (`/settings`)**：统一单栏承载系统配置（基础/调度/策略/上游/代理/备份/数据清理）、通知路由（Telegram / 飞书 / 钉钉 / 企业微信 / Webhook / Email）与验证码服务余额置顶监控。
 
 ---
 
-## 3 分钟快速开始
+## 3 分钟快速开始（三种部署场景全覆盖）
 
-### 模式 A：轻量单文件试跑（SQLite，无需额外数据库）
+> 默认服务监听端口为 **`8418`**（可通过 `.env` 中 `OPS_PORT` 调整）。完整变量说明见 [`.env.example`](.env.example)。
 
-适合个人测试、刚起步的小中转站或纯上游余额/倍率监控：
+### 场景 A：纯上游监控 / SQLite 轻量试跑（无需 Sub2API 与外部库）
+
+适合刚起步的中转站长，仅用于多上游余额监测、倍率变动告警、买卡密快捷入口与账密/API Key 采集：
 
 ```bash
 cp .env.example .env
@@ -91,30 +88,47 @@ cp .env.example .env
 docker compose -f docker-compose.sqlite.yml up -d
 ```
 
-启动后访问 `http://localhost:8080` 即可登录使用；数据保存在本地 Docker 卷中。
+启动后访问 `http://localhost:8418` 登录即可使用（后续随时可在「系统设置」中按需配置主站 DSN 解锁调度与经营核账）。
 
-### 模式 B：标准生产部署（PostgreSQL 18，推荐）
+### 场景 B：与 Sub2API 同服务器部署（生产推荐 · 内网零公网暴露）
 
-适合高频采集、全量历史流水核账与长期生产运行：
+Sub2API 与 OHLao Ops 运行在同一台宿主机上，直接共享 Docker 网络与本地库，避免数据库暴露公网：
 
 ```bash
 cp .env.example .env
-# 修改 .env 中的 POSTGRES_PASSWORD、APP_SECRET、ADMIN_PASSWORD
-# 如需启用 Sub2API 联动，取消注释并填入 SUB2API_DATABASE_DSN / SUB2API_ADMIN_URL / SUB2API_ADMIN_API_KEY
+# 1. 设置 OPS_DATABASE_PASSWORD、APP_SECRET、ADMIN_PASSWORD
+# 2. 设置 Sub2API 联动参数（内网地址或 Docker 服务名）与可选挂载路径：
+#    SUB2API_DATABASE_DSN=postgres://sub2api_ro:PASSWORD@sub2api-postgres:5432/sub2api?sslmode=disable
+#    SUB2API_ADMIN_URL=http://sub2api-app:8080
+#    SUB2API_ADMIN_API_KEY=your-sub2api-admin-key
+#    OPS_BASE_PATH=/ops   # 若挂载至主站 /ops/ 子路径，同时构建参数传 VITE_BASE_PATH=/ops/
+docker compose -f docker-compose.yml -f deploy/docker-compose.sub2api-shared.yml up -d
+```
+
+> 同机挂载与 Nginx/Caddy 子路径反代细则（含 `/ops/api/ohlao/admin/*` 与安全隔断示例）请见 [Nginx / Caddy 反向代理模板](docs/reverse-proxy.md) 与 [Sub2API 同机/跨机部署集成指南](docs/sub2api-integration.md)。
+
+### 场景 C：与 Sub2API 不同服务器（跨机独立部署）
+
+当 OHLao Ops 部署在独立运维节点、需要远程连接另一台机器上的 Sub2API 时：
+
+```bash
+cp .env.example .env
+# 修改 .env 中的 OPS_DATABASE_PASSWORD、APP_SECRET、ADMIN_PASSWORD
+# 填入通过安全内网可达的 SUB2API_DATABASE_DSN 与 SUB2API_ADMIN_URL / SUB2API_ADMIN_API_KEY
 docker compose up -d
 ```
 
-或直接拉取 GitHub Container Registry 官方多架构镜像（`linux/amd64` / `linux/arm64`）：
+- **安全红线**：**严禁将 Sub2API PostgreSQL `5432` 或 Redis `6379` 端口直接开放到公网**。跨机互联请务必通过 **Tailscale / WireGuard 内网隧道** 或 **SSH 本地端口转发 + `sslmode=verify-full` 与只读账号** 打通。
+- 也可直接拉取 GitHub Container Registry 官方多架构镜像（`linux/amd64` / `linux/arm64`）：
 
 ```bash
-docker pull ghcr.io/margetrp-hub/ohlao-ops:latest
+docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.0.0
 ```
 
-- 完整环境变量与目录说明请见 [`.env.example`](.env.example) 与 [`config.example.yaml`](config.example.yaml)。
-- 详细部署教程、子路径挂载及 HTTPS 反代示例请参考：
-  - [快速上手指南](docs/quickstart.md)
-  - [Sub2API 深度集成说明](docs/sub2api-integration.md)
-  - [Nginx / Caddy 反向代理模板](docs/reverse-proxy.md)
+- 详细文档导航：
+  - [快速上手与同/跨机选型指南](docs/quickstart.md)
+  - [Sub2API 深度集成说明（同服务器 & 跨服务器教程）](docs/sub2api-integration.md)
+  - [Nginx / Caddy 反向代理与子路径安全模板](docs/reverse-proxy.md)
   - [系统架构说明](docs/architecture.md)
 
 ---
@@ -122,9 +136,9 @@ docker pull ghcr.io/margetrp-hub/ohlao-ops:latest
 ## 默认安全与加固机制
 
 - **登录防爆破限流**：`backend/auth/ratelimit.go` 针对客户端 IP 启用滑动窗口保护（10 分钟内连续失败 10 次触发 HTTP `429 Too Many Requests` 与 `Retry-After`）。
-- **管理端点强制鉴权与公网边界隔离**：`/api/ohlao/admin/*` 与写入操作强制要求有效管理员 JWT，严禁纳入免鉴权白名单；子路径反代可按需直接阻断未受控探测路由。
-- **HTTP 安全基线**：全局注入 `X-Content-Type-Options: nosniff`、`X-Frame-Options: SAMEORIGIN`、`Referrer-Policy` 及 `10MB` 请求体保护上限。
-- **能力降级感知**：通过 `GET /api/system/capabilities` 动态识别数据库模式、Sub2API 连接状态与写权限开关，绝不在公开页面暴露服务端机密凭据或环境覆盖密钥。
+- **管理端点强制鉴权与子路径隔离**：`/api/ohlao/admin/*` 与所有写入操作强制校验管理员 JWT；参考 [反向代理模板](docs/reverse-proxy.md) 可在 Nginx 层默认阻断未公开状态探针路由。
+- **外部充值链接协议白名单**：渠道「外部充值 / 买卡密」URL 严格限制 `http://` / `https://` 协议，阻断 `javascript:` 等 XSS 注入风险。
+- **HTTP 安全基线**：全局注入 `X-Content-Type-Options: nosniff`、`X-Frame-Options: SAMEORIGIN`、`Referrer-Policy` 与 `10MB` 请求体保护上限，绝不在公开响应中暴露服务端机密凭据。
 - 安全漏洞上报流程详见 [SECURITY.md](SECURITY.md)。
 
 ---
@@ -135,7 +149,7 @@ docker pull ghcr.io/margetrp-hub/ohlao-ops:latest
 
 - Go `1.24+`（或兼容 Go toolchain）
 - Node.js `22+` & `pnpm 9+`
-- Python `3.10+`（运行本地一站式校验、隐私审计与发布规划脚本）
+- Python `3.10+`（运行本地一站式校验、隐私审计与发布脚本）
 
 ### 常用开发命令
 
@@ -152,7 +166,7 @@ cd ..
 go vet ./...
 go test ./backend/... ./cmd/...
 
-# 3. 本地一键完整验证（隐私扫描 + Go + 前端测试与构建）
+# 3. 本地一键完整验证（脱敏静态扫描 + Go + 前端测试与构建）
 python scripts/release.py verify
 
 # 4. 仅运行脱敏与密钥泄露静态扫描

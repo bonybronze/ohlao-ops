@@ -26,6 +26,7 @@ services:
       TZ: ${TZ:-Asia/Shanghai}
       APP_TITLE: ${APP_TITLE:-OHLao Ops}
       SERVER_PORT: 8418
+      OPS_BASE_PATH: ${OPS_BASE_PATH:-}
       DATABASE_DRIVER: postgres
       DATABASE_HOST: ${OPS_DATABASE_HOST:-postgres}
       DATABASE_PORT: ${OPS_DATABASE_PORT:-5432}

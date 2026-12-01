@@ -287,12 +287,23 @@ export interface OHLaoSchedulerAccount {
   latest_error_type?: string
   latest_error_message?: string
   latest_error_at?: string
+  ewma_error_rate?: number
+  ewma_ttft_ms?: number
+  native_cooldown_until?: string
+  native_cooldown_reason?: string
+  group_ttft_baseline_ms?: number
+  quota_remaining_pct?: number
+  quota_reset_at?: string
+  channel_key?: string
+  channel_degraded?: boolean
   updated_at: string
 }
 
 export interface OHLaoSchedulerGroupRate {
+  id?: number
   name: string
   rate_multiplier: number
+  guard_paused?: boolean
 }
 
 export interface OHLaoSchedulerSnapshot {
@@ -312,6 +323,14 @@ export interface OHLaoSchedulerGroup {
   status: string
   rate_multiplier: number
   default_mapped_model?: string
+  available_balance_usd?: number | null
+  balance_channel_count?: number
+  low_balance_channel_count?: number
+  quota_account_count?: number
+  avg_quota_remaining_pct?: number | null
+  priority_min?: number | null
+  priority_max?: number | null
+  scheduling_mode?: string
 }
 
 export interface OHLaoSchedulerGroupAccountCheckResult {
@@ -405,6 +424,15 @@ export interface OHLaoAdaptiveDispatchState {
   profit_per_request_1h?: number
   cost_source?: string
   discount_rate?: number
+  ewma_error_rate?: number
+  ewma_ttft_ms?: number
+  native_cooldown_until?: string
+  native_cooldown_reason?: string
+  group_ttft_baseline_ms?: number
+  quota_remaining_pct?: number | null
+  quota_reset_at?: string
+  channel_key?: string
+  channel_degraded?: boolean
   created_at?: string
   updated_at: string
 }
@@ -634,6 +662,11 @@ export interface OHLaoGroupStatusItem {
   rate_multiplier: number
   total_accounts: number
   available_accounts: number
+  available_balance_usd?: number | null
+  balance_channel_count?: number
+  low_balance_channel_count?: number
+  quota_account_count?: number
+  avg_quota_remaining_pct?: number | null
   status: string
   status_source: string
   status_reason?: string

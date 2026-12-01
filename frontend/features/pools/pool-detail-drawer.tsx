@@ -213,8 +213,8 @@ export function AccountLedgerSiteSection({ site }: { site: OwnedSite }) {
             <Badge variant="outline" className="border-border bg-muted/30 text-[11px] text-muted-foreground">
               {accountPoolTypeLabel(site)}
             </Badge>
-            <Badge variant="outline" className={data?.source.connected ? "border-success/30 text-success" : "border-warning/30 text-warning"}>
-              {ledger.loading && !data ? "读取中" : data?.source.connected ? "已同步" : "待同步"}
+            <Badge variant="outline" className={data?.source?.connected ? "border-success/30 text-success" : "border-warning/30 text-warning"}>
+              {ledger.loading && !data ? "读取中" : data?.source?.connected ? "已同步" : "待同步"}
             </Badge>
           </div>
           <p className="mt-1 truncate text-xs text-muted-foreground">
@@ -244,7 +244,7 @@ export function AccountLedgerSiteSection({ site }: { site: OwnedSite }) {
           />
         </div>
       ) : null}
-      {data?.summary.gateway_source || data?.summary.gateway_billing_error || data?.source.error ? (
+      {data?.summary.gateway_source || data?.summary.gateway_billing_error || data?.source?.error ? (
         <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/10 px-3 py-2 text-xs text-muted-foreground">
           {data.summary.gateway_source ? (
             <>
@@ -266,7 +266,7 @@ export function AccountLedgerSiteSection({ site }: { site: OwnedSite }) {
               <p className="mt-1 max-h-20 overflow-auto break-words leading-5">{data.summary.gateway_billing_error}</p>
             </details>
           ) : null}
-          {data.source.error ? (
+          {data?.source?.error ? (
             <details className="min-w-0 max-w-full text-warning">
               <summary className="cursor-pointer truncate" title={data.source.error}>账号采集异常：查看详细错误</summary>
               <p className="mt-1 max-h-20 overflow-auto break-words leading-5">{data.source.error}</p>

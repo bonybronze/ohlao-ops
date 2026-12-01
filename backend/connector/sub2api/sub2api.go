@@ -9,6 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"net"
+	"net/http"
 	"net/url"
 	"sort"
 	"strconv"
@@ -28,7 +30,20 @@ type Client struct {
 }
 
 func New() *Client {
+	transport := &http.Transport{
+		Proxy: http.ProxyFromEnvironment,
+		DialContext: (&net.Dialer{
+			Timeout:   10 * time.Second,
+			KeepAlive: 30 * time.Second,
+		}).DialContext,
+		TLSHandshakeTimeout:   10 * time.Second,
+		ResponseHeaderTimeout: 25 * time.Second,
+		IdleConnTimeout:       30 * time.Second,
+		MaxIdleConns:          32,
+		MaxIdleConnsPerHost:   4,
+	}
 	c := resty.New().
+		SetTransport(transport).
 		SetTimeout(30*time.Second).
 		SetHeader("User-Agent", "upstream-ops/0.1").
 		SetHeader("Accept", "application/json")
@@ -184,15 +199,43 @@ func (c *Client) RefreshSession(ctx context.Context, ch *connector.Channel, sess
 	}, nil
 }
 
+func isSub2APIKeyOnly(session *connector.AuthSession) bool {
+	if session == nil {
+		return false
+	}
+	return strings.TrimSpace(session.APIKey) != "" && strings.TrimSpace(session.AccessToken) == ""
+}
+
 func (c *Client) CheckAuth(ctx context.Context, ch *connector.Channel, session *connector.AuthSession) error {
-	if session == nil || session.AccessToken == "" {
-		return errors.New("missing sub2api access_token")
+	if session == nil || (strings.TrimSpace(session.AccessToken) == "" && strings.TrimSpace(session.APIKey) == "") {
+		return errors.New("missing sub2api credential: 需要提供 API Key 或 access_token")
+	}
+	if isSub2APIKeyOnly(session) {
+		usage, err := c.fetchAPIKeyUsage(ctx, ch, session)
+		if err != nil {
+			return err
+		}
+		if usage.HasIsValid && !usage.IsValid {
+			return &connector.HTTPStatusErr{StatusCode: http.StatusUnauthorized, Summary: "Sub2API API Key 已失效或不可用"}
+		}
+		return nil
 	}
 	_, err := c.getJSON(ctx, strings.TrimRight(ch.SiteURL, "/")+"/api/v1/auth/me", session)
 	return err
 }
 
 func (c *Client) GetBalance(ctx context.Context, ch *connector.Channel, session *connector.AuthSession) (*connector.BalanceResult, error) {
+	if isSub2APIKeyOnly(session) {
+		usage, err := c.fetchAPIKeyUsage(ctx, ch, session)
+		if err != nil {
+			return nil, fmt.Errorf("sub2api api key usage: %w", err)
+		}
+		balance := usage.extractBalance()
+		return &connector.BalanceResult{
+			Balance:   connector.ApplyRechargeMultiplier(balance, ch.RechargeMultiplier, ch.RechargeMultiplierMode),
+			SampledAt: time.Now(),
+		}, nil
+	}
 	body, err := c.getJSON(ctx, strings.TrimRight(ch.SiteURL, "/")+"/api/v1/auth/me", session)
 	if err != nil {
 		return nil, fmt.Errorf("sub2api me: %w", err)
@@ -211,6 +254,17 @@ func (c *Client) GetBalance(ctx context.Context, ch *connector.Channel, session 
 }
 
 func (c *Client) GetCosts(ctx context.Context, ch *connector.Channel, session *connector.AuthSession) (*connector.CostResult, error) {
+	if isSub2APIKeyOnly(session) {
+		usage, err := c.fetchAPIKeyUsage(ctx, ch, session)
+		if err != nil {
+			return nil, fmt.Errorf("sub2api api key costs: %w", err)
+		}
+		todayCost, totalCost := usage.extractCosts()
+		return &connector.CostResult{
+			TodayCost: connector.ApplyRechargeMultiplier(todayCost, ch.RechargeMultiplier, ch.RechargeMultiplierMode),
+			TotalCost: connector.ApplyRechargeMultiplier(totalCost, ch.RechargeMultiplier, ch.RechargeMultiplierMode),
+		}, nil
+	}
 	body, err := c.getJSON(ctx, strings.TrimRight(ch.SiteURL, "/")+"/api/v1/usage/dashboard/stats", session)
 	if err != nil {
 		now := time.Now().In(time.FixedZone("Asia/Shanghai", 8*60*60))
@@ -537,6 +591,42 @@ func (c *Client) rechargeMultiplier(ctx context.Context, ch *connector.Channel, 
 
 func (c *Client) GetRates(ctx context.Context, ch *connector.Channel, session *connector.AuthSession) ([]connector.RateResult, error) {
 	site := strings.TrimRight(ch.SiteURL, "/")
+	if isSub2APIKeyOnly(session) {
+		body, err := c.getPlainJSON(ctx, site+"/v1/sub2api/billing?include=group", session)
+		if err != nil {
+			var statusErr *connector.HTTPStatusErr
+			if errors.As(err, &statusErr) && statusErr.StatusCode == http.StatusNotFound {
+				return []connector.RateResult{}, nil
+			}
+			return nil, fmt.Errorf("sub2api api key billing: %w", err)
+		}
+		var billing struct {
+			GroupName               string  `json:"group_name"`
+			GroupDescription        string  `json:"group_description"`
+			GroupRateMultiplier     float64 `json:"group_rate_multiplier"`
+			ResolvedRateMultiplier  float64 `json:"resolved_rate_multiplier"`
+			EffectiveRateMultiplier float64 `json:"effective_rate_multiplier"`
+		}
+		if err := json.Unmarshal(body, &billing); err != nil {
+			return nil, fmt.Errorf("sub2api api key billing decode: %w", err)
+		}
+		name := strings.TrimSpace(billing.GroupName)
+		if name == "" {
+			name = "default"
+		}
+		rate := billing.EffectiveRateMultiplier
+		if rate <= 0 {
+			rate = billing.ResolvedRateMultiplier
+		}
+		if rate <= 0 {
+			rate = billing.GroupRateMultiplier
+		}
+		return []connector.RateResult{{
+			ModelName:   name,
+			Description: strings.TrimSpace(billing.GroupDescription),
+			Ratio:       rate,
+		}}, nil
+	}
 
 	availBody, err := c.getJSON(ctx, site+"/api/v1/groups/available", session)
 	if err != nil {
@@ -573,6 +663,9 @@ func (c *Client) GetRates(ctx context.Context, ch *connector.Channel, session *c
 }
 
 func (c *Client) GetAnnouncements(ctx context.Context, ch *connector.Channel, session *connector.AuthSession) ([]connector.AnnouncementResult, error) {
+	if isSub2APIKeyOnly(session) {
+		return []connector.AnnouncementResult{}, nil
+	}
 	body, err := c.getJSON(ctx, strings.TrimRight(ch.SiteURL, "/")+"/api/v1/announcements", session)
 	if err != nil {
 		return nil, fmt.Errorf("sub2api announcements: %w", err)
@@ -952,6 +1045,9 @@ func (c *Client) CreateSubscription(ctx context.Context, ch *connector.Channel, 
 }
 
 func (c *Client) GetSubscriptionUsage(ctx context.Context, ch *connector.Channel, session *connector.AuthSession) (*connector.SubscriptionUsageInfo, error) {
+	if isSub2APIKeyOnly(session) {
+		return &connector.SubscriptionUsageInfo{Items: []connector.SubscriptionUsage{}}, nil
+	}
 	body, err := c.getJSON(ctx, strings.TrimRight(ch.SiteURL, "/")+"/api/v1/subscriptions/progress", session)
 	if err != nil {
 		return nil, fmt.Errorf("sub2api subscription progress: %w", err)
@@ -1161,6 +1257,92 @@ func (c *Client) getJSON(ctx context.Context, url string, session *connector.Aut
 		return nil, errors.New(wrapped.Message)
 	}
 	return wrapped.Data, nil
+}
+
+type sub2APIKeyUsagePayload struct {
+	IsValid    bool     `json:"isValid"`
+	HasIsValid bool     `json:"-"`
+	Balance    *float64 `json:"balance"`
+	Remaining  *float64 `json:"remaining"`
+	Quota      *struct {
+		Remaining *float64 `json:"remaining"`
+	} `json:"quota"`
+	Usage *struct {
+		Today *struct {
+			Cost       *float64 `json:"cost"`
+			ActualCost *float64 `json:"actual_cost"`
+		} `json:"today"`
+		Total *struct {
+			Cost       *float64 `json:"cost"`
+			ActualCost *float64 `json:"actual_cost"`
+		} `json:"total"`
+	} `json:"usage"`
+}
+
+func (p sub2APIKeyUsagePayload) extractBalance() float64 {
+	if p.Balance != nil {
+		return *p.Balance
+	}
+	if p.Remaining != nil {
+		return *p.Remaining
+	}
+	if p.Quota != nil && p.Quota.Remaining != nil {
+		return *p.Quota.Remaining
+	}
+	return 0
+}
+
+func (p sub2APIKeyUsagePayload) extractCosts() (today, total float64) {
+	if p.Usage == nil {
+		return 0, 0
+	}
+	if p.Usage.Today != nil {
+		if p.Usage.Today.ActualCost != nil {
+			today = *p.Usage.Today.ActualCost
+		} else if p.Usage.Today.Cost != nil {
+			today = *p.Usage.Today.Cost
+		}
+	}
+	if p.Usage.Total != nil {
+		if p.Usage.Total.ActualCost != nil {
+			total = *p.Usage.Total.ActualCost
+		} else if p.Usage.Total.Cost != nil {
+			total = *p.Usage.Total.Cost
+		}
+	}
+	return today, total
+}
+
+func (c *Client) fetchAPIKeyUsage(ctx context.Context, ch *connector.Channel, session *connector.AuthSession) (*sub2APIKeyUsagePayload, error) {
+	body, err := c.getPlainJSON(ctx, strings.TrimRight(ch.SiteURL, "/")+"/v1/usage", session)
+	if err != nil {
+		return nil, err
+	}
+	var rawMap map[string]json.RawMessage
+	_ = json.Unmarshal(body, &rawMap)
+	var parsed sub2APIKeyUsagePayload
+	if err := json.Unmarshal(body, &parsed); err != nil {
+		return nil, fmt.Errorf("sub2api usage decode: %w", err)
+	}
+	_, parsed.HasIsValid = rawMap["isValid"]
+	return &parsed, nil
+}
+
+func (c *Client) getPlainJSON(ctx context.Context, url string, session *connector.AuthSession) ([]byte, error) {
+	req := c.http.R().SetContext(ctx)
+	if session != nil && strings.TrimSpace(session.APIKey) != "" {
+		req.SetHeader("Authorization", "Bearer "+strings.TrimSpace(session.APIKey))
+	} else if session != nil && strings.TrimSpace(session.AccessToken) != "" {
+		req.SetHeader("Authorization", "Bearer "+strings.TrimSpace(session.AccessToken))
+	}
+	resp, err := req.Get(url)
+	if err != nil {
+		return nil, err
+	}
+	if resp.IsError() {
+		return nil, connector.HTTPStatusError(resp.StatusCode(), resp.Body())
+	}
+	return resp.Body(), nil
 }
 
 type sub2MethodLimit struct {

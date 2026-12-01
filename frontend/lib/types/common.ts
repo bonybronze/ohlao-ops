@@ -57,12 +57,14 @@ export interface Channel {
   name: string
   type: ChannelType
   site_url: string
+  external_recharge_url?: string
   usage_stats_path?: string
   url_aliases?: string[]
   username: string
   sort_order: number
   user_id?: string
   credential_mode: CredentialMode
+  token_kind?: "api_key" | "access_token" | "cookie" | ""
   login_extra_params: string
   turnstile_enabled: boolean
   ignore_announcements: boolean

@@ -943,3 +943,43 @@ func TestCreateUpdateDeleteRevealAPIKey(t *testing.T) {
 func strPtr(v string) *string {
 	return &v
 }
+
+func TestSub2APIKeyModeBalanceCostsRates(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/v1/usage", func(w http.ResponseWriter, r *http.Request) {
+		if got := r.Header.Get("Authorization"); got != "Bearer sk-sub2-test" {
+			t.Fatalf("Authorization = %q", got)
+		}
+		_, _ = w.Write([]byte(`{"mode":"unrestricted","isValid":true,"balance":88.5,"remaining":88.5,"usage":{"today":{"actual_cost":4.2},"total":{"actual_cost":36.8}}}`))
+	})
+	mux.HandleFunc("/v1/sub2api/billing", func(w http.ResponseWriter, r *http.Request) {
+		if got := r.Header.Get("Authorization"); got != "Bearer sk-sub2-test" {
+			t.Fatalf("Authorization = %q", got)
+		}
+		_, _ = w.Write([]byte(`{"object":"sub2api.key_billing","group_name":"codex-pro","group_description":"Pro 通道","group_rate_multiplier":0.8,"resolved_rate_multiplier":0.8,"effective_rate_multiplier":0.8}`))
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	c := New()
+	ch := &connector.Channel{SiteURL: srv.URL}
+	sess := &connector.AuthSession{APIKey: "sk-sub2-test"}
+	if err := c.CheckAuth(context.Background(), ch, sess); err != nil {
+		t.Fatalf("CheckAuth: %v", err)
+	}
+	bal, err := c.GetBalance(context.Background(), ch, sess)
+	if err != nil || bal.Balance != 88.5 {
+		t.Fatalf("GetBalance = %#v, err=%v", bal, err)
+	}
+	costs, err := c.GetCosts(context.Background(), ch, sess)
+	if err != nil || costs.TodayCost != 4.2 || costs.TotalCost != 36.8 {
+		t.Fatalf("GetCosts = %#v, err=%v", costs, err)
+	}
+	rates, err := c.GetRates(context.Background(), ch, sess)
+	if err != nil || len(rates) != 1 || rates[0].ModelName != "codex-pro" || rates[0].Ratio != 0.8 {
+		t.Fatalf("GetRates = %#v, err=%v", rates, err)
+	}
+	if anns, err := c.GetAnnouncements(context.Background(), ch, sess); err != nil || len(anns) != 0 {
+		t.Fatalf("GetAnnouncements = %#v, err=%v", anns, err)
+	}
+}

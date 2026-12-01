@@ -406,3 +406,78 @@ func TestPolicyRateLimitDegradesWithoutOpeningAndSmoothBalancedGradient(t *testi
 }
 
 func ptrTime(value time.Time) *time.Time { return &value }
+
+func ptrFloat(value float64) *float64 { return &value }
+
+func TestPolicySub2APIGentleEnhancements(t *testing.T) {
+	cfg := config.AdaptiveDispatchConfig{}.WithDefaults()
+	policy := NewPolicy(cfg)
+	now := time.Now()
+
+	// 1. Native cooldown skips degradation and retains current state.
+	nativeRes := policy.Evaluate(StateObserve, now.Add(-time.Minute), Metrics{
+		NativeCooldownActive: true,
+		NativeCooldownReason: "rate_limit",
+		ConsecutiveHard:      5,
+	}, now)
+	if nativeRes.State != StateObserve {
+		t.Fatalf("native cooldown changed state to %q, want observe", nativeRes.State)
+	}
+
+	// 2. High EWMA error rate delays premature recovery from degraded.
+	holdDegraded := policy.Evaluate(StateDegraded, now.Add(-20*time.Minute), Metrics{
+		Successes15m:       cfg.StableSuccesses15m + 10,
+		SourceErrorRate15m: cfg.RecoveryErrorRate15m / 2,
+		EWMAErrorRate:      cfg.RecoveryErrorRate15m + 0.05,
+	}, now)
+	if holdDegraded.State != StateDegraded {
+		t.Fatalf("elevated EWMA recovered prematurely to %q, want degraded", holdDegraded.State)
+	}
+
+	// 3. OAuth low quota gently demotes to observe rather than opening.
+	remPct := 8.5
+	quotaRes := policy.Evaluate(StateHealthy, now.Add(-time.Minute), Metrics{
+		QuotaRemainingPct: &remPct,
+		QuotaLow:          true,
+	}, now)
+	if quotaRes.State != StateObserve {
+		t.Fatalf("low oauth quota state = %q, want observe", quotaRes.State)
+	}
+
+	// 4. Channel degradation lowers minimum request sample gate by half (floor 3).
+	if got := policy.effectiveMinRequests1m(Metrics{ChannelDegraded: false}); got != cfg.MinRequests1m {
+		t.Fatalf("normal min requests = %d, want %d", got, cfg.MinRequests1m)
+	}
+	if got := policy.effectiveMinRequests1m(Metrics{ChannelDegraded: true}); got >= cfg.MinRequests1m || got < 3 {
+		t.Fatalf("channel degraded min requests = %d, want in [3, %d)", got, cfg.MinRequests1m)
+	}
+
+	// 5. Group-relative speed score favors accounts faster than GroupTTFTBaselineMs and expiring quota.
+	balancedPolicy := NewPolicy(config.AdaptiveDispatchConfig{PriorityProfile: "balanced"}.WithDefaults())
+	fastPri, _ := balancedPolicy.PriorityForObjective(100, StateHealthy, Metrics{
+		ProfitKnown:         true,
+		ProfitSamples1h:     100,
+		ProfitMargin1h:      0.55,
+		GroupTTFTBaselineMs: 4000,
+		LongTTFTP90Ms:       2500,
+		QuotaExpiringSoon:   true,
+	})
+	slowPri, _ := balancedPolicy.PriorityForObjective(100, StateHealthy, Metrics{
+		ProfitKnown:         true,
+		ProfitSamples1h:     100,
+		ProfitMargin1h:      0.55,
+		GroupTTFTBaselineMs: 4000,
+		LongTTFTP90Ms:       8000,
+	})
+	if fastPri >= slowPri {
+		t.Fatalf("expected faster/expiring account priority (%d) < slower account (%d)", fastPri, slowPri)
+	}
+
+	// 6. Group-bounded degradation priority keeps relative ordering within group ceiling.
+	degradedPri := policy.PriorityForStateInGroup(20, StateDegraded, Metrics{
+		GroupMaxPriority: 60,
+	})
+	if degradedPri <= 20 || degradedPri > 999 {
+		t.Fatalf("PriorityForStateInGroup degraded priority out of range: %d", degradedPri)
+	}
+}

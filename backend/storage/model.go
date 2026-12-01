@@ -38,6 +38,7 @@ type Channel struct {
 	Name                   string         `gorm:"size:128;not null;uniqueIndex" json:"name"`
 	Type                   ChannelType    `gorm:"size:32;not null;index" json:"type"`
 	SiteURL                string         `gorm:"size:512;not null" json:"site_url"`
+	ExternalRechargeURL    string         `gorm:"size:512" json:"external_recharge_url,omitempty"`
 	UsageStatsPath         string         `gorm:"size:256" json:"usage_stats_path,omitempty"`
 	URLAliasesJSON         string         `gorm:"column:url_aliases;type:text" json:"-"`
 	Username               string         `gorm:"size:256;not null" json:"username"`

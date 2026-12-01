@@ -207,7 +207,7 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{isEdit ? (isPool ? "编辑号池" : "编辑站点") : (isPool ? "新增号池" : "添加站点")}</DialogTitle>
           <DialogDescription>

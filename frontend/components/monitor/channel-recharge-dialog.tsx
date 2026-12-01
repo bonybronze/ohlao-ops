@@ -746,7 +746,7 @@ export function ChannelRechargeDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={cn("sm:max-w-md", subscriptionEnabled && "sm:max-w-lg")}>
+      <DialogContent className={cn("sm:max-w-xl", subscriptionEnabled && "sm:max-w-2xl")}>
         <DialogHeader>
           <DialogTitle>{subscriptionEnabled ? "充值 / 订阅" : "充值"}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>

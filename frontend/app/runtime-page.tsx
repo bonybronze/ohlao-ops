@@ -223,7 +223,7 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
             loading={manualRefreshing || snapshot.loading || hotState.loading}
             onRefresh={triggerRuntimeRefresh}
           />
-          <SourceBadge connected={data?.source.connected} error={data?.source.error} />
+          <SourceBadge connected={data?.source?.connected} error={data?.source?.error} />
         </div>
       </div>
 

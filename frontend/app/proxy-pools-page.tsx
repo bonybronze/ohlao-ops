@@ -504,7 +504,7 @@ function PoolDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{pool ? "编辑代理池" : "新增代理池"}</DialogTitle>
           <DialogDescription>代理池是出口节点的分组，例如一套 Resin、JF 订阅或自定义代理服务。</DialogDescription>
@@ -622,7 +622,7 @@ function OutletDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>{outlet ? "编辑出口" : "新增出口"}</DialogTitle>
           <DialogDescription>

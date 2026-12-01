@@ -53,6 +53,10 @@ interface MergedGroupCardModel {
   rateMultiplier?: number
   availableAccounts: number
   totalAccounts: number
+  availableBalanceUSD?: number | null
+  balanceChannelCount?: number
+  lowBalanceChannelCount?: number
+  avgQuotaRemainingPct?: number | null
   requests: number
   errors: number
   errorRate: number
@@ -209,6 +213,10 @@ export function GroupStatusCards({
         rateMultiplier: apiItem.rate_multiplier || detail?.rateMultiplier,
         availableAccounts,
         totalAccounts,
+        availableBalanceUSD: apiItem.available_balance_usd,
+        balanceChannelCount: apiItem.balance_channel_count,
+        lowBalanceChannelCount: apiItem.low_balance_channel_count,
+        avgQuotaRemainingPct: apiItem.avg_quota_remaining_pct,
         requests,
         errors,
         errorRate,
@@ -579,6 +587,24 @@ function GroupHealthMiniCard({
                 <Layers className="size-2.5" />
                 {card.availableAccounts}/{card.totalAccounts}
               </span>
+              {card.availableBalanceUSD != null ? (
+                <span
+                  className={cn(
+                    "rounded px-1.5 py-0.5 font-mono font-medium tabular-nums",
+                    (card.lowBalanceChannelCount ?? 0) > 0
+                      ? "bg-warning/15 text-warning"
+                      : "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300",
+                  )}
+                  title={`绑定 ${card.balanceChannelCount ?? 0} 个渠道去重可用余额`}
+                >
+                  ${card.availableBalanceUSD >= 1000 ? `${(card.availableBalanceUSD / 1000).toFixed(1)}k` : card.availableBalanceUSD.toFixed(2)}
+                </span>
+              ) : null}
+              {card.avgQuotaRemainingPct != null ? (
+                <span className="rounded bg-sky-500/12 px-1.5 py-0.5 font-mono font-medium text-sky-700 tabular-nums dark:text-sky-300">
+                  余量 {card.avgQuotaRemainingPct.toFixed(0)}%
+                </span>
+              ) : null}
             </div>
           </div>
 

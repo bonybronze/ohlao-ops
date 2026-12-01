@@ -68,6 +68,7 @@ type channelInput struct {
 	Name                   string                 `json:"name" binding:"required"`
 	Type                   storage.ChannelType    `json:"type" binding:"required"`
 	SiteURL                string                 `json:"site_url" binding:"required"`
+	ExternalRechargeURL    string                 `json:"external_recharge_url"`
 	UsageStatsPath         string                 `json:"usage_stats_path"`
 	URLAliases             []string               `json:"url_aliases"`
 	Username               string                 `json:"username"`
@@ -93,6 +94,7 @@ type channelUpdateInput struct {
 	Name                   *string                 `json:"name"`
 	Type                   *storage.ChannelType    `json:"type"`
 	SiteURL                *string                 `json:"site_url"`
+	ExternalRechargeURL    *string                 `json:"external_recharge_url"`
 	UsageStatsPath         *string                 `json:"usage_stats_path"`
 	URLAliases             *[]string               `json:"url_aliases"`
 	Username               *string                 `json:"username"`
@@ -142,6 +144,7 @@ type channelOutput struct {
 	storage.Channel
 	URLAliases []string `json:"url_aliases"`
 	UserID     string   `json:"user_id,omitempty"`
+	TokenKind  string   `json:"token_kind,omitempty"`
 }
 
 type channelRedeemInput struct {
@@ -207,6 +210,7 @@ func createChannel(c *gin.Context, d *Deps) {
 		Name:                   in.Name,
 		Type:                   in.Type,
 		SiteURL:                in.SiteURL,
+		ExternalRechargeURL:    in.ExternalRechargeURL,
 		UsageStatsPath:         in.UsageStatsPath,
 		URLAliases:             in.URLAliases,
 		Username:               in.Username,
@@ -251,6 +255,11 @@ func channelOutputFor(d *Deps, ch storage.Channel) channelOutput {
 	out := channelOutput{Channel: ch}
 	out.URLAliases = storage.DecodeChannelURLAliases(ch.URLAliasesJSON)
 	out.UserID = channelUserID(d, &ch)
+	if d != nil && d.ChannelSvc != nil {
+		if detector, ok := d.ChannelSvc.(interface{ DetectTokenKind(*storage.Channel) string }); ok {
+			out.TokenKind = detector.DetectTokenKind(&ch)
+		}
+	}
 	return out
 }
 
@@ -307,6 +316,7 @@ func updateChannel(c *gin.Context, d *Deps) {
 		Name:                   in.Name,
 		Type:                   in.Type,
 		SiteURL:                in.SiteURL,
+		ExternalRechargeURL:    in.ExternalRechargeURL,
 		UsageStatsPath:         in.UsageStatsPath,
 		URLAliases:             in.URLAliases,
 		Username:               in.Username,

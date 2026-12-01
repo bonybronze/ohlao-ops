@@ -36,7 +36,7 @@ export interface WorkspaceNavGroup {
 export const workspaceNavigationGroups: WorkspaceNavGroup[] = [
   {
     label: "总览",
-    items: [{ path: "/", label: "首页", icon: Home }],
+    items: [{ path: "/", label: "工作台", icon: Home }],
   },
   {
     label: "监控与调度",

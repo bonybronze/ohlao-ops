@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -119,24 +120,27 @@ func (s *Service) ApplyHTTPConfig(conn any) {
 	s.applyHTTPConfig(conn)
 }
 
-// NewAPITokenCredential token 模式下 NewAPI 的凭据 JSON 结构。
+// NewAPITokenCredential token / API Key 模式下 NewAPI 的凭据 JSON 结构。
 //
-// 两种鉴权方式二选一：
+// 三种鉴权方式三选一：
 //   - Cookie：浏览器 DevTools 里拷出来的整条 Cookie 头（典型形如 session=xxxxx; ...）
 //   - AccessToken：NewAPI「个人设置 / 生成的系统访问令牌」即 user.access_token（32 位字符串）
-//     发给上游时走 Authorization 头而不是 Cookie 头，session 续期无关。
+//   - APIKey：NewAPI 网关令牌 sk-...（免登录、0 会话、无需 UserID）
 //
-// UserID：上游账号 ID（NewAPI 个人设置页可见，作为 New-Api-User 请求头必填）
+// UserID：Cookie 与系统访问令牌模式下作为 New-Api-User 请求头必填；纯 APIKey 模式下可选。
 type NewAPITokenCredential struct {
 	Cookie      string `json:"cookie,omitempty"`
 	AccessToken string `json:"access_token,omitempty"`
-	UserID      string `json:"user_id"`
+	APIKey      string `json:"api_key,omitempty"`
+	UserID      string `json:"user_id,omitempty"`
 }
 
-// Sub2APITokenCredential token 模式下 Sub2API 的凭据。
+// Sub2APITokenCredential token / API Key 模式下 Sub2API 的凭据。
+// 支持 AccessToken（JWT）或 APIKey（sk-... 网关令牌）二选一。
 type Sub2APITokenCredential struct {
-	AccessToken  string `json:"access_token"`
+	AccessToken  string `json:"access_token,omitempty"`
 	RefreshToken string `json:"refresh_token,omitempty"`
+	APIKey       string `json:"api_key,omitempty"`
 }
 
 // CreateInput 新建渠道使用的明文输入。
@@ -148,6 +152,7 @@ type CreateInput struct {
 	Name                   string
 	Type                   storage.ChannelType
 	SiteURL                string
+	ExternalRechargeURL    string
 	UsageStatsPath         string
 	URLAliases             []string
 	Username               string
@@ -193,6 +198,10 @@ func (s *Service) Create(in CreateInput) (*storage.Channel, error) {
 	if err != nil {
 		return nil, err
 	}
+	externalRechargeURL, err := normalizeExternalRechargeURL(in.ExternalRechargeURL)
+	if err != nil {
+		return nil, err
+	}
 	discountRate, err := normalizeCreateDiscountRate(in.DiscountRate)
 	if err != nil {
 		return nil, err
@@ -206,6 +215,7 @@ func (s *Service) Create(in CreateInput) (*storage.Channel, error) {
 		Name:                   in.Name,
 		Type:                   in.Type,
 		SiteURL:                in.SiteURL,
+		ExternalRechargeURL:    externalRechargeURL,
 		UsageStatsPath:         usageStatsPath,
 		URLAliasesJSON:         storage.EncodeChannelURLAliases(in.URLAliases),
 		Username:               in.Username,
@@ -240,6 +250,7 @@ type UpdateInput struct {
 	Name                   *string
 	Type                   *storage.ChannelType
 	SiteURL                *string
+	ExternalRechargeURL    *string
 	UsageStatsPath         *string
 	URLAliases             *[]string
 	Username               *string
@@ -281,6 +292,13 @@ func (s *Service) Update(id uint, in UpdateInput) (*storage.Channel, error) {
 	}
 	if in.SiteURL != nil {
 		c.SiteURL = *in.SiteURL
+	}
+	if in.ExternalRechargeURL != nil {
+		externalRechargeURL, err := normalizeExternalRechargeURL(*in.ExternalRechargeURL)
+		if err != nil {
+			return nil, err
+		}
+		c.ExternalRechargeURL = externalRechargeURL
 	}
 	if in.UsageStatsPath != nil {
 		usageStatsPath, err := normalizeUsageStatsPath(finalType, *in.UsageStatsPath)
@@ -341,6 +359,7 @@ func (s *Service) Update(id uint, in UpdateInput) (*storage.Channel, error) {
 		c.CredentialMode = finalMode
 		// 凭据或模式变了，强制下次重新构造 session
 		_ = s.AuthSessions.Delete(c.ID)
+		s.invalidateSessionAttempt(c.ID)
 	} else if modeChanged || typeChanged {
 		// 理论上面已挡住，这里兜底
 		return nil, errors.New("平台或凭据模式变更必须同时提供新凭据")
@@ -439,6 +458,18 @@ func normalizeDiscountRateValue(v float64) (float64, error) {
 		return 0, fmt.Errorf("%w: discount_rate must be between 0.01 and 2.0", ErrInvalidInput)
 	}
 	return v, nil
+}
+
+func normalizeExternalRechargeURL(raw string) (string, error) {
+	value := strings.TrimSpace(raw)
+	if value == "" {
+		return "", nil
+	}
+	u, err := url.Parse(value)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || strings.TrimSpace(u.Host) == "" {
+		return "", fmt.Errorf("%w: 外部充值地址必须是有效的 http(s):// 链接", ErrInvalidInput)
+	}
+	return value, nil
 }
 
 func normalizeUsageStatsPath(channelType storage.ChannelType, raw string) (string, error) {
@@ -562,22 +593,36 @@ func validateCredential(channelType storage.ChannelType, mode storage.Credential
 		}
 		cookie := strings.TrimSpace(cred.Cookie)
 		accessToken := strings.TrimSpace(cred.AccessToken)
-		if cookie == "" && accessToken == "" {
-			return errors.New("NewAPI token 模式需要 Cookie 或系统访问令牌（二选一）")
+		apiKey := strings.TrimSpace(cred.APIKey)
+		provided := 0
+		if cookie != "" {
+			provided++
 		}
-		if cookie != "" && accessToken != "" {
-			return errors.New("NewAPI token 模式 Cookie 与系统访问令牌只能二选一")
+		if accessToken != "" {
+			provided++
 		}
-		if strings.TrimSpace(cred.UserID) == "" {
-			return errors.New("NewAPI token 模式需要 User ID（在 NewAPI 个人设置页查看）")
+		if apiKey != "" {
+			provided++
+		}
+		if provided == 0 {
+			return errors.New("NewAPI 免登录模式需要 API Key、Cookie 或系统访问令牌（三选一）")
+		}
+		if provided > 1 {
+			return errors.New("NewAPI 免登录模式 API Key、Cookie 与系统访问令牌只能三选一")
+		}
+		if apiKey == "" && strings.TrimSpace(cred.UserID) == "" {
+			return errors.New("NewAPI Cookie / 系统访问令牌模式需要 User ID（在 NewAPI 个人设置页查看）")
 		}
 	case storage.ChannelTypeSub2API:
 		var cred Sub2APITokenCredential
 		if err := json.Unmarshal([]byte(raw), &cred); err != nil {
 			return fmt.Errorf("解析 Sub2API 凭据 JSON 失败：%w", err)
 		}
-		if strings.TrimSpace(cred.AccessToken) == "" {
-			return errors.New("Sub2API token 模式需要 access_token")
+		if strings.TrimSpace(cred.AccessToken) == "" && strings.TrimSpace(cred.APIKey) == "" {
+			return errors.New("Sub2API 免登录模式需要 API Key 或 access_token")
+		}
+		if strings.TrimSpace(cred.AccessToken) != "" && strings.TrimSpace(cred.APIKey) != "" {
+			return errors.New("Sub2API 免登录模式 API Key 与 access_token 只能二选一")
 		}
 	default:
 		return fmt.Errorf("unknown channel type: %s", channelType)
@@ -585,8 +630,49 @@ func validateCredential(channelType storage.ChannelType, mode storage.Credential
 	return nil
 }
 
+// DetectTokenKind returns a non-secret label ("api_key", "access_token", "cookie")
+// describing the saved token credential for safe UI pre-selection.
+func (s *Service) DetectTokenKind(c *storage.Channel) string {
+	if s == nil || s.Cipher == nil || c == nil || c.CredentialMode != storage.CredentialModeToken || c.PasswordCipher == "" {
+		return ""
+	}
+	raw, err := s.Cipher.Decrypt(c.PasswordCipher)
+	if err != nil {
+		return ""
+	}
+	switch c.Type {
+	case storage.ChannelTypeNewAPI:
+		var cred NewAPITokenCredential
+		if json.Unmarshal([]byte(raw), &cred) != nil {
+			return ""
+		}
+		if strings.TrimSpace(cred.APIKey) != "" {
+			return "api_key"
+		}
+		if strings.TrimSpace(cred.AccessToken) != "" {
+			return "access_token"
+		}
+		if strings.TrimSpace(cred.Cookie) != "" {
+			return "cookie"
+		}
+	case storage.ChannelTypeSub2API:
+		var cred Sub2APITokenCredential
+		if json.Unmarshal([]byte(raw), &cred) != nil {
+			return ""
+		}
+		if strings.TrimSpace(cred.APIKey) != "" {
+			return "api_key"
+		}
+		if strings.TrimSpace(cred.AccessToken) != "" {
+			return "access_token"
+		}
+	}
+	return ""
+}
+
 func (s *Service) Delete(id uint) error {
 	_ = s.AuthSessions.Delete(id)
+	s.invalidateSessionAttempt(id)
 	return s.Channels.Delete(id)
 }
 
@@ -602,6 +688,7 @@ func (s *Service) ClearLoginInfo(id uint) (*storage.Channel, error) {
 	if err := s.AuthSessions.Delete(c.ID); err != nil {
 		return nil, err
 	}
+	s.invalidateSessionAttempt(c.ID)
 	if c.CredentialMode == storage.CredentialModeToken {
 		c.PasswordCipher = ""
 		c.LastError = ""
@@ -682,6 +769,7 @@ func (s *Service) buildSessionFromToken(c *storage.Channel) (*connector.AuthSess
 			UserID:      cred.UserID,
 			Cookie:      cred.Cookie,
 			AccessToken: cred.AccessToken,
+			APIKey:      strings.TrimSpace(cred.APIKey),
 			ExpiresAt:   time.Now().Add(tokenSessionTTL),
 		}, nil
 	case storage.ChannelTypeSub2API:
@@ -692,6 +780,7 @@ func (s *Service) buildSessionFromToken(c *storage.Channel) (*connector.AuthSess
 		return &connector.AuthSession{
 			AccessToken:  strings.TrimSpace(cred.AccessToken),
 			RefreshToken: strings.TrimSpace(cred.RefreshToken),
+			APIKey:       strings.TrimSpace(cred.APIKey),
 			ExpiresAt:    time.Now().Add(tokenSessionTTL),
 		}, nil
 	default:
@@ -775,30 +864,42 @@ func (s *Service) EnsureSession(
 }
 
 func (s *Service) ensureSession(ctx context.Context, c *storage.Channel, resolved *connector.Channel, conn connector.Connector) (*connector.AuthSession, error) {
+	now := time.Now()
 	if c.CredentialMode == storage.CredentialModeToken {
-		progress.Start(ctx, progress.StageSession, "使用用户提供的 token…")
+		progress.Start(ctx, progress.StageSession, "使用用户提供的凭据…")
 		session, err := s.buildSessionFromToken(c)
 		if err != nil {
 			progress.Fail(ctx, progress.StageSession, err.Error())
 			_ = s.Channels.SetLastError(c.ID, err.Error())
 			return nil, err
 		}
-		// 走一次 CheckAuth 确认 token 仍有效。失败时如果有 refresh_token，先尝试刷新并回写。
+		if s.sessionRecentlyVerified(c.ID, session, now) {
+			progress.OK(ctx, progress.StageSession, "凭据近期已验证，复用跳过登录")
+			return session, nil
+		}
+		// 走一次 CheckAuth 确认 token/APIKey 仍有效。仅当明确鉴权失败且有 refresh_token 时尝试刷新。
 		if err := conn.CheckAuth(ctx, resolved, session); err != nil {
+			if !connector.IsAuthRejectedError(err) {
+				progress.Fail(ctx, progress.StageSession, err.Error())
+				_ = s.Channels.SetLastError(c.ID, err.Error())
+				return nil, err
+			}
 			if refreshed, ok, refreshErr := s.refreshProvidedTokenSession(ctx, c, resolved, conn, session); refreshErr != nil {
 				progress.Fail(ctx, progress.StageSession, refreshErr.Error())
 				_ = s.Channels.SetLastError(c.ID, refreshErr.Error())
 				return nil, refreshErr
 			} else if ok {
+				s.markSessionVerified(c.ID, refreshed, time.Now())
 				return refreshed, nil
 			}
-			msg := "token 已失效，请重新粘贴凭据：" + err.Error()
+			msg := "凭据已失效，请重新粘贴凭据：" + err.Error()
 			progress.Fail(ctx, progress.StageSession, msg)
 			_ = s.Channels.SetLastError(c.ID, msg)
 			return nil, errors.New(msg)
 		}
+		s.markSessionVerified(c.ID, session, time.Now())
 		_ = s.Channels.SetLastError(c.ID, "")
-		progress.OK(ctx, progress.StageSession, "token 有效，跳过登录")
+		progress.OK(ctx, progress.StageSession, "凭据有效，跳过登录")
 		return session, nil
 	}
 
@@ -812,17 +913,28 @@ func (s *Service) ensureSession(ctx context.Context, c *storage.Channel, resolve
 			return nil, err
 		}
 		if saved.ExpiresAt != nil && time.Until(*saved.ExpiresAt) > SessionRefreshThreshold {
-			// 轻量校验现有 session，不通过则继续尝试 refresh_token / 重新登录。
+			if s.sessionRecentlyVerified(c.ID, session, now) {
+				progress.OK(ctx, progress.StageSession, "复用最近验证通过的会话")
+				return session, nil
+			}
+			// 轻量校验现有 session；若遇 429/5xx/超时等非认证失败，直接透传退避，严禁重登制造新会话。
 			progress.Start(ctx, progress.StageSession, "校验已有会话…")
-			if err := conn.CheckAuth(ctx, resolved, session); err == nil {
+			checkErr := conn.CheckAuth(ctx, resolved, session)
+			if checkErr == nil {
+				s.markSessionVerified(c.ID, session, time.Now())
 				progress.OK(ctx, progress.StageSession, "复用现有会话")
 				return session, nil
 			}
-			progress.OK(ctx, progress.StageSession, "会话校验失败，尝试刷新")
+			if !connector.IsAuthRejectedError(checkErr) {
+				progress.Fail(ctx, progress.StageSession, checkErr.Error())
+				return nil, checkErr
+			}
+			progress.OK(ctx, progress.StageSession, "会话已失效，尝试刷新")
 		}
 		if refreshed, ok, err := s.refreshStoredSession(ctx, c, resolved, conn, session); err != nil {
 			return nil, err
 		} else if ok {
+			s.markSessionVerified(c.ID, refreshed, time.Now())
 			return refreshed, nil
 		}
 	}
@@ -958,6 +1070,7 @@ func (s *Service) login(
 		progress.Fail(ctx, progress.StageLogin, err.Error())
 		return nil, err
 	}
+	s.markSessionVerified(c.ID, session, time.Now())
 	_ = s.Channels.SetLastError(c.ID, "")
 	progress.OK(ctx, progress.StageLogin, "登录成功")
 	return session, nil

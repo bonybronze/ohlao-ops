@@ -66,16 +66,18 @@ func (s *Service) ScanAllBalances(ctx context.Context) {
 		return
 	}
 	s.scanChannels(ctx, list, func(c storage.Channel) {
-		if err := s.RefreshBalance(ctx, &c); err != nil {
+		channelCtx, cancel := context.WithTimeout(ctx, 90*time.Second)
+		defer cancel()
+		if err := s.RefreshBalance(channelCtx, &c); err != nil {
 			s.log.Warn("refresh balance failed", "channel", c.Name, "err", err)
 			return
 		}
-		if err := s.CheckSubscriptionUsageAlerts(ctx, &c); err != nil {
+		if err := s.CheckSubscriptionUsageAlerts(channelCtx, &c); err != nil {
 			s.log.Warn("check subscription usage failed", "channel", c.Name, "err", err)
 		}
 		if connector.ChannelType(c.Type) == connector.TypeSub2API {
 			date := time.Now().In(time.FixedZone("Asia/Shanghai", 8*60*60)).Format("2006-01-02")
-			if err := s.captureDailyReconciliation(ctx, &c, date); err != nil {
+			if err := s.captureDailyReconciliation(channelCtx, &c, date); err != nil {
 				s.log.Warn("capture open-day usage failed; retained pages will be retried", "channel", c.Name, "err", err)
 			}
 		}
@@ -289,14 +291,25 @@ func (s *Service) ScanAllRates(ctx context.Context) {
 		return
 	}
 	s.scanChannels(ctx, list, func(c storage.Channel) {
-		if err := s.RefreshRates(ctx, &c); err != nil {
+		channelCtx, cancel := context.WithTimeout(ctx, 90*time.Second)
+		defer cancel()
+		if err := s.RefreshRates(channelCtx, &c); err != nil {
 			s.log.Warn("refresh rates failed", "channel", c.Name, "err", err)
 		}
 	})
 }
 
+func withBoundedChannelTimeout(ctx context.Context) (context.Context, context.CancelFunc) {
+	if _, hasDeadline := ctx.Deadline(); hasDeadline {
+		return ctx, func() {}
+	}
+	return context.WithTimeout(ctx, 90*time.Second)
+}
+
 // RefreshBalance 单个渠道余额刷新，可被 API 手动触发。
 func (s *Service) RefreshBalance(ctx context.Context, c *storage.Channel) error {
+	ctx, cancel := withBoundedChannelTimeout(ctx)
+	defer cancel()
 	release, err := s.lockChannel(ctx, c.ID)
 	if err != nil {
 		return err
@@ -492,6 +505,8 @@ func monitorCostDayRange(t time.Time) (time.Time, time.Time) {
 
 // RefreshRates 单个渠道倍率刷新，可被 API 手动触发。
 func (s *Service) RefreshRates(ctx context.Context, c *storage.Channel) error {
+	ctx, cancel := withBoundedChannelTimeout(ctx)
+	defer cancel()
 	release, err := s.lockChannel(ctx, c.ID)
 	if err != nil {
 		return err

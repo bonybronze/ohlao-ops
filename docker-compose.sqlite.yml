@@ -21,6 +21,7 @@ services:
       APP_TITLE: ${APP_TITLE:-OHLao Ops}
       SERVER_PORT: 8418
       SERVER_MODE: release
+      OPS_BASE_PATH: ${OPS_BASE_PATH:-}
       DATABASE_DRIVER: sqlite
       DATABASE_PATH: /app/data/ohlao-ops.db
       APP_SECRET: ${APP_SECRET:?请先在 .env 中设置 APP_SECRET}

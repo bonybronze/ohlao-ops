@@ -40,6 +40,8 @@ describe('ops-navigation', () => {
   })
 
   it('resolves descriptive Chinese titles for primary and auxiliary routes', () => {
+    expect(workspaceTitle('/')).toBe('工作台')
+    expect(workspaceNavigation.find((item) => item.path === '/')?.label).toBe('工作台')
     expect(workspaceTitle('/scheduler')).toBe('动态调度')
     expect(workspaceTitle('/runtime/alerts')).toBe('实时监控 · 异常与热态')
     expect(workspaceTitle('/status')).toBe('状态监控')

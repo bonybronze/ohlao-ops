@@ -71,6 +71,16 @@ type AdaptiveDispatchState struct {
 	CostSource         string  `gorm:"size:32" json:"cost_source,omitempty"`
 	DiscountRate       float64 `json:"discount_rate"`
 
+	EWMAErrorRate        float64    `json:"ewma_error_rate"`
+	EWMATTFTMs           float64    `json:"ewma_ttft_ms"`
+	NativeCooldownUntil  *time.Time `json:"native_cooldown_until,omitempty"`
+	NativeCooldownReason string     `gorm:"size:64" json:"native_cooldown_reason,omitempty"`
+	GroupTTFTBaselineMs  int64      `json:"group_ttft_baseline_ms,omitempty"`
+	QuotaRemainingPct    *float64   `json:"quota_remaining_pct,omitempty"`
+	QuotaResetAt         *time.Time `json:"quota_reset_at,omitempty"`
+	ChannelKey           string     `gorm:"size:128" json:"channel_key,omitempty"`
+	ChannelDegraded      bool       `json:"channel_degraded,omitempty"`
+
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 }

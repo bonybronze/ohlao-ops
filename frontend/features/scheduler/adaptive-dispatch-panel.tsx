@@ -670,9 +670,35 @@ export function AdaptiveDispatchPanel({
                   <TableRow key={item.account_id}>
                     <TableCell>
                       <p className="max-w-44 truncate text-xs font-medium" title={item.account_name}>{item.account_name || `#${item.account_id}`}</p>
-                      <p className="text-[10px] text-muted-foreground">{item.platform || "-"}</p>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-1">
+                        <span className="text-[10px] text-muted-foreground">{item.platform || "-"}</span>
+                        {item.channel_degraded ? (
+                          <span className="rounded bg-warning/15 px-1 py-px text-[10px] font-medium text-warning">
+                            渠道联动降门槛
+                          </span>
+                        ) : null}
+                        {item.quota_remaining_pct != null ? (
+                          <span
+                            className={cn(
+                              "rounded px-1 py-px font-mono text-[10px] tabular-nums",
+                              item.quota_remaining_pct < 15
+                                ? "bg-warning/15 text-warning"
+                                : "bg-sky-500/10 text-sky-700 dark:text-sky-300",
+                            )}
+                          >
+                            余量 {item.quota_remaining_pct.toFixed(0)}%
+                          </span>
+                        ) : null}
+                      </div>
                     </TableCell>
-                    <TableCell><AdaptiveStateBadge state={item.recommended_state} /></TableCell>
+                    <TableCell>
+                      <AdaptiveStateBadge state={item.recommended_state} />
+                      {item.native_cooldown_reason ? (
+                        <p className="mt-0.5 text-[10px] text-amber-600 dark:text-amber-400">
+                          原生冷却({item.native_cooldown_reason})
+                        </p>
+                      ) : null}
+                    </TableCell>
                     <TableCell className="whitespace-nowrap font-mono text-xs">
                       P{item.actual_priority} · {item.actual_available ? "可用" : "停用"}
                     </TableCell>
@@ -683,8 +709,18 @@ export function AdaptiveDispatchPanel({
                       </p>
                     </TableCell>
                     <TableCell className="font-mono text-xs">{item.hard_errors_1m + item.soft_errors_1m}/{item.attempts_1m} · {percent(item.source_error_rate_1m)}</TableCell>
-                    <TableCell className="font-mono text-xs">{item.source_errors_15m}/{item.attempts_15m} · {percent(item.source_error_rate_15m)}</TableCell>
-                    <TableCell className="font-mono text-xs">{ms(item.long_ttft_p90_ms || item.short_ttft_p90_ms)}</TableCell>
+                    <TableCell className="font-mono text-xs">
+                      <p>{item.source_errors_15m}/{item.attempts_15m} · {percent(item.source_error_rate_15m)}</p>
+                      {(item.ewma_error_rate ?? 0) > 0 ? (
+                        <p className="mt-0.5 text-[10px] text-muted-foreground">EWMA {percent(item.ewma_error_rate ?? 0)}</p>
+                      ) : null}
+                    </TableCell>
+                    <TableCell className="font-mono text-xs">
+                      <p>{ms(item.long_ttft_p90_ms || item.short_ttft_p90_ms)}</p>
+                      {(item.group_ttft_baseline_ms ?? 0) > 0 ? (
+                        <p className="mt-0.5 text-[10px] text-muted-foreground">组基线 {ms(item.group_ttft_baseline_ms ?? 0)}</p>
+                      ) : null}
+                    </TableCell>
                     <TableCell className="whitespace-nowrap text-xs">
                       {item.profit_known ? (
                         <div>
@@ -869,6 +905,8 @@ export function plannedActionLabel(action?: string) {
       return "基线校准"
     case "inactive_skip":
       return "停调跳过"
+    case "native_cooldown":
+      return "原生冷却避让"
     case "ai_auto_apply":
       return "AI 自动调权"
     case "ai_apply":

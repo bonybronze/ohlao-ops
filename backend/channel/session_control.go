@@ -12,12 +12,79 @@ import (
 	"github.com/bejix/upstream-ops/backend/storage"
 )
 
+// SessionCheckTTL bounds how frequently a valid in-memory/stored session
+// triggers CheckAuth requests to the upstream, cutting redundant /self polling
+// and 429 login storms across concurrent collectors.
+const SessionCheckTTL = 3 * time.Minute
+
 type sessionAttempt struct {
-	gate        chan struct{}
-	fingerprint [32]byte
-	failures    int
-	retryAt     time.Time
-	err         error
+	gate                chan struct{}
+	fingerprint         [32]byte
+	failures            int
+	retryAt             time.Time
+	err                 error
+	verifiedSessionHash [32]byte
+	verifiedAt          time.Time
+}
+
+func (s *Service) invalidateSessionAttempt(channelID uint) {
+	if s == nil || channelID == 0 {
+		return
+	}
+	if value, ok := s.sessionAttempts.Load(channelID); ok {
+		state := value.(*sessionAttempt)
+		select {
+		case state.gate <- struct{}{}:
+			state.failures = 0
+			state.retryAt = time.Time{}
+			state.err = nil
+			state.verifiedSessionHash = [32]byte{}
+			state.verifiedAt = time.Time{}
+			<-state.gate
+		default:
+			// Lock held by an active attempt; replace entry cleanly.
+			s.sessionAttempts.Delete(channelID)
+		}
+	}
+}
+
+func sessionCredentialHash(session *connector.AuthSession) [32]byte {
+	if session == nil {
+		return [32]byte{}
+	}
+	raw, _ := json.Marshal([]string{
+		session.UserID,
+		session.APIKey,
+		session.AccessToken,
+		session.RefreshToken,
+		session.Cookie,
+	})
+	return sha256.Sum256(raw)
+}
+
+func (s *Service) sessionRecentlyVerified(channelID uint, session *connector.AuthSession, now time.Time) bool {
+	if s == nil || channelID == 0 || session == nil {
+		return false
+	}
+	value, ok := s.sessionAttempts.Load(channelID)
+	if !ok {
+		return false
+	}
+	state := value.(*sessionAttempt)
+	if state.verifiedAt.IsZero() || now.Sub(state.verifiedAt) >= SessionCheckTTL {
+		return false
+	}
+	return state.verifiedSessionHash == sessionCredentialHash(session)
+}
+
+func (s *Service) markSessionVerified(channelID uint, session *connector.AuthSession, now time.Time) {
+	if s == nil || channelID == 0 || session == nil {
+		return
+	}
+	value, _ := s.sessionAttempts.LoadOrStore(channelID, &sessionAttempt{gate: make(chan struct{}, 1)})
+	state := value.(*sessionAttempt)
+	state.verifiedSessionHash = sessionCredentialHash(session)
+	state.verifiedAt = now
 }
 
 type sessionRetryError struct {

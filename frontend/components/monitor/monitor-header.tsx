@@ -39,7 +39,7 @@ import { useTriggerRefresh } from "@/lib/refresh-context"
 import { useAppVersion, useChannels, useMainInstanceConfig, useOwnedSites, useSystemConfig } from "@/lib/queries"
 import type { AppVersion, Channel, ChannelType, OwnedSite } from "@/lib/api-types"
 import { channelTypeLabel, relativeTime } from "@/lib/format"
-import { DENSITY_PRESETS, DESIGN_PRESETS, PALETTE_PRESETS, useDesignPreferences } from "@/components/theme-provider"
+import { DENSITY_PRESETS, DESIGN_PRESETS, PALETTE_PRESETS, THEME_BUNDLES, useDesignPreferences } from "@/components/theme-provider"
 import { toast } from "sonner"
 
 const MAIN_INSTANCE_NAME_KEY = "ohlao_ops_main_instance_name_v1"
@@ -317,7 +317,51 @@ export function MonitorHeader() {
               <Palette className="size-3.5" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-60">
+          <DropdownMenuContent align="end" className="w-72 p-1.5">
+            <DropdownMenuLabel className="text-[11px] font-medium text-muted-foreground">精选主题组合（一键切换）</DropdownMenuLabel>
+            <div className="grid grid-cols-1 gap-1 px-1 pb-1.5">
+              {THEME_BUNDLES.map((bundle) => {
+                const active =
+                  design === bundle.design &&
+                  palette === bundle.palette &&
+                  (!mounted || (resolvedTheme === "dark" ? "dark" : "light") === bundle.mode)
+                return (
+                  <button
+                    key={bundle.id}
+                    type="button"
+                    onClick={() => {
+                      setDesign(bundle.design)
+                      setPalette(bundle.palette)
+                      setTheme(bundle.mode)
+                    }}
+                    className={cn(
+                      "flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left transition-colors",
+                      active
+                        ? "border-primary/50 bg-primary/10 text-foreground"
+                        : "border-border/60 bg-background/40 hover:border-border hover:bg-muted/60",
+                    )}
+                  >
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="flex shrink-0 overflow-hidden rounded-full border border-border/80">
+                        <span className="h-3.5 w-2" style={{ backgroundColor: bundle.swatches[0] }} />
+                        <span className="h-3.5 w-2" style={{ backgroundColor: bundle.swatches[1] }} />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="truncate text-xs font-medium">{bundle.label}</span>
+                          <span className="rounded bg-primary/15 px-1 py-px text-[10px] font-medium text-primary">
+                            {bundle.badge}
+                          </span>
+                        </div>
+                        <p className="truncate text-[10px] text-muted-foreground">{bundle.description}</p>
+                      </div>
+                    </div>
+                    {active ? <Check className="size-3.5 shrink-0 text-primary" /> : null}
+                  </button>
+                )
+              })}
+            </div>
+            <DropdownMenuSeparator />
             <DropdownMenuLabel className="text-xs text-muted-foreground">明暗模式</DropdownMenuLabel>
             <DropdownMenuItem className="cursor-pointer justify-between text-xs" onSelect={() => setTheme("light")}>
               <span className="inline-flex items-center gap-2"><Sun className="size-3.5" />浅色</span>
@@ -368,7 +412,7 @@ export function MonitorHeader() {
         )}
       </div>
       <Dialog open={mainInstanceDialogOpen} onOpenChange={setMainInstanceDialogOpen}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>编辑主实例</DialogTitle>
             <DialogDescription>

@@ -535,3 +535,61 @@ func TestChannelDiscountRateValidationAndDefault(t *testing.T) {
 		t.Fatal("expected error for discount_rate < 0.01")
 	}
 }
+
+func TestCreateChannelAPIKeyAndExternalRechargeURL(t *testing.T) {
+	svc, _ := testService(t)
+
+	// Invalid scheme rejected
+	if _, err := svc.Create(CreateInput{
+		Name:                "xss-link",
+		Type:                storage.ChannelTypeNewAPI,
+		SiteURL:             "https://newapi.example.com",
+		ExternalRechargeURL: "javascript:alert(1)",
+		CredentialMode:      storage.CredentialModeToken,
+		TokenCredential:     `{"api_key":"sk-demo-newapi"}`,
+	}); err == nil {
+		t.Fatal("expected invalid scheme error for javascript: URL")
+	}
+
+	// NewAPI pure APIKey without UserID + valid external recharge URL succeeds
+	newapiCh, err := svc.Create(CreateInput{
+		Name:                "newapi-key",
+		Type:                storage.ChannelTypeNewAPI,
+		SiteURL:             "https://newapi.example.com",
+		ExternalRechargeURL: "https://shop.example.com/cards",
+		CredentialMode:      storage.CredentialModeToken,
+		TokenCredential:     `{"api_key":"sk-demo-newapi"}`,
+	})
+	if err != nil {
+		t.Fatalf("create newapi api_key channel: %v", err)
+	}
+	if newapiCh.ExternalRechargeURL != "https://shop.example.com/cards" {
+		t.Fatalf("external_recharge_url = %q", newapiCh.ExternalRechargeURL)
+	}
+	if kind := svc.DetectTokenKind(newapiCh); kind != "api_key" {
+		t.Fatalf("DetectTokenKind = %q, want api_key", kind)
+	}
+	session, err := svc.buildSessionFromToken(newapiCh)
+	if err != nil || session.APIKey != "sk-demo-newapi" {
+		t.Fatalf("buildSessionFromToken newapi api_key = %+v, err=%v", session, err)
+	}
+
+	// Sub2API APIKey also succeeds
+	sub2Ch, err := svc.Create(CreateInput{
+		Name:            "sub2-key",
+		Type:            storage.ChannelTypeSub2API,
+		SiteURL:         "https://sub2.example.com",
+		CredentialMode:  storage.CredentialModeToken,
+		TokenCredential: `{"api_key":"sk-demo-sub2"}`,
+	})
+	if err != nil {
+		t.Fatalf("create sub2api api_key channel: %v", err)
+	}
+	if kind := svc.DetectTokenKind(sub2Ch); kind != "api_key" {
+		t.Fatalf("sub2 DetectTokenKind = %q, want api_key", kind)
+	}
+	sub2Sess, err := svc.buildSessionFromToken(sub2Ch)
+	if err != nil || sub2Sess.APIKey != "sk-demo-sub2" {
+		t.Fatalf("buildSessionFromToken sub2 api_key = %+v, err=%v", sub2Sess, err)
+	}
+}

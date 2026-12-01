@@ -116,7 +116,7 @@ export function CaptchaFormDialog({ open, onOpenChange, config }: CaptchaFormDia
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{isEdit ? "编辑打码平台" : "新增打码平台"}</DialogTitle>
           <DialogDescription>

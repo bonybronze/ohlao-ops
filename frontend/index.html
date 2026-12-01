@@ -1,12 +1,29 @@
 <!-- OHLao Ops | Author: ohlao -->
 <!doctype html>
-<html lang="zh-CN" class="ui-theme" data-ui-design="base" data-ui-palette="neutral-black" data-ui-font="geist" data-ui-mode="light">
+<html lang="zh-CN" class="ui-theme" data-ui-design="liquid-glass" data-ui-palette="glacier" data-ui-font="geist" data-ui-mode="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="author" content="ohlao" />
     <title>OHLao Ops</title>
     <meta name="description" content="Self-hosted monitoring panel for NewAPI and Sub2API upstream operations" />
+    <script>
+      (function () {
+        try {
+          var d = localStorage.getItem('ohlao_ops_ui_design_v1') || 'liquid-glass';
+          var p = localStorage.getItem('ohlao_ops_ui_palette_v1') || 'glacier';
+          var den = localStorage.getItem('ohlao_ops_ui_density_v1') || 'comfortable';
+          var m = localStorage.getItem('theme') || 'light';
+          var dark = m === 'dark' || (m === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var root = document.documentElement;
+          root.dataset.uiDesign = d;
+          root.dataset.uiPalette = p;
+          root.dataset.uiDensity = den;
+          root.dataset.uiMode = dark ? 'dark' : 'light';
+          if (dark) root.classList.add('dark');
+        } catch (e) {}
+      })();
+    </script>
     <link rel="icon" href="./icon-light-32x32.png" media="(prefers-color-scheme: light)" />
     <link rel="icon" href="./icon-dark-32x32.png" media="(prefers-color-scheme: dark)" />
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />

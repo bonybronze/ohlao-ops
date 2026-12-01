@@ -58,7 +58,7 @@ const ROUTE_COMMANDS: Array<{
   keywords: string
   icon: typeof Home
 }> = [
-  { path: "/", title: "工作台首页", subtitle: "全局余额、采集健康度与近期变更", keywords: "home dashboard 首页 总览", icon: Home },
+  { path: "/", title: "工作台", subtitle: "全局余额、急需处理告警与采集健康度", keywords: "home dashboard workbench 工作台 首页 总览", icon: Home },
   { path: "/runtime", title: "实时监控", subtitle: "运行水位、分组并发与队列健康", keywords: "runtime monitor 实时监控 运行态", icon: Activity },
   { path: "/runtime/alerts", title: "异常与热态", subtitle: "热态账号追踪与最新错误日志", keywords: "runtime alerts errors 异常 热态 错误", icon: Activity },
   { path: "/scheduler", title: "动态调度", subtitle: "自适应调度策略与事件流", keywords: "scheduler adaptive 动态调度 策略", icon: Bot },

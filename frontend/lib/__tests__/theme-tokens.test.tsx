@@ -24,16 +24,16 @@ describe('ThemeProvider design system integration', () => {
     document.documentElement.removeAttribute('data-ui-palette')
   })
 
-  it('defaults to base + neutral-black and syncs dataset & storage on updates', async () => {
+  it('defaults to liquid-glass + glacier and syncs dataset & storage on updates', async () => {
     render(
       <ThemeProvider attribute="class" defaultTheme="light">
         <Probe />
       </ThemeProvider>,
     )
 
-    expect(screen.getByTestId('state')).toHaveTextContent('base:neutral-black')
-    expect(document.documentElement.dataset.uiDesign).toBe('base')
-    expect(document.documentElement.dataset.uiPalette).toBe('neutral-black')
+    expect(screen.getByTestId('state')).toHaveTextContent('liquid-glass:glacier')
+    expect(document.documentElement.dataset.uiDesign).toBe('liquid-glass')
+    expect(document.documentElement.dataset.uiPalette).toBe('glacier')
     expect(document.documentElement.classList.contains('ui-theme')).toBe(true)
 
     await act(async () => {

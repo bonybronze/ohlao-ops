@@ -77,6 +77,7 @@ type AuthSession struct {
 	// UserID 上游账号 ID 字符串。NewAPI 必须在后续请求头里附带 `New-Api-User: <id>`。
 	// 不是机密信息，channel 层按明文存。
 	UserID       string
+	APIKey       string
 	AccessToken  string
 	RefreshToken string
 	Cookie       string

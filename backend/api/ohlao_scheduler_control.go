@@ -18,6 +18,7 @@ import (
 	"github.com/bejix/upstream-ops/backend/sub2api"
 	"github.com/gin-gonic/gin"
 	"github.com/lib/pq"
+	"gorm.io/gorm"
 )
 
 func ohlaoSchedulerAccounts(c *gin.Context, d *Deps) {
@@ -55,6 +56,13 @@ func ohlaoSchedulerAccounts(c *gin.Context, d *Deps) {
 	for i := range items {
 		items[i].RateGuardExempt = exemptAccounts[items[i].ID]
 	}
+	var opsDB = func() *gorm.DB {
+		if d != nil {
+			return d.DB
+		}
+		return nil
+	}()
+	enrichSchedulerWithQuotaAndStates(ctx, db, opsDB, items, groups, time.Now())
 	strategy, _ := loadOHLaoSchedulerStrategy(ctx, db)
 	strategy.PriorityPresets = priorityPresets
 	strategy.RateGuardCron = ohlaoSchedulerRateGuardCron(d)

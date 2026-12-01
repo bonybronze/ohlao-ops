@@ -29,6 +29,7 @@ import { useOHLaoAdaptiveDispatch, useOHLaoAIAdvisor, useOHLaoSchedulerAccounts,
 import { useTriggerRefresh } from "@/lib/refresh-context"
 import { checkSchedulerGroupAccountsStream } from "@/lib/sync-stream"
 import { cn } from "@/lib/utils"
+import { money } from "@/lib/format"
 import type {
   OHLaoRateGuardExemptionUpdate,
   OHLaoSchedulerAccount,
@@ -422,8 +423,8 @@ export default function SchedulerPage() {
           onChange={(v) => setActiveTab(v as SchedulerTab)}
         />
         <div className="flex flex-wrap items-center gap-1.5 px-1">
-          <Badge variant="outline" className={snapshot.data?.source.connected ? "border-success/30 text-success" : "border-danger/30 text-danger"}>
-            {snapshot.data?.source.connected ? "Sub2API 已连接" : "数据源未连接"}
+          <Badge variant="outline" className={snapshot.data?.source?.connected ? "border-success/30 text-success" : "border-danger/30 text-danger"}>
+            {snapshot.data?.source?.connected ? "Sub2API 已连接" : "数据源未连接"}
           </Badge>
           <Badge variant="outline" className={strategy?.advanced_enabled ? "border-success/30 text-success" : "border-warning/30 text-warning"}>
             高级调度 {strategy?.advanced_enabled ? "已开启" : "未开启"}
@@ -545,9 +546,9 @@ export default function SchedulerPage() {
           </form>
         </CardHeader>
         <CardContent className="px-4 pb-4">
-          {snapshot.data?.source.error ? (
+          {snapshot.data?.source?.error ? (
             <div className="mb-3 rounded-lg border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">
-              {snapshot.data.source.error}
+              {snapshot.data?.source?.error}
             </div>
           ) : null}
 
@@ -629,11 +630,33 @@ export default function SchedulerPage() {
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 pt-0.5 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-xs">
                       <span className="inline-flex items-center gap-1 text-muted-foreground tabular-nums">
                         <ChevronRight className="size-3.5 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
                         共 {section.accounts.length} 个账号
                       </span>
+                      {groupMode === "group" && section.group && (section.group.available_balance_usd != null || section.group.avg_quota_remaining_pct != null) ? (
+                        <div className="flex flex-wrap items-center gap-1">
+                          {section.group.available_balance_usd != null ? (
+                            <span
+                              className={cn(
+                                "rounded border px-1.5 py-px font-mono text-[10px] font-medium tabular-nums",
+                                (section.group.low_balance_channel_count ?? 0) > 0
+                                  ? "border-warning/35 bg-warning/10 text-warning"
+                                  : "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+                              )}
+                              title={`按组去重聚合 ${section.group.balance_channel_count ?? 0} 个绑定渠道可用余额${(section.group.low_balance_channel_count ?? 0) > 0 ? `（含 ${section.group.low_balance_channel_count} 个低余额）` : ""}`}
+                            >
+                              可用 {money(section.group.available_balance_usd)} · {section.group.balance_channel_count ?? 0}渠道
+                            </span>
+                          ) : null}
+                          {section.group.avg_quota_remaining_pct != null ? (
+                            <span className="rounded border border-sky-500/30 bg-sky-500/10 px-1.5 py-px font-mono text-[10px] font-medium text-sky-700 tabular-nums dark:text-sky-300">
+                              配额余量 {section.group.avg_quota_remaining_pct.toFixed(0)}%
+                            </span>
+                          ) : null}
+                        </div>
+                      ) : null}
                       {groupMode === "group" && section.group ? (
                         <Button
                           type="button"
@@ -673,7 +696,33 @@ export default function SchedulerPage() {
                     >
                       <ChevronRight className={cn("size-4 shrink-0 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none", !isCollapsed && "rotate-90")} />
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold">{section.name}</p>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="truncate text-sm font-semibold">{section.name}</p>
+                          {groupMode === "group" && section.group?.available_balance_usd != null ? (
+                            <Badge
+                              variant="outline"
+                              className={cn(
+                                "px-1.5 py-0 font-mono text-[11px] tabular-nums",
+                                (section.group.low_balance_channel_count ?? 0) > 0
+                                  ? "border-warning/35 bg-warning/10 text-warning"
+                                  : "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+                              )}
+                            >
+                              可用总额 {money(section.group.available_balance_usd)} · {section.group.balance_channel_count ?? 0} 渠道
+                            </Badge>
+                          ) : null}
+                          {groupMode === "group" && section.group?.avg_quota_remaining_pct != null ? (
+                            <Badge variant="outline" className="border-sky-500/30 bg-sky-500/10 px-1.5 py-0 font-mono text-[11px] text-sky-700 tabular-nums dark:text-sky-300">
+                              OAuth 余量 {section.group.avg_quota_remaining_pct.toFixed(0)}%
+                            </Badge>
+                          ) : null}
+                          {groupMode === "group" && section.group?.priority_min != null && section.group?.priority_max != null ? (
+                            <span className="rounded bg-muted px-1.5 py-px font-mono text-[10px] text-muted-foreground tabular-nums">
+                              P{section.group.priority_min}–P{section.group.priority_max}
+                              {section.group.scheduling_mode === "weighted_lb" ? " · 加权LB" : ""}
+                            </span>
+                          ) : null}
+                        </div>
                         <p className="text-xs text-muted-foreground">
                           {section.accounts.length} 个账号 · 可调度 {section.schedulable} · 已暂停 {section.paused} · 错误 {section.errors} · 慢源 {slowCount}
                         </p>
@@ -779,7 +828,7 @@ export default function SchedulerPage() {
                   <>
                     <Layers3 className="size-6 text-muted-foreground/60" />
                     <p className="text-sm text-muted-foreground">
-                      {snapshot.data?.source.connected ? "暂无可展示的调度账号" : "数据源未连接，暂时无法拉取账号"}
+                      {snapshot.data?.source?.connected ? "暂无可展示的调度账号" : "数据源未连接，暂时无法拉取账号"}
                     </p>
                   </>
                 )}

@@ -117,3 +117,79 @@ func TestSessionManualRetryAndCancelledWait(t *testing.T) {
 		t.Fatal("manual success did not clear retry state")
 	}
 }
+
+type transientCheckConnector struct {
+	connector.Connector
+	checkCalls atomic.Int32
+	loginCalls atomic.Int32
+	checkErr   error
+}
+
+func (c *transientCheckConnector) CheckAuth(context.Context, *connector.Channel, *connector.AuthSession) error {
+	c.checkCalls.Add(1)
+	return c.checkErr
+}
+
+func (c *transientCheckConnector) Login(context.Context, *connector.Channel) (*connector.AuthSession, error) {
+	c.loginCalls.Add(1)
+	return &connector.AuthSession{
+		UserID:    "1",
+		Cookie:    "session=new-" + string(rune('0'+c.loginCalls.Load())),
+		ExpiresAt: time.Now().Add(24 * time.Hour),
+	}, nil
+}
+
+func TestNewAPITransientErrorDoesNotMintDuplicateLoginSessions(t *testing.T) {
+	s, cipher := testService(t)
+	cred, _ := cipher.Encrypt("secret-pass")
+	c := &storage.Channel{
+		Name:           "newapi-flood-guard",
+		Type:           storage.ChannelTypeNewAPI,
+		SiteURL:        "https://example.test",
+		Username:       "ops",
+		PasswordCipher: cred,
+		CredentialMode: storage.CredentialModePassword,
+	}
+	if err := s.Channels.Create(c); err != nil {
+		t.Fatal(err)
+	}
+	resolved := &connector.Channel{ID: c.ID, Type: connector.TypeNewAPI, SiteURL: c.SiteURL}
+	conn := &transientCheckConnector{}
+
+	// 1. Initial login mints exactly 1 session and marks verified TTL.
+	if _, err := s.EnsureSession(context.Background(), c, resolved, conn); err != nil {
+		t.Fatalf("initial EnsureSession: %v", err)
+	}
+	if conn.loginCalls.Load() != 1 {
+		t.Fatalf("initial loginCalls = %d, want 1", conn.loginCalls.Load())
+	}
+
+	// 2. Subsequent calls within SessionCheckTTL reuse without even calling CheckAuth.
+	if _, err := s.EnsureSession(context.Background(), c, resolved, conn); err != nil {
+		t.Fatalf("cached EnsureSession: %v", err)
+	}
+	if conn.checkCalls.Load() != 0 || conn.loginCalls.Load() != 1 {
+		t.Fatalf("expected TTL cache hit, check=%d login=%d", conn.checkCalls.Load(), conn.loginCalls.Load())
+	}
+
+	// 3. After TTL expires, HTTP 429 on CheckAuth MUST NOT trigger another Login.
+	val, _ := s.sessionAttempts.Load(c.ID)
+	val.(*sessionAttempt).verifiedAt = time.Now().Add(-10 * time.Minute)
+	conn.checkErr = &connector.HTTPStatusErr{StatusCode: 429, Summary: "Too Many Requests"}
+	if _, err := s.EnsureSession(context.Background(), c, resolved, conn); err == nil {
+		t.Fatal("expected 429 error to propagate cleanly")
+	}
+	if conn.loginCalls.Load() != 1 {
+		t.Fatalf("429 CheckAuth minted duplicate login session! loginCalls = %d", conn.loginCalls.Load())
+	}
+
+	// 4. Genuine 401 after retry cooldown DOES re-login cleanly.
+	val.(*sessionAttempt).retryAt = time.Now().Add(-time.Second)
+	conn.checkErr = &connector.HTTPStatusErr{StatusCode: 401, Summary: "Unauthorized"}
+	if _, err := s.EnsureSession(context.Background(), c, resolved, conn); err != nil {
+		t.Fatalf("401 recovery failed: %v", err)
+	}
+	if conn.loginCalls.Load() != 2 {
+		t.Fatalf("expected re-login on 401, got loginCalls=%d", conn.loginCalls.Load())
+	}
+}

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"net"
 	"net/http"
 	"net/url"
 	"sort"
@@ -30,7 +31,20 @@ type Client struct {
 }
 
 func New() *Client {
+	transport := &http.Transport{
+		Proxy: http.ProxyFromEnvironment,
+		DialContext: (&net.Dialer{
+			Timeout:   10 * time.Second,
+			KeepAlive: 30 * time.Second,
+		}).DialContext,
+		TLSHandshakeTimeout:   10 * time.Second,
+		ResponseHeaderTimeout: 25 * time.Second,
+		IdleConnTimeout:       30 * time.Second,
+		MaxIdleConns:          32,
+		MaxIdleConnsPerHost:   4,
+	}
 	c := resty.New().
+		SetTransport(transport).
 		SetTimeout(30*time.Second).
 		SetHeader("User-Agent", "upstream-ops/0.1").
 		SetHeader("Accept", "application/json")
@@ -135,31 +149,42 @@ func (c *Client) Login(ctx context.Context, ch *connector.Channel) (*connector.A
 	}, nil
 }
 
+func isNewAPIKeyOnly(session *connector.AuthSession) bool {
+	if session == nil {
+		return false
+	}
+	return strings.TrimSpace(session.APIKey) != "" &&
+		strings.TrimSpace(session.Cookie) == "" &&
+		strings.TrimSpace(session.AccessToken) == ""
+}
+
 func (c *Client) CheckAuth(ctx context.Context, ch *connector.Channel, session *connector.AuthSession) error {
 	if session == nil || !newAPIHasAuth(session) {
-		return errors.New("missing newapi credential: 需要提供 Cookie 或系统访问令牌")
+		return errors.New("missing newapi credential: 需要提供 API Key、Cookie 或系统访问令牌")
+	}
+	if isNewAPIKeyOnly(session) {
+		_, err := c.getRaw(ctx, strings.TrimRight(ch.SiteURL, "/")+"/v1/dashboard/billing/subscription", session)
+		return err
 	}
 	_, err := c.getJSON(ctx, strings.TrimRight(ch.SiteURL, "/")+"/api/user/self", session)
 	return err
 }
 
 // newAPIHasAuth 判断 session 是否带有 NewAPI 通过鉴权所必需的凭据。
-// NewAPI 支持两种鉴权：
+// NewAPI 支持三种鉴权：
 //   - 浏览器 session：Cookie 头（典型值 session=xxxxx; ...）
 //   - 系统访问令牌：Authorization 头（user.access_token，32 位字符串）
-//
-// 两者都需要搭配 New-Api-User 头，见 applyNewAPIAuth。
+//   - 网关令牌 API Key：Authorization: Bearer sk-...（免登录、0 会话、无需 UserID）
 func newAPIHasAuth(session *connector.AuthSession) bool {
 	if session == nil {
 		return false
 	}
-	return strings.TrimSpace(session.Cookie) != "" || strings.TrimSpace(session.AccessToken) != ""
+	return strings.TrimSpace(session.Cookie) != "" ||
+		strings.TrimSpace(session.AccessToken) != "" ||
+		strings.TrimSpace(session.APIKey) != ""
 }
 
 // applyNewAPIAuth 把当前 session 的鉴权头挂到 resty 请求上。
-//   - 优先 Cookie（浏览器 session）；
-//   - 没填 Cookie 但填了 AccessToken 时改走 Authorization: <token>，对应 NewAPI 的系统访问令牌；
-//   - New-Api-User 始终带上（NewAPI 即便用 session 也要求这个头）。
 func applyNewAPIAuth(req *resty.Request, session *connector.AuthSession) {
 	if session == nil {
 		return
@@ -169,6 +194,9 @@ func applyNewAPIAuth(req *resty.Request, session *connector.AuthSession) {
 	} else if token := strings.TrimSpace(session.AccessToken); token != "" {
 		// NewAPI middleware 会自动去掉 "Bearer " 前缀，这里直接给裸 token，行为最贴近 dashboard。
 		req.SetHeader("Authorization", token)
+	} else if apiKey := strings.TrimSpace(session.APIKey); apiKey != "" {
+		req.SetHeader("Authorization", "Bearer "+apiKey)
+		return
 	}
 	if strings.TrimSpace(session.UserID) != "" {
 		req.SetHeader("New-Api-User", session.UserID)
@@ -177,6 +205,33 @@ func applyNewAPIAuth(req *resty.Request, session *connector.AuthSession) {
 
 func (c *Client) GetBalance(ctx context.Context, ch *connector.Channel, session *connector.AuthSession) (*connector.BalanceResult, error) {
 	site := strings.TrimRight(ch.SiteURL, "/")
+	if isNewAPIKeyOnly(session) {
+		subBody, err := c.getRaw(ctx, site+"/v1/dashboard/billing/subscription", session)
+		if err != nil {
+			return nil, fmt.Errorf("newapi billing subscription: %w", err)
+		}
+		var sub struct {
+			HardLimitUSD       float64 `json:"hard_limit_usd"`
+			SystemHardLimitUSD float64 `json:"system_hard_limit_usd"`
+		}
+		if err := json.Unmarshal(subBody, &sub); err != nil {
+			return nil, fmt.Errorf("newapi billing subscription decode: %w", err)
+		}
+		limitUSD := sub.HardLimitUSD
+		if limitUSD <= 0 {
+			limitUSD = sub.SystemHardLimitUSD
+		}
+		now := time.Now()
+		usedUSD, err := c.fetchNewAPIKeyUsageUSD(ctx, site, session, now.AddDate(0, 0, -90), now.AddDate(0, 0, 1))
+		if err != nil {
+			return nil, err
+		}
+		balance := math.Max(0, limitUSD-usedUSD)
+		return &connector.BalanceResult{
+			Balance:   connector.ApplyRechargeMultiplier(balance, ch.RechargeMultiplier, ch.RechargeMultiplierMode),
+			SampledAt: now,
+		}, nil
+	}
 	statusBody, err := c.getJSON(ctx, site+"/api/status", nil)
 	if err != nil {
 		return nil, fmt.Errorf("newapi status: %w", err)
@@ -212,6 +267,23 @@ func (c *Client) GetBalance(ctx context.Context, ch *connector.Channel, session 
 
 func (c *Client) GetCosts(ctx context.Context, ch *connector.Channel, session *connector.AuthSession) (*connector.CostResult, error) {
 	site := strings.TrimRight(ch.SiteURL, "/")
+	if isNewAPIKeyOnly(session) {
+		now := time.Now()
+		todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+		tomorrow := todayStart.AddDate(0, 0, 1)
+		todayCost, err := c.fetchNewAPIKeyUsageUSD(ctx, site, session, todayStart, tomorrow)
+		if err != nil {
+			return nil, err
+		}
+		totalCost, err := c.fetchNewAPIKeyUsageUSD(ctx, site, session, todayStart.AddDate(0, 0, -90), tomorrow)
+		if err != nil {
+			return nil, err
+		}
+		return &connector.CostResult{
+			TodayCost: connector.ApplyRechargeMultiplier(todayCost, ch.RechargeMultiplier, ch.RechargeMultiplierMode),
+			TotalCost: connector.ApplyRechargeMultiplier(totalCost, ch.RechargeMultiplier, ch.RechargeMultiplierMode),
+		}, nil
+	}
 	statusBody, err := c.getJSON(ctx, site+"/api/status", nil)
 	if err != nil {
 		return nil, fmt.Errorf("newapi status: %w", err)
@@ -328,7 +400,7 @@ func (c *Client) statQuota(ctx context.Context, site, statsPath string, session 
 		strconv.FormatInt(start.Unix(), 10) + "&end_timestamp=" + strconv.FormatInt(end.Unix(), 10) + "&group="
 	var logBody []byte
 	var err error
-	for attempt := 0; attempt < 5; attempt++ {
+	for attempt := 0; attempt < 3; attempt++ {
 		if attempt > 0 {
 			delay := time.Duration(attempt*attempt) * 500 * time.Millisecond
 			select {
@@ -362,6 +434,31 @@ func isNewAPIRateLimitError(err error) bool {
 }
 
 func (c *Client) GetRates(ctx context.Context, ch *connector.Channel, session *connector.AuthSession) ([]connector.RateResult, error) {
+	if isNewAPIKeyOnly(session) {
+		body, err := c.getJSON(ctx, strings.TrimRight(ch.SiteURL, "/")+"/api/pricing", nil)
+		if err != nil {
+			return nil, fmt.Errorf("newapi pricing: %w", err)
+		}
+		var pricing struct {
+			GroupRatio map[string]float64 `json:"group_ratio"`
+		}
+		if err := json.Unmarshal(body, &pricing); err != nil {
+			return nil, fmt.Errorf("newapi pricing decode: %w", err)
+		}
+		names := make([]string, 0, len(pricing.GroupRatio))
+		for name := range pricing.GroupRatio {
+			names = append(names, name)
+		}
+		sort.Strings(names)
+		out := make([]connector.RateResult, 0, len(names))
+		for _, name := range names {
+			out = append(out, connector.RateResult{
+				ModelName: name,
+				Ratio:     pricing.GroupRatio[name],
+			})
+		}
+		return out, nil
+	}
 	body, err := c.getJSON(ctx, strings.TrimRight(ch.SiteURL, "/")+"/api/user/self/groups", session)
 	if err != nil {
 		return nil, fmt.Errorf("newapi groups: %w", err)
@@ -1325,6 +1422,22 @@ func pagesFromTotal(total int64, pageSize int) int {
 		return 1
 	}
 	return pages
+}
+
+func (c *Client) fetchNewAPIKeyUsageUSD(ctx context.Context, site string, session *connector.AuthSession, start, end time.Time) (float64, error) {
+	u := site + "/v1/dashboard/billing/usage?start_date=" + start.Format("2006-01-02") + "&end_date=" + end.Format("2006-01-02")
+	body, err := c.getRaw(ctx, u, session)
+	if err != nil {
+		return 0, fmt.Errorf("newapi billing usage: %w", err)
+	}
+	var payload struct {
+		TotalUsage float64 `json:"total_usage"`
+	}
+	if err := json.Unmarshal(body, &payload); err != nil {
+		return 0, fmt.Errorf("newapi billing usage decode: %w", err)
+	}
+	// NewAPI OpenAI-compatible billing usage returns total_usage in US cents.
+	return round4(payload.TotalUsage / 100.0), nil
 }
 
 func valueOr[T any](ptr *T, fallback T) T {

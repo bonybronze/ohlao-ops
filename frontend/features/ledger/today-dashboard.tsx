@@ -213,7 +213,7 @@ export function OwnedPoolFinanceSiteCard({
     if (aMoney !== bMoney) return bMoney - aMoney
     return b.total_requests - a.total_requests
   })
-  const sourceError = data?.source.error
+  const sourceError = data?.source?.error
   const summaryManualCost = data?.summary.manual_cost ?? 0
   const summaryGatewayBilledCost = data?.summary.gateway_billed_cost ?? 0
   const summaryGatewayTotalBilledCost = data?.summary.gateway_total_billed_cost ?? summaryGatewayBilledCost
@@ -239,8 +239,8 @@ export function OwnedPoolFinanceSiteCard({
             <Badge variant="outline" className="border-border bg-muted/30 text-[11px] text-muted-foreground">
               {ownedPoolKindLabel(site)}
             </Badge>
-            <Badge variant="outline" className={data?.source.connected ? "border-success/30 text-success" : "border-warning/30 text-warning"}>
-              {ledger.loading && !data ? "读取中" : data?.source.connected ? "已同步" : "待同步"}
+            <Badge variant="outline" className={data?.source?.connected ? "border-success/30 text-success" : "border-warning/30 text-warning"}>
+              {ledger.loading && !data ? "读取中" : data?.source?.connected ? "已同步" : "待同步"}
             </Badge>
           </div>
           <p className="mt-1 truncate text-xs text-muted-foreground">{site.collector_url || site.url}</p>

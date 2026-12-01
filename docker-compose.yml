@@ -38,6 +38,7 @@ services:
       APP_TITLE: ${APP_TITLE:-OHLao Ops}
       SERVER_PORT: 8418
       SERVER_MODE: release
+      OPS_BASE_PATH: ${OPS_BASE_PATH:-}
       DATABASE_DRIVER: postgres
       DATABASE_HOST: postgres
       DATABASE_PORT: 5432

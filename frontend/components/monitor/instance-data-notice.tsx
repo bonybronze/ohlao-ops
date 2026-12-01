@@ -18,7 +18,7 @@ export function InstanceDataNotice({ title, detail }: { title: string; detail: s
           className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-3 text-xs font-medium text-foreground transition-colors hover:border-brand/40 hover:bg-brand/5"
         >
           <ArrowLeft className="size-3.5" />
-          回到当前实例首页
+          回到当前实例工作台
         </Link>
       </CardContent>
     </Card>

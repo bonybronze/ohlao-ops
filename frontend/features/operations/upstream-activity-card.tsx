@@ -303,7 +303,7 @@ export function UpstreamActivityCard({
       </Card>
 
       <Dialog open={showAllAnnouncements} onOpenChange={setShowAllAnnouncements}>
-        <DialogContent className="max-w-3xl">
+        <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-4xl">
           <DialogHeader>
             <DialogTitle>全部上游公告</DialogTitle>
           </DialogHeader>
@@ -329,7 +329,7 @@ export function UpstreamActivityCard({
       </Dialog>
 
       <Dialog open={selectedAnnouncement != null} onOpenChange={(open) => !open && setSelectedAnnouncement(null)}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>{selectedAnnouncement?.title || "上游公告"}</DialogTitle>
           </DialogHeader>

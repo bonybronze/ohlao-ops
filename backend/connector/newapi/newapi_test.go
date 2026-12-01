@@ -537,3 +537,44 @@ func TestCreateUpdateDeleteRevealAPIKey(t *testing.T) {
 func strPtr(v string) *string {
 	return &v
 }
+
+func TestNewAPIKeyModeBalanceCostsRates(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/v1/dashboard/billing/subscription", func(w http.ResponseWriter, r *http.Request) {
+		if got := r.Header.Get("Authorization"); got != "Bearer sk-newapi-test" {
+			t.Fatalf("Authorization = %q", got)
+		}
+		_, _ = w.Write([]byte(`{"hard_limit_usd":100.0,"system_hard_limit_usd":100.0}`))
+	})
+	mux.HandleFunc("/v1/dashboard/billing/usage", func(w http.ResponseWriter, r *http.Request) {
+		if got := r.Header.Get("Authorization"); got != "Bearer sk-newapi-test" {
+			t.Fatalf("Authorization = %q", got)
+		}
+		// Simulate cumulative 25.00 USD (2500 cents)
+		_, _ = w.Write([]byte(`{"total_usage":2500}`))
+	})
+	mux.HandleFunc("/api/pricing", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"success":true,"message":"","data":{"group_ratio":{"default":1.0,"vip":0.6}}}`))
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	c := New()
+	ch := &connector.Channel{SiteURL: srv.URL}
+	sess := &connector.AuthSession{APIKey: "sk-newapi-test"}
+	if err := c.CheckAuth(context.Background(), ch, sess); err != nil {
+		t.Fatalf("CheckAuth: %v", err)
+	}
+	bal, err := c.GetBalance(context.Background(), ch, sess)
+	if err != nil || bal.Balance != 75.0 {
+		t.Fatalf("GetBalance = %#v, err=%v", bal, err)
+	}
+	costs, err := c.GetCosts(context.Background(), ch, sess)
+	if err != nil || costs.TodayCost != 25.0 || costs.TotalCost != 25.0 {
+		t.Fatalf("GetCosts = %#v, err=%v", costs, err)
+	}
+	rates, err := c.GetRates(context.Background(), ch, sess)
+	if err != nil || len(rates) != 2 || rates[0].ModelName != "default" || rates[1].Ratio != 0.6 {
+		t.Fatalf("GetRates = %#v, err=%v", rates, err)
+	}
+}

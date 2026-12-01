@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"log/slog"
 	"math"
 	"net/url"
@@ -47,6 +48,7 @@ type snapshotBundle struct {
 	GroupNames map[int64]string
 	QueueDepth int64
 	QueueGuard bool
+	WeightedLB bool
 }
 
 type Service struct {
@@ -171,10 +173,17 @@ func (s *Service) Run(ctx context.Context) error {
 	s.queueGuardActive = bundle.QueueGuard
 	accounts := bundle.Accounts
 	run.Accounts = len(accounts)
+	if bundle.Metrics == nil {
+		bundle.Metrics = map[int64]Metrics{}
+	}
 
 	if s.cfg.BalanceGuardEnabled {
 		s.applyLowBalanceSignals(ctx, accounts, bundle.Metrics)
 	}
+	applyNativeCooldownSignals(accounts, bundle.Metrics, now)
+	applyOAuthQuotaSignals(accounts, bundle.Metrics, now)
+	applyGroupContextSignals(accounts, bundle.Metrics, s.cfg, bundle.WeightedLB, now)
+	applyChannelFailureAggregation(accounts, bundle.Metrics)
 
 	previous, err := s.states.List(ctx)
 	if err != nil {
@@ -191,11 +200,14 @@ func (s *Service) Run(ctx context.Context) error {
 	for _, account := range accounts {
 		row := stateByID[account.ID]
 		initializeState(&row, account)
+		m := bundle.Metrics[account.ID]
+		applyEWMAAndStickyGrace(row, &m, now)
+		bundle.Metrics[account.ID] = m
 		if isOperatorDisabled(account) {
-			decisions = append(decisions, evaluateDisabledAccount(account, row, bundle.Metrics[account.ID]))
+			decisions = append(decisions, evaluateDisabledAccount(account, row, m))
 			continue
 		}
-		item := evaluateAccount(policy, account, row, bundle.Metrics[account.ID], now)
+		item := evaluateAccount(policy, account, row, m, now)
 		decisions = append(decisions, item)
 	}
 
@@ -303,12 +315,14 @@ func (s *Service) loadLiveSnapshot(ctx context.Context, conn *sql.Conn, now time
 	if err != nil {
 		return nil, fmt.Errorf("load account metrics: %w", err)
 	}
+	weightedLB := loadOpenAIWeightedLBEnabled(ctx, conn)
 	return &snapshotBundle{
 		Accounts:   accounts,
 		Metrics:    metrics,
 		GroupNames: groupNames,
 		QueueDepth: queueDepth,
 		QueueGuard: queueGuard,
+		WeightedLB: weightedLB,
 	}, nil
 }
 
@@ -452,8 +466,60 @@ func (s *Service) dispatchKeyErrorRateAlerts(ctx context.Context, decisions []de
 	if policy.SchedulerKeyErrorRateThreshold <= 0 || policy.SchedulerKeyErrorMinRequests1m <= 0 {
 		return
 	}
+
+	var triggered []decision
+	byChannel := map[string][]decision{}
 	for _, item := range decisions {
 		if !accountAvailable(item.account, now) || item.metrics.Attempts1m < policy.SchedulerKeyErrorMinRequests1m || item.metrics.SourceErrorRate1m < policy.SchedulerKeyErrorRateThreshold {
+			continue
+		}
+		triggered = append(triggered, item)
+		if key := strings.TrimSpace(item.metrics.ChannelKey); key != "" {
+			byChannel[key] = append(byChannel[key], item)
+		}
+	}
+
+	sentChannels := map[string]bool{}
+	for key, groupItems := range byChannel {
+		if len(groupItems) < 2 {
+			continue
+		}
+		sentChannels[key] = true
+		var totalAttempts, totalSuccesses, totalHard, totalSoft, totalRL int64
+		names := make([]string, 0, len(groupItems))
+		for _, it := range groupItems {
+			totalAttempts += it.metrics.Attempts1m
+			totalSuccesses += it.metrics.Successes1m
+			totalHard += it.metrics.HardErrors1m
+			totalSoft += it.metrics.SoftErrors1m
+			totalRL += it.metrics.RateLimitErrors1m
+			names = append(names, fmt.Sprintf("%s(#%d %.1f%%)", it.account.Name, it.account.ID, it.metrics.SourceErrorRate1m*100))
+		}
+		aggErrRate := rate(totalHard+totalSoft, totalAttempts)
+		cooldownID := channelAlertCooldownID(key)
+		if err := s.dispatcher.Dispatch(ctx, notify.Message{
+			Event:       storage.EventSchedulerKeyErrorRateHigh,
+			CooldownKey: cooldownID,
+			Subject:     fmt.Sprintf("上游渠道并发波动告警: %s（%d 个账号错误率超标）", key, len(groupItems)),
+			Body: fmt.Sprintf(
+				"渠道标识: %s\n并发超标账号数: %d\n受影响账号: %s\n汇总短窗请求: %d，成功: %d，汇总上游错率: %.1f%%\n硬错误: %d，软错误: %d，限流: %d",
+				key,
+				len(groupItems),
+				strings.Join(names, ", "),
+				totalAttempts,
+				totalSuccesses,
+				aggErrRate*100,
+				totalHard,
+				totalSoft,
+				totalRL,
+			),
+		}); err != nil && s.log != nil {
+			s.log.Warn("send channel aggregated error-rate alert", "channel_key", key, "err", err)
+		}
+	}
+
+	for _, item := range triggered {
+		if key := strings.TrimSpace(item.metrics.ChannelKey); key != "" && sentChannels[key] {
 			continue
 		}
 		if err := s.dispatcher.Dispatch(ctx, notify.Message{
@@ -596,6 +662,15 @@ func copyMetrics(row *storage.AdaptiveDispatchState, metrics Metrics) {
 	row.ProfitPerRequest1h = metrics.ProfitPerRequest1h
 	row.CostSource = metrics.CostSource
 	row.DiscountRate = metrics.DiscountRate
+	row.EWMAErrorRate = metrics.EWMAErrorRate
+	row.EWMATTFTMs = metrics.EWMATTFTMs
+	row.NativeCooldownUntil = metrics.NativeCooldownUntil
+	row.NativeCooldownReason = metrics.NativeCooldownReason
+	row.GroupTTFTBaselineMs = metrics.GroupTTFTBaselineMs
+	row.QuotaRemainingPct = metrics.QuotaRemainingPct
+	row.QuotaResetAt = metrics.QuotaResetAt
+	row.ChannelKey = metrics.ChannelKey
+	row.ChannelDegraded = metrics.ChannelDegraded
 }
 
 func (s *Service) apply(
@@ -617,6 +692,10 @@ func (s *Service) apply(
 
 	if isOperatorDisabled(account) {
 		row.LastAction = "inactive_skip"
+		return nil
+	}
+	if metrics.NativeCooldownActive {
+		row.LastAction = "native_cooldown"
 		return nil
 	}
 
@@ -662,7 +741,7 @@ type actionPlan struct {
 
 func (s *Service) planAction(account accountSnapshot, row storage.AdaptiveDispatchState, evaluation Evaluation, metrics Metrics, availableByGroup map[int64]int, now time.Time) actionPlan {
 	policy := NewPolicy(s.cfg)
-	targetPriority := policy.PriorityForState(row.BaselinePriority, evaluation.State)
+	targetPriority := policy.PriorityForStateInGroup(row.BaselinePriority, evaluation.State, metrics)
 	reason := evaluation.Reason
 	if evaluation.State == StateHealthy {
 		if objectivePriority, objectiveReason := policy.PriorityForObjective(row.BaselinePriority, evaluation.State, metrics); objectiveReason != "" {
@@ -758,7 +837,22 @@ func plannedActionLabel(plan actionPlan) string {
 }
 
 func accountAvailable(account accountSnapshot, now time.Time) bool {
-	return account.Status == "active" && account.Schedulable && (account.TempUntil == nil || !account.TempUntil.After(now))
+	if account.Status != "active" || !account.Schedulable {
+		return false
+	}
+	if account.AutoPauseOnExpired && account.ExpiresAt != nil && !now.Before(*account.ExpiresAt) {
+		return false
+	}
+	if account.OverloadUntil != nil && account.OverloadUntil.After(now) {
+		return false
+	}
+	if account.RateLimitResetAt != nil && account.RateLimitResetAt.After(now) {
+		return false
+	}
+	if account.TempUntil != nil && account.TempUntil.After(now) {
+		return false
+	}
+	return true
 }
 
 func decrementAvailableGroups(account accountSnapshot, availableByGroup map[int64]int) {
@@ -890,17 +984,24 @@ func adaptiveWritesEnabled() bool {
 }
 
 type accountSnapshot struct {
-	ID          int64
-	Name        string
-	Platform    string
-	BaseURL     string
-	Status      string
-	Schedulable bool
-	Priority    int64
-	ChannelID   int64
-	GroupIDs    []int64
-	TempUntil   *time.Time
-	TempReason  string
+	ID                 int64
+	Name               string
+	Platform           string
+	BaseURL            string
+	Status             string
+	Schedulable        bool
+	Priority           int64
+	ChannelID          int64
+	GroupIDs           []int64
+	TempUntil          *time.Time
+	TempReason         string
+	RateLimitResetAt   *time.Time
+	OverloadUntil      *time.Time
+	ExpiresAt          *time.Time
+	AutoPauseOnExpired bool
+	SessionWindowEnd   *time.Time
+	ExtraJSON          string
+	ChannelKey         string
 }
 
 func loadAccounts(ctx context.Context, conn *sql.Conn) ([]accountSnapshot, error) {
@@ -915,6 +1016,9 @@ func loadAccounts(ctx context.Context, conn *sql.Conn) ([]accountSnapshot, error
 		         else 0
 		       end,
 		       a.temp_unschedulable_until, coalesce(a.temp_unschedulable_reason, ''),
+		       a.rate_limit_reset_at, a.overload_until, a.expires_at,
+		       coalesce(a.auto_pause_on_expired, false), a.session_window_end,
+		       coalesce(a.extra, '{}'::jsonb)::text,
 		       coalesce(array_agg(ag.group_id order by ag.group_id) filter (where ag.group_id is not null), '{}')
 		from accounts a
 		left join account_groups ag on ag.account_id = a.id
@@ -931,7 +1035,14 @@ func loadAccounts(ctx context.Context, conn *sql.Conn) ([]accountSnapshot, error
 	for rows.Next() {
 		var account accountSnapshot
 		var groups pq.Int64Array
-		if err := rows.Scan(&account.ID, &account.Name, &account.Platform, &account.BaseURL, &account.Status, &account.Schedulable, &account.Priority, &account.ChannelID, &account.TempUntil, &account.TempReason, &groups); err != nil {
+		if err := rows.Scan(
+			&account.ID, &account.Name, &account.Platform, &account.BaseURL, &account.Status,
+			&account.Schedulable, &account.Priority, &account.ChannelID,
+			&account.TempUntil, &account.TempReason,
+			&account.RateLimitResetAt, &account.OverloadUntil, &account.ExpiresAt,
+			&account.AutoPauseOnExpired, &account.SessionWindowEnd, &account.ExtraJSON,
+			&groups,
+		); err != nil {
 			return nil, err
 		}
 		account.GroupIDs = append([]int64(nil), groups...)
@@ -1520,4 +1631,391 @@ func maxInt(a, b int) int {
 		return a
 	}
 	return b
+}
+
+func loadOpenAIWeightedLBEnabled(ctx context.Context, conn *sql.Conn) bool {
+	if conn == nil {
+		return false
+	}
+	rows, err := conn.QueryContext(ctx, `
+		select coalesce(value, '')
+		from settings
+		where key in ('openai_weighted_lb_enabled', 'weighted_load_balancing_enabled', 'gateway_weighted_lb_enabled')
+	`)
+	if err != nil {
+		return false
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var raw string
+		if err := rows.Scan(&raw); err != nil {
+			continue
+		}
+		trimmed := strings.ToLower(strings.TrimSpace(raw))
+		if trimmed == "true" || trimmed == "1" || trimmed == "yes" || trimmed == "enabled" {
+			return true
+		}
+	}
+	return false
+}
+
+func applyNativeCooldownSignals(accounts []accountSnapshot, metrics map[int64]Metrics, now time.Time) {
+	if metrics == nil {
+		return
+	}
+	for _, account := range accounts {
+		var until *time.Time
+		var reason string
+		pick := func(t *time.Time, r string) {
+			if t == nil || t.IsZero() || !t.After(now) {
+				return
+			}
+			if until == nil || t.After(*until) {
+				cp := *t
+				until = &cp
+				reason = r
+			}
+		}
+		pick(account.RateLimitResetAt, "rate_limit")
+		pick(account.OverloadUntil, "overload")
+		pick(account.TempUntil, "temp_unschedulable")
+		if until == nil && account.AutoPauseOnExpired && account.ExpiresAt != nil && !account.ExpiresAt.IsZero() && !account.ExpiresAt.After(now) {
+			cp := *account.ExpiresAt
+			until = &cp
+			reason = "expired"
+		}
+		if until == nil {
+			continue
+		}
+		m := metrics[account.ID]
+		m.NativeCooldownActive = true
+		m.NativeCooldownUntil = until
+		m.NativeCooldownReason = reason
+		metrics[account.ID] = m
+	}
+}
+
+// ExtractOAuthQuotaSignal parses Sub2API OAuth quota utilization hints stored in
+// accounts.extra and computes the tightest remaining quota percentage.
+func ExtractOAuthQuotaSignal(extraJSON string, sessionWindowEnd *time.Time, now time.Time) (*float64, *time.Time) {
+	raw := strings.TrimSpace(extraJSON)
+	if raw == "" || raw == "{}" || raw == "null" {
+		return nil, nil
+	}
+	var payload map[string]any
+	if err := json.Unmarshal([]byte(raw), &payload); err != nil || len(payload) == 0 {
+		return nil, nil
+	}
+
+	type candidate struct {
+		remainingPct float64
+		resetAt      *time.Time
+	}
+	candidates := make([]candidate, 0, 3)
+
+	collect := func(usedKey, resetKey string) {
+		usedRaw, ok := payload[usedKey]
+		if !ok || usedRaw == nil {
+			return
+		}
+		usedVal, ok := parseFloatAny(usedRaw)
+		if !ok || math.IsNaN(usedVal) || math.IsInf(usedVal, 0) {
+			return
+		}
+		// Normalize 0..1 fractions (e.g. grok_sched_utilization = 0.86) to 0..100%.
+		if usedVal > 0 && usedVal <= 1 {
+			usedVal *= 100
+		}
+		var resetAt *time.Time
+		if resetKey != "" {
+			if resetRaw, hasReset := payload[resetKey]; hasReset {
+				resetAt = parseTimeAny(resetRaw)
+			}
+		}
+		if resetAt == nil && sessionWindowEnd != nil && !sessionWindowEnd.IsZero() {
+			cp := *sessionWindowEnd
+			resetAt = &cp
+		}
+		if resetAt != nil && !resetAt.After(now) {
+			return
+		}
+		rem := clampFloat(100-usedVal, 0, 100)
+		candidates = append(candidates, candidate{remainingPct: rem, resetAt: resetAt})
+	}
+
+	collect("codex_5h_used_percent", "codex_5h_reset_at")
+	collect("codex_7d_used_percent", "codex_7d_reset_at")
+	collect("grok_sched_utilization", "grok_sched_reset_at")
+
+	if len(candidates) == 0 {
+		return nil, nil
+	}
+	best := candidates[0]
+	for _, item := range candidates[1:] {
+		if item.remainingPct < best.remainingPct {
+			best = item
+		}
+	}
+	rem := best.remainingPct
+	return &rem, best.resetAt
+}
+
+func applyOAuthQuotaSignals(accounts []accountSnapshot, metrics map[int64]Metrics, now time.Time) {
+	if metrics == nil {
+		return
+	}
+	for _, account := range accounts {
+		remPct, resetAt := ExtractOAuthQuotaSignal(account.ExtraJSON, account.SessionWindowEnd, now)
+		if remPct == nil {
+			continue
+		}
+		m := metrics[account.ID]
+		m.QuotaRemainingPct = remPct
+		m.QuotaResetAt = resetAt
+		if *remPct < 15 {
+			m.QuotaLow = true
+		}
+		if resetAt != nil && resetAt.After(now) && resetAt.Sub(now) <= 2*time.Hour && *remPct >= 35 {
+			m.QuotaExpiringSoon = true
+		}
+		metrics[account.ID] = m
+	}
+}
+
+func applyGroupContextSignals(accounts []accountSnapshot, metrics map[int64]Metrics, _ config.AdaptiveDispatchConfig, weightedLB bool, _ time.Time) {
+	if metrics == nil {
+		return
+	}
+	groupTTFTs := map[int64][]int64{}
+	groupMinPri := map[int64]int64{}
+	groupMaxPri := map[int64]int64{}
+
+	for _, account := range accounts {
+		m := metrics[account.ID]
+		for _, gid := range account.GroupIDs {
+			if m.LongTTFTP90Ms > 0 {
+				groupTTFTs[gid] = append(groupTTFTs[gid], m.LongTTFTP90Ms)
+			}
+			if _, exists := groupMinPri[gid]; !exists || account.Priority < groupMinPri[gid] {
+				groupMinPri[gid] = account.Priority
+			}
+			if _, exists := groupMaxPri[gid]; !exists || account.Priority > groupMaxPri[gid] {
+				groupMaxPri[gid] = account.Priority
+			}
+		}
+	}
+	groupMedianTTFT := make(map[int64]int64, len(groupTTFTs))
+	for gid, values := range groupTTFTs {
+		groupMedianTTFT[gid] = medianInt64(values)
+	}
+
+	for _, account := range accounts {
+		m := metrics[account.ID]
+		m.GroupWeightedLB = weightedLB
+		var minPri, maxPri int64
+		var baselines []int64
+		for i, gid := range account.GroupIDs {
+			if med := groupMedianTTFT[gid]; med > 0 {
+				baselines = append(baselines, med)
+			}
+			if gMin, ok := groupMinPri[gid]; ok && (i == 0 || gMin < minPri) {
+				minPri = gMin
+			}
+			if gMax, ok := groupMaxPri[gid]; ok && (i == 0 || gMax > maxPri) {
+				maxPri = gMax
+			}
+		}
+		if len(baselines) > 0 {
+			m.GroupTTFTBaselineMs = medianInt64(baselines)
+		}
+		m.GroupMinPriority = minPri
+		m.GroupMaxPriority = maxPri
+		metrics[account.ID] = m
+	}
+}
+
+func applyChannelFailureAggregation(accounts []accountSnapshot, metrics map[int64]Metrics) {
+	if metrics == nil {
+		return
+	}
+	type channelAgg struct {
+		accountIDs     []int64
+		failingAccount int
+	}
+	byKey := map[string]*channelAgg{}
+	for _, account := range accounts {
+		key := resolveDispatchChannelKey(account)
+		if key == "" {
+			continue
+		}
+		m := metrics[account.ID]
+		m.ChannelKey = key
+		metrics[account.ID] = m
+
+		agg, ok := byKey[key]
+		if !ok {
+			agg = &channelAgg{}
+			byKey[key] = agg
+		}
+		agg.accountIDs = append(agg.accountIDs, account.ID)
+		if m.HardErrors1m+m.SoftErrors1m >= 2 || (m.Attempts1m >= 3 && m.SourceErrorRate1m >= 0.2) {
+			agg.failingAccount++
+		}
+	}
+
+	for _, agg := range byKey {
+		if agg.failingAccount < 2 {
+			continue
+		}
+		for _, id := range agg.accountIDs {
+			m := metrics[id]
+			m.ChannelDegraded = true
+			m.ChannelFailingAccounts = agg.failingAccount
+			metrics[id] = m
+		}
+	}
+}
+
+func resolveDispatchChannelKey(account accountSnapshot) string {
+	if strings.TrimSpace(account.ChannelKey) != "" {
+		return strings.TrimSpace(account.ChannelKey)
+	}
+	if account.ChannelID > 0 {
+		return fmt.Sprintf("channel:%d", account.ChannelID)
+	}
+	if raw := strings.TrimSpace(account.ExtraJSON); raw != "" && raw != "{}" {
+		var payload map[string]any
+		if json.Unmarshal([]byte(raw), &payload) == nil {
+			if binding, ok := payload["ohlao_upstream_binding"].(map[string]any); ok {
+				if name := strings.TrimSpace(fmt.Sprint(binding["channel_name"])); name != "" && name != "<nil>" {
+					return "channel:" + name
+				}
+				if cid := strings.TrimSpace(fmt.Sprint(binding["channel_id"])); cid != "" && cid != "<nil>" && cid != "0" {
+					return "channel:" + cid
+				}
+				if siteURL := strings.TrimSpace(fmt.Sprint(binding["site_url"])); siteURL != "" && siteURL != "<nil>" {
+					if u, err := url.Parse(siteURL); err == nil && u.Host != "" {
+						return "host:" + strings.ToLower(u.Host)
+					}
+				}
+			}
+		}
+	}
+	if rawURL := strings.TrimSpace(account.BaseURL); rawURL != "" {
+		if u, err := url.Parse(rawURL); err == nil && u.Host != "" {
+			return "host:" + strings.ToLower(u.Host)
+		}
+	}
+	return ""
+}
+
+func applyEWMAAndStickyGrace(row storage.AdaptiveDispatchState, metrics *Metrics, _ time.Time) {
+	if metrics == nil {
+		return
+	}
+	const alpha = 0.35
+	if row.EWMAErrorRate <= 0 && row.Attempts1m == 0 && row.Attempts15m == 0 {
+		metrics.EWMAErrorRate = metrics.SourceErrorRate1m
+	} else {
+		metrics.EWMAErrorRate = alpha*metrics.SourceErrorRate1m + (1-alpha)*row.EWMAErrorRate
+	}
+
+	currTTFT := float64(metrics.ShortTTFTP90Ms)
+	if currTTFT <= 0 {
+		currTTFT = float64(metrics.LongTTFTP90Ms)
+	}
+	if row.EWMATTFTMs <= 0 {
+		metrics.EWMATTFTMs = currTTFT
+	} else if currTTFT > 0 {
+		metrics.EWMATTFTMs = alpha*currTTFT + (1-alpha)*row.EWMATTFTMs
+	} else {
+		metrics.EWMATTFTMs = row.EWMATTFTMs
+	}
+
+	// Accounts actively serving sticky-session traffic with zero hard failures receive
+	// a 1.5x jitter tolerance margin so brief hiccups do not prematurely thrash sessions.
+	if metrics.HardErrors1m == 0 && metrics.Successes1m >= 3 && metrics.Successes15m >= 10 {
+		metrics.StickyGraceActive = true
+	}
+}
+
+func channelAlertCooldownID(channelKey string) uint {
+	h := fnv.New32a()
+	_, _ = h.Write([]byte(strings.TrimSpace(channelKey)))
+	return uint(0x80000000 | (h.Sum32() & 0x7fffffff))
+}
+
+func medianInt64(values []int64) int64 {
+	if len(values) == 0 {
+		return 0
+	}
+	sorted := make([]int64, len(values))
+	copy(sorted, values)
+	sort.Slice(sorted, func(i, j int) bool { return sorted[i] < sorted[j] })
+	mid := len(sorted) / 2
+	if len(sorted)%2 == 1 {
+		return sorted[mid]
+	}
+	return (sorted[mid-1] + sorted[mid]) / 2
+}
+
+func parseFloatAny(raw any) (float64, bool) {
+	switch v := raw.(type) {
+	case float64:
+		return v, true
+	case float32:
+		return float64(v), true
+	case int:
+		return float64(v), true
+	case int64:
+		return float64(v), true
+	case string:
+		trimmed := strings.TrimSuffix(strings.TrimSpace(v), "%")
+		f, err := strconv.ParseFloat(trimmed, 64)
+		if err != nil {
+			return 0, false
+		}
+		return f, true
+	default:
+		return 0, false
+	}
+}
+
+func parseTimeAny(raw any) *time.Time {
+	switch v := raw.(type) {
+	case string:
+		trimmed := strings.TrimSpace(v)
+		if trimmed == "" {
+			return nil
+		}
+		if sec, err := strconv.ParseInt(trimmed, 10, 64); err == nil && sec > 0 {
+			if sec > 1_000_000_000_000 {
+				t := time.UnixMilli(sec)
+				return &t
+			}
+			t := time.Unix(sec, 0)
+			return &t
+		}
+		for _, layout := range []string{time.RFC3339Nano, time.RFC3339, "2006-01-02 15:04:05"} {
+			if t, err := time.Parse(layout, trimmed); err == nil {
+				return &t
+			}
+		}
+	case float64:
+		if v > 0 {
+			sec := int64(v)
+			if sec > 1_000_000_000_000 {
+				t := time.UnixMilli(sec)
+				return &t
+			}
+			t := time.Unix(sec, 0)
+			return &t
+		}
+	case int64:
+		if v > 0 {
+			t := time.Unix(v, 0)
+			return &t
+		}
+	}
+	return nil
 }

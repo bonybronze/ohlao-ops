@@ -611,7 +611,7 @@ export function GroupRateMonitorPanel({
       </Dialog>
 
       <Dialog open={showRateErrors} onOpenChange={setShowRateErrors}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>渠道读取失败</DialogTitle>
           </DialogHeader>

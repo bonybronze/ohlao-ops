@@ -144,6 +144,9 @@ func serveOHLaoGroupStatuses(c *gin.Context, d *Deps) {
 		fail(c, http.StatusInternalServerError, err)
 		return
 	}
+	if d != nil && d.DB != nil {
+		enrichGroupStatusesWithQuota(ctx, db, d.DB, items, observedAt)
+	}
 	if d != nil {
 		d.groupStatusMu.Lock()
 		if hasWindow {

@@ -48,7 +48,7 @@ export function KpiRow() {
   const todayTotalCost = data?.today_total_cost ?? 0
   const totalCost = data?.total_cost ?? 0
   const lowest = data?.lowest_balance ?? null
-  const billingReady = billing.data?.source.connected === true
+  const billingReady = billing.data?.source?.connected === true
   const todayRevenue = billing.data?.today_customer_revenue ?? 0
   const todaySpread = todayRevenue - todayTotalCost
 

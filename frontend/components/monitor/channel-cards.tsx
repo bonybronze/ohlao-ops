@@ -280,6 +280,18 @@ function InlineRates({ channelID }: { channelID: number }) {
   )
 }
 
+function safeExternalURL(raw?: string | null): string | null {
+  const value = (raw ?? "").trim()
+  if (!value) return null
+  try {
+    const u = new URL(value)
+    if (u.protocol === "http:" || u.protocol === "https:") return u.toString()
+  } catch {
+    return null
+  }
+  return null
+}
+
 interface ChannelGroupRow {
   key: string
   channel: Channel
@@ -1069,6 +1081,28 @@ export function ChannelCards() {
                       <Gift className="size-3" />
                       {"兑换"}
                     </Button>
+                    {(() => {
+                      const buyURL = safeExternalURL(c.external_recharge_url)
+                      if (!buyURL) return null
+                      return (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="gap-1 text-xs"
+                          asChild
+                        >
+                          <a
+                            href={buyURL}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title={`前往外部充值 / 买卡密：${buyURL}`}
+                          >
+                            <ExternalLink className="size-3" />
+                            {"买卡密"}
+                          </a>
+                        </Button>
+                      )
+                    })()}
                     <Button
                       variant="outline"
                       size="sm"

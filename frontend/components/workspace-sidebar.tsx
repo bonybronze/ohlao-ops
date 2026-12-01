@@ -50,7 +50,7 @@ export function WorkspaceSidebar() {
   return (
     <Sidebar collapsible="icon" className="ops-workspace-sidebar">
       <SidebarHeader className="h-14 shrink-0 flex-row items-center justify-between gap-2 border-b border-sidebar-border px-4 py-0 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-2">
-        <Link to="/" className="flex min-w-0 items-center gap-3 group-data-[collapsible=icon]:justify-center" onClick={() => setOpenMobile(false)} aria-label={`${appTitle} 首页`}>
+        <Link to="/" className="flex min-w-0 items-center gap-3 group-data-[collapsible=icon]:justify-center" onClick={() => setOpenMobile(false)} aria-label={`${appTitle} 工作台`}>
           <span className="ops-brand-mark" aria-hidden="true">OPS</span>
           <span className="min-w-0 group-data-[collapsible=icon]:hidden">
             <span className="block truncate text-sm font-semibold tracking-tight">{appTitle}</span>

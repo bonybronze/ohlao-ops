@@ -443,3 +443,105 @@ func TestLoadEconomicSignalsThreeTiersAndDiscountMargin(t *testing.T) {
 		t.Fatalf("account 304 contract_ratio promotion = %d, want < 100", target)
 	}
 }
+
+func TestDispatchSub2APISignalsAndChannelAggregation(t *testing.T) {
+	now := time.Now()
+	future5h := now.Add(90 * time.Minute)
+	future7d := now.Add(48 * time.Hour)
+	past := now.Add(-10 * time.Minute)
+
+	// 1. Codex 5h/7d tightest remaining quota + expiring window detection
+	extra := `{"codex_5h_used_percent":45,"codex_5h_reset_at":` +
+		strconvFormatInt(future5h.Unix()) + `,"codex_7d_used_percent":88,"codex_7d_reset_at":` +
+		strconvFormatInt(future7d.Unix()) + `}`
+	rem, reset := ExtractOAuthQuotaSignal(extra, nil, now)
+	if rem == nil || math.Abs(*rem-12) > 1e-6 || reset == nil {
+		t.Fatalf("ExtractOAuthQuotaSignal tightest mismatch: rem=%v reset=%v", rem, reset)
+	}
+
+	// 2. Grok fractional utilization + expired window ignored
+	grokRem, _ := ExtractOAuthQuotaSignal(`{"grok_sched_utilization":0.6}`, &future5h, now)
+	if grokRem == nil || math.Abs(*grokRem-40) > 1e-6 {
+		t.Fatalf("ExtractOAuthQuotaSignal grok fraction mismatch: %v", grokRem)
+	}
+	expiredRem, _ := ExtractOAuthQuotaSignal(`{"codex_5h_used_percent":99}`, &past, now)
+	if expiredRem != nil {
+		t.Fatalf("expired window should be ignored, got %v", *expiredRem)
+	}
+
+	// 3. Native cooldown + Group TTFT baseline + Channel aggregation
+	rlReset := now.Add(5 * time.Minute)
+	expiredAt := now.Add(-2 * time.Minute)
+	accounts := []accountSnapshot{
+		{
+			ID:               10,
+			Name:             "A-RL",
+			Priority:         20,
+			GroupIDs:         []int64{1},
+			RateLimitResetAt: &rlReset,
+			ChannelID:        7,
+		},
+		{
+			ID:                 11,
+			Name:               "B-EXP",
+			Priority:           40,
+			GroupIDs:           []int64{1},
+			ExpiresAt:          &expiredAt,
+			AutoPauseOnExpired: true,
+			ChannelID:          7,
+		},
+		{
+			ID:        12,
+			Name:      "C-OK",
+			Priority:  60,
+			GroupIDs:  []int64{1},
+			ChannelID: 7,
+			ExtraJSON: extra,
+		},
+	}
+	metrics := map[int64]Metrics{
+		10: {Attempts1m: 10, HardErrors1m: 3, SourceErrorRate1m: 0.30, LongTTFTP90Ms: 2000, Successes1m: 4, Successes15m: 12},
+		11: {Attempts1m: 10, SoftErrors1m: 2, SourceErrorRate1m: 0.20, LongTTFTP90Ms: 4000},
+		12: {Attempts1m: 10, Successes1m: 10, LongTTFTP90Ms: 6000},
+	}
+
+	applyNativeCooldownSignals(accounts, metrics, now)
+	if !metrics[10].NativeCooldownActive || metrics[10].NativeCooldownReason != "rate_limit" {
+		t.Fatalf("account 10 native cooldown mismatch: %+v", metrics[10])
+	}
+	if !metrics[11].NativeCooldownActive || metrics[11].NativeCooldownReason != "expired" {
+		t.Fatalf("account 11 expired native cooldown mismatch: %+v", metrics[11])
+	}
+	if metrics[12].NativeCooldownActive {
+		t.Fatalf("account 12 should not be in native cooldown")
+	}
+
+	applyOAuthQuotaSignals(accounts, metrics, now)
+	if !metrics[12].QuotaLow || metrics[12].QuotaRemainingPct == nil {
+		t.Fatalf("account 12 should mark QuotaLow (<15%%), got %+v", metrics[12])
+	}
+
+	applyGroupContextSignals(accounts, metrics, config.AdaptiveDispatchConfig{}.WithDefaults(), true, now)
+	if metrics[10].GroupTTFTBaselineMs != 4000 || !metrics[10].GroupWeightedLB || metrics[10].GroupMaxPriority != 60 {
+		t.Fatalf("group context mismatch: %+v", metrics[10])
+	}
+
+	applyChannelFailureAggregation(accounts, metrics)
+	if !metrics[12].ChannelDegraded || metrics[12].ChannelKey != "channel:7" || metrics[12].ChannelFailingAccounts != 2 {
+		t.Fatalf("channel failure aggregation should mark healthy peer #12 degraded: %+v", metrics[12])
+	}
+
+	// 4. EWMA smoothing & sticky grace
+	m := Metrics{SourceErrorRate1m: 0.4, ShortTTFTP90Ms: 3000, Successes1m: 5, Successes15m: 15}
+	applyEWMAAndStickyGrace(storage.AdaptiveDispatchState{EWMAErrorRate: 0.1, EWMATTFTMs: 1000, Attempts1m: 10}, &m, now)
+	if !m.StickyGraceActive || math.Abs(m.EWMAErrorRate-(0.35*0.4+0.65*0.1)) > 1e-6 {
+		t.Fatalf("EWMA / sticky grace mismatch: %+v", m)
+	}
+	if id := channelAlertCooldownID("channel:7"); id < 0x80000000 {
+		t.Fatalf("channelAlertCooldownID should set high bit to avoid colliding with account IDs: %d", id)
+	}
+}
+
+func strconvFormatInt(v int64) string {
+	return `"` + time.Unix(v, 0).UTC().Format(time.RFC3339) + `"`
+}

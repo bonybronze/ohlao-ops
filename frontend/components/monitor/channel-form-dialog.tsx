@@ -53,6 +53,7 @@ interface FormState {
   name: string
   type: ChannelType
   site_url: string
+  external_recharge_url: string
   usage_stats_path: string
   url_aliases: string
   username: string
@@ -61,13 +62,15 @@ interface FormState {
   login_extra_params: string
 
   credential_mode: CredentialMode
-  // NewAPI token 模式
-  // newapi_token_kind 决定用 Cookie 还是系统访问令牌走 NewAPI 鉴权
-  newapi_token_kind: "cookie" | "access_token"
+  // NewAPI 免登录模式：api_key（免登录 0 会话） / access_token（系统访问令牌） / cookie
+  newapi_token_kind: "api_key" | "access_token" | "cookie"
+  newapi_api_key: string
   newapi_cookie: string
   newapi_access_token: string
   newapi_user_id: string
-  // Sub2API token 模式
+  // Sub2API 免登录模式：api_key（免登录 0 会话） / access_token（JWT）
+  sub2api_token_kind: "api_key" | "access_token"
+  sub2api_api_key: string
   sub2api_access_token: string
   sub2api_refresh_token: string
 
@@ -86,10 +89,23 @@ interface FormState {
 
 function initialState(c?: Channel | null): FormState {
   const rechargeMultiplierMode = c?.recharge_multiplier_mode === "multiply" ? "multiply" : "divide"
+  const detectedNewAPIKind: FormState["newapi_token_kind"] =
+    c?.token_kind === "api_key"
+      ? "api_key"
+      : c?.token_kind === "access_token"
+        ? "access_token"
+        : c?.token_kind === "cookie"
+          ? "cookie"
+          : c
+            ? "cookie"
+            : "api_key"
+  const detectedSub2Kind: FormState["sub2api_token_kind"] =
+    c?.token_kind === "access_token" ? "access_token" : "api_key"
   return {
     name: c?.name ?? "",
     type: c?.type ?? "sub2api",
     site_url: c?.site_url ?? "",
+    external_recharge_url: c?.external_recharge_url ?? "",
     usage_stats_path: c?.usage_stats_path ?? (c?.type === "newapi" ? "/api/log/self/stat" : ""),
     url_aliases: (c?.url_aliases ?? []).join("\n"),
     username: c?.username ?? "",
@@ -97,10 +113,13 @@ function initialState(c?: Channel | null): FormState {
     password: "",
     login_extra_params: c?.login_extra_params ?? "",
     credential_mode: c?.credential_mode ?? "password",
-    newapi_token_kind: "cookie",
+    newapi_token_kind: detectedNewAPIKind,
+    newapi_api_key: "",
     newapi_cookie: "",
     newapi_access_token: "",
     newapi_user_id: c?.type === "newapi" ? (c.user_id ?? "") : "",
+    sub2api_token_kind: detectedSub2Kind,
+    sub2api_api_key: "",
     sub2api_access_token: "",
     sub2api_refresh_token: "",
     balance_threshold: c?.balance_threshold != null ? String(c.balance_threshold) : "0",
@@ -118,11 +137,16 @@ function initialState(c?: Channel | null): FormState {
 }
 
 /**
- * buildTokenCredential 把当前表单里的 token 字段序列化成后端期望的 JSON 字符串。
+ * buildTokenCredential 把当前表单里的 API Key / Token 字段序列化成后端期望的 JSON 字符串。
  * 字段命名与 channel/service.go 里的 NewAPITokenCredential / Sub2APITokenCredential 对齐。
  */
 function buildTokenCredential(form: FormState): string {
   if (form.type === "newapi") {
+    if (form.newapi_token_kind === "api_key") {
+      return JSON.stringify({
+        api_key: form.newapi_api_key.trim(),
+      })
+    }
     if (form.newapi_token_kind === "access_token") {
       return JSON.stringify({
         access_token: form.newapi_access_token.trim(),
@@ -134,11 +158,30 @@ function buildTokenCredential(form: FormState): string {
       user_id: form.newapi_user_id.trim(),
     })
   }
+  if (form.sub2api_token_kind === "api_key") {
+    return JSON.stringify({
+      api_key: form.sub2api_api_key.trim(),
+    })
+  }
   const refreshToken = form.sub2api_refresh_token.trim()
   return JSON.stringify({
     access_token: form.sub2api_access_token.trim(),
     ...(refreshToken ? { refresh_token: refreshToken } : {}),
   })
+}
+
+function validateExternalRechargeURLInput(raw: string): string {
+  const value = raw.trim()
+  if (!value) return ""
+  try {
+    const parsed = new URL(value)
+    if ((parsed.protocol !== "http:" && parsed.protocol !== "https:") || !parsed.host) {
+      throw new Error("invalid")
+    }
+    return value
+  } catch {
+    throw new Error("外部充值 / 买卡密地址必须是有效的 http(s):// 链接")
+  }
 }
 
 function normalizeURLAliasLines(value: string): string[] {
@@ -206,23 +249,39 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
     let tokenCredential = ""
     if (isTokenMode) {
       if (form.type === "newapi") {
-        const credField =
-          form.newapi_token_kind === "access_token"
-            ? form.newapi_access_token.trim()
-            : form.newapi_cookie.trim()
-        const userID = form.newapi_user_id.trim()
-        const userIDChanged = isEdit ? userID !== existingNewAPIUserID : userID !== ""
-        const shouldSendCredential =
-          !isEdit || modeChanged || typeChanged || !!credField || userIDChanged
-        if (!credField && shouldSendCredential) {
-          throw new Error(
+        if (form.newapi_token_kind === "api_key") {
+          const apiKey = form.newapi_api_key.trim()
+          const shouldSendCredential = !isEdit || modeChanged || typeChanged || !!apiKey
+          if (!apiKey && shouldSendCredential) {
+            throw new Error("请填写 NewAPI API Key (sk-...)")
+          }
+          if (shouldSendCredential) tokenCredential = buildTokenCredential(form)
+        } else {
+          const credField =
             form.newapi_token_kind === "access_token"
-              ? "NewAPI token 模式必须填写系统访问令牌"
-              : "NewAPI token 模式必须填写 Cookie",
-          )
+              ? form.newapi_access_token.trim()
+              : form.newapi_cookie.trim()
+          const userID = form.newapi_user_id.trim()
+          const userIDChanged = isEdit ? userID !== existingNewAPIUserID : userID !== ""
+          const shouldSendCredential =
+            !isEdit || modeChanged || typeChanged || !!credField || userIDChanged
+          if (!credField && shouldSendCredential) {
+            throw new Error(
+              form.newapi_token_kind === "access_token"
+                ? "NewAPI 免登录模式必须填写系统访问令牌"
+                : "NewAPI 免登录模式必须填写 Cookie",
+            )
+          }
+          if (!userID && shouldSendCredential) {
+            throw new Error("NewAPI Cookie / 系统访问令牌模式必须填写 User ID")
+          }
+          if (shouldSendCredential) tokenCredential = buildTokenCredential(form)
         }
-        if (!userID && shouldSendCredential) {
-          throw new Error("NewAPI token 模式必须填写 User ID")
+      } else if (form.sub2api_token_kind === "api_key") {
+        const apiKey = form.sub2api_api_key.trim()
+        const shouldSendCredential = !isEdit || modeChanged || typeChanged || !!apiKey
+        if (!apiKey && shouldSendCredential) {
+          throw new Error("请填写 Sub2API API Key (sk-...)")
         }
         if (shouldSendCredential) tokenCredential = buildTokenCredential(form)
       } else {
@@ -231,7 +290,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
         )
         const shouldSendCredential = !isEdit || modeChanged || typeChanged || hasCredentialInput
         if (!form.sub2api_access_token.trim() && shouldSendCredential) {
-          throw new Error("Sub2API token 模式必须填写 Access Token")
+          throw new Error("Sub2API JWT 模式必须填写 Access Token")
         }
         if (shouldSendCredential) tokenCredential = buildTokenCredential(form)
       }
@@ -370,49 +429,48 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
         }
       }
 
-      // token 模式：用户填的字段对应不同 connector 的 token JSON
+      // API Key / Token 模式：按所选子类型组装后端 JSON
       let tokenCredential = ""
+      const externalRechargeURL = validateExternalRechargeURLInput(form.external_recharge_url)
       if (isTokenMode) {
         if (form.type === "newapi") {
-          const credField =
-            form.newapi_token_kind === "access_token"
-              ? form.newapi_access_token.trim()
-              : form.newapi_cookie.trim()
-          const userID = form.newapi_user_id.trim()
-          const userIDChanged = isEdit ? userID !== existingNewAPIUserID : userID !== ""
-          if (!isEdit || modeChanged || typeChanged || credField || userIDChanged) {
-            if (!credField) {
-              throw new Error(
-                form.newapi_token_kind === "access_token"
-                  ? "NewAPI token 模式必须填写系统访问令牌"
-                  : "NewAPI token 模式必须填写 Cookie",
-              )
+          if (form.newapi_token_kind === "api_key") {
+            const apiKey = form.newapi_api_key.trim()
+            if (!isEdit || modeChanged || typeChanged || apiKey) {
+              if (!apiKey) throw new Error("请填写 NewAPI API Key (sk-...)")
+              tokenCredential = buildTokenCredential(form)
             }
-            if (!userID) throw new Error("NewAPI token 模式必须填写 User ID")
+          } else {
+            const credField =
+              form.newapi_token_kind === "access_token"
+                ? form.newapi_access_token.trim()
+                : form.newapi_cookie.trim()
+            const userID = form.newapi_user_id.trim()
+            const userIDChanged = isEdit ? userID !== existingNewAPIUserID : userID !== ""
+            if (!isEdit || modeChanged || typeChanged || credField || userIDChanged) {
+              if (!credField) {
+                throw new Error(
+                  form.newapi_token_kind === "access_token"
+                    ? "NewAPI 免登录模式必须填写系统访问令牌"
+                    : "NewAPI 免登录模式必须填写 Cookie",
+                )
+              }
+              if (!userID) throw new Error("NewAPI Cookie / 系统访问令牌模式必须填写 User ID")
+              tokenCredential = buildTokenCredential(form)
+            }
+          }
+        } else if (form.sub2api_token_kind === "api_key") {
+          const apiKey = form.sub2api_api_key.trim()
+          if (!isEdit || modeChanged || typeChanged || apiKey) {
+            if (!apiKey) throw new Error("请填写 Sub2API API Key (sk-...)")
+            tokenCredential = buildTokenCredential(form)
           }
         } else {
-          if (!isEdit || modeChanged || form.sub2api_access_token || form.sub2api_refresh_token) {
+          if (!isEdit || modeChanged || typeChanged || form.sub2api_access_token || form.sub2api_refresh_token) {
             if (!form.sub2api_access_token.trim())
-              throw new Error("Sub2API token 模式必须填写 Access Token")
+              throw new Error("Sub2API JWT 模式必须填写 Access Token")
+            tokenCredential = buildTokenCredential(form)
           }
-        }
-        // 只在用户填写了字段、或者首次创建、或者切换模式时下发 token_credential
-        const newapiCredFilled =
-          form.newapi_token_kind === "access_token"
-            ? form.newapi_access_token
-            : form.newapi_cookie
-        const newapiUserIDChanged =
-          form.type === "newapi" && form.newapi_user_id.trim() !== existingNewAPIUserID
-        if (
-          !isEdit ||
-          modeChanged ||
-          typeChanged ||
-          newapiCredFilled ||
-          newapiUserIDChanged ||
-          form.sub2api_access_token ||
-          form.sub2api_refresh_token
-        ) {
-          tokenCredential = buildTokenCredential(form)
         }
       }
 
@@ -437,6 +495,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
           name: form.name,
           type: form.type,
           site_url: form.site_url,
+          external_recharge_url: externalRechargeURL,
           usage_stats_path: form.type === "newapi" ? form.usage_stats_path.trim() : "",
           url_aliases: urlAliases,
           username: form.username,
@@ -468,6 +527,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
             name: form.name,
             type: form.type,
             site_url: form.site_url,
+            external_recharge_url: externalRechargeURL,
             usage_stats_path: form.type === "newapi" ? form.usage_stats_path.trim() : "",
             url_aliases: urlAliases,
             username: form.username,
@@ -502,541 +562,646 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>{isEdit ? "编辑渠道" : "新增渠道"}</DialogTitle>
           <DialogDescription>
             {isEdit
               ? "平台类型可以持久切换；历史记录保留，切换时会清空旧登录会话。"
-              : "添加上游账号，开启监控后将按计划自动登录。"}
+              : "支持账号密码自动登录，或使用 API Key / 系统访问令牌免登录直连（推荐，0 会话更稳定）。"}
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-3">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_120px]">
-            <div className="space-y-1.5">
-              <Label htmlFor="name">渠道名</Label>
-              <Input
-                id="name"
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-                required
-                disabled={submitting}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="sort-order">排序</Label>
-              <Input
-                id="sort-order"
-                type="number"
-                step="1"
-                value={form.sort_order}
-                onChange={(e) => setForm({ ...form, sort_order: e.target.value })}
-                disabled={submitting}
-              />
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="type">类型</Label>
-            <Select
-              value={form.type}
-              onValueChange={(v) =>
-                setForm({
-                  ...form,
-                  type: v as ChannelType,
-                  usage_stats_path:
-                    v === "newapi" && !form.usage_stats_path ? "/api/log/self/stat" : form.usage_stats_path,
-                })
-              }
-              disabled={submitting}
-            >
-              <SelectTrigger id="type" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="sub2api">Sub2API</SelectItem>
-                <SelectItem value="newapi">NewAPI</SelectItem>
-              </SelectContent>
-            </Select>
-            {typeChanged ? (
-              <p className="text-[11px] text-amber-600 dark:text-amber-400">
-                切换平台后必须重新填写当前凭据；保存会清除旧会话，渠道历史不会删除。
-              </p>
-            ) : null}
-          </div>
-
-          {form.type === "newapi" ? (
-            <div className="space-y-1.5">
-              <Label htmlFor="usage_stats_path">历史成本采集路径</Label>
-              <Input
-                id="usage_stats_path"
-                className="font-mono text-xs"
-                placeholder="/api/log/self/stat"
-                value={form.usage_stats_path}
-                onChange={(e) => setForm({ ...form, usage_stats_path: e.target.value })}
-                required
-                disabled={submitting}
-              />
-            </div>
-          ) : null}
-
-          <div className="space-y-1.5">
-            <Label htmlFor="site_url">连接器地址</Label>
-            <Input
-              id="site_url"
-              placeholder={form.type === "newapi" ? "https://example.com/newapi-monitor" : "https://example.com"}
-              value={form.site_url}
-              onChange={(e) => setForm({ ...form, site_url: e.target.value })}
-              required
-              disabled={submitting}
-            />
-            <p className="text-[11px] leading-5 text-muted-foreground">
-              与“站点管理”里的检测地址同 host 和基础路径时，会自动归属到对应站点视图。
-            </p>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="url_aliases">关联 URL</Label>
-            <Textarea
-              id="url_aliases"
-              placeholder={"一行一个额外入口，例如：\nhttps://api.xtokenmirror.cn"}
-              value={form.url_aliases}
-              onChange={(e) => setForm({ ...form, url_aliases: e.target.value })}
-              rows={3}
-              className="field-sizing-fixed text-xs font-mono"
-              disabled={submitting}
-            />
-            <p className="text-[11px] leading-5 text-muted-foreground">
-              同一渠道有多个 API 域名时填在这里，经营核算和倍率监控会自动合并。
-            </p>
-          </div>
-
-          {/* 凭据类型 toggle */}
-          <div className="space-y-1.5">
-            <Label>凭据类型</Label>
-            <div className="grid grid-cols-1 gap-2 rounded-lg border border-border p-1 sm:grid-cols-2">
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={() => setForm({ ...form, credential_mode: "password" })}
-                className={cn(
-                  "rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
-                  !isTokenMode
-                    ? "bg-foreground text-background"
-                    : "text-muted-foreground hover:bg-muted",
-                )}
-              >
-                账号密码
-              </button>
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={() => setForm({ ...form, credential_mode: "token" })}
-                className={cn(
-                  "rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
-                  isTokenMode
-                    ? "bg-foreground text-background"
-                    : "text-muted-foreground hover:bg-muted",
-                )}
-              >
-                Token (跳过登录)
-              </button>
-            </div>
-            <p className="text-[11px] text-muted-foreground">
-              {isTokenMode
-                ? "粘贴浏览器里已登录后的 Token / Cookie。失效时需要手动重新粘贴。"
-                : "提供账号密码，系统自动登录并续期。可能需要配打码 provider。"}
-            </p>
-          </div>
-
-          {/* —— password 模式字段 —— */}
-          {!isTokenMode ? (
-            <>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {/* 区块一：基础信息与连接地址（桌面端双栏） */}
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_100px]">
                 <div className="space-y-1.5">
-                  <Label htmlFor="username">账号 / 邮箱</Label>
+                  <Label htmlFor="name">渠道名</Label>
                   <Input
-                    id="username"
-                    value={form.username}
-                    onChange={(e) => setForm({ ...form, username: e.target.value })}
+                    id="name"
+                    value={form.name}
+                    onChange={(e) => setForm({ ...form, name: e.target.value })}
                     required
                     disabled={submitting}
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="password">
-                    {isEdit ? "新密码 (留空不变)" : "密码"}
-                  </Label>
+                  <Label htmlFor="sort-order">排序</Label>
                   <Input
-                    id="password"
-                    type="password"
-                    value={form.password}
-                    onChange={(e) => setForm({ ...form, password: e.target.value })}
-                    required={!isEdit || modeChanged || typeChanged}
+                    id="sort-order"
+                    type="number"
+                    step="1"
+                    value={form.sort_order}
+                    onChange={(e) => setForm({ ...form, sort_order: e.target.value })}
                     disabled={submitting}
                   />
                 </div>
               </div>
-            </>
-          ) : null}
 
-          {/* —— token 模式字段 —— */}
-          {isTokenMode ? (
-            <>
               <div className="space-y-1.5">
-                <Label htmlFor="username-display">备注（可选）</Label>
-                <Input
-                  id="username-display"
-                  placeholder="如：worry@example.com"
-                  value={form.username}
-                  onChange={(e) => setForm({ ...form, username: e.target.value })}
+                <Label htmlFor="type">类型</Label>
+                <Select
+                  value={form.type}
+                  onValueChange={(v) =>
+                    setForm({
+                      ...form,
+                      type: v as ChannelType,
+                      usage_stats_path:
+                        v === "newapi" && !form.usage_stats_path ? "/api/log/self/stat" : form.usage_stats_path,
+                    })
+                  }
                   disabled={submitting}
-                />
-                <p className="text-[11px] text-muted-foreground">
-                  仅作展示，不参与鉴权
-                </p>
+                >
+                  <SelectTrigger id="type" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="sub2api">Sub2API</SelectItem>
+                    <SelectItem value="newapi">NewAPI</SelectItem>
+                  </SelectContent>
+                </Select>
+                {typeChanged ? (
+                  <p className="text-[11px] text-amber-600 dark:text-amber-400">
+                    切换平台后必须重新填写当前凭据；保存会清除旧会话，渠道历史不会删除。
+                  </p>
+                ) : null}
               </div>
 
               {form.type === "newapi" ? (
-                <>
-                  <div className="space-y-1.5">
-                    <Label>鉴权方式</Label>
-                    <div className="grid grid-cols-1 gap-2 rounded-lg border border-border p-1 sm:grid-cols-2">
-                      <button
-                        type="button"
+                <div className="space-y-1.5">
+                  <Label htmlFor="usage_stats_path">历史成本采集路径</Label>
+                  <Input
+                    id="usage_stats_path"
+                    className="font-mono text-xs"
+                    placeholder="/api/log/self/stat"
+                    value={form.usage_stats_path}
+                    onChange={(e) => setForm({ ...form, usage_stats_path: e.target.value })}
+                    required
+                    disabled={submitting}
+                  />
+                </div>
+              ) : null}
+
+              <div className="space-y-1.5">
+                <Label htmlFor="external_recharge_url">外部充值 / 买卡密地址（选填）</Label>
+                <Input
+                  id="external_recharge_url"
+                  type="url"
+                  placeholder="https://shop.example.com/cards"
+                  value={form.external_recharge_url}
+                  onChange={(e) => setForm({ ...form, external_recharge_url: e.target.value })}
+                  disabled={submitting}
+                />
+                <p className="text-[11px] leading-5 text-muted-foreground">
+                  填写上游发卡网或外部充值页地址后，渠道卡片上会显示「买卡密」快捷外链按钮。
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="site_url">连接器地址</Label>
+                <Input
+                  id="site_url"
+                  placeholder={form.type === "newapi" ? "https://example.com/newapi-monitor" : "https://example.com"}
+                  value={form.site_url}
+                  onChange={(e) => setForm({ ...form, site_url: e.target.value })}
+                  required
+                  disabled={submitting}
+                />
+                <p className="text-[11px] leading-5 text-muted-foreground">
+                  与“站点管理”里的检测地址同 host 和基础路径时，会自动归属到对应站点视图。
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="url_aliases">关联 URL</Label>
+                <Textarea
+                  id="url_aliases"
+                  placeholder={"一行一个额外入口，例如：\nhttps://api.example.com"}
+                  value={form.url_aliases}
+                  onChange={(e) => setForm({ ...form, url_aliases: e.target.value })}
+                  rows={4}
+                  className="field-sizing-fixed text-xs font-mono"
+                  disabled={submitting}
+                />
+                <p className="text-[11px] leading-5 text-muted-foreground">
+                  同一渠道有多个 API 域名时填在这里，经营核算和倍率监控会自动合并。
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* 区块二：凭据认证方式（全宽清晰分区） */}
+          <div className="space-y-3 rounded-xl border border-border/80 bg-muted/20 p-3.5">
+            <div className="space-y-1.5">
+              <Label>凭据类型</Label>
+              <div className="grid grid-cols-1 gap-2 rounded-lg border border-border bg-background/70 p-1 sm:grid-cols-2">
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => setForm({ ...form, credential_mode: "password" })}
+                  className={cn(
+                    "rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+                    !isTokenMode
+                      ? "bg-foreground text-background"
+                      : "text-muted-foreground hover:bg-muted",
+                  )}
+                >
+                  账号密码
+                </button>
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => setForm({ ...form, credential_mode: "token" })}
+                  className={cn(
+                    "rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+                    isTokenMode
+                      ? "bg-foreground text-background"
+                      : "text-muted-foreground hover:bg-muted",
+                  )}
+                >
+                  API Key / Token (免登录 · 推荐)
+                </button>
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                {isTokenMode
+                  ? "支持直接填写 API Key (sk-...)、NewAPI 系统访问令牌或已登录 Cookie/JWT，0 登录会话不触发登录频率限制。"
+                  : "提供账号密码，系统自动登录并复用缓存会话；可能需要配合打码 provider。"}
+              </p>
+            </div>
+
+            {!isTokenMode ? (
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                <div className="space-y-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="username">账号 / 邮箱</Label>
+                      <Input
+                        id="username"
+                        value={form.username}
+                        onChange={(e) => setForm({ ...form, username: e.target.value })}
+                        required
                         disabled={submitting}
-                        onClick={() => setForm({ ...form, newapi_token_kind: "cookie" })}
-                        className={cn(
-                          "rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
-                          form.newapi_token_kind === "cookie"
-                            ? "bg-foreground text-background"
-                            : "text-muted-foreground hover:bg-muted",
-                        )}
-                      >
-                        Cookie (session)
-                      </button>
-                      <button
-                        type="button"
-                        disabled={submitting}
-                        onClick={() => setForm({ ...form, newapi_token_kind: "access_token" })}
-                        className={cn(
-                          "rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
-                          form.newapi_token_kind === "access_token"
-                            ? "bg-foreground text-background"
-                            : "text-muted-foreground hover:bg-muted",
-                        )}
-                      >
-                        系统访问令牌
-                      </button>
+                      />
                     </div>
-                    <p className="text-[11px] text-muted-foreground">
-                      {form.newapi_token_kind === "access_token"
-                        ? "对应 NewAPI 个人设置页生成的「系统访问令牌」(user.access_token)，请求走 Authorization 头。"
-                        : "浏览器登录后的整段 Cookie，典型形如 session=MTc4...; ..."}
-                    </p>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="password">
+                        {isEdit ? "新密码 (留空不变)" : "密码"}
+                      </Label>
+                      <Input
+                        id="password"
+                        type="password"
+                        value={form.password}
+                        onChange={(e) => setForm({ ...form, password: e.target.value })}
+                        required={!isEdit || modeChanged || typeChanged}
+                        disabled={submitting}
+                      />
+                    </div>
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="login-extra-params">附加表单参数</Label>
+                  <Textarea
+                    id="login-extra-params"
+                    placeholder='{"device_id":"xxx"}'
+                    value={form.login_extra_params}
+                    onChange={(e) => setForm({ ...form, login_extra_params: e.target.value })}
+                    rows={2}
+                    className="field-sizing-fixed text-xs font-mono"
+                    disabled={submitting}
+                  />
+                  <p className="text-[11px] text-muted-foreground">
+                    用于非标准 Sub2API / NewAPI 魔改版增加的登录参数字段。
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="username-display">备注（可选）</Label>
+                    <Input
+                      id="username-display"
+                      placeholder="如：ops-key@example.com（仅作展示）"
+                      value={form.username}
+                      onChange={(e) => setForm({ ...form, username: e.target.value })}
+                      disabled={submitting}
+                    />
                   </div>
 
-                  {form.newapi_token_kind === "cookie" ? (
+                  {form.type === "newapi" ? (
+                    <div className="space-y-1.5">
+                      <Label>免登录鉴权方式</Label>
+                      <div className="grid grid-cols-3 gap-1 rounded-lg border border-border bg-background/70 p-1">
+                        <button
+                          type="button"
+                          disabled={submitting}
+                          onClick={() => setForm({ ...form, newapi_token_kind: "api_key" })}
+                          className={cn(
+                            "rounded-md px-2 py-1.5 text-xs font-medium transition-colors",
+                            form.newapi_token_kind === "api_key"
+                              ? "bg-foreground text-background"
+                              : "text-muted-foreground hover:bg-muted",
+                          )}
+                        >
+                          API Key (sk-)
+                        </button>
+                        <button
+                          type="button"
+                          disabled={submitting}
+                          onClick={() => setForm({ ...form, newapi_token_kind: "access_token" })}
+                          className={cn(
+                            "rounded-md px-2 py-1.5 text-xs font-medium transition-colors",
+                            form.newapi_token_kind === "access_token"
+                              ? "bg-foreground text-background"
+                              : "text-muted-foreground hover:bg-muted",
+                          )}
+                        >
+                          系统访问令牌
+                        </button>
+                        <button
+                          type="button"
+                          disabled={submitting}
+                          onClick={() => setForm({ ...form, newapi_token_kind: "cookie" })}
+                          className={cn(
+                            "rounded-md px-2 py-1.5 text-xs font-medium transition-colors",
+                            form.newapi_token_kind === "cookie"
+                              ? "bg-foreground text-background"
+                              : "text-muted-foreground hover:bg-muted",
+                          )}
+                        >
+                          Cookie
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <Label>免登录鉴权方式</Label>
+                      <div className="grid grid-cols-2 gap-1 rounded-lg border border-border bg-background/70 p-1">
+                        <button
+                          type="button"
+                          disabled={submitting}
+                          onClick={() => setForm({ ...form, sub2api_token_kind: "api_key" })}
+                          className={cn(
+                            "rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors",
+                            form.sub2api_token_kind === "api_key"
+                              ? "bg-foreground text-background"
+                              : "text-muted-foreground hover:bg-muted",
+                          )}
+                        >
+                          API Key (sk- · 推荐)
+                        </button>
+                        <button
+                          type="button"
+                          disabled={submitting}
+                          onClick={() => setForm({ ...form, sub2api_token_kind: "access_token" })}
+                          className={cn(
+                            "rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors",
+                            form.sub2api_token_kind === "access_token"
+                              ? "bg-foreground text-background"
+                              : "text-muted-foreground hover:bg-muted",
+                          )}
+                        >
+                          Access Token (JWT)
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {form.type === "newapi" ? (
+                  form.newapi_token_kind === "api_key" ? (
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between">
-                        <Label htmlFor="newapi-cookie">Cookie</Label>
-                        <NewAPITokenHelp kind="cookie" />
+                        <Label htmlFor="newapi-api-key">API Key (sk-...)</Label>
+                        <NewAPITokenHelp kind="api_key" />
                       </div>
-                      <Textarea
-                        id="newapi-cookie"
+                      <Input
+                        id="newapi-api-key"
+                        type="password"
                         placeholder={
-                          isEdit
-                            ? "留空 = 不修改；填写则覆盖原 token"
-                            : "粘贴整段 Cookie 字符串，例：session=...; ..."
+                          isEdit && channel?.token_kind === "api_key"
+                            ? "已配置 API Key，留空不修改；填写则覆盖"
+                            : "粘贴 sk-... 网关令牌（无需 User ID，0 登录会话）"
                         }
-                        value={form.newapi_cookie}
-                        onChange={(e) => setForm({ ...form, newapi_cookie: e.target.value })}
-                        rows={3}
-                        className="field-sizing-fixed text-xs font-mono break-all"
+                        value={form.newapi_api_key}
+                        onChange={(e) => setForm({ ...form, newapi_api_key: e.target.value })}
+                        className="font-mono text-xs"
                         disabled={submitting}
                       />
                     </div>
                   ) : (
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_180px]">
+                      {form.newapi_token_kind === "cookie" ? (
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between">
+                            <Label htmlFor="newapi-cookie">Cookie</Label>
+                            <NewAPITokenHelp kind="cookie" />
+                          </div>
+                          <Textarea
+                            id="newapi-cookie"
+                            placeholder={
+                              isEdit
+                                ? "留空 = 不修改；填写则覆盖原 token"
+                                : "粘贴整段 Cookie 字符串，例：session=...; ..."
+                            }
+                            value={form.newapi_cookie}
+                            onChange={(e) => setForm({ ...form, newapi_cookie: e.target.value })}
+                            rows={2}
+                            className="field-sizing-fixed text-xs font-mono break-all"
+                            disabled={submitting}
+                          />
+                        </div>
+                      ) : (
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between">
+                            <Label htmlFor="newapi-access-token">系统访问令牌</Label>
+                            <NewAPITokenHelp kind="access_token" />
+                          </div>
+                          <Textarea
+                            id="newapi-access-token"
+                            placeholder={
+                              isEdit
+                                ? "留空 = 不修改；填写则覆盖原令牌"
+                                : "粘贴 NewAPI 生成的 32 位系统访问令牌（推荐，0 登录会话）"
+                            }
+                            value={form.newapi_access_token}
+                            onChange={(e) =>
+                              setForm({ ...form, newapi_access_token: e.target.value })
+                            }
+                            rows={2}
+                            className="field-sizing-fixed text-xs font-mono break-all"
+                            disabled={submitting}
+                          />
+                        </div>
+                      )}
+                      <div className="space-y-1.5">
+                        <Label htmlFor="newapi-user-id">User ID</Label>
+                        <Input
+                          id="newapi-user-id"
+                          placeholder={
+                            isEdit
+                              ? "留空 = 不修改"
+                              : "个人设置页整数 ID"
+                          }
+                          value={form.newapi_user_id}
+                          onChange={(e) => setForm({ ...form, newapi_user_id: e.target.value })}
+                          disabled={submitting}
+                        />
+                      </div>
+                    </div>
+                  )
+                ) : form.sub2api_token_kind === "api_key" ? (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <Label htmlFor="sub2api-api-key">API Key (sk-...)</Label>
+                      <Sub2APITokenHelp kind="api_key" />
+                    </div>
+                    <Input
+                      id="sub2api-api-key"
+                      type="password"
+                      placeholder={
+                        isEdit && channel?.token_kind === "api_key"
+                          ? "已配置 API Key，留空不修改；填写则覆盖"
+                          : "粘贴 sk-...，通过 /v1/usage 与 /v1/sub2api/billing 采集余额与倍率（免登录永不过期）"
+                      }
+                      value={form.sub2api_api_key}
+                      onChange={(e) => setForm({ ...form, sub2api_api_key: e.target.value })}
+                      className="font-mono text-xs"
+                      disabled={submitting}
+                    />
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between">
-                        <Label htmlFor="newapi-access-token">系统访问令牌</Label>
-                        <NewAPITokenHelp kind="access_token" />
+                        <Label htmlFor="sub2api-token">Access Token</Label>
+                        <Sub2APITokenHelp kind="access_token" />
                       </div>
                       <Textarea
-                        id="newapi-access-token"
+                        id="sub2api-token"
                         placeholder={
                           isEdit
-                            ? "留空 = 不修改；填写则覆盖原令牌"
-                            : "粘贴 NewAPI 生成的 32 位系统访问令牌"
+                            ? "留空 = 不修改；填写则覆盖原 token"
+                            : "粘贴 access_token"
                         }
-                        value={form.newapi_access_token}
+                        value={form.sub2api_access_token}
                         onChange={(e) =>
-                          setForm({ ...form, newapi_access_token: e.target.value })
+                          setForm({ ...form, sub2api_access_token: e.target.value })
                         }
-                        rows={3}
+                        rows={2}
                         className="field-sizing-fixed text-xs font-mono break-all"
                         disabled={submitting}
                       />
                     </div>
-                  )}
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor="newapi-user-id">User ID</Label>
-                    <Input
-                      id="newapi-user-id"
-                      placeholder={
-                        isEdit
-                          ? "留空 = 不修改；NewAPI 个人设置页可见"
-                          : "整数，NewAPI 个人设置页可见"
-                      }
-                      value={form.newapi_user_id}
-                      onChange={(e) => setForm({ ...form, newapi_user_id: e.target.value })}
-                      disabled={submitting}
-                    />
-                  </div>
-                </>
-              ) : null}
-
-              {form.type === "sub2api" ? (
-                <div className="space-y-3">
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <Label htmlFor="sub2api-token">Access Token</Label>
-                      <Sub2APITokenHelp />
+                    <div className="space-y-1.5">
+                      <Label htmlFor="sub2api-refresh-token">Refresh Token</Label>
+                      <Textarea
+                        id="sub2api-refresh-token"
+                        placeholder={
+                          isEdit
+                            ? "留空 = 不修改；如填写需同时填写 Access Token"
+                            : "粘贴 refresh_token（建议填写，用于后续续期）"
+                        }
+                        value={form.sub2api_refresh_token}
+                        onChange={(e) =>
+                          setForm({ ...form, sub2api_refresh_token: e.target.value })
+                        }
+                        rows={2}
+                        className="field-sizing-fixed text-xs font-mono break-all"
+                        disabled={submitting}
+                      />
                     </div>
-                    <Textarea
-                      id="sub2api-token"
-                      placeholder={
-                        isEdit
-                          ? "留空 = 不修改；填写则覆盖原 token"
-                          : "粘贴 access_token"
-                      }
-                      value={form.sub2api_access_token}
-                      onChange={(e) =>
-                        setForm({ ...form, sub2api_access_token: e.target.value })
-                      }
-                      rows={3}
-                      className="field-sizing-fixed text-xs font-mono break-all"
-                      disabled={submitting}
-                    />
                   </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="sub2api-refresh-token">Refresh Token</Label>
-                    <Textarea
-                      id="sub2api-refresh-token"
-                      placeholder={
-                        isEdit
-                          ? "留空 = 不修改；如填写需同时填写 Access Token"
-                          : "粘贴 refresh_token（建议填写，用于后续续期）"
-                      }
-                      value={form.sub2api_refresh_token}
-                      onChange={(e) =>
-                        setForm({ ...form, sub2api_refresh_token: e.target.value })
-                      }
-                      rows={3}
-                      className="field-sizing-fixed text-xs font-mono break-all"
-                      disabled={submitting}
-                    />
-                  </div>
-                </div>
-              ) : null}
-            </>
-          ) : null}
-
-          {!isTokenMode ? (
-            <div className="space-y-1.5">
-              <Label htmlFor="login-extra-params">附加表单参数</Label>
-              <Textarea
-                id="login-extra-params"
-                placeholder='{"device_id":"xxx"}'
-                value={form.login_extra_params}
-                onChange={(e) => setForm({ ...form, login_extra_params: e.target.value })}
-                rows={3}
-                className="field-sizing-fixed text-xs font-mono"
-                disabled={submitting}
-              />
-              <p className="text-[11px] text-muted-foreground">
-                用于非标准 Sub2API / NewAPI 魔改版增加的登录参数字段。
-              </p>
-            </div>
-          ) : null}
-
-          <div className="space-y-1.5">
-            <Label htmlFor="threshold">余额阈值（低于此值发告警，0 = 不告警）</Label>
-            <Input
-              id="threshold"
-              type="number"
-              step="0.01"
-              min="0"
-              value={form.balance_threshold}
-              onChange={(e) => setForm({ ...form, balance_threshold: e.target.value })}
-              disabled={submitting}
-            />
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="recharge-multiplier">充值倍率（留空 = 跟随上游）</Label>
-              <Input
-                id="recharge-multiplier"
-                type="number"
-                step="0.0001"
-                min="0"
-                value={form.recharge_multiplier}
-                onChange={(e) => setForm({ ...form, recharge_multiplier: e.target.value })}
-                disabled={submitting}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="recharge-multiplier-mode">换算方式</Label>
-              <Select
-                value={form.recharge_multiplier_mode}
-                onValueChange={(v) =>
-                  setForm({ ...form, recharge_multiplier_mode: v as RechargeMultiplierMode })
-                }
-                disabled={submitting}
-              >
-                <SelectTrigger id="recharge-multiplier-mode" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="divide">余额 / 倍率</SelectItem>
-                  <SelectItem value="multiply">余额 × 倍率</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="channel-discount-rate">采购折扣系数（默认 1 为原价）</Label>
-            <Input
-              id="channel-discount-rate"
-              type="number"
-              step="0.01"
-              min="0.01"
-              max="2"
-              placeholder="1"
-              value={form.discount_rate}
-              onChange={(e) => setForm({ ...form, discount_rate: e.target.value })}
-              disabled={submitting}
-            />
-            <p className="text-[11px] text-muted-foreground">
-              例如 0.7 代表七折充值成本，用于计算双轨实付现金流与折后上游倍率（有效范围 0.01 ~ 2.0）。
-            </p>
-          </div>
-
-          <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
-            <div>
-              <p className="text-sm font-medium">上游不按北京时间零点归零</p>
-              <p className="text-xs text-muted-foreground">开启后使用余额与充值账本采集当天渠道成本</p>
-            </div>
-            <Switch
-              checked={form.non_beijing_day_reset}
-              onCheckedChange={(v) => setForm({ ...form, non_beijing_day_reset: v })}
-              disabled={submitting}
-            />
-          </div>
-
-          <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
-            <div>
-              <p className="text-sm font-medium">启用监控</p>
-              <p className="text-xs text-muted-foreground">关闭后调度器不会扫描此渠道</p>
-            </div>
-            <Switch
-              checked={form.monitor_enabled}
-              onCheckedChange={(v) => setForm({ ...form, monitor_enabled: v })}
-              disabled={submitting}
-            />
-          </div>
-
-          <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
-            <div>
-              <p className="text-sm font-medium">忽略公告</p>
-              <p className="text-xs text-muted-foreground">开启后不会拉取该渠道公告</p>
-            </div>
-            <Switch
-              checked={form.ignore_announcements}
-              onCheckedChange={(v) => setForm({ ...form, ignore_announcements: v })}
-              disabled={submitting}
-            />
-          </div>
-
-          {supportsSubscription ? (
-            <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
-              <div>
-                <p className="text-sm font-medium">启用订阅购买</p>
-                <p className="text-xs text-muted-foreground">开启后充值弹窗显示订阅购买</p>
+                )}
               </div>
-              <Switch
-                checked={form.subscription_enabled}
-                onCheckedChange={(v) => setForm({ ...form, subscription_enabled: v })}
-                disabled={submitting}
-              />
-            </div>
-          ) : null}
-
-          <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
-            <div>
-              <p className="text-sm font-medium">启用代理 IP</p>
-              <p className="text-xs text-muted-foreground">全局代理启用后，该渠道上游请求走系统代理配置</p>
-            </div>
-            <Switch
-              checked={form.proxy_enabled}
-              onCheckedChange={(v) => setForm({ ...form, proxy_enabled: v })}
-              disabled={submitting}
-            />
+            )}
           </div>
 
-          {/* Turnstile / 打码：token 模式下整段不展示 */}
-          {!isTokenMode ? (
-            <>
-              <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
-                <div>
-                  <p className="text-sm font-medium">Turnstile 人机校验</p>
-                  <p className="text-xs text-muted-foreground">站点开启 Cloudflare Turnstile 时打开</p>
-                </div>
-                <Switch
-                  checked={form.turnstile_enabled}
-                  onCheckedChange={(v) => setForm({ ...form, turnstile_enabled: v })}
+          {/* 区块三：计费参数与监控开关（桌面端双栏） */}
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="threshold">余额阈值（低于此值发告警，0 = 不告警）</Label>
+                <Input
+                  id="threshold"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={form.balance_threshold}
+                  onChange={(e) => setForm({ ...form, balance_threshold: e.target.value })}
                   disabled={submitting}
                 />
               </div>
 
-              {form.turnstile_enabled ? (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <Label htmlFor="captcha-config">打码 provider</Label>
+                  <Label htmlFor="recharge-multiplier">充值倍率（留空 = 跟随上游）</Label>
+                  <Input
+                    id="recharge-multiplier"
+                    type="number"
+                    step="0.0001"
+                    min="0"
+                    value={form.recharge_multiplier}
+                    onChange={(e) => setForm({ ...form, recharge_multiplier: e.target.value })}
+                    disabled={submitting}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="recharge-multiplier-mode">换算方式</Label>
                   <Select
-                    value={form.captcha_config_id}
-                    onValueChange={(v) => setForm({ ...form, captcha_config_id: v })}
+                    value={form.recharge_multiplier_mode}
+                    onValueChange={(v) =>
+                      setForm({ ...form, recharge_multiplier_mode: v as RechargeMultiplierMode })
+                    }
                     disabled={submitting}
                   >
-                    <SelectTrigger id="captcha-config" className="w-full">
-                      <SelectValue
-                        placeholder={
-                          captchas.data && captchas.data.length > 0
-                            ? "选择 provider"
-                            : "先到底部 [验证码服务] 卡片新增"
-                        }
-                      />
+                    <SelectTrigger id="recharge-multiplier-mode" className="w-full">
+                      <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {(captchas.data ?? [])
-                        .filter((c) => c.enabled)
-                        .map((c) => (
-                          <SelectItem key={c.id} value={String(c.id)}>
-                            {c.name}
-                          </SelectItem>
-                        ))}
+                      <SelectItem value="divide">余额 / 倍率</SelectItem>
+                      <SelectItem value="multiply">余额 × 倍率</SelectItem>
                     </SelectContent>
                   </Select>
-                  <p className="text-[11px] text-muted-foreground">
-                    {"siteKey 会自动从上游公开接口拉取，无需在此填写。"}
-                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="channel-discount-rate">采购折扣系数（默认 1 为原价）</Label>
+                <Input
+                  id="channel-discount-rate"
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  max="2"
+                  placeholder="1"
+                  value={form.discount_rate}
+                  onChange={(e) => setForm({ ...form, discount_rate: e.target.value })}
+                  disabled={submitting}
+                />
+                <p className="text-[11px] text-muted-foreground">
+                  例如 0.7 代表七折充值成本，用于计算双轨实付现金流与折后上游倍率（0.01 ~ 2.0）。
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
+                <div>
+                  <p className="text-sm font-medium">启用监控</p>
+                  <p className="text-xs text-muted-foreground">关闭后调度器不会扫描此渠道</p>
+                </div>
+                <Switch
+                  checked={form.monitor_enabled}
+                  onCheckedChange={(v) => setForm({ ...form, monitor_enabled: v })}
+                  disabled={submitting}
+                />
+              </div>
+
+              <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
+                <div>
+                  <p className="text-sm font-medium">上游不按北京时间零点归零</p>
+                  <p className="text-xs text-muted-foreground">开启后使用余额与充值账本采集当天渠道成本</p>
+                </div>
+                <Switch
+                  checked={form.non_beijing_day_reset}
+                  onCheckedChange={(v) => setForm({ ...form, non_beijing_day_reset: v })}
+                  disabled={submitting}
+                />
+              </div>
+
+              <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
+                <div>
+                  <p className="text-sm font-medium">忽略公告</p>
+                  <p className="text-xs text-muted-foreground">开启后不会拉取该渠道公告</p>
+                </div>
+                <Switch
+                  checked={form.ignore_announcements}
+                  onCheckedChange={(v) => setForm({ ...form, ignore_announcements: v })}
+                  disabled={submitting}
+                />
+              </div>
+
+              {supportsSubscription ? (
+                <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
+                  <div>
+                    <p className="text-sm font-medium">启用订阅购买</p>
+                    <p className="text-xs text-muted-foreground">开启后充值弹窗显示订阅购买</p>
+                  </div>
+                  <Switch
+                    checked={form.subscription_enabled}
+                    onCheckedChange={(v) => setForm({ ...form, subscription_enabled: v })}
+                    disabled={submitting}
+                  />
                 </div>
               ) : null}
-            </>
-          ) : null}
+
+              <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
+                <div>
+                  <p className="text-sm font-medium">启用代理 IP</p>
+                  <p className="text-xs text-muted-foreground">全局代理启用后，该渠道上游请求走系统代理配置</p>
+                </div>
+                <Switch
+                  checked={form.proxy_enabled}
+                  onCheckedChange={(v) => setForm({ ...form, proxy_enabled: v })}
+                  disabled={submitting}
+                />
+              </div>
+
+              {!isTokenMode ? (
+                <>
+                  <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
+                    <div>
+                      <p className="text-sm font-medium">Turnstile 人机校验</p>
+                      <p className="text-xs text-muted-foreground">站点开启 Cloudflare Turnstile 时打开</p>
+                    </div>
+                    <Switch
+                      checked={form.turnstile_enabled}
+                      onCheckedChange={(v) => setForm({ ...form, turnstile_enabled: v })}
+                      disabled={submitting}
+                    />
+                  </div>
+
+                  {form.turnstile_enabled ? (
+                    <div className="space-y-1.5 rounded-lg border border-border/80 bg-muted/20 p-2.5">
+                      <Label htmlFor="captcha-config">打码 provider</Label>
+                      <Select
+                        value={form.captcha_config_id}
+                        onValueChange={(v) => setForm({ ...form, captcha_config_id: v })}
+                        disabled={submitting}
+                      >
+                        <SelectTrigger id="captcha-config" className="w-full">
+                          <SelectValue
+                            placeholder={
+                              captchas.data && captchas.data.length > 0
+                                ? "选择 provider"
+                                : "先到底部 [验证码服务] 卡片新增"
+                            }
+                          />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {(captchas.data ?? [])
+                            .filter((c) => c.enabled)
+                            .map((c) => (
+                              <SelectItem key={c.id} value={String(c.id)}>
+                                {c.name}
+                              </SelectItem>
+                            ))}
+                        </SelectContent>
+                      </Select>
+                      <p className="text-[11px] text-muted-foreground">
+                        {"siteKey 会自动从上游公开接口拉取，无需在此填写。"}
+                      </p>
+                    </div>
+                  ) : null}
+                </>
+              ) : null}
+            </div>
+          </div>
 
           {error ? (
             <p className="text-sm text-destructive" role="alert">
@@ -1044,7 +1209,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
             </p>
           ) : null}
 
-          <DialogFooter className="gap-2 sm:justify-between">
+          <DialogFooter className="gap-2 border-t border-border/70 pt-3 sm:justify-between">
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"
@@ -1067,7 +1232,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
                 title="使用当前表单信息测试登录；密码或 token 留空时仅复用已保存的凭据"
               >
                 <LogIn className={cn("size-3.5", testingLogin && "animate-pulse")} />
-                {testingLogin ? "登录中..." : "测试登录"}
+                {testingLogin ? "校验中..." : "测试凭据"}
               </Button>
             </div>
             <div className="flex items-center gap-2">
@@ -1085,7 +1250,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
   )
 }
 
-function NewAPITokenHelp({ kind = "cookie" }: { kind?: "cookie" | "access_token" }) {
+function NewAPITokenHelp({ kind = "cookie" }: { kind?: "api_key" | "cookie" | "access_token" }) {
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -1098,39 +1263,46 @@ function NewAPITokenHelp({ kind = "cookie" }: { kind?: "cookie" | "access_token"
         </button>
       </PopoverTrigger>
       <PopoverContent className="w-80 text-xs" align="end">
-        {kind === "access_token" ? (
+        {kind === "api_key" ? (
+          <>
+            <p className="font-medium text-foreground">使用 NewAPI API Key (sk-...)</p>
+            <ol className="mt-1 ml-4 list-decimal space-y-0.5 text-muted-foreground">
+              <li>在 NewAPI「令牌」页面创建任意一个 <span className="font-mono text-foreground">sk-...</span> 令牌</li>
+              <li>系统将通过 <span className="font-mono text-foreground">/v1/dashboard/billing/*</span> 与公开 <span className="font-mono">/api/pricing</span> 获取余额、消费和倍率</li>
+              <li>免登录、无需 User ID、不会创建用户登录会话</li>
+            </ol>
+          </>
+        ) : kind === "access_token" ? (
           <>
             <p className="font-medium text-foreground">获取系统访问令牌</p>
             <ol className="mt-1 ml-4 list-decimal space-y-0.5 text-muted-foreground">
               <li>在浏览器登录 NewAPI 站点，进入「个人设置」页</li>
-              <li>找到「生成的系统访问令牌」区块</li>
-              <li>点击生成并复制这串 32 位令牌（即 user.access_token）</li>
+              <li>找到「生成的系统访问令牌」区块并复制 32 位令牌</li>
             </ol>
-            <p className="mt-2 text-muted-foreground">
-              connector 用 <span className="font-mono text-foreground">Authorization</span> 头携带此令牌，不再依赖 Cookie 续期。
+            <p className="mt-2 font-medium text-foreground">获取 User ID</p>
+            <p className="mt-1 text-muted-foreground">
+              同页面顶部展示的用户数字 ID（需填入右侧 User ID 框）。
             </p>
           </>
         ) : (
           <>
             <p className="font-medium text-foreground">获取 Cookie</p>
             <ol className="mt-1 ml-4 list-decimal space-y-0.5 text-muted-foreground">
-              <li>在浏览器登录 NewAPI 站点</li>
-              <li>按 F12 打开 DevTools，切到 Application / 存储 标签</li>
-              <li>左侧 Cookies 选中站点域名</li>
-              <li>复制 <span className="font-mono text-foreground">session</span> 字段值，格式：<span className="font-mono">session=xxxxx</span></li>
+              <li>在浏览器登录 NewAPI 站点后按 F12 打开 DevTools</li>
+              <li>在 Application → Cookies 复制 <span className="font-mono">session=...</span></li>
             </ol>
+            <p className="mt-2 font-medium text-foreground">获取 User ID</p>
+            <p className="mt-1 text-muted-foreground">
+              在「个人设置」页查看用户数字 ID 并填入 User ID。
+            </p>
           </>
         )}
-        <p className="mt-2 font-medium text-foreground">获取 User ID</p>
-        <p className="mt-1 text-muted-foreground">
-          登录 NewAPI 后到「个人设置」页查看用户 ID，或到 Application / Local Storage 里复制 <span className="font-mono">uid</span>。
-        </p>
       </PopoverContent>
     </Popover>
   )
 }
 
-function Sub2APITokenHelp() {
+function Sub2APITokenHelp({ kind = "api_key" }: { kind?: "api_key" | "access_token" }) {
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -1143,21 +1315,24 @@ function Sub2APITokenHelp() {
         </button>
       </PopoverTrigger>
       <PopoverContent className="w-96 text-xs" align="end">
-        <p className="font-medium text-foreground">获取 Access Token / Refresh Token</p>
-        <ol className="mt-1 ml-4 list-decimal space-y-0.5 text-muted-foreground">
-          <li>在浏览器登录 Sub2API 站点</li>
-          <li>按 F12 打开 DevTools，切到 Application / 存储 标签</li>
-          <li>左侧 Local Storage 选中站点域名</li>
-          <li>复制 <span className="font-mono text-foreground">auth_token</span> 或 <span className="font-mono text-foreground">access_token</span></li>
-          <li>同时复制 <span className="font-mono text-foreground">refresh_token</span>（如果站点已启用刷新令牌）</li>
-        </ol>
-        <p className="mt-2 font-medium text-foreground">登录后特征</p>
-        <p className="mt-1 text-muted-foreground">
-          标准 Sub2API 登录接口是 <span className="font-mono">/api/v1/auth/login</span>，成功后返回 <span className="font-mono">access_token</span>、<span className="font-mono">refresh_token</span> 和 <span className="font-mono">expires_in</span>，前端会把 access token 保存为 <span className="font-mono">auth_token</span>。
-        </p>
-        <p className="mt-2 text-[11px] text-muted-foreground">
-          也可以在 Network 标签里找任意已登录接口的 <span className="font-mono">Authorization</span> 头，去掉 <span className="font-mono">Bearer </span> 前缀。
-        </p>
+        {kind === "api_key" ? (
+          <>
+            <p className="font-medium text-foreground">使用 Sub2API API Key (sk-...)</p>
+            <ol className="mt-1 ml-4 list-decimal space-y-0.5 text-muted-foreground">
+              <li>在上游 Sub2API「API Keys」页生成一个 Key 并复制</li>
+              <li>工作台通过 <span className="font-mono text-foreground">/v1/usage</span> 获取余额与消费，通过 <span className="font-mono text-foreground">/v1/sub2api/billing</span> 读取分组倍率</li>
+              <li>完全免登录、无过期续期问题、适合长期稳定监控</li>
+            </ol>
+          </>
+        ) : (
+          <>
+            <p className="font-medium text-foreground">获取 Access Token / Refresh Token</p>
+            <ol className="mt-1 ml-4 list-decimal space-y-0.5 text-muted-foreground">
+              <li>浏览器登录 Sub2API 站点后按 F12 打开 DevTools</li>
+              <li>Application → Local Storage 复制 <span className="font-mono text-foreground">auth_token</span> 与 <span className="font-mono text-foreground">refresh_token</span></li>
+            </ol>
+          </>
+        )}
       </PopoverContent>
     </Popover>
   )
