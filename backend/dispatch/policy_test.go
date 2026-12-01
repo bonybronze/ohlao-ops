@@ -351,4 +351,58 @@ func TestPolicyLowMarginSoftDemotesHealthyAccount(t *testing.T) {
 	}
 }
 
+func TestClassifyErrorProviderTimeoutAndEOF(t *testing.T) {
+	if got := ClassifyError(ErrorSample{StatusCode: 499, ErrorOwner: "provider"}); got != ErrorSourceSoft {
+		t.Fatalf("provider 499 = %q, want source_soft", got)
+	}
+	if got := ClassifyError(ErrorSample{StatusCode: 499, ErrorOwner: "client"}); got != ErrorIgnored {
+		t.Fatalf("client 499 = %q, want ignored", got)
+	}
+	if got := ClassifyError(ErrorSample{StatusCode: 504, ErrorOwner: "provider", Message: "context deadline exceeded"}); got != ErrorSourceHard {
+		t.Fatalf("deadline exceeded = %q, want source_hard", got)
+	}
+	if got := ClassifyError(ErrorSample{StatusCode: 502, ErrorOwner: "provider", Message: "unexpected EOF"}); got != ErrorSourceHard {
+		t.Fatalf("unexpected EOF = %q, want source_hard", got)
+	}
+}
+
+func TestPolicyRateLimitDegradesWithoutOpeningAndSmoothBalancedGradient(t *testing.T) {
+	policy := NewPolicy(config.AdaptiveDispatchConfig{}.WithDefaults())
+	now := time.Now()
+
+	res := policy.Evaluate(StateHealthy, time.Time{}, Metrics{
+		Attempts1m:        20,
+		RateLimitErrors1m: 12,
+	}, now)
+	if res.State != StateDegraded {
+		t.Fatalf("sustained 429 state = %q, want degraded (never open)", res.State)
+	}
+	stillDegraded := policy.Evaluate(StateDegraded, time.Time{}, Metrics{
+		Attempts1m:         20,
+		RateLimitErrors1m:  2,
+		RateLimitErrors15m: 15,
+	}, now)
+	if stillDegraded.State != StateDegraded {
+		t.Fatalf("15m accumulated 429 state = %q, want degraded (not open)", stillDegraded.State)
+	}
+
+	balancedPolicy := NewPolicy(config.AdaptiveDispatchConfig{PriorityProfile: "balanced"}.WithDefaults())
+	topPriority, _ := balancedPolicy.PriorityForObjective(100, StateHealthy, Metrics{
+		ProfitKnown:     true,
+		ProfitSamples1h: 20,
+		ProfitMargin1h:  0.65,
+		LongTTFTP90Ms:   2_000,
+	})
+	midPriority, _ := balancedPolicy.PriorityForObjective(100, StateHealthy, Metrics{
+		ProfitKnown:        true,
+		ProfitSamples1h:    20,
+		ProfitMargin1h:     0.40,
+		LongTTFTP90Ms:      10_000,
+		RateLimitErrors15m: 10,
+	})
+	if topPriority >= midPriority || topPriority < 25 || midPriority > 80 {
+		t.Fatalf("balanced gradient expected top(%d) < mid(%d) inside [25, 80]", topPriority, midPriority)
+	}
+}
+
 func ptrTime(value time.Time) *time.Time { return &value }

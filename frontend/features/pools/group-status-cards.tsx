@@ -33,6 +33,8 @@ import {
   type StatusFilter,
   type StatusTone,
 } from "@/features/pools/shared"
+import { ErrorIgnoreChips } from "@/components/monitor/error-ignore-chips"
+import type { IgnoredErrorClassKey } from "@/lib/error-ignore-filter"
 import { StatusOverviewMetric } from "@/features/pools/pool-cards"
 
 export type GroupStatusWindow = "1h" | "6h" | "24h"
@@ -145,6 +147,9 @@ export function GroupStatusCards({
   catalogGroups = [],
   windowKey,
   onWindowChange,
+  ignoredErrors,
+  onToggleIgnoredError,
+  onResetIgnoredErrors,
   loading,
 }: {
   apiStatuses: OHLaoGroupStatusItem[]
@@ -152,6 +157,9 @@ export function GroupStatusCards({
   catalogGroups?: OHLaoSchedulerGroup[]
   windowKey: GroupStatusWindow
   onWindowChange: (next: GroupStatusWindow) => void
+  ignoredErrors?: IgnoredErrorClassKey[]
+  onToggleIgnoredError?: (key: IgnoredErrorClassKey) => void
+  onResetIgnoredErrors?: () => void
   loading: boolean
 }) {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all")
@@ -388,6 +396,19 @@ export function GroupStatusCards({
           />
         </div>
       </div>
+
+      {ignoredErrors && onToggleIgnoredError ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+          <ErrorIgnoreChips
+            selected={ignoredErrors}
+            onToggle={onToggleIgnoredError}
+            onReset={onResetIgnoredErrors}
+          />
+          <span className="text-[11px] text-muted-foreground">
+            可用率与 24 根健康柱实时按过滤口径计算
+          </span>
+        </div>
+      ) : null}
 
       {loading && cards.length === 0 ? (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">

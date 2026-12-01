@@ -368,28 +368,51 @@ export default function SchedulerPage() {
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex justify-end">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="outline" className={snapshot.data?.source.connected ? "border-success/30 text-success" : "border-danger/30 text-danger"}>
-            {snapshot.data?.source.connected ? "Sub2API 已连接" : "数据源未连接"}
-          </Badge>
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={refreshScheduler} aria-busy={manualRefreshing || snapshot.loading}>
-            <RefreshCw className={cn("size-3.5", (manualRefreshing || snapshot.loading) ? "animate-spin motion-reduce:animate-none" : "")} />
-            {manualRefreshing || snapshot.loading ? "刷新中" : "刷新"}
-          </Button>
-        </div>
-      </div>
-
+    <div className="space-y-3">
       <div className="grid grid-cols-2 gap-2 xl:grid-cols-5">
-        <SchedulerStat icon={Layers3} label="主池候选" value={`${stats.main}`} hint={`可调度 ${stats.schedulable} / 展示 ${items.length}`} tone="success" />
-        <SchedulerStat icon={Target} label="观察保底" value={`${stats.reserve}`} hint="可用但需要观察的账号" tone={stats.reserve > 0 ? "warning" : "success"} />
-        <SchedulerStat icon={Clock3} label="慢源候选" value={`${stats.slow}`} hint="P90 或慢首Token触发" tone={stats.slow > 0 ? "danger" : "success"} />
-        <SchedulerStat icon={Clock3} label="暂停 / 冷却" value={`${stats.blocked}`} hint={`暂停 ${stats.paused} · 冷却 ${stats.cooling}`} tone={stats.blocked > 0 ? "warning" : "success"} />
-        <SchedulerStat icon={Activity} label="近 1 小时" value={`${stats.requests}`} hint={`错误 ${stats.errors} · ${percent(rate(stats.errors, stats.requests))}`} tone={stats.errors > 0 ? "danger" : "success"} />
+        <SchedulerStat
+          icon={Layers3}
+          label="主池候选"
+          value={`${stats.main}`}
+          hint={`可调度 ${stats.schedulable} / 展示 ${items.length}`}
+          tone="success"
+          ratioPct={items.length > 0 ? Math.round((stats.main / items.length) * 100) : 0}
+        />
+        <SchedulerStat
+          icon={Target}
+          label="观察保底"
+          value={`${stats.reserve}`}
+          hint="可用但需要观察的账号"
+          tone={stats.reserve > 0 ? "warning" : "success"}
+          ratioPct={items.length > 0 ? Math.round((stats.reserve / items.length) * 100) : 0}
+        />
+        <SchedulerStat
+          icon={Clock3}
+          label="慢源候选"
+          value={`${stats.slow}`}
+          hint="P90 或慢首Token触发"
+          tone={stats.slow > 0 ? "danger" : "success"}
+          ratioPct={items.length > 0 ? Math.round((stats.slow / items.length) * 100) : 0}
+        />
+        <SchedulerStat
+          icon={Clock3}
+          label="暂停 / 冷却"
+          value={`${stats.blocked}`}
+          hint={`暂停 ${stats.paused} · 冷却 ${stats.cooling}`}
+          tone={stats.blocked > 0 ? "warning" : "success"}
+          ratioPct={items.length > 0 ? Math.round((stats.blocked / items.length) * 100) : 0}
+        />
+        <SchedulerStat
+          icon={Activity}
+          label="近 1 小时"
+          value={`${stats.requests}`}
+          hint={`错误 ${stats.errors} · ${percent(rate(stats.errors, stats.requests))}`}
+          tone={stats.errors > 0 ? "danger" : "success"}
+          ratioPct={stats.requests > 0 ? Math.round((1 - rate(stats.errors, stats.requests)) * 100) : 100}
+        />
       </div>
 
-      <div className="flex flex-col gap-2 rounded-lg border border-border bg-card/70 p-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className="ops-surface flex flex-col gap-2 rounded-lg border p-2 xl:flex-row xl:items-center xl:justify-between">
         <Segmented
           value={activeTab}
           items={[
@@ -398,7 +421,10 @@ export default function SchedulerPage() {
           ]}
           onChange={(v) => setActiveTab(v as SchedulerTab)}
         />
-        <div className="flex flex-wrap items-center gap-2 px-1">
+        <div className="flex flex-wrap items-center gap-1.5 px-1">
+          <Badge variant="outline" className={snapshot.data?.source.connected ? "border-success/30 text-success" : "border-danger/30 text-danger"}>
+            {snapshot.data?.source.connected ? "Sub2API 已连接" : "数据源未连接"}
+          </Badge>
           <Badge variant="outline" className={strategy?.advanced_enabled ? "border-success/30 text-success" : "border-warning/30 text-warning"}>
             高级调度 {strategy?.advanced_enabled ? "已开启" : "未开启"}
           </Badge>
@@ -418,6 +444,10 @@ export default function SchedulerPage() {
           >
             倍率守卫 {rateGuardScheduleLabel(strategy?.rate_guard_cron)}
           </Badge>
+          <Button variant="outline" size="sm" className="h-7 gap-1.5 px-2.5 text-xs" onClick={refreshScheduler} aria-busy={manualRefreshing || snapshot.loading}>
+            <RefreshCw className={cn("size-3", (manualRefreshing || snapshot.loading) ? "animate-spin motion-reduce:animate-none" : "")} />
+            {manualRefreshing || snapshot.loading ? "刷新中" : "刷新"}
+          </Button>
         </div>
       </div>
 

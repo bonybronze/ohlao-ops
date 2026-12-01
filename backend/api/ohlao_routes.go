@@ -94,26 +94,53 @@ type ohlaoAccountPool struct {
 }
 
 type ohlaoTrafficStats struct {
-	Requests            int64   `json:"requests"`
-	Errors              int64   `json:"errors"`
-	Stream              int64   `json:"stream"`
-	NonStream           int64   `json:"non_stream"`
-	ImageRequests       int64   `json:"image_requests"`
-	CacheReadTokens     int64   `json:"cache_read_tokens"`
-	CacheCreateTokens   int64   `json:"cache_create_tokens"`
-	ErrorRate           float64 `json:"error_rate"`
-	Requests5m          int64   `json:"requests_5m"`
-	Requests1h          int64   `json:"requests_1h"`
-	Errors5m            int64   `json:"errors_5m"`
-	Errors1h            int64   `json:"errors_1h"`
-	Stream1h            int64   `json:"stream_1h"`
-	NonStream1h         int64   `json:"non_stream_1h"`
-	ImageRequests1h     int64   `json:"image_requests_1h"`
-	CacheReadTokens1h   int64   `json:"cache_read_tokens_1h"`
-	CacheCreateTokens1h int64   `json:"cache_create_tokens_1h"`
-	TTFTP50Ms           *int64  `json:"ttft_p50_ms,omitempty"`
-	TTFTP90Ms           *int64  `json:"ttft_p90_ms,omitempty"`
-	ErrorRate1h         float64 `json:"error_rate_1h"`
+	Requests            int64    `json:"requests"`
+	Errors              int64    `json:"errors"`
+	RawErrors           int64    `json:"raw_errors"`
+	IgnoredErrors       int64    `json:"ignored_errors"`
+	IgnoredClasses      []string `json:"ignored_classes,omitempty"`
+	Stream              int64    `json:"stream"`
+	NonStream           int64    `json:"non_stream"`
+	ImageRequests       int64    `json:"image_requests"`
+	CacheReadTokens     int64    `json:"cache_read_tokens"`
+	CacheCreateTokens   int64    `json:"cache_create_tokens"`
+	ErrorRate           float64  `json:"error_rate"`
+	Requests5m          int64    `json:"requests_5m"`
+	Requests1h          int64    `json:"requests_1h"`
+	Errors5m            int64    `json:"errors_5m"`
+	Errors1h            int64    `json:"errors_1h"`
+	Stream1h            int64    `json:"stream_1h"`
+	NonStream1h         int64    `json:"non_stream_1h"`
+	ImageRequests1h     int64    `json:"image_requests_1h"`
+	CacheReadTokens1h   int64    `json:"cache_read_tokens_1h"`
+	CacheCreateTokens1h int64    `json:"cache_create_tokens_1h"`
+	TTFTP50Ms           *int64   `json:"ttft_p50_ms,omitempty"`
+	TTFTP90Ms           *int64   `json:"ttft_p90_ms,omitempty"`
+	ErrorRate1h         float64  `json:"error_rate_1h"`
+}
+
+type ohlaoRuntimeTimelinePoint struct {
+	BucketStart time.Time `json:"bucket_start"`
+	Label       string    `json:"label"`
+	Requests    int64     `json:"requests"`
+	Errors      int64     `json:"errors"`
+	RawErrors   int64     `json:"raw_errors"`
+	ErrorRate   float64   `json:"error_rate"`
+	TTFTP90Ms   *int64    `json:"ttft_p90_ms,omitempty"`
+}
+
+type ohlaoErrorFingerprint struct {
+	Key                string    `json:"key"`
+	Category           string    `json:"category"`
+	Ignored            bool      `json:"ignored"`
+	ErrorOwner         string    `json:"error_owner,omitempty"`
+	ErrorType          string    `json:"error_type,omitempty"`
+	StatusCode         int64     `json:"status_code,omitempty"`
+	UpstreamStatusCode int64     `json:"upstream_status_code,omitempty"`
+	Count              int64     `json:"count"`
+	AffectedAccounts   int64     `json:"affected_accounts"`
+	SampleMessage      string    `json:"sample_message,omitempty"`
+	LatestAt           time.Time `json:"latest_at"`
 }
 
 type ohlaoRuntimeWindow struct {
@@ -224,17 +251,20 @@ type ohlaoJobHeartbeat struct {
 }
 
 type ohlaoRuntimeSnapshot struct {
-	GeneratedAt time.Time           `json:"generated_at"`
-	Window      ohlaoRuntimeWindow  `json:"window"`
-	Source      ohlaoSourceState    `json:"source"`
-	AccountPool ohlaoAccountPool    `json:"account_pool"`
-	Traffic     ohlaoTrafficStats   `json:"traffic"`
-	Groups      []ohlaoGroupStat    `json:"groups"`
-	Errors      []ohlaoErrorLog     `json:"errors"`
-	HotAccounts []ohlaoHotAccount   `json:"hot_accounts"`
-	Ops         ohlaoOpsStats       `json:"ops"`
-	Server      ohlaoServerStatus   `json:"server"`
-	Heartbeats  []ohlaoJobHeartbeat `json:"heartbeats"`
+	GeneratedAt         time.Time                   `json:"generated_at"`
+	Window              ohlaoRuntimeWindow          `json:"window"`
+	Source              ohlaoSourceState            `json:"source"`
+	AccountPool         ohlaoAccountPool            `json:"account_pool"`
+	Traffic             ohlaoTrafficStats           `json:"traffic"`
+	Groups              []ohlaoGroupStat            `json:"groups"`
+	Errors              []ohlaoErrorLog             `json:"errors"`
+	HotAccounts         []ohlaoHotAccount           `json:"hot_accounts"`
+	Ops                 ohlaoOpsStats               `json:"ops"`
+	Server              ohlaoServerStatus           `json:"server"`
+	Heartbeats          []ohlaoJobHeartbeat         `json:"heartbeats"`
+	Timeline            []ohlaoRuntimeTimelinePoint `json:"timeline"`
+	ErrorFingerprints   []ohlaoErrorFingerprint     `json:"error_fingerprints"`
+	IgnoredErrorClasses []string                    `json:"ignored_error_classes"`
 }
 
 type ohlaoSchedulerAccount struct {

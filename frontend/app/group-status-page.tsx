@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { InstanceDataNotice } from "@/components/monitor/instance-data-notice"
 import { GroupStatusCards, type GroupStatusWindow } from "@/features/pools/group-status-cards"
 import { buildAccountGroupStatuses } from "@/features/pools/shared"
+import { useIgnoredErrorClasses } from "@/lib/error-ignore-filter"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import { useOHLaoGroupStatuses, useOHLaoRuntimeSnapshot, useOHLaoSchedulerAccounts } from "@/lib/queries"
 import { useTriggerRefresh } from "@/lib/refresh-context"
@@ -16,12 +17,13 @@ import { cn } from "@/lib/utils"
 
 export default function GroupStatusPage() {
   const { isMainInstance, selectedInstanceID } = useOpsWorkspace()
+  const { selected: ignoredErrors, queryValue: ignoreErrorsQuery, toggleClass, resetDefaults } = useIgnoredErrorClasses()
   const [windowKey, setWindowKey] = useState<GroupStatusWindow>("6h")
   const [refreshCountdown, setRefreshCountdown] = useState(15)
   const [syncing, setSyncing] = useState(false)
   const refresh = useTriggerRefresh()
 
-  const groupStatuses = useOHLaoGroupStatuses(windowKey, isMainInstance)
+  const groupStatuses = useOHLaoGroupStatuses(windowKey, isMainInstance, ignoreErrorsQuery)
   const runtime = useOHLaoRuntimeSnapshot("1h", true, isMainInstance)
   const scheduler = useOHLaoSchedulerAccounts("", 200, isMainInstance)
 
@@ -105,6 +107,9 @@ export default function GroupStatusPage() {
             catalogGroups={scheduler.data?.groups ?? []}
             windowKey={windowKey}
             onWindowChange={setWindowKey}
+            ignoredErrors={ignoredErrors}
+            onToggleIgnoredError={toggleClass}
+            onResetIgnoredErrors={resetDefaults}
             loading={loading}
           />
         </CardContent>

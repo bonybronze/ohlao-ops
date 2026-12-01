@@ -57,6 +57,9 @@ func ClassifyError(sample ErrorSample) ErrorClass {
 	if isUpstreamBalanceExhausted(owner, source, text) {
 		return ErrorSourceHard
 	}
+	if owner == "provider" && sample.UpstreamStatusCode == 0 && effectiveStatus == 499 {
+		return ErrorSourceSoft
+	}
 	if owner == "client" || source == "client_request" || effectiveStatus == 400 || effectiveStatus == 422 || effectiveStatus == 499 {
 		return ErrorIgnored
 	}
@@ -113,6 +116,7 @@ func isNetworkFailure(text string) bool {
 	for _, marker := range []string{
 		"dns", "no such host", "dial tcp", "connection refused", "connection reset",
 		"tls", "x509", "certificate", "handshake timeout", "i/o timeout", "network timeout",
+		"context deadline exceeded", "unexpected eof", "eof", "gateway timeout", "bad gateway",
 	} {
 		if strings.Contains(text, marker) {
 			return true
@@ -197,6 +201,9 @@ func (p Policy) Evaluate(current State, lastTransition time.Time, metrics Metric
 		if metrics.LongSlow {
 			return Evaluation{State: StateDegraded, Reason: "long-window TTFT is slow"}
 		}
+		if metrics.HardErrors1m+metrics.SoftErrors1m == 0 && metrics.RateLimitErrors1m > 0 {
+			return Evaluation{State: StateDegraded, Reason: "上游持续 429 限流，平滑后置优先级让流"}
+		}
 		return Evaluation{State: StateDegraded, Reason: "source failures exceeded degrade threshold"}
 	}
 	if p.shouldObserve(metrics) {
@@ -266,6 +273,15 @@ func (p Policy) shouldOpen(metrics Metrics) bool {
 
 func (p Policy) shouldDegrade(metrics Metrics) bool {
 	if metrics.LongSlow || metrics.ConsecutiveFailures >= p.cfg.DegradeConsecutive {
+		return true
+	}
+	if metrics.Attempts1m >= p.cfg.MinRequests1m &&
+		metrics.RateLimitErrors1m >= p.cfg.DegradeErrors1m &&
+		rate(metrics.RateLimitErrors1m, metrics.Attempts1m) >= p.cfg.DegradeErrorRate {
+		return true
+	}
+	sustainedRateLimit := maxInt64(10, int64(p.cfg.DegradeErrors1m)*3)
+	if metrics.RateLimitErrors1m > 0 && metrics.RateLimitErrors15m >= sustainedRateLimit {
 		return true
 	}
 	errors := metrics.HardErrors1m + metrics.SoftErrors1m
@@ -342,13 +358,23 @@ func (p Policy) PriorityForObjective(baseline int64, state State, metrics Metric
 	if metrics.LongTTFTP90Ms > 0 {
 		speedScore = clampFloat(1-float64(metrics.LongTTFTP90Ms)/20_000, 0, 1)
 	}
-	stabilityScore := clampFloat(1-metrics.SourceErrorRate15m*5, 0, 1)
+	stabilityScore := clampFloat(
+		1-metrics.SourceErrorRate15m*5-math.Min(0.25, float64(metrics.RateLimitErrors15m)*0.02),
+		0,
+		1,
+	)
 	profile := p.cfg.PriorityProfile
-	target := int64(80)
 	score := marginScore*0.50 + speedScore*0.20 + stabilityScore*0.30
+	normalizedBalanced := clampFloat((score-0.58)/0.42, 0, 1)
+	target := 80 - int64(math.Round(normalizedBalanced*55))
 	label := "平衡"
 	if profile == "performance" {
-		target = 20
+		if score >= 0.78 {
+			target = 20
+		} else {
+			normalizedPerf := clampFloat((score-0.58)/0.20, 0, 1)
+			target = 50 - int64(math.Round(normalizedPerf*30))
+		}
 		score = marginScore*0.65 + speedScore*0.35
 		label = "高性能"
 	} else if profile == "profit" {

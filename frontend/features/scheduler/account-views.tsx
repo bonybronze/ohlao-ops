@@ -774,12 +774,14 @@ export function SchedulerStat({
   value,
   hint,
   tone = "brand",
+  ratioPct,
 }: {
   icon: LucideIcon
   label: string
   value: string
   hint: string
   tone?: "brand" | "success" | "warning" | "danger"
+  ratioPct?: number
 }) {
   const toneClass = {
     brand: "bg-brand/10 text-brand",
@@ -787,17 +789,30 @@ export function SchedulerStat({
     warning: "bg-warning/10 text-warning",
     danger: "bg-danger/10 text-danger",
   }[tone]
+  const barClass = {
+    brand: "bg-brand/80",
+    success: "bg-emerald-500/80",
+    warning: "bg-amber-500/80",
+    danger: "bg-rose-500/80",
+  }[tone]
   return (
-    <Card className="border border-border shadow-none last:col-span-2 xl:last:col-span-1">
-      <CardContent className="flex items-start justify-between gap-2 p-2.5 sm:p-3">
-        <div className="min-w-0">
-          <p className="text-[11px] text-muted-foreground sm:text-xs">{label}</p>
-          <p className="mt-0.5 text-xl font-bold tracking-tight sm:text-2xl">{value}</p>
-          <p className="mt-0.5 truncate text-[10px] text-muted-foreground sm:text-xs">{hint}</p>
+    <Card className="ops-surface border shadow-none last:col-span-2 xl:last:col-span-1">
+      <CardContent className="space-y-2 p-2.5 sm:p-3">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-[11px] text-muted-foreground sm:text-xs">{label}</p>
+            <p className="mt-0.5 font-mono text-xl font-bold tracking-tight sm:text-2xl">{value}</p>
+            <p className="mt-0.5 truncate text-[10px] text-muted-foreground sm:text-xs">{hint}</p>
+          </div>
+          <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-md sm:size-9", toneClass)}>
+            <Icon className="size-4" />
+          </span>
         </div>
-        <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-md sm:size-9", toneClass)}>
-          <Icon className="size-4" />
-        </span>
+        {typeof ratioPct === "number" ? (
+          <div className="h-1 w-full overflow-hidden rounded-full bg-muted/60">
+            <div className={cn("h-full rounded-full transition-all", barClass)} style={{ width: `${Math.max(0, Math.min(100, ratioPct))}%` }} />
+          </div>
+        ) : null}
       </CardContent>
     </Card>
   )

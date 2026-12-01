@@ -33,6 +33,9 @@ export interface OHLaoRuntimeWindow {
 export interface OHLaoTrafficStats {
   requests: number
   errors: number
+  raw_errors?: number
+  ignored_errors?: number
+  ignored_classes?: string[]
   stream: number
   non_stream: number
   image_requests: number
@@ -154,6 +157,30 @@ export interface OHLaoHotAccount {
   latest_error_at?: string
 }
 
+export interface OHLaoRuntimeTimelinePoint {
+  bucket_start: string
+  label: string
+  requests: number
+  errors: number
+  raw_errors: number
+  error_rate: number
+  ttft_p90_ms?: number
+}
+
+export interface OHLaoErrorFingerprint {
+  key: string
+  category: "client" | "model" | "rate_limit" | "recovered" | "upstream" | string
+  ignored: boolean
+  error_owner?: string
+  error_type?: string
+  status_code?: number
+  upstream_status_code?: number
+  count: number
+  affected_accounts: number
+  sample_message?: string
+  latest_at: string
+}
+
 export interface OHLaoRuntimeSnapshot {
   generated_at: string
   window: OHLaoRuntimeWindow
@@ -166,6 +193,9 @@ export interface OHLaoRuntimeSnapshot {
   ops: OHLaoOpsStats
   server: OHLaoServerStatus
   heartbeats: OHLaoJobHeartbeat[]
+  timeline?: OHLaoRuntimeTimelinePoint[]
+  error_fingerprints?: OHLaoErrorFingerprint[]
+  ignored_error_classes?: string[]
 }
 
 export interface OHLaoRuntimeHotStateRedis {

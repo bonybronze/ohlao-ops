@@ -361,9 +361,10 @@ export function useAccountingSourceStatus() {
   return useApi<AccountingSourceStatus>("/settings/accounting-source", { staleTimeMs: 60_000 })
 }
 
-export function useOHLaoRuntimeSnapshot(window = "5m", watchRefresh = true, enabled = true) {
+export function useOHLaoRuntimeSnapshot(window = "5m", watchRefresh = true, enabled = true, ignoreErrors?: string) {
 		const params = new URLSearchParams()
 		params.set("window", window)
+		if (ignoreErrors) params.set("ignore_errors", ignoreErrors)
 		return useApi<OHLaoRuntimeSnapshot>(enabled ? `/ohlao/runtime?${params.toString()}` : null, watchRefresh)
 }
 
@@ -383,9 +384,10 @@ export function useOHLaoSchedulerAccounts(q = "", limit = 80, enabled = true) {
   return useApi<OHLaoSchedulerSnapshot>(enabled ? `/ohlao/scheduler/accounts?${params.toString()}` : null)
 }
 
-export function useOHLaoGroupStatuses(windowKey: "1h" | "6h" | "24h" = "6h", enabled = true) {
+export function useOHLaoGroupStatuses(windowKey: "1h" | "6h" | "24h" = "6h", enabled = true, ignoreErrors?: string) {
   const params = new URLSearchParams()
   params.set("window", windowKey)
+  if (ignoreErrors) params.set("ignore_errors", ignoreErrors)
   return useApi<OHLaoGroupStatusItem[]>(
     enabled ? `/ohlao/admin/group-status?${params.toString()}` : null,
     { staleTimeMs: 15_000 },
