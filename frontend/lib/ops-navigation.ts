@@ -129,3 +129,31 @@ export function workspaceTitle(pathname: string, search = "") {
   const section = workspaceSection(pathname, search)
   return workspaceNavigation.find((item) => item.path === section)?.label ?? "工作台"
 }
+
+export function workspaceBreadcrumb(
+  pathname: string,
+  search = "",
+): { group: string; page: string; sub?: string } {
+  const normalizedPath = pathname === "/ledger/today" ? "/analysis" : pathname
+  if (workspaceSection(pathname, search) === "/settings") {
+    const title = workspaceTitle(pathname, search)
+    return {
+      group: "系统设置",
+      page: title === "系统设置" ? "全局配置" : title,
+    }
+  }
+  const section = workspaceSection(pathname, search)
+  for (const group of workspaceNavigationGroups) {
+    for (const item of group.items) {
+      if (item.path === section) {
+        const subItem = item.children?.find((sub) => sub.path === normalizedPath)
+        return {
+          group: group.label,
+          page: item.label,
+          sub: subItem ? subItem.label : undefined,
+        }
+      }
+    }
+  }
+  return { group: "核心", page: workspaceTitle(pathname, search) }
+}

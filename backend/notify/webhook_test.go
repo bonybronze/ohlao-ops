@@ -1,0 +1,76 @@
+package notify
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/bejix/upstream-ops/backend/storage"
+)
+
+func TestWebhookOpsBotFormatAndHeaders(t *testing.T) {
+	var gotHeader string
+	var gotPayload map[string]any
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotHeader = r.Header.Get("X-Ops-Notify-Token")
+		body, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(body, &gotPayload)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+
+	cfgJSON := `{"url":"` + srv.URL + `","headers":{"X-Ops-Notify-Token":"secret-ops-token"},"payload_format":"ops_bot","source":"ohlao-ops-test","mode":"persona","channel":"qq","target":"12345"}`
+	wh, err := newWebhook(cfgJSON)
+	if err != nil {
+		t.Fatalf("newWebhook: %v", err)
+	}
+
+	err = wh.Send(context.Background(), Message{
+		Event:   storage.EventSecurityTrafficAttack,
+		Subject: "高频暴刷告警",
+		Body:    "第一行\n第二行 \"测试\"",
+	})
+	if err != nil {
+		t.Fatalf("send: %v", err)
+	}
+	if gotHeader != "secret-ops-token" {
+		t.Fatalf("expected X-Ops-Notify-Token header, got %q", gotHeader)
+	}
+	if gotPayload["severity"] != "critical" || gotPayload["title"] != "高频暴刷告警" || gotPayload["mode"] != "persona" || gotPayload["channel"] != "qq" || gotPayload["target"] != "12345" || gotPayload["source"] != "ohlao-ops-test" {
+		t.Fatalf("unexpected ops_bot payload: %+v", gotPayload)
+	}
+}
+
+func TestWebhookCustomJSONEscaping(t *testing.T) {
+	var gotPayload map[string]any
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		if err := json.Unmarshal(body, &gotPayload); err != nil {
+			t.Fatalf("invalid json sent: %v (%s)", err, string(body))
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+
+	cfgJSON := `{"url":"` + srv.URL + `","payload_format":"custom_json","body_template":"{\"evt\":\"{{event}}\",\"lvl\":\"{{severity}}\",\"msg\":\"{{body}}\"}"}`
+	wh, err := newWebhook(cfgJSON)
+	if err != nil {
+		t.Fatalf("newWebhook: %v", err)
+	}
+	err = wh.Send(context.Background(), Message{
+		Event:   storage.EventBalanceLow,
+		Subject: "余额不足",
+		Body:    "Line1\nLine2 with \"quotes\"",
+	})
+	if err != nil {
+		t.Fatalf("send: %v", err)
+	}
+	if gotPayload["evt"] != "balance_low" || gotPayload["lvl"] != "warning" || gotPayload["msg"] != "Line1\nLine2 with \"quotes\"" {
+		t.Fatalf("unexpected custom json payload: %+v", gotPayload)
+	}
+}

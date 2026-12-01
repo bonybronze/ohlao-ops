@@ -91,7 +91,16 @@ func (e *Engine) Scan(ctx context.Context, windowRaw string) (*OverviewResponse,
 			OPSMemAllocMB: float64(memStats.Alloc) / (1024 * 1024),
 			OPSGoroutines: runtime.NumGoroutine(),
 		},
-		Glossary: BuildGlossary(),
+		DefenseCards:      []DefenseCard{},
+		Alerts:            []ThreatAlert{},
+		SuspiciousIPs:     []SuspiciousIPItem{},
+		FundAnomalies:     []FundAnomalyItem{},
+		PaymentAnomalies:  []PaymentAnomalyItem{},
+		BulkRegistrations: []BulkRegisterCluster{},
+		KeyAbuses:         []KeyAbuseItem{},
+		AdminAudits:       []AdminAuditItem{},
+		PostureChecks:     []PostureCheck{},
+		Glossary:          BuildGlossary(),
 	}
 
 	ipAgg := map[string]*SuspiciousIPItem{}
@@ -105,6 +114,7 @@ func (e *Engine) Scan(ctx context.Context, windowRaw string) (*OverviewResponse,
 			item = &SuspiciousIPItem{
 				ClientIP:         ip,
 				RiskLevel:        SeverityWarning,
+				Reasons:          []string{},
 				NginxDenySnippet: fmt.Sprintf("deny %s;", ip),
 			}
 			ipAgg[ip] = item

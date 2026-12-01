@@ -50,6 +50,12 @@ interface ConfigState {
   url: string
   method: string
   headers: string // 原始 JSON 字符串，留空 = 不传
+  payload_format: "default" | "ops_bot" | "custom_json"
+  source: string
+  bot_mode: "direct" | "persona"
+  bot_channel: string
+  bot_target: string
+  body_template: string
   // email
   host: string
   port: string
@@ -88,6 +94,12 @@ function emptyConfig(): ConfigState {
     url: "",
     method: "POST",
     headers: "",
+    payload_format: "default",
+    source: "",
+    bot_mode: "direct",
+    bot_channel: "",
+    bot_target: "",
+    body_template: "",
     host: "",
     port: "",
     username: "",
@@ -227,8 +239,24 @@ function buildConfigByType(type: NotificationChannelType, cfg: ConfigState): str
         if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
           body.headers = parsed
         } else {
-          throw new Error("headers 必须是 JSON 对象，例如 {\"Authorization\":\"Bearer ...\"}")
+          throw new Error("headers 必须是 JSON 对象，例如 {\"X-Ops-Notify-Token\":\"...\"}")
         }
+      }
+      if (cfg.payload_format !== "default") {
+        body.payload_format = cfg.payload_format
+      }
+      if (cfg.source.trim()) {
+        body.source = cfg.source.trim()
+      }
+      if (cfg.payload_format === "ops_bot") {
+        if (cfg.bot_mode && cfg.bot_mode !== "direct") body.mode = cfg.bot_mode
+        if (cfg.bot_channel.trim()) body.channel = cfg.bot_channel.trim()
+        if (cfg.bot_target.trim()) body.target = cfg.bot_target.trim()
+      }
+      if (cfg.payload_format === "custom_json") {
+        const tpl = cfg.body_template.trim()
+        if (!tpl) throw new Error("自定义 JSON 模板模式下，模板内容不能为空")
+        body.body_template = tpl
       }
       return JSON.stringify(body)
     }
@@ -706,13 +734,101 @@ function ConfigFields({ type, cfg, updateCfg, disabled, isEdit }: ConfigFieldsPr
             <Label htmlFor="wh-headers">Headers (JSON, 可选)</Label>
             <Input
               id="wh-headers"
-              placeholder='{"Authorization":"Bearer xxx"}'
+              placeholder='{"X-Ops-Notify-Token":"..."} 或 {"Authorization":"Bearer ..."}'
               value={cfg.headers}
               onChange={(e) => updateCfg({ headers: e.target.value })}
               disabled={disabled}
             />
           </div>
         </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="wh-payload-format">推送格式</Label>
+          <Select
+            value={cfg.payload_format || "default"}
+            onValueChange={(v) =>
+              updateCfg({ payload_format: v as ConfigState["payload_format"] })
+            }
+            disabled={disabled}
+          >
+            <SelectTrigger id="wh-payload-format">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="default">标准事件 JSON（默认）</SelectItem>
+              <SelectItem value="ops_bot">通用运维 Bot（兼容 /api/v1/ops/notify）</SelectItem>
+              <SelectItem value="custom_json">自定义 JSON 模板</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        {cfg.payload_format === "ops_bot" ? (
+          <div className="grid grid-cols-1 gap-2 rounded-md border border-border/70 bg-muted/20 p-2.5 sm:grid-cols-2">
+            <div className="space-y-1">
+              <Label htmlFor="wh-source" className="text-xs">来源标识（可选）</Label>
+              <Input
+                id="wh-source"
+                placeholder="ohlao-ops"
+                value={cfg.source}
+                onChange={(e) => updateCfg({ source: e.target.value })}
+                disabled={disabled}
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="wh-bot-mode" className="text-xs">播报模式</Label>
+              <Select
+                value={cfg.bot_mode || "direct"}
+                onValueChange={(v) => updateCfg({ bot_mode: v as "direct" | "persona" })}
+                disabled={disabled}
+              >
+                <SelectTrigger id="wh-bot-mode">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="direct">直推原始告警（direct）</SelectItem>
+                  <SelectItem value="persona">拟人转写播报（persona）</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="wh-bot-channel" className="text-xs">目标通道（可选）</Label>
+              <Input
+                id="wh-bot-channel"
+                placeholder="留空走机器人默认目标"
+                value={cfg.bot_channel}
+                onChange={(e) => updateCfg({ bot_channel: e.target.value })}
+                disabled={disabled}
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="wh-bot-target" className="text-xs">目标会话 ID（可选）</Label>
+              <Input
+                id="wh-bot-target"
+                placeholder="例如群号或 Chat ID，留空走默认"
+                value={cfg.bot_target}
+                onChange={(e) => updateCfg({ bot_target: e.target.value })}
+                disabled={disabled}
+              />
+            </div>
+          </div>
+        ) : null}
+
+        {cfg.payload_format === "custom_json" ? (
+          <div className="space-y-1.5">
+            <Label htmlFor="wh-body-tpl">JSON 模板</Label>
+            <textarea
+              id="wh-body-tpl"
+              rows={4}
+              placeholder='{"title":"{{title}}","content":"{{body}}","level":"{{severity}}"}'
+              value={cfg.body_template}
+              onChange={(e) => updateCfg({ body_template: e.target.value })}
+              disabled={disabled}
+              className="w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-xs outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            />
+            <p className="text-[11px] text-muted-foreground">
+              支持占位符：<code className="font-mono">{"{{event}}"}</code>、<code className="font-mono">{"{{severity}}"}</code>、<code className="font-mono">{"{{title}}"}</code>、<code className="font-mono">{"{{body}}"}</code>、<code className="font-mono">{"{{source}}"}</code>（已自动 JSON 转义）。
+            </p>
+          </div>
+        ) : null}
         {hint}
       </div>
     )

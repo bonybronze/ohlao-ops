@@ -144,7 +144,7 @@ export default function AccountPoolsPage() {
           <CardContent className="p-3.5">
             <p className="text-[11px] text-muted-foreground">主站 Sub2API 账号池</p>
             <p className="mt-1 font-mono text-xl font-semibold text-foreground tabular-nums">
-              {mainPoolStats ? `${mainPoolStats.schedulable} / ${mainPoolStats.total}` : `${scheduler.data?.items.length ?? 0}`}
+              {mainPoolStats ? `${mainPoolStats.schedulable} / ${mainPoolStats.total}` : `${scheduler.data?.items?.length ?? 0}`}
             </p>
             <p className="mt-0.5 text-[11px] text-muted-foreground">
               {mainPoolStats ? `冷却 ${mainPoolStats.cooling} · 异常 ${mainPoolStats.abnormal}` : "可调度账号 / 总数"}

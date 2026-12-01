@@ -564,47 +564,26 @@ export default function SettingsPage() {
 
   return (
     <section className="space-y-4">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
-        <aside className="w-full shrink-0 space-y-2 lg:sticky lg:top-3 lg:w-52">
-          <SystemSettingsScopeTabs
-            value={systemScope}
-            onChange={setSystemScope}
-            dirtyScopes={dirtyScopes}
-            activeSection={activeTab}
-            onSelectSection={(nextTab, scope) => {
-              if (scope) setSystemScope(scope);
-              changeSettingsTab(nextTab);
-            }}
-            notificationHint={`${enabledNotificationCount} 启用 · ${recentFailed} 失败`}
-            captchaHint={
-              (captchas.data?.length ?? 0) > 0
-                ? `${captchas.data?.length ?? 0} 个 · ${formatCaptchaBalanceSummary(captchas.data ?? [])}`
-                : "暂未配置"
-            }
-          />
-          <div className="hidden space-y-1.5 rounded-[var(--ui-panel-radius)] border border-border/60 bg-background/60 p-2.5 text-[11px] lg:block">
-            <div className="flex items-center justify-between gap-2 text-muted-foreground">
-              <span>动态调度</span>
-              <span className="font-mono font-semibold text-foreground">
-                {form.scheduler.adaptive.enabled ? form.scheduler.adaptive.mode : "已关闭"}
-              </span>
-            </div>
-            <div className="flex items-center justify-between gap-2 text-muted-foreground">
-              <span>配置状态</span>
-              <span
-                className={cn(
-                  "font-medium",
-                  isDirty || configSavedPendingApply ? "text-warning" : "text-success",
-                )}
-              >
-                {isDirty ? "存在未保存" : configSavedPendingApply ? "待应用" : "已同步"}
-              </span>
-            </div>
-            <p className="border-t border-border/50 pt-1.5 leading-4 text-muted-foreground/85">
-              系统配置需保存并应用；通知与验证码即时生效。
-            </p>
-          </div>
-        </aside>
+      <div className="flex flex-col gap-4">
+        <SystemSettingsScopeTabs
+          value={systemScope}
+          onChange={setSystemScope}
+          dirtyScopes={dirtyScopes}
+          activeSection={activeTab}
+          onSelectSection={(nextTab, scope) => {
+            if (scope) setSystemScope(scope);
+            changeSettingsTab(nextTab);
+          }}
+          notificationHint={`${enabledNotificationCount} 启用 · ${recentFailed} 失败`}
+          captchaHint={
+            (captchas.data?.length ?? 0) > 0
+              ? `${captchas.data?.length ?? 0} 个 · ${formatCaptchaBalanceSummary(captchas.data ?? [])}`
+              : "暂未配置"
+          }
+          adaptiveStatusText={form.scheduler.adaptive.enabled ? form.scheduler.adaptive.mode : "已关闭"}
+          configStatusText={isDirty ? "存在未保存" : configSavedPendingApply ? "待应用" : "已同步"}
+          configPending={isDirty || configSavedPendingApply}
+        />
 
         <div className="min-w-0 flex-1 space-y-4">
           {activeTab === "system" ? (
@@ -744,6 +723,143 @@ export default function SettingsPage() {
                   </Field>
                 </div>
               </SectionCard>
+
+              {systemScope === "basic" ? (
+                <SectionCard
+                  icon={<Server className="size-4 text-brand" />}
+                  title="系统运行概览与快捷直达"
+                  description="汇总展示安全鉴权、调度引擎、通知出口、打码余额、主站数据源与数据备份当前状态；点击任意卡片可直达对应配置。"
+                >
+                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    <button
+                      type="button"
+                      onClick={() => setSystemScope("auth")}
+                      className="group flex flex-col justify-between gap-2 rounded-xl border border-border/75 bg-background/60 p-3.5 text-left transition-all hover:border-brand/45 hover:bg-background/90"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                          <ShieldCheck className="size-3.5 text-emerald-600" />
+                          登录鉴权与会话
+                        </span>
+                        <Badge
+                          variant="outline"
+                          className={form.auth.enabled ? "border-success/35 bg-success/10 text-success" : "border-warning/35 bg-warning/10 text-warning"}
+                        >
+                          {form.auth.enabled ? "已开启" : "未开启"}
+                        </Badge>
+                      </div>
+                      <p className="font-mono text-xs text-muted-foreground">
+                        管理员 {form.auth.username || "未设置"} · 有效期 {form.auth.sessionTTLHours}h
+                      </p>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setSystemScope("scheduler")}
+                      className="group flex flex-col justify-between gap-2 rounded-xl border border-border/75 bg-background/60 p-3.5 text-left transition-all hover:border-brand/45 hover:bg-background/90"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                          <Clock3 className="size-3.5 text-brand" />
+                          动态调度与采集
+                        </span>
+                        <Badge variant="outline" className="font-mono text-[11px]">
+                          {form.scheduler.adaptive.enabled ? form.scheduler.adaptive.mode : "已关闭"}
+                        </Badge>
+                      </div>
+                      <p className="font-mono text-xs text-muted-foreground">
+                        并发 {form.scheduler.concurrency} · 用量留存 {form.scheduler.retention?.usageRecordsDays ?? 7} 天
+                      </p>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => changeSettingsTab("notifications")}
+                      className="group flex flex-col justify-between gap-2 rounded-xl border border-border/75 bg-background/60 p-3.5 text-left transition-all hover:border-brand/45 hover:bg-background/90"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                          <Bell className="size-3.5 text-amber-500" />
+                          多渠道通知出口
+                        </span>
+                        <Badge
+                          variant="outline"
+                          className={recentFailed > 0 ? "border-warning/35 bg-warning/10 text-warning" : "border-success/35 bg-success/10 text-success"}
+                        >
+                          {enabledNotificationCount} 启用 · {recentFailed} 失败
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        最近投递：{lastSent ? relativeTime(lastSent) : "暂无投递记录"}
+                      </p>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setSystemScope("upstream")}
+                      className="group flex flex-col justify-between gap-2 rounded-xl border border-border/75 bg-background/60 p-3.5 text-left transition-all hover:border-brand/45 hover:bg-background/90"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                          <Database className="size-3.5 text-indigo-500" />
+                          Sub2API 账务数据源
+                        </span>
+                        <Badge
+                          variant="outline"
+                          className={accountingSource.data?.connected ? "border-success/35 bg-success/10 text-success" : "border-warning/35 bg-warning/10 text-warning"}
+                        >
+                          {accountingSource.data?.connected ? "已连接" : "未连接"}
+                        </Badge>
+                      </div>
+                      <p className="truncate font-mono text-xs text-muted-foreground">
+                        {accountingSource.data?.host ? `${accountingSource.data.host}:${accountingSource.data.port}` : "待配置主库连接"}
+                      </p>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => changeSettingsTab("captcha")}
+                      className="group flex flex-col justify-between gap-2 rounded-xl border border-border/75 bg-background/60 p-3.5 text-left transition-all hover:border-brand/45 hover:bg-background/90"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                          <Network className="size-3.5 text-sky-500" />
+                          验证码与代理池
+                        </span>
+                        <Badge variant="outline" className="text-[11px]">
+                          {(captchas.data?.length ?? 0)} 个打码服务
+                        </Badge>
+                      </div>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {(captchas.data?.length ?? 0) > 0
+                          ? `余额概览：${formatCaptchaBalanceSummary(captchas.data ?? [])}`
+                          : "可配置打码平台与全局出口代理"}
+                      </p>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setSystemScope("backup")}
+                      className="group flex flex-col justify-between gap-2 rounded-xl border border-border/75 bg-background/60 p-3.5 text-left transition-all hover:border-brand/45 hover:bg-background/90"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                          <Archive className="size-3.5 text-teal-600" />
+                          OPS 数据备份
+                        </span>
+                        <Badge variant="outline" className="font-mono text-[11px]">
+                          {backupInfo?.database_driver ? backupInfo.database_driver.toUpperCase() : "DB"} · {backupInfo?.backups?.length ?? 0} 份
+                        </Badge>
+                      </div>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {backupInfo?.latest_backup
+                          ? `最新备份：${relativeTime(backupInfo.latest_backup.created_at)}`
+                          : "支持本地快照与异地自动备份"}
+                      </p>
+                    </button>
+                  </div>
+                </SectionCard>
+              ) : null}
 
               <div className={cn("grid grid-cols-1 gap-4", systemScope !== "auth" && systemScope !== "scheduler" ? "hidden" : "")}>
             <SectionCard

@@ -2,9 +2,11 @@ package security
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"log/slog"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -115,6 +117,46 @@ func TestEngineDetectsOPSLoginBruteForceAndChannelExhaustion(t *testing.T) {
 	}
 	if reloaded.ActiveAlertCount >= overview.ActiveAlertCount {
 		t.Fatalf("expected active alerts to decrease after ack, before=%d after=%d", overview.ActiveAlertCount, reloaded.ActiveAlertCount)
+	}
+}
+
+func TestEngineScanJSONSlicesNonNull(t *testing.T) {
+	store, channels, dispatcher := openTestSecurityDB(t)
+	eng := NewEngine(
+		nil,
+		nil,
+		channels,
+		store,
+		dispatcher,
+		nil,
+		func() bool { return true },
+		func() string { return "observe" },
+		slog.New(slog.NewTextHandler(io.Discard, nil)),
+	)
+	overview, err := eng.Scan(context.Background(), "1h")
+	if err != nil {
+		t.Fatalf("scan: %v", err)
+	}
+	raw, err := json.Marshal(overview)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	text := string(raw)
+	for _, field := range []string{
+		`"defense_cards":null`,
+		`"alerts":null`,
+		`"suspicious_ips":null`,
+		`"fund_anomalies":null`,
+		`"payment_anomalies":null`,
+		`"bulk_registrations":null`,
+		`"key_abuses":null`,
+		`"admin_audits":null`,
+		`"posture_checks":null`,
+		`"glossary":null`,
+	} {
+		if strings.Contains(text, field) {
+			t.Fatalf("expected non-null array for %s, got json: %s", field, text)
+		}
 	}
 }
 

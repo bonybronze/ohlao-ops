@@ -26,7 +26,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { useConfirm } from "@/components/ui/confirm-dialog"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { DateRangePickerPopover, MonthPickerPopover, SingleDatePickerPopover } from "@/components/ui/date-picker"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { LedgerSectionTabs } from "@/components/ledger/ledger-section-tabs"
 import { ExternalCostsDrawer } from "@/features/ledger/external-costs-drawer"
@@ -49,7 +49,7 @@ import type {
   OHLaoRateMonitorSnapshot,
 } from "@/lib/api-types"
 
-type RangeKey = "yesterday" | "month" | "last_month" | "30d" | "total" | "custom"
+type RangeKey = "yesterday" | "7d" | "month" | "last_month" | "30d" | "total" | "custom"
 type DraftMode = "create" | "view" | "edit"
 
 const accountingDifferenceEpsilon = 0.0001
@@ -504,7 +504,7 @@ export default function DailyAccountingView() {
   }
 
   async function exportClosedRows() {
-    if ((snapshot?.items.length ?? 0) === 0) return
+    if ((snapshot?.items?.length ?? 0) === 0) return
     try {
       const blob = await apiDownload(`/ohlao/daily-accounting-closures.xlsx?${query}`)
       const url = URL.createObjectURL(blob)
@@ -532,8 +532,8 @@ export default function DailyAccountingView() {
   const upstreamCollecting = collectingChannelID != null
   const inputDisabled = collecting || upstreamCollecting || saving || draft?.mode === "view"
   const pendingChannelCount = draft?.channelDetails.filter((item) => hasChannelActivity(item) && (Boolean(item.collection_error) || !item.cost_coverage_complete)).length ?? 0
-  const mismatchCount = snapshot?.items.filter(accountingValuesDiffer).length ?? 0
-  const uncollectedRawCount = snapshot?.items.filter((item) => !item.raw_snapshot).length ?? 0
+  const mismatchCount = (snapshot?.items ?? []).filter(accountingValuesDiffer).length
+  const uncollectedRawCount = (snapshot?.items ?? []).filter((item) => !item.raw_snapshot).length
   const pendingRawByDate = new Map((snapshot?.unconfirmed_raw_attempts ?? []).map((attempt) => [attempt.business_date, attempt]))
   const chartTrendPoints = useMemo<FinanceDailyPoint[]>(() => {
     return (snapshot?.items ?? [])
@@ -564,31 +564,62 @@ export default function DailyAccountingView() {
   return (
     <div className="space-y-4">
       <LedgerSectionTabs value="business">
-          <Select value={range} onValueChange={(value) => setRange(value as RangeKey)}>
-            <SelectTrigger aria-label="历史账本时间范围" className="h-10 w-32"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="yesterday">昨日</SelectItem>
-              <SelectItem value="month">单月</SelectItem>
-              <SelectItem value="last_month">上月</SelectItem>
-              <SelectItem value="30d">近30天</SelectItem>
-              <SelectItem value="total">全部</SelectItem>
-              <SelectItem value="custom">自定义</SelectItem>
-            </SelectContent>
-          </Select>
-          {range === "month" ? <input aria-label="核账月份" type="month" value={selectedMonth} max={localMonth()} onChange={(event) => setSelectedMonth(event.target.value)} className="h-10 min-w-0 rounded-[var(--ui-radius)] border border-input bg-background px-2 text-sm" /> : null}
-          {range === "custom" ? (
-            <>
-              <input aria-label="历史账本开始日期" type="date" value={customStart} max={localDate(-1)} onChange={(event) => setCustomStart(event.target.value)} className="h-10 min-w-0 rounded-[var(--ui-radius)] border border-input bg-background px-2 text-sm" />
-              <span className="text-xs text-muted-foreground">至</span>
-              <input aria-label="历史账本结束日期" type="date" value={customEnd} min={customStart} max={localDate(-1)} onChange={(event) => setCustomEnd(event.target.value)} className="h-10 min-w-0 rounded-[var(--ui-radius)] border border-input bg-background px-2 text-sm" />
-            </>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <div
+            role="group"
+            aria-label="历史账本时间范围"
+            className="flex flex-wrap items-center gap-1 rounded-xl border border-border/70 bg-background/60 p-0.5"
+          >
+            {([
+              ["yesterday", "昨日"],
+              ["7d", "近7天"],
+              ["month", "单月"],
+              ["last_month", "上月"],
+              ["30d", "近30天"],
+              ["total", "全部"],
+              ["custom", "自定义"],
+            ] as Array<[RangeKey, string]>).map(([value, label]) => (
+              <Button
+                key={value}
+                type="button"
+                size="sm"
+                variant={range === value ? "default" : "ghost"}
+                className="h-7 rounded-lg px-2.5 text-xs"
+                onClick={() => setRange(value)}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+          {range === "month" ? (
+            <MonthPickerPopover
+              ariaLabel="核账月份"
+              value={selectedMonth}
+              maxMonth={localMonth()}
+              onChange={setSelectedMonth}
+            />
           ) : null}
-          <Button variant="outline" size="sm" className="h-10 gap-1.5" onClick={() => setExternalCostsOpen(true)}>
+          {range === "custom" ? (
+            <DateRangePickerPopover
+              ariaLabel="历史账本自定义日期"
+              start={customStart}
+              end={customEnd}
+              maxDate={localDate(-1)}
+              onChange={(nextStart, nextEnd) => {
+                setCustomStart(nextStart)
+                setCustomEnd(nextEnd)
+              }}
+            />
+          ) : null}
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm" className="h-9 gap-1.5 rounded-xl" onClick={() => setExternalCostsOpen(true)}>
             <ReceiptText className="size-3.5" />外购成本流水
           </Button>
-          <Button variant="outline" size="sm" className="h-10 min-w-28 gap-1.5" onClick={() => void loadClosures()} disabled={loading} aria-busy={loading}>
+          <Button variant="outline" size="sm" className="h-9 min-w-28 gap-1.5 rounded-xl" onClick={() => void loadClosures()} disabled={loading} aria-busy={loading}>
             <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />{loading ? "读取中" : "刷新账本"}
           </Button>
+        </div>
       </LedgerSectionTabs>
 
       <div className="grid grid-cols-2 gap-2 @min-[800px]:grid-cols-3 @min-[1320px]:grid-cols-6">
@@ -600,12 +631,12 @@ export default function DailyAccountingView() {
         <AccountingMetric label="最终利润" value={money(summary?.operating_profit ?? 0, { precise: true })} hint={`毛利率 ${percent(summary?.profit_rate)}`} icon={Calculator} tone={(summary?.operating_profit ?? 0) < 0 ? "danger" : "success"} />
       </div>
 
-      {(snapshot?.items.length ?? 0) > 0 ? (
+      {(snapshot?.items?.length ?? 0) > 0 ? (
         <section className="space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <span className="font-medium text-foreground">历史日结可视化总览</span>
-              <span>已结账 {snapshot?.items.length ?? 0} 天 · 一致 {Math.max((snapshot?.items.length ?? 0) - mismatchCount - uncollectedRawCount, 0)} · 不一致 {mismatchCount}</span>
+              <span>已结账 {snapshot?.items?.length ?? 0} 天 · 一致 {Math.max((snapshot?.items?.length ?? 0) - mismatchCount - uncollectedRawCount, 0)} · 不一致 {mismatchCount}</span>
             </div>
             <Button
               type="button"
@@ -650,12 +681,12 @@ export default function DailyAccountingView() {
         </section>
       ) : null}
 
-      {(snapshot?.pending_dates.length ?? 0) > 0 ? (
+      {(snapshot?.pending_dates?.length ?? 0) > 0 ? (
         <Card className="gap-0 rounded-[var(--ui-panel-radius)] border-warning/40 bg-warning/[0.03] py-0 shadow-none">
           <CardHeader className="flex flex-row items-center justify-between border-b border-warning/20 px-4 py-2.5">
             <div className="flex items-center gap-2">
               <AlertTriangle className="size-4 text-warning" />
-              <CardTitle className="text-sm">待核对日期（{snapshot?.pending_dates.length ?? 0} 天）</CardTitle>
+              <CardTitle className="text-sm">待核对日期（{snapshot?.pending_dates?.length ?? 0} 天）</CardTitle>
             </div>
             <span className="text-xs text-muted-foreground">补采或手工核对确认后自动转入下方已结账</span>
           </CardHeader>
@@ -697,16 +728,21 @@ export default function DailyAccountingView() {
       <Card className="gap-0 rounded-[var(--ui-panel-radius)] py-0 shadow-none">
         <CardHeader className="flex flex-col gap-2 border-b border-border/70 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap items-center gap-2">
-            <CardTitle className="text-sm">已结账日账（{snapshot?.items.length ?? 0} 天）</CardTitle>
+            <CardTitle className="text-sm">已结账日账（{snapshot?.items?.length ?? 0} 天）</CardTitle>
             {mismatchCount > 0 ? <Badge variant="outline" className="border-danger/40 bg-danger/5 text-danger"><AlertTriangle className="mr-1 size-3" />不一致 {mismatchCount}</Badge> : null}
             {uncollectedRawCount > 0 ? <Badge variant="outline" className="text-muted-foreground">未采集原始账 {uncollectedRawCount}</Badge> : null}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <input aria-label="指定手工核对日期" type="date" value={manualDate} max={localDate(-1)} onChange={(event) => setManualDate(event.target.value)} className="h-8 rounded-[var(--ui-radius)] border border-input bg-background px-2 text-xs" />
+            <SingleDatePickerPopover
+              ariaLabel="指定手工核对日期"
+              value={manualDate}
+              maxDate={localDate(-1)}
+              onChange={setManualDate}
+            />
             <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={() => void collectDay(manualDate)} disabled={collecting}>
               <Calculator className="size-3.5" />核对日期
             </Button>
-            <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={() => void exportClosedRows()} disabled={(snapshot?.items.length ?? 0) === 0 || loading}>
+            <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={() => void exportClosedRows()} disabled={(snapshot?.items?.length ?? 0) === 0 || loading}>
               <Download className="size-3.5" />导出 Excel
             </Button>
           </div>
@@ -782,7 +818,7 @@ export default function DailyAccountingView() {
                   </TableRow>
                 )
               })}
-              {!loading && (snapshot?.items.length ?? 0) === 0 ? <TableRow><TableCell colSpan={8} className="h-24 text-center text-sm text-muted-foreground">当前范围还没有已结账记录。</TableCell></TableRow> : null}
+              {!loading && (snapshot?.items?.length ?? 0) === 0 ? <TableRow><TableCell colSpan={8} className="h-24 text-center text-sm text-muted-foreground">当前范围还没有已结账记录。</TableCell></TableRow> : null}
             </TableBody>
           </Table>
         </CardContent>

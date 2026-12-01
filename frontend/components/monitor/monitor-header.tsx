@@ -4,7 +4,7 @@ import { useTheme } from "next-themes"
 import { Check, ChevronDown, LogOut, Palette, Pencil, Plus, RefreshCw, Search, Sun, Moon } from "lucide-react"
 import { openCommandPalette } from "@/components/command-palette"
 import { SidebarTrigger } from "@/components/ui/sidebar"
-import { workspaceSection, workspaceTitle } from "@/lib/ops-navigation"
+import { workspaceBreadcrumb, workspaceSection } from "@/lib/ops-navigation"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -202,14 +202,25 @@ export function MonitorHeader() {
   const poolPage = location.pathname === "/pools" || location.pathname === "/status"
   const ledgerPage = location.pathname.startsWith("/ledger") || location.pathname.startsWith("/analysis")
   const globalPage = workspaceSection(location.pathname) === "/settings"
+  const crumb = workspaceBreadcrumb(location.pathname, location.search)
 
   return (
-    <header className="ops-workspace-header z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-card px-3 sm:gap-3 sm:px-4">
-      <SidebarTrigger className="size-8 shrink-0 border border-border bg-card hover:bg-muted" />
-      <div className="min-w-0 shrink-0">
-        <h1 className="text-xs font-medium sm:text-sm">{workspaceTitle(location.pathname, location.search)}</h1>
+    <header className="ops-workspace-header z-20 mx-2.5 mt-2 flex h-13 shrink-0 items-center gap-2 rounded-2xl border px-3 sm:mx-3.5 sm:gap-3 sm:px-3.5">
+      <SidebarTrigger className="size-8 shrink-0 rounded-xl border border-border/60 bg-background/55 hover:bg-muted/70" />
+      <div className="flex min-w-0 shrink-0 items-center gap-2">
+        <nav aria-label="当前位置" className="flex min-w-0 items-center gap-1.5 text-xs sm:text-[13px]">
+          <span className="hidden text-muted-foreground sm:inline">{crumb.group}</span>
+          <span className="hidden text-muted-foreground/60 sm:inline">›</span>
+          <h1 className="truncate font-semibold text-foreground">{crumb.page}</h1>
+          {crumb.sub ? (
+            <>
+              <span className="text-muted-foreground/60">›</span>
+              <span className="truncate font-medium text-brand">{crumb.sub}</span>
+            </>
+          ) : null}
+        </nav>
         {version ? (
-          <div className="hidden items-center gap-2 text-[10px] leading-4 text-muted-foreground sm:flex">
+          <div className="hidden items-center gap-1.5 rounded-full border border-border/60 bg-background/50 px-2 py-0.5 text-[10px] leading-4 text-muted-foreground sm:flex">
             <button
               type="button"
               className="font-mono underline-offset-2 hover:text-foreground hover:underline"
@@ -228,13 +239,13 @@ export function MonitorHeader() {
         ) : null}
       </div>
 
-      <div className="flex min-w-0 flex-1 items-center sm:pl-3">
-        {globalPage ? <Badge variant="outline" className="text-xs text-muted-foreground">全局配置</Badge> : <DropdownMenu>
+      <div className="flex min-w-0 flex-1 items-center sm:pl-2">
+        {globalPage ? null : <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
               variant="outline"
               size="sm"
-              className="h-8 min-w-0 max-w-[260px] gap-1.5 bg-card px-2 text-left shadow-none sm:gap-2 sm:px-2.5"
+              className="h-8 min-w-0 max-w-[260px] gap-1.5 rounded-xl border-border/60 bg-background/55 px-2 text-left shadow-none hover:bg-background/85 sm:gap-2 sm:px-2.5"
               disabled={!selectedInstance}
               aria-label={`选择平台实例：${selectedInstance?.name ?? "读取中"}`}
             >
@@ -278,7 +289,7 @@ export function MonitorHeader() {
         <Button
           variant="outline"
           size="sm"
-          className="h-8 gap-2 px-2 text-xs text-muted-foreground shadow-none hover:text-foreground sm:px-2.5"
+          className="h-8 gap-2 rounded-xl border-border/60 bg-background/55 px-2 text-xs text-muted-foreground shadow-none hover:bg-background/85 hover:text-foreground sm:px-2.5"
           onClick={openCommandPalette}
           aria-label="打开命令面板"
         >
@@ -304,7 +315,7 @@ export function MonitorHeader() {
         <Button
           variant="outline"
           size="sm"
-          className="h-8 gap-1.5 px-2 text-xs shadow-none sm:px-2.5"
+          className="h-8 gap-1.5 rounded-xl border-border/60 bg-background/55 px-2 text-xs shadow-none hover:bg-background/85 sm:px-2.5"
           onClick={poolPage ? openAddPool : openAddSite}
           aria-label={poolPage ? "新增监控项" : "添加实例"}
         >

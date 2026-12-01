@@ -7,6 +7,7 @@ import { ArrowUpRight, ChartNoAxesCombined, Check, Download, ReceiptText, Refres
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { DateRangePickerPopover } from "@/components/ui/date-picker"
 import {
   ChannelCompareBarChart,
   FinanceBreakdownDonutCard,
@@ -236,7 +237,7 @@ export default function AnalysisPage() {
   }
 
   async function exportHistoryExcel() {
-    if (!historyQuery || (historySnapshot?.items.length ?? 0) === 0) return
+    if (!historyQuery || (historySnapshot?.items?.length ?? 0) === 0) return
     try {
       const blob = await apiDownload(`/ohlao/daily-accounting-closures.xlsx?${historyQuery}`)
       const url = URL.createObjectURL(blob)
@@ -337,26 +338,16 @@ export default function AnalysisPage() {
             ))}
           </div>
           {analysisRange === "custom" ? (
-            <div className="flex items-center gap-1.5">
-              <input
-                type="date"
-                aria-label="分析开始日期"
-                value={customStart}
-                max={customEnd}
-                onChange={(e) => setCustomStart(e.target.value)}
-                className="h-8 rounded-[var(--ui-radius)] border border-input bg-background px-2 text-xs"
-              />
-              <span className="text-xs text-muted-foreground">至</span>
-              <input
-                type="date"
-                aria-label="分析结束日期"
-                value={customEnd}
-                min={customStart}
-                max={shanghaiDate(-1)}
-                onChange={(e) => setCustomEnd(e.target.value)}
-                className="h-8 rounded-[var(--ui-radius)] border border-input bg-background px-2 text-xs"
-              />
-            </div>
+            <DateRangePickerPopover
+              ariaLabel="分析自定义日期范围"
+              start={customStart}
+              end={customEnd}
+              maxDate={shanghaiDate(-1)}
+              onChange={(nextStart, nextEnd) => {
+                setCustomStart(nextStart)
+                setCustomEnd(nextEnd)
+              }}
+            />
           ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -617,8 +608,8 @@ export default function AnalysisPage() {
                   {historyLoading && !historySnapshot ? "—" : `${summary?.confirmed_days ?? 0} 天`}
                 </p>
                 <p className="mt-1 text-[11px] text-muted-foreground">
-                  {(historySnapshot?.pending_dates.length ?? 0) > 0
-                    ? `另有 ${historySnapshot?.pending_dates.length} 天待核对`
+                  {(historySnapshot?.pending_dates?.length ?? 0) > 0
+                    ? `另有 ${historySnapshot?.pending_dates?.length ?? 0} 天待核对`
                     : `${historySnapshot?.range_label ?? "历史周期"}完整已结`}
                 </p>
               </CardContent>

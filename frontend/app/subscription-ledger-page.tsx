@@ -4,7 +4,7 @@ import { LedgerSectionTabs } from "@/components/ledger/ledger-section-tabs"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { DateRangePickerPopover } from "@/components/ui/date-picker"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Skeleton } from "@/components/ui/skeleton"
 import { InstanceDataNotice } from "@/components/monitor/instance-data-notice"
@@ -51,27 +51,47 @@ export default function SubscriptionLedgerPage() {
   return (
     <div className="space-y-4">
       <LedgerSectionTabs value="subscriptions">
-          <Select value={range} onValueChange={(value) => setRange(value as SubscriptionRange)}>
-            <SelectTrigger aria-label="套餐账时间范围" className="h-10 w-28"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="today">今日</SelectItem>
-              <SelectItem value="yesterday">昨日</SelectItem>
-              <SelectItem value="7d">近7天</SelectItem>
-              <SelectItem value="30d">近30天</SelectItem>
-              <SelectItem value="month">本月</SelectItem>
-              <SelectItem value="custom">自定义</SelectItem>
-            </SelectContent>
-          </Select>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <div
+            role="group"
+            aria-label="套餐账时间范围"
+            className="flex flex-wrap items-center gap-1 rounded-xl border border-border/70 bg-background/60 p-0.5"
+          >
+            {([
+              ["today", "今日"],
+              ["yesterday", "昨日"],
+              ["7d", "近7天"],
+              ["30d", "近30天"],
+              ["month", "本月"],
+              ["custom", "自定义"],
+            ] as Array<[SubscriptionRange, string]>).map(([value, label]) => (
+              <Button
+                key={value}
+                type="button"
+                size="sm"
+                variant={range === value ? "default" : "ghost"}
+                className="h-7 rounded-lg px-2.5 text-xs"
+                onClick={() => setRange(value)}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
           {range === "custom" ? (
-            <>
-              <input aria-label="套餐账开始日期" type="date" value={start} max={end} onChange={(event) => setStart(event.target.value)} className="h-10 min-w-0 rounded-[var(--ui-radius)] border border-input bg-background px-2 text-sm" />
-              <span className="text-xs text-muted-foreground">至</span>
-              <input aria-label="套餐账结束日期" type="date" value={end} min={start} onChange={(event) => setEnd(event.target.value)} className="h-10 min-w-0 rounded-[var(--ui-radius)] border border-input bg-background px-2 text-sm" />
-            </>
+            <DateRangePickerPopover
+              ariaLabel="套餐账自定义日期范围"
+              start={start}
+              end={end}
+              onChange={(nextStart, nextEnd) => {
+                setStart(nextStart)
+                setEnd(nextEnd)
+              }}
+            />
           ) : null}
-          <Button variant="outline" size="sm" className="h-10 min-w-24 gap-1.5" onClick={() => void ledger.forceRefetch()} disabled={ledger.fetching} aria-busy={ledger.fetching}>
-            <RefreshCw className={ledger.fetching ? "size-3.5 animate-spin motion-reduce:animate-none" : "size-3.5"} />{ledger.fetching ? "读取中" : "刷新"}
-          </Button>
+        </div>
+        <Button variant="outline" size="sm" className="h-9 min-w-24 gap-1.5 rounded-xl" onClick={() => void ledger.forceRefetch()} disabled={ledger.fetching} aria-busy={ledger.fetching}>
+          <RefreshCw className={ledger.fetching ? "size-3.5 animate-spin motion-reduce:animate-none" : "size-3.5"} />{ledger.fetching ? "读取中" : "刷新"}
+        </Button>
       </LedgerSectionTabs>
 
       <div className="rounded-[var(--ui-radius)] border border-brand/20 bg-brand/5 px-3 py-2 text-xs text-brand">
@@ -88,11 +108,11 @@ export default function SubscriptionLedgerPage() {
 
       {ledger.error ? <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--ui-radius)] border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger"><span>{ledger.data ? "刷新失败，保留上次结果。" : "套餐账读取失败。"}{ledger.error}</span><Button variant="outline" size="sm" onClick={() => void ledger.forceRefetch()} disabled={ledger.fetching}>重试</Button></div> : null}
 
-      {(ledger.data?.days.length ?? 0) > 0 ? (
+      {(ledger.data?.days?.length ?? 0) > 0 ? (
         <SubscriptionDailyChart
           title="套餐每日付款收入与用量消耗趋势"
           subtitle="柱状统计在线售卖付款实收，面积折线追踪活跃订阅每日用量折算与请求量"
-          badgeText={`${ledger.data?.days.length ?? 0} 天`}
+          badgeText={`${ledger.data?.days?.length ?? 0} 天`}
           days={(ledger.data?.days ?? [])
             .slice()
             .sort((a, b) => a.date.localeCompare(b.date))
@@ -167,14 +187,14 @@ export default function SubscriptionLedgerPage() {
                   <TableCell className="text-right font-mono">{day.orders}</TableCell>
                 </TableRow>
               ))}
-              {!ledger.loading && !ledger.error && ledger.data?.days.length === 0 ? <TableRow><TableCell colSpan={5} className="h-24 text-center text-sm text-muted-foreground">当前范围没有套餐数据。</TableCell></TableRow> : null}
+              {!ledger.loading && !ledger.error && (ledger.data?.days?.length ?? 0) === 0 ? <TableRow><TableCell colSpan={5} className="h-24 text-center text-sm text-muted-foreground">当前范围没有套餐数据。</TableCell></TableRow> : null}
             </TableBody>
           </Table>
         </CardContent>
       </Card>
 
       <Card className="gap-0 rounded-[var(--ui-panel-radius)] py-0 shadow-none">
-        <CardHeader className="border-b border-border/70 px-4 py-3"><div className="flex items-center justify-between gap-2"><CardTitle className="text-sm">在线成功付款明细</CardTitle><Badge variant="outline">{ledger.data ? `${ledger.data.orders.length} 笔` : "—"}</Badge></div></CardHeader>
+        <CardHeader className="border-b border-border/70 px-4 py-3"><div className="flex items-center justify-between gap-2"><CardTitle className="text-sm">在线成功付款明细</CardTitle><Badge variant="outline">{ledger.data ? `${ledger.data.orders?.length ?? 0} 笔` : "—"}</Badge></div></CardHeader>
         <CardContent className="overflow-x-auto p-0">
           <Table>
             <TableHeader><TableRow><TableHead>时间</TableHead><TableHead>套餐</TableHead><TableHead>用户</TableHead><TableHead className="text-right">套餐售价</TableHead><TableHead className="text-right">退款</TableHead></TableRow></TableHeader>
@@ -189,7 +209,7 @@ export default function SubscriptionLedgerPage() {
                   <TableCell className="text-right font-mono">{money(order.refund_amount, { precise: true })}</TableCell>
                 </TableRow>
               ))}
-              {!ledger.loading && !ledger.error && ledger.data?.orders.length === 0 ? <TableRow><TableCell colSpan={5} className="h-20 text-center text-sm text-muted-foreground">当前范围没有在线付费订阅订单。</TableCell></TableRow> : null}
+              {!ledger.loading && !ledger.error && (ledger.data?.orders?.length ?? 0) === 0 ? <TableRow><TableCell colSpan={5} className="h-20 text-center text-sm text-muted-foreground">当前范围没有在线付费订阅订单。</TableCell></TableRow> : null}
             </TableBody>
           </Table>
         </CardContent>

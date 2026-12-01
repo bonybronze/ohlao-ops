@@ -34,6 +34,7 @@ export function WorkspaceSidebar() {
   const version = useAppVersion()
   const capabilities = useSystemCapabilities()
   const appTitle = version.data?.title?.trim() || "OHLao Ops"
+  const appVersionText = version.data?.version?.trim()
   const repoURL = version.data?.repo_url?.trim() || "https://github.com/margetrp-hub/ohlao-ops"
   const activeSection = workspaceSection(location.pathname, location.search)
   const sub2apiConnected = capabilities.data?.sub2api_connected ?? false
@@ -48,20 +49,22 @@ export function WorkspaceSidebar() {
   }
 
   return (
-    <Sidebar collapsible="icon" className="ops-workspace-sidebar">
-      <SidebarHeader className="h-14 shrink-0 flex-row items-center justify-between gap-2 border-b border-sidebar-border px-4 py-0 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-2">
-        <Link to="/" className="flex min-w-0 items-center gap-3 group-data-[collapsible=icon]:justify-center" onClick={() => setOpenMobile(false)} aria-label={`${appTitle} 工作台`}>
+    <Sidebar variant="floating" collapsible="icon" className="ops-workspace-sidebar">
+      <SidebarHeader className="shrink-0 flex-row items-center justify-between gap-2 px-3.5 pb-2 pt-3.5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-2">
+        <Link to="/" className="flex min-w-0 items-center gap-2.5 group-data-[collapsible=icon]:justify-center" onClick={() => setOpenMobile(false)} aria-label={`${appTitle} 工作台`}>
           <span className="ops-brand-mark" aria-hidden="true">OPS</span>
           <span className="min-w-0 group-data-[collapsible=icon]:hidden">
-            <span className="block truncate text-sm font-semibold tracking-tight">{appTitle}</span>
-            <span className="mt-0.5 block font-mono text-[10px] tracking-[0.12em] text-muted-foreground">WORKBENCH</span>
+            <span className="block truncate text-[15px] font-semibold tracking-tight text-foreground">{appTitle}</span>
+            <span className="mt-1 inline-flex items-center rounded-full border border-border/70 bg-background/65 px-2 py-px font-mono text-[10px] font-medium text-muted-foreground">
+              {appVersionText ? `v${appVersionText}` : "WORKBENCH"}
+            </span>
           </span>
         </Link>
-        <Button variant="ghost" size="icon" className="ml-auto size-8 shrink-0 md:hidden" aria-label="关闭导航" onClick={() => setOpenMobile(false)}>
+        <Button variant="ghost" size="icon" className="ml-auto size-8 shrink-0 rounded-xl md:hidden" aria-label="关闭导航" onClick={() => setOpenMobile(false)}>
           <X className="size-4" />
         </Button>
       </SidebarHeader>
-      <SidebarContent className="px-3 py-4 group-data-[collapsible=icon]:px-2">
+      <SidebarContent className="px-2.5 py-2.5 group-data-[collapsible=icon]:px-1.5">
         <nav id="ops-navigation" aria-label="主导航" className="space-y-4">
           {workspaceNavigationGroups.map((group) => (
             <div key={group.label}>
@@ -138,9 +141,9 @@ export function WorkspaceSidebar() {
           ))}
         </nav>
       </SidebarContent>
-      <SidebarFooter className="gap-2.5 border-t border-sidebar-border p-3 group-data-[collapsible=icon]:p-2">
+      <SidebarFooter className="gap-2 border-t border-sidebar-border/45 px-2.5 pb-3 pt-2.5 group-data-[collapsible=icon]:p-2">
         <div
-          className="flex items-center gap-2 rounded-md border border-sidebar-border bg-sidebar-accent/40 px-2.5 py-1.5 text-[11px] text-muted-foreground group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-1.5"
+          className="flex items-center gap-2 rounded-xl border border-sidebar-border/65 bg-background/55 px-2.5 py-1.5 text-[11px] text-muted-foreground group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-1.5"
           title={sub2apiConnected ? "Sub2API 数据库已连接" : "Sub2API 数据库未连接（仅本地运行态）"}
         >
           <span

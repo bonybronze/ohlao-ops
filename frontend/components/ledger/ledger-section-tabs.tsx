@@ -7,7 +7,7 @@ export type LedgerSection = "business" | "subscriptions" | "recharges" | "rechar
 export function LedgerSectionTabs({ children }: { value?: LedgerSection; children?: ReactNode }) {
   if (!children) return null
   return (
-    <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
       {children}
     </div>
   )

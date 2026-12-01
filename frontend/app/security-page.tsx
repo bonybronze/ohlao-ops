@@ -415,15 +415,15 @@ export default function SecurityPage() {
             </TabsTrigger>
             <TabsTrigger value="ips" className="gap-1.5 px-3 py-1.5 text-xs">
               <Flame className="size-3.5" />
-              可疑攻击 IP 榜 ({data?.suspicious_ips.length ?? 0})
+              可疑攻击 IP 榜 ({data?.suspicious_ips?.length ?? 0})
             </TabsTrigger>
             <TabsTrigger value="finance" className="gap-1.5 px-3 py-1.5 text-xs">
               <Wallet className="size-3.5" />
-              资金与支付异动 ({(data?.fund_anomalies.length ?? 0) + (data?.payment_anomalies.length ?? 0)})
+              资金与支付异动 ({(data?.fund_anomalies?.length ?? 0) + (data?.payment_anomalies?.length ?? 0)})
             </TabsTrigger>
             <TabsTrigger value="register" className="gap-1.5 px-3 py-1.5 text-xs">
               <Users className="size-3.5" />
-              批量注册与审计 ({(data?.bulk_registrations.length ?? 0) + (data?.admin_audits.length ?? 0)})
+              批量注册与审计 ({(data?.bulk_registrations?.length ?? 0) + (data?.admin_audits?.length ?? 0)})
             </TabsTrigger>
             <TabsTrigger value="beginner" className="gap-1.5 px-3 py-1.5 text-xs">
               <BookOpen className="size-3.5" />

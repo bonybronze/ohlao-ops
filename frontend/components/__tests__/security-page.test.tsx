@@ -129,9 +129,11 @@ const sampleOverview: SecurityOverviewResponse = {
   ],
 }
 
+let mockedOverview: SecurityOverviewResponse = sampleOverview
+
 vi.mock('@/lib/queries', () => ({
   useOHLaoSecurityOverview: () => ({
-    data: sampleOverview,
+    data: mockedOverview,
     loading: false,
     fetching: false,
     error: null,
@@ -142,6 +144,7 @@ vi.mock('@/lib/queries', () => ({
 
 describe('SecurityPage', () => {
   it('renders security score, defense cards, plain explanation and glossary tabs', () => {
+    mockedOverview = sampleOverview
     render(
       <MemoryRouter>
         <SecurityPage />
@@ -163,5 +166,29 @@ describe('SecurityPage', () => {
     fireEvent.click(screen.getByRole('tab', { name: /新手体检与 Sub2API 白话百科/ }))
     expect(screen.getByText('invalid_api_key')).toBeInTheDocument()
     expect(screen.getByText('无效密钥访问')).toBeInTheDocument()
+  })
+
+  it('survives null array fields returned from legacy API responses', () => {
+    mockedOverview = {
+      ...sampleOverview,
+      defense_cards: null as unknown as SecurityOverviewResponse['defense_cards'],
+      alerts: null as unknown as SecurityOverviewResponse['alerts'],
+      suspicious_ips: null as unknown as SecurityOverviewResponse['suspicious_ips'],
+      fund_anomalies: null as unknown as SecurityOverviewResponse['fund_anomalies'],
+      payment_anomalies: null as unknown as SecurityOverviewResponse['payment_anomalies'],
+      bulk_registrations: null as unknown as SecurityOverviewResponse['bulk_registrations'],
+      key_abuses: null as unknown as SecurityOverviewResponse['key_abuses'],
+      admin_audits: null as unknown as SecurityOverviewResponse['admin_audits'],
+      posture_checks: null as unknown as SecurityOverviewResponse['posture_checks'],
+      glossary: null as unknown as SecurityOverviewResponse['glossary'],
+    }
+    render(
+      <MemoryRouter>
+        <SecurityPage />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText(/可疑攻击 IP 榜 \(0\)/)).toBeInTheDocument()
+    expect(screen.getByText(/资金与支付异动 \(0\)/)).toBeInTheDocument()
+    expect(screen.getByText(/批量注册与审计 \(0\)/)).toBeInTheDocument()
   })
 })

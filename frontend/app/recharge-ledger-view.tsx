@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { DateRangePickerPopover } from "@/components/ui/date-picker"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
@@ -353,11 +354,15 @@ export function RechargeLedgerView({
             </Button>
           ))}
           {range === "custom" ? (
-            <div className="flex items-center gap-1 rounded-md border border-border bg-muted/25 p-1">
-              <input type="date" value={customStart} max={customEnd} onChange={(event) => setCustomStart(event.target.value)} className="h-7 rounded border border-border bg-background px-2 text-xs outline-none" />
-              <span className="px-1 text-xs text-muted-foreground">至</span>
-              <input type="date" value={customEnd} min={customStart} onChange={(event) => setCustomEnd(event.target.value)} className="h-7 rounded border border-border bg-background px-2 text-xs outline-none" />
-            </div>
+            <DateRangePickerPopover
+              ariaLabel="充值账自定义日期范围"
+              start={customStart}
+              end={customEnd}
+              onChange={(nextStart, nextEnd) => {
+                setCustomStart(nextStart)
+                setCustomEnd(nextEnd)
+              }}
+            />
           ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">

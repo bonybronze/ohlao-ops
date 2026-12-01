@@ -75,6 +75,9 @@ export function SystemSettingsScopeTabs({
   onSelectSection,
   notificationHint,
   captchaHint,
+  adaptiveStatusText,
+  configStatusText,
+  configPending = false,
 }: {
   value: SystemSettingScope;
   onChange: (value: SystemSettingScope) => void;
@@ -83,6 +86,9 @@ export function SystemSettingsScopeTabs({
   onSelectSection?: (tab: "system" | "notifications" | "captcha", scope?: SystemSettingScope) => void;
   notificationHint?: string;
   captchaHint?: string;
+  adaptiveStatusText?: string;
+  configStatusText?: string;
+  configPending?: boolean;
 }) {
   const extraItems: Array<{
     tab: "notifications" | "captcha";
@@ -107,88 +113,93 @@ export function SystemSettingsScopeTabs({
   return (
     <nav
       aria-label="系统设置分类"
-      className="ops-surface flex flex-row gap-1 overflow-x-auto rounded-[var(--ui-panel-radius)] border p-1.5 lg:flex-col lg:overflow-visible"
+      className="ops-surface flex flex-col gap-2 rounded-[var(--ui-panel-radius)] border p-2 xl:flex-row xl:items-center xl:justify-between"
     >
-      <p className="hidden px-2 pb-1 pt-0.5 text-[10px] font-medium text-muted-foreground lg:block">
-        系统配置
-      </p>
-      {SYSTEM_SETTING_SCOPES.map((item) => {
-        const Icon = item.icon as LucideIcon;
-        const active = activeSection === "system" && value === item.value;
-        const dirty = Boolean(dirtyScopes?.[item.value]);
-        return (
-          <button
-            key={item.value}
-            type="button"
-            onClick={() => {
-              onChange(item.value);
-              onSelectSection?.("system", item.value);
-            }}
-            className={cn(
-              "group flex shrink-0 items-center gap-2.5 rounded-[var(--ui-radius)] border px-2.5 py-2 text-left transition-colors lg:w-full",
-              active
-                ? "border-brand/35 bg-brand/10 text-foreground"
-                : "border-transparent bg-transparent text-muted-foreground hover:border-border/70 hover:bg-muted/40 hover:text-foreground",
-            )}
-          >
-            <span
+      <div className="flex flex-wrap items-center gap-1">
+        {SYSTEM_SETTING_SCOPES.map((item) => {
+          const Icon = item.icon as LucideIcon;
+          const active = activeSection === "system" && value === item.value;
+          const dirty = Boolean(dirtyScopes?.[item.value]);
+          return (
+            <button
+              key={item.value}
+              type="button"
+              title={item.hint}
+              onClick={() => {
+                onChange(item.value);
+                onSelectSection?.("system", item.value);
+              }}
               className={cn(
-                "flex size-7 shrink-0 items-center justify-center rounded-md transition-colors",
+                "group inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition-all",
                 active
-                  ? "bg-brand text-brand-foreground"
-                  : "bg-muted/80 text-muted-foreground group-hover:text-foreground",
+                  ? "border-brand/35 bg-brand text-brand-foreground shadow-xs"
+                  : "border-transparent bg-transparent text-muted-foreground hover:border-border/70 hover:bg-background/70 hover:text-foreground",
               )}
             >
-              <Icon className="size-3.5" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-xs font-semibold">{item.label}</span>
-              <span className="hidden truncate text-[11px] text-muted-foreground lg:block">{item.hint}</span>
-            </span>
-            {dirty ? (
-              <span className="size-1.5 shrink-0 rounded-full bg-warning" title="本节有未保存修改" />
-            ) : null}
-          </button>
-        );
-      })}
+              <Icon className="size-3.5 shrink-0" />
+              <span>{item.label}</span>
+              {dirty ? (
+                <span className="size-1.5 shrink-0 rounded-full bg-warning" title="本节有未保存修改" />
+              ) : null}
+            </button>
+          );
+        })}
 
-      <div className="mx-1 my-1 hidden border-t border-border/60 lg:block" />
-      <p className="hidden px-2 pb-1 pt-0.5 text-[10px] font-medium text-muted-foreground lg:block">
-        通知与验证
-      </p>
+        <span className="mx-1 hidden h-5 w-px bg-border/75 sm:inline-block" aria-hidden="true" />
 
-      {extraItems.map((item) => {
-        const Icon = item.icon;
-        const active = activeSection === item.tab;
-        return (
-          <button
-            key={item.tab}
-            type="button"
-            onClick={() => onSelectSection?.(item.tab)}
-            className={cn(
-              "group flex shrink-0 items-center gap-2.5 rounded-[var(--ui-radius)] border px-2.5 py-2 text-left transition-colors lg:w-full",
-              active
-                ? "border-brand/35 bg-brand/10 text-foreground"
-                : "border-transparent bg-transparent text-muted-foreground hover:border-border/70 hover:bg-muted/40 hover:text-foreground",
-            )}
-          >
-            <span
+        {extraItems.map((item) => {
+          const Icon = item.icon;
+          const active = activeSection === item.tab;
+          return (
+            <button
+              key={item.tab}
+              type="button"
+              title={item.hint}
+              onClick={() => onSelectSection?.(item.tab)}
               className={cn(
-                "flex size-7 shrink-0 items-center justify-center rounded-md transition-colors",
+                "group inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition-all",
                 active
-                  ? "bg-brand text-brand-foreground"
-                  : "bg-muted/80 text-muted-foreground group-hover:text-foreground",
+                  ? "border-brand/35 bg-brand text-brand-foreground shadow-xs"
+                  : "border-transparent bg-transparent text-muted-foreground hover:border-border/70 hover:bg-background/70 hover:text-foreground",
               )}
             >
-              <Icon className="size-3.5" />
+              <Icon className="size-3.5 shrink-0" />
+              <span>{item.label}</span>
+              <span
+                className={cn(
+                  "hidden rounded-md px-1.5 py-px text-[10px] font-normal md:inline-block",
+                  active ? "bg-brand-foreground/15 text-brand-foreground" : "bg-muted/70 text-muted-foreground",
+                )}
+              >
+                {item.hint}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {(adaptiveStatusText || configStatusText) ? (
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5 px-1 text-[11px]">
+          {adaptiveStatusText ? (
+            <span className="inline-flex items-center gap-1 rounded-lg border border-border/65 bg-background/60 px-2 py-0.5 text-muted-foreground">
+              <span>动态调度</span>
+              <span className="font-mono font-semibold text-foreground">{adaptiveStatusText}</span>
             </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-xs font-semibold">{item.label}</span>
-              <span className="hidden truncate text-[11px] text-muted-foreground lg:block">{item.hint}</span>
+          ) : null}
+          {configStatusText ? (
+            <span
+              className={cn(
+                "inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 font-medium",
+                configPending
+                  ? "border-warning/35 bg-warning/10 text-warning"
+                  : "border-success/35 bg-success/10 text-success",
+              )}
+            >
+              {configStatusText}
             </span>
-          </button>
-        );
-      })}
+          ) : null}
+        </div>
+      ) : null}
     </nav>
   );
 }

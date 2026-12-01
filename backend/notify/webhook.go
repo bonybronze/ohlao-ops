@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"strings"
 
 	"github.com/bejix/upstream-ops/backend/storage"
 	"github.com/go-resty/resty/v2"
@@ -14,9 +16,15 @@ func init() {
 }
 
 type webhookConfig struct {
-	URL     string            `json:"url"`
-	Method  string            `json:"method,omitempty"`
-	Headers map[string]string `json:"headers,omitempty"`
+	URL           string            `json:"url"`
+	Method        string            `json:"method,omitempty"`
+	Headers       map[string]string `json:"headers,omitempty"`
+	PayloadFormat string            `json:"payload_format,omitempty"` // ""|"default" | "ops_bot" | "custom_json"
+	BodyTemplate  string            `json:"body_template,omitempty"`
+	Source        string            `json:"source,omitempty"`
+	Channel       string            `json:"channel,omitempty"`
+	Target        string            `json:"target,omitempty"`
+	Mode          string            `json:"mode,omitempty"` // "direct" | "persona"
 }
 
 type webhook struct {
@@ -35,6 +43,10 @@ func newWebhook(raw string) (*webhook, error) {
 	if cfg.Method == "" {
 		cfg.Method = "POST"
 	}
+	format := strings.ToLower(strings.TrimSpace(cfg.PayloadFormat))
+	if format == "custom_json" && strings.TrimSpace(cfg.BodyTemplate) == "" {
+		return nil, errors.New("body_template is required when payload_format is custom_json")
+	}
 	return &webhook{cfg: cfg, http: resty.New()}, nil
 }
 
@@ -46,16 +58,115 @@ func (w *webhook) SetProxy(proxyURL string) {
 	}
 }
 
-func (w *webhook) Send(ctx context.Context, msg Message) error {
-	req := w.http.R().
-		SetContext(ctx).
-		SetHeader("Content-Type", "application/json").
-		SetBody(map[string]any{
+func inferSeverity(msg Message) string {
+	if msg.Extra != nil {
+		if raw, ok := msg.Extra["severity"].(string); ok {
+			switch strings.ToLower(strings.TrimSpace(raw)) {
+			case "critical", "high", "error":
+				return "critical"
+			case "warning", "warn":
+				return "warning"
+			case "info":
+				return "info"
+			}
+		}
+	}
+	switch msg.Event {
+	case storage.EventSecurityTrafficAttack,
+		storage.EventSecurityFundAnomaly,
+		storage.EventRateMarginInverted,
+		storage.EventActiveGroupBalanceRisk:
+		return "critical"
+	case storage.EventSecurityAlert,
+		storage.EventBalanceLow,
+		storage.EventBalanceBurnRateHigh,
+		storage.EventSchedulerKeyErrorRateHigh,
+		storage.EventLoginFailed,
+		storage.EventCaptchaFailed,
+		storage.EventMonitorFailed,
+		storage.EventSubscriptionDailyLow,
+		storage.EventSubscriptionWeeklyLow,
+		storage.EventSubscriptionMonthlyLow,
+		storage.EventSubscriptionExpiring:
+		return "warning"
+	default:
+		return "info"
+	}
+}
+
+func jsonStringContent(s string) string {
+	b, _ := json.Marshal(s)
+	if len(b) >= 2 {
+		return string(b[1 : len(b)-1])
+	}
+	return ""
+}
+
+func (w *webhook) buildPayload(msg Message) (any, error) {
+	format := strings.ToLower(strings.TrimSpace(w.cfg.PayloadFormat))
+	source := strings.TrimSpace(w.cfg.Source)
+	if source == "" {
+		source = "ohlao-ops"
+	}
+	severity := inferSeverity(msg)
+
+	switch format {
+	case "ops_bot":
+		mode := strings.ToLower(strings.TrimSpace(w.cfg.Mode))
+		if mode != "persona" {
+			mode = "direct"
+		}
+		payload := map[string]any{
+			"severity": severity,
+			"title":    msg.Subject,
+			"body":     msg.Body,
+			"source":   source,
+			"mode":     mode,
+		}
+		if ch := strings.TrimSpace(w.cfg.Channel); ch != "" {
+			payload["channel"] = ch
+		}
+		if tgt := strings.TrimSpace(w.cfg.Target); tgt != "" {
+			payload["target"] = tgt
+		}
+		return payload, nil
+	case "custom_json":
+		tpl := strings.TrimSpace(w.cfg.BodyTemplate)
+		if tpl == "" {
+			return nil, errors.New("webhook body_template is empty")
+		}
+		replacer := strings.NewReplacer(
+			"{{event}}", jsonStringContent(string(msg.Event)),
+			"{{severity}}", jsonStringContent(severity),
+			"{{title}}", jsonStringContent(msg.Subject),
+			"{{subject}}", jsonStringContent(msg.Subject),
+			"{{body}}", jsonStringContent(msg.Body),
+			"{{source}}", jsonStringContent(source),
+		)
+		rendered := replacer.Replace(tpl)
+		if !json.Valid([]byte(rendered)) {
+			return nil, fmt.Errorf("rendered webhook custom_json is not valid JSON")
+		}
+		return json.RawMessage(rendered), nil
+	default:
+		return map[string]any{
 			"event":   msg.Event,
 			"subject": msg.Subject,
 			"body":    msg.Body,
 			"extra":   msg.Extra,
-		})
+		}, nil
+	}
+}
+
+func (w *webhook) Send(ctx context.Context, msg Message) error {
+	payload, err := w.buildPayload(msg)
+	if err != nil {
+		return err
+	}
+	req := w.http.R().
+		SetContext(ctx).
+		SetHeader("Content-Type", "application/json").
+		SetBody(payload)
 	for k, v := range w.cfg.Headers {
 		req.SetHeader(k, v)
 	}
