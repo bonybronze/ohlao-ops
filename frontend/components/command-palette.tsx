@@ -62,6 +62,7 @@ const ROUTE_COMMANDS: Array<{
   { path: "/runtime", title: "实时监控", subtitle: "运行水位、分组并发与队列健康", keywords: "runtime monitor 实时监控 运行态", icon: Activity },
   { path: "/runtime/alerts", title: "异常与热态", subtitle: "热态账号追踪与最新错误日志", keywords: "runtime alerts errors 异常 热态 错误", icon: Activity },
   { path: "/scheduler", title: "动态调度", subtitle: "自适应调度策略与事件流", keywords: "scheduler adaptive 动态调度 策略", icon: Bot },
+  { path: "/security", title: "安全防护", subtitle: "实时威胁雷达、DDoS/爆破/资金风控与新手白话百科", keywords: "security ddos brute force 安全防护 爆破 恶意注册 支付 资金", icon: ShieldCheck },
   { path: "/rates", title: "倍率守护", subtitle: "上下游倍率对照、倒挂告警与守卫暂停", keywords: "rates guard 倍率守护 倒挂", icon: ShieldCheck },
   { path: "/channels", title: "渠道管理", subtitle: "上游账号配置、折扣率与连接同步", keywords: "channels 渠道 折扣", icon: Server },
   { path: "/analysis", title: "经营分析", subtitle: "消耗核算 vs 现金流双轨经营对照", keywords: "analysis profit cashflow 经营分析 双轨 毛利", icon: ChartNoAxesCombined },

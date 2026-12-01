@@ -317,7 +317,7 @@ func normalizeOwnedSiteBillingURLs(raw string) string {
 func normalizeOwnedSiteKind(kind, name, rawURL string) string {
 	value := strings.ToLower(strings.TrimSpace(kind))
 	switch value {
-	case "sub2api", "newapi", "codex2api", "cpa", "custom":
+	case "sub2api", "newapi", "oneapi", "veloera", "codex2api", "cpa", "claude_relay", "litellm", "gptload", "openai_pool", "custom":
 		return value
 	}
 	text := strings.ToLower(name + " " + rawURL)
@@ -326,6 +326,18 @@ func normalizeOwnedSiteKind(kind, name, rawURL string) string {
 		return "codex2api"
 	case strings.Contains(text, "cpa") || strings.Contains(text, "cli-proxy") || strings.Contains(text, "cliproxy"):
 		return "cpa"
+	case strings.Contains(text, "veloera"):
+		return "veloera"
+	case strings.Contains(text, "one-api") || strings.Contains(text, "oneapi") || strings.Contains(text, "one-hub") || strings.Contains(text, "done-hub"):
+		return "oneapi"
+	case strings.Contains(text, "claude-relay") || strings.Contains(text, "claude_relay") || strings.Contains(text, "crs"):
+		return "claude_relay"
+	case strings.Contains(text, "litellm"):
+		return "litellm"
+	case strings.Contains(text, "gpt-load") || strings.Contains(text, "gptload"):
+		return "gptload"
+	case strings.Contains(text, "chat2api") || strings.Contains(text, "voapi") || strings.Contains(text, "antigravity") || strings.Contains(text, "openai-pool") || strings.Contains(text, "openai_pool"):
+		return "openai_pool"
 	case strings.Contains(text, "newapi") || strings.Contains(text, "/api/status"):
 		return "newapi"
 	case strings.Contains(text, "sub2api") || strings.Contains(text, "studio-api"):

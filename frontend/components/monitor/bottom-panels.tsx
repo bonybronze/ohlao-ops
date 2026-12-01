@@ -65,6 +65,9 @@ const eventMeta: Record<NotificationEvent, { icon: LucideIcon; cls: string }> = 
   subscription_weekly_remaining_low: { icon: AlertTriangle, cls: "text-warning" },
   subscription_monthly_remaining_low: { icon: AlertTriangle, cls: "text-warning" },
   subscription_expiring: { icon: Clock3, cls: "text-warning" },
+  security_alert: { icon: ShieldX, cls: "text-danger" },
+  security_fund_anomaly: { icon: AlertTriangle, cls: "text-danger" },
+  security_traffic_attack: { icon: ShieldX, cls: "text-danger" },
 }
 
 const FEED_PREVIEW_SIZE = 10

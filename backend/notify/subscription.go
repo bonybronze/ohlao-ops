@@ -99,7 +99,15 @@ func (s Subscription) Matches(msg Message) bool {
 }
 
 func isGlobalEvent(event storage.NotificationEvent) bool {
-	return event == storage.EventSchedulerKeyErrorRateHigh
+	switch event {
+	case storage.EventSchedulerKeyErrorRateHigh,
+		storage.EventSecurityAlert,
+		storage.EventSecurityFundAnomaly,
+		storage.EventSecurityTrafficAttack:
+		return true
+	default:
+		return false
+	}
 }
 
 // MatchesWithChannelActive 在 Matches 的基础上增加"仅通知启用中渠道"过滤。

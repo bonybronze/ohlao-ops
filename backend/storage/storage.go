@@ -193,6 +193,8 @@ func AutoMigrate(db *gorm.DB) error {
 		&AdaptiveDispatchEvent{},
 		&AIAdvisorConfig{},
 		&AIAdvisorRun{},
+		&SecurityEvent{},
+		&SecurityPolicyRecord{},
 	); err != nil {
 		return err
 	}

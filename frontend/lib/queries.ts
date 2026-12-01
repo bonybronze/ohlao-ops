@@ -527,3 +527,13 @@ export function useOHLaoCashflowSummary(
     forceRefetch,
   }
 }
+
+export function useOHLaoSecurityOverview(window = "1h", enabled = true) {
+  return useApi<import("@/lib/api-types").SecurityOverviewResponse>(
+    enabled ? `/ohlao/security/overview?window=${encodeURIComponent(window)}` : null,
+  )
+}
+
+export function useOHLaoSecurityPolicy(enabled = true) {
+  return useApi<import("@/lib/api-types").SecurityPolicy>(enabled ? "/ohlao/security/policy" : null)
+}

@@ -1,0 +1,137 @@
+package security
+
+import (
+	"context"
+	"io"
+	"log/slog"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/bejix/upstream-ops/backend/auth"
+	"github.com/bejix/upstream-ops/backend/crypto"
+	"github.com/bejix/upstream-ops/backend/notify"
+	"github.com/bejix/upstream-ops/backend/storage"
+)
+
+func openTestSecurityDB(t *testing.T) (*storage.SecurityStore, *storage.Channels, *notify.Dispatcher) {
+	t.Helper()
+	db, err := storage.Open(storage.DBConfig{
+		Driver: storage.DBDriverSQLite,
+		Path:   filepath.Join(t.TempDir(), "sec.db"),
+	})
+	if err != nil {
+		t.Fatalf("open sqlite: %v", err)
+	}
+	if err := storage.AutoMigrate(db); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	t.Cleanup(func() {
+		if sqlDB, err := db.DB(); err == nil {
+			_ = sqlDB.Close()
+		}
+	})
+	cipher, _ := crypto.NewCipher("test-secret-0123456789")
+	notifies := storage.NewNotifications(db)
+	dispatcher := notify.NewDispatcher(notifies, cipher, slog.New(slog.NewTextHandler(io.Discard, nil)), notify.Policy{
+		SecurityAlertCooldown: 15 * time.Minute,
+		SendMaxAttempts:       1,
+	})
+	return storage.NewSecurityStore(db), storage.NewChannels(db), dispatcher
+}
+
+func TestNormalizeRegistrationPrefixAndMask(t *testing.T) {
+	if got := normalizeRegistrationPrefix("botuser0012"); got != "botuser" {
+		t.Fatalf("expected botuser, got %q", got)
+	}
+	if got := normalizeRegistrationPrefix("alpha+alias99"); got != "alpha" {
+		t.Fatalf("expected alpha, got %q", got)
+	}
+	masked := maskEmail("attacker123@tempmail.org")
+	if masked != "at***3@tempmail.org" {
+		t.Fatalf("unexpected mask %q", masked)
+	}
+}
+
+func TestEngineDetectsOPSLoginBruteForceAndChannelExhaustion(t *testing.T) {
+	store, channels, dispatcher := openTestSecurityDB(t)
+	limiter := auth.NewLoginRateLimiter(3, 10*time.Minute)
+	for i := 0; i < 5; i++ {
+		limiter.RecordFailure("203.0.113.88")
+	}
+
+	bal := 0.0
+	err := channels.Create(&storage.Channel{
+		Name:           "Empty-Upstream",
+		Type:           storage.ChannelTypeSub2API,
+		SiteURL:        "https://empty.example.com",
+		MonitorEnabled: true,
+		LastBalance:    &bal,
+	})
+	if err != nil {
+		t.Fatalf("create channel: %v", err)
+	}
+
+	eng := NewEngine(
+		nil,
+		nil,
+		channels,
+		store,
+		dispatcher,
+		limiter,
+		func() bool { return true },
+		func() string { return "observe" },
+		slog.New(slog.NewTextHandler(io.Discard, nil)),
+	)
+
+	overview, err := eng.EvaluateAndNotify(context.Background(), "1h", false)
+	if err != nil {
+		t.Fatalf("evaluate: %v", err)
+	}
+	if overview.CriticalCount < 2 {
+		t.Fatalf("expected at least 2 critical alerts, got %d (%+v)", overview.CriticalCount, overview.Alerts)
+	}
+	if len(overview.SuspiciousIPs) != 1 || overview.SuspiciousIPs[0].ClientIP != "203.0.113.88" || !overview.SuspiciousIPs[0].OPSBlocked {
+		t.Fatalf("unexpected suspicious IPs: %+v", overview.SuspiciousIPs)
+	}
+	if len(overview.Glossary) < 6 {
+		t.Fatalf("expected beginner glossary entries, got %d", len(overview.Glossary))
+	}
+	if overview.Score >= 80 {
+		t.Fatalf("expected penalized security score < 80, got %d", overview.Score)
+	}
+
+	// Verify event persisted and ack works
+	events, total, err := store.ListEvents(storage.SecurityEventFilter{})
+	if err != nil || total < 2 || len(events) < 2 {
+		t.Fatalf("expected persisted events, total=%d err=%v", total, err)
+	}
+	if _, err := store.AcknowledgeEvent(events[0].ID, true); err != nil {
+		t.Fatalf("ack event: %v", err)
+	}
+	reloaded, err := eng.Scan(context.Background(), "1h")
+	if err != nil {
+		t.Fatalf("rescan: %v", err)
+	}
+	if reloaded.ActiveAlertCount >= overview.ActiveAlertCount {
+		t.Fatalf("expected active alerts to decrease after ack, before=%d after=%d", overview.ActiveAlertCount, reloaded.ActiveAlertCount)
+	}
+}
+
+func TestSecurityPolicyRoundTrip(t *testing.T) {
+	store, _, _ := openTestSecurityDB(t)
+	in := DefaultPolicy()
+	in.CooldownMinutes = 30
+	in.BruteForce401Threshold = 120
+	saved, err := SavePolicy(store, in)
+	if err != nil {
+		t.Fatalf("save policy: %v", err)
+	}
+	if saved.CooldownMinutes != 30 || saved.BruteForce401Threshold != 120 {
+		t.Fatalf("unexpected saved policy: %+v", saved)
+	}
+	loaded := LoadPolicy(store)
+	if loaded.CooldownMinutes != 30 || loaded.BruteForce401Threshold != 120 {
+		t.Fatalf("unexpected loaded policy: %+v", loaded)
+	}
+}

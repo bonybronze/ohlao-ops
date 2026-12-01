@@ -476,25 +476,80 @@ export function formatCompactNumber(value?: number | null) {
   return new Intl.NumberFormat("zh-CN", { notation: "compact", maximumFractionDigits: 1 }).format(value)
 }
 
+export const OPEN_SOURCE_POOL_KINDS = [
+  "sub2api",
+  "newapi",
+  "oneapi",
+  "veloera",
+  "codex2api",
+  "cpa",
+  "claude_relay",
+  "litellm",
+  "gptload",
+  "openai_pool",
+] as const
+
 export function isAccountPoolSite(site: OwnedSite) {
-  if (["codex2api", "cpa"].includes(String(site.site_kind || "").toLowerCase())) return true
+  const kind = String(site.site_kind || "").toLowerCase()
+  if ((OPEN_SOURCE_POOL_KINDS as readonly string[]).includes(kind)) return true
   const text = `${site.name} ${site.url}`.toLowerCase()
   return (
     text.includes("codex2api") ||
     text.includes("codex2api-health") ||
     text.includes("cpa") ||
     text.includes("cli-proxy") ||
-    text.includes("cliproxy")
+    text.includes("cliproxy") ||
+    text.includes("one-api") ||
+    text.includes("oneapi") ||
+    text.includes("one-hub") ||
+    text.includes("veloera") ||
+    text.includes("claude-relay") ||
+    text.includes("litellm") ||
+    text.includes("gpt-load") ||
+    text.includes("gptload") ||
+    text.includes("chat2api") ||
+    text.includes("voapi") ||
+    text.includes("newapi") ||
+    text.includes("sub2api") ||
+    text.includes("号池") ||
+    text.includes("pool")
   )
 }
 
 export function accountPoolTypeLabel(site: OwnedSite) {
   const kind = String(site.site_kind || "").toLowerCase()
-  if (kind === "codex2api") return "Codex2API"
-  if (kind === "cpa") return "CPA"
+  switch (kind) {
+    case "sub2api":
+      return "Sub2API"
+    case "newapi":
+      return "NewAPI"
+    case "oneapi":
+      return "One-API / Hub"
+    case "veloera":
+      return "Veloera"
+    case "codex2api":
+      return "Codex2API"
+    case "cpa":
+      return "CPA / CLIProxy"
+    case "claude_relay":
+      return "Claude-Relay"
+    case "litellm":
+      return "LiteLLM"
+    case "gptload":
+      return "GPT-Load"
+    case "openai_pool":
+      return "OpenAI 兼容池"
+  }
   const text = `${site.name} ${site.url}`.toLowerCase()
   if (text.includes("codex2api") || text.includes("codex2api-health")) return "Codex2API"
-  if (text.includes("cpa") || text.includes("cli-proxy") || text.includes("cliproxy")) return "CPA"
+  if (text.includes("cpa") || text.includes("cli-proxy") || text.includes("cliproxy")) return "CPA / CLIProxy"
+  if (text.includes("veloera")) return "Veloera"
+  if (text.includes("one-api") || text.includes("oneapi") || text.includes("one-hub")) return "One-API / Hub"
+  if (text.includes("claude-relay")) return "Claude-Relay"
+  if (text.includes("litellm")) return "LiteLLM"
+  if (text.includes("gpt-load") || text.includes("gptload")) return "GPT-Load"
+  if (text.includes("newapi")) return "NewAPI"
+  if (text.includes("sub2api")) return "Sub2API"
   return "独立号池"
 }
 

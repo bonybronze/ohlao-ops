@@ -161,6 +161,15 @@ export const NOTIFICATION_EVENT_GROUPS: Array<{ id: string; label: string; event
       "subscription_expiring",
     ],
   },
+  {
+    id: "security_guard",
+    label: "安全防护告警（DDoS/爆破/资金/支付/注册）",
+    events: [
+      "security_alert",
+      "security_fund_anomaly",
+      "security_traffic_attack",
+    ],
+  },
 ];
 
 export function validateSystemConfig(config: SystemConfig | null) {

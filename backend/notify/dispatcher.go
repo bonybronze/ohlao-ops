@@ -250,6 +250,11 @@ func (d *Dispatcher) suppress(msg Message) bool {
 		cooldown = policy.SubscriptionAlertCooldown
 	case storage.EventSchedulerKeyErrorRateHigh:
 		cooldown = policy.SchedulerKeyAlertCooldown
+	case storage.EventSecurityAlert, storage.EventSecurityFundAnomaly, storage.EventSecurityTrafficAttack:
+		cooldown = policy.SecurityAlertCooldown
+		if cooldown <= 0 {
+			cooldown = 15 * time.Minute
+		}
 	default:
 		return false
 	}

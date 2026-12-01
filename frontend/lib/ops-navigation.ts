@@ -9,6 +9,7 @@ import {
   PackageCheck,
   ReceiptText,
   Server,
+  ShieldAlert,
   ShieldCheck,
   TrendingUp,
   WalletCards,
@@ -53,6 +54,7 @@ export const workspaceNavigationGroups: WorkspaceNavGroup[] = [
         ],
       },
       { path: "/scheduler", label: "动态调度", icon: Bot },
+      { path: "/security", label: "安全防护", icon: ShieldAlert },
     ],
   },
   {
@@ -102,6 +104,7 @@ export function workspaceSection(pathname: string, search = "") {
   if (pathname.startsWith("/ledger")) return "/ledger"
   if (pathname.startsWith("/runtime") || ["/pools", "/status"].includes(pathname)) return "/runtime"
   if (pathname === "/scheduler") return "/scheduler"
+  if (pathname.startsWith("/security")) return "/security"
   if (pathname.startsWith("/rates")) return "/rates"
   if (pathname.startsWith("/channels")) return "/channels"
   if (["/settings", "/proxy-pools", "/captcha", "/notifications"].includes(pathname)) return "/settings"

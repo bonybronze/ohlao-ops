@@ -40,6 +40,9 @@ type Scheduler struct {
 	rateGuard         func(context.Context) error
 	rateGuardMu       sync.Mutex
 	rateGuardRunning  bool
+	securityGuard     func(context.Context) error
+	securityGuardMu   sync.Mutex
+	securityGuardBusy bool
 	costLedger        func(context.Context) error
 	dailyAccounting   func(context.Context, time.Time, error) error
 	dailyAccountingMu sync.Mutex
@@ -120,6 +123,14 @@ func (s *Scheduler) ConfigureRateGuard(fn func(context.Context) error) {
 	s.rateGuard = fn
 }
 
+// ConfigureSecurityGuard registers periodic read-only security scanning and alerting.
+func (s *Scheduler) ConfigureSecurityGuard(fn func(context.Context) error) {
+	if s == nil {
+		return
+	}
+	s.securityGuard = fn
+}
+
 // ConfigureAdaptiveCostLedger refreshes the OPS-only account cost ledger used
 // by adaptive profit scoring. It does not modify Sub2API data or scheduling.
 func (s *Scheduler) ConfigureAdaptiveCostLedger(fn func(context.Context) error) {
@@ -178,6 +189,11 @@ func (s *Scheduler) Start() error {
 			return err
 		}
 	}
+	if s.securityGuard != nil {
+		if _, err := s.cron.AddFunc("10 */2 * * * *", s.runSecurityGuard); err != nil {
+			return err
+		}
+	}
 	s.cron.Start()
 	s.log.Info("scheduler started",
 		"balanceCron", s.cfg.BalanceCron,
@@ -214,6 +230,30 @@ func (s *Scheduler) runAdaptive() {
 func (s *Scheduler) Stop() {
 	if s.cron != nil {
 		<-s.cron.Stop().Done()
+	}
+}
+
+func (s *Scheduler) runSecurityGuard() {
+	if s.securityGuard == nil {
+		return
+	}
+	s.securityGuardMu.Lock()
+	if s.securityGuardBusy {
+		s.securityGuardMu.Unlock()
+		return
+	}
+	s.securityGuardBusy = true
+	s.securityGuardMu.Unlock()
+	defer func() {
+		s.securityGuardMu.Lock()
+		s.securityGuardBusy = false
+		s.securityGuardMu.Unlock()
+	}()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	if err := s.securityGuard(ctx); err != nil && s.log != nil {
+		s.log.Warn("security guard scan failed", "err", err)
 	}
 }
 

@@ -51,6 +51,9 @@ export type NotificationEvent =
   | "subscription_weekly_remaining_low"
   | "subscription_monthly_remaining_low"
   | "subscription_expiring"
+  | "security_alert"
+  | "security_fund_anomaly"
+  | "security_traffic_attack"
 
 export interface Channel {
   id: number

@@ -1,0 +1,918 @@
+"use client"
+
+import { useEffect, useMemo, useState } from "react"
+import { toast } from "sonner"
+import {
+  Activity,
+  Bell,
+  BookOpen,
+  Check,
+  CheckCircle2,
+  Copy,
+  CreditCard,
+  Flame,
+  KeyRound,
+  Lock,
+  RefreshCw,
+  Search,
+  Send,
+  ServerCrash,
+  ShieldAlert,
+  ShieldCheck,
+  SlidersHorizontal,
+  UserPlus,
+  Users,
+  Wallet,
+} from "lucide-react"
+import { Link } from "react-router-dom"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Switch } from "@/components/ui/switch"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { apiFetch } from "@/lib/api"
+import { money, relativeTime } from "@/lib/format"
+import { useOHLaoSecurityOverview } from "@/lib/queries"
+import { cn } from "@/lib/utils"
+import type {
+  SecurityCategory,
+  SecurityOverviewResponse,
+  SecurityPolicy,
+  SecuritySeverity,
+  SecurityThreatAlert,
+} from "@/lib/api-types"
+
+const WINDOW_OPTIONS = [
+  { value: "15m", label: "15 分钟" },
+  { value: "1h", label: "1 小时" },
+  { value: "6h", label: "6 小时" },
+  { value: "24h", label: "24 小时" },
+] as const
+
+function severityBadgeClass(sev: SecuritySeverity | string) {
+  switch (sev) {
+    case "critical":
+      return "border-danger/45 bg-danger/12 text-danger"
+    case "high":
+      return "border-orange-500/45 bg-orange-500/12 text-orange-600 dark:text-orange-400"
+    case "warning":
+      return "border-warning/45 bg-warning/12 text-warning"
+    default:
+      return "border-border bg-muted/40 text-muted-foreground"
+  }
+}
+
+function severityLabel(sev: SecuritySeverity | string) {
+  switch (sev) {
+    case "critical":
+      return "严重"
+    case "high":
+      return "高危"
+    case "warning":
+      return "预警"
+    default:
+      return "提示"
+  }
+}
+
+function cardIcon(cat: SecurityCategory) {
+  switch (cat) {
+    case "server_anomaly":
+      return ServerCrash
+    case "ddos_flood":
+      return Flame
+    case "brute_force":
+      return Lock
+    case "bulk_register":
+      return UserPlus
+    case "fund_anomaly":
+      return Wallet
+    case "payment_anomaly":
+      return CreditCard
+    case "key_abuse":
+      return KeyRound
+    default:
+      return Activity
+  }
+}
+
+function statusBorderClass(status: string, active: boolean) {
+  const ring = active ? "ring-2 ring-brand/60" : ""
+  if (status === "critical") return cn("border-danger/45 bg-danger/5", ring)
+  if (status === "warning") return cn("border-warning/45 bg-warning/5", ring)
+  return cn("border-border/75", ring)
+}
+
+function scoreColorClass(score: number) {
+  if (score >= 85) return "text-success"
+  if (score >= 60) return "text-warning"
+  return "text-danger"
+}
+
+export default function SecurityPage() {
+  const [windowKey, setWindowKey] = useState<string>("1h")
+  const overview = useOHLaoSecurityOverview(windowKey, true)
+  const [selectedCategory, setSelectedCategory] = useState<string>("all")
+  const [activeTab, setActiveTab] = useState<string>("threats")
+  const [showAcked, setShowAcked] = useState(false)
+  const [glossarySearch, setGlossarySearch] = useState("")
+  const [scanning, setScanning] = useState(false)
+  const [ackingId, setAckingId] = useState<number | null>(null)
+  const [copiedIP, setCopiedIP] = useState<string | null>(null)
+  const [countdown, setCountdown] = useState(15)
+  const [policyOpen, setPolicyOpen] = useState(false)
+  const [policyDraft, setPolicyDraft] = useState<SecurityPolicy | null>(null)
+  const [savingPolicy, setSavingPolicy] = useState(false)
+
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      setCountdown((prev) => {
+        if (prev <= 1) {
+          overview.refetch()
+          return 15
+        }
+        return prev - 1
+      })
+    }, 1000)
+    return () => window.clearInterval(t)
+  }, [overview.refetch])
+
+  const data = overview.data
+  const alerts = data?.alerts ?? []
+  const filteredAlerts = useMemo(() => {
+    return alerts.filter((a) => {
+      if (!showAcked && a.acknowledged) return false
+      if (selectedCategory !== "all" && a.category !== selectedCategory) return false
+      return true
+    })
+  }, [alerts, showAcked, selectedCategory])
+
+  const filteredGlossary = useMemo(() => {
+    const q = glossarySearch.trim().toLowerCase()
+    const list = data?.glossary ?? []
+    if (!q) return list
+    return list.filter(
+      (g) =>
+        g.term.toLowerCase().includes(q) ||
+        g.plain_title.toLowerCase().includes(q) ||
+        g.explanation.toLowerCase().includes(q) ||
+        g.category.toLowerCase().includes(q),
+    )
+  }, [data?.glossary, glossarySearch])
+
+  async function triggerScan(pushNotify: boolean) {
+    setScanning(true)
+    try {
+      const next = await apiFetch<SecurityOverviewResponse>("/ohlao/security/scan", {
+        method: "POST",
+        body: JSON.stringify({ window: windowKey, notify: pushNotify }),
+      })
+      overview.setData(next)
+      setCountdown(15)
+      toast.success(pushNotify ? "安全扫描完成，高危项已触发多渠道报警" : "实时安全扫描已完成")
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "安全扫描失败")
+    } finally {
+      setScanning(false)
+    }
+  }
+
+  async function toggleAck(item: SecurityThreatAlert) {
+    if (!item.id) {
+      toast.info("请先点击上方「立即扫描」持久化该告警后再标记已处理")
+      return
+    }
+    setAckingId(item.id)
+    try {
+      await apiFetch(`/ohlao/security/events/${item.id}/ack`, {
+        method: "POST",
+        body: JSON.stringify({ acknowledged: !item.acknowledged }),
+      })
+      toast.success(item.acknowledged ? "已恢复为待处理告警" : "已标记为已处理")
+      overview.refetch()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "更新状态失败")
+    } finally {
+      setAckingId(null)
+    }
+  }
+
+  function copyNginxDeny(ip: string, snippet: string) {
+    void navigator.clipboard?.writeText(snippet)
+    setCopiedIP(ip)
+    toast.success(`已复制封禁规则：${snippet}`)
+    window.setTimeout(() => setCopiedIP(null), 1800)
+  }
+
+  function openPolicyDialog() {
+    if (data?.policy) {
+      setPolicyDraft({ ...data.policy })
+    }
+    setPolicyOpen(true)
+  }
+
+  async function savePolicy() {
+    if (!policyDraft) return
+    setSavingPolicy(true)
+    try {
+      await apiFetch<SecurityPolicy>("/ohlao/security/policy", {
+        method: "PUT",
+        body: JSON.stringify(policyDraft),
+      })
+      toast.success("安全防护阈值与报警策略已保存")
+      setPolicyOpen(false)
+      overview.refetch()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "保存策略失败")
+    } finally {
+      setSavingPolicy(false)
+    }
+  }
+
+  const score = data?.score ?? 100
+
+  return (
+    <div className="space-y-3">
+      {/* 顶部态势主卡与控制带 */}
+      <Card className="ops-kpi-hero ops-card-motion border shadow-none">
+        <CardContent className="flex flex-col gap-4 p-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-start gap-4">
+            <div className="flex size-16 shrink-0 flex-col items-center justify-center rounded-2xl border border-border/80 bg-background/70">
+              <span className={cn("font-mono text-2xl font-bold leading-none tabular-nums", scoreColorClass(score))}>
+                {score}
+              </span>
+              <span className="mt-1 text-[10px] text-muted-foreground">安全分</span>
+            </div>
+            <div className="min-w-0 space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base font-semibold text-foreground">实时安全防护与威胁响应中心</h2>
+                <Badge
+                  variant="outline"
+                  className={cn(
+                    "shrink-0 whitespace-nowrap text-[11px]",
+                    data?.overall_status === "critical"
+                      ? "border-danger/40 bg-danger/10 text-danger"
+                      : data?.overall_status === "attention"
+                        ? "border-warning/40 bg-warning/10 text-warning"
+                        : "border-success/40 bg-success/10 text-success",
+                  )}
+                >
+                  {data?.overall_status === "critical"
+                    ? "发现严重威胁"
+                    : data?.overall_status === "attention"
+                      ? "存在需关注告警"
+                      : "防线运行平稳"}
+                </Badge>
+                <Badge variant="outline" className="border-border/70 bg-background/60 text-[11px] text-muted-foreground">
+                  {data?.capabilities.sub2api_connected ? "Sub2API 只读遥测已接入" : "本机与上游防线模式"}
+                </Badge>
+              </div>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                自动巡检服务器负载、DDoS / CC 洪水、密码与 Key 字典爆破、批量小号注册、后台人工改余额、支付掉单退款与 Key 多地盗刷。新手站长可直接对照每条白话解释与处置手册止血。
+              </p>
+              <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[11px]">
+                <span className="inline-flex items-center gap-1 rounded border border-danger/30 bg-danger/10 px-2 py-0.5 font-medium text-danger tabular-nums">
+                  严重 {data?.critical_count ?? 0}
+                </span>
+                <span className="inline-flex items-center gap-1 rounded border border-orange-500/30 bg-orange-500/10 px-2 py-0.5 font-medium text-orange-600 dark:text-orange-400 tabular-nums">
+                  高危 {data?.high_count ?? 0}
+                </span>
+                <span className="inline-flex items-center gap-1 rounded border border-warning/30 bg-warning/10 px-2 py-0.5 font-medium text-warning tabular-nums">
+                  预警 {data?.warning_count ?? 0}
+                </span>
+                <span className="text-muted-foreground">
+                  {countdown} 秒后自动刷新 ·{" "}
+                  <Link to="/settings?tab=notifications" className="underline underline-offset-2 hover:text-foreground">
+                    去配置 TG / 飞书安全通知出口
+                  </Link>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex rounded-md border border-border/70 bg-background/60 p-0.5">
+              {WINDOW_OPTIONS.map((opt) => (
+                <Button
+                  key={opt.value}
+                  type="button"
+                  size="sm"
+                  variant={windowKey === opt.value ? "default" : "ghost"}
+                  className="h-7 px-2.5 text-xs"
+                  onClick={() => setWindowKey(opt.value)}
+                >
+                  {opt.label}
+                </Button>
+              ))}
+            </div>
+            <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={openPolicyDialog} disabled={!data}>
+              <SlidersHorizontal className="size-3.5" />
+              防护阈值
+            </Button>
+            <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={() => triggerScan(false)} disabled={scanning}>
+              <RefreshCw className={cn("size-3.5", scanning && "animate-spin")} />
+              立即扫描
+            </Button>
+            <Button size="sm" className="h-8 gap-1.5" onClick={() => triggerScan(true)} disabled={scanning}>
+              <Send className="size-3.5" />
+              扫描并报警
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {data && !data.capabilities.sub2api_connected ? (
+        <div className="flex flex-col justify-between gap-2 rounded-lg border border-warning/35 bg-warning/8 px-3.5 py-2.5 text-xs sm:flex-row sm:items-center">
+          <div>
+            <span className="font-semibold text-foreground">当前尚未连接 Sub2API 只读数据库：</span>
+            <span className="text-muted-foreground">
+              目前正在保护 OPS 控制台防爆破与上游渠道余额，暂无法读取主站订单、注册和入口拦截日志。接入后自动解锁全 8 维安全雷达。
+            </span>
+          </div>
+          <Link to="/settings?tab=upstream" className="shrink-0 font-medium text-foreground underline underline-offset-2">
+            配置主站数据源 →
+          </Link>
+        </div>
+      ) : null}
+
+      {/* 8 大防护维度状态矩阵 */}
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
+        {(data?.defense_cards ?? []).map((card) => {
+          const Icon = cardIcon(card.category)
+          const active = selectedCategory === card.category
+          return (
+            <button
+              key={card.category}
+              type="button"
+              onClick={() => setSelectedCategory((prev) => (prev === card.category ? "all" : card.category))}
+              className={cn(
+                "ops-surface ops-card-motion flex flex-col justify-between gap-2 rounded-xl border p-3.5 text-left transition-all",
+                statusBorderClass(card.status, active),
+              )}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span
+                    className={cn(
+                      "flex size-7 shrink-0 items-center justify-center rounded-md",
+                      card.status === "critical"
+                        ? "bg-danger/15 text-danger"
+                        : card.status === "warning"
+                          ? "bg-warning/15 text-warning"
+                          : "bg-brand/12 text-brand",
+                    )}
+                  >
+                    <Icon className="size-4" />
+                  </span>
+                  <span className="text-xs font-semibold text-foreground">{card.label}</span>
+                </div>
+                <Badge
+                  variant="outline"
+                  className={cn(
+                    "shrink-0 whitespace-nowrap text-[10px] tabular-nums",
+                    card.alert_count > 0 ? severityBadgeClass(card.status) : "border-success/35 bg-success/10 text-success",
+                  )}
+                >
+                  {card.alert_count > 0 ? `${card.alert_count} 项告警` : "正常"}
+                </Badge>
+              </div>
+              <div>
+                <p className="font-mono text-sm font-semibold text-foreground tabular-nums">{card.primary_value}</p>
+                <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{card.sub_text}</p>
+              </div>
+              <p className="border-t border-border/50 pt-1.5 text-[11px] leading-4 text-muted-foreground">
+                {card.plain_tip}
+              </p>
+            </button>
+          )
+        })}
+      </div>
+
+      {/* 下方实战标签页 */}
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <TabsList className="ops-surface h-auto flex-wrap justify-start rounded-lg border p-1 shadow-none">
+            <TabsTrigger value="threats" className="gap-1.5 px-3 py-1.5 text-xs">
+              <ShieldAlert className="size-3.5" />
+              实时威胁与止血 ({filteredAlerts.length})
+            </TabsTrigger>
+            <TabsTrigger value="ips" className="gap-1.5 px-3 py-1.5 text-xs">
+              <Flame className="size-3.5" />
+              可疑攻击 IP 榜 ({data?.suspicious_ips.length ?? 0})
+            </TabsTrigger>
+            <TabsTrigger value="finance" className="gap-1.5 px-3 py-1.5 text-xs">
+              <Wallet className="size-3.5" />
+              资金与支付异动 ({(data?.fund_anomalies.length ?? 0) + (data?.payment_anomalies.length ?? 0)})
+            </TabsTrigger>
+            <TabsTrigger value="register" className="gap-1.5 px-3 py-1.5 text-xs">
+              <Users className="size-3.5" />
+              批量注册与审计 ({(data?.bulk_registrations.length ?? 0) + (data?.admin_audits.length ?? 0)})
+            </TabsTrigger>
+            <TabsTrigger value="beginner" className="gap-1.5 px-3 py-1.5 text-xs">
+              <BookOpen className="size-3.5" />
+              新手体检与 Sub2API 白话百科
+            </TabsTrigger>
+          </TabsList>
+
+          {selectedCategory !== "all" ? (
+            <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setSelectedCategory("all")}>
+              清除维度筛选
+            </Button>
+          ) : null}
+        </div>
+
+        {/* 1. 实时威胁与止血 */}
+        <TabsContent value="threats" className="space-y-2.5">
+          <div className="flex items-center justify-between rounded-lg border border-border/70 bg-background/50 px-3 py-2 text-xs">
+            <span className="text-muted-foreground">
+              统计周期：{data?.window_label ?? "近 1 小时"} · 每 2 分钟后台静默巡检并按规则冷却推送
+            </span>
+            <label className="flex cursor-pointer items-center gap-2 text-muted-foreground">
+              <Switch checked={showAcked} onCheckedChange={setShowAcked} />
+              <span>显示已标记处理的历史告警</span>
+            </label>
+          </div>
+
+          {filteredAlerts.length === 0 ? (
+            <Card className="ops-surface border shadow-none">
+              <CardContent className="flex items-center gap-3 py-8 text-sm text-muted-foreground">
+                <CheckCircle2 className="size-5 text-success" />
+                <span>当前筛选范围下暂无未处理的风险告警，防线状态健康。</span>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="space-y-2.5">
+              {filteredAlerts.map((item) => (
+                <Card
+                  key={item.fingerprint}
+                  className={cn(
+                    "ops-surface border shadow-none",
+                    item.acknowledged && "opacity-65",
+                  )}
+                >
+                  <CardContent className="space-y-2.5 p-4">
+                    <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-start">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge variant="outline" className={cn("shrink-0 whitespace-nowrap text-[11px]", severityBadgeClass(item.severity))}>
+                            {severityLabel(item.severity)}
+                          </Badge>
+                          <Badge variant="outline" className="shrink-0 whitespace-nowrap border-border bg-background/70 text-[11px]">
+                            {item.category_label}
+                          </Badge>
+                          <h3 className="text-sm font-semibold text-foreground">{item.title}</h3>
+                          {item.acknowledged ? (
+                            <Badge variant="outline" className="border-success/30 bg-success/10 text-[10px] text-success">
+                              已处理
+                            </Badge>
+                          ) : null}
+                        </div>
+                        <p className="text-xs text-muted-foreground">{item.summary}</p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <span className="text-[11px] text-muted-foreground tabular-nums">
+                          命中 {item.occurrence_count} 次 · {relativeTime(item.last_seen_at)}
+                        </span>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-7 gap-1 px-2.5 text-xs"
+                          disabled={ackingId === item.id}
+                          onClick={() => toggleAck(item)}
+                        >
+                          <Check className="size-3.5" />
+                          {item.acknowledged ? "取消已处理" : "标记已处理"}
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-2 rounded-lg border border-border/60 bg-background/55 p-3 text-xs md:grid-cols-2">
+                      <div>
+                        <p className="font-semibold text-foreground">白话解释（发生了什么）</p>
+                        <p className="mt-1 leading-5 text-muted-foreground">{item.plain_explain}</p>
+                      </div>
+                      <div>
+                        <p className="font-semibold text-foreground">新手止血建议（怎么处理）</p>
+                        <p className="mt-1 leading-5 text-muted-foreground">{item.action_guide}</p>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+        </TabsContent>
+
+        {/* 2. 可疑攻击 IP 榜 */}
+        <TabsContent value="ips">
+          <Card className="ops-surface border shadow-none">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-semibold">高频异常与爆破来源 IP（支持一键复制 Nginx 封禁规则）</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2.5">
+              {(data?.suspicious_ips ?? []).length === 0 ? (
+                <p className="py-6 text-center text-xs text-muted-foreground">当前窗口内未发现触发阈值的高风险攻击 IP。</p>
+              ) : (
+                data!.suspicious_ips.map((ip) => (
+                  <div
+                    key={ip.client_ip}
+                    className="flex flex-col justify-between gap-3 rounded-lg border border-border/70 bg-background/60 p-3 md:flex-row md:items-center"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-sm font-semibold text-foreground">{ip.client_ip}</span>
+                        <Badge variant="outline" className={cn("text-[10px]", severityBadgeClass(ip.risk_level))}>
+                          {severityLabel(ip.risk_level)}
+                        </Badge>
+                        {ip.ops_blocked ? (
+                          <Badge variant="outline" className="border-danger/40 bg-danger/10 text-[10px] text-danger">
+                            OPS 已 429 封锁
+                          </Badge>
+                        ) : null}
+                        {ip.reasons.map((r) => (
+                          <Badge key={r} variant="outline" className="border-border bg-muted/30 text-[10px]">
+                            {r}
+                          </Badge>
+                        ))}
+                      </div>
+                      <p className="text-xs text-muted-foreground">{ip.plain_hint}</p>
+                      <p className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                        总命中 {ip.total_hits} · 网关拒绝 {ip.reject_hits} · 登录401 {ip.auth_401_hits} · 无效Key {ip.invalid_key_hits} · 接口调用 {ip.usage_requests} · 最近 {relativeTime(ip.last_seen_at)}
+                      </p>
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-8 shrink-0 gap-1.5 font-mono text-xs"
+                      onClick={() => copyNginxDeny(ip.client_ip, ip.nginx_deny_snippet)}
+                    >
+                      {copiedIP === ip.client_ip ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
+                      {ip.nginx_deny_snippet}
+                    </Button>
+                  </div>
+                ))
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* 3. 资金与支付异动 */}
+        <TabsContent value="finance" className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+          <Card className="ops-surface border shadow-none">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-semibold">资金与额度异动（调账 / 兑换 / 高耗 / 渠道耗尽）</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {(data?.fund_anomalies ?? []).length === 0 ? (
+                <p className="py-6 text-center text-xs text-muted-foreground">暂无异常人工调账或超额消耗记录。</p>
+              ) : (
+                data!.fund_anomalies.map((item, idx) => (
+                  <div key={`${item.kind}-${idx}`} className="rounded-lg border border-border/70 bg-background/60 p-3 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <Badge variant="outline" className={severityBadgeClass(item.severity)}>
+                          {severityLabel(item.severity)}
+                        </Badge>
+                        <span className="font-semibold text-foreground">{item.subject}</span>
+                      </div>
+                      <span className="font-mono font-semibold text-foreground tabular-nums">{money(item.amount_usd)}</span>
+                    </div>
+                    <p className="mt-1 text-muted-foreground">{item.detail}</p>
+                    <p className="mt-1 text-[11px] text-muted-foreground">白话解读：{item.plain_explain}</p>
+                  </div>
+                ))
+              )}
+            </CardContent>
+          </Card>
+
+          <Card className="ops-surface border shadow-none">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-semibold">支付回调、退款与高频取消刷单</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {(data?.payment_anomalies ?? []).length === 0 ? (
+                <p className="py-6 text-center text-xs text-muted-foreground">近期支付订单回调与退款状态平稳。</p>
+              ) : (
+                data!.payment_anomalies.map((item, idx) => (
+                  <div key={`${item.kind}-${item.order_id ?? idx}`} className="rounded-lg border border-border/70 bg-background/60 p-3 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge variant="outline" className={severityBadgeClass(item.severity)}>
+                          {item.status}
+                        </Badge>
+                        {item.order_id ? <span className="font-mono font-semibold">订单 #{item.order_id}</span> : null}
+                        {item.client_ip ? <span className="font-mono text-muted-foreground">{item.client_ip}</span> : null}
+                      </div>
+                      {item.amount > 0 ? (
+                        <span className="font-mono font-semibold tabular-nums">{money(item.amount)}</span>
+                      ) : null}
+                    </div>
+                    {item.detail ? <p className="mt-1 text-muted-foreground">{item.detail}</p> : null}
+                    <p className="mt-1 text-[11px] text-muted-foreground">白话解读：{item.plain_explain}</p>
+                  </div>
+                ))
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* 4. 批量注册、Key盗刷与后台审计 */}
+        <TabsContent value="register" className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+          <Card className="ops-surface border shadow-none">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-semibold">恶意批量注册 & Key 多 IP 并发盗刷</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2.5">
+              {(data?.bulk_registrations ?? []).map((cl) => (
+                <div key={`${cl.cluster_type}-${cl.pattern}`} className="rounded-lg border border-warning/35 bg-warning/5 p-3 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono font-semibold text-foreground">{cl.pattern}</span>
+                    <Badge variant="outline" className={severityBadgeClass(cl.severity)}>
+                      批量注册 {cl.account_count} 个
+                    </Badge>
+                  </div>
+                  <p className="mt-1 text-muted-foreground">{cl.plain_explain}</p>
+                  {cl.sample_emails && cl.sample_emails.length > 0 ? (
+                    <p className="mt-1 font-mono text-[11px] text-muted-foreground">样本（已脱敏）：{cl.sample_emails.join(" · ")}</p>
+                  ) : null}
+                </div>
+              ))}
+
+              {(data?.key_abuses ?? []).map((k) => (
+                <div key={k.api_key_id} className="rounded-lg border border-border/70 bg-background/60 p-3 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-foreground">
+                      API Key #{k.api_key_id}（用户 #{k.user_id}）
+                    </span>
+                    <Badge variant="outline" className="border-warning/40 bg-warning/10 text-warning tabular-nums">
+                      {k.distinct_ips} 个并发 IP · {money(k.actual_cost_usd)}
+                    </Badge>
+                  </div>
+                  <p className="mt-1 text-muted-foreground">{k.plain_explain}</p>
+                </div>
+              ))}
+
+              {(data?.bulk_registrations ?? []).length === 0 && (data?.key_abuses ?? []).length === 0 ? (
+                <p className="py-6 text-center text-xs text-muted-foreground">未发现异常批量注册军团或单 Key 多地盗刷。</p>
+              ) : null}
+            </CardContent>
+          </Card>
+
+          <Card className="ops-surface border shadow-none">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-semibold">Sub2API 近期高危管理操作与删 Key 审计</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-1.5">
+              {(data?.admin_audits ?? []).length === 0 ? (
+                <p className="py-6 text-center text-xs text-muted-foreground">当前窗口内暂无后台高危管理与删除记录。</p>
+              ) : (
+                data!.admin_audits.slice(0, 12).map((au, idx) => (
+                  <div
+                    key={`${au.action}-${idx}`}
+                    className="flex items-center justify-between gap-2 rounded-md border border-border/60 bg-background/55 px-2.5 py-2 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-medium text-foreground">{au.plain_label}</span>
+                        <span className="font-mono text-[11px] text-muted-foreground">{au.actor_masked || "system"}</span>
+                      </div>
+                      <p className="truncate font-mono text-[10px] text-muted-foreground">
+                        {au.action} · {au.client_ip} · HTTP {au.status_code}
+                      </p>
+                    </div>
+                    <span className="shrink-0 text-[11px] text-muted-foreground">{relativeTime(au.created_at)}</span>
+                  </div>
+                ))
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* 5. 新手体检与 Sub2API 白话百科 */}
+        <TabsContent value="beginner" className="space-y-3">
+          <Card className="ops-surface border shadow-none">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-semibold">新手站长 5 项安全配置自检清单</CardTitle>
+            </CardHeader>
+            <CardContent className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+              {(data?.posture_checks ?? []).map((chk) => (
+                <div key={chk.key} className="rounded-lg border border-border/70 bg-background/60 p-3 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-foreground">{chk.title}</span>
+                    <Badge
+                      variant="outline"
+                      className={cn(
+                        "text-[10px]",
+                        chk.status === "pass"
+                          ? "border-success/40 bg-success/10 text-success"
+                          : chk.status === "warn"
+                            ? "border-warning/40 bg-warning/10 text-warning"
+                            : "border-danger/40 bg-danger/10 text-danger",
+                      )}
+                    >
+                      {chk.status === "pass" ? "已达标" : chk.status === "warn" ? "建议优化" : "亟待修复"}
+                    </Badge>
+                  </div>
+                  <p className="mt-1 text-foreground/90">{chk.summary}</p>
+                  <p className="mt-1 text-[11px] text-muted-foreground">操作指引：{chk.beginner_tip}</p>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+
+          <Card className="ops-surface border shadow-none">
+            <CardHeader className="flex flex-col gap-2 pb-2 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <CardTitle className="text-sm font-semibold">Sub2API 与反代高频安全术语白话百科</CardTitle>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  把 Sub2API 原生英文日志、报错原因与风控状态翻译成站长一眼看懂的中文说明。
+                </p>
+              </div>
+              <div className="relative w-full sm:w-64">
+                <Search className="pointer-events-none absolute left-2.5 top-2 size-3.5 text-muted-foreground" />
+                <Input
+                  value={glossarySearch}
+                  onChange={(e) => setGlossarySearch(e.target.value)}
+                  placeholder="搜索报错码或术语，如 401 / 444..."
+                  className="h-8 pl-8 text-xs"
+                />
+              </div>
+            </CardHeader>
+            <CardContent className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+              {filteredGlossary.map((g) => (
+                <div key={g.term} className="rounded-lg border border-border/70 bg-background/60 p-3 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono font-semibold text-foreground">{g.term}</span>
+                    <Badge variant="outline" className="border-border bg-muted/30 text-[10px]">
+                      {g.category}
+                    </Badge>
+                  </div>
+                  <p className="mt-1 font-medium text-foreground">{g.plain_title}</p>
+                  <p className="mt-1 leading-5 text-muted-foreground">{g.explanation}</p>
+                  <p className="mt-1.5 border-t border-border/50 pt-1 text-[11px] text-brand">
+                    处置建议：{g.action_tip}
+                  </p>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+
+      {/* 安全策略与报警阈值弹窗 */}
+      <Dialog open={policyOpen} onOpenChange={setPolicyOpen}>
+        <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Bell className="size-4" />
+              安全防护阈值与多渠道报警策略
+            </DialogTitle>
+            <DialogDescription>
+              命中高危威胁时通过「系统设置 -&gt; 通知渠道」设置的 Telegram、飞书、钉钉、企业微信或 Webhook 自动推送。
+            </DialogDescription>
+          </DialogHeader>
+
+          {policyDraft ? (
+            <div className="space-y-4 py-1 text-xs">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="flex items-center justify-between rounded-lg border border-border p-3">
+                  <div>
+                    <p className="font-medium text-foreground">启用定时安全巡检</p>
+                    <p className="text-[11px] text-muted-foreground">每 2 分钟只读检查全部风险维度</p>
+                  </div>
+                  <Switch
+                    checked={policyDraft.enabled}
+                    onCheckedChange={(v) => setPolicyDraft({ ...policyDraft, enabled: v })}
+                  />
+                </div>
+                <div className="flex items-center justify-between rounded-lg border border-border p-3">
+                  <div>
+                    <p className="font-medium text-foreground">自动多渠道推送报警</p>
+                    <p className="text-[11px] text-muted-foreground">发现高危风险主动向手机发通知</p>
+                  </div>
+                  <Switch
+                    checked={policyDraft.auto_notify}
+                    onCheckedChange={(v) => setPolicyDraft({ ...policyDraft, auto_notify: v })}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="grid gap-1.5">
+                  <Label>最低触发报警等级</Label>
+                  <Select
+                    value={policyDraft.notify_min_severity}
+                    onValueChange={(v) =>
+                      setPolicyDraft({
+                        ...policyDraft,
+                        notify_min_severity: v as SecurityPolicy["notify_min_severity"],
+                      })
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="critical">仅严重（减少打扰）</SelectItem>
+                      <SelectItem value="high">高危及以上（推荐）</SelectItem>
+                      <SelectItem value="warning">全部预警及以上</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="grid gap-1.5">
+                  <Label htmlFor="sec-cooldown">同指纹告警冷却时间（分钟）</Label>
+                  <Input
+                    id="sec-cooldown"
+                    type="number"
+                    value={policyDraft.cooldown_minutes}
+                    onChange={(e) => setPolicyDraft({ ...policyDraft, cooldown_minutes: Number(e.target.value) || 15 })}
+                  />
+                </div>
+                <div className="grid gap-1.5">
+                  <Label htmlFor="sec-cpu">服务器 CPU 警戒 (%)</Label>
+                  <Input
+                    id="sec-cpu"
+                    type="number"
+                    value={policyDraft.cpu_percent_threshold}
+                    onChange={(e) => setPolicyDraft({ ...policyDraft, cpu_percent_threshold: Number(e.target.value) || 85 })}
+                  />
+                </div>
+                <div className="grid gap-1.5">
+                  <Label htmlFor="sec-qps">DDoS QPS 突增阈值</Label>
+                  <Input
+                    id="sec-qps"
+                    type="number"
+                    value={policyDraft.qps_anomaly_threshold}
+                    onChange={(e) => setPolicyDraft({ ...policyDraft, qps_anomaly_threshold: Number(e.target.value) || 80 })}
+                  />
+                </div>
+                <div className="grid gap-1.5">
+                  <Label htmlFor="sec-401">单 IP 401 爆破阈值（次）</Label>
+                  <Input
+                    id="sec-401"
+                    type="number"
+                    value={policyDraft.brute_force_401_threshold}
+                    onChange={(e) => setPolicyDraft({ ...policyDraft, brute_force_401_threshold: Number(e.target.value) || 60 })}
+                  />
+                </div>
+                <div className="grid gap-1.5">
+                  <Label htmlFor="sec-key">单 IP 无效 Key 试探阈值</Label>
+                  <Input
+                    id="sec-key"
+                    type="number"
+                    value={policyDraft.invalid_key_reject_threshold}
+                    onChange={(e) => setPolicyDraft({ ...policyDraft, invalid_key_reject_threshold: Number(e.target.value) || 80 })}
+                  />
+                </div>
+                <div className="grid gap-1.5">
+                  <Label htmlFor="sec-reg">同域批量注册预警阈值</Label>
+                  <Input
+                    id="sec-reg"
+                    type="number"
+                    value={policyDraft.bulk_register_domain_threshold}
+                    onChange={(e) => setPolicyDraft({ ...policyDraft, bulk_register_domain_threshold: Number(e.target.value) || 5 })}
+                  />
+                </div>
+                <div className="grid gap-1.5">
+                  <Label htmlFor="sec-multiip">单 Key 多 IP 并发盗刷阈值</Label>
+                  <Input
+                    id="sec-multiip"
+                    type="number"
+                    value={policyDraft.key_multi_ip_threshold}
+                    onChange={(e) => setPolicyDraft({ ...policyDraft, key_multi_ip_threshold: Number(e.target.value) || 5 })}
+                  />
+                </div>
+              </div>
+            </div>
+          ) : null}
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPolicyOpen(false)}>
+              取消
+            </Button>
+            <Button onClick={savePolicy} disabled={savingPolicy}>
+              {savingPolicy ? "保存中..." : "保存策略"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}

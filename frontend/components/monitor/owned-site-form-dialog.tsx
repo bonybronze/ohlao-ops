@@ -45,7 +45,18 @@ interface FormState {
   collector_enabled: boolean
 }
 
-type SiteKind = "sub2api" | "newapi" | "codex2api" | "cpa" | "custom"
+type SiteKind =
+  | "sub2api"
+  | "newapi"
+  | "oneapi"
+  | "veloera"
+  | "codex2api"
+  | "cpa"
+  | "claude_relay"
+  | "litellm"
+  | "gptload"
+  | "openai_pool"
+  | "custom"
 
 const siteKindOptions: Record<SiteKind, {
   label: string
@@ -57,26 +68,44 @@ const siteKindOptions: Record<SiteKind, {
   exampleConnector: string
 }> = {
   sub2api: {
-    label: "Sub2API 站点",
-    description: "主站或 API 网关实例，用来查看该站点自己的渠道、余额和分组价格。",
-    defaultName: "Sub2API 主站",
+    label: "Sub2API（开源主力网关/号池）",
+    description: "Sub2API 主站、分节点或独立号池网关，纳入整体健康探测与余额/调度核算。",
+    defaultName: "Sub2API 号池节点",
     placeholder: "https://sub2api.example.com",
     healthPath: "/studio-api/health",
     exampleHealth: "https://sub2api.example.com/studio-api/health",
     exampleConnector: "https://sub2api.example.com",
   },
   newapi: {
-    label: "NewAPI 站点",
-    description: "NewAPI 副站或迁移站点，适合单独查看渠道余额、公告和倍率。",
-    defaultName: "NewAPI 副站",
-    placeholder: "https://api.example.com/newapi-monitor",
+    label: "NewAPI（热门开源中转与号池）",
+    description: "NewAPI 主站、副站或号池集群，支持监测在线健康、渠道余额、公告和倍率。",
+    defaultName: "NewAPI 号池",
+    placeholder: "https://api.example.com/newapi",
     healthPath: "/api/status",
-    exampleHealth: "https://api.example.com/newapi-monitor/api/status",
-    exampleConnector: "https://api.example.com/newapi-monitor",
+    exampleHealth: "https://api.example.com/api/status",
+    exampleConnector: "https://api.example.com",
+  },
+  oneapi: {
+    label: "One-API / One-Hub / Done-Hub",
+    description: "GitHub 高星 One-API 系列接口分发与号池系统，支持 /api/status 在线监测与整体账单归属。",
+    defaultName: "One-API 号池",
+    placeholder: "https://oneapi.example.com",
+    healthPath: "/api/status",
+    exampleHealth: "https://oneapi.example.com/api/status",
+    exampleConnector: "https://oneapi.example.com",
+  },
+  veloera: {
+    label: "Veloera（开源高性能衍生网关）",
+    description: "基于 One/NewAPI 架构的高性能分流号池，支持在线探测与 Sub2API 上游映射核算。",
+    defaultName: "Veloera 号池",
+    placeholder: "https://veloera.example.com",
+    healthPath: "/api/status",
+    exampleHealth: "https://veloera.example.com/api/status",
+    exampleConnector: "https://veloera.example.com",
   },
   codex2api: {
-    label: "Codex2API 号池",
-    description: "Codex2API 独立授权池，适合作为单独的 Codex 长流式号池监控。",
+    label: "Codex2API（Codex OAuth 长流式号池）",
+    description: "GitHub 热门 Codex2API 独立授权号池，支持深度抓取账号池并发、5h/7d 用量与单号成本。",
     defaultName: "Codex2API 号池",
     placeholder: "https://api.example.com/codex2api",
     healthPath: "/codex2api-health",
@@ -84,18 +113,54 @@ const siteKindOptions: Record<SiteKind, {
     exampleConnector: "https://api.example.com/codex2api",
   },
   cpa: {
-    label: "CPA / CLI Proxy 号池",
-    description: "CPA、CLIProxyAPI 或其他独立账号池。这里只登记健康检查入口和监控归属。",
+    label: "CPA / CLIProxyAPI（多协议本地反代池）",
+    description: "CLIProxyAPI / cpa-account-guard-lite 号池，支持深度采集本地文件账号详情与流水对账。",
     defaultName: "CPA 号池",
     placeholder: "https://api.example.com/cpa/health",
     healthPath: "/healthz",
     exampleHealth: "https://api.example.com/cpa/healthz",
     exampleConnector: "https://api.example.com/cpa",
   },
+  claude_relay: {
+    label: "Claude-Relay-Service（CRS 开源中继池）",
+    description: "GitHub 高星 Claude Code / OAuth 中继号池服务，自动接入状态探活与整体账号汇总。",
+    defaultName: "CRS 号池",
+    placeholder: "https://crs.example.com",
+    healthPath: "/health",
+    exampleHealth: "https://crs.example.com/health",
+    exampleConnector: "https://crs.example.com",
+  },
+  litellm: {
+    label: "LiteLLM Proxy（开源统一模型代理池）",
+    description: "LiteLLM 网关代理节点，支持 /health/readiness 在线监测并计入全局号池分布视图。",
+    defaultName: "LiteLLM 号池",
+    placeholder: "https://litellm.example.com",
+    healthPath: "/health/readiness",
+    exampleHealth: "https://litellm.example.com/health/readiness",
+    exampleConnector: "https://litellm.example.com",
+  },
+  gptload: {
+    label: "GPT-Load（开源 Key 负载均衡池）",
+    description: "GPT-Load 多密钥轮询与高可用号池，支持在线健康探测与整体延迟统计。",
+    defaultName: "GPT-Load 号池",
+    placeholder: "https://gptload.example.com",
+    healthPath: "/health",
+    exampleHealth: "https://gptload.example.com/health",
+    exampleConnector: "https://gptload.example.com",
+  },
+  openai_pool: {
+    label: "OpenAI 兼容通用号池（Chat2API / VoAPI 等）",
+    description: "适配 Chat2API、VoAPI、Antigravity-Manager 等任意暴露标准健康端点或 JSON 列表的开源号池。",
+    defaultName: "通用开源号池",
+    placeholder: "https://pool.example.com",
+    healthPath: "/health",
+    exampleHealth: "https://pool.example.com/health",
+    exampleConnector: "https://pool.example.com",
+  },
   custom: {
-    label: "自定义站点",
-    description: "任意需要监控的入口、商城、管理页或内部服务。",
-    defaultName: "自定义站点",
+    label: "自定义站点 / 号池",
+    description: "任意需要监控的健康入口、发卡商城、管理页或内网自建服务。",
+    defaultName: "自定义号池",
     placeholder: "https://example.com/health",
     healthPath: "",
     exampleHealth: "https://example.com/health",
@@ -226,7 +291,7 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
               </SelectTrigger>
               <SelectContent>
                 {(Object.keys(siteKindOptions) as SiteKind[])
-                  .filter((kind) => isPool ? ["codex2api", "cpa", "custom"].includes(kind) : ["sub2api", "newapi", "custom"].includes(kind))
+                  .filter((kind) => isPool ? true : ["sub2api", "newapi", "oneapi", "veloera", "custom"].includes(kind))
                   .map((kind) => (
                   <SelectItem key={kind} value={kind}>{siteKindOptions[kind].label}</SelectItem>
                 ))}
@@ -362,6 +427,12 @@ function inferSiteKind(name: string, rawURL: string): SiteKind {
   const text = `${name} ${rawURL}`.toLowerCase()
   if (text.includes("codex2api") || text.includes("codex2api-health")) return "codex2api"
   if (text.includes("cpa") || text.includes("cli-proxy") || text.includes("cliproxy")) return "cpa"
+  if (text.includes("veloera")) return "veloera"
+  if (text.includes("one-api") || text.includes("oneapi") || text.includes("one-hub") || text.includes("done-hub")) return "oneapi"
+  if (text.includes("claude-relay") || text.includes("claude_relay") || text.includes("crs")) return "claude_relay"
+  if (text.includes("litellm")) return "litellm"
+  if (text.includes("gpt-load") || text.includes("gptload")) return "gptload"
+  if (text.includes("chat2api") || text.includes("voapi") || text.includes("antigravity") || text.includes("openai-pool")) return "openai_pool"
   if (text.includes("newapi") || text.includes("/api/status")) return "newapi"
   if (text.includes("sub2api") || text.includes("studio-api")) return "sub2api"
   return "custom"

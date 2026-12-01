@@ -610,6 +610,9 @@ const (
 	EventSubscriptionWeeklyLow     NotificationEvent = "subscription_weekly_remaining_low"
 	EventSubscriptionMonthlyLow    NotificationEvent = "subscription_monthly_remaining_low"
 	EventSubscriptionExpiring      NotificationEvent = "subscription_expiring"
+	EventSecurityAlert             NotificationEvent = "security_alert"
+	EventSecurityFundAnomaly       NotificationEvent = "security_fund_anomaly"
+	EventSecurityTrafficAttack     NotificationEvent = "security_traffic_attack"
 )
 
 // NotificationLog 通知发送记录。

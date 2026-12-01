@@ -182,6 +182,12 @@ func main() {
 			}
 			return api.RunOHLaoDailyAccountingFreeze(ctx, apiDeps, date, collectionErr)
 		})
+		sch.ConfigureSecurityGuard(func(ctx context.Context) error {
+			if apiDeps == nil {
+				return nil
+			}
+			return api.RunScheduledSecurityGuard(ctx, apiDeps)
+		})
 		return sch
 	}
 	sch := schedulerFactory(cfg.Scheduler, cfg.Proxy)

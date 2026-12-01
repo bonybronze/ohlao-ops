@@ -2,12 +2,12 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Author: ohlao](https://img.shields.io/badge/Author-ohlao-111827.svg)
-[![Release: v1.0.1](https://img.shields.io/badge/Release-v1.0.1-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.0.1)
+[![Release: v1.1.0](https://img.shields.io/badge/Release-v1.1.0-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.1.0)
 ![QQ交流群: 260789529](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-260789529-12B7F5.svg)
 
-面向 **API 中转站长群体** 打造的开源运维、倍率守护、动态调度与经营核账工作台（MIT License），现已发布 **`v1.0.1` 正式预览版**。
+面向 **API 中转站长群体** 打造的开源运维、安全防护、动态调度与经营核账工作台（MIT License），现已发布 **`v1.1.0` 正式预览版**。
 
-无论你只想先管理几个上游 API 站点的余额、倍率变动与买卡密充值入口，还是已经接入 **Sub2API / NewAPI** 运行上百个账号与多分组流量，**OHLao Ops** 都能让你在 3 分钟内拉起一套开箱即用的现代化控制台——覆盖 **工作台全局告警处理中心、默认「液态玻璃」与「曜石黑金」等 6 套材质主题、分组可用总额度去重汇总、保留人工开档位控制权的温和智能调度、API Key 免登录直连与 NewAPI 多会话防卡死修复、倍率防倒挂保护及全链路现金流核账**。
+无论你是刚搭建第一个站的新手站长、需要用大白话看懂各类报错与安全风险，还是同时运维 **Sub2API / NewAPI / One-API / Codex2API / CPA / LiteLLM** 多套号池，**OHLao Ops** 都能让你在 3 分钟内拉起一套开箱即用的现代化控制台——覆盖 **实时安全防护中心（DDoS/爆破/批量注册/资金支付异动/多渠道秒级报警与新手白话百科）、GitHub 全开源生态号池整体总览、工作台告警中心、默认「液态玻璃」与「曜石黑金」材质主题、温柔智能调度、API Key 免登录直连与全链路现金流核账**。
 
 > 支持通过环境变量 `APP_TITLE` 自定义站台品牌名（默认 `OHLao Ops`），支持与 **Sub2API / NewAPI** 深度联动，亦支持无主站纯上游独立运行。
 
@@ -15,10 +15,13 @@
 
 ---
 
-## v1.0.0 核心特性与痛点解决
+## v1.1.0 核心特性与痛点解决
 
-| 站长日常痛点 | OHLao Ops v1.0.0 解决方案 |
+| 站长日常痛点 | OHLao Ops v1.1.0 解决方案 |
 | --- | --- |
+| **遇到 CC/DDoS、爆破、批量小号薅羊毛、后台偷改余额或支付掉单却浑然不知** | **全新安全防护中心 (`/security`)**：每 2 分钟只读巡检 8 大防护维度（服务器异常、DDoS 洪水、401/Key 字典爆破、批量注册、人工调账/渠道耗尽、支付掉单与刷单取消、Key 多 IP 盗刷、后台审计），命中高危自动冷却推送 TG/飞书/钉钉/企业微信/Webhook/邮件，一键复制 `deny <ip>;` 规则。 |
+| **Sub2API 很多英文报错（如 `api_key_disabled`、`ORDER_RECOVERED`、`admin_balance`）新手站长看不懂** | **新手站长保姆级白话百科 & 安全体检**：每条告警自带「发生了什么（白话解释）」+「一步步怎么处理（止血建议）」，内置 5 项站点安全配置体检清单与 Sub2API / Nginx 高频术语百科检索。 |
+| **除了 Codex2API / CPA，还跑着 Sub2API / NewAPI / One-API / Veloera / CRS / LiteLLM / GPT-Load 号池** | **全开源生态号池整体总览 (`/pools`)**：支持全部主流 GitHub 开源网关与 OAuth 号池项目，自动联动探活与 Sub2API 网关账单核对，顶部一屏查看主站账号池 + 全部外部号池整体健康率与项目分布。 |
 | **每天登录要切好几个页面找异常、余额低或被暂停的账号** | **工作台告警与急需处理中心 (`/`)**：将原首页升级为全局**工作台**，在核心 KPI 下方自动聚合渠道异常、余额耗尽/低阈值、调度异常冷却、分组高错误与倍率倒挂告警；**平时仅展示紧凑数字摘要，点击即可按需展开查看全部明细并直达处理页**。 |
 | **上游只发了 API Key (`sk-...`) 没有管理后台账密，或者 NewAPI 会话暴涨卡死** | **双平台 API Key 免登录接入 + NewAPI 会话防卡死**：Sub2API 与 NewAPI 均支持 **API Key (`sk-...`) 免登录查询与采集**，也可按需使用 Access Token 或账密+打码；通过 `SessionCheckTTL` 会话复用、瞬态错误禁止重登与单渠道 90s 超时边界，治本消除 NewAPI 多登录会话暴涨与并发卡死。 |
 | **渠道没钱了要翻收藏夹找上游发卡网买卡密** | **渠道「外部充值 / 买卡密」快捷外链**：渠道表单支持选填「外部充值地址」（严格校验 `http/https`），保存后在渠道卡片一键直达外部发卡站购买卡密，再回站内一键兑换。 |
@@ -41,12 +44,17 @@
 
 ![OHLao Ops 运行总览（曜石黑金 · 液态玻璃融合）](docs/images/theme-black-gold.png)
 
-### 3. 智能调度中心：分组可用总额度去重汇总 + 温和调度 (`/scheduler`)
+### 3. 全新安全防护中心：实时威胁雷达 + 新手白话处置 + 多渠道报警 (`/security`)
+每 2 分钟全维扫描 DDoS / 字典爆破 / 批量注册 / 资金调账 / 支付掉单 / Key 盗刷，配齐白话解释、止血指南与一键复制 Nginx 封禁指令：
+
+![OHLao Ops 安全防护中心](docs/images/security-shield.png)
+
+### 4. 智能调度中心：分组可用总额度去重汇总 + 温和调度 (`/scheduler`)
 同屏展示每个分组的 **去重可用总额度与渠道数**（或 OAuth 配额余量百分比）、优先级跨度及 5 维状态概览，由站长自主掌控档位并一键恢复基线：
 
 ![OHLao Ops 动态智能调度](docs/images/scheduler.png)
 
-### 4. 更多业务核心视图
+### 5. 更多业务核心视图
 | 24 时段分组健康监控 (`/status`) | 经营分析与三口径净现金流 (`/analysis`) | 统一单栏系统设置与打码余额 (`/settings`) |
 | :---: | :---: | :---: |
 | ![分组状态监控](docs/images/group-status.png) | ![经营分析](docs/images/analysis.png) | ![系统设置](docs/images/settings.png) |
@@ -62,8 +70,10 @@
    - **运行总览 (`/runtime`)**：Recharts 组合趋势图、运维健康双图、资源与缓存双环图、分组运行态及服务端负载。
    - **异常与热态 (`/runtime/alerts`)**：Top 8 错误指纹聚类卡（区分真实上游与已忽略噪声）、热态号池与最新错误日志明细。
    - **状态监控 (`/status`)**：各分组 24 时段健康柱条与可用账号率实时巡检。
-   - **号池管理 (`/pools`)** & **代理池 (`/proxy-pools`)**：自建号池与出口代理健康度管理。
-3. **动态调度 (`/scheduler`)**：保留手动开档位、分组去重可用额度、连续梯度评分（`balanced` 25–80 / `performance` 20–50）、原生冷却协同避让、基线回滚与 AI 顾问。
+   - **号池管理 (`/pools`)** & **代理池 (`/proxy-pools`)**：统一纳管 **Sub2API / NewAPI / One-API / Veloera / Codex2API / CPA / CRS / LiteLLM / GPT-Load / OpenAI 兼容号池** 的整体健康、分布及出口代理状态。
+3. **安全与调度**
+   - **安全防护 (`/security`)**：8 维安全威胁雷达、可疑 IP 封禁建议、资金与支付异动监控、多渠道自动报警与新手安全自检/白话百科。
+   - **动态调度 (`/scheduler`)**：保留手动开档位、分组去重可用额度、连续梯度评分（`balanced` 25–80 / `performance` 20–50）、原生冷却协同避让、基线回滚与 AI 顾问。
 4. **渠道与倍率**
    - **倍率守护 (`/rates`)**：全局守护状态、上下游倍率倒挂检测表与 5 类未知归因排障。
    - **渠道管理 (`/channels`)**：NewAPI / Sub2API 双平台接入（**API Key `sk-...` / Token / 账密+打码**）、选填 **外部买卡密入口**、余额阈值、代理与关联域名合并核算。
@@ -122,7 +132,7 @@ docker compose up -d
 - 也可直接拉取 GitHub Container Registry 官方多架构镜像（`linux/amd64` / `linux/arm64`）：
 
 ```bash
-docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.0.1
+docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.1.0
 ```
 
 - 详细文档导航：

@@ -35,6 +35,7 @@ type Policy struct {
 	SchedulerKeyErrorRateThreshold           float64
 	SchedulerKeyErrorMinRequests1m           int64
 	SchedulerKeyAlertCooldown                time.Duration
+	SecurityAlertCooldown                    time.Duration
 	SendMaxAttempts                          int
 }
 

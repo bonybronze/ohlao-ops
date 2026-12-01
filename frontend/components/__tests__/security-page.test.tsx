@@ -1,0 +1,167 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { describe, expect, it, vi } from 'vitest'
+import SecurityPage from '@/app/security-page'
+import type { SecurityOverviewResponse } from '@/lib/api-types'
+
+const sampleOverview: SecurityOverviewResponse = {
+  generated_at: '2026-12-01T17:30:00Z',
+  window: '1h',
+  window_label: '近 1 小时',
+  score: 68,
+  overall_status: 'critical',
+  critical_count: 1,
+  high_count: 1,
+  warning_count: 0,
+  active_alert_count: 2,
+  capabilities: {
+    sub2api_connected: true,
+    available_tables: ['ops_system_metrics', 'audit_logs'],
+  },
+  policy: {
+    enabled: true,
+    auto_notify: true,
+    notify_min_severity: 'high',
+    cooldown_minutes: 15,
+    cpu_percent_threshold: 85,
+    memory_percent_threshold: 88,
+    queue_depth_threshold: 40,
+    db_waiting_threshold: 5,
+    brute_force_401_threshold: 60,
+    invalid_key_reject_threshold: 80,
+    ip_burst_requests_threshold: 600,
+    qps_anomaly_threshold: 80,
+    bulk_register_domain_threshold: 5,
+    bulk_register_prefix_threshold: 4,
+    high_cost_user_usd_threshold: 50,
+    high_value_redeem_usd_threshold: 100,
+    payment_cancel_burst_threshold: 5,
+    large_payment_usd_threshold: 500,
+    key_multi_ip_threshold: 5,
+    ops_blocked_login_threshold: 5,
+    retain_days: 30,
+  },
+  server_health: {
+    healthy: true,
+    cpu_usage_percent: 42,
+    memory_usage_percent: 55,
+    db_ok: true,
+    redis_ok: true,
+    db_conn_waiting: 0,
+    concurrency_queue_depth: 1,
+    goroutine_count: 90,
+    qps: 18.5,
+    upstream_429_count: 2,
+    upstream_529_count: 0,
+    ops_mem_alloc_mb: 34,
+    ops_goroutines: 22,
+  },
+  defense_cards: [
+    {
+      category: 'brute_force',
+      label: '字典爆破',
+      status: 'critical',
+      alert_count: 1,
+      primary_value: '1 个爆破警报',
+      sub_text: '可疑来源 IP 榜共 1 个',
+      plain_tip: '识别登录与 Key 爆破。',
+    },
+  ],
+  alerts: [
+    {
+      id: 11,
+      fingerprint: 'sub2_auth_brute:198.51.100.20',
+      category: 'brute_force',
+      category_label: '字典爆破',
+      severity: 'critical',
+      title: 'Sub2API 账号密码爆破攻击 (198.51.100.20)',
+      summary: '连续触发 120 次 401 鉴权失败。',
+      plain_explain: '有外部脚本正在用字典尝试碰撞管理员与用户登录密码。',
+      action_guide: '建议复制右侧 Nginx deny 命令在网关层拉黑来源 IP。',
+      target: '198.51.100.20',
+      metric_value: 120,
+      threshold: 60,
+      occurrence_count: 3,
+      acknowledged: false,
+      first_seen_at: '2026-12-01T17:10:00Z',
+      last_seen_at: '2026-12-01T17:30:00Z',
+    },
+  ],
+  suspicious_ips: [
+    {
+      client_ip: '198.51.100.20',
+      total_hits: 120,
+      reject_hits: 0,
+      auth_401_hits: 120,
+      invalid_key_hits: 0,
+      usage_requests: 0,
+      ops_login_failures: 0,
+      ops_blocked: false,
+      risk_level: 'high',
+      reasons: ['登录连续失败 120 次'],
+      plain_hint: '高频 401 爆破',
+      nginx_deny_snippet: 'deny 198.51.100.20;',
+      last_seen_at: '2026-12-01T17:30:00Z',
+    },
+  ],
+  fund_anomalies: [],
+  payment_anomalies: [],
+  bulk_registrations: [],
+  key_abuses: [],
+  admin_audits: [],
+  posture_checks: [
+    {
+      key: 'ops_auth',
+      title: '控制台密码保护',
+      status: 'pass',
+      summary: '已开启鉴权与限流',
+      beginner_tip: '请使用 16 位以上强密码',
+    },
+  ],
+  glossary: [
+    {
+      term: 'invalid_api_key',
+      category: '爆破',
+      plain_title: '无效密钥访问',
+      explanation: '入口拒绝了不存在的 sk- Key。',
+      action_tip: '核实 IP 是否在字典扫库',
+    },
+  ],
+}
+
+vi.mock('@/lib/queries', () => ({
+  useOHLaoSecurityOverview: () => ({
+    data: sampleOverview,
+    loading: false,
+    fetching: false,
+    error: null,
+    refetch: vi.fn(),
+    setData: vi.fn(),
+  }),
+}))
+
+describe('SecurityPage', () => {
+  it('renders security score, defense cards, plain explanation and glossary tabs', () => {
+    render(
+      <MemoryRouter>
+        <SecurityPage />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText('实时安全防护与威胁响应中心')).toBeInTheDocument()
+    expect(screen.getByText('68')).toBeInTheDocument()
+    expect(screen.getByText('Sub2API 账号密码爆破攻击 (198.51.100.20)')).toBeInTheDocument()
+    expect(screen.getByText('有外部脚本正在用字典尝试碰撞管理员与用户登录密码。')).toBeInTheDocument()
+
+    // 切到可疑攻击 IP 榜
+    fireEvent.mouseDown(screen.getByRole('tab', { name: /可疑攻击 IP 榜/ }))
+    fireEvent.click(screen.getByRole('tab', { name: /可疑攻击 IP 榜/ }))
+    expect(screen.getByText('deny 198.51.100.20;')).toBeInTheDocument()
+
+    // 切到新手体检与 Sub2API 白话百科
+    fireEvent.mouseDown(screen.getByRole('tab', { name: /新手体检与 Sub2API 白话百科/ }))
+    fireEvent.click(screen.getByRole('tab', { name: /新手体检与 Sub2API 白话百科/ }))
+    expect(screen.getByText('invalid_api_key')).toBeInTheDocument()
+    expect(screen.getByText('无效密钥访问')).toBeInTheDocument()
+  })
+})

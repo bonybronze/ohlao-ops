@@ -17,6 +17,7 @@ import {
   useOHLaoGroupStatuses,
   useOHLaoRateGuardStatus,
   useOHLaoSchedulerAccounts,
+  useOHLaoSecurityOverview,
   useOwnedSiteNewAPIInstanceSnapshot,
   useOwnedSites,
   useSystemCapabilities,
@@ -32,6 +33,7 @@ import type {
   OHLaoSchedulerGroup,
   OwnedSite,
   OwnedSiteNewAPIInstanceSnapshot,
+  SecurityOverviewResponse,
 } from "@/lib/api-types"
 
 export default function Page() {
@@ -58,6 +60,7 @@ function MainInstanceHome() {
   const scheduler = useOHLaoSchedulerAccounts("", 200, sub2Connected)
   const groupStatuses = useOHLaoGroupStatuses("1h", sub2Connected)
   const rateGuard = useOHLaoRateGuardStatus()
+  const securityOverview = useOHLaoSecurityOverview("1h", true)
   const channelList = channels.data ?? []
 
   return (
@@ -72,6 +75,7 @@ function MainInstanceHome() {
         groupStatuses={groupStatuses.data ?? []}
         rateGuard={rateGuard.data ?? null}
         captchas={captchas.data ?? []}
+        securityOverview={securityOverview.data ?? null}
         loading={channels.loading && channelList.length === 0}
       />
       {capabilities.data && !capabilities.data.sub2api_connected ? (
@@ -112,6 +116,7 @@ export function WorkbenchAlertsCenter({
   groupStatuses,
   rateGuard,
   captchas,
+  securityOverview,
   loading,
 }: {
   sub2Connected: boolean
@@ -121,6 +126,7 @@ export function WorkbenchAlertsCenter({
   groupStatuses: OHLaoGroupStatusItem[]
   rateGuard: OHLaoRateGuardStatus | null
   captchas: CaptchaConfig[]
+  securityOverview?: SecurityOverviewResponse | null
   loading: boolean
 }) {
   const alerts = useMemo<WorkbenchAlertItem[]>(() => {
@@ -286,8 +292,22 @@ export function WorkbenchAlertsCenter({
       })
     }
 
+    if (securityOverview && securityOverview.active_alert_count > 0) {
+      const secHigh = securityOverview.critical_count + securityOverview.high_count
+      items.push({
+        id: "security-center-risks",
+        severity: secHigh > 0 ? "critical" : "warning",
+        category: "安全威胁",
+        title: `安全防护中心监测到 ${securityOverview.active_alert_count} 项未处理威胁`,
+        detail: `当前安全分 ${securityOverview.score} · 严重 ${securityOverview.critical_count} · 高危 ${securityOverview.high_count}`,
+        count: securityOverview.active_alert_count,
+        to: "/security",
+        cta: "进入安全防护",
+      })
+    }
+
     return items.sort((a, b) => (a.severity === b.severity ? b.count - a.count : a.severity === "critical" ? -1 : 1))
-  }, [sub2Connected, channels, schedulerAccounts, schedulerGroups, groupStatuses, rateGuard, captchas])
+  }, [sub2Connected, channels, schedulerAccounts, schedulerGroups, groupStatuses, rateGuard, captchas, securityOverview])
 
   const [expanded, setExpanded] = useState(false)
   const criticalCount = alerts.filter((a) => a.severity === "critical").length

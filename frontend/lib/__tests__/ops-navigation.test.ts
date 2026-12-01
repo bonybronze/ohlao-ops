@@ -18,6 +18,7 @@ describe('ops-navigation', () => {
       '/',
       '/runtime',
       '/scheduler',
+      '/security',
       '/rates',
       '/channels',
       '/analysis',
@@ -43,6 +44,7 @@ describe('ops-navigation', () => {
     expect(workspaceTitle('/')).toBe('工作台')
     expect(workspaceNavigation.find((item) => item.path === '/')?.label).toBe('工作台')
     expect(workspaceTitle('/scheduler')).toBe('动态调度')
+    expect(workspaceTitle('/security')).toBe('安全防护')
     expect(workspaceTitle('/runtime/alerts')).toBe('实时监控 · 异常与热态')
     expect(workspaceTitle('/status')).toBe('状态监控')
     expect(workspaceTitle('/pools')).toBe('号池管理')

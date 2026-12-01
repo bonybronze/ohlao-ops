@@ -221,9 +221,18 @@ func updateOwnedSiteAccountLedgerCost(c *gin.Context, d *Deps) {
 	c.JSON(http.StatusOK, gin.H{"data": row})
 }
 
+func isGenericOpenSourcePoolKind(kind string) bool {
+	switch kind {
+	case "sub2api", "newapi", "oneapi", "veloera", "claude_relay", "litellm", "gptload", "openai_pool":
+		return true
+	default:
+		return false
+	}
+}
+
 func collectOwnedPool(ctx context.Context, d *Deps, site *storage.OwnedSite) (*ownedPoolSnapshot, error) {
 	kind := normalizeOwnedSiteKind(site.SiteKind, site.Name, site.URL)
-	if kind != "codex2api" && kind != "cpa" {
+	if kind != "codex2api" && kind != "cpa" && !isGenericOpenSourcePoolKind(kind) {
 		return nil, fmt.Errorf("site kind %q has no account collector", kind)
 	}
 	if !site.CollectorEnabled {
@@ -232,6 +241,9 @@ func collectOwnedPool(ctx context.Context, d *Deps, site *storage.OwnedSite) (*o
 	baseURL := strings.TrimSpace(site.CollectorURL)
 	if baseURL == "" {
 		baseURL = defaultCollectorURL(site)
+	}
+	if baseURL == "" && kind != "codex2api" && kind != "cpa" {
+		baseURL = strings.TrimRight(strings.TrimSpace(site.URL), "/")
 	}
 	if baseURL == "" {
 		return nil, fmt.Errorf("collector url is empty")
@@ -256,13 +268,84 @@ func collectOwnedPool(ctx context.Context, d *Deps, site *storage.OwnedSite) (*o
 	case "cpa":
 		return collectCPAPool(ctx, site, baseURL, secret)
 	default:
-		return nil, fmt.Errorf("unsupported collector kind: %s", kind)
+		return collectGenericOpenSourcePool(ctx, site, kind, baseURL, secret)
 	}
+}
+
+func collectGenericOpenSourcePool(ctx context.Context, site *storage.OwnedSite, kind, baseURL, secret string) (*ownedPoolSnapshot, error) {
+	statusCode, latencyMS, probeErr := probeOwnedSite(ctx, site.URL)
+	expected := site.ExpectedStatus
+	if expected == 0 {
+		expected = 200
+	}
+	probeOK := probeErr == nil && statusCode != nil && *statusCode == expected
+
+	snap := &ownedPoolSnapshot{
+		GeneratedAt: time.Now(),
+		Source:      ohlaoSourceState{Connected: probeOK},
+		SiteID:      site.ID,
+		SiteName:    site.Name,
+		Kind:        kind,
+		Accounts:    []ownedPoolAccount{},
+		Metrics:     map[string]any{},
+	}
+	if statusCode != nil {
+		snap.Metrics["http_status"] = *statusCode
+	}
+	if latencyMS != nil {
+		snap.Metrics["latency_ms"] = *latencyMS
+	}
+	if probeErr != nil {
+		snap.Source.Error = probeErr.Error()
+	} else if !probeOK && statusCode != nil {
+		snap.Source.Error = fmt.Sprintf("HTTP %d (expected %d)", *statusCode, expected)
+	}
+
+	// 若用户填了采集器地址与秘钥，顺带尝试兼容 JSON 接口抓取账号数组
+	if strings.TrimSpace(site.CollectorURL) != "" {
+		var raw any
+		if err := getCollectorJSON(ctx, strings.TrimRight(baseURL, "/"), secret, &raw); err == nil {
+			rows := extractObjectList(raw)
+			for _, row := range rows {
+				acc := normalizeOwnedPoolAccountLedgerItem(row)
+				if acc.ID == "" {
+					continue
+				}
+				avail := !acc.Disabled && !acc.Deleted
+				snap.Accounts = append(snap.Accounts, ownedPoolAccount{
+					ID:              acc.ID,
+					Name:            acc.Name,
+					Email:           firstString(row, "email"),
+					Status:          firstString(row, "status", "account_status"),
+					Available:       avail,
+					TotalRequests:   acc.TotalRequests,
+					SuccessRequests: acc.SuccessRequests,
+					ErrorRequests:   acc.FailureRequests,
+					LastUsedAt:      acc.LastUsedAt,
+				})
+				snap.Summary.Total++
+				if avail {
+					snap.Summary.Active++
+					snap.Summary.Available++
+				} else {
+					snap.Summary.Unavailable++
+				}
+				snap.Summary.TotalRequests += acc.TotalRequests
+				snap.Summary.SuccessRequests += acc.SuccessRequests
+				snap.Summary.ErrorRequests += acc.FailureRequests
+			}
+			if len(snap.Accounts) > 0 {
+				snap.Source.Connected = true
+				snap.Source.Error = ""
+			}
+		}
+	}
+	return snap, nil
 }
 
 func collectOwnedPoolAccountLedger(ctx context.Context, d *Deps, site *storage.OwnedSite, billingRange ohlaoBillingRange) (*ownedPoolAccountLedger, error) {
 	kind := normalizeOwnedSiteKind(site.SiteKind, site.Name, site.URL)
-	if kind != "cpa" && kind != "codex2api" {
+	if kind != "cpa" && kind != "codex2api" && !isGenericOpenSourcePoolKind(kind) {
 		return nil, fmt.Errorf("site kind %q has no account ledger collector", kind)
 	}
 	if !site.CollectorEnabled {
@@ -271,6 +354,9 @@ func collectOwnedPoolAccountLedger(ctx context.Context, d *Deps, site *storage.O
 	baseURL := strings.TrimSpace(site.CollectorURL)
 	if baseURL == "" {
 		baseURL = defaultCollectorURL(site)
+	}
+	if baseURL == "" && isGenericOpenSourcePoolKind(kind) {
+		baseURL = strings.TrimRight(strings.TrimSpace(site.URL), "/")
 	}
 	secret := ""
 	if site.CollectorSecretCipher != "" {
@@ -300,6 +386,46 @@ func collectOwnedPoolAccountLedger(ctx context.Context, d *Deps, site *storage.O
 	}
 	if kind == "cpa" {
 		return collectCPAAccountLedger(ctx, site, baseURL, secret, costs, billingRange, gatewayBilling, gatewayBillingErr)
+	}
+	if isGenericOpenSourcePoolKind(kind) {
+		if strings.TrimSpace(site.CollectorURL) != "" {
+			var raw any
+			if err := getCollectorJSON(ctx, strings.TrimRight(baseURL, "/"), secret, &raw); err == nil {
+				accountMaps := extractObjectList(raw)
+				if len(accountMaps) > 0 {
+					items := make([]ownedPoolAccountLedgerItem, 0, len(accountMaps))
+					for _, item := range accountMaps {
+						ledgerItem := normalizeOwnedPoolAccountLedgerItem(item)
+						if ledgerItem.ID != "" {
+							items = append(items, ledgerItem)
+						}
+					}
+					applyAccountLedgerCosts(items, costs)
+					sortAccountLedgerItems(items)
+					ledger := &ownedPoolAccountLedger{
+						GeneratedAt: time.Now(),
+						Source:      ohlaoSourceState{Connected: true},
+						SiteID:      site.ID,
+						SiteName:    site.Name,
+						Kind:        kind,
+						Summary:     summarizeAccountLedger(items),
+						Items:       items,
+					}
+					applyGatewayBillingToAccountLedger(ledger, billingRange, gatewayBilling, gatewayBillingErr)
+					return ledger, nil
+				}
+			}
+		}
+		ledger := &ownedPoolAccountLedger{
+			GeneratedAt: time.Now(),
+			Source:      ohlaoSourceState{Connected: gatewayBilling.Source != "" || gatewayBillingErr == nil},
+			SiteID:      site.ID,
+			SiteName:    site.Name,
+			Kind:        kind,
+			Items:       []ownedPoolAccountLedgerItem{},
+		}
+		applyGatewayBillingToAccountLedger(ledger, billingRange, gatewayBilling, gatewayBillingErr)
+		return ledger, nil
 	}
 
 	var raw any

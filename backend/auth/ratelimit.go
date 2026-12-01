@@ -130,3 +130,47 @@ func (l *LoginRateLimiter) pruneLocked(now time.Time) {
 	}
 	l.lastPrunedAt = now
 }
+
+// LoginFailureStat captures active login failure pressure for a single source IP.
+type LoginFailureStat struct {
+	ClientIP     string    `json:"client_ip"`
+	FailureCount int       `json:"failure_count"`
+	Blocked      bool      `json:"blocked"`
+	LastFailedAt time.Time `json:"last_failed_at"`
+}
+
+// Snapshot returns active failure buckets within the sliding window (read-only).
+func (l *LoginRateLimiter) Snapshot() []LoginFailureStat {
+	if l == nil {
+		return nil
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	now := l.now()
+	l.pruneLocked(now)
+	cutoff := now.Add(-l.window)
+	out := make([]LoginFailureStat, 0, len(l.buckets))
+	for ip, b := range l.buckets {
+		count := 0
+		var last time.Time
+		for _, ts := range b.failures {
+			if ts.After(cutoff) {
+				count++
+				if ts.After(last) {
+					last = ts
+				}
+			}
+		}
+		if count == 0 {
+			continue
+		}
+		out = append(out, LoginFailureStat{
+			ClientIP:     ip,
+			FailureCount: count,
+			Blocked:      count >= l.maxFailures,
+			LastFailedAt: last,
+		})
+	}
+	return out
+}

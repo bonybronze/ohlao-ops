@@ -29,6 +29,7 @@ const ProxyPoolsPage = lazy(() => import('@/app/proxy-pools-page'))
 const RuntimePage = lazy(() => import('@/app/runtime-page'))
 const RuntimeAlertsPage = lazy(() => import('@/app/runtime-alerts-page'))
 const SchedulerPage = lazy(() => import('@/app/scheduler-page'))
+const SecurityPage = lazy(() => import('@/app/security-page'))
 const SettingsPage = lazy(() => import('@/app/settings-page'))
 const RechargeLedgerPage = lazy(() => import('@/app/recharge-ledger-page'))
 const RechargeEventsPage = lazy(() => import('@/app/recharge-events-page'))
@@ -76,6 +77,7 @@ createRoot(document.getElementById('root')!).render(
                           <Route path="runtime" element={lazyPage(RuntimePage)} />
                           <Route path="runtime/alerts" element={lazyPage(RuntimeAlertsPage)} />
                           <Route path="scheduler" element={lazyPage(SchedulerPage)} />
+                          <Route path="security" element={lazyPage(SecurityPage)} />
                           <Route path="rates" element={lazyPage(RatesPage)} />
                           <Route path="channels" element={lazyPage(ChannelsPage)} />
                           <Route path="operations" element={<OperationsRedirect />} />

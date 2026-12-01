@@ -707,6 +707,12 @@ func registerOHLao(g *gin.RouterGroup, d *Deps) {
 	g.POST("/ohlao/scheduler/accounts/:id/resume", func(c *gin.Context) {
 		ohlaoSetAccountSchedulable(c, true)
 	})
+	g.GET("/ohlao/security/overview", func(c *gin.Context) { ohlaoSecurityOverview(c, d) })
+	g.GET("/ohlao/security/events", func(c *gin.Context) { ohlaoSecurityEvents(c, d) })
+	g.POST("/ohlao/security/events/:id/ack", func(c *gin.Context) { ohlaoAckSecurityEvent(c, d) })
+	g.POST("/ohlao/security/scan", func(c *gin.Context) { ohlaoScanSecurity(c, d) })
+	g.GET("/ohlao/security/policy", func(c *gin.Context) { ohlaoGetSecurityPolicy(c, d) })
+	g.PUT("/ohlao/security/policy", func(c *gin.Context) { ohlaoSaveSecurityPolicy(c, d) })
 }
 
 

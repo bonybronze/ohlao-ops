@@ -17,7 +17,7 @@ import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import { InstanceDataNotice } from "@/components/monitor/instance-data-notice"
 import type { OHLaoSchedulerAccount, OHLaoSchedulerGroup, OHLaoSourceState, OwnedPoolAccountLedgerItem, OwnedSite } from "@/lib/api-types"
 
-import { accountPoolTypeLabel, buildAccountGroupStatuses, formatCompactNumber, formatMs, formatPercent, healthCardClass, ledgerToneClass, toneBadgeClass, type StatusTone } from "@/features/pools/shared"
+import { accountPoolTypeLabel, buildAccountGroupStatuses, formatCompactNumber, formatMs, formatPercent, healthCardClass, ledgerToneClass, OPEN_SOURCE_POOL_KINDS, toneBadgeClass, type StatusTone } from "@/features/pools/shared"
 import { GroupedStatusTable, OwnedMonitorManageRow, PoolMetric } from "@/features/pools/pool-cards"
 
 export function AccountPoolPanel({
@@ -62,7 +62,7 @@ export function AccountPoolPanel({
             {showGroupStatus ? "状态监控" : "号池管理"}
           </CardTitle>
           <p className="mt-1 text-xs text-muted-foreground">
-            {showGroupStatus ? "按刷新时间展示渠道、账号和号池状态。" : "管理 CPA / Codex2API 等自建号池总账与采集入口。"}
+            {showGroupStatus ? "按刷新时间展示渠道、账号和号池状态。" : "统一纳管 Sub2API / NewAPI / One-API / Veloera / Codex2API / CPA / CRS / LiteLLM 等开源号池总账与在线状态。"}
           </p>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
@@ -88,8 +88,8 @@ export function AccountPoolPanel({
           <details className="group rounded-lg border border-border bg-background">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-2.5 [&::-webkit-details-marker]:hidden">
               <div>
-                <p className="text-sm font-semibold text-foreground">自建号池总账</p>
-                <p className="mt-0.5 text-xs text-muted-foreground">CPA / Codex2API 请求、Token 和账号状态。</p>
+                <p className="text-sm font-semibold text-foreground">开源号池与网关联合总账</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">聚合展示各开源号池账号明细及与 Sub2API 网关匹配的使用流水。</p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 <Badge variant="outline" className="text-muted-foreground">{accountPoolSites.length} 个号池</Badge>
@@ -104,8 +104,8 @@ export function AccountPoolPanel({
           <div className="rounded-lg border border-border bg-background p-2.5">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <p className="text-sm font-semibold">号池入口</p>
-                <p className="mt-0.5 text-xs text-muted-foreground">维护 CPA / Codex2API 等号池采集入口。</p>
+                <p className="text-sm font-semibold">开源号池入口明细</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">维护 Sub2API、NewAPI、One-API、Codex2API、CPA、CRS、LiteLLM 等全部纳管入口。</p>
               </div>
               <Badge variant="outline" className="w-fit text-muted-foreground">{accountPoolSites.length} 个号池入口</Badge>
             </div>
@@ -143,12 +143,14 @@ export function AccountLedgerTab({
   sites: OwnedSite[]
   loading: boolean
 }) {
-  const ledgerSites = sites.filter((site) => ["cpa", "codex2api"].includes(String(site.site_kind || "").toLowerCase()))
+  const ledgerSites = sites.filter((site) =>
+    (OPEN_SOURCE_POOL_KINDS as readonly string[]).includes(String(site.site_kind || "").toLowerCase()),
+  )
 
   if (ledgerSites.length === 0) {
     return (
       <div className="rounded-lg border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground">
-        {loading ? "正在读取号池..." : "还没有可统计总账的 CPA / Codex2API 号池"}
+        {loading ? "正在读取号池..." : "还没有可统计总账的开源号池入口"}
       </div>
     )
   }
