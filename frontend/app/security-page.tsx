@@ -252,8 +252,8 @@ export default function SecurityPage() {
     <div className="space-y-3">
       {/* 顶部态势主卡与控制带 */}
       <Card className="ops-kpi-hero ops-card-motion border shadow-none">
-        <CardContent className="flex flex-col gap-4 p-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-start gap-4">
+        <CardContent className="flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex min-w-0 flex-1 items-start gap-4">
             <div className="flex size-16 shrink-0 flex-col items-center justify-center rounded-2xl border border-border/80 bg-background/70">
               <span className={cn("font-mono text-2xl font-bold leading-none tabular-nums", scoreColorClass(score))}>
                 {score}
@@ -307,30 +307,30 @@ export default function SecurityPage() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex rounded-md border border-border/70 bg-background/60 p-0.5">
+          <div className="flex shrink-0 flex-wrap items-center gap-2 lg:justify-end xl:flex-nowrap">
+            <div className="flex shrink-0 rounded-md border border-border/70 bg-background/60 p-0.5">
               {WINDOW_OPTIONS.map((opt) => (
                 <Button
                   key={opt.value}
                   type="button"
                   size="sm"
                   variant={windowKey === opt.value ? "default" : "ghost"}
-                  className="h-7 px-2.5 text-xs"
+                  className="h-7 shrink-0 whitespace-nowrap px-2.5 text-xs"
                   onClick={() => setWindowKey(opt.value)}
                 >
                   {opt.label}
                 </Button>
               ))}
             </div>
-            <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={openPolicyDialog} disabled={!data}>
+            <Button variant="outline" size="sm" className="h-8 shrink-0 whitespace-nowrap gap-1.5" onClick={openPolicyDialog} disabled={!data}>
               <SlidersHorizontal className="size-3.5" />
               防护阈值
             </Button>
-            <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={() => triggerScan(false)} disabled={scanning}>
+            <Button variant="outline" size="sm" className="h-8 shrink-0 whitespace-nowrap gap-1.5" onClick={() => triggerScan(false)} disabled={scanning}>
               <RefreshCw className={cn("size-3.5", scanning && "animate-spin")} />
               立即扫描
             </Button>
-            <Button size="sm" className="h-8 gap-1.5" onClick={() => triggerScan(true)} disabled={scanning}>
+            <Button size="sm" className="h-8 shrink-0 whitespace-nowrap gap-1.5" onClick={() => triggerScan(true)} disabled={scanning}>
               <Send className="size-3.5" />
               扫描并报警
             </Button>

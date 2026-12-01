@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net"
 	"net/http"
 	"os"
@@ -21,21 +22,70 @@ import (
 )
 
 func ohlaoRuntimeWindowFromQuery(raw string) ohlaoRuntimeWindow {
+	now := time.Now().UTC()
+	var w ohlaoRuntimeWindow
 	switch strings.ToLower(strings.TrimSpace(raw)) {
 	case "1", "1m", "minute":
-		return ohlaoRuntimeWindow{Key: "1m", Label: "1分钟", Minutes: 1}
-	case "30", "30m":
-		return ohlaoRuntimeWindow{Key: "30m", Label: "30分钟", Minutes: 30}
+		w = ohlaoRuntimeWindow{Key: "1m", Label: "1分钟", Minutes: 1}
 	case "15", "15m":
-		return ohlaoRuntimeWindow{Key: "15m", Label: "15分钟", Minutes: 15}
+		w = ohlaoRuntimeWindow{Key: "15m", Label: "15分钟", Minutes: 15}
+	case "30", "30m":
+		w = ohlaoRuntimeWindow{Key: "30m", Label: "30分钟", Minutes: 30}
 	case "1h", "60", "60m":
-		return ohlaoRuntimeWindow{Key: "1h", Label: "1小时", Minutes: 60}
+		w = ohlaoRuntimeWindow{Key: "1h", Label: "1小时", Minutes: 60}
 	case "6h", "360", "360m":
-		return ohlaoRuntimeWindow{Key: "6h", Label: "6小时", Minutes: 360}
-	case "24h", "1440", "1440m":
-		return ohlaoRuntimeWindow{Key: "24h", Label: "24小时", Minutes: 1440}
+		w = ohlaoRuntimeWindow{Key: "6h", Label: "6小时", Minutes: 360}
+	case "24h", "1d", "1440", "1440m":
+		w = ohlaoRuntimeWindow{Key: "24h", Label: "24小时", Minutes: 1440}
+	case "7d", "10080", "10080m":
+		w = ohlaoRuntimeWindow{Key: "7d", Label: "7天", Minutes: 10080}
 	default:
-		return ohlaoRuntimeWindow{Key: "5m", Label: "5分钟", Minutes: 5}
+		w = ohlaoRuntimeWindow{Key: "5m", Label: "5分钟", Minutes: 5}
+	}
+	w.End = now
+	w.Start = now.Add(-time.Duration(w.Minutes) * time.Minute)
+	return w
+}
+
+func ohlaoRuntimeWindowFromContext(c *gin.Context) ohlaoRuntimeWindow {
+	if c == nil {
+		return ohlaoRuntimeWindowFromQuery("")
+	}
+	raw := strings.ToLower(strings.TrimSpace(c.Query("window")))
+	if raw == "custom" {
+		return parseCustomRuntimeWindow(c.Query("start"), c.Query("end"), time.Now())
+	}
+	return ohlaoRuntimeWindowFromQuery(raw)
+}
+
+func parseCustomRuntimeWindow(startRaw, endRaw string, now time.Time) ohlaoRuntimeWindow {
+	loc := ohlaoBillingLocation()
+	startDate, startOK := parseOHLaoBillingDate(startRaw, loc)
+	endDate, endOK := parseOHLaoBillingDate(endRaw, loc)
+	if !startOK || !endOK || endDate.Before(startDate) {
+		return ohlaoRuntimeWindowFromQuery("7d")
+	}
+	if endDate.Sub(startDate) > 29*24*time.Hour {
+		startDate = endDate.AddDate(0, 0, -29)
+	}
+	endBound := endDate.AddDate(0, 0, 1)
+	if endBound.After(now) {
+		endBound = now
+	}
+	if !endBound.After(startDate) {
+		return ohlaoRuntimeWindowFromQuery("24h")
+	}
+	mins := int(math.Round(endBound.Sub(startDate).Minutes()))
+	if mins < 1 {
+		mins = 1
+	}
+	return ohlaoRuntimeWindow{
+		Key:      "custom",
+		Label:    fmt.Sprintf("%s ~ %s", startDate.Format("01-02"), endDate.Format("01-02")),
+		Minutes:  mins,
+		Start:    startDate.UTC(),
+		End:      endBound.UTC(),
+		IsCustom: true,
 	}
 }
 
@@ -297,11 +347,15 @@ func ignoredOHLaoBusinessAccountIDs(ctx context.Context, d *Deps) ([]int64, erro
 }
 
 func ohlaoRuntime(c *gin.Context) {
-	window := ohlaoRuntimeWindowFromQuery(c.Query("window"))
+	window := ohlaoRuntimeWindowFromContext(c)
 	rawIgnore, hasIgnore := c.GetQuery("ignore_errors")
 	ignoredClasses, ignoredMap, _ := parseIgnoredErrorClasses(rawIgnore, hasIgnore)
 
-	ctx, cancel := context.WithTimeout(c.Request.Context(), 8*time.Second)
+	timeout := 8 * time.Second
+	if window.Minutes > 360 || window.IsCustom {
+		timeout = 15 * time.Second
+	}
+	ctx, cancel := context.WithTimeout(c.Request.Context(), timeout)
 	defer cancel()
 
 	db, err := openSub2DB(ctx)
@@ -345,20 +399,20 @@ func ohlaoRuntime(c *gin.Context) {
 	if err := loadOHLaoAccountPool(ctx, db, &snapshot.AccountPool); err != nil {
 		snapshot.Source = ohlaoSourceState{Connected: false, Error: err.Error()}
 	}
-	if err := loadOHLaoTraffic(ctx, db, window.Minutes, ignoredMap, &snapshot.Traffic); err != nil && snapshot.Source.Error == "" {
+	if err := loadOHLaoTraffic(ctx, db, window, ignoredMap, &snapshot.Traffic); err != nil && snapshot.Source.Error == "" {
 		snapshot.Source = ohlaoSourceState{Connected: false, Error: err.Error()}
 	}
 	snapshot.Traffic.IgnoredClasses = ignoredClasses
-	snapshot.Groups, _ = loadOHLaoGroupStats(ctx, db, window.Minutes, ignoredMap)
-	snapshot.Errors, _ = loadOHLaoLatestErrors(ctx, db, window.Minutes, 30)
-	snapshot.HotAccounts, _ = loadOHLaoHotAccounts(ctx, db, window.Minutes, ignoredMap)
-	snapshot.Ops, _ = loadOHLaoOpsStats(ctx, db, window.Minutes)
+	snapshot.Groups, _ = loadOHLaoGroupStats(ctx, db, window, ignoredMap)
+	snapshot.Errors, _ = loadOHLaoLatestErrors(ctx, db, window, 30)
+	snapshot.HotAccounts, _ = loadOHLaoHotAccounts(ctx, db, window, ignoredMap)
+	snapshot.Ops, _ = loadOHLaoOpsStats(ctx, db, window)
 	snapshot.Server, _ = loadOHLaoServerStatus(ctx, db)
 	snapshot.Heartbeats, _ = loadOHLaoHeartbeats(ctx, db)
-	if timeline, tlErr := loadOHLaoRuntimeTimeline(ctx, db, window.Minutes, ignoredMap); tlErr == nil {
+	if timeline, tlErr := loadOHLaoRuntimeTimeline(ctx, db, window, ignoredMap); tlErr == nil {
 		snapshot.Timeline = timeline
 	}
-	if fps, fpErr := loadOHLaoErrorFingerprints(ctx, db, window.Minutes, ignoredMap, 8); fpErr == nil {
+	if fps, fpErr := loadOHLaoErrorFingerprints(ctx, db, window, ignoredMap, 8); fpErr == nil {
 		snapshot.ErrorFingerprints = fps
 	}
 
@@ -412,19 +466,19 @@ func loadOHLaoAccountPool(ctx context.Context, db *sql.DB, out *ohlaoAccountPool
 	return rows.Err()
 }
 
-func loadOHLaoTraffic(ctx context.Context, db *sql.DB, windowMinutes int, ignored map[string]bool, out *ohlaoTrafficStats) error {
+func loadOHLaoTraffic(ctx context.Context, db *sql.DB, window ohlaoRuntimeWindow, ignored map[string]bool, out *ohlaoTrafficStats) error {
 	var p50, p90 sql.NullInt64
 	effectiveWhere := opsErrorEffectiveWhereSQL("", ignored)
 	query := fmt.Sprintf(`
 		select
-			(select count(*) from usage_logs where created_at > now() - ($1::int * interval '1 minute')) as requests,
-			(select count(*) from ops_error_logs where created_at > now() - ($1::int * interval '1 minute') and (%s)) as errors,
-			(select count(*) from ops_error_logs where created_at > now() - ($1::int * interval '1 minute')) as raw_errors,
-			(select count(*) from usage_logs where created_at > now() - ($1::int * interval '1 minute') and stream = true) as stream,
-			(select count(*) from usage_logs where created_at > now() - ($1::int * interval '1 minute') and coalesce(stream, false) = false) as non_stream,
-			(select count(*) from usage_logs where created_at > now() - ($1::int * interval '1 minute') and coalesce(image_count, 0) > 0) as image_requests,
-			(select coalesce(sum(cache_read_tokens), 0) from usage_logs where created_at > now() - ($1::int * interval '1 minute')) as cache_read_tokens,
-			(select coalesce(sum(cache_creation_tokens + cache_creation_5m_tokens + cache_creation_1h_tokens), 0) from usage_logs where created_at > now() - ($1::int * interval '1 minute')) as cache_create_tokens,
+			(select count(*) from usage_logs where created_at >= $1::timestamptz and created_at < $2::timestamptz) as requests,
+			(select count(*) from ops_error_logs where created_at >= $1::timestamptz and created_at < $2::timestamptz and (%s)) as errors,
+			(select count(*) from ops_error_logs where created_at >= $1::timestamptz and created_at < $2::timestamptz) as raw_errors,
+			(select count(*) from usage_logs where created_at >= $1::timestamptz and created_at < $2::timestamptz and stream = true) as stream,
+			(select count(*) from usage_logs where created_at >= $1::timestamptz and created_at < $2::timestamptz and coalesce(stream, false) = false) as non_stream,
+			(select count(*) from usage_logs where created_at >= $1::timestamptz and created_at < $2::timestamptz and coalesce(image_count, 0) > 0) as image_requests,
+			(select coalesce(sum(cache_read_tokens), 0) from usage_logs where created_at >= $1::timestamptz and created_at < $2::timestamptz) as cache_read_tokens,
+			(select coalesce(sum(cache_creation_tokens + cache_creation_5m_tokens + cache_creation_1h_tokens), 0) from usage_logs where created_at >= $1::timestamptz and created_at < $2::timestamptz) as cache_create_tokens,
 			(select count(*) from usage_logs where created_at > now() - interval '5 minutes') as requests_5m,
 			(select count(*) from usage_logs where created_at > now() - interval '1 hour') as requests_1h,
 			(select count(*) from ops_error_logs where created_at > now() - interval '5 minutes' and (%s)) as errors_5m,
@@ -434,10 +488,10 @@ func loadOHLaoTraffic(ctx context.Context, db *sql.DB, windowMinutes int, ignore
 			(select count(*) from usage_logs where created_at > now() - interval '1 hour' and coalesce(image_count, 0) > 0) as image_requests_1h,
 			(select coalesce(sum(cache_read_tokens), 0) from usage_logs where created_at > now() - interval '1 hour') as cache_read_tokens_1h,
 			(select coalesce(sum(cache_creation_tokens + cache_creation_5m_tokens + cache_creation_1h_tokens), 0) from usage_logs where created_at > now() - interval '1 hour') as cache_create_tokens_1h,
-			(select percentile_disc(0.5) within group (order by first_token_ms) from usage_logs where created_at > now() - ($1::int * interval '1 minute') and first_token_ms is not null) as p50_ttft,
-			(select percentile_disc(0.9) within group (order by first_token_ms) from usage_logs where created_at > now() - ($1::int * interval '1 minute') and first_token_ms is not null) as p90_ttft
+			(select percentile_disc(0.5) within group (order by first_token_ms) from usage_logs where created_at >= $1::timestamptz and created_at < $2::timestamptz and first_token_ms is not null) as p50_ttft,
+			(select percentile_disc(0.9) within group (order by first_token_ms) from usage_logs where created_at >= $1::timestamptz and created_at < $2::timestamptz and first_token_ms is not null) as p90_ttft
 	`, effectiveWhere, effectiveWhere, effectiveWhere)
-	row := db.QueryRowContext(ctx, query, windowMinutes)
+	row := db.QueryRowContext(ctx, query, window.Start, window.End)
 	if err := row.Scan(
 		&out.Requests,
 		&out.Errors,
@@ -471,7 +525,7 @@ func loadOHLaoTraffic(ctx context.Context, db *sql.DB, windowMinutes int, ignore
 	return nil
 }
 
-func loadOHLaoGroupStats(ctx context.Context, db *sql.DB, windowMinutes int, ignored map[string]bool) ([]ohlaoGroupStat, error) {
+func loadOHLaoGroupStats(ctx context.Context, db *sql.DB, window ohlaoRuntimeWindow, ignored map[string]bool) ([]ohlaoGroupStat, error) {
 	effectiveWhere := opsErrorEffectiveWhereSQL("", ignored)
 	query := fmt.Sprintf(`
 		with u as (
@@ -485,13 +539,13 @@ func loadOHLaoGroupStats(ctx context.Context, db *sql.DB, windowMinutes int, ign
 				percentile_disc(0.5) within group (order by first_token_ms) filter (where first_token_ms is not null) p50_ttft,
 				percentile_disc(0.9) within group (order by first_token_ms) filter (where first_token_ms is not null) p90_ttft
 			from usage_logs
-			where created_at > now() - ($1::int * interval '1 minute')
+			where created_at >= $1::timestamptz and created_at < $2::timestamptz
 			group by group_id
 		),
 		e as (
 			select group_id, count(*) errors
 			from ops_error_logs
-			where created_at > now() - ($1::int * interval '1 minute')
+			where created_at >= $1::timestamptz and created_at < $2::timestamptz
 			  and (%s)
 			group by group_id
 		)
@@ -513,7 +567,7 @@ func loadOHLaoGroupStats(ctx context.Context, db *sql.DB, windowMinutes int, ign
 		where g.deleted_at is null and g.status = 'active'
 		order by coalesce(u.requests, 0) desc, g.sort_order asc, g.id asc
 	`, effectiveWhere)
-	rows, err := db.QueryContext(ctx, query, windowMinutes)
+	rows, err := db.QueryContext(ctx, query, window.Start, window.End)
 	if err != nil {
 		return nil, err
 	}
@@ -549,7 +603,7 @@ func loadOHLaoGroupStats(ctx context.Context, db *sql.DB, windowMinutes int, ign
 	return items, rows.Err()
 }
 
-func loadOHLaoLatestErrors(ctx context.Context, db *sql.DB, windowMinutes int, limit int) ([]ohlaoErrorLog, error) {
+func loadOHLaoLatestErrors(ctx context.Context, db *sql.DB, window ohlaoRuntimeWindow, limit int) ([]ohlaoErrorLog, error) {
 	rows, err := db.QueryContext(ctx, `
 		select
 			e.id,
@@ -568,10 +622,10 @@ func loadOHLaoLatestErrors(ctx context.Context, db *sql.DB, windowMinutes int, l
 		from ops_error_logs e
 		left join accounts a on a.id = e.account_id
 		left join groups g on g.id = e.group_id
-		where e.created_at > now() - ($1::int * interval '1 minute')
+		where e.created_at >= $1::timestamptz and e.created_at < $2::timestamptz
 		order by e.created_at desc
-		limit $2
-	`, windowMinutes, limit)
+		limit $3
+	`, window.Start, window.End, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -606,7 +660,7 @@ func loadOHLaoLatestErrors(ctx context.Context, db *sql.DB, windowMinutes int, l
 	return items, rows.Err()
 }
 
-func loadOHLaoHotAccounts(ctx context.Context, db *sql.DB, windowMinutes int, ignored map[string]bool) ([]ohlaoHotAccount, error) {
+func loadOHLaoHotAccounts(ctx context.Context, db *sql.DB, window ohlaoRuntimeWindow, ignored map[string]bool) ([]ohlaoHotAccount, error) {
 	effectiveWhere := opsErrorEffectiveWhereSQL("", ignored)
 	query := fmt.Sprintf(`
 		with u as (
@@ -615,13 +669,13 @@ func loadOHLaoHotAccounts(ctx context.Context, db *sql.DB, windowMinutes int, ig
 				count(*) requests,
 				percentile_disc(0.5) within group (order by first_token_ms) filter (where first_token_ms is not null) p50_ttft
 			from usage_logs
-			where created_at > now() - ($1::int * interval '1 minute') and account_id is not null
+			where created_at >= $1::timestamptz and created_at < $2::timestamptz and account_id is not null
 			group by account_id
 		),
 		e as (
 			select account_id, count(*) errors
 			from ops_error_logs
-			where created_at > now() - ($1::int * interval '1 minute')
+			where created_at >= $1::timestamptz and created_at < $2::timestamptz
 			  and account_id is not null
 			  and (%s)
 			group by account_id
@@ -632,7 +686,7 @@ func loadOHLaoHotAccounts(ctx context.Context, db *sql.DB, windowMinutes int, ig
 				left(coalesce(error_message, upstream_error_message, upstream_error_detail, error_body, ''), 200) latest_error,
 				created_at latest_error_at
 			from ops_error_logs
-			where created_at > now() - ($1::int * interval '1 minute')
+			where created_at >= $1::timestamptz and created_at < $2::timestamptz
 			  and account_id is not null
 			  and (%s)
 			order by account_id, created_at desc
@@ -673,7 +727,7 @@ func loadOHLaoHotAccounts(ctx context.Context, db *sql.DB, windowMinutes int, ig
 		order by coalesce(e.errors, 0) desc, coalesce(u.requests, 0) desc
 		limit 24
 	`, effectiveWhere, effectiveWhere)
-	rows, err := db.QueryContext(ctx, query, windowMinutes)
+	rows, err := db.QueryContext(ctx, query, window.Start, window.End)
 	if err != nil {
 		return nil, err
 	}
@@ -711,11 +765,16 @@ func loadOHLaoHotAccounts(ctx context.Context, db *sql.DB, windowMinutes int, ig
 	return items, rows.Err()
 }
 
-func loadOHLaoOpsStats(ctx context.Context, db *sql.DB, windowMinutes int) (ohlaoOpsStats, error) {
+func loadOHLaoOpsStats(ctx context.Context, db *sql.DB, window ohlaoRuntimeWindow) (ohlaoOpsStats, error) {
 	var out ohlaoOpsStats
 	var windowStart, windowEnd sql.NullTime
 	var avgQPS, maxQPS, avgTPS, maxTPS sql.NullFloat64
 	var durationP50, durationP90, ttftP50, ttftP90 sql.NullInt64
+
+	start := window.Start
+	if window.End.Sub(start) < 2*time.Minute {
+		start = window.End.Add(-2 * time.Minute)
+	}
 
 	row := db.QueryRowContext(ctx, `
 		select
@@ -742,8 +801,9 @@ func loadOHLaoOpsStats(ctx context.Context, db *sql.DB, windowMinutes int) (ohla
 		where window_minutes = 1
 		  and platform is null
 		  and group_id is null
-		  and created_at > now() - (greatest($1::int, 2) * interval '1 minute')
-	`, windowMinutes)
+		  and created_at >= $1::timestamptz
+		  and created_at < $2::timestamptz
+	`, start, window.End)
 
 	if err := row.Scan(
 		&out.Samples,
@@ -1487,30 +1547,73 @@ func groupBucketStatus(requests, errs int64) string {
 	return "operational"
 }
 
-func runtimeTimelineSpec(windowMinutes int) (bucketDur time.Duration, bucketCount int, timeFmt string) {
+func runtimeTimelineSpec(window ohlaoRuntimeWindow) (bucketDur time.Duration, bucketCount int, timeFmt string) {
+	span := window.End.Sub(window.Start)
 	switch {
-	case windowMinutes <= 1:
+	case span <= time.Minute:
 		return 5 * time.Second, 12, "15:04:05"
-	case windowMinutes <= 5:
+	case span <= 5*time.Minute:
 		return 20 * time.Second, 15, "15:04:05"
-	case windowMinutes <= 15:
+	case span <= 15*time.Minute:
 		return 1 * time.Minute, 15, "15:04"
-	case windowMinutes <= 30:
+	case span <= 30*time.Minute:
 		return 2 * time.Minute, 15, "15:04"
-	case windowMinutes <= 60:
+	case span <= 60*time.Minute:
 		return 3 * time.Minute, 20, "15:04"
-	default:
+	case span <= 6*time.Hour:
 		return 15 * time.Minute, 24, "15:04"
+	case span <= 24*time.Hour:
+		return 1 * time.Hour, 24, "15:04"
+	case span <= 7*24*time.Hour:
+		return 6 * time.Hour, 28, "01-02 15h"
+	default:
+		days := int(math.Ceil(span.Hours() / 24))
+		if days < 1 {
+			days = 1
+		}
+		if days > 31 {
+			days = 31
+		}
+		return 24 * time.Hour, days, "01-02"
 	}
 }
 
-func loadOHLaoRuntimeTimeline(ctx context.Context, db *sql.DB, windowMinutes int, ignored map[string]bool) ([]ohlaoRuntimeTimelinePoint, error) {
-	bucketDur, bucketCount, timeFmt := runtimeTimelineSpec(windowMinutes)
+func loadOHLaoRuntimeTimeline(ctx context.Context, db *sql.DB, window ohlaoRuntimeWindow, ignored map[string]bool) ([]ohlaoRuntimeTimelinePoint, error) {
+	bucketDur, bucketCount, timeFmt := runtimeTimelineSpec(window)
 	bucketSec := bucketDur.Seconds()
-	now := time.Now().UTC()
-	endAligned := now.Truncate(bucketDur).Add(bucketDur)
-	startAligned := endAligned.Add(-time.Duration(bucketCount) * bucketDur)
-	shanghai := time.FixedZone("Asia/Shanghai", 8*60*60)
+	shanghai := ohlaoBillingLocation()
+
+	var startAligned, endAligned time.Time
+	if window.IsCustom {
+		if bucketDur == 24*time.Hour {
+			startLocal := window.Start.In(shanghai)
+			startAligned = time.Date(startLocal.Year(), startLocal.Month(), startLocal.Day(), 0, 0, 0, 0, shanghai).UTC()
+			endLocal := window.End.In(shanghai)
+			endAligned = time.Date(endLocal.Year(), endLocal.Month(), endLocal.Day(), 0, 0, 0, 0, shanghai).UTC()
+			if endAligned.Before(window.End) {
+				endAligned = endAligned.Add(24 * time.Hour)
+			}
+		} else {
+			startAligned = window.Start.Truncate(bucketDur)
+			endAligned = window.End.Truncate(bucketDur)
+			if endAligned.Before(window.End) {
+				endAligned = endAligned.Add(bucketDur)
+			}
+		}
+		bucketCount = int(math.Round(endAligned.Sub(startAligned).Seconds() / bucketSec))
+		if bucketCount < 1 {
+			bucketCount = 1
+		}
+		if bucketCount > 32 {
+			bucketCount = 32
+		}
+	} else {
+		endAligned = window.End.Truncate(bucketDur)
+		if endAligned.Before(window.End) {
+			endAligned = endAligned.Add(bucketDur)
+		}
+		startAligned = endAligned.Add(-time.Duration(bucketCount) * bucketDur)
+	}
 
 	points := make([]ohlaoRuntimeTimelinePoint, bucketCount)
 	for idx := 0; idx < bucketCount; idx++ {
@@ -1593,7 +1696,7 @@ func loadOHLaoRuntimeTimeline(ctx context.Context, db *sql.DB, windowMinutes int
 	return points, nil
 }
 
-func loadOHLaoErrorFingerprints(ctx context.Context, db *sql.DB, windowMinutes int, ignored map[string]bool, limit int) ([]ohlaoErrorFingerprint, error) {
+func loadOHLaoErrorFingerprints(ctx context.Context, db *sql.DB, window ohlaoRuntimeWindow, ignored map[string]bool, limit int) ([]ohlaoErrorFingerprint, error) {
 	if limit <= 0 {
 		limit = 8
 	}
@@ -1609,11 +1712,11 @@ func loadOHLaoErrorFingerprints(ctx context.Context, db *sql.DB, windowMinutes i
 			(array_agg(left(coalesce(error_message, upstream_error_message, upstream_error_detail, error_body, ''), 180) order by created_at desc))[1] as sample_msg,
 			max(created_at) as latest_at
 		from ops_error_logs
-		where created_at > now() - ($1::int * interval '1 minute')
+		where created_at >= $1::timestamptz and created_at < $2::timestamptz
 		group by 1, 2, 3, 4, 5
 		order by cnt desc, latest_at desc
-		limit $2
-	`, windowMinutes, limit)
+		limit $3
+	`, window.Start, window.End, limit)
 	if err != nil {
 		return nil, err
 	}

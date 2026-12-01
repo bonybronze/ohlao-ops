@@ -313,32 +313,6 @@ export function RechargeLedgerView({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-col gap-2 rounded-md border border-border/70 bg-muted/15 px-3 py-2.5 lg:flex-row lg:items-center lg:justify-between">
-        <div className="min-w-0">
-          <p className="text-sm font-medium">{view === "events" ? "期间充值明细" : "渠道资金核对"}</p>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            {view === "events"
-              ? "逐笔核对区间内发生的新增充值与累计修正，首次基线不混入变化流。"
-              : "看清这段时间充了多少、消耗多少，以及结束时还剩多少；每日边界自动采集。"}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {view === "events" && onOpenSummary ? (
-            <Button variant="outline" size="sm" className="h-7 gap-1 px-2.5 text-xs" onClick={onOpenSummary}>
-              <ArrowLeft className="size-3.5" />
-              返回充值汇总
-            </Button>
-          ) : null}
-          {view === "summary" && onOpenEvents ? (
-            <Button variant="outline" size="sm" className="h-7 gap-1 px-2.5 text-xs" onClick={onOpenEvents}>
-              查看期间充值明细（{changeItems.length} 条）
-              <ArrowUpRight className="size-3.5" />
-            </Button>
-          ) : null}
-          <Badge variant="outline" className="w-fit shrink-0 border-success/30 text-success">自动同步已启用</Badge>
-        </div>
-      </div>
-
       <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-1.5">
           {([
@@ -364,6 +338,19 @@ export function RechargeLedgerView({
               }}
             />
           ) : null}
+          {view === "events" && onOpenSummary ? (
+            <Button variant="outline" size="sm" className="h-8 gap-1 px-2.5 text-xs" onClick={onOpenSummary}>
+              <ArrowLeft className="size-3.5" />
+              返回充值汇总
+            </Button>
+          ) : null}
+          {view === "summary" && onOpenEvents ? (
+            <Button variant="outline" size="sm" className="h-8 gap-1 px-2.5 text-xs" onClick={onOpenEvents}>
+              查看期间充值明细（{changeItems.length} 条）
+              <ArrowUpRight className="size-3.5" />
+            </Button>
+          ) : null}
+          <Badge variant="outline" className="w-fit shrink-0 border-success/30 text-success">自动同步已启用</Badge>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <label className="flex items-center gap-1.5 rounded-[var(--ui-radius)] border border-border/70 bg-background px-2.5 py-1 text-xs text-muted-foreground">

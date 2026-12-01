@@ -144,9 +144,12 @@ type ohlaoErrorFingerprint struct {
 }
 
 type ohlaoRuntimeWindow struct {
-	Key     string `json:"key"`
-	Label   string `json:"label"`
-	Minutes int    `json:"minutes"`
+	Key      string    `json:"key"`
+	Label    string    `json:"label"`
+	Minutes  int       `json:"minutes"`
+	Start    time.Time `json:"-"`
+	End      time.Time `json:"-"`
+	IsCustom bool      `json:"-"`
 }
 
 type ohlaoGroupStat struct {

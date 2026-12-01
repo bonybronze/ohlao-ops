@@ -489,30 +489,39 @@ export const OPEN_SOURCE_POOL_KINDS = [
   "openai_pool",
 ] as const
 
+const DEDICATED_POOL_KINDS = new Set([
+  "codex2api",
+  "cpa",
+  "claude_relay",
+  "litellm",
+  "gptload",
+  "openai_pool",
+])
+
 export function isAccountPoolSite(site: OwnedSite) {
+  const role = String(site.site_role || "").toLowerCase()
+  if (role === "pool") return true
+  if (role === "site") return false
   const kind = String(site.site_kind || "").toLowerCase()
-  if ((OPEN_SOURCE_POOL_KINDS as readonly string[]).includes(kind)) return true
+  if (DEDICATED_POOL_KINDS.has(kind)) return true
   const text = `${site.name} ${site.url}`.toLowerCase()
+  if (text.includes("副站") || text.includes("主站") || text.includes("实例")) {
+    return false
+  }
   return (
+    text.includes("号池") ||
+    text.includes("pool") ||
     text.includes("codex2api") ||
     text.includes("codex2api-health") ||
     text.includes("cpa") ||
     text.includes("cli-proxy") ||
     text.includes("cliproxy") ||
-    text.includes("one-api") ||
-    text.includes("oneapi") ||
-    text.includes("one-hub") ||
-    text.includes("veloera") ||
     text.includes("claude-relay") ||
     text.includes("litellm") ||
     text.includes("gpt-load") ||
     text.includes("gptload") ||
     text.includes("chat2api") ||
-    text.includes("voapi") ||
-    text.includes("newapi") ||
-    text.includes("sub2api") ||
-    text.includes("号池") ||
-    text.includes("pool")
+    text.includes("voapi")
   )
 }
 

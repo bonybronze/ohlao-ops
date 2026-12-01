@@ -81,6 +81,7 @@ type OwnedSite struct {
 	Name                      string     `gorm:"size:128;not null;uniqueIndex" json:"name"`
 	URL                       string     `gorm:"size:512;not null" json:"url"`
 	SiteKind                  string     `gorm:"size:32;not null;default:'custom'" json:"site_kind"`
+	SiteRole                  string     `gorm:"size:16;not null;default:''" json:"site_role,omitempty"`
 	ExpectedStatus            int        `gorm:"not null;default:200" json:"expected_status"`
 	Enabled                   bool       `gorm:"default:true" json:"enabled"`
 	SortOrder                 int        `gorm:"not null;default:1" json:"sort_order"`

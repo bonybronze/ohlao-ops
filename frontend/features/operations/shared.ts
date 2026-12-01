@@ -218,11 +218,22 @@ export function inferSiteType(site: OwnedSite, channels: Channel[]): ManagedSite
   return "mixed"
 }
 
+import { isAccountPoolSite } from "@/features/pools/shared"
+
 export function isPlatformSite(site: OwnedSite) {
+  if (isAccountPoolSite(site)) return false
+  const role = String(site.site_role || "").toLowerCase()
+  if (role === "site") return true
+  const kind = String(site.site_kind || "").toLowerCase()
+  if (["sub2api", "newapi", "oneapi", "veloera"].includes(kind)) return true
   const text = `${site.name} ${site.url}`.toLowerCase()
   return (
     text.includes("newapi") ||
-    text.includes("sub2api")
+    text.includes("sub2api") ||
+    text.includes("oneapi") ||
+    text.includes("veloera") ||
+    text.includes("副站") ||
+    text.includes("主站")
   )
 }
 

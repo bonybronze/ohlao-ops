@@ -361,11 +361,22 @@ export function useAccountingSourceStatus() {
   return useApi<AccountingSourceStatus>("/settings/accounting-source", { staleTimeMs: 60_000 })
 }
 
-export function useOHLaoRuntimeSnapshot(window = "5m", watchRefresh = true, enabled = true, ignoreErrors?: string) {
-		const params = new URLSearchParams()
-		params.set("window", window)
-		if (ignoreErrors) params.set("ignore_errors", ignoreErrors)
-		return useApi<OHLaoRuntimeSnapshot>(enabled ? `/ohlao/runtime?${params.toString()}` : null, watchRefresh)
+export function useOHLaoRuntimeSnapshot(
+  window = "5m",
+  watchRefresh = true,
+  enabled = true,
+  ignoreErrors?: string,
+  customStart?: string,
+  customEnd?: string,
+) {
+  const params = new URLSearchParams()
+  params.set("window", window)
+  if (ignoreErrors) params.set("ignore_errors", ignoreErrors)
+  if (window === "custom" && customStart && customEnd) {
+    params.set("start", customStart)
+    params.set("end", customEnd)
+  }
+  return useApi<OHLaoRuntimeSnapshot>(enabled ? `/ohlao/runtime?${params.toString()}` : null, watchRefresh)
 }
 
 export function useOHLaoRuntimeHotState(window = "5m", watchRefresh = true, enabled = true) {

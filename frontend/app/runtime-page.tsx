@@ -26,6 +26,7 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { DateRangePickerPopover, shanghaiToday } from "@/components/ui/date-picker"
 import {
   Collapsible,
   CollapsibleContent,
@@ -85,6 +86,9 @@ const WINDOWS = [
   { key: "30m", label: "30分钟" },
   { key: "1h", label: "1小时" },
   { key: "6h", label: "6小时" },
+  { key: "24h", label: "24小时" },
+  { key: "7d", label: "7天" },
+  { key: "custom", label: "自定义" },
 ] as const
 
 const REFRESH_INTERVALS = [
@@ -106,13 +110,15 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
   const schedulerView = searchParams.get("view") === "scheduler"
   const sub2Connected = capabilities.data ? capabilities.data.sub2api_connected : true
   const [windowKey, setWindowKey] = useState<RuntimeWindowKey>("5m")
+  const [customStart, setCustomStart] = useState(() => shanghaiToday(-6))
+  const [customEnd, setCustomEnd] = useState(() => shanghaiToday(0))
   const [refreshIntervalKey, setRefreshIntervalKey] = useState<RefreshIntervalKey>("30")
   const [nowMs, setNowMs] = useState(() => Date.now())
   const [nextRefreshAt, setNextRefreshAt] = useState(() => Date.now() + 30_000)
   const { selected: ignoredErrors, queryValue: ignoreErrorsQuery, toggleClass, resetDefaults } = useIgnoredErrorClasses()
   const runtimeEnabled = isMainInstance && !schedulerView && sub2Connected
-  const snapshot = useOHLaoRuntimeSnapshot(windowKey, false, runtimeEnabled, ignoreErrorsQuery)
-  const hotState = useOHLaoRuntimeHotState(windowKey, false, runtimeEnabled)
+  const snapshot = useOHLaoRuntimeSnapshot(windowKey, false, runtimeEnabled, ignoreErrorsQuery, customStart, customEnd)
+  const hotState = useOHLaoRuntimeHotState(windowKey === "7d" || windowKey === "custom" ? "24h" : windowKey, false, runtimeEnabled)
   const refresh = useTriggerRefresh()
   const data = snapshot.data
   const pool = data?.account_pool
@@ -120,6 +126,7 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
   const ops = data?.ops
   const server = data?.server
   const windowLabel = data?.window?.label ?? WINDOWS.find((item) => item.key === windowKey)?.label ?? "5分钟"
+  const windowPrefixLabel = windowKey === "custom" ? windowLabel : `近 ${windowLabel}`
   const [errorDetail, setErrorDetail] = useState<OHLaoErrorLog | null>(null)
   const [groupMode, setGroupMode] = useState<GroupMode>("group")
   const [manualRefreshing, setManualRefreshing] = useState(false)
@@ -215,6 +222,18 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
         <StatusStrip server={server} />
         <div className="flex flex-wrap items-center gap-1.5 lg:justify-end">
           <WindowSelector value={windowKey} onChange={setWindowKey} />
+          {windowKey === "custom" ? (
+            <DateRangePickerPopover
+              ariaLabel="实时监控自定义日期范围"
+              start={customStart}
+              end={customEnd}
+              maxDate={shanghaiToday(0)}
+              onChange={(nextStart, nextEnd) => {
+                setCustomStart(nextStart)
+                setCustomEnd(nextEnd)
+              }}
+            />
+          ) : null}
           <RefreshControls
             intervalKey={refreshIntervalKey}
             onIntervalChange={(value) => setRefreshIntervalKey(value)}
@@ -238,13 +257,13 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
             <MetricCard
               icon={Activity}
-              label={`近 ${windowLabel} 请求`}
+              label={`${windowPrefixLabel} 请求`}
               value={compact(traffic?.requests)}
               hint={`流式 ${compact(traffic?.stream)} · 非流 ${compact(traffic?.non_stream)}`}
             />
             <MetricCard
               icon={AlertTriangle}
-              label={`近 ${windowLabel} 上游错误率`}
+              label={`${windowPrefixLabel} 上游错误率`}
               value={percent(traffic?.error_rate)}
               hint={`有效 ${compact(traffic?.errors)} · 已滤 ${compact(traffic?.ignored_errors)}`}
               tone={(traffic?.errors ?? 0) > 0 ? "danger" : "success"}
@@ -317,7 +336,7 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
               />
 
               <ErrorTable
-                title={`近 ${windowLabel} 最新错误`}
+                title={`${windowPrefixLabel} 最新错误`}
                 items={data?.errors ?? []}
                 onOpen={setErrorDetail}
                 collapsed={Boolean(collapsed.errors)}

@@ -94,6 +94,7 @@ export interface OwnedSite {
   name: string
   url: string
   site_kind: "sub2api" | "newapi" | "codex2api" | "cpa" | "custom" | string
+  site_role?: "site" | "pool" | ""
   expected_status: number
   enabled: boolean
   sort_order: number

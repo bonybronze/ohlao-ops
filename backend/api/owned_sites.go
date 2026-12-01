@@ -31,6 +31,7 @@ type ownedSiteInput struct {
 	Name             string `json:"name" binding:"required"`
 	URL              string `json:"url" binding:"required"`
 	SiteKind         string `json:"site_kind"`
+	SiteRole         string `json:"site_role"`
 	ExpectedStatus   int    `json:"expected_status"`
 	Enabled          bool   `json:"enabled"`
 	SortOrder        int    `json:"sort_order"`
@@ -44,6 +45,7 @@ type ownedSiteUpdateInput struct {
 	Name             *string `json:"name"`
 	URL              *string `json:"url"`
 	SiteKind         *string `json:"site_kind"`
+	SiteRole         *string `json:"site_role"`
 	ExpectedStatus   *int    `json:"expected_status"`
 	Enabled          *bool   `json:"enabled"`
 	SortOrder        *int    `json:"sort_order"`
@@ -101,6 +103,7 @@ func createOwnedSite(c *gin.Context, d *Deps) {
 		Name:                  strings.TrimSpace(in.Name),
 		URL:                   siteURL,
 		SiteKind:              normalizeOwnedSiteKind(in.SiteKind, in.Name, siteURL),
+		SiteRole:              normalizeOwnedSiteRole(in.SiteRole),
 		ExpectedStatus:        status,
 		Enabled:               in.Enabled,
 		SortOrder:             in.SortOrder,
@@ -148,6 +151,9 @@ func updateOwnedSite(c *gin.Context, d *Deps) {
 	}
 	if in.SiteKind != nil {
 		site.SiteKind = normalizeOwnedSiteKind(*in.SiteKind, site.Name, site.URL)
+	}
+	if in.SiteRole != nil {
+		site.SiteRole = normalizeOwnedSiteRole(*in.SiteRole)
 	}
 	if in.ExpectedStatus != nil {
 		site.ExpectedStatus = *in.ExpectedStatus
@@ -312,6 +318,17 @@ func normalizeOwnedSiteBillingURLs(raw string) string {
 		out = append(out, normalized)
 	}
 	return strings.Join(out, "\n")
+}
+
+func normalizeOwnedSiteRole(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "site":
+		return "site"
+	case "pool":
+		return "pool"
+	default:
+		return ""
+	}
 }
 
 func normalizeOwnedSiteKind(kind, name, rawURL string) string {

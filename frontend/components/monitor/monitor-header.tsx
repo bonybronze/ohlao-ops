@@ -40,6 +40,7 @@ import { useAppVersion, useChannels, useMainInstanceConfig, useOwnedSites, useSy
 import type { AppVersion, Channel, ChannelType, OwnedSite } from "@/lib/api-types"
 import { channelTypeLabel, relativeTime } from "@/lib/format"
 import { DENSITY_PRESETS, DESIGN_PRESETS, PALETTE_PRESETS, THEME_BUNDLES, useDesignPreferences } from "@/components/theme-provider"
+import { channelBelongsToSite, isPlatformSite } from "@/features/operations/shared"
 import { toast } from "sonner"
 
 const MAIN_INSTANCE_NAME_KEY = "ohlao_ops_main_instance_name_v1"
@@ -328,9 +329,9 @@ export function MonitorHeader() {
               <Palette className="size-3.5" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-72 p-1.5">
-            <DropdownMenuLabel className="text-[11px] font-medium text-muted-foreground">精选主题组合（一键切换）</DropdownMenuLabel>
-            <div className="grid grid-cols-1 gap-1 px-1 pb-1.5">
+          <DropdownMenuContent align="end" className="max-h-[min(78vh,460px)] w-[304px] overflow-y-auto p-2.5">
+            <DropdownMenuLabel className="px-1 pb-1 pt-0 text-[11px] font-medium text-muted-foreground">精选主题组合</DropdownMenuLabel>
+            <div className="grid grid-cols-3 gap-1.5 pb-2">
               {THEME_BUNDLES.map((bundle) => {
                 const active =
                   design === bundle.design &&
@@ -340,75 +341,128 @@ export function MonitorHeader() {
                   <button
                     key={bundle.id}
                     type="button"
+                    title={bundle.description}
                     onClick={() => {
                       setDesign(bundle.design)
                       setPalette(bundle.palette)
                       setTheme(bundle.mode)
                     }}
                     className={cn(
-                      "flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left transition-colors",
+                      "flex flex-col items-start gap-1 rounded-xl border px-2 py-1.5 text-left transition-colors",
                       active
-                        ? "border-primary/50 bg-primary/10 text-foreground"
+                        ? "border-primary/55 bg-primary/12 text-foreground"
                         : "border-border/60 bg-background/40 hover:border-border hover:bg-muted/60",
                     )}
                   >
-                    <div className="flex min-w-0 items-center gap-2">
+                    <div className="flex w-full items-center justify-between gap-1">
                       <span className="flex shrink-0 overflow-hidden rounded-full border border-border/80">
-                        <span className="h-3.5 w-2" style={{ backgroundColor: bundle.swatches[0] }} />
-                        <span className="h-3.5 w-2" style={{ backgroundColor: bundle.swatches[1] }} />
+                        <span className="h-3 w-1.5" style={{ backgroundColor: bundle.swatches[0] }} />
+                        <span className="h-3 w-1.5" style={{ backgroundColor: bundle.swatches[1] }} />
                       </span>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span className="truncate text-xs font-medium">{bundle.label}</span>
-                          <span className="rounded bg-primary/15 px-1 py-px text-[10px] font-medium text-primary">
-                            {bundle.badge}
-                          </span>
-                        </div>
-                        <p className="truncate text-[10px] text-muted-foreground">{bundle.description}</p>
-                      </div>
+                      {active ? <Check className="size-3 shrink-0 text-primary" /> : null}
                     </div>
-                    {active ? <Check className="size-3.5 shrink-0 text-primary" /> : null}
+                    <span className="w-full truncate text-[11px] font-medium leading-tight">
+                      {bundle.label.split("·")[0].trim()}
+                    </span>
                   </button>
                 )
               })}
             </div>
+
             <DropdownMenuSeparator />
-            <DropdownMenuLabel className="text-xs text-muted-foreground">明暗模式</DropdownMenuLabel>
-            <DropdownMenuItem className="cursor-pointer justify-between text-xs" onSelect={() => setTheme("light")}>
-              <span className="inline-flex items-center gap-2"><Sun className="size-3.5" />浅色</span>
-              {mounted && resolvedTheme !== "dark" ? <Check className="size-3.5" /> : null}
-            </DropdownMenuItem>
-            <DropdownMenuItem className="cursor-pointer justify-between text-xs" onSelect={() => setTheme("dark")}>
-              <span className="inline-flex items-center gap-2"><Moon className="size-3.5" />深色</span>
-              {mounted && resolvedTheme === "dark" ? <Check className="size-3.5" /> : null}
-            </DropdownMenuItem>
+            <div className="grid grid-cols-2 gap-2 py-1.5">
+              <div>
+                <p className="mb-1 px-0.5 text-[10px] font-medium text-muted-foreground">明暗模式</p>
+                <div className="grid grid-cols-2 gap-1 rounded-lg border border-border/60 bg-muted/35 p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setTheme("light")}
+                    className={cn(
+                      "inline-flex items-center justify-center gap-1 rounded-md py-1 text-[11px] font-medium transition-colors",
+                      mounted && resolvedTheme !== "dark" ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    <Sun className="size-3" />浅色
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTheme("dark")}
+                    className={cn(
+                      "inline-flex items-center justify-center gap-1 rounded-md py-1 text-[11px] font-medium transition-colors",
+                      mounted && resolvedTheme === "dark" ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    <Moon className="size-3" />深色
+                  </button>
+                </div>
+              </div>
+              <div>
+                <p className="mb-1 px-0.5 text-[10px] font-medium text-muted-foreground">信息密度</p>
+                <div className="grid grid-cols-2 gap-1 rounded-lg border border-border/60 bg-muted/35 p-0.5">
+                  {DENSITY_PRESETS.map((item) => (
+                    <button
+                      key={item.value}
+                      type="button"
+                      onClick={() => setDensity(item.value)}
+                      className={cn(
+                        "inline-flex items-center justify-center rounded-md py-1 text-[11px] font-medium transition-colors",
+                        density === item.value ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      {item.label.split("（")[0]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
             <DropdownMenuSeparator />
-            <DropdownMenuLabel className="text-xs text-muted-foreground">视觉语言（AI Design System）</DropdownMenuLabel>
-            {DESIGN_PRESETS.map((item) => (
-              <DropdownMenuItem key={item.value} className="cursor-pointer justify-between text-xs" onSelect={() => setDesign(item.value)}>
-                <span>{item.label}</span>
-                {design === item.value ? <Check className="size-3.5" /> : null}
-              </DropdownMenuItem>
-            ))}
+            <div className="py-1.5">
+              <p className="mb-1.5 px-0.5 text-[10px] font-medium text-muted-foreground">主题配色</p>
+              <div className="grid grid-cols-3 gap-1">
+                {PALETTE_PRESETS.map((item) => {
+                  const active = palette === item.value
+                  return (
+                    <button
+                      key={item.value}
+                      type="button"
+                      onClick={() => setPalette(item.value)}
+                      className={cn(
+                        "inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] transition-colors",
+                        active ? "border-primary/50 bg-primary/10 font-medium text-foreground" : "border-border/50 text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                      )}
+                    >
+                      <span className="size-2 shrink-0 rounded-full border border-border" style={{ backgroundColor: item.swatch }} />
+                      <span className="truncate">{item.label.replace("（默认）", "")}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
             <DropdownMenuSeparator />
-            <DropdownMenuLabel className="text-xs text-muted-foreground">主题配色</DropdownMenuLabel>
-            {PALETTE_PRESETS.map((item) => (
-              <DropdownMenuItem key={item.value} className="cursor-pointer justify-between text-xs" onSelect={() => setPalette(item.value)}>
-                <span className="inline-flex items-center gap-2">
-                  <span className="size-2.5 rounded-full border border-border" style={{ backgroundColor: item.swatch }} />
-                  {item.label}
-                </span>
-                {palette === item.value ? <Check className="size-3.5" /> : null}
-              </DropdownMenuItem>
-            ))}
-            <DropdownMenuSeparator />
-            <DropdownMenuLabel className="text-xs text-muted-foreground">信息密度</DropdownMenuLabel>
-            {DENSITY_PRESETS.map((item) => (
-              <DropdownMenuItem key={item.value} className="cursor-pointer justify-between text-xs" onSelect={() => setDensity(item.value)}>
-                <span>{item.label}</span>
-                {density === item.value ? <Check className="size-3.5" /> : null}
-              </DropdownMenuItem>
-            ))}
+            <div className="pt-1.5">
+              <p className="mb-1.5 px-0.5 text-[10px] font-medium text-muted-foreground">视觉语言</p>
+              <div className="grid grid-cols-2 gap-1">
+                {DESIGN_PRESETS.map((item) => {
+                  const active = design === item.value
+                  return (
+                    <button
+                      key={item.value}
+                      type="button"
+                      onClick={() => setDesign(item.value)}
+                      className={cn(
+                        "inline-flex items-center justify-between gap-1 rounded-lg border px-2 py-1 text-[11px] transition-colors",
+                        active ? "border-primary/50 bg-primary/10 font-medium text-foreground" : "border-border/50 text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                      )}
+                    >
+                      <span className="truncate">{item.label.replace("（默认）", "")}</span>
+                      {active ? <Check className="size-3 shrink-0 text-primary" /> : null}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
           </DropdownMenuContent>
         </DropdownMenu>
         {authDisabled ? null : (
@@ -561,14 +615,6 @@ function inferInstanceType(site: OwnedSite, channels: Channel[]): HeaderInstance
   return "mixed"
 }
 
-function isPlatformSite(site: OwnedSite) {
-  const text = `${site.name} ${site.url}`.toLowerCase()
-  return (
-    text.includes("newapi") ||
-    text.includes("sub2api")
-  )
-}
-
 function instanceTypeLabel(type: HeaderInstanceType) {
   if (type === "mixed") return "多类型"
   return channelTypeLabel(type)
@@ -585,32 +631,4 @@ function instanceDotClass(item: HeaderInstance) {
   if (item.enabled === false) return "bg-warning"
   if (item.lastError) return "bg-danger"
   return "bg-success"
-}
-
-function channelBelongsToSite(channel: Channel, site: OwnedSite) {
-  const channelURL = safeURL(channel.site_url)
-  const siteURL = safeURL(site.url)
-  if (!channelURL || !siteURL) return false
-  if (channelURL.host !== siteURL.host) return false
-  const channelPath = normalizedSitePath(channelURL.pathname)
-  const sitePath = normalizedSitePath(siteURL.pathname)
-  if (!sitePath) return false
-  return channelPath === sitePath || channelPath.startsWith(`${sitePath}/`) || sitePath.startsWith(`${channelPath}/`)
-}
-
-function safeURL(raw: string) {
-  try {
-    return new URL(raw)
-  } catch {
-    return null
-  }
-}
-
-function normalizedSitePath(pathname: string) {
-  let path = pathname.replace(/\/+$/, "")
-  for (const suffix of ["/api/status", "/api/health", "/healthz", "/health"]) {
-    if (path.endsWith(suffix)) path = path.slice(0, -suffix.length)
-  }
-  if (path === "/codex2api-health") return "/codex2api"
-  return path
 }

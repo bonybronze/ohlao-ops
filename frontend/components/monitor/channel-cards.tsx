@@ -830,21 +830,6 @@ export function ChannelCards() {
           <span className="text-xs text-muted-foreground">
             {channels ? `${totalChannels} 个渠道` : "渠道列表"}
           </span>
-          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <span>{"显示"}</span>
-            <Select value={String(pageSize)} onValueChange={changePageSize}>
-              <SelectTrigger aria-label="每页渠道数" size="sm" className="h-8 w-20 text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent align="end">
-                {channelPageSizeOptions.map((value) => (
-                  <SelectItem key={value} value={String(value)}>
-                    {value === "all" ? "全部" : `${value} 个`}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
           <Button
             variant="outline"
             size="sm"
@@ -1207,6 +1192,21 @@ export function ChannelCards() {
                 : `显示 ${rangeStart}-${rangeEnd} / ${totalChannels} 个渠道`}
             </div>
             <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <span>{"每页"}</span>
+                <Select value={String(pageSize)} onValueChange={changePageSize}>
+                  <SelectTrigger aria-label="每页渠道数" size="sm" className="h-8 w-20 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent align="end">
+                    {channelPageSizeOptions.map((value) => (
+                      <SelectItem key={value} value={String(value)}>
+                        {value === "all" ? "全部" : `${value} 个`}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
               <div className="flex flex-wrap items-center gap-1.5">
                 <Button
                   variant="outline"

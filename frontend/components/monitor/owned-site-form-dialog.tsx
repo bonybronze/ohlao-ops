@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { apiFetch } from "@/lib/api"
+import { isAccountPoolSite } from "@/features/pools/shared"
 import { useTriggerRefresh } from "@/lib/refresh-context"
 import type { OwnedSite } from "@/lib/api-types"
 
@@ -34,6 +35,7 @@ interface OwnedSiteFormDialogProps {
 
 interface FormState {
   site_kind: SiteKind
+  site_role: "site" | "pool"
   name: string
   url: string
   expected_status: string
@@ -170,6 +172,7 @@ const siteKindOptions: Record<SiteKind, {
 
 const emptyForm: FormState = {
   site_kind: "sub2api",
+  site_role: "site",
   name: "",
   url: "",
   expected_status: "200",
@@ -186,16 +189,17 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
   const [form, setForm] = useState<FormState>(emptyForm)
   const [saving, setSaving] = useState(false)
   const isEdit = Boolean(site)
-  const isPool = intent === "pool"
+  const isPool = form.site_role === "pool"
 
   useEffect(() => {
     if (!open) return
     if (!site) {
-      setForm(isPool ? { ...emptyForm, site_kind: "codex2api", name: "", collector_enabled: true } : emptyForm)
+      setForm(intent === "pool" ? { ...emptyForm, site_role: "pool", site_kind: "codex2api", name: "", collector_enabled: true } : emptyForm)
       return
     }
     setForm({
       site_kind: (site.site_kind as SiteKind) || inferSiteKind(site.name, site.url),
+      site_role: isAccountPoolSite(site) ? "pool" : "site",
       name: site.name,
       url: site.url,
       expected_status: String(site.expected_status || 200),
@@ -206,7 +210,7 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
       collector_secret: "",
       collector_enabled: Boolean(site.collector_enabled),
     })
-  }, [open, site, isPool])
+  }, [open, site, intent])
 
   const selectedKind = siteKindOptions[form.site_kind]
 
@@ -241,6 +245,7 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
         name,
         url,
         site_kind: form.site_kind,
+        site_role: form.site_role,
         expected_status: Number(form.expected_status) || 200,
         enabled: form.enabled,
         sort_order: Number(form.sort_order) || 1,
@@ -283,6 +288,26 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
         </DialogHeader>
 
         <div className="space-y-4 py-2">
+          <div className="grid gap-2">
+            <Label>纳管用途</Label>
+            <div className="grid grid-cols-2 gap-1.5 rounded-lg border border-border bg-muted/35 p-1">
+              <button
+                type="button"
+                onClick={() => setForm((next) => ({ ...next, site_role: "site" }))}
+                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${!isPool ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"}`}
+              >
+                独立副站 / 实例
+              </button>
+              <button
+                type="button"
+                onClick={() => setForm((next) => ({ ...next, site_role: "pool" }))}
+                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${isPool ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"}`}
+              >
+                接入号池
+              </button>
+            </div>
+          </div>
+
           <div className="grid gap-2">
             <Label htmlFor="owned-site-kind">{isPool ? "号池类型" : "站点类型"}</Label>
             <Select value={form.site_kind} onValueChange={(value) => changeKind(value as SiteKind)}>
