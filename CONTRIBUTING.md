@@ -37,5 +37,5 @@ python scripts/release.py verify --allow-dirty
 ## 代码与设计规范
 
 - 新增或修改架构、公共机制、业务例外时，请同步更新 [DESIGN.md](DESIGN.md)。
-- UI 组件与设计令牌消费遵循 `@ai-design-system/react@0.8.0` 与 `globals.css` 统一圆角/色彩变量，禁止硬编码与主题割裂的局部圆角或私密示例 URL。
+- UI 组件与设计令牌消费遵循 `@ai-design-system/react@0.9.0` 与 `globals.css` 统一圆角/色彩变量，禁止硬编码与主题割裂的局部圆角或私密示例 URL。
 - 涉及上游扣费、充值、分组与日结核账的写入逻辑，保持幂等性、事务边界与不自动重试原则。

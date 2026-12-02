@@ -17,6 +17,6 @@ OHLao Ops 采用 **单体全栈二进制架构**：前端通过 Vite 构建后�
 
 ## 前端架构（`frontend/`）
 
-- **设计系统**：消费自研开源 `@ai-design-system/{tokens,styles,effects,stream,react}@0.8.0`，统一所有表面与控件的 `--ui-panel-radius` / `--ui-radius`，支持实时切换 4 套视觉语言（精简工作台 / 墨界 / 素构 / 工业仪器）与 4 套配色。
+- **设计系统**：消费自研开源 `@ai-design-system/{tokens,styles,effects,stream,react}@0.9.0`，统一所有表面与控件的 `--ui-panel-radius` / `--ui-radius`，支持实时切换 4 套视觉语言（精简工作台 / 墨界 / 素构 / 工业仪器）与 4 套配色。
 - **信息架构**：4 分组 + 7 个平铺直达工作区（首页、实时监控、动态调度、倍率守护、渠道管理、经营分析、财务核账），各主路由按需懒加载独立分包，全面兼容旧版路径重定向。
 - **请求合并**：`frontend/lib/queries.ts` 提供同 URL 在途去重、800ms 短窗复用、15s 聚焦刷新节流与准静态 `staleTimeMs` 分层策略。
