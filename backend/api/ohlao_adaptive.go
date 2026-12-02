@@ -622,3 +622,7 @@ func buildOHLaoAdaptiveDispatchSnapshot(ctx context.Context, d *Deps) (*ohlaoAda
 func contextWithTimeout(c *gin.Context, timeout time.Duration) (context.Context, context.CancelFunc) {
 	return context.WithTimeout(c.Request.Context(), timeout)
 }
+
+func detachedContextWithTimeout(c *gin.Context, timeout time.Duration) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(c.Request.Context()), timeout)
+}

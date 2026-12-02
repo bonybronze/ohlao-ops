@@ -403,6 +403,9 @@ func (d *Dispatcher) sendWithRetry(ctx context.Context, channelName string, n No
 		if err == nil {
 			return nil
 		}
+		if IsPermanentError(err) {
+			return err
+		}
 		lastErr = err
 		if attempt == maxAttempts {
 			break

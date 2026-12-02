@@ -144,10 +144,11 @@ type ohlaoRealPricingFlight struct {
 }
 
 var (
-	ohlaoRealPricingCacheMu    sync.Mutex
-	ohlaoRealPricingCache      = map[string]ohlaoRealPricingCacheEntry{}
-	ohlaoRealPricingFlightsMu  sync.Mutex
-	ohlaoRealPricingFlights    = map[string]*ohlaoRealPricingFlight{}
+	ohlaoRealPricingCacheMu           sync.Mutex
+	ohlaoRealPricingCache             = map[string]ohlaoRealPricingCacheEntry{}
+	ohlaoRealPricingFlightsMu         sync.Mutex
+	ohlaoRealPricingFlights           = map[string]*ohlaoRealPricingFlight{}
+	buildOHLaoRealModelPricingSnapshotFn = buildOHLaoRealModelPricingSnapshot
 )
 
 func clearOHLaoRealPricingCache() {
@@ -305,30 +306,53 @@ func ohlaoRealModelPricing(c *gin.Context, d *Deps) {
 		ohlaoRealPricingFlightsMu.Lock()
 		if fl, ok := ohlaoRealPricingFlights[cacheKey]; ok {
 			ohlaoRealPricingFlightsMu.Unlock()
-			fl.wg.Wait()
-			if fl.err != nil {
-				fail(c, http.StatusInternalServerError, fl.err)
+			doneCh := make(chan struct{})
+			go func() {
+				fl.wg.Wait()
+				close(doneCh)
+			}()
+			select {
+			case <-doneCh:
+				if fl.err != nil {
+					fail(c, http.StatusInternalServerError, fl.err)
+					return
+				}
+				c.JSON(http.StatusOK, gin.H{"data": fl.snapshot})
+				return
+			case <-c.Request.Context().Done():
+				c.AbortWithStatus(499)
 				return
 			}
-			c.JSON(http.StatusOK, gin.H{"data": fl.snapshot})
-			return
 		}
 		fl := &ohlaoRealPricingFlight{}
 		fl.wg.Add(1)
 		ohlaoRealPricingFlights[cacheKey] = fl
 		ohlaoRealPricingFlightsMu.Unlock()
 
-		ctx, cancel := contextWithTimeout(c, 15*time.Second)
-		snapshot, err := buildOHLaoRealModelPricingSnapshot(ctx, d, billingRange, channelIDs, rates, false)
-		cancel()
-
-		fl.snapshot = snapshot
-		fl.err = err
-		fl.wg.Done()
-
-		ohlaoRealPricingFlightsMu.Lock()
-		delete(ohlaoRealPricingFlights, cacheKey)
-		ohlaoRealPricingFlightsMu.Unlock()
+		var (
+			snapshot ohlaoRealModelPricingSnapshot
+			err      error
+		)
+		func() {
+			defer func() {
+				if r := recover(); r != nil {
+					fl.err = fmt.Errorf("real pricing panic: %v", r)
+				} else {
+					fl.snapshot = snapshot
+					fl.err = err
+				}
+				ohlaoRealPricingFlightsMu.Lock()
+				delete(ohlaoRealPricingFlights, cacheKey)
+				ohlaoRealPricingFlightsMu.Unlock()
+				fl.wg.Done()
+				if fl.err != nil && err == nil {
+					panic(fl.err)
+				}
+			}()
+			ctx, cancel := detachedContextWithTimeout(c, 15*time.Second)
+			defer cancel()
+			snapshot, err = buildOHLaoRealModelPricingSnapshotFn(ctx, d, billingRange, channelIDs, rates, false)
+		}()
 
 		if err != nil {
 			fail(c, http.StatusInternalServerError, err)
@@ -346,7 +370,7 @@ func ohlaoRealModelPricing(c *gin.Context, d *Deps) {
 	ctx, cancel := contextWithTimeout(c, timeout)
 	defer cancel()
 
-	snapshot, err := buildOHLaoRealModelPricingSnapshot(ctx, d, billingRange, channelIDs, rates, force)
+	snapshot, err := buildOHLaoRealModelPricingSnapshotFn(ctx, d, billingRange, channelIDs, rates, force)
 	if err != nil {
 		fail(c, http.StatusInternalServerError, err)
 		return

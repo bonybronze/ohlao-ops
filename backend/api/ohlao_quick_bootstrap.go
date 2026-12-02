@@ -873,13 +873,33 @@ func stripBootstrapPathSuffixes(rawPath string) string {
 	return p
 }
 
+var bootstrapCGNATNet = func() *net.IPNet {
+	_, cidr, _ := net.ParseCIDR("100.64.0.0/10")
+	return cidr
+}()
+
 func isOfficialOrLocalBootstrapHost(host string) bool {
 	h := normalizeOHLaoHost(host)
-	if h == "" || h == "localhost" || strings.HasSuffix(h, ".local") || strings.HasSuffix(h, ".internal") {
+	if h == "" {
 		return true
 	}
 	if ip := net.ParseIP(h); ip != nil {
-		return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsUnspecified()
+		return ip.IsLoopback() ||
+			ip.IsPrivate() ||
+			ip.IsLinkLocalUnicast() ||
+			ip.IsLinkLocalMulticast() ||
+			ip.IsMulticast() ||
+			ip.IsUnspecified() ||
+			(bootstrapCGNATNet != nil && bootstrapCGNATNet.Contains(ip))
+	}
+	if !strings.Contains(h, ".") ||
+		strings.HasSuffix(h, ".local") ||
+		strings.HasSuffix(h, ".internal") ||
+		strings.HasSuffix(h, ".localhost") ||
+		strings.HasSuffix(h, ".lan") ||
+		strings.HasSuffix(h, ".home.arpa") ||
+		strings.HasSuffix(h, ".ts.net") {
+		return true
 	}
 	for _, domain := range bootstrapOfficialDomains {
 		if h == domain || strings.HasSuffix(h, "."+domain) {

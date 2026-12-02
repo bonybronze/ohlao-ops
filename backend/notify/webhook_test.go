@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 
 	"github.com/bejix/upstream-ops/backend/storage"
@@ -73,4 +74,58 @@ func TestWebhookCustomJSONEscaping(t *testing.T) {
 	if gotPayload["evt"] != "balance_low" || gotPayload["lvl"] != "warning" || gotPayload["msg"] != "Line1\nLine2 with \"quotes\"" {
 		t.Fatalf("unexpected custom json payload: %+v", gotPayload)
 	}
+}
+
+func TestWebhookPermanent4xxDoesNotRetryAnd5xxRetries(t *testing.T) {
+	dispatcher := NewDispatcher(nil, nil, nil, Policy{SendMaxAttempts: 3})
+
+	t.Run("412 skips retry", func(t *testing.T) {
+		var hits atomic.Int32
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			hits.Add(1)
+			w.WriteHeader(http.StatusPreconditionFailed)
+		}))
+		defer srv.Close()
+
+		wh, err := newWebhook(`{"url":"` + srv.URL + `"}`)
+		if err != nil {
+			t.Fatalf("newWebhook: %v", err)
+		}
+		err = dispatcher.sendWithRetry(context.Background(), "webhook", wh, Message{
+			Event:   storage.EventBalanceLow,
+			Subject: "test",
+			Body:    "body",
+		})
+		if err == nil {
+			t.Fatal("expected error for 412")
+		}
+		if hits.Load() != 1 {
+			t.Fatalf("412 hit count = %d, want 1 (no retry)", hits.Load())
+		}
+	})
+
+	t.Run("502 retries up to max attempts", func(t *testing.T) {
+		var hits atomic.Int32
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			hits.Add(1)
+			w.WriteHeader(http.StatusBadGateway)
+		}))
+		defer srv.Close()
+
+		wh, err := newWebhook(`{"url":"` + srv.URL + `"}`)
+		if err != nil {
+			t.Fatalf("newWebhook: %v", err)
+		}
+		err = dispatcher.sendWithRetry(context.Background(), "webhook", wh, Message{
+			Event:   storage.EventBalanceLow,
+			Subject: "test",
+			Body:    "body",
+		})
+		if err == nil {
+			t.Fatal("expected error for 502")
+		}
+		if hits.Load() != 3 {
+			t.Fatalf("502 hit count = %d, want 3", hits.Load())
+		}
+	})
 }

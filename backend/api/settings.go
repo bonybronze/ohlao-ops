@@ -231,13 +231,12 @@ func saveSettingsConfig(c *gin.Context, d *Deps) {
 	}
 	configureQuotaExchangeRates(cfg.Accounting.DefaultQuotaCNYRate, cfg.Accounting.LocalQuotaCNYRate, cfg.Accounting.OfficialUSDCNYRate)
 	clearOHLaoRealPricingCache()
+	clearOHLaoBusinessCache()
+	clearOHLaoCashflowCache(d)
 	if cfg.Accounting.InternalUserEmailsConfigured || len(cfg.Accounting.InternalUserEmails) > 0 {
 		configureInternalUserEmails(cfg.Accounting.InternalUserEmails, cfg.Accounting.InternalUserEmailsConfigured)
-		clearOHLaoBusinessCache()
-		if d.DB != nil {
-			_ = clearOHLaoRateMonitorCache(c.Request.Context(), d.DB)
-		}
-	} else if d.DB != nil {
+	}
+	if d.DB != nil {
 		_ = clearOHLaoRateMonitorCache(c.Request.Context(), d.DB)
 	}
 
@@ -257,6 +256,7 @@ func applySettingsConfig(c *gin.Context, d *Deps) {
 		configureQuotaExchangeRates(accounting.DefaultQuotaCNYRate, accounting.LocalQuotaCNYRate, accounting.OfficialUSDCNYRate)
 		clearOHLaoBusinessCache()
 		clearOHLaoRealPricingCache()
+		clearOHLaoCashflowCache(d)
 		if d.DB != nil {
 			_ = clearOHLaoRateMonitorCache(c.Request.Context(), d.DB)
 		}

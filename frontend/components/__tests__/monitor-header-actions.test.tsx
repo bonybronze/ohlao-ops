@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react"
 import { MemoryRouter } from "react-router-dom"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { SidebarProvider } from "@/components/ui/sidebar"
 import { MonitorHeader } from "@/components/monitor/monitor-header"
@@ -91,6 +91,14 @@ describe("MonitorHeader top-right migrated actions", () => {
       })),
     })
     delete (window as unknown as { __OHLAO_DESKTOP_FRAMELESS__?: boolean }).__OHLAO_DESKTOP_FRAMELESS__
+    window.sessionStorage.clear()
+    window.history.replaceState({}, "", "/")
+  })
+
+  afterEach(() => {
+    delete (window as unknown as { __OHLAO_DESKTOP_FRAMELESS__?: boolean }).__OHLAO_DESKTOP_FRAMELESS__
+    window.sessionStorage.clear()
+    window.history.replaceState({}, "", "/")
   })
 
   it("renders desktop status, settings, GitHub, short brand title OHLao Ops, and quit button in header and omits them from sidebar footer", () => {
@@ -174,5 +182,40 @@ describe("MonitorHeader top-right migrated actions", () => {
 
     expect(screen.getByText("Sub2API 已连接")).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "安全退出桌面端" })).not.toBeInTheDocument()
+  })
+
+  it("remembers ?frameless=1 preview state across sub-route navigation", () => {
+    window.history.replaceState({}, "", "/?frameless=1")
+    mockUseSystemCapabilities.mockReturnValue({
+      data: {
+        desktop_mode: true,
+        sub2api_connected: false,
+      },
+      loading: false,
+    })
+
+    const { unmount } = render(
+      <MemoryRouter initialEntries={["/?frameless=1"]}>
+        <TooltipProvider>
+          <SidebarProvider>
+            <MonitorHeader />
+          </SidebarProvider>
+        </TooltipProvider>
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole("button", { name: "关闭窗口" })).toBeInTheDocument()
+    unmount()
+
+    window.history.replaceState({}, "", "/settings")
+    render(
+      <MemoryRouter initialEntries={["/settings"]}>
+        <TooltipProvider>
+          <SidebarProvider>
+            <MonitorHeader />
+          </SidebarProvider>
+        </TooltipProvider>
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole("button", { name: "关闭窗口" })).toBeInTheDocument()
   })
 })

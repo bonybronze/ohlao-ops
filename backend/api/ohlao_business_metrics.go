@@ -135,25 +135,50 @@ func loadOHLaoBusinessAnalysis(ctx context.Context, db *sql.DB, meta map[int64]o
 	ohlaoBusinessFlightsMu.Lock()
 	if fl, ok := ohlaoBusinessFlights[cacheKey]; ok {
 		ohlaoBusinessFlightsMu.Unlock()
-		fl.wg.Wait()
-		if fl.err != nil {
-			return nil, fl.err
+		doneCh := make(chan struct{})
+		go func() {
+			fl.wg.Wait()
+			close(doneCh)
+		}()
+		select {
+		case <-doneCh:
+			if fl.err != nil {
+				return nil, fl.err
+			}
+			return cloneOHLaoBusinessItems(fl.items), nil
+		case <-ctx.Done():
+			return nil, ctx.Err()
 		}
-		return cloneOHLaoBusinessItems(fl.items), nil
 	}
 	fl := &ohlaoBusinessFlight{}
 	fl.wg.Add(1)
 	ohlaoBusinessFlights[cacheKey] = fl
 	ohlaoBusinessFlightsMu.Unlock()
 
-	items, err := computeOHLaoBusinessAnalysis(ctx, db, meta, accountIDs, r, costResults)
-	fl.items = items
-	fl.err = err
-	fl.wg.Done()
-
-	ohlaoBusinessFlightsMu.Lock()
-	delete(ohlaoBusinessFlights, cacheKey)
-	ohlaoBusinessFlightsMu.Unlock()
+	var (
+		items []ohlaoBusinessAnalysis
+		err   error
+	)
+	func() {
+		defer func() {
+			if r := recover(); r != nil {
+				fl.err = fmt.Errorf("business analysis panic: %v", r)
+			} else {
+				fl.items = items
+				fl.err = err
+			}
+			ohlaoBusinessFlightsMu.Lock()
+			delete(ohlaoBusinessFlights, cacheKey)
+			ohlaoBusinessFlightsMu.Unlock()
+			fl.wg.Done()
+			if fl.err != nil && err == nil {
+				panic(fl.err)
+			}
+		}()
+		bCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+		defer cancel()
+		items, err = computeOHLaoBusinessAnalysis(bCtx, db, meta, accountIDs, r, costResults)
+	}()
 
 	if err != nil {
 		return nil, err

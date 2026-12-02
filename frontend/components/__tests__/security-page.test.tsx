@@ -155,6 +155,9 @@ describe('SecurityPage', () => {
     expect(screen.getByText('68')).toBeInTheDocument()
     expect(screen.getByText('Sub2API 账号密码爆破攻击 (198.51.100.20)')).toBeInTheDocument()
     expect(screen.getByText('有外部脚本正在用字典尝试碰撞管理员与用户登录密码。')).toBeInTheDocument()
+    expect(screen.getByText('建议复制右侧 Nginx deny 命令在网关层拉黑来源 IP。')).toBeInTheDocument()
+    expect(screen.queryByText('白话解释（发生了什么）')).not.toBeInTheDocument()
+    expect(screen.queryByText('新手止血建议（怎么处理）')).not.toBeInTheDocument()
 
     // 切到可疑攻击 IP 榜
     fireEvent.mouseDown(screen.getByRole('tab', { name: /可疑攻击 IP 榜/ }))

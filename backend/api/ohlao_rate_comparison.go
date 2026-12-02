@@ -833,6 +833,8 @@ func buildOHLaoRateMonitorItems(
 		keyResultsMu.Unlock()
 	})
 
+	defaultQuotaCNY, localQuotaCNY, _ := ohlaoQuotaExchangeRates()
+
 	for _, channel := range channels {
 		if len(channelIDs) > 0 && !channelIDs[channel.ID] {
 			continue
@@ -906,11 +908,17 @@ func buildOHLaoRateMonitorItems(
 						ratio := upstreamKey.GroupRatio
 						margin := group.RateMultiplier - ratio
 						discountRate := effectiveChannelDiscountRate(channel.DiscountRate)
-						effectiveRatio := math.Round(ratio*discountRate*10000) / 10000
+						quotaCNYRate := effectiveChannelQuotaCNYRate(channel, defaultQuotaCNY)
+						exchangeFactor := discountRate
+						if localQuotaCNY > 0 {
+							exchangeFactor = quotaCNYRate / localQuotaCNY
+						}
+						effectiveRatio := math.Round(ratio*exchangeFactor*10000) / 10000
 						effectiveMargin := math.Round((group.RateMultiplier-effectiveRatio)*10000) / 10000
 						item.UpstreamRatio = &ratio
 						item.Margin = &margin
 						item.ChannelDiscountRate = discountRate
+						item.ChannelQuotaCNYRate = quotaCNYRate
 						item.EffectiveUpstreamRatio = &effectiveRatio
 						item.EffectiveMargin = &effectiveMargin
 					} else {

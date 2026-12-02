@@ -399,6 +399,8 @@ func toggleChannel(c *gin.Context, d *Deps, enabled bool) {
 
 func clearChannelRateMonitorCache(parent context.Context, d *Deps) {
 	clearOHLaoRealPricingCache()
+	clearOHLaoBusinessCache()
+	clearOHLaoCashflowCache(d)
 	if d == nil || d.DB == nil {
 		return
 	}

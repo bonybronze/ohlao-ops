@@ -1,11 +1,13 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"math"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -289,4 +291,76 @@ func strconvUint(v uint) string {
 		v /= 10
 	}
 	return string(buf[i:])
+}
+
+func TestRealModelPricingSingleflightSurvivesFirstRequestCancel(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	db := openTestDB(t)
+	d := &Deps{
+		DB:       db,
+		Channels: storage.NewChannels(db),
+	}
+	clearOHLaoRealPricingCache()
+
+	origBuilder := buildOHLaoRealModelPricingSnapshotFn
+	defer func() {
+		buildOHLaoRealModelPricingSnapshotFn = origBuilder
+		clearOHLaoRealPricingCache()
+	}()
+
+	started := make(chan struct{})
+	release := make(chan struct{})
+	buildOHLaoRealModelPricingSnapshotFn = func(
+		ctx context.Context,
+		_ *Deps,
+		billingRange ohlaoBillingRange,
+		_ map[uint]bool,
+		rates ohlaoRealPricingExchangeRates,
+		_ bool,
+	) (ohlaoRealModelPricingSnapshot, error) {
+		close(started)
+		<-release
+		if err := ctx.Err(); err != nil {
+			return ohlaoRealModelPricingSnapshot{}, err
+		}
+		return ohlaoRealModelPricingSnapshot{
+			RangeKey:      billingRange.Key,
+			RangeLabel:    billingRange.Label,
+			ExchangeRates: rates,
+		}, nil
+	}
+
+	router := gin.New()
+	registerOHLao(router.Group("/api"), d)
+
+	var wg sync.WaitGroup
+	ctx1, cancel1 := context.WithCancel(context.Background())
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		w1 := httptest.NewRecorder()
+		req1 := httptest.NewRequest(http.MethodGet, "/api/ohlao/real-model-pricing?range=today", nil).WithContext(ctx1)
+		router.ServeHTTP(w1, req1)
+	}()
+
+	<-started
+
+	w2 := httptest.NewRecorder()
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		req2 := httptest.NewRequest(http.MethodGet, "/api/ohlao/real-model-pricing?range=today", nil)
+		router.ServeHTTP(w2, req2)
+	}()
+
+	// 确保第 2 个请求已进入 singleflight 等待后再取消第 1 个请求。
+	time.Sleep(30 * time.Millisecond)
+	cancel1()
+	time.Sleep(20 * time.Millisecond)
+	close(release)
+	wg.Wait()
+
+	if w2.Code != http.StatusOK {
+		t.Fatalf("second request status = %d, want 200 (%s)", w2.Code, w2.Body.String())
+	}
 }

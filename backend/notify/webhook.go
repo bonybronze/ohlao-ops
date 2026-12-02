@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 
 	"github.com/bejix/upstream-ops/backend/storage"
@@ -175,7 +176,12 @@ func (w *webhook) Send(ctx context.Context, msg Message) error {
 		return err
 	}
 	if resp.IsError() {
-		return errors.New("webhook returned " + resp.Status())
+		err := errors.New("webhook returned " + resp.Status())
+		code := resp.StatusCode()
+		if code >= 400 && code < 500 && code != http.StatusRequestTimeout && code != http.StatusTooManyRequests {
+			return WrapPermanentError(err)
+		}
+		return err
 	}
 	return nil
 }

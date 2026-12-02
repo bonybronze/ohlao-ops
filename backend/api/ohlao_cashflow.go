@@ -21,6 +21,15 @@ type ohlaoCashflowCacheEntry struct {
 	cachedAt time.Time
 }
 
+func clearOHLaoCashflowCache(d *Deps) {
+	if d == nil {
+		return
+	}
+	d.cashflowMu.Lock()
+	d.cashflowCache = nil
+	d.cashflowMu.Unlock()
+}
+
 type ohlaoCashflowCashIn struct {
 	BalanceRechargeRevenue  float64 `json:"balance_recharge_revenue"`
 	BalanceOrders           int64   `json:"balance_orders"`

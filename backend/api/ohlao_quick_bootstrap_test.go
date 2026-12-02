@@ -209,3 +209,57 @@ func TestQuickBootstrapFallsBackToSingleChannelForNonAdmin(t *testing.T) {
 		t.Fatalf("expected monitor sync called once, got bal=%d rate=%d", len(mon.balanceCalls), len(mon.rateCalls))
 	}
 }
+
+func TestQuickBootstrapSkipsTailscaleAndContainerHosts(t *testing.T) {
+	mockSub2 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/api/v1/auth/public-settings":
+			_, _ = w.Write([]byte(`{"code":0,"data":{"site_name":"Demo Sub2"}}`))
+		case "/api/v1/auth/login":
+			_, _ = w.Write([]byte(`{"code":0,"data":{"access_token":"jwt-admin-token","refresh_token":"jwt-refresh","expires_in":3600}}`))
+		case "/api/v1/admin/accounts/data":
+			_, _ = w.Write([]byte(`{
+				"code": 0,
+				"data": {
+					"accounts": [
+						{"name": "ts-cgnat", "credentials": {"base_url": "http://100.64.0.10:8080/v1", "api_key": "sk-ts-ip"}},
+						{"name": "ts-magic", "credentials": {"base_url": "https://pool.example.ts.net/v1", "api_key": "sk-ts-dns"}},
+						{"name": "docker-svc", "credentials": {"base_url": "http://cliproxy:8317/v1", "api_key": "sk-docker"}},
+						{"name": "public-relay", "credentials": {"base_url": "https://public-relay.example.com/v1", "api_key": "sk-public"}}
+					]
+				}
+			}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer mockSub2.Close()
+
+	_, _, router := newQuickBootstrapTestDeps(t)
+	body := `{
+		"site_url": "` + mockSub2.URL + `",
+		"username": "admin@example.com",
+		"password": "secret-password"
+	}`
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/api/ohlao/quick-bootstrap", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	router.ServeHTTP(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200 (%s)", w.Code, w.Body.String())
+	}
+	var resp struct {
+		Data quickBootstrapResult `json:"data"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if resp.Data.OfficialOrLocalSkipped != 3 {
+		t.Fatalf("official_or_local_skipped = %d, want 3", resp.Data.OfficialOrLocalSkipped)
+	}
+	if len(resp.Data.CreatedChannels) != 1 || resp.Data.CreatedChannels[0].SiteURL != "https://public-relay.example.com" {
+		t.Fatalf("unexpected created_channels: %+v", resp.Data.CreatedChannels)
+	}
+}

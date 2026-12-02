@@ -66,3 +66,33 @@ func Build(c *storage.NotificationChannel, decryptedConfig string) (Notifier, er
 	}
 	return f(decryptedConfig)
 }
+
+// PermanentError 表示配置错误、前置条件不满足等确定性 4xx 失败，不应再触发退避重试。
+type PermanentError struct {
+	Err error
+}
+
+func (e PermanentError) Error() string {
+	if e.Err == nil {
+		return "permanent notify error"
+	}
+	return e.Err.Error()
+}
+
+func (e PermanentError) Unwrap() error {
+	return e.Err
+}
+
+// WrapPermanentError 将错误标记为不可重试的永久性错误。
+func WrapPermanentError(err error) error {
+	if err == nil {
+		return nil
+	}
+	return PermanentError{Err: err}
+}
+
+// IsPermanentError 判断错误或其解包链中是否包含 PermanentError。
+func IsPermanentError(err error) bool {
+	var perm PermanentError
+	return errors.As(err, &perm)
+}

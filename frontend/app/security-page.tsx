@@ -503,15 +503,9 @@ export default function SecurityPage() {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 gap-2 rounded-lg border border-border/60 bg-background/55 p-3 text-xs md:grid-cols-2">
-                      <div>
-                        <p className="font-semibold text-foreground">白话解释（发生了什么）</p>
-                        <p className="mt-1 leading-5 text-muted-foreground">{item.plain_explain}</p>
-                      </div>
-                      <div>
-                        <p className="font-semibold text-foreground">新手止血建议（怎么处理）</p>
-                        <p className="mt-1 leading-5 text-muted-foreground">{item.action_guide}</p>
-                      </div>
+                    <div className="grid grid-cols-1 gap-3 rounded-lg border border-border/60 bg-background/55 p-3 text-xs md:grid-cols-2">
+                      <p className="leading-5 text-muted-foreground">{item.plain_explain}</p>
+                      <p className="leading-5 text-foreground/90">{item.action_guide}</p>
                     </div>
                   </CardContent>
                 </Card>
@@ -595,7 +589,7 @@ export default function SecurityPage() {
                       <span className="font-mono font-semibold text-foreground tabular-nums">{money(item.amount_usd)}</span>
                     </div>
                     <p className="mt-1 text-muted-foreground">{item.detail}</p>
-                    <p className="mt-1 text-[11px] text-muted-foreground">白话解读：{item.plain_explain}</p>
+                    <p className="mt-1 text-[11px] text-muted-foreground">{item.plain_explain}</p>
                   </div>
                 ))
               )}
@@ -625,7 +619,7 @@ export default function SecurityPage() {
                       ) : null}
                     </div>
                     {item.detail ? <p className="mt-1 text-muted-foreground">{item.detail}</p> : null}
-                    <p className="mt-1 text-[11px] text-muted-foreground">白话解读：{item.plain_explain}</p>
+                    <p className="mt-1 text-[11px] text-muted-foreground">{item.plain_explain}</p>
                   </div>
                 ))
               )}

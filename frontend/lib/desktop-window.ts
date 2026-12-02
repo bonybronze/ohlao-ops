@@ -26,13 +26,28 @@ export function normalizeBrandTitle(raw?: string | null): string {
   return trimmed
 }
 
-/** 判断当前是否运行于桌面端无边框窗口壳（支持 ?frameless=1 预览模式）。 */
+const FRAMELESS_PREVIEW_STORAGE_KEY = "ohlao_ops_frameless_preview"
+
+/** 判断当前是否运行于桌面端无边框窗口壳（支持 ?frameless=1 会话级预览记忆）。 */
 export function isFramelessDesktopWindow(): boolean {
   const win = bridge()
   if (!win) return false
   if (win.__OHLAO_DESKTOP_FRAMELESS__) return true
   if (typeof window !== "undefined") {
-    return new URLSearchParams(window.location.search).get("frameless") === "1"
+    const queryVal = new URLSearchParams(window.location.search).get("frameless")
+    try {
+      if (queryVal === "1") {
+        window.sessionStorage?.setItem(FRAMELESS_PREVIEW_STORAGE_KEY, "1")
+        return true
+      }
+      if (queryVal === "0") {
+        window.sessionStorage?.removeItem(FRAMELESS_PREVIEW_STORAGE_KEY)
+        return false
+      }
+      return window.sessionStorage?.getItem(FRAMELESS_PREVIEW_STORAGE_KEY) === "1"
+    } catch {
+      return queryVal === "1"
+    }
   }
   return false
 }
