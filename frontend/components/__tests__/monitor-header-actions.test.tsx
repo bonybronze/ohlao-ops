@@ -67,7 +67,7 @@ vi.mock("@/lib/queries", () => ({
       name: "ohlao-ops",
       title: "OHLao Ops Desktop",
       author: "ohlao",
-      version: "1.1.8",
+      version: "1.1.9",
       repo_url: "https://github.com/margetrp-hub/ohlao-ops",
     },
     setData: vi.fn(),

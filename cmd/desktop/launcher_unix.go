@@ -11,3 +11,7 @@ func runDesktopWindow(ctx context.Context, baseURL, profileDir string, stop func
 	case <-serverErrCh:
 	}
 }
+
+func focusExistingDesktopWindow(_ string) bool {
+	return false
+}

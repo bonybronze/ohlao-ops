@@ -2,10 +2,10 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Author: ohlao](https://img.shields.io/badge/Author-ohlao-111827.svg)
-[![Release: v1.1.8](https://img.shields.io/badge/Release-v1.1.8-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.1.8)
+[![Release: v1.1.9](https://img.shields.io/badge/Release-v1.1.9-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.1.9)
 ![QQ交流群: 260789529](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-260789529-12B7F5.svg)
 
-面向 **API 中转站长群体** 打造的开源运维、安全防护、动态调度与经营核账工作台（MIT License），现已发布 **`v1.1.8` 稳定版**。
+面向 **API 中转站长群体** 打造的开源运维、安全防护、动态调度与经营核账工作台（MIT License），现已发布 **`v1.1.9` 稳定版**。
 
 无论你是刚搭建第一个站的新手站长、需要用大白话看懂各类报错与安全风险，还是同时运维 **Sub2API / NewAPI / One-API / Codex2API / CPA / LiteLLM** 多套号池，**OHLao Ops** 都能让你在 3 分钟内拉起一套开箱即用的现代化控制台——覆盖 **实时安全防护中心（DDoS/爆破/批量注册/资金支付异动/多渠道秒级报警与新手白话百科）、GitHub 全开源生态号池整体总览、工作台告警中心、默认「液态玻璃」与「曜石黑金」材质主题、温柔智能调度、API Key 免登录直连与全链路现金流核账**。
 
@@ -14,6 +14,12 @@
 ![OHLao Ops 默认液态玻璃 · 冰川工作台与告警处理中心](docs/images/theme-liquid-glass.png)
 
 ---
+
+## v1.1.9 安全告警视图精简、并发与桌面高分屏单实例细节加固（2026-12-03）
+
+- **安全防护告警展示精简**：移除安全告警详情卡片与资金/支付异动条目中冗余的前置说教小标题与前缀，界面更紧凑直观。
+- **桌面端单实例聚焦与 Per-Monitor DPI V2**：Windows 原生无边框桌面版二次启动时直接唤醒置顶已有应用窗口，并按窗口所在显示器实时 DPI 计算最大化边距与最小窗口尺寸；`?frameless=1` 预览支持跨路由会话记忆。
+- **并发防取消连坐、全链路汇率联动与内网号池过滤**：修复经营分析与真实模型价格接口的请求合并（singleflight）取消传播与 panic 清理风险；打通自定义「1 刀换算人民币汇率」至倍率守护并全量同步失效关联缓存；开箱一键同步拦截 CGNAT / Tailscale / 容器服务名；Webhook 对确定性 `4xx` 前置错误停止盲目退避重试。
 
 ## v1.1.8 真实模型价格换算、开箱一键同步、无边框原生桌面端与全站滑条重构（2026-12-03）
 
@@ -180,7 +186,7 @@ docker compose up -d
 - 也可直接拉取 GitHub Container Registry 官方多架构镜像（`linux/amd64` / `linux/arm64`）：
 
 ```bash
-docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.1.8
+docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.1.9
 ```
 
 - 详细文档导航：

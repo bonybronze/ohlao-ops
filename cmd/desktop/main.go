@@ -60,7 +60,9 @@ func main() {
 	existingURL := fmt.Sprintf("http://127.0.0.1:%d", configuredServerPort(configPath, port))
 	if isExistingOHLaoInstance(existingURL) {
 		if !*noWindowFlag {
-			_ = openFallbackBrowser(existingURL)
+			if !focusExistingDesktopWindow(existingURL) {
+				_ = openFallbackBrowser(existingURL)
+			}
 		}
 		return
 	}

@@ -873,10 +873,10 @@ func stripBootstrapPathSuffixes(rawPath string) string {
 	return p
 }
 
-var bootstrapCGNATNet = func() *net.IPNet {
-	_, cidr, _ := net.ParseCIDR("100.64.0.0/10")
-	return cidr
-}()
+func isCGNATBootstrapIP(ip net.IP) bool {
+	ip4 := ip.To4()
+	return ip4 != nil && ip4[0] == 100 && ip4[1] >= 64 && ip4[1] <= 127
+}
 
 func isOfficialOrLocalBootstrapHost(host string) bool {
 	h := normalizeOHLaoHost(host)
@@ -890,7 +890,7 @@ func isOfficialOrLocalBootstrapHost(host string) bool {
 			ip.IsLinkLocalMulticast() ||
 			ip.IsMulticast() ||
 			ip.IsUnspecified() ||
-			(bootstrapCGNATNet != nil && bootstrapCGNATNet.Contains(ip))
+			isCGNATBootstrapIP(ip)
 	}
 	if !strings.Contains(h, ".") ||
 		strings.HasSuffix(h, ".local") ||

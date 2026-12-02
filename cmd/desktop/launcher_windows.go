@@ -22,9 +22,14 @@ const (
 
 	gwlpWndProc = -4
 
+	swShow     = 5
 	swMinimize = 6
 	swMaximize = 3
 	swRestore  = 9
+
+	defaultWindowDPI                   = 96
+	dpiAwarenessContextPerMonitorAwareV2 = ^uintptr(3)
+	desktopWindowPropName              = "OHLaoOpsDesktopWindow"
 
 	swpNoSize       = 0x0001
 	swpNoMove       = 0x0002
@@ -81,20 +86,36 @@ var (
 	procIsZoomed            = user32DLL.NewProc("IsZoomed")
 	procPostMessage         = user32DLL.NewProc("PostMessageW")
 	procSendMessage         = user32DLL.NewProc("SendMessageW")
-	procReleaseCapture      = user32DLL.NewProc("ReleaseCapture")
-	procGetCursorPos        = user32DLL.NewProc("GetCursorPos")
-	procGetSystemMetrics    = user32DLL.NewProc("GetSystemMetrics")
-	procEnumChildWindows    = user32DLL.NewProc("EnumChildWindows")
-	procDwmSetWindowAttr    = dwmapiDLL.NewProc("DwmSetWindowAttribute")
-	procDwmExtendFrame      = dwmapiDLL.NewProc("DwmExtendFrameIntoClientArea")
-	framelessOrigProcs      sync.Map
-	framelessWndProcCbOnce  sync.Once
-	framelessWndProcCbPtr   uintptr
-	enumChildReleaseCbOnce  sync.Once
-	enumChildReleaseCbPtr   uintptr
+	procReleaseCapture            = user32DLL.NewProc("ReleaseCapture")
+	procGetCursorPos              = user32DLL.NewProc("GetCursorPos")
+	procGetSystemMetrics          = user32DLL.NewProc("GetSystemMetrics")
+	procGetSystemMetricsForDpi    = user32DLL.NewProc("GetSystemMetricsForDpi")
+	procGetDpiForWindow           = user32DLL.NewProc("GetDpiForWindow")
+	procSetProcessDpiAwarenessCtx = user32DLL.NewProc("SetProcessDpiAwarenessContext")
+	procSetProcessDPIAware        = user32DLL.NewProc("SetProcessDPIAware")
+	procEnumChildWindows          = user32DLL.NewProc("EnumChildWindows")
+	procEnumWindows               = user32DLL.NewProc("EnumWindows")
+	procSetPropW                  = user32DLL.NewProc("SetPropW")
+	procGetPropW                  = user32DLL.NewProc("GetPropW")
+	procRemovePropW               = user32DLL.NewProc("RemovePropW")
+	procIsIconic                  = user32DLL.NewProc("IsIconic")
+	procSetForegroundWindow       = user32DLL.NewProc("SetForegroundWindow")
+	procBringWindowToTop          = user32DLL.NewProc("BringWindowToTop")
+	procDwmSetWindowAttr          = dwmapiDLL.NewProc("DwmSetWindowAttribute")
+	procDwmExtendFrame            = dwmapiDLL.NewProc("DwmExtendFrameIntoClientArea")
+	framelessOrigProcs            sync.Map
+	framelessWndProcCbOnce        sync.Once
+	framelessWndProcCbPtr         uintptr
+	enumChildReleaseCbOnce        sync.Once
+	enumChildReleaseCbPtr         uintptr
+	enumDesktopWindowCbOnce       sync.Once
+	enumDesktopWindowCbPtr        uintptr
+	desktopPropOnce               sync.Once
+	desktopPropUTF16              *uint16
 )
 
 func runDesktopWindow(ctx context.Context, baseURL, profileDir string, stop func(), serverErrCh <-chan error) {
+	enablePerMonitorDPI()
 	w := webview2.NewWithOptions(webview2.WebViewOptions{
 		Debug:     false,
 		DataPath:  profileDir,
@@ -192,11 +213,93 @@ func installFramelessFrame(hwnd uintptr) {
 	if orig != 0 {
 		framelessOrigProcs.Store(hwnd, orig)
 	}
+	if prop := desktopWindowPropPtr(); prop != 0 {
+		_, _, _ = procSetPropW.Call(hwnd, prop, 1)
+	}
 	_, _, _ = procSetWindowPos.Call(
 		hwnd,
 		0, 0, 0, 0, 0,
 		swpNoMove|swpNoSize|swpNoZOrder|swpNoOwnerZ|swpFrameChanged,
 	)
+}
+
+func desktopWindowPropPtr() uintptr {
+	desktopPropOnce.Do(func() {
+		p, err := syscall.UTF16PtrFromString(desktopWindowPropName)
+		if err == nil {
+			desktopPropUTF16 = p
+		}
+	})
+	return uintptr(unsafe.Pointer(desktopPropUTF16))
+}
+
+func enablePerMonitorDPI() {
+	if procSetProcessDpiAwarenessCtx.Find() == nil {
+		if ret, _, _ := procSetProcessDpiAwarenessCtx.Call(dpiAwarenessContextPerMonitorAwareV2); ret != 0 {
+			return
+		}
+	}
+	if procSetProcessDPIAware.Find() == nil {
+		_, _, _ = procSetProcessDPIAware.Call()
+	}
+}
+
+func windowDPI(hwnd uintptr) uint32 {
+	if hwnd != 0 && procGetDpiForWindow.Find() == nil {
+		if dpi, _, _ := procGetDpiForWindow.Call(hwnd); dpi > 0 {
+			return uint32(dpi)
+		}
+	}
+	return defaultWindowDPI
+}
+
+func systemMetricForWindow(index, hwnd uintptr) int32 {
+	if hwnd != 0 && procGetSystemMetricsForDpi.Find() == nil {
+		dpi := windowDPI(hwnd)
+		v, _, _ := procGetSystemMetricsForDpi.Call(index, uintptr(dpi))
+		return int32(v)
+	}
+	v, _, _ := procGetSystemMetrics.Call(index)
+	return int32(v)
+}
+
+func enumFindDesktopWindowProc(hwnd, lp uintptr) uintptr {
+	prop := desktopWindowPropPtr()
+	if prop == 0 {
+		return 0
+	}
+	v, _, _ := procGetPropW.Call(hwnd, prop)
+	if v == 1 {
+		out := (*uintptr)(lparamPtr(lp))
+		if out != nil {
+			*out = hwnd
+		}
+		return 0
+	}
+	return 1
+}
+
+func focusExistingDesktopWindow(_ string) bool {
+	if desktopWindowPropPtr() == 0 {
+		return false
+	}
+	enumDesktopWindowCbOnce.Do(func() {
+		enumDesktopWindowCbPtr = syscall.NewCallback(enumFindDesktopWindowProc)
+	})
+	var target uintptr
+	_, _, _ = procEnumWindows.Call(enumDesktopWindowCbPtr, uintptr(unsafe.Pointer(&target)))
+	if target == 0 {
+		return false
+	}
+	iconic, _, _ := procIsIconic.Call(target)
+	if iconic != 0 {
+		_, _, _ = procShowWindow.Call(target, swRestore)
+	} else {
+		_, _, _ = procShowWindow.Call(target, swShow)
+	}
+	_, _, _ = procBringWindowToTop.Call(target)
+	_, _, _ = procSetForegroundWindow.Call(target)
+	return true
 }
 
 func lparamPtr(lp uintptr) unsafe.Pointer {
@@ -213,11 +316,11 @@ func framelessWndProc(hwnd, msg, wp, lp uintptr) uintptr {
 	switch msg {
 	case wmNCCalcSize:
 		if wp != 0 && isWindowZoomed(hwnd) {
-			pad, _, _ := procGetSystemMetrics.Call(smCXPaddedBorder)
-			fx, _, _ := procGetSystemMetrics.Call(smCXSizeFrame)
-			fy, _, _ := procGetSystemMetrics.Call(smCYSizeFrame)
-			borderX := int32(fx + pad)
-			borderY := int32(fy + pad)
+			pad := systemMetricForWindow(smCXPaddedBorder, hwnd)
+			fx := systemMetricForWindow(smCXSizeFrame, hwnd)
+			fy := systemMetricForWindow(smCYSizeFrame, hwnd)
+			borderX := fx + pad
+			borderY := fy + pad
 			rc := (*winRect)(lparamPtr(lp))
 			rc.Left += borderX
 			rc.Top += borderY
@@ -232,8 +335,9 @@ func framelessWndProc(hwnd, msg, wp, lp uintptr) uintptr {
 	case wmGetMinMax:
 		mmi := (*winMinMaxInfo)(lparamPtr(lp))
 		if mmi != nil {
-			mmi.MinTrackSize.X = 960
-			mmi.MinTrackSize.Y = 640
+			dpi := int32(windowDPI(hwnd))
+			mmi.MinTrackSize.X = (960 * dpi) / defaultWindowDPI
+			mmi.MinTrackSize.Y = (640 * dpi) / defaultWindowDPI
 		}
 		if orig != 0 {
 			ret, _, _ := procCallWindowProc.Call(orig, hwnd, msg, wp, lp)
@@ -241,6 +345,9 @@ func framelessWndProc(hwnd, msg, wp, lp uintptr) uintptr {
 		}
 		return 0
 	case wmDestroy:
+		if prop := desktopWindowPropPtr(); prop != 0 {
+			_, _, _ = procRemovePropW.Call(hwnd, prop)
+		}
 		framelessOrigProcs.Delete(hwnd)
 	}
 
