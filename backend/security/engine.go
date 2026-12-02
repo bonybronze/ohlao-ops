@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -439,11 +440,9 @@ func (e *Engine) collectSub2Risks(
 		"payment_audit_logs",
 		"usage_logs",
 	}
-	has := make(map[string]bool, len(checkTables))
+	has := resolveSub2Tables(ctx, db, checkTables)
 	for _, tbl := range checkTables {
-		ok := sub2TableExists(ctx, db, tbl)
-		has[tbl] = ok
-		if ok {
+		if has[tbl] {
 			resp.Capabilities.AvailableTables = append(resp.Capabilities.AvailableTables, tbl)
 		} else {
 			resp.Capabilities.MissingTables = append(resp.Capabilities.MissingTables, tbl)
@@ -1253,6 +1252,112 @@ func (e *Engine) hydratePersistedAlerts(alerts []ThreatAlert, now time.Time) {
 			_ = now
 		}
 	}
+}
+
+const sub2TableCacheTTL = 5 * time.Minute
+
+type sub2TableCacheEntry struct {
+	expiresAt time.Time
+	tables    map[string]bool
+}
+
+var (
+	sub2TableCacheMu sync.Mutex
+	sub2TableCache   = map[*sql.DB]sub2TableCacheEntry{}
+)
+
+// ClearSub2TableCache drops cached Sub2API table existence entries for db
+// (or all cached DB pools when db is nil).
+func ClearSub2TableCache(db *sql.DB) {
+	sub2TableCacheMu.Lock()
+	defer sub2TableCacheMu.Unlock()
+	if db == nil {
+		clear(sub2TableCache)
+		return
+	}
+	delete(sub2TableCache, db)
+}
+
+func resolveSub2Tables(ctx context.Context, db *sql.DB, names []string) map[string]bool {
+	now := time.Now()
+	sub2TableCacheMu.Lock()
+	if entry, ok := sub2TableCache[db]; ok && now.Before(entry.expiresAt) {
+		allPresent := true
+		out := make(map[string]bool, len(names))
+		for _, name := range names {
+			val, exists := entry.tables[name]
+			if !exists {
+				allPresent = false
+				break
+			}
+			out[name] = val
+		}
+		if allPresent {
+			sub2TableCacheMu.Unlock()
+			return out
+		}
+	}
+	sub2TableCacheMu.Unlock()
+
+	has, ok := batchQuerySub2Tables(ctx, db, names)
+	if !ok {
+		has = make(map[string]bool, len(names))
+		for _, tbl := range names {
+			has[tbl] = sub2TableExists(ctx, db, tbl)
+		}
+	}
+
+	copied := make(map[string]bool, len(has))
+	for k, v := range has {
+		copied[k] = v
+	}
+	sub2TableCacheMu.Lock()
+	for cachedDB, entry := range sub2TableCache {
+		if !now.Before(entry.expiresAt) {
+			delete(sub2TableCache, cachedDB)
+		}
+	}
+	sub2TableCache[db] = sub2TableCacheEntry{
+		expiresAt: now.Add(sub2TableCacheTTL),
+		tables:    copied,
+	}
+	sub2TableCacheMu.Unlock()
+	return has
+}
+
+func batchQuerySub2Tables(ctx context.Context, db *sql.DB, names []string) (map[string]bool, bool) {
+	if db == nil || len(names) == 0 {
+		return nil, false
+	}
+	placeholders := make([]string, len(names))
+	args := make([]any, len(names))
+	for i, name := range names {
+		placeholders[i] = fmt.Sprintf("$%d", i+1)
+		args[i] = name
+	}
+	qCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	query := "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name IN (" + strings.Join(placeholders, ", ") + ")"
+	rows, err := db.QueryContext(qCtx, query, args...)
+	if err != nil {
+		return nil, false
+	}
+	defer rows.Close()
+
+	out := make(map[string]bool, len(names))
+	for _, name := range names {
+		out[name] = false
+	}
+	for rows.Next() {
+		var tbl string
+		if err := rows.Scan(&tbl); err == nil {
+			out[tbl] = true
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, false
+	}
+	return out, true
 }
 
 func sub2TableExists(ctx context.Context, db *sql.DB, table string) bool {

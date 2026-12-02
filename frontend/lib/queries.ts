@@ -210,8 +210,8 @@ function useApi<T>(path: string | null, watchRefreshOrOptions: boolean | UseApiO
   }
 }
 
-export function useDashboardSummary() {
-  return useApi<DashboardSummary>("/dashboard/summary")
+export function useDashboardSummary(enabled = true) {
+  return useApi<DashboardSummary>(enabled ? "/dashboard/summary" : null)
 }
 
 export function useOHLaoBillingSummary() {
@@ -238,8 +238,8 @@ export function useSystemCapabilities() {
   return useApi<SystemCapabilities>("/system/capabilities", { staleTimeMs: 60_000 })
 }
 
-export function useSystemBackupStatus() {
-  return useApi<SystemBackupStatus>("/settings/backup/status", { staleTimeMs: 120_000 })
+export function useSystemBackupStatus(enabled = true) {
+  return useApi<SystemBackupStatus>(enabled ? "/settings/backup/status" : null, { staleTimeMs: 120_000 })
 }
 
 export function useMainInstanceConfig() {
@@ -306,9 +306,9 @@ export function useNotificationChannels() {
   return useApi<NotificationChannel[]>("/notifications/channels", { staleTimeMs: 60_000 })
 }
 
-export function useNotificationLogs(page = 1, pageSize = 20) {
+export function useNotificationLogs(page = 1, pageSize = 20, enabled = true) {
   return useApi<NotificationLogPage>(
-    `/notifications/logs?page=${page}&page_size=${pageSize}`,
+    enabled ? `/notifications/logs?page=${page}&page_size=${pageSize}` : null,
   )
 }
 

@@ -13,10 +13,10 @@ OHLao Ops 采用 **单体全栈二进制架构**：前端通过 Vite 构建后�
 | `backend/jobs/` | 托管后台周期任务的统一调度器（`Runner`），提供心跳追踪与 `Stop()` 超时取消 |
 | `backend/sub2api/` | Sub2API 连接池（`DBPool`）与双模式调度写适配器（`api` HTTP API 与 `db` 事务 + outbox） |
 | `backend/storage/` | GORM 存储模型、PG 会话/语句 30s 超时防护与 SQLite WAL 并发控制 |
-| `backend/monitor/` / `scheduler/` / `dispatch/` / `notify/` | 渠道并发采集、Cron 调度、自适应降级引擎与多平台告警去抖分发 |
+| `backend/monitor/` / `scheduler/` / `dispatch/` / `notify/` / `security/` | 渠道并发采集、Cron 调度、自适应降级引擎、多平台告警去抖分发与 8 维只读安全威胁巡检（含表探测缓存） |
 
 ## 前端架构（`frontend/`）
 
-- **设计系统**：消费自研开源 `@ai-design-system/{tokens,styles,effects,stream,react}@1.1.0`，统一所有表面与控件的 `--ui-panel-radius` / `--ui-radius`，支持实时切换 4 套视觉语言（精简工作台 / 墨界 / 素构 / 工业仪器）与 4 套配色。
-- **信息架构**：4 分组 + 7 个平铺直达工作区（首页、实时监控、动态调度、倍率守护、渠道管理、经营分析、财务核账），各主路由按需懒加载独立分包，全面兼容旧版路径重定向。
+- **设计系统**：消费自研开源 `@ai-design-system/{tokens,styles,effects,stream,react}@1.1.0`（在 `globals.css` 导入 `layered.css`），统一所有表面与控件的 `--ui-panel-radius` / `--ui-radius`，默认启用「液态玻璃 · 冰川（`liquid-glass` + `glacier`）」，支持实时切换 6 套视觉语言（`liquid-glass` / `base` / `geist` / `astryx` / `industrial` / `editorial`）与 4 套配色（`glacier` / `classic` / `obsidian` / `black-gold`）。
+- **信息架构**：4 分组工作区覆盖总览（`/`）、实时监控（`/runtime`、`/runtime/alerts`、`/status`、`/pools`）、动态调度（`/scheduler`）、安全防护（`/security`）、倍率守护（`/rates`）、渠道管理（`/channels`）、经营分析（`/analysis`、`/analysis/channels`）、财务核账（`/ledger`、`/ledger/subscriptions`、`/ledger/recharges`、`/ledger/recharges/events`）及全局设置与辅助能力（`/settings`、`/proxy-pools`、`/captcha`、`/notifications`），各主路由按需懒加载独立分包，全面兼容旧版路径重定向。
 - **请求合并**：`frontend/lib/queries.ts` 提供同 URL 在途去重、800ms 短窗复用、15s 聚焦刷新节流与准静态 `staleTimeMs` 分层策略。

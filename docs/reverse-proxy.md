@@ -20,4 +20,4 @@ OHLao Ops 默认以根路径 `/` 运行（监听 `8418` 端口），可绑定独
 OPS_BASE_PATH=/ops
 ```
 
-然后按标准 Nginx 子路径模板 [`deploy/nginx-subpath.conf.example`](../deploy/nginx-subpath.conf.example) 转发 `/ops/` 到 `http://127.0.0.1:8418/ops/`（也可由 Nginx 透传 `X-Forwarded-Prefix: /ops` 头部，后端会动态注入 `window.__OPS_BASE_PATH__` 与 `<base>` 路径）。
+然后按标准 Nginx 子路径模板 [`deploy/nginx-subpath.conf.example`](../deploy/nginx-subpath.conf.example) 将 `/ops/` 反代剥离前缀并转发至 `http://127.0.0.1:8418/`（同时透传 `X-Forwarded-Prefix: /ops` 头部，后端会在响应 HTML 时动态注入 `window.__OPS_BASE_PATH__` 与静态资源前缀；Caddy 用法见 [`deploy/caddy.example`](../deploy/caddy.example)）。

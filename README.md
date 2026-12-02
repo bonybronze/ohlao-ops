@@ -2,16 +2,24 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Author: ohlao](https://img.shields.io/badge/Author-ohlao-111827.svg)
-[![Release: v1.1.3](https://img.shields.io/badge/Release-v1.1.3-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.1.3)
+[![Release: v1.1.4](https://img.shields.io/badge/Release-v1.1.4-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.1.4)
 ![QQ交流群: 260789529](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-260789529-12B7F5.svg)
 
-面向 **API 中转站长群体** 打造的开源运维、安全防护、动态调度与经营核账工作台（MIT License），现已发布 **`v1.1.3` 稳定版**。
+面向 **API 中转站长群体** 打造的开源运维、安全防护、动态调度与经营核账工作台（MIT License），现已发布 **`v1.1.4` 稳定版**。
 
 无论你是刚搭建第一个站的新手站长、需要用大白话看懂各类报错与安全风险，还是同时运维 **Sub2API / NewAPI / One-API / Codex2API / CPA / LiteLLM** 多套号池，**OHLao Ops** 都能让你在 3 分钟内拉起一套开箱即用的现代化控制台——覆盖 **实时安全防护中心（DDoS/爆破/批量注册/资金支付异动/多渠道秒级报警与新手白话百科）、GitHub 全开源生态号池整体总览、工作台告警中心、默认「液态玻璃」与「曜石黑金」材质主题、温柔智能调度、API Key 免登录直连与全链路现金流核账**。
 
 > 支持通过环境变量 `APP_TITLE` 自定义站台品牌名（默认 `OHLao Ops`），支持与 **Sub2API / NewAPI** 深度联动，亦支持无主站纯上游独立运行。
 
-![OHLao Ops v1.0.0 默认液态玻璃 · 冰川工作台与告警处理中心](docs/images/theme-liquid-glass.png)
+![OHLao Ops 默认液态玻璃 · 冰川工作台与告警处理中心](docs/images/theme-liquid-glass.png)
+
+---
+
+## v1.1.4 安全加固、性能缓存与文档模板对齐（2026-12-03）
+
+- **登录防爆破与子路径健康探针加固**：未显式配置 `server.trustedProxies` 时默认仅信任回环与 RFC1918/ULA 内网反代段，阻断公网直连伪造 `X-Forwarded-For` 绕过单 IP 登录限流，同时为限流器增加 `4096` 桶容量淘汰防内存膨胀；原生兼容 `/ops/healthz` 与 `/monitor/healthz` 探活入口，并统一启动阶段与热重载阶段的通知冷却策略绑定（补齐 `RateMarginInversionCooldown`）。
+- **安全防护中心性能优化 & 作者署名展示**：`backend/security` 通过单次批量 `information_schema.tables` 查询 + 5 分钟 DB 级表探测缓存替代 8 路串行元查询，`/api/ohlao/security/overview` 增加 10 秒本地短缓存与并发请求合并（事件确认/手动扫描/策略保存立即失效）；侧栏顶部胶囊与「系统设置 → 应用信息」直接展示 `author`（`ohlao`），设置页非激活页签按需延迟拉取与懒加载弹窗代码包。
+- **全仓部署文档、反代示例与 CI 标签校准**：修正同机共享网络 Compose 命令、`/ops/` Nginx/Caddy 探测拦截示例、GHCR 多架构镜像 `v{{version}}` / `authors` 标签与版本基线，并在 `scripts/release.py` 增加文档版本与废弃构建参数门禁检查。
 
 ---
 
@@ -132,12 +140,15 @@ Sub2API 与 OHLao Ops 运行在同一台宿主机上，直接共享 Docker 网�
 ```bash
 cp .env.example .env
 # 1. 设置 OPS_DATABASE_PASSWORD、APP_SECRET、ADMIN_PASSWORD
-# 2. 设置 Sub2API 联动参数（内网地址或 Docker 服务名）与可选挂载路径：
-#    SUB2API_DATABASE_DSN=postgres://sub2api_ro:PASSWORD@sub2api-postgres:5432/sub2api?sslmode=disable
-#    SUB2API_ADMIN_URL=http://sub2api-app:8080
+# 2. 加入 Sub2API 同机网络并复用同机 PG 独立库（详情见 docs/sub2api-integration.md）
+#    SUB2API_DOCKER_NETWORK=sub2api_sub2api-network
+#    OPS_DATABASE_HOST=postgres
+#    OPS_DATABASE_USER=sub2api
+#    SUB2API_DATABASE_DSN=postgres://sub2api_ro:PASSWORD@postgres:5432/sub2api?sslmode=disable
+#    SUB2API_ADMIN_URL=http://sub2api:8080
 #    SUB2API_ADMIN_API_KEY=your-sub2api-admin-key
-#    OPS_BASE_PATH=/ops   # 若挂载至主站 /ops/ 子路径，同时构建参数传 VITE_BASE_PATH=/ops/
-docker compose -f docker-compose.yml -f deploy/docker-compose.sub2api-shared.yml up -d
+#    OPS_BASE_PATH=/ops   # 若挂载至主站 /ops/ 子路径，设置后通用镜像免重编即可生效
+docker compose -f deploy/docker-compose.sub2api-shared.yml up -d
 ```
 
 > 同机挂载与 Nginx/Caddy 子路径反代细则（含 `/ops/api/ohlao/admin/*` 与安全隔断示例）请见 [Nginx / Caddy 反向代理模板](docs/reverse-proxy.md) 与 [Sub2API 同机/跨机部署集成指南](docs/sub2api-integration.md)。
@@ -157,7 +168,7 @@ docker compose up -d
 - 也可直接拉取 GitHub Container Registry 官方多架构镜像（`linux/amd64` / `linux/arm64`）：
 
 ```bash
-docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.1.0
+docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.1.4
 ```
 
 - 详细文档导航：
@@ -183,7 +194,7 @@ docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.1.0
 ### 环境要求
 
 - Go `1.24+`（或兼容 Go toolchain）
-- Node.js `22+` & `pnpm 9+`
+- Node.js `22+` & `pnpm 10.4+`
 - Python `3.10+`（运行本地一站式校验、隐私审计与发布脚本）
 
 ### 常用开发命令

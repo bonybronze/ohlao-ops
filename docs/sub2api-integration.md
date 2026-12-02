@@ -99,7 +99,8 @@ docker compose -f deploy/docker-compose.sub2api-shared.yml up -d
 
 ```sh
 docker ps --filter name=ohlao-ops
-curl -fsS http://127.0.0.1:8418/ops/healthz
+curl -fsS http://127.0.0.1:8418/healthz
+# 启用 OPS_BASE_PATH=/ops 时亦支持直连 http://127.0.0.1:8418/ops/healthz
 ```
 
 若挂在主站域名 `/ops/` 下，请按 [`deploy/nginx-subpath.conf.example`](../deploy/nginx-subpath.conf.example) 或 [`deploy/caddy.example`](../deploy/caddy.example) 配置反代，并**务必在反代层拦截未授权探测路由**：

@@ -11,12 +11,14 @@ import (
 	"time"
 
 	"github.com/bejix/upstream-ops/backend/config"
+	"github.com/bejix/upstream-ops/backend/security"
 	"github.com/bejix/upstream-ops/backend/sub2api"
 	"github.com/gin-gonic/gin"
 )
 
 var sub2DBPool = sub2api.NewDBPool(func(oldDB *sql.DB) {
 	rateGuardStorageReady.Delete(oldDB)
+	security.ClearSub2TableCache(oldDB)
 })
 
 func openSub2DB(ctx context.Context) (*sql.DB, error) {
@@ -33,6 +35,7 @@ func OpenSub2Database(ctx context.Context) (*sql.DB, error) {
 // CloseExternalDatabases closes cached external PostgreSQL pools during shutdown.
 func CloseExternalDatabases() {
 	sub2DBPool.Close()
+	security.ClearSub2TableCache(nil)
 
 	newAPIDBCache.Lock()
 	if newAPIDBCache.db != nil {

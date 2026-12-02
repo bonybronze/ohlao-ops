@@ -50,3 +50,28 @@ func TestLoginRateLimiterWindowAndReset(t *testing.T) {
 		t.Fatal("expected Reset to clear failure count")
 	}
 }
+
+func TestLoginRateLimiterMaxBucketsEviction(t *testing.T) {
+	now := time.Date(2026, 12, 3, 2, 0, 0, 0, time.UTC)
+	limiter := NewLoginRateLimiter(2, 10*time.Minute)
+	limiter.maxBuckets = 3
+	limiter.now = func() time.Time { return now }
+
+	limiter.RecordFailure("198.51.100.1")
+	now = now.Add(time.Second)
+	limiter.RecordFailure("198.51.100.2")
+	now = now.Add(time.Second)
+	limiter.RecordFailure("198.51.100.3")
+	now = now.Add(time.Second)
+	limiter.RecordFailure("198.51.100.4")
+
+	if len(limiter.buckets) != 3 {
+		t.Fatalf("bucket count = %d, want 3", len(limiter.buckets))
+	}
+	if _, exists := limiter.buckets["198.51.100.1"]; exists {
+		t.Fatal("expected oldest IP bucket to be evicted")
+	}
+	if _, exists := limiter.buckets["198.51.100.4"]; !exists {
+		t.Fatal("expected newest IP bucket to be retained")
+	}
+}

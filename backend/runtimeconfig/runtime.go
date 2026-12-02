@@ -126,29 +126,7 @@ func (m *Manager) ApplyFromFile() (*ApplyResult, error) {
 	}
 
 	if dispatcher != nil {
-		dispatcher.UpdatePolicy(notify.Policy{
-			NotificationPrefix:                       cfg.App.NotificationPrefix,
-			BatchRateChanges:                         cfg.Notifications.BatchRateChanges,
-			MinChangePct:                             cfg.Notifications.MinChangePct,
-			BalanceLowEnabled:                        cfg.Notifications.BalanceLowEnabled,
-			BalanceLowCooldown:                       time.Duration(cfg.Notifications.BalanceLowCooldownMinutes) * time.Minute,
-			RateMarginInversionCooldown:              time.Duration(cfg.Notifications.RateMarginInversionCooldownMinutes) * time.Minute,
-			BalanceBurnRateEnabled:                   cfg.Notifications.BalanceBurnRateEnabled,
-			BalanceBurnRateWindow:                    time.Duration(cfg.Notifications.BalanceBurnRateWindowMinutes) * time.Minute,
-			BalanceBurnRateMinDrop:                   cfg.Notifications.BalanceBurnRateMinDrop,
-			BalanceBurnRateMaxDuration:               time.Duration(cfg.Notifications.BalanceBurnRateMaxHours) * time.Hour,
-			ActiveGroupBalanceRiskEnabled:            cfg.Notifications.ActiveGroupBalanceRiskEnabled,
-			ActiveGroupRemainingThresholdPct:         cfg.Notifications.ActiveGroupRemainingThresholdPct,
-			SubscriptionDailyRemainingThresholdPct:   cfg.Notifications.SubscriptionDailyRemainingThresholdPct,
-			SubscriptionWeeklyRemainingThresholdPct:  cfg.Notifications.SubscriptionWeeklyRemainingThresholdPct,
-			SubscriptionMonthlyRemainingThresholdPct: cfg.Notifications.SubscriptionMonthlyRemainingThresholdPct,
-			SubscriptionExpiryThreshold:              time.Duration(cfg.Notifications.SubscriptionExpiryThresholdHours) * time.Hour,
-			SubscriptionAlertCooldown:                time.Duration(cfg.Notifications.SubscriptionAlertCooldownMinutes) * time.Minute,
-			SchedulerKeyErrorRateThreshold:           cfg.Notifications.SchedulerKeyErrorRateThresholdPct / 100,
-			SchedulerKeyErrorMinRequests1m:           int64(cfg.Notifications.SchedulerKeyErrorMinRequests1m),
-			SchedulerKeyAlertCooldown:                time.Duration(cfg.Notifications.SchedulerKeyAlertCooldownMinutes) * time.Minute,
-			SendMaxAttempts:                          cfg.Notifications.SendMaxAttempts,
-		})
+		dispatcher.UpdatePolicy(BuildNotifyPolicy(cfg))
 		dispatcher.UpdateProxyConfig(cfg.Proxy)
 	}
 	if channelSvc != nil {
@@ -197,6 +175,37 @@ func (m *Manager) ApplyFromFile() (*ApplyResult, error) {
 		AppliedSections: []string{"app", "auth", "scheduler", "cpu_guard", "notifications", "retention", "proxy", "upstream"},
 		Message:         "app、auth、scheduler、cpu_guard、notifications、retention、proxy、upstream 已立即生效",
 	}, nil
+}
+
+// BuildNotifyPolicy converts application config into a normalized notify.Policy
+// shared by startup wiring and hot-reload application.
+func BuildNotifyPolicy(cfg *config.Config) notify.Policy {
+	if cfg == nil {
+		return notify.Policy{}
+	}
+	return notify.Policy{
+		NotificationPrefix:                       cfg.App.NotificationPrefix,
+		BatchRateChanges:                         cfg.Notifications.BatchRateChanges,
+		MinChangePct:                             cfg.Notifications.MinChangePct,
+		BalanceLowEnabled:                        cfg.Notifications.BalanceLowEnabled,
+		BalanceLowCooldown:                       time.Duration(cfg.Notifications.BalanceLowCooldownMinutes) * time.Minute,
+		RateMarginInversionCooldown:              time.Duration(cfg.Notifications.RateMarginInversionCooldownMinutes) * time.Minute,
+		BalanceBurnRateEnabled:                   cfg.Notifications.BalanceBurnRateEnabled,
+		BalanceBurnRateWindow:                    time.Duration(cfg.Notifications.BalanceBurnRateWindowMinutes) * time.Minute,
+		BalanceBurnRateMinDrop:                   cfg.Notifications.BalanceBurnRateMinDrop,
+		BalanceBurnRateMaxDuration:               time.Duration(cfg.Notifications.BalanceBurnRateMaxHours) * time.Hour,
+		ActiveGroupBalanceRiskEnabled:            cfg.Notifications.ActiveGroupBalanceRiskEnabled,
+		ActiveGroupRemainingThresholdPct:         cfg.Notifications.ActiveGroupRemainingThresholdPct,
+		SubscriptionDailyRemainingThresholdPct:   cfg.Notifications.SubscriptionDailyRemainingThresholdPct,
+		SubscriptionWeeklyRemainingThresholdPct:  cfg.Notifications.SubscriptionWeeklyRemainingThresholdPct,
+		SubscriptionMonthlyRemainingThresholdPct: cfg.Notifications.SubscriptionMonthlyRemainingThresholdPct,
+		SubscriptionExpiryThreshold:              time.Duration(cfg.Notifications.SubscriptionExpiryThresholdHours) * time.Hour,
+		SubscriptionAlertCooldown:                time.Duration(cfg.Notifications.SubscriptionAlertCooldownMinutes) * time.Minute,
+		SchedulerKeyErrorRateThreshold:           cfg.Notifications.SchedulerKeyErrorRateThresholdPct / 100,
+		SchedulerKeyErrorMinRequests1m:           int64(cfg.Notifications.SchedulerKeyErrorMinRequests1m),
+		SchedulerKeyAlertCooldown:                time.Duration(cfg.Notifications.SchedulerKeyAlertCooldownMinutes) * time.Minute,
+		SendMaxAttempts:                          cfg.Notifications.SendMaxAttempts,
+	}
 }
 
 func buildAuth(cfg config.AuthConfig, securitySecret string) (*auth.Service, error) {

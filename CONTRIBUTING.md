@@ -4,8 +4,8 @@
 
 ## 开发环境准备
 
-- **Go**：1.23+（模块定义见 `go.mod`）
-- **Node.js & pnpm**：Node 20+、`pnpm@10.4.0`
+- **Go**：1.24+（模块定义见 `go.mod`）
+- **Node.js & pnpm**：Node 22+、`pnpm@10.4.0`
 - **Python 3.10+**：用于运行单入口验证脚本 `scripts/release.py`
 
 ## 本地开发流程

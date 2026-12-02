@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/bejix/upstream-ops/backend/config"
 	"github.com/bejix/upstream-ops/backend/security"
@@ -56,14 +57,101 @@ func RunScheduledSecurityGuard(ctx context.Context, d *Deps) error {
 	return err
 }
 
+const securityOverviewCacheTTL = 10 * time.Second
+
+type securityOverviewCacheEntry struct {
+	expiresAt time.Time
+	overview  *security.OverviewResponse
+}
+
+type securityOverviewFlight struct {
+	done     chan struct{}
+	overview *security.OverviewResponse
+	err      error
+}
+
+func invalidateSecurityOverviewCache(d *Deps) {
+	if d == nil {
+		return
+	}
+	d.securityOverviewMu.Lock()
+	if d.securityOverviewCache != nil {
+		clear(d.securityOverviewCache)
+	}
+	d.securityOverviewMu.Unlock()
+}
+
+func getCachedSecurityOverview(d *Deps, windowRaw string, force bool, reqCtx context.Context) (*security.OverviewResponse, error) {
+	windowKey, _, _ := security.ParseWindow(windowRaw)
+
+	d.securityOverviewMu.Lock()
+	if !force && d.securityOverviewCache != nil {
+		if entry, ok := d.securityOverviewCache[windowKey]; ok && time.Now().Before(entry.expiresAt) {
+			d.securityOverviewMu.Unlock()
+			return entry.overview, nil
+		}
+	}
+	if !force && d.securityOverviewInflight != nil {
+		if existing, ok := d.securityOverviewInflight[windowKey]; ok {
+			d.securityOverviewMu.Unlock()
+			select {
+			case <-existing.done:
+				return existing.overview, existing.err
+			case <-reqCtx.Done():
+				return nil, reqCtx.Err()
+			}
+		}
+	}
+	if d.securityOverviewInflight == nil {
+		d.securityOverviewInflight = make(map[string]*securityOverviewFlight)
+	}
+	flight := &securityOverviewFlight{done: make(chan struct{})}
+	d.securityOverviewInflight[windowKey] = flight
+	d.securityOverviewMu.Unlock()
+
+	baseCtx := d.ShutdownCtx
+	if baseCtx == nil {
+		baseCtx = context.Background()
+	}
+	scanCtx, cancel := context.WithTimeout(baseCtx, 15*time.Second)
+	overview, err := buildSecurityEngine(d).Scan(scanCtx, windowKey)
+	cancel()
+
+	d.securityOverviewMu.Lock()
+	if d.securityOverviewInflight[windowKey] == flight {
+		delete(d.securityOverviewInflight, windowKey)
+	}
+	if err == nil && overview != nil {
+		if d.securityOverviewCache == nil {
+			d.securityOverviewCache = make(map[string]securityOverviewCacheEntry)
+		}
+		now := time.Now()
+		for k, entry := range d.securityOverviewCache {
+			if !now.Before(entry.expiresAt) {
+				delete(d.securityOverviewCache, k)
+			}
+		}
+		d.securityOverviewCache[windowKey] = securityOverviewCacheEntry{
+			expiresAt: now.Add(securityOverviewCacheTTL),
+			overview:  overview,
+		}
+	}
+	flight.overview = overview
+	flight.err = err
+	close(flight.done)
+	d.securityOverviewMu.Unlock()
+
+	return overview, err
+}
+
 func ohlaoSecurityOverview(c *gin.Context, d *Deps) {
 	if d == nil {
 		fail(c, http.StatusServiceUnavailable, nil)
 		return
 	}
 	window := c.DefaultQuery("window", "1h")
-	engine := buildSecurityEngine(d)
-	overview, err := engine.Scan(c.Request.Context(), window)
+	force := c.Query("force") == "1" || strings.EqualFold(strings.TrimSpace(c.Query("force")), "true")
+	overview, err := getCachedSecurityOverview(d, window, force, c.Request.Context())
 	if err != nil {
 		fail(c, http.StatusInternalServerError, err)
 		return
@@ -126,6 +214,7 @@ func ohlaoAckSecurityEvent(c *gin.Context, d *Deps) {
 		fail(c, http.StatusNotFound, err)
 		return
 	}
+	invalidateSecurityOverviewCache(d)
 	c.JSON(http.StatusOK, gin.H{"data": updated})
 }
 
@@ -148,6 +237,7 @@ func ohlaoScanSecurity(c *gin.Context, d *Deps) {
 		fail(c, http.StatusInternalServerError, err)
 		return
 	}
+	invalidateSecurityOverviewCache(d)
 	c.JSON(http.StatusOK, gin.H{"data": overview})
 }
 
@@ -175,5 +265,6 @@ func ohlaoSaveSecurityPolicy(c *gin.Context, d *Deps) {
 		fail(c, http.StatusInternalServerError, err)
 		return
 	}
+	invalidateSecurityOverviewCache(d)
 	c.JSON(http.StatusOK, gin.H{"data": saved})
 }

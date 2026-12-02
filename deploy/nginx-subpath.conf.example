@@ -5,6 +5,11 @@ location = /ops {
     return 301 /ops/;
 }
 
+# 安全隔离：默认阻断未授权公网探测分组状态接口
+location = /ops/api/ohlao/group-status {
+    return 404;
+}
+
 location ^~ /ops/ {
     proxy_pass http://127.0.0.1:8418/;
     proxy_http_version 1.1;

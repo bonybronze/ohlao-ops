@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Release tag (e.g. v0.0.37)
+        description: Release tag (e.g. v1.1.4)
         required: true
         type: string
 
@@ -49,8 +49,11 @@ jobs:
           images: ghcr.io/${{ github.repository }}
           tags: |
             type=semver,pattern={{version}},value=${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+            type=semver,pattern=v{{version}},value=${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
             type=semver,pattern={{major}}.{{minor}},value=${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
-            type=raw,value=latest
+          labels: |
+            org.opencontainers.image.authors=ohlao
+            org.opencontainers.image.vendor=ohlao
 
       - name: Build and push multi-arch universal image
         uses: docker/build-push-action@v6

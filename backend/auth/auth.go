@@ -136,6 +136,8 @@ func (s *Service) TokenTTL() time.Duration { return s.tokenTTL }
 
 var publicPathWhitelist = map[string]struct{}{
 	"/healthz":                     {},
+	"/ops/healthz":                 {},
+	"/monitor/healthz":             {},
 	"/api/version":                 {},
 	"/api/auth/login":              {},
 	"/api/ohlao/group-status":      {},

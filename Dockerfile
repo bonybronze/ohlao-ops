@@ -6,7 +6,7 @@
 #   3) runtime          — 极小 alpine 镜像只放一个静态二进制
 #
 # 由于第二阶段需要 frontend 产物，构建 context 必须是 repo 根目录：
-#   docker build -t upstream-ops:dev .
+#   docker build -t ohlao-ops:dev .
 #   或在 docker-compose 里写 context: .
 
 # ---------- Stage 1: 前端 ----------

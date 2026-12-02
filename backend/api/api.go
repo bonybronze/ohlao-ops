@@ -71,9 +71,12 @@ type Deps struct {
 	groupStatusCacheAt     time.Time
 	groupStatusCacheData   []ohlaoGroupStatus
 	groupStatusWindowCache map[string]groupStatusWindowCacheEntry
-	cashflowMu             sync.Mutex
-	cashflowCache        map[string]ohlaoCashflowCacheEntry
-	asyncWG              sync.WaitGroup
+	cashflowMu               sync.Mutex
+	cashflowCache            map[string]ohlaoCashflowCacheEntry
+	securityOverviewMu       sync.Mutex
+	securityOverviewCache    map[string]securityOverviewCacheEntry
+	securityOverviewInflight map[string]*securityOverviewFlight
+	asyncWG                  sync.WaitGroup
 	defaultLimiter  *auth.LoginRateLimiter
 	defaultLimiterOnce sync.Once
 	ShutdownCtx     context.Context
@@ -111,7 +114,11 @@ func Register(r *gin.Engine, d *Deps) {
 			configureInternalUserEmails(accounting.InternalUserEmails, accounting.InternalUserEmailsConfigured)
 		}
 	}
-	r.GET("/healthz", func(c *gin.Context) {
+	healthzHandler := func(c *gin.Context) {
+		if d == nil || d.DB == nil {
+			c.JSON(http.StatusServiceUnavailable, gin.H{"status": "down", "err": "database unavailable"})
+			return
+		}
 		sqlDB, err := d.DB.DB()
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"status": "down", "err": err.Error()})
@@ -122,7 +129,10 @@ func Register(r *gin.Engine, d *Deps) {
 			return
 		}
 		c.JSON(http.StatusOK, gin.H{"status": "ok"})
-	})
+	}
+	r.GET("/healthz", healthzHandler)
+	r.GET("/ops/healthz", healthzHandler)
+	r.GET("/monitor/healthz", healthzHandler)
 
 	registerAPIGroup := func(api *gin.RouterGroup) {
 		registerVersion(api, d)
@@ -172,7 +182,7 @@ func registerFrontend(r *gin.Engine, dist fs.FS) {
 		path := c.Request.URL.Path
 
 		// 永远不让 SPA fallback 覆盖 API / 健康检查路径。
-		if strings.HasPrefix(path, "/api/") || strings.HasPrefix(path, "/monitor/api/") || path == "/healthz" {
+		if strings.HasPrefix(path, "/api/") || strings.HasPrefix(path, "/monitor/api/") || path == "/healthz" || path == "/ops/healthz" || path == "/monitor/healthz" {
 			c.AbortWithStatus(http.StatusNotFound)
 			return
 		}

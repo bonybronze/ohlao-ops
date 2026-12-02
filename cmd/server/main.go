@@ -127,28 +127,7 @@ func main() {
 	channelSvc := channel.NewService(channels, authSessions, captchas, rates, monLogs, cipher)
 	channelSvc.UpdateProxyConfig(cfg.Proxy)
 	channelSvc.UpdateUpstreamConfig(cfg.Upstream)
-	dispatcher := notify.NewDispatcher(notifies, cipher, log, notify.Policy{
-		NotificationPrefix:                       cfg.App.NotificationPrefix,
-		BatchRateChanges:                         cfg.Notifications.BatchRateChanges,
-		MinChangePct:                             cfg.Notifications.MinChangePct,
-		BalanceLowEnabled:                        cfg.Notifications.BalanceLowEnabled,
-		BalanceLowCooldown:                       time.Duration(cfg.Notifications.BalanceLowCooldownMinutes) * time.Minute,
-		BalanceBurnRateEnabled:                   cfg.Notifications.BalanceBurnRateEnabled,
-		BalanceBurnRateWindow:                    time.Duration(cfg.Notifications.BalanceBurnRateWindowMinutes) * time.Minute,
-		BalanceBurnRateMinDrop:                   cfg.Notifications.BalanceBurnRateMinDrop,
-		BalanceBurnRateMaxDuration:               time.Duration(cfg.Notifications.BalanceBurnRateMaxHours) * time.Hour,
-		ActiveGroupBalanceRiskEnabled:            cfg.Notifications.ActiveGroupBalanceRiskEnabled,
-		ActiveGroupRemainingThresholdPct:         cfg.Notifications.ActiveGroupRemainingThresholdPct,
-		SubscriptionDailyRemainingThresholdPct:   cfg.Notifications.SubscriptionDailyRemainingThresholdPct,
-		SubscriptionWeeklyRemainingThresholdPct:  cfg.Notifications.SubscriptionWeeklyRemainingThresholdPct,
-		SubscriptionMonthlyRemainingThresholdPct: cfg.Notifications.SubscriptionMonthlyRemainingThresholdPct,
-		SubscriptionExpiryThreshold:              time.Duration(cfg.Notifications.SubscriptionExpiryThresholdHours) * time.Hour,
-		SubscriptionAlertCooldown:                time.Duration(cfg.Notifications.SubscriptionAlertCooldownMinutes) * time.Minute,
-		SchedulerKeyErrorRateThreshold:           cfg.Notifications.SchedulerKeyErrorRateThresholdPct / 100,
-		SchedulerKeyErrorMinRequests1m:           int64(cfg.Notifications.SchedulerKeyErrorMinRequests1m),
-		SchedulerKeyAlertCooldown:                time.Duration(cfg.Notifications.SchedulerKeyAlertCooldownMinutes) * time.Minute,
-		SendMaxAttempts:                          cfg.Notifications.SendMaxAttempts,
-	})
+	dispatcher := notify.NewDispatcher(notifies, cipher, log, runtimeconfig.BuildNotifyPolicy(cfg))
 	dispatcher.UpdateProxyConfig(cfg.Proxy)
 	monitorSvc := monitor.NewService(channels, announcements, rates, monLogs, channelSvc, dispatcher, log)
 
@@ -218,9 +197,11 @@ func main() {
 	gin.SetMode(cfg.Server.Mode)
 	router := gin.New()
 	router.Use(gin.Recovery())
-	if len(cfg.Server.TrustedProxies) > 0 {
-		_ = router.SetTrustedProxies(cfg.Server.TrustedProxies)
+	trustedProxies := cfg.Server.TrustedProxies
+	if len(trustedProxies) == 0 {
+		trustedProxies = []string{"127.0.0.1", "::1", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7"}
 	}
+	_ = router.SetTrustedProxies(trustedProxies)
 
 	var frontendFS fs.FS
 	if web.HasFrontend() {

@@ -1,16 +1,20 @@
 # Caddy 反代示例（自动 HTTPS）
 
-# 方式一：独立子域名（使用默认 VITE_BASE_PATH=/ 镜像）
+# 方式一：独立子域名
 ops.your-domain.example {
     reverse_proxy 127.0.0.1:8418 {
         flush_interval -1
     }
 }
 
-# 方式二：挂在主站 /ops/ 子路径下（构建镜像时传 --build-arg VITE_BASE_PATH=/ops/）
+# 方式二：挂在主站 /ops/ 子路径下（在 .env 设置 OPS_BASE_PATH=/ops，无需重编镜像）
 # your-domain.example {
+#     @ops_blocked_probe path /ops/api/ohlao/group-status
+#     respond @ops_blocked_probe 404
+#
 #     handle_path /ops/* {
 #         reverse_proxy 127.0.0.1:8418 {
+#             header_up X-Forwarded-Prefix /ops
 #             flush_interval -1
 #         }
 #     }

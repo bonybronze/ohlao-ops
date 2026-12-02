@@ -33,9 +33,9 @@ OPS_DATABASE_PASSWORD=请替换为数据库强密码
 
 > 使用 **路线 A1（SQLite）** 时不需要配置 `OPS_DATABASE_PASSWORD`；使用官方预编译镜像可直接从 GitHub Container Registry 拉取：
 > ```sh
-> docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.0.0
+> docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.1.4
 > ```
-> 若在 `.env` 中设置 `OPS_IMAGE=ghcr.io/margetrp-hub/ohlao-ops:v1.0.0`，启动时无需本机编译即可直接拉起。
+> 若在 `.env` 中设置 `OPS_IMAGE=ghcr.io/margetrp-hub/ohlao-ops:v1.1.4`，启动时无需本机编译即可直接拉起。
 
 ---
 

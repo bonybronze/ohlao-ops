@@ -10,6 +10,7 @@ import (
 type LoginRateLimiter struct {
 	mu           sync.Mutex
 	maxFailures  int
+	maxBuckets   int
 	window       time.Duration
 	now          func() time.Time
 	buckets      map[string]*loginAttemptBucket
@@ -31,6 +32,7 @@ func NewLoginRateLimiter(maxFailures int, window time.Duration) *LoginRateLimite
 	}
 	return &LoginRateLimiter{
 		maxFailures:  maxFailures,
+		maxBuckets:   4096,
 		window:       window,
 		now:          time.Now,
 		buckets:      make(map[string]*loginAttemptBucket),
@@ -87,6 +89,12 @@ func (l *LoginRateLimiter) RecordFailure(key string) {
 	l.pruneLocked(now)
 	b, ok := l.buckets[key]
 	if !ok {
+		if l.maxBuckets > 0 && len(l.buckets) >= l.maxBuckets {
+			l.forcePruneLocked(now)
+			if len(l.buckets) >= l.maxBuckets {
+				l.evictOldestLocked()
+			}
+		}
 		b = &loginAttemptBucket{}
 		l.buckets[key] = b
 	}
@@ -114,6 +122,10 @@ func (l *LoginRateLimiter) pruneLocked(now time.Time) {
 	if len(l.buckets) == 0 || now.Sub(l.lastPrunedAt) < l.window {
 		return
 	}
+	l.forcePruneLocked(now)
+}
+
+func (l *LoginRateLimiter) forcePruneLocked(now time.Time) {
 	cutoff := now.Add(-l.window)
 	for k, b := range l.buckets {
 		kept := b.failures[:0]
@@ -129,6 +141,24 @@ func (l *LoginRateLimiter) pruneLocked(now time.Time) {
 		}
 	}
 	l.lastPrunedAt = now
+}
+
+func (l *LoginRateLimiter) evictOldestLocked() {
+	var oldestKey string
+	var oldestLast time.Time
+	for k, b := range l.buckets {
+		var last time.Time
+		if n := len(b.failures); n > 0 {
+			last = b.failures[n-1]
+		}
+		if oldestKey == "" || last.Before(oldestLast) {
+			oldestKey = k
+			oldestLast = last
+		}
+	}
+	if oldestKey != "" {
+		delete(l.buckets, oldestKey)
+	}
 }
 
 // LoginFailureStat captures active login failure pressure for a single source IP.

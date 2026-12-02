@@ -99,4 +99,18 @@ func TestRegisterFrontendRuntimeSubpath(t *testing.T) {
 			t.Fatalf("XSS payload reflected into html: %s", rec.Body.String())
 		}
 	})
+
+	t.Run("subpath healthz does not hit SPA fallback", func(t *testing.T) {
+		t.Setenv("OPS_BASE_PATH", "/ops")
+		r := gin.New()
+		Register(r, &Deps{Frontend: dist})
+
+		for _, target := range []string{"/ops/healthz", "/monitor/healthz"} {
+			rec := httptest.NewRecorder()
+			r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
+			if strings.Contains(rec.Body.String(), "<html") {
+				t.Fatalf("%s returned SPA HTML instead of health handler: %s", target, rec.Body.String())
+			}
+		}
+	})
 }

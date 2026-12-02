@@ -20,8 +20,6 @@ services:
   app:
     build:
       context: .
-      args:
-        VITE_BASE_PATH: ${VITE_BASE_PATH:-/}
     image: ${OPS_IMAGE:-ohlao-ops:local}
     container_name: ohlao-ops
     restart: unless-stopped

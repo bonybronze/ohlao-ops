@@ -108,4 +108,56 @@ func TestSecurityEndpointsRequireAuthAndPersistPolicyAndEvents(t *testing.T) {
 	if policyResp.Data.AutoNotify || policyResp.Data.CooldownMinutes != 20 {
 		t.Fatalf("unexpected saved policy response: %+v", policyResp)
 	}
+
+	// Overview cache hit & invalidation on policy update
+	ovReq1 := httptest.NewRequest(http.MethodGet, "/api/ohlao/security/overview?window=1h", nil)
+	ovReq1.Header.Set("Authorization", "Bearer "+token)
+	ovRec1 := httptest.NewRecorder()
+	r.ServeHTTP(ovRec1, ovReq1)
+	if ovRec1.Code != http.StatusOK {
+		t.Fatalf("first overview status = %d", ovRec1.Code)
+	}
+	var ov1, ov2, ov3 struct {
+		Data struct {
+			GeneratedAt time.Time `json:"generated_at"`
+			Policy      struct {
+				CooldownMinutes int `json:"cooldown_minutes"`
+			} `json:"policy"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(ovRec1.Body.Bytes(), &ov1); err != nil {
+		t.Fatal(err)
+	}
+
+	time.Sleep(5 * time.Millisecond)
+	ovReq2 := httptest.NewRequest(http.MethodGet, "/api/ohlao/security/overview?window=1h", nil)
+	ovReq2.Header.Set("Authorization", "Bearer "+token)
+	ovRec2 := httptest.NewRecorder()
+	r.ServeHTTP(ovRec2, ovReq2)
+	if err := json.Unmarshal(ovRec2.Body.Bytes(), &ov2); err != nil {
+		t.Fatal(err)
+	}
+	if !ov2.Data.GeneratedAt.Equal(ov1.Data.GeneratedAt) {
+		t.Fatalf("expected cached overview generated_at %v, got %v", ov1.Data.GeneratedAt, ov2.Data.GeneratedAt)
+	}
+
+	policyReq2 := httptest.NewRequest(http.MethodPut, "/api/ohlao/security/policy", bytes.NewBufferString(`{"enabled":true,"auto_notify":false,"notify_min_severity":"critical","cooldown_minutes":35}`))
+	policyReq2.Header.Set("Authorization", "Bearer "+token)
+	policyReq2.Header.Set("Content-Type", "application/json")
+	policyRec2 := httptest.NewRecorder()
+	r.ServeHTTP(policyRec2, policyReq2)
+	if policyRec2.Code != http.StatusOK {
+		t.Fatalf("second policy update status = %d", policyRec2.Code)
+	}
+
+	ovReq3 := httptest.NewRequest(http.MethodGet, "/api/ohlao/security/overview?window=1h", nil)
+	ovReq3.Header.Set("Authorization", "Bearer "+token)
+	ovRec3 := httptest.NewRecorder()
+	r.ServeHTTP(ovRec3, ovReq3)
+	if err := json.Unmarshal(ovRec3.Body.Bytes(), &ov3); err != nil {
+		t.Fatal(err)
+	}
+	if ov3.Data.Policy.CooldownMinutes != 35 {
+		t.Fatalf("expected invalidated overview policy cooldown 35, got %d", ov3.Data.Policy.CooldownMinutes)
+	}
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import {
@@ -29,9 +29,18 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useConfirm } from "@/components/ui/confirm-dialog";
-import { CaptchaFormDialog } from "@/components/monitor/captcha-form-dialog";
-import { NotificationFormDialog } from "@/components/monitor/notification-form-dialog";
 import { apiFetch, getToken } from "@/lib/api";
+
+const CaptchaFormDialog = lazy(() =>
+  import("@/components/monitor/captcha-form-dialog").then((m) => ({
+    default: m.CaptchaFormDialog,
+  })),
+);
+const NotificationFormDialog = lazy(() =>
+  import("@/components/monitor/notification-form-dialog").then((m) => ({
+    default: m.NotificationFormDialog,
+  })),
+);
 import { withAppBase } from "@/lib/base-path";
 import { useTriggerRefresh } from "@/lib/refresh-context";
 import type {
@@ -94,15 +103,24 @@ import { SettingsBackupProxySections } from "@/features/settings/backup-proxy-se
 type SettingsTopTab = "system" | "notifications" | "captcha";
 export default function SettingsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const rawTabParam = searchParams.get("tab");
+  const requestedTab: SettingsTopTab =
+    rawTabParam === "notifications"
+      ? "notifications"
+      : rawTabParam === "captcha"
+        ? "captcha"
+        : "system";
+  const requestedNotificationScope = searchParams.get("scope") === "delivery" ? "delivery" : "routes";
+  const [activeTab, setActiveTab] = useState<SettingsTopTab>(requestedTab);
   const query = useSystemConfig();
   const authEnvironment = query.data?.auth_environment ?? {};
   const notifications = useNotificationChannels();
-  const captchas = useCaptchaConfigs();
-  const summary = useDashboardSummary();
-  const notificationLogs = useNotificationLogs(1, 10);
+  const captchas = useCaptchaConfigs(activeTab !== "notifications");
+  const summary = useDashboardSummary(activeTab === "system");
+  const notificationLogs = useNotificationLogs(1, 10, activeTab !== "captcha");
   const appVersion = useAppVersion();
   const accountingSource = useAccountingSourceStatus();
-  const backupStatus = useSystemBackupStatus();
+  const backupStatus = useSystemBackupStatus(activeTab === "system");
   const refresh = useTriggerRefresh();
   const { confirm, dialog: confirmDialog } = useConfirm();
   const [form, setForm] = useState<SystemConfig | null>(null);
@@ -119,23 +137,16 @@ export default function SettingsPage() {
   const [editingNotification, setEditingNotification] =
     useState<NotificationChannel | null>(null);
   const [notificationOpen, setNotificationOpen] = useState(false);
+  const [notificationDialogMounted, setNotificationDialogMounted] = useState(false);
   const [editingCaptcha, setEditingCaptcha] = useState<CaptchaConfig | null>(
     null,
   );
   const [captchaOpen, setCaptchaOpen] = useState(false);
+  const [captchaDialogMounted, setCaptchaDialogMounted] = useState(false);
   const [busyNotificationID, setBusyNotificationID] = useState<number | null>(
     null,
   );
   const [busyCaptchaID, setBusyCaptchaID] = useState<number | null>(null);
-  const rawTabParam = searchParams.get("tab");
-  const requestedTab: SettingsTopTab =
-    rawTabParam === "notifications"
-      ? "notifications"
-      : rawTabParam === "captcha"
-        ? "captcha"
-        : "system";
-  const requestedNotificationScope = searchParams.get("scope") === "delivery" ? "delivery" : "routes";
-  const [activeTab, setActiveTab] = useState<SettingsTopTab>(requestedTab);
   const [systemScope, setSystemScope] = useState<SystemSettingScope>("basic");
   const [notificationScope, setNotificationScope] = useState(requestedNotificationScope);
   const [notificationDialogMode, setNotificationDialogMode] =
@@ -161,6 +172,14 @@ export default function SettingsPage() {
       setNotificationScope(requestedNotificationScope);
     }
   }, [requestedNotificationScope, requestedTab]);
+
+  useEffect(() => {
+    if (notificationOpen) setNotificationDialogMounted(true);
+  }, [notificationOpen]);
+
+  useEffect(() => {
+    if (captchaOpen) setCaptchaDialogMounted(true);
+  }, [captchaOpen]);
 
   function changeSettingsTab(value: string) {
     const nextTab: SettingsTopTab =
@@ -598,6 +617,11 @@ export default function SettingsPage() {
                   <Badge variant="outline" className="border-border bg-background">
                     当前版本 {versionInfo?.version || "加载中"}
                   </Badge>
+                  {versionInfo?.author ? (
+                    <Badge variant="outline" className="border-border bg-background font-mono">
+                      作者 {versionInfo.author}
+                    </Badge>
+                  ) : null}
                   {versionInfo?.update_error ? (
                     <Badge
                       variant="outline"
@@ -1429,24 +1453,32 @@ export default function SettingsPage() {
         </div>
       </div>
 
-      <NotificationFormDialog
-        open={notificationOpen}
-        onOpenChange={(open) => {
-          setNotificationOpen(open);
-          if (!open) setEditingNotification(null);
-        }}
-        channel={editingNotification}
-        mode={notificationDialogMode}
-      />
+      {notificationDialogMounted ? (
+        <Suspense fallback={null}>
+          <NotificationFormDialog
+            open={notificationOpen}
+            onOpenChange={(open) => {
+              setNotificationOpen(open);
+              if (!open) setEditingNotification(null);
+            }}
+            channel={editingNotification}
+            mode={notificationDialogMode}
+          />
+        </Suspense>
+      ) : null}
 
-      <CaptchaFormDialog
-        open={captchaOpen}
-        onOpenChange={(open) => {
-          setCaptchaOpen(open);
-          if (!open) setEditingCaptcha(null);
-        }}
-        config={editingCaptcha}
-      />
+      {captchaDialogMounted ? (
+        <Suspense fallback={null}>
+          <CaptchaFormDialog
+            open={captchaOpen}
+            onOpenChange={(open) => {
+              setCaptchaOpen(open);
+              if (!open) setEditingCaptcha(null);
+            }}
+            config={editingCaptcha}
+          />
+        </Suspense>
+      ) : null}
 
       {confirmDialog}
     </section>

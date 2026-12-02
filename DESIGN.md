@@ -6,20 +6,20 @@
 
 生产是一套 Go API/采集/调度进程，内嵌 React / TypeScript / Vite / Tailwind 前端。**PostgreSQL 18** 是生产默认推荐运行数据库（支持与 Sub2API 共用实例并使用独立库）；同时支持显式配置 `DATABASE_DRIVER=sqlite` 单文件轻量模式，供个人站长或纯上游监控快速免运维试用。Node 只参与构建与前端单测，Python 只用于显式本地校验、隐私审计与发布规划辅助（`scripts/release.py`）。
 
-| 左侧分组 | 左侧入口 | 路由 | 职责 | 页面 owner |
-| --- | --- | --- | --- | --- |
-| 总览 | 首页 | `/` | 余额、成本、趋势、引导卡片、倍率变更和公告 | `frontend/app/page.tsx` |
-| 监控与调度 | 实时监控 | `/runtime` | 号池状态、在线观测、采集日志与任务心跳 | `frontend/app/runtime-page.tsx` |
+| 核心 | 工作台 | `/` | 余额、成本、趋势、告警与急需处理中心、引导卡片、倍率变更和公告 | `frontend/app/page.tsx` |
+| 监控与调度 | 实时监控 | `/runtime`、`/runtime/alerts` | 号池状态、在线观测、错误指纹聚类、热态号池与采集日志 | `frontend/app/runtime-page.tsx`、`runtime-alerts-page.tsx` |
+| 监控与调度 | 状态监控 / 号池 | `/status`、`/pools`、`/proxy-pools` | 24 时段分组健康监控、全开源生态号池总览与代理池 | `frontend/app/group-status-page.tsx`、`account-pools-page.tsx`、`proxy-pools-page.tsx` |
 | 监控与调度 | 动态调度 | `/scheduler` | 自适应并发、三档健康调度（演练/调权/临停）、分组灰度、一键回滚与按需 AI 顾问 | `frontend/app/scheduler-page.tsx` |
+| 监控与调度 | 安全防护 | `/security` | 8 维只读安全威胁雷达、可疑 IP 榜、资金/支付异动、白话百科与多渠道报警 | `frontend/app/security-page.tsx` |
 | 渠道与倍率 | 倍率守护 | `/rates` | 倍率守护健康面板、5 类未知归因、上下游倍率对比 | `frontend/app/rates-page.tsx` |
-| 渠道与倍率 | 渠道管理 | `/channels` | 上游渠道 CRUD、凭证连接检查、余额日志与公告 | `frontend/app/channels-page.tsx` |
-| 经营与财务 | 经营分析 | `/analysis` | 多周期经营闭环（今日实时 `view=business` / 近7天 / 本月 / 上月 / 自定义）、趋势图表、渠道累计毛利排行与 Excel 导出 | `frontend/app/analysis-page.tsx` |
-| 经营与财务 | 财务核账 | `/ledger` | 历史日结确认（含原始差异对比与按需加载明细）、外购成本管理、套餐订阅账与活跃渠道充值对账 | `frontend/app/ledger-history-page.tsx`、`subscription-ledger-page.tsx`、`recharge-ledger-page.tsx`、`features/ledger/external-costs-drawer.tsx` |
-| 全局配置 | 系统设置 | `/settings` | 全局配置、认证/环境锁定状态、代理与备份、通知路由 | `frontend/app/settings-page.tsx` |
+| 渠道与倍率 | 渠道管理 | `/channels` | 上游渠道 CRUD、API Key/Token 免登录接入、凭证检查、余额日志与买卡密外链 | `frontend/app/channels-page.tsx` |
+| 经营与财务 | 经营分析 | `/analysis`、`/analysis/channels` | 多周期经营闭环（今日实时 `view=business` / 近7天 / 本月 / 上月 / 自定义）、三口径现金流、渠道毛利排行与 Excel 导出 | `frontend/app/analysis-page.tsx`、`analysis-channels-page.tsx` |
+| 经营与财务 | 财务核账 | `/ledger`、`/ledger/subscriptions`、`/ledger/recharges`、`/ledger/recharges/events` | 历史日结确认（含原始差异对比与按需加载明细）、外购成本管理、套餐订阅账与活跃渠道充值对账/变动明细 | `frontend/app/ledger-history-page.tsx`、`subscription-ledger-page.tsx`、`recharge-ledger-page.tsx`、`recharge-events-page.tsx` |
+| 全局配置 | 系统设置 | `/settings`（含 `/captcha`、`/notifications`） | 全局配置（含内部屏蔽账号与代理/备份）、认证/环境锁定状态、多渠道通知与打码余额 | `frontend/app/settings-page.tsx`、`captcha-page.tsx`、`notifications-page.tsx` |
 
-7 个主工作区及设置页在单页常驻外壳中切换，同时对所有历史兼容路径（如 `/operations` → `/rates`、`/ledger/today` → `/analysis`、`/monitor/runtime` → `/runtime`）保留透明兼容路由。`app-shell.tsx` 持有外壳与独立内容滚动区，`ops-navigation.ts` 统一导航分组与位置标题，`workspace-sidebar.tsx` 持有左侧分组入口、折叠与设置；`monitor-header.tsx` 保留实例切换、刷新、主题切换与添加站点操作。桌面导航可完全隐藏并记住选择，手机使用同一导航的抽屉。切页只替换内容，隐藏导航不触发采集或重新读取数据。前端业务面板与类型按域拆分为 `frontend/features/{operations,ledger,pools,scheduler,settings}/` 与 `frontend/lib/types/`（`api-types.ts` 保留全量 barrel 导出），按路由懒加载独立 chunk。
+主工作区与辅助页均在单页常驻悬浮液态玻璃外壳中切换，同时对所有历史兼容路径（如 `/operations` → `/rates`、`/ledger/today` → `/analysis`、`/monitor/runtime` → `/runtime`）保留透明兼容路由。`app-shell.tsx` 持有外壳与独立内容滚动区，`ops-navigation.ts` 统一导航分组与位置标题，`workspace-sidebar.tsx` 持有左侧分组入口、折叠、GitHub 仓外链与版本作者徽章；`monitor-header.tsx` 保留实例切换、刷新、主题切换与添加站点操作。桌面导航可完全隐藏并记住选择，手机使用同一导航的抽屉。切页只替换内容，隐藏导航不触发采集或重新读取数据。前端业务面板与类型按域拆分为 `frontend/features/{operations,ledger,pools,scheduler,settings}/` 与 `frontend/lib/types/`（`api-types.ts` 保留全量 barrel 导出），按路由及重型设置弹窗（`Suspense` + `lazy`）按需加载独立 chunk。
 
-视觉真实消费自研 MIT 开源设计系统 **`@ai-design-system/{tokens,styles,effects,stream,react}@1.1.0`**（锁定 tgz 存于 `frontend/vendor/`）。全站默认启用 **`data-ui-design="base"`**（`--ui-panel-radius: 12px`、`--ui-radius: 6px`），在 `globals.css` 导入 `core.css` 与 `languages.css` 并将 `--radius-lg`/`--radius-xl` 严格对齐 `--ui-panel-radius`、控件 `--radius`/`--radius-md` 对齐 `--ui-radius`，彻底消除上下圆角/直角混用的几何割裂。`theme-provider.tsx` 与顶栏「主题风格」菜单支持 `base`（默认）/ `geist`（墨界）/ `astryx` / `industrial` 四套语言和四套配色实时切换并持久化；基础行为复用 `frontend/components/ui` 的 React/Radix 控件，新引导与降级模块（`OnboardingGuide`、`Sub2APIRequiredNotice`）直接消费 `@ai-design-system/react/core` 原语。
+视觉真实消费自研 MIT 开源设计系统 **`@ai-design-system/{tokens,styles,effects,stream,react}@1.1.0`**（锁定 tgz 存于 `frontend/vendor/`）。全站默认启用 **`data-ui-design="liquid-glass"`** 与 **`glacier`（冰川）配色**，在 `globals.css` 导入 `layered.css` 并将 `--radius-lg`/`--radius-xl` 严格对齐 `--ui-panel-radius`、控件 `--radius`/`--radius-md` 对齐 `--ui-radius`，彻底消除上下圆角/直角混用的几何割裂。`theme-provider.tsx` 与顶栏「外观与主题」菜单支持 `liquid-glass` / `base` / `geist` / `astryx` / `industrial` / `editorial` 六套视觉语言与 `glacier` / `classic` / `obsidian` / `black-gold` 四套配色实时切换并持久化；基础行为复用 `frontend/components/ui` 的 React/Radix 控件，新引导与降级模块（`OnboardingGuide`、`Sub2APIRequiredNotice`）直接消费 `@ai-design-system/react/core` 原语。
 
 未接入 Sub2API 的新站或纯上游监控模式通过 `/api/system/capabilities` 自动识别能力边界：首页仅展示“开始使用 3 步引导”与上游渠道指标，禁用无效的 Sub2API 查询，动态调度、经营闭环、套餐账与账号池页面平滑展示 `Sub2APIRequiredNotice` 接入指南而不出现红框报错。
 
@@ -35,7 +35,10 @@
 | --- | --- | --- |
 | 双轨库连接与外接池防护 | `backend/storage/storage.go`、`cmd/server/main.go`、`backend/sub2api/db.go` | 默认推荐 PostgreSQL（注入 30s `statement_timeout` 与 `idle_in_transaction_session_timeout` 并配置 `ConnMaxLifetime`/`ConnMaxIdleTime`）；显式允许 `DATABASE_DRIVER=sqlite`（WAL + busy_timeout）轻量单文件模式；外接 Sub2API/NewAPI 池按 DSN 健康复用并在停机时由 `api.CloseExternalDatabases` 关闭 |
 | Sub2API 调度写适配器 | `backend/sub2api/writer.go` | 支持 `db`（事务 SQL + `scheduler_outbox`）与 `api`（Admin HTTP API）双模式写入，保留写入开关与审计记录，不改变金钱/分组写入不重试原则 |
-| 安全头与登录防爆破 | `backend/auth/ratelimit.go`、`backend/api/api.go`、`backend/api/auth.go` | 按客户端 IP 滑动窗口限制登录失败（10 分钟 10 次失败拦截返回 HTTP `429` + `Retry-After`，登录成功重置）；全局响应头注入 `nosniff`/`SAMEORIGIN`/`Referrer-Policy` 及 10MB 请求体上限 |
+| 安全头、登录防爆破与可信代理 | `backend/auth/ratelimit.go`、`backend/api/api.go`、`backend/api/auth.go`、`cmd/server/main.go` | 按客户端 IP 滑动窗口限制登录失败（10 分钟 10 次失败拦截返回 HTTP `429` + `Retry-After`，上限 `4096` 桶防内存膨胀）；`TrustedProxies` 未配置时默认仅信任回环与内网 CIDR 防止公网直连伪造 `X-Forwarded-For`；全局注入 `nosniff`/`SAMEORIGIN`/`Referrer-Policy` 及 10MB 请求体上限 |
+| 安全威胁巡检与概览缓存 | `backend/security/engine.go`、`backend/api/ohlao_security.go` | 只读巡检 8 维威胁并支持多渠道冷却报警；单次批量查询 `information_schema.tables` + 5 分钟连接池级缓存；`/api/ohlao/security/overview` 提供 10s 短缓存与并发合并，并在 `ack`/手动扫描/保存策略时即时失效 |
+| 统一通知策略与运维推送 | `backend/runtimeconfig/runtime.go` (`BuildNotifyPolicy`)、`backend/notify/` | 冷启动与配置热重载共用 `BuildNotifyPolicy`（含 `RateMarginInversionCooldown`）；Webhook 原生支持 `ops_bot` 与 JSON 转义 `custom_json` 模板 |
+| 内部屏蔽账号与多站隔离 | `backend/api/accounting_source.go`、`backend/config/config.go`、`backend/storage/owned_sites.go` | `accounting.internalUserEmails` 与 `OHLAO_INTERNAL_USER_EMAILS` 联动排重统计并支持界面可视化热更新；`OwnedSite.site_role`（`site` / `pool`）严格隔离独立副站与接入号池 |
 | 系统能力发现接口 | `backend/api/capabilities.go`、`frontend/lib/queries.ts` | `GET /api/system/capabilities` 输出 `app_title`、`version`、`database_driver`、`auth_enabled`、`sub2api_configured`、`sub2api_connected`、`sub2api_writer_mode` 及任务心跳，驱动前端按能力优雅降级 |
 | 后台任务生命周期 | `backend/jobs/runner.go`、`cmd/server/main.go` | 统一周期任务注册、心跳观测与受控停止；停机按 `srv.Shutdown` → `jobRunner.Stop` → `sch.Stop` → `cpuGuard.Stop` → `apiDeps.WaitAsync` → `CloseExternalDatabases` → `sqlDB.Close` 顺序收口 |
 | 运行热态聚合缓存 | `backend/api/ohlao_hot_state.go` | `loadOHLaoRuntimeHotState` 并发聚合查询并接入 8s TTL 本地缓存 + `singleflight` 合并防击穿，可选由 `jobs.Runner` 后台周期预热 |

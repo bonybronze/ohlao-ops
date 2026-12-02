@@ -35,6 +35,7 @@ export function WorkspaceSidebar() {
   const capabilities = useSystemCapabilities()
   const appTitle = version.data?.title?.trim() || "OHLao Ops"
   const appVersionText = version.data?.version?.trim()
+  const appAuthor = version.data?.author?.trim()
   const repoURL = version.data?.repo_url?.trim() || "https://github.com/margetrp-hub/ohlao-ops"
   const activeSection = workspaceSection(location.pathname, location.search)
   const sub2apiConnected = capabilities.data?.sub2api_connected ?? false
@@ -56,7 +57,7 @@ export function WorkspaceSidebar() {
           <span className="min-w-0 group-data-[collapsible=icon]:hidden">
             <span className="block truncate text-[15px] font-semibold tracking-tight text-foreground">{appTitle}</span>
             <span className="mt-1 inline-flex items-center rounded-full border border-border/70 bg-background/65 px-2 py-px font-mono text-[10px] font-medium text-muted-foreground">
-              {appVersionText ? `v${appVersionText}` : "WORKBENCH"}
+              {appVersionText ? `v${appVersionText}` : "WORKBENCH"}{appAuthor ? ` · ${appAuthor}` : ""}
             </span>
           </span>
         </Link>

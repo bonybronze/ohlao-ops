@@ -94,12 +94,28 @@ def scan_tracked_audit() -> list[dict[str, object]]:
         for lineno, line in enumerate(text.splitlines(), 1):
             if PRIVATE_KEY_RE.search(line):
                 findings.append({"file": rel_norm, "rule": "private_key_block", "line": lineno})
+            if (
+                rel_norm == "README.md"
+                or rel_norm.startswith("docs/")
+                or rel_norm.startswith("deploy/")
+                or rel_norm.startswith("docker-compose")
+            ) and "VITE_BASE_PATH" in line:
+                findings.append({"file": rel_norm, "rule": "deprecated_vite_base_path_doc", "line": lineno, "match": "VITE_BASE_PATH"})
             for rule_name, pattern in active_rules:
                 for m in pattern.finditer(line):
                     matched = m.group(0)
                     if rule_name == "local_user_or_ssh_path" and matched.endswith(".key") and ALLOWED_EXT_PATH_EXCEPTIONS.search(line):
                         continue
                     findings.append({"file": rel_norm, "rule": rule_name, "line": lineno, "match": matched})
+    readme_path = ROOT / "README.md"
+    if readme_path.is_file():
+        expected_version = read_app_version()
+        readme_text = readme_path.read_text(encoding="utf-8")
+        badge_match = re.search(r"Release-v(\d+\.\d+\.\d+)-", readme_text)
+        if not badge_match:
+            findings.append({"file": "README.md", "rule": "readme_version_mismatch", "line": 0, "match": f"missing badge for v{expected_version}"})
+        elif badge_match.group(1) != expected_version:
+            findings.append({"file": "README.md", "rule": "readme_version_mismatch", "line": 0, "match": f"badge v{badge_match.group(1)} != v{expected_version}"})
     return findings
 
 
