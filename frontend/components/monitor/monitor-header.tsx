@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
-import { useLocation } from "react-router-dom"
+import { Link, useLocation } from "react-router-dom"
 import { useTheme } from "next-themes"
-import { Check, ChevronDown, LogOut, Palette, Pencil, Plus, RefreshCw, Search, Sun, Moon } from "lucide-react"
+import { Check, ChevronDown, LogOut, Palette, Pencil, Plus, Power, RefreshCw, Search, Settings, Sun, Moon } from "lucide-react"
 import { openCommandPalette } from "@/components/command-palette"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { workspaceBreadcrumb, workspaceSection } from "@/lib/ops-navigation"
@@ -36,7 +36,7 @@ import { apiFetch } from "@/lib/api"
 import { useAddOwnedSite } from "@/lib/add-owned-site-context"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import { useTriggerRefresh } from "@/lib/refresh-context"
-import { useAppVersion, useChannels, useMainInstanceConfig, useOwnedSites, useSystemConfig } from "@/lib/queries"
+import { useAppVersion, useChannels, useMainInstanceConfig, useOwnedSites, useSystemCapabilities, useSystemConfig } from "@/lib/queries"
 import type { AppVersion, Channel, ChannelType, OwnedSite } from "@/lib/api-types"
 import { channelTypeLabel, relativeTime } from "@/lib/format"
 import { DENSITY_PRESETS, DESIGN_PRESETS, PALETTE_PRESETS, THEME_BUNDLES, useDesignPreferences } from "@/components/theme-provider"
@@ -58,6 +58,14 @@ interface HeaderInstance {
   site?: OwnedSite
 }
 
+function GitHubMark() {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className="size-3.5 shrink-0" aria-hidden="true">
+      <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z" />
+    </svg>
+  )
+}
+
 export function MonitorHeader() {
   const location = useLocation()
   const { resolvedTheme, setTheme } = useTheme()
@@ -71,6 +79,7 @@ export function MonitorHeader() {
   const systemConfig = useSystemConfig()
   const mainInstanceConfig = useMainInstanceConfig()
   const appVersion = useAppVersion()
+  const capabilities = useSystemCapabilities()
   const [mounted, setMounted] = useState(false)
   const [syncing, setSyncing] = useState(false)
   const [checkingVersion, setCheckingVersion] = useState(false)
@@ -88,6 +97,9 @@ export function MonitorHeader() {
   const latestVersion = appVersion.data?.latest_version?.trim()
   const updateAvailable = Boolean(appVersion.data?.update_available && latestVersion)
   const updateURL = appVersion.data?.release_url?.trim() || appVersion.data?.repo_url?.trim()
+  const repoURL = appVersion.data?.repo_url?.trim() || "https://github.com/margetrp-hub/ohlao-ops"
+  const sub2apiConnected = capabilities.data?.sub2api_connected ?? false
+  const desktopMode = capabilities.data?.desktop_mode ?? false
   const multiInstanceEnabled = Boolean(systemConfig.data?.config?.upstream?.multiInstanceMonitoringEnabled)
 
   useEffect(() => setMounted(true), [])
@@ -136,6 +148,15 @@ export function MonitorHeader() {
     setSyncing(true)
     refresh()
     setTimeout(() => setSyncing(false), 800)
+  }
+
+  async function handleDesktopQuit() {
+    try {
+      await apiFetch<{ ok: boolean }>("/desktop/quit", { method: "POST" })
+      toast.info("桌面端正在安全退出…")
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "退出失败")
+    }
   }
 
   async function handleCheckVersion() {
@@ -206,22 +227,22 @@ export function MonitorHeader() {
   const crumb = workspaceBreadcrumb(location.pathname, location.search)
 
   return (
-    <header className="ops-workspace-header z-20 mx-2.5 mt-2 flex h-13 shrink-0 items-center gap-2 rounded-2xl border px-3 sm:mx-3.5 sm:gap-3 sm:px-3.5">
+    <header className="ops-workspace-header z-20 mx-2.5 mt-2 flex h-13 shrink-0 items-center gap-2 rounded-2xl border px-3 sm:mx-3.5 sm:gap-2.5 sm:px-3.5">
       <SidebarTrigger className="size-8 shrink-0 rounded-xl border border-border/60 bg-background/55 hover:bg-muted/70" />
-      <div className="flex min-w-0 shrink-0 items-center gap-2">
+      <div className="flex min-w-0 shrink items-center gap-2">
         <nav aria-label="当前位置" className="flex min-w-0 items-center gap-1.5 text-xs sm:text-[13px]">
-          <span className="hidden text-muted-foreground sm:inline">{crumb.group}</span>
-          <span className="hidden text-muted-foreground/60 sm:inline">›</span>
+          <span className="hidden shrink-0 text-muted-foreground sm:inline">{crumb.group}</span>
+          <span className="hidden shrink-0 text-muted-foreground/60 sm:inline">›</span>
           <h1 className="truncate font-semibold text-foreground">{crumb.page}</h1>
           {crumb.sub ? (
             <>
-              <span className="text-muted-foreground/60">›</span>
+              <span className="shrink-0 text-muted-foreground/60">›</span>
               <span className="truncate font-medium text-brand">{crumb.sub}</span>
             </>
           ) : null}
         </nav>
         {version ? (
-          <div className="hidden items-center gap-1.5 rounded-full border border-border/60 bg-background/50 px-2 py-0.5 text-[10px] leading-4 text-muted-foreground sm:flex">
+          <div className="hidden shrink-0 items-center gap-1.5 rounded-full border border-border/60 bg-background/50 px-2 py-0.5 text-[10px] leading-4 text-muted-foreground sm:flex">
             <button
               type="button"
               className="font-mono underline-offset-2 hover:text-foreground hover:underline"
@@ -240,17 +261,17 @@ export function MonitorHeader() {
         ) : null}
       </div>
 
-      <div className="flex min-w-0 flex-1 items-center sm:pl-2">
+      <div className="flex min-w-0 flex-1 items-center overflow-hidden sm:pl-1">
         {globalPage ? null : <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
               variant="outline"
               size="sm"
-              className="h-8 min-w-0 max-w-[260px] gap-1.5 rounded-xl border-border/60 bg-background/55 px-2 text-left shadow-none hover:bg-background/85 sm:gap-2 sm:px-2.5"
+              className="h-8 min-w-0 max-w-full shrink overflow-hidden gap-1.5 rounded-xl border-border/60 bg-background/55 px-2 text-left shadow-none hover:bg-background/85 sm:max-w-[230px] sm:gap-2 sm:px-2.5"
               disabled={!selectedInstance}
               aria-label={`选择平台实例：${selectedInstance?.name ?? "读取中"}`}
             >
-              <span className="hidden text-[11px] font-normal text-muted-foreground lg:inline">实例</span>
+              <span className="hidden shrink-0 text-[11px] font-normal text-muted-foreground lg:inline">实例</span>
               {selectedInstance ? (
                 <>
                   <span className={cn("hidden size-1.5 shrink-0 rounded-full sm:block", instanceDotClass(selectedInstance))} />
@@ -298,7 +319,7 @@ export function MonitorHeader() {
           <span className="hidden md:inline">快速跳转</span>
           <kbd className="hidden rounded border border-border bg-muted px-1 py-0.2 font-mono text-[10px] md:inline-block">⌘K</kbd>
         </Button>
-        {!globalPage ? <span className="hidden text-[11px] text-muted-foreground xl:inline">
+        {!globalPage ? <span className="hidden shrink-0 text-[11px] text-muted-foreground 2xl:inline">
           上次采集 <span className="ml-1 text-foreground">{relativeTime(lastCollectedAt)}</span>
         </span> : null}
         {!ledgerPage ? (
@@ -323,6 +344,58 @@ export function MonitorHeader() {
           <Plus className="size-3.5" />
           <span className="hidden sm:inline">{poolPage ? "新增监控项" : "添加实例"}</span>
         </Button>
+        <Tooltip delayDuration={200}>
+          <TooltipTrigger asChild>
+            <div
+              className="hidden h-8 items-center gap-1.5 rounded-xl border border-border/60 bg-background/55 px-2.5 text-[11px] text-muted-foreground lg:inline-flex"
+              aria-label={desktopMode ? (sub2apiConnected ? "桌面版 · Sub2API 已连接" : "桌面版 · 本地 SQLite") : (sub2apiConnected ? "Sub2API 已连接" : "Sub2API 未连接")}
+            >
+              <span
+                className={cn(
+                  "size-2 shrink-0 rounded-full",
+                  sub2apiConnected ? "bg-success ops-status-live" : "bg-muted-foreground/50",
+                )}
+                aria-hidden="true"
+              />
+              <span className="whitespace-nowrap">
+                {desktopMode ? (sub2apiConnected ? "桌面版 · Sub2API 已连接" : "桌面版 · 本地 SQLite") : (sub2apiConnected ? "Sub2API 已连接" : "Sub2API 未连接")}
+              </span>
+            </div>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" className="text-xs">
+            {sub2apiConnected ? "Sub2API 数据库已连接" : "Sub2API 数据库未连接（仅本地运行态）"}
+          </TooltipContent>
+        </Tooltip>
+        <Tooltip delayDuration={200}>
+          <TooltipTrigger asChild>
+            <Button
+              asChild
+              variant="ghost"
+              size="icon"
+              className={cn("size-8", globalPage && "bg-primary/15 text-foreground")}
+            >
+              <Link to="/settings" aria-label="系统设置">
+                <Settings className="size-3.5" />
+              </Link>
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" className="text-xs">系统设置</TooltipContent>
+        </Tooltip>
+        <Tooltip delayDuration={200}>
+          <TooltipTrigger asChild>
+            <Button asChild variant="ghost" size="icon" className="size-8">
+              <a
+                href={repoURL}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="打开 GitHub 项目仓库"
+              >
+                <GitHubMark />
+              </a>
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" className="text-xs">GitHub 项目仓库</TooltipContent>
+        </Tooltip>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon" className="size-8" aria-label="外观与主题">
@@ -465,6 +538,22 @@ export function MonitorHeader() {
             </div>
           </DropdownMenuContent>
         </DropdownMenu>
+        {desktopMode ? (
+          <Tooltip delayDuration={200}>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-8 text-muted-foreground hover:text-destructive"
+                onClick={() => void handleDesktopQuit()}
+                aria-label="安全退出桌面端"
+              >
+                <Power className="size-3.5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom" className="text-xs">退出桌面端</TooltipContent>
+          </Tooltip>
+        ) : null}
         {authDisabled ? null : (
           <Tooltip delayDuration={200}>
             <TooltipTrigger asChild>
