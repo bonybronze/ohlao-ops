@@ -33,14 +33,14 @@ OPS_DATABASE_PASSWORD=请替换为数据库强密码
 
 > 使用 **路线 A1（SQLite）** 时不需要配置 `OPS_DATABASE_PASSWORD`；使用官方预编译镜像可直接从 GitHub Container Registry 拉取：
 > ```sh
-> docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.1.5
+> docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.1.6
 > ```
-> 若在 `.env` 中设置 `OPS_IMAGE=ghcr.io/margetrp-hub/ohlao-ops:v1.1.5`，启动时无需本机编译即可直接拉起。
+> 若在 `.env` 中设置 `OPS_IMAGE=ghcr.io/margetrp-hub/ohlao-ops:v1.1.6`，启动时无需本机编译即可直接拉起。
 
 ### 路线 D：跨平台桌面版（零 Docker 双击即用）
 
-- **直接下载运行**：前往 GitHub Releases 下载对应系统压缩包（`ohlao-ops-desktop-v1.1.5-*`），解压后直接运行桌面可执行文件即可自动初始化本地 SQLite 数据库并拉起独立应用窗口（默认回环免登录；数据默认保存在系统配置目录，如 Windows `%APPDATA%\OHLaoOps`、macOS/Linux `~/.config/ohlao-ops`，也可追加 `-portable` 参数把数据保存在程序同级目录）。
-- **源码本地构建**：在仓库根目录运行 `python scripts/build-desktop.py --version v1.1.5`（可选 `--target windows/amd64`、`--target darwin/arm64`、`--target linux/amd64`）。
+- **直接下载运行**：前往 GitHub Releases 下载对应系统压缩包（`ohlao-ops-desktop-v1.1.6-*`），解压后直接运行桌面可执行文件即可自动初始化本地 SQLite 数据库并拉起独立应用窗口（默认回环免登录；数据默认保存在系统配置目录，如 Windows `%APPDATA%\OHLaoOps`、macOS/Linux `~/.config/ohlao-ops`，也可追加 `-portable` 参数把数据保存在程序同级目录）。
+- **源码本地构建**：在仓库根目录运行 `python scripts/build-desktop.py --version v1.1.6`（可选 `--target windows/amd64`、`--target darwin/arm64`、`--target linux/amd64`）。
 
 ---
 

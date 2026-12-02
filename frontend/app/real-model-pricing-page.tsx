@@ -53,6 +53,7 @@ import {
   formatRatio,
   officialDiscountLabel,
 } from "@/lib/format"
+import { percentText } from "@/features/ledger/accounting-range"
 import { useChannels, useOHLaoRealModelPricing } from "@/lib/queries"
 import { useTriggerRefresh } from "@/lib/refresh-context"
 import { cn } from "@/lib/utils"
@@ -565,7 +566,7 @@ export function RealModelPricingPage() {
           <CardContent className="pt-0 text-xs text-muted-foreground">
             <span>
               客户实收 {cnyMoney(summary?.total_customer_billed_cny, { precise: true })}
-              {summary?.profit_rate != null ? ` · 毛利率 ${summary.profit_rate.toFixed(1)}%` : ""}
+              {summary?.profit_rate != null ? ` · 毛利率 ${percentText(summary.profit_rate)}` : ""}
             </span>
           </CardContent>
         </Card>
@@ -595,7 +596,7 @@ export function RealModelPricingPage() {
           <CardContent className="pt-0 text-xs text-muted-foreground">
             <span>
               实测 {summary?.real_capture_channels ?? 0} 家 / 预估{" "}
-              {summary?.nominal_fallback_channels ?? 0} 家（偏差超 ±15% 告警）
+              {summary?.nominal_fallback_channels ?? 0} 家（偏差超 +15% 告警）
             </span>
           </CardContent>
         </Card>
@@ -682,8 +683,7 @@ export function RealModelPricingPage() {
                       {filteredModels.map((row) => {
                         const rowId = `${row.channel_id}-${row.model_name}`
                         const isReal = row.pricing_source === "real_capture"
-                        const driftAbs = Math.abs(row.ratio_drift_pct ?? 0)
-                        const driftWarn = isReal && driftAbs > 15
+                        const driftWarn = isReal && (row.ratio_drift_pct ?? 0) > 15
                         const linkedChannel = channelsMap.get(row.channel_id)
 
                         return (
@@ -838,7 +838,7 @@ export function RealModelPricingPage() {
                     <TableBody>
                       {filteredChannels.map((ch) => {
                         const isReal = ch.pricing_source === "real_capture"
-                        const driftWarn = isReal && Math.abs(ch.ratio_drift_pct ?? 0) > 15
+                        const driftWarn = isReal && (ch.ratio_drift_pct ?? 0) > 15
                         const draftVal = channelRateDrafts[ch.channel_id] ?? ""
                         const savedVal =
                           ch.quota_cny_rate_custom != null ? String(ch.quota_cny_rate_custom) : ""
@@ -963,7 +963,7 @@ export function RealModelPricingPage() {
                                 )}
                               >
                                 毛利 {cnyMoney(ch.profit_cny, { precise: true })}
-                                {ch.profit_rate != null ? ` (${ch.profit_rate.toFixed(1)}%)` : ""}
+                                {ch.profit_rate != null ? ` (${percentText(ch.profit_rate)})` : ""}
                               </div>
                             </TableCell>
                           </TableRow>

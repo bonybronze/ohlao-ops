@@ -44,7 +44,7 @@ const SAMPLE_SNAPSHOT: OHLaoRealModelPricingSnapshot = {
     total_customer_billed_quota: 60,
     total_customer_billed_cny: 60,
     total_profit_cny: 17.5,
-    profit_rate: 29.17,
+    profit_rate: 0.2917,
     avg_cny_per_official_usd: 0.94,
     avg_official_discount_ratio: 0.138,
     real_capture_channels: 1,
@@ -67,7 +67,7 @@ const SAMPLE_SNAPSHOT: OHLaoRealModelPricingSnapshot = {
       customer_billed_quota: 60,
       customer_billed_cny: 60,
       profit_cny: 17.5,
-      profit_rate: 29.17,
+      profit_rate: 0.2917,
       nominal_upstream_ratio: 1.0,
       real_upstream_ratio: 1.25,
       ratio_drift_pct: 25,
@@ -110,7 +110,7 @@ const SAMPLE_SNAPSHOT: OHLaoRealModelPricingSnapshot = {
       official_total_cost_usd: 45,
       customer_billed_cny: 60,
       profit_cny: 17.5,
-      profit_rate: 29.17,
+      profit_rate: 0.2917,
     },
   ],
 }
@@ -154,6 +154,7 @@ describe("RealModelPricingPage", () => {
     expect(screen.getByText("默认 1 刀 = ¥1 RMB")).toBeInTheDocument()
     expect(screen.getByText("claude-sonnet-4-5")).toBeInTheDocument()
     expect(screen.getAllByText("1.38 折").length).toBeGreaterThanOrEqual(2)
+    expect(screen.getByText(/毛利率 29\.2%/)).toBeInTheDocument()
     expect(screen.getByText("1 家")).toBeInTheDocument()
 
     const channelTab = screen.getByRole("tab", { name: /渠道 1 刀汇率与实测核验/ })
