@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-func launchDesktopWindow(baseURL, profileDir string, onWindowClosed func()) {
+func launchChromiumAppWindow(baseURL, profileDir string, onWindowClosed func()) {
 	browserBin := findChromiumBinary()
 	if browserBin != "" {
 		_ = os.MkdirAll(profileDir, 0o755)

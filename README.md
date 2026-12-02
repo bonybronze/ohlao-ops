@@ -2,10 +2,10 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Author: ohlao](https://img.shields.io/badge/Author-ohlao-111827.svg)
-[![Release: v1.1.7](https://img.shields.io/badge/Release-v1.1.7-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.1.7)
+[![Release: v1.1.8](https://img.shields.io/badge/Release-v1.1.8-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.1.8)
 ![QQ交流群: 260789529](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-260789529-12B7F5.svg)
 
-面向 **API 中转站长群体** 打造的开源运维、安全防护、动态调度与经营核账工作台（MIT License），现已发布 **`v1.1.7` 稳定版**。
+面向 **API 中转站长群体** 打造的开源运维、安全防护、动态调度与经营核账工作台（MIT License），现已发布 **`v1.1.8` 稳定版**。
 
 无论你是刚搭建第一个站的新手站长、需要用大白话看懂各类报错与安全风险，还是同时运维 **Sub2API / NewAPI / One-API / Codex2API / CPA / LiteLLM** 多套号池，**OHLao Ops** 都能让你在 3 分钟内拉起一套开箱即用的现代化控制台——覆盖 **实时安全防护中心（DDoS/爆破/批量注册/资金支付异动/多渠道秒级报警与新手白话百科）、GitHub 全开源生态号池整体总览、工作台告警中心、默认「液态玻璃」与「曜石黑金」材质主题、温柔智能调度、API Key 免登录直连与全链路现金流核账**。
 
@@ -15,8 +15,10 @@
 
 ---
 
-## v1.1.7 真实模型价格换算、开箱一键同步、跨平台桌面版与顶栏布局收敛（2026-12-03）
+## v1.1.8 真实模型价格换算、开箱一键同步、无边框原生桌面端与全站滑条重构（2026-12-03）
 
+- **Windows 原生无边框桌面壳与专属品牌 `.ico` 图标**：桌面端移除系统标题栏与四周原生框线（`WM_NCCALCSIZE` + Win11 原生圆角与投影），顶栏融合拖拽、双击最大化/还原、八方向边缘缩放与最小化/最大化/关闭三键控制，统一精简左侧品牌名为 `OHLao Ops`，并为 Windows 可执行文件与 Web 站点嵌入多尺寸专属品牌图标。
+- **全项目滑条样式深度重构**：解除标准属性对 WebKit 圆角滑条的覆盖冲突，主视图、侧边栏悬停隐形细滑条（4px）、弹窗下拉及 `ScrollArea` 组件统一升级为随「液态玻璃 / 黑金流光」配色自适应的微细胶囊滑条。
 - **顶栏右上角动作收敛与侧栏空间释放**：将连接状态指示胶囊（`Sub2API 已连接` / `桌面版 · 本地 SQLite`）、`系统设置`、`GitHub` 与桌面版 `安全退出桌面端` 统一收敛至顶栏右上角工具条，释放左侧边栏纵向导航空间。
 
 - **真实消费抓取驱动的真实模型价格自动换算 (`/rates/pricing`)**：默认按中转行业惯例 **`1 刀 = ¥1.00 RMB`**（支持在「系统设置 → 上游」与比价页热修改，亦支持按每个上游渠道单独覆盖单刀人民币汇率），结合上游真实消费抓取（`usage_logs`/扣费流水）与主站模型调用明细，自动算出各渠道各模型的 **Input / Output 实付人民币单价、综合实付均价、折合真美金、相当于官价几折、实测倍率 vs 标称偏差（超 +15% 掺水自动标红预警）与真实 RMB 毛利（精准百分比口径）**；无流量或纯上游模式自动降级提供标称折扣预估。
@@ -178,7 +180,7 @@ docker compose up -d
 - 也可直接拉取 GitHub Container Registry 官方多架构镜像（`linux/amd64` / `linux/arm64`）：
 
 ```bash
-docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.1.7
+docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.1.8
 ```
 
 - 详细文档导航：

@@ -67,7 +67,7 @@ vi.mock("@/lib/queries", () => ({
       name: "ohlao-ops",
       title: "OHLao Ops Desktop",
       author: "ohlao",
-      version: "1.1.7",
+      version: "1.1.8",
       repo_url: "https://github.com/margetrp-hub/ohlao-ops",
     },
     setData: vi.fn(),
@@ -90,9 +90,10 @@ describe("MonitorHeader top-right migrated actions", () => {
         dispatchEvent: vi.fn(),
       })),
     })
+    delete (window as unknown as { __OHLAO_DESKTOP_FRAMELESS__?: boolean }).__OHLAO_DESKTOP_FRAMELESS__
   })
 
-  it("renders desktop status, settings, GitHub, and quit button in header and omits them from sidebar footer", () => {
+  it("renders desktop status, settings, GitHub, short brand title OHLao Ops, and quit button in header and omits them from sidebar footer", () => {
     mockUseSystemCapabilities.mockReturnValue({
       data: {
         desktop_mode: true,
@@ -112,6 +113,8 @@ describe("MonitorHeader top-right migrated actions", () => {
       </MemoryRouter>,
     )
 
+    expect(screen.getByText("OHLao Ops")).toBeInTheDocument()
+    expect(screen.queryByText("OHLao Ops Desktop")).not.toBeInTheDocument()
     expect(screen.getByText("桌面版 · 本地 SQLite")).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "系统设置" })).toHaveAttribute("href", "/settings")
     expect(screen.getByRole("link", { name: "打开 GitHub 项目仓库" })).toHaveAttribute(
@@ -121,6 +124,33 @@ describe("MonitorHeader top-right migrated actions", () => {
     expect(screen.getByRole("button", { name: "安全退出桌面端" })).toBeInTheDocument()
     expect(screen.getAllByRole("link", { name: "系统设置" })).toHaveLength(1)
     expect(screen.getAllByRole("link", { name: "打开 GitHub 项目仓库" })).toHaveLength(1)
+  })
+
+  it("renders frameless window controls when __OHLAO_DESKTOP_FRAMELESS__ is enabled", () => {
+    ;(window as unknown as { __OHLAO_DESKTOP_FRAMELESS__?: boolean }).__OHLAO_DESKTOP_FRAMELESS__ = true
+    mockUseSystemCapabilities.mockReturnValue({
+      data: {
+        desktop_mode: true,
+        sub2api_connected: false,
+      },
+      loading: false,
+    })
+
+    render(
+      <MemoryRouter initialEntries={["/"]}>
+        <TooltipProvider>
+          <SidebarProvider>
+            <WorkspaceSidebar />
+            <MonitorHeader />
+          </SidebarProvider>
+        </TooltipProvider>
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByRole("button", { name: "最小化窗口" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "最大化窗口" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "关闭窗口" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "安全退出桌面端" })).not.toBeInTheDocument()
   })
 
   it("renders Sub2API connected status without desktop quit button when desktop_mode is false", () => {

@@ -19,6 +19,9 @@ func TestEnsureDesktopConfigCreatesSecureSQLiteDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadFile: %v", err)
 	}
+	if cfg.App.Title != "OHLao Ops" {
+		t.Fatalf("app.title = %q, want %q", cfg.App.Title, "OHLao Ops")
+	}
 	if cfg.Database.Driver != "sqlite" {
 		t.Fatalf("database.driver = %q, want sqlite", cfg.Database.Driver)
 	}
@@ -33,6 +36,22 @@ func TestEnsureDesktopConfigCreatesSecureSQLiteDefaults(t *testing.T) {
 	}
 	if cfg.Accounting.DefaultQuotaCNYRate != 1.0 || cfg.Accounting.LocalQuotaCNYRate != 1.0 || cfg.Accounting.OfficialUSDCNYRate != 7.25 {
 		t.Fatalf("unexpected accounting defaults: %+v", cfg.Accounting)
+	}
+
+	// Verify legacy "OHLao Ops Desktop" title auto-migrates to "OHLao Ops".
+	cfg.App.Title = "OHLao Ops Desktop"
+	if err := config.Save(cfgPath, cfg); err != nil {
+		t.Fatalf("Save legacy config: %v", err)
+	}
+	if err := ensureDesktopConfig(cfgPath, dir, 18418); err != nil {
+		t.Fatalf("ensureDesktopConfig migrate: %v", err)
+	}
+	migrated, err := config.LoadFile(cfgPath)
+	if err != nil {
+		t.Fatalf("LoadFile migrated: %v", err)
+	}
+	if migrated.App.Title != "OHLao Ops" {
+		t.Fatalf("migrated app.title = %q, want %q", migrated.App.Title, "OHLao Ops")
 	}
 }
 

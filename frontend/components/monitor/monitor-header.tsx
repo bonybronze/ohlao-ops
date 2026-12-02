@@ -1,8 +1,18 @@
 import { useEffect, useMemo, useState } from "react"
 import { Link, useLocation } from "react-router-dom"
 import { useTheme } from "next-themes"
-import { Check, ChevronDown, LogOut, Palette, Pencil, Plus, Power, RefreshCw, Search, Settings, Sun, Moon } from "lucide-react"
+import { Check, ChevronDown, Copy, LogOut, Minus, Palette, Pencil, Plus, Power, RefreshCw, Search, Settings, Square, Sun, Moon, X } from "lucide-react"
 import { openCommandPalette } from "@/components/command-palette"
+import {
+  closeDesktopWindow,
+  isDesktopWindowMaximized,
+  isFramelessDesktopWindow,
+  isWindowDragInteractiveTarget,
+  minimizeDesktopWindow,
+  normalizeBrandTitle,
+  startDesktopWindowDrag,
+  toggleMaximizeDesktopWindow,
+} from "@/lib/desktop-window"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { workspaceBreadcrumb, workspaceSection } from "@/lib/ops-navigation"
 import { Button } from "@/components/ui/button"
@@ -91,8 +101,9 @@ export function MonitorHeader() {
   const [mainInstanceDatabasePortDraft, setMainInstanceDatabasePortDraft] = useState("")
   const [savingMainInstance, setSavingMainInstance] = useState(false)
   const [mainInstanceDialogOpen, setMainInstanceDialogOpen] = useState(false)
+  const [windowMaximized, setWindowMaximized] = useState(false)
 
-  const appTitle = appVersion.data?.title?.trim() || "OHLao Ops"
+  const appTitle = normalizeBrandTitle(appVersion.data?.title)
   const version = appVersion.data?.version?.trim()
   const latestVersion = appVersion.data?.latest_version?.trim()
   const updateAvailable = Boolean(appVersion.data?.update_available && latestVersion)
@@ -100,9 +111,26 @@ export function MonitorHeader() {
   const repoURL = appVersion.data?.repo_url?.trim() || "https://github.com/margetrp-hub/ohlao-ops"
   const sub2apiConnected = capabilities.data?.sub2api_connected ?? false
   const desktopMode = capabilities.data?.desktop_mode ?? false
+  const frameless = isFramelessDesktopWindow()
   const multiInstanceEnabled = Boolean(systemConfig.data?.config?.upstream?.multiInstanceMonitoringEnabled)
 
   useEffect(() => setMounted(true), [])
+
+  useEffect(() => {
+    if (!frameless) return
+    let active = true
+    const syncMaximized = () => {
+      void isDesktopWindowMaximized().then((next) => {
+        if (active) setWindowMaximized(next)
+      })
+    }
+    syncMaximized()
+    window.addEventListener("resize", syncMaximized)
+    return () => {
+      active = false
+      window.removeEventListener("resize", syncMaximized)
+    }
+  }, [frameless])
 
   useEffect(() => {
     document.title = appTitle
@@ -152,10 +180,17 @@ export function MonitorHeader() {
 
   async function handleDesktopQuit() {
     try {
-      await apiFetch<{ ok: boolean }>("/desktop/quit", { method: "POST" })
+      await closeDesktopWindow()
       toast.info("桌面端正在安全退出…")
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "退出失败")
+    }
+  }
+
+  async function handleToggleWindowMaximize() {
+    const next = await toggleMaximizeDesktopWindow()
+    if (typeof next === "boolean") {
+      setWindowMaximized(next)
     }
   }
 
@@ -227,7 +262,22 @@ export function MonitorHeader() {
   const crumb = workspaceBreadcrumb(location.pathname, location.search)
 
   return (
-    <header className="ops-workspace-header z-20 mx-2.5 mt-2 flex h-13 shrink-0 items-center gap-2 rounded-2xl border px-3 sm:mx-3.5 sm:gap-2.5 sm:px-3.5">
+    <header
+      className={cn(
+        "ops-workspace-header z-20 mx-2.5 mt-2 flex h-13 shrink-0 items-center gap-2 rounded-2xl border px-3 sm:mx-3.5 sm:gap-2.5 sm:px-3.5",
+        frameless && "select-none",
+      )}
+      onMouseDown={(event) => {
+        if (!frameless || event.button !== 0 || event.detail > 1) return
+        if (isWindowDragInteractiveTarget(event.target)) return
+        startDesktopWindowDrag()
+      }}
+      onDoubleClick={(event) => {
+        if (!frameless) return
+        if (isWindowDragInteractiveTarget(event.target)) return
+        void handleToggleWindowMaximize()
+      }}
+    >
       <SidebarTrigger className="size-8 shrink-0 rounded-xl border border-border/60 bg-background/55 hover:bg-muted/70" />
       <div className="flex min-w-0 shrink items-center gap-2">
         <nav aria-label="当前位置" className="flex min-w-0 items-center gap-1.5 text-xs sm:text-[13px]">
@@ -538,7 +588,52 @@ export function MonitorHeader() {
             </div>
           </DropdownMenuContent>
         </DropdownMenu>
-        {desktopMode ? (
+        {frameless ? (
+          <div className="ml-0.5 flex items-center gap-0.5 border-l border-border/60 pl-1.5">
+            <Tooltip delayDuration={200}>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-8 rounded-lg text-muted-foreground hover:text-foreground"
+                  onClick={() => minimizeDesktopWindow()}
+                  aria-label="最小化窗口"
+                >
+                  <Minus className="size-3.5" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" className="text-xs">最小化</TooltipContent>
+            </Tooltip>
+            <Tooltip delayDuration={200}>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-8 rounded-lg text-muted-foreground hover:text-foreground"
+                  onClick={() => void handleToggleWindowMaximize()}
+                  aria-label={windowMaximized ? "还原窗口" : "最大化窗口"}
+                >
+                  {windowMaximized ? <Copy className="size-3" /> : <Square className="size-3" />}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" className="text-xs">{windowMaximized ? "还原" : "最大化"}</TooltipContent>
+            </Tooltip>
+            <Tooltip delayDuration={200}>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-8 rounded-lg text-muted-foreground hover:bg-destructive hover:text-destructive-foreground"
+                  onClick={() => void handleDesktopQuit()}
+                  aria-label="关闭窗口"
+                >
+                  <X className="size-3.5" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" className="text-xs">关闭</TooltipContent>
+            </Tooltip>
+          </div>
+        ) : desktopMode ? (
           <Tooltip delayDuration={200}>
             <TooltipTrigger asChild>
               <Button

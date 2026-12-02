@@ -17,6 +17,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar"
 import { useAppVersion } from "@/lib/queries"
+import { normalizeBrandTitle } from "@/lib/desktop-window"
 import { workspaceNavigationGroups, workspaceSection } from "@/lib/ops-navigation"
 import { cn } from "@/lib/utils"
 
@@ -24,7 +25,7 @@ export function WorkspaceSidebar() {
   const location = useLocation()
   const { setOpenMobile } = useSidebar()
   const version = useAppVersion()
-  const appTitle = version.data?.title?.trim() || "OHLao Ops"
+  const appTitle = normalizeBrandTitle(version.data?.title)
   const appVersionText = version.data?.version?.trim()
   const appAuthor = version.data?.author?.trim()
   const activeSection = workspaceSection(location.pathname, location.search)

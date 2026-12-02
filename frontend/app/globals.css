@@ -54,9 +54,15 @@
   --danger-foreground: var(--ui-danger-soft);
   --brand: var(--ui-accent);
   --brand-foreground: var(--ui-on-accent);
+  --ops-scrollbar-thumb: rgba(15, 23, 42, 0.16);
+  --ops-scrollbar-thumb-hover: rgba(15, 23, 42, 0.30);
+  --ops-scrollbar-thumb-active: rgba(15, 23, 42, 0.44);
 }
 
 .dark {
+  --ops-scrollbar-thumb: rgba(255, 255, 255, 0.16);
+  --ops-scrollbar-thumb-hover: rgba(255, 255, 255, 0.32);
+  --ops-scrollbar-thumb-active: rgba(255, 255, 255, 0.48);
   --destructive: oklch(0.54 0.18 25);
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
@@ -79,6 +85,9 @@
   --ui-on-accent: #ffffff;
   --ui-accent-soft: #e4efff;
   --ui-frame: rgba(15, 23, 42, 0.09);
+  --ops-scrollbar-thumb: rgba(15, 23, 42, 0.15);
+  --ops-scrollbar-thumb-hover: rgba(14, 99, 229, 0.34);
+  --ops-scrollbar-thumb-active: rgba(14, 99, 229, 0.52);
   --chart-1: #0e63e5;
   --chart-2: #0ea5e9;
   --chart-3: #10b981;
@@ -99,6 +108,9 @@
   --ui-on-accent: #071326;
   --ui-accent-soft: rgba(92, 178, 255, 0.16);
   --ui-frame: rgba(148, 197, 255, 0.16);
+  --ops-scrollbar-thumb: rgba(148, 197, 255, 0.20);
+  --ops-scrollbar-thumb-hover: rgba(92, 178, 255, 0.40);
+  --ops-scrollbar-thumb-active: rgba(92, 178, 255, 0.62);
   --chart-1: #5cb2ff;
   --chart-2: #38bdf8;
   --chart-3: #34d399;
@@ -140,6 +152,9 @@
   --ui-on-accent: #171206;
   --ui-accent-soft: rgba(226, 190, 104, 0.15);
   --ui-frame: rgba(226, 190, 104, 0.24);
+  --ops-scrollbar-thumb: rgba(226, 190, 104, 0.22);
+  --ops-scrollbar-thumb-hover: rgba(226, 190, 104, 0.46);
+  --ops-scrollbar-thumb-active: rgba(226, 190, 104, 0.72);
   --ui-success: #45c486;
   --ui-success-soft: rgba(69, 196, 134, 0.15);
   --ui-warning: #f0b849;
@@ -227,9 +242,15 @@
 
   * {
     @apply border-border outline-ring/50;
-    scrollbar-width: thin;
-    scrollbar-color: color-mix(in oklch, var(--muted-foreground) 34%, transparent) transparent;
   }
+
+  @supports (-moz-appearance: none) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--ops-scrollbar-thumb) transparent;
+    }
+  }
+
   body {
     @apply bg-background text-foreground font-sans;
     letter-spacing: 0;
@@ -247,8 +268,8 @@
   }
 
   *::-webkit-scrollbar {
-    width: 9px;
-    height: 9px;
+    width: 6px;
+    height: 6px;
   }
 
   *::-webkit-scrollbar-track {
@@ -256,16 +277,23 @@
   }
 
   *::-webkit-scrollbar-thumb {
-    min-height: 36px;
-    border: 2px solid transparent;
-    border-radius: 999px;
-    background: color-mix(in oklch, var(--muted-foreground) 32%, transparent);
-    background-clip: content-box;
+    min-height: 32px;
+    min-width: 32px;
+    border-radius: 9999px;
+    border: 1px solid transparent;
+    background: var(--ops-scrollbar-thumb);
+    background-clip: padding-box;
+    transition: background-color 150ms ease;
   }
 
   *::-webkit-scrollbar-thumb:hover {
-    background: color-mix(in oklch, var(--foreground) 38%, transparent);
-    background-clip: content-box;
+    background: var(--ops-scrollbar-thumb-hover);
+    background-clip: padding-box;
+  }
+
+  *::-webkit-scrollbar-thumb:active {
+    background: var(--ops-scrollbar-thumb-active);
+    background-clip: padding-box;
   }
 
   *::-webkit-scrollbar-button {
@@ -276,6 +304,33 @@
 
   *::-webkit-scrollbar-corner {
     background: transparent;
+  }
+
+  /* 侧栏、弹层与表格采用更克制的悬停显现微细滑条，静止时不抢视觉注意力 */
+  [data-sidebar="content"]::-webkit-scrollbar,
+  [data-slot="dialog-content"]::-webkit-scrollbar,
+  [data-slot="dropdown-menu-content"]::-webkit-scrollbar,
+  [data-slot="select-content"]::-webkit-scrollbar,
+  [data-slot="popover-content"]::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+
+  [data-slot="table-container"]::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
+
+  [data-sidebar="content"]::-webkit-scrollbar-thumb {
+    background: transparent;
+  }
+
+  [data-sidebar="content"]:hover::-webkit-scrollbar-thumb {
+    background: var(--ops-scrollbar-thumb);
+  }
+
+  [data-sidebar="content"]:hover::-webkit-scrollbar-thumb:hover {
+    background: var(--ops-scrollbar-thumb-hover);
   }
 }
 
@@ -399,8 +454,19 @@
 
   .ops-workspace-scroll {
     overscroll-behavior: contain;
+    scrollbar-gutter: stable;
     background: transparent;
     background-image: none;
+  }
+
+  .ops-shell[data-frameless="true"]::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 40;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-frame, var(--border)) 65%, transparent);
   }
 
   [data-ui-design='liquid-glass'] .ops-navigation-link[data-active='true'] {
