@@ -582,6 +582,11 @@ export function GroupRateMonitorPanel({
                               折后 ×{formatRatio(entry.effective_upstream_ratio)}
                             </div>
                           ) : null}
+                          {entry.channel_quota_cny_rate != null && Math.abs(entry.channel_quota_cny_rate - 1) > 0.0001 ? (
+                            <div className="mt-0.5 inline-flex items-center rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground whitespace-nowrap">
+                              ¥{entry.channel_quota_cny_rate.toFixed(2)}/刀
+                            </div>
+                          ) : null}
                         </TableCell>
                         <TableCell>
                           <span className={cn("rounded-full px-2 py-1 font-mono text-xs whitespace-nowrap", rateEntryMarginToneClass(entry))}>

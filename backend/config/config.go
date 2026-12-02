@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -54,6 +55,12 @@ type DatabaseConfig struct {
 	MaxIdleConns int    `mapstructure:"maxIdleConns" yaml:"maxIdleConns" json:"maxIdleConns"`
 }
 
+const (
+	DefaultQuotaCNYRateDefault = 1.0
+	LocalQuotaCNYRateDefault   = 1.0
+	OfficialUSDCNYRateDefault  = 7.25
+)
+
 // AccountingConfig is the legacy fallback for the Sub2API billing source.
 // New deployments keep the endpoint with the owning instance instead.
 type AccountingConfig struct {
@@ -61,6 +68,45 @@ type AccountingConfig struct {
 	Sub2APIPort                  int      `mapstructure:"sub2APIPort" yaml:"sub2APIPort" json:"sub2APIPort"`
 	InternalUserEmails           []string `mapstructure:"internalUserEmails" yaml:"internalUserEmails" json:"internalUserEmails"`
 	InternalUserEmailsConfigured bool     `mapstructure:"internalUserEmailsConfigured" yaml:"internalUserEmailsConfigured,omitempty" json:"internalUserEmailsConfigured,omitempty"`
+	DefaultQuotaCNYRate          float64  `mapstructure:"defaultQuotaCNYRate" yaml:"defaultQuotaCNYRate,omitempty" json:"defaultQuotaCNYRate"`
+	LocalQuotaCNYRate            float64  `mapstructure:"localQuotaCNYRate" yaml:"localQuotaCNYRate,omitempty" json:"localQuotaCNYRate"`
+	OfficialUSDCNYRate           float64  `mapstructure:"officialUSDCNYRate" yaml:"officialUSDCNYRate,omitempty" json:"officialUSDCNYRate"`
+}
+
+func NormalizeQuotaCNYRate(v, fallback float64) float64 {
+	if math.IsNaN(fallback) || math.IsInf(fallback, 0) || fallback < 0.001 || fallback > 100 {
+		fallback = DefaultQuotaCNYRateDefault
+	}
+	if math.IsNaN(v) || math.IsInf(v, 0) || v <= 0 {
+		return fallback
+	}
+	if v < 0.001 {
+		return 0.001
+	}
+	if v > 100 {
+		return 100
+	}
+	return math.Round(v*1_000_000) / 1_000_000
+}
+
+func NormalizeOfficialUSDCNYRate(v float64) float64 {
+	if math.IsNaN(v) || math.IsInf(v, 0) || v <= 0 {
+		return OfficialUSDCNYRateDefault
+	}
+	if v < 1 {
+		return 1
+	}
+	if v > 50 {
+		return 50
+	}
+	return math.Round(v*1_000_000) / 1_000_000
+}
+
+func (a AccountingConfig) WithDefaults() AccountingConfig {
+	a.DefaultQuotaCNYRate = NormalizeQuotaCNYRate(a.DefaultQuotaCNYRate, DefaultQuotaCNYRateDefault)
+	a.LocalQuotaCNYRate = NormalizeQuotaCNYRate(a.LocalQuotaCNYRate, LocalQuotaCNYRateDefault)
+	a.OfficialUSDCNYRate = NormalizeOfficialUSDCNYRate(a.OfficialUSDCNYRate)
+	return a
 }
 
 // NormalizeInternalUserEmails splits delimiter-separated entries, lowercases, and deduplicates emails.
@@ -673,6 +719,7 @@ func load(path string, withEnv, withAuthEnv bool) (*Config, string, error) {
 	if err := v.Unmarshal(cfg); err != nil {
 		return nil, "", fmt.Errorf("unmarshal config: %w", err)
 	}
+	cfg.Accounting = cfg.Accounting.WithDefaults()
 	cfg.Scheduler = cfg.Scheduler.WithDefaults()
 	cfg.Upstream = cfg.Upstream.WithDefaults()
 	cfg.Backup = cfg.Backup.WithDefaults()
@@ -740,6 +787,10 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("database.sslMode", "disable")
 	v.SetDefault("database.maxOpenConns", 20)
 	v.SetDefault("database.maxIdleConns", 5)
+
+	v.SetDefault("accounting.defaultQuotaCNYRate", DefaultQuotaCNYRateDefault)
+	v.SetDefault("accounting.localQuotaCNYRate", LocalQuotaCNYRateDefault)
+	v.SetDefault("accounting.officialUSDCNYRate", OfficialUSDCNYRateDefault)
 
 	// CLAUDE.md 默认建议：余额 15 分钟，倍率 30 分钟。
 	v.SetDefault("scheduler.balanceCron", "37 */15 * * * *")

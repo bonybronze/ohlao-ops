@@ -78,6 +78,7 @@ export interface Channel {
   recharge_multiplier?: number | null
   recharge_multiplier_mode: RechargeMultiplierMode
   discount_rate: number
+  quota_cny_rate?: number | null
   non_beijing_day_reset: boolean
   monitor_enabled: boolean
   last_balance?: number | null

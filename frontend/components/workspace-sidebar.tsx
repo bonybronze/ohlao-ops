@@ -1,6 +1,8 @@
 import { useState } from "react"
 import { Link, useLocation } from "react-router-dom"
-import { ArrowUpRight, ChevronRight, Settings, X } from "lucide-react"
+import { ArrowUpRight, ChevronRight, Power, Settings, X } from "lucide-react"
+import { toast } from "sonner"
+import { apiFetch } from "@/lib/api"
 import { Button } from "@/components/ui/button"
 import {
   Sidebar,
@@ -39,11 +41,22 @@ export function WorkspaceSidebar() {
   const repoURL = version.data?.repo_url?.trim() || "https://github.com/margetrp-hub/ohlao-ops"
   const activeSection = workspaceSection(location.pathname, location.search)
   const sub2apiConnected = capabilities.data?.sub2api_connected ?? false
+  const desktopMode = capabilities.data?.desktop_mode ?? false
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({
     "/runtime": true,
+    "/rates": true,
     "/analysis": true,
     "/ledger": true,
   })
+
+  async function handleDesktopQuit() {
+    try {
+      await apiFetch<{ ok: boolean }>("/desktop/quit", { method: "POST" })
+      toast.info("桌面端正在安全退出…")
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "退出失败")
+    }
+  }
 
   function toggleGroupExpanded(path: string) {
     setExpandedGroups((current) => ({ ...current, [path]: !(current[path] ?? false) }))
@@ -155,10 +168,17 @@ export function WorkspaceSidebar() {
             aria-hidden="true"
           />
           <span className="truncate group-data-[collapsible=icon]:hidden">
-            {sub2apiConnected ? "Sub2API 已连接" : "Sub2API 未连接"}
+            {desktopMode ? (sub2apiConnected ? "桌面版 · Sub2API 已连接" : "桌面版 · 本地 SQLite") : (sub2apiConnected ? "Sub2API 已连接" : "Sub2API 未连接")}
           </span>
         </div>
         <SidebarMenu className="gap-1">
+          {desktopMode ? (
+            <SidebarMenuItem>
+              <SidebarMenuButton tooltip="安全退出桌面端" className="ops-navigation-link text-muted-foreground hover:text-destructive" onClick={() => void handleDesktopQuit()}>
+                <Power strokeWidth={1.6} /><span>退出桌面端</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          ) : null}
           <SidebarMenuItem>
             <SidebarMenuButton asChild isActive={activeSection === "/settings"} tooltip="系统设置" className="ops-navigation-link">
               <Link to="/settings" aria-current={activeSection === "/settings" ? "page" : undefined} onClick={() => setOpenMobile(false)}>

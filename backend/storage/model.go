@@ -55,6 +55,7 @@ type Channel struct {
 	RechargeMultiplier     *float64       `json:"recharge_multiplier,omitempty"`
 	RechargeMultiplierMode string         `gorm:"size:16;not null;default:'divide'" json:"recharge_multiplier_mode"`
 	DiscountRate           float64        `gorm:"not null;default:1" json:"discount_rate"`
+	QuotaCNYRate           *float64       `gorm:"column:quota_cny_rate" json:"quota_cny_rate,omitempty"`
 	// NonBeijingDayReset switches daily supplier-cost collection to the
 	// Beijing-time balance ledger instead of the upstream "today" counter.
 	NonBeijingDayReset bool `gorm:"default:false" json:"non_beijing_day_reset"`

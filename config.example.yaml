@@ -25,6 +25,10 @@ database:
 accounting:
   # 内部测试或自用账号邮箱（不计入对外营业流水，亦可由环境变量 OHLAO_INTERNAL_USER_EMAILS 传入）
   internalUserEmails: []
+  # 中转 1 刀换算人民币默认口径（可按渠道单独覆盖，留空默认 1 刀 = 1 RMB）
+  defaultQuotaCNYRate: 1.0
+  localQuotaCNYRate: 1.0
+  officialUSDCNYRate: 7.25
 
 auth:
   enabled: true

@@ -956,6 +956,7 @@ func effectiveChannelDiscountRate(v float64) float64 {
 }
 
 func baseRateMonitorItem(channel storage.Channel, account ohlaoAccountKeyBaseline, group ohlaoSchedulerGroupRate, matchSource string) ohlaoRateMonitorItem {
+	defaultQuotaCNY, _, _ := ohlaoQuotaExchangeRates()
 	return ohlaoRateMonitorItem{
 		ChannelID:             channel.ID,
 		ChannelName:           channel.Name,
@@ -963,6 +964,7 @@ func baseRateMonitorItem(channel storage.Channel, account ohlaoAccountKeyBaselin
 		ChannelURL:            channel.SiteURL,
 		ChannelMonitorEnabled: channel.MonitorEnabled,
 		ChannelDiscountRate:   effectiveChannelDiscountRate(channel.DiscountRate),
+		ChannelQuotaCNYRate:   effectiveChannelQuotaCNYRate(channel, defaultQuotaCNY),
 		AccountID:             account.ID,
 		AccountName:           account.Name,
 		AccountStatus:         account.Status,

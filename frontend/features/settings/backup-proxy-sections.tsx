@@ -211,6 +211,82 @@ export function SettingsBackupProxySections({
                 <p className="mt-1.5 text-xs text-destructive">{internalEmailError}</p>
               ) : null}
             </div>
+            <div className="mb-4 rounded-md border border-border/70 bg-background/50 p-3">
+              <div className="mb-3">
+                <p className="text-sm font-medium text-foreground">真实模型价格汇率基准（中转 1 刀换算）</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  中转站默认按 1 刀 = 1.00 RMB 计价；若渠道未单独覆盖单刀人民币，则统一按这里的默认基准自动折算真实模型价格与官价折扣。
+                </p>
+              </div>
+              <div className="grid gap-3 md:grid-cols-3">
+                <Field label="上游默认 1 刀 = ¥ (RMB)" description="全局默认（默认 1.00）">
+                  <Input
+                    type="number"
+                    step="0.01"
+                    min="0.001"
+                    max="100"
+                    value={String(form.accounting.defaultQuotaCNYRate ?? 1)}
+                    onChange={(e) =>
+                      setForm((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              accounting: {
+                                ...prev.accounting,
+                                defaultQuotaCNYRate: Number(e.target.value) || 0,
+                              },
+                            }
+                          : prev,
+                      )
+                    }
+                  />
+                </Field>
+                <Field label="我方售卖 1 刀 = ¥ (RMB)" description="主站默认（默认 1.00）">
+                  <Input
+                    type="number"
+                    step="0.01"
+                    min="0.001"
+                    max="100"
+                    value={String(form.accounting.localQuotaCNYRate ?? 1)}
+                    onChange={(e) =>
+                      setForm((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              accounting: {
+                                ...prev.accounting,
+                                localQuotaCNYRate: Number(e.target.value) || 0,
+                              },
+                            }
+                          : prev,
+                      )
+                    }
+                  />
+                </Field>
+                <Field label="官方美金参考汇率 ($1 = ¥)" description="用于计算相当于官方几折（默认 7.25）">
+                  <Input
+                    type="number"
+                    step="0.01"
+                    min="1"
+                    max="50"
+                    value={String(form.accounting.officialUSDCNYRate ?? 7.25)}
+                    onChange={(e) =>
+                      setForm((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              accounting: {
+                                ...prev.accounting,
+                                officialUSDCNYRate: Number(e.target.value) || 0,
+                              },
+                            }
+                          : prev,
+                      )
+                    }
+                  />
+                </Field>
+              </div>
+            </div>
             <div className="mb-4 grid gap-4 md:grid-cols-2">
               <InlineSwitch
                 id="multi-instance-monitoring"

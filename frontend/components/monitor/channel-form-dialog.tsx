@@ -78,6 +78,7 @@ interface FormState {
   recharge_multiplier: string
   recharge_multiplier_mode: RechargeMultiplierMode
   discount_rate: string
+  quota_cny_rate: string
   non_beijing_day_reset: boolean
   monitor_enabled: boolean
   turnstile_enabled: boolean
@@ -126,6 +127,7 @@ function initialState(c?: Channel | null): FormState {
     recharge_multiplier: c?.recharge_multiplier != null ? String(c.recharge_multiplier) : "",
     recharge_multiplier_mode: rechargeMultiplierMode,
     discount_rate: c?.discount_rate != null && c.discount_rate > 0 ? String(c.discount_rate) : "1",
+    quota_cny_rate: c?.quota_cny_rate != null && c.quota_cny_rate > 0 ? String(c.quota_cny_rate) : "",
     non_beijing_day_reset: c?.non_beijing_day_reset ?? false,
     monitor_enabled: c?.monitor_enabled ?? true,
     turnstile_enabled: c?.turnstile_enabled ?? false,
@@ -323,6 +325,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
       recharge_multiplier: 0,
       recharge_multiplier_mode: form.recharge_multiplier_mode,
       discount_rate: Number(form.discount_rate.trim() || "1") || 1,
+      ...(form.quota_cny_rate.trim() ? { quota_cny_rate: Number(form.quota_cny_rate.trim()) } : {}),
       non_beijing_day_reset: form.non_beijing_day_reset,
       monitor_enabled: form.monitor_enabled,
       turnstile_enabled: !isTokenMode && form.turnstile_enabled,
@@ -415,6 +418,14 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
       if (!Number.isFinite(discountRate) || discountRate < 0.01 || discountRate > 2) {
         throw new Error("采购折扣系数必须在 0.01 到 2 之间")
       }
+      let quotaCNYRate: number | undefined
+      const quotaCNYText = form.quota_cny_rate.trim()
+      if (quotaCNYText) {
+        quotaCNYRate = Number(quotaCNYText)
+        if (!Number.isFinite(quotaCNYRate) || quotaCNYRate < 0.001 || quotaCNYRate > 100) {
+          throw new Error("1 刀换算人民币汇率必须在 0.001 到 100 之间，或留空跟随默认")
+        }
+      }
       const loginExtraParams = isTokenMode ? "" : form.login_extra_params.trim()
       const urlAliases = normalizeURLAliasLines(form.url_aliases)
       if (loginExtraParams) {
@@ -506,6 +517,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
           recharge_multiplier: rechargeMultiplier,
           recharge_multiplier_mode: form.recharge_multiplier_mode,
           discount_rate: discountRate,
+          quota_cny_rate: quotaCNYRate ?? 0,
           non_beijing_day_reset: form.non_beijing_day_reset,
           monitor_enabled: form.monitor_enabled,
           turnstile_enabled: !isTokenMode && form.turnstile_enabled,
@@ -540,6 +552,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
             recharge_multiplier: rechargeMultiplier,
             recharge_multiplier_mode: form.recharge_multiplier_mode,
             discount_rate: discountRate,
+            ...(quotaCNYRate !== undefined ? { quota_cny_rate: quotaCNYRate } : {}),
             non_beijing_day_reset: form.non_beijing_day_reset,
             monitor_enabled: form.monitor_enabled,
             turnstile_enabled: !isTokenMode && form.turnstile_enabled,
@@ -1085,6 +1098,30 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
                 />
                 <p className="text-[11px] text-muted-foreground">
                   例如 0.7 代表七折充值成本，用于计算双轨实付现金流与折后上游倍率（0.01 ~ 2.0）。
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="channel-quota-cny-rate">1 刀换算人民币（¥ / 刀，留空跟随默认 1 RMB）</Label>
+                <Input
+                  id="channel-quota-cny-rate"
+                  type="number"
+                  step="0.01"
+                  min="0.001"
+                  max="100"
+                  placeholder="留空 = 跟随全局默认（默认 1.0 RMB）"
+                  value={form.quota_cny_rate}
+                  onChange={(e) => setForm({ ...form, quota_cny_rate: e.target.value })}
+                  disabled={submitting}
+                />
+                <p className="text-[11px] text-muted-foreground">
+                  {(() => {
+                    const base = Number(form.quota_cny_rate.trim())
+                    const baseRate = Number.isFinite(base) && base > 0 ? base : 1
+                    const discount = Number(form.discount_rate.trim())
+                    const effDiscount = Number.isFinite(discount) && discount > 0 ? discount : 1
+                    return `当前按 1 刀 = ¥${baseRate.toFixed(2)} × 折扣 ${effDiscount.toFixed(2)} = 实付 ¥${(baseRate * effDiscount).toFixed(2)} / 刀 自动换算真实上游模型价格。`
+                  })()}
                 </p>
               </div>
             </div>

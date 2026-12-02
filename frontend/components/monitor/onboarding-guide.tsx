@@ -1,9 +1,10 @@
 import { useState } from "react"
-import { ArrowRight, BellRing, CheckCircle2, Database, Plus, Sparkles, X } from "lucide-react"
+import { ArrowRight, BellRing, CheckCircle2, Database, Plus, Sparkles, Wand2, X } from "lucide-react"
 import { Link } from "react-router-dom"
 import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { QuickBootstrapDialog } from "@/components/monitor/quick-bootstrap-dialog"
 import { useAddChannel } from "@/lib/add-channel-context"
 import { useChannels, useNotificationChannels, useSystemCapabilities } from "@/lib/queries"
 
@@ -20,6 +21,7 @@ export function OnboardingGuide() {
   const notifies = useNotificationChannels()
   const capabilities = useSystemCapabilities()
   const [dismissed, setDismissed] = useState(readDismissed)
+  const [quickBootstrapOpen, setQuickBootstrapOpen] = useState(false)
 
   if (dismissed || channels.loading || capabilities.loading) return null
 
@@ -41,12 +43,18 @@ export function OnboardingGuide() {
     {
       title: "1. 添加首个上游渠道",
       done: channelCount > 0,
-      detail: channelCount > 0 ? `已接入 ${channelCount} 个上游渠道` : "支持 NewAPI / Sub2API 等站点的余额、倍率与公告采集。",
+      detail: channelCount > 0 ? `已接入 ${channelCount} 个上游渠道` : "输入站点 URL + 账号密码即可一键登录并自动发现同步上游，也支持手工添加。",
       action: (
-        <Button type="button" size="sm" variant={channelCount > 0 ? "outline" : "default"} className="h-8 gap-1.5 text-xs" onClick={openAdd}>
-          <Plus className="size-3.5" />
-          {channelCount > 0 ? "继续添加" : "立即添加"}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" size="sm" variant={channelCount > 0 ? "outline" : "default"} className="h-8 gap-1.5 text-xs" onClick={() => setQuickBootstrapOpen(true)}>
+            <Wand2 className="size-3.5" />
+            一键登录同步
+          </Button>
+          <Button type="button" size="sm" variant="outline" className="h-8 gap-1.5 text-xs" onClick={openAdd}>
+            <Plus className="size-3.5" />
+            {channelCount > 0 ? "手工添加" : "手工配置"}
+          </Button>
+        </div>
       ),
     },
     {
@@ -115,6 +123,7 @@ export function OnboardingGuide() {
           </div>
         ))}
       </CardContent>
+      <QuickBootstrapDialog open={quickBootstrapOpen} onOpenChange={setQuickBootstrapOpen} />
     </Card>
   )
 }

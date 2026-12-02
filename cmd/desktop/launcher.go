@@ -1,0 +1,100 @@
+package main
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"time"
+)
+
+func launchDesktopWindow(baseURL, profileDir string, onWindowClosed func()) {
+	browserBin := findChromiumBinary()
+	if browserBin != "" {
+		_ = os.MkdirAll(profileDir, 0o755)
+		args := []string{
+			"--app=" + baseURL,
+			"--user-data-dir=" + profileDir,
+			"--window-size=1440,920",
+			"--no-first-run",
+			"--no-default-browser-check",
+		}
+		cmd := exec.Command(browserBin, args...)
+		startedAt := time.Now()
+		if err := cmd.Start(); err == nil {
+			go func() {
+				_ = cmd.Wait()
+				// Chromium immediately hands off and exits (<2s) when another browser
+				// process already owns the profile; only trigger shutdown after a real
+				// dedicated app window closes.
+				if time.Since(startedAt) >= 2*time.Second && onWindowClosed != nil {
+					onWindowClosed()
+				}
+			}()
+			return
+		}
+	}
+	_ = openFallbackBrowser(baseURL)
+}
+
+func findChromiumBinary() string {
+	switch runtime.GOOS {
+	case "windows":
+		candidates := []string{}
+		for _, envName := range []string{"ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"} {
+			root := strings.TrimSpace(os.Getenv(envName))
+			if root == "" {
+				continue
+			}
+			candidates = append(candidates,
+				filepath.Join(root, "Microsoft", "Edge", "Application", "msedge.exe"),
+				filepath.Join(root, "Google", "Chrome", "Application", "chrome.exe"),
+				filepath.Join(root, "BraveSoftware", "Brave-Browser", "Application", "brave.exe"),
+				filepath.Join(root, "Chromium", "Application", "chrome.exe"),
+			)
+		}
+		for _, path := range candidates {
+			if info, err := os.Stat(path); err == nil && !info.IsDir() {
+				return path
+			}
+		}
+		for _, name := range []string{"msedge", "chrome", "chromium"} {
+			if path, err := exec.LookPath(name); err == nil {
+				return path
+			}
+		}
+	case "darwin":
+		candidates := []string{
+			filepath.Join("/", "Applications", "Microsoft Edge.app", "Contents", "MacOS", "Microsoft Edge"),
+			filepath.Join("/", "Applications", "Google Chrome.app", "Contents", "MacOS", "Google Chrome"),
+			filepath.Join("/", "Applications", "Brave Browser.app", "Contents", "MacOS", "Brave Browser"),
+			filepath.Join("/", "Applications", "Chromium.app", "Contents", "MacOS", "Chromium"),
+		}
+		for _, path := range candidates {
+			if info, err := os.Stat(path); err == nil && !info.IsDir() {
+				return path
+			}
+		}
+	default:
+		for _, name := range []string{"microsoft-edge", "google-chrome", "chromium", "chromium-browser", "brave-browser"} {
+			if path, err := exec.LookPath(name); err == nil {
+				return path
+			}
+		}
+	}
+	return ""
+}
+
+func openFallbackBrowser(targetURL string) error {
+	var cmd *exec.Cmd
+	switch runtime.GOOS {
+	case "windows":
+		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", targetURL)
+	case "darwin":
+		cmd = exec.Command("open", targetURL)
+	default:
+		cmd = exec.Command("xdg-open", targetURL)
+	}
+	return cmd.Start()
+}

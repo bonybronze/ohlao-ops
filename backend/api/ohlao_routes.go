@@ -638,6 +638,7 @@ type ohlaoRateMonitorItem struct {
 	UpstreamRatio            *float64 `json:"upstream_ratio,omitempty"`
 	Margin                   *float64 `json:"margin,omitempty"`
 	ChannelDiscountRate      float64  `json:"channel_discount_rate"`
+	ChannelQuotaCNYRate      float64  `json:"channel_quota_cny_rate"`
 	EffectiveUpstreamRatio   *float64 `json:"effective_upstream_ratio,omitempty"`
 	EffectiveMargin          *float64 `json:"effective_margin,omitempty"`
 	Matched                  bool     `json:"matched"`
@@ -678,6 +679,8 @@ func registerOHLao(g *gin.RouterGroup, d *Deps) {
 	g.PATCH("/ohlao/scheduler/strategy", ohlaoSetSchedulerStrategy)
 	g.GET("/ohlao/billing-summary", func(c *gin.Context) { ohlaoBillingSummaryView(c, d) })
 	g.GET("/ohlao/rate-monitor", func(c *gin.Context) { ohlaoRateMonitor(c, d) })
+	g.GET("/ohlao/real-model-pricing", func(c *gin.Context) { ohlaoRealModelPricing(c, d) })
+	g.POST("/ohlao/quick-bootstrap", func(c *gin.Context) { ohlaoQuickBootstrap(c, d) })
 	g.GET("/ohlao/rate-guard/status", func(c *gin.Context) { getOHLaoRateGuardStatus(c, d) })
 	g.GET("/ohlao/recharge-ledger", func(c *gin.Context) { ohlaoRechargeLedger(c, d) })
 	g.POST("/ohlao/recharge-ledger/sync", func(c *gin.Context) { ohlaoRechargeLedgerSync(c, d) })

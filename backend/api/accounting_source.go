@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"math"
 	"net"
 	"net/http"
 	"net/url"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"github.com/bejix/upstream-ops/backend/config"
+	"github.com/bejix/upstream-ops/backend/storage"
 	"github.com/gin-gonic/gin"
 )
 
@@ -26,6 +28,52 @@ var internalUserEmailsOverride struct {
 	sync.RWMutex
 	configured bool
 	emails     []string
+}
+
+var quotaExchangeOverride struct {
+	sync.RWMutex
+	configured     bool
+	defaultQuotaCNY float64
+	localQuotaCNY   float64
+	officialUSDCNY  float64
+}
+
+func configureQuotaExchangeRates(defaultQuotaCNY, localQuotaCNY, officialUSDCNY float64) {
+	quotaExchangeOverride.Lock()
+	quotaExchangeOverride.configured = true
+	quotaExchangeOverride.defaultQuotaCNY = config.NormalizeQuotaCNYRate(defaultQuotaCNY, config.DefaultQuotaCNYRateDefault)
+	quotaExchangeOverride.localQuotaCNY = config.NormalizeQuotaCNYRate(localQuotaCNY, config.LocalQuotaCNYRateDefault)
+	quotaExchangeOverride.officialUSDCNY = config.NormalizeOfficialUSDCNYRate(officialUSDCNY)
+	quotaExchangeOverride.Unlock()
+}
+
+func ohlaoQuotaExchangeRates() (defaultQuotaCNY, localQuotaCNY, officialUSDCNY float64) {
+	quotaExchangeOverride.RLock()
+	configured := quotaExchangeOverride.configured
+	d := quotaExchangeOverride.defaultQuotaCNY
+	l := quotaExchangeOverride.localQuotaCNY
+	o := quotaExchangeOverride.officialUSDCNY
+	quotaExchangeOverride.RUnlock()
+	if configured {
+		return config.NormalizeQuotaCNYRate(d, config.DefaultQuotaCNYRateDefault),
+			config.NormalizeQuotaCNYRate(l, config.LocalQuotaCNYRateDefault),
+			config.NormalizeOfficialUSDCNYRate(o)
+	}
+	return config.DefaultQuotaCNYRateDefault, config.LocalQuotaCNYRateDefault, config.OfficialUSDCNYRateDefault
+}
+
+func effectiveChannelBaseQuotaCNYRate(ch storage.Channel, defaultQuotaCNY float64) float64 {
+	fallback := config.NormalizeQuotaCNYRate(defaultQuotaCNY, config.DefaultQuotaCNYRateDefault)
+	if ch.QuotaCNYRate != nil && !math.IsNaN(*ch.QuotaCNYRate) && !math.IsInf(*ch.QuotaCNYRate, 0) && *ch.QuotaCNYRate > 0 {
+		return config.NormalizeQuotaCNYRate(*ch.QuotaCNYRate, fallback)
+	}
+	return fallback
+}
+
+func effectiveChannelQuotaCNYRate(ch storage.Channel, defaultQuotaCNY float64) float64 {
+	base := effectiveChannelBaseQuotaCNYRate(ch, defaultQuotaCNY)
+	discount := effectiveChannelDiscountRate(ch.DiscountRate)
+	return math.Round(base*discount*1_000_000) / 1_000_000
 }
 
 func configureInternalUserEmails(emails []string, configured bool) {
@@ -111,6 +159,7 @@ func effectiveAccountingSourceConfig(configured config.AccountingConfig) config.
 func effectiveMainAccountingSourceConfig(cfg config.Config) config.AccountingConfig {
 	emails := config.NormalizeInternalUserEmails(cfg.Accounting.InternalUserEmails)
 	configured := cfg.Accounting.InternalUserEmailsConfigured || len(emails) > 0
+	normalizedRates := cfg.Accounting.WithDefaults()
 	main := cfg.Instances.Main
 	if strings.TrimSpace(main.DatabaseHost) != "" && main.DatabasePort > 0 {
 		return config.AccountingConfig{
@@ -118,11 +167,17 @@ func effectiveMainAccountingSourceConfig(cfg config.Config) config.AccountingCon
 			Sub2APIPort:                  main.DatabasePort,
 			InternalUserEmails:           emails,
 			InternalUserEmailsConfigured: configured,
+			DefaultQuotaCNYRate:          normalizedRates.DefaultQuotaCNYRate,
+			LocalQuotaCNYRate:            normalizedRates.LocalQuotaCNYRate,
+			OfficialUSDCNYRate:           normalizedRates.OfficialUSDCNYRate,
 		}
 	}
 	out := effectiveAccountingSourceConfig(cfg.Accounting)
 	out.InternalUserEmails = emails
 	out.InternalUserEmailsConfigured = configured
+	out.DefaultQuotaCNYRate = normalizedRates.DefaultQuotaCNYRate
+	out.LocalQuotaCNYRate = normalizedRates.LocalQuotaCNYRate
+	out.OfficialUSDCNYRate = normalizedRates.OfficialUSDCNYRate
 	return out
 }
 

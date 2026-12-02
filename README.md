@@ -2,16 +2,24 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Author: ohlao](https://img.shields.io/badge/Author-ohlao-111827.svg)
-[![Release: v1.1.4](https://img.shields.io/badge/Release-v1.1.4-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.1.4)
+[![Release: v1.1.5](https://img.shields.io/badge/Release-v1.1.5-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.1.5)
 ![QQ交流群: 260789529](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-260789529-12B7F5.svg)
 
-面向 **API 中转站长群体** 打造的开源运维、安全防护、动态调度与经营核账工作台（MIT License），现已发布 **`v1.1.4` 稳定版**。
+面向 **API 中转站长群体** 打造的开源运维、安全防护、动态调度与经营核账工作台（MIT License），现已发布 **`v1.1.5` 稳定版**。
 
 无论你是刚搭建第一个站的新手站长、需要用大白话看懂各类报错与安全风险，还是同时运维 **Sub2API / NewAPI / One-API / Codex2API / CPA / LiteLLM** 多套号池，**OHLao Ops** 都能让你在 3 分钟内拉起一套开箱即用的现代化控制台——覆盖 **实时安全防护中心（DDoS/爆破/批量注册/资金支付异动/多渠道秒级报警与新手白话百科）、GitHub 全开源生态号池整体总览、工作台告警中心、默认「液态玻璃」与「曜石黑金」材质主题、温柔智能调度、API Key 免登录直连与全链路现金流核账**。
 
 > 支持通过环境变量 `APP_TITLE` 自定义站台品牌名（默认 `OHLao Ops`），支持与 **Sub2API / NewAPI** 深度联动，亦支持无主站纯上游独立运行。
 
 ![OHLao Ops 默认液态玻璃 · 冰川工作台与告警处理中心](docs/images/theme-liquid-glass.png)
+
+---
+
+## v1.1.5 真实模型价格换算、开箱一键同步与跨平台桌面版（2026-12-03）
+
+- **真实消费抓取驱动的真实模型价格自动换算 (`/rates/pricing`)**：默认按中转行业惯例 **`1 刀 = ¥1.00 RMB`**（支持在「系统设置 → 上游」与比价页热修改，亦支持按每个上游渠道单独覆盖单刀人民币汇率），结合上游真实消费抓取（`usage_logs`/扣费流水）与主站模型调用明细，自动算出各渠道各模型的 **Input / Output 实付人民币单价、综合实付均价、折合真美金、相当于官价几折、实测倍率 vs 标称偏差（超 ±15% 自动标注掺水预警）与真实 RMB 毛利**；无流量或纯上游模式自动降级提供标称折扣预估。
+- **开箱上手一键登录并自动同步**：在工作台向导或「渠道管理 → 一键导入」直接输入站点 URL、管理员/渠道账号与密码，即可自动探测 **Sub2API / NewAPI** 平台：管理员账号自动扫描导入所有外部中转上游（智能跳过官方直连/内网域名与已存在渠道）并自动登记主站实例，普通客户账号平滑降级为单渠道导入，随即并发同步最新余额与倍率。
+- **零 CGO 跨平台桌面版（Windows / macOS / Linux）**：新增 `cmd/desktop` 原生桌面启动器与 `scripts/build-desktop.py` 打包脚本（Release 自动附带三大平台压缩包），无需 Docker 或手动配置环境变量，双击即启本地 SQLite 免登录控制台并弹出 Edge/Chrome 独立应用窗口（支持 `-portable` 便携模式、单实例复用与侧栏「退出桌面端」优雅关闭）。
 
 ---
 
@@ -168,7 +176,7 @@ docker compose up -d
 - 也可直接拉取 GitHub Container Registry 官方多架构镜像（`linux/amd64` / `linux/arm64`）：
 
 ```bash
-docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.1.4
+docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.1.5
 ```
 
 - 详细文档导航：

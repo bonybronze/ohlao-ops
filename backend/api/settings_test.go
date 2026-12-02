@@ -255,3 +255,42 @@ func TestSettingsInternalUserEmailsPersistenceAndClear(t *testing.T) {
 		t.Fatalf("cleared ohlaoInternalUserEmails = %#v, want empty slice", cleared)
 	}
 }
+
+func TestSettingsQuotaExchangeRatesPersistence(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	configureQuotaExchangeRates(1.0, 1.0, 7.25)
+	t.Cleanup(func() {
+		configureQuotaExchangeRates(1.0, 1.0, 7.25)
+	})
+
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := config.Save(path, &config.Config{App: config.AppConfig{Title: "Ops"}}); err != nil {
+		t.Fatalf("save config: %v", err)
+	}
+	r := gin.New()
+	apiGroup := r.Group("/api")
+	registerSettings(apiGroup, &Deps{
+		Runtime: runtimeconfig.New(path, "", nil, nil, nil, nil, nil, nil, config.ProxyConfig{}, config.UpstreamConfig{}, nil),
+	})
+
+	saveBody := `{
+		"app":{"title":"Ops","notificationPrefix":"[Ops] "},
+		"accounting":{"defaultQuotaCNYRate":0.8,"localQuotaCNYRate":1.2,"officialUSDCNYRate":7.2},
+		"auth":{"enabled":false,"username":"admin","password":"","tokenSecret":"","sessionTTLHours":168},
+		"scheduler":{"balanceCron":"37 */15 * * * *","rateCron":"13 */30 * * * *","concurrency":4},
+		"notifications":{"batchRateChanges":true,"sendMaxAttempts":3},
+		"upstream":{"timeoutSeconds":30}
+	}`
+	req := httptest.NewRequest(http.MethodPut, "/api/settings/config", strings.NewReader(saveBody))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("save status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+
+	defQ, locQ, offUSD := ohlaoQuotaExchangeRates()
+	if defQ != 0.8 || locQ != 1.2 || offUSD != 7.2 {
+		t.Fatalf("ohlaoQuotaExchangeRates = (%v, %v, %v), want (0.8, 1.2, 7.2)", defQ, locQ, offUSD)
+	}
+}

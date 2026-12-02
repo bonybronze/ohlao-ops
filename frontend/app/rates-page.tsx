@@ -1,7 +1,8 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
-import { RefreshCw } from "lucide-react"
+import { ArrowRight, Coins, RefreshCw } from "lucide-react"
+import { Link } from "react-router-dom"
 import { Button } from "@/components/ui/button"
 import { ChannelAPIKeysDialog } from "@/components/monitor/channel-api-keys-dialog"
 import { ChannelFormDialog } from "@/components/monitor/channel-form-dialog"
@@ -71,21 +72,30 @@ export default function RatesPage() {
           channel={apiKeysChannel}
         />
       ) : null}
-      <div role="status" className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-        {rateMonitor.error ? (
-          <span className="text-warning">采集失败：{rateMonitor.error}</span>
-        ) : rateMonitor.refreshing ? (
-          <span className="inline-flex items-center gap-1.5">
-            <RefreshCw className="size-3 animate-spin" />
-            {currentRateMonitor?.has_snapshot ? "后台更新中" : "正在首次采集"}
-          </span>
-        ) : null}
-        {currentRateMonitor?.has_snapshot ? <span>数据采集于 {relativeTime(currentRateMonitor.generated_at)}</span> : null}
-        {rateMonitor.error ? (
-          <Button variant="outline" size="sm" className="h-6 px-2 text-xs" onClick={rateMonitor.forceRefetch} disabled={rateMonitor.refreshing}>
-            重试采集
-          </Button>
-        ) : null}
+      <div role="status" className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-2">
+          {rateMonitor.error ? (
+            <span className="text-warning">采集失败：{rateMonitor.error}</span>
+          ) : rateMonitor.refreshing ? (
+            <span className="inline-flex items-center gap-1.5">
+              <RefreshCw className="size-3 animate-spin" />
+              {currentRateMonitor?.has_snapshot ? "后台更新中" : "正在首次采集"}
+            </span>
+          ) : null}
+          {currentRateMonitor?.has_snapshot ? <span>数据采集于 {relativeTime(currentRateMonitor.generated_at)}</span> : null}
+          {rateMonitor.error ? (
+            <Button variant="outline" size="sm" className="h-6 px-2 text-xs" onClick={rateMonitor.forceRefetch} disabled={rateMonitor.refreshing}>
+              重试采集
+            </Button>
+          ) : null}
+        </div>
+        <Button asChild variant="outline" size="sm" className="h-7 gap-1.5 text-xs text-foreground">
+          <Link to="/rates/pricing">
+            <Coins className="size-3.5 text-brand" />
+            真实模型价格换算（1刀=¥1）
+            <ArrowRight className="size-3" />
+          </Link>
+        </Button>
       </div>
       <GroupRateMonitorPanel
         entries={currentRateMonitor?.items ?? []}

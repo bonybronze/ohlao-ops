@@ -46,11 +46,22 @@ describe('OnboardingGuide', () => {
     expect(screen.getByText('SQLite 轻量模式')).toBeInTheDocument()
     expect(screen.getByText('1. 添加首个上游渠道')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: '立即添加' }))
+    fireEvent.click(screen.getByRole('button', { name: '手工配置' }))
     expect(mockOpenAdd).toHaveBeenCalledTimes(1)
 
     fireEvent.click(screen.getByRole('button', { name: '关闭上手向导' }))
     expect(screen.queryByText('站长快速上手向导')).not.toBeInTheDocument()
     expect(window.localStorage.getItem('ohlao_ops_onboarding_dismissed_v1')).toBe('1')
+  })
+
+  it('opens quick bootstrap dialog when clicking 一键登录同步', () => {
+    render(
+      <MemoryRouter>
+        <OnboardingGuide />
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: '一键登录同步' }))
+    expect(screen.getByText('开箱一键登录并自动同步')).toBeInTheDocument()
   })
 })

@@ -170,6 +170,7 @@ type CreateInput struct {
 	RechargeMultiplier     *float64
 	RechargeMultiplierMode string
 	DiscountRate           *float64
+	QuotaCNYRate           *float64
 	NonBeijingDayReset     bool
 	MonitorEnabled         bool
 	// ReuseCredentialChannelID is used only by the unsaved login dry-run.
@@ -206,6 +207,10 @@ func (s *Service) Create(in CreateInput) (*storage.Channel, error) {
 	if err != nil {
 		return nil, err
 	}
+	quotaCNYRate, err := normalizeCreateQuotaCNYRate(in.QuotaCNYRate)
+	if err != nil {
+		return nil, err
+	}
 
 	enc, err := s.Cipher.Encrypt(rawCred)
 	if err != nil {
@@ -232,6 +237,7 @@ func (s *Service) Create(in CreateInput) (*storage.Channel, error) {
 		RechargeMultiplier:     normalizeRechargeMultiplier(in.RechargeMultiplier),
 		RechargeMultiplierMode: connector.NormalizeRechargeMultiplierMode(in.RechargeMultiplierMode),
 		DiscountRate:           discountRate,
+		QuotaCNYRate:           quotaCNYRate,
 		NonBeijingDayReset:     in.NonBeijingDayReset,
 		MonitorEnabled:         in.MonitorEnabled,
 	}
@@ -268,6 +274,7 @@ type UpdateInput struct {
 	RechargeMultiplier     *float64
 	RechargeMultiplierMode *string
 	DiscountRate           *float64
+	QuotaCNYRate           *float64
 	NonBeijingDayReset     *bool
 	MonitorEnabled         *bool
 }
@@ -427,6 +434,13 @@ func (s *Service) Update(id uint, in UpdateInput) (*storage.Channel, error) {
 		}
 		c.DiscountRate = discountRate
 	}
+	if in.QuotaCNYRate != nil {
+		quotaCNYRate, err := normalizeUpdateQuotaCNYRate(*in.QuotaCNYRate)
+		if err != nil {
+			return nil, err
+		}
+		c.QuotaCNYRate = quotaCNYRate
+	}
 	if in.NonBeijingDayReset != nil {
 		c.NonBeijingDayReset = *in.NonBeijingDayReset
 	}
@@ -458,6 +472,24 @@ func normalizeDiscountRateValue(v float64) (float64, error) {
 		return 0, fmt.Errorf("%w: discount_rate must be between 0.01 and 2.0", ErrInvalidInput)
 	}
 	return v, nil
+}
+
+func normalizeCreateQuotaCNYRate(v *float64) (*float64, error) {
+	if v == nil || *v == 0 {
+		return nil, nil
+	}
+	return normalizeUpdateQuotaCNYRate(*v)
+}
+
+func normalizeUpdateQuotaCNYRate(v float64) (*float64, error) {
+	if math.IsNaN(v) || math.IsInf(v, 0) || v < 0 || v > 100 || (v > 0 && v < 0.001) {
+		return nil, fmt.Errorf("%w: quota_cny_rate must be between 0.001 and 100 (or 0 to reset)", ErrInvalidInput)
+	}
+	if v == 0 {
+		return nil, nil
+	}
+	rounded := math.Round(v*1_000_000) / 1_000_000
+	return &rounded, nil
 }
 
 func normalizeExternalRechargeURL(raw string) (string, error) {
@@ -1213,6 +1245,12 @@ func (s *Service) TestLoginCandidate(ctx context.Context, in CreateInput) error 
 				return v
 			}
 			return 1
+		}(),
+		QuotaCNYRate: func() *float64 {
+			if v, err := normalizeCreateQuotaCNYRate(in.QuotaCNYRate); err == nil {
+				return v
+			}
+			return nil
 		}(),
 		MonitorEnabled:         in.MonitorEnabled,
 	}

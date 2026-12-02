@@ -22,6 +22,7 @@ export interface OHLaoRateMonitorEntry {
   upstream_ratio?: number
   margin?: number
   channel_discount_rate?: number
+  channel_quota_cny_rate?: number
   effective_upstream_ratio?: number
   effective_margin?: number
   matched: boolean
@@ -606,4 +607,132 @@ export interface OHLaoCashflowSummary {
   }
   net_cashflow: number
   channels: OHLaoCashflowChannelItem[]
+}
+
+export interface OHLaoRealPricingExchangeRates {
+  default_quota_cny_rate: number
+  local_quota_cny_rate: number
+  official_usd_cny_rate: number
+  using_custom_preview: boolean
+}
+
+export interface OHLaoRealPricingSummary {
+  total_captured_upstream_quota: number
+  total_real_cost_cny: number
+  total_official_cost_usd: number
+  total_customer_billed_quota: number
+  total_customer_billed_cny: number
+  total_profit_cny: number
+  profit_rate?: number | null
+  avg_cny_per_official_usd?: number | null
+  avg_official_discount_ratio?: number | null
+  real_capture_channels: number
+  nominal_fallback_channels: number
+  drift_alert_channels: number
+  model_row_count: number
+}
+
+export interface OHLaoRealChannelPricingSummary {
+  channel_id: number
+  channel_name: string
+  channel_type: string
+  quota_cny_rate_custom?: number | null
+  base_quota_cny_rate: number
+  discount_rate: number
+  effective_quota_cny_rate: number
+  captured_upstream_quota: number
+  real_cost_cny: number
+  official_cost_usd: number
+  customer_billed_quota: number
+  customer_billed_cny: number
+  profit_cny: number
+  profit_rate?: number | null
+  nominal_upstream_ratio?: number | null
+  real_upstream_ratio?: number | null
+  ratio_drift_pct?: number | null
+  cny_per_official_usd?: number | null
+  official_discount_ratio?: number | null
+  pricing_source: "real_capture" | "nominal_fallback" | string
+  cost_source?: string
+  coverage_incomplete: boolean
+  requests: number
+  total_tokens: number
+}
+
+export interface OHLaoRealModelPricingRow {
+  channel_id: number
+  channel_name: string
+  channel_type: string
+  model_name: string
+  pricing_source: "real_capture" | "nominal_fallback" | string
+  effective_quota_cny_rate: number
+  nominal_upstream_ratio?: number | null
+  real_upstream_ratio?: number | null
+  ratio_drift_pct?: number | null
+  official_input_usd_per_1m?: number | null
+  official_output_usd_per_1m?: number | null
+  real_input_cny_per_1m?: number | null
+  real_output_cny_per_1m?: number | null
+  real_input_usd_per_1m?: number | null
+  real_output_usd_per_1m?: number | null
+  official_discount_ratio?: number | null
+  blended_cny_per_1m?: number | null
+  requests: number
+  input_tokens: number
+  output_tokens: number
+  cache_read_tokens: number
+  cache_create_tokens: number
+  total_tokens: number
+  allocated_upstream_quota: number
+  real_cost_cny: number
+  official_total_cost_usd: number
+  customer_billed_cny: number
+  profit_cny: number
+  profit_rate?: number | null
+}
+
+export interface OHLaoRealModelPricingSnapshot {
+  range_key: string
+  range_label: string
+  range_start: string
+  range_end: string
+  generated_at: string
+  sub2api_connected: boolean
+  sub2api_error?: string
+  exchange_rates: OHLaoRealPricingExchangeRates
+  summary: OHLaoRealPricingSummary
+  channels: OHLaoRealChannelPricingSummary[]
+  models: OHLaoRealModelPricingRow[]
+}
+
+export interface QuickBootstrapInput {
+  site_url: string
+  platform?: "auto" | "sub2api" | "newapi"
+  username?: string
+  password?: string
+  access_token?: string
+  quota_cny_rate?: number
+}
+
+export interface QuickBootstrapCreatedChannel {
+  channel_id: number
+  name: string
+  type: string
+  site_url: string
+  credential_mode: string
+  synced: boolean
+  sync_error?: string
+}
+
+export interface QuickBootstrapResult {
+  site_url: string
+  detected_platform: string
+  mode: "admin_import" | "single_channel" | string
+  owned_site_created: boolean
+  scanned_upstream_accounts: number
+  created_channels: QuickBootstrapCreatedChannel[]
+  existing_skipped: number
+  official_or_local_skipped: number
+  synced_count: number
+  sync_warnings: string[]
 }

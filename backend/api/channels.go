@@ -86,6 +86,7 @@ type channelInput struct {
 	RechargeMultiplier     *float64               `json:"recharge_multiplier"`
 	RechargeMultiplierMode string                 `json:"recharge_multiplier_mode"`
 	DiscountRate           *float64               `json:"discount_rate"`
+	QuotaCNYRate           *float64               `json:"quota_cny_rate"`
 	NonBeijingDayReset     bool                   `json:"non_beijing_day_reset"`
 	MonitorEnabled         bool                   `json:"monitor_enabled"`
 }
@@ -112,6 +113,7 @@ type channelUpdateInput struct {
 	RechargeMultiplier     *float64                `json:"recharge_multiplier"`
 	RechargeMultiplierMode *string                 `json:"recharge_multiplier_mode"`
 	DiscountRate           *float64                `json:"discount_rate"`
+	QuotaCNYRate           *float64                `json:"quota_cny_rate"`
 	NonBeijingDayReset     *bool                   `json:"non_beijing_day_reset"`
 	MonitorEnabled         *bool                   `json:"monitor_enabled"`
 }
@@ -136,6 +138,7 @@ type channelLoginTestInput struct {
 	RechargeMultiplier     *float64               `json:"recharge_multiplier"`
 	RechargeMultiplierMode string                 `json:"recharge_multiplier_mode"`
 	DiscountRate           *float64               `json:"discount_rate"`
+	QuotaCNYRate           *float64               `json:"quota_cny_rate"`
 	NonBeijingDayReset     bool                   `json:"non_beijing_day_reset"`
 	MonitorEnabled         bool                   `json:"monitor_enabled"`
 }
@@ -228,6 +231,7 @@ func createChannel(c *gin.Context, d *Deps) {
 		RechargeMultiplier:     in.RechargeMultiplier,
 		RechargeMultiplierMode: in.RechargeMultiplierMode,
 		DiscountRate:           in.DiscountRate,
+		QuotaCNYRate:           in.QuotaCNYRate,
 		NonBeijingDayReset:     in.NonBeijingDayReset,
 		MonitorEnabled:         in.MonitorEnabled,
 	})
@@ -334,6 +338,7 @@ func updateChannel(c *gin.Context, d *Deps) {
 		RechargeMultiplier:     in.RechargeMultiplier,
 		RechargeMultiplierMode: in.RechargeMultiplierMode,
 		DiscountRate:           in.DiscountRate,
+		QuotaCNYRate:           in.QuotaCNYRate,
 		NonBeijingDayReset:     in.NonBeijingDayReset,
 		MonitorEnabled:         in.MonitorEnabled,
 	})
@@ -393,6 +398,7 @@ func toggleChannel(c *gin.Context, d *Deps, enabled bool) {
 }
 
 func clearChannelRateMonitorCache(parent context.Context, d *Deps) {
+	clearOHLaoRealPricingCache()
 	if d == nil || d.DB == nil {
 		return
 	}
@@ -580,6 +586,7 @@ func testUnsavedLogin(c *gin.Context, d *Deps) {
 		RechargeMultiplier:       in.RechargeMultiplier,
 		RechargeMultiplierMode:   in.RechargeMultiplierMode,
 		DiscountRate:             in.DiscountRate,
+		QuotaCNYRate:             in.QuotaCNYRate,
 		MonitorEnabled:           in.MonitorEnabled,
 	}); err != nil {
 		progress.Fail(ctx, progress.StageError, err.Error())

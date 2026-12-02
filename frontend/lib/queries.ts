@@ -20,6 +20,7 @@ import type {
   OHLaoCashflowSummary,
   OHLaoRateMonitorSnapshot,
   OHLaoRateGuardStatus,
+  OHLaoRealModelPricingSnapshot,
   OHLaoRechargeLedgerSnapshot,
   OHLaoSubscriptionLedgerSnapshot,
   OHLaoAdaptiveDispatchSnapshot,
@@ -547,4 +548,52 @@ export function useOHLaoSecurityOverview(window = "1h", enabled = true) {
 
 export function useOHLaoSecurityPolicy(enabled = true) {
   return useApi<import("@/lib/api-types").SecurityPolicy>(enabled ? "/ohlao/security/policy" : null)
+}
+
+export function useOHLaoRealModelPricing(
+  range = "today",
+  start = "",
+  end = "",
+  channelIDs: number[] | null = null,
+  previewRates?: { defaultQuotaCNY?: number; localQuotaCNY?: number; officialUSDCNY?: number },
+  enabled = true,
+) {
+  const params = new URLSearchParams({ range })
+  if (range === "custom" && start && end) {
+    params.set("start", start)
+    params.set("end", end)
+  }
+  if (channelIDs && channelIDs.length > 0) {
+    params.set("channel_ids", [...channelIDs].sort((a, b) => a - b).join(","))
+  }
+  if (previewRates?.defaultQuotaCNY && previewRates.defaultQuotaCNY > 0) {
+    params.set("default_quota_cny", String(previewRates.defaultQuotaCNY))
+  }
+  if (previewRates?.localQuotaCNY && previewRates.localQuotaCNY > 0) {
+    params.set("local_quota_cny", String(previewRates.localQuotaCNY))
+  }
+  if (previewRates?.officialUSDCNY && previewRates.officialUSDCNY > 0) {
+    params.set("official_usd_cny", String(previewRates.officialUSDCNY))
+  }
+  const path = enabled ? `/ohlao/real-model-pricing?${params.toString()}` : null
+  const query = useApi<OHLaoRealModelPricingSnapshot>(path)
+  const [forceLoading, setForceLoading] = useState(false)
+
+  async function forceRefetch() {
+    if (!path) return
+    setForceLoading(true)
+    try {
+      const separator = path.includes("?") ? "&" : "?"
+      const data = await apiFetch<OHLaoRealModelPricingSnapshot>(`${path}${separator}force=1`)
+      query.setData(data)
+    } finally {
+      setForceLoading(false)
+    }
+  }
+
+  return {
+    ...query,
+    fetching: query.fetching || forceLoading,
+    forceRefetch,
+  }
 }

@@ -33,9 +33,14 @@ OPS_DATABASE_PASSWORD=请替换为数据库强密码
 
 > 使用 **路线 A1（SQLite）** 时不需要配置 `OPS_DATABASE_PASSWORD`；使用官方预编译镜像可直接从 GitHub Container Registry 拉取：
 > ```sh
-> docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.1.4
+> docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.1.5
 > ```
-> 若在 `.env` 中设置 `OPS_IMAGE=ghcr.io/margetrp-hub/ohlao-ops:v1.1.4`，启动时无需本机编译即可直接拉起。
+> 若在 `.env` 中设置 `OPS_IMAGE=ghcr.io/margetrp-hub/ohlao-ops:v1.1.5`，启动时无需本机编译即可直接拉起。
+
+### 路线 D：跨平台桌面版（零 Docker 双击即用）
+
+- **直接下载运行**：前往 GitHub Releases 下载对应系统压缩包（`ohlao-ops-desktop-v1.1.5-*`），解压后直接运行桌面可执行文件即可自动初始化本地 SQLite 数据库并拉起独立应用窗口（默认回环免登录；数据默认保存在系统配置目录，如 Windows `%APPDATA%\OHLaoOps`、macOS/Linux `~/.config/ohlao-ops`，也可追加 `-portable` 参数把数据保存在程序同级目录）。
+- **源码本地构建**：在仓库根目录运行 `python scripts/build-desktop.py --version v1.1.5`（可选 `--target windows/amd64`、`--target darwin/arm64`、`--target linux/amd64`）。
 
 ---
 
@@ -74,10 +79,11 @@ docker compose -f deploy/docker-compose.sub2api-shared.yml up -d
 
 ## 四、首次登录后 3 步上手
 
-1. **添加首个上游渠道（推荐免登录 API Key / 系统访问令牌）**：
-   - 在**工作台**点击引导或前往「渠道管理 → + 新增」，支持 **Sub2API** 与 **NewAPI / OneAPI** 上游；
-   - **推荐优先选择「API Key / Token（免登录 · 推荐）」**：直接粘贴 `sk-...` 或 NewAPI 32 位系统访问令牌，0 登录会话、永不因反复刷新触发上游 `429` 或会话堆积；
-   - 若经常需要给上游买卡密，可在「外部充值 / 买卡密地址」选填发卡网 URL，保存后渠道卡片会直接出现**买卡密**快捷跳转按钮。
+1. **开箱一键登录并自动同步（推荐），或手工添加首个上游渠道**：
+   - 在**工作台向导**点击「一键登录同步」或前往「渠道管理 → 一键导入」，直接输入任意 **Sub2API / NewAPI** 站点的 URL、管理员或普通账号与密码；系统会自动识别平台类型：管理员账号将批量扫描并导入所有外部上游渠道，普通账号则自动按单渠道导入并同步最新余额与倍率；
+   - 如需手工配置，**推荐优先选择「API Key / Token（免登录 · 推荐）」**：直接粘贴 `sk-...` 或 NewAPI 32 位系统访问令牌，0 登录会话、永不因反复刷新触发上游 `429` 或会话堆积；
+   - 若经常需要给上游买卡密，可在「外部充值 / 买卡密地址」选填发卡网 URL，保存后渠道卡片会直接出现**买卡密**快捷跳转按钮；
+   - 若上游采用自定义汇率（默认 **`1 刀 = ¥1.00 RMB`**），可在渠道表单或「倍率守护 → 真实模型价格」页面随时微调并在真实消费抓取后自动核算官价几折与 RMB 毛利。
 2. **配置告警通知通道**：
    - 前往「系统设置 → 通知渠道」，配置 Telegram Bot、飞书、企业微信、钉钉、Email 或 Webhook；
    - 开启余额不足预警、耗尽速度预警、渠道异常或倍率倒挂推送；所有急需处理异常也会实时聚合显示在**工作台**首页，点击即可直达排查。

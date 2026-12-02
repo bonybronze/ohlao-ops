@@ -49,6 +49,7 @@ describe('ops-navigation', () => {
     expect(workspaceTitle('/status')).toBe('状态监控')
     expect(workspaceTitle('/pools')).toBe('号池管理')
     expect(workspaceTitle('/rates')).toBe('倍率守护')
+    expect(workspaceTitle('/rates/pricing')).toBe('倍率守护 · 真实模型价格')
     expect(workspaceTitle('/channels')).toBe('渠道管理')
     expect(workspaceTitle('/analysis')).toBe('经营分析')
     expect(workspaceTitle('/analysis/channels')).toBe('经营分析 · 渠道毛利排行')
@@ -58,11 +59,13 @@ describe('ops-navigation', () => {
     expect(workspaceTitle('/ledger/recharges/events')).toBe('财务核账 · 充值明细')
   })
 
-  it('exposes expandable children for runtime, analysis, and ledger sections', () => {
+  it('exposes expandable children for runtime, rates, analysis, and ledger sections', () => {
     const runtime = workspaceNavigation.find((item) => item.path === '/runtime')
+    const rates = workspaceNavigation.find((item) => item.path === '/rates')
     const analysis = workspaceNavigation.find((item) => item.path === '/analysis')
     const ledger = workspaceNavigation.find((item) => item.path === '/ledger')
     expect(runtime?.children?.map((c) => c.path)).toEqual(['/runtime', '/runtime/alerts', '/status', '/pools'])
+    expect(rates?.children?.map((c) => c.path)).toEqual(['/rates', '/rates/pricing'])
     expect(analysis?.children?.map((c) => c.path)).toEqual(['/analysis', '/analysis/channels'])
     expect(ledger?.children?.map((c) => c.path)).toEqual([
       '/ledger',

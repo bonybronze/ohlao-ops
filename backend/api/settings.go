@@ -136,6 +136,7 @@ func getSettingsConfig(c *gin.Context, d *Deps) {
 	accounting := effectiveMainAccountingSourceConfig(*cfg)
 	configureSub2APIEndpoint(accounting.Sub2APIHost, accounting.Sub2APIPort)
 	configureInternalUserEmails(accounting.InternalUserEmails, accounting.InternalUserEmailsConfigured)
+	configureQuotaExchangeRates(accounting.DefaultQuotaCNYRate, accounting.LocalQuotaCNYRate, accounting.OfficialUSDCNYRate)
 	if !accounting.InternalUserEmailsConfigured && len(accounting.InternalUserEmails) == 0 {
 		accounting.InternalUserEmails = effectiveInternalUserEmails(accounting)
 	}
@@ -213,17 +214,31 @@ func saveSettingsConfig(c *gin.Context, d *Deps) {
 		cfg.Accounting.InternalUserEmails = config.NormalizeInternalUserEmails(in.Accounting.InternalUserEmails)
 		cfg.Accounting.InternalUserEmailsConfigured = true
 	}
+	if in.Accounting.DefaultQuotaCNYRate > 0 {
+		cfg.Accounting.DefaultQuotaCNYRate = in.Accounting.DefaultQuotaCNYRate
+	}
+	if in.Accounting.LocalQuotaCNYRate > 0 {
+		cfg.Accounting.LocalQuotaCNYRate = in.Accounting.LocalQuotaCNYRate
+	}
+	if in.Accounting.OfficialUSDCNYRate > 0 {
+		cfg.Accounting.OfficialUSDCNYRate = in.Accounting.OfficialUSDCNYRate
+	}
+	cfg.Accounting = cfg.Accounting.WithDefaults()
 
 	if err := config.Save(path, cfg); err != nil {
 		fail(c, http.StatusInternalServerError, err)
 		return
 	}
+	configureQuotaExchangeRates(cfg.Accounting.DefaultQuotaCNYRate, cfg.Accounting.LocalQuotaCNYRate, cfg.Accounting.OfficialUSDCNYRate)
+	clearOHLaoRealPricingCache()
 	if cfg.Accounting.InternalUserEmailsConfigured || len(cfg.Accounting.InternalUserEmails) > 0 {
 		configureInternalUserEmails(cfg.Accounting.InternalUserEmails, cfg.Accounting.InternalUserEmailsConfigured)
 		clearOHLaoBusinessCache()
 		if d.DB != nil {
 			_ = clearOHLaoRateMonitorCache(c.Request.Context(), d.DB)
 		}
+	} else if d.DB != nil {
+		_ = clearOHLaoRateMonitorCache(c.Request.Context(), d.DB)
 	}
 
 	c.JSON(http.StatusOK, gin.H{
@@ -239,7 +254,9 @@ func applySettingsConfig(c *gin.Context, d *Deps) {
 		accounting := effectiveMainAccountingSourceConfig(*cfg)
 		configureSub2APIEndpoint(accounting.Sub2APIHost, accounting.Sub2APIPort)
 		configureInternalUserEmails(accounting.InternalUserEmails, accounting.InternalUserEmailsConfigured)
+		configureQuotaExchangeRates(accounting.DefaultQuotaCNYRate, accounting.LocalQuotaCNYRate, accounting.OfficialUSDCNYRate)
 		clearOHLaoBusinessCache()
+		clearOHLaoRealPricingCache()
 		if d.DB != nil {
 			_ = clearOHLaoRateMonitorCache(c.Request.Context(), d.DB)
 		}

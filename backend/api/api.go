@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"io/fs"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -99,6 +100,8 @@ type Deps struct {
 	Dispatcher      *notify.Dispatcher
 	CPUGuard        *cpuguard.Service
 	Log             *slog.Logger
+	DesktopMode     bool
+	RequestShutdown func()
 
 	// Frontend 可选：传入嵌入的前端 dist 文件系统。nil 表示不挂载（本地开发用 vite dev server）。
 	Frontend fs.FS
@@ -112,6 +115,7 @@ func Register(r *gin.Engine, d *Deps) {
 			accounting := effectiveMainAccountingSourceConfig(*cfg)
 			configureSub2APIEndpoint(accounting.Sub2APIHost, accounting.Sub2APIPort)
 			configureInternalUserEmails(accounting.InternalUserEmails, accounting.InternalUserEmailsConfigured)
+			configureQuotaExchangeRates(accounting.DefaultQuotaCNYRate, accounting.LocalQuotaCNYRate, accounting.OfficialUSDCNYRate)
 		}
 	}
 	healthzHandler := func(c *gin.Context) {
@@ -150,6 +154,22 @@ func Register(r *gin.Engine, d *Deps) {
 		registerDashboard(api, d)
 		registerSettings(api, d)
 		registerOHLao(api, d)
+		api.POST("/desktop/quit", func(c *gin.Context) {
+			if d == nil || !d.DesktopMode || d.RequestShutdown == nil {
+				c.AbortWithStatus(http.StatusNotFound)
+				return
+			}
+			ip := net.ParseIP(c.ClientIP())
+			if ip == nil || !ip.IsLoopback() {
+				c.AbortWithStatus(http.StatusForbidden)
+				return
+			}
+			c.JSON(http.StatusOK, gin.H{"ok": true})
+			go func() {
+				time.Sleep(150 * time.Millisecond)
+				d.RequestShutdown()
+			}()
+		})
 	}
 	api := r.Group("/api")
 	if d.Runtime != nil {

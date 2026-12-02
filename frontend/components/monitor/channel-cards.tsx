@@ -24,6 +24,7 @@ import {
   ChevronsLeft,
   ChevronsRight,
   History,
+  Wand2,
   XCircle,
 } from "lucide-react"
 import { Card } from "@/components/ui/card"
@@ -61,6 +62,7 @@ import { cn } from "@/lib/utils"
 import { syncAllChannelsStream, syncChannelStream, testLoginStream, type ProgressEvent } from "@/lib/sync-stream"
 import type { Channel, ChannelRedeemResult, RateChangeLog, RateSnapshot } from "@/lib/api-types"
 import { ChannelFormDialog } from "@/components/monitor/channel-form-dialog"
+import { QuickBootstrapDialog } from "@/components/monitor/quick-bootstrap-dialog"
 import { ChannelRedeemDialog } from "@/components/monitor/channel-redeem-dialog"
 import { ChannelRechargeDialog } from "@/components/monitor/channel-recharge-dialog"
 import { ChannelRechargeHistoryDialog } from "@/components/monitor/channel-recharge-history-dialog"
@@ -601,6 +603,7 @@ export function ChannelCards() {
   const { confirm, dialog: confirmDialog } = useConfirm()
   const [editing, setEditing] = useState<Channel | null>(null)
   const [creating, setCreating] = useState(false)
+  const [quickBootstrapOpen, setQuickBootstrapOpen] = useState(false)
   const [groupsOpen, setGroupsOpen] = useState(false)
   const [redeeming, setRedeeming] = useState<Channel | null>(null)
   const [recharging, setRecharging] = useState<Channel | null>(null)
@@ -851,6 +854,15 @@ export function ChannelCards() {
             {"分组"}
           </Button>
           <Button
+            variant="outline"
+            size="sm"
+            className="gap-1.5 text-xs"
+            onClick={() => setQuickBootstrapOpen(true)}
+          >
+            <Wand2 className="size-3.5" />
+            {"一键导入"}
+          </Button>
+          <Button
             size="sm"
             className="gap-1.5 text-xs"
             onClick={() => {
@@ -873,17 +885,28 @@ export function ChannelCards() {
       ) : !channels ? null : totalChannels === 0 ? (
         <div className="rounded-lg border border-dashed border-border px-4 py-10 text-center">
           <p className="text-sm text-muted-foreground">{"还没有任何渠道。"}</p>
-          <Button
-            size="sm"
-            className="mt-3 gap-1.5"
-            onClick={() => {
-              setEditing(null)
-              setCreating(true)
-            }}
-          >
-            <Plus className="size-3.5" />
-            {"添加第一个渠道"}
-          </Button>
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+            <Button
+              size="sm"
+              className="gap-1.5"
+              onClick={() => setQuickBootstrapOpen(true)}
+            >
+              <Wand2 className="size-3.5" />
+              {"一键登录并自动同步"}
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="gap-1.5"
+              onClick={() => {
+                setEditing(null)
+                setCreating(true)
+              }}
+            >
+              <Plus className="size-3.5" />
+              {"手工添加渠道"}
+            </Button>
+          </div>
         </div>
       ) : (
         <div className="flex flex-1 flex-col">
@@ -1319,6 +1342,11 @@ export function ChannelCards() {
           if (!v) setManagingKeys(null)
         }}
         channel={managingKeys}
+      />
+
+      <QuickBootstrapDialog
+        open={quickBootstrapOpen}
+        onOpenChange={setQuickBootstrapOpen}
       />
 
       {confirmDialog}

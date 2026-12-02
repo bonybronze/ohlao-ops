@@ -56,6 +56,30 @@ export function money(value: number | null | undefined, opts?: { precise?: boole
   )
 }
 
+/** 人民币货币格式：¥X.XX（高精度用于单百万 Token 单价）。 */
+export function cnyMoney(value: number | null | undefined, opts?: { precise?: boolean; digits?: number }) {
+  if (value == null || !Number.isFinite(value)) return "—"
+  const minDigits = opts?.digits ?? (opts?.precise ? 3 : 2)
+  const maxDigits = opts?.digits ?? (opts?.precise ? 4 : 2)
+  return (
+    "¥" +
+    value.toLocaleString("en-US", {
+      minimumFractionDigits: minDigits,
+      maximumFractionDigits: maxDigits,
+    })
+  )
+}
+
+/** 将相对于官方原价的比例格式化为中转站习惯的折数（如 0.138 -> 1.38 折）。 */
+export function officialDiscountLabel(ratio: number | null | undefined) {
+  if (ratio == null || !Number.isFinite(ratio) || ratio <= 0) return "—"
+  const zhe = ratio * 10
+  if (zhe < 10) {
+    return `${zhe >= 1 ? zhe.toFixed(2) : zhe.toFixed(2)} 折`
+  }
+  return `原价 ×${ratio.toFixed(2)}`
+}
+
 export function decimal(value: number | null | undefined, digits = 2) {
   if (value == null || !Number.isFinite(value)) return "—"
   return value.toLocaleString("en-US", {

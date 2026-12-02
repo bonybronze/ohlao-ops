@@ -22,6 +22,7 @@ type systemCapabilitiesResponse struct {
 	Sub2APIError         string              `json:"sub2api_error,omitempty"`
 	Sub2APIWriterMode    string              `json:"sub2api_writer_mode"`
 	RedisHotStateEnabled bool                `json:"redis_hot_state_enabled"`
+	DesktopMode          bool                `json:"desktop_mode"`
 	Jobs                 []jobs.Heartbeat    `json:"jobs"`
 }
 
@@ -42,6 +43,7 @@ func buildSystemCapabilities(ctx context.Context, d *Deps) systemCapabilitiesRes
 	}
 
 	if d != nil {
+		resp.DesktopMode = d.DesktopMode
 		if d.Runtime != nil {
 			if cfg, err := config.LoadRuntime(d.Runtime.ConfigPath()); err == nil {
 				if title := strings.TrimSpace(cfg.App.Title); title != "" {
