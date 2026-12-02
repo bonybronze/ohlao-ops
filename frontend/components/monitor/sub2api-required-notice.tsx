@@ -13,6 +13,7 @@ export function Sub2APIRequiredNotice({
   return (
     <div className="ops-panel p-6">
       <UiEmptyState
+        illustration="offline"
         title={`${feature}需接入主站数据源`}
         description={
           description ||
