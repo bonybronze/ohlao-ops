@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { memo, useCallback, useMemo, useState } from "react"
 import { toast } from "sonner"
 import {
   Activity,
@@ -28,6 +28,7 @@ import {
 import { Link } from "react-router-dom"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { AutoRefreshCountdown } from "@/components/ui/countdown-timer"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   Dialog,
@@ -93,6 +94,75 @@ function severityLabel(sev: SecuritySeverity | string) {
   }
 }
 
+const DefenseCardTile = memo(function DefenseCardTile({
+  card,
+  active,
+  onToggle,
+}: {
+  card: {
+    category: SecurityCategory
+    label: string
+    status: string
+    alert_count: number
+    primary_value: string
+    sub_text: string
+    plain_tip: string
+  }
+  active: boolean
+  onToggle: (cat: SecurityCategory) => void
+}) {
+  const Icon = cardIcon(card.category)
+  return (
+    <button
+      type="button"
+      onClick={() => onToggle(card.category)}
+      className={cn(
+        "ops-surface ops-card-motion flex flex-col justify-between gap-2 rounded-xl border p-3.5 text-left transition-all",
+        statusBorderClass(card.status, active),
+        card.status === "critical"
+          ? "ops-card-breathe-danger"
+          : card.status === "warning"
+            ? "ops-card-breathe-warning"
+            : "ops-card-breathe-success",
+      )}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span
+            className={cn(
+              "flex size-7 shrink-0 items-center justify-center rounded-md",
+              card.status === "critical"
+                ? "bg-danger/15 text-danger"
+                : card.status === "warning"
+                  ? "bg-warning/15 text-warning"
+                  : "bg-brand/12 text-brand",
+            )}
+          >
+            <Icon className="size-4" />
+          </span>
+          <span className="text-xs font-semibold text-foreground">{card.label}</span>
+        </div>
+        <Badge
+          variant="outline"
+          className={cn(
+            "shrink-0 whitespace-nowrap text-[10px] tabular-nums",
+            card.alert_count > 0 ? severityBadgeClass(card.status) : "border-success/35 bg-success/10 text-success",
+          )}
+        >
+          {card.alert_count > 0 ? `${card.alert_count} 项告警` : "正常"}
+        </Badge>
+      </div>
+      <div>
+        <p className="font-mono text-sm font-semibold text-foreground tabular-nums">{card.primary_value}</p>
+        <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{card.sub_text}</p>
+      </div>
+      <p className="border-t border-border/50 pt-1.5 text-[11px] leading-4 text-muted-foreground">
+        {card.plain_tip}
+      </p>
+    </button>
+  )
+})
+
 function cardIcon(cat: SecurityCategory) {
   switch (cat) {
     case "server_anomaly":
@@ -138,23 +208,14 @@ export default function SecurityPage() {
   const [scanning, setScanning] = useState(false)
   const [ackingId, setAckingId] = useState<number | null>(null)
   const [copiedIP, setCopiedIP] = useState<string | null>(null)
-  const [countdown, setCountdown] = useState(15)
+  const [countdownResetKey, setCountdownResetKey] = useState(0)
   const [policyOpen, setPolicyOpen] = useState(false)
   const [policyDraft, setPolicyDraft] = useState<SecurityPolicy | null>(null)
   const [savingPolicy, setSavingPolicy] = useState(false)
 
-  useEffect(() => {
-    const t = window.setInterval(() => {
-      setCountdown((prev) => {
-        if (prev <= 1) {
-          overview.refetch()
-          return 15
-        }
-        return prev - 1
-      })
-    }, 1000)
-    return () => window.clearInterval(t)
-  }, [overview.refetch])
+  const toggleCategory = useCallback((cat: SecurityCategory) => {
+    setSelectedCategory((prev) => (prev === cat ? "all" : cat))
+  }, [])
 
   const data = overview.data
   const alerts = data?.alerts ?? []
@@ -194,7 +255,7 @@ export default function SecurityPage() {
         body: JSON.stringify({ window: windowKey, notify: pushNotify }),
       })
       overview.setData(next)
-      setCountdown(15)
+      setCountdownResetKey((k) => k + 1)
       toast.success(pushNotify ? "安全扫描完成，高危项已触发多渠道报警" : "实时安全扫描已完成")
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "安全扫描失败")
@@ -304,7 +365,12 @@ export default function SecurityPage() {
                   预警 {data?.warning_count ?? 0}
                 </span>
                 <span className="text-muted-foreground">
-                  {countdown} 秒后自动刷新 ·{" "}
+                  <AutoRefreshCountdown
+                    intervalSeconds={15}
+                    resetKey={countdownResetKey}
+                    onTrigger={overview.refetch}
+                    suffix=" 秒后自动刷新"
+                  />{" "}·{" "}
                   <Link to="/settings?tab=notifications" className="underline underline-offset-2 hover:text-foreground">
                     去配置 TG / 飞书安全通知出口
                   </Link>
@@ -358,60 +424,14 @@ export default function SecurityPage() {
 
       {/* 8 大防护维度状态矩阵 */}
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
-        {(data?.defense_cards ?? []).map((card) => {
-          const Icon = cardIcon(card.category)
-          const active = selectedCategory === card.category
-          return (
-            <button
-              key={card.category}
-              type="button"
-              onClick={() => setSelectedCategory((prev) => (prev === card.category ? "all" : card.category))}
-              className={cn(
-                "ops-surface ops-card-motion flex flex-col justify-between gap-2 rounded-xl border p-3.5 text-left transition-all",
-                statusBorderClass(card.status, active),
-                card.status === "critical"
-                  ? "ops-card-breathe-danger"
-                  : card.status === "warning"
-                    ? "ops-card-breathe-warning"
-                    : "ops-card-breathe-success",
-              )}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span
-                    className={cn(
-                      "flex size-7 shrink-0 items-center justify-center rounded-md",
-                      card.status === "critical"
-                        ? "bg-danger/15 text-danger"
-                        : card.status === "warning"
-                          ? "bg-warning/15 text-warning"
-                          : "bg-brand/12 text-brand",
-                    )}
-                  >
-                    <Icon className="size-4" />
-                  </span>
-                  <span className="text-xs font-semibold text-foreground">{card.label}</span>
-                </div>
-                <Badge
-                  variant="outline"
-                  className={cn(
-                    "shrink-0 whitespace-nowrap text-[10px] tabular-nums",
-                    card.alert_count > 0 ? severityBadgeClass(card.status) : "border-success/35 bg-success/10 text-success",
-                  )}
-                >
-                  {card.alert_count > 0 ? `${card.alert_count} 项告警` : "正常"}
-                </Badge>
-              </div>
-              <div>
-                <p className="font-mono text-sm font-semibold text-foreground tabular-nums">{card.primary_value}</p>
-                <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{card.sub_text}</p>
-              </div>
-              <p className="border-t border-border/50 pt-1.5 text-[11px] leading-4 text-muted-foreground">
-                {card.plain_tip}
-              </p>
-            </button>
-          )
-        })}
+        {(data?.defense_cards ?? []).map((card) => (
+          <DefenseCardTile
+            key={card.category}
+            card={card}
+            active={selectedCategory === card.category}
+            onToggle={toggleCategory}
+          />
+        ))}
       </div>
 
       {/* 下方实战标签页 */}

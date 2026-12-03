@@ -26,7 +26,10 @@ export default defineConfig(({ command }) => ({
             normalized.includes('/.pnpm/react@') ||
             normalized.includes('/.pnpm/react-dom@') ||
             normalized.includes('/.pnpm/react-router@') ||
-            normalized.includes('/.pnpm/react-router-dom@')
+            normalized.includes('/.pnpm/react-router-dom@') ||
+            normalized.includes('/.pnpm/clsx@') ||
+            normalized.includes('/.pnpm/tailwind-merge@') ||
+            normalized.includes('/.pnpm/class-variance-authority@')
           ) {
             return 'vendor-react'
           }

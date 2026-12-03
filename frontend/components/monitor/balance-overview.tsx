@@ -220,6 +220,7 @@ export function BalanceOverview() {
                   fillOpacity={1}
                   dot={dot}
                   activeDot={{ ...activeDot, fill: "var(--brand)" }}
+                  isAnimationActive={false}
                 />
                 <Area
                   yAxisId="cost"
@@ -232,6 +233,7 @@ export function BalanceOverview() {
                   connectNulls={false}
                   dot={dot}
                   activeDot={{ ...activeDot, fill: "var(--warning)" }}
+                  isAnimationActive={false}
                 />
               </AreaChart>
             </ResponsiveContainer>

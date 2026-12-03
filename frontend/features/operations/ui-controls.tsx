@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import { RefreshCw, type LucideIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { TargetCountdown } from "@/components/ui/countdown-timer"
 import {
   Select,
   SelectContent,
@@ -55,12 +56,10 @@ export function BusinessFinanceMetric({
 
 export function usePanelAutoRefresh(onRefresh: () => void, defaultKey: PanelRefreshIntervalKey) {
   const [intervalKey, setIntervalKey] = useState<PanelRefreshIntervalKey>(defaultKey)
-  const [nowMs, setNowMs] = useState(() => Date.now())
   const [refreshing, setRefreshing] = useState(false)
   const refreshTimer = useRef<number | null>(null)
   const interval = PANEL_REFRESH_INTERVALS.find((item) => item.key === intervalKey) ?? PANEL_REFRESH_INTERVALS[0]
-  const [nextRefreshAt, setNextRefreshAt] = useState(() => Date.now() + interval.ms)
-  const countdownSeconds = interval.ms > 0 ? Math.max(0, Math.ceil((nextRefreshAt - nowMs) / 1000)) : null
+  const [nextRefreshAt, setNextRefreshAt] = useState<number | null>(() => (interval.ms > 0 ? Date.now() + interval.ms : null))
 
   function showRefreshFeedback() {
     setRefreshing(true)
@@ -84,13 +83,7 @@ export function usePanelAutoRefresh(onRefresh: () => void, defaultKey: PanelRefr
   }, [])
 
   useEffect(() => {
-    const id = window.setInterval(() => setNowMs(Date.now()), 1000)
-    return () => window.clearInterval(id)
-  }, [])
-
-  useEffect(() => {
-    if (interval.ms <= 0) return
-    setNextRefreshAt(Date.now() + interval.ms)
+    setNextRefreshAt(interval.ms > 0 ? Date.now() + interval.ms : null)
   }, [interval.ms])
 
   useEffect(() => {
@@ -107,7 +100,7 @@ export function usePanelAutoRefresh(onRefresh: () => void, defaultKey: PanelRefr
   return {
     intervalKey,
     setIntervalKey,
-    countdownSeconds,
+    nextRefreshAt,
     refreshing,
     runRefresh,
   }
@@ -143,10 +136,11 @@ export function PanelRefreshControl({
           ))}
         </SelectContent>
       </Select> : null}
-      {!manualOnly && control.countdownSeconds != null ? (
-        <span className="min-w-8 px-1 text-[11px] text-muted-foreground">
-          {control.countdownSeconds}s
-        </span>
+      {!manualOnly && control.nextRefreshAt != null ? (
+        <TargetCountdown
+          targetMs={control.nextRefreshAt}
+          className="min-w-8 px-1 text-[11px] tabular-nums text-muted-foreground"
+        />
       ) : null}
     </div>
   )

@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { AlertTriangle, ChevronDown, Pencil, Plus, RefreshCw, Search, Server, Trash2 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { AutoRefreshCountdown } from "@/components/ui/countdown-timer"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { apiFetch } from "@/lib/api"
@@ -25,7 +26,8 @@ export function AccountPoolPanel({
   groups,
   source,
   accountPoolSites,
-  refreshCountdown,
+  countdownResetKey = 0,
+  onAutoRefresh,
   loading,
   checking,
   deleting,
@@ -38,7 +40,8 @@ export function AccountPoolPanel({
   groups: OHLaoSchedulerGroup[]
   source: OHLaoSourceState | null
   accountPoolSites: OwnedSite[]
-  refreshCountdown: number
+  countdownResetKey?: number
+  onAutoRefresh?: () => void
   loading: boolean
   checking: number | null
   deleting: number | null
@@ -70,7 +73,12 @@ export function AccountPoolPanel({
             {sourceOK ? "数据源正常" : "数据源异常"}
           </Badge>
           <Badge variant="outline" className="border-border bg-muted/20 text-[11px] tabular-nums text-muted-foreground">
-            {refreshCountdown} 秒自动刷新
+            <AutoRefreshCountdown
+              intervalSeconds={15}
+              resetKey={countdownResetKey}
+              onTrigger={() => onAutoRefresh?.()}
+              suffix=" 秒自动刷新"
+            />
           </Badge>
         </div>
       </CardHeader>

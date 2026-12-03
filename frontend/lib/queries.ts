@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { apiFetch, getToken } from "@/lib/api"
 import { collectRateMonitor } from "@/lib/rate-monitor"
 import { useRefreshTick } from "@/lib/refresh-context"
@@ -84,6 +84,59 @@ const cache = new Map<string, CacheEntry>()
 const CACHE_TTL_MS = 800
 const MAX_CACHE_ENTRIES = 32
 
+/**
+ * 会话级内存快照缓存：按登录态 + URL 隔离，切页回来 0ms 立即展示上次数据再后台静默刷新，
+ * 并且对比序列化签名，数据无变化时跳过 setState 避免整页与图表无意义重渲染。
+ */
+interface SnapshotEntry {
+  data: unknown
+  serialized: string | null
+  at: number
+}
+const snapshotCache = new Map<string, SnapshotEntry>()
+const MAX_SNAPSHOT_ENTRIES = 64
+const ENABLE_SNAPSHOT_CACHE = !(typeof import.meta !== "undefined" && import.meta.env?.MODE === "test")
+
+function safeSerialize(value: unknown): string | null {
+  try {
+    return JSON.stringify(value)
+  } catch {
+    return null
+  }
+}
+
+function readSnapshot<T>(scope: string): SnapshotEntry | null {
+  if (!ENABLE_SNAPSHOT_CACHE) return null
+  const entry = snapshotCache.get(scope)
+  if (!entry) return null
+  // LRU 刷新位置
+  snapshotCache.delete(scope)
+  snapshotCache.set(scope, entry)
+  return entry as SnapshotEntry & { data: T }
+}
+
+function writeSnapshot(scope: string, data: unknown, serialized?: string | null): SnapshotEntry {
+  const entry: SnapshotEntry = {
+    data,
+    serialized: serialized !== undefined ? serialized : safeSerialize(data),
+    at: Date.now(),
+  }
+  if (!ENABLE_SNAPSHOT_CACHE) return entry
+  snapshotCache.delete(scope)
+  snapshotCache.set(scope, entry)
+  while (snapshotCache.size > MAX_SNAPSHOT_ENTRIES) {
+    const oldestKey = snapshotCache.keys().next().value
+    if (oldestKey == null) break
+    snapshotCache.delete(oldestKey)
+  }
+  return entry
+}
+
+export function resetQuerySnapshotCache() {
+  snapshotCache.clear()
+  cache.clear()
+}
+
 function pruneCache(now: number) {
   for (const [key, entry] of cache) {
     if (entry.expiresAt <= now) cache.delete(key)
@@ -140,22 +193,32 @@ function useApi<T>(path: string | null, watchRefreshOrOptions: boolean | UseApiO
   const watchRefresh = typeof watchRefreshOrOptions === "boolean" ? watchRefreshOrOptions : (watchRefreshOrOptions.watchRefresh ?? true)
   const staleTimeMs = typeof watchRefreshOrOptions === "boolean" ? 0 : (watchRefreshOrOptions.staleTimeMs ?? 0)
   const scope = `${getToken() ?? ""}:${path}`
-  const [result, setResult] = useState<{ scope: string; value: T } | null>(null)
-  const data = result?.scope === scope ? result.value : null
-  const [loading, setLoading] = useState<boolean>(path !== null)
-  const [fetching, setFetching] = useState<boolean>(path !== null)
+  const initialSnapshot = path !== null ? readSnapshot<T>(scope) : null
+  const [result, setResult] = useState<{ scope: string; value: T; serialized: string | null } | null>(() =>
+    initialSnapshot ? { scope, value: initialSnapshot.data as T, serialized: initialSnapshot.serialized } : null,
+  )
+  const effectiveSnapshot = result?.scope === scope ? null : (path !== null ? readSnapshot<T>(scope) : null)
+  const data = result?.scope === scope ? result.value : (effectiveSnapshot ? (effectiveSnapshot.data as T) : null)
+  const [loading, setLoading] = useState<boolean>(path !== null && !initialSnapshot)
+  const [fetching, setFetching] = useState<boolean>(false)
   const [error, setError] = useState<string | null>(null)
   const [bump, setBump] = useState(0)
   const refreshTick = useRefreshTick()
   const globalTick = watchRefresh ? refreshTick : 0
-  const lastFetchedRef = useRef<{ scope: string; at: number } | null>(null)
-  const prevTriggerRef = useRef<{ scope: string; bump: number }>({ scope, bump })
+  const lastFetchedRef = useRef<{ scope: string; at: number } | null>(
+    initialSnapshot ? { scope, at: initialSnapshot.at } : null,
+  )
+  const latestSerializedRef = useRef<{ scope: string; serialized: string | null } | null>(
+    initialSnapshot ? { scope, serialized: initialSnapshot.serialized } : null,
+  )
+  const prevTriggerRef = useRef<{ scope: string; bump: number; mounted: boolean }>({ scope, bump, mounted: false })
   const refetch = useCallback(() => setBump((b) => b + 1), [])
 
   useEffect(() => {
     const prev = prevTriggerRef.current
-    const autoTickOnly = prev.scope === scope && prev.bump === bump
-    prevTriggerRef.current = { scope, bump }
+    const isInitialOrPathChange = !prev.mounted || prev.scope !== scope
+    const autoTickOnly = prev.mounted && prev.scope === scope && prev.bump === bump
+    prevTriggerRef.current = { scope, bump, mounted: true }
 
     if (path === null) {
       setLoading(false)
@@ -163,25 +226,40 @@ function useApi<T>(path: string | null, watchRefreshOrOptions: boolean | UseApiO
       setError(null)
       return
     }
-    if (
-      autoTickOnly &&
-      staleTimeMs > 0 &&
-      lastFetchedRef.current?.scope === scope &&
-      Date.now() - lastFetchedRef.current.at < staleTimeMs
-    ) {
+    const cachedSnap = readSnapshot<T>(scope)
+    const lastAt = lastFetchedRef.current?.scope === scope ? lastFetchedRef.current.at : (cachedSnap?.at ?? 0)
+    if (staleTimeMs > 0 && lastAt > 0 && (autoTickOnly || isInitialOrPathChange) && Date.now() - lastAt < staleTimeMs) {
+      if (cachedSnap && result?.scope !== scope) {
+        setResult({ scope, value: cachedSnap.data as T, serialized: cachedSnap.serialized })
+        latestSerializedRef.current = { scope, serialized: cachedSnap.serialized }
+        lastFetchedRef.current = { scope, at: cachedSnap.at }
+      }
+      setLoading(false)
       return
     }
+
     let cancelled = false
-    // 关键：只有第一次（还没拿到过数据）才展示 loading；后续 polling / refetch 静默进行，
-    // 避免组件因 loading=true 短暂消失再回来造成"闪屏"。
-    if (data === null) setLoading(true)
-    setFetching(true)
-    setError(null)
+    const hasWarmData = (result?.scope === scope) || Boolean(cachedSnap)
+    if (!hasWarmData) {
+      setLoading(true)
+      setFetching(true)
+    } else if (!autoTickOnly) {
+      setFetching(true)
+    }
+    if (error !== null) setError(null)
     fetchShared<T>(path, scope, cacheKey(scope, globalTick, bump))
       .then((d) => {
         if (cancelled) return
-        lastFetchedRef.current = { scope, at: Date.now() }
-        setResult({ scope, value: d })
+        const nextSerialized = safeSerialize(d)
+        const saved = writeSnapshot(scope, d, nextSerialized)
+        lastFetchedRef.current = { scope, at: saved.at }
+        const prevSig = latestSerializedRef.current?.scope === scope ? latestSerializedRef.current.serialized : (cachedSnap?.serialized ?? null)
+        latestSerializedRef.current = { scope, serialized: nextSerialized }
+        // 若已有相同 scope 的数据且 JSON 签名完全未变，跳过 setResult 避免整页和图表无意义重渲染
+        if (result?.scope === scope && nextSerialized !== null && prevSig === nextSerialized) {
+          return
+        }
+        setResult({ scope, value: d, serialized: nextSerialized })
       })
       .catch((e: Error) => {
         if (cancelled) return
@@ -205,8 +283,11 @@ function useApi<T>(path: string | null, watchRefreshOrOptions: boolean | UseApiO
     refetch,
     setData: (nextData) => {
       if (path !== null) {
-        lastFetchedRef.current = { scope, at: Date.now() }
-        setResult({ scope, value: nextData })
+        const sig = safeSerialize(nextData)
+        const saved = writeSnapshot(scope, nextData, sig)
+        lastFetchedRef.current = { scope, at: saved.at }
+        latestSerializedRef.current = { scope, serialized: sig }
+        setResult({ scope, value: nextData, serialized: sig })
       }
     },
   }
@@ -257,7 +338,7 @@ export function useCostTrend(days = 7) {
 }
 
 export function useChannels() {
-  return useApi<Channel[]>("/channels")
+  return useApi<Channel[]>("/channels", { staleTimeMs: 25_000 })
 }
 
 export function useMonitorLogs(limit = 360, channelID?: number) {
@@ -285,15 +366,24 @@ export function useProxyPools() {
 }
 
 export function useChannelRates(channelID: number | null) {
-  const query = useApi<RateSnapshot[]>(channelID == null ? null : "/channels/rates")
-  return { ...query, data: query.data?.filter((rate) => rate.channel_id === channelID) ?? null }
+  const query = useApi<RateSnapshot[]>(channelID == null ? null : "/channels/rates", { staleTimeMs: 30_000 })
+  const data = useMemo(
+    () => (query.data ? query.data.filter((rate) => rate.channel_id === channelID) : null),
+    [query.data, channelID],
+  )
+  return { ...query, data }
 }
 
 // 单选、多选都复用同一份渠道倍率读取，选择变化只筛选已有结果。
 export function useMultiChannelRates(channelIDs: number[]) {
-  const query = useApi<RateSnapshot[]>(channelIDs.length > 0 ? "/channels/rates" : null)
-  const selected = new Set(channelIDs)
-  return { ...query, data: query.data?.filter((rate) => selected.has(rate.channel_id)) ?? null }
+  const query = useApi<RateSnapshot[]>(channelIDs.length > 0 ? "/channels/rates" : null, { staleTimeMs: 30_000 })
+  const idKey = channelIDs.join(",")
+  const data = useMemo(() => {
+    if (!query.data) return null
+    const selected = new Set(channelIDs)
+    return query.data.filter((rate) => selected.has(rate.channel_id))
+  }, [query.data, idKey])
+  return { ...query, data }
 }
 
 export function useRateChanges(page = 1, pageSize = 20, channelID?: number) {
@@ -321,7 +411,7 @@ export function useAnnouncements(page = 1, pageSize = 20) {
 }
 
 export function useCaptchaConfigs(enabled = true) {
-  return useApi<CaptchaConfig[]>(enabled ? "/captcha-configs" : null)
+  return useApi<CaptchaConfig[]>(enabled ? "/captcha-configs" : null, { staleTimeMs: 60_000 })
 }
 
 export function useSystemConfig() {
@@ -416,7 +506,7 @@ export function useOHLaoAIAdvisor(enabled = true) {
 }
 
 export function useOHLaoRateGuardStatus() {
-  return useApi<OHLaoRateGuardStatus>("/ohlao/rate-guard/status")
+  return useApi<OHLaoRateGuardStatus>("/ohlao/rate-guard/status", { staleTimeMs: 25_000 })
 }
 
 export function useOHLaoAutoPricingOverview(enabled = true) {

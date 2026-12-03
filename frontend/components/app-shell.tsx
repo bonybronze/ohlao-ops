@@ -1,7 +1,7 @@
 "use client"
 
 import { Outlet, useLocation } from "react-router-dom"
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react"
+import { useEffect, useRef, useState, type CSSProperties } from "react"
 import { MonitorHeader } from "@/components/monitor/monitor-header"
 import { CommandPalette } from "@/components/command-palette"
 import { SidebarProvider } from "@/components/ui/sidebar"
@@ -46,8 +46,11 @@ export function AppShell() {
     }
   }, [frameless])
 
-  useLayoutEffect(() => {
-    contentRef.current?.scrollTo({ top: 0, behavior: "instant" })
+  useEffect(() => {
+    const el = contentRef.current
+    if (el && el.scrollTop > 0) {
+      el.scrollTo({ top: 0, behavior: "instant" })
+    }
   }, [location.pathname])
 
   return (
@@ -76,7 +79,7 @@ export function AppShell() {
         <MonitorHeader />
         <div ref={contentRef} className="ops-workspace-scroll min-h-0 flex-1 overflow-auto" data-slot="workspace-scroll">
           <main id="workspace-content" tabIndex={-1} className="@container flex w-full max-w-none flex-col px-2.5 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] pt-2.5 outline-none sm:px-3.5 sm:pt-3">
-            <div key={location.pathname} className="ops-page-transition flex min-h-0 flex-1 flex-col gap-[var(--ops-shell-gap,0.75rem)]">
+            <div className="flex min-h-0 flex-1 flex-col gap-[var(--ops-shell-gap,0.75rem)]">
               <Outlet />
             </div>
           </main>

@@ -28,6 +28,7 @@ import {
 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { TargetCountdown } from "@/components/ui/countdown-timer"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { DateRangePickerPopover, shanghaiToday } from "@/components/ui/date-picker"
 import {
@@ -130,7 +131,6 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
   const [customStart, setCustomStart] = useState(() => shanghaiToday(-6))
   const [customEnd, setCustomEnd] = useState(() => shanghaiToday(0))
   const [refreshIntervalKey, setRefreshIntervalKey] = useState<RefreshIntervalKey>("30")
-  const [nowMs, setNowMs] = useState(() => Date.now())
   const [nextRefreshAt, setNextRefreshAt] = useState(() => Date.now() + 30_000)
   const { selected: ignoredErrors, queryValue: ignoreErrorsQuery, toggleClass, resetDefaults } = useIgnoredErrorClasses()
   const runtimeEnabled = isMainInstance && !schedulerView && sub2Connected
@@ -153,7 +153,6 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
   })
   const refreshInterval = REFRESH_INTERVALS.find((item) => item.key === refreshIntervalKey) ?? REFRESH_INTERVALS[2]
   const lastRefreshTime = data?.generated_at ?? null
-  const countdownSeconds = refreshInterval.ms > 0 ? Math.max(0, Math.ceil((nextRefreshAt - nowMs) / 1000)) : null
 
   function triggerRuntimeRefresh() {
     if (schedulerView) return
@@ -174,12 +173,6 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
       refreshFeedbackTimer.current = null
     }, 1200)
   }
-
-  useEffect(() => {
-    if (!isMainInstance || schedulerView) return
-    const id = window.setInterval(() => setNowMs(Date.now()), 1000)
-    return () => window.clearInterval(id)
-  }, [isMainInstance, schedulerView])
 
   useEffect(() => {
     return () => {
@@ -256,7 +249,7 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
           <RefreshControls
             intervalKey={refreshIntervalKey}
             onIntervalChange={(value) => setRefreshIntervalKey(value)}
-            countdownSeconds={countdownSeconds}
+            nextRefreshAt={refreshInterval.ms > 0 ? nextRefreshAt : null}
             lastRefreshTime={lastRefreshTime}
             loading={manualRefreshing || snapshot.loading || hotState.loading}
             onRefresh={triggerRuntimeRefresh}
@@ -399,14 +392,14 @@ function WindowSelector({
 function RefreshControls({
   intervalKey,
   onIntervalChange,
-  countdownSeconds,
+  nextRefreshAt,
   lastRefreshTime,
   loading,
   onRefresh,
 }: {
   intervalKey: RefreshIntervalKey
   onIntervalChange: (value: RefreshIntervalKey) => void
-  countdownSeconds: number | null
+  nextRefreshAt: number | null
   lastRefreshTime?: string | null
   loading: boolean
   onRefresh: () => void
@@ -442,7 +435,7 @@ function RefreshControls({
       <div className="flex items-center gap-1.5 px-1.5 text-[11px] tabular-nums text-muted-foreground">
         <span>{timeOnly(lastRefreshTime)}</span>
         <span className="hidden h-3 w-px bg-border sm:inline-block" />
-        <span>{countdownSeconds == null ? "自动关" : `${countdownSeconds}s`}</span>
+        <TargetCountdown targetMs={nextRefreshAt} idleLabel="自动关" />
       </div>
     </div>
   )
@@ -606,6 +599,16 @@ function OpsPanel({
   const durationP90 = Math.max(durationP50, ops?.duration_p90_ms ?? 0)
   const ttftP50 = Math.max(0, ops?.ttft_p50_ms ?? 0)
   const ttftP90 = Math.max(ttftP50, ops?.ttft_p90_ms ?? 0)
+  const healthSlices = useMemo(
+    () => [
+      { name: "成功调用", value: successCount, color: "#10b981" },
+      { name: "上游 429", value: count429, color: "#f59e0b" },
+      { name: "上游 529", value: count529, color: "#fb923c" },
+      { name: "业务限流", value: countBizLimit, color: "#64748b" },
+      { name: "上游其他错误", value: otherUpstreamErr, color: "#ef4444" },
+    ],
+    [successCount, count429, count529, countBizLimit, otherUpstreamErr],
+  )
 
   return (
     <Card className={cn("ops-surface flex flex-col border shadow-none", collapsed ? "self-start" : "h-full")}>
@@ -618,13 +621,7 @@ function OpsPanel({
           <OpsHealthDonutChart
             centerValue={totalRequests > 0 ? `${successRatePct.toFixed(1)}%` : "—"}
             centerLabel="成功率"
-            slices={[
-              { name: "成功调用", value: successCount, color: "#10b981" },
-              { name: "上游 429", value: count429, color: "#f59e0b" },
-              { name: "上游 529", value: count529, color: "#fb923c" },
-              { name: "业务限流", value: countBizLimit, color: "#64748b" },
-              { name: "上游其他错误", value: otherUpstreamErr, color: "#ef4444" },
-            ]}
+            slices={healthSlices}
           />
 
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">

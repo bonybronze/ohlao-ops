@@ -1,6 +1,6 @@
 ﻿"use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 import { toast } from "sonner"
 import { Plus, RefreshCw } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
@@ -31,7 +31,7 @@ export default function AccountPoolsPage() {
   const [deleting, setDeleting] = useState<number | null>(null)
   const [syncing, setSyncing] = useState(false)
   const [kindFilter, setKindFilter] = useState<string>("all")
-  const [refreshCountdown, setRefreshCountdown] = useState(15)
+  const [countdownResetKey, setCountdownResetKey] = useState(0)
   const accountPoolSites = useMemo(
     () => (ownedSites.data ?? []).filter(isAccountPoolSite),
     [ownedSites.data],
@@ -52,17 +52,6 @@ export default function AccountPoolsPage() {
   const failedPools = accountPoolSites.filter((s) => s.enabled && (Boolean(s.last_error) || (s.last_status != null && s.last_status >= 400))).length
   const mainPoolStats = runtime.data?.account_pool
 
-  useEffect(() => {
-    const timer = window.setInterval(() => setRefreshCountdown((value) => value - 1), 1000)
-    return () => window.clearInterval(timer)
-  }, [])
-
-  useEffect(() => {
-    if (refreshCountdown > 0) return
-    refresh()
-    setRefreshCountdown(15)
-  }, [refresh, refreshCountdown])
-
   if (!isMainInstance) {
     return (
       <div className="space-y-3">
@@ -76,7 +65,7 @@ export default function AccountPoolsPage() {
 
   function refreshAll() {
     refresh()
-    setRefreshCountdown(15)
+    setCountdownResetKey((k) => k + 1)
     runtime.refetch()
     scheduler.refetch()
     ownedSites.refetch()
@@ -198,7 +187,8 @@ export default function AccountPoolsPage() {
         groups={scheduler.data?.groups ?? []}
         source={scheduler.data?.source ?? runtime.data?.source ?? null}
         accountPoolSites={filteredPoolSites}
-        refreshCountdown={refreshCountdown}
+        countdownResetKey={countdownResetKey}
+        onAutoRefresh={refresh}
         loading={runtime.loading || scheduler.loading || ownedSites.loading}
         checking={checking}
         deleting={deleting}

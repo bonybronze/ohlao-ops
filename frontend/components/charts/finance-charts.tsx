@@ -263,6 +263,7 @@ export function FinanceDailyTrendChart({
                 fill={`url(#${gradId}-rev)`}
                 radius={[4, 4, 0, 0]}
                 maxBarSize={26}
+                isAnimationActive={false}
               />
               <Bar
                 yAxisId="amount"
@@ -271,6 +272,7 @@ export function FinanceDailyTrendChart({
                 fill={`url(#${gradId}-cost)`}
                 radius={[4, 4, 0, 0]}
                 maxBarSize={26}
+                isAnimationActive={false}
               />
               <Line
                 yAxisId="amount"
@@ -279,6 +281,7 @@ export function FinanceDailyTrendChart({
                 name="净利润"
                 stroke="var(--success)"
                 strokeWidth={2.2}
+                isAnimationActive={false}
                 dot={(props) => {
                   const { cx, cy, payload, index } = props
                   if (cx == null || cy == null) return <g key={index} />
@@ -307,6 +310,7 @@ export function FinanceDailyTrendChart({
                 strokeDasharray="4 3"
                 connectNulls
                 dot={false}
+                isAnimationActive={false}
               />
             </ComposedChart>
           </SafeChartBox>
@@ -385,6 +389,7 @@ export function FinanceBreakdownDonutCard({
                   paddingAngle={2.5}
                   cornerRadius={4}
                   stroke="none"
+                  isAnimationActive={false}
                 >
                   {validSlices.map((slice) => (
                     <Cell key={slice.name} fill={slice.color} />
@@ -596,8 +601,8 @@ export function ChannelCompareBarChart({
                   }
                   cursor={{ fill: "var(--muted)", opacity: 0.22 }}
                 />
-                <Bar dataKey="primary" fill={`url(#${gradId}-p)`} radius={[4, 4, 0, 0]} maxBarSize={24} />
-                <Bar dataKey="secondary" fill={`url(#${gradId}-s)`} radius={[4, 4, 0, 0]} maxBarSize={24} />
+                <Bar dataKey="primary" fill={`url(#${gradId}-p)`} radius={[4, 4, 0, 0]} maxBarSize={24} isAnimationActive={false} />
+                <Bar dataKey="secondary" fill={`url(#${gradId}-s)`} radius={[4, 4, 0, 0]} maxBarSize={24} isAnimationActive={false} />
               </BarChart>
             </SafeChartBox>
           ) : (
@@ -626,7 +631,7 @@ export function ChannelCompareBarChart({
                   }
                   cursor={{ fill: "var(--muted)", opacity: 0.2 }}
                 />
-                <Bar dataKey="margin" radius={[0, 4, 4, 0]} maxBarSize={18}>
+                <Bar dataKey="margin" radius={[0, 4, 4, 0]} maxBarSize={18} isAnimationActive={false}>
                   {items.map((entry) => (
                     <Cell
                       key={entry.name}
@@ -739,7 +744,7 @@ export function ChannelBalanceBarChart({
               />
               <ReferenceLine y={0} stroke="var(--border)" strokeWidth={1.2} />
               <Tooltip content={<BalanceTooltip />} cursor={{ fill: "var(--muted)", opacity: 0.22 }} />
-              <Bar dataKey="balance" radius={[4, 4, 0, 0]} maxBarSize={28}>
+              <Bar dataKey="balance" radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false}>
                 {items.map((entry) => (
                   <Cell
                     key={entry.name}
@@ -871,6 +876,7 @@ export function SubscriptionDailyChart({
               fill={`url(#${gradId}-sub-rev)`}
               radius={[4, 4, 0, 0]}
               maxBarSize={26}
+              isAnimationActive={false}
             />
             <Area
               yAxisId="money"
@@ -880,6 +886,7 @@ export function SubscriptionDailyChart({
               strokeWidth={2}
               fill={`url(#${gradId}-sub-use)`}
               fillOpacity={1}
+              isAnimationActive={false}
             />
             <Line
               yAxisId="req"
@@ -889,6 +896,7 @@ export function SubscriptionDailyChart({
               strokeWidth={1.6}
               strokeDasharray="4 3"
               dot={false}
+              isAnimationActive={false}
             />
           </ComposedChart>
         </SafeChartBox>

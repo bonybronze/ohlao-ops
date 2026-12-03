@@ -1,10 +1,11 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useMemo, useState } from "react"
 import { RefreshCw, Server } from "lucide-react"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { AutoRefreshCountdown } from "@/components/ui/countdown-timer"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { InstanceDataNotice } from "@/components/monitor/instance-data-notice"
 import { GroupStatusCards, type GroupStatusWindow } from "@/features/pools/group-status-cards"
@@ -19,7 +20,7 @@ export default function GroupStatusPage() {
   const { isMainInstance, selectedInstanceID } = useOpsWorkspace()
   const { selected: ignoredErrors, queryValue: ignoreErrorsQuery, toggleClass, resetDefaults } = useIgnoredErrorClasses()
   const [windowKey, setWindowKey] = useState<GroupStatusWindow>("6h")
-  const [refreshCountdown, setRefreshCountdown] = useState(15)
+  const [countdownResetKey, setCountdownResetKey] = useState(0)
   const [syncing, setSyncing] = useState(false)
   const refresh = useTriggerRefresh()
 
@@ -27,17 +28,10 @@ export default function GroupStatusPage() {
   const runtime = useOHLaoRuntimeSnapshot("1h", true, isMainInstance)
   const scheduler = useOHLaoSchedulerAccounts("", 200, isMainInstance)
 
-  useEffect(() => {
-    const timer = window.setInterval(() => setRefreshCountdown((v) => v - 1), 1000)
-    return () => window.clearInterval(timer)
-  }, [])
-
-  useEffect(() => {
-    if (refreshCountdown > 0) return
+  const handleAutoRefresh = useCallback(() => {
     groupStatuses.refetch()
     scheduler.refetch()
-    setRefreshCountdown(15)
-  }, [groupStatuses, refreshCountdown, scheduler])
+  }, [groupStatuses.refetch, scheduler.refetch])
 
   const groupRows = useMemo(
     () => buildAccountGroupStatuses(scheduler.data?.items ?? [], scheduler.data?.groups ?? []),
@@ -64,7 +58,7 @@ export default function GroupStatusPage() {
     refresh()
     groupStatuses.refetch()
     scheduler.refetch()
-    setRefreshCountdown(15)
+    setCountdownResetKey((k) => k + 1)
     toast.success("分组状态已触发刷新")
     window.setTimeout(() => setSyncing(false), 700)
   }
@@ -89,7 +83,12 @@ export default function GroupStatusPage() {
               {sourceOK ? "数据源正常" : "数据源异常"}
             </Badge>
             <Badge variant="outline" className="border-border bg-muted/20 text-[11px] tabular-nums text-muted-foreground">
-              {refreshCountdown} 秒自动刷新
+              <AutoRefreshCountdown
+                intervalSeconds={15}
+                resetKey={countdownResetKey}
+                onTrigger={handleAutoRefresh}
+                suffix=" 秒自动刷新"
+              />
             </Badge>
             <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={handleRefresh}>
               <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />

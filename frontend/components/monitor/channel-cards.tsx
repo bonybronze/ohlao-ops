@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState } from "react"
+import { memo, useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import {
   ArrowUpDown,
@@ -188,19 +188,27 @@ function ratioTone(r: number): string {
   return "bg-muted text-foreground ring-border"
 }
 
+const INLINE_RATE_PREVIEW_LIMIT = 12
+
 /** InlineRates 在渠道卡片内固定展示 2 行倍率摘要，超长分组通过紧凑下拉浮层框浏览，避免撑高整行卡片。 */
-function InlineRates({ channelID }: { channelID: number }) {
+const InlineRates = memo(function InlineRates({ channelID }: { channelID: number }) {
   const { data, loading } = useChannelRates(channelID)
-  const rates = [...(data ?? [])].sort((a, b) => a.ratio - b.ratio)
+  const rates = useMemo(() => [...(data ?? [])].sort((a, b) => a.ratio - b.ratio), [data])
+  const previewRates = useMemo(() => rates.slice(0, INLINE_RATE_PREVIEW_LIMIT), [rates])
   const [popoverOpen, setPopoverOpen] = useState(false)
-  const [hasOverflow, setHasOverflow] = useState(false)
+  const [measuredOverflow, setMeasuredOverflow] = useState(false)
   const chipBoxRef = useRef<HTMLDivElement>(null)
+  const hasOverflow = rates.length > INLINE_RATE_PREVIEW_LIMIT || measuredOverflow
 
   useEffect(() => {
+    if (rates.length <= 2 || rates.length > INLINE_RATE_PREVIEW_LIMIT) {
+      setMeasuredOverflow(false)
+      return
+    }
     const el = chipBoxRef.current
     if (!el) return
     const check = () => {
-      setHasOverflow(el.scrollHeight > el.clientHeight + 1)
+      setMeasuredOverflow(el.scrollHeight > el.clientHeight + 1)
     }
     check()
     const ro = new ResizeObserver(check)
@@ -274,34 +282,24 @@ function InlineRates({ channelID }: { channelID: number }) {
           ref={chipBoxRef}
           className="flex max-h-12 flex-wrap gap-1 overflow-hidden"
         >
-          {rates.map((r) => (
-            <Tooltip key={r.id} delayDuration={150}>
-              <TooltipTrigger asChild>
-                <span
-                  className={cn(
-                    "inline-flex cursor-default items-center gap-1 rounded px-1.5 py-0.5 text-[11px] ring-1 ring-inset transition-colors hover:bg-muted/60",
-                    ratioTone(r.ratio),
-                  )}
-                >
-                  <span className="font-medium">{r.model_name}</span>
-                  <span className="rounded bg-primary/10 px-1 font-semibold tabular-nums text-primary ring-1 ring-inset ring-primary/15">
-                    {formatRatio(r.ratio)}
-                  </span>
-                </span>
-              </TooltipTrigger>
-              <TooltipContent side="top" className="max-w-xs text-xs">
-                <p className="font-medium">{r.model_name}</p>
-                {r.description ? (
-                  <p className="mt-0.5 text-muted-foreground">{r.description}</p>
-                ) : (
-                  <p className="mt-0.5 italic text-muted-foreground">{"(无描述)"}</p>
-                )}
-                <p className="mt-0.5 text-muted-foreground">
-                  {"最近更新："}
-                  {relativeTime(r.last_seen_at)}
-                </p>
-              </TooltipContent>
-            </Tooltip>
+          {previewRates.map((r) => (
+            <span
+              key={r.id}
+              title={
+                r.description
+                  ? `${r.model_name} · ${r.description} · 更新于 ${relativeTime(r.last_seen_at)}`
+                  : `${r.model_name} · 更新于 ${relativeTime(r.last_seen_at)}`
+              }
+              className={cn(
+                "inline-flex cursor-default items-center gap-1 rounded px-1.5 py-0.5 text-[11px] ring-1 ring-inset transition-colors hover:bg-muted/60",
+                ratioTone(r.ratio),
+              )}
+            >
+              <span className="font-medium">{r.model_name}</span>
+              <span className="rounded bg-primary/10 px-1 font-semibold tabular-nums text-primary ring-1 ring-inset ring-primary/15">
+                {formatRatio(r.ratio)}
+              </span>
+            </span>
           ))}
         </div>
         {/* 固定 2 行预览底部淡出提示 */}
@@ -311,7 +309,7 @@ function InlineRates({ channelID }: { channelID: number }) {
       </div>
     </div>
   )
-}
+})
 
 export function safeExternalURL(raw?: string | null): string | null {
   const value = (raw ?? "").trim()

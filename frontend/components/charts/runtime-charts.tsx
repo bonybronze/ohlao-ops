@@ -1,6 +1,6 @@
 "use client"
 
-import { useId, type ReactElement } from "react"
+import { memo, useId, useMemo, type ReactElement } from "react"
 import {
   Bar,
   BarChart,
@@ -170,6 +170,7 @@ export function RuntimeTrafficTrendChart({
                 fillOpacity={0.78}
                 radius={[3, 3, 0, 0]}
                 maxBarSize={18}
+                isAnimationActive={false}
               />
               <Bar
                 yAxisId="left"
@@ -179,6 +180,7 @@ export function RuntimeTrafficTrendChart({
                 fillOpacity={0.85}
                 radius={[3, 3, 0, 0]}
                 maxBarSize={14}
+                isAnimationActive={false}
               />
               <Line
                 yAxisId="right"
@@ -189,6 +191,7 @@ export function RuntimeTrafficTrendChart({
                 strokeWidth={2}
                 dot={{ r: 2, strokeWidth: 0, fill: "#f59e0b" }}
                 connectNulls
+                isAnimationActive={false}
               />
             </ComposedChart>
           </SafeChartBox>
@@ -204,7 +207,7 @@ export interface OpsPieSlice {
   color: string
 }
 
-export function OpsHealthDonutChart({
+export const OpsHealthDonutChart = memo(function OpsHealthDonutChart({
   slices,
   centerValue,
   centerLabel,
@@ -214,9 +217,14 @@ export function OpsHealthDonutChart({
   centerLabel: string
 }) {
   const uid = useId()
-  const nonZero = slices.filter((s) => s.value > 0)
-  const chartData = nonZero.length > 0 ? nonZero : [{ name: "暂无流量", value: 1, color: "var(--muted)" }]
-  const total = nonZero.reduce((sum, s) => sum + s.value, 0)
+  const { nonZero, chartData, total } = useMemo(() => {
+    const nz = slices.filter((s) => s.value > 0)
+    return {
+      nonZero: nz,
+      chartData: nz.length > 0 ? nz : [{ name: "暂无流量", value: 1, color: "var(--muted)" }],
+      total: nz.reduce((sum, s) => sum + s.value, 0),
+    }
+  }, [slices])
 
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-border/75 bg-muted/15 p-3 sm:flex-row sm:items-center">
@@ -233,6 +241,7 @@ export function OpsHealthDonutChart({
               outerRadius={58}
               paddingAngle={nonZero.length > 1 ? 2 : 0}
               stroke="none"
+              isAnimationActive={false}
             >
               {chartData.map((entry, idx) => (
                 <Cell key={`${uid}-h-${idx}`} fill={entry.color} />
@@ -280,9 +289,9 @@ export function OpsHealthDonutChart({
       </div>
     </div>
   )
-}
+})
 
-export function OpsLatencyBarChart({
+export const OpsLatencyBarChart = memo(function OpsLatencyBarChart({
   durationP50,
   durationP90,
   ttftP50,
@@ -295,10 +304,13 @@ export function OpsLatencyBarChart({
   ttftP90: number
   className?: string
 }) {
-  const data = [
-    { metric: "端到端耗时", p50: durationP50, p90: durationP90 },
-    { metric: "首字 TTFT", p50: ttftP50, p90: ttftP90 },
-  ]
+  const data = useMemo(
+    () => [
+      { metric: "端到端耗时", p50: durationP50, p90: durationP90 },
+      { metric: "首字 TTFT", p50: ttftP50, p90: ttftP90 },
+    ],
+    [durationP50, durationP90, ttftP50, ttftP90],
+  )
   const hasAny = durationP50 > 0 || durationP90 > 0 || ttftP50 > 0 || ttftP90 > 0
 
   return (
@@ -343,14 +355,14 @@ export function OpsLatencyBarChart({
                 fontSize: "12px",
               }}
             />
-            <Bar dataKey="p50" name="P50" fill="var(--brand)" radius={[4, 4, 0, 0]} maxBarSize={30} />
-            <Bar dataKey="p90" name="P90" fill="#0ea5e9" radius={[4, 4, 0, 0]} maxBarSize={30} />
+            <Bar dataKey="p50" name="P50" fill="var(--brand)" radius={[4, 4, 0, 0]} maxBarSize={30} isAnimationActive={false} />
+            <Bar dataKey="p90" name="P90" fill="#0ea5e9" radius={[4, 4, 0, 0]} maxBarSize={30} isAnimationActive={false} />
           </BarChart>
         </SafeChartBox>
       )}
     </div>
   )
-}
+})
 
 function CompactDonutTile({
   title,
@@ -399,6 +411,7 @@ function CompactDonutTile({
                 outerRadius={39}
                 paddingAngle={nonZero.length > 1 ? 2 : 0}
                 stroke="none"
+                isAnimationActive={false}
               >
                 {chartData.map((entry, idx) => (
                   <Cell key={`${uid}-tile-${idx}`} fill={entry.color} />
