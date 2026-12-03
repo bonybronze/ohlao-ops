@@ -248,6 +248,11 @@ describe("RealModelPricingPage sample-50 cards view", () => {
     expect(screen.getByText("claude")).toBeInTheDocument()
     expect(screen.getByText(/29\.2%/)).toBeInTheDocument()
 
+    const abnormalCard = screen.getByText("Demo上游异常").closest('[data-slot="card"]')
+    const healthyCard = screen.getByText("StableUpstream").closest('[data-slot="card"]')
+    expect(abnormalCard).toHaveClass("ops-card-breathe-danger")
+    expect(healthyCard).not.toHaveClass("ops-card-breathe-danger")
+
     // 不应渲染重复顶部二级导航与公告
     expect(screen.queryByLabelText("渠道管理子视图")).not.toBeInTheDocument()
     expect(screen.queryByText("通知")).not.toBeInTheDocument()
@@ -267,6 +272,40 @@ describe("RealModelPricingPage sample-50 cards view", () => {
     expect(screen.getByText("按次/分辨率")).toBeInTheDocument()
     expect(screen.queryByText("流量占比")).not.toBeInTheDocument()
     expect(screen.queryByText("官价消耗")).not.toBeInTheDocument()
+  })
+
+  it("paginates channel cards when more than 6 channels exist", () => {
+    const manyChannels = Array.from({ length: 8 }, (_, idx) => ({
+      ...SAMPLE_SNAPSHOT.channels[0],
+      channel_id: 100 + idx,
+      channel_name: `渠道卡片-${idx + 1}`,
+      site_host: `node-${idx + 1}.example.com`,
+    }))
+    mockUseOHLaoRealModelPricing.mockReturnValue({
+      data: { ...SAMPLE_SNAPSHOT, channels: manyChannels },
+      loading: false,
+      fetching: false,
+      error: null,
+      refetch: vi.fn(),
+      forceRefetch: mockForceRefetch,
+    })
+
+    render(
+      <MemoryRouter>
+        <RealModelPricingPage />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText("显示 1-6 / 共 8 个渠道")).toBeInTheDocument()
+    expect(screen.getByText("渠道卡片-1")).toBeInTheDocument()
+    expect(screen.getByText("渠道卡片-6")).toBeInTheDocument()
+    expect(screen.queryByText("渠道卡片-7")).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: "下一页" }))
+    expect(screen.getByText("显示 7-8 / 共 8 个渠道")).toBeInTheDocument()
+    expect(screen.getByText("渠道卡片-7")).toBeInTheDocument()
+    expect(screen.getByText("渠道卡片-8")).toBeInTheDocument()
+    expect(screen.queryByText("渠道卡片-1")).not.toBeInTheDocument()
   })
 })
 

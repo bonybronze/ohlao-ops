@@ -23,6 +23,7 @@ import {
   UserPlus,
   Users,
   Wallet,
+  X,
 } from "lucide-react"
 import { Link } from "react-router-dom"
 import { Badge } from "@/components/ui/badge"
@@ -133,6 +134,7 @@ export default function SecurityPage() {
   const [activeTab, setActiveTab] = useState<string>("threats")
   const [showAcked, setShowAcked] = useState(false)
   const [glossarySearch, setGlossarySearch] = useState("")
+  const [glossaryCategory, setGlossaryCategory] = useState<string>("all")
   const [scanning, setScanning] = useState(false)
   const [ackingId, setAckingId] = useState<number | null>(null)
   const [copiedIP, setCopiedIP] = useState<string | null>(null)
@@ -164,18 +166,25 @@ export default function SecurityPage() {
     })
   }, [alerts, showAcked, selectedCategory])
 
+  const allGlossary = data?.glossary ?? []
+
+  const glossaryCategories = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const item of allGlossary) {
+      counts.set(item.category, (counts.get(item.category) ?? 0) + 1)
+    }
+    return Array.from(counts.entries())
+  }, [allGlossary])
+
   const filteredGlossary = useMemo(() => {
-    const q = glossarySearch.trim().toLowerCase()
-    const list = data?.glossary ?? []
-    if (!q) return list
-    return list.filter(
-      (g) =>
-        g.term.toLowerCase().includes(q) ||
-        g.plain_title.toLowerCase().includes(q) ||
-        g.explanation.toLowerCase().includes(q) ||
-        g.category.toLowerCase().includes(q),
-    )
-  }, [data?.glossary, glossarySearch])
+    const tokens = glossarySearch.trim().toLowerCase().split(/\s+/).filter(Boolean)
+    return allGlossary.filter((g) => {
+      if (glossaryCategory !== "all" && g.category !== glossaryCategory) return false
+      if (tokens.length === 0) return true
+      const haystack = `${g.term} ${g.plain_title} ${g.explanation} ${g.action_tip} ${g.category}`.toLowerCase()
+      return tokens.every((token) => haystack.includes(token))
+    })
+  }, [allGlossary, glossaryCategory, glossarySearch])
 
   async function triggerScan(pushNotify: boolean) {
     setScanning(true)
@@ -360,6 +369,11 @@ export default function SecurityPage() {
               className={cn(
                 "ops-surface ops-card-motion flex flex-col justify-between gap-2 rounded-xl border p-3.5 text-left transition-all",
                 statusBorderClass(card.status, active),
+                card.status === "critical"
+                  ? "ops-card-breathe-danger"
+                  : card.status === "warning"
+                    ? "ops-card-breathe-warning"
+                    : "",
               )}
             >
               <div className="flex items-start justify-between gap-2">
@@ -727,34 +741,105 @@ export default function SecurityPage() {
           </Card>
 
           <Card className="ops-surface border shadow-none">
-            <CardHeader className="flex flex-col gap-2 pb-2 sm:flex-row sm:items-center sm:justify-between">
-              <CardTitle className="text-sm font-semibold">Sub2API 与反代术语百科</CardTitle>
-              <div className="relative w-full sm:w-64">
-                <Search className="pointer-events-none absolute left-2.5 top-2 size-3.5 text-muted-foreground" />
-                <Input
-                  value={glossarySearch}
-                  onChange={(e) => setGlossarySearch(e.target.value)}
-                  placeholder="搜索报错码或术语，如 401 / 444..."
-                  className="h-8 pl-8 text-xs"
-                />
+            <CardHeader className="space-y-2.5 pb-2">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+                  <span>Sub2API 与常见报错术语百科</span>
+                  <Badge variant="outline" className="text-[11px] font-normal text-muted-foreground">
+                    {filteredGlossary.length === allGlossary.length
+                      ? `共 ${allGlossary.length} 条`
+                      : `命中 ${filteredGlossary.length} / ${allGlossary.length} 条`}
+                  </Badge>
+                </CardTitle>
+                <div className="relative w-full sm:w-72">
+                  <Search className="pointer-events-none absolute left-2.5 top-2 size-3.5 text-muted-foreground" />
+                  <Input
+                    value={glossarySearch}
+                    onChange={(e) => setGlossarySearch(e.target.value)}
+                    placeholder="搜索状态码或报错，如 403 / 405 / 502 / 限流..."
+                    className="h-8 pl-8 pr-7 text-xs"
+                  />
+                  {glossarySearch ? (
+                    <button
+                      type="button"
+                      aria-label="清空百科搜索"
+                      onClick={() => setGlossarySearch("")}
+                      className="absolute right-2 top-2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+                    >
+                      <X className="size-3.5" />
+                    </button>
+                  ) : null}
+                </div>
               </div>
+
+              {glossaryCategories.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setGlossaryCategory("all")}
+                    className={cn(
+                      "rounded-full border px-2.5 py-0.5 text-[11px] transition-colors",
+                      glossaryCategory === "all"
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-border bg-muted/25 text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    全部 ({allGlossary.length})
+                  </button>
+                  {glossaryCategories.map(([cat, count]) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setGlossaryCategory((prev) => (prev === cat ? "all" : cat))}
+                      className={cn(
+                        "rounded-full border px-2.5 py-0.5 text-[11px] transition-colors",
+                        glossaryCategory === cat
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-border bg-muted/25 text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      {cat} ({count})
+                    </button>
+                  ))}
+                </div>
+              ) : null}
             </CardHeader>
             <CardContent className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
-              {filteredGlossary.map((g) => (
-                <div key={g.term} className="rounded-lg border border-border/70 bg-background/60 p-3 text-xs">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-mono font-semibold text-foreground">{g.term}</span>
-                    <Badge variant="outline" className="border-border bg-muted/30 text-[10px]">
-                      {g.category}
-                    </Badge>
+              {filteredGlossary.length > 0 ? (
+                filteredGlossary.map((g) => (
+                  <div key={g.term} className="flex flex-col justify-between rounded-lg border border-border/70 bg-background/60 p-3 text-xs">
+                    <div>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-mono font-semibold text-foreground">{g.term}</span>
+                        <Badge variant="outline" className="border-border bg-muted/30 text-[10px]">
+                          {g.category}
+                        </Badge>
+                      </div>
+                      <p className="mt-1 font-medium text-foreground">{g.plain_title}</p>
+                      <p className="mt-1 leading-5 text-muted-foreground">{g.explanation}</p>
+                    </div>
+                    <p className="mt-2 border-t border-border/50 pt-1.5 text-[11px] text-brand">
+                      处置建议：{g.action_tip}
+                    </p>
                   </div>
-                  <p className="mt-1 font-medium text-foreground">{g.plain_title}</p>
-                  <p className="mt-1 leading-5 text-muted-foreground">{g.explanation}</p>
-                  <p className="mt-1.5 border-t border-border/50 pt-1 text-[11px] text-brand">
-                    处置建议：{g.action_tip}
-                  </p>
+                ))
+              ) : (
+                <div className="col-span-full flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border/70 py-8 text-xs text-muted-foreground">
+                  <p>未找到匹配的报错码或术语，可试试「403」「405」「502」或「余额」。</p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 px-2.5 text-xs"
+                    onClick={() => {
+                      setGlossarySearch("")
+                      setGlossaryCategory("all")
+                    }}
+                  >
+                    重置筛选
+                  </Button>
                 </div>
-              ))}
+              )}
             </CardContent>
           </Card>
         </TabsContent>

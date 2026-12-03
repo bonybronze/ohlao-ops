@@ -125,35 +125,37 @@ export function CaptchaFormDialog({ open, onOpenChange, config }: CaptchaFormDia
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-3">
-          <div className="space-y-1.5">
-            <Label htmlFor="captcha-name">配置名</Label>
-            <Input
-              id="captcha-name"
-              placeholder="例如：CapSolver-主账号"
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-              required
-              disabled={submitting}
-            />
-          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="captcha-name">配置名</Label>
+              <Input
+                id="captcha-name"
+                placeholder="例如：CapSolver-主账号"
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                required
+                disabled={submitting}
+              />
+            </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="captcha-type">平台</Label>
-            <Select
-              value={form.type}
-              onValueChange={(v) => setForm({ ...form, type: v as CaptchaProviderType })}
-              disabled={submitting}
-            >
-              <SelectTrigger id="captcha-type" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="2captcha">2Captcha</SelectItem>
-                <SelectItem value="capsolver">CapSolver</SelectItem>
-                <SelectItem value="anticaptcha">AntiCaptcha</SelectItem>
-                <SelectItem value="yescaptcha">YesCaptcha</SelectItem>
-              </SelectContent>
-            </Select>
+            <div className="space-y-1.5">
+              <Label htmlFor="captcha-type">平台</Label>
+              <Select
+                value={form.type}
+                onValueChange={(v) => setForm({ ...form, type: v as CaptchaProviderType })}
+                disabled={submitting}
+              >
+                <SelectTrigger id="captcha-type" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="2captcha">2Captcha</SelectItem>
+                  <SelectItem value="capsolver">CapSolver</SelectItem>
+                  <SelectItem value="anticaptcha">AntiCaptcha</SelectItem>
+                  <SelectItem value="yescaptcha">YesCaptcha</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
 
           <div className="space-y-1.5">
@@ -183,28 +185,30 @@ export function CaptchaFormDialog({ open, onOpenChange, config }: CaptchaFormDia
             />
           </div>
 
-          <div className="flex items-start justify-between gap-3 rounded-lg border border-border px-3 py-2">
-            <div>
-              <p className="text-sm font-medium">启用</p>
-              <p className="text-xs text-muted-foreground">关闭后渠道无法使用此 provider 求解</p>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="flex items-start justify-between gap-3 rounded-lg border border-border px-3 py-2">
+              <div>
+                <p className="text-sm font-medium">启用</p>
+                <p className="text-xs text-muted-foreground">关闭后渠道无法使用此 provider 求解</p>
+              </div>
+              <Switch
+                checked={form.enabled}
+                onCheckedChange={(v) => setForm({ ...form, enabled: v })}
+                disabled={submitting}
+              />
             </div>
-            <Switch
-              checked={form.enabled}
-              onCheckedChange={(v) => setForm({ ...form, enabled: v })}
-              disabled={submitting}
-            />
-          </div>
 
-          <div className="flex items-start justify-between gap-3 rounded-lg border border-border px-3 py-2">
-            <div>
-              <p className="text-sm font-medium">启用代理 IP</p>
-              <p className="text-xs text-muted-foreground">全局代理启用后，此打码平台请求走系统代理配置</p>
+            <div className="flex items-start justify-between gap-3 rounded-lg border border-border px-3 py-2">
+              <div>
+                <p className="text-sm font-medium">启用代理 IP</p>
+                <p className="text-xs text-muted-foreground">全局代理启用后，此打码平台请求走系统代理配置</p>
+              </div>
+              <Switch
+                checked={form.proxy_enabled}
+                onCheckedChange={(v) => setForm({ ...form, proxy_enabled: v })}
+                disabled={submitting}
+              />
             </div>
-            <Switch
-              checked={form.proxy_enabled}
-              onCheckedChange={(v) => setForm({ ...form, proxy_enabled: v })}
-              disabled={submitting}
-            />
           </div>
 
           {error ? (

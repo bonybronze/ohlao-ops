@@ -200,7 +200,7 @@ export function GroupRateMonitorPanel({
   const [selectedGroup, setSelectedGroup] = useState<GroupRateMonitorCard | null>(null)
   const [showRateErrors, setShowRateErrors] = useState(false)
   const [busyAccount, setBusyAccount] = useState<number | null>(null)
-  const [gridColumns, setGridColumns] = useState<RateGridColumnCount>("3")
+  const [gridColumns, setGridColumns] = useState<RateGridColumnCount>("5")
   const [groupRateDrafts, setGroupRateDrafts] = useState<Record<string, string>>({})
   const [savingGroupRate, setSavingGroupRate] = useState<string | null>(null)
   const groups = useMemo(
@@ -369,82 +369,79 @@ export function GroupRateMonitorPanel({
         <CardContent>
           {groups.length > 0 ? (
             <div className="space-y-3">
-              <div className={cn("grid gap-3", RATE_GRID_CLASS[gridColumns])}>
+              <div className={cn("grid gap-2", RATE_GRID_CLASS[gridColumns])}>
                 {groups.map((group) => {
                   const groupKey = groupRateCardKey(group)
                   const openCount = group.entries.filter(isRateMonitorEntryActive).length
                   return (
-                    <div
+                    <button
+                      type="button"
                       key={groupKey}
+                      onClick={() => setSelectedGroup(group)}
                       className={cn(
-                        "rounded-lg border border-l-4 bg-background p-2.5 text-left transition-colors hover:border-brand/40 hover:bg-brand/5",
+                        "group flex w-full flex-col justify-between rounded-lg border border-l-[3px] bg-background/85 px-2.5 py-2 text-left transition-colors hover:border-brand/45 hover:bg-brand/5",
                         group.inverted_count > 0
-                          ? "border-danger/30 border-l-danger/70"
+                          ? "border-danger/35 border-l-danger ops-card-breathe-danger"
                           : group.unmatched_count > 0
-                            ? "border-warning/30 border-l-warning/70"
-                            : "border-border border-l-success/60",
+                            ? "border-warning/35 border-l-warning ops-card-breathe-warning"
+                            : "border-border border-l-success/75",
                       )}
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold leading-5 text-foreground">{group.group_name}</p>
-                          <div className="mt-1 flex flex-wrap items-center gap-1">
-                            <GroupRateStatusBadge group={group} />
-                            <span className="rounded-full border border-border bg-muted/30 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-                              上游 {formatRatioRange(group.upstream_ratios)}
-                            </span>
-                          </div>
+                      <div className="flex w-full items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <span className="truncate text-xs font-semibold text-foreground">{group.group_name}</span>
+                          <GroupRateStatusBadge group={group} />
                         </div>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="h-7 whitespace-nowrap shrink-0 px-2 text-xs"
-                          onClick={() => setSelectedGroup(group)}
+                        <div className="flex shrink-0 items-center gap-0.5 font-mono text-sm font-bold tabular-nums text-foreground">
+                          <span>{group.local_ratios.map(formatRatio).join("/")}</span>
+                          <ChevronRight className="size-3 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5 group-hover:text-brand" />
+                        </div>
+                      </div>
+
+                      <div className="mt-1.5 flex w-full items-center justify-between gap-1.5 text-[10.5px] text-muted-foreground">
+                        <div className="flex min-w-0 items-center gap-1 font-mono">
+                          <span className="truncate">上游 {formatRatioRange(group.upstream_ratios)}</span>
+                          <span
+                            className={cn(
+                              "shrink-0 rounded px-1 py-px font-medium",
+                              group.inverted_count > 0
+                                ? marginToneClass(group.min_margin)
+                                : group.inactive_inverted_count > 0
+                                  ? "bg-muted text-muted-foreground"
+                                  : marginToneClass(group.min_margin),
+                            )}
+                          >
+                            差 {formatMargin(group.min_margin)}
+                          </span>
+                        </div>
+                        <span
+                          className="shrink-0 font-mono tabular-nums"
+                          title={`关联 ${group.channel_count} 个渠道，当前开启 ${openCount}/${group.entries.length} 个账号`}
                         >
-                          详情
-                        </Button>
+                          {group.channel_count}渠·{openCount}/{group.entries.length}
+                        </span>
                       </div>
 
-                      <div className="mt-2 rounded-md bg-muted/25 px-2 py-1.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] text-muted-foreground">我方倍率</span>
-                          <span className="truncate font-mono text-sm font-semibold text-foreground">
-                            {group.local_ratios.map(formatRatio).join(" / ")}
-                          </span>
+                      {group.inactive_inverted_count > 0 || group.exempt_inverted_count > 0 || group.local_ratios.length > 1 ? (
+                        <div className="mt-1 flex flex-wrap gap-1 text-[10px]">
+                          {group.inactive_inverted_count > 0 ? (
+                            <span className="rounded bg-muted px-1.5 py-px text-muted-foreground">
+                              停用倒挂 {group.inactive_inverted_count}
+                            </span>
+                          ) : null}
+                          {group.exempt_inverted_count > 0 ? (
+                            <span className="rounded bg-muted px-1.5 py-px text-muted-foreground">
+                              豁免 {group.exempt_inverted_count}
+                            </span>
+                          ) : null}
+                          {group.local_ratios.length > 1 ? (
+                            <span className="rounded bg-warning/10 px-1.5 py-px text-warning">
+                              多本地倍率
+                            </span>
+                          ) : null}
                         </div>
-                        <p className="mt-1 truncate text-[11px] text-muted-foreground">
-                          打开后可调整
-                        </p>
-                      </div>
-
-                      <div className="mt-2 grid grid-cols-3 gap-1.5 text-[11px] text-muted-foreground">
-                        <span className={cn("truncate rounded-full px-1.5 py-0.5 font-mono", group.inverted_count > 0 ? marginToneClass(group.min_margin) : group.inactive_inverted_count > 0 ? "bg-muted text-muted-foreground" : marginToneClass(group.min_margin))}>
-                          差额 {formatMargin(group.min_margin)}
-                        </span>
-                        <span className="truncate rounded-full border border-border bg-muted/30 px-1.5 py-0.5">
-                          渠道 {group.channel_count}
-                        </span>
-                        <span className="truncate rounded-full border border-border bg-muted/30 px-1.5 py-0.5">
-                          开启 {openCount}/{group.entries.length}
-                        </span>
-                        {group.inactive_inverted_count > 0 ? (
-                          <span className="col-span-3 truncate rounded-full border border-border bg-muted/30 px-1.5 py-0.5 text-muted-foreground">
-                            暂停倒挂 {group.inactive_inverted_count} 条，不计入告警
-                          </span>
-                        ) : null}
-                        {group.exempt_inverted_count > 0 ? (
-                          <span className="col-span-3 truncate rounded-full border border-border bg-muted/30 px-1.5 py-0.5 text-muted-foreground">
-                            倍率豁免 {group.exempt_inverted_count} 条，不移除、不告警
-                          </span>
-                        ) : null}
-                        {group.local_ratios.length > 1 ? (
-                          <span className="col-span-3 truncate rounded-full bg-warning/10 px-1.5 py-0.5 text-warning">
-                            多个我方倍率：{group.local_ratios.map(formatRatio).join(" / ")}
-                          </span>
-                        ) : null}
-                      </div>
-                    </div>
+                      ) : null}
+                    </button>
                   )
                 })}
               </div>

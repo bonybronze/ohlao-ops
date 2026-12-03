@@ -45,6 +45,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
+import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -183,65 +188,119 @@ function ratioTone(r: number): string {
   return "bg-muted text-foreground ring-border"
 }
 
-/** InlineRates 在渠道卡片内部展示当前所有分组倍率，默认 2 行折叠 + 展开按钮。 */
+/** InlineRates 在渠道卡片内固定展示 2 行倍率摘要，超长分组通过紧凑下拉浮层框浏览与检索，避免撑高整行卡片。 */
 function InlineRates({ channelID }: { channelID: number }) {
   const { data, loading } = useChannelRates(channelID)
   const rates = [...(data ?? [])].sort((a, b) => a.ratio - b.ratio)
-  const [expanded, setExpanded] = useState(false)
+  const [popoverOpen, setPopoverOpen] = useState(false)
+  const [rateSearch, setRateSearch] = useState("")
   const [hasOverflow, setHasOverflow] = useState(false)
   const chipBoxRef = useRef<HTMLDivElement>(null)
 
-  // 监听 chip 容器尺寸变化，决定是否要显示"展开"按钮。
-  // 收起状态下 scrollHeight > clientHeight 表示有内容被裁剪。
   useEffect(() => {
     const el = chipBoxRef.current
     if (!el) return
     const check = () => {
-      if (expanded) return
       setHasOverflow(el.scrollHeight > el.clientHeight + 1)
     }
     check()
     const ro = new ResizeObserver(check)
     ro.observe(el)
     return () => ro.disconnect()
-  }, [rates.length, expanded])
+  }, [rates.length])
+
+  useEffect(() => {
+    if (!popoverOpen && rateSearch) setRateSearch("")
+  }, [popoverOpen, rateSearch])
 
   if (loading) return null
   if (rates.length === 0) return null
 
-  const showToggle = hasOverflow || expanded
+  const normalizedQuery = rateSearch.trim().toLowerCase()
+  const filteredRates = normalizedQuery
+    ? rates.filter(
+        (r) =>
+          r.model_name.toLowerCase().includes(normalizedQuery) ||
+          formatRatio(r.ratio).toLowerCase().includes(normalizedQuery) ||
+          (r.description ?? "").toLowerCase().includes(normalizedQuery),
+      )
+    : rates
 
   return (
     <div className="mt-3 border-t border-border pt-2.5">
-      <div className="mb-1.5 flex items-center justify-between">
+      <div className="mb-1.5 flex items-center justify-between gap-2">
         <p className="text-[11px] text-muted-foreground">
           {rates.length} 个分组
         </p>
-        {showToggle ? (
-          <button
-            type="button"
-            onClick={() => setExpanded((v) => !v)}
-            className="inline-flex items-center gap-0.5 text-[11px] text-muted-foreground hover:text-foreground"
-          >
-            {expanded ? "收起" : "展开"}
-            <ChevronDown
-              className={cn(
-                "size-3 transition-transform duration-200",
-                expanded && "rotate-180",
-              )}
-            />
-          </button>
+        {hasOverflow ? (
+          <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                aria-expanded={popoverOpen}
+                className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+              >
+                {popoverOpen ? "收起" : "全部"}
+                <ChevronDown
+                  className={cn(
+                    "size-3 transition-transform duration-200",
+                    popoverOpen && "rotate-180",
+                  )}
+                />
+              </button>
+            </PopoverTrigger>
+            <PopoverContent align="end" sideOffset={6} className="w-[min(24rem,calc(100vw-2rem))] p-3 shadow-lg">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-foreground">
+                  分组倍率列表（{filteredRates.length}/{rates.length}）
+                </span>
+                <span className="text-[10px] text-muted-foreground">按倍率升序</span>
+              </div>
+              <div className="relative mb-2">
+                <Search className="pointer-events-none absolute top-2 left-2 size-3 text-muted-foreground" />
+                <Input
+                  value={rateSearch}
+                  onChange={(e) => setRateSearch(e.target.value)}
+                  placeholder="筛选分组名或倍率..."
+                  className="h-7 pl-6.5 text-xs"
+                />
+              </div>
+              <div className="max-h-64 overflow-y-auto overscroll-contain pr-1">
+                {filteredRates.length > 0 ? (
+                  <div className="flex flex-wrap gap-1">
+                    {filteredRates.map((r) => (
+                      <span
+                        key={r.id}
+                        title={
+                          r.description
+                            ? `${r.model_name} · ${r.description} · 更新于 ${relativeTime(r.last_seen_at)}`
+                            : `${r.model_name} · 更新于 ${relativeTime(r.last_seen_at)}`
+                        }
+                        className={cn(
+                          "inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] ring-1 ring-inset",
+                          ratioTone(r.ratio),
+                        )}
+                      >
+                        <span className="font-medium">{r.model_name}</span>
+                        <span className="rounded bg-primary/10 px-1 font-semibold tabular-nums text-primary ring-1 ring-inset ring-primary/15">
+                          {formatRatio(r.ratio)}
+                        </span>
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="py-4 text-center text-xs text-muted-foreground">没有匹配的分组</p>
+                )}
+              </div>
+            </PopoverContent>
+          </Popover>
         ) : null}
       </div>
 
-      <div className="relative min-h-16">
+      <div className="relative min-h-12">
         <div
           ref={chipBoxRef}
-          className={cn(
-            "flex flex-wrap gap-1 overflow-hidden transition-[max-height] duration-300 ease-out",
-            // 收起：max-h-12 (~48px) 约 2 行；展开：足够大的上限，留点缓冲让 transition 不立即消失。
-            expanded ? "max-h-150" : "max-h-12",
-          )}
+          className="flex max-h-12 flex-wrap gap-1 overflow-hidden"
         >
           {rates.map((r) => (
             <Tooltip key={r.id} delayDuration={150}>
@@ -273,8 +332,8 @@ function InlineRates({ channelID }: { channelID: number }) {
             </Tooltip>
           ))}
         </div>
-        {/* 折叠时底部淡出，提示还有更多内容 */}
-        {!expanded && hasOverflow ? (
+        {/* 固定 2 行预览底部淡出提示 */}
+        {hasOverflow ? (
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-4 bg-linear-to-t from-background to-transparent" />
         ) : null}
       </div>
@@ -282,7 +341,7 @@ function InlineRates({ channelID }: { channelID: number }) {
   )
 }
 
-function safeExternalURL(raw?: string | null): string | null {
+export function safeExternalURL(raw?: string | null): string | null {
   const value = (raw ?? "").trim()
   if (!value) return null
   try {
@@ -916,7 +975,17 @@ export function ChannelCards() {
               const meta = statusMap[status]
               const changedToday = changesByChannel.has(c.id)
               return (
-                <Card key={c.id} className="@container/channel-card flex h-full min-w-0 flex-col gap-0 border border-border p-2.5 shadow-none sm:p-3">
+                <Card
+                  key={c.id}
+                  className={cn(
+                    "@container/channel-card flex h-full min-w-0 flex-col gap-0 border border-border p-2.5 shadow-none sm:p-3",
+                    c.monitor_enabled && status === "failed"
+                      ? "border-danger/40 ops-card-breathe-danger"
+                      : c.monitor_enabled && status === "low"
+                        ? "border-warning/40 ops-card-breathe-warning"
+                        : "",
+                  )}
+                >
                   <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1.5">
                     <span className="break-words text-sm font-semibold text-foreground">{c.name}</span>
                     <div className="col-span-2 row-start-2 flex min-w-0 flex-wrap items-center gap-1">
@@ -1089,28 +1158,6 @@ export function ChannelCards() {
                       <Gift className="size-3" />
                       {"兑换"}
                     </Button>
-                    {(() => {
-                      const buyURL = safeExternalURL(c.external_recharge_url)
-                      if (!buyURL) return null
-                      return (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="gap-1 text-xs"
-                          asChild
-                        >
-                          <a
-                            href={buyURL}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            title={`前往外部充值 / 买卡密：${buyURL}`}
-                          >
-                            <ExternalLink className="size-3" />
-                            {"买卡密"}
-                          </a>
-                        </Button>
-                      )
-                    })()}
                     <Button
                       variant="outline"
                       size="sm"
@@ -1124,7 +1171,7 @@ export function ChannelCards() {
 
                   <SyncProgressStrip state={syncState[c.id] ?? emptySyncState()} />
 
-                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-2.5">
+                  <div className="mt-auto flex items-center justify-between gap-2 border-t border-border pt-2.5">
                     <Button
                       variant="ghost"
                       size="sm"
@@ -1325,6 +1372,11 @@ export function ChannelCards() {
           if (!v) setRecharging(null)
         }}
         channel={recharging}
+        onOpenRedeem={() => {
+          const target = recharging
+          setRecharging(null)
+          if (target) setRedeeming(target)
+        }}
       />
 
       <ChannelRechargeHistoryDialog

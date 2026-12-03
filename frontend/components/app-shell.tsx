@@ -53,7 +53,7 @@ export function AppShell() {
   return (
     <SidebarProvider
       data-frameless={frameless ? "true" : undefined}
-      className="ops-shell h-svh overflow-hidden bg-background text-foreground antialiased"
+      className="ops-shell ui-viewport-dvh h-dvh overflow-hidden bg-background text-foreground antialiased"
       style={{ "--sidebar-width": "14rem" } as CSSProperties}
     >
       {frameless && !maximized
@@ -75,7 +75,7 @@ export function AppShell() {
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <MonitorHeader />
         <div ref={contentRef} className="ops-workspace-scroll min-h-0 flex-1 overflow-auto" data-slot="workspace-scroll">
-          <main id="workspace-content" tabIndex={-1} className="@container flex w-full max-w-none flex-col px-2.5 pb-4 pt-2.5 outline-none sm:px-3.5 sm:pt-3">
+          <main id="workspace-content" tabIndex={-1} className="@container flex w-full max-w-none flex-col px-2.5 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] pt-2.5 outline-none sm:px-3.5 sm:pt-3">
             <div key={location.pathname} className="ops-page-transition flex min-h-0 flex-1 flex-col gap-[var(--ops-shell-gap,0.75rem)]">
               <Outlet />
             </div>

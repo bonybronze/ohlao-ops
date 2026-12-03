@@ -586,10 +586,10 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          {/* 区块一：基础信息与连接地址（桌面端双栏） */}
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="space-y-3">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_100px]">
+          {/* 区块一：基础信息与连接地址（按行对齐网格） */}
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_96px]">
                 <div className="space-y-1.5">
                   <Label htmlFor="name">渠道名</Label>
                   <Input
@@ -641,21 +641,23 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
                   </p>
                 ) : null}
               </div>
+            </div>
 
-              {form.type === "newapi" ? (
-                <div className="space-y-1.5">
-                  <Label htmlFor="usage_stats_path">历史成本采集路径</Label>
-                  <Input
-                    id="usage_stats_path"
-                    className="font-mono text-xs"
-                    placeholder="/api/log/self/stat"
-                    value={form.usage_stats_path}
-                    onChange={(e) => setForm({ ...form, usage_stats_path: e.target.value })}
-                    required
-                    disabled={submitting}
-                  />
-                </div>
-              ) : null}
+            <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="site_url">连接器地址</Label>
+                <Input
+                  id="site_url"
+                  placeholder={form.type === "newapi" ? "https://example.com/newapi-monitor" : "https://example.com"}
+                  value={form.site_url}
+                  onChange={(e) => setForm({ ...form, site_url: e.target.value })}
+                  required
+                  disabled={submitting}
+                />
+                <p className="text-[11px] leading-5 text-muted-foreground">
+                  与“站点管理”同域名和路径时会自动归属到对应站点视图。
+                </p>
+              </div>
 
               <div className="space-y-1.5">
                 <Label htmlFor="external_recharge_url">外部充值 / 买卡密地址（选填）</Label>
@@ -668,35 +670,54 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
                   disabled={submitting}
                 />
                 <p className="text-[11px] leading-5 text-muted-foreground">
-                  填写上游发卡网或外部充值页地址后，渠道卡片上会显示「买卡密」快捷外链按钮。
+                  填写后可在渠道「打开充值」弹窗内一键前往外部收银台或发卡网。
                 </p>
               </div>
             </div>
 
-            <div className="space-y-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="site_url">连接器地址</Label>
-                <Input
-                  id="site_url"
-                  placeholder={form.type === "newapi" ? "https://example.com/newapi-monitor" : "https://example.com"}
-                  value={form.site_url}
-                  onChange={(e) => setForm({ ...form, site_url: e.target.value })}
-                  required
-                  disabled={submitting}
-                />
-                <p className="text-[11px] leading-5 text-muted-foreground">
-                  与“站点管理”里的检测地址同 host 和基础路径时，会自动归属到对应站点视图。
-                </p>
-              </div>
+            {form.type === "newapi" ? (
+              <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="usage_stats_path">历史成本采集路径</Label>
+                  <Input
+                    id="usage_stats_path"
+                    className="font-mono text-xs"
+                    placeholder="/api/log/self/stat"
+                    value={form.usage_stats_path}
+                    onChange={(e) => setForm({ ...form, usage_stats_path: e.target.value })}
+                    required
+                    disabled={submitting}
+                  />
+                  <p className="text-[11px] leading-5 text-muted-foreground">
+                    NewAPI 站点统计消费记录的接口路径，默认 /api/log/self/stat。
+                  </p>
+                </div>
 
+                <div className="space-y-1.5">
+                  <Label htmlFor="url_aliases">关联 URL（选填）</Label>
+                  <Textarea
+                    id="url_aliases"
+                    placeholder={"一行一个额外入口，例如：\nhttps://api.example.com"}
+                    value={form.url_aliases}
+                    onChange={(e) => setForm({ ...form, url_aliases: e.target.value })}
+                    rows={2}
+                    className="field-sizing-fixed text-xs font-mono"
+                    disabled={submitting}
+                  />
+                  <p className="text-[11px] leading-5 text-muted-foreground">
+                    同一渠道有多个 API 域名时填在这里，经营核算和倍率监控会自动合并。
+                  </p>
+                </div>
+              </div>
+            ) : (
               <div className="space-y-1.5">
-                <Label htmlFor="url_aliases">关联 URL</Label>
+                <Label htmlFor="url_aliases">关联 URL（选填）</Label>
                 <Textarea
                   id="url_aliases"
                   placeholder={"一行一个额外入口，例如：\nhttps://api.example.com"}
                   value={form.url_aliases}
                   onChange={(e) => setForm({ ...form, url_aliases: e.target.value })}
-                  rows={4}
+                  rows={2}
                   className="field-sizing-fixed text-xs font-mono"
                   disabled={submitting}
                 />
@@ -704,7 +725,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
                   同一渠道有多个 API 域名时填在这里，经营核算和倍率监控会自动合并。
                 </p>
               </div>
-            </div>
+            )}
           </div>
 
           {/* 区块二：凭据认证方式（全宽清晰分区） */}
@@ -747,48 +768,42 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
             </div>
 
             {!isTokenMode ? (
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                <div className="space-y-3">
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="username">账号 / 邮箱</Label>
-                      <Input
-                        id="username"
-                        value={form.username}
-                        onChange={(e) => setForm({ ...form, username: e.target.value })}
-                        required
-                        disabled={submitting}
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="password">
-                        {isEdit ? "新密码 (留空不变)" : "密码"}
-                      </Label>
-                      <Input
-                        id="password"
-                        type="password"
-                        value={form.password}
-                        onChange={(e) => setForm({ ...form, password: e.target.value })}
-                        required={!isEdit || modeChanged || typeChanged}
-                        disabled={submitting}
-                      />
-                    </div>
+              <div className="space-y-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="username">账号 / 邮箱</Label>
+                    <Input
+                      id="username"
+                      value={form.username}
+                      onChange={(e) => setForm({ ...form, username: e.target.value })}
+                      required
+                      disabled={submitting}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="password">
+                      {isEdit ? "新密码 (留空不变)" : "密码"}
+                    </Label>
+                    <Input
+                      id="password"
+                      type="password"
+                      value={form.password}
+                      onChange={(e) => setForm({ ...form, password: e.target.value })}
+                      required={!isEdit || modeChanged || typeChanged}
+                      disabled={submitting}
+                    />
                   </div>
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="login-extra-params">附加表单参数</Label>
-                  <Textarea
+                  <Label htmlFor="login-extra-params">附加表单参数（选填，非标准魔改版登录字段）</Label>
+                  <Input
                     id="login-extra-params"
-                    placeholder='{"device_id":"xxx"}'
+                    placeholder='{"device_id":"xxx"}（常规渠道留空）'
                     value={form.login_extra_params}
                     onChange={(e) => setForm({ ...form, login_extra_params: e.target.value })}
-                    rows={2}
-                    className="field-sizing-fixed text-xs font-mono"
+                    className="font-mono text-xs"
                     disabled={submitting}
                   />
-                  <p className="text-[11px] text-muted-foreground">
-                    用于非标准 Sub2API / NewAPI 魔改版增加的登录参数字段。
-                  </p>
                 </div>
               </div>
             ) : (
@@ -910,7 +925,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
                     <div className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_180px]">
                       {form.newapi_token_kind === "cookie" ? (
                         <div className="space-y-1.5">
-                          <div className="flex items-center justify-between">
+                          <div className="flex min-h-5 items-center justify-between">
                             <Label htmlFor="newapi-cookie">Cookie</Label>
                             <NewAPITokenHelp kind="cookie" />
                           </div>
@@ -930,7 +945,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
                         </div>
                       ) : (
                         <div className="space-y-1.5">
-                          <div className="flex items-center justify-between">
+                          <div className="flex min-h-5 items-center justify-between">
                             <Label htmlFor="newapi-access-token">系统访问令牌</Label>
                             <NewAPITokenHelp kind="access_token" />
                           </div>
@@ -952,7 +967,9 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
                         </div>
                       )}
                       <div className="space-y-1.5">
-                        <Label htmlFor="newapi-user-id">User ID</Label>
+                        <div className="flex min-h-5 items-center justify-between">
+                          <Label htmlFor="newapi-user-id">User ID</Label>
+                        </div>
                         <Input
                           id="newapi-user-id"
                           placeholder={
@@ -1034,37 +1051,52 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
             )}
           </div>
 
-          {/* 区块三：计费参数与监控开关（桌面端双栏） */}
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {/* 区块三：计费参数与监控开关（桌面端双栏对齐） */}
+          <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
             <div className="space-y-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="threshold">余额阈值（低于此值发告警，0 = 不告警）</Label>
-                <Input
-                  id="threshold"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={form.balance_threshold}
-                  onChange={(e) => setForm({ ...form, balance_threshold: e.target.value })}
-                  disabled={submitting}
-                />
-              </div>
-
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="recharge-multiplier">充值倍率（留空 = 跟随上游）</Label>
+                <div className="flex flex-col justify-end gap-1.5">
+                  <Label htmlFor="threshold" className="leading-5">余额告警阈值</Label>
+                  <Input
+                    id="threshold"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    placeholder="0 = 不告警"
+                    value={form.balance_threshold}
+                    onChange={(e) => setForm({ ...form, balance_threshold: e.target.value })}
+                    disabled={submitting}
+                  />
+                </div>
+                <div className="flex flex-col justify-end gap-1.5">
+                  <Label htmlFor="channel-discount-rate" className="leading-5">采购折扣系数</Label>
+                  <Input
+                    id="channel-discount-rate"
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    max="2"
+                    placeholder="默认 1（如 0.7 为七折）"
+                    value={form.discount_rate}
+                    onChange={(e) => setForm({ ...form, discount_rate: e.target.value })}
+                    disabled={submitting}
+                  />
+                </div>
+                <div className="flex flex-col justify-end gap-1.5">
+                  <Label htmlFor="recharge-multiplier" className="leading-5">充值倍率</Label>
                   <Input
                     id="recharge-multiplier"
                     type="number"
                     step="0.0001"
                     min="0"
+                    placeholder="留空 = 跟随上游"
                     value={form.recharge_multiplier}
                     onChange={(e) => setForm({ ...form, recharge_multiplier: e.target.value })}
                     disabled={submitting}
                   />
                 </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="recharge-multiplier-mode">换算方式</Label>
+                <div className="flex flex-col justify-end gap-1.5">
+                  <Label htmlFor="recharge-multiplier-mode" className="leading-5">换算方式</Label>
                   <Select
                     value={form.recharge_multiplier_mode}
                     onValueChange={(v) =>
@@ -1084,25 +1116,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="channel-discount-rate">采购折扣系数（默认 1 为原价）</Label>
-                <Input
-                  id="channel-discount-rate"
-                  type="number"
-                  step="0.01"
-                  min="0.01"
-                  max="2"
-                  placeholder="1"
-                  value={form.discount_rate}
-                  onChange={(e) => setForm({ ...form, discount_rate: e.target.value })}
-                  disabled={submitting}
-                />
-                <p className="text-[11px] text-muted-foreground">
-                  例如 0.7 代表七折充值成本，用于计算双轨实付现金流与折后上游倍率（0.01 ~ 2.0）。
-                </p>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="channel-quota-cny-rate">1 刀换算人民币（¥ / 刀，留空跟随默认 1 RMB）</Label>
+                <Label htmlFor="channel-quota-cny-rate">1 刀换算人民币（¥ / 刀）</Label>
                 <Input
                   id="channel-quota-cny-rate"
                   type="number"
@@ -1114,13 +1128,13 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
                   onChange={(e) => setForm({ ...form, quota_cny_rate: e.target.value })}
                   disabled={submitting}
                 />
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-[11px] leading-5 text-muted-foreground">
                   {(() => {
                     const base = Number(form.quota_cny_rate.trim())
                     const baseRate = Number.isFinite(base) && base > 0 ? base : 1
                     const discount = Number(form.discount_rate.trim())
                     const effDiscount = Number.isFinite(discount) && discount > 0 ? discount : 1
-                    return `当前按 1 刀 = ¥${baseRate.toFixed(2)} × 折扣 ${effDiscount.toFixed(2)} = 实付 ¥${(baseRate * effDiscount).toFixed(2)} / 刀 自动换算真实上游模型价格。`
+                    return `实付 ¥${(baseRate * effDiscount).toFixed(2)} / 刀（按 1 刀 = ¥${baseRate.toFixed(2)} × 折扣 ${effDiscount.toFixed(2)} 自动换算真实上游价格）。`
                   })()}
                 </p>
               </div>

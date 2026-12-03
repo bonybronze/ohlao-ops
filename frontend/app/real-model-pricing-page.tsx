@@ -5,6 +5,8 @@ import {
   AlertTriangle,
   Calculator,
   ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
   Coins,
   ExternalLink,
   Pencil,
@@ -30,6 +32,13 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import {
   Table,
@@ -165,6 +174,10 @@ function MiniTrendSparkline({
   )
 }
 
+type PricingPageSize = 6 | 12 | 24 | "all"
+
+const PRICING_PAGE_SIZE_OPTIONS: PricingPageSize[] = [6, 12, 24, "all"]
+
 export function RealModelPricingPage() {
   const refresh = useTriggerRefresh()
   const { data: channelsList } = useChannels()
@@ -180,6 +193,8 @@ export function RealModelPricingPage() {
 
   const [searchTerm, setSearchTerm] = useState("")
   const [onlyAbnormal, setOnlyAbnormal] = useState(false)
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState<PricingPageSize>(6)
 
   const [detailChannelId, setDetailChannelId] = useState<number | null>(null)
   const [channelRateDraft, setChannelRateDraft] = useState("")
@@ -326,6 +341,28 @@ export function RealModelPricingPage() {
       )
     })
   }, [snapshot?.channels, searchTerm, onlyAbnormal])
+
+  useEffect(() => {
+    setPage(1)
+  }, [searchTerm, onlyAbnormal])
+
+  const totalFiltered = filteredChannels.length
+  const pageSizeAll = pageSize === "all"
+  const totalPages = pageSizeAll ? 1 : Math.max(1, Math.ceil(totalFiltered / pageSize))
+  const currentPage = Math.min(page, totalPages)
+  const visibleChannels = pageSizeAll
+    ? filteredChannels
+    : filteredChannels.slice((currentPage - 1) * pageSize, currentPage * pageSize)
+  const rangeStart = totalFiltered === 0 ? 0 : pageSizeAll ? 1 : (currentPage - 1) * pageSize + 1
+  const rangeEnd = pageSizeAll ? totalFiltered : Math.min(totalFiltered, currentPage * pageSize)
+  const pagerNumbers = useMemo(() => {
+    const count = Math.min(5, totalPages)
+    const half = Math.floor(count / 2)
+    let start = Math.max(1, currentPage - half)
+    const end = Math.min(totalPages, start + count - 1)
+    start = Math.max(1, end - count + 1)
+    return Array.from({ length: end - start + 1 }, (_, i) => start + i)
+  }, [currentPage, totalPages])
 
   const summary = snapshot?.summary
   const exchangeRates = snapshot?.exchange_rates
@@ -561,8 +598,9 @@ export function RealModelPricingPage() {
           </CardContent>
         </Card>
       ) : (
+        <div className="space-y-3">
         <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3">
-          {filteredChannels.map((ch) => {
+          {visibleChannels.map((ch) => {
             const meta = statusMeta(ch.health_status)
             const mono = channelMonogram(ch.channel_name)
             const topGroups = ch.groups.slice(0, 5)
@@ -583,6 +621,11 @@ export function RealModelPricingPage() {
                 className={cn(
                   "ops-surface ops-card-motion group flex cursor-pointer flex-col justify-between border shadow-none transition-all hover:border-brand/50",
                   meta.cardBorder,
+                  ch.health_status === "abnormal"
+                    ? "ops-card-breathe-danger"
+                    : ch.health_status === "fluctuating"
+                      ? "ops-card-breathe-warning"
+                      : "",
                 )}
               >
                 <CardContent className="flex h-full flex-col justify-between gap-3 p-4">
@@ -606,7 +649,13 @@ export function RealModelPricingPage() {
                     </div>
 
                     <Badge variant="outline" className={cn("shrink-0 gap-1.5 text-[11px]", meta.badge)}>
-                      <span className={cn("size-1.5 rounded-full", meta.dot)} />
+                      <span
+                        className={cn(
+                          "size-1.5 rounded-full",
+                          meta.dot,
+                          (ch.health_status === "abnormal" || ch.health_status === "fluctuating") && "ops-dot-breathe",
+                        )}
+                      />
                       {meta.label}
                     </Badge>
                   </div>
@@ -742,6 +791,99 @@ export function RealModelPricingPage() {
             )
           })}
         </div>
+
+        <div className="ops-surface flex flex-col gap-2 rounded-xl border px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
+          <div className="text-xs text-muted-foreground">
+            {pageSizeAll
+              ? `显示全部 ${totalFiltered} 个渠道`
+              : `显示 ${rangeStart}-${rangeEnd} / 共 ${totalFiltered} 个渠道`}
+          </div>
+          <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <span>每页</span>
+              <Select
+                value={String(pageSize)}
+                onValueChange={(val) => {
+                  const next: PricingPageSize = val === "all" ? "all" : (Number(val) as PricingPageSize)
+                  setPageSize(next)
+                  setPage(1)
+                }}
+              >
+                <SelectTrigger aria-label="每页核验渠道数" size="sm" className="h-8 w-20 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent align="end">
+                  {PRICING_PAGE_SIZE_OPTIONS.map((opt) => (
+                    <SelectItem key={opt} value={String(opt)}>
+                      {opt === "all" ? "全部" : `${opt} 个`}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-8 px-2 text-xs"
+                disabled={pageSizeAll || currentPage <= 1}
+                onClick={() => setPage(1)}
+              >
+                <ChevronsLeft className="size-3.5" />
+                <span className="hidden sm:inline">首页</span>
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-8 px-2 text-xs"
+                disabled={pageSizeAll || currentPage <= 1}
+                onClick={() => setPage((prev) => Math.max(1, prev - 1))}
+              >
+                上一页
+              </Button>
+              {pageSizeAll ? (
+                <span className="min-w-12 text-center text-xs text-muted-foreground">全部</span>
+              ) : (
+                pagerNumbers.map((pageNum) => (
+                  <Button
+                    key={pageNum}
+                    type="button"
+                    variant={pageNum === currentPage ? "default" : "outline"}
+                    size="sm"
+                    className="h-8 min-w-8 px-2 text-xs"
+                    onClick={() => setPage(pageNum)}
+                  >
+                    {pageNum}
+                  </Button>
+                ))
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-8 px-2 text-xs"
+                disabled={pageSizeAll || currentPage >= totalPages}
+                onClick={() => setPage((prev) => Math.min(totalPages, prev + 1))}
+              >
+                下一页
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-8 px-2 text-xs"
+                disabled={pageSizeAll || currentPage >= totalPages}
+                onClick={() => setPage(totalPages)}
+              >
+                <span className="hidden sm:inline">末页</span>
+                <ChevronsRight className="size-3.5" />
+              </Button>
+            </div>
+          </div>
+        </div>
+        </div>
       )}
 
       {/* 单上游各分组近 50 次抽样核验明细 & 单刀汇率快改弹窗 */}
@@ -767,7 +909,7 @@ export function RealModelPricingPage() {
                       <Button variant="outline" size="sm" asChild className="h-8 gap-1 text-xs">
                         <a href={detailChannel.external_recharge_url} target="_blank" rel="noopener noreferrer">
                           <ExternalLink className="size-3.5" />
-                          买卡密
+                          外部充值
                         </a>
                       </Button>
                     ) : null}

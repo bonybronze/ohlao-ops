@@ -4,6 +4,7 @@ import {
   useTheme,
   type ThemeProviderProps,
 } from 'next-themes'
+import { withThemeTransition } from '@ai-design-system/effects'
 
 export type DesignPreset = 'liquid-glass' | 'base' | 'geist' | 'astryx' | 'soft' | 'industrial'
 export type PalettePreset = 'glacier' | 'black-gold' | 'neutral-black' | 'cobalt' | 'jade' | 'iris'
@@ -188,28 +189,28 @@ export function ThemeProvider({ children, ...props }: ThemeProviderProps) {
   const [font, setFontState] = React.useState<FontPreset>(readStoredFont)
 
   const setDesign = React.useCallback((next: DesignPreset) => {
-    setDesignState(next)
+    withThemeTransition(() => setDesignState(next))
     if (typeof window !== 'undefined') {
       window.localStorage.setItem(DESIGN_STORAGE_KEY, next)
     }
   }, [])
 
   const setPalette = React.useCallback((next: PalettePreset) => {
-    setPaletteState(next)
+    withThemeTransition(() => setPaletteState(next))
     if (typeof window !== 'undefined') {
       window.localStorage.setItem(PALETTE_STORAGE_KEY, next)
     }
   }, [])
 
   const setDensity = React.useCallback((next: DensityPreset) => {
-    setDensityState(next)
+    withThemeTransition(() => setDensityState(next))
     if (typeof window !== 'undefined') {
       window.localStorage.setItem(DENSITY_STORAGE_KEY, next)
     }
   }, [])
 
   const setFont = React.useCallback((next: FontPreset) => {
-    setFontState(next)
+    withThemeTransition(() => setFontState(next))
     if (typeof window !== 'undefined') {
       window.localStorage.setItem(FONT_STORAGE_KEY, next)
     }

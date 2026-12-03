@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react"
 import QRCode from "qrcode"
+import { ExternalLink, Gift } from "lucide-react"
+import { safeExternalURL } from "@/components/monitor/channel-cards"
 import {
   Dialog,
   DialogContent,
@@ -38,6 +40,7 @@ interface ChannelRechargeDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   channel: Channel | null
+  onOpenRedeem?: () => void
 }
 
 type ActiveTab = "recharge" | "subscription"
@@ -212,9 +215,19 @@ export function ChannelRechargeDialog({
   open,
   onOpenChange,
   channel,
+  onOpenRedeem,
 }: ChannelRechargeDialogProps) {
   const isMobile = useIsMobile()
   const subscriptionEnabled = channel?.type === "sub2api" && !!channel?.subscription_enabled
+  const externalBuyURL = safeExternalURL(channel?.external_recharge_url)
+  const externalBuyHost = useMemo(() => {
+    if (!externalBuyURL) return ""
+    try {
+      return new URL(externalBuyURL).host
+    } catch {
+      return externalBuyURL
+    }
+  }, [externalBuyURL])
   const channelID = channel?.id ?? null
   const [activeTab, setActiveTab] = useState<ActiveTab>("recharge")
   const [loading, setLoading] = useState(false)
@@ -444,9 +457,54 @@ export function ChannelRechargeDialog({
     }
   }
 
+  function renderExternalRechargeBanner() {
+    if (!externalBuyURL) return null
+    return (
+      <div className="flex flex-col gap-2.5 rounded-lg border border-border/80 bg-muted/25 p-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <p className="text-xs font-medium text-foreground">外部充值 / 买卡密入口</p>
+          <p className="mt-0.5 truncate text-[11px] text-muted-foreground" title={externalBuyURL}>
+            {externalBuyHost || externalBuyURL} · 购卡后可直接在右侧或渠道卡片「兑换」充值
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <Button type="button" size="sm" className="gap-1.5" asChild>
+            <a href={externalBuyURL} target="_blank" rel="noopener noreferrer">
+              <ExternalLink className="size-3.5" />
+              打开外部充值
+            </a>
+          </Button>
+          {onOpenRedeem ? (
+            <Button type="button" size="sm" variant="outline" className="gap-1.5" onClick={onOpenRedeem}>
+              <Gift className="size-3.5" />
+              去兑换卡密
+            </Button>
+          ) : null}
+        </div>
+      </div>
+    )
+  }
+
   function renderRechargeForm() {
     if (loading) {
       return <p className="text-sm text-muted-foreground">加载中…</p>
+    }
+    const hasMethods = Boolean(info?.methods?.length)
+    if (!hasMethods && externalBuyURL) {
+      return (
+        <div className="space-y-4">
+          <div className="rounded-lg border border-border/80 bg-muted/20 px-3.5 py-3 text-xs leading-5 text-muted-foreground">
+            {error
+              ? `未能获取站内直充通道（${error}）。该渠道已配置外部充值 / 买卡密入口，请直接通过上方「打开外部充值」补充额度，购买卡密后可点击「去兑换卡密」完成入账。`
+              : "该渠道未开启站内直充通道。请点击上方「打开外部充值」前往发卡网或外部收银台补充额度。"}
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              关闭
+            </Button>
+          </DialogFooter>
+        </div>
+      )
     }
     return (
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -751,6 +809,8 @@ export function ChannelRechargeDialog({
           <DialogTitle>{subscriptionEnabled ? "充值 / 订阅" : "充值"}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
+
+        {launch?.mode !== "qrcode" && launch?.mode !== "success" ? renderExternalRechargeBanner() : null}
 
         {launch?.mode === "qrcode" ? (
           <div className="space-y-3">

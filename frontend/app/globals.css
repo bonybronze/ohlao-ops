@@ -6,7 +6,6 @@
 
 :root {
   --ops-shell-gap: 0.75rem;
-  --ops-card-pad: 1rem;
   --ops-table-py: 0.5rem;
   --ops-ease-standard: var(--ui-ease);
   --ops-ease-emphasized: cubic-bezier(0.16, 1, 0.3, 1);
@@ -220,6 +219,12 @@
 .ui-theme[data-ui-font='mono'] {
   --ui-font-sans: 'Geist Mono Variable', 'Cascadia Code', 'JetBrains Mono', Consolas, 'Microsoft YaHei UI', monospace;
   --font-sans: var(--ui-font-sans);
+}
+
+:root[data-ui-theme-switching="true"] *,
+:root[data-ui-theme-switching="true"] *::before,
+:root[data-ui-theme-switching="true"] *::after {
+  transition: none !important;
 }
 
 @theme inline {
@@ -719,10 +724,6 @@
     animation-timing-function: var(--ops-ease-emphasized);
   }
 
-  .ops-soft-enter {
-    animation: ops-soft-in var(--ops-motion-medium) var(--ops-ease-emphasized) both;
-  }
-
   @media (hover: hover) and (pointer: fine) {
     [data-slot="card"].ops-card-motion:hover {
       border-color: color-mix(in srgb, var(--border) 80%, var(--foreground));
@@ -769,24 +770,10 @@
   }
 }
 
-@keyframes ops-soft-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px) scale(0.995);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-
-
 /* ---------- 信息密度：紧凑模式全站显性压缩（置于 unlayered 顶层以穿透 @layer utilities） ---------- */
 html[data-ui-density="compact"] {
   font-size: 14px;
   --ops-shell-gap: 0.5rem;
-  --ops-card-pad: 0.65rem;
   --ops-table-py: 0.28rem;
   --ui-control: 30px;
   --ui-row: 36px;
@@ -867,6 +854,123 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
   }
 }
 
+@keyframes ops-top-breathe {
+  0%,
+  100% {
+    opacity: 0.48;
+    transform: scaleX(0.74);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+@keyframes ops-card-halo-danger {
+  0%,
+  100% {
+    box-shadow:
+      inset 0 1px 0 0 color-mix(in srgb, var(--danger) 35%, transparent),
+      0 0 0 0 color-mix(in srgb, var(--danger) 0%, transparent);
+  }
+  50% {
+    box-shadow:
+      inset 0 2px 10px -2px color-mix(in srgb, var(--danger) 28%, transparent),
+      0 0 16px -4px color-mix(in srgb, var(--danger) 26%, transparent);
+  }
+}
+
+@keyframes ops-card-halo-warning {
+  0%,
+  100% {
+    box-shadow:
+      inset 0 1px 0 0 color-mix(in srgb, var(--warning) 32%, transparent),
+      0 0 0 0 color-mix(in srgb, var(--warning) 0%, transparent);
+  }
+  50% {
+    box-shadow:
+      inset 0 2px 10px -2px color-mix(in srgb, var(--warning) 26%, transparent),
+      0 0 14px -4px color-mix(in srgb, var(--warning) 24%, transparent);
+  }
+}
+
+@keyframes ops-dot-ring {
+  0% {
+    opacity: 0.72;
+    transform: scale(1);
+  }
+  75%,
+  100% {
+    opacity: 0;
+    transform: scale(2.35);
+  }
+}
+
+.ops-card-breathe-danger,
+.ops-card-breathe-warning {
+  position: relative;
+  overflow: hidden;
+}
+
+.ops-card-breathe-danger::before,
+.ops-card-breathe-warning::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 10%;
+  right: 10%;
+  height: 2.5px;
+  border-radius: 9999px;
+  pointer-events: none;
+  z-index: 2;
+  transform-origin: center;
+  animation: ops-top-breathe 2.6s ease-in-out infinite;
+}
+
+.ops-card-breathe-danger {
+  animation: ops-card-halo-danger 2.6s ease-in-out infinite;
+}
+
+.ops-card-breathe-danger::before {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--danger) 85%, white 15%) 25%,
+    var(--danger) 50%,
+    color-mix(in srgb, var(--danger) 85%, white 15%) 75%,
+    transparent
+  );
+}
+
+.ops-card-breathe-warning {
+  animation: ops-card-halo-warning 2.8s ease-in-out infinite;
+}
+
+.ops-card-breathe-warning::before {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--warning) 85%, white 15%) 25%,
+    var(--warning) 50%,
+    color-mix(in srgb, var(--warning) 85%, white 15%) 75%,
+    transparent
+  );
+}
+
+.ops-dot-breathe {
+  position: relative;
+}
+
+.ops-dot-breathe::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: inherit;
+  pointer-events: none;
+  animation: ops-dot-ring 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -882,7 +986,6 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
   }
 
   .ops-page-transition,
-  .ops-soft-enter,
   [data-slot="tabs-content"][data-state="active"] {
     animation: none !important;
   }
@@ -891,6 +994,14 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
   [data-slot="card"].ops-card-motion,
   [data-slot="tabs-trigger"][data-state="active"] {
     transform: none !important;
+  }
+
+  .ops-card-breathe-danger,
+  .ops-card-breathe-warning,
+  .ops-card-breathe-danger::before,
+  .ops-card-breathe-warning::before,
+  .ops-dot-breathe::after {
+    animation: none !important;
   }
 
 }

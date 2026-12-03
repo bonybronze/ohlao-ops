@@ -121,10 +121,24 @@ const sampleOverview: SecurityOverviewResponse = {
   glossary: [
     {
       term: 'invalid_api_key',
-      category: '爆破',
+      category: '安全防护与反代',
       plain_title: '无效密钥访问',
       explanation: '入口拒绝了不存在的 sk- Key。',
       action_tip: '核实 IP 是否在字典扫库',
+    },
+    {
+      term: '403 Forbidden',
+      category: 'HTTP 4xx 客户端与权限',
+      plain_title: '权限不足或风控/地区拦截',
+      explanation: '身份已识别但无权访问模型或遭 WAF/地区节点拒绝。',
+      action_tip: '核对分组授权、IP 白名单或切换合规出口',
+    },
+    {
+      term: '405 Method Not Allowed',
+      category: 'HTTP 4xx 客户端与权限',
+      plain_title: 'HTTP 请求方法不被当前接口允许',
+      explanation: 'POST 接口收到 GET 请求或反代 301 重定向降级了请求方法。',
+      action_tip: '填写完整 https 推理路径，避免浏览器直接 GET 访问',
     },
   ],
 }
@@ -152,6 +166,8 @@ describe('SecurityPage', () => {
     )
 
     expect(screen.getByText('实时安全防护与威胁响应中心')).toBeInTheDocument()
+    const criticalDefenseCard = screen.getByRole('button', { name: /字典爆破/ })
+    expect(criticalDefenseCard).toHaveClass('ops-card-breathe-danger')
     expect(screen.getByText('68')).toBeInTheDocument()
     expect(screen.getByText('Sub2API 账号密码爆破攻击 (198.51.100.20)')).toBeInTheDocument()
     expect(screen.getByText('有外部脚本正在用字典尝试碰撞管理员与用户登录密码。')).toBeInTheDocument()
@@ -169,6 +185,25 @@ describe('SecurityPage', () => {
     fireEvent.click(screen.getByRole('tab', { name: /新手体检与 Sub2API 白话百科/ }))
     expect(screen.getByText('invalid_api_key')).toBeInTheDocument()
     expect(screen.getByText('无效密钥访问')).toBeInTheDocument()
+    expect(screen.getByText('403 Forbidden')).toBeInTheDocument()
+    expect(screen.getByText('405 Method Not Allowed')).toBeInTheDocument()
+
+    // 分类胶囊筛选
+    fireEvent.click(screen.getByRole('button', { name: /HTTP 4xx 客户端与权限 \(2\)/ }))
+    expect(screen.queryByText('invalid_api_key')).not.toBeInTheDocument()
+    expect(screen.getByText('403 Forbidden')).toBeInTheDocument()
+
+    // 关键字搜索过滤与重置
+    const searchInput = screen.getByPlaceholderText(/搜索状态码或报错/)
+    fireEvent.change(searchInput, { target: { value: '405' } })
+    expect(screen.getByText('405 Method Not Allowed')).toBeInTheDocument()
+    expect(screen.queryByText('403 Forbidden')).not.toBeInTheDocument()
+
+    fireEvent.change(searchInput, { target: { value: 'not-found-keyword-xyz' } })
+    expect(screen.getByText(/未找到匹配的报错码或术语/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '重置筛选' }))
+    expect(screen.getByText('invalid_api_key')).toBeInTheDocument()
+    expect(screen.getByText('403 Forbidden')).toBeInTheDocument()
   })
 
   it('survives null array fields returned from legacy API responses', () => {

@@ -177,3 +177,38 @@ func TestSecurityPolicyRoundTrip(t *testing.T) {
 		t.Fatalf("unexpected loaded policy: %+v", loaded)
 	}
 }
+
+func TestBuildGlossaryCoversCommonStatusCodes(t *testing.T) {
+	entries := BuildGlossary()
+	if len(entries) < 30 {
+		t.Fatalf("expected expanded glossary >= 30 entries, got %d", len(entries))
+	}
+	seenTerms := make(map[string]bool, len(entries))
+	for _, entry := range entries {
+		if strings.TrimSpace(entry.Term) == "" ||
+			strings.TrimSpace(entry.Category) == "" ||
+			strings.TrimSpace(entry.PlainTitle) == "" ||
+			strings.TrimSpace(entry.Explanation) == "" ||
+			strings.TrimSpace(entry.ActionTip) == "" {
+			t.Fatalf("glossary entry has empty field: %+v", entry)
+		}
+		if seenTerms[entry.Term] {
+			t.Fatalf("duplicate glossary term: %s", entry.Term)
+		}
+		seenTerms[entry.Term] = true
+	}
+
+	requiredTokens := []string{"400", "401", "402", "403", "404", "405", "413", "422", "429", "499", "500", "502", "503", "504", "524", "529"}
+	for _, token := range requiredTokens {
+		found := false
+		for _, entry := range entries {
+			if strings.Contains(entry.Term, token) {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Fatalf("expected glossary to cover HTTP status %s", token)
+		}
+	}
+}

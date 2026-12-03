@@ -308,33 +308,36 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
             </div>
           </div>
 
-          <div className="grid gap-2">
-            <Label htmlFor="owned-site-kind">{isPool ? "号池类型" : "站点类型"}</Label>
-            <Select value={form.site_kind} onValueChange={(value) => changeKind(value as SiteKind)}>
-              <SelectTrigger id="owned-site-kind" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {(Object.keys(siteKindOptions) as SiteKind[])
-                  .filter((kind) => isPool ? true : ["sub2api", "newapi", "oneapi", "veloera", "custom"].includes(kind))
-                  .map((kind) => (
-                  <SelectItem key={kind} value={kind}>{siteKindOptions[kind].label}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          <div className="space-y-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="grid gap-2">
+                <Label htmlFor="owned-site-kind">{isPool ? "号池类型" : "站点类型"}</Label>
+                <Select value={form.site_kind} onValueChange={(value) => changeKind(value as SiteKind)}>
+                  <SelectTrigger id="owned-site-kind" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(Object.keys(siteKindOptions) as SiteKind[])
+                      .filter((kind) => isPool ? true : ["sub2api", "newapi", "oneapi", "veloera", "custom"].includes(kind))
+                      .map((kind) => (
+                      <SelectItem key={kind} value={kind}>{siteKindOptions[kind].label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="owned-site-name">{isPool ? "号池名称" : "站点名称"}</Label>
+                <Input
+                  id="owned-site-name"
+                  value={form.name}
+                  onChange={(event) => setForm((next) => ({ ...next, name: event.target.value }))}
+                  placeholder={isPool ? "例如：自建号池节点" : "例如：主站实例"}
+                />
+              </div>
+            </div>
             <p className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs leading-5 text-muted-foreground">
               {selectedKind.description}
             </p>
-          </div>
-
-          <div className="grid gap-2">
-              <Label htmlFor="owned-site-name">{isPool ? "号池名称" : "站点名称"}</Label>
-            <Input
-              id="owned-site-name"
-              value={form.name}
-              onChange={(event) => setForm((next) => ({ ...next, name: event.target.value }))}
-              placeholder={isPool ? "例如：自建号池节点" : "例如：主站实例"}
-            />
           </div>
           <div className="grid gap-2">
             <div className="flex items-center justify-between gap-2">
@@ -367,14 +370,28 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
                   onCheckedChange={(checked) => setForm((next) => ({ ...next, collector_enabled: checked }))}
                 />
               </div>
-              <div className="grid gap-2">
-                <Label htmlFor="owned-site-collector-url">采集地址</Label>
-                <Input
-                  id="owned-site-collector-url"
-                  value={form.collector_url}
-                  onChange={(event) => setForm((next) => ({ ...next, collector_url: event.target.value }))}
-                  placeholder={form.site_kind === "cpa" ? "http://127.0.0.1:8317" : "http://10.77.20.2:18088"}
-                />
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="grid gap-2">
+                  <Label htmlFor="owned-site-collector-url">采集地址</Label>
+                  <Input
+                    id="owned-site-collector-url"
+                    value={form.collector_url}
+                    onChange={(event) => setForm((next) => ({ ...next, collector_url: event.target.value }))}
+                    placeholder={form.site_kind === "cpa" ? "http://127.0.0.1:8317" : "http://10.77.20.2:18088"}
+                  />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="owned-site-collector-secret">
+                    管理密钥{site?.collector_secret_configured ? "（已配置，留空不修改）" : ""}
+                  </Label>
+                  <Input
+                    id="owned-site-collector-secret"
+                    value={form.collector_secret}
+                    type="password"
+                    onChange={(event) => setForm((next) => ({ ...next, collector_secret: event.target.value }))}
+                    placeholder={site?.collector_secret_configured ? "留空沿用当前密钥" : "Codex2API Admin Key / CPA Management Key"}
+                  />
+                </div>
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="owned-site-billing-urls">核账匹配 URL</Label>
@@ -388,18 +405,6 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
                 <p className="text-xs leading-5 text-muted-foreground">
                   用于把 Sub2API 里的 base_url 客户扣费挂到这个号池，可一行一个。
                 </p>
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="owned-site-collector-secret">
-                  管理密钥{site?.collector_secret_configured ? "（已配置，留空不修改）" : ""}
-                </Label>
-                <Input
-                  id="owned-site-collector-secret"
-                  value={form.collector_secret}
-                  type="password"
-                  onChange={(event) => setForm((next) => ({ ...next, collector_secret: event.target.value }))}
-                  placeholder={site?.collector_secret_configured ? "留空沿用当前密钥" : "Codex2API Admin Key / CPA Management Key"}
-                />
               </div>
             </div>
           ) : null}

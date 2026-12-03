@@ -502,42 +502,44 @@ export function NotificationFormDialog({
         <form onSubmit={handleSubmit} className="space-y-3">
           {showDelivery ? (
             <>
-              <div className="space-y-1.5">
-                <Label htmlFor="notify-name">名称</Label>
-                <Input
-                  id="notify-name"
-                  placeholder="例如：TG-运维群"
-                  value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  required
-                  disabled={submitting}
-                />
-              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="notify-name">名称</Label>
+                  <Input
+                    id="notify-name"
+                    placeholder="例如：TG-运维群"
+                    value={form.name}
+                    onChange={(e) => setForm({ ...form, name: e.target.value })}
+                    required
+                    disabled={submitting}
+                  />
+                </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="notify-type">推送方式</Label>
-                <Select
-                  value={form.type}
-                  onValueChange={(v) =>
-                    setForm({ ...form, type: v as NotificationChannelType, cfg: emptyConfig() })
-                  }
-                  disabled={isEdit || submitting}
-                >
-                  <SelectTrigger id="notify-type" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="telegram">Telegram</SelectItem>
-                    <SelectItem value="webhook">Webhook</SelectItem>
-                    <SelectItem value="email">Email</SelectItem>
-                    <SelectItem value="wecom">企业微信</SelectItem>
-                    <SelectItem value="dingtalk">钉钉</SelectItem>
-                    <SelectItem value="feishu">飞书</SelectItem>
-                  </SelectContent>
-                </Select>
-                {isEdit ? (
-                  <p className="text-[11px] text-muted-foreground">推送方式创建后不可修改</p>
-                ) : null}
+                <div className="space-y-1.5">
+                  <Label htmlFor="notify-type">推送方式</Label>
+                  <Select
+                    value={form.type}
+                    onValueChange={(v) =>
+                      setForm({ ...form, type: v as NotificationChannelType, cfg: emptyConfig() })
+                    }
+                    disabled={isEdit || submitting}
+                  >
+                    <SelectTrigger id="notify-type" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="telegram">Telegram</SelectItem>
+                      <SelectItem value="webhook">Webhook</SelectItem>
+                      <SelectItem value="email">Email</SelectItem>
+                      <SelectItem value="wecom">企业微信</SelectItem>
+                      <SelectItem value="dingtalk">钉钉</SelectItem>
+                      <SelectItem value="feishu">飞书</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  {isEdit ? (
+                    <p className="text-[11px] text-muted-foreground">推送方式创建后不可修改</p>
+                  ) : null}
+                </div>
               </div>
 
               <ConfigFields
@@ -670,28 +672,30 @@ function ConfigFields({ type, cfg, updateCfg, disabled, isEdit }: ConfigFieldsPr
     return (
       <div className="space-y-2 rounded-lg border border-border p-3">
         <p className="text-xs font-medium text-muted-foreground">Telegram</p>
-        <div className="space-y-1.5">
-          <Label htmlFor="tg-token">Bot Token</Label>
-          <Input
-            id="tg-token"
-            type="password"
-            placeholder="123456:ABC-..."
-            value={cfg.bot_token}
-            onChange={(e) => updateCfg({ bot_token: e.target.value })}
-            required={!isEdit}
-            disabled={disabled}
-          />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="tg-chat">Chat ID</Label>
-          <Input
-            id="tg-chat"
-            placeholder="-1001234567890 或 @channelname"
-            value={cfg.chat_id}
-            onChange={(e) => updateCfg({ chat_id: e.target.value })}
-            required={!isEdit}
-            disabled={disabled}
-          />
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="tg-token">Bot Token</Label>
+            <Input
+              id="tg-token"
+              type="password"
+              placeholder="123456:ABC-..."
+              value={cfg.bot_token}
+              onChange={(e) => updateCfg({ bot_token: e.target.value })}
+              required={!isEdit}
+              disabled={disabled}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="tg-chat">Chat ID</Label>
+            <Input
+              id="tg-chat"
+              placeholder="-1001234567890 或 @channelname"
+              value={cfg.chat_id}
+              onChange={(e) => updateCfg({ chat_id: e.target.value })}
+              required={!isEdit}
+              disabled={disabled}
+            />
+          </div>
         </div>
         {hint}
       </div>
@@ -885,27 +889,29 @@ function ConfigFields({ type, cfg, updateCfg, disabled, isEdit }: ConfigFieldsPr
             />
           </div>
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="em-from">From</Label>
-          <Input
-            id="em-from"
-            placeholder="alert@example.com"
-            value={cfg.from}
-            onChange={(e) => updateCfg({ from: e.target.value })}
-            required={!isEdit}
-            disabled={disabled}
-          />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="em-to">To (逗号分隔多个)</Label>
-          <Input
-            id="em-to"
-            placeholder="a@x.com, b@x.com"
-            value={cfg.to}
-            onChange={(e) => updateCfg({ to: e.target.value })}
-            required={!isEdit}
-            disabled={disabled}
-          />
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="em-from">From</Label>
+            <Input
+              id="em-from"
+              placeholder="alert@example.com"
+              value={cfg.from}
+              onChange={(e) => updateCfg({ from: e.target.value })}
+              required={!isEdit}
+              disabled={disabled}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="em-to">To (逗号分隔多个)</Label>
+            <Input
+              id="em-to"
+              placeholder="a@x.com, b@x.com"
+              value={cfg.to}
+              onChange={(e) => updateCfg({ to: e.target.value })}
+              required={!isEdit}
+              disabled={disabled}
+            />
+          </div>
         </div>
         <div className="flex items-center justify-between">
           <Label htmlFor="em-tls" className="text-sm font-normal">
@@ -930,28 +936,30 @@ function ConfigFields({ type, cfg, updateCfg, disabled, isEdit }: ConfigFieldsPr
       <p className="text-xs font-medium text-muted-foreground">
         {type === "wecom" ? "企业微信" : type === "dingtalk" ? "钉钉" : "飞书"}
       </p>
-      <div className="space-y-1.5">
-        <Label htmlFor="wb-url">Webhook URL</Label>
-        <Input
-          id="wb-url"
-          value={cfg.webhook_url}
-          onChange={(e) => updateCfg({ webhook_url: e.target.value })}
-          required={!isEdit}
-          disabled={disabled}
-        />
-      </div>
-      {supportsSecret ? (
+      <div className={cn("grid grid-cols-1 gap-2", supportsSecret && "sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]")}>
         <div className="space-y-1.5">
-          <Label htmlFor="wb-secret">Secret (可选, HMAC 签名)</Label>
+          <Label htmlFor="wb-url">Webhook URL</Label>
           <Input
-            id="wb-secret"
-            type="password"
-            value={cfg.secret}
-            onChange={(e) => updateCfg({ secret: e.target.value })}
+            id="wb-url"
+            value={cfg.webhook_url}
+            onChange={(e) => updateCfg({ webhook_url: e.target.value })}
+            required={!isEdit}
             disabled={disabled}
           />
         </div>
-      ) : null}
+        {supportsSecret ? (
+          <div className="space-y-1.5">
+            <Label htmlFor="wb-secret">Secret (可选, HMAC 签名)</Label>
+            <Input
+              id="wb-secret"
+              type="password"
+              value={cfg.secret}
+              onChange={(e) => updateCfg({ secret: e.target.value })}
+              disabled={disabled}
+            />
+          </div>
+        ) : null}
+      </div>
       {hint}
     </div>
   )

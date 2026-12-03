@@ -50,6 +50,7 @@ import { useAppVersion, useChannels, useMainInstanceConfig, useOwnedSites, useSy
 import type { AppVersion, Channel, ChannelType, OwnedSite } from "@/lib/api-types"
 import { channelTypeLabel, relativeTime } from "@/lib/format"
 import { DENSITY_PRESETS, DESIGN_PRESETS, FONT_PRESETS, PALETTE_PRESETS, THEME_BUNDLES, useDesignPreferences } from "@/components/theme-provider"
+import { withThemeTransition } from "@ai-design-system/effects"
 import { channelBelongsToSite, isPlatformSite } from "@/features/operations/shared"
 import { toast } from "sonner"
 
@@ -452,7 +453,7 @@ export function MonitorHeader() {
               <Palette className="size-3.5" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="max-h-[min(82vh,540px)] w-[304px] overflow-y-auto p-2.5">
+          <DropdownMenuContent align="end" className="max-h-[min(82vh,540px)] w-[min(304px,calc(100vw-1rem))] overflow-y-auto p-2.5">
             <DropdownMenuLabel className="px-1 pb-1 pt-0 text-[11px] font-medium text-muted-foreground">精选主题组合</DropdownMenuLabel>
             <div className="grid grid-cols-3 gap-1.5 pb-2">
               {THEME_BUNDLES.map((bundle) => {
@@ -466,9 +467,11 @@ export function MonitorHeader() {
                     type="button"
                     title={bundle.description}
                     onClick={() => {
-                      setDesign(bundle.design)
-                      setPalette(bundle.palette)
-                      setTheme(bundle.mode)
+                      withThemeTransition(() => {
+                        setDesign(bundle.design)
+                        setPalette(bundle.palette)
+                        setTheme(bundle.mode)
+                      })
                     }}
                     className={cn(
                       "flex flex-col items-start gap-1 rounded-xl border px-2 py-1.5 text-left transition-colors",
@@ -499,7 +502,7 @@ export function MonitorHeader() {
                 <div className="grid grid-cols-2 gap-1 rounded-lg border border-border/60 bg-muted/35 p-0.5">
                   <button
                     type="button"
-                    onClick={() => setTheme("light")}
+                    onClick={() => withThemeTransition(() => setTheme("light"))}
                     className={cn(
                       "inline-flex items-center justify-center gap-1 rounded-md py-1 text-[11px] font-medium transition-colors",
                       mounted && resolvedTheme !== "dark" ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
@@ -509,7 +512,7 @@ export function MonitorHeader() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setTheme("dark")}
+                    onClick={() => withThemeTransition(() => setTheme("dark"))}
                     className={cn(
                       "inline-flex items-center justify-center gap-1 rounded-md py-1 text-[11px] font-medium transition-colors",
                       mounted && resolvedTheme === "dark" ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",

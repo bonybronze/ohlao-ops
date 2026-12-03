@@ -15,7 +15,7 @@ export type ManagedSiteKind = "main" | "owned"
 export type ManagedSiteType = ChannelType | "mixed"
 export type BillingRangeKey = "today" | "yesterday" | "month" | "last_month" | "total" | "7d" | "30d" | "custom"
 export type HealthTone = "normal" | "degraded" | "down" | "idle"
-export type RateGridColumnCount = "2" | "3" | "4"
+export type RateGridColumnCount = "2" | "3" | "4" | "5" | "6"
 
 export interface ManagedSiteView {
   id: string
@@ -44,16 +44,19 @@ export interface GroupRateMonitorCard {
 
 export const ANNOUNCEMENT_READ_KEY = "ohlao_ops_read_announcements_v1"
 export const ANNOUNCEMENT_DISMISSED_KEY = "ohlao_ops_dismissed_announcements_v1"
-export const RATE_GRID_COLUMNS_KEY = "ohlao_ops_rate_grid_columns_v1"
+export const RATE_GRID_COLUMNS_KEY = "ohlao_ops_rate_grid_columns_v2"
 export const RATE_GRID_COLUMN_OPTIONS: { value: RateGridColumnCount; label: string }[] = [
-  { value: "2", label: "2列" },
   { value: "3", label: "3列" },
   { value: "4", label: "4列" },
+  { value: "5", label: "5列" },
+  { value: "6", label: "6列" },
 ]
 export const RATE_GRID_CLASS: Record<RateGridColumnCount, string> = {
   "2": "grid-cols-1 xl:grid-cols-2",
-  "3": "grid-cols-1 xl:grid-cols-2 2xl:grid-cols-3",
-  "4": "grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4",
+  "3": "grid-cols-1 sm:grid-cols-2 xl:grid-cols-3",
+  "4": "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4",
+  "5": "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5",
+  "6": "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6",
 }
 export const PANEL_REFRESH_INTERVALS = [
   { key: "0", label: "手动", ms: 0 },
@@ -65,7 +68,7 @@ export const PANEL_REFRESH_INTERVALS = [
 export type PanelRefreshIntervalKey = (typeof PANEL_REFRESH_INTERVALS)[number]["key"]
 
 export function isRateGridColumnCount(value: string | null): value is RateGridColumnCount {
-  return value === "2" || value === "3" || value === "4"
+  return value === "2" || value === "3" || value === "4" || value === "5" || value === "6"
 }
 
 export interface LoginBucket {
