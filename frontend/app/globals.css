@@ -768,7 +768,11 @@
   }
 }
 
-/* ---------- 全站字体大小（独立于信息密度，实时缩放 rem 基准） ---------- */
+/* ---------- 全站字体大小（独立于信息密度，支持 13px~19px 连续滑块实时缩放 rem 基准） ---------- */
+html[data-ui-font-size] {
+  font-size: var(--ops-root-font-size, 16px);
+}
+
 html[data-ui-font-size="sm"] {
   font-size: 14px;
 }
@@ -783,6 +787,19 @@ html[data-ui-font-size="lg"] {
 
 html[data-ui-font-size="xl"] {
   font-size: 18px;
+}
+
+/* ---------- 设计库 UiAppearancePicker 语义令牌桥接（与宿主全主题/黑金/深色模式精准融合） ---------- */
+.ui-ap-panel {
+  --ui-surface: var(--popover);
+  --ui-text: var(--popover-foreground);
+  --ui-muted: var(--muted-foreground);
+  --ui-border: var(--border);
+  --ui-soft: var(--muted);
+  --ui-canvas: var(--background);
+  --ui-accent: var(--brand, var(--primary));
+  --ui-on-accent: var(--primary-foreground);
+  --ui-radius: var(--radius);
 }
 
 /* ---------- 信息密度：紧凑模式全站显性压缩（置于 unlayered 顶层以穿透 @layer utilities） ---------- */

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react"
+import { fireEvent, render, screen } from "@testing-library/react"
 import { MemoryRouter } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { TooltipProvider } from "@/components/ui/tooltip"
@@ -15,29 +15,64 @@ vi.mock("next-themes", () => ({
   }),
 }))
 
+const mockSetFontSize = vi.fn()
+const mockSetDesign = vi.fn()
+
 vi.mock("@/components/theme-provider", () => ({
-  DESIGN_PRESETS: [],
-  PALETTE_PRESETS: [],
-  DENSITY_PRESETS: [],
-  FONT_PRESETS: [],
-  FONT_SIZE_PRESETS: [
-    { value: "sm", label: "较小", shortLabel: "小 · 14px", px: 14, description: "小号" },
-    { value: "md", label: "标准（默认）", shortLabel: "标准 · 16px", px: 16, description: "默认" },
-    { value: "lg", label: "偏大", shortLabel: "偏大 · 17px", px: 17, description: "偏大" },
-    { value: "xl", label: "大号", shortLabel: "大号 · 18px", px: 18, description: "大号" },
+  MIN_FONT_SIZE: 13,
+  MAX_FONT_SIZE: 19,
+  DEFAULT_FONT_SIZE: 16,
+  DESIGN_PRESETS: [
+    { value: "liquid-glass", label: "液态玻璃", description: "通透磨砂折射" },
+    { value: "industrial", label: "硬朗仪表", description: "0px 锐角控制台" },
   ],
-  THEME_BUNDLES: [],
+  PALETTE_PRESETS: [
+    { value: "glacier", label: "冰川青蓝（默认）", swatch: "#0E63E5" },
+    { value: "black-gold", label: "黑金流光", swatch: "#D4AF37" },
+  ],
+  DENSITY_PRESETS: [
+    { value: "comfortable", label: "舒适（默认）" },
+    { value: "compact", label: "紧凑（高密度）" },
+  ],
+  FONT_PRESETS: [
+    { value: "geist", label: "极简现代", sample: "Aa", family: "sans-serif" },
+  ],
+  FONT_SIZE_STOPS: [
+    { value: 14, label: "较小" },
+    { value: 16, label: "标准" },
+    { value: 17, label: "偏大" },
+    { value: 18, label: "大号" },
+  ],
+  FONT_SIZE_PRESETS: [
+    { value: 14, label: "较小", shortLabel: "小 · 14px", px: 14, description: "小号" },
+    { value: 16, label: "标准（默认）", shortLabel: "标准 · 16px", px: 16, description: "默认" },
+    { value: 17, label: "偏大", shortLabel: "偏大 · 17px", px: 17, description: "偏大" },
+    { value: 18, label: "大号", shortLabel: "大号 · 18px", px: 18, description: "大号" },
+  ],
+  THEME_BUNDLES: [
+    {
+      id: "liquid-black-gold",
+      label: "黑金流光 · 液态玻璃",
+      badge: "黑金融合",
+      description: "曜石玻璃搭配 24K 香槟金",
+      design: "liquid-glass",
+      palette: "black-gold",
+      mode: "dark",
+      swatches: ["#0B0A08", "#E2BE68"],
+    },
+  ],
   useDesignPreferences: () => ({
     design: "liquid-glass",
     palette: "black-gold",
     density: "comfortable",
     font: "geist",
-    fontSize: "md",
-    setDesign: vi.fn(),
+    fontSize: 16,
+    setDesign: mockSetDesign,
     setPalette: vi.fn(),
     setDensity: vi.fn(),
     setFont: vi.fn(),
-    setFontSize: vi.fn(),
+    setFontSize: mockSetFontSize,
+    resetAppearance: vi.fn(),
   }),
 }))
 
@@ -228,5 +263,39 @@ describe("MonitorHeader top-right migrated actions", () => {
       </MemoryRouter>,
     )
     expect(screen.getByRole("button", { name: "关闭窗口" })).toBeInTheDocument()
+  })
+
+  it("opens visual theme cards picker on click and updates font size via horizontal slider", () => {
+    mockSetFontSize.mockClear()
+    mockSetDesign.mockClear()
+    mockUseSystemCapabilities.mockReturnValue({
+      data: {
+        desktop_mode: false,
+        sub2api_connected: true,
+      },
+      loading: false,
+    })
+
+    render(
+      <MemoryRouter initialEntries={["/runtime"]}>
+        <TooltipProvider>
+          <SidebarProvider>
+            <MonitorHeader />
+          </SidebarProvider>
+        </TooltipProvider>
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "外观与主题" }))
+    expect(screen.getByRole("dialog", { name: "外观设置" })).toBeInTheDocument()
+    expect(screen.getAllByText("黑金流光").length).toBeGreaterThanOrEqual(2)
+
+    const slider = screen.getByRole("slider", { name: "调整全站字体大小" })
+    fireEvent.change(slider, { target: { value: "18" } })
+    expect(mockSetFontSize).toHaveBeenCalledWith(18)
+
+    fireEvent.click(screen.getByRole("tab", { name: "风格" }))
+    fireEvent.click(screen.getByText("硬朗仪表"))
+    expect(mockSetDesign).toHaveBeenCalledWith("industrial")
   })
 })

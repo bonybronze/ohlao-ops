@@ -10,12 +10,16 @@ export type DesignPreset = 'liquid-glass' | 'base' | 'geist' | 'astryx' | 'soft'
 export type PalettePreset = 'glacier' | 'black-gold' | 'neutral-black' | 'cobalt' | 'jade' | 'iris'
 export type DensityPreset = 'comfortable' | 'compact'
 export type FontPreset = 'geist' | 'system' | 'editorial' | 'mono'
-export type FontSizePreset = 'sm' | 'md' | 'lg' | 'xl'
+export type FontSizePreset = number
+
+export const MIN_FONT_SIZE = 13
+export const MAX_FONT_SIZE = 19
+export const DEFAULT_FONT_SIZE = 16
 
 export const DEFAULT_DESIGN_PRESET: DesignPreset = 'liquid-glass'
 export const DEFAULT_PALETTE_PRESET: PalettePreset = 'glacier'
 export const DEFAULT_FONT_PRESET: FontPreset = 'geist'
-export const DEFAULT_FONT_SIZE_PRESET: FontSizePreset = 'md'
+export const DEFAULT_FONT_SIZE_PRESET: FontSizePreset = DEFAULT_FONT_SIZE
 
 export interface ThemeBundle {
   id: string
@@ -26,18 +30,34 @@ export interface ThemeBundle {
   palette: PalettePreset
   mode: 'light' | 'dark'
   swatches: [string, string]
+  preview: {
+    bg: string
+    surface: string
+    accent: string
+    text: string
+    border: string
+    glass: boolean
+  }
 }
 
 export const THEME_BUNDLES: ThemeBundle[] = [
   {
     id: 'liquid-glacier',
-    label: '液态玻璃 · 冰川',
+    label: '冰川玻璃 · 液态玻璃',
     badge: '默认',
     description: '高透磨砂玻璃与冰川青蓝折射高光',
     design: 'liquid-glass',
     palette: 'glacier',
     mode: 'light',
     swatches: ['#EFF5FC', '#0E63E5'],
+    preview: {
+      bg: 'linear-gradient(135deg, #eef6ff 0%, #dcebff 100%)',
+      surface: 'rgba(255, 255, 255, 0.86)',
+      accent: '#0E63E5',
+      text: '#1e293b',
+      border: 'rgba(14, 99, 229, 0.22)',
+      glass: true,
+    },
   },
   {
     id: 'liquid-black-gold',
@@ -48,6 +68,14 @@ export const THEME_BUNDLES: ThemeBundle[] = [
     palette: 'black-gold',
     mode: 'dark',
     swatches: ['#0B0A08', '#E2BE68'],
+    preview: {
+      bg: 'linear-gradient(135deg, #110f0b 0%, #241d11 100%)',
+      surface: 'rgba(255, 240, 200, 0.09)',
+      accent: '#E2BE68',
+      text: '#f8f0dc',
+      border: 'rgba(226, 190, 104, 0.32)',
+      glass: true,
+    },
   },
   {
     id: 'liquid-glacier-dark',
@@ -58,6 +86,14 @@ export const THEME_BUNDLES: ThemeBundle[] = [
     palette: 'glacier',
     mode: 'dark',
     swatches: ['#091120', '#5CB2FF'],
+    preview: {
+      bg: 'linear-gradient(135deg, #071021 0%, #0f2442 100%)',
+      surface: 'rgba(148, 203, 255, 0.11)',
+      accent: '#5CB2FF',
+      text: '#e6f3ff',
+      border: 'rgba(92, 178, 255, 0.28)',
+      glass: true,
+    },
   },
 ]
 
@@ -111,6 +147,13 @@ export const DENSITY_PRESETS: Array<{ value: DensityPreset; label: string }> = [
   { value: 'compact', label: '紧凑（高密度）' },
 ]
 
+export const FONT_SIZE_STOPS: Array<{ value: number; label: string }> = [
+  { value: 14, label: '较小' },
+  { value: 16, label: '标准' },
+  { value: 17, label: '偏大' },
+  { value: 18, label: '大号' },
+]
+
 export const FONT_SIZE_PRESETS: Array<{
   value: FontSizePreset
   label: string
@@ -118,11 +161,28 @@ export const FONT_SIZE_PRESETS: Array<{
   px: number
   description: string
 }> = [
-  { value: 'sm', label: '较小', shortLabel: '小 · 14px', px: 14, description: '更紧凑小号字，单屏容纳更多行' },
-  { value: 'md', label: '标准（默认）', shortLabel: '标准 · 16px', px: 16, description: '均衡清晰的默认工作台字号' },
-  { value: 'lg', label: '偏大', shortLabel: '偏大 · 17px', px: 17, description: '日常阅读更轻松护眼' },
-  { value: 'xl', label: '大号', shortLabel: '大号 · 18px', px: 18, description: '高可读性与大屏舒适字号' },
+  { value: 14, label: '较小', shortLabel: '小 · 14px', px: 14, description: '更紧凑小号字，单屏容纳更多行' },
+  { value: 16, label: '标准（默认）', shortLabel: '标准 · 16px', px: 16, description: '均衡清晰的默认工作台字号' },
+  { value: 17, label: '偏大', shortLabel: '偏大 · 17px', px: 17, description: '日常阅读更轻松护眼' },
+  { value: 18, label: '大号', shortLabel: '大号 · 18px', px: 18, description: '高可读性与大屏舒适字号' },
 ]
+
+function normalizeFontSize(input: unknown): number {
+  if (typeof input === 'number' && Number.isFinite(input)) {
+    return Math.max(MIN_FONT_SIZE, Math.min(MAX_FONT_SIZE, Math.round(input)))
+  }
+  if (typeof input === 'string') {
+    if (input === 'sm') return 14
+    if (input === 'md') return 16
+    if (input === 'lg') return 17
+    if (input === 'xl') return 18
+    const parsed = Number(input)
+    if (Number.isFinite(parsed)) {
+      return Math.max(MIN_FONT_SIZE, Math.min(MAX_FONT_SIZE, Math.round(parsed)))
+    }
+  }
+  return DEFAULT_FONT_SIZE
+}
 
 const DESIGN_STORAGE_KEY = 'ohlao_ops_ui_design_v1'
 const PALETTE_STORAGE_KEY = 'ohlao_ops_ui_palette_v1'
@@ -141,6 +201,7 @@ interface DesignContextValue {
   setDensity: (next: DensityPreset) => void
   setFont: (next: FontPreset) => void
   setFontSize: (next: FontSizePreset) => void
+  resetAppearance: () => void
 }
 
 const DesignPreferencesContext = React.createContext<DesignContextValue>({
@@ -154,6 +215,7 @@ const DesignPreferencesContext = React.createContext<DesignContextValue>({
   setDensity: () => {},
   setFont: () => {},
   setFontSize: () => {},
+  resetAppearance: () => {},
 })
 
 function readStoredDesign(): DesignPreset {
@@ -205,8 +267,10 @@ function readStoredFont(): FontPreset {
 function readStoredFontSize(): FontSizePreset {
   if (typeof window === 'undefined') return DEFAULT_FONT_SIZE_PRESET
   const raw = window.localStorage.getItem(FONT_SIZE_STORAGE_KEY)
-  if (raw === 'sm' || raw === 'md' || raw === 'lg' || raw === 'xl') return raw
-  if (readStoredDensity() === 'compact') return 'sm'
+  if (raw != null && raw.trim() !== '') {
+    return normalizeFontSize(raw)
+  }
+  if (readStoredDensity() === 'compact') return 14
   return DEFAULT_FONT_SIZE_PRESET
 }
 
@@ -246,15 +310,33 @@ export function ThemeProvider({ children, ...props }: ThemeProviderProps) {
   }, [])
 
   const setFontSize = React.useCallback((next: FontSizePreset) => {
-    withThemeTransition(() => setFontSizeState(next))
+    const safe = normalizeFontSize(next)
+    setFontSizeState(safe)
     if (typeof window !== 'undefined') {
-      window.localStorage.setItem(FONT_SIZE_STORAGE_KEY, next)
+      window.localStorage.setItem(FONT_SIZE_STORAGE_KEY, String(safe))
+    }
+  }, [])
+
+  const resetAppearance = React.useCallback(() => {
+    withThemeTransition(() => {
+      setDesignState(DEFAULT_DESIGN_PRESET)
+      setPaletteState(DEFAULT_PALETTE_PRESET)
+      setDensityState('comfortable')
+      setFontState(DEFAULT_FONT_PRESET)
+      setFontSizeState(DEFAULT_FONT_SIZE_PRESET)
+    })
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(DESIGN_STORAGE_KEY, DEFAULT_DESIGN_PRESET)
+      window.localStorage.setItem(PALETTE_STORAGE_KEY, DEFAULT_PALETTE_PRESET)
+      window.localStorage.setItem(DENSITY_STORAGE_KEY, 'comfortable')
+      window.localStorage.setItem(FONT_STORAGE_KEY, DEFAULT_FONT_PRESET)
+      window.localStorage.setItem(FONT_SIZE_STORAGE_KEY, String(DEFAULT_FONT_SIZE_PRESET))
     }
   }, [])
 
   const value = React.useMemo(
-    () => ({ design, palette, density, font, fontSize, setDesign, setPalette, setDensity, setFont, setFontSize }),
-    [design, palette, density, font, fontSize, setDesign, setPalette, setDensity, setFont, setFontSize],
+    () => ({ design, palette, density, font, fontSize, setDesign, setPalette, setDensity, setFont, setFontSize, resetAppearance }),
+    [design, palette, density, font, fontSize, setDesign, setPalette, setDensity, setFont, setFontSize, resetAppearance],
   )
 
   return (
@@ -292,7 +374,8 @@ function ThemeTokens({
     root.dataset.uiDesign = design
     root.dataset.uiPalette = palette
     root.dataset.uiFont = font
-    root.dataset.uiFontSize = fontSize
+    root.dataset.uiFontSize = String(fontSize)
+    root.style.setProperty('--ops-root-font-size', `${fontSize}px`)
     root.dataset.uiDensity = density
   }, [resolvedTheme, design, palette, density, font, fontSize])
 

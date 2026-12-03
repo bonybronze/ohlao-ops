@@ -21,11 +21,11 @@ function Probe() {
       <button type="button" onClick={() => setFont('mono')}>
         mono
       </button>
-      <button type="button" onClick={() => setFontSize('md')}>
-        size-md
+      <button type="button" onClick={() => setFontSize(16)}>
+        size-16
       </button>
-      <button type="button" onClick={() => setFontSize('xl')}>
-        size-xl
+      <button type="button" onClick={() => setFontSize(18)}>
+        size-18
       </button>
     </div>
   )
@@ -39,21 +39,23 @@ describe('ThemeProvider design system integration', () => {
     document.documentElement.removeAttribute('data-ui-density')
     document.documentElement.removeAttribute('data-ui-font')
     document.documentElement.removeAttribute('data-ui-font-size')
+    document.documentElement.style.removeProperty('--ops-root-font-size')
   })
 
-  it('defaults to liquid-glass + glacier + comfortable + geist + md and syncs dataset & storage on updates', async () => {
+  it('defaults to liquid-glass + glacier + comfortable + geist + 16 and syncs dataset & storage on updates', async () => {
     render(
       <ThemeProvider attribute="class" defaultTheme="light">
         <Probe />
       </ThemeProvider>,
     )
 
-    expect(screen.getByTestId('state')).toHaveTextContent('liquid-glass:glacier:comfortable:geist:md')
+    expect(screen.getByTestId('state')).toHaveTextContent('liquid-glass:glacier:comfortable:geist:16')
     expect(document.documentElement.dataset.uiDesign).toBe('liquid-glass')
     expect(document.documentElement.dataset.uiPalette).toBe('glacier')
     expect(document.documentElement.dataset.uiDensity).toBe('comfortable')
     expect(document.documentElement.dataset.uiFont).toBe('geist')
-    expect(document.documentElement.dataset.uiFontSize).toBe('md')
+    expect(document.documentElement.dataset.uiFontSize).toBe('16')
+    expect(document.documentElement.style.getPropertyValue('--ops-root-font-size')).toBe('16px')
     expect(document.documentElement.classList.contains('ui-theme')).toBe(true)
 
     await act(async () => {
@@ -61,24 +63,25 @@ describe('ThemeProvider design system integration', () => {
       screen.getByText('cobalt').click()
       screen.getByText('compact').click()
       screen.getByText('mono').click()
-      screen.getByText('size-xl').click()
+      screen.getByText('size-18').click()
     })
 
-    expect(screen.getByTestId('state')).toHaveTextContent('industrial:cobalt:compact:mono:xl')
+    expect(screen.getByTestId('state')).toHaveTextContent('industrial:cobalt:compact:mono:18')
     expect(document.documentElement.dataset.uiDesign).toBe('industrial')
     expect(document.documentElement.dataset.uiPalette).toBe('cobalt')
     expect(document.documentElement.dataset.uiDensity).toBe('compact')
     expect(document.documentElement.dataset.uiFont).toBe('mono')
-    expect(document.documentElement.dataset.uiFontSize).toBe('xl')
+    expect(document.documentElement.dataset.uiFontSize).toBe('18')
+    expect(document.documentElement.style.getPropertyValue('--ops-root-font-size')).toBe('18px')
     expect(window.localStorage.getItem('ohlao_ops_ui_design_v1')).toBe('industrial')
     expect(window.localStorage.getItem('ohlao_ops_ui_palette_v1')).toBe('cobalt')
     expect(window.localStorage.getItem('ohlao_ops_ui_density_v1')).toBe('compact')
     expect(window.localStorage.getItem('ohlao_ops_ui_font_v1')).toBe('mono')
-    expect(window.localStorage.getItem('ohlao_ops_ui_font_size_v1')).toBe('xl')
+    expect(window.localStorage.getItem('ohlao_ops_ui_font_size_v1')).toBe('18')
     expect(DESIGN_PRESETS.every((item) => item.label.length <= 4)).toBe(true)
   })
 
-  it('keeps font size independent from compact density while migrating legacy compact users gently', async () => {
+  it('keeps numeric font size independent from compact density while migrating legacy compact users gently', async () => {
     window.localStorage.setItem('ohlao_ops_ui_density_v1', 'compact')
     render(
       <ThemeProvider attribute="class" defaultTheme="light">
@@ -87,15 +90,17 @@ describe('ThemeProvider design system integration', () => {
     )
 
     expect(document.documentElement.dataset.uiDensity).toBe('compact')
-    expect(document.documentElement.dataset.uiFontSize).toBe('sm')
+    expect(document.documentElement.dataset.uiFontSize).toBe('14')
+    expect(document.documentElement.style.getPropertyValue('--ops-root-font-size')).toBe('14px')
 
     await act(async () => {
-      screen.getByText('size-md').click()
+      screen.getByText('size-16').click()
     })
 
     expect(document.documentElement.dataset.uiDensity).toBe('compact')
-    expect(document.documentElement.dataset.uiFontSize).toBe('md')
-    expect(window.localStorage.getItem('ohlao_ops_ui_font_size_v1')).toBe('md')
+    expect(document.documentElement.dataset.uiFontSize).toBe('16')
+    expect(document.documentElement.style.getPropertyValue('--ops-root-font-size')).toBe('16px')
+    expect(window.localStorage.getItem('ohlao_ops_ui_font_size_v1')).toBe('16')
 
     const globalsCss = fs.readFileSync(path.resolve(__dirname, '../../app/globals.css'), 'utf8')
     expect(globalsCss).not.toMatch(/html\[data-ui-density="compact"\][^{]*\{[^}]*font-size\s*:/s)
@@ -103,9 +108,7 @@ describe('ThemeProvider design system integration', () => {
     const indexHtml = fs.readFileSync(path.resolve(__dirname, '../../index.html'), 'utf8')
     expect(indexHtml).toContain('ohlao_ops_ui_font_v1')
     expect(indexHtml).toContain('ohlao_ops_ui_font_size_v1')
-
-    const dropdownSrc = fs.readFileSync(path.resolve(__dirname, '../../components/ui/dropdown-menu.tsx'), 'utf8')
-    expect(dropdownSrc).toMatch(/DropdownMenuSubContent[\s\S]*DropdownMenuPrimitive\.Portal/)
+    expect(indexHtml).toContain('--ops-root-font-size')
   })
 
   it('enables global scrollbar autohide and reveals scrolling containers temporarily on scroll', async () => {

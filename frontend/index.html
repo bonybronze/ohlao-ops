@@ -1,6 +1,6 @@
 <!-- OHLao Ops | Author: ohlao -->
 <!doctype html>
-<html lang="zh-CN" class="ui-theme" data-ui-design="liquid-glass" data-ui-palette="glacier" data-ui-font="geist" data-ui-font-size="md" data-ui-mode="light">
+<html lang="zh-CN" class="ui-theme" data-ui-design="liquid-glass" data-ui-palette="glacier" data-ui-font="geist" data-ui-font-size="16" data-ui-mode="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -18,7 +18,11 @@
           var p = localStorage.getItem('ohlao_ops_ui_palette_v1') || 'glacier';
           var den = localStorage.getItem('ohlao_ops_ui_density_v1') || 'comfortable';
           var f = localStorage.getItem('ohlao_ops_ui_font_v1') || 'geist';
-          var fs = localStorage.getItem('ohlao_ops_ui_font_size_v1') || (den === 'compact' ? 'sm' : 'md');
+          var rawFs = localStorage.getItem('ohlao_ops_ui_font_size_v1');
+          var fsMap = { sm: 14, md: 16, lg: 17, xl: 18 };
+          var fsNum = rawFs == null || rawFs === ''
+            ? (den === 'compact' ? 14 : 16)
+            : (fsMap[rawFs] || Math.max(13, Math.min(19, Math.round(Number(rawFs) || 16))));
           var m = localStorage.getItem('theme') || 'light';
           var dark = m === 'dark' || (m === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
           var root = document.documentElement;
@@ -26,7 +30,8 @@
           root.dataset.uiPalette = p;
           root.dataset.uiDensity = den;
           root.dataset.uiFont = f;
-          root.dataset.uiFontSize = fs;
+          root.dataset.uiFontSize = String(fsNum);
+          root.style.setProperty('--ops-root-font-size', fsNum + 'px');
           root.dataset.uiMode = dark ? 'dark' : 'light';
           if (dark) root.classList.add('dark');
         } catch (e) {}
