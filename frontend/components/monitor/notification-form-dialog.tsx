@@ -25,6 +25,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { apiFetch } from "@/lib/api"
+import { cn } from "@/lib/utils"
 import { useTriggerRefresh } from "@/lib/refresh-context"
 import { useChannels, useMultiChannelRates } from "@/lib/queries"
 import type {
