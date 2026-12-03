@@ -1,23 +1,15 @@
 ﻿"use client"
 
-import { useEffect, useMemo, useState } from "react"
-import { toast } from "sonner"
-import { AlertTriangle, ChevronDown, Pencil, Plus, RefreshCw, Search, Server, Trash2 } from "lucide-react"
+import { useMemo, useState } from "react"
+import { ChevronDown, Pencil, RefreshCw, Search, Trash2 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
-import { apiFetch } from "@/lib/api"
-import { useAddOwnedSite } from "@/lib/add-owned-site-context"
 import { relativeTime } from "@/lib/format"
-import { useOHLaoRuntimeSnapshot, useOHLaoSchedulerAccounts, useOwnedSiteAccountLedger, useOwnedSites } from "@/lib/queries"
-import { useTriggerRefresh } from "@/lib/refresh-context"
 import { cn } from "@/lib/utils"
-import { useOpsWorkspace } from "@/lib/ops-workspace-context"
-import { InstanceDataNotice } from "@/components/monitor/instance-data-notice"
-import type { OHLaoSchedulerAccount, OHLaoSchedulerGroup, OHLaoSourceState, OwnedPoolAccountLedgerItem, OwnedSite } from "@/lib/api-types"
+import type { OwnedSite } from "@/lib/api-types"
 
-import { accountChannelLabel, accountCooldownText, accountGroupNames, accountGroupStatusLabel, accountOverallTone, accountPerformanceText, accountPoolTypeLabel, accountRecentErrorText, accountStatusLabel, clampPercent, formatCompactNumber, formatMs, formatPercent, formatRateMultiplier, hasMonitorStatusSample, healthBarsForRow, healthCardClass, healthIconClass, isAccountPoolSite, isMonitorStatusRowActive, isMonitorStatusRowEnabled, ledgerToneClass, ownedSiteStatusRow, toneBadgeClass, toneDotClass, toneTextClass, type AccountGroupStatus, type MonitorStatusRow, type StatusFilter, type StatusTone } from "@/features/pools/shared"
+import { accountChannelLabel, accountPoolTypeLabel, formatCompactNumber, formatMs, formatPercent, formatRateMultiplier, hasMonitorStatusSample, healthCardClass, isMonitorStatusRowActive, isMonitorStatusRowEnabled, ledgerToneClass, ownedSiteStatusRow, toneBadgeClass, toneDotClass, toneTextClass, type AccountGroupStatus, type MonitorStatusRow, type StatusFilter } from "@/features/pools/shared"
 
 export function GroupedStatusTable({
   groups,
@@ -249,196 +241,6 @@ export function UnifiedGroupStatusRow({ group }: { group: AccountGroupStatus }) 
         )}
       </div>
     </details>
-  )
-}
-
-export function AccountMonitorState({ account }: { account: OHLaoSchedulerAccount }) {
-  return (
-    <Badge variant="outline" className={cn("shrink-0 px-1.5 py-0 text-[10px]", account.schedulable ? "border-success/30 text-success" : "border-warning/30 text-warning")}>
-      {account.schedulable ? "监测中" : "已关闭"}
-    </Badge>
-  )
-}
-
-export function ChannelStatusSection({
-  title,
-  description,
-  rows,
-  checking,
-  onCheck,
-}: {
-  title: string
-  description: string
-  rows: MonitorStatusRow[]
-  checking: number | null
-  onCheck: (site: OwnedSite) => void
-}) {
-  if (rows.length === 0) return null
-
-  return (
-    <section className="space-y-2">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <p className="text-sm font-semibold text-foreground">{title}</p>
-          <p className="text-xs text-muted-foreground">{description}</p>
-        </div>
-        <Badge variant="outline" className="shrink-0 border-border bg-muted/30 text-xs text-muted-foreground">
-          {rows.length} 个
-        </Badge>
-      </div>
-      <div className="grid grid-cols-1 gap-2 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-        {rows.map((row) => (
-          <ChannelHealthCard
-            key={row.id}
-            row={row}
-            checking={checking}
-            onCheck={onCheck}
-          />
-        ))}
-      </div>
-    </section>
-  )
-}
-
-export function ChannelHealthCard({
-  row,
-  checking,
-  onCheck,
-}: {
-  row: MonitorStatusRow
-  checking: number | null
-  onCheck: (site: OwnedSite) => void
-}) {
-  const hasSample = hasMonitorStatusSample(row)
-  const displayTone: StatusTone = hasSample ? row.tone : "idle"
-  const bars = hasSample ? healthBarsForRow(row) : Array<StatusTone>(60).fill("idle")
-  const statusLabel = hasSample ? row.statusLabel : "无调用"
-  const groupLabel = row.groups.length > 1 ? `+ ${row.groups.length} 分组` : row.groups[0] || row.sourceLabel
-  return (
-    <div
-      data-ohlao-channel-card="true"
-      className={cn("rounded-lg border bg-background p-2 shadow-sm transition-colors hover:bg-muted/20", healthCardClass(displayTone))}
-    >
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 items-start gap-1.5">
-          <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-md", healthIconClass(displayTone))}>
-            <Server className="size-3" />
-          </span>
-          <div className="min-w-0">
-            <div className="flex min-w-0 items-center gap-1.5">
-              <p className="truncate text-sm font-semibold text-foreground">{row.name}</p>
-              <Badge variant="outline" className={cn("shrink-0 px-1.5 py-0 text-[10px]", toneBadgeClass(displayTone))}>
-                {statusLabel}
-              </Badge>
-            </div>
-            <p className="mt-0.5 truncate text-[11px] leading-4 text-muted-foreground">{row.subline}</p>
-            <div className="mt-1 flex flex-wrap gap-1">
-              <Badge variant="outline" className="border-success/20 bg-success/10 px-1.5 py-0 text-[11px] text-success">
-                {row.sourceLabel}
-              </Badge>
-              <Badge variant="outline" className="max-w-40 truncate border-border bg-muted/30 px-1.5 py-0 text-[11px] text-muted-foreground">
-                {groupLabel}
-              </Badge>
-            </div>
-          </div>
-        </div>
-
-        {row.account ? (
-          <div
-            className="flex shrink-0 origin-top-right scale-90 items-center gap-1 rounded-full border border-border bg-background/70 px-1.5 py-0.5"
-            title={row.account.schedulable ? "参与调度" : "已暂停调度"}
-          >
-            <AccountMonitorState account={row.account} />
-          </div>
-        ) : row.site ? (
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-7 shrink-0 gap-1 px-2 text-xs"
-            disabled={checking === row.site.id}
-            onClick={() => onCheck(row.site!)}
-          >
-            <RefreshCw className={cn("size-3.5", checking === row.site.id ? "animate-spin" : "")} />
-            检测
-          </Button>
-        ) : null}
-      </div>
-
-      <div className="mt-1.5 grid grid-cols-2 gap-1.5">
-        <div className="flex items-center justify-between gap-2 rounded-md border border-border bg-muted/15 px-2 py-1">
-          <p className="text-[11px] font-medium text-muted-foreground">TTFT / 延迟</p>
-          <p className="shrink-0 text-sm font-bold tabular-nums text-foreground">{formatMs(row.ttftMs ?? row.latencyMs)}</p>
-        </div>
-        <div className="flex items-center justify-between gap-2 rounded-md border border-border bg-muted/15 px-2 py-1">
-          <p className="text-[11px] font-medium text-muted-foreground">错误率</p>
-          <p className={cn("shrink-0 text-sm font-bold tabular-nums", (row.errorRate ?? 0) > 5 ? "text-danger" : "text-foreground")}>
-            {!hasSample || row.errorRate == null ? "-" : formatPercent(row.errorRate)}
-          </p>
-        </div>
-      </div>
-
-      <div className="mt-1.5 border-t border-border pt-1">
-        <div className="flex items-end justify-between gap-3">
-          <div>
-            <p className="text-[11px] text-muted-foreground">可用性 · 近 1 小时</p>
-            <p className="mt-0.5 text-[10px] text-muted-foreground">
-              请求 {row.requests ?? "-"} · 错误 {row.errors ?? "-"}
-            </p>
-          </div>
-          <p className={cn("text-lg font-bold tracking-tight tabular-nums", toneTextClass(displayTone))}>
-            {!hasSample || row.availability == null ? "-" : formatPercent(row.availability)}
-          </p>
-        </div>
-      </div>
-
-      <div className="mt-1">
-        <HealthBars bars={bars} />
-        <div className="mt-0.5 flex justify-between text-[10px] uppercase tracking-wide text-muted-foreground">
-          <span>Past</span>
-          <span>{relativeTime(row.refreshedAt)} 刷新</span>
-          <span>Now</span>
-        </div>
-      </div>
-
-      {row.errorText && hasSample ? (
-        <details className="mt-1 rounded-md border border-border bg-background/80 px-2 py-0.5 text-[11px] leading-4 text-muted-foreground">
-          <summary className={cn("cursor-pointer select-none font-medium hover:underline", toneTextClass(row.tone))}>
-            <AlertTriangle className="mr-1 inline size-3.5" />
-            {row.tone === "danger" ? "查看错误/原因" : "查看最近原因"}
-          </summary>
-          <p className="mt-1 break-words" title={row.errorText}>
-            {row.errorText}
-          </p>
-        </details>
-      ) : row.note && hasSample ? (
-        <p className="mt-1 truncate rounded-md bg-muted/30 px-2 py-0.5 text-[11px] leading-4 text-muted-foreground" title={row.note}>{row.note}</p>
-      ) : !hasSample ? (
-        <p className="mt-1 truncate rounded-md bg-muted/30 px-2 py-0.5 text-[11px] leading-4 text-muted-foreground">
-          近 1 小时没有调用，等待真实请求样本。
-        </p>
-      ) : null}
-    </div>
-  )
-}
-
-export function HealthBars({ bars }: { bars: StatusTone[] }) {
-  return (
-    <div className="grid h-3 grid-cols-[repeat(60,minmax(2px,1fr))] items-end gap-px">
-      {bars.map((tone, idx) => (
-        <span
-          key={`${tone}-${idx}`}
-          data-ohlao-health-bar="true"
-          className={cn(
-            "block rounded-full transition-transform hover:scale-y-110",
-            tone === "success" && "h-2.5 bg-success",
-            tone === "warning" && "h-2 bg-warning",
-            tone === "danger" && "h-1.5 bg-danger",
-            tone === "idle" && "h-1.5 bg-muted-foreground/25",
-          )}
-          title={tone === "success" ? "正常" : tone === "warning" ? "关注" : tone === "danger" ? "异常" : "无调用"}
-        />
-      ))}
-    </div>
   )
 }
 

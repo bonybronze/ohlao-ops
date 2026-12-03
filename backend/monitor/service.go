@@ -488,11 +488,6 @@ func (s *Service) checkBalanceBurnRate(ctx context.Context, c *storage.Channel, 
 	})
 }
 
-func monitorCostDate(t time.Time) string {
-	start, _ := monitorCostDayRange(t)
-	return start.Format("2006-01-02")
-}
-
 func monitorCostDayRange(t time.Time) (time.Time, time.Time) {
 	loc, err := time.LoadLocation("Asia/Shanghai")
 	if err != nil {

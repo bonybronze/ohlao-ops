@@ -121,7 +121,7 @@ export default function AccountPoolsPage() {
     <div className="space-y-3">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-sm font-semibold text-foreground">生态号池总览</h2>
+          <h2 className="text-sm font-semibold text-foreground">账号池与节点总览</h2>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" className="gap-1.5" onClick={syncAll}>
@@ -154,7 +154,7 @@ export default function AccountPoolsPage() {
             <p className="mt-1 font-mono text-xl font-semibold text-foreground tabular-nums">
               {accountPoolSites.length} <span className="text-xs font-normal text-muted-foreground">个项目</span>
             </p>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">覆盖 {kindBuckets.length} 种 GitHub 开源生态</p>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">已接入 {kindBuckets.length} 类号池协议</p>
           </CardContent>
         </Card>
         <Card className="ops-surface border shadow-none">
@@ -169,7 +169,7 @@ export default function AccountPoolsPage() {
         </Card>
         <Card className="ops-surface border shadow-none">
           <CardContent className="p-3.5">
-            <p className="text-[11px] text-muted-foreground">整体生态筛选（按项目类型）</p>
+            <p className="text-[11px] text-muted-foreground">按号池协议筛选</p>
             <div className="mt-1.5 flex flex-wrap gap-1">
               <Badge
                 variant={kindFilter === "all" ? "default" : "outline"}

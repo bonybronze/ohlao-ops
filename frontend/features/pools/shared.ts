@@ -69,13 +69,6 @@ export function accountAvailabilityPercent(account: OHLaoSchedulerAccount) {
   return 100
 }
 
-export function buildMonitorStatusRows(accounts: OHLaoSchedulerAccount[], sites: OwnedSite[]) {
-  return [
-    ...accounts.map(sub2apiStatusRow),
-    ...sites.map(ownedSiteStatusRow),
-  ].sort(compareStatusRows)
-}
-
 export function sub2apiStatusRow(account: OHLaoSchedulerAccount): MonitorStatusRow {
   const coolingText = accountCooldownText(account)
   const recentErrorText = accountRecentErrorText(account)
@@ -401,37 +394,6 @@ export function healthCardClass(tone: StatusTone) {
   if (tone === "warning") return "border-warning/25 bg-warning/[0.03]"
   if (tone === "idle") return "border-border bg-muted/[0.18] text-muted-foreground"
   return "border-border"
-}
-
-export function healthIconClass(tone: StatusTone) {
-  if (tone === "danger") return "bg-danger/10 text-danger"
-  if (tone === "warning") return "bg-warning/10 text-warning"
-  if (tone === "idle") return "bg-muted text-muted-foreground"
-  return "bg-success/10 text-success"
-}
-
-export function healthBarsForRow(row: MonitorStatusRow): StatusTone[] {
-  const bars: StatusTone[] = Array(60).fill("success")
-  const errorRate = row.errorRate ?? 0
-  const badCount = row.requests && row.requests > 0
-    ? Math.min(24, Math.round((errorRate / 100) * 60))
-    : row.tone === "danger" ? 10 : 0
-  const warningCount = row.tone === "warning"
-    ? Math.max(3, Math.min(14, Math.round((100 - (row.availability ?? 100)) / 100 * 60)))
-    : 0
-
-  placeBarTones(bars, "warning", warningCount)
-  placeBarTones(bars, "danger", badCount)
-  if (row.tone === "danger" && badCount === 0) placeBarTones(bars, "danger", 8)
-  return bars
-}
-
-export function placeBarTones(bars: StatusTone[], tone: StatusTone, count: number) {
-  if (count <= 0) return
-  for (let i = 0; i < count; i += 1) {
-    const index = Math.min(59, Math.floor(((i + 1) * bars.length) / (count + 1)))
-    bars[index] = tone
-  }
 }
 
 export function clampPercent(value: number) {

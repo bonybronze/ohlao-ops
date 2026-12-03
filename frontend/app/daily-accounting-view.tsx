@@ -28,7 +28,6 @@ import { useConfirm } from "@/components/ui/confirm-dialog"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { DateRangePickerPopover, MonthPickerPopover, SingleDatePickerPopover } from "@/components/ui/date-picker"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { LedgerSectionTabs } from "@/components/ledger/ledger-section-tabs"
 import { ExternalCostsDrawer } from "@/features/ledger/external-costs-drawer"
 import {
   FinanceBreakdownDonutCard,
@@ -563,7 +562,7 @@ export default function DailyAccountingView() {
 
   return (
     <div className="space-y-4">
-      <LedgerSectionTabs value="business">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <div
             role="group"
@@ -620,7 +619,7 @@ export default function DailyAccountingView() {
             <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />{loading ? "读取中" : "刷新账本"}
           </Button>
         </div>
-      </LedgerSectionTabs>
+      </div>
 
       <div className="grid grid-cols-2 gap-2 @min-[800px]:grid-cols-3 @min-[1320px]:grid-cols-6">
         <AccountingMetric label="已结账" value={`${summary?.confirmed_days ?? 0} 天`} hint={snapshot?.range_label ?? "当前范围"} icon={CheckCircle2} />

@@ -17,8 +17,6 @@ import { getRouterBasename } from '@/lib/base-path'
 import '@/app/globals.css'
 
 const DashboardPage = lazy(() => import('@/app/page'))
-const CaptchaPage = lazy(() => import('@/app/captcha-page'))
-const NotificationsPage = lazy(() => import('@/app/notifications-page'))
 const RatesPage = lazy(() => import('@/app/rates-page'))
 const RealModelPricingPage = lazy(() => import('@/app/real-model-pricing-page'))
 const AutoPricingPage = lazy(() => import('@/app/auto-pricing-page'))
@@ -98,8 +96,8 @@ createRoot(document.getElementById('root')!).render(
                           <Route path="ledger/recharges" element={lazyPage(RechargeLedgerPage)} />
                           <Route path="ledger/recharges/events" element={lazyPage(RechargeEventsPage)} />
                           <Route path="ledger/reconcile" element={<Navigate to="/ledger" replace />} />
-                          <Route path="captcha" element={lazyPage(CaptchaPage)} />
-                          <Route path="notifications" element={lazyPage(NotificationsPage)} />
+                          <Route path="captcha" element={<Navigate to="/settings?tab=captcha" replace />} />
+                          <Route path="notifications" element={<Navigate to="/settings?tab=notifications&scope=routes" replace />} />
                           <Route path="settings" element={lazyPage(SettingsPage)} />
                         </Route>
                       </Routes>

@@ -97,16 +97,6 @@ import {
 import { Metric, PanelRefreshControl, usePanelAutoRefresh } from "@/features/operations/ui-controls"
 
 
-export function groupRateMonitorEntriesByChannel(entries: OHLaoRateMonitorEntry[]) {
-  const grouped = new Map<number, OHLaoRateMonitorEntry[]>()
-  for (const entry of entries) {
-    const list = grouped.get(entry.channel_id) ?? []
-    list.push(entry)
-    grouped.set(entry.channel_id, list)
-  }
-  return grouped
-}
-
 export function buildGroupRateMonitor(entries: OHLaoRateMonitorEntry[]): GroupRateMonitorCard[] {
   const grouped = new Map<string, GroupRateMonitorEntry[]>()
 
@@ -188,28 +178,6 @@ export function rateMonitorEntryKey(entry: OHLaoRateMonitorEntry) {
     entry.local_ratio,
     entry.upstream_key_id ?? entry.key_tail ?? "",
   ].join(":")
-}
-
-export function InlineRateBadge({ entries }: { entries: OHLaoRateMonitorEntry[] }) {
-  if (entries.length === 0) return <span className="text-xs text-muted-foreground">未匹配 key</span>
-  const activeEntries = entries.filter(isRateMonitorEntryActive)
-  const inverted = entries.filter(isActiveRateMonitorInversion).length
-  const inactiveInverted = entries.filter((item) => isRateMonitorEntryInverted(item) && !isRateMonitorEntryActive(item) && !item.rate_guard_exempt).length
-  const exemptInverted = entries.filter((item) => isRateMonitorEntryInverted(item) && item.rate_guard_exempt === true).length
-  const unmatched = activeEntries.filter((item) => !item.matched || item.margin == null).length
-  const minMargin = activeEntries
-    .map((item) => item.margin)
-    .filter((item): item is number => item != null)
-    .sort((a, b) => a - b)[0]
-  const localGroups = new Set(entries.map((entry) => entry.local_group)).size
-  return (
-    <span className={cn("inline-flex max-w-64 items-center gap-1 truncate rounded-md border px-2 py-1 text-xs", inverted > 0 ? "border-danger/30 bg-danger/5 text-danger" : "border-border bg-muted/30")}>
-      <span className="truncate">{localGroups} 个我方分组</span>
-      <span className="font-mono text-muted-foreground">
-        {inverted > 0 ? `${inverted} 启用倒挂` : unmatched > 0 ? `${unmatched} 未匹配` : exemptInverted > 0 ? `${exemptInverted} 已豁免` : inactiveInverted > 0 ? `${inactiveInverted} 暂停倒挂` : formatMargin(minMargin)}
-      </span>
-    </span>
-  )
 }
 
 export function groupRateCardKey(group: GroupRateMonitorCard) {

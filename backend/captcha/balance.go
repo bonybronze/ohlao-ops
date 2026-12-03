@@ -76,10 +76,6 @@ func FetchBalanceWithProxy(ctx context.Context, cfg *storage.CaptchaConfig, apiK
 	return &BalanceResult{Balance: *r.Balance, Unit: unit}, nil
 }
 
-func RefreshBalance(ctx context.Context, repo *storage.Captchas, cipher *crypto.Cipher, cfg *storage.CaptchaConfig) (*storage.CaptchaConfig, error) {
-	return RefreshBalanceWithProxy(ctx, repo, cipher, cfg, config.ProxyConfig{})
-}
-
 func RefreshBalanceWithProxy(ctx context.Context, repo *storage.Captchas, cipher *crypto.Cipher, cfg *storage.CaptchaConfig, proxyCfg config.ProxyConfig) (*storage.CaptchaConfig, error) {
 	apiKey, err := cipher.Decrypt(cfg.APIKeyCipher)
 	if err != nil {
@@ -114,10 +110,6 @@ func RefreshBalanceWithProxy(ctx context.Context, repo *storage.Captchas, cipher
 	cfg.BalanceAt = &now
 	cfg.BalanceError = ""
 	return cfg, nil
-}
-
-func RefreshAllBalances(ctx context.Context, repo *storage.Captchas, cipher *crypto.Cipher, log *slog.Logger) ([]BalanceRefreshResult, error) {
-	return RefreshAllBalancesWithProxy(ctx, repo, cipher, log, config.ProxyConfig{})
 }
 
 func RefreshAllBalancesWithProxy(ctx context.Context, repo *storage.Captchas, cipher *crypto.Cipher, log *slog.Logger, proxyCfg config.ProxyConfig) ([]BalanceRefreshResult, error) {

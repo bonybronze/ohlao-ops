@@ -132,7 +132,6 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
   const [manualRefreshing, setManualRefreshing] = useState(false)
   const refreshFeedbackTimer = useRef<number | null>(null)
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({
-    heartbeats: true,
     hotAccounts: true,
   })
   const refreshInterval = REFRESH_INTERVALS.find((item) => item.key === refreshIntervalKey) ?? REFRESH_INTERVALS[2]
@@ -289,7 +288,7 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
             <ErrorFingerprintCard items={data?.error_fingerprints ?? []} windowLabel={windowLabel} />
           )}
 
-          <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+          <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-2">
             <OpsPanel
               ops={ops}
               windowLabel={windowLabel}
@@ -302,8 +301,6 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
               ops={ops}
               windowLabel={windowLabel}
               heartbeats={data?.heartbeats ?? []}
-              heartbeatsCollapsed={collapsed.heartbeats !== false}
-              onHeartbeatsCollapsedChange={(next) => setPanelCollapsed("heartbeats", next)}
               collapsed={Boolean(collapsed.resource)}
               onCollapsedChange={(next) => setPanelCollapsed("resource", next)}
             />
@@ -581,13 +578,13 @@ function OpsPanel({
   const ttftP90 = Math.max(ttftP50, ops?.ttft_p90_ms ?? 0)
 
   return (
-    <Card className="ops-surface h-full border shadow-none">
+    <Card className={cn("ops-surface flex flex-col border shadow-none", collapsed ? "self-start" : "h-full")}>
       <CardHeader className="flex flex-row items-center justify-between gap-3 pb-2">
         <PanelTitle icon={Gauge} title="Sub2API 运维监控数据" badge={`近 ${windowLabel}`} />
         <CollapseButton collapsed={collapsed} onClick={() => onCollapsedChange(!collapsed)} />
       </CardHeader>
       {!collapsed ? (
-        <CardContent className="space-y-3">
+        <CardContent className="flex flex-1 flex-col gap-3">
           <OpsHealthDonutChart
             centerValue={totalRequests > 0 ? `${successRatePct.toFixed(1)}%` : "—"}
             centerLabel="成功率"
@@ -764,8 +761,6 @@ function RuntimeCompactPanel({
   ops,
   windowLabel,
   heartbeats,
-  heartbeatsCollapsed,
-  onHeartbeatsCollapsedChange,
   collapsed,
   onCollapsedChange,
 }: {
@@ -774,8 +769,6 @@ function RuntimeCompactPanel({
   ops?: OHLaoOpsStats
   windowLabel: string
   heartbeats: OHLaoJobHeartbeat[]
-  heartbeatsCollapsed: boolean
-  onHeartbeatsCollapsedChange: (next: boolean) => void
   collapsed: boolean
   onCollapsedChange: (next: boolean) => void
 }) {
@@ -792,13 +785,13 @@ function RuntimeCompactPanel({
   const cacheRead = Math.max(0, traffic?.cache_read_tokens ?? 0)
 
   return (
-    <Card className="ops-surface h-full border shadow-none">
+    <Card className={cn("ops-surface flex flex-col border shadow-none", collapsed ? "self-start" : "h-full")}>
       <CardHeader className="flex flex-row items-center justify-between gap-3 pb-2">
         <PanelTitle icon={Server} title="运行资源" badge={`近 ${windowLabel}`} />
         <CollapseButton collapsed={collapsed} onClick={() => onCollapsedChange(!collapsed)} />
       </CardHeader>
       {!collapsed ? (
-        <CardContent className="space-y-3">
+        <CardContent className="flex flex-1 flex-col gap-3">
           <div className="grid grid-cols-2 gap-2">
             <ResourceRingGaugeCard
               icon={Cpu}
@@ -839,68 +832,114 @@ function RuntimeCompactPanel({
             cacheCreate={cacheCreate}
           />
 
-          <HeartbeatList
-            items={heartbeats}
-            collapsed={heartbeatsCollapsed}
-            onCollapsedChange={onHeartbeatsCollapsedChange}
-          />
+          <HeartbeatMatrixPanel items={heartbeats} server={server} />
         </CardContent>
       ) : null}
     </Card>
   )
 }
 
-function HeartbeatList({
+export function HeartbeatMatrixPanel({
   items,
-  collapsed,
-  onCollapsedChange,
+  server,
 }: {
   items: OHLaoJobHeartbeat[]
-  collapsed: boolean
-  onCollapsedChange: (next: boolean) => void
+  server?: OHLaoServerStatus
 }) {
+  const failedCount = items.filter((item) =>
+    Boolean(item.last_error_at && (!item.last_success_at || new Date(item.last_error_at) > new Date(item.last_success_at))),
+  ).length
+  const okCount = Math.max(0, items.length - failedCount)
+  const dbActive = Math.max(0, server?.db_conn_active ?? 0)
+  const dbTotal = dbActive + Math.max(0, server?.db_conn_idle ?? 0)
+  const dbHealthy = server ? server.db_ok !== false : true
+
   return (
-    <Collapsible open={!collapsed} onOpenChange={(open) => onCollapsedChange(!open)}>
-      <div className="space-y-2">
-        <CollapsibleTrigger asChild>
-          <button className="flex w-full items-center justify-between gap-3 rounded-lg px-1 py-1 text-left text-sm font-medium hover:bg-muted/35">
-            <span className="flex min-w-0 items-center gap-2">
-              <Bot className="size-4 text-brand" />
-              任务心跳
-              <Badge variant="outline" className="border-border text-muted-foreground">
-                {items.length}
-              </Badge>
-            </span>
-            <ChevronDown className={cn("size-4 text-muted-foreground transition-transform", collapsed && "-rotate-90")} />
-          </button>
-        </CollapsibleTrigger>
-        <CollapsibleContent>
-          <div className="max-h-48 space-y-2 overflow-y-auto pr-1">
-            {items.map((item) => {
-              const failed = Boolean(item.last_error_at && (!item.last_success_at || new Date(item.last_error_at) > new Date(item.last_success_at)))
-              return (
-                <div key={item.job_name} className="rounded-lg border border-border bg-background/60 px-3 py-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="truncate text-sm font-medium">{jobName(item.job_name)}</span>
-                    <Badge variant="outline" className={failed ? "border-danger/30 text-danger" : "border-success/30 text-success"}>
-                      {failed ? "异常" : "正常"}
-                    </Badge>
-                  </div>
-                  <p className="mt-1 truncate text-xs text-muted-foreground" title={item.last_error || item.last_result}>
-                    {failed ? item.last_error || "最近失败" : item.last_result || `耗时 ${ms(item.last_duration_ms)}`}
-                  </p>
-                </div>
-              )
-            })}
-            {items.length === 0 ? (
-              <div className="rounded-lg border border-border px-3 py-5 text-center text-sm text-muted-foreground">
-                暂无任务心跳
-              </div>
-            ) : null}
-          </div>
-        </CollapsibleContent>
+    <div className="flex flex-1 flex-col justify-between rounded-lg border border-border/75 bg-muted/15 p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+          <Bot className="size-3.5 text-brand" />
+          <span>守护任务心跳</span>
+          {items.length > 0 ? (
+            <Badge
+              variant="outline"
+              className={cn(
+                "px-1.5 py-0 text-[10px]",
+                failedCount > 0 ? "border-danger/30 text-danger" : "border-success/30 text-success",
+              )}
+            >
+              {okCount}/{items.length} 正常
+            </Badge>
+          ) : null}
+        </span>
+        {server ? (
+          <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+            DB 连接 {compact(dbActive)}/{compact(dbTotal)}
+          </span>
+        ) : null}
       </div>
-    </Collapsible>
+
+      {items.length === 0 && !server ? (
+        <div className="mt-2.5 flex flex-1 items-center justify-center rounded-md border border-dashed border-border/70 py-6 text-xs text-muted-foreground">
+          暂无任务心跳
+        </div>
+      ) : (
+        <div className="mt-2.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+          {items.map((item) => {
+            const failed = Boolean(
+              item.last_error_at && (!item.last_success_at || new Date(item.last_error_at) > new Date(item.last_success_at)),
+            )
+            const timeLabel = relativeTime(failed ? item.last_error_at : item.last_success_at)
+            const statusText = failed ? item.last_error || "最近失败" : `${ms(item.last_duration_ms)} · ${timeLabel}`
+            return (
+              <div
+                key={item.job_name}
+                title={item.last_error || item.last_result || jobName(item.job_name)}
+                className={cn(
+                  "flex min-w-0 items-center justify-between gap-2 rounded-md border px-2.5 py-1.5",
+                  failed ? "border-danger/35 bg-danger/5" : "border-border/70 bg-background/65",
+                )}
+              >
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <span className={cn("size-1.5 shrink-0 rounded-full", failed ? "bg-danger" : "bg-success")} />
+                  <span className="truncate text-xs font-medium text-foreground">{jobName(item.job_name)}</span>
+                </span>
+                <span
+                  className={cn(
+                    "max-w-[54%] shrink-0 truncate font-mono text-[11px] tabular-nums",
+                    failed ? "text-danger" : "text-muted-foreground",
+                  )}
+                >
+                  {statusText}
+                </span>
+              </div>
+            )
+          })}
+
+          {server ? (
+            <div
+              className={cn(
+                "flex min-w-0 items-center justify-between gap-2 rounded-md border px-2.5 py-1.5",
+                dbHealthy ? "border-border/70 bg-background/65" : "border-danger/35 bg-danger/5",
+              )}
+            >
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span className={cn("size-1.5 shrink-0 rounded-full", dbHealthy ? "bg-success" : "bg-danger")} />
+                <span className="truncate text-xs font-medium text-foreground">并发队列 / PG</span>
+              </span>
+              <span
+                className={cn(
+                  "shrink-0 font-mono text-[11px] tabular-nums",
+                  dbHealthy ? "text-muted-foreground" : "text-danger",
+                )}
+              >
+                {dbHealthy ? `队列 ${compact(server.concurrency_queue_depth)} · 活跃 ${compact(dbActive)}` : "PG 异常"}
+              </span>
+            </div>
+          ) : null}
+        </div>
+      )}
+    </div>
   )
 }
 

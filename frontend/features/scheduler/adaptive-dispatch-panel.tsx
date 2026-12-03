@@ -876,11 +876,6 @@ export function adaptivePresetLabel(preset?: AdaptiveDispatchPreset) {
   return "平衡预设"
 }
 
-export function adaptivePriorityProfileLabel(profile?: "performance" | "balanced" | "profit") {
-  if (profile === "profit") return "高毛利"
-  return profile === "performance" ? "高性能" : "平衡"
-}
-
 export function adaptiveModeTone(mode?: AdaptiveDispatchMode) {
   if (mode === "full") return "border-danger/30 text-danger"
   if (mode === "priority") return "border-warning/30 text-warning"

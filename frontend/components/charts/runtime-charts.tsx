@@ -161,7 +161,7 @@ export function RuntimeTrafficTrendChart({
                 width={52}
                 tickFormatter={(val: number) => (val >= 1000 ? `${(val / 1000).toFixed(1)}s` : `${Math.round(val)}ms`)}
               />
-              <Tooltip content={<TrendTooltip />} />
+              <Tooltip content={<TrendTooltip />} cursor={{ stroke: "var(--border)", strokeWidth: 1, strokeDasharray: "3 3" }} />
               <Bar
                 yAxisId="left"
                 dataKey="requests"
@@ -287,11 +287,13 @@ export function OpsLatencyBarChart({
   durationP90,
   ttftP50,
   ttftP90,
+  className,
 }: {
   durationP50: number
   durationP90: number
   ttftP50: number
   ttftP90: number
+  className?: string
 }) {
   const data = [
     { metric: "端到端耗时", p50: durationP50, p90: durationP90 },
@@ -300,7 +302,7 @@ export function OpsLatencyBarChart({
   const hasAny = durationP50 > 0 || durationP90 > 0 || ttftP50 > 0 || ttftP90 > 0
 
   return (
-    <div className="rounded-lg border border-border/75 bg-muted/15 p-3">
+    <div className={cn("flex flex-1 flex-col justify-between rounded-lg border border-border/75 bg-muted/15 p-3", className)}>
       <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
         <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
           <Clock3 className="size-3.5 text-brand" />
@@ -332,6 +334,7 @@ export function OpsLatencyBarChart({
               tickFormatter={(v: number) => (v >= 1000 ? `${(v / 1000).toFixed(1)}s` : `${Math.round(v)}ms`)}
             />
             <Tooltip
+              cursor={{ fill: "var(--muted)", opacity: 0.28, radius: 6 }}
               formatter={(value: number | string, name: string) => [`${Math.round(Number(value))}ms`, name]}
               contentStyle={{
                 borderRadius: "8px",

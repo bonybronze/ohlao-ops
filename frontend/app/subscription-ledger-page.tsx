@@ -1,6 +1,5 @@
 import { useState } from "react"
 import { PackageCheck, RefreshCw } from "lucide-react"
-import { LedgerSectionTabs } from "@/components/ledger/ledger-section-tabs"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -50,7 +49,7 @@ export default function SubscriptionLedgerPage() {
 
   return (
     <div className="space-y-4">
-      <LedgerSectionTabs value="subscriptions">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <div
             role="group"
@@ -92,7 +91,7 @@ export default function SubscriptionLedgerPage() {
         <Button variant="outline" size="sm" className="h-9 min-w-24 gap-1.5 rounded-xl" onClick={() => void ledger.forceRefetch()} disabled={ledger.fetching} aria-busy={ledger.fetching}>
           <RefreshCw className={ledger.fetching ? "size-3.5 animate-spin motion-reduce:animate-none" : "size-3.5"} />{ledger.fetching ? "读取中" : "刷新"}
         </Button>
-      </LedgerSectionTabs>
+      </div>
 
       <div className="rounded-[var(--ui-radius)] border border-brand/20 bg-brand/5 px-3 py-1.5 text-xs text-brand">
         套餐独立核算：在线订单按付款日计收，人工/兑换订阅仅统计消耗用量。

@@ -1419,18 +1419,6 @@ func loadEconomicSignals(ctx context.Context, opsDB *gorm.DB, accounts []account
 	return signals, nil
 }
 
-func loadChannelBalanceCostRates(ctx context.Context, opsDB *gorm.DB, at time.Time) (map[int64]float64, error) {
-	signals, err := loadEconomicSignals(ctx, opsDB, nil, at)
-	if err != nil {
-		return nil, err
-	}
-	rates := make(map[int64]float64, len(signals.LedgerRates))
-	for id, sig := range signals.LedgerRates {
-		rates[id] = sig.CostRate
-	}
-	return rates, nil
-}
-
 func loadUsageMetrics(ctx context.Context, conn *sql.Conn, ids []int64, shortWindowSec int) (map[int64]usageMetric, error) {
 	rows, err := conn.QueryContext(ctx, `
 		select account_id,

@@ -70,7 +70,7 @@ const siteKindOptions: Record<SiteKind, {
   exampleConnector: string
 }> = {
   sub2api: {
-    label: "Sub2API（开源主力网关/号池）",
+    label: "Sub2API 节点",
     description: "Sub2API 主站、分节点或独立号池网关，纳入整体健康探测与余额/调度核算。",
     defaultName: "Sub2API 号池节点",
     placeholder: "https://sub2api.example.com",
@@ -79,7 +79,7 @@ const siteKindOptions: Record<SiteKind, {
     exampleConnector: "https://sub2api.example.com",
   },
   newapi: {
-    label: "NewAPI（热门开源中转与号池）",
+    label: "NewAPI",
     description: "NewAPI 主站、副站或号池集群，支持监测在线健康、渠道余额、公告和倍率。",
     defaultName: "NewAPI 号池",
     placeholder: "https://api.example.com/newapi",
@@ -89,7 +89,7 @@ const siteKindOptions: Record<SiteKind, {
   },
   oneapi: {
     label: "One-API / One-Hub / Done-Hub",
-    description: "GitHub 高星 One-API 系列接口分发与号池系统，支持 /api/status 在线监测与整体账单归属。",
+    description: "One-API 系列接口分发与号池系统，支持 /api/status 在线监测与整体账单归属。",
     defaultName: "One-API 号池",
     placeholder: "https://oneapi.example.com",
     healthPath: "/api/status",
@@ -97,8 +97,8 @@ const siteKindOptions: Record<SiteKind, {
     exampleConnector: "https://oneapi.example.com",
   },
   veloera: {
-    label: "Veloera（开源高性能衍生网关）",
-    description: "基于 One/NewAPI 架构的高性能分流号池，支持在线探测与 Sub2API 上游映射核算。",
+    label: "Veloera",
+    description: "基于 One/NewAPI 架构的分流号池，支持在线探测与 Sub2API 上游映射核算。",
     defaultName: "Veloera 号池",
     placeholder: "https://veloera.example.com",
     healthPath: "/api/status",
@@ -106,8 +106,8 @@ const siteKindOptions: Record<SiteKind, {
     exampleConnector: "https://veloera.example.com",
   },
   codex2api: {
-    label: "Codex2API（Codex OAuth 长流式号池）",
-    description: "GitHub 热门 Codex2API 独立授权号池，支持深度抓取账号池并发、5h/7d 用量与单号成本。",
+    label: "Codex2API（Codex OAuth 号池）",
+    description: "Codex2API 独立授权号池，支持深度抓取账号池并发、5h/7d 用量与单号成本。",
     defaultName: "Codex2API 号池",
     placeholder: "https://api.example.com/codex2api",
     healthPath: "/codex2api-health",
@@ -115,7 +115,7 @@ const siteKindOptions: Record<SiteKind, {
     exampleConnector: "https://api.example.com/codex2api",
   },
   cpa: {
-    label: "CPA / CLIProxyAPI（多协议本地反代池）",
+    label: "CPA / CLIProxyAPI（多协议反代池）",
     description: "CLIProxyAPI / cpa-account-guard-lite 号池，支持深度采集本地文件账号详情与流水对账。",
     defaultName: "CPA 号池",
     placeholder: "https://api.example.com/cpa/health",
@@ -124,8 +124,8 @@ const siteKindOptions: Record<SiteKind, {
     exampleConnector: "https://api.example.com/cpa",
   },
   claude_relay: {
-    label: "Claude-Relay-Service（CRS 开源中继池）",
-    description: "GitHub 高星 Claude Code / OAuth 中继号池服务，自动接入状态探活与整体账号汇总。",
+    label: "Claude-Relay-Service (CRS)",
+    description: "Claude Code / OAuth 中继号池服务，自动接入状态探活与整体账号汇总。",
     defaultName: "CRS 号池",
     placeholder: "https://crs.example.com",
     healthPath: "/health",
@@ -133,7 +133,7 @@ const siteKindOptions: Record<SiteKind, {
     exampleConnector: "https://crs.example.com",
   },
   litellm: {
-    label: "LiteLLM Proxy（开源统一模型代理池）",
+    label: "LiteLLM Proxy",
     description: "LiteLLM 网关代理节点，支持 /health/readiness 在线监测并计入全局号池分布视图。",
     defaultName: "LiteLLM 号池",
     placeholder: "https://litellm.example.com",
@@ -142,7 +142,7 @@ const siteKindOptions: Record<SiteKind, {
     exampleConnector: "https://litellm.example.com",
   },
   gptload: {
-    label: "GPT-Load（开源 Key 负载均衡池）",
+    label: "GPT-Load",
     description: "GPT-Load 多密钥轮询与高可用号池，支持在线健康探测与整体延迟统计。",
     defaultName: "GPT-Load 号池",
     placeholder: "https://gptload.example.com",
@@ -151,9 +151,9 @@ const siteKindOptions: Record<SiteKind, {
     exampleConnector: "https://gptload.example.com",
   },
   openai_pool: {
-    label: "OpenAI 兼容通用号池（Chat2API / VoAPI 等）",
-    description: "适配 Chat2API、VoAPI、Antigravity-Manager 等任意暴露标准健康端点或 JSON 列表的开源号池。",
-    defaultName: "通用开源号池",
+    label: "OpenAI 兼容通用号池",
+    description: "适配 Chat2API、VoAPI 等暴露标准健康端点或 JSON 列表的 OpenAI 兼容号池。",
+    defaultName: "OpenAI 兼容号池",
     placeholder: "https://pool.example.com",
     healthPath: "/health",
     exampleHealth: "https://pool.example.com/health",

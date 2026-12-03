@@ -551,10 +551,6 @@ export function useOHLaoSecurityOverview(window = "1h", enabled = true) {
   )
 }
 
-export function useOHLaoSecurityPolicy(enabled = true) {
-  return useApi<import("@/lib/api-types").SecurityPolicy>(enabled ? "/ohlao/security/policy" : null)
-}
-
 export function useOHLaoRealModelPricing(
   channelIDs: number[] | null = null,
   previewRates?: { defaultQuotaCNY?: number; localQuotaCNY?: number; officialUSDCNY?: number },

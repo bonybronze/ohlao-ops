@@ -14,7 +14,7 @@
 | 渠道与倍率 | 渠道管理 | `/channels`、`/channels/pricing`、`/rates`、`/rates/auto-pricing` | 左侧统一「渠道管理」分组：渠道列表与同步、按最新倍率每组近 50 次抽样并剥离按次生图/兼容 272K 与 Fast 容差的小卡片核验、分组倍率倒挂守护及缺号自动调价保供 | `frontend/app/channels-page.tsx`、`real-model-pricing-page.tsx`、`rates-page.tsx`、`auto-pricing-page.tsx` |
 | 经营与财务 | 经营分析 | `/analysis`、`/analysis/channels` | 多周期经营闭环（今日实时 `view=business` / 近7天 / 本月 / 上月 / 自定义）、三口径现金流、渠道毛利排行与 Excel 导出 | `frontend/app/analysis-page.tsx`、`analysis-channels-page.tsx` |
 | 经营与财务 | 财务核账 | `/ledger`、`/ledger/subscriptions`、`/ledger/recharges`、`/ledger/recharges/events` | 历史日结确认（含原始差异对比与按需加载明细）、外购成本管理、套餐订阅账与活跃渠道充值对账/变动明细 | `frontend/app/ledger-history-page.tsx`、`subscription-ledger-page.tsx`、`recharge-ledger-page.tsx`、`recharge-events-page.tsx` |
-| 全局配置 | 系统设置 | `/settings`（含 `/captcha`、`/notifications`） | 全局配置（含内部屏蔽账号与代理/备份）、认证/环境锁定状态、多渠道通知与打码余额 | `frontend/app/settings-page.tsx`、`captcha-page.tsx`、`notifications-page.tsx` |
+| 全局配置 | 系统设置 | `/settings`（`/captcha`、`/notifications` 重定向至此） | 全局配置（含内部屏蔽账号与代理/备份）、认证/环境锁定状态、多渠道通知与打码余额 | `frontend/app/settings-page.tsx` |
 
 主工作区与辅助页均在单页常驻悬浮液态玻璃外壳中切换，同时对所有历史兼容路径（如 `/operations` → `/rates`、`/ledger/today` → `/analysis`、`/monitor/runtime` → `/runtime`）保留透明兼容路由。`app-shell.tsx` 持有外壳与独立内容滚动区，`ops-navigation.ts` 统一导航分组与位置标题，`workspace-sidebar.tsx` 持有左侧分组入口、折叠、GitHub 仓外链与版本作者徽章；`monitor-header.tsx` 保留实例切换、刷新、主题切换与添加站点操作。桌面导航可完全隐藏并记住选择，手机使用同一导航的抽屉。切页只替换内容，隐藏导航不触发采集或重新读取数据。前端业务面板与类型按域拆分为 `frontend/features/{operations,ledger,pools,scheduler,settings}/` 与 `frontend/lib/types/`（`api-types.ts` 保留全量 barrel 导出），按路由及重型设置弹窗（`Suspense` + `lazy`）按需加载独立 chunk。
 
@@ -22,7 +22,7 @@
 
 未接入 Sub2API 的新站或纯上游监控模式通过 `/api/system/capabilities` 自动识别能力边界：首页仅展示“开始使用 3 步引导”与上游渠道指标，禁用无效的 Sub2API 查询，动态调度、经营闭环、套餐账与账号池页面平滑展示 `Sub2APIRequiredNotice` 接入指南而不出现红框报错。
 
-页面名称和实例范围只在常驻顶栏显示，正文从本页的子导航、筛选或内容开始，不重复标题和“当前实例”横条。全局设置使用“全局配置”范围标记，不显示无效的实例切换。核账子导航与日期/刷新共用 `ledger-section-tabs.tsx`，按内容容器宽度同行或分行，不挤压标签和日期控件。
+页面名称和实例范围只在常驻顶栏显示，正文从本页的子导航、筛选或内容开始，不重复标题和“当前实例”横条。全局设置使用“全局配置”范围标记，不显示无效的实例切换。核账筛选与刷新区按内容容器宽度自适应换行，不挤压时间选择器和操作按钮。
 
 渠道卡片按实际可用宽度排列，统计区按卡片自身宽度切换两列/三列，不用窗口宽度推断侧栏内空间。金额完整展示并使用等宽数字，余额详情同时支持鼠标和键盘。表格只在自身容器内横向滚动，统一首尾留白、行高和金额字形。
 
