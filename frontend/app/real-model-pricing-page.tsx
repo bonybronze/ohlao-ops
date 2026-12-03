@@ -511,31 +511,47 @@ export function RealModelPricingPage() {
       ) : null}
 
       {/* 4 张核心汇总 KPI */}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
         <Card className="ops-surface border shadow-none">
-          <CardContent className="p-3.5">
+          <CardContent className="space-y-1.5 px-3 py-2.5">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
               <span>异常 / 波动上游</span>
               <AlertTriangle className={cn("size-3.5", (summary?.abnormal_channels ?? 0) > 0 ? "text-danger" : "text-muted-foreground")} />
             </div>
-            <p className="mt-1 font-mono text-xl font-semibold tabular-nums">
+            <p className="font-mono text-lg font-bold leading-tight tabular-nums">
               <span className={(summary?.abnormal_channels ?? 0) > 0 ? "text-danger" : "text-foreground"}>
                 {summary?.abnormal_channels ?? 0}
               </span>
-              <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+              <span className="ml-1.5 font-sans text-xs font-normal text-muted-foreground">
                 异常 · {summary?.fluctuating_channels ?? 0} 波动 · {summary?.healthy_channels ?? 0} 稳定
               </span>
             </p>
+            {(() => {
+              const totalCh = Math.max(
+                1,
+                (summary?.abnormal_channels ?? 0) + (summary?.fluctuating_channels ?? 0) + (summary?.healthy_channels ?? 0),
+              )
+              const abnPct = Math.round(((summary?.abnormal_channels ?? 0) / totalCh) * 100)
+              const flucPct = Math.round(((summary?.fluctuating_channels ?? 0) / totalCh) * 100)
+              const okPct = Math.max(0, 100 - abnPct - flucPct)
+              return (
+                <div className="flex h-1 w-full overflow-hidden rounded-full bg-muted/60" aria-hidden="true">
+                  {okPct > 0 ? <span className="h-full bg-success/75" style={{ width: `${okPct}%` }} /> : null}
+                  {flucPct > 0 ? <span className="h-full bg-warning/80" style={{ width: `${flucPct}%` }} /> : null}
+                  {abnPct > 0 ? <span className="h-full bg-danger/80" style={{ width: `${abnPct}%` }} /> : null}
+                </div>
+              )
+            })()}
           </CardContent>
         </Card>
 
         <Card className="ops-surface border shadow-none">
-          <CardContent className="p-3.5">
+          <CardContent className="space-y-1.5 px-3 py-2.5">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
               <span>样本实扣 vs 理论应扣</span>
               <Coins className="size-3.5 text-muted-foreground" />
             </div>
-            <p className="mt-1 font-mono text-xl font-semibold tabular-nums">
+            <p className="font-mono text-lg font-bold leading-tight tabular-nums">
               {cnyMoney(summary?.total_real_cost_cny, { precise: true })}
               <span className="ml-2 text-xs font-normal text-muted-foreground">
                 / 应扣 {cnyMoney(summary?.total_expected_cost_cny, { precise: true })}
@@ -545,15 +561,15 @@ export function RealModelPricingPage() {
         </Card>
 
         <Card className="ops-surface border shadow-none">
-          <CardContent className="p-3.5">
+          <CardContent className="space-y-1.5 px-3 py-2.5">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
               <span>实测折合官价</span>
               <Sparkles className="size-3.5 text-muted-foreground" />
             </div>
-            <p className="mt-1 font-mono text-xl font-semibold tabular-nums">
+            <p className="font-mono text-lg font-bold leading-tight tabular-nums">
               {officialDiscountLabel(summary?.avg_official_discount_ratio)}
               {summary?.avg_cny_per_official_usd != null ? (
-                <span className="ml-2 text-xs font-normal text-muted-foreground">
+                <span className="ml-2 font-sans text-xs font-normal text-muted-foreground">
                   每$1实付 ¥{decimal(summary.avg_cny_per_official_usd, 2)}
                 </span>
               ) : null}
@@ -562,14 +578,14 @@ export function RealModelPricingPage() {
         </Card>
 
         <Card className="ops-surface border shadow-none">
-          <CardContent className="p-3.5">
+          <CardContent className="space-y-1.5 px-3 py-2.5">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
               <span>最新样本毛利率</span>
               <TrendingUp className="size-3.5 text-muted-foreground" />
             </div>
             <p
               className={cn(
-                "mt-1 font-mono text-xl font-semibold tabular-nums",
+                "font-mono text-lg font-bold leading-tight tabular-nums",
                 (summary?.total_profit_cny ?? 0) > 0
                   ? "text-success"
                   : (summary?.total_profit_cny ?? 0) < 0
@@ -578,10 +594,18 @@ export function RealModelPricingPage() {
               )}
             >
               {summary?.profit_rate != null ? percentText(summary.profit_rate) : cnyMoney(summary?.total_profit_cny, { precise: true })}
-              <span className="ml-2 text-xs font-normal text-muted-foreground">
+              <span className="ml-2 font-sans text-xs font-normal text-muted-foreground">
                 样本净利 {cnyMoney(summary?.total_profit_cny, { precise: true })}
               </span>
             </p>
+            {summary?.profit_rate != null ? (
+              <div className="h-1 w-full overflow-hidden rounded-full bg-muted/60" aria-hidden="true">
+                <div
+                  className={cn("h-full rounded-full", summary.profit_rate < 0 ? "bg-danger/80" : "bg-success/80")}
+                  style={{ width: `${Math.max(4, Math.min(100, Math.abs(summary.profit_rate) * 100))}%` }}
+                />
+              </div>
+            ) : null}
           </CardContent>
         </Card>
       </div>
@@ -599,7 +623,7 @@ export function RealModelPricingPage() {
         </Card>
       ) : (
         <div className="space-y-3">
-        <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 @min-[1440px]:grid-cols-4">
           {visibleChannels.map((ch) => {
             const meta = statusMeta(ch.health_status)
             const mono = channelMonogram(ch.channel_name)

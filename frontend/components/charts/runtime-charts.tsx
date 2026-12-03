@@ -3,7 +3,6 @@
 import { memo, useId, useMemo, type ReactElement } from "react"
 import {
   Bar,
-  BarChart,
   CartesianGrid,
   Cell,
   ComposedChart,
@@ -207,6 +206,19 @@ export interface OpsPieSlice {
   color: string
 }
 
+function formatLatencyValue(value: number) {
+  if (!Number.isFinite(value) || value <= 0) return "0ms"
+  if (value >= 1000) return `${(value / 1000).toFixed(value >= 10000 ? 1 : 2)}s`
+  return `${Math.round(value)}ms`
+}
+
+function compactShortCount(value?: number | null) {
+  if (value == null || !Number.isFinite(value)) return "0"
+  if (Math.abs(value) >= 1_000_000) return `${(value / 1_000_000).toFixed(2)}M`
+  if (Math.abs(value) >= 10_000) return `${(value / 1_000).toFixed(1)}k`
+  return value.toLocaleString("en-US", { maximumFractionDigits: 0 })
+}
+
 export const OpsHealthDonutChart = memo(function OpsHealthDonutChart({
   slices,
   centerValue,
@@ -228,8 +240,8 @@ export const OpsHealthDonutChart = memo(function OpsHealthDonutChart({
 
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-border/75 bg-muted/15 p-3 sm:flex-row sm:items-center">
-      <div className="relative h-36 w-full shrink-0 sm:w-40">
-        <SafeChartBox heightClass="h-36">
+      <div className="relative h-32 w-full shrink-0 sm:w-36">
+        <SafeChartBox heightClass="h-32">
           <PieChart>
             <Pie
               data={chartData}
@@ -237,8 +249,8 @@ export const OpsHealthDonutChart = memo(function OpsHealthDonutChart({
               nameKey="name"
               cx="50%"
               cy="50%"
-              innerRadius={40}
-              outerRadius={58}
+              innerRadius={38}
+              outerRadius={54}
               paddingAngle={nonZero.length > 1 ? 2 : 0}
               stroke="none"
               isAnimationActive={false}
@@ -259,33 +271,45 @@ export const OpsHealthDonutChart = memo(function OpsHealthDonutChart({
           </PieChart>
         </SafeChartBox>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-          <span className="font-mono text-base font-bold text-foreground">{centerValue}</span>
+          <span className="font-mono text-base font-bold text-foreground tabular-nums">{centerValue}</span>
           <span className="text-[10px] text-muted-foreground">{centerLabel}</span>
         </div>
       </div>
 
-      <div className="min-w-0 flex-1 space-y-1.5">
+      <div className="min-w-0 flex-1 space-y-2">
         <div className="flex items-center justify-between text-[11px] font-medium text-muted-foreground">
           <span className="inline-flex items-center gap-1">
             <PieChartIcon className="size-3.5 text-brand" />
             调用构成分布
           </span>
-          <span className="font-mono">总计 {compactCount(total)}</span>
+          <span className="font-mono tabular-nums">总计 {compactCount(total)}</span>
         </div>
-        {slices.map((s) => {
-          const pct = total > 0 ? ((s.value / total) * 100).toFixed(1) : "0.0"
-          return (
-            <div key={s.name} className="flex items-center justify-between gap-2 text-xs">
-              <span className="inline-flex min-w-0 items-center gap-1.5 text-muted-foreground">
-                <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: s.color }} />
-                <span className="truncate">{s.name}</span>
-              </span>
-              <span className="shrink-0 font-mono text-foreground">
-                {compactCount(s.value)} <span className="text-[10px] text-muted-foreground">({pct}%)</span>
-              </span>
-            </div>
-          )
-        })}
+        <div className="space-y-1.5">
+          {slices.map((s) => {
+            const rawPct = total > 0 ? (s.value / total) * 100 : 0
+            const pct = rawPct.toFixed(1)
+            const barWidth = s.value > 0 ? Math.max(3, Math.min(100, rawPct)) : 0
+            return (
+              <div key={s.name} className="grid grid-cols-[5.75rem_minmax(0,1fr)_5.75rem] items-center gap-2 text-xs">
+                <span className="inline-flex min-w-0 items-center gap-1.5 text-muted-foreground">
+                  <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: s.color }} />
+                  <span className="truncate">{s.name}</span>
+                </span>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted/65" aria-hidden="true">
+                  {barWidth > 0 ? (
+                    <div
+                      className="h-full rounded-full"
+                      style={{ width: `${barWidth}%`, backgroundColor: s.color }}
+                    />
+                  ) : null}
+                </div>
+                <span className="text-right font-mono text-foreground tabular-nums">
+                  {compactCount(s.value)} <span className="text-[10px] text-muted-foreground">({pct}%)</span>
+                </span>
+              </div>
+            )
+          })}
+        </div>
       </div>
     </div>
   )
@@ -304,18 +328,31 @@ export const OpsLatencyBarChart = memo(function OpsLatencyBarChart({
   ttftP90: number
   className?: string
 }) {
-  const data = useMemo(
+  const hasAny = durationP50 > 0 || durationP90 > 0 || ttftP50 > 0 || ttftP90 > 0
+  const maxVal = Math.max(durationP90, durationP50, ttftP90, ttftP50, 1)
+  const groups = useMemo(
     () => [
-      { metric: "端到端耗时", p50: durationP50, p90: durationP90 },
-      { metric: "首字 TTFT", p50: ttftP50, p90: ttftP90 },
+      {
+        metric: "端到端耗时",
+        p50: Math.max(0, durationP50),
+        p90: Math.max(0, durationP90),
+      },
+      {
+        metric: "首字 TTFT",
+        p50: Math.max(0, ttftP50),
+        p90: Math.max(0, ttftP90),
+      },
     ],
     [durationP50, durationP90, ttftP50, ttftP90],
   )
-  const hasAny = durationP50 > 0 || durationP90 > 0 || ttftP50 > 0 || ttftP90 > 0
+  const axisTicks = useMemo(
+    () => [0, maxVal * 0.25, maxVal * 0.5, maxVal * 0.75, maxVal],
+    [maxVal],
+  )
 
   return (
     <div className={cn("flex flex-1 flex-col justify-between rounded-lg border border-border/75 bg-muted/15 p-3", className)}>
-      <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
+      <div className="mb-2 flex items-center justify-between gap-2 text-xs">
         <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
           <Clock3 className="size-3.5 text-brand" />
           延迟分位对比 (P50 / P90)
@@ -323,42 +360,69 @@ export const OpsLatencyBarChart = memo(function OpsLatencyBarChart({
         <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
           <span className="inline-flex items-center gap-1">
             <span className="size-2 rounded-sm bg-brand" />
-            P50
+            P50 中位
           </span>
           <span className="inline-flex items-center gap-1">
             <span className="size-2 rounded-sm bg-sky-500" />
-            P90
+            P90 长尾
           </span>
         </div>
       </div>
       {!hasAny ? (
-        <div className="flex h-32 items-center justify-center text-xs text-muted-foreground">暂无延迟样本</div>
+        <div className="flex flex-1 items-center justify-center py-6 text-xs text-muted-foreground">暂无延迟样本</div>
       ) : (
-        <SafeChartBox heightClass="h-36">
-          <BarChart data={data} margin={{ top: 6, right: 8, left: 0, bottom: 0 }} barGap={6}>
-            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" strokeOpacity={0.45} />
-            <XAxis dataKey="metric" tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} axisLine={false} tickLine={false} />
-            <YAxis
-              tick={{ fontSize: 10, fill: "var(--muted-foreground)" }}
-              axisLine={false}
-              tickLine={false}
-              width={46}
-              tickFormatter={(v: number) => (v >= 1000 ? `${(v / 1000).toFixed(1)}s` : `${Math.round(v)}ms`)}
-            />
-            <Tooltip
-              cursor={{ fill: "var(--muted)", opacity: 0.28, radius: 6 }}
-              formatter={(value: number | string, name: string) => [`${Math.round(Number(value))}ms`, name]}
-              contentStyle={{
-                borderRadius: "8px",
-                borderColor: "var(--border)",
-                background: "var(--popover)",
-                fontSize: "12px",
-              }}
-            />
-            <Bar dataKey="p50" name="P50" fill="var(--brand)" radius={[4, 4, 0, 0]} maxBarSize={30} isAnimationActive={false} />
-            <Bar dataKey="p90" name="P90" fill="#0ea5e9" radius={[4, 4, 0, 0]} maxBarSize={30} isAnimationActive={false} />
-          </BarChart>
-        </SafeChartBox>
+        <div className="flex flex-1 flex-col justify-between gap-2.5">
+          <div className="space-y-2.5">
+            {groups.map((item) => {
+              const p50Width = item.p50 > 0 ? Math.max(2, Math.min(100, (item.p50 / maxVal) * 100)) : 0
+              const p90Width = item.p90 > 0 ? Math.max(2, Math.min(100, (item.p90 / maxVal) * 100)) : 0
+              const tailDelta = Math.max(0, item.p90 - item.p50)
+              const ratioText = item.p50 > 0 && item.p90 > 0 ? `×${(item.p90 / item.p50).toFixed(1)}` : "—"
+              return (
+                <div key={item.metric} className="rounded-md border border-border/65 bg-background/65 px-2.5 py-2">
+                  <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="font-medium text-foreground">{item.metric}</span>
+                    <div className="flex items-center gap-2 font-mono text-[11px] text-muted-foreground tabular-nums">
+                      <span>尾差 +{formatLatencyValue(tailDelta)}</span>
+                      <span className="rounded border border-border/70 bg-muted/40 px-1.5 py-0 text-[10px] text-foreground">
+                        P90/P50 {ratioText}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <div className="grid grid-cols-[2.25rem_minmax(0,1fr)_4.5rem] items-center gap-2 text-[11px]">
+                      <span className="font-mono text-muted-foreground">P50</span>
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-muted/65">
+                        {p50Width > 0 ? (
+                          <div className="h-full rounded-full bg-brand" style={{ width: `${p50Width}%` }} />
+                        ) : null}
+                      </div>
+                      <span className="text-right font-mono font-semibold text-foreground tabular-nums">
+                        {formatLatencyValue(item.p50)}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-[2.25rem_minmax(0,1fr)_4.5rem] items-center gap-2 text-[11px]">
+                      <span className="font-mono text-muted-foreground">P90</span>
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-muted/65">
+                        {p90Width > 0 ? (
+                          <div className="h-full rounded-full bg-sky-500" style={{ width: `${p90Width}%` }} />
+                        ) : null}
+                      </div>
+                      <span className="text-right font-mono font-semibold text-sky-600 dark:text-sky-400 tabular-nums">
+                        {formatLatencyValue(item.p90)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+          <div className="flex items-center justify-between border-t border-border/55 pt-1.5 font-mono text-[10px] text-muted-foreground tabular-nums">
+            {axisTicks.map((tick, idx) => (
+              <span key={idx}>{formatLatencyValue(tick)}</span>
+            ))}
+          </div>
+        </div>
       )}
     </div>
   )
@@ -434,18 +498,27 @@ function CompactDonutTile({
           </div>
         </div>
 
-        <div className="min-w-0 flex-1 space-y-1.5">
+        <div className="min-w-0 flex-1 space-y-2">
           {slices.map((s) => {
-            const pct = total > 0 ? ((s.value / total) * 100).toFixed(0) : "0"
+            const rawPct = total > 0 ? (s.value / total) * 100 : 0
+            const pct = rawPct.toFixed(0)
+            const barWidth = s.value > 0 ? Math.max(4, Math.min(100, rawPct)) : 0
             return (
-              <div key={s.name} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11px]">
-                <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-muted-foreground">
-                  <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: s.color }} />
-                  <span>{s.name}</span>
-                </span>
-                <span className="ml-auto shrink-0 font-mono text-foreground tabular-nums">
-                  {compactCount(s.value)} <span className="text-[10px] text-muted-foreground">({pct}%)</span>
-                </span>
+              <div key={s.name} className="space-y-0.5 text-[11px]" title={`${s.name}: ${compactCount(s.value)} (${pct}%)`}>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex min-w-0 items-center gap-1.5 text-muted-foreground">
+                    <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: s.color }} />
+                    <span className="truncate">{s.name}</span>
+                  </span>
+                  <span className="shrink-0 font-mono text-foreground tabular-nums">
+                    {compactShortCount(s.value)} <span className="text-[10px] text-muted-foreground">({pct}%)</span>
+                  </span>
+                </div>
+                <div className="h-1 w-full overflow-hidden rounded-full bg-muted/65" aria-hidden="true">
+                  {barWidth > 0 ? (
+                    <div className="h-full rounded-full" style={{ width: `${barWidth}%`, backgroundColor: s.color }} />
+                  ) : null}
+                </div>
               </div>
             )
           })}

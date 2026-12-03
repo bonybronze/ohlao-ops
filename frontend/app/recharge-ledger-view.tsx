@@ -460,15 +460,15 @@ export function RechargeLedgerView({
             <CardContent className="px-0 pb-0">
               <div className="overflow-x-auto">
                 <Table className="min-w-[960px]">
-                  <TableHeader>
+                  <TableHeader className="bg-muted/30">
                     <TableRow>
                       <TableHead className="w-20 pl-4"><div className="flex items-center gap-2"><Checkbox checked={allVisibleSelected ? true : someVisibleSelected ? "indeterminate" : false} aria-label="全选当前列表" disabled={filteredChannelRows.length === 0} onCheckedChange={(checked) => toggleVisibleChannels(checked === true)} /><span>同步</span></div></TableHead>
-                      <TableHead>渠道 / 状态</TableHead>
-                      <TableHead className="text-right">区间充值</TableHead>
-                      <TableHead className="text-right">区间消耗</TableHead>
-                      <TableHead className="text-right">阶段剩余余额</TableHead>
-                      <TableHead>来源</TableHead>
-                      <TableHead className="text-right">余额采样</TableHead>
+                      <TableHead className="min-w-[240px]">渠道 / 状态</TableHead>
+                      <TableHead className="w-28 text-right">区间充值</TableHead>
+                      <TableHead className="w-28 text-right">区间消耗</TableHead>
+                      <TableHead className="w-32 text-right">阶段剩余余额</TableHead>
+                      <TableHead className="min-w-[200px]">来源</TableHead>
+                      <TableHead className="w-28 pr-4 text-right">余额采样</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -547,7 +547,7 @@ export function RechargeLedgerView({
           <CardContent className="px-0 pb-0">
             <div className="overflow-x-auto">
               <Table className="min-w-[900px]">
-                <TableHeader><TableRow><TableHead className="pl-4">时间</TableHead><TableHead>渠道</TableHead><TableHead>变化类型</TableHead><TableHead className="text-right">充值变化</TableHead><TableHead className="text-right">变化后累计</TableHead><TableHead className="text-right">记录时余额</TableHead><TableHead>来源</TableHead></TableRow></TableHeader>
+                <TableHeader className="bg-muted/30"><TableRow><TableHead className="w-40 pl-4">时间</TableHead><TableHead className="min-w-[180px]">渠道</TableHead><TableHead className="w-28">变化类型</TableHead><TableHead className="w-28 text-right">充值变化</TableHead><TableHead className="w-28 text-right">变化后累计</TableHead><TableHead className="w-28 text-right">记录时余额</TableHead><TableHead className="min-w-[140px] pr-4">来源</TableHead></TableRow></TableHeader>
                 <TableBody>
                   {visibleEventItems.map((item) => {
                     const meta = kindMeta(item)
@@ -598,9 +598,13 @@ function LedgerMetric({ label, value, hint, icon: Icon, tone = "brand" }: { labe
   const tones = { brand: "bg-brand/10 text-brand", success: "bg-success/10 text-success", warning: "bg-warning/10 text-warning", danger: "bg-danger/10 text-danger" }
   return (
     <Card className="min-w-0 border-border/70 py-0 shadow-none">
-      <CardContent className="flex h-full items-start justify-between gap-3 p-3">
-        <div className="min-w-0"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 break-all font-mono text-base font-semibold tabular-nums">{value}</p><p className="mt-1 text-[11px] text-muted-foreground">{hint}</p></div>
-        <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-md", tones[tone])}><Icon className="size-4" /></span>
+      <CardContent className="flex h-full flex-col gap-1 px-3 py-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <p className="truncate text-[11px] text-muted-foreground">{label}</p>
+          <span className={cn("flex size-5 shrink-0 items-center justify-center rounded", tones[tone])}><Icon className="size-3" /></span>
+        </div>
+        <p className="break-all font-mono text-base font-bold leading-tight tabular-nums">{value}</p>
+        <p className="truncate text-[11px] text-muted-foreground" title={hint}>{hint}</p>
       </CardContent>
     </Card>
   )

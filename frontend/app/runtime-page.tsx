@@ -18,10 +18,12 @@ import {
   Gauge,
   HardDrive,
   KeyRound,
+  LayoutGrid,
   Layers3,
   Network,
   RefreshCw,
   Server,
+  Table2,
   Timer,
   Users,
   Zap,
@@ -266,7 +268,7 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
         className="px-0.5"
       />
 
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 @min-[1200px]:grid-cols-8">
             <MetricCard
               icon={Activity}
               label={`${windowPrefixLabel} 请求`}
@@ -275,7 +277,7 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
             />
             <MetricCard
               icon={AlertTriangle}
-              label={`${windowPrefixLabel} 上游错误率`}
+              label={`${windowPrefixLabel} 错误率`}
               value={percent(traffic?.error_rate)}
               hint={`有效 ${compact(traffic?.errors)} · 已滤 ${compact(traffic?.ignored_errors)}`}
               tone={(traffic?.errors ?? 0) > 0 ? "danger" : "success"}
@@ -290,8 +292,33 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
               icon={Database}
               label="开启账号"
               value={compact(pool?.schedulable)}
-              hint={`关闭 ${compact(pool?.unschedulable)} · 冷却 ${compact(pool?.cooling)}`}
+              hint={`关 ${compact(pool?.unschedulable)} · 冷 ${compact(pool?.cooling)}`}
               tone={(pool?.cooling ?? 0) > 0 ? "warning" : "success"}
+            />
+            <MetricCard
+              icon={Gauge}
+              label="平均 QPS"
+              value={decimal(ops?.avg_qps, 2)}
+              hint={`峰值 ${decimal(ops?.max_qps, 2)}`}
+            />
+            <MetricCard
+              icon={Zap}
+              label="平均 TPS"
+              value={compact(ops?.avg_tps)}
+              hint="每秒输出 Token"
+            />
+            <MetricCard
+              icon={Coins}
+              label="窗口 Token"
+              value={compact(ops?.token_consumed)}
+              hint={`近 ${windowLabel} 消耗`}
+            />
+            <MetricCard
+              icon={ArrowLeftRight}
+              label="账号切换"
+              value={compact(ops?.account_switch_count)}
+              hint={`近 ${windowLabel} 切号`}
+              tone={(ops?.account_switch_count ?? 0) > 0 ? "warning" : "brand"}
             />
           </div>
 
@@ -517,18 +544,22 @@ function MetricCard({
   }[tone]
   return (
     <Card className="ops-surface border shadow-none">
-      <CardContent className="flex items-start justify-between gap-2.5 p-3">
-        <div className="min-w-0">
-          <p className="text-xs text-muted-foreground">{label}</p>
-          <p className="mt-0.5 text-xl font-bold tracking-tight">{value}</p>
-          <p className="mt-1 truncate text-xs text-muted-foreground">{hint}</p>
+      <CardContent className="flex flex-col gap-1 px-2.5 py-2">
+        <div className="flex items-center justify-between gap-1.5">
+          <p className="truncate text-[11px] text-muted-foreground">{label}</p>
+          <span className={cn("flex size-5 shrink-0 items-center justify-center rounded", toneClass)}>
+            <Icon className="size-3" />
+          </span>
         </div>
-        <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-md", toneClass)}>
-          <Icon className="size-4" />
-        </span>
+        <p className="truncate font-mono text-[17px] font-bold leading-tight tracking-tight tabular-nums" title={value}>
+          {value}
+        </p>
+        <p className="truncate text-[11px] text-muted-foreground tabular-nums" title={hint}>
+          {hint}
+        </p>
       </CardContent>
     </Card>
-	)
+  )
 }
 
 function PanelTitle({
@@ -623,13 +654,6 @@ function OpsPanel({
             centerLabel="成功率"
             slices={healthSlices}
           />
-
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <MiniStat icon={Gauge} label="平均 QPS" value={decimal(ops?.avg_qps, 2)} />
-            <MiniStat icon={Zap} label="平均 TPS" value={compact(ops?.avg_tps)} tone="brand" />
-            <MiniStat icon={Coins} label="窗口 Token" value={compact(ops?.token_consumed)} />
-            <MiniStat icon={ArrowLeftRight} label="账号切换" value={compact(ops?.account_switch_count)} />
-          </div>
 
           <OpsLatencyBarChart
             durationP50={durationP50}
@@ -737,13 +761,13 @@ function RuntimeHotStateTable({
         </Badge>
       </div>
       <div className="max-h-48 overflow-y-auto">
-        <Table className="min-w-[420px]">
+        <Table className="min-w-[380px]">
           <TableHeader>
             <TableRow>
               <TableHead className="pl-3">对象</TableHead>
-              <TableHead>请求/错</TableHead>
-              <TableHead>TTFT</TableHead>
-              <TableHead className="pr-3">TPS</TableHead>
+              <TableHead className="w-20 text-right">请求/错</TableHead>
+              <TableHead className="w-20 text-right">TTFT</TableHead>
+              <TableHead className="w-20 pr-3 text-right">TPS</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -752,13 +776,13 @@ function RuntimeHotStateTable({
                 <TableCell className="max-w-[180px] truncate pl-3 font-medium" title={item.key}>
                   {item.key}
                 </TableCell>
-                <TableCell>
+                <TableCell className="text-right font-mono text-xs tabular-nums">
                   <span className={cn(item.errors > 0 ? "text-danger" : "text-muted-foreground")}>
                     {compact(item.requests)} / {compact(item.errors)}
                   </span>
                 </TableCell>
-                <TableCell>{ms(item.ttft_p50_ms)}</TableCell>
-                <TableCell className="pr-3">{tps(item.tps_p50 ?? item.avg_tps)}</TableCell>
+                <TableCell className="text-right font-mono text-xs tabular-nums">{ms(item.ttft_p50_ms)}</TableCell>
+                <TableCell className="pr-3 text-right font-mono text-xs tabular-nums">{tps(item.tps_p50 ?? item.avg_tps)}</TableCell>
               </TableRow>
             ))}
             {items.length > visibleItems.length ? (
@@ -819,7 +843,7 @@ function RuntimeCompactPanel({
       </CardHeader>
       {!collapsed ? (
         <CardContent className="flex flex-1 flex-col gap-3">
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <ResourceRingGaugeCard
               icon={Cpu}
               label="CPU"
@@ -843,8 +867,8 @@ function RuntimeCompactPanel({
             />
             <ResourceRingGaugeCard
               icon={Network}
-              label="Redis 连接池"
-              valueText={`${compact(redisIdle)} / ${compact(redisTotal)}`}
+              label="Redis 池"
+              valueText={`${compact(redisIdle)}/${compact(redisTotal)}`}
               percent={redisPct}
               tone={server?.redis_ok ? "success" : "danger"}
             />
@@ -911,7 +935,7 @@ export function HeartbeatMatrixPanel({
           暂无任务心跳
         </div>
       ) : (
-        <div className="mt-2.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+        <div className="mt-2.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2 2xl:grid-cols-3">
           {items.map((item) => {
             const failed = Boolean(
               item.last_error_at && (!item.last_success_at || new Date(item.last_error_at) > new Date(item.last_success_at)),
@@ -970,7 +994,7 @@ export function HeartbeatMatrixPanel({
   )
 }
 
-function GroupTable({
+export function GroupTable({
 	groups,
 	windowLabel,
 	loading,
@@ -983,58 +1007,207 @@ function GroupTable({
 	collapsed: boolean
 	onCollapsedChange: (next: boolean) => void
 }) {
+	const [layoutMode, setLayoutMode] = useState<"cards" | "table">("cards")
+	const maxRequests = useMemo(
+		() => Math.max(1, ...groups.map((g) => (g.has_sample === false ? 0 : Math.max(0, g.requests ?? 0)))),
+		[groups],
+	)
+	const activeCount = useMemo(
+		() => groups.filter((g) => g.has_sample !== false && (g.requests ?? 0) > 0).length,
+		[groups],
+	)
+
 	return (
-		<Card className="h-full border border-border bg-background/90 shadow-none">
-			<CardHeader className="flex flex-row items-center justify-between gap-3 pb-2">
-				<PanelTitle icon={Layers3} title="分组运行态" badge={`${groups.length}组`} />
-				<CollapseButton collapsed={collapsed} onClick={() => onCollapsedChange(!collapsed)} />
+		<Card className="ops-surface h-full border shadow-none">
+			<CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
+				<PanelTitle icon={Layers3} title="分组运行态" badge={`${groups.length}组 · ${activeCount}活跃`} />
+				<div className="flex items-center gap-1.5">
+					<div className="inline-flex items-center rounded-md border border-border/80 bg-muted/30 p-0.5">
+						<button
+							type="button"
+							aria-pressed={layoutMode === "cards"}
+							onClick={() => setLayoutMode("cards")}
+							className={cn(
+								"inline-flex h-6 items-center gap-1 rounded px-2 text-[11px] font-medium transition-colors",
+								layoutMode === "cards"
+									? "bg-background text-foreground shadow-xs"
+									: "text-muted-foreground hover:text-foreground",
+							)}
+						>
+							<LayoutGrid className="size-3" />
+							卡片
+						</button>
+						<button
+							type="button"
+							aria-pressed={layoutMode === "table"}
+							onClick={() => setLayoutMode("table")}
+							className={cn(
+								"inline-flex h-6 items-center gap-1 rounded px-2 text-[11px] font-medium transition-colors",
+								layoutMode === "table"
+									? "bg-background text-foreground shadow-xs"
+									: "text-muted-foreground hover:text-foreground",
+							)}
+						>
+							<Table2 className="size-3" />
+							表格
+						</button>
+					</div>
+					<CollapseButton collapsed={collapsed} onClick={() => onCollapsedChange(!collapsed)} />
+				</div>
 			</CardHeader>
 			{!collapsed ? (
-				<CardContent className="px-0">
-					<div className="max-h-[420px] overflow-y-auto">
-						<Table className="min-w-[720px]">
-							<TableHeader>
-								<TableRow>
-									<TableHead className="pl-6">分组</TableHead>
-									<TableHead>请求</TableHead>
-									<TableHead>错误率</TableHead>
-									<TableHead>非流</TableHead>
-									<TableHead>生图</TableHead>
-									<TableHead>TTFT</TableHead>
-									<TableHead className="pr-6">缓存读</TableHead>
-								</TableRow>
-							</TableHeader>
-							<TableBody>
-								{groups.map((g) => (
-									<TableRow key={`${g.group_id ?? "none"}-${g.group_name}`}>
-										<TableCell className="pl-6">
-											<div className="flex min-w-0 flex-col">
-												<span className="truncate font-medium">{g.group_name}</span>
-												{g.platform ? <span className="text-xs text-muted-foreground">{g.platform}</span> : null}
+				<CardContent className={layoutMode === "cards" ? "pt-0" : "px-0 pt-0"}>
+					{groups.length === 0 ? (
+						!loading ? (
+							<div className="px-6 py-8 text-center text-sm text-muted-foreground">
+								暂无近 {windowLabel} 请求数据
+							</div>
+						) : null
+					) : layoutMode === "cards" ? (
+						<div className="max-h-[460px] overflow-y-auto pr-0.5">
+							<div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 @min-[1280px]:grid-cols-4">
+								{groups.map((g) => {
+									const noSample = g.has_sample === false
+									const reqs = noSample ? 0 : Math.max(0, g.requests ?? 0)
+									const sharePct = reqs > 0 ? Math.max(4, Math.min(100, Math.round((reqs / maxRequests) * 100))) : 0
+									const hasErr = !noSample && g.errors > 0
+									return (
+										<div
+											key={`${g.group_id ?? "none"}-${g.group_name}`}
+											className={cn(
+												"flex min-w-0 flex-col justify-between gap-2 rounded-lg border px-2.5 py-2 transition-colors",
+												hasErr
+													? "border-danger/30 bg-danger/[0.04]"
+													: noSample
+														? "border-border/65 bg-muted/15 opacity-80"
+														: "border-border/75 bg-background/70 hover:border-brand/40",
+											)}
+										>
+											<div className="flex items-start justify-between gap-2">
+												<div className="min-w-0 flex-1">
+													<div className="flex items-center gap-1.5">
+														<span
+															className={cn(
+																"size-1.5 shrink-0 rounded-full",
+																hasErr ? "bg-danger" : noSample ? "bg-muted-foreground/45" : "bg-success",
+															)}
+														/>
+														<span className="truncate text-xs font-semibold text-foreground" title={g.group_name}>
+															{g.group_name}
+														</span>
+													</div>
+													<p className="mt-0.5 truncate pl-3 text-[10px] text-muted-foreground">
+														{g.platform || "未标注平台"}
+													</p>
+												</div>
+												<div className="flex shrink-0 flex-col items-end font-mono tabular-nums">
+													<span className="text-sm font-bold leading-tight text-foreground">
+														{noSample ? "—" : compact(reqs)}
+													</span>
+													<span
+														className={cn(
+															"text-[10px] font-medium",
+															noSample ? "text-muted-foreground" : hasErr ? "text-danger" : "text-success",
+														)}
+													>
+														{noSample ? "无样本" : `错率 ${percent(g.error_rate)}`}
+													</span>
+												</div>
 											</div>
-										</TableCell>
-										<TableCell>{g.has_sample === false ? <span className="text-muted-foreground">无样本</span> : compact(g.requests)}</TableCell>
-										<TableCell>
-											<span className={cn(g.has_sample === false ? "text-muted-foreground" : g.errors > 0 ? "text-danger" : "text-success")}>
-												{percent(g.error_rate)}
-											</span>
-										</TableCell>
-										<TableCell>{compact(g.non_stream_requests)}</TableCell>
-										<TableCell>{compact(g.image_requests)}</TableCell>
-										<TableCell>{ms(g.ttft_p50_ms)}</TableCell>
-										<TableCell className="pr-6">{compact(g.cache_read_tokens)}</TableCell>
-									</TableRow>
-								))}
-								{!loading && groups.length === 0 ? (
+
+											<div className="grid grid-cols-4 gap-1 rounded-md bg-muted/35 px-2 py-1 font-mono text-[10px] tabular-nums">
+												<div className="min-w-0">
+													<p className="text-[9px] text-muted-foreground">TTFT</p>
+													<p className="truncate font-semibold text-foreground">{ms(g.ttft_p50_ms)}</p>
+												</div>
+												<div className="min-w-0">
+													<p className="text-[9px] text-muted-foreground">缓存读</p>
+													<p className="truncate font-semibold text-foreground">{compactShort(g.cache_read_tokens)}</p>
+												</div>
+												<div className="min-w-0">
+													<p className="text-[9px] text-muted-foreground">非流</p>
+													<p className="truncate font-semibold text-foreground">{compact(g.non_stream_requests)}</p>
+												</div>
+												<div className="min-w-0">
+													<p className="text-[9px] text-muted-foreground">生图</p>
+													<p className="truncate font-semibold text-foreground">{compact(g.image_requests)}</p>
+												</div>
+											</div>
+
+											<div className="h-1 w-full overflow-hidden rounded-full bg-muted/60" aria-hidden="true">
+												{sharePct > 0 ? (
+													<div
+														className={cn("h-full rounded-full", hasErr ? "bg-danger/75" : "bg-brand/75")}
+														style={{ width: `${sharePct}%` }}
+													/>
+												) : null}
+											</div>
+										</div>
+									)
+								})}
+							</div>
+						</div>
+					) : (
+						<div className="max-h-[420px] overflow-y-auto">
+							<Table className="min-w-[780px]">
+								<TableHeader className="bg-muted/30">
 									<TableRow>
-										<TableCell colSpan={7} className="px-6 py-8 text-center text-sm text-muted-foreground">
-											暂无近 {windowLabel} 请求数据
-										</TableCell>
+										<TableHead className="min-w-[220px] pl-4">分组</TableHead>
+										<TableHead className="w-36">流量热度</TableHead>
+										<TableHead className="w-20 text-right">请求</TableHead>
+										<TableHead className="w-20 text-right">错误率</TableHead>
+										<TableHead className="w-16 text-right">非流</TableHead>
+										<TableHead className="w-16 text-right">生图</TableHead>
+										<TableHead className="w-24 text-right">TTFT</TableHead>
+										<TableHead className="w-28 pr-4 text-right">缓存读</TableHead>
 									</TableRow>
-								) : null}
-							</TableBody>
-						</Table>
-					</div>
+								</TableHeader>
+								<TableBody>
+									{groups.map((g) => {
+										const noSample = g.has_sample === false
+										const reqs = noSample ? 0 : Math.max(0, g.requests ?? 0)
+										const sharePct = reqs > 0 ? Math.max(4, Math.min(100, Math.round((reqs / maxRequests) * 100))) : 0
+										return (
+											<TableRow key={`${g.group_id ?? "none"}-${g.group_name}`}>
+												<TableCell className="pl-4">
+													<div className="flex min-w-0 items-center gap-2">
+														<span className="truncate font-medium">{g.group_name}</span>
+														{g.platform ? (
+															<Badge variant="outline" className="shrink-0 px-1.5 py-0 text-[10px] font-normal text-muted-foreground">
+																{g.platform}
+															</Badge>
+														) : null}
+													</div>
+												</TableCell>
+												<TableCell>
+													<div className="h-1.5 w-28 overflow-hidden rounded-full bg-muted/60">
+														{sharePct > 0 ? (
+															<div
+																className={cn("h-full rounded-full", g.errors > 0 ? "bg-danger/75" : "bg-brand/75")}
+																style={{ width: `${sharePct}%` }}
+															/>
+														) : null}
+													</div>
+												</TableCell>
+												<TableCell className="text-right font-mono text-xs tabular-nums">
+													{noSample ? <span className="text-muted-foreground">无样本</span> : compact(reqs)}
+												</TableCell>
+												<TableCell className="text-right font-mono text-xs tabular-nums">
+													<span className={cn(noSample ? "text-muted-foreground" : g.errors > 0 ? "text-danger font-semibold" : "text-success")}>
+														{percent(g.error_rate)}
+													</span>
+												</TableCell>
+												<TableCell className="text-right font-mono text-xs tabular-nums">{compact(g.non_stream_requests)}</TableCell>
+												<TableCell className="text-right font-mono text-xs tabular-nums">{compact(g.image_requests)}</TableCell>
+												<TableCell className="text-right font-mono text-xs tabular-nums">{ms(g.ttft_p50_ms)}</TableCell>
+												<TableCell className="pr-4 text-right font-mono text-xs tabular-nums">{compact(g.cache_read_tokens)}</TableCell>
+											</TableRow>
+										)
+									})}
+								</TableBody>
+							</Table>
+						</div>
+					)}
 				</CardContent>
 			) : null}
 		</Card>
@@ -1322,16 +1495,16 @@ function ResourceRingGaugeCard({
           : "stroke-brand"
 
   return (
-    <div className={cn("flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/25 px-3 py-2", tone === "danger" ? "text-danger" : tone === "warning" ? "text-warning" : tone === "success" ? "text-success" : "text-foreground")}>
+    <div className={cn("flex items-center justify-between gap-1.5 rounded-lg border border-border bg-muted/25 px-2.5 py-2", tone === "danger" ? "text-danger" : tone === "warning" ? "text-warning" : tone === "success" ? "text-success" : "text-foreground")}>
       <div className="min-w-0">
-        <p className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
-          <Icon className="size-3.5 shrink-0" />
+        <p className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+          <Icon className="size-3 shrink-0" />
           <span className="truncate">{label}</span>
         </p>
-        <p className="mt-1 font-mono text-base font-semibold leading-tight">{valueText}</p>
+        <p className="mt-1 truncate font-mono text-sm font-bold leading-tight tabular-nums">{valueText}</p>
       </div>
-      <div className="relative flex size-9 shrink-0 items-center justify-center">
-        <svg className="size-9 -rotate-90" viewBox="0 0 36 36" aria-hidden="true">
+      <div className="relative flex size-8 shrink-0 items-center justify-center">
+        <svg className="size-8 -rotate-90" viewBox="0 0 36 36" aria-hidden="true">
           <circle cx="18" cy="18" r={r} fill="none" strokeWidth="3.5" className="stroke-muted/50" />
           <circle
             cx="18"
@@ -1366,12 +1539,12 @@ function MiniStat({
 }) {
   const textClass = tone === "brand" ? "text-brand" : toneText(tone)
   return (
-    <div className={cn("rounded-lg border border-border bg-muted/25 px-3 py-2", textClass)}>
-      <p className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
-        {Icon ? <Icon className="size-3.5 shrink-0" /> : null}
+    <div className={cn("flex flex-col justify-center rounded-lg border border-border bg-muted/25 px-2.5 py-2", textClass)}>
+      <p className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+        {Icon ? <Icon className="size-3 shrink-0" /> : null}
         <span className="truncate">{label}</span>
       </p>
-      <p className="mt-1 font-mono text-base font-semibold leading-tight">{value}</p>
+      <p className="mt-1 truncate font-mono text-sm font-bold leading-tight tabular-nums">{value}</p>
       {hint ? <p className="mt-0.5 truncate text-[10px] text-muted-foreground">{hint}</p> : null}
     </div>
   )
@@ -1511,6 +1684,13 @@ function compact(value?: number | null) {
   return value.toLocaleString("en-US", { maximumFractionDigits: 0 })
 }
 
+function compactShort(value?: number | null) {
+  if (value == null || !Number.isFinite(value)) return "0"
+  if (Math.abs(value) >= 1_000_000) return `${(value / 1_000_000).toFixed(2)}M`
+  if (Math.abs(value) >= 10_000) return `${(value / 1_000).toFixed(1)}k`
+  return value.toLocaleString("en-US", { maximumFractionDigits: 0 })
+}
+
 function decimal(value?: number | null, digits = 1) {
   if (value == null || !Number.isFinite(value)) return "0"
   return value.toLocaleString("en-US", {
@@ -1608,12 +1788,12 @@ function NewAPIRuntimeWorkspace({ site }: { site: OwnedSite }) {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 @min-[1200px]:grid-cols-8">
         <MetricCard
           icon={Activity}
           label="今日请求"
           value={compact(todayRequests)}
-          hint={recent.length > 0 ? `近期样本 流式 ${streamCount} / 非流 ${nonStreamCount}` : "NewAPI 今日累计请求"}
+          hint={recent.length > 0 ? `流式 ${streamCount} / 非流 ${nonStreamCount}` : "NewAPI 今日累计"}
         />
         <MetricCard
           icon={CheckCircle2}
@@ -1630,9 +1810,33 @@ function NewAPIRuntimeWorkspace({ site }: { site: OwnedSite }) {
         />
         <MetricCard
           icon={CircleDollarSign}
-          label="今日客户扣费"
+          label="今日扣费"
           value={money(summary.today_revenue)}
-          hint={`活跃客户 ${compact(summary.active_customers)} · 令牌 ${compact(summary.tokens)}`}
+          hint="NewAPI 今日账本"
+        />
+        <MetricCard
+          icon={Users}
+          label="客户总数"
+          value={compact(summary.customers)}
+          hint={`活跃 ${compact(summary.active_customers)}`}
+        />
+        <MetricCard
+          icon={Activity}
+          label="活跃客户"
+          value={compact(summary.active_customers)}
+          hint="今日产生调用"
+        />
+        <MetricCard
+          icon={KeyRound}
+          label="有效令牌"
+          value={compact(summary.tokens)}
+          hint="已启用 API Key"
+        />
+        <MetricCard
+          icon={Timer}
+          label="平均响应"
+          value={avgResponseMs > 0 ? ms(avgResponseMs) : "-"}
+          hint="活跃通道均值"
         />
       </div>
 
@@ -1650,13 +1854,6 @@ function NewAPIRuntimeWorkspace({ site }: { site: OwnedSite }) {
                 { name: "异常调用", value: todayErrors, color: "#ef4444" },
               ]}
             />
-
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <MiniStat icon={Users} label="客户总数" value={compact(summary.customers)} />
-              <MiniStat icon={Activity} label="活跃客户" value={compact(summary.active_customers)} tone="brand" />
-              <MiniStat icon={KeyRound} label="有效令牌" value={compact(summary.tokens)} />
-              <MiniStat icon={Timer} label="平均响应" value={avgResponseMs > 0 ? ms(avgResponseMs) : "-"} />
-            </div>
 
             <div className="flex flex-1 flex-col rounded-lg border border-border/75 bg-muted/15 p-3">
               <div className="mb-2 flex items-center justify-between text-xs">

@@ -134,15 +134,15 @@ export default function SubscriptionLedgerPage() {
         </CardHeader>
         <CardContent className="overflow-x-auto p-0">
           <Table className="min-w-[820px]">
-            <TableHeader>
+            <TableHeader className="bg-muted/30">
               <TableRow>
-                <TableHead className="pl-4">用户</TableHead>
-                <TableHead>订阅分组</TableHead>
-                <TableHead className="text-right">今日已用</TableHead>
-                <TableHead className="text-right">本周已用</TableHead>
-                <TableHead className="text-right">本月已用 / 限额</TableHead>
-                <TableHead>到期时间</TableHead>
-                <TableHead className="pr-4">备注</TableHead>
+                <TableHead className="min-w-[180px] pl-4">用户</TableHead>
+                <TableHead className="w-32">订阅分组</TableHead>
+                <TableHead className="w-24 text-right">今日已用</TableHead>
+                <TableHead className="w-24 text-right">本周已用</TableHead>
+                <TableHead className="w-36 text-right">本月已用 / 限额</TableHead>
+                <TableHead className="w-40">到期时间</TableHead>
+                <TableHead className="min-w-[140px] pr-4">备注</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

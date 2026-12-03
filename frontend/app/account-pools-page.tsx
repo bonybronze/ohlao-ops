@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
-import { Plus, RefreshCw } from "lucide-react"
+import { CheckCircle2, Database, Layers3, Plus, RefreshCw, SlidersHorizontal } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -127,39 +127,71 @@ export default function AccountPoolsPage() {
       {/* 整体态势汇总卡片 */}
       <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         <Card className="ops-surface border shadow-none">
-          <CardContent className="p-3.5">
-            <p className="text-[11px] text-muted-foreground">主站 Sub2API 账号池</p>
-            <p className="mt-1 font-mono text-xl font-semibold text-foreground tabular-nums">
+          <CardContent className="space-y-1.5 px-3 py-2.5">
+            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+              <span>主站 Sub2API 账号池</span>
+              <Database className="size-3.5 text-brand" />
+            </div>
+            <p className="font-mono text-lg font-bold leading-tight text-foreground tabular-nums">
               {mainPoolStats ? `${mainPoolStats.schedulable} / ${mainPoolStats.total}` : `${scheduler.data?.items?.length ?? 0}`}
             </p>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">
-              {mainPoolStats ? `冷却 ${mainPoolStats.cooling} · 异常 ${mainPoolStats.abnormal}` : "可调度账号 / 总数"}
-            </p>
+            <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+              <span className="truncate">
+                {mainPoolStats ? `冷却 ${mainPoolStats.cooling} · 异常 ${mainPoolStats.abnormal}` : "可调度账号 / 总数"}
+              </span>
+              {mainPoolStats && mainPoolStats.total > 0 ? (
+                <span className="h-1 w-14 shrink-0 overflow-hidden rounded-full bg-muted/60" aria-hidden="true">
+                  <span
+                    className="block h-full rounded-full bg-brand/80"
+                    style={{ width: `${Math.min(100, Math.round((mainPoolStats.schedulable / mainPoolStats.total) * 100))}%` }}
+                  />
+                </span>
+              ) : null}
+            </div>
           </CardContent>
         </Card>
         <Card className="ops-surface border shadow-none">
-          <CardContent className="p-3.5">
-            <p className="text-[11px] text-muted-foreground">外部接入号池总数</p>
-            <p className="mt-1 font-mono text-xl font-semibold text-foreground tabular-nums">
-              {accountPoolSites.length} <span className="text-xs font-normal text-muted-foreground">个项目</span>
+          <CardContent className="space-y-1.5 px-3 py-2.5">
+            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+              <span>外部接入号池总数</span>
+              <Layers3 className="size-3.5 text-muted-foreground" />
+            </div>
+            <p className="font-mono text-lg font-bold leading-tight text-foreground tabular-nums">
+              {accountPoolSites.length} <span className="font-sans text-xs font-normal text-muted-foreground">个项目</span>
             </p>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">已接入 {kindBuckets.length} 类号池协议</p>
+            <p className="text-[11px] text-muted-foreground">已接入 {kindBuckets.length} 类号池协议</p>
           </CardContent>
         </Card>
         <Card className="ops-surface border shadow-none">
-          <CardContent className="p-3.5">
-            <p className="text-[11px] text-muted-foreground">号池在线健康状态</p>
-            <p className="mt-1 font-mono text-xl font-semibold text-success tabular-nums">
-              {healthyPools} <span className="text-xs font-normal text-muted-foreground">正常</span>
+          <CardContent className="space-y-1.5 px-3 py-2.5">
+            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+              <span>号池在线健康状态</span>
+              <CheckCircle2 className={cn("size-3.5", failedPools > 0 ? "text-danger" : "text-success")} />
+            </div>
+            <p className="font-mono text-lg font-bold leading-tight text-success tabular-nums">
+              {healthyPools} <span className="font-sans text-xs font-normal text-muted-foreground">正常</span>
               {failedPools > 0 ? <span className="ml-2 text-danger">{failedPools} 异常</span> : null}
             </p>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">周期探测核验</p>
+            <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+              <span>周期探测核验</span>
+              {accountPoolSites.length > 0 ? (
+                <span className="h-1 w-14 shrink-0 overflow-hidden rounded-full bg-muted/60" aria-hidden="true">
+                  <span
+                    className={cn("block h-full rounded-full", failedPools > 0 ? "bg-warning/80" : "bg-success/80")}
+                    style={{ width: `${Math.min(100, Math.round((healthyPools / accountPoolSites.length) * 100))}%` }}
+                  />
+                </span>
+              ) : null}
+            </div>
           </CardContent>
         </Card>
         <Card className="ops-surface border shadow-none">
-          <CardContent className="p-3.5">
-            <p className="text-[11px] text-muted-foreground">按号池协议筛选</p>
-            <div className="mt-1.5 flex flex-wrap gap-1">
+          <CardContent className="space-y-1.5 px-3 py-2.5">
+            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+              <span>按号池协议筛选</span>
+              <SlidersHorizontal className="size-3.5 text-muted-foreground" />
+            </div>
+            <div className="flex flex-wrap gap-1 pt-0.5">
               <Badge
                 variant={kindFilter === "all" ? "default" : "outline"}
                 className="cursor-pointer text-[10px]"

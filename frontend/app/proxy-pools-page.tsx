@@ -345,7 +345,7 @@ function OutletGrid({
     )
   }
   return (
-    <div className="grid grid-cols-1 gap-2 lg:grid-cols-2 2xl:grid-cols-3">
+    <div className="grid grid-cols-1 gap-2 lg:grid-cols-2 xl:grid-cols-3">
       {outlets.map((outlet) => (
         <OutletCard
           key={outlet.id}

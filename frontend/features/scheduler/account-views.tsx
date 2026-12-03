@@ -231,7 +231,7 @@ export function AccountCards({
   onToggleRateGuardExemption: AccountRateGuardToggleHandler
 }) {
   return (
-    <div className="grid grid-cols-1 gap-1.5 lg:grid-cols-2 2xl:grid-cols-3">
+    <div className="grid grid-cols-1 gap-2 lg:grid-cols-2 xl:grid-cols-3 @min-[1440px]:grid-cols-4">
       {section.accounts.map((account) => (
         <div key={account.id} className={cn("rounded-md border p-2 transition-colors duration-200", accountCardClass(account))}>
           <div className="flex items-start justify-between gap-2">

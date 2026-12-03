@@ -304,19 +304,19 @@ export function AutoPricingPage() {
       </div>
 
       {/* 顶部 4 指标概览 */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
         <Card className="ops-surface border shadow-none">
-          <CardContent className="flex items-center justify-between gap-3 p-4">
-            <div className="space-y-1">
-              <p className="text-xs text-muted-foreground">自动调价保供</p>
+          <CardContent className="flex items-center justify-between gap-2.5 px-3 py-2.5">
+            <div className="min-w-0 space-y-0.5">
+              <p className="text-[11px] text-muted-foreground">自动调价保供</p>
               <div className="flex items-center gap-2">
-                <span className="text-base font-semibold text-foreground">
+                <span className="truncate text-sm font-semibold text-foreground">
                   {draft.enabled ? (draft.mode === "apply" ? "自动生效 (Apply)" : "仅试算 (Observe)") : "已关闭"}
                 </span>
               </div>
-              <p className="text-[11px] text-muted-foreground">随每分钟倍率守护自动巡检</p>
+              <p className="truncate text-[11px] text-muted-foreground">随每分钟倍率守护巡检</p>
             </div>
-            <div className="flex flex-col items-end gap-2">
+            <div className="flex shrink-0 flex-col items-end gap-1.5">
               <Switch
                 aria-label="启用自动调价保供"
                 checked={draft.enabled}
@@ -350,24 +350,38 @@ export function AutoPricingPage() {
         </Card>
 
         <Card className="ops-surface border shadow-none">
-          <CardContent className="space-y-1 p-4">
-            <p className="text-xs text-muted-foreground">缺号待加价分组</p>
-            <p className="font-mono text-2xl font-semibold tabular-nums text-warning">
+          <CardContent className="space-y-1 px-3 py-2.5">
+            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+              <span>缺号待加价分组</span>
+              <SlidersHorizontal className="size-3.5 text-warning" />
+            </div>
+            <p className="font-mono text-xl font-bold leading-tight tabular-nums text-warning">
               {summary?.needs_raise_count ?? 0}
               <span className="ml-1.5 font-sans text-xs font-normal text-muted-foreground">
                 / {summary?.total_groups ?? 0} 个分组
               </span>
             </p>
-            <p className="text-[11px] text-muted-foreground">
-              封顶受限 {summary?.capped_blocked_count ?? 0} 个
-            </p>
+            <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+              <span>封顶受限 {summary?.capped_blocked_count ?? 0} 个</span>
+              <span className="h-1 w-16 overflow-hidden rounded-full bg-muted/60" aria-hidden="true">
+                <span
+                  className="block h-full rounded-full bg-warning/80"
+                  style={{
+                    width: `${Math.min(100, Math.round(((summary?.needs_raise_count ?? 0) / Math.max(1, summary?.total_groups ?? 1)) * 100))}%`,
+                  }}
+                />
+              </span>
+            </div>
           </CardContent>
         </Card>
 
         <Card className="ops-surface border shadow-none">
-          <CardContent className="space-y-1 p-4">
-            <p className="text-xs text-muted-foreground">抬价保供运行中</p>
-            <p className="font-mono text-2xl font-semibold tabular-nums text-brand">
+          <CardContent className="space-y-1 px-3 py-2.5">
+            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+              <span>抬价保供运行中</span>
+              <TrendingUp className="size-3.5 text-brand" />
+            </div>
+            <p className="font-mono text-xl font-bold leading-tight tabular-nums text-brand">
               {summary?.elevated_groups_count ?? 0}
             </p>
             <p className="text-[11px] text-muted-foreground">
@@ -377,9 +391,12 @@ export function AutoPricingPage() {
         </Card>
 
         <Card className="ops-surface border shadow-none">
-          <CardContent className="space-y-1 p-4">
-            <p className="text-xs text-muted-foreground">近期保供救活账号</p>
-            <p className="font-mono text-2xl font-semibold tabular-nums text-success">
+          <CardContent className="space-y-1 px-3 py-2.5">
+            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+              <span>近期保供救活账号</span>
+              <CheckCircle2 className="size-3.5 text-success" />
+            </div>
+            <p className="font-mono text-xl font-bold leading-tight tabular-nums text-success">
               {summary?.recent_recovered_total ?? 0}
             </p>
             <p className="text-[11px] text-muted-foreground">近 {events.length} 次调价累计恢复</p>
@@ -510,14 +527,14 @@ export function AutoPricingPage() {
         <CardContent className="p-0">
           <div className="overflow-x-auto">
             <Table>
-              <TableHeader>
+              <TableHeader className="bg-muted/30">
                 <TableRow>
-                  <TableHead className="pl-4">分组</TableHead>
-                  <TableHead>健康水位 / 阈值</TableHead>
-                  <TableHead>当前 / 原价</TableHead>
-                  <TableHead>跟随上游锚点 & 建议倍率</TableHead>
-                  <TableHead>状态与原因</TableHead>
-                  <TableHead className="pr-4 text-right">操作</TableHead>
+                  <TableHead className="min-w-[200px] pl-4">分组</TableHead>
+                  <TableHead className="w-40 text-right">健康水位 / 阈值</TableHead>
+                  <TableHead className="w-28 text-right">当前 / 原价</TableHead>
+                  <TableHead className="min-w-[210px]">跟随上游锚点 & 建议倍率</TableHead>
+                  <TableHead className="min-w-[240px]">状态与原因</TableHead>
+                  <TableHead className="w-36 pr-4 text-right">操作</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -551,7 +568,7 @@ export function AutoPricingPage() {
                             封顶 ×{fmtRatio(g.max_rate_multiplier)} · +{g.markup_percent}% / 毛利≥{fmtRatio(g.min_margin)}
                           </p>
                         </TableCell>
-                        <TableCell className="align-top text-xs">
+                        <TableCell className="text-right align-top text-xs">
                           <div className="font-mono font-semibold tabular-nums">
                             <span className={g.healthy_available_count < g.min_available_target ? "text-warning" : "text-success"}>
                               {g.healthy_available_count}
@@ -562,7 +579,7 @@ export function AutoPricingPage() {
                             OAuth {g.oauth_available_count} · Key {g.key_healthy_count} · 可救 {g.guard_paused_recoverable}
                           </p>
                         </TableCell>
-                        <TableCell className="align-top font-mono text-xs tabular-nums">
+                        <TableCell className="text-right align-top font-mono text-xs tabular-nums">
                           <div className="font-semibold text-foreground">×{fmtRatio(g.current_rate)}</div>
                           <div className="text-[11px] text-muted-foreground">原价 ×{fmtRatio(g.baseline_rate)}</div>
                         </TableCell>

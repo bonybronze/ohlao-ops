@@ -322,7 +322,7 @@ export default function SecurityPage() {
     <div className="space-y-3">
       {/* 顶部态势主卡与控制带 */}
       <Card className="ops-kpi-hero ops-card-motion border shadow-none">
-        <CardContent className="flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between">
+        <CardContent className="flex flex-col gap-3 p-3.5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex min-w-0 flex-1 items-start gap-4">
             <div className="flex size-16 shrink-0 flex-col items-center justify-center rounded-2xl border border-border/80 bg-background/70">
               <span className={cn("font-mono text-2xl font-bold leading-none tabular-nums", scoreColorClass(score))}>
@@ -487,7 +487,7 @@ export default function SecurityPage() {
               </CardContent>
             </Card>
           ) : (
-            <div className="space-y-2.5">
+            <div className={cn("grid grid-cols-1 gap-2.5", filteredAlerts.length > 1 && "2xl:grid-cols-2")}>
               {filteredAlerts.map((item) => (
                 <Card
                   key={item.fingerprint}

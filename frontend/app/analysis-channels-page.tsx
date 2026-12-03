@@ -215,33 +215,63 @@ export default function AnalysisChannelsPage() {
 
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
         <Card className="rounded-[var(--ui-panel-radius)] border-border/70 py-0 shadow-none">
-          <CardContent className="p-3">
-            <p className="text-xs text-muted-foreground">统计渠道</p>
-            <p className="mt-1 font-mono text-lg font-semibold tabular-nums">{filteredRows.length} 个</p>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">总 {allRows.length} 个 · 活跃 {activeCount} 个</p>
+          <CardContent className="space-y-1 px-3 py-2.5">
+            <p className="text-[11px] text-muted-foreground">统计渠道</p>
+            <p className="font-mono text-lg font-bold leading-tight tabular-nums">{filteredRows.length} 个</p>
+            <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+              <span className="truncate">总 {allRows.length} 个 · 活跃 {activeCount} 个</span>
+              {allRows.length > 0 ? (
+                <span className="h-1 w-14 shrink-0 overflow-hidden rounded-full bg-muted/60" aria-hidden="true">
+                  <span
+                    className="block h-full rounded-full bg-brand/75"
+                    style={{ width: `${Math.min(100, Math.round((activeCount / allRows.length) * 100))}%` }}
+                  />
+                </span>
+              ) : null}
+            </div>
           </CardContent>
         </Card>
         <Card className="rounded-[var(--ui-panel-radius)] border-border/70 py-0 shadow-none">
-          <CardContent className="p-3">
-            <p className="text-xs text-muted-foreground">合计客户收入</p>
-            <p className="mt-1 font-mono text-lg font-semibold text-brand tabular-nums">{money(totalRevenue, { precise: true })}</p>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">当前筛选合计</p>
+          <CardContent className="space-y-1 px-3 py-2.5">
+            <p className="text-[11px] text-muted-foreground">合计客户收入</p>
+            <p className="font-mono text-lg font-bold leading-tight text-brand tabular-nums">{money(totalRevenue, { precise: true })}</p>
+            <p className="text-[11px] text-muted-foreground">当前筛选合计</p>
           </CardContent>
         </Card>
         <Card className="rounded-[var(--ui-panel-radius)] border-border/70 py-0 shadow-none">
-          <CardContent className="p-3">
-            <p className="text-xs text-muted-foreground">合计渠道成本</p>
-            <p className="mt-1 font-mono text-lg font-semibold text-warning tabular-nums">{money(totalCost, { precise: true })}</p>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">日结确认上游扣款</p>
+          <CardContent className="space-y-1 px-3 py-2.5">
+            <p className="text-[11px] text-muted-foreground">合计渠道成本</p>
+            <p className="font-mono text-lg font-bold leading-tight text-warning tabular-nums">{money(totalCost, { precise: true })}</p>
+            <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+              <span>日结确认上游扣款</span>
+              {totalRevenue > 0 ? (
+                <span className="h-1 w-14 shrink-0 overflow-hidden rounded-full bg-muted/60" aria-hidden="true">
+                  <span
+                    className="block h-full rounded-full bg-warning/80"
+                    style={{ width: `${Math.min(100, Math.round((totalCost / totalRevenue) * 100))}%` }}
+                  />
+                </span>
+              ) : null}
+            </div>
           </CardContent>
         </Card>
         <Card className="rounded-[var(--ui-panel-radius)] border-border/70 py-0 shadow-none">
-          <CardContent className="p-3">
-            <p className="text-xs text-muted-foreground">合计渠道毛利</p>
-            <p className={cn("mt-1 font-mono text-lg font-semibold tabular-nums", totalMargin < 0 ? "text-danger" : "text-success")}>
+          <CardContent className="space-y-1 px-3 py-2.5">
+            <p className="text-[11px] text-muted-foreground">合计渠道毛利</p>
+            <p className={cn("font-mono text-lg font-bold leading-tight tabular-nums", totalMargin < 0 ? "text-danger" : "text-success")}>
               {money(totalMargin, { precise: true })}
             </p>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">综合毛利率 {percentText(totalRevenue > 0 ? totalMargin / totalRevenue : null)}</p>
+            <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+              <span>综合毛利率 {percentText(totalRevenue > 0 ? totalMargin / totalRevenue : null)}</span>
+              {totalRevenue > 0 ? (
+                <span className="h-1 w-14 shrink-0 overflow-hidden rounded-full bg-muted/60" aria-hidden="true">
+                  <span
+                    className={cn("block h-full rounded-full", totalMargin < 0 ? "bg-danger/80" : "bg-success/80")}
+                    style={{ width: `${Math.max(4, Math.min(100, Math.round((Math.abs(totalMargin) / totalRevenue) * 100)))}%` }}
+                  />
+                </span>
+              ) : null}
+            </div>
           </CardContent>
         </Card>
       </div>
@@ -292,13 +322,13 @@ export default function AnalysisChannelsPage() {
               <TableHeader className="bg-muted/35">
                 <TableRow>
                   <TableHead className="w-12 pl-4">#</TableHead>
-                  <TableHead>渠道</TableHead>
-                  <TableHead className="text-right">活跃天数</TableHead>
-                  <TableHead className="text-right">请求次数</TableHead>
-                  <TableHead className="text-right">客户收入</TableHead>
-                  <TableHead className="text-right">渠道成本</TableHead>
-                  <TableHead className="text-right">渠道毛利</TableHead>
-                  <TableHead className="pr-4 text-right">毛利率</TableHead>
+                  <TableHead className="min-w-[220px]">渠道</TableHead>
+                  <TableHead className="w-24 text-right">活跃天数</TableHead>
+                  <TableHead className="w-28 text-right">请求次数</TableHead>
+                  <TableHead className="w-28 text-right">客户收入</TableHead>
+                  <TableHead className="w-28 text-right">渠道成本</TableHead>
+                  <TableHead className="w-32 text-right">渠道毛利</TableHead>
+                  <TableHead className="w-24 pr-4 text-right">毛利率</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>

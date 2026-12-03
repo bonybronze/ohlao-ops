@@ -630,15 +630,15 @@ function DetachedInstanceHome({ site, loading }: { site: OwnedSite | null; loadi
         <Badge variant="outline" className="border-success/30 text-success">实时数据</Badge>
       </div>
       <DetachedHealthSummary summary={summary} channels={data.channels} />
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-5">
         {cards.map((item) => (
-          <Card key={item.label} className="flex items-start justify-between gap-2 p-3 shadow-none">
-            <div>
-              <p className="text-xs text-muted-foreground">{item.label}</p>
-              <p className="mt-1 text-xl font-bold text-foreground">{item.value}</p>
-              <p className="mt-1 text-xs text-muted-foreground">{item.hint}</p>
+          <Card key={item.label} className="flex flex-col gap-1 px-3 py-2.5 shadow-none">
+            <div className="flex items-center justify-between gap-2">
+              <p className="truncate text-[11px] text-muted-foreground">{item.label}</p>
+              <span className="flex size-5 shrink-0 items-center justify-center rounded bg-brand/10 text-brand"><item.icon className="size-3" /></span>
             </div>
-            <span className="flex size-8 items-center justify-center rounded-md bg-brand/10 text-brand"><item.icon className="size-4" /></span>
+            <p className="truncate font-mono text-lg font-bold leading-tight text-foreground tabular-nums">{item.value}</p>
+            <p className="truncate text-[11px] text-muted-foreground">{item.hint}</p>
           </Card>
         ))}
       </div>
@@ -647,14 +647,14 @@ function DetachedInstanceHome({ site, loading }: { site: OwnedSite | null; loadi
           <CardHeader><CardTitle className="text-sm">副站渠道</CardTitle></CardHeader>
           <CardContent className="px-0">
             <Table>
-              <TableHeader><TableRow><TableHead className="pl-6">渠道</TableHead><TableHead>状态</TableHead><TableHead>余额</TableHead><TableHead>响应</TableHead></TableRow></TableHeader>
+              <TableHeader className="bg-muted/30"><TableRow><TableHead className="pl-4">渠道</TableHead><TableHead className="w-20">状态</TableHead><TableHead className="w-28 text-right">余额</TableHead><TableHead className="w-24 pr-4 text-right">响应</TableHead></TableRow></TableHeader>
               <TableBody>
                 {data.channels.map((channel) => (
                   <TableRow key={channel.id}>
-                    <TableCell className="pl-6 font-medium">{channel.name || `#${channel.id}`}</TableCell>
+                    <TableCell className="pl-4 font-medium">{channel.name || `#${channel.id}`}</TableCell>
                     <TableCell><Badge variant="outline" className={channel.status === 1 ? "border-success/30 text-success" : "border-danger/30 text-danger"}>{channel.status === 1 ? "启用" : "停用"}</Badge></TableCell>
-                    <TableCell>{money(channel.balance)}</TableCell>
-                    <TableCell>{channel.response_time > 0 ? `${channel.response_time} ms` : "-"}</TableCell>
+                    <TableCell className="text-right font-mono text-xs tabular-nums">{money(channel.balance)}</TableCell>
+                    <TableCell className="pr-4 text-right font-mono text-xs tabular-nums">{channel.response_time > 0 ? `${channel.response_time} ms` : "-"}</TableCell>
                   </TableRow>
                 ))}
                 {data.channels.length === 0 ? <TableRow><TableCell colSpan={4} className="h-28 text-center text-muted-foreground">副站当前没有渠道</TableCell></TableRow> : null}
@@ -666,14 +666,14 @@ function DetachedInstanceHome({ site, loading }: { site: OwnedSite | null; loadi
           <CardHeader><CardTitle className="text-sm">最近调用</CardTitle></CardHeader>
           <CardContent className="px-0">
             <Table>
-              <TableHeader><TableRow><TableHead className="pl-6">时间</TableHead><TableHead>客户 / 模型</TableHead><TableHead>渠道</TableHead><TableHead>扣费</TableHead></TableRow></TableHeader>
+              <TableHeader className="bg-muted/30"><TableRow><TableHead className="w-24 pl-4">时间</TableHead><TableHead>客户 / 模型</TableHead><TableHead className="w-32">渠道</TableHead><TableHead className="w-24 pr-4 text-right">扣费</TableHead></TableRow></TableHeader>
               <TableBody>
                 {data.recent_usage.map((item) => (
                   <TableRow key={item.id}>
-                    <TableCell className="pl-6 text-muted-foreground">{relativeTime(new Date(item.created_at * 1000).toISOString())}</TableCell>
+                    <TableCell className="pl-4 text-xs text-muted-foreground">{relativeTime(new Date(item.created_at * 1000).toISOString())}</TableCell>
                     <TableCell><p className="font-medium">{item.username || "-"}</p><p className="text-xs text-muted-foreground">{item.model || "-"}</p></TableCell>
-                    <TableCell>{item.channel_name || "-"}</TableCell>
-                    <TableCell>{money(item.amount)}</TableCell>
+                    <TableCell className="text-xs">{item.channel_name || "-"}</TableCell>
+                    <TableCell className="pr-4 text-right font-mono text-xs tabular-nums">{money(item.amount)}</TableCell>
                   </TableRow>
                 ))}
                 {data.recent_usage.length === 0 ? <TableRow><TableCell colSpan={4} className="h-28 text-center text-muted-foreground">副站当前没有客户调用</TableCell></TableRow> : null}
