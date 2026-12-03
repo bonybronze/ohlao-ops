@@ -57,12 +57,20 @@
   --ops-scrollbar-thumb: rgba(15, 23, 42, 0.16);
   --ops-scrollbar-thumb-hover: rgba(15, 23, 42, 0.30);
   --ops-scrollbar-thumb-active: rgba(15, 23, 42, 0.44);
+  --ui-scrollbar-size: 6px;
+  --ui-scrollbar-size-compact: 5px;
+  --ui-scrollbar-thumb: var(--ops-scrollbar-thumb);
+  --ui-scrollbar-thumb-hover: var(--ops-scrollbar-thumb-hover);
+  --ui-scrollbar-thumb-active: var(--ops-scrollbar-thumb-active);
 }
 
 .dark {
   --ops-scrollbar-thumb: rgba(255, 255, 255, 0.16);
   --ops-scrollbar-thumb-hover: rgba(255, 255, 255, 0.32);
   --ops-scrollbar-thumb-active: rgba(255, 255, 255, 0.48);
+  --ui-scrollbar-thumb: var(--ops-scrollbar-thumb);
+  --ui-scrollbar-thumb-hover: var(--ops-scrollbar-thumb-hover);
+  --ui-scrollbar-thumb-active: var(--ops-scrollbar-thumb-active);
   --destructive: oklch(0.54 0.18 25);
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
@@ -88,6 +96,9 @@
   --ops-scrollbar-thumb: rgba(15, 23, 42, 0.15);
   --ops-scrollbar-thumb-hover: rgba(14, 99, 229, 0.34);
   --ops-scrollbar-thumb-active: rgba(14, 99, 229, 0.52);
+  --ui-scrollbar-thumb: var(--ops-scrollbar-thumb);
+  --ui-scrollbar-thumb-hover: var(--ops-scrollbar-thumb-hover);
+  --ui-scrollbar-thumb-active: var(--ops-scrollbar-thumb-active);
   --chart-1: #0e63e5;
   --chart-2: #0ea5e9;
   --chart-3: #10b981;
@@ -111,6 +122,9 @@
   --ops-scrollbar-thumb: rgba(148, 197, 255, 0.20);
   --ops-scrollbar-thumb-hover: rgba(92, 178, 255, 0.40);
   --ops-scrollbar-thumb-active: rgba(92, 178, 255, 0.62);
+  --ui-scrollbar-thumb: var(--ops-scrollbar-thumb);
+  --ui-scrollbar-thumb-hover: var(--ops-scrollbar-thumb-hover);
+  --ui-scrollbar-thumb-active: var(--ops-scrollbar-thumb-active);
   --chart-1: #5cb2ff;
   --chart-2: #38bdf8;
   --chart-3: #34d399;
@@ -132,6 +146,12 @@
   --ui-on-accent: #ffffff;
   --ui-accent-soft: #f5ebd2;
   --ui-frame: rgba(154, 112, 20, 0.18);
+  --ops-scrollbar-thumb: rgba(154, 112, 20, 0.18);
+  --ops-scrollbar-thumb-hover: rgba(154, 112, 20, 0.36);
+  --ops-scrollbar-thumb-active: rgba(154, 112, 20, 0.56);
+  --ui-scrollbar-thumb: var(--ops-scrollbar-thumb);
+  --ui-scrollbar-thumb-hover: var(--ops-scrollbar-thumb-hover);
+  --ui-scrollbar-thumb-active: var(--ops-scrollbar-thumb-active);
   --chart-1: #b58922;
   --chart-2: #d4af37;
   --chart-3: #2a7f62;
@@ -155,6 +175,9 @@
   --ops-scrollbar-thumb: rgba(226, 190, 104, 0.22);
   --ops-scrollbar-thumb-hover: rgba(226, 190, 104, 0.46);
   --ops-scrollbar-thumb-active: rgba(226, 190, 104, 0.72);
+  --ui-scrollbar-thumb: var(--ops-scrollbar-thumb);
+  --ui-scrollbar-thumb-hover: var(--ops-scrollbar-thumb-hover);
+  --ui-scrollbar-thumb-active: var(--ops-scrollbar-thumb-active);
   --ui-success: #45c486;
   --ui-success-soft: rgba(69, 196, 134, 0.15);
   --ui-warning: #f0b849;
@@ -244,13 +267,6 @@
     @apply border-border outline-ring/50;
   }
 
-  @supports (-moz-appearance: none) {
-    * {
-      scrollbar-width: thin;
-      scrollbar-color: var(--ops-scrollbar-thumb) transparent;
-    }
-  }
-
   body {
     @apply bg-background text-foreground font-sans;
     letter-spacing: 0;
@@ -265,72 +281,6 @@
 
   ::selection {
     background: color-mix(in oklch, var(--brand) 22%, transparent);
-  }
-
-  *::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
-  }
-
-  *::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  *::-webkit-scrollbar-thumb {
-    min-height: 32px;
-    min-width: 32px;
-    border-radius: 9999px;
-    border: 1px solid transparent;
-    background: var(--ops-scrollbar-thumb);
-    background-clip: padding-box;
-    transition: background-color 150ms ease;
-  }
-
-  *::-webkit-scrollbar-thumb:hover {
-    background: var(--ops-scrollbar-thumb-hover);
-    background-clip: padding-box;
-  }
-
-  *::-webkit-scrollbar-thumb:active {
-    background: var(--ops-scrollbar-thumb-active);
-    background-clip: padding-box;
-  }
-
-  *::-webkit-scrollbar-button {
-    width: 0;
-    height: 0;
-    display: none;
-  }
-
-  *::-webkit-scrollbar-corner {
-    background: transparent;
-  }
-
-  /* 侧栏、弹层与表格采用更克制的悬停显现微细滑条，静止时不抢视觉注意力 */
-  [data-sidebar="content"]::-webkit-scrollbar,
-  [data-slot="dialog-content"]::-webkit-scrollbar,
-  [data-slot="dropdown-menu-content"]::-webkit-scrollbar,
-  [data-slot="select-content"]::-webkit-scrollbar,
-  [data-slot="popover-content"]::-webkit-scrollbar {
-    width: 4px;
-    height: 4px;
-  }
-
-  [data-slot="table-container"]::-webkit-scrollbar {
-    width: 5px;
-    height: 5px;
-  }
-
-  [data-sidebar="content"]::-webkit-scrollbar-thumb {
-    background: transparent;
-  }
-
-  [data-sidebar="content"]:hover::-webkit-scrollbar-thumb {
-    background: var(--ops-scrollbar-thumb);
-  }
-
-  [data-sidebar="content"]:hover::-webkit-scrollbar-thumb:hover {
-    background: var(--ops-scrollbar-thumb-hover);
   }
 }
 
@@ -774,6 +724,33 @@
 
   [data-slot="button"].ops-button-motion:active:not(:disabled) {
     transform: translateY(0) scale(0.985);
+  }
+
+  /* 侧栏、弹层与表格采用更克制的悬停显现微细滑条，静止时不抢视觉注意力 */
+  [data-sidebar="content"]::-webkit-scrollbar,
+  [data-slot="dialog-content"]::-webkit-scrollbar,
+  [data-slot="dropdown-menu-content"]::-webkit-scrollbar,
+  [data-slot="select-content"]::-webkit-scrollbar,
+  [data-slot="popover-content"]::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+
+  [data-slot="table-container"]::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
+
+  [data-sidebar="content"]::-webkit-scrollbar-thumb {
+    background: transparent;
+  }
+
+  [data-sidebar="content"]:hover::-webkit-scrollbar-thumb {
+    background: var(--ops-scrollbar-thumb);
+  }
+
+  [data-sidebar="content"]:hover::-webkit-scrollbar-thumb:hover {
+    background: var(--ops-scrollbar-thumb-hover);
   }
 }
 
