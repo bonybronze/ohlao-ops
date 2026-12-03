@@ -460,14 +460,14 @@ export function ChannelRechargeDialog({
   function renderExternalRechargeBanner() {
     if (!externalBuyURL) return null
     return (
-      <div className="flex flex-col gap-2.5 rounded-lg border border-border/80 bg-muted/25 p-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
+      <div className="flex min-w-0 max-w-full flex-col gap-2.5 rounded-lg border border-border/80 bg-muted/25 p-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0 flex-1">
           <p className="text-xs font-medium text-foreground">外部充值 / 买卡密入口</p>
-          <p className="mt-0.5 truncate text-[11px] text-muted-foreground" title={externalBuyURL}>
+          <p className="mt-0.5 break-words text-[11px] leading-4 text-muted-foreground" title={externalBuyURL}>
             {externalBuyHost || externalBuyURL} · 购卡后可直接在右侧或渠道卡片「兑换」充值
           </p>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           <Button type="button" size="sm" className="gap-1.5" asChild>
             <a href={externalBuyURL} target="_blank" rel="noopener noreferrer">
               <ExternalLink className="size-3.5" />
@@ -507,7 +507,7 @@ export function ChannelRechargeDialog({
       )
     }
     return (
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="min-w-0 space-y-4">
         <div className="space-y-1.5">
           <Label htmlFor="recharge-amount">{info?.amount_label ?? "充值金额"}</Label>
           <Input
@@ -695,7 +695,7 @@ export function ChannelRechargeDialog({
       )
     }
     return (
-      <form onSubmit={handleSubscriptionSubmit} className="space-y-4">
+      <form onSubmit={handleSubscriptionSubmit} className="min-w-0 space-y-4">
         {renderSubscriptionUsage()}
 
         <div className="space-y-1.5">

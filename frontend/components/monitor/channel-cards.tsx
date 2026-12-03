@@ -954,7 +954,7 @@ export function ChannelCards() {
                     c.monitor_enabled && status === "failed"
                       ? "border-danger/40 ops-card-breathe-danger"
                       : c.monitor_enabled && status === "low"
-                        ? "border-warning/40 ops-card-breathe-warning"
+                        ? "border-amber-500/35 ops-card-breathe-warning"
                         : c.monitor_enabled && status === "healthy"
                           ? "ops-card-breathe-success"
                           : "",
@@ -1145,8 +1145,9 @@ export function ChannelCards() {
 
                   <SyncProgressStrip state={syncState[c.id] ?? emptySyncState()} />
 
-                  <div className="mt-auto flex items-center justify-between gap-2 border-t border-border pt-2.5">
-                    <Button
+                  <div className="mt-auto pt-3">
+                    <div className="flex items-center justify-between gap-2 border-t border-border pt-2.5">
+                      <Button
                       variant="ghost"
                       size="sm"
                       className="gap-1 text-xs text-muted-foreground"
@@ -1222,6 +1223,7 @@ export function ChannelCards() {
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
+                    </div>
                   </div>
                 </Card>
               )

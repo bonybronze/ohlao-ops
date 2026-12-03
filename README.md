@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Author: ohlao](https://img.shields.io/badge/Author-ohlao-111827.svg)
-[![Release: v1.2.7](https://img.shields.io/badge/Release-v1.2.7-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.2.7)
+[![Release: v1.2.8](https://img.shields.io/badge/Release-v1.2.8-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.2.8)
 ![QQ交流群: 260789529](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-260789529-12B7F5.svg)
 
 API 中转运维、安全防护、动态调度与双轨核账工作台（MIT License）。支持 **纯上游独立运行** 与 **Sub2API / NewAPI 深度联动**，提供 Docker 多架构镜像、**零 CGO 桌面端**（Windows `.exe`/`.cmd`、macOS `.app`/`.command`、Linux）以及 **iOS / iPadOS 主屏幕全屏 Web App**。
@@ -54,8 +54,8 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 
 ### 方式一：客户端 / 桌面端（免 Docker，开箱即用）
 
-前往 [GitHub Releases v1.2.7](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.2.7) 下载：
-- **Windows**：直接双击 `ohlao-ops-desktop-v1.2.7-windows-amd64.exe`；需数据随程序目录走则把 `ohlao-ops-desktop-portable.cmd` 放同目录运行（或解压 `.zip`）。
+前往 [GitHub Releases v1.2.8](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.2.8) 下载：
+- **Windows**：直接双击 `ohlao-ops-desktop-v1.2.8-windows-amd64.exe`；需数据随程序目录走则把 `ohlao-ops-desktop-portable.cmd` 放同目录运行（或解压 `.zip`）。
 - **macOS (Apple Silicon / Intel)**：下载对应 `macos-arm64.zip` 或 `macos-amd64.zip`，解压后双击 `OHLao Ops.app`；首次解除系统隔离或启用便携模式可双击同级 `ohlao-ops-desktop-portable.command`。
 - **Linux**：下载 `linux-amd64.tar.gz` 解压运行 `./ohlao-ops-desktop`（支持 `-portable`）。
 - **iOS / iPadOS**：Safari 打开已部署的 Web 管理端，点击「分享 → 添加到主屏幕」，即可以独立全屏 App 图标运行。
@@ -69,7 +69,7 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 | **Sub2API 同机共享** | `docker compose -f deploy/docker-compose.sub2api-shared.yml up -d` | 内网零公网暴露直连同机 Sub2API（推荐） |
 
 > 首次部署先执行 `cp .env.example .env` 修改 `APP_SECRET`、`ADMIN_PASSWORD` 与 `OPS_DATABASE_PASSWORD`。
-> 预构建多架构镜像：`docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.2.7`；如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
+> 预构建多架构镜像：`docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.2.8`；如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
 
 ---
 
@@ -80,7 +80,7 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 python scripts/release.py verify
 
 # 构建桌面全端产物（Windows .exe/.cmd/.zip、macOS arm64/amd64 .app.zip、Linux tar.gz）
-python scripts/build-desktop.py --all --version v1.2.7
+python scripts/build-desktop.py --all --version v1.2.8
 ```
 
 ---
@@ -90,7 +90,9 @@ python scripts/build-desktop.py --all --version v1.2.7
 - 详细文档：[快速开始](docs/quickstart.md) · [Sub2API 联动教程](docs/sub2api-integration.md) · [反向代理与子路径](docs/reverse-proxy.md) · [系统架构](docs/architecture.md) · [部署说明](deploy/README.md) · [模块约定](DESIGN.md) · [安全报告](SECURITY.md)
 
 <details>
-<summary>历史版本更新记录（v1.1.0 ~ v1.2.7）</summary>
+<summary>历史版本更新记录（v1.1.0 ~ v1.2.8）</summary>
+
+- **v1.2.8**：采用独立明快高光语义色重调「红 / 黄 / 绿」三色顶部呼吸灯为柔和向下漫射光带，修复浅色黑金主题下呼吸灯发棕发暗及硬边横线观感；为全站 `DialogContent` / `AlertDialogContent` 增加单列防横向溢出守卫并优化「充值」弹窗排版，彻底消除右侧裁切；修复渠道卡片底部按钮与分割线紧贴问题；运行总览支持 NewAPI 动态标题及 `NewAPI 运维监控数据` / `NewAPI 渠道运行状态` 实时看板。
 
 - **v1.2.7**：移除渠道卡片「分组倍率列表」下拉浮层内多余搜索框，打开即干净展示全部分组倍率；补齐「红 / 黄 / 绿」三色顶部渐变呼吸灯与状态圆点微光，覆盖渠道监控卡、上游倍率核验小卡、倍率守护分组卡及安全防线卡（暂停监控与无样本保持素净无灯）。
 
