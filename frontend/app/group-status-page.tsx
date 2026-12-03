@@ -78,9 +78,6 @@ export default function GroupStatusPage() {
               <Server className="size-4" />
               分组状态监控
             </CardTitle>
-            <p className="mt-1 text-xs text-muted-foreground">
-              展示各分组当前可用实例数、近时段（1h / 6h / 24h）请求与错误时间条；点击卡片可下钻查看组内账号明细。
-            </p>
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2">
             {groupStatuses.error ? (

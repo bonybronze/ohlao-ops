@@ -43,7 +43,7 @@ export function OnboardingGuide() {
     {
       title: "1. 添加首个上游渠道",
       done: channelCount > 0,
-      detail: channelCount > 0 ? `已接入 ${channelCount} 个上游渠道` : "输入站点 URL + 账号密码即可一键登录并自动发现同步上游，也支持手工添加。",
+      detail: channelCount > 0 ? `已接入 ${channelCount} 个上游` : "输入 URL 与账密一键同步，或手工添加。",
       action: (
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" size="sm" variant={channelCount > 0 ? "outline" : "default"} className="h-8 gap-1.5 text-xs" onClick={() => setQuickBootstrapOpen(true)}>
@@ -60,7 +60,7 @@ export function OnboardingGuide() {
     {
       title: "2. 配置告警通知",
       done: notifyCount > 0,
-      detail: notifyCount > 0 ? `已启用 ${notifyCount} 个通知通道` : "支持 Telegram、飞书、企微、钉钉与自定义 Webhook 推送。",
+      detail: notifyCount > 0 ? `已启用 ${notifyCount} 个通道` : "支持 TG、飞书、企微、钉钉与 Webhook。",
       action: (
         <Button asChild size="sm" variant="outline" className="h-8 gap-1.5 text-xs">
           <Link to="/notifications">
@@ -73,7 +73,7 @@ export function OnboardingGuide() {
     {
       title: "3. 可选：接入主站联动",
       done: sub2Connected,
-      detail: sub2Connected ? "已连接主站数据库，守护/调度/财务已就绪" : "纯上游监控无需此步；接入主站后解锁倍率守护、动态调度与日结核账。",
+      detail: sub2Connected ? "已连接主站数据库" : "接主站解锁守护、调度与对账。",
       action: (
         <Button asChild size="sm" variant="outline" className="h-8 gap-1.5 text-xs">
           <Link to="/settings">
@@ -100,7 +100,6 @@ export function OnboardingGuide() {
               <UiBadge tone="warning">SQLite 轻量模式</UiBadge>
             ) : null}
           </div>
-          <p className="text-xs text-muted-foreground">按以下三步完成基础部署验证，完成第 1、2 步即可自动开始监控告警。</p>
         </div>
         <Button type="button" variant="ghost" size="icon" className="size-7 shrink-0" aria-label="关闭上手向导" onClick={dismiss}>
           <X className="size-3.5" />

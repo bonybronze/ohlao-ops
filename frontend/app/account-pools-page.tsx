@@ -121,10 +121,7 @@ export default function AccountPoolsPage() {
     <div className="space-y-3">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-sm font-semibold text-foreground">全开源生态号池整体总览</h2>
-          <p className="text-xs text-muted-foreground">
-            把 Sub2API 主站与 NewAPI、One-API、Veloera、Codex2API、CPA、CRS、LiteLLM、GPT-Load 统一拉齐查看整体可用性。
-          </p>
+          <h2 className="text-sm font-semibold text-foreground">生态号池总览</h2>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" className="gap-1.5" onClick={syncAll}>
@@ -167,7 +164,7 @@ export default function AccountPoolsPage() {
               {healthyPools} <span className="text-xs font-normal text-muted-foreground">正常</span>
               {failedPools > 0 ? <span className="ml-2 text-danger">{failedPools} 异常</span> : null}
             </p>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">基于周期健康探测与状态码核验</p>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">周期探测核验</p>
           </CardContent>
         </Card>
         <Card className="ops-surface border shadow-none">

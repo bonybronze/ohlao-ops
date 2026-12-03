@@ -250,7 +250,6 @@ export default function AnalysisChannelsPage() {
         <CardHeader className="flex flex-col gap-3 border-b border-border/70 px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <CardTitle className="text-sm font-semibold">渠道累计毛利排行</CardTitle>
-            <p className="mt-0.5 text-xs text-muted-foreground">默认隐藏零活动空渠道；支持按毛利、收入、成本、毛利率与请求数排序和分页查看。</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative w-44">

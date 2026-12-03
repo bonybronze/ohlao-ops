@@ -120,7 +120,7 @@ export function SettingsBackupProxySections({
           <SectionCard
             icon={<Server className="size-4 text-indigo-600" />}
             title="上游请求"
-            description="配置渠道访问上游站点时使用的超时时间、User-Agent 和多实例监控模式。"
+            description="上游超时、屏蔽号与汇率基准。"
             className={systemScope !== "upstream" ? "hidden" : undefined}
           >
             <div className="mb-4 rounded-md border border-border/70 bg-background/50 p-3">
@@ -129,7 +129,7 @@ export function SettingsBackupProxySections({
                   <Database className="size-4 text-emerald-600" />
                   <div>
                     <p className="text-sm font-medium text-foreground">账务数据源状态</p>
-                    <p className="mt-1 text-xs text-muted-foreground">客户扣费来自当前主实例的 Sub2API 主库。主机、端口和连接配置请在顶部“编辑实例”中维护。</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">主站 Sub2API 连接在顶部“编辑实例”维护。</p>
                   </div>
                 </div>
                 <Badge variant="outline" className={accountingSource.data?.connected ? "border-success/30 text-success" : "border-warning/30 text-warning"}>
@@ -146,9 +146,9 @@ export function SettingsBackupProxySections({
                 <div className="flex items-start gap-2">
                   <UserX className="mt-0.5 size-4 text-amber-600" />
                   <div>
-                    <p className="text-sm font-medium text-foreground">内部屏蔽账号（排除内部号）</p>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      经营总览、实时监控与渠道毛利核算会自动剔除以下邮箱用户的请求及账面消费，仅留真实客户营收。支持粘贴逗号/空格分隔的多个邮箱；保存或应用后立即生效并清空旧缓存。
+                    <p className="text-sm font-medium text-foreground">内部屏蔽账号</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      经营与监控自动剔除以下邮箱，支持逗号/空格批量粘贴。
                     </p>
                   </div>
                 </div>
@@ -213,9 +213,9 @@ export function SettingsBackupProxySections({
             </div>
             <div className="mb-4 rounded-md border border-border/70 bg-background/50 p-3">
               <div className="mb-3">
-                <p className="text-sm font-medium text-foreground">真实模型价格汇率基准（中转 1 刀换算）</p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  中转站默认按 1 刀 = 1.00 RMB 计价；若渠道未单独覆盖单刀人民币，则统一按这里的默认基准自动折算真实模型价格与官价折扣。
+                <p className="text-sm font-medium text-foreground">1 刀人民币汇率基准</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  全局默认 1 刀 = 1.00 RMB；可在单个上游中独立覆盖。
                 </p>
               </div>
               <div className="grid gap-3 md:grid-cols-3">
@@ -326,8 +326,8 @@ export function SettingsBackupProxySections({
                   )
                 }
               />
-              <NoteBox title="副站接入说明">
-                多实例模式只是打开中心侧选择能力。要看到副站真实实时数据，还需要在副站部署 collector/adapter，并在中心配置受控监控地址与密钥；未接入前不会用主站数据冒充副站。
+              <NoteBox title="副站接入">
+                开启后需在副站部署 collector 并配置密钥，未接入不会混用主站数据。
               </NoteBox>
             </div>
             <div className="grid gap-4 md:grid-cols-2">

@@ -135,9 +135,6 @@ export function SchedulerStrategyPanel({
       <CardHeader className="flex flex-col gap-3 pb-3 xl:flex-row xl:items-center xl:justify-between">
         <div>
           <CardTitle className="text-base font-semibold">Sub2API 高级调度策略</CardTitle>
-          <p className="mt-1 text-xs text-muted-foreground">
-            读取官方调度器配置和运行态；OPS 负责人工确认后写入调度策略。账号优先级数值越小越靠前。
-          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="outline" className={strategy?.advanced_enabled ? "border-success/30 text-success" : "border-warning/30 text-warning"}>

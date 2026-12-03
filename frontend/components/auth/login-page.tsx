@@ -66,11 +66,8 @@ export function LoginPage() {
             </div>
             <div className="space-y-2 pt-2">
               <h2 className="text-2xl font-semibold tracking-tight text-foreground">
-                上游渠道观测与经营对账控制台
+                API 运维与经营核账工作台
               </h2>
-              <p className="text-xs leading-5 text-muted-foreground">
-                统一管理多上游渠道余额快照、倍率倒挂守卫与双轨财务核账，为日常调度提供可验证的实时基线。
-              </p>
             </div>
           </div>
 
@@ -78,22 +75,19 @@ export function LoginPage() {
             <div className="flex items-start gap-3 rounded-[var(--ui-radius)] border border-border/70 bg-background/70 p-3">
               <ShieldCheck className="mt-0.5 size-4 shrink-0 text-brand" />
               <div>
-                <p className="text-xs font-medium text-foreground">倍率守护与自动隔离</p>
-                <p className="mt-0.5 text-[11px] text-muted-foreground">结合采购折扣折算真实毛利，倒挂自动暂停并发出告警</p>
+                <p className="text-xs font-medium text-foreground">倍率守护与自动保供</p>
               </div>
             </div>
             <div className="flex items-start gap-3 rounded-[var(--ui-radius)] border border-border/70 bg-background/70 p-3">
               <Activity className="mt-0.5 size-4 shrink-0 text-success" />
               <div>
                 <p className="text-xs font-medium text-foreground">号池与调度健康观测</p>
-                <p className="mt-0.5 text-[11px] text-muted-foreground">实时汇总分发成功率、首字延迟与队列并发水位</p>
               </div>
             </div>
             <div className="flex items-start gap-3 rounded-[var(--ui-radius)] border border-border/70 bg-background/70 p-3">
               <ReceiptText className="mt-0.5 size-4 shrink-0 text-warning" />
               <div>
-                <p className="text-xs font-medium text-foreground">消耗与现金双轨对账</p>
-                <p className="mt-0.5 text-[11px] text-muted-foreground">严格区分账面消耗利润与实际现金流结余，防止数据幻觉</p>
+                <p className="text-xs font-medium text-foreground">消耗与现金双轨核账</p>
               </div>
             </div>
           </div>
@@ -106,7 +100,7 @@ export function LoginPage() {
               <span className="font-mono text-[10px] tracking-[0.14em] text-muted-foreground">WORKSPACE</span>
             </div>
             <CardTitle className="text-2xl">{appTitle}</CardTitle>
-            <CardDescription>登录后台，管理上游、余额、倍率和通知。</CardDescription>
+            <CardDescription>登录工作台</CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">

@@ -1,22 +1,18 @@
 # 系统架构说明
 
-OHLao Ops 采用 **单体全栈二进制架构**：前端通过 Vite 构建后以 `//go:embed` 嵌入 Go HTTP 服务二进制，运行期零 Node.js 依赖。
+OHLao Ops 采用 **单体全栈二进制架构**：前端由 Vite 构建后通过 `//go:embed` 打入 Go HTTP 二进制，运行期零 Node.js 依赖；桌面端通过 `cmd/desktop` 启动本机免登录 SQLite 服务并承载原生应用窗口。
 
-## 后端分层（`backend/`）
+## 目录结构
 
-| 包路径 | 职责边界 |
+| 路径 | 职责 |
 | --- | --- |
-| `cmd/server/` | 进程装配、双轨数据库启动检查（`postgres` / `sqlite`）、统一后台任务初始化与优雅停机顺序收口 |
-| `backend/api/` | Gin HTTP 路由、安全响应头与 10MB 请求体防护、`/api/system/capabilities` 能力探测，及按业务垂直拆分的路由/运行时/倍率/调度/核账模块 |
-| `backend/auth/` | 无状态 HMAC-SHA256 Token 鉴权及基于客户端 IP 的滑动窗口登录防爆破限流器（`LoginRateLimiter`） |
-| `backend/channel/` 与 `connector/` | 统一连接/代理准备（`PrepareConnector`）、会话复用与指数退避（`PrepareSession`），支持 `newapi` 与 `sub2api` 连接器 |
-| `backend/jobs/` | 托管后台周期任务的统一调度器（`Runner`），提供心跳追踪与 `Stop()` 超时取消 |
-| `backend/sub2api/` | Sub2API 连接池（`DBPool`）与双模式调度写适配器（`api` HTTP API 与 `db` 事务 + outbox） |
-| `backend/storage/` | GORM 存储模型、PG 会话/语句 30s 超时防护与 SQLite WAL 并发控制 |
-| `backend/monitor/` / `scheduler/` / `dispatch/` / `notify/` / `security/` | 渠道并发采集、Cron 调度、自适应降级引擎、多平台告警去抖分发与 8 维只读安全威胁巡检（含表探测缓存） |
-
-## 前端架构（`frontend/`）
-
-- **设计系统**：消费自研开源 `@ai-design-system/{tokens,styles,effects,stream,react}@1.1.0`（在 `globals.css` 导入 `layered.css`），统一所有表面与控件的 `--ui-panel-radius` / `--ui-radius`，默认启用「液态玻璃 · 冰川（`liquid-glass` + `glacier`）」，支持实时切换 6 套视觉语言（`liquid-glass` / `base` / `geist` / `astryx` / `industrial` / `editorial`）与 4 套配色（`glacier` / `classic` / `obsidian` / `black-gold`）。
-- **信息架构**：4 分组工作区覆盖总览（`/`）、实时监控（`/runtime`、`/runtime/alerts`、`/status`、`/pools`）、动态调度（`/scheduler`）、安全防护（`/security`）、倍率守护（`/rates`）、渠道管理（`/channels`）、经营分析（`/analysis`、`/analysis/channels`）、财务核账（`/ledger`、`/ledger/subscriptions`、`/ledger/recharges`、`/ledger/recharges/events`）及全局设置与辅助能力（`/settings`、`/proxy-pools`、`/captcha`、`/notifications`），各主路由按需懒加载独立分包，全面兼容旧版路径重定向。
-- **请求合并**：`frontend/lib/queries.ts` 提供同 URL 在途去重、800ms 短窗复用、15s 聚焦刷新节流与准静态 `staleTimeMs` 分层策略。
+| `cmd/server/` | 服务端入口：PG/SQLite 启动初始化、后台定时任务调度与优雅停机收口 |
+| `cmd/desktop/` | 跨平台零 CGO 桌面启动器：Win32 无边框窗口、单实例置顶聚焦、便携模式与 `.ico` 图标嵌入 |
+| `backend/api/` | Gin API 路由、安全响应头与各业务模块（实时监控、倍率守护/核验/自动调价、调度、核账） |
+| `backend/auth/` | 无状态 HMAC-SHA256 Token 鉴权与滑动窗口登录防爆破限流 |
+| `backend/channel/` & `connector/` | 统一代理连接、会话复用退避与 `newapi` / `sub2api` 上游适配 |
+| `backend/jobs/` & `scheduler/` | 周期采集、Cron 调度心跳与 CPU 资源守护 |
+| `backend/sub2api/` | 主站 PG 连接池与 `api` / `db` 双模式调度写回适配器 |
+| `backend/storage/` | GORM 模型（PG 30s 超时防护 / SQLite WAL） |
+| `backend/dispatch/` / `notify/` / `security/` | 自适应调度引擎、多渠道防抖通知与 8 维只读安全巡检 |
+| `frontend/` | React 19 + TypeScript + Vite SPA，消费 `@ai-design-system/*@1.1.0` 令牌，各页面路由懒加载 |

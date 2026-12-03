@@ -116,7 +116,7 @@ export function QuickBootstrapDialog({ open, onOpenChange }: QuickBootstrapDialo
             开箱一键登录并自动同步
           </DialogTitle>
           <DialogDescription className="text-xs leading-5">
-            输入 Sub2API 或 NewAPI 站点的 URL、账号与密码即可自动识别平台：若是管理员账号将自动发现并导入所有外部上游渠道；若是单渠道客户账号则直接纳入监控并拉取余额与倍率。
+            输入 Sub2API / NewAPI 站点 URL 与账密：管理员自动导入全部上游，普通号按单渠道接入。
           </DialogDescription>
         </DialogHeader>
 

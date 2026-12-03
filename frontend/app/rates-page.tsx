@@ -99,7 +99,7 @@ export default function RatesPage() {
           <Button asChild variant="outline" size="sm" className="h-7 gap-1.5 text-xs text-foreground">
             <Link to="/rates/pricing">
               <Coins className="size-3.5 text-brand" />
-              真实模型价格换算（1刀=¥1）
+              上游倍率核验
               <ArrowRight className="size-3" />
             </Link>
           </Button>

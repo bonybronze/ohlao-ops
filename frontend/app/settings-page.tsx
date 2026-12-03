@@ -610,7 +610,7 @@ export default function SettingsPage() {
               <SectionCard
                 icon={<MonitorCog className="size-4 text-violet-600" />}
                 title="应用信息"
-                description="控制页面标题和通知标题前缀。"
+                description="站台标题与通知前缀。"
                 className={systemScope !== "basic" ? "hidden" : undefined}
               >
                 <div className="mb-4 flex flex-wrap items-center gap-2 text-xs">
@@ -751,8 +751,8 @@ export default function SettingsPage() {
               {systemScope === "basic" ? (
                 <SectionCard
                   icon={<Server className="size-4 text-brand" />}
-                  title="系统运行概览与快捷直达"
-                  description="汇总展示安全鉴权、调度引擎、通知出口、打码余额、主站数据源与数据备份当前状态；点击任意卡片可直达对应配置。"
+                  title="系统运行概览"
+                  description="点击卡片快捷跳转配置。"
                 >
                   <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     <button
@@ -889,7 +889,7 @@ export default function SettingsPage() {
             <SectionCard
               icon={<ShieldCheck className="size-4 text-emerald-600" />}
               title="登录鉴权"
-              description="控制后台是否需要登录，以及登录令牌的签发方式。"
+              description="登录开关与令牌配置。"
               className={systemScope !== "auth" ? "hidden" : undefined}
             >
               <div className="grid gap-4 md:grid-cols-2">
@@ -1031,7 +1031,7 @@ export default function SettingsPage() {
           <SectionCard
             icon={<Bell className="size-4 text-amber-600" />}
             title="通知策略"
-            description="这些项决定系统怎么合并、过滤和重试通知。"
+            description="告警合并、冷却与阈值。"
             className={systemScope !== "notify-policy" ? "hidden" : undefined}
           >
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
@@ -1370,10 +1370,10 @@ export default function SettingsPage() {
                 )}
               >
                 {isDirty
-                  ? `“${activeScope?.label ?? "当前"}”存在未保存修改（${isCurrentScopeDirty ? "本节可撤销" : "位于其他分类"}）。`
+                  ? `“${activeScope?.label ?? "当前"}”有未保存修改`
                   : configSavedPendingApply
-                    ? "配置已写入文件，点击“应用”让运行时策略立即更新。"
-                    : "配置已与文件同步；保存写入文件，应用让运行时策略立即生效。"}
+                    ? "已写入文件，点击“应用”生效"
+                    : "已与配置同步"}
               </span>
             </div>
 

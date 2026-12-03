@@ -11,8 +11,8 @@
 | 监控与调度 | 状态监控 / 号池 | `/status`、`/pools`、`/proxy-pools` | 24 时段分组健康监控、全开源生态号池总览与代理池 | `frontend/app/group-status-page.tsx`、`account-pools-page.tsx`、`proxy-pools-page.tsx` |
 | 监控与调度 | 动态调度 | `/scheduler` | 自适应并发、三档健康调度（演练/调权/临停）、分组灰度、一键回滚与按需 AI 顾问 | `frontend/app/scheduler-page.tsx` |
 | 监控与调度 | 安全防护 | `/security` | 8 维只读安全威胁雷达、可疑 IP 榜、资金/支付异动、白话百科与多渠道报警 | `frontend/app/security-page.tsx` |
-| 渠道与倍率 | 倍率守护 | `/rates` | 倍率守护健康面板、5 类未知归因、上下游倍率对比 | `frontend/app/rates-page.tsx` |
-| 渠道与倍率 | 渠道管理 | `/channels` | 上游渠道 CRUD、API Key/Token 免登录接入、凭证检查、余额日志与买卡密外链 | `frontend/app/channels-page.tsx` |
+| **倍率守护 & 核验 & 自动调价** | `/rates`、`/rates/pricing`、`/rates/auto-pricing` | 分组倍率倒挂守护（含 5 类未知归因）、闭合日账上游倍率核验小卡片（多分组加权对比）与缺号跟随上游自动加价保供 | `frontend/app/rates-page.tsx`、`real-model-pricing-page.tsx`、`auto-pricing-page.tsx` |
+| **渠道管理** | `/channels` | 上游渠道 CRUD、一键账密导入同步、API Key/Token 免登录接入、买卡密外链与单渠道 `1 刀 = ¥X` 汇率 | `frontend/app/channels-page.tsx` |
 | 经营与财务 | 经营分析 | `/analysis`、`/analysis/channels` | 多周期经营闭环（今日实时 `view=business` / 近7天 / 本月 / 上月 / 自定义）、三口径现金流、渠道毛利排行与 Excel 导出 | `frontend/app/analysis-page.tsx`、`analysis-channels-page.tsx` |
 | 经营与财务 | 财务核账 | `/ledger`、`/ledger/subscriptions`、`/ledger/recharges`、`/ledger/recharges/events` | 历史日结确认（含原始差异对比与按需加载明细）、外购成本管理、套餐订阅账与活跃渠道充值对账/变动明细 | `frontend/app/ledger-history-page.tsx`、`subscription-ledger-page.tsx`、`recharge-ledger-page.tsx`、`recharge-events-page.tsx` |
 | 全局配置 | 系统设置 | `/settings`（含 `/captcha`、`/notifications`） | 全局配置（含内部屏蔽账号与代理/备份）、认证/环境锁定状态、多渠道通知与打码余额 | `frontend/app/settings-page.tsx`、`captcha-page.tsx`、`notifications-page.tsx` |

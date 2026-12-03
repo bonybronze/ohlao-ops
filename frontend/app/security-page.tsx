@@ -281,12 +281,9 @@ export default function SecurityPage() {
                       : "防线运行平稳"}
                 </Badge>
                 <Badge variant="outline" className="border-border/70 bg-background/60 text-[11px] text-muted-foreground">
-                  {data?.capabilities.sub2api_connected ? "Sub2API 只读遥测已接入" : "本机与上游防线模式"}
+                  {data?.capabilities.sub2api_connected ? "Sub2API 只读遥测" : "纯上游防线模式"}
                 </Badge>
               </div>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                自动巡检服务器负载、DDoS / CC 洪水、密码与 Key 字典爆破、批量小号注册、后台人工改余额、支付掉单退款与 Key 多地盗刷。新手站长可直接对照每条白话解释与处置手册止血。
-              </p>
               <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[11px]">
                 <span className="inline-flex items-center gap-1 rounded border border-danger/30 bg-danger/10 px-2 py-0.5 font-medium text-danger tabular-nums">
                   严重 {data?.critical_count ?? 0}
@@ -339,15 +336,13 @@ export default function SecurityPage() {
       </Card>
 
       {data && !data.capabilities.sub2api_connected ? (
-        <div className="flex flex-col justify-between gap-2 rounded-lg border border-warning/35 bg-warning/8 px-3.5 py-2.5 text-xs sm:flex-row sm:items-center">
+        <div className="flex flex-col justify-between gap-2 rounded-lg border border-warning/35 bg-warning/8 px-3.5 py-2 text-xs sm:flex-row sm:items-center">
           <div>
-            <span className="font-semibold text-foreground">当前尚未连接 Sub2API 只读数据库：</span>
-            <span className="text-muted-foreground">
-              目前正在保护 OPS 控制台防爆破与上游渠道余额，暂无法读取主站订单、注册和入口拦截日志。接入后自动解锁全 8 维安全雷达。
-            </span>
+            <span className="font-semibold text-foreground">未连接 Sub2API 数据库：</span>
+            <span className="text-muted-foreground">仅监测 OPS 防爆破与上游余额；接入后解锁全 8 维巡检。</span>
           </div>
           <Link to="/settings?tab=upstream" className="shrink-0 font-medium text-foreground underline underline-offset-2">
-            配置主站数据源 →
+            去配置 →
           </Link>
         </div>
       ) : null}
@@ -518,7 +513,7 @@ export default function SecurityPage() {
         <TabsContent value="ips">
           <Card className="ops-surface border shadow-none">
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-semibold">高频异常与爆破来源 IP（支持一键复制 Nginx 封禁规则）</CardTitle>
+              <CardTitle className="text-sm font-semibold">可疑来源 IP（点击复制 Nginx 封禁）</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2.5">
               {(data?.suspicious_ips ?? []).length === 0 ? (
@@ -733,12 +728,7 @@ export default function SecurityPage() {
 
           <Card className="ops-surface border shadow-none">
             <CardHeader className="flex flex-col gap-2 pb-2 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <CardTitle className="text-sm font-semibold">Sub2API 与反代高频安全术语白话百科</CardTitle>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  把 Sub2API 原生英文日志、报错原因与风控状态翻译成站长一眼看懂的中文说明。
-                </p>
-              </div>
+              <CardTitle className="text-sm font-semibold">Sub2API 与反代术语百科</CardTitle>
               <div className="relative w-full sm:w-64">
                 <Search className="pointer-events-none absolute left-2.5 top-2 size-3.5 text-muted-foreground" />
                 <Input
@@ -779,7 +769,7 @@ export default function SecurityPage() {
               安全防护阈值与多渠道报警策略
             </DialogTitle>
             <DialogDescription>
-              命中高危威胁时通过「系统设置 -&gt; 通知渠道」设置的 Telegram、飞书、钉钉、企业微信或 Webhook 自动推送。
+              命中高危项后通过已配置通知渠道推送告警。
             </DialogDescription>
           </DialogHeader>
 

@@ -25,10 +25,10 @@ vi.mock("@/components/monitor/channel-form-dialog", () => ({
 }))
 
 const SAMPLE_SNAPSHOT: OHLaoRealModelPricingSnapshot = {
-  range_key: "today",
-  range_label: "今日实时",
-  range_start: "2026-12-03",
-  range_end: "2026-12-03",
+  range_key: "7d",
+  range_label: "近7天",
+  range_start: "2026-11-26",
+  range_end: "2026-12-02",
   generated_at: "2026-12-03T03:00:00+08:00",
   sub2api_connected: true,
   exchange_rates: {
@@ -39,7 +39,9 @@ const SAMPLE_SNAPSHOT: OHLaoRealModelPricingSnapshot = {
   },
   summary: {
     total_captured_upstream_quota: 50,
+    total_expected_upstream_quota: 40,
     total_real_cost_cny: 42.5,
+    total_expected_cost_cny: 34.0,
     total_official_cost_usd: 45,
     total_customer_billed_quota: 60,
     total_customer_billed_cny: 60,
@@ -47,70 +49,118 @@ const SAMPLE_SNAPSHOT: OHLaoRealModelPricingSnapshot = {
     profit_rate: 0.2917,
     avg_cny_per_official_usd: 0.94,
     avg_official_discount_ratio: 0.138,
-    real_capture_channels: 1,
+    real_capture_channels: 2,
     nominal_fallback_channels: 0,
     drift_alert_channels: 1,
-    model_row_count: 1,
+    abnormal_channels: 1,
+    fluctuating_channels: 0,
+    healthy_channels: 1,
   },
   channels: [
     {
       channel_id: 7,
-      channel_name: "Demo上游",
+      channel_name: "Demo上游异常",
       channel_type: "newapi",
+      site_host: "demo.example.com",
       quota_cny_rate_custom: 1.0,
       base_quota_cny_rate: 1.0,
       discount_rate: 0.85,
       effective_quota_cny_rate: 0.85,
-      captured_upstream_quota: 50,
-      real_cost_cny: 42.5,
-      official_cost_usd: 45,
-      customer_billed_quota: 60,
-      customer_billed_cny: 60,
-      profit_cny: 17.5,
-      profit_rate: 0.2917,
-      nominal_upstream_ratio: 1.0,
-      real_upstream_ratio: 1.25,
+      captured_upstream_quota: 40,
+      expected_upstream_quota: 32,
+      real_cost_cny: 34,
+      expected_cost_cny: 27.2,
+      official_cost_usd: 35,
+      customer_billed_quota: 46,
+      customer_billed_cny: 46,
+      profit_cny: 12,
+      profit_rate: 0.2609,
+      nominal_upstream_ratio: 0.91,
+      real_upstream_ratio: 1.14,
       ratio_drift_pct: 25,
-      cny_per_official_usd: 0.94,
-      official_discount_ratio: 0.138,
+      cny_per_official_usd: 0.97,
+      official_discount_ratio: 0.134,
       pricing_source: "real_capture",
-      cost_source: "upstream_usage_log",
+      cost_source: "channel_history",
       coverage_incomplete: false,
+      health_status: "abnormal",
+      abnormal_reasons: ["实扣超标 +25.0%"],
       requests: 120,
       total_tokens: 1500000,
+      model_count: 6,
+      group_count: 2,
+      groups: [
+        {
+          group_name: "codex",
+          upstream_ratio: 0.1,
+          official_cost_usd: 10,
+          expected_upstream_quota: 1,
+          official_discount_ratio: 0.012,
+          requests: 40,
+          share_pct: 28.6,
+        },
+        {
+          group_name: "claude",
+          upstream_ratio: 1.24,
+          official_cost_usd: 25,
+          expected_upstream_quota: 31,
+          official_discount_ratio: 0.145,
+          requests: 80,
+          share_pct: 71.4,
+        },
+      ],
+      daily_trend: [1.02, 1.08, 1.25],
+      latest_feed: {
+        channel_id: 7,
+        channel_name: "Demo上游异常",
+        kind: "rate_up",
+        tag: "涨价",
+        text: "claude · ×1.00 → ×1.24",
+        occurred_at: "2026-12-03T01:00:00Z",
+      },
     },
-  ],
-  models: [
     {
-      channel_id: 7,
-      channel_name: "Demo上游",
-      channel_type: "newapi",
-      model_name: "claude-sonnet-4-5",
-      pricing_source: "real_capture",
-      effective_quota_cny_rate: 0.85,
+      channel_id: 8,
+      channel_name: "StableUpstream",
+      channel_type: "sub2api",
+      site_host: "stable.example.com",
+      base_quota_cny_rate: 1.0,
+      discount_rate: 1.0,
+      effective_quota_cny_rate: 1.0,
+      captured_upstream_quota: 10,
+      expected_upstream_quota: 10,
+      real_cost_cny: 10,
+      expected_cost_cny: 10,
+      official_cost_usd: 10,
+      customer_billed_quota: 14,
+      customer_billed_cny: 14,
+      profit_cny: 4,
+      profit_rate: 0.2857,
       nominal_upstream_ratio: 1.0,
-      real_upstream_ratio: 1.25,
-      ratio_drift_pct: 25,
-      official_input_usd_per_1m: 3,
-      official_output_usd_per_1m: 15,
-      real_input_cny_per_1m: 3.19,
-      real_output_cny_per_1m: 15.94,
-      real_input_usd_per_1m: 0.44,
-      real_output_usd_per_1m: 2.199,
+      real_upstream_ratio: 1.0,
+      ratio_drift_pct: 0,
+      cny_per_official_usd: 1.0,
       official_discount_ratio: 0.138,
-      blended_cny_per_1m: 5.12,
-      requests: 120,
-      input_tokens: 1000000,
-      output_tokens: 500000,
-      cache_read_tokens: 0,
-      cache_create_tokens: 0,
-      total_tokens: 1500000,
-      allocated_upstream_quota: 50,
-      real_cost_cny: 42.5,
-      official_total_cost_usd: 45,
-      customer_billed_cny: 60,
-      profit_cny: 17.5,
-      profit_rate: 0.2917,
+      pricing_source: "real_capture",
+      cost_source: "usage_records_local",
+      coverage_incomplete: false,
+      health_status: "healthy",
+      requests: 30,
+      total_tokens: 400000,
+      model_count: 3,
+      group_count: 1,
+      groups: [
+        {
+          group_name: "default",
+          upstream_ratio: 1.0,
+          official_cost_usd: 10,
+          expected_upstream_quota: 10,
+          official_discount_ratio: 0.138,
+          requests: 30,
+          share_pct: 100,
+        },
+      ],
+      daily_trend: [1.0, 1.0],
     },
   ],
 }
@@ -126,7 +176,7 @@ describe("format helpers for real pricing", () => {
   })
 })
 
-describe("RealModelPricingPage", () => {
+describe("RealModelPricingPage cards view", () => {
   beforeEach(() => {
     mockForceRefetch.mockClear()
     mockRefresh.mockClear()
@@ -143,25 +193,31 @@ describe("RealModelPricingPage", () => {
     })
   })
 
-  it("renders KPI cards, model comparison rows and switches to channel quota rate tab", () => {
+  it("renders per-upstream summary cards with multi-group chips, abnormal filter, and detail dialog", () => {
     render(
       <MemoryRouter>
         <RealModelPricingPage />
       </MemoryRouter>,
     )
 
-    expect(screen.getByText("真实模型价格与中转成本比价")).toBeInTheDocument()
-    expect(screen.getByText("默认 1 刀 = ¥1 RMB")).toBeInTheDocument()
-    expect(screen.getByText("claude-sonnet-4-5")).toBeInTheDocument()
-    expect(screen.getAllByText("1.38 折").length).toBeGreaterThanOrEqual(2)
-    expect(screen.getByText(/毛利率 29\.2%/)).toBeInTheDocument()
-    expect(screen.getByText("1 家")).toBeInTheDocument()
+    expect(screen.getByText("上游倍率核验")).toBeInTheDocument()
+    expect(screen.getByText("默认 1 刀 = ¥1")).toBeInTheDocument()
+    expect(screen.getByText("Demo上游异常")).toBeInTheDocument()
+    expect(screen.getByText("StableUpstream")).toBeInTheDocument()
+    expect(screen.getByText("codex")).toBeInTheDocument()
+    expect(screen.getByText("claude")).toBeInTheDocument()
+    expect(screen.getByText(/29\.2%/)).toBeInTheDocument()
 
-    const channelTab = screen.getByRole("tab", { name: /渠道 1 刀汇率与实测核验/ })
-    fireEvent.mouseDown(channelTab)
-    fireEvent.click(channelTab)
+    // 切换仅看异常过滤掉稳定渠道
+    fireEvent.click(screen.getByRole("switch", { name: "仅看异常" }))
+    expect(screen.getByText("Demo上游异常")).toBeInTheDocument()
+    expect(screen.queryByText("StableUpstream")).not.toBeInTheDocument()
 
-    expect(screen.getByLabelText("Demo上游 1 刀人民币汇率")).toBeInTheDocument()
+    // 点击异常小卡片打开分组拆解与专属 1 刀汇率弹窗
+    fireEvent.click(screen.getByText("Demo上游异常"))
+    expect(screen.getByLabelText("Demo上游异常 专属 1 刀汇率 (¥)")).toBeInTheDocument()
+    expect(screen.getByText("28.6%")).toBeInTheDocument()
+    expect(screen.getByText("71.4%")).toBeInTheDocument()
   })
 })
 

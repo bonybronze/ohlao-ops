@@ -261,7 +261,7 @@ export function AutoPricingPage() {
       <div className="space-y-4">
         <Sub2APIRequiredNotice
           feature="自动调价保供"
-          description="自动调价需要在分组可用账号低于阈值时，参考上游倍率自动上调对应 Sub2API 分组倍率并释放被倍率守护暂停的备用账号，确保分组持续可用。"
+          description="可用账号不足时，跟随上游成本自动上调分组倍率并恢复可用。"
         />
       </div>
     )
@@ -286,7 +286,7 @@ export function AutoPricingPage() {
           <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
             <Link to="/rates/pricing">
               <Coins className="size-3.5 text-brand" />
-              真实模型价格换算
+              上游倍率核验
             </Link>
           </Button>
           {overview?.generated_at ? (
@@ -408,10 +408,10 @@ export function AutoPricingPage() {
           <div>
             <CardTitle className="flex items-center gap-2 text-sm font-semibold">
               <TrendingUp className="size-4 text-brand" />
-              全局跟随上游加价规则（与倍率守护联动）
+              全局调价规则
             </CardTitle>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              当分组健康可用账号低于最低阈值时，按最少需恢复数量挑选最低成本候选账号跟随加价（同时满足加价比例、保底毛利与倍率守护恢复线），并受最高封顶保护。
+              可用低于阈值时按最低成本锚点加价并联动倍率守护，受最高封顶保护。
             </p>
           </div>
           <Button

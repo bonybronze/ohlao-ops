@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build standalone zero-CGO OHLao Ops desktop bundles with embedded frontend assets.
+"""Build standalone zero-CGO OHLao Ops desktop bundles, standalone .exe, and portable .cmd launcher.
 
 Always restores web/dist/ back to a clean .gitkeep placeholder after packaging so
 tracked repository state stays spotless.
@@ -28,6 +28,28 @@ ALL_TARGETS = [
     ("darwin", "amd64"),
     ("linux", "amd64"),
 ]
+
+PORTABLE_CMD_CONTENT = "\r\n".join([
+    "@echo off",
+    "setlocal EnableExtensions",
+    "chcp 65001 >nul 2>&1",
+    "cd /d \"%~dp0\"",
+    "",
+    "if exist \"%~dp0ohlao-ops-desktop.exe\" (",
+    "  start \"\" \"%~dp0ohlao-ops-desktop.exe\" -portable %*",
+    "  exit /b 0",
+    ")",
+    "",
+    "for %%F in (\"%~dp0ohlao-ops-desktop-*.exe\") do (",
+    "  start \"\" \"%%~fF\" -portable %*",
+    "  exit /b 0",
+    ")",
+    "",
+    "echo [ERROR] ohlao-ops-desktop executable not found in \"%~dp0\".",
+    "pause",
+    "exit /b 1",
+    "",
+])
 
 
 def run(cmd: list[str], cwd: pathlib.Path, env: dict[str, str] | None = None) -> None:
@@ -70,7 +92,12 @@ def restore_web_dist() -> None:
         gitkeep.write_text("", encoding="utf-8")
 
 
-def build_target(go_bin: str, goos: str, goarch: str, version: str) -> pathlib.Path:
+def write_portable_cmd(dest: pathlib.Path) -> pathlib.Path:
+    dest.write_bytes(PORTABLE_CMD_CONTENT.encode("ascii"))
+    return dest
+
+
+def build_target(go_bin: str, goos: str, goarch: str, version: str) -> list[pathlib.Path]:
     ext = ".exe" if goos == "windows" else ""
     bin_name = f"ohlao-ops-desktop{ext}"
     stage_dir = OUT_DIR / f"_stage_{goos}_{goarch}"
@@ -88,36 +115,55 @@ def build_target(go_bin: str, goos: str, goarch: str, version: str) -> pathlib.P
 
     readme_hint = (
         f"OHLao Ops Desktop {version} ({goos}/{goarch})\n"
-        "- Double-click or run ohlao-ops-desktop to open the local workbench.\n"
-        "- Create an empty .portable file beside the executable (or pass -portable) for portable storage.\n"
+        "- 双击 ohlao-ops-desktop 启动（数据存放在系统用户目录）。\n"
+        "- 运行 ohlao-ops-desktop-portable.cmd（或传 -portable / 同目录建 .portable）可将配置与 SQLite 数据保存在当前目录 data/ 下。\n"
     )
     (stage_dir / "README.txt").write_text(readme_hint, encoding="utf-8")
 
     clean_version = version if version.startswith("v") else f"v{version}"
     base_name = f"ohlao-ops-desktop-{clean_version}-{goos}-{goarch}"
+    outputs: list[pathlib.Path] = []
     if goos == "windows":
+        staged_cmd = write_portable_cmd(stage_dir / "ohlao-ops-desktop-portable.cmd")
+        standalone_exe = OUT_DIR / f"{base_name}.exe"
+        shutil.copy2(binary_path, standalone_exe)
+        outputs.append(standalone_exe)
+
+        top_cmd = write_portable_cmd(OUT_DIR / "ohlao-ops-desktop-portable.cmd")
+        outputs.append(top_cmd)
+
         archive_path = OUT_DIR / f"{base_name}.zip"
         with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
             for file in stage_dir.iterdir():
                 zf.write(file, arcname=file.name)
+        _ = staged_cmd
+        outputs.append(archive_path)
     else:
         archive_path = OUT_DIR / f"{base_name}.tar.gz"
         with tarfile.open(archive_path, "w:gz") as tf:
             for file in stage_dir.iterdir():
                 tf.add(file, arcname=file.name)
+        outputs.append(archive_path)
 
     shutil.rmtree(stage_dir)
-    return archive_path
+    return outputs
 
 
-def write_checksums(archives: list[pathlib.Path]) -> pathlib.Path:
+def write_checksums(artifacts: list[pathlib.Path]) -> pathlib.Path:
+    seen: set[str] = set()
+    unique_artifacts: list[pathlib.Path] = []
+    for art in artifacts:
+        if art.name not in seen and art.is_file():
+            seen.add(art.name)
+            unique_artifacts.append(art)
+
     lines: list[str] = []
-    for archive in sorted(archives, key=lambda p: p.name):
+    for artifact in sorted(unique_artifacts, key=lambda p: p.name):
         h = hashlib.sha256()
-        with archive.open("rb") as f:
+        with artifact.open("rb") as f:
             for chunk in iter(lambda: f.read(65536), b""):
                 h.update(chunk)
-        lines.append(f"{h.hexdigest()}  {archive.name}")
+        lines.append(f"{h.hexdigest()}  {artifact.name}")
     out_file = OUT_DIR / "SHA256SUMS-desktop.txt"
     out_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return out_file
@@ -125,7 +171,7 @@ def write_checksums(archives: list[pathlib.Path]) -> pathlib.Path:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Build standalone OHLao Ops desktop packages")
-    parser.add_argument("--version", default="v1.2.0", help="Release version tag")
+    parser.add_argument("--version", default="v1.2.1", help="Release version tag")
     parser.add_argument("--target", action="append", default=[], help="Target OS/ARCH (e.g. windows/amd64)")
     parser.add_argument("--all", action="store_true", help="Build all desktop targets")
     parser.add_argument("--skip-frontend", action="store_true", help="Reuse existing frontend/dist")
@@ -151,18 +197,18 @@ def main() -> int:
         run([pnpm_bin, "build"], FRONTEND_DIR, env={"CI": "true"})
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    archives: list[pathlib.Path] = []
+    artifacts: list[pathlib.Path] = []
     try:
         sync_web_dist()
         for goos, goarch in targets:
-            archives.append(build_target(go_bin, goos, goarch, args.version))
+            artifacts.extend(build_target(go_bin, goos, goarch, args.version))
     finally:
         restore_web_dist()
 
-    checksum_file = write_checksums(archives)
-    print("Built desktop packages:")
-    for archive in archives:
-        print(f"  - {archive.relative_to(ROOT)}")
+    checksum_file = write_checksums(artifacts)
+    print("Built desktop artifacts:")
+    for artifact in artifacts:
+        print(f"  - {artifact.relative_to(ROOT)}")
     print(f"  - {checksum_file.relative_to(ROOT)}")
     return 0
 

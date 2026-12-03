@@ -556,7 +556,7 @@ export function useOHLaoSecurityPolicy(enabled = true) {
 }
 
 export function useOHLaoRealModelPricing(
-  range = "today",
+  range = "7d",
   start = "",
   end = "",
   channelIDs: number[] | null = null,
@@ -581,7 +581,7 @@ export function useOHLaoRealModelPricing(
     params.set("official_usd_cny", String(previewRates.officialUSDCNY))
   }
   const path = enabled ? `/ohlao/real-model-pricing?${params.toString()}` : null
-  const query = useApi<OHLaoRealModelPricingSnapshot>(path)
+  const query = useApi<OHLaoRealModelPricingSnapshot>(path, { staleTimeMs: 60_000 })
   const [forceLoading, setForceLoading] = useState(false)
 
   async function forceRefetch() {

@@ -49,7 +49,7 @@ describe('ops-navigation', () => {
     expect(workspaceTitle('/status')).toBe('状态监控')
     expect(workspaceTitle('/pools')).toBe('号池管理')
     expect(workspaceTitle('/rates')).toBe('倍率守护')
-    expect(workspaceTitle('/rates/pricing')).toBe('倍率守护 · 真实模型价格')
+    expect(workspaceTitle('/rates/pricing')).toBe('倍率守护 · 上游倍率核验')
     expect(workspaceTitle('/rates/auto-pricing')).toBe('倍率守护 · 自动调价保供')
     expect(workspaceTitle('/channels')).toBe('渠道管理')
     expect(workspaceTitle('/analysis')).toBe('经营分析')

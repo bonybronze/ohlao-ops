@@ -393,8 +393,7 @@ export function WorkbenchAlertsCenter({
 
       {expanded && alerts.length > 0 ? (
         <CardContent className="space-y-2.5 border-t border-border/60 pt-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="text-[11px] text-muted-foreground">点击任意告警卡片可直达对应处理页面</span>
+          <div className="flex flex-wrap items-center justify-end gap-2 text-xs">
             <div className="flex flex-wrap items-center gap-1.5">
               <Link
                 to="/channels"
@@ -472,9 +471,7 @@ function HomeStandaloneSummary({
       <CardHeader className="flex flex-col gap-2 pb-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <CardTitle className="text-sm font-semibold">纯上游监控摘要</CardTitle>
-          <p className="mt-1 text-xs text-muted-foreground">
-            当前未连接 Sub2API 主站库，已聚焦全部上游渠道监控、倍率变化与告警；可随时在系统设置中按需解锁主站能力。
-          </p>
+          <p className="mt-0.5 text-xs text-muted-foreground">未连接 Sub2API，仅监控上游渠道。</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link
@@ -566,7 +563,6 @@ function HomeHealthSummary({ accounts, loading }: { accounts: OHLaoSchedulerAcco
                 ))}
               </span>
             </div>
-            <p className="truncate text-[11px] text-muted-foreground">主站账号实时水位；完整分组时间线见状态监控</p>
           </div>
         </div>
 

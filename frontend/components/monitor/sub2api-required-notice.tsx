@@ -17,7 +17,7 @@ export function Sub2APIRequiredNotice({
         title={`${feature}需接入主站数据源`}
         description={
           description ||
-          "当前处于「纯上游监控模式」，所有上游渠道余额、倍率变化监控与多渠道告警均已可独立运行。接入 Sub2API 主站 PostgreSQL / Admin API 后，将自动解锁本页全部能力。"
+          "当前为「纯上游监控模式」；接入 Sub2API 主站后解锁全部功能。"
         }
       >
         <div className="mt-2 flex flex-wrap items-center justify-center gap-2">

@@ -149,8 +149,8 @@ export default function ProxyPoolsPage() {
     <div className="space-y-3">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <p className="text-sm text-muted-foreground">
-            统一登记 Resin、JF 或自定义代理池；出口只做质量、测速和账号占用展示，不参与自动调度。
+          <p className="text-xs text-muted-foreground">
+            出站代理池只做连通测速与占用展示。
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -170,9 +170,8 @@ export default function ProxyPoolsPage() {
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-base font-semibold">
               <Router className="size-4" />
-              代理池设置
+              代理池
             </CardTitle>
-            <p className="text-xs text-muted-foreground">每个池可以代表一套 Resin、订阅源或自建代理服务。</p>
           </CardHeader>
           <CardContent className="space-y-2">
             {list.length === 0 ? (

@@ -204,9 +204,6 @@ export function AIAdvisorPanel({
           <BrainCircuit className="size-4 shrink-0 text-muted-foreground" />
           <div className="min-w-0">
             <CardTitle className="text-base font-semibold">AI 增强补充</CardTitle>
-            <p className="mt-1 text-xs text-muted-foreground">
-              规则先决定健康、可用性与安全边界；AI 只补充安全范围内的优先级建议
-            </p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -231,14 +228,14 @@ export function AIAdvisorPanel({
           <section className={cn("flex min-h-16 items-center justify-between gap-4 rounded-[var(--ui-radius)] border px-3 py-2.5", draft.enabled ? "border-primary/30 bg-primary/5" : "border-border/60")}>
             <div className="min-w-0">
               <p className="text-sm font-medium text-foreground">启用 AI 诊断建议</p>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">点击「立即评估」按需诊断全局账号状态，由人工逐条确认采纳。</p>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">按需诊断并逐条确认执行</p>
             </div>
             <Switch checked={draft.enabled} disabled={busy} onCheckedChange={(enabled) => updateDraft({ enabled })} aria-label="启用 AI 增强" />
           </section>
           <section className={cn("flex min-h-16 items-center justify-between gap-4 rounded-[var(--ui-radius)] border px-3 py-2.5", draft.auto_schedule ? "border-warning/40 bg-warning/5" : "border-border/60")}>
             <div className="min-w-0">
               <p className="text-sm font-medium text-foreground">定时自动诊断（默认关闭）</p>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">关闭可避免后台按周期重复消耗 Token，随时可手动点「立即评估」。</p>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">按周期自动评估，默认关闭省 Token</p>
             </div>
             <Switch checked={draft.auto_schedule} disabled={busy || !draft.enabled} onCheckedChange={(auto_schedule) => updateDraft({ auto_schedule })} aria-label="定时自动诊断" />
           </section>

@@ -198,7 +198,7 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
       <div className="space-y-3">
         <InstanceDataNotice
           title="当前副站尚未接入实时监控数据源"
-          detail={`当前选择的实例（${selectedInstanceID}）不会读取或展示主站数据。接入该副站的运行采集器后，这里会显示它自己的监控状态。`}
+          detail={`实例 ${selectedInstanceID} 暂未接入 collector。`}
         />
       </div>
     )
@@ -352,39 +352,6 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
 
 export default function RuntimePage() {
   return <RuntimeWorkspace view="overview" />
-}
-
-function DetachedInstanceNotice({ instanceID }: { instanceID: string }) {
-  return (
-    <Card className="border-dashed bg-muted/20">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
-          <Server className="size-4 text-muted-foreground" />
-          该实例还没有接入实时监控数据源
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3 text-sm text-muted-foreground">
-        <p>
-          当前选择的是 <span className="font-mono text-foreground">{instanceID}</span>，但实时监控接口目前只连接主站
-          Sub2API 数据库。为了避免误判，这里不会继续展示主站指标。
-        </p>
-        <div className="grid gap-2 rounded-lg border border-border bg-background p-3 text-xs sm:grid-cols-3">
-          <div>
-            <p className="font-semibold text-foreground">1. 副站采集端</p>
-            <p className="mt-1">在副站部署轻量 collector 或开放受控监控 API。</p>
-          </div>
-          <div>
-            <p className="font-semibold text-foreground">2. 中心数据源</p>
-            <p className="mt-1">在 OHLao Ops 中为实例配置监控地址和密钥。</p>
-          </div>
-          <div>
-            <p className="font-semibold text-foreground">3. 页面按实例切换</p>
-            <p className="mt-1">实时监控、智能调度、状态监控分别读取选中实例。</p>
-          </div>
-        </div>
-      </CardContent>
-    </Card>
-  )
 }
 
 function WindowSelector({

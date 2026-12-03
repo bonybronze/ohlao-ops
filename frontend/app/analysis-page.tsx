@@ -382,7 +382,6 @@ export default function AnalysisPage() {
           <CardHeader className="flex flex-row items-center justify-between border-b border-border/70 px-4 py-2.5">
             <div>
               <CardTitle className="text-sm font-semibold">消耗核算口径</CardTitle>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">按实际 API 调用计费收入与上游消耗成本核算毛利</p>
             </div>
             <Badge variant="outline" className="text-[11px] whitespace-nowrap shrink-0">Accrual / Usage</Badge>
           </CardHeader>

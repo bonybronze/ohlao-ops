@@ -94,8 +94,8 @@ export default function SubscriptionLedgerPage() {
         </Button>
       </LedgerSectionTabs>
 
-      <div className="rounded-[var(--ui-radius)] border border-brand/20 bg-brand/5 px-3 py-2 text-xs text-brand">
-        套餐单独核算：在线购卡订单在付款日计收入，后台人工分配/兑换订阅不计在线付款订单，但下方完整列示所有生效中订阅及额度消耗。
+      <div className="rounded-[var(--ui-radius)] border border-brand/20 bg-brand/5 px-3 py-1.5 text-xs text-brand">
+        套餐独立核算：在线订单按付款日计收，人工/兑换订阅仅统计消耗用量。
       </div>
 
       <div className="grid grid-cols-2 gap-2 @min-[800px]:grid-cols-5" aria-busy={ledger.loading}>

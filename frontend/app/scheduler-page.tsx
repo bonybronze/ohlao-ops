@@ -493,7 +493,6 @@ export default function SchedulerPage() {
           <div className="flex flex-col gap-2 xl:flex-row xl:items-center">
             <div>
               <CardTitle className="text-base font-semibold">分组调度池</CardTitle>
-              <p className="mt-1 text-xs text-muted-foreground">异常分组优先展示，主池、观察保底、暂停冷却分开看。</p>
             </div>
             <Segmented
               value={groupMode}

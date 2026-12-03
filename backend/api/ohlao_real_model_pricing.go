@@ -19,7 +19,7 @@ import (
 	"github.com/lib/pq"
 )
 
-const ohlaoRealPricingCacheTTL = 15 * time.Second
+const ohlaoRealPricingCacheTTL = 5 * time.Minute
 
 type ohlaoRealPricingExchangeRates struct {
 	DefaultQuotaCNYRate float64 `json:"default_quota_cny_rate"`
@@ -30,7 +30,9 @@ type ohlaoRealPricingExchangeRates struct {
 
 type ohlaoRealPricingSummary struct {
 	TotalCapturedUpstreamQuota float64  `json:"total_captured_upstream_quota"`
+	TotalExpectedUpstreamQuota float64  `json:"total_expected_upstream_quota"`
 	TotalRealCostCNY           float64  `json:"total_real_cost_cny"`
+	TotalExpectedCostCNY       float64  `json:"total_expected_cost_cny"`
 	TotalOfficialCostUSD       float64  `json:"total_official_cost_usd"`
 	TotalCustomerBilledQuota   float64  `json:"total_customer_billed_quota"`
 	TotalCustomerBilledCNY     float64  `json:"total_customer_billed_cny"`
@@ -41,95 +43,108 @@ type ohlaoRealPricingSummary struct {
 	RealCaptureChannels        int      `json:"real_capture_channels"`
 	NominalFallbackChannels    int      `json:"nominal_fallback_channels"`
 	DriftAlertChannels         int      `json:"drift_alert_channels"`
-	ModelRowCount              int      `json:"model_row_count"`
+	AbnormalChannels           int      `json:"abnormal_channels"`
+	FluctuatingChannels        int      `json:"fluctuating_channels"`
+	HealthyChannels            int      `json:"healthy_channels"`
+}
+
+type ohlaoRealChannelGroupBreakdown struct {
+	GroupName             string   `json:"group_name"`
+	UpstreamRatio         float64  `json:"upstream_ratio"`
+	OfficialCostUSD       float64  `json:"official_cost_usd"`
+	ExpectedUpstreamQuota float64  `json:"expected_upstream_quota"`
+	OfficialDiscountRatio *float64 `json:"official_discount_ratio,omitempty"`
+	Requests              int64    `json:"requests"`
+	SharePct              float64  `json:"share_pct"`
+}
+
+type ohlaoChannelLatestFeed struct {
+	ChannelID   uint      `json:"channel_id"`
+	ChannelName string    `json:"channel_name"`
+	Kind        string    `json:"kind"` // rate_up | rate_down | notice
+	Tag         string    `json:"tag"`  // 涨价 | 降价 | 通知
+	Text        string    `json:"text"`
+	OccurredAt  time.Time `json:"occurred_at"`
 }
 
 type ohlaoRealChannelPricingSummary struct {
-	ChannelID             uint     `json:"channel_id"`
-	ChannelName           string   `json:"channel_name"`
-	ChannelType           string   `json:"channel_type"`
-	QuotaCNYRateCustom    *float64 `json:"quota_cny_rate_custom,omitempty"`
-	BaseQuotaCNYRate      float64  `json:"base_quota_cny_rate"`
-	DiscountRate          float64  `json:"discount_rate"`
-	EffectiveQuotaCNYRate float64  `json:"effective_quota_cny_rate"`
-	CapturedUpstreamQuota float64  `json:"captured_upstream_quota"`
-	RealCostCNY           float64  `json:"real_cost_cny"`
-	OfficialCostUSD       float64  `json:"official_cost_usd"`
-	CustomerBilledQuota   float64  `json:"customer_billed_quota"`
-	CustomerBilledCNY     float64  `json:"customer_billed_cny"`
-	ProfitCNY             float64  `json:"profit_cny"`
-	ProfitRate            *float64 `json:"profit_rate,omitempty"`
-	NominalUpstreamRatio  *float64 `json:"nominal_upstream_ratio,omitempty"`
-	RealUpstreamRatio     *float64 `json:"real_upstream_ratio,omitempty"`
-	RatioDriftPct         *float64 `json:"ratio_drift_pct,omitempty"`
-	CNYPerOfficialUSD     *float64 `json:"cny_per_official_usd,omitempty"`
-	OfficialDiscountRatio *float64 `json:"official_discount_ratio,omitempty"`
-	PricingSource         string   `json:"pricing_source"`
-	CostSource            string   `json:"cost_source,omitempty"`
-	CoverageIncomplete    bool     `json:"coverage_incomplete"`
-	Requests              int64    `json:"requests"`
-	TotalTokens           int64    `json:"total_tokens"`
-}
-
-type ohlaoRealModelPricingRow struct {
-	ChannelID              uint     `json:"channel_id"`
-	ChannelName            string   `json:"channel_name"`
-	ChannelType            string   `json:"channel_type"`
-	ModelName              string   `json:"model_name"`
-	PricingSource          string   `json:"pricing_source"`
-	EffectiveQuotaCNYRate  float64  `json:"effective_quota_cny_rate"`
-	NominalUpstreamRatio   *float64 `json:"nominal_upstream_ratio,omitempty"`
-	RealUpstreamRatio      *float64 `json:"real_upstream_ratio,omitempty"`
-	RatioDriftPct          *float64 `json:"ratio_drift_pct,omitempty"`
-	OfficialInputUSDPer1M  *float64 `json:"official_input_usd_per_1m,omitempty"`
-	OfficialOutputUSDPer1M *float64 `json:"official_output_usd_per_1m,omitempty"`
-	RealInputCNYPer1M      *float64 `json:"real_input_cny_per_1m,omitempty"`
-	RealOutputCNYPer1M     *float64 `json:"real_output_cny_per_1m,omitempty"`
-	RealInputUSDPer1M      *float64 `json:"real_input_usd_per_1m,omitempty"`
-	RealOutputUSDPer1M     *float64 `json:"real_output_usd_per_1m,omitempty"`
-	OfficialDiscountRatio  *float64 `json:"official_discount_ratio,omitempty"`
-	BlendedCNYPer1M        *float64 `json:"blended_cny_per_1m,omitempty"`
-	Requests               int64    `json:"requests"`
-	InputTokens            int64    `json:"input_tokens"`
-	OutputTokens           int64    `json:"output_tokens"`
-	CacheReadTokens        int64    `json:"cache_read_tokens"`
-	CacheCreateTokens      int64    `json:"cache_create_tokens"`
-	TotalTokens            int64    `json:"total_tokens"`
-	AllocatedUpstreamQuota float64  `json:"allocated_upstream_quota"`
-	RealCostCNY            float64  `json:"real_cost_cny"`
-	OfficialTotalCostUSD   float64  `json:"official_total_cost_usd"`
-	CustomerBilledCNY      float64  `json:"customer_billed_cny"`
-	ProfitCNY              float64  `json:"profit_cny"`
-	ProfitRate             *float64 `json:"profit_rate,omitempty"`
+	ChannelID             uint                             `json:"channel_id"`
+	ChannelName           string                           `json:"channel_name"`
+	ChannelType           string                           `json:"channel_type"`
+	SiteHost              string                           `json:"site_host,omitempty"`
+	ExternalRechargeURL   string                           `json:"external_recharge_url,omitempty"`
+	LastBalance           *float64                         `json:"last_balance,omitempty"`
+	QuotaCNYRateCustom    *float64                         `json:"quota_cny_rate_custom,omitempty"`
+	BaseQuotaCNYRate      float64                          `json:"base_quota_cny_rate"`
+	DiscountRate          float64                          `json:"discount_rate"`
+	EffectiveQuotaCNYRate float64                          `json:"effective_quota_cny_rate"`
+	CapturedUpstreamQuota float64                          `json:"captured_upstream_quota"`
+	ExpectedUpstreamQuota float64                          `json:"expected_upstream_quota"`
+	RealCostCNY           float64                          `json:"real_cost_cny"`
+	ExpectedCostCNY       float64                          `json:"expected_cost_cny"`
+	OfficialCostUSD       float64                          `json:"official_cost_usd"`
+	UnmatchedOfficialUSD  float64                          `json:"unmatched_official_usd,omitempty"`
+	CustomerBilledQuota   float64                          `json:"customer_billed_quota"`
+	CustomerBilledCNY     float64                          `json:"customer_billed_cny"`
+	ProfitCNY             float64                          `json:"profit_cny"`
+	ProfitRate            *float64                         `json:"profit_rate,omitempty"`
+	NominalUpstreamRatio  *float64                         `json:"nominal_upstream_ratio,omitempty"`
+	RealUpstreamRatio     *float64                         `json:"real_upstream_ratio,omitempty"`
+	RatioDriftPct         *float64                         `json:"ratio_drift_pct,omitempty"`
+	CNYPerOfficialUSD     *float64                         `json:"cny_per_official_usd,omitempty"`
+	OfficialDiscountRatio *float64                         `json:"official_discount_ratio,omitempty"`
+	PricingSource         string                           `json:"pricing_source"`
+	CostSource            string                           `json:"cost_source,omitempty"`
+	CoverageIncomplete    bool                             `json:"coverage_incomplete"`
+	HealthStatus          string                           `json:"health_status"` // abnormal | fluctuating | healthy | idle
+	AbnormalReasons       []string                         `json:"abnormal_reasons,omitempty"`
+	Requests              int64                            `json:"requests"`
+	TotalTokens           int64                            `json:"total_tokens"`
+	ModelCount            int                              `json:"model_count"`
+	GroupCount            int                              `json:"group_count"`
+	Groups                []ohlaoRealChannelGroupBreakdown `json:"groups"`
+	DailyTrend            []float64                        `json:"daily_trend,omitempty"`
+	LatestFeed            *ohlaoChannelLatestFeed          `json:"latest_feed,omitempty"`
 }
 
 type ohlaoRealModelPricingSnapshot struct {
-	RangeKey        string                           `json:"range_key"`
-	RangeLabel      string                           `json:"range_label"`
-	RangeStart      string                           `json:"range_start"`
-	RangeEnd        string                           `json:"range_end"`
-	GeneratedAt     time.Time                        `json:"generated_at"`
-	Sub2APIConnected bool                            `json:"sub2api_connected"`
-	Sub2APIError    string                           `json:"sub2api_error,omitempty"`
-	ExchangeRates   ohlaoRealPricingExchangeRates    `json:"exchange_rates"`
-	Summary         ohlaoRealPricingSummary          `json:"summary"`
-	Channels        []ohlaoRealChannelPricingSummary `json:"channels"`
-	Models          []ohlaoRealModelPricingRow       `json:"models"`
+	RangeKey         string                           `json:"range_key"`
+	RangeLabel       string                           `json:"range_label"`
+	RangeStart       string                           `json:"range_start"`
+	RangeEnd         string                           `json:"range_end"`
+	GeneratedAt      time.Time                        `json:"generated_at"`
+	Sub2APIConnected bool                             `json:"sub2api_connected"`
+	Sub2APIError     string                           `json:"sub2api_error,omitempty"`
+	ExchangeRates    ohlaoRealPricingExchangeRates    `json:"exchange_rates"`
+	Summary          ohlaoRealPricingSummary          `json:"summary"`
+	Channels         []ohlaoRealChannelPricingSummary `json:"channels"`
+	RecentFeeds      []ohlaoChannelLatestFeed         `json:"recent_feeds,omitempty"`
 }
 
-type ohlaoChannelModelUsageAgg struct {
+type ohlaoChannelAccountDailyAgg struct {
 	ChannelID            uint
-	ModelName            string
+	AccountID            int64
+	Day                  string
+	UpstreamGroup        string
+	UpstreamRatio        float64
 	Requests             int64
-	InputTokens          int64
-	OutputTokens         int64
-	CacheReadTokens      int64
-	CacheCreateTokens    int64
-	OfficialInputUSD     float64
-	OfficialOutputUSD    float64
-	OfficialCacheUSD     float64
+	TotalTokens          int64
 	OfficialTotalCostUSD float64
 	CustomerBilledQuota  float64
+}
+
+type ohlaoChannelTrendInputs struct {
+	DailyCapturedQuota map[uint]map[string]float64
+	DailyAccounts      []ohlaoChannelAccountDailyAgg
+	ModelCounts        map[uint]int
+	SnapshotsByChannel map[uint][]storage.RateSnapshot
+	LatestFeeds        map[uint]*ohlaoChannelLatestFeed
+	RecentFeeds        []ohlaoChannelLatestFeed
+}
+
+type ohlaoAccountUpstreamMatch struct {
+	GroupName string
+	Ratio     float64
 }
 
 type ohlaoRealPricingCacheEntry struct {
@@ -144,10 +159,10 @@ type ohlaoRealPricingFlight struct {
 }
 
 var (
-	ohlaoRealPricingCacheMu           sync.Mutex
-	ohlaoRealPricingCache             = map[string]ohlaoRealPricingCacheEntry{}
-	ohlaoRealPricingFlightsMu         sync.Mutex
-	ohlaoRealPricingFlights           = map[string]*ohlaoRealPricingFlight{}
+	ohlaoRealPricingCacheMu              sync.Mutex
+	ohlaoRealPricingCache                = map[string]ohlaoRealPricingCacheEntry{}
+	ohlaoRealPricingFlightsMu            sync.Mutex
+	ohlaoRealPricingFlights              = map[string]*ohlaoRealPricingFlight{}
 	buildOHLaoRealModelPricingSnapshotFn = buildOHLaoRealModelPricingSnapshot
 )
 
@@ -155,69 +170,6 @@ func clearOHLaoRealPricingCache() {
 	ohlaoRealPricingCacheMu.Lock()
 	ohlaoRealPricingCache = map[string]ohlaoRealPricingCacheEntry{}
 	ohlaoRealPricingCacheMu.Unlock()
-}
-
-type officialModelBasePriceEntry struct {
-	pattern   string
-	inputUSD  float64
-	outputUSD float64
-}
-
-var officialModelBasePriceCatalog = []officialModelBasePriceEntry{
-	{pattern: "claude-opus-4-6", inputUSD: 5.0, outputUSD: 25.0},
-	{pattern: "claude-opus-4-5", inputUSD: 5.0, outputUSD: 25.0},
-	{pattern: "claude-opus-4-1", inputUSD: 15.0, outputUSD: 75.0},
-	{pattern: "claude-opus-4", inputUSD: 15.0, outputUSD: 75.0},
-	{pattern: "claude-sonnet-4-6", inputUSD: 3.0, outputUSD: 15.0},
-	{pattern: "claude-sonnet-4-5", inputUSD: 3.0, outputUSD: 15.0},
-	{pattern: "claude-sonnet-4", inputUSD: 3.0, outputUSD: 15.0},
-	{pattern: "claude-3-7-sonnet", inputUSD: 3.0, outputUSD: 15.0},
-	{pattern: "claude-3-5-sonnet", inputUSD: 3.0, outputUSD: 15.0},
-	{pattern: "claude-haiku-4-5", inputUSD: 1.0, outputUSD: 5.0},
-	{pattern: "claude-3-5-haiku", inputUSD: 0.8, outputUSD: 4.0},
-	{pattern: "gpt-5-mini", inputUSD: 0.25, outputUSD: 2.0},
-	{pattern: "gpt-5-nano", inputUSD: 0.05, outputUSD: 0.4},
-	{pattern: "gpt-5", inputUSD: 1.25, outputUSD: 10.0},
-	{pattern: "gpt-4o-mini", inputUSD: 0.15, outputUSD: 0.6},
-	{pattern: "gpt-4o", inputUSD: 2.5, outputUSD: 10.0},
-	{pattern: "gpt-4.1-mini", inputUSD: 0.4, outputUSD: 1.6},
-	{pattern: "gpt-4.1-nano", inputUSD: 0.1, outputUSD: 0.4},
-	{pattern: "gpt-4.1", inputUSD: 2.0, outputUSD: 8.0},
-	{pattern: "o4-mini", inputUSD: 1.1, outputUSD: 4.4},
-	{pattern: "o3-mini", inputUSD: 1.1, outputUSD: 4.4},
-	{pattern: "o3", inputUSD: 2.0, outputUSD: 8.0},
-	{pattern: "gemini-2.5-pro", inputUSD: 1.25, outputUSD: 10.0},
-	{pattern: "gemini-2.5-flash-lite", inputUSD: 0.1, outputUSD: 0.4},
-	{pattern: "gemini-2.5-flash", inputUSD: 0.3, outputUSD: 2.5},
-	{pattern: "deepseek-reasoner", inputUSD: 0.55, outputUSD: 2.19},
-	{pattern: "deepseek-r1", inputUSD: 0.55, outputUSD: 2.19},
-	{pattern: "deepseek-chat", inputUSD: 0.27, outputUSD: 1.1},
-	{pattern: "deepseek-v3", inputUSD: 0.27, outputUSD: 1.1},
-}
-
-var representativeFallbackModels = []string{
-	"claude-sonnet-4-5",
-	"claude-opus-4-6",
-	"gpt-5",
-	"gemini-2.5-pro",
-	"deepseek-chat",
-	"deepseek-reasoner",
-}
-
-func ohlaoOfficialModelBasePrice(modelName string) (inputUSDPer1M, outputUSDPer1M float64, ok bool) {
-	normalized := strings.ToLower(strings.TrimSpace(modelName))
-	if normalized == "" {
-		return 0, 0, false
-	}
-	if slash := strings.LastIndex(normalized, "/"); slash >= 0 && slash+1 < len(normalized) {
-		normalized = normalized[slash+1:]
-	}
-	for _, entry := range officialModelBasePriceCatalog {
-		if strings.Contains(normalized, entry.pattern) {
-			return entry.inputUSD, entry.outputUSD, true
-		}
-	}
-	return 0, 0, false
 }
 
 func roundPricing6(v float64) float64 {
@@ -235,6 +187,13 @@ func floatPtr6(v float64) *float64 {
 	return &rounded
 }
 
+func positiveDivPtr(numerator, denominator float64) *float64 {
+	if denominator <= 0 || math.IsNaN(numerator) || math.IsInf(numerator, 0) {
+		return nil
+	}
+	return floatPtr6(numerator / denominator)
+}
+
 func parseOptionalFloatQuery(c *gin.Context, key string) (float64, bool, error) {
 	raw := strings.TrimSpace(c.Query(key))
 	if raw == "" {
@@ -247,13 +206,81 @@ func parseOptionalFloatQuery(c *gin.Context, key string) (float64, bool, error) 
 	return parsed, true, nil
 }
 
+// ohlaoRealPricingRangeFromQuery 仅使用已结束的完整自然日，默认近 7 天，避免当日实时未闭合窗口导致假偏差。
+func ohlaoRealPricingRangeFromQuery(c *gin.Context) ohlaoBillingRange {
+	loc := ohlaoBillingLocation()
+	now := time.Now().In(loc)
+	dayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
+	key := strings.ToLower(strings.TrimSpace(c.DefaultQuery("range", "7d")))
+	if key == "" || key == "today" {
+		if key == "today" {
+			key = "yesterday"
+		} else {
+			key = "7d"
+		}
+	}
+
+	r := ohlaoBillingRange{
+		Key:   "7d",
+		Label: "近7天",
+		Start: dayStart.AddDate(0, 0, -7),
+		End:   dayStart,
+	}
+	switch key {
+	case "yesterday":
+		r = ohlaoBillingRange{
+			Key:   "yesterday",
+			Label: "昨日",
+			Start: dayStart.AddDate(0, 0, -1),
+			End:   dayStart,
+		}
+	case "7d":
+		// default
+	case "30d":
+		r = ohlaoBillingRange{
+			Key:   "30d",
+			Label: "近30天",
+			Start: dayStart.AddDate(0, 0, -30),
+			End:   dayStart,
+		}
+	case "last_month":
+		monthStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, loc)
+		r = ohlaoBillingRange{
+			Key:   "last_month",
+			Label: "上月",
+			Start: monthStart.AddDate(0, -1, 0),
+			End:   monthStart,
+		}
+	case "custom":
+		start, startOK := parseOHLaoBillingDate(c.Query("start"), loc)
+		end, endOK := parseOHLaoBillingDate(c.Query("end"), loc)
+		if startOK && endOK && !end.Before(start) {
+			endExclusive := end.AddDate(0, 0, 1)
+			if endExclusive.After(dayStart) {
+				endExclusive = dayStart
+			}
+			if endExclusive.After(start) {
+				r = ohlaoBillingRange{
+					Key:   "custom",
+					Label: "自定义",
+					Start: start,
+					End:   endExclusive,
+				}
+			}
+		}
+	}
+	r.StartLabel = r.Start.Format("2006-01-02")
+	r.EndLabel = r.End.AddDate(0, 0, -1).Format("2006-01-02")
+	return r
+}
+
 func ohlaoRealModelPricing(c *gin.Context, d *Deps) {
 	if d == nil || d.DB == nil || d.Channels == nil {
 		fail(c, http.StatusInternalServerError, errors.New("ops services are not configured"))
 		return
 	}
 
-	billingRange := ohlaoBillingRangeFromQuery(c)
+	billingRange := ohlaoRealPricingRangeFromQuery(c)
 	channelIDs := parseChannelIDSet(c.Query("channel_ids"))
 	force := ohlaoRateMonitorForceRefresh(c)
 
@@ -290,7 +317,7 @@ func ohlaoRealModelPricing(c *gin.Context, d *Deps) {
 	}
 
 	channelKey := ohlaoRateMonitorChannelKey(channelIDs)
-	cacheKey := fmt.Sprintf("real-pricing:%s:%s:%s:%s", billingRange.Key, billingRange.StartLabel, billingRange.EndLabel, channelKey)
+	cacheKey := fmt.Sprintf("real-pricing:v2:%s:%s:%s:%s", billingRange.Key, billingRange.StartLabel, billingRange.EndLabel, channelKey)
 
 	if !force && !usingCustomPreview {
 		ohlaoRealPricingCacheMu.Lock()
@@ -349,7 +376,7 @@ func ohlaoRealModelPricing(c *gin.Context, d *Deps) {
 					panic(fl.err)
 				}
 			}()
-			ctx, cancel := detachedContextWithTimeout(c, 15*time.Second)
+			ctx, cancel := detachedContextWithTimeout(c, 20*time.Second)
 			defer cancel()
 			snapshot, err = buildOHLaoRealModelPricingSnapshotFn(ctx, d, billingRange, channelIDs, rates, false)
 		}()
@@ -363,9 +390,9 @@ func ohlaoRealModelPricing(c *gin.Context, d *Deps) {
 		return
 	}
 
-	timeout := 15 * time.Second
+	timeout := 20 * time.Second
 	if force {
-		timeout = 30 * time.Second
+		timeout = 35 * time.Second
 	}
 	ctx, cancel := contextWithTimeout(c, timeout)
 	defer cancel()
@@ -413,14 +440,16 @@ func buildOHLaoRealModelPricingSnapshot(
 
 	channels := make([]storage.Channel, 0, len(allChannels))
 	for _, ch := range allChannels {
+		if ch.ArchivedAt != nil {
+			continue
+		}
 		if len(channelIDs) > 0 && !channelIDs[ch.ID] {
 			continue
 		}
 		channels = append(channels, ch)
 	}
 
-	nominalRatios := loadFallbackNominalChannelRatios(d, channels)
-	if forceSync && billingRange.Key != "total" {
+	if forceSync {
 		monitored := make([]storage.Channel, 0, len(channels))
 		for _, ch := range channels {
 			if ch.MonitorEnabled {
@@ -437,16 +466,21 @@ func buildOHLaoRealModelPricingSnapshot(
 		channelCosts = map[uint]ohlaoChannelCostResult{}
 	}
 
+	trendRange := ohlaoRealPricingTrendRange(billingRange)
+	snapshotsByChannel := loadRateSnapshotsByChannel(d, channels)
+	latestFeeds, recentFeeds := loadChannelRecentFeeds(ctx, d, channels)
+	dailyCaptured := loadChannelDailyCostMap(ctx, d, trendRange, channels)
+
+	inputs := ohlaoChannelTrendInputs{
+		DailyCapturedQuota: dailyCaptured,
+		SnapshotsByChannel: snapshotsByChannel,
+		LatestFeeds:        latestFeeds,
+		RecentFeeds:        recentFeeds,
+	}
+
 	sub2DB, sub2Err := openSub2DB(ctx)
 	if sub2Err != nil {
-		snap := computeOHLaoRealModelPricingSnapshot(
-			billingRange,
-			rates,
-			channels,
-			channelCosts,
-			nominalRatios,
-			nil,
-		)
+		snap := computeOHLaoRealModelPricingSnapshot(billingRange, trendRange, rates, channels, channelCosts, inputs)
 		snap.Sub2APIConnected = false
 		snap.Sub2APIError = sub2Err.Error()
 		return snap, nil
@@ -454,14 +488,7 @@ func buildOHLaoRealModelPricingSnapshot(
 
 	accounts, err := loadOHLaoAccountKeyBaselines(ctx, sub2DB)
 	if err != nil {
-		snap := computeOHLaoRealModelPricingSnapshot(
-			billingRange,
-			rates,
-			channels,
-			channelCosts,
-			nominalRatios,
-			nil,
-		)
+		snap := computeOHLaoRealModelPricingSnapshot(billingRange, trendRange, rates, channels, channelCosts, inputs)
 		snap.Sub2APIConnected = false
 		snap.Sub2APIError = err.Error()
 		return snap, nil
@@ -470,11 +497,21 @@ func buildOHLaoRealModelPricingSnapshot(
 	var rateItems []ohlaoRateMonitorItem
 	if d.ChannelSvc != nil {
 		rateItems, _ = buildOHLaoRateMonitorItems(ctx, d, channels, accounts, channelIDs)
-		for _, item := range rateItems {
-			if item.Matched && item.UpstreamRatio != nil && *item.UpstreamRatio > 0 {
-				if _, exists := nominalRatios[item.ChannelID]; !exists || item.Schedulable {
-					nominalRatios[item.ChannelID] = *item.UpstreamRatio
-				}
+	}
+
+	accountMatchMap := map[int64]ohlaoAccountUpstreamMatch{}
+	for _, item := range rateItems {
+		if !item.Matched || item.UpstreamRatio == nil || *item.UpstreamRatio <= 0 || item.AccountID <= 0 {
+			continue
+		}
+		if _, exists := accountMatchMap[item.AccountID]; !exists {
+			groupName := strings.TrimSpace(item.UpstreamGroup)
+			if groupName == "" {
+				groupName = "默认分组"
+			}
+			accountMatchMap[item.AccountID] = ohlaoAccountUpstreamMatch{
+				GroupName: groupName,
+				Ratio:     *item.UpstreamRatio,
 			}
 		}
 	}
@@ -483,55 +520,215 @@ func buildOHLaoRealModelPricingSnapshot(
 	applyManualChannelAttributionsToMeta(ctx, d, accountMeta, channels, accounts, channelIDs)
 
 	accountIDs := sortedRateMonitorAccountIDs(accountMeta)
-	modelUsages, err := loadOHLaoChannelModelUsages(ctx, sub2DB, accountMeta, accountIDs, billingRange)
+	queryRange := unionBillingRange(billingRange, trendRange)
+	dailyAccounts, modelCounts, err := loadOHLaoChannelAccountDailyUsages(ctx, sub2DB, accountMeta, accountMatchMap, accountIDs, queryRange)
 	if err != nil {
-		snap := computeOHLaoRealModelPricingSnapshot(
-			billingRange,
-			rates,
-			channels,
-			channelCosts,
-			nominalRatios,
-			nil,
-		)
+		snap := computeOHLaoRealModelPricingSnapshot(billingRange, trendRange, rates, channels, channelCosts, inputs)
 		snap.Sub2APIConnected = false
 		snap.Sub2APIError = err.Error()
 		return snap, nil
 	}
 
-	snap := computeOHLaoRealModelPricingSnapshot(
-		billingRange,
-		rates,
-		channels,
-		channelCosts,
-		nominalRatios,
-		modelUsages,
-	)
+	inputs.DailyAccounts = dailyAccounts
+	inputs.ModelCounts = modelCounts
+
+	snap := computeOHLaoRealModelPricingSnapshot(billingRange, trendRange, rates, channels, channelCosts, inputs)
 	snap.Sub2APIConnected = true
 	return snap, nil
 }
 
-func loadFallbackNominalChannelRatios(d *Deps, channels []storage.Channel) map[uint]float64 {
-	ratios := map[uint]float64{}
+func ohlaoRealPricingTrendRange(r ohlaoBillingRange) ohlaoBillingRange {
+	days := ohlaoBillingDayCount(r)
+	if days >= 7 && days <= 14 {
+		return r
+	}
+	if days > 14 {
+		start := r.End.AddDate(0, 0, -14)
+		return ohlaoBillingRange{
+			Key:        r.Key,
+			Label:      r.Label,
+			Start:      start,
+			End:        r.End,
+			StartLabel: start.Format("2006-01-02"),
+			EndLabel:   r.EndLabel,
+		}
+	}
+	start := r.End.AddDate(0, 0, -7)
+	return ohlaoBillingRange{
+		Key:        r.Key,
+		Label:      r.Label,
+		Start:      start,
+		End:        r.End,
+		StartLabel: start.Format("2006-01-02"),
+		EndLabel:   r.EndLabel,
+	}
+}
+
+func unionBillingRange(a, b ohlaoBillingRange) ohlaoBillingRange {
+	start := a.Start
+	if b.Start.Before(start) {
+		start = b.Start
+	}
+	end := a.End
+	if b.End.After(end) {
+		end = b.End
+	}
+	return ohlaoBillingRange{
+		Key:        a.Key,
+		Label:      a.Label,
+		Start:      start,
+		End:        end,
+		StartLabel: start.Format("2006-01-02"),
+		EndLabel:   end.AddDate(0, 0, -1).Format("2006-01-02"),
+	}
+}
+
+func loadRateSnapshotsByChannel(d *Deps, channels []storage.Channel) map[uint][]storage.RateSnapshot {
+	out := map[uint][]storage.RateSnapshot{}
 	if d == nil || d.Rates == nil {
-		return ratios
+		return out
 	}
-	channelSet := make(map[uint]bool, len(channels))
+	allowed := make(map[uint]bool, len(channels))
 	for _, ch := range channels {
-		channelSet[ch.ID] = true
+		allowed[ch.ID] = true
 	}
-	allRates, err := d.Rates.List()
+	rows, err := d.Rates.List()
 	if err != nil {
-		return ratios
+		return out
 	}
-	for _, snap := range allRates {
-		if !channelSet[snap.ChannelID] || snap.Ratio <= 0 {
+	for _, row := range rows {
+		if !allowed[row.ChannelID] || row.Ratio <= 0 {
 			continue
 		}
-		if cur, ok := ratios[snap.ChannelID]; !ok || snap.Ratio < cur {
-			ratios[snap.ChannelID] = snap.Ratio
+		out[row.ChannelID] = append(out[row.ChannelID], row)
+	}
+	return out
+}
+
+func loadChannelDailyCostMap(ctx context.Context, d *Deps, r ohlaoBillingRange, channels []storage.Channel) map[uint]map[string]float64 {
+	out := map[uint]map[string]float64{}
+	if d == nil || d.DB == nil || len(channels) == 0 {
+		return out
+	}
+	ids := make([]uint, 0, len(channels))
+	for _, ch := range channels {
+		ids = append(ids, ch.ID)
+	}
+	var rows []struct {
+		ChannelID uint
+		CostDate  string
+		Cost      float64
+	}
+	if err := d.DB.WithContext(ctx).
+		Table("channel_cost_daily").
+		Select("channel_id, cost_date, cost").
+		Where("channel_id IN ? AND cost_date >= ? AND cost_date <= ?", ids, r.StartLabel, r.EndLabel).
+		Scan(&rows).Error; err != nil {
+		return out
+	}
+	for _, row := range rows {
+		if out[row.ChannelID] == nil {
+			out[row.ChannelID] = map[string]float64{}
+		}
+		out[row.ChannelID][row.CostDate] = row.Cost
+	}
+	return out
+}
+
+func loadChannelRecentFeeds(ctx context.Context, d *Deps, channels []storage.Channel) (map[uint]*ohlaoChannelLatestFeed, []ohlaoChannelLatestFeed) {
+	latestByChannel := map[uint]*ohlaoChannelLatestFeed{}
+	if d == nil || d.DB == nil || len(channels) == 0 {
+		return latestByChannel, nil
+	}
+	chByID := make(map[uint]string, len(channels))
+	ids := make([]uint, 0, len(channels))
+	for _, ch := range channels {
+		chByID[ch.ID] = ch.Name
+		ids = append(ids, ch.ID)
+	}
+	cutoff := time.Now().AddDate(0, 0, -14)
+	all := []ohlaoChannelLatestFeed{}
+
+	var rateLogs []storage.RateChangeLog
+	if err := d.DB.WithContext(ctx).
+		Where("channel_id IN ? AND changed_at >= ?", ids, cutoff).
+		Order("changed_at DESC").
+		Limit(60).
+		Find(&rateLogs).Error; err == nil {
+		for _, log := range rateLogs {
+			kind := "notice"
+			tag := "调价"
+			var text string
+			if log.OldRatio != nil && *log.OldRatio > 0 {
+				if log.NewRatio > *log.OldRatio {
+					kind = "rate_up"
+					tag = "涨价"
+				} else if log.NewRatio < *log.OldRatio {
+					kind = "rate_down"
+					tag = "降价"
+				}
+				text = fmt.Sprintf("%s · ×%.4g → ×%.4g", strings.TrimSpace(log.ModelName), *log.OldRatio, log.NewRatio)
+			} else {
+				text = fmt.Sprintf("%s · ×%.4g", strings.TrimSpace(log.ModelName), log.NewRatio)
+			}
+			all = append(all, ohlaoChannelLatestFeed{
+				ChannelID:   log.ChannelID,
+				ChannelName: chByID[log.ChannelID],
+				Kind:        kind,
+				Tag:         tag,
+				Text:        text,
+				OccurredAt:  log.ChangedAt,
+			})
 		}
 	}
-	return ratios
+
+	var announcements []storage.UpstreamAnnouncement
+	if err := d.DB.WithContext(ctx).
+		Where("channel_id IN ? AND first_seen_at >= ?", ids, cutoff).
+		Order("first_seen_at DESC").
+		Limit(40).
+		Find(&announcements).Error; err == nil {
+		for _, ann := range announcements {
+			msg := strings.TrimSpace(ann.Title)
+			if msg == "" {
+				msg = strings.TrimSpace(ann.Content)
+			}
+			msg = strings.ReplaceAll(strings.ReplaceAll(msg, "\r", " "), "\n", " ")
+			if len([]rune(msg)) > 48 {
+				msg = string([]rune(msg)[:48]) + "…"
+			}
+			if msg == "" {
+				continue
+			}
+			ts := ann.FirstSeenAt
+			if ann.PublishedAt != nil && !ann.PublishedAt.IsZero() {
+				ts = *ann.PublishedAt
+			}
+			all = append(all, ohlaoChannelLatestFeed{
+				ChannelID:   ann.ChannelID,
+				ChannelName: chByID[ann.ChannelID],
+				Kind:        "notice",
+				Tag:         "通知",
+				Text:        msg,
+				OccurredAt:  ts,
+			})
+		}
+	}
+
+	sort.SliceStable(all, func(i, j int) bool {
+		return all[i].OccurredAt.After(all[j].OccurredAt)
+	})
+	for i := range all {
+		item := all[i]
+		if _, exists := latestByChannel[item.ChannelID]; !exists {
+			copyItem := item
+			latestByChannel[item.ChannelID] = &copyItem
+		}
+	}
+	if len(all) > 6 {
+		all = all[:6]
+	}
+	return latestByChannel, all
 }
 
 func applyManualChannelAttributionsToMeta(
@@ -588,30 +785,34 @@ func applyManualChannelAttributionsToMeta(
 	}
 }
 
-func loadOHLaoChannelModelUsages(
+func loadOHLaoChannelAccountDailyUsages(
 	ctx context.Context,
 	db *sql.DB,
 	meta map[int64]ohlaoBusinessAccountMeta,
+	accountMatches map[int64]ohlaoAccountUpstreamMatch,
 	accountIDs []int64,
 	r ohlaoBillingRange,
-) ([]ohlaoChannelModelUsageAgg, error) {
+) ([]ohlaoChannelAccountDailyAgg, map[uint]int, error) {
 	if db == nil || len(accountIDs) == 0 {
-		return nil, nil
+		return nil, map[uint]int{}, nil
 	}
+
 	rows, err := db.QueryContext(ctx, `
 		SELECT
 			l.account_id,
-			COALESCE(NULLIF(BTRIM(l.requested_model), ''), NULLIF(BTRIM(l.upstream_model), ''), NULLIF(BTRIM(l.model), ''), 'unknown') AS model_name,
+			TO_CHAR(l.created_at AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM-DD') AS day_label,
 			COUNT(*) AS requests,
-			COALESCE(SUM(l.input_tokens), 0) AS input_tokens,
-			COALESCE(SUM(l.output_tokens), 0) AS output_tokens,
-			COALESCE(SUM(l.cache_read_tokens), 0) AS cache_read_tokens,
-			COALESCE(SUM(COALESCE(l.cache_creation_tokens, 0) + COALESCE(l.cache_creation_5m_tokens, 0) + COALESCE(l.cache_creation_1h_tokens, 0)), 0) AS cache_create_tokens,
-			COALESCE(SUM(l.input_cost), 0)::double precision AS official_input_cost_usd,
-			COALESCE(SUM(l.output_cost), 0)::double precision AS official_output_cost_usd,
-			COALESCE(SUM(COALESCE(l.cache_creation_cost, 0) + COALESCE(l.cache_read_cost, 0)), 0)::double precision AS official_cache_cost_usd,
+			COALESCE(SUM(
+				COALESCE(l.input_tokens, 0) +
+				COALESCE(l.output_tokens, 0) +
+				COALESCE(l.cache_read_tokens, 0) +
+				COALESCE(l.cache_creation_tokens, 0) +
+				COALESCE(l.cache_creation_5m_tokens, 0) +
+				COALESCE(l.cache_creation_1h_tokens, 0)
+			), 0) AS total_tokens,
 			COALESCE(SUM(l.total_cost), 0)::double precision AS official_total_cost_usd,
-			COALESCE(SUM(l.actual_cost), 0)::double precision AS customer_billed_quota
+			COALESCE(SUM(l.actual_cost), 0)::double precision AS customer_billed_quota,
+			COALESCE(AVG(NULLIF(l.account_rate_multiplier, 0)), 0)::double precision AS avg_account_rate
 		FROM usage_logs l
 		WHERE l.account_id = ANY($1)
 		  AND l.created_at >= $2
@@ -619,80 +820,90 @@ func loadOHLaoChannelModelUsages(
 		GROUP BY l.account_id, 2
 	`, pq.Array(accountIDs), r.Start, r.End)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer rows.Close()
 
-	type chanModelKey struct {
-		channelID uint
-		modelName string
-	}
-	grouped := map[chanModelKey]*ohlaoChannelModelUsageAgg{}
-
+	out := []ohlaoChannelAccountDailyAgg{}
 	for rows.Next() {
 		var accountID int64
-		var modelName string
-		var reqs int64
-		var inTok, outTok, cacheReadTok, cacheCreateTok int64
-		var inUSD, outUSD, cacheUSD, totalUSD, billedQuota float64
-		if err := rows.Scan(
-			&accountID,
-			&modelName,
-			&reqs,
-			&inTok,
-			&outTok,
-			&cacheReadTok,
-			&cacheCreateTok,
-			&inUSD,
-			&outUSD,
-			&cacheUSD,
-			&totalUSD,
-			&billedQuota,
-		); err != nil {
-			return nil, err
+		var dayLabel string
+		var reqs, totalTok int64
+		var officialUSD, billedQuota, avgAccountRate float64
+		if err := rows.Scan(&accountID, &dayLabel, &reqs, &totalTok, &officialUSD, &billedQuota, &avgAccountRate); err != nil {
+			return nil, nil, err
 		}
 		m, ok := meta[accountID]
 		if !ok || m.ChannelID == 0 {
 			continue
 		}
-		k := chanModelKey{channelID: m.ChannelID, modelName: modelName}
-		agg := grouped[k]
-		if agg == nil {
-			agg = &ohlaoChannelModelUsageAgg{
-				ChannelID: m.ChannelID,
-				ModelName: modelName,
-			}
-			grouped[k] = agg
+		match, matched := accountMatches[accountID]
+		upGroup := ""
+		upRatio := 0.0
+		if matched && match.Ratio > 0 {
+			upGroup = match.GroupName
+			upRatio = match.Ratio
+		} else if avgAccountRate > 0 && math.Abs(avgAccountRate-1.0) > 1e-6 {
+			upGroup = "账号倍率"
+			upRatio = math.Round(avgAccountRate*10000) / 10000
 		}
-		agg.Requests += reqs
-		agg.InputTokens += inTok
-		agg.OutputTokens += outTok
-		agg.CacheReadTokens += cacheReadTok
-		agg.CacheCreateTokens += cacheCreateTok
-		agg.OfficialInputUSD += inUSD
-		agg.OfficialOutputUSD += outUSD
-		agg.OfficialCacheUSD += cacheUSD
-		agg.OfficialTotalCostUSD += totalUSD
-		agg.CustomerBilledQuota += billedQuota
+		out = append(out, ohlaoChannelAccountDailyAgg{
+			ChannelID:            m.ChannelID,
+			AccountID:            accountID,
+			Day:                  dayLabel,
+			UpstreamGroup:        upGroup,
+			UpstreamRatio:        upRatio,
+			Requests:             reqs,
+			TotalTokens:          totalTok,
+			OfficialTotalCostUSD: officialUSD,
+			CustomerBilledQuota:  billedQuota,
+		})
 	}
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
-	out := make([]ohlaoChannelModelUsageAgg, 0, len(grouped))
-	for _, agg := range grouped {
-		out = append(out, *agg)
+	modelCounts := map[uint]int{}
+	modelRows, err := db.QueryContext(ctx, `
+		SELECT
+			l.account_id,
+			COALESCE(NULLIF(BTRIM(l.requested_model), ''), NULLIF(BTRIM(l.upstream_model), ''), NULLIF(BTRIM(l.model), ''), 'unknown') AS model_name
+		FROM usage_logs l
+		WHERE l.account_id = ANY($1)
+		  AND l.created_at >= $2
+		  AND l.created_at < $3
+		GROUP BY l.account_id, 2
+	`, pq.Array(accountIDs), r.Start, r.End)
+	if err == nil {
+		defer modelRows.Close()
+		modelsByChannel := map[uint]map[string]bool{}
+		for modelRows.Next() {
+			var accountID int64
+			var modelName string
+			if scanErr := modelRows.Scan(&accountID, &modelName); scanErr == nil {
+				if m, ok := meta[accountID]; ok && m.ChannelID > 0 {
+					if modelsByChannel[m.ChannelID] == nil {
+						modelsByChannel[m.ChannelID] = map[string]bool{}
+					}
+					modelsByChannel[m.ChannelID][modelName] = true
+				}
+			}
+		}
+		for cid, set := range modelsByChannel {
+			modelCounts[cid] = len(set)
+		}
 	}
-	return out, nil
+
+	return out, modelCounts, nil
 }
 
 func computeOHLaoRealModelPricingSnapshot(
 	billingRange ohlaoBillingRange,
+	trendRange ohlaoBillingRange,
 	rates ohlaoRealPricingExchangeRates,
 	channels []storage.Channel,
 	channelCosts map[uint]ohlaoChannelCostResult,
-	nominalRatios map[uint]float64,
-	modelUsages []ohlaoChannelModelUsageAgg,
+	inputs ohlaoChannelTrendInputs,
 ) ohlaoRealModelPricingSnapshot {
 	snap := ohlaoRealModelPricingSnapshot{
 		RangeKey:      billingRange.Key,
@@ -702,25 +913,67 @@ func computeOHLaoRealModelPricingSnapshot(
 		GeneratedAt:   time.Now(),
 		ExchangeRates: rates,
 		Channels:      []ohlaoRealChannelPricingSummary{},
-		Models:        []ohlaoRealModelPricingRow{},
+		RecentFeeds:   inputs.RecentFeeds,
 	}
 
-	usagesByChannel := map[uint][]ohlaoChannelModelUsageAgg{}
-	for _, usage := range modelUsages {
-		usagesByChannel[usage.ChannelID] = append(usagesByChannel[usage.ChannelID], usage)
+	type groupKey struct {
+		name  string
+		ratio float64
+	}
+	type groupAgg struct {
+		name        string
+		ratio       float64
+		officialUSD float64
+		expectedQ   float64
+		requests    int64
+	}
+	type dayAgg struct {
+		officialUSD  float64
+		knownUSD     float64
+		knownExpectQ float64
 	}
 
+	rangeRowsByChannel := map[uint][]ohlaoChannelAccountDailyAgg{}
+	trendByChannelDay := map[uint]map[string]*dayAgg{}
+	for _, row := range inputs.DailyAccounts {
+		if row.Day >= billingRange.StartLabel && row.Day <= billingRange.EndLabel {
+			rangeRowsByChannel[row.ChannelID] = append(rangeRowsByChannel[row.ChannelID], row)
+		}
+		if row.Day >= trendRange.StartLabel && row.Day <= trendRange.EndLabel {
+			if trendByChannelDay[row.ChannelID] == nil {
+				trendByChannelDay[row.ChannelID] = map[string]*dayAgg{}
+			}
+			dAgg := trendByChannelDay[row.ChannelID][row.Day]
+			if dAgg == nil {
+				dAgg = &dayAgg{}
+				trendByChannelDay[row.ChannelID][row.Day] = dAgg
+			}
+			dAgg.officialUSD += math.Max(0, row.OfficialTotalCostUSD)
+			if row.UpstreamRatio > 0 && row.OfficialTotalCostUSD > 0 {
+				dAgg.knownUSD += row.OfficialTotalCostUSD
+				dAgg.knownExpectQ += row.OfficialTotalCostUSD * row.UpstreamRatio
+			}
+		}
+	}
+
+	trendDays := enumerateBillingDays(trendRange)
 	channelSummaries := make([]ohlaoRealChannelPricingSummary, 0, len(channels))
-	modelRows := []ohlaoRealModelPricingRow{}
 
-	var totalCapturedQuota float64
-	var totalRealCostCNY float64
-	var totalOfficialUSD float64
-	var totalBilledQuota float64
-	var totalBilledCNY float64
-	var realCaptureChannels int
-	var nominalFallbackChannels int
-	var driftAlertChannels int
+	var (
+		totalCapturedQuota      float64
+		totalExpectedQuota      float64
+		totalRealCostCNY        float64
+		totalExpectedCostCNY    float64
+		totalOfficialUSD        float64
+		totalBilledQuota        float64
+		totalBilledCNY          float64
+		realCaptureChannels     int
+		nominalFallbackChannels int
+		driftAlertChannels      int
+		abnormalChannels        int
+		fluctuatingChannels     int
+		healthyChannels         int
+	)
 
 	for _, ch := range channels {
 		baseQuotaCNY := effectiveChannelBaseQuotaCNYRate(ch, rates.DefaultQuotaCNYRate)
@@ -730,21 +983,120 @@ func computeOHLaoRealModelPricingSnapshot(
 		costResult := channelCosts[ch.ID]
 		capturedQuota := math.Max(0, costResult.Cost)
 
-		usages := usagesByChannel[ch.ID]
-		var chanOfficialUSD float64
-		var chanBilledQuota float64
-		var chanRequests int64
-		var chanTotalTokens int64
-		for _, u := range usages {
-			chanOfficialUSD += math.Max(0, u.OfficialTotalCostUSD)
-			chanBilledQuota += math.Max(0, u.CustomerBilledQuota)
-			chanRequests += u.Requests
-			chanTotalTokens += u.InputTokens + u.OutputTokens + u.CacheReadTokens + u.CacheCreateTokens
+		rows := rangeRowsByChannel[ch.ID]
+		var (
+			chanOfficialUSD float64
+			chanBilledQuota float64
+			chanRequests    int64
+			chanTotalTokens int64
+			knownUSD        float64
+			knownExpectedQ  float64
+			unmatchedUSD    float64
+		)
+
+		snaps := inputs.SnapshotsByChannel[ch.ID]
+		var singleSnapRatio float64
+		var singleSnapName string
+		if len(snaps) == 1 && snaps[0].Ratio > 0 {
+			singleSnapRatio = snaps[0].Ratio
+			singleSnapName = strings.TrimSpace(snaps[0].ModelName)
+			if singleSnapName == "" {
+				singleSnapName = "默认分组"
+			}
 		}
 
+		groupMap := map[groupKey]*groupAgg{}
+		addToGroup := func(name string, ratio, offUSD float64, reqs int64) {
+			k := groupKey{name: name, ratio: math.Round(ratio*10000) / 10000}
+			g := groupMap[k]
+			if g == nil {
+				g = &groupAgg{name: name, ratio: k.ratio}
+				groupMap[k] = g
+			}
+			g.officialUSD += math.Max(0, offUSD)
+			g.expectedQ += math.Max(0, offUSD) * k.ratio
+			g.requests += reqs
+		}
+
+		for _, u := range rows {
+			offUSD := math.Max(0, u.OfficialTotalCostUSD)
+			chanOfficialUSD += offUSD
+			chanBilledQuota += math.Max(0, u.CustomerBilledQuota)
+			chanRequests += u.Requests
+			chanTotalTokens += u.TotalTokens
+
+			if u.UpstreamRatio > 0 {
+				name := strings.TrimSpace(u.UpstreamGroup)
+				if name == "" {
+					name = "已匹配分组"
+				}
+				knownUSD += offUSD
+				knownExpectedQ += offUSD * u.UpstreamRatio
+				addToGroup(name, u.UpstreamRatio, offUSD, u.Requests)
+			} else if singleSnapRatio > 0 {
+				knownUSD += offUSD
+				knownExpectedQ += offUSD * singleSnapRatio
+				addToGroup(singleSnapName, singleSnapRatio, offUSD, u.Requests)
+			} else {
+				unmatchedUSD += offUSD
+			}
+		}
+
+		// 补全该上游已采集但本周期未走流量的分组倍率胶囊，让站长一眼看到“不同分组倍率不同”
+		seenNames := map[string]bool{}
+		for _, g := range groupMap {
+			seenNames[strings.ToLower(g.name)] = true
+		}
+		for _, rs := range snaps {
+			gName := strings.TrimSpace(rs.ModelName)
+			if gName == "" || rs.Ratio <= 0 || seenNames[strings.ToLower(gName)] {
+				continue
+			}
+			addToGroup(gName, rs.Ratio, 0, 0)
+			seenNames[strings.ToLower(gName)] = true
+		}
+
+		groupList := make([]ohlaoRealChannelGroupBreakdown, 0, len(groupMap))
+		for _, g := range groupMap {
+			share := 0.0
+			if chanOfficialUSD > 0 && g.officialUSD > 0 {
+				share = math.Round((g.officialUSD/chanOfficialUSD)*1000) / 10
+			}
+			groupList = append(groupList, ohlaoRealChannelGroupBreakdown{
+				GroupName:             g.name,
+				UpstreamRatio:         g.ratio,
+				OfficialCostUSD:       roundPricing6(g.officialUSD),
+				ExpectedUpstreamQuota: roundPricing6(g.expectedQ),
+				OfficialDiscountRatio: positiveDivPtr(g.ratio*effectiveQuotaCNY, rates.OfficialUSDCNYRate),
+				Requests:              g.requests,
+				SharePct:              share,
+			})
+		}
+		sort.SliceStable(groupList, func(i, j int) bool {
+			if (groupList[i].OfficialCostUSD > 0) != (groupList[j].OfficialCostUSD > 0) {
+				return groupList[i].OfficialCostUSD > 0
+			}
+			if groupList[i].OfficialCostUSD != groupList[j].OfficialCostUSD {
+				return groupList[i].OfficialCostUSD > groupList[j].OfficialCostUSD
+			}
+			if groupList[i].UpstreamRatio != groupList[j].UpstreamRatio {
+				return groupList[i].UpstreamRatio < groupList[j].UpstreamRatio
+			}
+			return groupList[i].GroupName < groupList[j].GroupName
+		})
+
 		var nominalPtr *float64
-		if nr, ok := nominalRatios[ch.ID]; ok && nr > 0 {
-			nominalPtr = floatPtr6(nr)
+		expectedQuota := 0.0
+		if knownUSD > 0 {
+			weightedNominal := knownExpectedQ / knownUSD
+			nominalPtr = floatPtr6(weightedNominal)
+			expectedQuota = knownExpectedQ
+			if unmatchedUSD > 0 {
+				expectedQuota = weightedNominal * chanOfficialUSD
+			}
+		} else if singleSnapRatio > 0 && chanOfficialUSD > 0 {
+			nominalPtr = floatPtr6(singleSnapRatio)
+			expectedQuota = singleSnapRatio * chanOfficialUSD
 		}
 
 		var realRatioPtr *float64
@@ -753,28 +1105,25 @@ func computeOHLaoRealModelPricingSnapshot(
 		var officialDiscountPtr *float64
 
 		pricingSource := "nominal_fallback"
-		effectiveRatioForModels := 0.0
 		if capturedQuota > 0 && chanOfficialUSD > 0 {
 			pricingSource = "real_capture"
 			realRatio := capturedQuota / chanOfficialUSD
-			effectiveRatioForModels = realRatio
 			realRatioPtr = floatPtr6(realRatio)
 			cnyPerOfficial := realRatio * effectiveQuotaCNY
 			cnyPerOfficialPtr = floatPtr6(cnyPerOfficial)
 			if rates.OfficialUSDCNYRate > 0 {
 				officialDiscountPtr = floatPtr6(cnyPerOfficial / rates.OfficialUSDCNYRate)
 			}
-			if nominalPtr != nil && *nominalPtr > 0 {
-				drift := ((realRatio - *nominalPtr) / *nominalPtr) * 100
+			if expectedQuota > 0 {
+				drift := ((capturedQuota - expectedQuota) / expectedQuota) * 100
 				driftRounded := math.Round(drift*100) / 100
 				driftPctPtr = &driftRounded
-				if driftRounded > 15 {
+				if driftRounded > 15 && (capturedQuota-expectedQuota) >= 0.05 {
 					driftAlertChannels++
 				}
 			}
 			realCaptureChannels++
 		} else if nominalPtr != nil && *nominalPtr > 0 {
-			effectiveRatioForModels = *nominalPtr
 			cnyPerOfficial := (*nominalPtr) * effectiveQuotaCNY
 			cnyPerOfficialPtr = floatPtr6(cnyPerOfficial)
 			if rates.OfficialUSDCNYRate > 0 {
@@ -786,6 +1135,7 @@ func computeOHLaoRealModelPricingSnapshot(
 		}
 
 		realCostCNY := capturedQuota * effectiveQuotaCNY
+		expectedCostCNY := expectedQuota * effectiveQuotaCNY
 		billedCNY := chanBilledQuota * rates.LocalQuotaCNYRate
 		profitCNY := billedCNY - realCostCNY
 		var chanProfitRate *float64
@@ -793,8 +1143,72 @@ func computeOHLaoRealModelPricingSnapshot(
 			chanProfitRate = profitRate(profitCNY, billedCNY)
 		}
 
+		latestFeed := inputs.LatestFeeds[ch.ID]
+
+		// 判定单个上游整体健康与异常聚焦状态
+		reasons := []string{}
+		healthStatus := "healthy"
+		if chanOfficialUSD <= 0 && capturedQuota <= 0 {
+			healthStatus = "idle"
+		} else {
+			if driftPctPtr != nil && *driftPctPtr > 15 && (capturedQuota-expectedQuota) >= 0.05 {
+				healthStatus = "abnormal"
+				reasons = append(reasons, fmt.Sprintf("实扣超标 +%.1f%%", *driftPctPtr))
+			}
+			if chanOfficialUSD > 0 && profitCNY < -0.05 && !costResult.CoverageIncomplete && capturedQuota > 0 {
+				healthStatus = "abnormal"
+				reasons = append(reasons, "毛利倒挂")
+			}
+			if healthStatus != "abnormal" {
+				if driftPctPtr != nil && *driftPctPtr > 5 && (capturedQuota-expectedQuota) >= 0.02 {
+					healthStatus = "fluctuating"
+					reasons = append(reasons, fmt.Sprintf("实扣偏高 +%.1f%%", *driftPctPtr))
+				}
+				if chanOfficialUSD > 0.05 && (costResult.CoverageIncomplete || capturedQuota <= 0) {
+					healthStatus = "fluctuating"
+					reasons = append(reasons, "账单待补齐")
+				}
+				if latestFeed != nil && latestFeed.Kind == "rate_up" && time.Since(latestFeed.OccurredAt) <= 7*24*time.Hour {
+					if healthStatus != "fluctuating" {
+						healthStatus = "fluctuating"
+					}
+					reasons = append(reasons, "近期涨价")
+				}
+			}
+		}
+		switch healthStatus {
+		case "abnormal":
+			abnormalChannels++
+		case "fluctuating":
+			fluctuatingChannels++
+		case "healthy":
+			healthyChannels++
+		}
+
+		// 计算多日迷你折线序列（优先画每天实测比值实扣/应扣，若无应扣则画实测综合倍率）
+		dailyTrend := make([]float64, 0, len(trendDays))
+		dayCapturedMap := inputs.DailyCapturedQuota[ch.ID]
+		dayAggMap := trendByChannelDay[ch.ID]
+		for _, day := range trendDays {
+			capDay := dayCapturedMap[day]
+			aggDay := dayAggMap[day]
+			if capDay > 0 && aggDay != nil && aggDay.officialUSD > 0 {
+				if aggDay.knownUSD > 0 && aggDay.knownExpectQ > 0 {
+					dayNom := aggDay.knownExpectQ / aggDay.knownUSD
+					dayExpect := dayNom * aggDay.officialUSD
+					if dayExpect > 0 {
+						dailyTrend = append(dailyTrend, roundPricing6(capDay/dayExpect))
+						continue
+					}
+				}
+				dailyTrend = append(dailyTrend, roundPricing6(capDay/aggDay.officialUSD))
+			}
+		}
+
 		totalCapturedQuota += capturedQuota
+		totalExpectedQuota += expectedQuota
 		totalRealCostCNY += realCostCNY
+		totalExpectedCostCNY += expectedCostCNY
 		totalOfficialUSD += chanOfficialUSD
 		totalBilledQuota += chanBilledQuota
 		totalBilledCNY += billedCNY
@@ -803,13 +1217,19 @@ func computeOHLaoRealModelPricingSnapshot(
 			ChannelID:             ch.ID,
 			ChannelName:           ch.Name,
 			ChannelType:           string(ch.Type),
+			SiteHost:              normalizeOHLaoHost(extractOHLaoHost(ch.SiteURL)),
+			ExternalRechargeURL:   ch.ExternalRechargeURL,
+			LastBalance:           ch.LastBalance,
 			QuotaCNYRateCustom:    ch.QuotaCNYRate,
 			BaseQuotaCNYRate:      roundPricing6(baseQuotaCNY),
 			DiscountRate:          roundPricing6(discountRate),
 			EffectiveQuotaCNYRate: roundPricing6(effectiveQuotaCNY),
 			CapturedUpstreamQuota: roundPricing6(capturedQuota),
+			ExpectedUpstreamQuota: roundPricing6(expectedQuota),
 			RealCostCNY:           roundPricing6(realCostCNY),
+			ExpectedCostCNY:       roundPricing6(expectedCostCNY),
 			OfficialCostUSD:       roundPricing6(chanOfficialUSD),
+			UnmatchedOfficialUSD:  roundPricing6(unmatchedUSD),
 			CustomerBilledQuota:   roundPricing6(chanBilledQuota),
 			CustomerBilledCNY:     roundPricing6(billedCNY),
 			ProfitCNY:             roundPricing6(profitCNY),
@@ -822,76 +1242,43 @@ func computeOHLaoRealModelPricingSnapshot(
 			PricingSource:         pricingSource,
 			CostSource:            costResult.Source,
 			CoverageIncomplete:    costResult.CoverageIncomplete,
+			HealthStatus:          healthStatus,
+			AbnormalReasons:       reasons,
 			Requests:              chanRequests,
 			TotalTokens:           chanTotalTokens,
+			ModelCount:            inputs.ModelCounts[ch.ID],
+			GroupCount:            len(groupList),
+			Groups:                groupList,
+			DailyTrend:            dailyTrend,
+			LatestFeed:            latestFeed,
 		})
+	}
 
-		if len(usages) > 0 {
-			for _, u := range usages {
-				row := buildRealModelPricingRowFromUsage(
-					ch,
-					u,
-					pricingSource,
-					effectiveQuotaCNY,
-					rates,
-					nominalPtr,
-					realRatioPtr,
-					driftPctPtr,
-					effectiveRatioForModels,
-					capturedQuota,
-					chanOfficialUSD,
-				)
-				modelRows = append(modelRows, row)
-			}
-		} else if effectiveRatioForModels > 0 {
-			for _, modelName := range representativeFallbackModels {
-				inUSD, outUSD, ok := ohlaoOfficialModelBasePrice(modelName)
-				if !ok {
-					continue
-				}
-				realInCNY := inUSD * effectiveRatioForModels * effectiveQuotaCNY
-				realOutCNY := outUSD * effectiveRatioForModels * effectiveQuotaCNY
-				modelRows = append(modelRows, ohlaoRealModelPricingRow{
-					ChannelID:              ch.ID,
-					ChannelName:            ch.Name,
-					ChannelType:            string(ch.Type),
-					ModelName:              modelName,
-					PricingSource:          "nominal_fallback",
-					EffectiveQuotaCNYRate:  roundPricing6(effectiveQuotaCNY),
-					NominalUpstreamRatio:   nominalPtr,
-					OfficialInputUSDPer1M:  floatPtr6(inUSD),
-					OfficialOutputUSDPer1M: floatPtr6(outUSD),
-					RealInputCNYPer1M:      floatPtr6(realInCNY),
-					RealOutputCNYPer1M:     floatPtr6(realOutCNY),
-					RealInputUSDPer1M:      positiveDivPtr(realInCNY, rates.OfficialUSDCNYRate),
-					RealOutputUSDPer1M:     positiveDivPtr(realOutCNY, rates.OfficialUSDCNYRate),
-					OfficialDiscountRatio:  positiveDivPtr(effectiveRatioForModels*effectiveQuotaCNY, rates.OfficialUSDCNYRate),
-				})
-			}
+	statusRank := func(s string) int {
+		switch s {
+		case "abnormal":
+			return 0
+		case "fluctuating":
+			return 1
+		case "healthy":
+			return 2
+		default:
+			return 3
 		}
 	}
 
 	sort.SliceStable(channelSummaries, func(i, j int) bool {
+		ri, rj := statusRank(channelSummaries[i].HealthStatus), statusRank(channelSummaries[j].HealthStatus)
+		if ri != rj {
+			return ri < rj
+		}
 		if channelSummaries[i].RealCostCNY != channelSummaries[j].RealCostCNY {
 			return channelSummaries[i].RealCostCNY > channelSummaries[j].RealCostCNY
 		}
-		if channelSummaries[i].Requests != channelSummaries[j].Requests {
-			return channelSummaries[i].Requests > channelSummaries[j].Requests
+		if channelSummaries[i].OfficialCostUSD != channelSummaries[j].OfficialCostUSD {
+			return channelSummaries[i].OfficialCostUSD > channelSummaries[j].OfficialCostUSD
 		}
 		return channelSummaries[i].ChannelID < channelSummaries[j].ChannelID
-	})
-
-	sort.SliceStable(modelRows, func(i, j int) bool {
-		if (modelRows[i].PricingSource == "real_capture") != (modelRows[j].PricingSource == "real_capture") {
-			return modelRows[i].PricingSource == "real_capture"
-		}
-		if modelRows[i].RealCostCNY != modelRows[j].RealCostCNY {
-			return modelRows[i].RealCostCNY > modelRows[j].RealCostCNY
-		}
-		if modelRows[i].ModelName != modelRows[j].ModelName {
-			return modelRows[i].ModelName < modelRows[j].ModelName
-		}
-		return modelRows[i].ChannelID < modelRows[j].ChannelID
 	})
 
 	totalProfitCNY := totalBilledCNY - totalRealCostCNY
@@ -911,7 +1298,9 @@ func computeOHLaoRealModelPricingSnapshot(
 
 	snap.Summary = ohlaoRealPricingSummary{
 		TotalCapturedUpstreamQuota: roundPricing6(totalCapturedQuota),
+		TotalExpectedUpstreamQuota: roundPricing6(totalExpectedQuota),
 		TotalRealCostCNY:           roundPricing6(totalRealCostCNY),
+		TotalExpectedCostCNY:       roundPricing6(totalExpectedCostCNY),
 		TotalOfficialCostUSD:       roundPricing6(totalOfficialUSD),
 		TotalCustomerBilledQuota:   roundPricing6(totalBilledQuota),
 		TotalCustomerBilledCNY:     roundPricing6(totalBilledCNY),
@@ -922,110 +1311,22 @@ func computeOHLaoRealModelPricingSnapshot(
 		RealCaptureChannels:        realCaptureChannels,
 		NominalFallbackChannels:    nominalFallbackChannels,
 		DriftAlertChannels:         driftAlertChannels,
-		ModelRowCount:              len(modelRows),
+		AbnormalChannels:           abnormalChannels,
+		FluctuatingChannels:        fluctuatingChannels,
+		HealthyChannels:            healthyChannels,
 	}
 	snap.Channels = channelSummaries
-	snap.Models = modelRows
 	return snap
 }
 
-func buildRealModelPricingRowFromUsage(
-	ch storage.Channel,
-	u ohlaoChannelModelUsageAgg,
-	channelPricingSource string,
-	effectiveQuotaCNY float64,
-	rates ohlaoRealPricingExchangeRates,
-	nominalPtr, realRatioPtr, driftPctPtr *float64,
-	effectiveRatio, capturedQuota, chanOfficialUSD float64,
-) ohlaoRealModelPricingRow {
-	totalTokens := u.InputTokens + u.OutputTokens + u.CacheReadTokens + u.CacheCreateTokens
-
-	fallbackInUSD, fallbackOutUSD, hasCatalog := ohlaoOfficialModelBasePrice(u.ModelName)
-	var officialInPtr, officialOutPtr *float64
-	if u.InputTokens > 0 && u.OfficialInputUSD > 0 {
-		officialInPtr = floatPtr6((u.OfficialInputUSD / float64(u.InputTokens)) * 1_000_000)
-	} else if hasCatalog && fallbackInUSD > 0 {
-		officialInPtr = floatPtr6(fallbackInUSD)
-	}
-	if u.OutputTokens > 0 && u.OfficialOutputUSD > 0 {
-		officialOutPtr = floatPtr6((u.OfficialOutputUSD / float64(u.OutputTokens)) * 1_000_000)
-	} else if hasCatalog && fallbackOutUSD > 0 {
-		officialOutPtr = floatPtr6(fallbackOutUSD)
-	}
-
-	var allocatedQuota float64
-	rowSource := channelPricingSource
-	if channelPricingSource == "real_capture" && capturedQuota > 0 && chanOfficialUSD > 0 {
-		allocatedQuota = capturedQuota * (math.Max(0, u.OfficialTotalCostUSD) / chanOfficialUSD)
-	} else {
-		rowSource = "nominal_fallback"
-		if effectiveRatio > 0 && u.OfficialTotalCostUSD > 0 {
-			allocatedQuota = math.Max(0, u.OfficialTotalCostUSD) * effectiveRatio
-		}
-	}
-
-	realCostCNY := allocatedQuota * effectiveQuotaCNY
-	billedCNY := math.Max(0, u.CustomerBilledQuota) * rates.LocalQuotaCNYRate
-	profitCNY := billedCNY - realCostCNY
-	var rowProfitRate *float64
-	if billedCNY > 0 {
-		rowProfitRate = profitRate(profitCNY, billedCNY)
-	}
-
-	var realInCNYPtr, realOutCNYPtr, realInUSDPtr, realOutUSDPtr, discountPtr, blendedPtr *float64
-	if effectiveRatio > 0 {
-		if officialInPtr != nil {
-			v := (*officialInPtr) * effectiveRatio * effectiveQuotaCNY
-			realInCNYPtr = floatPtr6(v)
-			realInUSDPtr = positiveDivPtr(v, rates.OfficialUSDCNYRate)
-		}
-		if officialOutPtr != nil {
-			v := (*officialOutPtr) * effectiveRatio * effectiveQuotaCNY
-			realOutCNYPtr = floatPtr6(v)
-			realOutUSDPtr = positiveDivPtr(v, rates.OfficialUSDCNYRate)
-		}
-		discountPtr = positiveDivPtr(effectiveRatio*effectiveQuotaCNY, rates.OfficialUSDCNYRate)
-	}
-	if totalTokens > 0 && realCostCNY > 0 {
-		blendedPtr = floatPtr6((realCostCNY / float64(totalTokens)) * 1_000_000)
-	}
-
-	return ohlaoRealModelPricingRow{
-		ChannelID:              ch.ID,
-		ChannelName:            ch.Name,
-		ChannelType:            string(ch.Type),
-		ModelName:              u.ModelName,
-		PricingSource:          rowSource,
-		EffectiveQuotaCNYRate:  roundPricing6(effectiveQuotaCNY),
-		NominalUpstreamRatio:   nominalPtr,
-		RealUpstreamRatio:      realRatioPtr,
-		RatioDriftPct:          driftPctPtr,
-		OfficialInputUSDPer1M:  officialInPtr,
-		OfficialOutputUSDPer1M: officialOutPtr,
-		RealInputCNYPer1M:      realInCNYPtr,
-		RealOutputCNYPer1M:     realOutCNYPtr,
-		RealInputUSDPer1M:      realInUSDPtr,
-		RealOutputUSDPer1M:     realOutUSDPtr,
-		OfficialDiscountRatio:  discountPtr,
-		BlendedCNYPer1M:        blendedPtr,
-		Requests:               u.Requests,
-		InputTokens:            u.InputTokens,
-		OutputTokens:           u.OutputTokens,
-		CacheReadTokens:        u.CacheReadTokens,
-		CacheCreateTokens:      u.CacheCreateTokens,
-		TotalTokens:            totalTokens,
-		AllocatedUpstreamQuota: roundPricing6(allocatedQuota),
-		RealCostCNY:            roundPricing6(realCostCNY),
-		OfficialTotalCostUSD:   roundPricing6(u.OfficialTotalCostUSD),
-		CustomerBilledCNY:      roundPricing6(billedCNY),
-		ProfitCNY:              roundPricing6(profitCNY),
-		ProfitRate:             rowProfitRate,
-	}
-}
-
-func positiveDivPtr(numerator, denominator float64) *float64 {
-	if denominator <= 0 || math.IsNaN(numerator) || math.IsInf(numerator, 0) {
+func enumerateBillingDays(r ohlaoBillingRange) []string {
+	start, end := ohlaoBillingLabelRange(r)
+	if end.Before(start) {
 		return nil
 	}
-	return floatPtr6(numerator / denominator)
+	days := make([]string, 0, 16)
+	for d := start; !d.After(end); d = d.AddDate(0, 0, 1) {
+		days = append(days, d.Format("2006-01-02"))
+	}
+	return days
 }

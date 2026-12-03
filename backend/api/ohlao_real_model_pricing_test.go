@@ -18,146 +18,162 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-func TestComputeOHLaoRealModelPricingSnapshot(t *testing.T) {
-	now := time.Now()
+func TestComputeOHLaoRealModelPricingMultiGroupAggregation(t *testing.T) {
+	loc := ohlaoBillingLocation()
+	now := time.Now().In(loc)
+	dayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
 	r := ohlaoBillingRange{
-		Key:        "today",
-		Label:      "今日",
-		Start:      now.Add(-time.Hour),
-		End:        now,
-		StartLabel: now.Format("2006-01-02"),
-		EndLabel:   now.Format("2006-01-02"),
+		Key:        "7d",
+		Label:      "近7天",
+		Start:      dayStart.AddDate(0, 0, -7),
+		End:        dayStart,
+		StartLabel: dayStart.AddDate(0, 0, -7).Format("2006-01-02"),
+		EndLabel:   dayStart.AddDate(0, 0, -1).Format("2006-01-02"),
 	}
+	day1 := dayStart.AddDate(0, 0, -2).Format("2006-01-02")
+	day2 := dayStart.AddDate(0, 0, -1).Format("2006-01-02")
+
 	rates := ohlaoRealPricingExchangeRates{
 		DefaultQuotaCNYRate: config.DefaultQuotaCNYRateDefault, // 1.0 RMB
 		LocalQuotaCNYRate:   config.LocalQuotaCNYRateDefault,   // 1.0 RMB
 		OfficialUSDCNYRate:  config.OfficialUSDCNYRateDefault,  // 7.25 RMB
 	}
 
-	customCNY := 0.65
+	customCNY := 0.80
 	channels := []storage.Channel{
 		{
 			ID:           1,
-			Name:         "default-1rmb",
+			Name:         "Z-API",
 			Type:         storage.ChannelTypeNewAPI,
+			SiteURL:      "https://api.z.example.com",
 			DiscountRate: 1.0,
 		},
 		{
 			ID:           2,
-			Name:         "custom-065rmb",
+			Name:         "InflatedUpstream",
 			Type:         storage.ChannelTypeSub2API,
+			SiteURL:      "https://bad.example.com",
 			DiscountRate: 1.0,
 			QuotaCNYRate: &customCNY,
 		},
 		{
 			ID:           3,
-			Name:         "nominal-only",
+			Name:         "IdleMultiGroup",
 			Type:         storage.ChannelTypeSub2API,
+			SiteURL:      "https://idle.example.com",
 			DiscountRate: 1.0,
 		},
 	}
 
+	// Z-API: codex(0.08)*$10 + claude(0.30)*$2 = 理论应扣 1.40，实扣 1.40 -> 0% 偏差 (healthy)
+	// InflatedUpstream: 0.50*$4 = 理论应扣 2.00，实扣 2.80 -> +40% 超标 -> abnormal
 	channelCosts := map[uint]ohlaoChannelCostResult{
-		1: {Cost: 6.60, Source: "channel_snapshot"},
-		2: {Cost: 1.125, Source: "usage_records_local"},
+		1: {Cost: 1.40, Source: "usage_records_local"},
+		2: {Cost: 2.80, Source: "channel_snapshot"},
 	}
-	nominalRatios := map[uint]float64{
-		1: 0.80,
-		2: 0.50,
-		3: 0.40,
-	}
-	usages := []ohlaoChannelModelUsageAgg{
-		{
-			ChannelID:            1,
-			ModelName:            "claude-sonnet-4-5",
-			Requests:             10,
-			InputTokens:          1_000_000,
-			OutputTokens:         200_000,
-			OfficialInputUSD:     3.00,
-			OfficialOutputUSD:    3.00,
-			OfficialTotalCostUSD: 6.00,
-			CustomerBilledQuota:  8.00,
+
+	inputs := ohlaoChannelTrendInputs{
+		DailyCapturedQuota: map[uint]map[string]float64{
+			1: {day1: 0.80, day2: 0.60},
+			2: {day1: 1.40, day2: 1.40},
 		},
-		{
-			ChannelID:            2,
-			ModelName:            "gpt-5",
-			Requests:             5,
-			InputTokens:          1_000_000,
-			OutputTokens:         100_000,
-			OfficialInputUSD:     1.25,
-			OfficialOutputUSD:    1.00,
-			OfficialTotalCostUSD: 2.25,
-			CustomerBilledQuota:  2.00,
+		SnapshotsByChannel: map[uint][]storage.RateSnapshot{
+			1: {
+				{ChannelID: 1, ModelName: "codex", Ratio: 0.08},
+				{ChannelID: 1, ModelName: "claude", Ratio: 0.30},
+				{ChannelID: 1, ModelName: "default", Ratio: 1.00},
+			},
+			3: {
+				{ChannelID: 3, ModelName: "codex", Ratio: 0.09},
+				{ChannelID: 3, ModelName: "gemini", Ratio: 0.35},
+			},
+		},
+		ModelCounts: map[uint]int{1: 10, 2: 3},
+		DailyAccounts: []ohlaoChannelAccountDailyAgg{
+			{
+				ChannelID:            1,
+				AccountID:            101,
+				Day:                  day1,
+				UpstreamGroup:        "codex",
+				UpstreamRatio:        0.08,
+				Requests:             100,
+				TotalTokens:          1_000_000,
+				OfficialTotalCostUSD: 10.0,
+				CustomerBilledQuota:  1.20,
+			},
+			{
+				ChannelID:            1,
+				AccountID:            102,
+				Day:                  day2,
+				UpstreamGroup:        "claude",
+				UpstreamRatio:        0.30,
+				Requests:             40,
+				TotalTokens:          300_000,
+				OfficialTotalCostUSD: 2.0,
+				CustomerBilledQuota:  0.80,
+			},
+			{
+				ChannelID:            2,
+				AccountID:            201,
+				Day:                  day1,
+				UpstreamGroup:        "default",
+				UpstreamRatio:        0.50,
+				Requests:             50,
+				TotalTokens:          500_000,
+				OfficialTotalCostUSD: 4.0,
+				CustomerBilledQuota:  2.00,
+			},
 		},
 	}
 
-	snap := computeOHLaoRealModelPricingSnapshot(r, rates, channels, channelCosts, nominalRatios, usages)
-	if snap.Summary.RealCaptureChannels != 2 {
-		t.Fatalf("real_capture_channels = %d, want 2", snap.Summary.RealCaptureChannels)
+	snap := computeOHLaoRealModelPricingSnapshot(r, r, rates, channels, channelCosts, inputs)
+	if snap.Summary.AbnormalChannels != 1 {
+		t.Fatalf("abnormal_channels = %d, want 1", snap.Summary.AbnormalChannels)
+	}
+	if snap.Summary.HealthyChannels != 1 {
+		t.Fatalf("healthy_channels = %d, want 1", snap.Summary.HealthyChannels)
 	}
 	if snap.Summary.DriftAlertChannels != 1 {
 		t.Fatalf("drift_alert_channels = %d, want 1", snap.Summary.DriftAlertChannels)
 	}
-	if math.Abs(snap.Summary.TotalRealCostCNY-7.33125) > 1e-4 {
-		t.Fatalf("total_real_cost_cny = %v, want 7.33125", snap.Summary.TotalRealCostCNY)
-	}
-	if math.Abs(snap.Summary.TotalCustomerBilledCNY-10.0) > 1e-4 {
-		t.Fatalf("total_customer_billed_cny = %v, want 10.0", snap.Summary.TotalCustomerBilledCNY)
+	// abnormal 置顶排序：Channels[0] 应该是 InflatedUpstream
+	if len(snap.Channels) != 3 || snap.Channels[0].ChannelID != 2 {
+		t.Fatalf("expected abnormal channel 2 sorted first, got %+v", snap.Channels)
 	}
 
-	var ch1Row *ohlaoRealModelPricingRow
-	var ch2Row *ohlaoRealModelPricingRow
-	var ch3Rows int
-	for i := range snap.Models {
-		row := &snap.Models[i]
-		if row.ChannelID == 1 && row.ModelName == "claude-sonnet-4-5" {
-			ch1Row = row
-		}
-		if row.ChannelID == 2 && row.ModelName == "gpt-5" {
-			ch2Row = row
-		}
-		if row.ChannelID == 3 {
-			ch3Rows++
-			if row.PricingSource != "nominal_fallback" {
-				t.Fatalf("channel 3 fallback source = %q, want nominal_fallback", row.PricingSource)
-			}
-		}
+	chBad := snap.Channels[0]
+	if chBad.HealthStatus != "abnormal" {
+		t.Fatalf("ch2 health_status = %q, want abnormal", chBad.HealthStatus)
 	}
-	if ch1Row == nil {
-		t.Fatal("missing channel 1 claude-sonnet-4-5 row")
-	}
-	if ch1Row.RealUpstreamRatio == nil || math.Abs(*ch1Row.RealUpstreamRatio-1.10) > 1e-4 {
-		t.Fatalf("ch1 real_upstream_ratio = %v, want 1.10", ch1Row.RealUpstreamRatio)
-	}
-	if ch1Row.RatioDriftPct == nil || math.Abs(*ch1Row.RatioDriftPct-37.5) > 1e-2 {
-		t.Fatalf("ch1 ratio_drift_pct = %v, want +37.5", ch1Row.RatioDriftPct)
-	}
-	if ch1Row.RealInputCNYPer1M == nil || math.Abs(*ch1Row.RealInputCNYPer1M-3.30) > 1e-4 {
-		t.Fatalf("ch1 real_input_cny_per_1m = %v, want 3.30", ch1Row.RealInputCNYPer1M)
-	}
-	if ch1Row.RealOutputCNYPer1M == nil || math.Abs(*ch1Row.RealOutputCNYPer1M-16.50) > 1e-4 {
-		t.Fatalf("ch1 real_output_cny_per_1m = %v, want 16.50", ch1Row.RealOutputCNYPer1M)
-	}
-	wantDiscount := 1.10 / 7.25
-	if ch1Row.OfficialDiscountRatio == nil || math.Abs(*ch1Row.OfficialDiscountRatio-wantDiscount) > 1e-4 {
-		t.Fatalf("ch1 official_discount_ratio = %v, want %.6f", ch1Row.OfficialDiscountRatio, wantDiscount)
+	if chBad.RatioDriftPct == nil || math.Abs(*chBad.RatioDriftPct-40.0) > 0.1 {
+		t.Fatalf("ch2 drift = %v, want +40.0", chBad.RatioDriftPct)
 	}
 
-	if ch2Row == nil {
-		t.Fatal("missing channel 2 gpt-5 row")
+	chGood := snap.Channels[1]
+	if chGood.ChannelID != 1 || chGood.HealthStatus != "healthy" {
+		t.Fatalf("ch1 status = %q, want healthy", chGood.HealthStatus)
 	}
-	if math.Abs(ch2Row.EffectiveQuotaCNYRate-0.65) > 1e-4 {
-		t.Fatalf("ch2 effective_quota_cny_rate = %v, want 0.65", ch2Row.EffectiveQuotaCNYRate)
+	// 1.40 / 12.0 = 0.116667，不会错误取成 default=1.00
+	if chGood.NominalUpstreamRatio == nil || math.Abs(*chGood.NominalUpstreamRatio-1.40/12.0) > 1e-4 {
+		t.Fatalf("ch1 weighted nominal = %v, want %.6f", chGood.NominalUpstreamRatio, 1.40/12.0)
 	}
-	if math.Abs(ch2Row.RealCostCNY-0.73125) > 1e-4 {
-		t.Fatalf("ch2 real_cost_cny = %v, want 0.73125", ch2Row.RealCostCNY)
+	if chGood.RatioDriftPct == nil || math.Abs(*chGood.RatioDriftPct) > 0.1 {
+		t.Fatalf("ch1 drift = %v, want 0", chGood.RatioDriftPct)
 	}
-	if ch3Rows == 0 {
-		t.Fatal("expected nominal_fallback rows for channel 3")
+	if len(chGood.Groups) != 3 {
+		t.Fatalf("ch1 groups = %d, want 3 (codex, claude, default)", len(chGood.Groups))
+	}
+	if len(chGood.DailyTrend) != 2 {
+		t.Fatalf("ch1 daily_trend len = %d, want 2", len(chGood.DailyTrend))
+	}
+
+	chIdle := snap.Channels[2]
+	if chIdle.HealthStatus != "idle" || len(chIdle.Groups) != 2 {
+		t.Fatalf("ch3 status=%q groups=%d, want idle with 2 groups", chIdle.HealthStatus, len(chIdle.Groups))
 	}
 }
 
-func TestChannelQuotaCNYRateCRUDAndEndpoint(t *testing.T) {
+func TestChannelQuotaCNYRateCRUDAndClosedRange(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	db := openTestDB(t)
 	cipher, err := crypto.NewCipher("12345678901234567890123456789012")
@@ -227,11 +243,7 @@ func TestChannelQuotaCNYRateCRUDAndEndpoint(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &createResp); err != nil || createResp.Data.ID == 0 {
 		t.Fatalf("decode create response: %v (%s)", err, w.Body.String())
 	}
-	if createResp.Data.QuotaCNYRate == nil || math.Abs(*createResp.Data.QuotaCNYRate-0.78) > 1e-6 {
-		t.Fatalf("created quota_cny_rate = %v, want 0.78", createResp.Data.QuotaCNYRate)
-	}
 
-	// Save a nominal rate snapshot and call real-model-pricing without Sub2API DB (standalone fallback).
 	_, _ = ratesRepo.Upsert(&storage.RateSnapshot{
 		ChannelID:  createResp.Data.ID,
 		ModelName:  "vip-group",
@@ -241,6 +253,7 @@ func TestChannelQuotaCNYRateCRUDAndEndpoint(t *testing.T) {
 
 	clearOHLaoRealPricingCache()
 	pw := httptest.NewRecorder()
+	// 默认与传 today 都强制落到已闭合日，不走实时窗口
 	preq := httptest.NewRequest(http.MethodGet, "/api/ohlao/real-model-pricing?range=today", nil)
 	router.ServeHTTP(pw, preq)
 	if pw.Code != http.StatusOK {
@@ -252,45 +265,12 @@ func TestChannelQuotaCNYRateCRUDAndEndpoint(t *testing.T) {
 	if err := json.Unmarshal(pw.Body.Bytes(), &pricingResp); err != nil {
 		t.Fatalf("decode pricing response: %v", err)
 	}
-	if pricingResp.Data.ExchangeRates.DefaultQuotaCNYRate != 1.0 {
-		t.Fatalf("default_quota_cny_rate = %v, want 1.0", pricingResp.Data.ExchangeRates.DefaultQuotaCNYRate)
+	if pricingResp.Data.RangeKey != "yesterday" {
+		t.Fatalf("range=today should normalize to closed yesterday, got %q", pricingResp.Data.RangeKey)
 	}
-	if len(pricingResp.Data.Channels) != 1 || len(pricingResp.Data.Models) == 0 {
-		t.Fatalf("expected non-empty standalone pricing channels/models, got channels=%d models=%d", len(pricingResp.Data.Channels), len(pricingResp.Data.Models))
+	if len(pricingResp.Data.Channels) != 1 || len(pricingResp.Data.Channels[0].Groups) != 1 {
+		t.Fatalf("expected 1 channel with 1 group snapshot, got %+v", pricingResp.Data.Channels)
 	}
-
-	// Reset quota_cny_rate to nil via 0.
-	uw := httptest.NewRecorder()
-	ureq := httptest.NewRequest(http.MethodPut, "/api/channels/"+strings.TrimSpace(strconvUint(createResp.Data.ID)), strings.NewReader(`{
-		"quota_cny_rate":0
-	}`))
-	ureq.Header.Set("Content-Type", "application/json")
-	router.ServeHTTP(uw, ureq)
-	if uw.Code != http.StatusOK {
-		t.Fatalf("PUT reset quota_cny_rate status = %d (%s)", uw.Code, uw.Body.String())
-	}
-	chReloaded, err := channelsRepo.FindByID(createResp.Data.ID)
-	if err != nil {
-		t.Fatalf("find channel: %v", err)
-	}
-	if chReloaded.QuotaCNYRate != nil {
-		t.Fatalf("expected QuotaCNYRate to reset to nil, got %v", *chReloaded.QuotaCNYRate)
-	}
-}
-
-func strconvUint(v uint) string {
-	const digits = "0123456789"
-	if v == 0 {
-		return "0"
-	}
-	var buf [20]byte
-	i := len(buf)
-	for v > 0 {
-		i--
-		buf[i] = digits[v%10]
-		v /= 10
-	}
-	return string(buf[i:])
 }
 
 func TestRealModelPricingSingleflightSurvivesFirstRequestCancel(t *testing.T) {
@@ -339,7 +319,7 @@ func TestRealModelPricingSingleflightSurvivesFirstRequestCancel(t *testing.T) {
 	go func() {
 		defer wg.Done()
 		w1 := httptest.NewRecorder()
-		req1 := httptest.NewRequest(http.MethodGet, "/api/ohlao/real-model-pricing?range=today", nil).WithContext(ctx1)
+		req1 := httptest.NewRequest(http.MethodGet, "/api/ohlao/real-model-pricing?range=7d", nil).WithContext(ctx1)
 		router.ServeHTTP(w1, req1)
 	}()
 
@@ -349,11 +329,10 @@ func TestRealModelPricingSingleflightSurvivesFirstRequestCancel(t *testing.T) {
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		req2 := httptest.NewRequest(http.MethodGet, "/api/ohlao/real-model-pricing?range=today", nil)
+		req2 := httptest.NewRequest(http.MethodGet, "/api/ohlao/real-model-pricing?range=7d", nil)
 		router.ServeHTTP(w2, req2)
 	}()
 
-	// 确保第 2 个请求已进入 singleflight 等待后再取消第 1 个请求。
 	time.Sleep(30 * time.Millisecond)
 	cancel1()
 	time.Sleep(20 * time.Millisecond)

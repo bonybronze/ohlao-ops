@@ -1,26 +1,20 @@
-# OPS Deployment Guide
+# 部署与运维说明
 
-## CI/CD & Image Publishing
+## CI/CD 与发行链路
 
-- `.github/workflows/ci.yml` (`Verify OPS`) runs on pull requests, pushes to `main`, and manual dispatches. It executes `scripts/release.py audit`, `scripts/test-release-deploy.py` (deployment success, failed Compose startup, health timeout, and rollback with isolated Docker/PostgreSQL doubles), frontend test/typecheck/build from `pnpm-lock.yaml`, `go vet ./...`, `go test -race ./backend/... ./cmd/...`, and Docker image build verification.
-- `.github/workflows/publish-image.yml` (`Publish Multi-Arch Container Image`) builds and publishes `linux/amd64` and `linux/arm64` images to `ghcr.io/margetrp-hub/ohlao-ops` on version tags (`v*`).
-- `scripts/release.py` provides the unified local maintainer entrypoint (`audit`, `verify`, `plan`).
+- `.github/workflows/ci.yml`（`Verify OPS`）：运行 `scripts/release.py audit`、部署回滚模拟测试 `scripts/test-release-deploy.py`、前端 Vitest / Typecheck / Build、`go vet ./...`、`go test -race` 与镜像构建校验。
+- `.github/workflows/publish-image.yml`：推入 `v*` 标签后自动构建并推送多架构镜像（`linux/amd64` / `linux/arm64`）至 `ghcr.io/margetrp-hub/ohlao-ops`。
+- `.github/workflows/release-desktop.yml`：推入 `v*` 标签后自动编译并上传桌面端压缩包、Windows 独立 `.exe` 与便携 `.cmd`。
+- `scripts/release.py`：本地统一维护入口（`audit` / `verify` / `plan`）。
 
-## Release Deployment Script (`deploy/ops-release-deploy.sh`)
+## 生产零停机更新（`deploy/ops-release-deploy.sh`）
 
-`deploy/ops-release-deploy.sh` updates an existing same-host installation safely:
+1. 校验目标镜像、宿主机架构与 `org.opencontainers.image.revision`。
+2. 对正在运行的 PostgreSQL 执行在线一致性备份（`pg_dump --format=custom` + `pg_restore --list` 校验），并快照编排文件与环境变量到 `$OPS_APP_DIR/backups/`。
+3. 仅重建 `app` 服务并等待 `/healthz` 就绪；若健康检查超时自动回滚上一版镜像与编排（保留实时数据库写入，不回灌旧快照）。
+4. 成功后默认只保留当前版本与最近一份回滚镜像。
 
-1. Verifies the target image tag (`ohlao-ops:vX.Y.Z`), host architecture (`amd64` / `arm64`), and optional `OPS_RELEASE_SHA` (`org.opencontainers.image.revision`).
-2. Captures a consistent online PostgreSQL custom-format dump (`pg_dump --format=custom`), verifies it with `pg_restore --list`, and snapshots the active Compose file, `.env`, optional `data/config.yaml`, container inspect metadata, and `SHA256SUMS` under `$OPS_APP_DIR/backups/`.
-3. Recreates only the `app` service via `docker compose -f "$OPS_APP_DIR/docker-compose.ohlao.yml" up -d --no-deps app` and waits for the `healthy` status plus `/healthz` readiness.
-4. Automatically restores the previous Compose file and image (`rollback=restored`) if Compose startup or health checks fail, without overwriting live PostgreSQL data. On success, retains the current release and one rollback image/backup set.
+## 运行模式
 
-Required configuration in `$OPS_APP_DIR/.env`:
-
-- `AUTH_ENABLED=true` (recommended default) with `ADMIN_USERNAME` and `ADMIN_PASSWORD`.
-- Database & upstream settings (`OPS_DATABASE_PASSWORD`, `SUB2API_*`, `APP_SECRET`); optional `OPS_GITHUB_TOKEN` to raise GitHub release-check rate limits.
-
-## PostgreSQL & SQLite Deployment Modes
-
-- **Production (PostgreSQL 18, same-host)**: Use `deploy/docker-compose.ohlao.production.yml` on the shared `sub2api_sub2api-network` (using the independent `ohlao_ops` database without creating another PostgreSQL instance or restarting Sub2API). The HTTP server binds to loopback by default; place Nginx (`deploy/nginx-subpath.conf.example`) or Caddy (`deploy/caddy.example`) in front for `/ops/`.
-- **Single-file evaluation (SQLite)**: Set `DATABASE_DRIVER=sqlite` and use `docker-compose.sqlite.yml`. When migrating an existing SQLite dataset to PostgreSQL, rehearse in a disposable DB first, keep double-precision amounts/timestamps/indexes intact, stop the old writer before the final snapshot, and never restore stale SQLite snapshots after PostgreSQL cutover.
+- **生产模式（PostgreSQL 18）**：使用 `deploy/docker-compose.ohlao.production.yml`，复用同机共享网络与独立库 `ohlao_ops`，默认绑定回环端口并通过 Nginx/Caddy 反代暴露 `/ops/`。
+- **单文件试用（SQLite）**：设置 `DATABASE_DRIVER=sqlite`，可使用 `docker-compose.sqlite.yml` 或桌面端双击直装运行。

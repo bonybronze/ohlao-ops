@@ -42,7 +42,7 @@ export function SettingsCaptchaTab({
           <SectionCard
             icon={<KeyRound className="size-4 text-rose-600" />}
             title="验证码服务"
-            description="管理用于处理 Turnstile 的打码平台，供渠道登录时自动调用。"
+            description="配置 Turnstile 自动打码平台。"
             action={
               <Button
                 size="sm"

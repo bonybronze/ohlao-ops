@@ -59,7 +59,7 @@ export function SettingsNotificationsTab({
               <SectionCard
                 icon={<Bell className="size-4 text-amber-600" />}
                 title="消息订阅"
-                description="这里决定哪些消息会推送；TG、飞书、Webhook 等出口在推送方式里配置。"
+                description="选择各出口接收的事件。"
               >
                 <div className="mb-4 grid gap-3 md:grid-cols-4">
                   <MiniMetric title="推送方式" value={`${enabledNotificationCount}/${visibleNotifications.length}`} />
@@ -94,7 +94,7 @@ export function SettingsNotificationsTab({
               <SectionCard
                 icon={<Send className="size-4 text-violet-600" />}
                 title="推送方式"
-                description="配置 Telegram、Webhook、邮件、企业微信、钉钉、飞书等发送出口。"
+                description="配置 TG、飞书、企微、钉钉、邮件与 Webhook。"
                 action={
                   <Button
                     size="sm"

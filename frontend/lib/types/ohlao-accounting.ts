@@ -618,7 +618,9 @@ export interface OHLaoRealPricingExchangeRates {
 
 export interface OHLaoRealPricingSummary {
   total_captured_upstream_quota: number
+  total_expected_upstream_quota: number
   total_real_cost_cny: number
+  total_expected_cost_cny: number
   total_official_cost_usd: number
   total_customer_billed_quota: number
   total_customer_billed_cny: number
@@ -629,20 +631,47 @@ export interface OHLaoRealPricingSummary {
   real_capture_channels: number
   nominal_fallback_channels: number
   drift_alert_channels: number
-  model_row_count: number
+  abnormal_channels: number
+  fluctuating_channels: number
+  healthy_channels: number
+}
+
+export interface OHLaoRealChannelGroupBreakdown {
+  group_name: string
+  upstream_ratio: number
+  official_cost_usd: number
+  expected_upstream_quota: number
+  official_discount_ratio?: number | null
+  requests: number
+  share_pct: number
+}
+
+export interface OHLaoChannelLatestFeed {
+  channel_id: number
+  channel_name: string
+  kind: "rate_up" | "rate_down" | "notice" | string
+  tag: string
+  text: string
+  occurred_at: string
 }
 
 export interface OHLaoRealChannelPricingSummary {
   channel_id: number
   channel_name: string
   channel_type: string
+  site_host?: string
+  external_recharge_url?: string
+  last_balance?: number | null
   quota_cny_rate_custom?: number | null
   base_quota_cny_rate: number
   discount_rate: number
   effective_quota_cny_rate: number
   captured_upstream_quota: number
+  expected_upstream_quota: number
   real_cost_cny: number
+  expected_cost_cny: number
   official_cost_usd: number
+  unmatched_official_usd?: number
   customer_billed_quota: number
   customer_billed_cny: number
   profit_cny: number
@@ -655,40 +684,15 @@ export interface OHLaoRealChannelPricingSummary {
   pricing_source: "real_capture" | "nominal_fallback" | string
   cost_source?: string
   coverage_incomplete: boolean
+  health_status: "abnormal" | "fluctuating" | "healthy" | "idle" | string
+  abnormal_reasons?: string[]
   requests: number
   total_tokens: number
-}
-
-export interface OHLaoRealModelPricingRow {
-  channel_id: number
-  channel_name: string
-  channel_type: string
-  model_name: string
-  pricing_source: "real_capture" | "nominal_fallback" | string
-  effective_quota_cny_rate: number
-  nominal_upstream_ratio?: number | null
-  real_upstream_ratio?: number | null
-  ratio_drift_pct?: number | null
-  official_input_usd_per_1m?: number | null
-  official_output_usd_per_1m?: number | null
-  real_input_cny_per_1m?: number | null
-  real_output_cny_per_1m?: number | null
-  real_input_usd_per_1m?: number | null
-  real_output_usd_per_1m?: number | null
-  official_discount_ratio?: number | null
-  blended_cny_per_1m?: number | null
-  requests: number
-  input_tokens: number
-  output_tokens: number
-  cache_read_tokens: number
-  cache_create_tokens: number
-  total_tokens: number
-  allocated_upstream_quota: number
-  real_cost_cny: number
-  official_total_cost_usd: number
-  customer_billed_cny: number
-  profit_cny: number
-  profit_rate?: number | null
+  model_count: number
+  group_count: number
+  groups: OHLaoRealChannelGroupBreakdown[]
+  daily_trend?: number[]
+  latest_feed?: OHLaoChannelLatestFeed | null
 }
 
 export interface OHLaoRealModelPricingSnapshot {
@@ -702,7 +706,7 @@ export interface OHLaoRealModelPricingSnapshot {
   exchange_rates: OHLaoRealPricingExchangeRates
   summary: OHLaoRealPricingSummary
   channels: OHLaoRealChannelPricingSummary[]
-  models: OHLaoRealModelPricingRow[]
+  recent_feeds?: OHLaoChannelLatestFeed[]
 }
 
 export interface QuickBootstrapInput {
