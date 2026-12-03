@@ -433,6 +433,12 @@ type UsageRecordCollector interface {
 	CollectUsageRecordsForRange(context.Context, *Channel, *AuthSession, time.Time, time.Time, func([]UsageRecord) error) error
 }
 
+// RecentKeyUsageSampler fetches at most the newest `limit` billed consumption
+// records for one upstream key after `since` (read-only spot sampling).
+type RecentKeyUsageSampler interface {
+	SampleRecentKeyUsage(ctx context.Context, channel *Channel, session *AuthSession, apiKeyID int64, tokenName string, since time.Time, limit int) ([]UsageRecord, error)
+}
+
 // UsagePageStatsGetter reads the same aggregate used by the upstream usage
 // page for a selected date range.
 type UsagePageStatsGetter interface {

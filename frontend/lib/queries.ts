@@ -556,18 +556,11 @@ export function useOHLaoSecurityPolicy(enabled = true) {
 }
 
 export function useOHLaoRealModelPricing(
-  range = "7d",
-  start = "",
-  end = "",
   channelIDs: number[] | null = null,
   previewRates?: { defaultQuotaCNY?: number; localQuotaCNY?: number; officialUSDCNY?: number },
   enabled = true,
 ) {
-  const params = new URLSearchParams({ range })
-  if (range === "custom" && start && end) {
-    params.set("start", start)
-    params.set("end", end)
-  }
+  const params = new URLSearchParams()
   if (channelIDs && channelIDs.length > 0) {
     params.set("channel_ids", [...channelIDs].sort((a, b) => a - b).join(","))
   }
@@ -580,7 +573,8 @@ export function useOHLaoRealModelPricing(
   if (previewRates?.officialUSDCNY && previewRates.officialUSDCNY > 0) {
     params.set("official_usd_cny", String(previewRates.officialUSDCNY))
   }
-  const path = enabled ? `/ohlao/real-model-pricing?${params.toString()}` : null
+  const qs = params.toString()
+  const path = enabled ? (qs ? `/ohlao/real-model-pricing?${qs}` : "/ohlao/real-model-pricing") : null
   const query = useApi<OHLaoRealModelPricingSnapshot>(path, { staleTimeMs: 60_000 })
   const [forceLoading, setForceLoading] = useState(false)
 

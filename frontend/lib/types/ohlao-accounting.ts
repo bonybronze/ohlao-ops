@@ -639,10 +639,15 @@ export interface OHLaoRealPricingSummary {
 export interface OHLaoRealChannelGroupBreakdown {
   group_name: string
   upstream_ratio: number
+  real_upstream_ratio?: number | null
+  ratio_drift_pct?: number | null
+  captured_upstream_quota: number
   official_cost_usd: number
   expected_upstream_quota: number
   official_discount_ratio?: number | null
   requests: number
+  sample_limit?: number
+  rate_changed_at?: string | null
   share_pct: number
 }
 
@@ -700,6 +705,7 @@ export interface OHLaoRealModelPricingSnapshot {
   range_label: string
   range_start: string
   range_end: string
+  sample_limit?: number
   generated_at: string
   sub2api_connected: boolean
   sub2api_error?: string

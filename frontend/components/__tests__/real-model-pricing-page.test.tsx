@@ -25,11 +25,12 @@ vi.mock("@/components/monitor/channel-form-dialog", () => ({
 }))
 
 const SAMPLE_SNAPSHOT: OHLaoRealModelPricingSnapshot = {
-  range_key: "7d",
-  range_label: "近7天",
-  range_start: "2026-11-26",
-  range_end: "2026-12-02",
-  generated_at: "2026-12-03T03:00:00+08:00",
+  range_key: "latest_50",
+  range_label: "最新倍率 · 每组近50次",
+  range_start: "2026-12-03",
+  range_end: "2026-12-03",
+  sample_limit: 50,
+  generated_at: "2026-12-03T10:30:00+08:00",
   sub2api_connected: true,
   exchange_rates: {
     default_quota_cny_rate: 1.0,
@@ -81,11 +82,11 @@ const SAMPLE_SNAPSHOT: OHLaoRealModelPricingSnapshot = {
       cny_per_official_usd: 0.97,
       official_discount_ratio: 0.134,
       pricing_source: "real_capture",
-      cost_source: "channel_history",
+      cost_source: "recent_50_sample",
       coverage_incomplete: false,
       health_status: "abnormal",
-      abnormal_reasons: ["实扣超标 +25.0%"],
-      requests: 120,
+      abnormal_reasons: ["claude 实测偏高 +29.0%"],
+      requests: 70,
       total_tokens: 1500000,
       model_count: 6,
       group_count: 2,
@@ -93,19 +94,28 @@ const SAMPLE_SNAPSHOT: OHLaoRealModelPricingSnapshot = {
         {
           group_name: "codex",
           upstream_ratio: 0.1,
+          real_upstream_ratio: 0.1,
+          ratio_drift_pct: 0,
+          captured_upstream_quota: 1,
           official_cost_usd: 10,
           expected_upstream_quota: 1,
           official_discount_ratio: 0.012,
-          requests: 40,
+          requests: 50,
+          sample_limit: 50,
           share_pct: 28.6,
         },
         {
           group_name: "claude",
           upstream_ratio: 1.24,
+          real_upstream_ratio: 1.6,
+          ratio_drift_pct: 29.03,
+          captured_upstream_quota: 40,
           official_cost_usd: 25,
           expected_upstream_quota: 31,
           official_discount_ratio: 0.145,
-          requests: 80,
+          requests: 20,
+          sample_limit: 50,
+          rate_changed_at: "2026-12-03T08:00:00Z",
           share_pct: 71.4,
         },
       ],
@@ -142,7 +152,7 @@ const SAMPLE_SNAPSHOT: OHLaoRealModelPricingSnapshot = {
       cny_per_official_usd: 1.0,
       official_discount_ratio: 0.138,
       pricing_source: "real_capture",
-      cost_source: "usage_records_local",
+      cost_source: "recent_50_sample",
       coverage_incomplete: false,
       health_status: "healthy",
       requests: 30,
@@ -153,10 +163,14 @@ const SAMPLE_SNAPSHOT: OHLaoRealModelPricingSnapshot = {
         {
           group_name: "default",
           upstream_ratio: 1.0,
+          real_upstream_ratio: 1.0,
+          ratio_drift_pct: 0,
+          captured_upstream_quota: 10,
           official_cost_usd: 10,
           expected_upstream_quota: 10,
           official_discount_ratio: 0.138,
           requests: 30,
+          sample_limit: 50,
           share_pct: 100,
         },
       ],
@@ -184,7 +198,7 @@ describe("format helpers for real pricing", () => {
   })
 })
 
-describe("RealModelPricingPage cards view", () => {
+describe("RealModelPricingPage sample-50 cards view", () => {
   beforeEach(() => {
     mockForceRefetch.mockClear()
     mockRefresh.mockClear()
@@ -201,17 +215,15 @@ describe("RealModelPricingPage cards view", () => {
     })
   })
 
-  it("renders per-upstream summary cards with multi-group chips, abnormal filter, and detail dialog", () => {
+  it("renders latest-50 sample cards without duplicate tabs or full-history table columns", () => {
     render(
       <MemoryRouter>
         <RealModelPricingPage />
       </MemoryRouter>,
     )
 
-    expect(screen.getByRole("link", { name: "渠道列表" })).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "上游倍率核验" })).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "倍率守护" })).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "自动调价" })).toBeInTheDocument()
+    expect(screen.getByText("上游倍率核验")).toBeInTheDocument()
+    expect(screen.getByText("最新倍率 · 每组近 50 次")).toBeInTheDocument()
     expect(screen.getByText("默认 1 刀 = ¥1")).toBeInTheDocument()
     expect(screen.getByText("Demo上游异常")).toBeInTheDocument()
     expect(screen.getByText("StableUpstream")).toBeInTheDocument()
@@ -219,7 +231,8 @@ describe("RealModelPricingPage cards view", () => {
     expect(screen.getByText("claude")).toBeInTheDocument()
     expect(screen.getByText(/29\.2%/)).toBeInTheDocument()
 
-    // 卡片不渲染公告（notice）类型
+    // 不应渲染重复顶部二级导航与公告
+    expect(screen.queryByLabelText("渠道管理子视图")).not.toBeInTheDocument()
     expect(screen.queryByText("通知")).not.toBeInTheDocument()
 
     // 切换仅看异常过滤掉稳定渠道
@@ -227,11 +240,14 @@ describe("RealModelPricingPage cards view", () => {
     expect(screen.getByText("Demo上游异常")).toBeInTheDocument()
     expect(screen.queryByText("StableUpstream")).not.toBeInTheDocument()
 
-    // 点击异常小卡片打开分组拆解与专属 1 刀汇率弹窗
+    // 点击异常小卡片打开分组抽样明细与专属汇率弹窗（不含官价消耗/理论应扣/流量占比列）
     fireEvent.click(screen.getByText("Demo上游异常"))
     expect(screen.getByLabelText("Demo上游异常 专属 1 刀汇率 (¥)")).toBeInTheDocument()
-    expect(screen.getByText("28.6%")).toBeInTheDocument()
-    expect(screen.getByText("71.4%")).toBeInTheDocument()
+    expect(screen.getByText("50 次")).toBeInTheDocument()
+    expect(screen.getByText("20 次")).toBeInTheDocument()
+    expect(screen.getByText("改价后")).toBeInTheDocument()
+    expect(screen.queryByText("流量占比")).not.toBeInTheDocument()
+    expect(screen.queryByText("官价消耗")).not.toBeInTheDocument()
   })
 })
 

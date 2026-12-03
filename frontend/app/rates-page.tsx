@@ -5,7 +5,6 @@ import { RefreshCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { ChannelAPIKeysDialog } from "@/components/monitor/channel-api-keys-dialog"
 import { ChannelFormDialog } from "@/components/monitor/channel-form-dialog"
-import { ChannelSectionTabs } from "@/components/monitor/channel-section-tabs"
 import { RateGuardStatus } from "@/components/monitor/rate-guard-status"
 import { Sub2APIRequiredNotice } from "@/components/monitor/sub2api-required-notice"
 import { relativeTime } from "@/lib/format"
@@ -43,7 +42,6 @@ export default function RatesPage() {
   if (capabilities.data && !capabilities.data.sub2api_connected) {
     return (
       <div className="space-y-4">
-        <ChannelSectionTabs />
         <Sub2APIRequiredNotice
           feature="倍率守护与主站分组比对"
           description="倍率守护需要对比主站分组倍率与上游渠道实际倍率（支持自动暂停倒挂关系与恢复）。纯上游监控模式下，您可以在「渠道管理」中直接查看各渠道采集倍率。"
@@ -54,7 +52,6 @@ export default function RatesPage() {
 
   return (
     <div className="space-y-4">
-      <ChannelSectionTabs />
       <RateGuardStatus channels={allChannels} onEditChannel={setGuardChannel} onManageKeys={setApiKeysChannel} onShowRates={rateMonitor.forceRefetch} />
       {guardChannel ? (
         <ChannelFormDialog

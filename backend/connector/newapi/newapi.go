@@ -386,6 +386,91 @@ func (c *Client) GetCostForRange(ctx context.Context, ch *connector.Channel, ses
 	}, nil
 }
 
+func (c *Client) SampleRecentKeyUsage(ctx context.Context, ch *connector.Channel, session *connector.AuthSession, apiKeyID int64, tokenName string, since time.Time, limit int) ([]connector.UsageRecord, error) {
+	if isNewAPIKeyOnly(session) {
+		return nil, errors.New("key-only session does not support per-log sampling")
+	}
+	if limit <= 0 || limit > 100 {
+		limit = 50
+	}
+	site := strings.TrimRight(ch.SiteURL, "/")
+	statusBody, err := c.getJSON(ctx, site+"/api/status", nil)
+	if err != nil {
+		return nil, fmt.Errorf("newapi status: %w", err)
+	}
+	var status struct {
+		QuotaPerUnit float64 `json:"quota_per_unit"`
+		Price        float64 `json:"price"`
+	}
+	if err := json.Unmarshal(statusBody, &status); err != nil {
+		return nil, fmt.Errorf("newapi status decode: %w", err)
+	}
+	if status.QuotaPerUnit <= 0 {
+		status.QuotaPerUnit = 500000
+	}
+	multiplier := newAPIRechargeMultiplier(ch, status.Price)
+
+	params := url.Values{}
+	params.Set("p", "1")
+	params.Set("size", strconv.Itoa(limit))
+	params.Set("type", "2")
+	if trimmedName := strings.TrimSpace(tokenName); trimmedName != "" {
+		params.Set("token_name", trimmedName)
+	}
+	if !since.IsZero() {
+		params.Set("start_timestamp", strconv.FormatInt(since.Unix(), 10))
+	}
+	body, err := c.getJSON(ctx, site+"/api/log/self?"+params.Encode(), session)
+	if err != nil {
+		return nil, fmt.Errorf("newapi sample recent usage: %w", err)
+	}
+	var rawPage struct {
+		Items []struct {
+			ID        int64   `json:"id"`
+			Quota     float64 `json:"quota"`
+			CreatedAt int64   `json:"created_at"`
+		} `json:"items"`
+	}
+	items := rawPage.Items
+	if err := json.Unmarshal(body, &rawPage); err != nil || len(rawPage.Items) == 0 {
+		var sliceItems []struct {
+			ID        int64   `json:"id"`
+			Quota     float64 `json:"quota"`
+			CreatedAt int64   `json:"created_at"`
+		}
+		if err2 := json.Unmarshal(body, &sliceItems); err2 == nil {
+			items = sliceItems
+		}
+	} else {
+		items = rawPage.Items
+	}
+	records := make([]connector.UsageRecord, 0, len(items))
+	for _, item := range items {
+		if item.Quota <= 0 || item.CreatedAt <= 0 {
+			continue
+		}
+		ts := time.Unix(item.CreatedAt, 0)
+		if !since.IsZero() && ts.Before(since) {
+			continue
+		}
+		actualUSD := item.Quota / status.QuotaPerUnit
+		records = append(records, connector.UsageRecord{
+			UpstreamID: item.ID,
+			APIKeyID:   apiKeyID,
+			ActualCost: actualUSD,
+			Cost:       connector.ApplyRechargeMultiplier(actualUSD, multiplier, ch.RechargeMultiplierMode),
+			CreatedAt:  ts,
+		})
+	}
+	sort.SliceStable(records, func(i, j int) bool {
+		return records[i].CreatedAt.After(records[j].CreatedAt)
+	})
+	if len(records) > limit {
+		records = records[:limit]
+	}
+	return records, nil
+}
+
 func newAPIUsageStatsPath(ch *connector.Channel) string {
 	if ch != nil {
 		if value := strings.TrimSpace(ch.UsageStatsPath); value != "" {

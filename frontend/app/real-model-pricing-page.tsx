@@ -18,11 +18,9 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 import { ChannelFormDialog } from "@/components/monitor/channel-form-dialog"
-import { ChannelSectionTabs } from "@/components/monitor/channel-section-tabs"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import { DateRangePickerPopover, shanghaiToday } from "@/components/ui/date-picker"
 import {
   Dialog,
   DialogContent,
@@ -59,15 +57,6 @@ import { percentText } from "@/features/ledger/accounting-range"
 import { useChannels, useOHLaoRealModelPricing } from "@/lib/queries"
 import { useTriggerRefresh } from "@/lib/refresh-context"
 import { cn } from "@/lib/utils"
-
-type RangeOptionId = "yesterday" | "7d" | "30d" | "custom"
-
-const RANGE_OPTIONS: Array<{ id: RangeOptionId; label: string }> = [
-  { id: "yesterday", label: "昨日" },
-  { id: "7d", label: "近 7 天" },
-  { id: "30d", label: "近 30 天" },
-  { id: "custom", label: "自定义" },
-]
 
 function formatDriftPct(drift?: number | null): string {
   if (drift == null || !Number.isFinite(drift)) return "—"
@@ -109,7 +98,7 @@ function statusMeta(status: OHLaoRealChannelPricingSummary["health_status"]) {
       }
     default:
       return {
-        label: "无流量",
+        label: "无样本",
         dot: "bg-muted-foreground/50",
         badge: "border-border bg-muted/40 text-muted-foreground",
         cardBorder: "border-border/70",
@@ -150,7 +139,7 @@ function MiniTrendSparkline({
   if (valid.length < 2) {
     return (
       <div className="mt-2 flex h-7 items-center text-[10px] text-muted-foreground/70">
-        近 7 日样本不足
+        近 50 次样本待累积
       </div>
     )
   }
@@ -180,10 +169,6 @@ export function RealModelPricingPage() {
   const refresh = useTriggerRefresh()
   const { data: channelsList } = useChannels()
 
-  const [rangeId, setRangeId] = useState<RangeOptionId>("7d")
-  const [customStart, setCustomStart] = useState(() => shanghaiToday(-7))
-  const [customEnd, setCustomEnd] = useState(() => shanghaiToday(-1))
-
   const [showRatesConfig, setShowRatesConfig] = useState(false)
   const [draftDefaultRate, setDraftDefaultRate] = useState("1")
   const [draftLocalRate, setDraftLocalRate] = useState("1")
@@ -201,15 +186,7 @@ export function RealModelPricingPage() {
   const [savingChannelRate, setSavingChannelRate] = useState(false)
   const [editingChannel, setEditingChannel] = useState<Channel | null>(null)
 
-  const customRangeReady = rangeId !== "custom" || (Boolean(customStart) && Boolean(customEnd))
-  const pricingQuery = useOHLaoRealModelPricing(
-    rangeId,
-    customStart,
-    customEnd,
-    null,
-    previewRates,
-    customRangeReady,
-  )
+  const pricingQuery = useOHLaoRealModelPricing(null, previewRates, true)
   const snapshot = pricingQuery.data
 
   useEffect(() => {
@@ -329,9 +306,9 @@ export function RealModelPricingPage() {
     try {
       await pricingQuery.forceRefetch()
       refresh()
-      toast.success("已同步闭合日账并完成重算")
+      toast.success("已按最新倍率完成近 50 次抽样重算")
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "同步上游账单失败")
+      toast.error(err instanceof Error ? err.message : "抽样重算失败")
     }
   }
 
@@ -353,15 +330,16 @@ export function RealModelPricingPage() {
   const summary = snapshot?.summary
   const exchangeRates = snapshot?.exchange_rates
   const isPreviewActive = Boolean(previewRates) || Boolean(exchangeRates?.using_custom_preview)
+  const sampleLimit = snapshot?.sample_limit ?? 50
 
   return (
     <div className="space-y-3.5">
-      {/* 顶部工具栏 */}
+      {/* 顶部工具栏（导航统一在左侧边栏） */}
       <div className="ops-surface flex flex-col gap-2.5 rounded-xl border p-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-2">
-          <ChannelSectionTabs />
+          <h1 className="text-sm font-semibold tracking-tight text-foreground">上游倍率核验</h1>
           <Badge variant="outline" className="font-mono text-[11px] tabular-nums">
-            {snapshot ? `${snapshot.range_start} ~ ${snapshot.range_end}` : "已结自然日"}
+            最新倍率 · 每组近 {sampleLimit} 次
           </Badge>
           <Badge variant="outline" className="font-mono text-[11px]">
             {`默认 1 刀 = ¥${decimal(exchangeRates?.default_quota_cny_rate ?? 1, 2)}`}
@@ -372,35 +350,6 @@ export function RealModelPricingPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex flex-wrap items-center rounded-md border bg-background p-0.5">
-            {RANGE_OPTIONS.map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setRangeId(opt.id)}
-                className={cn(
-                  "rounded px-2.5 py-1 text-xs font-medium transition-colors",
-                  rangeId === opt.id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-
-          {rangeId === "custom" ? (
-            <DateRangePickerPopover
-              ariaLabel="上游倍率核验日期范围"
-              start={customStart}
-              end={customEnd}
-              maxDate={shanghaiToday(-1)}
-              onChange={(nextStart, nextEnd) => {
-                setCustomStart(nextStart)
-                setCustomEnd(nextEnd)
-              }}
-            />
-          ) : null}
-
           <div className="relative w-44">
             <Search className="pointer-events-none absolute top-2 left-2.5 size-3.5 text-muted-foreground" />
             <Input
@@ -418,7 +367,7 @@ export function RealModelPricingPage() {
 
           <Button
             type="button"
-            variant="outline"
+            variant={showRatesConfig ? "secondary" : "outline"}
             size="sm"
             className="h-8 gap-1.5 text-xs"
             onClick={() => setShowRatesConfig((v) => !v)}
@@ -428,67 +377,68 @@ export function RealModelPricingPage() {
           </Button>
 
           <Button
+            type="button"
             size="sm"
-            variant="default"
             className="h-8 gap-1.5 text-xs"
             disabled={pricingQuery.fetching}
             onClick={() => void handleForceSync()}
           >
             <RefreshCw className={cn("size-3.5", pricingQuery.fetching && "animate-spin")} />
-            同步重算
+            重新抽样
           </Button>
         </div>
       </div>
 
-      {/* 按需折叠的全局 1 刀汇率设置面板 */}
+      {/* 可折叠全局 1 刀汇率设置 / 试算面板 */}
       {showRatesConfig ? (
         <Card className="ops-surface border shadow-none">
-          <CardContent className="flex flex-col gap-3 p-3.5 lg:flex-row lg:items-end lg:justify-between">
-            <div className="grid flex-1 gap-3 sm:grid-cols-3">
+          <CardContent className="flex flex-wrap items-end justify-between gap-3 p-3.5">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="space-y-1">
-                <Label htmlFor="pricing-default-quota-cny" className="text-xs">
+                <Label htmlFor="rate-default-cny" className="text-xs text-muted-foreground">
                   上游默认 1 刀 = ¥
                 </Label>
                 <Input
-                  id="pricing-default-quota-cny"
+                  id="rate-default-cny"
                   type="number"
                   step="0.01"
                   value={draftDefaultRate}
                   onChange={(e) => setDraftDefaultRate(e.target.value)}
-                  className="h-8 font-mono text-xs"
+                  className="h-8 w-40 font-mono text-xs"
                 />
               </div>
               <div className="space-y-1">
-                <Label htmlFor="pricing-local-quota-cny" className="text-xs">
+                <Label htmlFor="rate-local-cny" className="text-xs text-muted-foreground">
                   我方售卖 1 刀 = ¥
                 </Label>
                 <Input
-                  id="pricing-local-quota-cny"
+                  id="rate-local-cny"
                   type="number"
                   step="0.01"
                   value={draftLocalRate}
                   onChange={(e) => setDraftLocalRate(e.target.value)}
-                  className="h-8 font-mono text-xs"
+                  className="h-8 w-40 font-mono text-xs"
                 />
               </div>
               <div className="space-y-1">
-                <Label htmlFor="pricing-official-usd-cny" className="text-xs">
-                  官方美金 $1 = ¥
+                <Label htmlFor="rate-official-usd" className="text-xs text-muted-foreground">
+                  官方美元参考价 = ¥
                 </Label>
                 <Input
-                  id="pricing-official-usd-cny"
+                  id="rate-official-usd"
                   type="number"
                   step="0.01"
                   value={draftOfficialRate}
                   onChange={(e) => setDraftOfficialRate(e.target.value)}
-                  className="h-8 font-mono text-xs"
+                  className="h-8 w-40 font-mono text-xs"
                 />
               </div>
             </div>
+
             <div className="flex flex-wrap items-center gap-2">
-              <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 text-xs" onClick={handleApplyPreview}>
+              <Button type="button" variant="outline" size="sm" className="h-8 gap-1 text-xs" onClick={handleApplyPreview}>
                 <Calculator className="size-3.5" />
-                试算预览
+                仅试算
               </Button>
               {isPreviewActive ? (
                 <Button type="button" variant="ghost" size="sm" className="h-8 gap-1 text-xs" onClick={handleResetPreview}>
@@ -498,9 +448,8 @@ export function RealModelPricingPage() {
               ) : null}
               <Button
                 type="button"
-                variant="secondary"
                 size="sm"
-                className="h-8 gap-1.5 text-xs"
+                className="h-8 gap-1 text-xs"
                 disabled={savingGlobalRates}
                 onClick={() => void handleSaveGlobalRates()}
               >
@@ -514,7 +463,7 @@ export function RealModelPricingPage() {
 
       {snapshot && !snapshot.sub2api_connected && snapshot.sub2api_error && !snapshot.sub2api_error.includes("not configured") ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3.5 py-2 text-xs text-warning">
-          <span>主站用量读取未完成（{snapshot.sub2api_error}），可点击右上角「同步重算」重试。</span>
+          <span>主站样本读取未完成（{snapshot.sub2api_error}），可点击右上角「重新抽样」重试。</span>
         </div>
       ) : null}
 
@@ -546,7 +495,7 @@ export function RealModelPricingPage() {
         <Card className="ops-surface border shadow-none">
           <CardContent className="p-3.5">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>上游实扣 vs 理论应扣</span>
+              <span>样本实扣 vs 理论应扣</span>
               <Coins className="size-3.5 text-muted-foreground" />
             </div>
             <p className="mt-1 font-mono text-xl font-semibold tabular-nums">
@@ -578,7 +527,7 @@ export function RealModelPricingPage() {
         <Card className="ops-surface border shadow-none">
           <CardContent className="p-3.5">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>周期真实 RMB 毛利</span>
+              <span>最新样本毛利率</span>
               <TrendingUp className="size-3.5 text-muted-foreground" />
             </div>
             <p
@@ -591,10 +540,9 @@ export function RealModelPricingPage() {
                     : "text-foreground",
               )}
             >
-              {cnyMoney(summary?.total_profit_cny, { precise: true })}
+              {summary?.profit_rate != null ? percentText(summary.profit_rate) : cnyMoney(summary?.total_profit_cny, { precise: true })}
               <span className="ml-2 text-xs font-normal text-muted-foreground">
-                实收 {cnyMoney(summary?.total_customer_billed_cny, { precise: true })}
-                {summary?.profit_rate != null ? ` (${percentText(summary.profit_rate)})` : ""}
+                样本净利 {cnyMoney(summary?.total_profit_cny, { precise: true })}
               </span>
             </p>
           </CardContent>
@@ -604,12 +552,12 @@ export function RealModelPricingPage() {
       {/* 小卡片网格 */}
       {pricingQuery.loading && !snapshot ? (
         <Card className="ops-surface border shadow-none">
-          <CardContent className="p-8 text-center text-xs text-muted-foreground">正在汇总各上游分组倍率与闭合账单...</CardContent>
+          <CardContent className="p-8 text-center text-xs text-muted-foreground">正在按各分组最新倍率抽取近 50 次样本...</CardContent>
         </Card>
       ) : filteredChannels.length === 0 ? (
         <Card className="ops-surface border shadow-none">
           <CardContent className="p-8 text-center text-xs text-muted-foreground">
-            {onlyAbnormal ? "当前周期未检测到异常或波动上游。" : "暂无匹配的上游渠道。"}
+            {onlyAbnormal ? "当前未检测到异常或波动上游。" : "暂无匹配的上游渠道。"}
           </CardContent>
         </Card>
       ) : (
@@ -623,6 +571,10 @@ export function RealModelPricingPage() {
               ch.ratio_drift_pct != null
                 ? formatDriftPct(ch.ratio_drift_pct)
                 : officialDiscountLabel(ch.official_discount_ratio)
+            const priceFeed =
+              ch.latest_feed && (ch.latest_feed.kind === "rate_up" || ch.latest_feed.kind === "rate_down")
+                ? ch.latest_feed
+                : null
 
             return (
               <Card
@@ -668,11 +620,11 @@ export function RealModelPricingPage() {
                     </p>
                   ) : null}
 
-                  {/* 中部左右内嵌面板：加权倍率趋势 vs 实付成本毛利 */}
+                  {/* 中部左右内嵌面板：近50次加权倍率趋势 vs 样本成本毛利 */}
                   <div className="grid grid-cols-2 divide-x divide-border/70 rounded-xl border border-border/60 bg-muted/30 p-3">
                     <div className="min-w-0 pr-3">
                       <p className="text-[11px] text-muted-foreground">
-                        {ch.ratio_drift_pct != null ? "实扣偏差 (vs 加权标称)" : "标称折合官价"}
+                        {ch.ratio_drift_pct != null ? "样本偏差 (vs 标称)" : "标称折合官价"}
                       </p>
                       <div className="mt-0.5 flex items-baseline gap-1.5">
                         <span
@@ -702,7 +654,7 @@ export function RealModelPricingPage() {
 
                     <div className="flex min-w-0 flex-col justify-between pl-3">
                       <div>
-                        <p className="text-[11px] text-muted-foreground">实付成本 · 真实毛利</p>
+                        <p className="text-[11px] text-muted-foreground">样本实付 · 净毛利</p>
                         <p className="mt-0.5 truncate font-mono text-lg font-bold leading-tight text-foreground tabular-nums">
                           {cnyMoney(ch.real_cost_cny)}
                         </p>
@@ -722,7 +674,7 @@ export function RealModelPricingPage() {
                           实扣 ${decimal(ch.captured_upstream_quota, 2)} / 应扣 ${decimal(ch.expected_upstream_quota, 2)}
                         </p>
                         <p className="truncate">
-                          {ch.model_count} 模型 · {ch.group_count} 分组 · {decimal(ch.requests, 0)} 次
+                          {ch.requests} 次样本 · {ch.group_count} 分组
                         </p>
                       </div>
                     </div>
@@ -734,20 +686,25 @@ export function RealModelPricingPage() {
                       {topGroups.length === 0 ? (
                         <span className="text-[11px] text-muted-foreground">暂无分组倍率快照</span>
                       ) : (
-                        topGroups.map((g) => (
-                          <span
-                            key={`${ch.channel_id}-${g.group_name}-${g.upstream_ratio}`}
-                            className={cn(
-                              "inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[10px] tabular-nums",
-                              g.official_cost_usd > 0
-                                ? "border-brand/35 bg-brand/8 text-foreground"
-                                : "border-border/70 bg-background/60 text-muted-foreground",
-                            )}
-                          >
-                            <span className="max-w-20 truncate">{g.group_name}</span>
-                            <span className="font-semibold">×{formatRatio(g.upstream_ratio)}</span>
-                          </span>
-                        ))
+                        topGroups.map((g) => {
+                          const groupAbnormal = g.requests >= 5 && g.ratio_drift_pct != null && g.ratio_drift_pct > 15
+                          return (
+                            <span
+                              key={`${ch.channel_id}-${g.group_name}-${g.upstream_ratio}`}
+                              className={cn(
+                                "inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[10px] tabular-nums",
+                                groupAbnormal
+                                  ? "border-danger/50 bg-danger/10 text-danger"
+                                  : g.requests > 0
+                                    ? "border-brand/35 bg-brand/8 text-foreground"
+                                    : "border-border/70 bg-background/60 text-muted-foreground",
+                              )}
+                            >
+                              <span className="max-w-20 truncate">{g.group_name}</span>
+                              <span className="font-semibold">×{formatRatio(g.upstream_ratio)}</span>
+                            </span>
+                          )
+                        })
                       )}
                       {moreGroups > 0 ? (
                         <span className="text-[10px] text-muted-foreground">+{moreGroups}</span>
@@ -759,35 +716,27 @@ export function RealModelPricingPage() {
                     </span>
                   </div>
 
-                  {/* 底部虚线状态栏（仅显示涨跌价或余额统计，不放公告） */}
-                  {(() => {
-                    const priceFeed =
-                      ch.latest_feed && (ch.latest_feed.kind === "rate_up" || ch.latest_feed.kind === "rate_down")
-                        ? ch.latest_feed
-                        : null
-                    return (
-                      <div className="flex items-center justify-between gap-2 border-t border-dashed border-border/75 pt-2.5 text-[11px] text-muted-foreground">
-                        {priceFeed ? (
-                          <>
-                            <div className="flex min-w-0 items-center gap-1.5">
-                              <span className={cn("shrink-0 rounded border px-1 py-px text-[10px] font-medium", feedTagClass(priceFeed.kind))}>
-                                {priceFeed.tag}
-                              </span>
-                              <span className="truncate">{priceFeed.text}</span>
-                            </div>
-                            <span className="shrink-0 text-[10px]">{relativeTime(priceFeed.occurred_at)}</span>
-                          </>
-                        ) : (
-                          <>
-                            <span className="truncate">
-                              {ch.last_balance != null ? `当前余额 ${money(ch.last_balance)}` : "余额待采样"}
-                            </span>
-                            <span className="shrink-0 font-mono tabular-nums">{ch.requests} 次请求</span>
-                          </>
-                        )}
-                      </div>
-                    )
-                  })()}
+                  {/* 底部虚线状态栏（只显示涨跌价或余额统计，不放公告） */}
+                  <div className="flex items-center justify-between gap-2 border-t border-dashed border-border/75 pt-2.5 text-[11px] text-muted-foreground">
+                    {priceFeed ? (
+                      <>
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <span className={cn("shrink-0 rounded border px-1 py-px text-[10px] font-medium", feedTagClass(priceFeed.kind))}>
+                            {priceFeed.tag}
+                          </span>
+                          <span className="truncate">{priceFeed.text}</span>
+                        </div>
+                        <span className="shrink-0 text-[10px]">{relativeTime(priceFeed.occurred_at)}</span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="truncate">
+                          {ch.last_balance != null ? `当前余额 ${money(ch.last_balance)}` : "余额待采样"}
+                        </span>
+                        <span className="shrink-0 font-mono tabular-nums">{ch.requests} 次样本</span>
+                      </>
+                    )}
+                  </div>
                 </CardContent>
               </Card>
             )
@@ -795,7 +744,7 @@ export function RealModelPricingPage() {
         </div>
       )}
 
-      {/* 单上游分组倍率拆解 & 单刀汇率快改弹窗 */}
+      {/* 单上游各分组近 50 次抽样核验明细 & 单刀汇率快改弹窗 */}
       <Dialog open={detailChannel !== null} onOpenChange={(open) => !open && setDetailChannelId(null)}>
         <DialogContent className="max-h-[88vh] w-[calc(100vw-2rem)] overflow-y-auto sm:max-w-2xl">
           {detailChannel ? (
@@ -809,29 +758,31 @@ export function RealModelPricingPage() {
                         {statusMeta(detailChannel.health_status).label}
                       </Badge>
                     </DialogTitle>
-                    <DialogDescription className="mt-1 font-mono text-xs">
-                      {detailChannel.site_host || detailChannel.channel_type} · 折后 ¥{decimal(detailChannel.effective_quota_cny_rate, 3)}/刀 ·{" "}
-                      {detailChannel.requests} 次请求
+                    <DialogDescription className="mt-0.5 font-mono text-xs">
+                      {detailChannel.site_host || detailChannel.channel_type} · 有效汇率 ¥{decimal(detailChannel.effective_quota_cny_rate, 2)}/刀 · 每组最新倍率近 {sampleLimit} 次抽样
                     </DialogDescription>
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-2">
                     {detailChannel.external_recharge_url ? (
-                      <Button asChild size="sm" variant="outline" className="h-7 gap-1 text-xs">
-                        <a href={detailChannel.external_recharge_url} target="_blank" rel="noreferrer">
+                      <Button variant="outline" size="sm" asChild className="h-8 gap-1 text-xs">
+                        <a href={detailChannel.external_recharge_url} target="_blank" rel="noopener noreferrer">
+                          <ExternalLink className="size-3.5" />
                           买卡密
-                          <ExternalLink className="size-3" />
                         </a>
                       </Button>
                     ) : null}
-                    {channelsMap.get(detailChannel.channel_id) ? (
+                    {channelsMap.has(detailChannel.channel_id) ? (
                       <Button
-                        type="button"
-                        size="sm"
                         variant="outline"
-                        className="h-7 gap-1 text-xs"
-                        onClick={() => setEditingChannel(channelsMap.get(detailChannel.channel_id) ?? null)}
+                        size="sm"
+                        className="h-8 gap-1 text-xs"
+                        onClick={() => {
+                          const target = channelsMap.get(detailChannel.channel_id) ?? null
+                          setDetailChannelId(null)
+                          setEditingChannel(target)
+                        }}
                       >
-                        <Pencil className="size-3" />
+                        <Pencil className="size-3.5" />
                         编辑渠道
                       </Button>
                     ) : null}
@@ -839,49 +790,41 @@ export function RealModelPricingPage() {
                 </div>
               </DialogHeader>
 
-              <div className="space-y-4 text-xs">
-                {/* 整体核验摘要 */}
+              <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                   <div className="rounded-lg border border-border/70 bg-muted/25 p-2.5">
-                    <p className="text-[11px] text-muted-foreground">上游实扣</p>
+                    <p className="text-[11px] text-muted-foreground">加权标称倍率</p>
                     <p className="mt-0.5 font-mono text-sm font-semibold tabular-nums">
-                      ${decimal(detailChannel.captured_upstream_quota, 2)}
+                      {detailChannel.nominal_upstream_ratio != null ? `×${formatRatio(detailChannel.nominal_upstream_ratio)}` : "—"}
                     </p>
-                    <p className="font-mono text-[10px] text-muted-foreground">{cnyMoney(detailChannel.real_cost_cny)}</p>
                   </div>
                   <div className="rounded-lg border border-border/70 bg-muted/25 p-2.5">
-                    <p className="text-[11px] text-muted-foreground">按分组应扣</p>
+                    <p className="text-[11px] text-muted-foreground">近50次实测倍率</p>
                     <p className="mt-0.5 font-mono text-sm font-semibold tabular-nums">
-                      ${decimal(detailChannel.expected_upstream_quota, 2)}
+                      {detailChannel.real_upstream_ratio != null ? `×${formatRatio(detailChannel.real_upstream_ratio)}` : "—"}
                     </p>
-                    <p className="font-mono text-[10px] text-muted-foreground">{cnyMoney(detailChannel.expected_cost_cny)}</p>
+                    {detailChannel.ratio_drift_pct != null ? (
+                      <p className="font-mono text-[10px] text-muted-foreground">偏差 {formatDriftPct(detailChannel.ratio_drift_pct)}</p>
+                    ) : null}
                   </div>
                   <div className="rounded-lg border border-border/70 bg-muted/25 p-2.5">
-                    <p className="text-[11px] text-muted-foreground">加权偏差</p>
-                    <p
-                      className={cn(
-                        "mt-0.5 font-mono text-sm font-semibold tabular-nums",
-                        detailChannel.health_status === "abnormal" ? "text-danger" : "text-foreground",
-                      )}
-                    >
-                      {formatDriftPct(detailChannel.ratio_drift_pct)}
-                    </p>
-                    <p className="font-mono text-[10px] text-muted-foreground">
+                    <p className="text-[11px] text-muted-foreground">折合官价</p>
+                    <p className="mt-0.5 font-mono text-sm font-semibold text-emerald-600 dark:text-emerald-400">
                       {officialDiscountLabel(detailChannel.official_discount_ratio)}
                     </p>
                   </div>
                   <div className="rounded-lg border border-border/70 bg-muted/25 p-2.5">
-                    <p className="text-[11px] text-muted-foreground">周期毛利</p>
+                    <p className="text-[11px] text-muted-foreground">样本毛利率</p>
                     <p
                       className={cn(
                         "mt-0.5 font-mono text-sm font-semibold tabular-nums",
                         detailChannel.profit_cny >= 0 ? "text-success" : "text-danger",
                       )}
                     >
-                      {cnyMoney(detailChannel.profit_cny)}
+                      {detailChannel.profit_rate != null ? percentText(detailChannel.profit_rate) : cnyMoney(detailChannel.profit_cny)}
                     </p>
                     <p className="font-mono text-[10px] text-muted-foreground">
-                      实收 {cnyMoney(detailChannel.customer_billed_cny)}
+                      样本净利 {cnyMoney(detailChannel.profit_cny)}
                     </p>
                   </div>
                 </div>
@@ -919,17 +862,17 @@ export function RealModelPricingPage() {
                   </p>
                 </div>
 
-                {/* 该上游所有分组各自倍率与占比拆解 */}
+                {/* 精简分组抽样核验明细（去掉全量金额与流量占比） */}
                 <div className="overflow-x-auto rounded-lg border border-border/70">
                   <Table>
                     <TableHeader>
                       <TableRow>
                         <TableHead>上游分组</TableHead>
-                        <TableHead className="text-right">分组倍率</TableHead>
-                        <TableHead className="text-right">官价折合</TableHead>
-                        <TableHead className="text-right">官价消耗</TableHead>
-                        <TableHead className="text-right">理论应扣</TableHead>
-                        <TableHead className="text-right">流量占比</TableHead>
+                        <TableHead className="text-right">近50次样本</TableHead>
+                        <TableHead className="text-right">标称倍率</TableHead>
+                        <TableHead className="text-right">实测倍率</TableHead>
+                        <TableHead className="text-right">实测偏差</TableHead>
+                        <TableHead className="text-right">折合官价</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -940,24 +883,44 @@ export function RealModelPricingPage() {
                           </TableCell>
                         </TableRow>
                       ) : (
-                        detailChannel.groups.map((g) => (
-                          <TableRow key={`${detailChannel.channel_id}-${g.group_name}-${g.upstream_ratio}`}>
-                            <TableCell className="font-medium">{g.group_name}</TableCell>
-                            <TableCell className="text-right font-mono tabular-nums">×{formatRatio(g.upstream_ratio)}</TableCell>
-                            <TableCell className="text-right font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
-                              {officialDiscountLabel(g.official_discount_ratio)}
-                            </TableCell>
-                            <TableCell className="text-right font-mono tabular-nums">
-                              ${decimal(g.official_cost_usd, 2)}
-                            </TableCell>
-                            <TableCell className="text-right font-mono tabular-nums">
-                              ${decimal(g.expected_upstream_quota, 2)}
-                            </TableCell>
-                            <TableCell className="text-right font-mono tabular-nums text-muted-foreground">
-                              {g.share_pct > 0 ? `${g.share_pct.toFixed(1)}%` : "—"}
-                            </TableCell>
-                          </TableRow>
-                        ))
+                        detailChannel.groups.map((g) => {
+                          const driftVal = g.ratio_drift_pct
+                          const driftCls =
+                            driftVal == null
+                              ? "text-muted-foreground"
+                              : driftVal > 15
+                                ? "text-danger font-semibold"
+                                : Math.abs(driftVal) >= 8
+                                  ? "text-warning font-medium"
+                                  : "text-success"
+                          return (
+                            <TableRow key={`${detailChannel.channel_id}-${g.group_name}-${g.upstream_ratio}`}>
+                              <TableCell className="font-medium">
+                                <div className="flex items-center gap-1.5">
+                                  <span>{g.group_name}</span>
+                                  {g.rate_changed_at ? (
+                                    <span className="rounded border border-brand/30 bg-brand/8 px-1 py-px text-[10px] font-normal text-brand">
+                                      改价后
+                                    </span>
+                                  ) : null}
+                                </div>
+                              </TableCell>
+                              <TableCell className="text-right font-mono tabular-nums text-muted-foreground">
+                                {g.requests > 0 ? `${g.requests} 次` : "—"}
+                              </TableCell>
+                              <TableCell className="text-right font-mono tabular-nums">×{formatRatio(g.upstream_ratio)}</TableCell>
+                              <TableCell className="text-right font-mono tabular-nums">
+                                {g.real_upstream_ratio != null ? `×${formatRatio(g.real_upstream_ratio)}` : "—"}
+                              </TableCell>
+                              <TableCell className={cn("text-right font-mono tabular-nums", driftCls)}>
+                                {formatDriftPct(driftVal)}
+                              </TableCell>
+                              <TableCell className="text-right font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
+                                {officialDiscountLabel(g.official_discount_ratio)}
+                              </TableCell>
+                            </TableRow>
+                          )
+                        })
                       )}
                     </TableBody>
                   </Table>

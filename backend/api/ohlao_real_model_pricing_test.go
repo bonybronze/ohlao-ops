@@ -18,21 +18,9 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-func TestComputeOHLaoRealModelPricingMultiGroupAggregation(t *testing.T) {
-	loc := ohlaoBillingLocation()
-	now := time.Now().In(loc)
-	dayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
-	r := ohlaoBillingRange{
-		Key:        "7d",
-		Label:      "近7天",
-		Start:      dayStart.AddDate(0, 0, -7),
-		End:        dayStart,
-		StartLabel: dayStart.AddDate(0, 0, -7).Format("2006-01-02"),
-		EndLabel:   dayStart.AddDate(0, 0, -1).Format("2006-01-02"),
-	}
-	day1 := dayStart.AddDate(0, 0, -2).Format("2006-01-02")
-	day2 := dayStart.AddDate(0, 0, -1).Format("2006-01-02")
-
+func TestComputeOHLaoSamplePricingMultiGroupAndDrift(t *testing.T) {
+	now := time.Now().UTC()
+	changedAt := now.Add(-2 * time.Hour)
 	rates := ohlaoRealPricingExchangeRates{
 		DefaultQuotaCNYRate: config.DefaultQuotaCNYRateDefault, // 1.0 RMB
 		LocalQuotaCNYRate:   config.LocalQuotaCNYRateDefault,   // 1.0 RMB
@@ -50,7 +38,7 @@ func TestComputeOHLaoRealModelPricingMultiGroupAggregation(t *testing.T) {
 		},
 		{
 			ID:           2,
-			Name:         "InflatedUpstream",
+			Name:         "SingleGroupOvercharge",
 			Type:         storage.ChannelTypeSub2API,
 			SiteURL:      "https://bad.example.com",
 			DiscountRate: 1.0,
@@ -65,18 +53,7 @@ func TestComputeOHLaoRealModelPricingMultiGroupAggregation(t *testing.T) {
 		},
 	}
 
-	// Z-API: codex(0.08)*$10 + claude(0.30)*$2 = 理论应扣 1.40，实扣 1.40 -> 0% 偏差 (healthy)
-	// InflatedUpstream: 0.50*$4 = 理论应扣 2.00，实扣 2.80 -> +40% 超标 -> abnormal
-	channelCosts := map[uint]ohlaoChannelCostResult{
-		1: {Cost: 1.40, Source: "usage_records_local"},
-		2: {Cost: 2.80, Source: "channel_snapshot"},
-	}
-
-	inputs := ohlaoChannelTrendInputs{
-		DailyCapturedQuota: map[uint]map[string]float64{
-			1: {day1: 0.80, day2: 0.60},
-			2: {day1: 1.40, day2: 1.40},
-		},
+	inputs := ohlaoRealPricingInputs{
 		SnapshotsByChannel: map[uint][]storage.RateSnapshot{
 			1: {
 				{ChannelID: 1, ModelName: "codex", Ratio: 0.08},
@@ -88,83 +65,88 @@ func TestComputeOHLaoRealModelPricingMultiGroupAggregation(t *testing.T) {
 				{ChannelID: 3, ModelName: "gemini", Ratio: 0.35},
 			},
 		},
-		ModelCounts: map[uint]int{1: 10, 2: 3},
-		DailyAccounts: []ohlaoChannelAccountDailyAgg{
+		GroupSamples: []ohlaoSampledGroupResult{
 			{
-				ChannelID:            1,
-				AccountID:            101,
-				Day:                  day1,
-				UpstreamGroup:        "codex",
-				UpstreamRatio:        0.08,
-				Requests:             100,
-				TotalTokens:          1_000_000,
-				OfficialTotalCostUSD: 10.0,
-				CustomerBilledQuota:  1.20,
+				ChannelID:             1,
+				GroupName:             "codex",
+				NominalRatio:          0.08,
+				SampledRequests:       50,
+				CapturedUpstreamQuota: 0.80,
+				OfficialCostUSD:       10.0,
+				CustomerBilledQuota:   1.20,
+				SampleRatios:          []float64{0.08, 0.08},
+				EarliestAt:            now.Add(-4 * time.Hour),
+				LatestAt:              now.Add(-10 * time.Minute),
 			},
 			{
-				ChannelID:            1,
-				AccountID:            102,
-				Day:                  day2,
-				UpstreamGroup:        "claude",
-				UpstreamRatio:        0.30,
-				Requests:             40,
-				TotalTokens:          300_000,
-				OfficialTotalCostUSD: 2.0,
-				CustomerBilledQuota:  0.80,
+				ChannelID:             1,
+				GroupName:             "claude",
+				NominalRatio:          0.30,
+				RateChangedAt:         &changedAt,
+				SampledRequests:       25,
+				CapturedUpstreamQuota: 0.60,
+				OfficialCostUSD:       2.0,
+				CustomerBilledQuota:   0.85,
+				SampleRatios:          []float64{0.30, 0.30},
+				EarliestAt:            now.Add(-1 * time.Hour),
+				LatestAt:              now.Add(-5 * time.Minute),
+			},
+			// Channel 2: claude 分组偷加倍率 (+40%)，即使另一个大流量分组正常也要标为 abnormal
+			{
+				ChannelID:             2,
+				GroupName:             "codex",
+				NominalRatio:          0.10,
+				SampledRequests:       50,
+				CapturedUpstreamQuota: 1.00,
+				OfficialCostUSD:       10.0,
+				CustomerBilledQuota:   1.40,
 			},
 			{
-				ChannelID:            2,
-				AccountID:            201,
-				Day:                  day1,
-				UpstreamGroup:        "default",
-				UpstreamRatio:        0.50,
-				Requests:             50,
-				TotalTokens:          500_000,
-				OfficialTotalCostUSD: 4.0,
-				CustomerBilledQuota:  2.00,
+				ChannelID:             2,
+				GroupName:             "claude",
+				NominalRatio:          0.50,
+				SampledRequests:       20,
+				CapturedUpstreamQuota: 1.40,
+				OfficialCostUSD:       2.0,
+				CustomerBilledQuota:   1.10,
 			},
 		},
 	}
 
-	snap := computeOHLaoRealModelPricingSnapshot(r, r, rates, channels, channelCosts, inputs)
-	if snap.Summary.AbnormalChannels != 1 {
-		t.Fatalf("abnormal_channels = %d, want 1", snap.Summary.AbnormalChannels)
+	snap := computeOHLaoSamplePricingSnapshot(rates, channels, inputs)
+	if snap.RangeKey != "latest_50" || snap.SampleLimit != 50 {
+		t.Fatalf("unexpected sample metadata: %+v", snap)
 	}
-	if snap.Summary.HealthyChannels != 1 {
-		t.Fatalf("healthy_channels = %d, want 1", snap.Summary.HealthyChannels)
+	if snap.Summary.AbnormalChannels != 1 || snap.Summary.HealthyChannels != 1 {
+		t.Fatalf("unexpected summary counts: %+v", snap.Summary)
 	}
-	if snap.Summary.DriftAlertChannels != 1 {
-		t.Fatalf("drift_alert_channels = %d, want 1", snap.Summary.DriftAlertChannels)
-	}
-	// abnormal 置顶排序：Channels[0] 应该是 InflatedUpstream
 	if len(snap.Channels) != 3 || snap.Channels[0].ChannelID != 2 {
-		t.Fatalf("expected abnormal channel 2 sorted first, got %+v", snap.Channels)
+		t.Fatalf("expected abnormal channel 2 first, got %+v", snap.Channels)
 	}
 
 	chBad := snap.Channels[0]
 	if chBad.HealthStatus != "abnormal" {
 		t.Fatalf("ch2 health_status = %q, want abnormal", chBad.HealthStatus)
 	}
-	if chBad.RatioDriftPct == nil || math.Abs(*chBad.RatioDriftPct-40.0) > 0.1 {
-		t.Fatalf("ch2 drift = %v, want +40.0", chBad.RatioDriftPct)
+	if len(chBad.AbnormalReasons) == 0 || !strings.Contains(chBad.AbnormalReasons[0], "claude") {
+		t.Fatalf("expected abnormal reason naming claude group, got %+v", chBad.AbnormalReasons)
 	}
 
 	chGood := snap.Channels[1]
 	if chGood.ChannelID != 1 || chGood.HealthStatus != "healthy" {
 		t.Fatalf("ch1 status = %q, want healthy", chGood.HealthStatus)
 	}
-	// 1.40 / 12.0 = 0.116667，不会错误取成 default=1.00
+	if chGood.Requests != 75 {
+		t.Fatalf("ch1 requests = %d, want 75", chGood.Requests)
+	}
 	if chGood.NominalUpstreamRatio == nil || math.Abs(*chGood.NominalUpstreamRatio-1.40/12.0) > 1e-4 {
 		t.Fatalf("ch1 weighted nominal = %v, want %.6f", chGood.NominalUpstreamRatio, 1.40/12.0)
 	}
-	if chGood.RatioDriftPct == nil || math.Abs(*chGood.RatioDriftPct) > 0.1 {
-		t.Fatalf("ch1 drift = %v, want 0", chGood.RatioDriftPct)
-	}
 	if len(chGood.Groups) != 3 {
-		t.Fatalf("ch1 groups = %d, want 3 (codex, claude, default)", len(chGood.Groups))
+		t.Fatalf("ch1 groups = %d, want 3", len(chGood.Groups))
 	}
-	if len(chGood.DailyTrend) != 2 {
-		t.Fatalf("ch1 daily_trend len = %d, want 2", len(chGood.DailyTrend))
+	if len(chGood.DailyTrend) != 4 {
+		t.Fatalf("ch1 trend points = %d, want 4", len(chGood.DailyTrend))
 	}
 
 	chIdle := snap.Channels[2]
@@ -173,7 +155,31 @@ func TestComputeOHLaoRealModelPricingMultiGroupAggregation(t *testing.T) {
 	}
 }
 
-func TestChannelQuotaCNYRateCRUDAndClosedRange(t *testing.T) {
+func TestEffectiveGroupSampleSinceRespectsLatestRateChange(t *testing.T) {
+	now := time.Now().UTC()
+	floor := now.AddDate(0, 0, -14)
+	changed := now.Add(-3 * time.Hour)
+	staleChange := now.AddDate(0, 0, -20)
+
+	changedMap := map[uint]map[string]time.Time{
+		5: {
+			"claude": changed,
+			"legacy": staleChange,
+		},
+	}
+
+	sinceRecent, changedPtr := effectiveGroupSampleSince(5, "Claude", floor, changedMap)
+	if changedPtr == nil || !sinceRecent.Equal(changed.Add(5*time.Second)) {
+		t.Fatalf("expected since after rate change (%v), got %v", changed, sinceRecent)
+	}
+
+	sinceStale, stalePtr := effectiveGroupSampleSince(5, "legacy", floor, changedMap)
+	if stalePtr != nil || !sinceStale.Equal(floor) {
+		t.Fatalf("expected floor fallback for stale change, got since=%v ptr=%v", sinceStale, stalePtr)
+	}
+}
+
+func TestChannelQuotaCNYRateCRUDAndSampleEndpoint(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	db := openTestDB(t)
 	cipher, err := crypto.NewCipher("12345678901234567890123456789012")
@@ -253,8 +259,7 @@ func TestChannelQuotaCNYRateCRUDAndClosedRange(t *testing.T) {
 
 	clearOHLaoRealPricingCache()
 	pw := httptest.NewRecorder()
-	// 默认与传 today 都强制落到已闭合日，不走实时窗口
-	preq := httptest.NewRequest(http.MethodGet, "/api/ohlao/real-model-pricing?range=today", nil)
+	preq := httptest.NewRequest(http.MethodGet, "/api/ohlao/real-model-pricing", nil)
 	router.ServeHTTP(pw, preq)
 	if pw.Code != http.StatusOK {
 		t.Fatalf("GET /api/ohlao/real-model-pricing status = %d (%s)", pw.Code, pw.Body.String())
@@ -265,8 +270,8 @@ func TestChannelQuotaCNYRateCRUDAndClosedRange(t *testing.T) {
 	if err := json.Unmarshal(pw.Body.Bytes(), &pricingResp); err != nil {
 		t.Fatalf("decode pricing response: %v", err)
 	}
-	if pricingResp.Data.RangeKey != "yesterday" {
-		t.Fatalf("range=today should normalize to closed yesterday, got %q", pricingResp.Data.RangeKey)
+	if pricingResp.Data.RangeKey != "latest_50" || pricingResp.Data.SampleLimit != 50 {
+		t.Fatalf("expected latest_50 snapshot, got %+v", pricingResp.Data)
 	}
 	if len(pricingResp.Data.Channels) != 1 || len(pricingResp.Data.Channels[0].Groups) != 1 {
 		t.Fatalf("expected 1 channel with 1 group snapshot, got %+v", pricingResp.Data.Channels)
@@ -293,7 +298,6 @@ func TestRealModelPricingSingleflightSurvivesFirstRequestCancel(t *testing.T) {
 	buildOHLaoRealModelPricingSnapshotFn = func(
 		ctx context.Context,
 		_ *Deps,
-		billingRange ohlaoBillingRange,
 		_ map[uint]bool,
 		rates ohlaoRealPricingExchangeRates,
 		_ bool,
@@ -304,8 +308,9 @@ func TestRealModelPricingSingleflightSurvivesFirstRequestCancel(t *testing.T) {
 			return ohlaoRealModelPricingSnapshot{}, err
 		}
 		return ohlaoRealModelPricingSnapshot{
-			RangeKey:      billingRange.Key,
-			RangeLabel:    billingRange.Label,
+			RangeKey:      "latest_50",
+			RangeLabel:    "最新倍率 · 每组近50次",
+			SampleLimit:   50,
 			ExchangeRates: rates,
 		}, nil
 	}
@@ -319,7 +324,7 @@ func TestRealModelPricingSingleflightSurvivesFirstRequestCancel(t *testing.T) {
 	go func() {
 		defer wg.Done()
 		w1 := httptest.NewRecorder()
-		req1 := httptest.NewRequest(http.MethodGet, "/api/ohlao/real-model-pricing?range=7d", nil).WithContext(ctx1)
+		req1 := httptest.NewRequest(http.MethodGet, "/api/ohlao/real-model-pricing", nil).WithContext(ctx1)
 		router.ServeHTTP(w1, req1)
 	}()
 
@@ -329,7 +334,7 @@ func TestRealModelPricingSingleflightSurvivesFirstRequestCancel(t *testing.T) {
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		req2 := httptest.NewRequest(http.MethodGet, "/api/ohlao/real-model-pricing?range=7d", nil)
+		req2 := httptest.NewRequest(http.MethodGet, "/api/ohlao/real-model-pricing", nil)
 		router.ServeHTTP(w2, req2)
 	}()
 

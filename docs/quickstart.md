@@ -16,12 +16,12 @@ OHLao Ops 支持 **桌面端直接运行** 与 **三种服务端 Docker 部署�
 ## 二、桌面版启动（Windows / macOS / Linux）
 
 1. 前往 [GitHub Releases](https://github.com/margetrp-hub/ohlao-ops/releases/latest) 下载对应安装包：
-   - **Windows 直装**：直接运行 `ohlao-ops-desktop-v1.2.2-windows-amd64.exe`（默认将配置存于 `%APPDATA%\OHLaoOps`）。
+   - **Windows 直装**：直接运行 `ohlao-ops-desktop-v1.2.3-windows-amd64.exe`（默认将配置存于 `%APPDATA%\OHLaoOps`）。
    - **Windows 便携模式**：将 `ohlao-ops-desktop-portable.cmd` 放在 `.exe` 同目录双击运行（或解压 `.zip` 后双击 `.cmd`），所有数据保存在程序同级 `data/` 目录。
    - **macOS / Linux**：解压 `tar.gz` 后运行 `./ohlao-ops-desktop`（支持 `-portable` 参数）。
 2. 本地源码打包全平台桌面端：
    ```sh
-   python scripts/build-desktop.py --all --version v1.2.2
+   python scripts/build-desktop.py --all --version v1.2.3
    ```
 
 ---
@@ -44,7 +44,7 @@ OPS_DATABASE_PASSWORD=请替换为数据库强密码
 
 可选使用官方预构建多架构镜像（无需本地编译）：
 ```sh
-docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.2.2
+docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.2.3
 ```
 
 按选定方案执行 `docker compose up -d` 后，打开 `http://你的服务器IP:8418` 登录即可。如需挂到主站 `/ops/` 子路径，请参考 [反向代理指南](reverse-proxy.md) 与 [Sub2API 联动教程](sub2api-integration.md)。

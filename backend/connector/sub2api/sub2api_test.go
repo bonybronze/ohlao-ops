@@ -983,3 +983,48 @@ func TestSub2APIKeyModeBalanceCostsRates(t *testing.T) {
 		t.Fatalf("GetAnnouncements = %#v, err=%v", anns, err)
 	}
 }
+
+func TestSampleRecentKeyUsageFiltersSinceAndSortsDesc(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/api/v1/payment/checkout-info":
+			_, _ = w.Write([]byte(`{"code":0,"data":{}}`))
+		case "/api/v1/usage":
+			if r.URL.Query().Get("api_key_id") != "77" || r.URL.Query().Get("page_size") != "50" || r.URL.Query().Get("sort_order") != "desc" {
+				t.Fatalf("unexpected query params: %s", r.URL.RawQuery)
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"code": 0,
+				"data": map[string]any{
+					"items": []map[string]any{
+						{"id": 1, "api_key_id": 77, "actual_cost": 0.12, "created_at": now.Add(-2 * time.Minute).Format(time.RFC3339)},
+						{"id": 2, "api_key_id": 77, "actual_cost": 0.25, "created_at": now.Add(-1 * time.Minute).Format(time.RFC3339)},
+						{"id": 3, "api_key_id": 77, "actual_cost": 0.99, "created_at": now.Add(-10 * time.Minute).Format(time.RFC3339)},
+					},
+					"total": 3,
+				},
+			})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	recs, err := New().SampleRecentKeyUsage(
+		context.Background(),
+		&connector.Channel{SiteURL: srv.URL},
+		&connector.AuthSession{AccessToken: "tok"},
+		77,
+		"key-77",
+		now.Add(-5*time.Minute),
+		50,
+	)
+	if err != nil {
+		t.Fatalf("SampleRecentKeyUsage: %v", err)
+	}
+	if len(recs) != 2 || recs[0].UpstreamID != 2 || recs[1].UpstreamID != 1 {
+		t.Fatalf("unexpected sampled records: %+v", recs)
+	}
+}

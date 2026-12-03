@@ -404,6 +404,63 @@ func (c *Client) listSub2UsageRecords(ctx context.Context, ch *connector.Channel
 	return c.walkSub2UsageRecords(ctx, ch, session, keyID, start, end, nil)
 }
 
+func (c *Client) SampleRecentKeyUsage(ctx context.Context, ch *connector.Channel, session *connector.AuthSession, apiKeyID int64, _ string, since time.Time, limit int) ([]connector.UsageRecord, error) {
+	if apiKeyID <= 0 || isSub2APIKeyOnly(session) {
+		return nil, nil
+	}
+	if limit <= 0 || limit > 100 {
+		limit = 50
+	}
+	loc := time.FixedZone("Asia/Shanghai", 8*3600)
+	now := time.Now().In(loc)
+	start := since
+	if start.IsZero() {
+		start = now.AddDate(0, 0, -14)
+	}
+	site := strings.TrimRight(ch.SiteURL, "/")
+	params := url.Values{}
+	params.Set("api_key_id", strconv.FormatInt(apiKeyID, 10))
+	params.Set("start_date", start.In(loc).Format("2006-01-02"))
+	params.Set("end_date", now.Format("2006-01-02"))
+	params.Set("timezone", "Asia/Shanghai")
+	params.Set("page", "1")
+	params.Set("page_size", strconv.Itoa(limit))
+	params.Set("sort_by", "created_at")
+	params.Set("sort_order", "desc")
+	body, err := c.getJSON(ctx, site+"/api/v1/usage?"+params.Encode(), session)
+	if err != nil {
+		return nil, fmt.Errorf("sub2api sample recent usage: %w", err)
+	}
+	var raw sub2UsagePage
+	if err := json.Unmarshal(body, &raw); err != nil {
+		return nil, fmt.Errorf("sub2api sample recent usage decode: %w", err)
+	}
+	multiplier := c.rechargeMultiplier(ctx, ch, session)
+	records := make([]connector.UsageRecord, 0, len(raw.Items))
+	for _, record := range raw.Items {
+		if record.ID <= 0 || record.ActualCost <= 0 || record.CreatedAt.IsZero() {
+			continue
+		}
+		if !since.IsZero() && record.CreatedAt.Before(since) {
+			continue
+		}
+		records = append(records, connector.UsageRecord{
+			UpstreamID: record.ID,
+			APIKeyID:   record.APIKeyID,
+			ActualCost: record.ActualCost,
+			Cost:       connector.ApplyRechargeMultiplier(record.ActualCost, multiplier, ch.RechargeMultiplierMode),
+			CreatedAt:  record.CreatedAt,
+		})
+	}
+	sort.SliceStable(records, func(i, j int) bool {
+		return records[i].CreatedAt.After(records[j].CreatedAt)
+	})
+	if len(records) > limit {
+		records = records[:limit]
+	}
+	return records, nil
+}
+
 func (c *Client) CollectUsageRecordsForRange(ctx context.Context, ch *connector.Channel, session *connector.AuthSession, start, end time.Time, consume func([]connector.UsageRecord) error) error {
 	if !end.After(start) {
 		return errors.New("invalid usage record range")
