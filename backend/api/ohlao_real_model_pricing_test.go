@@ -343,3 +343,26 @@ func TestRealModelPricingSingleflightSurvivesFirstRequestCancel(t *testing.T) {
 		t.Fatalf("second request status = %d, want 200 (%s)", w2.Code, w2.Body.String())
 	}
 }
+
+func TestShouldCacheOHLaoRealPricingSnapshot(t *testing.T) {
+	okSnap := ohlaoRealModelPricingSnapshot{Sub2APIConnected: true}
+	if !shouldCacheOHLaoRealPricingSnapshot(okSnap, true) {
+		t.Fatalf("expected connected snapshot to be cached")
+	}
+
+	degradedSnap := ohlaoRealModelPricingSnapshot{
+		Sub2APIConnected: false,
+		Sub2APIError:     "context deadline exceeded",
+	}
+	if shouldCacheOHLaoRealPricingSnapshot(degradedSnap, true) {
+		t.Fatalf("expected sub2api timeout snapshot NOT to be cached when sub2api is configured")
+	}
+	if shouldCacheOHLaoRealPricingSnapshot(degradedSnap, false) {
+		t.Fatalf("expected deadline exceeded error snapshot NOT to be cached")
+	}
+
+	upstreamOnlySnap := ohlaoRealModelPricingSnapshot{Sub2APIConnected: false}
+	if !shouldCacheOHLaoRealPricingSnapshot(upstreamOnlySnap, false) {
+		t.Fatalf("expected clean upstream-only snapshot to be cached")
+	}
+}

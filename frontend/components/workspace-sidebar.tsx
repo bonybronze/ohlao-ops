@@ -31,7 +31,7 @@ export function WorkspaceSidebar() {
   const activeSection = workspaceSection(location.pathname, location.search)
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({
     "/runtime": true,
-    "/rates": true,
+    "/channels": true,
     "/analysis": true,
     "/ledger": true,
   })
@@ -65,7 +65,12 @@ export function WorkspaceSidebar() {
                 {group.items.map((item) => {
                   const hasChildren = Boolean(item.children && item.children.length > 0)
                   const inSection = activeSection === item.path
-                  const normalizedPath = location.pathname === "/ledger/today" ? "/analysis" : location.pathname
+                  const normalizedPath =
+                    location.pathname === "/ledger/today"
+                      ? "/analysis"
+                      : location.pathname === "/rates/pricing"
+                        ? "/channels/pricing"
+                        : location.pathname
                   const matchedChild = item.children?.some((sub) => sub.path === normalizedPath) ?? false
                   const isOpen = hasChildren && (inSection || Boolean(expandedGroups[item.path]))
                   return (

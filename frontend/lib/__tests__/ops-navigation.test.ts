@@ -19,7 +19,6 @@ describe('ops-navigation', () => {
       '/runtime',
       '/scheduler',
       '/security',
-      '/rates',
       '/channels',
       '/analysis',
       '/ledger',
@@ -27,8 +26,12 @@ describe('ops-navigation', () => {
   })
 
   it('keeps backward compatibility for legacy routes', () => {
-    expect(workspaceSection('/operations')).toBe('/rates')
+    expect(workspaceSection('/operations')).toBe('/channels')
     expect(workspaceSection('/operations', '?tab=channels')).toBe('/channels')
+    expect(workspaceSection('/rates')).toBe('/channels')
+    expect(workspaceSection('/rates/pricing')).toBe('/channels')
+    expect(workspaceSection('/rates/auto-pricing')).toBe('/channels')
+    expect(workspaceSection('/channels/pricing')).toBe('/channels')
     expect(workspaceSection('/runtime', '?view=scheduler')).toBe('/scheduler')
     expect(workspaceSection('/runtime/alerts')).toBe('/runtime')
     expect(workspaceSection('/ledger/today')).toBe('/analysis')
@@ -48,9 +51,10 @@ describe('ops-navigation', () => {
     expect(workspaceTitle('/runtime/alerts')).toBe('实时监控 · 异常与热态')
     expect(workspaceTitle('/status')).toBe('状态监控')
     expect(workspaceTitle('/pools')).toBe('号池管理')
-    expect(workspaceTitle('/rates')).toBe('倍率守护')
-    expect(workspaceTitle('/rates/pricing')).toBe('倍率守护 · 上游倍率核验')
-    expect(workspaceTitle('/rates/auto-pricing')).toBe('倍率守护 · 自动调价保供')
+    expect(workspaceTitle('/rates')).toBe('渠道管理 · 倍率守护')
+    expect(workspaceTitle('/channels/pricing')).toBe('渠道管理 · 上游倍率核验')
+    expect(workspaceTitle('/rates/pricing')).toBe('渠道管理 · 上游倍率核验')
+    expect(workspaceTitle('/rates/auto-pricing')).toBe('渠道管理 · 自动调价')
     expect(workspaceTitle('/channels')).toBe('渠道管理')
     expect(workspaceTitle('/analysis')).toBe('经营分析')
     expect(workspaceTitle('/analysis/channels')).toBe('经营分析 · 渠道毛利排行')
@@ -60,13 +64,13 @@ describe('ops-navigation', () => {
     expect(workspaceTitle('/ledger/recharges/events')).toBe('财务核账 · 充值明细')
   })
 
-  it('exposes expandable children for runtime, rates, analysis, and ledger sections', () => {
+  it('exposes expandable children for runtime, channels, analysis, and ledger sections', () => {
     const runtime = workspaceNavigation.find((item) => item.path === '/runtime')
-    const rates = workspaceNavigation.find((item) => item.path === '/rates')
+    const channels = workspaceNavigation.find((item) => item.path === '/channels')
     const analysis = workspaceNavigation.find((item) => item.path === '/analysis')
     const ledger = workspaceNavigation.find((item) => item.path === '/ledger')
     expect(runtime?.children?.map((c) => c.path)).toEqual(['/runtime', '/runtime/alerts', '/status', '/pools'])
-    expect(rates?.children?.map((c) => c.path)).toEqual(['/rates', '/rates/pricing', '/rates/auto-pricing'])
+    expect(channels?.children?.map((c) => c.path)).toEqual(['/channels', '/channels/pricing', '/rates', '/rates/auto-pricing'])
     expect(analysis?.children?.map((c) => c.path)).toEqual(['/analysis', '/analysis/channels'])
     expect(ledger?.children?.map((c) => c.path)).toEqual([
       '/ledger',

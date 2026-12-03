@@ -1,11 +1,11 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
-import { ArrowRight, Coins, RefreshCw } from "lucide-react"
-import { Link } from "react-router-dom"
+import { RefreshCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { ChannelAPIKeysDialog } from "@/components/monitor/channel-api-keys-dialog"
 import { ChannelFormDialog } from "@/components/monitor/channel-form-dialog"
+import { ChannelSectionTabs } from "@/components/monitor/channel-section-tabs"
 import { RateGuardStatus } from "@/components/monitor/rate-guard-status"
 import { Sub2APIRequiredNotice } from "@/components/monitor/sub2api-required-notice"
 import { relativeTime } from "@/lib/format"
@@ -43,6 +43,7 @@ export default function RatesPage() {
   if (capabilities.data && !capabilities.data.sub2api_connected) {
     return (
       <div className="space-y-4">
+        <ChannelSectionTabs />
         <Sub2APIRequiredNotice
           feature="倍率守护与主站分组比对"
           description="倍率守护需要对比主站分组倍率与上游渠道实际倍率（支持自动暂停倒挂关系与恢复）。纯上游监控模式下，您可以在「渠道管理」中直接查看各渠道采集倍率。"
@@ -53,6 +54,7 @@ export default function RatesPage() {
 
   return (
     <div className="space-y-4">
+      <ChannelSectionTabs />
       <RateGuardStatus channels={allChannels} onEditChannel={setGuardChannel} onManageKeys={setApiKeysChannel} onShowRates={rateMonitor.forceRefetch} />
       {guardChannel ? (
         <ChannelFormDialog
@@ -88,21 +90,6 @@ export default function RatesPage() {
               重试采集
             </Button>
           ) : null}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button asChild variant="outline" size="sm" className="h-7 gap-1.5 text-xs text-foreground">
-            <Link to="/rates/auto-pricing">
-              自动调价保供
-              <ArrowRight className="size-3" />
-            </Link>
-          </Button>
-          <Button asChild variant="outline" size="sm" className="h-7 gap-1.5 text-xs text-foreground">
-            <Link to="/rates/pricing">
-              <Coins className="size-3.5 text-brand" />
-              上游倍率核验
-              <ArrowRight className="size-3" />
-            </Link>
-          </Button>
         </div>
       </div>
       <GroupRateMonitorPanel

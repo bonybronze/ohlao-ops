@@ -376,7 +376,7 @@ func ohlaoRealModelPricing(c *gin.Context, d *Deps) {
 					panic(fl.err)
 				}
 			}()
-			ctx, cancel := detachedContextWithTimeout(c, 20*time.Second)
+			ctx, cancel := detachedContextWithTimeout(c, 25*time.Second)
 			defer cancel()
 			snapshot, err = buildOHLaoRealModelPricingSnapshotFn(ctx, d, billingRange, channelIDs, rates, false)
 		}()
@@ -390,9 +390,9 @@ func ohlaoRealModelPricing(c *gin.Context, d *Deps) {
 		return
 	}
 
-	timeout := 20 * time.Second
+	timeout := 25 * time.Second
 	if force {
-		timeout = 35 * time.Second
+		timeout = 45 * time.Second
 	}
 	ctx, cancel := contextWithTimeout(c, timeout)
 	defer cancel()
@@ -408,7 +408,21 @@ func ohlaoRealModelPricing(c *gin.Context, d *Deps) {
 	c.JSON(http.StatusOK, gin.H{"data": snapshot})
 }
 
+func shouldCacheOHLaoRealPricingSnapshot(snapshot ohlaoRealModelPricingSnapshot, sub2Configured bool) bool {
+	errMsg := strings.ToLower(strings.TrimSpace(snapshot.Sub2APIError))
+	if strings.Contains(errMsg, "deadline exceeded") || strings.Contains(errMsg, "canceled") {
+		return false
+	}
+	if sub2Configured && (!snapshot.Sub2APIConnected || errMsg != "") {
+		return false
+	}
+	return true
+}
+
 func storeOHLaoRealPricingCache(cacheKey string, snapshot ohlaoRealModelPricingSnapshot) {
+	if !shouldCacheOHLaoRealPricingSnapshot(snapshot, strings.TrimSpace(effectiveSub2APIDSN()) != "") {
+		return
+	}
 	ohlaoRealPricingCacheMu.Lock()
 	if len(ohlaoRealPricingCache) >= 32 {
 		now := time.Now()
@@ -423,6 +437,24 @@ func storeOHLaoRealPricingCache(cacheKey string, snapshot ohlaoRealModelPricingS
 		cachedAt: time.Now(),
 	}
 	ohlaoRealPricingCacheMu.Unlock()
+}
+
+func syncRealPricingChannelCostsBounded(
+	parentCtx context.Context,
+	d *Deps,
+	r ohlaoBillingRange,
+	monitored []storage.Channel,
+) {
+	if d == nil || len(monitored) == 0 {
+		return
+	}
+	syncCtx, cancel := context.WithTimeout(parentCtx, 18*time.Second)
+	defer cancel()
+	runChannelBatch(syncCtx, d, monitored, func(ch storage.Channel) {
+		perCtx, perCancel := context.WithTimeout(syncCtx, 8*time.Second)
+		defer perCancel()
+		_, _ = syncOHLaoChannelCostHistory(perCtx, d, r, []storage.Channel{ch}, map[uint]bool{ch.ID: true})
+	})
 }
 
 func buildOHLaoRealModelPricingSnapshot(
@@ -457,7 +489,7 @@ func buildOHLaoRealModelPricingSnapshot(
 			}
 		}
 		if len(monitored) > 0 {
-			_, _ = syncOHLaoChannelCostHistory(ctx, d, billingRange, monitored, channelIDs)
+			syncRealPricingChannelCostsBounded(ctx, d, billingRange, monitored)
 		}
 	}
 
@@ -656,21 +688,16 @@ func loadChannelRecentFeeds(ctx context.Context, d *Deps, channels []storage.Cha
 		Limit(60).
 		Find(&rateLogs).Error; err == nil {
 		for _, log := range rateLogs {
-			kind := "notice"
-			tag := "调价"
-			var text string
-			if log.OldRatio != nil && *log.OldRatio > 0 {
-				if log.NewRatio > *log.OldRatio {
-					kind = "rate_up"
-					tag = "涨价"
-				} else if log.NewRatio < *log.OldRatio {
-					kind = "rate_down"
-					tag = "降价"
-				}
-				text = fmt.Sprintf("%s · ×%.4g → ×%.4g", strings.TrimSpace(log.ModelName), *log.OldRatio, log.NewRatio)
-			} else {
-				text = fmt.Sprintf("%s · ×%.4g", strings.TrimSpace(log.ModelName), log.NewRatio)
+			if log.OldRatio == nil || *log.OldRatio <= 0 || log.NewRatio == *log.OldRatio {
+				continue
 			}
+			kind := "rate_up"
+			tag := "涨价"
+			if log.NewRatio < *log.OldRatio {
+				kind = "rate_down"
+				tag = "降价"
+			}
+			text := fmt.Sprintf("%s · ×%.4g → ×%.4g", strings.TrimSpace(log.ModelName), *log.OldRatio, log.NewRatio)
 			all = append(all, ohlaoChannelLatestFeed{
 				ChannelID:   log.ChannelID,
 				ChannelName: chByID[log.ChannelID],
@@ -678,39 +705,6 @@ func loadChannelRecentFeeds(ctx context.Context, d *Deps, channels []storage.Cha
 				Tag:         tag,
 				Text:        text,
 				OccurredAt:  log.ChangedAt,
-			})
-		}
-	}
-
-	var announcements []storage.UpstreamAnnouncement
-	if err := d.DB.WithContext(ctx).
-		Where("channel_id IN ? AND first_seen_at >= ?", ids, cutoff).
-		Order("first_seen_at DESC").
-		Limit(40).
-		Find(&announcements).Error; err == nil {
-		for _, ann := range announcements {
-			msg := strings.TrimSpace(ann.Title)
-			if msg == "" {
-				msg = strings.TrimSpace(ann.Content)
-			}
-			msg = strings.ReplaceAll(strings.ReplaceAll(msg, "\r", " "), "\n", " ")
-			if len([]rune(msg)) > 48 {
-				msg = string([]rune(msg)[:48]) + "…"
-			}
-			if msg == "" {
-				continue
-			}
-			ts := ann.FirstSeenAt
-			if ann.PublishedAt != nil && !ann.PublishedAt.IsZero() {
-				ts = *ann.PublishedAt
-			}
-			all = append(all, ohlaoChannelLatestFeed{
-				ChannelID:   ann.ChannelID,
-				ChannelName: chByID[ann.ChannelID],
-				Kind:        "notice",
-				Tag:         "通知",
-				Text:        msg,
-				OccurredAt:  ts,
 			})
 		}
 	}

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 import { ChannelCards as OperationsChannelCards } from "@/components/monitor/channel-cards"
+import { ChannelSectionTabs } from "@/components/monitor/channel-section-tabs"
 import { useAnnouncements, useChannels, useOwnedSites, useRateChanges } from "@/lib/queries"
 import { useTriggerRefresh } from "@/lib/refresh-context"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
@@ -54,18 +55,23 @@ export default function ChannelsPage() {
   const scopedChangeItems = latestChanges.filter((item) => siteScopedChannelIDs.includes(item.channel_id))
 
   return (
-    <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-[minmax(0,1fr)_clamp(17.5rem,28%,22.5rem)]">
-      <div className="flex min-w-0 flex-col">
-        <OperationsChannelCards />
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <ChannelSectionTabs />
       </div>
-      <div className="flex min-h-full min-w-0 xl:self-stretch">
-        <UpstreamActivityCard
-          announcements={scopedAnnouncementItems}
-          changes={scopedChangeItems}
-          channels={allChannels}
-          loading={announcements.loading || changes.loading}
-          onRefresh={refreshActivity}
-        />
+      <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-[minmax(0,1fr)_clamp(17.5rem,28%,22.5rem)]">
+        <div className="flex min-w-0 flex-col">
+          <OperationsChannelCards />
+        </div>
+        <div className="flex min-h-full min-w-0 xl:self-stretch">
+          <UpstreamActivityCard
+            announcements={scopedAnnouncementItems}
+            changes={scopedChangeItems}
+            channels={allChannels}
+            loading={announcements.loading || changes.loading}
+            onRefresh={refreshActivity}
+          />
+        </div>
       </div>
     </div>
   )

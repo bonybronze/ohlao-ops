@@ -81,9 +81,10 @@ createRoot(document.getElementById('root')!).render(
                           <Route path="scheduler" element={lazyPage(SchedulerPage)} />
                           <Route path="security" element={lazyPage(SecurityPage)} />
                           <Route path="rates" element={lazyPage(RatesPage)} />
-                          <Route path="rates/pricing" element={lazyPage(RealModelPricingPage)} />
+                          <Route path="rates/pricing" element={<Navigate to="/channels/pricing" replace />} />
                           <Route path="rates/auto-pricing" element={lazyPage(AutoPricingPage)} />
                           <Route path="channels" element={lazyPage(ChannelsPage)} />
+                          <Route path="channels/pricing" element={lazyPage(RealModelPricingPage)} />
                           <Route path="operations" element={<OperationsRedirect />} />
                           <Route path="pools" element={lazyPage(AccountPoolsPage)} />
                           <Route path="status" element={lazyPage(GroupStatusPage)} />

@@ -161,6 +161,14 @@ const SAMPLE_SNAPSHOT: OHLaoRealModelPricingSnapshot = {
         },
       ],
       daily_trend: [1.0, 1.0],
+      latest_feed: {
+        channel_id: 8,
+        channel_name: "StableUpstream",
+        kind: "notice",
+        tag: "通知",
+        text: "公告不应出现在小卡片中",
+        occurred_at: "2026-12-03T02:00:00Z",
+      },
     },
   ],
 }
@@ -200,13 +208,19 @@ describe("RealModelPricingPage cards view", () => {
       </MemoryRouter>,
     )
 
-    expect(screen.getByText("上游倍率核验")).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "渠道列表" })).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "上游倍率核验" })).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "倍率守护" })).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "自动调价" })).toBeInTheDocument()
     expect(screen.getByText("默认 1 刀 = ¥1")).toBeInTheDocument()
     expect(screen.getByText("Demo上游异常")).toBeInTheDocument()
     expect(screen.getByText("StableUpstream")).toBeInTheDocument()
     expect(screen.getByText("codex")).toBeInTheDocument()
     expect(screen.getByText("claude")).toBeInTheDocument()
     expect(screen.getByText(/29\.2%/)).toBeInTheDocument()
+
+    // 卡片不渲染公告（notice）类型
+    expect(screen.queryByText("通知")).not.toBeInTheDocument()
 
     // 切换仅看异常过滤掉稳定渠道
     fireEvent.click(screen.getByRole("switch", { name: "仅看异常" }))

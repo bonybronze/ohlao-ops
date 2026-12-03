@@ -1,10 +1,8 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
-import { Link } from "react-router-dom"
 import {
   AlertTriangle,
-  ArrowLeft,
   Calculator,
   ChevronRight,
   Coins,
@@ -20,6 +18,7 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 import { ChannelFormDialog } from "@/components/monitor/channel-form-dialog"
+import { ChannelSectionTabs } from "@/components/monitor/channel-section-tabs"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -45,7 +44,6 @@ import {
 import { apiFetch } from "@/lib/api"
 import type {
   Channel,
-  OHLaoChannelLatestFeed,
   OHLaoRealChannelPricingSummary,
   SystemConfigResponse,
 } from "@/lib/api-types"
@@ -355,20 +353,13 @@ export function RealModelPricingPage() {
   const summary = snapshot?.summary
   const exchangeRates = snapshot?.exchange_rates
   const isPreviewActive = Boolean(previewRates) || Boolean(exchangeRates?.using_custom_preview)
-  const recentFeeds: OHLaoChannelLatestFeed[] = snapshot?.recent_feeds ?? []
 
   return (
     <div className="space-y-3.5">
       {/* 顶部工具栏 */}
       <div className="ops-surface flex flex-col gap-2.5 rounded-xl border p-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" asChild className="h-8 gap-1.5 text-xs">
-            <Link to="/rates">
-              <ArrowLeft className="size-3.5" />
-              倍率守护
-            </Link>
-          </Button>
-          <h1 className="text-sm font-semibold tracking-tight text-foreground">上游倍率核验</h1>
+          <ChannelSectionTabs />
           <Badge variant="outline" className="font-mono text-[11px] tabular-nums">
             {snapshot ? `${snapshot.range_start} ~ ${snapshot.range_end}` : "已结自然日"}
           </Badge>
@@ -521,27 +512,9 @@ export function RealModelPricingPage() {
         </Card>
       ) : null}
 
-      {/* 最近上游变价 / 通知胶囊条 */}
-      {recentFeeds.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border/70 bg-background/50 px-3 py-1.5 text-xs">
-          <span className="shrink-0 font-medium text-muted-foreground">上游动态</span>
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-            {recentFeeds.slice(0, 3).map((feed, idx) => (
-              <button
-                key={`${feed.channel_id}-${idx}`}
-                type="button"
-                onClick={() => setDetailChannelId(feed.channel_id)}
-                className="inline-flex min-w-0 items-center gap-1.5 rounded-md border border-border/60 bg-background/80 px-2 py-0.5 text-[11px] hover:border-brand/45"
-              >
-                <span className={cn("rounded border px-1 py-px text-[10px] font-medium", feedTagClass(feed.kind))}>
-                  {feed.tag}
-                </span>
-                <span className="font-medium text-foreground">{feed.channel_name}</span>
-                <span className="max-w-52 truncate text-muted-foreground">{feed.text}</span>
-                <span className="text-[10px] text-muted-foreground/80">{relativeTime(feed.occurred_at)}</span>
-              </button>
-            ))}
-          </div>
+      {snapshot && !snapshot.sub2api_connected && snapshot.sub2api_error && !snapshot.sub2api_error.includes("not configured") ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3.5 py-2 text-xs text-warning">
+          <span>主站用量读取未完成（{snapshot.sub2api_error}），可点击右上角「同步重算」重试。</span>
         </div>
       ) : null}
 
@@ -786,27 +759,35 @@ export function RealModelPricingPage() {
                     </span>
                   </div>
 
-                  {/* 底部虚线动态栏 */}
-                  <div className="flex items-center justify-between gap-2 border-t border-dashed border-border/75 pt-2.5 text-[11px] text-muted-foreground">
-                    {ch.latest_feed ? (
-                      <>
-                        <div className="flex min-w-0 items-center gap-1.5">
-                          <span className={cn("shrink-0 rounded border px-1 py-px text-[10px] font-medium", feedTagClass(ch.latest_feed.kind))}>
-                            {ch.latest_feed.tag}
-                          </span>
-                          <span className="truncate">{ch.latest_feed.text}</span>
-                        </div>
-                        <span className="shrink-0 text-[10px]">{relativeTime(ch.latest_feed.occurred_at)}</span>
-                      </>
-                    ) : (
-                      <>
-                        <span className="truncate">
-                          {ch.last_balance != null ? `当前余额 ${money(ch.last_balance)}` : "余额待采样"}
-                        </span>
-                        <span className="shrink-0 font-mono tabular-nums">{ch.requests} 次请求</span>
-                      </>
-                    )}
-                  </div>
+                  {/* 底部虚线状态栏（仅显示涨跌价或余额统计，不放公告） */}
+                  {(() => {
+                    const priceFeed =
+                      ch.latest_feed && (ch.latest_feed.kind === "rate_up" || ch.latest_feed.kind === "rate_down")
+                        ? ch.latest_feed
+                        : null
+                    return (
+                      <div className="flex items-center justify-between gap-2 border-t border-dashed border-border/75 pt-2.5 text-[11px] text-muted-foreground">
+                        {priceFeed ? (
+                          <>
+                            <div className="flex min-w-0 items-center gap-1.5">
+                              <span className={cn("shrink-0 rounded border px-1 py-px text-[10px] font-medium", feedTagClass(priceFeed.kind))}>
+                                {priceFeed.tag}
+                              </span>
+                              <span className="truncate">{priceFeed.text}</span>
+                            </div>
+                            <span className="shrink-0 text-[10px]">{relativeTime(priceFeed.occurred_at)}</span>
+                          </>
+                        ) : (
+                          <>
+                            <span className="truncate">
+                              {ch.last_balance != null ? `当前余额 ${money(ch.last_balance)}` : "余额待采样"}
+                            </span>
+                            <span className="shrink-0 font-mono tabular-nums">{ch.requests} 次请求</span>
+                          </>
+                        )}
+                      </div>
+                    )
+                  })()}
                 </CardContent>
               </Card>
             )

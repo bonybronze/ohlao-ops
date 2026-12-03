@@ -62,16 +62,16 @@ export const workspaceNavigationGroups: WorkspaceNavGroup[] = [
     label: "渠道与倍率",
     items: [
       {
-        path: "/rates",
-        label: "倍率守护",
-        icon: ShieldCheck,
+        path: "/channels",
+        label: "渠道管理",
+        icon: Server,
         children: [
-          { path: "/rates", label: "分组倍率守护", icon: ShieldCheck },
-          { path: "/rates/pricing", label: "上游倍率核验", icon: Coins },
-          { path: "/rates/auto-pricing", label: "自动调价保供", icon: TrendingUp },
+          { path: "/channels", label: "渠道列表", icon: Server },
+          { path: "/channels/pricing", label: "上游倍率核验", icon: Coins },
+          { path: "/rates", label: "倍率守护", icon: ShieldCheck },
+          { path: "/rates/auto-pricing", label: "自动调价", icon: TrendingUp },
         ],
       },
-      { path: "/channels", label: "渠道管理", icon: Server },
     ],
   },
   {
@@ -107,16 +107,12 @@ export function workspaceSection(pathname: string, search = "") {
   if (pathname === "/runtime" && new URLSearchParams(search).get("view") === "scheduler") {
     return "/scheduler"
   }
-  if (pathname === "/operations") {
-    return new URLSearchParams(search).get("tab") === "channels" ? "/channels" : "/rates"
-  }
   if (pathname.startsWith("/analysis") || pathname === "/ledger/today") return "/analysis"
   if (pathname.startsWith("/ledger")) return "/ledger"
   if (pathname.startsWith("/runtime") || ["/pools", "/status"].includes(pathname)) return "/runtime"
   if (pathname === "/scheduler") return "/scheduler"
   if (pathname.startsWith("/security")) return "/security"
-  if (pathname.startsWith("/rates")) return "/rates"
-  if (pathname.startsWith("/channels")) return "/channels"
+  if (pathname === "/operations" || pathname.startsWith("/channels") || pathname.startsWith("/rates")) return "/channels"
   if (["/settings", "/proxy-pools", "/captcha", "/notifications"].includes(pathname)) return "/settings"
   return pathname
 }
@@ -131,8 +127,10 @@ export function workspaceTitle(pathname: string, search = "") {
     "/pools": "号池管理",
     "/status": "状态监控",
     "/analysis/channels": "经营分析 · 渠道毛利排行",
-    "/rates/pricing": "倍率守护 · 上游倍率核验",
-    "/rates/auto-pricing": "倍率守护 · 自动调价保供",
+    "/channels/pricing": "渠道管理 · 上游倍率核验",
+    "/rates": "渠道管理 · 倍率守护",
+    "/rates/pricing": "渠道管理 · 上游倍率核验",
+    "/rates/auto-pricing": "渠道管理 · 自动调价",
     "/ledger/subscriptions": "财务核账 · 套餐账",
     "/ledger/recharges": "财务核账 · 充值汇总",
     "/ledger/recharges/events": "财务核账 · 充值明细",
@@ -146,7 +144,12 @@ export function workspaceBreadcrumb(
   pathname: string,
   search = "",
 ): { group: string; page: string; sub?: string } {
-  const normalizedPath = pathname === "/ledger/today" ? "/analysis" : pathname
+  const normalizedPath =
+    pathname === "/ledger/today"
+      ? "/analysis"
+      : pathname === "/rates/pricing"
+        ? "/channels/pricing"
+        : pathname
   if (workspaceSection(pathname, search) === "/settings") {
     const title = workspaceTitle(pathname, search)
     return {

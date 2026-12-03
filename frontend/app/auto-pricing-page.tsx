@@ -1,12 +1,9 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Link } from "react-router-dom"
 import { toast } from "sonner"
 import {
-  ArrowLeft,
   CheckCircle2,
-  Coins,
   Play,
   RefreshCw,
   RotateCcw,
@@ -34,6 +31,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { ChannelSectionTabs } from "@/components/monitor/channel-section-tabs"
 import { Sub2APIRequiredNotice } from "@/components/monitor/sub2api-required-notice"
 import { apiFetch } from "@/lib/api"
 import type {
@@ -259,6 +257,7 @@ export function AutoPricingPage() {
   if (capabilities.data && !capabilities.data.sub2api_connected) {
     return (
       <div className="space-y-4">
+        <ChannelSectionTabs />
         <Sub2APIRequiredNotice
           feature="自动调价保供"
           description="可用账号不足时，跟随上游成本自动上调分组倍率并恢复可用。"
@@ -277,18 +276,7 @@ export function AutoPricingPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
-            <Link to="/rates">
-              <ArrowLeft className="size-3.5" />
-              返回分组倍率守护
-            </Link>
-          </Button>
-          <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
-            <Link to="/rates/pricing">
-              <Coins className="size-3.5 text-brand" />
-              上游倍率核验
-            </Link>
-          </Button>
+          <ChannelSectionTabs />
           {overview?.generated_at ? (
             <span className="text-xs text-muted-foreground">刷新于 {relativeTime(overview.generated_at)}</span>
           ) : null}
