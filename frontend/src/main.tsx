@@ -21,6 +21,7 @@ const CaptchaPage = lazy(() => import('@/app/captcha-page'))
 const NotificationsPage = lazy(() => import('@/app/notifications-page'))
 const RatesPage = lazy(() => import('@/app/rates-page'))
 const RealModelPricingPage = lazy(() => import('@/app/real-model-pricing-page'))
+const AutoPricingPage = lazy(() => import('@/app/auto-pricing-page'))
 const ChannelsPage = lazy(() => import('@/app/channels-page'))
 const AnalysisPage = lazy(() => import('@/app/analysis-page'))
 const LedgerHistoryPage = lazy(() => import('@/app/ledger-history-page'))
@@ -81,6 +82,7 @@ createRoot(document.getElementById('root')!).render(
                           <Route path="security" element={lazyPage(SecurityPage)} />
                           <Route path="rates" element={lazyPage(RatesPage)} />
                           <Route path="rates/pricing" element={lazyPage(RealModelPricingPage)} />
+                          <Route path="rates/auto-pricing" element={lazyPage(AutoPricingPage)} />
                           <Route path="channels" element={lazyPage(ChannelsPage)} />
                           <Route path="operations" element={<OperationsRedirect />} />
                           <Route path="pools" element={lazyPage(AccountPoolsPage)} />

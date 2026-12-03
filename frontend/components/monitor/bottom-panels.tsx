@@ -56,6 +56,7 @@ const eventMeta: Record<NotificationEvent, { icon: LucideIcon; cls: string }> = 
   rate_margin_inverted: { icon: AlertTriangle, cls: "text-danger" },
   rate_guard_paused: { icon: AlertTriangle, cls: "text-danger" },
   rate_guard_recovered: { icon: ArrowUpRight, cls: "text-success" },
+  rate_auto_adjusted: { icon: ArrowUpRight, cls: "text-brand" },
   rate_structure_changed: { icon: ArrowUpRight, cls: "text-brand" },
   rate_added: { icon: Plus, cls: "text-brand" },
   rate_removed: { icon: Trash2, cls: "text-warning" },

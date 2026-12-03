@@ -68,6 +68,7 @@ export const workspaceNavigationGroups: WorkspaceNavGroup[] = [
         children: [
           { path: "/rates", label: "分组倍率守护", icon: ShieldCheck },
           { path: "/rates/pricing", label: "真实模型价格", icon: Coins },
+          { path: "/rates/auto-pricing", label: "自动调价保供", icon: TrendingUp },
         ],
       },
       { path: "/channels", label: "渠道管理", icon: Server },
@@ -131,6 +132,7 @@ export function workspaceTitle(pathname: string, search = "") {
     "/status": "状态监控",
     "/analysis/channels": "经营分析 · 渠道毛利排行",
     "/rates/pricing": "倍率守护 · 真实模型价格",
+    "/rates/auto-pricing": "倍率守护 · 自动调价保供",
     "/ledger/subscriptions": "财务核账 · 套餐账",
     "/ledger/recharges": "财务核账 · 充值汇总",
     "/ledger/recharges/events": "财务核账 · 充值明细",

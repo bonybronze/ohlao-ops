@@ -25,6 +25,7 @@ import type {
   OHLaoSubscriptionLedgerSnapshot,
   OHLaoAdaptiveDispatchSnapshot,
   OHLaoAIAdvisorConfig,
+  OHLaoAutoPricingOverview,
   OHLaoGroupStatusItem,
   OHLaoRuntimeHotStateSnapshot,
   OHLaoRuntimeSnapshot,
@@ -416,6 +417,10 @@ export function useOHLaoAIAdvisor(enabled = true) {
 
 export function useOHLaoRateGuardStatus() {
   return useApi<OHLaoRateGuardStatus>("/ohlao/rate-guard/status")
+}
+
+export function useOHLaoAutoPricingOverview(enabled = true) {
+  return useApi<OHLaoAutoPricingOverview>(enabled ? "/ohlao/auto-pricing/overview" : null)
 }
 
 export function useOHLaoRateMonitor(channelIDs: number[] | null, range = "today", start?: string, end?: string, ratesOnly: boolean | "rates" | "business" = false) {

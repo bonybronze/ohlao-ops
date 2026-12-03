@@ -50,6 +50,7 @@ describe('ops-navigation', () => {
     expect(workspaceTitle('/pools')).toBe('号池管理')
     expect(workspaceTitle('/rates')).toBe('倍率守护')
     expect(workspaceTitle('/rates/pricing')).toBe('倍率守护 · 真实模型价格')
+    expect(workspaceTitle('/rates/auto-pricing')).toBe('倍率守护 · 自动调价保供')
     expect(workspaceTitle('/channels')).toBe('渠道管理')
     expect(workspaceTitle('/analysis')).toBe('经营分析')
     expect(workspaceTitle('/analysis/channels')).toBe('经营分析 · 渠道毛利排行')
@@ -65,7 +66,7 @@ describe('ops-navigation', () => {
     const analysis = workspaceNavigation.find((item) => item.path === '/analysis')
     const ledger = workspaceNavigation.find((item) => item.path === '/ledger')
     expect(runtime?.children?.map((c) => c.path)).toEqual(['/runtime', '/runtime/alerts', '/status', '/pools'])
-    expect(rates?.children?.map((c) => c.path)).toEqual(['/rates', '/rates/pricing'])
+    expect(rates?.children?.map((c) => c.path)).toEqual(['/rates', '/rates/pricing', '/rates/auto-pricing'])
     expect(analysis?.children?.map((c) => c.path)).toEqual(['/analysis', '/analysis/channels'])
     expect(ledger?.children?.map((c) => c.path)).toEqual([
       '/ledger',

@@ -136,7 +136,7 @@ const notificationEventOptions: Array<{ id: string; label: string; events: Notif
   {
     id: "rate_changed",
     label: "倍率变化/倒挂",
-    events: ["rate_changed", "rate_margin_inverted", "rate_guard_paused", "rate_guard_recovered"],
+    events: ["rate_changed", "rate_margin_inverted", "rate_guard_paused", "rate_guard_recovered", "rate_auto_adjusted"],
   },
   {
     id: "rate_group_changed",
@@ -177,6 +177,7 @@ const rateEventSet = new Set<NotificationEvent>([
   "rate_margin_inverted",
   "rate_guard_paused",
   "rate_guard_recovered",
+  "rate_auto_adjusted",
   "rate_structure_changed",
   "rate_added",
   "rate_removed",

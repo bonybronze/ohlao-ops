@@ -198,6 +198,65 @@ type OHLaoRateGuardStatus struct {
 	PayloadJSON string `gorm:"type:text;not null"`
 }
 
+// OHLaoAutoPricingPolicyRecord 保存全局与按分组自动调价保供策略。
+type OHLaoAutoPricingPolicyRecord struct {
+	ID                   uint      `gorm:"primaryKey" json:"id"`
+	Enabled              bool      `gorm:"not null;default:false" json:"enabled"`
+	Mode                 string    `gorm:"size:24;not null;default:'observe'" json:"mode"`
+	MinAvailableAccounts int       `gorm:"not null;default:2" json:"min_available_accounts"`
+	MarkupPercent        float64   `gorm:"not null;default:10" json:"markup_percent"`
+	MinMargin            float64   `gorm:"not null;default:0.05" json:"min_margin"`
+	MaxRateMultiplier    float64   `gorm:"not null;default:5" json:"max_rate_multiplier"`
+	RoundStep            float64   `gorm:"not null;default:0.01" json:"round_step"`
+	CooldownSeconds      int       `gorm:"not null;default:300" json:"cooldown_seconds"`
+	AutoRestoreBaseline  bool      `gorm:"not null;default:true" json:"auto_restore_baseline"`
+	NotifyOnAdjust       bool      `gorm:"not null;default:true" json:"notify_on_adjust"`
+	GroupRulesJSON       string    `gorm:"type:text" json:"-"`
+	CreatedAt            time.Time `json:"created_at"`
+	UpdatedAt            time.Time `json:"updated_at"`
+}
+
+func (OHLaoAutoPricingPolicyRecord) TableName() string { return "ohlao_auto_pricing_policies" }
+
+// OHLaoAutoPricingGroupState 记录分组当前是否处于自动抬价保供状态及基准倍率。
+type OHLaoAutoPricingGroupState struct {
+	ID               uint       `gorm:"primaryKey" json:"id"`
+	GroupID          int64      `gorm:"not null;uniqueIndex" json:"group_id"`
+	GroupName        string     `gorm:"size:128;not null" json:"group_name"`
+	BaselineRate     float64    `gorm:"not null" json:"baseline_rate"`
+	LastAdjustedRate float64    `gorm:"not null" json:"last_adjusted_rate"`
+	Elevated         bool       `gorm:"not null;default:false" json:"elevated"`
+	LastAdjustedAt   *time.Time `json:"last_adjusted_at,omitempty"`
+	LastAction       string     `gorm:"size:32" json:"last_action,omitempty"`
+	LastReason       string     `gorm:"size:512" json:"last_reason,omitempty"`
+	CreatedAt        time.Time  `json:"created_at"`
+	UpdatedAt        time.Time  `json:"updated_at"`
+}
+
+func (OHLaoAutoPricingGroupState) TableName() string { return "ohlao_auto_pricing_group_states" }
+
+// OHLaoAutoPricingEvent 记录每次自动或手动保供调价审计日志。
+type OHLaoAutoPricingEvent struct {
+	ID                  uint      `gorm:"primaryKey" json:"id"`
+	GroupID             int64     `gorm:"not null;index" json:"group_id"`
+	GroupName           string    `gorm:"size:128;not null" json:"group_name"`
+	Action              string    `gorm:"size:32;not null" json:"action"`
+	TriggerSource       string    `gorm:"size:32;not null" json:"trigger_source"`
+	PreviousRate        float64   `gorm:"not null" json:"previous_rate"`
+	NewRate             float64   `gorm:"not null" json:"new_rate"`
+	BaselineRate        float64   `gorm:"not null" json:"baseline_rate"`
+	AvailableBefore     int       `gorm:"not null" json:"available_before"`
+	MinAvailableTarget  int       `gorm:"not null" json:"min_available_target"`
+	RecoveredAccounts   int       `gorm:"not null" json:"recovered_accounts"`
+	AnchorChannelName   string    `gorm:"size:128" json:"anchor_channel_name,omitempty"`
+	AnchorAccountName   string    `gorm:"size:256" json:"anchor_account_name,omitempty"`
+	AnchorUpstreamRatio float64   `json:"anchor_upstream_ratio,omitempty"`
+	Reason              string    `gorm:"size:512" json:"reason"`
+	CreatedAt           time.Time `gorm:"index" json:"created_at"`
+}
+
+func (OHLaoAutoPricingEvent) TableName() string { return "ohlao_auto_pricing_events" }
+
 // OHLaoBusinessAttribution 保存经营分析里无法自动匹配渠道的账号归因。
 // 它只属于 OPS 自己的经营口径，不写回 Sub2API，避免影响主业务调度。
 type OHLaoBusinessAttribution struct {
@@ -601,6 +660,7 @@ const (
 	EventRateMarginInverted        NotificationEvent = "rate_margin_inverted"
 	EventRateGuardPaused           NotificationEvent = "rate_guard_paused"
 	EventRateGuardRecovered        NotificationEvent = "rate_guard_recovered"
+	EventRateAutoAdjusted          NotificationEvent = "rate_auto_adjusted"
 	EventRateStructureChanged      NotificationEvent = "rate_structure_changed"
 	EventRateAdded                 NotificationEvent = "rate_added"
 	EventRateRemoved               NotificationEvent = "rate_removed"

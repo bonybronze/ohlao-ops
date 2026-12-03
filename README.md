@@ -2,10 +2,10 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Author: ohlao](https://img.shields.io/badge/Author-ohlao-111827.svg)
-[![Release: v1.1.9](https://img.shields.io/badge/Release-v1.1.9-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.1.9)
+[![Release: v1.2.0](https://img.shields.io/badge/Release-v1.2.0-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.2.0)
 ![QQ交流群: 260789529](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-260789529-12B7F5.svg)
 
-面向 **API 中转站长群体** 打造的开源运维、安全防护、动态调度与经营核账工作台（MIT License），现已发布 **`v1.1.9` 稳定版**。
+面向 **API 中转站长群体** 打造的开源运维、安全防护、动态调度与经营核账工作台（MIT License），现已发布 **`v1.2.0` 稳定版**。
 
 无论你是刚搭建第一个站的新手站长、需要用大白话看懂各类报错与安全风险，还是同时运维 **Sub2API / NewAPI / One-API / Codex2API / CPA / LiteLLM** 多套号池，**OHLao Ops** 都能让你在 3 分钟内拉起一套开箱即用的现代化控制台——覆盖 **实时安全防护中心（DDoS/爆破/批量注册/资金支付异动/多渠道秒级报警与新手白话百科）、GitHub 全开源生态号池整体总览、工作台告警中心、默认「液态玻璃」与「曜石黑金」材质主题、温柔智能调度、API Key 免登录直连与全链路现金流核账**。
 
@@ -14,6 +14,11 @@
 ![OHLao Ops 默认液态玻璃 · 冰川工作台与告警处理中心](docs/images/theme-liquid-glass.png)
 
 ---
+
+## v1.2.0 自动调价保供：分组可用不足时跟随上游加价持续可用（2026-12-03）
+
+- **自动调价保供引擎 (`/rates/auto-pricing`)**：新增与「倍率守护」深度联动的水位保供调价引擎。当某个 Sub2API 分组的健康可用账号数量跌破设定阈值（默认 `2` 个）时，自动筛选被倍率守护暂停或即将倒挂的后备上游账号，按缺口数量选取最低成本候选锚点，同时结合 **跟随上游加价比例（如 `+10%`）、最低保底毛利差（如 `+0.05`）、倍率守护恢复安全线与最高封顶倍率上限** 计算最小保供新倍率，同轮立即调高分组倍率并触发倍率守护自动恢复可用，确保分组一直有号可用、不断流。
+- **自动回落基准原价与防抖冷却**：记录抬价前基准原价（支持按分组覆盖阈值、加价幅度、封顶与固定基准价），低价主力号恢复且过冷却期后可自动降回原价，同时支持多渠道调价审计通知（`rate_auto_adjusted`）与默认安全只读试算（`observe`）/一键应用/自动生效（`apply`）切换。
 
 ## v1.1.9 安全告警视图精简、并发与桌面高分屏单实例细节加固（2026-12-03）
 
@@ -186,7 +191,7 @@ docker compose up -d
 - 也可直接拉取 GitHub Container Registry 官方多架构镜像（`linux/amd64` / `linux/arm64`）：
 
 ```bash
-docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.1.9
+docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.2.0
 ```
 
 - 详细文档导航：

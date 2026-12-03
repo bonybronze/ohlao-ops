@@ -19,6 +19,7 @@ import {
   Settings,
   ShieldCheck,
   Sun,
+  TrendingUp,
   Wallet,
 } from "lucide-react"
 import {
@@ -66,6 +67,7 @@ const ROUTE_COMMANDS: Array<{
   { path: "/security", title: "安全防护", subtitle: "实时威胁雷达、DDoS/爆破/资金风控与新手白话百科", keywords: "security ddos brute force 安全防护 爆破 恶意注册 支付 资金", icon: ShieldCheck },
   { path: "/rates", title: "倍率守护", subtitle: "上下游倍率对照、倒挂告警与守卫暂停", keywords: "rates guard 倍率守护 倒挂", icon: ShieldCheck },
   { path: "/rates/pricing", title: "真实模型价格", subtitle: "1刀人民币汇率与真实消费自动换算比价矩阵", keywords: "pricing model rmb cny 真实模型价格 1刀 汇率 比价", icon: Coins },
+  { path: "/rates/auto-pricing", title: "自动调价保供", subtitle: "可用账号跌破阈值时跟随上游加价确保一直可用", keywords: "auto pricing rate guard 自动调价 加价 保供", icon: TrendingUp },
   { path: "/channels", title: "渠道管理", subtitle: "上游账号配置、折扣率与连接同步", keywords: "channels 渠道 折扣", icon: Server },
   { path: "/analysis", title: "经营分析", subtitle: "消耗核算 vs 现金流双轨经营对照", keywords: "analysis profit cashflow 经营分析 双轨 毛利", icon: ChartNoAxesCombined },
   { path: "/analysis/channels", title: "渠道毛利排行", subtitle: "全渠道活跃天数、收入成本与盈亏排行", keywords: "analysis channels ranking 渠道毛利 排行 倒挂", icon: ChartNoAxesCombined },

@@ -138,7 +138,8 @@ func (s Subscription) matchesEvent(event storage.NotificationEvent) bool {
 		}
 		if (event == storage.EventRateMarginInverted ||
 			event == storage.EventRateGuardPaused ||
-			event == storage.EventRateGuardRecovered) &&
+			event == storage.EventRateGuardRecovered ||
+			event == storage.EventRateAutoAdjusted) &&
 			(e == storage.EventRateChanged || e == storage.EventRateMarginInverted) {
 			return true
 		}
@@ -151,6 +152,7 @@ func isRateEvent(event storage.NotificationEvent) bool {
 		event == storage.EventRateMarginInverted ||
 		event == storage.EventRateGuardPaused ||
 		event == storage.EventRateGuardRecovered ||
+		event == storage.EventRateAutoAdjusted ||
 		event == storage.EventRateStructureChanged ||
 		event == storage.EventRateAdded ||
 		event == storage.EventRateRemoved

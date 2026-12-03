@@ -681,3 +681,110 @@ export interface OHLaoGroupStatusItem {
   timeline?: OHLaoGroupStatusTimelinePoint[]
   observed_at: string
 }
+
+export interface AutoPricingGroupRule {
+  group_id: number
+  group_name: string
+  enabled?: boolean
+  min_available_accounts?: number
+  markup_percent?: number
+  min_margin?: number
+  max_rate_multiplier?: number
+  pinned_baseline_rate?: number
+}
+
+export interface OHLaoAutoPricingPolicy {
+  enabled: boolean
+  mode: "observe" | "apply"
+  min_available_accounts: number
+  markup_percent: number
+  min_margin: number
+  max_rate_multiplier: number
+  round_step: number
+  cooldown_seconds: number
+  auto_restore_baseline: boolean
+  notify_on_adjust: boolean
+  group_rules: AutoPricingGroupRule[]
+}
+
+export interface OHLaoAutoPricingCandidate {
+  account_id: number
+  account_name: string
+  channel_id: number
+  channel_name: string
+  upstream_ratio: number
+  effective_upstream_ratio: number
+  required_rate: number
+  guard_paused: boolean
+  within_cap: boolean
+}
+
+export interface OHLaoAutoPricingGroupEvaluation {
+  group_id: number
+  group_name: string
+  platform: string
+  rule_enabled: boolean
+  has_custom_rule: boolean
+  current_rate: number
+  baseline_rate: number
+  elevated: boolean
+  min_available_target: number
+  markup_percent: number
+  min_margin: number
+  max_rate_multiplier: number
+  healthy_available_count: number
+  oauth_available_count: number
+  key_healthy_count: number
+  guard_paused_recoverable: number
+  shortfall: number
+  status: "recommend_raise" | "capped_blocked" | "no_candidate" | "recommend_restore" | "elevated_holding" | "healthy" | "disabled"
+  recommended_action: "none" | "raise" | "restore_baseline"
+  recommended_rate?: number
+  recoverable_count: number
+  projected_available: number
+  cooldown_active: boolean
+  cooldown_remaining_sec: number
+  anchor_candidate?: OHLaoAutoPricingCandidate
+  reason: string
+  last_adjusted_at?: string
+  last_action?: string
+}
+
+export interface OHLaoAutoPricingEvent {
+  id: number
+  group_id: number
+  group_name: string
+  action: string
+  trigger_source: string
+  previous_rate: number
+  new_rate: number
+  baseline_rate: number
+  available_before: number
+  min_available_target: number
+  recovered_accounts: number
+  anchor_channel_name?: string
+  anchor_account_name?: string
+  anchor_upstream_ratio?: number
+  reason: string
+  created_at: string
+}
+
+export interface OHLaoAutoPricingSummary {
+  total_groups: number
+  needs_raise_count: number
+  elevated_groups_count: number
+  restore_ready_count: number
+  capped_blocked_count: number
+  recent_recovered_total: number
+}
+
+export interface OHLaoAutoPricingOverview {
+  generated_at: string
+  sub2api_connected: boolean
+  sub2api_error?: string
+  can_write: boolean
+  policy: OHLaoAutoPricingPolicy
+  summary: OHLaoAutoPricingSummary
+  groups: OHLaoAutoPricingGroupEvaluation[]
+  events: OHLaoAutoPricingEvent[]
+}

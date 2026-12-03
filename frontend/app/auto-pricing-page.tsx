@@ -1,0 +1,808 @@
+"use client"
+
+import { useEffect, useState } from "react"
+import { Link } from "react-router-dom"
+import { toast } from "sonner"
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Coins,
+  Play,
+  RefreshCw,
+  RotateCcw,
+  Save,
+  SlidersHorizontal,
+  TrendingUp,
+} from "lucide-react"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Switch } from "@/components/ui/switch"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import { Sub2APIRequiredNotice } from "@/components/monitor/sub2api-required-notice"
+import { apiFetch } from "@/lib/api"
+import type {
+  AutoPricingGroupRule,
+  OHLaoAutoPricingGroupEvaluation,
+  OHLaoAutoPricingOverview,
+  OHLaoAutoPricingPolicy,
+} from "@/lib/api-types"
+import { dateTime, relativeTime } from "@/lib/format"
+import { useOHLaoAutoPricingOverview, useSystemCapabilities } from "@/lib/queries"
+import { cn } from "@/lib/utils"
+
+const DEFAULT_POLICY: OHLaoAutoPricingPolicy = {
+  enabled: false,
+  mode: "observe",
+  min_available_accounts: 2,
+  markup_percent: 10,
+  min_margin: 0.05,
+  max_rate_multiplier: 5.0,
+  round_step: 0.01,
+  cooldown_seconds: 300,
+  auto_restore_baseline: true,
+  notify_on_adjust: true,
+  group_rules: [],
+}
+
+function fmtRatio(v?: number | null) {
+  if (v == null || !Number.isFinite(v)) return "-"
+  return Number(v.toFixed(4)).toString()
+}
+
+function statusBadgeMeta(status: OHLaoAutoPricingGroupEvaluation["status"]) {
+  switch (status) {
+    case "recommend_raise":
+      return { label: "建议加价保供", cls: "border-warning/40 bg-warning/10 text-warning" }
+    case "capped_blocked":
+      return { label: "受封顶限制", cls: "border-danger/40 bg-danger/10 text-danger" }
+    case "no_candidate":
+      return { label: "无后备号源", cls: "border-danger/40 bg-danger/10 text-danger" }
+    case "recommend_restore":
+      return { label: "可回落原价", cls: "border-brand/40 bg-brand/10 text-brand" }
+    case "elevated_holding":
+      return { label: "保供溢价中", cls: "border-brand/30 bg-brand/5 text-brand" }
+    case "disabled":
+      return { label: "规则已停用", cls: "border-border bg-muted/40 text-muted-foreground" }
+    default:
+      return { label: "可用充足", cls: "border-success/40 bg-success/10 text-success" }
+  }
+}
+
+function actionLabel(action: string) {
+  switch (action) {
+    case "raise":
+      return "自动加价保供"
+    case "manual_apply":
+      return "手动加价保供"
+    case "restore_baseline":
+      return "自动回落原价"
+    case "manual_restore":
+      return "手动回退原价"
+    default:
+      return action
+  }
+}
+
+interface RuleDraft {
+  group_id: number
+  group_name: string
+  enabled: boolean
+  min_available_accounts: string
+  markup_percent: string
+  min_margin: string
+  max_rate_multiplier: string
+  pinned_baseline_rate: string
+}
+
+export function AutoPricingPage() {
+  const capabilities = useSystemCapabilities()
+  const sub2Connected = capabilities.data ? capabilities.data.sub2api_connected : true
+  const overviewQuery = useOHLaoAutoPricingOverview(sub2Connected)
+  const overview = overviewQuery.data ?? null
+
+  const [draft, setDraft] = useState<OHLaoAutoPricingPolicy>(DEFAULT_POLICY)
+  const [savingPolicy, setSavingPolicy] = useState(false)
+  const [runningApply, setRunningApply] = useState(false)
+  const [busyGroupId, setBusyGroupId] = useState<number | null>(null)
+  const [editingRule, setEditingRule] = useState<RuleDraft | null>(null)
+
+  useEffect(() => {
+    if (overview?.policy) {
+      setDraft({
+        ...DEFAULT_POLICY,
+        ...overview.policy,
+        group_rules: overview.policy.group_rules ?? [],
+      })
+    }
+  }, [overview?.policy])
+
+  async function savePolicy(nextPolicy: OHLaoAutoPricingPolicy, successMsg = "自动调价策略已保存") {
+    setSavingPolicy(true)
+    try {
+      const updated = await apiFetch<OHLaoAutoPricingOverview>("/ohlao/auto-pricing/policy", {
+        method: "PUT",
+        body: JSON.stringify(nextPolicy),
+      })
+      overviewQuery.setData?.(updated)
+      toast.success(successMsg)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "保存自动调价策略失败")
+    } finally {
+      setSavingPolicy(false)
+    }
+  }
+
+  async function handleRun(apply: boolean, groupId = 0, ignoreCooldown = false) {
+    if (apply) {
+      setRunningApply(true)
+      if (groupId > 0) setBusyGroupId(groupId)
+    }
+    try {
+      const res = await apiFetch<{ applied?: number; data?: OHLaoAutoPricingOverview }>("/ohlao/auto-pricing/run", {
+        method: "POST",
+        body: JSON.stringify({ apply, group_id: groupId, ignore_cooldown: ignoreCooldown }),
+      })
+      if (res?.data) {
+        overviewQuery.setData?.(res.data)
+      } else {
+        await overviewQuery.refetch()
+      }
+      if (apply) {
+        const cnt = res?.applied ?? 0
+        toast.success(cnt > 0 ? `已调价保供 ${cnt} 个分组并同步释放可调度账号` : "当前无需写入调整或分组处于冷却中")
+      } else {
+        toast.success("已重新扫描实时水位与建议倍率")
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : apply ? "应用自动调价失败" : "刷新试算失败")
+    } finally {
+      setRunningApply(false)
+      setBusyGroupId(null)
+    }
+  }
+
+  async function handleRestoreBaseline(group: OHLaoAutoPricingGroupEvaluation) {
+    setBusyGroupId(group.group_id)
+    try {
+      const res = await apiFetch<{ ok?: boolean; data?: OHLaoAutoPricingOverview }>(
+        `/ohlao/auto-pricing/groups/${group.group_id}/restore-baseline`,
+        { method: "POST" },
+      )
+      if (res?.data) {
+        overviewQuery.setData?.(res.data)
+      } else {
+        await overviewQuery.refetch()
+      }
+      toast.success(`分组「${group.group_name}」已回退至基准原价 ×${fmtRatio(group.baseline_rate)}`)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "回退基准原价失败")
+    } finally {
+      setBusyGroupId(null)
+    }
+  }
+
+  function openGroupRuleEditor(group: OHLaoAutoPricingGroupEvaluation) {
+    const existing = (draft.group_rules ?? []).find(
+      (r) => r.group_id === group.group_id || (r.group_name && r.group_name.toLowerCase() === group.group_name.toLowerCase()),
+    )
+    setEditingRule({
+      group_id: group.group_id,
+      group_name: group.group_name,
+      enabled: existing?.enabled ?? true,
+      min_available_accounts: existing?.min_available_accounts != null ? String(existing.min_available_accounts) : "",
+      markup_percent: existing?.markup_percent != null ? String(existing.markup_percent) : "",
+      min_margin: existing?.min_margin != null ? String(existing.min_margin) : "",
+      max_rate_multiplier: existing?.max_rate_multiplier != null ? String(existing.max_rate_multiplier) : "",
+      pinned_baseline_rate: existing?.pinned_baseline_rate != null ? String(existing.pinned_baseline_rate) : "",
+    })
+  }
+
+  async function saveEditedGroupRule() {
+    if (!editingRule) return
+    const nextRule: AutoPricingGroupRule = {
+      group_id: editingRule.group_id,
+      group_name: editingRule.group_name,
+      enabled: editingRule.enabled,
+    }
+    const parseOptNum = (raw: string) => {
+      const t = raw.trim()
+      if (!t) return undefined
+      const v = Number(t)
+      return Number.isFinite(v) ? v : undefined
+    }
+    const minAvail = parseOptNum(editingRule.min_available_accounts)
+    const markup = parseOptNum(editingRule.markup_percent)
+    const minMargin = parseOptNum(editingRule.min_margin)
+    const maxRate = parseOptNum(editingRule.max_rate_multiplier)
+    const pinned = parseOptNum(editingRule.pinned_baseline_rate)
+
+    if (minAvail !== undefined) nextRule.min_available_accounts = Math.round(minAvail)
+    if (markup !== undefined) nextRule.markup_percent = markup
+    if (minMargin !== undefined) nextRule.min_margin = minMargin
+    if (maxRate !== undefined) nextRule.max_rate_multiplier = maxRate
+    if (pinned !== undefined && pinned > 0) nextRule.pinned_baseline_rate = pinned
+
+    const hasOverride =
+      nextRule.enabled === false ||
+      nextRule.min_available_accounts !== undefined ||
+      nextRule.markup_percent !== undefined ||
+      nextRule.min_margin !== undefined ||
+      nextRule.max_rate_multiplier !== undefined ||
+      nextRule.pinned_baseline_rate !== undefined
+
+    const filtered = (draft.group_rules ?? []).filter(
+      (r) => r.group_id !== editingRule.group_id && r.group_name.toLowerCase() !== editingRule.group_name.toLowerCase(),
+    )
+    const nextRules = hasOverride ? [...filtered, nextRule] : filtered
+    const nextPolicy = { ...draft, group_rules: nextRules }
+    setDraft(nextPolicy)
+    setEditingRule(null)
+    await savePolicy(nextPolicy, `已更新分组「${editingRule.group_name}」调价规则`)
+  }
+
+  if (capabilities.data && !capabilities.data.sub2api_connected) {
+    return (
+      <div className="space-y-4">
+        <Sub2APIRequiredNotice
+          feature="自动调价保供"
+          description="自动调价需要在分组可用账号低于阈值时，参考上游倍率自动上调对应 Sub2API 分组倍率并释放被倍率守护暂停的备用账号，确保分组持续可用。"
+        />
+      </div>
+    )
+  }
+
+  const canWrite = overview?.can_write ?? false
+  const groups = overview?.groups ?? []
+  const events = overview?.events ?? []
+  const summary = overview?.summary
+  const actionableCount = groups.filter((g) => g.recommended_action !== "none").length
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
+            <Link to="/rates">
+              <ArrowLeft className="size-3.5" />
+              返回分组倍率守护
+            </Link>
+          </Button>
+          <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
+            <Link to="/rates/pricing">
+              <Coins className="size-3.5 text-brand" />
+              真实模型价格换算
+            </Link>
+          </Button>
+          {overview?.generated_at ? (
+            <span className="text-xs text-muted-foreground">刷新于 {relativeTime(overview.generated_at)}</span>
+          ) : null}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-8 gap-1.5 text-xs"
+            disabled={overviewQuery.fetching || runningApply}
+            onClick={() => void handleRun(false)}
+          >
+            <RefreshCw className={cn("size-3.5", overviewQuery.fetching && "animate-spin")} />
+            重新扫描试算
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            className="h-8 gap-1.5 text-xs"
+            disabled={!canWrite || runningApply || actionableCount === 0}
+            onClick={() => void handleRun(true, 0, true)}
+          >
+            <Play className="size-3.5" />
+            {runningApply ? "执行中..." : `一键应用全部建议 (${actionableCount})`}
+          </Button>
+        </div>
+      </div>
+
+      {/* 顶部 4 指标概览 */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Card className="ops-surface border shadow-none">
+          <CardContent className="flex items-center justify-between gap-3 p-4">
+            <div className="space-y-1">
+              <p className="text-xs text-muted-foreground">自动调价保供</p>
+              <div className="flex items-center gap-2">
+                <span className="text-base font-semibold text-foreground">
+                  {draft.enabled ? (draft.mode === "apply" ? "自动生效 (Apply)" : "仅试算 (Observe)") : "已关闭"}
+                </span>
+              </div>
+              <p className="text-[11px] text-muted-foreground">随每分钟倍率守护自动巡检</p>
+            </div>
+            <div className="flex flex-col items-end gap-2">
+              <Switch
+                aria-label="启用自动调价保供"
+                checked={draft.enabled}
+                disabled={savingPolicy}
+                onCheckedChange={(checked) => {
+                  const next = { ...draft, enabled: checked }
+                  setDraft(next)
+                  void savePolicy(next, checked ? "已开启自动调价巡检" : "已关闭自动调价巡检")
+                }}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-6 px-2 text-[11px]"
+                disabled={savingPolicy || !draft.enabled}
+                onClick={() => {
+                  const nextMode: "observe" | "apply" = draft.mode === "apply" ? "observe" : "apply"
+                  const next: OHLaoAutoPricingPolicy = { ...draft, mode: nextMode }
+                  setDraft(next)
+                  void savePolicy(
+                    next,
+                    nextMode === "apply" ? "已切换为自动改写 Sub2API 倍率模式" : "已切换为仅试算预览模式",
+                  )
+                }}
+              >
+                {draft.mode === "apply" ? "切回 Observe" : "启用 Apply"}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="ops-surface border shadow-none">
+          <CardContent className="space-y-1 p-4">
+            <p className="text-xs text-muted-foreground">缺号待加价分组</p>
+            <p className="font-mono text-2xl font-semibold tabular-nums text-warning">
+              {summary?.needs_raise_count ?? 0}
+              <span className="ml-1.5 font-sans text-xs font-normal text-muted-foreground">
+                / {summary?.total_groups ?? 0} 个分组
+              </span>
+            </p>
+            <p className="text-[11px] text-muted-foreground">
+              封顶受限 {summary?.capped_blocked_count ?? 0} 个
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card className="ops-surface border shadow-none">
+          <CardContent className="space-y-1 p-4">
+            <p className="text-xs text-muted-foreground">抬价保供运行中</p>
+            <p className="font-mono text-2xl font-semibold tabular-nums text-brand">
+              {summary?.elevated_groups_count ?? 0}
+            </p>
+            <p className="text-[11px] text-muted-foreground">
+              具备回落原价条件 {summary?.restore_ready_count ?? 0} 个
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card className="ops-surface border shadow-none">
+          <CardContent className="space-y-1 p-4">
+            <p className="text-xs text-muted-foreground">近期保供救活账号</p>
+            <p className="font-mono text-2xl font-semibold tabular-nums text-success">
+              {summary?.recent_recovered_total ?? 0}
+            </p>
+            <p className="text-[11px] text-muted-foreground">近 {events.length} 次调价累计恢复</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* 全局加价规则配置 */}
+      <Card className="ops-surface border shadow-none">
+        <CardHeader className="flex flex-col gap-2 pb-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+              <TrendingUp className="size-4 text-brand" />
+              全局跟随上游加价规则（与倍率守护联动）
+            </CardTitle>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              当分组健康可用账号低于最低阈值时，按最少需恢复数量挑选最低成本候选账号跟随加价（同时满足加价比例、保底毛利与倍率守护恢复线），并受最高封顶保护。
+            </p>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            className="h-8 shrink-0 gap-1.5 text-xs"
+            disabled={savingPolicy}
+            onClick={() => void savePolicy(draft)}
+          >
+            <Save className="size-3.5" />
+            {savingPolicy ? "保存中..." : "保存全局规则"}
+          </Button>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            <label className="space-y-1 text-xs">
+              <span className="text-muted-foreground">最低可用账号数</span>
+              <Input
+                type="number"
+                min={1}
+                max={50}
+                value={draft.min_available_accounts}
+                onChange={(e) => setDraft({ ...draft, min_available_accounts: Number(e.target.value) || 1 })}
+                className="h-8 font-mono text-xs"
+              />
+            </label>
+            <label className="space-y-1 text-xs">
+              <span className="text-muted-foreground">跟随加价比例 (%)</span>
+              <Input
+                type="number"
+                min={0}
+                max={500}
+                step={0.5}
+                value={draft.markup_percent}
+                onChange={(e) => setDraft({ ...draft, markup_percent: Number(e.target.value) || 0 })}
+                className="h-8 font-mono text-xs"
+              />
+            </label>
+            <label className="space-y-1 text-xs">
+              <span className="text-muted-foreground">最低保底毛利差</span>
+              <Input
+                type="number"
+                min={0}
+                max={20}
+                step={0.01}
+                value={draft.min_margin}
+                onChange={(e) => setDraft({ ...draft, min_margin: Number(e.target.value) || 0 })}
+                className="h-8 font-mono text-xs"
+              />
+            </label>
+            <label className="space-y-1 text-xs">
+              <span className="text-muted-foreground">最高封顶倍率</span>
+              <Input
+                type="number"
+                min={0.01}
+                max={100}
+                step={0.1}
+                value={draft.max_rate_multiplier}
+                onChange={(e) => setDraft({ ...draft, max_rate_multiplier: Number(e.target.value) || 0.1 })}
+                className="h-8 font-mono text-xs"
+              />
+            </label>
+            <label className="space-y-1 text-xs">
+              <span className="text-muted-foreground">向上取整步长</span>
+              <Input
+                type="number"
+                min={0.001}
+                max={1}
+                step={0.001}
+                value={draft.round_step}
+                onChange={(e) => setDraft({ ...draft, round_step: Number(e.target.value) || 0.01 })}
+                className="h-8 font-mono text-xs"
+              />
+            </label>
+            <label className="space-y-1 text-xs">
+              <span className="text-muted-foreground">调价冷却 (秒)</span>
+              <Input
+                type="number"
+                min={30}
+                max={86400}
+                value={draft.cooldown_seconds}
+                onChange={(e) => setDraft({ ...draft, cooldown_seconds: Number(e.target.value) || 300 })}
+                className="h-8 font-mono text-xs"
+              />
+            </label>
+          </div>
+          <div className="flex flex-wrap items-center gap-6 border-t border-border/60 pt-3 text-xs">
+            <label className="flex cursor-pointer items-center gap-2 text-muted-foreground">
+              <Switch
+                checked={draft.auto_restore_baseline}
+                onCheckedChange={(checked) => setDraft({ ...draft, auto_restore_baseline: checked })}
+              />
+              <span>低价主力账号恢复后自动回落基准原价</span>
+            </label>
+            <label className="flex cursor-pointer items-center gap-2 text-muted-foreground">
+              <Switch
+                checked={draft.notify_on_adjust}
+                onCheckedChange={(checked) => setDraft({ ...draft, notify_on_adjust: checked })}
+              />
+              <span>调价触发时发送多渠道通知 (`rate_auto_adjusted`)</span>
+            </label>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* 分组水位与建议表 */}
+      <Card className="ops-surface border shadow-none">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm font-semibold">各分组实时可用水位与自动调价试算</CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="pl-4">分组</TableHead>
+                  <TableHead>健康水位 / 阈值</TableHead>
+                  <TableHead>当前 / 原价</TableHead>
+                  <TableHead>跟随上游锚点 & 建议倍率</TableHead>
+                  <TableHead>状态与原因</TableHead>
+                  <TableHead className="pr-4 text-right">操作</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {groups.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={6} className="py-8 text-center text-xs text-muted-foreground">
+                      {overviewQuery.loading ? "正在加载 Sub2API 分组水位..." : "未检测到活跃分组。"}
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  groups.map((g) => {
+                    const meta = statusBadgeMeta(g.status)
+                    const busy = busyGroupId === g.group_id
+                    return (
+                      <TableRow key={g.group_id}>
+                        <TableCell className="pl-4 align-top">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-semibold text-foreground">{g.group_name}</span>
+                            {g.platform ? (
+                              <Badge variant="outline" className="text-[10px]">
+                                {g.platform}
+                              </Badge>
+                            ) : null}
+                            {g.has_custom_rule ? (
+                              <Badge variant="outline" className="border-brand/35 bg-brand/5 text-[10px] text-brand">
+                                独立规则
+                              </Badge>
+                            ) : null}
+                          </div>
+                          <p className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
+                            封顶 ×{fmtRatio(g.max_rate_multiplier)} · +{g.markup_percent}% / 毛利≥{fmtRatio(g.min_margin)}
+                          </p>
+                        </TableCell>
+                        <TableCell className="align-top text-xs">
+                          <div className="font-mono font-semibold tabular-nums">
+                            <span className={g.healthy_available_count < g.min_available_target ? "text-warning" : "text-success"}>
+                              {g.healthy_available_count}
+                            </span>
+                            <span className="text-muted-foreground"> / {g.min_available_target}</span>
+                          </div>
+                          <p className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
+                            OAuth {g.oauth_available_count} · Key {g.key_healthy_count} · 可救 {g.guard_paused_recoverable}
+                          </p>
+                        </TableCell>
+                        <TableCell className="align-top font-mono text-xs tabular-nums">
+                          <div className="font-semibold text-foreground">×{fmtRatio(g.current_rate)}</div>
+                          <div className="text-[11px] text-muted-foreground">原价 ×{fmtRatio(g.baseline_rate)}</div>
+                        </TableCell>
+                        <TableCell className="align-top text-xs">
+                          {g.recommended_rate != null ? (
+                            <div>
+                              <span className="font-mono font-semibold text-brand tabular-nums">
+                                → ×{fmtRatio(g.recommended_rate)}
+                              </span>
+                              <span className="ml-1.5 text-[11px] text-muted-foreground tabular-nums">
+                                (可用将达 {g.projected_available} 个)
+                              </span>
+                            </div>
+                          ) : (
+                            <span className="text-muted-foreground">-</span>
+                          )}
+                          {g.anchor_candidate ? (
+                            <p className="mt-0.5 text-[11px] text-muted-foreground">
+                              锚点：{g.anchor_candidate.channel_name} · 上游 ×{fmtRatio(g.anchor_candidate.upstream_ratio)}
+                            </p>
+                          ) : null}
+                        </TableCell>
+                        <TableCell className="max-w-md align-top text-xs">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Badge variant="outline" className={cn("text-[10px]", meta.cls)}>
+                              {meta.label}
+                            </Badge>
+                            {g.cooldown_active ? (
+                              <Badge variant="outline" className="text-[10px] text-muted-foreground tabular-nums">
+                                冷却 {g.cooldown_remaining_sec}s
+                              </Badge>
+                            ) : null}
+                          </div>
+                          <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">{g.reason}</p>
+                        </TableCell>
+                        <TableCell className="pr-4 text-right align-top">
+                          <div className="flex flex-wrap justify-end gap-1.5">
+                            {g.recommended_action === "raise" ? (
+                              <Button
+                                type="button"
+                                size="sm"
+                                className="h-7 px-2.5 text-xs"
+                                disabled={!canWrite || busy}
+                                onClick={() => void handleRun(true, g.group_id, true)}
+                              >
+                                {busy ? "调价中" : "一键加价保供"}
+                              </Button>
+                            ) : null}
+                            {g.elevated && g.baseline_rate > 0 && Math.abs(g.baseline_rate - g.current_rate) > 1e-6 ? (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="h-7 gap-1 px-2 text-xs"
+                                disabled={!canWrite || busy}
+                                onClick={() => void handleRestoreBaseline(g)}
+                              >
+                                <RotateCcw className="size-3" />
+                                回退原价
+                              </Button>
+                            ) : null}
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="h-7 gap-1 px-2 text-xs"
+                              onClick={() => openGroupRuleEditor(g)}
+                            >
+                              <SlidersHorizontal className="size-3" />
+                              规则
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* 调价审计流水 */}
+      <Card className="ops-surface border shadow-none">
+        <CardHeader className="pb-2">
+          <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+            <CheckCircle2 className="size-4 text-success" />
+            最近保供调价审计记录
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="pl-4">时间</TableHead>
+                  <TableHead>分组</TableHead>
+                  <TableHead>动作</TableHead>
+                  <TableHead>倍率变更</TableHead>
+                  <TableHead>水位与恢复</TableHead>
+                  <TableHead className="pr-4">说明</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {events.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={6} className="py-6 text-center text-xs text-muted-foreground">
+                      暂无自动调价或回退记录。
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  events.map((ev) => (
+                    <TableRow key={ev.id}>
+                      <TableCell className="pl-4 text-[11px] text-muted-foreground tabular-nums" title={dateTime(ev.created_at)}>
+                        {relativeTime(ev.created_at)}
+                      </TableCell>
+                      <TableCell className="text-xs font-medium">{ev.group_name}</TableCell>
+                      <TableCell className="text-xs">
+                        <Badge variant="outline" className="text-[10px]">
+                          {actionLabel(ev.action)}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="font-mono text-xs tabular-nums">
+                        ×{fmtRatio(ev.previous_rate)} → <span className="font-semibold text-foreground">×{fmtRatio(ev.new_rate)}</span>
+                      </TableCell>
+                      <TableCell className="text-[11px] text-muted-foreground tabular-nums">
+                        {ev.available_before}/{ev.min_available_target} → +{ev.recovered_accounts} 账号
+                      </TableCell>
+                      <TableCell className="max-w-md pr-4 text-[11px] text-muted-foreground">{ev.reason}</TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* 单组规则弹窗 */}
+      <Dialog open={editingRule != null} onOpenChange={(open) => !open && setEditingRule(null)}>
+        <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>分组「{editingRule?.group_name}」调价规则</DialogTitle>
+            <DialogDescription>留空的数字项自动继承全局规则，设置后仅对该分组单独生效。</DialogDescription>
+          </DialogHeader>
+          {editingRule ? (
+            <div className="space-y-3 text-xs">
+              <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2.5">
+                <span className="font-medium text-foreground">启用该分组自动调价</span>
+                <Switch
+                  checked={editingRule.enabled}
+                  onCheckedChange={(checked) => setEditingRule({ ...editingRule, enabled: checked })}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="space-y-1">
+                  <span className="text-muted-foreground">最低可用账号数</span>
+                  <Input
+                    type="number"
+                    placeholder={String(draft.min_available_accounts)}
+                    value={editingRule.min_available_accounts}
+                    onChange={(e) => setEditingRule({ ...editingRule, min_available_accounts: e.target.value })}
+                    className="h-8 font-mono text-xs"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="text-muted-foreground">跟随加价 (%)</span>
+                  <Input
+                    type="number"
+                    step="0.5"
+                    placeholder={String(draft.markup_percent)}
+                    value={editingRule.markup_percent}
+                    onChange={(e) => setEditingRule({ ...editingRule, markup_percent: e.target.value })}
+                    className="h-8 font-mono text-xs"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="text-muted-foreground">最低保底毛利差</span>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    placeholder={String(draft.min_margin)}
+                    value={editingRule.min_margin}
+                    onChange={(e) => setEditingRule({ ...editingRule, min_margin: e.target.value })}
+                    className="h-8 font-mono text-xs"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="text-muted-foreground">最高封顶倍率</span>
+                  <Input
+                    type="number"
+                    step="0.1"
+                    placeholder={String(draft.max_rate_multiplier)}
+                    value={editingRule.max_rate_multiplier}
+                    onChange={(e) => setEditingRule({ ...editingRule, max_rate_multiplier: e.target.value })}
+                    className="h-8 font-mono text-xs"
+                  />
+                </label>
+              </div>
+              <label className="block space-y-1">
+                <span className="text-muted-foreground">固定基准原价（留空则自动记录抬价前原倍率）</span>
+                <Input
+                  type="number"
+                  step="0.01"
+                  placeholder="自动记忆"
+                  value={editingRule.pinned_baseline_rate}
+                  onChange={(e) => setEditingRule({ ...editingRule, pinned_baseline_rate: e.target.value })}
+                  className="h-8 font-mono text-xs"
+                />
+              </label>
+              <div className="flex justify-end gap-2 pt-2">
+                <Button type="button" variant="outline" size="sm" onClick={() => setEditingRule(null)}>
+                  取消
+                </Button>
+                <Button type="button" size="sm" disabled={savingPolicy} onClick={() => void saveEditedGroupRule()}>
+                  保存单组规则
+                </Button>
+              </div>
+            </div>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}
+
+export default AutoPricingPage

@@ -40,6 +40,7 @@ export type NotificationEvent =
   | "rate_margin_inverted"
   | "rate_guard_paused"
   | "rate_guard_recovered"
+  | "rate_auto_adjusted"
   | "rate_structure_changed"
   | "rate_added"
   | "rate_removed"

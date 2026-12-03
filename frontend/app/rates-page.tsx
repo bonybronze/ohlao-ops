@@ -89,13 +89,21 @@ export default function RatesPage() {
             </Button>
           ) : null}
         </div>
-        <Button asChild variant="outline" size="sm" className="h-7 gap-1.5 text-xs text-foreground">
-          <Link to="/rates/pricing">
-            <Coins className="size-3.5 text-brand" />
-            真实模型价格换算（1刀=¥1）
-            <ArrowRight className="size-3" />
-          </Link>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button asChild variant="outline" size="sm" className="h-7 gap-1.5 text-xs text-foreground">
+            <Link to="/rates/auto-pricing">
+              自动调价保供
+              <ArrowRight className="size-3" />
+            </Link>
+          </Button>
+          <Button asChild variant="outline" size="sm" className="h-7 gap-1.5 text-xs text-foreground">
+            <Link to="/rates/pricing">
+              <Coins className="size-3.5 text-brand" />
+              真实模型价格换算（1刀=¥1）
+              <ArrowRight className="size-3" />
+            </Link>
+          </Button>
+        </div>
       </div>
       <GroupRateMonitorPanel
         entries={currentRateMonitor?.items ?? []}

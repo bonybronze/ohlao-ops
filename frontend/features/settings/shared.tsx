@@ -140,7 +140,7 @@ export const NOTIFICATION_EVENT_GROUPS: Array<{ id: string; label: string; event
   {
     id: "rate_changed",
     label: "倍率变化/倒挂",
-    events: ["rate_changed", "rate_margin_inverted", "rate_guard_paused", "rate_guard_recovered"],
+    events: ["rate_changed", "rate_margin_inverted", "rate_guard_paused", "rate_guard_recovered", "rate_auto_adjusted"],
   },
   {
     id: "rate_group_changed",

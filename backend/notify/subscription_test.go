@@ -84,6 +84,7 @@ func TestSubscriptionRateChangedIncludesRateGuardTransitions(t *testing.T) {
 	for _, event := range []storage.NotificationEvent{
 		storage.EventRateGuardPaused,
 		storage.EventRateGuardRecovered,
+		storage.EventRateAutoAdjusted,
 	} {
 		if !sub.Matches(Message{ChannelID: 1, Event: event, ModelName: "pro"}) {
 			t.Fatalf("rate_changed subscription should include %s", event)
