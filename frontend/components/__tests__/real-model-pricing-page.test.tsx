@@ -106,6 +106,7 @@ const SAMPLE_SNAPSHOT: OHLaoRealModelPricingSnapshot = {
         },
         {
           group_name: "claude",
+          billing_kind: "token",
           upstream_ratio: 1.24,
           real_upstream_ratio: 1.6,
           ratio_drift_pct: 29.03,
@@ -117,6 +118,22 @@ const SAMPLE_SNAPSHOT: OHLaoRealModelPricingSnapshot = {
           sample_limit: 50,
           rate_changed_at: "2026-12-03T08:00:00Z",
           share_pct: 71.4,
+        },
+        {
+          group_name: "image 1K",
+          billing_kind: "per_unit",
+          avg_unit_cost: 0.005,
+          per_unit_requests: 50,
+          upstream_ratio: 0.005,
+          real_upstream_ratio: null,
+          ratio_drift_pct: null,
+          captured_upstream_quota: 0.25,
+          official_cost_usd: 5.72,
+          expected_upstream_quota: 0.25,
+          official_discount_ratio: null,
+          requests: 50,
+          sample_limit: 50,
+          share_pct: 10,
         },
       ],
       daily_trend: [1.02, 1.08, 1.25],
@@ -240,12 +257,14 @@ describe("RealModelPricingPage sample-50 cards view", () => {
     expect(screen.getByText("Demo上游异常")).toBeInTheDocument()
     expect(screen.queryByText("StableUpstream")).not.toBeInTheDocument()
 
-    // 点击异常小卡片打开分组抽样明细与专属汇率弹窗（不含官价消耗/理论应扣/流量占比列）
+    // 点击异常小卡片打开分组抽样明细与专属汇率弹窗（不含改价后徽章及全量列）
     fireEvent.click(screen.getByText("Demo上游异常"))
     expect(screen.getByLabelText("Demo上游异常 专属 1 刀汇率 (¥)")).toBeInTheDocument()
-    expect(screen.getByText("50 次")).toBeInTheDocument()
+    expect(screen.getAllByText("50 次").length).toBeGreaterThanOrEqual(2)
     expect(screen.getByText("20 次")).toBeInTheDocument()
-    expect(screen.getByText("改价后")).toBeInTheDocument()
+    expect(screen.queryByText("改价后")).not.toBeInTheDocument()
+    expect(screen.getAllByText("$0.005/次").length).toBe(2)
+    expect(screen.getByText("按次/分辨率")).toBeInTheDocument()
     expect(screen.queryByText("流量占比")).not.toBeInTheDocument()
     expect(screen.queryByText("官价消耗")).not.toBeInTheDocument()
   })

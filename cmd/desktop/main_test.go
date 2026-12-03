@@ -66,3 +66,13 @@ func TestResolveDesktopPathsPortableAndCustomDataDir(t *testing.T) {
 		t.Fatalf("custom dir mismatch: dir=%q cfg=%q", customDir, customCfg)
 	}
 }
+
+func TestResolveDesktopPathsMacOSAppBundlePortable(t *testing.T) {
+	bundleExecDir := filepath.Join("/opt", "apps", "OHLao Ops.app", "Contents", "MacOS")
+	dir, cfg := resolveDesktopPaths("", "", true, bundleExecDir)
+	wantDir := filepath.Join("/opt", "apps", "data")
+	wantCfg := filepath.Join(wantDir, "config.yaml")
+	if dir != wantDir || cfg != wantCfg {
+		t.Fatalf("macOS bundle portable mismatch: dir=%q cfg=%q, want dir=%q cfg=%q", dir, cfg, wantDir, wantCfg)
+	}
+}

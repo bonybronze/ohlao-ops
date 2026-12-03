@@ -638,6 +638,9 @@ export interface OHLaoRealPricingSummary {
 
 export interface OHLaoRealChannelGroupBreakdown {
   group_name: string
+  billing_kind?: "token" | "per_unit" | string
+  avg_unit_cost?: number | null
+  per_unit_requests?: number
   upstream_ratio: number
   real_upstream_ratio?: number | null
   ratio_drift_pct?: number | null

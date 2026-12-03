@@ -687,7 +687,7 @@ export function RealModelPricingPage() {
                         <span className="text-[11px] text-muted-foreground">暂无分组倍率快照</span>
                       ) : (
                         topGroups.map((g) => {
-                          const groupAbnormal = g.requests >= 5 && g.ratio_drift_pct != null && g.ratio_drift_pct > 15
+                          const groupAbnormal = g.billing_kind !== "per_unit" && g.requests >= 10 && g.ratio_drift_pct != null && g.ratio_drift_pct > 38
                           return (
                             <span
                               key={`${ch.channel_id}-${g.group_name}-${g.upstream_ratio}`}
@@ -746,11 +746,11 @@ export function RealModelPricingPage() {
 
       {/* 单上游各分组近 50 次抽样核验明细 & 单刀汇率快改弹窗 */}
       <Dialog open={detailChannel !== null} onOpenChange={(open) => !open && setDetailChannelId(null)}>
-        <DialogContent className="max-h-[88vh] w-[calc(100vw-2rem)] overflow-y-auto sm:max-w-2xl">
+        <DialogContent className="grid-cols-1 max-h-[88vh] w-[calc(100vw-2rem)] overflow-x-hidden overflow-y-auto sm:max-w-3xl">
           {detailChannel ? (
             <>
-              <DialogHeader>
-                <div className="flex flex-wrap items-center justify-between gap-2 pr-6">
+              <DialogHeader className="min-w-0 pr-8">
+                <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
                   <div>
                     <DialogTitle className="flex items-center gap-2">
                       <span>{detailChannel.channel_name}</span>
@@ -790,7 +790,7 @@ export function RealModelPricingPage() {
                 </div>
               </DialogHeader>
 
-              <div className="space-y-4">
+              <div className="min-w-0 space-y-4">
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                   <div className="rounded-lg border border-border/70 bg-muted/25 p-2.5">
                     <p className="text-[11px] text-muted-foreground">加权标称倍率</p>
@@ -884,36 +884,44 @@ export function RealModelPricingPage() {
                         </TableRow>
                       ) : (
                         detailChannel.groups.map((g) => {
+                          const isPerUnit = g.billing_kind === "per_unit"
                           const driftVal = g.ratio_drift_pct
                           const driftCls =
                             driftVal == null
                               ? "text-muted-foreground"
-                              : driftVal > 15
+                              : driftVal > 38
                                 ? "text-danger font-semibold"
-                                : Math.abs(driftVal) >= 8
+                                : driftVal > 25
                                   ? "text-warning font-medium"
                                   : "text-success"
+                          const nominalText = isPerUnit
+                            ? g.upstream_ratio > 0
+                              ? g.upstream_ratio >= 0.5
+                                ? `按次 · ×${formatRatio(g.upstream_ratio)}`
+                                : `$${formatRatio(g.upstream_ratio)}/次`
+                              : "按次"
+                            : `×${formatRatio(g.upstream_ratio)}`
+                          const actualText = isPerUnit
+                            ? g.avg_unit_cost != null
+                              ? `$${formatRatio(g.avg_unit_cost)}/次`
+                              : "—"
+                            : g.real_upstream_ratio != null
+                              ? `×${formatRatio(g.real_upstream_ratio)}`
+                              : "—"
                           return (
                             <TableRow key={`${detailChannel.channel_id}-${g.group_name}-${g.upstream_ratio}`}>
                               <TableCell className="font-medium">
-                                <div className="flex items-center gap-1.5">
-                                  <span>{g.group_name}</span>
-                                  {g.rate_changed_at ? (
-                                    <span className="rounded border border-brand/30 bg-brand/8 px-1 py-px text-[10px] font-normal text-brand">
-                                      改价后
-                                    </span>
-                                  ) : null}
-                                </div>
+                                <span className="block max-w-52 truncate" title={g.group_name}>
+                                  {g.group_name}
+                                </span>
                               </TableCell>
                               <TableCell className="text-right font-mono tabular-nums text-muted-foreground">
                                 {g.requests > 0 ? `${g.requests} 次` : "—"}
                               </TableCell>
-                              <TableCell className="text-right font-mono tabular-nums">×{formatRatio(g.upstream_ratio)}</TableCell>
-                              <TableCell className="text-right font-mono tabular-nums">
-                                {g.real_upstream_ratio != null ? `×${formatRatio(g.real_upstream_ratio)}` : "—"}
-                              </TableCell>
+                              <TableCell className="text-right font-mono tabular-nums">{nominalText}</TableCell>
+                              <TableCell className="text-right font-mono tabular-nums">{actualText}</TableCell>
                               <TableCell className={cn("text-right font-mono tabular-nums", driftCls)}>
-                                {formatDriftPct(driftVal)}
+                                {isPerUnit ? <span className="text-xs text-muted-foreground">按次/分辨率</span> : formatDriftPct(driftVal)}
                               </TableCell>
                               <TableCell className="text-right font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
                                 {officialDiscountLabel(g.official_discount_ratio)}

@@ -56,6 +56,9 @@ type ohlaoRealPricingSummary struct {
 
 type ohlaoRealChannelGroupBreakdown struct {
 	GroupName             string     `json:"group_name"`
+	BillingKind           string     `json:"billing_kind,omitempty"`
+	AvgUnitCost           *float64   `json:"avg_unit_cost,omitempty"`
+	PerUnitRequests       int64      `json:"per_unit_requests,omitempty"`
 	UpstreamRatio         float64    `json:"upstream_ratio"`
 	RealUpstreamRatio     *float64   `json:"real_upstream_ratio,omitempty"`
 	RatioDriftPct         *float64   `json:"ratio_drift_pct,omitempty"`
@@ -133,19 +136,25 @@ type ohlaoRealModelPricingSnapshot struct {
 }
 
 type ohlaoSampledGroupResult struct {
-	ChannelID             uint
-	GroupName             string
-	NominalRatio          float64
-	RateChangedAt         *time.Time
-	SampledRequests       int64
-	CapturedUpstreamQuota float64
-	OfficialCostUSD       float64
-	CustomerBilledQuota   float64
-	TotalTokens           int64
-	ModelCount            int
-	SampleRatios          []float64 // 按时间正序
-	EarliestAt            time.Time
-	LatestAt              time.Time
+	ChannelID                uint
+	GroupName                string
+	NominalRatio             float64
+	RateChangedAt            *time.Time
+	SampledRequests          int64
+	CapturedUpstreamQuota    float64
+	OfficialCostUSD          float64
+	CustomerBilledQuota      float64
+	TotalTokens              int64
+	ModelCount               int
+	TokenSampledRequests     int64
+	TokenCapturedQuota       float64
+	TokenOfficialCostUSD     float64
+	PerUnitRequests          int64
+	PerUnitCapturedQuota     float64
+	HasPremiumTieredRequests bool
+	SampleRatios             []float64 // 按时间正序
+	EarliestAt               time.Time
+	LatestAt                 time.Time
 }
 
 type ohlaoRealPricingInputs struct {
@@ -256,7 +265,7 @@ func ohlaoRealModelPricing(c *gin.Context, d *Deps) {
 	}
 
 	channelKey := ohlaoRateMonitorChannelKey(channelIDs)
-	cacheKey := "real-pricing:v3:" + channelKey
+	cacheKey := "real-pricing:v4:" + channelKey
 
 	if !force && !usingCustomPreview {
 		ohlaoRealPricingCacheMu.Lock()
@@ -389,11 +398,18 @@ type activeGroupKeySource struct {
 }
 
 type sub2RecentUsageRow struct {
-	TotalCost  float64
-	ActualCost float64
-	Tokens     int64
-	ModelName  string
-	CreatedAt  time.Time
+	TotalCost          float64
+	ActualCost         float64
+	Tokens             int64
+	ContextTokens      int64
+	ModelName          string
+	BillingMode        string
+	BillingType        int
+	ImageCount         int64
+	VideoCount         int64
+	LongContextApplied bool
+	ServiceTier        string
+	CreatedAt          time.Time
 }
 
 func buildOHLaoRealModelPricingSnapshot(
@@ -728,7 +744,14 @@ func loadSub2RecentRowsForAccounts(
 				COALESCE(cache_creation_1h_tokens, 0),
 				0
 			) AS tok,
+			COALESCE(input_tokens, 0) + COALESCE(cache_read_tokens, 0) + COALESCE(cache_creation_tokens, 0) AS ctx_tok,
 			COALESCE(NULLIF(BTRIM(requested_model), ''), NULLIF(BTRIM(upstream_model), ''), NULLIF(BTRIM(model), ''), 'unknown') AS mdl,
+			LOWER(COALESCE(NULLIF(BTRIM(billing_mode), ''), 'token')) AS billing_mode,
+			COALESCE(billing_type, 0) AS billing_type,
+			COALESCE(image_count, 0) AS image_count,
+			COALESCE(video_count, 0) AS video_count,
+			COALESCE(long_context_billing_applied, false) AS long_context_billing_applied,
+			LOWER(COALESCE(NULLIF(BTRIM(service_tier), ''), '')) AS service_tier,
 			created_at
 		FROM usage_logs
 		WHERE account_id = ANY($1)
@@ -746,11 +769,146 @@ func loadSub2RecentRowsForAccounts(
 	out := make([]sub2RecentUsageRow, 0, limit)
 	for rows.Next() {
 		var r sub2RecentUsageRow
-		if scanErr := rows.Scan(&r.TotalCost, &r.ActualCost, &r.Tokens, &r.ModelName, &r.CreatedAt); scanErr == nil {
+		if scanErr := rows.Scan(
+			&r.TotalCost,
+			&r.ActualCost,
+			&r.Tokens,
+			&r.ContextTokens,
+			&r.ModelName,
+			&r.BillingMode,
+			&r.BillingType,
+			&r.ImageCount,
+			&r.VideoCount,
+			&r.LongContextApplied,
+			&r.ServiceTier,
+			&r.CreatedAt,
+		); scanErr == nil {
 			out = append(out, r)
 		}
 	}
 	return out, rows.Err()
+}
+
+type matchedUsagePair struct {
+	up  connector.UsageRecord
+	sub sub2RecentUsageRow
+}
+
+func isNonTokenMeteredRow(s sub2RecentUsageRow) bool {
+	switch strings.ToLower(strings.TrimSpace(s.BillingMode)) {
+	case "image", "video", "per_request", "per_call":
+		return true
+	}
+	if s.ImageCount > 0 || s.VideoCount > 0 {
+		return true
+	}
+	if s.Tokens == 0 {
+		lowerModel := strings.ToLower(strings.TrimSpace(s.ModelName))
+		for _, kw := range []string{"image", "imagen", "banana", "flux", "midjourney", "seedream", "sora", "veo", "kling"} {
+			if strings.Contains(lowerModel, kw) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func isPremiumTieredTokenRow(s sub2RecentUsageRow) bool {
+	if s.LongContextApplied || s.ContextTokens >= 128000 {
+		return true
+	}
+	tier := strings.ToLower(strings.TrimSpace(s.ServiceTier))
+	if tier != "" && tier != "default" && tier != "standard" {
+		return true
+	}
+	lowerModel := strings.ToLower(strings.TrimSpace(s.ModelName))
+	return strings.Contains(lowerModel, "ultrafast") || strings.Contains(lowerModel, "-fast")
+}
+
+func looksLikeMediaGroupName(name string) bool {
+	lower := strings.ToLower(strings.TrimSpace(name))
+	for _, kw := range []string{"image", "生图", "绘画", "视频", "banana", "video", "flux", "midjourney"} {
+		if strings.Contains(lower, kw) {
+			return true
+		}
+	}
+	return false
+}
+
+func pairUpstreamWithSub2Rows(upRecs []connector.UsageRecord, subRows []sub2RecentUsageRow, maxSkew time.Duration) []matchedUsagePair {
+	if len(upRecs) == 0 || len(subRows) == 0 {
+		return nil
+	}
+	type pairCandidate struct {
+		uIdx int
+		sIdx int
+		diff time.Duration
+	}
+	candidates := make([]pairCandidate, 0, len(upRecs)*2)
+	for i, u := range upRecs {
+		for j, s := range subRows {
+			d := u.CreatedAt.Sub(s.CreatedAt)
+			if d < 0 {
+				d = -d
+			}
+			if d <= maxSkew {
+				candidates = append(candidates, pairCandidate{uIdx: i, sIdx: j, diff: d})
+			}
+		}
+	}
+	if len(candidates) > 0 {
+		sort.SliceStable(candidates, func(i, j int) bool {
+			if candidates[i].diff != candidates[j].diff {
+				return candidates[i].diff < candidates[j].diff
+			}
+			if candidates[i].uIdx != candidates[j].uIdx {
+				return candidates[i].uIdx < candidates[j].uIdx
+			}
+			return candidates[i].sIdx < candidates[j].sIdx
+		})
+		usedU := make([]bool, len(upRecs))
+		usedS := make([]bool, len(subRows))
+		picked := make([]pairCandidate, 0, len(upRecs))
+		for _, c := range candidates {
+			if usedU[c.uIdx] || usedS[c.sIdx] {
+				continue
+			}
+			usedU[c.uIdx] = true
+			usedS[c.sIdx] = true
+			picked = append(picked, c)
+		}
+		if len(picked) > 0 {
+			sort.SliceStable(picked, func(i, j int) bool {
+				return picked[i].uIdx < picked[j].uIdx
+			})
+			out := make([]matchedUsagePair, 0, len(picked))
+			for _, p := range picked {
+				out = append(out, matchedUsagePair{up: upRecs[p.uIdx], sub: subRows[p.sIdx]})
+			}
+			return out
+		}
+	}
+
+	diffLen := len(upRecs) - len(subRows)
+	if diffLen < 0 {
+		diffLen = -diffLen
+	}
+	maxLen := len(upRecs)
+	if len(subRows) > maxLen {
+		maxLen = len(subRows)
+	}
+	if diffLen > 5 && float64(diffLen) > float64(maxLen)*0.25 {
+		return nil
+	}
+	m := len(upRecs)
+	if len(subRows) < m {
+		m = len(subRows)
+	}
+	out := make([]matchedUsagePair, 0, m)
+	for i := 0; i < m; i++ {
+		out = append(out, matchedUsagePair{up: upRecs[i], sub: subRows[i]})
+	}
+	return out
 }
 
 func sampleActiveGroupsLatest50(
@@ -880,7 +1038,7 @@ func sampleActiveGroupsLatest50(
 
 				localRecs := loadLocalChannelUsageSampleFallback(sampleCtx, d, task.channel.ID, src.UpstreamKeyID, since, remaining)
 				upRecs := localRecs
-				needLive := forceSync || len(localRecs) == 0 || (len(localRecs) < remaining && src.LatestActivity.Sub(localRecs[0].CreatedAt) > 10*time.Minute)
+				needLive := forceSync || len(localRecs) == 0 || src.LatestActivity.Sub(localRecs[0].CreatedAt) > 10*time.Minute
 				if needLive && cc != nil {
 					pCtx, pCancel := context.WithTimeout(sampleCtx, 4*time.Second)
 					liveRecs, err := cc.sampler.SampleRecentKeyUsage(pCtx, cc.resolved, cc.session, src.UpstreamKeyID, src.KeyName, since, remaining)
@@ -893,34 +1051,57 @@ func sampleActiveGroupsLatest50(
 					continue
 				}
 
-				tMax := upRecs[0].CreatedAt.Add(3 * time.Second)
-				subRows, err := loadSub2RecentRowsForAccounts(sampleCtx, sub2DB, src.AccountIDs, since.Add(-3*time.Second), tMax, len(upRecs))
+				tMin, tMax := upRecs[0].CreatedAt, upRecs[0].CreatedAt
+				for _, u := range upRecs[1:] {
+					if u.CreatedAt.Before(tMin) {
+						tMin = u.CreatedAt
+					}
+					if u.CreatedAt.After(tMax) {
+						tMax = u.CreatedAt
+					}
+				}
+				winStart := tMin.Add(-30 * time.Second)
+				if sinceFloor := since.Add(-30 * time.Second); sinceFloor.After(winStart) {
+					winStart = sinceFloor
+				}
+				subRows, err := loadSub2RecentRowsForAccounts(sampleCtx, sub2DB, src.AccountIDs, winStart, tMax.Add(30*time.Second), len(upRecs)*2+20)
 				if err != nil || len(subRows) == 0 {
 					continue
 				}
 
-				m := len(upRecs)
-				if len(subRows) < m {
-					m = len(subRows)
-				}
+				pairs := pairUpstreamWithSub2Rows(upRecs, subRows, 25*time.Second)
+				m := len(pairs)
 				if m > remaining {
 					m = remaining
 				}
 				for i := 0; i < m; i++ {
-					u := upRecs[i]
-					s := subRows[i]
-					agg.CapturedUpstreamQuota += math.Max(0, u.Cost)
-					agg.OfficialCostUSD += math.Max(0, s.TotalCost)
+					u := pairs[i].up
+					s := pairs[i].sub
+					upCost := math.Max(0, u.Cost)
+					subTotal := math.Max(0, s.TotalCost)
+					agg.CapturedUpstreamQuota += upCost
+					agg.OfficialCostUSD += subTotal
 					agg.CustomerBilledQuota += math.Max(0, s.ActualCost)
 					agg.TotalTokens += s.Tokens
 					agg.SampledRequests++
 					if s.ModelName != "" {
 						modelsSet[s.ModelName] = true
 					}
-					if s.TotalCost > 0.0001 && u.Cost > 0 {
-						perRatio := u.Cost / s.TotalCost
-						if perRatio > 0 && perRatio <= 10 {
-							samplePointsDesc = append(samplePointsDesc, perRatio)
+					if isNonTokenMeteredRow(s) {
+						agg.PerUnitRequests++
+						agg.PerUnitCapturedQuota += upCost
+					} else {
+						agg.TokenSampledRequests++
+						agg.TokenCapturedQuota += upCost
+						agg.TokenOfficialCostUSD += subTotal
+						if isPremiumTieredTokenRow(s) {
+							agg.HasPremiumTieredRequests = true
+						}
+						if subTotal > 0.0001 && upCost > 0 {
+							perRatio := upCost / subTotal
+							if perRatio > 0 && perRatio <= 10 {
+								samplePointsDesc = append(samplePointsDesc, perRatio)
+							}
 						}
 					}
 					if agg.LatestAt.IsZero() || s.CreatedAt.After(agg.LatestAt) {
@@ -1022,40 +1203,84 @@ func computeOHLaoSamplePricingSnapshot(
 			trendPoints     []float64
 		)
 
+		type sampledGroupMeta struct {
+			tokenReqs      int64
+			tokenOverQuota float64
+			hasPremium     bool
+		}
+		groupMetaMap := map[string]sampledGroupMeta{}
 		seenGroupNames := map[string]bool{}
 		groupList := make([]ohlaoRealChannelGroupBreakdown, 0, len(samples)+len(snaps))
 
 		for _, gs := range samples {
-			seenGroupNames[strings.ToLower(strings.TrimSpace(gs.GroupName))] = true
+			norm := strings.ToLower(strings.TrimSpace(gs.GroupName))
+			seenGroupNames[norm] = true
 			capturedQuota += math.Max(0, gs.CapturedUpstreamQuota)
-			expQ := math.Max(0, gs.OfficialCostUSD) * gs.NominalRatio
-			expectedQuota += expQ
 			chanOfficialUSD += math.Max(0, gs.OfficialCostUSD)
 			chanBilledQuota += math.Max(0, gs.CustomerBilledQuota)
 			chanRequests += gs.SampledRequests
 			chanTotalTokens += gs.TotalTokens
 			chanModelCount += gs.ModelCount
 
-			var grpRealPtr *float64
-			var grpDriftPtr *float64
-			var grpDiscountPtr *float64
-			if gs.OfficialCostUSD > 0 && gs.CapturedUpstreamQuota > 0 {
-				rr := gs.CapturedUpstreamQuota / gs.OfficialCostUSD
-				grpRealPtr = floatPtr6(rr)
-				if rates.OfficialUSDCNYRate > 0 {
-					grpDiscountPtr = floatPtr6((rr * effectiveQuotaCNY) / rates.OfficialUSDCNYRate)
+			tokenReqs := gs.TokenSampledRequests
+			tokenCap := gs.TokenCapturedQuota
+			tokenOff := gs.TokenOfficialCostUSD
+			if tokenReqs == 0 && gs.PerUnitRequests == 0 && gs.SampledRequests > 0 {
+				tokenReqs = gs.SampledRequests
+				tokenCap = gs.CapturedUpstreamQuota
+				tokenOff = gs.OfficialCostUSD
+			}
+
+			var (
+				billingKind    string
+				avgUnitCostPtr *float64
+				perUnitReqs    int64
+				expQ           float64
+				grpRealPtr     *float64
+				grpDriftPtr    *float64
+				grpDiscountPtr *float64
+			)
+
+			if tokenReqs == 0 && gs.PerUnitRequests > 0 {
+				billingKind = "per_unit"
+				avgUnitCostPtr = positiveDivPtr(gs.PerUnitCapturedQuota, float64(gs.PerUnitRequests))
+				perUnitReqs = gs.PerUnitRequests
+				expQ = math.Max(0, gs.CapturedUpstreamQuota)
+			} else {
+				billingKind = "token"
+				if gs.PerUnitRequests > 0 {
+					perUnitReqs = gs.PerUnitRequests
+					avgUnitCostPtr = positiveDivPtr(gs.PerUnitCapturedQuota, float64(gs.PerUnitRequests))
 				}
-				if gs.NominalRatio > 0 {
-					drift := ((rr - gs.NominalRatio) / gs.NominalRatio) * 100
-					dRounded := math.Round(drift*100) / 100
-					grpDriftPtr = &dRounded
+				expQ = math.Max(0, tokenOff)*gs.NominalRatio + math.Max(0, gs.PerUnitCapturedQuota)
+				if tokenOff > 0 && tokenCap > 0 {
+					rr := tokenCap / tokenOff
+					grpRealPtr = floatPtr6(rr)
+					if rates.OfficialUSDCNYRate > 0 {
+						grpDiscountPtr = floatPtr6((rr * effectiveQuotaCNY) / rates.OfficialUSDCNYRate)
+					}
+					if gs.NominalRatio > 0 {
+						drift := ((rr - gs.NominalRatio) / gs.NominalRatio) * 100
+						dRounded := math.Round(drift*100) / 100
+						grpDriftPtr = &dRounded
+					}
+				} else if gs.NominalRatio > 0 && rates.OfficialUSDCNYRate > 0 {
+					grpDiscountPtr = floatPtr6((gs.NominalRatio * effectiveQuotaCNY) / rates.OfficialUSDCNYRate)
 				}
-			} else if gs.NominalRatio > 0 && rates.OfficialUSDCNYRate > 0 {
-				grpDiscountPtr = floatPtr6((gs.NominalRatio * effectiveQuotaCNY) / rates.OfficialUSDCNYRate)
+			}
+
+			expectedQuota += expQ
+			groupMetaMap[norm] = sampledGroupMeta{
+				tokenReqs:      tokenReqs,
+				tokenOverQuota: tokenCap - math.Max(0, tokenOff)*gs.NominalRatio,
+				hasPremium:     gs.HasPremiumTieredRequests,
 			}
 
 			groupList = append(groupList, ohlaoRealChannelGroupBreakdown{
 				GroupName:             gs.GroupName,
+				BillingKind:           billingKind,
+				AvgUnitCost:           avgUnitCostPtr,
+				PerUnitRequests:       perUnitReqs,
 				UpstreamRatio:         math.Round(gs.NominalRatio*10000) / 10000,
 				RealUpstreamRatio:     grpRealPtr,
 				RatioDriftPct:         grpDriftPtr,
@@ -1088,8 +1313,13 @@ func computeOHLaoSamplePricingSnapshot(
 					changedAtPtr = &cp
 				}
 			}
+			bKind := "token"
+			if looksLikeMediaGroupName(gName) {
+				bKind = "per_unit"
+			}
 			groupList = append(groupList, ohlaoRealChannelGroupBreakdown{
 				GroupName:             gName,
+				BillingKind:           bKind,
 				UpstreamRatio:         math.Round(rs.Ratio*10000) / 10000,
 				OfficialDiscountRatio: positiveDivPtr(rs.Ratio*effectiveQuotaCNY, rates.OfficialUSDCNYRate),
 				Requests:              0,
@@ -1173,45 +1403,69 @@ func computeOHLaoSamplePricingSnapshot(
 
 		latestFeed := inputs.LatestFeeds[ch.ID]
 
-		// 判定异常/波动：优先捕捉整站加权超标或单一分组近50次超标
+		// 判定异常/波动：剥离按次计费，过滤微额进位噪音，兼容 272K 长上下文与 Fast 极速计费波动
 		reasons := []string{}
 		healthStatus := "healthy"
 		if chanRequests == 0 || chanOfficialUSD <= 0 {
 			healthStatus = "idle"
 		} else {
-			var worstOverGroup string
-			var worstOverDrift float64
+			var worstOverGroup, worstWarnGroup string
+			var worstOverDrift, worstWarnDrift float64
+			var channelHasPremium bool
 			for _, g := range groupList {
-				if g.Requests >= 5 && g.RatioDriftPct != nil && *g.RatioDriftPct > 15 && *g.RatioDriftPct > worstOverDrift {
+				if g.BillingKind == "per_unit" || g.RatioDriftPct == nil {
+					continue
+				}
+				meta := groupMetaMap[strings.ToLower(strings.TrimSpace(g.GroupName))]
+				if meta.hasPremium && g.Requests > 0 {
+					channelHasPremium = true
+				}
+				if meta.tokenReqs < 10 || meta.tokenOverQuota < 0.05 {
+					continue
+				}
+				warnDrift := 25.0
+				abnormalDrift := 38.0
+				if meta.hasPremium {
+					warnDrift = 65.0
+					abnormalDrift = 90.0
+				}
+				if *g.RatioDriftPct > abnormalDrift && *g.RatioDriftPct > worstOverDrift {
 					worstOverDrift = *g.RatioDriftPct
 					worstOverGroup = g.GroupName
+				} else if *g.RatioDriftPct > warnDrift && *g.RatioDriftPct > worstWarnDrift {
+					worstWarnDrift = *g.RatioDriftPct
+					worstWarnGroup = g.GroupName
 				}
 			}
 
+			channelOverQuota := capturedQuota - expectedQuota
+			chanWarnDrift := 20.0
+			chanAbnormalDrift := 35.0
+			if channelHasPremium {
+				chanWarnDrift = 45.0
+				chanAbnormalDrift = 65.0
+			}
 			if worstOverGroup != "" {
 				healthStatus = "abnormal"
 				driftAlertChannels++
 				reasons = append(reasons, fmt.Sprintf("%s 实测偏高 +%.1f%%", worstOverGroup, worstOverDrift))
-			} else if driftPctPtr != nil && *driftPctPtr > 15 {
+			} else if driftPctPtr != nil && *driftPctPtr > chanAbnormalDrift && channelOverQuota >= 0.10 {
 				healthStatus = "abnormal"
 				driftAlertChannels++
 				reasons = append(reasons, fmt.Sprintf("样本实扣偏高 +%.1f%%", *driftPctPtr))
 			}
-			if chanProfitRate != nil && *chanProfitRate < -0.02 {
+			if chanProfitRate != nil && *chanProfitRate < -0.05 && profitCNY <= -0.50 {
 				healthStatus = "abnormal"
 				reasons = append(reasons, "样本毛利倒挂")
 			}
 
 			if healthStatus != "abnormal" {
-				if driftPctPtr != nil && math.Abs(*driftPctPtr) >= 8 {
+				if worstWarnGroup != "" {
+					healthStatus = "fluctuating"
+					reasons = append(reasons, fmt.Sprintf("%s 实测偏高 +%.1f%%", worstWarnGroup, worstWarnDrift))
+				} else if driftPctPtr != nil && *driftPctPtr >= chanWarnDrift && channelOverQuota >= 0.05 {
 					healthStatus = "fluctuating"
 					reasons = append(reasons, fmt.Sprintf("实测偏差 %+.1f%%", *driftPctPtr))
-				}
-				if latestFeed != nil && latestFeed.Kind == "rate_up" && time.Since(latestFeed.OccurredAt) <= 7*24*time.Hour {
-					if healthStatus != "fluctuating" {
-						healthStatus = "fluctuating"
-					}
-					reasons = append(reasons, "近期涨价")
 				}
 			}
 		}

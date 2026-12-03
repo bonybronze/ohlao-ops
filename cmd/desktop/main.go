@@ -129,6 +129,15 @@ func main() {
 	}
 }
 
+func resolvePortableBaseDir(exeDir string) string {
+	cleaned := filepath.Clean(exeDir)
+	slashed := filepath.ToSlash(cleaned)
+	if strings.HasSuffix(slashed, ".app/Contents/MacOS") {
+		return filepath.Dir(filepath.Dir(filepath.Dir(cleaned)))
+	}
+	return cleaned
+}
+
 func resolveDesktopPaths(configFlag, dataDirFlag string, portable bool, exeDir string) (dataDir string, configPath string) {
 	if trimmedCfg := strings.TrimSpace(configFlag); trimmedCfg != "" {
 		absCfg, err := filepath.Abs(trimmedCfg)
@@ -145,13 +154,14 @@ func resolveDesktopPaths(configFlag, dataDirFlag string, portable bool, exeDir s
 		return trimmedDir, filepath.Join(trimmedDir, "config.yaml")
 	}
 
-	if !portable && exeDir != "" {
-		if _, err := os.Stat(filepath.Join(exeDir, ".portable")); err == nil {
+	portableBase := resolvePortableBaseDir(exeDir)
+	if !portable && portableBase != "" {
+		if _, err := os.Stat(filepath.Join(portableBase, ".portable")); err == nil {
 			portable = true
 		}
 	}
-	if portable && exeDir != "" {
-		dir := filepath.Join(exeDir, "data")
+	if portable && portableBase != "" {
+		dir := filepath.Join(portableBase, "data")
 		return dir, filepath.Join(dir, "config.yaml")
 	}
 

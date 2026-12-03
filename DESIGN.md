@@ -11,7 +11,7 @@
 | 监控与调度 | 状态监控 / 号池 | `/status`、`/pools`、`/proxy-pools` | 24 时段分组健康监控、全开源生态号池总览与代理池 | `frontend/app/group-status-page.tsx`、`account-pools-page.tsx`、`proxy-pools-page.tsx` |
 | 监控与调度 | 动态调度 | `/scheduler` | 自适应并发、三档健康调度（演练/调权/临停）、分组灰度、一键回滚与按需 AI 顾问 | `frontend/app/scheduler-page.tsx` |
 | 监控与调度 | 安全防护 | `/security` | 8 维只读安全威胁雷达、可疑 IP 榜、资金/支付异动、白话百科与多渠道报警 | `frontend/app/security-page.tsx` |
-| 渠道与倍率 | 渠道管理 | `/channels`、`/channels/pricing`、`/rates`、`/rates/auto-pricing` | 左侧统一「渠道管理」分组：渠道列表与同步、按最新倍率每组近 50 次请求抽样核验小卡片、分组倍率倒挂守护及缺号自动调价保供 | `frontend/app/channels-page.tsx`、`real-model-pricing-page.tsx`、`rates-page.tsx`、`auto-pricing-page.tsx` |
+| 渠道与倍率 | 渠道管理 | `/channels`、`/channels/pricing`、`/rates`、`/rates/auto-pricing` | 左侧统一「渠道管理」分组：渠道列表与同步、按最新倍率每组近 50 次抽样并剥离按次生图/兼容 272K 与 Fast 容差的小卡片核验、分组倍率倒挂守护及缺号自动调价保供 | `frontend/app/channels-page.tsx`、`real-model-pricing-page.tsx`、`rates-page.tsx`、`auto-pricing-page.tsx` |
 | 经营与财务 | 经营分析 | `/analysis`、`/analysis/channels` | 多周期经营闭环（今日实时 `view=business` / 近7天 / 本月 / 上月 / 自定义）、三口径现金流、渠道毛利排行与 Excel 导出 | `frontend/app/analysis-page.tsx`、`analysis-channels-page.tsx` |
 | 经营与财务 | 财务核账 | `/ledger`、`/ledger/subscriptions`、`/ledger/recharges`、`/ledger/recharges/events` | 历史日结确认（含原始差异对比与按需加载明细）、外购成本管理、套餐订阅账与活跃渠道充值对账/变动明细 | `frontend/app/ledger-history-page.tsx`、`subscription-ledger-page.tsx`、`recharge-ledger-page.tsx`、`recharge-events-page.tsx` |
 | 全局配置 | 系统设置 | `/settings`（含 `/captcha`、`/notifications`） | 全局配置（含内部屏蔽账号与代理/备份）、认证/环境锁定状态、多渠道通知与打码余额 | `frontend/app/settings-page.tsx`、`captcha-page.tsx`、`notifications-page.tsx` |
@@ -123,4 +123,4 @@
 
 公共机制验收覆盖真实 Service 会话复用/退避/凭据恢复、并发上限、关闭监控不登录、取消回执、日结失败恢复、按需 `include_details=false` 摘要与单日详情查询、充值对账活跃渠道默认过滤及合理差额不再误判 `cost_disputed`、登录 IP 限流防护和已确认历史保护。前端通过 `frontend/vitest.config.ts` 覆盖导航拆分、设计系统圆角 token 对齐、首页 3 步新手引导、倍率守护 5 类未知归因、多周期经营分析与按需号池折叠、充值对账 `-$0.50` 容差及优雅降级组件。
 
-固定验收命令见 `README.md`、`.github/workflows/ci.yml` 与单入口本地脚本 `scripts/release.py`（`audit` 扫描硬编码私人主机/路径/密钥；`verify` 依次执行 `audit`、`go vet`、`go test ./backend/... ./cmd/...`、`pnpm test`、`pnpm typecheck` 与 `pnpm build`）。CI 使用 PostgreSQL 18.4，`.github/workflows/publish-image.yml` 负责自动发布多架构 GHCR 容器镜像。
+固定验收命令见 `README.md`、`.github/workflows/ci.yml` 与单入口脚本 `scripts/release.py`（`audit` 脱敏扫描；`verify` 依次执行 `audit`、`go vet`、`go test ./backend/... ./cmd/...`、`pnpm test`、`pnpm typecheck` 与 `pnpm build`），客户端打包由 `scripts/build-desktop.py` 统一输出 Windows（`.exe`/`.cmd`/`.zip`）、macOS（`OHLao Ops.app` + `.command`）与 Linux 产物；`frontend/public/site.webmanifest` 适配 iOS Safari 添加主屏幕独立全屏运行。CI 使用 PostgreSQL 18.4，`.github/workflows/publish-image.yml` 负责自动发布多架构 GHCR 容器镜像。

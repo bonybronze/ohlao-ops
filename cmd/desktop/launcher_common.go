@@ -65,11 +65,18 @@ func findChromiumBinary() string {
 			}
 		}
 	case "darwin":
-		candidates := []string{
-			filepath.Join("/", "Applications", "Microsoft Edge.app", "Contents", "MacOS", "Microsoft Edge"),
-			filepath.Join("/", "Applications", "Google Chrome.app", "Contents", "MacOS", "Google Chrome"),
-			filepath.Join("/", "Applications", "Brave Browser.app", "Contents", "MacOS", "Brave Browser"),
-			filepath.Join("/", "Applications", "Chromium.app", "Contents", "MacOS", "Chromium"),
+		appRoots := []string{filepath.Join("/", "Applications")}
+		if home, err := os.UserHomeDir(); err == nil && strings.TrimSpace(home) != "" {
+			appRoots = append(appRoots, filepath.Join(home, "Applications"))
+		}
+		candidates := make([]string, 0, len(appRoots)*4)
+		for _, root := range appRoots {
+			candidates = append(candidates,
+				filepath.Join(root, "Microsoft Edge.app", "Contents", "MacOS", "Microsoft Edge"),
+				filepath.Join(root, "Google Chrome.app", "Contents", "MacOS", "Google Chrome"),
+				filepath.Join(root, "Brave Browser.app", "Contents", "MacOS", "Brave Browser"),
+				filepath.Join(root, "Chromium.app", "Contents", "MacOS", "Chromium"),
+			)
 		}
 		for _, path := range candidates {
 			if info, err := os.Stat(path); err == nil && !info.IsDir() {

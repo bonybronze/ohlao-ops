@@ -13,6 +13,7 @@ import (
 
 	"github.com/bejix/upstream-ops/backend/channel"
 	"github.com/bejix/upstream-ops/backend/config"
+	"github.com/bejix/upstream-ops/backend/connector"
 	"github.com/bejix/upstream-ops/backend/crypto"
 	"github.com/bejix/upstream-ops/backend/storage"
 	"github.com/gin-gonic/gin"
@@ -369,5 +370,153 @@ func TestShouldCacheOHLaoRealPricingSnapshot(t *testing.T) {
 	upstreamOnlySnap := ohlaoRealModelPricingSnapshot{Sub2APIConnected: false}
 	if !shouldCacheOHLaoRealPricingSnapshot(upstreamOnlySnap, false) {
 		t.Fatalf("expected clean upstream-only snapshot to be cached")
+	}
+}
+
+func TestComputeOHLaoSamplePricingSeparatesImageAndToleratesTieredContext(t *testing.T) {
+	now := time.Now().UTC()
+	rates := ohlaoRealPricingExchangeRates{
+		DefaultQuotaCNYRate: 1.0,
+		LocalQuotaCNYRate:   1.0,
+		OfficialUSDCNYRate:  7.25,
+	}
+	channels := []storage.Channel{
+		{
+			ID:           10,
+			Name:         "HajimiMixed",
+			Type:         storage.ChannelTypeSub2API,
+			SiteURL:      "https://mixed.example.com",
+			DiscountRate: 1.0,
+		},
+	}
+	inputs := ohlaoRealPricingInputs{
+		GroupSamples: []ohlaoSampledGroupResult{
+			// 混合分组：46 次 token ×0.12 + 4 次按张 $0.07 生图
+			{
+				ChannelID:             10,
+				GroupName:             "grok Ultra",
+				NominalRatio:          0.12,
+				SampledRequests:       50,
+				CapturedUpstreamQuota: 0.2896,
+				OfficialCostUSD:       0.32,
+				CustomerBilledQuota:   0.316,
+				TokenSampledRequests:  46,
+				TokenCapturedQuota:    0.0096,
+				TokenOfficialCostUSD:  0.08,
+				PerUnitRequests:       4,
+				PerUnitCapturedQuota:  0.28,
+				EarliestAt:            now.Add(-2 * time.Hour),
+				LatestAt:              now,
+			},
+			// 纯生图分组：50 次按张 $0.005 扣费，不套用 token 倍率偏差
+			{
+				ChannelID:             10,
+				GroupName:             "image 1K(高质量超分",
+				NominalRatio:          0.005,
+				SampledRequests:       50,
+				CapturedUpstreamQuota: 0.25,
+				OfficialCostUSD:       5.72,
+				CustomerBilledQuota:   5.72,
+				PerUnitRequests:       50,
+				PerUnitCapturedQuota:  0.25,
+				EarliestAt:            now.Add(-4 * time.Hour),
+				LatestAt:              now,
+			},
+			// 含 272K 长上下文 / Fast 计费波动 (+45%)：容差内保持 healthy
+			{
+				ChannelID:                10,
+				GroupName:                "GLM【稳定】",
+				NominalRatio:             0.06,
+				SampledRequests:          25,
+				CapturedUpstreamQuota:    0.87,
+				OfficialCostUSD:          10.0,
+				CustomerBilledQuota:      1.10,
+				TokenSampledRequests:     25,
+				TokenCapturedQuota:       0.87,
+				TokenOfficialCostUSD:     10.0,
+				HasPremiumTieredRequests: true,
+				EarliestAt:               now.Add(-3 * time.Hour),
+				LatestAt:                 now,
+			},
+			// 微额四舍五入进位噪音 (+22% 但超扣总额仅 $0.004 < $0.05)
+			{
+				ChannelID:             10,
+				GroupName:             "GLM【特惠】",
+				NominalRatio:          0.04,
+				SampledRequests:       30,
+				CapturedUpstreamQuota: 0.0244,
+				OfficialCostUSD:       0.50,
+				CustomerBilledQuota:   0.045,
+				TokenSampledRequests:  30,
+				TokenCapturedQuota:    0.0244,
+				TokenOfficialCostUSD:  0.50,
+				EarliestAt:            now.Add(-1 * time.Hour),
+				LatestAt:              now,
+			},
+		},
+	}
+
+	snap := computeOHLaoSamplePricingSnapshot(rates, channels, inputs)
+	if len(snap.Channels) != 1 {
+		t.Fatalf("channels = %d, want 1", len(snap.Channels))
+	}
+	ch := snap.Channels[0]
+	if ch.HealthStatus != "healthy" {
+		t.Fatalf("health_status = %q (reasons=%v), want healthy", ch.HealthStatus, ch.AbnormalReasons)
+	}
+
+	var grokGrp, imgGrp *ohlaoRealChannelGroupBreakdown
+	for i := range ch.Groups {
+		switch ch.Groups[i].GroupName {
+		case "grok Ultra":
+			grokGrp = &ch.Groups[i]
+		case "image 1K(高质量超分":
+			imgGrp = &ch.Groups[i]
+		}
+	}
+	if grokGrp == nil || grokGrp.RealUpstreamRatio == nil || math.Abs(*grokGrp.RealUpstreamRatio-0.12) > 1e-6 {
+		t.Fatalf("unexpected grok Ultra ratio: %+v", grokGrp)
+	}
+	if grokGrp.RatioDriftPct == nil || math.Abs(*grokGrp.RatioDriftPct) > 0.01 {
+		t.Fatalf("unexpected grok Ultra drift: %+v", grokGrp)
+	}
+	if grokGrp.PerUnitRequests != 4 || grokGrp.BillingKind != "token" {
+		t.Fatalf("unexpected grok Ultra per-unit fields: %+v", grokGrp)
+	}
+	if imgGrp == nil || imgGrp.BillingKind != "per_unit" || imgGrp.RatioDriftPct != nil {
+		t.Fatalf("expected image group to be per_unit with nil drift, got %+v", imgGrp)
+	}
+	if imgGrp.AvgUnitCost == nil || math.Abs(*imgGrp.AvgUnitCost-0.005) > 1e-6 {
+		t.Fatalf("expected image avg unit cost 0.005, got %+v", imgGrp.AvgUnitCost)
+	}
+}
+
+func TestPairUpstreamWithSub2RowsMatchesByClosestTime(t *testing.T) {
+	base := time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC)
+	upRecs := []connector.UsageRecord{
+		{UpstreamID: 3, Cost: 0.30, CreatedAt: base.Add(120 * time.Second)},
+		{UpstreamID: 2, Cost: 0.07, CreatedAt: base.Add(60 * time.Second)},
+		{UpstreamID: 1, Cost: 0.12, CreatedAt: base},
+	}
+	// Sub2 侧第 2 条比上游多插了一条不匹配的孤儿记录，测试是否仍能准确按时间戳一一对齐
+	subRows := []sub2RecentUsageRow{
+		{ModelName: "grok-4.6", TotalCost: 2.5, CreatedAt: base.Add(121 * time.Second)},
+		{ModelName: "orphan", TotalCost: 9.9, CreatedAt: base.Add(90 * time.Second)},
+		{ModelName: "grok-imagine-image", BillingMode: "image", ImageCount: 1, TotalCost: 0.06, CreatedAt: base.Add(61 * time.Second)},
+		{ModelName: "grok-4.6", TotalCost: 1.0, CreatedAt: base.Add(1 * time.Second)},
+	}
+
+	pairs := pairUpstreamWithSub2Rows(upRecs, subRows, 25*time.Second)
+	if len(pairs) != 3 {
+		t.Fatalf("pairs = %d, want 3", len(pairs))
+	}
+	if pairs[0].up.UpstreamID != 3 || pairs[0].sub.ModelName != "grok-4.6" {
+		t.Fatalf("pair[0] mismatch: %+v", pairs[0])
+	}
+	if pairs[1].up.UpstreamID != 2 || !isNonTokenMeteredRow(pairs[1].sub) {
+		t.Fatalf("pair[1] should match grok-imagine-image, got %+v", pairs[1])
+	}
+	if pairs[2].up.UpstreamID != 1 || math.Abs(pairs[2].sub.TotalCost-1.0) > 1e-6 {
+		t.Fatalf("pair[2] mismatch: %+v", pairs[2])
 	}
 }
