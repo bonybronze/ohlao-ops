@@ -204,6 +204,24 @@
   --ui-overlay-shadow: 0 28px 76px rgba(0, 0, 0, 0.58);
 }
 
+/* ---------- 字体风格切换（实时全局生效，0 网络请求） ---------- */
+.ui-theme[data-ui-font='geist'] {
+  --ui-font-sans: 'Geist Variable', 'PingFang SC', 'Microsoft YaHei UI', 'Segoe UI', sans-serif;
+  --font-sans: var(--ui-font-sans);
+}
+.ui-theme[data-ui-font='system'] {
+  --ui-font-sans: -apple-system, BlinkMacSystemFont, 'Microsoft YaHei UI', 'PingFang SC', 'Segoe UI', sans-serif;
+  --font-sans: var(--ui-font-sans);
+}
+.ui-theme[data-ui-font='editorial'] {
+  --ui-font-sans: 'Georgia', 'Songti SC', 'Source Han Serif SC', 'STSong', 'SimSun', serif;
+  --font-sans: var(--ui-font-sans);
+}
+.ui-theme[data-ui-font='mono'] {
+  --ui-font-sans: 'Geist Mono Variable', 'Cascadia Code', 'JetBrains Mono', Consolas, 'Microsoft YaHei UI', monospace;
+  --font-sans: var(--ui-font-sans);
+}
+
 @theme inline {
   --font-sans: var(--ui-font-sans), 'PingFang SC', 'Microsoft YaHei UI', sans-serif;
   --font-mono: 'Geist Mono Variable', 'Cascadia Code', Consolas, monospace;
@@ -269,6 +287,7 @@
 
   body {
     @apply bg-background text-foreground font-sans;
+    font-family: var(--font-sans);
     letter-spacing: 0;
   }
 
@@ -500,18 +519,6 @@
     border: 1px solid var(--ui-frame, var(--border));
     background: var(--card);
     box-shadow: var(--ui-shadow);
-  }
-
-  [data-ui-density="compact"] {
-    --ops-shell-gap: 0.5rem;
-    --ops-card-pad: 0.75rem;
-    --ops-table-py: 0.35rem;
-  }
-
-  [data-ui-density="compact"] [data-slot="table-head"],
-  [data-ui-density="compact"] [data-slot="table-cell"] {
-    padding-top: var(--ops-table-py);
-    padding-bottom: var(--ops-table-py);
   }
 
   .ops-brand-mark {
@@ -786,6 +793,47 @@
 }
 
 
+
+/* ---------- 信息密度：紧凑模式全站显性压缩（置于 unlayered 顶层以穿透 @layer utilities） ---------- */
+html[data-ui-density="compact"] {
+  font-size: 14px;
+  --ops-shell-gap: 0.5rem;
+  --ops-card-pad: 0.65rem;
+  --ops-table-py: 0.28rem;
+  --ui-control: 30px;
+  --ui-row: 36px;
+  --ui-inset: 12px;
+}
+
+[data-ui-density="compact"] [data-slot="card"] {
+  gap: 0.625rem;
+  padding-top: 0.75rem;
+  padding-bottom: 0.75rem;
+}
+
+[data-ui-density="compact"] [data-slot="card-header"],
+[data-ui-density="compact"] [data-slot="card-content"],
+[data-ui-density="compact"] [data-slot="card-footer"] {
+  padding-left: 0.75rem;
+  padding-right: 0.75rem;
+}
+
+[data-ui-density="compact"] .ops-navigation-link {
+  height: 32px;
+  padding-inline: 10px;
+  font-size: 12.5px;
+}
+
+[data-ui-density="compact"] [data-slot="table-head"] {
+  height: 2rem;
+  padding-top: var(--ops-table-py);
+  padding-bottom: var(--ops-table-py);
+}
+
+[data-ui-density="compact"] [data-slot="table-cell"] {
+  padding-top: var(--ops-table-py);
+  padding-bottom: var(--ops-table-py);
+}
 
 @media (prefers-reduced-motion: reduce) {
   html {

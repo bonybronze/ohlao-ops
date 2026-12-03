@@ -49,7 +49,7 @@ import { useTriggerRefresh } from "@/lib/refresh-context"
 import { useAppVersion, useChannels, useMainInstanceConfig, useOwnedSites, useSystemCapabilities, useSystemConfig } from "@/lib/queries"
 import type { AppVersion, Channel, ChannelType, OwnedSite } from "@/lib/api-types"
 import { channelTypeLabel, relativeTime } from "@/lib/format"
-import { DENSITY_PRESETS, DESIGN_PRESETS, PALETTE_PRESETS, THEME_BUNDLES, useDesignPreferences } from "@/components/theme-provider"
+import { DENSITY_PRESETS, DESIGN_PRESETS, FONT_PRESETS, PALETTE_PRESETS, THEME_BUNDLES, useDesignPreferences } from "@/components/theme-provider"
 import { channelBelongsToSite, isPlatformSite } from "@/features/operations/shared"
 import { toast } from "sonner"
 
@@ -79,7 +79,7 @@ function GitHubMark() {
 export function MonitorHeader() {
   const location = useLocation()
   const { resolvedTheme, setTheme } = useTheme()
-  const { design, palette, density, setDesign, setPalette, setDensity } = useDesignPreferences()
+  const { design, palette, density, font, setDesign, setPalette, setDensity, setFont } = useDesignPreferences()
   const { username, authDisabled, logout } = useAuth()
   const { openAddSite, openAddPool, openEditSite } = useAddOwnedSite()
   const { selectedInstanceID, selectInstance: setSelectedInstanceID } = useOpsWorkspace()
@@ -452,7 +452,7 @@ export function MonitorHeader() {
               <Palette className="size-3.5" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="max-h-[min(78vh,460px)] w-[304px] overflow-y-auto p-2.5">
+          <DropdownMenuContent align="end" className="max-h-[min(82vh,540px)] w-[304px] overflow-y-auto p-2.5">
             <DropdownMenuLabel className="px-1 pb-1 pt-0 text-[11px] font-medium text-muted-foreground">精选主题组合</DropdownMenuLabel>
             <div className="grid grid-cols-3 gap-1.5 pb-2">
               {THEME_BUNDLES.map((bundle) => {
@@ -564,6 +564,35 @@ export function MonitorHeader() {
             </div>
 
             <DropdownMenuSeparator />
+            <div className="py-1.5">
+              <p className="mb-1.5 px-0.5 text-[10px] font-medium text-muted-foreground">字体风格</p>
+              <div className="grid grid-cols-2 gap-1">
+                {FONT_PRESETS.map((item) => {
+                  const active = font === item.value
+                  return (
+                    <button
+                      key={item.value}
+                      type="button"
+                      onClick={() => setFont(item.value)}
+                      className={cn(
+                        "inline-flex items-center justify-between gap-1 rounded-lg border px-2 py-1 text-[11px] transition-colors",
+                        active ? "border-primary/50 bg-primary/10 font-medium text-foreground" : "border-border/50 text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                      )}
+                    >
+                      <span className="flex min-w-0 items-center gap-1.5" style={{ fontFamily: item.family }}>
+                        <span className="inline-flex h-4 min-w-5 items-center justify-center rounded bg-muted/70 px-1 text-[10px] font-semibold text-foreground/85">
+                          {item.sample}
+                        </span>
+                        <span className="truncate">{item.label}</span>
+                      </span>
+                      {active ? <Check className="size-3 shrink-0 text-primary" /> : null}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            <DropdownMenuSeparator />
             <div className="pt-1.5">
               <p className="mb-1.5 px-0.5 text-[10px] font-medium text-muted-foreground">视觉语言</p>
               <div className="grid grid-cols-2 gap-1">
@@ -573,13 +602,14 @@ export function MonitorHeader() {
                     <button
                       key={item.value}
                       type="button"
+                      title={item.description}
                       onClick={() => setDesign(item.value)}
                       className={cn(
                         "inline-flex items-center justify-between gap-1 rounded-lg border px-2 py-1 text-[11px] transition-colors",
                         active ? "border-primary/50 bg-primary/10 font-medium text-foreground" : "border-border/50 text-muted-foreground hover:bg-muted/60 hover:text-foreground",
                       )}
                     >
-                      <span className="truncate">{item.label.replace("（默认）", "")}</span>
+                      <span className="truncate">{item.label}</span>
                       {active ? <Check className="size-3 shrink-0 text-primary" /> : null}
                     </button>
                   )

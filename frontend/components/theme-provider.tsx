@@ -8,9 +8,11 @@ import {
 export type DesignPreset = 'liquid-glass' | 'base' | 'geist' | 'astryx' | 'soft' | 'industrial'
 export type PalettePreset = 'glacier' | 'black-gold' | 'neutral-black' | 'cobalt' | 'jade' | 'iris'
 export type DensityPreset = 'comfortable' | 'compact'
+export type FontPreset = 'geist' | 'system' | 'editorial' | 'mono'
 
 export const DEFAULT_DESIGN_PRESET: DesignPreset = 'liquid-glass'
 export const DEFAULT_PALETTE_PRESET: PalettePreset = 'glacier'
+export const DEFAULT_FONT_PRESET: FontPreset = 'geist'
 
 export interface ThemeBundle {
   id: string
@@ -57,12 +59,39 @@ export const THEME_BUNDLES: ThemeBundle[] = [
 ]
 
 export const DESIGN_PRESETS: Array<{ value: DesignPreset; label: string; description: string }> = [
-  { value: 'liquid-glass', label: '液态玻璃 Liquid Glass（默认）', description: '多层通透磨砂 · 镜面折射棱线' },
-  { value: 'base', label: '精简工作台', description: '平衡圆角 · 推荐日常高频运营' },
-  { value: 'geist', label: '墨界 Geist', description: '6px 控件 / 高反差极简网格面板' },
-  { value: 'astryx', label: '素构 Astryx', description: '柔和圆角 · 现代轻盈层级' },
-  { value: 'soft', label: '柔光 Soft', description: '温和表面与细腻边框层次' },
-  { value: 'industrial', label: '工业仪器', description: '0px 硬朗仪表与等宽读数' },
+  { value: 'liquid-glass', label: '液态玻璃', description: '多层通透磨砂 · 镜面折射棱线' },
+  { value: 'base', label: '经典极简', description: '标准圆角 · 清爽均衡工作台' },
+  { value: 'geist', label: '极简线框', description: '6px 利落控件 · 高反差网格边框' },
+  { value: 'astryx', label: '轻盈层级', description: '柔和圆角 · 现代轻盈景深卡片' },
+  { value: 'soft', label: '柔光纸感', description: '温润低对比表面 · 细腻边框层次' },
+  { value: 'industrial', label: '硬朗仪表', description: '0px 锐角控制台 · 等宽精密读数' },
+]
+
+export const FONT_PRESETS: Array<{ value: FontPreset; label: string; sample: string; family: string }> = [
+  {
+    value: 'geist',
+    label: '极简现代',
+    sample: 'Aa',
+    family: "'Geist Variable', 'PingFang SC', 'Microsoft YaHei UI', sans-serif",
+  },
+  {
+    value: 'system',
+    label: '系统原生',
+    sample: 'Aa',
+    family: "-apple-system, BlinkMacSystemFont, 'Microsoft YaHei UI', 'PingFang SC', 'Segoe UI', sans-serif",
+  },
+  {
+    value: 'editorial',
+    label: '雅致衬线',
+    sample: '文',
+    family: "'Georgia', 'Songti SC', 'Source Han Serif SC', 'STSong', 'SimSun', serif",
+  },
+  {
+    value: 'mono',
+    label: '极客等宽',
+    sample: '01',
+    family: "'Geist Mono Variable', 'Cascadia Code', Consolas, 'Microsoft YaHei UI', monospace",
+  },
 ]
 
 export const PALETTE_PRESETS: Array<{ value: PalettePreset; label: string; swatch: string }> = [
@@ -82,23 +111,28 @@ export const DENSITY_PRESETS: Array<{ value: DensityPreset; label: string }> = [
 const DESIGN_STORAGE_KEY = 'ohlao_ops_ui_design_v1'
 const PALETTE_STORAGE_KEY = 'ohlao_ops_ui_palette_v1'
 const DENSITY_STORAGE_KEY = 'ohlao_ops_ui_density_v1'
+const FONT_STORAGE_KEY = 'ohlao_ops_ui_font_v1'
 
 interface DesignContextValue {
   design: DesignPreset
   palette: PalettePreset
   density: DensityPreset
+  font: FontPreset
   setDesign: (next: DesignPreset) => void
   setPalette: (next: PalettePreset) => void
   setDensity: (next: DensityPreset) => void
+  setFont: (next: FontPreset) => void
 }
 
 const DesignPreferencesContext = React.createContext<DesignContextValue>({
   design: DEFAULT_DESIGN_PRESET,
   palette: DEFAULT_PALETTE_PRESET,
   density: 'comfortable',
+  font: DEFAULT_FONT_PRESET,
   setDesign: () => {},
   setPalette: () => {},
   setDensity: () => {},
+  setFont: () => {},
 })
 
 function readStoredDesign(): DesignPreset {
@@ -140,10 +174,18 @@ function readStoredDensity(): DensityPreset {
   return 'comfortable'
 }
 
+function readStoredFont(): FontPreset {
+  if (typeof window === 'undefined') return DEFAULT_FONT_PRESET
+  const raw = window.localStorage.getItem(FONT_STORAGE_KEY)
+  if (raw === 'geist' || raw === 'system' || raw === 'editorial' || raw === 'mono') return raw
+  return DEFAULT_FONT_PRESET
+}
+
 export function ThemeProvider({ children, ...props }: ThemeProviderProps) {
   const [design, setDesignState] = React.useState<DesignPreset>(readStoredDesign)
   const [palette, setPaletteState] = React.useState<PalettePreset>(readStoredPalette)
   const [density, setDensityState] = React.useState<DensityPreset>(readStoredDensity)
+  const [font, setFontState] = React.useState<FontPreset>(readStoredFont)
 
   const setDesign = React.useCallback((next: DesignPreset) => {
     setDesignState(next)
@@ -166,15 +208,22 @@ export function ThemeProvider({ children, ...props }: ThemeProviderProps) {
     }
   }, [])
 
+  const setFont = React.useCallback((next: FontPreset) => {
+    setFontState(next)
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(FONT_STORAGE_KEY, next)
+    }
+  }, [])
+
   const value = React.useMemo(
-    () => ({ design, palette, density, setDesign, setPalette, setDensity }),
-    [design, palette, density, setDesign, setPalette, setDensity],
+    () => ({ design, palette, density, font, setDesign, setPalette, setDensity, setFont }),
+    [design, palette, density, font, setDesign, setPalette, setDensity, setFont],
   )
 
   return (
     <NextThemesProvider {...props}>
       <DesignPreferencesContext.Provider value={value}>
-        <ThemeTokens design={design} palette={palette} density={density} />
+        <ThemeTokens design={design} palette={palette} density={density} font={font} />
         {children}
       </DesignPreferencesContext.Provider>
     </NextThemesProvider>
@@ -185,7 +234,17 @@ export function useDesignPreferences() {
   return React.useContext(DesignPreferencesContext)
 }
 
-function ThemeTokens({ design, palette, density }: { design: DesignPreset; palette: PalettePreset; density: DensityPreset }) {
+function ThemeTokens({
+  design,
+  palette,
+  density,
+  font,
+}: {
+  design: DesignPreset
+  palette: PalettePreset
+  density: DensityPreset
+  font: FontPreset
+}) {
   const { resolvedTheme } = useTheme()
   React.useLayoutEffect(() => {
     const root = document.documentElement
@@ -193,8 +252,8 @@ function ThemeTokens({ design, palette, density }: { design: DesignPreset; palet
     root.dataset.uiMode = resolvedTheme === 'dark' ? 'dark' : 'light'
     root.dataset.uiDesign = design
     root.dataset.uiPalette = palette
-    root.dataset.uiFont = 'geist'
+    root.dataset.uiFont = font
     root.dataset.uiDensity = density
-  }, [resolvedTheme, design, palette, density])
+  }, [resolvedTheme, design, palette, density, font])
   return null
 }

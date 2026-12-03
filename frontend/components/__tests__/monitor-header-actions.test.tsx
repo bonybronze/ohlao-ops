@@ -19,14 +19,17 @@ vi.mock("@/components/theme-provider", () => ({
   DESIGN_PRESETS: [],
   PALETTE_PRESETS: [],
   DENSITY_PRESETS: [],
+  FONT_PRESETS: [],
   THEME_BUNDLES: [],
   useDesignPreferences: () => ({
     design: "liquid-glass",
     palette: "black-gold",
     density: "comfortable",
+    font: "geist",
     setDesign: vi.fn(),
     setPalette: vi.fn(),
     setDensity: vi.fn(),
+    setFont: vi.fn(),
   }),
 }))
 
