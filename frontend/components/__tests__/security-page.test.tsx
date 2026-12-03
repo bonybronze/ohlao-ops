@@ -66,6 +66,15 @@ const sampleOverview: SecurityOverviewResponse = {
       sub_text: '可疑来源 IP 榜共 1 个',
       plain_tip: '识别登录与 Key 爆破。',
     },
+    {
+      category: 'ddos_flood',
+      label: 'CC 刷量防护',
+      status: 'healthy',
+      alert_count: 0,
+      primary_value: '运行正常',
+      sub_text: '近 15 分钟无异常刷量',
+      plain_tip: '拦截异常高频请求。',
+    },
   ],
   alerts: [
     {
@@ -168,6 +177,8 @@ describe('SecurityPage', () => {
     expect(screen.getByText('实时安全防护与威胁响应中心')).toBeInTheDocument()
     const criticalDefenseCard = screen.getByRole('button', { name: /字典爆破/ })
     expect(criticalDefenseCard).toHaveClass('ops-card-breathe-danger')
+    const healthyDefenseCard = screen.getByRole('button', { name: /CC 刷量防护/ })
+    expect(healthyDefenseCard).toHaveClass('ops-card-breathe-success')
     expect(screen.getByText('68')).toBeInTheDocument()
     expect(screen.getByText('Sub2API 账号密码爆破攻击 (198.51.100.20)')).toBeInTheDocument()
     expect(screen.getByText('有外部脚本正在用字典尝试碰撞管理员与用户登录密码。')).toBeInTheDocument()

@@ -188,12 +188,11 @@ function ratioTone(r: number): string {
   return "bg-muted text-foreground ring-border"
 }
 
-/** InlineRates 在渠道卡片内固定展示 2 行倍率摘要，超长分组通过紧凑下拉浮层框浏览与检索，避免撑高整行卡片。 */
+/** InlineRates 在渠道卡片内固定展示 2 行倍率摘要，超长分组通过紧凑下拉浮层框浏览，避免撑高整行卡片。 */
 function InlineRates({ channelID }: { channelID: number }) {
   const { data, loading } = useChannelRates(channelID)
   const rates = [...(data ?? [])].sort((a, b) => a.ratio - b.ratio)
   const [popoverOpen, setPopoverOpen] = useState(false)
-  const [rateSearch, setRateSearch] = useState("")
   const [hasOverflow, setHasOverflow] = useState(false)
   const chipBoxRef = useRef<HTMLDivElement>(null)
 
@@ -209,22 +208,8 @@ function InlineRates({ channelID }: { channelID: number }) {
     return () => ro.disconnect()
   }, [rates.length])
 
-  useEffect(() => {
-    if (!popoverOpen && rateSearch) setRateSearch("")
-  }, [popoverOpen, rateSearch])
-
   if (loading) return null
   if (rates.length === 0) return null
-
-  const normalizedQuery = rateSearch.trim().toLowerCase()
-  const filteredRates = normalizedQuery
-    ? rates.filter(
-        (r) =>
-          r.model_name.toLowerCase().includes(normalizedQuery) ||
-          formatRatio(r.ratio).toLowerCase().includes(normalizedQuery) ||
-          (r.description ?? "").toLowerCase().includes(normalizedQuery),
-      )
-    : rates
 
   return (
     <div className="mt-3 border-t border-border pt-2.5">
@@ -252,23 +237,13 @@ function InlineRates({ channelID }: { channelID: number }) {
             <PopoverContent align="end" sideOffset={6} className="w-[min(24rem,calc(100vw-2rem))] p-3 shadow-lg">
               <div className="mb-2 flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-foreground">
-                  分组倍率列表（{filteredRates.length}/{rates.length}）
+                  分组倍率列表（共 {rates.length} 个）
                 </span>
                 <span className="text-[10px] text-muted-foreground">按倍率升序</span>
               </div>
-              <div className="relative mb-2">
-                <Search className="pointer-events-none absolute top-2 left-2 size-3 text-muted-foreground" />
-                <Input
-                  value={rateSearch}
-                  onChange={(e) => setRateSearch(e.target.value)}
-                  placeholder="筛选分组名或倍率..."
-                  className="h-7 pl-6.5 text-xs"
-                />
-              </div>
               <div className="max-h-64 overflow-y-auto overscroll-contain pr-1">
-                {filteredRates.length > 0 ? (
-                  <div className="flex flex-wrap gap-1">
-                    {filteredRates.map((r) => (
+                <div className="flex flex-wrap gap-1">
+                  {rates.map((r) => (
                       <span
                         key={r.id}
                         title={
@@ -287,10 +262,7 @@ function InlineRates({ channelID }: { channelID: number }) {
                         </span>
                       </span>
                     ))}
-                  </div>
-                ) : (
-                  <p className="py-4 text-center text-xs text-muted-foreground">没有匹配的分组</p>
-                )}
+                </div>
               </div>
             </PopoverContent>
           </Popover>
@@ -983,7 +955,9 @@ export function ChannelCards() {
                       ? "border-danger/40 ops-card-breathe-danger"
                       : c.monitor_enabled && status === "low"
                         ? "border-warning/40 ops-card-breathe-warning"
-                        : "",
+                        : c.monitor_enabled && status === "healthy"
+                          ? "ops-card-breathe-success"
+                          : "",
                   )}
                 >
                   <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1.5">

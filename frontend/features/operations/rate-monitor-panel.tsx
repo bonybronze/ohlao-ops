@@ -384,7 +384,7 @@ export function GroupRateMonitorPanel({
                           ? "border-danger/35 border-l-danger ops-card-breathe-danger"
                           : group.unmatched_count > 0
                             ? "border-warning/35 border-l-warning ops-card-breathe-warning"
-                            : "border-border border-l-success/75",
+                            : "border-border border-l-success/75 ops-card-breathe-success",
                       )}
                     >
                       <div className="flex w-full items-center justify-between gap-2">

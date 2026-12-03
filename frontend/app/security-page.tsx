@@ -373,7 +373,7 @@ export default function SecurityPage() {
                   ? "ops-card-breathe-danger"
                   : card.status === "warning"
                     ? "ops-card-breathe-warning"
-                    : "",
+                    : "ops-card-breathe-success",
               )}
             >
               <div className="flex items-start justify-between gap-2">

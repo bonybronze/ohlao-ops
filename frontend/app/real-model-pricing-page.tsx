@@ -625,7 +625,9 @@ export function RealModelPricingPage() {
                     ? "ops-card-breathe-danger"
                     : ch.health_status === "fluctuating"
                       ? "ops-card-breathe-warning"
-                      : "",
+                      : ch.health_status === "healthy"
+                        ? "ops-card-breathe-success"
+                        : "",
                 )}
               >
                 <CardContent className="flex h-full flex-col justify-between gap-3 p-4">
@@ -653,7 +655,7 @@ export function RealModelPricingPage() {
                         className={cn(
                           "size-1.5 rounded-full",
                           meta.dot,
-                          (ch.health_status === "abnormal" || ch.health_status === "fluctuating") && "ops-dot-breathe",
+                          ch.health_status !== "idle" && "ops-dot-breathe",
                         )}
                       />
                       {meta.label}

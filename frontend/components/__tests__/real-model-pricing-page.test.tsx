@@ -252,6 +252,7 @@ describe("RealModelPricingPage sample-50 cards view", () => {
     const healthyCard = screen.getByText("StableUpstream").closest('[data-slot="card"]')
     expect(abnormalCard).toHaveClass("ops-card-breathe-danger")
     expect(healthyCard).not.toHaveClass("ops-card-breathe-danger")
+    expect(healthyCard).toHaveClass("ops-card-breathe-success")
 
     // 不应渲染重复顶部二级导航与公告
     expect(screen.queryByLabelText("渠道管理子视图")).not.toBeInTheDocument()
