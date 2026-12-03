@@ -10,10 +10,12 @@ export type DesignPreset = 'liquid-glass' | 'base' | 'geist' | 'astryx' | 'soft'
 export type PalettePreset = 'glacier' | 'black-gold' | 'neutral-black' | 'cobalt' | 'jade' | 'iris'
 export type DensityPreset = 'comfortable' | 'compact'
 export type FontPreset = 'geist' | 'system' | 'editorial' | 'mono'
+export type FontSizePreset = 'sm' | 'md' | 'lg' | 'xl'
 
 export const DEFAULT_DESIGN_PRESET: DesignPreset = 'liquid-glass'
 export const DEFAULT_PALETTE_PRESET: PalettePreset = 'glacier'
 export const DEFAULT_FONT_PRESET: FontPreset = 'geist'
+export const DEFAULT_FONT_SIZE_PRESET: FontSizePreset = 'md'
 
 export interface ThemeBundle {
   id: string
@@ -109,20 +111,36 @@ export const DENSITY_PRESETS: Array<{ value: DensityPreset; label: string }> = [
   { value: 'compact', label: '紧凑（高密度）' },
 ]
 
+export const FONT_SIZE_PRESETS: Array<{
+  value: FontSizePreset
+  label: string
+  shortLabel: string
+  px: number
+  description: string
+}> = [
+  { value: 'sm', label: '较小', shortLabel: '小 · 14px', px: 14, description: '更紧凑小号字，单屏容纳更多行' },
+  { value: 'md', label: '标准（默认）', shortLabel: '标准 · 16px', px: 16, description: '均衡清晰的默认工作台字号' },
+  { value: 'lg', label: '偏大', shortLabel: '偏大 · 17px', px: 17, description: '日常阅读更轻松护眼' },
+  { value: 'xl', label: '大号', shortLabel: '大号 · 18px', px: 18, description: '高可读性与大屏舒适字号' },
+]
+
 const DESIGN_STORAGE_KEY = 'ohlao_ops_ui_design_v1'
 const PALETTE_STORAGE_KEY = 'ohlao_ops_ui_palette_v1'
 const DENSITY_STORAGE_KEY = 'ohlao_ops_ui_density_v1'
 const FONT_STORAGE_KEY = 'ohlao_ops_ui_font_v1'
+const FONT_SIZE_STORAGE_KEY = 'ohlao_ops_ui_font_size_v1'
 
 interface DesignContextValue {
   design: DesignPreset
   palette: PalettePreset
   density: DensityPreset
   font: FontPreset
+  fontSize: FontSizePreset
   setDesign: (next: DesignPreset) => void
   setPalette: (next: PalettePreset) => void
   setDensity: (next: DensityPreset) => void
   setFont: (next: FontPreset) => void
+  setFontSize: (next: FontSizePreset) => void
 }
 
 const DesignPreferencesContext = React.createContext<DesignContextValue>({
@@ -130,10 +148,12 @@ const DesignPreferencesContext = React.createContext<DesignContextValue>({
   palette: DEFAULT_PALETTE_PRESET,
   density: 'comfortable',
   font: DEFAULT_FONT_PRESET,
+  fontSize: DEFAULT_FONT_SIZE_PRESET,
   setDesign: () => {},
   setPalette: () => {},
   setDensity: () => {},
   setFont: () => {},
+  setFontSize: () => {},
 })
 
 function readStoredDesign(): DesignPreset {
@@ -182,11 +202,19 @@ function readStoredFont(): FontPreset {
   return DEFAULT_FONT_PRESET
 }
 
+function readStoredFontSize(): FontSizePreset {
+  if (typeof window === 'undefined') return DEFAULT_FONT_SIZE_PRESET
+  const raw = window.localStorage.getItem(FONT_SIZE_STORAGE_KEY)
+  if (raw === 'sm' || raw === 'md' || raw === 'lg' || raw === 'xl') return raw
+  return DEFAULT_FONT_SIZE_PRESET
+}
+
 export function ThemeProvider({ children, ...props }: ThemeProviderProps) {
   const [design, setDesignState] = React.useState<DesignPreset>(readStoredDesign)
   const [palette, setPaletteState] = React.useState<PalettePreset>(readStoredPalette)
   const [density, setDensityState] = React.useState<DensityPreset>(readStoredDensity)
   const [font, setFontState] = React.useState<FontPreset>(readStoredFont)
+  const [fontSize, setFontSizeState] = React.useState<FontSizePreset>(readStoredFontSize)
 
   const setDesign = React.useCallback((next: DesignPreset) => {
     withThemeTransition(() => setDesignState(next))
@@ -216,15 +244,22 @@ export function ThemeProvider({ children, ...props }: ThemeProviderProps) {
     }
   }, [])
 
+  const setFontSize = React.useCallback((next: FontSizePreset) => {
+    withThemeTransition(() => setFontSizeState(next))
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(FONT_SIZE_STORAGE_KEY, next)
+    }
+  }, [])
+
   const value = React.useMemo(
-    () => ({ design, palette, density, font, setDesign, setPalette, setDensity, setFont }),
-    [design, palette, density, font, setDesign, setPalette, setDensity, setFont],
+    () => ({ design, palette, density, font, fontSize, setDesign, setPalette, setDensity, setFont, setFontSize }),
+    [design, palette, density, font, fontSize, setDesign, setPalette, setDensity, setFont, setFontSize],
   )
 
   return (
     <NextThemesProvider {...props}>
       <DesignPreferencesContext.Provider value={value}>
-        <ThemeTokens design={design} palette={palette} density={density} font={font} />
+        <ThemeTokens design={design} palette={palette} density={density} font={font} fontSize={fontSize} />
         {children}
       </DesignPreferencesContext.Provider>
     </NextThemesProvider>
@@ -240,11 +275,13 @@ function ThemeTokens({
   palette,
   density,
   font,
+  fontSize,
 }: {
   design: DesignPreset
   palette: PalettePreset
   density: DensityPreset
   font: FontPreset
+  fontSize: FontSizePreset
 }) {
   const { resolvedTheme } = useTheme()
   React.useLayoutEffect(() => {
@@ -254,8 +291,9 @@ function ThemeTokens({
     root.dataset.uiDesign = design
     root.dataset.uiPalette = palette
     root.dataset.uiFont = font
+    root.dataset.uiFontSize = fontSize
     root.dataset.uiDensity = density
-  }, [resolvedTheme, design, palette, density, font])
+  }, [resolvedTheme, design, palette, density, font, fontSize])
 
   React.useEffect(() => {
     const root = document.documentElement

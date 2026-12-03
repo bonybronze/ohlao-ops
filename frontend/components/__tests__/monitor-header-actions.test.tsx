@@ -20,16 +20,24 @@ vi.mock("@/components/theme-provider", () => ({
   PALETTE_PRESETS: [],
   DENSITY_PRESETS: [],
   FONT_PRESETS: [],
+  FONT_SIZE_PRESETS: [
+    { value: "sm", label: "较小", shortLabel: "小 · 14px", px: 14, description: "小号" },
+    { value: "md", label: "标准（默认）", shortLabel: "标准 · 16px", px: 16, description: "默认" },
+    { value: "lg", label: "偏大", shortLabel: "偏大 · 17px", px: 17, description: "偏大" },
+    { value: "xl", label: "大号", shortLabel: "大号 · 18px", px: 18, description: "大号" },
+  ],
   THEME_BUNDLES: [],
   useDesignPreferences: () => ({
     design: "liquid-glass",
     palette: "black-gold",
     density: "comfortable",
     font: "geist",
+    fontSize: "md",
     setDesign: vi.fn(),
     setPalette: vi.fn(),
     setDensity: vi.fn(),
     setFont: vi.fn(),
+    setFontSize: vi.fn(),
   }),
 }))
 

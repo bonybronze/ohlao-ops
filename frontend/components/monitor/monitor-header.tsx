@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { Link, useLocation } from "react-router-dom"
 import { useTheme } from "next-themes"
-import { Check, ChevronDown, Copy, LogOut, Minus, Palette, Pencil, Plus, Power, RefreshCw, Search, Settings, Square, Sun, Moon, X } from "lucide-react"
+import { ALargeSmall, Check, ChevronDown, Copy, Layers, LogOut, Minus, Moon, Palette, Pencil, Plus, Power, RefreshCw, Search, Settings, SlidersHorizontal, Sparkles, Square, Sun, Type, X } from "lucide-react"
 import { openCommandPalette } from "@/components/command-palette"
 import {
   closeDesktopWindow,
@@ -22,6 +22,9 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import {
@@ -49,7 +52,7 @@ import { useTriggerRefresh } from "@/lib/refresh-context"
 import { useAppVersion, useChannels, useMainInstanceConfig, useOwnedSites, useSystemCapabilities, useSystemConfig } from "@/lib/queries"
 import type { AppVersion, Channel, ChannelType, OwnedSite } from "@/lib/api-types"
 import { channelTypeLabel, relativeTime } from "@/lib/format"
-import { DENSITY_PRESETS, DESIGN_PRESETS, FONT_PRESETS, PALETTE_PRESETS, THEME_BUNDLES, useDesignPreferences } from "@/components/theme-provider"
+import { DENSITY_PRESETS, DESIGN_PRESETS, FONT_PRESETS, FONT_SIZE_PRESETS, PALETTE_PRESETS, THEME_BUNDLES, useDesignPreferences } from "@/components/theme-provider"
 import { withThemeTransition } from "@ai-design-system/effects"
 import { channelBelongsToSite, isPlatformSite } from "@/features/operations/shared"
 import { toast } from "sonner"
@@ -80,7 +83,7 @@ function GitHubMark() {
 export function MonitorHeader() {
   const location = useLocation()
   const { resolvedTheme, setTheme } = useTheme()
-  const { design, palette, density, font, setDesign, setPalette, setDensity, setFont } = useDesignPreferences()
+  const { design, palette, density, font, fontSize, setDesign, setPalette, setDensity, setFont, setFontSize } = useDesignPreferences()
   const { username, authDisabled, logout } = useAuth()
   const { openAddSite, openAddPool, openEditSite } = useAddOwnedSite()
   const { selectedInstanceID, selectInstance: setSelectedInstanceID } = useOpsWorkspace()
@@ -453,172 +456,304 @@ export function MonitorHeader() {
               <Palette className="size-3.5" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="max-h-[min(82vh,540px)] w-[min(304px,calc(100vw-1rem))] overflow-y-auto p-2.5">
-            <DropdownMenuLabel className="px-1 pb-1 pt-0 text-[11px] font-medium text-muted-foreground">精选主题组合</DropdownMenuLabel>
-            <div className="grid grid-cols-3 gap-1.5 pb-2">
-              {THEME_BUNDLES.map((bundle) => {
-                const active =
-                  design === bundle.design &&
-                  palette === bundle.palette &&
-                  (!mounted || (resolvedTheme === "dark" ? "dark" : "light") === bundle.mode)
-                return (
-                  <button
-                    key={bundle.id}
-                    type="button"
-                    title={bundle.description}
-                    onClick={() => {
-                      withThemeTransition(() => {
-                        setDesign(bundle.design)
-                        setPalette(bundle.palette)
-                        setTheme(bundle.mode)
-                      })
-                    }}
-                    className={cn(
-                      "flex flex-col items-start gap-1 rounded-xl border px-2 py-1.5 text-left transition-colors",
-                      active
-                        ? "border-primary/55 bg-primary/12 text-foreground"
-                        : "border-border/60 bg-background/40 hover:border-border hover:bg-muted/60",
-                    )}
-                  >
-                    <div className="flex w-full items-center justify-between gap-1">
-                      <span className="flex shrink-0 overflow-hidden rounded-full border border-border/80">
-                        <span className="h-3 w-1.5" style={{ backgroundColor: bundle.swatches[0] }} />
-                        <span className="h-3 w-1.5" style={{ backgroundColor: bundle.swatches[1] }} />
-                      </span>
-                      {active ? <Check className="size-3 shrink-0 text-primary" /> : null}
-                    </div>
-                    <span className="w-full truncate text-[11px] font-medium leading-tight">
-                      {bundle.label.split("·")[0].trim()}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
+          <DropdownMenuContent align="end" className="w-60 p-1.5">
+            <DropdownMenuLabel className="px-2 py-1 text-[11px] font-medium text-muted-foreground">
+              外观设置
+            </DropdownMenuLabel>
 
-            <DropdownMenuSeparator />
-            <div className="grid grid-cols-2 gap-2 py-1.5">
-              <div>
-                <p className="mb-1 px-0.5 text-[10px] font-medium text-muted-foreground">明暗模式</p>
-                <div className="grid grid-cols-2 gap-1 rounded-lg border border-border/60 bg-muted/35 p-0.5">
-                  <button
-                    type="button"
-                    onClick={() => withThemeTransition(() => setTheme("light"))}
-                    className={cn(
-                      "inline-flex items-center justify-center gap-1 rounded-md py-1 text-[11px] font-medium transition-colors",
-                      mounted && resolvedTheme !== "dark" ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    <Sun className="size-3" />浅色
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => withThemeTransition(() => setTheme("dark"))}
-                    className={cn(
-                      "inline-flex items-center justify-center gap-1 rounded-md py-1 text-[11px] font-medium transition-colors",
-                      mounted && resolvedTheme === "dark" ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    <Moon className="size-3" />深色
-                  </button>
-                </div>
-              </div>
-              <div>
-                <p className="mb-1 px-0.5 text-[10px] font-medium text-muted-foreground">信息密度</p>
-                <div className="grid grid-cols-2 gap-1 rounded-lg border border-border/60 bg-muted/35 p-0.5">
-                  {DENSITY_PRESETS.map((item) => (
-                    <button
-                      key={item.value}
-                      type="button"
-                      onClick={() => setDensity(item.value)}
+            {/* 1. 精选主题组合 */}
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger className="gap-2 rounded-lg px-2 py-1.5 text-xs">
+                <Sparkles className="size-3.5 text-muted-foreground" />
+                <span>主题组合</span>
+                <span className="ml-auto max-w-[84px] truncate text-[11px] text-muted-foreground">
+                  {THEME_BUNDLES.find(
+                    (bundle) =>
+                      design === bundle.design &&
+                      palette === bundle.palette &&
+                      (!mounted || (resolvedTheme === "dark" ? "dark" : "light") === bundle.mode),
+                  )
+                    ?.label.split("·")[0]
+                    .trim() || "自定义"}
+                </span>
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent sideOffset={6} alignOffset={-4} className="w-56 p-1.5">
+                {THEME_BUNDLES.map((bundle) => {
+                  const active =
+                    design === bundle.design &&
+                    palette === bundle.palette &&
+                    (!mounted || (resolvedTheme === "dark" ? "dark" : "light") === bundle.mode)
+                  return (
+                    <DropdownMenuItem
+                      key={bundle.id}
+                      onSelect={(e) => {
+                        e.preventDefault()
+                        withThemeTransition(() => {
+                          setDesign(bundle.design)
+                          setPalette(bundle.palette)
+                          setTheme(bundle.mode)
+                        })
+                      }}
                       className={cn(
-                        "inline-flex items-center justify-center rounded-md py-1 text-[11px] font-medium transition-colors",
-                        density === item.value ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
+                        "flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs",
+                        active && "bg-primary/10 font-medium text-foreground",
                       )}
                     >
-                      {item.label.split("（")[0]}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
+                      <span className="flex shrink-0 overflow-hidden rounded-full border border-border/80">
+                        <span className="h-3.5 w-1.5" style={{ backgroundColor: bundle.swatches[0] }} />
+                        <span className="h-3.5 w-1.5" style={{ backgroundColor: bundle.swatches[1] }} />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate">{bundle.label.split("·")[0].trim()}</div>
+                        <div className="truncate text-[10px] text-muted-foreground">{bundle.description}</div>
+                      </div>
+                      {active ? <Check className="size-3.5 shrink-0 text-primary" /> : null}
+                    </DropdownMenuItem>
+                  )
+                })}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
 
-            <DropdownMenuSeparator />
-            <div className="py-1.5">
-              <p className="mb-1.5 px-0.5 text-[10px] font-medium text-muted-foreground">主题配色</p>
-              <div className="grid grid-cols-3 gap-1">
+            <DropdownMenuSeparator className="my-1" />
+
+            {/* 2. 明暗模式 */}
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger className="gap-2 rounded-lg px-2 py-1.5 text-xs">
+                {mounted && resolvedTheme === "dark" ? (
+                  <Moon className="size-3.5 text-muted-foreground" />
+                ) : (
+                  <Sun className="size-3.5 text-muted-foreground" />
+                )}
+                <span>明暗模式</span>
+                <span className="ml-auto text-[11px] text-muted-foreground">
+                  {mounted && resolvedTheme === "dark" ? "深色" : "浅色"}
+                </span>
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent sideOffset={6} alignOffset={-4} className="w-40 p-1.5">
+                <DropdownMenuItem
+                  onSelect={(e) => {
+                    e.preventDefault()
+                    withThemeTransition(() => setTheme("light"))
+                  }}
+                  className={cn(
+                    "flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs",
+                    mounted && resolvedTheme !== "dark" && "bg-primary/10 font-medium text-foreground",
+                  )}
+                >
+                  <Sun className="size-3.5" />
+                  <span className="flex-1">浅色模式</span>
+                  {mounted && resolvedTheme !== "dark" ? <Check className="size-3.5 text-primary" /> : null}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={(e) => {
+                    e.preventDefault()
+                    withThemeTransition(() => setTheme("dark"))
+                  }}
+                  className={cn(
+                    "flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs",
+                    mounted && resolvedTheme === "dark" && "bg-primary/10 font-medium text-foreground",
+                  )}
+                >
+                  <Moon className="size-3.5" />
+                  <span className="flex-1">深色模式</span>
+                  {mounted && resolvedTheme === "dark" ? <Check className="size-3.5 text-primary" /> : null}
+                </DropdownMenuItem>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+
+            {/* 3. 主题配色 */}
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger className="gap-2 rounded-lg px-2 py-1.5 text-xs">
+                <span
+                  className="size-3 shrink-0 rounded-full border border-border"
+                  style={{
+                    backgroundColor: PALETTE_PRESETS.find((item) => item.value === palette)?.swatch ?? "#0E63E5",
+                  }}
+                />
+                <span>主题配色</span>
+                <span className="ml-auto max-w-[84px] truncate text-[11px] text-muted-foreground">
+                  {PALETTE_PRESETS.find((item) => item.value === palette)?.label.replace("（默认）", "") ?? palette}
+                </span>
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent sideOffset={6} alignOffset={-4} className="w-48 p-1.5">
                 {PALETTE_PRESETS.map((item) => {
                   const active = palette === item.value
                   return (
-                    <button
+                    <DropdownMenuItem
                       key={item.value}
-                      type="button"
-                      onClick={() => setPalette(item.value)}
+                      onSelect={(e) => {
+                        e.preventDefault()
+                        setPalette(item.value)
+                      }}
                       className={cn(
-                        "inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] transition-colors",
-                        active ? "border-primary/50 bg-primary/10 font-medium text-foreground" : "border-border/50 text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                        "flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs",
+                        active && "bg-primary/10 font-medium text-foreground",
                       )}
                     >
-                      <span className="size-2 shrink-0 rounded-full border border-border" style={{ backgroundColor: item.swatch }} />
-                      <span className="truncate">{item.label.replace("（默认）", "")}</span>
-                    </button>
+                      <span
+                        className="size-2.5 shrink-0 rounded-full border border-border"
+                        style={{ backgroundColor: item.swatch }}
+                      />
+                      <span className="flex-1 truncate">{item.label.replace("（默认）", "")}</span>
+                      {active ? <Check className="size-3.5 shrink-0 text-primary" /> : null}
+                    </DropdownMenuItem>
                   )
                 })}
-              </div>
-            </div>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
 
-            <DropdownMenuSeparator />
-            <div className="py-1.5">
-              <p className="mb-1.5 px-0.5 text-[10px] font-medium text-muted-foreground">字体风格</p>
-              <div className="grid grid-cols-2 gap-1">
-                {FONT_PRESETS.map((item) => {
-                  const active = font === item.value
-                  return (
-                    <button
-                      key={item.value}
-                      type="button"
-                      onClick={() => setFont(item.value)}
-                      className={cn(
-                        "inline-flex items-center justify-between gap-1 rounded-lg border px-2 py-1 text-[11px] transition-colors",
-                        active ? "border-primary/50 bg-primary/10 font-medium text-foreground" : "border-border/50 text-muted-foreground hover:bg-muted/60 hover:text-foreground",
-                      )}
-                    >
-                      <span className="flex min-w-0 items-center gap-1.5" style={{ fontFamily: item.family }}>
-                        <span className="inline-flex h-4 min-w-5 items-center justify-center rounded bg-muted/70 px-1 text-[10px] font-semibold text-foreground/85">
-                          {item.sample}
-                        </span>
-                        <span className="truncate">{item.label}</span>
-                      </span>
-                      {active ? <Check className="size-3 shrink-0 text-primary" /> : null}
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-
-            <DropdownMenuSeparator />
-            <div className="pt-1.5">
-              <p className="mb-1.5 px-0.5 text-[10px] font-medium text-muted-foreground">视觉语言</p>
-              <div className="grid grid-cols-2 gap-1">
+            {/* 4. 视觉语言 */}
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger className="gap-2 rounded-lg px-2 py-1.5 text-xs">
+                <Layers className="size-3.5 text-muted-foreground" />
+                <span>视觉语言</span>
+                <span className="ml-auto max-w-[84px] truncate text-[11px] text-muted-foreground">
+                  {DESIGN_PRESETS.find((item) => item.value === design)?.label ?? design}
+                </span>
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent sideOffset={6} alignOffset={-4} className="w-56 p-1.5">
                 {DESIGN_PRESETS.map((item) => {
                   const active = design === item.value
                   return (
-                    <button
+                    <DropdownMenuItem
                       key={item.value}
-                      type="button"
-                      title={item.description}
-                      onClick={() => setDesign(item.value)}
+                      onSelect={(e) => {
+                        e.preventDefault()
+                        setDesign(item.value)
+                      }}
                       className={cn(
-                        "inline-flex items-center justify-between gap-1 rounded-lg border px-2 py-1 text-[11px] transition-colors",
-                        active ? "border-primary/50 bg-primary/10 font-medium text-foreground" : "border-border/50 text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                        "flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs",
+                        active && "bg-primary/10 font-medium text-foreground",
                       )}
                     >
-                      <span className="truncate">{item.label}</span>
-                      {active ? <Check className="size-3 shrink-0 text-primary" /> : null}
-                    </button>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate">{item.label}</div>
+                        <div className="truncate text-[10px] text-muted-foreground">{item.description}</div>
+                      </div>
+                      {active ? <Check className="size-3.5 shrink-0 text-primary" /> : null}
+                    </DropdownMenuItem>
                   )
                 })}
-              </div>
-            </div>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+
+            <DropdownMenuSeparator className="my-1" />
+
+            {/* 5. 字体风格 */}
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger className="gap-2 rounded-lg px-2 py-1.5 text-xs">
+                <Type className="size-3.5 text-muted-foreground" />
+                <span>字体风格</span>
+                <span className="ml-auto max-w-[84px] truncate text-[11px] text-muted-foreground">
+                  {FONT_PRESETS.find((item) => item.value === font)?.label ?? font}
+                </span>
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent sideOffset={6} alignOffset={-4} className="w-48 p-1.5">
+                {FONT_PRESETS.map((item) => {
+                  const active = font === item.value
+                  return (
+                    <DropdownMenuItem
+                      key={item.value}
+                      onSelect={(e) => {
+                        e.preventDefault()
+                        setFont(item.value)
+                      }}
+                      className={cn(
+                        "flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs",
+                        active && "bg-primary/10 font-medium text-foreground",
+                      )}
+                    >
+                      <span
+                        className="inline-flex h-5 min-w-6 items-center justify-center rounded bg-muted/70 px-1 text-[10px] font-semibold text-foreground/85"
+                        style={{ fontFamily: item.family }}
+                      >
+                        {item.sample}
+                      </span>
+                      <span className="flex-1 truncate" style={{ fontFamily: item.family }}>
+                        {item.label}
+                      </span>
+                      {active ? <Check className="size-3.5 shrink-0 text-primary" /> : null}
+                    </DropdownMenuItem>
+                  )
+                })}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+
+            {/* 6. 字体大小 */}
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger className="gap-2 rounded-lg px-2 py-1.5 text-xs">
+                <ALargeSmall className="size-3.5 text-muted-foreground" />
+                <span>字体大小</span>
+                <span className="ml-auto text-[11px] text-muted-foreground">
+                  {FONT_SIZE_PRESETS.find((item) => item.value === fontSize)?.label.split("（")[0] ?? "标准"}
+                </span>
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent sideOffset={6} alignOffset={-4} className="w-52 p-1.5">
+                {FONT_SIZE_PRESETS.map((item) => {
+                  const active = fontSize === item.value
+                  return (
+                    <DropdownMenuItem
+                      key={item.value}
+                      onSelect={(e) => {
+                        e.preventDefault()
+                        setFontSize(item.value)
+                      }}
+                      className={cn(
+                        "flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs",
+                        active && "bg-primary/10 font-medium text-foreground",
+                      )}
+                    >
+                      <span
+                        className="inline-flex h-5 w-6 shrink-0 items-center justify-center rounded bg-muted/70 font-semibold text-foreground/85"
+                        style={{ fontSize: `${Math.max(11, item.px - 3)}px` }}
+                      >
+                        A
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="truncate">{item.label.split("（")[0]}</span>
+                          <span className="font-mono text-[10px] text-muted-foreground">{item.px}px</span>
+                        </div>
+                        <div className="truncate text-[10px] text-muted-foreground">{item.description}</div>
+                      </div>
+                      {active ? <Check className="size-3.5 shrink-0 text-primary" /> : null}
+                    </DropdownMenuItem>
+                  )
+                })}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+
+            {/* 7. 信息密度 */}
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger className="gap-2 rounded-lg px-2 py-1.5 text-xs">
+                <SlidersHorizontal className="size-3.5 text-muted-foreground" />
+                <span>信息密度</span>
+                <span className="ml-auto text-[11px] text-muted-foreground">
+                  {DENSITY_PRESETS.find((item) => item.value === density)?.label.split("（")[0] ?? "舒适"}
+                </span>
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent sideOffset={6} alignOffset={-4} className="w-44 p-1.5">
+                {DENSITY_PRESETS.map((item) => {
+                  const active = density === item.value
+                  return (
+                    <DropdownMenuItem
+                      key={item.value}
+                      onSelect={(e) => {
+                        e.preventDefault()
+                        setDensity(item.value)
+                      }}
+                      className={cn(
+                        "flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs",
+                        active && "bg-primary/10 font-medium text-foreground",
+                      )}
+                    >
+                      <span className="flex-1 truncate">{item.label}</span>
+                      {active ? <Check className="size-3.5 shrink-0 text-primary" /> : null}
+                    </DropdownMenuItem>
+                  )
+                })}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
           </DropdownMenuContent>
         </DropdownMenu>
         {frameless ? (

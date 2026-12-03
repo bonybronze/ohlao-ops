@@ -651,6 +651,7 @@
 
   [data-ui-design='liquid-glass'] [data-slot="dialog-content"],
   [data-ui-design='liquid-glass'] [data-slot="dropdown-menu-content"],
+  [data-ui-design='liquid-glass'] [data-slot="dropdown-menu-sub-content"],
   [data-ui-design='liquid-glass'] [data-slot="popover-content"] {
     background: color-mix(in srgb, var(--popover) 90%, transparent);
     backdrop-filter: blur(12px) saturate(140%);
@@ -663,6 +664,7 @@
 
   [data-ui-design='liquid-glass'][data-ui-mode='dark'] [data-slot="dialog-content"],
   [data-ui-design='liquid-glass'][data-ui-mode='dark'] [data-slot="dropdown-menu-content"],
+  [data-ui-design='liquid-glass'][data-ui-mode='dark'] [data-slot="dropdown-menu-sub-content"],
   [data-ui-design='liquid-glass'][data-ui-mode='dark'] [data-slot="popover-content"] {
     background: color-mix(in srgb, var(--popover) 92%, transparent);
     box-shadow:
@@ -766,14 +768,34 @@
   }
 }
 
+/* ---------- 全站字体大小（独立于信息密度，实时缩放 rem 基准） ---------- */
+html[data-ui-font-size="sm"] {
+  font-size: 14px;
+}
+
+html[data-ui-font-size="md"] {
+  font-size: 16px;
+}
+
+html[data-ui-font-size="lg"] {
+  font-size: 17px;
+}
+
+html[data-ui-font-size="xl"] {
+  font-size: 18px;
+}
+
 /* ---------- 信息密度：紧凑模式全站显性压缩（置于 unlayered 顶层以穿透 @layer utilities） ---------- */
 html[data-ui-density="compact"] {
-  font-size: 14px;
   --ops-shell-gap: 0.5rem;
   --ops-table-py: 0.28rem;
   --ui-control: 30px;
   --ui-row: 36px;
   --ui-inset: 12px;
+}
+
+html[data-ui-density="compact"]:not([data-ui-font-size="lg"]):not([data-ui-font-size="xl"]) {
+  font-size: 14px;
 }
 
 [data-ui-density="compact"] [data-slot="card"] {
