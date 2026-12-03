@@ -18,8 +18,8 @@ OHLao Ops 支持 **跨平台桌面/移动端** 与 **三种服务端 Docker 部�
 
 前往 [GitHub Releases](https://github.com/margetrp-hub/ohlao-ops/releases/latest) 下载：
 
-- **Windows**：直接运行 `ohlao-ops-desktop-v1.3.0-windows-amd64.exe`（数据默认存于 `%APPDATA%\OHLaoOps`）；若将 `ohlao-ops-desktop-portable.cmd` 置于同目录双击运行（或解压 `.zip` 后运行 `.cmd`），数据存于同级 `data/` 目录。
-- **macOS (Apple Silicon / Intel)**：下载 `ohlao-ops-desktop-v1.3.0-macos-arm64.zip`（M 系列）或 `macos-amd64.zip`（Intel），解压后：
+- **Windows**：直接运行 `ohlao-ops-desktop-v1.3.1-windows-amd64.exe`（数据默认存于 `%APPDATA%\OHLaoOps`）；若将 `ohlao-ops-desktop-portable.cmd` 置于同目录双击运行（或解压 `.zip` 后运行 `.cmd`），数据存于同级 `data/` 目录。
+- **macOS (Apple Silicon / Intel)**：下载 `ohlao-ops-desktop-v1.3.1-macos-arm64.zip`（M 系列）或 `macos-amd64.zip`（Intel），解压后：
   - 常规模式：双击 `OHLao Ops.app` 启动（数据存于 `~/Library/Application Support/OHLaoOps`）；
   - 便携/首次免拦截：双击同级 `ohlao-ops-desktop-portable.command`（自动移除下载隔离属性并将数据存于 `.app` 同级 `data/`）。
 - **Linux**：解压 `tar.gz` 运行 `./ohlao-ops-desktop`（支持 `-portable`）。
@@ -27,7 +27,7 @@ OHLao Ops 支持 **跨平台桌面/移动端** 与 **三种服务端 Docker 部�
 
 源码自构建全部桌面端产物：
 ```sh
-python scripts/build-desktop.py --all --version v1.3.0
+python scripts/build-desktop.py --all --version v1.3.1
 ```
 
 ---
@@ -42,7 +42,7 @@ cp .env.example .env
 
 编辑 `.env` 填入必填密钥（`APP_SECRET`、`ADMIN_PASSWORD`、`OPS_DATABASE_PASSWORD`），或拉取预构建镜像：
 ```sh
-docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.3.0
+docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.3.1
 docker compose up -d
 ```
 

@@ -545,12 +545,12 @@
   }
 
   .ops-navigation-link {
-    height: 38px;
+    min-height: 2.375rem;
     padding-inline: 12px;
     border: 1px solid transparent;
     border-radius: 12px;
     color: var(--muted-foreground);
-    font-size: 13px;
+    font-size: 0.8125rem;
     transition: color var(--ui-fast) var(--ui-ease), background-color var(--ui-fast) var(--ui-ease), box-shadow var(--ui-fast) var(--ui-ease), border-color var(--ui-fast) var(--ui-ease);
   }
 
@@ -794,10 +794,6 @@ html[data-ui-density="compact"] {
   --ui-inset: 12px;
 }
 
-html[data-ui-density="compact"]:not([data-ui-font-size="lg"]):not([data-ui-font-size="xl"]) {
-  font-size: 14px;
-}
-
 [data-ui-density="compact"] [data-slot="card"] {
   gap: 0.625rem;
   padding-top: 0.75rem;
@@ -812,9 +808,10 @@ html[data-ui-density="compact"]:not([data-ui-font-size="lg"]):not([data-ui-font-
 }
 
 [data-ui-density="compact"] .ops-navigation-link {
-  height: 32px;
+  min-height: 2rem;
+  height: auto;
   padding-inline: 10px;
-  font-size: 12.5px;
+  font-size: 0.78125rem;
 }
 
 [data-ui-density="compact"] [data-slot="table-head"] {

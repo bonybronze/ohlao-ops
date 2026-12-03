@@ -463,19 +463,21 @@ export function MonitorHeader() {
 
             {/* 1. 精选主题组合 */}
             <DropdownMenuSub>
-              <DropdownMenuSubTrigger className="gap-2 rounded-lg px-2 py-1.5 text-xs">
-                <Sparkles className="size-3.5 text-muted-foreground" />
-                <span>主题组合</span>
-                <span className="ml-auto max-w-[84px] truncate text-[11px] text-muted-foreground">
-                  {THEME_BUNDLES.find(
+              <DropdownMenuSubTrigger
+                className="gap-2 rounded-lg px-2 py-1.5 text-xs"
+                value={
+                  THEME_BUNDLES.find(
                     (bundle) =>
                       design === bundle.design &&
                       palette === bundle.palette &&
                       (!mounted || (resolvedTheme === "dark" ? "dark" : "light") === bundle.mode),
                   )
                     ?.label.split("·")[0]
-                    .trim() || "自定义"}
-                </span>
+                    .trim() || "自定义"
+                }
+              >
+                <Sparkles className="size-3.5 text-muted-foreground" />
+                <span>主题组合</span>
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent sideOffset={6} alignOffset={-4} className="w-56 p-1.5">
                 {THEME_BUNDLES.map((bundle) => {
@@ -518,16 +520,16 @@ export function MonitorHeader() {
 
             {/* 2. 明暗模式 */}
             <DropdownMenuSub>
-              <DropdownMenuSubTrigger className="gap-2 rounded-lg px-2 py-1.5 text-xs">
+              <DropdownMenuSubTrigger
+                className="gap-2 rounded-lg px-2 py-1.5 text-xs"
+                value={mounted && resolvedTheme === "dark" ? "深色" : "浅色"}
+              >
                 {mounted && resolvedTheme === "dark" ? (
                   <Moon className="size-3.5 text-muted-foreground" />
                 ) : (
                   <Sun className="size-3.5 text-muted-foreground" />
                 )}
                 <span>明暗模式</span>
-                <span className="ml-auto text-[11px] text-muted-foreground">
-                  {mounted && resolvedTheme === "dark" ? "深色" : "浅色"}
-                </span>
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent sideOffset={6} alignOffset={-4} className="w-40 p-1.5">
                 <DropdownMenuItem
@@ -563,7 +565,10 @@ export function MonitorHeader() {
 
             {/* 3. 主题配色 */}
             <DropdownMenuSub>
-              <DropdownMenuSubTrigger className="gap-2 rounded-lg px-2 py-1.5 text-xs">
+              <DropdownMenuSubTrigger
+                className="gap-2 rounded-lg px-2 py-1.5 text-xs"
+                value={PALETTE_PRESETS.find((item) => item.value === palette)?.label.replace("（默认）", "") ?? palette}
+              >
                 <span
                   className="size-3 shrink-0 rounded-full border border-border"
                   style={{
@@ -571,9 +576,6 @@ export function MonitorHeader() {
                   }}
                 />
                 <span>主题配色</span>
-                <span className="ml-auto max-w-[84px] truncate text-[11px] text-muted-foreground">
-                  {PALETTE_PRESETS.find((item) => item.value === palette)?.label.replace("（默认）", "") ?? palette}
-                </span>
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent sideOffset={6} alignOffset={-4} className="w-48 p-1.5">
                 {PALETTE_PRESETS.map((item) => {
@@ -604,12 +606,12 @@ export function MonitorHeader() {
 
             {/* 4. 视觉语言 */}
             <DropdownMenuSub>
-              <DropdownMenuSubTrigger className="gap-2 rounded-lg px-2 py-1.5 text-xs">
+              <DropdownMenuSubTrigger
+                className="gap-2 rounded-lg px-2 py-1.5 text-xs"
+                value={DESIGN_PRESETS.find((item) => item.value === design)?.label ?? design}
+              >
                 <Layers className="size-3.5 text-muted-foreground" />
                 <span>视觉语言</span>
-                <span className="ml-auto max-w-[84px] truncate text-[11px] text-muted-foreground">
-                  {DESIGN_PRESETS.find((item) => item.value === design)?.label ?? design}
-                </span>
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent sideOffset={6} alignOffset={-4} className="w-56 p-1.5">
                 {DESIGN_PRESETS.map((item) => {
@@ -641,12 +643,12 @@ export function MonitorHeader() {
 
             {/* 5. 字体风格 */}
             <DropdownMenuSub>
-              <DropdownMenuSubTrigger className="gap-2 rounded-lg px-2 py-1.5 text-xs">
+              <DropdownMenuSubTrigger
+                className="gap-2 rounded-lg px-2 py-1.5 text-xs"
+                value={FONT_PRESETS.find((item) => item.value === font)?.label ?? font}
+              >
                 <Type className="size-3.5 text-muted-foreground" />
                 <span>字体风格</span>
-                <span className="ml-auto max-w-[84px] truncate text-[11px] text-muted-foreground">
-                  {FONT_PRESETS.find((item) => item.value === font)?.label ?? font}
-                </span>
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent sideOffset={6} alignOffset={-4} className="w-48 p-1.5">
                 {FONT_PRESETS.map((item) => {
@@ -681,12 +683,12 @@ export function MonitorHeader() {
 
             {/* 6. 字体大小 */}
             <DropdownMenuSub>
-              <DropdownMenuSubTrigger className="gap-2 rounded-lg px-2 py-1.5 text-xs">
+              <DropdownMenuSubTrigger
+                className="gap-2 rounded-lg px-2 py-1.5 text-xs"
+                value={FONT_SIZE_PRESETS.find((item) => item.value === fontSize)?.label.split("（")[0] ?? "标准"}
+              >
                 <ALargeSmall className="size-3.5 text-muted-foreground" />
                 <span>字体大小</span>
-                <span className="ml-auto text-[11px] text-muted-foreground">
-                  {FONT_SIZE_PRESETS.find((item) => item.value === fontSize)?.label.split("（")[0] ?? "标准"}
-                </span>
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent sideOffset={6} alignOffset={-4} className="w-52 p-1.5">
                 {FONT_SIZE_PRESETS.map((item) => {
@@ -725,12 +727,12 @@ export function MonitorHeader() {
 
             {/* 7. 信息密度 */}
             <DropdownMenuSub>
-              <DropdownMenuSubTrigger className="gap-2 rounded-lg px-2 py-1.5 text-xs">
+              <DropdownMenuSubTrigger
+                className="gap-2 rounded-lg px-2 py-1.5 text-xs"
+                value={DENSITY_PRESETS.find((item) => item.value === density)?.label.split("（")[0] ?? "舒适"}
+              >
                 <SlidersHorizontal className="size-3.5 text-muted-foreground" />
                 <span>信息密度</span>
-                <span className="ml-auto text-[11px] text-muted-foreground">
-                  {DENSITY_PRESETS.find((item) => item.value === density)?.label.split("（")[0] ?? "舒适"}
-                </span>
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent sideOffset={6} alignOffset={-4} className="w-44 p-1.5">
                 {DENSITY_PRESETS.map((item) => {

@@ -206,6 +206,7 @@ function readStoredFontSize(): FontSizePreset {
   if (typeof window === 'undefined') return DEFAULT_FONT_SIZE_PRESET
   const raw = window.localStorage.getItem(FONT_SIZE_STORAGE_KEY)
   if (raw === 'sm' || raw === 'md' || raw === 'lg' || raw === 'xl') return raw
+  if (readStoredDensity() === 'compact') return 'sm'
   return DEFAULT_FONT_SIZE_PRESET
 }
 

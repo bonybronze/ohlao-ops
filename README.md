@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Author: ohlao](https://img.shields.io/badge/Author-ohlao-111827.svg)
-[![Release: v1.3.0](https://img.shields.io/badge/Release-v1.3.0-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.3.0)
+[![Release: v1.3.1](https://img.shields.io/badge/Release-v1.3.1-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.3.1)
 ![QQ交流群: 260789529](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-260789529-12B7F5.svg)
 
 API 中转运维、安全防护、动态调度与双轨核账工作台（MIT License）。支持 **纯上游独立运行** 与 **Sub2API / NewAPI 深度联动**，提供 Docker 多架构镜像、**零 CGO 桌面端**（Windows `.exe`/`.cmd`、macOS `.app`/`.command`、Linux）以及 **iOS / iPadOS 主屏幕全屏 Web App**。
@@ -54,8 +54,8 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 
 ### 方式一：客户端 / 桌面端（免 Docker，开箱即用）
 
-前往 [GitHub Releases v1.3.0](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.3.0) 下载：
-- **Windows**：直接双击 `ohlao-ops-desktop-v1.3.0-windows-amd64.exe`；需数据随程序目录走则把 `ohlao-ops-desktop-portable.cmd` 放同目录运行（或解压 `.zip`）。
+前往 [GitHub Releases v1.3.1](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.3.1) 下载：
+- **Windows**：直接双击 `ohlao-ops-desktop-v1.3.1-windows-amd64.exe`；需数据随程序目录走则把 `ohlao-ops-desktop-portable.cmd` 放同目录运行（或解压 `.zip`）。
 - **macOS (Apple Silicon / Intel)**：下载对应 `macos-arm64.zip` 或 `macos-amd64.zip`，解压后双击 `OHLao Ops.app`；首次解除系统隔离或启用便携模式可双击同级 `ohlao-ops-desktop-portable.command`。
 - **Linux**：下载 `linux-amd64.tar.gz` 解压运行 `./ohlao-ops-desktop`（支持 `-portable`）。
 - **iOS / iPadOS**：Safari 打开已部署的 Web 管理端，点击「分享 → 添加到主屏幕」，即可以独立全屏 App 图标运行。
@@ -69,7 +69,7 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 | **Sub2API 同机共享** | `docker compose -f deploy/docker-compose.sub2api-shared.yml up -d` | 内网零公网暴露直连同机 Sub2API（推荐） |
 
 > 首次部署先执行 `cp .env.example .env` 修改 `APP_SECRET`、`ADMIN_PASSWORD` 与 `OPS_DATABASE_PASSWORD`。
-> 预构建多架构镜像：`docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.3.0`；如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
+> 预构建多架构镜像：`docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.3.1`；如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
 
 ---
 
@@ -80,7 +80,7 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 python scripts/release.py verify
 
 # 构建桌面全端产物（Windows .exe/.cmd/.zip、macOS arm64/amd64 .app.zip、Linux tar.gz）
-python scripts/build-desktop.py --all --version v1.3.0
+python scripts/build-desktop.py --all --version v1.3.1
 ```
 
 ---
@@ -90,7 +90,9 @@ python scripts/build-desktop.py --all --version v1.3.0
 - 详细文档：[快速开始](docs/quickstart.md) · [Sub2API 联动教程](docs/sub2api-integration.md) · [反向代理与子路径](docs/reverse-proxy.md) · [系统架构](docs/architecture.md) · [部署说明](deploy/README.md) · [模块约定](DESIGN.md) · [安全报告](SECURITY.md)
 
 <details>
-<summary>历史版本更新记录（v1.1.0 ~ v1.3.0）</summary>
+<summary>历史版本更新记录（v1.1.0 ~ v1.3.1）</summary>
+
+- **v1.3.1**：新增 4 档全站字体大小预设（较小 `14px` / 标准 `16px` / 偏大 `17px` / 大号 `18px`）并将外观设置重构为 7 项悬停展开二级子菜单；彻底解除紧凑模式（`compact`）对 `16px` 标准字号的 CSS 优先级强制压制（保留老紧凑用户初次温和兼容），为二级子菜单补齐 Radix `Portal` 脱离裁剪与碰撞边界保护、消除双 `ml-auto` 挤偏排版，在 `index.html` 首屏防闪烁脚本同步恢复字体与字号避免刷新跳字，并将左侧导航菜单字号与高度转为 `rem` 随全局字号同步缩放。
 
 - **v1.3.0**：全站宽屏留白治理与高密度布局重构：为工作区容器设置 `1600px` 合理宽屏内容上限避免超宽屏摊大饼；重构实时监控页（`/runtime`），将顶部 4 卡与 `平均 QPS`/`平均 TPS`/`窗口 Token`/`账号切换` 合并为一体化 8 格紧凑 KPI 栏，在调用构成与请求/缓存分布图例内嵌彩色占比微进度条，将延迟分位对比改造成高密度横向 P50/P90 分位条（附尾差与 P90/P50 抖动比），将运行资源收紧为单行 4 格紧凑排布，并将「分组运行态」默认升级为 4 列高密度卡片矩阵（附「卡片/表格」切换与表格流量热度条、右对齐定宽数值列）；同步收紧全站其余业务页（模型真实倍率、自动调价、账号池、渠道收益、充值台账、订阅台账、安全中心、调度与代理池）的 KPI 卡片空白与表格列间空白走廊。
 
