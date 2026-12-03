@@ -255,5 +255,41 @@ function ThemeTokens({
     root.dataset.uiFont = font
     root.dataset.uiDensity = density
   }, [resolvedTheme, design, palette, density, font])
+
+  React.useEffect(() => {
+    const root = document.documentElement
+    root.dataset.uiScrollbarAutohide = 'true'
+    const timers = new Map<HTMLElement, number>()
+
+    const onScroll = (event: Event) => {
+      const target =
+        event.target === document || event.target === window
+          ? document.documentElement
+          : event.target instanceof HTMLElement
+            ? event.target
+            : null
+      if (!target) return
+      target.dataset.uiScrolling = 'true'
+      const prev = timers.get(target)
+      if (prev !== undefined) window.clearTimeout(prev)
+      const timer = window.setTimeout(() => {
+        delete target.dataset.uiScrolling
+        timers.delete(target)
+      }, 850)
+      timers.set(target, timer)
+    }
+
+    window.addEventListener('scroll', onScroll, { capture: true, passive: true })
+    return () => {
+      window.removeEventListener('scroll', onScroll, { capture: true })
+      for (const [node, timer] of timers.entries()) {
+        window.clearTimeout(timer)
+        delete node.dataset.uiScrolling
+      }
+      timers.clear()
+      delete root.dataset.uiScrollbarAutohide
+    }
+  }, [])
+
   return null
 }

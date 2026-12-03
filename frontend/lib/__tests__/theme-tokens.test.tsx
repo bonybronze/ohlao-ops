@@ -1,5 +1,5 @@
 import { act, render, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DESIGN_PRESETS, ThemeProvider, useDesignPreferences } from '@/components/theme-provider'
 
 function Probe() {
@@ -63,5 +63,34 @@ describe('ThemeProvider design system integration', () => {
     expect(window.localStorage.getItem('ohlao_ops_ui_density_v1')).toBe('compact')
     expect(window.localStorage.getItem('ohlao_ops_ui_font_v1')).toBe('mono')
     expect(DESIGN_PRESETS.every((item) => item.label.length <= 4)).toBe(true)
+  })
+
+  it('enables global scrollbar autohide and reveals scrolling containers temporarily on scroll', async () => {
+    vi.useFakeTimers()
+    try {
+      const { unmount } = render(
+        <ThemeProvider attribute="class" defaultTheme="light">
+          <div data-testid="scroller" />
+        </ThemeProvider>,
+      )
+
+      expect(document.documentElement.dataset.uiScrollbarAutohide).toBe('true')
+      const scroller = screen.getByTestId('scroller')
+
+      act(() => {
+        scroller.dispatchEvent(new Event('scroll'))
+      })
+      expect(scroller.dataset.uiScrolling).toBe('true')
+
+      act(() => {
+        vi.advanceTimersByTime(900)
+      })
+      expect(scroller.dataset.uiScrolling).toBeUndefined()
+
+      unmount()
+      expect(document.documentElement.dataset.uiScrollbarAutohide).toBeUndefined()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

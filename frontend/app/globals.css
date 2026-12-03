@@ -747,18 +747,6 @@
     width: 5px;
     height: 5px;
   }
-
-  [data-sidebar="content"]::-webkit-scrollbar-thumb {
-    background: transparent;
-  }
-
-  [data-sidebar="content"]:hover::-webkit-scrollbar-thumb {
-    background: var(--ops-scrollbar-thumb);
-  }
-
-  [data-sidebar="content"]:hover::-webkit-scrollbar-thumb:hover {
-    background: var(--ops-scrollbar-thumb-hover);
-  }
 }
 
 @keyframes ops-page-in {
@@ -833,6 +821,50 @@ html[data-ui-density="compact"] {
 [data-ui-density="compact"] [data-slot="table-cell"] {
   padding-top: var(--ops-table-py);
   padding-bottom: var(--ops-table-py);
+}
+
+/* ---------- 全局上下左右滚动条静止自动隐藏（滚动时 / 悬停滑块时显现） ---------- */
+html[data-ui-scrollbar-autohide="true"]::-webkit-scrollbar-thumb,
+html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb {
+  background: transparent;
+}
+
+html[data-ui-scrollbar-autohide="true"][data-ui-scrolling="true"]::-webkit-scrollbar-thumb,
+html[data-ui-scrollbar-autohide="true"] [data-ui-scrolling="true"]::-webkit-scrollbar-thumb {
+  background: var(--ui-scrollbar-thumb);
+  background-clip: padding-box;
+}
+
+html[data-ui-scrollbar-autohide="true"]::-webkit-scrollbar-thumb:hover,
+html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:hover {
+  background: var(--ui-scrollbar-thumb-hover);
+  background-clip: padding-box;
+}
+
+html[data-ui-scrollbar-autohide="true"]::-webkit-scrollbar-thumb:active,
+html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
+  background: var(--ui-scrollbar-thumb-active);
+  background-clip: padding-box;
+}
+
+@supports (-moz-appearance: none) {
+  html[data-ui-scrollbar-autohide="true"],
+  html[data-ui-scrollbar-autohide="true"] * {
+    scrollbar-color: transparent transparent;
+  }
+
+  html[data-ui-scrollbar-autohide="true"][data-ui-scrolling="true"],
+  html[data-ui-scrollbar-autohide="true"] [data-ui-scrolling="true"] {
+    scrollbar-color: var(--ui-scrollbar-thumb) var(--ui-scrollbar-track);
+  }
+}
+
+@media (prefers-contrast: more) {
+  html[data-ui-scrollbar-autohide="true"]::-webkit-scrollbar-thumb,
+  html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb {
+    background: var(--ui-scrollbar-thumb);
+    background-clip: padding-box;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
