@@ -10,7 +10,6 @@ import (
 	"log/slog"
 	"math"
 	"net/url"
-	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -980,7 +979,7 @@ func tryAdvisoryLock(ctx context.Context, conn *sql.Conn) (bool, error) {
 }
 
 func adaptiveWritesEnabled() bool {
-	return !strings.EqualFold(strings.TrimSpace(os.Getenv("SUB2API_SCHEDULER_WRITE_DISABLED")), "true")
+	return !sub2api.IsSchedulerWriteDisabled()
 }
 
 type accountSnapshot struct {

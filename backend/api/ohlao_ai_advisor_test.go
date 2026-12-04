@@ -40,6 +40,18 @@ func (f *fakeAIAdvisorWriter) ClearAccountAutoPause(ctx context.Context, account
 func (f *fakeAIAdvisorWriter) SetGroupRate(ctx context.Context, groupName string, rateMultiplier float64) (*sub2api.GroupRateResult, error) {
 	return &sub2api.GroupRateResult{GroupName: groupName, RateMultiplier: rateMultiplier}, nil
 }
+func (f *fakeAIAdvisorWriter) RemoveAccountFromGroup(ctx context.Context, accountID, groupID int64, reason string, outboxPayload map[string]any) (bool, int, error) {
+	return true, 0, nil
+}
+func (f *fakeAIAdvisorWriter) RestoreAccountToGroup(ctx context.Context, accountID, groupID int64, priority int, reason string, outboxPayload map[string]any) (bool, error) {
+	return true, nil
+}
+func (f *fakeAIAdvisorWriter) ClearLegacyRateGuardPause(ctx context.Context, accountID int64, reasonPrefixes []string, invertedGroupIDs []int64, outboxPayload map[string]any) (bool, error) {
+	return true, nil
+}
+func (f *fakeAIAdvisorWriter) UpsertSchedulerSettings(ctx context.Context, settings map[string]string, outboxPayload map[string]any) error {
+	return nil
+}
 
 func TestAIAdvisorConfigDoesNotExposeAPIKey(t *testing.T) {
 	gin.SetMode(gin.TestMode)

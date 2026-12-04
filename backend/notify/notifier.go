@@ -8,11 +8,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net"
 	"net/http"
 	"sync"
 	"time"
 
+	"github.com/bejix/upstream-ops/backend/outbound"
 	"github.com/bejix/upstream-ops/backend/storage"
 	"github.com/go-resty/resty/v2"
 )
@@ -101,20 +101,12 @@ func IsPermanentError(err error) bool {
 	return errors.As(err, &perm)
 }
 
-// newNotifyHTTPClient creates a resty client with bounded dial, TLS, header,
-// and total request timeouts so hung notification endpoints cannot leak workers.
+// newNotifyHTTPClient creates a resty client with SSRF-safe dialing, bounded dial,
+// TLS, header, and total request timeouts so hung or internal endpoints cannot leak data or workers.
 func newNotifyHTTPClient() *resty.Client {
-	transport := &http.Transport{
-		Proxy: http.ProxyFromEnvironment,
-		DialContext: (&net.Dialer{
-			Timeout:   10 * time.Second,
-			KeepAlive: 30 * time.Second,
-		}).DialContext,
-		TLSHandshakeTimeout:   10 * time.Second,
-		ResponseHeaderTimeout: 15 * time.Second,
-		IdleConnTimeout:       30 * time.Second,
-	}
+	transport := outbound.NewSafeTransport(10*time.Second, 10*time.Second, 15*time.Second)
 	return resty.New().
 		SetTransport(transport).
+		SetRedirectPolicy(resty.RedirectPolicyFunc(outbound.SafeRedirectCheck)).
 		SetTimeout(20 * time.Second)
 }

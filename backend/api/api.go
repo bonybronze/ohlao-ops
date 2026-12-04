@@ -6,6 +6,7 @@ package api
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"io/fs"
@@ -14,6 +15,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -247,6 +249,7 @@ const maxSPAIndexCacheEntries = 16
 type compiledSPAIndex struct {
 	html []byte
 	etag string
+	csp  string
 }
 
 type spaIndexCache struct {
@@ -303,6 +306,9 @@ func (sc *spaIndexCache) serve(c *gin.Context, prefix string) bool {
 
 	c.Header("Cache-Control", "no-cache")
 	c.Header("ETag", entry.etag)
+	if entry.csp != "" {
+		c.Header("Content-Security-Policy", entry.csp)
+	}
 
 	if (c.Request.Method == http.MethodGet || c.Request.Method == http.MethodHead) &&
 		matchIfNoneMatch(c.GetHeader("If-None-Match"), entry.etag) {
@@ -346,7 +352,36 @@ func compileSPAIndexHTML(rawTemplate, prefix string) compiledSPAIndex {
 	return compiledSPAIndex{
 		html: htmlBytes,
 		etag: etag,
+		csp:  buildSPACSP(html),
 	}
+}
+
+var inlineScriptTagRe = regexp.MustCompile(`(?is)<script([^>]*)>(.*?)</script>`)
+var scriptSrcAttrRe = regexp.MustCompile(`(?i)\bsrc\s*=`)
+
+func buildSPACSP(html string) string {
+	scriptSources := []string{"'self'"}
+	seen := map[string]bool{}
+	for _, m := range inlineScriptTagRe.FindAllStringSubmatch(html, -1) {
+		if len(m) < 3 {
+			continue
+		}
+		attrs, body := m[1], m[2]
+		if scriptSrcAttrRe.MatchString(attrs) || body == "" {
+			continue
+		}
+		sum := sha256.Sum256([]byte(body))
+		token := "'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "'"
+		if !seen[token] {
+			seen[token] = true
+			scriptSources = append(scriptSources, token)
+		}
+	}
+	return fmtCSPPolicy(strings.Join(scriptSources, " "))
+}
+
+func fmtCSPPolicy(scriptSrc string) string {
+	return "default-src 'self'; script-src " + scriptSrc + "; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'self'; object-src 'none'; base-uri 'self'"
 }
 
 func matchIfNoneMatch(headerVal, etag string) bool {
@@ -495,11 +530,13 @@ func (d *Deps) loginLimiter() *auth.LoginRateLimiter {
 }
 
 func securityHeadersMiddleware() gin.HandlerFunc {
+	defaultCSP := fmtCSPPolicy("'self'")
 	return func(c *gin.Context) {
 		h := c.Writer.Header()
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("X-Frame-Options", "SAMEORIGIN")
 		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		h.Set("Content-Security-Policy", defaultCSP)
 		c.Next()
 	}
 }

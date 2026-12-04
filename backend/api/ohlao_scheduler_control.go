@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"math"
 	"net/http"
-	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -48,7 +47,13 @@ func ohlaoSchedulerAccounts(c *gin.Context, d *Deps) {
 		fail(c, http.StatusInternalServerError, err)
 		return
 	}
-	exemptAccounts, err := loadOHLaoRateGuardExemptAccountIDs(ctx, db)
+	var opsDB = func() *gorm.DB {
+		if d != nil {
+			return d.DB
+		}
+		return nil
+	}()
+	exemptAccounts, err := loadOHLaoRateGuardExemptAccountIDs(ctx, opsDB)
 	if err != nil {
 		fail(c, http.StatusInternalServerError, err)
 		return
@@ -56,12 +61,6 @@ func ohlaoSchedulerAccounts(c *gin.Context, d *Deps) {
 	for i := range items {
 		items[i].RateGuardExempt = exemptAccounts[items[i].ID]
 	}
-	var opsDB = func() *gorm.DB {
-		if d != nil {
-			return d.DB
-		}
-		return nil
-	}()
 	enrichSchedulerWithQuotaAndStates(ctx, db, opsDB, items, groups, time.Now())
 	strategy, _ := loadOHLaoSchedulerStrategy(ctx, db)
 	strategy.PriorityPresets = priorityPresets
@@ -73,7 +72,7 @@ func ohlaoSchedulerAccounts(c *gin.Context, d *Deps) {
 		Strategy:    strategy,
 		Items:       items,
 		Groups:      groups,
-		CanWrite:    os.Getenv("SUB2API_SCHEDULER_WRITE_DISABLED") != "true",
+		CanWrite:    !sub2api.IsSchedulerWriteDisabled(),
 	}})
 }
 
@@ -100,8 +99,8 @@ func ohlaoSchedulerRateGuardCron(d *Deps) string {
 }
 
 func ohlaoSetSchedulerStrategy(c *gin.Context) {
-	if os.Getenv("SUB2API_SCHEDULER_WRITE_DISABLED") == "true" {
-		fail(c, http.StatusForbidden, errors.New("scheduler write actions are disabled"))
+	if sub2api.IsSchedulerWriteDisabled() {
+		fail(c, http.StatusForbidden, sub2api.ErrWriteDisabled)
 		return
 	}
 
@@ -123,43 +122,19 @@ func ohlaoSetSchedulerStrategy(c *gin.Context) {
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
 	defer cancel()
 
+	if err := newSub2APIWriter().UpsertSchedulerSettings(ctx, settings, map[string]any{
+		"source":       "ohlao-ops",
+		"changed_keys": sortedSchedulerSettingKeys(settings),
+	}); err != nil {
+		mapSub2APIWriteError(c, err)
+		return
+	}
+
 	db, err := openSub2DB(ctx)
 	if err != nil {
 		fail(c, http.StatusServiceUnavailable, err)
 		return
 	}
-
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
-		fail(c, http.StatusInternalServerError, err)
-		return
-	}
-	defer tx.Rollback()
-
-	for key, value := range settings {
-		if _, err := tx.ExecContext(ctx, `
-			insert into settings (key, value, updated_at)
-			values ($1, $2, now())
-			on conflict (key) do update
-			set value = excluded.value,
-			    updated_at = now()
-		`, key, value); err != nil {
-			fail(c, http.StatusInternalServerError, err)
-			return
-		}
-	}
-	if err := enqueueOHLaoSchedulerFullRebuild(ctx, tx, map[string]any{
-		"source":       "ohlao-ops",
-		"changed_keys": sortedSchedulerSettingKeys(settings),
-	}); err != nil {
-		fail(c, http.StatusInternalServerError, err)
-		return
-	}
-	if err := tx.Commit(); err != nil {
-		fail(c, http.StatusInternalServerError, err)
-		return
-	}
-
 	strategy, err := loadOHLaoSchedulerStrategy(ctx, db)
 	if err != nil {
 		fail(c, http.StatusInternalServerError, err)
@@ -171,11 +146,12 @@ func ohlaoSetSchedulerStrategy(c *gin.Context) {
 	}})
 }
 
-
 func mapSub2APIWriteError(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, sub2api.ErrWriteDisabled):
 		fail(c, http.StatusForbidden, err)
+	case errors.Is(err, sub2api.ErrUnsupportedAPIMutation):
+		fail(c, http.StatusNotImplemented, err)
 	case errors.Is(err, sub2api.ErrNotFound):
 		fail(c, http.StatusNotFound, err)
 	case strings.Contains(err.Error(), "SUB2API_DATABASE_DSN"):
@@ -330,8 +306,12 @@ func ohlaoSetGroupRate(c *gin.Context) {
 
 
 func ohlaoSetAccountRateGuardExemption(c *gin.Context, d *Deps) {
-	if os.Getenv("SUB2API_SCHEDULER_WRITE_DISABLED") == "true" {
-		fail(c, http.StatusForbidden, errors.New("scheduler write actions are disabled"))
+	if sub2api.IsSchedulerWriteDisabled() {
+		fail(c, http.StatusForbidden, sub2api.ErrWriteDisabled)
+		return
+	}
+	if d == nil || d.DB == nil {
+		fail(c, http.StatusServiceUnavailable, errors.New("ops database is unavailable"))
 		return
 	}
 
@@ -364,25 +344,23 @@ func ohlaoSetAccountRateGuardExemption(c *gin.Context, d *Deps) {
 		fail(c, http.StatusServiceUnavailable, err)
 		return
 	}
-	if err := ensureOHLaoRateGuardGroupPauseStorage(ctx, db); err != nil {
+	if err := ensureOHLaoRateGuardLocalStorage(d.DB); err != nil {
 		fail(c, http.StatusInternalServerError, err)
 		return
 	}
-	accountName, restoredGroups, err := reconcileOHLaoRateGuardExemption(ctx, db, id, in.Exempt, reason)
+	accountName, restoredGroups, err := reconcileOHLaoRateGuardExemption(ctx, d.DB, db, newSub2APIWriter(), id, in.Exempt, reason)
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
+		if errors.Is(err, sql.ErrNoRows) || errors.Is(err, sub2api.ErrNotFound) {
 			fail(c, http.StatusNotFound, errors.New("account not found"))
 			return
 		}
-		fail(c, http.StatusInternalServerError, err)
+		mapSub2APIWriteError(c, err)
 		return
 	}
 
-	if d != nil && d.DB != nil {
-		if err := clearOHLaoRateMonitorCache(ctx, d.DB); err != nil {
-			fail(c, http.StatusInternalServerError, err)
-			return
-		}
+	if err := clearOHLaoRateMonitorCache(ctx, d.DB); err != nil {
+		fail(c, http.StatusInternalServerError, err)
+		return
 	}
 	c.JSON(http.StatusOK, gin.H{
 		"ok":              true,

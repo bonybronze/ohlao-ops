@@ -3,78 +3,93 @@ package api
 import (
 	"context"
 	"database/sql"
+	"errors"
+	"time"
+
+	"github.com/bejix/upstream-ops/backend/storage"
+	"github.com/bejix/upstream-ops/backend/sub2api"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // nil desired means reconciling an existing exemption, not creating one from
 // an earlier scan. The account lock is shared with automatic group mutations.
-// A caller retrying an uncertain commit cannot restore or notify twice.
-func reconcileOHLaoRateGuardExemption(ctx context.Context, db *sql.DB, accountID int64, desired *bool, reason string) (string, int, error) {
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
+func reconcileOHLaoRateGuardExemption(ctx context.Context, opsDB *gorm.DB, subDB *sql.DB, writer sub2api.Writer, accountID int64, desired *bool, reason string) (string, int, error) {
+	if opsDB == nil {
+		return "", 0, errors.New("ops database is unavailable")
+	}
+	if subDB == nil {
+		return "", 0, errors.New("sub2api database is unavailable")
+	}
+	if writer == nil {
+		return "", 0, errors.New("sub2api writer is unavailable")
+	}
+	if err := ensureOHLaoRateGuardLocalStorage(opsDB); err != nil {
 		return "", 0, err
 	}
-	defer tx.Rollback()
+
+	unlock := rateGuardAccountLock(accountID)
+	defer unlock()
+
 	var accountName string
-	if err := tx.QueryRowContext(ctx, `select coalesce(name, '') from accounts where id = $1 and deleted_at is null for update`, accountID).Scan(&accountName); err != nil {
+	if err := subDB.QueryRowContext(ctx, `select coalesce(name, '') from accounts where id = $1 and deleted_at is null`, accountID).Scan(&accountName); err != nil {
 		return "", 0, err
 	}
+
+	now := time.Now()
 	var exempt bool
 	if desired != nil {
 		exempt = *desired
 		if exempt {
-			_, err = tx.ExecContext(ctx, `
-				insert into ohlao_rate_guard_account_exemptions(account_id, reason, created_at, updated_at)
-				values($1, $2, now(), now()) on conflict(account_id) do update set reason=excluded.reason, updated_at=now()
-			`, accountID, reason)
+			record := storage.OHLaoRateGuardAccountExemption{
+				AccountID: accountID,
+				Reason:    reason,
+				CreatedAt: now,
+				UpdatedAt: now,
+			}
+			if err := opsDB.WithContext(ctx).Clauses(clause.OnConflict{
+				Columns:   []clause.Column{{Name: "account_id"}},
+				DoUpdates: clause.AssignmentColumns([]string{"reason", "updated_at"}),
+			}).Create(&record).Error; err != nil {
+				return "", 0, err
+			}
 		} else {
-			_, err = tx.ExecContext(ctx, `delete from ohlao_rate_guard_account_exemptions where account_id=$1`, accountID)
-		}
-		if err != nil {
-			return "", 0, err
+			if err := opsDB.WithContext(ctx).Where("account_id = ?", accountID).Delete(&storage.OHLaoRateGuardAccountExemption{}).Error; err != nil {
+				return "", 0, err
+			}
 		}
 	} else {
-		if err := tx.QueryRowContext(ctx, `select exists(select 1 from ohlao_rate_guard_account_exemptions where account_id=$1)`, accountID).Scan(&exempt); err != nil {
+		var count int64
+		if err := opsDB.WithContext(ctx).Model(&storage.OHLaoRateGuardAccountExemption{}).Where("account_id = ?", accountID).Count(&count).Error; err != nil {
 			return "", 0, err
 		}
+		exempt = count > 0
 	}
+
 	var restored int
 	if exempt {
-		rows, err := tx.QueryContext(ctx, `
-			with released as (
-				delete from ohlao_rate_guard_group_pauses where account_id=$1 returning group_id, priority
-			)
-			insert into account_groups(account_id, group_id, priority)
-			select $1, group_id, priority from released
-			on conflict(account_id,group_id) do nothing returning group_id
-		`, accountID)
-		if err != nil {
+		var pauses []storage.OHLaoRateGuardGroupPause
+		if err := opsDB.WithContext(ctx).Where("account_id = ?", accountID).Order("group_id ASC").Find(&pauses).Error; err != nil {
 			return "", 0, err
 		}
-		groupIDs := []int64{}
-		for rows.Next() {
-			var groupID int64
-			if err := rows.Scan(&groupID); err != nil {
-				rows.Close()
-				return "", 0, err
+		for _, pause := range pauses {
+			changed, err := writer.RestoreAccountToGroup(ctx, accountID, pause.GroupID, pause.Priority, "rate guard exemption restored group assignment", map[string]any{
+				"source":        ohlaoRateGuardSource,
+				"exempt":        true,
+				"assignment_on": true,
+				"group_id":      pause.GroupID,
+				"group_ids":     []int64{pause.GroupID},
+			})
+			if err != nil {
+				return "", restored, err
 			}
-			groupIDs = append(groupIDs, groupID)
-		}
-		err = rows.Err()
-		rows.Close()
-		if err != nil {
-			return "", 0, err
-		}
-		restored = len(groupIDs)
-		if restored > 0 {
-			if err := enqueueOHLaoSchedulerAccountChanged(ctx, tx, accountID, map[string]any{
-				"source": ohlaoRateGuardSource, "exempt": true, "assignment_on": true, "restored_groups": restored, "group_ids": groupIDs,
-			}); err != nil {
-				return "", 0, err
+			if err := opsDB.WithContext(ctx).Where("account_id = ? AND group_id = ?", accountID, pause.GroupID).Delete(&storage.OHLaoRateGuardGroupPause{}).Error; err != nil {
+				return "", restored, err
+			}
+			if changed {
+				restored++
 			}
 		}
-	}
-	if err := tx.Commit(); err != nil {
-		return "", 0, err
 	}
 	return accountName, restored, nil
 }

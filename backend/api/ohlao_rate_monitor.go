@@ -6,13 +6,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/bejix/upstream-ops/backend/storage"
+	"github.com/bejix/upstream-ops/backend/sub2api"
 	"github.com/gin-gonic/gin"
 	"github.com/lib/pq"
 	"gorm.io/gorm"
@@ -31,7 +31,7 @@ func collectOHLaoRateMonitorSnapshot(ctx context.Context, d *Deps, channelIDs ma
 	if err != nil {
 		return ohlaoRateMonitorSnapshot{}, err
 	}
-	exemptAccounts, err := loadOHLaoRateGuardExemptAccountIDs(ctx, db)
+	exemptAccounts, err := loadOHLaoRateGuardExemptAccountIDs(ctx, d.DB)
 	if err != nil {
 		return ohlaoRateMonitorSnapshot{}, err
 	}
@@ -109,7 +109,7 @@ func collectOHLaoRateMonitorSnapshot(ctx context.Context, d *Deps, channelIDs ma
 		BusinessChannels: businessChannels,
 		Items:            items,
 		Errors:           itemErrors,
-		CanWrite:         os.Getenv("SUB2API_SCHEDULER_WRITE_DISABLED") != "true",
+		CanWrite:         !sub2api.IsSchedulerWriteDisabled(),
 	}
 	if billingRange.Key == "today" {
 		dispatchOHLaoRateMarginAlerts(d, items)

@@ -200,7 +200,7 @@ func Run(ctx context.Context, opts Options) error {
 	router.Use(gin.Recovery())
 	trustedProxies := cfg.Server.TrustedProxies
 	if len(trustedProxies) == 0 {
-		trustedProxies = []string{"127.0.0.1", "::1", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7"}
+		trustedProxies = []string{"127.0.0.1/32", "::1/128"}
 	}
 	_ = router.SetTrustedProxies(trustedProxies)
 

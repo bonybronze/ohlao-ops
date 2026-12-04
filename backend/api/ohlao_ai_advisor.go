@@ -9,11 +9,11 @@ import (
 	"math"
 	"net/http"
 	"net/url"
-	"os"
 	"sort"
 	"strings"
 	"time"
 
+	"github.com/bejix/upstream-ops/backend/outbound"
 	"github.com/bejix/upstream-ops/backend/storage"
 	"github.com/bejix/upstream-ops/backend/sub2api"
 	"github.com/gin-gonic/gin"
@@ -341,7 +341,7 @@ func buildAIAdvisorConfigView(ctx context.Context, d *Deps) (*aiAdvisorConfigVie
 	for i := range runs {
 		views = append(views, aiAdvisorRunToView(&runs[i]))
 	}
-	writesAllowed := !strings.EqualFold(strings.TrimSpace(os.Getenv("SUB2API_SCHEDULER_WRITE_DISABLED")), "true")
+	writesAllowed := !sub2api.IsSchedulerWriteDisabled()
 	effectiveAuthority := cfg.Authority
 	if !writesAllowed && cfg.Authority == "guarded_auto" {
 		effectiveAuthority = "approval"
@@ -391,7 +391,7 @@ func ohlaoApplyAIAdvisorRecommendation(c *gin.Context, d *Deps) {
 		fail(c, http.StatusServiceUnavailable, errors.New("AI advisor storage is unavailable"))
 		return
 	}
-	if strings.EqualFold(strings.TrimSpace(os.Getenv("SUB2API_SCHEDULER_WRITE_DISABLED")), "true") {
+	if sub2api.IsSchedulerWriteDisabled() {
 		fail(c, http.StatusConflict, errors.New("Sub2API 写入已被环境变量禁用"))
 		return
 	}
@@ -612,6 +612,9 @@ func normalizeAIAdvisorBaseURL(raw string) (string, error) {
 	if parsed.RawQuery != "" || parsed.Fragment != "" {
 		return "", errors.New("base_url must not contain a query or fragment")
 	}
+	if _, err := outbound.ValidateOutboundURL(raw); err != nil {
+		return "", err
+	}
 	return raw, nil
 }
 
@@ -653,11 +656,18 @@ func callAIAdvisorChat(
 	maxTokens int,
 ) (string, *aiAdvisorChatResponse, error) {
 	newClient := func(proxyURL string) *resty.Client {
-		client := resty.New().SetTimeout(time.Duration(cfg.TimeoutSeconds) * time.Second)
+		timeout := time.Duration(cfg.TimeoutSeconds) * time.Second
 		if proxyURL != "" {
+			tr := outbound.NewSafeTransport(10*time.Second, 8*time.Second, 20*time.Second)
+			client := resty.New().
+				SetTransport(tr).
+				SetRedirectPolicy(resty.RedirectPolicyFunc(outbound.SafeRedirectCheck)).
+				SetTimeout(timeout)
 			client.SetProxy(proxyURL)
+			return client
 		}
-		return client
+		return resty.NewWithClient(safeOutboundClient(timeout)).
+			SetRedirectPolicy(resty.RedirectPolicyFunc(outbound.SafeRedirectCheck))
 	}
 	proxyURL := ""
 	if d != nil && d.Runtime != nil {
@@ -990,7 +1000,7 @@ func runAIAdvisorEvaluation(ctx context.Context, d *Deps, trigger string) (view 
 	}
 	result.GeneratedAt = time.Now()
 	result.AutomaticActionsApplied = false
-	if cfg.Authority == "guarded_auto" && !strings.EqualFold(strings.TrimSpace(os.Getenv("SUB2API_SCHEDULER_WRITE_DISABLED")), "true") {
+	if cfg.Authority == "guarded_auto" && !sub2api.IsSchedulerWriteDisabled() {
 		applied := applyGuardedAutoAIRecommendations(ctx, d.DB, newSub2APIWriter(), result, ruleStates, accountByID, time.Now())
 		if applied > 0 {
 			result.AutomaticActionsApplied = true

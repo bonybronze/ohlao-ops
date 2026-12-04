@@ -313,3 +313,123 @@ func TestValidBackupNameRejectsHeaderInjection(t *testing.T) {
 		}
 	}
 }
+
+func TestSettingsConfigRedactsSecretsAndPreservesOnEmptySave(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	for _, key := range []string{"AUTH_ENABLED", "ADMIN_USERNAME", "ADMIN_PASSWORD", "AUTH_TOKEN_SECRET", "AUTH_SESSIONTTLHOURS", "AUTH_USERNAME", "AUTH_PASSWORD", "AUTH_TOKENSECRET"} {
+		t.Setenv(key, "")
+	}
+
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	cfg := &config.Config{
+		App: config.AppConfig{Title: "SecretCheck"},
+		Auth: config.AuthConfig{
+			Enabled:         true,
+			Username:        "admin",
+			Password:        "plain-admin-pass-123",
+			TokenSecret:     "plain-token-secret-456",
+			SessionTTLHours: 24,
+		},
+		Proxy: config.ProxyConfig{
+			Enabled:  true,
+			Protocol: "http",
+			Host:     "proxy.example.com",
+			Port:     8080,
+			Username: "proxy-user",
+			Password: "plain-proxy-pass-789",
+		},
+		Backup: config.BackupConfig{
+			ObjectLine: "ops-self",
+			Remote: config.BackupRemoteConfig{
+				Enabled:         true,
+				Provider:        "r2",
+				Endpoint:        "https://r2.example.com",
+				Bucket:          "ops-backups",
+				AccessKeyID:     "AKIA-PUBLIC-ID",
+				SecretAccessKey: "plain-r2-secret-000", //gitleaks:allow
+			},
+		},
+	}
+	if err := config.Save(path, cfg); err != nil {
+		t.Fatalf("save config: %v", err)
+	}
+
+	r := gin.New()
+	registerSettings(r.Group("/api"), &Deps{
+		Runtime: runtimeconfig.New(path, "", nil, nil, nil, nil, nil, nil, cfg.Proxy, config.UpstreamConfig{}, nil),
+	})
+
+	getRec := httptest.NewRecorder()
+	r.ServeHTTP(getRec, httptest.NewRequest(http.MethodGet, "/api/settings/config", nil))
+	if getRec.Code != http.StatusOK {
+		t.Fatalf("GET config status = %d, body = %s", getRec.Code, getRec.Body.String())
+	}
+	rawBody := getRec.Body.String()
+	for _, secret := range []string{"plain-admin-pass-123", "plain-token-secret-456", "plain-proxy-pass-789", "plain-r2-secret-000"} {
+		if strings.Contains(rawBody, secret) {
+			t.Fatalf("GET /api/settings/config leaked secret %q", secret)
+		}
+	}
+
+	var resp struct {
+		Data struct {
+			Config settingsConfigView `json:"config"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(getRec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode config view: %v", err)
+	}
+	gotCfg := resp.Data.Config
+	if !gotCfg.Auth.PasswordConfigured || !gotCfg.Auth.TokenSecretConfigured || !gotCfg.Proxy.PasswordConfigured || !gotCfg.Backup.Remote.SecretAccessKeyConfigured {
+		t.Fatalf("expected *_configured flags true, got auth=(%v,%v) proxy=%v remote=%v",
+			gotCfg.Auth.PasswordConfigured, gotCfg.Auth.TokenSecretConfigured, gotCfg.Proxy.PasswordConfigured, gotCfg.Backup.Remote.SecretAccessKeyConfigured)
+	}
+
+	// Saving the redacted view (empty secret fields) must retain original credentials on disk.
+	gotCfg.App.Title = "SecretCheckUpdated"
+	payload, _ := json.Marshal(gotCfg)
+	putReq := httptest.NewRequest(http.MethodPut, "/api/settings/config", strings.NewReader(string(payload)))
+	putReq.Header.Set("Content-Type", "application/json")
+	putRec := httptest.NewRecorder()
+	r.ServeHTTP(putRec, putReq)
+	if putRec.Code != http.StatusOK {
+		t.Fatalf("PUT config status = %d, body = %s", putRec.Code, putRec.Body.String())
+	}
+
+	onDisk, err := config.LoadFile(path)
+	if err != nil {
+		t.Fatalf("reload saved config: %v", err)
+	}
+	if onDisk.App.Title != "SecretCheckUpdated" {
+		t.Fatalf("title = %q, want SecretCheckUpdated", onDisk.App.Title)
+	}
+	if onDisk.Auth.Password != "plain-admin-pass-123" ||
+		onDisk.Auth.TokenSecret != "plain-token-secret-456" ||
+		onDisk.Proxy.Password != "plain-proxy-pass-789" ||
+		onDisk.Backup.Remote.SecretAccessKey != "plain-r2-secret-000" {
+		t.Fatalf("empty save wiped stored secrets: auth=(%q,%q) proxy=%q r2=%q",
+			onDisk.Auth.Password, onDisk.Auth.TokenSecret, onDisk.Proxy.Password, onDisk.Backup.Remote.SecretAccessKey)
+	}
+
+	// Providing explicit new secrets updates them.
+	gotCfg.Auth.Password = "new-admin-pass"
+	gotCfg.Proxy.Password = "new-proxy-pass"
+	payload2, _ := json.Marshal(gotCfg)
+	putReq2 := httptest.NewRequest(http.MethodPut, "/api/settings/config", strings.NewReader(string(payload2)))
+	putReq2.Header.Set("Content-Type", "application/json")
+	putRec2 := httptest.NewRecorder()
+	r.ServeHTTP(putRec2, putReq2)
+	if putRec2.Code != http.StatusOK {
+		t.Fatalf("PUT config update status = %d", putRec2.Code)
+	}
+	onDisk2, err := config.LoadFile(path)
+	if err != nil {
+		t.Fatalf("reload updated config: %v", err)
+	}
+	if onDisk2.Auth.Password != "new-admin-pass" || onDisk2.Proxy.Password != "new-proxy-pass" {
+		t.Fatalf("explicit secret update failed: auth=%q proxy=%q", onDisk2.Auth.Password, onDisk2.Proxy.Password)
+	}
+	if onDisk2.Auth.TokenSecret != "plain-token-secret-456" || onDisk2.Backup.Remote.SecretAccessKey != "plain-r2-secret-000" {
+		t.Fatalf("unchanged secrets modified unexpectedly")
+	}
+}

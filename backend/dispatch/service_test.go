@@ -51,6 +51,22 @@ func (f *fakeSub2Writer) SetGroupRate(ctx context.Context, groupName string, rat
 	return &sub2api.GroupRateResult{GroupName: groupName, RateMultiplier: rateMultiplier}, nil
 }
 
+func (f *fakeSub2Writer) RemoveAccountFromGroup(ctx context.Context, accountID, groupID int64, reason string, outboxPayload map[string]any) (bool, int, error) {
+	return true, 0, nil
+}
+
+func (f *fakeSub2Writer) RestoreAccountToGroup(ctx context.Context, accountID, groupID int64, priority int, reason string, outboxPayload map[string]any) (bool, error) {
+	return true, nil
+}
+
+func (f *fakeSub2Writer) ClearLegacyRateGuardPause(ctx context.Context, accountID int64, reasonPrefixes []string, invertedGroupIDs []int64, outboxPayload map[string]any) (bool, error) {
+	return true, nil
+}
+
+func (f *fakeSub2Writer) UpsertSchedulerSettings(ctx context.Context, settings map[string]string, outboxPayload map[string]any) error {
+	return nil
+}
+
 func openDispatchTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
 	db, err := storage.Open(storage.DBConfig{

@@ -3,10 +3,10 @@ package api
 import (
 	"context"
 	"net/http"
-	"os"
 	"strings"
 	"time"
 
+	"github.com/bejix/upstream-ops/backend/sub2api"
 	"github.com/gin-gonic/gin"
 )
 
@@ -69,7 +69,7 @@ func ohlaoRateMonitor(c *gin.Context, d *Deps) {
 	snapshot.HasSnapshot = found
 	snapshot.Refreshing = job.running || (job.err == "" && (!found || job.finishedAt.After(readAt)))
 	snapshot.RefreshError = job.err
-	snapshot.CanWrite = found && os.Getenv("SUB2API_SCHEDULER_WRITE_DISABLED") != "true"
+	snapshot.CanWrite = found && !sub2api.IsSchedulerWriteDisabled()
 	snapshot.CacheStatus = "hit"
 	if job.running {
 		snapshot.CacheStatus = "collecting"

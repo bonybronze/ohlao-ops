@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/bejix/upstream-ops/backend/outbound"
 	"github.com/bejix/upstream-ops/backend/storage"
 	"github.com/go-resty/resty/v2"
 )
@@ -33,17 +34,33 @@ type webhook struct {
 	http *resty.Client
 }
 
+func validateWebhookMethod(raw string) (string, error) {
+	method := strings.ToUpper(strings.TrimSpace(raw))
+	if method == "" {
+		return http.MethodPost, nil
+	}
+	switch method {
+	case http.MethodPost, http.MethodPut:
+		return method, nil
+	default:
+		return "", fmt.Errorf("unsupported webhook method %q: only POST and PUT are allowed", raw)
+	}
+}
+
 func newWebhook(raw string) (*webhook, error) {
 	var cfg webhookConfig
 	if err := json.Unmarshal([]byte(raw), &cfg); err != nil {
 		return nil, err
 	}
-	if cfg.URL == "" {
-		return nil, errors.New("webhook url is required")
+	if _, err := outbound.ValidateOutboundURL(cfg.URL); err != nil {
+		return nil, fmt.Errorf("invalid webhook url: %w", err)
 	}
-	if cfg.Method == "" {
-		cfg.Method = "POST"
+	method, err := validateWebhookMethod(cfg.Method)
+	if err != nil {
+		return nil, err
 	}
+	cfg.URL = strings.TrimSpace(cfg.URL)
+	cfg.Method = method
 	format := strings.ToLower(strings.TrimSpace(cfg.PayloadFormat))
 	if format == "custom_json" && strings.TrimSpace(cfg.BodyTemplate) == "" {
 		return nil, errors.New("body_template is required when payload_format is custom_json")
@@ -160,6 +177,13 @@ func (w *webhook) buildPayload(msg Message) (any, error) {
 }
 
 func (w *webhook) Send(ctx context.Context, msg Message) error {
+	if _, err := outbound.ValidateOutboundURL(w.cfg.URL); err != nil {
+		return WrapPermanentError(err)
+	}
+	method, err := validateWebhookMethod(w.cfg.Method)
+	if err != nil {
+		return WrapPermanentError(err)
+	}
 	payload, err := w.buildPayload(msg)
 	if err != nil {
 		return err
@@ -171,7 +195,7 @@ func (w *webhook) Send(ctx context.Context, msg Message) error {
 	for k, v := range w.cfg.Headers {
 		req.SetHeader(k, v)
 	}
-	resp, err := req.Execute(w.cfg.Method, w.cfg.URL)
+	resp, err := req.Execute(method, w.cfg.URL)
 	if err != nil {
 		return err
 	}

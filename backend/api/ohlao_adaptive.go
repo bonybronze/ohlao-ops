@@ -6,13 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"os"
 	"strings"
 	"time"
 
 	"github.com/bejix/upstream-ops/backend/config"
 	"github.com/bejix/upstream-ops/backend/dispatch"
 	"github.com/bejix/upstream-ops/backend/storage"
+	"github.com/bejix/upstream-ops/backend/sub2api"
 	"github.com/gin-gonic/gin"
 )
 
@@ -167,7 +167,7 @@ func ohlaoRollbackAdaptiveDispatch(c *gin.Context, d *Deps) {
 		fail(c, http.StatusServiceUnavailable, errors.New("adaptive dispatch storage is unavailable"))
 		return
 	}
-	if strings.EqualFold(strings.TrimSpace(os.Getenv("SUB2API_SCHEDULER_WRITE_DISABLED")), "true") {
+	if sub2api.IsSchedulerWriteDisabled() {
 		fail(c, http.StatusConflict, errors.New("Sub2API 写入已被环境变量禁用，无法回滚"))
 		return
 	}
@@ -615,7 +615,7 @@ func buildOHLaoAdaptiveDispatchSnapshot(ctx context.Context, d *Deps) (*ohlaoAda
 		Counts:       counts,
 		Events:       events,
 		AppliedCount: appliedCount,
-		CanWrite:     !strings.EqualFold(strings.TrimSpace(os.Getenv("SUB2API_SCHEDULER_WRITE_DISABLED")), "true"),
+		CanWrite:     !sub2api.IsSchedulerWriteDisabled(),
 	}, nil
 }
 

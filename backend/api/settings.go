@@ -113,7 +113,7 @@ func registerSettings(g *gin.RouterGroup, d *Deps) {
 	gs.GET("/config", func(c *gin.Context) { getSettingsConfig(c, d) })
 	gs.PUT("/config", func(c *gin.Context) { saveSettingsConfig(c, d) })
 	gs.POST("/apply", func(c *gin.Context) { applySettingsConfig(c, d) })
-	gs.POST("/proxy/test", func(c *gin.Context) { testProxy(c) })
+	gs.POST("/proxy/test", func(c *gin.Context) { testProxy(c, d) })
 	gs.GET("/backup/status", func(c *gin.Context) { getSettingsBackupStatus(c, d) })
 	gs.GET("/accounting-source", func(c *gin.Context) { ohlaoAccountingSource(c, d) })
 	gs.POST("/backup/create", func(c *gin.Context) { createSettingsBackup(c, d) })
@@ -127,12 +127,15 @@ func getSettingsConfig(c *gin.Context, d *Deps) {
 		return
 	}
 	authEnvironment := config.AuthEnvironmentOverrides()
-	if authEnvironment["password"] != "" {
-		cfg.Auth.Password = ""
-	}
-	if authEnvironment["tokenSecret"] != "" {
-		cfg.Auth.TokenSecret = ""
-	}
+	cfg.Auth.PasswordConfigured = cfg.Auth.Password != "" || authEnvironment["password"] != ""
+	cfg.Auth.TokenSecretConfigured = cfg.Auth.TokenSecret != "" || authEnvironment["tokenSecret"] != ""
+	cfg.Auth.Password = ""
+	cfg.Auth.TokenSecret = ""
+	cfg.Proxy.PasswordConfigured = cfg.Proxy.Password != ""
+	cfg.Proxy.Password = ""
+	backupView := cfg.Backup.WithDefaults()
+	backupView.Remote.SecretAccessKeyConfigured = backupView.Remote.SecretAccessKey != ""
+	backupView.Remote.SecretAccessKey = ""
 	accounting := effectiveMainAccountingSourceConfig(*cfg)
 	configureSub2APIEndpoint(accounting.Sub2APIHost, accounting.Sub2APIPort)
 	configureInternalUserEmails(accounting.InternalUserEmails, accounting.InternalUserEmailsConfigured)
@@ -152,7 +155,7 @@ func getSettingsConfig(c *gin.Context, d *Deps) {
 				Notifications: cfg.Notifications,
 				Proxy:         cfg.Proxy,
 				Upstream:      cfg.Upstream,
-				Backup:        cfg.Backup.WithDefaults(),
+				Backup:        backupView,
 			},
 		},
 	})
@@ -185,15 +188,17 @@ func saveSettingsConfig(c *gin.Context, d *Deps) {
 	if authEnvironment["username"] != "" {
 		in.Auth.Username = cfg.Auth.Username
 	}
-	if authEnvironment["password"] != "" {
+	if authEnvironment["password"] != "" || in.Auth.Password == "" {
 		in.Auth.Password = cfg.Auth.Password
 	}
-	if authEnvironment["tokenSecret"] != "" {
+	if authEnvironment["tokenSecret"] != "" || in.Auth.TokenSecret == "" {
 		in.Auth.TokenSecret = cfg.Auth.TokenSecret
 	}
 	if authEnvironment["sessionTTLHours"] != "" {
 		in.Auth.SessionTTLHours = cfg.Auth.SessionTTLHours
 	}
+	in.Auth.PasswordConfigured = false
+	in.Auth.TokenSecretConfigured = false
 	cfg.Auth = in.Auth
 	existingCPUGuard := cfg.Scheduler.CPUGuard.WithDefaults()
 	existingAdaptive := cfg.Scheduler.Adaptive.WithDefaults()
@@ -207,8 +212,16 @@ func saveSettingsConfig(c *gin.Context, d *Deps) {
 		cfg.Scheduler.Adaptive = existingAdaptive
 	}
 	cfg.Notifications = in.Notifications
+	if in.Proxy.Password == "" {
+		in.Proxy.Password = cfg.Proxy.Password
+	}
+	in.Proxy.PasswordConfigured = false
 	cfg.Proxy = in.Proxy
 	cfg.Upstream = in.Upstream.WithDefaults()
+	if in.Backup.Remote.SecretAccessKey == "" {
+		in.Backup.Remote.SecretAccessKey = cfg.Backup.Remote.SecretAccessKey
+	}
+	in.Backup.Remote.SecretAccessKeyConfigured = false
 	cfg.Backup = in.Backup.WithDefaults()
 	if in.Accounting.InternalUserEmails != nil || in.Accounting.InternalUserEmailsConfigured {
 		cfg.Accounting.InternalUserEmails = config.NormalizeInternalUserEmails(in.Accounting.InternalUserEmails)

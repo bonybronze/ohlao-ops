@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"os"
 	"sort"
 	"strings"
 	"sync"
@@ -14,6 +13,10 @@ import (
 	"github.com/bejix/upstream-ops/backend/config"
 	"github.com/bejix/upstream-ops/backend/notify"
 	"github.com/bejix/upstream-ops/backend/storage"
+	"github.com/bejix/upstream-ops/backend/sub2api"
+	"github.com/lib/pq"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 const (
@@ -74,15 +77,20 @@ func RunOHLaoRateMarginGuard(ctx context.Context, d *Deps) (runErr error) {
 			runErr = errors.Join(runErr, fmt.Errorf("persist rate guard progress: %w", err))
 		}
 	}()
-	if d == nil || d.Channels == nil || d.ChannelSvc == nil {
+	if d == nil || d.DB == nil || d.Channels == nil || d.ChannelSvc == nil {
 		return errors.New("rate margin guard dependencies are not configured")
+	}
+
+	if err := ensureOHLaoRateGuardLocalStorage(d.DB); err != nil {
+		return err
 	}
 
 	db, err := openSub2DB(ctx)
 	if err != nil {
 		return err
 	}
-	writeDisabled := os.Getenv("SUB2API_SCHEDULER_WRITE_DISABLED") == "true"
+	writeDisabled := sub2api.IsSchedulerWriteDisabled()
+	writer := newSub2APIWriter()
 	guardConfig, err := loadOHLaoRateGuardConfig(d)
 	if err != nil {
 		return err
@@ -91,27 +99,24 @@ func RunOHLaoRateMarginGuard(ctx context.Context, d *Deps) (runErr error) {
 	autoEmergency := guardConfig.EmergencyAuto
 	recoveryMargin := guardConfig.GuardRecoveryMargin
 	if !writeDisabled {
-		if err := ensureOHLaoRateGuardGroupPauseStorage(ctx, db); err != nil {
-			return err
-		}
-		if err := reconcileOHLaoRateGuardGroupPauses(ctx, db); err != nil {
+		if err := reconcileOHLaoRateGuardGroupPauses(ctx, db, d.DB); err != nil {
 			return err
 		}
 		if manualEmergency {
-			if err := releaseOHLaoRateGuardPausedGroups(ctx, db, nil); err != nil {
+			if err := releaseOHLaoRateGuardPausedGroups(ctx, d.DB, writer, nil); err != nil {
 				return err
 			}
-			if err := clearOHLaoRateGuardEmergencyGroups(ctx, db); err != nil {
+			if err := clearOHLaoRateGuardEmergencyGroups(ctx, d.DB); err != nil {
 				return err
 			}
 		}
 	}
-	exemptAccounts, err := loadOHLaoRateGuardExemptAccountIDs(ctx, db)
+	exemptAccounts, err := loadOHLaoRateGuardExemptAccountIDs(ctx, d.DB)
 	if err != nil {
 		return err
 	}
 	if !writeDisabled && len(exemptAccounts) > 0 {
-		if _, err := releaseOHLaoRateGuardPausedAccounts(ctx, db, exemptAccounts); err != nil {
+		if _, err := releaseOHLaoRateGuardPausedAccounts(ctx, d.DB, db, writer, exemptAccounts); err != nil {
 			return err
 		}
 	}
@@ -120,7 +125,7 @@ func RunOHLaoRateMarginGuard(ctx context.Context, d *Deps) (runErr error) {
 	if writeDisabled {
 		accounts, err = loadOHLaoAccountKeyBaselines(ctx, db)
 	} else {
-		accounts, err = loadOHLaoRateGuardAccountKeyBaselines(ctx, db)
+		accounts, err = loadOHLaoRateGuardAccountKeyBaselines(ctx, db, d.DB)
 	}
 	if err != nil {
 		return err
@@ -151,7 +156,7 @@ func RunOHLaoRateMarginGuard(ctx context.Context, d *Deps) (runErr error) {
 	states := buildOHLaoRateGuardStates(items)
 	emergencyGroups := map[int64]bool{}
 	if !writeDisabled && !manualEmergency {
-		emergencyGroups, err = syncOHLaoRateGuardEmergencyGroups(ctx, db, d, states, autoEmergency)
+		emergencyGroups, err = syncOHLaoRateGuardEmergencyGroups(ctx, db, d.DB, writer, d, states, autoEmergency)
 		if err != nil {
 			return err
 		}
@@ -184,7 +189,7 @@ func RunOHLaoRateMarginGuard(ctx context.Context, d *Deps) (runErr error) {
 	}
 	keys := candidateOHLaoRateGuardGroupKeys(states, recoveryMargin, exemptAccounts, emergencyGroups, manualEmergency)
 	keys = rotateOHLaoRateGuardGroupKeys(keys, ohlaoRateGuardGroupKey{AccountID: previous.ResumeAfterAccountID, GroupID: previous.ResumeAfterGroupID})
-	transitions, batch, batchErr := applyOHLaoRateGuardCandidates(ctx, db, states, keys, recoveryMargin)
+	transitions, batch, batchErr := applyOHLaoRateGuardCandidates(ctx, db, d.DB, writer, states, keys, recoveryMargin)
 	scanStatus.CandidateRelations = len(keys)
 	scanStatus.AttemptedRelations = batch.Attempted
 	scanStatus.DeferredRelations = batch.Deferred
@@ -200,7 +205,7 @@ func RunOHLaoRateMarginGuard(ctx context.Context, d *Deps) (runErr error) {
 	// Never turn a legacy globally-paused account on while any of its group
 	// removals failed or were deferred. Other accounts may still progress.
 	reconciled := reconciledOHLaoRateGuardLegacyStates(states, accounts, batch.UnsettledAccounts)
-	legacy, err := migrateOHLaoLegacyRateGuardPausesBatch(ctx, db, reconciled, previous.LegacyResumeAfterAccountID)
+	legacy, err := migrateOHLaoLegacyRateGuardPausesBatch(ctx, db, writer, reconciled, previous.LegacyResumeAfterAccountID)
 	scanStatus.LegacyCandidateAccounts = legacy.Candidate
 	scanStatus.LegacyAttemptedAccounts = legacy.Attempted
 	scanStatus.LegacyDeferredAccounts = legacy.Deferred
@@ -301,76 +306,58 @@ func dispatchOHLaoRateMonitorSyncFailureAlerts(ctx context.Context, d *Deps, ite
 	}
 }
 
-var rateGuardStorageReady sync.Map
+var (
+	rateGuardLocalStorageReady sync.Map
+	rateGuardAccountLocksMu    sync.Mutex
+	rateGuardAccountLocks      = make(map[int64]*sync.Mutex)
+)
 
-func ensureOHLaoRateGuardGroupPauseStorage(ctx context.Context, db *sql.DB) error {
-	if db == nil {
-		return errors.New("sub2api database is unavailable")
+func rateGuardAccountLock(accountID int64) func() {
+	rateGuardAccountLocksMu.Lock()
+	mu, ok := rateGuardAccountLocks[accountID]
+	if !ok {
+		mu = &sync.Mutex{}
+		rateGuardAccountLocks[accountID] = mu
 	}
-	if _, ok := rateGuardStorageReady.Load(db); ok {
-		return nil
-	}
-	if _, err := db.ExecContext(ctx, `
-		create table if not exists ohlao_rate_guard_group_pauses (
-			account_id bigint not null,
-			group_id bigint not null,
-			priority integer not null default 0,
-			paused_at timestamptz not null default now(),
-			updated_at timestamptz not null default now(),
-			primary key (account_id, group_id)
-		)
-	`); err != nil {
-		return err
-	}
-	_, err := db.ExecContext(ctx, `
-		create table if not exists ohlao_rate_guard_emergency_groups (
-			group_id bigint primary key,
-			activated_at timestamptz not null default now(),
-			updated_at timestamptz not null default now()
-		)
-	`)
-	if err != nil {
-		return err
-	}
-	_, err = db.ExecContext(ctx, `
-		create table if not exists ohlao_rate_guard_account_exemptions (
-			account_id bigint primary key,
-			reason text not null default '',
-			created_at timestamptz not null default now(),
-			updated_at timestamptz not null default now()
-		)
-	`)
-	if err == nil {
-		rateGuardStorageReady.Store(db, struct{}{})
-	}
-	return err
+	rateGuardAccountLocksMu.Unlock()
+	mu.Lock()
+	return mu.Unlock
 }
 
-func loadOHLaoRateGuardExemptAccountIDs(ctx context.Context, db *sql.DB) (map[int64]bool, error) {
+func ensureOHLaoRateGuardLocalStorage(opsDB *gorm.DB) error {
+	if opsDB == nil {
+		return errors.New("ops database is unavailable")
+	}
+	if _, ok := rateGuardLocalStorageReady.Load(opsDB); ok {
+		return nil
+	}
+	if err := opsDB.AutoMigrate(
+		&storage.OHLaoRateGuardGroupPause{},
+		&storage.OHLaoRateGuardEmergencyGroup{},
+		&storage.OHLaoRateGuardAccountExemption{},
+	); err != nil {
+		return err
+	}
+	rateGuardLocalStorageReady.Store(opsDB, struct{}{})
+	return nil
+}
+
+func loadOHLaoRateGuardExemptAccountIDs(ctx context.Context, opsDB *gorm.DB) (map[int64]bool, error) {
 	exempt := map[int64]bool{}
-	if db == nil {
+	if opsDB == nil {
 		return exempt, nil
 	}
-	var exists bool
-	if err := db.QueryRowContext(ctx, `select to_regclass('public.ohlao_rate_guard_account_exemptions') is not null`).Scan(&exists); err != nil {
-		return nil, err
-	}
-	if !exists {
+	if !opsDB.Migrator().HasTable(&storage.OHLaoRateGuardAccountExemption{}) {
 		return exempt, nil
 	}
-	rows, err := db.QueryContext(ctx, `select account_id from ohlao_rate_guard_account_exemptions`)
-	if err != nil {
+	var ids []int64
+	if err := opsDB.WithContext(ctx).Model(&storage.OHLaoRateGuardAccountExemption{}).Pluck("account_id", &ids).Error; err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var accountID int64
-		if err := rows.Scan(&accountID); err != nil {
-			return nil, err
-		}
+	for _, accountID := range ids {
 		exempt[accountID] = true
 	}
-	return exempt, rows.Err()
+	return exempt, nil
 }
 
 func markOHLaoRateGuardExemptions(accounts []ohlaoAccountKeyBaseline, exempt map[int64]bool) {
@@ -416,14 +403,22 @@ func loadOHLaoRateGuardConfig(d *Deps) (config.AdaptiveDispatchConfig, error) {
 	return cfg.Scheduler.Adaptive.WithDefaults(), nil
 }
 
-func clearOHLaoRateGuardEmergencyGroups(ctx context.Context, db *sql.DB) error {
-	_, err := db.ExecContext(ctx, `delete from ohlao_rate_guard_emergency_groups`)
-	return err
+func clearOHLaoRateGuardEmergencyGroups(ctx context.Context, opsDB *gorm.DB) error {
+	if opsDB == nil || !opsDB.Migrator().HasTable(&storage.OHLaoRateGuardEmergencyGroup{}) {
+		return nil
+	}
+	return opsDB.WithContext(ctx).Session(&gorm.Session{AllowGlobalUpdate: true}).Delete(&storage.OHLaoRateGuardEmergencyGroup{}).Error
 }
 
-func syncOHLaoRateGuardEmergencyGroups(ctx context.Context, db *sql.DB, d *Deps, states map[ohlaoRateGuardGroupKey]*ohlaoRateGuardGroupState, enabled bool) (map[int64]bool, error) {
+func syncOHLaoRateGuardEmergencyGroups(ctx context.Context, subDB *sql.DB, opsDB *gorm.DB, writer sub2api.Writer, d *Deps, states map[ohlaoRateGuardGroupKey]*ohlaoRateGuardGroupState, enabled bool) (map[int64]bool, error) {
+	if opsDB == nil {
+		return map[int64]bool{}, nil
+	}
+	if err := ensureOHLaoRateGuardLocalStorage(opsDB); err != nil {
+		return map[int64]bool{}, err
+	}
 	if !enabled {
-		return map[int64]bool{}, clearOHLaoRateGuardEmergencyGroups(ctx, db)
+		return map[int64]bool{}, clearOHLaoRateGuardEmergencyGroups(ctx, opsDB)
 	}
 	healthyAccounts, healthAvailable := loadOHLaoRateGuardHealthyAccounts(ctx, d)
 	safeByGroup := map[int64]int{}
@@ -434,68 +429,79 @@ func syncOHLaoRateGuardEmergencyGroups(ctx context.Context, db *sql.DB, d *Deps,
 	}
 
 	active := map[int64]bool{}
-	rows, err := db.QueryContext(ctx, `select group_id from ohlao_rate_guard_emergency_groups`)
-	if err != nil {
+	var existingEmergency []storage.OHLaoRateGuardEmergencyGroup
+	if err := opsDB.WithContext(ctx).Find(&existingEmergency).Error; err != nil {
 		return active, err
 	}
-	for rows.Next() {
-		var groupID int64
-		if err := rows.Scan(&groupID); err != nil {
-			rows.Close()
-			return active, err
-		}
-		if safeByGroup[groupID] > 0 {
-			if _, err := db.ExecContext(ctx, `delete from ohlao_rate_guard_emergency_groups where group_id = $1`, groupID); err != nil {
-				rows.Close()
+	for _, row := range existingEmergency {
+		if safeByGroup[row.GroupID] > 0 {
+			if err := opsDB.WithContext(ctx).Where("group_id = ?", row.GroupID).Delete(&storage.OHLaoRateGuardEmergencyGroup{}).Error; err != nil {
 				return active, err
 			}
 			continue
 		}
-		active[groupID] = true
-	}
-	if err := rows.Close(); err != nil {
-		return active, err
+		active[row.GroupID] = true
 	}
 
-	rows, err = db.QueryContext(ctx, `
-		select distinct p.group_id
-		from ohlao_rate_guard_group_pauses p
-		where not exists (
-			select 1
-			from account_groups ag
-			join accounts a on a.id = ag.account_id
-			where ag.group_id = p.group_id
-			  and a.deleted_at is null and a.status = 'active' and a.schedulable = true
-			  and (a.temp_unschedulable_until is null or a.temp_unschedulable_until <= now())
-		)
-	`)
-	if err != nil {
+	var pausedGroupIDs []int64
+	if err := opsDB.WithContext(ctx).Model(&storage.OHLaoRateGuardGroupPause{}).Distinct("group_id").Pluck("group_id", &pausedGroupIDs).Error; err != nil {
 		return active, err
 	}
-	trigger := map[int64]bool{}
-	for rows.Next() {
-		var groupID int64
-		if err := rows.Scan(&groupID); err != nil {
+	if len(pausedGroupIDs) == 0 {
+		return active, nil
+	}
+
+	activeInSub2 := map[int64]bool{}
+	if subDB != nil {
+		rows, err := subDB.QueryContext(ctx, `
+			select distinct ag.group_id
+			from account_groups ag
+			join accounts a on a.id = ag.account_id
+			where ag.group_id = any($1)
+			  and a.deleted_at is null and a.status = 'active' and a.schedulable = true
+			  and (a.temp_unschedulable_until is null or a.temp_unschedulable_until <= now())
+		`, pq.Array(pausedGroupIDs))
+		if err != nil {
+			return active, err
+		}
+		for rows.Next() {
+			var groupID int64
+			if err := rows.Scan(&groupID); err != nil {
+				rows.Close()
+				return active, err
+			}
+			activeInSub2[groupID] = true
+		}
+		if err := rows.Err(); err != nil {
 			rows.Close()
 			return active, err
 		}
-		trigger[groupID] = true
+		rows.Close()
 	}
-	if err := rows.Close(); err != nil {
-		return active, err
+
+	trigger := map[int64]bool{}
+	for _, groupID := range pausedGroupIDs {
+		if !activeInSub2[groupID] {
+			trigger[groupID] = true
+		}
 	}
 	if len(trigger) == 0 {
 		return active, nil
 	}
-	if err := releaseOHLaoRateGuardPausedGroups(ctx, db, trigger); err != nil {
+	if err := releaseOHLaoRateGuardPausedGroups(ctx, opsDB, writer, trigger); err != nil {
 		return active, err
 	}
+	now := time.Now()
 	for groupID := range trigger {
-		if _, err := db.ExecContext(ctx, `
-			insert into ohlao_rate_guard_emergency_groups (group_id, activated_at, updated_at)
-			values ($1, now(), now())
-			on conflict (group_id) do update set updated_at = now()
-		`, groupID); err != nil {
+		record := storage.OHLaoRateGuardEmergencyGroup{
+			GroupID:     groupID,
+			ActivatedAt: now,
+			UpdatedAt:   now,
+		}
+		if err := opsDB.WithContext(ctx).Clauses(clause.OnConflict{
+			Columns:   []clause.Column{{Name: "group_id"}},
+			DoUpdates: clause.AssignmentColumns([]string{"updated_at"}),
+		}).Create(&record).Error; err != nil {
 			return active, err
 		}
 		active[groupID] = true
@@ -523,101 +529,58 @@ func loadOHLaoRateGuardHealthyAccounts(ctx context.Context, d *Deps) (map[int64]
 
 // releaseOHLaoRateGuardPausedGroups restores only mappings owned by this
 // guard. A nil group map means all protected groups, used by manual emergency.
-func releaseOHLaoRateGuardPausedGroups(ctx context.Context, db *sql.DB, groupIDs map[int64]bool) error {
-	rows, err := db.QueryContext(ctx, `
-		select account_id, group_id, priority
-		from ohlao_rate_guard_group_pauses
-		order by account_id, group_id
-	`)
-	if err != nil {
+func releaseOHLaoRateGuardPausedGroups(ctx context.Context, opsDB *gorm.DB, writer sub2api.Writer, groupIDs map[int64]bool) error {
+	if opsDB == nil || writer == nil || !opsDB.Migrator().HasTable(&storage.OHLaoRateGuardGroupPause{}) {
+		return nil
+	}
+	var allPauses []storage.OHLaoRateGuardGroupPause
+	if err := opsDB.WithContext(ctx).Order("account_id ASC, group_id ASC").Find(&allPauses).Error; err != nil {
 		return err
 	}
-	defer rows.Close()
-	type pausedGroup struct {
-		accountID int64
-		groupID   int64
-		priority  int
-	}
-	items := []pausedGroup{}
-	for rows.Next() {
-		var item pausedGroup
-		if err := rows.Scan(&item.accountID, &item.groupID, &item.priority); err != nil {
-			return err
+	for _, item := range allPauses {
+		if groupIDs != nil && !groupIDs[item.GroupID] {
+			continue
 		}
-		if groupIDs == nil || groupIDs[item.groupID] {
-			items = append(items, item)
-		}
-	}
-	if err := rows.Err(); err != nil {
-		return err
-	}
-	for _, item := range items {
-		tx, err := db.BeginTx(ctx, nil)
-		if err != nil {
-			return err
-		}
-		if _, err := tx.ExecContext(ctx, `
-			insert into account_groups (account_id, group_id, priority)
-			values ($1, $2, $3)
-			on conflict (account_id, group_id) do nothing
-		`, item.accountID, item.groupID, item.priority); err != nil {
-			tx.Rollback()
-			return err
-		}
-		if _, err := tx.ExecContext(ctx, `
-			delete from ohlao_rate_guard_group_pauses where account_id = $1 and group_id = $2
-		`, item.accountID, item.groupID); err != nil {
-			tx.Rollback()
-			return err
-		}
-		if err := enqueueOHLaoSchedulerAccountChanged(ctx, tx, item.accountID, map[string]any{
+		unlock := rateGuardAccountLock(item.AccountID)
+		_, err := writer.RestoreAccountToGroup(ctx, item.AccountID, item.GroupID, item.Priority, "rate guard emergency release", map[string]any{
 			"source":        ohlaoRateGuardSource,
-			"group_id":      item.groupID,
-			"group_ids":     []int64{item.groupID},
+			"group_id":      item.GroupID,
+			"group_ids":     []int64{item.GroupID},
 			"emergency":     true,
 			"assignment_on": true,
-		}); err != nil {
-			tx.Rollback()
+		})
+		if err != nil && !errors.Is(err, sub2api.ErrNotFound) {
+			unlock()
 			return err
 		}
-		if err := tx.Commit(); err != nil {
-			return err
+		if delErr := opsDB.WithContext(ctx).Where("account_id = ? AND group_id = ?", item.AccountID, item.GroupID).Delete(&storage.OHLaoRateGuardGroupPause{}).Error; delErr != nil {
+			unlock()
+			return delErr
 		}
+		unlock()
 	}
 	return nil
 }
 
-func releaseOHLaoRateGuardPausedAccounts(ctx context.Context, db *sql.DB, accountIDs map[int64]bool) (int, error) {
-	if len(accountIDs) == 0 {
+func releaseOHLaoRateGuardPausedAccounts(ctx context.Context, opsDB *gorm.DB, subDB *sql.DB, writer sub2api.Writer, accountIDs map[int64]bool) (int, error) {
+	if len(accountIDs) == 0 || opsDB == nil || !opsDB.Migrator().HasTable(&storage.OHLaoRateGuardGroupPause{}) {
 		return 0, nil
 	}
-	rows, err := db.QueryContext(ctx, `
-		select distinct account_id from ohlao_rate_guard_group_pauses order by account_id
-	`)
-	if err != nil {
+	var pausedAccountIDs []int64
+	if err := opsDB.WithContext(ctx).Model(&storage.OHLaoRateGuardGroupPause{}).Distinct("account_id").Order("account_id ASC").Pluck("account_id", &pausedAccountIDs).Error; err != nil {
 		return 0, err
 	}
 	items := []int64{}
-	for rows.Next() {
-		var accountID int64
-		if err := rows.Scan(&accountID); err != nil {
-			rows.Close()
-			return 0, err
-		}
+	for _, accountID := range pausedAccountIDs {
 		if accountIDs[accountID] {
 			items = append(items, accountID)
 		}
 	}
-	err = rows.Err()
-	rows.Close()
-	if err != nil {
-		return 0, err
-	}
 
 	restored := 0
 	for _, accountID := range items {
-		_, count, err := reconcileOHLaoRateGuardExemption(ctx, db, accountID, nil, "")
-		if errors.Is(err, sql.ErrNoRows) {
+		_, count, err := reconcileOHLaoRateGuardExemption(ctx, opsDB, subDB, writer, accountID, nil, "")
+		if errors.Is(err, sql.ErrNoRows) || errors.Is(err, sub2api.ErrNotFound) {
 			continue
 		}
 		if err != nil {
@@ -630,66 +593,156 @@ func releaseOHLaoRateGuardPausedAccounts(ctx context.Context, db *sql.DB, accoun
 
 // If an operator has put a relation back manually, it is no longer owned by
 // the guard and must not be removed again during an automatic recovery pass.
-func reconcileOHLaoRateGuardGroupPauses(ctx context.Context, db *sql.DB) error {
-	_, err := db.ExecContext(ctx, `
-		delete from ohlao_rate_guard_group_pauses p
-		using account_groups ag
-		where ag.account_id = p.account_id and ag.group_id = p.group_id
-	`)
-	return err
+func reconcileOHLaoRateGuardGroupPauses(ctx context.Context, subDB *sql.DB, opsDB *gorm.DB) error {
+	if subDB == nil || opsDB == nil || !opsDB.Migrator().HasTable(&storage.OHLaoRateGuardGroupPause{}) {
+		return nil
+	}
+	var pauses []storage.OHLaoRateGuardGroupPause
+	if err := opsDB.WithContext(ctx).Find(&pauses).Error; err != nil {
+		return err
+	}
+	if len(pauses) == 0 {
+		return nil
+	}
+	acctSet := make(map[int64]bool, len(pauses))
+	acctIDs := make([]int64, 0, len(pauses))
+	for _, p := range pauses {
+		if !acctSet[p.AccountID] {
+			acctSet[p.AccountID] = true
+			acctIDs = append(acctIDs, p.AccountID)
+		}
+	}
+	rows, err := subDB.QueryContext(ctx, `select account_id, group_id from account_groups where account_id = any($1)`, pq.Array(acctIDs))
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	assigned := map[ohlaoRateGuardGroupKey]bool{}
+	for rows.Next() {
+		var accountID, groupID int64
+		if err := rows.Scan(&accountID, &groupID); err != nil {
+			return err
+		}
+		assigned[ohlaoRateGuardGroupKey{AccountID: accountID, GroupID: groupID}] = true
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, p := range pauses {
+		if assigned[ohlaoRateGuardGroupKey{AccountID: p.AccountID, GroupID: p.GroupID}] {
+			if err := opsDB.WithContext(ctx).Where("account_id = ? AND group_id = ?", p.AccountID, p.GroupID).Delete(&storage.OHLaoRateGuardGroupPause{}).Error; err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
-func loadOHLaoRateGuardAccountKeyBaselines(ctx context.Context, db *sql.DB) ([]ohlaoAccountKeyBaseline, error) {
-	accounts, err := loadOHLaoAccountKeyBaselines(ctx, db)
+func loadOHLaoRateGuardAccountKeyBaselines(ctx context.Context, subDB *sql.DB, opsDB *gorm.DB) ([]ohlaoAccountKeyBaseline, error) {
+	accounts, err := loadOHLaoAccountKeyBaselines(ctx, subDB)
 	if err != nil {
 		return nil, err
 	}
+	if opsDB == nil || !opsDB.Migrator().HasTable(&storage.OHLaoRateGuardGroupPause{}) {
+		return accounts, nil
+	}
+	var pauses []storage.OHLaoRateGuardGroupPause
+	if err := opsDB.WithContext(ctx).Order("account_id ASC, group_id ASC").Find(&pauses).Error; err != nil {
+		return nil, err
+	}
+	if len(pauses) == 0 {
+		return accounts, nil
+	}
+
 	byID := make(map[int64]*ohlaoAccountKeyBaseline, len(accounts))
 	for i := range accounts {
 		byID[accounts[i].ID] = &accounts[i]
 	}
 
-	rows, err := db.QueryContext(ctx, `
-		select p.account_id, g.id, coalesce(g.name, ''), coalesce(g.rate_multiplier, 0)
-		from ohlao_rate_guard_group_pauses p
-		join accounts a on a.id = p.account_id and a.deleted_at is null
-		join groups g on g.id = p.group_id
-		left join account_groups ag on ag.account_id = p.account_id and ag.group_id = p.group_id
-		where ag.account_id is null and coalesce(a.credentials->>'api_key', '') <> ''
-		order by p.account_id, g.id
-	`)
+	groupIDSet := make(map[int64]bool, len(pauses))
+	groupIDs := make([]int64, 0, len(pauses))
+	acctSet := make(map[int64]bool, len(pauses))
+	acctIDs := make([]int64, 0, len(pauses))
+	for _, p := range pauses {
+		if !groupIDSet[p.GroupID] {
+			groupIDSet[p.GroupID] = true
+			groupIDs = append(groupIDs, p.GroupID)
+		}
+		if !acctSet[p.AccountID] {
+			acctSet[p.AccountID] = true
+			acctIDs = append(acctIDs, p.AccountID)
+		}
+	}
+
+	type groupMeta struct {
+		name string
+		rate float64
+	}
+	groupInfo := make(map[int64]groupMeta, len(groupIDs))
+	gRows, err := subDB.QueryContext(ctx, `select id, coalesce(name, ''), coalesce(rate_multiplier, 0) from groups where id = any($1) and deleted_at is null`, pq.Array(groupIDs))
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var accountID, groupID int64
-		var groupName string
-		var rateMultiplier float64
-		if err := rows.Scan(&accountID, &groupID, &groupName, &rateMultiplier); err != nil {
+	for gRows.Next() {
+		var gid int64
+		var meta groupMeta
+		if err := gRows.Scan(&gid, &meta.name, &meta.rate); err != nil {
+			gRows.Close()
 			return nil, err
 		}
-		account := byID[accountID]
-		if account == nil || groupID <= 0 {
+		groupInfo[gid] = meta
+	}
+	if err := gRows.Err(); err != nil {
+		gRows.Close()
+		return nil, err
+	}
+	gRows.Close()
+
+	assigned := map[ohlaoRateGuardGroupKey]bool{}
+	agRows, err := subDB.QueryContext(ctx, `select account_id, group_id from account_groups where account_id = any($1)`, pq.Array(acctIDs))
+	if err != nil {
+		return nil, err
+	}
+	for agRows.Next() {
+		var aid, gid int64
+		if err := agRows.Scan(&aid, &gid); err != nil {
+			agRows.Close()
+			return nil, err
+		}
+		assigned[ohlaoRateGuardGroupKey{AccountID: aid, GroupID: gid}] = true
+	}
+	if err := agRows.Err(); err != nil {
+		agRows.Close()
+		return nil, err
+	}
+	agRows.Close()
+
+	for _, p := range pauses {
+		if assigned[ohlaoRateGuardGroupKey{AccountID: p.AccountID, GroupID: p.GroupID}] {
+			continue
+		}
+		account := byID[p.AccountID]
+		meta, hasGroup := groupInfo[p.GroupID]
+		if account == nil || !hasGroup || p.GroupID <= 0 {
 			continue
 		}
 		alreadyPresent := false
 		for _, group := range account.GroupRates {
-			if group.ID == groupID {
+			if group.ID == p.GroupID {
 				alreadyPresent = true
 				break
 			}
 		}
 		if !alreadyPresent {
 			account.GroupRates = append(account.GroupRates, ohlaoSchedulerGroupRate{
-				ID:             groupID,
-				Name:           groupName,
-				RateMultiplier: rateMultiplier,
+				ID:             p.GroupID,
+				Name:           meta.name,
+				RateMultiplier: meta.rate,
 				GuardPaused:    true,
 			})
 		}
 	}
-	return accounts, rows.Err()
+	return accounts, nil
 }
 
 func buildOHLaoRateGuardStates(items []ohlaoRateMonitorItem) map[ohlaoRateGuardGroupKey]*ohlaoRateGuardGroupState {
@@ -737,23 +790,22 @@ func sortedOHLaoRateGuardGroupKeys(states map[ohlaoRateGuardGroupKey]*ohlaoRateG
 	return keys
 }
 
-func applyOHLaoRateGuardGroupState(ctx context.Context, db *sql.DB, state *ohlaoRateGuardGroupState, recoveryMargin float64) (*ohlaoRateGuardTransition, error) {
-	if db == nil || state == nil || state.AccountID <= 0 || state.GroupID <= 0 {
+func applyOHLaoRateGuardGroupState(ctx context.Context, subDB *sql.DB, opsDB *gorm.DB, writer sub2api.Writer, state *ohlaoRateGuardGroupState, recoveryMargin float64) (*ohlaoRateGuardTransition, error) {
+	if subDB == nil || opsDB == nil || writer == nil || state == nil || state.AccountID <= 0 || state.GroupID <= 0 {
 		return nil, nil
 	}
-
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
+	if err := ensureOHLaoRateGuardLocalStorage(opsDB); err != nil {
 		return nil, err
 	}
-	defer tx.Rollback()
+
+	unlock := rateGuardAccountLock(state.AccountID)
+	defer unlock()
 
 	var accountName, status string
-	if err := tx.QueryRowContext(ctx, `
+	if err := subDB.QueryRowContext(ctx, `
 		select coalesce(a.name, ''), coalesce(a.status, '')
 		from accounts a
 		where a.id = $1 and a.deleted_at is null
-		for update of a
 	`, state.AccountID).Scan(&accountName, &status); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil
@@ -764,27 +816,24 @@ func applyOHLaoRateGuardGroupState(ctx context.Context, db *sql.DB, state *ohlao
 		return nil, nil
 	}
 
-	// Read exemptions after acquiring the shared account lock, using a fresh
-	// READ COMMITTED snapshot if a concurrent operator held that lock first.
-	var priority sql.NullInt64
-	var exempt bool
-	if err := tx.QueryRowContext(ctx, `
-		select (select priority from account_groups where account_id = $1 and group_id = $2 for update),
-		       exists (select 1 from ohlao_rate_guard_account_exemptions where account_id = $1)
-	`, state.AccountID, state.GroupID).Scan(&priority, &exempt); err != nil {
+	var exemptCount int64
+	if err := opsDB.WithContext(ctx).Model(&storage.OHLaoRateGuardAccountExemption{}).Where("account_id = ?", state.AccountID).Count(&exemptCount).Error; err != nil {
 		return nil, err
 	}
-	if exempt {
+	if exemptCount > 0 {
 		return nil, nil
 	}
+
+	var priority sql.NullInt64
+	if err := subDB.QueryRowContext(ctx, `select priority from account_groups where account_id = $1 and group_id = $2`, state.AccountID, state.GroupID).Scan(&priority); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return nil, err
+	}
 	assignmentExists := priority.Valid
-	assignmentPriority := int(priority.Int64)
-	var pausedPriority int
+
+	var pauseRecord storage.OHLaoRateGuardGroupPause
 	guardPaused := true
-	if err := tx.QueryRowContext(ctx, `
-		select priority from ohlao_rate_guard_group_pauses where account_id = $1 and group_id = $2 for update
-	`, state.AccountID, state.GroupID).Scan(&pausedPriority); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
+	if err := opsDB.WithContext(ctx).Where("account_id = ? AND group_id = ?", state.AccountID, state.GroupID).First(&pauseRecord).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
 			guardPaused = false
 		} else {
 			return nil, err
@@ -797,10 +846,8 @@ func applyOHLaoRateGuardGroupState(ctx context.Context, db *sql.DB, state *ohlao
 	}
 	item := primaryOHLaoRateGuardItem(state, action)
 	payload := map[string]any{
-		"source":   ohlaoRateGuardSource,
-		"group_id": state.GroupID,
-		// Sub2API rebuilds payload.group_ids. The removed group is absent
-		// from the account's new memberships, so fallback cannot cover it.
+		"source":                    ohlaoRateGuardSource,
+		"group_id":                  state.GroupID,
 		"group_ids":                 []int64{state.GroupID},
 		"local_group":               item.LocalGroup,
 		"margin":                    item.Margin,
@@ -809,39 +856,47 @@ func applyOHLaoRateGuardGroupState(ctx context.Context, db *sql.DB, state *ohlao
 	}
 	if action == ohlaoRateGuardActionPause {
 		reasonText := fmt.Sprintf("%s %s margin %s", ohlaoRateGuardReasonPrefix, item.LocalGroup, formatOHLaoRateMargin(item.Margin))
-		if _, err := tx.ExecContext(ctx, `
-			delete from account_groups where account_id = $1 and group_id = $2
-		`, state.AccountID, state.GroupID); err != nil {
-			return nil, err
-		}
-		if _, err := tx.ExecContext(ctx, `
-			insert into ohlao_rate_guard_group_pauses (account_id, group_id, priority, paused_at, updated_at)
-			values ($1, $2, $3, now(), now())
-			on conflict (account_id, group_id) do update set priority = excluded.priority, updated_at = now()
-		`, state.AccountID, state.GroupID, assignmentPriority); err != nil {
-			return nil, err
-		}
 		payload["reason"] = reasonText
+		removed, prevPriority, err := writer.RemoveAccountFromGroup(ctx, state.AccountID, state.GroupID, reasonText, payload)
+		if err != nil {
+			if errors.Is(err, sub2api.ErrNotFound) {
+				return nil, nil
+			}
+			return nil, err
+		}
+		if !removed {
+			return nil, nil
+		}
+		now := time.Now()
+		record := storage.OHLaoRateGuardGroupPause{
+			AccountID: state.AccountID,
+			GroupID:   state.GroupID,
+			Priority:  prevPriority,
+			PausedAt:  now,
+			UpdatedAt: now,
+		}
+		if err := opsDB.WithContext(ctx).Clauses(clause.OnConflict{
+			Columns:   []clause.Column{{Name: "account_id"}, {Name: "group_id"}},
+			DoUpdates: clause.AssignmentColumns([]string{"priority", "updated_at"}),
+		}).Create(&record).Error; err != nil {
+			return nil, err
+		}
 	} else {
-		if _, err := tx.ExecContext(ctx, `
-			insert into account_groups (account_id, group_id, priority)
-			values ($1, $2, $3)
-			on conflict (account_id, group_id) do nothing
-		`, state.AccountID, state.GroupID, pausedPriority); err != nil {
-			return nil, err
-		}
-		if _, err := tx.ExecContext(ctx, `
-			delete from ohlao_rate_guard_group_pauses where account_id = $1 and group_id = $2
-		`, state.AccountID, state.GroupID); err != nil {
-			return nil, err
-		}
 		payload["reason"] = "rate margin recovered"
-	}
-	if err := enqueueOHLaoSchedulerAccountChanged(ctx, tx, state.AccountID, payload); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
+		restored, err := writer.RestoreAccountToGroup(ctx, state.AccountID, state.GroupID, pauseRecord.Priority, "rate margin recovered", payload)
+		if err != nil {
+			if errors.Is(err, sub2api.ErrNotFound) {
+				_ = opsDB.WithContext(ctx).Where("account_id = ? AND group_id = ?", state.AccountID, state.GroupID).Delete(&storage.OHLaoRateGuardGroupPause{}).Error
+				return nil, nil
+			}
+			return nil, err
+		}
+		if err := opsDB.WithContext(ctx).Where("account_id = ? AND group_id = ?", state.AccountID, state.GroupID).Delete(&storage.OHLaoRateGuardGroupPause{}).Error; err != nil {
+			return nil, err
+		}
+		if !restored {
+			return nil, nil
+		}
 	}
 	return &ohlaoRateGuardTransition{
 		Action:      action,
@@ -878,8 +933,8 @@ func decideOHLaoRateGuardAction(assignmentExists bool, guardPaused bool, state *
 // Legacy versions globally paused accounts. Convert only fully observed guard
 // pauses after their group-level records have been reconciled; manual pauses
 // and partially unknown accounts remain untouched.
-func migrateOHLaoLegacyRateGuardPauses(ctx context.Context, db *sql.DB, states map[ohlaoRateGuardGroupKey]*ohlaoRateGuardGroupState) error {
-	_, err := migrateOHLaoLegacyRateGuardPausesBatch(ctx, db, states, 0)
+func migrateOHLaoLegacyRateGuardPauses(ctx context.Context, db *sql.DB, writer sub2api.Writer, states map[ohlaoRateGuardGroupKey]*ohlaoRateGuardGroupState) error {
+	_, err := migrateOHLaoLegacyRateGuardPausesBatch(ctx, db, writer, states, 0)
 	return err
 }
 
@@ -891,8 +946,11 @@ type ohlaoRateGuardLegacyBatchResult struct {
 	Cursor    int64
 }
 
-func migrateOHLaoLegacyRateGuardPausesBatch(ctx context.Context, db *sql.DB, states map[ohlaoRateGuardGroupKey]*ohlaoRateGuardGroupState, afterID int64) (ohlaoRateGuardLegacyBatchResult, error) {
+func migrateOHLaoLegacyRateGuardPausesBatch(ctx context.Context, db *sql.DB, writer sub2api.Writer, states map[ohlaoRateGuardGroupKey]*ohlaoRateGuardGroupState, afterID int64) (ohlaoRateGuardLegacyBatchResult, error) {
 	result := ohlaoRateGuardLegacyBatchResult{Cursor: afterID}
+	if db == nil || writer == nil {
+		return result, nil
+	}
 	byAccount := make(map[int64][]*ohlaoRateGuardGroupState)
 	for _, state := range states {
 		byAccount[state.AccountID] = append(byAccount[state.AccountID], state)
@@ -934,7 +992,7 @@ func migrateOHLaoLegacyRateGuardPausesBatch(ctx context.Context, db *sql.DB, sta
 			break
 		}
 		candidateCtx, cancel := context.WithTimeout(ctx, ohlaoRateGuardCandidateTimeout)
-		err := migrateOHLaoLegacyRateGuardAccount(candidateCtx, db, accountID, byAccount[accountID])
+		err := migrateOHLaoLegacyRateGuardAccount(candidateCtx, writer, accountID, byAccount[accountID])
 		cancel()
 		result.Attempted++
 		// Failed or uncertain transactions must not monopolize every later run.
@@ -968,55 +1026,27 @@ func rotateOHLaoLegacyRateGuardAccountIDs(ids []int64, afterID int64) []int64 {
 	return append(ordered, ids[:index]...)
 }
 
-func migrateOHLaoLegacyRateGuardAccount(ctx context.Context, db *sql.DB, accountID int64, states []*ohlaoRateGuardGroupState) error {
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	var status string
-	var schedulable bool
-	var reason sql.NullString
-	err = tx.QueryRowContext(ctx, `
-		select coalesce(status, ''), coalesce(schedulable, false), temp_unschedulable_reason
-		from accounts where id = $1 and deleted_at is null for update
-	`, accountID).Scan(&status, &schedulable, &reason)
-	if errors.Is(err, sql.ErrNoRows) {
+func migrateOHLaoLegacyRateGuardAccount(ctx context.Context, writer sub2api.Writer, accountID int64, states []*ohlaoRateGuardGroupState) error {
+	if writer == nil {
 		return nil
 	}
-	if err != nil {
-		return err
-	}
-	if status != "active" || schedulable || !isOHLaoRateGuardReason(reason.String) {
-		return nil
-	}
-	// If a group change failed or was concurrently restored, keep the legacy
-	// account pause until a future pass reconciles that inversion successfully.
+	invertedGroupIDs := make([]int64, 0)
 	for _, state := range states {
-		if len(state.Inverted) == 0 {
-			continue
-		}
-		var assigned bool
-		if err := tx.QueryRowContext(ctx, `select exists (select 1 from account_groups where account_id = $1 and group_id = $2)`, accountID, state.GroupID).Scan(&assigned); err != nil {
-			return err
-		}
-		if assigned {
-			return nil
+		if state != nil && len(state.Inverted) > 0 {
+			invertedGroupIDs = append(invertedGroupIDs, state.GroupID)
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `
-		update accounts set schedulable = true, temp_unschedulable_until = null,
-		temp_unschedulable_reason = null, updated_at = now() where id = $1 and deleted_at is null
-	`, accountID); err != nil {
-		return err
-	}
-	if err := enqueueOHLaoSchedulerAccountChanged(ctx, tx, accountID, map[string]any{
-		"source": ohlaoRateGuardSource,
-		"reason": "migrated from account rate guard to group rate guard",
-	}); err != nil {
-		return err
-	}
-	return tx.Commit()
+	_, err := writer.ClearLegacyRateGuardPause(
+		ctx,
+		accountID,
+		[]string{ohlaoRateGuardReasonPrefix, ohlaoLegacyRateMonitorReason},
+		invertedGroupIDs,
+		map[string]any{
+			"source": ohlaoRateGuardSource,
+			"reason": "migrated from account rate guard to group rate guard",
+		},
+	)
+	return err
 }
 
 func isOHLaoRateGuardReason(reason string) bool {

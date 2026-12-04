@@ -584,7 +584,31 @@ func authorizeOHLaoGroupStatus(c *gin.Context, d *Deps) bool {
 		return false
 	}
 
-	return isInternalStatusRequestIP(c.Request.RemoteAddr)
+	return !hasProxyForwardHeaders(c.Request) && isInternalStatusRequestIP(c.Request.RemoteAddr)
+}
+
+var proxyForwardHeaderNames = []string{
+	"X-Forwarded-For",
+	"X-Real-IP",
+	"Forwarded",
+	"CF-Connecting-IP",
+	"True-Client-IP",
+	"X-Forwarded-Host",
+	"X-Forwarded-Proto",
+	"X-Forwarded-Prefix",
+	"Via",
+}
+
+func hasProxyForwardHeaders(r *http.Request) bool {
+	if r == nil {
+		return false
+	}
+	for _, name := range proxyForwardHeaderNames {
+		if strings.TrimSpace(r.Header.Get(name)) != "" {
+			return true
+		}
+	}
+	return false
 }
 
 var tailscaleCGNATNet = &net.IPNet{

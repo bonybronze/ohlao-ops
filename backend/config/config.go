@@ -156,11 +156,13 @@ type SecurityConfig struct {
 // Enabled=true 时 Username/Password 是写死的管理员凭据，TokenSecret 用于签发 HMAC token。
 // 如果 TokenSecret 为空，会回退使用 Security.AppSecret，保证有合理默认。
 type AuthConfig struct {
-	Enabled         bool   `mapstructure:"enabled" yaml:"enabled" json:"enabled"`
-	Username        string `mapstructure:"username" yaml:"username" json:"username"`
-	Password        string `mapstructure:"password" yaml:"password" json:"password"`
-	TokenSecret     string `mapstructure:"tokenSecret" yaml:"tokenSecret" json:"tokenSecret"`
-	SessionTTLHours int    `mapstructure:"sessionTTLHours" yaml:"sessionTTLHours" json:"sessionTTLHours"`
+	Enabled               bool   `mapstructure:"enabled" yaml:"enabled" json:"enabled"`
+	Username              string `mapstructure:"username" yaml:"username" json:"username"`
+	Password              string `mapstructure:"password" yaml:"password" json:"password"`
+	PasswordConfigured    bool   `mapstructure:"-" yaml:"-" json:"passwordConfigured,omitempty"`
+	TokenSecret           string `mapstructure:"tokenSecret" yaml:"tokenSecret" json:"tokenSecret"`
+	TokenSecretConfigured bool   `mapstructure:"-" yaml:"-" json:"tokenSecretConfigured,omitempty"`
+	SessionTTLHours       int    `mapstructure:"sessionTTLHours" yaml:"sessionTTLHours" json:"sessionTTLHours"`
 }
 
 type SchedulerConfig struct {
@@ -511,6 +513,7 @@ type ProxyConfig struct {
 	Port                int    `mapstructure:"port" yaml:"port" json:"port"`
 	Username            string `mapstructure:"username" yaml:"username" json:"username"`
 	Password            string `mapstructure:"password" yaml:"password" json:"password"`
+	PasswordConfigured  bool   `mapstructure:"-" yaml:"-" json:"passwordConfigured,omitempty"`
 }
 
 const (
@@ -561,14 +564,15 @@ type BackupConfig struct {
 }
 
 type BackupRemoteConfig struct {
-	Enabled         bool   `mapstructure:"enabled" yaml:"enabled" json:"enabled"`
-	Provider        string `mapstructure:"provider" yaml:"provider" json:"provider"`
-	Endpoint        string `mapstructure:"endpoint" yaml:"endpoint" json:"endpoint"`
-	Region          string `mapstructure:"region" yaml:"region" json:"region"`
-	Bucket          string `mapstructure:"bucket" yaml:"bucket" json:"bucket"`
-	Prefix          string `mapstructure:"prefix" yaml:"prefix" json:"prefix"`
-	AccessKeyID     string `mapstructure:"accessKeyID" yaml:"accessKeyID" json:"accessKeyID"`
-	SecretAccessKey string `mapstructure:"secretAccessKey" yaml:"secretAccessKey" json:"secretAccessKey"`
+	Enabled                   bool   `mapstructure:"enabled" yaml:"enabled" json:"enabled"`
+	Provider                  string `mapstructure:"provider" yaml:"provider" json:"provider"`
+	Endpoint                  string `mapstructure:"endpoint" yaml:"endpoint" json:"endpoint"`
+	Region                    string `mapstructure:"region" yaml:"region" json:"region"`
+	Bucket                    string `mapstructure:"bucket" yaml:"bucket" json:"bucket"`
+	Prefix                    string `mapstructure:"prefix" yaml:"prefix" json:"prefix"`
+	AccessKeyID               string `mapstructure:"accessKeyID" yaml:"accessKeyID" json:"accessKeyID"`
+	SecretAccessKey           string `mapstructure:"secretAccessKey" yaml:"secretAccessKey" json:"secretAccessKey"`
+	SecretAccessKeyConfigured bool   `mapstructure:"-" yaml:"-" json:"secretAccessKeyConfigured,omitempty"`
 }
 
 func (b BackupConfig) WithDefaults() BackupConfig {

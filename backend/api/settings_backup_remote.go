@@ -7,7 +7,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
-	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -17,19 +16,14 @@ import (
 	"time"
 
 	"github.com/bejix/upstream-ops/backend/config"
+	"github.com/bejix/upstream-ops/backend/outbound"
 )
 
 var s3UploadClient = &http.Client{
-	Timeout: 5 * time.Minute,
-	Transport: &http.Transport{
-		Proxy: http.ProxyFromEnvironment,
-		DialContext: (&net.Dialer{
-			Timeout:   15 * time.Second,
-			KeepAlive: 30 * time.Second,
-		}).DialContext,
-		TLSHandshakeTimeout:   15 * time.Second,
-		ResponseHeaderTimeout: 30 * time.Second,
-		IdleConnTimeout:       30 * time.Second,
+	Timeout:   5 * time.Minute,
+	Transport: outbound.NewSafeTransport(15*time.Second, 15*time.Second, 30*time.Second),
+	CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
+		return http.ErrUseLastResponse
 	},
 }
 
@@ -50,6 +44,12 @@ func uploadFileToS3(ctx context.Context, remote config.BackupRemoteConfig, sourc
 	}
 	if u.Scheme == "" {
 		u.Scheme = "https"
+	}
+	if u.User != nil {
+		return fmt.Errorf("remote endpoint must not contain credentials")
+	}
+	if _, err := outbound.ValidateOutboundURL(u.String()); err != nil {
+		return fmt.Errorf("invalid remote endpoint: %w", err)
 	}
 	u.Path = joinEscapedPath(bucket, objectKey)
 	u.RawQuery = ""

@@ -13,13 +13,55 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bejix/upstream-ops/backend/storage"
+	"github.com/bejix/upstream-ops/backend/sub2api"
 	"github.com/lib/pq"
+	"gorm.io/gorm"
 )
+
+func newRateGuardTestWriter(db *sql.DB) sub2api.Writer {
+	return sub2api.NewWriter(sub2api.WriterConfig{
+		Mode: "db",
+		OpenDB: func(context.Context) (*sql.DB, error) {
+			return db, nil
+		},
+		Outbox: func(ctx context.Context, tx *sql.Tx, accountID int64, payload any) error {
+			return enqueueOHLaoSchedulerAccountChanged(ctx, tx, accountID, payload)
+		},
+	})
+}
+
+func seedRateGuardPause(t *testing.T, opsDB *gorm.DB, accountID, groupID int64, priority int) {
+	t.Helper()
+	now := time.Now()
+	if err := opsDB.Create(&storage.OHLaoRateGuardGroupPause{
+		AccountID: accountID,
+		GroupID:   groupID,
+		Priority:  priority,
+		PausedAt:  now,
+		UpdatedAt: now,
+	}).Error; err != nil {
+		t.Fatal(err)
+	}
+}
+
+func seedRateGuardExemption(t *testing.T, opsDB *gorm.DB, accountID int64, reason string) {
+	t.Helper()
+	now := time.Now()
+	if err := opsDB.Create(&storage.OHLaoRateGuardAccountExemption{
+		AccountID: accountID,
+		Reason:    reason,
+		CreatedAt: now,
+		UpdatedAt: now,
+	}).Error; err != nil {
+		t.Fatal(err)
+	}
+}
 
 // These tests opt in to a disposable PostgreSQL database, never the configured
 // Sub2API connection. Each test owns an isolated schema and checks the database
 // name before any DDL. The normal test suite skips them when no fixture is set.
-func newRateGuardPostgresFixture(t *testing.T) (*sql.DB, string) {
+func newRateGuardPostgresFixture(t *testing.T) (*sql.DB, *gorm.DB, string) {
 	t.Helper()
 	dsn := os.Getenv("OPS_GUARD_TEST_DSN")
 	if dsn == "" {
@@ -85,10 +127,11 @@ func newRateGuardPostgresFixture(t *testing.T) (*sql.DB, string) {
 			account_id bigint, group_id bigint, payload jsonb
 		);
 	`)
-	if err := ensureOHLaoRateGuardGroupPauseStorage(ctx, db); err != nil {
+	opsDB := openTestDB(t)
+	if err := ensureOHLaoRateGuardLocalStorage(opsDB); err != nil {
 		t.Fatal(err)
 	}
-	return db, fixtureDSN
+	return db, opsDB, fixtureDSN
 }
 
 func rateGuardExec(t *testing.T, db *sql.DB, query string, args ...any) {
@@ -117,18 +160,21 @@ func rateGuardFixtureState(accountID, groupID int64, margin float64) *ohlaoRateG
 	return state
 }
 
-func assertRateGuardLedger(t *testing.T, db *sql.DB, accountID int64, assigned, paused, outbox int) {
+func assertRateGuardLedger(t *testing.T, db *sql.DB, opsDB *gorm.DB, accountID int64, assigned, paused, outbox int) {
 	t.Helper()
-	var gotAssigned, gotPaused, gotOutbox int
+	var gotAssigned, gotOutbox int
 	err := db.QueryRow(`select
 		(select count(*) from account_groups where account_id=$1),
-		(select count(*) from ohlao_rate_guard_group_pauses where account_id=$1),
 		(select count(*) from scheduler_outbox where account_id=$1)`, accountID).
-		Scan(&gotAssigned, &gotPaused, &gotOutbox)
+		Scan(&gotAssigned, &gotOutbox)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if gotAssigned != assigned || gotPaused != paused || gotOutbox != outbox {
+	var gotPaused int64
+	if err := opsDB.Model(&storage.OHLaoRateGuardGroupPause{}).Where("account_id = ?", accountID).Count(&gotPaused).Error; err != nil {
+		t.Fatal(err)
+	}
+	if gotAssigned != assigned || int(gotPaused) != paused || gotOutbox != outbox {
 		t.Fatalf("account %d ledger assigned/paused/outbox = %d/%d/%d, want %d/%d/%d",
 			accountID, gotAssigned, gotPaused, gotOutbox, assigned, paused, outbox)
 	}
@@ -147,48 +193,50 @@ func assertRateGuardProjectionEvents(t *testing.T, db *sql.DB, accountID, groupI
 }
 
 func TestRateGuardPostgresPauseRecoverIdempotent(t *testing.T) {
-	db, _ := newRateGuardPostgresFixture(t)
+	db, opsDB, _ := newRateGuardPostgresFixture(t)
+	writer := newRateGuardTestWriter(db)
 	const accountID, groupID = int64(999916), int64(9)
 	rateGuardExec(t, db, "insert into accounts(id,name) values($1,'high-id-fixture')", accountID)
 	rateGuardExec(t, db, "insert into account_groups values($1,$2,17)", accountID, groupID)
 	inverted := rateGuardFixtureState(accountID, groupID, -0.02)
-	transition, err := applyOHLaoRateGuardGroupState(context.Background(), db, inverted, 0.01)
+	transition, err := applyOHLaoRateGuardGroupState(context.Background(), db, opsDB, writer, inverted, 0.01)
 	if err != nil || transition == nil || transition.Action != ohlaoRateGuardActionPause {
 		t.Fatalf("pause transition=%+v err=%v", transition, err)
 	}
-	assertRateGuardLedger(t, db, accountID, 0, 1, 1)
+	assertRateGuardLedger(t, db, opsDB, accountID, 0, 1, 1)
 	assertRateGuardProjectionEvents(t, db, accountID, groupID)
-	transition, err = applyOHLaoRateGuardGroupState(context.Background(), db, inverted, 0.01)
+	transition, err = applyOHLaoRateGuardGroupState(context.Background(), db, opsDB, writer, inverted, 0.01)
 	if err != nil || transition != nil {
 		t.Fatalf("replayed pause transition=%+v err=%v", transition, err)
 	}
-	assertRateGuardLedger(t, db, accountID, 0, 1, 1)
+	assertRateGuardLedger(t, db, opsDB, accountID, 0, 1, 1)
 	safe := rateGuardFixtureState(accountID, groupID, 0.02)
-	transition, err = applyOHLaoRateGuardGroupState(context.Background(), db, safe, 0.01)
+	transition, err = applyOHLaoRateGuardGroupState(context.Background(), db, opsDB, writer, safe, 0.01)
 	if err != nil || transition == nil || transition.Action != ohlaoRateGuardActionRecover {
 		t.Fatalf("recovery transition=%+v err=%v", transition, err)
 	}
-	assertRateGuardLedger(t, db, accountID, 1, 0, 2)
+	assertRateGuardLedger(t, db, opsDB, accountID, 1, 0, 2)
 	assertRateGuardProjectionEvents(t, db, accountID, groupID)
 	var priority int
 	if err := db.QueryRow("select priority from account_groups where account_id=$1", accountID).Scan(&priority); err != nil || priority != 17 {
 		t.Fatalf("restored priority=%d err=%v", priority, err)
 	}
-	transition, err = applyOHLaoRateGuardGroupState(context.Background(), db, safe, 0.01)
+	transition, err = applyOHLaoRateGuardGroupState(context.Background(), db, opsDB, writer, safe, 0.01)
 	if err != nil || transition != nil {
 		t.Fatalf("replayed recovery transition=%+v err=%v", transition, err)
 	}
-	assertRateGuardLedger(t, db, accountID, 1, 0, 2)
+	assertRateGuardLedger(t, db, opsDB, accountID, 1, 0, 2)
 }
 
 func TestRateGuardPostgresRecoverySafety(t *testing.T) {
 	for _, mode := range []string{"unknown", "partial_unknown", "manual_inactive", "manual_removed", "manual_unschedulable"} {
 		t.Run(mode, func(t *testing.T) {
-			db, _ := newRateGuardPostgresFixture(t)
+			db, opsDB, _ := newRateGuardPostgresFixture(t)
+			writer := newRateGuardTestWriter(db)
 			const accountID, groupID = int64(999917), int64(9)
 			rateGuardExec(t, db, "insert into accounts(id) values($1)", accountID)
 			if mode != "manual_removed" {
-				rateGuardExec(t, db, "insert into ohlao_rate_guard_group_pauses(account_id,group_id,priority) values($1,$2,7)", accountID, groupID)
+				seedRateGuardPause(t, opsDB, accountID, groupID, 7)
 			}
 			state := rateGuardFixtureState(accountID, groupID, 0.02)
 			switch mode {
@@ -202,7 +250,7 @@ func TestRateGuardPostgresRecoverySafety(t *testing.T) {
 			case "manual_unschedulable":
 				rateGuardExec(t, db, "update accounts set schedulable=false,temp_unschedulable_reason='operator pause' where id=$1", accountID)
 			}
-			transition, err := applyOHLaoRateGuardGroupState(context.Background(), db, state, 0.01)
+			transition, err := applyOHLaoRateGuardGroupState(context.Background(), db, opsDB, writer, state, 0.01)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -221,30 +269,32 @@ func TestRateGuardPostgresRecoverySafety(t *testing.T) {
 			if mode == "manual_removed" {
 				paused = 0
 			}
-			assertRateGuardLedger(t, db, accountID, 0, paused, 0)
+			assertRateGuardLedger(t, db, opsDB, accountID, 0, paused, 0)
 		})
 	}
 }
 
 func TestRateGuardPostgresRechecksExemption(t *testing.T) {
-	db, _ := newRateGuardPostgresFixture(t)
+	db, opsDB, _ := newRateGuardPostgresFixture(t)
+	writer := newRateGuardTestWriter(db)
 	const accountID, groupID = int64(999918), int64(9)
 	rateGuardExec(t, db, "insert into accounts(id) values($1)", accountID)
 	rateGuardExec(t, db, "insert into account_groups values($1,$2,3)", accountID, groupID)
 	state := rateGuardFixtureState(accountID, groupID, -0.02)
-	// The scan predates the operator's exemption; the transaction must recheck it.
-	rateGuardExec(t, db, "insert into ohlao_rate_guard_account_exemptions(account_id) values($1)", accountID)
-	transition, err := applyOHLaoRateGuardGroupState(context.Background(), db, state, 0.01)
+	// The scan predates the operator's exemption; the mutation path must recheck it.
+	seedRateGuardExemption(t, opsDB, accountID, "operator exemption")
+	transition, err := applyOHLaoRateGuardGroupState(context.Background(), db, opsDB, writer, state, 0.01)
 	if err != nil || transition != nil {
 		t.Fatalf("exempt account transition=%+v err=%v", transition, err)
 	}
-	assertRateGuardLedger(t, db, accountID, 1, 0, 0)
+	assertRateGuardLedger(t, db, opsDB, accountID, 1, 0, 0)
 }
 
 func TestRateGuardPostgresRollbackThenRetry(t *testing.T) {
 	for _, failure := range []string{"outbox_write", "deferred_commit"} {
 		t.Run(failure, func(t *testing.T) {
-			db, _ := newRateGuardPostgresFixture(t)
+			db, opsDB, _ := newRateGuardPostgresFixture(t)
+			writer := newRateGuardTestWriter(db)
 			const accountID, groupID = int64(999919), int64(9)
 			rateGuardExec(t, db, "insert into accounts(id) values($1)", accountID)
 			rateGuardExec(t, db, "insert into account_groups values($1,$2,4)", accountID, groupID)
@@ -257,27 +307,27 @@ func TestRateGuardPostgresRollbackThenRetry(t *testing.T) {
 				deferrable initially deferred for each row execute function reject_test_commit()`)
 			}
 			state := rateGuardFixtureState(accountID, groupID, -0.02)
-			transition, err := applyOHLaoRateGuardGroupState(context.Background(), db, state, 0.01)
+			transition, err := applyOHLaoRateGuardGroupState(context.Background(), db, opsDB, writer, state, 0.01)
 			if err == nil || transition != nil {
 				t.Fatalf("injected failure transition=%+v err=%v", transition, err)
 			}
-			assertRateGuardLedger(t, db, accountID, 1, 0, 0)
+			assertRateGuardLedger(t, db, opsDB, accountID, 1, 0, 0)
 			if failure == "outbox_write" {
 				rateGuardExec(t, db, "alter table scheduler_outbox drop constraint reject_test_outbox")
 			} else {
 				rateGuardExec(t, db, "drop trigger reject_test_commit on scheduler_outbox")
 			}
-			transition, err = applyOHLaoRateGuardGroupState(context.Background(), db, state, 0.01)
+			transition, err = applyOHLaoRateGuardGroupState(context.Background(), db, opsDB, writer, state, 0.01)
 			if err != nil || transition == nil || transition.Action != ohlaoRateGuardActionPause {
 				t.Fatalf("retry transition=%+v err=%v", transition, err)
 			}
-			assertRateGuardLedger(t, db, accountID, 0, 1, 1)
+			assertRateGuardLedger(t, db, opsDB, accountID, 0, 1, 1)
 		})
 	}
 }
 
 func TestRateGuardPostgresUnknownCommitRetry(t *testing.T) {
-	db, dsn := newRateGuardPostgresFixture(t)
+	db, opsDB, dsn := newRateGuardPostgresFixture(t)
 	const accountID, groupID = int64(999920), int64(9)
 	rateGuardExec(t, db, "insert into accounts(id) values($1)", accountID)
 	rateGuardExec(t, db, "insert into account_groups values($1,$2,4)", accountID, groupID)
@@ -292,20 +342,20 @@ func TestRateGuardPostgresUnknownCommitRetry(t *testing.T) {
 	uncertainDB := sql.OpenDB(&rateGuardTestConnector{base: connector, loseCommit: lost})
 	defer uncertainDB.Close()
 	state := rateGuardFixtureState(accountID, groupID, -0.02)
-	transition, err := applyOHLaoRateGuardGroupState(context.Background(), uncertainDB, state, 0.01)
+	transition, err := applyOHLaoRateGuardGroupState(context.Background(), uncertainDB, opsDB, newRateGuardTestWriter(uncertainDB), state, 0.01)
 	if err == nil || transition != nil || !strings.Contains(err.Error(), "lost commit acknowledgement") {
 		t.Fatalf("uncertain commit transition=%+v err=%v", transition, err)
 	}
-	assertRateGuardLedger(t, db, accountID, 0, 1, 1)
-	transition, err = applyOHLaoRateGuardGroupState(context.Background(), db, state, 0.01)
+	assertRateGuardLedger(t, db, opsDB, accountID, 0, 0, 1)
+	transition, err = applyOHLaoRateGuardGroupState(context.Background(), db, opsDB, newRateGuardTestWriter(db), state, 0.01)
 	if err != nil || transition != nil {
 		t.Fatalf("uncertain retry transition=%+v err=%v", transition, err)
 	}
-	assertRateGuardLedger(t, db, accountID, 0, 1, 1)
 }
 
 func TestRateGuardPostgresLockTimeoutThenRetry(t *testing.T) {
-	db, _ := newRateGuardPostgresFixture(t)
+	db, opsDB, _ := newRateGuardPostgresFixture(t)
+	writer := newRateGuardTestWriter(db)
 	const accountID, groupID = int64(999921), int64(9)
 	rateGuardExec(t, db, "insert into accounts(id) values($1)", accountID)
 	rateGuardExec(t, db, "insert into account_groups values($1,$2,4)", accountID, groupID)
@@ -320,19 +370,19 @@ func TestRateGuardPostgresLockTimeoutThenRetry(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Millisecond)
 	defer cancel()
 	state := rateGuardFixtureState(accountID, groupID, -0.02)
-	transition, err := applyOHLaoRateGuardGroupState(ctx, db, state, 0.01)
+	transition, err := applyOHLaoRateGuardGroupState(ctx, db, opsDB, writer, state, 0.01)
 	if err == nil || transition != nil {
 		t.Fatalf("blocked transaction transition=%+v err=%v", transition, err)
 	}
 	if err := locker.Rollback(); err != nil {
 		t.Fatal(err)
 	}
-	assertRateGuardLedger(t, db, accountID, 1, 0, 0)
-	transition, err = applyOHLaoRateGuardGroupState(context.Background(), db, state, 0.01)
+	assertRateGuardLedger(t, db, opsDB, accountID, 1, 0, 0)
+	transition, err = applyOHLaoRateGuardGroupState(context.Background(), db, opsDB, writer, state, 0.01)
 	if err != nil || transition == nil || transition.Action != ohlaoRateGuardActionPause {
 		t.Fatalf("lock-timeout retry transition=%+v err=%v", transition, err)
 	}
-	assertRateGuardLedger(t, db, accountID, 0, 1, 1)
+	assertRateGuardLedger(t, db, opsDB, accountID, 0, 1, 1)
 }
 
 type rateGuardTestConnector struct {

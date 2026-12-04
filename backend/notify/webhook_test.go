@@ -12,10 +12,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bejix/upstream-ops/backend/outbound"
 	"github.com/bejix/upstream-ops/backend/storage"
 )
 
 func TestWebhookOpsBotFormatAndHeaders(t *testing.T) {
+	defer outbound.SetAllowPrivateTargetsForTest(true)()
 	var gotHeader string
 	var gotPayload map[string]any
 
@@ -50,6 +52,7 @@ func TestWebhookOpsBotFormatAndHeaders(t *testing.T) {
 }
 
 func TestWebhookCustomJSONEscaping(t *testing.T) {
+	defer outbound.SetAllowPrivateTargetsForTest(true)()
 	var gotPayload map[string]any
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -80,6 +83,7 @@ func TestWebhookCustomJSONEscaping(t *testing.T) {
 }
 
 func TestWebhookPermanent4xxDoesNotRetryAnd5xxRetries(t *testing.T) {
+	defer outbound.SetAllowPrivateTargetsForTest(true)()
 	dispatcher := NewDispatcher(nil, nil, nil, Policy{SendMaxAttempts: 3})
 
 	t.Run("412 skips retry", func(t *testing.T) {
@@ -185,5 +189,34 @@ func TestNotifyHTTPClientHasTimeouts(t *testing.T) {
 	}
 	if tr.TLSHandshakeTimeout <= 0 || tr.ResponseHeaderTimeout <= 0 || tr.IdleConnTimeout <= 0 {
 		t.Fatalf("expected bounded transport timeouts, got %+v", tr)
+	}
+}
+
+func TestWebhookBlocksSSRFTargetsAndUnsafeMethods(t *testing.T) {
+	defer outbound.SetAllowPrivateTargetsForTest(false)()
+
+	blockedURLs := []string{
+		"http://127.0.0.1:8080/hook",
+		"http://169.254.169.254/latest/meta-data/",
+		"http://10.0.0.1/internal",
+		"http://192.168.1.1/hook",
+		"http://[::1]:8080/hook",
+		"http://localhost/hook",
+		"file:///etc/passwd",
+		"gopher://127.0.0.1:6379/_INFO",
+	}
+	for _, u := range blockedURLs {
+		if _, err := newWebhook(`{"url":"` + u + `"}`); err == nil {
+			t.Fatalf("expected SSRF/scheme block for webhook URL %q", u)
+		}
+	}
+
+	for _, badMethod := range []string{"GET", "DELETE", "CONNECT", "TRACE"} {
+		if _, err := newWebhook(`{"url":"https://hooks.example.com/notify","method":"` + badMethod + `"}`); err == nil {
+			t.Fatalf("expected method %q to be rejected", badMethod)
+		}
+	}
+	if _, err := newWebhook(`{"url":"https://hooks.example.com/notify","method":"put"}`); err != nil {
+		t.Fatalf("expected PUT method to be allowed, got %v", err)
 	}
 }

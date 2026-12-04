@@ -17,7 +17,6 @@ import (
 )
 
 var sub2DBPool = sub2api.NewDBPool(func(oldDB *sql.DB) {
-	rateGuardStorageReady.Delete(oldDB)
 	security.ClearSub2TableCache(oldDB)
 })
 
@@ -53,10 +52,13 @@ func NewSub2APIWriter() sub2api.Writer {
 }
 
 func newSub2APIWriter() sub2api.Writer {
-	outbox := func(ctx context.Context, tx *sql.Tx, accountID int64, payload any) error {
+	cfg := sub2api.WriterConfigFromEnv(openSub2DB, func(ctx context.Context, tx *sql.Tx, accountID int64, payload any) error {
 		return enqueueOHLaoSchedulerAccountChanged(ctx, tx, accountID, payload)
+	})
+	cfg.FullRebuildOutbox = func(ctx context.Context, tx *sql.Tx, payload any) error {
+		return enqueueOHLaoSchedulerFullRebuild(ctx, tx, payload)
 	}
-	return sub2api.NewWriter(sub2api.WriterConfigFromEnv(openSub2DB, outbox))
+	return sub2api.NewWriter(cfg)
 }
 
 const (

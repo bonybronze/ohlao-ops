@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/bejix/upstream-ops/backend/config"
@@ -52,11 +53,21 @@ var proxyIPProviders = []proxyIPProvider{
 	},
 }
 
-func testProxy(c *gin.Context) {
+func testProxy(c *gin.Context, d *Deps) {
 	var in config.ProxyConfig
 	if err := c.ShouldBindJSON(&in); err != nil {
 		fail(c, http.StatusBadRequest, err)
 		return
+	}
+	if in.Password == "" && d != nil && d.Runtime != nil {
+		if cfg, err := config.LoadRuntime(d.Runtime.ConfigPath()); err == nil {
+			if strings.EqualFold(strings.TrimSpace(in.Protocol), strings.TrimSpace(cfg.Proxy.Protocol)) &&
+				strings.EqualFold(strings.TrimSpace(in.Host), strings.TrimSpace(cfg.Proxy.Host)) &&
+				in.Port == cfg.Proxy.Port &&
+				in.Username == cfg.Proxy.Username {
+				in.Password = cfg.Proxy.Password
+			}
+		}
 	}
 	proxyURL, err := in.URL()
 	if err != nil {

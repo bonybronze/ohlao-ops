@@ -195,3 +195,70 @@ func TestAutoPricingPolicyEndpoints(t *testing.T) {
 		t.Fatalf("saved policy mismatch: %+v", got)
 	}
 }
+
+func TestEvaluateOHLaoAutoPricingUnmatchedKeysAndDiscountSymmetry(t *testing.T) {
+	now := time.Now()
+	groups := []autoPricingSub2Group{
+		{ID: 10, Name: "claude-main", Platform: "anthropic", RateMultiplier: 0.50},
+	}
+	// 101 未匹配任何监控项，102 已匹配（名义上游倍率 0.80，但 5 折后 EffectiveUpstreamRatio = 0.40）。
+	members := []autoPricingGroupMember{
+		{AccountID: 101, GroupID: 10, HasAPIKey: true},
+		{AccountID: 102, GroupID: 10, HasAPIKey: true},
+	}
+	eligible := map[int64]bool{101: true, 102: true, 103: true}
+
+	r080 := 0.80
+	eff040 := 0.40
+	r060 := 0.60
+	eff045 := 0.45
+	mPos := 0.10
+	mInv := -0.05
+
+	items := []ohlaoRateMonitorItem{
+		// 101 故意不提供任何 item 或提供 Matched: false 的 item
+		{ChannelID: 1, ChannelMonitorEnabled: true, AccountID: 101, LocalGroupID: 10, LocalGroup: "claude-main", Matched: false},
+		// 102 名义 0.80 折算 0.40 -> 在当前 0.50 组价下健康可用
+		{ChannelID: 2, ChannelName: "discounted-ok", ChannelMonitorEnabled: true, AccountID: 102, LocalGroupID: 10, LocalGroup: "claude-main", LocalRatio: 0.50, Matched: true, UpstreamRatio: &r080, EffectiveUpstreamRatio: &eff040, Margin: &mPos},
+		// 103 暂停待救，上游名义 0.60，折算 0.45 -> 需加价至 max(0.45*1.1=0.495, 0.45+0.05=0.50, 0.45+0.05+0.0002=0.5002) -> 0.51，绝不能按名义 0.60 抬到 0.66
+		{ChannelID: 3, ChannelName: "discounted-rescue", ChannelMonitorEnabled: true, AccountID: 103, LocalGroupID: 10, LocalGroup: "claude-main", LocalRatio: 0.50, GuardPaused: true, Matched: true, UpstreamRatio: &r060, EffectiveUpstreamRatio: &eff045, Margin: &mInv},
+	}
+
+	policy := defaultAutoPricingPolicy()
+	policy.Enabled = true
+	policy.Mode = autoPricingModeApply
+	policy.MinAvailableAccounts = 2
+	policy.MarkupPercent = 10
+	policy.MinMargin = 0.05
+	policy.RoundStep = 0.01
+
+	evals := evaluateOHLaoAutoPricingGroups(groups, members, eligible, items, 0.01, policy, map[int64]storage.OHLaoAutoPricingGroupState{}, now)
+	if len(evals) != 1 {
+		t.Fatalf("expected 1 eval, got %d", len(evals))
+	}
+	ev := evals[0]
+	// 未匹配 Key 101 不应计入健康可用，因此 HealthyAvailableCount 应为 1（只有 102），而不是 2。
+	if ev.HealthyAvailableCount != 1 || ev.KeyHealthyCount != 1 {
+		t.Fatalf("unmatched key counted as healthy: healthy=%d keyHealthy=%d", ev.HealthyAvailableCount, ev.KeyHealthyCount)
+	}
+	if ev.Status != "recommend_raise" || ev.RecommendedRate == nil || math.Abs(*ev.RecommendedRate-0.51) > 1e-6 {
+		t.Fatalf("expected discounted raise to 0.51, got status=%s rate=%v", ev.Status, ev.RecommendedRate)
+	}
+
+	// 验证回落判据也使用折算后的 EffectiveUpstreamRatio：
+	// 当前价 0.70，基准价 0.50；名义 UpstreamRatio=0.80 但折算 EffectiveUpstreamRatio=0.40，
+	// 如果两个 Key 折算后都在 0.40（0.50 - 0.40 = 0.10 >= 0.01），应判定可回落至基准价 0.50。
+	groups[0].RateMultiplier = 0.70
+	lastAdj := now.Add(-10 * time.Minute)
+	states := map[int64]storage.OHLaoAutoPricingGroupState{
+		10: {GroupID: 10, GroupName: "claude-main", BaselineRate: 0.50, LastAdjustedRate: 0.70, Elevated: true, LastAdjustedAt: &lastAdj},
+	}
+	itemsRestore := []ohlaoRateMonitorItem{
+		{ChannelID: 1, ChannelMonitorEnabled: true, AccountID: 101, LocalGroupID: 10, LocalGroup: "claude-main", LocalRatio: 0.70, Matched: true, UpstreamRatio: &r080, EffectiveUpstreamRatio: &eff040, Margin: &mPos},
+		{ChannelID: 2, ChannelMonitorEnabled: true, AccountID: 102, LocalGroupID: 10, LocalGroup: "claude-main", LocalRatio: 0.70, Matched: true, UpstreamRatio: &r080, EffectiveUpstreamRatio: &eff040, Margin: &mPos},
+	}
+	restoreEvals := evaluateOHLaoAutoPricingGroups(groups, members, eligible, itemsRestore, 0.01, policy, states, now)
+	if len(restoreEvals) != 1 || restoreEvals[0].Status != "recommend_restore" {
+		t.Fatalf("expected recommend_restore using EffectiveUpstreamRatio, got %+v", restoreEvals)
+	}
+}

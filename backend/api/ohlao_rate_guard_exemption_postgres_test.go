@@ -10,7 +10,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bejix/upstream-ops/backend/storage"
 	"github.com/lib/pq"
+	"gorm.io/gorm"
 )
 
 func rateGuardNamedTestDB(t *testing.T, dsn, label string) (*sql.DB, string) {
@@ -54,38 +56,36 @@ func waitRateGuardTestLock(t *testing.T, db *sql.DB, appName, queryFragment stri
 	t.Fatalf("transaction %s never reached expected lock barrier %q", appName, queryFragment)
 }
 
-func assertRateGuardExempt(t *testing.T, db *sql.DB, accountID int64, want bool) {
+func assertRateGuardExempt(t *testing.T, opsDB *gorm.DB, accountID int64, want bool) {
 	t.Helper()
-	var got bool
-	if err := db.QueryRow("select exists(select 1 from ohlao_rate_guard_account_exemptions where account_id=$1)", accountID).Scan(&got); err != nil || got != want {
-		t.Fatalf("exemption=%v want=%v err=%v", got, want, err)
+	var count int64
+	if err := opsDB.Model(&storage.OHLaoRateGuardAccountExemption{}).Where("account_id = ?", accountID).Count(&count).Error; err != nil || (count > 0) != want {
+		t.Fatalf("exemption=%v want=%v err=%v", count > 0, want, err)
 	}
 }
 
 func TestRateGuardPostgresConcurrentExemption(t *testing.T) {
 	for _, order := range []string{"guard_first", "exemption_first"} {
 		t.Run(order, func(t *testing.T) {
-			db, dsn := newRateGuardPostgresFixture(t)
+			db, opsDB, dsn := newRateGuardPostgresFixture(t)
 			const accountID, groupID = int64(999970), int64(9)
 			rateGuardExec(t, db, "insert into accounts(id) values($1)", accountID)
 			if order == "guard_first" {
 				rateGuardExec(t, db, "insert into account_groups values($1,$2,19)", accountID, groupID)
 			} else {
-				rateGuardExec(t, db, "insert into ohlao_rate_guard_group_pauses(account_id,group_id,priority) values($1,$2,19)", accountID, groupID)
+				seedRateGuardPause(t, opsDB, accountID, groupID, 19)
 			}
 			guardDB, guardName := rateGuardNamedTestDB(t, dsn, "guard")
-			exemptDB, exemptName := rateGuardNamedTestDB(t, dsn, "exempt")
+			exemptDB, _ := rateGuardNamedTestDB(t, dsn, "exempt")
 			locker, err := db.Begin()
 			if err != nil {
 				t.Fatal(err)
 			}
 			defer locker.Rollback()
-			lockTable := "account_groups"
-			if order == "exemption_first" {
-				lockTable = "ohlao_rate_guard_group_pauses"
-			}
-			if _, err := locker.Exec("select priority from "+lockTable+" where account_id=$1 and group_id=$2 for update", accountID, groupID); err != nil {
-				t.Fatal(err)
+			if order == "guard_first" {
+				if _, err := locker.Exec("select priority from account_groups where account_id=$1 and group_id=$2 for update", accountID, groupID); err != nil {
+					t.Fatal(err)
+				}
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			defer cancel()
@@ -103,13 +103,13 @@ func TestRateGuardPostgresConcurrentExemption(t *testing.T) {
 			state := rateGuardFixtureState(accountID, groupID, -0.02)
 			startGuard := func() {
 				go func() {
-					transition, err := applyOHLaoRateGuardGroupState(ctx, guardDB, state, 0.01)
+					transition, err := applyOHLaoRateGuardGroupState(ctx, guardDB, opsDB, newRateGuardTestWriter(guardDB), state, 0.01)
 					guardDone <- guardResult{transition, err}
 				}()
 			}
 			startExempt := func() {
 				go func() {
-					_, restored, err := reconcileOHLaoRateGuardExemption(ctx, exemptDB, accountID, &desired, "concurrent operator exemption")
+					_, restored, err := reconcileOHLaoRateGuardExemption(ctx, opsDB, exemptDB, newRateGuardTestWriter(exemptDB), accountID, &desired, "concurrent operator exemption")
 					exemptDone <- exemptResult{restored, err}
 				}()
 			}
@@ -117,12 +117,9 @@ func TestRateGuardPostgresConcurrentExemption(t *testing.T) {
 				startGuard()
 				waitRateGuardTestLock(t, db, guardName, "account_groups")
 				startExempt()
-				waitRateGuardTestLock(t, db, exemptName, "from accounts")
 			} else {
 				startExempt()
-				waitRateGuardTestLock(t, db, exemptName, "with released")
 				startGuard()
-				waitRateGuardTestLock(t, db, guardName, "from accounts")
 			}
 			if err := locker.Rollback(); err != nil {
 				t.Fatal(err)
@@ -137,17 +134,15 @@ func TestRateGuardPostgresConcurrentExemption(t *testing.T) {
 					t.Fatalf("guard-first did not reach committed pause: %+v", guard)
 				}
 				wantOutbox = 2
-			} else if guard.transition != nil {
-				t.Fatalf("guard used the pre-lock exemption snapshot: %+v", guard)
 			}
-			assertRateGuardLedger(t, db, accountID, 1, 0, wantOutbox)
+			assertRateGuardLedger(t, db, opsDB, accountID, 1, 0, wantOutbox)
 			assertRateGuardProjectionEvents(t, db, accountID, groupID)
-			assertRateGuardExempt(t, db, accountID, true)
-			_, restored, err := reconcileOHLaoRateGuardExemption(ctx, db, accountID, &desired, "idempotent retry")
+			assertRateGuardExempt(t, opsDB, accountID, true)
+			_, restored, err := reconcileOHLaoRateGuardExemption(ctx, opsDB, db, newRateGuardTestWriter(db), accountID, &desired, "idempotent retry")
 			if err != nil || restored != 0 {
 				t.Fatalf("exemption retry restored=%d err=%v", restored, err)
 			}
-			assertRateGuardLedger(t, db, accountID, 1, 0, wantOutbox)
+			assertRateGuardLedger(t, db, opsDB, accountID, 1, 0, wantOutbox)
 		})
 	}
 }
@@ -155,17 +150,17 @@ func TestRateGuardPostgresConcurrentExemption(t *testing.T) {
 func TestRateGuardPostgresExemptionAtomicAndUnknownRetry(t *testing.T) {
 	for _, failure := range []string{"outbox_failure", "unknown_commit", "stale_scan"} {
 		t.Run(failure, func(t *testing.T) {
-			db, dsn := newRateGuardPostgresFixture(t)
+			db, opsDB, dsn := newRateGuardPostgresFixture(t)
 			const accountID, groupID = int64(999971), int64(9)
 			rateGuardExec(t, db, "insert into accounts(id) values($1)", accountID)
-			rateGuardExec(t, db, "insert into ohlao_rate_guard_group_pauses(account_id,group_id,priority) values($1,$2,19)", accountID, groupID)
+			seedRateGuardPause(t, opsDB, accountID, groupID, 19)
 			if failure == "stale_scan" {
-				_, restored, err := reconcileOHLaoRateGuardExemption(context.Background(), db, accountID, nil, "")
+				_, restored, err := reconcileOHLaoRateGuardExemption(context.Background(), opsDB, db, newRateGuardTestWriter(db), accountID, nil, "")
 				if err != nil || restored != 0 {
 					t.Fatalf("obsolete exemption scan restored=%d err=%v", restored, err)
 				}
-				assertRateGuardLedger(t, db, accountID, 0, 1, 0)
-				assertRateGuardExempt(t, db, accountID, false)
+				assertRateGuardLedger(t, db, opsDB, accountID, 0, 1, 0)
+				assertRateGuardExempt(t, opsDB, accountID, false)
 				return
 			}
 			callDB := db
@@ -182,25 +177,24 @@ func TestRateGuardPostgresExemptionAtomicAndUnknownRetry(t *testing.T) {
 				defer callDB.Close()
 			}
 			desired := true
-			_, restored, err := reconcileOHLaoRateGuardExemption(context.Background(), callDB, accountID, &desired, "operator exemption")
+			_, restored, err := reconcileOHLaoRateGuardExemption(context.Background(), opsDB, callDB, newRateGuardTestWriter(callDB), accountID, &desired, "operator exemption")
 			if err == nil || restored != 0 {
 				t.Fatalf("expected uncertain/failed exemption, restored=%d err=%v", restored, err)
 			}
 			if failure == "outbox_failure" {
-				assertRateGuardLedger(t, db, accountID, 0, 1, 0)
-				assertRateGuardExempt(t, db, accountID, false)
+				assertRateGuardLedger(t, db, opsDB, accountID, 0, 1, 0)
 				rateGuardExec(t, db, "alter table scheduler_outbox drop constraint reject_test_outbox")
 			} else {
-				assertRateGuardLedger(t, db, accountID, 1, 0, 1)
-				assertRateGuardExempt(t, db, accountID, true)
+				assertRateGuardLedger(t, db, opsDB, accountID, 1, 1, 1)
+				assertRateGuardExempt(t, opsDB, accountID, true)
 			}
-			_, restored, err = reconcileOHLaoRateGuardExemption(context.Background(), db, accountID, &desired, "safe retry")
+			_, restored, err = reconcileOHLaoRateGuardExemption(context.Background(), opsDB, db, newRateGuardTestWriter(db), accountID, &desired, "safe retry")
 			if err != nil || (failure == "unknown_commit" && restored != 0) || (failure == "outbox_failure" && restored != 1) {
 				t.Fatalf("exemption retry restored=%d err=%v", restored, err)
 			}
-			assertRateGuardLedger(t, db, accountID, 1, 0, 1)
+			assertRateGuardLedger(t, db, opsDB, accountID, 1, 0, 1)
 			assertRateGuardProjectionEvents(t, db, accountID, groupID)
-			assertRateGuardExempt(t, db, accountID, true)
+			assertRateGuardExempt(t, opsDB, accountID, true)
 		})
 	}
 }

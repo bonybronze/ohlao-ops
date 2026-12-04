@@ -59,6 +59,41 @@ func TestGroupStatusAuthorization(t *testing.T) {
 		}
 	}
 
+	// Behind a reverse proxy: RemoteAddr=127.0.0.1 MUST be rejected when any forwarding header is present.
+	for _, hdr := range []struct {
+		name  string
+		value string
+	}{
+		{"X-Forwarded-For", "203.0.113.9"},
+		{"X-Real-IP", "203.0.113.9"},
+		{"Forwarded", "for=203.0.113.9;proto=https"},
+		{"CF-Connecting-IP", "203.0.113.9"},
+	} {
+		req := httptest.NewRequest(http.MethodGet, "/api/ohlao/group-status", nil)
+		req.RemoteAddr = "127.0.0.1:4321"
+		req.Header.Set(hdr.name, hdr.value)
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("proxied loopback with %s got %d, want 403", hdr.name, rec.Code)
+		}
+	}
+
+	// Admin Bearer token still passes even behind a reverse proxy.
+	adminTokDirect, _, err := authSvc.Login("admin", "secret")
+	if err != nil {
+		t.Fatal(err)
+	}
+	proxiedAdminReq := httptest.NewRequest(http.MethodGet, "/api/ohlao/group-status", nil)
+	proxiedAdminReq.RemoteAddr = "127.0.0.1:4321"
+	proxiedAdminReq.Header.Set("X-Forwarded-For", "203.0.113.9")
+	proxiedAdminReq.Header.Set("Authorization", "Bearer "+adminTokDirect)
+	proxiedAdminRec := httptest.NewRecorder()
+	r.ServeHTTP(proxiedAdminRec, proxiedAdminReq)
+	if proxiedAdminRec.Code == http.StatusForbidden || proxiedAdminRec.Code == http.StatusUnauthorized {
+		t.Fatalf("proxied admin request rejected with %d", proxiedAdminRec.Code)
+	}
+
 	// With OPS_AFFILIATE_TOKEN set: unauthenticated loopback rejected, matching ?token= or admin Bearer allowed.
 	t.Setenv("OPS_AFFILIATE_TOKEN", "bot-secret-token")
 

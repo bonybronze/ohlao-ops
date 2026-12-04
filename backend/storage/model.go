@@ -198,6 +198,40 @@ type OHLaoRateGuardStatus struct {
 	PayloadJSON string `gorm:"type:text;not null"`
 }
 
+// OHLaoRateGuardGroupPause records an account-group assignment temporarily paused by rate guard in OPS local DB.
+type OHLaoRateGuardGroupPause struct {
+	AccountID int64     `gorm:"primaryKey;autoIncrement:false;column:account_id"`
+	GroupID   int64     `gorm:"primaryKey;autoIncrement:false;column:group_id"`
+	Priority  int       `gorm:"not null;default:0;column:priority"`
+	PausedAt  time.Time `gorm:"not null;column:paused_at"`
+	UpdatedAt time.Time `gorm:"not null;column:updated_at"`
+}
+
+func (OHLaoRateGuardGroupPause) TableName() string { return "ohlao_rate_guard_group_pauses" }
+
+// OHLaoRateGuardEmergencyGroup records groups in automatic rate-guard emergency release state in OPS local DB.
+type OHLaoRateGuardEmergencyGroup struct {
+	GroupID     int64     `gorm:"primaryKey;autoIncrement:false;column:group_id"`
+	ActivatedAt time.Time `gorm:"not null;column:activated_at"`
+	UpdatedAt   time.Time `gorm:"not null;column:updated_at"`
+}
+
+func (OHLaoRateGuardEmergencyGroup) TableName() string {
+	return "ohlao_rate_guard_emergency_groups"
+}
+
+// OHLaoRateGuardAccountExemption records operator-exempted accounts for rate guard in OPS local DB.
+type OHLaoRateGuardAccountExemption struct {
+	AccountID int64     `gorm:"primaryKey;autoIncrement:false;column:account_id"`
+	Reason    string    `gorm:"type:text;not null;default:'';column:reason"`
+	CreatedAt time.Time `gorm:"not null;column:created_at"`
+	UpdatedAt time.Time `gorm:"not null;column:updated_at"`
+}
+
+func (OHLaoRateGuardAccountExemption) TableName() string {
+	return "ohlao_rate_guard_account_exemptions"
+}
+
 // OHLaoAutoPricingPolicyRecord 保存全局与按分组自动调价保供策略。
 type OHLaoAutoPricingPolicyRecord struct {
 	ID                   uint      `gorm:"primaryKey" json:"id"`

@@ -7,6 +7,9 @@ import (
 	"fmt"
 	"sort"
 	"time"
+
+	"github.com/bejix/upstream-ops/backend/sub2api"
+	"gorm.io/gorm"
 )
 
 const ohlaoRateGuardCandidateTimeout = 6 * time.Second
@@ -79,7 +82,7 @@ func rateGuardHasActionBudget(ctx context.Context) bool {
 	return !ok || time.Until(deadline) > ohlaoRateGuardFinishReserve
 }
 
-func applyOHLaoRateGuardCandidates(ctx context.Context, db *sql.DB, states map[ohlaoRateGuardGroupKey]*ohlaoRateGuardGroupState, keys []ohlaoRateGuardGroupKey, recoveryMargin float64) ([]ohlaoRateGuardTransition, ohlaoRateGuardBatchResult, error) {
+func applyOHLaoRateGuardCandidates(ctx context.Context, db *sql.DB, opsDB *gorm.DB, writer sub2api.Writer, states map[ohlaoRateGuardGroupKey]*ohlaoRateGuardGroupState, keys []ohlaoRateGuardGroupKey, recoveryMargin float64) ([]ohlaoRateGuardTransition, ohlaoRateGuardBatchResult, error) {
 	result := ohlaoRateGuardBatchResult{UnsettledAccounts: map[int64]bool{}}
 	transitions := []ohlaoRateGuardTransition{}
 	var errs []error
@@ -93,7 +96,7 @@ func applyOHLaoRateGuardCandidates(ctx context.Context, db *sql.DB, states map[o
 			break
 		}
 		candidateCtx, cancel := context.WithTimeout(ctx, ohlaoRateGuardCandidateTimeout)
-		transition, err := applyOHLaoRateGuardGroupState(candidateCtx, db, states[key], recoveryMargin)
+		transition, err := applyOHLaoRateGuardGroupState(candidateCtx, db, opsDB, writer, states[key], recoveryMargin)
 		cancel()
 		result.Attempted++
 		// Even a failed/uncertain commit advances the cursor. A fresh scan on

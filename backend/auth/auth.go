@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -163,16 +164,20 @@ func IsPublicPath(fullPath, rawPath string) bool {
 	return false
 }
 
-// Middleware 校验 Authorization 头。不通过返回 401。
+// Middleware 校验 Authorization 头或同源 Cookie。不通过返回 401/403。
 func (s *Service) Middleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if IsPublicPath(c.FullPath(), c.Request.URL.Path) {
 			c.Next()
 			return
 		}
-		token := ExtractToken(c.Request)
+		token, source := ExtractTokenWithSource(c.Request)
 		if token == "" {
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "missing token"})
+			return
+		}
+		if source == "cookie" && isStateChangingMethod(c.Request.Method) && !ValidateSameOriginCSRF(c.Request) {
+			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "csrf origin validation failed"})
 			return
 		}
 		sub, err := s.Verify(token)
@@ -185,20 +190,90 @@ func (s *Service) Middleware() gin.HandlerFunc {
 	}
 }
 
-// ExtractToken extracts the bearer, query, or cookie token from an HTTP request.
+// ExtractToken extracts the bearer or cookie token from an HTTP request.
 func ExtractToken(r *http.Request) string {
+	token, _ := ExtractTokenWithSource(r)
+	return token
+}
+
+// ExtractTokenWithSource extracts the bearer or cookie token along with its transport source.
+func ExtractTokenWithSource(r *http.Request) (string, string) {
 	if r == nil {
-		return ""
+		return "", ""
 	}
 	h := r.Header.Get("Authorization")
 	if strings.HasPrefix(h, "Bearer ") {
-		return strings.TrimSpace(strings.TrimPrefix(h, "Bearer "))
+		if tok := strings.TrimSpace(strings.TrimPrefix(h, "Bearer ")); tok != "" {
+			return tok, "bearer"
+		}
 	}
-	if t := r.URL.Query().Get("token"); t != "" {
-		return t
+	if c, err := r.Cookie("uh_token"); err == nil && strings.TrimSpace(c.Value) != "" {
+		return strings.TrimSpace(c.Value), "cookie"
 	}
-	if c, err := r.Cookie("uh_token"); err == nil {
-		return c.Value
+	return "", ""
+}
+
+func isStateChangingMethod(method string) bool {
+	switch strings.ToUpper(strings.TrimSpace(method)) {
+	case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
+		return true
+	default:
+		return false
 	}
-	return ""
+}
+
+// ValidateSameOriginCSRF verifies Origin/Referer/Sec-Fetch-Site headers for cookie-authenticated mutations.
+func ValidateSameOriginCSRF(r *http.Request) bool {
+	if r == nil {
+		return false
+	}
+	secFetchSite := strings.ToLower(strings.TrimSpace(r.Header.Get("Sec-Fetch-Site")))
+	if secFetchSite == "cross-site" {
+		return false
+	}
+	allowedHosts := requestAllowedHosts(r)
+	if len(allowedHosts) == 0 {
+		return false
+	}
+	if origin := strings.TrimSpace(r.Header.Get("Origin")); origin != "" {
+		if strings.EqualFold(origin, "null") {
+			return false
+		}
+		u, err := url.Parse(origin)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			return false
+		}
+		return hostMatchesAny(u.Host, allowedHosts)
+	}
+	if referer := strings.TrimSpace(r.Header.Get("Referer")); referer != "" {
+		u, err := url.Parse(referer)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			return false
+		}
+		return hostMatchesAny(u.Host, allowedHosts)
+	}
+	return secFetchSite == "same-origin"
+}
+
+func requestAllowedHosts(r *http.Request) []string {
+	var hosts []string
+	if h := strings.TrimSpace(r.Host); h != "" {
+		hosts = append(hosts, h)
+	}
+	if xfHost := strings.TrimSpace(r.Header.Get("X-Forwarded-Host")); xfHost != "" {
+		first := strings.TrimSpace(strings.Split(xfHost, ",")[0])
+		if first != "" {
+			hosts = append(hosts, first)
+		}
+	}
+	return hosts
+}
+
+func hostMatchesAny(candidate string, allowed []string) bool {
+	for _, target := range allowed {
+		if strings.EqualFold(candidate, target) {
+			return true
+		}
+	}
+	return false
 }

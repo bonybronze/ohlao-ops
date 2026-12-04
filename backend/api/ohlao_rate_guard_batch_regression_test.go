@@ -82,12 +82,12 @@ func TestRateGuardCursorRotatesWithoutMutatingCandidates(t *testing.T) {
 }
 
 func TestRateGuardPostgresBatchAt172msRTT(t *testing.T) {
-	db, dsn := newRateGuardPostgresFixture(t)
+	db, opsDB, dsn := newRateGuardPostgresFixture(t)
 	rateGuardExec(t, db, `insert into accounts(id) select generate_series(1,166);
 		insert into account_groups select id,9,0 from accounts;
 		insert into accounts(id) values(999930),(999931);
-		insert into ohlao_rate_guard_group_pauses(account_id,group_id,priority) values(999930,9,5);
 		insert into account_groups values(999931,9,6)`)
+	seedRateGuardPause(t, opsDB, 999930, 9, 5)
 	states := make(map[ohlaoRateGuardGroupKey]*ohlaoRateGuardGroupState)
 	for id := int64(1); id <= 166; id++ {
 		states[ohlaoRateGuardGroupKey{AccountID: id, GroupID: 9}] = rateGuardFixtureState(id, 9, 0.02)
@@ -107,7 +107,7 @@ func TestRateGuardPostgresBatchAt172msRTT(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 	defer cancel()
 	started := time.Now()
-	transitions, result, err := applyOHLaoRateGuardCandidates(ctx, delayedDB, states, keys, 0.01)
+	transitions, result, err := applyOHLaoRateGuardCandidates(ctx, delayedDB, opsDB, newRateGuardTestWriter(delayedDB), states, keys, 0.01)
 	elapsed := time.Since(started)
 	if err != nil || len(transitions) != 2 || result.Attempted != 2 || result.Deferred != 0 || result.Failed != 0 {
 		t.Fatalf("batch transitions=%+v result=%+v err=%v", transitions, result, err)
@@ -115,13 +115,14 @@ func TestRateGuardPostgresBatchAt172msRTT(t *testing.T) {
 	if trips.Load() > 30 || elapsed > 8*time.Second {
 		t.Fatalf("healthy relationships consumed transaction budget: trips=%d elapsed=%s", trips.Load(), elapsed)
 	}
-	assertRateGuardLedger(t, db, 999930, 1, 0, 1)
-	assertRateGuardLedger(t, db, 999931, 0, 1, 1)
+	assertRateGuardLedger(t, db, opsDB, 999930, 1, 0, 1)
+	assertRateGuardLedger(t, db, opsDB, 999931, 0, 1, 1)
 	t.Logf("166 healthy relationships + 2 tail actions: %d RTT at 172ms; elapsed %s", trips.Load(), elapsed)
 }
 
 func TestRateGuardPostgresInterruptedBatchResumesAtTail(t *testing.T) {
-	db, _ := newRateGuardPostgresFixture(t)
+	db, opsDB, _ := newRateGuardPostgresFixture(t)
+	writer := newRateGuardTestWriter(db)
 	rateGuardExec(t, db, `insert into accounts(id) values(1),(999940);
 		insert into account_groups values(1,9,1),(999940,9,2)`)
 	states := map[ohlaoRateGuardGroupKey]*ohlaoRateGuardGroupState{
@@ -138,7 +139,7 @@ func TestRateGuardPostgresInterruptedBatchResumesAtTail(t *testing.T) {
 	}
 	keys := candidateOHLaoRateGuardGroupKeys(states, 0.01, nil, nil, false)
 	ctx, cancel := context.WithTimeout(context.Background(), 9*time.Second)
-	transitions, result, err := applyOHLaoRateGuardCandidates(ctx, db, states, keys, 0.01)
+	transitions, result, err := applyOHLaoRateGuardCandidates(ctx, db, opsDB, writer, states, keys, 0.01)
 	cancel()
 	if err == nil || len(transitions) != 0 || result.Attempted != 1 || result.Failed != 1 || result.Deferred != 1 || result.Cursor.AccountID != 1 {
 		t.Fatalf("interrupted batch transitions=%+v result=%+v err=%v", transitions, result, err)
@@ -146,34 +147,34 @@ func TestRateGuardPostgresInterruptedBatchResumesAtTail(t *testing.T) {
 	if !result.UnsettledAccounts[1] || !result.UnsettledAccounts[999940] {
 		t.Fatalf("failed and deferred accounts must remain visibly unsettled: %+v", result)
 	}
-	assertRateGuardLedger(t, db, 1, 1, 0, 0)
-	assertRateGuardLedger(t, db, 999940, 1, 0, 0)
+	assertRateGuardLedger(t, db, opsDB, 1, 1, 0, 0)
+	assertRateGuardLedger(t, db, opsDB, 999940, 1, 0, 0)
 	resumedKeys := rotateOHLaoRateGuardGroupKeys(keys, result.Cursor)
 	if resumedKeys[0].AccountID != 999940 {
 		t.Fatalf("high-ID candidate was starved: %+v", resumedKeys)
 	}
 	ctx, cancel = context.WithTimeout(context.Background(), 9*time.Second)
-	transitions, result, err = applyOHLaoRateGuardCandidates(ctx, db, states, resumedKeys, 0.01)
+	transitions, result, err = applyOHLaoRateGuardCandidates(ctx, db, opsDB, writer, states, resumedKeys, 0.01)
 	cancel()
 	if len(transitions) != 1 || transitions[0].AccountID != 999940 {
 		t.Fatalf("resumed batch did not reach tail: transitions=%+v result=%+v err=%v", transitions, result, err)
 	}
-	assertRateGuardLedger(t, db, 999940, 0, 1, 1)
+	assertRateGuardLedger(t, db, opsDB, 999940, 0, 1, 1)
 	if err := locker.Rollback(); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel = context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	transitions, result, err = applyOHLaoRateGuardCandidates(ctx, db, states, keys, 0.01)
+	transitions, result, err = applyOHLaoRateGuardCandidates(ctx, db, opsDB, writer, states, keys, 0.01)
 	if err != nil || len(transitions) != 1 || transitions[0].AccountID != 1 || result.Failed != 0 || result.Deferred != 0 {
 		t.Fatalf("recovery batch transitions=%+v result=%+v err=%v", transitions, result, err)
 	}
-	assertRateGuardLedger(t, db, 1, 0, 1, 1)
-	assertRateGuardLedger(t, db, 999940, 0, 1, 1)
+	assertRateGuardLedger(t, db, opsDB, 1, 0, 1, 1)
+	assertRateGuardLedger(t, db, opsDB, 999940, 0, 1, 1)
 }
 
 func TestRateGuardPostgresLegacyPrefiltersHealthyAccounts(t *testing.T) {
-	db, dsn := newRateGuardPostgresFixture(t)
+	db, opsDB, dsn := newRateGuardPostgresFixture(t)
 	rateGuardExec(t, db, `insert into accounts(id) select generate_series(1,166);
 		insert into account_groups select id,9,0 from accounts`)
 	rateGuardExec(t, db, `insert into accounts(id,schedulable,temp_unschedulable_reason)
@@ -190,10 +191,11 @@ func TestRateGuardPostgresLegacyPrefiltersHealthyAccounts(t *testing.T) {
 	trips := &atomic.Int64{}
 	delayedDB := sql.OpenDB(&rateGuardTestConnector{base: connector, delay: 172 * time.Millisecond, roundTrips: trips})
 	defer delayedDB.Close()
+	delayedWriter := newRateGuardTestWriter(delayedDB)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	started := time.Now()
-	if err := migrateOHLaoLegacyRateGuardPauses(ctx, delayedDB, states); err != nil {
+	if err := migrateOHLaoLegacyRateGuardPauses(ctx, delayedDB, delayedWriter, states); err != nil {
 		t.Fatal(err)
 	}
 	elapsed := time.Since(started)
@@ -204,22 +206,23 @@ func TestRateGuardPostgresLegacyPrefiltersHealthyAccounts(t *testing.T) {
 	if err := db.QueryRow("select schedulable from accounts where id=999950").Scan(&enabled); err != nil || !enabled {
 		t.Fatalf("legacy pause not migrated: enabled=%v err=%v", enabled, err)
 	}
-	assertRateGuardLedger(t, db, 999950, 0, 0, 1)
+	assertRateGuardLedger(t, db, opsDB, 999950, 0, 0, 1)
 	before := trips.Load()
-	if err := migrateOHLaoLegacyRateGuardPauses(ctx, delayedDB, states); err != nil {
+	if err := migrateOHLaoLegacyRateGuardPauses(ctx, delayedDB, delayedWriter, states); err != nil {
 		t.Fatal(err)
 	}
 	if trips.Load()-before != 1 {
 		t.Fatalf("settled legacy migration must need only the candidate query, RTT=%d", trips.Load()-before)
 	}
-	assertRateGuardLedger(t, db, 999950, 0, 0, 1)
+	assertRateGuardLedger(t, db, opsDB, 999950, 0, 0, 1)
 	t.Logf("166 healthy + 1 legacy migration: %s; settled replay uses one RTT", elapsed)
 }
 
 func TestRateGuardPostgresLegacySafetyAndAtomicRecovery(t *testing.T) {
 	for _, mode := range []string{"manual", "unknown", "inverted_assigned", "inverted_removed", "outbox_failure"} {
 		t.Run(mode, func(t *testing.T) {
-			db, _ := newRateGuardPostgresFixture(t)
+			db, opsDB, _ := newRateGuardPostgresFixture(t)
+			writer := newRateGuardTestWriter(db)
 			const accountID, groupID = int64(999951), int64(9)
 			reason := ohlaoRateGuardReasonPrefix + " old global pause"
 			if mode == "manual" {
@@ -236,7 +239,7 @@ func TestRateGuardPostgresLegacySafetyAndAtomicRecovery(t *testing.T) {
 				state = rateGuardFixtureState(accountID, groupID, -0.02)
 			}
 			if mode == "inverted_removed" {
-				transition, err := applyOHLaoRateGuardGroupState(context.Background(), db, state, 0.01)
+				transition, err := applyOHLaoRateGuardGroupState(context.Background(), db, opsDB, writer, state, 0.01)
 				if err != nil || transition == nil {
 					t.Fatalf("group removal before legacy migration: transition=%+v err=%v", transition, err)
 				}
@@ -245,7 +248,7 @@ func TestRateGuardPostgresLegacySafetyAndAtomicRecovery(t *testing.T) {
 				rateGuardExec(t, db, "alter table scheduler_outbox add constraint reject_test_outbox check(false)")
 			}
 			states := map[ohlaoRateGuardGroupKey]*ohlaoRateGuardGroupState{{AccountID: accountID, GroupID: groupID}: state}
-			err := migrateOHLaoLegacyRateGuardPauses(context.Background(), db, states)
+			err := migrateOHLaoLegacyRateGuardPauses(context.Background(), db, writer, states)
 			if (err != nil) != (mode == "outbox_failure") {
 				t.Fatalf("legacy migration mode=%s err=%v", mode, err)
 			}
@@ -258,35 +261,36 @@ func TestRateGuardPostgresLegacySafetyAndAtomicRecovery(t *testing.T) {
 				if !enabled || gotReason.Valid {
 					t.Fatalf("reconciled legacy pause not released: enabled=%v reason=%v", enabled, gotReason)
 				}
-				assertRateGuardLedger(t, db, accountID, 0, 1, 2)
+				assertRateGuardLedger(t, db, opsDB, accountID, 0, 1, 2)
 			} else {
 				if enabled || gotReason.String != reason {
 					t.Fatalf("unsafe legacy release: enabled=%v reason=%v", enabled, gotReason)
 				}
-				assertRateGuardLedger(t, db, accountID, 1, 0, 0)
+				assertRateGuardLedger(t, db, opsDB, accountID, 1, 0, 0)
 			}
 			if mode == "outbox_failure" {
 				rateGuardExec(t, db, "alter table scheduler_outbox drop constraint reject_test_outbox")
-				if err := migrateOHLaoLegacyRateGuardPauses(context.Background(), db, states); err != nil {
+				if err := migrateOHLaoLegacyRateGuardPauses(context.Background(), db, writer, states); err != nil {
 					t.Fatal(err)
 				}
-				assertRateGuardLedger(t, db, accountID, 1, 0, 1)
+				assertRateGuardLedger(t, db, opsDB, accountID, 1, 0, 1)
 				if err := db.QueryRow("select schedulable from accounts where id=$1", accountID).Scan(&enabled); err != nil || !enabled {
 					t.Fatalf("legacy retry did not restore scheduling: enabled=%v err=%v", enabled, err)
 				}
 			}
-			if err := migrateOHLaoLegacyRateGuardPauses(context.Background(), db, states); err != nil && mode != "outbox_failure" {
+			if err := migrateOHLaoLegacyRateGuardPauses(context.Background(), db, writer, states); err != nil && mode != "outbox_failure" {
 				t.Fatal(err)
 			}
 			if mode == "inverted_removed" {
-				assertRateGuardLedger(t, db, accountID, 0, 1, 2)
+				assertRateGuardLedger(t, db, opsDB, accountID, 0, 1, 2)
 			}
 		})
 	}
 }
 
 func TestRateGuardPostgresLegacyInterruptedBatchResumesAtTail(t *testing.T) {
-	db, _ := newRateGuardPostgresFixture(t)
+	db, opsDB, _ := newRateGuardPostgresFixture(t)
+	writer := newRateGuardTestWriter(db)
 	rateGuardExec(t, db, `insert into accounts(id,schedulable,temp_unschedulable_reason)
 		values(1,false,$1),(999960,false,$1)`, ohlaoLegacyRateMonitorReason+" old pause")
 	states := map[ohlaoRateGuardGroupKey]*ohlaoRateGuardGroupState{
@@ -302,32 +306,32 @@ func TestRateGuardPostgresLegacyInterruptedBatchResumesAtTail(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 9*time.Second)
-	result, err := migrateOHLaoLegacyRateGuardPausesBatch(ctx, db, states, 0)
+	result, err := migrateOHLaoLegacyRateGuardPausesBatch(ctx, db, writer, states, 0)
 	cancel()
 	if err == nil || result.Attempted != 1 || result.Failed != 1 || result.Deferred != 1 || result.Cursor != 1 {
 		t.Fatalf("interrupted legacy batch result=%+v err=%v", result, err)
 	}
 	ctx, cancel = context.WithTimeout(context.Background(), 9*time.Second)
-	result, err = migrateOHLaoLegacyRateGuardPausesBatch(ctx, db, states, result.Cursor)
+	result, err = migrateOHLaoLegacyRateGuardPausesBatch(ctx, db, writer, states, result.Cursor)
 	cancel()
 	var enabled bool
 	if queryErr := db.QueryRow("select schedulable from accounts where id=999960").Scan(&enabled); queryErr != nil || !enabled {
 		t.Fatalf("legacy tail still starved: enabled=%v queryErr=%v result=%+v runErr=%v", enabled, queryErr, result, err)
 	}
-	assertRateGuardLedger(t, db, 999960, 0, 0, 1)
-	assertRateGuardLedger(t, db, 1, 0, 0, 0)
+	assertRateGuardLedger(t, db, opsDB, 999960, 0, 0, 1)
+	assertRateGuardLedger(t, db, opsDB, 1, 0, 0, 0)
 	if err := locker.Rollback(); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel = context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	result, err = migrateOHLaoLegacyRateGuardPausesBatch(ctx, db, states, result.Cursor)
+	result, err = migrateOHLaoLegacyRateGuardPausesBatch(ctx, db, writer, states, result.Cursor)
 	if err != nil || result.Attempted != 1 || result.Failed != 0 || result.Deferred != 0 {
 		t.Fatalf("legacy retry did not settle: result=%+v err=%v", result, err)
 	}
 	if err := db.QueryRow("select schedulable from accounts where id=1").Scan(&enabled); err != nil || !enabled {
 		t.Fatalf("legacy retry did not restore scheduling: enabled=%v err=%v", enabled, err)
 	}
-	assertRateGuardLedger(t, db, 999960, 0, 0, 1)
-	assertRateGuardLedger(t, db, 1, 0, 0, 1)
+	assertRateGuardLedger(t, db, opsDB, 999960, 0, 0, 1)
+	assertRateGuardLedger(t, db, opsDB, 1, 0, 0, 1)
 }
