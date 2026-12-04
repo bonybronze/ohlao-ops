@@ -1,7 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import SecurityPage from '@/app/security-page'
+import * as apiModule from '@/lib/api'
 import type { SecurityOverviewResponse } from '@/lib/api-types'
 
 const sampleOverview: SecurityOverviewResponse = {
@@ -40,6 +41,7 @@ const sampleOverview: SecurityOverviewResponse = {
     key_multi_ip_threshold: 5,
     ops_blocked_login_threshold: 5,
     retain_days: 30,
+    trusted_ips: ['198.51.100.10'],
   },
   server_health: {
     healthy: true,
@@ -166,6 +168,10 @@ vi.mock('@/lib/queries', () => ({
 }))
 
 describe('SecurityPage', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
   it('renders security score, defense cards, plain explanation and glossary tabs', () => {
     mockedOverview = sampleOverview
     render(
@@ -239,5 +245,40 @@ describe('SecurityPage', () => {
     expect(screen.getByText(/可疑攻击 IP 榜 \(0\)/)).toBeInTheDocument()
     expect(screen.getByText(/资金与支付异动 \(0\)/)).toBeInTheDocument()
     expect(screen.getByText(/批量注册与审计 \(0\)/)).toBeInTheDocument()
+  })
+
+  it('supports adding suspicious IP to trusted whitelist and removing existing whitelist entry', async () => {
+    mockedOverview = sampleOverview
+    const apiSpy = vi.spyOn(apiModule, 'apiFetch').mockResolvedValue({
+      ...sampleOverview.policy,
+      trusted_ips: ['198.51.100.10', '198.51.100.20'],
+    })
+
+    render(
+      <MemoryRouter>
+        <SecurityPage />
+      </MemoryRouter>,
+    )
+
+    fireEvent.mouseDown(screen.getByRole('tab', { name: /可疑攻击 IP 榜/ }))
+    fireEvent.click(screen.getByRole('tab', { name: /可疑攻击 IP 榜/ }))
+
+    expect(screen.getByText('198.51.100.10')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '加入白名单' }))
+
+    await waitFor(() => {
+      expect(apiSpy).toHaveBeenCalledWith(
+        '/ohlao/security/policy',
+        expect.objectContaining({
+          method: 'PUT',
+          body: expect.stringContaining('"198.51.100.20"'),
+        }),
+      )
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: '移除白名单 198.51.100.10' }))
+    await waitFor(() => {
+      expect(apiSpy).toHaveBeenCalledTimes(2)
+    })
   })
 })

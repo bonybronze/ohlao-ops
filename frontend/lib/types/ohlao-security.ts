@@ -40,6 +40,7 @@ export interface SecurityPolicy {
   key_multi_ip_threshold: number
   ops_blocked_login_threshold: number
   retain_days: number
+  trusted_ips?: string[]
 }
 
 export interface SecurityDefenseCard {

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"hash/fnv"
 	"log/slog"
+	"os"
 	"runtime"
 	"sort"
 	"strings"
@@ -104,10 +105,15 @@ func (e *Engine) Scan(ctx context.Context, windowRaw string) (*OverviewResponse,
 		Glossary:          BuildGlossary(),
 	}
 
+	trustedIPs := NewTrustedIPMatcher(policy.TrustedIPs, os.Getenv("OPS_SECURITY_TRUSTED_IPS"))
+	isTrustedIP := func(ip string) bool {
+		return trustedIPs.Match(ip)
+	}
+
 	ipAgg := map[string]*SuspiciousIPItem{}
 	getIP := func(ip string) *SuspiciousIPItem {
 		ip = strings.TrimSpace(ip)
-		if ip == "" {
+		if ip == "" || isTrustedIP(ip) {
 			return nil
 		}
 		item, ok := ipAgg[ip]
@@ -150,7 +156,7 @@ func (e *Engine) Scan(ctx context.Context, windowRaw string) (*OverviewResponse,
 	}
 
 	// 1. 检查 OHLao Ops 本身后台登录限流爆破与上游渠道资金风险
-	e.collectOPSLOCALRisks(policy, now, getIP, addIPReason, appendAlert, &resp.FundAnomalies)
+	e.collectOPSLOCALRisks(policy, now, isTrustedIP, getIP, addIPReason, appendAlert, &resp.FundAnomalies)
 
 	// 2. 只读采集 Sub2API PostgreSQL 安全数据（任何缺表优雅降级）
 	if e.openSub2DB != nil {
@@ -160,7 +166,7 @@ func (e *Engine) Scan(ctx context.Context, windowRaw string) (*OverviewResponse,
 			resp.Capabilities.Sub2APIError = err.Error()
 		} else if subDB != nil {
 			resp.Capabilities.Sub2APIConnected = true
-			e.collectSub2Risks(ctx, subDB, since, now, policy, resp, getIP, addIPReason, appendAlert)
+			e.collectSub2Risks(ctx, subDB, since, now, policy, resp, isTrustedIP, getIP, addIPReason, appendAlert)
 		}
 	}
 
@@ -322,6 +328,7 @@ func (e *Engine) EvaluateAndNotify(ctx context.Context, windowRaw string, forceN
 func (e *Engine) collectOPSLOCALRisks(
 	policy SecurityPolicy,
 	now time.Time,
+	isTrustedIP func(string) bool,
 	getIP func(string) *SuspiciousIPItem,
 	addIPReason func(*SuspiciousIPItem, string),
 	appendAlert func(ThreatAlert),
@@ -330,6 +337,9 @@ func (e *Engine) collectOPSLOCALRisks(
 	if e.loginLimiter != nil {
 		for _, stat := range e.loginLimiter.Snapshot() {
 			if stat.FailureCount < policy.OPSBlockedLoginThreshold && !stat.Blocked {
+				continue
+			}
+			if isTrustedIP != nil && isTrustedIP(stat.ClientIP) {
 				continue
 			}
 			ipItem := getIP(stat.ClientIP)
@@ -430,6 +440,7 @@ func (e *Engine) collectSub2Risks(
 	since, now time.Time,
 	policy SecurityPolicy,
 	resp *OverviewResponse,
+	isTrustedIP func(string) bool,
 	getIP func(string) *SuspiciousIPItem,
 	addIPReason func(*SuspiciousIPItem, string),
 	appendAlert func(ThreatAlert),
@@ -627,6 +638,9 @@ func (e *Engine) collectSub2Risks(
 					if st.total < 20 && st.invalidKey < 15 {
 						continue
 					}
+					if isTrustedIP != nil && isTrustedIP(ip) {
+						continue
+					}
 					item := getIP(ip)
 					if item != nil {
 						item.RejectHits += st.total
@@ -720,6 +734,9 @@ func (e *Engine) collectSub2Risks(
 				var cnt int64
 				var latest sql.NullTime
 				if err := rows.Scan(&ip, &cnt, &latest); err != nil {
+					continue
+				}
+				if isTrustedIP != nil && isTrustedIP(ip) {
 					continue
 				}
 				item := getIP(ip)
@@ -1111,6 +1128,9 @@ func (e *Engine) collectSub2Risks(
 				if err := crows.Scan(&ip, &cnt, &latest); err != nil {
 					continue
 				}
+				if isTrustedIP != nil && isTrustedIP(ip) {
+					continue
+				}
 				item := getIP(ip)
 				addIPReason(item, fmt.Sprintf("高频创建未支付/取消订单 (%d 笔)", cnt))
 				resp.PaymentAnomalies = append(resp.PaymentAnomalies, PaymentAnomalyItem{
@@ -1254,6 +1274,9 @@ func (e *Engine) collectSub2Risks(
 				var reqs int64
 				var latest time.Time
 				if err := iprows.Scan(&ip, &reqs, &latest); err != nil {
+					continue
+				}
+				if isTrustedIP != nil && isTrustedIP(ip) {
 					continue
 				}
 				item := getIP(ip)

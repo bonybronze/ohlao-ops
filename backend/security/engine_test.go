@@ -165,6 +165,7 @@ func TestSecurityPolicyRoundTrip(t *testing.T) {
 	in := DefaultPolicy()
 	in.CooldownMinutes = 30
 	in.BruteForce401Threshold = 120
+	in.TrustedIPs = []string{"198.51.100.10", "10.20.0.0/16, 198.51.100.10", "not-an-ip"}
 	saved, err := SavePolicy(store, in)
 	if err != nil {
 		t.Fatalf("save policy: %v", err)
@@ -172,9 +173,69 @@ func TestSecurityPolicyRoundTrip(t *testing.T) {
 	if saved.CooldownMinutes != 30 || saved.BruteForce401Threshold != 120 {
 		t.Fatalf("unexpected saved policy: %+v", saved)
 	}
+	if len(saved.TrustedIPs) != 2 || saved.TrustedIPs[0] != "198.51.100.10" || saved.TrustedIPs[1] != "10.20.0.0/16" {
+		t.Fatalf("unexpected normalized trusted IPs: %+v", saved.TrustedIPs)
+	}
 	loaded := LoadPolicy(store)
-	if loaded.CooldownMinutes != 30 || loaded.BruteForce401Threshold != 120 {
+	if loaded.CooldownMinutes != 30 || loaded.BruteForce401Threshold != 120 || len(loaded.TrustedIPs) != 2 {
 		t.Fatalf("unexpected loaded policy: %+v", loaded)
+	}
+
+	raw, err := json.Marshal(DefaultPolicy())
+	if err != nil {
+		t.Fatalf("marshal default policy: %v", err)
+	}
+	if !strings.Contains(string(raw), `"trusted_ips":[]`) {
+		t.Fatalf("expected non-nil trusted_ips array in default policy json, got: %s", string(raw))
+	}
+}
+
+func TestTrustedIPWhitelistSkipsSuspiciousAndAlerts(t *testing.T) {
+	store, channels, dispatcher := openTestSecurityDB(t)
+	in := DefaultPolicy()
+	in.TrustedIPs = []string{"198.51.100.10", "192.0.2.0/24"}
+	if _, err := SavePolicy(store, in); err != nil {
+		t.Fatalf("save policy: %v", err)
+	}
+
+	t.Setenv("OPS_SECURITY_TRUSTED_IPS", "203.0.113.55")
+	matcher := NewTrustedIPMatcher(in.TrustedIPs, "203.0.113.55")
+	if !matcher.Match("127.0.0.1") || !matcher.Match("::1") || !matcher.Match("198.51.100.10/32") || !matcher.Match("192.0.2.77") || !matcher.Match("203.0.113.55") {
+		t.Fatalf("expected loopback, policy IP/CIDR, and env IP to match")
+	}
+	if matcher.Match("203.0.113.99") {
+		t.Fatalf("unexpected match for untrusted IP")
+	}
+
+	limiter := auth.NewLoginRateLimiter(3, 10*time.Minute)
+	for i := 0; i < 6; i++ {
+		limiter.RecordFailure("198.51.100.10")
+		limiter.RecordFailure("203.0.113.55")
+		limiter.RecordFailure("198.51.100.99")
+	}
+
+	eng := NewEngine(
+		nil,
+		nil,
+		channels,
+		store,
+		dispatcher,
+		limiter,
+		func() bool { return true },
+		func() string { return "observe" },
+		slog.New(slog.NewTextHandler(io.Discard, nil)),
+	)
+	overview, err := eng.Scan(context.Background(), "1h")
+	if err != nil {
+		t.Fatalf("scan: %v", err)
+	}
+	if len(overview.SuspiciousIPs) != 1 || overview.SuspiciousIPs[0].ClientIP != "198.51.100.99" {
+		t.Fatalf("expected only untrusted IP in SuspiciousIPs, got: %+v", overview.SuspiciousIPs)
+	}
+	for _, a := range overview.Alerts {
+		if a.Target == "198.51.100.10" || a.Target == "203.0.113.55" {
+			t.Fatalf("unexpected alert for whitelisted IP: %+v", a)
+		}
 	}
 }
 

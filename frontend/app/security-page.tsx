@@ -49,6 +49,7 @@ import {
 } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Textarea } from "@/components/ui/textarea"
 import { apiFetch } from "@/lib/api"
 import { money, relativeTime } from "@/lib/format"
 import { useOHLaoSecurityOverview } from "@/lib/queries"
@@ -212,7 +213,9 @@ export default function SecurityPage() {
   const [countdownResetKey, setCountdownResetKey] = useState(0)
   const [policyOpen, setPolicyOpen] = useState(false)
   const [policyDraft, setPolicyDraft] = useState<SecurityPolicy | null>(null)
+  const [trustedIPsText, setTrustedIPsText] = useState("")
   const [savingPolicy, setSavingPolicy] = useState(false)
+  const [updatingTrustedIP, setUpdatingTrustedIP] = useState<string | null>(null)
   const copyTimerRef = useRef<number | null>(null)
 
   useEffect(() => {
@@ -314,6 +317,7 @@ export default function SecurityPage() {
   function openPolicyDialog() {
     if (data?.policy) {
       setPolicyDraft({ ...data.policy })
+      setTrustedIPsText((data.policy.trusted_ips ?? []).join("\n"))
     }
     setPolicyOpen(true)
   }
@@ -322,9 +326,17 @@ export default function SecurityPage() {
     if (!policyDraft) return
     setSavingPolicy(true)
     try {
+      const trusted_ips = Array.from(
+        new Set(
+          trustedIPsText
+            .split(/[\s,;]+/)
+            .map((item) => item.trim())
+            .filter(Boolean),
+        ),
+      )
       await apiFetch<SecurityPolicy>("/ohlao/security/policy", {
         method: "PUT",
-        body: JSON.stringify(policyDraft),
+        body: JSON.stringify({ ...policyDraft, trusted_ips }),
       })
       toast.success("安全防护阈值与报警策略已保存")
       setPolicyOpen(false)
@@ -333,6 +345,46 @@ export default function SecurityPage() {
       toast.error(err instanceof Error ? err.message : "保存策略失败")
     } finally {
       setSavingPolicy(false)
+    }
+  }
+
+  async function addTrustedIP(ip: string) {
+    if (!data?.policy) return
+    const target = ip.trim()
+    if (!target) return
+    const current = data.policy.trusted_ips ?? []
+    const next = Array.from(new Set([...current, target]))
+    setUpdatingTrustedIP(target)
+    try {
+      await apiFetch<SecurityPolicy>("/ohlao/security/policy", {
+        method: "PUT",
+        body: JSON.stringify({ ...data.policy, trusted_ips: next }),
+      })
+      toast.success(`已将 ${target} 加入可信 IP 白名单`)
+      overview.refetch()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "加入白名单失败")
+    } finally {
+      setUpdatingTrustedIP(null)
+    }
+  }
+
+  async function removeTrustedIP(target: string) {
+    if (!data?.policy) return
+    const current = data.policy.trusted_ips ?? []
+    const next = current.filter((item) => item !== target)
+    setUpdatingTrustedIP(target)
+    try {
+      await apiFetch<SecurityPolicy>("/ohlao/security/policy", {
+        method: "PUT",
+        body: JSON.stringify({ ...data.policy, trusted_ips: next }),
+      })
+      toast.success(`已将 ${target} 移出白名单`)
+      overview.refetch()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "移除白名单失败")
+    } finally {
+      setUpdatingTrustedIP(null)
     }
   }
 
@@ -566,10 +618,49 @@ export default function SecurityPage() {
         {/* 2. 可疑攻击 IP 榜 */}
         <TabsContent value="ips">
           <Card className="ops-surface border shadow-none">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-semibold">可疑来源 IP（点击复制 Nginx 封禁）</CardTitle>
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <CardTitle className="text-sm font-semibold">可疑来源 IP（点击复制 Nginx 封禁）</CardTitle>
+                {(data?.policy?.trusted_ips ?? []).length > 0 ? (
+                  <Badge variant="outline" className="border-success/35 bg-success/10 text-[0.75rem] text-success">
+                    白名单 {(data?.policy?.trusted_ips ?? []).length} 项
+                  </Badge>
+                ) : null}
+              </div>
+              <Button variant="outline" size="sm" className="h-7 px-2.5 text-xs" onClick={openPolicyDialog}>
+                <ShieldCheck className="mr-1.5 size-3.5 text-success" />
+                管理白名单
+              </Button>
             </CardHeader>
             <CardContent className="space-y-2.5">
+              {(data?.policy?.trusted_ips ?? []).length > 0 ? (
+                <div className="rounded-lg border border-success/25 bg-success/5 p-2.5">
+                  <div className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-success">
+                    <ShieldCheck className="size-3.5 shrink-0" />
+                    <span>已启用可信白名单（自动跳过 401/拒绝/高频检测，本机环回默认放行）</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(data?.policy?.trusted_ips ?? []).map((tip) => (
+                      <Badge
+                        key={tip}
+                        variant="outline"
+                        className="gap-1 border-success/30 bg-background/80 pr-1 font-mono text-[0.75rem] text-foreground"
+                      >
+                        <span>{tip}</span>
+                        <button
+                          type="button"
+                          aria-label={`移除白名单 ${tip}`}
+                          disabled={updatingTrustedIP === tip}
+                          onClick={() => void removeTrustedIP(tip)}
+                          className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-danger disabled:opacity-50"
+                        >
+                          <X className="size-3" />
+                        </button>
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
               {(data?.suspicious_ips ?? []).length === 0 ? (
                 <p className="py-6 text-center text-xs text-muted-foreground">当前窗口内未发现触发阈值的高风险攻击 IP。</p>
               ) : (
@@ -600,15 +691,27 @@ export default function SecurityPage() {
                         总命中 {ip.total_hits} · 网关拒绝 {ip.reject_hits} · 登录401 {ip.auth_401_hits} · 无效Key {ip.invalid_key_hits} · 接口调用 {ip.usage_requests} · 最近 {relativeTime(ip.last_seen_at)}
                       </p>
                     </div>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="h-8 shrink-0 gap-1.5 font-mono text-xs"
-                      onClick={() => void copyNginxDeny(ip.client_ip, ip.nginx_deny_snippet)}
-                    >
-                      {copiedIP === ip.client_ip ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
-                      {ip.nginx_deny_snippet}
-                    </Button>
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-8 gap-1.5 border-success/35 text-xs text-success hover:bg-success/10 hover:text-success"
+                        disabled={updatingTrustedIP === ip.client_ip}
+                        onClick={() => void addTrustedIP(ip.client_ip)}
+                      >
+                        <ShieldCheck className="size-3.5" />
+                        {updatingTrustedIP === ip.client_ip ? "加白中..." : "加入白名单"}
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-8 shrink-0 gap-1.5 font-mono text-xs"
+                        onClick={() => void copyNginxDeny(ip.client_ip, ip.nginx_deny_snippet)}
+                      >
+                        {copiedIP === ip.client_ip ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
+                        {ip.nginx_deny_snippet}
+                      </Button>
+                    </div>
                   </div>
                 ))
               )}
@@ -1008,6 +1111,21 @@ export default function SecurityPage() {
                     onChange={(e) => setPolicyDraft({ ...policyDraft, key_multi_ip_threshold: Number(e.target.value) || 5 })}
                   />
                 </div>
+              </div>
+
+              <div className="grid gap-1.5">
+                <Label htmlFor="sec-trusted-ips">可信 IP / 网段白名单（每行一个 IP 或 CIDR）</Label>
+                <Textarea
+                  id="sec-trusted-ips"
+                  rows={3}
+                  value={trustedIPsText}
+                  onChange={(e) => setTrustedIPsText(e.target.value)}
+                  placeholder={"例如：\n198.51.100.10\n10.0.0.0/8"}
+                  className="font-mono text-xs"
+                />
+                <p className="text-[0.75rem] text-muted-foreground">
+                  命中白名单或本机环回地址的流量将自动跳过登录 401 爆破、入口拒绝与单 IP 突发检测。
+                </p>
               </div>
             </div>
           ) : null}

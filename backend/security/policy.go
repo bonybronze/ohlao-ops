@@ -2,6 +2,8 @@ package security
 
 import (
 	"encoding/json"
+	"net"
+	"net/netip"
 	"strings"
 
 	"github.com/bejix/upstream-ops/backend/storage"
@@ -9,27 +11,28 @@ import (
 
 // SecurityPolicy 安全防护中心检测阈值与实时报警策略。
 type SecurityPolicy struct {
-	Enabled                     bool    `json:"enabled"`
-	AutoNotify                  bool    `json:"auto_notify"`
-	NotifyMinSeverity           string  `json:"notify_min_severity"` // critical | high | warning
-	CooldownMinutes             int     `json:"cooldown_minutes"`
-	CPUPercentThreshold         float64 `json:"cpu_percent_threshold"`
-	MemoryPercentThreshold      float64 `json:"memory_percent_threshold"`
-	QueueDepthThreshold         int     `json:"queue_depth_threshold"`
-	DBWaitingThreshold          int     `json:"db_waiting_threshold"`
-	BruteForce401Threshold      int64   `json:"brute_force_401_threshold"`
-	InvalidKeyRejectThreshold   int64   `json:"invalid_key_reject_threshold"`
-	IPBurstRequestsThreshold    int64   `json:"ip_burst_requests_threshold"`
-	QPSAnomalyThreshold         float64 `json:"qps_anomaly_threshold"`
-	BulkRegisterDomainThreshold int64   `json:"bulk_register_domain_threshold"`
-	BulkRegisterPrefixThreshold int64   `json:"bulk_register_prefix_threshold"`
-	HighCostUserUSDThreshold    float64 `json:"high_cost_user_usd_threshold"`
-	HighValueRedeemUSDThreshold float64 `json:"high_value_redeem_usd_threshold"`
-	PaymentCancelBurstThreshold int64   `json:"payment_cancel_burst_threshold"`
-	LargePaymentUSDThreshold    float64 `json:"large_payment_usd_threshold"`
-	KeyMultiIPThreshold         int64   `json:"key_multi_ip_threshold"`
-	OPSBlockedLoginThreshold    int     `json:"ops_blocked_login_threshold"`
-	RetainDays                  int     `json:"retain_days"`
+	Enabled                     bool     `json:"enabled"`
+	AutoNotify                  bool     `json:"auto_notify"`
+	NotifyMinSeverity           string   `json:"notify_min_severity"` // critical | high | warning
+	CooldownMinutes             int      `json:"cooldown_minutes"`
+	CPUPercentThreshold         float64  `json:"cpu_percent_threshold"`
+	MemoryPercentThreshold      float64  `json:"memory_percent_threshold"`
+	QueueDepthThreshold         int      `json:"queue_depth_threshold"`
+	DBWaitingThreshold          int      `json:"db_waiting_threshold"`
+	BruteForce401Threshold      int64    `json:"brute_force_401_threshold"`
+	InvalidKeyRejectThreshold   int64    `json:"invalid_key_reject_threshold"`
+	IPBurstRequestsThreshold    int64    `json:"ip_burst_requests_threshold"`
+	QPSAnomalyThreshold         float64  `json:"qps_anomaly_threshold"`
+	BulkRegisterDomainThreshold int64    `json:"bulk_register_domain_threshold"`
+	BulkRegisterPrefixThreshold int64    `json:"bulk_register_prefix_threshold"`
+	HighCostUserUSDThreshold    float64  `json:"high_cost_user_usd_threshold"`
+	HighValueRedeemUSDThreshold float64  `json:"high_value_redeem_usd_threshold"`
+	PaymentCancelBurstThreshold int64    `json:"payment_cancel_burst_threshold"`
+	LargePaymentUSDThreshold    float64  `json:"large_payment_usd_threshold"`
+	KeyMultiIPThreshold         int64    `json:"key_multi_ip_threshold"`
+	OPSBlockedLoginThreshold    int      `json:"ops_blocked_login_threshold"`
+	RetainDays                  int      `json:"retain_days"`
+	TrustedIPs                  []string `json:"trusted_ips"`
 }
 
 func DefaultPolicy() SecurityPolicy {
@@ -55,6 +58,7 @@ func DefaultPolicy() SecurityPolicy {
 		KeyMultiIPThreshold:         5,
 		OPSBlockedLoginThreshold:    5,
 		RetainDays:                  30,
+		TrustedIPs:                  []string{},
 	}
 }
 
@@ -120,7 +124,126 @@ func (p SecurityPolicy) WithDefaults() SecurityPolicy {
 	if p.RetainDays <= 0 {
 		p.RetainDays = d.RetainDays
 	}
+	p.TrustedIPs = NormalizeTrustedIPs(p.TrustedIPs)
 	return p
+}
+
+// NormalizeTrustedIPs 规范化并验证可信 IP / CIDR 白名单条目，始终返回非 nil 切片。
+func NormalizeTrustedIPs(raw []string) []string {
+	out := []string{}
+	seen := make(map[string]struct{}, len(raw))
+	for _, entry := range raw {
+		tokens := strings.FieldsFunc(entry, func(r rune) bool {
+			return r == ',' || r == ';' || r == '\n' || r == '\r' || r == '\t' || r == ' '
+		})
+		for _, tok := range tokens {
+			norm := normalizeSingleTrustedEntry(tok)
+			if norm == "" {
+				continue
+			}
+			if _, exists := seen[norm]; exists {
+				continue
+			}
+			seen[norm] = struct{}{}
+			out = append(out, norm)
+		}
+	}
+	return out
+}
+
+func normalizeSingleTrustedEntry(raw string) string {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return ""
+	}
+	if strings.Contains(s, "/") {
+		if pfx, err := netip.ParsePrefix(s); err == nil {
+			masked := pfx.Masked()
+			if masked.Addr().Is4In6() {
+				unmapped := masked.Addr().Unmap()
+				bits := masked.Bits() - 96
+				if bits >= 0 && bits <= 32 {
+					return netip.PrefixFrom(unmapped, bits).Masked().String()
+				}
+			}
+			return masked.String()
+		}
+		return ""
+	}
+	if addr, ok := parseSecurityIP(s); ok {
+		return addr.String()
+	}
+	return ""
+}
+
+func parseSecurityIP(raw string) (netip.Addr, bool) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return netip.Addr{}, false
+	}
+	if idx := strings.IndexByte(s, '/'); idx > 0 {
+		if pfx, err := netip.ParsePrefix(s); err == nil {
+			return pfx.Addr().Unmap(), true
+		}
+	}
+	if addr, err := netip.ParseAddr(s); err == nil {
+		return addr.Unmap(), true
+	}
+	if host, _, err := net.SplitHostPort(s); err == nil {
+		if addr, err2 := netip.ParseAddr(host); err2 == nil {
+			return addr.Unmap(), true
+		}
+	}
+	return netip.Addr{}, false
+}
+
+// TrustedIPMatcher 判定请求 IP 是否属于本机环回或已配置的可信白名单（单 IP / CIDR）。
+type TrustedIPMatcher struct {
+	addrs    map[netip.Addr]struct{}
+	prefixes []netip.Prefix
+}
+
+// NewTrustedIPMatcher 合并策略与环境变量 OPS_SECURITY_TRUSTED_IPS 构建只读白名单匹配器。
+func NewTrustedIPMatcher(policyIPs []string, envRaw string) *TrustedIPMatcher {
+	m := &TrustedIPMatcher{
+		addrs: make(map[netip.Addr]struct{}),
+	}
+	combined := NormalizeTrustedIPs(append(append([]string(nil), policyIPs...), envRaw))
+	for _, entry := range combined {
+		if strings.Contains(entry, "/") {
+			if pfx, err := netip.ParsePrefix(entry); err == nil {
+				m.prefixes = append(m.prefixes, pfx.Masked())
+			}
+			continue
+		}
+		if addr, err := netip.ParseAddr(entry); err == nil {
+			m.addrs[addr.Unmap()] = struct{}{}
+		}
+	}
+	return m
+}
+
+// Match 当 IP 为本机环回地址或命中白名单单 IP / CIDR 时返回 true。
+func (m *TrustedIPMatcher) Match(rawIP string) bool {
+	addr, ok := parseSecurityIP(rawIP)
+	if !ok {
+		return false
+	}
+	if addr.IsLoopback() {
+		return true
+	}
+	if m == nil {
+		return false
+	}
+	if _, ok := m.addrs[addr]; ok {
+		return true
+	}
+	for _, pfx := range m.prefixes {
+		if pfx.Contains(addr) {
+			return true
+		}
+	}
+	return false
 }
 
 func LoadPolicy(store *storage.SecurityStore) SecurityPolicy {

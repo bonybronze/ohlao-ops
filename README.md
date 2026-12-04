@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Author: ohlao](https://img.shields.io/badge/Author-ohlao-111827.svg)
-[![Release: v1.3.4](https://img.shields.io/badge/Release-v1.3.4-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.3.4)
+[![Release: v1.3.5](https://img.shields.io/badge/Release-v1.3.5-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.3.5)
 ![QQ交流群: 260789529](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-260789529-12B7F5.svg)
 
 API 中转运维、安全防护、动态调度与双轨核账工作台（MIT License）。支持 **纯上游独立运行** 与 **Sub2API / NewAPI 深度联动**，提供 Docker 多架构镜像、**零 CGO 桌面端**（Windows `.exe`/`.cmd`、macOS `.app`/`.command`、Linux）以及 **iOS / iPadOS 主屏幕全屏 Web App**。
@@ -54,8 +54,8 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 
 ### 方式一：客户端 / 桌面端（免 Docker，开箱即用）
 
-前往 [GitHub Releases v1.3.4](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.3.4) 下载：
-- **Windows**：直接双击 `ohlao-ops-desktop-v1.3.4-windows-amd64.exe`；需数据随程序目录走则把 `ohlao-ops-desktop-portable.cmd` 放同目录运行（或解压 `.zip`）。
+前往 [GitHub Releases v1.3.5](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.3.5) 下载：
+- **Windows**：直接双击 `ohlao-ops-desktop-v1.3.5-windows-amd64.exe`；需数据随程序目录走则把 `ohlao-ops-desktop-portable.cmd` 放同目录运行（或解压 `.zip`）。
 - **macOS (Apple Silicon / Intel)**：下载对应 `macos-arm64.zip` 或 `macos-amd64.zip`，解压后双击 `OHLao Ops.app`；首次解除系统隔离或启用便携模式可双击同级 `ohlao-ops-desktop-portable.command`。
 - **Linux**：下载 `linux-amd64.tar.gz` 解压运行 `./ohlao-ops-desktop`（支持 `-portable`）。
 - **iOS / iPadOS**：Safari 打开已部署的 Web 管理端，点击「分享 → 添加到主屏幕」，即可以独立全屏 App 图标运行。
@@ -69,7 +69,7 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 | **Sub2API 同机共享** | `docker compose -f deploy/docker-compose.sub2api-shared.yml up -d` | 内网零公网暴露直连同机 Sub2API（推荐） |
 
 > 首次部署先执行 `cp .env.example .env` 修改 `APP_SECRET`、`ADMIN_PASSWORD` 与 `OPS_DATABASE_PASSWORD`。
-> 预构建多架构镜像：`docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.3.4`；如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
+> 预构建多架构镜像：`docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.3.5`；如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
 
 ---
 
@@ -80,7 +80,7 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 python scripts/release.py verify
 
 # 构建桌面全端产物（Windows .exe/.cmd/.zip、macOS arm64/amd64 .app.zip、Linux tar.gz）
-python scripts/build-desktop.py --all --version v1.3.4
+python scripts/build-desktop.py --all --version v1.3.5
 ```
 
 ---
@@ -90,7 +90,9 @@ python scripts/build-desktop.py --all --version v1.3.4
 - 详细文档：[快速开始](docs/quickstart.md) · [Sub2API 联动教程](docs/sub2api-integration.md) · [反向代理与子路径](docs/reverse-proxy.md) · [系统架构](docs/architecture.md) · [部署说明](deploy/README.md) · [模块约定](DESIGN.md) · [安全报告](SECURITY.md)
 
 <details>
-<summary>历史版本更新记录（v1.1.0 ~ v1.3.4）</summary>
+<summary>历史版本更新记录（v1.1.0 ~ v1.3.5）</summary>
+
+- **v1.3.5**：全仓库深度安全/性能/稳定性复查加固与安全中心可信 IP 白名单：① **安全防护中心可信 IP / CIDR 白名单**：`SecurityPolicy` 新增 `trusted_ips` 配置（同步支持 `OPS_SECURITY_TRUSTED_IPS` 环境变量与本机环回地址默认放行），安全扫描自动豁免白名单单 IP 与网段；「可疑来源 IP 榜」支持一键「加入白名单 / 移出白名单」，策略弹窗支持批量维护；② **全仓前端崩溃清零、草稿保护与底座加固**：修复 NewAPI 空值时间戳 `RangeError`、保护调度与自动调价 4 个配置面板编辑态草稿不被后台刷新覆盖、修复 `localStorage` 非数组与导出按钮判空，补齐 `AbortController` 取消与折叠号池总账按需挂载；修复并发 `401` token 快照防误杀新登录、跨标签登出缓存同步、`useOHLaoRateMonitor` 轮询停摆、`UiAppearancePicker` 按需懒加载剔除首屏预加载，以及 `globals.css` `@layer` 级联保护折叠侧栏与黑金阴影；③ **后端核心引擎、查询批处理与桌面端锁**：修复 `fail(nil)` panic 风险、全量清零调度/日结/倍率监控/渠道别名/AI 顾问剩余 `null` 切片、为订阅账本与异步倍率任务加装 TTL 与容量淘汰、使用批量窗口查询消除充值台账与验证码列表 N+1；修复热重载停机未停新 `Scheduler`、调度跨库半成功丢失基线、`notify` 连接池复用与 URL 校验、`storage` 原子 Upsert 与 `cmd/desktop` OS 级单实例文件锁。
 
 - **v1.3.4**：全局字体清晰度重构、异常页空值修复、倍率卡片重设计与全链路 5 项复查加固：① **异常与热态页零崩溃加固**：修复 `cloneOHLaoRuntimeSnapshot` 与 `cloneHotStateSnapshot` 对长度 0 非 nil 切片复制退化为 `nil`（JSON `null`）导致的 `Cannot read properties of null (reading 'length')` 崩溃，并在前端数组消费点补齐空值防御；② **导航排版与 Windows 中文字体优化**：移除破坏 Windows 微软雅黑中等字重的 `font-synthesis-weight: none`，仅对暗色模式应用细化抗锯齿，提升左侧一/二级导航字号、对比度与间距，并统一侧栏折叠态图标激活高亮边框与正方居中对齐；③ **倍率监控等高重设计与克制状态灯**：采用 4 列等高三段式卡片布局，去除正常卡满屏荧光绿顶光，仅保留启用倒挂与未匹配卡的克制语义高亮；④ **字体包体瘦身与弹性缩放**：通过 `fonts.css` 仅打包核心拉丁可变字体（11 份 `.woff2` 精简为 2 份）并将全仓 495 处硬编码 `px` 字号转为随 `13px~19px` 滑块缩放的 `rem`；⑤ **5 项深层隐患收敛**：精确收口 `loadOHLaoTraffic` 双区间时间索引、`singleflight` 取消隔离与状态缓存清理逻辑。
 
