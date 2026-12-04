@@ -1143,10 +1143,11 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
             <div className="space-y-2">
               <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
                 <div>
-                  <p className="text-sm font-medium">启用监控</p>
+                  <Label htmlFor="channel-monitor-enabled" className="text-sm font-medium">启用监控</Label>
                   <p className="text-xs text-muted-foreground">关闭后调度器不会扫描此渠道</p>
                 </div>
                 <Switch
+                  id="channel-monitor-enabled"
                   checked={form.monitor_enabled}
                   onCheckedChange={(v) => setForm({ ...form, monitor_enabled: v })}
                   disabled={submitting}
@@ -1155,10 +1156,11 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
 
               <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
                 <div>
-                  <p className="text-sm font-medium">上游不按北京时间零点归零</p>
+                  <Label htmlFor="channel-non-beijing-reset" className="text-sm font-medium">上游不按北京时间零点归零</Label>
                   <p className="text-xs text-muted-foreground">开启后使用余额与充值账本采集当天渠道成本</p>
                 </div>
                 <Switch
+                  id="channel-non-beijing-reset"
                   checked={form.non_beijing_day_reset}
                   onCheckedChange={(v) => setForm({ ...form, non_beijing_day_reset: v })}
                   disabled={submitting}
@@ -1167,10 +1169,11 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
 
               <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
                 <div>
-                  <p className="text-sm font-medium">忽略公告</p>
+                  <Label htmlFor="channel-ignore-announcements" className="text-sm font-medium">忽略公告</Label>
                   <p className="text-xs text-muted-foreground">开启后不会拉取该渠道公告</p>
                 </div>
                 <Switch
+                  id="channel-ignore-announcements"
                   checked={form.ignore_announcements}
                   onCheckedChange={(v) => setForm({ ...form, ignore_announcements: v })}
                   disabled={submitting}
@@ -1180,10 +1183,11 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
               {supportsSubscription ? (
                 <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
                   <div>
-                    <p className="text-sm font-medium">启用订阅购买</p>
+                    <Label htmlFor="channel-subscription-enabled" className="text-sm font-medium">启用订阅购买</Label>
                     <p className="text-xs text-muted-foreground">开启后充值弹窗显示订阅购买</p>
                   </div>
                   <Switch
+                    id="channel-subscription-enabled"
                     checked={form.subscription_enabled}
                     onCheckedChange={(v) => setForm({ ...form, subscription_enabled: v })}
                     disabled={submitting}
@@ -1193,10 +1197,11 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
 
               <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
                 <div>
-                  <p className="text-sm font-medium">启用代理 IP</p>
+                  <Label htmlFor="channel-proxy-enabled" className="text-sm font-medium">启用代理 IP</Label>
                   <p className="text-xs text-muted-foreground">全局代理启用后，该渠道上游请求走系统代理配置</p>
                 </div>
                 <Switch
+                  id="channel-proxy-enabled"
                   checked={form.proxy_enabled}
                   onCheckedChange={(v) => setForm({ ...form, proxy_enabled: v })}
                   disabled={submitting}
@@ -1207,10 +1212,11 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
                 <>
                   <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
                     <div>
-                      <p className="text-sm font-medium">Turnstile 人机校验</p>
+                      <Label htmlFor="channel-turnstile-enabled" className="text-sm font-medium">Turnstile 人机校验</Label>
                       <p className="text-xs text-muted-foreground">站点开启 Cloudflare Turnstile 时打开</p>
                     </div>
                     <Switch
+                      id="channel-turnstile-enabled"
                       checked={form.turnstile_enabled}
                       onCheckedChange={(v) => setForm({ ...form, turnstile_enabled: v })}
                       disabled={submitting}

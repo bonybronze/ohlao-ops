@@ -503,6 +503,7 @@ export function ChannelRechargeDialog({
     if (loading) {
       return <p className="text-sm text-muted-foreground">加载中…</p>
     }
+    const safeHelpImageURL = safeExternalURL(info?.help_image_url)
     const hasMethods = Boolean(info?.methods?.length)
     if (!hasMethods && externalBuyURL) {
       return (
@@ -583,9 +584,9 @@ export function ChannelRechargeDialog({
           </div>
         ) : null}
 
-        {info?.help_image_url ? (
+        {safeHelpImageURL ? (
           <div className="overflow-hidden rounded-lg border border-border">
-            <img src={info.help_image_url} alt="充值说明" className="max-h-48 w-full object-contain bg-white" />
+            <img src={safeHelpImageURL} alt="充值说明" className="max-h-48 w-full object-contain bg-white" />
           </div>
         ) : null}
 

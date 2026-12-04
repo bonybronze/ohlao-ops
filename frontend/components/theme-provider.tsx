@@ -4,7 +4,7 @@ import {
   useTheme,
   type ThemeProviderProps,
 } from 'next-themes'
-import { withThemeTransition } from '@ai-design-system/effects'
+import { withThemeTransition } from '@/lib/theme-transition'
 import { safeStorageGet, safeStorageSet } from '@/lib/utils'
 
 export type DesignPreset = 'liquid-glass' | 'base' | 'geist' | 'astryx' | 'soft' | 'industrial'

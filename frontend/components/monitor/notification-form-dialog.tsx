@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState, type FormEvent } from "react"
+import { useEffect, useId, useMemo, useState, type FormEvent } from "react"
 import { KeyRound, Loader2, Plus, Trash2 } from "lucide-react"
 import {
   Dialog,
@@ -554,10 +554,11 @@ export function NotificationFormDialog({
               <div className="grid gap-2 sm:grid-cols-2">
                 <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
                   <div>
-                    <p className="text-sm font-medium">启用推送</p>
+                    <Label htmlFor="notification-enabled" className="text-sm font-medium">启用推送</Label>
                     <p className="text-xs text-muted-foreground">关闭后不会自动发送</p>
                   </div>
                   <Switch
+                    id="notification-enabled"
                     checked={form.enabled}
                     onCheckedChange={(v) => setForm({ ...form, enabled: v })}
                     disabled={submitting}
@@ -566,10 +567,11 @@ export function NotificationFormDialog({
 
                 <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
                   <div>
-                    <p className="text-sm font-medium">走系统代理</p>
+                    <Label htmlFor="notification-proxy-enabled" className="text-sm font-medium">走系统代理</Label>
                     <p className="text-xs text-muted-foreground">适合 TG 等需要代理的出口</p>
                   </div>
                   <Switch
+                    id="notification-proxy-enabled"
                     checked={form.proxy_enabled}
                     onCheckedChange={(v) => setForm({ ...form, proxy_enabled: v })}
                     disabled={submitting}
@@ -1053,6 +1055,7 @@ function SubRowEditor({
     onChange({ events: next })
   }
 
+  const activeOnlySwitchId = useId()
   const selectedChannelCount = row.channel_ids.length
   const activeChannelIDs = useMemo(
     () => channels.filter((channel) => channel.monitor_enabled).map((channel) => channel.id),
@@ -1103,6 +1106,7 @@ function SubRowEditor({
               size="icon"
               variant="ghost"
               className="h-7 w-7 text-destructive hover:bg-destructive/10 hover:text-destructive"
+              aria-label="删除订阅规则"
               onClick={onRemove}
               disabled={disabled}
             >
@@ -1112,12 +1116,13 @@ function SubRowEditor({
         </div>
         <div className="flex items-center justify-between gap-3 rounded-md border border-border bg-muted/10 px-2.5 py-2">
           <div className="min-w-0">
-            <p className="text-xs font-medium text-foreground">仅通知使用中渠道</p>
+            <Label htmlFor={activeOnlySwitchId} className="text-xs font-medium text-foreground">仅通知使用中渠道</Label>
             <p className="mt-0.5 text-[0.75rem] text-muted-foreground">
               使用中以渠道的“监控”开关为准；关闭后不再推送
             </p>
           </div>
           <Switch
+            id={activeOnlySwitchId}
             checked={row.active_only}
             onCheckedChange={(v) => onChange({ active_only: v })}
             disabled={disabled}

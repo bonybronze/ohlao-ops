@@ -1,6 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react"
 import { Link, useLocation } from "react-router-dom"
-import { useTheme } from "next-themes"
 import { Check, ChevronDown, Copy, ExternalLink, LogOut, Minus, MoreHorizontal, Palette, Pencil, Plus, Power, RefreshCw, Search, Settings, Square, X } from "lucide-react"
 import { openCommandPalette } from "@/components/command-palette"
 import {
@@ -36,11 +35,16 @@ import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
+import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import { cn, safeStorageGet, safeStorageSet } from "@/lib/utils"
+import { cn, safeExternalURL, safeStorageGet, safeStorageSet } from "@/lib/utils"
 import { useAuth } from "@/lib/auth-context"
 import { apiFetch } from "@/lib/api"
 import { useAddOwnedSite } from "@/lib/add-owned-site-context"
@@ -49,26 +53,10 @@ import { useTriggerRefresh } from "@/lib/refresh-context"
 import { useAppVersion, useChannels, useMainInstanceConfig, useOwnedSites, useSystemCapabilities, useSystemConfig } from "@/lib/queries"
 import type { AppVersion, Channel, ChannelType, OwnedSite } from "@/lib/api-types"
 import { channelTypeLabel, relativeTime } from "@/lib/format"
-import {
-  DEFAULT_FONT_SIZE,
-  DENSITY_PRESETS,
-  DESIGN_PRESETS,
-  FONT_PRESETS,
-  FONT_SIZE_STOPS,
-  MAX_FONT_SIZE,
-  MIN_FONT_SIZE,
-  PALETTE_PRESETS,
-  THEME_BUNDLES,
-  useDesignPreferences,
-  type DensityPreset,
-  type DesignPreset,
-  type FontPreset,
-  type PalettePreset,
-} from "@/components/theme-provider"
-import { UiAppearancePicker } from "@ai-design-system/react/core"
-import { withThemeTransition } from "@ai-design-system/effects"
 import { channelBelongsToSite, isPlatformSite } from "@/features/operations/shared"
 import { toast } from "sonner"
+
+const LazyAppearancePickerPanel = lazy(() => import("@/components/monitor/appearance-picker-panel"))
 
 const MAIN_INSTANCE_NAME_KEY = "ohlao_ops_main_instance_name_v1"
 const DEFAULT_MAIN_INSTANCE_NAME = "Sub2API 主站"
@@ -95,8 +83,6 @@ function GitHubMark() {
 
 export function MonitorHeader() {
   const location = useLocation()
-  const { resolvedTheme, setTheme } = useTheme()
-  const { design, palette, density, font, fontSize, setDesign, setPalette, setDensity, setFont, setFontSize, applyAppearanceBundle, resetAppearance } = useDesignPreferences()
   const { username, authDisabled, logout } = useAuth()
   const { openAddSite, openAddPool, openEditSite } = useAddOwnedSite()
   const { selectedInstanceID, selectInstance: setSelectedInstanceID } = useOpsWorkspace()
@@ -107,7 +93,9 @@ export function MonitorHeader() {
   const mainInstanceConfig = useMainInstanceConfig()
   const appVersion = useAppVersion()
   const capabilities = useSystemCapabilities()
-  const [mounted, setMounted] = useState(false)
+  const [appearanceOpen, setAppearanceOpen] = useState(false)
+  const [appearanceLoaded, setAppearanceLoaded] = useState(false)
+  const appearanceTriggerRef = useRef<HTMLButtonElement | null>(null)
   const [syncing, setSyncing] = useState(false)
   const [checkingVersion, setCheckingVersion] = useState(false)
   const [mainInstanceName, setMainInstanceName] = useState(() => readMainInstanceName())
@@ -125,14 +113,19 @@ export function MonitorHeader() {
   const version = appVersion.data?.version?.trim()
   const latestVersion = appVersion.data?.latest_version?.trim()
   const updateAvailable = Boolean(appVersion.data?.update_available && latestVersion)
-  const updateURL = appVersion.data?.release_url?.trim() || appVersion.data?.repo_url?.trim()
-  const repoURL = appVersion.data?.repo_url?.trim() || "https://github.com/margetrp-hub/ohlao-ops"
+  const updateURL = safeExternalURL(appVersion.data?.release_url) || safeExternalURL(appVersion.data?.repo_url)
+  const repoURL = safeExternalURL(appVersion.data?.repo_url) || "https://github.com/margetrp-hub/ohlao-ops"
   const sub2apiConnected = capabilities.data?.sub2api_connected ?? false
   const desktopMode = capabilities.data?.desktop_mode ?? false
   const frameless = isFramelessDesktopWindow()
   const multiInstanceEnabled = Boolean(systemConfig.data?.config?.upstream?.multiInstanceMonitoringEnabled)
 
-  useEffect(() => setMounted(true), [])
+  function handleAppearanceOpenChange(nextOpen: boolean) {
+    if (nextOpen) {
+      setAppearanceLoaded(true)
+    }
+    setAppearanceOpen(nextOpen)
+  }
 
   useEffect(() => {
     if (!frameless) return
@@ -490,57 +483,43 @@ export function MonitorHeader() {
           </TooltipTrigger>
           <TooltipContent side="bottom" className="text-xs">GitHub 项目仓库</TooltipContent>
         </Tooltip>
-        <UiAppearancePicker
-          mode={mounted && resolvedTheme === "dark" ? "dark" : "light"}
-          design={design}
-          palette={palette}
-          font={font}
-          fontSize={fontSize}
-          density={density}
-          bundles={THEME_BUNDLES}
-          designs={DESIGN_PRESETS}
-          palettes={PALETTE_PRESETS}
-          fonts={FONT_PRESETS}
-          densities={DENSITY_PRESETS}
-          fontSizeStops={FONT_SIZE_STOPS}
-          minFontSize={MIN_FONT_SIZE}
-          maxFontSize={MAX_FONT_SIZE}
-          defaultFontSize={DEFAULT_FONT_SIZE}
-          title="外观设置"
-          label="外观与主题"
-          align="end"
-          trigger={
-            <Button variant="ghost" size="icon" className="size-8" aria-label="外观与主题">
+        <Popover modal open={appearanceOpen} onOpenChange={handleAppearanceOpenChange}>
+          <PopoverTrigger asChild>
+            <Button
+              ref={appearanceTriggerRef}
+              variant="ghost"
+              size="icon"
+              className="size-8"
+              aria-label="外观与主题"
+              aria-haspopup="dialog"
+              aria-expanded={appearanceOpen}
+            >
               <Palette className="size-3.5" />
             </Button>
-          }
-          onModeChange={(nextMode) => {
-            withThemeTransition(() => setTheme(nextMode))
-          }}
-          onBundleSelect={(bundle) => {
-            withThemeTransition(() => {
-              if (applyAppearanceBundle) {
-                applyAppearanceBundle({
-                  design: bundle.design as DesignPreset,
-                  palette: bundle.palette as PalettePreset,
-                })
-              } else {
-                setDesign(bundle.design as DesignPreset)
-                setPalette(bundle.palette as PalettePreset)
-              }
-              setTheme(bundle.mode)
-            })
-          }}
-          onDesignChange={(next) => setDesign(next as DesignPreset)}
-          onPaletteChange={(next) => setPalette(next as PalettePreset)}
-          onFontChange={(next) => setFont(next as FontPreset)}
-          onFontSizeChange={(next) => setFontSize(next)}
-          onDensityChange={(next) => setDensity(next as DensityPreset)}
-          onReset={() => {
-            resetAppearance()
-            withThemeTransition(() => setTheme("light"))
-          }}
-        />
+          </PopoverTrigger>
+          {appearanceLoaded ? (
+            <PopoverContent
+              align="end"
+              sideOffset={8}
+              aria-label="外观设置"
+              className="ops-appearance-popover w-auto border-0 bg-transparent p-0 shadow-none"
+              onCloseAutoFocus={(event) => {
+                event.preventDefault()
+                appearanceTriggerRef.current?.focus()
+              }}
+            >
+              <Suspense
+                fallback={
+                  <div className="ops-panel flex h-44 w-[min(376px,calc(100vw-16px))] items-center justify-center rounded-2xl text-xs text-muted-foreground">
+                    加载外观设置…
+                  </div>
+                }
+              >
+                <LazyAppearancePickerPanel />
+              </Suspense>
+            </PopoverContent>
+          ) : null}
+        </Popover>
         {frameless ? (
           <div className="ml-0.5 flex items-center gap-0.5 border-l border-border/60 pl-1.5">
             <Tooltip delayDuration={200}>

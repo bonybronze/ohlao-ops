@@ -4,8 +4,8 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AutoRefreshCountdown, TargetCountdown } from '@/components/ui/countdown-timer'
 import { AuthProvider, useAuth } from '@/lib/auth-context'
-import { getToken, resetTokenMirrorForTest, setToken } from '@/lib/api'
-import { resetQuerySnapshotCache, useDashboardSummary } from '@/lib/queries'
+import { apiFetch, getToken, resetTokenMirrorForTest, setToken, setUnauthorizedHandler } from '@/lib/api'
+import { resetQuerySnapshotCache, useDashboardSummary, useOHLaoRateMonitor, useOHLaoSubscriptionLedger } from '@/lib/queries'
 import { RefreshProvider, useRefreshTick } from '@/lib/refresh-context'
 
 describe('Countdown isolation components', () => {
@@ -339,5 +339,351 @@ describe('Auth logout clears query caches and font system uses core latin woff2'
     expect(globalsCss).toContain('-webkit-font-smoothing: antialiased;')
     expect(globalsCss).toContain('Noto Serif SC')
     expect(globalsCss).toContain('.ops-navigation-sublink')
+  })
+})
+
+describe('Auth 401 token snapshot guard, cross-tab sync, and non-401 startup error', () => {
+  beforeEach(() => {
+    resetQuerySnapshotCache()
+    window.localStorage.clear()
+    window.sessionStorage.clear()
+    resetTokenMirrorForTest()
+    setUnauthorizedHandler(null)
+  })
+
+  afterEach(() => {
+    setUnauthorizedHandler(null)
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+    resetQuerySnapshotCache()
+  })
+
+  it('ignores stale 401 responses when token changed to a newer login session', async () => {
+    setToken('old-session-token', true)
+    const onUnauthorized = vi.fn()
+    setUnauthorizedHandler(onUnauthorized)
+
+    let resolveSlowFetch!: (res: Response) => void
+    const fetchMock = vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolveSlowFetch = resolve
+        }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    const slowPromise = apiFetch('/channels').catch((err: Error) => err)
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+    })
+
+    // 在慢请求返回前，用户已完成重新登录并写入新 token
+    setToken('fresh-login-token', true)
+
+    resolveSlowFetch(
+      new Response(JSON.stringify({ error: 'unauthorized' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+
+    const err = await slowPromise
+    expect(err).toBeInstanceOf(Error)
+    expect(onUnauthorized).not.toHaveBeenCalled()
+    expect(getToken()).toBe('fresh-login-token')
+  })
+
+  it('syncs cross-tab logout via storage event and preserves token on non-401 startup error', async () => {
+    window.localStorage.setItem('uh_token', 'tab-token')
+    let meStatus = 200
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.includes('/auth/me')) {
+        if (meStatus !== 200) {
+          return new Response(JSON.stringify({ error: 'bad gateway' }), {
+            status: meStatus,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
+        return new Response(JSON.stringify({ data: { username: 'admin', auth_disabled: false } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
+      return new Response(JSON.stringify({ data: { total_channels: 2 } }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    function Probe() {
+      const { status, connectionError } = useAuth()
+      const summary = useDashboardSummary(status === 'authenticated')
+      return <span data-testid="probe">{`${status}:${summary.data?.total_channels ?? -1}:${connectionError ?? ''}`}</span>
+    }
+
+    const { unmount } = render(
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>,
+    )
+
+    await waitFor(() => {
+      expect(screen.getByTestId('probe')).toHaveTextContent('authenticated:2:')
+    })
+
+    // 模拟另一个标签页清除 uh_token 并触发 storage 事件
+    act(() => {
+      window.localStorage.removeItem('uh_token')
+      window.dispatchEvent(new StorageEvent('storage', { key: 'uh_token', newValue: null }))
+    })
+    expect(screen.getByTestId('probe')).toHaveTextContent('anonymous:-1:')
+    unmount()
+
+    // 验证启动时 /auth/me 返回 502 时保留本地 token 且进入 error 可重连态
+    window.localStorage.setItem('uh_token', 'keep-me-on-502')
+    meStatus = 502
+    render(
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>,
+    )
+
+    await waitFor(() => {
+      expect(screen.getByTestId('probe')).toHaveTextContent('error:-1:')
+    })
+    expect(getToken()).toBe('keep-me-on-502')
+  })
+})
+
+describe('queries.ts bypassInflight, rate-monitor polling resilience, and useForceRefetch token guard', () => {
+  beforeEach(() => {
+    resetQuerySnapshotCache()
+    window.localStorage.clear()
+    window.sessionStorage.clear()
+    resetTokenMirrorForTest()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+    resetQuerySnapshotCache()
+  })
+
+  it('bypasses stale inflight request on manual refetch so post-write reads get fresh data', async () => {
+    const resolvers: Array<(res: Response) => void> = []
+    const fetchMock = vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolvers.push(resolve)
+        }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    let latestState: ReturnType<typeof useDashboardSummary> | null = null
+    function Probe() {
+      const query = useDashboardSummary()
+      latestState = query
+      return <span data-testid="val">{query.data ? String((query.data as { total_channels?: number }).total_channels) : 'empty'}</span>
+    }
+
+    render(<Probe />)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    // 首次请求仍在途，发起手动 refetch 必须绕过旧 inflight 发出第 2 个请求
+    await act(async () => {
+      latestState?.refetch()
+    })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+
+    // 新请求先返回 99，随后旧请求返回 1 不得覆盖新结果
+    await act(async () => {
+      resolvers[1](
+        new Response(JSON.stringify({ data: { total_channels: 99 } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      )
+    })
+    await waitFor(() => {
+      expect(screen.getByTestId('val')).toHaveTextContent('99')
+    })
+
+    await act(async () => {
+      resolvers[0](
+        new Response(JSON.stringify({ data: { total_channels: 1 } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      )
+    })
+    expect(screen.getByTestId('val')).toHaveTextContent('99')
+  })
+
+  it('continues 1s polling in useOHLaoRateMonitor on identical refreshing snapshots and resumes on visibilitychange', async () => {
+    vi.useFakeTimers()
+    const originalVisibility = Object.getOwnPropertyDescriptor(document, 'visibilityState')
+    let visibility: 'visible' | 'hidden' = 'visible'
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      get: () => visibility,
+    })
+
+    try {
+      const fetchMock = vi.fn(async () =>
+        new Response(
+          JSON.stringify({
+            data: {
+              refreshing: true,
+              has_snapshot: true,
+              items: [{ channel_id: 1, name: 'c1' }],
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      )
+      vi.stubGlobal('fetch', fetchMock)
+
+      function RateProbe() {
+        const q = useOHLaoRateMonitor([1])
+        return <span data-testid="rate">{q.refreshing ? 'refreshing' : 'idle'}</span>
+      }
+
+      render(<RateProbe />)
+
+      // 冲刷首次请求的微任务
+      await act(async () => {
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+
+      // 推进 1s -> 第 2 次轮询（返回完全相同的 JSON）
+      await act(async () => {
+        vi.advanceTimersByTime(1000)
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+
+      // 再推进 1s -> 即使响应 JSON 完全一致（data 引用不变），第 3 次轮询依然继续
+      await act(async () => {
+        vi.advanceTimersByTime(1000)
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+      expect(fetchMock).toHaveBeenCalledTimes(3)
+
+      // 切到后台 -> 暂停轮询
+      await act(async () => {
+        visibility = 'hidden'
+        document.dispatchEvent(new Event('visibilitychange'))
+        vi.advanceTimersByTime(3000)
+      })
+      expect(fetchMock).toHaveBeenCalledTimes(3)
+
+      // 切回前台 -> 立即恢复触发轮询
+      await act(async () => {
+        visibility = 'visible'
+        document.dispatchEvent(new Event('visibilitychange'))
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+      expect(fetchMock).toHaveBeenCalledTimes(4)
+    } finally {
+      if (originalVisibility) {
+        Object.defineProperty(document, 'visibilityState', originalVisibility)
+      }
+    }
+  })
+
+  it('prevents stale A->B->A forceRefetch from clearing newer forceLoading state', async () => {
+    const forceResolvers: Array<(res: Response) => void> = []
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.includes('force=1')) {
+        return new Promise<Response>((resolve) => {
+          forceResolvers.push(resolve)
+        })
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify({ data: { items: [], total: 0 } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      )
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    let latestForceRefetch: (() => Promise<void>) | null = null
+    function LedgerProbe({ range }: { range: string }) {
+      const q = useOHLaoSubscriptionLedger(range)
+      latestForceRefetch = q.forceRefetch
+      return <span data-testid="fetching">{String(q.fetching)}</span>
+    }
+
+    const { rerender } = render(<LedgerProbe range="today" />)
+    await waitFor(() => {
+      expect(screen.getByTestId('fetching')).toHaveTextContent('false')
+    })
+
+    // 路径 A 发起 req1
+    let p1!: Promise<void>
+    await act(async () => {
+      p1 = latestForceRefetch!()
+    })
+    expect(screen.getByTestId('fetching')).toHaveTextContent('true')
+
+    // 快速切到 B 再切回 A
+    rerender(<LedgerProbe range="7d" />)
+    rerender(<LedgerProbe range="today" />)
+    await waitFor(() => {
+      expect(screen.getByTestId('fetching')).toHaveTextContent('false')
+    })
+
+    // 路径 A 再次发起 req2
+    let p2!: Promise<void>
+    await act(async () => {
+      p2 = latestForceRefetch!()
+    })
+    expect(screen.getByTestId('fetching')).toHaveTextContent('true')
+    expect(forceResolvers).toHaveLength(2)
+
+    // req1 迟到返回，不应提前清掉 req2 的 loading 状态
+    await act(async () => {
+      forceResolvers[0](
+        new Response(JSON.stringify({ data: { items: [], total: 1 } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      )
+      await p1
+    })
+    expect(screen.getByTestId('fetching')).toHaveTextContent('true')
+
+    // req2 完成后才恢复 false
+    await act(async () => {
+      forceResolvers[1](
+        new Response(JSON.stringify({ data: { items: [], total: 2 } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      )
+      await p2
+    })
+    expect(screen.getByTestId('fetching')).toHaveTextContent('false')
+  })
+})
+
+describe('globals.css cascade layer safety and dead code removal', () => {
+  it('protects collapsed compact navigation buttons, card shadows, and removes legacy size classes', () => {
+    const globalsCss = fs.readFileSync(path.resolve(__dirname, '../../app/globals.css'), 'utf8')
+    expect(globalsCss).toContain('[data-ui-density="compact"] .ops-navigation-link:not([data-collapsible="icon"] *)')
+    expect(globalsCss).toContain('[data-ui-density="compact"] [data-collapsible="icon"] .ops-workspace-sidebar .ops-navigation-link')
+    expect(globalsCss).toMatch(/\.ops-card-breathe-danger\s*\{[^}]*var\(--ui-shadow\)/s)
+    expect(globalsCss).not.toContain('html[data-ui-font-size="sm"]')
+    expect(globalsCss).not.toContain('html[data-ui-font-size="xl"]')
   })
 })
