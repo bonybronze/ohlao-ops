@@ -27,7 +27,7 @@ export function ErrorIgnoreChips({
 
   return (
     <div className={cn("flex flex-wrap items-center gap-1.5", className)}>
-      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
+      <span className="inline-flex items-center gap-1 text-[0.75rem] font-medium text-muted-foreground">
         <Filter className="size-3 text-brand" />
         忽略错误
       </span>
@@ -41,7 +41,7 @@ export function ErrorIgnoreChips({
             title={option.hint}
             onClick={() => onToggle(option.key)}
             className={cn(
-              "inline-flex h-6 items-center gap-1 rounded-full border px-2 text-[11px] font-medium transition-colors",
+              "inline-flex h-6 items-center gap-1 rounded-full border px-2 text-[0.75rem] font-medium transition-colors",
               active
                 ? "border-brand/40 bg-brand/10 text-brand"
                 : "border-dashed border-border bg-transparent text-muted-foreground hover:border-border hover:text-foreground",
@@ -53,7 +53,7 @@ export function ErrorIgnoreChips({
         )
       })}
       {typeof ignoredCount === "number" ? (
-        <span className="rounded-md bg-muted/45 px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
+        <span className="rounded-md bg-muted/45 px-1.5 py-0.5 font-mono text-[0.75rem] text-muted-foreground tabular-nums">
           已滤 {ignoredCount}
         </span>
       ) : null}
@@ -62,7 +62,7 @@ export function ErrorIgnoreChips({
           type="button"
           onClick={onReset}
           title="恢复默认忽略项（客户端 4xx + 模型 404）"
-          className="inline-flex h-6 items-center gap-1 rounded-full px-1.5 text-[11px] text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+          className="inline-flex h-6 items-center gap-1 rounded-full px-1.5 text-[0.75rem] text-muted-foreground hover:bg-muted/50 hover:text-foreground"
         >
           <RotateCcw className="size-3" />
           默认

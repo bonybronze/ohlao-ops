@@ -194,7 +194,7 @@ export function UpstreamActivityCard({
             <button type="button" className="block max-w-full text-left" onClick={() => openAnnouncement(item)}>
               <p className={cn("line-clamp-1 text-sm", read ? "font-medium" : "font-semibold")}>{item.title || "上游公告"}</p>
             </button>
-            <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{sourceLabel(item.channel_id, item.source_key)}</p>
+            <p className="mt-0.5 truncate text-[0.75rem] text-muted-foreground">{sourceLabel(item.channel_id, item.source_key)}</p>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
             {!read ? <span className="size-2 rounded-full bg-brand" /> : null}
@@ -216,7 +216,7 @@ export function UpstreamActivityCard({
         </div>
         <button type="button" className="block w-full text-left" onClick={() => openAnnouncement(item)}>
           <p className={cn("mt-1 text-xs leading-5 text-muted-foreground", compact ? "line-clamp-1" : "line-clamp-3")}>{item.content}</p>
-          <p className="mt-1 text-[11px] text-muted-foreground">{relativeTime(item.published_at || item.first_seen_at)}</p>
+          <p className="mt-1 text-[0.75rem] text-muted-foreground">{relativeTime(item.published_at || item.first_seen_at)}</p>
         </button>
       </div>
     )
@@ -279,13 +279,13 @@ export function UpstreamActivityCard({
                   <div className="flex items-center justify-between gap-3">
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium">{item.model_name}</p>
-                      <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{sourceLabel(item.channel_id)}</p>
+                      <p className="mt-0.5 truncate text-[0.75rem] text-muted-foreground">{sourceLabel(item.channel_id)}</p>
                     </div>
                     <span className={cn("font-mono text-xs", item.old_ratio != null && item.new_ratio > item.old_ratio ? "text-danger" : "text-success")}>
                       {item.old_ratio ?? "-"} → {item.new_ratio}
                     </span>
                   </div>
-                  <p className="mt-1 text-[11px] text-muted-foreground">{relativeTime(item.changed_at)}</p>
+                  <p className="mt-1 text-[0.75rem] text-muted-foreground">{relativeTime(item.changed_at)}</p>
                 </div>
               ))}
               {changes.length === 0
@@ -295,7 +295,7 @@ export function UpstreamActivityCard({
                 priceAnnouncements.length === 0 ? (
                   <p className="rounded-lg border border-dashed border-border px-3 py-4 text-sm text-muted-foreground">暂无价格变动。</p>
                 ) : (
-                  <p className="text-[11px] text-muted-foreground">暂无新的倍率变化日志，已显示最近价格/倍率公告。</p>
+                  <p className="text-[0.75rem] text-muted-foreground">暂无新的倍率变化日志，已显示最近价格/倍率公告。</p>
                 )
               ) : null}
             </div>

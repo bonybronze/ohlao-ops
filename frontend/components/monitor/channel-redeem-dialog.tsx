@@ -84,7 +84,7 @@ export function ChannelRedeemDialog({
               required
               disabled={submitting}
             />
-            <p className="text-[11px] text-muted-foreground">区分大小写，提交后会直接调用上游在线兑换接口。</p>
+            <p className="text-[0.75rem] text-muted-foreground">区分大小写，提交后会直接调用上游在线兑换接口。</p>
           </div>
 
           {error ? (

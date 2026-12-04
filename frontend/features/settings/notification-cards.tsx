@@ -58,7 +58,7 @@ export function NotificationRouteCard({
             <p className="text-xs text-muted-foreground">{subscriptionScopeText(channel.subscriptions)}</p>
             <div className="flex flex-wrap gap-1.5">
               {labels.map((label) => (
-                <Badge key={label} variant="outline" className="border-border bg-muted/30 text-[11px]">
+                <Badge key={label} variant="outline" className="border-border bg-muted/30 text-[0.75rem]">
                   {label}
                 </Badge>
               ))}

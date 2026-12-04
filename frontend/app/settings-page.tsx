@@ -787,7 +787,7 @@ export default function SettingsPage() {
                           <Clock3 className="size-3.5 text-brand" />
                           动态调度与采集
                         </span>
-                        <Badge variant="outline" className="font-mono text-[11px]">
+                        <Badge variant="outline" className="font-mono text-[0.75rem]">
                           {form.scheduler.adaptive.enabled ? form.scheduler.adaptive.mode : "已关闭"}
                         </Badge>
                       </div>
@@ -850,7 +850,7 @@ export default function SettingsPage() {
                           <Network className="size-3.5 text-sky-500" />
                           验证码与代理池
                         </span>
-                        <Badge variant="outline" className="text-[11px]">
+                        <Badge variant="outline" className="text-[0.75rem]">
                           {(captchas.data?.length ?? 0)} 个打码服务
                         </Badge>
                       </div>
@@ -871,7 +871,7 @@ export default function SettingsPage() {
                           <Archive className="size-3.5 text-teal-600" />
                           OPS 数据备份
                         </span>
-                        <Badge variant="outline" className="font-mono text-[11px]">
+                        <Badge variant="outline" className="font-mono text-[0.75rem]">
                           {backupInfo?.database_driver ? backupInfo.database_driver.toUpperCase() : "DB"} · {backupInfo?.backups?.length ?? 0} 份
                         </Badge>
                       </div>

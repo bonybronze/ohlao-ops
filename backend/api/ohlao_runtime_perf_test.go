@@ -228,8 +228,9 @@ func TestLoadOHLaoTrafficTwoQueriesAndNullBoundary(t *testing.T) {
 		rec := &mockSQLRecorder{
 			handler: func(query string, _ []driver.NamedValue) mockSQLResponse {
 				lower := strings.ToLower(query)
-				if !strings.Contains(lower, "least($1::timestamptz, now() - interval '1 hour')") {
-					t.Fatalf("missing least($1, now() - 1h) predicate in query: %s", query)
+				if !strings.Contains(lower, "created_at >= $1::timestamptz and created_at < $2::timestamptz") ||
+					!strings.Contains(lower, "or created_at > now() - interval '1 hour'") {
+					t.Fatalf("missing bounded dual-range predicate in query: %s", query)
 				}
 				if strings.Contains(lower, "from usage_logs") {
 					if !strings.Contains(lower, "now() - interval '5 minutes'") || !strings.Contains(lower, "now() - interval '1 hour'") {

@@ -146,14 +146,14 @@ export default function AccountPoolsPage() {
       <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         <Card className="ops-surface border shadow-none">
           <CardContent className="space-y-1.5 px-3 py-2.5">
-            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+            <div className="flex items-center justify-between text-[0.75rem] text-muted-foreground">
               <span>主站 Sub2API 账号池</span>
               <Database className="size-3.5 text-brand" />
             </div>
             <p className="font-mono text-lg font-bold leading-tight text-foreground tabular-nums">
               {mainPoolStats ? `${mainPoolStats.schedulable} / ${mainPoolStats.total}` : `${scheduler.data?.items?.length ?? 0}`}
             </p>
-            <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+            <div className="flex items-center justify-between gap-2 text-[0.75rem] text-muted-foreground">
               <span className="truncate">
                 {mainPoolStats ? `冷却 ${mainPoolStats.cooling} · 异常 ${mainPoolStats.abnormal}` : "可调度账号 / 总数"}
               </span>
@@ -170,19 +170,19 @@ export default function AccountPoolsPage() {
         </Card>
         <Card className="ops-surface border shadow-none">
           <CardContent className="space-y-1.5 px-3 py-2.5">
-            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+            <div className="flex items-center justify-between text-[0.75rem] text-muted-foreground">
               <span>外部接入号池总数</span>
               <Layers3 className="size-3.5 text-muted-foreground" />
             </div>
             <p className="font-mono text-lg font-bold leading-tight text-foreground tabular-nums">
               {accountPoolSites.length} <span className="font-sans text-xs font-normal text-muted-foreground">个项目</span>
             </p>
-            <p className="text-[11px] text-muted-foreground">已接入 {kindBuckets.length} 类号池协议</p>
+            <p className="text-[0.75rem] text-muted-foreground">已接入 {kindBuckets.length} 类号池协议</p>
           </CardContent>
         </Card>
         <Card className="ops-surface border shadow-none">
           <CardContent className="space-y-1.5 px-3 py-2.5">
-            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+            <div className="flex items-center justify-between text-[0.75rem] text-muted-foreground">
               <span>号池在线健康状态</span>
               <CheckCircle2 className={cn("size-3.5", failedPools > 0 ? "text-danger" : "text-success")} />
             </div>
@@ -190,7 +190,7 @@ export default function AccountPoolsPage() {
               {healthyPools} <span className="font-sans text-xs font-normal text-muted-foreground">正常</span>
               {failedPools > 0 ? <span className="ml-2 text-danger">{failedPools} 异常</span> : null}
             </p>
-            <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+            <div className="flex items-center justify-between gap-2 text-[0.75rem] text-muted-foreground">
               <span>周期探测核验</span>
               {accountPoolSites.length > 0 ? (
                 <span className="h-1 w-14 shrink-0 overflow-hidden rounded-full bg-muted/60" aria-hidden="true">
@@ -205,7 +205,7 @@ export default function AccountPoolsPage() {
         </Card>
         <Card className="ops-surface border shadow-none">
           <CardContent className="space-y-1.5 px-3 py-2.5">
-            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+            <div className="flex items-center justify-between text-[0.75rem] text-muted-foreground">
               <span>按号池协议筛选</span>
               <SlidersHorizontal className="size-3.5 text-muted-foreground" />
             </div>
@@ -213,7 +213,7 @@ export default function AccountPoolsPage() {
               <button
                 type="button"
                 aria-pressed={kindFilter === "all"}
-                className={cn(badgeVariants({ variant: kindFilter === "all" ? "default" : "outline" }), "cursor-pointer text-[11px]")}
+                className={cn(badgeVariants({ variant: kindFilter === "all" ? "default" : "outline" }), "cursor-pointer text-[0.75rem]")}
                 onClick={() => setKindFilter("all")}
               >
                 全部 ({accountPoolSites.length})
@@ -223,7 +223,7 @@ export default function AccountPoolsPage() {
                   key={label}
                   type="button"
                   aria-pressed={kindFilter === label}
-                  className={cn(badgeVariants({ variant: kindFilter === label ? "default" : "outline" }), "cursor-pointer text-[11px]")}
+                  className={cn(badgeVariants({ variant: kindFilter === label ? "default" : "outline" }), "cursor-pointer text-[0.75rem]")}
                   onClick={() => setKindFilter((prev) => (prev === label ? "all" : label))}
                 >
                   {label} {cnt}

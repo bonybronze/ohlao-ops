@@ -146,7 +146,7 @@ export const KpiRow = memo(function KpiRow() {
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="text-xs font-medium text-muted-foreground">当前总余额</span>
-              <span className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-background/60 px-2 py-0.5 text-[11px] text-muted-foreground">
+              <span className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-background/60 px-2 py-0.5 text-[0.75rem] text-muted-foreground">
                 <span className={cn("size-1.5 rounded-full", failed > 0 ? "bg-warning" : "bg-success")} />
                 {total} 渠道快照
               </span>
@@ -163,13 +163,13 @@ export const KpiRow = memo(function KpiRow() {
         <div className="grid grid-cols-2 gap-2.5">
           <div className="min-w-0 rounded-md border border-border/70 bg-background/55 px-3 py-2">
             <div className="flex items-center justify-between gap-1">
-              <span className="text-[11px] text-muted-foreground">今日客户收入</span>
+              <span className="text-[0.75rem] text-muted-foreground">今日客户收入</span>
               <span className="size-1.5 rounded-full bg-success" />
             </div>
             <p className="mt-0.5 font-mono text-base font-semibold text-success tabular-nums">
               {billingReady ? money(todayRevenue) : "—"}
             </p>
-            <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+            <p className="mt-0.5 truncate text-[0.75rem] text-muted-foreground">
               {billingReady
                 ? `${billing.data?.today_requests ?? 0} 次请求 · 排除内部号`
                 : billing.loading ? "读取中…" : "未接入主站账本"}
@@ -177,13 +177,13 @@ export const KpiRow = memo(function KpiRow() {
           </div>
           <div className="min-w-0 rounded-md border border-border/70 bg-background/55 px-3 py-2">
             <div className="flex items-center justify-between gap-1">
-              <span className="text-[11px] text-muted-foreground">今日渠道成本</span>
+              <span className="text-[0.75rem] text-muted-foreground">今日渠道成本</span>
               <Wallet className="size-3 text-warning" />
             </div>
             <p className="mt-0.5 font-mono text-base font-semibold text-warning tabular-nums">
               {money(todayTotalCost)}
             </p>
-            <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+            <p className="mt-0.5 truncate text-[0.75rem] text-muted-foreground">
               {todayTotalCost > 0 ? "按渠道余额扣减统计" : "今日暂无扣减"}
             </p>
           </div>
@@ -236,7 +236,7 @@ export const KpiRow = memo(function KpiRow() {
                   ))}
                 </div>
               ) : null}
-              <p className="truncate text-[11px]">{k.footer}</p>
+              <p className="truncate text-[0.75rem]">{k.footer}</p>
             </div>
           </Card>
         ))}

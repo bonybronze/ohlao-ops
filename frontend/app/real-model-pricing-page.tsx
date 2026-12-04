@@ -152,7 +152,7 @@ function MiniTrendSparkline({
   const valid = (points ?? []).filter((v) => Number.isFinite(v) && v > 0)
   if (valid.length < 2) {
     return (
-      <div className="mt-2 flex h-7 items-center text-[11px] text-muted-foreground/70">
+      <div className="mt-2 flex h-7 items-center text-[0.75rem] text-muted-foreground/70">
         近 50 次样本待累积
       </div>
     )
@@ -380,10 +380,10 @@ export function RealModelPricingPage() {
       <div className="ops-surface flex flex-col gap-2.5 rounded-xl border p-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-sm font-semibold tracking-tight text-foreground">上游倍率核验</h1>
-          <Badge variant="outline" className="font-mono text-[11px] tabular-nums">
+          <Badge variant="outline" className="font-mono text-[0.75rem] tabular-nums">
             最新倍率 · 每组近 {sampleLimit} 次
           </Badge>
-          <Badge variant="outline" className="font-mono text-[11px]">
+          <Badge variant="outline" className="font-mono text-[0.75rem]">
             {`默认 1 刀 = ¥${decimal(exchangeRates?.default_quota_cny_rate ?? 1, 2)}`}
           </Badge>
           {isPreviewActive ? (
@@ -673,13 +673,13 @@ export function RealModelPricingPage() {
                       </div>
                       <div className="min-w-0">
                         <h2 className="truncate text-sm font-semibold text-foreground">{ch.channel_name}</h2>
-                        <p className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">
+                        <p className="mt-0.5 truncate font-mono text-[0.75rem] text-muted-foreground">
                           {ch.site_host || ch.channel_type} · ¥{decimal(ch.effective_quota_cny_rate, 2)}/刀
                         </p>
                       </div>
                     </div>
 
-                    <Badge variant="outline" className={cn("shrink-0 gap-1.5 text-[11px]", meta.badge)}>
+                    <Badge variant="outline" className={cn("shrink-0 gap-1.5 text-[0.75rem]", meta.badge)}>
                       <span
                         className={cn(
                           "size-1.5 rounded-full",
@@ -703,7 +703,7 @@ export function RealModelPricingPage() {
                   {/* 中部左右内嵌面板：近50次加权倍率趋势 vs 样本成本毛利 */}
                   <div className="grid grid-cols-2 divide-x divide-border/70 rounded-xl border border-border/60 bg-muted/30 p-3">
                     <div className="min-w-0 pr-3">
-                      <p className="text-[11px] text-muted-foreground">
+                      <p className="text-[0.75rem] text-muted-foreground">
                         {ch.ratio_drift_pct != null ? "样本偏差 (vs 标称)" : "标称折合官价"}
                       </p>
                       <div className="mt-0.5 flex items-baseline gap-1.5">
@@ -720,12 +720,12 @@ export function RealModelPricingPage() {
                           {activeHeadline}
                         </span>
                         {ch.ratio_drift_pct != null && ch.official_discount_ratio != null ? (
-                          <span className="font-mono text-[11px] text-muted-foreground">
+                          <span className="font-mono text-[0.75rem] text-muted-foreground">
                             {officialDiscountLabel(ch.official_discount_ratio)}
                           </span>
                         ) : null}
                       </div>
-                      <p className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground tabular-nums">
+                      <p className="mt-0.5 truncate font-mono text-[0.75rem] text-muted-foreground tabular-nums">
                         实测 {ch.real_upstream_ratio != null ? `×${compactRatio(ch.real_upstream_ratio)}` : "—"} · 标称{" "}
                         {ch.nominal_upstream_ratio != null ? `×${compactRatio(ch.nominal_upstream_ratio)}` : "—"}
                       </p>
@@ -734,13 +734,13 @@ export function RealModelPricingPage() {
 
                     <div className="flex min-w-0 flex-col justify-between pl-3">
                       <div>
-                        <p className="text-[11px] text-muted-foreground">样本实付 · 净毛利</p>
+                        <p className="text-[0.75rem] text-muted-foreground">样本实付 · 净毛利</p>
                         <p className="mt-0.5 truncate font-mono text-lg font-bold leading-tight text-foreground tabular-nums">
                           {cnyMoney(ch.real_cost_cny)}
                         </p>
                         <p
                           className={cn(
-                            "mt-0.5 font-mono text-[11px] font-medium tabular-nums",
+                            "mt-0.5 font-mono text-[0.75rem] font-medium tabular-nums",
                             ch.profit_cny > 0 ? "text-success" : ch.profit_cny < 0 ? "text-danger" : "text-muted-foreground",
                           )}
                         >
@@ -764,7 +764,7 @@ export function RealModelPricingPage() {
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
                     <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
                       {topGroups.length === 0 ? (
-                        <span className="text-[11px] text-muted-foreground">暂无分组倍率快照</span>
+                        <span className="text-[0.75rem] text-muted-foreground">暂无分组倍率快照</span>
                       ) : (
                         topGroups.map((g) => {
                           const groupAbnormal = g.billing_kind !== "per_unit" && g.requests >= 10 && g.ratio_drift_pct != null && g.ratio_drift_pct > 38
@@ -772,7 +772,7 @@ export function RealModelPricingPage() {
                             <span
                               key={`${ch.channel_id}-${g.group_name}-${g.upstream_ratio}`}
                               className={cn(
-                                "inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[11px] tabular-nums",
+                                "inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[0.75rem] tabular-nums",
                                 groupAbnormal
                                   ? "border-danger/50 bg-danger/10 text-danger"
                                   : g.requests > 0
@@ -787,26 +787,26 @@ export function RealModelPricingPage() {
                         })
                       )}
                       {moreGroups > 0 ? (
-                        <span className="text-[11px] text-muted-foreground">+{moreGroups}</span>
+                        <span className="text-[0.75rem] text-muted-foreground">+{moreGroups}</span>
                       ) : null}
                     </div>
-                    <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] text-muted-foreground group-hover:text-brand">
+                    <span className="inline-flex shrink-0 items-center gap-0.5 text-[0.75rem] text-muted-foreground group-hover:text-brand">
                       核验明细
                       <ChevronRight className="size-3" />
                     </span>
                   </div>
 
                   {/* 底部虚线状态栏（只显示涨跌价或余额统计，不放公告） */}
-                  <div className="flex items-center justify-between gap-2 border-t border-dashed border-border/75 pt-2.5 text-[11px] text-muted-foreground">
+                  <div className="flex items-center justify-between gap-2 border-t border-dashed border-border/75 pt-2.5 text-[0.75rem] text-muted-foreground">
                     {priceFeed ? (
                       <>
                         <div className="flex min-w-0 items-center gap-1.5">
-                          <span className={cn("shrink-0 rounded border px-1 py-px text-[11px] font-medium", feedTagClass(priceFeed.kind))}>
+                          <span className={cn("shrink-0 rounded border px-1 py-px text-[0.75rem] font-medium", feedTagClass(priceFeed.kind))}>
                             {priceFeed.tag}
                           </span>
                           <span className="truncate">{priceFeed.text}</span>
                         </div>
-                        <span className="shrink-0 text-[11px]">{relativeTime(priceFeed.occurred_at)}</span>
+                        <span className="shrink-0 text-[0.75rem]">{relativeTime(priceFeed.occurred_at)}</span>
                       </>
                     ) : (
                       <>
@@ -927,7 +927,7 @@ export function RealModelPricingPage() {
                   <div>
                     <DialogTitle className="flex items-center gap-2">
                       <span>{detailChannel.channel_name}</span>
-                      <Badge variant="outline" className={cn("text-[11px]", statusMeta(detailChannel.health_status).badge)}>
+                      <Badge variant="outline" className={cn("text-[0.75rem]", statusMeta(detailChannel.health_status).badge)}>
                         {statusMeta(detailChannel.health_status).label}
                       </Badge>
                     </DialogTitle>
@@ -969,28 +969,28 @@ export function RealModelPricingPage() {
               <div className="min-w-0 space-y-4">
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                   <div className="rounded-lg border border-border/70 bg-muted/25 p-2.5">
-                    <p className="text-[11px] text-muted-foreground">加权标称倍率</p>
+                    <p className="text-[0.75rem] text-muted-foreground">加权标称倍率</p>
                     <p className="mt-0.5 font-mono text-sm font-semibold tabular-nums">
                       {detailChannel.nominal_upstream_ratio != null ? `×${formatRatio(detailChannel.nominal_upstream_ratio)}` : "—"}
                     </p>
                   </div>
                   <div className="rounded-lg border border-border/70 bg-muted/25 p-2.5">
-                    <p className="text-[11px] text-muted-foreground">近50次实测倍率</p>
+                    <p className="text-[0.75rem] text-muted-foreground">近50次实测倍率</p>
                     <p className="mt-0.5 font-mono text-sm font-semibold tabular-nums">
                       {detailChannel.real_upstream_ratio != null ? `×${formatRatio(detailChannel.real_upstream_ratio)}` : "—"}
                     </p>
                     {detailChannel.ratio_drift_pct != null ? (
-                      <p className="font-mono text-[11px] text-muted-foreground">偏差 {formatDriftPct(detailChannel.ratio_drift_pct)}</p>
+                      <p className="font-mono text-[0.75rem] text-muted-foreground">偏差 {formatDriftPct(detailChannel.ratio_drift_pct)}</p>
                     ) : null}
                   </div>
                   <div className="rounded-lg border border-border/70 bg-muted/25 p-2.5">
-                    <p className="text-[11px] text-muted-foreground">折合官价</p>
+                    <p className="text-[0.75rem] text-muted-foreground">折合官价</p>
                     <p className="mt-0.5 font-mono text-sm font-semibold text-emerald-600 dark:text-emerald-400">
                       {officialDiscountLabel(detailChannel.official_discount_ratio)}
                     </p>
                   </div>
                   <div className="rounded-lg border border-border/70 bg-muted/25 p-2.5">
-                    <p className="text-[11px] text-muted-foreground">样本毛利率</p>
+                    <p className="text-[0.75rem] text-muted-foreground">样本毛利率</p>
                     <p
                       className={cn(
                         "mt-0.5 font-mono text-sm font-semibold tabular-nums",
@@ -999,7 +999,7 @@ export function RealModelPricingPage() {
                     >
                       {detailChannel.profit_rate != null ? percentText(detailChannel.profit_rate) : cnyMoney(detailChannel.profit_cny)}
                     </p>
-                    <p className="font-mono text-[11px] text-muted-foreground">
+                    <p className="font-mono text-[0.75rem] text-muted-foreground">
                       样本净利 {cnyMoney(detailChannel.profit_cny)}
                     </p>
                   </div>
@@ -1033,7 +1033,7 @@ export function RealModelPricingPage() {
                       </Button>
                     </div>
                   </div>
-                  <p className="font-mono text-[11px] text-muted-foreground">
+                  <p className="font-mono text-[0.75rem] text-muted-foreground">
                     采购折扣 ×{decimal(detailChannel.discount_rate, 3)}
                   </p>
                 </div>

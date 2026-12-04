@@ -782,10 +782,10 @@ export default function DailyAccountingView() {
                     <TableCell className="px-2.5 pl-3.5">
                       <p className="font-medium">{item.business_date}</p>
                       <p className="text-xs text-muted-foreground">核对账 {relativeTime(item.updated_at)}</p>
-                      {!raw ? <Badge variant="outline" className="mt-1 h-5 text-[11px] text-muted-foreground">待采原始账</Badge>
-                        : mismatch ? <Badge variant="outline" className="mt-1 h-5 border-danger/40 bg-danger/5 text-[11px] text-danger"><AlertTriangle className="mr-1 size-3" />数据不一致</Badge>
-                          : <Badge variant="outline" className="mt-1 h-5 border-success/30 text-[11px] text-success"><CheckCircle2 className="mr-1 size-3" />两账一致</Badge>}
-                      {latestRaw ? <p className="mt-1 text-[11px] text-brand">冻结 {frozenRaw ? relativeTime(frozenRaw.collected_at) : "-"} · 最新重采 {relativeTime(latestRaw.collected_at)}</p> : null}
+                      {!raw ? <Badge variant="outline" className="mt-1 h-5 text-[0.75rem] text-muted-foreground">待采原始账</Badge>
+                        : mismatch ? <Badge variant="outline" className="mt-1 h-5 border-danger/40 bg-danger/5 text-[0.75rem] text-danger"><AlertTriangle className="mr-1 size-3" />数据不一致</Badge>
+                          : <Badge variant="outline" className="mt-1 h-5 border-success/30 text-[0.75rem] text-success"><CheckCircle2 className="mr-1 size-3" />两账一致</Badge>}
+                      {latestRaw ? <p className="mt-1 text-[0.75rem] text-brand">冻结 {frozenRaw ? relativeTime(frozenRaw.collected_at) : "-"} · 最新重采 {relativeTime(latestRaw.collected_at)}</p> : null}
                     </TableCell>
                     <AccountingComparisonCell confirmed={item.customer_revenue} raw={raw?.customer_revenue} tone="brand" />
                     <AccountingComparisonCell confirmed={item.channel_cost} raw={raw?.channel_cost} />
@@ -794,7 +794,7 @@ export default function DailyAccountingView() {
                     <AccountingComparisonCell confirmed={item.operating_profit} raw={raw?.operating_profit} tone={item.operating_profit < 0 ? "danger" : "success"} strong />
                     <TableCell className="px-2.5 text-right font-mono align-top">
                       <p>{percent(item.profit_rate)}</p>
-                      {raw ? <p className="mt-1 text-[11px] text-muted-foreground">原始 {percent(raw.profit_rate)}</p> : <p className="mt-1 text-[11px] text-muted-foreground">原始 -</p>}
+                      {raw ? <p className="mt-1 text-[0.75rem] text-muted-foreground">原始 {percent(raw.profit_rate)}</p> : <p className="mt-1 text-[0.75rem] text-muted-foreground">原始 -</p>}
                     </TableCell>
                     <TableCell className="w-[236px] whitespace-normal px-2.5 pr-3.5 text-right align-top">
                       <div className="flex flex-wrap justify-end gap-1">
@@ -811,14 +811,14 @@ export default function DailyAccountingView() {
                       {raw?.next_retry_at && raw.collection_status !== "success" ? <p className="mt-1 break-words text-right text-xs text-muted-foreground">后台下次补采：{new Date(raw.next_retry_at).toLocaleString()}</p> : null}
                       {raw ? (
                         <p
-                          className={cn("mt-1.5 line-clamp-2 break-words text-right text-[11px]", raw.warning_channels > 0 || raw.collection_status === "failed" ? "text-warning" : "text-muted-foreground")}
+                          className={cn("mt-1.5 line-clamp-2 break-words text-right text-[0.75rem]", raw.warning_channels > 0 || raw.collection_status === "failed" ? "text-warning" : "text-muted-foreground")}
                           title={`${latestRaw ? "最新重采" : "冻结原始账"} ${relativeTime(raw.collected_at)} · 校验 ${raw.verified_channels} · 注意 ${raw.warning_channels}${raw.collection_status === "failed" ? " · 失败" : raw.collection_status === "partial" ? " · 部分失败" : ""}`}
                         >
                           {latestRaw ? "最新重采" : "冻结原始账"} {relativeTime(raw.collected_at)} · 校验 {raw.verified_channels} · 注意 {raw.warning_channels}{raw.collection_status === "failed" ? " · 失败" : raw.collection_status === "partial" ? " · 部分失败" : ""}
                         </p>
                       ) : null}
                       {latestRaw?.collection_error ? (
-                        <p className="mt-1 line-clamp-2 break-words text-right text-[11px] text-warning" title={latestRaw.collection_error}>
+                        <p className="mt-1 line-clamp-2 break-words text-right text-[0.75rem] text-warning" title={latestRaw.collection_error}>
                           {latestRaw.collection_error}
                         </p>
                       ) : null}
@@ -863,7 +863,7 @@ export default function DailyAccountingView() {
 
                   <Collapsible open={detailsOpen} onOpenChange={setDetailsOpen} className="min-w-0 max-w-full">
                     <CollapsibleTrigger asChild>
-                      <Button variant="ghost" className="h-8 w-full justify-between px-2 text-sm"><span className="flex items-center gap-2">渠道明细（{draft.channelDetails.length}）{pendingChannelCount > 0 ? <Badge variant="outline" className="h-5 border-warning/30 px-1.5 text-[11px] text-warning">待核对 {pendingChannelCount}</Badge> : <Badge variant="outline" className="h-5 border-success/30 px-1.5 text-[11px] text-success">已核对</Badge>}</span>{detailsOpen ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}</Button>
+                      <Button variant="ghost" className="h-8 w-full justify-between px-2 text-sm"><span className="flex items-center gap-2">渠道明细（{draft.channelDetails.length}）{pendingChannelCount > 0 ? <Badge variant="outline" className="h-5 border-warning/30 px-1.5 text-[0.75rem] text-warning">待核对 {pendingChannelCount}</Badge> : <Badge variant="outline" className="h-5 border-success/30 px-1.5 text-[0.75rem] text-success">已核对</Badge>}</span>{detailsOpen ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}</Button>
                     </CollapsibleTrigger>
                     <CollapsibleContent className="max-h-[55vh] min-w-0 max-w-full overflow-auto border-y border-border">
                       <Table className="min-w-[1120px]">
@@ -893,7 +893,7 @@ export default function DailyAccountingView() {
                                 <TableCell>
                                   <div className="flex items-center gap-1.5">
                                     <p className="font-medium">{item.channel_name}</p>
-                                    {item.image_requests ? <Badge variant="outline" className="h-5 border-brand/30 px-1.5 text-[11px] text-brand">生图 {item.images ?? item.image_requests}</Badge> : null}
+                                    {item.image_requests ? <Badge variant="outline" className="h-5 border-brand/30 px-1.5 text-[0.75rem] text-brand">生图 {item.images ?? item.image_requests}</Badge> : null}
                                     {(() => {
                                       const safeUsageURL = safeExternalURL(item.upstream_usage_url)
                                       return safeUsageURL ? <a href={safeUsageURL} target="_blank" rel="noopener noreferrer" className="inline-flex text-muted-foreground hover:text-foreground" title="打开上游使用记录"><ExternalLink className="size-3.5" /></a> : null
@@ -912,7 +912,7 @@ export default function DailyAccountingView() {
                                         if (rawCost == null || Math.abs(rawCost - item.channel_cost) <= accountingDifferenceEpsilon) return null
                                         const diff = rawCost - item.channel_cost
                                         return (
-                                          <p className="text-[11px] font-medium text-danger">
+                                          <p className="text-[0.75rem] font-medium text-danger">
                                             原始 {money(rawCost, { precise: true })} ({diff > 0 ? "+" : ""}{money(diff, { precise: true })})
                                           </p>
                                         )
@@ -1008,14 +1008,14 @@ function AccountingComparisonCell({ confirmed, raw, tone = "default", strong = f
   return (
     <TableCell className="px-2.5 text-right align-top font-mono">
       <p className={cn(strong && "font-semibold", tone === "brand" && "text-brand", tone === "success" && "text-success", tone === "danger" && "text-danger")}>{money(confirmed, { precise: true })}</p>
-      <p className="mt-1 text-[11px] text-muted-foreground">原始 {raw == null ? "-" : money(raw, { precise: true })}</p>
-      {differs ? <p className="text-[11px] font-semibold text-danger">差额 {difference > 0 ? "+" : ""}{money(difference, { precise: true })}</p> : raw != null ? <p className="text-[11px] text-success">一致</p> : null}
+      <p className="mt-1 text-[0.75rem] text-muted-foreground">原始 {raw == null ? "-" : money(raw, { precise: true })}</p>
+      {differs ? <p className="text-[0.75rem] font-semibold text-danger">差额 {difference > 0 ? "+" : ""}{money(difference, { precise: true })}</p> : raw != null ? <p className="text-[0.75rem] text-success">一致</p> : null}
     </TableCell>
   )
 }
 
 function AccountingMetric({ label, value, hint, icon: Icon, tone = "default" }: { label: string; value: string; hint: string; icon: typeof Calculator; tone?: "default" | "brand" | "warning" | "success" | "danger" }) {
-  return <Card className="min-w-0 py-0"><CardContent className="p-3"><div className="flex items-center justify-between text-xs text-muted-foreground"><span>{label}</span><Icon className="size-3.5" /></div><p className={cn("mt-2 break-all font-mono text-base font-semibold", tone === "brand" && "text-brand", tone === "warning" && "text-warning", tone === "success" && "text-success", tone === "danger" && "text-danger")}>{value}</p><p className="mt-1 text-[11px] text-muted-foreground">{hint}</p></CardContent></Card>
+  return <Card className="min-w-0 py-0"><CardContent className="p-3"><div className="flex items-center justify-between text-xs text-muted-foreground"><span>{label}</span><Icon className="size-3.5" /></div><p className={cn("mt-2 break-all font-mono text-base font-semibold", tone === "brand" && "text-brand", tone === "warning" && "text-warning", tone === "success" && "text-success", tone === "danger" && "text-danger")}>{value}</p><p className="mt-1 text-[0.75rem] text-muted-foreground">{hint}</p></CardContent></Card>
 }
 
 function ResultMetric({ label, value, muted = false, strong = false }: { label: string; value: number | null; muted?: boolean; strong?: boolean }) {

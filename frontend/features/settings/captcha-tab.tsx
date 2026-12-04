@@ -142,7 +142,7 @@ export function SettingsCaptchaTab({
                                   : "border-emerald-500/35 bg-emerald-500/5",
                             )}
                           >
-                            <p className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                            <p className="inline-flex items-center gap-1 text-[0.75rem] text-muted-foreground">
                               <Wallet className="size-3" />
                               当前余额
                             </p>
@@ -160,7 +160,7 @@ export function SettingsCaptchaTab({
                             </p>
                             <p
                               className={cn(
-                                "mt-0.5 truncate text-[11px]",
+                                "mt-0.5 truncate text-[0.75rem]",
                                 item.balance_error ? "text-destructive" : "text-muted-foreground",
                               )}
                               title={item.balance_error || undefined}

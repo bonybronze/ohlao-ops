@@ -109,21 +109,21 @@ export function ChannelRechargeHistoryDialog({
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div className="grid flex-1 grid-cols-2 gap-2 lg:grid-cols-4">
             <div className="rounded-md border border-border bg-muted/20 px-3 py-2">
-              <p className="text-[11px] text-muted-foreground">{"当前余额"}</p>
+              <p className="text-[0.75rem] text-muted-foreground">{"当前余额"}</p>
               <p className="mt-1 text-sm font-semibold">{money(channel.last_balance, { precise: true })}</p>
             </div>
             <div className="rounded-md border border-border bg-muted/20 px-3 py-2">
-              <p className="text-[11px] text-muted-foreground">{"最近变化"}</p>
+              <p className="text-[0.75rem] text-muted-foreground">{"最近变化"}</p>
               <p className={cn("mt-1 text-sm font-semibold", deltaTone(latestBalanceChange))}>
                 {deltaText(latestBalanceChange)}
               </p>
             </div>
             <div className="rounded-md border border-border bg-muted/20 px-3 py-2">
-              <p className="text-[11px] text-muted-foreground">{"今日成本"}</p>
+              <p className="text-[0.75rem] text-muted-foreground">{"今日成本"}</p>
               <p className="mt-1 text-sm font-semibold">{money(channel.today_cost, { precise: true })}</p>
             </div>
             <div className="rounded-md border border-border bg-muted/20 px-3 py-2">
-              <p className="text-[11px] text-muted-foreground">{"累计成本"}</p>
+              <p className="text-[0.75rem] text-muted-foreground">{"累计成本"}</p>
               <p className="mt-1 text-sm font-semibold">{money(channel.total_cost, { precise: true })}</p>
             </div>
           </div>
@@ -165,9 +165,9 @@ export function ChannelRechargeHistoryDialog({
             <div className="flex items-center justify-between border-b border-border px-3 py-2">
               <div>
                 <h3 className="text-sm font-medium">{"余额变动"}</h3>
-                <p className="text-[11px] text-muted-foreground">{"正数为充值/返还，负数为余额扣款。"}</p>
+                <p className="text-[0.75rem] text-muted-foreground">{"正数为充值/返还，负数为余额扣款。"}</p>
               </div>
-              <span className="text-[11px] text-muted-foreground">{balances.length}{" 条"}</span>
+              <span className="text-[0.75rem] text-muted-foreground">{balances.length}{" 条"}</span>
             </div>
             <ScrollArea className="h-80">
               <Table className="text-xs">
@@ -211,9 +211,9 @@ export function ChannelRechargeHistoryDialog({
             <div className="flex items-center justify-between border-b border-border px-3 py-2">
               <div>
                 <h3 className="text-sm font-medium">{"成本采样"}</h3>
-                <p className="text-[11px] text-muted-foreground">{"同步任务读取的上游成本口径。"}</p>
+                <p className="text-[0.75rem] text-muted-foreground">{"同步任务读取的上游成本口径。"}</p>
               </div>
-              <span className="text-[11px] text-muted-foreground">{costs.length}{" 条"}</span>
+              <span className="text-[0.75rem] text-muted-foreground">{costs.length}{" 条"}</span>
             </div>
             <ScrollArea className="h-80">
               <Table className="text-xs">

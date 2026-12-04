@@ -220,7 +220,7 @@ function DropdownMenuSubTrigger({
       {value != null ? (
         <span
           data-slot="dropdown-menu-sub-value"
-          className="ml-auto max-w-[92px] truncate text-[11px] text-muted-foreground"
+          className="ml-auto max-w-[92px] truncate text-[0.75rem] text-muted-foreground"
         >
           {value}
         </span>

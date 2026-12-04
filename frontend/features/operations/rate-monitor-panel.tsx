@@ -476,12 +476,12 @@ export function GroupRateMonitorPanel({
                         <TableCell className="font-mono text-xs">
                           <div>{formatRatio(entry.upstream_ratio)}</div>
                           {entry.channel_discount_rate != null && Math.abs(entry.channel_discount_rate - 1) > 0.0001 && entry.effective_upstream_ratio != null ? (
-                            <div className="mt-0.5 inline-flex items-center rounded bg-brand/10 px-1.5 py-0.5 text-[11px] text-brand whitespace-nowrap">
+                            <div className="mt-0.5 inline-flex items-center rounded bg-brand/10 px-1.5 py-0.5 text-[0.75rem] text-brand whitespace-nowrap">
                               折后 ×{formatRatio(entry.effective_upstream_ratio)}
                             </div>
                           ) : null}
                           {entry.channel_quota_cny_rate != null && Math.abs(entry.channel_quota_cny_rate - 1) > 0.0001 ? (
-                            <div className="mt-0.5 inline-flex items-center rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground whitespace-nowrap">
+                            <div className="mt-0.5 inline-flex items-center rounded bg-muted px-1.5 py-0.5 text-[0.75rem] text-muted-foreground whitespace-nowrap">
                               ¥{entry.channel_quota_cny_rate.toFixed(2)}/刀
                             </div>
                           ) : null}
@@ -491,12 +491,12 @@ export function GroupRateMonitorPanel({
                             {formatMargin(entry.margin)}
                           </span>
                           {entry.channel_discount_rate != null && Math.abs(entry.channel_discount_rate - 1) > 0.0001 && entry.effective_margin != null ? (
-                            <div className="mt-1 font-mono text-[11px] text-muted-foreground whitespace-nowrap">
+                            <div className="mt-1 font-mono text-[0.75rem] text-muted-foreground whitespace-nowrap">
                               折后差额 {formatMargin(entry.effective_margin)}
                             </div>
                           ) : null}
                           {isRateMonitorEntryInverted(entry) && !isRateMonitorEntryActive(entry) ? (
-                            <div className="mt-1 text-[11px] text-muted-foreground">已暂停，不推送</div>
+                            <div className="mt-1 text-[0.75rem] text-muted-foreground">已暂停，不推送</div>
                           ) : null}
                         </TableCell>
                         <TableCell>
@@ -562,7 +562,7 @@ export function AccountDispatchSwitch({
         onCheckedChange={(checked) => onToggle(entry, checked)}
         aria-label={`${entry.account_name} 调度开关`}
       />
-      <span className={cn("text-[11px]", isRateMonitorEntryActive(entry) ? "text-success" : "text-warning")}>
+      <span className={cn("text-[0.75rem]", isRateMonitorEntryActive(entry) ? "text-success" : "text-warning")}>
         {entry.rate_guard_exempt ? "豁免" : entry.channel_monitor_enabled === false ? "渠道停" : entry.schedulable ? "开" : "关"}
       </span>
     </div>
@@ -650,7 +650,7 @@ export const RateGroupTile = memo(function RateGroupTile({
       </div>
 
       {group.inactive_inverted_count > 0 || group.exempt_inverted_count > 0 || group.local_ratios.length > 1 ? (
-        <div className="mt-1 flex flex-wrap gap-1 text-[11px]">
+        <div className="mt-1 flex flex-wrap gap-1 text-[0.75rem]">
           {group.inactive_inverted_count > 0 ? (
             <span className="rounded bg-muted px-1.5 py-px text-muted-foreground">
               停用倒挂 {group.inactive_inverted_count}
@@ -676,35 +676,35 @@ function GroupRateStatusBadge({ group }: { group: GroupRateMonitorCard }) {
   const badges: ReactNode[] = []
   if (group.inverted_count > 0) {
     badges.push(
-      <Badge key="inverted" variant="outline" className="border-danger/30 px-1.5 py-0 text-[11px] text-danger">
+      <Badge key="inverted" variant="outline" className="border-danger/30 px-1.5 py-0 text-[0.75rem] text-danger">
         {group.inverted_count} 启用倒挂
       </Badge>,
     )
   }
   if (group.inactive_inverted_count > 0) {
     badges.push(
-      <Badge key="inactive-inverted" variant="outline" className="border-border px-1.5 py-0 text-[11px] text-muted-foreground">
+      <Badge key="inactive-inverted" variant="outline" className="border-border px-1.5 py-0 text-[0.75rem] text-muted-foreground">
         {group.inactive_inverted_count} 暂停倒挂
       </Badge>,
     )
   }
   if (group.exempt_inverted_count > 0) {
     badges.push(
-      <Badge key="exempt-inverted" variant="outline" className="border-border px-1.5 py-0 text-[11px] text-muted-foreground">
+      <Badge key="exempt-inverted" variant="outline" className="border-border px-1.5 py-0 text-[0.75rem] text-muted-foreground">
         {group.exempt_inverted_count} 已豁免
       </Badge>,
     )
   }
   if (group.unmatched_count > 0) {
     badges.push(
-      <Badge key="unmatched" variant="outline" className="border-warning/30 px-1.5 py-0 text-[11px] text-warning">
+      <Badge key="unmatched" variant="outline" className="border-warning/30 px-1.5 py-0 text-[0.75rem] text-warning">
         {group.unmatched_count} 未匹配
       </Badge>,
     )
   }
   if (badges.length === 0) {
     badges.push(
-      <Badge key="safe" variant="outline" className="border-success/30 px-1.5 py-0 text-[11px] text-success">
+      <Badge key="safe" variant="outline" className="border-success/30 px-1.5 py-0 text-[0.75rem] text-success">
         正常
       </Badge>,
     )

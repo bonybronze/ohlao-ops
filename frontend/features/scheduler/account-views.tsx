@@ -197,7 +197,7 @@ export function PoolMiniStat({
   }[tone]
   return (
     <div className="min-w-0 rounded-md border border-border/60 bg-card/60 px-2 py-1.5">
-      <p className="truncate text-[11px] text-muted-foreground">{label}</p>
+      <p className="truncate text-[0.75rem] text-muted-foreground">{label}</p>
       <p className={cn("mt-0.5 truncate font-mono text-sm font-semibold tabular-nums", toneClass)}>{value}</p>
     </div>
   )
@@ -237,7 +237,7 @@ export const AccountCards = memo(function AccountCards({
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold">{account.name}</p>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">
+              <p className="mt-0.5 text-[0.75rem] text-muted-foreground">
                 #{account.id} · {account.platform || "unknown"} · 并发 {account.concurrency}
               </p>
             </div>
@@ -246,7 +246,7 @@ export const AccountCards = memo(function AccountCards({
               {isSlowAccount(account) ? <SlowSourceBadge account={account} /> : null}
             </div>
           </div>
-          <p className="mt-1 truncate text-[11px] text-muted-foreground" title={relatedNames(account, mode).join(" / ")}>
+          <p className="mt-1 truncate text-[0.75rem] text-muted-foreground" title={relatedNames(account, mode).join(" / ")}>
             {relatedNames(account, mode).slice(0, 3).join(" / ") || "未归类"}
           </p>
           <div className="mt-1 grid grid-cols-4 gap-1 text-xs">
@@ -285,12 +285,12 @@ export const AccountCards = memo(function AccountCards({
             {account.status && account.status !== "active" ? <Badge variant="outline" className="border-danger/30 text-danger">{account.status}</Badge> : null}
           </div>
           {account.latest_error_message ? (
-            <p className="mt-1 truncate rounded-md bg-danger/5 px-2 py-1 text-[11px] leading-4 text-muted-foreground" title={account.latest_error_message}>
+            <p className="mt-1 truncate rounded-md bg-danger/5 px-2 py-1 text-[0.75rem] leading-4 text-muted-foreground" title={account.latest_error_message}>
               {account.latest_error_status ? `${account.latest_error_status} · ` : ""}{account.latest_error_message}
             </p>
           ) : null}
           <div className="mt-1 flex items-center justify-between">
-            <span className="text-[11px] text-muted-foreground">{relativeTime(account.latest_error_at || account.updated_at)}</span>
+            <span className="text-[0.75rem] text-muted-foreground">{relativeTime(account.latest_error_at || account.updated_at)}</span>
             <AccountScheduleState account={account} />
           </div>
         </div>
@@ -733,9 +733,9 @@ export function StrategyMetric({
   }[tone]
   return (
     <div className="min-w-0 rounded-lg border border-border/60 bg-card/80 px-3 py-2.5">
-      <p className="truncate text-[11px] text-muted-foreground">{label}</p>
+      <p className="truncate text-[0.75rem] text-muted-foreground">{label}</p>
       <p className={cn("mt-1 truncate font-mono text-sm font-semibold tabular-nums", toneClass)}>{value}</p>
-      <p className="mt-1 truncate text-[11px] text-muted-foreground" title={hint}>{hint}</p>
+      <p className="mt-1 truncate text-[0.75rem] text-muted-foreground" title={hint}>{hint}</p>
     </div>
   )
 }
@@ -800,9 +800,9 @@ export function SchedulerStat({
       <CardContent className="space-y-2 p-2.5 sm:p-3">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <p className="text-[11px] text-muted-foreground sm:text-xs">{label}</p>
+            <p className="text-[0.75rem] text-muted-foreground sm:text-xs">{label}</p>
             <p className="mt-0.5 font-mono text-xl font-bold tracking-tight sm:text-2xl">{value}</p>
-            <p className="mt-0.5 truncate text-[11px] text-muted-foreground sm:text-xs">{hint}</p>
+            <p className="mt-0.5 truncate text-[0.75rem] text-muted-foreground sm:text-xs">{hint}</p>
           </div>
           <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-md sm:size-9", toneClass)}>
             <Icon className="size-4" />
@@ -852,7 +852,7 @@ export function Segmented({
 export function Metric({ label, value, danger = false }: { label: string; value: string; danger?: boolean }) {
   return (
     <div className="rounded-md bg-muted/40 px-1.5 py-1">
-      <p className="text-[11px] text-muted-foreground">{label}</p>
+      <p className="text-[0.75rem] text-muted-foreground">{label}</p>
       <p className={cn("mt-0.5 truncate font-mono text-xs font-semibold transition-colors duration-200", danger && "text-danger")}>{value}</p>
     </div>
   )

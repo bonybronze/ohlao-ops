@@ -412,7 +412,7 @@ export function GroupStatusCards({
             onToggle={onToggleIgnoredError}
             onReset={onResetIgnoredErrors}
           />
-          <span className="text-[11px] text-muted-foreground">
+          <span className="text-[0.75rem] text-muted-foreground">
             可用率与 24 根健康柱实时按过滤口径计算
           </span>
         </div>
@@ -482,7 +482,7 @@ export function GroupStatusCards({
               {selectedCard.detailGroup && selectedCard.detailGroup.rows.length > 0 ? (
                 <div className="overflow-x-auto rounded-md border border-border">
                   <div className="min-w-[680px]">
-                    <div className="grid grid-cols-[minmax(190px,2fr)_78px_minmax(130px,1.2fr)_76px_64px_72px_80px] items-center gap-2 border-b border-border bg-muted/30 px-3 py-1.5 text-[11px] font-medium text-muted-foreground">
+                    <div className="grid grid-cols-[minmax(190px,2fr)_78px_minmax(130px,1.2fr)_76px_64px_72px_80px] items-center gap-2 border-b border-border bg-muted/30 px-3 py-1.5 text-[0.75rem] font-medium text-muted-foreground">
                       <span>账号 / Key</span>
                       <span>状态</span>
                       <span>渠道</span>
@@ -499,7 +499,7 @@ export function GroupStatusCards({
                         <div className="min-w-0">
                           <p className="truncate font-medium text-foreground">{row.name}</p>
                           <p
-                            className={cn("mt-0.5 truncate text-[11px]", row.errorText ? toneTextClass(row.tone) : "text-muted-foreground")}
+                            className={cn("mt-0.5 truncate text-[0.75rem]", row.errorText ? toneTextClass(row.tone) : "text-muted-foreground")}
                             title={row.errorText || row.subline}
                           >
                             {row.errorText || row.subline}
@@ -507,7 +507,7 @@ export function GroupStatusCards({
                         </div>
                         <Badge
                           variant="outline"
-                          className={cn("w-fit px-1.5 py-0 text-[11px]", toneBadgeClass(hasMonitorStatusSample(row) ? row.tone : "idle"))}
+                          className={cn("w-fit px-1.5 py-0 text-[0.75rem]", toneBadgeClass(hasMonitorStatusSample(row) ? row.tone : "idle"))}
                         >
                           {hasMonitorStatusSample(row) ? row.statusLabel : isMonitorStatusRowEnabled(row) ? "无调用" : "已暂停"}
                         </Badge>
@@ -578,7 +578,7 @@ function GroupHealthMiniCard({
                 {card.name}
               </p>
             </div>
-            <div className="mt-1 flex flex-wrap items-center gap-1.5 pl-3.5 text-[11px] text-muted-foreground">
+            <div className="mt-1 flex flex-wrap items-center gap-1.5 pl-3.5 text-[0.75rem] text-muted-foreground">
               <span className="rounded bg-muted/60 px-1.5 py-0.5 font-medium">{platformLabel(card.platform)}</span>
               {card.rateMultiplier != null && card.rateMultiplier > 0 ? (
                 <span className="rounded bg-muted/60 px-1.5 py-0.5 font-mono">x{formatRateMultiplier(card.rateMultiplier)}</span>
@@ -609,16 +609,16 @@ function GroupHealthMiniCard({
           </div>
 
           <div className="flex shrink-0 items-center gap-1">
-            <Badge variant="outline" className={cn("px-1.5 py-0 text-[11px]", toneBadgeClass(card.tone))}>
+            <Badge variant="outline" className={cn("px-1.5 py-0 text-[0.75rem]", toneBadgeClass(card.tone))}>
               {card.statusLabel}
             </Badge>
             <ChevronRight className="size-3.5 text-muted-foreground opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100" />
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-1.5 rounded-md border border-border/60 bg-muted/20 px-2 py-1.5 text-[11px]">
+        <div className="grid grid-cols-3 gap-1.5 rounded-md border border-border/60 bg-muted/20 px-2 py-1.5 text-[0.75rem]">
           <div>
-            <p className="text-[11px] text-muted-foreground">请求 / 错</p>
+            <p className="text-[0.75rem] text-muted-foreground">请求 / 错</p>
             <p className="font-mono font-semibold text-foreground">
               {formatCompactNumber(card.requests)}
               <span className="text-muted-foreground">/</span>
@@ -628,7 +628,7 @@ function GroupHealthMiniCard({
             </p>
           </div>
           <div>
-            <p className="text-[11px] text-muted-foreground">可用率</p>
+            <p className="text-[0.75rem] text-muted-foreground">可用率</p>
             <p
               className={cn(
                 "font-mono font-semibold",
@@ -645,7 +645,7 @@ function GroupHealthMiniCard({
             </p>
           </div>
           <div>
-            <p className="text-[11px] text-muted-foreground">P90 TTFT</p>
+            <p className="text-[0.75rem] text-muted-foreground">P90 TTFT</p>
             <p
               className={cn(
                 "font-mono font-semibold",
@@ -691,7 +691,7 @@ function GroupHealthMiniCard({
               ))
             )}
           </div>
-          <div className="flex h-4 items-center justify-between text-[11px] text-muted-foreground">
+          <div className="flex h-4 items-center justify-between text-[0.75rem] text-muted-foreground">
             {hoveredPoint ? (
               <span className="truncate font-mono text-foreground">
                 {formatBucketRange(hoveredPoint)} · {hoveredPoint.requests ?? 0} req / {hoveredPoint.errors ?? 0} err

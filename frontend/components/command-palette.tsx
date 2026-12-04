@@ -241,7 +241,7 @@ export function CommandPalette() {
             aria-label="搜索工作台命令"
             className="h-8 border-0 bg-transparent px-0 text-sm shadow-none focus-visible:ring-0"
           />
-          <kbd className="hidden shrink-0 rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground sm:inline-block">
+          <kbd className="hidden shrink-0 rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[0.6875rem] text-muted-foreground sm:inline-block">
             ESC
           </kbd>
         </div>
@@ -253,7 +253,7 @@ export function CommandPalette() {
             <div className="space-y-3">
               {grouped.map((section) => (
                 <div key={section.label} className="space-y-1">
-                  <p className="px-2.5 text-[11px] font-medium text-muted-foreground">{section.label}</p>
+                  <p className="px-2.5 text-[0.75rem] font-medium text-muted-foreground">{section.label}</p>
                   <div className="space-y-0.5" role="listbox">
                     {section.items.map(({ item, index }) => {
                       const Icon = item.icon
@@ -275,7 +275,7 @@ export function CommandPalette() {
                           <span className="min-w-0 flex-1">
                             <span className="block truncate font-medium text-foreground">{item.title}</span>
                             {item.subtitle ? (
-                              <span className="block truncate text-[11px] text-muted-foreground">{item.subtitle}</span>
+                              <span className="block truncate text-[0.75rem] text-muted-foreground">{item.subtitle}</span>
                             ) : null}
                           </span>
                           {active ? <CornerDownLeft className="size-3.5 shrink-0 text-muted-foreground" /> : null}

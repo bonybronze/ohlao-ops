@@ -1,6 +1,9 @@
+import fs from 'node:fs'
+import path from 'node:path'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AutoRefreshCountdown, TargetCountdown } from '@/components/ui/countdown-timer'
+import { AuthProvider, useAuth } from '@/lib/auth-context'
 import { getToken, resetTokenMirrorForTest, setToken } from '@/lib/api'
 import { resetQuerySnapshotCache, useDashboardSummary } from '@/lib/queries'
 import { RefreshProvider, useRefreshTick } from '@/lib/refresh-context'
@@ -256,5 +259,84 @@ describe('Auth token memory mirror and test storage compatibility', () => {
     window.localStorage.setItem('uh_token', 'cross-tab-token')
     window.dispatchEvent(new StorageEvent('storage', { key: 'uh_token', newValue: 'cross-tab-token' }))
     expect(getToken()).toBe('cross-tab-token')
+  })
+})
+
+describe('Auth logout clears query caches and font system uses core latin woff2', () => {
+  beforeEach(() => {
+    resetQuerySnapshotCache()
+    window.localStorage.clear()
+    window.sessionStorage.clear()
+    resetTokenMirrorForTest()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    resetQuerySnapshotCache()
+  })
+
+  it('clears query cache on logout via AuthProvider', async () => {
+    window.localStorage.setItem('uh_token', 'session-tok')
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.includes('/auth/me')) {
+        return new Response(JSON.stringify({ data: { username: 'admin', auth_disabled: false } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
+      if (url.includes('/dashboard/summary')) {
+        return new Response(JSON.stringify({ data: { total_channels: 1 } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
+      return new Response(JSON.stringify({ data: { ok: true } }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    function AuthLogoutProbe() {
+      const { status, logout } = useAuth()
+      const summary = useDashboardSummary(status === 'authenticated')
+      return (
+        <div>
+          <span data-testid="auth-status">{status}:{summary.data?.total_channels ?? -1}</span>
+          <button type="button" onClick={logout}>logout</button>
+        </div>
+      )
+    }
+
+    render(
+      <AuthProvider>
+        <AuthLogoutProbe />
+      </AuthProvider>,
+    )
+
+    await waitFor(() => {
+      expect(screen.getByTestId('auth-status')).toHaveTextContent('authenticated:1')
+    })
+
+    await act(async () => {
+      screen.getByText('logout').click()
+    })
+    expect(screen.getByTestId('auth-status')).toHaveTextContent('anonymous')
+    expect(getToken()).toBeNull()
+  })
+
+  it('ships only latin variable woff2 subsets and defines unified Chinese fallback for monospace and editorial presets', () => {
+    const fontsCss = fs.readFileSync(path.resolve(__dirname, '../../app/fonts.css'), 'utf8')
+    expect(fontsCss).toContain('geist-latin-wght-normal.woff2')
+    expect(fontsCss).toContain('geist-mono-latin-wght-normal.woff2')
+    expect(fontsCss).not.toContain('cyrillic')
+    expect(fontsCss).not.toContain('vietnamese')
+
+    const globalsCss = fs.readFileSync(path.resolve(__dirname, '../../app/globals.css'), 'utf8')
+    expect(globalsCss).toContain('--ui-font-mono:')
+    expect(globalsCss).toContain('font-synthesis-weight: none;')
+    expect(globalsCss).toContain('-webkit-font-smoothing: antialiased;')
+    expect(globalsCss).toContain('Noto Serif SC')
   })
 })

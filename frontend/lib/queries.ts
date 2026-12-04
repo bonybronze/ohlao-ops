@@ -135,6 +135,7 @@ function writeSnapshot(scope: string, data: unknown, serialized?: string | null)
 export function resetQuerySnapshotCache() {
   snapshotCache.clear()
   cache.clear()
+  inflight.clear()
 }
 
 function pruneCache(now: number) {

@@ -253,7 +253,7 @@ export function SchedulerStrategyPanel({
                 disabled={controlsDisabled}
               >
                 <span className="text-xs font-medium">{preset.label}</span>
-                <span className="text-[11px] font-normal text-muted-foreground">{preset.hint}</span>
+                <span className="text-[0.75rem] font-normal text-muted-foreground">{preset.hint}</span>
               </Button>
             ))}
           </div>
@@ -275,7 +275,7 @@ export function SchedulerStrategyPanel({
           <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-5">
             {weightRows.map((item) => (
               <label key={item.key} className="rounded-md border border-border/60 bg-card/70 px-2.5 py-2">
-                <span className="block truncate text-[11px] text-muted-foreground">{item.label}</span>
+                <span className="block truncate text-[0.75rem] text-muted-foreground">{item.label}</span>
                 <Input
                   type="number"
                   min={0}
@@ -313,7 +313,7 @@ export function StrategySwitch({
     <div className="flex min-h-16 items-center justify-between gap-3 rounded-lg border border-border/60 bg-card/80 px-3 py-2.5">
       <div className="min-w-0">
         <p className="truncate text-xs font-medium text-foreground">{label}</p>
-        <p className="mt-1 truncate text-[11px] text-muted-foreground" title={hint}>{hint}</p>
+        <p className="mt-1 truncate text-[0.75rem] text-muted-foreground" title={hint}>{hint}</p>
       </div>
       <Switch checked={checked} disabled={disabled} onCheckedChange={onCheckedChange} aria-label={label} />
     </div>

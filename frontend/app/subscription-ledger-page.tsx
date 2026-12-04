@@ -218,5 +218,5 @@ export default function SubscriptionLedgerPage() {
 }
 
 function Metric({ label, value, hint, tone = "default" }: { label: string; value: string; hint: string; tone?: "default" | "brand" }) {
-  return <Card className="min-w-0 rounded-[var(--ui-panel-radius)] py-0 shadow-none"><CardContent className="p-3"><p className="text-xs text-muted-foreground">{label}</p><p className={`mt-2 break-all font-mono text-sm font-semibold tabular-nums @min-[480px]:text-base ${tone === "brand" ? "text-brand" : ""}`}>{value}</p><p className="mt-1 text-[11px] text-muted-foreground">{hint}</p></CardContent></Card>
+  return <Card className="min-w-0 rounded-[var(--ui-panel-radius)] py-0 shadow-none"><CardContent className="p-3"><p className="text-xs text-muted-foreground">{label}</p><p className={`mt-2 break-all font-mono text-sm font-semibold tabular-nums @min-[480px]:text-base ${tone === "brand" ? "text-brand" : ""}`}>{value}</p><p className="mt-1 text-[0.75rem] text-muted-foreground">{hint}</p></CardContent></Card>
 }

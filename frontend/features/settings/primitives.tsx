@@ -25,7 +25,7 @@ export function Field({
       <div className="space-y-1">
         <Label className="text-xs font-medium text-foreground">{label}</Label>
         {description ? (
-          <p className="text-[11px] leading-5 text-muted-foreground break-words">
+          <p className="text-[0.75rem] leading-5 text-muted-foreground break-words">
             {description}
           </p>
         ) : null}
@@ -167,7 +167,7 @@ export function SystemSettingsScopeTabs({
               <span>{item.label}</span>
               <span
                 className={cn(
-                  "hidden rounded-md px-1.5 py-px text-[11px] font-normal md:inline-block",
+                  "hidden rounded-md px-1.5 py-px text-[0.75rem] font-normal md:inline-block",
                   active ? "bg-brand-foreground/15 text-brand-foreground" : "bg-muted/70 text-muted-foreground",
                 )}
               >
@@ -179,7 +179,7 @@ export function SystemSettingsScopeTabs({
       </div>
 
       {(adaptiveStatusText || configStatusText) ? (
-        <div className="flex shrink-0 flex-wrap items-center gap-1.5 px-1 text-[11px]">
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5 px-1 text-[0.75rem]">
           {adaptiveStatusText ? (
             <span className="inline-flex items-center gap-1 rounded-lg border border-border/65 bg-background/60 px-2 py-0.5 text-muted-foreground">
               <span>动态调度</span>
@@ -259,7 +259,7 @@ export function InlineSwitch({
         <Label htmlFor={id} className="text-sm font-medium text-foreground">
           {label}
         </Label>
-        <p className="text-[11px] leading-5 text-muted-foreground">
+        <p className="text-[0.75rem] leading-5 text-muted-foreground">
           {description}
         </p>
       </div>
@@ -298,7 +298,7 @@ export function StatusBox({
 }) {
   return (
     <div className="rounded-xl border border-border bg-background px-3 py-2.5">
-      <p className="text-[11px] text-muted-foreground">{title}</p>
+      <p className="text-[0.75rem] text-muted-foreground">{title}</p>
       <p
         className={cn(
           "mt-1 text-sm font-semibold",
@@ -307,7 +307,7 @@ export function StatusBox({
       >
         {value}
       </p>
-      <p className="mt-1 text-[11px] text-muted-foreground">{hint}</p>
+      <p className="mt-1 text-[0.75rem] text-muted-foreground">{hint}</p>
     </div>
   );
 }
@@ -338,7 +338,7 @@ export function MiniMetric({
             : "text-foreground";
   return (
     <div className="rounded-[var(--ui-radius)] border border-border/75 bg-background/60 px-3.5 py-2.5">
-      <p className="text-[11px] text-muted-foreground">{title}</p>
+      <p className="text-[0.75rem] text-muted-foreground">{title}</p>
       <p
         className={cn(
           "mt-1 font-mono text-sm font-semibold tabular-nums",
@@ -348,7 +348,7 @@ export function MiniMetric({
         {value}
       </p>
       {hint ? (
-        <p className="mt-1 text-[11px] text-muted-foreground">{hint}</p>
+        <p className="mt-1 text-[0.75rem] text-muted-foreground">{hint}</p>
       ) : null}
     </div>
   );
@@ -367,7 +367,7 @@ export function CaptchaSpendMetric({
 }) {
   return (
     <div className="rounded-xl border border-border bg-muted/20 px-3 py-2">
-      <p className="text-[11px] text-muted-foreground">{label}</p>
+      <p className="text-[0.75rem] text-muted-foreground">{label}</p>
       <p
         className={cn(
           "mt-1 truncate text-xs font-semibold",
@@ -381,7 +381,7 @@ export function CaptchaSpendMetric({
         {value}
       </p>
       {hint ? (
-        <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{hint}</p>
+        <p className="mt-0.5 truncate text-[0.75rem] text-muted-foreground">{hint}</p>
       ) : null}
     </div>
   );

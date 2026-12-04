@@ -396,7 +396,7 @@ function OutletCard({
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-foreground">{outlet.name}</p>
-          <p className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">
+          <p className="mt-0.5 truncate font-mono text-[0.75rem] text-muted-foreground">
             {outlet.protocol}://{outlet.username ? `${outlet.username}@` : ""}{outlet.host}:{outlet.port}
           </p>
         </div>
@@ -413,17 +413,17 @@ function OutletCard({
 
       <div className="mt-2.5 rounded-lg border border-border bg-muted/20 p-2">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[11px] text-muted-foreground">出口 IP</span>
+          <span className="text-[0.75rem] text-muted-foreground">出口 IP</span>
           <span className="truncate font-mono text-xs font-medium text-foreground">{outlet.last_ip || "未检测"}</span>
         </div>
         <div className="mt-1 flex items-center justify-between gap-2">
-          <span className="text-[11px] text-muted-foreground">延迟</span>
+          <span className="text-[0.75rem] text-muted-foreground">延迟</span>
           <span className={cn("text-xs font-semibold tabular-nums", latencyTone(outlet.last_latency_ms))}>
             {outlet.last_latency_ms == null ? "—" : `${outlet.last_latency_ms}ms`}
           </span>
         </div>
         <div className="mt-1 flex items-center justify-between gap-2">
-          <span className="text-[11px] text-muted-foreground">刷新</span>
+          <span className="text-[0.75rem] text-muted-foreground">刷新</span>
           <span className="text-xs text-muted-foreground">{relativeTime(outlet.last_checked_at)}</span>
         </div>
       </div>
@@ -431,7 +431,7 @@ function OutletCard({
       {outlet.tags ? (
         <div className="mt-2 flex flex-wrap gap-1">
           {outlet.tags.split(/[,，\s]+/).filter(Boolean).slice(0, 6).map((tag) => (
-            <span key={tag} className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">{tag}</span>
+            <span key={tag} className="rounded bg-muted px-1.5 py-0.5 text-[0.75rem] text-muted-foreground">{tag}</span>
           ))}
         </div>
       ) : null}
@@ -716,7 +716,7 @@ function MiniMetric({ label, value, tone = "default" }: { label: string; value: 
   }[tone]
   return (
     <div className="rounded-md bg-muted/30 px-2.5 py-2">
-      <p className="text-[11px] text-muted-foreground">{label}</p>
+      <p className="text-[0.75rem] text-muted-foreground">{label}</p>
       <p className={cn("mt-1 text-sm font-bold tabular-nums", toneClass)}>{value}</p>
     </div>
   )

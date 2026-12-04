@@ -46,8 +46,8 @@ export function WorkspaceSidebar() {
         <Link to="/" className="flex min-w-0 items-center gap-2.5 group-data-[collapsible=icon]:justify-center" onClick={() => setOpenMobile(false)} aria-label={`${appTitle} 工作台`}>
           <span className="ops-brand-mark" aria-hidden="true">OPS</span>
           <span className="min-w-0 group-data-[collapsible=icon]:hidden">
-            <span className="block truncate text-[15px] font-semibold tracking-tight text-foreground">{appTitle}</span>
-            <span className="mt-1 inline-flex items-center rounded-full border border-border/70 bg-background/65 px-2 py-px font-mono text-[11px] font-medium text-muted-foreground">
+            <span className="block truncate text-[0.9375rem] font-semibold tracking-tight text-foreground">{appTitle}</span>
+            <span className="mt-1 inline-flex items-center rounded-full border border-border/70 bg-background/65 px-2 py-px font-mono text-[0.75rem] font-medium text-muted-foreground">
               {appVersionText ? `v${appVersionText}` : "WORKBENCH"}{appAuthor ? ` · ${appAuthor}` : ""}
             </span>
           </span>
@@ -60,7 +60,7 @@ export function WorkspaceSidebar() {
         <nav id="ops-navigation" aria-label="主导航" className="space-y-4">
           {workspaceNavigationGroups.map((group) => (
             <div key={group.label}>
-              <p className="mb-1.5 px-3 text-[11px] font-medium text-muted-foreground group-data-[collapsible=icon]:hidden">{group.label}</p>
+              <p className="mb-1.5 px-3 text-[0.75rem] font-medium text-muted-foreground group-data-[collapsible=icon]:hidden">{group.label}</p>
               <SidebarMenu className="gap-1">
                 {group.items.map((item) => {
                   const hasChildren = Boolean(item.children && item.children.length > 0)
@@ -139,8 +139,8 @@ export function WorkspaceSidebar() {
         </nav>
       </SidebarContent>
       <SidebarFooter className="hidden border-t border-sidebar-border/45 px-2.5 pb-2.5 pt-2 group-data-[collapsible=icon]:hidden md:block">
-        <p className="flex items-center justify-between px-1 text-[11px] text-muted-foreground">
-          <span>显示 / 隐藏导航</span><kbd className="font-mono text-[10px]">Ctrl / ⌘ B</kbd>
+        <p className="flex items-center justify-between px-1 text-[0.75rem] text-muted-foreground">
+          <span>显示 / 隐藏导航</span><kbd className="font-mono text-[0.6875rem]">Ctrl / ⌘ B</kbd>
         </p>
       </SidebarFooter>
     </Sidebar>

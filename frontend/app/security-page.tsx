@@ -146,7 +146,7 @@ const DefenseCardTile = memo(function DefenseCardTile({
         <Badge
           variant="outline"
           className={cn(
-            "shrink-0 whitespace-nowrap text-[11px] tabular-nums",
+            "shrink-0 whitespace-nowrap text-[0.75rem] tabular-nums",
             card.alert_count > 0 ? severityBadgeClass(card.status) : "border-success/35 bg-success/10 text-success",
           )}
         >
@@ -155,9 +155,9 @@ const DefenseCardTile = memo(function DefenseCardTile({
       </div>
       <div>
         <p className="font-mono text-sm font-semibold text-foreground tabular-nums">{card.primary_value}</p>
-        <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{card.sub_text}</p>
+        <p className="mt-0.5 truncate text-[0.75rem] text-muted-foreground">{card.sub_text}</p>
       </div>
-      <p className="border-t border-border/50 pt-1.5 text-[11px] leading-4 text-muted-foreground">
+      <p className="border-t border-border/50 pt-1.5 text-[0.75rem] leading-4 text-muted-foreground">
         {card.plain_tip}
       </p>
     </button>
@@ -340,7 +340,7 @@ export default function SecurityPage() {
               <span className={cn("font-mono text-2xl font-bold leading-none tabular-nums", scoreColorClass(score))}>
                 {score}
               </span>
-              <span className="mt-1 text-[11px] text-muted-foreground">安全分</span>
+              <span className="mt-1 text-[0.75rem] text-muted-foreground">安全分</span>
             </div>
             <div className="min-w-0 space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
@@ -348,7 +348,7 @@ export default function SecurityPage() {
                 <Badge
                   variant="outline"
                   className={cn(
-                    "shrink-0 whitespace-nowrap text-[11px]",
+                    "shrink-0 whitespace-nowrap text-[0.75rem]",
                     data?.overall_status === "critical"
                       ? "border-danger/40 bg-danger/10 text-danger"
                       : data?.overall_status === "attention"
@@ -362,11 +362,11 @@ export default function SecurityPage() {
                       ? "存在需关注告警"
                       : "防线运行平稳"}
                 </Badge>
-                <Badge variant="outline" className="border-border/70 bg-background/60 text-[11px] text-muted-foreground">
+                <Badge variant="outline" className="border-border/70 bg-background/60 text-[0.75rem] text-muted-foreground">
                   {data?.capabilities.sub2api_connected ? "Sub2API 只读遥测" : "纯上游防线模式"}
                 </Badge>
               </div>
-              <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[11px]">
+              <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[0.75rem]">
                 <span className="inline-flex items-center gap-1 rounded border border-danger/30 bg-danger/10 px-2 py-0.5 font-medium text-danger tabular-nums">
                   严重 {data?.critical_count ?? 0}
                 </span>
@@ -512,15 +512,15 @@ export default function SecurityPage() {
                     <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-start">
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <Badge variant="outline" className={cn("shrink-0 whitespace-nowrap text-[11px]", severityBadgeClass(item.severity))}>
+                          <Badge variant="outline" className={cn("shrink-0 whitespace-nowrap text-[0.75rem]", severityBadgeClass(item.severity))}>
                             {severityLabel(item.severity)}
                           </Badge>
-                          <Badge variant="outline" className="shrink-0 whitespace-nowrap border-border bg-background/70 text-[11px]">
+                          <Badge variant="outline" className="shrink-0 whitespace-nowrap border-border bg-background/70 text-[0.75rem]">
                             {item.category_label}
                           </Badge>
                           <h3 className="text-sm font-semibold text-foreground">{item.title}</h3>
                           {item.acknowledged ? (
-                            <Badge variant="outline" className="border-success/30 bg-success/10 text-[11px] text-success">
+                            <Badge variant="outline" className="border-success/30 bg-success/10 text-[0.75rem] text-success">
                               已处理
                             </Badge>
                           ) : null}
@@ -528,7 +528,7 @@ export default function SecurityPage() {
                         <p className="text-xs text-muted-foreground">{item.summary}</p>
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
-                        <span className="text-[11px] text-muted-foreground tabular-nums">
+                        <span className="text-[0.75rem] text-muted-foreground tabular-nums">
                           命中 {item.occurrence_count} 次 · {relativeTime(item.last_seen_at)}
                         </span>
                         <Button
@@ -573,22 +573,22 @@ export default function SecurityPage() {
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-mono text-sm font-semibold text-foreground">{ip.client_ip}</span>
-                        <Badge variant="outline" className={cn("text-[11px]", severityBadgeClass(ip.risk_level))}>
+                        <Badge variant="outline" className={cn("text-[0.75rem]", severityBadgeClass(ip.risk_level))}>
                           {severityLabel(ip.risk_level)}
                         </Badge>
                         {ip.ops_blocked ? (
-                          <Badge variant="outline" className="border-danger/40 bg-danger/10 text-[11px] text-danger">
+                          <Badge variant="outline" className="border-danger/40 bg-danger/10 text-[0.75rem] text-danger">
                             OPS 已 429 封锁
                           </Badge>
                         ) : null}
                         {ip.reasons.map((r) => (
-                          <Badge key={r} variant="outline" className="border-border bg-muted/30 text-[11px]">
+                          <Badge key={r} variant="outline" className="border-border bg-muted/30 text-[0.75rem]">
                             {r}
                           </Badge>
                         ))}
                       </div>
                       <p className="text-xs text-muted-foreground">{ip.plain_hint}</p>
-                      <p className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                      <p className="font-mono text-[0.75rem] text-muted-foreground tabular-nums">
                         总命中 {ip.total_hits} · 网关拒绝 {ip.reject_hits} · 登录401 {ip.auth_401_hits} · 无效Key {ip.invalid_key_hits} · 接口调用 {ip.usage_requests} · 最近 {relativeTime(ip.last_seen_at)}
                       </p>
                     </div>
@@ -630,7 +630,7 @@ export default function SecurityPage() {
                       <span className="font-mono font-semibold text-foreground tabular-nums">{money(item.amount_usd)}</span>
                     </div>
                     <p className="mt-1 text-muted-foreground">{item.detail}</p>
-                    <p className="mt-1 text-[11px] text-muted-foreground">{item.plain_explain}</p>
+                    <p className="mt-1 text-[0.75rem] text-muted-foreground">{item.plain_explain}</p>
                   </div>
                 ))
               )}
@@ -660,7 +660,7 @@ export default function SecurityPage() {
                       ) : null}
                     </div>
                     {item.detail ? <p className="mt-1 text-muted-foreground">{item.detail}</p> : null}
-                    <p className="mt-1 text-[11px] text-muted-foreground">{item.plain_explain}</p>
+                    <p className="mt-1 text-[0.75rem] text-muted-foreground">{item.plain_explain}</p>
                   </div>
                 ))
               )}
@@ -685,7 +685,7 @@ export default function SecurityPage() {
                   </div>
                   <p className="mt-1 text-muted-foreground">{cl.plain_explain}</p>
                   {cl.sample_emails && cl.sample_emails.length > 0 ? (
-                    <p className="mt-1 font-mono text-[11px] text-muted-foreground">样本（已脱敏）：{cl.sample_emails.join(" · ")}</p>
+                    <p className="mt-1 font-mono text-[0.75rem] text-muted-foreground">样本（已脱敏）：{cl.sample_emails.join(" · ")}</p>
                   ) : null}
                 </div>
               ))}
@@ -726,13 +726,13 @@ export default function SecurityPage() {
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
                         <span className="font-medium text-foreground">{au.plain_label}</span>
-                        <span className="font-mono text-[11px] text-muted-foreground">{au.actor_masked || "system"}</span>
+                        <span className="font-mono text-[0.75rem] text-muted-foreground">{au.actor_masked || "system"}</span>
                       </div>
-                      <p className="truncate font-mono text-[11px] text-muted-foreground">
+                      <p className="truncate font-mono text-[0.75rem] text-muted-foreground">
                         {au.action} · {au.client_ip} · HTTP {au.status_code}
                       </p>
                     </div>
-                    <span className="shrink-0 text-[11px] text-muted-foreground">{relativeTime(au.created_at)}</span>
+                    <span className="shrink-0 text-[0.75rem] text-muted-foreground">{relativeTime(au.created_at)}</span>
                   </div>
                 ))
               )}
@@ -754,7 +754,7 @@ export default function SecurityPage() {
                     <Badge
                       variant="outline"
                       className={cn(
-                        "text-[11px]",
+                        "text-[0.75rem]",
                         chk.status === "pass"
                           ? "border-success/40 bg-success/10 text-success"
                           : chk.status === "warn"
@@ -766,7 +766,7 @@ export default function SecurityPage() {
                     </Badge>
                   </div>
                   <p className="mt-1 text-foreground/90">{chk.summary}</p>
-                  <p className="mt-1 text-[11px] text-muted-foreground">操作指引：{chk.beginner_tip}</p>
+                  <p className="mt-1 text-[0.75rem] text-muted-foreground">操作指引：{chk.beginner_tip}</p>
                 </div>
               ))}
             </CardContent>
@@ -777,7 +777,7 @@ export default function SecurityPage() {
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <CardTitle className="flex items-center gap-2 text-sm font-semibold">
                   <span>Sub2API 与常见报错术语百科</span>
-                  <Badge variant="outline" className="text-[11px] font-normal text-muted-foreground">
+                  <Badge variant="outline" className="text-[0.75rem] font-normal text-muted-foreground">
                     {filteredGlossary.length === allGlossary.length
                       ? `共 ${allGlossary.length} 条`
                       : `命中 ${filteredGlossary.length} / ${allGlossary.length} 条`}
@@ -810,7 +810,7 @@ export default function SecurityPage() {
                     type="button"
                     onClick={() => setGlossaryCategory("all")}
                     className={cn(
-                      "rounded-full border px-2.5 py-0.5 text-[11px] transition-colors",
+                      "rounded-full border px-2.5 py-0.5 text-[0.75rem] transition-colors",
                       glossaryCategory === "all"
                         ? "border-primary bg-primary text-primary-foreground"
                         : "border-border bg-muted/25 text-muted-foreground hover:text-foreground",
@@ -824,7 +824,7 @@ export default function SecurityPage() {
                       type="button"
                       onClick={() => setGlossaryCategory((prev) => (prev === cat ? "all" : cat))}
                       className={cn(
-                        "rounded-full border px-2.5 py-0.5 text-[11px] transition-colors",
+                        "rounded-full border px-2.5 py-0.5 text-[0.75rem] transition-colors",
                         glossaryCategory === cat
                           ? "border-primary bg-primary text-primary-foreground"
                           : "border-border bg-muted/25 text-muted-foreground hover:text-foreground",
@@ -843,14 +843,14 @@ export default function SecurityPage() {
                     <div>
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-mono font-semibold text-foreground">{g.term}</span>
-                        <Badge variant="outline" className="border-border bg-muted/30 text-[11px]">
+                        <Badge variant="outline" className="border-border bg-muted/30 text-[0.75rem]">
                           {g.category}
                         </Badge>
                       </div>
                       <p className="mt-1 font-medium text-foreground">{g.plain_title}</p>
                       <p className="mt-1 leading-5 text-muted-foreground">{g.explanation}</p>
                     </div>
-                    <p className="mt-2 border-t border-border/50 pt-1.5 text-[11px] text-brand">
+                    <p className="mt-2 border-t border-border/50 pt-1.5 text-[0.75rem] text-brand">
                       处置建议：{g.action_tip}
                     </p>
                   </div>
@@ -896,7 +896,7 @@ export default function SecurityPage() {
                 <div className="flex items-center justify-between rounded-lg border border-border p-3">
                   <div>
                     <p className="font-medium text-foreground">启用定时安全巡检</p>
-                    <p className="text-[11px] text-muted-foreground">每 2 分钟只读检查全部风险维度</p>
+                    <p className="text-[0.75rem] text-muted-foreground">每 2 分钟只读检查全部风险维度</p>
                   </div>
                   <Switch
                     checked={policyDraft.enabled}
@@ -906,7 +906,7 @@ export default function SecurityPage() {
                 <div className="flex items-center justify-between rounded-lg border border-border p-3">
                   <div>
                     <p className="font-medium text-foreground">自动多渠道推送报警</p>
-                    <p className="text-[11px] text-muted-foreground">发现高危风险主动向手机发通知</p>
+                    <p className="text-[0.75rem] text-muted-foreground">发现高危风险主动向手机发通知</p>
                   </div>
                   <Switch
                     checked={policyDraft.auto_notify}

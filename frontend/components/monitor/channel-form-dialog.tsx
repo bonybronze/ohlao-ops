@@ -636,7 +636,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
                   </SelectContent>
                 </Select>
                 {typeChanged ? (
-                  <p className="text-[11px] text-amber-600 dark:text-amber-400">
+                  <p className="text-[0.75rem] text-amber-600 dark:text-amber-400">
                     切换平台后必须重新填写当前凭据；保存会清除旧会话，渠道历史不会删除。
                   </p>
                 ) : null}
@@ -654,7 +654,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
                   required
                   disabled={submitting}
                 />
-                <p className="text-[11px] leading-5 text-muted-foreground">
+                <p className="text-[0.75rem] leading-5 text-muted-foreground">
                   与“站点管理”同域名和路径时会自动归属到对应站点视图。
                 </p>
               </div>
@@ -669,7 +669,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
                   onChange={(e) => setForm({ ...form, external_recharge_url: e.target.value })}
                   disabled={submitting}
                 />
-                <p className="text-[11px] leading-5 text-muted-foreground">
+                <p className="text-[0.75rem] leading-5 text-muted-foreground">
                   填写后可在渠道「打开充值」弹窗内一键前往外部收银台或发卡网。
                 </p>
               </div>
@@ -688,7 +688,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
                     required
                     disabled={submitting}
                   />
-                  <p className="text-[11px] leading-5 text-muted-foreground">
+                  <p className="text-[0.75rem] leading-5 text-muted-foreground">
                     NewAPI 站点统计消费记录的接口路径，默认 /api/log/self/stat。
                   </p>
                 </div>
@@ -704,7 +704,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
                     className="field-sizing-fixed text-xs font-mono"
                     disabled={submitting}
                   />
-                  <p className="text-[11px] leading-5 text-muted-foreground">
+                  <p className="text-[0.75rem] leading-5 text-muted-foreground">
                     同一渠道有多个 API 域名时填在这里，经营核算和倍率监控会自动合并。
                   </p>
                 </div>
@@ -721,7 +721,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
                   className="field-sizing-fixed text-xs font-mono"
                   disabled={submitting}
                 />
-                <p className="text-[11px] leading-5 text-muted-foreground">
+                <p className="text-[0.75rem] leading-5 text-muted-foreground">
                   同一渠道有多个 API 域名时填在这里，经营核算和倍率监控会自动合并。
                 </p>
               </div>
@@ -760,7 +760,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
                   API Key / Token (免登录 · 推荐)
                 </button>
               </div>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-[0.75rem] text-muted-foreground">
                 {isTokenMode
                   ? "支持直接填写 API Key (sk-...)、NewAPI 系统访问令牌或已登录 Cookie/JWT，0 登录会话不触发登录频率限制。"
                   : "提供账号密码，系统自动登录并复用缓存会话；可能需要配合打码 provider。"}
@@ -1128,7 +1128,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
                   onChange={(e) => setForm({ ...form, quota_cny_rate: e.target.value })}
                   disabled={submitting}
                 />
-                <p className="text-[11px] leading-5 text-muted-foreground">
+                <p className="text-[0.75rem] leading-5 text-muted-foreground">
                   {(() => {
                     const base = Number(form.quota_cny_rate.trim())
                     const baseRate = Number.isFinite(base) && base > 0 ? base : 1
@@ -1244,7 +1244,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
                             ))}
                         </SelectContent>
                       </Select>
-                      <p className="text-[11px] text-muted-foreground">
+                      <p className="text-[0.75rem] text-muted-foreground">
                         {"siteKey 会自动从上游公开接口拉取，无需在此填写。"}
                       </p>
                     </div>
@@ -1307,7 +1307,7 @@ function NewAPITokenHelp({ kind = "cookie" }: { kind?: "api_key" | "cookie" | "a
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground"
+          className="inline-flex items-center gap-1 text-[0.75rem] text-muted-foreground hover:text-foreground"
         >
           <HelpCircle className="size-3" />
           如何获取？
@@ -1359,7 +1359,7 @@ function Sub2APITokenHelp({ kind = "api_key" }: { kind?: "api_key" | "access_tok
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground"
+          className="inline-flex items-center gap-1 text-[0.75rem] text-muted-foreground hover:text-foreground"
         >
           <HelpCircle className="size-3" />
           如何获取？

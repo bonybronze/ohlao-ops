@@ -477,7 +477,7 @@ export function ChannelRechargeDialog({
       <div className="flex min-w-0 max-w-full flex-col gap-2.5 rounded-lg border border-border/80 bg-muted/25 p-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0 flex-1">
           <p className="text-xs font-medium text-foreground">外部充值 / 买卡密入口</p>
-          <p className="mt-0.5 break-words text-[11px] leading-4 text-muted-foreground" title={externalBuyURL}>
+          <p className="mt-0.5 break-words text-[0.75rem] leading-4 text-muted-foreground" title={externalBuyURL}>
             {externalBuyHost || externalBuyURL} · 购卡后可直接在右侧或渠道卡片「兑换」充值
           </p>
         </div>
@@ -533,7 +533,7 @@ export function ChannelRechargeDialog({
             disabled={submitting}
           />
           {info ? (
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-[0.75rem] text-muted-foreground">
               {`最小 ${decimal(info.min_amount)}${info.max_amount > 0 ? `，最大 ${decimal(info.max_amount)}` : ""}`}
             </p>
           ) : null}
@@ -665,7 +665,7 @@ export function ChannelRechargeDialog({
                           </span>
                         </div>
                         <Progress value={value.used_percent} className="h-1.5" />
-                        <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                        <div className="flex items-center justify-between gap-2 text-[0.75rem] text-muted-foreground">
                           <span>剩余 ${decimal(value.remaining_usd, 2)}（{decimal(value.remaining_percent, 1)}%）</span>
                           {value.resets_at ? <span>重置 {dateTime(value.resets_at)}</span> : null}
                         </div>
@@ -748,7 +748,7 @@ export function ChannelRechargeDialog({
                       <span className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-3">
                         {limits.map((item) => (
                           <span key={item.label} className="rounded-md bg-muted/50 px-2 py-1">
-                            <span className="block text-[11px] opacity-60">{item.label}</span>
+                            <span className="block text-[0.75rem] opacity-60">{item.label}</span>
                             <span className="block text-xs font-medium">${decimal(item.value, 2)}</span>
                           </span>
                         ))}

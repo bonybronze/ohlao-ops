@@ -93,7 +93,7 @@ export default function GroupStatusPage() {
             <Badge variant="outline" className={sourceOK ? "border-success/30 text-success" : "border-danger/30 text-danger"}>
               {sourceOK ? "数据源正常" : "数据源异常"}
             </Badge>
-            <Badge variant="outline" className="border-border bg-muted/20 text-[11px] tabular-nums text-muted-foreground">
+            <Badge variant="outline" className="border-border bg-muted/20 text-[0.75rem] tabular-nums text-muted-foreground">
               <AutoRefreshCountdown
                 intervalSeconds={15}
                 resetKey={countdownResetKey}

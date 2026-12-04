@@ -209,22 +209,37 @@
   --ui-overlay-shadow: 0 28px 76px rgba(0, 0, 0, 0.58);
 }
 
-/* ---------- 字体风格切换（实时全局生效，0 网络请求） ---------- */
+/* ---------- 字体风格切换（实时全局生效，0 网络请求，全平台中英混排自适应） ---------- */
+.ui-theme {
+  --ui-font-mono: 'Geist Mono Variable', 'JetBrains Mono', 'Cascadia Code', 'SF Mono', Consolas, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', monospace;
+}
 .ui-theme[data-ui-font='geist'] {
-  --ui-font-sans: 'Geist Variable', 'PingFang SC', 'Microsoft YaHei UI', 'Segoe UI', sans-serif;
+  --ui-font-sans: 'Geist Variable', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Source Han Sans SC', 'Segoe UI', sans-serif;
+  --ui-font-heading: var(--ui-font-sans);
+  --ui-font-body: var(--ui-font-sans);
   --font-sans: var(--ui-font-sans);
+  --font-mono: var(--ui-font-mono);
 }
 .ui-theme[data-ui-font='system'] {
-  --ui-font-sans: -apple-system, BlinkMacSystemFont, 'Microsoft YaHei UI', 'PingFang SC', 'Segoe UI', sans-serif;
+  --ui-font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
+  --ui-font-heading: var(--ui-font-sans);
+  --ui-font-body: var(--ui-font-sans);
   --font-sans: var(--ui-font-sans);
+  --font-mono: var(--ui-font-mono);
 }
 .ui-theme[data-ui-font='editorial'] {
-  --ui-font-sans: 'Georgia', 'Songti SC', 'Source Han Serif SC', 'STSong', 'SimSun', serif;
+  --ui-font-sans: 'Georgia', 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'STZhongsong', 'FangSong', 'Microsoft YaHei UI', serif;
+  --ui-font-heading: var(--ui-font-sans);
+  --ui-font-body: var(--ui-font-sans);
   --font-sans: var(--ui-font-sans);
+  --font-mono: var(--ui-font-mono);
 }
 .ui-theme[data-ui-font='mono'] {
-  --ui-font-sans: 'Geist Mono Variable', 'Cascadia Code', 'JetBrains Mono', Consolas, 'Microsoft YaHei UI', monospace;
+  --ui-font-sans: 'Geist Mono Variable', 'JetBrains Mono', 'Cascadia Code', 'SF Mono', Consolas, 'PingFang SC', 'Microsoft YaHei UI', 'Noto Sans CJK SC', monospace;
+  --ui-font-heading: var(--ui-font-sans);
+  --ui-font-body: var(--ui-font-sans);
   --font-sans: var(--ui-font-sans);
+  --font-mono: var(--ui-font-sans);
 }
 
 :root[data-ui-theme-switching="true"] *,
@@ -234,8 +249,8 @@
 }
 
 @theme inline {
-  --font-sans: var(--ui-font-sans), 'PingFang SC', 'Microsoft YaHei UI', sans-serif;
-  --font-mono: 'Geist Mono Variable', 'Cascadia Code', Consolas, monospace;
+  --font-sans: var(--ui-font-sans, 'Geist Variable'), 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif;
+  --font-mono: var(--ui-font-mono, 'Geist Mono Variable'), 'JetBrains Mono', 'Cascadia Code', 'SF Mono', Consolas, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -286,6 +301,10 @@
   html {
     color-scheme: light;
     scroll-behavior: smooth;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-synthesis-weight: none;
   }
 
   .dark {
@@ -300,7 +319,19 @@
     @apply bg-background text-foreground font-sans;
     font-family: var(--font-sans);
     font-size: 1rem;
+    line-height: 1.55;
     letter-spacing: 0;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  code,
+  pre,
+  kbd,
+  samp,
+  .font-mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
   }
 
   button,
@@ -545,7 +576,7 @@
     border: 1px solid color-mix(in srgb, var(--brand) 36%, transparent);
     background: linear-gradient(135deg, color-mix(in srgb, var(--brand) 18%, var(--card)), color-mix(in srgb, var(--brand) 8%, var(--card)));
     color: var(--brand);
-    font: 700 11px/1 var(--font-mono);
+    font: 700 0.6875rem/1 var(--font-mono);
     letter-spacing: -0.04em;
     box-shadow: 0 2px 8px color-mix(in srgb, var(--brand) 14%, transparent);
   }

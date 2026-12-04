@@ -383,29 +383,29 @@ export default function AnalysisPage() {
             <div>
               <CardTitle className="text-sm font-semibold">消耗核算口径</CardTitle>
             </div>
-            <Badge variant="outline" className="text-[11px] whitespace-nowrap shrink-0">Accrual / Usage</Badge>
+            <Badge variant="outline" className="text-[0.75rem] whitespace-nowrap shrink-0">Accrual / Usage</Badge>
           </CardHeader>
           <CardContent className="space-y-2.5 px-4 py-3">
             <div className="grid grid-cols-3 gap-3">
               <div>
-                <p className="text-[11px] text-muted-foreground">消耗计费收入</p>
+                <p className="text-[0.75rem] text-muted-foreground">消耗计费收入</p>
                 <p className="mt-1 font-mono text-base font-semibold text-brand tabular-nums">
                   {money(accrualRevenue, { precise: true })}
                 </p>
               </div>
               <div>
-                <p className="text-[11px] text-muted-foreground">消耗对应成本</p>
+                <p className="text-[0.75rem] text-muted-foreground">消耗对应成本</p>
                 <p className="mt-1 font-mono text-base font-semibold text-warning tabular-nums">
                   {money(accrualCost, { precise: true })}
                 </p>
               </div>
               <div>
-                <p className="text-[11px] text-muted-foreground">账面毛利</p>
+                <p className="text-[0.75rem] text-muted-foreground">账面毛利</p>
                 <p className={cn("mt-1 font-mono text-base font-semibold tabular-nums", accrualProfit < 0 ? "text-danger" : "text-success")}>
                   {money(accrualProfit, { precise: true })}
                 </p>
                 {accrualMarginRate != null ? (
-                  <p className="text-[11px] text-muted-foreground">毛利率 {percentText(accrualMarginRate)}</p>
+                  <p className="text-[0.75rem] text-muted-foreground">毛利率 {percentText(accrualMarginRate)}</p>
                 ) : null}
               </div>
             </div>
@@ -430,7 +430,7 @@ export default function AnalysisPage() {
           <CardHeader className="flex flex-col gap-2 border-b border-border/70 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <CardTitle className="text-sm font-semibold">现金收支口径</CardTitle>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">客户订单/CDK/手动实收 vs 渠道折后实付充值与外购支出</p>
+              <p className="mt-0.5 text-[0.75rem] text-muted-foreground">客户订单/CDK/手动实收 vs 渠道折后实付充值与外购支出</p>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
               {(
@@ -448,7 +448,7 @@ export default function AnalysisPage() {
                     aria-pressed={active}
                     onClick={() => toggleCashflowInclusion(toggle.key)}
                     className={cn(
-                      "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition-colors",
+                      "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[0.75rem] font-medium transition-colors",
                       active
                         ? "border-brand/40 bg-brand/10 text-brand"
                         : "border-dashed border-border bg-transparent text-muted-foreground hover:text-foreground",
@@ -462,7 +462,7 @@ export default function AnalysisPage() {
               <Badge
                 variant="outline"
                 className={cn(
-                  "text-[11px] whitespace-nowrap shrink-0",
+                  "text-[0.75rem] whitespace-nowrap shrink-0",
                   cashflowData?.sub2api_connected ? "border-success/40 text-success" : "text-muted-foreground",
                 )}
               >
@@ -477,23 +477,23 @@ export default function AnalysisPage() {
           <CardContent className="space-y-2.5 px-4 py-3">
             <div className="grid grid-cols-3 gap-3">
               <div>
-                <p className="text-[11px] text-muted-foreground">实收现金（含已选入账）</p>
+                <p className="text-[0.75rem] text-muted-foreground">实收现金（含已选入账）</p>
                 <p className="mt-1 font-mono text-base font-semibold text-brand tabular-nums">
                   {cashflowData ? money(effectiveCashIn, { precise: true }) : "—"}
                 </p>
                 {cashflowData ? (
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-[0.75rem] text-muted-foreground">
                     余额 {money(cashflowData.cash_in.balance_recharge_revenue)} · 订阅 {money(cashflowData.cash_in.subscription_revenue)}
                   </p>
                 ) : null}
               </div>
               <div>
-                <p className="text-[11px] text-muted-foreground">折后实付支出</p>
+                <p className="text-[0.75rem] text-muted-foreground">折后实付支出</p>
                 <p className="mt-1 font-mono text-base font-semibold text-warning tabular-nums">
                   {cashflowData ? money(totalCashOut, { precise: true }) : "—"}
                 </p>
                 {cashflowData ? (
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-[0.75rem] text-muted-foreground">
                     折后充值 {money(cashflowData.cash_out.discounted_channel_recharge)}
                     {discountSavings > 0.005 ? `（省 ${money(discountSavings)}）` : ""}
                     {cashflowData.cash_out.external_purchase_cost > 0 ? ` + 外购 ${money(cashflowData.cash_out.external_purchase_cost)}` : ""}
@@ -501,7 +501,7 @@ export default function AnalysisPage() {
                 ) : null}
               </div>
               <div>
-                <p className="text-[11px] text-muted-foreground">净现金流结余</p>
+                <p className="text-[0.75rem] text-muted-foreground">净现金流结余</p>
                 <p
                   className={cn(
                     "mt-1 font-mono text-base font-semibold tabular-nums",
@@ -511,14 +511,14 @@ export default function AnalysisPage() {
                   {cashflowData ? money(effectiveNetCashflow, { precise: true }) : "—"}
                 </p>
                 {cashflowData ? (
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-[0.75rem] text-muted-foreground">
                     入账 {effectiveCashInOrders} 笔 · 充值 {cashflowData.cash_out.recharge_records} 笔
                   </p>
                 ) : null}
               </div>
             </div>
             {cashflowData ? (
-              <div className="grid grid-cols-2 gap-1.5 rounded-md border border-border/60 bg-muted/20 px-2.5 py-1.5 text-[11px] text-muted-foreground sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-1.5 rounded-md border border-border/60 bg-muted/20 px-2.5 py-1.5 text-[0.75rem] text-muted-foreground sm:grid-cols-4">
                 <span>在线支付 {money(onlineRevenue)}（{onlineOrders} 笔）</span>
                 <span className={cashflowInclusions.includeCDK ? "text-foreground" : "opacity-60"}>
                   CDK 兑换 {money(cdkRevenue)}（{cdkOrders} 笔）{cashflowInclusions.includeCDK ? "" : "· 未计入"}
@@ -606,7 +606,7 @@ export default function AnalysisPage() {
                 <p className="mt-1.5 font-mono text-lg font-semibold tabular-nums">
                   {historyLoading && !historySnapshot ? "—" : `${summary?.confirmed_days ?? 0} 天`}
                 </p>
-                <p className="mt-1 text-[11px] text-muted-foreground">
+                <p className="mt-1 text-[0.75rem] text-muted-foreground">
                   {(historySnapshot?.pending_dates?.length ?? 0) > 0
                     ? `另有 ${historySnapshot?.pending_dates?.length ?? 0} 天待核对`
                     : `${historySnapshot?.range_label ?? "历史周期"}完整已结`}
@@ -619,7 +619,7 @@ export default function AnalysisPage() {
                 <p className="mt-1.5 font-mono text-lg font-semibold text-brand tabular-nums">
                   {historyLoading && !historySnapshot ? "—" : money(summary?.customer_revenue ?? 0, { precise: true })}
                 </p>
-                <p className="mt-1 text-[11px] text-muted-foreground">已排除管理员用量</p>
+                <p className="mt-1 text-[0.75rem] text-muted-foreground">已排除管理员用量</p>
               </CardContent>
             </Card>
             <Card className="rounded-[var(--ui-panel-radius)] border-border/70 py-0 shadow-none">
@@ -628,7 +628,7 @@ export default function AnalysisPage() {
                 <p className="mt-1.5 font-mono text-lg font-semibold text-warning tabular-nums">
                   {historyLoading && !historySnapshot ? "—" : money(summary?.channel_cost ?? 0, { precise: true })}
                 </p>
-                <p className="mt-1 text-[11px] text-muted-foreground">日结确认上游扣款</p>
+                <p className="mt-1 text-[0.75rem] text-muted-foreground">日结确认上游扣款</p>
               </CardContent>
             </Card>
             <Card className="rounded-[var(--ui-panel-radius)] border-border/70 py-0 shadow-none">
@@ -637,7 +637,7 @@ export default function AnalysisPage() {
                 <p className="mt-1.5 font-mono text-lg font-semibold tabular-nums">
                   {historyLoading && !historySnapshot ? "—" : money(summary?.external_cost ?? 0, { precise: true })}
                 </p>
-                <p className="mt-1 text-[11px] text-muted-foreground">人工登记月租/买号等费用</p>
+                <p className="mt-1 text-[0.75rem] text-muted-foreground">人工登记月租/买号等费用</p>
               </CardContent>
             </Card>
             <Card className="rounded-[var(--ui-panel-radius)] border-border/70 py-0 shadow-none">
@@ -646,7 +646,7 @@ export default function AnalysisPage() {
                 <p className={cn("mt-1.5 font-mono text-lg font-semibold tabular-nums", (summary?.operating_profit ?? 0) < 0 ? "text-danger" : "text-success")}>
                   {historyLoading && !historySnapshot ? "—" : money(summary?.operating_profit ?? 0, { precise: true })}
                 </p>
-                <p className="mt-1 text-[11px] text-muted-foreground">综合毛利率 {percentText(summary?.profit_rate)}</p>
+                <p className="mt-1 text-[0.75rem] text-muted-foreground">综合毛利率 {percentText(summary?.profit_rate)}</p>
               </CardContent>
             </Card>
           </div>

@@ -112,25 +112,25 @@ export const FONT_PRESETS: Array<{ value: FontPreset; label: string; sample: str
     value: 'geist',
     label: '极简现代',
     sample: 'Aa',
-    family: "'Geist Variable', 'PingFang SC', 'Microsoft YaHei UI', sans-serif",
+    family: "'Geist Variable', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Source Han Sans SC', 'Segoe UI', sans-serif",
   },
   {
     value: 'system',
     label: '系统原生',
     sample: 'Aa',
-    family: "-apple-system, BlinkMacSystemFont, 'Microsoft YaHei UI', 'PingFang SC', 'Segoe UI', sans-serif",
+    family: "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif",
   },
   {
     value: 'editorial',
     label: '雅致衬线',
     sample: '文',
-    family: "'Georgia', 'Songti SC', 'Source Han Serif SC', 'STSong', 'SimSun', serif",
+    family: "'Georgia', 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'STZhongsong', 'FangSong', 'Microsoft YaHei UI', serif",
   },
   {
     value: 'mono',
     label: '极客等宽',
     sample: '01',
-    family: "'Geist Mono Variable', 'Cascadia Code', Consolas, 'Microsoft YaHei UI', monospace",
+    family: "'Geist Mono Variable', 'JetBrains Mono', 'Cascadia Code', 'SF Mono', Consolas, 'PingFang SC', 'Microsoft YaHei UI', 'Noto Sans CJK SC', monospace",
   },
 ]
 

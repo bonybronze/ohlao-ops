@@ -152,7 +152,7 @@ export function SettingsBackupProxySections({
                     </p>
                   </div>
                 </div>
-                <Badge variant="outline" className="text-[11px]">
+                <Badge variant="outline" className="text-[0.75rem]">
                   已屏蔽 {internalEmails.length} 个
                 </Badge>
               </div>
@@ -887,7 +887,7 @@ export function SettingsBackupProxySections({
                   />
                 ) : (
                   <div className="overflow-hidden rounded-lg border border-border">
-                    <div className="grid grid-cols-[minmax(0,1fr)_120px_120px] gap-3 border-b border-border bg-muted/35 px-3 py-2 text-[11px] font-medium text-muted-foreground">
+                    <div className="grid grid-cols-[minmax(0,1fr)_120px_120px] gap-3 border-b border-border bg-muted/35 px-3 py-2 text-[0.75rem] font-medium text-muted-foreground">
                       <span>备份文件</span>
                       <span>大小</span>
                       <span className="text-right">操作</span>
@@ -902,7 +902,7 @@ export function SettingsBackupProxySections({
                             <p className="truncate font-medium text-foreground">
                               {file.name}
                             </p>
-                            <p className="text-[11px] text-muted-foreground">
+                            <p className="text-[0.75rem] text-muted-foreground">
                               {relativeTime(file.created_at)}
                             </p>
                           </div>

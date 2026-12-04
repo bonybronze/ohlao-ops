@@ -489,7 +489,7 @@ export function RechargeLedgerView({
                                 {negative ? <><AlertTriangle className="size-3" />余额倒挂</> : pending ? <><AlertTriangle className="size-3" />待同步</> : pendingConsumption ? <><AlertTriangle className="size-3" />消耗待核对</> : <><CheckCircle2 className="size-3" />正常</>}
                               </Badge>
                             </div>
-                            <p className="mt-1 text-[11px] text-muted-foreground">累计充值 {money(item.total_amount, { precise: true })} · {item.completed_orders} 笔上游订单</p>
+                            <p className="mt-1 text-[0.75rem] text-muted-foreground">累计充值 {money(item.total_amount, { precise: true })} · {item.completed_orders} 笔上游订单</p>
                           </TableCell>
                           <TableCell className="text-right font-mono tabular-nums">{item.range_recharge > 0 ? money(item.range_recharge, { precise: true }) : "-"}</TableCell>
                           <TableCell className={cn("text-right font-mono tabular-nums", pendingConsumption ? "text-warning" : "text-foreground")}>
@@ -498,7 +498,7 @@ export function RechargeLedgerView({
                           <TableCell className={cn("text-right font-mono font-semibold tabular-nums", negative ? "text-danger" : stage == null ? "text-muted-foreground" : "text-foreground")}>
                             {stage == null ? "未采集" : money(stage, { precise: true })}
                           </TableCell>
-                          <TableCell><div className="text-xs text-muted-foreground">{sourceLabel(item.source)}</div><div className="mt-1 text-[11px] text-muted-foreground">{item.complete ? "充值数据完整" : "充值数据不完整"} · {pendingConsumption ? "消耗待核对" : "消耗已覆盖"}</div></TableCell>
+                          <TableCell><div className="text-xs text-muted-foreground">{sourceLabel(item.source)}</div><div className="mt-1 text-[0.75rem] text-muted-foreground">{item.complete ? "充值数据完整" : "充值数据不完整"} · {pendingConsumption ? "消耗待核对" : "消耗已覆盖"}</div></TableCell>
                           <TableCell className="text-right text-xs text-muted-foreground">{item.ending_balance_at ? relativeTime(item.ending_balance_at) : "未采集"}</TableCell>
                         </TableRow>
                       )
@@ -510,7 +510,7 @@ export function RechargeLedgerView({
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 px-4 py-2.5 text-xs text-muted-foreground">
                 <span>共 {filteredChannelRows.length} 个渠道 · 第 {currentSummaryPage} / {summaryTotalPages} 页</span>
                 <div className="flex items-center gap-2">
-                  <Badge variant="outline" className="text-[11px] font-normal">每页</Badge>
+                  <Badge variant="outline" className="text-[0.75rem] font-normal">每页</Badge>
                   <Select value={String(summaryPageSize)} onValueChange={(value) => setSummaryPageSize(Number(value))}>
                     <SelectTrigger size="sm" className="h-7 w-16 bg-background text-xs"><SelectValue /></SelectTrigger>
                     <SelectContent align="end">
@@ -570,7 +570,7 @@ export function RechargeLedgerView({
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 px-4 py-2.5 text-xs text-muted-foreground">
               <span>共 {filteredEventItems.length} 条变化记录 · 第 {currentEventsPage} / {eventsTotalPages} 页</span>
               <div className="flex items-center gap-2">
-                <Badge variant="outline" className="text-[11px] font-normal">每页</Badge>
+                <Badge variant="outline" className="text-[0.75rem] font-normal">每页</Badge>
                 <Select value={String(eventsPageSize)} onValueChange={(value) => setEventsPageSize(Number(value))}>
                   <SelectTrigger size="sm" className="h-7 w-16 bg-background text-xs"><SelectValue /></SelectTrigger>
                   <SelectContent align="end">
@@ -600,11 +600,11 @@ function LedgerMetric({ label, value, hint, icon: Icon, tone = "brand" }: { labe
     <Card className="min-w-0 border-border/70 py-0 shadow-none">
       <CardContent className="flex h-full flex-col gap-1 px-3 py-2.5">
         <div className="flex items-center justify-between gap-2">
-          <p className="truncate text-[11px] text-muted-foreground">{label}</p>
+          <p className="truncate text-[0.75rem] text-muted-foreground">{label}</p>
           <span className={cn("flex size-5 shrink-0 items-center justify-center rounded", tones[tone])}><Icon className="size-3" /></span>
         </div>
         <p className="break-all font-mono text-base font-bold leading-tight tabular-nums">{value}</p>
-        <p className="truncate text-[11px] text-muted-foreground" title={hint}>{hint}</p>
+        <p className="truncate text-[0.75rem] text-muted-foreground" title={hint}>{hint}</p>
       </CardContent>
     </Card>
   )

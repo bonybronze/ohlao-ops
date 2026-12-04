@@ -384,7 +384,7 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
                 items={data?.hot_accounts ?? EMPTY_HOT_ACCOUNTS}
                 mode={groupMode}
                 onModeChange={setGroupMode}
-                collapsed={false}
+                collapsed={Boolean(collapsed.hotAccounts)}
                 onCollapsedChange={handleHotAccountsCollapsed}
               />
 
@@ -422,7 +422,7 @@ function WindowSelector({
           type="button"
           size="sm"
           variant={value === item.key ? "default" : "ghost"}
-          className="h-7 px-1.5 text-[11px]"
+          className="h-7 px-1.5 text-[0.75rem]"
           onClick={() => onChange(item.key)}
         >
           {item.label}
@@ -475,7 +475,7 @@ function RefreshControls({
           </SelectContent>
         </Select>
       </div>
-      <div className="flex items-center gap-1.5 px-1.5 text-[11px] tabular-nums text-muted-foreground">
+      <div className="flex items-center gap-1.5 px-1.5 text-[0.75rem] tabular-nums text-muted-foreground">
         <span>{timeOnly(lastRefreshTime)}</span>
         <span className="hidden h-3 w-px bg-border sm:inline-block" />
         <TargetCountdown targetMs={nextRefreshAt} idleLabel="自动关" />
@@ -562,7 +562,7 @@ function MetricCard({
     <Card className="ops-surface border shadow-none">
       <CardContent className="flex flex-col gap-1 px-2.5 py-2">
         <div className="flex items-center justify-between gap-1.5">
-          <p className="truncate text-[11px] text-muted-foreground">{label}</p>
+          <p className="truncate text-[0.75rem] text-muted-foreground">{label}</p>
           <span className={cn("flex size-5 shrink-0 items-center justify-center rounded", toneClass)}>
             <Icon className="size-3" />
           </span>
@@ -570,7 +570,7 @@ function MetricCard({
         <p className="truncate font-mono text-[17px] font-bold leading-tight tracking-tight tabular-nums" title={value}>
           {value}
         </p>
-        <p className="truncate text-[11px] text-muted-foreground tabular-nums" title={hint}>
+        <p className="truncate text-[0.75rem] text-muted-foreground tabular-nums" title={hint}>
           {hint}
         </p>
       </CardContent>
@@ -931,7 +931,7 @@ export function HeartbeatMatrixPanel({
             <Badge
               variant="outline"
               className={cn(
-                "px-1.5 py-0 text-[11px]",
+                "px-1.5 py-0 text-[0.75rem]",
                 failedCount > 0 ? "border-danger/30 text-danger" : "border-success/30 text-success",
               )}
             >
@@ -940,7 +940,7 @@ export function HeartbeatMatrixPanel({
           ) : null}
         </span>
         {server ? (
-          <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+          <span className="font-mono text-[0.75rem] text-muted-foreground tabular-nums">
             DB 连接 {compact(dbActive)}/{compact(dbTotal)}
           </span>
         ) : null}
@@ -973,7 +973,7 @@ export function HeartbeatMatrixPanel({
                 </span>
                 <span
                   className={cn(
-                    "max-w-[54%] shrink-0 truncate font-mono text-[11px] tabular-nums",
+                    "max-w-[54%] shrink-0 truncate font-mono text-[0.75rem] tabular-nums",
                     failed ? "text-danger" : "text-muted-foreground",
                   )}
                 >
@@ -996,7 +996,7 @@ export function HeartbeatMatrixPanel({
               </span>
               <span
                 className={cn(
-                  "shrink-0 font-mono text-[11px] tabular-nums",
+                  "shrink-0 font-mono text-[0.75rem] tabular-nums",
                   dbHealthy ? "text-muted-foreground" : "text-danger",
                 )}
               >
@@ -1044,7 +1044,7 @@ export const GroupTable = memo(function GroupTable({
 							aria-pressed={layoutMode === "cards"}
 							onClick={() => setLayoutMode("cards")}
 							className={cn(
-								"inline-flex h-6 items-center gap-1 rounded px-2 text-[11px] font-medium transition-colors",
+								"inline-flex h-6 items-center gap-1 rounded px-2 text-[0.75rem] font-medium transition-colors",
 								layoutMode === "cards"
 									? "bg-background text-foreground shadow-xs"
 									: "text-muted-foreground hover:text-foreground",
@@ -1058,7 +1058,7 @@ export const GroupTable = memo(function GroupTable({
 							aria-pressed={layoutMode === "table"}
 							onClick={() => setLayoutMode("table")}
 							className={cn(
-								"inline-flex h-6 items-center gap-1 rounded px-2 text-[11px] font-medium transition-colors",
+								"inline-flex h-6 items-center gap-1 rounded px-2 text-[0.75rem] font-medium transition-colors",
 								layoutMode === "table"
 									? "bg-background text-foreground shadow-xs"
 									: "text-muted-foreground hover:text-foreground",
@@ -1112,7 +1112,7 @@ export const GroupTable = memo(function GroupTable({
 															{g.group_name}
 														</span>
 													</div>
-													<p className="mt-0.5 truncate pl-3 text-[11px] text-muted-foreground">
+													<p className="mt-0.5 truncate pl-3 text-[0.75rem] text-muted-foreground">
 														{g.platform || "未标注平台"}
 													</p>
 												</div>
@@ -1122,7 +1122,7 @@ export const GroupTable = memo(function GroupTable({
 													</span>
 													<span
 														className={cn(
-															"text-[11px] font-medium",
+															"text-[0.75rem] font-medium",
 															noSample ? "text-muted-foreground" : hasErr ? "text-danger" : "text-success",
 														)}
 													>
@@ -1131,21 +1131,21 @@ export const GroupTable = memo(function GroupTable({
 												</div>
 											</div>
 
-											<div className="grid grid-cols-4 gap-1 rounded-md bg-muted/35 px-2 py-1 font-mono text-[11px] tabular-nums">
+											<div className="grid grid-cols-4 gap-1 rounded-md bg-muted/35 px-2 py-1 font-mono text-[0.75rem] tabular-nums">
 												<div className="min-w-0">
-													<p className="text-[9px] text-muted-foreground">TTFT</p>
+													<p className="text-[0.6875rem] text-muted-foreground">TTFT</p>
 													<p className="truncate font-semibold text-foreground">{ms(g.ttft_p50_ms)}</p>
 												</div>
 												<div className="min-w-0">
-													<p className="text-[9px] text-muted-foreground">缓存读</p>
+													<p className="text-[0.6875rem] text-muted-foreground">缓存读</p>
 													<p className="truncate font-semibold text-foreground">{compactShort(g.cache_read_tokens)}</p>
 												</div>
 												<div className="min-w-0">
-													<p className="text-[9px] text-muted-foreground">非流</p>
+													<p className="text-[0.6875rem] text-muted-foreground">非流</p>
 													<p className="truncate font-semibold text-foreground">{compact(g.non_stream_requests)}</p>
 												</div>
 												<div className="min-w-0">
-													<p className="text-[9px] text-muted-foreground">生图</p>
+													<p className="text-[0.6875rem] text-muted-foreground">生图</p>
 													<p className="truncate font-semibold text-foreground">{compact(g.image_requests)}</p>
 												</div>
 											</div>
@@ -1189,7 +1189,7 @@ export const GroupTable = memo(function GroupTable({
 													<div className="flex min-w-0 items-center gap-2">
 														<span className="truncate font-medium">{g.group_name}</span>
 														{g.platform ? (
-															<Badge variant="outline" className="shrink-0 px-1.5 py-0 text-[11px] font-normal text-muted-foreground">
+															<Badge variant="outline" className="shrink-0 px-1.5 py-0 text-[0.75rem] font-normal text-muted-foreground">
 																{g.platform}
 															</Badge>
 														) : null}
@@ -1429,10 +1429,10 @@ function HotAccountError({ account }: { account: OHLaoHotAccount }) {
 	const message = compactErrorMessage(account.latest_error)
 	return (
 		<div className="mt-1.5 flex min-w-0 items-center gap-2 rounded-md border border-danger/20 bg-danger/5 px-2 py-1.5">
-			<Badge variant="outline" className="shrink-0 border-danger/30 bg-background/60 px-1.5 py-0 text-[11px] text-danger">
+			<Badge variant="outline" className="shrink-0 border-danger/30 bg-background/60 px-1.5 py-0 text-[0.75rem] text-danger">
 				{code ? `HTTP ${code}` : "最近错误"}
 			</Badge>
-			<span className="shrink-0 text-[11px] text-muted-foreground">
+			<span className="shrink-0 text-[0.75rem] text-muted-foreground">
 				{relativeTime(account.latest_error_at)}
 			</span>
 			<span className="min-w-0 truncate text-xs text-foreground/90" title={account.latest_error}>
@@ -1477,7 +1477,7 @@ function ErrorDetailDialog({ error, onOpenChange }: { error: OHLaoErrorLog | nul
 function Detail({ label, value, wide, danger }: { label: string; value: string | number; wide?: boolean; danger?: boolean }) {
   return (
     <div className={cn("rounded-lg border border-border bg-background/50 px-3 py-2", wide && "col-span-2")}>
-      <p className="text-[11px] text-muted-foreground">{label}</p>
+      <p className="text-[0.75rem] text-muted-foreground">{label}</p>
       <p className={cn("mt-0.5 truncate text-sm font-medium", danger && "text-danger")} title={String(value)}>
         {value}
       </p>
@@ -1514,7 +1514,7 @@ function ResourceRingGaugeCard({
   return (
     <div className={cn("flex items-center justify-between gap-1.5 rounded-lg border border-border bg-muted/25 px-2.5 py-2", tone === "danger" ? "text-danger" : tone === "warning" ? "text-warning" : tone === "success" ? "text-success" : "text-foreground")}>
       <div className="min-w-0">
-        <p className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+        <p className="inline-flex items-center gap-1 text-[0.75rem] text-muted-foreground">
           <Icon className="size-3 shrink-0" />
           <span className="truncate">{label}</span>
         </p>
@@ -1535,7 +1535,7 @@ function ResourceRingGaugeCard({
             className={cn("transition-all", strokeClass)}
           />
         </svg>
-        <span className="absolute font-mono text-[9px] font-semibold text-foreground">{Math.round(safePct)}</span>
+        <span className="absolute font-mono text-[0.6875rem] font-semibold text-foreground">{Math.round(safePct)}</span>
       </div>
     </div>
   )
@@ -1557,12 +1557,12 @@ function MiniStat({
   const textClass = tone === "brand" ? "text-brand" : toneText(tone)
   return (
     <div className={cn("flex flex-col justify-center rounded-lg border border-border bg-muted/25 px-2.5 py-2", textClass)}>
-      <p className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+      <p className="inline-flex items-center gap-1 text-[0.75rem] text-muted-foreground">
         {Icon ? <Icon className="size-3 shrink-0" /> : null}
         <span className="truncate">{label}</span>
       </p>
       <p className="mt-1 truncate font-mono text-sm font-bold leading-tight tabular-nums">{value}</p>
-      {hint ? <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{hint}</p> : null}
+      {hint ? <p className="mt-0.5 truncate text-[0.75rem] text-muted-foreground">{hint}</p> : null}
     </div>
   )
 }
@@ -1800,7 +1800,7 @@ function NewAPIRuntimeWorkspace({ site }: { site: OwnedSite }) {
             <RefreshCw className={cn("size-3.5", isBusy && "animate-spin")} />
             {isBusy ? "刷新中" : "刷新"}
           </Button>
-          <span className="text-[11px] text-muted-foreground tabular-nums">{timeOnly(data.generated_at)}</span>
+          <span className="text-[0.75rem] text-muted-foreground tabular-nums">{timeOnly(data.generated_at)}</span>
           <SourceBadge connected={data.source?.connected} error={data.source?.error} platformLabel="NewAPI" />
         </div>
       </div>
@@ -1894,13 +1894,13 @@ function NewAPIRuntimeWorkspace({ site }: { site: OwnedSite }) {
                         <p className="truncate font-medium text-foreground">
                           {item.username || "-"} · {item.model || "-"}
                         </p>
-                        <p className="truncate text-[11px] text-muted-foreground">
+                        <p className="truncate text-[0.75rem] text-muted-foreground">
                           {item.channel_name || "-"} · {relativeTime(new Date(item.created_at * 1000).toISOString())}
                         </p>
                       </div>
                       <div className="shrink-0 text-right tabular-nums">
                         <p className="font-medium text-foreground">{money(item.amount)}</p>
-                        <p className="text-[11px] text-muted-foreground">
+                        <p className="text-[0.75rem] text-muted-foreground">
                           {item.duration_ms > 0 ? ms(item.duration_ms) : "-"} · {item.stream ? "流式" : "非流"}
                         </p>
                       </div>
@@ -1944,14 +1944,14 @@ function NewAPIRuntimeWorkspace({ site }: { site: OwnedSite }) {
                         <Badge
                           variant="outline"
                           className={cn(
-                            "shrink-0 px-1.5 py-0 text-[11px]",
+                            "shrink-0 px-1.5 py-0 text-[0.75rem]",
                             enabled ? "border-success/30 text-success" : "border-danger/30 text-danger",
                           )}
                         >
                           {enabled ? "启用" : "停用"}
                         </Badge>
                       </div>
-                      <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground tabular-nums">
+                      <div className="flex items-center justify-between gap-2 text-[0.75rem] text-muted-foreground tabular-nums">
                         <span>余额 {money(ch.balance)}</span>
                         <span>
                           {ch.response_time > 0 ? ms(ch.response_time) : "-"}

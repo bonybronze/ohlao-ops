@@ -309,7 +309,7 @@ export function MonitorHeader() {
     >
       <SidebarTrigger className="size-8 shrink-0 rounded-xl border border-border/60 bg-background/55 hover:bg-muted/70" />
       <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none sm:shrink-0">
-        <nav aria-label="当前位置" className="flex min-w-0 items-center gap-1.5 text-[13px]">
+        <nav aria-label="当前位置" className="flex min-w-0 items-center gap-1.5 text-[0.8125rem]">
           <span className="hidden shrink-0 text-muted-foreground sm:inline">{crumb.group}</span>
           <span className="hidden shrink-0 text-muted-foreground/60 sm:inline">›</span>
           {crumb.sub ? (
@@ -323,7 +323,7 @@ export function MonitorHeader() {
           )}
         </nav>
         {version ? (
-          <div className="hidden shrink-0 items-center gap-1.5 rounded-full border border-border/60 bg-background/50 px-2 py-0.5 text-[11px] leading-4 text-muted-foreground xl:flex">
+          <div className="hidden shrink-0 items-center gap-1.5 rounded-full border border-border/60 bg-background/50 px-2 py-0.5 text-[0.75rem] leading-4 text-muted-foreground xl:flex">
             <button
               type="button"
               className="font-mono underline-offset-2 hover:text-foreground hover:underline"
@@ -356,13 +356,13 @@ export function MonitorHeader() {
                 aria-label={`选择平台实例：${selectedInstance?.name ?? "读取中"}`}
               >
                 <span className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-                  <span className="hidden shrink-0 text-[11px] font-normal text-muted-foreground xl:inline">实例</span>
+                  <span className="hidden shrink-0 text-[0.75rem] font-normal text-muted-foreground xl:inline">实例</span>
                   {selectedInstance ? (
                     <>
                       <span className={cn("size-1.5 shrink-0 rounded-full", instanceDotClass(selectedInstance))} />
                       <span className="min-w-0 truncate text-xs font-medium">{selectedInstance.name}</span>
-                      <span className="hidden shrink-0 text-[11px] text-muted-foreground xl:inline">{instanceTypeLabel(selectedInstance.type)}</span>
-                      <span className="shrink-0 font-mono text-[11px] text-muted-foreground sm:hidden md:inline">{channels.data ? selectedInstance.channelCount : "—"}</span>
+                      <span className="hidden shrink-0 text-[0.75rem] text-muted-foreground xl:inline">{instanceTypeLabel(selectedInstance.type)}</span>
+                      <span className="shrink-0 font-mono text-[0.75rem] text-muted-foreground sm:hidden md:inline">{channels.data ? selectedInstance.channelCount : "—"}</span>
                     </>
                   ) : <span className="text-xs text-muted-foreground">实例</span>}
                 </span>
@@ -404,9 +404,9 @@ export function MonitorHeader() {
         >
           <Search className="size-3.5" />
           <span className="hidden lg:inline">快速跳转</span>
-          <kbd className="hidden rounded border border-border bg-muted px-1 py-0.2 font-mono text-[10px] xl:inline-block">⌘K</kbd>
+          <kbd className="hidden rounded border border-border bg-muted px-1 py-0.2 font-mono text-[0.6875rem] xl:inline-block">⌘K</kbd>
         </Button>
-        {!globalPage ? <span className="hidden shrink-0 text-[11px] text-muted-foreground 2xl:inline">
+        {!globalPage ? <span className="hidden shrink-0 text-[0.75rem] text-muted-foreground 2xl:inline">
           上次采集 <span className="ml-1 text-foreground">{relativeTime(lastCollectedAt)}</span>
         </span> : null}
         {!ledgerPage ? (
@@ -441,7 +441,7 @@ export function MonitorHeader() {
         <Tooltip delayDuration={200}>
           <TooltipTrigger asChild>
             <div
-              className="hidden h-8 items-center gap-1.5 rounded-xl border border-border/60 bg-background/55 px-2.5 text-[11px] text-muted-foreground xl:inline-flex"
+              className="hidden h-8 items-center gap-1.5 rounded-xl border border-border/60 bg-background/55 px-2.5 text-[0.75rem] text-muted-foreground xl:inline-flex"
               aria-label={desktopMode ? (sub2apiConnected ? "桌面版 · Sub2API 已连接" : "桌面版 · 本地 SQLite") : (sub2apiConnected ? "Sub2API 已连接" : "Sub2API 未连接")}
             >
               <span

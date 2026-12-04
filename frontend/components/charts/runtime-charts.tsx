@@ -112,7 +112,7 @@ export const RuntimeTrafficTrendChart = memo(function RuntimeTrafficTrendChart({
           <Activity className="size-4 text-brand" />
           近 {windowLabel} 请求、错误与首字延迟趋势
         </CardTitle>
-        <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-3 text-[0.75rem] text-muted-foreground">
           <span className="inline-flex items-center gap-1.5">
             <span className="size-2 rounded-sm bg-brand/80" />
             成功请求
@@ -272,12 +272,12 @@ export const OpsHealthDonutChart = memo(function OpsHealthDonutChart({
         </SafeChartBox>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
           <span className="font-mono text-base font-bold text-foreground tabular-nums">{centerValue}</span>
-          <span className="text-[11px] text-muted-foreground">{centerLabel}</span>
+          <span className="text-[0.75rem] text-muted-foreground">{centerLabel}</span>
         </div>
       </div>
 
       <div className="min-w-0 flex-1 space-y-2">
-        <div className="flex items-center justify-between text-[11px] font-medium text-muted-foreground">
+        <div className="flex items-center justify-between text-[0.75rem] font-medium text-muted-foreground">
           <span className="inline-flex items-center gap-1">
             <PieChartIcon className="size-3.5 text-brand" />
             调用构成分布
@@ -304,7 +304,7 @@ export const OpsHealthDonutChart = memo(function OpsHealthDonutChart({
                   ) : null}
                 </div>
                 <span className="text-right font-mono text-foreground tabular-nums">
-                  {compactCount(s.value)} <span className="text-[11px] text-muted-foreground">({pct}%)</span>
+                  {compactCount(s.value)} <span className="text-[0.75rem] text-muted-foreground">({pct}%)</span>
                 </span>
               </div>
             )
@@ -357,7 +357,7 @@ export const OpsLatencyBarChart = memo(function OpsLatencyBarChart({
           <Clock3 className="size-3.5 text-brand" />
           延迟分位对比 (P50 / P90)
         </span>
-        <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
+        <div className="flex items-center gap-3 text-[0.75rem] text-muted-foreground">
           <span className="inline-flex items-center gap-1">
             <span className="size-2 rounded-sm bg-brand" />
             P50 中位
@@ -382,15 +382,15 @@ export const OpsLatencyBarChart = memo(function OpsLatencyBarChart({
                 <div key={item.metric} className="rounded-md border border-border/65 bg-background/65 px-2.5 py-2">
                   <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="font-medium text-foreground">{item.metric}</span>
-                    <div className="flex items-center gap-2 font-mono text-[11px] text-muted-foreground tabular-nums">
+                    <div className="flex items-center gap-2 font-mono text-[0.75rem] text-muted-foreground tabular-nums">
                       <span>尾差 +{formatLatencyValue(tailDelta)}</span>
-                      <span className="rounded border border-border/70 bg-muted/40 px-1.5 py-0 text-[11px] text-foreground">
+                      <span className="rounded border border-border/70 bg-muted/40 px-1.5 py-0 text-[0.75rem] text-foreground">
                         P90/P50 {ratioText}
                       </span>
                     </div>
                   </div>
                   <div className="space-y-1.5">
-                    <div className="grid grid-cols-[2.25rem_minmax(0,1fr)_4.5rem] items-center gap-2 text-[11px]">
+                    <div className="grid grid-cols-[2.25rem_minmax(0,1fr)_4.5rem] items-center gap-2 text-[0.75rem]">
                       <span className="font-mono text-muted-foreground">P50</span>
                       <div className="h-2 w-full overflow-hidden rounded-full bg-muted/65">
                         {p50Width > 0 ? (
@@ -401,7 +401,7 @@ export const OpsLatencyBarChart = memo(function OpsLatencyBarChart({
                         {formatLatencyValue(item.p50)}
                       </span>
                     </div>
-                    <div className="grid grid-cols-[2.25rem_minmax(0,1fr)_4.5rem] items-center gap-2 text-[11px]">
+                    <div className="grid grid-cols-[2.25rem_minmax(0,1fr)_4.5rem] items-center gap-2 text-[0.75rem]">
                       <span className="font-mono text-muted-foreground">P90</span>
                       <div className="h-2 w-full overflow-hidden rounded-full bg-muted/65">
                         {p90Width > 0 ? (
@@ -417,7 +417,7 @@ export const OpsLatencyBarChart = memo(function OpsLatencyBarChart({
               )
             })}
           </div>
-          <div className="flex items-center justify-between border-t border-border/55 pt-1.5 font-mono text-[11px] text-muted-foreground tabular-nums">
+          <div className="flex items-center justify-between border-t border-border/55 pt-1.5 font-mono text-[0.75rem] text-muted-foreground tabular-nums">
             {axisTicks.map((tick, idx) => (
               <span key={idx}>{formatLatencyValue(tick)}</span>
             ))}
@@ -456,7 +456,7 @@ function CompactDonutTile({
           {title}
         </span>
         {badgeText ? (
-          <Badge variant="outline" className="border-border bg-background/70 px-1.5 py-0 font-mono text-[11px]">
+          <Badge variant="outline" className="border-border bg-background/70 px-1.5 py-0 font-mono text-[0.75rem]">
             {badgeText}
           </Badge>
         ) : null}
@@ -494,7 +494,7 @@ function CompactDonutTile({
           </SafeChartBox>
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
             <span className="font-mono text-xs font-bold text-foreground">{centerValue}</span>
-            <span className="text-[9px] text-muted-foreground">{centerLabel}</span>
+            <span className="text-[0.6875rem] text-muted-foreground">{centerLabel}</span>
           </div>
         </div>
 
@@ -504,14 +504,14 @@ function CompactDonutTile({
             const pct = rawPct.toFixed(0)
             const barWidth = s.value > 0 ? Math.max(4, Math.min(100, rawPct)) : 0
             return (
-              <div key={s.name} className="space-y-0.5 text-[11px]" title={`${s.name}: ${compactCount(s.value)} (${pct}%)`}>
+              <div key={s.name} className="space-y-0.5 text-[0.75rem]" title={`${s.name}: ${compactCount(s.value)} (${pct}%)`}>
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex min-w-0 items-center gap-1.5 text-muted-foreground">
                     <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: s.color }} />
                     <span className="truncate">{s.name}</span>
                   </span>
                   <span className="shrink-0 font-mono text-foreground tabular-nums">
-                    {compactShortCount(s.value)} <span className="text-[11px] text-muted-foreground">({pct}%)</span>
+                    {compactShortCount(s.value)} <span className="text-[0.75rem] text-muted-foreground">({pct}%)</span>
                   </span>
                 </div>
                 <div className="h-1 w-full overflow-hidden rounded-full bg-muted/65" aria-hidden="true">
@@ -605,7 +605,7 @@ export const ErrorFingerprintCard = memo(function ErrorFingerprintCard({
           <AlertTriangle className="size-4 text-warning" />
           近 {windowLabel} Top 错误指纹聚类
         </CardTitle>
-        <span className="text-[11px] text-muted-foreground">按归属 / 类型 / 状态码聚合 · 区分真实上游与已忽略噪声</span>
+        <span className="text-[0.75rem] text-muted-foreground">按归属 / 类型 / 状态码聚合 · 区分真实上游与已忽略噪声</span>
       </CardHeader>
       <CardContent className="pt-0">
         {items.length === 0 ? (
@@ -635,21 +635,21 @@ export const ErrorFingerprintCard = memo(function ErrorFingerprintCard({
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <Badge variant="outline" className={cn("px-1.5 py-0 text-[11px]", meta.cls)}>
+                      <Badge variant="outline" className={cn("px-1.5 py-0 text-[0.75rem]", meta.cls)}>
                         {meta.label}
                       </Badge>
                       <span className="font-mono text-xs font-semibold text-foreground">{codeText}</span>
                       {fp.error_type ? (
-                        <span className="text-[11px] text-muted-foreground">{fp.error_type}</span>
+                        <span className="text-[0.75rem] text-muted-foreground">{fp.error_type}</span>
                       ) : null}
                       {fp.ignored ? (
-                        <Badge variant="outline" className="border-dashed px-1.5 py-0 text-[11px] text-muted-foreground">
+                        <Badge variant="outline" className="border-dashed px-1.5 py-0 text-[0.75rem] text-muted-foreground">
                           已忽略
                         </Badge>
                       ) : null}
                     </div>
                     <div className="flex items-center gap-2 text-xs">
-                      <span className="text-[11px] text-muted-foreground">
+                      <span className="text-[0.75rem] text-muted-foreground">
                         {fp.affected_accounts > 0 ? `${fp.affected_accounts} 号` : "网关"} · {relativeTime(fp.latest_at)}
                       </span>
                       <span className="font-mono font-bold text-foreground">{compactCount(fp.count)}</span>
@@ -665,7 +665,7 @@ export const ErrorFingerprintCard = memo(function ErrorFingerprintCard({
                     />
                   </div>
                   {fp.sample_message ? (
-                    <p className="truncate text-[11px] text-muted-foreground" title={fp.sample_message}>
+                    <p className="truncate text-[0.75rem] text-muted-foreground" title={fp.sample_message}>
                       {fp.sample_message}
                     </p>
                   ) : null}

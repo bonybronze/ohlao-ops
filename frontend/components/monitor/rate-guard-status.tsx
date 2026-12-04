@@ -191,7 +191,7 @@ export function RateGuardStatus({ channels, onEditChannel, onManageKeys, onShowR
               {breakdownItems.length > 0 ? (
                 <div className="flex flex-wrap gap-1.5">
                   {breakdownItems.map((item) => (
-                    <span key={item.key} className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/40 px-2 py-0.5 text-[11px] text-foreground">
+                    <span key={item.key} className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/40 px-2 py-0.5 text-[0.75rem] text-foreground">
                       <span className="text-muted-foreground">{item.label}</span>
                       <span className="font-mono tabular-nums font-medium">{item.count}</span>
                     </span>
@@ -203,13 +203,13 @@ export function RateGuardStatus({ channels, onEditChannel, onManageKeys, onShowR
                   {unknownSamples.map((sample) => {
                     const editable = sample.channel_id ? channels.find((item) => item.id === sample.channel_id) : undefined
                     return (
-                      <li key={`${sample.account_id}-${sample.group_id}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-[11px]">
+                      <li key={`${sample.account_id}-${sample.group_id}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-[0.75rem]">
                         <div className="min-w-0 flex-1 space-y-0.5">
                           <div className="flex flex-wrap items-center gap-1.5 font-medium">
                             <span className="break-all">{sample.account_name || `#${sample.account_id}`}</span>
                             <span className="text-muted-foreground">/</span>
                             <span className="break-all">{sample.group_name || `#${sample.group_id}`}</span>
-                            <span className="rounded border border-border px-1.5 py-0 text-[11px] text-warning">
+                            <span className="rounded border border-border px-1.5 py-0 text-[0.75rem] text-warning">
                               {unknownReasonLabels[sample.reason] ?? sample.reason}
                             </span>
                           </div>
@@ -220,12 +220,12 @@ export function RateGuardStatus({ channels, onEditChannel, onManageKeys, onShowR
                         </div>
                         <div className="flex shrink-0 items-center gap-1.5">
                           {sample.reason === "unmapped_key" && editable && onManageKeys ? (
-                            <Button type="button" variant="outline" size="sm" className="h-6 shrink-0 gap-1 px-2 text-[11px]" onClick={() => onManageKeys(editable)}>
+                            <Button type="button" variant="outline" size="sm" className="h-6 shrink-0 gap-1 px-2 text-[0.75rem]" onClick={() => onManageKeys(editable)}>
                               <KeyRound className="size-2.5" />管理渠道 Key
                             </Button>
                           ) : null}
                           {editable ? (
-                            <Button type="button" variant="outline" size="sm" className="h-6 shrink-0 gap-1 px-2 text-[11px]" onClick={() => onEditChannel(editable)}>
+                            <Button type="button" variant="outline" size="sm" className="h-6 shrink-0 gap-1 px-2 text-[0.75rem]" onClick={() => onEditChannel(editable)}>
                               <Pencil className="size-2.5" />检查渠道
                             </Button>
                           ) : null}
@@ -240,12 +240,12 @@ export function RateGuardStatus({ channels, onEditChannel, onManageKeys, onShowR
           <div className={cn("flex flex-wrap items-center justify-between gap-3 rounded-[var(--ui-radius)] border px-3 py-2", emergencyManual ? "border-danger/40 bg-danger/5" : "border-border/70 bg-background/60")}>
             <div className="min-w-0">
               <p className="font-medium text-foreground">应急放行倒挂来源</p>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">
+              <p className="mt-0.5 text-[0.75rem] text-muted-foreground">
                 {emergencyManual ? "已手动放行倒挂关系以优先保供；建议问题恢复后及时关闭。" : emergencyAuto ? "分组无可用正常来源时自动临时兜底放行。" : "默认拦截倒挂来源，可按需开启应急兜底。"}
               </p>
             </div>
             <div className="flex shrink-0 flex-wrap items-center gap-4">
-              <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+              <label className="flex items-center gap-1.5 text-[0.75rem] text-muted-foreground">
                 <span>自动兜底</span>
                 <Switch
                   checked={emergencyAuto}
@@ -254,7 +254,7 @@ export function RateGuardStatus({ channels, onEditChannel, onManageKeys, onShowR
                   aria-label="自动应急放行"
                 />
               </label>
-              <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+              <label className="flex items-center gap-1.5 text-[0.75rem] text-muted-foreground">
                 <span>手动放行</span>
                 <Switch
                   checked={emergencyManual}

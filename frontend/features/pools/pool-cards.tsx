@@ -103,7 +103,7 @@ export function GroupedStatusTable({
 
       <div className="overflow-x-auto">
         <div className="min-w-[980px]">
-          <div className="grid grid-cols-[minmax(250px,2fr)_90px_105px_90px_100px_minmax(170px,1.3fr)_28px] items-center gap-3 border-b border-border bg-muted/20 px-3 py-2 text-[11px] font-medium text-muted-foreground">
+          <div className="grid grid-cols-[minmax(250px,2fr)_90px_105px_90px_100px_minmax(170px,1.3fr)_28px] items-center gap-3 border-b border-border bg-muted/20 px-3 py-2 text-[0.75rem] font-medium text-muted-foreground">
             <span>分组</span>
             <span>可用账号</span>
             <span>近 1 小时请求</span>
@@ -137,7 +137,7 @@ export function StatusOverviewMetric({
 }) {
   return (
     <div className="min-w-0 rounded-md border border-border bg-muted/10 px-3 py-2">
-      <p className="truncate text-[11px] text-muted-foreground">{label}</p>
+      <p className="truncate text-[0.75rem] text-muted-foreground">{label}</p>
       <p className={cn("mt-1 truncate text-lg font-bold tabular-nums", ledgerToneClass(tone))}>{value}</p>
     </div>
   )
@@ -163,11 +163,11 @@ export function UnifiedGroupStatusRow({ group }: { group: AccountGroupStatus }) 
           <div className="flex min-w-0 items-center gap-2">
             <span className={cn("size-2 shrink-0 rounded-full", toneDotClass(group.tone))} />
             <span className="truncate text-sm font-semibold text-foreground">{group.name}</span>
-            <Badge variant="outline" className={cn("shrink-0 px-1.5 py-0 text-[11px]", toneBadgeClass(group.tone))}>
+            <Badge variant="outline" className={cn("shrink-0 px-1.5 py-0 text-[0.75rem]", toneBadgeClass(group.tone))}>
               {group.rows.length === 0 ? "无账号" : group.statusLabel}
             </Badge>
           </div>
-          <div className="mt-0.5 flex items-center gap-2 pl-4 text-[11px] text-muted-foreground">
+          <div className="mt-0.5 flex items-center gap-2 pl-4 text-[0.75rem] text-muted-foreground">
             {group.rateMultiplier != null ? <span>倍率 x{formatRateMultiplier(group.rateMultiplier)}</span> : null}
             <span>{relativeTime(group.refreshedAt)} 刷新</span>
           </div>
@@ -188,23 +188,23 @@ export function UnifiedGroupStatusRow({ group }: { group: AccountGroupStatus }) 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="text-xs font-semibold text-foreground">账号明细</p>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">异常账号排在前面；无调用和暂停账号仍保留展示。</p>
+            <p className="mt-0.5 text-[0.75rem] text-muted-foreground">异常账号排在前面；无调用和暂停账号仍保留展示。</p>
           </div>
           <div className="flex flex-wrap gap-1">
             {group.channelGroups.slice(0, 4).map((channel) => (
-              <Badge key={`${group.id}:${channel.name}:detail`} variant="outline" className={cn("px-1.5 py-0 text-[11px]", toneBadgeClass(channel.tone))}>
+              <Badge key={`${group.id}:${channel.name}:detail`} variant="outline" className={cn("px-1.5 py-0 text-[0.75rem]", toneBadgeClass(channel.tone))}>
                 {channel.name} · {channel.rows.length}
               </Badge>
             ))}
             {group.channelGroups.length > 4 ? (
-              <Badge variant="outline" className="px-1.5 py-0 text-[11px] text-muted-foreground">+{group.channelGroups.length - 4}</Badge>
+              <Badge variant="outline" className="px-1.5 py-0 text-[0.75rem] text-muted-foreground">+{group.channelGroups.length - 4}</Badge>
             ) : null}
           </div>
         </div>
 
         {group.rows.length > 0 ? (
           <div className="mt-2 overflow-hidden rounded-md border border-border bg-background">
-            <div className="grid grid-cols-[minmax(220px,2fr)_82px_minmax(150px,1.3fr)_88px_70px_80px_90px] items-center gap-3 border-b border-border bg-muted/20 px-3 py-1.5 text-[11px] font-medium text-muted-foreground">
+            <div className="grid grid-cols-[minmax(220px,2fr)_82px_minmax(150px,1.3fr)_88px_70px_80px_90px] items-center gap-3 border-b border-border bg-muted/20 px-3 py-1.5 text-[0.75rem] font-medium text-muted-foreground">
               <span>账号 / Key</span>
               <span>状态</span>
               <span>渠道</span>
@@ -217,11 +217,11 @@ export function UnifiedGroupStatusRow({ group }: { group: AccountGroupStatus }) 
               <div key={`${group.id}:${row.id}:unified`} className="grid grid-cols-[minmax(220px,2fr)_82px_minmax(150px,1.3fr)_88px_70px_80px_90px] items-center gap-3 border-b border-border px-3 py-2 text-xs last:border-b-0">
                 <div className="min-w-0">
                   <p className="truncate font-medium text-foreground">{row.name}</p>
-                  <p className={cn("mt-0.5 truncate text-[11px]", row.errorText ? toneTextClass(row.tone) : "text-muted-foreground")} title={row.errorText || row.subline}>
+                  <p className={cn("mt-0.5 truncate text-[0.75rem]", row.errorText ? toneTextClass(row.tone) : "text-muted-foreground")} title={row.errorText || row.subline}>
                     {row.errorText || row.subline}
                   </p>
                 </div>
-                <Badge variant="outline" className={cn("w-fit px-1.5 py-0 text-[11px]", toneBadgeClass(hasMonitorStatusSample(row) ? row.tone : "idle"))}>
+                <Badge variant="outline" className={cn("w-fit px-1.5 py-0 text-[0.75rem]", toneBadgeClass(hasMonitorStatusSample(row) ? row.tone : "idle"))}>
                   {hasMonitorStatusSample(row) ? row.statusLabel : isMonitorStatusRowEnabled(row) ? "无调用" : "已暂停"}
                 </Badge>
                 <span className="truncate text-muted-foreground" title={row.account ? accountChannelLabel(row.account) : row.sourceLabel}>
@@ -280,7 +280,7 @@ export function OwnedMonitorManageRow({
             {site.url}
           </a>
         </div>
-        <Badge variant="outline" className="shrink-0 border-border bg-muted/30 text-[11px] text-muted-foreground">
+        <Badge variant="outline" className="shrink-0 border-border bg-muted/30 text-[0.75rem] text-muted-foreground">
           {accountPoolTypeLabel(site)}
         </Badge>
       </div>
@@ -355,7 +355,7 @@ export function PoolMetric({
   }[tone]
   return (
     <div className="rounded-md bg-background px-3 py-2">
-      <p className="text-[11px] text-muted-foreground">{label}</p>
+      <p className="text-[0.75rem] text-muted-foreground">{label}</p>
       <p className={cn("mt-1 text-lg font-bold tracking-tight", toneClass)}>{value}</p>
     </div>
   )

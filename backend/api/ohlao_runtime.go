@@ -1044,7 +1044,8 @@ func loadOHLaoTraffic(ctx context.Context, db *sql.DB, window ohlaoRuntimeWindow
 			percentile_disc(0.5) within group (order by first_token_ms) filter (where created_at >= $1::timestamptz and created_at < $2::timestamptz and first_token_ms is not null) as p50_ttft,
 			percentile_disc(0.9) within group (order by first_token_ms) filter (where created_at >= $1::timestamptz and created_at < $2::timestamptz and first_token_ms is not null) as p90_ttft
 		from usage_logs
-		where created_at >= least($1::timestamptz, now() - interval '1 hour')
+		where (created_at >= $1::timestamptz and created_at < $2::timestamptz)
+		   or created_at > now() - interval '1 hour'
 	`, window.Start, window.End)
 	if err := usageRow.Scan(
 		&out.Requests,
@@ -1074,7 +1075,8 @@ func loadOHLaoTraffic(ctx context.Context, db *sql.DB, window ohlaoRuntimeWindow
 			count(*) filter (where created_at > now() - interval '5 minutes' and (%s)) as errors_5m,
 			count(*) filter (where created_at > now() - interval '1 hour' and (%s)) as errors_1h
 		from ops_error_logs
-		where created_at >= least($1::timestamptz, now() - interval '1 hour')
+		where (created_at >= $1::timestamptz and created_at < $2::timestamptz)
+		   or created_at > now() - interval '1 hour'
 	`, effectiveWhere, effectiveWhere, effectiveWhere)
 	if err := db.QueryRowContext(ctx, errQuery, window.Start, window.End).Scan(
 		&out.Errors,

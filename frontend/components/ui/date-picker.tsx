@@ -192,7 +192,7 @@ export function MonthPickerPopover({
             type="button"
             variant="ghost"
             size="sm"
-            className="h-7 flex-1 rounded-lg text-[11px]"
+            className="h-7 flex-1 rounded-lg text-[0.75rem]"
             disabled={Boolean(maxMonth && lastMonth > maxMonth)}
             onClick={() => {
               onChange(lastMonth)
@@ -205,7 +205,7 @@ export function MonthPickerPopover({
             type="button"
             variant="ghost"
             size="sm"
-            className="h-7 flex-1 rounded-lg text-[11px]"
+            className="h-7 flex-1 rounded-lg text-[0.75rem]"
             disabled={Boolean(maxMonth && thisMonth > maxMonth)}
             onClick={() => {
               onChange(thisMonth)
@@ -332,7 +332,7 @@ export function DateRangePickerPopover({
           <span className="text-muted-foreground">~</span>
           <span className="font-mono tabular-nums">{end}</span>
           {totalDays > 0 ? (
-            <Badge variant="outline" className="ml-0.5 h-5 rounded-md border-border/70 bg-muted/50 px-1.5 font-mono text-[11px] font-normal text-muted-foreground">
+            <Badge variant="outline" className="ml-0.5 h-5 rounded-md border-border/70 bg-muted/50 px-1.5 font-mono text-[0.75rem] font-normal text-muted-foreground">
               {totalDays}天
             </Badge>
           ) : null}
@@ -353,7 +353,7 @@ export function DateRangePickerPopover({
                     setOpen(false)
                   }}
                   className={cn(
-                    "rounded-lg border px-2 py-1 text-[11px] font-medium transition-colors",
+                    "rounded-lg border px-2 py-1 text-[0.75rem] font-medium transition-colors",
                     matched
                       ? "border-brand/40 bg-brand text-brand-foreground"
                       : "border-border/70 bg-background/60 text-muted-foreground hover:bg-muted/70 hover:text-foreground",
@@ -392,7 +392,7 @@ export function DateRangePickerPopover({
           </Button>
         </div>
 
-        <div className="mb-1 grid grid-cols-7 text-center text-[11px] font-medium text-muted-foreground">
+        <div className="mb-1 grid grid-cols-7 text-center text-[0.75rem] font-medium text-muted-foreground">
           {WEEKDAYS_CN.map((w) => (
             <span key={w} className="py-1">{w}</span>
           ))}
@@ -433,7 +433,7 @@ export function DateRangePickerPopover({
           })}
         </div>
 
-        <div className="mt-2.5 flex items-center justify-between border-t border-border/60 pt-2 text-[11px] text-muted-foreground">
+        <div className="mt-2.5 flex items-center justify-between border-t border-border/60 pt-2 text-[0.75rem] text-muted-foreground">
           <span>
             {pickingStart
               ? `已选起点 ${pickingStart}，请点击结束日期`
@@ -537,7 +537,7 @@ export function SingleDatePickerPopover({
           </Button>
         </div>
 
-        <div className="mb-1 grid grid-cols-7 text-center text-[11px] font-medium text-muted-foreground">
+        <div className="mb-1 grid grid-cols-7 text-center text-[0.75rem] font-medium text-muted-foreground">
           {WEEKDAYS_CN.map((w) => (
             <span key={w} className="py-1">{w}</span>
           ))}

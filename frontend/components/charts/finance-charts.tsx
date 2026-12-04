@@ -118,7 +118,7 @@ function DailyTrendTooltip({
       <div className="mb-1.5 flex items-center justify-between gap-2 border-b border-border/60 pb-1">
         <span className="font-medium text-foreground">{label}</span>
         {pt.mismatch ? (
-          <span className="rounded bg-danger/15 px-1.5 py-0.5 text-[11px] font-medium text-danger">两账有差</span>
+          <span className="rounded bg-danger/15 px-1.5 py-0.5 text-[0.75rem] font-medium text-danger">两账有差</span>
         ) : null}
       </div>
       <div className="space-y-1 font-mono tabular-nums">
@@ -135,7 +135,7 @@ function DailyTrendTooltip({
           <span className="font-semibold text-warning">{money(pt.cost, { precise: true })}</span>
         </div>
         {pt.channelCost != null || pt.externalCost != null ? (
-          <p className="pl-3 text-[11px] text-muted-foreground">
+          <p className="pl-3 text-[0.75rem] text-muted-foreground">
             渠道 {money(pt.channelCost ?? 0)} · 外购 {money(pt.externalCost ?? 0)}
           </p>
         ) : null}
@@ -205,7 +205,7 @@ export const FinanceDailyTrendChart = memo(function FinanceDailyTrendChart({
         ) : null}
       </CardHeader>
       <CardContent className="flex flex-1 flex-col justify-between px-4 py-3.5">
-        <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+        <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.75rem] text-muted-foreground">
           <span className="inline-flex items-center gap-1.5">
             <span className="size-2 rounded-sm bg-brand/85" />收入
           </span>
@@ -413,7 +413,7 @@ export const FinanceBreakdownDonutCard = memo(function FinanceBreakdownDonutCard
             </div>
           )}
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-            <span className="text-[11px] text-muted-foreground">{centerLabel}</span>
+            <span className="text-[0.75rem] text-muted-foreground">{centerLabel}</span>
             <span className={cn("font-mono text-base font-bold tabular-nums", toneClass)}>{centerValue}</span>
           </div>
         </div>
@@ -429,7 +429,7 @@ export const FinanceBreakdownDonutCard = memo(function FinanceBreakdownDonutCard
                 </span>
                 <span className="shrink-0 font-mono font-medium text-foreground tabular-nums">
                   {money(slice.value, { precise: true })}
-                  {total > 0 ? <span className="ml-1 text-[11px] text-muted-foreground">({pct.toFixed(0)}%)</span> : null}
+                  {total > 0 ? <span className="ml-1 text-[0.75rem] text-muted-foreground">({pct.toFixed(0)}%)</span> : null}
                 </span>
               </div>
             )
@@ -438,7 +438,7 @@ export const FinanceBreakdownDonutCard = memo(function FinanceBreakdownDonutCard
 
         {dotMatrix && dotMatrix.length > 0 ? (
           <div className="space-y-1 border-t border-border/60 pt-2">
-            {dotMatrixLabel ? <p className="text-[11px] text-muted-foreground">{dotMatrixLabel}</p> : null}
+            {dotMatrixLabel ? <p className="text-[0.75rem] text-muted-foreground">{dotMatrixLabel}</p> : null}
             <div className="flex items-center gap-1" aria-hidden="true">
               {dotMatrix.map((tone, idx) => (
                 <span
@@ -557,7 +557,7 @@ export const ChannelCompareBarChart = memo(function ChannelCompareBarChart({
         </div>
       </CardHeader>
       <CardContent className="flex flex-1 flex-col justify-between px-4 py-3.5">
-        <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+        <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.75rem] text-muted-foreground">
           {mode === "income_vs_cost" ? (
             <>
               <span className="inline-flex items-center gap-1.5">
@@ -732,7 +732,7 @@ export const ChannelBalanceBarChart = memo(function ChannelBalanceBarChart({
         ) : null}
       </CardHeader>
       <CardContent className="flex flex-1 flex-col justify-between px-4 py-3.5">
-        <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+        <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.75rem] text-muted-foreground">
           <span className="inline-flex items-center gap-1.5">
             <span className="size-2 rounded-sm bg-success/85" />结余为正
           </span>
@@ -839,7 +839,7 @@ export const SubscriptionDailyChart = memo(function SubscriptionDailyChart({
         ) : null}
       </CardHeader>
       <CardContent className="px-4 py-3.5">
-        <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+        <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.75rem] text-muted-foreground">
           <span className="inline-flex items-center gap-1.5">
             <span className="size-2 rounded-sm bg-brand/85" />在线付款收入
           </span>

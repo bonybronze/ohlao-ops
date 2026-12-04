@@ -174,37 +174,72 @@ func buildVersionResponse(ctx context.Context, d *Deps, force bool) versionRespo
 	baseClient := githubReleaseClient
 	versionCacheMu.Unlock()
 
-	client := versionCheckClient(proxyCfg, baseClient, force)
-	latest, releaseURL, err := fetchLatestGitHubRelease(ctx, client, latestReleaseURL, repoURL)
-	if err != nil && client != baseClient {
-		// A stale or unavailable egress proxy must not make GitHub update checks
-		// look broken when the OPS host can reach GitHub directly.
-		latest, releaseURL, err = fetchLatestGitHubRelease(ctx, baseClient, latestReleaseURL, repoURL)
+	runFetch := func(runCtx context.Context) {
+		var (
+			latest     string
+			releaseURL string
+			err        error
+		)
+		defer func() {
+			if r := recover(); r != nil {
+				err = fmt.Errorf("version check panic: %v", r)
+			}
+			fl.latest = latest
+			fl.releaseURL = releaseURL
+			fl.err = err
+
+			versionCacheMu.Lock()
+			if !force && versionFlights[cacheKey] == fl {
+				delete(versionFlights, cacheKey)
+			}
+			if err != nil {
+				if !errors.Is(err, context.Canceled) {
+					versionCache[cacheKey] = versionCacheEntry{errMsg: err.Error(), cachedAt: time.Now()}
+				}
+			} else {
+				versionCache[cacheKey] = versionCacheEntry{latest: latest, releaseURL: releaseURL, cachedAt: time.Now()}
+			}
+			versionCacheMu.Unlock()
+			close(fl.done)
+		}()
+
+		client, ephemeral := versionCheckClient(proxyCfg, baseClient, force)
+		if ephemeral && client != nil {
+			if tr, ok := client.Transport.(*http.Transport); ok {
+				defer tr.CloseIdleConnections()
+			}
+		}
+		latest, releaseURL, err = fetchLatestGitHubRelease(runCtx, client, latestReleaseURL, repoURL)
+		if err != nil && client != baseClient {
+			// A stale or unavailable egress proxy must not make GitHub update checks
+			// look broken when the OPS host can reach GitHub directly.
+			latest, releaseURL, err = fetchLatestGitHubRelease(runCtx, baseClient, latestReleaseURL, repoURL)
+		}
 	}
 
-	fl.latest = latest
-	fl.releaseURL = releaseURL
-	fl.err = err
-
-	versionCacheMu.Lock()
-	if !force && versionFlights[cacheKey] == fl {
-		delete(versionFlights, cacheKey)
-	}
-	if err != nil {
-		versionCache[cacheKey] = versionCacheEntry{errMsg: err.Error(), cachedAt: time.Now()}
+	if !force {
+		go func() {
+			flightCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+			defer cancel()
+			runFetch(flightCtx)
+		}()
+		select {
+		case <-fl.done:
+		case <-ctx.Done():
+			resp.UpdateError = ctx.Err().Error()
+			return resp
+		}
 	} else {
-		versionCache[cacheKey] = versionCacheEntry{latest: latest, releaseURL: releaseURL, cachedAt: time.Now()}
+		runFetch(ctx)
 	}
-	versionCacheMu.Unlock()
-	close(fl.done)
 
-	if err != nil {
-		resp.UpdateError = err.Error()
+	if fl.err != nil {
+		resp.UpdateError = fl.err.Error()
 		return resp
 	}
-	resp.LatestVersion = latest
-	resp.ReleaseURL = releaseURL
-	resp.UpdateAvailable = isVersionNewer(latest, global.VERSION)
+	resp.LatestVersion = fl.latest
+	resp.ReleaseURL = fl.releaseURL
+	resp.UpdateAvailable = isVersionNewer(fl.latest, global.VERSION)
 	return resp
 }
 
@@ -220,26 +255,26 @@ func versionSource(app config.AppConfig) (string, string) {
 	return repoURL, latestReleaseURL
 }
 
-func versionCheckClient(proxyCfg config.ProxyConfig, baseClient *http.Client, force bool) *http.Client {
+func versionCheckClient(proxyCfg config.ProxyConfig, baseClient *http.Client, force bool) (*http.Client, bool) {
 	if baseClient == nil {
 		baseClient = githubReleaseClient
 	}
 	if !proxyCfg.VersionCheckEnabled && !force {
-		return baseClient
+		return baseClient, false
 	}
 	proxyURL, err := proxyCfg.ActiveURL()
 	if err != nil || proxyURL == "" {
-		return baseClient
+		return baseClient, false
 	}
 	u, err := url.Parse(proxyURL)
 	if err != nil {
-		return baseClient
+		return baseClient, false
 	}
 	normalizedProxy := u.String()
 	proxyVersionClientMu.Lock()
 	defer proxyVersionClientMu.Unlock()
 	if client, ok := proxyVersionClients[normalizedProxy]; ok {
-		return client
+		return client, false
 	}
 	transport := getSharedOutboundTransport().Clone()
 	transport.Proxy = http.ProxyURL(u)
@@ -253,8 +288,9 @@ func versionCheckClient(proxyCfg config.ProxyConfig, baseClient *http.Client, fo
 	}
 	if len(proxyVersionClients) < 8 {
 		proxyVersionClients[normalizedProxy] = client
+		return client, false
 	}
-	return client
+	return client, true
 }
 
 func fetchLatestGitHubRelease(ctx context.Context, client *http.Client, latestReleaseURL, repoURL string) (string, string, error) {

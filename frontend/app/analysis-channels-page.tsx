@@ -216,9 +216,9 @@ export default function AnalysisChannelsPage() {
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
         <Card className="rounded-[var(--ui-panel-radius)] border-border/70 py-0 shadow-none">
           <CardContent className="space-y-1 px-3 py-2.5">
-            <p className="text-[11px] text-muted-foreground">统计渠道</p>
+            <p className="text-[0.75rem] text-muted-foreground">统计渠道</p>
             <p className="font-mono text-lg font-bold leading-tight tabular-nums">{filteredRows.length} 个</p>
-            <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+            <div className="flex items-center justify-between gap-2 text-[0.75rem] text-muted-foreground">
               <span className="truncate">总 {allRows.length} 个 · 活跃 {activeCount} 个</span>
               {allRows.length > 0 ? (
                 <span className="h-1 w-14 shrink-0 overflow-hidden rounded-full bg-muted/60" aria-hidden="true">
@@ -233,16 +233,16 @@ export default function AnalysisChannelsPage() {
         </Card>
         <Card className="rounded-[var(--ui-panel-radius)] border-border/70 py-0 shadow-none">
           <CardContent className="space-y-1 px-3 py-2.5">
-            <p className="text-[11px] text-muted-foreground">合计客户收入</p>
+            <p className="text-[0.75rem] text-muted-foreground">合计客户收入</p>
             <p className="font-mono text-lg font-bold leading-tight text-brand tabular-nums">{money(totalRevenue, { precise: true })}</p>
-            <p className="text-[11px] text-muted-foreground">当前筛选合计</p>
+            <p className="text-[0.75rem] text-muted-foreground">当前筛选合计</p>
           </CardContent>
         </Card>
         <Card className="rounded-[var(--ui-panel-radius)] border-border/70 py-0 shadow-none">
           <CardContent className="space-y-1 px-3 py-2.5">
-            <p className="text-[11px] text-muted-foreground">合计渠道成本</p>
+            <p className="text-[0.75rem] text-muted-foreground">合计渠道成本</p>
             <p className="font-mono text-lg font-bold leading-tight text-warning tabular-nums">{money(totalCost, { precise: true })}</p>
-            <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+            <div className="flex items-center justify-between gap-2 text-[0.75rem] text-muted-foreground">
               <span>日结确认上游扣款</span>
               {totalRevenue > 0 ? (
                 <span className="h-1 w-14 shrink-0 overflow-hidden rounded-full bg-muted/60" aria-hidden="true">
@@ -257,11 +257,11 @@ export default function AnalysisChannelsPage() {
         </Card>
         <Card className="rounded-[var(--ui-panel-radius)] border-border/70 py-0 shadow-none">
           <CardContent className="space-y-1 px-3 py-2.5">
-            <p className="text-[11px] text-muted-foreground">合计渠道毛利</p>
+            <p className="text-[0.75rem] text-muted-foreground">合计渠道毛利</p>
             <p className={cn("font-mono text-lg font-bold leading-tight tabular-nums", totalMargin < 0 ? "text-danger" : "text-success")}>
               {money(totalMargin, { precise: true })}
             </p>
-            <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+            <div className="flex items-center justify-between gap-2 text-[0.75rem] text-muted-foreground">
               <span>综合毛利率 {percentText(totalRevenue > 0 ? totalMargin / totalRevenue : null)}</span>
               {totalRevenue > 0 ? (
                 <span className="h-1 w-14 shrink-0 overflow-hidden rounded-full bg-muted/60" aria-hidden="true">
@@ -339,7 +339,7 @@ export default function AnalysisChannelsPage() {
                     </TableCell>
                     <TableCell>
                       <p className="font-medium">{ch.channel_name}</p>
-                      {ch.channel_type ? <p className="text-[11px] text-muted-foreground">{channelTypeLabel(ch.channel_type as ChannelType)}</p> : null}
+                      {ch.channel_type ? <p className="text-[0.75rem] text-muted-foreground">{channelTypeLabel(ch.channel_type as ChannelType)}</p> : null}
                     </TableCell>
                     <TableCell className="text-right font-mono text-xs tabular-nums">{ch.days} 天</TableCell>
                     <TableCell className="text-right font-mono text-xs tabular-nums">{ch.requests.toLocaleString()}</TableCell>
@@ -372,7 +372,7 @@ export default function AnalysisChannelsPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 px-4 py-2.5 text-xs text-muted-foreground">
             <span>共 {filteredRows.length} 个渠道 · 第 {currentPage} / {totalPages} 页</span>
             <div className="flex items-center gap-2">
-              <Badge variant="outline" className="text-[11px] font-normal">每页</Badge>
+              <Badge variant="outline" className="text-[0.75rem] font-normal">每页</Badge>
               <Select value={String(pageSize)} onValueChange={(v) => setPageSize(Number(v))}>
                 <SelectTrigger size="sm" className="h-7 w-16 bg-background text-xs"><SelectValue /></SelectTrigger>
                 <SelectContent align="end">

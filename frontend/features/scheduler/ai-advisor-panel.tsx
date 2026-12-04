@@ -228,14 +228,14 @@ export function AIAdvisorPanel({
           <section className={cn("flex min-h-16 items-center justify-between gap-4 rounded-[var(--ui-radius)] border px-3 py-2.5", draft.enabled ? "border-primary/30 bg-primary/5" : "border-border/60")}>
             <div className="min-w-0">
               <p className="text-sm font-medium text-foreground">启用 AI 诊断建议</p>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">按需诊断并逐条确认执行</p>
+              <p className="mt-0.5 text-[0.75rem] text-muted-foreground">按需诊断并逐条确认执行</p>
             </div>
             <Switch checked={draft.enabled} disabled={busy} onCheckedChange={(enabled) => updateDraft({ enabled })} aria-label="启用 AI 增强" />
           </section>
           <section className={cn("flex min-h-16 items-center justify-between gap-4 rounded-[var(--ui-radius)] border px-3 py-2.5", draft.auto_schedule ? "border-warning/40 bg-warning/5" : "border-border/60")}>
             <div className="min-w-0">
               <p className="text-sm font-medium text-foreground">定时自动诊断（默认关闭）</p>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">按周期自动评估，默认关闭省 Token</p>
+              <p className="mt-0.5 text-[0.75rem] text-muted-foreground">按周期自动评估，默认关闭省 Token</p>
             </div>
             <Switch checked={draft.auto_schedule} disabled={busy || !draft.enabled} onCheckedChange={(auto_schedule) => updateDraft({ auto_schedule })} aria-label="定时自动诊断" />
           </section>
@@ -352,9 +352,9 @@ export function AIAdvisorPanel({
 export function AIAdvisorField({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <label className="min-w-0 space-y-1">
-      <span className="block text-[11px] font-medium text-foreground">{label}</span>
+      <span className="block text-[0.75rem] font-medium text-foreground">{label}</span>
       {children}
-      {hint ? <span className="block truncate text-[11px] text-muted-foreground" title={hint}>{hint}</span> : null}
+      {hint ? <span className="block truncate text-[0.75rem] text-muted-foreground" title={hint}>{hint}</span> : null}
     </label>
   )
 }
@@ -395,7 +395,7 @@ export function AIAdvisorResult({
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-background/60 px-3 py-2">
         <div className="min-w-0">
           <p className="text-xs font-medium">{result.summary}</p>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">
+          <p className="mt-0.5 text-[0.75rem] text-muted-foreground">
             整体置信度 {Math.round(result.confidence * 100)}% ·{" "}
             {result.automatic_actions_applied ? "已按安全护栏自动下发部分建议，高风险动作仍需人工确认" : "建议由人工确认后执行"}
           </p>
@@ -437,14 +437,14 @@ export function AIAdvisorResult({
                           type="button"
                           variant="outline"
                           size="sm"
-                          className="h-7 px-2 text-[11px]"
+                          className="h-7 px-2 text-[0.75rem]"
                           disabled={applyingKey !== null && applyingKey !== undefined}
                           onClick={() => onApply(item)}
                         >
                           {applyingKey === key ? "执行中" : "采纳执行"}
                         </Button>
                       ) : (
-                        <span className="text-[11px] text-muted-foreground">—</span>
+                        <span className="text-[0.75rem] text-muted-foreground">—</span>
                       )}
                     </TableCell>
                   </TableRow>

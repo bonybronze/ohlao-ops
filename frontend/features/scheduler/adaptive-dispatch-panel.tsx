@@ -359,7 +359,7 @@ export function AdaptiveDispatchPanel({
 
         {poolTotal > 0 ? (
           <div className="space-y-1.5 rounded-[var(--ui-radius)] border border-border/60 bg-background/50 px-3 py-2">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[0.75rem]">
               <span className="font-medium text-foreground">五态健康池分布（共 {poolTotal} 个账号）</span>
               <div className="flex flex-wrap items-center gap-3">
                 {poolItems.map((item) => (
@@ -390,7 +390,7 @@ export function AdaptiveDispatchPanel({
           <label className="flex min-h-16 items-center justify-between gap-3 rounded-[var(--ui-radius)] border border-border/60 px-3 py-2.5">
             <div className="min-w-0">
               <p className="text-xs font-medium text-foreground">运行模式</p>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">Observe 只预览不写 Sub2API</p>
+              <p className="mt-0.5 text-[0.75rem] text-muted-foreground">Observe 只预览不写 Sub2API</p>
             </div>
             <Select value={draft.mode} disabled={busy} onValueChange={(value) => setDraft((prev) => ({ ...prev, mode: value as AdaptiveDispatchMode }))}>
               <SelectTrigger className="h-8 w-36 text-xs" aria-label="运行模式"><SelectValue /></SelectTrigger>
@@ -405,7 +405,7 @@ export function AdaptiveDispatchPanel({
           <label className="flex min-h-16 items-center justify-between gap-3 rounded-[var(--ui-radius)] border border-border/60 px-3 py-2.5">
             <div className="min-w-0">
               <p className="text-xs font-medium text-foreground">评估周期</p>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">短窗实时同步采集周期</p>
+              <p className="mt-0.5 text-[0.75rem] text-muted-foreground">短窗实时同步采集周期</p>
             </div>
             <Select value={draft.intervalSeconds} disabled={busy} onValueChange={(intervalSeconds) => setDraft((prev) => ({ ...prev, intervalSeconds }))}>
               <SelectTrigger className="h-8 w-28 text-xs" aria-label="评估周期"><SelectValue /></SelectTrigger>
@@ -425,7 +425,7 @@ export function AdaptiveDispatchPanel({
           <section className="flex min-h-16 items-center justify-between gap-3 rounded-[var(--ui-radius)] border border-border/60 px-3 py-2.5">
             <div className="min-w-0">
               <p className="text-xs font-medium text-foreground">策略预设</p>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">
+              <p className="mt-0.5 text-[0.75rem] text-muted-foreground">
                 {draft.preset === "custom" ? "当前已定制高级阈值" : ADAPTIVE_PRESETS.find((item) => item.id === draft.preset)?.hint}
               </p>
             </div>
@@ -467,7 +467,7 @@ export function AdaptiveDispatchPanel({
           <section className="flex min-h-16 items-center justify-between gap-3 rounded-[var(--ui-radius)] border border-border/60 px-3 py-2.5">
             <div className="min-w-0">
               <p className="text-xs font-medium text-foreground">常规优先目标</p>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">
+              <p className="mt-0.5 text-[0.75rem] text-muted-foreground">
                 {draft.priorityProfile === "profit" ? "稳定达标后优先考量毛利率与单位成本" : "保持健康阈值与延迟优先排序"}
               </p>
             </div>
@@ -504,7 +504,7 @@ export function AdaptiveDispatchPanel({
               <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
                 <Layers3 className="size-3.5 text-muted-foreground" />
                 <span>灰度生效分组</span>
-                <span className="font-normal text-[11px] text-muted-foreground">
+                <span className="font-normal text-[0.75rem] text-muted-foreground">
                   {draft.enabledGroupIds.length === 0 ? "当前对全部分组生效" : `仅对已选 ${draft.enabledGroupIds.length} 个分组生效`}
                 </span>
               </div>
@@ -513,7 +513,7 @@ export function AdaptiveDispatchPanel({
                   type="button"
                   disabled={busy}
                   onClick={() => setDraft((prev) => ({ ...prev, enabledGroupIds: [] }))}
-                  className="text-[11px] text-primary hover:underline"
+                  className="text-[0.75rem] text-primary hover:underline"
                 >
                   清空（全量生效）
                 </button>
@@ -530,7 +530,7 @@ export function AdaptiveDispatchPanel({
                       disabled={busy}
                       onClick={() => toggleGroupID(group.id)}
                       className={cn(
-                        "rounded-[var(--ui-radius)] border px-2 py-0.5 text-[11px] transition-colors",
+                        "rounded-[var(--ui-radius)] border px-2 py-0.5 text-[0.75rem] transition-colors",
                         selected
                           ? "border-primary bg-primary/10 font-medium text-primary"
                           : "border-border/70 bg-background/70 text-muted-foreground hover:text-foreground",
@@ -542,7 +542,7 @@ export function AdaptiveDispatchPanel({
                 })}
               </div>
             ) : (
-              <p className="mt-1.5 text-[11px] text-muted-foreground">
+              <p className="mt-1.5 text-[0.75rem] text-muted-foreground">
                 未加载到分组列表；留空即代表全量分组均参与自动调度。
               </p>
             )}
@@ -556,7 +556,7 @@ export function AdaptiveDispatchPanel({
           </summary>
           <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
             <label className="space-y-1">
-              <span className="block text-[11px] text-muted-foreground">确认防抖 (秒)</span>
+              <span className="block text-[0.75rem] text-muted-foreground">确认防抖 (秒)</span>
               <Input
                 type="number"
                 min={30}
@@ -568,7 +568,7 @@ export function AdaptiveDispatchPanel({
               />
             </label>
             <label className="space-y-1">
-              <span className="block text-[11px] text-muted-foreground">熔断冷却 (秒)</span>
+              <span className="block text-[0.75rem] text-muted-foreground">熔断冷却 (秒)</span>
               <Input
                 type="number"
                 min={30}
@@ -580,7 +580,7 @@ export function AdaptiveDispatchPanel({
               />
             </label>
             <label className="space-y-1">
-              <span className="block text-[11px] text-muted-foreground">每组最少保底可用数</span>
+              <span className="block text-[0.75rem] text-muted-foreground">每组最少保底可用数</span>
               <Input
                 type="number"
                 min={1}
@@ -592,7 +592,7 @@ export function AdaptiveDispatchPanel({
               />
             </label>
             <label className="space-y-1">
-              <span className="block text-[11px] text-muted-foreground">队列深度降噪阈值</span>
+              <span className="block text-[0.75rem] text-muted-foreground">队列深度降噪阈值</span>
               <Input
                 type="number"
                 min={1}
@@ -603,7 +603,7 @@ export function AdaptiveDispatchPanel({
               />
             </label>
             <label className="space-y-1">
-              <span className="block text-[11px] text-muted-foreground">Observe 目标优先级</span>
+              <span className="block text-[0.75rem] text-muted-foreground">Observe 目标优先级</span>
               <Input
                 type="number"
                 min={1}
@@ -615,7 +615,7 @@ export function AdaptiveDispatchPanel({
               />
             </label>
             <label className="space-y-1">
-              <span className="block text-[11px] text-muted-foreground">Degraded 目标优先级</span>
+              <span className="block text-[0.75rem] text-muted-foreground">Degraded 目标优先级</span>
               <Input
                 type="number"
                 min={1}
@@ -627,7 +627,7 @@ export function AdaptiveDispatchPanel({
               />
             </label>
             <label className="space-y-1">
-              <span className="block text-[11px] text-muted-foreground">Open 目标优先级</span>
+              <span className="block text-[0.75rem] text-muted-foreground">Open 目标优先级</span>
               <Input
                 type="number"
                 min={1}
@@ -639,7 +639,7 @@ export function AdaptiveDispatchPanel({
               />
             </label>
             <div className="flex items-center justify-between gap-2 rounded-[var(--ui-radius)] border border-border/60 px-2.5 py-1.5">
-              <span className="text-[11px] text-foreground">队列深时放宽延迟降级</span>
+              <span className="text-[0.75rem] text-foreground">队列深时放宽延迟降级</span>
               <Switch
                 checked={draft.queueGuardEnabled}
                 disabled={busy}
@@ -676,16 +676,16 @@ export function AdaptiveDispatchPanel({
                     <TableCell>
                       <p className="max-w-44 truncate text-xs font-medium" title={item.account_name}>{item.account_name || `#${item.account_id}`}</p>
                       <div className="mt-0.5 flex flex-wrap items-center gap-1">
-                        <span className="text-[11px] text-muted-foreground">{item.platform || "-"}</span>
+                        <span className="text-[0.75rem] text-muted-foreground">{item.platform || "-"}</span>
                         {item.channel_degraded ? (
-                          <span className="rounded bg-warning/15 px-1 py-px text-[11px] font-medium text-warning">
+                          <span className="rounded bg-warning/15 px-1 py-px text-[0.75rem] font-medium text-warning">
                             渠道联动降门槛
                           </span>
                         ) : null}
                         {item.quota_remaining_pct != null ? (
                           <span
                             className={cn(
-                              "rounded px-1 py-px font-mono text-[11px] tabular-nums",
+                              "rounded px-1 py-px font-mono text-[0.75rem] tabular-nums",
                               item.quota_remaining_pct < 15
                                 ? "bg-warning/15 text-warning"
                                 : "bg-sky-500/10 text-sky-700 dark:text-sky-300",
@@ -699,7 +699,7 @@ export function AdaptiveDispatchPanel({
                     <TableCell>
                       <AdaptiveStateBadge state={item.recommended_state} />
                       {item.native_cooldown_reason ? (
-                        <p className="mt-0.5 text-[11px] text-amber-600 dark:text-amber-400">
+                        <p className="mt-0.5 text-[0.75rem] text-amber-600 dark:text-amber-400">
                           原生冷却({item.native_cooldown_reason})
                         </p>
                       ) : null}
@@ -709,7 +709,7 @@ export function AdaptiveDispatchPanel({
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-xs">
                       <p className="font-mono">P{item.planned_priority || item.actual_priority} · {item.planned_available ? "可用" : "停用"}</p>
-                      <p className={cn("mt-0.5 text-[11px]", item.planned_blocked ? "text-warning" : "text-muted-foreground")}>
+                      <p className={cn("mt-0.5 text-[0.75rem]", item.planned_blocked ? "text-warning" : "text-muted-foreground")}>
                         {plannedActionLabel(item.planned_action || item.last_action)}
                       </p>
                     </TableCell>
@@ -717,13 +717,13 @@ export function AdaptiveDispatchPanel({
                     <TableCell className="font-mono text-xs">
                       <p>{item.source_errors_15m}/{item.attempts_15m} · {percent(item.source_error_rate_15m)}</p>
                       {(item.ewma_error_rate ?? 0) > 0 ? (
-                        <p className="mt-0.5 text-[11px] text-muted-foreground">EWMA {percent(item.ewma_error_rate ?? 0)}</p>
+                        <p className="mt-0.5 text-[0.75rem] text-muted-foreground">EWMA {percent(item.ewma_error_rate ?? 0)}</p>
                       ) : null}
                     </TableCell>
                     <TableCell className="font-mono text-xs">
                       <p>{ms(item.long_ttft_p90_ms || item.short_ttft_p90_ms)}</p>
                       {(item.group_ttft_baseline_ms ?? 0) > 0 ? (
-                        <p className="mt-0.5 text-[11px] text-muted-foreground">组基线 {ms(item.group_ttft_baseline_ms ?? 0)}</p>
+                        <p className="mt-0.5 text-[0.75rem] text-muted-foreground">组基线 {ms(item.group_ttft_baseline_ms ?? 0)}</p>
                       ) : null}
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-xs">
@@ -732,7 +732,7 @@ export function AdaptiveDispatchPanel({
                           <p className={cn("font-mono", (item.profit_margin_1h ?? 0) < 0.12 ? "text-warning" : "text-success")}>
                             {((item.profit_margin_1h ?? 0) * 100).toFixed(1)}%
                           </p>
-                          <p className="mt-0.5 text-[11px] text-muted-foreground">
+                          <p className="mt-0.5 text-[0.75rem] text-muted-foreground">
                             {costSourceLabel(item.cost_source)}
                             {item.discount_rate && item.discount_rate > 0 && item.discount_rate !== 1
                               ? ` · ${item.discount_rate.toFixed(2)}x`
@@ -761,7 +761,7 @@ export function AdaptiveDispatchPanel({
               <History className="size-3.5 text-muted-foreground" />
               <span>近期自动变更审计流水</span>
             </div>
-            <span className="text-[11px] text-muted-foreground">保留最近 30 条写回 / 回滚 / AI 采纳记录</span>
+            <span className="text-[0.75rem] text-muted-foreground">保留最近 30 条写回 / 回滚 / AI 采纳记录</span>
           </div>
           {events.length > 0 ? (
             <div className="max-h-60 overflow-auto">
@@ -779,14 +779,14 @@ export function AdaptiveDispatchPanel({
                 <TableBody>
                   {events.map((ev) => (
                     <TableRow key={ev.id}>
-                      <TableCell className="whitespace-nowrap text-[11px] text-muted-foreground">{relativeTime(ev.created_at)}</TableCell>
+                      <TableCell className="whitespace-nowrap text-[0.75rem] text-muted-foreground">{relativeTime(ev.created_at)}</TableCell>
                       <TableCell className="max-w-36 truncate text-xs font-medium" title={ev.account_name}>{ev.account_name || `#${ev.account_id}`}</TableCell>
-                      <TableCell className="max-w-32 truncate text-[11px] text-muted-foreground" title={ev.group_names}>{ev.group_names || "-"}</TableCell>
+                      <TableCell className="max-w-32 truncate text-[0.75rem] text-muted-foreground" title={ev.group_names}>{ev.group_names || "-"}</TableCell>
                       <TableCell>
-                        <Badge variant="outline" className="text-[11px]">{plannedActionLabel(ev.action)}</Badge>
+                        <Badge variant="outline" className="text-[0.75rem]">{plannedActionLabel(ev.action)}</Badge>
                       </TableCell>
                       <TableCell className="whitespace-nowrap font-mono text-xs">P{ev.previous_priority} → P{ev.target_priority}</TableCell>
-                      <TableCell className="max-w-72 truncate text-[11px] text-muted-foreground" title={ev.reason}>{ev.reason || "-"}</TableCell>
+                      <TableCell className="max-w-72 truncate text-[0.75rem] text-muted-foreground" title={ev.reason}>{ev.reason || "-"}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -804,7 +804,7 @@ export function AdaptiveDispatchPanel({
 export function AdaptiveMetric({ label, value, tone = "muted" }: { label: string; value: string; tone?: "muted" | "warning" | "danger" }) {
   return (
     <div className="border-b border-border/70 px-3 py-2.5 last:border-b-0 sm:border-r xl:border-b-0 xl:last:border-r-0">
-      <p className="text-[11px] text-muted-foreground">{label}</p>
+      <p className="text-[0.75rem] text-muted-foreground">{label}</p>
       <p className={cn("mt-1 font-mono text-base font-semibold", tone === "warning" && "text-warning", tone === "danger" && "text-danger")}>{value}</p>
     </div>
   )
@@ -815,7 +815,7 @@ export function AdaptiveToggle({ label, hint, checked, disabled, onCheckedChange
     <div className="flex min-h-14 items-center justify-between gap-3 rounded-[var(--ui-radius)] border border-border/60 px-3 py-2">
       <div className="min-w-0">
         <span className="text-xs font-medium text-foreground">{label}</span>
-        {hint ? <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">{hint}</p> : null}
+        {hint ? <p className="mt-0.5 text-[0.75rem] leading-snug text-muted-foreground">{hint}</p> : null}
       </div>
       <Switch checked={checked} disabled={disabled} onCheckedChange={onCheckedChange} aria-label={label} />
     </div>

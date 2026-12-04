@@ -180,7 +180,7 @@ const MultiplierChangeRow = memo(function MultiplierChangeRow({
       <div className="flex flex-col items-center gap-0.5 pt-1">
         <span className={cn("size-2 rounded-full", isUp ? "bg-danger" : "bg-success")} />
       </div>
-      <div className="shrink-0 text-[11px] leading-relaxed text-muted-foreground sm:text-xs">
+      <div className="shrink-0 text-[0.75rem] leading-relaxed text-muted-foreground sm:text-xs">
         <p>{relativeTime(item.changed_at)}</p>
         <p>{shortTime(item.changed_at)}</p>
       </div>
@@ -190,7 +190,7 @@ const MultiplierChangeRow = memo(function MultiplierChangeRow({
           <span className="truncate text-sm font-semibold text-foreground">{item.model_name}</span>
           <span
             className={cn(
-              "inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-inset",
+              "inline-flex items-center rounded-md px-1.5 py-0.5 text-[0.75rem] font-medium ring-1 ring-inset",
               chType === "newapi"
                 ? "bg-brand/10 text-brand ring-brand/20"
                 : "bg-foreground/5 text-foreground ring-border",

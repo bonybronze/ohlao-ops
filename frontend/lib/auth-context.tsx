@@ -16,6 +16,7 @@ import {
   REMEMBERED_USERNAME_KEY,
   type ApiError,
 } from "@/lib/api"
+import { resetQuerySnapshotCache } from "@/lib/queries"
 import { safeStorageRemove, safeStorageSet } from "@/lib/utils"
 
 type AuthStatus = "loading" | "anonymous" | "authenticated"
@@ -69,7 +70,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .catch((error: ApiError) => {
         if (cancelled) return
         // 只有明确的 401 才清除凭证，临时断网或服务错误不应忘记登录。
-        if (error.status === 401) setToken(null)
+        if (error.status === 401) {
+          setToken(null)
+          resetQuerySnapshotCache()
+        }
         setUsername(null)
         setStatus("anonymous")
       })
@@ -82,6 +86,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // 鉴权关闭时不可能拿到 401，这里也无害。
   useEffect(() => {
     setUnauthorizedHandler(() => {
+      resetQuerySnapshotCache()
       setUsername(null)
       setStatus("anonymous")
     })
@@ -113,6 +118,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // 鉴权关闭时 logout 按钮在 UI 上不会展示，这里仍保留兜底逻辑
     apiFetch("/auth/logout", { method: "POST" }).catch(() => {})
     setToken(null)
+    resetQuerySnapshotCache()
     setUsername(null)
     setStatus("anonymous")
   }, [])

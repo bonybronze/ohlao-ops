@@ -189,8 +189,8 @@ const statusMap: Record<Status, { label: string; cls: string }> = {
 function StatTile({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex min-h-16 min-w-0 flex-col justify-between gap-2 rounded-md border border-border bg-muted/20 px-2.5 py-2">
-      <span className="text-[11px] leading-none text-muted-foreground">{label}</span>
-      <div className="min-w-0 break-all text-[13px] font-semibold leading-tight tabular-nums text-foreground">
+      <span className="text-[0.75rem] leading-none text-muted-foreground">{label}</span>
+      <div className="min-w-0 break-all text-[0.8125rem] font-semibold leading-tight tabular-nums text-foreground">
         {children}
       </div>
     </div>
@@ -247,7 +247,7 @@ const InlineRates = memo(function InlineRates({ channelID }: { channelID: number
   return (
     <div className="mt-3 border-t border-border pt-2.5">
       <div className="mb-1.5 flex items-center justify-between gap-2">
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-[0.75rem] text-muted-foreground">
           {rates.length} 个分组
         </p>
         {hasOverflow ? (
@@ -256,7 +256,7 @@ const InlineRates = memo(function InlineRates({ channelID }: { channelID: number
               <button
                 type="button"
                 aria-expanded={popoverOpen}
-                className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+                className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[0.75rem] text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
               >
                 {popoverOpen ? "收起" : "全部"}
                 <ChevronDown
@@ -272,7 +272,7 @@ const InlineRates = memo(function InlineRates({ channelID }: { channelID: number
                 <span className="text-xs font-semibold text-foreground">
                   分组倍率列表（共 {rates.length} 个）
                 </span>
-                <span className="text-[11px] text-muted-foreground">按倍率升序</span>
+                <span className="text-[0.75rem] text-muted-foreground">按倍率升序</span>
               </div>
               <div className="max-h-64 overflow-y-auto overscroll-contain pr-1">
                 <div className="flex flex-wrap gap-1">
@@ -285,7 +285,7 @@ const InlineRates = memo(function InlineRates({ channelID }: { channelID: number
                             : `${r.model_name} · 更新于 ${relativeTime(r.last_seen_at)}`
                         }
                         className={cn(
-                          "inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] ring-1 ring-inset",
+                          "inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[0.75rem] ring-1 ring-inset",
                           ratioTone(r.ratio),
                         )}
                       >
@@ -316,7 +316,7 @@ const InlineRates = memo(function InlineRates({ channelID }: { channelID: number
                   : `${r.model_name} · 更新于 ${relativeTime(r.last_seen_at)}`
               }
               className={cn(
-                "inline-flex cursor-default items-center gap-1 rounded px-1.5 py-0.5 text-[11px] ring-1 ring-inset transition-colors hover:bg-muted/60",
+                "inline-flex cursor-default items-center gap-1 rounded px-1.5 py-0.5 text-[0.75rem] ring-1 ring-inset transition-colors hover:bg-muted/60",
                 ratioTone(r.ratio),
               )}
             >
@@ -506,7 +506,7 @@ function ChannelGroupsDialog({
                     <TableCell>
                       <span
                         className={cn(
-                          "inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-normal ring-1 ring-inset",
+                          "inline-flex items-center rounded px-1.5 py-0.5 text-[0.75rem] font-normal ring-1 ring-inset",
                           channel.type === "newapi"
                             ? "bg-brand/10 text-brand ring-brand/20"
                             : "bg-sky-500/10 text-sky-700 ring-sky-500/25 dark:text-sky-300",
@@ -630,7 +630,7 @@ function SyncProgressStrip({ state }: { state: ChannelSyncState }) {
                 <Icon
                   className={cn("size-3.5 shrink-0", tone, running && "animate-spin")}
                 />
-                <span className="w-9 shrink-0 text-[11px] text-muted-foreground">
+                <span className="w-9 shrink-0 text-[0.75rem] text-muted-foreground">
                   {stageLabel[ev.stage]}
                 </span>
                 <div className="min-w-0 flex-1 overflow-x-auto">
@@ -1280,7 +1280,7 @@ const ChannelCardItem = memo(function ChannelCardItem({
         <div className="col-span-2 row-start-2 flex min-w-0 flex-wrap items-center gap-1">
           <span
             className={cn(
-              "inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-inset",
+              "inline-flex items-center rounded px-1.5 py-0.5 text-[0.75rem] font-medium ring-1 ring-inset",
               c.type === "newapi"
                 ? "bg-brand/10 text-brand ring-brand/20"
                 : "bg-sky-500/10 text-sky-700 ring-sky-500/25 dark:text-sky-300",
@@ -1289,23 +1289,23 @@ const ChannelCardItem = memo(function ChannelCardItem({
             {channelTypeLabel(c.type)}
           </span>
           {!c.monitor_enabled ? (
-            <span className="inline-flex items-center rounded bg-warning/10 px-1.5 py-0.5 text-[11px] font-medium text-warning ring-1 ring-inset ring-warning/20">
+            <span className="inline-flex items-center rounded bg-warning/10 px-1.5 py-0.5 text-[0.75rem] font-medium text-warning ring-1 ring-inset ring-warning/20">
               {"已暂停"}
             </span>
           ) : null}
           {isLowBalance(c) ? (
-            <span className="inline-flex items-center rounded bg-warning/10 px-1.5 py-0.5 text-[11px] font-medium text-warning ring-1 ring-inset ring-warning/20">
+            <span className="inline-flex items-center rounded bg-warning/10 px-1.5 py-0.5 text-[0.75rem] font-medium text-warning ring-1 ring-inset ring-warning/20">
               余额不足
             </span>
           ) : null}
           {changedToday && c.monitor_enabled && !c.last_error ? (
-            <span className="inline-flex items-center rounded bg-brand/10 px-1.5 py-0.5 text-[11px] font-medium text-brand ring-1 ring-inset ring-brand/20">
+            <span className="inline-flex items-center rounded bg-brand/10 px-1.5 py-0.5 text-[0.75rem] font-medium text-brand ring-1 ring-inset ring-brand/20">
               今日变价
             </span>
           ) : null}
         </div>
         <div className="col-start-2 row-start-1 flex shrink-0 items-center gap-1.5">
-          <div className="text-right text-[11px] leading-4 text-muted-foreground">
+          <div className="text-right text-[0.75rem] leading-4 text-muted-foreground">
             <p>{relativeTime(c.last_balance_at ?? c.updated_at)}</p>
           </div>
           <Tooltip delayDuration={150}>
@@ -1378,7 +1378,7 @@ const ChannelCardItem = memo(function ChannelCardItem({
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             <Tooltip delayDuration={150}>
               <TooltipTrigger asChild>
-                <span tabIndex={0} className="break-all rounded-sm text-[11px] font-medium text-foreground outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring">
+                <span tabIndex={0} className="break-all rounded-sm text-[0.75rem] font-medium text-foreground outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring">
                   {c.balance_threshold > 0 ? money(c.balance_threshold) : "未设置"}
                 </span>
               </TooltipTrigger>
@@ -1388,8 +1388,8 @@ const ChannelCardItem = memo(function ChannelCardItem({
                   : "未开启低余额通知"}
               </TooltipContent>
             </Tooltip>
-            <span className="text-[11px] text-muted-foreground">/</span>
-            <span className={cn("inline-flex shrink-0 items-center rounded-full px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-inset", meta.cls)}>
+            <span className="text-[0.75rem] text-muted-foreground">/</span>
+            <span className={cn("inline-flex shrink-0 items-center rounded-full px-1.5 py-0.5 text-[0.75rem] font-medium ring-1 ring-inset", meta.cls)}>
               {meta.label}
             </span>
           </div>
@@ -1397,7 +1397,7 @@ const ChannelCardItem = memo(function ChannelCardItem({
         <ChannelSubscriptionUsageMetricTiles channel={c} />
         {c.last_error ? (
           <div className="col-span-full rounded-md border border-border bg-muted/20 px-2.5 py-2">
-            <p className="max-h-16 overflow-y-auto whitespace-pre-wrap break-words pr-1 text-[11px] leading-4 text-danger" title={c.last_error}>
+            <p className="max-h-16 overflow-y-auto whitespace-pre-wrap break-words pr-1 text-[0.75rem] leading-4 text-danger" title={c.last_error}>
               {c.last_error}
             </p>
           </div>

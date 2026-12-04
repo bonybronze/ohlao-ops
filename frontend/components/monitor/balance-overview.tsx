@@ -53,7 +53,7 @@ function ChartTooltip({ active, payload, label }: { active?: boolean; payload?: 
   const cost = payload.find((p) => p.dataKey === "cost")?.value
   return (
     <div className="rounded-lg border border-border/80 bg-popover/90 px-3 py-2 shadow-md backdrop-blur-md">
-      <p className="text-[11px] text-muted-foreground">{label}</p>
+      <p className="text-[0.75rem] text-muted-foreground">{label}</p>
       {balance != null ? (
         <p className="mt-1 flex items-center gap-1.5 font-mono text-xs font-semibold text-foreground tabular-nums">
           <span className="size-1.5 rounded-full bg-brand" />
@@ -148,7 +148,7 @@ export const BalanceOverview = memo(function BalanceOverview() {
               type="button"
               size="sm"
               variant={days === value ? "default" : "ghost"}
-              className="h-6 rounded px-2 text-[11px]"
+              className="h-6 rounded px-2 text-[0.75rem]"
               onClick={() => setDays(value as 7 | 30)}
             >
               {value}天
@@ -286,10 +286,10 @@ export const BalanceOverview = memo(function BalanceOverview() {
 function TrendMetric({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="min-w-0 border-r border-border/70 px-2.5 py-1.5 last:border-r-0">
-      <p className="truncate text-[11px] text-muted-foreground">{label}</p>
+      <p className="truncate text-[0.75rem] text-muted-foreground">{label}</p>
       <div className="mt-0.5 flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
         <p className="break-all font-mono text-xs font-semibold tabular-nums">{value}</p>
-        {hint ? <span className="hidden text-[11px] text-muted-foreground xl:inline">{hint}</span> : null}
+        {hint ? <span className="hidden text-[0.75rem] text-muted-foreground xl:inline">{hint}</span> : null}
       </div>
     </div>
   )

@@ -349,23 +349,23 @@ export const WorkbenchAlertsCenter = memo(function WorkbenchAlertsCenter({
               <ShieldAlert className={criticalCount > 0 ? "size-4 shrink-0 text-danger" : "size-4 shrink-0 text-warning"} />
               <span className="shrink-0 text-sm font-semibold text-foreground">告警与急需处理</span>
               {criticalCount > 0 ? (
-                <Badge variant="outline" className="shrink-0 whitespace-nowrap border-danger/35 bg-danger/10 text-[11px] text-danger tabular-nums">
+                <Badge variant="outline" className="shrink-0 whitespace-nowrap border-danger/35 bg-danger/10 text-[0.75rem] text-danger tabular-nums">
                   急需处理 {criticalCount}
                 </Badge>
               ) : null}
               {warningCount > 0 ? (
-                <Badge variant="outline" className="shrink-0 whitespace-nowrap border-warning/35 bg-warning/10 text-[11px] text-warning tabular-nums">
+                <Badge variant="outline" className="shrink-0 whitespace-nowrap border-warning/35 bg-warning/10 text-[0.75rem] text-warning tabular-nums">
                   预警 {warningCount}
                 </Badge>
               ) : null}
-              <Badge variant="outline" className="shrink-0 whitespace-nowrap border-border/75 bg-background/60 text-[11px] text-muted-foreground tabular-nums">
+              <Badge variant="outline" className="shrink-0 whitespace-nowrap border-border/75 bg-background/60 text-[0.75rem] text-muted-foreground tabular-nums">
                 共 {alerts.length} 项
               </Badge>
               <div className="hidden items-center gap-1.5 lg:flex">
                 {alerts.slice(0, 5).map((item) => (
                   <span
                     key={item.id}
-                    className={`inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[11px] tabular-nums ${
+                    className={`inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[0.75rem] tabular-nums ${
                       item.severity === "critical"
                         ? "bg-danger/10 text-danger"
                         : "bg-warning/10 text-warning"
@@ -378,7 +378,7 @@ export const WorkbenchAlertsCenter = memo(function WorkbenchAlertsCenter({
               </div>
             </div>
 
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border/75 bg-background/60 px-2 py-1 text-[11px] font-medium text-muted-foreground hover:text-foreground">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border/75 bg-background/60 px-2 py-1 text-[0.75rem] font-medium text-muted-foreground hover:text-foreground">
               {expanded ? (
                 <>
                   收起
@@ -397,11 +397,11 @@ export const WorkbenchAlertsCenter = memo(function WorkbenchAlertsCenter({
             <div className="flex items-center gap-2">
               <CheckCircle2 className="size-4 shrink-0 text-success" />
               <span className="text-sm font-semibold text-foreground">告警与急需处理</span>
-              <Badge variant="outline" className="shrink-0 whitespace-nowrap border-success/35 bg-success/10 text-[11px] text-success tabular-nums">
+              <Badge variant="outline" className="shrink-0 whitespace-nowrap border-success/35 bg-success/10 text-[0.75rem] text-success tabular-nums">
                 0 项待处理 · 运行平稳
               </Badge>
             </div>
-            <Link to="/runtime" className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground">
+            <Link to="/runtime" className="inline-flex shrink-0 items-center gap-1 text-[0.75rem] font-medium text-muted-foreground hover:text-foreground">
               实时监控
               <ArrowRight className="size-3" />
             </Link>
@@ -415,20 +415,20 @@ export const WorkbenchAlertsCenter = memo(function WorkbenchAlertsCenter({
             <div className="flex flex-wrap items-center gap-1.5">
               <Link
                 to="/channels"
-                className="inline-flex items-center gap-1 rounded-md border border-border/75 bg-background/60 px-2 py-1 text-[11px] text-muted-foreground transition-colors hover:border-brand/40 hover:text-foreground"
+                className="inline-flex items-center gap-1 rounded-md border border-border/75 bg-background/60 px-2 py-1 text-[0.75rem] text-muted-foreground transition-colors hover:border-brand/40 hover:text-foreground"
               >
                 <Wallet className="size-3" />
                 渠道管理
               </Link>
               <Link
                 to="/scheduler"
-                className="inline-flex items-center gap-1 rounded-md border border-border/75 bg-background/60 px-2 py-1 text-[11px] text-muted-foreground transition-colors hover:border-brand/40 hover:text-foreground"
+                className="inline-flex items-center gap-1 rounded-md border border-border/75 bg-background/60 px-2 py-1 text-[0.75rem] text-muted-foreground transition-colors hover:border-brand/40 hover:text-foreground"
               >
                 动态调度
               </Link>
               <Link
                 to="/runtime/alerts"
-                className="inline-flex items-center gap-1 rounded-md border border-border/75 bg-background/60 px-2 py-1 text-[11px] text-muted-foreground transition-colors hover:border-brand/40 hover:text-foreground"
+                className="inline-flex items-center gap-1 rounded-md border border-border/75 bg-background/60 px-2 py-1 text-[0.75rem] text-muted-foreground transition-colors hover:border-brand/40 hover:text-foreground"
               >
                 异常明细
               </Link>
@@ -453,14 +453,14 @@ export const WorkbenchAlertsCenter = memo(function WorkbenchAlertsCenter({
                         item.severity === "critical" ? "bg-danger" : "bg-warning"
                       }`}
                     />
-                    <span className="shrink-0 whitespace-nowrap rounded bg-background/80 px-1.5 py-px text-[11px] font-medium text-muted-foreground">
+                    <span className="shrink-0 whitespace-nowrap rounded bg-background/80 px-1.5 py-px text-[0.75rem] font-medium text-muted-foreground">
                       {item.category}
                     </span>
                     <span className="truncate text-xs font-semibold text-foreground">{item.title}</span>
                   </div>
-                  <p className="truncate pl-3.5 text-[11px] text-muted-foreground">{item.detail}</p>
+                  <p className="truncate pl-3.5 text-[0.75rem] text-muted-foreground">{item.detail}</p>
                 </div>
-                <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-foreground group-hover:text-primary">
+                <span className="inline-flex shrink-0 items-center gap-1 text-[0.75rem] font-medium text-foreground group-hover:text-primary">
                   {item.cta}
                   <ArrowRight className="size-3 transition-transform group-hover:translate-x-0.5" />
                 </span>
@@ -503,15 +503,15 @@ const HomeStandaloneSummary = memo(function HomeStandaloneSummary({
       </CardHeader>
       <CardContent className="grid grid-cols-3 gap-2 pt-0">
         <div className="rounded-[var(--ui-radius)] border border-border/80 bg-background/60 px-3 py-2">
-          <p className="text-[11px] text-muted-foreground">已接渠道</p>
+          <p className="text-[0.75rem] text-muted-foreground">已接渠道</p>
           <p className="mt-0.5 text-sm font-bold tabular-nums">{loading ? "读取中" : total}</p>
         </div>
         <div className="rounded-[var(--ui-radius)] border border-border/80 bg-background/60 px-3 py-2">
-          <p className="text-[11px] text-muted-foreground">开启监控</p>
+          <p className="text-[0.75rem] text-muted-foreground">开启监控</p>
           <p className="mt-0.5 text-sm font-bold tabular-nums text-success">{loading ? "读取中" : enabled}</p>
         </div>
         <div className="rounded-[var(--ui-radius)] border border-border/80 bg-background/60 px-3 py-2">
-          <p className="text-[11px] text-muted-foreground">采集异常</p>
+          <p className="text-[0.75rem] text-muted-foreground">采集异常</p>
           <p className={`mt-0.5 text-sm font-bold tabular-nums ${failed > 0 ? "text-danger" : "text-success"}`}>
             {loading ? "读取中" : failed}
           </p>
@@ -592,7 +592,7 @@ const HomeHealthSummary = memo(function HomeHealthSummary({ accounts, loading }:
                 className="flex min-w-0 items-center gap-1.5 rounded-md border border-border/75 bg-background/55 px-2.5 py-1.5"
               >
                 <metric.icon className={`size-3.5 shrink-0 ${metric.tone}`} />
-                <span className="truncate text-[11px] text-muted-foreground">{metric.label}</span>
+                <span className="truncate text-[0.75rem] text-muted-foreground">{metric.label}</span>
                 <span className={`font-mono text-xs font-semibold tabular-nums ${metric.tone}`}>{metric.value}</span>
               </div>
             ))}
@@ -652,11 +652,11 @@ function DetachedInstanceHome({ site, loading }: { site: OwnedSite | null; loadi
         {cards.map((item) => (
           <Card key={item.label} className="flex flex-col gap-1 px-3 py-2.5 shadow-none">
             <div className="flex items-center justify-between gap-2">
-              <p className="truncate text-[11px] text-muted-foreground">{item.label}</p>
+              <p className="truncate text-[0.75rem] text-muted-foreground">{item.label}</p>
               <span className="flex size-5 shrink-0 items-center justify-center rounded bg-brand/10 text-brand"><item.icon className="size-3" /></span>
             </div>
             <p className="truncate font-mono text-lg font-bold leading-tight text-foreground tabular-nums">{item.value}</p>
-            <p className="truncate text-[11px] text-muted-foreground">{item.hint}</p>
+            <p className="truncate text-[0.75rem] text-muted-foreground">{item.hint}</p>
           </Card>
         ))}
       </div>
@@ -754,9 +754,9 @@ function DetachedHealthSummary({
           <div key={metric.label} className="flex min-w-0 items-center gap-2 rounded-md border border-border/80 bg-background/60 px-3 py-2">
             <metric.icon className={`size-4 shrink-0 ${metric.tone}`} />
             <div className="min-w-0">
-              <p className="truncate text-[11px] text-muted-foreground">{metric.label}</p>
+              <p className="truncate text-[0.75rem] text-muted-foreground">{metric.label}</p>
               <p className={`mt-0.5 truncate text-sm font-bold tabular-nums ${metric.tone}`}>{metric.value}</p>
-              <p className="truncate text-[11px] text-muted-foreground">{metric.hint}</p>
+              <p className="truncate text-[0.75rem] text-muted-foreground">{metric.hint}</p>
             </div>
           </div>
         ))}

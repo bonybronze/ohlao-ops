@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -256,5 +257,70 @@ func TestVersionEndpointSingleflightCoalescesConcurrentRequests(t *testing.T) {
 		if codes[i] != http.StatusOK || results[i].LatestVersion != "v999.1.0" {
 			t.Fatalf("caller %d got code=%d resp=%+v", i, codes[i], results[i])
 		}
+	}
+}
+
+func TestVersionEndpointSingleflightLeaderCancelDoesNotPoisonWaitersOrCache(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	resetVersionCache()
+
+	var hits atomic.Int32
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if hits.Add(1) == 1 {
+			close(entered)
+		}
+		<-release
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"tag_name":"v999.2.0","html_url":"https://github.com/margetrp-hub/ohlao-ops/releases/tag/v999.2.0"}`))
+	}))
+	t.Cleanup(srv.Close)
+
+	oldURL := githubLatestReleaseURL
+	oldClient := githubReleaseClient
+	githubLatestReleaseURL = srv.URL
+	githubReleaseClient = srv.Client()
+	t.Cleanup(func() {
+		githubLatestReleaseURL = oldURL
+		githubReleaseClient = oldClient
+		resetVersionCache()
+	})
+
+	leaderCtx, cancelLeader := context.WithCancel(context.Background())
+	leaderDone := make(chan versionResponse, 1)
+	go func() {
+		leaderDone <- buildVersionResponse(leaderCtx, &Deps{}, false)
+	}()
+
+	<-entered
+
+	waiterDone := make(chan versionResponse, 1)
+	go func() {
+		waiterDone <- buildVersionResponse(context.Background(), &Deps{}, false)
+	}()
+
+	time.Sleep(30 * time.Millisecond)
+	cancelLeader()
+	leaderResp := <-leaderDone
+	if leaderResp.UpdateError == "" {
+		t.Fatalf("expected canceled leader error, got %+v", leaderResp)
+	}
+
+	close(release)
+	waiterResp := <-waiterDone
+	if waiterResp.UpdateError != "" || waiterResp.LatestVersion != "v999.2.0" {
+		t.Fatalf("waiter was poisoned by canceled leader: %+v", waiterResp)
+	}
+	if hits.Load() != 1 {
+		t.Fatalf("upstream hits = %d, want 1", hits.Load())
+	}
+
+	cachedResp := buildVersionResponse(context.Background(), &Deps{}, false)
+	if cachedResp.UpdateError != "" || cachedResp.LatestVersion != "v999.2.0" {
+		t.Fatalf("cached response poisoned: %+v", cachedResp)
+	}
+	if hits.Load() != 1 {
+		t.Fatalf("expected cache hit with hits=1, got %d", hits.Load())
 	}
 }
