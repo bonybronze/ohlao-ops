@@ -54,7 +54,17 @@ func collectOHLaoRateMonitorSnapshot(ctx context.Context, d *Deps, channelIDs ma
 	// The live rate comparison does not depend on usage accounting or cost
 	// reconciliation. Those remain owned by the full accounting view below.
 	if ratesOnly {
-		return ohlaoRateMonitorSnapshot{GeneratedAt: time.Now(), Source: ohlaoSourceState{Connected: true}, Items: items, Errors: itemErrors}, nil
+		if items == nil {
+			items = []ohlaoRateMonitorItem{}
+		}
+		return ohlaoRateMonitorSnapshot{
+			GeneratedAt:      time.Now(),
+			Source:           ohlaoSourceState{Connected: true},
+			Business:         []ohlaoBusinessAnalysis{},
+			BusinessChannels: []ohlaoBusinessAnalysis{},
+			Items:            items,
+			Errors:           itemErrors,
+		}, nil
 	}
 	ignoredAccountIDs, err := ignoredOHLaoBusinessAccountIDs(ctx, d)
 	if err != nil {
@@ -311,6 +321,15 @@ func loadOHLaoRateMonitorCache(ctx context.Context, opsDB *gorm.DB, cacheKey str
 	}
 	if err := json.Unmarshal([]byte(row.PayloadJSON), &snapshot); err != nil {
 		return snapshot, time.Time{}, false, err
+	}
+	if snapshot.Business == nil {
+		snapshot.Business = []ohlaoBusinessAnalysis{}
+	}
+	if snapshot.BusinessChannels == nil {
+		snapshot.BusinessChannels = []ohlaoBusinessAnalysis{}
+	}
+	if snapshot.Items == nil {
+		snapshot.Items = []ohlaoRateMonitorItem{}
 	}
 	return snapshot, row.UpdatedAt, true, nil
 }

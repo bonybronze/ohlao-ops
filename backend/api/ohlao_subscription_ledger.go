@@ -71,7 +71,10 @@ type ohlaoSubscriptionLedgerSummary struct {
 	ActiveSubscriptions int64   `json:"active_subscriptions"`
 }
 
-const subscriptionLedgerCacheTTL = 30 * time.Second
+const (
+	subscriptionLedgerCacheTTL        = 30 * time.Second
+	subscriptionLedgerCacheMaxEntries = 32
+)
 
 type subscriptionLedgerCacheEntry struct {
 	snapshot ohlaoSubscriptionLedgerSnapshot
@@ -83,6 +86,50 @@ var subscriptionLedgerCache = struct {
 	entries map[string]subscriptionLedgerCacheEntry
 }{entries: map[string]subscriptionLedgerCacheEntry{}}
 
+func readSubscriptionLedgerCache(cacheKey string, now time.Time) (ohlaoSubscriptionLedgerSnapshot, bool) {
+	subscriptionLedgerCache.Lock()
+	defer subscriptionLedgerCache.Unlock()
+	entry, ok := subscriptionLedgerCache.entries[cacheKey]
+	if !ok {
+		return ohlaoSubscriptionLedgerSnapshot{}, false
+	}
+	if now.Sub(entry.cachedAt) >= subscriptionLedgerCacheTTL {
+		delete(subscriptionLedgerCache.entries, cacheKey)
+		return ohlaoSubscriptionLedgerSnapshot{}, false
+	}
+	return entry.snapshot, true
+}
+
+func storeSubscriptionLedgerCache(cacheKey string, snapshot ohlaoSubscriptionLedgerSnapshot, now time.Time) {
+	subscriptionLedgerCache.Lock()
+	defer subscriptionLedgerCache.Unlock()
+	if subscriptionLedgerCache.entries == nil {
+		subscriptionLedgerCache.entries = make(map[string]subscriptionLedgerCacheEntry)
+	}
+	for k, existing := range subscriptionLedgerCache.entries {
+		if now.Sub(existing.cachedAt) >= subscriptionLedgerCacheTTL {
+			delete(subscriptionLedgerCache.entries, k)
+		}
+	}
+	if _, exists := subscriptionLedgerCache.entries[cacheKey]; !exists {
+		for len(subscriptionLedgerCache.entries) >= subscriptionLedgerCacheMaxEntries {
+			oldestKey := ""
+			var oldestAt time.Time
+			for k, existing := range subscriptionLedgerCache.entries {
+				if oldestKey == "" || existing.cachedAt.Before(oldestAt) {
+					oldestKey = k
+					oldestAt = existing.cachedAt
+				}
+			}
+			if oldestKey == "" {
+				break
+			}
+			delete(subscriptionLedgerCache.entries, oldestKey)
+		}
+	}
+	subscriptionLedgerCache.entries[cacheKey] = subscriptionLedgerCacheEntry{snapshot: snapshot, cachedAt: now}
+}
+
 func ohlaoSubscriptionLedger(c *gin.Context, d *Deps) {
 	if d == nil {
 		fail(c, http.StatusInternalServerError, errors.New("ops services are not configured"))
@@ -93,11 +140,8 @@ func ohlaoSubscriptionLedger(c *gin.Context, d *Deps) {
 		strings.EqualFold(strings.TrimSpace(c.Query("force")), "true")
 	cacheKey := r.Key + ":" + r.StartLabel + ":" + r.EndLabel
 	if !force {
-		subscriptionLedgerCache.Lock()
-		entry, ok := subscriptionLedgerCache.entries[cacheKey]
-		subscriptionLedgerCache.Unlock()
-		if ok && time.Since(entry.cachedAt) < subscriptionLedgerCacheTTL {
-			c.JSON(http.StatusOK, gin.H{"data": entry.snapshot})
+		if cached, ok := readSubscriptionLedgerCache(cacheKey, time.Now()); ok {
+			c.JSON(http.StatusOK, gin.H{"data": cached})
 			return
 		}
 	}
@@ -255,9 +299,7 @@ func ohlaoSubscriptionLedger(c *gin.Context, d *Deps) {
 		RangeKey: r.Key, RangeLabel: r.Label, RangeStart: r.StartLabel, RangeEnd: r.EndLabel,
 		GeneratedAt: time.Now(), Summary: summary, Days: dayList, Orders: orders, ActiveSubscriptions: activeSubscriptions,
 	}
-	subscriptionLedgerCache.Lock()
-	subscriptionLedgerCache.entries[cacheKey] = subscriptionLedgerCacheEntry{snapshot: snapshot, cachedAt: time.Now()}
-	subscriptionLedgerCache.Unlock()
+	storeSubscriptionLedgerCache(cacheKey, snapshot, time.Now())
 
 	c.JSON(http.StatusOK, gin.H{"data": snapshot})
 }

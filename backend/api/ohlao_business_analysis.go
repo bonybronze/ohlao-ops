@@ -225,25 +225,6 @@ func ohlaoRechargeLedger(c *gin.Context, d *Deps) {
 		return
 	}
 
-	latestByChannel := map[uint]storage.ChannelRechargeSnapshot{}
-	var latestRows []storage.ChannelRechargeSnapshot
-	latestQuery := d.DB.Order("sampled_at DESC, id DESC")
-	if len(channelIDs) > 0 {
-		ids := make([]uint, 0, len(channelIDs))
-		for id := range channelIDs {
-			ids = append(ids, id)
-		}
-		latestQuery = latestQuery.Where("channel_id IN ?", ids)
-	}
-	if err := latestQuery.Find(&latestRows).Error; err != nil {
-		fail(c, http.StatusInternalServerError, err)
-		return
-	}
-	for _, row := range latestRows {
-		if _, ok := latestByChannel[row.ChannelID]; !ok {
-			latestByChannel[row.ChannelID] = row
-		}
-	}
 	totalsByChannel := make(map[uint]storage.ChannelRechargeTotal, len(totals))
 	visibleChannelIDs := make(map[uint]struct{}, len(totals)+len(channels))
 	for _, total := range totals {
@@ -266,6 +247,12 @@ func ohlaoRechargeLedger(c *gin.Context, d *Deps) {
 		orderedChannelIDs = append(orderedChannelIDs, channelID)
 	}
 	sort.Slice(orderedChannelIDs, func(i, j int) bool { return orderedChannelIDs[i] < orderedChannelIDs[j] })
+
+	latestByChannel, err := loadLatestChannelRechargeSnapshots(c.Request.Context(), d.DB, orderedChannelIDs)
+	if err != nil {
+		fail(c, http.StatusInternalServerError, err)
+		return
+	}
 
 	visibleItems := make([]storage.ChannelRechargeSnapshot, 0, len(items))
 	recordsByChannel := map[uint]int{}
@@ -366,6 +353,30 @@ func ohlaoRechargeLedger(c *gin.Context, d *Deps) {
 		}
 	}
 
+	if start != nil && end != nil && len(orderedChannelIDs) > 0 {
+		missingOpeningIDs := make([]uint, 0, len(orderedChannelIDs))
+		missingEndingIDs := make([]uint, 0, len(orderedChannelIDs))
+		for _, channelID := range orderedChannelIDs {
+			if _, ok := openingBalances[channelID]; !ok {
+				missingOpeningIDs = append(missingOpeningIDs, channelID)
+			}
+			if _, ok := endingBalances[channelID]; !ok {
+				missingEndingIDs = append(missingEndingIDs, channelID)
+			}
+		}
+		fetchedOpening, fetchedEnding, err := loadLatestBalanceSnapshotsBatch(c.Request.Context(), d.DB, missingOpeningIDs, *start, missingEndingIDs, *end)
+		if err != nil {
+			fail(c, http.StatusInternalServerError, err)
+			return
+		}
+		for channelID, ev := range fetchedOpening {
+			openingBalances[channelID] = balanceEvidence{value: ev.Balance, at: ev.SampledAt}
+		}
+		for channelID, ev := range fetchedEnding {
+			endingBalances[channelID] = balanceEvidence{value: ev.Balance, at: ev.SampledAt}
+		}
+	}
+
 	out := ohlaoRechargeLedgerSnapshot{
 		StartDate: startDate,
 		EndDate:   endDate,
@@ -421,26 +432,6 @@ func ohlaoRechargeLedger(c *gin.Context, d *Deps) {
 		}
 
 		if start != nil && end != nil {
-			if _, ok := openingBalances[channelID]; !ok {
-				var snapshot storage.BalanceSnapshot
-				query := d.DB.Where("channel_id = ? AND sampled_at < ?", channelID, *start).Order("sampled_at desc, id desc")
-				if err := query.First(&snapshot).Error; err == nil {
-					openingBalances[channelID] = balanceEvidence{value: snapshot.Balance, at: snapshot.SampledAt}
-				} else if err != gorm.ErrRecordNotFound {
-					fail(c, http.StatusInternalServerError, err)
-					return
-				}
-			}
-			if _, ok := endingBalances[channelID]; !ok {
-				var snapshot storage.BalanceSnapshot
-				query := d.DB.Where("channel_id = ? AND sampled_at < ?", channelID, *end).Order("sampled_at desc, id desc")
-				if err := query.First(&snapshot).Error; err == nil {
-					endingBalances[channelID] = balanceEvidence{value: snapshot.Balance, at: snapshot.SampledAt}
-				} else if err != gorm.ErrRecordNotFound {
-					fail(c, http.StatusInternalServerError, err)
-					return
-				}
-			}
 			if _, ok := endingBalances[channelID]; !ok && channel.LastBalance != nil && (channel.LastBalanceAt == nil || channel.LastBalanceAt.Before(*end)) {
 				at := time.Now()
 				if channel.LastBalanceAt != nil {
@@ -506,6 +497,99 @@ func ohlaoRechargeLedger(c *gin.Context, d *Deps) {
 	}
 	out.Summary.Channels = len(out.Channels)
 	c.JSON(http.StatusOK, gin.H{"data": out})
+}
+
+func loadLatestChannelRechargeSnapshots(ctx context.Context, db *gorm.DB, channelIDs []uint) (map[uint]storage.ChannelRechargeSnapshot, error) {
+	out := make(map[uint]storage.ChannelRechargeSnapshot, len(channelIDs))
+	if db == nil || len(channelIDs) == 0 {
+		return out, nil
+	}
+	var rows []storage.ChannelRechargeSnapshot
+	err := db.WithContext(ctx).Raw(`
+		SELECT id, channel_id, channel_name, kind, delta_amount, total_amount, balance, consumed_total,
+		       completed_orders, observed_items, source, complete, sampled_at, created_at
+		FROM (
+			SELECT id, channel_id, channel_name, kind, delta_amount, total_amount, balance, consumed_total,
+			       completed_orders, observed_items, source, complete, sampled_at, created_at,
+			       ROW_NUMBER() OVER (PARTITION BY channel_id ORDER BY sampled_at DESC, id DESC) AS rn
+			FROM channel_recharge_snapshots
+			WHERE channel_id IN ?
+		) ranked
+		WHERE ranked.rn = 1
+	`, channelIDs).Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		out[row.ChannelID] = row
+	}
+	return out, nil
+}
+
+func loadLatestBalanceSnapshotsBatch(
+	ctx context.Context,
+	db *gorm.DB,
+	openingChannelIDs []uint,
+	openingBefore time.Time,
+	endingChannelIDs []uint,
+	endingBefore time.Time,
+) (map[uint]storage.BalanceSnapshot, map[uint]storage.BalanceSnapshot, error) {
+	opening := make(map[uint]storage.BalanceSnapshot, len(openingChannelIDs))
+	ending := make(map[uint]storage.BalanceSnapshot, len(endingChannelIDs))
+	if db == nil || (len(openingChannelIDs) == 0 && len(endingChannelIDs) == 0) {
+		return opening, ending, nil
+	}
+	type boundaryRow struct {
+		Boundary  string    `gorm:"column:boundary"`
+		ChannelID uint      `gorm:"column:channel_id"`
+		Balance   float64   `gorm:"column:balance"`
+		SampledAt time.Time `gorm:"column:sampled_at"`
+	}
+	var parts []string
+	var args []any
+	if len(openingChannelIDs) > 0 {
+		parts = append(parts, `
+			SELECT 'opening' AS boundary, channel_id, balance, sampled_at
+			FROM (
+				SELECT channel_id, balance, sampled_at,
+				       ROW_NUMBER() OVER (PARTITION BY channel_id ORDER BY sampled_at DESC, id DESC) AS rn
+				FROM balance_snapshots
+				WHERE channel_id IN ? AND sampled_at < ?
+			) o
+			WHERE o.rn = 1
+		`)
+		args = append(args, openingChannelIDs, openingBefore)
+	}
+	if len(endingChannelIDs) > 0 {
+		parts = append(parts, `
+			SELECT 'ending' AS boundary, channel_id, balance, sampled_at
+			FROM (
+				SELECT channel_id, balance, sampled_at,
+				       ROW_NUMBER() OVER (PARTITION BY channel_id ORDER BY sampled_at DESC, id DESC) AS rn
+				FROM balance_snapshots
+				WHERE channel_id IN ? AND sampled_at < ?
+			) e
+			WHERE e.rn = 1
+		`)
+		args = append(args, endingChannelIDs, endingBefore)
+	}
+	var rows []boundaryRow
+	if err := db.WithContext(ctx).Raw(strings.Join(parts, " UNION ALL "), args...).Scan(&rows).Error; err != nil {
+		return nil, nil, err
+	}
+	for _, row := range rows {
+		snap := storage.BalanceSnapshot{
+			ChannelID: row.ChannelID,
+			Balance:   row.Balance,
+			SampledAt: row.SampledAt,
+		}
+		if row.Boundary == "opening" {
+			opening[row.ChannelID] = snap
+		} else if row.Boundary == "ending" {
+			ending[row.ChannelID] = snap
+		}
+	}
+	return opening, ending, nil
 }
 
 func newOHLaoRechargeSnapshot(channel storage.Channel, ledger *connector.RechargeLedgerResult) *storage.ChannelRechargeSnapshot {

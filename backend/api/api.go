@@ -469,7 +469,14 @@ func normalizeFrontendBasePath(raw string) string {
 
 // fail 统一错误响应。
 func fail(c *gin.Context, status int, err error) {
-	c.JSON(status, gin.H{"error": err.Error()})
+	msg := http.StatusText(status)
+	if msg == "" {
+		msg = "internal error"
+	}
+	if err != nil {
+		msg = err.Error()
+	}
+	c.JSON(status, gin.H{"error": msg})
 }
 
 // WaitAsync waits for any in-flight background handler tasks (e.g. async rate monitor refreshes).

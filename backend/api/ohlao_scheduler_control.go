@@ -27,11 +27,15 @@ func ohlaoSchedulerAccounts(c *gin.Context, d *Deps) {
 
 	db, err := openSub2DB(ctx)
 	if err != nil {
+		strategy := emptyOHLaoSchedulerStrategy()
+		strategy.PriorityPresets = priorityPresets
+		strategy.RateGuardCron = ohlaoSchedulerRateGuardCron(d)
 		c.JSON(http.StatusOK, gin.H{"data": ohlaoSchedulerSnapshot{
 			GeneratedAt: time.Now(),
 			Source:      ohlaoSourceState{Connected: false, Error: err.Error()},
-			Strategy:    ohlaoSchedulerStrategy{Weights: []ohlaoSchedulerWeight{}, PriorityPresets: priorityPresets},
+			Strategy:    strategy,
 			Items:       []ohlaoSchedulerAccount{},
+			Groups:      []ohlaoSchedulerGroup{},
 		}})
 		return
 	}
@@ -65,6 +69,12 @@ func ohlaoSchedulerAccounts(c *gin.Context, d *Deps) {
 	strategy, _ := loadOHLaoSchedulerStrategy(ctx, db)
 	strategy.PriorityPresets = priorityPresets
 	strategy.RateGuardCron = ohlaoSchedulerRateGuardCron(d)
+	if items == nil {
+		items = []ohlaoSchedulerAccount{}
+	}
+	if groups == nil {
+		groups = []ohlaoSchedulerGroup{}
+	}
 	c.JSON(http.StatusOK, gin.H{"data": ohlaoSchedulerSnapshot{
 		GeneratedAt: time.Now(),
 		Source:      ohlaoSourceState{Connected: true},
@@ -77,14 +87,18 @@ func ohlaoSchedulerAccounts(c *gin.Context, d *Deps) {
 }
 
 func ohlaoSchedulerPriorityPresets(d *Deps) []config.SchedulerPriorityPreset {
+	var presets []config.SchedulerPriorityPreset
 	if d == nil || d.Runtime == nil {
-		return config.DefaultSchedulerPriorityPresets()
+		presets = config.DefaultSchedulerPriorityPresets()
+	} else if cfg, err := config.LoadFile(d.Runtime.ConfigPath()); err != nil {
+		presets = config.DefaultSchedulerPriorityPresets()
+	} else {
+		presets = cfg.Scheduler.WithDefaults().PriorityPresets
 	}
-	cfg, err := config.LoadFile(d.Runtime.ConfigPath())
-	if err != nil {
-		return config.DefaultSchedulerPriorityPresets()
+	if presets == nil {
+		return []config.SchedulerPriorityPreset{}
 	}
-	return cfg.Scheduler.WithDefaults().PriorityPresets
+	return presets
 }
 
 func ohlaoSchedulerRateGuardCron(d *Deps) string {
@@ -562,6 +576,14 @@ func loadOHLaoSchedulerGroups(ctx context.Context, db *sql.DB) ([]ohlaoScheduler
 }
 
 
+func emptyOHLaoSchedulerStrategy() ohlaoSchedulerStrategy {
+	return ohlaoSchedulerStrategy{
+		Weights:          []ohlaoSchedulerWeight{},
+		PriorityPresets:  []config.SchedulerPriorityPreset{},
+		OpenAIFastPolicy: parseOHLaoOpenAIFastPolicy(""),
+	}
+}
+
 func loadOHLaoSchedulerStrategy(ctx context.Context, db *sql.DB) (ohlaoSchedulerStrategy, error) {
 	keys := []string{
 		"openai_advanced_scheduler_enabled",
@@ -587,7 +609,7 @@ func loadOHLaoSchedulerStrategy(ctx context.Context, db *sql.DB) (ohlaoScheduler
 		where key = any($1)
 	`, pq.Array(keys))
 	if err != nil {
-		return ohlaoSchedulerStrategy{Weights: []ohlaoSchedulerWeight{}}, err
+		return emptyOHLaoSchedulerStrategy(), err
 	}
 	defer rows.Close()
 
@@ -595,12 +617,12 @@ func loadOHLaoSchedulerStrategy(ctx context.Context, db *sql.DB) (ohlaoScheduler
 	for rows.Next() {
 		var key, value string
 		if err := rows.Scan(&key, &value); err != nil {
-			return ohlaoSchedulerStrategy{Weights: []ohlaoSchedulerWeight{}}, err
+			return emptyOHLaoSchedulerStrategy(), err
 		}
 		values[key] = strings.TrimSpace(value)
 	}
 	if err := rows.Err(); err != nil {
-		return ohlaoSchedulerStrategy{Weights: []ohlaoSchedulerWeight{}}, err
+		return emptyOHLaoSchedulerStrategy(), err
 	}
 
 	out := ohlaoSchedulerStrategy{
@@ -695,6 +717,9 @@ func parseOHLaoOpenAIFastPolicy(value string) ohlaoOpenAIFastPolicy {
 		return out
 	}
 
+	if raw.Rules == nil {
+		raw.Rules = []ohlaoOpenAIFastPolicyRule{}
+	}
 	out.Rules = raw.Rules
 	out.RuleCount = len(raw.Rules)
 	out.Enabled = out.RuleCount > 0

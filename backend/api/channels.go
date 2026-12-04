@@ -295,6 +295,9 @@ func channelOutputFor(d *Deps, ch storage.Channel) channelOutput {
 func channelOutputWithUserID(d *Deps, ch storage.Channel, userID string) channelOutput {
 	out := channelOutput{Channel: ch}
 	out.URLAliases = storage.DecodeChannelURLAliases(ch.URLAliasesJSON)
+	if out.URLAliases == nil {
+		out.URLAliases = []string{}
+	}
 	out.UserID = userID
 	if d != nil && d.ChannelSvc != nil {
 		if detector, ok := d.ChannelSvc.(interface{ DetectTokenKind(*storage.Channel) string }); ok {

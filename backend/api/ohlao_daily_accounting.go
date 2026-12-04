@@ -304,12 +304,12 @@ func ohlaoListDailyAccountingClosures(c *gin.Context, d *Deps) {
 			}
 		}
 		if !includeDetails {
-			items[i].ChannelDetails = nil
+			items[i].ChannelDetails = []ohlaoDailyAccountingChannelDetail{}
 			if items[i].RawSnapshot != nil {
-				items[i].RawSnapshot.ChannelDetails = nil
+				items[i].RawSnapshot.ChannelDetails = []ohlaoDailyAccountingChannelDetail{}
 			}
 			if items[i].LatestRawSnapshot != nil {
-				items[i].LatestRawSnapshot.ChannelDetails = nil
+				items[i].LatestRawSnapshot.ChannelDetails = []ohlaoDailyAccountingChannelDetail{}
 			}
 		}
 	}
@@ -1280,7 +1280,11 @@ func dailyAccountingRowFromInput(in ohlaoDailyAccountingClosureInput) (storage.O
 		}
 		detail.ChannelMargin = dailyAccountingChannelMargin(detail.CustomerRevenue, detail.ChannelCost)
 	}
-	detailsJSON, err := json.Marshal(in.ChannelDetails)
+	details := in.ChannelDetails
+	if details == nil {
+		details = []ohlaoDailyAccountingChannelDetail{}
+	}
+	detailsJSON, err := json.Marshal(details)
 	if err != nil {
 		return storage.OHLaoDailyAccountingClosure{}, err
 	}
@@ -1303,6 +1307,9 @@ func dailyAccountingClosureView(row storage.OHLaoDailyAccountingClosure) (ohlaoD
 			return ohlaoDailyAccountingClosureView{}, err
 		}
 	}
+	if details == nil {
+		details = []ohlaoDailyAccountingChannelDetail{}
+	}
 	for i := range details {
 		details[i].ChannelMargin = dailyAccountingChannelMargin(details[i].CustomerRevenue, details[i].ChannelCost)
 	}
@@ -1322,6 +1329,9 @@ func dailyAccountingRawSnapshotView(row storage.OHLaoDailyAccountingRawSnapshot)
 		if err := json.Unmarshal([]byte(row.ChannelDetailsJSON), &details); err != nil {
 			return ohlaoDailyAccountingRawSnapshotView{}, err
 		}
+	}
+	if details == nil {
+		details = []ohlaoDailyAccountingChannelDetail{}
 	}
 	for i := range details {
 		details[i].ChannelMargin = dailyAccountingChannelMargin(details[i].CustomerRevenue, details[i].ChannelCost)
@@ -1350,6 +1360,9 @@ func dailyAccountingLatestRawSnapshotView(row storage.OHLaoDailyAccountingRawSna
 	var latest ohlaoDailyAccountingRawSnapshotView
 	if err := json.Unmarshal([]byte(row.LatestSnapshotJSON), &latest); err != nil {
 		return nil
+	}
+	if latest.ChannelDetails == nil {
+		latest.ChannelDetails = []ohlaoDailyAccountingChannelDetail{}
 	}
 	if latest.ID == 0 {
 		latest.ID = row.ID
@@ -1382,7 +1395,13 @@ func dailyAccountingRawSnapshotFromView(view ohlaoDailyAccountingRawSnapshotView
 }
 
 func mustMarshalDailyAccountingDetails(details []ohlaoDailyAccountingChannelDetail) string {
-	b, _ := json.Marshal(details)
+	if details == nil {
+		details = []ohlaoDailyAccountingChannelDetail{}
+	}
+	b, err := json.Marshal(details)
+	if err != nil {
+		return "[]"
+	}
 	return string(b)
 }
 

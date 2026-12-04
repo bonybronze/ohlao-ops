@@ -381,6 +381,10 @@ func ohlaoRateGuardStatusView(status ohlaoRateGuardStatus, now time.Time, cronSp
 }
 
 func getOHLaoRateGuardStatus(c *gin.Context, d *Deps) {
+	if d == nil || d.DB == nil {
+		fail(c, http.StatusServiceUnavailable, errors.New("rate guard database unavailable"))
+		return
+	}
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
 	defer cancel()
 	status, err := loadOHLaoRateGuardStatus(ctx, d.DB)

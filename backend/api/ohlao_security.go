@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -146,7 +147,7 @@ func getCachedSecurityOverview(d *Deps, windowRaw string, force bool, reqCtx con
 
 func ohlaoSecurityOverview(c *gin.Context, d *Deps) {
 	if d == nil {
-		fail(c, http.StatusServiceUnavailable, nil)
+		fail(c, http.StatusServiceUnavailable, errors.New("security dependencies unavailable"))
 		return
 	}
 	window := c.DefaultQuery("window", "1h")
@@ -192,7 +193,7 @@ func ohlaoSecurityEvents(c *gin.Context, d *Deps) {
 
 func ohlaoAckSecurityEvent(c *gin.Context, d *Deps) {
 	if d == nil || d.DB == nil {
-		fail(c, http.StatusServiceUnavailable, nil)
+		fail(c, http.StatusServiceUnavailable, errors.New("security database unavailable"))
 		return
 	}
 	id, err := parseUintParam(c, "id")
@@ -220,7 +221,7 @@ func ohlaoAckSecurityEvent(c *gin.Context, d *Deps) {
 
 func ohlaoScanSecurity(c *gin.Context, d *Deps) {
 	if d == nil {
-		fail(c, http.StatusServiceUnavailable, nil)
+		fail(c, http.StatusServiceUnavailable, errors.New("security dependencies unavailable"))
 		return
 	}
 	var req struct {
@@ -251,7 +252,7 @@ func ohlaoGetSecurityPolicy(c *gin.Context, d *Deps) {
 
 func ohlaoSaveSecurityPolicy(c *gin.Context, d *Deps) {
 	if d == nil || d.DB == nil {
-		fail(c, http.StatusServiceUnavailable, nil)
+		fail(c, http.StatusServiceUnavailable, errors.New("security database unavailable"))
 		return
 	}
 	var req security.SecurityPolicy

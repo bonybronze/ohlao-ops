@@ -15,6 +15,7 @@ import (
 	"github.com/bejix/upstream-ops/backend/connector"
 	"github.com/bejix/upstream-ops/backend/notify"
 	"github.com/bejix/upstream-ops/backend/storage"
+	"gorm.io/gorm"
 )
 
 type ohlaoChannelCostSample struct {
@@ -74,34 +75,18 @@ func loadOHLaoChannelCostsForBusiness(ctx context.Context, d *Deps, r ohlaoBilli
 	}
 
 	if d != nil && d.DB != nil {
-		var baselines []ohlaoChannelCostSample
-		if err := d.DB.WithContext(ctx).Raw(`
-			select cs.channel_id, cs.today_cost, cs.total_cost, cs.sampled_at
-			from cost_snapshots cs
-			join (
-				select channel_id, max(sampled_at) as sampled_at
-				from cost_snapshots
-				where sampled_at < ?
-				group by channel_id
-			) b on b.channel_id = cs.channel_id and b.sampled_at = cs.sampled_at
-		`, r.Start).Scan(&baselines).Error; err != nil {
-			return nil, err
-		}
-		for _, row := range baselines {
-			addSample(row)
-		}
-
-		var rows []ohlaoChannelCostSample
-		if err := d.DB.WithContext(ctx).
-			Table("cost_snapshots").
-			Select("channel_id, today_cost, total_cost, sampled_at").
-			Where("sampled_at >= ? AND sampled_at < ?", r.Start, r.End).
-			Order("channel_id asc, sampled_at asc").
-			Scan(&rows).Error; err != nil {
-			return nil, err
-		}
-		for _, row := range rows {
-			addSample(row)
+		sampleChannelIDs, scoped := ohlaoCostSampleChannelIDs(r, channels, channelIDs, out)
+		if !scoped || len(sampleChannelIDs) > 0 {
+			baselines, rows, err := loadOHLaoChannelCostSamples(ctx, d.DB, r.Start, r.End, sampleChannelIDs)
+			if err != nil {
+				return nil, err
+			}
+			for _, row := range baselines {
+				addSample(row)
+			}
+			for _, row := range rows {
+				addSample(row)
+			}
 		}
 	}
 
@@ -1155,4 +1140,93 @@ func buildOHLaoRateMarginAlertBody(channelName string, items []ohlaoRateMonitorI
 	}
 	fmt.Fprintf(&b, "时间：%s", time.Now().Format("2006-01-02 15:04"))
 	return b.String()
+}
+
+func ohlaoCostSampleChannelIDs(
+	r ohlaoBillingRange,
+	channels []storage.Channel,
+	channelIDs map[uint]bool,
+	existing map[uint]ohlaoChannelCostResult,
+) ([]uint, bool) {
+	var candidates []uint
+	scoped := false
+	if channels != nil {
+		scoped = true
+		for _, channel := range channels {
+			if len(channelIDs) > 0 && !channelIDs[channel.ID] {
+				continue
+			}
+			candidates = append(candidates, channel.ID)
+		}
+	} else if len(channelIDs) > 0 {
+		scoped = true
+		for id := range channelIDs {
+			candidates = append(candidates, id)
+		}
+	}
+	if !scoped {
+		return nil, false
+	}
+	if len(candidates) == 0 {
+		return nil, true
+	}
+	need := make([]uint, 0, len(candidates))
+	seen := make(map[uint]bool, len(candidates))
+	for _, id := range candidates {
+		if id == 0 || seen[id] {
+			continue
+		}
+		seen[id] = true
+		if res, ok := existing[id]; ok && !res.CoverageIncomplete && r.Key != "today" {
+			continue
+		}
+		need = append(need, id)
+	}
+	sort.Slice(need, func(i, j int) bool { return need[i] < need[j] })
+	return need, true
+}
+
+func loadOHLaoChannelCostSamples(
+	ctx context.Context,
+	db *gorm.DB,
+	start, end time.Time,
+	channelIDs []uint,
+) ([]ohlaoChannelCostSample, []ohlaoChannelCostSample, error) {
+	if db == nil {
+		return nil, nil, nil
+	}
+	var baselines []ohlaoChannelCostSample
+	baselineSQL := `
+		SELECT channel_id, today_cost, total_cost, sampled_at
+		FROM (
+			SELECT channel_id, today_cost, total_cost, sampled_at,
+			       ROW_NUMBER() OVER (PARTITION BY channel_id ORDER BY sampled_at DESC, id DESC) AS rn
+			FROM cost_snapshots
+			WHERE sampled_at < ?
+	`
+	baselineArgs := []any{start}
+	if len(channelIDs) > 0 {
+		baselineSQL += " AND channel_id IN ?"
+		baselineArgs = append(baselineArgs, channelIDs)
+	}
+	baselineSQL += `
+		) ranked
+		WHERE ranked.rn = 1
+	`
+	if err := db.WithContext(ctx).Raw(baselineSQL, baselineArgs...).Scan(&baselines).Error; err != nil {
+		return nil, nil, err
+	}
+
+	var rows []ohlaoChannelCostSample
+	rowQuery := db.WithContext(ctx).
+		Table("cost_snapshots").
+		Select("channel_id, today_cost, total_cost, sampled_at").
+		Where("sampled_at >= ? AND sampled_at < ?", start, end)
+	if len(channelIDs) > 0 {
+		rowQuery = rowQuery.Where("channel_id IN ?", channelIDs)
+	}
+	if err := rowQuery.Order("channel_id asc, sampled_at asc").Scan(&rows).Error; err != nil {
+		return nil, nil, err
+	}
+	return baselines, rows, nil
 }

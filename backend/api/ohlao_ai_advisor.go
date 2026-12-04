@@ -1369,6 +1369,9 @@ func aiAdvisorRunToView(run *storage.AIAdvisorRun) aiAdvisorRunView {
 	if strings.TrimSpace(run.ResultJSON) != "" {
 		var result aiAdvisorEvaluationResult
 		if json.Unmarshal([]byte(run.ResultJSON), &result) == nil {
+			if result.Recommendations == nil {
+				result.Recommendations = []aiAdvisorRecommendation{}
+			}
 			view.Result = &result
 		}
 	}

@@ -10,12 +10,18 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+const (
+	rateMonitorJobTTL        = 15 * time.Minute
+	rateMonitorJobMaxEntries = 64
+)
+
 type rateMonitorRefresh struct {
 	running    bool
 	token      string
 	err        string
 	retryAt    time.Time
 	finishedAt time.Time
+	touchedAt  time.Time
 }
 
 func ohlaoRateMonitor(c *gin.Context, d *Deps) {
@@ -64,7 +70,10 @@ func ohlaoRateMonitor(c *gin.Context, d *Deps) {
 		return saveOHLaoRateMonitorCache(ctx, d.DB, key, r, channelKey, next)
 	})
 	d.rateMonitorMu.Lock()
-	job := *d.rateMonitorJobs[key]
+	var job rateMonitorRefresh
+	if existing := d.rateMonitorJobs[key]; existing != nil {
+		job = *existing
+	}
 	d.rateMonitorMu.Unlock()
 	snapshot.HasSnapshot = found
 	snapshot.Refreshing = job.running || (job.err == "" && (!found || job.finishedAt.After(readAt)))
@@ -83,20 +92,66 @@ func ohlaoRateMonitor(c *gin.Context, d *Deps) {
 	c.JSON(http.StatusOK, gin.H{"data": snapshot})
 }
 
+func (d *Deps) cleanupRateMonitorJobsLocked(now time.Time, protectKey string) {
+	if len(d.rateMonitorJobs) == 0 {
+		return
+	}
+	for k, entry := range d.rateMonitorJobs {
+		if entry == nil {
+			delete(d.rateMonitorJobs, k)
+			continue
+		}
+		if k == protectKey || entry.running {
+			continue
+		}
+		if !entry.finishedAt.IsZero() && now.Sub(entry.finishedAt) >= rateMonitorJobTTL && !now.Before(entry.retryAt) {
+			delete(d.rateMonitorJobs, k)
+		}
+	}
+	if _, exists := d.rateMonitorJobs[protectKey]; exists || len(d.rateMonitorJobs) < rateMonitorJobMaxEntries {
+		return
+	}
+	for len(d.rateMonitorJobs) >= rateMonitorJobMaxEntries {
+		evictKey := ""
+		var evictAt time.Time
+		for k, entry := range d.rateMonitorJobs {
+			if k == protectKey || entry == nil || entry.running {
+				continue
+			}
+			ts := entry.finishedAt
+			if ts.IsZero() {
+				ts = entry.touchedAt
+			}
+			if evictKey == "" || ts.Before(evictAt) {
+				evictKey = k
+				evictAt = ts
+			}
+		}
+		if evictKey == "" {
+			break
+		}
+		delete(d.rateMonitorJobs, evictKey)
+	}
+}
+
 // A page read only schedules work. Its cancellation does not abandon collection;
 // repeated reads join the same bounded job and failures retain the last snapshot.
 func (d *Deps) startRateMonitorRefresh(key, token string, refresh, force bool, collect func(context.Context) error) {
+	now := time.Now()
 	d.rateMonitorMu.Lock()
 	defer d.rateMonitorMu.Unlock()
 	if d.rateMonitorJobs == nil {
 		d.rateMonitorJobs = make(map[string]*rateMonitorRefresh)
 	}
+	d.cleanupRateMonitorJobsLocked(now, key)
 	job := d.rateMonitorJobs[key]
 	if job == nil {
-		job = &rateMonitorRefresh{}
+		job = &rateMonitorRefresh{touchedAt: now}
 		d.rateMonitorJobs[key] = job
+	} else {
+		job.touchedAt = now
 	}
-	if (!refresh && job.err == "") || job.running || (token != "" && token == job.token) || (!force && time.Now().Before(job.retryAt)) {
+	if (!refresh && job.err == "") || job.running || (token != "" && token == job.token) || (!force && now.Before(job.retryAt)) {
 		return
 	}
 	job.running, job.err, job.token = true, "", token
@@ -110,15 +165,18 @@ func (d *Deps) startRateMonitorRefresh(key, token string, refresh, force bool, c
 		ctx, cancel := context.WithTimeout(baseCtx, 90*time.Second)
 		defer cancel()
 		err := collect(ctx)
+		doneAt := time.Now()
 		d.rateMonitorMu.Lock()
 		defer d.rateMonitorMu.Unlock()
 		job.running = false
-		job.finishedAt = time.Now()
+		job.finishedAt = doneAt
+		job.touchedAt = doneAt
 		if err != nil {
 			job.err = err.Error()
-			job.retryAt = time.Now().Add(30 * time.Second)
+			job.retryAt = doneAt.Add(30 * time.Second)
 		} else {
 			job.retryAt = time.Time{}
 		}
+		d.cleanupRateMonitorJobsLocked(doneAt, key)
 	}()
 }

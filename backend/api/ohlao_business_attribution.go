@@ -169,6 +169,7 @@ func ohlaoCreateBusinessExternalCost(c *gin.Context, d *Deps) {
 		fail(c, http.StatusInternalServerError, err)
 		return
 	}
+	_ = clearOHLaoRateMonitorCache(ctx, d.DB)
 	c.JSON(http.StatusOK, gin.H{"data": row})
 }
 
@@ -188,6 +189,7 @@ func ohlaoDeleteBusinessExternalCost(c *gin.Context, d *Deps) {
 		fail(c, http.StatusInternalServerError, err)
 		return
 	}
+	_ = clearOHLaoRateMonitorCache(ctx, d.DB)
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
@@ -362,52 +364,55 @@ func ohlaoSaveBusinessAttribution(c *gin.Context, d *Deps) {
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
 	defer cancel()
 
-	tx := d.DB.WithContext(ctx)
-	for _, signature := range signatures {
-		var existing storage.OHLaoBusinessAttribution
-		err := tx.First(&existing, "signature = ?", signature).Error
-		next := storage.OHLaoBusinessAttribution{
-			Signature:       signature,
-			AccountID:       in.AccountID,
-			AccountName:     strings.TrimSpace(in.AccountName),
-			BaseURL:         strings.TrimSpace(in.BaseURL),
-			AccountKind:     accountKind,
-			AttributionKind: kind,
-			LedgerCategory:  classification.LedgerCategory,
-			CostCategory:    classification.CostCategory,
-			EntityKind:      classification.EntityKind,
-			EntityKey:       classification.EntityKey,
-			Label:           label,
-			ChannelID:       in.ChannelID,
-			Note:            strings.TrimSpace(in.Note),
-		}
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			if err := tx.Create(&next).Error; err != nil {
-				fail(c, http.StatusInternalServerError, err)
-				return
+	err := d.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		for _, signature := range signatures {
+			var existing storage.OHLaoBusinessAttribution
+			err := tx.First(&existing, "signature = ?", signature).Error
+			next := storage.OHLaoBusinessAttribution{
+				Signature:       signature,
+				AccountID:       in.AccountID,
+				AccountName:     strings.TrimSpace(in.AccountName),
+				BaseURL:         strings.TrimSpace(in.BaseURL),
+				AccountKind:     accountKind,
+				AttributionKind: kind,
+				LedgerCategory:  classification.LedgerCategory,
+				CostCategory:    classification.CostCategory,
+				EntityKind:      classification.EntityKind,
+				EntityKey:       classification.EntityKey,
+				Label:           label,
+				ChannelID:       in.ChannelID,
+				Note:            strings.TrimSpace(in.Note),
 			}
-			continue
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				if err := tx.Create(&next).Error; err != nil {
+					return err
+				}
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			existing.AccountID = next.AccountID
+			existing.AccountName = next.AccountName
+			existing.BaseURL = next.BaseURL
+			existing.AccountKind = next.AccountKind
+			existing.AttributionKind = next.AttributionKind
+			existing.LedgerCategory = next.LedgerCategory
+			existing.CostCategory = next.CostCategory
+			existing.EntityKind = next.EntityKind
+			existing.EntityKey = next.EntityKey
+			existing.Label = next.Label
+			existing.ChannelID = next.ChannelID
+			existing.Note = next.Note
+			if err := tx.Save(&existing).Error; err != nil {
+				return err
+			}
 		}
-		if err != nil {
-			fail(c, http.StatusInternalServerError, err)
-			return
-		}
-		existing.AccountID = next.AccountID
-		existing.AccountName = next.AccountName
-		existing.BaseURL = next.BaseURL
-		existing.AccountKind = next.AccountKind
-		existing.AttributionKind = next.AttributionKind
-		existing.LedgerCategory = next.LedgerCategory
-		existing.CostCategory = next.CostCategory
-		existing.EntityKind = next.EntityKind
-		existing.EntityKey = next.EntityKey
-		existing.Label = next.Label
-		existing.ChannelID = next.ChannelID
-		existing.Note = next.Note
-		if err := tx.Save(&existing).Error; err != nil {
-			fail(c, http.StatusInternalServerError, err)
-			return
-		}
+		return nil
+	})
+	if err != nil {
+		fail(c, http.StatusInternalServerError, err)
+		return
 	}
 	_ = clearOHLaoRateMonitorCache(ctx, d.DB)
 	c.JSON(http.StatusOK, gin.H{"ok": true})
