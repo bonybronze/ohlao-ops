@@ -5,6 +5,8 @@ package api
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"io/fs"
 	"log/slog"
@@ -109,7 +111,7 @@ type Deps struct {
 
 // Register 把所有路由挂到给定 gin engine。
 func Register(r *gin.Engine, d *Deps) {
-	r.Use(securityHeadersMiddleware(), maxRequestBodyMiddleware(10<<20))
+	r.Use(securityHeadersMiddleware(), gzipMiddleware(), maxRequestBodyMiddleware(10<<20))
 	if d != nil && d.Runtime != nil {
 		if cfg, err := config.LoadFile(d.Runtime.ConfigPath()); err == nil {
 			accounting := effectiveMainAccountingSourceConfig(*cfg)
@@ -197,6 +199,7 @@ func Register(r *gin.Engine, d *Deps) {
 // 安全起见仍然做一次前缀拦截，避免任何意外情况下"未鉴权读 index.html"压到 /api 上。
 func registerFrontend(r *gin.Engine, dist fs.FS) {
 	fileServer := http.FileServer(http.FS(dist))
+	indexCache := newSPAIndexCache(dist)
 
 	r.NoRoute(func(c *gin.Context) {
 		path := c.Request.URL.Path
@@ -231,7 +234,7 @@ func registerFrontend(r *gin.Engine, dist fs.FS) {
 			}
 		}
 
-		if serveSPAIndexHTML(c, dist, prefix) {
+		if indexCache.serve(c, prefix) {
 			return
 		}
 		c.Request.URL.Path = "/"
@@ -239,12 +242,84 @@ func registerFrontend(r *gin.Engine, dist fs.FS) {
 	})
 }
 
-func serveSPAIndexHTML(c *gin.Context, dist fs.FS, prefix string) bool {
+const maxSPAIndexCacheEntries = 16
+
+type compiledSPAIndex struct {
+	html []byte
+	etag string
+}
+
+type spaIndexCache struct {
+	rawTemplate string
+	hasTemplate bool
+	mu          sync.RWMutex
+	entries     map[string]compiledSPAIndex
+}
+
+func newSPAIndexCache(dist fs.FS) *spaIndexCache {
 	raw, err := fs.ReadFile(dist, "index.html")
 	if err != nil {
+		return &spaIndexCache{}
+	}
+	return &spaIndexCache{
+		rawTemplate: string(raw),
+		hasTemplate: true,
+		entries:     make(map[string]compiledSPAIndex),
+	}
+}
+
+func (sc *spaIndexCache) getOrCompile(prefix string) (compiledSPAIndex, bool) {
+	if sc == nil || !sc.hasTemplate {
+		return compiledSPAIndex{}, false
+	}
+	normPrefix := normalizeFrontendBasePath(prefix)
+
+	sc.mu.RLock()
+	if entry, ok := sc.entries[normPrefix]; ok {
+		sc.mu.RUnlock()
+		return entry, true
+	}
+	sc.mu.RUnlock()
+
+	entry := compileSPAIndexHTML(sc.rawTemplate, normPrefix)
+
+	sc.mu.Lock()
+	if existing, ok := sc.entries[normPrefix]; ok {
+		sc.mu.Unlock()
+		return existing, true
+	}
+	if len(sc.entries) < maxSPAIndexCacheEntries {
+		sc.entries[normPrefix] = entry
+	}
+	sc.mu.Unlock()
+	return entry, true
+}
+
+func (sc *spaIndexCache) serve(c *gin.Context, prefix string) bool {
+	entry, ok := sc.getOrCompile(prefix)
+	if !ok {
 		return false
 	}
-	html := string(raw)
+
+	c.Header("Cache-Control", "no-cache")
+	c.Header("ETag", entry.etag)
+
+	if (c.Request.Method == http.MethodGet || c.Request.Method == http.MethodHead) &&
+		matchIfNoneMatch(c.GetHeader("If-None-Match"), entry.etag) {
+		c.Status(http.StatusNotModified)
+		return true
+	}
+
+	c.Header("Content-Type", "text/html; charset=utf-8")
+	c.Status(http.StatusOK)
+	if c.Request.Method != http.MethodHead {
+		_, _ = c.Writer.Write(entry.html)
+	}
+	return true
+}
+
+func compileSPAIndexHTML(rawTemplate, prefix string) compiledSPAIndex {
+	html := rawTemplate
 	assetBase := prefix + "/assets/"
 	rootAssetPrefix := prefix + "/"
 	html = strings.ReplaceAll(html, `src="./assets/`, `src="`+assetBase)
@@ -265,13 +340,41 @@ func serveSPAIndexHTML(c *gin.Context, dist fs.FS, prefix string) bool {
 		html = inject + html
 	}
 
-	c.Header("Cache-Control", "no-cache")
-	c.Header("Content-Type", "text/html; charset=utf-8")
-	c.Status(http.StatusOK)
-	if c.Request.Method != http.MethodHead {
-		_, _ = c.Writer.WriteString(html)
+	htmlBytes := []byte(html)
+	sum := sha256.Sum256(htmlBytes)
+	etag := `W/"` + hex.EncodeToString(sum[:16]) + `"`
+	return compiledSPAIndex{
+		html: htmlBytes,
+		etag: etag,
 	}
-	return true
+}
+
+func matchIfNoneMatch(headerVal, etag string) bool {
+	if strings.TrimSpace(headerVal) == "" || etag == "" {
+		return false
+	}
+	targetOpaque := stripWeakETagPrefix(etag)
+	for _, item := range strings.Split(headerVal, ",") {
+		candidate := strings.TrimSpace(item)
+		if candidate == "" {
+			continue
+		}
+		if candidate == "*" {
+			return true
+		}
+		if stripWeakETagPrefix(candidate) == targetOpaque {
+			return true
+		}
+	}
+	return false
+}
+
+func stripWeakETagPrefix(tag string) string {
+	tag = strings.TrimSpace(tag)
+	if strings.HasPrefix(tag, "W/") || strings.HasPrefix(tag, "w/") {
+		return strings.TrimSpace(tag[2:])
+	}
+	return tag
 }
 
 func resolveFrontendBasePath(r *http.Request) string {

@@ -117,7 +117,7 @@ func ohlaoCheckSchedulerGroupAccounts(c *gin.Context, d *Deps) {
 		return
 	}
 
-	client := &http.Client{Timeout: 75 * time.Second}
+	client := sharedOutboundClient(75 * time.Second)
 	type job struct {
 		index   int
 		account ohlaoSchedulerGroupHealthAccount
@@ -293,7 +293,7 @@ func ProbeSub2APIAccountByID(ctx context.Context, db *sql.DB, configPath string,
 		return false, ""
 	}
 	group.DefaultMappedModel = modelID
-	client := &http.Client{Timeout: 12 * time.Second}
+	client := sharedOutboundClient(12 * time.Second)
 	res := testSub2APIAccount(ctx, client, baseURL, adminKey, group, account)
 	if res.OK {
 		return true, "ok"

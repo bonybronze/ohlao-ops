@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -367,7 +368,7 @@ func normalizeOwnedSiteKind(kind, name, rawURL string) string {
 func probeOwnedSite(ctx context.Context, rawURL string) (*int, *int64, error) {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	client := &http.Client{Timeout: 10 * time.Second}
+	client := sharedOutboundClient(10 * time.Second)
 	start := time.Now()
 	status, err := doOwnedSiteProbe(ctx, client, http.MethodHead, rawURL)
 	if err != nil || (status != nil && *status == http.StatusMethodNotAllowed) {
@@ -391,6 +392,7 @@ func doOwnedSiteProbe(ctx context.Context, client *http.Client, method string, r
 		return nil, err
 	}
 	defer res.Body.Close()
+	_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, 4096))
 	status := res.StatusCode
 	return &status, nil
 }

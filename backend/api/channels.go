@@ -506,7 +506,7 @@ func probeChannelConnection(ctx context.Context, rawURL string) (*channelConnect
 	}
 	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
 	defer cancel()
-	client := &http.Client{Timeout: 12 * time.Second}
+	client := sharedOutboundClient(12 * time.Second)
 	start := time.Now()
 	status, probeErr := doChannelConnectionProbe(ctx, client, http.MethodHead, siteURL)
 	if probeErr != nil || status == http.StatusMethodNotAllowed {
@@ -555,6 +555,7 @@ func doChannelConnectionProbe(ctx context.Context, client *http.Client, method s
 		return 0, err
 	}
 	defer res.Body.Close()
+	_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, 4096))
 	return res.StatusCode, nil
 }
 

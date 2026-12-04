@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"net"
 	"net/http"
 	"net/url"
 	"sort"
@@ -31,20 +30,8 @@ type Client struct {
 }
 
 func New() *Client {
-	transport := &http.Transport{
-		Proxy: http.ProxyFromEnvironment,
-		DialContext: (&net.Dialer{
-			Timeout:   10 * time.Second,
-			KeepAlive: 30 * time.Second,
-		}).DialContext,
-		TLSHandshakeTimeout:   10 * time.Second,
-		ResponseHeaderTimeout: 25 * time.Second,
-		IdleConnTimeout:       30 * time.Second,
-		MaxIdleConns:          32,
-		MaxIdleConnsPerHost:   4,
-	}
 	c := resty.New().
-		SetTransport(transport).
+		SetTransport(connector.PooledTransport()).
 		SetTimeout(30*time.Second).
 		SetHeader("User-Agent", "upstream-ops/0.1").
 		SetHeader("Accept", "application/json")
@@ -55,6 +42,7 @@ func (c *Client) SetProxy(proxyURL string) {
 	if strings.TrimSpace(proxyURL) == "" {
 		return
 	}
+	c.http.SetTransport(connector.ClonePooledTransport())
 	c.http.SetProxy(proxyURL)
 }
 

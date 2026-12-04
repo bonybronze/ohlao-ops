@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"os"
@@ -43,10 +44,12 @@ type versionFlight struct {
 
 var (
 	githubLatestReleaseURL = defaultGitHubLatestRelease
-	githubReleaseClient    = &http.Client{Timeout: 2 * time.Second}
+	githubReleaseClient    = sharedOutboundClient(2 * time.Second)
 	versionCacheMu         sync.Mutex
 	versionCache           = map[string]versionCacheEntry{}
 	versionFlights         = map[string]*versionFlight{}
+	proxyVersionClientMu   sync.Mutex
+	proxyVersionClients    = map[string]*http.Client{}
 )
 
 func resetVersionCache() {
@@ -54,6 +57,15 @@ func resetVersionCache() {
 	versionCache = map[string]versionCacheEntry{}
 	versionFlights = map[string]*versionFlight{}
 	versionCacheMu.Unlock()
+
+	proxyVersionClientMu.Lock()
+	for _, client := range proxyVersionClients {
+		if tr, ok := client.Transport.(*http.Transport); ok {
+			tr.CloseIdleConnections()
+		}
+	}
+	proxyVersionClients = map[string]*http.Client{}
+	proxyVersionClientMu.Unlock()
 }
 
 type versionResponse struct {
@@ -163,11 +175,6 @@ func buildVersionResponse(ctx context.Context, d *Deps, force bool) versionRespo
 	versionCacheMu.Unlock()
 
 	client := versionCheckClient(proxyCfg, baseClient, force)
-	if client != baseClient {
-		if tr, ok := client.Transport.(*http.Transport); ok {
-			defer tr.CloseIdleConnections()
-		}
-	}
 	latest, releaseURL, err := fetchLatestGitHubRelease(ctx, client, latestReleaseURL, repoURL)
 	if err != nil && client != baseClient {
 		// A stale or unavailable egress proxy must not make GitHub update checks
@@ -228,12 +235,26 @@ func versionCheckClient(proxyCfg config.ProxyConfig, baseClient *http.Client, fo
 	if err != nil {
 		return baseClient
 	}
-	return &http.Client{
-		Timeout: baseClient.Timeout,
-		Transport: &http.Transport{
-			Proxy: http.ProxyURL(u),
-		},
+	normalizedProxy := u.String()
+	proxyVersionClientMu.Lock()
+	defer proxyVersionClientMu.Unlock()
+	if client, ok := proxyVersionClients[normalizedProxy]; ok {
+		return client
 	}
+	transport := getSharedOutboundTransport().Clone()
+	transport.Proxy = http.ProxyURL(u)
+	timeout := baseClient.Timeout
+	if timeout <= 0 {
+		timeout = githubReleaseClient.Timeout
+	}
+	client := &http.Client{
+		Timeout:   timeout,
+		Transport: transport,
+	}
+	if len(proxyVersionClients) < 8 {
+		proxyVersionClients[normalizedProxy] = client
+	}
+	return client
 }
 
 func fetchLatestGitHubRelease(ctx context.Context, client *http.Client, latestReleaseURL, repoURL string) (string, string, error) {
@@ -264,7 +285,7 @@ func fetchLatestGitHubRelease(ctx context.Context, client *http.Client, latestRe
 	}
 
 	var release githubReleaseResponse
-	if err := json.NewDecoder(resp.Body).Decode(&release); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&release); err != nil {
 		return "", "", err
 	}
 	if strings.TrimSpace(release.TagName) == "" {

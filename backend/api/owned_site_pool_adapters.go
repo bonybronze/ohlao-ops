@@ -632,7 +632,7 @@ func getCollectorJSON(ctx context.Context, rawURL, secret string, out *any) erro
 		req.Header.Set("X-API-Key", secret)
 		req.Header.Set("Authorization", "Bearer "+secret)
 	}
-	client := &http.Client{Timeout: 20 * time.Second}
+	client := sharedOutboundClient(20 * time.Second)
 	resp, err := client.Do(req)
 	if err != nil {
 		return err

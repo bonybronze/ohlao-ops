@@ -115,7 +115,7 @@ func ohlaoQuickBootstrap(c *gin.Context, d *Deps) {
 	ctx, cancel := contextWithTimeout(c, 35*time.Second)
 	defer cancel()
 
-	httpClient := &http.Client{Timeout: 8 * time.Second}
+	httpClient := sharedOutboundClient(8 * time.Second)
 	detected := platformHint
 	if detected == "" || detected == "auto" {
 		if probed := detectUpstreamSitePlatform(ctx, httpClient, siteURL); probed != "" {

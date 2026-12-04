@@ -13,6 +13,8 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"net"
+	"net/http"
 	"strings"
 	"sync"
 	"time"
@@ -486,4 +488,40 @@ func For(t ChannelType) (Connector, error) {
 		return nil, fmt.Errorf("connector %q is not registered (did you forget the blank import?)", t)
 	}
 	return f(), nil
+}
+
+var (
+	pooledTransportOnce sync.Once
+	pooledTransport     *http.Transport
+)
+
+// PooledTransport returns the shared connection-pooled Transport for upstream connectors.
+// Callers that mutate per-client fields (such as Proxy) must use ClonePooledTransport.
+func PooledTransport() *http.Transport {
+	pooledTransportOnce.Do(func() {
+		var t *http.Transport
+		if dt, ok := http.DefaultTransport.(*http.Transport); ok && dt != nil {
+			t = dt.Clone()
+		} else {
+			t = &http.Transport{
+				Proxy: http.ProxyFromEnvironment,
+			}
+		}
+		t.DialContext = (&net.Dialer{
+			Timeout:   10 * time.Second,
+			KeepAlive: 30 * time.Second,
+		}).DialContext
+		t.TLSHandshakeTimeout = 8 * time.Second
+		t.ResponseHeaderTimeout = 25 * time.Second
+		t.IdleConnTimeout = 90 * time.Second
+		t.MaxIdleConns = 64
+		t.MaxIdleConnsPerHost = 12
+		pooledTransport = t
+	})
+	return pooledTransport
+}
+
+// ClonePooledTransport returns a fresh transport copy safe for per-instance proxy configuration.
+func ClonePooledTransport() *http.Transport {
+	return PooledTransport().Clone()
 }

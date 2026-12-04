@@ -36,8 +36,10 @@ ARG TARGETARCH
 COPY go.mod go.sum ./
 RUN go mod download
 
-# 然后整份源码
-COPY . ./
+# 仅拷贝后端编译所需源码，避免无关文件变动破坏 Go 层缓存
+COPY backend/ ./backend/
+COPY cmd/ ./cmd/
+COPY web/ ./web/
 
 # 关键：把前端 dist 替换掉占位的 web/dist，让 //go:embed 抓到真东西
 RUN rm -rf ./web/dist
