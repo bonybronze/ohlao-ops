@@ -98,6 +98,13 @@ import {
 import { Metric, PanelRefreshControl, usePanelAutoRefresh } from "@/features/operations/ui-controls"
 
 
+function parseStoredStringArray(raw: string | null): string[] {
+  if (!raw) return []
+  const parsed: unknown = JSON.parse(raw)
+  if (!Array.isArray(parsed)) return []
+  return parsed.filter((item): item is string => typeof item === "string")
+}
+
 export function UpstreamActivityCard({
   announcements,
   changes,
@@ -120,10 +127,8 @@ export function UpstreamActivityCard({
 
   useEffect(() => {
     try {
-      const stored = safeStorageGet(ANNOUNCEMENT_READ_KEY)
-      if (stored) setReadAnnouncements(JSON.parse(stored))
-      const dismissed = safeStorageGet(ANNOUNCEMENT_DISMISSED_KEY)
-      if (dismissed) setDismissedAnnouncements(JSON.parse(dismissed))
+      setReadAnnouncements(parseStoredStringArray(safeStorageGet(ANNOUNCEMENT_READ_KEY)))
+      setDismissedAnnouncements(parseStoredStringArray(safeStorageGet(ANNOUNCEMENT_DISMISSED_KEY)))
     } catch {
       setReadAnnouncements([])
       setDismissedAnnouncements([])
@@ -331,7 +336,7 @@ export function UpstreamActivityCard({
       </Dialog>
 
       <Dialog open={selectedAnnouncement != null} onOpenChange={(open) => !open && setSelectedAnnouncement(null)}>
-        <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-3xl">
+        <DialogContent className="max-h-[85vh] w-[calc(100vw-2rem)] overflow-y-auto sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>{selectedAnnouncement?.title || "上游公告"}</DialogTitle>
             <DialogDescription className="sr-only">查看所选上游公告的发布时间与详细正文。</DialogDescription>

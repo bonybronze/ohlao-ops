@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import { ChevronDown, History, Layers3, Play, RefreshCw, RotateCcw, Save, ShieldCheck, Undo2 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
@@ -107,7 +107,7 @@ export function AdaptiveDispatchPanel({
 
   const attention = useMemo(() => {
     const states = snapshot?.states ?? []
-    const isObserve = (snapshot?.config.mode ?? "observe") === "observe"
+    const isObserve = (snapshot?.config?.mode ?? "observe") === "observe"
     return states
       .filter((item) =>
         isObserve
@@ -121,14 +121,31 @@ export function AdaptiveDispatchPanel({
           b.source_error_rate_1m - a.source_error_rate_1m,
       )
       .slice(0, 16)
-  }, [snapshot?.config.mode, snapshot?.states])
+  }, [snapshot?.config?.mode, snapshot?.states])
+
+  const draftRef = useRef(draft)
+  draftRef.current = draft
+  const syncedDraftJsonRef = useRef<string>(JSON.stringify(adaptiveToDraft(snapshot)))
 
   useEffect(() => {
-    setDraft(adaptiveToDraft(snapshot))
+    const next = adaptiveToDraft(snapshot)
+    const nextJson = JSON.stringify(next)
+    if (nextJson === syncedDraftJsonRef.current) return
+    const currentDraftJson = JSON.stringify(draftRef.current)
+    // 仅首次同步或草稿未被用户修改（或已与最新快照一致）时才刷新草稿，防止后台轮询覆盖未保存编辑
+    if (currentDraftJson !== syncedDraftJsonRef.current && currentDraftJson !== nextJson) {
+      return
+    }
+    syncedDraftJsonRef.current = nextJson
+    if (currentDraftJson !== nextJson) {
+      setDraft(next)
+    }
   }, [snapshot])
 
   function resetDraft() {
-    setDraft(adaptiveToDraft(snapshot))
+    const next = adaptiveToDraft(snapshot)
+    syncedDraftJsonRef.current = JSON.stringify(next)
+    setDraft(next)
   }
 
   function applyPreset(presetId: Exclude<AdaptiveDispatchPreset, "custom">) {
@@ -196,6 +213,9 @@ export function AdaptiveDispatchPanel({
         method: "PATCH",
         body: JSON.stringify(payload),
       })
+      const next = adaptiveToDraft(result)
+      syncedDraftJsonRef.current = JSON.stringify(next)
+      setDraft(next)
       onSaved(result)
       toast.success(`调度策略已保存（${adaptiveModeLabel(result.config.mode)}）`)
     } catch (err) {
@@ -243,7 +263,8 @@ export function AdaptiveDispatchPanel({
         onSaved(res.snapshot)
       }
       if (res.failed > 0) {
-        toast.warning(`已回滚 ${res.rolled_back} 个账号，${res.failed} 个失败：${res.errors[0] ?? ""}`)
+        const firstErr = Array.isArray(res.errors) ? (res.errors[0] ?? "") : ""
+        toast.warning(`已回滚 ${res.rolled_back} 个账号，${res.failed} 个失败：${firstErr}`)
       } else {
         toast.success(`已将 ${res.rolled_back} 个账号恢复至人工基线`)
       }
@@ -662,7 +683,7 @@ export function AdaptiveDispatchPanel({
                   <TableHead>来源</TableHead>
                   <TableHead>状态</TableHead>
                   <TableHead>当前实际</TableHead>
-                  <TableHead>{snapshot.config.mode === "observe" ? "演练拟议" : "最近动作"}</TableHead>
+                  <TableHead>{snapshot.config?.mode === "observe" ? "演练拟议" : "最近动作"}</TableHead>
                   <TableHead>短窗</TableHead>
                   <TableHead>15 分钟</TableHead>
                   <TableHead>TTFT P90</TableHead>
@@ -829,26 +850,27 @@ export function AdaptiveStateBadge({ state }: { state: string }) {
 }
 
 export function adaptiveToDraft(snapshot: OHLaoAdaptiveDispatchSnapshot | null): AdaptiveDispatchDraft {
+  const cfg = snapshot?.config
   return {
-    enabled: snapshot?.config.enabled ?? true,
-    mode: snapshot?.config.mode ?? "observe",
-    preset: snapshot?.config.preset ?? "balanced",
-    priorityProfile: snapshot?.config.priorityProfile ?? "profit",
-    enabledGroupIds: snapshot?.config.enabled_group_ids ? [...snapshot.config.enabled_group_ids] : [],
-    autoPriority: snapshot?.config.autoPriority ?? true,
-    autoPause: snapshot?.config.autoPause ?? true,
-    autoRecover: snapshot?.config.autoRecover ?? true,
-    balanceGuardEnabled: snapshot?.config.balance_guard_enabled ?? true,
-    halfOpenProbeEnabled: snapshot?.config.half_open_probe_enabled ?? false,
-    minAvailablePerGroup: String(snapshot?.config.minAvailablePerGroup ?? 2),
-    queueGuardEnabled: snapshot?.config.queueGuardEnabled ?? true,
-    queueDepthThreshold: String(snapshot?.config.queueDepthThreshold ?? 100),
-    intervalSeconds: String(adaptiveIntervalSeconds(snapshot?.config.cron, 30)),
-    confirmationSeconds: String(snapshot?.config.confirmationSeconds ?? 60),
-    cooldownSeconds: String(snapshot?.config.cooldownSeconds ?? 300),
-    observePriority: String(snapshot?.config.observePriority ?? 300),
-    degradedPriority: String(snapshot?.config.degradedPriority ?? 600),
-    openPriority: String(snapshot?.config.openPriority ?? 999),
+    enabled: cfg?.enabled ?? true,
+    mode: cfg?.mode ?? "observe",
+    preset: cfg?.preset ?? "balanced",
+    priorityProfile: cfg?.priorityProfile ?? "profit",
+    enabledGroupIds: Array.isArray(cfg?.enabled_group_ids) ? [...cfg.enabled_group_ids] : [],
+    autoPriority: cfg?.autoPriority ?? true,
+    autoPause: cfg?.autoPause ?? true,
+    autoRecover: cfg?.autoRecover ?? true,
+    balanceGuardEnabled: cfg?.balance_guard_enabled ?? true,
+    halfOpenProbeEnabled: cfg?.half_open_probe_enabled ?? false,
+    minAvailablePerGroup: String(cfg?.minAvailablePerGroup ?? 2),
+    queueGuardEnabled: cfg?.queueGuardEnabled ?? true,
+    queueDepthThreshold: String(cfg?.queueDepthThreshold ?? 100),
+    intervalSeconds: String(adaptiveIntervalSeconds(cfg?.cron, 30)),
+    confirmationSeconds: String(cfg?.confirmationSeconds ?? 60),
+    cooldownSeconds: String(cfg?.cooldownSeconds ?? 300),
+    observePriority: String(cfg?.observePriority ?? 300),
+    degradedPriority: String(cfg?.degradedPriority ?? 600),
+    openPriority: String(cfg?.openPriority ?? 999),
   }
 }
 

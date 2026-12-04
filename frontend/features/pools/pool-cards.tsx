@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { relativeTime } from "@/lib/format"
-import { cn } from "@/lib/utils"
+import { cn, safeExternalURL } from "@/lib/utils"
 import type { OwnedSite } from "@/lib/api-types"
 
 import { accountChannelLabel, accountPoolTypeLabel, formatCompactNumber, formatMs, formatPercent, formatRateMultiplier, hasMonitorStatusSample, healthCardClass, isMonitorStatusRowActive, isMonitorStatusRowEnabled, ledgerToneClass, ownedSiteStatusRow, toneBadgeClass, toneDotClass, toneTextClass, type AccountGroupStatus, type MonitorStatusRow, type StatusFilter } from "@/features/pools/shared"
@@ -260,6 +260,7 @@ export function OwnedMonitorManageRow({
   onDelete: (site: OwnedSite) => void
 }) {
   const row = ownedSiteStatusRow(site)
+  const safeSiteURL = safeExternalURL(site.url)
   return (
     <div className={cn("rounded-lg border bg-background p-3 shadow-sm transition-colors hover:bg-muted/20", healthCardClass(row.tone))}>
       <div className="flex items-start justify-between gap-3">
@@ -271,14 +272,20 @@ export function OwnedMonitorManageRow({
               {row.statusLabel}
             </Badge>
           </div>
-          <a
-            href={site.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-1 block truncate text-xs text-muted-foreground hover:text-brand hover:underline"
-          >
-            {site.url}
-          </a>
+          {safeSiteURL ? (
+            <a
+              href={safeSiteURL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-1 block truncate text-xs text-muted-foreground hover:text-brand hover:underline"
+            >
+              {site.url}
+            </a>
+          ) : (
+            <span className="mt-1 block truncate text-xs text-muted-foreground" title={site.url || undefined}>
+              {site.url || "-"}
+            </span>
+          )}
         </div>
         <Badge variant="outline" className="shrink-0 border-border bg-muted/30 text-[0.75rem] text-muted-foreground">
           {accountPoolTypeLabel(site)}

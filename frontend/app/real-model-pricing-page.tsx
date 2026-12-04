@@ -694,7 +694,7 @@ export function RealModelPricingPage() {
                   {ch.abnormal_reasons && ch.abnormal_reasons.length > 0 ? (
                     <p
                       title={ch.abnormal_reasons.join("；")}
-                      className={cn("truncate rounded-md border px-2 py-0.5 text-[10.5px] leading-tight", meta.badge)}
+                      className={cn("truncate rounded-md border px-2 py-0.5 text-[0.75rem] leading-tight", meta.badge)}
                     >
                       {ch.abnormal_reasons[0]}
                     </p>
@@ -749,7 +749,7 @@ export function RealModelPricingPage() {
                           {ch.profit_rate != null ? ` · ${percentText(ch.profit_rate)}` : ""}
                         </p>
                       </div>
-                      <div className="mt-2 space-y-0.5 font-mono text-[10.5px] leading-tight text-muted-foreground tabular-nums">
+                      <div className="mt-2 space-y-0.5 font-mono text-[0.75rem] leading-tight text-muted-foreground tabular-nums">
                         <p className="truncate">
                           实扣 ${decimal(ch.captured_upstream_quota, 2)} / 应扣 ${decimal(ch.expected_upstream_quota, 2)}
                         </p>

@@ -59,7 +59,10 @@ function sourceLabel(source?: string) {
   }
 }
 
-function dateTime(value: string) {
+function dateTime(value?: string | null) {
+  if (!value) return "—"
+  const parsed = new Date(value)
+  if (Number.isNaN(parsed.getTime())) return "—"
   return new Intl.DateTimeFormat("zh-CN", {
     timeZone: "Asia/Shanghai",
     year: "numeric",
@@ -69,7 +72,11 @@ function dateTime(value: string) {
     minute: "2-digit",
     second: "2-digit",
     hour12: false,
-  }).format(new Date(value))
+  }).format(parsed)
+}
+
+function safeRound4(value?: number | null) {
+  return Number.isFinite(value) ? Number((value as number).toFixed(4)) : 0
 }
 
 function isNegativeBalance(balance?: number) {
@@ -144,14 +151,15 @@ export function RechargeLedgerView({
   useEffect(() => {
     if (!selectionReady || !ledger.data || selectionInitializedRef.current) return
     selectionInitializedRef.current = true
-    const visibleIDs = new Set(ledger.data.channels.map((item) => item.channel_id))
+    const channels = ledger.data.channels ?? []
+    const visibleIDs = new Set(channels.map((item) => item.channel_id))
     const saved = savedSelectionRef.current
     if (saved != null) {
       setSelectedChannelIDs(new Set([...saved].filter((id) => visibleIDs.has(id))))
       return
     }
     setSelectedChannelIDs(new Set(
-      ledger.data.channels
+      channels
         .filter((item) => isPendingChannel(item) || isNegativeBalance(stageBalance(item)))
         .map((item) => item.channel_id),
     ))
@@ -219,11 +227,12 @@ export function RechargeLedgerView({
       .slice(0, 8)
       .map((item) => {
         const consumption = item.range_consumption ?? 0
+        const recharge = item.range_recharge ?? 0
         return {
           name: item.channel_name || `渠道 #${item.channel_id}`,
-          primary: Number(item.range_recharge.toFixed(4)),
-          secondary: Number(consumption.toFixed(4)),
-          margin: Number((item.range_recharge - consumption).toFixed(4)),
+          primary: safeRound4(recharge),
+          secondary: safeRound4(consumption),
+          margin: safeRound4(recharge - consumption),
         }
       })
   }, [channelRows])
@@ -242,9 +251,9 @@ export function RechargeLedgerView({
         const bal = stageBalance(item) ?? 0
         return {
           name: item.channel_name || `渠道 #${item.channel_id}`,
-          balance: Number(bal.toFixed(4)),
-          recharge: Number(item.range_recharge.toFixed(4)),
-          consumption: Number((item.range_consumption ?? 0).toFixed(4)),
+          balance: safeRound4(bal),
+          recharge: safeRound4(item.range_recharge),
+          consumption: safeRound4(item.range_consumption ?? 0),
           negative: isNegativeBalance(bal),
         }
       })

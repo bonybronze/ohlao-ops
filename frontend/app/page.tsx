@@ -688,7 +688,11 @@ function DetachedInstanceHome({ site, loading }: { site: OwnedSite | null; loadi
               <TableBody>
                 {data.recent_usage.map((item) => (
                   <TableRow key={item.id}>
-                    <TableCell className="pl-4 text-xs text-muted-foreground">{relativeTime(new Date(item.created_at * 1000).toISOString())}</TableCell>
+                    <TableCell className="pl-4 text-xs text-muted-foreground">
+                      {Number.isFinite(item.created_at) && item.created_at > 0
+                        ? relativeTime(new Date(item.created_at * 1000).toISOString())
+                        : "—"}
+                    </TableCell>
                     <TableCell><p className="font-medium">{item.username || "-"}</p><p className="text-xs text-muted-foreground">{item.model || "-"}</p></TableCell>
                     <TableCell className="text-xs">{item.channel_name || "-"}</TableCell>
                     <TableCell className="pr-4 text-right font-mono text-xs tabular-nums">{money(item.amount)}</TableCell>

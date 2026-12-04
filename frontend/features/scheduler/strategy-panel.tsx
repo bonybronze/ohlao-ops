@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import { RotateCcw, Save } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
@@ -49,8 +49,16 @@ export function SchedulerStrategyPanel({
   const controlsDisabled = !canWrite || saving
   const saveDisabled = !strategy || !canWrite || !dirty || saving
 
+  const dirtyRef = useRef(dirty)
+  dirtyRef.current = dirty
+  const syncedStrategyJsonRef = useRef<string>(JSON.stringify(strategyToDraft(strategy)))
+
   useEffect(() => {
-    setDraft(strategyToDraft(strategy))
+    const next = strategyToDraft(strategy)
+    const nextJson = JSON.stringify(next)
+    if (dirtyRef.current || nextJson === syncedStrategyJsonRef.current) return
+    syncedStrategyJsonRef.current = nextJson
+    setDraft(next)
     setDirty(false)
   }, [strategy])
 
@@ -70,7 +78,9 @@ export function SchedulerStrategyPanel({
   }
 
   function resetDraft() {
-    setDraft(strategyToDraft(strategy))
+    const next = strategyToDraft(strategy)
+    syncedStrategyJsonRef.current = JSON.stringify(next)
+    setDraft(next)
     setDirty(false)
   }
 
@@ -119,7 +129,9 @@ export function SchedulerStrategyPanel({
         method: "PATCH",
         body: JSON.stringify(payload),
       })
-      setDraft(strategyToDraft(result.strategy))
+      const next = strategyToDraft(result.strategy)
+      syncedStrategyJsonRef.current = JSON.stringify(next)
+      setDraft(next)
       setDirty(false)
       toast.success(`策略已保存，更新 ${result.updated.length} 项`)
       onSaved()
@@ -369,7 +381,7 @@ export function schedulerWeightRows(strategy?: OHLaoSchedulerStrategy) {
 export function strategyToDraft(strategy?: OHLaoSchedulerStrategy): SchedulerStrategyDraft {
   const weights: Record<string, string> = {}
   for (const item of schedulerWeightRows(strategy)) {
-    const current = strategy?.weights.find((weight) => weight.key === item.key)
+    const current = (strategy?.weights ?? []).find((weight) => weight.key === item.key)
     weights[item.key] = current?.value == null ? "" : formatWeight(current.value)
   }
   return {

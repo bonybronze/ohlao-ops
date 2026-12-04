@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { Link } from "react-router-dom"
 import { ArrowLeft, Download, RefreshCw, Search, TrendingUp } from "lucide-react"
 import { toast } from "sonner"
@@ -49,23 +49,46 @@ export default function AnalysisChannelsPage() {
   const [page, setPage] = useState<number>(1)
 
   const query = useMemo(() => buildClosureQuery(range, customStart, customEnd), [customEnd, customStart, range])
+  const abortRef = useRef<AbortController | null>(null)
+  const mountedRef = useRef(true)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      abortRef.current?.abort()
+    }
+  }, [])
 
   async function load(q: string) {
+    abortRef.current?.abort()
+    const controller = new AbortController()
+    abortRef.current = controller
     setLoading(true)
     setError(null)
     try {
-      const data = await apiFetch<OHLaoDailyAccountingSnapshot>(`/ohlao/daily-accounting-closures?${q}`)
+      const data = await apiFetch<OHLaoDailyAccountingSnapshot>(
+        `/ohlao/daily-accounting-closures?${q}`,
+        { signal: controller.signal },
+      )
+      if (controller.signal.aborted || !mountedRef.current) return
       setSnapshot(data)
     } catch (err) {
+      if (controller.signal.aborted || !mountedRef.current) return
       setError(err instanceof Error ? err.message : "读取渠道毛利排行失败")
     } finally {
-      setLoading(false)
+      if (!controller.signal.aborted && mountedRef.current) {
+        setLoading(false)
+      }
     }
   }
 
   useEffect(() => {
     if (!isMainInstance || !sub2Connected) return
     void load(query)
+    return () => {
+      abortRef.current?.abort()
+    }
   }, [isMainInstance, query, sub2Connected])
 
   useEffect(() => {
@@ -88,8 +111,8 @@ export default function AnalysisChannelsPage() {
     }
   }
 
-  const allRows = snapshot?.channel_summary ?? []
-  const maxAbsMargin = Math.max(...allRows.map((item) => Math.abs(item.channel_margin)), 1)
+  const allRows = Array.isArray(snapshot?.channel_summary) ? snapshot.channel_summary : []
+  const maxAbsMargin = Math.max(...allRows.map((item) => Math.abs(item.channel_margin ?? 0)), 1)
 
   const filteredRows = useMemo(() => {
     const keyword = searchQuery.trim().toLowerCase()
@@ -99,7 +122,7 @@ export default function AnalysisChannelsPage() {
       }
       if (profitFilter === "positive" && item.channel_margin < 0) return false
       if (profitFilter === "negative" && item.channel_margin >= 0) return false
-      if (keyword && !item.channel_name.toLowerCase().includes(keyword)) return false
+      if (keyword && !(item.channel_name ?? "").toLowerCase().includes(keyword)) return false
       return true
     })
     return list.slice().sort((a, b) => {
@@ -195,7 +218,7 @@ export default function AnalysisChannelsPage() {
             size="sm"
             className="h-9 gap-1.5"
             onClick={() => void exportExcel()}
-            disabled={!snapshot || snapshot.items.length === 0 || loading}
+            disabled={(snapshot?.items?.length ?? 0) === 0 || loading}
           >
             <Download className="size-3.5" />
             导出 Excel
@@ -338,11 +361,11 @@ export default function AnalysisChannelsPage() {
                       {(currentPage - 1) * pageSize + idx + 1}
                     </TableCell>
                     <TableCell>
-                      <p className="font-medium">{ch.channel_name}</p>
+                      <p className="font-medium">{ch.channel_name || `渠道 #${ch.channel_id}`}</p>
                       {ch.channel_type ? <p className="text-[0.75rem] text-muted-foreground">{channelTypeLabel(ch.channel_type as ChannelType)}</p> : null}
                     </TableCell>
-                    <TableCell className="text-right font-mono text-xs tabular-nums">{ch.days} 天</TableCell>
-                    <TableCell className="text-right font-mono text-xs tabular-nums">{ch.requests.toLocaleString()}</TableCell>
+                    <TableCell className="text-right font-mono text-xs tabular-nums">{ch.days ?? 0} 天</TableCell>
+                    <TableCell className="text-right font-mono text-xs tabular-nums">{(ch.requests ?? 0).toLocaleString()}</TableCell>
                     <TableCell className="text-right font-mono text-xs tabular-nums">{money(ch.customer_revenue, { precise: true })}</TableCell>
                     <TableCell className="text-right font-mono text-xs tabular-nums">{money(ch.channel_cost, { precise: true })}</TableCell>
                     <TableCell className={cn("text-right font-mono text-xs font-semibold tabular-nums", ch.channel_margin < 0 ? "text-danger" : "text-success")}>

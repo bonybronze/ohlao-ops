@@ -564,7 +564,7 @@ export function SettingsBackupProxySections({
                   />
                   <MiniMetric
                     title="数据库类型"
-                    value={backupInfo.database_driver.toUpperCase()}
+                    value={(backupInfo.database_driver ?? "").toUpperCase() || "—"}
                     hint={backupInfo.database_path || "非文件型数据库"}
                   />
                   <MiniMetric
@@ -582,14 +582,14 @@ export function SettingsBackupProxySections({
                   />
                   <MiniMetric
                     title="备份数量"
-                    value={String(backupInfo.backups.length)}
+                    value={String((backupInfo.backups ?? []).length)}
                     hint={backupInfo.backup_dir}
                   />
                 </div>
 
                 <NoteBox title="边界说明">{backupInfo.note}</NoteBox>
                 <div className="grid gap-3 xl:grid-cols-2">
-                  {backupInfo.lines.map((line) => (
+                  {(backupInfo.lines ?? []).map((line) => (
                     <div
                       key={line.key}
                       className="rounded-lg border border-border bg-background/80 p-4"
@@ -880,7 +880,7 @@ export function SettingsBackupProxySections({
                   />
                 </div>
 
-                {backupInfo.backups.length === 0 ? (
+                {(backupInfo.backups ?? []).length === 0 ? (
                   <EmptyPanel
                     title="还没有 OPS 备份"
                     description="建议在升级、迁移、批量导入渠道或调整通知规则之前手动创建一份。"
@@ -893,7 +893,7 @@ export function SettingsBackupProxySections({
                       <span className="text-right">操作</span>
                     </div>
                     <div className="divide-y divide-border">
-                      {backupInfo.backups.slice(0, 8).map((file) => (
+                      {(backupInfo.backups ?? []).slice(0, 8).map((file) => (
                         <div
                           key={file.name}
                           className="grid grid-cols-[minmax(0,1fr)_120px_120px] items-center gap-3 px-3 py-2.5 text-sm"

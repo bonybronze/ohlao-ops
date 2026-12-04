@@ -1,6 +1,6 @@
 "use client"
 
-import { lazy, Suspense, useEffect, useMemo, useState } from "react"
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react"
 import {
   AlertTriangle,
   ArrowRightLeft,
@@ -248,20 +248,44 @@ export default function DailyAccountingView() {
   }
 
   const query = useMemo(() => rangeQuery(range, customStart, customEnd, selectedMonth), [range, customStart, customEnd, selectedMonth])
+  const closuresAbortRef = useRef<AbortController | null>(null)
+  const mountedRef = useRef(true)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      closuresAbortRef.current?.abort()
+    }
+  }, [])
 
   async function loadClosures() {
+    closuresAbortRef.current?.abort()
+    const controller = new AbortController()
+    closuresAbortRef.current = controller
     setLoading(true)
     try {
-      setSnapshot(await apiFetch<OHLaoDailyAccountingSnapshot>(`/ohlao/daily-accounting-closures?${query}&include_details=false`))
+      const data = await apiFetch<OHLaoDailyAccountingSnapshot>(
+        `/ohlao/daily-accounting-closures?${query}&include_details=false`,
+        { signal: controller.signal },
+      )
+      if (controller.signal.aborted || !mountedRef.current) return
+      setSnapshot(data)
     } catch (error) {
+      if (controller.signal.aborted || !mountedRef.current) return
       toast.error(error instanceof Error ? error.message : "读取历史结账失败")
     } finally {
-      setLoading(false)
+      if (!controller.signal.aborted && mountedRef.current) {
+        setLoading(false)
+      }
     }
   }
 
   useEffect(() => {
     void loadClosures()
+    return () => {
+      closuresAbortRef.current?.abort()
+    }
   }, [query])
 
   async function collectDay(businessDate: string, recompute = false) {
@@ -271,7 +295,7 @@ export default function DailyAccountingView() {
     }
     setEditingChannelID(null)
     setEditingChannelCost("")
-    const existing = snapshot?.items.find((item) => item.business_date === businessDate)
+    const existing = (snapshot?.items ?? []).find((item) => item.business_date === businessDate)
     if (existing && !recompute) {
       setDraft(closureToDraft(existing))
       setDetailsOpen(false)
@@ -544,17 +568,19 @@ export default function DailyAccountingView() {
   const uncollectedRawCount = (snapshot?.items ?? []).filter((item) => !item.raw_snapshot).length
   const pendingRawByDate = new Map((snapshot?.unconfirmed_raw_attempts ?? []).map((attempt) => [attempt.business_date, attempt]))
   const chartTrendPoints = useMemo<FinanceDailyPoint[]>(() => {
-    return (snapshot?.items ?? [])
+    const safeFixed4 = (value?: number | null) => (Number.isFinite(value) ? Number((value as number).toFixed(4)) : 0)
+    const items = Array.isArray(snapshot?.items) ? snapshot.items : []
+    return items
       .slice()
-      .sort((a, b) => a.business_date.localeCompare(b.business_date))
+      .sort((a, b) => (a.business_date ?? "").localeCompare(b.business_date ?? ""))
       .map((item) => ({
-        date: item.business_date.slice(5),
-        revenue: Number(item.customer_revenue.toFixed(4)),
-        cost: Number((item.channel_cost + item.external_cost).toFixed(4)),
-        channelCost: Number(item.channel_cost.toFixed(4)),
-        externalCost: Number(item.external_cost.toFixed(4)),
-        adminCost: Number(item.administrator_cost.toFixed(4)),
-        profit: Number(item.operating_profit.toFixed(4)),
+        date: (item.business_date ?? "").slice(5),
+        revenue: safeFixed4(item.customer_revenue),
+        cost: safeFixed4((item.channel_cost ?? 0) + (item.external_cost ?? 0)),
+        channelCost: safeFixed4(item.channel_cost),
+        externalCost: safeFixed4(item.external_cost),
+        adminCost: safeFixed4(item.administrator_cost),
+        profit: safeFixed4(item.operating_profit),
         profitRate: item.profit_rate ?? null,
         mismatch: accountingValuesDiffer(item),
       }))

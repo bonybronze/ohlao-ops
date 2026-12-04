@@ -193,13 +193,12 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
   }, [])
 
   useEffect(() => {
-    if (!isMainInstance || schedulerView) return
-    if (refreshInterval.ms <= 0) return
+    if (!runtimeEnabled || refreshInterval.ms <= 0) return
     setNextRefreshAt(Date.now() + refreshInterval.ms)
-  }, [isMainInstance, refreshInterval.ms, schedulerView])
+  }, [refreshInterval.ms, runtimeEnabled])
 
   useEffect(() => {
-    if (!isMainInstance || refreshInterval.ms <= 0 || schedulerView) return
+    if (!runtimeEnabled || refreshInterval.ms <= 0) return
     const id = window.setInterval(() => {
       if (typeof document !== "undefined" && document.hidden) return
       refresh()
@@ -208,7 +207,7 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
       setNextRefreshAt(Date.now() + refreshInterval.ms)
     }, refreshInterval.ms)
     return () => window.clearInterval(id)
-  }, [isMainInstance, refresh, refreshInterval.ms, schedulerView])
+  }, [hotState.refetch, refresh, refreshInterval.ms, runtimeEnabled, snapshot.refetch])
 
   const setPanelCollapsed = useCallback((key: string, next: boolean) => {
     setCollapsed((current) => ({ ...current, [key]: next }))
@@ -567,7 +566,7 @@ function MetricCard({
             <Icon className="size-3" />
           </span>
         </div>
-        <p className="truncate font-mono text-[17px] font-bold leading-tight tracking-tight tabular-nums" title={value}>
+        <p className="truncate font-mono text-[1.0625rem] font-bold leading-tight tracking-tight tabular-nums" title={value}>
           {value}
         </p>
         <p className="truncate text-[0.75rem] text-muted-foreground tabular-nums" title={hint}>
@@ -1903,7 +1902,10 @@ function NewAPIRuntimeWorkspace({ site }: { site: OwnedSite }) {
                           {item.username || "-"} · {item.model || "-"}
                         </p>
                         <p className="truncate text-[0.75rem] text-muted-foreground">
-                          {item.channel_name || "-"} · {relativeTime(new Date(item.created_at * 1000).toISOString())}
+                          {item.channel_name || "-"} ·{" "}
+                          {Number.isFinite(item.created_at) && item.created_at > 0
+                            ? relativeTime(new Date(item.created_at * 1000).toISOString())
+                            : "—"}
                         </p>
                       </div>
                       <div className="shrink-0 text-right tabular-nums">
