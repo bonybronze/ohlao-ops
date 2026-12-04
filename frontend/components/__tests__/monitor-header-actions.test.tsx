@@ -360,4 +360,40 @@ describe("MonitorHeader top-right migrated actions", () => {
     expect(screen.getByRole("button", { name: /选择平台实例：/ })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "更多顶栏操作" })).toBeInTheDocument()
   })
+
+  it("highlights parent navigation icon consistently on nested sub-routes when sidebar is collapsed", () => {
+    mockUseSystemCapabilities.mockReturnValue({
+      data: {
+        desktop_mode: false,
+        sub2api_connected: true,
+      },
+      loading: false,
+    })
+
+    const { unmount } = render(
+      <MemoryRouter initialEntries={["/rates"]}>
+        <TooltipProvider>
+          <SidebarProvider defaultOpen={true}>
+            <WorkspaceSidebar />
+          </SidebarProvider>
+        </TooltipProvider>
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByRole("link", { name: "渠道管理" })).toHaveAttribute("data-active", "false")
+    expect(screen.getByRole("link", { name: "倍率守护" })).toHaveAttribute("data-active", "true")
+    unmount()
+
+    render(
+      <MemoryRouter initialEntries={["/rates"]}>
+        <TooltipProvider>
+          <SidebarProvider defaultOpen={false}>
+            <WorkspaceSidebar />
+          </SidebarProvider>
+        </TooltipProvider>
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByRole("link", { name: "渠道管理" })).toHaveAttribute("data-active", "true")
+  })
 })

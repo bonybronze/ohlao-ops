@@ -23,7 +23,8 @@ import { cn } from "@/lib/utils"
 
 export function WorkspaceSidebar() {
   const location = useLocation()
-  const { setOpenMobile } = useSidebar()
+  const { setOpenMobile, state, isMobile } = useSidebar()
+  const isIconCollapsed = state === "collapsed" && !isMobile
   const version = useAppVersion()
   const appTitle = normalizeBrandTitle(version.data?.title)
   const appVersionText = version.data?.version?.trim()
@@ -57,11 +58,11 @@ export function WorkspaceSidebar() {
         </Button>
       </SidebarHeader>
       <SidebarContent className="px-2.5 py-2.5 group-data-[collapsible=icon]:px-1.5">
-        <nav id="ops-navigation" aria-label="主导航" className="space-y-4">
+        <nav id="ops-navigation" aria-label="主导航" className="space-y-4 group-data-[collapsible=icon]:space-y-2">
           {workspaceNavigationGroups.map((group) => (
             <div key={group.label}>
               <p className="mb-1.5 px-3 text-[0.75rem] font-semibold tracking-wide text-muted-foreground/85 group-data-[collapsible=icon]:hidden">{group.label}</p>
-              <SidebarMenu className="gap-1">
+              <SidebarMenu className="gap-1 group-data-[collapsible=icon]:items-center">
                 {group.items.map((item) => {
                   const hasChildren = Boolean(item.children && item.children.length > 0)
                   const inSection = activeSection === item.path
@@ -77,7 +78,7 @@ export function WorkspaceSidebar() {
                     <SidebarMenuItem key={item.path}>
                       <SidebarMenuButton
                         asChild
-                        isActive={inSection && !matchedChild}
+                        isActive={inSection && (isIconCollapsed || !matchedChild)}
                         tooltip={item.label}
                         className={cn("ops-navigation-link", matchedChild && "text-foreground")}
                       >

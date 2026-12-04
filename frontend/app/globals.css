@@ -624,6 +624,14 @@
     font-weight: 600;
   }
 
+  [data-collapsible="icon"] .ops-workspace-sidebar .ops-navigation-link,
+  [data-ui-density="compact"] [data-collapsible="icon"] .ops-workspace-sidebar .ops-navigation-link {
+    min-height: 2rem;
+    margin-inline: auto;
+    justify-content: center;
+    border-radius: 0.625rem;
+  }
+
   .ops-surface {
     border-color: color-mix(in srgb, var(--ui-frame, var(--border)) 88%, transparent);
     background: color-mix(in srgb, var(--card) 94%, transparent);
