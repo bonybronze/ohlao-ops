@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { MemoryRouter } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { TooltipProvider } from "@/components/ui/tooltip"
@@ -107,21 +107,14 @@ vi.mock("@/lib/refresh-context", () => ({
   useTriggerRefresh: () => vi.fn(),
 }))
 
+const mockUseAppVersion = vi.fn()
+
 vi.mock("@/lib/queries", () => ({
   useChannels: () => ({ data: [], loading: false }),
   useOwnedSites: () => ({ data: [], loading: false }),
   useSystemConfig: () => ({ data: null, loading: false }),
   useMainInstanceConfig: () => ({ data: null, loading: false, refetch: vi.fn() }),
-  useAppVersion: () => ({
-    data: {
-      name: "ohlao-ops",
-      title: "OHLao Ops Desktop",
-      author: "ohlao",
-      version: "1.2.0",
-      repo_url: "https://github.com/margetrp-hub/ohlao-ops",
-    },
-    setData: vi.fn(),
-  }),
+  useAppVersion: () => mockUseAppVersion(),
   useSystemCapabilities: () => mockUseSystemCapabilities(),
 }))
 
@@ -143,12 +136,32 @@ describe("MonitorHeader top-right migrated actions", () => {
     delete (window as unknown as { __OHLAO_DESKTOP_FRAMELESS__?: boolean }).__OHLAO_DESKTOP_FRAMELESS__
     window.sessionStorage.clear()
     window.history.replaceState({}, "", "/")
+    mockUseAppVersion.mockReturnValue({
+      data: {
+        name: "ohlao-ops",
+        title: "OHLao Ops Desktop",
+        author: "ohlao",
+        version: "1.2.0",
+        repo_url: "https://github.com/margetrp-hub/ohlao-ops",
+      },
+      setData: vi.fn(),
+    })
   })
 
   afterEach(() => {
     delete (window as unknown as { __OHLAO_DESKTOP_FRAMELESS__?: boolean }).__OHLAO_DESKTOP_FRAMELESS__
     window.sessionStorage.clear()
     window.history.replaceState({}, "", "/")
+    mockUseAppVersion.mockReturnValue({
+      data: {
+        name: "ohlao-ops",
+        title: "OHLao Ops Desktop",
+        author: "ohlao",
+        version: "1.2.0",
+        repo_url: "https://github.com/margetrp-hub/ohlao-ops",
+      },
+      setData: vi.fn(),
+    })
   })
 
   it("renders desktop status, settings, GitHub, short brand title OHLao Ops, and quit button in header and omits them from sidebar footer", () => {
@@ -269,7 +282,7 @@ describe("MonitorHeader top-right migrated actions", () => {
     expect(screen.getByRole("button", { name: "关闭窗口" })).toBeInTheDocument()
   })
 
-  it("opens visual theme cards picker on click and updates font size via horizontal slider", () => {
+  it("opens visual theme cards picker on click and updates font size via horizontal slider", async () => {
     mockSetFontSize.mockClear()
     mockSetDesign.mockClear()
     mockUseSystemCapabilities.mockReturnValue({
@@ -290,11 +303,17 @@ describe("MonitorHeader top-right migrated actions", () => {
       </MemoryRouter>,
     )
 
-    fireEvent.click(screen.getByRole("button", { name: "外观与主题" }))
-    expect(screen.getByRole("dialog", { name: "外观设置" })).toBeInTheDocument()
+    const trigger = screen.getByRole("button", { name: "外观与主题" })
+    expect(trigger).toHaveAttribute("aria-haspopup", "dialog")
+    expect(trigger).toHaveAttribute("aria-expanded", "false")
+    expect(screen.queryByRole("dialog", { name: "外观设置" })).not.toBeInTheDocument()
+
+    fireEvent.click(trigger)
+    expect(trigger).toHaveAttribute("aria-expanded", "true")
+    expect(await screen.findByRole("dialog", { name: "外观设置" })).toBeInTheDocument()
+    const slider = await screen.findByRole("slider", { name: "调整全站字体大小" }, { timeout: 5000 })
     expect(screen.getAllByText("黑金流光").length).toBeGreaterThanOrEqual(2)
 
-    const slider = screen.getByRole("slider", { name: "调整全站字体大小" })
     fireEvent.change(slider, { target: { value: "18" } })
     expect(mockSetFontSize).toHaveBeenCalledWith(18)
 
@@ -303,7 +322,7 @@ describe("MonitorHeader top-right migrated actions", () => {
     expect(mockSetDesign).toHaveBeenCalledWith("industrial")
   })
 
-  it("applies curated theme bundle atomically without nested transition calls and updates document.title per route", () => {
+  it("applies curated theme bundle atomically without nested transition calls and updates document.title per route", async () => {
     mockSetTheme.mockClear()
     mockApplyAppearanceBundle.mockClear()
     mockUseSystemCapabilities.mockReturnValue({
@@ -327,7 +346,7 @@ describe("MonitorHeader top-right migrated actions", () => {
     expect(document.title).toBe("实时监控 · OHLao Ops")
 
     fireEvent.click(screen.getByRole("button", { name: "外观与主题" }))
-    const bundleButton = screen.getByTitle("曜石玻璃搭配 24K 香槟金")
+    const bundleButton = await screen.findByTitle("曜石玻璃搭配 24K 香槟金", {}, { timeout: 5000 })
     fireEvent.click(bundleButton)
 
     expect(mockApplyAppearanceBundle).toHaveBeenCalledWith({
@@ -335,6 +354,62 @@ describe("MonitorHeader top-right migrated actions", () => {
       palette: "black-gold",
     })
     expect(mockSetTheme).toHaveBeenCalledWith("dark")
+  })
+
+  it("returns focus to appearance trigger on Escape and filters unsafe external version links", async () => {
+    mockUseSystemCapabilities.mockReturnValue({
+      data: {
+        desktop_mode: false,
+        sub2api_connected: true,
+      },
+      loading: false,
+    })
+    mockUseAppVersion.mockReturnValue({
+      data: {
+        name: "ohlao-ops",
+        title: "OHLao Ops",
+        author: "ohlao",
+        version: "1.3.5",
+        latest_version: "1.3.6",
+        update_available: true,
+        release_url: "javascript:alert(1)",
+        repo_url: "javascript:alert(2)",
+      },
+      setData: vi.fn(),
+    })
+
+    render(
+      <MemoryRouter initialEntries={["/runtime"]}>
+        <TooltipProvider>
+          <SidebarProvider>
+            <MonitorHeader />
+          </SidebarProvider>
+        </TooltipProvider>
+      </MemoryRouter>,
+    )
+
+    // 危险协议链接不可渲染到 href
+    expect(screen.queryByRole("link", { name: /新版本/ })).not.toBeInTheDocument()
+    expect(screen.getByText("新版本 1.3.6")).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "打开 GitHub 项目仓库" })).toHaveAttribute(
+      "href",
+      "https://github.com/margetrp-hub/ohlao-ops",
+    )
+
+    const trigger = screen.getByRole("button", { name: "外观与主题" })
+    fireEvent.click(trigger)
+    const dialog = await screen.findByRole("dialog", { name: "外观设置" })
+    await screen.findByRole("slider", { name: "调整全站字体大小" }, { timeout: 5000 })
+    await waitFor(() => {
+      expect(dialog.contains(document.activeElement)).toBe(true)
+    })
+
+    fireEvent.keyDown(dialog, { key: "Escape" })
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: "外观设置" })).not.toBeInTheDocument()
+    })
+    expect(trigger).toHaveAttribute("aria-expanded", "false")
+    expect(document.activeElement).toBe(trigger)
   })
 
   it("renders single leaf heading, instance trigger, and mobile overflow menu on nested routes", () => {

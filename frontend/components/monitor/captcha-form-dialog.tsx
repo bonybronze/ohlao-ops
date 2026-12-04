@@ -188,10 +188,11 @@ export function CaptchaFormDialog({ open, onOpenChange, config }: CaptchaFormDia
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <div className="flex items-start justify-between gap-3 rounded-lg border border-border px-3 py-2">
               <div>
-                <p className="text-sm font-medium">启用</p>
+                <Label htmlFor="captcha-enabled" className="text-sm font-medium">启用</Label>
                 <p className="text-xs text-muted-foreground">关闭后渠道无法使用此 provider 求解</p>
               </div>
               <Switch
+                id="captcha-enabled"
                 checked={form.enabled}
                 onCheckedChange={(v) => setForm({ ...form, enabled: v })}
                 disabled={submitting}
@@ -200,10 +201,11 @@ export function CaptchaFormDialog({ open, onOpenChange, config }: CaptchaFormDia
 
             <div className="flex items-start justify-between gap-3 rounded-lg border border-border px-3 py-2">
               <div>
-                <p className="text-sm font-medium">启用代理 IP</p>
+                <Label htmlFor="captcha-proxy-enabled" className="text-sm font-medium">启用代理 IP</Label>
                 <p className="text-xs text-muted-foreground">全局代理启用后，此打码平台请求走系统代理配置</p>
               </div>
               <Switch
+                id="captcha-proxy-enabled"
                 checked={form.proxy_enabled}
                 onCheckedChange={(v) => setForm({ ...form, proxy_enabled: v })}
                 disabled={submitting}

@@ -362,10 +362,11 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
             <div className="space-y-3 rounded-lg border border-border bg-muted/20 p-3">
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <p className="text-sm font-medium">账号采集接口</p>
+                  <Label htmlFor="owned-site-collector-enabled" className="text-sm font-medium">账号采集接口</Label>
                   <p className="text-xs text-muted-foreground">用于读取 CPA / Codex2API 的账号状态，密钥会加密保存。</p>
                 </div>
                 <Switch
+                  id="owned-site-collector-enabled"
                   checked={form.collector_enabled}
                   onCheckedChange={(checked) => setForm((next) => ({ ...next, collector_enabled: checked }))}
                 />
@@ -430,10 +431,11 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
           </div>
           <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2.5">
             <div>
-              <p className="text-sm font-medium">启用检测</p>
+              <Label htmlFor="owned-site-enabled" className="text-sm font-medium">启用检测</Label>
               <p className="text-xs text-muted-foreground">关闭后仍保留配置，但不会提示为异常。</p>
             </div>
             <Switch
+              id="owned-site-enabled"
               checked={form.enabled}
               onCheckedChange={(checked) => setForm((next) => ({ ...next, enabled: checked }))}
             />

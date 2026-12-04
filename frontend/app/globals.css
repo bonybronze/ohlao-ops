@@ -196,10 +196,129 @@
   --chart-5: #8e8268;
 }
 
-/* ---------- Liquid Glass 液态玻璃设计语言（默认启用） ---------- */
+/* ---------- 中性墨黑 / 钴蓝 / 翡翠绿 / 暮紫（补齐图表与滚动条联动令牌） ---------- */
+.ui-theme[data-ui-palette='neutral-black'] {
+  --ops-scrollbar-thumb: rgba(40, 40, 40, 0.18);
+  --ops-scrollbar-thumb-hover: rgba(40, 40, 40, 0.36);
+  --ops-scrollbar-thumb-active: rgba(40, 40, 40, 0.56);
+  --ui-scrollbar-thumb: var(--ops-scrollbar-thumb);
+  --ui-scrollbar-thumb-hover: var(--ops-scrollbar-thumb-hover);
+  --ui-scrollbar-thumb-active: var(--ops-scrollbar-thumb-active);
+  --chart-1: #282828;
+  --chart-2: #52525b;
+  --chart-3: #10b981;
+  --chart-4: #f59e0b;
+  --chart-5: #6366f1;
+}
+
+.ui-theme[data-ui-palette='neutral-black'][data-ui-mode='dark'] {
+  --ops-scrollbar-thumb: rgba(230, 230, 230, 0.20);
+  --ops-scrollbar-thumb-hover: rgba(230, 230, 230, 0.38);
+  --ops-scrollbar-thumb-active: rgba(230, 230, 230, 0.58);
+  --ui-scrollbar-thumb: var(--ops-scrollbar-thumb);
+  --ui-scrollbar-thumb-hover: var(--ops-scrollbar-thumb-hover);
+  --ui-scrollbar-thumb-active: var(--ops-scrollbar-thumb-active);
+  --chart-1: #e6e6e6;
+  --chart-2: #a1a1aa;
+  --chart-3: #34d399;
+  --chart-4: #fbbf24;
+  --chart-5: #818cf8;
+}
+
+.ui-theme[data-ui-palette='cobalt'] {
+  --ops-scrollbar-thumb: rgba(53, 90, 232, 0.18);
+  --ops-scrollbar-thumb-hover: rgba(53, 90, 232, 0.36);
+  --ops-scrollbar-thumb-active: rgba(53, 90, 232, 0.56);
+  --ui-scrollbar-thumb: var(--ops-scrollbar-thumb);
+  --ui-scrollbar-thumb-hover: var(--ops-scrollbar-thumb-hover);
+  --ui-scrollbar-thumb-active: var(--ops-scrollbar-thumb-active);
+  --chart-1: #355ae8;
+  --chart-2: #38bdf8;
+  --chart-3: #10b981;
+  --chart-4: #8b5cf6;
+  --chart-5: #f59e0b;
+}
+
+.ui-theme[data-ui-palette='cobalt'][data-ui-mode='dark'] {
+  --ops-scrollbar-thumb: rgba(145, 173, 255, 0.22);
+  --ops-scrollbar-thumb-hover: rgba(145, 173, 255, 0.42);
+  --ops-scrollbar-thumb-active: rgba(145, 173, 255, 0.62);
+  --ui-scrollbar-thumb: var(--ops-scrollbar-thumb);
+  --ui-scrollbar-thumb-hover: var(--ops-scrollbar-thumb-hover);
+  --ui-scrollbar-thumb-active: var(--ops-scrollbar-thumb-active);
+  --chart-1: #91adff;
+  --chart-2: #38bdf8;
+  --chart-3: #34d399;
+  --chart-4: #a78bfa;
+  --chart-5: #fbbf24;
+}
+
+.ui-theme[data-ui-palette='jade'] {
+  --ops-scrollbar-thumb: rgba(53, 118, 93, 0.18);
+  --ops-scrollbar-thumb-hover: rgba(53, 118, 93, 0.36);
+  --ops-scrollbar-thumb-active: rgba(53, 118, 93, 0.56);
+  --ui-scrollbar-thumb: var(--ops-scrollbar-thumb);
+  --ui-scrollbar-thumb-hover: var(--ops-scrollbar-thumb-hover);
+  --ui-scrollbar-thumb-active: var(--ops-scrollbar-thumb-active);
+  --chart-1: #35765d;
+  --chart-2: #14b8a6;
+  --chart-3: #0ea5e9;
+  --chart-4: #84cc16;
+  --chart-5: #f59e0b;
+}
+
+.ui-theme[data-ui-palette='jade'][data-ui-mode='dark'] {
+  --ops-scrollbar-thumb: rgba(163, 210, 177, 0.22);
+  --ops-scrollbar-thumb-hover: rgba(163, 210, 177, 0.42);
+  --ops-scrollbar-thumb-active: rgba(163, 210, 177, 0.62);
+  --ui-scrollbar-thumb: var(--ops-scrollbar-thumb);
+  --ui-scrollbar-thumb-hover: var(--ops-scrollbar-thumb-hover);
+  --ui-scrollbar-thumb-active: var(--ops-scrollbar-thumb-active);
+  --chart-1: #a3d2b1;
+  --chart-2: #2dd4bf;
+  --chart-3: #38bdf8;
+  --chart-4: #a3e635;
+  --chart-5: #fbbf24;
+}
+
+.ui-theme[data-ui-palette='iris'] {
+  --ops-scrollbar-thumb: rgba(103, 91, 178, 0.18);
+  --ops-scrollbar-thumb-hover: rgba(103, 91, 178, 0.36);
+  --ops-scrollbar-thumb-active: rgba(103, 91, 178, 0.56);
+  --ui-scrollbar-thumb: var(--ops-scrollbar-thumb);
+  --ui-scrollbar-thumb-hover: var(--ops-scrollbar-thumb-hover);
+  --ui-scrollbar-thumb-active: var(--ops-scrollbar-thumb-active);
+  --chart-1: #675bb2;
+  --chart-2: #a855f7;
+  --chart-3: #0ea5e9;
+  --chart-4: #10b981;
+  --chart-5: #f59e0b;
+}
+
+.ui-theme[data-ui-palette='iris'][data-ui-mode='dark'] {
+  --ops-scrollbar-thumb: rgba(196, 185, 238, 0.22);
+  --ops-scrollbar-thumb-hover: rgba(196, 185, 238, 0.42);
+  --ops-scrollbar-thumb-active: rgba(196, 185, 238, 0.62);
+  --ui-scrollbar-thumb: var(--ops-scrollbar-thumb);
+  --ui-scrollbar-thumb-hover: var(--ops-scrollbar-thumb-hover);
+  --ui-scrollbar-thumb-active: var(--ops-scrollbar-thumb-active);
+  --chart-1: #c4b9ee;
+  --chart-2: #c084fc;
+  --chart-3: #38bdf8;
+  --chart-4: #34d399;
+  --chart-5: #fbbf24;
+}
+
+/* ---------- Liquid Glass 液态玻璃设计语言（默认启用，对齐设计库 glass 令牌） ---------- */
 .ui-theme[data-ui-design='liquid-glass'] {
   --ui-radius: 10px;
   --ui-panel-radius: 16px;
+  --ui-badge-radius: 99px;
+  --ui-heading-size: 3em;
+  --ui-heading-tracking: -0.045em;
+  --ui-section-fill: var(--ui-surface);
+  --ui-section-padding: 28px;
+  --ui-section-border: 1px;
   --ui-shadow: 0 2px 10px rgba(15, 23, 42, 0.045), 0 12px 32px rgba(15, 23, 42, 0.035);
   --ui-overlay-shadow: 0 24px 64px rgba(10, 15, 28, 0.22);
 }
@@ -626,7 +745,10 @@
 
   [data-collapsible="icon"] .ops-workspace-sidebar .ops-navigation-link,
   [data-ui-density="compact"] [data-collapsible="icon"] .ops-workspace-sidebar .ops-navigation-link {
+    width: 2rem;
+    height: 2rem;
     min-height: 2rem;
+    padding: 0.5rem;
     margin-inline: auto;
     justify-content: center;
     border-radius: 0.625rem;
@@ -692,13 +814,32 @@
   [data-slot="card"],
   [data-slot="dialog-content"],
   [data-slot="dropdown-menu-content"],
-  [data-slot="popover-content"] {
+  [data-slot="popover-content"]:not(.ops-appearance-popover) {
     box-shadow: var(--ui-shadow);
+  }
+
+  /* 呼吸状态内边光放在 @layer components 中且叠加 var(--ui-shadow)，避免抹掉卡片外阴影与黑金棱线高光 */
+  .ops-card-breathe-danger {
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--ops-breathe-danger) 24%, transparent),
+      var(--ui-shadow);
+  }
+
+  .ops-card-breathe-warning {
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--ops-breathe-warning) 22%, transparent),
+      var(--ui-shadow);
+  }
+
+  .ops-card-breathe-success {
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--ops-breathe-success) 14%, transparent),
+      var(--ui-shadow);
   }
 
   [data-slot="dialog-content"],
   [data-slot="dropdown-menu-content"],
-  [data-slot="popover-content"] {
+  [data-slot="popover-content"]:not(.ops-appearance-popover) {
     box-shadow: var(--ui-overlay-shadow);
   }
 
@@ -726,7 +867,7 @@
   [data-ui-design='liquid-glass'] [data-slot="select-content"],
   [data-ui-design='liquid-glass'] [data-slot="dropdown-menu-content"],
   [data-ui-design='liquid-glass'] [data-slot="dropdown-menu-sub-content"],
-  [data-ui-design='liquid-glass'] [data-slot="popover-content"] {
+  [data-ui-design='liquid-glass'] [data-slot="popover-content"]:not(.ops-appearance-popover) {
     background: color-mix(in srgb, var(--popover) 90%, transparent);
     backdrop-filter: blur(12px) saturate(140%);
     -webkit-backdrop-filter: blur(12px) saturate(140%);
@@ -742,7 +883,7 @@
   [data-ui-design='liquid-glass'][data-ui-mode='dark'] [data-slot="select-content"],
   [data-ui-design='liquid-glass'][data-ui-mode='dark'] [data-slot="dropdown-menu-content"],
   [data-ui-design='liquid-glass'][data-ui-mode='dark'] [data-slot="dropdown-menu-sub-content"],
-  [data-ui-design='liquid-glass'][data-ui-mode='dark'] [data-slot="popover-content"] {
+  [data-ui-design='liquid-glass'][data-ui-mode='dark'] [data-slot="popover-content"]:not(.ops-appearance-popover) {
     background: color-mix(in srgb, var(--popover) 92%, transparent);
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.12),
@@ -757,7 +898,7 @@
   [data-ui-design='liquid-glass'][data-ui-palette='black-gold'][data-ui-mode='dark'] [data-slot="dialog-content"],
   [data-ui-design='liquid-glass'][data-ui-palette='black-gold'][data-ui-mode='dark'] [data-slot="alert-dialog-content"],
   [data-ui-design='liquid-glass'][data-ui-palette='black-gold'][data-ui-mode='dark'] [data-slot="select-content"],
-  [data-ui-design='liquid-glass'][data-ui-palette='black-gold'][data-ui-mode='dark'] [data-slot="popover-content"],
+  [data-ui-design='liquid-glass'][data-ui-palette='black-gold'][data-ui-mode='dark'] [data-slot="popover-content"]:not(.ops-appearance-popover),
   [data-ui-design='liquid-glass'][data-ui-palette='black-gold'][data-ui-mode='dark'] .ui-ap-panel {
     border-color: rgba(226, 190, 104, 0.24);
     box-shadow:
@@ -854,22 +995,6 @@ html[data-ui-font-size] {
   font-size: var(--ops-root-font-size, 16px);
 }
 
-html[data-ui-font-size="sm"] {
-  font-size: 14px;
-}
-
-html[data-ui-font-size="md"] {
-  font-size: 16px;
-}
-
-html[data-ui-font-size="lg"] {
-  font-size: 17px;
-}
-
-html[data-ui-font-size="xl"] {
-  font-size: 18px;
-}
-
 /* ---------- 设计库 UiAppearancePicker 语义令牌桥接（与宿主全主题/黑金/深色模式精准融合） ---------- */
 .ui-ap-panel {
   --ui-surface: var(--popover);
@@ -905,7 +1030,7 @@ html[data-ui-density="compact"] {
   padding-right: 0.75rem;
 }
 
-[data-ui-density="compact"] .ops-navigation-link {
+[data-ui-density="compact"] .ops-navigation-link:not([data-collapsible="icon"] *) {
   min-height: 2.125rem;
   height: auto;
   padding-inline: 0.625rem;
@@ -1024,10 +1149,6 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
   animation: ops-top-breathe 2.6s ease-in-out infinite;
 }
 
-.ops-card-breathe-danger {
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ops-breathe-danger) 24%, transparent);
-}
-
 .ops-card-breathe-danger::before {
   box-shadow: 0 1px 6px 0 color-mix(in srgb, var(--ops-breathe-danger) 36%, transparent);
   background: linear-gradient(
@@ -1038,10 +1159,6 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
     color-mix(in srgb, var(--ops-breathe-danger) 72%, transparent) 76%,
     transparent
   );
-}
-
-.ops-card-breathe-warning {
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ops-breathe-warning) 22%, transparent);
 }
 
 .ops-card-breathe-warning::before {
@@ -1055,10 +1172,6 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
     color-mix(in srgb, var(--ops-breathe-warning) 68%, transparent) 76%,
     transparent
   );
-}
-
-.ops-card-breathe-success {
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ops-breathe-success) 14%, transparent);
 }
 
 .ops-card-breathe-success::before {

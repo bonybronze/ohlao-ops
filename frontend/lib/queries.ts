@@ -153,16 +153,18 @@ function cacheKey(path: string, tick: number, bump: number) {
   return `${path}#${tick}#${bump}`
 }
 
-function fetchShared<T>(path: string, scope: string, key: string): Promise<T> {
+function fetchShared<T>(path: string, scope: string, key: string, bypassInflight = false): Promise<T> {
   const now = Date.now()
   pruneCache(now)
 
-  const existing = inflight.get(scope) as Promise<T> | undefined
-  if (existing) return existing
+  if (!bypassInflight) {
+    const existing = inflight.get(scope) as Promise<T> | undefined
+    if (existing) return existing
 
-  const cached = cache.get(key)
-  if (cached && cached.expiresAt > now) {
-    return Promise.resolve(cached.data as T)
+    const cached = cache.get(key)
+    if (cached && cached.expiresAt > now) {
+      return Promise.resolve(cached.data as T)
+    }
   }
 
   const p = apiFetch<T>(path)
@@ -171,8 +173,10 @@ function fetchShared<T>(path: string, scope: string, key: string): Promise<T> {
       return d
     })
     .finally(() => {
-      // 只合并在途读取；后续主动刷新仍可读取新数据。
-      inflight.delete(scope)
+      // 仅删除当前 Promise 对应的在途记录，防止 bypassInflight 后旧请求清理掉新请求。
+      if (inflight.get(scope) === p) {
+        inflight.delete(scope)
+      }
     })
   inflight.set(scope, p)
   return p
@@ -215,9 +219,20 @@ function useApi<T>(path: string | null, watchRefreshOrOptions: boolean | UseApiO
   const prevTriggerRef = useRef<{ scope: string; bump: number; mounted: boolean }>({ scope, bump, mounted: false })
   const refetch = useCallback(() => setBump((b) => b + 1), [])
 
+  const setData = useCallback((nextData: T) => {
+    if (path !== null) {
+      const sig = safeSerialize(nextData)
+      const saved = writeSnapshot(scope, nextData, sig)
+      lastFetchedRef.current = { scope, at: saved.at }
+      latestSerializedRef.current = { scope, serialized: sig }
+      setResult({ scope, value: nextData, serialized: sig })
+    }
+  }, [path, scope])
+
   useEffect(() => {
     const prev = prevTriggerRef.current
     const isInitialOrPathChange = !prev.mounted || prev.scope !== scope
+    const isManualRefetch = prev.mounted && prev.scope === scope && prev.bump !== bump
     const autoTickOnly = prev.mounted && prev.scope === scope && prev.bump === bump
     prevTriggerRef.current = { scope, bump, mounted: true }
 
@@ -238,6 +253,8 @@ function useApi<T>(path: string | null, watchRefreshOrOptions: boolean | UseApiO
         lastFetchedRef.current = { scope, at: cachedSnap.at }
       }
       setLoading(false)
+      setFetching(false)
+      setError(null)
       return
     }
 
@@ -250,7 +267,7 @@ function useApi<T>(path: string | null, watchRefreshOrOptions: boolean | UseApiO
       setFetching(true)
     }
     if (error !== null) setError(null)
-    fetchShared<T>(path, scope, cacheKey(scope, globalTick, bump))
+    fetchShared<T>(path, scope, cacheKey(scope, globalTick, bump), isManualRefetch)
       .then((d) => {
         if (cancelled) return
         const nextSerialized = safeSerialize(d)
@@ -285,15 +302,7 @@ function useApi<T>(path: string | null, watchRefreshOrOptions: boolean | UseApiO
     fetching,
     error,
     refetch,
-    setData: (nextData) => {
-      if (path !== null) {
-        const sig = safeSerialize(nextData)
-        const saved = writeSnapshot(scope, nextData, sig)
-        lastFetchedRef.current = { scope, at: saved.at }
-        latestSerializedRef.current = { scope, serialized: sig }
-        setResult({ scope, value: nextData, serialized: sig })
-      }
-    },
+    setData,
   }
 }
 
@@ -427,10 +436,12 @@ export function useSystemConfig() {
 function useForceRefetch<T>(path: string | null, setData: (data: T) => void) {
   const [forceLoading, setForceLoading] = useState(false)
   const forceRequestRef = useRef<Promise<T> | null>(null)
+  const requestTokenRef = useRef(0)
   const activePath = useRef(path)
   activePath.current = path
 
   useEffect(() => {
+    requestTokenRef.current += 1
     forceRequestRef.current = null
     setForceLoading(false)
   }, [path])
@@ -442,17 +453,18 @@ function useForceRefetch<T>(path: string | null, setData: (data: T) => void) {
       return
     }
     const requestPath = path
+    const token = ++requestTokenRef.current
     const separator = requestPath.includes("?") ? "&" : "?"
     setForceLoading(true)
     const request = apiFetch<T>(`${requestPath}${separator}force=1`)
       .then((data) => {
-        if (activePath.current === requestPath) {
+        if (requestTokenRef.current === token && activePath.current === requestPath) {
           setData(data)
         }
         return data
       })
       .finally(() => {
-        if (activePath.current === requestPath) {
+        if (requestTokenRef.current === token && activePath.current === requestPath) {
           forceRequestRef.current = null
           setForceLoading(false)
         }
@@ -560,37 +572,75 @@ export function useOHLaoRateMonitor(channelIDs: number[] | null, range = "today"
   const query = useApi<OHLaoRateMonitorSnapshotWithCache>(path)
   const [forceLoading, setForceLoading] = useState(false)
   const [forceError, setForceError] = useState<string | null>(null)
+  const [pollCycle, setPollCycle] = useState(0)
   const forceRequestRef = useRef<Promise<OHLaoRateMonitorSnapshotWithCache> | null>(null)
+  const forceTokenRef = useRef(0)
   const activePath = useRef(path)
   activePath.current = path
 
   useEffect(() => {
+    forceTokenRef.current += 1
     forceRequestRef.current = null
     setForceLoading(false)
     setForceError(null)
   }, [path])
 
+  const isRefreshing = Boolean(query.data?.refreshing)
+  const { refetch: refetchRateMonitor } = query
+
+  const triggerPoll = useCallback(() => {
+    setPollCycle((cycle) => cycle + 1)
+    refetchRateMonitor()
+  }, [refetchRateMonitor])
+
   useEffect(() => {
-    if (!query.data?.refreshing || document.visibilityState !== "visible") return
-    const timer = window.setTimeout(query.refetch, 1000)
-    return () => window.clearTimeout(timer)
-  }, [query.data])
+    if (!isRefreshing || path == null) return
+    let timer: number | undefined
+
+    const scheduleNext = () => {
+      if (document.visibilityState !== "visible" || query.fetching) return
+      if (timer !== undefined) window.clearTimeout(timer)
+      timer = window.setTimeout(triggerPoll, 1000)
+    }
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        if (!query.fetching) {
+          triggerPoll()
+        }
+      } else if (timer !== undefined) {
+        window.clearTimeout(timer)
+        timer = undefined
+      }
+    }
+
+    scheduleNext()
+    document.addEventListener("visibilitychange", handleVisibilityChange)
+    return () => {
+      if (timer !== undefined) window.clearTimeout(timer)
+      document.removeEventListener("visibilitychange", handleVisibilityChange)
+    }
+  }, [isRefreshing, query.fetching, path, pollCycle, triggerPoll])
 
   function forceRefetchNow() {
     if (path == null) return Promise.reject(new Error("当前实例尚未加载完成"))
     if (forceRequestRef.current) return forceRequestRef.current
 
-    const separator = path.includes("?") ? "&" : "?"
+    const requestPath = path
+    const requestToken = ++forceTokenRef.current
+    const separator = requestPath.includes("?") ? "&" : "?"
     const token = String(Date.now())
     setForceLoading(true)
     setForceError(null)
-    const request = collectRateMonitor(`${path}${separator}force=1&force_token=${token}`)
+    const request = collectRateMonitor(`${requestPath}${separator}force=1&force_token=${token}`)
       .then((data) => {
-        if (activePath.current === path) query.setData(data)
+        if (forceTokenRef.current === requestToken && activePath.current === requestPath) {
+          query.setData(data)
+        }
         return data
       })
       .finally(() => {
-        if (activePath.current === path) {
+        if (forceTokenRef.current === requestToken && activePath.current === requestPath) {
           forceRequestRef.current = null
           setForceLoading(false)
         }
@@ -600,8 +650,12 @@ export function useOHLaoRateMonitor(channelIDs: number[] | null, range = "today"
   }
 
   function forceRefetch() {
+    const requestToken = forceRequestRef.current ? forceTokenRef.current : forceTokenRef.current + 1
+    const requestPath = path
     void forceRefetchNow().catch((error: Error) => {
-      if (activePath.current === path) setForceError(error.message)
+      if (forceTokenRef.current === requestToken && activePath.current === requestPath) {
+        setForceError(error.message)
+      }
     })
   }
 

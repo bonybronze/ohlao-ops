@@ -2,7 +2,7 @@
  * SSE 流读取：用 fetch 而非 EventSource，以便附带 Authorization Bearer 头。
  */
 
-import { getToken, notifyUnauthorized } from "@/lib/api"
+import { getToken, notifyUnauthorizedIfTokenMatches } from "@/lib/api"
 import { withAppBase } from "@/lib/base-path"
 
 export type ProgressStage =
@@ -44,7 +44,7 @@ async function streamSSE(
   options: SyncOptions,
 ): Promise<void> {
   const { onEvent, signal } = options
-  const token = getToken()
+  const requestToken = getToken()
   const url = path.startsWith("http")
     ? path
     : path.startsWith("/api")
@@ -55,14 +55,14 @@ async function streamSSE(
     headers: {
       Accept: "text/event-stream",
       ...(options.body !== undefined ? { "Content-Type": "application/json" } : {}),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(requestToken ? { Authorization: `Bearer ${requestToken}` } : {}),
     },
     body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
     signal,
   })
 
   if (res.status === 401) {
-    notifyUnauthorized()
+    notifyUnauthorizedIfTokenMatches(requestToken)
     throw new Error("未登录或会话已过期")
   }
   if (!res.ok) {

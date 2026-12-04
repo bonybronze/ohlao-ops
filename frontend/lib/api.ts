@@ -91,6 +91,29 @@ export function notifyUnauthorized() {
   unauthorizedHandler?.()
 }
 
+/** 仅当当前 token 仍与发请求时的快照一致时触发全局登出，避免并发/慢请求 401 误杀新登录会话。 */
+export function notifyUnauthorizedIfTokenMatches(requestToken: string | null): boolean {
+  if (getToken() !== requestToken) {
+    return false
+  }
+  notifyUnauthorized()
+  return true
+}
+
+/** 监听跨标签页 localStorage 中的 token 变更事件并同步内存镜像。 */
+export function subscribeTokenStorage(listener: (token: string | null) => void): () => void {
+  if (typeof window === "undefined") return () => {}
+  const onStorage = (event: StorageEvent) => {
+    if (event.key !== null && event.key !== TOKEN_KEY) return
+    const nextToken = readTokenFromStorage()
+    cachedToken = nextToken
+    tokenLoaded = true
+    listener(nextToken)
+  }
+  window.addEventListener("storage", onStorage)
+  return () => window.removeEventListener("storage", onStorage)
+}
+
 export interface ApiError extends Error {
   status: number
   body?: unknown
@@ -117,9 +140,9 @@ export async function apiFetch<T = unknown>(
   if (options.body && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json")
   }
-  const token = getToken()
-  if (token && !headers.has("Authorization")) {
-    headers.set("Authorization", `Bearer ${token}`)
+  const requestToken = getToken()
+  if (requestToken && !headers.has("Authorization")) {
+    headers.set("Authorization", `Bearer ${requestToken}`)
   }
 
   const { skipAuthErrorHandler, timeoutMs, ...requestOptions } = options
@@ -158,8 +181,7 @@ export async function apiFetch<T = unknown>(
   }
 
   if (res.status === 401 && !skipAuthErrorHandler) {
-    setToken(null)
-    unauthorizedHandler?.()
+    notifyUnauthorizedIfTokenMatches(requestToken)
   }
 
   let body: unknown = undefined
@@ -193,10 +215,10 @@ export async function apiFetch<T = unknown>(
 export async function apiDownload(path: string): Promise<Blob> {
   const url = resolveApiUrl(path)
   const headers = new Headers({ Accept: "application/octet-stream" })
-  const token = getToken()
-  if (token) headers.set("Authorization", `Bearer ${token}`)
+  const requestToken = getToken()
+  if (requestToken) headers.set("Authorization", `Bearer ${requestToken}`)
   const res = await fetch(url, { headers })
-  if (res.status === 401) notifyUnauthorized()
+  if (res.status === 401) notifyUnauthorizedIfTokenMatches(requestToken)
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
   return res.blob()
 }

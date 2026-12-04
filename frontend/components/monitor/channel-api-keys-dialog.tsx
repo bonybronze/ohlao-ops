@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, type FormEvent } from "react"
+import { useEffect, useId, useState, type FormEvent } from "react"
 import { Copy, Loader2, Pencil, Plus, Search, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 import {
@@ -531,7 +531,7 @@ export function ChannelAPIKeysDialog({
                       setPage(1)
                     }}
                   >
-                    <SelectTrigger className="w-full sm:w-28">
+                    <SelectTrigger className="w-full sm:w-28" aria-label="筛选密钥状态">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -589,6 +589,7 @@ export function ChannelAPIKeysDialog({
                               value={isRevealing ? "加载中…" : displayKey}
                               className="h-8 w-40 cursor-pointer truncate font-mono text-xs sm:w-48"
                               title="点击显示完整密钥"
+                              aria-label={`${item.name || "未命名"} 密钥，点击显示完整密钥`}
                               disabled={isRevealing}
                               onClick={() => void revealAndShow(item)}
                             />
@@ -632,6 +633,7 @@ export function ChannelAPIKeysDialog({
                                 variant="ghost"
                                 size="icon-sm"
                                 title="复制完整密钥"
+                                aria-label="复制完整密钥"
                                 disabled={isRevealing}
                                 onClick={() => void revealAndCopy(item)}
                               >
@@ -646,6 +648,7 @@ export function ChannelAPIKeysDialog({
                                 variant="ghost"
                                 size="icon-sm"
                                 title="编辑"
+                                aria-label="编辑密钥"
                                 onClick={() => openEdit(item)}
                               >
                                 <Pencil className="size-4" />
@@ -655,6 +658,7 @@ export function ChannelAPIKeysDialog({
                                 variant="ghost"
                                 size="icon-sm"
                                 title="删除"
+                                aria-label="删除密钥"
                                 className="text-destructive hover:text-destructive"
                                 onClick={() => void deleteKey(item)}
                               >
@@ -701,8 +705,9 @@ export function ChannelAPIKeysDialog({
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="名称">
+                <Field label="名称" htmlFor="key-form-name">
                   <Input
+                    id="key-form-name"
                     value={form.name}
                     onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                     disabled={submitting}
@@ -710,8 +715,9 @@ export function ChannelAPIKeysDialog({
                   />
                 </Field>
                 {mode === "create" ? (
-                  <Field label="自定义 Key">
+                  <Field label="自定义 Key" htmlFor="key-form-custom-key">
                     <Input
+                      id="key-form-custom-key"
                       value={form.custom_key}
                       onChange={(e) => setForm((f) => ({ ...f, custom_key: e.target.value }))}
                       placeholder="留空则由上游生成"
@@ -719,12 +725,12 @@ export function ChannelAPIKeysDialog({
                     />
                   </Field>
                 ) : (
-                  <Field label="状态">
+                  <Field label="状态" htmlFor="key-form-status">
                     <Select
                       value={form.status}
                       onValueChange={(value) => setForm((f) => ({ ...f, status: value as "active" | "disabled" }))}
                     >
-                      <SelectTrigger className="w-full">
+                      <SelectTrigger id="key-form-status" className="w-full">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -774,10 +780,11 @@ export function ChannelAPIKeysDialog({
   )
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, htmlFor, children }: { label: string; htmlFor?: string; children: React.ReactNode }) {
+  const generatedId = useId()
   return (
     <div className="space-y-1.5">
-      <Label>{label}</Label>
+      <Label htmlFor={htmlFor ?? generatedId}>{label}</Label>
       {children}
     </div>
   )
@@ -820,13 +827,13 @@ function NewAPIFields({
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-3">
-        <Field label="分组">
+        <Field label="分组" htmlFor="newapi-group">
           <Select
             value={form.group}
             onValueChange={(value) => setForm((f) => ({ ...f, group: value }))}
             disabled={disabled || groupsLoading}
           >
-            <SelectTrigger className="w-full">
+            <SelectTrigger id="newapi-group" className="w-full">
               {selectedGroup ? (
                 <SelectValue>{selectedGroup.name} · {formatRatio(selectedGroup.ratio)}</SelectValue>
               ) : (
@@ -848,11 +855,11 @@ function NewAPIFields({
           </Select>
           <GroupHint group={selectedGroup} />
         </Field>
-        <Field label="剩余额度">
-          <Input value={form.remain_quota} onChange={(e) => setForm((f) => ({ ...f, remain_quota: e.target.value }))} disabled={disabled} inputMode="numeric" />
+        <Field label="剩余额度" htmlFor="newapi-remain-quota">
+          <Input id="newapi-remain-quota" value={form.remain_quota} onChange={(e) => setForm((f) => ({ ...f, remain_quota: e.target.value }))} disabled={disabled} inputMode="numeric" />
         </Field>
-        <Field label="过期时间戳">
-          <Input value={form.expired_time} onChange={(e) => setForm((f) => ({ ...f, expired_time: e.target.value }))} disabled={disabled} inputMode="numeric" />
+        <Field label="过期时间戳" htmlFor="newapi-expired-time">
+          <Input id="newapi-expired-time" value={form.expired_time} onChange={(e) => setForm((f) => ({ ...f, expired_time: e.target.value }))} disabled={disabled} inputMode="numeric" />
         </Field>
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
@@ -861,11 +868,11 @@ function NewAPIFields({
         <InlineSwitch label="跨分组重试" checked={form.cross_group_retry} disabled={disabled} onCheckedChange={(v) => setForm((f) => ({ ...f, cross_group_retry: v }))} />
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="模型限制">
-          <Textarea value={form.model_limits} onChange={(e) => setForm((f) => ({ ...f, model_limits: e.target.value }))} placeholder="逗号分隔" disabled={disabled} />
+        <Field label="模型限制" htmlFor="newapi-model-limits">
+          <Textarea id="newapi-model-limits" value={form.model_limits} onChange={(e) => setForm((f) => ({ ...f, model_limits: e.target.value }))} placeholder="逗号分隔" disabled={disabled} />
         </Field>
-        <Field label="允许 IP">
-          <Textarea value={form.allow_ips} onChange={(e) => setForm((f) => ({ ...f, allow_ips: e.target.value }))} placeholder="每行一个 IP" disabled={disabled} />
+        <Field label="允许 IP" htmlFor="newapi-allow-ips">
+          <Textarea id="newapi-allow-ips" value={form.allow_ips} onChange={(e) => setForm((f) => ({ ...f, allow_ips: e.target.value }))} placeholder="每行一个 IP" disabled={disabled} />
         </Field>
       </div>
     </div>
@@ -892,13 +899,13 @@ function Sub2APIFields({
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-4">
-        <Field label="分组 ID">
+        <Field label="分组 ID" htmlFor="sub2api-group-id">
           <Select
             value={form.group_id}
             onValueChange={(value) => setForm((f) => ({ ...f, group_id: value }))}
             disabled={disabled || groupsLoading}
           >
-            <SelectTrigger className="w-full">
+            <SelectTrigger id="sub2api-group-id" className="w-full">
               {selectedGroup ? (
                 <SelectValue>{selectedGroup.name} · {formatRatio(selectedGroup.ratio)}</SelectValue>
               ) : (
@@ -922,36 +929,36 @@ function Sub2APIFields({
           </Select>
           <GroupHint group={selectedGroup} />
         </Field>
-        <Field label="额度 USD">
-          <Input value={form.quota} onChange={(e) => setForm((f) => ({ ...f, quota: e.target.value }))} disabled={disabled} inputMode="decimal" />
+        <Field label="额度 USD" htmlFor="sub2api-quota">
+          <Input id="sub2api-quota" value={form.quota} onChange={(e) => setForm((f) => ({ ...f, quota: e.target.value }))} disabled={disabled} inputMode="decimal" />
         </Field>
         {mode === "create" ? (
-          <Field label="过期天数">
-            <Input value={form.expires_in_days} onChange={(e) => setForm((f) => ({ ...f, expires_in_days: e.target.value }))} placeholder="留空永不过期" disabled={disabled} inputMode="numeric" />
+          <Field label="过期天数" htmlFor="sub2api-expires-days">
+            <Input id="sub2api-expires-days" value={form.expires_in_days} onChange={(e) => setForm((f) => ({ ...f, expires_in_days: e.target.value }))} placeholder="留空永不过期" disabled={disabled} inputMode="numeric" />
           </Field>
         ) : (
-          <Field label="过期时间">
-            <Input type="datetime-local" value={form.expires_at} onChange={(e) => setForm((f) => ({ ...f, expires_at: e.target.value }))} disabled={disabled} />
+          <Field label="过期时间" htmlFor="sub2api-expires-at">
+            <Input id="sub2api-expires-at" type="datetime-local" value={form.expires_at} onChange={(e) => setForm((f) => ({ ...f, expires_at: e.target.value }))} disabled={disabled} />
           </Field>
         )}
-        <Field label="5h 限额">
-          <Input value={form.rate_limit_5h} onChange={(e) => setForm((f) => ({ ...f, rate_limit_5h: e.target.value }))} disabled={disabled} inputMode="decimal" />
+        <Field label="5h 限额" htmlFor="sub2api-rate-5h">
+          <Input id="sub2api-rate-5h" value={form.rate_limit_5h} onChange={(e) => setForm((f) => ({ ...f, rate_limit_5h: e.target.value }))} disabled={disabled} inputMode="decimal" />
         </Field>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="IP 白名单">
-          <Textarea value={form.ip_whitelist} onChange={(e) => setForm((f) => ({ ...f, ip_whitelist: e.target.value }))} placeholder="每行一个 IP 或 CIDR" disabled={disabled} />
+        <Field label="IP 白名单" htmlFor="sub2api-ip-whitelist">
+          <Textarea id="sub2api-ip-whitelist" value={form.ip_whitelist} onChange={(e) => setForm((f) => ({ ...f, ip_whitelist: e.target.value }))} placeholder="每行一个 IP 或 CIDR" disabled={disabled} />
         </Field>
-        <Field label="IP 黑名单">
-          <Textarea value={form.ip_blacklist} onChange={(e) => setForm((f) => ({ ...f, ip_blacklist: e.target.value }))} placeholder="每行一个 IP 或 CIDR" disabled={disabled} />
+        <Field label="IP 黑名单" htmlFor="sub2api-ip-blacklist">
+          <Textarea id="sub2api-ip-blacklist" value={form.ip_blacklist} onChange={(e) => setForm((f) => ({ ...f, ip_blacklist: e.target.value }))} placeholder="每行一个 IP 或 CIDR" disabled={disabled} />
         </Field>
       </div>
       <div className="grid gap-3 sm:grid-cols-4">
-        <Field label="1d 限额">
-          <Input value={form.rate_limit_1d} onChange={(e) => setForm((f) => ({ ...f, rate_limit_1d: e.target.value }))} disabled={disabled} inputMode="decimal" />
+        <Field label="1d 限额" htmlFor="sub2api-rate-1d">
+          <Input id="sub2api-rate-1d" value={form.rate_limit_1d} onChange={(e) => setForm((f) => ({ ...f, rate_limit_1d: e.target.value }))} disabled={disabled} inputMode="decimal" />
         </Field>
-        <Field label="7d 限额">
-          <Input value={form.rate_limit_7d} onChange={(e) => setForm((f) => ({ ...f, rate_limit_7d: e.target.value }))} disabled={disabled} inputMode="decimal" />
+        <Field label="7d 限额" htmlFor="sub2api-rate-7d">
+          <Input id="sub2api-rate-7d" value={form.rate_limit_7d} onChange={(e) => setForm((f) => ({ ...f, rate_limit_7d: e.target.value }))} disabled={disabled} inputMode="decimal" />
         </Field>
         {mode === "edit" ? (
           <>
