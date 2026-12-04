@@ -23,6 +23,12 @@ export default defineConfig(({ command }) => ({
           const normalized = id.replaceAll('\\', '/')
           if (!normalized.includes('/node_modules/')) return undefined
           if (
+            normalized.includes('/.pnpm/@ai-design-system+') ||
+            normalized.includes('/node_modules/@ai-design-system/')
+          ) {
+            return 'vendor-design-system'
+          }
+          if (
             normalized.includes('/.pnpm/react@') ||
             normalized.includes('/.pnpm/react-dom@') ||
             normalized.includes('/.pnpm/react-router@') ||

@@ -36,11 +36,16 @@ import type {
   OHLaoSchedulerGroup,
 } from "@/lib/api-types"
 import {
+  adaptiveModeLabel,
+  adaptiveModeTone,
   ms,
   percent,
+  rateGuardScheduleLabel,
   type AdaptiveDispatchDraft,
   type ConfirmFn,
 } from "@/features/scheduler/shared"
+
+export { adaptiveModeLabel, adaptiveModeTone, rateGuardScheduleLabel }
 
 export const ADAPTIVE_PRESETS: Array<{
   id: Exclude<AdaptiveDispatchPreset, "custom">
@@ -863,23 +868,11 @@ export function adaptiveIntervalSeconds(cron?: string, fallback = 30) {
   return fallback
 }
 
-export function adaptiveModeLabel(mode?: AdaptiveDispatchMode) {
-  if (mode === "full") return "调权 + 临停"
-  if (mode === "priority") return "自动调权"
-  return "仅观测"
-}
-
 export function adaptivePresetLabel(preset?: AdaptiveDispatchPreset) {
   if (preset === "conservative") return "保守预设"
   if (preset === "aggressive") return "激进预设"
   if (preset === "custom") return "自定义阈值"
   return "平衡预设"
-}
-
-export function adaptiveModeTone(mode?: AdaptiveDispatchMode) {
-  if (mode === "full") return "border-danger/30 text-danger"
-  if (mode === "priority") return "border-warning/30 text-warning"
-  return "text-muted-foreground"
 }
 
 export function plannedActionLabel(action?: string) {
@@ -928,11 +921,4 @@ export function costSourceLabel(source?: string) {
     default:
       return "实测"
   }
-}
-
-export function rateGuardScheduleLabel(cron?: string) {
-  const value = cron?.trim()
-  if (!value) return "未启用"
-  if (value === "45 */1 * * * *") return "每分钟"
-  return value
 }

@@ -1,6 +1,6 @@
 "use client"
 
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import {
   ArrowUpDown,
@@ -66,15 +66,40 @@ import { channelTypeLabel, decimal, formatRatio, money, relativeTime } from "@/l
 import { cn, safeStorageGet, safeStorageSet } from "@/lib/utils"
 import { syncAllChannelsStream, syncChannelStream, testLoginStream, type ProgressEvent } from "@/lib/sync-stream"
 import type { Channel, ChannelRedeemResult, RateChangeLog, RateSnapshot } from "@/lib/api-types"
-import { ChannelFormDialog } from "@/components/monitor/channel-form-dialog"
-import { QuickBootstrapDialog } from "@/components/monitor/quick-bootstrap-dialog"
-import { ChannelRedeemDialog } from "@/components/monitor/channel-redeem-dialog"
-import { ChannelRechargeDialog } from "@/components/monitor/channel-recharge-dialog"
-import { ChannelRechargeHistoryDialog } from "@/components/monitor/channel-recharge-history-dialog"
-import { ChannelAPIKeysDialog } from "@/components/monitor/channel-api-keys-dialog"
 import {
   ChannelSubscriptionUsageMetricTiles,
 } from "@/components/monitor/channel-subscription-usage-dialog"
+
+const ChannelFormDialog = lazy(() =>
+  import("@/components/monitor/channel-form-dialog").then((m) => ({
+    default: m.ChannelFormDialog,
+  })),
+)
+const QuickBootstrapDialog = lazy(() =>
+  import("@/components/monitor/quick-bootstrap-dialog").then((m) => ({
+    default: m.QuickBootstrapDialog,
+  })),
+)
+const ChannelRedeemDialog = lazy(() =>
+  import("@/components/monitor/channel-redeem-dialog").then((m) => ({
+    default: m.ChannelRedeemDialog,
+  })),
+)
+const ChannelRechargeDialog = lazy(() =>
+  import("@/components/monitor/channel-recharge-dialog").then((m) => ({
+    default: m.ChannelRechargeDialog,
+  })),
+)
+const ChannelRechargeHistoryDialog = lazy(() =>
+  import("@/components/monitor/channel-recharge-history-dialog").then((m) => ({
+    default: m.ChannelRechargeHistoryDialog,
+  })),
+)
+const ChannelAPIKeysDialog = lazy(() =>
+  import("@/components/monitor/channel-api-keys-dialog").then((m) => ({
+    default: m.ChannelAPIKeysDialog,
+  })),
+)
 
 type Status = "healthy" | "low" | "failed" | "idle"
 type ChannelPageSize = 6 | 9 | 12 | 18 | "all"
@@ -653,6 +678,18 @@ export function ChannelCards() {
   const [recharging, setRecharging] = useState<Channel | null>(null)
   const [rechargeHistory, setRechargeHistory] = useState<Channel | null>(null)
   const [managingKeys, setManagingKeys] = useState<Channel | null>(null)
+  const [formMounted, setFormMounted] = useState(false)
+  const [quickBootstrapMounted, setQuickBootstrapMounted] = useState(false)
+  const [redeemMounted, setRedeemMounted] = useState(false)
+  const [rechargeMounted, setRechargeMounted] = useState(false)
+  const [rechargeHistoryMounted, setRechargeHistoryMounted] = useState(false)
+  const [apiKeysMounted, setApiKeysMounted] = useState(false)
+  useEffect(() => { if (creating) setFormMounted(true) }, [creating])
+  useEffect(() => { if (quickBootstrapOpen) setQuickBootstrapMounted(true) }, [quickBootstrapOpen])
+  useEffect(() => { if (redeeming != null) setRedeemMounted(true) }, [redeeming])
+  useEffect(() => { if (recharging != null) setRechargeMounted(true) }, [recharging])
+  useEffect(() => { if (rechargeHistory != null) setRechargeHistoryMounted(true) }, [rechargeHistory])
+  useEffect(() => { if (managingKeys != null) setApiKeysMounted(true) }, [managingKeys])
   const [busyAction, setBusyAction] = useState<string | null>(null)
   // 每个渠道当前 sync 进度（最新一条事件） + 历史事件
   const [syncState, setSyncState] = useState<Record<number, ChannelSyncState>>({})
@@ -1104,14 +1141,18 @@ export function ChannelCards() {
         </div>
       )}
 
-      <ChannelFormDialog
-        open={creating}
-        onOpenChange={(v) => {
-          setCreating(v)
-          if (!v) setEditing(null)
-        }}
-        channel={editing}
-      />
+      {formMounted ? (
+        <Suspense fallback={null}>
+          <ChannelFormDialog
+            open={creating}
+            onOpenChange={(v) => {
+              setCreating(v)
+              if (!v) setEditing(null)
+            }}
+            channel={editing}
+          />
+        </Suspense>
+      ) : null}
 
       <ChannelGroupsDialog
         open={groupsOpen}
@@ -1119,51 +1160,71 @@ export function ChannelCards() {
         channels={channels ?? []}
       />
 
-      <ChannelRedeemDialog
-        open={redeeming != null}
-        onOpenChange={(v) => {
-          if (!v) setRedeeming(null)
-        }}
-        channel={redeeming}
-        onSuccess={(result) => {
-          toast.success(renderRedeemSummary(result))
-        }}
-      />
+      {redeemMounted ? (
+        <Suspense fallback={null}>
+          <ChannelRedeemDialog
+            open={redeeming != null}
+            onOpenChange={(v) => {
+              if (!v) setRedeeming(null)
+            }}
+            channel={redeeming}
+            onSuccess={(result) => {
+              toast.success(renderRedeemSummary(result))
+            }}
+          />
+        </Suspense>
+      ) : null}
 
-      <ChannelRechargeDialog
-        open={recharging != null}
-        onOpenChange={(v) => {
-          if (!v) setRecharging(null)
-        }}
-        channel={recharging}
-        onOpenRedeem={() => {
-          const target = recharging
-          setRecharging(null)
-          if (target) setRedeeming(target)
-        }}
-      />
+      {rechargeMounted ? (
+        <Suspense fallback={null}>
+          <ChannelRechargeDialog
+            open={recharging != null}
+            onOpenChange={(v) => {
+              if (!v) setRecharging(null)
+            }}
+            channel={recharging}
+            onOpenRedeem={() => {
+              const target = recharging
+              setRecharging(null)
+              if (target) setRedeeming(target)
+            }}
+          />
+        </Suspense>
+      ) : null}
 
-      <ChannelRechargeHistoryDialog
-        open={rechargeHistory != null}
-        onOpenChange={(v) => {
-          if (!v) setRechargeHistory(null)
-        }}
-        channel={rechargeHistory}
-        onOpenRecharge={(channel) => setRecharging(channel)}
-      />
+      {rechargeHistoryMounted ? (
+        <Suspense fallback={null}>
+          <ChannelRechargeHistoryDialog
+            open={rechargeHistory != null}
+            onOpenChange={(v) => {
+              if (!v) setRechargeHistory(null)
+            }}
+            channel={rechargeHistory}
+            onOpenRecharge={(channel) => setRecharging(channel)}
+          />
+        </Suspense>
+      ) : null}
 
-      <ChannelAPIKeysDialog
-        open={managingKeys != null}
-        onOpenChange={(v) => {
-          if (!v) setManagingKeys(null)
-        }}
-        channel={managingKeys}
-      />
+      {apiKeysMounted ? (
+        <Suspense fallback={null}>
+          <ChannelAPIKeysDialog
+            open={managingKeys != null}
+            onOpenChange={(v) => {
+              if (!v) setManagingKeys(null)
+            }}
+            channel={managingKeys}
+          />
+        </Suspense>
+      ) : null}
 
-      <QuickBootstrapDialog
-        open={quickBootstrapOpen}
-        onOpenChange={setQuickBootstrapOpen}
-      />
+      {quickBootstrapMounted ? (
+        <Suspense fallback={null}>
+          <QuickBootstrapDialog
+            open={quickBootstrapOpen}
+            onOpenChange={setQuickBootstrapOpen}
+          />
+        </Suspense>
+      ) : null}
 
       {confirmDialog}
     </section>

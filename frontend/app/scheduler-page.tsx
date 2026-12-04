@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState } from "react"
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import {
   Activity,
@@ -40,6 +40,8 @@ import type {
   OHLaoSchedulerScheduleUpdate,
 } from "@/lib/api-types"
 import {
+  adaptiveModeLabel,
+  adaptiveModeTone,
   DEFAULT_ACCOUNT_PRIORITY_PRESETS,
   formatOptionalNumber,
   groupAccounts,
@@ -51,6 +53,7 @@ import {
   normalizePriorityPresets,
   percent,
   rate,
+  rateGuardScheduleLabel,
   SCHEDULER_VIEW_MODE_KEY,
   updateSchedulerAccountActive,
   updateSchedulerAccountPriority,
@@ -73,14 +76,22 @@ import {
   SectionPoolSummary,
   Segmented,
 } from "@/features/scheduler/account-views"
-import {
-  AdaptiveDispatchPanel,
-  adaptiveModeLabel,
-  adaptiveModeTone,
-  rateGuardScheduleLabel,
-} from "@/features/scheduler/adaptive-dispatch-panel"
-import { AIAdvisorPanel } from "@/features/scheduler/ai-advisor-panel"
-import { SchedulerStrategyPanel } from "@/features/scheduler/strategy-panel"
+
+const AdaptiveDispatchPanel = lazy(() =>
+  import("@/features/scheduler/adaptive-dispatch-panel").then((m) => ({
+    default: m.AdaptiveDispatchPanel,
+  })),
+)
+const AIAdvisorPanel = lazy(() =>
+  import("@/features/scheduler/ai-advisor-panel").then((m) => ({
+    default: m.AIAdvisorPanel,
+  })),
+)
+const SchedulerStrategyPanel = lazy(() =>
+  import("@/features/scheduler/strategy-panel").then((m) => ({
+    default: m.SchedulerStrategyPanel,
+  })),
+)
 
 export default function SchedulerPage() {
   const [input, setInput] = useState("")
@@ -451,38 +462,40 @@ export default function SchedulerPage() {
       </div>
 
       {activeTab === "strategy" ? (
-        <div className="space-y-4">
-          <AdaptiveDispatchPanel
-            snapshot={adaptive.data}
-            groups={snapshot.data?.groups ?? []}
-            loading={adaptive.loading}
-            confirm={confirm}
-            onSaved={(next) => {
-              adaptive.setData(next)
-              refresh()
-              snapshot.refetch()
-            }}
-          />
-          <AIAdvisorPanel
-            snapshot={aiAdvisor.data}
-            loading={aiAdvisor.loading}
-            confirm={confirm}
-            onChanged={() => {
-              aiAdvisor.refetch()
-              adaptive.refetch()
-              snapshot.refetch()
-            }}
-          />
-          <SchedulerStrategyPanel
-            strategy={strategy}
-            canWrite={canWrite}
-            confirm={confirm}
-            onSaved={() => {
-              refresh()
-              snapshot.refetch()
-            }}
-          />
-        </div>
+        <Suspense fallback={null}>
+          <div className="space-y-4">
+            <AdaptiveDispatchPanel
+              snapshot={adaptive.data}
+              groups={snapshot.data?.groups ?? []}
+              loading={adaptive.loading}
+              confirm={confirm}
+              onSaved={(next) => {
+                adaptive.setData(next)
+                refresh()
+                snapshot.refetch()
+              }}
+            />
+            <AIAdvisorPanel
+              snapshot={aiAdvisor.data}
+              loading={aiAdvisor.loading}
+              confirm={confirm}
+              onChanged={() => {
+                aiAdvisor.refetch()
+                adaptive.refetch()
+                snapshot.refetch()
+              }}
+            />
+            <SchedulerStrategyPanel
+              strategy={strategy}
+              canWrite={canWrite}
+              confirm={confirm}
+              onSaved={() => {
+                refresh()
+                snapshot.refetch()
+              }}
+            />
+          </div>
+        </Suspense>
       ) : null}
 
       {activeTab === "groups" ? (

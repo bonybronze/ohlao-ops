@@ -1,8 +1,13 @@
 "use client"
 
-import { createContext, useCallback, useContext, useState, type ReactNode } from "react"
-import { OwnedSiteFormDialog } from "@/components/monitor/owned-site-form-dialog"
+import { createContext, lazy, Suspense, useCallback, useContext, useState, type ReactNode } from "react"
 import type { OwnedSite } from "@/lib/api-types"
+
+const OwnedSiteFormDialog = lazy(() =>
+  import("@/components/monitor/owned-site-form-dialog").then((m) => ({
+    default: m.OwnedSiteFormDialog,
+  })),
+)
 
 interface AddOwnedSiteContextValue {
   openAddSite: () => void
@@ -16,45 +21,54 @@ type OwnedSiteDialogIntent = "site" | "pool"
 
 export function AddOwnedSiteProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false)
+  const [mounted, setMounted] = useState(false)
   const [editing, setEditing] = useState<OwnedSite | null>(null)
   const [intent, setIntent] = useState<OwnedSiteDialogIntent>("site")
 
   const openAddSite = useCallback(() => {
     setEditing(null)
     setIntent("site")
+    setMounted(true)
     setOpen(true)
   }, [])
 
   const openAddPool = useCallback(() => {
     setEditing(null)
     setIntent("pool")
+    setMounted(true)
     setOpen(true)
   }, [])
 
   const openEditSite = useCallback((site: OwnedSite) => {
     setEditing(site)
     setIntent("site")
+    setMounted(true)
     setOpen(true)
   }, [])
 
   const openEditPool = useCallback((site: OwnedSite) => {
     setEditing(site)
     setIntent("pool")
+    setMounted(true)
     setOpen(true)
   }, [])
 
   return (
     <AddOwnedSiteContext.Provider value={{ openAddSite, openAddPool, openEditSite, openEditPool }}>
       {children}
-      <OwnedSiteFormDialog
-        open={open}
-        onOpenChange={(nextOpen) => {
-          setOpen(nextOpen)
-          if (!nextOpen) setEditing(null)
-        }}
-        site={editing}
-        intent={intent}
-      />
+      {mounted ? (
+        <Suspense fallback={null}>
+          <OwnedSiteFormDialog
+            open={open}
+            onOpenChange={(nextOpen) => {
+              setOpen(nextOpen)
+              if (!nextOpen) setEditing(null)
+            }}
+            site={editing}
+            intent={intent}
+          />
+        </Suspense>
+      ) : null}
     </AddOwnedSiteContext.Provider>
   )
 }

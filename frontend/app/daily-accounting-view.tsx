@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { lazy, Suspense, useEffect, useMemo, useState } from "react"
 import {
   AlertTriangle,
   ArrowRightLeft,
@@ -28,7 +28,12 @@ import { useConfirm } from "@/components/ui/confirm-dialog"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { DateRangePickerPopover, MonthPickerPopover, SingleDatePickerPopover } from "@/components/ui/date-picker"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { ExternalCostsDrawer } from "@/features/ledger/external-costs-drawer"
+
+const ExternalCostsDrawer = lazy(() =>
+  import("@/features/ledger/external-costs-drawer").then((m) => ({
+    default: m.ExternalCostsDrawer,
+  })),
+)
 import {
   FinanceBreakdownDonutCard,
   FinanceDailyTrendChart,
@@ -211,6 +216,10 @@ export default function DailyAccountingView() {
   const [manualDate, setManualDate] = useState(localDate(-1))
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [externalCostsOpen, setExternalCostsOpen] = useState(false)
+  const [externalCostsMounted, setExternalCostsMounted] = useState(false)
+  useEffect(() => {
+    if (externalCostsOpen) setExternalCostsMounted(true)
+  }, [externalCostsOpen])
   const [chartsExpanded, setChartsExpanded] = useState(true)
   const [retryingDate, setRetryingDate] = useState<string | null>(null)
   const [retryPhase, setRetryPhase] = useState("")
@@ -963,15 +972,19 @@ export default function DailyAccountingView() {
         </DialogContent>
       </Dialog>
 
-      <ExternalCostsDrawer
-        open={externalCostsOpen}
-        onOpenChange={setExternalCostsOpen}
-        range={range === "total" ? "total" : range === "month" ? "month" : range === "last_month" ? "last_month" : range === "yesterday" ? "yesterday" : "custom"}
-        start={snapshot?.range_start}
-        end={snapshot?.range_end}
-        rangeLabel={snapshot?.range_label}
-        onChanged={() => void loadClosures()}
-      />
+      {externalCostsOpen || externalCostsMounted ? (
+        <Suspense fallback={null}>
+          <ExternalCostsDrawer
+            open={externalCostsOpen}
+            onOpenChange={setExternalCostsOpen}
+            range={range === "total" ? "total" : range === "month" ? "month" : range === "last_month" ? "last_month" : range === "yesterday" ? "yesterday" : "custom"}
+            start={snapshot?.range_start}
+            end={snapshot?.range_end}
+            rangeLabel={snapshot?.range_label}
+            onChanged={() => void loadClosures()}
+          />
+        </Suspense>
+      ) : null}
       {confirmDialog}
     </div>
   )

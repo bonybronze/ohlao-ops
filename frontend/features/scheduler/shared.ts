@@ -442,3 +442,22 @@ export function formatOptionalNumber(value?: number | null) {
 export function formatWeight(value: number) {
   return Number(value.toFixed(4)).toString()
 }
+
+export function adaptiveModeLabel(mode?: AdaptiveDispatchMode) {
+  if (mode === "full") return "调权 + 临停"
+  if (mode === "priority") return "自动调权"
+  return "仅观测"
+}
+
+export function adaptiveModeTone(mode?: AdaptiveDispatchMode) {
+  if (mode === "full") return "border-danger/30 text-danger"
+  if (mode === "priority") return "border-warning/30 text-warning"
+  return "text-muted-foreground"
+}
+
+export function rateGuardScheduleLabel(cron?: string) {
+  const value = cron?.trim()
+  if (!value) return "未启用"
+  if (value === "45 */1 * * * *") return "每分钟"
+  return value
+}

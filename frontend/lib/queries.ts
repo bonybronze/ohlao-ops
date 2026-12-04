@@ -229,8 +229,10 @@ function useApi<T>(path: string | null, watchRefreshOrOptions: boolean | UseApiO
     const cachedSnap = readSnapshot<T>(scope)
     const lastAt = lastFetchedRef.current?.scope === scope ? lastFetchedRef.current.at : (cachedSnap?.at ?? 0)
     if (staleTimeMs > 0 && lastAt > 0 && (autoTickOnly || isInitialOrPathChange) && Date.now() - lastAt < staleTimeMs) {
-      if (cachedSnap && result?.scope !== scope) {
-        setResult({ scope, value: cachedSnap.data as T, serialized: cachedSnap.serialized })
+      if (cachedSnap) {
+        setResult((prev) =>
+          prev?.scope === scope ? prev : { scope, value: cachedSnap.data as T, serialized: cachedSnap.serialized },
+        )
         latestSerializedRef.current = { scope, serialized: cachedSnap.serialized }
         lastFetchedRef.current = { scope, at: cachedSnap.at }
       }
@@ -253,13 +255,14 @@ function useApi<T>(path: string | null, watchRefreshOrOptions: boolean | UseApiO
         const nextSerialized = safeSerialize(d)
         const saved = writeSnapshot(scope, d, nextSerialized)
         lastFetchedRef.current = { scope, at: saved.at }
-        const prevSig = latestSerializedRef.current?.scope === scope ? latestSerializedRef.current.serialized : (cachedSnap?.serialized ?? null)
         latestSerializedRef.current = { scope, serialized: nextSerialized }
-        // 若已有相同 scope 的数据且 JSON 签名完全未变，跳过 setResult 避免整页和图表无意义重渲染
-        if (result?.scope === scope && nextSerialized !== null && prevSig === nextSerialized) {
-          return
-        }
-        setResult({ scope, value: d, serialized: nextSerialized })
+        // 使用函数式更新读取最新 prev，避免 useEffect 闭包捕获陈旧 result 导致相同 JSON 签名反复重渲染
+        setResult((prev) => {
+          if (prev?.scope === scope && nextSerialized !== null && prev.serialized === nextSerialized) {
+            return prev
+          }
+          return { scope, value: d, serialized: nextSerialized }
+        })
       })
       .catch((e: Error) => {
         if (cancelled) return

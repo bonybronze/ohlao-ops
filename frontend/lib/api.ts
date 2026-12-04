@@ -24,25 +24,65 @@ function resolveApiUrl(path: string): string {
 }
 
 let unauthorizedHandler: (() => void) | null = null
+let tokenLoaded = false
+let cachedToken: string | null = null
+let storageListenerRegistered = false
+
+function isTestRuntime(): boolean {
+  return typeof import.meta !== "undefined" && import.meta.env?.MODE === "test"
+}
+
+function readTokenFromStorage(): string | null {
+  return safeStorageGet(TOKEN_KEY, "session") ?? safeStorageGet(TOKEN_KEY, "local")
+}
+
+function ensureTokenStorageListener() {
+  if (isTestRuntime() || storageListenerRegistered || typeof window === "undefined") return
+  storageListenerRegistered = true
+  window.addEventListener("storage", (event: StorageEvent) => {
+    if (event.key !== null && event.key !== TOKEN_KEY) return
+    cachedToken = readTokenFromStorage()
+    tokenLoaded = true
+  })
+}
+
+export function resetTokenMirrorForTest() {
+  tokenLoaded = false
+  cachedToken = null
+}
 
 export function setUnauthorizedHandler(fn: (() => void) | null) {
   unauthorizedHandler = fn
 }
 
 export function getToken(): string | null {
-  return safeStorageGet(TOKEN_KEY, "session") ?? safeStorageGet(TOKEN_KEY, "local")
+  if (typeof window === "undefined") return null
+  if (isTestRuntime()) {
+    return readTokenFromStorage()
+  }
+  ensureTokenStorageListener()
+  if (!tokenLoaded) {
+    cachedToken = readTokenFromStorage()
+    tokenLoaded = true
+  }
+  return cachedToken
 }
 
 export function setToken(token: string | null, rememberMe = true) {
+  if (typeof window === "undefined") return
+  ensureTokenStorageListener()
   if (token) {
     const target = rememberMe ? "local" : "session"
     const other = rememberMe ? "session" : "local"
     safeStorageSet(TOKEN_KEY, token, target)
     safeStorageRemove(TOKEN_KEY, other)
+    cachedToken = token
   } else {
     safeStorageRemove(TOKEN_KEY, "local")
     safeStorageRemove(TOKEN_KEY, "session")
+    cachedToken = null
   }
+  tokenLoaded = true
 }
 
 /** 通知全局已注册的 unauthorizedHandler：清 token 并触发回到登录页。 */

@@ -6,6 +6,7 @@ import {
   useState,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   type ReactNode,
 } from "react"
@@ -22,46 +23,105 @@ const RefreshContext = createContext<RefreshContextValue>({
 
 /** 全局后台轮询周期；后端 cron 是分钟级，这里 30s 已足够"显得活着"。 */
 const POLL_INTERVAL_MS = 30_000
-/** 窗口聚焦/切回标签页时的最小刷新间隔，避免切屏引发全页请求风暴。 */
-const FOCUS_REFRESH_MIN_GAP_MS = 15_000
+/** 切回前台或窗口聚焦时的最小补偿阈值，避免短时间频繁切屏引发请求风暴。 */
+const RESUME_REFRESH_MIN_GAP_MS = 5_000
 
-export function RefreshProvider({ children }: { children: ReactNode }) {
+function isDocumentVisible(): boolean {
+  if (typeof document === "undefined") return true
+  if (typeof document.visibilityState === "string") {
+    return document.visibilityState !== "hidden"
+  }
+  return !document.hidden
+}
+
+export function RefreshProvider({
+  children,
+  autoRefresh = true,
+}: {
+  children: ReactNode
+  autoRefresh?: boolean
+}) {
   const [tick, setTick] = useState(0)
-  const lastRefreshAtRef = useRef(0)
+  const lastRefreshAtRef = useRef<number | null>(null)
   const bump = useCallback(() => {
     lastRefreshAtRef.current = Date.now()
     setTick((t) => t + 1)
   }, [])
 
-  // 30 秒静默 polling。页面在后台标签时（document.hidden）不轮询，避免后台浪费请求。
+  // 30 秒静默 polling：标签页不可见（visibilityState === "hidden"）时真正暂停定时器，
+  // 切回 "visible" 且距上次刷新已超周期或 >= 5000ms 时立即补偿一次 tick 并恢复调度。
   useEffect(() => {
-    const id = setInterval(() => {
-      if (typeof document !== "undefined" && document.hidden) return
+    if (!autoRefresh) return
+    if (lastRefreshAtRef.current === null) {
       lastRefreshAtRef.current = Date.now()
-      setTick((t) => t + 1)
-    }, POLL_INTERVAL_MS)
-    return () => clearInterval(id)
-  }, [])
+    }
 
-  useEffect(() => {
-    if (typeof document === "undefined") return
-    const refreshWhenVisible = () => {
-      if (document.hidden) return
-      const now = Date.now()
-      if (now - lastRefreshAtRef.current < FOCUS_REFRESH_MIN_GAP_MS) return
+    let intervalId: ReturnType<typeof setInterval> | null = null
+
+    const clearPolling = () => {
+      if (intervalId !== null) {
+        clearInterval(intervalId)
+        intervalId = null
+      }
+    }
+
+    const triggerTick = (now = Date.now()) => {
       lastRefreshAtRef.current = now
       setTick((t) => t + 1)
     }
-    document.addEventListener("visibilitychange", refreshWhenVisible)
-    window.addEventListener("focus", refreshWhenVisible)
-    return () => {
-      document.removeEventListener("visibilitychange", refreshWhenVisible)
-      window.removeEventListener("focus", refreshWhenVisible)
+
+    const startPolling = () => {
+      clearPolling()
+      if (!isDocumentVisible()) return
+      intervalId = setInterval(() => {
+        if (!isDocumentVisible()) {
+          clearPolling()
+          return
+        }
+        triggerTick()
+      }, POLL_INTERVAL_MS)
     }
-  }, [])
+
+    const syncVisibilityAndSchedule = () => {
+      if (!isDocumentVisible()) {
+        clearPolling()
+        return
+      }
+      const now = Date.now()
+      const lastAt = lastRefreshAtRef.current ?? now
+      const elapsed = now - lastAt
+      if (elapsed >= RESUME_REFRESH_MIN_GAP_MS || elapsed >= POLL_INTERVAL_MS) {
+        triggerTick(now)
+        startPolling()
+        return
+      }
+      if (intervalId === null) {
+        startPolling()
+      }
+    }
+
+    startPolling()
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", syncVisibilityAndSchedule)
+    }
+    if (typeof window !== "undefined") {
+      window.addEventListener("focus", syncVisibilityAndSchedule)
+    }
+    return () => {
+      clearPolling()
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", syncVisibilityAndSchedule)
+      }
+      if (typeof window !== "undefined") {
+        window.removeEventListener("focus", syncVisibilityAndSchedule)
+      }
+    }
+  }, [autoRefresh])
+
+  const value = useMemo(() => ({ tick, bump }), [tick, bump])
 
   return (
-    <RefreshContext.Provider value={{ tick, bump }}>
+    <RefreshContext.Provider value={value}>
       {children}
     </RefreshContext.Provider>
   )

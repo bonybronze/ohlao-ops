@@ -1,11 +1,20 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { lazy, Suspense, useEffect, useMemo, useState } from "react"
 import { RefreshCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { ChannelAPIKeysDialog } from "@/components/monitor/channel-api-keys-dialog"
-import { ChannelFormDialog } from "@/components/monitor/channel-form-dialog"
 import { RateGuardStatus } from "@/components/monitor/rate-guard-status"
+
+const ChannelAPIKeysDialog = lazy(() =>
+  import("@/components/monitor/channel-api-keys-dialog").then((m) => ({
+    default: m.ChannelAPIKeysDialog,
+  })),
+)
+const ChannelFormDialog = lazy(() =>
+  import("@/components/monitor/channel-form-dialog").then((m) => ({
+    default: m.ChannelFormDialog,
+  })),
+)
 import { Sub2APIRequiredNotice } from "@/components/monitor/sub2api-required-notice"
 import { relativeTime } from "@/lib/format"
 import { useChannels, useOHLaoRateMonitor, useOwnedSites, useSystemCapabilities } from "@/lib/queries"
@@ -54,22 +63,26 @@ export default function RatesPage() {
     <div className="space-y-4">
       <RateGuardStatus channels={allChannels} onEditChannel={setGuardChannel} onManageKeys={setApiKeysChannel} onShowRates={rateMonitor.forceRefetch} />
       {guardChannel ? (
-        <ChannelFormDialog
-          open
-          onOpenChange={(open) => {
-            if (!open) setGuardChannel(null)
-          }}
-          channel={guardChannel}
-        />
+        <Suspense fallback={null}>
+          <ChannelFormDialog
+            open
+            onOpenChange={(open) => {
+              if (!open) setGuardChannel(null)
+            }}
+            channel={guardChannel}
+          />
+        </Suspense>
       ) : null}
       {apiKeysChannel ? (
-        <ChannelAPIKeysDialog
-          open
-          onOpenChange={(open) => {
-            if (!open) setApiKeysChannel(null)
-          }}
-          channel={apiKeysChannel}
-        />
+        <Suspense fallback={null}>
+          <ChannelAPIKeysDialog
+            open
+            onOpenChange={(open) => {
+              if (!open) setApiKeysChannel(null)
+            }}
+            channel={apiKeysChannel}
+          />
+        </Suspense>
       ) : null}
       <div role="status" className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
         <div className="flex flex-wrap items-center gap-2">

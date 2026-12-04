@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { lazy, Suspense, useEffect, useMemo, useState } from "react"
 import {
   AlertTriangle,
   Calculator,
@@ -19,7 +19,12 @@ import {
   TrendingUp,
 } from "lucide-react"
 import { toast } from "sonner"
-import { ChannelFormDialog } from "@/components/monitor/channel-form-dialog"
+
+const ChannelFormDialog = lazy(() =>
+  import("@/components/monitor/channel-form-dialog").then((m) => ({
+    default: m.ChannelFormDialog,
+  })),
+)
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -1107,13 +1112,17 @@ export function RealModelPricingPage() {
         </DialogContent>
       </Dialog>
 
-      <ChannelFormDialog
-        open={editingChannel !== null}
-        onOpenChange={(open) => {
-          if (!open) setEditingChannel(null)
-        }}
-        channel={editingChannel}
-      />
+      {editingChannel !== null ? (
+        <Suspense fallback={null}>
+          <ChannelFormDialog
+            open
+            onOpenChange={(open) => {
+              if (!open) setEditingChannel(null)
+            }}
+            channel={editingChannel}
+          />
+        </Suspense>
+      ) : null}
     </div>
   )
 }
