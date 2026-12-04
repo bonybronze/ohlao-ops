@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Author: ohlao](https://img.shields.io/badge/Author-ohlao-111827.svg)
-[![Release: v1.3.2](https://img.shields.io/badge/Release-v1.3.2-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.3.2)
+[![Release: v1.3.3](https://img.shields.io/badge/Release-v1.3.3-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.3.3)
 ![QQ交流群: 260789529](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-260789529-12B7F5.svg)
 
 API 中转运维、安全防护、动态调度与双轨核账工作台（MIT License）。支持 **纯上游独立运行** 与 **Sub2API / NewAPI 深度联动**，提供 Docker 多架构镜像、**零 CGO 桌面端**（Windows `.exe`/`.cmd`、macOS `.app`/`.command`、Linux）以及 **iOS / iPadOS 主屏幕全屏 Web App**。
@@ -54,8 +54,8 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 
 ### 方式一：客户端 / 桌面端（免 Docker，开箱即用）
 
-前往 [GitHub Releases v1.3.2](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.3.2) 下载：
-- **Windows**：直接双击 `ohlao-ops-desktop-v1.3.2-windows-amd64.exe`；需数据随程序目录走则把 `ohlao-ops-desktop-portable.cmd` 放同目录运行（或解压 `.zip`）。
+前往 [GitHub Releases v1.3.3](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.3.3) 下载：
+- **Windows**：直接双击 `ohlao-ops-desktop-v1.3.3-windows-amd64.exe`；需数据随程序目录走则把 `ohlao-ops-desktop-portable.cmd` 放同目录运行（或解压 `.zip`）。
 - **macOS (Apple Silicon / Intel)**：下载对应 `macos-arm64.zip` 或 `macos-amd64.zip`，解压后双击 `OHLao Ops.app`；首次解除系统隔离或启用便携模式可双击同级 `ohlao-ops-desktop-portable.command`。
 - **Linux**：下载 `linux-amd64.tar.gz` 解压运行 `./ohlao-ops-desktop`（支持 `-portable`）。
 - **iOS / iPadOS**：Safari 打开已部署的 Web 管理端，点击「分享 → 添加到主屏幕」，即可以独立全屏 App 图标运行。
@@ -69,7 +69,7 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 | **Sub2API 同机共享** | `docker compose -f deploy/docker-compose.sub2api-shared.yml up -d` | 内网零公网暴露直连同机 Sub2API（推荐） |
 
 > 首次部署先执行 `cp .env.example .env` 修改 `APP_SECRET`、`ADMIN_PASSWORD` 与 `OPS_DATABASE_PASSWORD`。
-> 预构建多架构镜像：`docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.3.2`；如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
+> 预构建多架构镜像：`docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.3.3`；如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
 
 ---
 
@@ -80,7 +80,7 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 python scripts/release.py verify
 
 # 构建桌面全端产物（Windows .exe/.cmd/.zip、macOS arm64/amd64 .app.zip、Linux tar.gz）
-python scripts/build-desktop.py --all --version v1.3.2
+python scripts/build-desktop.py --all --version v1.3.3
 ```
 
 ---
@@ -90,7 +90,9 @@ python scripts/build-desktop.py --all --version v1.3.2
 - 详细文档：[快速开始](docs/quickstart.md) · [Sub2API 联动教程](docs/sub2api-integration.md) · [反向代理与子路径](docs/reverse-proxy.md) · [系统架构](docs/architecture.md) · [部署说明](deploy/README.md) · [模块约定](DESIGN.md) · [安全报告](SECURITY.md)
 
 <details>
-<summary>历史版本更新记录（v1.1.0 ~ v1.3.2）</summary>
+<summary>历史版本更新记录（v1.1.0 ~ v1.3.3）</summary>
+
+- **v1.3.3**：全栈深度性能优化与工程可靠性加固：① **Sub2API 只读查询与运行时并发加速**：将 `loadOHLaoTraffic` 19 个标量子查询重构为 2 条条件聚合查询、`loadOHLaoAccountPool` 合并为单次扫描、`ohlaoRuntime` 子加载器改为上限 4 有界并发并引入 3 秒短 TTL 缓存与按参数隔离的 `singleflight`（支持 `force=1`/`refresh=1` 绕过），同步为集团运行态、经营流水、资金概览与真实倍率预加载补齐并发查询与防击穿保护，连接池升级为 `MaxOpenConns=10 / MaxIdleConns=4`；② **HTTP 传输压缩、协商缓存与生命周期加固**：新增智能 Gzip 中间件（`sync.Pool` + `BestSpeed`、`>=1KB` 阈值、SSE/流式/`HEAD`/`204`/`304`/已编码响应严格豁免），为 SPA `index.html` 增加按子路径前缀缓存与弱 `ETag`/`304` 协商缓存，统一池化外呼 HTTP 客户端（`MaxIdleConns=64`、`MaxIdleConnsPerHost=12`）与响应读取上限，优化渠道列表批量 Session 查询消除 N+1，并收紧异步任务边界（`launchAsync`）与外部通知超时控制；③ **前端运行时与包体瘦身**：接入 Auth Token 内存镜像与跨标签同步、修复 `useApi` 陈旧闭包冗余渲染、`RefreshProvider` 后台标签页休眠与切回补偿、独立拆分 `vendor-design-system` chunk、将渠道/调度等重型二级弹窗及非默认策略面板改造为 `React.lazy` 按需加载并扩展 `React.memo` 与无障碍细节校验。
 
 - **v1.3.2**：将顶栏外观设置全面重构为可视化小卡片 + 左右滑动字号选择器，并同步沉淀为设计库 `@ai-design-system/* v1.6.1`（`AI-Design-System` Vue + React 双端标准组件 `UiAppearancePicker`）：点击即现明暗迷你窗口卡、精选主题玻璃/黑金/深海特色微缩卡、双色色票卡、6 套差异化视觉语言材质微缩卡、舒适/紧凑密度图卡、字体风格排版标本卡，以及支持 `13px~19px` 连续步进拖动 / `A-`/`A+` / 快捷刻度与实时预览的左右字号滑动条（向下兼容历史 `sm/md/lg/xl` 与紧凑模式偏好）。
 
