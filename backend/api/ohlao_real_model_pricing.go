@@ -431,27 +431,52 @@ func buildOHLaoRealModelPricingSnapshot(
 		channelByID[ch.ID] = ch
 	}
 
-	snapshotsByChannel := loadRateSnapshotsByChannel(d, channels)
-	rateChangedByGroup, latestFeeds := loadLatestGroupRateChangesAndFeeds(ctx, d, channels)
+	var (
+		snapshotsByChannel map[uint][]storage.RateSnapshot
+		rateChangedByGroup map[uint]map[string]time.Time
+		latestFeeds        map[uint]*ohlaoChannelLatestFeed
+		sub2DB             *sql.DB
+		accounts           []ohlaoAccountKeyBaseline
+		sub2LoadErr        error
+	)
+
+	var preloadWG sync.WaitGroup
+	preloadWG.Add(3)
+	go func() {
+		defer preloadWG.Done()
+		snapshotsByChannel = loadRateSnapshotsByChannel(d, channels)
+	}()
+	go func() {
+		defer preloadWG.Done()
+		rateChangedByGroup, latestFeeds = loadLatestGroupRateChangesAndFeeds(ctx, d, channels)
+	}()
+	go func() {
+		defer preloadWG.Done()
+		db, err := openSub2DB(ctx)
+		if err != nil {
+			sub2LoadErr = err
+			return
+		}
+		loadedAccounts, err := loadOHLaoAccountKeyBaselines(ctx, db)
+		if err != nil {
+			sub2LoadErr = err
+			return
+		}
+		sub2DB = db
+		accounts = loadedAccounts
+	}()
+	preloadWG.Wait()
+
 	inputs := ohlaoRealPricingInputs{
 		SnapshotsByChannel: snapshotsByChannel,
 		RateChangedByGroup: rateChangedByGroup,
 		LatestFeeds:        latestFeeds,
 	}
 
-	sub2DB, sub2Err := openSub2DB(ctx)
-	if sub2Err != nil {
+	if sub2LoadErr != nil {
 		snap := computeOHLaoSamplePricingSnapshot(rates, channels, inputs)
 		snap.Sub2APIConnected = false
-		snap.Sub2APIError = sub2Err.Error()
-		return snap, nil
-	}
-
-	accounts, err := loadOHLaoAccountKeyBaselines(ctx, sub2DB)
-	if err != nil {
-		snap := computeOHLaoSamplePricingSnapshot(rates, channels, inputs)
-		snap.Sub2APIConnected = false
-		snap.Sub2APIError = err.Error()
+		snap.Sub2APIError = sub2LoadErr.Error()
 		return snap, nil
 	}
 

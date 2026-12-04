@@ -28,6 +28,13 @@ func NewDBPool(onClose func(*sql.DB)) *DBPool {
 	return &DBPool{onClose: onClose}
 }
 
+const (
+	// Keep pool sizes bounded so Sub2API remains strictly read-light while
+	// supporting bounded concurrent runtime loaders without pool starvation.
+	sub2APIMaxOpenConns = 10
+	sub2APIMaxIdleConns = 4
+)
+
 // Open returns a cached *sql.DB for dsn, opening and pinging it if needed.
 func (p *DBPool) Open(ctx context.Context, dsn string) (*sql.DB, error) {
 	trimmed := strings.TrimSpace(dsn)
@@ -53,8 +60,8 @@ func (p *DBPool) Open(ctx context.Context, dsn string) (*sql.DB, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open sub2api db: %w", err)
 	}
-	db.SetMaxOpenConns(6)
-	db.SetMaxIdleConns(2)
+	db.SetMaxOpenConns(sub2APIMaxOpenConns)
+	db.SetMaxIdleConns(sub2APIMaxIdleConns)
 	db.SetConnMaxLifetime(5 * time.Minute)
 	db.SetConnMaxIdleTime(2 * time.Minute)
 	if err := db.PingContext(ctx); err != nil {

@@ -13,6 +13,7 @@ import (
 	"os"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/bejix/upstream-ops/backend/auth"
@@ -91,9 +92,307 @@ func parseCustomRuntimeWindow(startRaw, endRaw string, now time.Time) ohlaoRunti
 
 
 const (
-	groupStatusCacheTTL       = 5 * time.Second
-	groupStatusWindowCacheTTL = 15 * time.Second
+	groupStatusCacheTTL          = 5 * time.Second
+	groupStatusWindowCacheTTL    = 15 * time.Second
+	ohlaoRuntimeCacheTTL         = 3 * time.Second
+	ohlaoRuntimeCacheMaxEntries  = 32
+	ohlaoRuntimeMaxConcurrency   = 4
+	ohlaoBillingSummaryCacheTTL  = 5 * time.Second
 )
+
+type flightCall[T any] struct {
+	done     chan struct{}
+	val      T
+	err      error
+	panicked any
+}
+
+type singleflightGroup[T any] struct {
+	mu    sync.Mutex
+	calls map[string]*flightCall[T]
+}
+
+// Do deduplicates concurrent work by key. When tryCache is provided, it is
+// checked under the flight lock before starting a new call (lock order: g.mu -> cache.mu).
+func (g *singleflightGroup[T]) Do(
+	reqCtx context.Context,
+	key string,
+	bypass bool,
+	tryCache func() (T, bool),
+	clone func(T) T,
+	fn func() (T, error),
+) (T, error) {
+	if bypass {
+		val, err := fn()
+		if clone != nil {
+			val = clone(val)
+		}
+		return val, err
+	}
+
+	g.mu.Lock()
+	if tryCache != nil {
+		if cached, ok := tryCache(); ok {
+			g.mu.Unlock()
+			if clone != nil {
+				cached = clone(cached)
+			}
+			return cached, nil
+		}
+	}
+	if g.calls == nil {
+		g.calls = make(map[string]*flightCall[T])
+	}
+	if existing, ok := g.calls[key]; ok {
+		g.mu.Unlock()
+		select {
+		case <-existing.done:
+			if existing.panicked != nil {
+				var zero T
+				return zero, fmt.Errorf("singleflight panic: %v", existing.panicked)
+			}
+			val := existing.val
+			if clone != nil {
+				val = clone(val)
+			}
+			return val, existing.err
+		case <-reqCtx.Done():
+			var zero T
+			return zero, reqCtx.Err()
+		}
+	}
+
+	call := &flightCall[T]{done: make(chan struct{})}
+	g.calls[key] = call
+	g.mu.Unlock()
+
+	func() {
+		defer func() {
+			if r := recover(); r != nil {
+				call.panicked = r
+			}
+			g.mu.Lock()
+			if g.calls[key] == call {
+				delete(g.calls, key)
+			}
+			g.mu.Unlock()
+			close(call.done)
+			if call.panicked != nil {
+				panic(call.panicked)
+			}
+		}()
+		call.val, call.err = fn()
+	}()
+
+	val := call.val
+	if clone != nil {
+		val = clone(val)
+	}
+	return val, call.err
+}
+
+type boundedCacheEntry[T any] struct {
+	val       T
+	cachedAt  time.Time
+	expiresAt time.Time
+}
+
+type boundedTTLCache[T any] struct {
+	mu         sync.Mutex
+	ttl        time.Duration
+	maxEntries int
+	clone      func(T) T
+	now        func() time.Time
+	entries    map[string]boundedCacheEntry[T]
+}
+
+func newBoundedTTLCache[T any](ttl time.Duration, maxEntries int, clone func(T) T) *boundedTTLCache[T] {
+	return &boundedTTLCache[T]{
+		ttl:        ttl,
+		maxEntries: maxEntries,
+		clone:      clone,
+		now:        time.Now,
+		entries:    make(map[string]boundedCacheEntry[T]),
+	}
+}
+
+func (c *boundedTTLCache[T]) get(key string) (T, bool) {
+	if c == nil || c.ttl <= 0 {
+		var zero T
+		return zero, false
+	}
+	now := c.now()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	entry, ok := c.entries[key]
+	if !ok {
+		var zero T
+		return zero, false
+	}
+	if !now.Before(entry.expiresAt) {
+		delete(c.entries, key)
+		var zero T
+		return zero, false
+	}
+	val := entry.val
+	if c.clone != nil {
+		val = c.clone(val)
+	}
+	return val, true
+}
+
+func (c *boundedTTLCache[T]) set(key string, val T) {
+	if c == nil || c.ttl <= 0 || c.maxEntries <= 0 {
+		return
+	}
+	stored := val
+	if c.clone != nil {
+		stored = c.clone(val)
+	}
+	now := c.now()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.entries == nil {
+		c.entries = make(map[string]boundedCacheEntry[T])
+	}
+	for k, existing := range c.entries {
+		if !now.Before(existing.expiresAt) {
+			delete(c.entries, k)
+		}
+	}
+	if _, exists := c.entries[key]; !exists && len(c.entries) >= c.maxEntries {
+		oldestKey := ""
+		var oldestAt time.Time
+		for k, existing := range c.entries {
+			if oldestKey == "" || existing.cachedAt.Before(oldestAt) {
+				oldestKey = k
+				oldestAt = existing.cachedAt
+			}
+		}
+		if oldestKey != "" {
+			delete(c.entries, oldestKey)
+		}
+	}
+	c.entries[key] = boundedCacheEntry[T]{
+		val:       stored,
+		cachedAt:  now,
+		expiresAt: now.Add(c.ttl),
+	}
+}
+
+func (c *boundedTTLCache[T]) clear() {
+	if c == nil {
+		return
+	}
+	c.mu.Lock()
+	c.entries = make(map[string]boundedCacheEntry[T])
+	c.mu.Unlock()
+}
+
+type groupStatusFlightResult struct {
+	items  []ohlaoGroupStatus
+	at     time.Time
+	status int
+	err    error
+}
+
+func cloneGroupStatusFlightResult(res groupStatusFlightResult) groupStatusFlightResult {
+	out := res
+	if res.items != nil {
+		out.items = append([]ohlaoGroupStatus(nil), res.items...)
+	}
+	return out
+}
+
+func cloneOHLaoRuntimeSnapshot(src ohlaoRuntimeSnapshot) ohlaoRuntimeSnapshot {
+	out := src
+	if src.AccountPool.ByPlatform != nil {
+		out.AccountPool.ByPlatform = append([]ohlaoPlatformCount(nil), src.AccountPool.ByPlatform...)
+	}
+	if src.Traffic.IgnoredClasses != nil {
+		out.Traffic.IgnoredClasses = append([]string(nil), src.Traffic.IgnoredClasses...)
+	}
+	if src.Groups != nil {
+		out.Groups = append([]ohlaoGroupStat(nil), src.Groups...)
+	}
+	if src.Errors != nil {
+		out.Errors = append([]ohlaoErrorLog(nil), src.Errors...)
+	}
+	if src.HotAccounts != nil {
+		out.HotAccounts = make([]ohlaoHotAccount, len(src.HotAccounts))
+		for i, item := range src.HotAccounts {
+			out.HotAccounts[i] = item
+			if item.Groups != nil {
+				out.HotAccounts[i].Groups = append([]string(nil), item.Groups...)
+			}
+			if item.Channels != nil {
+				out.HotAccounts[i].Channels = append([]string(nil), item.Channels...)
+			}
+		}
+	}
+	if src.Heartbeats != nil {
+		out.Heartbeats = append([]ohlaoJobHeartbeat(nil), src.Heartbeats...)
+	}
+	if src.Timeline != nil {
+		out.Timeline = append([]ohlaoRuntimeTimelinePoint(nil), src.Timeline...)
+	}
+	if src.ErrorFingerprints != nil {
+		out.ErrorFingerprints = append([]ohlaoErrorFingerprint(nil), src.ErrorFingerprints...)
+	}
+	if src.IgnoredErrorClasses != nil {
+		out.IgnoredErrorClasses = append([]string(nil), src.IgnoredErrorClasses...)
+	}
+	return out
+}
+
+var (
+	ohlaoRuntimeCache          = newBoundedTTLCache[ohlaoRuntimeSnapshot](ohlaoRuntimeCacheTTL, ohlaoRuntimeCacheMaxEntries, cloneOHLaoRuntimeSnapshot)
+	ohlaoRuntimeFlights        = &singleflightGroup[ohlaoRuntimeSnapshot]{}
+	loadOHLaoRuntimeSnapshotFn = loadOHLaoRuntimeSnapshot
+	openOHLaoRuntimeDBFn       = openSub2DB
+
+	ohlaoGroupStatusFlights = &singleflightGroup[groupStatusFlightResult]{}
+
+	ohlaoBillingSummaryCache   = newBoundedTTLCache[ohlaoBillingSummary](ohlaoBillingSummaryCacheTTL, ohlaoRuntimeCacheMaxEntries, nil)
+	ohlaoBillingSummaryFlights = &singleflightGroup[ohlaoBillingSummary]{}
+)
+
+func resetOHLaoRuntimeCachesForTest() {
+	ohlaoRuntimeCache.clear()
+	ohlaoRuntimeCache.mu.Lock()
+	ohlaoRuntimeCache.now = time.Now
+	ohlaoRuntimeCache.mu.Unlock()
+	loadOHLaoRuntimeSnapshotFn = loadOHLaoRuntimeSnapshot
+	openOHLaoRuntimeDBFn = openSub2DB
+
+	ohlaoBillingSummaryCache.clear()
+	ohlaoBillingSummaryCache.mu.Lock()
+	ohlaoBillingSummaryCache.now = time.Now
+	ohlaoBillingSummaryCache.mu.Unlock()
+}
+
+func isRuntimeForceRefresh(c *gin.Context) bool {
+	if c == nil {
+		return false
+	}
+	force := strings.TrimSpace(c.Query("force"))
+	refresh := strings.TrimSpace(c.Query("refresh"))
+	return force == "1" || strings.EqualFold(force, "true") ||
+		refresh == "1" || strings.EqualFold(refresh, "true")
+}
+
+func ohlaoRuntimeCacheKey(window ohlaoRuntimeWindow, ignoredKey string) string {
+	if !window.IsCustom {
+		return window.Key + "|||" + ignoredKey
+	}
+	loc := ohlaoBillingLocation()
+	startStr := window.Start.In(loc).Format("2006-01-02")
+	endDisplay := window.End.In(loc)
+	if endDisplay.Hour() == 0 && endDisplay.Minute() == 0 && endDisplay.Second() == 0 && endDisplay.Nanosecond() == 0 {
+		endDisplay = endDisplay.AddDate(0, 0, -1)
+	}
+	return window.Key + "|" + startStr + "|" + endDisplay.Format("2006-01-02") + "|" + ignoredKey
+}
 
 type ohlaoGroupStatusWindowSpec struct {
 	Key            string
@@ -144,74 +443,108 @@ func ohlaoAdminGroupStatuses(c *gin.Context, d *Deps) {
 	serveOHLaoGroupStatuses(c, d)
 }
 
+func readGroupStatusCache(d *Deps, hasWindow bool, cacheKey string) ([]ohlaoGroupStatus, time.Time, bool) {
+	if d == nil {
+		return nil, time.Time{}, false
+	}
+	d.groupStatusMu.Lock()
+	defer d.groupStatusMu.Unlock()
+	if hasWindow {
+		if entry, ok := d.groupStatusWindowCache[cacheKey]; ok && len(entry.data) > 0 && time.Since(entry.at) < groupStatusWindowCacheTTL {
+			return append([]ohlaoGroupStatus(nil), entry.data...), entry.at, true
+		}
+		return nil, time.Time{}, false
+	}
+	if len(d.groupStatusCacheData) > 0 && time.Since(d.groupStatusCacheAt) < groupStatusCacheTTL {
+		return append([]ohlaoGroupStatus(nil), d.groupStatusCacheData...), d.groupStatusCacheAt, true
+	}
+	return nil, time.Time{}, false
+}
+
 func serveOHLaoGroupStatuses(c *gin.Context, d *Deps) {
 	windowSpec, hasWindow := parseOHLaoGroupStatusWindow(c.Query("window"))
 	rawIgnore, hasIgnore := c.GetQuery("ignore_errors")
 	_, ignoredMap, ignoredKey := parseIgnoredErrorClasses(rawIgnore, hasIgnore)
 	cacheKey := windowSpec.Key + "|" + ignoredKey
 
-	if d != nil {
-		d.groupStatusMu.Lock()
-		if hasWindow {
-			if entry, ok := d.groupStatusWindowCache[cacheKey]; ok && len(entry.data) > 0 && time.Since(entry.at) < groupStatusWindowCacheTTL {
+	if items, at, ok := readGroupStatusCache(d, hasWindow, cacheKey); ok {
+		c.Header("Cache-Control", "no-store")
+		c.JSON(http.StatusOK, gin.H{"data": items, "generated_at": at})
+		return
+	}
+
+	flightKey := fmt.Sprintf("%p|%t|%s", d, hasWindow, cacheKey)
+	tryCache := func() (groupStatusFlightResult, bool) {
+		items, at, ok := readGroupStatusCache(d, hasWindow, cacheKey)
+		if !ok {
+			return groupStatusFlightResult{}, false
+		}
+		return groupStatusFlightResult{items: items, at: at, status: http.StatusOK}, true
+	}
+
+	res, waitErr := ohlaoGroupStatusFlights.Do(
+		c.Request.Context(),
+		flightKey,
+		false,
+		tryCache,
+		cloneGroupStatusFlightResult,
+		func() (groupStatusFlightResult, error) {
+			timeout := 5 * time.Second
+			if hasWindow {
+				timeout = 8 * time.Second
+			}
+			ctx, cancel := context.WithTimeout(context.WithoutCancel(c.Request.Context()), timeout)
+			defer cancel()
+
+			db, err := openOHLaoRuntimeDBFn(ctx)
+			if err != nil {
+				return groupStatusFlightResult{status: http.StatusServiceUnavailable, err: err}, nil
+			}
+
+			observedAt := time.Now().UTC()
+			var items []ohlaoGroupStatus
+			if hasWindow {
+				items, err = loadOHLaoGroupStatusesWithWindow(ctx, db, observedAt, windowSpec, ignoredMap)
+			} else {
+				items, err = loadOHLaoGroupStatuses(ctx, db, observedAt)
+			}
+			if err != nil {
+				return groupStatusFlightResult{status: http.StatusInternalServerError, err: err}, nil
+			}
+			if d != nil && d.DB != nil {
+				enrichGroupStatusesWithQuota(ctx, db, d.DB, items, observedAt)
+			}
+			if d != nil {
+				d.groupStatusMu.Lock()
+				if hasWindow {
+					if d.groupStatusWindowCache == nil {
+						d.groupStatusWindowCache = make(map[string]groupStatusWindowCacheEntry)
+					}
+					for k, entry := range d.groupStatusWindowCache {
+						if time.Since(entry.at) >= groupStatusWindowCacheTTL {
+							delete(d.groupStatusWindowCache, k)
+						}
+					}
+					d.groupStatusWindowCache[cacheKey] = groupStatusWindowCacheEntry{at: observedAt, data: items}
+				} else {
+					d.groupStatusCacheData = items
+					d.groupStatusCacheAt = observedAt
+				}
 				d.groupStatusMu.Unlock()
-				c.Header("Cache-Control", "no-store")
-				c.JSON(http.StatusOK, gin.H{"data": entry.data, "generated_at": entry.at})
-				return
 			}
-		} else if len(d.groupStatusCacheData) > 0 && time.Since(d.groupStatusCacheAt) < groupStatusCacheTTL {
-			cachedData := d.groupStatusCacheData
-			cachedAt := d.groupStatusCacheAt
-			d.groupStatusMu.Unlock()
-			c.Header("Cache-Control", "no-store")
-			c.JSON(http.StatusOK, gin.H{"data": cachedData, "generated_at": cachedAt})
-			return
-		}
-		d.groupStatusMu.Unlock()
-	}
-
-	timeout := 5 * time.Second
-	if hasWindow {
-		timeout = 8 * time.Second
-	}
-	ctx, cancel := context.WithTimeout(c.Request.Context(), timeout)
-	defer cancel()
-
-	db, err := openSub2DB(ctx)
-	if err != nil {
-		fail(c, http.StatusServiceUnavailable, err)
+			return groupStatusFlightResult{items: items, at: observedAt, status: http.StatusOK}, nil
+		},
+	)
+	if waitErr != nil {
+		c.AbortWithStatus(499)
 		return
 	}
-
-	observedAt := time.Now().UTC()
-	var items []ohlaoGroupStatus
-	if hasWindow {
-		items, err = loadOHLaoGroupStatusesWithWindow(ctx, db, observedAt, windowSpec, ignoredMap)
-	} else {
-		items, err = loadOHLaoGroupStatuses(ctx, db, observedAt)
-	}
-	if err != nil {
-		fail(c, http.StatusInternalServerError, err)
+	if res.err != nil {
+		fail(c, res.status, res.err)
 		return
-	}
-	if d != nil && d.DB != nil {
-		enrichGroupStatusesWithQuota(ctx, db, d.DB, items, observedAt)
-	}
-	if d != nil {
-		d.groupStatusMu.Lock()
-		if hasWindow {
-			if d.groupStatusWindowCache == nil {
-				d.groupStatusWindowCache = make(map[string]groupStatusWindowCacheEntry)
-			}
-			d.groupStatusWindowCache[cacheKey] = groupStatusWindowCacheEntry{at: observedAt, data: items}
-		} else {
-			d.groupStatusCacheData = items
-			d.groupStatusCacheAt = observedAt
-		}
-		d.groupStatusMu.Unlock()
 	}
 	c.Header("Cache-Control", "no-store")
-	c.JSON(http.StatusOK, gin.H{"data": items, "generated_at": observedAt})
+	c.JSON(http.StatusOK, gin.H{"data": res.items, "generated_at": res.at})
 }
 
 func authorizeOHLaoGroupStatus(c *gin.Context, d *Deps) bool {
@@ -272,27 +605,62 @@ func isInternalStatusRequestIP(remoteAddr string) bool {
 }
 
 func ohlaoBillingSummaryView(c *gin.Context, d *Deps) {
-	ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
-	defer cancel()
+	r := ohlaoBillingRangeFromQuery(c)
+	force := isRuntimeForceRefresh(c)
+	cacheKey := fmt.Sprintf("%p|%s|%s|%s", d, r.Key, r.StartLabel, r.EndLabel)
+	if !force {
+		if cached, ok := ohlaoBillingSummaryCache.get(cacheKey); ok {
+			c.JSON(http.StatusOK, gin.H{"data": cached})
+			return
+		}
+	}
 
+	tryCache := func() (ohlaoBillingSummary, bool) {
+		return ohlaoBillingSummaryCache.get(cacheKey)
+	}
+	snapshot, waitErr := ohlaoBillingSummaryFlights.Do(
+		c.Request.Context(),
+		cacheKey,
+		force,
+		tryCache,
+		nil,
+		func() (ohlaoBillingSummary, error) {
+			baseCtx := c.Request.Context()
+			if !force {
+				baseCtx = context.WithoutCancel(baseCtx)
+			}
+			ctx, cancel := context.WithTimeout(baseCtx, 5*time.Second)
+			defer cancel()
+			snap := loadOHLaoBillingSummary(ctx, d, r)
+			if snap.Source.Connected {
+				ohlaoBillingSummaryCache.set(cacheKey, snap)
+			}
+			return snap, nil
+		},
+	)
+	if waitErr != nil {
+		c.AbortWithStatus(499)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": snapshot})
+}
+
+func loadOHLaoBillingSummary(ctx context.Context, d *Deps, r ohlaoBillingRange) ohlaoBillingSummary {
 	snapshot := ohlaoBillingSummary{
 		GeneratedAt: time.Now(),
 		Source:      ohlaoSourceState{Connected: false},
 	}
-	db, err := openSub2DB(ctx)
+	db, err := openOHLaoRuntimeDBFn(ctx)
 	if err != nil {
 		snapshot.Source.Error = err.Error()
-		c.JSON(http.StatusOK, gin.H{"data": snapshot})
-		return
+		return snapshot
 	}
 
 	ignoredAccountIDs, err := ignoredOHLaoBusinessAccountIDs(ctx, d)
 	if err != nil {
 		snapshot.Source.Error = err.Error()
-		c.JSON(http.StatusOK, gin.H{"data": snapshot})
-		return
+		return snapshot
 	}
-	r := ohlaoBillingRangeFromQuery(c)
 	internalEmails := ohlaoInternalUserEmails()
 	row := db.QueryRowContext(ctx, `
 		select
@@ -316,11 +684,10 @@ func ohlaoBillingSummaryView(c *gin.Context, d *Deps) {
 	`, r.Start, r.End, pq.Array(internalEmails), pq.Array(ignoredAccountIDs))
 	if err := row.Scan(&snapshot.TodayCustomerRevenue, &snapshot.TodayInternalRevenue, &snapshot.TodayRequests); err != nil {
 		snapshot.Source.Error = err.Error()
-		c.JSON(http.StatusOK, gin.H{"data": snapshot})
-		return
+		return snapshot
 	}
 	snapshot.Source.Connected = true
-	c.JSON(http.StatusOK, gin.H{"data": snapshot})
+	return snapshot
 }
 
 func ignoredOHLaoBusinessAccountIDs(ctx context.Context, d *Deps) ([]int64, error) {
@@ -346,47 +713,20 @@ func ignoredOHLaoBusinessAccountIDs(ctx context.Context, d *Deps) ([]int64, erro
 	return ids, nil
 }
 
-func ohlaoRuntime(c *gin.Context) {
-	window := ohlaoRuntimeWindowFromContext(c)
-	rawIgnore, hasIgnore := c.GetQuery("ignore_errors")
-	ignoredClasses, ignoredMap, _ := parseIgnoredErrorClasses(rawIgnore, hasIgnore)
-
-	timeout := 8 * time.Second
-	if window.Minutes > 360 || window.IsCustom {
-		timeout = 15 * time.Second
+func newEmptyOHLaoRuntimeSnapshot(window ohlaoRuntimeWindow, ignoredClasses []string) ohlaoRuntimeSnapshot {
+	copiedIgnored := append([]string(nil), ignoredClasses...)
+	if copiedIgnored == nil {
+		copiedIgnored = []string{}
 	}
-	ctx, cancel := context.WithTimeout(c.Request.Context(), timeout)
-	defer cancel()
-
-	db, err := openSub2DB(ctx)
-	if err != nil {
-		c.JSON(http.StatusOK, gin.H{"data": ohlaoRuntimeSnapshot{
-			GeneratedAt: time.Now(),
-			Window:      window,
-			Source:      ohlaoSourceState{Connected: false, Error: err.Error()},
-			AccountPool: ohlaoAccountPool{
-				ByPlatform: []ohlaoPlatformCount{},
-			},
-			Traffic: ohlaoTrafficStats{
-				IgnoredClasses: ignoredClasses,
-			},
-			Groups:              []ohlaoGroupStat{},
-			Errors:              []ohlaoErrorLog{},
-			HotAccounts:         []ohlaoHotAccount{},
-			Heartbeats:          []ohlaoJobHeartbeat{},
-			Timeline:            []ohlaoRuntimeTimelinePoint{},
-			ErrorFingerprints:   []ohlaoErrorFingerprint{},
-			IgnoredErrorClasses: ignoredClasses,
-		}})
-		return
-	}
-
-	snapshot := ohlaoRuntimeSnapshot{
+	return ohlaoRuntimeSnapshot{
 		GeneratedAt: time.Now(),
 		Window:      window,
-		Source:      ohlaoSourceState{Connected: true},
+		Source:      ohlaoSourceState{Connected: false},
 		AccountPool: ohlaoAccountPool{
 			ByPlatform: []ohlaoPlatformCount{},
+		},
+		Traffic: ohlaoTrafficStats{
+			IgnoredClasses: append([]string(nil), copiedIgnored...),
 		},
 		Groups:              []ohlaoGroupStat{},
 		Errors:              []ohlaoErrorLog{},
@@ -394,35 +734,215 @@ func ohlaoRuntime(c *gin.Context) {
 		Heartbeats:          []ohlaoJobHeartbeat{},
 		Timeline:            []ohlaoRuntimeTimelinePoint{},
 		ErrorFingerprints:   []ohlaoErrorFingerprint{},
-		IgnoredErrorClasses: ignoredClasses,
+		IgnoredErrorClasses: copiedIgnored,
 	}
-	if err := loadOHLaoAccountPool(ctx, db, &snapshot.AccountPool); err != nil {
-		snapshot.Source = ohlaoSourceState{Connected: false, Error: err.Error()}
+}
+
+func ohlaoRuntime(c *gin.Context) {
+	window := ohlaoRuntimeWindowFromContext(c)
+	rawIgnore, hasIgnore := c.GetQuery("ignore_errors")
+	ignoredClasses, ignoredMap, ignoredKey := parseIgnoredErrorClasses(rawIgnore, hasIgnore)
+	force := isRuntimeForceRefresh(c)
+	cacheKey := ohlaoRuntimeCacheKey(window, ignoredKey)
+
+	if !force {
+		if cached, ok := ohlaoRuntimeCache.get(cacheKey); ok {
+			c.JSON(http.StatusOK, gin.H{"data": cached})
+			return
+		}
 	}
-	if err := loadOHLaoTraffic(ctx, db, window, ignoredMap, &snapshot.Traffic); err != nil && snapshot.Source.Error == "" {
-		snapshot.Source = ohlaoSourceState{Connected: false, Error: err.Error()}
+
+	timeout := 8 * time.Second
+	if window.Minutes > 360 || window.IsCustom {
+		timeout = 15 * time.Second
 	}
-	snapshot.Traffic.IgnoredClasses = ignoredClasses
-	snapshot.Groups, _ = loadOHLaoGroupStats(ctx, db, window, ignoredMap)
-	snapshot.Errors, _ = loadOHLaoLatestErrors(ctx, db, window, 30)
-	snapshot.HotAccounts, _ = loadOHLaoHotAccounts(ctx, db, window, ignoredMap)
-	snapshot.Ops, _ = loadOHLaoOpsStats(ctx, db, window)
-	snapshot.Server, _ = loadOHLaoServerStatus(ctx, db)
-	snapshot.Heartbeats, _ = loadOHLaoHeartbeats(ctx, db)
-	if timeline, tlErr := loadOHLaoRuntimeTimeline(ctx, db, window, ignoredMap); tlErr == nil {
-		snapshot.Timeline = timeline
+
+	tryCache := func() (ohlaoRuntimeSnapshot, bool) {
+		return ohlaoRuntimeCache.get(cacheKey)
 	}
-	if fps, fpErr := loadOHLaoErrorFingerprints(ctx, db, window, ignoredMap, 8); fpErr == nil {
-		snapshot.ErrorFingerprints = fps
+	snapshot, waitErr := ohlaoRuntimeFlights.Do(
+		c.Request.Context(),
+		cacheKey,
+		force,
+		tryCache,
+		cloneOHLaoRuntimeSnapshot,
+		func() (ohlaoRuntimeSnapshot, error) {
+			baseCtx := c.Request.Context()
+			if !force {
+				baseCtx = context.WithoutCancel(baseCtx)
+			}
+			ctx, cancel := context.WithTimeout(baseCtx, timeout)
+			defer cancel()
+
+			snap := loadOHLaoRuntimeSnapshotFn(ctx, window, ignoredClasses, ignoredMap)
+			if snap.Source.Connected {
+				ohlaoRuntimeCache.set(cacheKey, snap)
+			}
+			return snap, nil
+		},
+	)
+	if waitErr != nil {
+		c.AbortWithStatus(499)
+		return
 	}
 
 	c.JSON(http.StatusOK, gin.H{"data": snapshot})
 }
 
+func loadOHLaoRuntimeSnapshot(
+	ctx context.Context,
+	window ohlaoRuntimeWindow,
+	ignoredClasses []string,
+	ignoredMap map[string]bool,
+) ohlaoRuntimeSnapshot {
+	snapshot := newEmptyOHLaoRuntimeSnapshot(window, ignoredClasses)
+	db, err := openOHLaoRuntimeDBFn(ctx)
+	if err != nil {
+		snapshot.Source = ohlaoSourceState{Connected: false, Error: err.Error()}
+		return snapshot
+	}
+
+	snapshot.Source = ohlaoSourceState{Connected: true}
+	var (
+		poolRes    ohlaoAccountPool
+		poolErr    error
+		trafficRes ohlaoTrafficStats
+		trafficErr error
+
+		groupsRes       []ohlaoGroupStat
+		groupsErr       error
+		errorsRes       []ohlaoErrorLog
+		errorsErr       error
+		hotAccountsRes  []ohlaoHotAccount
+		hotAccountsErr  error
+		opsRes          ohlaoOpsStats
+		opsErr          error
+		serverRes       ohlaoServerStatus
+		serverErr       error
+		heartbeatsRes   []ohlaoJobHeartbeat
+		heartbeatsErr   error
+		timelineRes     []ohlaoRuntimeTimelinePoint
+		timelineErr     error
+		fingerprintsRes []ohlaoErrorFingerprint
+		fingerprintsErr error
+	)
+
+	sem := make(chan struct{}, ohlaoRuntimeMaxConcurrency)
+	var wg sync.WaitGroup
+	run := func(errSlot *error, fn func() error) {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			select {
+			case sem <- struct{}{}:
+				defer func() { <-sem }()
+			case <-ctx.Done():
+				*errSlot = ctx.Err()
+				return
+			}
+			*errSlot = fn()
+		}()
+	}
+
+	run(&poolErr, func() error {
+		return loadOHLaoAccountPool(ctx, db, &poolRes)
+	})
+	run(&trafficErr, func() error {
+		return loadOHLaoTraffic(ctx, db, window, ignoredMap, &trafficRes)
+	})
+	run(&groupsErr, func() error {
+		var e error
+		groupsRes, e = loadOHLaoGroupStats(ctx, db, window, ignoredMap)
+		return e
+	})
+	run(&errorsErr, func() error {
+		var e error
+		errorsRes, e = loadOHLaoLatestErrors(ctx, db, window, 30)
+		return e
+	})
+	run(&hotAccountsErr, func() error {
+		var e error
+		hotAccountsRes, e = loadOHLaoHotAccounts(ctx, db, window, ignoredMap)
+		return e
+	})
+	run(&opsErr, func() error {
+		var e error
+		opsRes, e = loadOHLaoOpsStats(ctx, db, window)
+		return e
+	})
+	run(&serverErr, func() error {
+		var e error
+		serverRes, e = loadOHLaoServerStatus(ctx, db)
+		return e
+	})
+	run(&heartbeatsErr, func() error {
+		var e error
+		heartbeatsRes, e = loadOHLaoHeartbeats(ctx, db)
+		return e
+	})
+	run(&timelineErr, func() error {
+		var e error
+		timelineRes, e = loadOHLaoRuntimeTimeline(ctx, db, window, ignoredMap)
+		return e
+	})
+	run(&fingerprintsErr, func() error {
+		var e error
+		fingerprintsRes, e = loadOHLaoErrorFingerprints(ctx, db, window, ignoredMap, 8)
+		return e
+	})
+
+	wg.Wait()
+
+	if poolErr != nil {
+		snapshot.Source = ohlaoSourceState{Connected: false, Error: poolErr.Error()}
+	} else {
+		snapshot.AccountPool = poolRes
+		if snapshot.AccountPool.ByPlatform == nil {
+			snapshot.AccountPool.ByPlatform = []ohlaoPlatformCount{}
+		}
+	}
+	if trafficErr != nil {
+		if snapshot.Source.Error == "" {
+			snapshot.Source = ohlaoSourceState{Connected: false, Error: trafficErr.Error()}
+		}
+	} else {
+		snapshot.Traffic = trafficRes
+	}
+	snapshot.Traffic.IgnoredClasses = append([]string(nil), ignoredClasses...)
+
+	if groupsErr == nil && groupsRes != nil {
+		snapshot.Groups = groupsRes
+	}
+	if errorsErr == nil && errorsRes != nil {
+		snapshot.Errors = errorsRes
+	}
+	if hotAccountsErr == nil && hotAccountsRes != nil {
+		snapshot.HotAccounts = hotAccountsRes
+	}
+	if opsErr == nil {
+		snapshot.Ops = opsRes
+	}
+	if serverErr == nil {
+		snapshot.Server = serverRes
+	}
+	if heartbeatsErr == nil && heartbeatsRes != nil {
+		snapshot.Heartbeats = heartbeatsRes
+	}
+	if timelineErr == nil && timelineRes != nil {
+		snapshot.Timeline = timelineRes
+	}
+	if fingerprintsErr == nil && fingerprintsRes != nil {
+		snapshot.ErrorFingerprints = fingerprintsRes
+	}
+	snapshot.GeneratedAt = time.Now()
+	return snapshot
+}
+
 
 func loadOHLaoAccountPool(ctx context.Context, db *sql.DB, out *ohlaoAccountPool) error {
-	row := db.QueryRowContext(ctx, `
+	rows, err := db.QueryContext(ctx, `
 		select
+			coalesce(platform, 'unknown') as platform,
 			count(*) as total,
 			count(*) filter (where status = 'active') as active,
 			count(*) filter (where coalesce(schedulable, false)) as schedulable,
@@ -435,20 +955,6 @@ func loadOHLaoAccountPool(ctx context.Context, db *sql.DB, out *ohlaoAccountPool
 			) as cooling
 		from accounts
 		where deleted_at is null
-	`)
-	if err := row.Scan(&out.Total, &out.Active, &out.Schedulable, &out.Unschedulable, &out.Abnormal, &out.Cooling); err != nil {
-		return err
-	}
-
-	rows, err := db.QueryContext(ctx, `
-		select
-			coalesce(platform, 'unknown') as platform,
-			count(*) as total,
-			count(*) filter (where status = 'active') as active,
-			count(*) filter (where coalesce(schedulable, false)) as schedulable,
-			count(*) filter (where not coalesce(schedulable, false)) as unschedulable
-		from accounts
-		where deleted_at is null
 		group by coalesce(platform, 'unknown')
 		order by total desc, platform asc
 	`)
@@ -456,46 +962,68 @@ func loadOHLaoAccountPool(ctx context.Context, db *sql.DB, out *ohlaoAccountPool
 		return err
 	}
 	defer rows.Close()
+
+	var total, active, schedulable, unschedulable, abnormal, cooling int64
+	byPlatform := []ohlaoPlatformCount{}
 	for rows.Next() {
 		var item ohlaoPlatformCount
-		if err := rows.Scan(&item.Platform, &item.Total, &item.Active, &item.Schedulable, &item.Unschedulable); err != nil {
+		var platAbnormal, platCooling int64
+		if err := rows.Scan(
+			&item.Platform,
+			&item.Total,
+			&item.Active,
+			&item.Schedulable,
+			&item.Unschedulable,
+			&platAbnormal,
+			&platCooling,
+		); err != nil {
 			return err
 		}
-		out.ByPlatform = append(out.ByPlatform, item)
+		total += item.Total
+		active += item.Active
+		schedulable += item.Schedulable
+		unschedulable += item.Unschedulable
+		abnormal += platAbnormal
+		cooling += platCooling
+		byPlatform = append(byPlatform, item)
 	}
-	return rows.Err()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	out.Total = total
+	out.Active = active
+	out.Schedulable = schedulable
+	out.Unschedulable = unschedulable
+	out.Abnormal = abnormal
+	out.Cooling = cooling
+	out.ByPlatform = byPlatform
+	return nil
 }
 
 func loadOHLaoTraffic(ctx context.Context, db *sql.DB, window ohlaoRuntimeWindow, ignored map[string]bool, out *ohlaoTrafficStats) error {
 	var p50, p90 sql.NullInt64
-	effectiveWhere := opsErrorEffectiveWhereSQL("", ignored)
-	query := fmt.Sprintf(`
+	usageRow := db.QueryRowContext(ctx, `
 		select
-			(select count(*) from usage_logs where created_at >= $1::timestamptz and created_at < $2::timestamptz) as requests,
-			(select count(*) from ops_error_logs where created_at >= $1::timestamptz and created_at < $2::timestamptz and (%s)) as errors,
-			(select count(*) from ops_error_logs where created_at >= $1::timestamptz and created_at < $2::timestamptz) as raw_errors,
-			(select count(*) from usage_logs where created_at >= $1::timestamptz and created_at < $2::timestamptz and stream = true) as stream,
-			(select count(*) from usage_logs where created_at >= $1::timestamptz and created_at < $2::timestamptz and coalesce(stream, false) = false) as non_stream,
-			(select count(*) from usage_logs where created_at >= $1::timestamptz and created_at < $2::timestamptz and coalesce(image_count, 0) > 0) as image_requests,
-			(select coalesce(sum(cache_read_tokens), 0) from usage_logs where created_at >= $1::timestamptz and created_at < $2::timestamptz) as cache_read_tokens,
-			(select coalesce(sum(cache_creation_tokens + cache_creation_5m_tokens + cache_creation_1h_tokens), 0) from usage_logs where created_at >= $1::timestamptz and created_at < $2::timestamptz) as cache_create_tokens,
-			(select count(*) from usage_logs where created_at > now() - interval '5 minutes') as requests_5m,
-			(select count(*) from usage_logs where created_at > now() - interval '1 hour') as requests_1h,
-			(select count(*) from ops_error_logs where created_at > now() - interval '5 minutes' and (%s)) as errors_5m,
-			(select count(*) from ops_error_logs where created_at > now() - interval '1 hour' and (%s)) as errors_1h,
-			(select count(*) from usage_logs where created_at > now() - interval '1 hour' and stream = true) as stream_1h,
-			(select count(*) from usage_logs where created_at > now() - interval '1 hour' and coalesce(stream, false) = false) as non_stream_1h,
-			(select count(*) from usage_logs where created_at > now() - interval '1 hour' and coalesce(image_count, 0) > 0) as image_requests_1h,
-			(select coalesce(sum(cache_read_tokens), 0) from usage_logs where created_at > now() - interval '1 hour') as cache_read_tokens_1h,
-			(select coalesce(sum(cache_creation_tokens + cache_creation_5m_tokens + cache_creation_1h_tokens), 0) from usage_logs where created_at > now() - interval '1 hour') as cache_create_tokens_1h,
-			(select percentile_disc(0.5) within group (order by first_token_ms) from usage_logs where created_at >= $1::timestamptz and created_at < $2::timestamptz and first_token_ms is not null) as p50_ttft,
-			(select percentile_disc(0.9) within group (order by first_token_ms) from usage_logs where created_at >= $1::timestamptz and created_at < $2::timestamptz and first_token_ms is not null) as p90_ttft
-	`, effectiveWhere, effectiveWhere, effectiveWhere)
-	row := db.QueryRowContext(ctx, query, window.Start, window.End)
-	if err := row.Scan(
+			count(*) filter (where created_at >= $1::timestamptz and created_at < $2::timestamptz) as requests,
+			count(*) filter (where created_at >= $1::timestamptz and created_at < $2::timestamptz and stream = true) as stream,
+			count(*) filter (where created_at >= $1::timestamptz and created_at < $2::timestamptz and coalesce(stream, false) = false) as non_stream,
+			count(*) filter (where created_at >= $1::timestamptz and created_at < $2::timestamptz and coalesce(image_count, 0) > 0) as image_requests,
+			coalesce(sum(cache_read_tokens) filter (where created_at >= $1::timestamptz and created_at < $2::timestamptz), 0) as cache_read_tokens,
+			coalesce(sum(cache_creation_tokens + cache_creation_5m_tokens + cache_creation_1h_tokens) filter (where created_at >= $1::timestamptz and created_at < $2::timestamptz), 0) as cache_create_tokens,
+			count(*) filter (where created_at > now() - interval '5 minutes') as requests_5m,
+			count(*) filter (where created_at > now() - interval '1 hour') as requests_1h,
+			count(*) filter (where created_at > now() - interval '1 hour' and stream = true) as stream_1h,
+			count(*) filter (where created_at > now() - interval '1 hour' and coalesce(stream, false) = false) as non_stream_1h,
+			count(*) filter (where created_at > now() - interval '1 hour' and coalesce(image_count, 0) > 0) as image_requests_1h,
+			coalesce(sum(cache_read_tokens) filter (where created_at > now() - interval '1 hour'), 0) as cache_read_tokens_1h,
+			coalesce(sum(cache_creation_tokens + cache_creation_5m_tokens + cache_creation_1h_tokens) filter (where created_at > now() - interval '1 hour'), 0) as cache_create_tokens_1h,
+			percentile_disc(0.5) within group (order by first_token_ms) filter (where created_at >= $1::timestamptz and created_at < $2::timestamptz and first_token_ms is not null) as p50_ttft,
+			percentile_disc(0.9) within group (order by first_token_ms) filter (where created_at >= $1::timestamptz and created_at < $2::timestamptz and first_token_ms is not null) as p90_ttft
+		from usage_logs
+		where created_at >= least($1::timestamptz, now() - interval '1 hour')
+	`, window.Start, window.End)
+	if err := usageRow.Scan(
 		&out.Requests,
-		&out.Errors,
-		&out.RawErrors,
 		&out.Stream,
 		&out.NonStream,
 		&out.ImageRequests,
@@ -503,8 +1031,6 @@ func loadOHLaoTraffic(ctx context.Context, db *sql.DB, window ohlaoRuntimeWindow
 		&out.CacheCreateTokens,
 		&out.Requests5m,
 		&out.Requests1h,
-		&out.Errors5m,
-		&out.Errors1h,
 		&out.Stream1h,
 		&out.NonStream1h,
 		&out.ImageRequests1h,
@@ -512,6 +1038,25 @@ func loadOHLaoTraffic(ctx context.Context, db *sql.DB, window ohlaoRuntimeWindow
 		&out.CacheCreateTokens1h,
 		&p50,
 		&p90,
+	); err != nil {
+		return err
+	}
+
+	effectiveWhere := opsErrorEffectiveWhereSQL("", ignored)
+	errQuery := fmt.Sprintf(`
+		select
+			count(*) filter (where created_at >= $1::timestamptz and created_at < $2::timestamptz and (%s)) as errors,
+			count(*) filter (where created_at >= $1::timestamptz and created_at < $2::timestamptz) as raw_errors,
+			count(*) filter (where created_at > now() - interval '5 minutes' and (%s)) as errors_5m,
+			count(*) filter (where created_at > now() - interval '1 hour' and (%s)) as errors_1h
+		from ops_error_logs
+		where created_at >= least($1::timestamptz, now() - interval '1 hour')
+	`, effectiveWhere, effectiveWhere, effectiveWhere)
+	if err := db.QueryRowContext(ctx, errQuery, window.Start, window.End).Scan(
+		&out.Errors,
+		&out.RawErrors,
+		&out.Errors5m,
+		&out.Errors1h,
 	); err != nil {
 		return err
 	}

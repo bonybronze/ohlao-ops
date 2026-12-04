@@ -4,17 +4,34 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"math"
 	"net/http"
 	"sort"
-	"strings"
+	"sync"
 	"time"
 
 	"github.com/bejix/upstream-ops/backend/storage"
 	"github.com/gin-gonic/gin"
 )
 
-const cashflowCacheTTL = 30 * time.Second
+const (
+	cashflowCacheTTL        = 30 * time.Second
+	cashflowCacheMaxEntries = 32
+)
+
+var (
+	ohlaoCashflowFlights       = &singleflightGroup[ohlaoCashflowSummarySnapshot]{}
+	buildOHLaoCashflowSummaryFn = buildOHLaoCashflowSummary
+)
+
+func cloneOHLaoCashflowSnapshot(src ohlaoCashflowSummarySnapshot) ohlaoCashflowSummarySnapshot {
+	out := src
+	if src.Channels != nil {
+		out.Channels = append([]ohlaoCashflowChannelItem(nil), src.Channels...)
+	}
+	return out
+}
 
 type ohlaoCashflowCacheEntry struct {
 	snapshot ohlaoCashflowSummarySnapshot
@@ -89,43 +106,103 @@ func roundCashflowAmount(v float64) float64 {
 	return math.Round(v*10000) / 10000
 }
 
+func readOHLaoCashflowCache(d *Deps, cacheKey string) (ohlaoCashflowSummarySnapshot, bool) {
+	if d == nil {
+		return ohlaoCashflowSummarySnapshot{}, false
+	}
+	d.cashflowMu.Lock()
+	defer d.cashflowMu.Unlock()
+	entry, ok := d.cashflowCache[cacheKey]
+	if !ok || time.Since(entry.cachedAt) >= cashflowCacheTTL {
+		return ohlaoCashflowSummarySnapshot{}, false
+	}
+	return cloneOHLaoCashflowSnapshot(entry.snapshot), true
+}
+
+func storeOHLaoCashflowCache(d *Deps, cacheKey string, snapshot ohlaoCashflowSummarySnapshot) {
+	if d == nil {
+		return
+	}
+	now := time.Now()
+	stored := cloneOHLaoCashflowSnapshot(snapshot)
+	d.cashflowMu.Lock()
+	defer d.cashflowMu.Unlock()
+	if d.cashflowCache == nil {
+		d.cashflowCache = make(map[string]ohlaoCashflowCacheEntry)
+	}
+	for k, existing := range d.cashflowCache {
+		if now.Sub(existing.cachedAt) >= cashflowCacheTTL {
+			delete(d.cashflowCache, k)
+		}
+	}
+	if _, exists := d.cashflowCache[cacheKey]; !exists && len(d.cashflowCache) >= cashflowCacheMaxEntries {
+		oldestKey := ""
+		var oldestAt time.Time
+		for k, existing := range d.cashflowCache {
+			if oldestKey == "" || existing.cachedAt.Before(oldestAt) {
+				oldestKey = k
+				oldestAt = existing.cachedAt
+			}
+		}
+		if oldestKey != "" {
+			delete(d.cashflowCache, oldestKey)
+		}
+	}
+	d.cashflowCache[cacheKey] = ohlaoCashflowCacheEntry{
+		snapshot: stored,
+		cachedAt: now,
+	}
+}
+
 func ohlaoCashflowSummary(c *gin.Context, d *Deps) {
 	if d == nil || d.DB == nil {
 		fail(c, http.StatusInternalServerError, errors.New("ops services are not configured"))
 		return
 	}
 	r := ohlaoBillingRangeFromQuery(c)
-	force := strings.EqualFold(strings.TrimSpace(c.Query("force")), "1") ||
-		strings.EqualFold(strings.TrimSpace(c.Query("force")), "true")
+	force := isRuntimeForceRefresh(c)
 	cacheKey := r.Key + ":" + r.StartLabel + ":" + r.EndLabel
 	if !force {
-		d.cashflowMu.Lock()
-		entry, ok := d.cashflowCache[cacheKey]
-		d.cashflowMu.Unlock()
-		if ok && time.Since(entry.cachedAt) < cashflowCacheTTL {
-			c.JSON(http.StatusOK, gin.H{"data": entry.snapshot})
+		if cached, ok := readOHLaoCashflowCache(d, cacheKey); ok {
+			c.JSON(http.StatusOK, gin.H{"data": cached})
 			return
 		}
 	}
 
-	ctx, cancel := contextWithTimeout(c, 8*time.Second)
-	defer cancel()
+	flightKey := fmt.Sprintf("%p|%s", d, cacheKey)
+	tryCache := func() (ohlaoCashflowSummarySnapshot, bool) {
+		return readOHLaoCashflowCache(d, cacheKey)
+	}
+	snapshot, err := ohlaoCashflowFlights.Do(
+		c.Request.Context(),
+		flightKey,
+		force,
+		tryCache,
+		cloneOHLaoCashflowSnapshot,
+		func() (ohlaoCashflowSummarySnapshot, error) {
+			baseCtx := c.Request.Context()
+			if !force {
+				baseCtx = context.WithoutCancel(baseCtx)
+			}
+			ctx, cancel := context.WithTimeout(baseCtx, 8*time.Second)
+			defer cancel()
 
-	snapshot, err := buildOHLaoCashflowSummary(ctx, d, r)
+			snap, buildErr := buildOHLaoCashflowSummaryFn(ctx, d, r)
+			if buildErr != nil {
+				return ohlaoCashflowSummarySnapshot{}, buildErr
+			}
+			storeOHLaoCashflowCache(d, cacheKey, snap)
+			return snap, nil
+		},
+	)
 	if err != nil {
+		if c.Request.Context().Err() != nil && errors.Is(err, c.Request.Context().Err()) {
+			c.AbortWithStatus(499)
+			return
+		}
 		fail(c, http.StatusInternalServerError, err)
 		return
 	}
-
-	d.cashflowMu.Lock()
-	if d.cashflowCache == nil {
-		d.cashflowCache = make(map[string]ohlaoCashflowCacheEntry)
-	}
-	d.cashflowCache[cacheKey] = ohlaoCashflowCacheEntry{
-		snapshot: snapshot,
-		cachedAt: time.Now(),
-	}
-	d.cashflowMu.Unlock()
 
 	c.JSON(http.StatusOK, gin.H{"data": snapshot})
 }
@@ -140,31 +217,69 @@ func buildOHLaoCashflowSummary(ctx context.Context, d *Deps, r ohlaoBillingRange
 		Channels:    []ohlaoCashflowChannelItem{},
 	}
 
-	if db, err := openSub2DB(ctx); err != nil {
+	var (
+		sub2CashIn ohlaoCashflowCashIn
+		sub2Err    error
+		channels   []storage.Channel
+		snapshots  []storage.ChannelRechargeSnapshot
+		extCosts   []storage.OHLaoBusinessExternalCost
+		localErr   error
+	)
+
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		db, err := openSub2DB(ctx)
+		if err != nil {
+			sub2Err = err
+			return
+		}
+		cashIn, qErr := querySub2CashIn(ctx, db, r.Start, r.End)
+		if qErr != nil {
+			sub2Err = qErr
+			return
+		}
+		sub2CashIn = cashIn
+	}()
+	go func() {
+		defer wg.Done()
+		if err := d.DB.WithContext(ctx).Find(&channels).Error; err != nil {
+			localErr = err
+			return
+		}
+		if err := d.DB.WithContext(ctx).
+			Where("kind = ? AND delta_amount > 0 AND sampled_at >= ? AND sampled_at < ?", "recharge", r.Start, r.End).
+			Find(&snapshots).Error; err != nil {
+			localErr = err
+			return
+		}
+		extQuery := d.DB.WithContext(ctx).
+			Where("cost_date >= ? AND cost_date <= ?", r.StartLabel, r.EndLabel)
+		if !isClosedOHLaoCalendarMonth(r) {
+			extQuery = extQuery.Where("cost_category <> ? AND entity_kind <> ?", "monthly_adjustment", "monthly_close_evidence")
+		}
+		if err := extQuery.Find(&extCosts).Error; err != nil {
+			localErr = err
+			return
+		}
+	}()
+	wg.Wait()
+
+	if localErr != nil {
+		return out, localErr
+	}
+	if sub2Err != nil {
 		out.Sub2APIConnected = false
-		out.Sub2APIError = err.Error()
-	} else if cashIn, qErr := querySub2CashIn(ctx, db, r.Start, r.End); qErr != nil {
-		out.Sub2APIConnected = false
-		out.Sub2APIError = qErr.Error()
+		out.Sub2APIError = sub2Err.Error()
 	} else {
 		out.Sub2APIConnected = true
-		out.CashIn = cashIn
+		out.CashIn = sub2CashIn
 	}
 
-	var channels []storage.Channel
-	if err := d.DB.WithContext(ctx).Find(&channels).Error; err != nil {
-		return out, err
-	}
 	channelMap := make(map[uint]storage.Channel, len(channels))
 	for _, ch := range channels {
 		channelMap[ch.ID] = ch
-	}
-
-	var snapshots []storage.ChannelRechargeSnapshot
-	if err := d.DB.WithContext(ctx).
-		Where("kind = ? AND delta_amount > 0 AND sampled_at >= ? AND sampled_at < ?", "recharge", r.Start, r.End).
-		Find(&snapshots).Error; err != nil {
-		return out, err
 	}
 
 	byChannel := map[uint]*ohlaoCashflowChannelItem{}
@@ -197,15 +312,6 @@ func buildOHLaoCashflowSummary(ctx context.Context, d *Deps, r ohlaoBillingRange
 		item.Records++
 	}
 
-	extQuery := d.DB.WithContext(ctx).
-		Where("cost_date >= ? AND cost_date <= ?", r.StartLabel, r.EndLabel)
-	if !isClosedOHLaoCalendarMonth(r) {
-		extQuery = extQuery.Where("cost_category <> ? AND entity_kind <> ?", "monthly_adjustment", "monthly_close_evidence")
-	}
-	var extCosts []storage.OHLaoBusinessExternalCost
-	if err := extQuery.Find(&extCosts).Error; err != nil {
-		return out, err
-	}
 	for _, row := range extCosts {
 		out.CashOut.ExternalPurchaseCost += row.Amount
 		out.CashOut.ExternalCostRecords++
@@ -256,139 +362,186 @@ func finalizeCashflowCashIn(result *ohlaoCashflowCashIn, orderBonusRecords int64
 }
 
 func querySub2CashIn(ctx context.Context, db *sql.DB, start, end time.Time) (ohlaoCashflowCashIn, error) {
-	var result ohlaoCashflowCashIn
-	var orderBonusRecords int64
+	var (
+		subRev, balRev, orderBonus float64
+		subOrd, balOrd, bonusRecs  int64
+		payErr                     error
 
-	rows, err := db.QueryContext(ctx, `
-		select
-			case when lower(coalesce(order_type, 'balance')) = 'subscription' then 'subscription' else 'balance' end as order_kind,
-			coalesce(sum(greatest(amount - coalesce(refund_amount, 0), 0)), 0),
-			count(*),
-			coalesce(sum(coalesce(bonus_amount, 0)), 0),
-			coalesce(sum(case when coalesce(bonus_amount, 0) > 0 then 1 else 0 end), 0)
-		from payment_orders
-		where upper(status) = 'COMPLETED'
-		  and completed_at >= $1 and completed_at < $2
-		group by 1
-	`, start, end)
-	if err != nil {
-		// Backward-compatible fallback for older schemas without bonus_amount.
-		rows, err = db.QueryContext(ctx, `
+		adminRev, cdkRev float64
+		adminOrd, cdkOrd int64
+
+		promoSum float64
+		promoCnt int64
+
+		affTransferAmt, affAccruedAmt float64
+		affTransferCnt                int64
+	)
+
+	var wg sync.WaitGroup
+	wg.Add(4)
+
+	go func() {
+		defer wg.Done()
+		rows, err := db.QueryContext(ctx, `
 			select
 				case when lower(coalesce(order_type, 'balance')) = 'subscription' then 'subscription' else 'balance' end as order_kind,
 				coalesce(sum(greatest(amount - coalesce(refund_amount, 0), 0)), 0),
 				count(*),
-				0::numeric,
-				0::bigint
+				coalesce(sum(coalesce(bonus_amount, 0)), 0),
+				coalesce(sum(case when coalesce(bonus_amount, 0) > 0 then 1 else 0 end), 0)
 			from payment_orders
 			where upper(status) = 'COMPLETED'
 			  and completed_at >= $1 and completed_at < $2
 			group by 1
 		`, start, end)
 		if err != nil {
-			return ohlaoCashflowCashIn{}, err
+			// Backward-compatible fallback for older schemas without bonus_amount.
+			rows, err = db.QueryContext(ctx, `
+				select
+					case when lower(coalesce(order_type, 'balance')) = 'subscription' then 'subscription' else 'balance' end as order_kind,
+					coalesce(sum(greatest(amount - coalesce(refund_amount, 0), 0)), 0),
+					count(*),
+					0::numeric,
+					0::bigint
+				from payment_orders
+				where upper(status) = 'COMPLETED'
+				  and completed_at >= $1 and completed_at < $2
+				group by 1
+			`, start, end)
+			if err != nil {
+				payErr = err
+				return
+			}
 		}
-	}
-	for rows.Next() {
-		var kind string
-		var amount, bonus float64
-		var orders, bonusCnt int64
-		if scanErr := rows.Scan(&kind, &amount, &orders, &bonus, &bonusCnt); scanErr != nil {
-			rows.Close()
-			return ohlaoCashflowCashIn{}, scanErr
+		defer rows.Close()
+		for rows.Next() {
+			var kind string
+			var amount, bonus float64
+			var orders, bonusCnt int64
+			if scanErr := rows.Scan(&kind, &amount, &orders, &bonus, &bonusCnt); scanErr != nil {
+				payErr = scanErr
+				return
+			}
+			if kind == "subscription" {
+				subRev += amount
+				subOrd += orders
+			} else {
+				balRev += amount
+				balOrd += orders
+			}
+			orderBonus += bonus
+			bonusRecs += bonusCnt
 		}
-		if kind == "subscription" {
-			result.SubscriptionRevenue += amount
-			result.SubscriptionOrders += orders
-		} else {
-			result.BalanceRechargeRevenue += amount
-			result.BalanceOrders += orders
+		if rowErr := rows.Err(); rowErr != nil {
+			payErr = rowErr
 		}
-		result.OrderBonusAmount += bonus
-		orderBonusRecords += bonusCnt
-	}
-	if rowErr := rows.Err(); rowErr != nil {
-		rows.Close()
-		return ohlaoCashflowCashIn{}, rowErr
-	}
-	rows.Close()
+	}()
 
 	// CDK redemption & admin manual balance adjustments (strictly positive credits for non-admin users).
-	if rcRows, rcErr := db.QueryContext(ctx, `
-		select
-			case
-				when rc.type = 'admin_balance' then 'admin_manual'
-				when rc.type = 'balance' and coalesce(rc.code, '') not like 'PAY-%' then 'cdk_redeem'
-				else 'other'
-			end as kind,
-			coalesce(sum(rc.value), 0),
-			count(*)
-		from redeem_codes rc
-		left join users u on u.id = rc.used_by
-		where rc.used_at >= $1 and rc.used_at < $2
-		  and rc.value > 0
-		  and coalesce(u.role, '') <> 'admin'
-		  and (rc.type = 'admin_balance' or (rc.type = 'balance' and coalesce(rc.code, '') not like 'PAY-%'))
-		group by 1
-	`, start, end); rcErr == nil {
+	go func() {
+		defer wg.Done()
+		rcRows, rcErr := db.QueryContext(ctx, `
+			select
+				case
+					when rc.type = 'admin_balance' then 'admin_manual'
+					when rc.type = 'balance' and coalesce(rc.code, '') not like 'PAY-%' then 'cdk_redeem'
+					else 'other'
+				end as kind,
+				coalesce(sum(rc.value), 0),
+				count(*)
+			from redeem_codes rc
+			left join users u on u.id = rc.used_by
+			where rc.used_at >= $1 and rc.used_at < $2
+			  and rc.value > 0
+			  and coalesce(u.role, '') <> 'admin'
+			  and (rc.type = 'admin_balance' or (rc.type = 'balance' and coalesce(rc.code, '') not like 'PAY-%'))
+			group by 1
+		`, start, end)
+		if rcErr != nil {
+			return
+		}
+		defer rcRows.Close()
 		for rcRows.Next() {
 			var kind string
 			var amount float64
 			var cnt int64
 			if scanErr := rcRows.Scan(&kind, &amount, &cnt); scanErr == nil {
 				if kind == "admin_manual" {
-					result.AdminManualRevenue += amount
-					result.AdminManualOrders += cnt
+					adminRev += amount
+					adminOrd += cnt
 				} else if kind == "cdk_redeem" {
-					result.CDKRedeemRevenue += amount
-					result.CDKRedeemOrders += cnt
+					cdkRev += amount
+					cdkOrd += cnt
 				}
 			}
 		}
-		rcRows.Close()
-	}
+	}()
 
 	// Promo code bonus grants (non-admin users).
-	var promoSum float64
-	var promoCnt int64
-	if err := db.QueryRowContext(ctx, `
-		select coalesce(sum(p.bonus_amount), 0), count(*)
-		from promo_code_usages p
-		left join users u on u.id = p.user_id
-		where p.used_at >= $1 and p.used_at < $2
-		  and coalesce(p.bonus_amount, 0) > 0
-		  and coalesce(u.role, '') <> 'admin'
-	`, start, end).Scan(&promoSum, &promoCnt); err == nil {
-		result.PromoBonusAmount = promoSum
-		result.PromoBonusRecords = promoCnt
-	}
+	go func() {
+		defer wg.Done()
+		_ = db.QueryRowContext(ctx, `
+			select coalesce(sum(p.bonus_amount), 0), count(*)
+			from promo_code_usages p
+			left join users u on u.id = p.user_id
+			where p.used_at >= $1 and p.used_at < $2
+			  and coalesce(p.bonus_amount, 0) > 0
+			  and coalesce(u.role, '') <> 'admin'
+		`, start, end).Scan(&promoSum, &promoCnt)
+	}()
 
 	// Affiliate rebate credits (transfer = credited into user wallet; accrue = accrued pending/earned).
-	if affRows, affErr := db.QueryContext(ctx, `
-		select lower(coalesce(a.action, '')), coalesce(sum(a.amount), 0), count(*)
-		from user_affiliate_ledger a
-		left join users u on u.id = a.user_id
-		where a.created_at >= $1 and a.created_at < $2
-		  and coalesce(a.amount, 0) > 0
-		  and coalesce(u.role, '') <> 'admin'
-		group by 1
-	`, start, end); affErr == nil {
+	go func() {
+		defer wg.Done()
+		affRows, affErr := db.QueryContext(ctx, `
+			select lower(coalesce(a.action, '')), coalesce(sum(a.amount), 0), count(*)
+			from user_affiliate_ledger a
+			left join users u on u.id = a.user_id
+			where a.created_at >= $1 and a.created_at < $2
+			  and coalesce(a.amount, 0) > 0
+			  and coalesce(u.role, '') <> 'admin'
+			group by 1
+		`, start, end)
+		if affErr != nil {
+			return
+		}
+		defer affRows.Close()
 		for affRows.Next() {
 			var action string
 			var amount float64
 			var cnt int64
 			if scanErr := affRows.Scan(&action, &amount, &cnt); scanErr == nil {
 				if action == "transfer" {
-					result.AffiliateTransferAmount += amount
-					result.AffiliateTransferOrders += cnt
+					affTransferAmt += amount
+					affTransferCnt += cnt
 				} else if action == "accrue" {
-					result.AffiliateAccruedAmount += amount
+					affAccruedAmt += amount
 				}
 			}
 		}
-		affRows.Close()
+	}()
+
+	wg.Wait()
+	if payErr != nil {
+		return ohlaoCashflowCashIn{}, payErr
 	}
 
-	finalizeCashflowCashIn(&result, orderBonusRecords)
+	result := ohlaoCashflowCashIn{
+		BalanceRechargeRevenue:  balRev,
+		BalanceOrders:           balOrd,
+		SubscriptionRevenue:     subRev,
+		SubscriptionOrders:      subOrd,
+		CDKRedeemRevenue:        cdkRev,
+		CDKRedeemOrders:         cdkOrd,
+		AdminManualRevenue:      adminRev,
+		AdminManualOrders:       adminOrd,
+		OrderBonusAmount:        orderBonus,
+		PromoBonusAmount:        promoSum,
+		PromoBonusRecords:       promoCnt,
+		AffiliateTransferAmount: affTransferAmt,
+		AffiliateTransferOrders: affTransferCnt,
+		AffiliateAccruedAmount:  affAccruedAmt,
+	}
+	finalizeCashflowCashIn(&result, bonusRecs)
 	return result, nil
 }
