@@ -119,9 +119,9 @@ func hotStateLocalCacheTTL() time.Duration {
 
 func cloneHotStateSnapshot(src ohlaoRuntimeHotStateSnapshot) ohlaoRuntimeHotStateSnapshot {
 	out := src
-	out.ByAccount = append([]ohlaoRuntimeHotStateItem(nil), src.ByAccount...)
-	out.ByModel = append([]ohlaoRuntimeHotStateItem(nil), src.ByModel...)
-	out.ByChannel = append([]ohlaoRuntimeHotStateItem(nil), src.ByChannel...)
+	out.ByAccount = cloneSliceNonNil(src.ByAccount)
+	out.ByModel = cloneSliceNonNil(src.ByModel)
+	out.ByChannel = cloneSliceNonNil(src.ByChannel)
 	return out
 }
 

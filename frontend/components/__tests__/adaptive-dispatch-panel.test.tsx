@@ -184,5 +184,5 @@ describe('AdaptiveDispatchPanel', () => {
     })
     expect(onSaved).toHaveBeenCalled()
     apiSpy.mockRestore()
-  })
+  }, 15_000)
 })

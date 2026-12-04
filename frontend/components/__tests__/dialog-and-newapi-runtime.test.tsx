@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -70,6 +70,8 @@ const newapiSnapshot: OwnedSiteNewAPIInstanceSnapshot = {
 
 let mockIsMainInstance = false
 let mockSub2apiConnected = true
+let mockRuntimeSnapshot: unknown = null
+let mockHotStateSnapshot: unknown = null
 
 vi.mock('@/lib/ops-workspace-context', () => ({
   useOpsWorkspace: () => ({
@@ -103,13 +105,13 @@ vi.mock('@/lib/queries', () => ({
     loading: false,
   }),
   useOHLaoRuntimeSnapshot: () => ({
-    data: null,
+    data: mockRuntimeSnapshot,
     loading: false,
     error: null,
     refetch: vi.fn(),
   }),
   useOHLaoRuntimeHotState: () => ({
-    data: null,
+    data: mockHotStateSnapshot,
     loading: false,
     error: null,
     refetch: vi.fn(),
@@ -170,5 +172,65 @@ describe('DialogContent overflow guard and NewAPI runtime dashboard', () => {
 
     expect(screen.getByText('Sub2API 运维监控数据')).toBeInTheDocument()
     mockIsMainInstance = false
+  })
+
+  it('renders /runtime alerts view safely when backend arrays or hot account groups/channels are null', () => {
+    mockIsMainInstance = true
+    mockSub2apiConnected = true
+    mockRuntimeSnapshot = {
+      generated_at: '2026-12-04T14:00:00Z',
+      window: { key: '5m', label: '5 分钟' },
+      source: { connected: true },
+      traffic: { requests: 12, stream: 10, non_stream: 2, image_requests: 0, error_rate: 0, ignored_classes: null },
+      account_pool: { total: 5, active: 5, schedulable: 5, unschedulable: 0, abnormal: 0, cooling: 0, by_platform: null },
+      ops: { avg_qps: 0.1, avg_tps: 10, token_consumed: 100, account_switch_count: 0 },
+      groups: null,
+      errors: null,
+      error_fingerprints: null,
+      heartbeats: null,
+      timeline: null,
+      hot_accounts: [
+        {
+          account_id: 901,
+          name: 'orphan-account',
+          platform: 'openai',
+          status: 'active',
+          schedulable: true,
+          groups: null,
+          channels: null,
+          requests: 8,
+          errors: 0,
+          error_rate: 0,
+        },
+      ],
+    }
+    mockHotStateSnapshot = {
+      generated_at: '2026-12-04T14:00:00Z',
+      window: { key: '5m', label: '5 分钟' },
+      source: { connected: true },
+      redis: { enabled: true, configured: true, connected: true, hit: true, wrote: false, stale: false, ttl_seconds: 60 },
+      summary: { requests: 8, errors: 0, error_rate: 0, stream: 8, non_stream: 0, image_requests: 0, cache_read_tokens: 0, cache_create_tokens: 0, output_tokens: 0 },
+      by_account: null,
+      by_model: null,
+      by_channel: null,
+    }
+
+    expect(() => {
+      render(
+        <MemoryRouter>
+          <RuntimeWorkspace view="alerts" />
+        </MemoryRouter>,
+      )
+    }).not.toThrow()
+
+    expect(screen.getByText('高频/异常账号')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '展开' }))
+    expect(screen.getByText('未分组')).toBeInTheDocument()
+    expect(screen.getByText('orphan-account')).toBeInTheDocument()
+    expect(screen.getByText('openai')).toBeInTheDocument()
+
+    mockIsMainInstance = false
+    mockRuntimeSnapshot = null
+    mockHotStateSnapshot = null
   })
 })

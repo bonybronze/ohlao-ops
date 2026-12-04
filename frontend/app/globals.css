@@ -302,13 +302,12 @@
     color-scheme: light;
     scroll-behavior: smooth;
     text-rendering: optimizeLegibility;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-    font-synthesis-weight: none;
   }
 
   .dark {
     color-scheme: dark;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   * {
@@ -583,17 +582,44 @@
 
   .ops-navigation-link {
     min-height: 2.375rem;
-    padding-inline: 12px;
+    padding-inline: 0.75rem;
     border: 1px solid transparent;
-    border-radius: 12px;
-    color: var(--muted-foreground);
-    font-size: 0.8125rem;
+    border-radius: 0.625rem;
+    color: color-mix(in srgb, var(--foreground) 78%, transparent);
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.35;
     transition: color var(--ui-fast) var(--ui-ease), background-color var(--ui-fast) var(--ui-ease), box-shadow var(--ui-fast) var(--ui-ease), border-color var(--ui-fast) var(--ui-ease);
+  }
+
+  .ops-navigation-link:hover {
+    color: var(--foreground);
   }
 
   .ops-navigation-link[data-active="true"] {
     border-color: var(--border);
     background: var(--ui-soft);
+    color: var(--foreground);
+    font-weight: 600;
+  }
+
+  .ops-navigation-sublink {
+    min-height: 2rem;
+    height: auto;
+    padding: 0.375rem 0.625rem;
+    border-radius: 0.5rem;
+    color: color-mix(in srgb, var(--foreground) 72%, transparent);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.35;
+    transition: color var(--ui-fast) var(--ui-ease), background-color var(--ui-fast) var(--ui-ease);
+  }
+
+  .ops-navigation-sublink:hover {
+    color: var(--foreground);
+  }
+
+  .ops-navigation-sublink[data-active="true"] {
     color: var(--foreground);
     font-weight: 600;
   }
@@ -872,9 +898,16 @@ html[data-ui-density="compact"] {
 }
 
 [data-ui-density="compact"] .ops-navigation-link {
-  min-height: 2rem;
+  min-height: 2.125rem;
   height: auto;
-  padding-inline: 10px;
+  padding-inline: 0.625rem;
+  font-size: 0.8125rem;
+}
+
+[data-ui-density="compact"] .ops-navigation-sublink {
+  min-height: 1.875rem;
+  height: auto;
+  padding: 0.25rem 0.5rem;
   font-size: 0.78125rem;
 }
 
@@ -957,7 +990,7 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
   }
 }
 
-/* 卡片本体采用静态柔和顶光 + contain 隔离重绘，仅在 ::before 合成层上执行 opacity/transform 呼吸动画 */
+/* 卡片本体保持干净克制，仅在 ::before 合成层上执行轻量 opacity/transform 状态呼吸提示 */
 .ops-card-breathe-danger,
 .ops-card-breathe-warning,
 .ops-card-breathe-success {
@@ -972,9 +1005,9 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
   content: "";
   position: absolute;
   top: 0;
-  left: 18%;
-  right: 18%;
-  height: 3px;
+  left: 16%;
+  right: 16%;
+  height: 2px;
   border-radius: 9999px;
   pointer-events: none;
   z-index: 2;
@@ -984,51 +1017,51 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
 }
 
 .ops-card-breathe-danger {
-  box-shadow: inset 0 12px 18px -12px color-mix(in srgb, var(--ops-breathe-danger) 28%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ops-breathe-danger) 24%, transparent);
 }
 
 .ops-card-breathe-danger::before {
-  box-shadow: 0 1px 10px 0 color-mix(in srgb, var(--ops-breathe-danger) 58%, transparent);
+  box-shadow: 0 1px 6px 0 color-mix(in srgb, var(--ops-breathe-danger) 36%, transparent);
   background: linear-gradient(
     90deg,
     transparent,
-    color-mix(in srgb, var(--ops-breathe-danger) 80%, transparent) 24%,
-    color-mix(in srgb, var(--ops-breathe-danger) 75%, white 25%) 50%,
-    color-mix(in srgb, var(--ops-breathe-danger) 80%, transparent) 76%,
+    color-mix(in srgb, var(--ops-breathe-danger) 72%, transparent) 24%,
+    color-mix(in srgb, var(--ops-breathe-danger) 82%, white 18%) 50%,
+    color-mix(in srgb, var(--ops-breathe-danger) 72%, transparent) 76%,
     transparent
   );
 }
 
 .ops-card-breathe-warning {
-  box-shadow: inset 0 12px 18px -12px color-mix(in srgb, var(--ops-breathe-warning) 28%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ops-breathe-warning) 22%, transparent);
 }
 
 .ops-card-breathe-warning::before {
   animation-duration: 2.8s;
-  box-shadow: 0 1px 10px 0 color-mix(in srgb, var(--ops-breathe-warning) 58%, transparent);
+  box-shadow: 0 1px 6px 0 color-mix(in srgb, var(--ops-breathe-warning) 32%, transparent);
   background: linear-gradient(
     90deg,
     transparent,
-    color-mix(in srgb, var(--ops-breathe-warning) 80%, transparent) 24%,
-    color-mix(in srgb, var(--ops-breathe-warning) 75%, white 25%) 50%,
-    color-mix(in srgb, var(--ops-breathe-warning) 80%, transparent) 76%,
+    color-mix(in srgb, var(--ops-breathe-warning) 68%, transparent) 24%,
+    color-mix(in srgb, var(--ops-breathe-warning) 78%, white 22%) 50%,
+    color-mix(in srgb, var(--ops-breathe-warning) 68%, transparent) 76%,
     transparent
   );
 }
 
 .ops-card-breathe-success {
-  box-shadow: inset 0 12px 18px -12px color-mix(in srgb, var(--ops-breathe-success) 20%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ops-breathe-success) 14%, transparent);
 }
 
 .ops-card-breathe-success::before {
-  animation-duration: 3.2s;
-  box-shadow: 0 1px 10px 0 color-mix(in srgb, var(--ops-breathe-success) 45%, transparent);
+  animation-duration: 3.4s;
+  opacity: 0.6;
   background: linear-gradient(
     90deg,
     transparent,
-    color-mix(in srgb, var(--ops-breathe-success) 78%, transparent) 24%,
-    color-mix(in srgb, var(--ops-breathe-success) 75%, white 25%) 50%,
-    color-mix(in srgb, var(--ops-breathe-success) 78%, transparent) 76%,
+    color-mix(in srgb, var(--ops-breathe-success) 48%, transparent) 28%,
+    color-mix(in srgb, var(--ops-breathe-success) 60%, transparent) 50%,
+    color-mix(in srgb, var(--ops-breathe-success) 48%, transparent) 72%,
     transparent
   );
 }

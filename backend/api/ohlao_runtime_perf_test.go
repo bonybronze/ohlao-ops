@@ -854,4 +854,67 @@ func TestOHLaoCashflowSingleflightAndSub2ConcurrentQueries(t *testing.T) {
 	}
 }
 
+func TestCloneRuntimeAndHotStateSnapshotsNeverSerializeNilSlices(t *testing.T) {
+	runtimeSrc := ohlaoRuntimeSnapshot{
+		AccountPool: ohlaoAccountPool{ByPlatform: []ohlaoPlatformCount{}},
+		Traffic:     ohlaoTrafficStats{IgnoredClasses: []string{}},
+		Groups:      []ohlaoGroupStat{},
+		Errors:      []ohlaoErrorLog{},
+		HotAccounts: []ohlaoHotAccount{
+			{
+				AccountID: 101,
+				Name:      "no-group-no-channel",
+				Groups:    []string{},
+				Channels:  []string{},
+			},
+		},
+		Heartbeats:          []ohlaoJobHeartbeat{},
+		Timeline:            []ohlaoRuntimeTimelinePoint{},
+		ErrorFingerprints:   []ohlaoErrorFingerprint{},
+		IgnoredErrorClasses: []string{},
+	}
+	runtimeCloned := cloneOHLaoRuntimeSnapshot(runtimeSrc)
+	runtimeRaw, err := json.Marshal(runtimeCloned)
+	if err != nil {
+		t.Fatalf("marshal runtime snapshot failed: %v", err)
+	}
+	var runtimeDecoded map[string]any
+	if err := json.Unmarshal(runtimeRaw, &runtimeDecoded); err != nil {
+		t.Fatalf("unmarshal runtime snapshot failed: %v", err)
+	}
+	for _, field := range []string{"groups", "errors", "hot_accounts", "heartbeats", "timeline", "error_fingerprints", "ignored_error_classes"} {
+		if runtimeDecoded[field] == nil {
+			t.Fatalf("expected runtime field %q to serialize as [] instead of null: %s", field, string(runtimeRaw))
+		}
+	}
+	hotAccounts, ok := runtimeDecoded["hot_accounts"].([]any)
+	if !ok || len(hotAccounts) != 1 {
+		t.Fatalf("unexpected hot_accounts decoded value: %#v", runtimeDecoded["hot_accounts"])
+	}
+	firstHot := hotAccounts[0].(map[string]any)
+	if firstHot["groups"] == nil || firstHot["channels"] == nil {
+		t.Fatalf("expected hot_accounts[0] groups/channels to serialize as [] instead of null: %#v", firstHot)
+	}
+
+	hotStateSrc := ohlaoRuntimeHotStateSnapshot{
+		ByAccount: []ohlaoRuntimeHotStateItem{},
+		ByModel:   []ohlaoRuntimeHotStateItem{},
+		ByChannel: []ohlaoRuntimeHotStateItem{},
+	}
+	hotStateCloned := cloneHotStateSnapshot(hotStateSrc)
+	hotStateRaw, err := json.Marshal(hotStateCloned)
+	if err != nil {
+		t.Fatalf("marshal hot-state snapshot failed: %v", err)
+	}
+	var hotStateDecoded map[string]any
+	if err := json.Unmarshal(hotStateRaw, &hotStateDecoded); err != nil {
+		t.Fatalf("unmarshal hot-state snapshot failed: %v", err)
+	}
+	for _, field := range []string{"by_account", "by_model", "by_channel"} {
+		if hotStateDecoded[field] == nil {
+			t.Fatalf("expected hot-state field %q to serialize as [] instead of null: %s", field, string(hotStateRaw))
+		}
+	}
+}
+
 var _ storage.Channel

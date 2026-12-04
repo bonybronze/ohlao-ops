@@ -748,9 +748,9 @@ const RuntimeHotStatePanel = memo(function RuntimeHotStatePanel({
             </div>
           ) : null}
           <div className="grid grid-cols-1 gap-2 xl:grid-cols-3">
-            <RuntimeHotStateTable title="账号" items={snapshot?.by_account ?? []} loading={loading} />
-            <RuntimeHotStateTable title="模型" items={snapshot?.by_model ?? []} loading={loading} />
-            <RuntimeHotStateTable title="渠道" items={snapshot?.by_channel ?? []} loading={loading} />
+            <RuntimeHotStateTable title="账号" items={Array.isArray(snapshot?.by_account) ? snapshot.by_account : []} loading={loading} />
+            <RuntimeHotStateTable title="模型" items={Array.isArray(snapshot?.by_model) ? snapshot.by_model : []} loading={loading} />
+            <RuntimeHotStateTable title="渠道" items={Array.isArray(snapshot?.by_channel) ? snapshot.by_channel : []} loading={loading} />
           </div>
         </CardContent>
       ) : null}
@@ -767,13 +767,14 @@ function RuntimeHotStateTable({
   items: OHLaoRuntimeHotStateItem[]
   loading: boolean
 }) {
-  const visibleItems = items.slice(0, 6)
+  const safeItems = Array.isArray(items) ? items : []
+  const visibleItems = safeItems.slice(0, 6)
   return (
     <div className="min-w-0 rounded-lg border border-border bg-muted/15">
       <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-1.5">
         <p className="text-sm font-medium text-foreground">{title}</p>
         <Badge variant="outline" className="border-border text-muted-foreground">
-          {items.length}
+          {safeItems.length}
         </Badge>
       </div>
       <div className="max-h-48 overflow-y-auto">
@@ -801,14 +802,14 @@ function RuntimeHotStateTable({
                 <TableCell className="pr-3 text-right font-mono text-xs tabular-nums">{tps(item.tps_p50 ?? item.avg_tps)}</TableCell>
               </TableRow>
             ))}
-            {items.length > visibleItems.length ? (
+            {safeItems.length > visibleItems.length ? (
               <TableRow>
                 <TableCell colSpan={4} className="px-3 py-2 text-center text-xs text-muted-foreground">
-                  还有 {items.length - visibleItems.length} 条，展开窗口可查看详情
+                  还有 {safeItems.length - visibleItems.length} 条，展开窗口可查看详情
                 </TableCell>
               </TableRow>
             ) : null}
-            {!loading && items.length === 0 ? (
+            {!loading && safeItems.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={4} className="px-3 py-6 text-center text-sm text-muted-foreground">
                   暂无数据
@@ -1023,20 +1024,21 @@ export const GroupTable = memo(function GroupTable({
 	collapsed: boolean
 	onCollapsedChange: (next: boolean) => void
 }) {
+	const safeGroups = useMemo(() => (Array.isArray(groups) ? groups : []), [groups])
 	const [layoutMode, setLayoutMode] = useState<"cards" | "table">("cards")
 	const maxRequests = useMemo(
-		() => Math.max(1, ...groups.map((g) => (g.has_sample === false ? 0 : Math.max(0, g.requests ?? 0)))),
-		[groups],
+		() => Math.max(1, ...safeGroups.map((g) => (g.has_sample === false ? 0 : Math.max(0, g.requests ?? 0)))),
+		[safeGroups],
 	)
 	const activeCount = useMemo(
-		() => groups.filter((g) => g.has_sample !== false && (g.requests ?? 0) > 0).length,
-		[groups],
+		() => safeGroups.filter((g) => g.has_sample !== false && (g.requests ?? 0) > 0).length,
+		[safeGroups],
 	)
 
 	return (
 		<Card className="ops-surface h-full border shadow-none">
 			<CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
-				<PanelTitle icon={Layers3} title="分组运行态" badge={`${groups.length}组 · ${activeCount}活跃`} />
+				<PanelTitle icon={Layers3} title="分组运行态" badge={`${safeGroups.length}组 · ${activeCount}活跃`} />
 				<div className="flex items-center gap-1.5">
 					<div className="inline-flex items-center rounded-md border border-border/80 bg-muted/30 p-0.5">
 						<button
@@ -1073,7 +1075,7 @@ export const GroupTable = memo(function GroupTable({
 			</CardHeader>
 			{!collapsed ? (
 				<CardContent className={layoutMode === "cards" ? "pt-0" : "px-0 pt-0"}>
-					{groups.length === 0 ? (
+					{safeGroups.length === 0 ? (
 						!loading ? (
 							<div className="px-6 py-8 text-center text-sm text-muted-foreground">
 								暂无近 {windowLabel} 请求数据
@@ -1082,7 +1084,7 @@ export const GroupTable = memo(function GroupTable({
 					) : layoutMode === "cards" ? (
 						<div className="max-h-[460px] overflow-y-auto pr-0.5">
 							<div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 @min-[1280px]:grid-cols-4">
-								{groups.map((g) => {
+								{safeGroups.map((g) => {
 									const noSample = g.has_sample === false
 									const reqs = noSample ? 0 : Math.max(0, g.requests ?? 0)
 									const sharePct = reqs > 0 ? Math.max(4, Math.min(100, Math.round((reqs / maxRequests) * 100))) : 0
@@ -1179,7 +1181,7 @@ export const GroupTable = memo(function GroupTable({
 									</TableRow>
 								</TableHeader>
 								<TableBody>
-									{groups.map((g) => {
+									{safeGroups.map((g) => {
 										const noSample = g.has_sample === false
 										const reqs = noSample ? 0 : Math.max(0, g.requests ?? 0)
 										const sharePct = reqs > 0 ? Math.max(4, Math.min(100, Math.round((reqs / maxRequests) * 100))) : 0
@@ -1243,16 +1245,17 @@ const ErrorTable = memo(function ErrorTable({
 	collapsed: boolean
 	onCollapsedChange: (next: boolean) => void
 }) {
+	const safeItems = Array.isArray(items) ? items : []
 	return (
 		<Card className="border border-border bg-background/90 shadow-none">
 			<CardHeader className="flex flex-row items-center justify-between gap-3 pb-2">
-				<PanelTitle title={title} badge={`${items.length}条`} />
+				<PanelTitle title={title} badge={`${safeItems.length}条`} />
 				<CollapseButton collapsed={collapsed} onClick={() => onCollapsedChange(!collapsed)} />
 			</CardHeader>
 			{!collapsed ? (
 				<CardContent>
 					<div className="max-h-64 space-y-2 overflow-y-auto pr-1">
-						{items.map((e) => {
+						{safeItems.map((e) => {
 							const statusLabel = errorStatusLabel(e.status_code, e.message)
 							const message = e.message ? compactErrorMessage(e.message) : "-"
 							return (
@@ -1281,7 +1284,7 @@ const ErrorTable = memo(function ErrorTable({
 								</button>
 							)
 						})}
-						{items.length === 0 ? (
+						{safeItems.length === 0 ? (
 							<div className="rounded-lg border border-border px-4 py-8 text-center text-sm text-muted-foreground">
 								暂无错误
 							</div>
@@ -1306,7 +1309,8 @@ const HotAccountPanel = memo(function HotAccountPanel({
 	collapsed: boolean
 	onCollapsedChange: (next: boolean) => void
 }) {
-	const grouped = useMemo(() => groupAccounts(items, mode), [items, mode])
+	const safeItems = useMemo(() => (Array.isArray(items) ? items : []), [items])
+	const grouped = useMemo(() => groupAccounts(safeItems, mode), [safeItems, mode])
 	const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({})
 
 	function setSectionCollapsed(key: string, next: boolean) {
@@ -1316,7 +1320,7 @@ const HotAccountPanel = memo(function HotAccountPanel({
 	return (
 		<Card className="border border-border bg-background/90 shadow-none">
 			<CardHeader className="flex flex-col gap-3 pb-2 sm:flex-row sm:items-center sm:justify-between">
-				<PanelTitle title="高频/异常账号" badge={`${items.length}个`} />
+				<PanelTitle title="高频/异常账号" badge={`${safeItems.length}个`} />
 				<div className="flex items-center gap-2">
 					<div className="flex rounded-lg border border-border bg-muted/30 p-1">
 						<Button
@@ -1596,12 +1600,15 @@ function Pill({
   )
 }
 
-function groupAccounts(items: OHLaoHotAccount[], mode: GroupMode) {
+function groupAccounts(items: OHLaoHotAccount[] | null | undefined, mode: GroupMode) {
+  const safeItems = Array.isArray(items) ? items : []
   const map = new Map<string, OHLaoHotAccount[]>()
-  for (const item of items) {
+  for (const item of safeItems) {
+    const groups = Array.isArray(item.groups) ? item.groups : []
+    const channels = Array.isArray(item.channels) ? item.channels : []
     const keys = mode === "group"
-      ? (item.groups.length > 0 ? item.groups : ["未分组"])
-      : (item.channels.length > 0 ? item.channels : [item.platform || "未知渠道"])
+      ? (groups.length > 0 ? groups : ["未分组"])
+      : (channels.length > 0 ? channels : [item.platform || "未知渠道"])
     for (const key of keys) {
       const list = map.get(key) ?? []
       list.push(item)
@@ -1620,8 +1627,9 @@ function groupAccounts(items: OHLaoHotAccount[], mode: GroupMode) {
     .sort((a, b) => b.errors - a.errors || b.requests - a.requests)
 }
 
-function labelList(values: string[], fallback: string) {
-  return values.length > 0 ? values.join(" / ") : fallback
+function labelList(values: string[] | null | undefined, fallback: string) {
+  const list = Array.isArray(values) ? values : []
+  return list.length > 0 ? list.join(" / ") : fallback
 }
 
 function errorCodeFromMessage(message?: string) {

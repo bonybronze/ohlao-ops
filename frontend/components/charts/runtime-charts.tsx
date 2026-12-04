@@ -597,7 +597,8 @@ export const ErrorFingerprintCard = memo(function ErrorFingerprintCard({
   items: OHLaoErrorFingerprint[]
   windowLabel: string
 }) {
-  const maxCount = Math.max(1, ...items.map((i) => i.count))
+  const safeItems = Array.isArray(items) ? items : []
+  const maxCount = Math.max(1, ...safeItems.map((i) => i.count))
   return (
     <Card className="ops-surface border shadow-none">
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
@@ -608,13 +609,13 @@ export const ErrorFingerprintCard = memo(function ErrorFingerprintCard({
         <span className="text-[0.75rem] text-muted-foreground">按归属 / 类型 / 状态码聚合 · 区分真实上游与已忽略噪声</span>
       </CardHeader>
       <CardContent className="pt-0">
-        {items.length === 0 ? (
+        {safeItems.length === 0 ? (
           <div className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-xs text-muted-foreground">
             当前 {windowLabel} 窗口暂无错误记录
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
-            {items.map((fp) => {
+            {safeItems.map((fp) => {
               const meta = categoryMeta(fp.category)
               const widthPct = Math.max(4, Math.round((fp.count / maxCount) * 100))
               const upstreamCode = fp.upstream_status_code ?? 0

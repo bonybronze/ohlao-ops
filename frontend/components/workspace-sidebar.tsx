@@ -60,7 +60,7 @@ export function WorkspaceSidebar() {
         <nav id="ops-navigation" aria-label="主导航" className="space-y-4">
           {workspaceNavigationGroups.map((group) => (
             <div key={group.label}>
-              <p className="mb-1.5 px-3 text-[0.75rem] font-medium text-muted-foreground group-data-[collapsible=icon]:hidden">{group.label}</p>
+              <p className="mb-1.5 px-3 text-[0.75rem] font-semibold tracking-wide text-muted-foreground/85 group-data-[collapsible=icon]:hidden">{group.label}</p>
               <SidebarMenu className="gap-1">
                 {group.items.map((item) => {
                   const hasChildren = Boolean(item.children && item.children.length > 0)
@@ -79,7 +79,7 @@ export function WorkspaceSidebar() {
                         asChild
                         isActive={inSection && !matchedChild}
                         tooltip={item.label}
-                        className="ops-navigation-link"
+                        className={cn("ops-navigation-link", matchedChild && "text-foreground")}
                       >
                         <Link
                           to={item.path}
@@ -91,7 +91,7 @@ export function WorkspaceSidebar() {
                             setOpenMobile(false)
                           }}
                         >
-                          <item.icon strokeWidth={1.6} />
+                          <item.icon strokeWidth={1.8} />
                           <span>{item.label}</span>
                         </Link>
                       </SidebarMenuButton>
@@ -110,18 +110,18 @@ export function WorkspaceSidebar() {
                         </SidebarMenuAction>
                       ) : null}
                       {hasChildren && isOpen ? (
-                        <SidebarMenuSub>
+                        <SidebarMenuSub className="mx-3.5 mt-0.5 gap-0.5 border-l border-sidebar-border/75 py-0.5 pl-2.5 pr-0">
                           {item.children!.map((sub) => {
                             const subActive = normalizedPath === sub.path
                             return (
                               <SidebarMenuSubItem key={sub.path}>
-                                <SidebarMenuSubButton asChild size="sm" isActive={subActive}>
+                                <SidebarMenuSubButton asChild size="md" isActive={subActive} className="ops-navigation-sublink">
                                   <Link
                                     to={sub.path}
                                     aria-current={subActive ? "page" : undefined}
                                     onClick={() => setOpenMobile(false)}
                                   >
-                                    {sub.icon ? <sub.icon className="size-3.5" strokeWidth={1.6} /> : null}
+                                    {sub.icon ? <sub.icon className="size-3.5 shrink-0 opacity-80" strokeWidth={1.8} /> : null}
                                     <span>{sub.label}</span>
                                   </Link>
                                 </SidebarMenuSubButton>

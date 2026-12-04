@@ -304,44 +304,35 @@ func cloneGroupStatusFlightResult(res groupStatusFlightResult) groupStatusFlight
 	return out
 }
 
+func cloneSliceNonNil[T any](src []T) []T {
+	if len(src) == 0 {
+		return []T{}
+	}
+	out := make([]T, len(src))
+	copy(out, src)
+	return out
+}
+
 func cloneOHLaoRuntimeSnapshot(src ohlaoRuntimeSnapshot) ohlaoRuntimeSnapshot {
 	out := src
-	if src.AccountPool.ByPlatform != nil {
-		out.AccountPool.ByPlatform = append([]ohlaoPlatformCount(nil), src.AccountPool.ByPlatform...)
-	}
-	if src.Traffic.IgnoredClasses != nil {
-		out.Traffic.IgnoredClasses = append([]string(nil), src.Traffic.IgnoredClasses...)
-	}
-	if src.Groups != nil {
-		out.Groups = append([]ohlaoGroupStat(nil), src.Groups...)
-	}
-	if src.Errors != nil {
-		out.Errors = append([]ohlaoErrorLog(nil), src.Errors...)
-	}
-	if src.HotAccounts != nil {
+	out.AccountPool.ByPlatform = cloneSliceNonNil(src.AccountPool.ByPlatform)
+	out.Traffic.IgnoredClasses = cloneSliceNonNil(src.Traffic.IgnoredClasses)
+	out.Groups = cloneSliceNonNil(src.Groups)
+	out.Errors = cloneSliceNonNil(src.Errors)
+	if len(src.HotAccounts) == 0 {
+		out.HotAccounts = []ohlaoHotAccount{}
+	} else {
 		out.HotAccounts = make([]ohlaoHotAccount, len(src.HotAccounts))
 		for i, item := range src.HotAccounts {
 			out.HotAccounts[i] = item
-			if item.Groups != nil {
-				out.HotAccounts[i].Groups = append([]string(nil), item.Groups...)
-			}
-			if item.Channels != nil {
-				out.HotAccounts[i].Channels = append([]string(nil), item.Channels...)
-			}
+			out.HotAccounts[i].Groups = cloneSliceNonNil(item.Groups)
+			out.HotAccounts[i].Channels = cloneSliceNonNil(item.Channels)
 		}
 	}
-	if src.Heartbeats != nil {
-		out.Heartbeats = append([]ohlaoJobHeartbeat(nil), src.Heartbeats...)
-	}
-	if src.Timeline != nil {
-		out.Timeline = append([]ohlaoRuntimeTimelinePoint(nil), src.Timeline...)
-	}
-	if src.ErrorFingerprints != nil {
-		out.ErrorFingerprints = append([]ohlaoErrorFingerprint(nil), src.ErrorFingerprints...)
-	}
-	if src.IgnoredErrorClasses != nil {
-		out.IgnoredErrorClasses = append([]string(nil), src.IgnoredErrorClasses...)
-	}
+	out.Heartbeats = cloneSliceNonNil(src.Heartbeats)
+	out.Timeline = cloneSliceNonNil(src.Timeline)
+	out.ErrorFingerprints = cloneSliceNonNil(src.ErrorFingerprints)
+	out.IgnoredErrorClasses = cloneSliceNonNil(src.IgnoredErrorClasses)
 	return out
 }
 

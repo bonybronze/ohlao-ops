@@ -201,7 +201,7 @@ export function GroupRateMonitorPanel({
   const [selectedGroup, setSelectedGroup] = useState<GroupRateMonitorCard | null>(null)
   const [showRateErrors, setShowRateErrors] = useState(false)
   const [busyAccount, setBusyAccount] = useState<number | null>(null)
-  const [gridColumns, setGridColumns] = useState<RateGridColumnCount>("5")
+  const [gridColumns, setGridColumns] = useState<RateGridColumnCount>("4")
   const [groupRateDrafts, setGroupRateDrafts] = useState<Record<string, string>>({})
   const [savingGroupRate, setSavingGroupRate] = useState<string | null>(null)
   const groups = useMemo(
@@ -368,7 +368,7 @@ export function GroupRateMonitorPanel({
         <CardContent>
           {groups.length > 0 ? (
             <div className="space-y-3">
-              <div className={cn("grid gap-2", RATE_GRID_CLASS[gridColumns])}>
+              <div className={cn("grid gap-3", RATE_GRID_CLASS[gridColumns])}>
                 {groups.map((group) => (
                   <RateGroupTile
                     key={groupRateCardKey(group)}
@@ -601,76 +601,122 @@ export const RateGroupTile = memo(function RateGroupTile({
   onSelect: (group: GroupRateMonitorCard) => void
 }) {
   const openCount = group.entries.filter(isRateMonitorEntryActive).length
+  const hasDanger = group.inverted_count > 0
+  const hasWarning = !hasDanger && group.unmatched_count > 0
+
+  const secondaryHints: string[] = []
+  if (hasDanger && group.unmatched_count > 0) secondaryHints.push(`未${group.unmatched_count}`)
+  if ((hasDanger || hasWarning) && group.inactive_inverted_count > 0) secondaryHints.push(`停${group.inactive_inverted_count}`)
+  if ((hasDanger || hasWarning || group.inactive_inverted_count > 0) && group.exempt_inverted_count > 0) {
+    secondaryHints.push(`豁${group.exempt_inverted_count}`)
+  }
+
   return (
     <button
       type="button"
       onClick={() => onSelect(group)}
       className={cn(
-        "group flex w-full flex-col justify-between rounded-lg border border-l-[3px] bg-background/85 px-2.5 py-2 text-left transition-colors hover:border-brand/45 hover:bg-brand/5",
-        group.inverted_count > 0
-          ? "border-danger/35 border-l-danger ops-card-breathe-danger"
-          : group.unmatched_count > 0
-            ? "border-warning/35 border-l-warning ops-card-breathe-warning"
-            : "border-border border-l-success/75 ops-card-breathe-success",
+        "group flex h-full min-h-[112px] w-full flex-col justify-between rounded-xl border bg-card/95 p-3.5 text-left transition-all duration-150 hover:-translate-y-0.5 hover:border-brand/45 hover:shadow-sm",
+        hasDanger
+          ? "border-danger/45 bg-danger/[0.03] hover:border-danger/70 ops-card-breathe-danger"
+          : hasWarning
+            ? "border-warning/45 bg-warning/[0.025] hover:border-warning/65"
+            : "border-border/80",
       )}
     >
       <div className="flex w-full items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-1.5">
-          <span className="truncate text-xs font-semibold text-foreground">{group.group_name}</span>
-          <GroupRateStatusBadge group={group} />
-        </div>
-        <div className="flex shrink-0 items-center gap-0.5 font-mono text-sm font-bold tabular-nums text-foreground">
-          <span>{group.local_ratios.map(formatRatio).join("/")}</span>
-          <ChevronRight className="size-3 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5 group-hover:text-brand" />
+        <span className="min-w-0 truncate text-[0.875rem] font-semibold tracking-tight text-foreground" title={group.group_name}>
+          {group.group_name}
+        </span>
+        <div className="flex shrink-0 items-center gap-1">
+          <RateGroupPrimaryStatusChip group={group} />
+          <ChevronRight className="size-3.5 text-muted-foreground/55 transition-transform group-hover:translate-x-0.5 group-hover:text-brand" />
         </div>
       </div>
 
-      <div className="mt-1.5 flex w-full items-center justify-between gap-1.5 text-[10.5px] text-muted-foreground">
-        <div className="flex min-w-0 items-center gap-1 font-mono">
-          <span className="truncate">上游 {formatRatioRange(group.upstream_ratios)}</span>
-          <span
-            className={cn(
-              "shrink-0 rounded px-1 py-px font-medium",
-              group.inverted_count > 0
-                ? marginToneClass(group.min_margin)
-                : group.inactive_inverted_count > 0
-                  ? "bg-muted text-muted-foreground"
-                  : marginToneClass(group.min_margin),
-            )}
-          >
-            差 {formatMargin(group.min_margin)}
+      <div className="mt-2.5 flex w-full items-baseline justify-between gap-2">
+        <div className="flex min-w-0 items-baseline gap-1.5">
+          <span className="truncate font-mono text-[1.25rem] font-bold leading-none tracking-tight tabular-nums text-foreground">
+            {group.local_ratios.map(formatRatio).join("/")}
           </span>
+          {group.local_ratios.length > 1 ? (
+            <span className="shrink-0 rounded bg-warning/10 px-1.5 py-0.5 text-[0.6875rem] font-medium text-warning">
+              多倍率
+            </span>
+          ) : null}
         </div>
         <span
-          className="shrink-0 font-mono tabular-nums"
-          title={`关联 ${group.channel_count} 个渠道，当前开启 ${openCount}/${group.entries.length} 个账号`}
+          className={cn(
+            "shrink-0 rounded-md px-2 py-0.5 font-mono text-[0.75rem] font-semibold tabular-nums",
+            hasDanger
+              ? marginToneClass(group.min_margin)
+              : group.inactive_inverted_count > 0
+                ? "bg-muted text-muted-foreground"
+                : marginToneClass(group.min_margin),
+          )}
         >
-          {group.channel_count}渠·{openCount}/{group.entries.length}
+          差 {formatMargin(group.min_margin)}
         </span>
       </div>
 
-      {group.inactive_inverted_count > 0 || group.exempt_inverted_count > 0 || group.local_ratios.length > 1 ? (
-        <div className="mt-1 flex flex-wrap gap-1 text-[0.75rem]">
-          {group.inactive_inverted_count > 0 ? (
-            <span className="rounded bg-muted px-1.5 py-px text-muted-foreground">
-              停用倒挂 {group.inactive_inverted_count}
+      <div className="mt-3 flex w-full items-center justify-between gap-2 border-t border-border/55 pt-2 text-[0.75rem] text-muted-foreground">
+        <span className="min-w-0 truncate font-mono tabular-nums" title={`上游倍率 ${formatRatioRange(group.upstream_ratios)}`}>
+          上游 {formatRatioRange(group.upstream_ratios)}
+        </span>
+        <div className="flex shrink-0 items-center gap-1.5 font-mono tabular-nums">
+          {secondaryHints.length > 0 ? (
+            <span
+              className="rounded bg-muted/80 px-1.5 py-px text-[0.6875rem] text-muted-foreground"
+              title="其余已折叠状态计数：未匹配 / 暂停倒挂 / 已豁免"
+            >
+              {secondaryHints.join("·")}
             </span>
           ) : null}
-          {group.exempt_inverted_count > 0 ? (
-            <span className="rounded bg-muted px-1.5 py-px text-muted-foreground">
-              豁免 {group.exempt_inverted_count}
-            </span>
-          ) : null}
-          {group.local_ratios.length > 1 ? (
-            <span className="rounded bg-warning/10 px-1.5 py-px text-warning">
-              多本地倍率
-            </span>
-          ) : null}
+          <span title={`关联 ${group.channel_count} 个渠道，当前开启 ${openCount}/${group.entries.length} 个账号`}>
+            {group.channel_count}渠 · {openCount}/{group.entries.length}
+          </span>
         </div>
-      ) : null}
+      </div>
     </button>
   )
 })
+
+function RateGroupPrimaryStatusChip({ group }: { group: GroupRateMonitorCard }) {
+  if (group.inverted_count > 0) {
+    return (
+      <Badge variant="outline" className="border-danger/35 bg-danger/10 px-1.5 py-0 text-[0.75rem] font-medium text-danger">
+        {group.inverted_count} 启用倒挂
+      </Badge>
+    )
+  }
+  if (group.unmatched_count > 0) {
+    return (
+      <Badge variant="outline" className="border-warning/40 bg-warning/10 px-1.5 py-0 text-[0.75rem] font-medium text-warning">
+        {group.unmatched_count} 未匹配
+      </Badge>
+    )
+  }
+  if (group.inactive_inverted_count > 0) {
+    return (
+      <Badge variant="outline" className="border-border bg-muted/60 px-1.5 py-0 text-[0.75rem] font-medium text-muted-foreground">
+        {group.inactive_inverted_count} 暂停倒挂
+      </Badge>
+    )
+  }
+  if (group.exempt_inverted_count > 0) {
+    return (
+      <Badge variant="outline" className="border-border bg-muted/60 px-1.5 py-0 text-[0.75rem] font-medium text-muted-foreground">
+        {group.exempt_inverted_count} 已豁免
+      </Badge>
+    )
+  }
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-success/10 px-2 py-0.5 text-[0.75rem] font-medium text-success">
+      <span className="size-1.5 rounded-full bg-success" aria-hidden="true" />
+      正常
+    </span>
+  )
+}
 
 function GroupRateStatusBadge({ group }: { group: GroupRateMonitorCard }) {
   const badges: ReactNode[] = []

@@ -335,8 +335,9 @@ describe('Auth logout clears query caches and font system uses core latin woff2'
 
     const globalsCss = fs.readFileSync(path.resolve(__dirname, '../../app/globals.css'), 'utf8')
     expect(globalsCss).toContain('--ui-font-mono:')
-    expect(globalsCss).toContain('font-synthesis-weight: none;')
+    expect(globalsCss).not.toContain('font-synthesis-weight: none;')
     expect(globalsCss).toContain('-webkit-font-smoothing: antialiased;')
     expect(globalsCss).toContain('Noto Serif SC')
+    expect(globalsCss).toContain('.ops-navigation-sublink')
   })
 })
