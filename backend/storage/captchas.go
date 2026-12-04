@@ -77,10 +77,37 @@ func (r *Captchas) SpendStats(id uint, now time.Time) (*CaptchaSpendStats, error
 		Find(&snapshots).Error; err != nil {
 		return nil, err
 	}
+	return computeCaptchaSpendStats(snapshots, now), nil
+}
 
+// SpendStatsBatch computes spend statistics for multiple captcha configs in a
+// single query, avoiding N+1 queries on list endpoints.
+func (r *Captchas) SpendStatsBatch(ids []uint, now time.Time) (map[uint]*CaptchaSpendStats, error) {
+	out := make(map[uint]*CaptchaSpendStats, len(ids))
+	if r == nil || r.db == nil || len(ids) == 0 {
+		return out, nil
+	}
+	var snapshots []CaptchaBalanceSnapshot
+	if err := r.db.
+		Where("captcha_config_id IN ?", ids).
+		Order("captcha_config_id ASC, sampled_at ASC").
+		Find(&snapshots).Error; err != nil {
+		return nil, err
+	}
+	grouped := make(map[uint][]CaptchaBalanceSnapshot, len(ids))
+	for _, snap := range snapshots {
+		grouped[snap.CaptchaConfigID] = append(grouped[snap.CaptchaConfigID], snap)
+	}
+	for _, id := range ids {
+		out[id] = computeCaptchaSpendStats(grouped[id], now)
+	}
+	return out, nil
+}
+
+func computeCaptchaSpendStats(snapshots []CaptchaBalanceSnapshot, now time.Time) *CaptchaSpendStats {
 	stats := &CaptchaSpendStats{Samples: len(snapshots)}
 	if len(snapshots) == 0 {
-		return stats, nil
+		return stats
 	}
 	stats.SpendUnit = snapshots[len(snapshots)-1].Unit
 	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
@@ -109,7 +136,7 @@ func (r *Captchas) SpendStats(id uint, now time.Time) (*CaptchaSpendStats, error
 		stats.LastSpendAt = &lastAt
 		stats.SpendUnit = cur.Unit
 	}
-	return stats, nil
+	return stats
 }
 
 func (r *Captchas) DeleteBalanceSnapshotsBefore(cutoff time.Time) (int64, error) {

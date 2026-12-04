@@ -27,6 +27,10 @@ const (
 )
 
 func main() {
+	os.Exit(runDesktopMain())
+}
+
+func runDesktopMain() int {
 	runtime.LockOSThread()
 
 	configFlag := flag.String("config", "", "path to config.yaml")
@@ -47,16 +51,39 @@ func main() {
 
 	if err := os.MkdirAll(dataDir, 0o755); err != nil {
 		fmt.Fprintf(os.Stderr, "create desktop data dir failed: %v\n", err)
-		os.Exit(1)
+		return 1
 	}
+
+	lock, err := acquireInstanceLock(dataDir)
+	if err != nil {
+		if errors.Is(err, errInstanceAlreadyRunning) {
+			if !*noWindowFlag {
+				fallbackURL := fmt.Sprintf("http://127.0.0.1:%d", configuredServerPort(configPath, port))
+				if existingURL, ok := waitForExistingInstanceURL(dataDir, fallbackURL, 5*time.Second); ok {
+					if !focusExistingDesktopWindow(existingURL) {
+						_ = openFallbackBrowser(existingURL)
+					}
+					return 0
+				}
+				fmt.Fprintln(os.Stderr, "another OHLao Ops desktop instance is already running for this data directory")
+				return 1
+			}
+			return 0
+		}
+		fmt.Fprintf(os.Stderr, "acquire desktop single-instance lock failed: %v\n", err)
+		return 1
+	}
+	defer lock.Release()
+	clearDesktopInstanceState(dataDir)
+	defer clearDesktopInstanceState(dataDir)
 
 	if err := ensureDesktopConfig(configPath, dataDir, port); err != nil {
 		fmt.Fprintf(os.Stderr, "init desktop config failed: %v\n", err)
-		os.Exit(1)
+		return 1
 	}
 
-	// Single-instance reuse: if an active OHLao Ops instance is already serving
-	// on the configured local port, focus/open its window and exit cleanly.
+	// Secondary check in case an externally launched instance is already serving
+	// on the configured port without holding this dataDir lock.
 	existingURL := fmt.Sprintf("http://127.0.0.1:%d", configuredServerPort(configPath, port))
 	if isExistingOHLaoInstance(existingURL) {
 		if !*noWindowFlag {
@@ -64,7 +91,7 @@ func main() {
 				_ = openFallbackBrowser(existingURL)
 			}
 		}
-		return
+		return 0
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -76,12 +103,15 @@ func main() {
 			ListenHost:         "127.0.0.1",
 			FallbackRandomPort: true,
 			DesktopMode:        true,
+			OnListening: func(_listenAddr, baseURL string) {
+				_ = writeDesktopInstanceState(dataDir, baseURL)
+			},
 		})
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "ohlao-ops desktop failed: %v\n", err)
-			os.Exit(1)
+			return 1
 		}
-		return
+		return 0
 	}
 
 	profileDir := filepath.Join(dataDir, "webview-profile")
@@ -95,6 +125,7 @@ func main() {
 			FallbackRandomPort: true,
 			DesktopMode:        true,
 			OnListening: func(_listenAddr, baseURL string) {
+				_ = writeDesktopInstanceState(dataDir, baseURL)
 				select {
 				case readyURLCh <- baseURL:
 				default:
@@ -109,11 +140,11 @@ func main() {
 	case err := <-serverErrCh:
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "ohlao-ops desktop failed: %v\n", err)
-			os.Exit(1)
+			return 1
 		}
-		return
+		return 0
 	case <-ctx.Done():
-		return
+		return 0
 	}
 
 	runDesktopWindow(ctx, baseURL, profileDir, stop, serverErrCh)
@@ -123,10 +154,11 @@ func main() {
 	case err := <-serverErrCh:
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "ohlao-ops desktop failed: %v\n", err)
-			os.Exit(1)
+			return 1
 		}
 	case <-time.After(3 * time.Second):
 	}
+	return 0
 }
 
 func resolvePortableBaseDir(exeDir string) string {

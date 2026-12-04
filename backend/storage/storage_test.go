@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"fmt"
 	"math"
 	"path/filepath"
 	"sync"
@@ -1016,5 +1017,127 @@ func TestAuthSessionsFindUserIDsByChannelIDs(t *testing.T) {
 	}
 	if len(got) != 2 || got[101] != "u-101" || got[102] != "u-102" {
 		t.Fatalf("got = %#v, want map[101:u-101 102:u-102]", got)
+	}
+}
+
+func TestAtomicUpsertsConcurrency(t *testing.T) {
+	db := openTestDB(t)
+	secStore := NewSecurityStore(db)
+	authSessions := NewAuthSessions(db)
+	ownedSites := NewOwnedSites(db)
+	rates := NewRates(db)
+
+	const workers = 12
+	var wg sync.WaitGroup
+	errs := make(chan error, workers*6)
+
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func(idx int) {
+			defer wg.Done()
+			if _, err := secStore.UpsertEvent(SecurityEvent{
+				Fingerprint: "fp-concurrent",
+				Category:    "brute_force",
+				Severity:    "high",
+				Title:       "Brute Force",
+				Summary:     fmt.Sprintf("worker-%d", idx),
+				MetricValue: float64(idx + 1),
+			}); err != nil {
+				errs <- fmt.Errorf("UpsertEvent: %w", err)
+			}
+			if err := authSessions.Upsert(&AuthSession{
+				ChannelID:         77,
+				UserID:            fmt.Sprintf("user-%d", idx),
+				AccessTokenCipher: fmt.Sprintf("tok-%d", idx),
+			}); err != nil {
+				errs <- fmt.Errorf("AuthSessions.Upsert: %w", err)
+			}
+			if err := ownedSites.UpsertAccountCost(&OwnedPoolAccountCost{
+				SiteID:      88,
+				AccountID:   "acc-1",
+				AccountName: fmt.Sprintf("Account-%d", idx),
+				ManualCost:  float64(idx + 1),
+				Currency:    "USD",
+			}); err != nil {
+				errs <- fmt.Errorf("OwnedSites.UpsertAccountCost: %w", err)
+			}
+			if err := rates.UpsertChannelCostDaily(&ChannelCostDaily{
+				ChannelID: 99,
+				CostDate:  "2026-12-04",
+				Cost:      float64(idx + 1),
+				Source:    ChannelCostSourceUsageRecords,
+			}); err != nil {
+				errs <- fmt.Errorf("UpsertChannelCostDaily: %w", err)
+			}
+			if err := rates.UpsertChannelRechargeTotal(99, idx+1, float64(idx+1)*10, time.Now()); err != nil {
+				errs <- fmt.Errorf("UpsertChannelRechargeTotal: %w", err)
+			}
+			if _, err := rates.FinalizeChannelCostDaily(100, "2026-12-03", "2026-12-04", time.Now()); err != nil {
+				errs <- fmt.Errorf("FinalizeChannelCostDaily: %w", err)
+			}
+		}(i)
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		t.Fatalf("concurrent upsert failed: %v", err)
+	}
+
+	var ev SecurityEvent
+	if err := db.Where("fingerprint = ?", "fp-concurrent").First(&ev).Error; err != nil {
+		t.Fatalf("load security event: %v", err)
+	}
+	if ev.OccurrenceCount != workers {
+		t.Fatalf("SecurityEvent.OccurrenceCount = %d, want %d", ev.OccurrenceCount, workers)
+	}
+
+	// Verify high-severity acknowledged event re-opens after 30 minutes.
+	oldAck := time.Now().Add(-31 * time.Minute)
+	if err := db.Model(&ev).Updates(map[string]any{"acknowledged": true, "acknowledged_at": &oldAck}).Error; err != nil {
+		t.Fatalf("acknowledge security event: %v", err)
+	}
+	reopened, err := secStore.UpsertEvent(SecurityEvent{
+		Fingerprint: "fp-concurrent",
+		Category:    "brute_force",
+		Severity:    "high",
+		Title:       "Brute Force",
+	})
+	if err != nil {
+		t.Fatalf("re-upsert security event: %v", err)
+	}
+	if reopened.Acknowledged || reopened.OccurrenceCount != workers+1 {
+		t.Fatalf("expected high-severity event to re-open and increment count, got ack=%v count=%d", reopened.Acknowledged, reopened.OccurrenceCount)
+	}
+}
+
+func TestCaptchaSpendStatsBatch(t *testing.T) {
+	db := openTestDB(t)
+	captchas := NewCaptchas(db)
+	now := time.Now()
+	b1, b2 := 10.0, 7.5
+	if err := captchas.UpdateBalance(1, &b1, "usd", "", now.Add(-2*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if err := captchas.UpdateBalance(1, &b2, "usd", "", now.Add(-1*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	b3 := 5.0
+	if err := captchas.UpdateBalance(2, &b3, "usd", "", now.Add(-1*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+
+	batch, err := captchas.SpendStatsBatch([]uint{1, 2, 3}, now)
+	if err != nil {
+		t.Fatalf("SpendStatsBatch: %v", err)
+	}
+	single1, err := captchas.SpendStats(1, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if batch[1] == nil || math.Abs(batch[1].TotalSpend-single1.TotalSpend) > 1e-9 || batch[1].Samples != 2 {
+		t.Fatalf("batch[1] = %+v, want %+v", batch[1], single1)
+	}
+	if batch[2] == nil || batch[2].Samples != 1 || batch[3] == nil || batch[3].Samples != 0 {
+		t.Fatalf("unexpected batch stats: %+v", batch)
 	}
 }

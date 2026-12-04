@@ -261,6 +261,17 @@ func (s *Scheduler) Stop() {
 	}
 }
 
+// Stopped reports whether Stop has been called on this scheduler.
+func (s *Scheduler) Stopped() bool {
+	if s == nil {
+		return true
+	}
+	s.runCtxMu.Lock()
+	ctx := s.runCtx
+	s.runCtxMu.Unlock()
+	return ctx == nil || ctx.Err() != nil
+}
+
 func (s *Scheduler) runSecurityGuard() {
 	if s.securityGuard == nil {
 		return

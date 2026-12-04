@@ -388,32 +388,45 @@ func (r *Rates) UpsertChannelCostDaily(s *ChannelCostDaily) error {
 		s.SyncedAt = time.Now()
 	}
 
-	var existing ChannelCostDaily
-	err := r.db.Where("channel_id = ? AND cost_date = ?", s.ChannelID, s.CostDate).First(&existing).Error
-	if err == gorm.ErrRecordNotFound {
-		return r.db.Create(s).Error
-	}
-	if err != nil {
-		return err
-	}
-	// A successful usage-record import is immutable. If the upstream later
-	// removes its records, keep the locally observed result rather than
-	// replacing it with a guessed zero.
-	if existing.Source == ChannelCostSourceUsageRecords && existing.Cost > dailyCostEpsilon && s.Source != ChannelCostSourceUpstreamUsageStats {
-		// Historical captures are immutable, but the open business day is
-		// intentionally refreshed as more upstream pages arrive.
-		if s.CostDate != time.Now().In(trendLocation).Format("2006-01-02") {
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		res := tx.Clauses(clause.OnConflict{
+			Columns:   []clause.Column{{Name: "channel_id"}, {Name: "cost_date"}},
+			DoNothing: true,
+		}).Create(s)
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected > 0 {
 			return nil
 		}
-	}
-	// A later zero is never evidence that an observed non-zero day disappeared.
-	if s.Cost <= dailyCostEpsilon && existing.Cost > dailyCostEpsilon {
-		return nil
-	}
-	existing.Cost = s.Cost
-	existing.Source = s.Source
-	existing.SyncedAt = s.SyncedAt
-	return r.db.Save(&existing).Error
+
+		var existing ChannelCostDaily
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("channel_id = ? AND cost_date = ?", s.ChannelID, s.CostDate).
+			First(&existing).Error; err != nil {
+			return err
+		}
+		// A successful usage-record import is immutable. If the upstream later
+		// removes its records, keep the locally observed result rather than
+		// replacing it with a guessed zero.
+		if existing.Source == ChannelCostSourceUsageRecords && existing.Cost > dailyCostEpsilon && s.Source != ChannelCostSourceUpstreamUsageStats {
+			// Historical captures are immutable, but the open business day is
+			// intentionally refreshed as more upstream pages arrive.
+			if s.CostDate != time.Now().In(trendLocation).Format("2006-01-02") {
+				return nil
+			}
+		}
+		// A later zero is never evidence that an observed non-zero day disappeared.
+		if s.Cost <= dailyCostEpsilon && existing.Cost > dailyCostEpsilon {
+			return nil
+		}
+		return tx.Model(&existing).Updates(map[string]any{
+			"cost":       s.Cost,
+			"source":     s.Source,
+			"synced_at":  s.SyncedAt,
+			"updated_at": time.Now(),
+		}).Error
+	})
 }
 
 type UsageRecordInput struct {
@@ -536,18 +549,16 @@ func (r *Rates) UpsertChannelRechargeTotal(channelID uint, completedOrders int, 
 	if sampledAt.IsZero() {
 		sampledAt = time.Now()
 	}
-	var existing ChannelRechargeTotal
-	err := r.db.Where("channel_id = ?", channelID).First(&existing).Error
-	if err == gorm.ErrRecordNotFound {
-		return r.db.Create(&ChannelRechargeTotal{ChannelID: channelID, CompletedOrders: completedOrders, TotalAmount: totalAmount, SampledAt: sampledAt}).Error
+	row := ChannelRechargeTotal{
+		ChannelID:       channelID,
+		CompletedOrders: completedOrders,
+		TotalAmount:     totalAmount,
+		SampledAt:       sampledAt,
 	}
-	if err != nil {
-		return err
-	}
-	existing.CompletedOrders = completedOrders
-	existing.TotalAmount = totalAmount
-	existing.SampledAt = sampledAt
-	return r.db.Save(&existing).Error
+	return r.db.Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "channel_id"}},
+		DoUpdates: clause.AssignmentColumns([]string{"completed_orders", "total_amount", "sampled_at", "updated_at"}),
+	}).Create(&row).Error
 }
 
 // RecordChannelRechargeSnapshot appends a baseline or a cumulative-total
@@ -605,36 +616,66 @@ func (r *Rates) FinalizeChannelCostDaily(channelID uint, costDate, closingBounda
 		now = time.Now()
 	}
 
-	var existing ChannelCostDaily
-	err := r.db.Where("channel_id = ? AND cost_date = ?", channelID, costDate).First(&existing).Error
-	if err != nil && err != gorm.ErrRecordNotFound {
-		return "", err
-	}
-	if err == nil && existing.Cost > dailyCostEpsilon {
-		return existing.Source, nil
-	}
-	return r.saveChannelCostDaily(channelID, costDate, 0, ChannelCostSourcePendingReconciliation, now)
+	var resultSource string
+	err := r.db.Transaction(func(tx *gorm.DB) error {
+		row := ChannelCostDaily{
+			ChannelID: channelID,
+			CostDate:  costDate,
+			Cost:      0,
+			Source:    ChannelCostSourcePendingReconciliation,
+			SyncedAt:  now,
+		}
+		res := tx.Clauses(clause.OnConflict{
+			Columns:   []clause.Column{{Name: "channel_id"}, {Name: "cost_date"}},
+			DoNothing: true,
+		}).Create(&row)
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected > 0 {
+			resultSource = ChannelCostSourcePendingReconciliation
+			return nil
+		}
+
+		var existing ChannelCostDaily
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("channel_id = ? AND cost_date = ?", channelID, costDate).
+			First(&existing).Error; err != nil {
+			return err
+		}
+		if existing.Cost > dailyCostEpsilon {
+			resultSource = existing.Source
+			return nil
+		}
+		if err := tx.Model(&existing).Updates(map[string]any{
+			"cost":       0,
+			"source":     ChannelCostSourcePendingReconciliation,
+			"synced_at":  now,
+			"updated_at": time.Now(),
+		}).Error; err != nil {
+			return err
+		}
+		resultSource = ChannelCostSourcePendingReconciliation
+		return nil
+	})
+	return resultSource, err
 }
 
 func (r *Rates) saveChannelCostDaily(channelID uint, costDate string, cost float64, source string, syncedAt time.Time) (string, error) {
-	var existing ChannelCostDaily
-	err := r.db.Where("channel_id = ? AND cost_date = ?", channelID, costDate).First(&existing).Error
-	if err == gorm.ErrRecordNotFound {
-		return source, r.db.Create(&ChannelCostDaily{
-			ChannelID: channelID,
-			CostDate:  costDate,
-			Cost:      cost,
-			Source:    source,
-			SyncedAt:  syncedAt,
-		}).Error
+	row := ChannelCostDaily{
+		ChannelID: channelID,
+		CostDate:  costDate,
+		Cost:      cost,
+		Source:    source,
+		SyncedAt:  syncedAt,
 	}
-	if err != nil {
+	if err := r.db.Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "channel_id"}, {Name: "cost_date"}},
+		DoUpdates: clause.AssignmentColumns([]string{"cost", "source", "synced_at", "updated_at"}),
+	}).Create(&row).Error; err != nil {
 		return "", err
 	}
-	existing.Cost = cost
-	existing.Source = source
-	existing.SyncedAt = syncedAt
-	return source, r.db.Save(&existing).Error
+	return source, nil
 }
 
 // DeleteBalanceSnapshotsBefore 删除 sampled_at < cutoff 的余额快照，返回删除行数。

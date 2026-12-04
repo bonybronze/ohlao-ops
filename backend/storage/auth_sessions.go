@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type AuthSessions struct{ db *gorm.DB }
@@ -48,15 +49,22 @@ func (r *AuthSessions) FindUserIDsByChannelIDs(channelIDs []uint) (map[uint]stri
 
 // Upsert 写入或更新会话。
 func (r *AuthSessions) Upsert(s *AuthSession) error {
-	var existing AuthSession
-	err := r.db.First(&existing, "channel_id = ?", s.ChannelID).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return r.db.Create(s).Error
+	if s == nil {
+		return nil
 	}
-	if err != nil {
-		return err
-	}
-	return r.db.Save(s).Error
+	return r.db.Clauses(clause.OnConflict{
+		Columns: []clause.Column{{Name: "channel_id"}},
+		DoUpdates: clause.AssignmentColumns([]string{
+			"user_id",
+			"access_token_cipher",
+			"refresh_token_cipher",
+			"cookie_cipher",
+			"csrf_token_cipher",
+			"expires_at",
+			"last_login_at",
+			"updated_at",
+		}),
+	}).Create(s).Error
 }
 
 // Delete 删除渠道的 session（例如手动重置）。

@@ -1,6 +1,7 @@
 package runtimeconfig
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"sync"
@@ -29,6 +30,7 @@ type Manager struct {
 	schedulerFactory SchedulerFactory
 	auth             *auth.Service
 	scheduler        *scheduler.Scheduler
+	stopped          bool
 	proxyConfig      config.ProxyConfig
 	upstreamConfig   config.UpstreamConfig
 }
@@ -90,6 +92,26 @@ func (m *Manager) CurrentUpstream() config.UpstreamConfig {
 	return m.upstreamConfig
 }
 
+// StopScheduler stops the currently active scheduler owned by the manager and
+// marks the manager stopped so subsequent reloads cannot spawn new schedulers.
+func (m *Manager) StopScheduler() {
+	if m == nil {
+		return
+	}
+	m.applyMu.Lock()
+	defer m.applyMu.Unlock()
+
+	m.mu.Lock()
+	m.stopped = true
+	sch := m.scheduler
+	m.scheduler = nil
+	m.mu.Unlock()
+
+	if sch != nil {
+		sch.Stop()
+	}
+}
+
 func (m *Manager) AuthMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if auth.IsPublicPath(c.FullPath(), c.Request.URL.Path) {
@@ -112,6 +134,10 @@ func (m *Manager) ApplyFromFile() (*ApplyResult, error) {
 	defer m.applyMu.Unlock()
 
 	m.mu.RLock()
+	if m.stopped {
+		m.mu.RUnlock()
+		return nil, errors.New("runtime manager is stopped")
+	}
 	path := m.configPath
 	secret := m.securitySecret
 	dispatcher := m.dispatcher

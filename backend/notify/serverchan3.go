@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/bejix/upstream-ops/backend/outbound"
 	"github.com/bejix/upstream-ops/backend/storage"
 	"github.com/go-resty/resty/v2"
 )
@@ -26,6 +27,27 @@ type serverChan3 struct {
 	http *resty.Client
 }
 
+func isValidServerChan3UID(uid string) bool {
+	if uid == "" || len(uid) > 64 {
+		return false
+	}
+	for i := 0; i < len(uid); i++ {
+		c := uid[i]
+		if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') {
+			continue
+		}
+		if (c == '-' || c == '_') && i > 0 && i < len(uid)-1 {
+			continue
+		}
+		return false
+	}
+	return true
+}
+
+func serverChan3Endpoint(uid, sendKey string) string {
+	return fmt.Sprintf("https://%s.push.ft07.com/send/%s.send", uid, url.PathEscape(sendKey))
+}
+
 func newServerChan3(raw string) (*serverChan3, error) {
 	var cfg serverChan3Config
 	if err := json.Unmarshal([]byte(raw), &cfg); err != nil {
@@ -36,8 +58,14 @@ func newServerChan3(raw string) (*serverChan3, error) {
 	if cfg.UID == "" {
 		return nil, errors.New("serverchan3 uid is required")
 	}
+	if !isValidServerChan3UID(cfg.UID) {
+		return nil, WrapPermanentError(errors.New("serverchan3 uid contains invalid characters"))
+	}
 	if cfg.SendKey == "" {
 		return nil, errors.New("serverchan3 sendkey is required")
+	}
+	if _, err := outbound.ValidateOutboundURL(serverChan3Endpoint(cfg.UID, cfg.SendKey)); err != nil {
+		return nil, WrapPermanentError(fmt.Errorf("invalid serverchan3 endpoint: %w", err))
 	}
 	return &serverChan3{cfg: cfg, http: newNotifyHTTPClient()}, nil
 }
@@ -45,13 +73,17 @@ func newServerChan3(raw string) (*serverChan3, error) {
 func (s *serverChan3) Type() storage.NotificationChannelType { return storage.NotifyServerChan3 }
 
 func (s *serverChan3) SetProxy(proxyURL string) {
-	if proxyURL != "" {
-		s.http.SetProxy(proxyURL)
-	}
+	setNotifyClientProxy(s.http, proxyURL)
 }
 
 func (s *serverChan3) Send(ctx context.Context, msg Message) error {
-	endpoint := fmt.Sprintf("https://%s.push.ft07.com/send/%s.send", s.cfg.UID, url.PathEscape(s.cfg.SendKey))
+	if !isValidServerChan3UID(s.cfg.UID) {
+		return WrapPermanentError(errors.New("serverchan3 uid contains invalid characters"))
+	}
+	endpoint := serverChan3Endpoint(s.cfg.UID, s.cfg.SendKey)
+	if _, err := outbound.ValidateOutboundURL(endpoint); err != nil {
+		return WrapPermanentError(err)
+	}
 	resp, err := s.http.R().
 		SetContext(ctx).
 		SetFormData(map[string]string{

@@ -234,3 +234,51 @@ func TestApplyFromFileConcurrent(t *testing.T) {
 		t.Fatalf("created schedulers = %d, want %d", len(created), callers)
 	}
 }
+
+func TestStopSchedulerStopsReloadedSchedulerAndBlocksFurtherReloads(t *testing.T) {
+	cfgPath := filepath.Join(t.TempDir(), "config.yaml")
+	if err := config.Save(cfgPath, &config.Config{
+		App: config.AppConfig{Title: "ReloadStop"},
+		Scheduler: config.SchedulerConfig{
+			BalanceCron: "0 */15 * * * *",
+			RateCron:    "0 */30 * * * *",
+		},
+	}); err != nil {
+		t.Fatalf("save config: %v", err)
+	}
+
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	initial := scheduler.New(config.SchedulerConfig{BalanceCron: "0 */15 * * * *"}, nil, nil, nil, nil, nil, nil, nil, config.ProxyConfig{}, log)
+	if err := initial.Start(); err != nil {
+		t.Fatalf("start initial scheduler: %v", err)
+	}
+
+	var reloaded *scheduler.Scheduler
+	factory := func(sc config.SchedulerConfig, pc config.ProxyConfig) *scheduler.Scheduler {
+		s := scheduler.New(sc, nil, nil, nil, nil, nil, nil, nil, pc, log)
+		reloaded = s
+		return s
+	}
+
+	mgr := New(cfgPath, "unit-secret", log, nil, nil, nil, nil, initial, config.ProxyConfig{}, config.UpstreamConfig{}, factory)
+	if _, err := mgr.ApplyFromFile(); err != nil {
+		t.Fatalf("ApplyFromFile: %v", err)
+	}
+	if reloaded == nil || reloaded == initial {
+		t.Fatal("expected reloaded scheduler to be created")
+	}
+	if !initial.Stopped() {
+		t.Fatal("expected initial scheduler to be stopped after reload")
+	}
+	if reloaded.Stopped() {
+		t.Fatal("expected reloaded scheduler to still be running before StopScheduler")
+	}
+
+	mgr.StopScheduler()
+	if !reloaded.Stopped() {
+		t.Fatal("expected StopScheduler to stop the reloaded scheduler")
+	}
+	if _, err := mgr.ApplyFromFile(); err == nil {
+		t.Fatal("expected ApplyFromFile after StopScheduler to fail")
+	}
+}

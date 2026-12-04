@@ -95,46 +95,49 @@ func (s *SecurityStore) UpsertEvent(in SecurityEvent) (*SecurityEvent, error) {
 	if in.OccurrenceCount <= 0 {
 		in.OccurrenceCount = 1
 	}
+	in.UpdatedAt = now
 
-	var existing SecurityEvent
-	err := s.db.Where("fingerprint = ?", in.Fingerprint).First(&existing).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		if err := s.db.Create(&in).Error; err != nil {
-			return nil, err
-		}
-		return &in, nil
+	assignments := []clause.Assignment{
+		{Column: clause.Column{Name: "category"}, Value: in.Category},
+		{Column: clause.Column{Name: "severity"}, Value: in.Severity},
+		{Column: clause.Column{Name: "title"}, Value: in.Title},
+		{Column: clause.Column{Name: "summary"}, Value: in.Summary},
+		{Column: clause.Column{Name: "plain_explain"}, Value: in.PlainExplain},
+		{Column: clause.Column{Name: "action_guide"}, Value: in.ActionGuide},
+		{Column: clause.Column{Name: "target"}, Value: in.Target},
+		{Column: clause.Column{Name: "metric_value"}, Value: in.MetricValue},
+		{Column: clause.Column{Name: "threshold"}, Value: in.Threshold},
+		{Column: clause.Column{Name: "occurrence_count"}, Value: gorm.Expr("security_events.occurrence_count + 1")},
+		{Column: clause.Column{Name: "last_seen_at"}, Value: in.LastSeenAt},
+		{Column: clause.Column{Name: "updated_at"}, Value: now},
 	}
-	if err != nil {
-		return nil, err
-	}
-
-	updates := map[string]any{
-		"category":         in.Category,
-		"severity":         in.Severity,
-		"title":            in.Title,
-		"summary":          in.Summary,
-		"plain_explain":    in.PlainExplain,
-		"action_guide":     in.ActionGuide,
-		"target":           in.Target,
-		"metric_value":     in.MetricValue,
-		"threshold":        in.Threshold,
-		"occurrence_count": existing.OccurrenceCount + 1,
-		"last_seen_at":     in.LastSeenAt,
-	}
-	if existing.Acknowledged && (in.Severity == "critical" || in.Severity == "high") {
+	if in.Severity == "critical" || in.Severity == "high" {
 		// 若高危问题持续复现（距上次确认已超过 30 分钟），重新唤醒待处理状态
-		if existing.AcknowledgedAt == nil || now.Sub(*existing.AcknowledgedAt) > 30*time.Minute {
-			updates["acknowledged"] = false
-			updates["acknowledged_at"] = nil
-		}
+		cutoff := now.Add(-30 * time.Minute)
+		assignments = append(assignments,
+			clause.Assignment{
+				Column: clause.Column{Name: "acknowledged"},
+				Value:  gorm.Expr("CASE WHEN security_events.acknowledged = ? AND (security_events.acknowledged_at IS NULL OR security_events.acknowledged_at < ?) THEN ? ELSE security_events.acknowledged END", true, cutoff, false),
+			},
+			clause.Assignment{
+				Column: clause.Column{Name: "acknowledged_at"},
+				Value:  gorm.Expr("CASE WHEN security_events.acknowledged = ? AND (security_events.acknowledged_at IS NULL OR security_events.acknowledged_at < ?) THEN NULL ELSE security_events.acknowledged_at END", true, cutoff),
+			},
+		)
 	}
-	if err := s.db.Model(&existing).Updates(updates).Error; err != nil {
+
+	if err := s.db.Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "fingerprint"}},
+		DoUpdates: clause.Set(assignments),
+	}).Create(&in).Error; err != nil {
 		return nil, err
 	}
-	if err := s.db.Where("id = ?", existing.ID).First(&existing).Error; err != nil {
+
+	var saved SecurityEvent
+	if err := s.db.Where("fingerprint = ?", in.Fingerprint).First(&saved).Error; err != nil {
 		return nil, err
 	}
-	return &existing, nil
+	return &saved, nil
 }
 
 func (s *SecurityStore) MarkNotified(id uint, at time.Time) error {

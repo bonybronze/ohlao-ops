@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sync"
 	"time"
@@ -21,6 +22,7 @@ const SessionCheckTTL = 3 * time.Minute
 type sessionAttempt struct {
 	mu                  sync.Mutex
 	gate                chan struct{}
+	generation          uint64
 	fingerprint         [32]byte
 	failures            int
 	retryAt             time.Time
@@ -35,20 +37,14 @@ func (s *Service) invalidateSessionAttempt(channelID uint) {
 	}
 	if value, ok := s.sessionAttempts.Load(channelID); ok {
 		state := value.(*sessionAttempt)
-		select {
-		case state.gate <- struct{}{}:
-			state.mu.Lock()
-			state.failures = 0
-			state.retryAt = time.Time{}
-			state.err = nil
-			state.verifiedSessionHash = [32]byte{}
-			state.verifiedAt = time.Time{}
-			state.mu.Unlock()
-			<-state.gate
-		default:
-			// Lock held by an active attempt; replace entry cleanly.
-			s.sessionAttempts.Delete(channelID)
-		}
+		state.mu.Lock()
+		state.generation++
+		state.failures = 0
+		state.retryAt = time.Time{}
+		state.err = nil
+		state.verifiedSessionHash = [32]byte{}
+		state.verifiedAt = time.Time{}
+		state.mu.Unlock()
 	}
 }
 
@@ -131,13 +127,20 @@ func (s *Service) attemptSession(ctx context.Context, c *storage.Channel, resolv
 	// release a failed channel early; no credential text is retained in this map.
 	raw, _ := json.Marshal([]any{c.Type, c.SiteURL, c.Username, c.CredentialMode, c.PasswordCipher, c.LoginExtraParams, c.TurnstileEnabled, c.CaptchaConfigID, resolved.ProxyURL})
 	fingerprint := sha256.Sum256(raw)
+
+	state.mu.Lock()
+	genBefore := state.generation
 	if fingerprint != state.fingerprint {
 		state.fingerprint = fingerprint
 		state.failures, state.err = 0, nil
 		state.retryAt = time.Time{}
 	}
-	if !force && state.err != nil && time.Now().Before(state.retryAt) {
-		err := &sessionRetryError{until: state.retryAt, cause: state.err}
+	stateErr := state.err
+	retryAt := state.retryAt
+	state.mu.Unlock()
+
+	if !force && stateErr != nil && time.Now().Before(retryAt) {
+		err := &sessionRetryError{until: retryAt, cause: stateErr}
 		progress.Fail(ctx, progress.StageSession, err.Error())
 		return nil, err
 	}
@@ -146,9 +149,22 @@ func (s *Service) attemptSession(ctx context.Context, c *storage.Channel, resolv
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
+
+	state.mu.Lock()
+	invalidated := state.generation != genBefore
+	if invalidated {
+		state.verifiedSessionHash = [32]byte{}
+		state.verifiedAt = time.Time{}
+		state.mu.Unlock()
+		if err == nil && s.AuthSessions != nil {
+			_ = s.AuthSessions.Delete(c.ID)
+		}
+		return nil, errors.New("channel configuration changed during login attempt")
+	}
 	if err == nil {
 		state.failures, state.err = 0, nil
 		state.retryAt = time.Time{}
+		state.mu.Unlock()
 		_ = s.Channels.SetLastError(c.ID, "")
 		return session, nil
 	}
@@ -159,6 +175,7 @@ func (s *Service) attemptSession(ctx context.Context, c *storage.Channel, resolv
 	}
 	state.retryAt, state.err = time.Now().Add(delay), err
 	retryErr := &sessionRetryError{until: state.retryAt, cause: err}
+	state.mu.Unlock()
 	_ = s.Channels.SetLastError(c.ID, retryErr.Error())
 	progress.Fail(ctx, progress.StageSession, retryErr.Error())
 	return nil, retryErr

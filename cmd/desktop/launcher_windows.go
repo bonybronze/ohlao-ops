@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"sync"
 	"syscall"
 	"unsafe"
@@ -101,6 +102,7 @@ var (
 	procIsIconic                  = user32DLL.NewProc("IsIconic")
 	procSetForegroundWindow       = user32DLL.NewProc("SetForegroundWindow")
 	procBringWindowToTop          = user32DLL.NewProc("BringWindowToTop")
+	procMessageBoxW               = user32DLL.NewProc("MessageBoxW")
 	procDwmSetWindowAttr          = dwmapiDLL.NewProc("DwmSetWindowAttribute")
 	procDwmExtendFrame            = dwmapiDLL.NewProc("DwmExtendFrameIntoClientArea")
 	framelessOrigProcs            sync.Map
@@ -130,12 +132,35 @@ func runDesktopWindow(ctx context.Context, baseURL, profileDir string, stop func
 	})
 	if w == nil {
 		// Fall back smoothly when Microsoft Edge WebView2 Runtime is absent.
-		launchChromiumAppWindow(baseURL, profileDir, stop)
-		select {
-		case <-ctx.Done():
-		case <-serverErrCh:
+		mode := launchChromiumAppWindow(baseURL, profileDir, stop)
+		switch mode {
+		case windowModeFailed:
+			return
+		case windowModeFallbackBrowser:
+			// Without WebView2 or a dedicated Chromium child process, keep a visible
+			// Windows control dialog so the headless windowsgui process cannot
+			// remain orphaned silently in the background.
+			msgDone := make(chan struct{})
+			go func() {
+				defer close(msgDone)
+				showFallbackBrowserControlDialog(baseURL)
+			}()
+			select {
+			case <-ctx.Done():
+			case <-serverErrCh:
+			case <-msgDone:
+				if stop != nil {
+					stop()
+				}
+			}
+			return
+		default:
+			select {
+			case <-ctx.Done():
+			case <-serverErrCh:
+			}
+			return
 		}
-		return
 	}
 	defer w.Destroy()
 
@@ -231,6 +256,22 @@ func desktopWindowPropPtr() uintptr {
 		}
 	})
 	return uintptr(unsafe.Pointer(desktopPropUTF16))
+}
+
+func showFallbackBrowserControlDialog(baseURL string) {
+	const (
+		mbOK              = 0x00000000
+		mbIconInformation = 0x00000040
+	)
+	text, err1 := syscall.UTF16PtrFromString(fmt.Sprintf(
+		"未检测到 WebView2 与独立 Chromium 窗口，已在默认浏览器打开：\n%s\n\n使用完毕后请点击“确定”退出后台服务。",
+		baseURL,
+	))
+	title, err2 := syscall.UTF16PtrFromString(defaultDesktopTitle)
+	if err1 != nil || err2 != nil {
+		return
+	}
+	_, _, _ = procMessageBoxW.Call(0, uintptr(unsafe.Pointer(text)), uintptr(unsafe.Pointer(title)), mbOK|mbIconInformation)
 }
 
 func enablePerMonitorDPI() {

@@ -38,9 +38,7 @@ func newTelegram(raw string) (*telegram, error) {
 func (t *telegram) Type() storage.NotificationChannelType { return storage.NotifyTelegram }
 
 func (t *telegram) SetProxy(proxyURL string) {
-	if proxyURL != "" {
-		t.http.SetProxy(proxyURL)
-	}
+	setNotifyClientProxy(t.http, proxyURL)
 }
 
 func (t *telegram) Send(ctx context.Context, msg Message) error {

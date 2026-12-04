@@ -122,8 +122,8 @@ finish_deploy() {
 }
 trap finish_deploy EXIT
 
-sed -i -E 's#^([[:space:]]*image:[[:space:]]*).*#\1'"$image"'#' "$compose_file"
-grep -Fqx "    image: $image" <(sed -n '1,20p' "$compose_file")
+sed -i -E '/^[[:space:]]{2}app:[[:space:]]*$/,/^[[:space:]]{0,2}[A-Za-z0-9_.-]+:[[:space:]]*$/{s#^([[:space:]]{4}image:[[:space:]]*).*#\1'"$image"'#}' "$compose_file"
+grep -Fqx "    image: $image" <(sed -n '/^[[:space:]]\{2\}app:[[:space:]]*$/,/^[[:space:]]\{0,2\}[A-Za-z0-9_.-]\+:[[:space:]]*$/p' "$compose_file")
 # Existing installations keep their own Compose settings. Add bounded logs when
 # absent; the deployment rollback restores the original Compose file.
 if ! grep -q '^    logging:' "$compose_file"; then
