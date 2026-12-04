@@ -292,15 +292,23 @@ export default function SecurityPage() {
     }
   }
 
-  function copyNginxDeny(ip: string, snippet: string) {
-    void navigator.clipboard?.writeText(snippet)
-    setCopiedIP(ip)
-    toast.success(`已复制封禁规则：${snippet}`)
-    if (copyTimerRef.current != null) window.clearTimeout(copyTimerRef.current)
-    copyTimerRef.current = window.setTimeout(() => {
-      setCopiedIP(null)
-      copyTimerRef.current = null
-    }, 1800)
+  async function copyNginxDeny(ip: string, snippet: string) {
+    try {
+      if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) {
+        toast.error("当前环境不支持一键复制，请手动选中规则复制")
+        return
+      }
+      await navigator.clipboard.writeText(snippet)
+      setCopiedIP(ip)
+      toast.success(`已复制封禁规则：${snippet}`)
+      if (copyTimerRef.current != null) window.clearTimeout(copyTimerRef.current)
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopiedIP(null)
+        copyTimerRef.current = null
+      }, 1800)
+    } catch {
+      toast.error("复制失败，请检查浏览器剪贴板权限")
+    }
   }
 
   function openPolicyDialog() {
@@ -363,7 +371,7 @@ export default function SecurityPage() {
                       : "防线运行平稳"}
                 </Badge>
                 <Badge variant="outline" className="border-border/70 bg-background/60 text-[0.75rem] text-muted-foreground">
-                  {data?.capabilities.sub2api_connected ? "Sub2API 只读遥测" : "纯上游防线模式"}
+                  {data?.capabilities?.sub2api_connected ? "Sub2API 只读遥测" : "纯上游防线模式"}
                 </Badge>
               </div>
               <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[0.75rem]">
@@ -422,7 +430,7 @@ export default function SecurityPage() {
         </CardContent>
       </Card>
 
-      {data && !data.capabilities.sub2api_connected ? (
+      {data && !data.capabilities?.sub2api_connected ? (
         <div className="flex flex-col justify-between gap-2 rounded-lg border border-warning/35 bg-warning/8 px-3.5 py-2 text-xs sm:flex-row sm:items-center">
           <div>
             <span className="font-semibold text-foreground">未连接 Sub2API 数据库：</span>
@@ -565,7 +573,7 @@ export default function SecurityPage() {
               {(data?.suspicious_ips ?? []).length === 0 ? (
                 <p className="py-6 text-center text-xs text-muted-foreground">当前窗口内未发现触发阈值的高风险攻击 IP。</p>
               ) : (
-                data!.suspicious_ips.map((ip) => (
+                (data?.suspicious_ips ?? []).map((ip) => (
                   <div
                     key={ip.client_ip}
                     className="flex flex-col justify-between gap-3 rounded-lg border border-border/70 bg-background/60 p-3 md:flex-row md:items-center"
@@ -581,7 +589,7 @@ export default function SecurityPage() {
                             OPS 已 429 封锁
                           </Badge>
                         ) : null}
-                        {ip.reasons.map((r) => (
+                        {(ip.reasons ?? []).map((r) => (
                           <Badge key={r} variant="outline" className="border-border bg-muted/30 text-[0.75rem]">
                             {r}
                           </Badge>
@@ -596,7 +604,7 @@ export default function SecurityPage() {
                       variant="outline"
                       size="sm"
                       className="h-8 shrink-0 gap-1.5 font-mono text-xs"
-                      onClick={() => copyNginxDeny(ip.client_ip, ip.nginx_deny_snippet)}
+                      onClick={() => void copyNginxDeny(ip.client_ip, ip.nginx_deny_snippet)}
                     >
                       {copiedIP === ip.client_ip ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
                       {ip.nginx_deny_snippet}
@@ -618,7 +626,7 @@ export default function SecurityPage() {
               {(data?.fund_anomalies ?? []).length === 0 ? (
                 <p className="py-6 text-center text-xs text-muted-foreground">暂无异常人工调账或超额消耗记录。</p>
               ) : (
-                data!.fund_anomalies.map((item, idx) => (
+                (data?.fund_anomalies ?? []).map((item, idx) => (
                   <div key={`${item.kind}-${idx}`} className="rounded-lg border border-border/70 bg-background/60 p-3 text-xs">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
@@ -645,7 +653,7 @@ export default function SecurityPage() {
               {(data?.payment_anomalies ?? []).length === 0 ? (
                 <p className="py-6 text-center text-xs text-muted-foreground">近期支付订单回调与退款状态平稳。</p>
               ) : (
-                data!.payment_anomalies.map((item, idx) => (
+                (data?.payment_anomalies ?? []).map((item, idx) => (
                   <div key={`${item.kind}-${item.order_id ?? idx}`} className="rounded-lg border border-border/70 bg-background/60 p-3 text-xs">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -718,7 +726,7 @@ export default function SecurityPage() {
               {(data?.admin_audits ?? []).length === 0 ? (
                 <p className="py-6 text-center text-xs text-muted-foreground">当前窗口内暂无后台高危管理与删除记录。</p>
               ) : (
-                data!.admin_audits.slice(0, 12).map((au, idx) => (
+                (data?.admin_audits ?? []).slice(0, 12).map((au, idx) => (
                   <div
                     key={`${au.action}-${idx}`}
                     className="flex items-center justify-between gap-2 rounded-md border border-border/60 bg-background/55 px-2.5 py-2 text-xs"
@@ -879,7 +887,7 @@ export default function SecurityPage() {
 
       {/* 安全策略与报警阈值弹窗 */}
       <Dialog open={policyOpen} onOpenChange={setPolicyOpen}>
-        <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-2xl">
+        <DialogContent className="max-h-[85vh] w-[calc(100vw-2rem)] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Bell className="size-4" />

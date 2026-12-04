@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import { ChannelCards as OperationsChannelCards } from "@/components/monitor/channel-cards"
 import { useAnnouncements, useChannels, useOwnedSites, useRateChanges } from "@/lib/queries"
@@ -17,6 +17,7 @@ export default function ChannelsPage() {
   const refresh = useTriggerRefresh()
   const { selectedInstanceID: selectedSiteID, selectInstance } = useOpsWorkspace()
   const [manualRefreshing, setManualRefreshing] = useState(false)
+  const refreshTimerRef = useRef<number | null>(null)
 
   const allChannels = channels.data ?? []
   const siteList = ownedSites.data ?? []
@@ -30,11 +31,24 @@ export default function ChannelsPage() {
     if (!managedSites.some((site) => site.id === selectedSiteID)) selectInstance("main")
   }, [channels.loading, managedSites, ownedSites.loading, selectInstance, selectedSiteID])
 
-  async function refreshActivity() {
+  useEffect(() => {
+    return () => {
+      if (refreshTimerRef.current != null) {
+        window.clearTimeout(refreshTimerRef.current)
+      }
+    }
+  }, [])
+
+  function refreshActivity() {
     if (manualRefreshing) return
     setManualRefreshing(true)
-    try {
-      refresh()
+    refresh()
+    announcements.refetch()
+    changes.refetch()
+    if (refreshTimerRef.current != null) window.clearTimeout(refreshTimerRef.current)
+    refreshTimerRef.current = window.setTimeout(() => {
+      setManualRefreshing(false)
+      refreshTimerRef.current = null
       const refreshedAt = new Date().toLocaleTimeString("zh-CN", {
         hour: "2-digit",
         minute: "2-digit",
@@ -43,9 +57,7 @@ export default function ChannelsPage() {
         timeZone: "Asia/Shanghai",
       })
       toast.success(`渠道与上游动态已刷新 · ${refreshedAt}`)
-    } finally {
-      setManualRefreshing(false)
-    }
+    }, 600)
   }
 
   const latestAnnouncements = announcements.data?.items ?? []
@@ -63,7 +75,7 @@ export default function ChannelsPage() {
           announcements={scopedAnnouncementItems}
           changes={scopedChangeItems}
           channels={allChannels}
-          loading={announcements.loading || changes.loading}
+          loading={announcements.loading || announcements.fetching || changes.loading || changes.fetching || manualRefreshing}
           onRefresh={refreshActivity}
         />
       </div>

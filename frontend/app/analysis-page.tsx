@@ -46,6 +46,10 @@ interface CashflowInclusions {
   includeBonus: boolean
 }
 
+function safeRound4(value?: number | null) {
+  return Number.isFinite(value) ? Number((value as number).toFixed(4)) : 0
+}
+
 const DEFAULT_CASHFLOW_INCLUSIONS: CashflowInclusions = {
   includeCDK: true,
   includeAdminManual: true,
@@ -123,22 +127,38 @@ export default function AnalysisPage() {
     [analysisRange, customEnd, customStart],
   )
 
+  const historyAbortRef = useRef<AbortController | null>(null)
+  const mountedRef = useRef(true)
+
   async function loadHistory(query: string) {
+    historyAbortRef.current?.abort()
+    const controller = new AbortController()
+    historyAbortRef.current = controller
     setHistoryLoading(true)
     setHistoryError(null)
     try {
-      const data = await apiFetch<OHLaoDailyAccountingSnapshot>(`/ohlao/daily-accounting-closures?${query}`)
+      const data = await apiFetch<OHLaoDailyAccountingSnapshot>(
+        `/ohlao/daily-accounting-closures?${query}`,
+        { signal: controller.signal },
+      )
+      if (controller.signal.aborted || !mountedRef.current) return
       setHistorySnapshot(data)
     } catch (error) {
+      if (controller.signal.aborted || !mountedRef.current) return
       setHistoryError(error instanceof Error ? error.message : "读取历史经营数据失败")
     } finally {
-      setHistoryLoading(false)
+      if (!controller.signal.aborted && mountedRef.current) {
+        setHistoryLoading(false)
+      }
     }
   }
 
   useEffect(() => {
     if (!isMainInstance || !sub2Connected || !historyQuery) return
     void loadHistory(historyQuery)
+    return () => {
+      historyAbortRef.current?.abort()
+    }
   }, [historyQuery, isMainInstance, sub2Connected])
 
   useEffect(() => {
@@ -147,24 +167,27 @@ export default function AnalysisPage() {
   }, [channels.loading, managedSites, ownedSites.loading, selectInstance, selectedInstanceID])
 
   useEffect(() => {
+    mountedRef.current = true
     return () => {
+      mountedRef.current = false
+      historyAbortRef.current?.abort()
       if (refreshFeedbackTimer.current) window.clearTimeout(refreshFeedbackTimer.current)
     }
   }, [])
 
   const trendPoints = useMemo<FinanceDailyPoint[]>(() => {
-    const items = historySnapshot?.items ?? []
+    const items = Array.isArray(historySnapshot?.items) ? historySnapshot.items : []
     return items
       .slice()
-      .sort((a, b) => a.business_date.localeCompare(b.business_date))
+      .sort((a, b) => (a.business_date ?? "").localeCompare(b.business_date ?? ""))
       .map((item) => ({
-        date: item.business_date.slice(5),
-        revenue: Number(item.customer_revenue.toFixed(4)),
-        cost: Number((item.channel_cost + item.external_cost).toFixed(4)),
-        channelCost: Number(item.channel_cost.toFixed(4)),
-        externalCost: Number(item.external_cost.toFixed(4)),
-        adminCost: Number(item.administrator_cost.toFixed(4)),
-        profit: Number(item.operating_profit.toFixed(4)),
+        date: (item.business_date ?? "").slice(5),
+        revenue: safeRound4(item.customer_revenue),
+        cost: safeRound4((item.channel_cost ?? 0) + (item.external_cost ?? 0)),
+        channelCost: safeRound4(item.channel_cost),
+        externalCost: safeRound4(item.external_cost),
+        adminCost: safeRound4(item.administrator_cost),
+        profit: safeRound4(item.operating_profit),
         profitRate: item.profit_rate ?? null,
       }))
   }, [historySnapshot?.items])
@@ -252,7 +275,7 @@ export default function AnalysisPage() {
   }
 
   const summary = historySnapshot?.summary
-  const channelSummary = historySnapshot?.channel_summary ?? []
+  const channelSummary = Array.isArray(historySnapshot?.channel_summary) ? historySnapshot.channel_summary : []
 
   const accrualRevenue = analysisRange === "today"
     ? (billing?.today_user_billed_cost ?? billing?.today_billed_cost ?? 0)
@@ -288,10 +311,10 @@ export default function AnalysisPage() {
     (cashflowInclusions.includeCDK ? cdkOrders : 0) +
     (cashflowInclusions.includeAdminManual ? adminManualOrders : 0) +
     (cashflowInclusions.includeBonus ? bonusCreditRecords : 0)
-  const totalCashOut = cashflowData?.cash_out.total_paid ?? 0
+  const totalCashOut = cashflowData?.cash_out?.total_paid ?? 0
   const effectiveNetCashflow = effectiveCashIn - totalCashOut
   const discountSavings = Math.max(
-    (cashflowData?.cash_out.raw_channel_recharge ?? 0) - (cashflowData?.cash_out.discounted_channel_recharge ?? 0),
+    (cashflowData?.cash_out?.raw_channel_recharge ?? 0) - (cashflowData?.cash_out?.discounted_channel_recharge ?? 0),
     0,
   )
 
@@ -358,7 +381,7 @@ export default function AnalysisPage() {
               size="sm"
               className="h-9 gap-1.5"
               onClick={() => void exportHistoryExcel()}
-              disabled={!historySnapshot || historySnapshot.items.length === 0 || historyLoading}
+              disabled={(historySnapshot?.items?.length ?? 0) === 0 || historyLoading}
             >
               <Download className="size-3.5" />
               导出 Excel
@@ -699,10 +722,10 @@ export default function AnalysisPage() {
                 .sort((a, b) => Math.abs(b.channel_margin) - Math.abs(a.channel_margin))
                 .slice(0, 10)
                 .map((ch) => ({
-                  name: ch.channel_name,
-                  primary: Number(ch.customer_revenue.toFixed(4)),
-                  secondary: Number(ch.channel_cost.toFixed(4)),
-                  margin: Number(ch.channel_margin.toFixed(4)),
+                  name: ch.channel_name || `渠道 #${ch.channel_id}`,
+                  primary: safeRound4(ch.customer_revenue),
+                  secondary: safeRound4(ch.channel_cost),
+                  margin: safeRound4(ch.channel_margin),
                   profitRate: ch.profit_rate ?? null,
                 }))}
             />

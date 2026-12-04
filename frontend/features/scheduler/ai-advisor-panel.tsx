@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { toast } from "sonner"
 import { BrainCircuit, KeyRound, Play, RefreshCw, RotateCcw, Save } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
@@ -62,10 +62,27 @@ export function AIAdvisorPanel({
   const latestRun = snapshot?.last_run
   const missingConfig = draft.enabled && (!draft.base_url.trim() || !draft.model.trim())
 
+  const draftRef = useRef(draft)
+  draftRef.current = draft
+  const clearAPIKeyRef = useRef(clearAPIKey)
+  clearAPIKeyRef.current = clearAPIKey
+  const syncedDraftJsonRef = useRef<string>(JSON.stringify(aiAdvisorToDraft(snapshot)))
+
   useEffect(() => {
-    setDraft(aiAdvisorToDraft(snapshot))
-    setClearAPIKey(false)
     if (snapshot?.last_run?.result) setResult(snapshot.last_run.result)
+    const next = aiAdvisorToDraft(snapshot)
+    const nextJson = JSON.stringify(next)
+    if (nextJson === syncedDraftJsonRef.current) return
+    const currentDraftJson = JSON.stringify(draftRef.current)
+    // 用户正在编辑表单或准备清除密钥时，不被后台轮询覆写草稿
+    if (clearAPIKeyRef.current || (currentDraftJson !== syncedDraftJsonRef.current && currentDraftJson !== nextJson)) {
+      return
+    }
+    syncedDraftJsonRef.current = nextJson
+    if (currentDraftJson !== nextJson) {
+      setDraft(next)
+      setClearAPIKey(false)
+    }
   }, [snapshot])
 
   function updateDraft(patch: Partial<AIAdvisorDraft>) {
@@ -73,7 +90,9 @@ export function AIAdvisorPanel({
   }
 
   function resetDraft() {
-    setDraft(aiAdvisorToDraft(snapshot))
+    const next = aiAdvisorToDraft(snapshot)
+    syncedDraftJsonRef.current = JSON.stringify(next)
+    setDraft(next)
     setClearAPIKey(false)
   }
 
@@ -107,7 +126,9 @@ export function AIAdvisorPanel({
           confidence_threshold: Math.min(1, Math.max(0.5, numericValue(draft.confidence_threshold, 0.75))),
         }),
       })
-      setDraft(aiAdvisorToDraft(saved))
+      const next = aiAdvisorToDraft(saved)
+      syncedDraftJsonRef.current = JSON.stringify(next)
+      setDraft(next)
       setClearAPIKey(false)
       onChanged()
       toast.success("AI 顾问配置已保存")
@@ -158,7 +179,8 @@ export function AIAdvisorPanel({
       })
       setResult(run.result ?? null)
       onChanged()
-      toast.success(run.result ? `评估完成 · ${run.result.recommendations.length} 条建议` : "评估完成")
+      const recommendationCount = Array.isArray(run.result?.recommendations) ? run.result.recommendations.length : 0
+      toast.success(run.result ? `评估完成 · ${recommendationCount} 条建议` : "评估完成")
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "AI 评估失败")
     } finally {
@@ -390,13 +412,15 @@ export function AIAdvisorResult({
   applyingKey?: string | null
   onApply?: (item: OHLaoAIAdvisorRecommendation) => void
 }) {
+  const recommendations = Array.isArray(result.recommendations) ? result.recommendations : []
+  const overallConfidence = Number.isFinite(result.confidence) ? Math.round(result.confidence * 100) : 0
   return (
     <div className="overflow-hidden rounded-[var(--ui-radius)] border border-border/70">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-background/60 px-3 py-2">
         <div className="min-w-0">
-          <p className="text-xs font-medium">{result.summary}</p>
+          <p className="text-xs font-medium">{result.summary || "AI 评估完成"}</p>
           <p className="mt-0.5 text-[0.75rem] text-muted-foreground">
-            整体置信度 {Math.round(result.confidence * 100)}% ·{" "}
+            整体置信度 {overallConfidence}% ·{" "}
             {result.automatic_actions_applied ? "已按安全护栏自动下发部分建议，高风险动作仍需人工确认" : "建议由人工确认后执行"}
           </p>
         </div>
@@ -404,10 +428,10 @@ export function AIAdvisorResult({
           {result.automatic_actions_applied ? (
             <Badge variant="outline" className="border-primary/40 text-primary">已自动下发调权</Badge>
           ) : null}
-          <Badge variant="outline" className="text-muted-foreground">{result.recommendations.length} 条建议</Badge>
+          <Badge variant="outline" className="text-muted-foreground">{recommendations.length} 条建议</Badge>
         </div>
       </div>
-      {result.recommendations.length > 0 ? (
+      {recommendations.length > 0 ? (
         <div className="max-h-64 overflow-auto">
           <Table>
             <TableHeader>
@@ -421,15 +445,16 @@ export function AIAdvisorResult({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {result.recommendations.map((item) => {
+              {recommendations.map((item) => {
                 const key = `${item.account_id}-${item.action}`
                 const applicable = canApplyAIRecommendation(item)
+                const itemConfidence = Number.isFinite(item.confidence) ? Math.round(item.confidence * 100) : 0
                 return (
                   <TableRow key={key}>
                     <TableCell className="max-w-40 truncate text-xs" title={item.account_name}>{item.account_name || `#${item.account_id}`}</TableCell>
                     <TableCell><Badge variant="outline" className={item.eligible ? "border-success/30 text-success" : "text-muted-foreground"}>{aiAdvisorActionLabel(item.action)}</Badge></TableCell>
                     <TableCell className="font-mono text-xs">{item.target_priority ?? "-"}</TableCell>
-                    <TableCell className="font-mono text-xs">{Math.round(item.confidence * 100)}%</TableCell>
+                    <TableCell className="font-mono text-xs">{itemConfidence}%</TableCell>
                     <TableCell className="max-w-72 truncate text-xs text-muted-foreground" title={item.reason}>{item.reason || "-"}</TableCell>
                     <TableCell className="text-right">
                       {applicable && onApply ? (

@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import {
   CheckCircle2,
@@ -114,18 +114,33 @@ export function AutoPricingPage() {
   const overview = overviewQuery.data ?? null
 
   const [draft, setDraft] = useState<OHLaoAutoPricingPolicy>(DEFAULT_POLICY)
+  const draftRef = useRef(draft)
+  draftRef.current = draft
+  const syncedPolicyJsonRef = useRef<string>(JSON.stringify(DEFAULT_POLICY))
+  const hasSyncedPolicyRef = useRef(false)
   const [savingPolicy, setSavingPolicy] = useState(false)
   const [runningApply, setRunningApply] = useState(false)
   const [busyGroupId, setBusyGroupId] = useState<number | null>(null)
   const [editingRule, setEditingRule] = useState<RuleDraft | null>(null)
 
   useEffect(() => {
-    if (overview?.policy) {
-      setDraft({
-        ...DEFAULT_POLICY,
-        ...overview.policy,
-        group_rules: overview.policy.group_rules ?? [],
-      })
+    if (!overview?.policy) return
+    const normalized: OHLaoAutoPricingPolicy = {
+      ...DEFAULT_POLICY,
+      ...overview.policy,
+      group_rules: Array.isArray(overview.policy.group_rules) ? overview.policy.group_rules : [],
+    }
+    const nextJson = JSON.stringify(normalized)
+    if (hasSyncedPolicyRef.current && nextJson === syncedPolicyJsonRef.current) return
+    const currentJson = JSON.stringify(draftRef.current)
+    // 仅首次同步或草稿未处于未保存编辑态时更新，避免自动刷新清空正在修改的调价规则
+    if (hasSyncedPolicyRef.current && currentJson !== syncedPolicyJsonRef.current && currentJson !== nextJson) {
+      return
+    }
+    hasSyncedPolicyRef.current = true
+    syncedPolicyJsonRef.current = nextJson
+    if (currentJson !== nextJson) {
+      setDraft(normalized)
     }
   }, [overview?.policy])
 
@@ -136,6 +151,16 @@ export function AutoPricingPage() {
         method: "PUT",
         body: JSON.stringify(nextPolicy),
       })
+      const persistedPolicy: OHLaoAutoPricingPolicy = updated?.policy
+        ? {
+            ...DEFAULT_POLICY,
+            ...updated.policy,
+            group_rules: Array.isArray(updated.policy.group_rules) ? updated.policy.group_rules : [],
+          }
+        : nextPolicy
+      hasSyncedPolicyRef.current = true
+      syncedPolicyJsonRef.current = JSON.stringify(persistedPolicy)
+      setDraft(persistedPolicy)
       overviewQuery.setData?.(updated)
       toast.success(successMsg)
     } catch (err) {
@@ -244,7 +269,7 @@ export function AutoPricingPage() {
       nextRule.pinned_baseline_rate !== undefined
 
     const filtered = (draft.group_rules ?? []).filter(
-      (r) => r.group_id !== editingRule.group_id && r.group_name.toLowerCase() !== editingRule.group_name.toLowerCase(),
+      (r) => r.group_id !== editingRule.group_id && (r.group_name ?? "").toLowerCase() !== editingRule.group_name.toLowerCase(),
     )
     const nextRules = hasOverride ? [...filtered, nextRule] : filtered
     const nextPolicy = { ...draft, group_rules: nextRules }

@@ -145,8 +145,8 @@ export function compareGroupMonitorEntries(a: GroupRateMonitorEntry, b: GroupRat
   return (
     riskA - riskB ||
     a.local_ratio - b.local_ratio ||
-    a.channel_name.localeCompare(b.channel_name, "zh-Hans-CN") ||
-    a.account_name.localeCompare(b.account_name, "zh-Hans-CN")
+    (a.channel_name ?? "").localeCompare(b.channel_name ?? "", "zh-Hans-CN") ||
+    (a.account_name ?? "").localeCompare(b.account_name ?? "", "zh-Hans-CN")
   )
 }
 
@@ -156,7 +156,7 @@ export function compareGroupMonitorCards(a: GroupRateMonitorCard, b: GroupRateMo
   return (
     riskA - riskB ||
     (a.min_margin ?? Number.POSITIVE_INFINITY) - (b.min_margin ?? Number.POSITIVE_INFINITY) ||
-    a.group_name.localeCompare(b.group_name, "zh-Hans-CN")
+    (a.group_name ?? "").localeCompare(b.group_name ?? "", "zh-Hans-CN")
   )
 }
 
@@ -388,7 +388,7 @@ export function GroupRateMonitorPanel({
       </Card>
 
       <Dialog open={selectedGroup != null} onOpenChange={(open) => !open && setSelectedGroup(null)}>
-        <DialogContent className="w-[calc(100vw-32px)] sm:max-w-5xl">
+        <DialogContent className="max-h-[85vh] w-[calc(100vw-32px)] overflow-y-auto sm:max-w-5xl">
           <DialogHeader>
             <DialogTitle>{selectedGroup?.group_name ?? "倍率监控"} · 详细对比</DialogTitle>
             <DialogDescription className="sr-only">对比本地分组倍率与上游渠道实际倍率并支持快速调价。</DialogDescription>

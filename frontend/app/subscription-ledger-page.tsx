@@ -21,6 +21,17 @@ function localDate(offset = 0) {
   return date.toLocaleDateString("en-CA", { timeZone: "Asia/Shanghai" })
 }
 
+function formatSafeDateTime(raw?: string | null, fallback = "—") {
+  if (!raw) return fallback
+  const d = new Date(raw)
+  if (Number.isNaN(d.getTime())) return fallback
+  return d.toLocaleString("zh-CN", { timeZone: "Asia/Shanghai" })
+}
+
+function safeRound4(value?: number | null) {
+  return Number.isFinite(value) ? Number((value as number).toFixed(4)) : 0
+}
+
 export default function SubscriptionLedgerPage() {
   const { isMainInstance, selectedInstanceID } = useOpsWorkspace()
   const capabilities = useSystemCapabilities()
@@ -114,13 +125,13 @@ export default function SubscriptionLedgerPage() {
           badgeText={`${ledger.data?.days?.length ?? 0} 天`}
           days={(ledger.data?.days ?? [])
             .slice()
-            .sort((a, b) => a.date.localeCompare(b.date))
+            .sort((a, b) => (a.date ?? "").localeCompare(b.date ?? ""))
             .map((day) => ({
-              date: day.date.slice(5),
-              revenue: Number(day.payment_revenue.toFixed(4)),
-              usageCost: Number(day.usage_cost.toFixed(4)),
-              requests: day.usage_requests,
-              orders: day.orders,
+              date: (day.date ?? "").slice(5),
+              revenue: safeRound4(day.payment_revenue),
+              usageCost: safeRound4(day.usage_cost),
+              requests: day.usage_requests ?? 0,
+              orders: day.orders ?? 0,
             }))}
         />
       ) : null}
@@ -157,7 +168,7 @@ export default function SubscriptionLedgerPage() {
                     {sub.monthly_limit_usd != null ? ` / ${money(sub.monthly_limit_usd)}` : " / 不限"}
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
-                    {sub.expires_at ? new Date(sub.expires_at).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai" }) : "永久 / 未设置"}
+                    {formatSafeDateTime(sub.expires_at, "永久 / 未设置")}
                   </TableCell>
                   <TableCell className="max-w-44 truncate pr-4 text-xs text-muted-foreground" title={sub.notes}>{sub.notes || "-"}</TableCell>
                 </TableRow>
@@ -201,7 +212,7 @@ export default function SubscriptionLedgerPage() {
               {ledger.loading ? <TableRow><TableCell colSpan={5} className="py-4"><span className="sr-only">正在读取付款明细</span><Skeleton className="h-5 w-full" /></TableCell></TableRow> : null}
               {(ledger.data?.orders ?? []).map((order) => (
                 <TableRow key={order.id}>
-                  <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{order.completed_at ? new Date(order.completed_at).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai" }) : "-"}</TableCell>
+                  <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{formatSafeDateTime(order.completed_at, "-")}</TableCell>
                   <TableCell>{order.plan_name || (order.plan_id ? `套餐 #${order.plan_id}` : "未命名套餐")}</TableCell>
                   <TableCell className="max-w-56 truncate">{order.user_email || "-"}</TableCell>
                   <TableCell className="text-right font-mono">{money(order.amount, { precise: true })}</TableCell>

@@ -50,6 +50,7 @@ export function AccountPoolPanel({
   onCheck: (site: OwnedSite) => void
   onDelete: (site: OwnedSite) => void
 }) {
+  const [ledgerOpen, setLedgerOpen] = useState(false)
   const sourceOK = Boolean(source?.connected) && !source?.error
   const groupRows = useMemo(
     () => (showGroupStatus ? buildAccountGroupStatuses(accounts, groups) : []),
@@ -93,7 +94,11 @@ export function AccountPoolPanel({
         <div className="space-y-3">
           {showGroupStatus ? <GroupedStatusTable groups={groupRows} loading={loading} /> : null}
 
-          <details className="group rounded-lg border border-border bg-background">
+          <details
+            open={ledgerOpen}
+            onToggle={(event) => setLedgerOpen(event.currentTarget.open)}
+            className="group rounded-lg border border-border bg-background"
+          >
             <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-2.5 [&::-webkit-details-marker]:hidden">
               <div>
                 <p className="text-sm font-semibold text-foreground">开源号池与网关联合总账</p>
@@ -104,9 +109,11 @@ export function AccountPoolPanel({
                 <ChevronDown className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
               </div>
             </summary>
-            <div className="border-t border-border p-3">
-              <AccountLedgerTab sites={accountPoolSites} loading={loading} />
-            </div>
+            {ledgerOpen ? (
+              <div className="border-t border-border p-3">
+                <AccountLedgerTab sites={accountPoolSites} loading={loading} />
+              </div>
+            ) : null}
           </details>
 
           <div className="rounded-lg border border-border bg-background p-2.5">

@@ -173,19 +173,20 @@ export function GroupStatusCards({
 
   const cards = useMemo(() => {
     const detailByName = new Map<string, AccountGroupStatus>()
-    for (const g of groupRows) {
-      detailByName.set(g.name.trim(), g)
+    for (const g of groupRows ?? []) {
+      const name = (g.name ?? "").trim()
+      if (name) detailByName.set(name, g)
     }
     const platformByName = new Map<string, string>()
-    for (const g of catalogGroups) {
+    for (const g of catalogGroups ?? []) {
       if (g.name?.trim()) platformByName.set(g.name.trim(), g.platform ?? "")
     }
 
     const merged: MergedGroupCardModel[] = []
     const seen = new Set<string>()
 
-    for (const apiItem of apiStatuses) {
-      const name = apiItem.group_name.trim()
+    for (const apiItem of apiStatuses ?? []) {
+      const name = (apiItem.group_name ?? "").trim()
       if (!name) continue
       seen.add(name)
       const detail = detailByName.get(name)

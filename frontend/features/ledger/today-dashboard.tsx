@@ -214,10 +214,10 @@ export function OwnedPoolFinanceSiteCard({
     return b.total_requests - a.total_requests
   })
   const sourceError = data?.source?.error
-  const summaryManualCost = data?.summary.manual_cost ?? 0
-  const summaryGatewayBilledCost = data?.summary.gateway_billed_cost ?? 0
-  const summaryGatewayTotalBilledCost = data?.summary.gateway_total_billed_cost ?? summaryGatewayBilledCost
-  const summaryGatewayTotalRequests = data?.summary.gateway_total_requests ?? data?.summary.gateway_requests ?? 0
+  const summaryManualCost = data?.summary?.manual_cost ?? 0
+  const summaryGatewayBilledCost = data?.summary?.gateway_billed_cost ?? 0
+  const summaryGatewayTotalBilledCost = data?.summary?.gateway_total_billed_cost ?? summaryGatewayBilledCost
+  const summaryGatewayTotalRequests = data?.summary?.gateway_total_requests ?? data?.summary?.gateway_requests ?? 0
   const summaryRecoveryRate = summaryManualCost > 0 ? summaryGatewayTotalBilledCost / summaryManualCost : null
   const summaryRecoveryHint = summaryManualCost > 0
     ? `已回 ${money(summaryGatewayTotalBilledCost, { precise: true })} / 成本 ${money(summaryManualCost, { precise: true })}`
@@ -255,21 +255,21 @@ export function OwnedPoolFinanceSiteCard({
         <div className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
           <BusinessFinanceMetric label="累计客户扣费" value={money(summaryGatewayTotalBilledCost, { precise: true })} hint={`${formatCompactNumber(summaryGatewayTotalRequests)} 次请求`} tone="brand" />
           <BusinessFinanceMetric label="回本进度" value={formatPercent(summaryRecoveryRate)} hint={summaryRecoveryHint} tone={summaryRecoveryTone} />
-          <BusinessFinanceMetric label="账号" value={`${data.summary.active_accounts}/${data.summary.total_accounts}`} hint="启用 / 总数" />
-          <BusinessFinanceMetric label="Token" value={formatCompactNumber(data.summary.total_tokens)} hint={`缓存 ${formatCompactNumber(data.summary.cached_tokens)}`} />
+          <BusinessFinanceMetric label="账号" value={`${data.summary?.active_accounts ?? 0}/${data.summary?.total_accounts ?? 0}`} hint="启用 / 总数" />
+          <BusinessFinanceMetric label="Token" value={formatCompactNumber(data.summary?.total_tokens ?? 0)} hint={`缓存 ${formatCompactNumber(data.summary?.cached_tokens ?? 0)}`} />
         </div>
       ) : null}
 
-      {data?.summary.gateway_source || data?.summary.gateway_billing_error || sourceError ? (
+      {data?.summary?.gateway_source || data?.summary?.gateway_billing_error || sourceError ? (
         <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/10 px-3 py-2 text-xs text-muted-foreground">
-          {data.summary.gateway_source ? (
+          {data.summary?.gateway_source ? (
             <>
           <Badge variant="outline" className="border-success/30 text-success">来源 {data.summary.gateway_source.toUpperCase()}</Badge>
-              <span>匹配 {data.summary.gateway_account_count || 0} 个账号</span>
-              {data.summary.gateway_account_names?.length ? <span className="truncate">账号 {data.summary.gateway_account_names.join(" / ")}</span> : null}
+              <span>匹配 {data.summary?.gateway_account_count || 0} 个账号</span>
+              {data.summary?.gateway_account_names?.length ? <span className="truncate">账号 {data.summary.gateway_account_names.join(" / ")}</span> : null}
             </>
           ) : null}
-          {data.summary.gateway_billing_error ? <span className="text-warning">扣费读取失败：{data.summary.gateway_billing_error}</span> : null}
+          {data.summary?.gateway_billing_error ? <span className="text-warning">扣费读取失败：{data.summary.gateway_billing_error}</span> : null}
           {sourceError ? <span className="text-warning">账号采集异常：{sourceError}</span> : null}
         </div>
       ) : null}
@@ -489,7 +489,7 @@ export function TodayOperationsDashboard({
   collectingChannelID: number | null
   onRecollect: (item: OHLaoBusinessAnalysisItem) => void
 }) {
-  const rows = businessChannels
+  const rows = (Array.isArray(businessChannels) ? businessChannels : [])
     .filter((item) => item.requests > 0 || item.billed_cost > 0 || item.actual_cost > 0 || (item.internal_billed_cost ?? 0) > 0)
     .sort((a, b) => b.billed_cost - a.billed_cost || b.actual_cost - a.actual_cost)
   const channelCustomerBilled = rows.reduce((sum, item) => sum + item.billed_cost, 0)
@@ -543,13 +543,15 @@ export function TodayOperationsDashboard({
             primaryLabel="客户扣费"
             secondaryLabel="渠道扣款"
             data={rows.slice(0, 8).map((item) => {
-              const margin = item.billed_cost - item.actual_cost
+              const billed = Number.isFinite(item.billed_cost) ? item.billed_cost : 0
+              const actual = Number.isFinite(item.actual_cost) ? item.actual_cost : 0
+              const margin = billed - actual
               return {
-                name: item.channel_name,
-                primary: Number(item.billed_cost.toFixed(4)),
-                secondary: Number(item.actual_cost.toFixed(4)),
+                name: item.channel_name || `渠道 #${item.channel_id}`,
+                primary: Number(billed.toFixed(4)),
+                secondary: Number(actual.toFixed(4)),
                 margin: Number(margin.toFixed(4)),
-                profitRate: item.billed_cost > 0 ? margin / item.billed_cost : null,
+                profitRate: billed > 0 ? margin / billed : null,
               }
             })}
             emptyText={loading ? "正在采集今日渠道对比数据…" : "今日暂无活跃渠道收支数据"}

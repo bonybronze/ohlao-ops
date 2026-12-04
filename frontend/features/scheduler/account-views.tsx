@@ -485,7 +485,7 @@ export const AccountChecklist = memo(function AccountChecklist({
               ) : null}
             </div>
           </div>
-          <div className="flex shrink-0 items-center justify-between gap-3 xl:justify-end">
+          <div className="flex flex-wrap items-center justify-between gap-2 xl:justify-end">
             <span className="text-xs text-muted-foreground">请求 {account.requests_1h}</span>
             <span className={cn("text-xs", account.errors_1h > 0 ? "text-danger" : "text-muted-foreground")}>错误 {account.errors_1h}</span>
             <span className={cn("font-mono text-xs", isSlowAccount(account) ? "text-danger" : "")}>P90 {ms(account.ttft_p90_ms)}</span>

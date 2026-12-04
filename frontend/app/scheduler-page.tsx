@@ -119,10 +119,12 @@ export default function SchedulerPage() {
     results: {},
   })
   const refreshFeedbackTimer = useRef<number | null>(null)
+  const groupCheckAbortRef = useRef<AbortController | null>(null)
+  const mountedRef = useRef(true)
   const capabilities = useSystemCapabilities()
   const sub2Connected = capabilities.data ? capabilities.data.sub2api_connected : true
   const snapshot = useOHLaoSchedulerAccounts(query, 180, sub2Connected)
-  const adaptive = useOHLaoAdaptiveDispatch(sub2Connected)
+  const adaptive = useOHLaoAdaptiveDispatch(sub2Connected && activeTab === "strategy")
   const aiAdvisor = useOHLaoAIAdvisor(sub2Connected && activeTab === "strategy")
   const refresh = useTriggerRefresh()
   const { confirm, dialog } = useConfirm()
@@ -172,7 +174,10 @@ export default function SchedulerPage() {
       refreshFeedbackTimer.current = null
     }, 1200)
     snapshot.refetch()
-    adaptive.refetch()
+    if (activeTab === "strategy") {
+      adaptive.refetch()
+      aiAdvisor.refetch()
+    }
   }
 
   async function updateAccountPriority(account: OHLaoSchedulerAccount, priority: number) {
@@ -297,6 +302,9 @@ export default function SchedulerPage() {
 
   async function checkGroupAccounts(group: OHLaoSchedulerGroup) {
     if (groupCheck.running) return
+    groupCheckAbortRef.current?.abort()
+    const controller = new AbortController()
+    groupCheckAbortRef.current = controller
     setGroupCheck({
       open: true,
       group,
@@ -310,7 +318,9 @@ export default function SchedulerPage() {
 
     try {
       await checkSchedulerGroupAccountsStream(group.id, {
+        signal: controller.signal,
         onEvent: (event) => {
+          if (controller.signal.aborted || !mountedRef.current) return
           const data = event.data
           if (isGroupAccountCheckResult(data)) {
             setGroupCheck((current) => {
@@ -344,16 +354,25 @@ export default function SchedulerPage() {
         },
       })
     } catch (error) {
+      if (controller.signal.aborted || !mountedRef.current) return
       const message = error instanceof Error ? error.message : "账号可用性检查失败"
       setGroupCheck((current) => ({ ...current, error: message }))
       toast.error(message)
     } finally {
-      setGroupCheck((current) => ({ ...current, running: false }))
+      if (groupCheckAbortRef.current === controller) {
+        groupCheckAbortRef.current = null
+      }
+      if (!controller.signal.aborted && mountedRef.current) {
+        setGroupCheck((current) => ({ ...current, running: false }))
+      }
     }
   }
 
   useEffect(() => {
+    mountedRef.current = true
     return () => {
+      mountedRef.current = false
+      groupCheckAbortRef.current?.abort()
       if (refreshFeedbackTimer.current) window.clearTimeout(refreshFeedbackTimer.current)
     }
   }, [])
@@ -444,8 +463,8 @@ export default function SchedulerPage() {
           <Badge variant="outline" className="text-muted-foreground">
             TopK {formatOptionalNumber(strategy?.lb_top_k)}
           </Badge>
-          <Badge variant="outline" className={adaptiveModeTone(adaptive.data?.config.mode)}>
-            健康策略 {adaptiveModeLabel(adaptive.data?.config.mode)}
+          <Badge variant="outline" className={adaptive.data?.config?.mode ? adaptiveModeTone(adaptive.data.config.mode) : "text-muted-foreground"}>
+            健康策略 {adaptive.data?.config?.mode ? adaptiveModeLabel(adaptive.data.config.mode) : "策略页查看"}
           </Badge>
           <Badge
             variant="outline"
@@ -588,63 +607,64 @@ export default function SchedulerPage() {
                 return (
                   <div
                     key={section.name}
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => toggleSection(section.name)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault()
-                        toggleSection(section.name)
-                      }
-                    }}
-                    className="ops-surface ops-card-motion group flex cursor-pointer flex-col justify-between gap-2.5 rounded-lg border p-3 text-left transition-colors hover:border-brand/45"
+                    className="ops-surface ops-card-motion group flex flex-col justify-between gap-2.5 rounded-lg border p-3 text-left transition-colors hover:border-brand/45"
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <span className={cn("size-2 shrink-0 rounded-full", statusDotClass)} />
-                        <p className="truncate text-sm font-semibold text-foreground" title={section.name}>
-                          {section.name}
-                        </p>
+                    <button
+                      type="button"
+                      onClick={() => toggleSection(section.name)}
+                      className="flex w-full flex-col gap-2.5 text-left"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className={cn("size-2 shrink-0 rounded-full", statusDotClass)} />
+                          <p className="truncate text-sm font-semibold text-foreground" title={section.name}>
+                            {section.name}
+                          </p>
+                        </div>
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            "shrink-0 px-1.5 py-0 text-[0.75rem] tabular-nums",
+                            section.errors > 0 ? "border-danger/30 text-danger" : "border-success/30 text-success",
+                          )}
+                        >
+                          请求 {section.requests}
+                        </Badge>
                       </div>
-                      <Badge
-                        variant="outline"
-                        className={cn(
-                          "shrink-0 px-1.5 py-0 text-[0.75rem] tabular-nums",
-                          section.errors > 0 ? "border-danger/30 text-danger" : "border-success/30 text-success",
-                        )}
-                      >
-                        请求 {section.requests}
-                      </Badge>
-                    </div>
 
-                    <div className="grid grid-cols-4 gap-1.5 rounded-md border border-border/70 bg-background/55 px-2 py-1.5 text-center">
-                      <div>
-                        <p className="text-[0.75rem] text-muted-foreground">可调度</p>
-                        <p className="font-mono text-xs font-semibold text-success tabular-nums">{section.schedulable}</p>
+                      <div className="grid grid-cols-4 gap-1.5 rounded-md border border-border/70 bg-background/55 px-2 py-1.5 text-center">
+                        <div>
+                          <p className="text-[0.75rem] text-muted-foreground">可调度</p>
+                          <p className="font-mono text-xs font-semibold text-success tabular-nums">{section.schedulable}</p>
+                        </div>
+                        <div>
+                          <p className="text-[0.75rem] text-muted-foreground">已暂停</p>
+                          <p className="font-mono text-xs font-semibold text-muted-foreground tabular-nums">{section.paused}</p>
+                        </div>
+                        <div>
+                          <p className="text-[0.75rem] text-muted-foreground">错误</p>
+                          <p className={cn("font-mono text-xs font-semibold tabular-nums", section.errors > 0 ? "text-danger" : "text-foreground")}>
+                            {section.errors}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-[0.75rem] text-muted-foreground">慢源</p>
+                          <p className={cn("font-mono text-xs font-semibold tabular-nums", slowCount > 0 ? "text-warning" : "text-foreground")}>
+                            {slowCount}
+                          </p>
+                        </div>
                       </div>
-                      <div>
-                        <p className="text-[0.75rem] text-muted-foreground">已暂停</p>
-                        <p className="font-mono text-xs font-semibold text-muted-foreground tabular-nums">{section.paused}</p>
-                      </div>
-                      <div>
-                        <p className="text-[0.75rem] text-muted-foreground">错误</p>
-                        <p className={cn("font-mono text-xs font-semibold tabular-nums", section.errors > 0 ? "text-danger" : "text-foreground")}>
-                          {section.errors}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-[0.75rem] text-muted-foreground">慢源</p>
-                        <p className={cn("font-mono text-xs font-semibold tabular-nums", slowCount > 0 ? "text-warning" : "text-foreground")}>
-                          {slowCount}
-                        </p>
-                      </div>
-                    </div>
+                    </button>
 
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-xs">
-                      <span className="inline-flex items-center gap-1 text-muted-foreground tabular-nums">
+                      <button
+                        type="button"
+                        onClick={() => toggleSection(section.name)}
+                        className="inline-flex items-center gap-1 text-muted-foreground tabular-nums hover:text-foreground"
+                      >
                         <ChevronRight className="size-3.5 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
                         共 {section.accounts.length} 个账号
-                      </span>
+                      </button>
                       {groupMode === "group" && section.group && (section.group.available_balance_usd != null || section.group.avg_quota_remaining_pct != null) ? (
                         <div className="flex flex-wrap items-center gap-1">
                           {section.group.available_balance_usd != null ? (
@@ -674,10 +694,7 @@ export default function SchedulerPage() {
                           size="sm"
                           className="h-7 gap-1 px-2 text-[0.75rem]"
                           disabled={groupCheck.running}
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            void checkGroupAccounts(section.group!)
-                          }}
+                          onClick={() => void checkGroupAccounts(section.group!)}
                         >
                           <Activity className={cn("size-3", groupCheck.running && groupCheck.group?.id === section.group.id && "animate-pulse")} />
                           {groupCheck.running && groupCheck.group?.id === section.group.id
