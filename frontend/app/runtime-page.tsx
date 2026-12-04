@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState } from "react"
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Navigate, useSearchParams } from "react-router-dom"
 import type { LucideIcon } from "lucide-react"
 import {
@@ -41,6 +41,7 @@ import {
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
@@ -60,12 +61,14 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import type {
+  OHLaoErrorFingerprint,
   OHLaoErrorLog,
   OHLaoHotAccount,
   OHLaoJobHeartbeat,
   OHLaoOpsStats,
   OHLaoRuntimeHotStateItem,
   OHLaoRuntimeHotStateSnapshot,
+  OHLaoRuntimeTimelinePoint,
   OHLaoServerStatus,
   OwnedSite,
   OwnedSiteNewAPIInstanceSnapshot,
@@ -116,6 +119,13 @@ const REFRESH_INTERVALS = [
 type RuntimeWindowKey = (typeof WINDOWS)[number]["key"]
 type RefreshIntervalKey = (typeof REFRESH_INTERVALS)[number]["key"]
 type GroupMode = "group" | "channel"
+
+const EMPTY_TIMELINE: OHLaoRuntimeTimelinePoint[] = []
+const EMPTY_FINGERPRINTS: OHLaoErrorFingerprint[] = []
+const EMPTY_HEARTBEATS: OHLaoJobHeartbeat[] = []
+const EMPTY_GROUPS: NonNullable<ReturnType<typeof useOHLaoRuntimeSnapshot>["data"]>["groups"] = []
+const EMPTY_HOT_ACCOUNTS: OHLaoHotAccount[] = []
+const EMPTY_ERRORS: OHLaoErrorLog[] = []
 
 export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "alerts" } = {}) {
   const [searchParams] = useSearchParams()
@@ -226,9 +236,15 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
     )
   }
 
-  function setPanelCollapsed(key: string, next: boolean) {
+  const setPanelCollapsed = useCallback((key: string, next: boolean) => {
     setCollapsed((current) => ({ ...current, [key]: next }))
-  }
+  }, [])
+  const handleOpsCollapsed = useCallback((next: boolean) => setPanelCollapsed("ops", next), [setPanelCollapsed])
+  const handleResourceCollapsed = useCallback((next: boolean) => setPanelCollapsed("resource", next), [setPanelCollapsed])
+  const handleGroupsCollapsed = useCallback((next: boolean) => setPanelCollapsed("groups", next), [setPanelCollapsed])
+  const handleHotStateCollapsed = useCallback((next: boolean) => setPanelCollapsed("hotState", next), [setPanelCollapsed])
+  const handleHotAccountsCollapsed = useCallback((next: boolean) => setPanelCollapsed("hotAccounts", next), [setPanelCollapsed])
+  const handleErrorsCollapsed = useCallback((next: boolean) => setPanelCollapsed("errors", next), [setPanelCollapsed])
 
   return (
     <div className="space-y-3">
@@ -323,9 +339,9 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
           </div>
 
           {view === "overview" ? (
-            <RuntimeTrafficTrendChart timeline={data?.timeline ?? []} windowLabel={windowLabel} />
+            <RuntimeTrafficTrendChart timeline={data?.timeline ?? EMPTY_TIMELINE} windowLabel={windowLabel} />
           ) : (
-            <ErrorFingerprintCard items={data?.error_fingerprints ?? []} windowLabel={windowLabel} />
+            <ErrorFingerprintCard items={data?.error_fingerprints ?? EMPTY_FINGERPRINTS} windowLabel={windowLabel} />
           )}
 
           <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-2">
@@ -333,26 +349,26 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
               ops={ops}
               windowLabel={windowLabel}
               collapsed={Boolean(collapsed.ops)}
-              onCollapsedChange={(next) => setPanelCollapsed("ops", next)}
+              onCollapsedChange={handleOpsCollapsed}
             />
             <RuntimeCompactPanel
               server={server}
               traffic={traffic}
               ops={ops}
               windowLabel={windowLabel}
-              heartbeats={data?.heartbeats ?? []}
+              heartbeats={data?.heartbeats ?? EMPTY_HEARTBEATS}
               collapsed={Boolean(collapsed.resource)}
-              onCollapsedChange={(next) => setPanelCollapsed("resource", next)}
+              onCollapsedChange={handleResourceCollapsed}
             />
           </div>
 
           {view === "overview" ? (
             <GroupTable
-              groups={data?.groups ?? []}
+              groups={data?.groups ?? EMPTY_GROUPS}
               windowLabel={windowLabel}
               loading={snapshot.loading}
               collapsed={Boolean(collapsed.groups)}
-              onCollapsedChange={(next) => setPanelCollapsed("groups", next)}
+              onCollapsedChange={handleGroupsCollapsed}
             />
           ) : (
             <>
@@ -361,23 +377,23 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
                 loading={hotState.loading}
                 windowLabel={windowLabel}
                 collapsed={Boolean(collapsed.hotState)}
-                onCollapsedChange={(next) => setPanelCollapsed("hotState", next)}
+                onCollapsedChange={handleHotStateCollapsed}
               />
 
               <HotAccountPanel
-                items={data?.hot_accounts ?? []}
+                items={data?.hot_accounts ?? EMPTY_HOT_ACCOUNTS}
                 mode={groupMode}
                 onModeChange={setGroupMode}
                 collapsed={false}
-                onCollapsedChange={(next) => setPanelCollapsed("hotAccounts", next)}
+                onCollapsedChange={handleHotAccountsCollapsed}
               />
 
               <ErrorTable
                 title={`${windowPrefixLabel} 最新错误`}
-                items={data?.errors ?? []}
+                items={data?.errors ?? EMPTY_ERRORS}
                 onOpen={setErrorDetail}
                 collapsed={Boolean(collapsed.errors)}
-                onCollapsedChange={(next) => setPanelCollapsed("errors", next)}
+                onCollapsedChange={handleErrorsCollapsed}
               />
             </>
           )}
@@ -605,7 +621,7 @@ function CollapseButton({
 	)
 }
 
-function OpsPanel({
+const OpsPanel = memo(function OpsPanel({
   ops,
   windowLabel,
   collapsed,
@@ -665,9 +681,9 @@ function OpsPanel({
       ) : null}
     </Card>
   )
-}
+})
 
-function RuntimeHotStatePanel({
+const RuntimeHotStatePanel = memo(function RuntimeHotStatePanel({
   snapshot,
   loading,
   windowLabel,
@@ -740,7 +756,7 @@ function RuntimeHotStatePanel({
       ) : null}
     </Card>
   )
-}
+})
 
 function RuntimeHotStateTable({
   title,
@@ -806,7 +822,7 @@ function RuntimeHotStateTable({
   )
 }
 
-function RuntimeCompactPanel({
+const RuntimeCompactPanel = memo(function RuntimeCompactPanel({
   server,
   traffic,
   ops,
@@ -888,7 +904,7 @@ function RuntimeCompactPanel({
       ) : null}
     </Card>
   )
-}
+})
 
 export function HeartbeatMatrixPanel({
   items,
@@ -994,7 +1010,7 @@ export function HeartbeatMatrixPanel({
   )
 }
 
-export function GroupTable({
+export const GroupTable = memo(function GroupTable({
 	groups,
 	windowLabel,
 	loading,
@@ -1212,9 +1228,9 @@ export function GroupTable({
 			) : null}
 		</Card>
 	)
-}
+})
 
-function ErrorTable({
+const ErrorTable = memo(function ErrorTable({
 	title,
 	items,
 	onOpen,
@@ -1275,9 +1291,9 @@ function ErrorTable({
 			) : null}
 		</Card>
 	)
-}
+})
 
-function HotAccountPanel({
+const HotAccountPanel = memo(function HotAccountPanel({
 	items,
 	mode,
 	onModeChange,
@@ -1397,7 +1413,7 @@ function HotAccountPanel({
 			) : null}
 		</Card>
 	)
-}
+})
 
 function HotAccountScheduleState({ account }: { account: OHLaoHotAccount }) {
 	return (
@@ -1434,6 +1450,7 @@ function ErrorDetailDialog({ error, onOpenChange }: { error: OHLaoErrorLog | nul
           <>
             <DialogHeader>
               <DialogTitle>错误详情</DialogTitle>
+              <DialogDescription className="sr-only">展示该异常请求的账号、模型、状态码及完整错误摘要。</DialogDescription>
             </DialogHeader>
             <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
               <Detail label="状态码" value={error.status_code ?? "-"} danger={Boolean(error.status_code && error.status_code >= 400)} />

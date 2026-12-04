@@ -2,6 +2,7 @@
 
 import { Outlet, useLocation } from "react-router-dom"
 import { useEffect, useRef, useState, type CSSProperties } from "react"
+import { WorkspaceErrorBoundary } from "@/components/error-boundary"
 import { MonitorHeader } from "@/components/monitor/monitor-header"
 import { CommandPalette } from "@/components/command-palette"
 import { SidebarProvider } from "@/components/ui/sidebar"
@@ -59,6 +60,12 @@ export function AppShell() {
       className="ops-shell ui-viewport-dvh h-dvh overflow-hidden bg-background text-foreground antialiased"
       style={{ "--sidebar-width": "14rem" } as CSSProperties}
     >
+      <a
+        href="#workspace-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[70] focus:rounded-lg focus:border focus:border-ring focus:bg-background focus:px-3 focus:py-2 focus:text-xs focus:font-medium focus:text-foreground focus:shadow-lg"
+      >
+        跳到主内容
+      </a>
       {frameless && !maximized
         ? FRAMELESS_RESIZE_HANDLES.map((handle) => (
             <div
@@ -80,7 +87,9 @@ export function AppShell() {
         <div ref={contentRef} className="ops-workspace-scroll min-h-0 flex-1 overflow-auto" data-slot="workspace-scroll">
           <main id="workspace-content" tabIndex={-1} className="@container mx-auto flex w-full max-w-[1600px] flex-col px-2.5 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] pt-2.5 outline-none sm:px-3.5 sm:pt-3">
             <div className="flex min-h-0 flex-1 flex-col gap-[var(--ops-shell-gap,0.75rem)]">
-              <Outlet />
+              <WorkspaceErrorBoundary key={location.pathname}>
+                <Outlet />
+              </WorkspaceErrorBoundary>
             </div>
           </main>
         </div>

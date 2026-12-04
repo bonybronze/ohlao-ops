@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DESIGN_PRESETS, ThemeProvider, useDesignPreferences } from '@/components/theme-provider'
 
 function Probe() {
-  const { design, palette, density, font, fontSize, setDesign, setPalette, setDensity, setFont, setFontSize } = useDesignPreferences()
+  const { design, palette, density, font, fontSize, setDesign, setPalette, setDensity, setFont, setFontSize, applyAppearanceBundle } = useDesignPreferences()
   return (
     <div>
       <span data-testid="state">{`${design}:${palette}:${density}:${font}:${fontSize}`}</span>
@@ -26,6 +26,12 @@ function Probe() {
       </button>
       <button type="button" onClick={() => setFontSize(18)}>
         size-18
+      </button>
+      <button
+        type="button"
+        onClick={() => applyAppearanceBundle({ design: 'liquid-glass', palette: 'black-gold' })}
+      >
+        bundle-black-gold
       </button>
     </div>
   )
@@ -137,6 +143,45 @@ describe('ThemeProvider design system integration', () => {
       expect(document.documentElement.dataset.uiScrollbarAutohide).toBeUndefined()
     } finally {
       vi.useRealTimers()
+    }
+  })
+
+  it('applies appearance bundle atomically and degrades gracefully when localStorage throws', async () => {
+    const { unmount } = render(
+      <ThemeProvider attribute="class" defaultTheme="light">
+        <Probe />
+      </ThemeProvider>,
+    )
+
+    await act(async () => {
+      screen.getByText('bundle-black-gold').click()
+    })
+    expect(document.documentElement.dataset.uiDesign).toBe('liquid-glass')
+    expect(document.documentElement.dataset.uiPalette).toBe('black-gold')
+    expect(window.localStorage.getItem('ohlao_ops_ui_design_v1')).toBe('liquid-glass')
+    expect(window.localStorage.getItem('ohlao_ops_ui_palette_v1')).toBe('black-gold')
+    unmount()
+
+    const getSpy = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('SecurityError')
+    })
+    const setSpy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError')
+    })
+    try {
+      render(
+        <ThemeProvider attribute="class" defaultTheme="light">
+          <Probe />
+        </ThemeProvider>,
+      )
+      expect(screen.getByTestId('state')).toHaveTextContent('liquid-glass:glacier:comfortable:geist:16')
+      await act(async () => {
+        screen.getByText('size-18').click()
+      })
+      expect(document.documentElement.dataset.uiFontSize).toBe('18')
+    } finally {
+      getSpy.mockRestore()
+      setSpy.mockRestore()
     }
   })
 })

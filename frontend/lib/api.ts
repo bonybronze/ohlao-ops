@@ -8,6 +8,7 @@
  */
 
 import { withAppBase } from "@/lib/base-path"
+import { safeStorageGet, safeStorageRemove, safeStorageSet } from "@/lib/utils"
 
 const TOKEN_KEY = "uh_token"
 export const REMEMBERED_USERNAME_KEY = "uh_remembered_username"
@@ -29,20 +30,18 @@ export function setUnauthorizedHandler(fn: (() => void) | null) {
 }
 
 export function getToken(): string | null {
-  if (typeof window === "undefined") return null
-  return window.sessionStorage.getItem(TOKEN_KEY) ?? window.localStorage.getItem(TOKEN_KEY)
+  return safeStorageGet(TOKEN_KEY, "session") ?? safeStorageGet(TOKEN_KEY, "local")
 }
 
 export function setToken(token: string | null, rememberMe = true) {
-  if (typeof window === "undefined") return
   if (token) {
-    const storage = rememberMe ? window.localStorage : window.sessionStorage
-    const otherStorage = rememberMe ? window.sessionStorage : window.localStorage
-    storage.setItem(TOKEN_KEY, token)
-    otherStorage.removeItem(TOKEN_KEY)
+    const target = rememberMe ? "local" : "session"
+    const other = rememberMe ? "session" : "local"
+    safeStorageSet(TOKEN_KEY, token, target)
+    safeStorageRemove(TOKEN_KEY, other)
   } else {
-    window.localStorage.removeItem(TOKEN_KEY)
-    window.sessionStorage.removeItem(TOKEN_KEY)
+    safeStorageRemove(TOKEN_KEY, "local")
+    safeStorageRemove(TOKEN_KEY, "session")
   }
 }
 

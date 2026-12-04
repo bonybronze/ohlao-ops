@@ -16,6 +16,7 @@ import {
   REMEMBERED_USERNAME_KEY,
   type ApiError,
 } from "@/lib/api"
+import { safeStorageRemove, safeStorageSet } from "@/lib/utils"
 
 type AuthStatus = "loading" | "anonymous" | "authenticated"
 
@@ -97,9 +98,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setToken(res.token, rememberMe)
     }
     if (rememberMe && res.token) {
-      window.localStorage.setItem(REMEMBERED_USERNAME_KEY, res.username)
+      safeStorageSet(REMEMBERED_USERNAME_KEY, res.username)
     } else {
-      window.localStorage.removeItem(REMEMBERED_USERNAME_KEY)
+      safeStorageRemove(REMEMBERED_USERNAME_KEY)
     }
     if (res.auth_disabled) {
       setAuthDisabled(true)

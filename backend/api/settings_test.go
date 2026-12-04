@@ -294,3 +294,22 @@ func TestSettingsQuotaExchangeRatesPersistence(t *testing.T) {
 		t.Fatalf("ohlaoQuotaExchangeRates = (%v, %v, %v), want (0.8, 1.2, 7.2)", defQ, locQ, offUSD)
 	}
 }
+
+func TestValidBackupNameRejectsHeaderInjection(t *testing.T) {
+	cases := []struct {
+		name string
+		want bool
+	}{
+		{"ohlao-ops-backup-20261204-120000.tar.gz", true},
+		{"ohlao-ops-backup-test\".tar.gz", false},
+		{"ohlao-ops-backup-test\r\nX-Evil:1.tar.gz", false},
+		{"ohlao-ops-backup-test space.tar.gz", false},
+		{"../ohlao-ops-backup-20261204.tar.gz", false},
+		{"ohlao-ops-backup-20261204.zip", false},
+	}
+	for _, tc := range cases {
+		if got := validBackupName(tc.name); got != tc.want {
+			t.Fatalf("validBackupName(%q) = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}

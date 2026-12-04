@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -194,5 +195,66 @@ func TestVersionEndpointCachesAndProtectsForce(t *testing.T) {
 	r.ServeHTTP(rec3, req3)
 	if rec3.Code != http.StatusOK || hits.Load() != 2 {
 		t.Fatalf("authenticated force did not refresh: code=%d hits=%d", rec3.Code, hits.Load())
+	}
+}
+
+func TestVersionEndpointSingleflightCoalescesConcurrentRequests(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	resetVersionCache()
+
+	var hits atomic.Int32
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if hits.Add(1) == 1 {
+			close(entered)
+		}
+		<-release
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"tag_name":"v999.1.0","html_url":"https://github.com/margetrp-hub/ohlao-ops/releases/tag/v999.1.0"}`))
+	}))
+	t.Cleanup(srv.Close)
+
+	oldURL := githubLatestReleaseURL
+	oldClient := githubReleaseClient
+	githubLatestReleaseURL = srv.URL
+	githubReleaseClient = srv.Client()
+	t.Cleanup(func() {
+		githubLatestReleaseURL = oldURL
+		githubReleaseClient = oldClient
+		resetVersionCache()
+	})
+
+	r := gin.New()
+	registerVersion(r.Group("/api"), &Deps{})
+
+	const callers = 6
+	var wg sync.WaitGroup
+	results := make([]versionResponse, callers)
+	codes := make([]int, callers)
+	for i := 0; i < callers; i++ {
+		wg.Add(1)
+		go func(idx int) {
+			defer wg.Done()
+			rec := httptest.NewRecorder()
+			r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/version", nil))
+			codes[idx] = rec.Code
+			_ = json.Unmarshal(rec.Body.Bytes(), &results[idx])
+		}(i)
+	}
+
+	<-entered
+	// Give other callers a brief moment to join the in-flight request.
+	time.Sleep(30 * time.Millisecond)
+	close(release)
+	wg.Wait()
+
+	if got := hits.Load(); got != 1 {
+		t.Fatalf("upstream hits = %d, want 1 via singleflight", got)
+	}
+	for i := 0; i < callers; i++ {
+		if codes[i] != http.StatusOK || results[i].LatestVersion != "v999.1.0" {
+			t.Fatalf("caller %d got code=%d resp=%+v", i, codes[i], results[i])
+		}
 	}
 }

@@ -1,6 +1,6 @@
 "use client"
 
-import { Fragment, useEffect, useState } from "react"
+import { Fragment, memo, useEffect, useMemo, useState } from "react"
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -18,6 +18,7 @@ import { Badge } from "@/components/ui/badge"
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
@@ -29,6 +30,7 @@ import {
 import { apiFetch } from "@/lib/api"
 import { channelTypeLabel, dateTime, relativeTime } from "@/lib/format"
 import { cn } from "@/lib/utils"
+import { safeExternalURL } from "@/components/monitor/channel-cards"
 import type { LucideIcon } from "lucide-react"
 import type {
   NotificationEvent,
@@ -66,7 +68,7 @@ const eventMeta: Record<NotificationEvent, { icon: LucideIcon; cls: string }> = 
 const FEED_PREVIEW_SIZE = 10
 const FEED_DIALOG_SIZE = 20
 
-export function AlertFeed() {
+export const AlertFeed = memo(function AlertFeed() {
   const [detailOpen, setDetailOpen] = useState(false)
   const [page, setPage] = useState(1)
   const [feed, setFeed] = useState<NotificationLog[]>([])
@@ -177,6 +179,7 @@ export function AlertFeed() {
         <DialogContent className="max-h-[85vh] overflow-hidden sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>{"告警动态"}</DialogTitle>
+            <DialogDescription className="sr-only">按时间倒序查看工作台推送的告警历史记录。</DialogDescription>
           </DialogHeader>
           <div
             className="max-h-[60vh] overflow-y-auto overscroll-contain rounded-md border border-border"
@@ -248,9 +251,9 @@ export function AlertFeed() {
       </Dialog>
     </>
   )
-}
+})
 
-export function UpstreamAnnouncements() {
+export const UpstreamAnnouncements = memo(function UpstreamAnnouncements() {
   const summary = useDashboardSummary()
   const preview = useAnnouncements(1, FEED_PREVIEW_SIZE)
   const [active, setActive] = useState<UpstreamAnnouncement | null>(null)
@@ -266,8 +269,12 @@ export function UpstreamAnnouncements() {
   const items = preview.data?.items ?? []
   const channels = summary.data?.channels ?? []
 
-  const channelByID = new Map(channels.map((c) => [c.id, c] as const))
+  const channelByID = useMemo(
+    () => new Map(channels.map((c) => [c.id, c] as const)),
+    [channels],
+  )
   const activeChannel = active ? channelByID.get(active.channel_id) : null
+  const safeActiveLink = safeExternalURL(active?.link)
 
   function loadNextPage() {
     if (feedLoading || page >= feedMeta.pages) return
@@ -379,6 +386,7 @@ export function UpstreamAnnouncements() {
             <>
               <DialogHeader>
                 <DialogTitle className="pr-8 leading-6">{announcementTitle(active)}</DialogTitle>
+                <DialogDescription className="sr-only">上游渠道发布的公告详情与正文内容。</DialogDescription>
               </DialogHeader>
               <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 <Badge variant="outline">
@@ -392,14 +400,14 @@ export function UpstreamAnnouncements() {
               <div className="max-h-[56vh] overflow-y-auto overscroll-contain rounded-md border border-border">
                 <MarkdownContent content={active.content} />
               </div>
-              {active.link ? (
+              {safeActiveLink ? (
                 <a
-                  href={active.link}
+                  href={safeActiveLink}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="text-xs text-brand hover:underline"
                 >
-                  {active.link}
+                  {safeActiveLink}
                 </a>
               ) : null}
             </>
@@ -411,6 +419,7 @@ export function UpstreamAnnouncements() {
         <DialogContent className="max-h-[85vh] overflow-hidden sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>{"上游公告"}</DialogTitle>
+            <DialogDescription className="sr-only">查看所有已采集的上游渠道公告列表。</DialogDescription>
           </DialogHeader>
           <div
             className="max-h-[60vh] overflow-y-auto overscroll-contain rounded-md border border-border"
@@ -485,7 +494,7 @@ export function UpstreamAnnouncements() {
       </Dialog>
     </>
   )
-}
+})
 
 function announcementTitle(item: UpstreamAnnouncement): string {
   const title = item.title?.trim()
@@ -637,15 +646,19 @@ function renderInlineMarkdown(text: string) {
     }
     const link = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(part)
     if (link) {
+      const href = safeExternalURL(link[2])
+      if (!href) return <span key={idx}>{link[1]}</span>
       return (
-        <a key={idx} href={link[2]} target="_blank" rel="noreferrer" className="text-brand hover:underline">
+        <a key={idx} href={href} target="_blank" rel="noopener noreferrer" className="text-brand hover:underline">
           {link[1]}
         </a>
       )
     }
     if (/^https?:\/\//.test(part)) {
+      const href = safeExternalURL(part)
+      if (!href) return <span key={idx}>{part}</span>
       return (
-        <a key={idx} href={part} target="_blank" rel="noreferrer" className="text-brand hover:underline">
+        <a key={idx} href={href} target="_blank" rel="noopener noreferrer" className="text-brand hover:underline">
           {part}
         </a>
       )
@@ -663,11 +676,11 @@ function renderInlineMarkdown(text: string) {
   })
 }
 
-export function BottomPanels() {
+export const BottomPanels = memo(function BottomPanels() {
   return (
     <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
       <AlertFeed />
       <UpstreamAnnouncements />
     </div>
   )
-}
+})

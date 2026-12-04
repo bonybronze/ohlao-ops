@@ -7,6 +7,7 @@ import { Gauge, Pencil, Plus, RefreshCw, Router, ShieldCheck, Trash2, Wifi } fro
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { useConfirm } from "@/components/ui/confirm-dialog"
 import {
   Dialog,
   DialogContent,
@@ -81,6 +82,7 @@ const emptyOutletForm: OutletForm = {
 export default function ProxyPoolsPage() {
   const pools = useProxyPools()
   const refresh = useTriggerRefresh()
+  const { confirm, dialog: confirmDialog } = useConfirm()
   const [activePoolID, setActivePoolID] = useState<number | null>(null)
   const [poolDialog, setPoolDialog] = useState<{ open: boolean; pool: ProxyPool | null }>({ open: false, pool: null })
   const [outletDialog, setOutletDialog] = useState<{ open: boolean; outlet: ProxyOutlet | null }>({ open: false, outlet: null })
@@ -117,7 +119,13 @@ export default function ProxyPoolsPage() {
   }
 
   async function deletePool(pool: ProxyPool) {
-    if (!window.confirm(`确定删除代理池「${pool.name}」吗？池下出口也会一起删除。`)) return
+    const ok = await confirm({
+      title: `删除代理池「${pool.name}」？`,
+      description: "池下所有出口节点也会一起删除，且无法恢复。",
+      confirmLabel: "删除",
+      destructive: true,
+    })
+    if (!ok) return
     setDeletingID(`pool:${pool.id}`)
     try {
       await apiFetch(`/proxy-pools/${pool.id}`, { method: "DELETE" })
@@ -132,7 +140,13 @@ export default function ProxyPoolsPage() {
   }
 
   async function deleteOutlet(outlet: ProxyOutlet) {
-    if (!window.confirm(`确定删除出口「${outlet.name}」吗？`)) return
+    const ok = await confirm({
+      title: `删除出口「${outlet.name}」？`,
+      description: "删除后将不再显示该出口节点及测速信息。",
+      confirmLabel: "删除",
+      destructive: true,
+    })
+    if (!ok) return
     setDeletingID(`outlet:${outlet.id}`)
     try {
       await apiFetch(`/proxy-outlets/${outlet.id}`, { method: "DELETE" })
@@ -252,6 +266,7 @@ export default function ProxyPoolsPage() {
         onOpenChange={(open) => setOutletDialog({ open, outlet: open ? outletDialog.outlet : null })}
         onSaved={refreshAll}
       />
+      {confirmDialog}
     </div>
   )
 }

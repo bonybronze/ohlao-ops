@@ -249,16 +249,53 @@ func createChannel(c *gin.Context, d *Deps) {
 
 func channelOutputs(d *Deps, list []storage.Channel) []channelOutput {
 	out := make([]channelOutput, 0, len(list))
+	if len(list) == 0 {
+		return out
+	}
+
+	tokenUserIDs := make(map[uint]string, len(list))
+	needSessionIDs := make([]uint, 0, len(list))
+	seenNeed := make(map[uint]struct{}, len(list))
+	for i := range list {
+		ch := &list[i]
+		if d == nil || ch.Type != storage.ChannelTypeNewAPI {
+			continue
+		}
+		if uid := channelTokenUserID(d, ch); uid != "" {
+			tokenUserIDs[ch.ID] = uid
+			continue
+		}
+		if _, ok := seenNeed[ch.ID]; !ok {
+			seenNeed[ch.ID] = struct{}{}
+			needSessionIDs = append(needSessionIDs, ch.ID)
+		}
+	}
+
+	var sessionUserIDs map[uint]string
+	if d != nil && d.Sessions != nil && len(needSessionIDs) > 0 {
+		if m, err := d.Sessions.FindUserIDsByChannelIDs(needSessionIDs); err == nil {
+			sessionUserIDs = m
+		}
+	}
+
 	for _, ch := range list {
-		out = append(out, channelOutputFor(d, ch))
+		uid := tokenUserIDs[ch.ID]
+		if uid == "" && sessionUserIDs != nil {
+			uid = strings.TrimSpace(sessionUserIDs[ch.ID])
+		}
+		out = append(out, channelOutputWithUserID(d, ch, uid))
 	}
 	return out
 }
 
 func channelOutputFor(d *Deps, ch storage.Channel) channelOutput {
+	return channelOutputWithUserID(d, ch, channelUserID(d, &ch))
+}
+
+func channelOutputWithUserID(d *Deps, ch storage.Channel, userID string) channelOutput {
 	out := channelOutput{Channel: ch}
 	out.URLAliases = storage.DecodeChannelURLAliases(ch.URLAliasesJSON)
-	out.UserID = channelUserID(d, &ch)
+	out.UserID = userID
 	if d != nil && d.ChannelSvc != nil {
 		if detector, ok := d.ChannelSvc.(interface{ DetectTokenKind(*storage.Channel) string }); ok {
 			out.TokenKind = detector.DetectTokenKind(&ch)
@@ -267,7 +304,7 @@ func channelOutputFor(d *Deps, ch storage.Channel) channelOutput {
 	return out
 }
 
-func channelUserID(d *Deps, ch *storage.Channel) string {
+func channelTokenUserID(d *Deps, ch *storage.Channel) string {
 	if d == nil || ch == nil || ch.Type != storage.ChannelTypeNewAPI {
 		return ""
 	}
@@ -276,11 +313,19 @@ func channelUserID(d *Deps, ch *storage.Channel) string {
 		if err == nil {
 			var cred channel.NewAPITokenCredential
 			if json.Unmarshal([]byte(raw), &cred) == nil {
-				if userID := strings.TrimSpace(cred.UserID); userID != "" {
-					return userID
-				}
+				return strings.TrimSpace(cred.UserID)
 			}
 		}
+	}
+	return ""
+}
+
+func channelUserID(d *Deps, ch *storage.Channel) string {
+	if d == nil || ch == nil || ch.Type != storage.ChannelTypeNewAPI {
+		return ""
+	}
+	if userID := channelTokenUserID(d, ch); userID != "" {
+		return userID
 	}
 	if d.Sessions != nil {
 		session, err := d.Sessions.FindByChannel(ch.ID)

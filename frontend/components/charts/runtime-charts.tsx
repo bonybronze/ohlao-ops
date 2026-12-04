@@ -37,7 +37,7 @@ function SafeChartBox({
   }
   return (
     <div className={cn("w-full min-w-0", heightClass)}>
-      <ResponsiveContainer width="100%" height="100%">
+      <ResponsiveContainer width="100%" height="100%" minWidth={0}>
         {children}
       </ResponsiveContainer>
     </div>
@@ -97,7 +97,7 @@ function TrendTooltip({
   )
 }
 
-export function RuntimeTrafficTrendChart({
+export const RuntimeTrafficTrendChart = memo(function RuntimeTrafficTrendChart({
   timeline,
   windowLabel,
 }: {
@@ -198,7 +198,7 @@ export function RuntimeTrafficTrendChart({
       </CardContent>
     </Card>
   )
-}
+})
 
 export interface OpsPieSlice {
   name: string
@@ -528,7 +528,7 @@ function CompactDonutTile({
   )
 }
 
-export function ResourceMixPiePair({
+export const ResourceMixPiePair = memo(function ResourceMixPiePair({
   streamCount,
   nonStreamCount,
   imageCount,
@@ -573,7 +573,7 @@ export function ResourceMixPiePair({
       />
     </div>
   )
-}
+})
 
 function categoryMeta(category: OHLaoErrorFingerprint["category"]) {
   switch (category) {
@@ -590,7 +590,7 @@ function categoryMeta(category: OHLaoErrorFingerprint["category"]) {
   }
 }
 
-export function ErrorFingerprintCard({
+export const ErrorFingerprintCard = memo(function ErrorFingerprintCard({
   items,
   windowLabel,
 }: {
@@ -677,4 +677,4 @@ export function ErrorFingerprintCard({
       </CardContent>
     </Card>
   )
-}
+})

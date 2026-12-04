@@ -356,6 +356,28 @@ func (d *Deps) WaitAsync(ctx context.Context) error {
 	}
 }
 
+// launchAsync tracks a bounded background side-effect under d.ShutdownCtx and d.asyncWG.
+func (d *Deps) launchAsync(timeout time.Duration, fn func(context.Context)) {
+	if d == nil || fn == nil {
+		return
+	}
+	d.asyncWG.Add(1)
+	go func() {
+		defer d.asyncWG.Done()
+		parent := d.ShutdownCtx
+		if parent == nil {
+			parent = context.Background()
+		}
+		if timeout > 0 {
+			ctx, cancel := context.WithTimeout(parent, timeout)
+			defer cancel()
+			fn(ctx)
+			return
+		}
+		fn(parent)
+	}()
+}
+
 func (d *Deps) loginLimiter() *auth.LoginRateLimiter {
 	if d != nil && d.LoginLimiter != nil {
 		return d.LoginLimiter

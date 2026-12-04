@@ -10,6 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { useAuth } from "@/lib/auth-context"
 import { useAppVersion } from "@/lib/queries"
 import { REMEMBERED_USERNAME_KEY, type ApiError } from "@/lib/api"
+import { safeStorageGet } from "@/lib/utils"
 
 export function LoginPage() {
   const { login } = useAuth()
@@ -23,7 +24,7 @@ export function LoginPage() {
   const appTitle = appVersion.data?.title?.trim() || "OHLao Ops"
 
   useEffect(() => {
-    const savedUsername = window.localStorage.getItem(REMEMBERED_USERNAME_KEY)
+    const savedUsername = safeStorageGet(REMEMBERED_USERNAME_KEY)
     if (savedUsername !== null) {
       setUsername(savedUsername)
       setRememberMe(true)
@@ -133,9 +134,9 @@ export function LoginPage() {
                   <button
                     type="button"
                     aria-label={showPassword ? "隐藏密码" : "显示密码"}
+                    aria-pressed={showPassword}
                     onClick={() => setShowPassword((prev) => !prev)}
-                    className="absolute inset-y-0 right-0 flex w-9 items-center justify-center text-muted-foreground hover:text-foreground"
-                    tabIndex={-1}
+                    className="absolute inset-y-0 right-0 flex w-9 items-center justify-center rounded-r-md text-muted-foreground hover:text-foreground"
                   >
                     {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                   </button>

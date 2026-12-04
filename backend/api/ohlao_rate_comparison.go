@@ -1118,18 +1118,17 @@ func dispatchOHLaoRateMarginAlerts(d *Deps, items []ohlaoRateMonitorItem) {
 		if modelName == "" {
 			modelName = items[0].LocalGroup
 		}
-		go func(channelID uint, channelName, modelName string, items []ohlaoRateMonitorItem) {
-			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-			defer cancel()
-			body := buildOHLaoRateMarginAlertBody(channelName, items)
+		chID, chName, mName, chItems := channelID, channelName, modelName, items
+		d.launchAsync(20*time.Second, func(ctx context.Context) {
+			body := buildOHLaoRateMarginAlertBody(chName, chItems)
 			_ = d.Dispatcher.Dispatch(ctx, notify.Message{
 				Event:     storage.EventRateMarginInverted,
-				ChannelID: channelID,
-				ModelName: modelName,
-				Subject:   fmt.Sprintf("%s 启用分组出现倍率倒挂", channelName),
+				ChannelID: chID,
+				ModelName: mName,
+				Subject:   fmt.Sprintf("%s 启用分组出现倍率倒挂", chName),
 				Body:      body,
 			})
-		}(channelID, channelName, modelName, items)
+		})
 	}
 }
 

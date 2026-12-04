@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/bejix/upstream-ops/backend/connector"
@@ -18,6 +19,7 @@ import (
 const SessionCheckTTL = 3 * time.Minute
 
 type sessionAttempt struct {
+	mu                  sync.Mutex
 	gate                chan struct{}
 	fingerprint         [32]byte
 	failures            int
@@ -35,11 +37,13 @@ func (s *Service) invalidateSessionAttempt(channelID uint) {
 		state := value.(*sessionAttempt)
 		select {
 		case state.gate <- struct{}{}:
+			state.mu.Lock()
 			state.failures = 0
 			state.retryAt = time.Time{}
 			state.err = nil
 			state.verifiedSessionHash = [32]byte{}
 			state.verifiedAt = time.Time{}
+			state.mu.Unlock()
 			<-state.gate
 		default:
 			// Lock held by an active attempt; replace entry cleanly.
@@ -71,10 +75,14 @@ func (s *Service) sessionRecentlyVerified(channelID uint, session *connector.Aut
 		return false
 	}
 	state := value.(*sessionAttempt)
-	if state.verifiedAt.IsZero() || now.Sub(state.verifiedAt) >= SessionCheckTTL {
+	state.mu.Lock()
+	verifiedAt := state.verifiedAt
+	verifiedHash := state.verifiedSessionHash
+	state.mu.Unlock()
+	if verifiedAt.IsZero() || now.Sub(verifiedAt) >= SessionCheckTTL {
 		return false
 	}
-	return state.verifiedSessionHash == sessionCredentialHash(session)
+	return verifiedHash == sessionCredentialHash(session)
 }
 
 func (s *Service) markSessionVerified(channelID uint, session *connector.AuthSession, now time.Time) {
@@ -83,8 +91,11 @@ func (s *Service) markSessionVerified(channelID uint, session *connector.AuthSes
 	}
 	value, _ := s.sessionAttempts.LoadOrStore(channelID, &sessionAttempt{gate: make(chan struct{}, 1)})
 	state := value.(*sessionAttempt)
-	state.verifiedSessionHash = sessionCredentialHash(session)
+	hash := sessionCredentialHash(session)
+	state.mu.Lock()
+	state.verifiedSessionHash = hash
 	state.verifiedAt = now
+	state.mu.Unlock()
 }
 
 type sessionRetryError struct {

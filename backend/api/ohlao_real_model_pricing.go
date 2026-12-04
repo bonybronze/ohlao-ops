@@ -170,7 +170,7 @@ type ohlaoRealPricingCacheEntry struct {
 }
 
 type ohlaoRealPricingFlight struct {
-	wg       sync.WaitGroup
+	done     chan struct{}
 	snapshot ohlaoRealModelPricingSnapshot
 	err      error
 }
@@ -281,13 +281,8 @@ func ohlaoRealModelPricing(c *gin.Context, d *Deps) {
 		ohlaoRealPricingFlightsMu.Lock()
 		if fl, ok := ohlaoRealPricingFlights[cacheKey]; ok {
 			ohlaoRealPricingFlightsMu.Unlock()
-			doneCh := make(chan struct{})
-			go func() {
-				fl.wg.Wait()
-				close(doneCh)
-			}()
 			select {
-			case <-doneCh:
+			case <-fl.done:
 				if fl.err != nil {
 					fail(c, http.StatusInternalServerError, fl.err)
 					return
@@ -299,8 +294,7 @@ func ohlaoRealModelPricing(c *gin.Context, d *Deps) {
 				return
 			}
 		}
-		fl := &ohlaoRealPricingFlight{}
-		fl.wg.Add(1)
+		fl := &ohlaoRealPricingFlight{done: make(chan struct{})}
 		ohlaoRealPricingFlights[cacheKey] = fl
 		ohlaoRealPricingFlightsMu.Unlock()
 
@@ -319,7 +313,7 @@ func ohlaoRealModelPricing(c *gin.Context, d *Deps) {
 				ohlaoRealPricingFlightsMu.Lock()
 				delete(ohlaoRealPricingFlights, cacheKey)
 				ohlaoRealPricingFlightsMu.Unlock()
-				fl.wg.Done()
+				close(fl.done)
 				if fl.err != nil && err == nil {
 					panic(fl.err)
 				}

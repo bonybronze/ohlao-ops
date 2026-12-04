@@ -25,6 +25,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
@@ -47,7 +48,7 @@ import {
 import { apiFetch } from "@/lib/api"
 import { channelTypeLabel, money, relativeTime } from "@/lib/format"
 import { useMonitorLogs, useOHLaoRuntimeSnapshot } from "@/lib/queries"
-import { cn } from "@/lib/utils"
+import { cn, safeStorageGet, safeStorageSet } from "@/lib/utils"
 import type {
   Channel,
   MonitorLog,
@@ -215,14 +216,12 @@ export function GroupRateMonitorPanel({
   const refreshControl = usePanelAutoRefresh(onRefresh, "0")
 
   useEffect(() => {
-    if (typeof window === "undefined") return
-    const stored = window.localStorage.getItem(RATE_GRID_COLUMNS_KEY)
+    const stored = safeStorageGet(RATE_GRID_COLUMNS_KEY)
     if (isRateGridColumnCount(stored)) setGridColumns(stored)
   }, [])
 
   useEffect(() => {
-    if (typeof window === "undefined") return
-    window.localStorage.setItem(RATE_GRID_COLUMNS_KEY, gridColumns)
+    safeStorageSet(RATE_GRID_COLUMNS_KEY, gridColumns)
   }, [gridColumns])
 
   useEffect(() => {
@@ -392,6 +391,7 @@ export function GroupRateMonitorPanel({
         <DialogContent className="w-[calc(100vw-32px)] sm:max-w-5xl">
           <DialogHeader>
             <DialogTitle>{selectedGroup?.group_name ?? "倍率监控"} · 详细对比</DialogTitle>
+            <DialogDescription className="sr-only">对比本地分组倍率与上游渠道实际倍率并支持快速调价。</DialogDescription>
           </DialogHeader>
           {selectedGroup ? (
             <div className="space-y-3">
@@ -517,6 +517,7 @@ export function GroupRateMonitorPanel({
         <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>渠道读取失败</DialogTitle>
+            <DialogDescription className="sr-only">列出当前未能成功采集倍率的渠道错误信息。</DialogDescription>
           </DialogHeader>
           <div className="max-h-[60vh] space-y-2 overflow-y-auto pr-1">
             {errors.map((error) => (

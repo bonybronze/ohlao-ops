@@ -23,6 +23,29 @@ func (r *AuthSessions) FindByChannel(channelID uint) (*AuthSession, error) {
 	return &s, nil
 }
 
+// FindUserIDsByChannelIDs 批量读取渠道的 session user_id，避免列表场景 N+1 查询。
+func (r *AuthSessions) FindUserIDsByChannelIDs(channelIDs []uint) (map[uint]string, error) {
+	out := make(map[uint]string, len(channelIDs))
+	if len(channelIDs) == 0 {
+		return out, nil
+	}
+	type row struct {
+		ChannelID uint
+		UserID    string
+	}
+	var rows []row
+	if err := r.db.Model(&AuthSession{}).
+		Select("channel_id, user_id").
+		Where("channel_id IN ?", channelIDs).
+		Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	for _, item := range rows {
+		out[item.ChannelID] = item.UserID
+	}
+	return out, nil
+}
+
 // Upsert 写入或更新会话。
 func (r *AuthSessions) Upsert(s *AuthSession) error {
 	var existing AuthSession

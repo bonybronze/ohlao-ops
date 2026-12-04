@@ -1,6 +1,6 @@
 "use client"
 
-import { memo, useEffect, useMemo, useRef, useState } from "react"
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import {
   ArrowUpDown,
@@ -63,7 +63,7 @@ import { useChannels, useChannelRates, useRateChanges } from "@/lib/queries"
 import { apiFetch } from "@/lib/api"
 import { useTriggerRefresh } from "@/lib/refresh-context"
 import { channelTypeLabel, decimal, formatRatio, money, relativeTime } from "@/lib/format"
-import { cn } from "@/lib/utils"
+import { cn, safeStorageGet, safeStorageSet } from "@/lib/utils"
 import { syncAllChannelsStream, syncChannelStream, testLoginStream, type ProgressEvent } from "@/lib/sync-stream"
 import type { Channel, ChannelRedeemResult, RateChangeLog, RateSnapshot } from "@/lib/api-types"
 import { ChannelFormDialog } from "@/components/monitor/channel-form-dialog"
@@ -84,8 +84,7 @@ const CHANNEL_PAGE_SIZE_KEY = "ohlao_ops_channel_page_size_v1"
 const channelPageSizeOptions: ChannelPageSize[] = [6, 9, 12, 18, "all"]
 
 function readChannelPageSize(): ChannelPageSize {
-  if (typeof window === "undefined") return 6
-  const stored = window.localStorage.getItem(CHANNEL_PAGE_SIZE_KEY)
+  const stored = safeStorageGet(CHANNEL_PAGE_SIZE_KEY)
   if (stored === "all") return "all"
   const value = Number(stored)
   return channelPageSizeOptions.includes(value as ChannelPageSize) ? value as ChannelPageSize : 6
@@ -304,7 +303,7 @@ const InlineRates = memo(function InlineRates({ channelID }: { channelID: number
         </div>
         {/* 固定 2 行预览底部淡出提示 */}
         {hasOverflow ? (
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-4 bg-linear-to-t from-background to-transparent" />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-4 bg-linear-to-t from-card to-transparent" />
         ) : null}
       </div>
     </div>
@@ -350,26 +349,36 @@ function ChannelGroupsDialog({
     setLoading(true)
     setError(null)
 
-    Promise.all(
+    Promise.allSettled(
       channels.map(async (channel) => {
         const rates = await apiFetch<RateSnapshot[]>(`/channels/${channel.id}/rates`)
         return { channel, rates }
       }),
     )
-      .then((result) => {
+      .then((results) => {
         if (cancelled) return
-        setRows(
-          result.flatMap(({ channel, rates }) =>
-            rates.map((rate) => ({
-              key: `${channel.id}-${rate.id}`,
-              channel,
-              rate,
-            })),
-          ),
-        )
-      })
-      .catch((e: Error) => {
-        if (!cancelled) setError(e.message || "加载分组失败")
+        const nextRows: ChannelGroupRow[] = []
+        let failedCount = 0
+        for (const item of results) {
+          if (item.status === "fulfilled") {
+            const { channel, rates } = item.value
+            for (const rate of rates) {
+              nextRows.push({
+                key: `${channel.id}-${rate.id}`,
+                channel,
+                rate,
+              })
+            }
+          } else {
+            failedCount += 1
+          }
+        }
+        setRows(nextRows)
+        if (failedCount > 0 && nextRows.length === 0) {
+          setError("加载分组失败")
+        } else if (failedCount > 0) {
+          setError(`部分渠道（${failedCount} 个）分组加载失败`)
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false)
@@ -440,6 +449,12 @@ function ChannelGroupsDialog({
           </Select>
         </div>
 
+        {error && rows.length > 0 ? (
+          <div role="alert" className="rounded-md border border-warning/35 bg-warning/10 px-3 py-1.5 text-xs text-warning">
+            {error}
+          </div>
+        ) : null}
+
         <ScrollArea className="h-[60vh] rounded-md border">
           <Table className="text-xs">
             <TableHeader>
@@ -458,7 +473,7 @@ function ChannelGroupsDialog({
                     {"加载中…"}
                   </TableCell>
                 </TableRow>
-              ) : error ? (
+              ) : error && rows.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={5} className="h-24 text-center text-xs text-danger">
                     {error}
@@ -682,7 +697,7 @@ export function ChannelCards() {
     const next = value === "all" ? "all" : Number(value) as ChannelPageSize
     setPageSize(next)
     setPage(1)
-    window.localStorage.setItem(CHANNEL_PAGE_SIZE_KEY, String(next))
+    safeStorageSet(CHANNEL_PAGE_SIZE_KEY, String(next))
   }
 
   function clearHideTimer(id: number) {
@@ -714,7 +729,7 @@ export function ChannelCards() {
     setSyncState((s) => ({ ...s, [id]: fn(s[id] ?? emptySyncState()) }))
   }
 
-  async function startStream(channel: Channel, action: "sync" | "test-login") {
+  const startStream = useCallback(async (channel: Channel, action: "sync" | "test-login") => {
     clearHideTimer(channel.id)
     patchSync(channel.id, () => ({
       running: true,
@@ -760,7 +775,7 @@ export function ChannelCards() {
     } finally {
       refresh()
     }
-  }
+  }, [refresh])
 
   async function startBulkSync() {
     const list = (channels ?? []).filter((channel) => channel.monitor_enabled)
@@ -828,7 +843,7 @@ export function ChannelCards() {
     }
   }
 
-  async function withBusy(key: string, fn: () => Promise<unknown>) {
+  const withBusy = useCallback(async (key: string, fn: () => Promise<unknown>) => {
     setBusyAction(key)
     try {
       await fn()
@@ -839,7 +854,47 @@ export function ChannelCards() {
     } finally {
       setBusyAction(null)
     }
-  }
+  }, [refresh])
+
+  const handleEditChannel = useCallback((channel: Channel) => {
+    setEditing(channel)
+    setCreating(true)
+  }, [])
+
+  const handleToggleMonitor = useCallback((channel: Channel) => {
+    void withBusy(`toggle-${channel.id}`, () =>
+      apiFetch(`/channels/${channel.id}/${channel.monitor_enabled ? "disable" : "enable"}`, {
+        method: "POST",
+      }),
+    )
+  }, [withBusy])
+
+  const handleClearLogin = useCallback(async (channel: Channel) => {
+    const ok = await confirm({
+      title: `清空 ${channel.name} 的登录信息？`,
+      description: "将清空缓存会话；Token 模式还会清空已保存的 Access Token、Refresh Token 和 NewAPI Cookie。账号密码本身不会删除。",
+      confirmLabel: "清空",
+      destructive: true,
+    })
+    if (!ok) return
+    void withBusy(`clear-login-${channel.id}`, async () => {
+      await apiFetch(`/channels/${channel.id}/clear-login-info`, { method: "POST" })
+      toast.success("已清空登录信息")
+    })
+  }, [confirm, withBusy])
+
+  const handleDeleteChannel = useCallback(async (channel: Channel) => {
+    const ok = await confirm({
+      title: `删除渠道 ${channel.name}？`,
+      description: "删除后该渠道的余额历史、倍率快照与登录凭据都将一并清除，且无法恢复。",
+      confirmLabel: "删除",
+      destructive: true,
+    })
+    if (!ok) return
+    void withBusy(`delete-${channel.id}`, () =>
+      apiFetch(`/channels/${channel.id}`, { method: "DELETE" }),
+    )
+  }, [confirm, withBusy])
 
   function renderRedeemSummary(result: ChannelRedeemResult) {
     if (result.type === "subscription") {
@@ -940,292 +995,27 @@ export function ChannelCards() {
       ) : (
         <div className="flex flex-1 flex-col">
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] items-stretch gap-3">
-            {visibleChannels.map((c) => {
-              const status = statusOf(c)
-              const meta = statusMap[status]
-              const changedToday = changesByChannel.has(c.id)
-              return (
-                <Card
-                  key={c.id}
-                  className={cn(
-                    "@container/channel-card flex h-full min-w-0 flex-col gap-0 border border-border p-2.5 shadow-none sm:p-3",
-                    c.monitor_enabled && status === "failed"
-                      ? "border-danger/40 ops-card-breathe-danger"
-                      : c.monitor_enabled && status === "low"
-                        ? "border-amber-500/35 ops-card-breathe-warning"
-                        : c.monitor_enabled && status === "healthy"
-                          ? "ops-card-breathe-success"
-                          : "",
-                  )}
-                >
-                  <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1.5">
-                    <span className="break-words text-sm font-semibold text-foreground">{c.name}</span>
-                    <div className="col-span-2 row-start-2 flex min-w-0 flex-wrap items-center gap-1">
-                      <span
-                        className={cn(
-                          "inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium ring-1 ring-inset",
-                          c.type === "newapi"
-                            ? "bg-brand/10 text-brand ring-brand/20"
-                            : "bg-sky-500/10 text-sky-700 ring-sky-500/25 dark:text-sky-300",
-                        )}
-                      >
-                        {channelTypeLabel(c.type)}
-                      </span>
-                      {!c.monitor_enabled ? (
-                        <span className="inline-flex items-center rounded bg-warning/10 px-1.5 py-0.5 text-[10px] font-medium text-warning ring-1 ring-inset ring-warning/20">
-                          {"已暂停"}
-                        </span>
-                      ) : null}
-                      {isLowBalance(c) ? (
-                        <span className="inline-flex items-center rounded bg-warning/10 px-1.5 py-0.5 text-[10px] font-medium text-warning ring-1 ring-inset ring-warning/20">
-                          余额不足
-                        </span>
-                      ) : null}
-                      {changedToday && c.monitor_enabled && !c.last_error ? (
-                        <span className="inline-flex items-center rounded bg-brand/10 px-1.5 py-0.5 text-[10px] font-medium text-brand ring-1 ring-inset ring-brand/20">
-                          今日变价
-                        </span>
-                      ) : null}
-                    </div>
-                    <div className="col-start-2 row-start-1 flex shrink-0 items-center gap-1.5">
-                      <div className="text-right text-[10px] leading-4 text-muted-foreground">
-                        <p>{relativeTime(c.last_balance_at ?? c.updated_at)}</p>
-                      </div>
-                      <Tooltip delayDuration={150}>
-                        <TooltipTrigger asChild>
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            className="size-7 text-muted-foreground hover:text-foreground"
-                            aria-label={`编辑 ${c.name} 渠道配置`}
-                            onClick={() => {
-                              setEditing(c)
-                              setCreating(true)
-                            }}
-                          >
-                            <Pencil className="size-3.5" />
-                          </Button>
-                        </TooltipTrigger>
-                        <TooltipContent side="top" className="text-xs">
-                          {"编辑渠道配置"}
-                        </TooltipContent>
-                      </Tooltip>
-                      <Tooltip delayDuration={150}>
-                        <TooltipTrigger asChild>
-                          <Button
-                            asChild
-                            variant="ghost"
-                            size="icon-sm"
-                            className="size-7 text-muted-foreground hover:text-foreground"
-                          >
-                            <a
-                              href={c.site_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              aria-label={`新窗口打开 ${c.name} 站点地址`}
-                            >
-                              <ExternalLink className="size-3.5" />
-                            </a>
-                          </Button>
-                        </TooltipTrigger>
-                        <TooltipContent side="top" className="text-xs">
-                          {"新窗口打开站点地址"}
-                        </TooltipContent>
-                      </Tooltip>
-                    </div>
-                  </div>
-
-                  <div className="mt-2.5 grid grid-cols-2 gap-1.5 @min-[500px]/channel-card:grid-cols-3">
-                    <StatTile label="余额">
-                      <Tooltip delayDuration={150}>
-                        <TooltipTrigger asChild>
-                          <span tabIndex={0} className="block break-all rounded-sm font-mono outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring">{money(c.last_balance)}</span>
-                        </TooltipTrigger>
-                        <TooltipContent side="top" className="text-xs">
-                          {rechargeMultiplierTip(c)}
-                        </TooltipContent>
-                      </Tooltip>
-                    </StatTile>
-                    <StatTile label="今日成本">{money(c.today_cost)}</StatTile>
-                    <StatTile label="累计成本">{money(c.total_cost)}</StatTile>
-                    <StatTile label="阈值 / 状态">
-                      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                        <Tooltip delayDuration={150}>
-                          <TooltipTrigger asChild>
-                            <span tabIndex={0} className="break-all rounded-sm text-[11px] font-medium text-foreground outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring">
-                              {c.balance_threshold > 0 ? money(c.balance_threshold) : "未设置"}
-                            </span>
-                          </TooltipTrigger>
-                          <TooltipContent side="top" className="text-xs">
-                            {c.balance_threshold > 0
-                              ? `余额低于 ${money(c.balance_threshold)} 时通知`
-                              : "未开启低余额通知"}
-                          </TooltipContent>
-                        </Tooltip>
-                        <span className="text-[10px] text-muted-foreground">/</span>
-                        <span className={cn("inline-flex shrink-0 items-center rounded-full px-1.5 py-0.5 text-[10px] font-medium ring-1 ring-inset", meta.cls)}>
-                          {meta.label}
-                        </span>
-                      </div>
-                    </StatTile>
-                    <ChannelSubscriptionUsageMetricTiles channel={c} />
-                    {c.last_error ? (
-                      <div className="col-span-full rounded-md border border-border bg-muted/20 px-2.5 py-2">
-                        <p className="max-h-16 overflow-y-auto whitespace-pre-wrap break-words pr-1 text-[11px] leading-4 text-danger" title={c.last_error}>
-                          {c.last_error}
-                        </p>
-                      </div>
-                    ) : null}
-                  </div>
-
-                  <InlineRates channelID={c.id} />
-
-                  <div className="mt-2.5 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="gap-1 text-xs"
-                      disabled={!!syncState[c.id]?.running || anySyncRunning}
-                      onClick={() => startStream(c, "sync")}
-                    >
-                      <RefreshCw
-                        className={cn("size-3", syncState[c.id]?.running && "animate-spin")}
-                      />
-                      {c.monitor_enabled ? "同步" : "手动同步"}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="gap-1 text-xs"
-                      disabled={!!syncState[c.id]?.running || anySyncRunning}
-                      onClick={() => startStream(c, "test-login")}
-                      >
-                        <LogIn className="size-3" />
-                        {"测试登录"}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="gap-1 text-xs"
-                      onClick={() => setRechargeHistory(c)}
-                    >
-                      <History className="size-3" />
-                      {"记录"}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="gap-1 text-xs"
-                      onClick={() => setRecharging(c)}
-                    >
-                      <CreditCard className="size-3" />
-                      {"打开充值"}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="gap-1 text-xs"
-                      onClick={() => setRedeeming(c)}
-                    >
-                      <Gift className="size-3" />
-                      {"兑换"}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="gap-1 text-xs"
-                      onClick={() => setManagingKeys(c)}
-                    >
-                      <KeyRound className="size-3" />
-                      {"密钥"}
-                    </Button>
-                  </div>
-
-                  <SyncProgressStrip state={syncState[c.id] ?? emptySyncState()} />
-
-                  <div className="mt-auto pt-3">
-                    <div className="flex items-center justify-between gap-2 border-t border-border pt-2.5">
-                      <Button
-                      variant="ghost"
-                      size="sm"
-                      className="gap-1 text-xs text-muted-foreground"
-                      disabled={busyAction === `toggle-${c.id}`}
-                      onClick={() =>
-                        withBusy(`toggle-${c.id}`, () =>
-                          apiFetch(`/channels/${c.id}/${c.monitor_enabled ? "disable" : "enable"}`, {
-                            method: "POST",
-                          }),
-                        )
-                      }
-                    >
-                      {c.monitor_enabled ? (
-                        <Pause className="size-3" />
-                      ) : (
-                        <Play className="size-3" />
-                      )}
-                      {c.monitor_enabled ? "暂停监控" : "恢复监控"}
-                    </Button>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="gap-1 text-xs text-muted-foreground"
-                          disabled={busyAction === `clear-login-${c.id}` || busyAction === `delete-${c.id}`}
-                        >
-                          <MoreHorizontal className="size-3" />
-                          {"更多"}
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-44">
-                        <DropdownMenuItem
-                          disabled={busyAction === `clear-login-${c.id}`}
-                          onSelect={async (e) => {
-                            e.preventDefault()
-                            const ok = await confirm({
-                              title: `清空 ${c.name} 的登录信息？`,
-                              description: "将清空缓存会话；Token 模式还会清空已保存的 Access Token、Refresh Token 和 NewAPI Cookie。账号密码本身不会删除。",
-                              confirmLabel: "清空",
-                              destructive: true,
-                            })
-                            if (!ok) return
-                            void withBusy(`clear-login-${c.id}`, async () => {
-                              await apiFetch(`/channels/${c.id}/clear-login-info`, { method: "POST" })
-                              toast.success("已清空登录信息")
-                            })
-                          }}
-                        >
-                          <XCircle className="size-3.5" />
-                          {"清空登录信息"}
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                          variant="destructive"
-                          disabled={busyAction === `delete-${c.id}`}
-                          onSelect={async (e) => {
-                            e.preventDefault()
-                            const ok = await confirm({
-                              title: `删除渠道 ${c.name}？`,
-                              description: "删除后该渠道的余额历史、倍率快照与登录凭据都将一并清除，且无法恢复。",
-                              confirmLabel: "删除",
-                              destructive: true,
-                            })
-                            if (!ok) return
-                            void withBusy(`delete-${c.id}`, () =>
-                              apiFetch(`/channels/${c.id}`, { method: "DELETE" }),
-                            )
-                          }}
-                        >
-                          <Trash2 className="size-3.5" />
-                          {"删除"}
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                    </div>
-                  </div>
-                </Card>
-              )
-            })}
+            {visibleChannels.map((c) => (
+              <ChannelCardItem
+                key={c.id}
+                channel={c}
+                changedToday={changesByChannel.has(c.id)}
+                syncState={syncState[c.id]}
+                anySyncRunning={anySyncRunning}
+                toggleBusy={busyAction === `toggle-${c.id}`}
+                clearLoginBusy={busyAction === `clear-login-${c.id}`}
+                deleteBusy={busyAction === `delete-${c.id}`}
+                onEdit={handleEditChannel}
+                onSync={startStream}
+                onOpenRechargeHistory={setRechargeHistory}
+                onOpenRecharge={setRecharging}
+                onOpenRedeem={setRedeeming}
+                onOpenKeys={setManagingKeys}
+                onToggleMonitor={handleToggleMonitor}
+                onClearLogin={handleClearLogin}
+                onDelete={handleDeleteChannel}
+              />
+            ))}
           </div>
 
           <div className="mt-auto pt-3">
@@ -1379,3 +1169,311 @@ export function ChannelCards() {
     </section>
   )
 }
+
+interface ChannelCardItemProps {
+  channel: Channel
+  changedToday: boolean
+  syncState?: ChannelSyncState
+  anySyncRunning: boolean
+  toggleBusy: boolean
+  clearLoginBusy: boolean
+  deleteBusy: boolean
+  onEdit: (channel: Channel) => void
+  onSync: (channel: Channel, action: "sync" | "test-login") => void
+  onOpenRechargeHistory: (channel: Channel) => void
+  onOpenRecharge: (channel: Channel) => void
+  onOpenRedeem: (channel: Channel) => void
+  onOpenKeys: (channel: Channel) => void
+  onToggleMonitor: (channel: Channel) => void
+  onClearLogin: (channel: Channel) => void
+  onDelete: (channel: Channel) => void
+}
+
+const ChannelCardItem = memo(function ChannelCardItem({
+  channel: c,
+  changedToday,
+  syncState,
+  anySyncRunning,
+  toggleBusy,
+  clearLoginBusy,
+  deleteBusy,
+  onEdit,
+  onSync,
+  onOpenRechargeHistory,
+  onOpenRecharge,
+  onOpenRedeem,
+  onOpenKeys,
+  onToggleMonitor,
+  onClearLogin,
+  onDelete,
+}: ChannelCardItemProps) {
+  const status = statusOf(c)
+  const meta = statusMap[status]
+  const safeSiteUrl = safeExternalURL(c.site_url)
+  const syncRunning = Boolean(syncState?.running)
+
+  return (
+    <Card
+      className={cn(
+        "@container/channel-card flex h-full min-w-0 flex-col gap-0 border border-border p-2.5 shadow-none sm:p-3",
+        c.monitor_enabled && status === "failed"
+          ? "border-danger/40 ops-card-breathe-danger"
+          : c.monitor_enabled && status === "low"
+            ? "border-amber-500/35 ops-card-breathe-warning"
+            : c.monitor_enabled && status === "healthy"
+              ? "ops-card-breathe-success"
+              : "",
+      )}
+    >
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1.5">
+        <span className="break-words text-sm font-semibold text-foreground">{c.name}</span>
+        <div className="col-span-2 row-start-2 flex min-w-0 flex-wrap items-center gap-1">
+          <span
+            className={cn(
+              "inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium ring-1 ring-inset",
+              c.type === "newapi"
+                ? "bg-brand/10 text-brand ring-brand/20"
+                : "bg-sky-500/10 text-sky-700 ring-sky-500/25 dark:text-sky-300",
+            )}
+          >
+            {channelTypeLabel(c.type)}
+          </span>
+          {!c.monitor_enabled ? (
+            <span className="inline-flex items-center rounded bg-warning/10 px-1.5 py-0.5 text-[10px] font-medium text-warning ring-1 ring-inset ring-warning/20">
+              {"已暂停"}
+            </span>
+          ) : null}
+          {isLowBalance(c) ? (
+            <span className="inline-flex items-center rounded bg-warning/10 px-1.5 py-0.5 text-[10px] font-medium text-warning ring-1 ring-inset ring-warning/20">
+              余额不足
+            </span>
+          ) : null}
+          {changedToday && c.monitor_enabled && !c.last_error ? (
+            <span className="inline-flex items-center rounded bg-brand/10 px-1.5 py-0.5 text-[10px] font-medium text-brand ring-1 ring-inset ring-brand/20">
+              今日变价
+            </span>
+          ) : null}
+        </div>
+        <div className="col-start-2 row-start-1 flex shrink-0 items-center gap-1.5">
+          <div className="text-right text-[10px] leading-4 text-muted-foreground">
+            <p>{relativeTime(c.last_balance_at ?? c.updated_at)}</p>
+          </div>
+          <Tooltip delayDuration={150}>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="size-7 text-muted-foreground hover:text-foreground"
+                aria-label={`编辑 ${c.name} 渠道配置`}
+                onClick={() => onEdit(c)}
+              >
+                <Pencil className="size-3.5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="top" className="text-xs">
+              {"编辑渠道配置"}
+            </TooltipContent>
+          </Tooltip>
+          <Tooltip delayDuration={150}>
+            <TooltipTrigger asChild>
+              {safeSiteUrl ? (
+                <Button
+                  asChild
+                  variant="ghost"
+                  size="icon-sm"
+                  className="size-7 text-muted-foreground hover:text-foreground"
+                >
+                  <a
+                    href={safeSiteUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`新窗口打开 ${c.name} 站点地址`}
+                  >
+                    <ExternalLink className="size-3.5" />
+                  </a>
+                </Button>
+              ) : (
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="size-7 text-muted-foreground"
+                  disabled
+                  aria-label={`${c.name} 站点地址不可用`}
+                >
+                  <ExternalLink className="size-3.5" />
+                </Button>
+              )}
+            </TooltipTrigger>
+            <TooltipContent side="top" className="text-xs">
+              {safeSiteUrl ? "新窗口打开站点地址" : "站点地址无效"}
+            </TooltipContent>
+          </Tooltip>
+        </div>
+      </div>
+
+      <div className="mt-2.5 grid grid-cols-2 gap-1.5 @min-[500px]/channel-card:grid-cols-3">
+        <StatTile label="余额">
+          <Tooltip delayDuration={150}>
+            <TooltipTrigger asChild>
+              <span tabIndex={0} className="block break-all rounded-sm font-mono outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring">{money(c.last_balance)}</span>
+            </TooltipTrigger>
+            <TooltipContent side="top" className="text-xs">
+              {rechargeMultiplierTip(c)}
+            </TooltipContent>
+          </Tooltip>
+        </StatTile>
+        <StatTile label="今日成本">{money(c.today_cost)}</StatTile>
+        <StatTile label="累计成本">{money(c.total_cost)}</StatTile>
+        <StatTile label="阈值 / 状态">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+            <Tooltip delayDuration={150}>
+              <TooltipTrigger asChild>
+                <span tabIndex={0} className="break-all rounded-sm text-[11px] font-medium text-foreground outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring">
+                  {c.balance_threshold > 0 ? money(c.balance_threshold) : "未设置"}
+                </span>
+              </TooltipTrigger>
+              <TooltipContent side="top" className="text-xs">
+                {c.balance_threshold > 0
+                  ? `余额低于 ${money(c.balance_threshold)} 时通知`
+                  : "未开启低余额通知"}
+              </TooltipContent>
+            </Tooltip>
+            <span className="text-[10px] text-muted-foreground">/</span>
+            <span className={cn("inline-flex shrink-0 items-center rounded-full px-1.5 py-0.5 text-[10px] font-medium ring-1 ring-inset", meta.cls)}>
+              {meta.label}
+            </span>
+          </div>
+        </StatTile>
+        <ChannelSubscriptionUsageMetricTiles channel={c} />
+        {c.last_error ? (
+          <div className="col-span-full rounded-md border border-border bg-muted/20 px-2.5 py-2">
+            <p className="max-h-16 overflow-y-auto whitespace-pre-wrap break-words pr-1 text-[11px] leading-4 text-danger" title={c.last_error}>
+              {c.last_error}
+            </p>
+          </div>
+        ) : null}
+      </div>
+
+      <InlineRates channelID={c.id} />
+
+      <div className="mt-2.5 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+        <Button
+          variant="outline"
+          size="sm"
+          className="gap-1 text-xs"
+          disabled={syncRunning || anySyncRunning}
+          onClick={() => onSync(c, "sync")}
+        >
+          <RefreshCw
+            className={cn("size-3", syncRunning && "animate-spin")}
+          />
+          {c.monitor_enabled ? "同步" : "手动同步"}
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          className="gap-1 text-xs"
+          disabled={syncRunning || anySyncRunning}
+          onClick={() => onSync(c, "test-login")}
+        >
+          <LogIn className="size-3" />
+          {"测试登录"}
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          className="gap-1 text-xs"
+          onClick={() => onOpenRechargeHistory(c)}
+        >
+          <History className="size-3" />
+          {"记录"}
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          className="gap-1 text-xs"
+          onClick={() => onOpenRecharge(c)}
+        >
+          <CreditCard className="size-3" />
+          {"打开充值"}
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          className="gap-1 text-xs"
+          onClick={() => onOpenRedeem(c)}
+        >
+          <Gift className="size-3" />
+          {"兑换"}
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          className="gap-1 text-xs"
+          onClick={() => onOpenKeys(c)}
+        >
+          <KeyRound className="size-3" />
+          {"密钥"}
+        </Button>
+      </div>
+
+      <SyncProgressStrip state={syncState ?? emptySyncState()} />
+
+      <div className="mt-auto pt-3">
+        <div className="flex items-center justify-between gap-2 border-t border-border pt-2.5">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="gap-1 text-xs text-muted-foreground"
+            disabled={toggleBusy}
+            onClick={() => onToggleMonitor(c)}
+          >
+            {c.monitor_enabled ? (
+              <Pause className="size-3" />
+            ) : (
+              <Play className="size-3" />
+            )}
+            {c.monitor_enabled ? "暂停监控" : "恢复监控"}
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="gap-1 text-xs text-muted-foreground"
+                disabled={clearLoginBusy || deleteBusy}
+              >
+                <MoreHorizontal className="size-3" />
+                {"更多"}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-44">
+              <DropdownMenuItem
+                disabled={clearLoginBusy}
+                onSelect={(e) => {
+                  e.preventDefault()
+                  void onClearLogin(c)
+                }}
+              >
+                <XCircle className="size-3.5" />
+                {"清空登录信息"}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                variant="destructive"
+                disabled={deleteBusy}
+                onSelect={(e) => {
+                  e.preventDefault()
+                  void onDelete(c)
+                }}
+              >
+                <Trash2 className="size-3.5" />
+                {"删除"}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </div>
+    </Card>
+  )
+})

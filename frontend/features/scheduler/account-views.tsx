@@ -1,6 +1,6 @@
 "use client"
 
-import { type ReactNode } from "react"
+import { memo, type ReactNode } from "react"
 import {
   ChevronRight,
   Pause,
@@ -203,7 +203,7 @@ export function PoolMiniStat({
   )
 }
 
-export function AccountCards({
+export const AccountCards = memo(function AccountCards({
   section,
   mode,
   canWrite,
@@ -297,9 +297,9 @@ export function AccountCards({
       ))}
     </div>
   )
-}
+})
 
-export function AccountTable({
+export const AccountTable = memo(function AccountTable({
   section,
   mode,
   canWrite,
@@ -440,9 +440,9 @@ export function AccountTable({
       </Table>
     </div>
   )
-}
+})
 
-export function AccountChecklist({
+export const AccountChecklist = memo(function AccountChecklist({
   section,
   mode,
   canWrite,
@@ -525,7 +525,7 @@ export function AccountChecklist({
       ))}
     </div>
   )
-}
+})
 
 export function AccountPriorityControl({
   account,

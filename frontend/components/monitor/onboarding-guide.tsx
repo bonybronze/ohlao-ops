@@ -7,12 +7,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { QuickBootstrapDialog } from "@/components/monitor/quick-bootstrap-dialog"
 import { useAddChannel } from "@/lib/add-channel-context"
 import { useChannels, useNotificationChannels, useSystemCapabilities } from "@/lib/queries"
+import { safeStorageGet, safeStorageSet } from "@/lib/utils"
 
 const ONBOARDING_DISMISSED_KEY = "ohlao_ops_onboarding_dismissed_v1"
 
 function readDismissed() {
-  if (typeof window === "undefined") return false
-  return window.localStorage.getItem(ONBOARDING_DISMISSED_KEY) === "1"
+  return safeStorageGet(ONBOARDING_DISMISSED_KEY) === "1"
 }
 
 export function OnboardingGuide() {
@@ -34,9 +34,7 @@ export function OnboardingGuide() {
 
   function dismiss() {
     setDismissed(true)
-    if (typeof window !== "undefined") {
-      window.localStorage.setItem(ONBOARDING_DISMISSED_KEY, "1")
-    }
+    safeStorageSet(ONBOARDING_DISMISSED_KEY, "1")
   }
 
   const steps = [

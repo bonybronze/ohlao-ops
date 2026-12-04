@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { Link, useLocation } from "react-router-dom"
 import { useTheme } from "next-themes"
 import { Check, ChevronDown, Copy, LogOut, Minus, Palette, Pencil, Plus, Power, RefreshCw, Search, Settings, Square, X } from "lucide-react"
@@ -40,7 +40,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import { cn } from "@/lib/utils"
+import { cn, safeStorageGet, safeStorageSet } from "@/lib/utils"
 import { useAuth } from "@/lib/auth-context"
 import { apiFetch } from "@/lib/api"
 import { useAddOwnedSite } from "@/lib/add-owned-site-context"
@@ -96,7 +96,7 @@ function GitHubMark() {
 export function MonitorHeader() {
   const location = useLocation()
   const { resolvedTheme, setTheme } = useTheme()
-  const { design, palette, density, font, fontSize, setDesign, setPalette, setDensity, setFont, setFontSize, resetAppearance } = useDesignPreferences()
+  const { design, palette, density, font, fontSize, setDesign, setPalette, setDensity, setFont, setFontSize, applyAppearanceBundle, resetAppearance } = useDesignPreferences()
   const { username, authDisabled, logout } = useAuth()
   const { openAddSite, openAddPool, openEditSite } = useAddOwnedSite()
   const { selectedInstanceID, selectInstance: setSelectedInstanceID } = useOpsWorkspace()
@@ -118,6 +118,7 @@ export function MonitorHeader() {
   const [mainInstanceDatabasePortDraft, setMainInstanceDatabasePortDraft] = useState("")
   const [savingMainInstance, setSavingMainInstance] = useState(false)
   const [mainInstanceDialogOpen, setMainInstanceDialogOpen] = useState(false)
+  const refreshTimerRef = useRef<number | null>(null)
   const [windowMaximized, setWindowMaximized] = useState(false)
 
   const appTitle = normalizeBrandTitle(appVersion.data?.title)
@@ -149,9 +150,11 @@ export function MonitorHeader() {
     }
   }, [frameless])
 
+  const crumb = workspaceBreadcrumb(location.pathname, location.search)
+
   useEffect(() => {
-    document.title = appTitle
-  }, [appTitle])
+    document.title = crumb.page ? `${crumb.page} · ${appTitle}` : appTitle
+  }, [appTitle, crumb.page])
 
   /**
    * 找出所有渠道中最近一次采集时间——这是"上次采集"展示的依据，
@@ -189,10 +192,20 @@ export function MonitorHeader() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [channels.loading, instances, ownedSites.loading, selectedInstanceID, systemConfig.loading])
 
+  useEffect(() => {
+    return () => {
+      if (refreshTimerRef.current != null) window.clearTimeout(refreshTimerRef.current)
+    }
+  }, [])
+
   function handleRefresh() {
     setSyncing(true)
     refresh()
-    setTimeout(() => setSyncing(false), 800)
+    if (refreshTimerRef.current != null) window.clearTimeout(refreshTimerRef.current)
+    refreshTimerRef.current = window.setTimeout(() => {
+      setSyncing(false)
+      refreshTimerRef.current = null
+    }, 800)
   }
 
   async function handleDesktopQuit() {
@@ -262,7 +275,7 @@ export function MonitorHeader() {
         }),
       })
       setMainInstanceName(nextName)
-      window.localStorage.setItem(MAIN_INSTANCE_NAME_KEY, nextName)
+      safeStorageSet(MAIN_INSTANCE_NAME_KEY, nextName)
       mainInstanceConfig.refetch()
       setMainInstanceDialogOpen(false)
       toast.success("主实例配置已保存")
@@ -276,7 +289,6 @@ export function MonitorHeader() {
   const poolPage = location.pathname === "/pools" || location.pathname === "/status"
   const ledgerPage = location.pathname.startsWith("/ledger") || location.pathname.startsWith("/analysis")
   const globalPage = workspaceSection(location.pathname) === "/settings"
-  const crumb = workspaceBreadcrumb(location.pathname, location.search)
 
   return (
     <header
@@ -492,8 +504,15 @@ export function MonitorHeader() {
           }}
           onBundleSelect={(bundle) => {
             withThemeTransition(() => {
-              setDesign(bundle.design as DesignPreset)
-              setPalette(bundle.palette as PalettePreset)
+              if (applyAppearanceBundle) {
+                applyAppearanceBundle({
+                  design: bundle.design as DesignPreset,
+                  palette: bundle.palette as PalettePreset,
+                })
+              } else {
+                setDesign(bundle.design as DesignPreset)
+                setPalette(bundle.palette as PalettePreset)
+              }
               setTheme(bundle.mode)
             })
           }}
@@ -665,8 +684,7 @@ export function MonitorHeader() {
 }
 
 function readMainInstanceName() {
-  if (typeof window === "undefined") return DEFAULT_MAIN_INSTANCE_NAME
-  return window.localStorage.getItem(MAIN_INSTANCE_NAME_KEY) || DEFAULT_MAIN_INSTANCE_NAME
+  return safeStorageGet(MAIN_INSTANCE_NAME_KEY) || DEFAULT_MAIN_INSTANCE_NAME
 }
 
 function buildHeaderInstances(sites: OwnedSite[], channels: Channel[], multiInstanceEnabled: boolean, mainInstanceName: string): HeaderInstance[] {

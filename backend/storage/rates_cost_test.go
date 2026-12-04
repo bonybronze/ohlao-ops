@@ -444,3 +444,79 @@ func TestDeleteArchivedUsageRecordsBeforeKeepsUnconfirmedAndRecentRows(t *testin
 		t.Fatalf("remaining rows = %d, want 2", remaining)
 	}
 }
+
+func TestSyncChannelRatesHandlesCreateUpdateTouchDelete(t *testing.T) {
+	rates := openRatesCostTestDB(t)
+	t1 := time.Date(2026, 12, 4, 10, 0, 0, 0, time.UTC)
+	if err := rates.SyncChannelRates(7, RateSyncBatch{
+		CreateSnapshots: []RateSnapshot{
+			{ModelName: "alpha", Description: "d1", Ratio: 1.0, CompletionRatio: 2.0},
+			{ModelName: "beta", Description: "d2", Ratio: 2.0, CompletionRatio: 3.0},
+			{ModelName: "gamma", Description: "d3", Ratio: 3.0, CompletionRatio: 4.0},
+		},
+		SyncedAt: t1,
+	}); err != nil {
+		t.Fatalf("initial sync: %v", err)
+	}
+
+	existing, err := rates.ListByChannel(7)
+	if err != nil || len(existing) != 3 {
+		t.Fatalf("initial list = %d err=%v", len(existing), err)
+	}
+	byName := map[string]RateSnapshot{}
+	for _, item := range existing {
+		byName[item.ModelName] = item
+	}
+
+	t2 := t1.Add(15 * time.Minute)
+	oldRatio := 2.0
+	oldComp := 3.0
+	if err := rates.SyncChannelRates(7, RateSyncBatch{
+		CreateSnapshots: []RateSnapshot{
+			{ModelName: "delta", Description: "d4", Ratio: 4.0, CompletionRatio: 5.0},
+		},
+		UpdateSnapshots: []RateSnapshot{
+			{ID: byName["beta"].ID, ModelName: "beta", Description: "d2-new", Ratio: 2.5, CompletionRatio: 3.5},
+		},
+		TouchModelNames: []string{"alpha"},
+		Changes: []RateChangeLog{
+			{ModelName: "beta", OldRatio: &oldRatio, NewRatio: 2.5, OldCompletionRatio: &oldComp, NewCompletionRatio: 3.5},
+		},
+		DeleteModels: []string{"gamma"},
+		SyncedAt:     t2,
+	}); err != nil {
+		t.Fatalf("second sync: %v", err)
+	}
+
+	after, err := rates.ListByChannel(7)
+	if err != nil {
+		t.Fatalf("list after sync: %v", err)
+	}
+	if len(after) != 3 {
+		t.Fatalf("after count = %d, want 3", len(after))
+	}
+	afterMap := map[string]RateSnapshot{}
+	for _, item := range after {
+		afterMap[item.ModelName] = item
+	}
+	if _, ok := afterMap["gamma"]; ok {
+		t.Fatal("gamma should have been deleted")
+	}
+	if !afterMap["alpha"].FirstSeenAt.Equal(t1) || !afterMap["alpha"].LastSeenAt.Equal(t2) {
+		t.Fatalf("alpha timestamps = (%v, %v), want (%v, %v)", afterMap["alpha"].FirstSeenAt, afterMap["alpha"].LastSeenAt, t1, t2)
+	}
+	if afterMap["beta"].Ratio != 2.5 || afterMap["beta"].Description != "d2-new" {
+		t.Fatalf("beta not updated: %+v", afterMap["beta"])
+	}
+	if afterMap["delta"].Ratio != 4.0 || !afterMap["delta"].FirstSeenAt.Equal(t2) {
+		t.Fatalf("delta not created properly: %+v", afterMap["delta"])
+	}
+
+	var logs []RateChangeLog
+	if err := rates.db.Where("channel_id = ?", 7).Find(&logs).Error; err != nil {
+		t.Fatalf("query change logs: %v", err)
+	}
+	if len(logs) != 1 || logs[0].ModelName != "beta" || logs[0].NewRatio != 2.5 {
+		t.Fatalf("unexpected change logs: %+v", logs)
+	}
+}

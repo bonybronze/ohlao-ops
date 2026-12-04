@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -173,5 +174,63 @@ func TestBuildNotifyPolicyIncludesRateMarginInversionCooldown(t *testing.T) {
 	}
 	if policy.BalanceLowCooldown != 60*time.Minute || policy.NotificationPrefix != "OHLao Ops" || policy.SendMaxAttempts != 3 {
 		t.Fatalf("unexpected built policy: %+v", policy)
+	}
+}
+
+func TestApplyFromFileConcurrent(t *testing.T) {
+	cfgPath := filepath.Join(t.TempDir(), "config.yaml")
+	if err := config.Save(cfgPath, &config.Config{
+		App: config.AppConfig{Title: "Concurrent"},
+		Scheduler: config.SchedulerConfig{
+			BalanceCron: "0 */15 * * * *",
+			RateCron:    "0 */30 * * * *",
+		},
+	}); err != nil {
+		t.Fatalf("save config: %v", err)
+	}
+
+	var mu sync.Mutex
+	var created []*scheduler.Scheduler
+	factory := func(sc config.SchedulerConfig, pc config.ProxyConfig) *scheduler.Scheduler {
+		s := scheduler.New(sc, nil, nil, nil, nil, nil, nil, nil, pc, slog.New(slog.NewTextHandler(io.Discard, nil)))
+		mu.Lock()
+		created = append(created, s)
+		mu.Unlock()
+		return s
+	}
+
+	mgr := New(cfgPath, "unit-secret", slog.New(slog.NewTextHandler(io.Discard, nil)), nil, nil, nil, nil, nil, config.ProxyConfig{}, config.UpstreamConfig{}, factory)
+	t.Cleanup(func() {
+		mu.Lock()
+		list := append([]*scheduler.Scheduler(nil), created...)
+		mu.Unlock()
+		for _, s := range list {
+			s.Stop()
+		}
+	})
+
+	const callers = 8
+	var wg sync.WaitGroup
+	errs := make(chan error, callers)
+	for i := 0; i < callers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, err := mgr.ApplyFromFile()
+			errs <- err
+		}()
+	}
+	wg.Wait()
+	close(errs)
+
+	for err := range errs {
+		if err != nil {
+			t.Fatalf("concurrent ApplyFromFile error: %v", err)
+		}
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(created) != callers {
+		t.Fatalf("created schedulers = %d, want %d", len(created), callers)
 	}
 }

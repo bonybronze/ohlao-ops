@@ -314,13 +314,20 @@ export function OwnedMonitorManageRow({
           <RefreshCw className={cn("size-3.5", checking === site.id ? "animate-spin" : "")} />
           检测
         </Button>
-        <Button variant="ghost" size="icon" className="size-8" onClick={() => onEdit(site)}>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-8"
+          aria-label={`编辑 ${site.name}`}
+          onClick={() => onEdit(site)}
+        >
           <Pencil className="size-3.5" />
         </Button>
         <Button
           variant="ghost"
           size="icon"
           className="size-8 text-danger hover:text-danger"
+          aria-label={`删除 ${site.name}`}
           disabled={deleting === site.id}
           onClick={() => onDelete(site)}
         >

@@ -265,14 +265,12 @@ func dispatchOHLaoRateGuardNotifications(d *Deps, items []ohlaoRateMonitorItem, 
 		return
 	}
 	dispatchOHLaoRateMarginAlerts(d, filterOHLaoRateGuardExemptItems(items, exempt))
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-		defer cancel()
+	d.launchAsync(20*time.Second, func(ctx context.Context) {
 		if err := dispatchOHLaoRateGuardTransitions(ctx, d, transitions); err != nil && d.Log != nil {
 			d.Log.Warn("rate guard transition notification failed; database changes remain committed", "err", err)
 		}
 		dispatchOHLaoRateMonitorSyncFailureAlerts(ctx, d, itemErrors)
-	}()
+	})
 }
 
 func dispatchOHLaoRateMonitorSyncFailureAlerts(ctx context.Context, d *Deps, itemErrors []ohlaoRateMonitorError) {

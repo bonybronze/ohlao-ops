@@ -46,6 +46,9 @@ type Scheduler struct {
 	costLedger        func(context.Context) error
 	dailyAccounting   func(context.Context, time.Time, error) error
 	dailyAccountingMu sync.Mutex
+	runCtxMu          sync.Mutex
+	runCtx            context.Context
+	runCancel         context.CancelFunc
 }
 
 func New(
@@ -61,6 +64,7 @@ func New(
 	log *slog.Logger,
 ) *Scheduler {
 	loc := loadSchedulerLocation()
+	runCtx, runCancel := context.WithCancel(context.Background())
 	return &Scheduler{
 		cfg:           cfg.WithDefaults(),
 		log:           log,
@@ -73,6 +77,8 @@ func New(
 		captchas:      captchas,
 		cipher:        cipher,
 		proxy:         proxy,
+		runCtx:        runCtx,
+		runCancel:     runCancel,
 	}
 }
 
@@ -212,6 +218,19 @@ func (s *Scheduler) Start() error {
 	return nil
 }
 
+func (s *Scheduler) newJobContext(timeout time.Duration) (context.Context, context.CancelFunc) {
+	s.runCtxMu.Lock()
+	base := s.runCtx
+	if base == nil {
+		base = context.Background()
+	}
+	s.runCtxMu.Unlock()
+	if timeout > 0 {
+		return context.WithTimeout(base, timeout)
+	}
+	return context.WithCancel(base)
+}
+
 func (s *Scheduler) runAdaptive() {
 	if s.adaptive == nil || !s.cfg.Adaptive.Enabled {
 		return
@@ -220,7 +239,7 @@ func (s *Scheduler) runAdaptive() {
 	if timeout <= 0 {
 		timeout = 8 * time.Second
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	ctx, cancel := s.newJobContext(timeout)
 	defer cancel()
 	if err := s.adaptive.Run(ctx); err != nil && s.log != nil {
 		s.log.Warn("adaptive scheduler run failed", "err", err)
@@ -228,6 +247,15 @@ func (s *Scheduler) runAdaptive() {
 }
 
 func (s *Scheduler) Stop() {
+	if s == nil {
+		return
+	}
+	s.runCtxMu.Lock()
+	cancel := s.runCancel
+	s.runCtxMu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
 	if s.cron != nil {
 		<-s.cron.Stop().Done()
 	}
@@ -250,7 +278,7 @@ func (s *Scheduler) runSecurityGuard() {
 		s.securityGuardMu.Unlock()
 	}()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	ctx, cancel := s.newJobContext(20 * time.Second)
 	defer cancel()
 	if err := s.securityGuard(ctx); err != nil && s.log != nil {
 		s.log.Warn("security guard scan failed", "err", err)
@@ -258,10 +286,17 @@ func (s *Scheduler) runSecurityGuard() {
 }
 
 func (s *Scheduler) runBalance() {
-	defer s.runDailyReconciliation()
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	ctx, cancel := s.newJobContext(5 * time.Minute)
 	defer cancel()
+	defer func() {
+		if ctx.Err() == nil {
+			s.runDailyReconciliation()
+		}
+	}()
 	s.monitor.ScanAllBalances(ctx)
+	if ctx.Err() != nil {
+		return
+	}
 	if s.captchas != nil && s.cipher != nil {
 		if _, err := captcha.RefreshAllBalancesWithProxy(ctx, s.captchas, s.cipher, s.log, s.proxy); err != nil {
 			s.log.Warn("refresh captcha balances failed", "err", err)
@@ -270,9 +305,12 @@ func (s *Scheduler) runBalance() {
 }
 
 func (s *Scheduler) runRates() {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	ctx, cancel := s.newJobContext(5 * time.Minute)
 	defer cancel()
 	s.monitor.ScanAllRates(ctx)
+	if ctx.Err() != nil {
+		return
+	}
 	if s.costLedger != nil {
 		if err := s.costLedger(ctx); err != nil && s.log != nil {
 			s.log.Warn("refresh adaptive account cost ledger failed", "err", err)
@@ -300,7 +338,7 @@ func (s *Scheduler) runRateGuard() {
 		s.rateGuardMu.Unlock()
 	}()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 75*time.Second)
+	ctx, cancel := s.newJobContext(75 * time.Second)
 	defer cancel()
 	if err := s.rateGuard(ctx); err != nil && s.log != nil {
 		s.log.Warn("rate margin guard run failed", "err", err)
@@ -312,7 +350,7 @@ func (s *Scheduler) runDailyReconciliation() {
 		return
 	}
 	defer s.dailyAccountingMu.Unlock()
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
+	ctx, cancel := s.newJobContext(15 * time.Minute)
 	defer cancel()
 	dates, err := s.rates.DueAccountingDates(ctx, time.Now())
 	if err != nil {

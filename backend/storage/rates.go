@@ -87,6 +87,114 @@ func (r *Rates) DeleteSnapshot(channelID uint, modelName string) error {
 	return r.db.Where("channel_id = ? AND model_name = ?", channelID, modelName).Delete(&RateSnapshot{}).Error
 }
 
+// RateSyncBatch 描述单次倍率扫描后的增量持久化计划。
+type RateSyncBatch struct {
+	CreateSnapshots []RateSnapshot
+	UpdateSnapshots []RateSnapshot
+	TouchModelNames []string
+	Changes         []RateChangeLog
+	DeleteModels    []string
+	SyncedAt        time.Time
+}
+
+const rateBatchChunkSize = 400
+
+// SyncChannelRates 在单个事务中批量完成倍率快照的新增、变更、活跃时间刷新、删除与变更日志写入。
+func (r *Rates) SyncChannelRates(channelID uint, batch RateSyncBatch) error {
+	if len(batch.CreateSnapshots) == 0 &&
+		len(batch.UpdateSnapshots) == 0 &&
+		len(batch.TouchModelNames) == 0 &&
+		len(batch.Changes) == 0 &&
+		len(batch.DeleteModels) == 0 {
+		return nil
+	}
+	syncedAt := batch.SyncedAt
+	if syncedAt.IsZero() {
+		syncedAt = time.Now()
+	}
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		for start := 0; start < len(batch.DeleteModels); start += rateBatchChunkSize {
+			end := start + rateBatchChunkSize
+			if end > len(batch.DeleteModels) {
+				end = len(batch.DeleteModels)
+			}
+			if err := tx.Where("channel_id = ? AND model_name IN ?", channelID, batch.DeleteModels[start:end]).
+				Delete(&RateSnapshot{}).Error; err != nil {
+				return err
+			}
+		}
+
+		for i := range batch.UpdateSnapshots {
+			snap := &batch.UpdateSnapshots[i]
+			lastSeen := snap.LastSeenAt
+			if lastSeen.IsZero() {
+				lastSeen = syncedAt
+			}
+			q := tx.Model(&RateSnapshot{})
+			if snap.ID != 0 {
+				q = q.Where("id = ?", snap.ID)
+			} else {
+				q = q.Where("channel_id = ? AND model_name = ?", channelID, snap.ModelName)
+			}
+			if err := q.Updates(map[string]any{
+				"description":      snap.Description,
+				"ratio":            snap.Ratio,
+				"completion_ratio": snap.CompletionRatio,
+				"last_seen_at":     lastSeen,
+			}).Error; err != nil {
+				return err
+			}
+		}
+
+		for start := 0; start < len(batch.TouchModelNames); start += rateBatchChunkSize {
+			end := start + rateBatchChunkSize
+			if end > len(batch.TouchModelNames) {
+				end = len(batch.TouchModelNames)
+			}
+			if err := tx.Model(&RateSnapshot{}).
+				Where("channel_id = ? AND model_name IN ?", channelID, batch.TouchModelNames[start:end]).
+				Update("last_seen_at", syncedAt).Error; err != nil {
+				return err
+			}
+		}
+
+		if len(batch.CreateSnapshots) > 0 {
+			creates := make([]RateSnapshot, len(batch.CreateSnapshots))
+			copy(creates, batch.CreateSnapshots)
+			for i := range creates {
+				creates[i].ChannelID = channelID
+				if creates[i].LastSeenAt.IsZero() {
+					creates[i].LastSeenAt = syncedAt
+				}
+				if creates[i].FirstSeenAt.IsZero() {
+					creates[i].FirstSeenAt = creates[i].LastSeenAt
+				}
+			}
+			if err := tx.Clauses(clause.OnConflict{
+				Columns:   []clause.Column{{Name: "channel_id"}, {Name: "model_name"}},
+				DoUpdates: clause.AssignmentColumns([]string{"description", "ratio", "completion_ratio", "last_seen_at"}),
+			}).CreateInBatches(&creates, 200).Error; err != nil {
+				return err
+			}
+		}
+
+		if len(batch.Changes) > 0 {
+			changes := make([]RateChangeLog, len(batch.Changes))
+			copy(changes, batch.Changes)
+			for i := range changes {
+				changes[i].ChannelID = channelID
+				if changes[i].ChangedAt.IsZero() {
+					changes[i].ChangedAt = syncedAt
+				}
+			}
+			if err := tx.CreateInBatches(&changes, 200).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
 // ListChanges 倒序拉取倍率变化日志。channelID 为 0 表示不过滤。
 func (r *Rates) ListChanges(channelID uint, limit int) ([]RateChangeLog, error) {
 	if limit <= 0 {

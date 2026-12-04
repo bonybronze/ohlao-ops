@@ -25,6 +25,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
@@ -47,7 +48,7 @@ import {
 import { apiFetch } from "@/lib/api"
 import { channelTypeLabel, money, relativeTime } from "@/lib/format"
 import { useMonitorLogs, useOHLaoRuntimeSnapshot } from "@/lib/queries"
-import { cn } from "@/lib/utils"
+import { cn, safeStorageGet, safeStorageSet } from "@/lib/utils"
 import type {
   Channel,
   MonitorLog,
@@ -119,9 +120,9 @@ export function UpstreamActivityCard({
 
   useEffect(() => {
     try {
-      const stored = window.localStorage.getItem(ANNOUNCEMENT_READ_KEY)
+      const stored = safeStorageGet(ANNOUNCEMENT_READ_KEY)
       if (stored) setReadAnnouncements(JSON.parse(stored))
-      const dismissed = window.localStorage.getItem(ANNOUNCEMENT_DISMISSED_KEY)
+      const dismissed = safeStorageGet(ANNOUNCEMENT_DISMISSED_KEY)
       if (dismissed) setDismissedAnnouncements(JSON.parse(dismissed))
     } catch {
       setReadAnnouncements([])
@@ -131,12 +132,12 @@ export function UpstreamActivityCard({
 
   function saveRead(next: string[]) {
     setReadAnnouncements(next)
-    window.localStorage.setItem(ANNOUNCEMENT_READ_KEY, JSON.stringify(next))
+    safeStorageSet(ANNOUNCEMENT_READ_KEY, JSON.stringify(next))
   }
 
   function saveDismissed(next: string[]) {
     setDismissedAnnouncements(next)
-    window.localStorage.setItem(ANNOUNCEMENT_DISMISSED_KEY, JSON.stringify(next))
+    safeStorageSet(ANNOUNCEMENT_DISMISSED_KEY, JSON.stringify(next))
   }
 
   function markAnnouncementRead(item: UpstreamAnnouncement) {
@@ -306,6 +307,7 @@ export function UpstreamActivityCard({
         <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-4xl">
           <DialogHeader>
             <DialogTitle>全部上游公告</DialogTitle>
+            <DialogDescription className="sr-only">浏览并管理所有上游渠道采集到的公告历史。</DialogDescription>
           </DialogHeader>
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs text-muted-foreground">共 {announcements.length} 条，右侧列表隐藏 {dismissedAnnouncements.length} 条。</p>
@@ -332,6 +334,7 @@ export function UpstreamActivityCard({
         <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>{selectedAnnouncement?.title || "上游公告"}</DialogTitle>
+            <DialogDescription className="sr-only">查看所选上游公告的发布时间与详细正文。</DialogDescription>
           </DialogHeader>
           {selectedAnnouncement ? (
             <div className="space-y-3">

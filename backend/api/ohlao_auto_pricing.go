@@ -1017,19 +1017,11 @@ func dispatchAutoPricingNotification(
 		Subject:   subject,
 		Body:      body,
 	}
-	d.asyncWG.Add(1)
-	go func() {
-		defer d.asyncWG.Done()
-		parent := d.ShutdownCtx
-		if parent == nil {
-			parent = context.Background()
-		}
-		ctx, cancel := context.WithTimeout(parent, 8*time.Second)
-		defer cancel()
+	d.launchAsync(8*time.Second, func(ctx context.Context) {
 		if err := d.Dispatcher.Dispatch(ctx, msg); err != nil && d.Log != nil {
 			d.Log.Warn("dispatch auto pricing notification failed", "group", eval.GroupName, "err", err)
 		}
-	}()
+	})
 }
 
 func buildOHLaoAutoPricingOverview(ctx context.Context, d *Deps) (OHLaoAutoPricingOverview, error) {

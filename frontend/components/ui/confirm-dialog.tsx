@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -38,6 +38,13 @@ interface ConfirmState extends ConfirmOptions {
 export function useConfirm() {
   const [state, setState] = useState<ConfirmState>({ open: false, title: "" })
   const resolverRef = useRef<((ok: boolean) => void) | null>(null)
+
+  useEffect(() => {
+    return () => {
+      resolverRef.current?.(false)
+      resolverRef.current = null
+    }
+  }, [])
 
   const confirm = useCallback((opts: ConfirmOptions) => {
     return new Promise<boolean>((resolve) => {

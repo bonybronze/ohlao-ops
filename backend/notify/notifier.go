@@ -8,9 +8,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
+	"net/http"
 	"sync"
+	"time"
 
 	"github.com/bejix/upstream-ops/backend/storage"
+	"github.com/go-resty/resty/v2"
 )
 
 // Message 待发送的通知消息。
@@ -95,4 +99,22 @@ func WrapPermanentError(err error) error {
 func IsPermanentError(err error) bool {
 	var perm PermanentError
 	return errors.As(err, &perm)
+}
+
+// newNotifyHTTPClient creates a resty client with bounded dial, TLS, header,
+// and total request timeouts so hung notification endpoints cannot leak workers.
+func newNotifyHTTPClient() *resty.Client {
+	transport := &http.Transport{
+		Proxy: http.ProxyFromEnvironment,
+		DialContext: (&net.Dialer{
+			Timeout:   10 * time.Second,
+			KeepAlive: 30 * time.Second,
+		}).DialContext,
+		TLSHandshakeTimeout:   10 * time.Second,
+		ResponseHeaderTimeout: 15 * time.Second,
+		IdleConnTimeout:       30 * time.Second,
+	}
+	return resty.New().
+		SetTransport(transport).
+		SetTimeout(20 * time.Second)
 }

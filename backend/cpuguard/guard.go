@@ -111,12 +111,14 @@ func (s *Service) Start() error {
 		return fmt.Errorf("create cpu guard output directory: %w", err)
 	}
 	s.startOnce.Do(func() {
-		s.stop = make(chan struct{})
-		s.done = make(chan struct{})
+		stopCh := make(chan struct{})
+		doneCh := make(chan struct{})
 		s.mu.Lock()
+		s.stop = stopCh
+		s.done = doneCh
 		s.status.Running = true
 		s.mu.Unlock()
-		go s.loop()
+		go s.loop(stopCh, doneCh)
 	})
 	return nil
 }
@@ -158,12 +160,19 @@ func (s *Service) UpdateConfig(cfg Config) error {
 }
 
 func (s *Service) Stop() {
-	if s == nil || s.stop == nil {
+	if s == nil {
+		return
+	}
+	s.mu.RLock()
+	stopCh := s.stop
+	doneCh := s.done
+	s.mu.RUnlock()
+	if stopCh == nil {
 		return
 	}
 	s.stopOnce.Do(func() {
-		close(s.stop)
-		<-s.done
+		close(stopCh)
+		<-doneCh
 		s.mu.Lock()
 		s.status.Running = false
 		s.mu.Unlock()
@@ -185,8 +194,8 @@ func (s *Service) currentConfig() Config {
 	return s.cfg
 }
 
-func (s *Service) loop() {
-	defer close(s.done)
+func (s *Service) loop(stopCh <-chan struct{}, doneCh chan<- struct{}) {
+	defer close(doneCh)
 	timer := time.NewTimer(0)
 	defer timer.Stop()
 	for {
@@ -197,7 +206,7 @@ func (s *Service) loop() {
 				s.mu.Lock()
 				s.status.Running = true
 				s.mu.Unlock()
-				s.check(cfg)
+				s.check(cfg, stopCh)
 			}
 			cfg = s.currentConfig()
 			timer.Reset(time.Duration(cfg.IntervalSeconds) * time.Second)
@@ -214,14 +223,14 @@ func (s *Service) loop() {
 			} else {
 				timer.Reset(time.Duration(cfg.IntervalSeconds) * time.Second)
 			}
-		case <-s.stop:
+		case <-stopCh:
 			return
 		}
 	}
 }
 
-func (s *Service) check(cfg Config) {
-	cpu, err := sampleCPU(s.stop)
+func (s *Service) check(cfg Config, stopCh <-chan struct{}) {
+	cpu, err := sampleCPU(stopCh)
 	load1, loadErr := readLoad1()
 	now := time.Now()
 

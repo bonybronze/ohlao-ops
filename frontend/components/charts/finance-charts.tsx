@@ -1,6 +1,6 @@
 "use client"
 
-import { useId, type ReactElement } from "react"
+import { memo, useId, useMemo, type ReactElement } from "react"
 import {
   Area,
   Bar,
@@ -95,7 +95,7 @@ function SafeChartBox({
   }
   return (
     <div className={cn("w-full min-w-0", heightClass)}>
-      <ResponsiveContainer width="100%" height="100%">
+      <ResponsiveContainer width="100%" height="100%" minWidth={0}>
         {children}
       </ResponsiveContainer>
     </div>
@@ -160,7 +160,7 @@ function DailyTrendTooltip({
   )
 }
 
-export function FinanceDailyTrendChart({
+export const FinanceDailyTrendChart = memo(function FinanceDailyTrendChart({
   title,
   subtitle,
   badgeText,
@@ -174,18 +174,22 @@ export function FinanceDailyTrendChart({
   emptyText?: string
 }) {
   const gradId = useId().replace(/:/g, "")
-  const chartData = points.map((pt) => {
-    const rate =
-      pt.profitRate != null && Number.isFinite(pt.profitRate)
-        ? pt.profitRate * 100
-        : pt.revenue > 0
-          ? (pt.profit / pt.revenue) * 100
-          : null
-    return {
-      ...pt,
-      profitRatePct: rate != null && Number.isFinite(rate) ? Number(rate.toFixed(1)) : null,
-    }
-  })
+  const chartData = useMemo(
+    () =>
+      points.map((pt) => {
+        const rate =
+          pt.profitRate != null && Number.isFinite(pt.profitRate)
+            ? pt.profitRate * 100
+            : pt.revenue > 0
+              ? (pt.profit / pt.revenue) * 100
+              : null
+        return {
+          ...pt,
+          profitRatePct: rate != null && Number.isFinite(rate) ? Number(rate.toFixed(1)) : null,
+        }
+      }),
+    [points],
+  )
 
   return (
     <Card className="ops-surface ops-card-motion flex h-full flex-col gap-0 rounded-[var(--ui-panel-radius)] py-0 shadow-none">
@@ -320,7 +324,7 @@ export function FinanceDailyTrendChart({
       </CardContent>
     </Card>
   )
-}
+})
 
 function DonutTooltip({
   active,
@@ -339,7 +343,7 @@ function DonutTooltip({
   )
 }
 
-export function FinanceBreakdownDonutCard({
+export const FinanceBreakdownDonutCard = memo(function FinanceBreakdownDonutCard({
   title,
   subtitle,
   centerLabel,
@@ -358,8 +362,13 @@ export function FinanceBreakdownDonutCard({
   dotMatrix?: Array<"success" | "warning" | "danger" | "idle">
   dotMatrixLabel?: string
 }) {
-  const validSlices = slices.filter((s) => Number.isFinite(s.value) && s.value > 0)
-  const total = validSlices.reduce((acc, s) => acc + s.value, 0)
+  const { validSlices, total } = useMemo(() => {
+    const valid = slices.filter((s) => Number.isFinite(s.value) && s.value > 0)
+    return {
+      validSlices: valid,
+      total: valid.reduce((acc, s) => acc + s.value, 0),
+    }
+  }, [slices])
   const toneClass = {
     success: "text-success",
     warning: "text-warning",
@@ -452,7 +461,7 @@ export function FinanceBreakdownDonutCard({
       </CardContent>
     </Card>
   )
-}
+})
 
 function CompareTooltip({
   active,
@@ -500,7 +509,7 @@ function CompareTooltip({
   )
 }
 
-export function ChannelCompareBarChart({
+export const ChannelCompareBarChart = memo(function ChannelCompareBarChart({
   title,
   subtitle,
   badgeText,
@@ -522,10 +531,14 @@ export function ChannelCompareBarChart({
   emptyText?: string
 }) {
   const gradId = useId().replace(/:/g, "")
-  const items = data.slice(0, mode === "margin_rank" ? 10 : 8).map((item) => ({
-    ...item,
-    shortName: truncateLabel(item.name, mode === "margin_rank" ? 16 : 11),
-  }))
+  const items = useMemo(
+    () =>
+      data.slice(0, mode === "margin_rank" ? 10 : 8).map((item) => ({
+        ...item,
+        shortName: truncateLabel(item.name, mode === "margin_rank" ? 16 : 11),
+      })),
+    [data, mode],
+  )
 
   return (
     <Card className="ops-surface ops-card-motion flex h-full flex-col gap-0 rounded-[var(--ui-panel-radius)] py-0 shadow-none">
@@ -649,7 +662,7 @@ export function ChannelCompareBarChart({
       </CardContent>
     </Card>
   )
-}
+})
 
 function BalanceTooltip({
   active,
@@ -683,7 +696,7 @@ function BalanceTooltip({
   )
 }
 
-export function ChannelBalanceBarChart({
+export const ChannelBalanceBarChart = memo(function ChannelBalanceBarChart({
   title,
   subtitle,
   badgeText,
@@ -696,10 +709,14 @@ export function ChannelBalanceBarChart({
   data: ChannelBalanceDatum[]
   emptyText?: string
 }) {
-  const items = data.slice(0, 10).map((item) => ({
-    ...item,
-    shortName: truncateLabel(item.name, 10),
-  }))
+  const items = useMemo(
+    () =>
+      data.slice(0, 10).map((item) => ({
+        ...item,
+        shortName: truncateLabel(item.name, 10),
+      })),
+    [data],
+  )
 
   return (
     <Card className="ops-surface ops-card-motion flex h-full flex-col gap-0 rounded-[var(--ui-panel-radius)] py-0 shadow-none">
@@ -761,7 +778,7 @@ export function ChannelBalanceBarChart({
       </CardContent>
     </Card>
   )
-}
+})
 
 function SubscriptionTooltip({
   active,
@@ -795,7 +812,7 @@ function SubscriptionTooltip({
   )
 }
 
-export function SubscriptionDailyChart({
+export const SubscriptionDailyChart = memo(function SubscriptionDailyChart({
   title,
   subtitle,
   badgeText,
@@ -903,4 +920,4 @@ export function SubscriptionDailyChart({
       </CardContent>
     </Card>
   )
-}
+})

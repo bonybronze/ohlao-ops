@@ -1111,3 +1111,99 @@ func jsonNumber(v int) string {
 	b, _ := json.Marshal(v)
 	return string(b)
 }
+
+func TestRefreshRatesBatchesDiffAndHandlesNilDispatcher(t *testing.T) {
+	db := openTestDB(t)
+	channels := storage.NewChannels(db)
+	authSessions := storage.NewAuthSessions(db)
+	captchas := storage.NewCaptchas(db)
+	announcements := storage.NewUpstreamAnnouncements(db)
+	rates := storage.NewRates(db)
+	monitorLogs := storage.NewMonitorLogs(db)
+	cipher, err := crypto.NewCipher("secret")
+	if err != nil {
+		t.Fatalf("cipher: %v", err)
+	}
+
+	var call atomic.Int32
+	apiSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v1/auth/me":
+			_, _ = w.Write([]byte(`{"code":0,"message":"success","data":{"balance":50}}`))
+		case "/api/v1/usage/dashboard/stats":
+			_, _ = w.Write([]byte(`{"code":0,"message":"success","data":{"today_actual_cost":1,"total_actual_cost":2}}`))
+		case "/api/v1/groups/available":
+			if call.Add(1) == 1 {
+				_, _ = w.Write([]byte(`{"code":0,"message":"success","data":[
+					{"id":1,"name":"alpha","description":"a","rate_multiplier":1.0},
+					{"id":2,"name":"beta","description":"b","rate_multiplier":2.0},
+					{"id":3,"name":"gamma","description":"g","rate_multiplier":3.0}
+				]}`))
+				return
+			}
+			// Second scan: alpha unchanged, beta changed description only,
+			// gamma duplicated (last wins -> 3.5), alpha/old removed? no, add delta, omit alpha? omit gamma?
+			// Wait: keep alpha unchanged, beta description updated, delta added twice (deduped), gamma removed.
+			_, _ = w.Write([]byte(`{"code":0,"message":"success","data":[
+				{"id":1,"name":"alpha","description":"a","rate_multiplier":1.0},
+				{"id":2,"name":"beta","description":"b-updated","rate_multiplier":2.0},
+				{"id":4,"name":"delta","description":"d1","rate_multiplier":4.0},
+				{"id":4,"name":"delta","description":"d2","rate_multiplier":4.5}
+			]}`))
+		case "/api/v1/groups/rates":
+			_, _ = w.Write([]byte(`{"code":0,"message":"success","data":{}}`))
+		case "/api/v1/announcements":
+			_, _ = w.Write([]byte(`{"code":0,"message":"success","data":[{"id":1,"title":"Notice","content":"Body"}]}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer apiSrv.Close()
+
+	ch := &storage.Channel{
+		Name:           "nil-dispatcher-sub",
+		Type:           storage.ChannelTypeSub2API,
+		SiteURL:        apiSrv.URL,
+		Username:       "u",
+		PasswordCipher: mustEncrypt(t, cipher, `{"access_token":"token"}`),
+		CredentialMode: storage.CredentialModeToken,
+		MonitorEnabled: true,
+	}
+	if err := channels.Create(ch); err != nil {
+		t.Fatalf("create channel: %v", err)
+	}
+
+	channelSvc := channel.NewService(channels, authSessions, captchas, rates, monitorLogs, cipher)
+	svc := NewService(channels, announcements, rates, monitorLogs, channelSvc, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	if err := svc.RefreshBalance(context.Background(), ch); err != nil {
+		t.Fatalf("RefreshBalance with nil dispatcher: %v", err)
+	}
+	if err := svc.RefreshRates(context.Background(), ch); err != nil {
+		t.Fatalf("first RefreshRates with nil dispatcher: %v", err)
+	}
+	if err := svc.RefreshRates(context.Background(), ch); err != nil {
+		t.Fatalf("second RefreshRates with nil dispatcher: %v", err)
+	}
+
+	list, err := rates.ListByChannel(ch.ID)
+	if err != nil {
+		t.Fatalf("list rates: %v", err)
+	}
+	if len(list) != 3 {
+		t.Fatalf("rates len = %d, want 3", len(list))
+	}
+	byName := map[string]storage.RateSnapshot{}
+	for _, snap := range list {
+		byName[snap.ModelName] = snap
+	}
+	if byName["beta"].Description != "b-updated" {
+		t.Fatalf("beta description = %q, want b-updated", byName["beta"].Description)
+	}
+	if byName["delta"].Ratio != 4.5 || byName["delta"].Description != "d2" {
+		t.Fatalf("deduped delta = %+v, want ratio 4.5 desc d2", byName["delta"])
+	}
+	if _, ok := byName["gamma"]; ok {
+		t.Fatal("gamma should be deleted")
+	}
+}

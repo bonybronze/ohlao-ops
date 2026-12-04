@@ -993,3 +993,28 @@ func TestAutoMigrateDropsDeletedAtColumns(t *testing.T) {
 		t.Fatalf("notification channel count = %d, want 1", count)
 	}
 }
+
+func TestAuthSessionsFindUserIDsByChannelIDs(t *testing.T) {
+	db := openTestDB(t)
+	sessions := NewAuthSessions(db)
+
+	empty, err := sessions.FindUserIDsByChannelIDs(nil)
+	if err != nil || len(empty) != 0 {
+		t.Fatalf("empty input got=%v err=%v", empty, err)
+	}
+
+	if err := db.Create(&AuthSession{ChannelID: 101, UserID: "u-101"}).Error; err != nil {
+		t.Fatalf("create session 101: %v", err)
+	}
+	if err := db.Create(&AuthSession{ChannelID: 102, UserID: "u-102"}).Error; err != nil {
+		t.Fatalf("create session 102: %v", err)
+	}
+
+	got, err := sessions.FindUserIDsByChannelIDs([]uint{101, 999, 102})
+	if err != nil {
+		t.Fatalf("FindUserIDsByChannelIDs: %v", err)
+	}
+	if len(got) != 2 || got[101] != "u-101" || got[102] != "u-102" {
+		t.Fatalf("got = %#v, want map[101:u-101 102:u-102]", got)
+	}
+}

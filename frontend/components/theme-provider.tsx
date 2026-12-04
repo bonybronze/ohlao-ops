@@ -5,6 +5,7 @@ import {
   type ThemeProviderProps,
 } from 'next-themes'
 import { withThemeTransition } from '@ai-design-system/effects'
+import { safeStorageGet, safeStorageSet } from '@/lib/utils'
 
 export type DesignPreset = 'liquid-glass' | 'base' | 'geist' | 'astryx' | 'soft' | 'industrial'
 export type PalettePreset = 'glacier' | 'black-gold' | 'neutral-black' | 'cobalt' | 'jade' | 'iris'
@@ -201,6 +202,7 @@ interface DesignContextValue {
   setDensity: (next: DensityPreset) => void
   setFont: (next: FontPreset) => void
   setFontSize: (next: FontSizePreset) => void
+  applyAppearanceBundle: (bundle: { design: DesignPreset; palette: PalettePreset }) => void
   resetAppearance: () => void
 }
 
@@ -215,12 +217,12 @@ const DesignPreferencesContext = React.createContext<DesignContextValue>({
   setDensity: () => {},
   setFont: () => {},
   setFontSize: () => {},
+  applyAppearanceBundle: () => {},
   resetAppearance: () => {},
 })
 
 function readStoredDesign(): DesignPreset {
-  if (typeof window === 'undefined') return DEFAULT_DESIGN_PRESET
-  const raw = window.localStorage.getItem(DESIGN_STORAGE_KEY)
+  const raw = safeStorageGet(DESIGN_STORAGE_KEY)
   if (
     raw === 'liquid-glass' ||
     raw === 'base' ||
@@ -235,8 +237,7 @@ function readStoredDesign(): DesignPreset {
 }
 
 function readStoredPalette(): PalettePreset {
-  if (typeof window === 'undefined') return DEFAULT_PALETTE_PRESET
-  const raw = window.localStorage.getItem(PALETTE_STORAGE_KEY)
+  const raw = safeStorageGet(PALETTE_STORAGE_KEY)
   if (
     raw === 'glacier' ||
     raw === 'black-gold' ||
@@ -251,22 +252,19 @@ function readStoredPalette(): PalettePreset {
 }
 
 function readStoredDensity(): DensityPreset {
-  if (typeof window === 'undefined') return 'comfortable'
-  const raw = window.localStorage.getItem(DENSITY_STORAGE_KEY)
+  const raw = safeStorageGet(DENSITY_STORAGE_KEY)
   if (raw === 'comfortable' || raw === 'compact') return raw
   return 'comfortable'
 }
 
 function readStoredFont(): FontPreset {
-  if (typeof window === 'undefined') return DEFAULT_FONT_PRESET
-  const raw = window.localStorage.getItem(FONT_STORAGE_KEY)
+  const raw = safeStorageGet(FONT_STORAGE_KEY)
   if (raw === 'geist' || raw === 'system' || raw === 'editorial' || raw === 'mono') return raw
   return DEFAULT_FONT_PRESET
 }
 
 function readStoredFontSize(): FontSizePreset {
-  if (typeof window === 'undefined') return DEFAULT_FONT_SIZE_PRESET
-  const raw = window.localStorage.getItem(FONT_SIZE_STORAGE_KEY)
+  const raw = safeStorageGet(FONT_SIZE_STORAGE_KEY)
   if (raw != null && raw.trim() !== '') {
     return normalizeFontSize(raw)
   }
@@ -283,39 +281,39 @@ export function ThemeProvider({ children, ...props }: ThemeProviderProps) {
 
   const setDesign = React.useCallback((next: DesignPreset) => {
     withThemeTransition(() => setDesignState(next))
-    if (typeof window !== 'undefined') {
-      window.localStorage.setItem(DESIGN_STORAGE_KEY, next)
-    }
+    safeStorageSet(DESIGN_STORAGE_KEY, next)
   }, [])
 
   const setPalette = React.useCallback((next: PalettePreset) => {
     withThemeTransition(() => setPaletteState(next))
-    if (typeof window !== 'undefined') {
-      window.localStorage.setItem(PALETTE_STORAGE_KEY, next)
-    }
+    safeStorageSet(PALETTE_STORAGE_KEY, next)
   }, [])
 
   const setDensity = React.useCallback((next: DensityPreset) => {
     withThemeTransition(() => setDensityState(next))
-    if (typeof window !== 'undefined') {
-      window.localStorage.setItem(DENSITY_STORAGE_KEY, next)
-    }
+    safeStorageSet(DENSITY_STORAGE_KEY, next)
   }, [])
 
   const setFont = React.useCallback((next: FontPreset) => {
     withThemeTransition(() => setFontState(next))
-    if (typeof window !== 'undefined') {
-      window.localStorage.setItem(FONT_STORAGE_KEY, next)
-    }
+    safeStorageSet(FONT_STORAGE_KEY, next)
   }, [])
 
   const setFontSize = React.useCallback((next: FontSizePreset) => {
     const safe = normalizeFontSize(next)
     setFontSizeState(safe)
-    if (typeof window !== 'undefined') {
-      window.localStorage.setItem(FONT_SIZE_STORAGE_KEY, String(safe))
-    }
+    safeStorageSet(FONT_SIZE_STORAGE_KEY, String(safe))
   }, [])
+
+  const applyAppearanceBundle = React.useCallback(
+    (bundle: { design: DesignPreset; palette: PalettePreset }) => {
+      setDesignState(bundle.design)
+      setPaletteState(bundle.palette)
+      safeStorageSet(DESIGN_STORAGE_KEY, bundle.design)
+      safeStorageSet(PALETTE_STORAGE_KEY, bundle.palette)
+    },
+    [],
+  )
 
   const resetAppearance = React.useCallback(() => {
     withThemeTransition(() => {
@@ -325,18 +323,16 @@ export function ThemeProvider({ children, ...props }: ThemeProviderProps) {
       setFontState(DEFAULT_FONT_PRESET)
       setFontSizeState(DEFAULT_FONT_SIZE_PRESET)
     })
-    if (typeof window !== 'undefined') {
-      window.localStorage.setItem(DESIGN_STORAGE_KEY, DEFAULT_DESIGN_PRESET)
-      window.localStorage.setItem(PALETTE_STORAGE_KEY, DEFAULT_PALETTE_PRESET)
-      window.localStorage.setItem(DENSITY_STORAGE_KEY, 'comfortable')
-      window.localStorage.setItem(FONT_STORAGE_KEY, DEFAULT_FONT_PRESET)
-      window.localStorage.setItem(FONT_SIZE_STORAGE_KEY, String(DEFAULT_FONT_SIZE_PRESET))
-    }
+    safeStorageSet(DESIGN_STORAGE_KEY, DEFAULT_DESIGN_PRESET)
+    safeStorageSet(PALETTE_STORAGE_KEY, DEFAULT_PALETTE_PRESET)
+    safeStorageSet(DENSITY_STORAGE_KEY, 'comfortable')
+    safeStorageSet(FONT_STORAGE_KEY, DEFAULT_FONT_PRESET)
+    safeStorageSet(FONT_SIZE_STORAGE_KEY, String(DEFAULT_FONT_SIZE_PRESET))
   }, [])
 
   const value = React.useMemo(
-    () => ({ design, palette, density, font, fontSize, setDesign, setPalette, setDensity, setFont, setFontSize, resetAppearance }),
-    [design, palette, density, font, fontSize, setDesign, setPalette, setDensity, setFont, setFontSize, resetAppearance],
+    () => ({ design, palette, density, font, fontSize, setDesign, setPalette, setDensity, setFont, setFontSize, applyAppearanceBundle, resetAppearance }),
+    [design, palette, density, font, fontSize, setDesign, setPalette, setDensity, setFont, setFontSize, applyAppearanceBundle, resetAppearance],
   )
 
   return (

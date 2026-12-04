@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -192,4 +193,34 @@ func TestNewAPITransientErrorDoesNotMintDuplicateLoginSessions(t *testing.T) {
 	if conn.loginCalls.Load() != 2 {
 		t.Fatalf("expected re-login on 401, got loginCalls=%d", conn.loginCalls.Load())
 	}
+}
+
+func TestSessionVerifiedConcurrentRace(t *testing.T) {
+	svc := NewService(nil, nil, nil, nil, nil, nil)
+	session := &connector.AuthSession{
+		UserID:      "42",
+		AccessToken: "tok-concurrent",
+	}
+	const workers = 16
+	const iters = 100
+
+	var wg sync.WaitGroup
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func(id int) {
+			defer wg.Done()
+			for j := 0; j < iters; j++ {
+				now := time.Now()
+				switch (id + j) % 3 {
+				case 0:
+					svc.markSessionVerified(7, session, now)
+				case 1:
+					_ = svc.sessionRecentlyVerified(7, session, now)
+				case 2:
+					svc.invalidateSessionAttempt(7)
+				}
+			}
+		}(i)
+	}
+	wg.Wait()
 }

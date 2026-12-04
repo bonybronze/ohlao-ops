@@ -37,4 +37,26 @@ describe('WorkspaceErrorBoundary', () => {
       consoleErrorSpy.mockRestore()
     }
   })
+
+  it('resets error state automatically when key changes across route transitions', () => {
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const { rerender } = render(
+        <WorkspaceErrorBoundary key="/broken">
+          <ExplodingView shouldThrow />
+        </WorkspaceErrorBoundary>,
+      )
+      expect(screen.getByRole('alert')).toBeTruthy()
+
+      rerender(
+        <WorkspaceErrorBoundary key="/healthy">
+          <ExplodingView shouldThrow={false} />
+        </WorkspaceErrorBoundary>,
+      )
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(screen.getByText('正常渲染内容')).toBeTruthy()
+    } finally {
+      consoleErrorSpy.mockRestore()
+    }
+  })
 })

@@ -8,15 +8,18 @@ import { WorkspaceSidebar } from "@/components/workspace-sidebar"
 
 const mockUseSystemCapabilities = vi.fn()
 
+const mockSetTheme = vi.fn()
+
 vi.mock("next-themes", () => ({
   useTheme: () => ({
     resolvedTheme: "dark",
-    setTheme: vi.fn(),
+    setTheme: mockSetTheme,
   }),
 }))
 
 const mockSetFontSize = vi.fn()
 const mockSetDesign = vi.fn()
+const mockApplyAppearanceBundle = vi.fn()
 
 vi.mock("@/components/theme-provider", () => ({
   MIN_FONT_SIZE: 13,
@@ -72,6 +75,7 @@ vi.mock("@/components/theme-provider", () => ({
     setDensity: vi.fn(),
     setFont: vi.fn(),
     setFontSize: mockSetFontSize,
+    applyAppearanceBundle: mockApplyAppearanceBundle,
     resetAppearance: vi.fn(),
   }),
 }))
@@ -297,5 +301,39 @@ describe("MonitorHeader top-right migrated actions", () => {
     fireEvent.click(screen.getByRole("tab", { name: "风格" }))
     fireEvent.click(screen.getByText("硬朗仪表"))
     expect(mockSetDesign).toHaveBeenCalledWith("industrial")
+  })
+
+  it("applies curated theme bundle atomically without nested transition calls and updates document.title per route", () => {
+    mockSetTheme.mockClear()
+    mockApplyAppearanceBundle.mockClear()
+    mockUseSystemCapabilities.mockReturnValue({
+      data: {
+        desktop_mode: false,
+        sub2api_connected: true,
+      },
+      loading: false,
+    })
+
+    render(
+      <MemoryRouter initialEntries={["/runtime"]}>
+        <TooltipProvider>
+          <SidebarProvider>
+            <MonitorHeader />
+          </SidebarProvider>
+        </TooltipProvider>
+      </MemoryRouter>,
+    )
+
+    expect(document.title).toBe("实时监控 · OHLao Ops")
+
+    fireEvent.click(screen.getByRole("button", { name: "外观与主题" }))
+    const bundleButton = screen.getByTitle("曜石玻璃搭配 24K 香槟金")
+    fireEvent.click(bundleButton)
+
+    expect(mockApplyAppearanceBundle).toHaveBeenCalledWith({
+      design: "liquid-glass",
+      palette: "black-gold",
+    })
+    expect(mockSetTheme).toHaveBeenCalledWith("dark")
   })
 })

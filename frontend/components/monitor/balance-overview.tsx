@@ -1,6 +1,6 @@
 "use client"
 
-import { useId, useState } from "react"
+import { memo, useId, useMemo, useState } from "react"
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis, CartesianGrid } from "recharts"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -72,7 +72,7 @@ function ChartTooltip({ active, payload, label }: { active?: boolean; payload?: 
   )
 }
 
-export function BalanceOverview() {
+export const BalanceOverview = memo(function BalanceOverview() {
   const isMobile = useIsMobile()
   const gradPrefix = useId().replace(/:/g, "")
   const [days, setDays] = useState<7 | 30>(7)
@@ -81,43 +81,55 @@ export function BalanceOverview() {
   const summary = useDashboardSummary()
 
   const channels = summary.data?.channels ?? []
-  const trendMap = new Map<string, ChartPoint>()
+  const { data, yMax, costMax, periodCost, averageCost, latestBalance, balanceDelta } = useMemo(() => {
+    const trendMap = new Map<string, ChartPoint>()
 
-  for (const point of trend.data ?? []) {
-    const key = point.day
-    const existing = trendMap.get(key)
-    trendMap.set(key, {
-      day: formatDay(point.day),
-      balance: point.balance,
-      cost: existing?.cost ?? null,
-    })
-  }
-  for (const point of costTrend.data ?? []) {
-    const key = point.day
-    const existing = trendMap.get(key)
-    trendMap.set(key, {
-      day: existing?.day ?? formatDay(point.day),
-      balance: existing?.balance ?? null,
-      cost: point.cost,
-    })
-  }
+    for (const point of trend.data ?? []) {
+      const key = point.day
+      const existing = trendMap.get(key)
+      trendMap.set(key, {
+        day: formatDay(point.day),
+        balance: point.balance,
+        cost: existing?.cost ?? null,
+      })
+    }
+    for (const point of costTrend.data ?? []) {
+      const key = point.day
+      const existing = trendMap.get(key)
+      trendMap.set(key, {
+        day: existing?.day ?? formatDay(point.day),
+        balance: existing?.balance ?? null,
+        cost: point.cost,
+      })
+    }
 
-  const data = Array.from(trendMap.entries())
-    .sort(([a], [b]) => new Date(a).getTime() - new Date(b).getTime())
-    .map(([, value]) => value)
-  const balanceValues = data.map((d) => d.balance ?? 0)
-  const costValues = data.map((d) => d.cost ?? 0)
-  const yMax = data.length > 0 ? niceCeil(Math.max(...balanceValues)) : 10
-  const costMax = data.length > 0 ? niceCeil(Math.max(...costValues)) : 10
+    const sorted = Array.from(trendMap.entries())
+      .sort(([a], [b]) => new Date(a).getTime() - new Date(b).getTime())
+      .map(([, value]) => value)
+    const balanceValues = sorted.map((d) => d.balance ?? 0)
+    const costValues = sorted.map((d) => d.cost ?? 0)
+    const computedYMax = sorted.length > 0 ? niceCeil(Math.max(...balanceValues)) : 10
+    const computedCostMax = sorted.length > 0 ? niceCeil(Math.max(...costValues)) : 10
+    const computedPeriodCost = sorted.reduce((sum, point) => sum + (point.cost ?? 0), 0)
+    const computedAverageCost = sorted.length > 0 ? Math.round((computedPeriodCost / sorted.length) * 100) / 100 : 0
+    const latest = sorted.at(-1)?.balance ?? null
+    const first = sorted[0]?.balance ?? null
+    const delta =
+      latest != null && first != null
+        ? Math.round((latest - first) * 10000) / 10000
+        : null
+
+    return {
+      data: sorted,
+      yMax: computedYMax,
+      costMax: computedCostMax,
+      periodCost: computedPeriodCost,
+      averageCost: computedAverageCost,
+      latestBalance: latest,
+      balanceDelta: delta,
+    }
+  }, [costTrend.data, trend.data])
   const isLoading = trend.loading || costTrend.loading
-  const periodCost = data.reduce((sum, point) => sum + (point.cost ?? 0), 0)
-  const averageCost = data.length > 0 ? Math.round((periodCost / data.length) * 100) / 100 : 0
-  const latestBalance = data.at(-1)?.balance ?? null
-  const firstBalance = data[0]?.balance ?? null
-  const balanceDelta =
-    latestBalance != null && firstBalance != null
-      ? Math.round((latestBalance - firstBalance) * 10000) / 10000
-      : null
   const xInterval = Math.max(0, Math.ceil(data.length / (isMobile ? 4 : 8)) - 1)
   const chartMargin = isMobile
     ? { top: 6, right: 4, left: -18, bottom: 0 }
@@ -170,7 +182,7 @@ export function BalanceOverview() {
               {"暂无趋势采样，等待下次扫描或手动刷新"}
             </div>
           ) : (
-            <ResponsiveContainer width="100%" height="100%">
+            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
               <AreaChart data={data} margin={chartMargin}>
                 <defs>
                   <linearGradient id={`${gradPrefix}-balance`} x1="0" y1="0" x2="0" y2="1">
@@ -269,7 +281,7 @@ export function BalanceOverview() {
       </CardContent>
     </Card>
   )
-}
+})
 
 function TrendMetric({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (

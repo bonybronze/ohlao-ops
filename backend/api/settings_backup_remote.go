@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -17,6 +18,20 @@ import (
 
 	"github.com/bejix/upstream-ops/backend/config"
 )
+
+var s3UploadClient = &http.Client{
+	Timeout: 5 * time.Minute,
+	Transport: &http.Transport{
+		Proxy: http.ProxyFromEnvironment,
+		DialContext: (&net.Dialer{
+			Timeout:   15 * time.Second,
+			KeepAlive: 30 * time.Second,
+		}).DialContext,
+		TLSHandshakeTimeout:   15 * time.Second,
+		ResponseHeaderTimeout: 30 * time.Second,
+		IdleConnTimeout:       30 * time.Second,
+	},
+}
 
 func uploadFileToS3(ctx context.Context, remote config.BackupRemoteConfig, sourcePath, objectKey string) error {
 	body, err := os.ReadFile(sourcePath)
@@ -47,7 +62,7 @@ func uploadFileToS3(ctx context.Context, remote config.BackupRemoteConfig, sourc
 	req.Header.Set("Content-Length", fmt.Sprintf("%d", len(body)))
 	signS3Request(req, body, remote)
 
-	res, err := http.DefaultClient.Do(req)
+	res, err := s3UploadClient.Do(req)
 	if err != nil {
 		return fmt.Errorf("upload remote backup: %w", err)
 	}

@@ -1,6 +1,6 @@
 "use client"
 
-import { memo, useCallback, useMemo, useState } from "react"
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import {
   Activity,
@@ -115,6 +115,7 @@ const DefenseCardTile = memo(function DefenseCardTile({
   return (
     <button
       type="button"
+      aria-pressed={active}
       onClick={() => onToggle(card.category)}
       className={cn(
         "ops-surface ops-card-motion flex flex-col justify-between gap-2 rounded-xl border p-3.5 text-left transition-all",
@@ -212,6 +213,13 @@ export default function SecurityPage() {
   const [policyOpen, setPolicyOpen] = useState(false)
   const [policyDraft, setPolicyDraft] = useState<SecurityPolicy | null>(null)
   const [savingPolicy, setSavingPolicy] = useState(false)
+  const copyTimerRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current != null) window.clearTimeout(copyTimerRef.current)
+    }
+  }, [])
 
   const toggleCategory = useCallback((cat: SecurityCategory) => {
     setSelectedCategory((prev) => (prev === cat ? "all" : cat))
@@ -288,7 +296,11 @@ export default function SecurityPage() {
     void navigator.clipboard?.writeText(snippet)
     setCopiedIP(ip)
     toast.success(`已复制封禁规则：${snippet}`)
-    window.setTimeout(() => setCopiedIP(null), 1800)
+    if (copyTimerRef.current != null) window.clearTimeout(copyTimerRef.current)
+    copyTimerRef.current = window.setTimeout(() => {
+      setCopiedIP(null)
+      copyTimerRef.current = null
+    }, 1800)
   }
 
   function openPolicyDialog() {

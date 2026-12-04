@@ -1,12 +1,13 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { memo, useEffect, useMemo, useState } from "react"
 import { ArrowDownRight, ArrowUpRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
@@ -19,7 +20,7 @@ import { cn } from "@/lib/utils"
 
 const DIALOG_SIZE = 20
 
-export function MultiplierChanges() {
+export const MultiplierChanges = memo(function MultiplierChanges() {
   const summary = useDashboardSummary()
   const channels = useChannels()
   const [detailOpen, setDetailOpen] = useState(false)
@@ -114,6 +115,7 @@ export function MultiplierChanges() {
         <DialogContent className="max-h-[85vh] overflow-hidden sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>{"最近倍率变动"}</DialogTitle>
+            <DialogDescription className="sr-only">按时间倒序查看全部渠道与模型的倍率变动历史。</DialogDescription>
           </DialogHeader>
           <div
             className="max-h-[60vh] overflow-y-auto rounded-md border border-border"
@@ -157,9 +159,9 @@ export function MultiplierChanges() {
       </Dialog>
     </>
   )
-}
+})
 
-function MultiplierChangeRow({
+const MultiplierChangeRow = memo(function MultiplierChangeRow({
   item,
   channelMap,
   compact = false,
@@ -227,4 +229,4 @@ function MultiplierChangeRow({
       </div>
     </li>
   )
-}
+})

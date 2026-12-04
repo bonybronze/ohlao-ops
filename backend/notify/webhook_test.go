@@ -4,10 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/bejix/upstream-ops/backend/storage"
 )
@@ -128,4 +131,59 @@ func TestWebhookPermanent4xxDoesNotRetryAnd5xxRetries(t *testing.T) {
 			t.Fatalf("502 hit count = %d, want 3", hits.Load())
 		}
 	})
+}
+
+func TestEmailHeaderSanitizationAndCancelPromptly(t *testing.T) {
+	body := buildEmailBody("from@example.com\r\nBcc: evil@example.com", []string{"a@example.com\nCc: b@example.com"}, "subj\r\nX-Injected: 1", "hello\r\nworld")
+	headerPart := strings.Split(body, "\r\n\r\n")[0]
+	headerLines := strings.Split(headerPart, "\r\n")
+	if len(headerLines) != 5 {
+		t.Fatalf("expected exactly 5 header lines after sanitization, got %d:\n%s", len(headerLines), headerPart)
+	}
+	for _, line := range headerLines {
+		if strings.HasPrefix(line, "Bcc:") || strings.HasPrefix(line, "Cc:") || strings.HasPrefix(line, "X-Injected:") {
+			t.Fatalf("injected header line survived sanitization: %q", line)
+		}
+	}
+
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	defer ln.Close()
+	go func() {
+		conn, acceptErr := ln.Accept()
+		if acceptErr == nil {
+			defer conn.Close()
+			// Hold open without SMTP banner until closed.
+			buf := make([]byte, 1)
+			_, _ = conn.Read(buf)
+		}
+	}()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	err = sendSMTP(ctx, ln.Addr().String(), "127.0.0.1", nil, "from@example.com", []string{"to@example.com"}, []byte(body), false)
+	if err == nil {
+		t.Fatal("expected error from silent SMTP peer after context deadline")
+	}
+	if elapsed := time.Since(start); elapsed > 2*time.Second {
+		t.Fatalf("sendSMTP ignored context cancellation, took %v", elapsed)
+	}
+}
+
+func TestNotifyHTTPClientHasTimeouts(t *testing.T) {
+	client := newNotifyHTTPClient()
+	httpClient := client.GetClient()
+	if httpClient.Timeout <= 0 {
+		t.Fatalf("http client timeout = %v, want > 0", httpClient.Timeout)
+	}
+	tr, ok := httpClient.Transport.(*http.Transport)
+	if !ok {
+		t.Fatalf("unexpected transport type %T", httpClient.Transport)
+	}
+	if tr.TLSHandshakeTimeout <= 0 || tr.ResponseHeaderTimeout <= 0 || tr.IdleConnTimeout <= 0 {
+		t.Fatalf("expected bounded transport timeouts, got %+v", tr)
+	}
 }

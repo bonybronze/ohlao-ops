@@ -34,16 +34,25 @@ type versionCacheEntry struct {
 	cachedAt   time.Time
 }
 
+type versionFlight struct {
+	done       chan struct{}
+	latest     string
+	releaseURL string
+	err        error
+}
+
 var (
 	githubLatestReleaseURL = defaultGitHubLatestRelease
 	githubReleaseClient    = &http.Client{Timeout: 2 * time.Second}
 	versionCacheMu         sync.Mutex
 	versionCache           = map[string]versionCacheEntry{}
+	versionFlights         = map[string]*versionFlight{}
 )
 
 func resetVersionCache() {
 	versionCacheMu.Lock()
 	versionCache = map[string]versionCacheEntry{}
+	versionFlights = map[string]*versionFlight{}
 	versionCacheMu.Unlock()
 }
 
@@ -109,8 +118,6 @@ func buildVersionResponse(ctx context.Context, d *Deps, force bool) versionRespo
 	}
 
 	versionCacheMu.Lock()
-	defer versionCacheMu.Unlock()
-
 	if !force {
 		if entry, ok := versionCache[cacheKey]; ok {
 			ttl := versionCacheTTL
@@ -118,6 +125,7 @@ func buildVersionResponse(ctx context.Context, d *Deps, force bool) versionRespo
 				ttl = versionErrorCacheTTL
 			}
 			if time.Since(entry.cachedAt) < ttl {
+				versionCacheMu.Unlock()
 				if entry.errMsg != "" {
 					resp.UpdateError = entry.errMsg
 					return resp
@@ -128,21 +136,65 @@ func buildVersionResponse(ctx context.Context, d *Deps, force bool) versionRespo
 				return resp
 			}
 		}
+		if fl, ok := versionFlights[cacheKey]; ok {
+			versionCacheMu.Unlock()
+			select {
+			case <-fl.done:
+			case <-ctx.Done():
+				resp.UpdateError = ctx.Err().Error()
+				return resp
+			}
+			if fl.err != nil {
+				resp.UpdateError = fl.err.Error()
+				return resp
+			}
+			resp.LatestVersion = fl.latest
+			resp.ReleaseURL = fl.releaseURL
+			resp.UpdateAvailable = isVersionNewer(fl.latest, global.VERSION)
+			return resp
+		}
 	}
 
-	client := versionCheckClient(proxyCfg, force)
+	fl := &versionFlight{done: make(chan struct{})}
+	if !force {
+		versionFlights[cacheKey] = fl
+	}
+	baseClient := githubReleaseClient
+	versionCacheMu.Unlock()
+
+	client := versionCheckClient(proxyCfg, baseClient, force)
+	if client != baseClient {
+		if tr, ok := client.Transport.(*http.Transport); ok {
+			defer tr.CloseIdleConnections()
+		}
+	}
 	latest, releaseURL, err := fetchLatestGitHubRelease(ctx, client, latestReleaseURL, repoURL)
-	if err != nil && client != githubReleaseClient {
+	if err != nil && client != baseClient {
 		// A stale or unavailable egress proxy must not make GitHub update checks
 		// look broken when the OPS host can reach GitHub directly.
-		latest, releaseURL, err = fetchLatestGitHubRelease(ctx, githubReleaseClient, latestReleaseURL, repoURL)
+		latest, releaseURL, err = fetchLatestGitHubRelease(ctx, baseClient, latestReleaseURL, repoURL)
+	}
+
+	fl.latest = latest
+	fl.releaseURL = releaseURL
+	fl.err = err
+
+	versionCacheMu.Lock()
+	if !force && versionFlights[cacheKey] == fl {
+		delete(versionFlights, cacheKey)
 	}
 	if err != nil {
+		versionCache[cacheKey] = versionCacheEntry{errMsg: err.Error(), cachedAt: time.Now()}
+	} else {
+		versionCache[cacheKey] = versionCacheEntry{latest: latest, releaseURL: releaseURL, cachedAt: time.Now()}
+	}
+	versionCacheMu.Unlock()
+	close(fl.done)
+
+	if err != nil {
 		resp.UpdateError = err.Error()
-		versionCache[cacheKey] = versionCacheEntry{errMsg: resp.UpdateError, cachedAt: time.Now()}
 		return resp
 	}
-	versionCache[cacheKey] = versionCacheEntry{latest: latest, releaseURL: releaseURL, cachedAt: time.Now()}
 	resp.LatestVersion = latest
 	resp.ReleaseURL = releaseURL
 	resp.UpdateAvailable = isVersionNewer(latest, global.VERSION)
@@ -161,20 +213,23 @@ func versionSource(app config.AppConfig) (string, string) {
 	return repoURL, latestReleaseURL
 }
 
-func versionCheckClient(proxyCfg config.ProxyConfig, force bool) *http.Client {
+func versionCheckClient(proxyCfg config.ProxyConfig, baseClient *http.Client, force bool) *http.Client {
+	if baseClient == nil {
+		baseClient = githubReleaseClient
+	}
 	if !proxyCfg.VersionCheckEnabled && !force {
-		return githubReleaseClient
+		return baseClient
 	}
 	proxyURL, err := proxyCfg.ActiveURL()
 	if err != nil || proxyURL == "" {
-		return githubReleaseClient
+		return baseClient
 	}
 	u, err := url.Parse(proxyURL)
 	if err != nil {
-		return githubReleaseClient
+		return baseClient
 	}
 	return &http.Client{
-		Timeout: githubReleaseClient.Timeout,
+		Timeout: baseClient.Timeout,
 		Transport: &http.Transport{
 			Proxy: http.ProxyURL(u),
 		},

@@ -351,17 +351,25 @@ func createSettingsBackup(c *gin.Context, d *Deps) {
 			manifest.Files = append(manifest.Files, added)
 		}
 	} else if manifest.DatabaseDriver == "postgres" {
-		dumpPath := filepath.Join(backupDir, "ohlao-ops.dump")
+		dumpFile, err := os.CreateTemp(backupDir, "ohlao-ops-*.dump")
+		if err != nil {
+			tw.Close()
+			gz.Close()
+			_ = os.Remove(backupPath)
+			fail(c, http.StatusInternalServerError, err)
+			return
+		}
+		dumpPath := dumpFile.Name()
+		_ = dumpFile.Close()
+		defer func() { _ = os.Remove(dumpPath) }()
 		if err := createPostgresBackup(c.Request.Context(), cfg.Database, dumpPath); err != nil {
 			tw.Close()
 			gz.Close()
 			_ = os.Remove(backupPath)
-			_ = os.Remove(dumpPath)
 			fail(c, http.StatusInternalServerError, err)
 			return
 		}
 		added, err := addFileToBackup(tw, dumpPath, "ohlao-ops.dump")
-		_ = os.Remove(dumpPath)
 		if err != nil {
 			tw.Close()
 			gz.Close()
@@ -716,9 +724,20 @@ func listBackups(dir string) ([]backupFileView, error) {
 }
 
 func validBackupName(name string) bool {
-	return strings.HasPrefix(name, "ohlao-ops-backup-") &&
-		strings.HasSuffix(name, ".tar.gz") &&
-		filepath.Base(name) == name
+	if !strings.HasPrefix(name, "ohlao-ops-backup-") ||
+		!strings.HasSuffix(name, ".tar.gz") ||
+		filepath.Base(name) != name {
+		return false
+	}
+	if strings.ContainsAny(name, "\"\\/\r\n\t ") {
+		return false
+	}
+	for i := 0; i < len(name); i++ {
+		if name[i] < 0x20 || name[i] == 0x7f {
+			return false
+		}
+	}
+	return true
 }
 
 func findBackup(backups []backupFileView, name string) *backupFileView {

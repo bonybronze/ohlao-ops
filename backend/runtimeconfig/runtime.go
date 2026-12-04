@@ -19,6 +19,7 @@ type SchedulerFactory func(config.SchedulerConfig, config.ProxyConfig) *schedule
 
 type Manager struct {
 	mu               sync.RWMutex
+	applyMu          sync.Mutex
 	configPath       string
 	securitySecret   string
 	log              *slog.Logger
@@ -105,6 +106,11 @@ func (m *Manager) AuthMiddleware() gin.HandlerFunc {
 }
 
 func (m *Manager) ApplyFromFile() (*ApplyResult, error) {
+	// Serialize reload operations so concurrent calls cannot leak orphaned
+	// schedulers or overwrite newer configuration with stale reads.
+	m.applyMu.Lock()
+	defer m.applyMu.Unlock()
+
 	m.mu.RLock()
 	path := m.configPath
 	secret := m.securitySecret

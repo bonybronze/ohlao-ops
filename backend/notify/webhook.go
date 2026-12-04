@@ -48,7 +48,7 @@ func newWebhook(raw string) (*webhook, error) {
 	if format == "custom_json" && strings.TrimSpace(cfg.BodyTemplate) == "" {
 		return nil, errors.New("body_template is required when payload_format is custom_json")
 	}
-	return &webhook{cfg: cfg, http: resty.New()}, nil
+	return &webhook{cfg: cfg, http: newNotifyHTTPClient()}, nil
 }
 
 func (w *webhook) Type() storage.NotificationChannelType { return storage.NotifyWebhook }

@@ -23,7 +23,7 @@ type ohlaoBusinessCacheEntry struct {
 }
 
 type ohlaoBusinessFlight struct {
-	wg    sync.WaitGroup
+	done  chan struct{}
 	items []ohlaoBusinessAnalysis
 	err   error
 }
@@ -135,13 +135,8 @@ func loadOHLaoBusinessAnalysis(ctx context.Context, db *sql.DB, meta map[int64]o
 	ohlaoBusinessFlightsMu.Lock()
 	if fl, ok := ohlaoBusinessFlights[cacheKey]; ok {
 		ohlaoBusinessFlightsMu.Unlock()
-		doneCh := make(chan struct{})
-		go func() {
-			fl.wg.Wait()
-			close(doneCh)
-		}()
 		select {
-		case <-doneCh:
+		case <-fl.done:
 			if fl.err != nil {
 				return nil, fl.err
 			}
@@ -150,8 +145,7 @@ func loadOHLaoBusinessAnalysis(ctx context.Context, db *sql.DB, meta map[int64]o
 			return nil, ctx.Err()
 		}
 	}
-	fl := &ohlaoBusinessFlight{}
-	fl.wg.Add(1)
+	fl := &ohlaoBusinessFlight{done: make(chan struct{})}
 	ohlaoBusinessFlights[cacheKey] = fl
 	ohlaoBusinessFlightsMu.Unlock()
 
@@ -170,7 +164,7 @@ func loadOHLaoBusinessAnalysis(ctx context.Context, db *sql.DB, meta map[int64]o
 			ohlaoBusinessFlightsMu.Lock()
 			delete(ohlaoBusinessFlights, cacheKey)
 			ohlaoBusinessFlightsMu.Unlock()
-			fl.wg.Done()
+			close(fl.done)
 			if fl.err != nil && err == nil {
 				panic(fl.err)
 			}

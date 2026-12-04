@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react"
+import { safeStorageGet, safeStorageSet } from "@/lib/utils"
 
 const SELECTED_INSTANCE_KEY = "ohlao_ops_selected_instance_v1"
 
@@ -16,8 +17,10 @@ export function OpsWorkspaceProvider({ children }: { children: ReactNode }) {
   const selectInstance = useCallback((id: string) => {
     const next = id.trim() || "main"
     setSelectedInstanceID(next)
-    window.localStorage.setItem(SELECTED_INSTANCE_KEY, next)
-    window.dispatchEvent(new CustomEvent("ohlao-ops:selected-instance", { detail: { id: next } }))
+    safeStorageSet(SELECTED_INSTANCE_KEY, next)
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("ohlao-ops:selected-instance", { detail: { id: next } }))
+    }
   }, [])
 
   useEffect(() => {
@@ -48,6 +51,5 @@ export function useOpsWorkspace() {
 }
 
 function readSelectedInstanceID() {
-  if (typeof window === "undefined") return "main"
-  return window.localStorage.getItem(SELECTED_INSTANCE_KEY) || "main"
+  return safeStorageGet(SELECTED_INSTANCE_KEY) || "main"
 }

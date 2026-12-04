@@ -399,10 +399,12 @@ func (s *Service) RefreshBalance(ctx context.Context, c *storage.Channel) error 
 	progress.OK(ctx, progress.StageCost, fmt.Sprintf("今日 %0.4f / 累计 %0.4f", costRes.TodayCost, costRes.TotalCost),
 		map[string]any{"today_cost": costRes.TodayCost, "total_cost": costRes.TotalCost})
 
-	policy := s.dispatcher.Policy()
-	if policy.BalanceLowEnabled {
-		if msg, ok := balanceRiskMessage(c, res.Balance); ok {
-			_ = s.dispatcher.Dispatch(ctx, msg)
+	if s.dispatcher != nil {
+		policy := s.dispatcher.Policy()
+		if policy.BalanceLowEnabled {
+			if msg, ok := balanceRiskMessage(c, res.Balance); ok {
+				_ = s.dispatcher.Dispatch(ctx, msg)
+			}
 		}
 	}
 	s.checkBalanceBurnRate(ctx, c, res.Balance, sampledAt)
@@ -541,24 +543,39 @@ func (s *Service) RefreshRates(ctx context.Context, c *storage.Channel) error {
 	for _, snapshot := range existing {
 		existingByName[snapshot.ModelName] = snapshot
 	}
-	seen := make(map[string]struct{}, len(results))
-	changes := make([]notify.RateChange, 0, len(results))
-	added := make([]notify.RateChange, 0)
+
+	// 上游若返回重名模型，按后出现项覆盖保留，避免批量插入触发唯一索引冲突。
+	deduped := make([]connector.RateResult, 0, len(results))
+	posByModel := make(map[string]int, len(results))
 	for _, r := range results {
-		seen[r.ModelName] = struct{}{}
-		prev, err := s.rates.Upsert(&storage.RateSnapshot{
-			ChannelID:       c.ID,
-			ModelName:       r.ModelName,
-			Description:     r.Description,
-			Ratio:           r.Ratio,
-			CompletionRatio: r.CompletionRatio,
-			LastSeenAt:      now,
-		})
-		if err != nil {
-			s.log.Warn("rate upsert failed", "channel", c.Name, "model", r.ModelName, "err", err)
+		if idx, ok := posByModel[r.ModelName]; ok {
+			deduped[idx] = r
 			continue
 		}
-		if prev == nil {
+		posByModel[r.ModelName] = len(deduped)
+		deduped = append(deduped, r)
+	}
+
+	seen := make(map[string]struct{}, len(deduped))
+	changes := make([]notify.RateChange, 0)
+	added := make([]notify.RateChange, 0)
+	batch := storage.RateSyncBatch{
+		SyncedAt: now,
+	}
+
+	for _, r := range deduped {
+		seen[r.ModelName] = struct{}{}
+		prev, ok := existingByName[r.ModelName]
+		if !ok {
+			batch.CreateSnapshots = append(batch.CreateSnapshots, storage.RateSnapshot{
+				ChannelID:       c.ID,
+				ModelName:       r.ModelName,
+				Description:     r.Description,
+				Ratio:           r.Ratio,
+				CompletionRatio: r.CompletionRatio,
+				FirstSeenAt:     now,
+				LastSeenAt:      now,
+			})
 			if !isFirstSync {
 				added = append(added, notify.RateChange{
 					GroupName: r.ModelName,
@@ -570,11 +587,34 @@ func (s *Service) RefreshRates(ctx context.Context, c *storage.Channel) error {
 			continue
 		}
 		if prev.Ratio == r.Ratio && prev.CompletionRatio == r.CompletionRatio {
+			if prev.Description != r.Description {
+				batch.UpdateSnapshots = append(batch.UpdateSnapshots, storage.RateSnapshot{
+					ID:              prev.ID,
+					ChannelID:       c.ID,
+					ModelName:       r.ModelName,
+					Description:     r.Description,
+					Ratio:           r.Ratio,
+					CompletionRatio: r.CompletionRatio,
+					LastSeenAt:      now,
+				})
+			} else {
+				batch.TouchModelNames = append(batch.TouchModelNames, r.ModelName)
+			}
 			continue
 		}
+
 		oldRatio := prev.Ratio
 		oldComp := prev.CompletionRatio
-		_ = s.rates.AppendChange(&storage.RateChangeLog{
+		batch.UpdateSnapshots = append(batch.UpdateSnapshots, storage.RateSnapshot{
+			ID:              prev.ID,
+			ChannelID:       c.ID,
+			ModelName:       r.ModelName,
+			Description:     r.Description,
+			Ratio:           r.Ratio,
+			CompletionRatio: r.CompletionRatio,
+			LastSeenAt:      now,
+		})
+		batch.Changes = append(batch.Changes, storage.RateChangeLog{
 			ChannelID:          c.ID,
 			ModelName:          r.ModelName,
 			OldRatio:           &oldRatio,
@@ -592,15 +632,13 @@ func (s *Service) RefreshRates(ctx context.Context, c *storage.Channel) error {
 			ChangedAt: now,
 		})
 	}
+
 	removed := make([]notify.RateChange, 0)
 	for _, snapshot := range existingByName {
 		if _, ok := seen[snapshot.ModelName]; ok {
 			continue
 		}
-		if err := s.rates.DeleteSnapshot(c.ID, snapshot.ModelName); err != nil {
-			s.log.Warn("rate delete failed", "channel", c.Name, "model", snapshot.ModelName, "err", err)
-			continue
-		}
+		batch.DeleteModels = append(batch.DeleteModels, snapshot.ModelName)
 		removed = append(removed, notify.RateChange{
 			GroupName: snapshot.ModelName,
 			OldRatio:  snapshot.Ratio,
@@ -608,11 +646,16 @@ func (s *Service) RefreshRates(ctx context.Context, c *storage.Channel) error {
 			ChangedAt: now,
 		})
 	}
+
+	if err := s.rates.SyncChannelRates(c.ID, batch); err != nil {
+		return err
+	}
+
 	// 一次扫描的所有变化打包推送：去抖策略（合并 / 涨跌幅过滤）由 Dispatcher.Policy 决定。
-	if len(changes) > 0 {
+	if s.dispatcher != nil && len(changes) > 0 {
 		_ = s.dispatcher.DispatchRateBatch(ctx, c, changes)
 	}
-	if len(added)+len(removed) > 0 {
+	if s.dispatcher != nil && len(added)+len(removed) > 0 {
 		_ = s.dispatcher.DispatchRateStructureBatch(ctx, c, notify.RateStructureChange{
 			Added:   added,
 			Removed: removed,
@@ -635,6 +678,9 @@ func (s *Service) CheckSubscriptionUsageAlerts(ctx context.Context, c *storage.C
 		return err
 	}
 	defer release()
+	if s.dispatcher == nil {
+		return nil
+	}
 	policy := s.dispatcher.Policy()
 	if (!policy.ActiveGroupBalanceRiskEnabled || policy.ActiveGroupRemainingThresholdPct <= 0) &&
 		policy.SubscriptionDailyRemainingThresholdPct <= 0 &&
@@ -666,7 +712,7 @@ func (s *Service) CheckSubscriptionUsageAlerts(ctx context.Context, c *storage.C
 }
 
 func (s *Service) dispatchActiveGroupBalanceRisk(ctx context.Context, c *storage.Channel, threshold float64, items []connector.SubscriptionUsage) {
-	if !s.dispatcher.Policy().ActiveGroupBalanceRiskEnabled || threshold <= 0 {
+	if s.dispatcher == nil || !s.dispatcher.Policy().ActiveGroupBalanceRiskEnabled || threshold <= 0 {
 		return
 	}
 	lines := make([]string, 0)
@@ -732,7 +778,7 @@ func subscriptionWindowLabel(label string) string {
 }
 
 func (s *Service) dispatchSubscriptionWindowAlert(ctx context.Context, c *storage.Channel, event storage.NotificationEvent, label string, threshold float64, items []connector.SubscriptionUsage, pick func(connector.SubscriptionUsage) *connector.SubscriptionUsageWindow) {
-	if threshold <= 0 {
+	if s.dispatcher == nil || threshold <= 0 {
 		return
 	}
 	lines := make([]string, 0)
@@ -761,7 +807,7 @@ func (s *Service) dispatchSubscriptionWindowAlert(ctx context.Context, c *storag
 }
 
 func (s *Service) dispatchSubscriptionExpiryAlert(ctx context.Context, c *storage.Channel, threshold time.Duration, items []connector.SubscriptionUsage) {
-	if threshold <= 0 {
+	if s.dispatcher == nil || threshold <= 0 {
 		return
 	}
 	now := time.Now()
@@ -811,6 +857,9 @@ func formatDurationHours(d time.Duration) string {
 }
 
 func (s *Service) notifyError(ctx context.Context, c *storage.Channel, event storage.NotificationEvent, subject string, err error) {
+	if s.dispatcher == nil {
+		return
+	}
 	_ = s.dispatcher.Dispatch(ctx, notify.Message{
 		Event:     event,
 		ChannelID: c.ID,
@@ -855,6 +904,9 @@ func (s *Service) syncAnnouncements(ctx context.Context, c *storage.Channel, res
 		return err
 	}
 	if existingCount == 0 {
+		return nil
+	}
+	if s.dispatcher == nil {
 		return nil
 	}
 	for i := range newRecords {

@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { RefreshCw, Server } from "lucide-react"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
@@ -22,7 +22,14 @@ export default function GroupStatusPage() {
   const [windowKey, setWindowKey] = useState<GroupStatusWindow>("6h")
   const [countdownResetKey, setCountdownResetKey] = useState(0)
   const [syncing, setSyncing] = useState(false)
+  const syncTimerRef = useRef<number | null>(null)
   const refresh = useTriggerRefresh()
+
+  useEffect(() => {
+    return () => {
+      if (syncTimerRef.current != null) window.clearTimeout(syncTimerRef.current)
+    }
+  }, [])
 
   const groupStatuses = useOHLaoGroupStatuses(windowKey, isMainInstance, ignoreErrorsQuery)
   const runtime = useOHLaoRuntimeSnapshot("1h", true, isMainInstance)
@@ -60,7 +67,11 @@ export default function GroupStatusPage() {
     scheduler.refetch()
     setCountdownResetKey((k) => k + 1)
     toast.success("分组状态已触发刷新")
-    window.setTimeout(() => setSyncing(false), 700)
+    if (syncTimerRef.current != null) window.clearTimeout(syncTimerRef.current)
+    syncTimerRef.current = window.setTimeout(() => {
+      setSyncing(false)
+      syncTimerRef.current = null
+    }, 700)
   }
 
   return (

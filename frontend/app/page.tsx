@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { memo, useMemo, useState } from "react"
 import { Activity, AlertTriangle, ArrowRight, CheckCircle2, ChevronDown, ChevronUp, CircleAlert, CircleDollarSign, Clock3, KeyRound, Server, ShieldAlert, Users, Wallet } from "lucide-react"
 import { Link } from "react-router-dom"
 import { KpiRow } from "@/components/monitor/kpi-row"
@@ -52,6 +52,12 @@ export default function Page() {
   return <MainInstanceHome />
 }
 
+const EMPTY_CHANNELS: Channel[] = []
+const EMPTY_SCHEDULER_ACCOUNTS: OHLaoSchedulerAccount[] = []
+const EMPTY_SCHEDULER_GROUPS: OHLaoSchedulerGroup[] = []
+const EMPTY_GROUP_STATUSES: OHLaoGroupStatusItem[] = []
+const EMPTY_CAPTCHAS: CaptchaConfig[] = []
+
 function MainInstanceHome() {
   const capabilities = useSystemCapabilities()
   const channels = useChannels()
@@ -61,7 +67,19 @@ function MainInstanceHome() {
   const groupStatuses = useOHLaoGroupStatuses("1h", sub2Connected)
   const rateGuard = useOHLaoRateGuardStatus()
   const securityOverview = useOHLaoSecurityOverview("1h", true)
-  const channelList = channels.data ?? []
+  const channelList = channels.data ?? EMPTY_CHANNELS
+  const schedulerAccounts = scheduler.data?.items ?? EMPTY_SCHEDULER_ACCOUNTS
+  const schedulerGroups = scheduler.data?.groups ?? EMPTY_SCHEDULER_GROUPS
+  const groupStatusList = groupStatuses.data ?? EMPTY_GROUP_STATUSES
+  const captchaList = captchas.data ?? EMPTY_CAPTCHAS
+  const standaloneStats = useMemo(
+    () => ({
+      total: channelList.length,
+      enabled: channelList.filter((c) => c.monitor_enabled !== false).length,
+      failed: channelList.filter((c) => c.last_error).length,
+    }),
+    [channelList],
+  )
 
   return (
     <>
@@ -70,23 +88,23 @@ function MainInstanceHome() {
       <WorkbenchAlertsCenter
         sub2Connected={sub2Connected}
         channels={channelList}
-        schedulerAccounts={scheduler.data?.items ?? []}
-        schedulerGroups={scheduler.data?.groups ?? []}
-        groupStatuses={groupStatuses.data ?? []}
+        schedulerAccounts={schedulerAccounts}
+        schedulerGroups={schedulerGroups}
+        groupStatuses={groupStatusList}
         rateGuard={rateGuard.data ?? null}
-        captchas={captchas.data ?? []}
+        captchas={captchaList}
         securityOverview={securityOverview.data ?? null}
         loading={channels.loading && channelList.length === 0}
       />
       {capabilities.data && !capabilities.data.sub2api_connected ? (
         <HomeStandaloneSummary
-          total={channelList.length}
-          enabled={channelList.filter((c) => c.monitor_enabled !== false).length}
-          failed={channelList.filter((c) => c.last_error).length}
+          total={standaloneStats.total}
+          enabled={standaloneStats.enabled}
+          failed={standaloneStats.failed}
           loading={channels.loading}
         />
       ) : (
-        <HomeHealthSummary accounts={scheduler.data?.items ?? []} loading={scheduler.loading} />
+        <HomeHealthSummary accounts={schedulerAccounts} loading={scheduler.loading} />
       )}
       <div className="grid grid-cols-1 items-stretch gap-3 lg:h-[380px] lg:grid-cols-5">
         <div className="flex min-h-0 min-w-0 flex-col lg:col-span-3"><BalanceOverview /></div>
@@ -108,7 +126,7 @@ interface WorkbenchAlertItem {
   cta: string
 }
 
-export function WorkbenchAlertsCenter({
+export const WorkbenchAlertsCenter = memo(function WorkbenchAlertsCenter({
   sub2Connected,
   channels,
   schedulerAccounts,
@@ -453,9 +471,9 @@ export function WorkbenchAlertsCenter({
       ) : null}
     </Card>
   )
-}
+})
 
-function HomeStandaloneSummary({
+const HomeStandaloneSummary = memo(function HomeStandaloneSummary({
   total,
   enabled,
   failed,
@@ -501,9 +519,9 @@ function HomeStandaloneSummary({
       </CardContent>
     </Card>
   )
-}
+})
 
-function HomeHealthSummary({ accounts, loading }: { accounts: OHLaoSchedulerAccount[]; loading: boolean }) {
+const HomeHealthSummary = memo(function HomeHealthSummary({ accounts, loading }: { accounts: OHLaoSchedulerAccount[]; loading: boolean }) {
   const unavailable = accounts.filter((account) => !account.schedulable)
   const erroring = accounts.filter((account) => account.requests_1h > 0 && accountErrorRatePercent(account) >= 10)
   const slow = accounts.filter((account) => (account.ttft_p90_ms ?? account.ttft_p50_ms ?? 0) > 6_000)
@@ -591,7 +609,7 @@ function HomeHealthSummary({ accounts, loading }: { accounts: OHLaoSchedulerAcco
       </CardContent>
     </Card>
   )
-}
+})
 
 function accountErrorRatePercent(account: OHLaoSchedulerAccount) {
   const rate = Number(account.error_rate_1h)

@@ -1,12 +1,12 @@
 ﻿"use client"
 
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import { CheckCircle2, Database, Layers3, Plus, RefreshCw, SlidersHorizontal } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { Badge, badgeVariants } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
+import { useConfirm } from "@/components/ui/confirm-dialog"
 import { apiFetch } from "@/lib/api"
 import { useAddOwnedSite } from "@/lib/add-owned-site-context"
 import { relativeTime } from "@/lib/format"
@@ -27,11 +27,19 @@ export default function AccountPoolsPage() {
   const ownedSites = useOwnedSites()
   const refresh = useTriggerRefresh()
   const { openAddPool, openEditPool } = useAddOwnedSite()
+  const { confirm, dialog: confirmDialog } = useConfirm()
   const [checking, setChecking] = useState<number | null>(null)
   const [deleting, setDeleting] = useState<number | null>(null)
   const [syncing, setSyncing] = useState(false)
   const [kindFilter, setKindFilter] = useState<string>("all")
   const [countdownResetKey, setCountdownResetKey] = useState(0)
+  const syncTimerRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (syncTimerRef.current != null) window.clearTimeout(syncTimerRef.current)
+    }
+  }, [])
   const accountPoolSites = useMemo(
     () => (ownedSites.data ?? []).filter(isAccountPoolSite),
     [ownedSites.data],
@@ -75,7 +83,11 @@ export default function AccountPoolsPage() {
     setSyncing(true)
     refreshAll()
     toast.success("整体状态同步已触发")
-    window.setTimeout(() => setSyncing(false), 900)
+    if (syncTimerRef.current != null) window.clearTimeout(syncTimerRef.current)
+    syncTimerRef.current = window.setTimeout(() => {
+      setSyncing(false)
+      syncTimerRef.current = null
+    }, 900)
   }
 
   async function checkOwnedSite(site: OwnedSite) {
@@ -93,7 +105,13 @@ export default function AccountPoolsPage() {
   }
 
   async function deleteOwnedSite(site: OwnedSite) {
-    if (!window.confirm(`确定删除号池入口「${site.name}」吗？`)) return
+    const ok = await confirm({
+      title: `删除号池入口「${site.name}」？`,
+      description: "删除后将不再聚合展示该号池的探测状态和账户账本。",
+      confirmLabel: "删除",
+      destructive: true,
+    })
+    if (!ok) return
     setDeleting(site.id)
     try {
       await apiFetch(`/owned-sites/${site.id}`, { method: "DELETE" })
@@ -192,22 +210,24 @@ export default function AccountPoolsPage() {
               <SlidersHorizontal className="size-3.5 text-muted-foreground" />
             </div>
             <div className="flex flex-wrap gap-1 pt-0.5">
-              <Badge
-                variant={kindFilter === "all" ? "default" : "outline"}
-                className="cursor-pointer text-[10px]"
+              <button
+                type="button"
+                aria-pressed={kindFilter === "all"}
+                className={cn(badgeVariants({ variant: kindFilter === "all" ? "default" : "outline" }), "cursor-pointer text-[10px]")}
                 onClick={() => setKindFilter("all")}
               >
                 全部 ({accountPoolSites.length})
-              </Badge>
+              </button>
               {kindBuckets.map(([label, cnt]) => (
-                <Badge
+                <button
                   key={label}
-                  variant={kindFilter === label ? "default" : "outline"}
-                  className="cursor-pointer text-[10px]"
+                  type="button"
+                  aria-pressed={kindFilter === label}
+                  className={cn(badgeVariants({ variant: kindFilter === label ? "default" : "outline" }), "cursor-pointer text-[10px]")}
                   onClick={() => setKindFilter((prev) => (prev === label ? "all" : label))}
                 >
                   {label} {cnt}
-                </Badge>
+                </button>
               ))}
             </div>
           </CardContent>
@@ -228,6 +248,7 @@ export default function AccountPoolsPage() {
         onCheck={checkOwnedSite}
         onDelete={deleteOwnedSite}
       />
+      {confirmDialog}
     </div>
   )
 }

@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/smtp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -43,56 +45,79 @@ func newEmail(raw string) (*email, error) {
 func (e *email) Type() storage.NotificationChannelType { return storage.NotifyEmail }
 
 func (e *email) Send(ctx context.Context, msg Message) error {
-	addr := fmt.Sprintf("%s:%d", e.cfg.Host, e.cfg.Port)
-	auth := smtp.PlainAuth("", e.cfg.Username, e.cfg.Password, e.cfg.Host)
-
-	body := buildEmailBody(e.cfg.From, e.cfg.To, msg.Subject, msg.Body)
-
-	// 简单 deadline，避免完全阻塞调度。
-	done := make(chan error, 1)
-	go func() {
-		if e.cfg.UseTLS {
-			done <- sendTLS(addr, e.cfg.Host, auth, e.cfg.From, e.cfg.To, []byte(body))
-			return
-		}
-		done <- smtp.SendMail(addr, auth, e.cfg.From, e.cfg.To, []byte(body))
-	}()
-
-	select {
-	case err := <-done:
-		return err
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-time.After(45 * time.Second):
-		return errors.New("smtp send timeout")
+	if ctx == nil {
+		ctx = context.Background()
 	}
+	sendCtx, cancel := context.WithTimeout(ctx, 45*time.Second)
+	defer cancel()
+
+	addr := net.JoinHostPort(e.cfg.Host, strconv.Itoa(e.cfg.Port))
+	var auth smtp.Auth
+	if e.cfg.Username != "" || e.cfg.Password != "" {
+		auth = smtp.PlainAuth("", e.cfg.Username, e.cfg.Password, e.cfg.Host)
+	}
+	body := buildEmailBody(e.cfg.From, e.cfg.To, msg.Subject, msg.Body)
+	return sendSMTP(sendCtx, addr, e.cfg.Host, auth, e.cfg.From, e.cfg.To, []byte(body), e.cfg.UseTLS)
+}
+
+func sanitizeEmailHeader(v string) string {
+	return strings.NewReplacer("\r", " ", "\n", " ").Replace(v)
 }
 
 func buildEmailBody(from string, to []string, subject, body string) string {
+	cleanTo := make([]string, 0, len(to))
+	for _, rcpt := range to {
+		cleanTo = append(cleanTo, sanitizeEmailHeader(rcpt))
+	}
 	headers := []string{
-		"From: " + from,
-		"To: " + strings.Join(to, ", "),
-		"Subject: " + subject,
+		"From: " + sanitizeEmailHeader(from),
+		"To: " + strings.Join(cleanTo, ", "),
+		"Subject: " + sanitizeEmailHeader(subject),
 		"MIME-Version: 1.0",
 		"Content-Type: text/plain; charset=UTF-8",
 	}
 	return strings.Join(headers, "\r\n") + "\r\n\r\n" + body
 }
 
-// sendTLS 通过 SMTPS（隐式 TLS，常见于 465）发送邮件。
-func sendTLS(addr, host string, auth smtp.Auth, from string, to []string, body []byte) error {
-	tlsConfig := &tls.Config{ServerName: host}
-	conn, err := tls.Dial("tcp", addr, tlsConfig)
+func sendSMTP(ctx context.Context, addr, host string, auth smtp.Auth, from string, to []string, body []byte, useTLS bool) error {
+	dialer := &net.Dialer{Timeout: 15 * time.Second}
+	rawConn, err := dialer.DialContext(ctx, "tcp", addr)
 	if err != nil {
-		return fmt.Errorf("smtp tls dial: %w", err)
+		return fmt.Errorf("smtp dial: %w", err)
 	}
-	defer conn.Close()
+	conn := rawConn
+	if deadline, ok := ctx.Deadline(); ok {
+		_ = conn.SetDeadline(deadline)
+	}
+	stopClose := context.AfterFunc(ctx, func() {
+		_ = conn.Close()
+	})
+	defer func() {
+		stopClose()
+		_ = conn.Close()
+	}()
+
+	if useTLS {
+		tlsConn := tls.Client(conn, &tls.Config{ServerName: host})
+		if err := tlsConn.HandshakeContext(ctx); err != nil {
+			return fmt.Errorf("smtp tls handshake: %w", err)
+		}
+		conn = tlsConn
+	}
 
 	client, err := smtp.NewClient(conn, host)
 	if err != nil {
 		return fmt.Errorf("smtp new client: %w", err)
 	}
-	defer client.Quit()
+	defer client.Close()
+
+	if !useTLS {
+		if ok, _ := client.Extension("STARTTLS"); ok {
+			if err := client.StartTLS(&tls.Config{ServerName: host}); err != nil {
+				return fmt.Errorf("smtp starttls: %w", err)
+			}
+		}
+	}
 
 	if auth != nil {
 		if err := client.Auth(auth); err != nil {
@@ -117,5 +142,5 @@ func sendTLS(addr, host string, auth smtp.Auth, from string, to []string, body [
 	if err := w.Close(); err != nil {
 		return fmt.Errorf("smtp close: %w", err)
 	}
-	return nil
+	return client.Quit()
 }

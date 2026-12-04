@@ -28,7 +28,7 @@ import { Sub2APIRequiredNotice } from "@/components/monitor/sub2api-required-not
 import { useOHLaoAdaptiveDispatch, useOHLaoAIAdvisor, useOHLaoSchedulerAccounts, useSystemCapabilities } from "@/lib/queries"
 import { useTriggerRefresh } from "@/lib/refresh-context"
 import { checkSchedulerGroupAccountsStream } from "@/lib/sync-stream"
-import { cn } from "@/lib/utils"
+import { cn, safeStorageGet, safeStorageSet } from "@/lib/utils"
 import { money } from "@/lib/format"
 import type {
   OHLaoRateGuardExemptionUpdate,
@@ -117,16 +117,14 @@ export default function SchedulerPage() {
   const { confirm, dialog } = useConfirm()
 
   useEffect(() => {
-    if (typeof window === "undefined") return
-    const stored = window.localStorage.getItem(SCHEDULER_VIEW_MODE_KEY)
+    const stored = safeStorageGet(SCHEDULER_VIEW_MODE_KEY)
     if (stored === "cards" || stored === "list" || stored === "checklist") {
       setViewMode(stored)
     }
   }, [])
 
   useEffect(() => {
-    if (typeof window === "undefined") return
-    window.localStorage.setItem(SCHEDULER_VIEW_MODE_KEY, viewMode)
+    safeStorageSet(SCHEDULER_VIEW_MODE_KEY, viewMode)
   }, [viewMode])
 
   const items = snapshot.data?.items ?? []

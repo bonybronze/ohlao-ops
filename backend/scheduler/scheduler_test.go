@@ -150,3 +150,50 @@ func TestSchedulerUsesBeijingCronLocation(t *testing.T) {
 		t.Fatalf("cron location = %q", got)
 	}
 }
+
+func TestSchedulerStopCancelsRunningJobContext(t *testing.T) {
+	s := New(
+		config.SchedulerConfig{},
+		&monitor.Service{},
+		nil,
+		nil,
+		nil,
+		nil,
+		nil,
+		nil,
+		config.ProxyConfig{},
+		slog.New(slog.NewTextHandler(io.Discard, nil)),
+	)
+	started := make(chan struct{})
+	cancelled := make(chan struct{})
+
+	s.ConfigureRateGuard(func(ctx context.Context) error {
+		close(started)
+		<-ctx.Done()
+		close(cancelled)
+		return ctx.Err()
+	})
+	if err := s.Start(); err != nil {
+		t.Fatalf("start scheduler: %v", err)
+	}
+
+	go s.runRateGuard()
+	<-started
+
+	doneStop := make(chan struct{})
+	go func() {
+		s.Stop()
+		close(doneStop)
+	}()
+
+	select {
+	case <-cancelled:
+	case <-time.After(2 * time.Second):
+		t.Fatal("scheduler.Stop did not cancel running job context promptly")
+	}
+	select {
+	case <-doneStop:
+	case <-time.After(2 * time.Second):
+		t.Fatal("scheduler.Stop did not return promptly")
+	}
+}

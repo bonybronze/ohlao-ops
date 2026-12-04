@@ -3,6 +3,7 @@ package cpuguard
 import (
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 )
@@ -82,4 +83,34 @@ func TestUpdateConfigChangesLiveStatus(t *testing.T) {
 	if status.Enabled || status.Running {
 		t.Fatalf("disabled service still active: %#v", status)
 	}
+}
+
+func TestServiceLifecycleConcurrent(t *testing.T) {
+	service := New(Config{Enabled: true, IntervalSeconds: 60}, t.TempDir(), nil)
+	t.Cleanup(service.Stop)
+
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func(idx int) {
+			defer wg.Done()
+			for j := 0; j < 20; j++ {
+				switch (idx + j) % 3 {
+				case 0:
+					service.Start()
+				case 1:
+					_ = service.UpdateConfig(Config{
+						Enabled:         (idx+j)%2 == 0,
+						IntervalSeconds: 60 + j,
+						CPUThreshold:    80,
+						LoadThreshold:   3.0,
+					})
+				case 2:
+					_ = service.Status()
+				}
+			}
+		}(i)
+	}
+	wg.Wait()
+	service.Stop()
 }

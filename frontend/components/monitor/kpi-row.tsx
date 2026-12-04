@@ -1,12 +1,12 @@
 "use client"
 
+import { memo, useMemo, type ReactNode } from "react"
 import { ArrowUpRight, CircleDollarSign, DollarSign, Scale, ShieldCheck, Wallet } from "lucide-react"
 import { Card } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
 import { useDashboardSummary, useOHLaoBillingSummary, useRateChanges } from "@/lib/queries"
 import { money } from "@/lib/format"
 import type { LucideIcon } from "lucide-react"
-import type { ReactNode } from "react"
 
 interface SecondaryKpi {
   label: string
@@ -35,7 +35,7 @@ function buildHealthDots(active: number, failed: number, total: number, count = 
   })
 }
 
-export function KpiRow() {
+export const KpiRow = memo(function KpiRow() {
   const summary = useDashboardSummary()
   const billing = useOHLaoBillingSummary()
   const recentChanges = useRateChanges(1, 100)
@@ -49,13 +49,20 @@ export function KpiRow() {
   const totalCost = data?.total_cost ?? 0
   const lowest = data?.lowest_balance ?? null
   const billingReady = billing.data?.source?.connected === true
+  const billingLoading = billing.loading
   const todayRevenue = billing.data?.today_customer_revenue ?? 0
   const todaySpread = todayRevenue - todayTotalCost
 
-  const todayChangeCount = countTodayChanges(recentChanges.data?.items ?? [])
-  const healthDots = buildHealthDots(active, failed, total, 12)
+  const todayChangeCount = useMemo(
+    () => countTodayChanges(recentChanges.data?.items ?? []),
+    [recentChanges.data?.items],
+  )
+  const healthDots = useMemo(
+    () => buildHealthDots(active, failed, total, 12),
+    [active, failed, total],
+  )
 
-  const secondaryKpis: SecondaryKpi[] = [
+  const secondaryKpis = useMemo<SecondaryKpi[]>(() => [
     {
       label: "累计渠道成本",
       value: money(totalCost),
@@ -126,11 +133,11 @@ export function KpiRow() {
         <span className="text-muted-foreground">
           {billingReady
             ? "今日客户收入 − 渠道成本"
-            : billing.loading ? "正在读取客户账本" : "纯上游模式 · 待接入主站"}
+            : billingLoading ? "正在读取客户账本" : "纯上游模式 · 待接入主站"}
         </span>
       ),
     },
-  ]
+  ], [active, billingLoading, billingReady, failed, healthDots, todayChangeCount, todaySpread, total, totalCost])
 
   return (
     <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
@@ -236,4 +243,4 @@ export function KpiRow() {
       </div>
     </div>
   )
-}
+})
