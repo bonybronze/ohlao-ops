@@ -354,7 +354,7 @@ export function AIAdvisorField({ label, hint, children }: { label: string; hint?
     <label className="min-w-0 space-y-1">
       <span className="block text-[11px] font-medium text-foreground">{label}</span>
       {children}
-      {hint ? <span className="block truncate text-[10px] text-muted-foreground" title={hint}>{hint}</span> : null}
+      {hint ? <span className="block truncate text-[11px] text-muted-foreground" title={hint}>{hint}</span> : null}
     </label>
   )
 }
@@ -395,7 +395,7 @@ export function AIAdvisorResult({
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-background/60 px-3 py-2">
         <div className="min-w-0">
           <p className="text-xs font-medium">{result.summary}</p>
-          <p className="mt-0.5 text-[10px] text-muted-foreground">
+          <p className="mt-0.5 text-[11px] text-muted-foreground">
             整体置信度 {Math.round(result.confidence * 100)}% ·{" "}
             {result.automatic_actions_applied ? "已按安全护栏自动下发部分建议，高风险动作仍需人工确认" : "建议由人工确认后执行"}
           </p>

@@ -150,7 +150,7 @@ export function ChannelSubscriptionUsageMetricTiles({ channel }: { channel: Chan
     <>
       <div className="col-span-2 flex h-16 min-w-0 flex-col justify-between rounded-md border border-border bg-muted/20 px-2.5 py-2">
         <div className="flex items-center">
-          <span className="text-[10px] leading-none text-muted-foreground">订阅 / {subscriptionText}</span>
+          <span className="text-[11px] leading-none text-muted-foreground">订阅 / {subscriptionText}</span>
         </div>
         <div className="grid grid-cols-4 gap-1.5">
           {stats.length ? (
@@ -158,7 +158,7 @@ export function ChannelSubscriptionUsageMetricTiles({ channel }: { channel: Chan
               {stats.map((item) => (
                 <Tooltip key={item.label} delayDuration={150}>
                   <TooltipTrigger asChild>
-                    <span className="truncate rounded bg-background px-1.5 py-1 text-center text-[10px] font-medium text-foreground">
+                    <span className="truncate rounded bg-background px-1.5 py-1 text-center text-[11px] font-medium text-foreground">
                       {item.label} {decimal(item.value.remaining_percent, 0)}%
                     </span>
                   </TooltipTrigger>
@@ -171,7 +171,7 @@ export function ChannelSubscriptionUsageMetricTiles({ channel }: { channel: Chan
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-auto min-w-0 px-1 text-[10px]"
+                className="h-auto min-w-0 px-1 text-[11px]"
                 disabled={!enabled}
                 onClick={() => setDialogOpen(true)}
               >
@@ -180,14 +180,14 @@ export function ChannelSubscriptionUsageMetricTiles({ channel }: { channel: Chan
             </>
           ) : (
             <>
-              <span className="col-span-3 truncate text-[10px] text-muted-foreground">
+              <span className="col-span-3 truncate text-[11px] text-muted-foreground">
                 {enabled && !loading && !hasSubscriptions ? "未订阅" : enabled ? `订阅用量 ${usageText}` : "订阅用量未启用"}
               </span>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-auto min-w-0 px-1 text-[10px]"
+                className="h-auto min-w-0 px-1 text-[11px]"
                 disabled={!enabled}
                 onClick={() => setDialogOpen(true)}
               >

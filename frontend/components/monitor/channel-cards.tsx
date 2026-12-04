@@ -271,7 +271,7 @@ const InlineRates = memo(function InlineRates({ channelID }: { channelID: number
                 <span className="text-xs font-semibold text-foreground">
                   分组倍率列表（共 {rates.length} 个）
                 </span>
-                <span className="text-[10px] text-muted-foreground">按倍率升序</span>
+                <span className="text-[11px] text-muted-foreground">按倍率升序</span>
               </div>
               <div className="max-h-64 overflow-y-auto overscroll-contain pr-1">
                 <div className="flex flex-wrap gap-1">
@@ -517,7 +517,7 @@ function ChannelGroupsDialog({
                     <TableCell>
                       <span
                         className={cn(
-                          "inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-normal ring-1 ring-inset",
+                          "inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-normal ring-1 ring-inset",
                           channel.type === "newapi"
                             ? "bg-brand/10 text-brand ring-brand/20"
                             : "bg-sky-500/10 text-sky-700 ring-sky-500/25 dark:text-sky-300",
@@ -1291,7 +1291,7 @@ const ChannelCardItem = memo(function ChannelCardItem({
         <div className="col-span-2 row-start-2 flex min-w-0 flex-wrap items-center gap-1">
           <span
             className={cn(
-              "inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium ring-1 ring-inset",
+              "inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-inset",
               c.type === "newapi"
                 ? "bg-brand/10 text-brand ring-brand/20"
                 : "bg-sky-500/10 text-sky-700 ring-sky-500/25 dark:text-sky-300",
@@ -1300,23 +1300,23 @@ const ChannelCardItem = memo(function ChannelCardItem({
             {channelTypeLabel(c.type)}
           </span>
           {!c.monitor_enabled ? (
-            <span className="inline-flex items-center rounded bg-warning/10 px-1.5 py-0.5 text-[10px] font-medium text-warning ring-1 ring-inset ring-warning/20">
+            <span className="inline-flex items-center rounded bg-warning/10 px-1.5 py-0.5 text-[11px] font-medium text-warning ring-1 ring-inset ring-warning/20">
               {"已暂停"}
             </span>
           ) : null}
           {isLowBalance(c) ? (
-            <span className="inline-flex items-center rounded bg-warning/10 px-1.5 py-0.5 text-[10px] font-medium text-warning ring-1 ring-inset ring-warning/20">
+            <span className="inline-flex items-center rounded bg-warning/10 px-1.5 py-0.5 text-[11px] font-medium text-warning ring-1 ring-inset ring-warning/20">
               余额不足
             </span>
           ) : null}
           {changedToday && c.monitor_enabled && !c.last_error ? (
-            <span className="inline-flex items-center rounded bg-brand/10 px-1.5 py-0.5 text-[10px] font-medium text-brand ring-1 ring-inset ring-brand/20">
+            <span className="inline-flex items-center rounded bg-brand/10 px-1.5 py-0.5 text-[11px] font-medium text-brand ring-1 ring-inset ring-brand/20">
               今日变价
             </span>
           ) : null}
         </div>
         <div className="col-start-2 row-start-1 flex shrink-0 items-center gap-1.5">
-          <div className="text-right text-[10px] leading-4 text-muted-foreground">
+          <div className="text-right text-[11px] leading-4 text-muted-foreground">
             <p>{relativeTime(c.last_balance_at ?? c.updated_at)}</p>
           </div>
           <Tooltip delayDuration={150}>
@@ -1399,8 +1399,8 @@ const ChannelCardItem = memo(function ChannelCardItem({
                   : "未开启低余额通知"}
               </TooltipContent>
             </Tooltip>
-            <span className="text-[10px] text-muted-foreground">/</span>
-            <span className={cn("inline-flex shrink-0 items-center rounded-full px-1.5 py-0.5 text-[10px] font-medium ring-1 ring-inset", meta.cls)}>
+            <span className="text-[11px] text-muted-foreground">/</span>
+            <span className={cn("inline-flex shrink-0 items-center rounded-full px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-inset", meta.cls)}>
               {meta.label}
             </span>
           </div>

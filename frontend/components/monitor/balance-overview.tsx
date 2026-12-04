@@ -286,10 +286,10 @@ export const BalanceOverview = memo(function BalanceOverview() {
 function TrendMetric({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="min-w-0 border-r border-border/70 px-2.5 py-1.5 last:border-r-0">
-      <p className="truncate text-[10px] text-muted-foreground">{label}</p>
+      <p className="truncate text-[11px] text-muted-foreground">{label}</p>
       <div className="mt-0.5 flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
         <p className="break-all font-mono text-xs font-semibold tabular-nums">{value}</p>
-        {hint ? <span className="hidden text-[10px] text-muted-foreground xl:inline">{hint}</span> : null}
+        {hint ? <span className="hidden text-[11px] text-muted-foreground xl:inline">{hint}</span> : null}
       </div>
     </div>
   )

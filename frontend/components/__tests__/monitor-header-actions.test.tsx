@@ -336,4 +336,28 @@ describe("MonitorHeader top-right migrated actions", () => {
     })
     expect(mockSetTheme).toHaveBeenCalledWith("dark")
   })
+
+  it("renders single leaf heading, instance trigger, and mobile overflow menu on nested routes", () => {
+    mockUseSystemCapabilities.mockReturnValue({
+      data: {
+        desktop_mode: false,
+        sub2api_connected: true,
+      },
+      loading: false,
+    })
+
+    render(
+      <MemoryRouter initialEntries={["/analysis/channels"]}>
+        <TooltipProvider>
+          <SidebarProvider>
+            <MonitorHeader />
+          </SidebarProvider>
+        </TooltipProvider>
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByRole("heading", { level: 1, name: "渠道毛利排行" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /选择平台实例：/ })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "更多顶栏操作" })).toBeInTheDocument()
+  })
 })

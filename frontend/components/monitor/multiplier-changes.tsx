@@ -190,7 +190,7 @@ const MultiplierChangeRow = memo(function MultiplierChangeRow({
           <span className="truncate text-sm font-semibold text-foreground">{item.model_name}</span>
           <span
             className={cn(
-              "inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-medium ring-1 ring-inset",
+              "inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-inset",
               chType === "newapi"
                 ? "bg-brand/10 text-brand ring-brand/20"
                 : "bg-foreground/5 text-foreground ring-border",

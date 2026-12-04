@@ -405,7 +405,7 @@ export default function AnalysisPage() {
                   {money(accrualProfit, { precise: true })}
                 </p>
                 {accrualMarginRate != null ? (
-                  <p className="text-[10px] text-muted-foreground">毛利率 {percentText(accrualMarginRate)}</p>
+                  <p className="text-[11px] text-muted-foreground">毛利率 {percentText(accrualMarginRate)}</p>
                 ) : null}
               </div>
             </div>
@@ -482,7 +482,7 @@ export default function AnalysisPage() {
                   {cashflowData ? money(effectiveCashIn, { precise: true }) : "—"}
                 </p>
                 {cashflowData ? (
-                  <p className="text-[10px] text-muted-foreground">
+                  <p className="text-[11px] text-muted-foreground">
                     余额 {money(cashflowData.cash_in.balance_recharge_revenue)} · 订阅 {money(cashflowData.cash_in.subscription_revenue)}
                   </p>
                 ) : null}
@@ -493,7 +493,7 @@ export default function AnalysisPage() {
                   {cashflowData ? money(totalCashOut, { precise: true }) : "—"}
                 </p>
                 {cashflowData ? (
-                  <p className="text-[10px] text-muted-foreground">
+                  <p className="text-[11px] text-muted-foreground">
                     折后充值 {money(cashflowData.cash_out.discounted_channel_recharge)}
                     {discountSavings > 0.005 ? `（省 ${money(discountSavings)}）` : ""}
                     {cashflowData.cash_out.external_purchase_cost > 0 ? ` + 外购 ${money(cashflowData.cash_out.external_purchase_cost)}` : ""}
@@ -511,14 +511,14 @@ export default function AnalysisPage() {
                   {cashflowData ? money(effectiveNetCashflow, { precise: true }) : "—"}
                 </p>
                 {cashflowData ? (
-                  <p className="text-[10px] text-muted-foreground">
+                  <p className="text-[11px] text-muted-foreground">
                     入账 {effectiveCashInOrders} 笔 · 充值 {cashflowData.cash_out.recharge_records} 笔
                   </p>
                 ) : null}
               </div>
             </div>
             {cashflowData ? (
-              <div className="grid grid-cols-2 gap-1.5 rounded-md border border-border/60 bg-muted/20 px-2.5 py-1.5 text-[10px] text-muted-foreground sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-1.5 rounded-md border border-border/60 bg-muted/20 px-2.5 py-1.5 text-[11px] text-muted-foreground sm:grid-cols-4">
                 <span>在线支付 {money(onlineRevenue)}（{onlineOrders} 笔）</span>
                 <span className={cashflowInclusions.includeCDK ? "text-foreground" : "opacity-60"}>
                   CDK 兑换 {money(cdkRevenue)}（{cdkOrders} 笔）{cashflowInclusions.includeCDK ? "" : "· 未计入"}

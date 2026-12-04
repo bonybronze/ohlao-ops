@@ -554,12 +554,12 @@ export function AutoPricingPage() {
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="font-semibold text-foreground">{g.group_name}</span>
                             {g.platform ? (
-                              <Badge variant="outline" className="text-[10px]">
+                              <Badge variant="outline" className="text-[11px]">
                                 {g.platform}
                               </Badge>
                             ) : null}
                             {g.has_custom_rule ? (
-                              <Badge variant="outline" className="border-brand/35 bg-brand/5 text-[10px] text-brand">
+                              <Badge variant="outline" className="border-brand/35 bg-brand/5 text-[11px] text-brand">
                                 独立规则
                               </Badge>
                             ) : null}
@@ -604,11 +604,11 @@ export function AutoPricingPage() {
                         </TableCell>
                         <TableCell className="max-w-md align-top text-xs">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <Badge variant="outline" className={cn("text-[10px]", meta.cls)}>
+                            <Badge variant="outline" className={cn("text-[11px]", meta.cls)}>
                               {meta.label}
                             </Badge>
                             {g.cooldown_active ? (
-                              <Badge variant="outline" className="text-[10px] text-muted-foreground tabular-nums">
+                              <Badge variant="outline" className="text-[11px] text-muted-foreground tabular-nums">
                                 冷却 {g.cooldown_remaining_sec}s
                               </Badge>
                             ) : null}
@@ -699,7 +699,7 @@ export function AutoPricingPage() {
                       </TableCell>
                       <TableCell className="text-xs font-medium">{ev.group_name}</TableCell>
                       <TableCell className="text-xs">
-                        <Badge variant="outline" className="text-[10px]">
+                        <Badge variant="outline" className="text-[11px]">
                           {actionLabel(ev.action)}
                         </Badge>
                       </TableCell>

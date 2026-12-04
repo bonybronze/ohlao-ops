@@ -358,7 +358,7 @@ export const UpstreamAnnouncements = memo(function UpstreamAnnouncements() {
                           <div className="flex min-w-0 flex-1 items-start gap-2">
                             <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{title}</span>
                             {item.type ? (
-                              <Badge variant="outline" className="h-5 shrink-0 px-1.5 text-[10px]">
+                              <Badge variant="outline" className="h-5 shrink-0 px-1.5 text-[11px]">
                                 {item.type}
                               </Badge>
                             ) : null}
@@ -447,7 +447,7 @@ export const UpstreamAnnouncements = memo(function UpstreamAnnouncements() {
                             {announcementTitle(item)}
                           </span>
                           {item.type ? (
-                            <Badge variant="outline" className="h-5 shrink-0 px-1.5 text-[10px]">
+                            <Badge variant="outline" className="h-5 shrink-0 px-1.5 text-[11px]">
                               {item.type}
                             </Badge>
                           ) : null}

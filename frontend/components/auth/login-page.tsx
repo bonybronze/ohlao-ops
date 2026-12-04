@@ -62,7 +62,7 @@ export function LoginPage() {
               <span className="ops-brand-mark" aria-hidden="true">OPS</span>
               <div>
                 <p className="text-sm font-semibold tracking-tight text-foreground">{appTitle}</p>
-                <p className="font-mono text-[10px] tracking-[0.14em] text-muted-foreground">OPERATIONS COMMAND</p>
+                <p className="font-mono text-[11px] tracking-[0.14em] text-muted-foreground">OPERATIONS COMMAND</p>
               </div>
             </div>
             <div className="space-y-2 pt-2">
@@ -98,7 +98,7 @@ export function LoginPage() {
           <CardHeader className="space-y-1.5">
             <div className="flex items-center gap-2.5 lg:hidden">
               <span className="ops-brand-mark" aria-hidden="true">OPS</span>
-              <span className="font-mono text-[10px] tracking-[0.14em] text-muted-foreground">WORKSPACE</span>
+              <span className="font-mono text-[11px] tracking-[0.14em] text-muted-foreground">WORKSPACE</span>
             </div>
             <CardTitle className="text-2xl">{appTitle}</CardTitle>
             <CardDescription>登录工作台</CardDescription>

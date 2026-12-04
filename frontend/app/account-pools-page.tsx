@@ -213,7 +213,7 @@ export default function AccountPoolsPage() {
               <button
                 type="button"
                 aria-pressed={kindFilter === "all"}
-                className={cn(badgeVariants({ variant: kindFilter === "all" ? "default" : "outline" }), "cursor-pointer text-[10px]")}
+                className={cn(badgeVariants({ variant: kindFilter === "all" ? "default" : "outline" }), "cursor-pointer text-[11px]")}
                 onClick={() => setKindFilter("all")}
               >
                 全部 ({accountPoolSites.length})
@@ -223,7 +223,7 @@ export default function AccountPoolsPage() {
                   key={label}
                   type="button"
                   aria-pressed={kindFilter === label}
-                  className={cn(badgeVariants({ variant: kindFilter === label ? "default" : "outline" }), "cursor-pointer text-[10px]")}
+                  className={cn(badgeVariants({ variant: kindFilter === label ? "default" : "outline" }), "cursor-pointer text-[11px]")}
                   onClick={() => setKindFilter((prev) => (prev === label ? "all" : label))}
                 >
                   {label} {cnt}

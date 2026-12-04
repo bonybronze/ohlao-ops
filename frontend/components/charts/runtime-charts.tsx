@@ -272,7 +272,7 @@ export const OpsHealthDonutChart = memo(function OpsHealthDonutChart({
         </SafeChartBox>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
           <span className="font-mono text-base font-bold text-foreground tabular-nums">{centerValue}</span>
-          <span className="text-[10px] text-muted-foreground">{centerLabel}</span>
+          <span className="text-[11px] text-muted-foreground">{centerLabel}</span>
         </div>
       </div>
 
@@ -304,7 +304,7 @@ export const OpsHealthDonutChart = memo(function OpsHealthDonutChart({
                   ) : null}
                 </div>
                 <span className="text-right font-mono text-foreground tabular-nums">
-                  {compactCount(s.value)} <span className="text-[10px] text-muted-foreground">({pct}%)</span>
+                  {compactCount(s.value)} <span className="text-[11px] text-muted-foreground">({pct}%)</span>
                 </span>
               </div>
             )
@@ -384,7 +384,7 @@ export const OpsLatencyBarChart = memo(function OpsLatencyBarChart({
                     <span className="font-medium text-foreground">{item.metric}</span>
                     <div className="flex items-center gap-2 font-mono text-[11px] text-muted-foreground tabular-nums">
                       <span>尾差 +{formatLatencyValue(tailDelta)}</span>
-                      <span className="rounded border border-border/70 bg-muted/40 px-1.5 py-0 text-[10px] text-foreground">
+                      <span className="rounded border border-border/70 bg-muted/40 px-1.5 py-0 text-[11px] text-foreground">
                         P90/P50 {ratioText}
                       </span>
                     </div>
@@ -417,7 +417,7 @@ export const OpsLatencyBarChart = memo(function OpsLatencyBarChart({
               )
             })}
           </div>
-          <div className="flex items-center justify-between border-t border-border/55 pt-1.5 font-mono text-[10px] text-muted-foreground tabular-nums">
+          <div className="flex items-center justify-between border-t border-border/55 pt-1.5 font-mono text-[11px] text-muted-foreground tabular-nums">
             {axisTicks.map((tick, idx) => (
               <span key={idx}>{formatLatencyValue(tick)}</span>
             ))}
@@ -456,7 +456,7 @@ function CompactDonutTile({
           {title}
         </span>
         {badgeText ? (
-          <Badge variant="outline" className="border-border bg-background/70 px-1.5 py-0 font-mono text-[10px]">
+          <Badge variant="outline" className="border-border bg-background/70 px-1.5 py-0 font-mono text-[11px]">
             {badgeText}
           </Badge>
         ) : null}
@@ -511,7 +511,7 @@ function CompactDonutTile({
                     <span className="truncate">{s.name}</span>
                   </span>
                   <span className="shrink-0 font-mono text-foreground tabular-nums">
-                    {compactShortCount(s.value)} <span className="text-[10px] text-muted-foreground">({pct}%)</span>
+                    {compactShortCount(s.value)} <span className="text-[11px] text-muted-foreground">({pct}%)</span>
                   </span>
                 </div>
                 <div className="h-1 w-full overflow-hidden rounded-full bg-muted/65" aria-hidden="true">
@@ -635,7 +635,7 @@ export const ErrorFingerprintCard = memo(function ErrorFingerprintCard({
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <Badge variant="outline" className={cn("px-1.5 py-0 text-[10px]", meta.cls)}>
+                      <Badge variant="outline" className={cn("px-1.5 py-0 text-[11px]", meta.cls)}>
                         {meta.label}
                       </Badge>
                       <span className="font-mono text-xs font-semibold text-foreground">{codeText}</span>
@@ -643,7 +643,7 @@ export const ErrorFingerprintCard = memo(function ErrorFingerprintCard({
                         <span className="text-[11px] text-muted-foreground">{fp.error_type}</span>
                       ) : null}
                       {fp.ignored ? (
-                        <Badge variant="outline" className="border-dashed px-1.5 py-0 text-[10px] text-muted-foreground">
+                        <Badge variant="outline" className="border-dashed px-1.5 py-0 text-[11px] text-muted-foreground">
                           已忽略
                         </Badge>
                       ) : null}

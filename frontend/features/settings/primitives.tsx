@@ -21,11 +21,11 @@ export function Field({
   children: React.ReactNode;
 }) {
   return (
-    <div className="space-y-1.5">
+    <div className="min-w-0 space-y-1.5">
       <div className="space-y-1">
         <Label className="text-xs font-medium text-foreground">{label}</Label>
         {description ? (
-          <p className="text-[11px] leading-5 text-muted-foreground">
+          <p className="text-[11px] leading-5 text-muted-foreground break-words">
             {description}
           </p>
         ) : null}
@@ -167,7 +167,7 @@ export function SystemSettingsScopeTabs({
               <span>{item.label}</span>
               <span
                 className={cn(
-                  "hidden rounded-md px-1.5 py-px text-[10px] font-normal md:inline-block",
+                  "hidden rounded-md px-1.5 py-px text-[11px] font-normal md:inline-block",
                   active ? "bg-brand-foreground/15 text-brand-foreground" : "bg-muted/70 text-muted-foreground",
                 )}
               >
@@ -220,7 +220,7 @@ export function SectionCard({
   children: React.ReactNode;
 }) {
   return (
-    <section className={cn("ops-surface rounded-[var(--ui-panel-radius)] border p-4 shadow-none", className)}>
+    <section className={cn("ops-surface rounded-[var(--ui-panel-radius)] border p-3 shadow-none sm:p-4", className)}>
       <div className="mb-3.5 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-1">
           <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
@@ -381,7 +381,7 @@ export function CaptchaSpendMetric({
         {value}
       </p>
       {hint ? (
-        <p className="mt-0.5 truncate text-[10px] text-muted-foreground">{hint}</p>
+        <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{hint}</p>
       ) : null}
     </div>
   );

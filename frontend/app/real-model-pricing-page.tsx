@@ -70,7 +70,7 @@ import {
 import { percentText } from "@/features/ledger/accounting-range"
 import { useChannels, useOHLaoRealModelPricing } from "@/lib/queries"
 import { useTriggerRefresh } from "@/lib/refresh-context"
-import { cn } from "@/lib/utils"
+import { cn, safeExternalURL } from "@/lib/utils"
 
 function formatDriftPct(drift?: number | null): string {
   if (drift == null || !Number.isFinite(drift)) return "—"
@@ -152,7 +152,7 @@ function MiniTrendSparkline({
   const valid = (points ?? []).filter((v) => Number.isFinite(v) && v > 0)
   if (valid.length < 2) {
     return (
-      <div className="mt-2 flex h-7 items-center text-[10px] text-muted-foreground/70">
+      <div className="mt-2 flex h-7 items-center text-[11px] text-muted-foreground/70">
         近 50 次样本待累积
       </div>
     )
@@ -772,7 +772,7 @@ export function RealModelPricingPage() {
                             <span
                               key={`${ch.channel_id}-${g.group_name}-${g.upstream_ratio}`}
                               className={cn(
-                                "inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[10px] tabular-nums",
+                                "inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[11px] tabular-nums",
                                 groupAbnormal
                                   ? "border-danger/50 bg-danger/10 text-danger"
                                   : g.requests > 0
@@ -787,7 +787,7 @@ export function RealModelPricingPage() {
                         })
                       )}
                       {moreGroups > 0 ? (
-                        <span className="text-[10px] text-muted-foreground">+{moreGroups}</span>
+                        <span className="text-[11px] text-muted-foreground">+{moreGroups}</span>
                       ) : null}
                     </div>
                     <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] text-muted-foreground group-hover:text-brand">
@@ -801,12 +801,12 @@ export function RealModelPricingPage() {
                     {priceFeed ? (
                       <>
                         <div className="flex min-w-0 items-center gap-1.5">
-                          <span className={cn("shrink-0 rounded border px-1 py-px text-[10px] font-medium", feedTagClass(priceFeed.kind))}>
+                          <span className={cn("shrink-0 rounded border px-1 py-px text-[11px] font-medium", feedTagClass(priceFeed.kind))}>
                             {priceFeed.tag}
                           </span>
                           <span className="truncate">{priceFeed.text}</span>
                         </div>
-                        <span className="shrink-0 text-[10px]">{relativeTime(priceFeed.occurred_at)}</span>
+                        <span className="shrink-0 text-[11px]">{relativeTime(priceFeed.occurred_at)}</span>
                       </>
                     ) : (
                       <>
@@ -936,14 +936,17 @@ export function RealModelPricingPage() {
                     </DialogDescription>
                   </div>
                   <div className="flex items-center gap-2">
-                    {detailChannel.external_recharge_url ? (
-                      <Button variant="outline" size="sm" asChild className="h-8 gap-1 text-xs">
-                        <a href={detailChannel.external_recharge_url} target="_blank" rel="noopener noreferrer">
-                          <ExternalLink className="size-3.5" />
-                          外部充值
-                        </a>
-                      </Button>
-                    ) : null}
+                    {(() => {
+                      const safeRechargeURL = safeExternalURL(detailChannel.external_recharge_url)
+                      return safeRechargeURL ? (
+                        <Button variant="outline" size="sm" asChild className="h-8 gap-1 text-xs">
+                          <a href={safeRechargeURL} target="_blank" rel="noopener noreferrer">
+                            <ExternalLink className="size-3.5" />
+                            外部充值
+                          </a>
+                        </Button>
+                      ) : null
+                    })()}
                     {channelsMap.has(detailChannel.channel_id) ? (
                       <Button
                         variant="outline"
@@ -977,7 +980,7 @@ export function RealModelPricingPage() {
                       {detailChannel.real_upstream_ratio != null ? `×${formatRatio(detailChannel.real_upstream_ratio)}` : "—"}
                     </p>
                     {detailChannel.ratio_drift_pct != null ? (
-                      <p className="font-mono text-[10px] text-muted-foreground">偏差 {formatDriftPct(detailChannel.ratio_drift_pct)}</p>
+                      <p className="font-mono text-[11px] text-muted-foreground">偏差 {formatDriftPct(detailChannel.ratio_drift_pct)}</p>
                     ) : null}
                   </div>
                   <div className="rounded-lg border border-border/70 bg-muted/25 p-2.5">
@@ -996,7 +999,7 @@ export function RealModelPricingPage() {
                     >
                       {detailChannel.profit_rate != null ? percentText(detailChannel.profit_rate) : cnyMoney(detailChannel.profit_cny)}
                     </p>
-                    <p className="font-mono text-[10px] text-muted-foreground">
+                    <p className="font-mono text-[11px] text-muted-foreground">
                       样本净利 {cnyMoney(detailChannel.profit_cny)}
                     </p>
                   </div>

@@ -53,7 +53,7 @@ export function ErrorIgnoreChips({
         )
       })}
       {typeof ignoredCount === "number" ? (
-        <span className="rounded-md bg-muted/45 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground tabular-nums">
+        <span className="rounded-md bg-muted/45 px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
           已滤 {ignoredCount}
         </span>
       ) : null}

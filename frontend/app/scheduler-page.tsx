@@ -619,21 +619,21 @@ export default function SchedulerPage() {
 
                     <div className="grid grid-cols-4 gap-1.5 rounded-md border border-border/70 bg-background/55 px-2 py-1.5 text-center">
                       <div>
-                        <p className="text-[10px] text-muted-foreground">可调度</p>
+                        <p className="text-[11px] text-muted-foreground">可调度</p>
                         <p className="font-mono text-xs font-semibold text-success tabular-nums">{section.schedulable}</p>
                       </div>
                       <div>
-                        <p className="text-[10px] text-muted-foreground">已暂停</p>
+                        <p className="text-[11px] text-muted-foreground">已暂停</p>
                         <p className="font-mono text-xs font-semibold text-muted-foreground tabular-nums">{section.paused}</p>
                       </div>
                       <div>
-                        <p className="text-[10px] text-muted-foreground">错误</p>
+                        <p className="text-[11px] text-muted-foreground">错误</p>
                         <p className={cn("font-mono text-xs font-semibold tabular-nums", section.errors > 0 ? "text-danger" : "text-foreground")}>
                           {section.errors}
                         </p>
                       </div>
                       <div>
-                        <p className="text-[10px] text-muted-foreground">慢源</p>
+                        <p className="text-[11px] text-muted-foreground">慢源</p>
                         <p className={cn("font-mono text-xs font-semibold tabular-nums", slowCount > 0 ? "text-warning" : "text-foreground")}>
                           {slowCount}
                         </p>
@@ -650,7 +650,7 @@ export default function SchedulerPage() {
                           {section.group.available_balance_usd != null ? (
                             <span
                               className={cn(
-                                "rounded border px-1.5 py-px font-mono text-[10px] font-medium tabular-nums",
+                                "rounded border px-1.5 py-px font-mono text-[11px] font-medium tabular-nums",
                                 (section.group.low_balance_channel_count ?? 0) > 0
                                   ? "border-warning/35 bg-warning/10 text-warning"
                                   : "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
@@ -661,7 +661,7 @@ export default function SchedulerPage() {
                             </span>
                           ) : null}
                           {section.group.avg_quota_remaining_pct != null ? (
-                            <span className="rounded border border-sky-500/30 bg-sky-500/10 px-1.5 py-px font-mono text-[10px] font-medium text-sky-700 tabular-nums dark:text-sky-300">
+                            <span className="rounded border border-sky-500/30 bg-sky-500/10 px-1.5 py-px font-mono text-[11px] font-medium text-sky-700 tabular-nums dark:text-sky-300">
                               配额余量 {section.group.avg_quota_remaining_pct.toFixed(0)}%
                             </span>
                           ) : null}
@@ -727,7 +727,7 @@ export default function SchedulerPage() {
                             </Badge>
                           ) : null}
                           {groupMode === "group" && section.group?.priority_min != null && section.group?.priority_max != null ? (
-                            <span className="rounded bg-muted px-1.5 py-px font-mono text-[10px] text-muted-foreground tabular-nums">
+                            <span className="rounded bg-muted px-1.5 py-px font-mono text-[11px] text-muted-foreground tabular-nums">
                               P{section.group.priority_min}–P{section.group.priority_max}
                               {section.group.scheduling_mode === "weighted_lb" ? " · 加权LB" : ""}
                             </span>

@@ -48,7 +48,7 @@ import {
 import { apiFetch } from "@/lib/api"
 import { channelTypeLabel, money, relativeTime } from "@/lib/format"
 import { useMonitorLogs, useOHLaoRuntimeSnapshot } from "@/lib/queries"
-import { cn, safeStorageGet, safeStorageSet } from "@/lib/utils"
+import { cn, safeExternalURL, safeStorageGet, safeStorageSet } from "@/lib/utils"
 import type {
   Channel,
   MonitorLog,
@@ -343,17 +343,20 @@ export function UpstreamActivityCard({
                 <span>{relativeTime(selectedAnnouncement.published_at || selectedAnnouncement.first_seen_at)}</span>
               </div>
               <p className="whitespace-pre-wrap text-sm leading-7 text-foreground">{selectedAnnouncement.content}</p>
-              {selectedAnnouncement.link ? (
-                <a
-                  href={selectedAnnouncement.link}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-sm text-brand hover:underline"
-                >
-                  打开原公告
-                  <ExternalLink className="size-3.5" />
-                </a>
-              ) : null}
+              {(() => {
+                const safeAnnouncementLink = safeExternalURL(selectedAnnouncement.link)
+                return safeAnnouncementLink ? (
+                  <a
+                    href={safeAnnouncementLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-sm text-brand hover:underline"
+                  >
+                    打开原公告
+                    <ExternalLink className="size-3.5" />
+                  </a>
+                ) : null
+              })()}
             </div>
           ) : null}
         </DialogContent>

@@ -313,7 +313,7 @@ export function StrategySwitch({
     <div className="flex min-h-16 items-center justify-between gap-3 rounded-lg border border-border/60 bg-card/80 px-3 py-2.5">
       <div className="min-w-0">
         <p className="truncate text-xs font-medium text-foreground">{label}</p>
-        <p className="mt-1 truncate text-[10px] text-muted-foreground" title={hint}>{hint}</p>
+        <p className="mt-1 truncate text-[11px] text-muted-foreground" title={hint}>{hint}</p>
       </div>
       <Switch checked={checked} disabled={disabled} onCheckedChange={onCheckedChange} aria-label={label} />
     </div>

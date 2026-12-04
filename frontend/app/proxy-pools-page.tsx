@@ -431,7 +431,7 @@ function OutletCard({
       {outlet.tags ? (
         <div className="mt-2 flex flex-wrap gap-1">
           {outlet.tags.split(/[,，\s]+/).filter(Boolean).slice(0, 6).map((tag) => (
-            <span key={tag} className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">{tag}</span>
+            <span key={tag} className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">{tag}</span>
           ))}
         </div>
       ) : null}
@@ -716,7 +716,7 @@ function MiniMetric({ label, value, tone = "default" }: { label: string; value: 
   }[tone]
   return (
     <div className="rounded-md bg-muted/30 px-2.5 py-2">
-      <p className="text-[10px] text-muted-foreground">{label}</p>
+      <p className="text-[11px] text-muted-foreground">{label}</p>
       <p className={cn("mt-1 text-sm font-bold tabular-nums", toneClass)}>{value}</p>
     </div>
   )

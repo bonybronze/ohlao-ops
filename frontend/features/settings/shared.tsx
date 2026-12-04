@@ -224,7 +224,7 @@ export function validateSystemConfig(config: SystemConfig | null) {
   }
   if (config.backup.remote.enabled) {
     const remote = config.backup.remote;
-    if (!remote.endpoint.trim() || !remote.bucket.trim() || !remote.accessKeyID.trim() || !remote.secretAccessKey.trim()) {
+    if (!remote.endpoint.trim() || !remote.bucket.trim() || !remote.accessKeyID.trim() || (!remote.secretAccessKey.trim() && !remote.secretAccessKeyConfigured)) {
       errors.push("启用远端备份时必须填写 Endpoint、Bucket 和访问密钥");
     }
   }

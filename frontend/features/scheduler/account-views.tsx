@@ -246,7 +246,7 @@ export const AccountCards = memo(function AccountCards({
               {isSlowAccount(account) ? <SlowSourceBadge account={account} /> : null}
             </div>
           </div>
-          <p className="mt-1 truncate text-[10px] text-muted-foreground" title={relatedNames(account, mode).join(" / ")}>
+          <p className="mt-1 truncate text-[11px] text-muted-foreground" title={relatedNames(account, mode).join(" / ")}>
             {relatedNames(account, mode).slice(0, 3).join(" / ") || "未归类"}
           </p>
           <div className="mt-1 grid grid-cols-4 gap-1 text-xs">
@@ -735,7 +735,7 @@ export function StrategyMetric({
     <div className="min-w-0 rounded-lg border border-border/60 bg-card/80 px-3 py-2.5">
       <p className="truncate text-[11px] text-muted-foreground">{label}</p>
       <p className={cn("mt-1 truncate font-mono text-sm font-semibold tabular-nums", toneClass)}>{value}</p>
-      <p className="mt-1 truncate text-[10px] text-muted-foreground" title={hint}>{hint}</p>
+      <p className="mt-1 truncate text-[11px] text-muted-foreground" title={hint}>{hint}</p>
     </div>
   )
 }
@@ -802,7 +802,7 @@ export function SchedulerStat({
           <div className="min-w-0">
             <p className="text-[11px] text-muted-foreground sm:text-xs">{label}</p>
             <p className="mt-0.5 font-mono text-xl font-bold tracking-tight sm:text-2xl">{value}</p>
-            <p className="mt-0.5 truncate text-[10px] text-muted-foreground sm:text-xs">{hint}</p>
+            <p className="mt-0.5 truncate text-[11px] text-muted-foreground sm:text-xs">{hint}</p>
           </div>
           <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-md sm:size-9", toneClass)}>
             <Icon className="size-4" />
@@ -852,7 +852,7 @@ export function Segmented({
 export function Metric({ label, value, danger = false }: { label: string; value: string; danger?: boolean }) {
   return (
     <div className="rounded-md bg-muted/40 px-1.5 py-1">
-      <p className="text-[10px] text-muted-foreground">{label}</p>
+      <p className="text-[11px] text-muted-foreground">{label}</p>
       <p className={cn("mt-0.5 truncate font-mono text-xs font-semibold transition-colors duration-200", danger && "text-danger")}>{value}</p>
     </div>
   )

@@ -380,7 +380,7 @@ export function OwnedPoolFinanceAccountRow({
   return (
     <TableRow className={cn("border-border/60 hover:bg-muted/20", item.deleted ? "opacity-60" : item.disabled ? "bg-warning/5" : "")}>
       <TableCell className="pl-3 align-top">
-        <Badge variant="outline" className={cn("px-1.5 py-0 text-[10px]", statusClass)}>
+        <Badge variant="outline" className={cn("px-1.5 py-0 text-[11px]", statusClass)}>
           {status}
         </Badge>
       </TableCell>
@@ -388,16 +388,16 @@ export function OwnedPoolFinanceAccountRow({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
             <p className="max-w-[240px] truncate text-sm font-medium" title={item.display_name || item.name}>{item.display_name || item.name}</p>
-            <Badge variant="outline" className="border-border bg-muted/30 px-1.5 py-0 text-[10px] text-muted-foreground">
+            <Badge variant="outline" className="border-border bg-muted/30 px-1.5 py-0 text-[11px] text-muted-foreground">
               {item.account_kind || "oauth"}
             </Badge>
             {item.provider ? (
-              <Badge variant="outline" className="border-border bg-muted/30 px-1.5 py-0 text-[10px] text-muted-foreground">
+              <Badge variant="outline" className="border-border bg-muted/30 px-1.5 py-0 text-[11px] text-muted-foreground">
                 {item.provider}
               </Badge>
             ) : null}
             {item.plan_type ? (
-              <Badge variant="outline" className="border-brand/20 bg-brand/5 px-1.5 py-0 text-[10px] text-brand">
+              <Badge variant="outline" className="border-brand/20 bg-brand/5 px-1.5 py-0 text-[11px] text-brand">
                 {item.plan_type}
               </Badge>
             ) : null}
@@ -409,7 +409,7 @@ export function OwnedPoolFinanceAccountRow({
       </TableCell>
       <TableCell className="whitespace-nowrap text-right align-top font-mono text-xs font-semibold tabular-nums text-brand">
         {money(item.gateway_billed_cost, { precise: true })}
-        {item.gateway_billing_allocated ? <p className="mt-0.5 text-[10px] font-normal text-muted-foreground">{item.gateway_billing_basis || "分摊"}</p> : null}
+        {item.gateway_billing_allocated ? <p className="mt-0.5 text-[11px] font-normal text-muted-foreground">{item.gateway_billing_basis || "分摊"}</p> : null}
       </TableCell>
       <TableCell className={cn("whitespace-nowrap text-right align-top font-mono text-xs font-semibold tabular-nums", profit == null ? "text-muted-foreground" : businessProfitTextClass(profit))}>
         {profit == null ? "待录成本" : money(profit, { precise: true })}

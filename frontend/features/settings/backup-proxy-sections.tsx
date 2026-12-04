@@ -508,6 +508,7 @@ export function SettingsBackupProxySections({
                 <Input
                   type="password"
                   value={form.proxy.password}
+                  placeholder={form.proxy.passwordConfigured ? "已配置（留空不改）" : undefined}
                   onChange={(e) =>
                     setForm((prev) =>
                       prev
@@ -832,6 +833,7 @@ export function SettingsBackupProxySections({
                       <Input
                         type="password"
                         value={form.backup.remote.secretAccessKey}
+                        placeholder={form.backup.remote.secretAccessKeyConfigured ? "已配置（留空不改）" : undefined}
                         onChange={(e) =>
                           setForm((prev) =>
                             prev

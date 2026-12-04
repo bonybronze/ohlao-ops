@@ -209,7 +209,7 @@ export function RateGuardStatus({ channels, onEditChannel, onManageKeys, onShowR
                             <span className="break-all">{sample.account_name || `#${sample.account_id}`}</span>
                             <span className="text-muted-foreground">/</span>
                             <span className="break-all">{sample.group_name || `#${sample.group_id}`}</span>
-                            <span className="rounded border border-border px-1.5 py-0 text-[10px] text-warning">
+                            <span className="rounded border border-border px-1.5 py-0 text-[11px] text-warning">
                               {unknownReasonLabels[sample.reason] ?? sample.reason}
                             </span>
                           </div>

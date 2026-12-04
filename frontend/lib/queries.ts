@@ -423,6 +423,46 @@ export function useSystemConfig() {
   return useApi<SystemConfigResponse>("/settings/config", false)
 }
 
+function useForceRefetch<T>(path: string | null, setData: (data: T) => void) {
+  const [forceLoading, setForceLoading] = useState(false)
+  const forceRequestRef = useRef<Promise<T> | null>(null)
+  const activePath = useRef(path)
+  activePath.current = path
+
+  useEffect(() => {
+    forceRequestRef.current = null
+    setForceLoading(false)
+  }, [path])
+
+  const forceRefetch = useCallback(async () => {
+    if (!path) return
+    if (forceRequestRef.current) {
+      await forceRequestRef.current
+      return
+    }
+    const requestPath = path
+    const separator = requestPath.includes("?") ? "&" : "?"
+    setForceLoading(true)
+    const request = apiFetch<T>(`${requestPath}${separator}force=1`)
+      .then((data) => {
+        if (activePath.current === requestPath) {
+          setData(data)
+        }
+        return data
+      })
+      .finally(() => {
+        if (activePath.current === requestPath) {
+          forceRequestRef.current = null
+          setForceLoading(false)
+        }
+      })
+    forceRequestRef.current = request
+    await request
+  }, [path, setData])
+
+  return { forceLoading, forceRefetch }
+}
+
 export function useOHLaoSubscriptionLedger(range: string, start = "", end = "", enabled = true) {
   const params = new URLSearchParams({ range })
   if (range === "custom" && start && end) {
@@ -431,19 +471,7 @@ export function useOHLaoSubscriptionLedger(range: string, start = "", end = "", 
   }
   const path = enabled ? `/ohlao/subscription-ledger?${params.toString()}` : null
   const query = useApi<OHLaoSubscriptionLedgerSnapshot>(path, false)
-  const [forceLoading, setForceLoading] = useState(false)
-
-  async function forceRefetch() {
-    if (!path) return
-    setForceLoading(true)
-    try {
-      const separator = path.includes("?") ? "&" : "?"
-      const data = await apiFetch<OHLaoSubscriptionLedgerSnapshot>(`${path}${separator}force=1`)
-      query.setData(data)
-    } finally {
-      setForceLoading(false)
-    }
-  }
+  const { forceLoading, forceRefetch } = useForceRefetch<OHLaoSubscriptionLedgerSnapshot>(path, query.setData)
 
   return {
     ...query,
@@ -617,19 +645,7 @@ export function useOHLaoCashflowSummary(
   }
   const path = enabled ? `/ohlao/cashflow-summary?${params.toString()}` : null
   const query = useApi<OHLaoCashflowSummary>(path)
-  const [forceLoading, setForceLoading] = useState(false)
-
-  async function forceRefetch() {
-    if (!path) return
-    setForceLoading(true)
-    try {
-      const separator = path.includes("?") ? "&" : "?"
-      const data = await apiFetch<OHLaoCashflowSummary>(`${path}${separator}force=1`)
-      query.setData(data)
-    } finally {
-      setForceLoading(false)
-    }
-  }
+  const { forceLoading, forceRefetch } = useForceRefetch<OHLaoCashflowSummary>(path, query.setData)
 
   return {
     ...query,
@@ -665,19 +681,7 @@ export function useOHLaoRealModelPricing(
   const qs = params.toString()
   const path = enabled ? (qs ? `/ohlao/real-model-pricing?${qs}` : "/ohlao/real-model-pricing") : null
   const query = useApi<OHLaoRealModelPricingSnapshot>(path, { staleTimeMs: 60_000 })
-  const [forceLoading, setForceLoading] = useState(false)
-
-  async function forceRefetch() {
-    if (!path) return
-    setForceLoading(true)
-    try {
-      const separator = path.includes("?") ? "&" : "?"
-      const data = await apiFetch<OHLaoRealModelPricingSnapshot>(`${path}${separator}force=1`)
-      query.setData(data)
-    } finally {
-      setForceLoading(false)
-    }
-  }
+  const { forceLoading, forceRefetch } = useForceRefetch<OHLaoRealModelPricingSnapshot>(path, query.setData)
 
   return {
     ...query,

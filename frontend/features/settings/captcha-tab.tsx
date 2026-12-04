@@ -160,7 +160,7 @@ export function SettingsCaptchaTab({
                             </p>
                             <p
                               className={cn(
-                                "mt-0.5 truncate text-[10px]",
+                                "mt-0.5 truncate text-[11px]",
                                 item.balance_error ? "text-destructive" : "text-muted-foreground",
                               )}
                               title={item.balance_error || undefined}

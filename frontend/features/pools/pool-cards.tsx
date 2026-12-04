@@ -163,11 +163,11 @@ export function UnifiedGroupStatusRow({ group }: { group: AccountGroupStatus }) 
           <div className="flex min-w-0 items-center gap-2">
             <span className={cn("size-2 shrink-0 rounded-full", toneDotClass(group.tone))} />
             <span className="truncate text-sm font-semibold text-foreground">{group.name}</span>
-            <Badge variant="outline" className={cn("shrink-0 px-1.5 py-0 text-[10px]", toneBadgeClass(group.tone))}>
+            <Badge variant="outline" className={cn("shrink-0 px-1.5 py-0 text-[11px]", toneBadgeClass(group.tone))}>
               {group.rows.length === 0 ? "无账号" : group.statusLabel}
             </Badge>
           </div>
-          <div className="mt-0.5 flex items-center gap-2 pl-4 text-[10px] text-muted-foreground">
+          <div className="mt-0.5 flex items-center gap-2 pl-4 text-[11px] text-muted-foreground">
             {group.rateMultiplier != null ? <span>倍率 x{formatRateMultiplier(group.rateMultiplier)}</span> : null}
             <span>{relativeTime(group.refreshedAt)} 刷新</span>
           </div>
@@ -192,19 +192,19 @@ export function UnifiedGroupStatusRow({ group }: { group: AccountGroupStatus }) 
           </div>
           <div className="flex flex-wrap gap-1">
             {group.channelGroups.slice(0, 4).map((channel) => (
-              <Badge key={`${group.id}:${channel.name}:detail`} variant="outline" className={cn("px-1.5 py-0 text-[10px]", toneBadgeClass(channel.tone))}>
+              <Badge key={`${group.id}:${channel.name}:detail`} variant="outline" className={cn("px-1.5 py-0 text-[11px]", toneBadgeClass(channel.tone))}>
                 {channel.name} · {channel.rows.length}
               </Badge>
             ))}
             {group.channelGroups.length > 4 ? (
-              <Badge variant="outline" className="px-1.5 py-0 text-[10px] text-muted-foreground">+{group.channelGroups.length - 4}</Badge>
+              <Badge variant="outline" className="px-1.5 py-0 text-[11px] text-muted-foreground">+{group.channelGroups.length - 4}</Badge>
             ) : null}
           </div>
         </div>
 
         {group.rows.length > 0 ? (
           <div className="mt-2 overflow-hidden rounded-md border border-border bg-background">
-            <div className="grid grid-cols-[minmax(220px,2fr)_82px_minmax(150px,1.3fr)_88px_70px_80px_90px] items-center gap-3 border-b border-border bg-muted/20 px-3 py-1.5 text-[10px] font-medium text-muted-foreground">
+            <div className="grid grid-cols-[minmax(220px,2fr)_82px_minmax(150px,1.3fr)_88px_70px_80px_90px] items-center gap-3 border-b border-border bg-muted/20 px-3 py-1.5 text-[11px] font-medium text-muted-foreground">
               <span>账号 / Key</span>
               <span>状态</span>
               <span>渠道</span>
@@ -217,11 +217,11 @@ export function UnifiedGroupStatusRow({ group }: { group: AccountGroupStatus }) 
               <div key={`${group.id}:${row.id}:unified`} className="grid grid-cols-[minmax(220px,2fr)_82px_minmax(150px,1.3fr)_88px_70px_80px_90px] items-center gap-3 border-b border-border px-3 py-2 text-xs last:border-b-0">
                 <div className="min-w-0">
                   <p className="truncate font-medium text-foreground">{row.name}</p>
-                  <p className={cn("mt-0.5 truncate text-[10px]", row.errorText ? toneTextClass(row.tone) : "text-muted-foreground")} title={row.errorText || row.subline}>
+                  <p className={cn("mt-0.5 truncate text-[11px]", row.errorText ? toneTextClass(row.tone) : "text-muted-foreground")} title={row.errorText || row.subline}>
                     {row.errorText || row.subline}
                   </p>
                 </div>
-                <Badge variant="outline" className={cn("w-fit px-1.5 py-0 text-[10px]", toneBadgeClass(hasMonitorStatusSample(row) ? row.tone : "idle"))}>
+                <Badge variant="outline" className={cn("w-fit px-1.5 py-0 text-[11px]", toneBadgeClass(hasMonitorStatusSample(row) ? row.tone : "idle"))}>
                   {hasMonitorStatusSample(row) ? row.statusLabel : isMonitorStatusRowEnabled(row) ? "无调用" : "已暂停"}
                 </Badge>
                 <span className="truncate text-muted-foreground" title={row.account ? accountChannelLabel(row.account) : row.sourceLabel}>

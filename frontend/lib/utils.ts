@@ -37,3 +37,33 @@ export function safeStorageRemove(key: string, storage: 'local' | 'session' = 'l
     // ignore
   }
 }
+
+/** 仅放行 http: / https: 协议的外部链接，阻断 javascript:/data:/vbscript: 等危险协议。 */
+export function safeExternalURL(raw?: string | null): string | null {
+  const value = (raw ?? '').trim()
+  if (!value) return null
+  try {
+    const u = new URL(value)
+    if (u.protocol === 'http:' || u.protocol === 'https:') return u.toString()
+  } catch {
+    return null
+  }
+  return null
+}
+
+/** 校验自动提交表单的目标地址：仅允许 http:/https: 且严禁指向当前站点同源域（防止诱导跨站自提交 CSRF）。 */
+export function safeExternalFormAction(raw?: string | null): string | null {
+  const safe = safeExternalURL(raw)
+  if (!safe) return null
+  try {
+    const target = new URL(safe)
+    if (typeof window !== 'undefined' && window.location?.origin) {
+      if (target.origin.toLowerCase() === window.location.origin.toLowerCase()) {
+        return null
+      }
+    }
+    return target.toString()
+  } catch {
+    return null
+  }
+}

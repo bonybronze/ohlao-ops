@@ -332,7 +332,7 @@ export function DateRangePickerPopover({
           <span className="text-muted-foreground">~</span>
           <span className="font-mono tabular-nums">{end}</span>
           {totalDays > 0 ? (
-            <Badge variant="outline" className="ml-0.5 h-5 rounded-md border-border/70 bg-muted/50 px-1.5 font-mono text-[10px] font-normal text-muted-foreground">
+            <Badge variant="outline" className="ml-0.5 h-5 rounded-md border-border/70 bg-muted/50 px-1.5 font-mono text-[11px] font-normal text-muted-foreground">
               {totalDays}天
             </Badge>
           ) : null}

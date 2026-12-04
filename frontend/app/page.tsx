@@ -453,7 +453,7 @@ export const WorkbenchAlertsCenter = memo(function WorkbenchAlertsCenter({
                         item.severity === "critical" ? "bg-danger" : "bg-warning"
                       }`}
                     />
-                    <span className="shrink-0 whitespace-nowrap rounded bg-background/80 px-1.5 py-px text-[10px] font-medium text-muted-foreground">
+                    <span className="shrink-0 whitespace-nowrap rounded bg-background/80 px-1.5 py-px text-[11px] font-medium text-muted-foreground">
                       {item.category}
                     </span>
                     <span className="truncate text-xs font-semibold text-foreground">{item.title}</span>
@@ -756,7 +756,7 @@ function DetachedHealthSummary({
             <div className="min-w-0">
               <p className="truncate text-[11px] text-muted-foreground">{metric.label}</p>
               <p className={`mt-0.5 truncate text-sm font-bold tabular-nums ${metric.tone}`}>{metric.value}</p>
-              <p className="truncate text-[10px] text-muted-foreground">{metric.hint}</p>
+              <p className="truncate text-[11px] text-muted-foreground">{metric.hint}</p>
             </div>
           </div>
         ))}

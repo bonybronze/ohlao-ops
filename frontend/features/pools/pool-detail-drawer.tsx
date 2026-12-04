@@ -355,16 +355,16 @@ export function LedgerAccountCard({
         <div className="min-w-0">
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             <p className="max-w-[22rem] truncate text-sm font-semibold text-foreground" title={item.name}>{item.name}</p>
-            <Badge variant="outline" className="border-border bg-background px-1.5 py-0 text-[10px] text-muted-foreground">
+            <Badge variant="outline" className="border-border bg-background px-1.5 py-0 text-[11px] text-muted-foreground">
               {item.account_kind || "oauth"}
             </Badge>
             {item.plan_type ? (
-              <Badge variant="outline" className="border-brand/25 bg-brand/10 px-1.5 py-0 text-[10px] text-brand">
+              <Badge variant="outline" className="border-brand/25 bg-brand/10 px-1.5 py-0 text-[11px] text-brand">
                 {item.plan_type}
               </Badge>
             ) : null}
             {item.disabled || item.deleted ? (
-              <Badge variant="outline" className="border-warning/30 bg-warning/10 px-1.5 py-0 text-[10px] text-warning">
+              <Badge variant="outline" className="border-warning/30 bg-warning/10 px-1.5 py-0 text-[11px] text-warning">
                 {item.deleted ? "已删除" : "已关闭"}
               </Badge>
             ) : null}
@@ -436,7 +436,7 @@ export function LedgerMiniMetric({
 }) {
   return (
     <div className="min-w-0 rounded-md border border-border bg-background px-2 py-1.5">
-      <p className="truncate text-[10px] text-muted-foreground">{label}</p>
+      <p className="truncate text-[11px] text-muted-foreground">{label}</p>
       <p className={cn("mt-0.5 truncate text-sm font-bold tabular-nums", ledgerToneClass(tone))}>{value}</p>
     </div>
   )

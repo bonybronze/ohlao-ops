@@ -146,7 +146,7 @@ const DefenseCardTile = memo(function DefenseCardTile({
         <Badge
           variant="outline"
           className={cn(
-            "shrink-0 whitespace-nowrap text-[10px] tabular-nums",
+            "shrink-0 whitespace-nowrap text-[11px] tabular-nums",
             card.alert_count > 0 ? severityBadgeClass(card.status) : "border-success/35 bg-success/10 text-success",
           )}
         >
@@ -340,7 +340,7 @@ export default function SecurityPage() {
               <span className={cn("font-mono text-2xl font-bold leading-none tabular-nums", scoreColorClass(score))}>
                 {score}
               </span>
-              <span className="mt-1 text-[10px] text-muted-foreground">安全分</span>
+              <span className="mt-1 text-[11px] text-muted-foreground">安全分</span>
             </div>
             <div className="min-w-0 space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
@@ -520,7 +520,7 @@ export default function SecurityPage() {
                           </Badge>
                           <h3 className="text-sm font-semibold text-foreground">{item.title}</h3>
                           {item.acknowledged ? (
-                            <Badge variant="outline" className="border-success/30 bg-success/10 text-[10px] text-success">
+                            <Badge variant="outline" className="border-success/30 bg-success/10 text-[11px] text-success">
                               已处理
                             </Badge>
                           ) : null}
@@ -573,16 +573,16 @@ export default function SecurityPage() {
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-mono text-sm font-semibold text-foreground">{ip.client_ip}</span>
-                        <Badge variant="outline" className={cn("text-[10px]", severityBadgeClass(ip.risk_level))}>
+                        <Badge variant="outline" className={cn("text-[11px]", severityBadgeClass(ip.risk_level))}>
                           {severityLabel(ip.risk_level)}
                         </Badge>
                         {ip.ops_blocked ? (
-                          <Badge variant="outline" className="border-danger/40 bg-danger/10 text-[10px] text-danger">
+                          <Badge variant="outline" className="border-danger/40 bg-danger/10 text-[11px] text-danger">
                             OPS 已 429 封锁
                           </Badge>
                         ) : null}
                         {ip.reasons.map((r) => (
-                          <Badge key={r} variant="outline" className="border-border bg-muted/30 text-[10px]">
+                          <Badge key={r} variant="outline" className="border-border bg-muted/30 text-[11px]">
                             {r}
                           </Badge>
                         ))}
@@ -728,7 +728,7 @@ export default function SecurityPage() {
                         <span className="font-medium text-foreground">{au.plain_label}</span>
                         <span className="font-mono text-[11px] text-muted-foreground">{au.actor_masked || "system"}</span>
                       </div>
-                      <p className="truncate font-mono text-[10px] text-muted-foreground">
+                      <p className="truncate font-mono text-[11px] text-muted-foreground">
                         {au.action} · {au.client_ip} · HTTP {au.status_code}
                       </p>
                     </div>
@@ -754,7 +754,7 @@ export default function SecurityPage() {
                     <Badge
                       variant="outline"
                       className={cn(
-                        "text-[10px]",
+                        "text-[11px]",
                         chk.status === "pass"
                           ? "border-success/40 bg-success/10 text-success"
                           : chk.status === "warn"
@@ -843,7 +843,7 @@ export default function SecurityPage() {
                     <div>
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-mono font-semibold text-foreground">{g.term}</span>
-                        <Badge variant="outline" className="border-border bg-muted/30 text-[10px]">
+                        <Badge variant="outline" className="border-border bg-muted/30 text-[11px]">
                           {g.category}
                         </Badge>
                       </div>

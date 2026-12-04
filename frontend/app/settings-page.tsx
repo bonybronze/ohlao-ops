@@ -974,7 +974,7 @@ export default function SettingsPage() {
                     type="password"
                     value={form.auth.password}
                     disabled={Boolean(authEnvironment.password)}
-                    placeholder={authEnvironment.password ? "已由环境配置" : undefined}
+                    placeholder={authEnvironment.password ? "已由环境配置" : form.auth.passwordConfigured ? "已配置（留空不改）" : undefined}
                     onChange={(e) =>
                       setForm((prev) =>
                         prev
@@ -995,7 +995,7 @@ export default function SettingsPage() {
                     type="password"
                     value={form.auth.tokenSecret}
                     disabled={Boolean(authEnvironment.tokenSecret)}
-                    placeholder={authEnvironment.tokenSecret ? "已由环境配置" : undefined}
+                    placeholder={authEnvironment.tokenSecret ? "已由环境配置" : form.auth.tokenSecretConfigured ? "已配置（留空不改）" : undefined}
                     onChange={(e) =>
                       setForm((prev) =>
                         prev

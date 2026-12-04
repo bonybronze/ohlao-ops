@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Link, useLocation } from "react-router-dom"
 import { useTheme } from "next-themes"
-import { Check, ChevronDown, Copy, LogOut, Minus, Palette, Pencil, Plus, Power, RefreshCw, Search, Settings, Square, X } from "lucide-react"
+import { Check, ChevronDown, Copy, ExternalLink, LogOut, Minus, MoreHorizontal, Palette, Pencil, Plus, Power, RefreshCw, Search, Settings, Square, X } from "lucide-react"
 import { openCommandPalette } from "@/components/command-palette"
 import {
   closeDesktopWindow,
@@ -293,7 +293,7 @@ export function MonitorHeader() {
   return (
     <header
       className={cn(
-        "ops-workspace-header z-20 mx-2.5 mt-2 flex h-13 shrink-0 items-center gap-2 rounded-2xl border px-3 sm:mx-3.5 sm:gap-2.5 sm:px-3.5",
+        "ops-workspace-header z-20 mx-2.5 mt-2 flex min-h-13 shrink-0 flex-wrap items-center gap-x-2 gap-y-1.5 rounded-2xl border px-3 py-1.5 sm:mx-3.5 sm:h-13 sm:flex-nowrap sm:gap-2 sm:px-3.5 sm:py-0",
         frameless && "select-none",
       )}
       onMouseDown={(event) => {
@@ -308,20 +308,22 @@ export function MonitorHeader() {
       }}
     >
       <SidebarTrigger className="size-8 shrink-0 rounded-xl border border-border/60 bg-background/55 hover:bg-muted/70" />
-      <div className="flex min-w-0 shrink items-center gap-2">
-        <nav aria-label="当前位置" className="flex min-w-0 items-center gap-1.5 text-xs sm:text-[13px]">
+      <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none sm:shrink-0">
+        <nav aria-label="当前位置" className="flex min-w-0 items-center gap-1.5 text-[13px]">
           <span className="hidden shrink-0 text-muted-foreground sm:inline">{crumb.group}</span>
           <span className="hidden shrink-0 text-muted-foreground/60 sm:inline">›</span>
-          <h1 className="truncate font-semibold text-foreground">{crumb.page}</h1>
           {crumb.sub ? (
             <>
-              <span className="shrink-0 text-muted-foreground/60">›</span>
-              <span className="truncate font-medium text-brand">{crumb.sub}</span>
+              <span className="hidden shrink-0 font-medium text-foreground sm:inline">{crumb.page}</span>
+              <span className="hidden shrink-0 text-muted-foreground/60 sm:inline">›</span>
+              <h1 className="truncate font-semibold text-foreground sm:font-medium sm:text-brand">{crumb.sub}</h1>
             </>
-          ) : null}
+          ) : (
+            <h1 className="truncate font-semibold text-foreground">{crumb.page}</h1>
+          )}
         </nav>
         {version ? (
-          <div className="hidden shrink-0 items-center gap-1.5 rounded-full border border-border/60 bg-background/50 px-2 py-0.5 text-[10px] leading-4 text-muted-foreground sm:flex">
+          <div className="hidden shrink-0 items-center gap-1.5 rounded-full border border-border/60 bg-background/50 px-2 py-0.5 text-[11px] leading-4 text-muted-foreground xl:flex">
             <button
               type="button"
               className="font-mono underline-offset-2 hover:text-foreground hover:underline"
@@ -340,63 +342,69 @@ export function MonitorHeader() {
         ) : null}
       </div>
 
-      <div className="flex min-w-0 flex-1 items-center overflow-hidden sm:pl-1">
-        {globalPage ? null : <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-8 min-w-0 max-w-full shrink overflow-hidden gap-1.5 rounded-xl border-border/60 bg-background/55 px-2 text-left shadow-none hover:bg-background/85 sm:max-w-[230px] sm:gap-2 sm:px-2.5"
-              disabled={!selectedInstance}
-              aria-label={`选择平台实例：${selectedInstance?.name ?? "读取中"}`}
-            >
-              <span className="hidden shrink-0 text-[11px] font-normal text-muted-foreground lg:inline">实例</span>
-              {selectedInstance ? (
-                <>
-                  <span className={cn("hidden size-1.5 shrink-0 rounded-full sm:block", instanceDotClass(selectedInstance))} />
-                  <span className="min-w-0 truncate text-xs font-medium">{selectedInstance.name}</span>
-                  <span className="hidden text-[10px] text-muted-foreground lg:inline">{instanceTypeLabel(selectedInstance.type)}</span>
-                  <span className="hidden font-mono text-[10px] text-muted-foreground md:inline">{channels.data ? selectedInstance.channelCount : "—"}</span>
-                </>
-              ) : <span className="text-xs text-muted-foreground">实例</span>}
-              <ChevronDown className="size-3 shrink-0 text-muted-foreground" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-80">
-            <DropdownMenuLabel className="text-xs text-muted-foreground">选择平台实例</DropdownMenuLabel>
-            <DropdownMenuItem className="cursor-pointer gap-2 text-xs" disabled={!selectedInstance} onSelect={editCurrentInstance}>
-              <Pencil className="size-3.5" />编辑当前实例
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            {instances.map((item) => (
-              <DropdownMenuItem key={item.id} className="cursor-pointer items-start gap-3 py-2" onSelect={() => selectInstance(item.id)}>
-                <span className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", instanceDotClass(item))} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">{item.name}</span>
-                  <span className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
-                    <span>{instanceTypeLabel(item.type)}</span>
-                    <span>{item.channelCount} 个连接器</span>
-                    <span>{instanceStatusText(item)}</span>
-                  </span>
+      {globalPage ? (
+        <div className="hidden sm:block sm:flex-1" />
+      ) : (
+        <div className="order-last flex w-full items-center border-t border-border/45 pt-1.5 sm:order-none sm:w-auto sm:min-w-0 sm:flex-1 sm:overflow-hidden sm:border-t-0 sm:pt-0 sm:pl-1">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 w-full min-w-0 justify-between gap-2 rounded-xl border-border/60 bg-background/55 px-2.5 text-left shadow-none hover:bg-background/85 sm:w-auto sm:max-w-[165px] sm:justify-start sm:px-2.5 xl:max-w-[230px]"
+                disabled={!selectedInstance}
+                aria-label={`选择平台实例：${selectedInstance?.name ?? "读取中"}`}
+              >
+                <span className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+                  <span className="hidden shrink-0 text-[11px] font-normal text-muted-foreground xl:inline">实例</span>
+                  {selectedInstance ? (
+                    <>
+                      <span className={cn("size-1.5 shrink-0 rounded-full", instanceDotClass(selectedInstance))} />
+                      <span className="min-w-0 truncate text-xs font-medium">{selectedInstance.name}</span>
+                      <span className="hidden shrink-0 text-[11px] text-muted-foreground xl:inline">{instanceTypeLabel(selectedInstance.type)}</span>
+                      <span className="shrink-0 font-mono text-[11px] text-muted-foreground sm:hidden md:inline">{channels.data ? selectedInstance.channelCount : "—"}</span>
+                    </>
+                  ) : <span className="text-xs text-muted-foreground">实例</span>}
                 </span>
-                {item.id === selectedInstanceID ? <Check className="mt-0.5 size-4 shrink-0" /> : null}
+                <ChevronDown className="size-3 shrink-0 text-muted-foreground" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-80 max-w-[calc(100vw-2rem)]">
+              <DropdownMenuLabel className="text-xs text-muted-foreground">选择平台实例</DropdownMenuLabel>
+              <DropdownMenuItem className="cursor-pointer gap-2 text-xs" disabled={!selectedInstance} onSelect={editCurrentInstance}>
+                <Pencil className="size-3.5" />编辑当前实例
               </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>}
-      </div>
+              <DropdownMenuSeparator />
+              {instances.map((item) => (
+                <DropdownMenuItem key={item.id} className="cursor-pointer items-start gap-3 py-2" onSelect={() => selectInstance(item.id)}>
+                  <span className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", instanceDotClass(item))} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">{item.name}</span>
+                    <span className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
+                      <span>{instanceTypeLabel(item.type)}</span>
+                      <span>{item.channelCount} 个连接器</span>
+                      <span>{instanceStatusText(item)}</span>
+                    </span>
+                  </span>
+                  {item.id === selectedInstanceID ? <Check className="mt-0.5 size-4 shrink-0" /> : null}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      )}
 
-      <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+      <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
         <Button
           variant="outline"
           size="sm"
-          className="h-8 gap-2 rounded-xl border-border/60 bg-background/55 px-2 text-xs text-muted-foreground shadow-none hover:bg-background/85 hover:text-foreground sm:px-2.5"
+          className="h-8 gap-2 rounded-xl border-border/60 bg-background/55 px-2 text-xs text-muted-foreground shadow-none hover:bg-background/85 hover:text-foreground xl:px-2.5"
           onClick={openCommandPalette}
           aria-label="打开命令面板"
         >
           <Search className="size-3.5" />
-          <span className="hidden md:inline">快速跳转</span>
-          <kbd className="hidden rounded border border-border bg-muted px-1 py-0.2 font-mono text-[10px] md:inline-block">⌘K</kbd>
+          <span className="hidden lg:inline">快速跳转</span>
+          <kbd className="hidden rounded border border-border bg-muted px-1 py-0.2 font-mono text-[10px] xl:inline-block">⌘K</kbd>
         </Button>
         {!globalPage ? <span className="hidden shrink-0 text-[11px] text-muted-foreground 2xl:inline">
           上次采集 <span className="ml-1 text-foreground">{relativeTime(lastCollectedAt)}</span>
@@ -413,20 +421,27 @@ export function MonitorHeader() {
             </TooltipContent>
           </Tooltip>
         ) : null}
-        <Button
-          variant="outline"
-          size="sm"
-          className="h-8 gap-1.5 rounded-xl border-border/60 bg-background/55 px-2 text-xs shadow-none hover:bg-background/85 sm:px-2.5"
-          onClick={poolPage ? openAddPool : openAddSite}
-          aria-label={poolPage ? "新增监控项" : "添加实例"}
-        >
-          <Plus className="size-3.5" />
-          <span className="hidden sm:inline">{poolPage ? "新增监控项" : "添加实例"}</span>
-        </Button>
+        <Tooltip delayDuration={200}>
+          <TooltipTrigger asChild>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5 rounded-xl border-border/60 bg-background/55 px-2 text-xs shadow-none hover:bg-background/85 xl:px-2.5"
+              onClick={poolPage ? openAddPool : openAddSite}
+              aria-label={poolPage ? "新增监控项" : "添加实例"}
+            >
+              <Plus className="size-3.5" />
+              <span className="hidden xl:inline">{poolPage ? "新增监控项" : "添加实例"}</span>
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" className="text-xs xl:hidden">
+            {poolPage ? "新增监控项" : "添加实例"}
+          </TooltipContent>
+        </Tooltip>
         <Tooltip delayDuration={200}>
           <TooltipTrigger asChild>
             <div
-              className="hidden h-8 items-center gap-1.5 rounded-xl border border-border/60 bg-background/55 px-2.5 text-[11px] text-muted-foreground lg:inline-flex"
+              className="hidden h-8 items-center gap-1.5 rounded-xl border border-border/60 bg-background/55 px-2.5 text-[11px] text-muted-foreground xl:inline-flex"
               aria-label={desktopMode ? (sub2apiConnected ? "桌面版 · Sub2API 已连接" : "桌面版 · 本地 SQLite") : (sub2apiConnected ? "Sub2API 已连接" : "Sub2API 未连接")}
             >
               <span
@@ -451,7 +466,7 @@ export function MonitorHeader() {
               asChild
               variant="ghost"
               size="icon"
-              className={cn("size-8", globalPage && "bg-primary/15 text-foreground")}
+              className={cn("hidden size-8 sm:inline-flex", globalPage && "bg-primary/15 text-foreground")}
             >
               <Link to="/settings" aria-label="系统设置">
                 <Settings className="size-3.5" />
@@ -462,7 +477,7 @@ export function MonitorHeader() {
         </Tooltip>
         <Tooltip delayDuration={200}>
           <TooltipTrigger asChild>
-            <Button asChild variant="ghost" size="icon" className="size-8">
+            <Button asChild variant="ghost" size="icon" className="hidden size-8 sm:inline-flex">
               <a
                 href={repoURL}
                 target="_blank"
@@ -577,7 +592,7 @@ export function MonitorHeader() {
               <Button
                 variant="ghost"
                 size="icon"
-                className="size-8 text-muted-foreground hover:text-destructive"
+                className="hidden size-8 text-muted-foreground hover:text-destructive sm:inline-flex"
                 onClick={() => void handleDesktopQuit()}
                 aria-label="安全退出桌面端"
               >
@@ -590,13 +605,59 @@ export function MonitorHeader() {
         {authDisabled ? null : (
           <Tooltip delayDuration={200}>
             <TooltipTrigger asChild>
-              <Button variant="ghost" size="icon" className="size-8" onClick={logout} aria-label="退出登录">
+              <Button variant="ghost" size="icon" className="hidden size-8 sm:inline-flex" onClick={logout} aria-label="退出登录">
                 <LogOut className="size-3.5" />
               </Button>
             </TooltipTrigger>
             <TooltipContent side="bottom" className="text-xs">{username ? `${username} · 退出登录` : "退出登录"}</TooltipContent>
           </Tooltip>
         )}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon" className="size-8 sm:hidden" aria-label="更多顶栏操作">
+              <MoreHorizontal className="size-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-52">
+            <DropdownMenuLabel className="flex items-center gap-2 text-xs text-muted-foreground">
+              <span
+                className={cn(
+                  "size-2 shrink-0 rounded-full",
+                  sub2apiConnected ? "bg-success" : "bg-muted-foreground/50",
+                )}
+                aria-hidden="true"
+              />
+              <span className="truncate">
+                {desktopMode ? (sub2apiConnected ? "桌面版 · Sub2API 已连接" : "桌面版 · 本地 SQLite") : (sub2apiConnected ? "Sub2API 已连接" : "Sub2API 未连接")}
+              </span>
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild className="cursor-pointer gap-2 text-xs">
+              <Link to="/settings">
+                <Settings className="size-3.5" />
+                系统设置
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild className="cursor-pointer gap-2 text-xs">
+              <a href={repoURL} target="_blank" rel="noopener noreferrer">
+                <ExternalLink className="size-3.5" />
+                GitHub 项目仓库
+              </a>
+            </DropdownMenuItem>
+            {desktopMode && !frameless ? (
+              <DropdownMenuItem className="cursor-pointer gap-2 text-xs text-destructive" onSelect={() => void handleDesktopQuit()}>
+                <Power className="size-3.5" />
+                安全退出桌面端
+              </DropdownMenuItem>
+            ) : null}
+            {!authDisabled ? (
+              <DropdownMenuItem className="cursor-pointer gap-2 text-xs" onSelect={logout}>
+                <LogOut className="size-3.5" />
+                {username ? `${username} · 退出登录` : "退出登录"}
+              </DropdownMenuItem>
+            ) : null}
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
       <Dialog open={mainInstanceDialogOpen} onOpenChange={setMainInstanceDialogOpen}>
         <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-2xl">

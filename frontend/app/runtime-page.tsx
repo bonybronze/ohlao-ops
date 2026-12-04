@@ -210,6 +210,16 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
     return () => window.clearInterval(id)
   }, [isMainInstance, refresh, refreshInterval.ms, schedulerView])
 
+  const setPanelCollapsed = useCallback((key: string, next: boolean) => {
+    setCollapsed((current) => ({ ...current, [key]: next }))
+  }, [])
+  const handleOpsCollapsed = useCallback((next: boolean) => setPanelCollapsed("ops", next), [setPanelCollapsed])
+  const handleResourceCollapsed = useCallback((next: boolean) => setPanelCollapsed("resource", next), [setPanelCollapsed])
+  const handleGroupsCollapsed = useCallback((next: boolean) => setPanelCollapsed("groups", next), [setPanelCollapsed])
+  const handleHotStateCollapsed = useCallback((next: boolean) => setPanelCollapsed("hotState", next), [setPanelCollapsed])
+  const handleHotAccountsCollapsed = useCallback((next: boolean) => setPanelCollapsed("hotAccounts", next), [setPanelCollapsed])
+  const handleErrorsCollapsed = useCallback((next: boolean) => setPanelCollapsed("errors", next), [setPanelCollapsed])
+
   if (schedulerView) {
     return <Navigate to="/scheduler" replace />
   }
@@ -235,16 +245,6 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
       </div>
     )
   }
-
-  const setPanelCollapsed = useCallback((key: string, next: boolean) => {
-    setCollapsed((current) => ({ ...current, [key]: next }))
-  }, [])
-  const handleOpsCollapsed = useCallback((next: boolean) => setPanelCollapsed("ops", next), [setPanelCollapsed])
-  const handleResourceCollapsed = useCallback((next: boolean) => setPanelCollapsed("resource", next), [setPanelCollapsed])
-  const handleGroupsCollapsed = useCallback((next: boolean) => setPanelCollapsed("groups", next), [setPanelCollapsed])
-  const handleHotStateCollapsed = useCallback((next: boolean) => setPanelCollapsed("hotState", next), [setPanelCollapsed])
-  const handleHotAccountsCollapsed = useCallback((next: boolean) => setPanelCollapsed("hotAccounts", next), [setPanelCollapsed])
-  const handleErrorsCollapsed = useCallback((next: boolean) => setPanelCollapsed("errors", next), [setPanelCollapsed])
 
   return (
     <div className="space-y-3">
@@ -931,7 +931,7 @@ export function HeartbeatMatrixPanel({
             <Badge
               variant="outline"
               className={cn(
-                "px-1.5 py-0 text-[10px]",
+                "px-1.5 py-0 text-[11px]",
                 failedCount > 0 ? "border-danger/30 text-danger" : "border-success/30 text-success",
               )}
             >
@@ -1112,7 +1112,7 @@ export const GroupTable = memo(function GroupTable({
 															{g.group_name}
 														</span>
 													</div>
-													<p className="mt-0.5 truncate pl-3 text-[10px] text-muted-foreground">
+													<p className="mt-0.5 truncate pl-3 text-[11px] text-muted-foreground">
 														{g.platform || "未标注平台"}
 													</p>
 												</div>
@@ -1122,7 +1122,7 @@ export const GroupTable = memo(function GroupTable({
 													</span>
 													<span
 														className={cn(
-															"text-[10px] font-medium",
+															"text-[11px] font-medium",
 															noSample ? "text-muted-foreground" : hasErr ? "text-danger" : "text-success",
 														)}
 													>
@@ -1131,7 +1131,7 @@ export const GroupTable = memo(function GroupTable({
 												</div>
 											</div>
 
-											<div className="grid grid-cols-4 gap-1 rounded-md bg-muted/35 px-2 py-1 font-mono text-[10px] tabular-nums">
+											<div className="grid grid-cols-4 gap-1 rounded-md bg-muted/35 px-2 py-1 font-mono text-[11px] tabular-nums">
 												<div className="min-w-0">
 													<p className="text-[9px] text-muted-foreground">TTFT</p>
 													<p className="truncate font-semibold text-foreground">{ms(g.ttft_p50_ms)}</p>
@@ -1189,7 +1189,7 @@ export const GroupTable = memo(function GroupTable({
 													<div className="flex min-w-0 items-center gap-2">
 														<span className="truncate font-medium">{g.group_name}</span>
 														{g.platform ? (
-															<Badge variant="outline" className="shrink-0 px-1.5 py-0 text-[10px] font-normal text-muted-foreground">
+															<Badge variant="outline" className="shrink-0 px-1.5 py-0 text-[11px] font-normal text-muted-foreground">
 																{g.platform}
 															</Badge>
 														) : null}
@@ -1562,7 +1562,7 @@ function MiniStat({
         <span className="truncate">{label}</span>
       </p>
       <p className="mt-1 truncate font-mono text-sm font-bold leading-tight tabular-nums">{value}</p>
-      {hint ? <p className="mt-0.5 truncate text-[10px] text-muted-foreground">{hint}</p> : null}
+      {hint ? <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{hint}</p> : null}
     </div>
   )
 }
@@ -1944,7 +1944,7 @@ function NewAPIRuntimeWorkspace({ site }: { site: OwnedSite }) {
                         <Badge
                           variant="outline"
                           className={cn(
-                            "shrink-0 px-1.5 py-0 text-[10px]",
+                            "shrink-0 px-1.5 py-0 text-[11px]",
                             enabled ? "border-success/30 text-success" : "border-danger/30 text-danger",
                           )}
                         >

@@ -20,7 +20,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { apiFetch } from "@/lib/api"
 import { channelTypeLabel, dateTime, decimal } from "@/lib/format"
 import { useIsMobile } from "@/hooks/use-mobile"
-import { cn } from "@/lib/utils"
+import { cn, safeExternalFormAction } from "@/lib/utils"
 import type {
   Channel,
   ChannelRechargeInfo,
@@ -46,16 +46,22 @@ interface ChannelRechargeDialogProps {
 type ActiveTab = "recharge" | "subscription"
 
 function openFormInNewTab(action: string, fields: Record<string, string>) {
+  const safeAction = safeExternalFormAction(action)
+  if (!safeAction) {
+    throw new Error("上游返回的支付表单地址不安全")
+  }
   const form = document.createElement("form")
   form.method = "POST"
-  form.action = action
+  form.action = safeAction
   form.target = "_blank"
+  form.rel = "noopener noreferrer"
   form.style.display = "none"
   Object.entries(fields).forEach(([key, value]) => {
+    if (!key || key === "__proto__" || key === "constructor" || key === "prototype") return
     const input = document.createElement("input")
     input.type = "hidden"
     input.name = key
-    input.value = value
+    input.value = String(value ?? "")
     form.appendChild(input)
   })
   document.body.appendChild(form)
@@ -391,7 +397,11 @@ export function ChannelRechargeDialog({
         }),
       })
       if (result.mode === "redirect" && result.pay_url) {
-        window.open(result.pay_url, "_blank", "noopener,noreferrer")
+        const safePayURL = safeExternalURL(result.pay_url)
+        if (!safePayURL) {
+          throw new Error("上游返回的支付跳转链接不安全")
+        }
+        window.open(safePayURL, "_blank", "noopener,noreferrer")
         onOpenChange(false)
         return
       }
@@ -429,7 +439,11 @@ export function ChannelRechargeDialog({
         }),
       })
       if (result.mode === "redirect" && result.pay_url) {
-        window.open(result.pay_url, "_blank", "noopener,noreferrer")
+        const safePayURL = safeExternalURL(result.pay_url)
+        if (!safePayURL) {
+          throw new Error("上游返回的支付跳转链接不安全")
+        }
+        window.open(safePayURL, "_blank", "noopener,noreferrer")
         onOpenChange(false)
         return
       }
@@ -734,7 +748,7 @@ export function ChannelRechargeDialog({
                       <span className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-3">
                         {limits.map((item) => (
                           <span key={item.label} className="rounded-md bg-muted/50 px-2 py-1">
-                            <span className="block text-[10px] opacity-60">{item.label}</span>
+                            <span className="block text-[11px] opacity-60">{item.label}</span>
                             <span className="block text-xs font-medium">${decimal(item.value, 2)}</span>
                           </span>
                         ))}

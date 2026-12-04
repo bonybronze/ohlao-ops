@@ -68,10 +68,13 @@ const newapiSnapshot: OwnedSiteNewAPIInstanceSnapshot = {
   ],
 }
 
+let mockIsMainInstance = false
+let mockSub2apiConnected = true
+
 vi.mock('@/lib/ops-workspace-context', () => ({
   useOpsWorkspace: () => ({
-    selectedInstanceID: 'site:7',
-    isMainInstance: false,
+    selectedInstanceID: mockIsMainInstance ? 'main' : 'site:7',
+    isMainInstance: mockIsMainInstance,
     selectInstance: vi.fn(),
   }),
 }))
@@ -96,7 +99,7 @@ vi.mock('@/lib/queries', () => ({
     refetch: vi.fn(async () => undefined),
   }),
   useSystemCapabilities: () => ({
-    data: { sub2api_configured: true, sub2api_connected: true, desktop_mode: false },
+    data: { sub2api_configured: mockSub2apiConnected, sub2api_connected: mockSub2apiConnected, desktop_mode: false },
     loading: false,
   }),
   useOHLaoRuntimeSnapshot: () => ({
@@ -142,5 +145,30 @@ describe('DialogContent overflow guard and NewAPI runtime dashboard', () => {
     expect(screen.queryByText('Sub2API 运维监控数据')).not.toBeInTheDocument()
     expect(screen.getByText('1,200')).toBeInTheDocument()
     expect(screen.getByText('主力通道A')).toBeInTheDocument()
+  })
+
+  it('maintains consistent hooks order when transitioning from disconnected guard to active main workspace', () => {
+    mockIsMainInstance = true
+    mockSub2apiConnected = false
+
+    const { rerender } = render(
+      <MemoryRouter>
+        <RuntimeWorkspace view="overview" />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText(/Sub2API/)).toBeInTheDocument()
+
+    mockSub2apiConnected = true
+    expect(() => {
+      rerender(
+        <MemoryRouter>
+          <RuntimeWorkspace view="overview" />
+        </MemoryRouter>,
+      )
+    }).not.toThrow()
+
+    expect(screen.getByText('Sub2API 运维监控数据')).toBeInTheDocument()
+    mockIsMainInstance = false
   })
 })

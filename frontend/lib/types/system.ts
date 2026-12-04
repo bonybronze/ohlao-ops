@@ -14,7 +14,9 @@ export interface SystemAuthConfig {
   enabled: boolean
   username: string
   password: string
+  passwordConfigured?: boolean
   tokenSecret: string
+  tokenSecretConfigured?: boolean
   sessionTTLHours: number
 }
 
@@ -150,6 +152,7 @@ export interface SystemProxyConfig {
   port: number
   username: string
   password: string
+  passwordConfigured?: boolean
 }
 
 export interface SystemUpstreamConfig {
@@ -185,6 +188,7 @@ export interface SystemBackupRemoteConfig {
   prefix: string
   accessKeyID: string
   secretAccessKey: string
+  secretAccessKeyConfigured?: boolean
 }
 
 export interface SystemBackupConfig {
