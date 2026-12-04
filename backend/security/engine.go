@@ -261,7 +261,11 @@ func (e *Engine) EvaluateAndNotify(ctx context.Context, windowRaw string, forceN
 				Threshold:    a.Threshold,
 				LastSeenAt:   now,
 			})
-			if saveErr == nil && saved != nil {
+			if saveErr != nil {
+				if e.log != nil {
+					e.log.Warn("upsert security event", "fingerprint", a.Fingerprint, "err", saveErr)
+				}
+			} else if saved != nil {
 				a.ID = saved.ID
 				a.OccurrenceCount = saved.OccurrenceCount
 				a.Acknowledged = saved.Acknowledged
@@ -611,79 +615,85 @@ func (e *Engine) collectSub2Risks(
 					deletedProbeTotal += cnt
 				}
 			}
+			rowsErr := rows.Err()
 			rows.Close()
 			cancel()
-
-			for ip, st := range perIP {
-				if st.total < 20 && st.invalidKey < 15 {
-					continue
+			if rowsErr != nil {
+				if e.log != nil {
+					e.log.Warn("query ops_ingress_reject_aggregates rows", "err", rowsErr)
 				}
-				item := getIP(ip)
-				if item != nil {
-					item.RejectHits += st.total
-					item.InvalidKeyHits += st.invalidKey
-					if st.lastSeen.After(item.LastSeenAt) {
-						item.LastSeenAt = st.lastSeen
+			} else {
+				for ip, st := range perIP {
+					if st.total < 20 && st.invalidKey < 15 {
+						continue
+					}
+					item := getIP(ip)
+					if item != nil {
+						item.RejectHits += st.total
+						item.InvalidKeyHits += st.invalidKey
+						if st.lastSeen.After(item.LastSeenAt) {
+							item.LastSeenAt = st.lastSeen
+						}
+						if st.invalidKey >= policy.InvalidKeyRejectThreshold {
+							addIPReason(item, "高频无效 Key / 停用 Key 字典爆破")
+						}
+						if st.total >= policy.IPBurstRequestsThreshold {
+							addIPReason(item, "入口 CC 洪水攻击 (高频拒绝)")
+						}
+						if st.deletedGrp > 30 {
+							addIPReason(item, "废弃分组 / 不允许模型反复撞库")
+						}
 					}
 					if st.invalidKey >= policy.InvalidKeyRejectThreshold {
-						addIPReason(item, "高频无效 Key / 停用 Key 字典爆破")
+						sev := SeverityHigh
+						if st.invalidKey >= policy.InvalidKeyRejectThreshold*3 {
+							sev = SeverityCritical
+						}
+						appendAlert(ThreatAlert{
+							Fingerprint:  "sub2_invalid_key_brute:" + ip,
+							Category:     CategoryBruteForce,
+							Severity:     sev,
+							Title:        fmt.Sprintf("疑似 API Key 字典爆破 / 失效脚本死循环 (%s)", ip),
+							Summary:      fmt.Sprintf("该 IP 在窗口内累计发送 %d 次无效或禁用 Key 请求（阈值 %d）。", st.invalidKey, policy.InvalidKeyRejectThreshold),
+							PlainExplain: "有外部脚本在拿大量无效/已封禁的 sk- 密钥反复试探你的接口，或者老客户客户端卡死循环疯狂重试（极耗网关 CPU）。",
+							ActionGuide:  fmt.Sprintf("检查该 IP 是恶意扫描还是老客户忘换 Key；若属恶意可直接封禁：deny %s;。", ip),
+							Target:       ip,
+							MetricValue:  float64(st.invalidKey),
+							Threshold:    float64(policy.InvalidKeyRejectThreshold),
+							LastSeenAt:   st.lastSeen,
+						})
 					}
 					if st.total >= policy.IPBurstRequestsThreshold {
-						addIPReason(item, "入口 CC 洪水攻击 (高频拒绝)")
-					}
-					if st.deletedGrp > 30 {
-						addIPReason(item, "废弃分组 / 不允许模型反复撞库")
+						appendAlert(ThreatAlert{
+							Fingerprint:  "sub2_cc_reject_flood:" + ip,
+							Category:     CategoryDDoSFlood,
+							Severity:     SeverityCritical,
+							Title:        fmt.Sprintf("检测到单 IP 高频无效请求洪水攻击 (%s)", ip),
+							Summary:      fmt.Sprintf("该 IP 被入口拦截高达 %d 次（阈值 %d）。", st.total, policy.IPBurstRequestsThreshold),
+							PlainExplain: "典型的应用层 CC/DDoS 攻击或失控机器人，大量垃圾请求撞击入口防火墙。",
+							ActionGuide:  fmt.Sprintf("建议立即在 Nginx 或 Cloudflare WAF 封堵 IP：deny %s;。", ip),
+							Target:       ip,
+							MetricValue:  float64(st.total),
+							Threshold:    float64(policy.IPBurstRequestsThreshold),
+							LastSeenAt:   st.lastSeen,
+						})
 					}
 				}
-				if st.invalidKey >= policy.InvalidKeyRejectThreshold {
-					sev := SeverityHigh
-					if st.invalidKey >= policy.InvalidKeyRejectThreshold*3 {
-						sev = SeverityCritical
-					}
+				if deletedProbeTotal >= 200 {
 					appendAlert(ThreatAlert{
-						Fingerprint:  "sub2_invalid_key_brute:" + ip,
-						Category:     CategoryBruteForce,
-						Severity:     sev,
-						Title:        fmt.Sprintf("疑似 API Key 字典爆破 / 失效脚本死循环 (%s)", ip),
-						Summary:      fmt.Sprintf("该 IP 在窗口内累计发送 %d 次无效或禁用 Key 请求（阈值 %d）。", st.invalidKey, policy.InvalidKeyRejectThreshold),
-						PlainExplain: "有外部脚本在拿大量无效/已封禁的 sk- 密钥反复试探你的接口，或者老客户客户端卡死循环疯狂重试（极耗网关 CPU）。",
-						ActionGuide:  fmt.Sprintf("检查该 IP 是恶意扫描还是老客户忘换 Key；若属恶意可直接封禁：deny %s;。", ip),
-						Target:       ip,
-						MetricValue:  float64(st.invalidKey),
-						Threshold:    float64(policy.InvalidKeyRejectThreshold),
-						LastSeenAt:   st.lastSeen,
+						Fingerprint:  "sub2_scanner_deleted_probe",
+						Category:     CategoryScannerProbe,
+						Severity:     SeverityWarning,
+						Title:        fmt.Sprintf("废弃分组与非法模型撞库累计 %d 次", deletedProbeTotal),
+						Summary:      "大量请求指向已被删除的分组（group_deleted）或未授权模型（model_not_allowed）。",
+						PlainExplain: "说明外界有人在用字典枚举你站里隐藏的模型名/分组，或曾下架的旧渠道仍有客户端未下线。",
+						ActionGuide:  "对照可疑 IP 榜排查来源，如为匿名扫描请开启 Cloudflare 拦截。",
+						Target:       "Ingress Scanner",
+						MetricValue:  float64(deletedProbeTotal),
+						Threshold:    200,
+						LastSeenAt:   now,
 					})
 				}
-				if st.total >= policy.IPBurstRequestsThreshold {
-					appendAlert(ThreatAlert{
-						Fingerprint:  "sub2_cc_reject_flood:" + ip,
-						Category:     CategoryDDoSFlood,
-						Severity:     SeverityCritical,
-						Title:        fmt.Sprintf("检测到单 IP 高频无效请求洪水攻击 (%s)", ip),
-						Summary:      fmt.Sprintf("该 IP 被入口拦截高达 %d 次（阈值 %d）。", st.total, policy.IPBurstRequestsThreshold),
-						PlainExplain: "典型的应用层 CC/DDoS 攻击或失控机器人，大量垃圾请求撞击入口防火墙。",
-						ActionGuide:  fmt.Sprintf("建议立即在 Nginx 或 Cloudflare WAF 封堵 IP：deny %s;。", ip),
-						Target:       ip,
-						MetricValue:  float64(st.total),
-						Threshold:    float64(policy.IPBurstRequestsThreshold),
-						LastSeenAt:   st.lastSeen,
-					})
-				}
-			}
-			if deletedProbeTotal >= 200 {
-				appendAlert(ThreatAlert{
-					Fingerprint:  "sub2_scanner_deleted_probe",
-					Category:     CategoryScannerProbe,
-					Severity:     SeverityWarning,
-					Title:        fmt.Sprintf("废弃分组与非法模型撞库累计 %d 次", deletedProbeTotal),
-					Summary:      "大量请求指向已被删除的分组（group_deleted）或未授权模型（model_not_allowed）。",
-					PlainExplain: "说明外界有人在用字典枚举你站里隐藏的模型名/分组，或曾下架的旧渠道仍有客户端未下线。",
-					ActionGuide:  "对照可疑 IP 榜排查来源，如为匿名扫描请开启 Cloudflare 拦截。",
-					Target:       "Ingress Scanner",
-					MetricValue:  float64(deletedProbeTotal),
-					Threshold:    200,
-					LastSeenAt:   now,
-				})
 			}
 		} else {
 			cancel()
@@ -740,6 +750,9 @@ func (e *Engine) collectSub2Risks(
 					})
 				}
 			}
+			if rowsErr := rows.Err(); rowsErr != nil && e.log != nil {
+				e.log.Warn("query audit_logs auth rows", "err", rowsErr)
+			}
 			rows.Close()
 		}
 		cancel()
@@ -776,8 +789,13 @@ func (e *Engine) collectSub2Risks(
 					CreatedAt:   created,
 				})
 			}
+			arowsErr := arows.Err()
 			arows.Close()
-			if deleteCount >= 20 {
+			if arowsErr != nil {
+				if e.log != nil {
+					e.log.Warn("query audit_logs admin rows", "err", arowsErr)
+				}
+			} else if deleteCount >= 20 {
 				appendAlert(ThreatAlert{
 					Fingerprint:  "sub2_mass_key_delete",
 					Category:     CategoryAdminAudit,
@@ -840,80 +858,86 @@ func (e *Engine) collectSub2Risks(
 					}{masked: masked, at: created})
 				}
 			}
+			rowsErr := rows.Err()
 			rows.Close()
+			if rowsErr != nil {
+				if e.log != nil {
+					e.log.Warn("query users registration rows", "err", rowsErr)
+				}
+			} else {
+				for domain, members := range domainGroups {
+					if int64(len(members)) < policy.BulkRegisterDomainThreshold {
+						continue
+					}
+					// 常见个人主流邮箱放宽 2 倍阈值，避免正常自然增长误报
+					effectiveThresh := policy.BulkRegisterDomainThreshold
+					if isCommonMailProvider(domain) {
+						effectiveThresh *= 2
+					}
+					if int64(len(members)) < effectiveThresh {
+						continue
+					}
+					samples := make([]string, 0, 4)
+					for i := 0; i < len(members) && i < 4; i++ {
+						samples = append(samples, members[i].masked)
+					}
+					latest := members[0].at
+					resp.BulkRegistrations = append(resp.BulkRegistrations, BulkRegisterCluster{
+						ClusterType:  "domain",
+						Pattern:      "@" + domain,
+						AccountCount: int64(len(members)),
+						SampleEmails: samples,
+						PlainExplain: fmt.Sprintf("同一邮箱域名 @%s 在%s内集中注册了 %d 个新账号，极可能是脚本接码/自建域名批量薅注册赠金。", domain, resp.WindowLabel, len(members)),
+						Severity:     SeverityHigh,
+						LatestAt:     latest,
+					})
+					appendAlert(ThreatAlert{
+						Fingerprint:  "sub2_bulk_reg_domain:" + domain,
+						Category:     CategoryBulkRegister,
+						Severity:     SeverityHigh,
+						Title:        fmt.Sprintf("疑似同域批量注册薅羊毛 (@%s · %d 个)", domain, len(members)),
+						Summary:      fmt.Sprintf("域名 @%s 在 %s 内批量注册 %d 个新号（阈值 %d）。", domain, resp.WindowLabel, len(members), effectiveThresh),
+						PlainExplain: "黑产喜欢自己解析一个域名生成无限个别名邮箱（xxx@abc.xyz），写脚本批量注册领免费试用额度。",
+						ActionGuide:  "在 Sub2API 开启注册邮箱白名单或人机验证（Turnstile），并核查这批账号的赠金余额。",
+						Target:       "@" + domain,
+						MetricValue:  float64(len(members)),
+						Threshold:    float64(effectiveThresh),
+						LastSeenAt:   latest,
+					})
+				}
 
-			for domain, members := range domainGroups {
-				if int64(len(members)) < policy.BulkRegisterDomainThreshold {
-					continue
+				for prefix, members := range prefixGroups {
+					if int64(len(members)) < policy.BulkRegisterPrefixThreshold {
+						continue
+					}
+					samples := make([]string, 0, 4)
+					for i := 0; i < len(members) && i < 4; i++ {
+						samples = append(samples, members[i].masked)
+					}
+					latest := members[0].at
+					resp.BulkRegistrations = append(resp.BulkRegistrations, BulkRegisterCluster{
+						ClusterType:  "prefix",
+						Pattern:      prefix + "*",
+						AccountCount: int64(len(members)),
+						SampleEmails: samples,
+						PlainExplain: fmt.Sprintf("发现高度相似前缀 %s*** 批量注册了 %d 个小号（典型机器递增编号注册特征）。", prefix, len(members)),
+						Severity:     SeverityHigh,
+						LatestAt:     latest,
+					})
+					appendAlert(ThreatAlert{
+						Fingerprint:  "sub2_bulk_reg_prefix:" + prefix,
+						Category:     CategoryBulkRegister,
+						Severity:     SeverityHigh,
+						Title:        fmt.Sprintf("发现递增前缀批量注册小号 (%s* · %d 个)", prefix, len(members)),
+						Summary:      fmt.Sprintf("同规律前缀账号在 %s 内新增 %d 个，疑似自动注册机。", resp.WindowLabel, len(members)),
+						PlainExplain: "例如 bot001@、bot002@、bot003@... 这种规律性非常强的邮箱，几乎百分之百是自动注册机在刷号。",
+						ActionGuide:  "立即在 Sub2API 注册设置中开启 Cloudflare Turnstile 验证码与同 IP 注册频率限制。",
+						Target:       prefix + "*",
+						MetricValue:  float64(len(members)),
+						Threshold:    float64(policy.BulkRegisterPrefixThreshold),
+						LastSeenAt:   latest,
+					})
 				}
-				// 常见个人主流邮箱放宽 2 倍阈值，避免正常自然增长误报
-				effectiveThresh := policy.BulkRegisterDomainThreshold
-				if isCommonMailProvider(domain) {
-					effectiveThresh *= 2
-				}
-				if int64(len(members)) < effectiveThresh {
-					continue
-				}
-				samples := make([]string, 0, 4)
-				for i := 0; i < len(members) && i < 4; i++ {
-					samples = append(samples, members[i].masked)
-				}
-				latest := members[0].at
-				resp.BulkRegistrations = append(resp.BulkRegistrations, BulkRegisterCluster{
-					ClusterType:  "domain",
-					Pattern:      "@" + domain,
-					AccountCount: int64(len(members)),
-					SampleEmails: samples,
-					PlainExplain: fmt.Sprintf("同一邮箱域名 @%s 在%s内集中注册了 %d 个新账号，极可能是脚本接码/自建域名批量薅注册赠金。", domain, resp.WindowLabel, len(members)),
-					Severity:     SeverityHigh,
-					LatestAt:     latest,
-				})
-				appendAlert(ThreatAlert{
-					Fingerprint:  "sub2_bulk_reg_domain:" + domain,
-					Category:     CategoryBulkRegister,
-					Severity:     SeverityHigh,
-					Title:        fmt.Sprintf("疑似同域批量注册薅羊毛 (@%s · %d 个)", domain, len(members)),
-					Summary:      fmt.Sprintf("域名 @%s 在 %s 内批量注册 %d 个新号（阈值 %d）。", domain, resp.WindowLabel, len(members), effectiveThresh),
-					PlainExplain: "黑产喜欢自己解析一个域名生成无限个别名邮箱（xxx@abc.xyz），写脚本批量注册领免费试用额度。",
-					ActionGuide:  "在 Sub2API 开启注册邮箱白名单或人机验证（Turnstile），并核查这批账号的赠金余额。",
-					Target:       "@" + domain,
-					MetricValue:  float64(len(members)),
-					Threshold:    float64(effectiveThresh),
-					LastSeenAt:   latest,
-				})
-			}
-
-			for prefix, members := range prefixGroups {
-				if int64(len(members)) < policy.BulkRegisterPrefixThreshold {
-					continue
-				}
-				samples := make([]string, 0, 4)
-				for i := 0; i < len(members) && i < 4; i++ {
-					samples = append(samples, members[i].masked)
-				}
-				latest := members[0].at
-				resp.BulkRegistrations = append(resp.BulkRegistrations, BulkRegisterCluster{
-					ClusterType:  "prefix",
-					Pattern:      prefix + "*",
-					AccountCount: int64(len(members)),
-					SampleEmails: samples,
-					PlainExplain: fmt.Sprintf("发现高度相似前缀 %s*** 批量注册了 %d 个小号（典型机器递增编号注册特征）。", prefix, len(members)),
-					Severity:     SeverityHigh,
-					LatestAt:     latest,
-				})
-				appendAlert(ThreatAlert{
-					Fingerprint:  "sub2_bulk_reg_prefix:" + prefix,
-					Category:     CategoryBulkRegister,
-					Severity:     SeverityHigh,
-					Title:        fmt.Sprintf("发现递增前缀批量注册小号 (%s* · %d 个)", prefix, len(members)),
-					Summary:      fmt.Sprintf("同规律前缀账号在 %s 内新增 %d 个，疑似自动注册机。", resp.WindowLabel, len(members)),
-					PlainExplain: "例如 bot001@、bot002@、bot003@... 这种规律性非常强的邮箱，几乎百分之百是自动注册机在刷号。",
-					ActionGuide:  "立即在 Sub2API 注册设置中开启 Cloudflare Turnstile 验证码与同 IP 注册频率限制。",
-					Target:       prefix + "*",
-					MetricValue:  float64(len(members)),
-					Threshold:    float64(policy.BulkRegisterPrefixThreshold),
-					LastSeenAt:   latest,
-				})
 			}
 			_ = totalNew
 		}
@@ -967,8 +991,13 @@ func (e *Engine) collectSub2Risks(
 					OccurredAt:   at,
 				})
 			}
+			rowsErr := rows.Err()
 			rows.Close()
-			if adminAdjustCount >= 5 || adminAdjustTotal >= policy.HighValueRedeemUSDThreshold*5 {
+			if rowsErr != nil {
+				if e.log != nil {
+					e.log.Warn("query redeem_codes rows", "err", rowsErr)
+				}
+			} else if adminAdjustCount >= 5 || adminAdjustTotal >= policy.HighValueRedeemUSDThreshold*5 {
 				appendAlert(ThreatAlert{
 					Fingerprint:  "sub2_admin_balance_surge",
 					Category:     CategoryFundAnomaly,
@@ -1038,8 +1067,13 @@ func (e *Engine) collectSub2Risks(
 					OccurredAt:   created,
 				})
 			}
+			rowsErr := rows.Err()
 			rows.Close()
-			if failedCount > 0 {
+			if rowsErr != nil {
+				if e.log != nil {
+					e.log.Warn("query payment_orders anomaly rows", "err", rowsErr)
+				}
+			} else if failedCount > 0 {
 				appendAlert(ThreatAlert{
 					Fingerprint:  "sub2_payment_failed",
 					Category:     CategoryPaymentAnomaly,
@@ -1102,6 +1136,9 @@ func (e *Engine) collectSub2Risks(
 					LastSeenAt:   latest,
 				})
 			}
+			if crowsErr := crows.Err(); crowsErr != nil && e.log != nil {
+				e.log.Warn("query payment_orders cancel burst rows", "err", crowsErr)
+			}
 			crows.Close()
 		}
 		cancel2()
@@ -1158,6 +1195,9 @@ func (e *Engine) collectSub2Risks(
 					LastSeenAt:   latest,
 				})
 			}
+			if rowsErr := rows.Err(); rowsErr != nil && e.log != nil {
+				e.log.Warn("query usage_logs key multi-ip rows", "err", rowsErr)
+			}
 			rows.Close()
 		}
 		cancel()
@@ -1191,6 +1231,9 @@ func (e *Engine) collectSub2Risks(
 					OccurredAt:   latest,
 				})
 			}
+			if urowsErr := urows.Err(); urowsErr != nil && e.log != nil {
+				e.log.Warn("query usage_logs high-spend rows", "err", urowsErr)
+			}
 			urows.Close()
 		}
 		cancel2()
@@ -1221,6 +1264,9 @@ func (e *Engine) collectSub2Risks(
 					}
 					addIPReason(item, fmt.Sprintf("高频接口请求 (%d 次)", reqs))
 				}
+			}
+			if iprowsErr := iprows.Err(); iprowsErr != nil && e.log != nil {
+				e.log.Warn("query usage_logs burst-ip rows", "err", iprowsErr)
 			}
 			iprows.Close()
 		}

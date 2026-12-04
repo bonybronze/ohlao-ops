@@ -917,9 +917,11 @@ func (c *Client) GetRechargeLedger(ctx context.Context, ch *connector.Channel, s
 	}
 
 	const pageSize = 100
+	const maxPages = 200
 	out := &connector.RechargeLedgerResult{Source: "payment_orders", Complete: true, SampledAt: time.Now()}
+	reachedEOF := false
 
-	for page := 1; page <= 200; page++ {
+	for page := 1; page <= maxPages; page++ {
 		params := url.Values{}
 		params.Set("page", strconv.Itoa(page))
 		params.Set("page_size", strconv.Itoa(pageSize))
@@ -932,6 +934,7 @@ func (c *Client) GetRechargeLedger(ctx context.Context, ch *connector.Channel, s
 			return nil, fmt.Errorf("sub2api payment orders decode: %w", err)
 		}
 		if len(raw.Items) == 0 {
+			reachedEOF = true
 			break
 		}
 		out.ObservedItems += len(raw.Items)
@@ -950,9 +953,18 @@ func (c *Client) GetRechargeLedger(ctx context.Context, ch *connector.Channel, s
 			out.CompletedOrders++
 			updateRechargeLedgerBounds(out, firstSub2Time(order.CompletedAt, order.PaidAt, order.CreatedAt))
 		}
-		if raw.Total > 0 && page*pageSize >= raw.Total {
+		if raw.Total > 0 {
+			if page*pageSize >= raw.Total {
+				reachedEOF = true
+				break
+			}
+		} else if len(raw.Items) < pageSize {
+			reachedEOF = true
 			break
 		}
+	}
+	if !reachedEOF {
+		out.Complete = false
 	}
 	return c.normalizeRechargeLedger(ctx, ch, session, out), nil
 }

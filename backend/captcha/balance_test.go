@@ -2,10 +2,16 @@ package captcha
 
 import (
 	"context"
+	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
+	"sync/atomic"
 	"testing"
 
+	"github.com/bejix/upstream-ops/backend/config"
+	"github.com/bejix/upstream-ops/backend/crypto"
 	"github.com/bejix/upstream-ops/backend/storage"
 )
 
@@ -62,5 +68,74 @@ func TestFetchBalanceReturnsProviderError(t *testing.T) {
 	}, "key")
 	if err == nil {
 		t.Fatal("expected error")
+	}
+}
+
+func TestRefreshAllBalancesWithProxySkipsDisabled(t *testing.T) {
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		_, _ = w.Write([]byte(`{"errorId":0,"balance":9.5}`))
+	}))
+	defer srv.Close()
+
+	db, err := storage.Open(storage.DBConfig{
+		Driver: storage.DBDriverSQLite,
+		Path:   filepath.Join(t.TempDir(), "captcha-balance.db"),
+	})
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	if err := storage.AutoMigrate(db); err != nil {
+		t.Fatalf("auto migrate: %v", err)
+	}
+	sqlDB, _ := db.DB()
+	defer sqlDB.Close()
+
+	cipher, err := crypto.NewCipher("12345678901234567890123456789012")
+	if err != nil {
+		t.Fatal(err)
+	}
+	encKey, err := cipher.Encrypt("api-key")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	repo := storage.NewCaptchas(db)
+	if err := repo.Create(&storage.CaptchaConfig{
+		Name:         "disabled-solver",
+		Type:         storage.CaptchaTwoCaptcha,
+		APIKeyCipher: encKey,
+		Endpoint:     srv.URL,
+		Enabled:      true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// Explicitly set Enabled=false because GORM default:true overrides zero bool on Create.
+	if err := db.Model(&storage.CaptchaConfig{}).Where("name = ?", "disabled-solver").Update("enabled", false).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.Create(&storage.CaptchaConfig{
+		Name:         "enabled-solver",
+		Type:         storage.CaptchaTwoCaptcha,
+		APIKeyCipher: encKey,
+		Endpoint:     srv.URL,
+		Enabled:      true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	results, err := RefreshAllBalancesWithProxy(
+		context.Background(),
+		repo,
+		cipher,
+		slog.New(slog.NewTextHandler(io.Discard, nil)),
+		config.ProxyConfig{},
+	)
+	if err != nil {
+		t.Fatalf("RefreshAllBalancesWithProxy: %v", err)
+	}
+	if hits.Load() != 1 || len(results) != 1 || results[0].Config.Name != "enabled-solver" {
+		t.Fatalf("expected only enabled-solver refreshed once, got hits=%d results=%+v", hits.Load(), results)
 	}
 }

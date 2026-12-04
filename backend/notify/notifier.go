@@ -8,6 +8,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/url"
+	"strings"
 	"sync"
 	"time"
 
@@ -100,10 +103,64 @@ func IsPermanentError(err error) bool {
 	return errors.As(err, &perm)
 }
 
-// newNotifyHTTPClient creates a resty client with SSRF-safe dialing, bounded dial,
-// TLS, header, and total request timeouts so hung or internal endpoints cannot leak data or workers.
+const maxCachedProxyTransports = 16
+
+var (
+	directTransportOnce sync.Once
+	directSafeTransport *http.Transport
+
+	proxyTransportMu    sync.Mutex
+	proxySafeTransports = map[string]*http.Transport{}
+	proxyTransportOrder []string
+)
+
+func sharedNotifyTransport(proxyURL string) (*http.Transport, error) {
+	trimmed := strings.TrimSpace(proxyURL)
+	if trimmed == "" {
+		directTransportOnce.Do(func() {
+			directSafeTransport = outbound.NewSafeTransport(10*time.Second, 10*time.Second, 15*time.Second)
+		})
+		return directSafeTransport, nil
+	}
+	parsed, err := url.Parse(trimmed)
+	if err != nil || strings.TrimSpace(parsed.Scheme) == "" || strings.TrimSpace(parsed.Host) == "" {
+		return nil, fmt.Errorf("invalid proxy url %q", proxyURL)
+	}
+
+	proxyTransportMu.Lock()
+	defer proxyTransportMu.Unlock()
+	if tr, ok := proxySafeTransports[trimmed]; ok {
+		return tr, nil
+	}
+	tr := outbound.NewSafeTransport(10*time.Second, 10*time.Second, 15*time.Second)
+	tr.Proxy = http.ProxyURL(parsed)
+	if len(proxyTransportOrder) >= maxCachedProxyTransports {
+		evict := proxyTransportOrder[0]
+		proxyTransportOrder = proxyTransportOrder[1:]
+		if old := proxySafeTransports[evict]; old != nil {
+			old.CloseIdleConnections()
+		}
+		delete(proxySafeTransports, evict)
+	}
+	proxySafeTransports[trimmed] = tr
+	proxyTransportOrder = append(proxyTransportOrder, trimmed)
+	return tr, nil
+}
+
+func setNotifyClientProxy(client *resty.Client, proxyURL string) {
+	if client == nil || strings.TrimSpace(proxyURL) == "" {
+		return
+	}
+	if tr, err := sharedNotifyTransport(proxyURL); err == nil && tr != nil {
+		client.SetTransport(tr)
+	}
+}
+
+// newNotifyHTTPClient creates a resty client backed by a pooled SSRF-safe transport
+// with bounded dial, TLS, header, and total request timeouts so repeated sends do not
+// leak transports or idle connection goroutines.
 func newNotifyHTTPClient() *resty.Client {
-	transport := outbound.NewSafeTransport(10*time.Second, 10*time.Second, 15*time.Second)
+	transport, _ := sharedNotifyTransport("")
 	return resty.New().
 		SetTransport(transport).
 		SetRedirectPolicy(resty.RedirectPolicyFunc(outbound.SafeRedirectCheck)).

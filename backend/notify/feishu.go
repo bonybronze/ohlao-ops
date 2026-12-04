@@ -7,9 +7,12 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
+	"github.com/bejix/upstream-ops/backend/outbound"
 	"github.com/bejix/upstream-ops/backend/storage"
 	"github.com/go-resty/resty/v2"
 )
@@ -33,8 +36,12 @@ func newFeishu(raw string) (*feishu, error) {
 	if err := json.Unmarshal([]byte(raw), &cfg); err != nil {
 		return nil, err
 	}
+	cfg.WebhookURL = strings.TrimSpace(cfg.WebhookURL)
 	if cfg.WebhookURL == "" {
 		return nil, errors.New("feishu webhook_url is required")
+	}
+	if _, err := outbound.ValidateOutboundURL(cfg.WebhookURL); err != nil {
+		return nil, WrapPermanentError(fmt.Errorf("invalid feishu webhook_url: %w", err))
 	}
 	return &feishu{cfg: cfg, http: newNotifyHTTPClient()}, nil
 }
@@ -42,12 +49,13 @@ func newFeishu(raw string) (*feishu, error) {
 func (f *feishu) Type() storage.NotificationChannelType { return storage.NotifyFeishu }
 
 func (f *feishu) SetProxy(proxyURL string) {
-	if proxyURL != "" {
-		f.http.SetProxy(proxyURL)
-	}
+	setNotifyClientProxy(f.http, proxyURL)
 }
 
 func (f *feishu) Send(ctx context.Context, msg Message) error {
+	if _, err := outbound.ValidateOutboundURL(f.cfg.WebhookURL); err != nil {
+		return WrapPermanentError(err)
+	}
 	body := map[string]any{
 		"msg_type": "text",
 		"content": map[string]string{

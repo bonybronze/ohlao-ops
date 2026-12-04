@@ -297,7 +297,11 @@ func (s *Service) Update(id uint, in UpdateInput) (*storage.Channel, error) {
 	if in.Name != nil {
 		c.Name = *in.Name
 	}
+	siteURLChanged := false
 	if in.SiteURL != nil {
+		if *in.SiteURL != c.SiteURL {
+			siteURLChanged = true
+		}
 		c.SiteURL = *in.SiteURL
 	}
 	if in.ExternalRechargeURL != nil {
@@ -391,6 +395,7 @@ func (s *Service) Update(id uint, in UpdateInput) (*storage.Channel, error) {
 		if loginExtraParams != c.LoginExtraParams {
 			c.LoginExtraParams = loginExtraParams
 			_ = s.AuthSessions.Delete(c.ID)
+			s.invalidateSessionAttempt(c.ID)
 		}
 	}
 
@@ -449,6 +454,10 @@ func (s *Service) Update(id uint, in UpdateInput) (*storage.Channel, error) {
 	}
 	if err := s.Channels.Update(c); err != nil {
 		return nil, err
+	}
+	if siteURLChanged {
+		_ = s.AuthSessions.Delete(c.ID)
+		s.invalidateSessionAttempt(c.ID)
 	}
 	return c, nil
 }

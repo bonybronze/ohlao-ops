@@ -1,10 +1,16 @@
 package appserver
 
 import (
+	"context"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
+	"github.com/bejix/upstream-ops/backend/config"
 	"github.com/gin-gonic/gin"
 )
 
@@ -41,5 +47,50 @@ func TestDefaultTrustedProxiesRestrictsRFC1918(t *testing.T) {
 	r.ServeHTTP(httptest.NewRecorder(), req2)
 	if gotIP != "198.51.100.77" {
 		t.Fatalf("loopback proxy ClientIP=%q, want 198.51.100.77", gotIP)
+	}
+}
+
+func TestRunCleansUpResourcesWhenListenFails(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("occupy port: %v", err)
+	}
+	defer ln.Close()
+	port := ln.Addr().(*net.TCPAddr).Port
+
+	dir := t.TempDir()
+	dbPath := filepath.Join(dir, "app.db")
+	cfgPath := filepath.Join(dir, "config.yaml")
+	cfg := &config.Config{
+		App: config.AppConfig{Title: "ListenFail"},
+		Server: config.ServerConfig{
+			Port: port,
+			Mode: "test",
+		},
+		Database: config.DatabaseConfig{
+			Driver: "sqlite",
+			Path:   dbPath,
+		},
+		Security: config.SecurityConfig{
+			AppSecret: "0123456789abcdef0123456789abcdef",
+		},
+		Scheduler: config.SchedulerConfig{}.WithDefaults(),
+		Upstream:  config.UpstreamConfig{}.WithDefaults(),
+	}
+	if err := config.Save(cfgPath, cfg); err != nil {
+		t.Fatalf("save config: %v", err)
+	}
+
+	err = Run(context.Background(), Options{
+		ConfigPath:         cfgPath,
+		ListenHost:         "127.0.0.1",
+		FallbackRandomPort: false,
+		DesktopMode:        true,
+	})
+	if err == nil || !strings.Contains(err.Error(), "listen") {
+		t.Fatalf("expected listen error, got %v", err)
+	}
+	if err := os.Remove(dbPath); err != nil {
+		t.Fatalf("expected sqlite DB handle to be closed on listen failure, remove failed: %v", err)
 	}
 }

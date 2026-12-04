@@ -3,6 +3,7 @@ package dispatch
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"io"
 	"log/slog"
 	"math"
@@ -560,4 +561,76 @@ func TestDispatchSub2APISignalsAndChannelAggregation(t *testing.T) {
 
 func strconvFormatInt(v int64) string {
 	return `"` + time.Unix(v, 0).UTC().Format(time.RFC3339) + `"`
+}
+
+type failingTempPauseWriter struct {
+	fakeSub2Writer
+	tempPauseErr error
+}
+
+func (f *failingTempPauseWriter) SetAccountTempPause(ctx context.Context, accountID int64, until time.Time, reason string) error {
+	if f.tempPauseErr != nil {
+		return f.tempPauseErr
+	}
+	return f.fakeSub2Writer.SetAccountTempPause(ctx, accountID, until, reason)
+}
+
+func TestApplyAccountUpdatePreservesBaselineWhenTempPauseFails(t *testing.T) {
+	db := openDispatchTestDB(t)
+	cfg := config.DefaultAdaptiveDispatchConfig()
+	cfg.Mode = "full"
+	cfg.AutoPriority = true
+	cfg.AutoPause = true
+	cfg.ConfirmationSeconds = 0
+
+	svc := NewService(cfg, db, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	writer := &failingTempPauseWriter{tempPauseErr: errors.New("sub2api temp pause timeout")}
+	svc.SetWriter(writer)
+
+	now := time.Now()
+	account := accountSnapshot{
+		ID:          101,
+		Name:        "Acc-HalfSuccess",
+		Status:      "active",
+		Schedulable: true,
+		Priority:    10,
+		GroupIDs:    []int64{1},
+	}
+	row := storage.AdaptiveDispatchState{}
+	initializeState(&row, account)
+	if row.BaselinePriority != 10 {
+		t.Fatalf("initial BaselinePriority = %d, want 10", row.BaselinePriority)
+	}
+	row.RecommendedState = string(StateOpen)
+
+	targetPriority := int64(80)
+	err := svc.applyAccountUpdate(ctxOrBg(t), account, &row, targetPriority, true, true, false, "hard open", map[int64]string{1: "default"}, now)
+	if err == nil {
+		t.Fatal("expected SetAccountTempPause failure to return error")
+	}
+	if !row.PriorityApplied || row.AutoPriority != 80 || row.BaselinePriority != 10 {
+		t.Fatalf("expected priority state preserved on partial success, got PriorityApplied=%v AutoPriority=%d BaselinePriority=%d",
+			row.PriorityApplied, row.AutoPriority, row.BaselinePriority)
+	}
+
+	var events []storage.AdaptiveDispatchEvent
+	if err := db.Where("account_id = ?", account.ID).Find(&events).Error; err != nil {
+		t.Fatalf("query events: %v", err)
+	}
+	if len(events) != 1 || events[0].Action != "priority" || events[0].PreviousPriority != 10 || events[0].TargetPriority != 80 {
+		t.Fatalf("expected recorded priority event on partial success, got %+v", events)
+	}
+
+	// Next poll sees the updated priority (80) from Sub2API; baseline (10) must NOT be overwritten.
+	nextAccount := account
+	nextAccount.Priority = 80
+	initializeState(&row, nextAccount)
+	if row.BaselinePriority != 10 || !row.PriorityApplied {
+		t.Fatalf("next initializeState overwrote baseline! BaselinePriority=%d PriorityApplied=%v", row.BaselinePriority, row.PriorityApplied)
+	}
+}
+
+func ctxOrBg(t *testing.T) context.Context {
+	t.Helper()
+	return context.Background()
 }

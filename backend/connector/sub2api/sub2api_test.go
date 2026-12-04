@@ -1028,3 +1028,43 @@ func TestSampleRecentKeyUsageFiltersSinceAndSortsDesc(t *testing.T) {
 		t.Fatalf("unexpected sampled records: %+v", recs)
 	}
 }
+
+func TestGetRechargeLedgerMarksIncompleteWhenTruncatedAtMaxPages(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/api/v1/redeem/history":
+			_, _ = w.Write([]byte(`{"code":0,"data":[]}`))
+		case "/api/v1/payment/orders/my":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"code": 0,
+				"data": map[string]any{
+					"items": []map[string]any{
+						{"id": 1, "order_type": "balance", "status": "COMPLETED", "amount": 10.0, "created_at": time.Now().UTC().Format(time.RFC3339)},
+					},
+					"total": 25000,
+				},
+			})
+		case "/api/v1/payment/checkout-info":
+			_, _ = w.Write([]byte(`{"code":0,"data":{}}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	res, err := New().GetRechargeLedger(
+		context.Background(),
+		&connector.Channel{SiteURL: srv.URL},
+		&connector.AuthSession{AccessToken: "tok"},
+	)
+	if err != nil {
+		t.Fatalf("GetRechargeLedger: %v", err)
+	}
+	if res.Complete {
+		t.Fatal("expected Complete=false when payment orders exceed 200-page cap")
+	}
+	if res.CompletedOrders != 200 {
+		t.Fatalf("CompletedOrders = %d, want 200", res.CompletedOrders)
+	}
+}

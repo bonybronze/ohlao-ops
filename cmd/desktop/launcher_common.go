@@ -9,8 +9,25 @@ import (
 	"time"
 )
 
-func launchChromiumAppWindow(baseURL, profileDir string, onWindowClosed func()) {
-	browserBin := findChromiumBinary()
+type windowLaunchMode int
+
+const (
+	windowModeDedicatedApp windowLaunchMode = iota
+	windowModeFallbackBrowser
+	windowModeFailed
+)
+
+func launchChromiumAppWindow(baseURL, profileDir string, onWindowClosed func()) windowLaunchMode {
+	return launchChromiumAppWindowWith(baseURL, profileDir, onWindowClosed, findChromiumBinary, openFallbackBrowser)
+}
+
+func launchChromiumAppWindowWith(
+	baseURL, profileDir string,
+	onWindowClosed func(),
+	findBin func() string,
+	openFallback func(string) error,
+) windowLaunchMode {
+	browserBin := findBin()
 	if browserBin != "" {
 		_ = os.MkdirAll(profileDir, 0o755)
 		args := []string{
@@ -24,18 +41,24 @@ func launchChromiumAppWindow(baseURL, profileDir string, onWindowClosed func()) 
 		startedAt := time.Now()
 		if err := cmd.Start(); err == nil {
 			go func() {
-				_ = cmd.Wait()
+				waitErr := cmd.Wait()
 				// Chromium immediately hands off and exits (<2s) when another browser
 				// process already owns the profile; only trigger shutdown after a real
-				// dedicated app window closes.
-				if time.Since(startedAt) >= 2*time.Second && onWindowClosed != nil {
+				// dedicated app window closes or if the child process crashed immediately.
+				if onWindowClosed != nil && (time.Since(startedAt) >= 2*time.Second || waitErr != nil) {
 					onWindowClosed()
 				}
 			}()
-			return
+			return windowModeDedicatedApp
 		}
 	}
-	_ = openFallbackBrowser(baseURL)
+	if err := openFallback(baseURL); err != nil {
+		if onWindowClosed != nil {
+			onWindowClosed()
+		}
+		return windowModeFailed
+	}
+	return windowModeFallbackBrowser
 }
 
 func findChromiumBinary() string {

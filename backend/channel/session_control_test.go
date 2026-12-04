@@ -224,3 +224,119 @@ func TestSessionVerifiedConcurrentRace(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+func TestInvalidateSessionAttemptDuringActiveLoginPreventsDoubleLogin(t *testing.T) {
+	svc, _ := testService(t)
+	c := &storage.Channel{
+		Name:     "inflight-test",
+		Type:     storage.ChannelTypeSub2API,
+		SiteURL:  "https://old.example.com",
+		Username: "alice",
+	}
+	if err := svc.Channels.Create(c); err != nil {
+		t.Fatal(err)
+	}
+	resolved := &connector.Channel{SiteURL: c.SiteURL}
+
+	firstStarted := make(chan struct{})
+	releaseFirst := make(chan struct{})
+	secondStarted := make(chan struct{})
+	var activeCalls atomic.Int32
+	var maxConcurrent atomic.Int32
+
+	recordConcurrency := func() func() {
+		cur := activeCalls.Add(1)
+		for {
+			prev := maxConcurrent.Load()
+			if cur <= prev || maxConcurrent.CompareAndSwap(prev, cur) {
+				break
+			}
+		}
+		return func() { activeCalls.Add(-1) }
+	}
+
+	firstDone := make(chan error, 1)
+	go func() {
+		_, err := svc.attemptSession(context.Background(), c, resolved, true, func() (*connector.AuthSession, error) {
+			defer recordConcurrency()()
+			close(firstStarted)
+			<-releaseFirst
+			_ = svc.persistSession(c.ID, &connector.AuthSession{AccessToken: "stale-token", ExpiresAt: time.Now().Add(time.Hour)})
+			return &connector.AuthSession{AccessToken: "stale-token"}, nil
+		})
+		firstDone <- err
+	}()
+
+	<-firstStarted
+	// Invalidate while the first login is actively in flight.
+	svc.invalidateSessionAttempt(c.ID)
+
+	secondDone := make(chan error, 1)
+	go func() {
+		_, err := svc.attemptSession(context.Background(), c, resolved, true, func() (*connector.AuthSession, error) {
+			defer recordConcurrency()()
+			close(secondStarted)
+			_ = svc.persistSession(c.ID, &connector.AuthSession{AccessToken: "fresh-token", ExpiresAt: time.Now().Add(time.Hour)})
+			return &connector.AuthSession{AccessToken: "fresh-token"}, nil
+		})
+		secondDone <- err
+	}()
+
+	select {
+	case <-secondStarted:
+		t.Fatal("second login started concurrently while first login was still active")
+	case <-time.After(80 * time.Millisecond):
+	}
+
+	close(releaseFirst)
+	if err := <-firstDone; err == nil {
+		t.Fatal("expected invalidated in-flight login to return error")
+	}
+	if err := <-secondDone; err != nil {
+		t.Fatalf("second login failed: %v", err)
+	}
+	if maxConcurrent.Load() != 1 {
+		t.Fatalf("max concurrent login attempts = %d, want 1", maxConcurrent.Load())
+	}
+	saved, err := svc.AuthSessions.FindByChannel(c.ID)
+	if err != nil || saved == nil {
+		t.Fatalf("expected fresh session saved, got %v err=%v", saved, err)
+	}
+	dec, err := svc.decryptSession(saved)
+	if err != nil || dec.AccessToken != "fresh-token" {
+		t.Fatalf("expected fresh-token persisted, got %+v err=%v", dec, err)
+	}
+}
+
+func TestUpdateSiteURLClearsAuthSession(t *testing.T) {
+	svc, cipher := testService(t)
+	enc, err := cipher.Encrypt("pass123")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &storage.Channel{
+		Name:           "siteurl-change",
+		Type:           storage.ChannelTypeSub2API,
+		SiteURL:        "https://a.example.com",
+		Username:       "alice",
+		PasswordCipher: enc,
+	}
+	if err := svc.Channels.Create(c); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.persistSession(c.ID, &connector.AuthSession{AccessToken: "old-tok", ExpiresAt: time.Now().Add(time.Hour)}); err != nil {
+		t.Fatal(err)
+	}
+
+	newURL := "https://b.example.com"
+	if _, err := svc.Update(c.ID, UpdateInput{SiteURL: &newURL}); err != nil {
+		t.Fatalf("Update SiteURL: %v", err)
+	}
+	saved, err := svc.AuthSessions.FindByChannel(c.ID)
+	if err != nil {
+		t.Fatalf("FindByChannel: %v", err)
+	}
+	if saved != nil {
+		t.Fatalf("expected AuthSession to be cleared on SiteURL change, got %+v", saved)
+	}
+}

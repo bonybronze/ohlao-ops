@@ -120,6 +120,9 @@ func RefreshAllBalancesWithProxy(ctx context.Context, repo *storage.Captchas, ci
 	results := make([]BalanceRefreshResult, 0, len(list))
 	for i := range list {
 		cfg := &list[i]
+		if !cfg.Enabled {
+			continue
+		}
 		updated, err := RefreshBalanceWithProxy(ctx, repo, cipher, cfg, proxyCfg)
 		if err != nil && log != nil {
 			log.Warn("refresh captcha balance failed", "captcha", cfg.Name, "type", cfg.Type, "err", err)

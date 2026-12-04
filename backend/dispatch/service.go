@@ -879,37 +879,42 @@ func (s *Service) applyAccountUpdate(
 	priorityApplied := false
 	pauseApplied := false
 	pauseRecovered := false
+	var pauseErr error
 
 	if priorityChanged {
 		if _, err := writer.SetAccountPriority(ctx, account.ID, targetPriority, reason); err != nil {
 			return err
 		}
 		priorityApplied = true
+		// Persist the priority transition immediately on row so a subsequent
+		// SetAccountTempPause / ClearAccountAutoPause failure cannot lose the
+		// original BaselinePriority on the next initializeState pass.
+		row.AutoPriority = targetPriority
+		row.PriorityApplied = targetPriority != row.BaselinePriority
+		row.ActualPriority = targetPriority
 	}
 
 	if pauseCandidate {
 		expires := now.Add(time.Duration(s.cfg.CooldownSeconds) * time.Second)
 		pauseReason := autoPausePrefix + " state=" + row.RecommendedState
 		if err := writer.SetAccountTempPause(ctx, account.ID, expires, pauseReason); err != nil {
-			return err
+			pauseErr = err
+		} else {
+			pauseApplied = true
 		}
-		pauseApplied = true
 	} else if recoveryCandidate {
 		cleared, err := writer.ClearAccountAutoPause(ctx, account.ID, autoPausePrefix)
 		if err != nil {
-			return err
+			pauseErr = err
+		} else {
+			pauseRecovered = cleared
 		}
-		pauseRecovered = cleared
 	}
 
 	if !priorityApplied && !pauseApplied && !pauseRecovered {
-		return nil
+		return pauseErr
 	}
 
-	if priorityApplied {
-		row.AutoPriority = targetPriority
-		row.PriorityApplied = targetPriority != row.BaselinePriority
-	}
 	if pauseApplied {
 		row.PauseApplied = true
 	}
@@ -948,7 +953,7 @@ func (s *Service) applyAccountUpdate(
 	}); err != nil && s.log != nil {
 		s.log.Warn("record adaptive dispatch event", "account_id", account.ID, "err", err)
 	}
-	return nil
+	return pauseErr
 }
 
 func (s *Service) finishRun(ctx context.Context, run *storage.AdaptiveDispatchRun, started time.Time, runErr error) error {

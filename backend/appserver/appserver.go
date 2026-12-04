@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/bejix/upstream-ops/backend/api"
@@ -112,6 +113,9 @@ func Run(ctx context.Context, opts Options) error {
 		return fmt.Errorf("open database: %w", err)
 	}
 	if err := storage.AutoMigrate(db); err != nil {
+		if sqlDB, dbErr := db.DB(); dbErr == nil {
+			_ = sqlDB.Close()
+		}
 		return fmt.Errorf("auto migrate: %w", err)
 	}
 
@@ -243,7 +247,34 @@ func Run(ctx context.Context, opts Options) error {
 	}
 	api.Register(router, apiDeps)
 
+	var cleanupOnce sync.Once
+	cleanup := func(srv *http.Server) {
+		cleanupOnce.Do(func() {
+			rootCancel()
+			shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer shutdownCancel()
+			if srv != nil {
+				if err := srv.Shutdown(shutdownCtx); err != nil {
+					log.Error("http shutdown error", "err", err)
+				}
+			}
+			if err := jobRunner.Stop(shutdownCtx); err != nil {
+				log.Warn("background job runner shutdown timeout", "err", err)
+			}
+			runtimeMgr.StopScheduler()
+			cpuGuard.Stop()
+			if err := apiDeps.WaitAsync(shutdownCtx); err != nil {
+				log.Warn("async handler tasks shutdown timeout", "err", err)
+			}
+			api.CloseExternalDatabases()
+			if sqlDB, err := db.DB(); err == nil {
+				_ = sqlDB.Close()
+			}
+		})
+	}
+
 	if err := sch.Start(); err != nil {
+		cleanup(nil)
 		return fmt.Errorf("start scheduler failed: %w", err)
 	}
 	if err := cpuGuard.Start(); err != nil {
@@ -264,6 +295,7 @@ func Run(ctx context.Context, opts Options) error {
 		ln, err = net.Listen("tcp", fallbackAddr)
 	}
 	if err != nil {
+		cleanup(nil)
 		return fmt.Errorf("listen %s: %w", addr, err)
 	}
 
@@ -307,23 +339,7 @@ func Run(ctx context.Context, opts Options) error {
 		rootCancel()
 	}
 
-	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer shutdownCancel()
-	if err := srv.Shutdown(shutdownCtx); err != nil {
-		log.Error("http shutdown error", "err", err)
-	}
-	if err := jobRunner.Stop(shutdownCtx); err != nil {
-		log.Warn("background job runner shutdown timeout", "err", err)
-	}
-	sch.Stop()
-	cpuGuard.Stop()
-	if err := apiDeps.WaitAsync(shutdownCtx); err != nil {
-		log.Warn("async handler tasks shutdown timeout", "err", err)
-	}
-	api.CloseExternalDatabases()
-	if sqlDB, err := db.DB(); err == nil {
-		_ = sqlDB.Close()
-	}
+	cleanup(srv)
 	log.Info("bye")
 	return serveErr
 }

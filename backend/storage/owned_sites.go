@@ -1,6 +1,9 @@
 package storage
 
-import "gorm.io/gorm"
+import (
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+)
 
 // OwnedSites 仓库：管理我们自己的主站/入口监控目标。
 type OwnedSites struct{ db *gorm.DB }
@@ -60,20 +63,20 @@ func (r *OwnedSites) ListAccountCosts(siteID uint) (map[string]OwnedPoolAccountC
 }
 
 func (r *OwnedSites) UpsertAccountCost(row *OwnedPoolAccountCost) error {
-	var existing OwnedPoolAccountCost
-	err := r.db.Where("site_id = ? AND account_id = ?", row.SiteID, row.AccountID).First(&existing).Error
-	if err == nil {
-		existing.AccountName = row.AccountName
-		existing.AccountKind = row.AccountKind
-		existing.ManualCost = row.ManualCost
-		existing.Currency = row.Currency
-		existing.Note = row.Note
-		return r.db.Save(&existing).Error
+	if row == nil {
+		return nil
 	}
-	if err != gorm.ErrRecordNotFound {
-		return err
-	}
-	return r.db.Create(row).Error
+	return r.db.Clauses(clause.OnConflict{
+		Columns: []clause.Column{{Name: "site_id"}, {Name: "account_id"}},
+		DoUpdates: clause.AssignmentColumns([]string{
+			"account_name",
+			"account_kind",
+			"manual_cost",
+			"currency",
+			"note",
+			"updated_at",
+		}),
+	}).Create(row).Error
 }
 
 func markOwnedSiteSecretConfigured(site *OwnedSite) {

@@ -71,9 +71,7 @@ func newWebhook(raw string) (*webhook, error) {
 func (w *webhook) Type() storage.NotificationChannelType { return storage.NotifyWebhook }
 
 func (w *webhook) SetProxy(proxyURL string) {
-	if proxyURL != "" {
-		w.http.SetProxy(proxyURL)
-	}
+	setNotifyClientProxy(w.http, proxyURL)
 }
 
 func inferSeverity(msg Message) string {
