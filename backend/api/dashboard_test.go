@@ -672,6 +672,7 @@ func TestSyncAllChannelsChecksSubscriptionAlerts(t *testing.T) {
 
 func syncSubscriptionAlertTest(t *testing.T, path string) {
 	t.Helper()
+	defer SetAllowPrivateOutboundForTest(true)()
 	gin.SetMode(gin.TestMode)
 
 	db := openTestDB(t)

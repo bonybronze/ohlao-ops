@@ -2,14 +2,18 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"math"
 	"net/http"
 	"net/http/httptest"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/bejix/upstream-ops/backend/storage"
+	"github.com/bejix/upstream-ops/backend/sub2api"
 	"github.com/gin-gonic/gin"
 )
 
@@ -260,5 +264,72 @@ func TestEvaluateOHLaoAutoPricingUnmatchedKeysAndDiscountSymmetry(t *testing.T) 
 	restoreEvals := evaluateOHLaoAutoPricingGroups(groups, members, eligible, itemsRestore, 0.01, policy, states, now)
 	if len(restoreEvals) != 1 || restoreEvals[0].Status != "recommend_restore" {
 		t.Fatalf("expected recommend_restore using EffectiveUpstreamRatio, got %+v", restoreEvals)
+	}
+}
+
+type blockingAutoPricingWriter struct {
+	fakeAIAdvisorWriter
+	calls   atomic.Int32
+	entered chan struct{}
+	release chan struct{}
+}
+
+func (w *blockingAutoPricingWriter) SetGroupRate(ctx context.Context, groupName string, rateMultiplier float64) (*sub2api.GroupRateResult, error) {
+	if w.calls.Add(1) == 1 && w.entered != nil {
+		close(w.entered)
+		<-w.release
+	}
+	return &sub2api.GroupRateResult{GroupName: groupName, RateMultiplier: rateMultiplier}, nil
+}
+
+func TestAutoPricingGroupLockSerializesConcurrentUpdates(t *testing.T) {
+	db := openTestDB(t)
+	d := &Deps{DB: db}
+	w := &blockingAutoPricingWriter{
+		entered: make(chan struct{}),
+		release: make(chan struct{}),
+	}
+
+	now := time.Now()
+	targetRate := 0.66
+	evals := []OHLaoAutoPricingGroupEvaluation{
+		{
+			GroupID:           99,
+			GroupName:         "lock-test-group",
+			CurrentRate:       0.50,
+			BaselineRate:      0.50,
+			RecommendedAction: autoPricingActionRaise,
+			RecommendedRate:   &targetRate,
+			Reason:            "test raise",
+		},
+	}
+	policy := defaultAutoPricingPolicy()
+	policy.Enabled = true
+	policy.Mode = autoPricingModeApply
+	policy.CooldownSeconds = 300
+	policy.NotifyOnAdjust = false
+
+	var wg sync.WaitGroup
+	var firstApplied, secondApplied int
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		firstApplied = applyAutoPricingEvaluations(context.Background(), d, nil, w, policy, map[int64]storage.OHLaoAutoPricingGroupState{}, evals, nil, "scheduled", 0, false, now)
+	}()
+
+	<-w.entered
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		secondApplied = applyAutoPricingEvaluations(context.Background(), d, nil, w, policy, map[int64]storage.OHLaoAutoPricingGroupState{}, evals, nil, "manual", 0, false, now.Add(time.Second))
+	}()
+
+	time.Sleep(30 * time.Millisecond)
+	close(w.release)
+	wg.Wait()
+
+	if firstApplied != 1 || secondApplied != 0 || w.calls.Load() != 1 {
+		t.Fatalf("expected second concurrent call to observe lock/cooldown and skip duplicate write: first=%d second=%d calls=%d",
+			firstApplied, secondApplied, w.calls.Load())
 	}
 }

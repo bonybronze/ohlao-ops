@@ -63,7 +63,8 @@ import { useChannels, useChannelRates, useRateChanges } from "@/lib/queries"
 import { apiFetch } from "@/lib/api"
 import { useTriggerRefresh } from "@/lib/refresh-context"
 import { channelTypeLabel, decimal, formatRatio, money, relativeTime } from "@/lib/format"
-import { cn, safeStorageGet, safeStorageSet } from "@/lib/utils"
+import { cn, safeExternalURL, safeStorageGet, safeStorageSet } from "@/lib/utils"
+export { safeExternalURL }
 import { syncAllChannelsStream, syncChannelStream, testLoginStream, type ProgressEvent } from "@/lib/sync-stream"
 import type { Channel, ChannelRedeemResult, RateChangeLog, RateSnapshot } from "@/lib/api-types"
 import {
@@ -334,18 +335,6 @@ const InlineRates = memo(function InlineRates({ channelID }: { channelID: number
     </div>
   )
 })
-
-export function safeExternalURL(raw?: string | null): string | null {
-  const value = (raw ?? "").trim()
-  if (!value) return null
-  try {
-    const u = new URL(value)
-    if (u.protocol === "http:" || u.protocol === "https:") return u.toString()
-  } catch {
-    return null
-  }
-  return null
-}
 
 interface ChannelGroupRow {
   key: string

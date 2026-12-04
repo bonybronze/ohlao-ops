@@ -129,6 +129,9 @@ grep -Fqx "    image: $image" <(sed -n '1,20p' "$compose_file")
 if ! grep -q '^    logging:' "$compose_file"; then
   sed -i '/^    restart:/a\    logging:\n      driver: json-file\n      options:\n        max-size: "32m"\n        max-file: "3"' "$compose_file"
 fi
+if [ "$(id -u)" -eq 0 ] && [ -d "$app_dir/data" ]; then
+  chown -R 10001:10001 "$app_dir/data"
+fi
 docker compose --project-directory "$app_dir" -f "$compose_file" config -q
 docker compose --project-directory "$app_dir" -f "$compose_file" up -d --no-deps app
 

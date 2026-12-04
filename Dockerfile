@@ -57,8 +57,12 @@ LABEL org.opencontainers.image.authors="ohlao" \
       org.opencontainers.image.vendor="ohlao" \
       org.opencontainers.image.source="https://github.com/margetrp-hub/ohlao-ops"
 RUN apk add --no-cache ca-certificates postgresql18-client tzdata wget && \
-    mkdir -p /app/data
+    addgroup -S -g 10001 ops && \
+    adduser -S -u 10001 -G ops -h /app -s /sbin/nologin ops && \
+    mkdir -p /app/data && \
+    chown -R ops:ops /app
 WORKDIR /app
 COPY --from=go-builder /out/upstream-ops /usr/local/bin/upstream-ops
+USER 10001:10001
 EXPOSE 8418
 ENTRYPOINT ["upstream-ops"]

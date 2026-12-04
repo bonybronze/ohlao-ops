@@ -103,6 +103,7 @@ func TestAIAdvisorConfigDoesNotExposeAPIKey(t *testing.T) {
 }
 
 func TestAIAdvisorConnectionTestUsesDraftKey(t *testing.T) {
+	defer SetAllowPrivateOutboundForTest(true)()
 	gin.SetMode(gin.TestMode)
 	providerKey := "draft-key-" + hex.EncodeToString([]byte("secret"))
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

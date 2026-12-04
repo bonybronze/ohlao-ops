@@ -200,7 +200,7 @@ func Run(ctx context.Context, opts Options) error {
 	router.Use(gin.Recovery())
 	trustedProxies := cfg.Server.TrustedProxies
 	if len(trustedProxies) == 0 {
-		trustedProxies = []string{"127.0.0.1/32", "::1/128"}
+		trustedProxies = DefaultTrustedProxies()
 	}
 	_ = router.SetTrustedProxies(trustedProxies)
 
@@ -326,4 +326,10 @@ func Run(ctx context.Context, opts Options) error {
 	}
 	log.Info("bye")
 	return serveErr
+}
+
+// DefaultTrustedProxies returns the minimal loopback-only proxy allowlist
+// used when server.trustedProxies is not explicitly configured.
+func DefaultTrustedProxies() []string {
+	return []string{"127.0.0.1/32", "::1/128"}
 }

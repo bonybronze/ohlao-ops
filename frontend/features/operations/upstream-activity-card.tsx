@@ -198,7 +198,7 @@ export function UpstreamActivityCard({
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
             {!read ? <span className="size-2 rounded-full bg-brand" /> : null}
-            {item.link ? <ExternalLink className="mt-0.5 size-3.5 text-muted-foreground" /> : null}
+            {safeExternalURL(item.link) ? <ExternalLink className="mt-0.5 size-3.5 text-muted-foreground" /> : null}
             <Button
               type="button"
               variant="ghost"

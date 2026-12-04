@@ -19,6 +19,7 @@ import (
 	_ "github.com/bejix/upstream-ops/backend/connector/sub2api"
 	"github.com/bejix/upstream-ops/backend/crypto"
 	"github.com/bejix/upstream-ops/backend/notify"
+	"github.com/bejix/upstream-ops/backend/outbound"
 	"github.com/bejix/upstream-ops/backend/storage"
 	"gorm.io/gorm"
 )
@@ -272,6 +273,7 @@ func TestBalanceRiskMessageDistinguishesLowAndExhausted(t *testing.T) {
 }
 
 func TestRefreshRatesSyncAnnouncementsAndNotify(t *testing.T) {
+	defer outbound.SetAllowPrivateTargetsForTest(true)()
 	db := openTestDB(t)
 	channels := storage.NewChannels(db)
 	authSessions := storage.NewAuthSessions(db)
@@ -385,6 +387,7 @@ func TestRefreshRatesSyncAnnouncementsAndNotify(t *testing.T) {
 }
 
 func TestRefreshRatesSkipsAnnouncementsWhenIgnored(t *testing.T) {
+	defer outbound.SetAllowPrivateTargetsForTest(true)()
 	db := openTestDB(t)
 	channels := storage.NewChannels(db)
 	authSessions := storage.NewAuthSessions(db)
@@ -472,6 +475,7 @@ func TestRefreshRatesSkipsAnnouncementsWhenIgnored(t *testing.T) {
 }
 
 func TestRefreshRatesEmitsRateAddedAndRemoved(t *testing.T) {
+	defer outbound.SetAllowPrivateTargetsForTest(true)()
 	db := openTestDB(t)
 	channels := storage.NewChannels(db)
 	authSessions := storage.NewAuthSessions(db)
@@ -605,6 +609,7 @@ func TestRefreshRatesEmitsRateAddedAndRemoved(t *testing.T) {
 }
 
 func TestRefreshRatesAfterChannelReuseDoesNotEmitOldStructureChange(t *testing.T) {
+	defer outbound.SetAllowPrivateTargetsForTest(true)()
 	db := openTestDB(t)
 	channels := storage.NewChannels(db)
 	authSessions := storage.NewAuthSessions(db)
@@ -715,6 +720,7 @@ func TestRefreshRatesAfterChannelReuseDoesNotEmitOldStructureChange(t *testing.T
 }
 
 func TestRateEventSubscriptionFiltersGroups(t *testing.T) {
+	defer outbound.SetAllowPrivateTargetsForTest(true)()
 	db := openTestDB(t)
 	channels := storage.NewChannels(db)
 	authSessions := storage.NewAuthSessions(db)
@@ -838,6 +844,7 @@ func TestRateEventSubscriptionFiltersGroups(t *testing.T) {
 }
 
 func TestSubscriptionUsageAlertsAndCooldown(t *testing.T) {
+	defer outbound.SetAllowPrivateTargetsForTest(true)()
 	db := openTestDB(t)
 	channels := storage.NewChannels(db)
 	authSessions := storage.NewAuthSessions(db)
@@ -940,6 +947,7 @@ func TestSubscriptionUsageAlertsAndCooldown(t *testing.T) {
 }
 
 func TestActiveGroupBalanceRiskRequiresEnabledActiveSubscription(t *testing.T) {
+	defer outbound.SetAllowPrivateTargetsForTest(true)()
 	db := openTestDB(t)
 	channels := storage.NewChannels(db)
 	notifies := storage.NewNotifications(db)
@@ -1022,6 +1030,7 @@ func TestActiveGroupBalanceRiskRequiresEnabledActiveSubscription(t *testing.T) {
 }
 
 func TestBalanceBurnRateAlertRequiresEnabledAndUsesCooldown(t *testing.T) {
+	defer outbound.SetAllowPrivateTargetsForTest(true)()
 	db := openTestDB(t)
 	channels := storage.NewChannels(db)
 	rates := storage.NewRates(db)
