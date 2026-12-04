@@ -25,7 +25,6 @@ import {
 } from "@/components/ui/table"
 import { apiFetch } from "@/lib/api"
 import { relativeTime } from "@/lib/format"
-import { useOHLaoAIAdvisor } from "@/lib/queries"
 import { cn } from "@/lib/utils"
 import type {
   AIAdvisorAuthority,

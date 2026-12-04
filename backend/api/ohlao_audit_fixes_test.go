@@ -597,3 +597,61 @@ func TestRateMonitorAndSubscriptionCacheConcurrentRace(t *testing.T) {
 		t.Fatalf("concurrent rateMonitorJobs = %d, exceeds max %d", jobCount, rateMonitorJobMaxEntries)
 	}
 }
+
+func TestCaptchaConfigsListBatchSpendStats(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	db := openTestDB(t)
+	captchas := storage.NewCaptchas(db)
+	router := gin.New()
+	registerCaptchas(router.Group("/api"), &Deps{DB: db, Captchas: captchas})
+
+	// Empty list should succeed cleanly.
+	reqEmpty := httptest.NewRequest(http.MethodGet, "/api/captcha-configs", nil)
+	recEmpty := httptest.NewRecorder()
+	router.ServeHTTP(recEmpty, reqEmpty)
+	if recEmpty.Code != http.StatusOK {
+		t.Fatalf("empty GET /api/captcha-configs status = %d, body = %s", recEmpty.Code, recEmpty.Body.String())
+	}
+
+	c1 := storage.CaptchaConfig{Name: "CapOne", Type: storage.CaptchaYesCaptcha, Enabled: true}
+	c2 := storage.CaptchaConfig{Name: "CapTwo", Type: storage.CaptchaTwoCaptcha, Enabled: true}
+	if err := captchas.Create(&c1); err != nil {
+		t.Fatalf("create c1: %v", err)
+	}
+	if err := captchas.Create(&c2); err != nil {
+		t.Fatalf("create c2: %v", err)
+	}
+
+	now := time.Now()
+	if err := db.Create([]storage.CaptchaBalanceSnapshot{
+		{CaptchaConfigID: c1.ID, Balance: 10.0, Unit: "USD", SampledAt: now.Add(-2 * time.Hour)},
+		{CaptchaConfigID: c1.ID, Balance: 7.5, Unit: "USD", SampledAt: now.Add(-1 * time.Hour)},
+		{CaptchaConfigID: c2.ID, Balance: 50.0, Unit: "CNY", SampledAt: now.Add(-3 * time.Hour)},
+		{CaptchaConfigID: c2.ID, Balance: 42.0, Unit: "CNY", SampledAt: now.Add(-30 * time.Minute)},
+	}).Error; err != nil {
+		t.Fatalf("seed snapshots: %v", err)
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/api/captcha-configs", nil)
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /api/captcha-configs status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+
+	var resp struct {
+		Data []captchaConfigResponse `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if len(resp.Data) != 2 {
+		t.Fatalf("len(data) = %d, want 2", len(resp.Data))
+	}
+	if resp.Data[0].ID != c1.ID || resp.Data[0].Spend == nil || resp.Data[0].Spend.TotalSpend != 2.5 || resp.Data[0].Spend.Samples != 2 {
+		t.Fatalf("data[0] = %+v, spend = %+v", resp.Data[0].ID, resp.Data[0].Spend)
+	}
+	if resp.Data[1].ID != c2.ID || resp.Data[1].Spend == nil || resp.Data[1].Spend.TotalSpend != 8.0 || resp.Data[1].Spend.Samples != 2 {
+		t.Fatalf("data[1] = %+v, spend = %+v", resp.Data[1].ID, resp.Data[1].Spend)
+	}
+}

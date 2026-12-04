@@ -18,14 +18,18 @@ func registerCaptchas(g *gin.RouterGroup, d *Deps) {
 			fail(c, http.StatusInternalServerError, err)
 			return
 		}
+		ids := make([]uint, len(list))
+		for i := range list {
+			ids[i] = list[i].ID
+		}
+		statsMap, err := d.Captchas.SpendStatsBatch(ids, time.Now())
+		if err != nil {
+			fail(c, http.StatusInternalServerError, err)
+			return
+		}
 		out := make([]captchaConfigResponse, 0, len(list))
 		for i := range list {
-			stats, err := d.Captchas.SpendStats(list[i].ID, time.Now())
-			if err != nil {
-				fail(c, http.StatusInternalServerError, err)
-				return
-			}
-			out = append(out, captchaConfigResponse{CaptchaConfig: list[i], Spend: stats})
+			out = append(out, captchaConfigResponse{CaptchaConfig: list[i], Spend: statsMap[list[i].ID]})
 		}
 		c.JSON(http.StatusOK, gin.H{"data": out})
 	})
