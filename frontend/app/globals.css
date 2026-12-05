@@ -745,13 +745,15 @@
 
   [data-collapsible="icon"] .ops-workspace-sidebar .ops-navigation-link,
   [data-ui-density="compact"] [data-collapsible="icon"] .ops-workspace-sidebar .ops-navigation-link {
-    width: 2rem;
-    height: 2rem;
-    min-height: 2rem;
-    padding: 0.5rem;
+    width: 2.125rem;
+    height: 2.125rem;
+    min-height: 2.125rem;
+    padding: 0;
+    gap: 0;
     margin-inline: auto;
     justify-content: center;
-    border-radius: 0.625rem;
+    align-items: center;
+    border-radius: 0.75rem;
   }
 
   .ops-surface {

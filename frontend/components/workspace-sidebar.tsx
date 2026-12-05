@@ -43,7 +43,7 @@ export function WorkspaceSidebar() {
 
   return (
     <Sidebar variant="floating" collapsible="icon" className="ops-workspace-sidebar">
-      <SidebarHeader className="shrink-0 flex-row items-center justify-between gap-2 px-3.5 pb-2 pt-3.5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-2">
+      <SidebarHeader className="shrink-0 flex-row items-center justify-between gap-2 px-3.5 pb-2 pt-3.5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
         <Link to="/" className="flex min-w-0 items-center gap-2.5 group-data-[collapsible=icon]:justify-center" onClick={() => setOpenMobile(false)} aria-label={`${appTitle} 工作台`}>
           <span className="ops-brand-mark" aria-hidden="true">OPS</span>
           <span className="min-w-0 group-data-[collapsible=icon]:hidden">
@@ -57,7 +57,7 @@ export function WorkspaceSidebar() {
           <X className="size-4" />
         </Button>
       </SidebarHeader>
-      <SidebarContent className="px-2.5 py-2.5 group-data-[collapsible=icon]:px-1.5">
+      <SidebarContent className="px-2.5 py-2.5 group-data-[collapsible=icon]:px-0">
         <nav id="ops-navigation" aria-label="主导航" className="space-y-4 group-data-[collapsible=icon]:space-y-2">
           {workspaceNavigationGroups.map((group) => (
             <div key={group.label}>
@@ -75,12 +75,15 @@ export function WorkspaceSidebar() {
                   const matchedChild = item.children?.some((sub) => sub.path === normalizedPath) ?? false
                   const isOpen = hasChildren && (inSection || Boolean(expandedGroups[item.path]))
                   return (
-                    <SidebarMenuItem key={item.path}>
+                    <SidebarMenuItem key={item.path} className="group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:w-full group-data-[collapsible=icon]:justify-center">
                       <SidebarMenuButton
                         asChild
                         isActive={inSection && (isIconCollapsed || !matchedChild)}
                         tooltip={item.label}
-                        className={cn("ops-navigation-link", matchedChild && "text-foreground")}
+                        className={cn(
+                          "ops-navigation-link group-data-[collapsible=icon]:size-[34px]! group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:gap-0 group-data-[collapsible=icon]:justify-center",
+                          matchedChild && "text-foreground",
+                        )}
                       >
                         <Link
                           to={item.path}
@@ -93,7 +96,7 @@ export function WorkspaceSidebar() {
                           }}
                         >
                           <item.icon strokeWidth={1.8} />
-                          <span>{item.label}</span>
+                          <span className="group-data-[collapsible=icon]:hidden">{item.label}</span>
                         </Link>
                       </SidebarMenuButton>
                       {hasChildren ? (

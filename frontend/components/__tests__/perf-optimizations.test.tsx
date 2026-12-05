@@ -686,4 +686,17 @@ describe('globals.css cascade layer safety and dead code removal', () => {
     expect(globalsCss).not.toContain('html[data-ui-font-size="sm"]')
     expect(globalsCss).not.toContain('html[data-ui-font-size="xl"]')
   })
+
+  it('centers collapsed sidebar icons cleanly and removes main content 1600px width cap', () => {
+    const workspaceSidebar = fs.readFileSync(path.resolve(__dirname, '../workspace-sidebar.tsx'), 'utf8')
+    const appShell = fs.readFileSync(path.resolve(__dirname, '../app-shell.tsx'), 'utf8')
+    const globalsCss = fs.readFileSync(path.resolve(__dirname, '../../app/globals.css'), 'utf8')
+
+    expect(workspaceSidebar).toContain('group-data-[collapsible=icon]:hidden">{item.label}</span>')
+    expect(workspaceSidebar).toContain('group-data-[collapsible=icon]:p-0!')
+    expect(workspaceSidebar).toContain('group-data-[collapsible=icon]:gap-0')
+    expect(workspaceSidebar).toContain('group-data-[collapsible=icon]:justify-center')
+    expect(globalsCss).toMatch(/\[data-collapsible="icon"\]\s+\.ops-workspace-sidebar\s+\.ops-navigation-link[^}]*padding:\s*0;\s*gap:\s*0;/s)
+    expect(appShell).not.toContain('max-w-[1600px]')
+  })
 })
