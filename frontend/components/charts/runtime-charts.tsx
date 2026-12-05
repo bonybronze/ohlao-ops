@@ -61,7 +61,7 @@ function TrendTooltip({
   const pt = payload?.[0]?.payload
   if (!active || !pt) return null
   return (
-    <div className="min-w-44 rounded-lg border border-border/80 bg-popover/95 px-3 py-2 text-xs shadow-lg backdrop-blur-md">
+    <div className="min-w-44 rounded-lg border border-border/80 bg-popover/96 px-3 py-2 text-xs shadow-lg">
       <div className="mb-1.5 border-b border-border/60 pb-1 font-medium text-foreground">
         {label}
       </div>

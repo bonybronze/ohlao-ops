@@ -223,7 +223,7 @@ def write_checksums(artifacts: list[pathlib.Path]) -> pathlib.Path:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Build standalone OHLao Ops desktop packages")
-    parser.add_argument("--version", default="v1.3.7", help="Release version tag")
+    parser.add_argument("--version", default="v1.3.8", help="Release version tag")
     parser.add_argument("--target", action="append", default=[], help="Target OS/ARCH (e.g. windows/amd64)")
     parser.add_argument("--all", action="store_true", help="Build all desktop targets")
     parser.add_argument("--skip-frontend", action="store_true", help="Reuse existing frontend/dist")

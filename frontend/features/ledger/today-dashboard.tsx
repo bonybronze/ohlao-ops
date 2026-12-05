@@ -321,7 +321,7 @@ export function OwnedPoolFinanceAccountTable({
       </div>
       <div className="max-h-[560px] overflow-auto">
         <Table className="min-w-[1280px]">
-          <TableHeader className="sticky top-0 z-10 bg-card/95 backdrop-blur">
+          <TableHeader className="sticky top-0 z-10 bg-card/98">
             <TableRow className="border-border/70 hover:bg-transparent">
               <TableHead className="w-[90px] pl-3">状态</TableHead>
               <TableHead className="min-w-[260px]">账号</TableHead>

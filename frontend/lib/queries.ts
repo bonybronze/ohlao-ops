@@ -528,7 +528,10 @@ export function useOHLaoSchedulerAccounts(q = "", limit = 80, enabled = true) {
   const params = new URLSearchParams()
   params.set("limit", String(limit))
   if (q.trim()) params.set("q", q.trim())
-  return useApi<OHLaoSchedulerSnapshot>(enabled ? `/ohlao/scheduler/accounts?${params.toString()}` : null)
+  return useApi<OHLaoSchedulerSnapshot>(
+    enabled ? `/ohlao/scheduler/accounts?${params.toString()}` : null,
+    { staleTimeMs: 10_000 },
+  )
 }
 
 export function useOHLaoGroupStatuses(windowKey: "1h" | "6h" | "24h" = "6h", enabled = true, ignoreErrors?: string) {

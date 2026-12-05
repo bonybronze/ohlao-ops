@@ -13,6 +13,7 @@ import { AppShell } from '@/components/app-shell'
 import { WorkspaceErrorBoundary } from '@/components/error-boundary'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Toaster } from '@/components/ui/sonner'
+import { TooltipProvider } from '@/components/ui/tooltip'
 import { getRouterBasename } from '@/lib/base-path'
 import '@/app/globals.css'
 
@@ -77,7 +78,8 @@ function OperationsRedirect() {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>
-      <AuthProvider>
+      <TooltipProvider delayDuration={150}>
+        <AuthProvider>
         <AuthGate>
           <RefreshProvider>
             <OpsWorkspaceProvider>
@@ -124,6 +126,7 @@ createRoot(document.getElementById('root')!).render(
           <Toaster richColors closeButton position="top-right" />
         </AuthGate>
       </AuthProvider>
+      </TooltipProvider>
     </ThemeProvider>
   </StrictMode>,
 )

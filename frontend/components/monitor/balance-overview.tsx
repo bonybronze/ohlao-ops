@@ -52,7 +52,7 @@ function ChartTooltip({ active, payload, label }: { active?: boolean; payload?: 
   const balance = payload.find((p) => p.dataKey === "balance")?.value
   const cost = payload.find((p) => p.dataKey === "cost")?.value
   return (
-    <div className="rounded-lg border border-border/80 bg-popover/90 px-3 py-2 shadow-md backdrop-blur-md">
+    <div className="rounded-lg border border-border/80 bg-popover/96 px-3 py-2 shadow-md">
       <p className="text-[0.75rem] text-muted-foreground">{label}</p>
       {balance != null ? (
         <p className="mt-1 flex items-center gap-1.5 font-mono text-xs font-semibold text-foreground tabular-nums">

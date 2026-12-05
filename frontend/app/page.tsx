@@ -440,7 +440,7 @@ export const WorkbenchAlertsCenter = memo(function WorkbenchAlertsCenter({
               <Link
                 key={item.id}
                 to={item.to}
-                className={`group flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5 transition-all hover:-translate-y-0.5 ${
+                className={`group flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5 transition-colors ${
                   item.severity === "critical"
                     ? "border-danger/35 bg-danger/5 hover:border-danger/60 hover:bg-danger/10"
                     : "border-warning/35 bg-warning/5 hover:border-warning/60 hover:bg-warning/10"

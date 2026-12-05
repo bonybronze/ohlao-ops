@@ -378,7 +378,23 @@ function ThemeTokens({
   React.useEffect(() => {
     const root = document.documentElement
     root.dataset.uiScrollbarAutohide = 'true'
-    const timers = new Map<HTMLElement, number>()
+    const timers = new Map<HTMLElement, { timer: number; lastAt: number }>()
+    const SCROLL_IDLE_MS = 850
+
+    const scheduleIdleCleanup = (target: HTMLElement) => {
+      const state = timers.get(target)
+      if (!state) return
+      const elapsed = Date.now() - state.lastAt
+      const remain = SCROLL_IDLE_MS - elapsed
+      if (remain > 16) {
+        state.timer = window.setTimeout(() => scheduleIdleCleanup(target), remain)
+        return
+      }
+      if (target.dataset.uiScrolling === 'true') {
+        delete target.dataset.uiScrolling
+      }
+      timers.delete(target)
+    }
 
     const onScroll = (event: Event) => {
       const target =
@@ -388,21 +404,23 @@ function ThemeTokens({
             ? event.target
             : null
       if (!target) return
-      target.dataset.uiScrolling = 'true'
-      const prev = timers.get(target)
-      if (prev !== undefined) window.clearTimeout(prev)
-      const timer = window.setTimeout(() => {
-        delete target.dataset.uiScrolling
-        timers.delete(target)
-      }, 850)
-      timers.set(target, timer)
+      if (target.dataset.uiScrolling !== 'true') {
+        target.dataset.uiScrolling = 'true'
+      }
+      const existing = timers.get(target)
+      if (existing) {
+        existing.lastAt = Date.now()
+        return
+      }
+      const timer = window.setTimeout(() => scheduleIdleCleanup(target), SCROLL_IDLE_MS)
+      timers.set(target, { timer, lastAt: Date.now() })
     }
 
     window.addEventListener('scroll', onScroll, { capture: true, passive: true })
     return () => {
       window.removeEventListener('scroll', onScroll, { capture: true })
-      for (const [node, timer] of timers.entries()) {
-        window.clearTimeout(timer)
+      for (const [node, state] of timers.entries()) {
+        window.clearTimeout(state.timer)
         delete node.dataset.uiScrolling
       }
       timers.clear()

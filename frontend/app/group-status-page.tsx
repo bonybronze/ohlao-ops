@@ -32,8 +32,9 @@ export default function GroupStatusPage() {
   }, [])
 
   const groupStatuses = useOHLaoGroupStatuses(windowKey, isMainInstance, ignoreErrorsQuery)
-  const runtime = useOHLaoRuntimeSnapshot("1h", true, isMainInstance)
   const scheduler = useOHLaoSchedulerAccounts("", 200, isMainInstance)
+  const needRuntimeSourceFallback = isMainInstance && !scheduler.loading && !scheduler.data?.source
+  const runtime = useOHLaoRuntimeSnapshot("1h", false, needRuntimeSourceFallback)
 
   const handleAutoRefresh = useCallback(() => {
     groupStatuses.refetch()

@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { memo, useCallback, useMemo, useState } from "react"
 import { Activity, ChevronRight, Layers, Search } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
@@ -132,15 +132,26 @@ function barColorClass(status: string) {
   }
 }
 
+const ISO_HHMM_CACHE = new Map<string, string>()
+
+function pad2(value: number) {
+  return value < 10 ? `0${value}` : String(value)
+}
+
+function formatISOHHMM(iso?: string) {
+  if (!iso) return ""
+  const cached = ISO_HHMM_CACHE.get(iso)
+  if (cached !== undefined) return cached
+  const d = new Date(iso)
+  const formatted = Number.isNaN(d.getTime()) ? "" : `${pad2(d.getHours())}:${pad2(d.getMinutes())}`
+  if (ISO_HHMM_CACHE.size >= 512) ISO_HHMM_CACHE.clear()
+  ISO_HHMM_CACHE.set(iso, formatted)
+  return formatted
+}
+
 function formatBucketRange(point: OHLaoGroupStatusTimelinePoint) {
-  const fmt = (iso?: string) => {
-    if (!iso) return ""
-    const d = new Date(iso)
-    if (Number.isNaN(d.getTime())) return ""
-    return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })
-  }
-  const s = fmt(point.bucket_start)
-  const e = fmt(point.checked_at)
+  const s = formatISOHHMM(point.bucket_start)
+  const e = formatISOHHMM(point.checked_at)
   if (s && e) return `${s}-${e}`
   return e || s || "时段"
 }
@@ -277,36 +288,71 @@ export function GroupStatusCards({
     })
   }, [apiStatuses, catalogGroups, groupRows, sortMode])
 
-  const dangerCount = cards.filter((c) => c.tone === "danger").length
-  const warningCount = cards.filter((c) => c.tone === "warning").length
-  const healthyCount = cards.filter((c) => c.tone === "success").length
-  const idleCount = cards.filter((c) => c.tone === "idle").length
-
-  const totalAvail = cards.reduce((acc, c) => acc + c.availableAccounts, 0)
-  const totalAcc = cards.reduce((acc, c) => acc + c.totalAccounts, 0)
-  const sumRequests = cards.reduce((acc, c) => acc + c.requests, 0)
-  const sumErrors = cards.reduce((acc, c) => acc + c.errors, 0)
-  const overallErrRate = sumRequests > 0 ? (sumErrors / sumRequests) * 100 : 0
+  const {
+    dangerCount,
+    warningCount,
+    healthyCount,
+    idleCount,
+    totalAvail,
+    totalAcc,
+    overallErrRate,
+  } = useMemo(() => {
+    let danger = 0
+    let warning = 0
+    let healthy = 0
+    let idle = 0
+    let avail = 0
+    let acc = 0
+    let reqs = 0
+    let errs = 0
+    for (const c of cards) {
+      if (c.tone === "danger") danger += 1
+      else if (c.tone === "warning") warning += 1
+      else if (c.tone === "success") healthy += 1
+      else idle += 1
+      avail += c.availableAccounts
+      acc += c.totalAccounts
+      reqs += c.requests
+      errs += c.errors
+    }
+    return {
+      dangerCount: danger,
+      warningCount: warning,
+      healthyCount: healthy,
+      idleCount: idle,
+      totalAvail: avail,
+      totalAcc: acc,
+      overallErrRate: reqs > 0 ? (errs / reqs) * 100 : 0,
+    }
+  }, [cards])
 
   const normalizedQuery = searchQuery.trim().toLowerCase()
-  const filteredCards = cards.filter((card) => {
-    const matchFilter =
-      statusFilter === "all" ||
-      (statusFilter === "attention" && (card.tone === "danger" || card.tone === "warning")) ||
-      (statusFilter === "healthy" && card.tone === "success") ||
-      (statusFilter === "paused" && card.tone === "idle")
-    if (!matchFilter) return false
-    if (!normalizedQuery) return true
-    if (card.name.toLowerCase().includes(normalizedQuery)) return true
-    if (card.platform.toLowerCase().includes(normalizedQuery)) return true
-    if (card.detailGroup) {
-      return (
-        card.detailGroup.rows.some((r) => r.name.toLowerCase().includes(normalizedQuery)) ||
-        card.detailGroup.channelGroups.some((ch) => ch.name.toLowerCase().includes(normalizedQuery))
-      )
-    }
-    return false
-  })
+  const filteredCards = useMemo(
+    () =>
+      cards.filter((card) => {
+        const matchFilter =
+          statusFilter === "all" ||
+          (statusFilter === "attention" && (card.tone === "danger" || card.tone === "warning")) ||
+          (statusFilter === "healthy" && card.tone === "success") ||
+          (statusFilter === "paused" && card.tone === "idle")
+        if (!matchFilter) return false
+        if (!normalizedQuery) return true
+        if (card.name.toLowerCase().includes(normalizedQuery)) return true
+        if (card.platform.toLowerCase().includes(normalizedQuery)) return true
+        if (card.detailGroup) {
+          return (
+            card.detailGroup.rows.some((r) => r.name.toLowerCase().includes(normalizedQuery)) ||
+            card.detailGroup.channelGroups.some((ch) => ch.name.toLowerCase().includes(normalizedQuery))
+          )
+        }
+        return false
+      }),
+    [cards, normalizedQuery, statusFilter],
+  )
+
+  const handleOpenDetail = useCallback((groupName: string) => {
+    setSelectedGroupName(groupName)
+  }, [])
 
   const windowMeta = WINDOW_OPTIONS.find((w) => w.key === windowKey) ?? WINDOW_OPTIONS[1]
   const selectedCard = selectedGroupName
@@ -436,7 +482,7 @@ export function GroupStatusCards({
               key={card.key}
               card={card}
               windowStartLabel={windowMeta.startLabel}
-              onOpenDetail={() => setSelectedGroupName(card.name)}
+              onOpenDetail={handleOpenDetail}
             />
           ))}
         </div>
@@ -545,30 +591,89 @@ export function GroupStatusCards({
   )
 }
 
-function GroupHealthMiniCard({
+const GroupTimelineBars = memo(function GroupTimelineBars({
+  timeline,
+  windowStartLabel,
+}: {
+  timeline: OHLaoGroupStatusTimelinePoint[]
+  windowStartLabel: string
+}) {
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null)
+  const hoveredPoint = hoveredIdx != null ? timeline[hoveredIdx] ?? null : null
+
+  return (
+    <div
+      className="space-y-1"
+      onMouseLeave={() => setHoveredIdx(null)}
+    >
+      <div className="flex h-5 items-stretch gap-[3px]">
+        {timeline.length > 0 ? (
+          timeline.map((pt, idx) => {
+            const reqs = pt.requests ?? 0
+            const errs = pt.errors ?? 0
+            const errRatePct = pt.error_rate != null ? `${(pt.error_rate * 100).toFixed(1)}%` : "-"
+            const tip = `${formatBucketRange(pt)} · 请求 ${reqs} · 错误 ${errs} (${errRatePct})${pt.p90_ttft_ms != null ? ` · P90 ${pt.p90_ttft_ms}ms` : ""}`
+            return (
+              <div
+                key={idx}
+                title={tip}
+                onMouseEnter={() => setHoveredIdx(idx)}
+                className={cn(
+                  "flex-1 rounded-[2px] transition-transform duration-100",
+                  barColorClass(pt.status),
+                  hoveredIdx === idx && "scale-y-110 ring-1 ring-foreground/40",
+                )}
+              />
+            )
+          })
+        ) : (
+          Array.from({ length: 20 }).map((_, idx) => (
+            <div key={idx} className="flex-1 rounded-[2px] bg-muted-foreground/15" />
+          ))
+        )}
+      </div>
+      <div className="flex h-4 items-center justify-between text-[0.75rem] text-muted-foreground">
+        {hoveredPoint ? (
+          <span className="truncate font-mono text-foreground">
+            {formatBucketRange(hoveredPoint)} · {hoveredPoint.requests ?? 0} req / {hoveredPoint.errors ?? 0} err
+            {hoveredPoint.p90_ttft_ms != null ? ` · ${hoveredPoint.p90_ttft_ms}ms` : ""}
+          </span>
+        ) : (
+          <>
+            <span>{windowStartLabel}</span>
+            <span className="inline-flex items-center gap-1">
+              <Activity className="size-2.5 text-muted-foreground/70" />
+              现在
+            </span>
+          </>
+        )}
+      </div>
+    </div>
+  )
+})
+
+const GroupHealthMiniCard = memo(function GroupHealthMiniCard({
   card,
   windowStartLabel,
   onOpenDetail,
 }: {
   card: MergedGroupCardModel
   windowStartLabel: string
-  onOpenDetail: () => void
+  onOpenDetail: (groupName: string) => void
 }) {
-  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null)
-  const hoveredPoint = hoveredIdx != null ? card.timeline[hoveredIdx] ?? null : null
   const availRate = card.hasTraffic ? Math.max(0, 100 - card.errorRate) : null
 
   return (
     <Card
       className={cn(
-        "ops-surface ops-card-motion group cursor-pointer border transition-colors hover:border-brand/45",
+        "ops-surface ops-card-motion ops-cv-card group cursor-pointer border transition-colors hover:border-brand/45",
         card.tone === "danger"
           ? "border-danger/35"
           : card.tone === "warning"
             ? "border-warning/35"
             : "border-border",
       )}
-      onClick={onOpenDetail}
+      onClick={() => onOpenDetail(card.name)}
     >
       <CardContent className="space-y-2.5 p-3">
         <div className="flex items-start justify-between gap-2">
@@ -662,54 +767,8 @@ function GroupHealthMiniCard({
           </div>
         </div>
 
-        <div
-          className="space-y-1"
-          onMouseLeave={() => setHoveredIdx(null)}
-        >
-          <div className="flex h-5 items-stretch gap-[3px]">
-            {card.timeline.length > 0 ? (
-              card.timeline.map((pt, idx) => {
-                const reqs = pt.requests ?? 0
-                const errs = pt.errors ?? 0
-                const errRatePct = pt.error_rate != null ? `${(pt.error_rate * 100).toFixed(1)}%` : "-"
-                const tip = `${formatBucketRange(pt)} · 请求 ${reqs} · 错误 ${errs} (${errRatePct})${pt.p90_ttft_ms != null ? ` · P90 ${pt.p90_ttft_ms}ms` : ""}`
-                return (
-                  <div
-                    key={idx}
-                    title={tip}
-                    onMouseEnter={() => setHoveredIdx(idx)}
-                    className={cn(
-                      "flex-1 rounded-[2px] transition-all",
-                      barColorClass(pt.status),
-                      hoveredIdx === idx && "scale-y-110 ring-1 ring-foreground/40",
-                    )}
-                  />
-                )
-              })
-            ) : (
-              Array.from({ length: 20 }).map((_, idx) => (
-                <div key={idx} className="flex-1 rounded-[2px] bg-muted-foreground/15" />
-              ))
-            )}
-          </div>
-          <div className="flex h-4 items-center justify-between text-[0.75rem] text-muted-foreground">
-            {hoveredPoint ? (
-              <span className="truncate font-mono text-foreground">
-                {formatBucketRange(hoveredPoint)} · {hoveredPoint.requests ?? 0} req / {hoveredPoint.errors ?? 0} err
-                {hoveredPoint.p90_ttft_ms != null ? ` · ${hoveredPoint.p90_ttft_ms}ms` : ""}
-              </span>
-            ) : (
-              <>
-                <span>{windowStartLabel}</span>
-                <span className="inline-flex items-center gap-1">
-                  <Activity className="size-2.5 text-muted-foreground/70" />
-                  现在
-                </span>
-              </>
-            )}
-          </div>
-        </div>
+        <GroupTimelineBars timeline={card.timeline} windowStartLabel={windowStartLabel} />
       </CardContent>
     </Card>
   )
-}
+})

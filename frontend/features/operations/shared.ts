@@ -305,9 +305,11 @@ export function formatPercentNumber(value: number | null | undefined) {
   return `${value.toFixed(2)}%`
 }
 
+const COMPACT_NUMBER_FORMATTER = new Intl.NumberFormat("zh-CN", { notation: "compact", maximumFractionDigits: 1 })
+
 export function formatCompactNumber(value: number | null | undefined) {
   if (value == null || !Number.isFinite(value)) return "0"
-  return new Intl.NumberFormat("zh-CN", { notation: "compact", maximumFractionDigits: 1 }).format(value)
+  return COMPACT_NUMBER_FORMATTER.format(value)
 }
 
 export function businessProfitTextClass(value: number) {

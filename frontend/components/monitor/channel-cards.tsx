@@ -1265,7 +1265,7 @@ const ChannelCardItem = memo(function ChannelCardItem({
   return (
     <Card
       className={cn(
-        "@container/channel-card flex h-full min-w-0 flex-col gap-0 border border-border p-2.5 shadow-none sm:p-3",
+        "ops-cv-card @container/channel-card flex h-full min-w-0 flex-col gap-0 border border-border p-2.5 shadow-none sm:p-3",
         c.monitor_enabled && status === "failed"
           ? "border-danger/40 ops-card-breathe-danger"
           : c.monitor_enabled && status === "low"

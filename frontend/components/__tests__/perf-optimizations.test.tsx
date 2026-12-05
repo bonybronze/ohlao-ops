@@ -2,11 +2,12 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ThemeProvider } from '@/components/theme-provider'
 import { AutoRefreshCountdown, TargetCountdown } from '@/components/ui/countdown-timer'
 import { AuthProvider, useAuth } from '@/lib/auth-context'
 import { apiFetch, getToken, resetTokenMirrorForTest, setToken, setUnauthorizedHandler } from '@/lib/api'
 import { resetQuerySnapshotCache, useDashboardSummary, useOHLaoRateMonitor, useOHLaoSubscriptionLedger } from '@/lib/queries'
-import { RefreshProvider, useRefreshTick } from '@/lib/refresh-context'
+import { RefreshProvider, useRefreshTick, useTriggerRefresh } from '@/lib/refresh-context'
 
 describe('Countdown isolation components', () => {
   beforeEach(() => {
@@ -698,5 +699,122 @@ describe('globals.css cascade layer safety and dead code removal', () => {
     expect(workspaceSidebar).toContain('group-data-[collapsible=icon]:justify-center')
     expect(globalsCss).toMatch(/\[data-collapsible="icon"\]\s+\.ops-workspace-sidebar\s+\.ops-navigation-link[^}]*padding:\s*0;\s*gap:\s*0;/s)
     expect(appShell).not.toContain('max-w-[1600px]')
+  })
+})
+
+describe('RefreshProvider context splitting, scroll throttling, and GPU compositor guards', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it('keeps useTriggerRefresh consumers at zero extra renders when background tick advances', () => {
+    let triggerOnlyRenders = 0
+    let tickRenders = 0
+
+    function TriggerOnlyConsumer() {
+      triggerOnlyRenders += 1
+      const refresh = useTriggerRefresh()
+      return <button type="button" data-testid="bump-btn" onClick={refresh}>refresh</button>
+    }
+
+    function TickConsumer() {
+      tickRenders += 1
+      const tick = useRefreshTick()
+      return <span data-testid="tick-val">{tick}</span>
+    }
+
+    render(
+      <RefreshProvider>
+        <TriggerOnlyConsumer />
+        <TickConsumer />
+      </RefreshProvider>,
+    )
+
+    expect(triggerOnlyRenders).toBe(1)
+    expect(tickRenders).toBe(1)
+    expect(screen.getByTestId('tick-val')).toHaveTextContent('0')
+
+    act(() => {
+      vi.advanceTimersByTime(30_000)
+    })
+    expect(screen.getByTestId('tick-val')).toHaveTextContent('1')
+    expect(triggerOnlyRenders).toBe(1)
+    expect(tickRenders).toBe(2)
+
+    act(() => {
+      screen.getByTestId('bump-btn').click()
+    })
+    expect(screen.getByTestId('tick-val')).toHaveTextContent('2')
+    expect(triggerOnlyRenders).toBe(1)
+    expect(tickRenders).toBe(3)
+  })
+
+  it('throttles data-ui-scrolling DOM writes to a single write per active scroll burst and cleans up after idle', async () => {
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      value: vi.fn().mockImplementation((query: string) => ({
+        matches: false,
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    })
+
+    render(
+      <ThemeProvider attribute="class" defaultTheme="light">
+        <div data-testid="scroll-box" style={{ overflow: 'auto', height: 100 }} />
+      </ThemeProvider>,
+    )
+
+    const scrollBox = screen.getByTestId('scroll-box')
+    const mutations: Array<string | null> = []
+    const observer = new MutationObserver((records) => {
+      for (const record of records) {
+        if (record.attributeName === 'data-ui-scrolling') {
+          mutations.push(scrollBox.getAttribute('data-ui-scrolling'))
+        }
+      }
+    })
+    observer.observe(scrollBox, { attributes: true, attributeFilter: ['data-ui-scrolling'] })
+
+    act(() => {
+      for (let i = 0; i < 20; i += 1) {
+        scrollBox.dispatchEvent(new Event('scroll', { bubbles: false }))
+        vi.advanceTimersByTime(16)
+      }
+    })
+    await Promise.resolve()
+
+    expect(scrollBox.getAttribute('data-ui-scrolling')).toBe('true')
+    expect(mutations).toEqual(['true'])
+
+    act(() => {
+      vi.advanceTimersByTime(900)
+    })
+    await Promise.resolve()
+
+    expect(scrollBox.getAttribute('data-ui-scrolling')).toBeNull()
+    expect(mutations).toEqual(['true', null])
+    observer.disconnect()
+  })
+
+  it('enforces globals.css compositor, backdrop-filter, content-visibility, and static success breathe guards', () => {
+    const globalsCss = fs.readFileSync(path.resolve(__dirname, '../../app/globals.css'), 'utf8')
+    expect(globalsCss).not.toContain('text-rendering: optimizeLegibility')
+    expect(globalsCss).toMatch(/\.ops-workspace-scroll\s*\{[^}]*contain:\s*layout paint;/s)
+    expect(globalsCss).toMatch(/\[data-ui-design='liquid-glass'\]\s+\.ops-workspace-sidebar\s+\[data-slot="sidebar-inner"\][^}]*(?!backdrop-filter)[^}]*\}/s)
+    expect(globalsCss).not.toMatch(/\.ops-workspace-sidebar\s+\[data-slot="sidebar-inner"\]\s*\{[^}]*backdrop-filter/s)
+    expect(globalsCss).not.toMatch(/\.ops-workspace-header\s*\{[^}]*backdrop-filter/s)
+    expect(globalsCss).toMatch(/\.ops-cv-card\s*\{[^}]*content-visibility:\s*auto;/s)
+    expect(globalsCss).toMatch(/\.ops-card-breathe-success::before\s*\{[^}]*animation:\s*none;/s)
   })
 })

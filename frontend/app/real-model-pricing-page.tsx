@@ -648,7 +648,7 @@ export function RealModelPricingPage() {
                 key={ch.channel_id}
                 onClick={() => setDetailChannelId(ch.channel_id)}
                 className={cn(
-                  "ops-surface ops-card-motion group flex cursor-pointer flex-col justify-between border shadow-none transition-all hover:border-brand/50",
+                  "ops-surface ops-card-motion ops-cv-card group flex cursor-pointer flex-col justify-between border shadow-none transition-colors hover:border-brand/50",
                   meta.cardBorder,
                   ch.health_status === "abnormal"
                     ? "ops-card-breathe-danger"

@@ -428,14 +428,17 @@ export function formatMs(value?: number | null) {
   return `${Math.round(value)}ms`
 }
 
+const RATE_MULTIPLIER_FORMATTER = new Intl.NumberFormat("en-US", { maximumFractionDigits: 3 })
+const COMPACT_NUMBER_FORMATTER = new Intl.NumberFormat("zh-CN", { notation: "compact", maximumFractionDigits: 1 })
+
 export function formatRateMultiplier(value: number) {
   if (!Number.isFinite(value)) return "-"
-  return value.toLocaleString("en-US", { maximumFractionDigits: 3 })
+  return RATE_MULTIPLIER_FORMATTER.format(value)
 }
 
 export function formatCompactNumber(value?: number | null) {
   if (value == null || !Number.isFinite(value)) return "0"
-  return new Intl.NumberFormat("zh-CN", { notation: "compact", maximumFractionDigits: 1 }).format(value)
+  return COMPACT_NUMBER_FORMATTER.format(value)
 }
 
 export const OPEN_SOURCE_POOL_KINDS = [

@@ -119,7 +119,7 @@ const DefenseCardTile = memo(function DefenseCardTile({
       aria-pressed={active}
       onClick={() => onToggle(card.category)}
       className={cn(
-        "ops-surface ops-card-motion flex flex-col justify-between gap-2 rounded-xl border p-3.5 text-left transition-all",
+        "ops-surface ops-card-motion flex flex-col justify-between gap-2 rounded-xl border p-3.5 text-left transition-colors",
         statusBorderClass(card.status, active),
         card.status === "critical"
           ? "ops-card-breathe-danger"
