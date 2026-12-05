@@ -307,11 +307,11 @@ function useApi<T>(path: string | null, watchRefreshOrOptions: boolean | UseApiO
 }
 
 export function useDashboardSummary(enabled = true) {
-  return useApi<DashboardSummary>(enabled ? "/dashboard/summary" : null)
+  return useApi<DashboardSummary>(enabled ? "/dashboard/summary" : null, { staleTimeMs: 20_000 })
 }
 
 export function useOHLaoBillingSummary() {
-  return useApi<OHLaoBillingSummary>("/ohlao/billing-summary")
+  return useApi<OHLaoBillingSummary>("/ohlao/billing-summary", { staleTimeMs: 25_000 })
 }
 
 export function useOHLaoRechargeLedger(start: string, end: string, channelID?: number, includeArchived = false) {
@@ -343,11 +343,11 @@ export function useMainInstanceConfig() {
 }
 
 export function useBalanceTrend(days = 7) {
-  return useApi<BalanceTrendPoint[]>(`/dashboard/balance-trend?days=${days}`)
+  return useApi<BalanceTrendPoint[]>(`/dashboard/balance-trend?days=${days}`, { staleTimeMs: 120_000 })
 }
 
 export function useCostTrend(days = 7) {
-  return useApi<CostTrendPoint[]>(`/dashboard/cost-trend?days=${days}`)
+  return useApi<CostTrendPoint[]>(`/dashboard/cost-trend?days=${days}`, { staleTimeMs: 120_000 })
 }
 
 export function useChannels() {
@@ -358,7 +358,7 @@ export function useMonitorLogs(limit = 360, channelID?: number) {
   const q = new URLSearchParams()
   q.set("limit", String(limit))
   if (channelID != null) q.set("channel_id", String(channelID))
-  return useApi<MonitorLog[]>(`/monitor-logs?${q.toString()}`)
+  return useApi<MonitorLog[]>(`/monitor-logs?${q.toString()}`, { staleTimeMs: 25_000 })
 }
 
 export function useOwnedSites() {
@@ -404,7 +404,7 @@ export function useRateChanges(page = 1, pageSize = 20, channelID?: number) {
   q.set("page", String(page))
   q.set("page_size", String(pageSize))
   if (channelID != null) q.set("channel_id", String(channelID))
-  return useApi<RateChangeLogPage>(`/rate-changes?${q.toString()}`)
+  return useApi<RateChangeLogPage>(`/rate-changes?${q.toString()}`, { staleTimeMs: 45_000 })
 }
 
 export function useNotificationChannels() {
@@ -414,12 +414,14 @@ export function useNotificationChannels() {
 export function useNotificationLogs(page = 1, pageSize = 20, enabled = true) {
   return useApi<NotificationLogPage>(
     enabled ? `/notifications/logs?page=${page}&page_size=${pageSize}` : null,
+    { staleTimeMs: 45_000 },
   )
 }
 
 export function useAnnouncements(page = 1, pageSize = 20) {
   return useApi<UpstreamAnnouncementPage>(
     `/announcements?page=${page}&page_size=${pageSize}`,
+    { staleTimeMs: 120_000 },
   )
 }
 
@@ -530,7 +532,7 @@ export function useOHLaoSchedulerAccounts(q = "", limit = 80, enabled = true) {
   if (q.trim()) params.set("q", q.trim())
   return useApi<OHLaoSchedulerSnapshot>(
     enabled ? `/ohlao/scheduler/accounts?${params.toString()}` : null,
-    { staleTimeMs: 10_000 },
+    { staleTimeMs: 25_000 },
   )
 }
 
@@ -540,16 +542,16 @@ export function useOHLaoGroupStatuses(windowKey: "1h" | "6h" | "24h" = "6h", ena
   if (ignoreErrors) params.set("ignore_errors", ignoreErrors)
   return useApi<OHLaoGroupStatusItem[]>(
     enabled ? `/ohlao/admin/group-status?${params.toString()}` : null,
-    { staleTimeMs: 15_000 },
+    { staleTimeMs: 25_000 },
   )
 }
 
 export function useOHLaoAdaptiveDispatch(enabled = true) {
-  return useApi<OHLaoAdaptiveDispatchSnapshot>(enabled ? "/ohlao/scheduler/adaptive" : null)
+  return useApi<OHLaoAdaptiveDispatchSnapshot>(enabled ? "/ohlao/scheduler/adaptive" : null, { staleTimeMs: 25_000 })
 }
 
 export function useOHLaoAIAdvisor(enabled = true) {
-  return useApi<OHLaoAIAdvisorConfig>(enabled ? "/ohlao/scheduler/ai-advisor" : null)
+  return useApi<OHLaoAIAdvisorConfig>(enabled ? "/ohlao/scheduler/ai-advisor" : null, { staleTimeMs: 30_000 })
 }
 
 export function useOHLaoRateGuardStatus() {
@@ -557,7 +559,7 @@ export function useOHLaoRateGuardStatus() {
 }
 
 export function useOHLaoAutoPricingOverview(enabled = true) {
-  return useApi<OHLaoAutoPricingOverview>(enabled ? "/ohlao/auto-pricing/overview" : null)
+  return useApi<OHLaoAutoPricingOverview>(enabled ? "/ohlao/auto-pricing/overview" : null, { staleTimeMs: 30_000 })
 }
 
 export function useOHLaoRateMonitor(channelIDs: number[] | null, range = "today", start?: string, end?: string, ratesOnly: boolean | "rates" | "business" = false) {
@@ -683,7 +685,10 @@ export function useOHLaoBusinessExternalCosts(range = "today", start?: string, e
     if (start) params.set("start", start)
     if (end) params.set("end", end)
   }
-  return useApi<OHLaoBusinessExternalCostSnapshot>(enabled ? `/ohlao/business-external-costs?${params.toString()}` : null)
+  return useApi<OHLaoBusinessExternalCostSnapshot>(
+    enabled ? `/ohlao/business-external-costs?${params.toString()}` : null,
+    { staleTimeMs: 45_000 },
+  )
 }
 
 export function useOHLaoCashflowSummary(
@@ -702,7 +707,7 @@ export function useOHLaoCashflowSummary(
     params.set("end", end)
   }
   const path = enabled ? `/ohlao/cashflow-summary?${params.toString()}` : null
-  const query = useApi<OHLaoCashflowSummary>(path)
+  const query = useApi<OHLaoCashflowSummary>(path, { staleTimeMs: 45_000 })
   const { forceLoading, forceRefetch } = useForceRefetch<OHLaoCashflowSummary>(path, query.setData)
 
   return {
@@ -715,6 +720,7 @@ export function useOHLaoCashflowSummary(
 export function useOHLaoSecurityOverview(window = "1h", enabled = true) {
   return useApi<import("@/lib/api-types").SecurityOverviewResponse>(
     enabled ? `/ohlao/security/overview?window=${encodeURIComponent(window)}` : null,
+    { staleTimeMs: 45_000 },
   )
 }
 

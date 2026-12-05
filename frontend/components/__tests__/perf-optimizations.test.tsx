@@ -6,7 +6,7 @@ import { ThemeProvider } from '@/components/theme-provider'
 import { AutoRefreshCountdown, TargetCountdown } from '@/components/ui/countdown-timer'
 import { AuthProvider, useAuth } from '@/lib/auth-context'
 import { apiFetch, getToken, resetTokenMirrorForTest, setToken, setUnauthorizedHandler } from '@/lib/api'
-import { resetQuerySnapshotCache, useDashboardSummary, useOHLaoRateMonitor, useOHLaoSubscriptionLedger } from '@/lib/queries'
+import { resetQuerySnapshotCache, useBalanceTrend, useDashboardSummary, useOHLaoRateMonitor, useOHLaoSecurityOverview, useOHLaoSubscriptionLedger } from '@/lib/queries'
 import { RefreshProvider, useRefreshTick, useTriggerRefresh } from '@/lib/refresh-context'
 
 describe('Countdown isolation components', () => {
@@ -807,14 +807,78 @@ describe('RefreshProvider context splitting, scroll throttling, and GPU composit
     observer.disconnect()
   })
 
-  it('enforces globals.css compositor, backdrop-filter, content-visibility, and static success breathe guards', () => {
+  it('enforces globals.css compositor, backdrop-filter, content-visibility, and static breathe guards', () => {
     const globalsCss = fs.readFileSync(path.resolve(__dirname, '../../app/globals.css'), 'utf8')
     expect(globalsCss).not.toContain('text-rendering: optimizeLegibility')
     expect(globalsCss).toMatch(/\.ops-workspace-scroll\s*\{[^}]*contain:\s*layout paint;/s)
+    expect(globalsCss).toMatch(/\.ops-workspace-scroll\s*\{[^}]*background-color:\s*var\(--background\);/s)
+    expect(globalsCss).toMatch(/\.ops-workspace-scroll\s*\{[^}]*will-change:\s*scroll-position;/s)
+    expect(globalsCss).not.toMatch(/\.ops-workspace-scroll\s*\{[^}]*background:\s*transparent/s)
     expect(globalsCss).toMatch(/\[data-ui-design='liquid-glass'\]\s+\.ops-workspace-sidebar\s+\[data-slot="sidebar-inner"\][^}]*(?!backdrop-filter)[^}]*\}/s)
     expect(globalsCss).not.toMatch(/\.ops-workspace-sidebar\s+\[data-slot="sidebar-inner"\]\s*\{[^}]*backdrop-filter/s)
     expect(globalsCss).not.toMatch(/\.ops-workspace-header\s*\{[^}]*backdrop-filter/s)
     expect(globalsCss).toMatch(/\.ops-cv-card\s*\{[^}]*content-visibility:\s*auto;/s)
+    expect(globalsCss).toMatch(/\.ops-card-breathe-danger::before\s*\{[^}]*animation:\s*none;/s)
+    expect(globalsCss).toMatch(/\.ops-card-breathe-warning::before\s*\{[^}]*animation:\s*none;/s)
     expect(globalsCss).toMatch(/\.ops-card-breathe-success::before\s*\{[^}]*animation:\s*none;/s)
+    expect(globalsCss).toMatch(/\.ops-dot-breathe::after\s*\{[^}]*animation:\s*none;/s)
+  })
+
+  it('skips automatic 30s tick polling inside staleTimeMs while honoring manual refetch', async () => {
+    resetQuerySnapshotCache()
+    const fetchMock = vi.fn(async () =>
+      new Response(JSON.stringify({ data: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    let latestBalanceRefetch: (() => void) | null = null
+    let latestSecurityRefetch: (() => void) | null = null
+
+    function StaleProbe() {
+      const tick = useRefreshTick()
+      const balance = useBalanceTrend(7)
+      const security = useOHLaoSecurityOverview('1h')
+      latestBalanceRefetch = balance.refetch
+      latestSecurityRefetch = security.refetch
+      return <span data-testid="stale-tick">{tick}</span>
+    }
+
+    try {
+      render(
+        <RefreshProvider>
+          <StaleProbe />
+        </RefreshProvider>,
+      )
+
+      await act(async () => {
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+
+      // 推进 30s 触发全局 refreshTick，仍在 staleTimeMs 窗口内不应重复发起网络请求
+      await act(async () => {
+        vi.advanceTimersByTime(30_000)
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+      expect(screen.getByTestId('stale-tick')).toHaveTextContent('1')
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+
+      // 手动调用 refetch() 必须立即强制刷新
+      await act(async () => {
+        latestBalanceRefetch?.()
+        latestSecurityRefetch?.()
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+      expect(fetchMock).toHaveBeenCalledTimes(4)
+    } finally {
+      vi.unstubAllGlobals()
+      resetQuerySnapshotCache()
+    }
   })
 })

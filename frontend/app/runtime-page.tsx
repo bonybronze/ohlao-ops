@@ -201,13 +201,12 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
     if (!runtimeEnabled || refreshInterval.ms <= 0) return
     const id = window.setInterval(() => {
       if (typeof document !== "undefined" && document.hidden) return
-      refresh()
       snapshot.refetch()
       hotState.refetch()
       setNextRefreshAt(Date.now() + refreshInterval.ms)
     }, refreshInterval.ms)
     return () => window.clearInterval(id)
-  }, [hotState.refetch, refresh, refreshInterval.ms, runtimeEnabled, snapshot.refetch])
+  }, [hotState.refetch, refreshInterval.ms, runtimeEnabled, snapshot.refetch])
 
   const setPanelCollapsed = useCallback((key: string, next: boolean) => {
     setCollapsed((current) => ({ ...current, [key]: next }))

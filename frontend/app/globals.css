@@ -319,13 +319,13 @@
   --ui-section-fill: var(--ui-surface);
   --ui-section-padding: 28px;
   --ui-section-border: 1px;
-  --ui-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
-  --ui-overlay-shadow: 0 18px 42px rgba(10, 15, 28, 0.2);
+  --ui-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
+  --ui-overlay-shadow: 0 14px 32px rgba(10, 15, 28, 0.18);
 }
 
 .ui-theme[data-ui-design='liquid-glass'][data-ui-mode='dark'] {
-  --ui-shadow: 0 4px 16px rgba(0, 0, 0, 0.34);
-  --ui-overlay-shadow: 0 22px 48px rgba(0, 0, 0, 0.52);
+  --ui-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+  --ui-overlay-shadow: 0 16px 36px rgba(0, 0, 0, 0.44);
 }
 
 /* ---------- 字体风格切换（实时全局生效，0 网络请求，全平台中英混排自适应） ---------- */
@@ -521,7 +521,7 @@
     border: 1px solid color-mix(in srgb, var(--ui-frame, var(--sidebar-border)) 82%, rgba(255, 255, 255, 0.58));
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.78),
-      0 4px 16px rgba(15, 23, 42, 0.05);
+      0 2px 10px rgba(15, 23, 42, 0.045);
   }
 
   [data-ui-design='liquid-glass'][data-ui-mode='dark'] .ops-workspace-sidebar [data-slot="sidebar-inner"] {
@@ -529,7 +529,7 @@
     border-color: color-mix(in srgb, var(--ui-frame, var(--sidebar-border)) 92%, rgba(255, 255, 255, 0.16));
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.11),
-      0 8px 24px rgba(0, 0, 0, 0.34);
+      0 4px 12px rgba(0, 0, 0, 0.28);
   }
 
   [data-ui-design='liquid-glass'] .ops-workspace-header {
@@ -537,7 +537,7 @@
     border-color: color-mix(in srgb, var(--ui-frame, var(--border)) 82%, rgba(255, 255, 255, 0.58));
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.76),
-      0 3px 12px rgba(15, 23, 42, 0.045);
+      0 2px 8px rgba(15, 23, 42, 0.04);
   }
 
   [data-ui-design='liquid-glass'][data-ui-mode='dark'] .ops-workspace-header {
@@ -545,7 +545,7 @@
     border-color: color-mix(in srgb, var(--ui-frame, var(--border)) 92%, rgba(255, 255, 255, 0.15));
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.1),
-      0 6px 20px rgba(0, 0, 0, 0.3);
+      0 3px 10px rgba(0, 0, 0, 0.24);
   }
 
   [data-ui-palette='black-gold'] .ops-workspace-sidebar [data-slot="sidebar-inner"] {
@@ -563,7 +563,7 @@
     border-color: rgba(226, 190, 104, 0.24);
     box-shadow:
       inset 0 1px 0 rgba(244, 217, 140, 0.14),
-      0 10px 30px rgba(0, 0, 0, 0.48);
+      0 4px 12px rgba(0, 0, 0, 0.36);
   }
 
   [data-ui-palette='black-gold'][data-ui-mode='dark'] .ops-workspace-header {
@@ -571,7 +571,7 @@
     border-color: rgba(226, 190, 104, 0.24);
     box-shadow:
       inset 0 1px 0 rgba(244, 217, 140, 0.12),
-      0 8px 26px rgba(0, 0, 0, 0.42);
+      0 3px 12px rgba(0, 0, 0, 0.32);
   }
 
   [data-ui-palette='black-gold'][data-ui-mode='dark'] .ops-brand-mark {
@@ -586,8 +586,8 @@
     isolation: isolate;
     overscroll-behavior: contain;
     scrollbar-gutter: stable;
-    background: transparent;
-    background-image: none;
+    background-color: var(--background);
+    will-change: scroll-position;
   }
 
   .ops-shell[data-frameless="true"]::after {
@@ -853,7 +853,7 @@
     border-color: color-mix(in srgb, var(--ui-frame, var(--border)) 82%, rgba(255, 255, 255, 0.48));
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.72),
-      0 2px 8px rgba(15, 23, 42, 0.045);
+      0 1px 4px rgba(15, 23, 42, 0.045);
   }
 
   [data-ui-design='liquid-glass'][data-ui-mode='dark'] [data-slot="card"],
@@ -862,7 +862,7 @@
     border-color: color-mix(in srgb, var(--ui-frame, var(--border)) 92%, rgba(255, 255, 255, 0.14));
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.11),
-      0 4px 14px rgba(0, 0, 0, 0.3);
+      0 2px 8px rgba(0, 0, 0, 0.24);
   }
 
   [data-ui-design='liquid-glass'] [data-slot="dialog-content"],
@@ -1152,7 +1152,8 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
 }
 
 .ops-card-breathe-danger::before {
-  animation: ops-top-breathe 3.2s ease-in-out infinite;
+  animation: none;
+  opacity: 0.96;
   background: linear-gradient(
     90deg,
     transparent,
@@ -1164,7 +1165,8 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
 }
 
 .ops-card-breathe-warning::before {
-  animation: ops-top-breathe 3.2s ease-in-out infinite;
+  animation: none;
+  opacity: 0.92;
   background: linear-gradient(
     90deg,
     transparent,
@@ -1199,8 +1201,9 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
   border-radius: 9999px;
   background: inherit;
   pointer-events: none;
-  will-change: auto;
-  animation: ops-dot-ring 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+  animation: none;
+  opacity: 0.26;
+  transform: scale(1.65);
 }
 
 @media (prefers-reduced-motion: reduce) {
