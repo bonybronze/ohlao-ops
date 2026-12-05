@@ -1810,10 +1810,13 @@ func round2(v float64) float64 {
 }
 
 type sub2APIKey struct {
-	ID      int64  `json:"id"`
-	Key     string `json:"key"`
-	Name    string `json:"name"`
-	GroupID *int64 `json:"group_id"`
+	ID              int64  `json:"id"`
+	Key             string `json:"key"`
+	KeyMasked       string `json:"key_masked"`
+	KeyPrefix       string `json:"key_prefix"`
+	HasSealedSecret bool   `json:"has_sealed_secret"`
+	Name            string `json:"name"`
+	GroupID         *int64 `json:"group_id"`
 	Group   *struct {
 		ID             int64   `json:"id"`
 		Name           string  `json:"name"`
@@ -1841,6 +1844,8 @@ func (k sub2APIKey) toConnector() connector.APIKey {
 	out := connector.APIKey{
 		ID:          k.ID,
 		Key:         k.Key,
+		KeyMasked:   strings.TrimSpace(k.KeyMasked),
+		KeyPrefix:   strings.TrimSpace(k.KeyPrefix),
 		Name:        k.Name,
 		Status:      normalizeSub2APIKeyStatus(k.Status),
 		GroupID:     k.GroupID,

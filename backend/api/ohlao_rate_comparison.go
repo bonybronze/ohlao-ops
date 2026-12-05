@@ -810,7 +810,7 @@ func buildOHLaoRateMonitorItems(
 		selected = append(selected, channel)
 	}
 	runChannelBatch(ctx, d, selected, func(channel storage.Channel) {
-		channelCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		channelCtx, cancel := context.WithTimeout(ctx, 6*time.Second)
 		defer cancel()
 		keys, err := listAllChannelAPIKeys(channelCtx, d, channel.ID)
 		keyResultsMu.Lock()
@@ -850,10 +850,10 @@ func buildOHLaoRateMonitorItems(
 			if len(account.GroupRates) == 0 {
 				continue
 			}
-			// URL matching is the normal path. Exact upstream-key matching is
-			// also authoritative because account IDs and base URLs can change
+			// URL matching is the normal path. Exact upstream-key and unique masked-key matching
+			// are also authoritative because account IDs and base URLs can change
 			// when the Sub2API database is migrated.
-			if accountKeyMatchesChannel(channel, account) || (upstreamErr == nil && accountKeyMatchesUpstreamKey(account, keyBySecret)) {
+			if accountKeyMatchesChannel(channel, account) || (upstreamErr == nil && accountMatchesChannelUpstreamKeys(account, upstreamKeys, keyBySecret)) {
 				channelAccounts = append(channelAccounts, account)
 			}
 		}
@@ -879,12 +879,12 @@ func buildOHLaoRateMonitorItems(
 		}
 
 		for _, account := range channelAccounts {
-			upstreamKey, matched := keyBySecret[account.APIKey]
+			upstreamKey, matched, matchSource := matchUpstreamAPIKey(account, upstreamKeys, keyBySecret)
 			for _, group := range account.GroupRates {
 				item := baseRateMonitorItem(channel, account, group, "本地 key 未在上游 key 列表找到")
 				if matched {
 					item.Matched = true
-					item.MatchSource = "精确 key 匹配"
+					item.MatchSource = matchSource
 					item.UpstreamKeyID = upstreamKey.ID
 					item.UpstreamKeyName = upstreamKey.Name
 					item.UpstreamGroup = upstreamAPIKeyGroupName(upstreamKey)
@@ -939,6 +939,104 @@ func accountKeyMatchesUpstreamKey(account ohlaoAccountKeyBaseline, keyBySecret m
 	}
 	_, ok := keyBySecret[secret]
 	return ok
+}
+
+func accountMatchesChannelUpstreamKeys(account ohlaoAccountKeyBaseline, upstreamKeys []connector.APIKey, keyBySecret map[string]connector.APIKey) bool {
+	_, ok, _ := matchUpstreamAPIKey(account, upstreamKeys, keyBySecret)
+	return ok
+}
+
+// matchUpstreamAPIKey resolves a local account's API key against upstream keys,
+// preferring exact secret matches and falling back to unique masked-prefix/suffix
+// fingerprints for upstream panels that never return plaintext keys.
+func matchUpstreamAPIKey(
+	account ohlaoAccountKeyBaseline,
+	upstreamKeys []connector.APIKey,
+	keyBySecret map[string]connector.APIKey,
+) (connector.APIKey, bool, string) {
+	secret := strings.TrimSpace(account.APIKey)
+	if secret == "" {
+		return connector.APIKey{}, false, ""
+	}
+	if key, ok := keyBySecret[secret]; ok {
+		return key, true, "精确 key 匹配"
+	}
+	if len(upstreamKeys) == 0 {
+		return connector.APIKey{}, false, ""
+	}
+	cands := make([]connector.APIKey, 0, 2)
+	for _, key := range upstreamKeys {
+		if secretMatchesUpstreamMask(secret, key) {
+			cands = append(cands, key)
+		}
+	}
+	if len(cands) == 1 {
+		return cands[0], true, "掩码 key 匹配"
+	}
+	if len(cands) > 1 {
+		accName := strings.TrimSpace(account.Name)
+		if accName != "" {
+			named := make([]connector.APIKey, 0, len(cands))
+			for _, cand := range cands {
+				if strings.EqualFold(strings.TrimSpace(cand.Name), accName) {
+					named = append(named, cand)
+				}
+			}
+			if len(named) == 1 {
+				return named[0], true, "掩码 key 匹配"
+			}
+		}
+	}
+	return connector.APIKey{}, false, ""
+}
+
+func secretMatchesUpstreamMask(secret string, key connector.APIKey) bool {
+	candidates := []string{
+		strings.TrimSpace(key.KeyMasked),
+		strings.TrimSpace(key.Key),
+		strings.TrimSpace(key.KeyPrefix),
+	}
+	for idx, raw := range candidates {
+		if raw == "" {
+			continue
+		}
+		if idx == 1 && isPlaintextAPIKey(raw) {
+			continue
+		}
+		if pre, suf, masked := splitMaskedAPIKeyPattern(raw); masked {
+			if suf != "" {
+				if len(pre) >= 4 && len(suf) >= 3 && len(secret) >= len(pre)+len(suf) &&
+					strings.HasPrefix(secret, pre) && strings.HasSuffix(secret, suf) {
+					return true
+				}
+			} else if len(pre) >= 6 && strings.HasPrefix(secret, pre) {
+				return true
+			}
+			return false
+		}
+		if len(raw) >= 6 && strings.HasPrefix(secret, raw) {
+			return true
+		}
+		return false
+	}
+	return false
+}
+
+func splitMaskedAPIKeyPattern(raw string) (prefix, suffix string, masked bool) {
+	firstIdx := -1
+	lastEnd := -1
+	for i, r := range raw {
+		if r == '*' || r == '.' || r == '…' {
+			if firstIdx == -1 {
+				firstIdx = i
+			}
+			lastEnd = i + len(string(r))
+		}
+	}
+	if firstIdx < 0 {
+		return "", "", false
+	}
+	return raw[:firstIdx], raw[lastEnd:], true
 }
 
 func effectiveChannelDiscountRate(v float64) float64 {
@@ -996,7 +1094,202 @@ func listAllChannelAPIKeys(ctx context.Context, d *Deps, channelID uint) ([]conn
 			break
 		}
 	}
+	hydrateMaskedChannelAPIKeys(ctx, d, channelID, keys)
 	return keys, nil
+}
+
+const (
+	ohlaoRevealedKeyPositiveTTL      = 6 * time.Hour
+	ohlaoRevealedKeyNegativeTTL      = 30 * time.Minute
+	ohlaoRevealedKeyMaxCacheEntries  = 4096
+	ohlaoRevealedKeyProbeTimeout     = 1500 * time.Millisecond
+	ohlaoRevealedKeyRevealWorkers    = 4
+)
+
+type ohlaoChannelKeyID struct {
+	channelID uint
+	keyID     int64
+}
+
+type ohlaoRevealedAPIKeyEntry struct {
+	plain       string
+	unavailable bool
+	expiresAt   time.Time
+}
+
+var ohlaoRevealedAPIKeyCache = struct {
+	mu                      sync.RWMutex
+	entries                 map[ohlaoChannelKeyID]ohlaoRevealedAPIKeyEntry
+	channelUnsupportedUntil map[uint]time.Time
+}{
+	entries:                 make(map[ohlaoChannelKeyID]ohlaoRevealedAPIKeyEntry),
+	channelUnsupportedUntil: make(map[uint]time.Time),
+}
+
+func resetOHLaoRevealedAPIKeyCacheForTest() {
+	ohlaoRevealedAPIKeyCache.mu.Lock()
+	ohlaoRevealedAPIKeyCache.entries = make(map[ohlaoChannelKeyID]ohlaoRevealedAPIKeyEntry)
+	ohlaoRevealedAPIKeyCache.channelUnsupportedUntil = make(map[uint]time.Time)
+	ohlaoRevealedAPIKeyCache.mu.Unlock()
+}
+
+func isPlaintextAPIKey(raw string) bool {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return false
+	}
+	return !strings.Contains(s, "*") && !strings.Contains(s, "...") && !strings.Contains(s, "…")
+}
+
+func isRevealUnsupportedError(err error) bool {
+	if err == nil {
+		return false
+	}
+	return strings.Contains(err.Error(), "未返回完整密钥")
+}
+
+func getOHLaoRevealedAPIKeyEntry(channelID uint, keyID int64, now time.Time) (ohlaoRevealedAPIKeyEntry, bool) {
+	ohlaoRevealedAPIKeyCache.mu.RLock()
+	entry, ok := ohlaoRevealedAPIKeyCache.entries[ohlaoChannelKeyID{channelID: channelID, keyID: keyID}]
+	ohlaoRevealedAPIKeyCache.mu.RUnlock()
+	if !ok || !entry.expiresAt.After(now) {
+		return ohlaoRevealedAPIKeyEntry{}, false
+	}
+	return entry, true
+}
+
+func isChannelRevealUnsupported(channelID uint, now time.Time) bool {
+	ohlaoRevealedAPIKeyCache.mu.RLock()
+	until, ok := ohlaoRevealedAPIKeyCache.channelUnsupportedUntil[channelID]
+	ohlaoRevealedAPIKeyCache.mu.RUnlock()
+	return ok && until.After(now)
+}
+
+func markChannelRevealUnsupported(channelID uint, now time.Time) {
+	ohlaoRevealedAPIKeyCache.mu.Lock()
+	ohlaoRevealedAPIKeyCache.channelUnsupportedUntil[channelID] = now.Add(ohlaoRevealedKeyNegativeTTL)
+	ohlaoRevealedAPIKeyCache.mu.Unlock()
+}
+
+func setOHLaoRevealedAPIKeyEntry(channelID uint, keyID int64, entry ohlaoRevealedAPIKeyEntry, now time.Time) {
+	ohlaoRevealedAPIKeyCache.mu.Lock()
+	defer ohlaoRevealedAPIKeyCache.mu.Unlock()
+	for k, v := range ohlaoRevealedAPIKeyCache.entries {
+		if !v.expiresAt.After(now) {
+			delete(ohlaoRevealedAPIKeyCache.entries, k)
+		}
+	}
+	if len(ohlaoRevealedAPIKeyCache.entries) >= ohlaoRevealedKeyMaxCacheEntries {
+		var oldestKey ohlaoChannelKeyID
+		var oldestTime time.Time
+		first := true
+		for k, v := range ohlaoRevealedAPIKeyCache.entries {
+			if first || v.expiresAt.Before(oldestTime) {
+				oldestKey = k
+				oldestTime = v.expiresAt
+				first = false
+			}
+		}
+		if !first {
+			delete(ohlaoRevealedAPIKeyCache.entries, oldestKey)
+		}
+	}
+	ohlaoRevealedAPIKeyCache.entries[ohlaoChannelKeyID{channelID: channelID, keyID: keyID}] = entry
+}
+
+// hydrateMaskedChannelAPIKeys resolves masked keys returned by /api/v1/keys via
+// /api/v1/keys/{id} with a dual-state TTL cache and probe-first short circuit
+// so hashed upstreams never trigger a storm of futile single-key lookups.
+func hydrateMaskedChannelAPIKeys(ctx context.Context, d *Deps, channelID uint, keys []connector.APIKey) {
+	if d == nil || d.ChannelSvc == nil || len(keys) == 0 || ctx.Err() != nil {
+		return
+	}
+	now := time.Now()
+	pending := make([]int, 0)
+	for i := range keys {
+		if isPlaintextAPIKey(keys[i].Key) || keys[i].ID <= 0 {
+			continue
+		}
+		if entry, ok := getOHLaoRevealedAPIKeyEntry(channelID, keys[i].ID, now); ok {
+			if !entry.unavailable && entry.plain != "" {
+				keys[i].Key = entry.plain
+			}
+			continue
+		}
+		pending = append(pending, i)
+	}
+	if len(pending) == 0 || isChannelRevealUnsupported(channelID, now) {
+		return
+	}
+
+	probeReveal := func(idx int) (plain string, unsupported bool, transientErr bool) {
+		probeCtx, cancel := context.WithTimeout(ctx, ohlaoRevealedKeyProbeTimeout)
+		defer cancel()
+		raw, err := d.ChannelSvc.RevealAPIKey(probeCtx, channelID, keys[idx].ID)
+		now := time.Now()
+		trimmed := strings.TrimSpace(raw)
+		if err == nil && isPlaintextAPIKey(trimmed) {
+			setOHLaoRevealedAPIKeyEntry(channelID, keys[idx].ID, ohlaoRevealedAPIKeyEntry{
+				plain:     trimmed,
+				expiresAt: now.Add(ohlaoRevealedKeyPositiveTTL),
+			}, now)
+			return trimmed, false, false
+		}
+		if (err == nil && trimmed == "") || isRevealUnsupportedError(err) {
+			setOHLaoRevealedAPIKeyEntry(channelID, keys[idx].ID, ohlaoRevealedAPIKeyEntry{
+				unavailable: true,
+				expiresAt:   now.Add(ohlaoRevealedKeyNegativeTTL),
+			}, now)
+			return "", true, false
+		}
+		return "", false, true
+	}
+
+	// Probe one key first to detect hashed-only upstreams before fanning out.
+	firstPlain, unsupported, transientErr := probeReveal(pending[0])
+	if unsupported {
+		markChannelRevealUnsupported(channelID, time.Now())
+		return
+	}
+	if transientErr {
+		return
+	}
+	if firstPlain != "" {
+		keys[pending[0]].Key = firstPlain
+	}
+	if len(pending) == 1 || ctx.Err() != nil {
+		return
+	}
+
+	rest := pending[1:]
+	results := make([]string, len(rest))
+	sem := make(chan struct{}, ohlaoRevealedKeyRevealWorkers)
+	var wg sync.WaitGroup
+	for pos, keyIdx := range rest {
+		if ctx.Err() != nil {
+			break
+		}
+		wg.Add(1)
+		go func(pos, keyIdx int) {
+			defer wg.Done()
+			select {
+			case sem <- struct{}{}:
+				defer func() { <-sem }()
+			case <-ctx.Done():
+				return
+			}
+			plain, _, _ := probeReveal(keyIdx)
+			if plain != "" {
+				results[pos] = plain
+			}
+		}(pos, keyIdx)
+	}
+	wg.Wait()
+	for pos, plain := range results {
+		if plain != "" {
+			keys[rest[pos]].Key = plain
+		}
+	}
 }
 
 func accountKeyMatchesChannel(channel storage.Channel, account ohlaoAccountKeyBaseline) bool {

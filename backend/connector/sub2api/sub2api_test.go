@@ -800,7 +800,7 @@ func TestListAPIKeys(t *testing.T) {
 		if got := r.URL.Query().Get("search"); got != "main" {
 			t.Fatalf("search = %q, want main", got)
 		}
-		_, _ = w.Write([]byte(`{"code":0,"message":"success","data":{"items":[{"id":8,"key":"sk-full","name":"main","group_id":3,"status":"active","ip_whitelist":["1.1.1.1"],"ip_blacklist":[],"quota":10,"quota_used":2,"rate_limit_5h":1,"usage_5h":0.5}],"total":1,"page":2,"page_size":10,"pages":1}}`))
+		_, _ = w.Write([]byte(`{"code":0,"message":"success","data":{"items":[{"id":8,"key":"sk-full","key_masked":"sk-fu****ll","key_prefix":"sk-fu","name":"main","group_id":3,"status":"active","ip_whitelist":["1.1.1.1"],"ip_blacklist":[],"quota":10,"quota_used":2,"rate_limit_5h":1,"usage_5h":0.5}],"total":1,"page":2,"page_size":10,"pages":1}}`))
 	})
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
@@ -814,7 +814,7 @@ func TestListAPIKeys(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListAPIKeys: %v", err)
 	}
-	if len(page.Items) != 1 || page.Items[0].Key != "sk-full" || page.Items[0].GroupID == nil || *page.Items[0].GroupID != 3 || page.Items[0].GroupName != "pro" || page.Items[0].GroupRatio != 1.5 {
+	if len(page.Items) != 1 || page.Items[0].Key != "sk-full" || page.Items[0].KeyMasked != "sk-fu****ll" || page.Items[0].KeyPrefix != "sk-fu" || page.Items[0].GroupID == nil || *page.Items[0].GroupID != 3 || page.Items[0].GroupName != "pro" || page.Items[0].GroupRatio != 1.5 {
 		t.Fatalf("page = %#v", page)
 	}
 }

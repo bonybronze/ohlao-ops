@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Author: ohlao](https://img.shields.io/badge/Author-ohlao-111827.svg)
-[![Release: v1.3.9](https://img.shields.io/badge/Release-v1.3.9-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.3.9)
+[![Release: v1.3.10](https://img.shields.io/badge/Release-v1.3.10-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.3.10)
 ![QQ交流群: 260789529](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-260789529-12B7F5.svg)
 
 API 中转运维、安全防护、动态调度与双轨核账工作台（MIT License）。支持 **纯上游独立运行** 与 **Sub2API / NewAPI 深度联动**，提供 Docker 多架构镜像及 **零 CGO 桌面端**（Windows `.exe`/`.zip`、macOS `.app`/`.command`、Linux）。
@@ -54,8 +54,8 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 
 ### 方式一：客户端 / 桌面端（免 Docker，开箱即用）
 
-前往 [GitHub Releases v1.3.9](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.3.9) 下载：
-- **Windows**：直接双击 `ohlao-ops-desktop-v1.3.9-windows-amd64.exe`（或下载 `.zip` 解压运行，命令行带 `-portable` 参数可将数据存于同级 `data/` 目录）。
+前往 [GitHub Releases v1.3.10](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.3.10) 下载：
+- **Windows**：直接双击 `ohlao-ops-desktop-v1.3.10-windows-amd64.exe`（或下载 `.zip` 解压运行，命令行带 `-portable` 参数可将数据存于同级 `data/` 目录）。
 - **macOS (Apple Silicon / Intel)**：下载对应 `macos-arm64.zip` 或 `macos-amd64.zip`，解压后双击 `OHLao Ops.app`；首次解除系统隔离或启用便携模式可双击同级 `ohlao-ops-desktop-portable.command`。
 - **Linux**：下载 `linux-amd64.tar.gz` 解压运行 `./ohlao-ops-desktop`（支持 `-portable`）。
 
@@ -68,7 +68,7 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 | **Sub2API 同机共享** | `docker compose -f deploy/docker-compose.sub2api-shared.yml up -d` | 内网零公网暴露直连同机 Sub2API（推荐） |
 
 > 首次部署先执行 `cp .env.example .env` 修改 `APP_SECRET`、`ADMIN_PASSWORD` 与 `OPS_DATABASE_PASSWORD`。
-> 预构建多架构镜像：`docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.3.9`；如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
+> 预构建多架构镜像：`docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.3.10`；如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
 
 ---
 
@@ -79,7 +79,7 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 python scripts/release.py verify
 
 # 构建桌面全端产物（Windows .exe/.zip、macOS arm64/amd64 .app.zip、Linux tar.gz）
-python scripts/build-desktop.py --all --version v1.3.9
+python scripts/build-desktop.py --all --version v1.3.10
 ```
 
 ---
@@ -89,7 +89,9 @@ python scripts/build-desktop.py --all --version v1.3.9
 - 详细文档：[快速开始](docs/quickstart.md) · [Sub2API 联动教程](docs/sub2api-integration.md) · [反向代理与子路径](docs/reverse-proxy.md) · [系统架构](docs/architecture.md) · [部署说明](deploy/README.md) · [模块约定](DESIGN.md) · [安全报告](SECURITY.md)
 
 <details>
-<summary>历史版本更新记录（v1.1.0 ~ v1.3.9）</summary>
+<summary>历史版本更新记录（v1.1.0 ~ v1.3.10）</summary>
+
+- **v1.3.10**：上游掩码 Key 明文解析缓存与掩码指纹匹配：① 针对上游 `/api/v1/keys` 列表返回的掩码/空白密钥，新增按需调 `/api/v1/keys/{id}` 自动解析并结合双态 TTL 缓存（6h 正缓存 / 30m 负缓存）与 Probe-First 短路防风暴机制；② 为只提供单向哈希 `key_masked` + `key_prefix` 的新版 Sub2API 站点补齐前缀+后缀唯一指纹（及同名消歧）匹配，彻底消除倍率守护 `unmapped_key` 与缺失 `base_url` 下的 `no_channel_match` 盲区。
 
 - **v1.3.9**：浏览器资源占用与滚动帧率专项优化：① 修复 `.ops-workspace-scroll` 透明背景导致退化为整屏非合成重绘滚动层的根因（改用不透明底色 `--background` 并显式开启 `will-change: scroll-position`，消除滚动时每帧全屏 `Paint` 与数十倍 `RasterTask` 爆炸）；② 收敛 `liquid-glass` / `black-gold` 大半径盒阴影并将告警/预警顶部微光条与状态圆点微光收敛为静态高亮（清零后台无限空转动画）；③ 为首页与只读聚合接口（`balance-trend`、`cost-trend`、`rate-changes`、`announcements`、`notifications/logs`、`security/overview` 等）补齐按变更频率分级的 `staleTimeMs` 短缓存，并移除 `/runtime` 定时器对全局 `refresh()` 的冗余调用。
 

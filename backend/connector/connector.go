@@ -305,6 +305,8 @@ type APIKeyGroup struct {
 type APIKey struct {
 	ID                 int64      `json:"id"`
 	Key                string     `json:"key"`
+	KeyMasked          string     `json:"key_masked,omitempty"`
+	KeyPrefix          string     `json:"key_prefix,omitempty"`
 	Name               string     `json:"name"`
 	Status             string     `json:"status"`
 	Group              string     `json:"group,omitempty"`
