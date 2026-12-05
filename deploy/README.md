@@ -4,7 +4,7 @@
 
 - `.github/workflows/ci.yml`（`Verify OPS`）：运行 `scripts/release.py audit`、部署回滚模拟测试 `scripts/test-release-deploy.py`、前端 Vitest / Typecheck / Build、`go vet ./...`、`go test -race` 与镜像构建校验。
 - `.github/workflows/publish-image.yml`：推入 `v*` 标签后自动构建并推送多架构镜像（`linux/amd64` / `linux/arm64`）至 `ghcr.io/margetrp-hub/ohlao-ops`。
-- `.github/workflows/release-desktop.yml`：推入 `v*` 标签后自动编译并上传桌面端压缩包、Windows 独立 `.exe` 与便携 `.cmd`。
+- `.github/workflows/release-desktop.yml`：推入 `v*` 标签后自动编译并上传桌面端压缩包与 Windows 独立 `.exe`。
 - `scripts/release.py`：本地统一维护入口（`audit` / `verify` / `plan`）。
 
 ## 生产零停机更新（`deploy/ops-release-deploy.sh`）

@@ -332,7 +332,6 @@ func compileSPAIndexHTML(rawTemplate, prefix string) compiledSPAIndex {
 	html = strings.ReplaceAll(html, `href="./assets/`, `href="`+assetBase)
 	html = strings.ReplaceAll(html, `"./assets/`, `"`+assetBase)
 	html = strings.ReplaceAll(html, `href="./icon`, `href="`+rootAssetPrefix+`icon`)
-	html = strings.ReplaceAll(html, `href="./apple-icon`, `href="`+rootAssetPrefix+`apple-icon`)
 
 	encodedPrefix, err := json.Marshal(prefix)
 	if err != nil {

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build standalone zero-CGO OHLao Ops desktop bundles, standalone .exe, and portable .cmd launcher.
+"""Build standalone zero-CGO OHLao Ops desktop bundles and standalone .exe.
 
 Always restores web/dist/ back to a clean .gitkeep placeholder after packaging so
 tracked repository state stays spotless.
@@ -29,28 +29,6 @@ ALL_TARGETS = [
     ("darwin", "amd64"),
     ("linux", "amd64"),
 ]
-
-PORTABLE_CMD_CONTENT = "\r\n".join([
-    "@echo off",
-    "setlocal EnableExtensions",
-    "chcp 65001 >nul 2>&1",
-    "cd /d \"%~dp0\"",
-    "",
-    "if exist \"%~dp0ohlao-ops-desktop.exe\" (",
-    "  start \"\" \"%~dp0ohlao-ops-desktop.exe\" -portable %*",
-    "  exit /b 0",
-    ")",
-    "",
-    "for %%F in (\"%~dp0ohlao-ops-desktop-*.exe\") do (",
-    "  start \"\" \"%%~fF\" -portable %*",
-    "  exit /b 0",
-    ")",
-    "",
-    "echo [ERROR] ohlao-ops-desktop executable not found in \"%~dp0\".",
-    "pause",
-    "exit /b 1",
-    "",
-])
 
 MACOS_PORTABLE_COMMAND_CONTENT = "\n".join([
     "#!/usr/bin/env bash",
@@ -138,11 +116,6 @@ def restore_web_dist() -> None:
         gitkeep.write_text("", encoding="utf-8")
 
 
-def write_portable_cmd(dest: pathlib.Path) -> pathlib.Path:
-    dest.write_bytes(PORTABLE_CMD_CONTENT.encode("ascii"))
-    return dest
-
-
 def build_target(go_bin: str, goos: str, goarch: str, version: str) -> list[pathlib.Path]:
     ext = ".exe" if goos == "windows" else ""
     bin_name = f"ohlao-ops-desktop{ext}"
@@ -161,7 +134,7 @@ def build_target(go_bin: str, goos: str, goarch: str, version: str) -> list[path
 
     readme_hint = (
         f"OHLao Ops Desktop {version} ({goos}/{goarch})\n"
-        "- Windows: 双击 ohlao-ops-desktop.exe 启动；运行 ohlao-ops-desktop-portable.cmd 启用同级 data/ 便携模式。\n"
+        "- Windows: 双击 ohlao-ops-desktop.exe 启动；如需数据存于同级 data/ 目录，可通过命令行参数 -portable 启动。\n"
         "- macOS: 双击 OHLao Ops.app 启动；首次运行若提示开发者未验证，或需便携模式，双击 ohlao-ops-desktop-portable.command。\n"
         "- Linux: 运行 ./ohlao-ops-desktop（支持 -portable 参数）。\n"
     )
@@ -172,19 +145,14 @@ def build_target(go_bin: str, goos: str, goarch: str, version: str) -> list[path
     base_name = f"ohlao-ops-desktop-{clean_version}-{goos}-{goarch}"
     outputs: list[pathlib.Path] = []
     if goos == "windows":
-        staged_cmd = write_portable_cmd(stage_dir / "ohlao-ops-desktop-portable.cmd")
         standalone_exe = OUT_DIR / f"{base_name}.exe"
         shutil.copy2(binary_path, standalone_exe)
         outputs.append(standalone_exe)
-
-        top_cmd = write_portable_cmd(OUT_DIR / "ohlao-ops-desktop-portable.cmd")
-        outputs.append(top_cmd)
 
         archive_path = OUT_DIR / f"{base_name}.zip"
         with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
             for file in stage_dir.iterdir():
                 zf.write(file, arcname=file.name)
-        _ = staged_cmd
         outputs.append(archive_path)
     elif goos == "darwin":
         bundle_dir = stage_dir / "OHLao Ops.app"
@@ -255,7 +223,7 @@ def write_checksums(artifacts: list[pathlib.Path]) -> pathlib.Path:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Build standalone OHLao Ops desktop packages")
-    parser.add_argument("--version", default="v1.3.5", help="Release version tag")
+    parser.add_argument("--version", default="v1.3.6", help="Release version tag")
     parser.add_argument("--target", action="append", default=[], help="Target OS/ARCH (e.g. windows/amd64)")
     parser.add_argument("--all", action="store_true", help="Build all desktop targets")
     parser.add_argument("--skip-frontend", action="store_true", help="Reuse existing frontend/dist")

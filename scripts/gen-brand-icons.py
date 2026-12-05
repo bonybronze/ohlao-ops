@@ -177,12 +177,9 @@ def main() -> int:
 
     dark_master.resize((32, 32), Image.Resampling.LANCZOS).save(PUBLIC_DIR / "icon-dark-32x32.png", format="PNG")
     light_master.resize((32, 32), Image.Resampling.LANCZOS).save(PUBLIC_DIR / "icon-light-32x32.png", format="PNG")
-    dark_master.resize((180, 180), Image.Resampling.LANCZOS).save(PUBLIC_DIR / "apple-icon.png", format="PNG")
-    dark_master.resize((192, 192), Image.Resampling.LANCZOS).save(PUBLIC_DIR / "icon-192.png", format="PNG")
-    dark_master.resize((512, 512), Image.Resampling.LANCZOS).save(PUBLIC_DIR / "icon-512.png", format="PNG")
     (PUBLIC_DIR / "icon.svg").write_text(build_svg(), encoding="utf-8")
 
-    print(f"Generated {DESKTOP_ICO}, {DESKTOP_ICNS} and web/iOS brand assets in {PUBLIC_DIR}")
+    print(f"Generated {DESKTOP_ICO}, {DESKTOP_ICNS} and web brand assets in {PUBLIC_DIR}")
     return 0
 
 
