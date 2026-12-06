@@ -13,10 +13,13 @@ import {
   Loader2,
   Pencil,
   Plus,
+  Power,
+  PowerOff,
   RefreshCw,
   Search,
   Send,
   Trash2,
+  X,
 } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -68,6 +71,26 @@ import { cn } from "@/lib/utils"
 
 type SyncFilter = "all" | "synced" | "unsynced" | "active" | "disabled"
 type DeleteLinkAction = "disable_and_unbind" | "delete_account" | "none"
+type BulkGroupMode = "add" | "remove" | "replace"
+
+interface BulkRunResult {
+  done: number
+  total: number
+  success: number
+  failed: Array<{ label: string; error: string }>
+}
+
+interface BulkGroupConflictItem {
+  account: ChannelKeyLinkedAccount
+  targetGroupIDs: number[]
+  error: string
+}
+
+interface BulkSyncConflictItem {
+  item: ChannelKeyWorkspaceItem
+  payload: Record<string, unknown>
+  error: string
+}
 
 interface KeyFormState {
   name: string
@@ -178,6 +201,47 @@ function formatQuotaAndExpiry(item: ChannelKeyWorkspaceItem): string {
       ? `到期 ${dateTime(new Date(item.expired_time * 1000).toISOString())}`
       : "永不过期"
   return `${quotaText} · ${expiryText}`
+}
+
+function buildUpstreamUpdatePayloadFromItem(
+  channelType: string,
+  item: ChannelKeyWorkspaceItem,
+  status: "active" | "disabled",
+): Record<string, unknown> {
+  if (channelType === "newapi") {
+    return {
+      name: item.name,
+      status,
+      group: item.group ?? "",
+      remain_quota: item.quota ?? 0,
+      unlimited_quota: !!item.unlimited_quota,
+      expired_time: item.expired_time ?? -1,
+      model_limits_enabled: !!item.model_limits_enabled,
+      model_limits: item.model_limits ?? "",
+      allow_ips: item.allow_ips ?? "",
+      cross_group_retry: !!item.cross_group_retry,
+    }
+  }
+  return {
+    name: item.name,
+    status,
+    group_id: item.group_id ?? undefined,
+    quota: item.quota ?? 0,
+    expires_at: item.expires_at ?? "",
+    ip_whitelist: item.ip_whitelist ?? [],
+    ip_blacklist: item.ip_blacklist ?? [],
+    rate_limit_5h: item.rate_limit_5h ?? 0,
+    rate_limit_1d: item.rate_limit_1d ?? 0,
+    rate_limit_7d: item.rate_limit_7d ?? 0,
+  }
+}
+
+function resolveKeyPlatform(item: ChannelKeyWorkspaceItem, groups: ChannelKeyUpstreamGroupItem[]): string {
+  const groupName = item.group_name || item.group || ""
+  const matched = groups.find(
+    (g) => (item.group_id != null && g.id === item.group_id) || (groupName && g.name === groupName),
+  )
+  return matched?.inferred_platform || "openai"
 }
 
 function splitLines(value: string): string[] {
@@ -460,6 +524,7 @@ export default function ChannelKeysPage() {
   const [syncFilter, setSyncFilter] = useState<SyncFilter>("all")
   const [revealedKeys, setRevealedKeys] = useState<Record<number, string>>({})
   const [revealingID, setRevealingID] = useState<number | null>(null)
+  const [selectedKeyIDs, setSelectedKeyIDs] = useState<number[]>([])
 
   // Dialog states
   const [keyDialogOpen, setKeyDialogOpen] = useState(false)
@@ -488,6 +553,43 @@ export default function ChannelKeysPage() {
   const [deleteLinkAction, setDeleteLinkAction] = useState<DeleteLinkAction>("disable_and_unbind")
   const [deletingSubmit, setDeletingSubmit] = useState(false)
 
+  // Bulk groups dialog states
+  const [bulkGroupsOpen, setBulkGroupsOpen] = useState(false)
+  const [bulkGroupAccounts, setBulkGroupAccounts] = useState<ChannelKeyLinkedAccount[]>([])
+  const [bulkGroupMode, setBulkGroupMode] = useState<BulkGroupMode>("add")
+  const [bulkGroupIDs, setBulkGroupIDs] = useState<number[]>([])
+  const [bulkGroupSearch, setBulkGroupSearch] = useState("")
+  const [bulkGroupRunning, setBulkGroupRunning] = useState(false)
+  const [bulkGroupProgress, setBulkGroupProgress] = useState<BulkRunResult | null>(null)
+  const [bulkGroupConflicts, setBulkGroupConflicts] = useState<BulkGroupConflictItem[]>([])
+
+  // Bulk sync to Sub2API dialog states
+  const [bulkSyncOpen, setBulkSyncOpen] = useState(false)
+  const [bulkSyncItems, setBulkSyncItems] = useState<ChannelKeyWorkspaceItem[]>([])
+  const [bulkSyncPlatform, setBulkSyncPlatform] = useState("auto")
+  const [bulkSyncBaseURL, setBulkSyncBaseURL] = useState("")
+  const [bulkSyncConcurrency, setBulkSyncConcurrency] = useState("10")
+  const [bulkSyncPriority, setBulkSyncPriority] = useState("10")
+  const [bulkSyncRateMult, setBulkSyncRateMult] = useState("")
+  const [bulkSyncGroupIDs, setBulkSyncGroupIDs] = useState<number[]>([])
+  const [bulkSyncConfirmMixed, setBulkSyncConfirmMixed] = useState(false)
+  const [bulkSyncRunning, setBulkSyncRunning] = useState(false)
+  const [bulkSyncProgress, setBulkSyncProgress] = useState<BulkRunResult | null>(null)
+  const [bulkSyncConflicts, setBulkSyncConflicts] = useState<BulkSyncConflictItem[]>([])
+
+  // Bulk status dialog states
+  const [bulkStatusTarget, setBulkStatusTarget] = useState<"active" | "disabled" | null>(null)
+  const [bulkStatusItems, setBulkStatusItems] = useState<ChannelKeyWorkspaceItem[]>([])
+  const [bulkStatusRunning, setBulkStatusRunning] = useState(false)
+  const [bulkStatusProgress, setBulkStatusProgress] = useState<BulkRunResult | null>(null)
+
+  // Bulk delete dialog states
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false)
+  const [bulkDeleteItems, setBulkDeleteItems] = useState<ChannelKeyWorkspaceItem[]>([])
+  const [bulkDeleteAction, setBulkDeleteAction] = useState<DeleteLinkAction>("disable_and_unbind")
+  const [bulkDeleteRunning, setBulkDeleteRunning] = useState(false)
+  const [bulkDeleteProgress, setBulkDeleteProgress] = useState<BulkRunResult | null>(null)
+
   const loadWorkspace = useCallback(
     async (channelID: number, syncRates = false) => {
       if (syncRates) setSyncingRates(true)
@@ -497,6 +599,7 @@ export default function ChannelKeysPage() {
         const suffix = syncRates ? "?sync_rates=1" : ""
         const res = await apiFetch<ChannelKeyWorkspaceResponse>(`/channels/${channelID}/keys-workspace${suffix}`)
         setWorkspace(res)
+        setSelectedKeyIDs((prev) => prev.filter((id) => res.items.some((item) => item.id === id)))
         if (syncRates) {
           if (res.rate_sync_error) {
             toast.warning(`上游倍率同步部分异常：${res.rate_sync_error}`)
@@ -517,6 +620,7 @@ export default function ChannelKeysPage() {
 
   useEffect(() => {
     setRevealedKeys({})
+    setSelectedKeyIDs([])
     if (selectedChannelID != null) {
       void loadWorkspace(selectedChannelID, false)
     } else {
@@ -557,6 +661,55 @@ export default function ChannelKeysPage() {
       )
     })
   }, [workspace?.items, search, syncFilter])
+
+  const selectedIDSet = useMemo(() => new Set(selectedKeyIDs), [selectedKeyIDs])
+  const selectedVisibleItems = useMemo(
+    () => filteredItems.filter((item) => selectedIDSet.has(item.id)),
+    [filteredItems, selectedIDSet],
+  )
+  const allVisibleSelected = filteredItems.length > 0 && selectedVisibleItems.length === filteredItems.length
+  const someVisibleSelected = selectedVisibleItems.length > 0 && selectedVisibleItems.length < filteredItems.length
+
+  const selectedLinkedAccounts = useMemo(() => {
+    const map = new Map<number, ChannelKeyLinkedAccount>()
+    for (const item of selectedVisibleItems) {
+      for (const acc of item.linked_accounts) {
+        if (!map.has(acc.id)) map.set(acc.id, acc)
+      }
+    }
+    return Array.from(map.values())
+  }, [selectedVisibleItems])
+
+  const selectedUnsyncedItems = useMemo(
+    () => selectedVisibleItems.filter((item) => !item.synced_to_sub2api),
+    [selectedVisibleItems],
+  )
+  const selectedDisabledItems = useMemo(
+    () => selectedVisibleItems.filter((item) => item.status !== "active"),
+    [selectedVisibleItems],
+  )
+  const selectedActiveItems = useMemo(
+    () => selectedVisibleItems.filter((item) => item.status === "active"),
+    [selectedVisibleItems],
+  )
+
+  function toggleSelectKey(id: number, checked: boolean) {
+    setSelectedKeyIDs((prev) => (checked ? (prev.includes(id) ? prev : [...prev, id]) : prev.filter((x) => x !== id)))
+  }
+
+  function toggleSelectAllVisible(checked: boolean | "indeterminate") {
+    const visibleIDs = filteredItems.map((item) => item.id)
+    const visibleSet = new Set(visibleIDs)
+    if (checked === true) {
+      setSelectedKeyIDs((prev) => {
+        const next = new Set(prev)
+        for (const id of visibleIDs) next.add(id)
+        return Array.from(next)
+      })
+    } else {
+      setSelectedKeyIDs((prev) => prev.filter((id) => !visibleSet.has(id)))
+    }
+  }
 
   async function revealSecret(item: ChannelKeyWorkspaceItem): Promise<string> {
     if (!selectedChannelID) throw new Error("渠道未选择")
@@ -879,6 +1032,362 @@ export default function ChannelKeysPage() {
     }
   }
 
+  const bulkGroupPlatforms = useMemo(() => {
+    const set = new Set<string>()
+    for (const acc of bulkGroupAccounts) {
+      const p = acc.platform.trim().toLowerCase()
+      if (p) set.add(p)
+    }
+    return set
+  }, [bulkGroupAccounts])
+
+  const bulkGroupCandidates = useMemo(() => {
+    const kw = bulkGroupSearch.trim().toLowerCase()
+    return sub2Groups.filter((g) => {
+      const p = g.platform.trim().toLowerCase()
+      if (bulkGroupPlatforms.size > 0 && p && !bulkGroupPlatforms.has(p)) return false
+      if (!kw) return true
+      return g.name.toLowerCase().includes(kw) || String(g.id).includes(kw) || p.includes(kw)
+    })
+  }, [sub2Groups, bulkGroupPlatforms, bulkGroupSearch])
+
+  const bulkSyncPlatforms = useMemo(() => {
+    if (bulkSyncPlatform !== "auto") return new Set([bulkSyncPlatform.toLowerCase()])
+    const set = new Set<string>()
+    for (const item of bulkSyncItems) {
+      set.add(resolveKeyPlatform(item, upstreamGroups).toLowerCase())
+    }
+    return set
+  }, [bulkSyncPlatform, bulkSyncItems, upstreamGroups])
+
+  const bulkSyncGroupCandidates = useMemo(
+    () =>
+      sub2Groups.filter((g) => {
+        const p = g.platform.trim().toLowerCase()
+        return bulkSyncPlatforms.size === 0 || !p || bulkSyncPlatforms.has(p)
+      }),
+    [sub2Groups, bulkSyncPlatforms],
+  )
+
+  function openBulkGroupsDialog() {
+    if (selectedLinkedAccounts.length === 0) return
+    setBulkGroupAccounts(selectedLinkedAccounts)
+    setBulkGroupMode("add")
+    setBulkGroupIDs([])
+    setBulkGroupSearch("")
+    setBulkGroupProgress(null)
+    setBulkGroupConflicts([])
+    setBulkGroupsOpen(true)
+  }
+
+  async function runBulkGroupUpdate(onlyConflicts = false) {
+    if (!selectedChannelID) return
+    const selectedGroupByID = new Map<number, ChannelKeySub2APIGroupOption>()
+    for (const g of sub2Groups) selectedGroupByID.set(g.id, g)
+
+    const tasks = onlyConflicts
+      ? bulkGroupConflicts.map((c) => ({ account: c.account, targetGroupIDs: c.targetGroupIDs }))
+      : bulkGroupAccounts.map((acc) => {
+          const accPlat = acc.platform.trim().toLowerCase()
+          const matchingPickedIDs = bulkGroupIDs.filter((gid) => {
+            const g = selectedGroupByID.get(gid)
+            const gPlat = g?.platform?.trim().toLowerCase() || ""
+            return !accPlat || !gPlat || gPlat === accPlat
+          })
+          const existingIDs = acc.groups.map((g) => g.id)
+          let targetIDs: number[]
+          if (bulkGroupMode === "add") {
+            targetIDs = Array.from(new Set([...existingIDs, ...matchingPickedIDs]))
+          } else if (bulkGroupMode === "remove") {
+            const removeSet = new Set(matchingPickedIDs)
+            targetIDs = existingIDs.filter((id) => !removeSet.has(id))
+          } else {
+            targetIDs = Array.from(new Set(matchingPickedIDs))
+          }
+          targetIDs.sort((a, b) => a - b)
+          return { account: acc, targetGroupIDs: targetIDs }
+        })
+
+    if (tasks.length === 0) return
+    setBulkGroupRunning(true)
+    const nextFailed: Array<{ label: string; error: string }> = []
+    const nextConflicts: BulkGroupConflictItem[] = []
+    let success = 0
+    setBulkGroupProgress({ done: 0, total: tasks.length, success: 0, failed: [] })
+
+    for (let i = 0; i < tasks.length; i++) {
+      const t = tasks[i]
+      try {
+        await apiFetch(`/channels/${selectedChannelID}/keys-workspace/accounts/${t.account.id}/groups`, {
+          method: "PUT",
+          body: JSON.stringify({
+            group_ids: t.targetGroupIDs,
+            confirm_mixed_channel_risk: onlyConflicts,
+          }),
+        })
+        success++
+      } catch (e) {
+        const err = e as Error & { body?: { mixed_channel_conflict?: boolean } }
+        if (err.body?.mixed_channel_conflict && !onlyConflicts) {
+          nextConflicts.push({
+            account: t.account,
+            targetGroupIDs: t.targetGroupIDs,
+            error: err.message || "存在混合渠道风险",
+          })
+        } else {
+          nextFailed.push({
+            label: `#${t.account.id} ${t.account.name}`,
+            error: err.message || "更新失败",
+          })
+        }
+      }
+      setBulkGroupProgress({
+        done: i + 1,
+        total: tasks.length,
+        success,
+        failed: [...nextFailed],
+      })
+    }
+
+    setBulkGroupConflicts(nextConflicts)
+    setBulkGroupRunning(false)
+    if (success > 0) {
+      await loadWorkspace(selectedChannelID, false)
+    }
+    if (nextFailed.length === 0 && nextConflicts.length === 0) {
+      toast.success(`已批量更新 ${success} 个 Sub2API 账号分组`)
+      setBulkGroupsOpen(false)
+    } else if (success > 0) {
+      toast.warning(`已更新 ${success} 个账号，${nextConflicts.length + nextFailed.length} 个需关注`)
+    }
+  }
+
+  function openBulkSyncDialog() {
+    if (selectedUnsyncedItems.length === 0 || !channel) return
+    setBulkSyncItems(selectedUnsyncedItems)
+    setBulkSyncPlatform("auto")
+    setBulkSyncBaseURL("")
+    const firstPlat = resolveKeyPlatform(selectedUnsyncedItems[0], upstreamGroups)
+    const def = defaultForPlatform(workspace, firstPlat)
+    setBulkSyncConcurrency(String(def.concurrency || 10))
+    setBulkSyncPriority(String(def.priority || 10))
+    setBulkSyncRateMult("")
+    setBulkSyncGroupIDs([])
+    setBulkSyncConfirmMixed(false)
+    setBulkSyncProgress(null)
+    setBulkSyncConflicts([])
+    setBulkSyncOpen(true)
+  }
+
+  async function runBulkSync(onlyConflicts = false) {
+    if (!selectedChannelID || !channel) return
+    let tasks: Array<{ item: ChannelKeyWorkspaceItem; payload: Record<string, unknown> }>
+    if (onlyConflicts) {
+      tasks = bulkSyncConflicts.map((c) => ({
+        item: c.item,
+        payload: { ...c.payload, confirm_mixed_channel_risk: true },
+      }))
+    } else {
+      let conc = 10
+      let prio = 10
+      let rateMult: number | null = null
+      try {
+        conc = optionalInt(bulkSyncConcurrency) ?? 10
+        prio = optionalInt(bulkSyncPriority) ?? 10
+        rateMult = optionalFloat(bulkSyncRateMult) ?? null
+      } catch (e) {
+        toast.error((e as Error).message || "参数格式有误")
+        return
+      }
+      const groupByID = new Map<number, ChannelKeySub2APIGroupOption>()
+      for (const g of sub2Groups) groupByID.set(g.id, g)
+      const chPrefix = channel.name ? `${channel.name} · ` : ""
+
+      tasks = bulkSyncItems.map((item) => {
+        const plat = bulkSyncPlatform === "auto" ? resolveKeyPlatform(item, upstreamGroups) : bulkSyncPlatform
+        const def = defaultForPlatform(workspace, plat)
+        const groupLabel = item.group_name || item.group || ""
+        const baseURL = bulkSyncBaseURL.trim() || def.base_url
+        const scopedGroupIDs = bulkSyncGroupIDs.filter((gid) => {
+          const g = groupByID.get(gid)
+          const gPlat = g?.platform?.trim().toLowerCase() || ""
+          return !gPlat || gPlat === plat.toLowerCase()
+        })
+        return {
+          item,
+          payload: {
+            name: `${chPrefix}${groupLabel || item.name}`,
+            platform: plat,
+            base_url: baseURL,
+            group_ids: scopedGroupIDs,
+            proxy_id: def.proxy_id ?? null,
+            concurrency: conc,
+            priority: prio,
+            rate_multiplier: rateMult,
+            confirm_mixed_channel_risk: bulkSyncConfirmMixed,
+          },
+        }
+      })
+    }
+
+    if (tasks.length === 0) return
+    setBulkSyncRunning(true)
+    const nextFailed: Array<{ label: string; error: string }> = []
+    const nextConflicts: BulkSyncConflictItem[] = []
+    const succeededIDs: number[] = []
+    setBulkSyncProgress({ done: 0, total: tasks.length, success: 0, failed: [] })
+
+    for (let i = 0; i < tasks.length; i++) {
+      const t = tasks[i]
+      try {
+        await apiFetch(`/channels/${selectedChannelID}/api-keys/${t.item.id}/sync-to-sub2api`, {
+          method: "POST",
+          body: JSON.stringify(t.payload),
+        })
+        succeededIDs.push(t.item.id)
+      } catch (e) {
+        const err = e as Error & { body?: { mixed_channel_conflict?: boolean } }
+        if (err.body?.mixed_channel_conflict && !onlyConflicts && !bulkSyncConfirmMixed) {
+          nextConflicts.push({
+            item: t.item,
+            payload: t.payload,
+            error: err.message || "存在混合渠道风险",
+          })
+        } else {
+          nextFailed.push({
+            label: `${t.item.name} (#${t.item.id})`,
+            error: err.message || "发送失败",
+          })
+        }
+      }
+      setBulkSyncProgress({
+        done: i + 1,
+        total: tasks.length,
+        success: succeededIDs.length,
+        failed: [...nextFailed],
+      })
+    }
+
+    setBulkSyncConflicts(nextConflicts)
+    setBulkSyncRunning(false)
+    if (succeededIDs.length > 0) {
+      const doneSet = new Set(succeededIDs)
+      setSelectedKeyIDs((prev) => prev.filter((id) => !doneSet.has(id)))
+      await loadWorkspace(selectedChannelID, false)
+    }
+    if (nextFailed.length === 0 && nextConflicts.length === 0) {
+      toast.success(`已将 ${succeededIDs.length} 把密钥批量发送到 Sub2API`)
+      setBulkSyncOpen(false)
+    } else if (succeededIDs.length > 0) {
+      toast.warning(`已发送 ${succeededIDs.length} 条，${nextConflicts.length + nextFailed.length} 条需关注`)
+    }
+  }
+
+  function openBulkStatusDialog(target: "active" | "disabled") {
+    const items = target === "active" ? selectedDisabledItems : selectedActiveItems
+    if (items.length === 0) return
+    setBulkStatusItems(items)
+    setBulkStatusProgress(null)
+    setBulkStatusTarget(target)
+  }
+
+  async function runBulkStatus() {
+    if (!selectedChannelID || !channel || !bulkStatusTarget) return
+    setBulkStatusRunning(true)
+    const nextFailed: Array<{ label: string; error: string }> = []
+    let success = 0
+    setBulkStatusProgress({ done: 0, total: bulkStatusItems.length, success: 0, failed: [] })
+
+    for (let i = 0; i < bulkStatusItems.length; i++) {
+      const item = bulkStatusItems[i]
+      try {
+        await apiFetch(`/channels/${selectedChannelID}/api-keys/${item.id}`, {
+          method: "PUT",
+          body: JSON.stringify(buildUpstreamUpdatePayloadFromItem(channel.type, item, bulkStatusTarget)),
+        })
+        success++
+      } catch (e) {
+        nextFailed.push({
+          label: `${item.name} (#${item.id})`,
+          error: (e as Error).message || "更新失败",
+        })
+      }
+      setBulkStatusProgress({
+        done: i + 1,
+        total: bulkStatusItems.length,
+        success,
+        failed: [...nextFailed],
+      })
+    }
+
+    setBulkStatusRunning(false)
+    if (success > 0) {
+      await loadWorkspace(selectedChannelID, false)
+    }
+    const label = bulkStatusTarget === "active" ? "启用" : "停用"
+    if (nextFailed.length === 0) {
+      toast.success(`已批量${label} ${success} 把上游密钥`)
+      setBulkStatusTarget(null)
+    } else if (success > 0) {
+      toast.warning(`已${label} ${success} 条，${nextFailed.length} 条失败`)
+    }
+  }
+
+  function openBulkDeleteDialog() {
+    if (selectedVisibleItems.length === 0) return
+    const hasLinked = selectedVisibleItems.some((item) => item.linked_accounts.length > 0)
+    setBulkDeleteItems(selectedVisibleItems)
+    setBulkDeleteAction(hasLinked && workspace?.can_write ? "disable_and_unbind" : "none")
+    setBulkDeleteProgress(null)
+    setBulkDeleteOpen(true)
+  }
+
+  async function runBulkDelete() {
+    if (!selectedChannelID) return
+    setBulkDeleteRunning(true)
+    const nextFailed: Array<{ label: string; error: string }> = []
+    const deletedIDs: number[] = []
+    setBulkDeleteProgress({ done: 0, total: bulkDeleteItems.length, success: 0, failed: [] })
+
+    for (let i = 0; i < bulkDeleteItems.length; i++) {
+      const item = bulkDeleteItems[i]
+      try {
+        await apiFetch(`/channels/${selectedChannelID}/api-keys/${item.id}/delete`, {
+          method: "POST",
+          body: JSON.stringify({
+            sub2api_action: item.linked_accounts.length > 0 ? bulkDeleteAction : "none",
+            account_ids: item.linked_accounts.map((a) => a.id),
+          }),
+        })
+        deletedIDs.push(item.id)
+      } catch (e) {
+        nextFailed.push({
+          label: `${item.name} (#${item.id})`,
+          error: (e as Error).message || "删除失败",
+        })
+      }
+      setBulkDeleteProgress({
+        done: i + 1,
+        total: bulkDeleteItems.length,
+        success: deletedIDs.length,
+        failed: [...nextFailed],
+      })
+    }
+
+    setBulkDeleteRunning(false)
+    if (deletedIDs.length > 0) {
+      const delSet = new Set(deletedIDs)
+      setSelectedKeyIDs((prev) => prev.filter((id) => !delSet.has(id)))
+      await loadWorkspace(selectedChannelID, false)
+    }
+    if (nextFailed.length === 0) {
+      toast.success(`已批量删除 ${deletedIDs.length} 把密钥`)
+      setBulkDeleteOpen(false)
+    } else if (deletedIDs.length > 0) {
+      toast.warning(`已删除 ${deletedIDs.length} 把密钥，${nextFailed.length} 把失败`)
+    }
+  }
+
   const sub2GroupsForCreate = useMemo(
     () => sub2Groups.filter((g) => g.platform.toLowerCase() === form.sub2_platform.toLowerCase()),
     [sub2Groups, form.sub2_platform],
@@ -1018,6 +1527,97 @@ export default function ChannelKeysPage() {
           </div>
         </div>
 
+        {selectedVisibleItems.length > 0 ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-muted/20 px-4 py-2">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="font-medium text-foreground tabular-nums">已选 {selectedVisibleItems.length} 项</span>
+              <span className="text-muted-foreground tabular-nums">
+                已接入 {selectedVisibleItems.length - selectedUnsyncedItems.length} · 未接入 {selectedUnsyncedItems.length}
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="h-6 gap-1 px-1.5 text-xs text-muted-foreground hover:text-foreground"
+                onClick={() => setSelectedKeyIDs([])}
+              >
+                <X className="size-3" />
+                清空
+              </Button>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-7 gap-1 px-2.5 text-xs"
+                disabled={selectedLinkedAccounts.length === 0 || !workspace?.can_write}
+                title={
+                  !workspace?.can_write
+                    ? workspace?.write_disabled_reason || "只读保护"
+                    : selectedLinkedAccounts.length === 0
+                      ? "请先勾选已接入 Sub2API 的密钥"
+                      : "批量追加、移出或替换我方分组"
+                }
+                onClick={openBulkGroupsDialog}
+              >
+                <Layers className="size-3" />
+                批量改分组
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-7 gap-1 border-brand/40 px-2.5 text-xs text-brand hover:bg-brand/10 hover:text-brand"
+                disabled={selectedUnsyncedItems.length === 0 || !workspace?.can_write}
+                title={
+                  !workspace?.can_write
+                    ? workspace?.write_disabled_reason || "只读保护"
+                    : selectedUnsyncedItems.length === 0
+                      ? "所选密钥均已接入 Sub2API"
+                      : "批量发送到我方 Sub2API"
+                }
+                onClick={openBulkSyncDialog}
+              >
+                <Send className="size-3" />
+                批量发 Sub2API ({selectedUnsyncedItems.length})
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-7 gap-1 px-2.5 text-xs"
+                disabled={selectedDisabledItems.length === 0}
+                onClick={() => openBulkStatusDialog("active")}
+              >
+                <Power className="size-3" />
+                批量启用
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-7 gap-1 px-2.5 text-xs"
+                disabled={selectedActiveItems.length === 0}
+                onClick={() => openBulkStatusDialog("disabled")}
+              >
+                <PowerOff className="size-3" />
+                批量停用
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-7 gap-1 border-danger/35 px-2.5 text-xs text-danger hover:bg-danger/10 hover:text-danger"
+                onClick={openBulkDeleteDialog}
+              >
+                <Trash2 className="size-3" />
+                批量删除
+              </Button>
+            </div>
+          </div>
+        ) : null}
+
         <CardContent className="p-0">
           {error ? (
             <div className="m-4 rounded-[var(--ui-radius)] border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">
@@ -1033,9 +1633,16 @@ export default function ChannelKeysPage() {
             <div className="px-4 py-12 text-center text-xs text-muted-foreground">当前筛选条件下暂无上游密钥</div>
           ) : (
             <div className="overflow-x-auto">
-              <Table className="min-w-[960px]">
+              <Table className="min-w-[990px]">
                 <TableHeader className="bg-muted/35">
                   <TableRow>
+                    <TableHead className="w-10">
+                      <Checkbox
+                        checked={allVisibleSelected ? true : someVisibleSelected ? "indeterminate" : false}
+                        onCheckedChange={toggleSelectAllVisible}
+                        aria-label="全选当前列表密钥"
+                      />
+                    </TableHead>
                     <TableHead className="min-w-[150px]">密钥名称</TableHead>
                     <TableHead className="w-[180px]">密钥</TableHead>
                     <TableHead className="min-w-[160px] max-w-[240px]">上游分组</TableHead>
@@ -1051,8 +1658,16 @@ export default function ChannelKeysPage() {
                     const upGroupName = item.group_name || item.group || (item.group_id != null ? `#${item.group_id}` : "—")
                     const revealed = revealedKeys[item.id]
                     const isRevealing = revealingID === item.id
+                    const isSelected = selectedIDSet.has(item.id)
                     return (
-                      <TableRow key={item.id}>
+                      <TableRow key={item.id} data-state={isSelected ? "selected" : undefined}>
+                        <TableCell className="align-middle">
+                          <Checkbox
+                            checked={isSelected}
+                            onCheckedChange={(v) => toggleSelectKey(item.id, v === true)}
+                            aria-label={`选择密钥 ${item.name}`}
+                          />
+                        </TableCell>
                         <TableCell className="align-middle">
                           <div className="min-w-0 space-y-0.5">
                             <div className="flex items-center gap-1.5">
@@ -1695,6 +2310,379 @@ export default function ChannelKeysPage() {
             <Button type="button" variant="destructive" disabled={deletingSubmit} onClick={() => void confirmSafeDelete()}>
               {deletingSubmit ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : null}
               确认删除
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 批量修改我方 Sub2API 分组弹窗 */}
+      <Dialog open={bulkGroupsOpen} onOpenChange={(open) => !bulkGroupRunning && setBulkGroupsOpen(open)}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>批量修改我方 Sub2API 分组</DialogTitle>
+            <DialogDescription>
+              将对 {bulkGroupAccounts.length} 个关联 Sub2API 账号执行分组变更
+              {bulkGroupPlatforms.size > 1 ? "（检测到多平台混选，保存时各账号仅应用同平台分组）" : ""}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 text-xs">
+            <RadioGroup
+              value={bulkGroupMode}
+              onValueChange={(v) => setBulkGroupMode(v as BulkGroupMode)}
+              className="grid grid-cols-3 gap-2"
+            >
+              <label className="flex cursor-pointer items-center gap-2 rounded-md border border-border px-2.5 py-2">
+                <RadioGroupItem value="add" id="bg-mode-add" />
+                <span className="font-medium">追加绑定</span>
+              </label>
+              <label className="flex cursor-pointer items-center gap-2 rounded-md border border-border px-2.5 py-2">
+                <RadioGroupItem value="remove" id="bg-mode-remove" />
+                <span className="font-medium">移出分组</span>
+              </label>
+              <label className="flex cursor-pointer items-center gap-2 rounded-md border border-border px-2.5 py-2">
+                <RadioGroupItem value="replace" id="bg-mode-replace" />
+                <span className="font-medium">覆盖替换</span>
+              </label>
+            </RadioGroup>
+
+            {bulkGroupMode === "replace" && bulkGroupIDs.length === 0 ? (
+              <div className="rounded-md border border-warning/40 bg-warning/10 px-2.5 py-1.5 text-warning">
+                注意：覆盖替换模式下未勾选任何分组时，将清空所选账号的全部已绑分组。
+              </div>
+            ) : null}
+
+            <div className="relative">
+              <Search className="pointer-events-none absolute top-2 left-2.5 size-3.5 text-muted-foreground" />
+              <Input
+                value={bulkGroupSearch}
+                onChange={(e) => setBulkGroupSearch(e.target.value)}
+                placeholder="筛选我方分组..."
+                className="h-8 pl-8 text-xs"
+              />
+            </div>
+
+            <div className="max-h-56 space-y-1 overflow-y-auto rounded-md border border-border p-2">
+              {bulkGroupCandidates.length === 0 ? (
+                <p className="py-4 text-center text-muted-foreground">暂无同平台可用分组</p>
+              ) : (
+                bulkGroupCandidates.map((g) => {
+                  const checked = bulkGroupIDs.includes(g.id)
+                  return (
+                    <label
+                      key={g.id}
+                      className={cn(
+                        "flex cursor-pointer items-center justify-between gap-2 rounded px-2 py-1.5 transition-colors",
+                        checked ? "bg-brand/8 text-foreground" : "hover:bg-muted/60",
+                      )}
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <Checkbox
+                          checked={checked}
+                          onCheckedChange={(v) =>
+                            setBulkGroupIDs((prev) =>
+                              v === true ? (prev.includes(g.id) ? prev : [...prev, g.id]) : prev.filter((id) => id !== g.id),
+                            )
+                          }
+                          aria-label={`批量选择分组 ${g.name}`}
+                        />
+                        <span className="truncate font-medium">{g.name}</span>
+                        {bulkGroupPlatforms.size > 1 ? (
+                          <span className="rounded bg-muted px-1 py-0.2 text-[10px] text-muted-foreground">{g.platform}</span>
+                        ) : null}
+                      </span>
+                      <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">
+                        ×{formatRatio(g.rate_multiplier)}
+                      </span>
+                    </label>
+                  )
+                })
+              )}
+            </div>
+
+            {bulkGroupProgress ? (
+              <div className="space-y-1.5 rounded-md border border-border bg-muted/25 p-2.5">
+                <p className="font-medium tabular-nums">
+                  执行进度：{bulkGroupProgress.done} / {bulkGroupProgress.total}（成功 {bulkGroupProgress.success}，失败 {bulkGroupProgress.failed.length}，混合风险待确认 {bulkGroupConflicts.length}）
+                </p>
+                {bulkGroupProgress.failed.slice(0, 5).map((f, idx) => (
+                  <p key={idx} className="text-danger">
+                    {f.label}：{f.error}
+                  </p>
+                ))}
+                {bulkGroupConflicts.length > 0 ? (
+                  <div className="space-y-1.5 pt-1 text-warning">
+                    <p>以下 {bulkGroupConflicts.length} 个账号触发混合渠道风险（409）：</p>
+                    <p className="text-muted-foreground">
+                      {bulkGroupConflicts.map((c) => `#${c.account.id} ${c.account.name}`).join("、")}
+                    </p>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-7 border-warning/50 text-xs text-warning hover:bg-warning/15"
+                      disabled={bulkGroupRunning}
+                      onClick={() => void runBulkGroupUpdate(true)}
+                    >
+                      确认混合渠道风险并重试冲突项 ({bulkGroupConflicts.length})
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" disabled={bulkGroupRunning} onClick={() => setBulkGroupsOpen(false)}>
+              关闭
+            </Button>
+            <Button
+              type="button"
+              disabled={bulkGroupRunning || (bulkGroupMode !== "replace" && bulkGroupIDs.length === 0)}
+              onClick={() => void runBulkGroupUpdate(false)}
+            >
+              {bulkGroupRunning ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : <Check className="mr-1.5 size-3.5" />}
+              应用分组修改
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 批量发送到我方 Sub2API 弹窗 */}
+      <Dialog open={bulkSyncOpen} onOpenChange={(open) => !bulkSyncRunning && setBulkSyncOpen(open)}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>批量发送到我方 Sub2API</DialogTitle>
+            <DialogDescription>
+              将为 {bulkSyncItems.length} 把未接入密钥自动创建我方 Sub2API 账号（名称默认「渠道名 · 上游分组」）
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 text-xs">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label htmlFor="bsync-plat">目标平台策略</Label>
+                <Select
+                  value={bulkSyncPlatform}
+                  onValueChange={(v) => {
+                    setBulkSyncPlatform(v)
+                    setBulkSyncGroupIDs([])
+                    if (v !== "auto") {
+                      const def = defaultForPlatform(workspace, v)
+                      setBulkSyncConcurrency(String(def.concurrency || 10))
+                      setBulkSyncPriority(String(def.priority || 10))
+                    }
+                  }}
+                >
+                  <SelectTrigger id="bsync-plat">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="auto">按上游分组自动识别</SelectItem>
+                    {PLATFORM_OPTIONS.map((p) => (
+                      <SelectItem key={p.value} value={p.value}>
+                        统一指定为 {p.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="bsync-url">覆盖 Base URL（可选）</Label>
+                <Input
+                  id="bsync-url"
+                  value={bulkSyncBaseURL}
+                  onChange={(e) => setBulkSyncBaseURL(e.target.value)}
+                  placeholder="留空按各平台自动继承"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              <div className="space-y-1">
+                <Label htmlFor="bsync-conc">默认并发</Label>
+                <Input id="bsync-conc" value={bulkSyncConcurrency} onChange={(e) => setBulkSyncConcurrency(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="bsync-prio">默认优先级</Label>
+                <Input id="bsync-prio" value={bulkSyncPriority} onChange={(e) => setBulkSyncPriority(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="bsync-rate">计费倍率</Label>
+                <Input id="bsync-rate" value={bulkSyncRateMult} onChange={(e) => setBulkSyncRateMult(e.target.value)} placeholder="留空默认" />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>默认挂载我方分组（按各账号平台自动匹配）</Label>
+              <div className="grid max-h-36 grid-cols-2 gap-1.5 overflow-y-auto rounded-md border border-border p-2">
+                {bulkSyncGroupCandidates.length === 0 ? (
+                  <span className="col-span-2 py-2 text-center text-muted-foreground">暂无可用同平台分组</span>
+                ) : (
+                  bulkSyncGroupCandidates.map((g) => (
+                    <label key={g.id} className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 hover:bg-muted/50">
+                      <Checkbox
+                        checked={bulkSyncGroupIDs.includes(g.id)}
+                        onCheckedChange={(v) =>
+                          setBulkSyncGroupIDs((prev) =>
+                            v === true ? (prev.includes(g.id) ? prev : [...prev, g.id]) : prev.filter((id) => id !== g.id),
+                          )
+                        }
+                      />
+                      <span className="truncate">{g.name}</span>
+                      {bulkSyncPlatforms.size > 1 ? (
+                        <span className="ml-auto text-[10px] text-muted-foreground">{g.platform}</span>
+                      ) : null}
+                    </label>
+                  ))
+                )}
+              </div>
+            </div>
+
+            <label className="flex cursor-pointer items-center gap-2">
+              <Checkbox checked={bulkSyncConfirmMixed} onCheckedChange={(v) => setBulkSyncConfirmMixed(v === true)} />
+              <span className="text-muted-foreground">如遇混合渠道风险，确认直接绑定目标分组</span>
+            </label>
+
+            {bulkSyncProgress ? (
+              <div className="space-y-1.5 rounded-md border border-border bg-muted/25 p-2.5">
+                <p className="font-medium tabular-nums">
+                  执行进度：{bulkSyncProgress.done} / {bulkSyncProgress.total}（成功 {bulkSyncProgress.success}，失败 {bulkSyncProgress.failed.length}，混合风险待确认 {bulkSyncConflicts.length}）
+                </p>
+                {bulkSyncProgress.failed.slice(0, 5).map((f, idx) => (
+                  <p key={idx} className="text-danger">
+                    {f.label}：{f.error}
+                  </p>
+                ))}
+                {bulkSyncConflicts.length > 0 ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 border-warning/50 text-xs text-warning hover:bg-warning/15"
+                    disabled={bulkSyncRunning}
+                    onClick={() => void runBulkSync(true)}
+                  >
+                    确认混合渠道风险并重试冲突项 ({bulkSyncConflicts.length})
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" disabled={bulkSyncRunning} onClick={() => setBulkSyncOpen(false)}>
+              关闭
+            </Button>
+            <Button type="button" disabled={bulkSyncRunning || bulkSyncItems.length === 0} onClick={() => void runBulkSync(false)}>
+              {bulkSyncRunning ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : <Send className="mr-1.5 size-3.5" />}
+              开始批量发送
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 批量启用 / 停用上游密钥确认弹窗 */}
+      <Dialog open={bulkStatusTarget != null} onOpenChange={(open) => !open && !bulkStatusRunning && setBulkStatusTarget(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{bulkStatusTarget === "active" ? "批量启用上游密钥" : "批量停用上游密钥"}</DialogTitle>
+            <DialogDescription>
+              即将对 {bulkStatusItems.length} 把上游密钥执行{bulkStatusTarget === "active" ? "启用" : "停用"}操作
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2.5 text-xs">
+            <div className="rounded-md border border-border bg-muted/20 p-2.5 text-muted-foreground">
+              涉及密钥：{bulkStatusItems.slice(0, 5).map((i) => i.name).join("、")}
+              {bulkStatusItems.length > 5 ? ` 等 ${bulkStatusItems.length} 把` : ""}
+            </div>
+            {bulkStatusProgress ? (
+              <div className="space-y-1 rounded-md border border-border bg-muted/25 p-2.5">
+                <p className="font-medium tabular-nums">
+                  执行进度：{bulkStatusProgress.done} / {bulkStatusProgress.total}（成功 {bulkStatusProgress.success}，失败 {bulkStatusProgress.failed.length}）
+                </p>
+                {bulkStatusProgress.failed.slice(0, 5).map((f, idx) => (
+                  <p key={idx} className="text-danger">
+                    {f.label}：{f.error}
+                  </p>
+                ))}
+              </div>
+            ) : null}
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" disabled={bulkStatusRunning} onClick={() => setBulkStatusTarget(null)}>
+              取消
+            </Button>
+            <Button type="button" disabled={bulkStatusRunning} onClick={() => void runBulkStatus()}>
+              {bulkStatusRunning ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : null}
+              确认{bulkStatusTarget === "active" ? "启用" : "停用"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 批量安全联动删除弹窗 */}
+      <Dialog open={bulkDeleteOpen} onOpenChange={(open) => !bulkDeleteRunning && setBulkDeleteOpen(open)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>批量安全删除上游密钥</DialogTitle>
+            <DialogDescription>
+              即将删除 {bulkDeleteItems.length} 把上游密钥，共关联{" "}
+              {bulkDeleteItems.reduce((sum, item) => sum + item.linked_accounts.length, 0)} 个我方 Sub2API 账号
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 text-xs">
+            <div className="rounded-md border border-border bg-muted/20 p-2.5 text-muted-foreground">
+              涉及密钥：{bulkDeleteItems.slice(0, 5).map((i) => `${i.name} (#${i.id})`).join("、")}
+              {bulkDeleteItems.length > 5 ? ` 等 ${bulkDeleteItems.length} 把` : ""}
+            </div>
+            {bulkDeleteItems.some((item) => item.linked_accounts.length > 0) ? (
+              <RadioGroup
+                value={bulkDeleteAction}
+                onValueChange={(v) => setBulkDeleteAction(v as DeleteLinkAction)}
+                className="space-y-2"
+              >
+                <label className="flex cursor-pointer items-start gap-2 rounded-md border border-border p-2.5">
+                  <RadioGroupItem value="disable_and_unbind" id="bdel-act-disable" className="mt-0.5" />
+                  <div>
+                    <p className="font-medium text-foreground">停用我方账号并移出分组 + 删除上游密钥（推荐）</p>
+                    <p className="text-muted-foreground">零 401 报错且保留历史账单与日志</p>
+                  </div>
+                </label>
+                <label className="flex cursor-pointer items-start gap-2 rounded-md border border-border p-2.5">
+                  <RadioGroupItem value="delete_account" id="bdel-act-delete" className="mt-0.5" />
+                  <div>
+                    <p className="font-medium text-foreground">同时删除我方 Sub2API 账号 + 删除上游密钥</p>
+                    <p className="text-muted-foreground">彻底清理两端账号与密钥记录</p>
+                  </div>
+                </label>
+                <label className="flex cursor-pointer items-start gap-2 rounded-md border border-border p-2.5">
+                  <RadioGroupItem value="none" id="bdel-act-none" className="mt-0.5" />
+                  <div>
+                    <p className="font-medium text-foreground">仅删除上游密钥</p>
+                    <p className="text-muted-foreground">保持我方 Sub2API 账号不动</p>
+                  </div>
+                </label>
+              </RadioGroup>
+            ) : (
+              <p className="text-muted-foreground">所选密钥均未关联我方 Sub2API 账号，删除后不可恢复。</p>
+            )}
+            {bulkDeleteProgress ? (
+              <div className="space-y-1 rounded-md border border-border bg-muted/25 p-2.5">
+                <p className="font-medium tabular-nums">
+                  执行进度：{bulkDeleteProgress.done} / {bulkDeleteProgress.total}（成功 {bulkDeleteProgress.success}，失败 {bulkDeleteProgress.failed.length}）
+                </p>
+                {bulkDeleteProgress.failed.slice(0, 5).map((f, idx) => (
+                  <p key={idx} className="text-danger">
+                    {f.label}：{f.error}
+                  </p>
+                ))}
+              </div>
+            ) : null}
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" disabled={bulkDeleteRunning} onClick={() => setBulkDeleteOpen(false)}>
+              取消
+            </Button>
+            <Button type="button" variant="destructive" disabled={bulkDeleteRunning} onClick={() => void runBulkDelete()}>
+              {bulkDeleteRunning ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : null}
+              确认批量删除
             </Button>
           </DialogFooter>
         </DialogContent>

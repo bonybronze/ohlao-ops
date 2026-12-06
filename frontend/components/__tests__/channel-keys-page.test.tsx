@@ -239,4 +239,90 @@ describe('ChannelKeysPage', () => {
       expect(delCall?.body).toEqual({ sub2api_action: 'disable_and_unbind', account_ids: [701] })
     })
   })
+
+  it('supports bulk selection, bulk group binding, bulk Sub2API sync, and bulk safe delete', async () => {
+    const calls: Array<{ url: string; method: string; body?: unknown }> = []
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      const method = (init?.method ?? 'GET').toUpperCase()
+      const parsedBody = init?.body ? JSON.parse(String(init.body)) : undefined
+      calls.push({ url, method, body: parsedBody })
+
+      if (url.endsWith('/channels')) {
+        return new Response(
+          JSON.stringify({
+            data: [{ id: 1, name: 'XT Sub2API', type: 'newapi', site_url: 'https://xt.example.com', username: 'admin', monitor_enabled: true, sort_order: 1 }],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )
+      }
+      if (url.endsWith('/channels/1/keys-workspace')) {
+        return new Response(JSON.stringify(buildWorkspacePayload(false)), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }
+      if (url.endsWith('/channels/1/keys-workspace/accounts/701/groups') && method === 'PUT') {
+        return new Response(JSON.stringify({ data: { id: 701, group_ids: [101, 102] } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
+      if (url.endsWith('/channels/1/api-keys/12/sync-to-sub2api') && method === 'POST') {
+        return new Response(JSON.stringify({ data: { id: 702, name: 'XT Sub2API · claude' } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
+      if (url.endsWith('/api-keys/11/delete') || url.endsWith('/api-keys/12/delete')) {
+        return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }
+      return new Response(JSON.stringify({ data: {} }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    render(
+      <MemoryRouter initialEntries={['/channels/keys?channel_id=1']}>
+        <Routes>
+          <Route path="/channels/keys" element={<ChannelKeysPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('sk-plus****1234')).toBeInTheDocument()
+
+    // 1. Select all keys via header checkbox -> bulk toolbar renders
+    fireEvent.click(screen.getByRole('checkbox', { name: '全选当前列表密钥' }))
+    expect(await screen.findByText('已选 2 项')).toBeInTheDocument()
+
+    // 2. Bulk update Sub2API groups (add openai-plus to #701)
+    fireEvent.click(screen.getByRole('button', { name: '批量改分组' }))
+    const groupsDialog = await screen.findByRole('dialog')
+    fireEvent.click(within(groupsDialog).getByRole('checkbox', { name: '批量选择分组 openai-plus' }))
+    fireEvent.click(within(groupsDialog).getByRole('button', { name: '应用分组修改' }))
+    await waitFor(() => {
+      const putCall = calls.find((c) => c.url.endsWith('/accounts/701/groups') && c.method === 'PUT')
+      expect(putCall?.body).toEqual({ group_ids: [101, 102], confirm_mixed_channel_risk: false })
+    })
+
+    // 3. Bulk send unsynced keys to Sub2API -> only sends #12
+    fireEvent.click(screen.getByRole('button', { name: /批量发 Sub2API/ }))
+    const syncDialog = await screen.findByRole('dialog')
+    fireEvent.click(within(syncDialog).getByRole('button', { name: '开始批量发送' }))
+    await waitFor(() => {
+      expect(calls.some((c) => c.url.endsWith('/api-keys/12/sync-to-sub2api') && c.method === 'POST')).toBe(true)
+    })
+    expect(calls.some((c) => c.url.endsWith('/api-keys/11/sync-to-sub2api'))).toBe(false)
+
+    // 4. Re-select all and bulk safe delete
+    fireEvent.click(screen.getByRole('checkbox', { name: '全选当前列表密钥' }))
+    expect(await screen.findByText('已选 2 项')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '批量删除' }))
+    const delDialog = await screen.findByRole('dialog')
+    fireEvent.click(within(delDialog).getByRole('button', { name: '确认批量删除' }))
+    await waitFor(() => {
+      const del11 = calls.find((c) => c.url.endsWith('/api-keys/11/delete'))
+      const del12 = calls.find((c) => c.url.endsWith('/api-keys/12/delete'))
+      expect(del11?.body).toEqual({ sub2api_action: 'disable_and_unbind', account_ids: [701] })
+      expect(del12?.body).toEqual({ sub2api_action: 'none', account_ids: [] })
+    })
+  })
 })

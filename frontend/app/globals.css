@@ -467,39 +467,8 @@
   .ops-shell {
     position: relative;
     isolation: isolate;
-    background: var(--background);
-    background-image:
-      radial-gradient(60rem 26rem at 8% -6%, color-mix(in srgb, var(--brand) 8%, transparent), transparent 64%),
-      radial-gradient(50rem 24rem at 92% 2%, color-mix(in srgb, var(--success) 5.5%, transparent), transparent 60%),
-      radial-gradient(46rem 22rem at 52% 100%, color-mix(in srgb, var(--warning) 4%, transparent), transparent 68%);
-  }
-
-  .dark .ops-shell {
-    background-image:
-      radial-gradient(64rem 28rem at 8% -6%, color-mix(in srgb, var(--brand) 12%, transparent), transparent 64%),
-      radial-gradient(52rem 26rem at 92% 2%, color-mix(in srgb, var(--success) 7%, transparent), transparent 60%),
-      radial-gradient(48rem 24rem at 52% 100%, color-mix(in srgb, var(--brand) 6%, transparent), transparent 68%);
-  }
-
-  [data-ui-design='liquid-glass'] .ops-shell {
-    background-image:
-      radial-gradient(72rem 34rem at 6% -8%, color-mix(in srgb, var(--brand) 14%, transparent), transparent 62%),
-      radial-gradient(56rem 30rem at 94% 4%, color-mix(in srgb, #38bdf8 11%, transparent), transparent 58%),
-      radial-gradient(50rem 26rem at 50% 102%, color-mix(in srgb, var(--success) 6%, transparent), transparent 68%);
-  }
-
-  [data-ui-design='liquid-glass'][data-ui-mode='dark'] .ops-shell {
-    background-image:
-      radial-gradient(72rem 34rem at 6% -8%, color-mix(in srgb, var(--brand) 20%, transparent), transparent 62%),
-      radial-gradient(56rem 30rem at 94% 4%, color-mix(in srgb, #38bdf8 12%, transparent), transparent 58%),
-      radial-gradient(50rem 26rem at 50% 102%, color-mix(in srgb, var(--brand) 8%, transparent), transparent 68%);
-  }
-
-  [data-ui-design='liquid-glass'][data-ui-palette='black-gold'][data-ui-mode='dark'] .ops-shell {
-    background-image:
-      radial-gradient(68rem 32rem at 10% -6%, rgba(226, 190, 104, 0.16), transparent 60%),
-      radial-gradient(54rem 28rem at 92% 6%, rgba(197, 145, 42, 0.11), transparent 58%),
-      radial-gradient(46rem 24rem at 50% 102%, rgba(226, 190, 104, 0.06), transparent 66%);
+    background-color: var(--background);
+    background-image: none;
   }
 
   .ops-workspace-sidebar [data-slot="sidebar-inner"] {
