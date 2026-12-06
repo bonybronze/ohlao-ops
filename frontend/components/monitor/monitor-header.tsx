@@ -51,7 +51,7 @@ import { useAddOwnedSite } from "@/lib/add-owned-site-context"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import { useTriggerRefresh } from "@/lib/refresh-context"
 import { useAppVersion, useChannels, useMainInstanceConfig, useOwnedSites, useSystemCapabilities, useSystemConfig } from "@/lib/queries"
-import type { AppVersion, Channel, ChannelType, OwnedSite } from "@/lib/api-types"
+import type { Channel, ChannelType, OwnedSite } from "@/lib/api-types"
 import { channelTypeLabel, relativeTime } from "@/lib/format"
 import { channelBelongsToSite, isPlatformSite } from "@/features/operations/shared"
 import { toast } from "sonner"
@@ -97,7 +97,6 @@ export function MonitorHeader() {
   const [appearanceLoaded, setAppearanceLoaded] = useState(false)
   const appearanceTriggerRef = useRef<HTMLButtonElement | null>(null)
   const [syncing, setSyncing] = useState(false)
-  const [checkingVersion, setCheckingVersion] = useState(false)
   const [mainInstanceName, setMainInstanceName] = useState(() => readMainInstanceName())
   const [mainInstanceNameDraft, setMainInstanceNameDraft] = useState("")
   const [mainInstanceURLDraft, setMainInstanceURLDraft] = useState("")
@@ -110,7 +109,6 @@ export function MonitorHeader() {
   const [windowMaximized, setWindowMaximized] = useState(false)
 
   const appTitle = normalizeBrandTitle(appVersion.data?.title)
-  const version = appVersion.data?.version?.trim()
   const latestVersion = appVersion.data?.latest_version?.trim()
   const updateAvailable = Boolean(appVersion.data?.update_available && latestVersion)
   const updateURL = safeExternalURL(appVersion.data?.release_url) || safeExternalURL(appVersion.data?.repo_url)
@@ -209,25 +207,6 @@ export function MonitorHeader() {
     }
   }
 
-  async function handleCheckVersion() {
-    setCheckingVersion(true)
-    try {
-      const result = await apiFetch<AppVersion>("/version?force=1")
-      appVersion.setData(result)
-      if (result.update_error) {
-        toast.error(result.update_error)
-      } else if (result.update_available && result.latest_version) {
-        toast.warning(`发现新版本 ${result.latest_version}`)
-      } else {
-        toast.success("当前已是最新版本")
-      }
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "检测更新失败")
-    } finally {
-      setCheckingVersion(false)
-    }
-  }
-
   function selectInstance(id: string) {
     setSelectedInstanceID(id)
   }
@@ -306,22 +285,13 @@ export function MonitorHeader() {
             <h1 className="truncate font-semibold text-foreground">{crumb.page}</h1>
           )}
         </nav>
-        {version ? (
-          <div className="hidden shrink-0 items-center gap-1.5 rounded-full border border-border/60 bg-background/50 px-2 py-0.5 text-[0.75rem] leading-4 text-muted-foreground xl:flex">
-            <button
-              type="button"
-              className="font-mono underline-offset-2 hover:text-foreground hover:underline"
-              onClick={handleCheckVersion}
-              disabled={checkingVersion}
-              title="点击检测更新"
-            >
-              {checkingVersion ? "检测中…" : `v${version}`}
-            </button>
-            {updateAvailable && updateURL ? (
-              <a href={updateURL} target="_blank" rel="noopener noreferrer" className="text-success hover:underline">
+        {updateAvailable ? (
+          <div className="hidden shrink-0 items-center gap-1.5 rounded-full border border-success/35 bg-success/10 px-2 py-0.5 text-[0.75rem] leading-4 text-success xl:flex">
+            {updateURL ? (
+              <a href={updateURL} target="_blank" rel="noopener noreferrer" className="hover:underline">
                 新版本 {latestVersion}
               </a>
-            ) : updateAvailable ? <span className="text-success">新版本 {latestVersion}</span> : null}
+            ) : <span>新版本 {latestVersion}</span>}
           </div>
         ) : null}
       </div>

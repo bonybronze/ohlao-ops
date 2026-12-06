@@ -16,6 +16,9 @@ import {
   SidebarMenuSubItem,
   useSidebar,
 } from "@/components/ui/sidebar"
+import { toast } from "sonner"
+import { apiFetch } from "@/lib/api"
+import type { AppVersion } from "@/lib/api-types"
 import { useAppVersion } from "@/lib/queries"
 import { normalizeBrandTitle } from "@/lib/desktop-window"
 import { workspaceNavigationGroups, workspaceSection } from "@/lib/ops-navigation"
@@ -26,10 +29,30 @@ export function WorkspaceSidebar() {
   const { setOpenMobile, state, isMobile } = useSidebar()
   const isIconCollapsed = state === "collapsed" && !isMobile
   const version = useAppVersion()
+  const [checkingVersion, setCheckingVersion] = useState(false)
   const appTitle = normalizeBrandTitle(version.data?.title)
   const appVersionText = version.data?.version?.trim()
   const appAuthor = version.data?.author?.trim()
   const activeSection = workspaceSection(location.pathname, location.search)
+
+  async function handleCheckVersion() {
+    setCheckingVersion(true)
+    try {
+      const result = await apiFetch<AppVersion>("/version?force=1")
+      version.setData?.(result)
+      if (result.update_error) {
+        toast.error(result.update_error)
+      } else if (result.update_available && result.latest_version) {
+        toast.warning(`发现新版本 ${result.latest_version}`)
+      } else {
+        toast.success("当前已是最新版本")
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "检测更新失败")
+    } finally {
+      setCheckingVersion(false)
+    }
+  }
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({
     "/runtime": true,
     "/channels": true,
@@ -44,15 +67,31 @@ export function WorkspaceSidebar() {
   return (
     <Sidebar variant="floating" collapsible="icon" className="ops-workspace-sidebar">
       <SidebarHeader className="shrink-0 flex-row items-center justify-between gap-2 px-3.5 pb-2 pt-3.5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
-        <Link to="/" className="flex min-w-0 items-center gap-2.5 group-data-[collapsible=icon]:justify-center" onClick={() => setOpenMobile(false)} aria-label={`${appTitle} 工作台`}>
-          <span className="ops-brand-mark" aria-hidden="true">OPS</span>
-          <span className="min-w-0 group-data-[collapsible=icon]:hidden">
-            <span className="block truncate text-[0.9375rem] font-semibold tracking-tight text-foreground">{appTitle}</span>
-            <span className="mt-1 inline-flex items-center rounded-full border border-border/70 bg-background/65 px-2 py-px font-mono text-[0.75rem] font-medium text-muted-foreground">
-              {appVersionText ? `v${appVersionText}` : "WORKBENCH"}{appAuthor ? ` · ${appAuthor}` : ""}
-            </span>
-          </span>
-        </Link>
+        <div className="flex min-w-0 items-center gap-2.5 group-data-[collapsible=icon]:justify-center">
+          <Link to="/" className="shrink-0" onClick={() => setOpenMobile(false)} aria-label={`${appTitle} 工作台`}>
+            <span className="ops-brand-mark" aria-hidden="true">OPS</span>
+          </Link>
+          <div className="min-w-0 group-data-[collapsible=icon]:hidden">
+            <Link
+              to="/"
+              className="block truncate text-[0.9375rem] font-semibold tracking-tight text-foreground hover:text-foreground/90"
+              onClick={() => setOpenMobile(false)}
+            >
+              {appTitle}
+            </Link>
+            <button
+              type="button"
+              onClick={handleCheckVersion}
+              disabled={checkingVersion}
+              title="点击检测更新"
+              className="mt-1 inline-flex items-center gap-1 rounded-full border border-border/70 bg-background/65 px-2 py-px font-mono text-[0.75rem] font-medium text-muted-foreground transition-colors hover:border-border hover:text-foreground disabled:opacity-60"
+            >
+              {checkingVersion
+                ? "检测中…"
+                : `${appVersionText ? `v${appVersionText}` : "WORKBENCH"}${appAuthor ? ` · ${appAuthor}` : ""}`}
+            </button>
+          </div>
+        </div>
         <Button variant="ghost" size="icon" className="ml-auto size-8 shrink-0 rounded-xl md:hidden" aria-label="关闭导航" onClick={() => setOpenMobile(false)}>
           <X className="size-4" />
         </Button>

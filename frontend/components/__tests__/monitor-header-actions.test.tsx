@@ -195,6 +195,9 @@ describe("MonitorHeader top-right migrated actions", () => {
     expect(screen.getByRole("button", { name: "安全退出桌面端" })).toBeInTheDocument()
     expect(screen.getAllByRole("link", { name: "系统设置" })).toHaveLength(1)
     expect(screen.getAllByRole("link", { name: "打开 GitHub 项目仓库" })).toHaveLength(1)
+    expect(screen.queryByText("v1.2.0")).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "v1.2.0 · ohlao" })).toBeInTheDocument()
+    expect(screen.getAllByTitle("点击检测更新")).toHaveLength(1)
   })
 
   it("renders frameless window controls when __OHLAO_DESKTOP_FRAMELESS__ is enabled", () => {
