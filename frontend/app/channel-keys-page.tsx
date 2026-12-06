@@ -10,7 +10,6 @@ import {
   EyeOff,
   KeyRound,
   Layers,
-  Link2,
   Loader2,
   Pencil,
   Plus,
@@ -20,9 +19,8 @@ import {
   Trash2,
 } from "lucide-react"
 import { toast } from "sonner"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   Dialog,
@@ -148,20 +146,38 @@ function maskDisplayKey(key: ChannelKeyWorkspaceItem) {
   return key.key_masked_view || key.key || "—"
 }
 
-function statusBadgeMeta(status: string): { label: string; cls: string } {
+function statusDotMeta(status: string): { label: string; dotCls: string } {
   switch (status) {
     case "active":
-      return { label: "启用", cls: "border-success/25 bg-success/10 text-success" }
+      return { label: "启用", dotCls: "bg-success" }
     case "disabled":
     case "inactive":
-      return { label: "停用", cls: "border-border bg-muted text-muted-foreground" }
+      return { label: "停用", dotCls: "bg-muted-foreground/45" }
     case "expired":
     case "quota_exhausted":
     case "error":
-      return { label: status === "expired" ? "已过期" : status === "quota_exhausted" ? "耗尽" : "异常", cls: "border-warning/30 bg-warning/10 text-warning" }
+      return {
+        label: status === "expired" ? "已过期" : status === "quota_exhausted" ? "耗尽" : "异常",
+        dotCls: "bg-warning",
+      }
     default:
-      return { label: status || "未知", cls: "border-border bg-muted text-muted-foreground" }
+      return { label: status || "未知", dotCls: "bg-muted-foreground/45" }
   }
+}
+
+function formatQuotaAndExpiry(item: ChannelKeyWorkspaceItem): string {
+  const isUnlimited = item.unlimited_quota || item.quota <= 0
+  const quotaText = isUnlimited
+    ? item.quota_used > 0
+      ? `已用 ${decimal(item.quota_used, 2)} / 无限`
+      : "无限"
+    : `${decimal(item.quota_used, 2)} / ${decimal(item.quota, 2)}`
+  const expiryText = item.expires_at
+    ? `到期 ${dateTime(item.expires_at)}`
+    : item.expired_time > 0
+      ? `到期 ${dateTime(new Date(item.expired_time * 1000).toISOString())}`
+      : "永不过期"
+  return `${quotaText} · ${expiryText}`
 }
 
 function splitLines(value: string): string[] {
@@ -324,12 +340,13 @@ function AccountGroupsPopover({
           type="button"
           size="sm"
           variant="outline"
-          className="h-6 gap-1 px-2 text-[0.72rem]"
+          className="h-6 gap-1 px-1.5 text-[11px]"
+          aria-label="管理分组"
           disabled={!canWrite}
           title={canWrite ? "快速勾选或取消我方 Sub2API 分组" : writeDisabledReason || "当前只读模式"}
         >
           <Layers className="size-3" />
-          管理分组
+          {account.groups.length > 0 ? "改组" : "绑定分组"}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-80 p-3">
@@ -882,244 +899,237 @@ export default function ChannelKeysPage() {
 
   return (
     <div className="space-y-3">
-      <Card className="border border-border shadow-none">
-        <CardHeader className="flex flex-col gap-3 pb-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap items-center gap-3">
-            <CardTitle className="flex items-center gap-2 text-base font-semibold">
-              <KeyRound className="size-4 text-brand" />
-              渠道密钥管理
-            </CardTitle>
-            {channelList.length > 0 ? (
-              <Select value={selectedChannelID != null ? String(selectedChannelID) : ""} onValueChange={handleSelectChannel}>
-                <SelectTrigger className="h-8 w-64 text-xs" aria-label="选择上游渠道">
-                  <SelectValue placeholder="选择渠道" />
-                </SelectTrigger>
-                <SelectContent>
-                  {channelList.map((c) => (
-                    <SelectItem key={c.id} value={String(c.id)}>
-                      {c.name} · {channelTypeLabel(c.type)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            ) : null}
-            {channel ? (
-              <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                <Badge variant="outline">{channelTypeLabel(channel.type)}</Badge>
-                {channel.last_balance != null ? (
-                  <Badge variant="outline" className="tabular-nums">
-                    余额 {money(channel.last_balance)}
-                  </Badge>
-                ) : null}
-                {workspace ? (
-                  <>
-                    <Badge variant="outline" className="tabular-nums">
-                      密钥 {workspace.summary.total_keys}
-                    </Badge>
-                    <Badge variant="outline" className="border-success/30 bg-success/10 text-success tabular-nums">
-                      已接 Sub2API {workspace.summary.synced_keys}
-                    </Badge>
-                    <Badge variant="outline" className="tabular-nums">
-                      上游分组 {workspace.summary.upstream_group_count}
-                    </Badge>
-                  </>
-                ) : null}
-              </div>
-            ) : null}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+            <KeyRound className="size-4 text-brand" />
+            <span>渠道密钥管理</span>
           </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-8 gap-1.5"
-              disabled={!selectedChannelID || syncingRates || loading}
-              onClick={() => selectedChannelID && void loadWorkspace(selectedChannelID, true)}
-            >
-              <RefreshCw className={cn("size-3.5", syncingRates && "animate-spin")} />
-              同步上游倍率
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-8 gap-1.5"
-              disabled={!selectedChannelID || loading || syncingRates}
-              onClick={() => selectedChannelID && void loadWorkspace(selectedChannelID, false)}
-            >
-              <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
-              刷新
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              className="h-8 gap-1.5"
-              disabled={!selectedChannelID || !workspace}
-              onClick={openCreateDialog}
-            >
-              <Plus className="size-3.5" />
-              新增密钥
-            </Button>
-          </div>
-        </CardHeader>
-
-        <CardContent className="space-y-3">
-          {workspace && !workspace.sub2api_connected ? (
-            <div className="flex items-center gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning">
-              <AlertTriangle className="size-4 shrink-0" />
-              <span>当前未连接 Sub2API 数据库，仅展示上游密钥与倍率；配置主站数据库连接后即可自动关联我方账号与分组。</span>
-            </div>
-          ) : workspace && !workspace.can_write && workspace.write_disabled_reason ? (
-            <div className="flex items-center gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning">
-              <AlertTriangle className="size-4 shrink-0" />
-              <span>只读提示：{workspace.write_disabled_reason}</span>
-            </div>
+          {channelList.length > 0 ? (
+            <Select value={selectedChannelID != null ? String(selectedChannelID) : ""} onValueChange={handleSelectChannel}>
+              <SelectTrigger className="h-8 w-56 bg-background text-xs sm:w-64" aria-label="选择上游渠道">
+                <SelectValue placeholder="选择渠道" />
+              </SelectTrigger>
+              <SelectContent>
+                {channelList.map((c) => (
+                  <SelectItem key={c.id} value={String(c.id)}>
+                    {c.name} · {channelTypeLabel(c.type)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           ) : null}
+          {channel ? (
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {channelTypeLabel(channel.type)}
+              {channel.last_balance != null ? ` · 余额 ${money(channel.last_balance)}` : ""}
+              {workspace
+                ? ` · ${workspace.summary.total_keys} 密钥（已接入 ${workspace.summary.synced_keys}）· ${workspace.summary.upstream_group_count} 分组`
+                : ""}
+            </span>
+          ) : null}
+        </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="relative min-w-[240px] flex-1 sm:max-w-sm">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-8 shrink-0 gap-1.5"
+            disabled={!selectedChannelID || syncingRates || loading}
+            onClick={() => selectedChannelID && void loadWorkspace(selectedChannelID, true)}
+          >
+            <RefreshCw className={cn("size-3.5", syncingRates && "animate-spin")} />
+            同步上游倍率
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-8 shrink-0 gap-1.5"
+            disabled={!selectedChannelID || loading || syncingRates}
+            onClick={() => selectedChannelID && void loadWorkspace(selectedChannelID, false)}
+          >
+            <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
+            刷新
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            className="h-8 shrink-0 gap-1.5"
+            disabled={!selectedChannelID || !workspace}
+            onClick={openCreateDialog}
+          >
+            <Plus className="size-3.5" />
+            新增密钥
+          </Button>
+        </div>
+      </div>
+
+      {workspace && !workspace.sub2api_connected ? (
+        <div className="flex items-center gap-2 rounded-[var(--ui-radius)] border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning">
+          <AlertTriangle className="size-4 shrink-0" />
+          <span>当前未连接 Sub2API 数据库，仅展示上游密钥与倍率；配置主站数据库连接后即可自动关联我方账号与分组。</span>
+        </div>
+      ) : workspace && !workspace.can_write && workspace.write_disabled_reason ? (
+        <div className="flex items-center gap-2 rounded-[var(--ui-radius)] border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning">
+          <AlertTriangle className="size-4 shrink-0" />
+          <span>只读提示：{workspace.write_disabled_reason}</span>
+        </div>
+      ) : null}
+
+      <Card className="overflow-hidden rounded-[var(--ui-panel-radius)] border-border/70 py-0 shadow-none">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 px-4 py-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="relative w-64 sm:w-72">
               <Search className="pointer-events-none absolute top-2.5 left-2.5 size-3.5 text-muted-foreground" />
               <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="搜索密钥名称、掩码、上游分组或我方 Sub2API 账号/分组..."
-                className="h-8 pl-8 text-xs"
+                placeholder="搜索密钥、分组或我方账号…"
+                className="h-8 bg-background pl-8 text-xs"
               />
             </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(
-                [
-                  { key: "all", label: "全部" },
-                  { key: "synced", label: "已同步 Sub2API" },
-                  { key: "unsynced", label: "未同步" },
-                  { key: "active", label: "上游启用" },
-                  { key: "disabled", label: "上游停用" },
-                ] as const
-              ).map((item) => (
-                <Button
-                  key={item.key}
-                  type="button"
-                  size="sm"
-                  variant={syncFilter === item.key ? "default" : "outline"}
-                  className="h-7 px-2.5 text-xs"
-                  onClick={() => setSyncFilter(item.key)}
-                >
-                  {item.label}
-                </Button>
-              ))}
-            </div>
+            {workspace ? (
+              <span className="text-xs text-muted-foreground tabular-nums">共 {filteredItems.length} 条</span>
+            ) : null}
           </div>
+          <div className="flex flex-wrap items-center gap-1 rounded-[var(--ui-radius)] border border-border/70 bg-muted/25 p-0.5">
+            {(
+              [
+                { key: "all", label: "全部" },
+                { key: "synced", label: "已接入" },
+                { key: "unsynced", label: "未接入" },
+                { key: "active", label: "启用" },
+                { key: "disabled", label: "停用" },
+              ] as const
+            ).map((item) => (
+              <Button
+                key={item.key}
+                type="button"
+                size="sm"
+                variant={syncFilter === item.key ? "default" : "ghost"}
+                className="h-7 rounded-[calc(var(--ui-radius)-2px)] px-2.5 text-xs"
+                onClick={() => setSyncFilter(item.key)}
+              >
+                {item.label}
+              </Button>
+            ))}
+          </div>
+        </div>
 
+        <CardContent className="p-0">
           {error ? (
-            <div className="rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">{error}</div>
+            <div className="m-4 rounded-[var(--ui-radius)] border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">
+              {error}
+            </div>
           ) : null}
 
           {channelsQuery.loading || (loading && !workspace) ? (
-            <div className="py-10 text-center text-xs text-muted-foreground">正在加载渠道密钥与 Sub2API 关联状态…</div>
+            <div className="px-4 py-12 text-center text-xs text-muted-foreground">正在加载渠道密钥与 Sub2API 关联状态…</div>
           ) : !channel ? (
-            <div className="py-10 text-center text-xs text-muted-foreground">暂无可用上游渠道，请先在渠道列表中添加渠道。</div>
+            <div className="px-4 py-12 text-center text-xs text-muted-foreground">暂无可用上游渠道，请先在渠道列表中添加渠道。</div>
           ) : filteredItems.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-border py-10 text-center text-xs text-muted-foreground">
-              当前筛选条件下暂无上游密钥
-            </div>
+            <div className="px-4 py-12 text-center text-xs text-muted-foreground">当前筛选条件下暂无上游密钥</div>
           ) : (
-            <div className="overflow-x-auto rounded-lg border border-border">
-              <Table>
-                <TableHeader>
+            <div className="overflow-x-auto">
+              <Table className="min-w-[960px]">
+                <TableHeader className="bg-muted/35">
                   <TableRow>
-                    <TableHead className="min-w-[200px]">密钥名称 / 凭据</TableHead>
-                    <TableHead className="min-w-[210px]">上游分组 / 上游倍率</TableHead>
-                    <TableHead className="min-w-[190px]">我方 Sub2API 账号</TableHead>
-                    <TableHead className="min-w-[240px]">我方 Sub2API 分组（快速勾选）</TableHead>
-                    <TableHead className="w-[210px] text-right">操作</TableHead>
+                    <TableHead className="min-w-[150px]">密钥名称</TableHead>
+                    <TableHead className="w-[180px]">密钥</TableHead>
+                    <TableHead className="min-w-[160px] max-w-[240px]">上游分组</TableHead>
+                    <TableHead className="w-[88px] text-right">上游倍率</TableHead>
+                    <TableHead className="min-w-[170px] max-w-[220px]">我方 Sub2API 账号</TableHead>
+                    <TableHead className="min-w-[200px]">我方分组</TableHead>
+                    <TableHead className="w-[110px] text-right">操作</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filteredItems.map((item) => {
-                    const statusMeta = statusBadgeMeta(item.status)
+                    const dotMeta = statusDotMeta(item.status)
                     const upGroupName = item.group_name || item.group || (item.group_id != null ? `#${item.group_id}` : "—")
                     const revealed = revealedKeys[item.id]
                     const isRevealing = revealingID === item.id
                     return (
                       <TableRow key={item.id}>
-                        <TableCell className="align-top">
-                          <div className="space-y-1">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="font-medium text-foreground">{item.name}</span>
-                              <Badge variant="outline" className={cn("h-5 px-1.5 text-[0.7rem]", statusMeta.cls)}>
-                                {statusMeta.label}
-                              </Badge>
+                        <TableCell className="align-middle">
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="flex items-center gap-1.5">
+                              <span className={cn("size-1.5 shrink-0 rounded-full", dotMeta.dotCls)} title={dotMeta.label} />
+                              <span className="truncate text-xs font-medium text-foreground" title={`${item.name}（${dotMeta.label}）`}>
+                                {item.name}
+                              </span>
                             </div>
-                            <div className="flex items-center gap-1">
-                              <code className="rounded border border-border bg-muted/40 px-1.5 py-0.5 font-mono text-[0.72rem] text-foreground">
-                                {revealed || maskDisplayKey(item)}
-                              </code>
-                              <Button
-                                type="button"
-                                size="icon"
-                                variant="ghost"
-                                className="size-6"
-                                title={revealed ? "隐藏完整密钥" : "查看完整密钥"}
-                                disabled={isRevealing}
-                                onClick={() => void handleToggleReveal(item)}
-                              >
-                                {isRevealing ? <Loader2 className="size-3 animate-spin" /> : revealed ? <EyeOff className="size-3" /> : <Eye className="size-3" />}
-                              </Button>
-                            </div>
-                            <p className="text-[0.72rem] text-muted-foreground tabular-nums">
-                              额度 {item.unlimited_quota ? "无限" : `${decimal(item.quota_used, 2)} / ${decimal(item.quota, 2)}`} · {item.expires_at ? `到期 ${dateTime(item.expires_at)}` : item.expired_time > 0 ? `到期 ${dateTime(new Date(item.expired_time * 1000).toISOString())}` : "永不过期"}
+                            <p className="truncate text-[11px] text-muted-foreground tabular-nums">
+                              {formatQuotaAndExpiry(item)}
                             </p>
                           </div>
                         </TableCell>
 
-                        <TableCell className="align-top">
-                          <div className="space-y-1">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="text-xs font-medium text-foreground">{upGroupName}</span>
-                              {item.group_ratio > 0 ? (
-                                <Badge variant="outline" className="h-5 border-brand/30 bg-brand/8 px-1.5 font-mono text-[0.7rem] text-brand tabular-nums">
-                                  上游倍率 {formatRatio(item.group_ratio)}
-                                </Badge>
-                              ) : (
-                                <Badge variant="outline" className="h-5 px-1.5 text-[0.7rem] text-muted-foreground">
-                                  倍率未知
-                                </Badge>
-                              )}
-                            </div>
+                        <TableCell className="align-middle">
+                          <div className="flex items-center gap-1">
+                            <span className="font-mono text-xs text-foreground/90 select-all">
+                              {revealed || maskDisplayKey(item)}
+                            </span>
+                            <Button
+                              type="button"
+                              size="icon"
+                              variant="ghost"
+                              className="size-6 shrink-0 text-muted-foreground hover:text-foreground"
+                              title={revealed ? "隐藏完整密钥" : "查看完整密钥"}
+                              disabled={isRevealing}
+                              onClick={() => void handleToggleReveal(item)}
+                            >
+                              {isRevealing ? <Loader2 className="size-3 animate-spin" /> : revealed ? <EyeOff className="size-3" /> : <Eye className="size-3" />}
+                            </Button>
+                          </div>
+                        </TableCell>
+
+                        <TableCell className="max-w-[240px] align-middle">
+                          <div className="min-w-0 space-y-0.5">
+                            <p className="truncate text-xs font-medium text-foreground" title={upGroupName}>
+                              {upGroupName}
+                            </p>
                             {item.group_description ? (
-                              <p className="line-clamp-2 max-w-xs text-[0.72rem] text-muted-foreground" title={item.group_description}>
+                              <p className="truncate text-[11px] text-muted-foreground" title={item.group_description}>
                                 {item.group_description}
                               </p>
                             ) : null}
                           </div>
                         </TableCell>
 
-                        <TableCell className="align-top">
-                          {item.linked_accounts.length === 0 ? (
-                            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                              未接入我方 Sub2API
+                        <TableCell className="text-right align-middle">
+                          {item.group_ratio > 0 ? (
+                            <span className="font-mono text-xs font-semibold text-brand tabular-nums">
+                              {formatRatio(item.group_ratio)}×
                             </span>
                           ) : (
-                            <div className="space-y-1.5">
+                            <span className="text-xs text-muted-foreground">—</span>
+                          )}
+                        </TableCell>
+
+                        <TableCell className="max-w-[220px] align-middle">
+                          {item.linked_accounts.length === 0 ? (
+                            <span className="text-xs text-muted-foreground">未接入</span>
+                          ) : (
+                            <div className="space-y-1">
                               {item.linked_accounts.map((acc) => {
-                                const accMeta = statusBadgeMeta(acc.status)
+                                const accDot = statusDotMeta(acc.status)
                                 return (
-                                  <div key={acc.id} className="space-y-0.5 rounded-md border border-border/70 bg-muted/20 px-2 py-1">
-                                    <div className="flex flex-wrap items-center gap-1">
-                                      <Link2 className="size-3 text-success" />
-                                      <span className="font-mono text-xs font-semibold text-foreground">#{acc.id}</span>
+                                  <div
+                                    key={acc.id}
+                                    className="min-w-0"
+                                    title={`#${acc.id} ${acc.name} · ${acc.platform} · ${accDot.label}${acc.match_source ? `（${acc.match_source}）` : ""}`}
+                                  >
+                                    <div className="flex items-center gap-1.5">
+                                      <span className={cn("size-1.5 shrink-0 rounded-full", accDot.dotCls)} />
+                                      <span className="shrink-0 font-mono text-xs font-medium text-foreground tabular-nums">
+                                        #{acc.id}
+                                      </span>
                                       <span className="truncate text-xs text-foreground">{acc.name}</span>
                                     </div>
-                                    <div className="flex flex-wrap items-center gap-1 text-[0.7rem]">
-                                      <Badge variant="outline" className="h-4 px-1 text-[0.68rem]">
-                                        {acc.platform}
-                                      </Badge>
-                                      <Badge variant="outline" className={cn("h-4 px-1 text-[0.68rem]", accMeta.cls)}>
-                                        {accMeta.label}
-                                      </Badge>
-                                      <span className="text-muted-foreground">{acc.match_source}</span>
-                                    </div>
+                                    <p className="pl-3 text-[11px] text-muted-foreground">{acc.platform}</p>
                                   </div>
                                 )
                               })}
@@ -1127,23 +1137,24 @@ export default function ChannelKeysPage() {
                           )}
                         </TableCell>
 
-                        <TableCell className="align-top">
+                        <TableCell className="align-middle whitespace-normal">
                           {item.linked_accounts.length === 0 ? (
                             <span className="text-xs text-muted-foreground">—</span>
                           ) : (
-                            <div className="space-y-2">
+                            <div className="space-y-1">
                               {item.linked_accounts.map((acc) => (
-                                <div key={acc.id} className="flex flex-wrap items-center gap-1.5">
-                                  {acc.groups.length === 0 ? (
-                                    <span className="text-xs text-muted-foreground">未绑定分组</span>
-                                  ) : (
-                                    acc.groups.map((g) => (
-                                      <Badge key={g.id} variant="outline" className="h-5 px-1.5 text-[0.7rem]">
-                                        {g.name}
-                                        <span className="ml-1 font-mono opacity-75">×{formatRatio(g.rate_multiplier)}</span>
-                                      </Badge>
-                                    ))
-                                  )}
+                                <div key={acc.id} className="flex flex-wrap items-center gap-1">
+                                  {acc.groups.map((g) => (
+                                    <span
+                                      key={g.id}
+                                      className="inline-flex items-center gap-1 rounded bg-muted/60 px-1.5 py-0.5 text-[11px] text-foreground"
+                                    >
+                                      <span>{g.name}</span>
+                                      <span className="font-mono text-muted-foreground tabular-nums">
+                                        ×{formatRatio(g.rate_multiplier)}
+                                      </span>
+                                    </span>
+                                  ))}
                                   <AccountGroupsPopover
                                     channelId={selectedChannelID!}
                                     account={acc}
@@ -1158,27 +1169,27 @@ export default function ChannelKeysPage() {
                           )}
                         </TableCell>
 
-                        <TableCell className="text-right align-top">
-                          <div className="inline-flex flex-wrap items-center justify-end gap-1">
+                        <TableCell className="text-right align-middle">
+                          <div className="inline-flex items-center justify-end gap-0.5">
                             {!item.synced_to_sub2api ? (
                               <Button
                                 type="button"
                                 size="sm"
-                                variant="outline"
-                                className="h-7 gap-1 border-brand/40 px-2 text-xs text-brand hover:bg-brand/10"
+                                variant="ghost"
+                                className="h-7 gap-1 px-2 text-xs text-brand hover:bg-brand/10 hover:text-brand"
                                 disabled={!workspace?.can_write}
                                 title={workspace?.can_write ? "发送此密钥到我方 Sub2API" : workspace?.write_disabled_reason || "只读保护"}
                                 onClick={() => openSyncExistingDialog(item)}
                               >
                                 <Send className="size-3" />
-                                发送 Sub2API
+                                发送
                               </Button>
                             ) : null}
                             <Button
                               type="button"
                               size="icon"
                               variant="ghost"
-                              className="size-7"
+                              className="size-7 text-muted-foreground hover:text-foreground"
                               title="复制完整密钥"
                               onClick={() => void handleCopyKey(item)}
                             >
@@ -1188,7 +1199,7 @@ export default function ChannelKeysPage() {
                               type="button"
                               size="icon"
                               variant="ghost"
-                              className="size-7"
+                              className="size-7 text-muted-foreground hover:text-foreground"
                               title="编辑上游密钥"
                               onClick={() => openEditDialog(item)}
                             >
@@ -1198,7 +1209,7 @@ export default function ChannelKeysPage() {
                               type="button"
                               size="icon"
                               variant="ghost"
-                              className="size-7 text-danger hover:text-danger"
+                              className="size-7 text-muted-foreground hover:bg-danger/10 hover:text-danger"
                               title="删除密钥"
                               onClick={() => openDeleteDialog(item)}
                             >

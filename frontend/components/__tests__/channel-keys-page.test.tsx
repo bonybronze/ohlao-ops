@@ -196,14 +196,14 @@ describe('ChannelKeysPage', () => {
 
     // 1. Renders upstream keys + upstream ratios + Sub2API account & group pills
     expect(await screen.findByText('sk-plus****1234')).toBeInTheDocument()
-    expect(screen.getByText('上游倍率 0.08')).toBeInTheDocument()
+    expect(screen.getByText('0.08×')).toBeInTheDocument()
     expect(screen.getByText('#701')).toBeInTheDocument()
     expect(screen.getByText('openai-vip')).toBeInTheDocument()
 
     // 2. Sync upstream rates button updates displayed ratio
     fireEvent.click(screen.getByRole('button', { name: /同步上游倍率/ }))
     await waitFor(() => {
-      expect(screen.getByText('上游倍率 0.09')).toBeInTheDocument()
+      expect(screen.getByText('0.09×')).toBeInTheDocument()
     })
 
     // 3. Toggle Sub2API groups in Popover -> 409 mixed-channel prompt -> confirm retry

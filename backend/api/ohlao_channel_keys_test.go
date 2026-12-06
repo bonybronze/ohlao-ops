@@ -252,6 +252,9 @@ func TestChannelKeysWorkspaceAndGroupUpdateAndSafeDelete(t *testing.T) {
 	if wsResp.Data.Items[0].GroupRatio != 0.08 || len(wsResp.Data.Items[0].LinkedAccounts) != 1 || wsResp.Data.Items[0].LinkedAccounts[0].ID != 701 {
 		t.Fatalf("first key mismatch = %+v", wsResp.Data.Items[0])
 	}
+	if groups := wsResp.Data.Items[0].LinkedAccounts[0].Groups; len(groups) != 1 || groups[0].ID != 101 || groups[0].Name != "openai-vip" || groups[0].RateMultiplier != 0.12 {
+		t.Fatalf("first key bound groups mismatch = %+v", groups)
+	}
 	if len(wsResp.Data.PlatformDefaults) == 0 || wsResp.Data.PlatformDefaults[0].BaseURL != "https://xt.example.com/v1" {
 		t.Fatalf("platform defaults = %+v", wsResp.Data.PlatformDefaults)
 	}

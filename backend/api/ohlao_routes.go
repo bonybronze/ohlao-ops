@@ -904,13 +904,13 @@ func splitGroupRates(raw string) []ohlaoSchedulerGroupRate {
 	lines := strings.Split(raw, "\n")
 	out := make([]ohlaoSchedulerGroupRate, 0, len(lines))
 	for _, line := range lines {
-		parts := strings.SplitN(line, "\t", 3)
-		if len(parts) != 2 && len(parts) != 3 {
+		parts := strings.Split(line, "\t")
+		if len(parts) < 2 {
 			continue
 		}
 		offset := 0
 		var groupID int64
-		if len(parts) == 3 {
+		if len(parts) >= 3 {
 			parsedID, err := strconv.ParseInt(strings.TrimSpace(parts[0]), 10, 64)
 			if err != nil || parsedID <= 0 {
 				continue

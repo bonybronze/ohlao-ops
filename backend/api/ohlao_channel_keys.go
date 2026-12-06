@@ -1085,7 +1085,7 @@ func loadChannelKeyAccountRows(ctx context.Context, db *sql.DB) ([]channelKeyAcc
 		with aggs as (
 			select
 				a.id,
-				string_agg(distinct concat_ws(E'\t', g.id::text, g.name, coalesce(g.rate_multiplier::text, ''), coalesce(g.platform, '')), E'\n') group_rates
+				string_agg(distinct concat_ws(E'\t', g.id::text, g.name, coalesce(g.rate_multiplier::text, '')), E'\n') group_rates
 			from accounts a
 			left join account_groups ag on ag.account_id = a.id
 			left join groups g on g.id = ag.group_id and g.deleted_at is null
