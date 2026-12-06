@@ -5,6 +5,7 @@ import {
   ChartNoAxesCombined,
   Coins,
   Gauge,
+  KeyRound,
   Layers,
   ListChecks,
   PackageCheck,
@@ -67,6 +68,7 @@ export const workspaceNavigationGroups: WorkspaceNavGroup[] = [
         icon: Server,
         children: [
           { path: "/channels", label: "渠道列表", icon: Server },
+          { path: "/channels/keys", label: "密钥管理", icon: KeyRound },
           { path: "/channels/pricing", label: "上游倍率核验", icon: Coins },
           { path: "/rates", label: "倍率守护", icon: ShieldCheck },
           { path: "/rates/auto-pricing", label: "自动调价", icon: TrendingUp },
@@ -127,6 +129,7 @@ export function workspaceTitle(pathname: string, search = "") {
     "/pools": "号池管理",
     "/status": "状态监控",
     "/analysis/channels": "经营分析 · 渠道毛利排行",
+    "/channels/keys": "渠道管理 · 密钥管理",
     "/channels/pricing": "渠道管理 · 上游倍率核验",
     "/rates": "渠道管理 · 倍率守护",
     "/rates/pricing": "渠道管理 · 上游倍率核验",

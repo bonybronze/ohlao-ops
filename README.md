@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Author: ohlao](https://img.shields.io/badge/Author-ohlao-111827.svg)
-[![Release: v1.3.10](https://img.shields.io/badge/Release-v1.3.10-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.3.10)
+[![Release: v1.4.0](https://img.shields.io/badge/Release-v1.4.0-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.4.0)
 ![QQ交流群: 260789529](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-260789529-12B7F5.svg)
 
 API 中转运维、安全防护、动态调度与双轨核账工作台（MIT License）。支持 **纯上游独立运行** 与 **Sub2API / NewAPI 深度联动**，提供 Docker 多架构镜像及 **零 CGO 桌面端**（Windows `.exe`/`.zip`、macOS `.app`/`.command`、Linux）。
@@ -19,7 +19,7 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 | **实时监控 & 号池** | `/runtime`、`/status`、`/pools` | 流量/延迟趋势、错误指纹聚类、24 时段分组健康、开源号池纳管 |
 | **动态调度** | `/scheduler` | Observe / Priority / Full 三档调度、去重可用额度、一键回滚与 AI 顾问 |
 | **安全防护** | `/security` | 每 2 分钟 8 维只读巡检（DDoS / 爆破 / 批量注册 / 资金异动）、Nginx 一键封禁 |
-| **渠道管理** | `/channels` | 统一左侧分组（渠道列表 / 上游倍率核验 / 倍率守护 / 自动调价），账密/Key 免登与单渠道 `1 刀 = ¥X` 汇率 |
+| **渠道管理** | `/channels`、`/channels/keys` | 统一左侧分组（渠道列表 / 密钥管理 / 上游倍率核验 / 倍率守护 / 自动调价），账密/Key 免登、单渠道 `1 刀 = ¥X` 汇率与密钥-Sub2API 一键建号/分组绑定联动 |
 | **上游倍率核验** | `/channels/pricing` | **小卡片抽样核验**：按最新倍率每组近 50 次抽样，自动剥离生图按次计费并兼容 272K 长上下文与 Fast 波动 |
 | **倍率守护** | `/rates` | 上下游倍率对比、自动暂停倒挂来源、5 类未知归因与应急兜底开关 |
 | **自动调价保供** | `/rates/auto-pricing` | **缺号不断流**：可用低于阈值时按最低成本锚点跟随上游加价，主力恢复后自动回落 |
@@ -54,8 +54,8 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 
 ### 方式一：客户端 / 桌面端（免 Docker，开箱即用）
 
-前往 [GitHub Releases v1.3.10](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.3.10) 下载：
-- **Windows**：直接双击 `ohlao-ops-desktop-v1.3.10-windows-amd64.exe`（或下载 `.zip` 解压运行，命令行带 `-portable` 参数可将数据存于同级 `data/` 目录）。
+前往 [GitHub Releases v1.4.0](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.4.0) 下载：
+- **Windows**：直接双击 `ohlao-ops-desktop-v1.4.0-windows-amd64.exe`（或下载 `.zip` 解压运行，命令行带 `-portable` 参数可将数据存于同级 `data/` 目录）。
 - **macOS (Apple Silicon / Intel)**：下载对应 `macos-arm64.zip` 或 `macos-amd64.zip`，解压后双击 `OHLao Ops.app`；首次解除系统隔离或启用便携模式可双击同级 `ohlao-ops-desktop-portable.command`。
 - **Linux**：下载 `linux-amd64.tar.gz` 解压运行 `./ohlao-ops-desktop`（支持 `-portable`）。
 
@@ -68,7 +68,7 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 | **Sub2API 同机共享** | `docker compose -f deploy/docker-compose.sub2api-shared.yml up -d` | 内网零公网暴露直连同机 Sub2API（推荐） |
 
 > 首次部署先执行 `cp .env.example .env` 修改 `APP_SECRET`、`ADMIN_PASSWORD` 与 `OPS_DATABASE_PASSWORD`。
-> 预构建多架构镜像：`docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.3.10`；如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
+> 预构建多架构镜像：`docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.4.0`；如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
 
 ---
 
@@ -79,7 +79,7 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 python scripts/release.py verify
 
 # 构建桌面全端产物（Windows .exe/.zip、macOS arm64/amd64 .app.zip、Linux tar.gz）
-python scripts/build-desktop.py --all --version v1.3.10
+python scripts/build-desktop.py --all --version v1.4.0
 ```
 
 ---
@@ -89,7 +89,9 @@ python scripts/build-desktop.py --all --version v1.3.10
 - 详细文档：[快速开始](docs/quickstart.md) · [Sub2API 联动教程](docs/sub2api-integration.md) · [反向代理与子路径](docs/reverse-proxy.md) · [系统架构](docs/architecture.md) · [部署说明](deploy/README.md) · [模块约定](DESIGN.md) · [安全报告](SECURITY.md)
 
 <details>
-<summary>历史版本更新记录（v1.1.0 ~ v1.3.10）</summary>
+<summary>历史版本更新记录（v1.1.0 ~ v1.4.0）</summary>
+
+- **v1.4.0**：新增「渠道管理 → 密钥管理」独立宽屏工作台（`/channels/keys`）：① 支持单渠道全部上游密钥一览与实时上游分组倍率/描述展示，点击「同步上游倍率」即时刷新；② 基于明文/掩码精确匹配引擎自动关联我方 Sub2API 账号及已绑分组，提供 Popover 多选快速勾选/取消我方分组（经 Admin API 即时生效并支持混合渠道 409 二次确认）；③ 支持「新建上游密钥并一键发送到 Sub2API」（兼容 NewAPI 建 Key 后自动补查 ID + Reveal + `sk-` 归一化、按渠道历史同平台自动继承 `base_url`/并发/优先级，同步失败时保留上游密钥支持行内补录重试）；④ 支持删除已绑定密钥时 3 选 1 安全联动（默认「停用我方账号并移出分组 + 删除上游密钥」，可选联动删除我方账号或仅删上游密钥）。
 
 - **v1.3.10**：上游掩码 Key 明文解析缓存与掩码指纹匹配：① 针对上游 `/api/v1/keys` 列表返回的掩码/空白密钥，新增按需调 `/api/v1/keys/{id}` 自动解析并结合双态 TTL 缓存（6h 正缓存 / 30m 负缓存）与 Probe-First 短路防风暴机制；② 为只提供单向哈希 `key_masked` + `key_prefix` 的新版 Sub2API 站点补齐前缀+后缀唯一指纹（及同名消歧）匹配，彻底消除倍率守护 `unmapped_key` 与缺失 `base_url` 下的 `no_channel_match` 盲区。
 

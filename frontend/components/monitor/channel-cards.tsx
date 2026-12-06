@@ -1,6 +1,7 @@
 "use client"
 
 import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useNavigate } from "react-router-dom"
 import { toast } from "sonner"
 import {
   ArrowUpDown,
@@ -666,6 +667,7 @@ export function ChannelCards() {
   const [redeeming, setRedeeming] = useState<Channel | null>(null)
   const [recharging, setRecharging] = useState<Channel | null>(null)
   const [rechargeHistory, setRechargeHistory] = useState<Channel | null>(null)
+  const navigate = useNavigate()
   const [managingKeys, setManagingKeys] = useState<Channel | null>(null)
   const [formMounted, setFormMounted] = useState(false)
   const [quickBootstrapMounted, setQuickBootstrapMounted] = useState(false)
@@ -1036,7 +1038,9 @@ export function ChannelCards() {
                 onOpenRechargeHistory={setRechargeHistory}
                 onOpenRecharge={setRecharging}
                 onOpenRedeem={setRedeeming}
-                onOpenKeys={setManagingKeys}
+                onOpenKeys={(target) => {
+                  navigate(`/channels/keys?channel_id=${target.id}`)
+                }}
                 onToggleMonitor={handleToggleMonitor}
                 onClearLogin={handleClearLogin}
                 onDelete={handleDeleteChannel}

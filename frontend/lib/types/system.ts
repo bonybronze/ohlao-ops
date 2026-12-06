@@ -1,5 +1,6 @@
 import type {
   CaptchaProviderType,
+  Channel,
   CredentialMode,
   NotificationChannelType,
   NotificationEvent,
@@ -460,6 +461,97 @@ export interface ChannelAPIKeyGroup {
 
 export interface ChannelAPIKeyReveal {
   key: string
+}
+
+export interface ChannelKeySub2APIGroupItem {
+  id: number
+  name: string
+  platform: string
+  rate_multiplier: number
+}
+
+export interface ChannelKeySub2APIGroupOption {
+  id: number
+  name: string
+  platform: string
+  status: string
+  rate_multiplier: number
+  default_mapped_model?: string
+}
+
+export interface ChannelKeyLinkedAccount {
+  id: number
+  name: string
+  platform: string
+  base_url: string
+  status: string
+  schedulable: boolean
+  proxy_id?: number | null
+  concurrency: number
+  priority: number
+  rate_multiplier?: number | null
+  match_source: string
+  groups: ChannelKeySub2APIGroupItem[]
+}
+
+export interface ChannelKeyUpstreamGroupItem {
+  id?: number | null
+  name: string
+  description?: string
+  ratio: number
+  rate_verified: boolean
+  max_ratio: number
+  inferred_platform: string
+}
+
+export interface ChannelKeyWorkspaceItem extends ChannelAPIKey {
+  key_masked_view: string
+  linked_accounts: ChannelKeyLinkedAccount[]
+  synced_to_sub2api: boolean
+}
+
+export interface ChannelKeyPlatformDefault {
+  platform: string
+  base_url: string
+  proxy_id?: number | null
+  concurrency: number
+  priority: number
+}
+
+export interface ChannelKeyWorkspaceSummary {
+  total_keys: number
+  synced_keys: number
+  unsynced_keys: number
+  upstream_group_count: number
+}
+
+export interface ChannelKeyWorkspaceResponse {
+  channel: Channel
+  synced_at?: string | null
+  rate_sync_error?: string
+  sub2api_connected: boolean
+  sub2api_error?: string
+  can_write: boolean
+  write_disabled_reason?: string
+  upstream_groups: ChannelKeyUpstreamGroupItem[]
+  items: ChannelKeyWorkspaceItem[]
+  sub2api_groups: ChannelKeySub2APIGroupOption[]
+  platform_defaults: ChannelKeyPlatformDefault[]
+  summary: ChannelKeyWorkspaceSummary
+}
+
+export interface ChannelKeyProvisionResponse {
+  upstream_key: ChannelKeyWorkspaceItem | null
+  sub2api_account?: {
+    id: number
+    name: string
+    platform: string
+    status: string
+    group_ids?: number[]
+  } | null
+  partial: boolean
+  sync_error?: string
+  mixed_channel_conflict?: boolean
 }
 
 export interface SystemCapabilities {

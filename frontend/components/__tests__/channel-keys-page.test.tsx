@@ -1,0 +1,242 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import ChannelKeysPage from '@/app/channel-keys-page'
+import { resetQuerySnapshotCache } from '@/lib/queries'
+
+beforeAll(() => {
+  globalThis.ResizeObserver = class ResizeObserver {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+})
+
+describe('ChannelKeysPage', () => {
+  beforeEach(() => {
+    resetQuerySnapshotCache()
+    window.localStorage.clear()
+    window.sessionStorage.clear()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+    resetQuerySnapshotCache()
+  })
+
+  function buildWorkspacePayload(syncRates = false) {
+    return {
+      data: {
+        channel: {
+          id: 1,
+          name: 'XT Sub2API',
+          type: 'newapi',
+          site_url: 'https://xt.example.com',
+          username: 'admin',
+          monitor_enabled: true,
+          last_balance: 188.5,
+          balance_threshold: 10,
+          sort_order: 1,
+        },
+        synced_at: syncRates ? '2026-12-06T03:00:00Z' : null,
+        sub2api_connected: true,
+        can_write: true,
+        upstream_groups: [
+          { id: null, name: 'vip', description: 'ChatGPT【vip特价】', ratio: syncRates ? 0.09 : 0.08, rate_verified: true, max_ratio: 0.08, inferred_platform: 'openai' },
+          { id: null, name: 'claude', description: 'Claude-Kiro 逆向', ratio: 0.18, rate_verified: true, max_ratio: 0.18, inferred_platform: 'anthropic' },
+        ],
+        items: [
+          {
+            id: 11,
+            key: 'sk-plus****1234',
+            key_masked_view: 'sk-plus****1234',
+            name: 'plus',
+            status: 'active',
+            group: 'vip',
+            group_name: 'vip',
+            group_description: 'ChatGPT【vip特价】',
+            group_ratio: syncRates ? 0.09 : 0.08,
+            quota: 0,
+            quota_used: 0,
+            unlimited_quota: true,
+            expired_time: -1,
+            model_limits_enabled: false,
+            cross_group_retry: false,
+            rate_limit_5h: 0,
+            rate_limit_1d: 0,
+            rate_limit_7d: 0,
+            usage_5h: 0,
+            usage_1d: 0,
+            usage_7d: 0,
+            synced_to_sub2api: true,
+            linked_accounts: [
+              {
+                id: 701,
+                name: 'XT · vip',
+                platform: 'openai',
+                base_url: 'https://xt.example.com/v1',
+                status: 'active',
+                schedulable: true,
+                concurrency: 10,
+                priority: 10,
+                match_source: '精确 key 匹配',
+                groups: [{ id: 101, name: 'openai-vip', platform: 'openai', rate_multiplier: 0.12 }],
+              },
+            ],
+          },
+          {
+            id: 12,
+            key: 'sk-unsy****9999',
+            key_masked_view: 'sk-unsy****9999',
+            name: 'kiro',
+            status: 'active',
+            group: 'claude',
+            group_name: 'claude',
+            group_description: 'Claude-Kiro 逆向',
+            group_ratio: 0.18,
+            quota: 0,
+            quota_used: 0,
+            unlimited_quota: true,
+            expired_time: -1,
+            model_limits_enabled: false,
+            cross_group_retry: false,
+            rate_limit_5h: 0,
+            rate_limit_1d: 0,
+            rate_limit_7d: 0,
+            usage_5h: 0,
+            usage_1d: 0,
+            usage_7d: 0,
+            synced_to_sub2api: false,
+            linked_accounts: [],
+          },
+        ],
+        sub2api_groups: [
+          { id: 101, name: 'openai-vip', platform: 'openai', status: 'active', rate_multiplier: 0.12 },
+          { id: 102, name: 'openai-plus', platform: 'openai', status: 'active', rate_multiplier: 0.16 },
+          { id: 201, name: 'claude-kiro', platform: 'anthropic', status: 'active', rate_multiplier: 0.25 },
+        ],
+        platform_defaults: [
+          { platform: 'openai', base_url: 'https://xt.example.com/v1', concurrency: 10, priority: 10 },
+          { platform: 'anthropic', base_url: 'https://xt.example.com', concurrency: 8, priority: 5 },
+        ],
+        summary: {
+          total_keys: 2,
+          synced_keys: 1,
+          unsynced_keys: 1,
+          upstream_group_count: 2,
+        },
+      },
+    }
+  }
+
+  it('renders single-channel keys, syncs upstream rates, updates Sub2API groups with 409 confirm, provisions, and safely deletes', async () => {
+    const calls: Array<{ url: string; method: string; body?: unknown }> = []
+    let firstGroupPut = true
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      const method = (init?.method ?? 'GET').toUpperCase()
+      const parsedBody = init?.body ? JSON.parse(String(init.body)) : undefined
+      calls.push({ url, method, body: parsedBody })
+
+      if (url.endsWith('/channels')) {
+        return new Response(
+          JSON.stringify({
+            data: [{ id: 1, name: 'XT Sub2API', type: 'newapi', site_url: 'https://xt.example.com', username: 'admin', monitor_enabled: true, sort_order: 1 }],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )
+      }
+      if (url.includes('/channels/1/keys-workspace?sync_rates=1')) {
+        return new Response(JSON.stringify(buildWorkspacePayload(true)), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }
+      if (url.endsWith('/channels/1/keys-workspace')) {
+        return new Response(JSON.stringify(buildWorkspacePayload(false)), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }
+      if (url.endsWith('/channels/1/keys-workspace/accounts/701/groups') && method === 'PUT') {
+        if (firstGroupPut) {
+          firstGroupPut = false
+          return new Response(JSON.stringify({ error: '存在混合渠道风险', mixed_channel_conflict: true }), {
+            status: 409,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
+        return new Response(JSON.stringify({ data: { id: 701, group_ids: [101, 102] } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
+      if (url.endsWith('/channels/1/keys-workspace/provision') && method === 'POST') {
+        return new Response(
+          JSON.stringify({
+            data: {
+              upstream_key: { id: 99, name: 'ohlao-vip', key: 'sk-new****9999', key_masked_view: 'sk-new****9999' },
+              sub2api_account: { id: 888, name: 'XT Sub2API · vip', platform: 'openai', status: 'active' },
+              partial: false,
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )
+      }
+      if (url.endsWith('/channels/1/api-keys/11/delete') && method === 'POST') {
+        return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }
+      return new Response(JSON.stringify({ data: {} }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    render(
+      <MemoryRouter initialEntries={['/channels/keys?channel_id=1']}>
+        <Routes>
+          <Route path="/channels/keys" element={<ChannelKeysPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    // 1. Renders upstream keys + upstream ratios + Sub2API account & group pills
+    expect(await screen.findByText('sk-plus****1234')).toBeInTheDocument()
+    expect(screen.getByText('上游倍率 0.08')).toBeInTheDocument()
+    expect(screen.getByText('#701')).toBeInTheDocument()
+    expect(screen.getByText('openai-vip')).toBeInTheDocument()
+
+    // 2. Sync upstream rates button updates displayed ratio
+    fireEvent.click(screen.getByRole('button', { name: /同步上游倍率/ }))
+    await waitFor(() => {
+      expect(screen.getByText('上游倍率 0.09')).toBeInTheDocument()
+    })
+
+    // 3. Toggle Sub2API groups in Popover -> 409 mixed-channel prompt -> confirm retry
+    fireEvent.click(screen.getByRole('button', { name: /管理分组/ }))
+    const plusCheckbox = await screen.findByRole('checkbox', { name: '选择分组 openai-plus' })
+    fireEvent.click(plusCheckbox)
+    fireEvent.click(screen.getByRole('button', { name: '保存' }))
+    expect(await screen.findByText('存在混合渠道风险')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '确认混合渠道风险并保存' }))
+    await waitFor(() => {
+      const retryCall = calls.find((c) => c.url.endsWith('/accounts/701/groups') && (c.body as { confirm_mixed_channel_risk?: boolean })?.confirm_mixed_channel_risk)
+      expect(retryCall?.body).toEqual({ group_ids: [101, 102], confirm_mixed_channel_risk: true })
+    })
+
+    // 4. Provision new upstream key and sync to Sub2API
+    fireEvent.click(screen.getByRole('button', { name: /新增密钥/ }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: '新建并发送到 Sub2API' }))
+    await waitFor(() => {
+      const provCall = calls.find((c) => c.url.endsWith('/keys-workspace/provision'))
+      expect(provCall).toBeTruthy()
+      expect((provCall?.body as { sync_to_sub2api?: boolean })?.sync_to_sub2api).toBe(true)
+    })
+
+    // 5. Linked safe delete sends disable_and_unbind by default
+    const deleteButtons = screen.getAllByTitle('删除密钥')
+    fireEvent.click(deleteButtons[0])
+    const delDialog = await screen.findByRole('dialog')
+    expect(within(delDialog).getByText(/停用我方账号并移出分组 \+ 删除上游密钥/)).toBeInTheDocument()
+    fireEvent.click(within(delDialog).getByRole('button', { name: '确认删除' }))
+    await waitFor(() => {
+      const delCall = calls.find((c) => c.url.endsWith('/api-keys/11/delete'))
+      expect(delCall?.body).toEqual({ sub2api_action: 'disable_and_unbind', account_ids: [701] })
+    })
+  })
+})
