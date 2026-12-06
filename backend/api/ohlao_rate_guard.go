@@ -142,7 +142,9 @@ func RunOHLaoRateMarginGuard(ctx context.Context, d *Deps) (runErr error) {
 
 	items, itemErrors := buildOHLaoRateMonitorItems(ctx, d, monitored, accounts, nil)
 	if !writeDisabled {
-		_ = runOHLaoAutoPricingPreGuard(ctx, d, db, accounts, items, recoveryMargin)
+		if adjustedRates := runOHLaoAutoPricingPreGuard(ctx, d, db, accounts, items, recoveryMargin); len(adjustedRates) > 0 {
+			items = applyGroupRateAdjustmentsToMonitorItems(items, adjustedRates)
+		}
 	}
 	scanStatus = buildOHLaoRateGuardScanStatus(allChannels, accounts, items, itemErrors, time.Now())
 	scanStatus.WriteDisabled = writeDisabled

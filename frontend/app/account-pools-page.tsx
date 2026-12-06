@@ -1,45 +1,57 @@
 ﻿"use client"
 
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useMemo, useState } from "react"
 import { toast } from "sonner"
-import { CheckCircle2, Database, Layers3, Plus, RefreshCw, SlidersHorizontal } from "lucide-react"
-import { Badge, badgeVariants } from "@/components/ui/badge"
+import { CheckCircle2, Database, Layers3, Plus, SlidersHorizontal } from "lucide-react"
+import { badgeVariants } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { useConfirm } from "@/components/ui/confirm-dialog"
+import { KpiMetricCard } from "@/components/ui/kpi-metric-card"
+import { PageHeader } from "@/components/ui/page-header"
+import { InstanceDataNotice } from "@/components/monitor/instance-data-notice"
+import { Sub2APIRequiredNotice } from "@/components/monitor/sub2api-required-notice"
 import { apiFetch } from "@/lib/api"
 import { useAddOwnedSite } from "@/lib/add-owned-site-context"
-import { relativeTime } from "@/lib/format"
-import { useOHLaoRuntimeSnapshot, useOHLaoSchedulerAccounts, useOwnedSiteAccountLedger, useOwnedSites } from "@/lib/queries"
-import { useTriggerRefresh } from "@/lib/refresh-context"
-import { cn } from "@/lib/utils"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
-import { InstanceDataNotice } from "@/components/monitor/instance-data-notice"
-import type { OHLaoSchedulerAccount, OHLaoSchedulerGroup, OHLaoSourceState, OwnedPoolAccountLedgerItem, OwnedSite } from "@/lib/api-types"
-
+import {
+  useOHLaoRuntimeSnapshot,
+  useOHLaoSchedulerAccounts,
+  useOwnedSites,
+  useSystemCapabilities,
+} from "@/lib/queries"
+import { useManualRefresh } from "@/lib/use-manual-refresh"
+import { cn } from "@/lib/utils"
+import type { OwnedSite } from "@/lib/api-types"
 import { accountPoolTypeLabel, isAccountPoolSite } from "@/features/pools/shared"
 import { AccountPoolPanel } from "@/features/pools/pool-detail-drawer"
 
 export default function AccountPoolsPage() {
   const { isMainInstance, selectedInstanceID } = useOpsWorkspace()
-  const runtime = useOHLaoRuntimeSnapshot("5m", true, isMainInstance)
-  const scheduler = useOHLaoSchedulerAccounts("", 200, isMainInstance)
+  const capabilities = useSystemCapabilities()
+  const sub2Connected = capabilities.data ? capabilities.data.sub2api_connected : true
+  const queriesEnabled = isMainInstance && sub2Connected
+
+  const runtime = useOHLaoRuntimeSnapshot("5m", true, queriesEnabled)
+  const scheduler = useOHLaoSchedulerAccounts("", 200, queriesEnabled)
   const ownedSites = useOwnedSites()
-  const refresh = useTriggerRefresh()
   const { openAddPool, openEditPool } = useAddOwnedSite()
   const { confirm, dialog: confirmDialog } = useConfirm()
   const [checking, setChecking] = useState<number | null>(null)
   const [deleting, setDeleting] = useState<number | null>(null)
-  const [syncing, setSyncing] = useState(false)
   const [kindFilter, setKindFilter] = useState<string>("all")
   const [countdownResetKey, setCountdownResetKey] = useState(0)
-  const syncTimerRef = useRef<number | null>(null)
 
-  useEffect(() => {
-    return () => {
-      if (syncTimerRef.current != null) window.clearTimeout(syncTimerRef.current)
-    }
-  }, [])
+  const refreshLocalData = useCallback(async () => {
+    setCountdownResetKey((k) => k + 1)
+    await Promise.all([runtime.refetch(), scheduler.refetch(), ownedSites.refetch()])
+  }, [ownedSites.refetch, runtime.refetch, scheduler.refetch])
+
+  const { refreshing: manualRefreshing, triggerRefresh } = useManualRefresh({
+    onRefresh: refreshLocalData,
+    successMessage: "号池状态已刷新",
+  })
+
   const accountPoolSites = useMemo(
     () => (ownedSites.data ?? []).filter(isAccountPoolSite),
     [ownedSites.data],
@@ -71,23 +83,15 @@ export default function AccountPoolsPage() {
     )
   }
 
-  function refreshAll() {
-    refresh()
-    setCountdownResetKey((k) => k + 1)
-    runtime.refetch()
-    scheduler.refetch()
-    ownedSites.refetch()
-  }
-
-  async function syncAll() {
-    setSyncing(true)
-    refreshAll()
-    toast.success("整体状态同步已触发")
-    if (syncTimerRef.current != null) window.clearTimeout(syncTimerRef.current)
-    syncTimerRef.current = window.setTimeout(() => {
-      setSyncing(false)
-      syncTimerRef.current = null
-    }, 900)
+  if (capabilities.data && !capabilities.data.sub2api_connected) {
+    return (
+      <div className="space-y-3">
+        <Sub2APIRequiredNotice
+          feature="账号池与节点总览"
+          description="主站号池运行态与联合总账依赖 Sub2API 主站连接。请前往系统设置接入主站，或先通过开源号池入口维护独立节点。"
+        />
+      </div>
+    )
   }
 
   async function checkOwnedSite(site: OwnedSite) {
@@ -95,10 +99,10 @@ export default function AccountPoolsPage() {
     try {
       await apiFetch(`/owned-sites/${site.id}/check`, { method: "POST" })
       toast.success(`${site.name} 检测完成`)
-      refreshAll()
+      void refreshLocalData()
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "检测失败")
-      refreshAll()
+      void refreshLocalData()
     } finally {
       setChecking(null)
     }
@@ -116,7 +120,7 @@ export default function AccountPoolsPage() {
     try {
       await apiFetch(`/owned-sites/${site.id}`, { method: "DELETE" })
       toast.success("号池入口已删除")
-      refreshAll()
+      void refreshLocalData()
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "删除失败")
     } finally {
@@ -124,86 +128,60 @@ export default function AccountPoolsPage() {
     }
   }
 
+  const isBusy = manualRefreshing || runtime.loading || scheduler.loading || ownedSites.loading
+
   return (
     <div className="space-y-3">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-sm font-semibold text-foreground">账号池与节点总览</h2>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={syncAll}>
-            <RefreshCw className={cn("size-3.5", syncing || runtime.loading || scheduler.loading || ownedSites.loading ? "animate-spin" : "")} />
-            刷新
-          </Button>
-          <Button size="sm" className="gap-1.5" onClick={openAddPool}>
+      <PageHeader
+        icon={<Layers3 className="size-4" />}
+        title="账号池与节点总览"
+        actions={
+          <Button size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs" onClick={openAddPool}>
             <Plus className="size-3.5" />
             新增号池
           </Button>
-        </div>
-      </div>
+        }
+        onRefresh={() => void triggerRefresh()}
+        refreshing={isBusy}
+      />
 
       {/* 整体态势汇总卡片 */}
       <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-        <Card className="ops-surface border shadow-none">
-          <CardContent className="space-y-1.5 px-3 py-2.5">
-            <div className="flex items-center justify-between text-[0.75rem] text-muted-foreground">
-              <span>主站 Sub2API 账号池</span>
-              <Database className="size-3.5 text-brand" />
-            </div>
-            <p className="font-mono text-lg font-bold leading-tight text-foreground tabular-nums">
-              {mainPoolStats ? `${mainPoolStats.schedulable} / ${mainPoolStats.total}` : `${scheduler.data?.items?.length ?? 0}`}
-            </p>
-            <div className="flex items-center justify-between gap-2 text-[0.75rem] text-muted-foreground">
-              <span className="truncate">
-                {mainPoolStats ? `冷却 ${mainPoolStats.cooling} · 异常 ${mainPoolStats.abnormal}` : "可调度账号 / 总数"}
-              </span>
-              {mainPoolStats && mainPoolStats.total > 0 ? (
-                <span className="h-1 w-14 shrink-0 overflow-hidden rounded-full bg-muted/60" aria-hidden="true">
-                  <span
-                    className="block h-full rounded-full bg-brand/80"
-                    style={{ width: `${Math.min(100, Math.round((mainPoolStats.schedulable / mainPoolStats.total) * 100))}%` }}
-                  />
-                </span>
-              ) : null}
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="ops-surface border shadow-none">
-          <CardContent className="space-y-1.5 px-3 py-2.5">
-            <div className="flex items-center justify-between text-[0.75rem] text-muted-foreground">
-              <span>外部接入号池总数</span>
-              <Layers3 className="size-3.5 text-muted-foreground" />
-            </div>
-            <p className="font-mono text-lg font-bold leading-tight text-foreground tabular-nums">
+        <KpiMetricCard
+          className="ops-surface"
+          label="主站 Sub2API 账号池"
+          icon={<Database className="size-3.5 text-brand" />}
+          value={mainPoolStats ? `${mainPoolStats.schedulable} / ${mainPoolStats.total}` : `${scheduler.data?.items?.length ?? 0}`}
+          hint={mainPoolStats ? `冷却 ${mainPoolStats.cooling} · 异常 ${mainPoolStats.abnormal}` : "可调度账号 / 总数"}
+          progressPercent={mainPoolStats && mainPoolStats.total > 0 ? (mainPoolStats.schedulable / mainPoolStats.total) * 100 : null}
+        />
+        <KpiMetricCard
+          className="ops-surface"
+          label="外部接入号池总数"
+          icon={<Layers3 className="size-3.5 text-muted-foreground" />}
+          value={
+            <>
               {accountPoolSites.length} <span className="font-sans text-xs font-normal text-muted-foreground">个项目</span>
-            </p>
-            <p className="text-[0.75rem] text-muted-foreground">已接入 {kindBuckets.length} 类号池协议</p>
-          </CardContent>
-        </Card>
-        <Card className="ops-surface border shadow-none">
-          <CardContent className="space-y-1.5 px-3 py-2.5">
-            <div className="flex items-center justify-between text-[0.75rem] text-muted-foreground">
-              <span>号池在线健康状态</span>
-              <CheckCircle2 className={cn("size-3.5", failedPools > 0 ? "text-danger" : "text-success")} />
-            </div>
-            <p className="font-mono text-lg font-bold leading-tight text-success tabular-nums">
+            </>
+          }
+          hint={`已接入 ${kindBuckets.length} 类号池协议`}
+        />
+        <KpiMetricCard
+          className="ops-surface"
+          label="号池在线健康状态"
+          icon={<CheckCircle2 className={cn("size-3.5", failedPools > 0 ? "text-danger" : "text-success")} />}
+          valueClassName="text-success"
+          value={
+            <>
               {healthyPools} <span className="font-sans text-xs font-normal text-muted-foreground">正常</span>
               {failedPools > 0 ? <span className="ml-2 text-danger">{failedPools} 异常</span> : null}
-            </p>
-            <div className="flex items-center justify-between gap-2 text-[0.75rem] text-muted-foreground">
-              <span>周期探测核验</span>
-              {accountPoolSites.length > 0 ? (
-                <span className="h-1 w-14 shrink-0 overflow-hidden rounded-full bg-muted/60" aria-hidden="true">
-                  <span
-                    className={cn("block h-full rounded-full", failedPools > 0 ? "bg-warning/80" : "bg-success/80")}
-                    style={{ width: `${Math.min(100, Math.round((healthyPools / accountPoolSites.length) * 100))}%` }}
-                  />
-                </span>
-              ) : null}
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="ops-surface border shadow-none">
+            </>
+          }
+          hint="周期探测核验"
+          progressPercent={accountPoolSites.length > 0 ? (healthyPools / accountPoolSites.length) * 100 : null}
+          progressClassName={failedPools > 0 ? "bg-warning/80" : "bg-success/80"}
+        />
+        <Card className="ops-surface rounded-[var(--ui-panel-radius)] border py-0 shadow-none">
           <CardContent className="space-y-1.5 px-3 py-2.5">
             <div className="flex items-center justify-between text-[0.75rem] text-muted-foreground">
               <span>按号池协议筛选</span>
@@ -240,7 +218,9 @@ export default function AccountPoolsPage() {
         source={scheduler.data?.source ?? runtime.data?.source ?? null}
         accountPoolSites={filteredPoolSites}
         countdownResetKey={countdownResetKey}
-        onAutoRefresh={refresh}
+        onAutoRefresh={() => {
+          void refreshLocalData()
+        }}
         loading={runtime.loading || scheduler.loading || ownedSites.loading}
         checking={checking}
         deleting={deleting}
@@ -252,4 +232,3 @@ export default function AccountPoolsPage() {
     </div>
   )
 }
-

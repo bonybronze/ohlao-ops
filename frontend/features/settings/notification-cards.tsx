@@ -24,14 +24,14 @@ export function NotificationRouteCard({
   const Icon = notifyIcon(channel.type);
   const labels = subscriptionEventLabels(channel.subscriptions);
   return (
-    <div className="rounded-2xl border border-border bg-background/80 p-4 shadow-sm shadow-black/5">
+    <div className="rounded-[var(--ui-panel-radius)] border border-border bg-background/80 p-4 shadow-sm shadow-black/5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 items-start gap-3">
           <div
             className={cn(
-              "mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl border",
+              "mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-[var(--ui-radius)] border",
               channel.enabled
-                ? "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
+                ? "border-warning/30 bg-warning/10 text-warning"
                 : "border-border bg-muted/40 text-muted-foreground",
             )}
           >
@@ -48,8 +48,8 @@ export function NotificationRouteCard({
                 className={cn(
                   "border-transparent",
                   channel.enabled
-                    ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-200"
-                    : "bg-slate-100 text-slate-500 dark:bg-muted dark:text-muted-foreground",
+                    ? "bg-success/12 text-success"
+                    : "bg-muted text-muted-foreground",
                 )}
               >
                 {channel.enabled ? "推送开" : "推送关"}
@@ -88,14 +88,14 @@ export function NotificationDeliveryCard({
 }) {
   const Icon = notifyIcon(channel.type);
   return (
-    <div className="rounded-2xl border border-border bg-background/80 p-4 shadow-sm shadow-black/5">
+    <div className="rounded-[var(--ui-panel-radius)] border border-border bg-background/80 p-4 shadow-sm shadow-black/5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 items-start gap-3">
           <div
             className={cn(
-              "mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl border",
+              "mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-[var(--ui-radius)] border",
               channel.enabled
-                ? "border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-500/30 dark:bg-violet-500/10 dark:text-violet-200"
+                ? "border-brand/30 bg-brand/10 text-brand"
                 : "border-border bg-muted/40 text-muted-foreground",
             )}
           >
@@ -112,14 +112,14 @@ export function NotificationDeliveryCard({
                 className={cn(
                   "border-transparent",
                   channel.enabled
-                    ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-200"
-                    : "bg-slate-100 text-slate-500 dark:bg-muted dark:text-muted-foreground",
+                    ? "bg-success/12 text-success"
+                    : "bg-muted text-muted-foreground",
                 )}
               >
                 {channel.enabled ? "启用中" : "已关闭"}
               </Badge>
               {channel.proxy_enabled ? (
-                <Badge variant="outline" className="border-transparent bg-cyan-50 text-cyan-700 dark:bg-cyan-500/10 dark:text-cyan-200">
+                <Badge variant="outline" className="border-transparent bg-brand/12 text-brand">
                   代理
                 </Badge>
               ) : null}

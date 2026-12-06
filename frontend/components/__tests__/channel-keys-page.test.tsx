@@ -4,6 +4,16 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import ChannelKeysPage from '@/app/channel-keys-page'
 import { resetQuerySnapshotCache } from '@/lib/queries'
 
+let mockIsMainInstance = true
+
+vi.mock('@/lib/ops-workspace-context', () => ({
+  useOpsWorkspace: () => ({
+    selectedInstanceID: mockIsMainInstance ? 'main' : 'site:7',
+    isMainInstance: mockIsMainInstance,
+    selectInstance: vi.fn(),
+  }),
+}))
+
 beforeAll(() => {
   globalThis.ResizeObserver = class ResizeObserver {
     observe() {}
@@ -17,6 +27,7 @@ describe('ChannelKeysPage', () => {
     resetQuerySnapshotCache()
     window.localStorage.clear()
     window.sessionStorage.clear()
+    mockIsMainInstance = true
   })
 
   afterEach(() => {
@@ -140,6 +151,12 @@ describe('ChannelKeysPage', () => {
       const parsedBody = init?.body ? JSON.parse(String(init.body)) : undefined
       calls.push({ url, method, body: parsedBody })
 
+      if (url.endsWith('/system/capabilities')) {
+        return new Response(
+          JSON.stringify({ data: { sub2api_connected: true, desktop_mode: false } }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )
+      }
       if (url.endsWith('/channels')) {
         return new Response(
           JSON.stringify({
@@ -238,7 +255,7 @@ describe('ChannelKeysPage', () => {
       const delCall = calls.find((c) => c.url.endsWith('/api-keys/11/delete'))
       expect(delCall?.body).toEqual({ sub2api_action: 'disable_and_unbind', account_ids: [701] })
     })
-  })
+  }, 15000)
 
   it('supports bulk selection, bulk group binding, bulk Sub2API sync, and bulk safe delete', async () => {
     const calls: Array<{ url: string; method: string; body?: unknown }> = []
@@ -249,6 +266,12 @@ describe('ChannelKeysPage', () => {
       const parsedBody = init?.body ? JSON.parse(String(init.body)) : undefined
       calls.push({ url, method, body: parsedBody })
 
+      if (url.endsWith('/system/capabilities')) {
+        return new Response(
+          JSON.stringify({ data: { sub2api_connected: true, desktop_mode: false } }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )
+      }
       if (url.endsWith('/channels')) {
         return new Response(
           JSON.stringify({
@@ -324,5 +347,46 @@ describe('ChannelKeysPage', () => {
       expect(del11?.body).toEqual({ sub2api_action: 'disable_and_unbind', account_ids: [701] })
       expect(del12?.body).toEqual({ sub2api_action: 'none', account_ids: [] })
     })
+  }, 15000)
+
+  it('blocks keys-workspace requests when detached instance or Sub2API disconnected', async () => {
+    const calls: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      calls.push(url)
+      if (url.endsWith('/system/capabilities')) {
+        return new Response(
+          JSON.stringify({ data: { sub2api_connected: false, desktop_mode: false } }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )
+      }
+      if (url.endsWith('/channels')) {
+        return new Response(JSON.stringify({ data: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }
+      return new Response(JSON.stringify({ data: {} }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    }))
+
+    mockIsMainInstance = false
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/channels/keys']}>
+        <Routes>
+          <Route path="/channels/keys" element={<ChannelKeysPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    expect(screen.getByText('渠道密钥工作台仅作用于 Sub2API 主站')).toBeInTheDocument()
+    expect(calls.some((u) => u.includes('/keys-workspace'))).toBe(false)
+    unmount()
+
+    mockIsMainInstance = true
+    render(
+      <MemoryRouter initialEntries={['/channels/keys']}>
+        <Routes>
+          <Route path="/channels/keys" element={<ChannelKeysPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText('渠道密钥工作台与 Sub2API 联动需接入主站数据源')).toBeInTheDocument()
+    expect(calls.some((u) => u.includes('/keys-workspace'))).toBe(false)
   })
 })

@@ -1,7 +1,7 @@
 "use client"
 
 import { memo, useCallback, useMemo, useState } from "react"
-import { Activity, ChevronRight, Layers, Search } from "lucide-react"
+import { Activity, ChevronRight, Layers } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import {
@@ -11,7 +11,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/search-input"
+import { Segmented } from "@/components/ui/segmented"
 import { cn } from "@/lib/utils"
 import type {
   OHLaoGroupStatusItem,
@@ -122,11 +123,11 @@ function toneFromBackendStatus(
 function barColorClass(status: string) {
   switch (status) {
     case "operational":
-      return "bg-emerald-500/85 hover:bg-emerald-400"
+      return "bg-success/85 hover:bg-success"
     case "degraded":
-      return "bg-amber-500/85 hover:bg-amber-400"
+      return "bg-warning/85 hover:bg-warning"
     case "unavailable":
-      return "bg-rose-500/85 hover:bg-rose-400"
+      return "bg-danger/85 hover:bg-danger"
     default:
       return "bg-muted-foreground/20 hover:bg-muted-foreground/35"
   }
@@ -373,83 +374,44 @@ export function GroupStatusCards({
         />
       </div>
 
-      <div className="flex flex-col gap-2 rounded-lg border border-border bg-background/80 p-2.5 xl:flex-row xl:items-center xl:justify-between">
+      <div className="ops-surface flex flex-col gap-2 rounded-[var(--ui-panel-radius)] border p-2.5 xl:flex-row xl:items-center xl:justify-between">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex flex-wrap items-center gap-1 rounded-md border border-border bg-muted/20 p-0.5">
-            {([
-              ["all", `全部 ${cards.length}`],
-              ["attention", `异常/波动 ${dangerCount + warningCount}`],
-              ["healthy", `正常 ${healthyCount}`],
-              ["paused", `待命/无号 ${idleCount}`],
-            ] as Array<[StatusFilter, string]>).map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={statusFilter === value}
-                className={cn(
-                  "h-7 rounded px-2.5 text-xs font-medium transition-colors",
-                  statusFilter === value
-                    ? "bg-foreground text-background shadow-sm"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                )}
-                onClick={() => setStatusFilter(value)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            ariaLabel="分组健康状态筛选"
+            value={statusFilter}
+            onValueChange={setStatusFilter}
+            options={[
+              { value: "all", label: `全部 ${cards.length}` },
+              { value: "attention", label: `异常/波动 ${dangerCount + warningCount}` },
+              { value: "healthy", label: `正常 ${healthyCount}` },
+              { value: "paused", label: `待命/无号 ${idleCount}` },
+            ]}
+          />
 
-          <div className="flex items-center gap-0.5 rounded-md border border-border bg-muted/20 p-0.5" aria-label="统计时段">
-            {WINDOW_OPTIONS.map((opt) => (
-              <button
-                key={opt.key}
-                type="button"
-                aria-pressed={windowKey === opt.key}
-                className={cn(
-                  "h-7 rounded px-2.5 text-xs font-medium transition-colors",
-                  windowKey === opt.key
-                    ? "bg-brand text-brand-foreground shadow-sm"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                )}
-                onClick={() => onWindowChange(opt.key)}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            ariaLabel="统计时段"
+            value={windowKey}
+            onValueChange={onWindowChange}
+            options={WINDOW_OPTIONS.map((opt) => ({ value: opt.key, label: opt.label }))}
+          />
 
-          <div className="flex items-center gap-0.5 rounded-md border border-border bg-muted/20 p-0.5">
-            {([
-              ["platform", "按平台"],
-              ["attention", "异常优先"],
-            ] as Array<[SortMode, string]>).map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={sortMode === value}
-                className={cn(
-                  "h-7 rounded px-2 text-xs font-medium transition-colors",
-                  sortMode === value
-                    ? "bg-background text-foreground shadow-xs"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-                onClick={() => setSortMode(value)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="relative w-full xl:w-72">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={searchQuery}
-            onChange={(event) => setSearchQuery(event.target.value)}
-            className="h-8 pl-8 text-xs"
-            placeholder="搜索分组、平台、账号或渠道"
+          <Segmented
+            ariaLabel="分组排序"
+            value={sortMode}
+            onValueChange={setSortMode}
+            options={[
+              { value: "platform", label: "按平台" },
+              { value: "attention", label: "异常优先" },
+            ]}
           />
         </div>
+
+        <SearchInput
+          value={searchQuery}
+          onChange={setSearchQuery}
+          className="w-full xl:w-72"
+          placeholder="搜索分组、平台、账号或渠道"
+        />
       </div>
 
       {ignoredErrors && onToggleIgnoredError ? (
@@ -666,7 +628,7 @@ const GroupHealthMiniCard = memo(function GroupHealthMiniCard({
   return (
     <Card
       className={cn(
-        "ops-surface ops-card-motion ops-cv-card group cursor-pointer border transition-colors hover:border-brand/45",
+        "ops-surface ops-card-motion ops-cv-card group cursor-pointer rounded-[var(--ui-panel-radius)] border py-0 transition-colors hover:border-brand/45",
         card.tone === "danger"
           ? "border-danger/35"
           : card.tone === "warning"
@@ -699,7 +661,7 @@ const GroupHealthMiniCard = memo(function GroupHealthMiniCard({
                     "rounded px-1.5 py-0.5 font-mono font-medium tabular-nums",
                     (card.lowBalanceChannelCount ?? 0) > 0
                       ? "bg-warning/15 text-warning"
-                      : "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300",
+                      : "bg-success/12 text-success",
                   )}
                   title={`绑定 ${card.balanceChannelCount ?? 0} 个渠道去重可用余额`}
                 >
@@ -707,7 +669,7 @@ const GroupHealthMiniCard = memo(function GroupHealthMiniCard({
                 </span>
               ) : null}
               {card.avgQuotaRemainingPct != null ? (
-                <span className="rounded bg-sky-500/12 px-1.5 py-0.5 font-mono font-medium text-sky-700 tabular-nums dark:text-sky-300">
+                <span className="rounded bg-brand/12 px-1.5 py-0.5 font-mono font-medium text-brand tabular-nums">
                   余量 {card.avgQuotaRemainingPct.toFixed(0)}%
                 </span>
               ) : null}

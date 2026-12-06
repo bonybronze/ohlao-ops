@@ -87,6 +87,9 @@ describe('RechargeLedgerView', () => {
       false,
     )
 
+    expect(screen.getByRole('heading', { name: '渠道充值核对' })).toBeTruthy()
+    expect(screen.getByRole('textbox', { name: '搜索渠道名称' })).toBeTruthy()
+    expect(screen.getByText(/共 2 个渠道 · 第 1 \/ 1 页/)).toBeTruthy()
     expect(screen.getByText('MicroTailUpstream')).toBeTruthy()
     expect(screen.getByText('RealNegativeUpstream')).toBeTruthy()
     expect(screen.getByText('渠道阶段充值 vs 消耗对比')).toBeTruthy()

@@ -118,7 +118,7 @@ export function SettingsBackupProxySections({
   return (
     <>
           <SectionCard
-            icon={<Server className="size-4 text-indigo-600" />}
+            icon={<Server className="size-4 text-brand" />}
             title="上游请求"
             description="上游超时、屏蔽号与汇率基准。"
             className={systemScope !== "upstream" ? "hidden" : undefined}
@@ -126,7 +126,7 @@ export function SettingsBackupProxySections({
             <div className="mb-4 rounded-md border border-border/70 bg-background/50 p-3">
               <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Database className="size-4 text-emerald-600" />
+                  <Database className="size-4 text-success" />
                   <div>
                     <p className="text-sm font-medium text-foreground">账务数据源状态</p>
                     <p className="mt-0.5 text-xs text-muted-foreground">主站 Sub2API 连接在顶部“编辑实例”维护。</p>
@@ -144,7 +144,7 @@ export function SettingsBackupProxySections({
             <div className="mb-4 rounded-md border border-border/70 bg-background/50 p-3">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="flex items-start gap-2">
-                  <UserX className="mt-0.5 size-4 text-amber-600" />
+                  <UserX className="mt-0.5 size-4 text-warning" />
                   <div>
                     <p className="text-sm font-medium text-foreground">内部屏蔽账号</p>
                     <p className="mt-0.5 text-xs text-muted-foreground">
@@ -374,7 +374,7 @@ export function SettingsBackupProxySections({
           </SectionCard>
 
           <SectionCard
-            icon={<Network className="size-4 text-cyan-600" />}
+            icon={<Network className="size-4 text-brand" />}
             title="代理 IP"
             description="配置渠道上游请求使用的全局代理。只有渠道里开启代理 IP 的账号会使用这里的配置。"
             className={systemScope !== "proxy" ? "hidden" : undefined}
@@ -525,7 +525,7 @@ export function SettingsBackupProxySections({
           </SectionCard>
 
           <SectionCard
-            icon={<Archive className="size-4 text-slate-600" />}
+            icon={<Archive className="size-4 text-muted-foreground" />}
             title="OPS 数据备份"
             description="备份 OPS 自身的 SQLite 数据、配置文件和元信息，用于回滚设置、迁移监控数据或上线前留档。"
             className={systemScope !== "backup" ? "hidden" : undefined}
@@ -637,10 +637,10 @@ export function SettingsBackupProxySections({
                       className={cn(
                         "w-fit border-transparent",
                         backupInfo.remote.enabled && backupInfo.remote.configured
-                          ? "bg-emerald-50 text-emerald-700"
+                          ? "bg-success/12 text-success"
                           : backupInfo.remote.enabled
-                            ? "bg-amber-50 text-amber-700"
-                            : "bg-slate-100 text-slate-500",
+                            ? "bg-warning/12 text-warning"
+                            : "bg-muted text-muted-foreground",
                       )}
                     >
                       {backupInfo.remote.enabled

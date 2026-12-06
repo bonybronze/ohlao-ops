@@ -472,7 +472,7 @@
   }
 
   .ops-workspace-sidebar [data-slot="sidebar-inner"] {
-    border-radius: 20px;
+    border-radius: var(--ui-panel-radius);
     border: 1px solid color-mix(in srgb, var(--ui-frame, var(--sidebar-border)) 88%, transparent);
     background: color-mix(in srgb, var(--sidebar) 88%, transparent);
     box-shadow: var(--ui-shadow);
@@ -485,7 +485,7 @@
   }
 
   [data-ui-design='liquid-glass'] .ops-workspace-sidebar [data-slot="sidebar-inner"] {
-    border-radius: 22px;
+    border-radius: var(--ui-panel-radius);
     background: linear-gradient(180deg, color-mix(in srgb, var(--sidebar) 96%, var(--ui-accent-soft)) 0%, var(--sidebar) 100%);
     border: 1px solid color-mix(in srgb, var(--ui-frame, var(--sidebar-border)) 82%, rgba(255, 255, 255, 0.58));
     box-shadow:
@@ -656,7 +656,7 @@
     place-items: center;
     width: 34px;
     height: 34px;
-    border-radius: 12px;
+    border-radius: var(--ui-radius);
     border: 1px solid color-mix(in srgb, var(--brand) 36%, transparent);
     background: linear-gradient(135deg, color-mix(in srgb, var(--brand) 18%, var(--card)), color-mix(in srgb, var(--brand) 8%, var(--card)));
     color: var(--brand);
@@ -669,7 +669,7 @@
     min-height: 2.375rem;
     padding-inline: 0.75rem;
     border: 1px solid transparent;
-    border-radius: 0.625rem;
+    border-radius: var(--ui-radius);
     color: color-mix(in srgb, var(--foreground) 78%, transparent);
     font-size: 0.875rem;
     font-weight: 500;
@@ -692,7 +692,7 @@
     min-height: 2rem;
     height: auto;
     padding: 0.375rem 0.625rem;
-    border-radius: 0.5rem;
+    border-radius: max(0px, calc(var(--ui-radius) - 2px));
     color: color-mix(in srgb, var(--foreground) 72%, transparent);
     font-size: 0.8125rem;
     font-weight: 500;
@@ -719,7 +719,7 @@
     margin-inline: auto;
     justify-content: center;
     align-items: center;
-    border-radius: 0.75rem;
+    border-radius: var(--ui-radius);
   }
 
   .ops-surface {

@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Author: ohlao](https://img.shields.io/badge/Author-ohlao-111827.svg)
-[![Release: v1.4.2](https://img.shields.io/badge/Release-v1.4.2-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.4.2)
+[![Release: v1.5.0](https://img.shields.io/badge/Release-v1.5.0-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.5.0)
 ![QQ交流群: 260789529](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-260789529-12B7F5.svg)
 
 API 中转运维、安全防护、动态调度与双轨核账工作台（MIT License）。支持 **纯上游独立运行** 与 **Sub2API / NewAPI 深度联动**，提供 Docker 多架构镜像及 **零 CGO 桌面端**（Windows `.exe`/`.zip`、macOS `.app`/`.command`、Linux）。
@@ -54,8 +54,8 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 
 ### 方式一：客户端 / 桌面端（免 Docker，开箱即用）
 
-前往 [GitHub Releases v1.4.2](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.4.2) 下载：
-- **Windows**：直接双击 `ohlao-ops-desktop-v1.4.2-windows-amd64.exe`（或下载 `.zip` 解压运行，命令行带 `-portable` 参数可将数据存于同级 `data/` 目录）。
+前往 [GitHub Releases v1.5.0](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.5.0) 下载：
+- **Windows**：直接双击 `ohlao-ops-desktop-v1.5.0-windows-amd64.exe`（或下载 `.zip` 解压运行，命令行带 `-portable` 参数可将数据存于同级 `data/` 目录）。
 - **macOS (Apple Silicon / Intel)**：下载对应 `macos-arm64.zip` 或 `macos-amd64.zip`，解压后双击 `OHLao Ops.app`；首次解除系统隔离或启用便携模式可双击同级 `ohlao-ops-desktop-portable.command`。
 - **Linux**：下载 `linux-amd64.tar.gz` 解压运行 `./ohlao-ops-desktop`（支持 `-portable`）。
 
@@ -68,7 +68,7 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 | **Sub2API 同机共享** | `docker compose -f deploy/docker-compose.sub2api-shared.yml up -d` | 内网零公网暴露直连同机 Sub2API（推荐） |
 
 > 首次部署先执行 `cp .env.example .env` 修改 `APP_SECRET`、`ADMIN_PASSWORD` 与 `OPS_DATABASE_PASSWORD`。
-> 预构建多架构镜像：`docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.4.2`；如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
+> 预构建多架构镜像：`docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.5.0`；如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
 
 ---
 
@@ -79,7 +79,7 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 python scripts/release.py verify
 
 # 构建桌面全端产物（Windows .exe/.zip、macOS arm64/amd64 .app.zip、Linux tar.gz）
-python scripts/build-desktop.py --all --version v1.4.2
+python scripts/build-desktop.py --all --version v1.5.0
 ```
 
 ---
@@ -89,7 +89,9 @@ python scripts/build-desktop.py --all --version v1.4.2
 - 详细文档：[快速开始](docs/quickstart.md) · [Sub2API 联动教程](docs/sub2api-integration.md) · [反向代理与子路径](docs/reverse-proxy.md) · [系统架构](docs/architecture.md) · [部署说明](deploy/README.md) · [模块约定](DESIGN.md) · [安全报告](SECURITY.md)
 
 <details>
-<summary>历史版本更新记录（v1.1.0 ~ v1.4.2）</summary>
+<summary>历史版本更新记录（v1.1.0 ~ v1.5.0）</summary>
+
+- **v1.5.0**：全站 UI 一致性、公共原语、实例隔离与前后端模块化全面重构：① **全站一致性与视觉收敛**：调整 `Sonner` Toast 顶栏安全避让（`offset.top=72`），将经营分析（`/analysis`）与倍率守护（`/rates`）散落底部的状态重试条统一收口至 `<PageHeader />` 右侧 `status` 与 `onRefresh`；将 `Dialog`/`AlertDialog`/`Popover`/`Select`/图表 Tooltip 圆角统一至主题令牌（`--ui-panel-radius` / `--ui-radius`），消除全站数十处硬编码浅色底块并补齐暗黑语义色，修复 `KpiMetricCard` 与统计卡片 `py-0` 留白叠加问题；② **前端公共原语与纯工具沉淀**：抽离 `PageHeader`、`Segmented`、`SearchInput`、`DataPagination`、`RefreshActionButton`、`KpiMetricCard` 6 大无状态原语，沉淀 `clipboard`、`form-parsers`、`date`、`useManualRefresh`、`useQuery`/`useManualQuery` 公共底座，局部刷新与局部自动刷新彻底解除对全局 `refresh()` 的冗余联动；③ **主副站与 Sub2API 双重实例隔离**：在 `OpsWorkspaceProvider` 单点校验非法实例 ID 回退，为所有主站专属域（`/rates`、`/rates/auto-pricing`、`/channels/keys`、`/channels/pricing`、`/status`、`/pools`、`/scheduler`、`/security`）补齐 `<InstanceDataNotice />` 与 `<Sub2APIRequiredNotice />` 双闸门及全套 `enabled` 查询门控，副站模式零误请求；④ **前后端契约加固与模块化拆解**：后端统一 `auto-pricing/run`、`group-status` 与 `refresh-balance/refresh-rates/test` 的错误与解包契约，补全 `SUB2API_SCHEDULER_WRITE_DISABLED` 全写接口 `403` 只读锁并拆分 `ohlao_routes.go` / `ohlao_sub2_runtime.go` / `ohlao_shared_types.go` / `ohlao_cache_invalidation.go`；前端按 `features/*` 域内模块拆分大页面，消除跨域耦合。
 
 - **v1.4.2**：新增「密钥管理」批量勾选与全站背景统一：① 移除 `.ops-shell` 上的 5 组径向渐变，将其与 `.ops-workspace-scroll` 统一收敛为实心 `var(--background)`，保留独立合成滚动层与零 `Paint` 爆炸性能的同时彻底消除顶栏下方双色接缝与页面底色不一致；② `/channels/keys` 列表新增左侧全选/多选 Checkbox 列及条件浮现「批量操作条」，支持批量追加/移出/替换我方 Sub2API 分组（含跨平台隔离与 409 冲突重试）、批量发送到 Sub2API、批量启用/停用上游密钥及批量 3 选 1 安全联动删除。
 

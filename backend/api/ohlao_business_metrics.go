@@ -36,6 +36,12 @@ var (
 	ohlaoBusinessCacheTTL   = 60 * time.Second
 )
 
+func init() {
+	registerChannelCacheInvalidator(func(_ context.Context, _ *Deps, _ uint) {
+		clearOHLaoBusinessCache()
+	})
+}
+
 func clearOHLaoBusinessCache() {
 	ohlaoBusinessCacheMu.Lock()
 	ohlaoBusinessCache = map[string]ohlaoBusinessCacheEntry{}

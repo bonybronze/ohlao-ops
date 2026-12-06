@@ -4,11 +4,15 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { LoginPage } from '@/components/auth/login-page'
 import AccountPoolsPage from '@/app/account-pools-page'
+import GroupStatusPage from '@/app/group-status-page'
+import SchedulerPage from '@/app/scheduler-page'
 import { ChannelCards } from '@/components/monitor/channel-cards'
 
 const mockApiFetch = vi.fn()
 const mockRefresh = vi.fn()
 const mockLogin = vi.fn()
+let mockIsMainInstance = true
+let mockSub2Connected = true
 
 beforeAll(() => {
   globalThis.ResizeObserver = class ResizeObserver {
@@ -38,8 +42,8 @@ vi.mock('@/lib/refresh-context', () => ({
 
 vi.mock('@/lib/ops-workspace-context', () => ({
   useOpsWorkspace: () => ({
-    selectedInstanceID: 'main',
-    isMainInstance: true,
+    selectedInstanceID: mockIsMainInstance ? 'main' : 'site:7',
+    isMainInstance: mockIsMainInstance,
     selectInstance: vi.fn(),
   }),
 }))
@@ -94,6 +98,21 @@ vi.mock('@/lib/queries', () => ({
   useRateChanges: () => ({ data: { items: [] }, loading: false }),
   useCaptchaConfigs: () => ({ data: [], loading: false }),
   useProxyPools: () => ({ data: [], loading: false }),
+  useSystemCapabilities: () => ({
+    data: { sub2api_configured: mockSub2Connected, sub2api_connected: mockSub2Connected, desktop_mode: false },
+    loading: false,
+  }),
+  useOHLaoGroupStatuses: () => ({
+    data: [],
+    generatedAt: '2026-12-06T09:00:00Z',
+    loading: false,
+    fetching: false,
+    error: null,
+    refetch: vi.fn(),
+    setData: vi.fn(),
+  }),
+  useOHLaoAdaptiveDispatch: () => ({ data: null, loading: false, refetch: vi.fn(), setData: vi.fn() }),
+  useOHLaoAIAdvisor: () => ({ data: null, loading: false, refetch: vi.fn() }),
   useOHLaoRuntimeSnapshot: () => ({ data: { account_pool: { schedulable: 4, total: 5, cooling: 0, abnormal: 1 } }, loading: false, refetch: vi.fn() }),
   useOHLaoSchedulerAccounts: () => ({ data: { items: [], groups: [], source: { connected: true } }, loading: false, refetch: vi.fn() }),
   useOwnedSites: () => ({
@@ -124,6 +143,8 @@ describe('Accessibility, safe dialogs, and error resilience', () => {
     mockApiFetch.mockReset()
     mockRefresh.mockReset()
     mockLogin.mockReset()
+    mockIsMainInstance = true
+    mockSub2Connected = true
   })
 
   it('keeps password visibility toggle keyboard reachable with aria-pressed on LoginPage', () => {
@@ -204,5 +225,44 @@ describe('Accessibility, safe dialogs, and error resilience', () => {
     fireEvent.click(screen.getByRole('button', { name: '分组' }))
     expect(await screen.findByText('claude-sonnet')).toBeInTheDocument()
     expect(screen.getByText('部分渠道（1 个）分组加载失败')).toBeInTheDocument()
+  })
+
+  it('enforces P0-3 instance/Sub2API gates and shows generatedAt status on GroupStatusPage without calling global refresh', async () => {
+    render(
+      <MemoryRouter>
+        <GroupStatusPage />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText('分组状态监控')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent(/采集于/)
+    const refreshBtn = screen.getByRole('button', { name: '刷新' })
+    fireEvent.click(refreshBtn)
+    await waitFor(() => {
+      expect(refreshBtn).not.toBeDisabled()
+    })
+    expect(mockRefresh).not.toHaveBeenCalled()
+
+    mockSub2Connected = false
+    const { rerender } = render(
+      <MemoryRouter>
+        <GroupStatusPage />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText(/分组状态监控需接入主站数据源/)).toBeInTheDocument()
+
+    render(
+      <MemoryRouter>
+        <AccountPoolsPage />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText(/账号池与节点总览需接入主站数据源/)).toBeInTheDocument()
+
+    mockIsMainInstance = false
+    rerender(
+      <MemoryRouter>
+        <SchedulerPage />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText('当前副站尚未接入动态调度接口')).toBeInTheDocument()
   })
 })

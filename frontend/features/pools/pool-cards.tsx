@@ -1,10 +1,12 @@
 ﻿"use client"
 
 import { useMemo, useState } from "react"
-import { ChevronDown, Pencil, RefreshCw, Search, Trash2 } from "lucide-react"
+import { ChevronDown, Pencil, RefreshCw, Trash2 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { KpiMetricCard } from "@/components/ui/kpi-metric-card"
+import { SearchInput } from "@/components/ui/search-input"
+import { Segmented } from "@/components/ui/segmented"
 import { relativeTime } from "@/lib/format"
 import { cn, safeExternalURL } from "@/lib/utils"
 import type { OwnedSite } from "@/lib/api-types"
@@ -68,36 +70,23 @@ export function GroupedStatusTable({
         </div>
 
         <div className="mt-3 flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap items-center gap-1 rounded-md border border-border bg-muted/20 p-1">
-            {([
-              ["all", `全部 ${groups.length}`],
-              ["attention", `异常/关注 ${dangerCount + warningCount}`],
-              ["healthy", `正常 ${healthyCount}`],
-              ["paused", `无调用/暂停 ${pausedCount}`],
-            ] as Array<[StatusFilter, string]>).map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={statusFilter === value}
-                className={cn(
-                  "h-7 rounded px-2.5 text-xs font-medium transition-colors",
-                  statusFilter === value ? "bg-foreground text-background shadow-sm" : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                )}
-                onClick={() => setStatusFilter(value)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <div className="relative w-full lg:w-80">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
-              className="h-8 pl-8 text-xs"
-              placeholder="搜索分组、账号或渠道"
-            />
-          </div>
+          <Segmented
+            ariaLabel="分组状态筛选"
+            value={statusFilter}
+            onValueChange={setStatusFilter}
+            options={[
+              { value: "all", label: `全部 ${groups.length}` },
+              { value: "attention", label: `异常/关注 ${dangerCount + warningCount}` },
+              { value: "healthy", label: `正常 ${healthyCount}` },
+              { value: "paused", label: `无调用/暂停 ${pausedCount}` },
+            ]}
+          />
+          <SearchInput
+            value={searchQuery}
+            onChange={setSearchQuery}
+            className="w-full lg:w-80"
+            placeholder="搜索分组、账号或渠道"
+          />
         </div>
       </div>
 
@@ -136,10 +125,12 @@ export function StatusOverviewMetric({
   tone?: "brand" | "success" | "warning" | "danger"
 }) {
   return (
-    <div className="min-w-0 rounded-md border border-border bg-muted/10 px-3 py-2">
-      <p className="truncate text-[0.75rem] text-muted-foreground">{label}</p>
-      <p className={cn("mt-1 truncate text-lg font-bold tabular-nums", ledgerToneClass(tone))}>{value}</p>
-    </div>
+    <KpiMetricCard
+      label={label}
+      value={value}
+      valueClassName={ledgerToneClass(tone)}
+      className="bg-muted/10"
+    />
   )
 }
 

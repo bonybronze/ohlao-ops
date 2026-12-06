@@ -6,6 +6,8 @@ import { RefreshCw } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { KpiMetricCard } from "@/components/ui/kpi-metric-card"
+import { RefreshActionButton } from "@/components/ui/refresh-button"
 import {
   Table,
   TableBody,
@@ -17,7 +19,6 @@ import {
 import { apiFetch } from "@/lib/api"
 import { channelTypeLabel, money, relativeTime } from "@/lib/format"
 import { useOwnedSiteAccountLedger } from "@/lib/queries"
-import { useTriggerRefresh } from "@/lib/refresh-context"
 import { cn } from "@/lib/utils"
 import type {
   ChannelType,
@@ -146,7 +147,6 @@ export function OwnedPoolFinanceSiteCard({
   customEnd: string
 }) {
   const ledger = useOwnedSiteAccountLedger(site.id, site.collector_enabled, range, range === "custom" ? customStart : undefined, range === "custom" ? customEnd : undefined)
-  const refresh = useTriggerRefresh()
   const [savingID, setSavingID] = useState<string | null>(null)
 
   async function saveCost(item: OwnedPoolAccountLedgerItem, manualCost: number, note: string) {
@@ -165,7 +165,6 @@ export function OwnedPoolFinanceSiteCard({
       })
       toast.success("自建号池成本已保存")
       ledger.refetch()
-      refresh()
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "保存失败")
     } finally {
@@ -175,7 +174,7 @@ export function OwnedPoolFinanceSiteCard({
 
   if (!site.collector_enabled) {
     return (
-      <div className="rounded-xl border border-warning/30 bg-warning/5 p-4">
+      <div className="rounded-[var(--ui-panel-radius)] border border-warning/30 bg-warning/5 p-4">
         <div className="flex items-center justify-between gap-3">
           <div>
             <p className="text-sm font-semibold">{site.name}</p>
@@ -189,7 +188,7 @@ export function OwnedPoolFinanceSiteCard({
 
   if (ledger.error) {
     return (
-      <div className="rounded-xl border border-danger/30 bg-danger/5 p-4">
+      <div className="rounded-[var(--ui-panel-radius)] border border-danger/30 bg-danger/5 p-4">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-sm font-semibold">{site.name}</p>
@@ -231,7 +230,7 @@ export function OwnedPoolFinanceSiteCard({
         : "muted"
 
   return (
-    <section className="rounded-xl border border-border bg-background p-3 shadow-sm">
+    <section className="rounded-[var(--ui-panel-radius)] border border-border bg-background p-3 shadow-sm">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -245,10 +244,7 @@ export function OwnedPoolFinanceSiteCard({
           </div>
           <p className="mt-1 truncate text-xs text-muted-foreground">{site.collector_url || site.url}</p>
         </div>
-        <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={ledger.refetch}>
-          <RefreshCw className={cn("size-3.5", ledger.loading ? "animate-spin" : "")} />
-          刷新
-        </Button>
+        <RefreshActionButton refreshing={ledger.loading || ledger.fetching} onClick={ledger.refetch} />
       </div>
 
       {data ? (
@@ -523,13 +519,13 @@ export function TodayOperationsDashboard({
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-3 xl:grid-cols-5">
         {metrics.map((metric) => (
-          <Card key={metric.label} className="rounded-[var(--ui-panel-radius)] border-border/70 shadow-none">
-            <CardContent className="p-3">
-              <p className="text-xs text-muted-foreground">{metric.label}</p>
-              <p className={cn("mt-1.5 font-mono text-lg font-semibold tabular-nums", metric.tone, loading && "animate-pulse")}>{billing ? metric.value : "—"}</p>
-              <p className="mt-1 truncate text-[0.75rem] text-muted-foreground">{billing ? metric.hint : "等待采集结果"}</p>
-            </CardContent>
-          </Card>
+          <KpiMetricCard
+            key={metric.label}
+            label={metric.label}
+            value={billing ? metric.value : "—"}
+            hint={billing ? metric.hint : "等待采集结果"}
+            valueClassName={cn(metric.tone, loading && "animate-pulse")}
+          />
         ))}
       </div>
 

@@ -117,6 +117,9 @@ func ohlaoSetAdaptiveDispatch(c *gin.Context, d *Deps) {
 // ohlaoRunAdaptiveDispatch evaluates the current rules on demand using the same
 // advisory lock, writer, and prober hooks as the scheduled loop.
 func ohlaoRunAdaptiveDispatch(c *gin.Context, d *Deps) {
+	if rejectIfSub2WriteDisabled(c) {
+		return
+	}
 	if d == nil || d.DB == nil || d.Runtime == nil {
 		fail(c, http.StatusServiceUnavailable, errors.New("adaptive dispatch is unavailable"))
 		return
@@ -167,8 +170,7 @@ func ohlaoRollbackAdaptiveDispatch(c *gin.Context, d *Deps) {
 		fail(c, http.StatusServiceUnavailable, errors.New("adaptive dispatch storage is unavailable"))
 		return
 	}
-	if sub2api.IsSchedulerWriteDisabled() {
-		fail(c, http.StatusConflict, errors.New("Sub2API 写入已被环境变量禁用，无法回滚"))
+	if rejectIfSub2WriteDisabled(c) {
 		return
 	}
 	ctx, cancel := contextWithTimeout(c, 25*time.Second)

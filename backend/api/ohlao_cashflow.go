@@ -38,6 +38,12 @@ type ohlaoCashflowCacheEntry struct {
 	cachedAt time.Time
 }
 
+func init() {
+	registerChannelCacheInvalidator(func(_ context.Context, d *Deps, _ uint) {
+		clearOHLaoCashflowCache(d)
+	})
+}
+
 func clearOHLaoCashflowCache(d *Deps) {
 	if d == nil {
 		return

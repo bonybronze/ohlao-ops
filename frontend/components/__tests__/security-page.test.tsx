@@ -155,6 +155,15 @@ const sampleOverview: SecurityOverviewResponse = {
 }
 
 let mockedOverview: SecurityOverviewResponse = sampleOverview
+let mockIsMainInstance = true
+
+vi.mock('@/lib/ops-workspace-context', () => ({
+  useOpsWorkspace: () => ({
+    selectedInstanceID: mockIsMainInstance ? 'main' : 'site:7',
+    isMainInstance: mockIsMainInstance,
+    selectInstance: vi.fn(),
+  }),
+}))
 
 vi.mock('@/lib/queries', () => ({
   useOHLaoSecurityOverview: () => ({
@@ -169,6 +178,7 @@ vi.mock('@/lib/queries', () => ({
 
 describe('SecurityPage', () => {
   afterEach(() => {
+    mockIsMainInstance = true
     vi.restoreAllMocks()
   })
 
@@ -280,5 +290,15 @@ describe('SecurityPage', () => {
     await waitFor(() => {
       expect(apiSpy).toHaveBeenCalledTimes(2)
     })
+  })
+
+  it('shows InstanceDataNotice when detached secondary instance is selected', () => {
+    mockIsMainInstance = false
+    render(
+      <MemoryRouter>
+        <SecurityPage />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText('当前副站尚未接入安全防护中心')).toBeInTheDocument()
   })
 })

@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useId, useState, type FormEvent } from "react"
-import { Copy, Loader2, Pencil, Plus, Search, Trash2 } from "lucide-react"
+import { Copy, Loader2, Pencil, Plus, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 import {
   Dialog,
@@ -12,8 +12,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
+import { DataPagination } from "@/components/ui/data-pagination"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { SearchInput } from "@/components/ui/search-input"
 import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
 import { Switch } from "@/components/ui/switch"
@@ -34,7 +36,15 @@ import {
 } from "@/components/ui/table"
 import { useConfirm } from "@/components/ui/confirm-dialog"
 import { apiFetch } from "@/lib/api"
+import { copyText } from "@/lib/clipboard"
 import { channelTypeLabel, dateTime, decimal, formatRatio } from "@/lib/format"
+import {
+  localDateTimeToISO,
+  optionalFloat,
+  optionalInt,
+  splitLines,
+  toDateTimeLocal,
+} from "@/lib/form-parsers"
 import type {
   Channel,
   ChannelAPIKey,
@@ -164,74 +174,10 @@ function statusClass(status: string) {
   }
 }
 
-function splitLines(value: string): string[] {
-  return value
-    .split(/\r?\n|,/)
-    .map((item) => item.trim())
-    .filter(Boolean)
-}
-
-function optionalInt(value: string): number | undefined {
-  const trimmed = value.trim()
-  if (!trimmed) return undefined
-  const n = Number(trimmed)
-  if (!Number.isFinite(n)) throw new Error("请输入有效整数")
-  return Math.trunc(n)
-}
-
-function optionalFloat(value: string): number | undefined {
-  const trimmed = value.trim()
-  if (!trimmed) return undefined
-  const n = Number(trimmed)
-  if (!Number.isFinite(n)) throw new Error("请输入有效数字")
-  return n
-}
-
-function toDateTimeLocal(iso: string): string {
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return ""
-  const pad = (n: number) => String(n).padStart(2, "0")
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
-}
-
-function localDateTimeToISO(value: string): string | undefined {
-  if (!value.trim()) return undefined
-  const d = new Date(value)
-  if (Number.isNaN(d.getTime())) throw new Error("过期时间格式无效")
-  return d.toISOString()
-}
-
 function maskKey(key: string) {
   if (!key) return "—"
   if (key.length <= 12) return key
   return `${key.slice(0, 8)}…${key.slice(-6)}`
-}
-
-async function copyText(text: string, label = "已复制") {
-  const writeClipboard = navigator.clipboard?.writeText?.bind(navigator.clipboard)
-  if (writeClipboard) {
-    try {
-      await writeClipboard(text)
-      toast.success(label)
-      return
-    } catch {
-      // 线上非安全上下文或权限受限时走下面的 textarea 兜底。
-    }
-  }
-
-  const textarea = document.createElement("textarea")
-  textarea.value = text
-  textarea.setAttribute("readonly", "")
-  textarea.style.position = "fixed"
-  textarea.style.left = "-9999px"
-  textarea.style.top = "0"
-  document.body.appendChild(textarea)
-  textarea.select()
-  textarea.setSelectionRange(0, text.length)
-  const copied = document.execCommand("copy")
-  document.body.removeChild(textarea)
-  if (!copied) throw new Error("复制失败")
-  toast.success(label)
 }
 
 export function ChannelAPIKeysDialog({
@@ -257,7 +203,6 @@ export function ChannelAPIKeysDialog({
   const [revealedKeys, setRevealedKeys] = useState<Record<number, string>>({})
 
   const items = data?.items ?? []
-  const totalPages = Math.max(1, data?.pages ?? 1)
   const isNewAPI = channel?.type === "newapi"
   const groupByName = new Map(groups.map((g) => [g.name, g]))
   const groupByID = new Map(groups.filter((g) => g.id != null).map((g) => [String(g.id), g]))
@@ -512,18 +457,15 @@ export function ChannelAPIKeysDialog({
             <div className="space-y-4">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                  <div className="relative w-full sm:max-w-sm sm:flex-1">
-                    <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
-                    <Input
-                      value={search}
-                      onChange={(e) => {
-                        setSearch(e.target.value)
-                        setPage(1)
-                      }}
-                      placeholder="搜索名称或密钥"
-                      className="pl-8"
-                    />
-                  </div>
+                  <SearchInput
+                    value={search}
+                    onChange={(nextValue) => {
+                      setSearch(nextValue)
+                      setPage(1)
+                    }}
+                    placeholder="搜索名称或密钥"
+                    className="w-full sm:w-64"
+                  />
                   <Select
                     value={status}
                     onValueChange={(value) => {
@@ -549,9 +491,9 @@ export function ChannelAPIKeysDialog({
                 </Button>
               </div>
 
-              <div className="overflow-hidden rounded-lg border border-border">
+              <div className="overflow-hidden rounded-[var(--ui-radius)] border border-border">
                 <Table>
-                  <TableHeader>
+                  <TableHeader className="bg-muted/35">
                     <TableRow>
                       <TableHead className="min-w-28">名称</TableHead>
                       <TableHead className="min-w-40">密钥</TableHead>
@@ -676,31 +618,13 @@ export function ChannelAPIKeysDialog({
 
               {error ? <p className="text-sm text-destructive">{error}</p> : null}
 
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-xs text-muted-foreground">
-                  共 {data?.total ?? 0} 条，第 {data?.page ?? page}/{totalPages} 页
-                </p>
-                <div className="grid grid-cols-2 gap-2 sm:flex">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={page <= 1 || loading}
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  >
-                    上一页
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={page >= totalPages || loading}
-                    onClick={() => setPage((p) => p + 1)}
-                  >
-                    下一页
-                  </Button>
-                </div>
-              </div>
+              <DataPagination
+                page={data?.page ?? page}
+                pageSize={data?.page_size ?? PAGE_SIZE}
+                total={data?.total ?? 0}
+                onPageChange={setPage}
+                className="border-t-0 px-0 py-0"
+              />
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">

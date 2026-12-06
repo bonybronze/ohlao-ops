@@ -459,8 +459,11 @@ func serveOHLaoGroupStatuses(c *gin.Context, d *Deps) {
 	cacheKey := windowSpec.Key + "|" + ignoredKey
 
 	if items, at, ok := readGroupStatusCache(d, hasWindow, cacheKey); ok {
+		if items == nil {
+			items = []ohlaoGroupStatus{}
+		}
 		c.Header("Cache-Control", "no-store")
-		c.JSON(http.StatusOK, gin.H{"data": items, "generated_at": at})
+		c.JSON(http.StatusOK, gin.H{"data": gin.H{"items": items, "generated_at": at}})
 		return
 	}
 
@@ -534,8 +537,12 @@ func serveOHLaoGroupStatuses(c *gin.Context, d *Deps) {
 		fail(c, res.status, res.err)
 		return
 	}
+	items := res.items
+	if items == nil {
+		items = []ohlaoGroupStatus{}
+	}
 	c.Header("Cache-Control", "no-store")
-	c.JSON(http.StatusOK, gin.H{"data": res.items, "generated_at": res.at})
+	c.JSON(http.StatusOK, gin.H{"data": gin.H{"items": items, "generated_at": res.at}})
 }
 
 func authorizeOHLaoGroupStatus(c *gin.Context, d *Deps) bool {

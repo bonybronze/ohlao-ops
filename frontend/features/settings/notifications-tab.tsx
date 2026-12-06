@@ -57,7 +57,7 @@ export function SettingsNotificationsTab({
 
             <TabsContent value="routes" className="space-y-4">
               <SectionCard
-                icon={<Bell className="size-4 text-amber-600" />}
+                icon={<Bell className="size-4 text-warning" />}
                 title="消息订阅"
                 description="选择各出口接收的事件。"
               >
@@ -92,7 +92,7 @@ export function SettingsNotificationsTab({
 
             <TabsContent value="delivery" className="space-y-4">
               <SectionCard
-                icon={<Send className="size-4 text-violet-600" />}
+                icon={<Send className="size-4 text-brand" />}
                 title="推送方式"
                 description="配置 TG、飞书、企微、钉钉、邮件与 Webhook。"
                 action={

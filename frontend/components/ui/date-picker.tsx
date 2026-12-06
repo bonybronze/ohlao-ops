@@ -6,23 +6,17 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
+import { shanghaiDate, shanghaiMonth } from "@/lib/date"
 
 function pad2(n: number) {
   return String(n).padStart(2, "0")
 }
 
 export function shanghaiToday(offsetDays = 0) {
-  const date = new Date()
-  date.setDate(date.getDate() + offsetDays)
-  return date.toLocaleDateString("en-CA", { timeZone: "Asia/Shanghai" })
+  return shanghaiDate(offsetDays)
 }
 
-export function shanghaiMonth(offsetMonths = 0) {
-  const today = shanghaiToday(0)
-  const [y, m] = today.split("-").map(Number)
-  const dt = new Date(Date.UTC(y, m - 1 + offsetMonths, 1))
-  return `${dt.getUTCFullYear()}-${pad2(dt.getUTCMonth() + 1)}`
-}
+export { shanghaiMonth }
 
 function parseYMD(value: string): { year: number; month: number; day: number } | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim())

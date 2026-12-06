@@ -7,26 +7,40 @@ import type { OHLaoAutoPricingOverview } from "@/lib/api-types"
 const mockApiFetch = vi.fn()
 const mockRefetch = vi.fn(async () => {})
 const mockSetData = vi.fn()
+const mockUseOHLaoAutoPricingOverview = vi.fn()
+let mockIsMainInstance = true
+let mockSub2Connected = true
 
 vi.mock("@/lib/api", () => ({
   apiFetch: (...args: unknown[]) => mockApiFetch(...args),
+}))
+
+vi.mock("@/lib/ops-workspace-context", () => ({
+  useOpsWorkspace: () => ({
+    selectedInstanceID: mockIsMainInstance ? "main" : "site:7",
+    isMainInstance: mockIsMainInstance,
+    selectInstance: vi.fn(),
+  }),
 }))
 
 let mockedOverview: OHLaoAutoPricingOverview
 
 vi.mock("@/lib/queries", () => ({
   useSystemCapabilities: () => ({
-    data: { sub2api_connected: true, desktop_mode: false },
+    data: { sub2api_connected: mockSub2Connected, desktop_mode: false },
     loading: false,
   }),
-  useOHLaoAutoPricingOverview: () => ({
-    data: mockedOverview,
-    loading: false,
-    fetching: false,
-    error: null,
-    refetch: mockRefetch,
-    setData: mockSetData,
-  }),
+  useOHLaoAutoPricingOverview: (enabled = true) => {
+    mockUseOHLaoAutoPricingOverview(enabled)
+    return {
+      data: mockedOverview,
+      loading: false,
+      fetching: false,
+      error: null,
+      refetch: mockRefetch,
+      setData: mockSetData,
+    }
+  },
 }))
 
 const sampleOverview: OHLaoAutoPricingOverview = {
@@ -100,11 +114,16 @@ const sampleOverview: OHLaoAutoPricingOverview = {
 describe("AutoPricingPage", () => {
   beforeEach(() => {
     mockedOverview = sampleOverview
+    mockIsMainInstance = true
+    mockSub2Connected = true
     mockApiFetch.mockReset()
+    mockRefetch.mockClear()
+    mockSetData.mockClear()
+    mockUseOHLaoAutoPricingOverview.mockClear()
   })
 
-  it("renders shortfall evaluation and triggers manual apply and policy save", async () => {
-    mockApiFetch.mockResolvedValue({ applied: 1, data: sampleOverview })
+  it("renders shortfall evaluation and triggers manual apply with unwrapped {applied, overview} and policy save", async () => {
+    mockApiFetch.mockResolvedValue({ applied: 1, overview: sampleOverview })
 
     render(
       <MemoryRouter>
@@ -112,6 +131,7 @@ describe("AutoPricingPage", () => {
       </MemoryRouter>,
     )
 
+    expect(mockUseOHLaoAutoPricingOverview).toHaveBeenCalledWith(true)
     expect(screen.getByText("claude-main")).toBeInTheDocument()
     expect(screen.getByText("→ ×0.66")).toBeInTheDocument()
     expect(screen.getByText("建议加价保供")).toBeInTheDocument()
@@ -123,6 +143,8 @@ describe("AutoPricingPage", () => {
         body: JSON.stringify({ apply: true, group_id: 10, ignore_cooldown: true }),
       })
     })
+    expect(mockSetData).toHaveBeenCalledWith(sampleOverview)
+    expect(mockRefetch).not.toHaveBeenCalled()
 
     mockApiFetch.mockResolvedValue(sampleOverview)
     fireEvent.click(screen.getByRole("button", { name: "保存全局规则" }))
@@ -132,5 +154,19 @@ describe("AutoPricingPage", () => {
         expect.objectContaining({ method: "PUT" }),
       )
     })
+  })
+
+  it("gates detached instances with InstanceDataNotice and disables main overview query", () => {
+    mockIsMainInstance = false
+
+    render(
+      <MemoryRouter>
+        <AutoPricingPage />
+      </MemoryRouter>,
+    )
+
+    expect(mockUseOHLaoAutoPricingOverview).toHaveBeenCalledWith(false)
+    expect(screen.getByText("自动调价保供仅作用于 Sub2API 主站")).toBeInTheDocument()
+    expect(screen.queryByText("claude-main")).not.toBeInTheDocument()
   })
 })

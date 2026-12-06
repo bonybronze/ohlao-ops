@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { Link } from "react-router-dom"
 import { toast } from "sonner"
 import { ArrowUpRight, ChartNoAxesCombined, Check, Download, ReceiptText, RefreshCw } from "lucide-react"
@@ -8,6 +8,9 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { DateRangePickerPopover } from "@/components/ui/date-picker"
+import { KpiMetricCard } from "@/components/ui/kpi-metric-card"
+import { PageHeader } from "@/components/ui/page-header"
+import { Segmented } from "@/components/ui/segmented"
 import {
   ChannelCompareBarChart,
   FinanceBreakdownDonutCard,
@@ -16,18 +19,18 @@ import {
 } from "@/components/charts/finance-charts"
 import { InstanceDataNotice } from "@/components/monitor/instance-data-notice"
 import { Sub2APIRequiredNotice } from "@/components/monitor/sub2api-required-notice"
-import { apiDownload, apiFetch } from "@/lib/api"
-import { useChannels, useOHLaoCashflowSummary, useOHLaoRateMonitor, useOwnedSites, useSystemCapabilities } from "@/lib/queries"
-import { useTriggerRefresh } from "@/lib/refresh-context"
+import { apiDownload } from "@/lib/api"
+import { safeRound4, shanghaiDate } from "@/lib/date"
+import { useChannels, useManualQuery, useOHLaoCashflowSummary, useOHLaoRateMonitor, useOwnedSites, useSystemCapabilities } from "@/lib/queries"
+import { useManualRefresh } from "@/lib/use-manual-refresh"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import { syncChannelStream } from "@/lib/sync-stream"
 import { money, relativeTime } from "@/lib/format"
-import { cn } from "@/lib/utils"
+import { cn, safeStorageGet, safeStorageSet } from "@/lib/utils"
 import type { OHLaoBusinessAnalysisItem, OHLaoDailyAccountingSnapshot } from "@/lib/api-types"
 import {
   buildClosureQuery,
   percentText,
-  shanghaiDate,
   type AnalysisRangeKey,
 } from "@/features/ledger/accounting-range"
 import {
@@ -46,21 +49,24 @@ interface CashflowInclusions {
   includeBonus: boolean
 }
 
-function safeRound4(value?: number | null) {
-  return Number.isFinite(value) ? Number((value as number).toFixed(4)) : 0
-}
-
 const DEFAULT_CASHFLOW_INCLUSIONS: CashflowInclusions = {
   includeCDK: true,
   includeAdminManual: true,
   includeBonus: false,
 }
 
+const ANALYSIS_RANGE_OPTIONS: ReadonlyArray<{ value: AnalysisRangeKey; label: string }> = [
+  { value: "today", label: "今日实时" },
+  { value: "7d", label: "近7天" },
+  { value: "month", label: "本月" },
+  { value: "last_month", label: "上月" },
+  { value: "custom", label: "自定义" },
+]
+
 function readCashflowInclusions(): CashflowInclusions {
-  if (typeof window === "undefined") return DEFAULT_CASHFLOW_INCLUSIONS
+  const raw = safeStorageGet(CASHFLOW_INCLUSIONS_STORAGE_KEY)
+  if (!raw) return DEFAULT_CASHFLOW_INCLUSIONS
   try {
-    const raw = window.localStorage.getItem(CASHFLOW_INCLUSIONS_STORAGE_KEY)
-    if (!raw) return DEFAULT_CASHFLOW_INCLUSIONS
     const parsed = JSON.parse(raw) as Partial<CashflowInclusions>
     return {
       includeCDK: typeof parsed.includeCDK === "boolean" ? parsed.includeCDK : true,
@@ -73,22 +79,16 @@ function readCashflowInclusions(): CashflowInclusions {
 }
 
 export default function AnalysisPage() {
-  const { isMainInstance, selectedInstanceID, selectInstance } = useOpsWorkspace()
+  const { isMainInstance, selectedInstanceID } = useOpsWorkspace()
   const capabilities = useSystemCapabilities()
   const channels = useChannels()
   const ownedSites = useOwnedSites()
-  const refresh = useTriggerRefresh()
 
   const [analysisRange, setAnalysisRange] = useState<AnalysisRangeKey>("today")
   const [customStart, setCustomStart] = useState(() => shanghaiDate(-14))
   const [customEnd, setCustomEnd] = useState(() => shanghaiDate(-1))
-  const [historySnapshot, setHistorySnapshot] = useState<OHLaoDailyAccountingSnapshot | null>(null)
-  const [historyLoading, setHistoryLoading] = useState(false)
-  const [historyError, setHistoryError] = useState<string | null>(null)
-  const [manualRefreshing, setManualRefreshing] = useState(false)
   const [collectingChannelID, setCollectingChannelID] = useState<number | null>(null)
   const [cashflowInclusions, setCashflowInclusions] = useState<CashflowInclusions>(readCashflowInclusions)
-  const refreshFeedbackTimer = useRef<number | null>(null)
 
   const allChannels = channels.data ?? []
   const siteList = ownedSites.data ?? []
@@ -110,70 +110,58 @@ export default function AnalysisPage() {
 
   const today = todayDateString()
   const rateMonitor = useOHLaoRateMonitor(rateMonitorChannelIDs, "today", today, today, "business")
-  const cashflow = useOHLaoCashflowSummary(analysisRange, customStart, customEnd, "", true)
+  const cashflow = useOHLaoCashflowSummary(analysisRange, customStart, customEnd, "", isMainInstance && sub2Connected)
   const isRateMonitorCurrent = rateMonitor.data
     ? isBillingForSelectedRange(rateMonitor.data.billing, "today", today, today)
     : false
   const currentRateMonitor = isRateMonitorCurrent ? rateMonitor.data : null
   const rateMonitorLoading = rateMonitor.loading || Boolean(rateMonitor.data && !isRateMonitorCurrent && !rateMonitor.error)
-  const topRefreshLoading =
-    analysisRange === "today"
-      ? manualRefreshing || channels.loading || ownedSites.loading || rateMonitorLoading || rateMonitor.refreshing
-      : manualRefreshing || historyLoading
   const billing = currentRateMonitor?.has_snapshot ? currentRateMonitor.billing : undefined
 
   const historyQuery = useMemo(
     () => (analysisRange === "today" ? null : buildClosureQuery(analysisRange, customStart, customEnd)),
     [analysisRange, customEnd, customStart],
   )
+  const {
+    data: historySnapshot,
+    loading: historyLoading,
+    error: historyError,
+    execute: executeHistory,
+    abort: abortHistory,
+  } = useManualQuery<OHLaoDailyAccountingSnapshot>(null, "读取历史经营数据失败")
 
-  const historyAbortRef = useRef<AbortController | null>(null)
-  const mountedRef = useRef(true)
-
-  async function loadHistory(query: string) {
-    historyAbortRef.current?.abort()
-    const controller = new AbortController()
-    historyAbortRef.current = controller
-    setHistoryLoading(true)
-    setHistoryError(null)
-    try {
-      const data = await apiFetch<OHLaoDailyAccountingSnapshot>(
-        `/ohlao/daily-accounting-closures?${query}`,
-        { signal: controller.signal },
-      )
-      if (controller.signal.aborted || !mountedRef.current) return
-      setHistorySnapshot(data)
-    } catch (error) {
-      if (controller.signal.aborted || !mountedRef.current) return
-      setHistoryError(error instanceof Error ? error.message : "读取历史经营数据失败")
-    } finally {
-      if (!controller.signal.aborted && mountedRef.current) {
-        setHistoryLoading(false)
-      }
-    }
-  }
+  const loadHistory = useCallback(
+    (query: string) => executeHistory(`/ohlao/daily-accounting-closures?${query}`),
+    [executeHistory],
+  )
 
   useEffect(() => {
-    if (!isMainInstance || !sub2Connected || !historyQuery) return
+    if (!isMainInstance || !sub2Connected || !historyQuery) {
+      abortHistory()
+      return
+    }
     void loadHistory(historyQuery)
-    return () => {
-      historyAbortRef.current?.abort()
-    }
-  }, [historyQuery, isMainInstance, sub2Connected])
+  }, [abortHistory, historyQuery, isMainInstance, loadHistory, sub2Connected])
 
-  useEffect(() => {
-    if (ownedSites.loading || channels.loading) return
-    if (!managedSites.some((site) => site.id === selectedInstanceID)) selectInstance("main")
-  }, [channels.loading, managedSites, ownedSites.loading, selectInstance, selectedInstanceID])
+  const baseRefreshLoading =
+    analysisRange === "today"
+      ? channels.loading || ownedSites.loading || rateMonitorLoading || rateMonitor.refreshing
+      : historyLoading
 
-  useEffect(() => {
-    mountedRef.current = true
-    return () => {
-      mountedRef.current = false
-      historyAbortRef.current?.abort()
-      if (refreshFeedbackTimer.current) window.clearTimeout(refreshFeedbackTimer.current)
-    }
-  }, [])
+  const { refreshing: topRefreshLoading, triggerRefresh } = useManualRefresh({
+    loading: baseRefreshLoading,
+    successMessage: "经营分析已刷新",
+    errorMessage: "经营分析刷新失败",
+    onRefresh: async () => {
+      if (analysisRange === "today") {
+        await rateMonitor.forceRefetchNow()
+        await cashflow.forceRefetch().catch(() => {})
+      } else if (historyQuery) {
+        await loadHistory(historyQuery)
+        await cashflow.forceRefetch().catch(() => {})
+      }
+    },
+  })
 
   const trendPoints = useMemo<FinanceDailyPoint[]>(() => {
     const items = Array.isArray(historySnapshot?.items) ? historySnapshot.items : []
@@ -205,37 +193,6 @@ export default function AnalysisPage() {
 
   if (capabilities.data && !capabilities.data.sub2api_connected) {
     return <Sub2APIRequiredNotice feature="经营毛利分析" />
-  }
-
-  async function refreshAll() {
-    if (manualRefreshing) return
-    if (refreshFeedbackTimer.current) {
-      window.clearTimeout(refreshFeedbackTimer.current)
-      refreshFeedbackTimer.current = null
-    }
-    setManualRefreshing(true)
-    try {
-      if (analysisRange === "today") {
-        await rateMonitor.forceRefetchNow()
-        await cashflow.forceRefetch().catch(() => {})
-        refresh()
-      } else if (historyQuery) {
-        await loadHistory(historyQuery)
-        await cashflow.forceRefetch().catch(() => {})
-      }
-      const refreshedAt = new Date().toLocaleTimeString("zh-CN", {
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-        hour12: false,
-        timeZone: "Asia/Shanghai",
-      })
-      toast.success(`经营分析已刷新 · ${refreshedAt}`)
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "经营分析刷新失败")
-    } finally {
-      setManualRefreshing(false)
-    }
   }
 
   async function recollectChannel(item: OHLaoBusinessAnalysisItem) {
@@ -321,84 +278,98 @@ export default function AnalysisPage() {
   function toggleCashflowInclusion(key: keyof CashflowInclusions) {
     setCashflowInclusions((current) => {
       const next = { ...current, [key]: !current[key] }
-      try {
-        window.localStorage.setItem(CASHFLOW_INCLUSIONS_STORAGE_KEY, JSON.stringify(next))
-      } catch {
-        // Ignore storage write errors in restricted privacy contexts.
-      }
+      safeStorageSet(CASHFLOW_INCLUSIONS_STORAGE_KEY, JSON.stringify(next))
       return next
     })
   }
 
+  const showRealtimeStatus =
+    analysisRange === "today" && (Boolean(rateMonitor.error) || rateMonitor.refreshing || Boolean(currentRateMonitor?.has_snapshot))
+
+  const headerStatus = showRealtimeStatus ? (
+    <>
+      {rateMonitor.error ? (
+        <span className="text-warning">采集失败：{rateMonitor.error}</span>
+      ) : rateMonitor.refreshing ? (
+        <span className="inline-flex items-center gap-1.5">
+          <RefreshCw className="size-3 animate-spin" />
+          {currentRateMonitor?.has_snapshot ? "后台更新中" : "正在首次采集"}
+        </span>
+      ) : null}
+      {currentRateMonitor?.has_snapshot ? (
+        <span title="实时数据持续变化，不含外购号池/月度分摊成本；正式入账请以财务核账日结为准">
+          实时看板 · 数据采集于 {relativeTime(currentRateMonitor.generated_at)}
+        </span>
+      ) : null}
+      {rateMonitor.error ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-7 rounded-[var(--ui-radius)] px-2 text-xs"
+          onClick={rateMonitor.forceRefetch}
+          disabled={rateMonitor.refreshing}
+        >
+          重试采集
+        </Button>
+      ) : null}
+    </>
+  ) : undefined
+
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-            <ChartNoAxesCombined className="size-4 text-brand" />
-            <span>渠道经营分析</span>
-          </div>
-          <div className="flex flex-wrap items-center gap-1 rounded-[var(--ui-radius)] border border-border/70 bg-muted/25 p-0.5">
-            {(
-              [
-                ["today", "今日实时"],
-                ["7d", "近7天"],
-                ["month", "本月"],
-                ["last_month", "上月"],
-                ["custom", "自定义"],
-              ] as Array<[AnalysisRangeKey, string]>
-            ).map(([value, label]) => (
-              <Button
-                key={value}
-                type="button"
-                size="sm"
-                variant={analysisRange === value ? "default" : "ghost"}
-                className="h-7 rounded-[calc(var(--ui-radius)-2px)] px-2.5 text-xs"
-                onClick={() => setAnalysisRange(value)}
-              >
-                {label}
-              </Button>
-            ))}
-          </div>
-          {analysisRange === "custom" ? (
-            <DateRangePickerPopover
-              ariaLabel="分析自定义日期范围"
-              start={customStart}
-              end={customEnd}
-              maxDate={shanghaiDate(-1)}
-              onChange={(nextStart, nextEnd) => {
-                setCustomStart(nextStart)
-                setCustomEnd(nextEnd)
-              }}
+      <PageHeader
+        icon={<ChartNoAxesCombined className="size-4" />}
+        title="渠道经营分析"
+        filters={(
+          <>
+            <Segmented
+              value={analysisRange}
+              onValueChange={setAnalysisRange}
+              options={ANALYSIS_RANGE_OPTIONS}
+              ariaLabel="经营分析时间范围"
             />
-          ) : null}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {analysisRange !== "today" ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-9 gap-1.5"
-              onClick={() => void exportHistoryExcel()}
-              disabled={(historySnapshot?.items?.length ?? 0) === 0 || historyLoading}
-            >
-              <Download className="size-3.5" />
-              导出 Excel
+            {analysisRange === "custom" ? (
+              <DateRangePickerPopover
+                ariaLabel="分析自定义日期范围"
+                start={customStart}
+                end={customEnd}
+                maxDate={shanghaiDate(-1)}
+                onChange={(nextStart, nextEnd) => {
+                  setCustomStart(nextStart)
+                  setCustomEnd(nextEnd)
+                }}
+              />
+            ) : null}
+          </>
+        )}
+        status={headerStatus}
+        actions={(
+          <>
+            {analysisRange !== "today" ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-8 gap-1.5 rounded-[var(--ui-radius)]"
+                onClick={() => void exportHistoryExcel()}
+                disabled={(historySnapshot?.items?.length ?? 0) === 0 || historyLoading}
+              >
+                <Download className="size-3.5" />
+                导出 Excel
+              </Button>
+            ) : null}
+            <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)]">
+              <Link to="/ledger">
+                <ReceiptText className="size-3.5" />
+                前往财务核账
+              </Link>
             </Button>
-          ) : null}
-          <Button asChild variant="outline" size="sm" className="h-9 gap-1.5">
-            <Link to="/ledger">
-              <ReceiptText className="size-3.5" />
-              前往财务核账
-            </Link>
-          </Button>
-          <Button variant="outline" size="sm" className="h-9 min-w-24 gap-1.5" onClick={refreshAll} disabled={topRefreshLoading} aria-busy={topRefreshLoading}>
-            <RefreshCw className={cn("size-3.5", topRefreshLoading ? "animate-spin" : "")} />
-            {topRefreshLoading ? "刷新中" : "刷新"}
-          </Button>
-        </div>
-      </div>
+          </>
+        )}
+        onRefresh={() => void triggerRefresh()}
+        refreshing={topRefreshLoading}
+      />
 
       <section aria-label="双轨经营对照" className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         <Card className="ops-dual-track-card py-0">
@@ -406,7 +377,7 @@ export default function AnalysisPage() {
             <div>
               <CardTitle className="text-sm font-semibold">消耗核算口径</CardTitle>
             </div>
-            <Badge variant="outline" className="text-[0.75rem] whitespace-nowrap shrink-0">Accrual / Usage</Badge>
+            <Badge variant="outline" className="shrink-0 whitespace-nowrap text-[0.75rem]">Accrual / Usage</Badge>
           </CardHeader>
           <CardContent className="space-y-2.5 px-4 py-3">
             <div className="grid grid-cols-3 gap-3">
@@ -485,7 +456,7 @@ export default function AnalysisPage() {
               <Badge
                 variant="outline"
                 className={cn(
-                  "text-[0.75rem] whitespace-nowrap shrink-0",
+                  "shrink-0 whitespace-nowrap text-[0.75rem]",
                   cashflowData?.sub2api_connected ? "border-success/40 text-success" : "text-muted-foreground",
                 )}
               >
@@ -541,7 +512,7 @@ export default function AnalysisPage() {
               </div>
             </div>
             {cashflowData ? (
-              <div className="grid grid-cols-2 gap-1.5 rounded-md border border-border/60 bg-muted/20 px-2.5 py-1.5 text-[0.75rem] text-muted-foreground sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-1.5 rounded-[var(--ui-radius)] border border-border/60 bg-muted/20 px-2.5 py-1.5 text-[0.75rem] text-muted-foreground sm:grid-cols-4">
                 <span>在线支付 {money(onlineRevenue)}（{onlineOrders} 笔）</span>
                 <span className={cashflowInclusions.includeCDK ? "text-foreground" : "opacity-60"}>
                   CDK 兑换 {money(cdkRevenue)}（{cdkOrders} 笔）{cashflowInclusions.includeCDK ? "" : "· 未计入"}
@@ -580,40 +551,14 @@ export default function AnalysisPage() {
       </section>
 
       {analysisRange === "today" ? (
-        <div className="space-y-3">
-          {rateMonitor.error || rateMonitor.refreshing || currentRateMonitor?.has_snapshot ? (
-            <div role="status" className="flex flex-wrap items-center justify-between gap-2 px-0.5 text-xs text-muted-foreground">
-              <div className="flex flex-wrap items-center gap-2">
-                {rateMonitor.error ? (
-                  <span className="text-warning">采集失败：{rateMonitor.error}</span>
-                ) : rateMonitor.refreshing ? (
-                  <span className="inline-flex items-center gap-1.5">
-                    <RefreshCw className="size-3 animate-spin" />
-                    {currentRateMonitor?.has_snapshot ? "后台更新中" : "正在首次采集"}
-                  </span>
-                ) : null}
-                {currentRateMonitor?.has_snapshot ? (
-                  <span title="实时数据持续变化，不含外购号池/月度分摊成本；正式入账请以财务核账日结为准">
-                    实时看板 · 数据采集于 {relativeTime(currentRateMonitor.generated_at)}
-                  </span>
-                ) : null}
-              </div>
-              {rateMonitor.error ? (
-                <Button variant="outline" size="sm" className="h-6 px-2 text-xs" onClick={rateMonitor.forceRefetch} disabled={rateMonitor.refreshing}>
-                  重试采集
-                </Button>
-              ) : null}
-            </div>
-          ) : null}
-          <TodayOperationsDashboard
-            businessChannels={currentRateMonitor?.business_channels ?? []}
-            billing={billing}
-            ownedPoolSites={accountPoolSites}
-            loading={rateMonitorLoading}
-            collectingChannelID={collectingChannelID}
-            onRecollect={recollectChannel}
-          />
-        </div>
+        <TodayOperationsDashboard
+          businessChannels={currentRateMonitor?.business_channels ?? []}
+          billing={billing}
+          ownedPoolSites={accountPoolSites}
+          loading={rateMonitorLoading}
+          collectingChannelID={collectingChannelID}
+          onRecollect={recollectChannel}
+        />
       ) : (
         <div className="space-y-4">
           {historyError ? (
@@ -623,55 +568,38 @@ export default function AnalysisPage() {
           ) : null}
 
           <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
-            <Card className="rounded-[var(--ui-panel-radius)] border-border/70 py-0 shadow-none">
-              <CardContent className="p-3">
-                <p className="text-xs text-muted-foreground">已结账天数</p>
-                <p className="mt-1.5 font-mono text-lg font-semibold tabular-nums">
-                  {historyLoading && !historySnapshot ? "—" : `${summary?.confirmed_days ?? 0} 天`}
-                </p>
-                <p className="mt-1 text-[0.75rem] text-muted-foreground">
-                  {(historySnapshot?.pending_dates?.length ?? 0) > 0
-                    ? `另有 ${historySnapshot?.pending_dates?.length ?? 0} 天待核对`
-                    : `${historySnapshot?.range_label ?? "历史周期"}完整已结`}
-                </p>
-              </CardContent>
-            </Card>
-            <Card className="rounded-[var(--ui-panel-radius)] border-border/70 py-0 shadow-none">
-              <CardContent className="p-3">
-                <p className="text-xs text-muted-foreground">客户收入</p>
-                <p className="mt-1.5 font-mono text-lg font-semibold text-brand tabular-nums">
-                  {historyLoading && !historySnapshot ? "—" : money(summary?.customer_revenue ?? 0, { precise: true })}
-                </p>
-                <p className="mt-1 text-[0.75rem] text-muted-foreground">已排除管理员用量</p>
-              </CardContent>
-            </Card>
-            <Card className="rounded-[var(--ui-panel-radius)] border-border/70 py-0 shadow-none">
-              <CardContent className="p-3">
-                <p className="text-xs text-muted-foreground">渠道采购成本</p>
-                <p className="mt-1.5 font-mono text-lg font-semibold text-warning tabular-nums">
-                  {historyLoading && !historySnapshot ? "—" : money(summary?.channel_cost ?? 0, { precise: true })}
-                </p>
-                <p className="mt-1 text-[0.75rem] text-muted-foreground">日结确认上游扣款</p>
-              </CardContent>
-            </Card>
-            <Card className="rounded-[var(--ui-panel-radius)] border-border/70 py-0 shadow-none">
-              <CardContent className="p-3">
-                <p className="text-xs text-muted-foreground">外购成本</p>
-                <p className="mt-1.5 font-mono text-lg font-semibold tabular-nums">
-                  {historyLoading && !historySnapshot ? "—" : money(summary?.external_cost ?? 0, { precise: true })}
-                </p>
-                <p className="mt-1 text-[0.75rem] text-muted-foreground">人工登记月租/买号等费用</p>
-              </CardContent>
-            </Card>
-            <Card className="rounded-[var(--ui-panel-radius)] border-border/70 py-0 shadow-none">
-              <CardContent className="p-3">
-                <p className="text-xs text-muted-foreground">经营净利润</p>
-                <p className={cn("mt-1.5 font-mono text-lg font-semibold tabular-nums", (summary?.operating_profit ?? 0) < 0 ? "text-danger" : "text-success")}>
-                  {historyLoading && !historySnapshot ? "—" : money(summary?.operating_profit ?? 0, { precise: true })}
-                </p>
-                <p className="mt-1 text-[0.75rem] text-muted-foreground">综合毛利率 {percentText(summary?.profit_rate)}</p>
-              </CardContent>
-            </Card>
+            <KpiMetricCard
+              label="已结账天数"
+              value={historyLoading && !historySnapshot ? "—" : `${summary?.confirmed_days ?? 0} 天`}
+              hint={
+                (historySnapshot?.pending_dates?.length ?? 0) > 0
+                  ? `另有 ${historySnapshot?.pending_dates?.length ?? 0} 天待核对`
+                  : `${historySnapshot?.range_label ?? "历史周期"}完整已结`
+              }
+            />
+            <KpiMetricCard
+              label="客户收入"
+              value={historyLoading && !historySnapshot ? "—" : money(summary?.customer_revenue ?? 0, { precise: true })}
+              hint="已排除管理员用量"
+              valueClassName="text-brand"
+            />
+            <KpiMetricCard
+              label="渠道采购成本"
+              value={historyLoading && !historySnapshot ? "—" : money(summary?.channel_cost ?? 0, { precise: true })}
+              hint="日结确认上游扣款"
+              valueClassName="text-warning"
+            />
+            <KpiMetricCard
+              label="外购成本"
+              value={historyLoading && !historySnapshot ? "—" : money(summary?.external_cost ?? 0, { precise: true })}
+              hint="人工登记月租/买号等费用"
+            />
+            <KpiMetricCard
+              label="经营净利润"
+              value={historyLoading && !historySnapshot ? "—" : money(summary?.operating_profit ?? 0, { precise: true })}
+              hint={`综合毛利率 ${percentText(summary?.profit_rate)}`}
+              valueClassName={(summary?.operating_profit ?? 0) < 0 ? "text-danger" : "text-success"}
+            />
           </div>
 
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">

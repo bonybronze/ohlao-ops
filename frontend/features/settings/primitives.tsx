@@ -330,9 +330,9 @@ export function MiniMetric({
     resolvedTone === "danger"
       ? "text-destructive"
       : resolvedTone === "success"
-        ? "text-emerald-700 dark:text-emerald-400"
+        ? "text-success"
         : resolvedTone === "warning"
-          ? "text-amber-700 dark:text-amber-400"
+          ? "text-warning"
           : resolvedTone === "brand"
             ? "text-brand"
             : "text-foreground";

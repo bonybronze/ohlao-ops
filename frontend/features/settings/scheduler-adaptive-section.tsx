@@ -58,7 +58,7 @@ export function SettingsSchedulerSection({
   const priorityPresets = priorityPresetRows(form.scheduler.priorityPresets);
   return (
             <SectionCard
-              icon={<Clock3 className="size-4 text-sky-600" />}
+              icon={<Clock3 className="size-4 text-brand" />}
               title="调度与保留策略"
               description="管理余额采集、倍率采集和历史清理任务。"
               className={systemScope !== "scheduler" ? "hidden" : undefined}

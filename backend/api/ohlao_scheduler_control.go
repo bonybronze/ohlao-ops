@@ -113,8 +113,7 @@ func ohlaoSchedulerRateGuardCron(d *Deps) string {
 }
 
 func ohlaoSetSchedulerStrategy(c *gin.Context) {
-	if sub2api.IsSchedulerWriteDisabled() {
-		fail(c, http.StatusForbidden, sub2api.ErrWriteDisabled)
+	if rejectIfSub2WriteDisabled(c) {
 		return
 	}
 
@@ -176,8 +175,7 @@ func mapSub2APIWriteError(c *gin.Context, err error) {
 }
 
 func ohlaoSetAccountSchedulable(c *gin.Context, schedulable bool) {
-	if sub2api.WriteDisabled() {
-		fail(c, http.StatusForbidden, errors.New("scheduler write actions are disabled"))
+	if rejectIfSub2WriteDisabled(c) {
 		return
 	}
 	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
@@ -205,8 +203,7 @@ func ohlaoSetAccountSchedulable(c *gin.Context, schedulable bool) {
 }
 
 func ohlaoSetAccountActive(c *gin.Context) {
-	if sub2api.WriteDisabled() {
-		fail(c, http.StatusForbidden, errors.New("scheduler write actions are disabled"))
+	if rejectIfSub2WriteDisabled(c) {
 		return
 	}
 	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
@@ -244,8 +241,7 @@ func ohlaoSetAccountActive(c *gin.Context) {
 }
 
 func ohlaoSetAccountPriority(c *gin.Context) {
-	if sub2api.WriteDisabled() {
-		fail(c, http.StatusForbidden, errors.New("scheduler write actions are disabled"))
+	if rejectIfSub2WriteDisabled(c) {
 		return
 	}
 	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
@@ -281,8 +277,7 @@ func ohlaoSetAccountPriority(c *gin.Context) {
 }
 
 func ohlaoSetGroupRate(c *gin.Context) {
-	if sub2api.WriteDisabled() {
-		fail(c, http.StatusForbidden, errors.New("scheduler write actions are disabled"))
+	if rejectIfSub2WriteDisabled(c) {
 		return
 	}
 	var in struct {
@@ -320,8 +315,7 @@ func ohlaoSetGroupRate(c *gin.Context) {
 
 
 func ohlaoSetAccountRateGuardExemption(c *gin.Context, d *Deps) {
-	if sub2api.IsSchedulerWriteDisabled() {
-		fail(c, http.StatusForbidden, sub2api.ErrWriteDisabled)
+	if rejectIfSub2WriteDisabled(c) {
 		return
 	}
 	if d == nil || d.DB == nil {

@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react"
 import QRCode from "qrcode"
 import { ExternalLink, Gift } from "lucide-react"
-import { safeExternalURL } from "@/components/monitor/channel-cards"
 import {
   Dialog,
   DialogContent,
@@ -20,7 +19,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { apiFetch } from "@/lib/api"
 import { channelTypeLabel, dateTime, decimal } from "@/lib/format"
 import { useIsMobile } from "@/hooks/use-mobile"
-import { cn, safeExternalFormAction } from "@/lib/utils"
+import { cn, safeExternalFormAction, safeExternalURL } from "@/lib/utils"
 import type {
   Channel,
   ChannelRechargeInfo,

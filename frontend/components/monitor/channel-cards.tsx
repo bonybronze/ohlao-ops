@@ -18,18 +18,18 @@ import {
   Play,
   Plus,
   RefreshCw,
-  Search,
   Tags,
   Trash2,
   Gift,
-  ChevronsLeft,
-  ChevronsRight,
   History,
   Wand2,
   XCircle,
 } from "lucide-react"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
+import { DataPagination } from "@/components/ui/data-pagination"
+import { PageHeader } from "@/components/ui/page-header"
+import { SearchInput } from "@/components/ui/search-input"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
   Select,
@@ -56,16 +56,17 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useConfirm } from "@/components/ui/confirm-dialog"
-import { useChannels, useChannelRates, useRateChanges } from "@/lib/queries"
+import { useChannels, useChannelRates, useOwnedSites, useRateChanges } from "@/lib/queries"
 import { apiFetch } from "@/lib/api"
+import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import { useTriggerRefresh } from "@/lib/refresh-context"
+import { useManualRefresh } from "@/lib/use-manual-refresh"
+import { buildManagedSites } from "@/features/operations/shared"
 import { channelTypeLabel, decimal, formatRatio, money, relativeTime } from "@/lib/format"
 import { cn, safeExternalURL, safeStorageGet, safeStorageSet } from "@/lib/utils"
-export { safeExternalURL }
 import { syncAllChannelsStream, syncChannelStream, testLoginStream, type ProgressEvent } from "@/lib/sync-stream"
 import type { Channel, ChannelRedeemResult, RateChangeLog, RateSnapshot } from "@/lib/api-types"
 import {
@@ -104,23 +105,16 @@ const ChannelAPIKeysDialog = lazy(() =>
 )
 
 type Status = "healthy" | "low" | "failed" | "idle"
-type ChannelPageSize = 6 | 9 | 12 | 18 | "all"
 type GroupSortMode = "channel-asc" | "channel-desc" | "ratio-asc" | "ratio-desc"
 
 const CHANNEL_PAGE_SIZE_KEY = "ohlao_ops_channel_page_size_v1"
-const channelPageSizeOptions: ChannelPageSize[] = [6, 9, 12, 18, "all"]
+const channelPageSizeOptions = [6, 9, 12, 18, 50]
 
-function readChannelPageSize(): ChannelPageSize {
+function readChannelPageSize(): number {
   const stored = safeStorageGet(CHANNEL_PAGE_SIZE_KEY)
-  if (stored === "all") return "all"
+  if (stored === "all") return 50
   const value = Number(stored)
-  return channelPageSizeOptions.includes(value as ChannelPageSize) ? value as ChannelPageSize : 6
-}
-
-function pageNumbers(currentPage: number, totalPages: number) {
-  const first = Math.max(1, currentPage - 3)
-  const last = Math.min(totalPages, currentPage + 3)
-  return Array.from({ length: last - first + 1 }, (_, i) => first + i)
+  return channelPageSizeOptions.includes(value) ? value : 6
 }
 
 function statusOf(c: Channel): Status {
@@ -441,15 +435,12 @@ function ChannelGroupsDialog({
         </DialogHeader>
 
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <div className="relative min-w-0 flex-1">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="搜索渠道、分组或倍率"
-              className="h-9 pl-8 text-xs"
-            />
-          </div>
+          <SearchInput
+            value={query}
+            onChange={setQuery}
+            placeholder="搜索渠道、分组或倍率"
+            className="min-w-0 flex-1"
+          />
           <Select value={sortMode} onValueChange={(value) => setSortMode(value as GroupSortMode)}>
             <SelectTrigger className="h-9 w-full gap-2 text-xs sm:w-40">
               <ArrowUpDown className="size-4 text-muted-foreground" />
@@ -510,7 +501,7 @@ function ChannelGroupsDialog({
                           "inline-flex items-center rounded px-1.5 py-0.5 text-[0.75rem] font-normal ring-1 ring-inset",
                           channel.type === "newapi"
                             ? "bg-brand/10 text-brand ring-brand/20"
-                            : "bg-sky-500/10 text-sky-700 ring-sky-500/25 dark:text-sky-300",
+                            : "bg-success/10 text-success ring-success/25",
                         )}
                       >
                         {channelTypeLabel(channel.type)}
@@ -653,12 +644,58 @@ function SyncProgressStrip({ state }: { state: ChannelSyncState }) {
   )
 }
 
-export function ChannelCards() {
-  const { data: channels, loading: channelsLoading, fetching: channelsFetching, error: channelsError } = useChannels()
+export interface ChannelCardsProps {
+  channels?: Channel[]
+  channelsLoading?: boolean
+  channelsFetching?: boolean
+  channelsError?: string | null
+  scopeLabel?: string
+  isMainScope?: boolean
+  onLocalRefresh?: () => Promise<unknown> | void
+}
+
+export function ChannelCards({
+  channels: propChannels,
+  channelsLoading: propLoading,
+  channelsFetching: propFetching,
+  channelsError: propError,
+  scopeLabel: propScopeLabel,
+  isMainScope: propIsMainScope,
+  onLocalRefresh,
+}: ChannelCardsProps = {}) {
+  const channelsQuery = useChannels()
+  const ownedSitesQuery = useOwnedSites()
+  const { selectedInstanceID, isMainInstance } = useOpsWorkspace()
   const recentChanges = useRateChanges(1, 100)
+
+  const managedSites = useMemo(
+    () => buildManagedSites(ownedSitesQuery.data ?? [], channelsQuery.data ?? []),
+    [ownedSitesQuery.data, channelsQuery.data],
+  )
+  const selectedSite = managedSites.find((site) => site.id === selectedInstanceID) ?? managedSites[0]
+
+  const channels = propChannels ?? (selectedSite ? selectedSite.channels : channelsQuery.data ?? null)
+  const channelsLoading = propLoading ?? channelsQuery.loading
+  const channelsFetching = propFetching ?? channelsQuery.fetching
+  const channelsError = propError !== undefined ? propError : channelsQuery.error
+  const effectiveScopeLabel = propScopeLabel ?? selectedSite?.name
+  const effectiveIsMainScope = propIsMainScope ?? isMainInstance
+
   const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState<ChannelPageSize>(readChannelPageSize)
+  const [pageSize, setPageSize] = useState<number>(readChannelPageSize)
   const refresh = useTriggerRefresh()
+  const { refreshing: manualRefreshing, triggerRefresh: triggerLocalRefresh } = useManualRefresh({
+    onRefresh: async () => {
+      if (onLocalRefresh) {
+        await onLocalRefresh()
+      } else {
+        await channelsQuery.refetch()
+      }
+      await recentChanges.refetch()
+    },
+    loading: channelsFetching,
+    successMessage: "渠道列表已刷新",
+  })
   const { confirm, dialog: confirmDialog } = useConfirm()
   const [editing, setEditing] = useState<Channel | null>(null)
   const [creating, setCreating] = useState(false)
@@ -695,16 +732,9 @@ export function ChannelCards() {
     [channels, changesByChannel],
   )
   const totalChannels = sortedChannels.length
-  const pageSizeAll = pageSize === "all"
-  const totalPages = pageSizeAll ? 1 : Math.max(1, Math.ceil(totalChannels / pageSize))
-  const currentPage = pageSizeAll ? 1 : Math.min(page, totalPages)
-  const effectivePageSize = pageSizeAll ? Math.max(totalChannels, 1) : pageSize
-  const visibleChannels = pageSizeAll
-    ? sortedChannels
-    : sortedChannels.slice((currentPage - 1) * effectivePageSize, currentPage * effectivePageSize)
-  const rangeStart = totalChannels === 0 ? 0 : (currentPage - 1) * effectivePageSize + 1
-  const rangeEnd = Math.min((currentPage - 1) * effectivePageSize + visibleChannels.length, totalChannels)
-  const pagerNumbers = pageNumbers(currentPage, totalPages)
+  const totalPages = Math.max(1, Math.ceil(totalChannels / Math.max(1, pageSize)))
+  const currentPage = Math.min(page, totalPages)
+  const visibleChannels = sortedChannels.slice((currentPage - 1) * pageSize, currentPage * pageSize)
 
   // 成功后自动消失需要的两段定时器：先 5s 显示，再 500ms 过渡（与 strip 的 transition-opacity duration-500 对齐）。
   const hideTimers = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map())
@@ -721,8 +751,7 @@ export function ChannelCards() {
     setPage((prev) => Math.min(prev, totalPages))
   }, [totalPages])
 
-  function changePageSize(value: string) {
-    const next = value === "all" ? "all" : Number(value) as ChannelPageSize
+  function changePageSize(next: number) {
     setPageSize(next)
     setPage(1)
     safeStorageSet(CHANNEL_PAGE_SIZE_KEY, String(next))
@@ -939,68 +968,85 @@ export function ChannelCards() {
   }
 
   return (
-    <section className="flex h-full min-h-0 flex-col">
-      <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-          <span className="text-xs text-muted-foreground">
+    <section className="flex h-full min-h-0 flex-col space-y-3">
+      <PageHeader
+        title="渠道管理"
+        filters={
+          <span className="text-xs text-muted-foreground tabular-nums">
+            {effectiveScopeLabel ? `${effectiveScopeLabel} · ` : ""}
             {channels ? `${totalChannels} 个渠道` : "渠道列表"}
           </span>
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-1.5 text-xs"
-            disabled={anySyncRunning || !(channels ?? []).some((channel) => channel.monitor_enabled)}
-            onClick={() => void startBulkSync()}
-          >
-            <RefreshCw className={cn("size-3.5", bulkSync.running && "animate-spin")} />
-            {bulkSync.running ? `同步中 ${bulkSync.completed}/${bulkSync.total}` : "同步已启用"}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-1.5 text-xs"
-            disabled={channelsLoading || totalChannels === 0}
-            onClick={() => setGroupsOpen(true)}
-          >
-            <Tags className="size-3.5" />
-            {"分组"}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-1.5 text-xs"
-            onClick={() => setQuickBootstrapOpen(true)}
-          >
-            <Wand2 className="size-3.5" />
-            {"一键导入"}
-          </Button>
-          <Button
-            size="sm"
-            className="gap-1.5 text-xs"
-            onClick={() => {
-              setEditing(null)
-              setCreating(true)
-            }}
-          >
-            <Plus className="size-3.5" />
-            {"新增"}
-          </Button>
-        </div>
-      </div>
+        }
+        onRefresh={() => void triggerLocalRefresh()}
+        refreshing={manualRefreshing}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+              disabled={anySyncRunning || !(channels ?? []).some((channel) => channel.monitor_enabled)}
+              onClick={() => void startBulkSync()}
+            >
+              <RefreshCw className={cn("size-3.5", bulkSync.running && "animate-spin")} />
+              {bulkSync.running ? `同步中 ${bulkSync.completed}/${bulkSync.total}` : "同步已启用"}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+              disabled={channelsLoading || totalChannels === 0}
+              onClick={() => setGroupsOpen(true)}
+            >
+              <Tags className="size-3.5" />
+              {"分组"}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+              onClick={() => setQuickBootstrapOpen(true)}
+            >
+              <Wand2 className="size-3.5" />
+              {"一键导入"}
+            </Button>
+            <Button
+              size="sm"
+              className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+              onClick={() => {
+                setEditing(null)
+                setCreating(true)
+              }}
+            >
+              <Plus className="size-3.5" />
+              {"新增"}
+            </Button>
+          </div>
+        }
+      />
 
-      {channelsError ? <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-danger/30 bg-danger/5 px-3 py-2 text-xs text-danger"><span>{channels ? "刷新失败，保留上次渠道数据。" : "渠道读取失败。"}{channelsError}</span><Button variant="outline" size="sm" onClick={refresh} disabled={channelsFetching}>重试</Button></div> : null}
+      {channelsError ? <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--ui-radius)] border border-danger/30 bg-danger/5 px-3 py-2 text-xs text-danger"><span>{channels ? "刷新失败，保留上次渠道数据。" : "渠道读取失败。"}{channelsError}</span><Button variant="outline" size="sm" onClick={() => void triggerLocalRefresh()} disabled={manualRefreshing}>重试</Button></div> : null}
       {channelsLoading && !channels ? (
         <div aria-busy="true" className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] gap-3">
           <span className="sr-only">正在读取渠道</span>
           {[0, 1].map((item) => <Card key={item} className="gap-3 p-3 shadow-none"><Skeleton className="h-5 w-1/2" /><div className="grid grid-cols-2 gap-2">{[0, 1, 2, 3].map((tile) => <Skeleton key={tile} className="h-16" />)}</div><Skeleton className="h-16" /><Skeleton className="h-8" /></Card>)}
         </div>
       ) : !channels ? null : totalChannels === 0 ? (
-        <div className="rounded-lg border border-dashed border-border px-4 py-10 text-center">
-          <p className="text-sm text-muted-foreground">{"还没有任何渠道。"}</p>
+        <div className="rounded-[var(--ui-panel-radius)] border border-dashed border-border px-4 py-10 text-center">
+          <p className="text-sm text-muted-foreground">
+            {effectiveIsMainScope
+              ? "还没有任何渠道。"
+              : `当前实例「${effectiveScopeLabel || "副站"}」暂无绑定渠道。`}
+          </p>
+          {!effectiveIsMainScope ? (
+            <p className="mt-1 text-xs text-muted-foreground">
+              添加渠道时将连接器地址设为对应副站域名与路径即可自动归属到此实例。
+            </p>
+          ) : null}
           <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
             <Button
               size="sm"
-              className="gap-1.5"
+              className="gap-1.5 rounded-[var(--ui-radius)]"
               onClick={() => setQuickBootstrapOpen(true)}
             >
               <Wand2 className="size-3.5" />
@@ -1009,7 +1055,7 @@ export function ChannelCards() {
             <Button
               size="sm"
               variant="outline"
-              className="gap-1.5"
+              className="gap-1.5 rounded-[var(--ui-radius)]"
               onClick={() => {
                 setEditing(null)
                 setCreating(true)
@@ -1049,87 +1095,16 @@ export function ChannelCards() {
           </div>
 
           <div className="mt-auto pt-3">
-            <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/10 px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
-            <div className="text-xs text-muted-foreground">
-              {pageSizeAll
-                ? `显示全部 ${totalChannels} 个渠道`
-                : `显示 ${rangeStart}-${rangeEnd} / ${totalChannels} 个渠道`}
-            </div>
-            <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <span>{"每页"}</span>
-                <Select value={String(pageSize)} onValueChange={changePageSize}>
-                  <SelectTrigger aria-label="每页渠道数" size="sm" className="h-8 w-20 text-xs">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent align="end">
-                    {channelPageSizeOptions.map((value) => (
-                      <SelectItem key={value} value={String(value)}>
-                        {value === "all" ? "全部" : `${value} 个`}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-8 px-2 text-xs"
-                  disabled={pageSizeAll || currentPage <= 1}
-                  onClick={() => setPage(1)}
-                >
-                  <ChevronsLeft className="size-3.5" />
-                  <span className="hidden sm:inline">{"首页"}</span>
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-8 px-2 text-xs"
-                  disabled={pageSizeAll || currentPage <= 1}
-                  onClick={() => setPage((prev) => Math.max(1, prev - 1))}
-                >
-                  {"上一页"}
-                </Button>
-                {pageSizeAll ? (
-                  <span className="min-w-12 text-center text-xs text-muted-foreground">
-                    {"全部"}
-                  </span>
-                ) : (
-                  pagerNumbers.map((pageNumber) => (
-                    <Button
-                      key={pageNumber}
-                      variant={pageNumber === currentPage ? "default" : "outline"}
-                      size="sm"
-                      className="h-8 min-w-8 px-2 text-xs"
-                      onClick={() => setPage(pageNumber)}
-                    >
-                      {pageNumber}
-                    </Button>
-                  ))
-                )}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-8 px-2 text-xs"
-                  disabled={pageSizeAll || currentPage >= totalPages}
-                  onClick={() => setPage((prev) => Math.min(totalPages, prev + 1))}
-                >
-                  {"下一页"}
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-8 px-2 text-xs"
-                  disabled={pageSizeAll || currentPage >= totalPages}
-                  onClick={() => setPage(totalPages)}
-                >
-                  <span className="hidden sm:inline">{"末页"}</span>
-                  <ChevronsRight className="size-3.5" />
-                </Button>
-              </div>
-            </div>
-            </div>
+            <DataPagination
+              page={currentPage}
+              pageSize={pageSize}
+              total={totalChannels}
+              pageSizeOptions={channelPageSizeOptions}
+              onPageChange={setPage}
+              onPageSizeChange={changePageSize}
+              itemLabel="个渠道"
+              className="rounded-[var(--ui-panel-radius)] border border-border bg-muted/10 px-3 py-2"
+            />
           </div>
         </div>
       )}
@@ -1273,7 +1248,7 @@ const ChannelCardItem = memo(function ChannelCardItem({
         c.monitor_enabled && status === "failed"
           ? "border-danger/40 ops-card-breathe-danger"
           : c.monitor_enabled && status === "low"
-            ? "border-amber-500/35 ops-card-breathe-warning"
+            ? "border-warning/35 ops-card-breathe-warning"
             : c.monitor_enabled && status === "healthy"
               ? "ops-card-breathe-success"
               : "",
@@ -1287,7 +1262,7 @@ const ChannelCardItem = memo(function ChannelCardItem({
               "inline-flex items-center rounded px-1.5 py-0.5 text-[0.75rem] font-medium ring-1 ring-inset",
               c.type === "newapi"
                 ? "bg-brand/10 text-brand ring-brand/20"
-                : "bg-sky-500/10 text-sky-700 ring-sky-500/25 dark:text-sky-300",
+                : "bg-success/10 text-success ring-success/25",
             )}
           >
             {channelTypeLabel(c.type)}

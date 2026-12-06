@@ -1,13 +1,17 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { Link } from "react-router-dom"
-import { ArrowLeft, Download, RefreshCw, Search, TrendingUp } from "lucide-react"
+import { ArrowLeft, Download, TrendingUp } from "lucide-react"
 import { toast } from "sonner"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
+import { DataPagination } from "@/components/ui/data-pagination"
+import { DateRangePickerPopover } from "@/components/ui/date-picker"
+import { KpiMetricCard } from "@/components/ui/kpi-metric-card"
+import { PageHeader } from "@/components/ui/page-header"
+import { SearchInput } from "@/components/ui/search-input"
+import { Segmented } from "@/components/ui/segmented"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -16,18 +20,26 @@ import { Sub2APIRequiredNotice } from "@/components/monitor/sub2api-required-not
 import {
   buildClosureQuery,
   percentText,
-  shanghaiDate,
   type HistoryAnalysisRangeKey,
 } from "@/features/ledger/accounting-range"
-import { apiDownload, apiFetch } from "@/lib/api"
+import { apiDownload } from "@/lib/api"
 import type { ChannelType, OHLaoDailyAccountingSnapshot } from "@/lib/api-types"
+import { shanghaiDate } from "@/lib/date"
 import { channelTypeLabel, money } from "@/lib/format"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
-import { useSystemCapabilities } from "@/lib/queries"
+import { useManualQuery, useSystemCapabilities } from "@/lib/queries"
+import { useManualRefresh } from "@/lib/use-manual-refresh"
 import { cn } from "@/lib/utils"
 
 type ProfitFilter = "all" | "positive" | "negative"
 type SortField = "margin" | "revenue" | "cost" | "rate" | "requests"
+
+const RANGE_OPTIONS: ReadonlyArray<{ value: HistoryAnalysisRangeKey; label: string }> = [
+  { value: "7d", label: "近7天" },
+  { value: "month", label: "本月" },
+  { value: "last_month", label: "上月" },
+  { value: "custom", label: "自定义" },
+]
 
 export default function AnalysisChannelsPage() {
   const { isMainInstance, selectedInstanceID } = useOpsWorkspace()
@@ -37,9 +49,6 @@ export default function AnalysisChannelsPage() {
   const [range, setRange] = useState<HistoryAnalysisRangeKey>("last_month")
   const [customStart, setCustomStart] = useState(() => shanghaiDate(-14))
   const [customEnd, setCustomEnd] = useState(() => shanghaiDate(-1))
-  const [snapshot, setSnapshot] = useState<OHLaoDailyAccountingSnapshot | null>(null)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
 
   const [searchQuery, setSearchQuery] = useState("")
   const [activeOnly, setActiveOnly] = useState(true)
@@ -49,51 +58,36 @@ export default function AnalysisChannelsPage() {
   const [page, setPage] = useState<number>(1)
 
   const query = useMemo(() => buildClosureQuery(range, customStart, customEnd), [customEnd, customStart, range])
-  const abortRef = useRef<AbortController | null>(null)
-  const mountedRef = useRef(true)
+  const {
+    data: snapshot,
+    loading,
+    error,
+    execute,
+    abort,
+  } = useManualQuery<OHLaoDailyAccountingSnapshot>(null, "读取渠道毛利排行失败")
+
+  const load = useCallback(
+    () => execute(`/ohlao/daily-accounting-closures?${query}`),
+    [execute, query],
+  )
 
   useEffect(() => {
-    mountedRef.current = true
-    return () => {
-      mountedRef.current = false
-      abortRef.current?.abort()
+    if (!isMainInstance || !sub2Connected) {
+      abort()
+      return
     }
-  }, [])
-
-  async function load(q: string) {
-    abortRef.current?.abort()
-    const controller = new AbortController()
-    abortRef.current = controller
-    setLoading(true)
-    setError(null)
-    try {
-      const data = await apiFetch<OHLaoDailyAccountingSnapshot>(
-        `/ohlao/daily-accounting-closures?${q}`,
-        { signal: controller.signal },
-      )
-      if (controller.signal.aborted || !mountedRef.current) return
-      setSnapshot(data)
-    } catch (err) {
-      if (controller.signal.aborted || !mountedRef.current) return
-      setError(err instanceof Error ? err.message : "读取渠道毛利排行失败")
-    } finally {
-      if (!controller.signal.aborted && mountedRef.current) {
-        setLoading(false)
-      }
-    }
-  }
-
-  useEffect(() => {
-    if (!isMainInstance || !sub2Connected) return
-    void load(query)
-    return () => {
-      abortRef.current?.abort()
-    }
-  }, [isMainInstance, query, sub2Connected])
+    void load()
+  }, [abort, isMainInstance, load, sub2Connected])
 
   useEffect(() => {
     setPage(1)
   }, [activeOnly, profitFilter, range, customStart, customEnd, searchQuery, sortBy, pageSize])
+
+  const { refreshing, triggerRefresh } = useManualRefresh({
+    loading,
+    errorMessage: "读取渠道毛利排行失败",
+    onRefresh: load,
+  })
 
   async function exportExcel() {
     try {
@@ -157,78 +151,56 @@ export default function AnalysisChannelsPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-            <TrendingUp className="size-4 text-brand" />
-            <span>渠道毛利排行</span>
-          </div>
-          <div className="flex flex-wrap items-center gap-1 rounded-[var(--ui-radius)] border border-border/70 bg-muted/25 p-0.5">
-            {([
-              ["7d", "近7天"],
-              ["month", "本月"],
-              ["last_month", "上月"],
-              ["custom", "自定义"],
-            ] as Array<[HistoryAnalysisRangeKey, string]>).map(([value, label]) => (
-              <Button
-                key={value}
-                type="button"
-                size="sm"
-                variant={range === value ? "default" : "ghost"}
-                className="h-7 rounded-[calc(var(--ui-radius)-2px)] px-2.5 text-xs"
-                onClick={() => setRange(value)}
-              >
-                {label}
-              </Button>
-            ))}
-          </div>
-          {range === "custom" ? (
-            <div className="flex items-center gap-1.5">
-              <input
-                type="date"
-                aria-label="排行开始日期"
-                value={customStart}
-                max={customEnd}
-                onChange={(e) => setCustomStart(e.target.value)}
-                className="h-8 rounded-[var(--ui-radius)] border border-input bg-background px-2 text-xs"
+      <PageHeader
+        icon={<TrendingUp className="size-4" />}
+        title="渠道毛利排行"
+        filters={(
+          <>
+            <Segmented
+              value={range}
+              onValueChange={setRange}
+              options={RANGE_OPTIONS}
+              ariaLabel="渠道排行时间范围"
+            />
+            {range === "custom" ? (
+              <DateRangePickerPopover
+                ariaLabel="排行自定义日期范围"
+                start={customStart}
+                end={customEnd}
+                maxDate={shanghaiDate(-1)}
+                onChange={(nextStart, nextEnd) => {
+                  setCustomStart(nextStart)
+                  setCustomEnd(nextEnd)
+                }}
               />
-              <span className="text-xs text-muted-foreground">至</span>
-              <input
-                type="date"
-                aria-label="排行结束日期"
-                value={customEnd}
-                min={customStart}
-                max={shanghaiDate(-1)}
-                onChange={(e) => setCustomEnd(e.target.value)}
-                className="h-8 rounded-[var(--ui-radius)] border border-input bg-background px-2 text-xs"
-              />
-            </div>
-          ) : null}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button asChild variant="outline" size="sm" className="h-9 gap-1.5">
-            <Link to="/analysis">
-              <ArrowLeft className="size-3.5" />
-              返回经营总览
-            </Link>
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-9 gap-1.5"
-            onClick={() => void exportExcel()}
-            disabled={(snapshot?.items?.length ?? 0) === 0 || loading}
-          >
-            <Download className="size-3.5" />
-            导出 Excel
-          </Button>
-          <Button variant="outline" size="sm" className="h-9 min-w-24 gap-1.5" onClick={() => void load(query)} disabled={loading}>
-            <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
-            {loading ? "加载中" : "刷新"}
-          </Button>
-        </div>
-      </div>
+            ) : null}
+          </>
+        )}
+        actions={(
+          <>
+            <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)]">
+              <Link to="/analysis">
+                <ArrowLeft className="size-3.5" />
+                返回经营总览
+              </Link>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5 rounded-[var(--ui-radius)]"
+              onClick={() => void exportExcel()}
+              disabled={(snapshot?.items?.length ?? 0) === 0 || loading}
+            >
+              <Download className="size-3.5" />
+              导出 Excel
+            </Button>
+          </>
+        )}
+        onRefresh={() => void triggerRefresh()}
+        refreshing={refreshing}
+        refreshLoadingLabel="加载中"
+      />
 
       {error ? (
         <div role="alert" className="rounded-[var(--ui-radius)] border border-danger/30 bg-danger/5 px-3 py-2 text-xs text-danger">
@@ -237,66 +209,35 @@ export default function AnalysisChannelsPage() {
       ) : null}
 
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-        <Card className="rounded-[var(--ui-panel-radius)] border-border/70 py-0 shadow-none">
-          <CardContent className="space-y-1 px-3 py-2.5">
-            <p className="text-[0.75rem] text-muted-foreground">统计渠道</p>
-            <p className="font-mono text-lg font-bold leading-tight tabular-nums">{filteredRows.length} 个</p>
-            <div className="flex items-center justify-between gap-2 text-[0.75rem] text-muted-foreground">
-              <span className="truncate">总 {allRows.length} 个 · 活跃 {activeCount} 个</span>
-              {allRows.length > 0 ? (
-                <span className="h-1 w-14 shrink-0 overflow-hidden rounded-full bg-muted/60" aria-hidden="true">
-                  <span
-                    className="block h-full rounded-full bg-brand/75"
-                    style={{ width: `${Math.min(100, Math.round((activeCount / allRows.length) * 100))}%` }}
-                  />
-                </span>
-              ) : null}
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="rounded-[var(--ui-panel-radius)] border-border/70 py-0 shadow-none">
-          <CardContent className="space-y-1 px-3 py-2.5">
-            <p className="text-[0.75rem] text-muted-foreground">合计客户收入</p>
-            <p className="font-mono text-lg font-bold leading-tight text-brand tabular-nums">{money(totalRevenue, { precise: true })}</p>
-            <p className="text-[0.75rem] text-muted-foreground">当前筛选合计</p>
-          </CardContent>
-        </Card>
-        <Card className="rounded-[var(--ui-panel-radius)] border-border/70 py-0 shadow-none">
-          <CardContent className="space-y-1 px-3 py-2.5">
-            <p className="text-[0.75rem] text-muted-foreground">合计渠道成本</p>
-            <p className="font-mono text-lg font-bold leading-tight text-warning tabular-nums">{money(totalCost, { precise: true })}</p>
-            <div className="flex items-center justify-between gap-2 text-[0.75rem] text-muted-foreground">
-              <span>日结确认上游扣款</span>
-              {totalRevenue > 0 ? (
-                <span className="h-1 w-14 shrink-0 overflow-hidden rounded-full bg-muted/60" aria-hidden="true">
-                  <span
-                    className="block h-full rounded-full bg-warning/80"
-                    style={{ width: `${Math.min(100, Math.round((totalCost / totalRevenue) * 100))}%` }}
-                  />
-                </span>
-              ) : null}
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="rounded-[var(--ui-panel-radius)] border-border/70 py-0 shadow-none">
-          <CardContent className="space-y-1 px-3 py-2.5">
-            <p className="text-[0.75rem] text-muted-foreground">合计渠道毛利</p>
-            <p className={cn("font-mono text-lg font-bold leading-tight tabular-nums", totalMargin < 0 ? "text-danger" : "text-success")}>
-              {money(totalMargin, { precise: true })}
-            </p>
-            <div className="flex items-center justify-between gap-2 text-[0.75rem] text-muted-foreground">
-              <span>综合毛利率 {percentText(totalRevenue > 0 ? totalMargin / totalRevenue : null)}</span>
-              {totalRevenue > 0 ? (
-                <span className="h-1 w-14 shrink-0 overflow-hidden rounded-full bg-muted/60" aria-hidden="true">
-                  <span
-                    className={cn("block h-full rounded-full", totalMargin < 0 ? "bg-danger/80" : "bg-success/80")}
-                    style={{ width: `${Math.max(4, Math.min(100, Math.round((Math.abs(totalMargin) / totalRevenue) * 100)))}%` }}
-                  />
-                </span>
-              ) : null}
-            </div>
-          </CardContent>
-        </Card>
+        <KpiMetricCard
+          label="统计渠道"
+          value={`${filteredRows.length} 个`}
+          hint={`总 ${allRows.length} 个 · 活跃 ${activeCount} 个`}
+          progressPercent={allRows.length > 0 ? (activeCount / allRows.length) * 100 : null}
+          progressClassName="bg-brand/75"
+        />
+        <KpiMetricCard
+          label="合计客户收入"
+          value={money(totalRevenue, { precise: true })}
+          hint="当前筛选合计"
+          valueClassName="text-brand"
+        />
+        <KpiMetricCard
+          label="合计渠道成本"
+          value={money(totalCost, { precise: true })}
+          hint="日结确认上游扣款"
+          valueClassName="text-warning"
+          progressPercent={totalRevenue > 0 ? (totalCost / totalRevenue) * 100 : null}
+          progressClassName="bg-warning/80"
+        />
+        <KpiMetricCard
+          label="合计渠道毛利"
+          value={money(totalMargin, { precise: true })}
+          hint={`综合毛利率 ${percentText(totalRevenue > 0 ? totalMargin / totalRevenue : null)}`}
+          valueClassName={totalMargin < 0 ? "text-danger" : "text-success"}
+          progressPercent={totalRevenue > 0 ? Math.max(4, (Math.abs(totalMargin) / totalRevenue) * 100) : null}
+          progressClassName={totalMargin < 0 ? "bg-danger/80" : "bg-success/80"}
+        />
       </div>
 
       <Card className="rounded-[var(--ui-panel-radius)] border-border/70 py-0 shadow-none">
@@ -305,22 +246,19 @@ export default function AnalysisChannelsPage() {
             <CardTitle className="text-sm font-semibold">渠道累计毛利排行</CardTitle>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="relative w-44">
-              <Search className="pointer-events-none absolute left-2.5 top-2 size-3.5 text-muted-foreground" />
-              <Input
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="搜索渠道名…"
-                aria-label="搜索渠道名"
-                className="h-8 pl-8 text-xs"
-              />
-            </div>
+            <SearchInput
+              value={searchQuery}
+              onChange={setSearchQuery}
+              placeholder="搜索渠道名…"
+              ariaLabel="搜索渠道名"
+              className="w-44"
+            />
             <label className="flex items-center gap-1.5 rounded-[var(--ui-radius)] border border-border/70 bg-background px-2.5 py-1 text-xs text-muted-foreground">
               <span>仅看活跃渠道</span>
               <Switch checked={activeOnly} onCheckedChange={setActiveOnly} aria-label="仅看活跃渠道" />
             </label>
             <Select value={profitFilter} onValueChange={(v) => setProfitFilter(v as ProfitFilter)}>
-              <SelectTrigger size="sm" className="h-8 min-w-24 bg-background"><SelectValue /></SelectTrigger>
+              <SelectTrigger size="sm" className="h-8 min-w-24 rounded-[var(--ui-radius)] bg-background"><SelectValue /></SelectTrigger>
               <SelectContent align="end">
                 <SelectItem value="all">全部盈亏</SelectItem>
                 <SelectItem value="positive">盈利渠道</SelectItem>
@@ -328,7 +266,7 @@ export default function AnalysisChannelsPage() {
               </SelectContent>
             </Select>
             <Select value={sortBy} onValueChange={(v) => setSortBy(v as SortField)}>
-              <SelectTrigger size="sm" className="h-8 min-w-28 bg-background"><SelectValue /></SelectTrigger>
+              <SelectTrigger size="sm" className="h-8 min-w-28 rounded-[var(--ui-radius)] bg-background"><SelectValue /></SelectTrigger>
               <SelectContent align="end">
                 <SelectItem value="margin">按渠道毛利</SelectItem>
                 <SelectItem value="revenue">按客户收入</SelectItem>
@@ -392,26 +330,14 @@ export default function AnalysisChannelsPage() {
               </TableBody>
             </Table>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 px-4 py-2.5 text-xs text-muted-foreground">
-            <span>共 {filteredRows.length} 个渠道 · 第 {currentPage} / {totalPages} 页</span>
-            <div className="flex items-center gap-2">
-              <Badge variant="outline" className="text-[0.75rem] font-normal">每页</Badge>
-              <Select value={String(pageSize)} onValueChange={(v) => setPageSize(Number(v))}>
-                <SelectTrigger size="sm" className="h-7 w-16 bg-background text-xs"><SelectValue /></SelectTrigger>
-                <SelectContent align="end">
-                  <SelectItem value="10">10</SelectItem>
-                  <SelectItem value="20">20</SelectItem>
-                  <SelectItem value="50">50</SelectItem>
-                </SelectContent>
-              </Select>
-              <Button variant="outline" size="sm" className="h-7 px-2.5 text-xs" disabled={currentPage <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>
-                上一页
-              </Button>
-              <Button variant="outline" size="sm" className="h-7 px-2.5 text-xs" disabled={currentPage >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))}>
-                下一页
-              </Button>
-            </div>
-          </div>
+          <DataPagination
+            page={currentPage}
+            pageSize={pageSize}
+            total={filteredRows.length}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            itemLabel="个渠道"
+          />
         </CardContent>
       </Card>
     </div>

@@ -5,7 +5,6 @@ import { toast } from "sonner"
 import {
   CheckCircle2,
   Play,
-  RefreshCw,
   RotateCcw,
   Save,
   SlidersHorizontal,
@@ -22,6 +21,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { KpiMetricCard } from "@/components/ui/kpi-metric-card"
+import { PageHeader } from "@/components/ui/page-header"
 import { Switch } from "@/components/ui/switch"
 import {
   Table,
@@ -31,6 +32,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { InstanceDataNotice } from "@/components/monitor/instance-data-notice"
 import { Sub2APIRequiredNotice } from "@/components/monitor/sub2api-required-notice"
 import { apiFetch } from "@/lib/api"
 import type {
@@ -39,8 +41,11 @@ import type {
   OHLaoAutoPricingOverview,
   OHLaoAutoPricingPolicy,
 } from "@/lib/api-types"
-import { dateTime, relativeTime } from "@/lib/format"
+import { dateTime, relativeTime } from "@/lib/date"
+import { optionalFloat, optionalInt } from "@/lib/form-parsers"
+import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import { useOHLaoAutoPricingOverview, useSystemCapabilities } from "@/lib/queries"
+import { useManualRefresh } from "@/lib/use-manual-refresh"
 import { cn } from "@/lib/utils"
 
 const DEFAULT_POLICY: OHLaoAutoPricingPolicy = {
@@ -108,9 +113,11 @@ interface RuleDraft {
 }
 
 export function AutoPricingPage() {
+  const { isMainInstance } = useOpsWorkspace()
   const capabilities = useSystemCapabilities()
   const sub2Connected = capabilities.data ? capabilities.data.sub2api_connected : true
-  const overviewQuery = useOHLaoAutoPricingOverview(sub2Connected)
+  const mainSub2Enabled = isMainInstance && sub2Connected
+  const overviewQuery = useOHLaoAutoPricingOverview(mainSub2Enabled)
   const overview = overviewQuery.data ?? null
 
   const [draft, setDraft] = useState<OHLaoAutoPricingPolicy>(DEFAULT_POLICY)
@@ -176,12 +183,12 @@ export function AutoPricingPage() {
       if (groupId > 0) setBusyGroupId(groupId)
     }
     try {
-      const res = await apiFetch<{ applied?: number; data?: OHLaoAutoPricingOverview }>("/ohlao/auto-pricing/run", {
+      const res = await apiFetch<{ applied?: number; overview?: OHLaoAutoPricingOverview }>("/ohlao/auto-pricing/run", {
         method: "POST",
         body: JSON.stringify({ apply, group_id: groupId, ignore_cooldown: ignoreCooldown }),
       })
-      if (res?.data) {
-        overviewQuery.setData?.(res.data)
+      if (res?.overview) {
+        overviewQuery.setData?.(res.overview)
       } else {
         await overviewQuery.refetch()
       }
@@ -202,12 +209,12 @@ export function AutoPricingPage() {
   async function handleRestoreBaseline(group: OHLaoAutoPricingGroupEvaluation) {
     setBusyGroupId(group.group_id)
     try {
-      const res = await apiFetch<{ ok?: boolean; data?: OHLaoAutoPricingOverview }>(
+      const updated = await apiFetch<OHLaoAutoPricingOverview>(
         `/ohlao/auto-pricing/groups/${group.group_id}/restore-baseline`,
         { method: "POST" },
       )
-      if (res?.data) {
-        overviewQuery.setData?.(res.data)
+      if (updated?.policy) {
+        overviewQuery.setData?.(updated)
       } else {
         await overviewQuery.refetch()
       }
@@ -237,24 +244,28 @@ export function AutoPricingPage() {
 
   async function saveEditedGroupRule() {
     if (!editingRule) return
+    let minAvail: number | undefined
+    let markup: number | undefined
+    let minMargin: number | undefined
+    let maxRate: number | undefined
+    let pinned: number | undefined
+    try {
+      minAvail = optionalInt(editingRule.min_available_accounts)
+      markup = optionalFloat(editingRule.markup_percent)
+      minMargin = optionalFloat(editingRule.min_margin)
+      maxRate = optionalFloat(editingRule.max_rate_multiplier)
+      pinned = optionalFloat(editingRule.pinned_baseline_rate)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "规则参数格式有误")
+      return
+    }
+
     const nextRule: AutoPricingGroupRule = {
       group_id: editingRule.group_id,
       group_name: editingRule.group_name,
       enabled: editingRule.enabled,
     }
-    const parseOptNum = (raw: string) => {
-      const t = raw.trim()
-      if (!t) return undefined
-      const v = Number(t)
-      return Number.isFinite(v) ? v : undefined
-    }
-    const minAvail = parseOptNum(editingRule.min_available_accounts)
-    const markup = parseOptNum(editingRule.markup_percent)
-    const minMargin = parseOptNum(editingRule.min_margin)
-    const maxRate = parseOptNum(editingRule.max_rate_multiplier)
-    const pinned = parseOptNum(editingRule.pinned_baseline_rate)
-
-    if (minAvail !== undefined) nextRule.min_available_accounts = Math.round(minAvail)
+    if (minAvail !== undefined) nextRule.min_available_accounts = minAvail
     if (markup !== undefined) nextRule.markup_percent = markup
     if (minMargin !== undefined) nextRule.min_margin = minMargin
     if (maxRate !== undefined) nextRule.max_rate_multiplier = maxRate
@@ -278,6 +289,23 @@ export function AutoPricingPage() {
     await savePolicy(nextPolicy, `已更新分组「${editingRule.group_name}」调价规则`)
   }
 
+  const { refreshing: scanningRefresh, triggerRefresh: triggerScanRefresh } = useManualRefresh({
+    onRefresh: () => handleRun(false),
+    loading: overviewQuery.fetching || runningApply,
+    toastOnSuccess: false,
+  })
+
+  if (!isMainInstance) {
+    return (
+      <div className="space-y-4">
+        <InstanceDataNotice
+          title="自动调价保供仅作用于 Sub2API 主站"
+          detail="当前处于副站实例视图，为防止跨实例误修改主站分组倍率与调价策略，已隔离主站自动调价。请切回「Sub2API 主站」查看。"
+        />
+      </div>
+    )
+  }
+
   if (capabilities.data && !capabilities.data.sub2api_connected) {
     return (
       <div className="space-y-4">
@@ -297,40 +325,33 @@ export function AutoPricingPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          {overview?.generated_at ? (
-            <span className="text-xs text-muted-foreground">刷新于 {relativeTime(overview.generated_at)}</span>
-          ) : null}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-8 gap-1.5 text-xs"
-            disabled={overviewQuery.fetching || runningApply}
-            onClick={() => void handleRun(false)}
-          >
-            <RefreshCw className={cn("size-3.5", overviewQuery.fetching && "animate-spin")} />
-            重新扫描试算
-          </Button>
+      <PageHeader
+        icon={<TrendingUp className="size-4" />}
+        title="自动调价保供"
+        status={
+          overview?.generated_at ? <span>刷新于 {relativeTime(overview.generated_at)}</span> : undefined
+        }
+        onRefresh={() => void triggerScanRefresh()}
+        refreshing={scanningRefresh}
+        refreshLabel="重新扫描试算"
+        refreshLoadingLabel="扫描中"
+        actions={
           <Button
             type="button"
             size="sm"
-            className="h-8 gap-1.5 text-xs"
+            className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
             disabled={!canWrite || runningApply || actionableCount === 0}
             onClick={() => void handleRun(true, 0, true)}
           >
             <Play className="size-3.5" />
             {runningApply ? "执行中..." : `一键应用全部建议 (${actionableCount})`}
           </Button>
-        </div>
-      </div>
+        }
+      />
 
       {/* 顶部 4 指标概览 */}
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
-        <Card className="ops-surface border shadow-none">
+        <Card className="ops-surface rounded-[var(--ui-panel-radius)] border py-0 shadow-none">
           <CardContent className="flex items-center justify-between gap-2.5 px-3 py-2.5">
             <div className="min-w-0 space-y-0.5">
               <p className="text-[0.75rem] text-muted-foreground">自动调价保供</p>
@@ -356,7 +377,7 @@ export function AutoPricingPage() {
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-6 px-2 text-[0.75rem]"
+                className="h-6 rounded-[var(--ui-radius)] px-2 text-[0.75rem]"
                 disabled={savingPolicy || !draft.enabled}
                 onClick={() => {
                   const nextMode: "observe" | "apply" = draft.mode === "apply" ? "observe" : "apply"
@@ -374,59 +395,41 @@ export function AutoPricingPage() {
           </CardContent>
         </Card>
 
-        <Card className="ops-surface border shadow-none">
-          <CardContent className="space-y-1 px-3 py-2.5">
-            <div className="flex items-center justify-between text-[0.75rem] text-muted-foreground">
-              <span>缺号待加价分组</span>
-              <SlidersHorizontal className="size-3.5 text-warning" />
-            </div>
-            <p className="font-mono text-xl font-bold leading-tight tabular-nums text-warning">
+        <KpiMetricCard
+          className="ops-surface"
+          label="缺号待加价分组"
+          icon={<SlidersHorizontal className="size-3.5 text-warning" />}
+          valueClassName="text-warning"
+          value={
+            <>
               {summary?.needs_raise_count ?? 0}
               <span className="ml-1.5 font-sans text-xs font-normal text-muted-foreground">
                 / {summary?.total_groups ?? 0} 个分组
               </span>
-            </p>
-            <div className="flex items-center justify-between gap-2 text-[0.75rem] text-muted-foreground">
-              <span>封顶受限 {summary?.capped_blocked_count ?? 0} 个</span>
-              <span className="h-1 w-16 overflow-hidden rounded-full bg-muted/60" aria-hidden="true">
-                <span
-                  className="block h-full rounded-full bg-warning/80"
-                  style={{
-                    width: `${Math.min(100, Math.round(((summary?.needs_raise_count ?? 0) / Math.max(1, summary?.total_groups ?? 1)) * 100))}%`,
-                  }}
-                />
-              </span>
-            </div>
-          </CardContent>
-        </Card>
+            </>
+          }
+          hint={`封顶受限 ${summary?.capped_blocked_count ?? 0} 个`}
+          progressPercent={Math.round(((summary?.needs_raise_count ?? 0) / Math.max(1, summary?.total_groups ?? 1)) * 100)}
+          progressClassName="bg-warning/80"
+        />
 
-        <Card className="ops-surface border shadow-none">
-          <CardContent className="space-y-1 px-3 py-2.5">
-            <div className="flex items-center justify-between text-[0.75rem] text-muted-foreground">
-              <span>抬价保供运行中</span>
-              <TrendingUp className="size-3.5 text-brand" />
-            </div>
-            <p className="font-mono text-xl font-bold leading-tight tabular-nums text-brand">
-              {summary?.elevated_groups_count ?? 0}
-            </p>
-            <p className="text-[0.75rem] text-muted-foreground">
-              具备回落原价条件 {summary?.restore_ready_count ?? 0} 个
-            </p>
-          </CardContent>
-        </Card>
+        <KpiMetricCard
+          className="ops-surface"
+          label="抬价保供运行中"
+          icon={<TrendingUp className="size-3.5 text-brand" />}
+          valueClassName="text-brand"
+          value={summary?.elevated_groups_count ?? 0}
+          hint={`具备回落原价条件 ${summary?.restore_ready_count ?? 0} 个`}
+        />
 
-        <Card className="ops-surface border shadow-none">
-          <CardContent className="space-y-1 px-3 py-2.5">
-            <div className="flex items-center justify-between text-[0.75rem] text-muted-foreground">
-              <span>近期保供救活账号</span>
-              <CheckCircle2 className="size-3.5 text-success" />
-            </div>
-            <p className="font-mono text-xl font-bold leading-tight tabular-nums text-success">
-              {summary?.recent_recovered_total ?? 0}
-            </p>
-            <p className="text-[0.75rem] text-muted-foreground">近 {events.length} 次调价累计恢复</p>
-          </CardContent>
-        </Card>
+        <KpiMetricCard
+          className="ops-surface"
+          label="近期保供救活账号"
+          icon={<CheckCircle2 className="size-3.5 text-success" />}
+          valueClassName="text-success"
+          value={summary?.recent_recovered_total ?? 0}
+          hint={`近 ${events.length} 次调价累计恢复`}
+        />
       </div>
 
       {/* 全局加价规则配置 */}
@@ -753,7 +756,7 @@ export function AutoPricingPage() {
           </DialogHeader>
           {editingRule ? (
             <div className="space-y-3 text-xs">
-              <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2.5">
+              <div className="flex items-center justify-between rounded-[var(--ui-radius)] border border-border px-3 py-2.5">
                 <span className="font-medium text-foreground">启用该分组自动调价</span>
                 <Switch
                   checked={editingRule.enabled}

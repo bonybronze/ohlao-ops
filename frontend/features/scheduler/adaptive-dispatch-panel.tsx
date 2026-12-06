@@ -299,7 +299,7 @@ export function AdaptiveDispatchPanel({
     { key: "healthy", label: "健康", value: poolCounts.healthy ?? 0, tone: "bg-success/80", text: "text-success" },
     { key: "observe", label: "观察", value: poolCounts.observe ?? 0, tone: "bg-primary/75", text: "text-primary" },
     { key: "degraded", label: "降级", value: poolCounts.degraded ?? 0, tone: "bg-warning/85", text: "text-warning" },
-    { key: "half_open", label: "探活", value: poolCounts.half_open ?? 0, tone: "bg-sky-500/80", text: "text-sky-600 dark:text-sky-400" },
+    { key: "half_open", label: "探活", value: poolCounts.half_open ?? 0, tone: "bg-brand/80", text: "text-brand" },
     { key: "open", label: "熔断", value: poolCounts.open ?? 0, tone: "bg-danger/85", text: "text-danger" },
   ]
   const poolTotal = poolItems.reduce((sum, item) => sum + item.value, 0)
@@ -709,7 +709,7 @@ export function AdaptiveDispatchPanel({
                               "rounded px-1 py-px font-mono text-[0.75rem] tabular-nums",
                               item.quota_remaining_pct < 15
                                 ? "bg-warning/15 text-warning"
-                                : "bg-sky-500/10 text-sky-700 dark:text-sky-300",
+                                : "bg-brand/10 text-brand",
                             )}
                           >
                             余量 {item.quota_remaining_pct.toFixed(0)}%
@@ -720,7 +720,7 @@ export function AdaptiveDispatchPanel({
                     <TableCell>
                       <AdaptiveStateBadge state={item.recommended_state} />
                       {item.native_cooldown_reason ? (
-                        <p className="mt-0.5 text-[0.75rem] text-amber-600 dark:text-amber-400">
+                        <p className="mt-0.5 text-[0.75rem] text-warning">
                           原生冷却({item.native_cooldown_reason})
                         </p>
                       ) : null}

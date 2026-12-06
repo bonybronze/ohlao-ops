@@ -183,6 +183,12 @@ var (
 	buildOHLaoRealModelPricingSnapshotFn = buildOHLaoRealModelPricingSnapshot
 )
 
+func init() {
+	registerChannelCacheInvalidator(func(_ context.Context, _ *Deps, _ uint) {
+		clearOHLaoRealPricingCache()
+	})
+}
+
 func clearOHLaoRealPricingCache() {
 	ohlaoRealPricingCacheMu.Lock()
 	ohlaoRealPricingCache = map[string]ohlaoRealPricingCacheEntry{}

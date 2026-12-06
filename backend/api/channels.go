@@ -249,7 +249,7 @@ func createChannel(c *gin.Context, d *Deps) {
 		fail(c, status, err)
 		return
 	}
-	clearChannelRateMonitorCache(c.Request.Context(), d)
+	invalidateChannelRelatedCaches(c.Request.Context(), d, created.ID)
 	c.JSON(http.StatusOK, gin.H{"data": channelOutputFor(d, *created)})
 }
 
@@ -404,7 +404,7 @@ func updateChannel(c *gin.Context, d *Deps) {
 		fail(c, status, err)
 		return
 	}
-	clearChannelRateMonitorCache(c.Request.Context(), d)
+	invalidateChannelRelatedCaches(c.Request.Context(), d, updated.ID)
 	c.JSON(http.StatusOK, gin.H{"data": channelOutputFor(d, *updated)})
 }
 
@@ -418,7 +418,7 @@ func deleteChannel(c *gin.Context, d *Deps) {
 		fail(c, http.StatusInternalServerError, err)
 		return
 	}
-	clearChannelRateMonitorCache(c.Request.Context(), d)
+	invalidateChannelRelatedCaches(c.Request.Context(), d, id)
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
@@ -433,7 +433,7 @@ func clearChannelLoginInfo(c *gin.Context, d *Deps) {
 		fail(c, http.StatusInternalServerError, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"ok": true, "data": channelOutputFor(d, *updated)})
+	c.JSON(http.StatusOK, gin.H{"data": channelOutputFor(d, *updated)})
 }
 
 func toggleChannel(c *gin.Context, d *Deps, enabled bool) {
@@ -447,20 +447,8 @@ func toggleChannel(c *gin.Context, d *Deps, enabled bool) {
 		fail(c, http.StatusInternalServerError, err)
 		return
 	}
-	clearChannelRateMonitorCache(c.Request.Context(), d)
+	invalidateChannelRelatedCaches(c.Request.Context(), d, id)
 	c.JSON(http.StatusOK, gin.H{"ok": true, "monitor_enabled": enabled})
-}
-
-func clearChannelRateMonitorCache(parent context.Context, d *Deps) {
-	clearOHLaoRealPricingCache()
-	clearOHLaoBusinessCache()
-	clearOHLaoCashflowCache(d)
-	if d == nil || d.DB == nil {
-		return
-	}
-	ctx, cancel := context.WithTimeout(parent, 5*time.Second)
-	defer cancel()
-	_ = clearOHLaoRateMonitorCache(ctx, d.DB)
 }
 
 type channelConnectionInput struct {
@@ -664,7 +652,7 @@ func refreshBalance(c *gin.Context, d *Deps) {
 		return
 	}
 	if err := d.Monitor.RefreshBalance(c.Request.Context(), ch); err != nil {
-		c.JSON(http.StatusOK, gin.H{"ok": false, "error": err.Error()})
+		fail(c, http.StatusBadGateway, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true})
@@ -682,7 +670,7 @@ func refreshRates(c *gin.Context, d *Deps) {
 		return
 	}
 	if err := d.Monitor.RefreshRates(c.Request.Context(), ch); err != nil {
-		c.JSON(http.StatusOK, gin.H{"ok": false, "error": err.Error()})
+		fail(c, http.StatusBadGateway, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true})

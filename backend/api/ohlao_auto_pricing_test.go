@@ -314,14 +314,14 @@ func TestAutoPricingGroupLockSerializesConcurrentUpdates(t *testing.T) {
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		firstApplied = applyAutoPricingEvaluations(context.Background(), d, nil, w, policy, map[int64]storage.OHLaoAutoPricingGroupState{}, evals, nil, "scheduled", 0, false, now)
+		firstApplied, _ = applyAutoPricingEvaluations(context.Background(), d, nil, w, policy, map[int64]storage.OHLaoAutoPricingGroupState{}, evals, "scheduled", 0, false, now)
 	}()
 
 	<-w.entered
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		secondApplied = applyAutoPricingEvaluations(context.Background(), d, nil, w, policy, map[int64]storage.OHLaoAutoPricingGroupState{}, evals, nil, "manual", 0, false, now.Add(time.Second))
+		secondApplied, _ = applyAutoPricingEvaluations(context.Background(), d, nil, w, policy, map[int64]storage.OHLaoAutoPricingGroupState{}, evals, "manual", 0, false, now.Add(time.Second))
 	}()
 
 	time.Sleep(30 * time.Millisecond)

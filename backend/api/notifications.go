@@ -210,7 +210,7 @@ func testNotify(c *gin.Context, d *Deps) {
 		Body:    "这是一条来自 UpstreamOps 的测试消息。",
 	}
 	if err := d.Dispatcher.Send(c.Request.Context(), ch, msg); err != nil {
-		c.JSON(http.StatusOK, gin.H{"ok": false, "error": err.Error()})
+		fail(c, http.StatusBadGateway, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true})

@@ -1,8 +1,10 @@
 "use client"
 
-import { lazy, Suspense, useEffect, useMemo, useState } from "react"
-import { RefreshCw } from "lucide-react"
+import { lazy, Suspense, useMemo, useState } from "react"
+import { RefreshCw, ShieldCheck } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { PageHeader } from "@/components/ui/page-header"
+import { InstanceDataNotice } from "@/components/monitor/instance-data-notice"
 import { RateGuardStatus } from "@/components/monitor/rate-guard-status"
 
 const ChannelAPIKeysDialog = lazy(() =>
@@ -16,18 +18,19 @@ const ChannelFormDialog = lazy(() =>
   })),
 )
 import { Sub2APIRequiredNotice } from "@/components/monitor/sub2api-required-notice"
-import { relativeTime } from "@/lib/format"
+import { relativeTime, todayShanghaiDate } from "@/lib/date"
 import { useChannels, useOHLaoRateMonitor, useOwnedSites, useSystemCapabilities } from "@/lib/queries"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
+import { useManualRefresh } from "@/lib/use-manual-refresh"
 import type { Channel } from "@/lib/api-types"
-import { buildManagedSites, todayDateString } from "@/features/operations/shared"
+import { buildManagedSites } from "@/features/operations/shared"
 import { GroupRateMonitorPanel } from "@/features/operations/rate-monitor-panel"
 
 export default function RatesPage() {
   const channels = useChannels()
   const ownedSites = useOwnedSites()
   const capabilities = useSystemCapabilities()
-  const { selectedInstanceID: selectedSiteID, selectInstance } = useOpsWorkspace()
+  const { selectedInstanceID: selectedSiteID, isMainInstance } = useOpsWorkspace()
   const [guardChannel, setGuardChannel] = useState<Channel | null>(null)
   const [apiKeysChannel, setApiKeysChannel] = useState<Channel | null>(null)
 
@@ -38,15 +41,36 @@ export default function RatesPage() {
   const siteScopedChannels = selectedSite?.channels ?? []
   const siteScopedChannelIDs = useMemo(() => siteScopedChannels.map((channel) => channel.id), [siteScopedChannels])
   const rateMonitorChannelIDs = selectedSite?.id === "main" ? [] : siteScopedChannelIDs.length > 0 ? siteScopedChannelIDs : null
-  const today = todayDateString()
+  const today = todayShanghaiDate()
   const sub2Connected = capabilities.data ? capabilities.data.sub2api_connected : true
-  const rateMonitor = useOHLaoRateMonitor(sub2Connected ? rateMonitorChannelIDs : null, "today", today, today, true)
+  const mainSub2Enabled = isMainInstance && sub2Connected
+
+  const rateMonitor = useOHLaoRateMonitor(
+    mainSub2Enabled ? rateMonitorChannelIDs : null,
+    "today",
+    today,
+    today,
+    true,
+    mainSub2Enabled,
+  )
   const currentRateMonitor = rateMonitor.data ?? null
 
-  useEffect(() => {
-    if (ownedSites.loading || channels.loading) return
-    if (!managedSites.some((site) => site.id === selectedSiteID)) selectInstance("main")
-  }, [channels.loading, managedSites, ownedSites.loading, selectInstance, selectedSiteID])
+  const { refreshing: manualRefreshing, triggerRefresh } = useManualRefresh({
+    onRefresh: () => rateMonitor.forceRefetchNow(),
+    loading: rateMonitor.refreshing,
+    successMessage: "倍率比对快照已更新",
+  })
+
+  if (!isMainInstance) {
+    return (
+      <div className="space-y-4">
+        <InstanceDataNotice
+          title="倍率守护与主站分组比对仅作用于 Sub2API 主站"
+          detail="当前处于副站实例视图，为防止跨实例混淆或误操作主站倍率守护，已隔离主站数据。请切回「Sub2API 主站」查看。"
+        />
+      </div>
+    )
+  }
 
   if (capabilities.data && !capabilities.data.sub2api_connected) {
     return (
@@ -59,9 +83,52 @@ export default function RatesPage() {
     )
   }
 
+  const headerStatus = (
+    <>
+      {rateMonitor.error ? (
+        <span className="text-warning">采集失败：{rateMonitor.error}</span>
+      ) : rateMonitor.refreshing ? (
+        <span className="inline-flex items-center gap-1.5">
+          <RefreshCw className="size-3 animate-spin" />
+          {currentRateMonitor?.has_snapshot ? "后台更新中" : "正在首次采集"}
+        </span>
+      ) : null}
+      {currentRateMonitor?.has_snapshot ? (
+        <span>数据采集于 {relativeTime(currentRateMonitor.generated_at)}</span>
+      ) : null}
+      {rateMonitor.error ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-6 rounded-[var(--ui-radius)] px-2 text-xs"
+          onClick={() => void triggerRefresh()}
+          disabled={manualRefreshing}
+        >
+          重试采集
+        </Button>
+      ) : null}
+    </>
+  )
+
   return (
     <div className="space-y-4">
-      <RateGuardStatus channels={allChannels} onEditChannel={setGuardChannel} onManageKeys={setApiKeysChannel} onShowRates={rateMonitor.forceRefetch} />
+      <PageHeader
+        icon={<ShieldCheck className="size-4" />}
+        title="倍率守护与主站比对"
+        status={headerStatus}
+        onRefresh={() => void triggerRefresh()}
+        refreshing={manualRefreshing}
+        refreshLabel="重新采集"
+        refreshLoadingLabel="采集中"
+      />
+      <RateGuardStatus
+        channels={allChannels}
+        onEditChannel={setGuardChannel}
+        onManageKeys={setApiKeysChannel}
+        onShowRates={rateMonitor.forceRefetch}
+        enabled={mainSub2Enabled}
+      />
       {guardChannel ? (
         <Suspense fallback={null}>
           <ChannelFormDialog
@@ -84,24 +151,6 @@ export default function RatesPage() {
           />
         </Suspense>
       ) : null}
-      <div role="status" className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-        <div className="flex flex-wrap items-center gap-2">
-          {rateMonitor.error ? (
-            <span className="text-warning">采集失败：{rateMonitor.error}</span>
-          ) : rateMonitor.refreshing ? (
-            <span className="inline-flex items-center gap-1.5">
-              <RefreshCw className="size-3 animate-spin" />
-              {currentRateMonitor?.has_snapshot ? "后台更新中" : "正在首次采集"}
-            </span>
-          ) : null}
-          {currentRateMonitor?.has_snapshot ? <span>数据采集于 {relativeTime(currentRateMonitor.generated_at)}</span> : null}
-          {rateMonitor.error ? (
-            <Button variant="outline" size="sm" className="h-6 px-2 text-xs" onClick={rateMonitor.forceRefetch} disabled={rateMonitor.refreshing}>
-              重试采集
-            </Button>
-          ) : null}
-        </div>
-      </div>
       <GroupRateMonitorPanel
         entries={currentRateMonitor?.items ?? []}
         errors={currentRateMonitor?.errors ?? []}

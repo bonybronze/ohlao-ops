@@ -7,17 +7,26 @@ import { cnyMoney, officialDiscountLabel } from "@/lib/format"
 import type { OHLaoRealModelPricingSnapshot } from "@/lib/api-types"
 
 const mockForceRefetch = vi.fn(async () => {})
-const mockRefresh = vi.fn()
 const mockUseOHLaoRealModelPricing = vi.fn()
 const mockUseChannels = vi.fn()
+let mockIsMainInstance = true
+let mockSub2Connected = true
 
-vi.mock("@/lib/queries", () => ({
-  useOHLaoRealModelPricing: (...args: unknown[]) => mockUseOHLaoRealModelPricing(...args),
-  useChannels: () => mockUseChannels(),
+vi.mock("@/lib/ops-workspace-context", () => ({
+  useOpsWorkspace: () => ({
+    selectedInstanceID: mockIsMainInstance ? "main" : "site:7",
+    isMainInstance: mockIsMainInstance,
+    selectInstance: vi.fn(),
+  }),
 }))
 
-vi.mock("@/lib/refresh-context", () => ({
-  useTriggerRefresh: () => mockRefresh,
+vi.mock("@/lib/queries", () => ({
+  useSystemCapabilities: () => ({
+    data: { sub2api_connected: mockSub2Connected, desktop_mode: false },
+    loading: false,
+  }),
+  useOHLaoRealModelPricing: (...args: unknown[]) => mockUseOHLaoRealModelPricing(...args),
+  useChannels: () => mockUseChannels(),
 }))
 
 vi.mock("@/components/monitor/channel-form-dialog", () => ({
@@ -218,7 +227,9 @@ describe("format helpers for real pricing", () => {
 describe("RealModelPricingPage sample-50 cards view", () => {
   beforeEach(() => {
     mockForceRefetch.mockClear()
-    mockRefresh.mockClear()
+    mockIsMainInstance = true
+    mockSub2Connected = true
+    mockUseOHLaoRealModelPricing.mockClear()
     mockUseOHLaoRealModelPricing.mockReturnValue({
       data: SAMPLE_SNAPSHOT,
       loading: false,
@@ -297,16 +308,37 @@ describe("RealModelPricingPage sample-50 cards view", () => {
       </MemoryRouter>,
     )
 
-    expect(screen.getByText("显示 1-6 / 共 8 个渠道")).toBeInTheDocument()
+    expect(screen.getByText("共 8 个渠道 · 第 1 / 2 页")).toBeInTheDocument()
     expect(screen.getByText("渠道卡片-1")).toBeInTheDocument()
     expect(screen.getByText("渠道卡片-6")).toBeInTheDocument()
     expect(screen.queryByText("渠道卡片-7")).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole("button", { name: "下一页" }))
-    expect(screen.getByText("显示 7-8 / 共 8 个渠道")).toBeInTheDocument()
+    expect(screen.getByText("共 8 个渠道 · 第 2 / 2 页")).toBeInTheDocument()
     expect(screen.getByText("渠道卡片-7")).toBeInTheDocument()
     expect(screen.getByText("渠道卡片-8")).toBeInTheDocument()
     expect(screen.queryByText("渠道卡片-1")).not.toBeInTheDocument()
+  })
+
+  it("gates detached instances and disconnected Sub2API with enabled=false", () => {
+    mockIsMainInstance = false
+    const { rerender } = render(
+      <MemoryRouter>
+        <RealModelPricingPage />
+      </MemoryRouter>,
+    )
+    expect(mockUseOHLaoRealModelPricing).toHaveBeenLastCalledWith(null, undefined, false)
+    expect(screen.getByText("上游倍率核验仅作用于 Sub2API 主站")).toBeInTheDocument()
+
+    mockIsMainInstance = true
+    mockSub2Connected = false
+    rerender(
+      <MemoryRouter>
+        <RealModelPricingPage />
+      </MemoryRouter>,
+    )
+    expect(mockUseOHLaoRealModelPricing).toHaveBeenLastCalledWith(null, undefined, false)
+    expect(screen.getByText("上游倍率核验需接入主站数据源")).toBeInTheDocument()
   })
 })
 

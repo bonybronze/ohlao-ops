@@ -1,21 +1,16 @@
 ﻿"use client"
 
-import { useEffect, useMemo, useState } from "react"
-import { toast } from "sonner"
-import { AlertTriangle, ChevronDown, Pencil, Plus, RefreshCw, Search, Server, Trash2 } from "lucide-react"
+import { useMemo, useState } from "react"
+import { ChevronDown, RefreshCw, Server } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { AutoRefreshCountdown } from "@/components/ui/countdown-timer"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { apiFetch } from "@/lib/api"
-import { useAddOwnedSite } from "@/lib/add-owned-site-context"
+import { RefreshActionButton } from "@/components/ui/refresh-button"
 import { relativeTime } from "@/lib/format"
-import { useOHLaoRuntimeSnapshot, useOHLaoSchedulerAccounts, useOwnedSiteAccountLedger, useOwnedSites } from "@/lib/queries"
-import { useTriggerRefresh } from "@/lib/refresh-context"
+import { useOwnedSiteAccountLedger } from "@/lib/queries"
+import { useManualRefresh } from "@/lib/use-manual-refresh"
 import { cn } from "@/lib/utils"
-import { useOpsWorkspace } from "@/lib/ops-workspace-context"
-import { InstanceDataNotice } from "@/components/monitor/instance-data-notice"
 import type { OHLaoSchedulerAccount, OHLaoSchedulerGroup, OHLaoSourceState, OwnedPoolAccountLedgerItem, OwnedSite } from "@/lib/api-types"
 
 import { accountPoolTypeLabel, buildAccountGroupStatuses, formatCompactNumber, formatMs, formatPercent, healthCardClass, ledgerToneClass, OPEN_SOURCE_POOL_KINDS, toneBadgeClass, type StatusTone } from "@/features/pools/shared"
@@ -181,6 +176,12 @@ export function AccountLedgerTab({
 
 export function AccountLedgerSiteSection({ site }: { site: OwnedSite }) {
   const ledger = useOwnedSiteAccountLedger(site.id, site.collector_enabled)
+  const { refreshing, triggerRefresh } = useManualRefresh({
+    onRefresh: async () => {
+      await ledger.refetch()
+    },
+    loading: ledger.loading,
+  })
 
   if (!site.collector_enabled) {
     return (
@@ -240,10 +241,7 @@ export function AccountLedgerSiteSection({ site }: { site: OwnedSite }) {
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <span className="text-xs text-muted-foreground">{relativeTime(data?.generated_at || site.updated_at)} 刷新</span>
-          <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={ledger.refetch}>
-            <RefreshCw className={cn("size-3.5", ledger.loading ? "animate-spin" : "")} />
-            刷新
-          </Button>
+          <RefreshActionButton refreshing={refreshing} onClick={() => void triggerRefresh()} />
         </div>
       </div>
 

@@ -243,15 +243,10 @@ func saveSettingsConfig(c *gin.Context, d *Deps) {
 		return
 	}
 	configureQuotaExchangeRates(cfg.Accounting.DefaultQuotaCNYRate, cfg.Accounting.LocalQuotaCNYRate, cfg.Accounting.OfficialUSDCNYRate)
-	clearOHLaoRealPricingCache()
-	clearOHLaoBusinessCache()
-	clearOHLaoCashflowCache(d)
 	if cfg.Accounting.InternalUserEmailsConfigured || len(cfg.Accounting.InternalUserEmails) > 0 {
 		configureInternalUserEmails(cfg.Accounting.InternalUserEmails, cfg.Accounting.InternalUserEmailsConfigured)
 	}
-	if d.DB != nil {
-		_ = clearOHLaoRateMonitorCache(c.Request.Context(), d.DB)
-	}
+	invalidateChannelRelatedCaches(c.Request.Context(), d, 0)
 
 	c.JSON(http.StatusOK, gin.H{
 		"data": gin.H{
@@ -267,12 +262,7 @@ func applySettingsConfig(c *gin.Context, d *Deps) {
 		configureSub2APIEndpoint(accounting.Sub2APIHost, accounting.Sub2APIPort)
 		configureInternalUserEmails(accounting.InternalUserEmails, accounting.InternalUserEmailsConfigured)
 		configureQuotaExchangeRates(accounting.DefaultQuotaCNYRate, accounting.LocalQuotaCNYRate, accounting.OfficialUSDCNYRate)
-		clearOHLaoBusinessCache()
-		clearOHLaoRealPricingCache()
-		clearOHLaoCashflowCache(d)
-		if d.DB != nil {
-			_ = clearOHLaoRateMonitorCache(c.Request.Context(), d.DB)
-		}
+		invalidateChannelRelatedCaches(c.Request.Context(), d, 0)
 	}
 	result, err := d.Runtime.ApplyFromFile()
 	if err != nil {

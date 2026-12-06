@@ -40,7 +40,7 @@ export function SettingsCaptchaTab({
   return (
         <div className="space-y-4">
           <SectionCard
-            icon={<KeyRound className="size-4 text-rose-600" />}
+            icon={<KeyRound className="size-4 text-brand" />}
             title="验证码服务"
             description="配置 Turnstile 自动打码平台。"
             action={
@@ -92,7 +92,7 @@ export function SettingsCaptchaTab({
                   return (
                   <div
                     key={item.id}
-                    className="rounded-2xl border border-border bg-background/80 p-4"
+                    className="rounded-[var(--ui-panel-radius)] border border-border bg-background/80 p-4"
                   >
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                       <div className="min-w-0 flex-1 space-y-2">
@@ -111,8 +111,8 @@ export function SettingsCaptchaTab({
                             className={cn(
                               "border-transparent",
                               item.enabled
-                                ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
-                                : "bg-slate-100 text-slate-500 dark:bg-slate-800/60 dark:text-slate-400",
+                                ? "bg-success/12 text-success"
+                                : "bg-muted text-muted-foreground",
                             )}
                           >
                             {item.enabled ? "启用中" : "已禁用"}
@@ -120,7 +120,7 @@ export function SettingsCaptchaTab({
                           {item.proxy_enabled ? (
                             <Badge
                               variant="outline"
-                              className="border-transparent bg-cyan-50 text-cyan-700 dark:bg-cyan-950/50 dark:text-cyan-300"
+                              className="border-transparent bg-brand/12 text-brand"
                             >
                               代理 IP
                             </Badge>
@@ -134,12 +134,12 @@ export function SettingsCaptchaTab({
                         <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
                           <div
                             className={cn(
-                              "rounded-xl border px-3 py-2",
+                              "rounded-[var(--ui-radius)] border px-3 py-2",
                               item.balance_error
                                 ? "border-destructive/40 bg-destructive/5"
                                 : isLowBalance
-                                  ? "border-amber-500/40 bg-amber-500/5"
-                                  : "border-emerald-500/35 bg-emerald-500/5",
+                                  ? "border-warning/40 bg-warning/5"
+                                  : "border-success/35 bg-success/5",
                             )}
                           >
                             <p className="inline-flex items-center gap-1 text-[0.75rem] text-muted-foreground">
@@ -152,8 +152,8 @@ export function SettingsCaptchaTab({
                                 item.balance_error
                                   ? "text-destructive"
                                   : isLowBalance
-                                    ? "text-amber-700 dark:text-amber-400"
-                                    : "text-emerald-700 dark:text-emerald-400",
+                                    ? "text-warning"
+                                    : "text-success",
                               )}
                             >
                               {formatCaptchaBalance(item)}

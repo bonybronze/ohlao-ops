@@ -72,8 +72,11 @@ vi.mock('@/lib/refresh-context', () => ({
   useRefreshTick: () => 0,
 }))
 
-vi.mock('@/lib/queries', () => ({
-  useChannels: () => ({ data: [], loading: false, fetching: false, error: null, refetch: vi.fn() }),
+vi.mock('@/lib/queries', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/queries')>()
+  return {
+    ...actual,
+    useChannels: () => ({ data: [], loading: false, fetching: false, error: null, refetch: vi.fn() }),
   useOwnedSites: () => ({ data: [newapiSite], loading: false, fetching: false, error: null, refetch: vi.fn() }),
   useSystemCapabilities: () => ({
     data: { sub2api_configured: true, sub2api_connected: true, desktop_mode: false },
@@ -159,10 +162,11 @@ vi.mock('@/lib/queries', () => ({
   useMonitorLogs: () => ({ data: [], loading: false, fetching: false, error: null, refetch: vi.fn() }),
   useCaptchaConfigs: () => ({ data: [], loading: false, fetching: false, error: null, refetch: vi.fn() }),
   useOHLaoSchedulerAccounts: () => ({ data: null, loading: false, fetching: false, error: null, refetch: vi.fn() }),
-  useOHLaoGroupStatuses: () => ({ data: [], loading: false, fetching: false, error: null, refetch: vi.fn() }),
+  useOHLaoGroupStatuses: () => ({ data: [], generatedAt: null, loading: false, fetching: false, error: null, refetch: vi.fn() }),
   useOHLaoRateGuardStatus: () => ({ data: null, loading: false, fetching: false, error: null, refetch: vi.fn() }),
   useOHLaoSecurityOverview: () => ({ data: null, loading: false, fetching: false, error: null, refetch: vi.fn() }),
-}))
+  }
+})
 
 const baseAdaptiveSnapshot: OHLaoAdaptiveDispatchSnapshot = {
   generated_at: '2026-12-04T08:00:00Z',

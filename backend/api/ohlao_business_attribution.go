@@ -442,6 +442,15 @@ func ohlaoDeleteBusinessAttributionSignatures(c *gin.Context, d *Deps, signature
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
+func init() {
+	registerChannelCacheInvalidator(func(ctx context.Context, d *Deps, _ uint) {
+		if d == nil || d.DB == nil {
+			return
+		}
+		_ = clearOHLaoRateMonitorCache(ctx, d.DB)
+	})
+}
+
 func clearOHLaoRateMonitorCache(ctx context.Context, opsDB *gorm.DB) error {
 	if opsDB == nil {
 		return nil

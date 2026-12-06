@@ -35,42 +35,46 @@ vi.mock('@/lib/refresh-context', () => ({
   useTriggerRefresh: () => vi.fn(),
 }))
 
-vi.mock('@/lib/queries', () => ({
-  useChannels: () => ({
-    data: [],
-    loading: false,
-    fetching: false,
-    error: null,
-    refetch: vi.fn(),
-  }),
-  useOwnedSites: () => ({
-    data: [
-      {
-        id: 11,
-        name: 'CPA Pool Demo',
-        url: 'https://cpa.example.com',
-        site_kind: 'cpa',
-        collector_enabled: true,
-        check_interval_minutes: 5,
-        status: 'online',
-      },
-    ],
-    loading: false,
-    fetching: false,
-    error: null,
-    refetch: vi.fn(),
-  }),
-  useSystemCapabilities: () => ({
-    data: { sub2api_connected: true },
-    loading: false,
-    fetching: false,
-    error: null,
-    refetch: vi.fn(),
-  }),
-  useOHLaoRateMonitor: (...args: unknown[]) => mockUseOHLaoRateMonitor(...args),
-  useOwnedSiteAccountLedger: (...args: unknown[]) => mockUseOwnedSiteAccountLedger(...args),
-  useOHLaoCashflowSummary: (...args: unknown[]) => mockUseOHLaoCashflowSummary(...args),
-}))
+vi.mock('@/lib/queries', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/queries')>()
+  return {
+    ...actual,
+    useChannels: () => ({
+      data: [],
+      loading: false,
+      fetching: false,
+      error: null,
+      refetch: vi.fn(),
+    }),
+    useOwnedSites: () => ({
+      data: [
+        {
+          id: 11,
+          name: 'CPA Pool Demo',
+          url: 'https://cpa.example.com',
+          site_kind: 'cpa',
+          collector_enabled: true,
+          check_interval_minutes: 5,
+          status: 'online',
+        },
+      ],
+      loading: false,
+      fetching: false,
+      error: null,
+      refetch: vi.fn(),
+    }),
+    useSystemCapabilities: () => ({
+      data: { sub2api_connected: true },
+      loading: false,
+      fetching: false,
+      error: null,
+      refetch: vi.fn(),
+    }),
+    useOHLaoRateMonitor: (...args: unknown[]) => mockUseOHLaoRateMonitor(...args),
+    useOwnedSiteAccountLedger: (...args: unknown[]) => mockUseOwnedSiteAccountLedger(...args),
+    useOHLaoCashflowSummary: (...args: unknown[]) => mockUseOHLaoCashflowSummary(...args),
+  }
+})
 
 describe('AnalysisPage', () => {
   beforeEach(() => {
@@ -247,6 +251,14 @@ describe('AnalysisPage', () => {
     )
 
     expect(mockUseOHLaoRateMonitor).toHaveBeenCalledWith([], 'today', expect.any(String), expect.any(String), 'business')
+    expect(screen.getByRole('heading', { name: '渠道经营分析' })).toBeTruthy()
+    const statusEl = screen.getByRole('status')
+    const dualTrackSection = screen.getByRole('region', { name: '双轨经营对照' })
+    expect(statusEl.textContent).toContain('实时看板 · 数据采集于')
+    // P0-2: 采集时间条必须位于顶部 PageHeader 内（在双轨主卡片之前），禁止掉落在主卡片下方
+    expect(
+      Boolean(statusEl.compareDocumentPosition(dualTrackSection) & Node.DOCUMENT_POSITION_FOLLOWING),
+    ).toBe(true)
     expect(screen.getByText('消耗核算口径')).toBeTruthy()
     expect(screen.getByText('现金收支口径')).toBeTruthy()
     expect(screen.getByText('今日渠道收支对比')).toBeTruthy()

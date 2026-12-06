@@ -50,27 +50,36 @@ const mockStatus: OHLaoRateGuardStatus = {
   channels: [],
 }
 
+const mockUseOHLaoRateGuardStatus = vi.fn()
+const mockUseOHLaoAdaptiveDispatch = vi.fn()
+
 vi.mock('@/lib/queries', () => ({
-  useOHLaoRateGuardStatus: () => ({
-    data: mockStatus,
-    loading: false,
-    fetching: false,
-    error: null,
-    refetch: vi.fn(),
-  }),
-  useOHLaoAdaptiveDispatch: () => ({
-    data: {
-      config: {
-        emergencyAuto: false,
-        emergencyManual: false,
+  useOHLaoRateGuardStatus: (enabled = true) => {
+    mockUseOHLaoRateGuardStatus(enabled)
+    return {
+      data: mockStatus,
+      loading: false,
+      fetching: false,
+      error: null,
+      refetch: vi.fn(),
+    }
+  },
+  useOHLaoAdaptiveDispatch: (enabled = true) => {
+    mockUseOHLaoAdaptiveDispatch(enabled)
+    return {
+      data: {
+        config: {
+          emergencyAuto: false,
+          emergencyManual: false,
+        },
       },
-    },
-    loading: false,
-    fetching: false,
-    error: null,
-    refetch: vi.fn(),
-    setData: vi.fn(),
-  }),
+      loading: false,
+      fetching: false,
+      error: null,
+      refetch: vi.fn(),
+      setData: vi.fn(),
+    }
+  },
 }))
 
 describe('RateGuardStatus', () => {
@@ -123,5 +132,26 @@ describe('RateGuardStatus', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /检查渠道/ }))
     expect(onEditChannel).toHaveBeenCalledWith(channel)
+    expect(mockUseOHLaoRateGuardStatus).toHaveBeenCalledWith(true)
+    expect(mockUseOHLaoAdaptiveDispatch).toHaveBeenCalledWith(true)
+  })
+
+  it('forwards enabled=false to rate guard queries when gated', () => {
+    mockUseOHLaoRateGuardStatus.mockClear()
+    mockUseOHLaoAdaptiveDispatch.mockClear()
+
+    render(
+      <MemoryRouter>
+        <RateGuardStatus
+          channels={[]}
+          onEditChannel={vi.fn()}
+          onShowRates={vi.fn()}
+          enabled={false}
+        />
+      </MemoryRouter>,
+    )
+
+    expect(mockUseOHLaoRateGuardStatus).toHaveBeenCalledWith(false)
+    expect(mockUseOHLaoAdaptiveDispatch).toHaveBeenCalledWith(false)
   })
 })

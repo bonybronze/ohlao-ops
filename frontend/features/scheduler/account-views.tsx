@@ -13,6 +13,7 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import { Segmented as BaseSegmented } from "@/components/ui/segmented"
 import {
   Dialog,
   DialogContent,
@@ -791,12 +792,12 @@ export function SchedulerStat({
   }[tone]
   const barClass = {
     brand: "bg-brand/80",
-    success: "bg-emerald-500/80",
-    warning: "bg-amber-500/80",
-    danger: "bg-rose-500/80",
+    success: "bg-success/80",
+    warning: "bg-warning/80",
+    danger: "bg-danger/80",
   }[tone]
   return (
-    <Card className="ops-surface border shadow-none last:col-span-2 xl:last:col-span-1">
+    <Card className="ops-surface rounded-[var(--ui-panel-radius)] border py-0 shadow-none last:col-span-2 xl:last:col-span-1">
       <CardContent className="space-y-2 p-2.5 sm:p-3">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
@@ -822,30 +823,27 @@ export function Segmented({
   value,
   items,
   onChange,
+  ariaLabel,
 }: {
   value: string
   items: Array<{ value: string; label: string; icon?: LucideIcon }>
   onChange: (value: string) => void
+  ariaLabel?: string
 }) {
   return (
-    <div className="flex w-fit rounded-lg border border-border bg-muted/30 p-1">
-      {items.map((item) => {
+    <BaseSegmented
+      ariaLabel={ariaLabel}
+      value={value}
+      onValueChange={onChange}
+      options={items.map((item) => {
         const Icon = item.icon
-        return (
-          <Button
-            key={item.value}
-            type="button"
-            size="sm"
-            variant={value === item.value ? "default" : "ghost"}
-            className="h-7 gap-1.5 px-2 text-xs"
-            onClick={() => onChange(item.value)}
-          >
-            {Icon ? <Icon className="size-3.5" /> : null}
-            {item.label}
-          </Button>
-        )
+        return {
+          value: item.value,
+          label: item.label,
+          icon: Icon ? <Icon className="size-3.5" /> : undefined,
+        }
       })}
-    </div>
+    />
   )
 }
 

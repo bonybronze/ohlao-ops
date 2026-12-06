@@ -178,14 +178,6 @@ export function MonitorHeader() {
   )
 
   useEffect(() => {
-    if (ownedSites.loading || channels.loading || systemConfig.loading) return
-    if (instances.length === 0) return
-    if (instances.some((item) => item.id === selectedInstanceID)) return
-    selectInstance(instances[0].id)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [channels.loading, instances, ownedSites.loading, selectedInstanceID, systemConfig.loading])
-
-  useEffect(() => {
     return () => {
       if (refreshTimerRef.current != null) window.clearTimeout(refreshTimerRef.current)
     }
@@ -280,13 +272,12 @@ export function MonitorHeader() {
   }
 
   const poolPage = location.pathname === "/pools" || location.pathname === "/status"
-  const ledgerPage = location.pathname.startsWith("/ledger") || location.pathname.startsWith("/analysis")
   const globalPage = workspaceSection(location.pathname) === "/settings"
 
   return (
     <header
       className={cn(
-        "ops-workspace-header z-20 mx-2.5 mt-2 flex min-h-13 shrink-0 flex-wrap items-center gap-x-2 gap-y-1.5 rounded-2xl border px-3 py-1.5 sm:mx-3.5 sm:h-13 sm:flex-nowrap sm:gap-2 sm:px-3.5 sm:py-0",
+        "ops-workspace-header z-20 mx-2.5 mt-2 flex min-h-13 shrink-0 flex-wrap items-center gap-x-2 gap-y-1.5 rounded-[var(--ui-panel-radius)] border px-3 py-1.5 sm:mx-3.5 sm:h-13 sm:flex-nowrap sm:gap-2 sm:px-3.5 sm:py-0",
         frameless && "select-none",
       )}
       onMouseDown={(event) => {
@@ -300,7 +291,7 @@ export function MonitorHeader() {
         void handleToggleWindowMaximize()
       }}
     >
-      <SidebarTrigger className="size-8 shrink-0 rounded-xl border border-border/60 bg-background/55 hover:bg-muted/70" />
+      <SidebarTrigger className="size-8 shrink-0 rounded-[var(--ui-radius)] border border-border/60 bg-background/55 hover:bg-muted/70" />
       <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none sm:shrink-0">
         <nav aria-label="当前位置" className="flex min-w-0 items-center gap-1.5 text-[0.8125rem]">
           <span className="hidden shrink-0 text-muted-foreground sm:inline">{crumb.group}</span>
@@ -344,7 +335,7 @@ export function MonitorHeader() {
               <Button
                 variant="outline"
                 size="sm"
-                className="h-8 w-full min-w-0 justify-between gap-2 rounded-xl border-border/60 bg-background/55 px-2.5 text-left shadow-none hover:bg-background/85 sm:w-auto sm:max-w-[165px] sm:justify-start sm:px-2.5 xl:max-w-[230px]"
+                className="h-8 w-full min-w-0 justify-between gap-2 rounded-[var(--ui-radius)] border-border/60 bg-background/55 px-2.5 text-left shadow-none hover:bg-background/85 sm:w-auto sm:max-w-[165px] sm:justify-start sm:px-2.5 xl:max-w-[230px]"
                 disabled={!selectedInstance}
                 aria-label={`选择平台实例：${selectedInstance?.name ?? "读取中"}`}
               >
@@ -391,7 +382,7 @@ export function MonitorHeader() {
         <Button
           variant="outline"
           size="sm"
-          className="h-8 gap-2 rounded-xl border-border/60 bg-background/55 px-2 text-xs text-muted-foreground shadow-none hover:bg-background/85 hover:text-foreground xl:px-2.5"
+          className="h-8 gap-2 rounded-[var(--ui-radius)] border-border/60 bg-background/55 px-2 text-xs text-muted-foreground shadow-none hover:bg-background/85 hover:text-foreground xl:px-2.5"
           onClick={openCommandPalette}
           aria-label="打开命令面板"
         >
@@ -399,27 +390,28 @@ export function MonitorHeader() {
           <span className="hidden lg:inline">快速跳转</span>
           <kbd className="hidden rounded border border-border bg-muted px-1 py-0.2 font-mono text-[0.6875rem] xl:inline-block">⌘K</kbd>
         </Button>
-        {!globalPage ? <span className="hidden shrink-0 text-[0.75rem] text-muted-foreground 2xl:inline">
-          上次采集 <span className="ml-1 text-foreground">{relativeTime(lastCollectedAt)}</span>
-        </span> : null}
-        {!ledgerPage ? (
-          <Tooltip delayDuration={200}>
-            <TooltipTrigger asChild>
-              <Button variant="ghost" size="icon" className="size-8" onClick={handleRefresh} disabled={syncing} aria-label="刷新视图">
-                <RefreshCw className={cn("size-3.5", syncing && "animate-spin")} />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom" className="max-w-xs text-xs">
-              读取最新快照；立即采集请在对应渠道点击“同步”。
-            </TooltipContent>
-          </Tooltip>
+        {!globalPage ? (
+          <span className="hidden shrink-0 items-center gap-1 text-[0.75rem] text-muted-foreground lg:inline-flex">
+            <span>上次采集</span>
+            <span className="text-foreground">{relativeTime(lastCollectedAt)}</span>
+          </span>
         ) : null}
+        <Tooltip delayDuration={200}>
+          <TooltipTrigger asChild>
+            <Button variant="ghost" size="icon" className="size-8 rounded-[var(--ui-radius)]" onClick={handleRefresh} disabled={syncing} aria-label="刷新视图">
+              <RefreshCw className={cn("size-3.5", syncing && "animate-spin")} />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" className="max-w-xs text-xs">
+            读取最新快照；立即采集请在对应渠道点击“同步”。
+          </TooltipContent>
+        </Tooltip>
         <Tooltip delayDuration={200}>
           <TooltipTrigger asChild>
             <Button
               variant="outline"
               size="sm"
-              className="h-8 gap-1.5 rounded-xl border-border/60 bg-background/55 px-2 text-xs shadow-none hover:bg-background/85 xl:px-2.5"
+              className="h-8 gap-1.5 rounded-[var(--ui-radius)] border-border/60 bg-background/55 px-2 text-xs shadow-none hover:bg-background/85 xl:px-2.5"
               onClick={poolPage ? openAddPool : openAddSite}
               aria-label={poolPage ? "新增监控项" : "添加实例"}
             >
@@ -434,7 +426,7 @@ export function MonitorHeader() {
         <Tooltip delayDuration={200}>
           <TooltipTrigger asChild>
             <div
-              className="hidden h-8 items-center gap-1.5 rounded-xl border border-border/60 bg-background/55 px-2.5 text-[0.75rem] text-muted-foreground xl:inline-flex"
+              className="hidden h-8 items-center gap-1.5 rounded-[var(--ui-radius)] border border-border/60 bg-background/55 px-2.5 text-[0.75rem] text-muted-foreground xl:inline-flex"
               aria-label={desktopMode ? (sub2apiConnected ? "桌面版 · Sub2API 已连接" : "桌面版 · 本地 SQLite") : (sub2apiConnected ? "Sub2API 已连接" : "Sub2API 未连接")}
             >
               <span
@@ -510,7 +502,7 @@ export function MonitorHeader() {
             >
               <Suspense
                 fallback={
-                  <div className="ops-panel flex h-44 w-[min(376px,calc(100vw-16px))] items-center justify-center rounded-2xl text-xs text-muted-foreground">
+                  <div className="ops-panel flex h-44 w-[min(376px,calc(100vw-16px))] items-center justify-center rounded-[var(--ui-panel-radius)] text-xs text-muted-foreground">
                     加载外观设置…
                   </div>
                 }
@@ -527,7 +519,7 @@ export function MonitorHeader() {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="size-8 rounded-lg text-muted-foreground hover:text-foreground"
+                  className="size-8 rounded-[var(--ui-radius)] text-muted-foreground hover:text-foreground"
                   onClick={() => minimizeDesktopWindow()}
                   aria-label="最小化窗口"
                 >
@@ -541,7 +533,7 @@ export function MonitorHeader() {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="size-8 rounded-lg text-muted-foreground hover:text-foreground"
+                  className="size-8 rounded-[var(--ui-radius)] text-muted-foreground hover:text-foreground"
                   onClick={() => void handleToggleWindowMaximize()}
                   aria-label={windowMaximized ? "还原窗口" : "最大化窗口"}
                 >
@@ -555,7 +547,7 @@ export function MonitorHeader() {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="size-8 rounded-lg text-muted-foreground hover:bg-destructive hover:text-destructive-foreground"
+                  className="size-8 rounded-[var(--ui-radius)] text-muted-foreground hover:bg-destructive hover:text-destructive-foreground"
                   onClick={() => void handleDesktopQuit()}
                   aria-label="关闭窗口"
                 >

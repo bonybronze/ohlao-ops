@@ -391,8 +391,7 @@ func ohlaoApplyAIAdvisorRecommendation(c *gin.Context, d *Deps) {
 		fail(c, http.StatusServiceUnavailable, errors.New("AI advisor storage is unavailable"))
 		return
 	}
-	if sub2api.IsSchedulerWriteDisabled() {
-		fail(c, http.StatusConflict, errors.New("Sub2API 写入已被环境变量禁用"))
+	if rejectIfSub2WriteDisabled(c) {
 		return
 	}
 	var in aiAdvisorApplyInput

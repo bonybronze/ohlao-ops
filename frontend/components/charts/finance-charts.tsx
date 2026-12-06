@@ -114,7 +114,7 @@ function DailyTrendTooltip({
   const pt = payload?.[0]?.payload
   if (!active || !pt) return null
   return (
-    <div className="min-w-44 rounded-lg border border-border/80 bg-popover/96 px-3 py-2 text-xs shadow-lg">
+    <div className="min-w-44 rounded-[var(--ui-radius)] border border-border/80 bg-popover/96 px-3 py-2 text-xs shadow-lg">
       <div className="mb-1.5 flex items-center justify-between gap-2 border-b border-border/60 pb-1">
         <span className="font-medium text-foreground">{label}</span>
         {pt.mismatch ? (
@@ -336,7 +336,7 @@ function DonutTooltip({
   const item = payload?.[0]
   if (!active || !item || item.value == null) return null
   return (
-    <div className="rounded-lg border border-border/80 bg-popover/96 px-2.5 py-1.5 text-xs shadow-md">
+    <div className="rounded-[var(--ui-radius)] border border-border/80 bg-popover/96 px-2.5 py-1.5 text-xs shadow-md">
       <span className="text-muted-foreground">{item.name}：</span>
       <span className="font-mono font-semibold text-foreground tabular-nums">{money(item.value, { precise: true })}</span>
     </div>
@@ -479,7 +479,7 @@ function CompareTooltip({
   const row = payload?.[0]?.payload
   if (!active || !row) return null
   return (
-    <div className="min-w-44 rounded-lg border border-border/80 bg-popover/96 px-3 py-2 text-xs shadow-lg">
+    <div className="min-w-44 rounded-[var(--ui-radius)] border border-border/80 bg-popover/96 px-3 py-2 text-xs shadow-lg">
       <p className="mb-1 border-b border-border/60 pb-1 font-medium text-foreground">{row.name}</p>
       <div className="space-y-1 font-mono tabular-nums">
         <div className="flex items-center justify-between gap-4">
@@ -674,7 +674,7 @@ function BalanceTooltip({
   const row = payload?.[0]?.payload
   if (!active || !row) return null
   return (
-    <div className="min-w-44 rounded-lg border border-border/80 bg-popover/96 px-3 py-2 text-xs shadow-lg">
+    <div className="min-w-44 rounded-[var(--ui-radius)] border border-border/80 bg-popover/96 px-3 py-2 text-xs shadow-lg">
       <p className="mb-1 border-b border-border/60 pb-1 font-medium text-foreground">{row.name}</p>
       <div className="space-y-1 font-mono tabular-nums">
         <div className="flex items-center justify-between gap-4">
@@ -792,7 +792,7 @@ function SubscriptionTooltip({
   const row = payload?.[0]?.payload
   if (!active || !row) return null
   return (
-    <div className="min-w-44 rounded-lg border border-border/80 bg-popover/96 px-3 py-2 text-xs shadow-lg">
+    <div className="min-w-44 rounded-[var(--ui-radius)] border border-border/80 bg-popover/96 px-3 py-2 text-xs shadow-lg">
       <p className="mb-1 border-b border-border/60 pb-1 font-medium text-foreground">{label}</p>
       <div className="space-y-1 font-mono tabular-nums">
         <div className="flex items-center justify-between gap-4">

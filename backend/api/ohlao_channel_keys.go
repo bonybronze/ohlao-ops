@@ -473,8 +473,7 @@ func provisionChannelKeyToSub2API(c *gin.Context, d *Deps) {
 	ctx := c.Request.Context()
 	var adminClient sub2api.AccountAdminClient
 	if in.SyncToSub2API {
-		if sub2api.WriteDisabled() {
-			fail(c, http.StatusForbidden, sub2api.ErrWriteDisabled)
+		if rejectIfSub2WriteDisabled(c) {
 			return
 		}
 		if err := validateChannelKeySub2Input(in.Sub2API); err != nil {
@@ -604,8 +603,7 @@ func syncExistingChannelKeyToSub2API(c *gin.Context, d *Deps) {
 		fail(c, http.StatusInternalServerError, errors.New("channel service unavailable"))
 		return
 	}
-	if sub2api.WriteDisabled() {
-		fail(c, http.StatusForbidden, sub2api.ErrWriteDisabled)
+	if rejectIfSub2WriteDisabled(c) {
 		return
 	}
 	ch, err := d.Channels.FindByID(id)
@@ -729,8 +727,7 @@ func updateChannelKeySub2APIAccountGroups(c *gin.Context, d *Deps) {
 		fail(c, http.StatusBadRequest, errors.New("账号 ID 无效"))
 		return
 	}
-	if sub2api.WriteDisabled() {
-		fail(c, http.StatusForbidden, sub2api.ErrWriteDisabled)
+	if rejectIfSub2WriteDisabled(c) {
 		return
 	}
 	var in channelKeyUpdateGroupsInput
@@ -802,8 +799,7 @@ func deleteChannelKeyWithSub2APISync(c *gin.Context, d *Deps) {
 	}
 
 	if action != "none" && len(uniqueAccountIDs) > 0 {
-		if sub2api.WriteDisabled() {
-			fail(c, http.StatusForbidden, sub2api.ErrWriteDisabled)
+		if rejectIfSub2WriteDisabled(c) {
 			return
 		}
 		adminClient, _, admErr := resolveChannelKeysAdminClient(ctx, d)

@@ -218,7 +218,7 @@ func ohlaoQuickBootstrap(c *gin.Context, d *Deps) {
 		}
 	}
 
-	clearChannelRateMonitorCache(ctx, d)
+	invalidateChannelRelatedCaches(ctx, d, 0)
 	c.JSON(http.StatusOK, gin.H{"data": res})
 }
 

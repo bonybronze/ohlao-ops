@@ -39,14 +39,21 @@ const unknownReasonLabels: Record<string, string> = {
   missing_upstream_ratio: "上游缺失倍率",
 }
 
-export function RateGuardStatus({ channels, onEditChannel, onManageKeys, onShowRates }: {
+export function RateGuardStatus({
+  channels,
+  onEditChannel,
+  onManageKeys,
+  onShowRates,
+  enabled = true,
+}: {
   channels: Channel[]
   onEditChannel: (channel: Channel) => void
   onManageKeys?: (channel: Channel) => void
   onShowRates: () => void
+  enabled?: boolean
 }) {
-  const query = useOHLaoRateGuardStatus()
-  const adaptiveQuery = useOHLaoAdaptiveDispatch()
+  const query = useOHLaoRateGuardStatus(enabled)
+  const adaptiveQuery = useOHLaoAdaptiveDispatch(enabled)
   const [expanded, setExpanded] = useState(false)
   const [showUnknownSamples, setShowUnknownSamples] = useState(false)
   const [savingEmergency, setSavingEmergency] = useState(false)
@@ -108,10 +115,10 @@ export function RateGuardStatus({ channels, onEditChannel, onManageKeys, onShowR
           ) : null}
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 px-2.5 text-xs" aria-expanded={expanded} aria-controls="rate-guard-details" onClick={() => setExpanded(!expanded)}>
+          <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)] px-2.5 text-xs" aria-expanded={expanded} aria-controls="rate-guard-details" onClick={() => setExpanded(!expanded)}>
             {expanded ? "收起详情" : "详情与处理"}<ChevronDown className={cn("size-3.5 transition-transform motion-reduce:transition-none", expanded && "rotate-180")} />
           </Button>
-          <Button type="button" variant="outline" size="icon" className="size-8" title="刷新守护状态" aria-label="刷新守护状态" aria-busy={query.fetching} onClick={query.refetch} disabled={query.fetching}>
+          <Button type="button" variant="outline" size="icon" className="size-8 rounded-[var(--ui-radius)]" title="刷新守护状态" aria-label="刷新守护状态" aria-busy={query.fetching} onClick={query.refetch} disabled={query.fetching}>
             <RefreshCw className={cn("size-3.5", query.fetching && "animate-spin motion-reduce:animate-none")} />
           </Button>
         </div>
@@ -191,7 +198,7 @@ export function RateGuardStatus({ channels, onEditChannel, onManageKeys, onShowR
               {breakdownItems.length > 0 ? (
                 <div className="flex flex-wrap gap-1.5">
                   {breakdownItems.map((item) => (
-                    <span key={item.key} className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/40 px-2 py-0.5 text-[0.75rem] text-foreground">
+                    <span key={item.key} className="inline-flex items-center gap-1 rounded-[var(--ui-radius)] border border-border bg-muted/40 px-2 py-0.5 text-[0.75rem] text-foreground">
                       <span className="text-muted-foreground">{item.label}</span>
                       <span className="font-mono tabular-nums font-medium">{item.count}</span>
                     </span>
@@ -199,7 +206,7 @@ export function RateGuardStatus({ channels, onEditChannel, onManageKeys, onShowR
                 </div>
               ) : null}
               {showUnknownSamples && unknownSamples.length > 0 ? (
-                <ul className="max-h-56 divide-y divide-border overflow-y-auto rounded-lg border border-border bg-background/60 px-3">
+                <ul className="max-h-56 divide-y divide-border overflow-y-auto rounded-[var(--ui-radius)] border border-border bg-background/60 px-3">
                   {unknownSamples.map((sample) => {
                     const editable = sample.channel_id ? channels.find((item) => item.id === sample.channel_id) : undefined
                     return (

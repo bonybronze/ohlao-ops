@@ -636,7 +636,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
                   </SelectContent>
                 </Select>
                 {typeChanged ? (
-                  <p className="text-[0.75rem] text-amber-600 dark:text-amber-400">
+                  <p className="text-[0.75rem] text-warning">
                     切换平台后必须重新填写当前凭据；保存会清除旧会话，渠道历史不会删除。
                   </p>
                 ) : null}
@@ -729,7 +729,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
           </div>
 
           {/* 区块二：凭据认证方式（全宽清晰分区） */}
-          <div className="space-y-3 rounded-xl border border-border/80 bg-muted/20 p-3.5">
+          <div className="space-y-3 rounded-[var(--ui-panel-radius)] border border-border/80 bg-muted/20 p-3.5">
             <div className="space-y-1.5">
               <Label>凭据类型</Label>
               <div className="grid grid-cols-1 gap-2 rounded-lg border border-border bg-background/70 p-1 sm:grid-cols-2">

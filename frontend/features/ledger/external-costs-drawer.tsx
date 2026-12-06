@@ -21,15 +21,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { SingleDatePickerPopover } from "@/components/ui/date-picker"
 import { useConfirm } from "@/components/ui/confirm-dialog"
 import { apiFetch } from "@/lib/api"
+import { todayShanghaiDate } from "@/lib/date"
 import { money } from "@/lib/format"
 import { useOHLaoBusinessExternalCosts } from "@/lib/queries"
 import type { OHLaoBusinessExternalCostItem } from "@/lib/api-types"
-
-function todayShanghaiDate() {
-  return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Shanghai" })
-}
 
 export function ExternalCostsDrawer({
   open,
@@ -132,14 +130,12 @@ export function ExternalCostsDrawer({
             </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={handleCreate} className="grid gap-2.5 rounded-[var(--ui-radius)] border border-border/70 bg-muted/20 p-3 sm:grid-cols-2 lg:grid-cols-[140px_1fr_130px_1fr_auto]">
-            <Input
-              type="date"
-              aria-label="成本日期"
+          <form onSubmit={handleCreate} className="grid gap-2.5 rounded-[var(--ui-radius)] border border-border/70 bg-muted/20 p-3 sm:grid-cols-2 lg:grid-cols-[auto_1fr_130px_1fr_auto]">
+            <SingleDatePickerPopover
+              ariaLabel="成本日期"
               value={costDate}
-              onChange={(e) => setCostDate(e.target.value)}
-              disabled={submitting}
-              className="h-9 text-xs"
+              onChange={setCostDate}
+              className="h-9"
             />
             <Input
               aria-label="成本项目"

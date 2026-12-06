@@ -1,0 +1,471 @@
+"use client"
+
+import {
+  Copy,
+  Eye,
+  EyeOff,
+  Layers,
+  Loader2,
+  Pencil,
+  Power,
+  PowerOff,
+  Send,
+  Trash2,
+  X,
+} from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent } from "@/components/ui/card"
+import { Checkbox } from "@/components/ui/checkbox"
+import { SearchInput } from "@/components/ui/search-input"
+import { Segmented } from "@/components/ui/segmented"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import type {
+  Channel,
+  ChannelKeyLinkedAccount,
+  ChannelKeySub2APIGroupOption,
+  ChannelKeyWorkspaceItem,
+  ChannelKeyWorkspaceResponse,
+} from "@/lib/api-types"
+import { formatRatio } from "@/lib/format"
+import { cn } from "@/lib/utils"
+import { AccountGroupsPopover } from "@/features/channel-keys/account-groups-popover"
+import {
+  formatQuotaAndExpiry,
+  maskDisplayKey,
+  statusDotMeta,
+  type SyncFilter,
+} from "@/features/channel-keys/shared"
+
+const SYNC_FILTER_OPTIONS: ReadonlyArray<{ value: SyncFilter; label: string }> = [
+  { value: "all", label: "全部" },
+  { value: "synced", label: "已接入" },
+  { value: "unsynced", label: "未接入" },
+  { value: "active", label: "启用" },
+  { value: "disabled", label: "停用" },
+]
+
+export interface ChannelKeysTableCardProps {
+  selectedChannelID: number | null
+  channel: Channel | null
+  workspace: ChannelKeyWorkspaceResponse | null
+  sub2Groups: ChannelKeySub2APIGroupOption[]
+  loading: boolean
+  channelsLoading: boolean
+  error: string | null
+  search: string
+  onSearchChange: (value: string) => void
+  syncFilter: SyncFilter
+  onSyncFilterChange: (value: SyncFilter) => void
+  filteredItems: ChannelKeyWorkspaceItem[]
+  revealedKeys: Record<number, string>
+  revealingID: number | null
+  selectedIDSet: Set<number>
+  selectedVisibleItems: ChannelKeyWorkspaceItem[]
+  allVisibleSelected: boolean
+  someVisibleSelected: boolean
+  selectedLinkedAccounts: ChannelKeyLinkedAccount[]
+  selectedUnsyncedItems: ChannelKeyWorkspaceItem[]
+  selectedDisabledItems: ChannelKeyWorkspaceItem[]
+  selectedActiveItems: ChannelKeyWorkspaceItem[]
+  onToggleSelectKey: (id: number, checked: boolean) => void
+  onToggleSelectAllVisible: (checked: boolean | "indeterminate") => void
+  onClearSelection: () => void
+  onToggleReveal: (item: ChannelKeyWorkspaceItem) => void
+  onCopyKey: (item: ChannelKeyWorkspaceItem) => void
+  onOpenEdit: (item: ChannelKeyWorkspaceItem) => void
+  onOpenSyncExisting: (item: ChannelKeyWorkspaceItem) => void
+  onOpenDelete: (item: ChannelKeyWorkspaceItem) => void
+  onOpenBulkGroups: () => void
+  onOpenBulkSync: () => void
+  onOpenBulkStatus: (target: "active" | "disabled") => void
+  onOpenBulkDelete: () => void
+  onReloadWorkspace: () => void
+}
+
+/**
+ * 渠道密钥列表主卡片：包含搜索筛选工具条、批量操作栏与密钥关联表。
+ */
+export function ChannelKeysTableCard({
+  selectedChannelID,
+  channel,
+  workspace,
+  sub2Groups,
+  loading,
+  channelsLoading,
+  error,
+  search,
+  onSearchChange,
+  syncFilter,
+  onSyncFilterChange,
+  filteredItems,
+  revealedKeys,
+  revealingID,
+  selectedIDSet,
+  selectedVisibleItems,
+  allVisibleSelected,
+  someVisibleSelected,
+  selectedLinkedAccounts,
+  selectedUnsyncedItems,
+  selectedDisabledItems,
+  selectedActiveItems,
+  onToggleSelectKey,
+  onToggleSelectAllVisible,
+  onClearSelection,
+  onToggleReveal,
+  onCopyKey,
+  onOpenEdit,
+  onOpenSyncExisting,
+  onOpenDelete,
+  onOpenBulkGroups,
+  onOpenBulkSync,
+  onOpenBulkStatus,
+  onOpenBulkDelete,
+  onReloadWorkspace,
+}: ChannelKeysTableCardProps) {
+  return (
+    <Card className="overflow-hidden rounded-[var(--ui-panel-radius)] border-border/70 py-0 shadow-none">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 px-4 py-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <SearchInput
+            value={search}
+            onChange={onSearchChange}
+            placeholder="搜索密钥、分组或我方账号…"
+            className="w-64 sm:w-72"
+          />
+          {workspace ? (
+            <span className="text-xs text-muted-foreground tabular-nums">共 {filteredItems.length} 条</span>
+          ) : null}
+        </div>
+        <Segmented
+          value={syncFilter}
+          onValueChange={onSyncFilterChange}
+          options={SYNC_FILTER_OPTIONS}
+          ariaLabel="筛选密钥状态"
+        />
+      </div>
+
+      {selectedVisibleItems.length > 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-muted/20 px-4 py-2">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="font-medium text-foreground tabular-nums">已选 {selectedVisibleItems.length} 项</span>
+            <span className="text-muted-foreground tabular-nums">
+              已接入 {selectedVisibleItems.length - selectedUnsyncedItems.length} · 未接入 {selectedUnsyncedItems.length}
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="h-6 gap-1 px-1.5 text-xs text-muted-foreground hover:text-foreground"
+              onClick={onClearSelection}
+            >
+              <X className="size-3" />
+              清空
+            </Button>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-7 gap-1 rounded-[var(--ui-radius)] px-2.5 text-xs"
+              disabled={selectedLinkedAccounts.length === 0 || !workspace?.can_write}
+              title={
+                !workspace?.can_write
+                  ? workspace?.write_disabled_reason || "只读保护"
+                  : selectedLinkedAccounts.length === 0
+                    ? "请先勾选已接入 Sub2API 的密钥"
+                    : "批量追加、移出或替换我方分组"
+              }
+              onClick={onOpenBulkGroups}
+            >
+              <Layers className="size-3" />
+              批量改分组
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-7 gap-1 rounded-[var(--ui-radius)] border-brand/40 px-2.5 text-xs text-brand hover:bg-brand/10 hover:text-brand"
+              disabled={selectedUnsyncedItems.length === 0 || !workspace?.can_write}
+              title={
+                !workspace?.can_write
+                  ? workspace?.write_disabled_reason || "只读保护"
+                  : selectedUnsyncedItems.length === 0
+                    ? "所选密钥均已接入 Sub2API"
+                    : "批量发送到我方 Sub2API"
+              }
+              onClick={onOpenBulkSync}
+            >
+              <Send className="size-3" />
+              批量发 Sub2API ({selectedUnsyncedItems.length})
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-7 gap-1 rounded-[var(--ui-radius)] px-2.5 text-xs"
+              disabled={selectedDisabledItems.length === 0}
+              onClick={() => onOpenBulkStatus("active")}
+            >
+              <Power className="size-3" />
+              批量启用
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-7 gap-1 rounded-[var(--ui-radius)] px-2.5 text-xs"
+              disabled={selectedActiveItems.length === 0}
+              onClick={() => onOpenBulkStatus("disabled")}
+            >
+              <PowerOff className="size-3" />
+              批量停用
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-7 gap-1 rounded-[var(--ui-radius)] border-danger/35 px-2.5 text-xs text-danger hover:bg-danger/10 hover:text-danger"
+              onClick={onOpenBulkDelete}
+            >
+              <Trash2 className="size-3" />
+              批量删除
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
+      <CardContent className="p-0">
+        {error ? (
+          <div className="m-4 rounded-[var(--ui-radius)] border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">
+            {error}
+          </div>
+        ) : null}
+
+        {channelsLoading || (loading && !workspace) ? (
+          <div className="px-4 py-12 text-center text-xs text-muted-foreground">正在加载渠道密钥与 Sub2API 关联状态…</div>
+        ) : !channel ? (
+          <div className="px-4 py-12 text-center text-xs text-muted-foreground">暂无可用上游渠道，请先在渠道列表中添加渠道。</div>
+        ) : filteredItems.length === 0 ? (
+          <div className="px-4 py-12 text-center text-xs text-muted-foreground">当前筛选条件下暂无上游密钥</div>
+        ) : (
+          <div className="overflow-x-auto">
+            <Table className="min-w-[990px]">
+              <TableHeader className="bg-muted/35">
+                <TableRow>
+                  <TableHead className="w-10">
+                    <Checkbox
+                      checked={allVisibleSelected ? true : someVisibleSelected ? "indeterminate" : false}
+                      onCheckedChange={onToggleSelectAllVisible}
+                      aria-label="全选当前列表密钥"
+                    />
+                  </TableHead>
+                  <TableHead className="min-w-[150px]">密钥名称</TableHead>
+                  <TableHead className="w-[180px]">密钥</TableHead>
+                  <TableHead className="min-w-[160px] max-w-[240px]">上游分组</TableHead>
+                  <TableHead className="w-[88px] text-right">上游倍率</TableHead>
+                  <TableHead className="min-w-[170px] max-w-[220px]">我方 Sub2API 账号</TableHead>
+                  <TableHead className="min-w-[200px]">我方分组</TableHead>
+                  <TableHead className="w-[110px] text-right">操作</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredItems.map((item) => {
+                  const dotMeta = statusDotMeta(item.status)
+                  const upGroupName = item.group_name || item.group || (item.group_id != null ? `#${item.group_id}` : "—")
+                  const revealed = revealedKeys[item.id]
+                  const isRevealing = revealingID === item.id
+                  const isSelected = selectedIDSet.has(item.id)
+                  return (
+                    <TableRow key={item.id} data-state={isSelected ? "selected" : undefined}>
+                      <TableCell className="align-middle">
+                        <Checkbox
+                          checked={isSelected}
+                          onCheckedChange={(v) => onToggleSelectKey(item.id, v === true)}
+                          aria-label={`选择密钥 ${item.name}`}
+                        />
+                      </TableCell>
+                      <TableCell className="align-middle">
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex items-center gap-1.5">
+                            <span className={cn("size-1.5 shrink-0 rounded-full", dotMeta.dotCls)} title={dotMeta.label} />
+                            <span className="truncate text-xs font-medium text-foreground" title={`${item.name}（${dotMeta.label}）`}>
+                              {item.name}
+                            </span>
+                          </div>
+                          <p className="truncate text-[11px] text-muted-foreground tabular-nums">
+                            {formatQuotaAndExpiry(item)}
+                          </p>
+                        </div>
+                      </TableCell>
+
+                      <TableCell className="align-middle">
+                        <div className="flex items-center gap-1">
+                          <span className="font-mono text-xs text-foreground/90 select-all">
+                            {revealed || maskDisplayKey(item)}
+                          </span>
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            className="size-6 shrink-0 text-muted-foreground hover:text-foreground"
+                            title={revealed ? "隐藏完整密钥" : "查看完整密钥"}
+                            disabled={isRevealing}
+                            onClick={() => onToggleReveal(item)}
+                          >
+                            {isRevealing ? <Loader2 className="size-3 animate-spin" /> : revealed ? <EyeOff className="size-3" /> : <Eye className="size-3" />}
+                          </Button>
+                        </div>
+                      </TableCell>
+
+                      <TableCell className="max-w-[240px] align-middle">
+                        <div className="min-w-0 space-y-0.5">
+                          <p className="truncate text-xs font-medium text-foreground" title={upGroupName}>
+                            {upGroupName}
+                          </p>
+                          {item.group_description ? (
+                            <p className="truncate text-[11px] text-muted-foreground" title={item.group_description}>
+                              {item.group_description}
+                            </p>
+                          ) : null}
+                        </div>
+                      </TableCell>
+
+                      <TableCell className="text-right align-middle">
+                        {item.group_ratio > 0 ? (
+                          <span className="font-mono text-xs font-semibold text-brand tabular-nums">
+                            {formatRatio(item.group_ratio)}×
+                          </span>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">—</span>
+                        )}
+                      </TableCell>
+
+                      <TableCell className="max-w-[220px] align-middle">
+                        {item.linked_accounts.length === 0 ? (
+                          <span className="text-xs text-muted-foreground">未接入</span>
+                        ) : (
+                          <div className="space-y-1">
+                            {item.linked_accounts.map((acc) => {
+                              const accDot = statusDotMeta(acc.status)
+                              return (
+                                <div
+                                  key={acc.id}
+                                  className="min-w-0"
+                                  title={`#${acc.id} ${acc.name} · ${acc.platform} · ${accDot.label}${acc.match_source ? `（${acc.match_source}）` : ""}`}
+                                >
+                                  <div className="flex items-center gap-1.5">
+                                    <span className={cn("size-1.5 shrink-0 rounded-full", accDot.dotCls)} />
+                                    <span className="shrink-0 font-mono text-xs font-medium text-foreground tabular-nums">
+                                      #{acc.id}
+                                    </span>
+                                    <span className="truncate text-xs text-foreground">{acc.name}</span>
+                                  </div>
+                                  <p className="pl-3 text-[11px] text-muted-foreground">{acc.platform}</p>
+                                </div>
+                              )
+                            })}
+                          </div>
+                        )}
+                      </TableCell>
+
+                      <TableCell className="align-middle whitespace-normal">
+                        {item.linked_accounts.length === 0 ? (
+                          <span className="text-xs text-muted-foreground">—</span>
+                        ) : (
+                          <div className="space-y-1">
+                            {item.linked_accounts.map((acc) => (
+                              <div key={acc.id} className="flex flex-wrap items-center gap-1">
+                                {acc.groups.map((g) => (
+                                  <span
+                                    key={g.id}
+                                    className="inline-flex items-center gap-1 rounded bg-muted/60 px-1.5 py-0.5 text-[11px] text-foreground"
+                                  >
+                                    <span>{g.name}</span>
+                                    <span className="font-mono text-muted-foreground tabular-nums">
+                                      ×{formatRatio(g.rate_multiplier)}
+                                    </span>
+                                  </span>
+                                ))}
+                                {selectedChannelID != null ? (
+                                  <AccountGroupsPopover
+                                    channelId={selectedChannelID}
+                                    account={acc}
+                                    allGroups={sub2Groups}
+                                    canWrite={Boolean(workspace?.can_write)}
+                                    writeDisabledReason={workspace?.write_disabled_reason}
+                                    onUpdated={onReloadWorkspace}
+                                  />
+                                ) : null}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </TableCell>
+
+                      <TableCell className="text-right align-middle">
+                        <div className="inline-flex items-center justify-end gap-0.5">
+                          {!item.synced_to_sub2api ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              className="h-7 gap-1 px-2 text-xs text-brand hover:bg-brand/10 hover:text-brand"
+                              disabled={!workspace?.can_write}
+                              title={workspace?.can_write ? "发送此密钥到我方 Sub2API" : workspace?.write_disabled_reason || "只读保护"}
+                              onClick={() => onOpenSyncExisting(item)}
+                            >
+                              <Send className="size-3" />
+                              发送
+                            </Button>
+                          ) : null}
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            className="size-7 text-muted-foreground hover:text-foreground"
+                            title="复制完整密钥"
+                            onClick={() => onCopyKey(item)}
+                          >
+                            <Copy className="size-3.5" />
+                          </Button>
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            className="size-7 text-muted-foreground hover:text-foreground"
+                            title="编辑上游密钥"
+                            onClick={() => onOpenEdit(item)}
+                          >
+                            <Pencil className="size-3.5" />
+                          </Button>
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            className="size-7 text-muted-foreground hover:bg-danger/10 hover:text-danger"
+                            title="删除密钥"
+                            onClick={() => onOpenDelete(item)}
+                          >
+                            <Trash2 className="size-3.5" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  )
+}

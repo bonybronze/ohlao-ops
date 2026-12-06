@@ -1,21 +1,27 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
-import { AlertTriangle, ArrowLeft, ArrowUpRight, CheckCircle2, CircleAlert, History, RefreshCw, Search, WalletCards } from "lucide-react"
+import { AlertTriangle, ArrowLeft, ArrowUpRight, CheckCircle2, CircleAlert, History, RefreshCw, WalletCards } from "lucide-react"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { DataPagination } from "@/components/ui/data-pagination"
 import { DateRangePickerPopover } from "@/components/ui/date-picker"
-import { Input } from "@/components/ui/input"
+import { KpiMetricCard } from "@/components/ui/kpi-metric-card"
+import { PageHeader } from "@/components/ui/page-header"
+import { SearchInput } from "@/components/ui/search-input"
+import { Segmented } from "@/components/ui/segmented"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { apiFetch } from "@/lib/api"
+import { formatShanghaiTime, safeRound4, shanghaiDate } from "@/lib/date"
 import { money, relativeTime } from "@/lib/format"
 import { useOHLaoRechargeLedger } from "@/lib/queries"
-import { cn } from "@/lib/utils"
+import { useManualRefresh } from "@/lib/use-manual-refresh"
+import { cn, safeStorageGet, safeStorageSet } from "@/lib/utils"
 import { ChannelBalanceBarChart, ChannelCompareBarChart } from "@/components/charts/finance-charts"
 import type { OHLaoRechargeLedgerItem, OHLaoRechargeLedgerSyncSnapshot } from "@/lib/api-types"
 
@@ -25,18 +31,21 @@ type EventKindFilter = "all" | "recharge" | "correction" | "baseline"
 
 const selectedChannelsStorageKey = "ohlao.recharge-ledger.selected-channel-ids.v1"
 
-function localDate(offset = 0) {
-  const date = new Date()
-  date.setDate(date.getDate() + offset)
-  return date.toLocaleDateString("en-CA", { timeZone: "Asia/Shanghai" })
-}
+const RANGE_OPTIONS: ReadonlyArray<{ value: RangeKey; label: string }> = [
+  { value: "today", label: "今日" },
+  { value: "yesterday", label: "昨日" },
+  { value: "7d", label: "近7天" },
+  { value: "30d", label: "近30天" },
+  { value: "all", label: "全部" },
+  { value: "custom", label: "自定义" },
+]
 
 function rangeDates(key: RangeKey, customStart: string, customEnd: string) {
   switch (key) {
-    case "today": return { start: localDate(), end: localDate() }
-    case "yesterday": return { start: localDate(-1), end: localDate(-1) }
-    case "7d": return { start: localDate(-6), end: localDate() }
-    case "30d": return { start: localDate(-29), end: localDate() }
+    case "today": return { start: shanghaiDate(0), end: shanghaiDate(0) }
+    case "yesterday": return { start: shanghaiDate(-1), end: shanghaiDate(-1) }
+    case "7d": return { start: shanghaiDate(-6), end: shanghaiDate(0) }
+    case "30d": return { start: shanghaiDate(-29), end: shanghaiDate(0) }
     case "custom": return { start: customStart, end: customEnd }
     default: return { start: "", end: "" }
   }
@@ -59,24 +68,16 @@ function sourceLabel(source?: string) {
   }
 }
 
-function dateTime(value?: string | null) {
+function formatFullShanghaiDateTime(value?: string | null) {
   if (!value) return "—"
-  const parsed = new Date(value)
-  if (Number.isNaN(parsed.getTime())) return "—"
-  return new Intl.DateTimeFormat("zh-CN", {
-    timeZone: "Asia/Shanghai",
+  return formatShanghaiTime(value, {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
-    hour12: false,
-  }).format(parsed)
-}
-
-function safeRound4(value?: number | null) {
-  return Number.isFinite(value) ? Number((value as number).toFixed(4)) : 0
+  })
 }
 
 function isNegativeBalance(balance?: number) {
@@ -105,8 +106,8 @@ export function RechargeLedgerView({
   onOpenSummary?: () => void
 } = {}) {
   const [range, setRange] = useState<RangeKey>("30d")
-  const [customStart, setCustomStart] = useState(localDate(-29))
-  const [customEnd, setCustomEnd] = useState(localDate())
+  const [customStart, setCustomStart] = useState(() => shanghaiDate(-29))
+  const [customEnd, setCustomEnd] = useState(() => shanghaiDate(0))
   const [channelID, setChannelID] = useState("all")
   const [includeArchived, setIncludeArchived] = useState(false)
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all")
@@ -126,24 +127,29 @@ export function RechargeLedgerView({
   const dates = rangeDates(range, customStart, customEnd)
   const selectedChannelID = channelID === "all" ? undefined : Number(channelID)
   const ledger = useOHLaoRechargeLedger(dates.start, dates.end, selectedChannelID, includeArchived)
+  const { refreshing, triggerRefresh } = useManualRefresh({
+    loading: ledger.fetching,
+    errorMessage: "刷新充值核对数据失败",
+    onRefresh: () => ledger.refetch(),
+  })
   const channelOptions = useMemo(
     () => (ledger.data?.channels ?? []).map((item) => ({ id: item.channel_id, name: item.channel_name || `渠道 #${item.channel_id}` })),
     [ledger.data?.channels],
   )
 
   useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(selectedChannelsStorageKey)
-      if (raw == null) {
-        savedSelectionRef.current = null
-      } else {
+    const raw = safeStorageGet(selectedChannelsStorageKey)
+    if (raw == null) {
+      savedSelectionRef.current = null
+    } else {
+      try {
         const values: unknown = JSON.parse(raw)
         savedSelectionRef.current = new Set(
           Array.isArray(values) ? values.filter((value): value is number => Number.isInteger(value) && value > 0) : [],
         )
+      } catch {
+        savedSelectionRef.current = null
       }
-    } catch {
-      savedSelectionRef.current = null
     }
     setSelectionReady(true)
   }, [])
@@ -167,18 +173,13 @@ export function RechargeLedgerView({
 
   useEffect(() => {
     if (!selectionInitializedRef.current) return
-    try {
-      window.localStorage.setItem(selectedChannelsStorageKey, JSON.stringify([...selectedChannelIDs].sort((a, b) => a - b)))
-    } catch {
-      // A private browsing policy may make localStorage unavailable.
-    }
+    safeStorageSet(selectedChannelsStorageKey, JSON.stringify([...selectedChannelIDs].sort((a, b) => a - b)))
   }, [selectedChannelIDs])
 
   const snapshot = ledger.data
   const summary = snapshot?.summary
   const items = snapshot?.items ?? []
   const channelRows = snapshot?.channels ?? []
-  const negativeRows = channelRows.filter((item) => isNegativeBalance(stageBalance(item)))
   const pendingRows = channelRows.filter((item) => isPendingChannel(item))
   const pendingConsumptionRows = channelRows.filter((item) => isPendingConsumption(item))
   const attentionRows = channelRows.filter((item) => isPendingChannel(item) || isPendingConsumption(item) || isNegativeBalance(stageBalance(item)))
@@ -219,6 +220,7 @@ export function RechargeLedgerView({
   const visibleEventItems = filteredEventItems.slice((currentEventsPage - 1) * eventsPageSize, currentEventsPage * eventsPageSize)
   const filteredEventDeltaTotal = filteredEventItems.reduce((sum, item) => sum + item.delta_amount, 0)
   const rangeNet = (summary?.range_recharge ?? 0) - (summary?.range_consumption ?? 0)
+
   const compareChartData = useMemo(() => {
     return channelRows
       .filter((item) => item.range_recharge > 0 || (item.range_consumption ?? 0) > 0)
@@ -236,6 +238,7 @@ export function RechargeLedgerView({
         }
       })
   }, [channelRows])
+
   const balanceChartData = useMemo(() => {
     return channelRows
       .filter((item) => stageBalance(item) != null)
@@ -258,6 +261,7 @@ export function RechargeLedgerView({
         }
       })
   }, [channelRows])
+
   const selectedVisibleCount = filteredChannelRows.reduce((count, item) => count + (selectedChannelIDs.has(item.channel_id) ? 1 : 0), 0)
   const allVisibleSelected = filteredChannelRows.length > 0 && selectedVisibleCount === filteredChannelRows.length
   const someVisibleSelected = selectedVisibleCount > 0 && !allVisibleSelected
@@ -321,119 +325,154 @@ export function RechargeLedgerView({
   }
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {([
-            ["today", "今日"],
-            ["yesterday", "昨日"],
-            ["7d", "近7天"],
-            ["30d", "近30天"],
-            ["all", "全部"],
-            ["custom", "自定义"],
-          ] as Array<[RangeKey, string]>).map(([value, label]) => (
-            <Button key={value} type="button" size="sm" variant={range === value ? "default" : "outline"} className="h-8 px-2.5 text-xs" onClick={() => setRange(value)}>
-              {label}
-            </Button>
-          ))}
-          {range === "custom" ? (
-            <DateRangePickerPopover
-              ariaLabel="充值账自定义日期范围"
-              start={customStart}
-              end={customEnd}
-              onChange={(nextStart, nextEnd) => {
-                setCustomStart(nextStart)
-                setCustomEnd(nextEnd)
-              }}
+    <div className="space-y-4">
+      <PageHeader
+        icon={<WalletCards className="size-4" />}
+        title={view === "events" ? "期间充值明细" : "渠道充值核对"}
+        filters={(
+          <>
+            <Segmented
+              value={range}
+              onValueChange={setRange}
+              options={RANGE_OPTIONS}
+              ariaLabel="充值账时间范围"
             />
-          ) : null}
-          {view === "events" && onOpenSummary ? (
-            <Button variant="outline" size="sm" className="h-8 gap-1 px-2.5 text-xs" onClick={onOpenSummary}>
-              <ArrowLeft className="size-3.5" />
-              返回充值汇总
-            </Button>
-          ) : null}
-          {view === "summary" && onOpenEvents ? (
-            <Button variant="outline" size="sm" className="h-8 gap-1 px-2.5 text-xs" onClick={onOpenEvents}>
-              查看期间充值明细（{changeItems.length} 条）
-              <ArrowUpRight className="size-3.5" />
-            </Button>
-          ) : null}
-          <Badge variant="outline" className="w-fit shrink-0 border-success/30 text-success">自动同步已启用</Badge>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-1.5 rounded-[var(--ui-radius)] border border-border/70 bg-background px-2.5 py-1 text-xs text-muted-foreground">
-            <span>显示已归档</span>
-            <Switch
-              checked={includeArchived}
-              onCheckedChange={(checked) => {
-                setIncludeArchived(checked)
-                if (!checked) setChannelID("all")
-              }}
-              aria-label="显示已归档渠道"
-            />
-          </label>
-          {view === "summary" ? (
-            <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as StatusFilter)}>
-              <SelectTrigger size="sm" className="h-8 min-w-32 bg-background"><SelectValue /></SelectTrigger>
-              <SelectContent align="end">
-                <SelectItem value="all">全部状态</SelectItem>
-                <SelectItem value="attention">待处理</SelectItem>
-                <SelectItem value="negative">余额倒挂</SelectItem>
-                <SelectItem value="pending">待核对</SelectItem>
-              </SelectContent>
-            </Select>
-          ) : (
-            <Select value={eventKindFilter} onValueChange={(value) => setEventKindFilter(value as EventKindFilter)}>
-              <SelectTrigger size="sm" className="h-8 min-w-32 bg-background"><SelectValue /></SelectTrigger>
-              <SelectContent align="end">
-                <SelectItem value="all">全部类型</SelectItem>
-                <SelectItem value="recharge">新增充值</SelectItem>
-                <SelectItem value="correction">累计修正</SelectItem>
-                <SelectItem value="baseline">累计基线</SelectItem>
-              </SelectContent>
-            </Select>
-          )}
-          <div className="relative w-36">
-            <Search className="pointer-events-none absolute left-2.5 top-2 size-3.5 text-muted-foreground" />
-            <Input
-              value={view === "summary" ? summaryQuery : eventQuery}
-              onChange={(event) => (view === "summary" ? setSummaryQuery(event.target.value) : setEventQuery(event.target.value))}
-              placeholder="搜索渠道…"
-              aria-label="搜索渠道名称"
-              className="h-8 pl-8 text-xs"
-            />
-          </div>
-          <Select value={channelID} onValueChange={setChannelID}>
-            <SelectTrigger size="sm" className="h-8 min-w-40 bg-background"><SelectValue placeholder="全部渠道" /></SelectTrigger>
+            {range === "custom" ? (
+              <DateRangePickerPopover
+                ariaLabel="充值账自定义日期范围"
+                start={customStart}
+                end={customEnd}
+                onChange={(nextStart, nextEnd) => {
+                  setCustomStart(nextStart)
+                  setCustomEnd(nextEnd)
+                }}
+              />
+            ) : null}
+          </>
+        )}
+        status={(
+          <Badge variant="outline" className="w-fit shrink-0 border-success/30 text-success">
+            自动同步已启用
+          </Badge>
+        )}
+        actions={(
+          <>
+            {view === "events" && onOpenSummary ? (
+              <Button variant="outline" size="sm" className="h-8 gap-1 rounded-[var(--ui-radius)] px-2.5 text-xs" onClick={onOpenSummary}>
+                <ArrowLeft className="size-3.5" />
+                返回充值汇总
+              </Button>
+            ) : null}
+            {view === "summary" && onOpenEvents ? (
+              <Button variant="outline" size="sm" className="h-8 gap-1 rounded-[var(--ui-radius)] px-2.5 text-xs" onClick={onOpenEvents}>
+                查看期间充值明细（{changeItems.length} 条）
+                <ArrowUpRight className="size-3.5" />
+              </Button>
+            ) : null}
+            {view === "summary" ? (
+              <Button
+                size="sm"
+                className="h-8 min-w-32 gap-1.5 rounded-[var(--ui-radius)]"
+                onClick={syncLedger}
+                disabled={syncing || !selectionReady || selectedChannelIDs.size === 0}
+                aria-busy={syncing}
+              >
+                <RefreshCw className={cn("size-3.5", syncing ? "animate-spin" : "")} />
+                {syncing ? `补采中 ${syncProgress.completed}/${syncProgress.total}` : `同步所选 ${selectedChannelIDs.size}`}
+              </Button>
+            ) : null}
+          </>
+        )}
+        onRefresh={() => void triggerRefresh()}
+        refreshing={refreshing}
+      />
+
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <label className="flex items-center gap-1.5 rounded-[var(--ui-radius)] border border-border/70 bg-background px-2.5 py-1 text-xs text-muted-foreground">
+          <span>显示已归档</span>
+          <Switch
+            checked={includeArchived}
+            onCheckedChange={(checked) => {
+              setIncludeArchived(checked)
+              if (!checked) setChannelID("all")
+            }}
+            aria-label="显示已归档渠道"
+          />
+        </label>
+        {view === "summary" ? (
+          <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as StatusFilter)}>
+            <SelectTrigger size="sm" className="h-8 min-w-32 rounded-[var(--ui-radius)] bg-background"><SelectValue /></SelectTrigger>
             <SelectContent align="end">
-              <SelectItem value="all">全部渠道</SelectItem>
-              {channelOptions.map((channel) => <SelectItem key={channel.id} value={String(channel.id)}>{channel.name}</SelectItem>)}
+              <SelectItem value="all">全部状态</SelectItem>
+              <SelectItem value="attention">待处理</SelectItem>
+              <SelectItem value="negative">余额倒挂</SelectItem>
+              <SelectItem value="pending">待核对</SelectItem>
             </SelectContent>
           </Select>
-          {view === "summary" ? (
-            <Button size="sm" className="h-8 min-w-32 gap-1.5" onClick={syncLedger} disabled={syncing || !selectionReady || selectedChannelIDs.size === 0} aria-busy={syncing}>
-              <RefreshCw className={cn("size-3.5", syncing ? "animate-spin" : "")} />
-              {syncing ? `补采中 ${syncProgress.completed}/${syncProgress.total}` : `同步所选 ${selectedChannelIDs.size}`}
-            </Button>
-          ) : (
-            <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={() => ledger.refetch()} disabled={ledger.fetching}>
-              <RefreshCw className={cn("size-3.5", ledger.fetching ? "animate-spin" : "")} />
-              刷新
-            </Button>
-          )}
-        </div>
+        ) : (
+          <Select value={eventKindFilter} onValueChange={(value) => setEventKindFilter(value as EventKindFilter)}>
+            <SelectTrigger size="sm" className="h-8 min-w-32 rounded-[var(--ui-radius)] bg-background"><SelectValue /></SelectTrigger>
+            <SelectContent align="end">
+              <SelectItem value="all">全部类型</SelectItem>
+              <SelectItem value="recharge">新增充值</SelectItem>
+              <SelectItem value="correction">累计修正</SelectItem>
+              <SelectItem value="baseline">累计基线</SelectItem>
+            </SelectContent>
+          </Select>
+        )}
+        <SearchInput
+          value={view === "summary" ? summaryQuery : eventQuery}
+          onChange={(val) => (view === "summary" ? setSummaryQuery(val) : setEventQuery(val))}
+          placeholder="搜索渠道…"
+          ariaLabel="搜索渠道名称"
+          className="w-40"
+        />
+        <Select value={channelID} onValueChange={setChannelID}>
+          <SelectTrigger size="sm" className="h-8 min-w-40 rounded-[var(--ui-radius)] bg-background"><SelectValue placeholder="全部渠道" /></SelectTrigger>
+          <SelectContent align="end">
+            <SelectItem value="all">全部渠道</SelectItem>
+            {channelOptions.map((channel) => <SelectItem key={channel.id} value={String(channel.id)}>{channel.name}</SelectItem>)}
+          </SelectContent>
+        </Select>
       </div>
 
-      {ledger.error ? <div className="rounded-[var(--ui-radius)] border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">{ledger.error}</div> : null}
+      {ledger.error ? (
+        <div role="alert" className="rounded-[var(--ui-radius)] border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">
+          {ledger.error}
+        </div>
+      ) : null}
 
       {view === "summary" ? (
         <>
           <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-            <LedgerMetric label="区间充值" value={money(summary?.range_recharge ?? 0, { precise: true })} hint={changeItems.length > 0 ? `${changeItems.length} 条充值变化` : "当前范围没有新增充值"} icon={History} tone={summary?.range_recharge ? "success" : "brand"} />
-            <LedgerMetric label="区间消耗" value={money(summary?.range_consumption ?? 0, { precise: true })} hint={summary?.consumption_complete === false ? `${pendingConsumptionRows.length} 个渠道消耗待核对` : "已覆盖当前范围"} icon={RefreshCw} tone={summary?.consumption_complete === false ? "warning" : "brand"} />
-            <LedgerMetric label="阶段剩余余额" value={money(summary?.ending_balance ?? 0, { precise: true })} hint={summary?.ending_balance_complete === false ? `${pendingRows.length} 个渠道缺少结束边界余额` : "范围结束时的余额合计"} icon={WalletCards} tone={summary?.ending_balance_complete === false ? "warning" : "brand"} />
-            <LedgerMetric label="区间净流入" value={money(rangeNet, { precise: true })} hint="区间充值 - 区间消耗" icon={CircleAlert} tone={summary?.consumption_complete === false ? "warning" : rangeNet >= 0 ? "success" : "danger"} />
+            <KpiMetricCard
+              label="区间充值"
+              value={money(summary?.range_recharge ?? 0, { precise: true })}
+              hint={changeItems.length > 0 ? `${changeItems.length} 条充值变化` : "当前范围没有新增充值"}
+              icon={<History className={cn("size-3.5", summary?.range_recharge ? "text-success" : "text-brand")} />}
+              valueClassName={summary?.range_recharge ? "text-success" : "text-brand"}
+            />
+            <KpiMetricCard
+              label="区间消耗"
+              value={money(summary?.range_consumption ?? 0, { precise: true })}
+              hint={summary?.consumption_complete === false ? `${pendingConsumptionRows.length} 个渠道消耗待核对` : "已覆盖当前范围"}
+              icon={<RefreshCw className={cn("size-3.5", summary?.consumption_complete === false ? "text-warning" : "text-brand")} />}
+              valueClassName={summary?.consumption_complete === false ? "text-warning" : undefined}
+            />
+            <KpiMetricCard
+              label="阶段剩余余额"
+              value={money(summary?.ending_balance ?? 0, { precise: true })}
+              hint={summary?.ending_balance_complete === false ? `${pendingRows.length} 个渠道缺少结束边界余额` : "范围结束时的余额合计"}
+              icon={<WalletCards className={cn("size-3.5", summary?.ending_balance_complete === false ? "text-warning" : "text-brand")} />}
+              valueClassName={summary?.ending_balance_complete === false ? "text-warning" : undefined}
+            />
+            <KpiMetricCard
+              label="区间净流入"
+              value={money(rangeNet, { precise: true })}
+              hint="区间充值 - 区间消耗"
+              icon={<CircleAlert className={cn("size-3.5", summary?.consumption_complete === false ? "text-warning" : rangeNet >= 0 ? "text-success" : "text-danger")} />}
+              valueClassName={summary?.consumption_complete === false ? "text-warning" : rangeNet >= 0 ? "text-success" : "text-danger"}
+            />
           </div>
 
           {channelRows.length > 0 ? (
@@ -464,14 +503,26 @@ export function RechargeLedgerView({
                 <CardTitle className="text-sm font-semibold">渠道期间资金核对</CardTitle>
                 <p className="mt-1 text-xs text-muted-foreground">按“区间充值 - 区间消耗”看资金流；默认仅列活跃渠道（余额 &lt; -$0.50 才记为倒挂）。</p>
               </div>
-              <Badge variant="outline" className={attentionRows.length > 0 ? "shrink-0 border-warning/30 text-warning" : "shrink-0 border-success/30 text-success"}>{attentionRows.length > 0 ? `待处理 ${attentionRows.length}` : "全部正常"}</Badge>
+              <Badge variant="outline" className={attentionRows.length > 0 ? "shrink-0 border-warning/30 text-warning" : "shrink-0 border-success/30 text-success"}>
+                {attentionRows.length > 0 ? `待处理 ${attentionRows.length}` : "全部正常"}
+              </Badge>
             </CardHeader>
             <CardContent className="px-0 pb-0">
               <div className="overflow-x-auto">
                 <Table className="min-w-[960px]">
-                  <TableHeader className="bg-muted/30">
+                  <TableHeader className="bg-muted/35">
                     <TableRow>
-                      <TableHead className="w-20 pl-4"><div className="flex items-center gap-2"><Checkbox checked={allVisibleSelected ? true : someVisibleSelected ? "indeterminate" : false} aria-label="全选当前列表" disabled={filteredChannelRows.length === 0} onCheckedChange={(checked) => toggleVisibleChannels(checked === true)} /><span>同步</span></div></TableHead>
+                      <TableHead className="w-20 pl-4">
+                        <div className="flex items-center gap-2">
+                          <Checkbox
+                            checked={allVisibleSelected ? true : someVisibleSelected ? "indeterminate" : false}
+                            aria-label="全选当前列表"
+                            disabled={filteredChannelRows.length === 0}
+                            onCheckedChange={(checked) => toggleVisibleChannels(checked === true)}
+                          />
+                          <span>同步</span>
+                        </div>
+                      </TableHead>
                       <TableHead className="min-w-[240px]">渠道 / 状态</TableHead>
                       <TableHead className="w-28 text-right">区间充值</TableHead>
                       <TableHead className="w-28 text-right">区间消耗</TableHead>
@@ -489,7 +540,18 @@ export function RechargeLedgerView({
                       const attention = pending || pendingConsumption
                       return (
                         <TableRow key={item.channel_id} className={negative ? "bg-danger/[0.035]" : attention ? "bg-warning/[0.025]" : undefined}>
-                          <TableCell className="pl-4"><Checkbox checked={selectedChannelIDs.has(item.channel_id)} aria-label={`选择 ${item.channel_name}`} onCheckedChange={(checked) => setSelectedChannelIDs((current) => { const next = new Set(current); if (checked) next.add(item.channel_id); else next.delete(item.channel_id); return next })} /></TableCell>
+                          <TableCell className="pl-4">
+                            <Checkbox
+                              checked={selectedChannelIDs.has(item.channel_id)}
+                              aria-label={`选择 ${item.channel_name}`}
+                              onCheckedChange={(checked) => setSelectedChannelIDs((current) => {
+                                const next = new Set(current)
+                                if (checked) next.add(item.channel_id)
+                                else next.delete(item.channel_id)
+                                return next
+                              })}
+                            />
+                          </TableCell>
                           <TableCell>
                             <div className="flex flex-wrap items-center gap-2 font-medium">
                               <span>{item.channel_name || `渠道 #${item.channel_id}`}</span>
@@ -507,40 +569,33 @@ export function RechargeLedgerView({
                           <TableCell className={cn("text-right font-mono font-semibold tabular-nums", negative ? "text-danger" : stage == null ? "text-muted-foreground" : "text-foreground")}>
                             {stage == null ? "未采集" : money(stage, { precise: true })}
                           </TableCell>
-                          <TableCell><div className="text-xs text-muted-foreground">{sourceLabel(item.source)}</div><div className="mt-1 text-[0.75rem] text-muted-foreground">{item.complete ? "充值数据完整" : "充值数据不完整"} · {pendingConsumption ? "消耗待核对" : "消耗已覆盖"}</div></TableCell>
-                          <TableCell className="text-right text-xs text-muted-foreground">{item.ending_balance_at ? relativeTime(item.ending_balance_at) : "未采集"}</TableCell>
+                          <TableCell>
+                            <div className="text-xs text-muted-foreground">{sourceLabel(item.source)}</div>
+                            <div className="mt-1 text-[0.75rem] text-muted-foreground">{item.complete ? "充值数据完整" : "充值数据不完整"} · {pendingConsumption ? "消耗待核对" : "消耗已覆盖"}</div>
+                          </TableCell>
+                          <TableCell className="pr-4 text-right text-xs text-muted-foreground">{item.ending_balance_at ? relativeTime(item.ending_balance_at) : "未采集"}</TableCell>
                         </TableRow>
                       )
                     })}
-                    {!ledger.loading && visibleChannelRows.length === 0 ? <TableRow><TableCell colSpan={7} className="h-24 text-center text-sm text-muted-foreground">当前筛选没有渠道。</TableCell></TableRow> : null}
+                    {!ledger.loading && visibleChannelRows.length === 0 ? (
+                      <TableRow><TableCell colSpan={7} className="h-24 text-center text-sm text-muted-foreground">当前筛选没有渠道。</TableCell></TableRow>
+                    ) : null}
                   </TableBody>
                 </Table>
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 px-4 py-2.5 text-xs text-muted-foreground">
-                <span>共 {filteredChannelRows.length} 个渠道 · 第 {currentSummaryPage} / {summaryTotalPages} 页</span>
-                <div className="flex items-center gap-2">
-                  <Badge variant="outline" className="text-[0.75rem] font-normal">每页</Badge>
-                  <Select value={String(summaryPageSize)} onValueChange={(value) => setSummaryPageSize(Number(value))}>
-                    <SelectTrigger size="sm" className="h-7 w-16 bg-background text-xs"><SelectValue /></SelectTrigger>
-                    <SelectContent align="end">
-                      <SelectItem value="10">10</SelectItem>
-                      <SelectItem value="20">20</SelectItem>
-                      <SelectItem value="50">50</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <Button variant="outline" size="sm" className="h-7 px-2.5 text-xs" disabled={currentSummaryPage <= 1} onClick={() => setSummaryPage((p) => Math.max(1, p - 1))}>
-                    上一页
-                  </Button>
-                  <Button variant="outline" size="sm" className="h-7 px-2.5 text-xs" disabled={currentSummaryPage >= summaryTotalPages} onClick={() => setSummaryPage((p) => Math.min(summaryTotalPages, p + 1))}>
-                    下一页
-                  </Button>
-                </div>
-              </div>
+              <DataPagination
+                page={currentSummaryPage}
+                pageSize={summaryPageSize}
+                total={filteredChannelRows.length}
+                onPageChange={setSummaryPage}
+                onPageSizeChange={setSummaryPageSize}
+                itemLabel="个渠道"
+              />
             </CardContent>
           </Card>
         </>
       ) : (
-        <Card className="gap-0 border-border/70 py-0 shadow-none">
+        <Card className="gap-0 rounded-[var(--ui-panel-radius)] border-border/70 py-0 shadow-none">
           <CardHeader className="flex flex-row items-start justify-between gap-3 px-4 py-3">
             <div>
               <CardTitle className="text-sm font-semibold">期间充值变化</CardTitle>
@@ -556,65 +611,60 @@ export function RechargeLedgerView({
           <CardContent className="px-0 pb-0">
             <div className="overflow-x-auto">
               <Table className="min-w-[900px]">
-                <TableHeader className="bg-muted/30"><TableRow><TableHead className="w-40 pl-4">时间</TableHead><TableHead className="min-w-[180px]">渠道</TableHead><TableHead className="w-28">变化类型</TableHead><TableHead className="w-28 text-right">充值变化</TableHead><TableHead className="w-28 text-right">变化后累计</TableHead><TableHead className="w-28 text-right">记录时余额</TableHead><TableHead className="min-w-[140px] pr-4">来源</TableHead></TableRow></TableHeader>
+                <TableHeader className="bg-muted/35">
+                  <TableRow>
+                    <TableHead className="w-40 pl-4">时间</TableHead>
+                    <TableHead className="min-w-[180px]">渠道</TableHead>
+                    <TableHead className="w-28">变化类型</TableHead>
+                    <TableHead className="w-28 text-right">充值变化</TableHead>
+                    <TableHead className="w-28 text-right">变化后累计</TableHead>
+                    <TableHead className="w-28 text-right">记录时余额</TableHead>
+                    <TableHead className="min-w-[140px] pr-4">来源</TableHead>
+                  </TableRow>
+                </TableHeader>
                 <TableBody>
                   {visibleEventItems.map((item) => {
                     const meta = kindMeta(item)
+                    const sampledText = formatFullShanghaiDateTime(item.sampled_at)
                     return (
                       <TableRow key={item.id}>
-                        <TableCell className="pl-4 text-xs text-muted-foreground" title={dateTime(item.sampled_at)}>{dateTime(item.sampled_at)}</TableCell>
+                        <TableCell className="pl-4 text-xs text-muted-foreground" title={sampledText}>{sampledText}</TableCell>
                         <TableCell className="font-medium">{item.channel_name || `渠道 #${item.channel_id}`}</TableCell>
                         <TableCell><Badge variant="outline" className={meta.className}>{meta.label}</Badge></TableCell>
-                        <TableCell className={cn("text-right font-mono font-semibold tabular-nums", item.delta_amount > 0 ? "text-success" : "text-danger")}>{item.delta_amount > 0 ? "+" : ""}{money(item.delta_amount, { precise: true })}</TableCell>
+                        <TableCell className={cn("text-right font-mono font-semibold tabular-nums", item.delta_amount > 0 ? "text-success" : "text-danger")}>
+                          {item.delta_amount > 0 ? "+" : ""}{money(item.delta_amount, { precise: true })}
+                        </TableCell>
                         <TableCell className="text-right font-mono tabular-nums">{money(item.total_amount, { precise: true })}</TableCell>
-                        <TableCell className={cn("text-right font-mono tabular-nums", isNegativeBalance(item.balance) && "text-danger")}>{item.balance == null ? "-" : money(item.balance, { precise: true })}</TableCell>
-                        <TableCell><div className="flex items-center gap-1.5 text-xs text-muted-foreground">{item.complete ? <CheckCircle2 className="size-3.5 text-success" /> : <AlertTriangle className="size-3.5 text-warning" />}{sourceLabel(item.source)}</div></TableCell>
+                        <TableCell className={cn("text-right font-mono tabular-nums", isNegativeBalance(item.balance) && "text-danger")}>
+                          {item.balance == null ? "-" : money(item.balance, { precise: true })}
+                        </TableCell>
+                        <TableCell className="pr-4">
+                          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                            {item.complete ? <CheckCircle2 className="size-3.5 text-success" /> : <AlertTriangle className="size-3.5 text-warning" />}
+                            {sourceLabel(item.source)}
+                          </div>
+                        </TableCell>
                       </TableRow>
                     )
                   })}
-                  {!ledger.loading && visibleEventItems.length === 0 ? <TableRow><TableCell colSpan={7} className="h-24 text-center text-sm text-muted-foreground">当前范围没有真实充值变化。</TableCell></TableRow> : null}
+                  {!ledger.loading && visibleEventItems.length === 0 ? (
+                    <TableRow><TableCell colSpan={7} className="h-24 text-center text-sm text-muted-foreground">当前范围没有真实充值变化。</TableCell></TableRow>
+                  ) : null}
                 </TableBody>
               </Table>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 px-4 py-2.5 text-xs text-muted-foreground">
-              <span>共 {filteredEventItems.length} 条变化记录 · 第 {currentEventsPage} / {eventsTotalPages} 页</span>
-              <div className="flex items-center gap-2">
-                <Badge variant="outline" className="text-[0.75rem] font-normal">每页</Badge>
-                <Select value={String(eventsPageSize)} onValueChange={(value) => setEventsPageSize(Number(value))}>
-                  <SelectTrigger size="sm" className="h-7 w-16 bg-background text-xs"><SelectValue /></SelectTrigger>
-                  <SelectContent align="end">
-                    <SelectItem value="15">15</SelectItem>
-                    <SelectItem value="30">30</SelectItem>
-                    <SelectItem value="50">50</SelectItem>
-                  </SelectContent>
-                </Select>
-                <Button variant="outline" size="sm" className="h-7 px-2.5 text-xs" disabled={currentEventsPage <= 1} onClick={() => setEventsPage((p) => Math.max(1, p - 1))}>
-                  上一页
-                </Button>
-                <Button variant="outline" size="sm" className="h-7 px-2.5 text-xs" disabled={currentEventsPage >= eventsTotalPages} onClick={() => setEventsPage((p) => Math.min(eventsTotalPages, p + 1))}>
-                  下一页
-                </Button>
-              </div>
-            </div>
+            <DataPagination
+              page={currentEventsPage}
+              pageSize={eventsPageSize}
+              total={filteredEventItems.length}
+              pageSizeOptions={[15, 30, 50]}
+              onPageChange={setEventsPage}
+              onPageSizeChange={setEventsPageSize}
+              itemLabel="条变化记录"
+            />
           </CardContent>
         </Card>
       )}
     </div>
-  )
-}
-
-function LedgerMetric({ label, value, hint, icon: Icon, tone = "brand" }: { label: string; value: string; hint: string; icon: typeof WalletCards; tone?: "brand" | "success" | "warning" | "danger" }) {
-  const tones = { brand: "bg-brand/10 text-brand", success: "bg-success/10 text-success", warning: "bg-warning/10 text-warning", danger: "bg-danger/10 text-danger" }
-  return (
-    <Card className="min-w-0 border-border/70 py-0 shadow-none">
-      <CardContent className="flex h-full flex-col gap-1 px-3 py-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <p className="truncate text-[0.75rem] text-muted-foreground">{label}</p>
-          <span className={cn("flex size-5 shrink-0 items-center justify-center rounded", tones[tone])}><Icon className="size-3" /></span>
-        </div>
-        <p className="break-all font-mono text-base font-bold leading-tight tabular-nums">{value}</p>
-        <p className="truncate text-[0.75rem] text-muted-foreground" title={hint}>{hint}</p>
-      </CardContent>
-    </Card>
   )
 }

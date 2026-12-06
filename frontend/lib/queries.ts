@@ -306,15 +306,133 @@ function useApi<T>(path: string | null, watchRefreshOrOptions: boolean | UseApiO
   }
 }
 
+export function useQuery<T>(path: string | null, options: boolean | UseApiOptions = true): QueryState<T> {
+  return useApi<T>(path, options)
+}
+
+export interface ManualQueryState<T> {
+  data: T | null
+  loading: boolean
+  error: string | null
+  execute: (overridePath?: string | null) => Promise<T | null>
+  setData: (data: T | null) => void
+  abort: () => void
+  reset: () => void
+}
+
+/**
+ * 手动/按需查询 hook：内置 AbortController 竞态取消与卸载保护，
+ * 适用于条件触发或手动加载的数据面板。
+ */
+export function useManualQuery<T>(
+  defaultPath: string | null = null,
+  defaultErrorMessage = "请求失败",
+): ManualQueryState<T> {
+  const [data, setData] = useState<T | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const abortRef = useRef<AbortController | null>(null)
+  const mountedRef = useRef(true)
+  const requestIdRef = useRef(0)
+
+  const abort = useCallback(() => {
+    requestIdRef.current += 1
+    abortRef.current?.abort()
+    abortRef.current = null
+    if (mountedRef.current) {
+      setLoading(false)
+    }
+  }, [])
+
+  const reset = useCallback(() => {
+    abort()
+    if (mountedRef.current) {
+      setData(null)
+      setError(null)
+    }
+  }, [abort])
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      abortRef.current?.abort()
+      abortRef.current = null
+    }
+  }, [])
+
+  const execute = useCallback(
+    async (overridePath?: string | null): Promise<T | null> => {
+      const targetPath = overridePath === undefined ? defaultPath : overridePath
+      abortRef.current?.abort()
+      const requestId = ++requestIdRef.current
+
+      if (!targetPath) {
+        abortRef.current = null
+        if (mountedRef.current) {
+          setLoading(false)
+        }
+        return null
+      }
+
+      const controller = new AbortController()
+      abortRef.current = controller
+      if (mountedRef.current) {
+        setLoading(true)
+        setError(null)
+      }
+
+      try {
+        const result = await apiFetch<T>(targetPath, { signal: controller.signal })
+        if (controller.signal.aborted || !mountedRef.current || requestIdRef.current !== requestId) {
+          return null
+        }
+        setData(result)
+        return result
+      } catch (err) {
+        if (controller.signal.aborted || !mountedRef.current || requestIdRef.current !== requestId) {
+          return null
+        }
+        setError(err instanceof Error ? err.message : defaultErrorMessage)
+        return null
+      } finally {
+        if (abortRef.current === controller) {
+          abortRef.current = null
+        }
+        if (!controller.signal.aborted && mountedRef.current && requestIdRef.current === requestId) {
+          setLoading(false)
+        }
+      }
+    },
+    [defaultErrorMessage, defaultPath],
+  )
+
+  return {
+    data,
+    loading,
+    error,
+    execute,
+    setData,
+    abort,
+    reset,
+  }
+}
+
 export function useDashboardSummary(enabled = true) {
   return useApi<DashboardSummary>(enabled ? "/dashboard/summary" : null, { staleTimeMs: 20_000 })
 }
 
-export function useOHLaoBillingSummary() {
-  return useApi<OHLaoBillingSummary>("/ohlao/billing-summary", { staleTimeMs: 25_000 })
+export function useOHLaoBillingSummary(enabled = true) {
+  return useApi<OHLaoBillingSummary>(enabled ? "/ohlao/billing-summary" : null, { staleTimeMs: 25_000 })
 }
 
-export function useOHLaoRechargeLedger(start: string, end: string, channelID?: number, includeArchived = false) {
+export function useOHLaoRechargeLedger(
+  start: string,
+  end: string,
+  channelID?: number,
+  includeArchived = false,
+  enabled = true,
+) {
   const params = new URLSearchParams()
   if (start && end) {
     params.set("start", start)
@@ -323,7 +441,10 @@ export function useOHLaoRechargeLedger(start: string, end: string, channelID?: n
   if (channelID != null && channelID > 0) params.set("channel_ids", String(channelID))
   if (includeArchived) params.set("include_archived", "true")
   const query = params.toString()
-  return useApi<OHLaoRechargeLedgerSnapshot>(`/ohlao/recharge-ledger${query ? `?${query}` : ""}`, false)
+  return useApi<OHLaoRechargeLedgerSnapshot>(
+    enabled ? `/ohlao/recharge-ledger${query ? `?${query}` : ""}` : null,
+    false,
+  )
 }
 
 export function useAppVersion() {
@@ -338,27 +459,27 @@ export function useSystemBackupStatus(enabled = true) {
   return useApi<SystemBackupStatus>(enabled ? "/settings/backup/status" : null, { staleTimeMs: 120_000 })
 }
 
-export function useMainInstanceConfig() {
-  return useApi<MainInstanceConfig>("/instances/main/config", false)
+export function useMainInstanceConfig(enabled = true) {
+  return useApi<MainInstanceConfig>(enabled ? "/instances/main/config" : null, false)
 }
 
-export function useBalanceTrend(days = 7) {
-  return useApi<BalanceTrendPoint[]>(`/dashboard/balance-trend?days=${days}`, { staleTimeMs: 120_000 })
+export function useBalanceTrend(days = 7, enabled = true) {
+  return useApi<BalanceTrendPoint[]>(enabled ? `/dashboard/balance-trend?days=${days}` : null, { staleTimeMs: 120_000 })
 }
 
-export function useCostTrend(days = 7) {
-  return useApi<CostTrendPoint[]>(`/dashboard/cost-trend?days=${days}`, { staleTimeMs: 120_000 })
+export function useCostTrend(days = 7, enabled = true) {
+  return useApi<CostTrendPoint[]>(enabled ? `/dashboard/cost-trend?days=${days}` : null, { staleTimeMs: 120_000 })
 }
 
 export function useChannels() {
   return useApi<Channel[]>("/channels", { staleTimeMs: 25_000 })
 }
 
-export function useMonitorLogs(limit = 360, channelID?: number) {
+export function useMonitorLogs(limit = 360, channelID?: number, enabled = true) {
   const q = new URLSearchParams()
   q.set("limit", String(limit))
   if (channelID != null) q.set("channel_id", String(channelID))
-  return useApi<MonitorLog[]>(`/monitor-logs?${q.toString()}`, { staleTimeMs: 25_000 })
+  return useApi<MonitorLog[]>(enabled ? `/monitor-logs?${q.toString()}` : null, { staleTimeMs: 25_000 })
 }
 
 export function useOwnedSites() {
@@ -399,12 +520,12 @@ export function useMultiChannelRates(channelIDs: number[]) {
   return { ...query, data }
 }
 
-export function useRateChanges(page = 1, pageSize = 20, channelID?: number) {
+export function useRateChanges(page = 1, pageSize = 20, channelID?: number, enabled = true) {
   const q = new URLSearchParams()
   q.set("page", String(page))
   q.set("page_size", String(pageSize))
   if (channelID != null) q.set("channel_id", String(channelID))
-  return useApi<RateChangeLogPage>(`/rate-changes?${q.toString()}`, { staleTimeMs: 45_000 })
+  return useApi<RateChangeLogPage>(enabled ? `/rate-changes?${q.toString()}` : null, { staleTimeMs: 45_000 })
 }
 
 export function useNotificationChannels() {
@@ -418,9 +539,9 @@ export function useNotificationLogs(page = 1, pageSize = 20, enabled = true) {
   )
 }
 
-export function useAnnouncements(page = 1, pageSize = 20) {
+export function useAnnouncements(page = 1, pageSize = 20, enabled = true) {
   return useApi<UpstreamAnnouncementPage>(
-    `/announcements?page=${page}&page_size=${pageSize}`,
+    enabled ? `/announcements?page=${page}&page_size=${pageSize}` : null,
     { staleTimeMs: 120_000 },
   )
 }
@@ -495,8 +616,8 @@ export function useOHLaoSubscriptionLedger(range: string, start = "", end = "", 
   }
 }
 
-export function useAccountingSourceStatus() {
-  return useApi<AccountingSourceStatus>("/settings/accounting-source", { staleTimeMs: 60_000 })
+export function useAccountingSourceStatus(enabled = true) {
+  return useApi<AccountingSourceStatus>(enabled ? "/settings/accounting-source" : null, { staleTimeMs: 60_000 })
 }
 
 export function useOHLaoRuntimeSnapshot(
@@ -536,13 +657,30 @@ export function useOHLaoSchedulerAccounts(q = "", limit = 80, enabled = true) {
   )
 }
 
+export type OHLaoGroupStatusesPayload =
+  | OHLaoGroupStatusItem[]
+  | { items?: OHLaoGroupStatusItem[]; generated_at?: string | null }
+
 export function useOHLaoGroupStatuses(windowKey: "1h" | "6h" | "24h" = "6h", enabled = true, ignoreErrors?: string) {
   const params = new URLSearchParams()
   params.set("window", windowKey)
   if (ignoreErrors) params.set("ignore_errors", ignoreErrors)
-  return useApi<OHLaoGroupStatusItem[]>(
+  const query = useApi<OHLaoGroupStatusesPayload>(
     enabled ? `/ohlao/admin/group-status?${params.toString()}` : null,
     { staleTimeMs: 25_000 },
+  )
+  const { data: raw, loading, fetching, error, refetch, setData } = query
+  return useMemo(
+    () => ({
+      data: Array.isArray(raw) ? raw : (raw?.items ?? null),
+      generatedAt: Array.isArray(raw) ? null : (raw?.generated_at ?? null),
+      loading,
+      fetching,
+      error,
+      refetch,
+      setData,
+    }),
+    [error, fetching, loading, raw, refetch, setData],
   )
 }
 
@@ -554,15 +692,22 @@ export function useOHLaoAIAdvisor(enabled = true) {
   return useApi<OHLaoAIAdvisorConfig>(enabled ? "/ohlao/scheduler/ai-advisor" : null, { staleTimeMs: 30_000 })
 }
 
-export function useOHLaoRateGuardStatus() {
-  return useApi<OHLaoRateGuardStatus>("/ohlao/rate-guard/status", { staleTimeMs: 25_000 })
+export function useOHLaoRateGuardStatus(enabled = true) {
+  return useApi<OHLaoRateGuardStatus>(enabled ? "/ohlao/rate-guard/status" : null, { staleTimeMs: 25_000 })
 }
 
 export function useOHLaoAutoPricingOverview(enabled = true) {
   return useApi<OHLaoAutoPricingOverview>(enabled ? "/ohlao/auto-pricing/overview" : null, { staleTimeMs: 30_000 })
 }
 
-export function useOHLaoRateMonitor(channelIDs: number[] | null, range = "today", start?: string, end?: string, ratesOnly: boolean | "rates" | "business" = false) {
+export function useOHLaoRateMonitor(
+  channelIDs: number[] | null,
+  range = "today",
+  start?: string,
+  end?: string,
+  ratesOnly: boolean | "rates" | "business" = false,
+  enabled = true,
+) {
   const key = channelIDs?.slice().sort((a, b) => a - b).join(",") ?? ""
   const params = new URLSearchParams()
   if (key) params.set("channel_ids", key)
@@ -573,7 +718,7 @@ export function useOHLaoRateMonitor(channelIDs: number[] | null, range = "today"
     if (start) params.set("start", start)
     if (end) params.set("end", end)
   }
-  const path = channelIDs == null ? null : `/ohlao/rate-monitor?${params.toString()}`
+  const path = !enabled || channelIDs == null ? null : `/ohlao/rate-monitor?${params.toString()}`
   const query = useApi<OHLaoRateMonitorSnapshotWithCache>(path)
   const [forceLoading, setForceLoading] = useState(false)
   const [forceError, setForceError] = useState<string | null>(null)

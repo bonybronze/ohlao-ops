@@ -125,7 +125,7 @@ createRoot(document.getElementById('root')!).render(
               </BrowserRouter>
             </OpsWorkspaceProvider>
           </RefreshProvider>
-          <Toaster richColors closeButton position="top-right" />
+          <Toaster richColors closeButton />
         </AuthGate>
       </AuthProvider>
       </TooltipProvider>
