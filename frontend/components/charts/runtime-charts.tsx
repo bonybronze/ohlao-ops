@@ -118,11 +118,11 @@ export const RuntimeTrafficTrendChart = memo(function RuntimeTrafficTrendChart({
             成功请求
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="size-2 rounded-sm bg-rose-500/85" />
+            <span className="size-2 rounded-sm bg-danger/85" />
             有效错误
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-0.5 w-3 rounded bg-amber-500" />
+            <span className="h-0.5 w-3 rounded bg-warning" />
             P90 TTFT
           </span>
         </div>
@@ -363,7 +363,7 @@ export const OpsLatencyBarChart = memo(function OpsLatencyBarChart({
             P50 中位
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="size-2 rounded-sm bg-sky-500" />
+            <span className="size-2 rounded-sm bg-[var(--chart-2)]" />
             P90 长尾
           </span>
         </div>
@@ -405,10 +405,10 @@ export const OpsLatencyBarChart = memo(function OpsLatencyBarChart({
                       <span className="font-mono text-muted-foreground">P90</span>
                       <div className="h-2 w-full overflow-hidden rounded-full bg-muted/65">
                         {p90Width > 0 ? (
-                          <div className="h-full rounded-full bg-sky-500" style={{ width: `${p90Width}%` }} />
+                          <div className="h-full rounded-full bg-[var(--chart-2)]" style={{ width: `${p90Width}%` }} />
                         ) : null}
                       </div>
-                      <span className="text-right font-mono font-semibold text-sky-600 dark:text-sky-400 tabular-nums">
+                      <span className="text-right font-mono font-semibold text-[var(--chart-2)] tabular-nums">
                         {formatLatencyValue(item.p90)}
                       </span>
                     </div>
@@ -582,11 +582,11 @@ function categoryMeta(category: OHLaoErrorFingerprint["category"]) {
     case "model":
       return { label: "模型404", cls: "border-border bg-muted/40 text-muted-foreground" }
     case "recovered":
-      return { label: "已重试200", cls: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" }
+      return { label: "已重试200", cls: "border-success/30 bg-success/10 text-success" }
     case "rate_limit":
-      return { label: "限流429/529", cls: "border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-400" }
+      return { label: "限流429/529", cls: "border-warning/35 bg-warning/10 text-warning" }
     default:
-      return { label: "上游故障", cls: "border-rose-500/35 bg-rose-500/10 text-rose-700 dark:text-rose-400" }
+      return { label: "上游故障", cls: "border-danger/35 bg-danger/10 text-danger" }
   }
 }
 
@@ -660,7 +660,7 @@ export const ErrorFingerprintCard = memo(function ErrorFingerprintCard({
                     <div
                       className={cn(
                         "h-full rounded-full transition-all",
-                        fp.ignored ? "bg-muted-foreground/45" : fp.category === "rate_limit" ? "bg-amber-500/80" : "bg-rose-500/80",
+                        fp.ignored ? "bg-muted-foreground/45" : fp.category === "rate_limit" ? "bg-warning/80" : "bg-danger/80",
                       )}
                       style={{ width: `${widthPct}%` }}
                     />

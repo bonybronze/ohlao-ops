@@ -46,7 +46,7 @@ export default function ProxyPoolsPage() {
     onRefresh: async () => {
       await pools.refetch()
     },
-    loading: pools.loading,
+    loading: pools.loading || pools.fetching,
     successMessage: "代理池状态已刷新",
   })
 

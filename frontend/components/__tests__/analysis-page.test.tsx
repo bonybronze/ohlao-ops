@@ -33,6 +33,8 @@ vi.mock('@/lib/ops-workspace-context', () => ({
 
 vi.mock('@/lib/refresh-context', () => ({
   useTriggerRefresh: () => vi.fn(),
+  useRefreshTick: () => 0,
+  useManualRefreshTick: () => 0,
 }))
 
 vi.mock('@/lib/queries', async (importOriginal) => {

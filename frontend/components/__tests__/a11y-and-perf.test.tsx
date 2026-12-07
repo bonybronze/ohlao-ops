@@ -109,11 +109,18 @@ vi.mock('@/lib/queries', () => ({
     fetching: false,
     error: null,
     refetch: vi.fn(),
+    forceRefetch: vi.fn().mockResolvedValue(undefined),
     setData: vi.fn(),
   }),
   useOHLaoAdaptiveDispatch: () => ({ data: null, loading: false, refetch: vi.fn(), setData: vi.fn() }),
   useOHLaoAIAdvisor: () => ({ data: null, loading: false, refetch: vi.fn() }),
-  useOHLaoRuntimeSnapshot: () => ({ data: { account_pool: { schedulable: 4, total: 5, cooling: 0, abnormal: 1 } }, loading: false, refetch: vi.fn() }),
+  useOHLaoRuntimeSnapshot: () => ({
+    data: { account_pool: { schedulable: 4, total: 5, cooling: 0, abnormal: 1 } },
+    loading: false,
+    fetching: false,
+    refetch: vi.fn(),
+    forceRefetch: vi.fn().mockResolvedValue(undefined),
+  }),
   useOHLaoSchedulerAccounts: () => ({ data: { items: [], groups: [], source: { connected: true } }, loading: false, refetch: vi.fn() }),
   useOwnedSites: () => ({
     data: [

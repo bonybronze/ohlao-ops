@@ -5,7 +5,6 @@ import {
   BookOpen,
   Check,
   CheckCircle2,
-  Copy,
   Flame,
   ShieldAlert,
   ShieldCheck,
@@ -16,6 +15,7 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { CopyButton } from "@/components/ui/copy-button"
 import { DataPagination } from "@/components/ui/data-pagination"
 import { SearchInput } from "@/components/ui/search-input"
 import { Switch } from "@/components/ui/switch"
@@ -41,10 +41,8 @@ export function SecurityDetailTabs({
   ackingId,
   onToggleAck,
   updatingTrustedIP,
-  copiedIP,
   onAddTrustedIP,
   onRemoveTrustedIP,
-  onCopyNginxDeny,
   onOpenPolicyDialog,
   glossarySearch,
   onGlossarySearchChange,
@@ -65,10 +63,8 @@ export function SecurityDetailTabs({
   ackingId: number | null
   onToggleAck: (item: SecurityThreatAlert) => void
   updatingTrustedIP: string | null
-  copiedIP: string | null
   onAddTrustedIP: (ip: string) => void
   onRemoveTrustedIP: (ip: string) => void
-  onCopyNginxDeny: (ip: string, snippet: string) => void
   onOpenPolicyDialog: () => void
   glossarySearch: string
   onGlossarySearchChange: (v: string) => void
@@ -288,15 +284,17 @@ export function SecurityDetailTabs({
                       <ShieldCheck className="size-3.5" />
                       {updatingTrustedIP === ip.client_ip ? "加白中..." : "加入白名单"}
                     </Button>
-                    <Button
+                    <CopyButton
                       variant="outline"
                       size="sm"
-                      className="h-8 shrink-0 gap-1.5 font-mono text-xs"
-                      onClick={() => onCopyNginxDeny(ip.client_ip, ip.nginx_deny_snippet)}
-                    >
-                      {copiedIP === ip.client_ip ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
-                      {ip.nginx_deny_snippet}
-                    </Button>
+                      text={ip.nginx_deny_snippet}
+                      toastLabel={`已复制封禁规则：${ip.nginx_deny_snippet}`}
+                      label={ip.nginx_deny_snippet}
+                      copiedLabel={ip.nginx_deny_snippet}
+                      title="复制 Nginx 封禁规则"
+                      copiedTitle="已复制 Nginx 封禁规则"
+                      className="h-8 shrink-0 gap-1.5 font-mono text-xs text-foreground"
+                    />
                   </div>
                 </div>
               ))

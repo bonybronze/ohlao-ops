@@ -93,7 +93,7 @@ export function WorkspaceSidebar() {
             </button>
           </div>
         </div>
-        <Button variant="ghost" size="icon" className="ml-auto size-8 shrink-0 rounded-xl md:hidden" aria-label="关闭导航" onClick={() => setOpenMobile(false)}>
+        <Button variant="ghost" size="icon" className="ml-auto size-8 shrink-0 rounded-[var(--ui-radius)] md:hidden" aria-label="关闭导航" onClick={() => setOpenMobile(false)}>
           <X className="size-4" />
         </Button>
       </SidebarHeader>

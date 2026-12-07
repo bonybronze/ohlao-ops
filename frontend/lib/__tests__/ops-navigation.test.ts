@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   workspaceNavigation,
   workspaceNavigationGroups,
+  workspaceRouteCommands,
   workspaceSection,
   workspaceTitle,
 } from '@/lib/ops-navigation'
@@ -80,5 +81,17 @@ describe('ops-navigation', () => {
       '/ledger/recharges',
       '/ledger/recharges/events',
     ])
+  })
+
+  it('derives command palette route catalog directly from navigation groups and auxiliary settings routes', () => {
+    const commandPaths = workspaceRouteCommands.map((item) => item.path)
+    expect(commandPaths).toContain('/channels/keys')
+    expect(commandPaths).toContain('/captcha')
+    expect(commandPaths).toContain('/notifications')
+    expect(commandPaths).toContain('/settings')
+    const runtimeRoot = workspaceRouteCommands.find((item) => item.path === '/runtime')
+    const ledgerRoot = workspaceRouteCommands.find((item) => item.path === '/ledger')
+    expect(runtimeRoot?.title).toBe('运行总览')
+    expect(ledgerRoot?.title).toBe('历史日结')
   })
 })

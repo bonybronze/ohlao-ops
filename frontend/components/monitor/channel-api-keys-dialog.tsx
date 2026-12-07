@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useId, useState, type FormEvent } from "react"
-import { Copy, Loader2, Pencil, Plus, Trash2 } from "lucide-react"
+import { Loader2, Pencil, Plus, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 import {
   Dialog,
@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
+import { CopyButton } from "@/components/ui/copy-button"
 import { DataPagination } from "@/components/ui/data-pagination"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -411,13 +412,15 @@ export function ChannelAPIKeysDialog({
     }
   }
 
-  async function revealAndCopy(key: ChannelAPIKey) {
+  async function revealAndCopy(key: ChannelAPIKey): Promise<boolean> {
     try {
       const fullKey = await revealKey(key)
-      await copyText(fullKey)
+      await copyText(fullKey, "完整密钥已复制")
+      return true
     } catch (e) {
       const err = e as Error
       toast.error(err.message || "获取完整密钥失败")
+      return false
     }
   }
 
@@ -570,21 +573,27 @@ export function ChannelAPIKeysDialog({
                           </TableCell>
                           <TableCell>
                             <div className="flex justify-end gap-1">
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon-sm"
-                                title="复制完整密钥"
-                                aria-label="复制完整密钥"
-                                disabled={isRevealing}
-                                onClick={() => void revealAndCopy(item)}
-                              >
-                                {isRevealing ? (
+                              {isRevealing ? (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  title="复制完整密钥"
+                                  aria-label="复制完整密钥"
+                                  disabled
+                                >
                                   <Loader2 className="size-4 animate-spin" />
-                                ) : (
-                                  <Copy className="size-4" />
-                                )}
-                              </Button>
+                                </Button>
+                              ) : (
+                                <CopyButton
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  title="复制完整密钥"
+                                  copiedTitle="已复制完整密钥"
+                                  ariaLabel="复制完整密钥"
+                                  onCopy={() => revealAndCopy(item)}
+                                />
+                              )}
                               <Button
                                 type="button"
                                 variant="ghost"

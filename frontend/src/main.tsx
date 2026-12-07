@@ -11,7 +11,7 @@ import { AddOwnedSiteProvider } from '@/lib/add-owned-site-context'
 import { AuthGate } from '@/components/auth/auth-gate'
 import { AppShell } from '@/components/app-shell'
 import { WorkspaceErrorBoundary } from '@/components/error-boundary'
-import { Skeleton } from '@/components/ui/skeleton'
+import { PageLoading } from '@/components/ui/state-feedback'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { getRouterBasename } from '@/lib/base-path'
@@ -39,28 +39,6 @@ const SubscriptionLedgerPage = lazy(() => import('@/app/subscription-ledger-page
 const AnalysisChannelsPage = lazy(() => import('@/app/analysis-channels-page'))
 
 const routerBase = getRouterBasename()
-
-function PageLoading() {
-  return (
-    <div role="status" aria-live="polite" className="space-y-3">
-      <span className="sr-only">加载页面中...</span>
-      <div className="ops-surface flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5">
-        <Skeleton className="h-4 w-40" />
-        <Skeleton className="h-7 w-28 rounded-lg" />
-      </div>
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-        <Skeleton className="h-20 rounded-xl" />
-        <Skeleton className="h-20 rounded-xl" />
-        <Skeleton className="h-20 rounded-xl" />
-        <Skeleton className="h-20 rounded-xl" />
-      </div>
-      <div className="grid gap-3 xl:grid-cols-2">
-        <Skeleton className="h-56 rounded-xl" />
-        <Skeleton className="h-56 rounded-xl" />
-      </div>
-    </div>
-  )
-}
 
 function lazyPage(Component: ComponentType) {
   return (

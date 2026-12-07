@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from "react"
 import { AlertTriangle, RefreshCw, RotateCcw } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { safeStorageGet, safeStorageRemove, safeStorageSet } from "@/lib/utils"
 
 const CHUNK_RELOAD_GUARD_KEY = "ohlao_ops_chunk_reload"
 
@@ -32,15 +33,11 @@ export class WorkspaceErrorBoundary extends Component<Props, State> {
     if (typeof window === "undefined" || !isChunkLoadFailure(error)) {
       return
     }
-    try {
-      const currentTarget = `${window.location.pathname}${window.location.search}`
-      const lastReloaded = window.sessionStorage.getItem(CHUNK_RELOAD_GUARD_KEY)
-      if (lastReloaded !== currentTarget) {
-        window.sessionStorage.setItem(CHUNK_RELOAD_GUARD_KEY, currentTarget)
-        window.location.reload()
-      }
-    } catch {
-      // Ignore storage access restrictions and fall back to manual recovery UI.
+    const currentTarget = `${window.location.pathname}${window.location.search}`
+    const lastReloaded = safeStorageGet(CHUNK_RELOAD_GUARD_KEY, "session")
+    if (lastReloaded !== currentTarget) {
+      safeStorageSet(CHUNK_RELOAD_GUARD_KEY, currentTarget, "session")
+      window.location.reload()
     }
   }
 
@@ -50,11 +47,7 @@ export class WorkspaceErrorBoundary extends Component<Props, State> {
 
   private handleReload = () => {
     if (typeof window !== "undefined") {
-      try {
-        window.sessionStorage.removeItem(CHUNK_RELOAD_GUARD_KEY)
-      } catch {
-        // ignore
-      }
+      safeStorageRemove(CHUNK_RELOAD_GUARD_KEY, "session")
       window.location.reload()
     }
   }

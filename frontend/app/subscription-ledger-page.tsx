@@ -52,6 +52,7 @@ export default function SubscriptionLedgerPage() {
   const ledger = useOHLaoSubscriptionLedger(range, start, end, isMainInstance && sub2Connected)
   const { refreshing, triggerRefresh } = useManualRefresh({
     loading: ledger.fetching,
+    successMessage: "套餐订阅台账已刷新",
     errorMessage: "套餐账读取失败",
     onRefresh: () => ledger.forceRefetch(),
   })

@@ -116,7 +116,7 @@ export function UpstreamActivityCard({
   changes: RateChangeLog[]
   channels: Channel[]
   loading: boolean
-  onRefresh: () => void
+  onRefresh: () => void | Promise<unknown>
 }) {
   const [readAnnouncements, setReadAnnouncements] = useState<string[]>([])
   const [dismissedAnnouncements, setDismissedAnnouncements] = useState<string[]>([])

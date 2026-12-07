@@ -22,6 +22,7 @@ import { DataPagination } from "@/components/ui/data-pagination"
 import { KpiMetricCard } from "@/components/ui/kpi-metric-card"
 import { PageHeader } from "@/components/ui/page-header"
 import { SearchInput } from "@/components/ui/search-input"
+import { ErrorAlert } from "@/components/ui/state-feedback"
 import { Switch } from "@/components/ui/switch"
 import { InstanceDataNotice } from "@/components/monitor/instance-data-notice"
 import { Sub2APIRequiredNotice } from "@/components/monitor/sub2api-required-notice"
@@ -320,9 +321,11 @@ export function RealModelPricingPage() {
       ) : null}
 
       {pricingQuery.error ? (
-        <div className="rounded-[var(--ui-radius)] border border-danger/40 bg-danger/10 px-3.5 py-2 text-xs text-danger">
-          加载失败：{pricingQuery.error}
-        </div>
+        <ErrorAlert
+          message={`加载失败：${pricingQuery.error}`}
+          onRetry={() => void triggerRefresh()}
+          retrying={manualRefreshing}
+        />
       ) : null}
 
       {/* 4 张核心汇总 KPI */}

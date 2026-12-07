@@ -616,7 +616,7 @@ export const RateGroupTile = memo(function RateGroupTile({
       type="button"
       onClick={() => onSelect(group)}
       className={cn(
-        "group flex h-full min-h-[112px] w-full flex-col justify-between rounded-xl border bg-card/95 p-3.5 text-left transition-all duration-150 hover:-translate-y-0.5 hover:border-brand/45 hover:shadow-sm",
+        "group flex h-full min-h-[112px] w-full flex-col justify-between rounded-[var(--ui-panel-radius)] border bg-card/95 p-3.5 text-left transition-all duration-150 hover:-translate-y-0.5 hover:border-brand/45 hover:shadow-sm",
         hasDanger
           ? "border-danger/45 bg-danger/[0.03] hover:border-danger/70 ops-card-breathe-danger"
           : hasWarning

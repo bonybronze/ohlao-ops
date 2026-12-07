@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useMemo, useState } from "react"
 import { toast } from "sonner"
 import { RefreshCw, Send, ShieldCheck, SlidersHorizontal } from "lucide-react"
 import { Link } from "react-router-dom"
@@ -10,7 +10,6 @@ import { PageHeader } from "@/components/ui/page-header"
 import { Segmented } from "@/components/ui/segmented"
 import { InstanceDataNotice } from "@/components/monitor/instance-data-notice"
 import { apiFetch } from "@/lib/api"
-import { copyText } from "@/lib/clipboard"
 import { splitLines } from "@/lib/form-parsers"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import { useOHLaoSecurityOverview } from "@/lib/queries"
@@ -38,24 +37,17 @@ export default function SecurityPage() {
   const [glossaryCategory, setGlossaryCategory] = useState<string>("all")
   const [scanning, setScanning] = useState(false)
   const [ackingId, setAckingId] = useState<number | null>(null)
-  const [copiedIP, setCopiedIP] = useState<string | null>(null)
   const [countdownResetKey, setCountdownResetKey] = useState(0)
   const [policyOpen, setPolicyOpen] = useState(false)
   const [savingPolicy, setSavingPolicy] = useState(false)
   const [updatingTrustedIP, setUpdatingTrustedIP] = useState<string | null>(null)
-  const copyTimerRef = useRef<number | null>(null)
-
-  useEffect(() => {
-    return () => {
-      if (copyTimerRef.current != null) window.clearTimeout(copyTimerRef.current)
-    }
-  }, [])
 
   const { refreshing: manualRefreshing, triggerRefresh } = useManualRefresh({
     onRefresh: async () => {
-      await overview.refetch()
+      await overview.forceRefetch()
       setCountdownResetKey((k) => k + 1)
     },
+    loading: overview.loading || overview.fetching,
     successMessage: "安全态势已刷新",
   })
 
@@ -136,20 +128,6 @@ export default function SecurityPage() {
       toast.error(err instanceof Error ? err.message : "更新状态失败")
     } finally {
       setAckingId(null)
-    }
-  }
-
-  async function copyNginxDeny(ip: string, snippet: string) {
-    try {
-      await copyText(snippet, `已复制封禁规则：${snippet}`)
-      setCopiedIP(ip)
-      if (copyTimerRef.current != null) window.clearTimeout(copyTimerRef.current)
-      copyTimerRef.current = window.setTimeout(() => {
-        setCopiedIP(null)
-        copyTimerRef.current = null
-      }, 1800)
-    } catch {
-      toast.error("复制失败，请检查浏览器剪贴板权限")
     }
   }
 
@@ -314,10 +292,8 @@ export default function SecurityPage() {
         ackingId={ackingId}
         onToggleAck={(item) => void toggleAck(item)}
         updatingTrustedIP={updatingTrustedIP}
-        copiedIP={copiedIP}
         onAddTrustedIP={(ip) => void addTrustedIP(ip)}
         onRemoveTrustedIP={(ip) => void removeTrustedIP(ip)}
-        onCopyNginxDeny={(ip, snippet) => void copyNginxDeny(ip, snippet)}
         onOpenPolicyDialog={() => setPolicyOpen(true)}
         glossarySearch={glossarySearch}
         onGlossarySearchChange={setGlossarySearch}

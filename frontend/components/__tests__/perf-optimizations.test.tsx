@@ -6,8 +6,8 @@ import { ThemeProvider } from '@/components/theme-provider'
 import { AutoRefreshCountdown, TargetCountdown } from '@/components/ui/countdown-timer'
 import { AuthProvider, useAuth } from '@/lib/auth-context'
 import { apiFetch, getToken, resetTokenMirrorForTest, setToken, setUnauthorizedHandler } from '@/lib/api'
-import { resetQuerySnapshotCache, useBalanceTrend, useDashboardSummary, useOHLaoRateMonitor, useOHLaoSecurityOverview, useOHLaoSubscriptionLedger } from '@/lib/queries'
-import { RefreshProvider, useRefreshTick, useTriggerRefresh } from '@/lib/refresh-context'
+import { resetQuerySnapshotCache, useBalanceTrend, useDashboardSummary, useOHLaoGroupStatuses, useOHLaoRateMonitor, useOHLaoSecurityOverview, useOHLaoSubscriptionLedger } from '@/lib/queries'
+import { RefreshProvider, useManualRefreshTick, useRefreshTick, useTriggerRefresh } from '@/lib/refresh-context'
 
 describe('Countdown isolation components', () => {
   beforeEach(() => {
@@ -879,6 +879,74 @@ describe('RefreshProvider context splitting, scroll throttling, and GPU composit
         await Promise.resolve()
       })
       expect(fetchMock).toHaveBeenCalledTimes(4)
+    } finally {
+      vi.unstubAllGlobals()
+      resetQuerySnapshotCache()
+    }
+  })
+
+  it('bypasses staleTimeMs when global manual refresh trigger is invoked and wires ?force=1 for security & group-status', async () => {
+    resetQuerySnapshotCache()
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.includes('/ohlao/admin/group-status')) {
+        return new Response(JSON.stringify({ data: { items: [], generated_at: '2026-12-07T06:00:00Z' } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
+      return new Response(JSON.stringify({ data: {} }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    let triggerGlobalRefresh: (() => void) | null = null
+    let forceSecurity: (() => Promise<void>) | null = null
+    let forceGroupStatus: (() => Promise<void>) | null = null
+
+    function GlobalBypassProbe() {
+      const refresh = useTriggerRefresh()
+      const manualTick = useManualRefreshTick()
+      const security = useOHLaoSecurityOverview('1h')
+      const groupStatuses = useOHLaoGroupStatuses('6h')
+      triggerGlobalRefresh = refresh
+      forceSecurity = security.forceRefetch
+      forceGroupStatus = groupStatuses.forceRefetch
+      return <span data-testid="manual-tick">{manualTick}</span>
+    }
+
+    try {
+      render(
+        <RefreshProvider>
+          <GlobalBypassProbe />
+        </RefreshProvider>,
+      )
+
+      await act(async () => {
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+
+      // 模拟用户点击顶栏全局刷新：即使仍在 staleTimeMs (25s/45s) 内，也必须真实发起重拉
+      await act(async () => {
+        triggerGlobalRefresh?.()
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+      expect(screen.getByTestId('manual-tick')).toHaveTextContent('1')
+      expect(fetchMock).toHaveBeenCalledTimes(4)
+
+      // 显式 forceRefetch() 必须带 ?force=1 穿透后端缓存
+      await act(async () => {
+        await forceSecurity?.()
+        await forceGroupStatus?.()
+      })
+      const calledUrls = fetchMock.mock.calls.map((args) => String(args[0]))
+      expect(calledUrls.some((url) => url.includes('/ohlao/security/overview?window=1h&force=1'))).toBe(true)
+      expect(calledUrls.some((url) => url.includes('/ohlao/admin/group-status?window=6h&force=1'))).toBe(true)
     } finally {
       vi.unstubAllGlobals()
       resetQuerySnapshotCache()

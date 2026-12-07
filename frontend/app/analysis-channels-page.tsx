@@ -85,6 +85,7 @@ export default function AnalysisChannelsPage() {
 
   const { refreshing, triggerRefresh } = useManualRefresh({
     loading,
+    successMessage: "渠道毛利排行已刷新",
     errorMessage: "读取渠道毛利排行失败",
     onRefresh: load,
   })

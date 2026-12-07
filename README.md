@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Author: ohlao](https://img.shields.io/badge/Author-ohlao-111827.svg)
-[![Release: v1.5.3](https://img.shields.io/badge/Release-v1.5.3-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.5.3)
+[![Release: v1.5.4](https://img.shields.io/badge/Release-v1.5.4-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.5.4)
 ![QQ交流群: 260789529](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-260789529-12B7F5.svg)
 
 API 中转运维、安全防护、动态调度与双轨核账工作台（MIT License）。支持 **纯上游独立运行** 与 **Sub2API / NewAPI 深度联动**，提供 Docker 多架构镜像及 **零 CGO 桌面端**（Windows `.exe`/`.zip`、macOS `.app`/`.command`、Linux）。
@@ -54,8 +54,8 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 
 ### 方式一：客户端 / 桌面端（免 Docker，开箱即用）
 
-前往 [GitHub Releases v1.5.3](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.5.3) 下载：
-- **Windows**：直接双击 `ohlao-ops-desktop-v1.5.3-windows-amd64.exe`（或下载 `.zip` 解压运行，命令行带 `-portable` 参数可将数据存于同级 `data/` 目录）。
+前往 [GitHub Releases v1.5.4](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.5.4) 下载：
+- **Windows**：直接双击 `ohlao-ops-desktop-v1.5.4-windows-amd64.exe`（或下载 `.zip` 解压运行，命令行带 `-portable` 参数可将数据存于同级 `data/` 目录）。
 - **macOS (Apple Silicon / Intel)**：下载对应 `macos-arm64.zip` 或 `macos-amd64.zip`，解压后双击 `OHLao Ops.app`；首次解除系统隔离或启用便携模式可双击同级 `ohlao-ops-desktop-portable.command`。
 - **Linux**：下载 `linux-amd64.tar.gz` 解压运行 `./ohlao-ops-desktop`（支持 `-portable`）。
 
@@ -68,7 +68,7 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 | **Sub2API 同机共享** | `docker compose -f deploy/docker-compose.sub2api-shared.yml up -d` | 内网零公网暴露直连同机 Sub2API（推荐） |
 
 > 首次部署先执行 `cp .env.example .env` 修改 `APP_SECRET`、`ADMIN_PASSWORD` 与 `OPS_DATABASE_PASSWORD`。
-> 预构建多架构镜像：`docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.5.3`；如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
+> 预构建多架构镜像：`docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.5.4`；如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
 
 ---
 
@@ -79,7 +79,7 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 python scripts/release.py verify
 
 # 构建桌面全端产物（Windows .exe/.zip、macOS arm64/amd64 .app.zip、Linux tar.gz）
-python scripts/build-desktop.py --all --version v1.5.3
+python scripts/build-desktop.py --all --version v1.5.4
 ```
 
 ---
@@ -89,7 +89,9 @@ python scripts/build-desktop.py --all --version v1.5.3
 - 详细文档：[快速开始](docs/quickstart.md) · [Sub2API 联动教程](docs/sub2api-integration.md) · [反向代理与子路径](docs/reverse-proxy.md) · [系统架构](docs/architecture.md) · [部署说明](deploy/README.md) · [模块约定](DESIGN.md) · [安全报告](SECURITY.md)
 
 <details>
-<summary>历史版本更新记录（v1.1.0 ~ v1.5.3）</summary>
+<summary>历史版本更新记录（v1.1.0 ~ v1.5.4）</summary>
+
+- **v1.5.4**：全站 9 项全局统一化收口（刷新穿透、路由同源、交互原语与主题令牌闭环）：① **全局刷新穿透与真实反馈**：[refresh-context.tsx](frontend/lib/refresh-context.tsx) 新增 `ManualRefreshTickContext` 区分后台轮询与主动刷新，[queries.ts](frontend/lib/queries.ts) 令顶栏点击全局刷新穿透 `staleTimeMs` 冷却，[monitor-header.tsx](frontend/components/monitor/monitor-header.tsx) 顶栏刷新接入 `useManualRefresh` 消除假 800ms 动画；② **`?force=1` 缓存穿透全对齐与刷新反馈拉齐**：后端 [ohlao_runtime.go](backend/api/ohlao_runtime.go) `serveOHLaoGroupStatuses` 补齐 `isRuntimeForceRefresh(c)` 穿透，前端为 `useOHLaoSecurityOverview`、`useOHLaoGroupStatuses`、`useOHLaoBillingSummary` 接入 `useForceRefetch`，全站局部手动刷新补齐 `successMessage` 与真实 `fetching` 状态并淘汰 `usePanelAutoRefresh` 假 1200ms 动画；③ **路由单一事实源与共享原语**：[ops-navigation.ts](frontend/lib/ops-navigation.ts) 导出 `workspaceRouteCommands` 驱动 `Ctrl+K` 命令面板并修复顶栏 `document.title` 子页标题；全站复制按钮统一收口至 `<CopyButton />`，新增 [use-auto-refresh-interval.ts](frontend/lib/use-auto-refresh-interval.ts) 与 [state-feedback.tsx](frontend/components/ui/state-feedback.tsx)（`PageLoading` / `EmptyState` / `ErrorAlert`），收口全站存储至 `safeStorage*`；④ **主题圆角与图表语义色彻底闭环**：在 [globals.css](frontend/app/globals.css) 映射 `--radius-2xl/3xl` 并清零全站 20 处硬编码大圆角及 `runtime-charts.tsx` 9 处硬编码色盘。
 
 - **v1.5.3**：修复全站手动刷新反馈与全局 Toast 定位：① **真实异步刷新与 `/runtime` 缓存穿透**：升级 [queries.ts](frontend/lib/queries.ts) `useApi` 的 `refetch()` 返回真正等待请求完成的 `Promise<void>`，并为 `useOHLaoRuntimeSnapshot` 与 `useOHLaoRuntimeHotState` 接入 `?force=1` 强制刷新穿透后端 `ohlaoRuntimeCache` 缓存；同步补齐 [runtime-page.tsx](frontend/app/runtime-page.tsx)、[scheduler-page.tsx](frontend/app/scheduler-page.tsx) 与 [settings-page.tsx](frontend/app/settings-page.tsx) 的异步 `await` 等待、按钮「刷新中」防连点与成功/失败反馈；② **顶部居中自动消失 Toast**：将 [sonner.tsx](frontend/components/ui/sonner.tsx) 统一定位到顶部正中（`position="top-center"`、`offset.top=68`、`duration=2500`、`visibleToasts=3`），彻底避免覆盖右上角操作按钮导致鼠标悬停卡住不消失。
 

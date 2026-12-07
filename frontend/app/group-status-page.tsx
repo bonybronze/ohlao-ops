@@ -43,9 +43,10 @@ export default function GroupStatusPage() {
 
   const { refreshing: manualRefreshing, triggerRefresh } = useManualRefresh({
     onRefresh: async () => {
-      await Promise.all([groupStatuses.refetch(), scheduler.refetch()])
+      await Promise.all([groupStatuses.forceRefetch(), scheduler.refetch()])
       setCountdownResetKey((k) => k + 1)
     },
+    loading: groupStatuses.loading || groupStatuses.fetching || scheduler.loading || scheduler.fetching,
     successMessage: "分组状态已刷新",
   })
 

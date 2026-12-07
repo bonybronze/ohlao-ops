@@ -20,6 +20,7 @@ import { CopyButton } from "@/components/ui/copy-button"
 import { SearchInput } from "@/components/ui/search-input"
 import { Segmented } from "@/components/ui/segmented"
 import { Skeleton } from "@/components/ui/skeleton"
+import { EmptyState, ErrorAlert } from "@/components/ui/state-feedback"
 import {
   Table,
   TableBody,
@@ -80,7 +81,7 @@ export interface ChannelKeysTableCardProps {
   onToggleSelectAllVisible: (checked: boolean | "indeterminate") => void
   onClearSelection: () => void
   onToggleReveal: (item: ChannelKeyWorkspaceItem) => void
-  onCopyKey: (item: ChannelKeyWorkspaceItem) => void
+  onCopyKey: (item: ChannelKeyWorkspaceItem) => Promise<boolean> | boolean | void
   onOpenEdit: (item: ChannelKeyWorkspaceItem) => void
   onOpenSyncExisting: (item: ChannelKeyWorkspaceItem) => void
   onOpenDelete: (item: ChannelKeyWorkspaceItem) => void
@@ -265,9 +266,7 @@ export function ChannelKeysTableCard({
 
       <CardContent className="p-0">
         {error ? (
-          <div className="m-4 rounded-[var(--ui-radius)] border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">
-            {error}
-          </div>
+          <ErrorAlert message={error} onRetry={onReloadWorkspace} className="m-4" />
         ) : null}
 
         {channelsLoading || (loading && !workspace) ? (
@@ -289,9 +288,15 @@ export function ChannelKeysTableCard({
             ))}
           </div>
         ) : !channel ? (
-          <div className="px-4 py-12 text-center text-xs text-muted-foreground">暂无可用上游渠道，请先在渠道列表中添加渠道。</div>
+          <EmptyState
+            title="暂无可用上游渠道，请先在渠道列表中添加渠道。"
+            className="m-4"
+          />
         ) : filteredItems.length === 0 ? (
-          <div className="px-4 py-12 text-center text-xs text-muted-foreground">当前筛选条件下暂无上游密钥</div>
+          <EmptyState
+            title="当前筛选条件下暂无上游密钥"
+            className="m-4"
+          />
         ) : (
           <div className="overflow-x-auto">
             <Table className="min-w-[990px]" ariaLabel="渠道上游密钥与 Sub2API 绑定列表">

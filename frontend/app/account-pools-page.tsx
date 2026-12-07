@@ -44,11 +44,16 @@ export default function AccountPoolsPage() {
 
   const refreshLocalData = useCallback(async () => {
     setCountdownResetKey((k) => k + 1)
-    await Promise.all([runtime.refetch(), scheduler.refetch(), ownedSites.refetch()])
-  }, [ownedSites.refetch, runtime.refetch, scheduler.refetch])
+    await Promise.all([
+      runtime.forceRefetch ? runtime.forceRefetch() : runtime.refetch(),
+      scheduler.refetch(),
+      ownedSites.refetch(),
+    ])
+  }, [ownedSites.refetch, runtime.forceRefetch, runtime.refetch, scheduler.refetch])
 
   const { refreshing: manualRefreshing, triggerRefresh } = useManualRefresh({
     onRefresh: refreshLocalData,
+    loading: runtime.fetching || scheduler.fetching || ownedSites.fetching,
     successMessage: "号池状态已刷新",
   })
 

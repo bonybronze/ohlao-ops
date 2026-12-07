@@ -689,6 +689,14 @@ func TestServeOHLaoGroupStatusesSingleflight(t *testing.T) {
 	if w.Code != http.StatusOK || queryCalls.Load() != 1 {
 		t.Fatalf("expected cache hit on second call: status=%d queryCalls=%d", w.Code, queryCalls.Load())
 	}
+
+	// force=1 bypasses d.groupStatusCacheData and re-queries DB
+	forceReq := httptest.NewRequest(http.MethodGet, "/api/ohlao/group-status?force=1", nil)
+	forceW := httptest.NewRecorder()
+	router.ServeHTTP(forceW, forceReq)
+	if forceW.Code != http.StatusOK || queryCalls.Load() != 2 {
+		t.Fatalf("expected force=1 cache bypass: status=%d queryCalls=%d", forceW.Code, queryCalls.Load())
+	}
 }
 
 func TestOHLaoBillingSummarySingleflightAndCache(t *testing.T) {

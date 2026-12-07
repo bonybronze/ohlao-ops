@@ -117,7 +117,7 @@ export function MonthPickerPopover({
           size="sm"
           aria-label={ariaLabel}
           className={cn(
-            "h-9 gap-2 rounded-xl border-border/75 bg-background/70 px-3 text-xs font-medium shadow-none hover:bg-background",
+            "h-9 gap-2 rounded-[var(--ui-radius)] border-border/75 bg-background/70 px-3 text-xs font-medium shadow-none hover:bg-background",
             className,
           )}
         >
@@ -126,7 +126,7 @@ export function MonthPickerPopover({
           <ChevronDown className="size-3.5 text-muted-foreground" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-[272px] rounded-2xl p-3">
+      <PopoverContent align="start" className="w-[272px] rounded-[var(--ui-panel-radius)] p-3">
         <div className="mb-2.5 flex items-center justify-between">
           <Button
             type="button"
@@ -167,7 +167,7 @@ export function MonthPickerPopover({
                   setOpen(false)
                 }}
                 className={cn(
-                  "h-8 rounded-xl text-xs font-medium transition-all",
+                  "h-8 rounded-[var(--ui-radius)] text-xs font-medium transition-all",
                   active
                     ? "bg-brand text-brand-foreground shadow-xs"
                     : disabled
@@ -317,7 +317,7 @@ export function DateRangePickerPopover({
           size="sm"
           aria-label={ariaLabel}
           className={cn(
-            "h-9 gap-2 rounded-xl border-border/75 bg-background/70 px-3 text-xs font-medium shadow-none hover:bg-background",
+            "h-9 gap-2 rounded-[var(--ui-radius)] border-border/75 bg-background/70 px-3 text-xs font-medium shadow-none hover:bg-background",
             className,
           )}
         >
@@ -332,7 +332,7 @@ export function DateRangePickerPopover({
           ) : null}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-[332px] rounded-2xl p-3.5">
+      <PopoverContent align="start" className="w-[332px] rounded-[var(--ui-panel-radius)] p-3.5">
         {presetList.length > 0 ? (
           <div className="mb-3 flex flex-wrap gap-1 border-b border-border/60 pb-2.5">
             {presetList.map((preset) => {
@@ -496,7 +496,7 @@ export function SingleDatePickerPopover({
           size="sm"
           aria-label={ariaLabel}
           className={cn(
-            "h-8 gap-1.5 rounded-xl border-border/75 bg-background/70 px-2.5 text-xs font-medium shadow-none hover:bg-background",
+            "h-8 gap-1.5 rounded-[var(--ui-radius)] border-border/75 bg-background/70 px-2.5 text-xs font-medium shadow-none hover:bg-background",
             className,
           )}
         >
@@ -504,7 +504,7 @@ export function SingleDatePickerPopover({
           <span className="font-mono tabular-nums">{value}</span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[292px] rounded-2xl p-3">
+      <PopoverContent align="end" className="w-[292px] rounded-[var(--ui-panel-radius)] p-3">
         <div className="mb-2 flex items-center justify-between">
           <Button
             type="button"

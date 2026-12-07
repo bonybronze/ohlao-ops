@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useState } from "react"
 import { RefreshCw, type LucideIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { TargetCountdown } from "@/components/ui/countdown-timer"
@@ -11,6 +11,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { useAutoRefreshInterval } from "@/lib/use-auto-refresh-interval"
+import { useManualRefresh } from "@/lib/use-manual-refresh"
 import { cn } from "@/lib/utils"
 import {
   PANEL_REFRESH_INTERVALS,
@@ -54,48 +56,28 @@ export function BusinessFinanceMetric({
   )
 }
 
-export function usePanelAutoRefresh(onRefresh: () => void, defaultKey: PanelRefreshIntervalKey) {
+export function usePanelAutoRefresh(
+  onRefresh: () => void | Promise<unknown>,
+  defaultKey: PanelRefreshIntervalKey,
+  options?: { loading?: boolean; successMessage?: string },
+) {
   const [intervalKey, setIntervalKey] = useState<PanelRefreshIntervalKey>(defaultKey)
-  const [refreshing, setRefreshing] = useState(false)
-  const refreshTimer = useRef<number | null>(null)
   const interval = PANEL_REFRESH_INTERVALS.find((item) => item.key === intervalKey) ?? PANEL_REFRESH_INTERVALS[0]
-  const [nextRefreshAt, setNextRefreshAt] = useState<number | null>(() => (interval.ms > 0 ? Date.now() + interval.ms : null))
-
-  function showRefreshFeedback() {
-    setRefreshing(true)
-    if (refreshTimer.current) window.clearTimeout(refreshTimer.current)
-    refreshTimer.current = window.setTimeout(() => {
-      setRefreshing(false)
-      refreshTimer.current = null
-    }, 1200)
-  }
+  const { refreshing, triggerRefresh } = useManualRefresh({
+    onRefresh,
+    loading: options?.loading,
+    successMessage: options?.successMessage,
+    toastOnSuccess: Boolean(options?.successMessage),
+  })
+  const { nextRefreshAt, resetTimer } = useAutoRefreshInterval({
+    intervalMs: interval.ms,
+    onTick: onRefresh,
+  })
 
   function runRefresh() {
-    showRefreshFeedback()
-    onRefresh()
-    if (interval.ms > 0) setNextRefreshAt(Date.now() + interval.ms)
+    resetTimer()
+    return triggerRefresh()
   }
-
-  useEffect(() => {
-    return () => {
-      if (refreshTimer.current) window.clearTimeout(refreshTimer.current)
-    }
-  }, [])
-
-  useEffect(() => {
-    setNextRefreshAt(interval.ms > 0 ? Date.now() + interval.ms : null)
-  }, [interval.ms])
-
-  useEffect(() => {
-    if (interval.ms <= 0) return
-    const id = window.setInterval(() => {
-      if (typeof document !== "undefined" && document.hidden) return
-      showRefreshFeedback()
-      onRefresh()
-      setNextRefreshAt(Date.now() + interval.ms)
-    }, interval.ms)
-    return () => window.clearInterval(id)
-  }, [interval.ms, onRefresh])
 
   return {
     intervalKey,
@@ -120,7 +102,7 @@ export function PanelRefreshControl({
   const refreshing = loading || control.refreshing
   return (
     <div className={cn("flex flex-wrap items-center gap-1.5 rounded-lg border border-border bg-background p-1 transition-colors", refreshing ? "border-brand/40 bg-brand/5" : "")}>
-      <Button variant="outline" size="sm" className="h-7 min-w-[76px] justify-center gap-1.5 px-2 text-xs" onClick={control.runRefresh} aria-busy={refreshing}>
+      <Button variant="outline" size="sm" className="h-7 min-w-[76px] justify-center gap-1.5 px-2 text-xs" onClick={() => void control.runRefresh()} disabled={refreshing} aria-busy={refreshing}>
         <RefreshCw className={cn("size-3.5", refreshing ? "animate-spin" : "")} />
         {refreshing ? "刷新中" : label}
       </Button>

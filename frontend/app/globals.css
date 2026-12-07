@@ -406,6 +406,8 @@
   --radius-md: var(--ui-radius);
   --radius-lg: var(--ui-panel-radius);
   --radius-xl: var(--ui-panel-radius);
+  --radius-2xl: var(--ui-panel-radius);
+  --radius-3xl: var(--ui-panel-radius);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);

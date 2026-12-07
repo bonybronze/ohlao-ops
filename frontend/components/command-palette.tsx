@@ -2,27 +2,15 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { useNavigate } from "react-router-dom"
 import { useTheme } from "next-themes"
 import {
-  Activity,
-  Bell,
-  Bot,
-  ChartNoAxesCombined,
-  Coins,
   CornerDownLeft,
   Gauge,
-  KeyRound,
   Keyboard,
   LayoutGrid,
   Moon,
-  Network,
-  ReceiptText,
   RefreshCw,
   Search,
   Server,
-  Settings,
-  ShieldCheck,
   Sun,
-  TrendingUp,
-  Wallet,
 } from "lucide-react"
 import { openShortcutHelp } from "@/components/shortcut-help-dialog"
 import {
@@ -33,6 +21,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { useDesignPreferences } from "@/components/theme-provider"
+import { workspaceRouteCommands } from "@/lib/ops-navigation"
 import { useChannels } from "@/lib/queries"
 import { useTriggerRefresh } from "@/lib/refresh-context"
 import { channelTypeLabel } from "@/lib/format"
@@ -55,36 +44,6 @@ interface PaletteCommand {
   icon: typeof Gauge
   action: () => void
 }
-
-const ROUTE_COMMANDS: Array<{
-  path: string
-  title: string
-  subtitle: string
-  keywords: string
-  icon: typeof Gauge
-}> = [
-  { path: "/", title: "工作台", subtitle: "全局余额、急需处理告警与采集健康度", keywords: "home dashboard workbench 工作台 首页 总览", icon: Gauge },
-  { path: "/runtime", title: "实时监控", subtitle: "运行水位、分组并发与队列健康", keywords: "runtime monitor 实时监控 运行态", icon: Activity },
-  { path: "/runtime/alerts", title: "异常与热态", subtitle: "热态账号追踪与最新错误日志", keywords: "runtime alerts errors 异常 热态 错误", icon: Activity },
-  { path: "/scheduler", title: "动态调度", subtitle: "自适应调度策略与事件流", keywords: "scheduler adaptive 动态调度 策略", icon: Bot },
-  { path: "/security", title: "安全防护", subtitle: "实时威胁雷达、DDoS/爆破/资金风控与新手白话百科", keywords: "security ddos brute force 安全防护 爆破 恶意注册 支付 资金", icon: ShieldCheck },
-  { path: "/rates", title: "倍率守护", subtitle: "上下游倍率对照、倒挂告警与守卫暂停", keywords: "rates guard 倍率守护 倒挂 渠道管理", icon: ShieldCheck },
-  { path: "/channels/pricing", title: "上游倍率核验", subtitle: "按上游分组聚合核验实扣偏差与毛利", keywords: "pricing model rmb cny 上游倍率核验 1刀 汇率 异常 渠道管理", icon: Coins },
-  { path: "/rates/auto-pricing", title: "自动调价", subtitle: "缺号时自动跟随上游加价保供", keywords: "auto pricing rate guard 自动调价 加价 保供 渠道管理", icon: TrendingUp },
-  { path: "/channels", title: "渠道管理", subtitle: "上游账号配置、折扣率与连接同步", keywords: "channels 渠道 折扣 渠道列表", icon: Server },
-  { path: "/channels/keys", title: "密钥管理", subtitle: "单渠道上游密钥、倍率对照与 Sub2API 分组联动", keywords: "channels keys api key 密钥管理 上游密钥 分组", icon: KeyRound },
-  { path: "/analysis", title: "经营分析", subtitle: "消耗核算 vs 现金流双轨经营对照", keywords: "analysis profit cashflow 经营分析 双轨 毛利", icon: ChartNoAxesCombined },
-  { path: "/analysis/channels", title: "渠道毛利排行", subtitle: "全渠道活跃天数、收入成本与盈亏排行", keywords: "analysis channels ranking 渠道毛利 排行 倒挂", icon: ChartNoAxesCombined },
-  { path: "/ledger", title: "财务核账", subtitle: "日结快照与人工复核对账", keywords: "ledger 财务核账 日结", icon: ReceiptText },
-  { path: "/ledger/recharges", title: "充值汇总台账", subtitle: "渠道充值增量汇总与阶段期末余额", keywords: "recharges 充值 汇总 台账", icon: Wallet },
-  { path: "/ledger/recharges/events", title: "期间充值明细", subtitle: "期间新增充值、修正事件逐笔筛选分页", keywords: "recharges events 充值明细 期间变化", icon: Wallet },
-  { path: "/ledger/subscriptions", title: "套餐订阅台账", subtitle: "Sub2API 订阅订单实收与用量流水", keywords: "subscriptions 套餐 订阅", icon: ReceiptText },
-  { path: "/status", title: "状态监控", subtitle: "分组健康小卡片与多时段历史趋势", keywords: "status group monitor 状态监控 分组 渠道监控", icon: Server },
-  { path: "/pools", title: "号池管理", subtitle: "CPA / Codex2API 号池总账与入口维护", keywords: "pools 号池 账号", icon: LayoutGrid },
-  { path: "/proxy-pools", title: "代理池管理", subtitle: "出站代理通道与健康检查", keywords: "proxy 代理池", icon: Network },
-  { path: "/notifications", title: "通知管理", subtitle: "Telegram / Webhook / 飞书告警通道", keywords: "notifications 通知 告警", icon: Bell },
-  { path: "/settings", title: "系统设置", subtitle: "密码安全、同步调度与数据库配置", keywords: "settings 设置 系统", icon: Settings },
-]
 
 function HighlightText({ text, query }: { text: string; query: string }) {
   const q = query.trim()
@@ -140,12 +99,12 @@ export function CommandPalette() {
   }, [open])
 
   const allCommands = useMemo<PaletteCommand[]>(() => {
-    const routes: PaletteCommand[] = ROUTE_COMMANDS.map((route) => ({
+    const routes: PaletteCommand[] = workspaceRouteCommands.map((route) => ({
       id: `route:${route.path}`,
       group: "页面导航",
       title: route.title,
       subtitle: route.subtitle,
-      keywords: `${route.title} ${route.subtitle} ${route.keywords} ${route.path}`,
+      keywords: route.keywords,
       icon: route.icon,
       action: () => {
         navigate(route.path)

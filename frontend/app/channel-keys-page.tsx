@@ -203,7 +203,7 @@ export default function ChannelKeysPage() {
       }
     },
     loading: loading || syncingRates,
-    toastOnSuccess: false,
+    successMessage: "密钥列表已刷新",
   })
 
   function handleSelectChannel(idStr: string) {
@@ -306,13 +306,15 @@ export default function ChannelKeysPage() {
     }
   }
 
-  async function handleCopyKey(item: ChannelKeyWorkspaceItem) {
+  async function handleCopyKey(item: ChannelKeyWorkspaceItem): Promise<boolean> {
     try {
       const fullKey = await revealSecret(item)
       await copyText(fullKey, "完整密钥已复制")
+      return true
     } catch (e) {
       const err = e as Error
       toast.error(err.message || "复制失败")
+      return false
     }
   }
 
@@ -1107,7 +1109,7 @@ export default function ChannelKeysPage() {
         onToggleSelectAllVisible={toggleSelectAllVisible}
         onClearSelection={() => setSelectedKeyIDs([])}
         onToggleReveal={(item) => void handleToggleReveal(item)}
-        onCopyKey={(item) => void handleCopyKey(item)}
+        onCopyKey={(item) => handleCopyKey(item)}
         onOpenEdit={openEditDialog}
         onOpenSyncExisting={openSyncExistingDialog}
         onOpenDelete={openDeleteDialog}

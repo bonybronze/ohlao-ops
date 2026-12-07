@@ -129,6 +129,7 @@ export function RechargeLedgerView({
   const ledger = useOHLaoRechargeLedger(dates.start, dates.end, selectedChannelID, includeArchived)
   const { refreshing, triggerRefresh } = useManualRefresh({
     loading: ledger.fetching,
+    successMessage: "充值核对数据已刷新",
     errorMessage: "刷新充值核对数据失败",
     onRefresh: () => ledger.refetch(),
   })

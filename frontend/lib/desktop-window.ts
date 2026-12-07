@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/api"
+import { safeStorageGet, safeStorageRemove, safeStorageSet } from "@/lib/utils"
 
 export type DesktopResizeEdge = "n" | "s" | "w" | "e" | "nw" | "ne" | "sw" | "se"
 
@@ -35,19 +36,15 @@ export function isFramelessDesktopWindow(): boolean {
   if (win.__OHLAO_DESKTOP_FRAMELESS__) return true
   if (typeof window !== "undefined") {
     const queryVal = new URLSearchParams(window.location.search).get("frameless")
-    try {
-      if (queryVal === "1") {
-        window.sessionStorage?.setItem(FRAMELESS_PREVIEW_STORAGE_KEY, "1")
-        return true
-      }
-      if (queryVal === "0") {
-        window.sessionStorage?.removeItem(FRAMELESS_PREVIEW_STORAGE_KEY)
-        return false
-      }
-      return window.sessionStorage?.getItem(FRAMELESS_PREVIEW_STORAGE_KEY) === "1"
-    } catch {
-      return queryVal === "1"
+    if (queryVal === "1") {
+      safeStorageSet(FRAMELESS_PREVIEW_STORAGE_KEY, "1", "session")
+      return true
     }
+    if (queryVal === "0") {
+      safeStorageRemove(FRAMELESS_PREVIEW_STORAGE_KEY, "session")
+      return false
+    }
+    return safeStorageGet(FRAMELESS_PREVIEW_STORAGE_KEY, "session") === "1"
   }
   return false
 }

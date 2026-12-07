@@ -172,6 +172,7 @@ vi.mock('@/lib/queries', () => ({
     fetching: false,
     error: null,
     refetch: vi.fn(),
+    forceRefetch: vi.fn().mockResolvedValue(undefined),
     setData: vi.fn(),
   }),
 }))

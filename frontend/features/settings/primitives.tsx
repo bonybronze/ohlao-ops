@@ -4,6 +4,7 @@ import type { ReactNode } from "react"
 import { Bell, KeyRound, type LucideIcon } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { EmptyState } from "@/components/ui/state-feedback"
 import { Switch } from "@/components/ui/switch"
 import { cn } from "@/lib/utils"
 import {
@@ -297,7 +298,7 @@ export function StatusBox({
   danger?: boolean;
 }) {
   return (
-    <div className="rounded-xl border border-border bg-background px-3 py-2.5">
+    <div className="rounded-[var(--ui-radius)] border border-border bg-background px-3 py-2.5">
       <p className="text-[0.75rem] text-muted-foreground">{title}</p>
       <p
         className={cn(
@@ -366,7 +367,7 @@ export function CaptchaSpendMetric({
   tone?: "default" | "danger" | "muted";
 }) {
   return (
-    <div className="rounded-xl border border-border bg-muted/20 px-3 py-2">
+    <div className="rounded-[var(--ui-radius)] border border-border bg-muted/20 px-3 py-2">
       <p className="text-[0.75rem] text-muted-foreground">{label}</p>
       <p
         className={cn(
@@ -394,12 +395,5 @@ export function EmptyPanel({
   title: string;
   description: string;
 }) {
-  return (
-    <div className="rounded-2xl border border-dashed border-border bg-background/70 px-4 py-6">
-      <p className="text-sm font-medium text-foreground">{title}</p>
-      <p className="mt-1 text-xs leading-5 text-muted-foreground">
-        {description}
-      </p>
-    </div>
-  );
+  return <EmptyState compact title={title} description={description} className="items-start text-left" />;
 }

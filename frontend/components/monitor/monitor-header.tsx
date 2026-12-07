@@ -13,7 +13,7 @@ import {
   toggleMaximizeDesktopWindow,
 } from "@/lib/desktop-window"
 import { SidebarTrigger } from "@/components/ui/sidebar"
-import { workspaceBreadcrumb, workspaceSection } from "@/lib/ops-navigation"
+import { workspaceBreadcrumb, workspaceSection, workspaceTitle } from "@/lib/ops-navigation"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -50,6 +50,7 @@ import { apiFetch } from "@/lib/api"
 import { useAddOwnedSite } from "@/lib/add-owned-site-context"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import { useTriggerRefresh } from "@/lib/refresh-context"
+import { useManualRefresh } from "@/lib/use-manual-refresh"
 import { useAppVersion, useChannels, useMainInstanceConfig, useOwnedSites, useSystemCapabilities, useSystemConfig } from "@/lib/queries"
 import type { Channel, ChannelType, OwnedSite } from "@/lib/api-types"
 import { channelTypeLabel, relativeTime } from "@/lib/format"
@@ -96,7 +97,6 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
   const [appearanceOpen, setAppearanceOpen] = useState(false)
   const [appearanceLoaded, setAppearanceLoaded] = useState(false)
   const appearanceTriggerRef = useRef<HTMLButtonElement | null>(null)
-  const [syncing, setSyncing] = useState(false)
   const [mainInstanceName, setMainInstanceName] = useState(() => readMainInstanceName())
   const [mainInstanceNameDraft, setMainInstanceNameDraft] = useState("")
   const [mainInstanceURLDraft, setMainInstanceURLDraft] = useState("")
@@ -105,7 +105,6 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
   const [mainInstanceDatabasePortDraft, setMainInstanceDatabasePortDraft] = useState("")
   const [savingMainInstance, setSavingMainInstance] = useState(false)
   const [mainInstanceDialogOpen, setMainInstanceDialogOpen] = useState(false)
-  const refreshTimerRef = useRef<number | null>(null)
   const [windowMaximized, setWindowMaximized] = useState(false)
 
   const appTitle = normalizeBrandTitle(appVersion.data?.title)
@@ -142,10 +141,11 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
   }, [frameless])
 
   const crumb = workspaceBreadcrumb(location.pathname, location.search)
+  const pageTitle = workspaceTitle(location.pathname, location.search)
 
   useEffect(() => {
-    document.title = crumb.page ? `${crumb.page} · ${appTitle}` : appTitle
-  }, [appTitle, crumb.page])
+    document.title = pageTitle ? `${pageTitle} · ${appTitle}` : appTitle
+  }, [appTitle, pageTitle])
 
   /**
    * 找出所有渠道中最近一次采集时间——这是"上次采集"展示的依据，
@@ -175,21 +175,15 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
     [instances, selectedInstanceID],
   )
 
-  useEffect(() => {
-    return () => {
-      if (refreshTimerRef.current != null) window.clearTimeout(refreshTimerRef.current)
-    }
-  }, [])
-
-  function handleRefresh() {
-    setSyncing(true)
-    refresh()
-    if (refreshTimerRef.current != null) window.clearTimeout(refreshTimerRef.current)
-    refreshTimerRef.current = window.setTimeout(() => {
-      setSyncing(false)
-      refreshTimerRef.current = null
-    }, 800)
-  }
+  const { refreshing: syncing, triggerRefresh: handleRefresh } = useManualRefresh({
+    onRefresh: async () => {
+      refresh()
+      await Promise.all([channels.refetch(), ownedSites.refetch()])
+    },
+    loading: Boolean(channels.fetching || ownedSites.fetching),
+    successMessage: "工作台数据已刷新",
+    errorMessage: "工作台数据刷新失败",
+  })
 
   async function handleDesktopQuit() {
     try {
@@ -369,7 +363,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
         ) : null}
         <Tooltip delayDuration={200}>
           <TooltipTrigger asChild>
-            <Button variant="ghost" size="icon" className="size-8 rounded-[var(--ui-radius)]" onClick={handleRefresh} disabled={syncing} aria-label="刷新视图">
+            <Button variant="ghost" size="icon" className="size-8 rounded-[var(--ui-radius)]" onClick={() => void handleRefresh()} disabled={syncing} aria-label="刷新视图">
               <RefreshCw className={cn("size-3.5", syncing && "animate-spin")} />
             </Button>
           </TooltipTrigger>

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { apiFetch, getToken } from "@/lib/api"
 import { collectRateMonitor } from "@/lib/rate-monitor"
 import { useRefreshTick } from "@/lib/refresh-context"
+import * as RefreshCtx from "@/lib/refresh-context"
 import type {
   AppVersion,
   BalanceTrendPoint,
@@ -60,6 +61,15 @@ export interface QueryState<T> {
   error: string | null
   refetch: () => Promise<void>
   setData: (data: T) => void
+}
+
+function readSafeRefreshHook<T>(getter: () => (() => T) | undefined, fallback: T): () => T {
+  try {
+    const fn = getter()
+    return typeof fn === "function" ? fn : () => fallback
+  } catch {
+    return () => fallback
+  }
 }
 
 type OHLaoRateMonitorSnapshotWithCache = OHLaoRateMonitorSnapshot & {
@@ -209,6 +219,8 @@ function useApi<T>(path: string | null, watchRefreshOrOptions: boolean | UseApiO
   const [error, setError] = useState<string | null>(null)
   const [bump, setBump] = useState(0)
   const refreshTick = useRefreshTick()
+  const useManualTick = readSafeRefreshHook(() => RefreshCtx.useManualRefreshTick, 0)
+  const manualRefreshTick = useManualTick()
   const globalTick = watchRefresh ? refreshTick : 0
   const lastFetchedRef = useRef<{ scope: string; at: number } | null>(
     initialSnapshot ? { scope, at: initialSnapshot.at } : null,
@@ -216,7 +228,12 @@ function useApi<T>(path: string | null, watchRefreshOrOptions: boolean | UseApiO
   const latestSerializedRef = useRef<{ scope: string; serialized: string | null } | null>(
     initialSnapshot ? { scope, serialized: initialSnapshot.serialized } : null,
   )
-  const prevTriggerRef = useRef<{ scope: string; bump: number; mounted: boolean }>({ scope, bump, mounted: false })
+  const prevTriggerRef = useRef<{ scope: string; bump: number; manualTick: number; mounted: boolean }>({
+    scope,
+    bump,
+    manualTick: manualRefreshTick,
+    mounted: false,
+  })
   const pendingRefetchRef = useRef<Array<{ resolve: () => void; reject: (err: Error) => void }>>([])
   const mountedRef = useRef(true)
 
@@ -252,8 +269,10 @@ function useApi<T>(path: string | null, watchRefreshOrOptions: boolean | UseApiO
     const prev = prevTriggerRef.current
     const isInitialOrPathChange = !prev.mounted || prev.scope !== scope
     const isManualRefetch = prev.mounted && prev.scope === scope && prev.bump !== bump
-    const autoTickOnly = prev.mounted && prev.scope === scope && prev.bump === bump
-    prevTriggerRef.current = { scope, bump, mounted: true }
+    const isManualGlobalRefresh = prev.mounted && prev.scope === scope && prev.manualTick !== manualRefreshTick
+    const isManualTrigger = isManualRefetch || isManualGlobalRefresh
+    const autoTickOnly = prev.mounted && prev.scope === scope && !isManualTrigger
+    prevTriggerRef.current = { scope, bump, manualTick: manualRefreshTick, mounted: true }
 
     if (path === null) {
       setLoading(false)
@@ -289,7 +308,7 @@ function useApi<T>(path: string | null, watchRefreshOrOptions: boolean | UseApiO
       setFetching(true)
     }
     if (error !== null) setError(null)
-    fetchShared<T>(path, scope, cacheKey(scope, globalTick, bump), isManualRefetch)
+    fetchShared<T>(path, scope, cacheKey(scope, globalTick, bump), isManualTrigger)
       .then((d) => {
         if (cancelled) return
         const nextSerialized = safeSerialize(d)
@@ -323,7 +342,7 @@ function useApi<T>(path: string | null, watchRefreshOrOptions: boolean | UseApiO
     return () => {
       cancelled = true
     }
-  }, [path, scope, bump, globalTick, staleTimeMs])
+  }, [path, scope, bump, globalTick, manualRefreshTick, staleTimeMs])
 
   return {
     data,
@@ -452,7 +471,15 @@ export function useDashboardSummary(enabled = true) {
 }
 
 export function useOHLaoBillingSummary(enabled = true) {
-  return useApi<OHLaoBillingSummary>(enabled ? "/ohlao/billing-summary" : null, { staleTimeMs: 25_000 })
+  const path = enabled ? "/ohlao/billing-summary" : null
+  const query = useApi<OHLaoBillingSummary>(path, { staleTimeMs: 25_000 })
+  const { forceLoading, forceRefetch } = useForceRefetch<OHLaoBillingSummary>(path, query.setData)
+
+  return {
+    ...query,
+    fetching: query.fetching || forceLoading,
+    forceRefetch,
+  }
 }
 
 export function useOHLaoRechargeLedger(
@@ -707,22 +734,22 @@ export function useOHLaoGroupStatuses(windowKey: "1h" | "6h" | "24h" = "6h", ena
   const params = new URLSearchParams()
   params.set("window", windowKey)
   if (ignoreErrors) params.set("ignore_errors", ignoreErrors)
-  const query = useApi<OHLaoGroupStatusesPayload>(
-    enabled ? `/ohlao/admin/group-status?${params.toString()}` : null,
-    { staleTimeMs: 25_000 },
-  )
+  const path = enabled ? `/ohlao/admin/group-status?${params.toString()}` : null
+  const query = useApi<OHLaoGroupStatusesPayload>(path, { staleTimeMs: 25_000 })
+  const { forceLoading, forceRefetch } = useForceRefetch<OHLaoGroupStatusesPayload>(path, query.setData)
   const { data: raw, loading, fetching, error, refetch, setData } = query
   return useMemo(
     () => ({
       data: Array.isArray(raw) ? raw : (raw?.items ?? null),
       generatedAt: Array.isArray(raw) ? null : (raw?.generated_at ?? null),
       loading,
-      fetching,
+      fetching: fetching || forceLoading,
       error,
       refetch,
+      forceRefetch,
       setData,
     }),
-    [error, fetching, loading, raw, refetch, setData],
+    [error, fetching, forceLoading, forceRefetch, loading, raw, refetch, setData],
   )
 }
 
@@ -905,10 +932,15 @@ export function useOHLaoCashflowSummary(
 }
 
 export function useOHLaoSecurityOverview(window = "1h", enabled = true) {
-  return useApi<import("@/lib/api-types").SecurityOverviewResponse>(
-    enabled ? `/ohlao/security/overview?window=${encodeURIComponent(window)}` : null,
-    { staleTimeMs: 45_000 },
-  )
+  const path = enabled ? `/ohlao/security/overview?window=${encodeURIComponent(window)}` : null
+  const query = useApi<import("@/lib/api-types").SecurityOverviewResponse>(path, { staleTimeMs: 45_000 })
+  const { forceLoading, forceRefetch } = useForceRefetch<import("@/lib/api-types").SecurityOverviewResponse>(path, query.setData)
+
+  return {
+    ...query,
+    fetching: query.fetching || forceLoading,
+    forceRefetch,
+  }
 }
 
 export function useOHLaoRealModelPricing(

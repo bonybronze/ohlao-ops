@@ -36,6 +36,7 @@ import {
   useOwnedSites,
   useSystemCapabilities,
 } from "@/lib/queries"
+import { useAutoRefreshInterval } from "@/lib/use-auto-refresh-interval"
 import { useManualRefresh } from "@/lib/use-manual-refresh"
 import type {
   OHLaoErrorFingerprint,
@@ -97,7 +98,6 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
   const [customStart, setCustomStart] = useState(() => shanghaiToday(-6))
   const [customEnd, setCustomEnd] = useState(() => shanghaiToday(0))
   const [refreshIntervalKey, setRefreshIntervalKey] = useState<RefreshIntervalKey>("30")
-  const [nextRefreshAt, setNextRefreshAt] = useState(() => Date.now() + 30_000)
   const { selected: ignoredErrors, queryValue: ignoreErrorsQuery, toggleClass, resetDefaults } = useIgnoredErrorClasses()
   const runtimeEnabled = isMainInstance && !schedulerView && sub2Connected
   const snapshot = useOHLaoRuntimeSnapshot(windowKey, false, runtimeEnabled, ignoreErrorsQuery, customStart, customEnd)
@@ -117,34 +117,22 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
   const refreshInterval = REFRESH_INTERVALS.find((item) => item.key === refreshIntervalKey) ?? REFRESH_INTERVALS[2]
   const lastRefreshTime = data?.generated_at ?? null
 
+  const { nextRefreshAt, resetTimer } = useAutoRefreshInterval({
+    enabled: runtimeEnabled,
+    intervalMs: refreshInterval.ms,
+    onTick: () => Promise.all([snapshot.refetch(), hotState.refetch()]),
+  })
+
   const { refreshing: manualRefreshing, triggerRefresh } = useManualRefresh({
     onRefresh: async () => {
       if (schedulerView) return
       await Promise.all([snapshot.forceRefetch(), hotState.forceRefetch()])
-      if (refreshInterval.ms > 0) {
-        setNextRefreshAt(Date.now() + refreshInterval.ms)
-      }
+      resetTimer()
     },
     loading: snapshot.loading || hotState.loading || snapshot.fetching || hotState.fetching,
     successMessage: "实时监控已刷新",
     errorMessage: "实时监控刷新失败",
   })
-
-  useEffect(() => {
-    if (!runtimeEnabled || refreshInterval.ms <= 0) return
-    setNextRefreshAt(Date.now() + refreshInterval.ms)
-  }, [refreshInterval.ms, runtimeEnabled])
-
-  useEffect(() => {
-    if (!runtimeEnabled || refreshInterval.ms <= 0) return
-    const id = window.setInterval(() => {
-      if (typeof document !== "undefined" && document.hidden) return
-      void snapshot.refetch()
-      void hotState.refetch()
-      setNextRefreshAt(Date.now() + refreshInterval.ms)
-    }, refreshInterval.ms)
-    return () => window.clearInterval(id)
-  }, [hotState.refetch, refreshInterval.ms, runtimeEnabled, snapshot.refetch])
 
   const setPanelCollapsed = useCallback((key: string, next: boolean) => {
     setCollapsed((current) => ({ ...current, [key]: next }))

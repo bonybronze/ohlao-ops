@@ -40,6 +40,8 @@ export const DEFAULT_IGNORED_ERROR_CLASSES: IgnoredErrorClassKey[] = [
   "model_404",
 ]
 
+import { safeStorageGet, safeStorageSet } from "@/lib/utils"
+
 const STORAGE_KEY = "ohlao_ops_ignored_error_classes_v1"
 const SYNC_EVENT = "ohlao-ops-ignored-errors-changed"
 const ALLOWED_SET = new Set<IgnoredErrorClassKey>(ERROR_IGNORE_OPTIONS.map((o) => o.key))
@@ -65,18 +67,15 @@ export function serializeIgnoredErrorClasses(values: IgnoredErrorClassKey[]): st
 }
 
 function readStoredIgnoredClasses(): IgnoredErrorClassKey[] {
-  if (typeof window === "undefined") {
-    return DEFAULT_IGNORED_ERROR_CLASSES
-  }
+  const raw = safeStorageGet(STORAGE_KEY)
+  if (!raw) return DEFAULT_IGNORED_ERROR_CLASSES
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY)
-    if (!raw) return DEFAULT_IGNORED_ERROR_CLASSES
     const parsed = JSON.parse(raw)
     if (Array.isArray(parsed)) {
       return normalizeIgnoredErrorClasses(parsed)
     }
   } catch {
-    // Ignore storage read errors and fall back to defaults.
+    // Ignore corrupted JSON and fall back to defaults.
   }
   return DEFAULT_IGNORED_ERROR_CLASSES
 }
@@ -101,12 +100,8 @@ export function useIgnoredErrorClasses() {
   function updateSelected(next: IgnoredErrorClassKey[]) {
     const normalized = normalizeIgnoredErrorClasses(next)
     setSelected(normalized)
+    safeStorageSet(STORAGE_KEY, JSON.stringify(normalized))
     if (typeof window !== "undefined") {
-      try {
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized))
-      } catch {
-        // Ignore storage write errors.
-      }
       window.dispatchEvent(new CustomEvent(SYNC_EVENT, { detail: normalized }))
     }
   }

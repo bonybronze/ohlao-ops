@@ -45,9 +45,7 @@ export default function ChannelsPage() {
           channelsError={channels.error}
           scopeLabel={selectedSite?.name}
           isMainScope={isMainInstance}
-          onLocalRefresh={async () => {
-            await channels.refetch()
-          }}
+          onLocalRefresh={() => channels.refetch()}
         />
       </div>
       <div className="flex min-h-full min-w-0 xl:self-stretch">
@@ -56,7 +54,7 @@ export default function ChannelsPage() {
           changes={scopedChangeItems}
           channels={allChannels}
           loading={manualRefreshing}
-          onRefresh={() => void refreshActivity()}
+          onRefresh={refreshActivity}
         />
       </div>
     </div>

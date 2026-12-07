@@ -453,22 +453,28 @@ func readGroupStatusCache(d *Deps, hasWindow bool, cacheKey string) ([]ohlaoGrou
 }
 
 func serveOHLaoGroupStatuses(c *gin.Context, d *Deps) {
+	force := isRuntimeForceRefresh(c)
 	windowSpec, hasWindow := parseOHLaoGroupStatusWindow(c.Query("window"))
 	rawIgnore, hasIgnore := c.GetQuery("ignore_errors")
 	_, ignoredMap, ignoredKey := parseIgnoredErrorClasses(rawIgnore, hasIgnore)
 	cacheKey := windowSpec.Key + "|" + ignoredKey
 
-	if items, at, ok := readGroupStatusCache(d, hasWindow, cacheKey); ok {
-		if items == nil {
-			items = []ohlaoGroupStatus{}
+	if !force {
+		if items, at, ok := readGroupStatusCache(d, hasWindow, cacheKey); ok {
+			if items == nil {
+				items = []ohlaoGroupStatus{}
+			}
+			c.Header("Cache-Control", "no-store")
+			c.JSON(http.StatusOK, gin.H{"data": gin.H{"items": items, "generated_at": at}})
+			return
 		}
-		c.Header("Cache-Control", "no-store")
-		c.JSON(http.StatusOK, gin.H{"data": gin.H{"items": items, "generated_at": at}})
-		return
 	}
 
 	flightKey := fmt.Sprintf("%p|%t|%s", d, hasWindow, cacheKey)
 	tryCache := func() (groupStatusFlightResult, bool) {
+		if force {
+			return groupStatusFlightResult{}, false
+		}
 		items, at, ok := readGroupStatusCache(d, hasWindow, cacheKey)
 		if !ok {
 			return groupStatusFlightResult{}, false
@@ -479,7 +485,7 @@ func serveOHLaoGroupStatuses(c *gin.Context, d *Deps) {
 	res, waitErr := ohlaoGroupStatusFlights.Do(
 		c.Request.Context(),
 		flightKey,
-		false,
+		force,
 		tryCache,
 		cloneGroupStatusFlightResult,
 		func() (groupStatusFlightResult, error) {

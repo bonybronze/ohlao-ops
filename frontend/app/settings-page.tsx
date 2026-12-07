@@ -5,6 +5,7 @@ import { CheckCircle2, CircleAlert, MonitorCog, RotateCcw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useConfirm } from "@/components/ui/confirm-dialog"
 import { PageHeader } from "@/components/ui/page-header"
+import { ErrorAlert, PageLoading } from "@/components/ui/state-feedback"
 import { apiFetch, getToken } from "@/lib/api"
 import { withAppBase } from "@/lib/base-path"
 import {
@@ -178,11 +179,11 @@ export default function SettingsPage() {
   }
 
   if (query.loading && !form) {
-    return <section className="text-sm text-muted-foreground">加载配置中...</section>
+    return <PageLoading />
   }
 
   if (query.error && !form) {
-    return <section className="text-sm text-destructive">{query.error}</section>
+    return <ErrorAlert message={query.error} onRetry={() => void triggerRefresh()} retrying={manualRefreshing} />
   }
 
   if (!form) return null

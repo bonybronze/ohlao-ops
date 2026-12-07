@@ -106,6 +106,7 @@ export default function DailyAccountingView() {
   const { refreshing: headerRefreshing, triggerRefresh } = useManualRefresh({
     onRefresh: loadClosures,
     loading,
+    successMessage: "历史日结已刷新",
     errorMessage: "读取历史结账失败",
   })
 
