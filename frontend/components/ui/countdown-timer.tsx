@@ -22,10 +22,12 @@ export function AutoRefreshCountdown({
 }) {
   const safeInterval = Math.max(1, Math.floor(intervalSeconds))
   const [remaining, setRemaining] = useState(safeInterval)
+  const remainingRef = useRef(safeInterval)
   const triggerRef = useRef(onTrigger)
   triggerRef.current = onTrigger
 
   useEffect(() => {
+    remainingRef.current = safeInterval
     setRemaining(safeInterval)
   }, [safeInterval, resetKey])
 
@@ -33,13 +35,14 @@ export function AutoRefreshCountdown({
     if (intervalSeconds <= 0) return
     const id = window.setInterval(() => {
       if (typeof document !== "undefined" && document.hidden) return
-      setRemaining((prev) => {
-        if (prev <= 1) {
-          triggerRef.current()
-          return safeInterval
-        }
-        return prev - 1
-      })
+      if (remainingRef.current <= 1) {
+        remainingRef.current = safeInterval
+        setRemaining(safeInterval)
+        triggerRef.current()
+      } else {
+        remainingRef.current -= 1
+        setRemaining(remainingRef.current)
+      }
     }, 1000)
     return () => window.clearInterval(id)
   }, [intervalSeconds, safeInterval, resetKey])

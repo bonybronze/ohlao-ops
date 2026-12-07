@@ -98,7 +98,12 @@ export const MultiplierChanges = memo(function MultiplierChanges() {
           {summary.loading ? (
             <p className="px-6 py-6 text-xs text-muted-foreground">{"加载中…"}</p>
           ) : items.length === 0 ? (
-            <p className="px-6 py-6 text-xs text-muted-foreground">{"暂无倍率变动记录"}</p>
+            <div className="flex h-full min-h-40 flex-col items-center justify-center gap-2 px-6 py-8 text-center text-muted-foreground">
+              <span className="flex size-8 items-center justify-center rounded-full bg-muted/60">
+                <ArrowUpRight className="size-4" aria-hidden="true" />
+              </span>
+              <p className="text-xs">{"暂无倍率变动记录"}</p>
+            </div>
           ) : (
             <ScrollArea type="hover" className="h-72 lg:h-full">
               <ul className="divide-y divide-border">

@@ -135,9 +135,14 @@ export default function ProxyPoolsPage() {
           </CardHeader>
           <CardContent className="space-y-2">
             {list.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-border px-4 py-8 text-center">
-                <p className="text-sm font-medium">还没有代理池</p>
-                <p className="mt-1 text-xs text-muted-foreground">先新增一个 Resin 或自定义代理池，再添加出口节点。</p>
+              <div className="flex flex-col items-center justify-center rounded-[var(--ui-radius)] border border-dashed border-border px-4 py-8 text-center">
+                <span className="mb-2 flex size-9 items-center justify-center rounded-full bg-muted/60 text-muted-foreground">
+                  <Router className="size-4" aria-hidden="true" />
+                </span>
+                <p className="text-sm font-medium text-foreground">还没有代理池</p>
+                <p className="mt-1.5 max-w-[240px] text-xs leading-5 text-muted-foreground text-balance break-words">
+                  请先新增 Resin 或自定义代理池，再添加节点。
+                </p>
                 <Button className="mt-3 gap-1.5" size="sm" onClick={() => setPoolDialog({ open: true, pool: null })}>
                   <Plus className="size-3.5" />
                   新增代理池

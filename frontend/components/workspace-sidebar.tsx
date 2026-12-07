@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { Link, useLocation } from "react-router-dom"
-import { ChevronRight, X } from "lucide-react"
+import { ChevronRight, Keyboard, X } from "lucide-react"
+import { openShortcutHelp } from "@/components/shortcut-help-dialog"
 import { Button } from "@/components/ui/button"
 import {
   Sidebar,
@@ -84,11 +85,11 @@ export function WorkspaceSidebar() {
               onClick={handleCheckVersion}
               disabled={checkingVersion}
               title="点击检测更新"
-              className="mt-1 inline-flex items-center gap-1 rounded-full border border-border/70 bg-background/65 px-2 py-px font-mono text-[0.75rem] font-medium text-muted-foreground transition-colors hover:border-border hover:text-foreground disabled:opacity-60"
+              className="mt-1 inline-flex items-center gap-1 rounded-[var(--ui-badge-radius,99px)] border border-border/70 bg-background/65 px-2 py-px font-mono text-[0.75rem] font-medium text-muted-foreground transition-colors hover:border-border hover:text-foreground disabled:opacity-60"
             >
               {checkingVersion
                 ? "检测中…"
-                : `${appVersionText ? `v${appVersionText}` : "WORKBENCH"}${appAuthor ? ` · ${appAuthor}` : ""}`}
+                : `${appVersionText ? `v${appVersionText}` : "OPS"}${appAuthor ? ` · ${appAuthor}` : ""}`}
             </button>
           </div>
         </div>
@@ -182,9 +183,22 @@ export function WorkspaceSidebar() {
         </nav>
       </SidebarContent>
       <SidebarFooter className="hidden border-t border-sidebar-border/45 px-2.5 pb-2.5 pt-2 group-data-[collapsible=icon]:hidden md:block">
-        <p className="flex items-center justify-between px-1 text-[0.75rem] text-muted-foreground">
-          <span>显示 / 隐藏导航</span><kbd className="font-mono text-[0.6875rem]">Ctrl / ⌘ B</kbd>
-        </p>
+        <div className="flex items-center justify-between gap-2 px-1 text-[0.75rem] text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5">
+            <span>折叠侧栏</span>
+            <kbd className="rounded border border-border/70 bg-muted/60 px-1 font-mono text-[0.6875rem]">⌘B</kbd>
+          </span>
+          <button
+            type="button"
+            onClick={openShortcutHelp}
+            title="查看键盘快捷键 (?)"
+            aria-label="查看键盘快捷键"
+            className="inline-flex cursor-pointer items-center gap-1 rounded px-1 py-0.5 text-[0.75rem] text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground"
+          >
+            <Keyboard className="size-3" aria-hidden="true" />
+            <kbd className="font-mono text-[0.6875rem]">?</kbd>
+          </button>
+        </div>
       </SidebarFooter>
     </Sidebar>
   )

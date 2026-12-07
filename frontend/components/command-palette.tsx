@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type KeyboardEvent } from "react"
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { useNavigate } from "react-router-dom"
 import { useTheme } from "next-themes"
 import {
@@ -9,6 +9,8 @@ import {
   Coins,
   CornerDownLeft,
   Gauge,
+  KeyRound,
+  Keyboard,
   LayoutGrid,
   Moon,
   Network,
@@ -22,6 +24,7 @@ import {
   TrendingUp,
   Wallet,
 } from "lucide-react"
+import { openShortcutHelp } from "@/components/shortcut-help-dialog"
 import {
   Dialog,
   DialogContent,
@@ -69,6 +72,7 @@ const ROUTE_COMMANDS: Array<{
   { path: "/channels/pricing", title: "上游倍率核验", subtitle: "按上游分组聚合核验实扣偏差与毛利", keywords: "pricing model rmb cny 上游倍率核验 1刀 汇率 异常 渠道管理", icon: Coins },
   { path: "/rates/auto-pricing", title: "自动调价", subtitle: "缺号时自动跟随上游加价保供", keywords: "auto pricing rate guard 自动调价 加价 保供 渠道管理", icon: TrendingUp },
   { path: "/channels", title: "渠道管理", subtitle: "上游账号配置、折扣率与连接同步", keywords: "channels 渠道 折扣 渠道列表", icon: Server },
+  { path: "/channels/keys", title: "密钥管理", subtitle: "单渠道上游密钥、倍率对照与 Sub2API 分组联动", keywords: "channels keys api key 密钥管理 上游密钥 分组", icon: KeyRound },
   { path: "/analysis", title: "经营分析", subtitle: "消耗核算 vs 现金流双轨经营对照", keywords: "analysis profit cashflow 经营分析 双轨 毛利", icon: ChartNoAxesCombined },
   { path: "/analysis/channels", title: "渠道毛利排行", subtitle: "全渠道活跃天数、收入成本与盈亏排行", keywords: "analysis channels ranking 渠道毛利 排行 倒挂", icon: ChartNoAxesCombined },
   { path: "/ledger", title: "财务核账", subtitle: "日结快照与人工复核对账", keywords: "ledger 财务核账 日结", icon: ReceiptText },
@@ -82,6 +86,23 @@ const ROUTE_COMMANDS: Array<{
   { path: "/settings", title: "系统设置", subtitle: "密码安全、同步调度与数据库配置", keywords: "settings 设置 系统", icon: Settings },
 ]
 
+function HighlightText({ text, query }: { text: string; query: string }) {
+  const q = query.trim()
+  if (!q) return <>{text}</>
+  const idx = text.toLowerCase().indexOf(q.toLowerCase())
+  if (idx < 0) return <>{text}</>
+  const before = text.slice(0, idx)
+  const match = text.slice(idx, idx + q.length)
+  const after = text.slice(idx + q.length)
+  return (
+    <>
+      {before}
+      <mark className="rounded-[2px] bg-brand/15 px-0.5 font-semibold text-brand">{match}</mark>
+      {after}
+    </>
+  )
+}
+
 export function CommandPalette() {
   const navigate = useNavigate()
   const { resolvedTheme, setTheme } = useTheme()
@@ -91,6 +112,7 @@ export function CommandPalette() {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
   const [activeIndex, setActiveIndex] = useState(0)
+  const optionRefs = useRef<Array<HTMLButtonElement | null>>([])
 
   useEffect(() => {
     function handleKeyDown(event: globalThis.KeyboardEvent) {
@@ -168,17 +190,29 @@ export function CommandPalette() {
           setOpen(false)
         },
       },
+      {
+        id: "action:shortcuts",
+        group: "快捷操作",
+        title: "查看键盘快捷键速查",
+        subtitle: "展示全局导航、列表与弹窗快捷键 (?)",
+        keywords: "shortcut keyboard help 快捷键 帮助 ?",
+        icon: Keyboard,
+        action: () => {
+          setOpen(false)
+          openShortcutHelp()
+        },
+      },
     ]
 
     const channelItems: PaletteCommand[] = (channels.data ?? []).slice(0, 24).map((ch) => ({
       id: `channel:${ch.id}`,
       group: "上游渠道",
       title: ch.name,
-      subtitle: `${channelTypeLabel(ch.type)} · 折扣系数 ${ch.discount_rate ?? 1}`,
-      keywords: `channel 渠道 ${ch.name} ${ch.site_url} ${ch.type}`,
+      subtitle: `${channelTypeLabel(ch.type)} · 折扣系数 ${ch.discount_rate ?? 1} · 打开密钥管理`,
+      keywords: `channel 渠道 密钥 ${ch.name} ${ch.site_url} ${ch.type}`,
       icon: Server,
       action: () => {
-        navigate("/channels")
+        navigate(`/channels/keys?channel_id=${ch.id}`)
         setOpen(false)
       },
     }))
@@ -195,6 +229,13 @@ export function CommandPalette() {
   useEffect(() => {
     setActiveIndex(0)
   }, [query])
+
+  useEffect(() => {
+    const el = optionRefs.current[activeIndex]
+    if (el && typeof el.scrollIntoView === "function") {
+      el.scrollIntoView({ block: "nearest" })
+    }
+  }, [activeIndex, open])
 
   function handleInputKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (filtered.length === 0) return
@@ -261,21 +302,28 @@ export function CommandPalette() {
                       return (
                         <button
                           key={item.id}
+                          ref={(node) => {
+                            optionRefs.current[index] = node
+                          }}
                           type="button"
                           role="option"
                           aria-selected={active}
                           onMouseEnter={() => setActiveIndex(index)}
                           onClick={item.action}
                           className={cn(
-                            "flex w-full items-center gap-3 rounded-md px-2.5 py-2 text-left text-xs transition-colors",
+                            "flex w-full cursor-pointer items-center gap-3 rounded-md px-2.5 py-2 text-left text-xs transition-colors",
                             active ? "bg-accent text-accent-foreground" : "hover:bg-accent/60",
                           )}
                         >
                           <Icon className="size-4 shrink-0 text-muted-foreground" />
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate font-medium text-foreground">{item.title}</span>
+                            <span className="block truncate font-medium text-foreground">
+                              <HighlightText text={item.title} query={query} />
+                            </span>
                             {item.subtitle ? (
-                              <span className="block truncate text-[0.75rem] text-muted-foreground">{item.subtitle}</span>
+                              <span className="block truncate text-[0.75rem] text-muted-foreground">
+                                <HighlightText text={item.subtitle} query={query} />
+                              </span>
                             ) : null}
                           </span>
                           {active ? <CornerDownLeft className="size-3.5 shrink-0 text-muted-foreground" /> : null}
@@ -287,6 +335,24 @@ export function CommandPalette() {
               ))}
             </div>
           )}
+        </div>
+
+        <div className="flex items-center justify-between border-t border-border/70 bg-muted/20 px-3.5 py-2 text-[0.75rem] text-muted-foreground">
+          <div className="flex items-center gap-3">
+            <span className="inline-flex items-center gap-1">
+              <kbd className="rounded border border-border bg-background px-1 font-mono text-[0.6875rem]">↑↓</kbd>
+              <span>选择</span>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <kbd className="rounded border border-border bg-background px-1 font-mono text-[0.6875rem]">↵</kbd>
+              <span>执行</span>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <kbd className="rounded border border-border bg-background px-1 font-mono text-[0.6875rem]">ESC</kbd>
+              <span>关闭</span>
+            </span>
+          </div>
+          <span className="tabular-nums">{filtered.length} 项匹配</span>
         </div>
       </DialogContent>
     </Dialog>

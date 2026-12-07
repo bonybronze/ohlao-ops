@@ -1,7 +1,7 @@
 "use client"
 
+import { useEffect } from "react"
 import {
-  Copy,
   Eye,
   EyeOff,
   Layers,
@@ -16,8 +16,10 @@ import {
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
+import { CopyButton } from "@/components/ui/copy-button"
 import { SearchInput } from "@/components/ui/search-input"
 import { Segmented } from "@/components/ui/segmented"
+import { Skeleton } from "@/components/ui/skeleton"
 import {
   Table,
   TableBody,
@@ -129,6 +131,18 @@ export function ChannelKeysTableCard({
   onOpenBulkDelete,
   onReloadWorkspace,
 }: ChannelKeysTableCardProps) {
+  useEffect(() => {
+    if (selectedVisibleItems.length === 0) return
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Escape") return
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return
+      event.preventDefault()
+      onClearSelection()
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [onClearSelection, selectedVisibleItems.length])
+
   return (
     <Card className="overflow-hidden rounded-[var(--ui-panel-radius)] border-border/70 py-0 shadow-none">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 px-4 py-2.5">
@@ -152,9 +166,15 @@ export function ChannelKeysTableCard({
       </div>
 
       {selectedVisibleItems.length > 0 ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-muted/20 px-4 py-2">
+        <div
+          role="region"
+          aria-label="批量密钥操作栏"
+          className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-2 border-b border-brand/25 bg-brand/[0.06] px-4 py-2 backdrop-blur-xs animate-in fade-in-0 slide-in-from-top-1 duration-150 dark:bg-brand/[0.12]"
+        >
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="font-medium text-foreground tabular-nums">已选 {selectedVisibleItems.length} 项</span>
+            <span className="inline-flex items-center rounded-full bg-brand/15 px-2 py-0.5 font-medium text-brand tabular-nums">
+              已选 {selectedVisibleItems.length} 项
+            </span>
             <span className="text-muted-foreground tabular-nums">
               已接入 {selectedVisibleItems.length - selectedUnsyncedItems.length} · 未接入 {selectedUnsyncedItems.length}
             </span>
@@ -162,6 +182,7 @@ export function ChannelKeysTableCard({
               type="button"
               size="sm"
               variant="ghost"
+              title="取消全部勾选 (Esc)"
               className="h-6 gap-1 px-1.5 text-xs text-muted-foreground hover:text-foreground"
               onClick={onClearSelection}
             >
@@ -250,15 +271,31 @@ export function ChannelKeysTableCard({
         ) : null}
 
         {channelsLoading || (loading && !workspace) ? (
-          <div className="px-4 py-12 text-center text-xs text-muted-foreground">正在加载渠道密钥与 Sub2API 关联状态…</div>
+          <div role="status" aria-live="polite" className="divide-y divide-border/60">
+            <span className="sr-only">正在加载渠道密钥与 Sub2API 关联状态…</span>
+            {Array.from({ length: 5 }).map((_, idx) => (
+              <div key={idx} className="flex items-center justify-between gap-4 px-4 py-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <Skeleton className="size-4 rounded-[4px]" />
+                  <div className="space-y-1.5">
+                    <Skeleton className="h-3.5 w-28" />
+                    <Skeleton className="h-2.5 w-20" />
+                  </div>
+                </div>
+                <Skeleton className="hidden h-3.5 w-36 sm:block" />
+                <Skeleton className="hidden h-3.5 w-24 md:block" />
+                <Skeleton className="h-6 w-20 rounded-[var(--ui-radius)]" />
+              </div>
+            ))}
+          </div>
         ) : !channel ? (
           <div className="px-4 py-12 text-center text-xs text-muted-foreground">暂无可用上游渠道，请先在渠道列表中添加渠道。</div>
         ) : filteredItems.length === 0 ? (
           <div className="px-4 py-12 text-center text-xs text-muted-foreground">当前筛选条件下暂无上游密钥</div>
         ) : (
           <div className="overflow-x-auto">
-            <Table className="min-w-[990px]">
-              <TableHeader className="bg-muted/35">
+            <Table className="min-w-[990px]" ariaLabel="渠道上游密钥与 Sub2API 绑定列表">
+              <TableHeader sticky className="bg-muted/35">
                 <TableRow>
                   <TableHead className="w-10">
                     <Checkbox
@@ -426,16 +463,15 @@ export function ChannelKeysTableCard({
                               发送
                             </Button>
                           ) : null}
-                          <Button
-                            type="button"
+                          <CopyButton
                             size="icon"
                             variant="ghost"
-                            className="size-7 text-muted-foreground hover:text-foreground"
+                            className="size-7"
                             title="复制完整密钥"
-                            onClick={() => onCopyKey(item)}
-                          >
-                            <Copy className="size-3.5" />
-                          </Button>
+                            copiedTitle="已复制完整密钥"
+                            ariaLabel="复制完整密钥"
+                            onCopy={() => onCopyKey(item)}
+                          />
                           <Button
                             type="button"
                             size="icon"

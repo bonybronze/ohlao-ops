@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState, type FormEvent } from "react"
-import { Activity, Eye, EyeOff, ReceiptText, ShieldCheck } from "lucide-react"
+import { Activity, AlertCircle, Eye, EyeOff, Loader2, ReceiptText, ShieldCheck } from "lucide-react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -56,7 +56,13 @@ export function LoginPage() {
   return (
     <div className="ops-shell ops-workspace-scroll flex min-h-screen items-center justify-center bg-background px-4 py-8">
       <div className="grid w-full max-w-4xl overflow-hidden rounded-[var(--ui-panel-radius)] border border-border bg-card shadow-sm lg:grid-cols-12">
-        <div className="hidden flex-col justify-between border-r border-border bg-muted/25 p-8 lg:col-span-6 lg:flex">
+        <div
+          className="relative hidden flex-col justify-between overflow-hidden border-r border-border bg-muted/25 p-8 lg:col-span-6 lg:flex"
+          style={{
+            backgroundImage:
+              "radial-gradient(circle at 12% 8%, color-mix(in srgb, var(--brand) 14%, transparent) 0%, transparent 56%)",
+          }}
+        >
           <div className="space-y-4">
             <div className="flex items-center gap-3">
               <span className="ops-brand-mark" aria-hidden="true">OPS</span>
@@ -113,6 +119,7 @@ export function LoginPage() {
                   autoComplete="username"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
+                  aria-invalid={Boolean(error)}
                   required
                   disabled={submitting}
                 />
@@ -128,6 +135,7 @@ export function LoginPage() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     className="pr-9"
+                    aria-invalid={Boolean(error)}
                     required
                     disabled={submitting}
                   />
@@ -136,7 +144,7 @@ export function LoginPage() {
                     aria-label={showPassword ? "隐藏密码" : "显示密码"}
                     aria-pressed={showPassword}
                     onClick={() => setShowPassword((prev) => !prev)}
-                    className="absolute inset-y-0 right-0 flex w-9 items-center justify-center rounded-r-md text-muted-foreground hover:text-foreground"
+                    className="absolute inset-y-0 right-0 flex w-9 cursor-pointer items-center justify-center rounded-r-md text-muted-foreground transition-colors hover:text-foreground"
                   >
                     {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                   </button>
@@ -160,12 +168,23 @@ export function LoginPage() {
                 </div>
               </div>
               {error ? (
-                <p className="text-sm text-destructive" role="alert">
-                  {error}
-                </p>
+                <div
+                  role="alert"
+                  className="flex items-center gap-2 rounded-[var(--ui-radius)] border border-destructive/35 bg-destructive/10 px-3 py-2 text-xs text-destructive animate-in fade-in-0 slide-in-from-top-1 duration-150"
+                >
+                  <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
+                  <span>{error}</span>
+                </div>
               ) : null}
               <Button type="submit" className="w-full" disabled={submitting}>
-                {submitting ? "登录中…" : "登录"}
+                {submitting ? (
+                  <>
+                    <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                    <span>登录中…</span>
+                  </>
+                ) : (
+                  "登录"
+                )}
               </Button>
             </form>
           </CardContent>

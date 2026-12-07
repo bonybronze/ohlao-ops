@@ -2,9 +2,12 @@
 
 import { Outlet, useLocation } from "react-router-dom"
 import { useEffect, useRef, useState, type CSSProperties } from "react"
+import { ArrowUp } from "lucide-react"
 import { WorkspaceErrorBoundary } from "@/components/error-boundary"
 import { MonitorHeader } from "@/components/monitor/monitor-header"
 import { CommandPalette } from "@/components/command-palette"
+import { ShortcutHelpDialog } from "@/components/shortcut-help-dialog"
+import { Button } from "@/components/ui/button"
 import { SidebarProvider } from "@/components/ui/sidebar"
 import { WorkspaceSidebar } from "@/components/workspace-sidebar"
 import {
@@ -30,6 +33,8 @@ export function AppShell() {
   const contentRef = useRef<HTMLDivElement>(null)
   const frameless = isFramelessDesktopWindow()
   const [maximized, setMaximized] = useState(false)
+  const [scrolled, setScrolled] = useState(false)
+  const [showBackToTop, setShowBackToTop] = useState(false)
 
   useEffect(() => {
     if (!frameless) return
@@ -52,7 +57,37 @@ export function AppShell() {
     if (el && el.scrollTop > 0) {
       el.scrollTo({ top: 0, behavior: "instant" })
     }
+    setScrolled(false)
+    setShowBackToTop(false)
   }, [location.pathname])
+
+  useEffect(() => {
+    const el = contentRef.current
+    if (!el) return
+    let rafId = 0
+    const syncScroll = () => {
+      rafId = 0
+      const top = el.scrollTop || 0
+      setScrolled(top > 8)
+      setShowBackToTop(top > 420)
+    }
+    const onScroll = () => {
+      if (!rafId) rafId = requestAnimationFrame(syncScroll)
+    }
+    syncScroll()
+    el.addEventListener("scroll", onScroll, { passive: true })
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId)
+      el.removeEventListener("scroll", onScroll)
+    }
+  }, [])
+
+  function scrollToTop() {
+    const el = contentRef.current
+    if (!el) return
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches
+    el.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" })
+  }
 
   return (
     <SidebarProvider
@@ -82,8 +117,9 @@ export function AppShell() {
         : null}
       <WorkspaceSidebar />
       <CommandPalette />
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <MonitorHeader />
+      <ShortcutHelpDialog />
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+        <MonitorHeader scrolled={scrolled} />
         <div ref={contentRef} className="ops-workspace-scroll min-h-0 flex-1 overflow-auto" data-slot="workspace-scroll">
           <main id="workspace-content" tabIndex={-1} className="@container flex w-full flex-col px-2.5 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] pt-2.5 outline-none sm:px-3.5 sm:pt-3">
             <div className="flex min-h-0 flex-1 flex-col gap-[var(--ops-shell-gap,0.75rem)]">
@@ -93,6 +129,20 @@ export function AppShell() {
             </div>
           </main>
         </div>
+        {showBackToTop ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={scrollToTop}
+            aria-label="回到顶部"
+            title="回到顶部"
+            className="ops-surface fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] z-30 h-8 gap-1.5 rounded-full border-border/80 bg-card/90 px-3 text-xs shadow-md backdrop-blur-xs animate-in fade-in-0 zoom-in-95 duration-150 sm:right-6"
+          >
+            <ArrowUp className="size-3.5 text-brand" aria-hidden="true" />
+            <span className="hidden sm:inline">回到顶部</span>
+          </Button>
+        ) : null}
       </div>
     </SidebarProvider>
   )

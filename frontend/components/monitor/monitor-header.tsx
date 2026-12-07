@@ -81,7 +81,7 @@ function GitHubMark() {
   )
 }
 
-export function MonitorHeader() {
+export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {}) {
   const location = useLocation()
   const { username, authDisabled, logout } = useAuth()
   const { openAddSite, openAddPool, openEditSite } = useAddOwnedSite()
@@ -255,6 +255,7 @@ export function MonitorHeader() {
 
   return (
     <header
+      data-scrolled={scrolled ? "true" : undefined}
       className={cn(
         "ops-workspace-header z-20 mx-2.5 mt-2 flex min-h-13 shrink-0 flex-wrap items-center gap-x-2 gap-y-1.5 rounded-[var(--ui-panel-radius)] border px-3 py-1.5 sm:mx-3.5 sm:h-13 sm:flex-nowrap sm:gap-2 sm:px-3.5 sm:py-0",
         frameless && "select-none",
@@ -299,13 +300,13 @@ export function MonitorHeader() {
       {globalPage ? (
         <div className="hidden sm:block sm:flex-1" />
       ) : (
-        <div className="order-last flex w-full items-center border-t border-border/45 pt-1.5 sm:order-none sm:w-auto sm:min-w-0 sm:flex-1 sm:overflow-hidden sm:border-t-0 sm:pt-0 sm:pl-1">
+        <div className="order-last flex w-full items-center border-t border-border/45 pt-1.5 sm:order-none sm:w-0 sm:min-w-0 sm:flex-1 sm:overflow-hidden sm:border-t-0 sm:pt-0 sm:pl-1">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
                 variant="outline"
                 size="sm"
-                className="h-8 w-full min-w-0 justify-between gap-2 rounded-[var(--ui-radius)] border-border/60 bg-background/55 px-2.5 text-left shadow-none hover:bg-background/85 sm:w-auto sm:max-w-[165px] sm:justify-start sm:px-2.5 xl:max-w-[230px]"
+                className="h-8 w-full min-w-0 max-w-full shrink justify-between gap-2 rounded-[var(--ui-radius)] border-border/60 bg-background/55 px-2.5 text-left shadow-none hover:bg-background/85 sm:w-auto sm:max-w-[180px] sm:justify-start sm:px-2.5 xl:max-w-[280px]"
                 disabled={!selectedInstance}
                 aria-label={`选择平台实例：${selectedInstance?.name ?? "读取中"}`}
               >
@@ -358,10 +359,10 @@ export function MonitorHeader() {
         >
           <Search className="size-3.5" />
           <span className="hidden lg:inline">快速跳转</span>
-          <kbd className="hidden rounded border border-border bg-muted px-1 py-0.2 font-mono text-[0.6875rem] xl:inline-block">⌘K</kbd>
+          <kbd className="hidden rounded-[max(0px,calc(var(--ui-radius)-4px))] border border-border bg-muted/80 px-1.5 py-0.2 font-mono text-[0.6875rem] shadow-2xs xl:inline-block">⌘K</kbd>
         </Button>
         {!globalPage ? (
-          <span className="hidden shrink-0 items-center gap-1 text-[0.75rem] text-muted-foreground lg:inline-flex">
+          <span className="hidden shrink-0 items-center gap-1 text-[0.75rem] text-muted-foreground 2xl:inline-flex">
             <span>上次采集</span>
             <span className="text-foreground">{relativeTime(lastCollectedAt)}</span>
           </span>

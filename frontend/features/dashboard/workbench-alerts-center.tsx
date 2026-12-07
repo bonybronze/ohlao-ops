@@ -300,10 +300,10 @@ export const WorkbenchAlertsCenter = memo(function WorkbenchAlertsCenter({
             </span>
           </button>
         ) : (
-          <div className="flex w-full items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
+          <div className="flex w-full flex-wrap items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
               <CheckCircle2 className="size-4 shrink-0 text-success" />
-              <span className="text-sm font-semibold text-foreground">告警与急需处理</span>
+              <span className="shrink-0 whitespace-nowrap text-sm font-semibold text-foreground">告警与急需处理</span>
               <Badge variant="outline" className="shrink-0 whitespace-nowrap border-success/35 bg-success/10 text-[0.75rem] text-success tabular-nums">
                 0 项待处理 · 运行平稳
               </Badge>

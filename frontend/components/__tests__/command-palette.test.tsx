@@ -60,4 +60,24 @@ describe('CommandPalette', () => {
 
     expect(screen.getByTestId('current-path')).toHaveTextContent('/rates')
   })
+
+  it('includes /channels/keys route and highlights matched text', () => {
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <LocationProbe />
+        <CommandPalette />
+      </MemoryRouter>,
+    )
+
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+
+    const searchInput = screen.getByLabelText('搜索工作台命令')
+    fireEvent.change(searchInput, { target: { value: '密钥管理' } })
+
+    const marks = document.querySelectorAll('mark')
+    expect(marks.length).toBeGreaterThan(0)
+
+    fireEvent.keyDown(searchInput, { key: 'Enter' })
+    expect(screen.getByTestId('current-path')).toHaveTextContent('/channels/keys')
+  })
 })

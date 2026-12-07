@@ -1,5 +1,6 @@
-import type { ReactNode } from "react"
+import { useRef, type KeyboardEvent, type ReactNode } from "react"
 import { Button } from "@/components/ui/button"
+import { useDualSpringIndicator } from "@/lib/ui-motion"
 import { cn } from "@/lib/utils"
 
 export interface SegmentedOption<T extends string = string> {
@@ -18,7 +19,7 @@ export interface SegmentedProps<T extends string = string> {
 }
 
 /**
- * 全站标准分段选择器：统一令牌容器边框与内嵌 h-7 胶囊选项。
+ * 全站标准分段选择器：集成双弹簧物理滑块（未就绪时自动回退静态底色）与键盘方向键漫游。
  */
 export function Segmented<T extends string = string>({
   value,
@@ -27,15 +28,59 @@ export function Segmented<T extends string = string>({
   ariaLabel,
   className,
 }: SegmentedProps<T>) {
+  const trackRef = useRef<HTMLDivElement>(null)
+  useDualSpringIndicator(trackRef, { selector: '[aria-pressed="true"]', syncKey: value })
+
+  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const enabledIndices = options
+      .map((item, idx) => (!item.disabled ? idx : -1))
+      .filter((idx) => idx >= 0)
+    if (enabledIndices.length === 0) return
+
+    const currentIdx = options.findIndex((item) => item.value === value)
+    const enabledPos = enabledIndices.indexOf(currentIdx)
+    let nextOptionIdx: number | null = null
+
+    if (event.key === "ArrowRight") {
+      nextOptionIdx = enabledIndices[(enabledPos + 1) % enabledIndices.length]
+    } else if (event.key === "ArrowLeft") {
+      nextOptionIdx =
+        enabledIndices[(enabledPos - 1 + enabledIndices.length) % enabledIndices.length]
+    } else if (event.key === "Home") {
+      nextOptionIdx = enabledIndices[0]
+    } else if (event.key === "End") {
+      nextOptionIdx = enabledIndices[enabledIndices.length - 1]
+    }
+
+    if (nextOptionIdx === null) return
+    const targetOption = options[nextOptionIdx]
+    if (!targetOption) return
+    event.preventDefault()
+    onValueChange(targetOption.value)
+    const buttons = trackRef.current?.querySelectorAll<HTMLButtonElement>("button[data-slot='button']")
+    buttons?.[nextOptionIdx]?.focus()
+  }
+
   return (
     <div
+      ref={trackRef}
       role="group"
       aria-label={ariaLabel}
+      onKeyDown={handleKeyDown}
       className={cn(
-        "inline-flex flex-wrap items-center gap-0.5 rounded-[var(--ui-radius)] border border-border/70 bg-muted/25 p-0.5",
+        "ops-spring-track inline-flex flex-wrap items-center gap-0.5 rounded-[var(--ui-radius)] border border-border/70 bg-muted/25 p-0.5",
+        "[&[data-indicator-ready='true']>button[aria-pressed='true']]:bg-transparent [&[data-indicator-ready='true']>button[aria-pressed='true']]:hover:bg-transparent",
         className,
       )}
     >
+      <span
+        aria-hidden="true"
+        className="ops-spring-indicator rounded-[max(0px,calc(var(--ui-radius)-2px))] bg-primary shadow-xs"
+        style={{
+          top: "var(--ui-tab-indicator-y, 2px)",
+          height: "var(--ui-tab-indicator-h, calc(100% - 4px))",
+        }}
+      />
       {options.map((option) => {
         const active = value === option.value
         return (
@@ -47,7 +92,10 @@ export function Segmented<T extends string = string>({
             disabled={option.disabled}
             aria-pressed={active}
             onClick={() => onValueChange(option.value)}
-            className="h-7 gap-1.5 rounded-[max(0px,calc(var(--ui-radius)-2px))] px-2.5 text-xs"
+            className={cn(
+              "h-7 gap-1.5 rounded-[max(0px,calc(var(--ui-radius)-2px))] px-2.5 text-xs",
+              active && "text-primary-foreground",
+            )}
           >
             {option.icon ? <span className="flex shrink-0 items-center">{option.icon}</span> : null}
             <span>{option.label}</span>

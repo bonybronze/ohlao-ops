@@ -1,6 +1,7 @@
 import * as React from 'react'
 import * as TabsPrimitive from '@radix-ui/react-tabs'
 
+import { useDualSpringIndicator } from '@/lib/ui-motion'
 import { cn } from '@/lib/utils'
 
 function Tabs({
@@ -18,17 +19,46 @@ function Tabs({
 
 function TabsList({
   className,
+  children,
+  ref,
   ...props
 }: React.ComponentProps<typeof TabsPrimitive.List>) {
+  const innerRef = React.useRef<HTMLDivElement>(null)
+  useDualSpringIndicator(innerRef, { selector: '[data-state="active"]' })
+
+  const setMergedRef = React.useCallback(
+    (node: HTMLDivElement | null) => {
+      innerRef.current = node
+      if (typeof ref === 'function') {
+        ref(node)
+      } else if (ref && 'current' in ref) {
+        ;(ref as React.MutableRefObject<HTMLDivElement | null>).current = node
+      }
+    },
+    [ref],
+  )
+
   return (
     <TabsPrimitive.List
+      ref={setMergedRef}
       data-slot="tabs-list"
       className={cn(
-        'bg-muted text-muted-foreground inline-flex h-9 w-fit max-w-full items-center justify-start overflow-x-auto rounded-[var(--ui-radius)] p-[3px] transition-colors duration-200',
+        'ops-spring-track bg-muted text-muted-foreground inline-flex h-9 w-fit max-w-full items-center justify-start overflow-x-auto rounded-[var(--ui-radius)] p-[3px] transition-colors duration-200',
+        "[&[data-indicator-ready='true']_[data-slot='tabs-trigger'][data-state='active']]:border-transparent [&[data-indicator-ready='true']_[data-slot='tabs-trigger'][data-state='active']]:bg-transparent [&[data-indicator-ready='true']_[data-slot='tabs-trigger'][data-state='active']]:shadow-none",
         className,
       )}
       {...props}
-    />
+    >
+      <span
+        aria-hidden="true"
+        className="ops-spring-indicator rounded-[max(0px,calc(var(--ui-radius)-2px))] border border-border/50 bg-background shadow-xs dark:border-input dark:bg-input/40"
+        style={{
+          top: 'var(--ui-tab-indicator-y, 3px)',
+          height: 'var(--ui-tab-indicator-h, calc(100% - 6px))',
+        }}
+      />
+      {children}
+    </TabsPrimitive.List>
   )
 }
 

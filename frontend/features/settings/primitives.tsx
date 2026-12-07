@@ -130,7 +130,7 @@ export function SystemSettingsScopeTabs({
                 onSelectSection?.("system", item.value);
               }}
               className={cn(
-                "group inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition-all",
+                "group inline-flex shrink-0 items-center gap-1.5 rounded-[var(--ui-radius)] border px-2 py-1.5 text-xs font-medium transition-all",
                 active
                   ? "border-brand/35 bg-brand text-brand-foreground shadow-xs"
                   : "border-transparent bg-transparent text-muted-foreground hover:border-border/70 hover:bg-background/70 hover:text-foreground",
@@ -157,7 +157,7 @@ export function SystemSettingsScopeTabs({
               title={item.hint}
               onClick={() => onSelectSection?.(item.tab)}
               className={cn(
-                "group inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition-all",
+                "group inline-flex shrink-0 items-center gap-1.5 rounded-[var(--ui-radius)] border px-2 py-1.5 text-xs font-medium transition-all",
                 active
                   ? "border-brand/35 bg-brand text-brand-foreground shadow-xs"
                   : "border-transparent bg-transparent text-muted-foreground hover:border-border/70 hover:bg-background/70 hover:text-foreground",
@@ -167,7 +167,7 @@ export function SystemSettingsScopeTabs({
               <span>{item.label}</span>
               <span
                 className={cn(
-                  "hidden rounded-md px-1.5 py-px text-[0.75rem] font-normal md:inline-block",
+                  "hidden rounded-md px-1.5 py-px text-[0.75rem] font-normal 2xl:inline-block",
                   active ? "bg-brand-foreground/15 text-brand-foreground" : "bg-muted/70 text-muted-foreground",
                 )}
               >

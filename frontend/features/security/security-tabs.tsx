@@ -480,25 +480,13 @@ export function SecurityDetailTabs({
                     : `命中 ${filteredGlossary.length} / ${allGlossary.length} 条`}
                 </Badge>
               </CardTitle>
-              <div className="flex items-center gap-1.5 sm:w-72">
+              <div className="sm:w-72">
                 <SearchInput
                   value={glossarySearch}
                   onChange={onGlossarySearchChange}
                   placeholder="搜索状态码或报错，如 403 / 405 / 502 / 限流..."
                   className="w-full"
                 />
-                {glossarySearch ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    aria-label="清空百科搜索"
-                    onClick={() => onGlossarySearchChange("")}
-                    className="h-8 shrink-0 px-2 text-xs text-muted-foreground hover:text-foreground"
-                  >
-                    <X className="size-3.5" />
-                  </Button>
-                ) : null}
               </div>
             </div>
 

@@ -2,6 +2,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { Button } from '@/components/ui/button'
+import { CopyButton } from '@/components/ui/copy-button'
 import { DataPagination } from '@/components/ui/data-pagination'
 import { KpiMetricCard } from '@/components/ui/kpi-metric-card'
 import { PageHeader } from '@/components/ui/page-header'
@@ -73,15 +75,61 @@ describe('Wave 1 shared UI primitives', () => {
     expect(onValueChange).toHaveBeenCalledWith('7d')
   })
 
-  it('renders SearchInput and emits string value changes', () => {
+  it('renders SearchInput clear button and supports Escape key clear', () => {
     const onChange = vi.fn()
-    render(<SearchInput value="" onChange={onChange} placeholder="搜索渠道名…" />)
+    render(<SearchInput value="openai" onChange={onChange} placeholder="搜索渠道名…" />)
 
     const input = screen.getByRole('textbox', { name: '搜索渠道名…' })
     expect(input.className).toContain('pl-8')
     expect(input.className).toContain('h-8')
-    fireEvent.change(input, { target: { value: 'openai' } })
-    expect(onChange).toHaveBeenCalledWith('openai')
+
+    const clearBtn = screen.getByRole('button', { name: '清空搜索' })
+    fireEvent.click(clearBtn)
+    expect(onChange).toHaveBeenCalledWith('')
+
+    fireEvent.keyDown(input, { key: 'Escape' })
+    expect(onChange).toHaveBeenCalledTimes(2)
+  })
+
+  it('supports ArrowRight/ArrowLeft keyboard navigation on Segmented', () => {
+    const onValueChange = vi.fn()
+    render(
+      <Segmented
+        ariaLabel="时间范围"
+        value="today"
+        onValueChange={onValueChange}
+        options={[
+          { value: 'today', label: '今日实时' },
+          { value: '7d', label: '近7天' },
+          { value: '30d', label: '近30天' },
+        ]}
+      />,
+    )
+
+    const group = screen.getByRole('group', { name: '时间范围' })
+    fireEvent.keyDown(group, { key: 'ArrowRight' })
+    expect(onValueChange).toHaveBeenCalledWith('7d')
+
+    fireEvent.keyDown(group, { key: 'ArrowLeft' })
+    expect(onValueChange).toHaveBeenCalledWith('30d')
+  })
+
+  it('switches CopyButton into copied check state after successful copy', async () => {
+    const onCopy = vi.fn().mockResolvedValue(true)
+    render(<CopyButton onCopy={onCopy} title="复制密钥" copiedTitle="已复制密钥" />)
+
+    const btn = screen.getByRole('button', { name: '复制密钥' })
+    expect(btn).toHaveAttribute('data-copied', 'false')
+    fireEvent.click(btn)
+
+    await screen.findByRole('button', { name: '已复制密钥' })
+    expect(onCopy).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('button', { name: '已复制密钥' })).toHaveAttribute('data-copied', 'true')
+  })
+
+  it('adds cursor-pointer utility on Button variants', () => {
+    render(<Button type="button">操作</Button>)
+    expect(screen.getByRole('button', { name: '操作' }).className).toContain('cursor-pointer')
   })
 
   it('renders DataPagination and enforces page bounds', () => {

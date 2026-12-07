@@ -11,7 +11,9 @@ export function withThemeTransition(applyTheme: () => void): void {
   const root = document.documentElement
   const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)")
   if (typeof document.startViewTransition === "function" && !reduce?.matches) {
-    document.startViewTransition(() => applyTheme())
+    const transition = document.startViewTransition(() => applyTheme())
+    transition?.ready?.catch?.(() => {})
+    transition?.finished?.catch?.(() => {})
     return
   }
   root.dataset.uiThemeSwitching = "true"

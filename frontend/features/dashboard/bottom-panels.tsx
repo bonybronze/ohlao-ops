@@ -125,9 +125,9 @@ export const AlertFeed = memo(function AlertFeed() {
   return (
     <>
       <Card className="ops-surface ops-card-motion rounded-[var(--ui-panel-radius)] border shadow-none lg:h-100">
-        <CardHeader className="flex shrink-0 flex-col gap-2 px-4 pb-2 sm:flex-row sm:items-center sm:justify-between">
+        <CardHeader className="flex shrink-0 flex-row items-center justify-between gap-2 px-4 pb-2">
           <CardTitle className="text-base font-semibold">{"告警动态"}</CardTitle>
-          <div className="flex items-center gap-3 self-start sm:self-auto">
+          <div className="flex items-center gap-3">
             <span className="text-xs text-muted-foreground">
               {preview.data?.total ? `共 ${preview.data.total} 条` : ""}
             </span>
@@ -140,7 +140,12 @@ export const AlertFeed = memo(function AlertFeed() {
           {preview.loading ? (
             <p className="px-4 py-3 text-xs text-muted-foreground">{"加载中…"}</p>
           ) : items.length === 0 ? (
-            <p className="px-4 py-3 text-xs text-muted-foreground">{"暂无告警记录"}</p>
+            <div className="flex h-full min-h-40 flex-col items-center justify-center gap-2 px-4 py-8 text-center text-muted-foreground">
+              <span className="flex size-8 items-center justify-center rounded-full bg-muted/60">
+                <Bell className="size-4" aria-hidden="true" />
+              </span>
+              <p className="text-xs">{"暂无告警记录"}</p>
+            </div>
           ) : (
             <div className="max-h-80 overflow-y-auto overscroll-contain lg:h-full lg:max-h-none">
               <ul className="divide-y divide-border">
@@ -320,9 +325,9 @@ export const UpstreamAnnouncements = memo(function UpstreamAnnouncements() {
   return (
     <>
       <Card className="ops-surface ops-card-motion flex flex-col rounded-[var(--ui-panel-radius)] border shadow-none lg:h-100">
-        <CardHeader className="flex shrink-0 flex-col gap-2 px-4 pb-2 sm:flex-row sm:items-center sm:justify-between">
+        <CardHeader className="flex shrink-0 flex-row items-center justify-between gap-2 px-4 pb-2">
           <CardTitle className="text-base font-semibold">{"上游公告"}</CardTitle>
-          <div className="flex items-center gap-3 self-start sm:self-auto">
+          <div className="flex items-center gap-3">
             <span className="text-xs text-muted-foreground">
               {preview.data?.total ? `共 ${preview.data.total} 条` : ""}
             </span>
@@ -337,7 +342,12 @@ export const UpstreamAnnouncements = memo(function UpstreamAnnouncements() {
           {preview.loading ? (
             <p className="px-4 py-3 text-xs text-muted-foreground">{"加载中…"}</p>
           ) : items.length === 0 ? (
-            <p className="px-4 py-3 text-xs text-muted-foreground">{"暂无上游公告"}</p>
+            <div className="flex h-full min-h-40 flex-col items-center justify-center gap-2 px-4 py-8 text-center text-muted-foreground">
+              <span className="flex size-8 items-center justify-center rounded-full bg-muted/60">
+                <Clock3 className="size-4" aria-hidden="true" />
+              </span>
+              <p className="text-xs">{"暂无上游公告"}</p>
+            </div>
           ) : (
             <div className="max-h-80 overflow-y-auto overscroll-contain lg:h-full lg:max-h-none">
               <ul className="divide-y divide-border">
