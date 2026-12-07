@@ -168,13 +168,13 @@ describe('Wave 1 shared UI primitives', () => {
     expect(screen.getByText('12 / 15').className).toContain('tabular-nums')
   })
 
-  it('configures Toaster top-right offset to clear header and omits hardcoded position in main.tsx', () => {
+  it('configures Toaster centered below header with auto-dismiss duration and omits hardcoded position in main.tsx', () => {
     const sonnerSrc = fs.readFileSync(path.resolve(__dirname, '../ui/sonner.tsx'), 'utf8')
     const mainSrc = fs.readFileSync(path.resolve(__dirname, '../../src/main.tsx'), 'utf8')
 
-    expect(sonnerSrc).toContain("position = 'top-right'")
-    expect(sonnerSrc).toContain('top: 72, right: 16')
-    expect(sonnerSrc).toContain('top: 72, right: 12')
+    expect(sonnerSrc).toContain("position = 'top-center'")
+    expect(sonnerSrc).toContain('top: 68')
+    expect(sonnerSrc).toContain('duration = 2500')
     expect(mainSrc).toContain('<Toaster richColors closeButton />')
     expect(mainSrc).not.toContain('<Toaster richColors closeButton position="top-right"')
   })

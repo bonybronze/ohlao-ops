@@ -2,9 +2,11 @@ import { useTheme } from 'next-themes'
 import { Toaster as Sonner, ToasterProps } from 'sonner'
 
 const Toaster = ({
-  position = 'top-right',
-  offset = { top: 72, right: 16 },
-  mobileOffset = { top: 72, right: 12 },
+  position = 'top-center',
+  offset = { top: 68 },
+  mobileOffset = { top: 68 },
+  duration = 2500,
+  visibleToasts = 3,
   ...props
 }: ToasterProps) => {
   const { theme = 'system' } = useTheme()
@@ -15,6 +17,8 @@ const Toaster = ({
       position={position}
       offset={offset}
       mobileOffset={mobileOffset}
+      duration={duration}
+      visibleToasts={visibleToasts}
       className="toaster group"
       style={
         {

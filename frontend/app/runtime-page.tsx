@@ -120,12 +120,14 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
   const { refreshing: manualRefreshing, triggerRefresh } = useManualRefresh({
     onRefresh: async () => {
       if (schedulerView) return
-      await Promise.all([snapshot.refetch(), hotState.refetch()])
+      await Promise.all([snapshot.forceRefetch(), hotState.forceRefetch()])
       if (refreshInterval.ms > 0) {
         setNextRefreshAt(Date.now() + refreshInterval.ms)
       }
     },
-    loading: snapshot.loading || hotState.loading,
+    loading: snapshot.loading || hotState.loading || snapshot.fetching || hotState.fetching,
+    successMessage: "实时监控已刷新",
+    errorMessage: "实时监控刷新失败",
   })
 
   useEffect(() => {

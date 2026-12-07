@@ -58,7 +58,7 @@ export interface QueryState<T> {
   loading: boolean
   fetching: boolean
   error: string | null
-  refetch: () => void
+  refetch: () => Promise<void>
   setData: (data: T) => void
 }
 
@@ -217,7 +217,25 @@ function useApi<T>(path: string | null, watchRefreshOrOptions: boolean | UseApiO
     initialSnapshot ? { scope, serialized: initialSnapshot.serialized } : null,
   )
   const prevTriggerRef = useRef<{ scope: string; bump: number; mounted: boolean }>({ scope, bump, mounted: false })
-  const refetch = useCallback(() => setBump((b) => b + 1), [])
+  const pendingRefetchRef = useRef<Array<{ resolve: () => void; reject: (err: Error) => void }>>([])
+  const mountedRef = useRef(true)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      const pending = pendingRefetchRef.current.splice(0)
+      pending.forEach((waiter) => waiter.resolve())
+    }
+  }, [])
+
+  const refetch = useCallback(() => {
+    if (!mountedRef.current) return Promise.resolve()
+    return new Promise<void>((resolve, reject) => {
+      pendingRefetchRef.current.push({ resolve, reject })
+      setBump((b) => b + 1)
+    })
+  }, [])
 
   const setData = useCallback((nextData: T) => {
     if (path !== null) {
@@ -230,6 +248,7 @@ function useApi<T>(path: string | null, watchRefreshOrOptions: boolean | UseApiO
   }, [path, scope])
 
   useEffect(() => {
+    const waiters = pendingRefetchRef.current.splice(0)
     const prev = prevTriggerRef.current
     const isInitialOrPathChange = !prev.mounted || prev.scope !== scope
     const isManualRefetch = prev.mounted && prev.scope === scope && prev.bump !== bump
@@ -240,6 +259,7 @@ function useApi<T>(path: string | null, watchRefreshOrOptions: boolean | UseApiO
       setLoading(false)
       setFetching(false)
       setError(null)
+      waiters.forEach((waiter) => waiter.resolve())
       return
     }
     const cachedSnap = readSnapshot<T>(scope)
@@ -255,10 +275,12 @@ function useApi<T>(path: string | null, watchRefreshOrOptions: boolean | UseApiO
       setLoading(false)
       setFetching(false)
       setError(null)
+      waiters.forEach((waiter) => waiter.resolve())
       return
     }
 
     let cancelled = false
+    let settledError: Error | null = null
     const hasWarmData = (result?.scope === scope) || Boolean(cachedSnap)
     if (!hasWarmData) {
       setLoading(true)
@@ -283,10 +305,17 @@ function useApi<T>(path: string | null, watchRefreshOrOptions: boolean | UseApiO
         })
       })
       .catch((e: Error) => {
+        settledError = e
         if (cancelled) return
         setError(e.message)
       })
       .finally(() => {
+        if (settledError && !cancelled) {
+          const err = settledError
+          waiters.forEach((waiter) => waiter.reject(err))
+        } else {
+          waiters.forEach((waiter) => waiter.resolve())
+        }
         if (cancelled) return
         setLoading(false)
         setFetching(false)
@@ -635,16 +664,29 @@ export function useOHLaoRuntimeSnapshot(
     params.set("start", customStart)
     params.set("end", customEnd)
   }
-  return useApi<OHLaoRuntimeSnapshot>(enabled ? `/ohlao/runtime?${params.toString()}` : null, watchRefresh)
+  const path = enabled ? `/ohlao/runtime?${params.toString()}` : null
+  const query = useApi<OHLaoRuntimeSnapshot>(path, watchRefresh)
+  const { forceLoading, forceRefetch } = useForceRefetch<OHLaoRuntimeSnapshot>(path, query.setData)
+
+  return {
+    ...query,
+    fetching: query.fetching || forceLoading,
+    forceRefetch,
+  }
 }
 
 export function useOHLaoRuntimeHotState(window = "5m", watchRefresh = true, enabled = true) {
   const params = new URLSearchParams()
   params.set("window", window)
-  return useApi<OHLaoRuntimeHotStateSnapshot>(
-    enabled ? `/ohlao/runtime-hot-state?${params.toString()}` : null,
-    watchRefresh,
-  )
+  const path = enabled ? `/ohlao/runtime-hot-state?${params.toString()}` : null
+  const query = useApi<OHLaoRuntimeHotStateSnapshot>(path, watchRefresh)
+  const { forceLoading, forceRefetch } = useForceRefetch<OHLaoRuntimeHotStateSnapshot>(path, query.setData)
+
+  return {
+    ...query,
+    fetching: query.fetching || forceLoading,
+    forceRefetch,
+  }
 }
 
 export function useOHLaoSchedulerAccounts(q = "", limit = 80, enabled = true) {

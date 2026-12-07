@@ -131,12 +131,12 @@ export default function SchedulerPage() {
   }, [viewMode])
 
   const { refreshing: manualRefreshing, triggerRefresh } = useManualRefresh({
-    onRefresh: () => {
-      snapshot.refetch()
+    onRefresh: async () => {
+      const tasks: Promise<unknown>[] = [snapshot.refetch()]
       if (activeTab === "strategy") {
-        adaptive.refetch()
-        aiAdvisor.refetch()
+        tasks.push(adaptive.refetch(), aiAdvisor.refetch())
       }
+      await Promise.all(tasks)
     },
     successMessage: "调度状态已刷新",
   })

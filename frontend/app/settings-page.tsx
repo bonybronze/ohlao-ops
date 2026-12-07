@@ -140,13 +140,16 @@ export default function SettingsPage() {
   }, [captchaOpen])
 
   const { refreshing: manualRefreshing, triggerRefresh } = useManualRefresh({
-    onRefresh: () => {
-      query.refetch()
-      notifications.refetch()
-      accountingSource.refetch()
-      if (activeTab !== "notifications") captchas.refetch()
-      if (activeTab !== "captcha") notificationLogs.refetch()
-      if (activeTab === "system") backupStatus.refetch()
+    onRefresh: async () => {
+      const tasks: Promise<unknown>[] = [
+        query.refetch(),
+        notifications.refetch(),
+        accountingSource.refetch(),
+      ]
+      if (activeTab !== "notifications") tasks.push(captchas.refetch())
+      if (activeTab !== "captcha") tasks.push(notificationLogs.refetch())
+      if (activeTab === "system") tasks.push(backupStatus.refetch())
+      await Promise.all(tasks)
     },
     successMessage: "配置状态已刷新",
   })

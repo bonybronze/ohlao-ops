@@ -217,6 +217,57 @@ describe('queries.ts enabled gates, useQuery/useManualQuery, and OpsWorkspacePro
     expect(screen.getByTestId('probe')).toHaveTextContent('/ohlao/manual-check')
   })
 
+  it('resolves refetch() Promise only after async fetch finishes', async () => {
+    let resolveSecondFetch!: (value: Response) => void
+    let callCount = 0
+    const fetchMock = vi.fn(() => {
+      callCount += 1
+      if (callCount === 1) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ data: { version: 1 } }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        )
+      }
+      return new Promise<Response>((resolve) => {
+        resolveSecondFetch = resolve
+      })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    let latestRefetch!: () => Promise<void>
+    function Probe() {
+      const q = useQuery<{ version: number }>('/ohlao/refetch-check')
+      latestRefetch = q.refetch
+      return <span data-testid="ver">{q.data?.version ?? 'loading'}</span>
+    }
+
+    render(<Probe />)
+    await screen.findByText('1')
+
+    let finished = false
+    let refetchPromise!: Promise<void>
+    await act(async () => {
+      refetchPromise = latestRefetch().then(() => {
+        finished = true
+      })
+    })
+    expect(finished).toBe(false)
+
+    await act(async () => {
+      resolveSecondFetch(
+        new Response(JSON.stringify({ data: { version: 2 } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      )
+      await refetchPromise
+    })
+    expect(finished).toBe(true)
+    expect(screen.getByTestId('ver')).toHaveTextContent('2')
+  })
+
   it('falls back invalid selectedInstanceID to main centrally in OpsWorkspaceProvider', async () => {
     window.localStorage.setItem('ohlao_ops_selected_instance_v1', 'site:999')
 
