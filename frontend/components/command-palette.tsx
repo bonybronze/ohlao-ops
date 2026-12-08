@@ -295,7 +295,7 @@ export function CommandPalette() {
       },
     ]
 
-    const channelItems: PaletteCommand[] = (channels.data ?? []).slice(0, 24).map((ch) => ({
+    const channelItems: PaletteCommand[] = (channels.data ?? []).map((ch) => ({
       id: `channel:${ch.id}`,
       group: "上游渠道",
       title: ch.name,
@@ -333,8 +333,16 @@ export function CommandPalette() {
   }, [baseCommands, query, recentIDs])
 
   const filtered = useMemo(() => {
-    if (!query.trim()) return allCommands
-    return allCommands.filter((item) => matchesMultiTokenQuery(item, query))
+    const trimmed = query.trim()
+    if (!trimmed) {
+      let channelCount = 0
+      return allCommands.filter((item) => {
+        if (item.group !== "上游渠道") return true
+        channelCount += 1
+        return channelCount <= 24
+      })
+    }
+    return allCommands.filter((item) => matchesMultiTokenQuery(item, trimmed))
   }, [allCommands, query])
 
   const runCommand = useCallback((cmd: PaletteCommand) => {
@@ -357,6 +365,13 @@ export function CommandPalette() {
   }, [activeIndex, open])
 
   function handleInputKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return
+    if (event.key === "Escape" && query.trim().length > 0) {
+      event.preventDefault()
+      event.stopPropagation()
+      setQuery("")
+      return
+    }
     if (filtered.length === 0) return
     if (event.key === "ArrowDown") {
       event.preventDefault()
@@ -387,13 +402,18 @@ export function CommandPalette() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="overflow-hidden p-0 sm:max-w-xl" aria-label="全局命令面板">
+      <DialogContent showCloseButton={false} className="overflow-hidden p-0 sm:max-w-xl" aria-label="全局命令面板">
         <DialogTitle className="sr-only">全局命令面板</DialogTitle>
         <DialogDescription className="sr-only">输入运维意图、页面名、渠道名或本页操作，按回车直达执行。</DialogDescription>
         <div className="flex items-center gap-2 border-b border-border px-3.5 py-2.5">
           <Search className="size-4 shrink-0 text-muted-foreground" />
           <Input
             autoFocus
+            role="combobox"
+            aria-expanded={open}
+            aria-controls="ops-command-palette-list"
+            aria-activedescendant={filtered[activeIndex] ? `ops-cmd-opt-${activeIndex}` : undefined}
+            aria-autocomplete="list"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleInputKeyDown}
@@ -406,11 +426,31 @@ export function CommandPalette() {
           </kbd>
         </div>
 
-        <div className="max-h-[400px] overflow-y-auto p-2">
+        <div id="ops-command-palette-list" className="max-h-[400px] overflow-y-auto overscroll-contain p-2">
           {grouped.length === 0 ? (
-            <div className="space-y-2 py-8 text-center">
-              <p className="text-sm font-medium text-foreground">未找到匹配的页面、意图或渠道</p>
-              <p className="text-xs text-muted-foreground">试试输入「止损」「低价」「清理」「排障」「对账」或渠道关键词</p>
+            <div className="space-y-3 py-8 text-center">
+              <div className="space-y-1">
+                <p className="text-sm font-medium text-foreground">未找到匹配的页面、意图或渠道</p>
+                <p className="text-xs text-muted-foreground">试试输入「止损」「低价」「清理」「排障」「对账」或渠道关键词</p>
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {query.trim() ? (
+                  <button
+                    type="button"
+                    onClick={() => setQuery("")}
+                    className="inline-flex min-h-8 items-center rounded-md border border-brand/35 bg-brand/10 px-3 py-1 text-xs font-medium text-brand transition-colors hover:bg-brand/15"
+                  >
+                    清空搜索
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => goTo("/channels")}
+                  className="inline-flex min-h-8 items-center rounded-md border border-border bg-background px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                >
+                  前往渠道中心
+                </button>
+              </div>
             </div>
           ) : (
             <div className="space-y-3">
@@ -429,6 +469,7 @@ export function CommandPalette() {
                       return (
                         <button
                           key={item.id}
+                          id={`ops-cmd-opt-${index}`}
                           ref={(node) => {
                             optionRefs.current[index] = node
                           }}

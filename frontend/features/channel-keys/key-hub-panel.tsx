@@ -343,15 +343,16 @@ export function KeyHubPanel({
     return <ErrorAlert title="读取全网密钥池失败" message={error} onRetry={() => void loadHub()} />
   }
 
-  const s = data?.summary ?? {
-    total_keys: 0,
-    linked_keys: 0,
-    unlinked_keys: 0,
-    invalid_keys: 0,
-    arbitrage_keys: 0,
-    inverted_keys: 0,
-    standby_approved: 0,
-    channel_count: 0,
+  const rawSummary = data?.summary
+  const s = {
+    total_keys: rawSummary?.total_keys ?? 0,
+    linked_keys: rawSummary?.linked_keys ?? 0,
+    unlinked_keys: rawSummary?.unlinked_keys ?? 0,
+    invalid_keys: rawSummary?.invalid_keys ?? 0,
+    arbitrage_keys: rawSummary?.arbitrage_keys ?? 0,
+    inverted_keys: rawSummary?.inverted_keys ?? 0,
+    standby_approved: rawSummary?.standby_approved ?? 0,
+    channel_count: rawSummary?.channel_count ?? 0,
   }
 
   const pills: Array<{ id: HubFilter; label: string; count: number; tone?: string }> = [
@@ -470,8 +471,8 @@ export function KeyHubPanel({
               <SearchInput
                 value={search}
                 onChange={setSearch}
-                placeholder="搜渠道、密钥名、上游分组或标签…"
-                className="w-full sm:w-64"
+                placeholder="搜渠道、密钥、分组或标签"
+                className="w-full sm:w-72"
               />
             </div>
           </div>

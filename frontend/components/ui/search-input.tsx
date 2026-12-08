@@ -55,8 +55,8 @@ export function SearchInput({
         aria-label={ariaLabel ?? placeholder}
         disabled={disabled}
         className={cn(
-          "h-8 rounded-[var(--ui-radius)] bg-background pl-8 text-xs transition-colors",
-          (showClear || showSlash) && "pr-7",
+          "h-8 rounded-[var(--ui-radius)] bg-background pl-8 text-xs text-ellipsis transition-colors",
+          (showClear || showSlash) && "pr-9",
           inputClassName,
         )}
       />

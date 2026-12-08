@@ -58,16 +58,16 @@ export function RateGuardStatus({
   const [showUnknownSamples, setShowUnknownSamples] = useState(false)
   const [savingEmergency, setSavingEmergency] = useState(false)
   const status = query.data
-  const state = states[status?.state ?? "unknown"]
-  const failures = status?.channels.filter((channel) => channel.failed) ?? []
+  const state = states[status?.state ?? "unknown"] ?? states.unknown
+  const failures = (status?.channels ?? []).filter((channel) => channel.failed)
   const breakdownItems = status?.unknown_breakdown
     ? unknownReasonMeta
         .map((meta) => ({ ...meta, count: status.unknown_breakdown?.[meta.key] ?? 0 }))
         .filter((item) => item.count > 0)
     : []
   const unknownSamples = status?.unknown_samples ?? []
-  const emergencyAuto = adaptiveQuery.data?.config.emergencyAuto ?? false
-  const emergencyManual = adaptiveQuery.data?.config.emergencyManual ?? false
+  const emergencyAuto = adaptiveQuery.data?.config?.emergencyAuto ?? false
+  const emergencyManual = adaptiveQuery.data?.config?.emergencyManual ?? false
 
   async function updateEmergency(patch: { emergency_auto?: boolean; emergency_manual?: boolean }) {
     setSavingEmergency(true)
@@ -129,18 +129,18 @@ export function RateGuardStatus({
         <>
           <dl className="grid gap-3 border-t border-border px-4 py-3 sm:grid-cols-3 sm:gap-6">
             <div className="min-w-0">
-              <dt className="flex items-center justify-between gap-2 text-muted-foreground">关系覆盖<span className="font-mono text-foreground">{status.coverage_percent == null ? "待采样" : `${status.coverage_percent.toFixed(1)}%`}</span></dt>
-              <dd className="mt-1.5"><span className="font-mono text-base tabular-nums">{status.covered_relations}<span className="text-xs text-muted-foreground"> / {status.total_relations}</span></span>
+              <dt className="flex items-center justify-between gap-2 text-muted-foreground">关系覆盖<span className="font-mono text-foreground">{typeof status.coverage_percent === "number" && Number.isFinite(status.coverage_percent) ? `${status.coverage_percent.toFixed(1)}%` : "待采样"}</span></dt>
+              <dd className="mt-1.5"><span className="font-mono text-base tabular-nums">{status.covered_relations ?? 0}<span className="text-xs text-muted-foreground"> / {status.total_relations ?? 0}</span></span>
                 <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="关系覆盖率" aria-valuenow={status.coverage_percent ?? undefined} aria-valuemin={0} aria-valuemax={100}><div className="h-full rounded-full bg-primary" style={{ width: `${status.coverage_percent ?? 0}%` }} /></div>
               </dd>
             </div>
-            <div><dt className="text-muted-foreground">暂停待恢复</dt><dd className="mt-1.5 font-mono text-base tabular-nums">{status.recovery_relations}<span className="ml-2 font-sans text-xs text-muted-foreground">启用 {status.active_relations} · 豁免 {status.exempt_relations}</span></dd></div>
-            <div><dt className="text-muted-foreground">本轮处理</dt><dd className="mt-1.5 text-sm">移除 <span className="font-mono tabular-nums">{status.paused_groups}</span><span className="mx-2 text-muted-foreground">/</span>恢复 <span className="font-mono tabular-nums">{status.recovered_groups}</span></dd></div>
+            <div><dt className="text-muted-foreground">暂停待恢复</dt><dd className="mt-1.5 font-mono text-base tabular-nums">{status.recovery_relations ?? 0}<span className="ml-2 font-sans text-xs text-muted-foreground">启用 {status.active_relations ?? 0} · 豁免 {status.exempt_relations ?? 0}</span></dd></div>
+            <div><dt className="text-muted-foreground">本轮处理</dt><dd className="mt-1.5 text-sm">移除 <span className="font-mono tabular-nums">{status.paused_groups ?? 0}</span><span className="mx-2 text-muted-foreground">/</span>恢复 <span className="font-mono tabular-nums">{status.recovered_groups ?? 0}</span></dd></div>
           </dl>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border px-4 py-2 text-muted-foreground">
             <span className="inline-flex items-center gap-1.5" title={dateTime(status.last_run_at)}><Clock3 className="size-3.5" />最近执行 {status.last_run_at ? relativeTime(status.last_run_at) : "尚无记录"}</span>
             {status.next_scheduled_at ? <span>下轮计划 {dateTime(status.next_scheduled_at)}</span> : null}
-            <span className="tabular-nums">本轮耗时 {(status.duration_ms / 1000).toFixed(1)}s</span>
+            <span className="tabular-nums">本轮耗时 {typeof status.duration_ms === "number" && Number.isFinite(status.duration_ms) ? `${(status.duration_ms / 1000).toFixed(1)}s` : "—"}</span>
           </div>
           {status.write_disabled ? <p className="px-4 pb-3 text-muted-foreground">当前只采集和比较，不自动移除或恢复账号分组。</p> : null}
           {status.state === "stale" || status.state === "failed" || status.state === "unknown" ? (
