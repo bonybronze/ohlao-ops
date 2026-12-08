@@ -502,6 +502,13 @@ type NotificationsConfig struct {
 	SchedulerKeyErrorRateThresholdPct        float64 `mapstructure:"schedulerKeyErrorRateThresholdPct" yaml:"schedulerKeyErrorRateThresholdPct" json:"schedulerKeyErrorRateThresholdPct"`
 	SchedulerKeyErrorMinRequests1m           int     `mapstructure:"schedulerKeyErrorMinRequests1m" yaml:"schedulerKeyErrorMinRequests1m" json:"schedulerKeyErrorMinRequests1m"`
 	SchedulerKeyAlertCooldownMinutes         int     `mapstructure:"schedulerKeyAlertCooldownMinutes" yaml:"schedulerKeyAlertCooldownMinutes" json:"schedulerKeyAlertCooldownMinutes"`
+	QuietHoursEnabled                        bool    `mapstructure:"quietHoursEnabled" yaml:"quietHoursEnabled" json:"quietHoursEnabled"`
+	QuietHoursStart                          string  `mapstructure:"quietHoursStart" yaml:"quietHoursStart" json:"quietHoursStart"`
+	QuietHoursEnd                            string  `mapstructure:"quietHoursEnd" yaml:"quietHoursEnd" json:"quietHoursEnd"`
+	RelevanceFilterEnabled                   bool    `mapstructure:"relevanceFilterEnabled" yaml:"relevanceFilterEnabled" json:"relevanceFilterEnabled"`
+	AutopilotAlertCooldownMinutes            int     `mapstructure:"autopilotAlertCooldownMinutes" yaml:"autopilotAlertCooldownMinutes" json:"autopilotAlertCooldownMinutes"`
+	MorningDigestCron                        string  `mapstructure:"morningDigestCron" yaml:"morningDigestCron" json:"morningDigestCron"`
+	EveningDigestCron                        string  `mapstructure:"eveningDigestCron" yaml:"eveningDigestCron" json:"eveningDigestCron"`
 	SendMaxAttempts                          int     `mapstructure:"sendMaxAttempts" yaml:"sendMaxAttempts" json:"sendMaxAttempts"`
 }
 
@@ -886,6 +893,13 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("notifications.schedulerKeyErrorRateThresholdPct", 0)
 	v.SetDefault("notifications.schedulerKeyErrorMinRequests1m", 10)
 	v.SetDefault("notifications.schedulerKeyAlertCooldownMinutes", 30)
+	v.SetDefault("notifications.quietHoursEnabled", false)
+	v.SetDefault("notifications.quietHoursStart", "23:30")
+	v.SetDefault("notifications.quietHoursEnd", "08:30")
+	v.SetDefault("notifications.relevanceFilterEnabled", false)
+	v.SetDefault("notifications.autopilotAlertCooldownMinutes", 15)
+	v.SetDefault("notifications.morningDigestCron", "0 0 9 * * *")
+	v.SetDefault("notifications.eveningDigestCron", "0 0 22 * * *")
 	v.SetDefault("notifications.sendMaxAttempts", 3)
 
 	v.SetDefault("proxy.protocol", "http")

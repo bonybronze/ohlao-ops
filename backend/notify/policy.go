@@ -1,6 +1,7 @@
 package notify
 
 import (
+	"context"
 	"fmt"
 	"math"
 	"strings"
@@ -36,6 +37,12 @@ type Policy struct {
 	SchedulerKeyErrorMinRequests1m           int64
 	SchedulerKeyAlertCooldown                time.Duration
 	SecurityAlertCooldown                    time.Duration
+	AutopilotAlertCooldown                   time.Duration
+	QuietHoursEnabled                        bool
+	QuietHoursStart                          string
+	QuietHoursEnd                            string
+	RelevanceFilterEnabled                   bool
+	PublicBaseURL                            string
 	SendMaxAttempts                          int
 }
 
@@ -214,4 +221,139 @@ func arrowFor(oldV, newV float64) string {
 	default:
 		return "调整"
 	}
+}
+
+// DefaultSeverityForEvent returns the canonical P0/P1/P2 severity for an event.
+func DefaultSeverityForEvent(event storage.NotificationEvent) string {
+	switch event {
+	case storage.EventRealCostSurgePaused,
+		storage.EventAutopilotBlastBreaker,
+		storage.EventRateGuardPaused,
+		storage.EventSecurityAlert,
+		storage.EventSecurityFundAnomaly,
+		storage.EventSecurityTrafficAttack:
+		return SeverityP0
+	case storage.EventDailyAutopilotDigest,
+		storage.EventRateGuardRecovered,
+		storage.EventRateAdded,
+		storage.EventAnnouncement:
+		return SeverityP2
+	default:
+		return SeverityP1
+	}
+}
+
+// EffectiveSeverity normalizes explicit msg.Severity or falls back to event default.
+func EffectiveSeverity(msg Message) string {
+	switch strings.ToLower(strings.TrimSpace(msg.Severity)) {
+	case SeverityP0:
+		return SeverityP0
+	case SeverityP1:
+		return SeverityP1
+	case SeverityP2:
+		return SeverityP2
+	default:
+		return DefaultSeverityForEvent(msg.Event)
+	}
+}
+
+// DecisionCard represents a structured 4-section operational alert/opportunity card.
+type DecisionCard struct {
+	Event       storage.NotificationEvent
+	Severity    string
+	ChannelID   uint
+	CooldownKey uint
+	ModelName   string
+	Headline    string
+	AccountLine string
+	ActionTaken string
+	Redundancy  string
+	NextStep    string
+	DeepLink    string
+}
+
+// BuildDecisionCardMessage constructs a concise, scannable 4-section operational card.
+func BuildDecisionCardMessage(card DecisionCard) Message {
+	sev := strings.ToLower(strings.TrimSpace(card.Severity))
+	if sev == "" {
+		sev = DefaultSeverityForEvent(card.Event)
+	}
+	sevTag := strings.ToUpper(sev)
+	subject := strings.TrimSpace(card.Headline)
+	if subject != "" && !strings.HasPrefix(subject, "[") && !strings.HasPrefix(subject, "【") {
+		subject = fmt.Sprintf("[%s] %s", sevTag, subject)
+	}
+
+	var b strings.Builder
+	if s := strings.TrimSpace(card.AccountLine); s != "" {
+		fmt.Fprintf(&b, "账目与变动：%s\n", s)
+	}
+	if s := strings.TrimSpace(card.ActionTaken); s != "" {
+		fmt.Fprintf(&b, "系统已执行：%s\n", s)
+	}
+	if s := strings.TrimSpace(card.Redundancy); s != "" {
+		fmt.Fprintf(&b, "当前容灾态：%s\n", s)
+	}
+	if s := strings.TrimSpace(card.NextStep); s != "" {
+		fmt.Fprintf(&b, "建议下一步：%s\n", s)
+	}
+	fmt.Fprintf(&b, "时间：%s", time.Now().Format("2006-01-02 15:04"))
+
+	return Message{
+		Event:       card.Event,
+		Severity:    sev,
+		ChannelID:   card.ChannelID,
+		CooldownKey: card.CooldownKey,
+		ModelName:   card.ModelName,
+		DeepLink:    strings.TrimSpace(card.DeepLink),
+		ActionHint:  strings.TrimSpace(card.NextStep),
+		Subject:     subject,
+		Body:        strings.TrimSpace(b.String()),
+	}
+}
+
+// RateImpactAssessment describes how an upstream group change affects local Sub2API groups.
+type RateImpactAssessment struct {
+	Relevant      bool
+	ImpactedCount int
+	Arbitrage     bool
+	Severity      string
+	SummaryLines  []string
+	DeepLink      string
+	ActionHint    string
+}
+
+// RateImpactEnricher optionally inspects upstream rate/structure changes against live Sub2API bindings.
+type RateImpactEnricher func(ctx context.Context, channel *storage.Channel, event storage.NotificationEvent, changes []RateChange) *RateImpactAssessment
+
+// IsWithinQuietHours reports whether t falls inside [startHHMM, endHHMM] (supporting overnight spans like 23:30-08:30).
+func IsWithinQuietHours(t time.Time, startHHMM, endHHMM string) bool {
+	startMin, ok1 := parseHHMMMinutes(startHHMM)
+	endMin, ok2 := parseHHMMMinutes(endHHMM)
+	if !ok1 || !ok2 || startMin == endMin {
+		return false
+	}
+	loc := time.FixedZone("Asia/Shanghai", 8*60*60)
+	local := t.In(loc)
+	cur := local.Hour()*60 + local.Minute()
+	if startMin < endMin {
+		return cur >= startMin && cur < endMin
+	}
+	// Overnight window: e.g. 23:30 -> 08:30
+	return cur >= startMin || cur < endMin
+}
+
+func parseHHMMMinutes(raw string) (int, bool) {
+	parts := strings.Split(strings.TrimSpace(raw), ":")
+	if len(parts) != 2 {
+		return 0, false
+	}
+	var h, m int
+	if _, err := fmt.Sscanf(parts[0], "%d", &h); err != nil || h < 0 || h > 23 {
+		return 0, false
+	}
+	if _, err := fmt.Sscanf(parts[1], "%d", &m); err != nil || m < 0 || m > 59 {
+		return 0, false
+	}
+	return h*60 + m, true
 }

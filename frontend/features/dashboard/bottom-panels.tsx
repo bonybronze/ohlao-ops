@@ -61,6 +61,14 @@ const eventMeta: Record<NotificationEvent, { icon: LucideIcon; cls: string }> = 
   security_alert: { icon: ShieldX, cls: "text-danger" },
   security_fund_anomaly: { icon: AlertTriangle, cls: "text-danger" },
   security_traffic_attack: { icon: ShieldX, cls: "text-danger" },
+  real_cost_surge_paused: { icon: ShieldX, cls: "text-danger" },
+  upstream_key_invalidated: { icon: Trash2, cls: "text-danger" },
+  group_redundancy_degraded: { icon: AlertTriangle, cls: "text-warning" },
+  autopilot_standby_promoted: { icon: ArrowUpRight, cls: "text-success" },
+  model_catalog_drift: { icon: AlertTriangle, cls: "text-warning" },
+  arbitrage_opportunity: { icon: Plus, cls: "text-success" },
+  daily_autopilot_digest: { icon: Bell, cls: "text-brand" },
+  autopilot_blast_breaker: { icon: ShieldX, cls: "text-danger" },
 }
 
 const FEED_PREVIEW_SIZE = 10

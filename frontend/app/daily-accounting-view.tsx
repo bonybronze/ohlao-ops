@@ -439,6 +439,7 @@ export default function DailyAccountingView() {
       <PageHeader
         icon={<Calculator className="size-4" />}
         title="历史日结对账"
+        description="逐日确认渠道与主站双账一致性、处理补采队列与外购成本"
         filters={(
           <>
             <Segmented

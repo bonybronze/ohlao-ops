@@ -9,6 +9,7 @@ import { KpiRow } from "@/features/dashboard/kpi-row"
 import { MultiplierChanges } from "@/features/dashboard/multiplier-changes"
 import { OnboardingGuide } from "@/features/dashboard/onboarding-guide"
 import { WorkbenchAlertsCenter } from "@/features/dashboard/workbench-alerts-center"
+import { WorkbenchAutopilotStrip } from "@/features/dashboard/workbench-autopilot-strip"
 import { useIgnoredErrorClasses } from "@/lib/error-ignore-filter"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import {
@@ -79,9 +80,10 @@ function MainInstanceHome() {
   )
 
   return (
-    <>
+    <div className="space-y-4">
       <OnboardingGuide />
       <KpiRow />
+      <WorkbenchAutopilotStrip enabled={sub2Connected} />
       <WorkbenchAlertsCenter
         sub2Connected={sub2Connected}
         channels={channelList}
@@ -108,7 +110,7 @@ function MainInstanceHome() {
         <div className="flex min-h-0 min-w-0 flex-col lg:col-span-2"><MultiplierChanges /></div>
       </div>
       <BottomPanels />
-    </>
+    </div>
   )
 }
 

@@ -155,7 +155,16 @@ func RunOHLaoRateMarginGuard(ctx context.Context, d *Deps) (runErr error) {
 	scanStatus.ResumeAfterAccountID = previous.ResumeAfterAccountID
 	scanStatus.ResumeAfterGroupID = previous.ResumeAfterGroupID
 	scanStatus.LegacyResumeAfterAccountID = previous.LegacyResumeAfterAccountID
-	states := buildOHLaoRateGuardStates(items)
+	autopilotPolicy := loadOHLaoAutopilotPolicy(ctx, d.DB)
+	var states map[ohlaoRateGuardGroupKey]*ohlaoRateGuardGroupState
+	if autopilotPolicy.Enabled && (autopilotPolicy.Mode == autopilotModeStopLoss || autopilotPolicy.Mode == autopilotModeFull) {
+		states = buildOHLaoRateGuardStatesWithPolicy(items, autopilotPolicy.MinNetMarginPct, autopilotPolicy.SellerDiscountFactorPct)
+		if !writeDisabled && autopilotPolicy.SyncAccountCostEnabled {
+			syncEffectiveCostsToSub2API(ctx, d, db, writer, items, autopilotPolicy)
+		}
+	} else {
+		states = buildOHLaoRateGuardStates(items)
+	}
 	emergencyGroups := map[int64]bool{}
 	if !writeDisabled && !manualEmergency {
 		emergencyGroups, err = syncOHLaoRateGuardEmergencyGroups(ctx, db, d.DB, writer, d, states, autoEmergency)
@@ -748,6 +757,48 @@ func loadOHLaoRateGuardAccountKeyBaselines(ctx context.Context, subDB *sql.DB, o
 }
 
 func buildOHLaoRateGuardStates(items []ohlaoRateMonitorItem) map[ohlaoRateGuardGroupKey]*ohlaoRateGuardGroupState {
+	return buildOHLaoRateGuardStatesWithPolicy(items, 0, 0)
+}
+
+func effectiveMarginForGuard(item ohlaoRateMonitorItem) *float64 {
+	if item.EffectiveMargin != nil {
+		return item.EffectiveMargin
+	}
+	return item.Margin
+}
+
+func effectiveCostForGuard(item ohlaoRateMonitorItem) float64 {
+	if item.EffectiveUpstreamRatio != nil && *item.EffectiveUpstreamRatio > 0 {
+		return *item.EffectiveUpstreamRatio
+	}
+	if item.UpstreamRatio != nil && *item.UpstreamRatio > 0 {
+		return *item.UpstreamRatio
+	}
+	return 0
+}
+
+func isOHLaoRateItemInverted(item ohlaoRateMonitorItem, minNetMarginPct, sellerDiscountPct float64) bool {
+	margin := effectiveMarginForGuard(item)
+	if margin == nil {
+		return false
+	}
+	if minNetMarginPct > 0 || sellerDiscountPct > 0 {
+		if item.LocalRatio > 0 {
+			cost := effectiveCostForGuard(item)
+			netSell := item.LocalRatio * (1 - sellerDiscountPct/100.0)
+			if netSell <= 0 {
+				return cost > 0
+			}
+			maxAllowedCost := netSell * (1 - minNetMarginPct/100.0)
+			if cost > maxAllowedCost+ohlaoRateGuardMarginEpsilon {
+				return true
+			}
+		}
+	}
+	return *margin < -ohlaoRateGuardInversionLimit
+}
+
+func buildOHLaoRateGuardStatesWithPolicy(items []ohlaoRateMonitorItem, minNetMarginPct, sellerDiscountPct float64) map[ohlaoRateGuardGroupKey]*ohlaoRateGuardGroupState {
 	states := make(map[ohlaoRateGuardGroupKey]*ohlaoRateGuardGroupState)
 	for _, item := range items {
 		if item.AccountID <= 0 || item.LocalGroupID <= 0 || !item.ChannelMonitorEnabled || item.RateGuardExempt {
@@ -766,12 +817,12 @@ func buildOHLaoRateGuardStates(items []ohlaoRateMonitorItem) map[ohlaoRateGuardG
 			}
 			states[key] = state
 		}
-		if !item.Matched || item.UpstreamRatio == nil || item.Margin == nil {
+		if !item.Matched || item.UpstreamRatio == nil || effectiveMarginForGuard(item) == nil {
 			state.Unknown++
 			continue
 		}
 		state.Observed = append(state.Observed, item)
-		if *item.Margin < -ohlaoRateGuardInversionLimit {
+		if isOHLaoRateItemInverted(item, minNetMarginPct, sellerDiscountPct) {
 			state.Inverted = append(state.Inverted, item)
 		}
 	}
@@ -923,7 +974,8 @@ func decideOHLaoRateGuardAction(assignmentExists bool, guardPaused bool, state *
 	}
 	if guardPaused {
 		for _, item := range state.Observed {
-			if item.Margin == nil || *item.Margin+ohlaoRateGuardMarginEpsilon < recoveryMargin {
+			m := effectiveMarginForGuard(item)
+			if m == nil || *m+ohlaoRateGuardMarginEpsilon < recoveryMargin {
 				return ohlaoRateGuardActionNone
 			}
 		}
@@ -1140,23 +1192,38 @@ func buildOHLaoRateGuardMessage(action string, channelID uint, channelName strin
 	fmt.Fprintf(&body, "渠道：%s\n状态：%s\n", channelName, statusLine)
 	for _, transition := range transitions {
 		item := transition.Item
-		fmt.Fprintf(&body, "· %s：我方 %s 倍率 %s，上游 %s %s，差额 %s\n",
+		effMargin := effectiveMarginForGuard(item)
+		effCost := item.UpstreamRatio
+		if item.EffectiveUpstreamRatio != nil && *item.EffectiveUpstreamRatio > 0 {
+			effCost = item.EffectiveUpstreamRatio
+		}
+		fmt.Fprintf(&body, "· %s：我方 %s 倍率 %s，上游 %s 折后 %s，差额 %s\n",
 			emptyAsDash(transition.AccountName),
 			emptyAsDash(item.LocalGroup),
 			formatOHLaoRateRatio(item.LocalRatio),
 			emptyAsDash(item.UpstreamGroup),
-			formatOHLaoRateRatioPtr(item.UpstreamRatio),
-			formatOHLaoRateMargin(item.Margin),
+			formatOHLaoRateRatioPtr(effCost),
+			formatOHLaoRateMargin(effMargin),
 		)
 	}
 	modelName := ""
+	deepLink := "/rates"
 	if len(transitions) > 0 {
 		modelName = transitions[0].Item.LocalGroup
+		if transitions[0].Item.LocalGroupID > 0 {
+			deepLink = fmt.Sprintf("/rates?group_id=%d", transitions[0].Item.LocalGroupID)
+		}
+	}
+	severity := notify.SeverityP0
+	if action == ohlaoRateGuardActionRecover {
+		severity = notify.SeverityP2
 	}
 	return notify.Message{
 		Event:     event,
+		Severity:  severity,
 		ChannelID: channelID,
 		ModelName: modelName,
+		DeepLink:  deepLink,
 		Subject:   subject,
 		Body:      strings.TrimSpace(body.String()),
 	}

@@ -95,6 +95,9 @@ vi.mock('@/lib/queries', async (importOriginal) => {
   }),
   useOHLaoRuntimeSnapshot: () => ({ data: null, loading: false, error: null, refetch: vi.fn() }),
   useOHLaoRuntimeHotState: () => ({ data: null, loading: false, error: null, refetch: vi.fn() }),
+  useOHLaoOfficialTelemetry: () => ({ data: null, loading: false, fetching: false, error: null, refetch: vi.fn(), forceRefetch: vi.fn() }),
+  useOHLaoAutopilotOverview: () => ({ data: null, loading: false, fetching: false, error: null, refetch: vi.fn(), setData: vi.fn() }),
+  useOHLaoKeyHubOverview: () => ({ data: null, loading: false, fetching: false, error: null, refetch: vi.fn(), setData: vi.fn() }),
   useOHLaoAutoPricingOverview: () => ({
     data: mockAutoPricingOverview,
     loading: false,

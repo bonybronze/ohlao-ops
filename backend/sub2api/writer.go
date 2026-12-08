@@ -72,6 +72,22 @@ type Writer interface {
 	UpsertSchedulerSettings(ctx context.Context, settings map[string]string, outboxPayload map[string]any) error
 }
 
+// AccountRateResult describes the outcome of updating account cost multiplier.
+type AccountRateResult struct {
+	ID             int64
+	RateMultiplier float64
+}
+
+// ExtendedWriter adds optional autopilot mutations (cost multiplier sync,
+// per-group priority, and safe model_mapping updates) without breaking legacy
+// Writer test stubs.
+type ExtendedWriter interface {
+	Writer
+	SetAccountRateMultiplier(ctx context.Context, accountID int64, rateMultiplier float64, reason string) (*AccountRateResult, error)
+	SetAccountModelMapping(ctx context.Context, accountID int64, mapping map[string]string, reason string) error
+	SetAccountGroupPriority(ctx context.Context, accountID, groupID int64, priority int64, reason string) error
+}
+
 // WriterConfig configures API vs DB write routing.
 type WriterConfig struct {
 	Mode              string
@@ -328,6 +344,74 @@ func (w *apiWriter) RestoreAccountToGroup(ctx context.Context, accountID, groupI
 		return false, err
 	}
 	return true, nil
+}
+
+func (w *apiWriter) SetAccountRateMultiplier(ctx context.Context, accountID int64, rateMultiplier float64, reason string) (*AccountRateResult, error) {
+	if WriteDisabled() {
+		return nil, ErrWriteDisabled
+	}
+	if accountID <= 0 {
+		return nil, fmt.Errorf("%w: invalid account id", ErrNotFound)
+	}
+	if rateMultiplier < 0 {
+		return nil, errors.New("rate_multiplier must be >= 0")
+	}
+	if err := w.doJSON(ctx, http.MethodPut, fmt.Sprintf("/api/v1/admin/accounts/%d", accountID), map[string]any{
+		"rate_multiplier": rateMultiplier,
+	}, nil); err != nil {
+		return nil, err
+	}
+	return &AccountRateResult{ID: accountID, RateMultiplier: rateMultiplier}, nil
+}
+
+func (w *apiWriter) SetAccountModelMapping(ctx context.Context, accountID int64, mapping map[string]string, reason string) error {
+	if WriteDisabled() {
+		return ErrWriteDisabled
+	}
+	if accountID <= 0 {
+		return fmt.Errorf("%w: invalid account id", ErrNotFound)
+	}
+	if w.openDB != nil {
+		return updateAccountModelMappingInDB(ctx, w.openDB, nil, accountID, mapping, reason)
+	}
+	var current struct {
+		Data struct {
+			Credentials map[string]any `json:"credentials"`
+		} `json:"data"`
+	}
+	if err := w.doJSON(ctx, http.MethodGet, fmt.Sprintf("/api/v1/admin/accounts/%d", accountID), nil, &current); err != nil {
+		return err
+	}
+	creds := current.Data.Credentials
+	if creds == nil {
+		creds = map[string]any{}
+	}
+	mapped := make(map[string]any, len(mapping))
+	for k, v := range mapping {
+		if strings.TrimSpace(k) != "" && strings.TrimSpace(v) != "" {
+			mapped[strings.TrimSpace(k)] = strings.TrimSpace(v)
+		}
+	}
+	creds["model_mapping"] = mapped
+	return w.doJSON(ctx, http.MethodPut, fmt.Sprintf("/api/v1/admin/accounts/%d", accountID), map[string]any{
+		"credentials": creds,
+	}, nil)
+}
+
+func (w *apiWriter) SetAccountGroupPriority(ctx context.Context, accountID, groupID int64, priority int64, reason string) error {
+	if WriteDisabled() {
+		return ErrWriteDisabled
+	}
+	if accountID <= 0 || groupID <= 0 {
+		return fmt.Errorf("%w: invalid account or group id", ErrNotFound)
+	}
+	if w.openDB != nil {
+		if err := updateAccountGroupPriorityInDB(ctx, w.openDB, nil, accountID, groupID, priority, reason); err == nil {
+			return nil
+		}
+	}
+	_, err := w.SetAccountPriority(ctx, accountID, priority, reason)
+	return err
 }
 
 func (w *apiWriter) ClearLegacyRateGuardPause(ctx context.Context, accountID int64, reasonPrefixes []string, invertedGroupIDs []int64, outboxPayload map[string]any) (bool, error) {
@@ -946,6 +1030,177 @@ func (w *dbWriter) UpsertSchedulerSettings(ctx context.Context, settings map[str
 	}
 	if w.fullRebuildOutbox != nil {
 		if err := w.fullRebuildOutbox(ctx, tx, outboxPayload); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func (w *dbWriter) SetAccountRateMultiplier(ctx context.Context, accountID int64, rateMultiplier float64, reason string) (*AccountRateResult, error) {
+	if WriteDisabled() {
+		return nil, ErrWriteDisabled
+	}
+	if accountID <= 0 {
+		return nil, fmt.Errorf("%w: invalid account id", ErrNotFound)
+	}
+	if rateMultiplier < 0 {
+		return nil, errors.New("rate_multiplier must be >= 0")
+	}
+	db, err := w.openDB(ctx)
+	if err != nil {
+		return nil, err
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+
+	var updatedID int64
+	if err := tx.QueryRowContext(ctx, `
+		update accounts
+		set rate_multiplier = $2,
+		    updated_at = now()
+		where id = $1 and deleted_at is null
+		returning id
+	`, accountID, rateMultiplier).Scan(&updatedID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, fmt.Errorf("%w: account not found", ErrNotFound)
+		}
+		return nil, err
+	}
+	if w.outbox != nil {
+		if err := w.outbox(ctx, tx, updatedID, map[string]any{
+			"source":          "ohlao-ops-autopilot",
+			"rate_multiplier": rateMultiplier,
+			"reason":          reason,
+		}); err != nil {
+			return nil, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return &AccountRateResult{ID: updatedID, RateMultiplier: rateMultiplier}, nil
+}
+
+func (w *dbWriter) SetAccountModelMapping(ctx context.Context, accountID int64, mapping map[string]string, reason string) error {
+	if WriteDisabled() {
+		return ErrWriteDisabled
+	}
+	return updateAccountModelMappingInDB(ctx, w.openDB, w.outbox, accountID, mapping, reason)
+}
+
+func (w *dbWriter) SetAccountGroupPriority(ctx context.Context, accountID, groupID int64, priority int64, reason string) error {
+	if WriteDisabled() {
+		return ErrWriteDisabled
+	}
+	return updateAccountGroupPriorityInDB(ctx, w.openDB, w.outbox, accountID, groupID, priority, reason)
+}
+
+func updateAccountModelMappingInDB(
+	ctx context.Context,
+	openDB func(context.Context) (*sql.DB, error),
+	outbox OutboxEnqueuer,
+	accountID int64,
+	mapping map[string]string,
+	reason string,
+) error {
+	if openDB == nil {
+		return errors.New("sub2api db opener is not configured")
+	}
+	if accountID <= 0 {
+		return fmt.Errorf("%w: invalid account id", ErrNotFound)
+	}
+	clean := make(map[string]string, len(mapping))
+	for k, v := range mapping {
+		tk, tv := strings.TrimSpace(k), strings.TrimSpace(v)
+		if tk != "" && tv != "" {
+			clean[tk] = tv
+		}
+	}
+	raw, err := json.Marshal(clean)
+	if err != nil {
+		return err
+	}
+	db, err := openDB(ctx)
+	if err != nil {
+		return err
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	var updatedID int64
+	if err := tx.QueryRowContext(ctx, `
+		update accounts
+		set credentials = jsonb_set(coalesce(credentials, '{}'::jsonb), '{model_mapping}', $2::jsonb, true),
+		    updated_at = now()
+		where id = $1 and deleted_at is null
+		returning id
+	`, accountID, string(raw)).Scan(&updatedID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("%w: account not found", ErrNotFound)
+		}
+		return err
+	}
+	if outbox != nil {
+		if err := outbox(ctx, tx, updatedID, map[string]any{
+			"source":             "ohlao-ops-autopilot",
+			"model_mapping_sync": true,
+			"model_count":        len(clean),
+			"reason":             reason,
+		}); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func updateAccountGroupPriorityInDB(
+	ctx context.Context,
+	openDB func(context.Context) (*sql.DB, error),
+	outbox OutboxEnqueuer,
+	accountID, groupID, priority int64,
+	reason string,
+) error {
+	if openDB == nil {
+		return errors.New("sub2api db opener is not configured")
+	}
+	if accountID <= 0 || groupID <= 0 {
+		return fmt.Errorf("%w: invalid account or group id", ErrNotFound)
+	}
+	db, err := openDB(ctx)
+	if err != nil {
+		return err
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	var updatedAccountID int64
+	if err := tx.QueryRowContext(ctx, `
+		update account_groups
+		set priority = $3
+		where account_id = $1 and group_id = $2
+		returning account_id
+	`, accountID, groupID, priority).Scan(&updatedAccountID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("%w: account group assignment not found", ErrNotFound)
+		}
+		return err
+	}
+	if outbox != nil {
+		if err := outbox(ctx, tx, updatedAccountID, map[string]any{
+			"source":         "ohlao-ops-autopilot",
+			"group_id":       groupID,
+			"group_priority": priority,
+			"reason":         reason,
+		}); err != nil {
 			return err
 		}
 	}

@@ -155,6 +155,7 @@ export default function AnalysisChannelsPage() {
       <PageHeader
         icon={<TrendingUp className="size-4" />}
         title="渠道毛利排行"
+        description="按收入、成本、净毛利与毛利率排序全渠道盈利表现，定位倒挂来源"
         filters={(
           <>
             <Segmented

@@ -1,7 +1,8 @@
 "use client"
 
 import { lazy, Suspense, useMemo, useState } from "react"
-import { RefreshCw, ShieldCheck } from "lucide-react"
+import { Link } from "react-router-dom"
+import { RefreshCw, ShieldCheck, Sparkles, TrendingUp } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/ui/page-header"
 import { InstanceDataNotice } from "@/components/monitor/instance-data-notice"
@@ -116,7 +117,24 @@ export default function RatesPage() {
       <PageHeader
         icon={<ShieldCheck className="size-4" />}
         title="倍率守护与主站比对"
+        description="上下游实时倍率对照、倒挂告警与自动守卫暂停关系审计"
         status={headerStatus}
+        actions={
+          <>
+            <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs">
+              <Link to="/rates/auto-pricing">
+                <TrendingUp className="size-3.5" />
+                自动调价
+              </Link>
+            </Button>
+            <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs">
+              <Link to="/autopilot">
+                <Sparkles className="size-3.5" />
+                智能调控
+              </Link>
+            </Button>
+          </>
+        }
         onRefresh={() => void triggerRefresh()}
         refreshing={manualRefreshing}
         refreshLabel="重新采集"

@@ -136,10 +136,11 @@ export default function AccountPoolsPage() {
   const isBusy = manualRefreshing || runtime.loading || scheduler.loading || ownedSites.loading
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <PageHeader
         icon={<Layers3 className="size-4" />}
         title="账号池与节点总览"
+        description="统一观测主站 Sub2API 账号水位与外部接入开源号池健康态势"
         actions={
           <Button size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs" onClick={openAddPool}>
             <Plus className="size-3.5" />

@@ -310,12 +310,14 @@ type ohlaoGroupStatus struct {
 	MonitorWindowMin       int                       `json:"monitor_window_minutes,omitempty"`
 	MonitorRequests        int64                     `json:"monitor_requests,omitempty"`
 	MonitorErrorRate       *float64                  `json:"monitor_error_rate,omitempty"`
-	P90TTFTMs              *int64                    `json:"p90_ttft_ms,omitempty"`
-	WindowKey              string                    `json:"window_key,omitempty"`
-	BucketSeconds          int64                     `json:"bucket_seconds,omitempty"`
-	WindowErrors           int64                     `json:"window_errors,omitempty"`
-	Timeline               []ohlaoGroupTimelinePoint `json:"timeline,omitempty"`
-	ObservedAt             time.Time                 `json:"observed_at"`
+	P90TTFTMs              *int64                        `json:"p90_ttft_ms,omitempty"`
+	AvgTPS                 *float64                      `json:"avg_tps,omitempty"`
+	WindowKey              string                        `json:"window_key,omitempty"`
+	BucketSeconds          int64                         `json:"bucket_seconds,omitempty"`
+	WindowErrors           int64                         `json:"window_errors,omitempty"`
+	Timeline               []ohlaoGroupTimelinePoint     `json:"timeline,omitempty"`
+	Fingerprint            *OHLaoVerificationFingerprint `json:"fingerprint,omitempty"`
+	ObservedAt             time.Time                     `json:"observed_at"`
 }
 
 type ohlaoGroupTimelinePoint struct {
@@ -326,6 +328,8 @@ type ohlaoGroupTimelinePoint struct {
 	Errors      int64      `json:"errors,omitempty"`
 	ErrorRate   *float64   `json:"error_rate,omitempty"`
 	P90TTFTMs   *int64     `json:"p90_ttft_ms,omitempty"`
+	AvgTTFTMs   *int64     `json:"avg_ttft_ms,omitempty"`
+	AvgTPS      *float64   `json:"avg_tps,omitempty"`
 }
 
 type ohlaoV2Thresholds struct {

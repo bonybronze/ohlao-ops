@@ -1917,9 +1917,13 @@ func ohlaoGroupAvailabilityStatus(totalAccounts, availableAccounts int64) string
 }
 
 type groupBucketCounter struct {
-	Successes int64
-	Errors    int64
-	P90TTFT   *int64
+	Successes       int64
+	Errors          int64
+	P90TTFT         *int64
+	AvgTTFT         *int64
+	OutputTokensSum int64
+	DurationMsSum   int64
+	TTFTMsSum       int64
 }
 
 func loadOHLaoGroupStatusesWithWindow(
@@ -1956,13 +1960,17 @@ func loadOHLaoGroupStatusesWithWindow(
 		return c
 	}
 
-	// Query bucketed usage_logs (successes + p90 ttft) per group_id.
+	// Query bucketed usage_logs (successes + p90/avg ttft + throughput sums) per group_id.
 	usageRows, err := db.QueryContext(ctx, `
 		select
 			group_id,
 			floor(extract(epoch from (created_at - $1::timestamptz)) / $2::double precision)::int as bucket_idx,
 			count(*) as reqs,
-			percentile_disc(0.9) within group (order by first_token_ms) filter (where first_token_ms is not null) as p90_ttft
+			percentile_disc(0.9) within group (order by first_token_ms) filter (where first_token_ms is not null) as p90_ttft,
+			round(avg(first_token_ms) filter (where first_token_ms is not null and first_token_ms > 0))::bigint as avg_ttft,
+			coalesce(sum(output_tokens) filter (where output_tokens is not null and output_tokens > 0), 0)::bigint as out_tokens_sum,
+			coalesce(sum(duration_ms) filter (where duration_ms is not null and duration_ms > 0), 0)::bigint as dur_ms_sum,
+			coalesce(sum(first_token_ms) filter (where first_token_ms is not null and first_token_ms > 0), 0)::bigint as ttft_ms_sum
 		from usage_logs
 		where group_id is not null
 		  and created_at >= $1::timestamptz
@@ -1976,9 +1984,9 @@ func loadOHLaoGroupStatusesWithWindow(
 	for usageRows.Next() {
 		var gid int64
 		var idx int
-		var reqs int64
-		var p90 sql.NullInt64
-		if scanErr := usageRows.Scan(&gid, &idx, &reqs, &p90); scanErr != nil {
+		var reqs, outTokSum, durMsSum, ttftMsSum int64
+		var p90, avgTTFT sql.NullInt64
+		if scanErr := usageRows.Scan(&gid, &idx, &reqs, &p90, &avgTTFT, &outTokSum, &durMsSum, &ttftMsSum); scanErr != nil {
 			return nil, scanErr
 		}
 		if idx < 0 || idx >= spec.BucketCount {
@@ -1986,9 +1994,16 @@ func loadOHLaoGroupStatusesWithWindow(
 		}
 		c := getCounter(gid, idx)
 		c.Successes += reqs
+		c.OutputTokensSum += outTokSum
+		c.DurationMsSum += durMsSum
+		c.TTFTMsSum += ttftMsSum
 		if p90.Valid {
 			v := p90.Int64
 			c.P90TTFT = &v
+		}
+		if avgTTFT.Valid {
+			v := avgTTFT.Int64
+			c.AvgTTFT = &v
 		}
 	}
 	if err := usageRows.Err(); err != nil {
@@ -2052,6 +2067,9 @@ func loadOHLaoGroupStatusesWithWindow(
 		}
 	}
 
+	// Best-effort load protocol verification fingerprints per group and account for the same window.
+	fpBundle, _ := loadOHLaoTelemetryFingerprints(ctx, db, startAligned, endAligned)
+
 	for i := range items {
 		item := &items[i]
 		item.WindowKey = spec.Key
@@ -2060,6 +2078,7 @@ func loadOHLaoGroupStatusesWithWindow(
 
 		timeline := make([]ohlaoGroupTimelinePoint, 0, spec.BucketCount)
 		var totalReqs, totalErrs int64
+		var totalOutTok, totalDurMs, totalTTFTMs int64
 		for idx := 0; idx < spec.BucketCount; idx++ {
 			bStart := startAligned.Add(time.Duration(idx) * spec.BucketDuration)
 			c := counters[groupBucketKey{groupID: item.GroupID, bucket: idx}]
@@ -2073,8 +2092,15 @@ func loadOHLaoGroupStatusesWithWindow(
 				pt.Requests = reqs
 				pt.Errors = c.Errors
 				pt.P90TTFTMs = c.P90TTFT
+				pt.AvgTTFTMs = c.AvgTTFT
+				if tps := calcOHLaoTelemetryTPS(c.OutputTokensSum, c.DurationMsSum, c.TTFTMsSum); tps > 0 {
+					pt.AvgTPS = &tps
+				}
 				totalReqs += reqs
 				totalErrs += c.Errors
+				totalOutTok += c.OutputTokensSum
+				totalDurMs += c.DurationMsSum
+				totalTTFTMs += c.TTFTMsSum
 				if reqs > 0 {
 					er := float64(c.Errors) / float64(reqs)
 					pt.ErrorRate = &er
@@ -2086,6 +2112,17 @@ func loadOHLaoGroupStatusesWithWindow(
 		item.Timeline = timeline
 		item.MonitorRequests = totalReqs
 		item.WindowErrors = totalErrs
+		if tps := calcOHLaoTelemetryTPS(totalOutTok, totalDurMs, totalTTFTMs); tps > 0 {
+			item.AvgTPS = &tps
+		}
+		if fp, ok := fpBundle.ByGroup[item.GroupID]; ok {
+			fpCopy := fp
+			item.Fingerprint = &fpCopy
+			if item.AvgTPS == nil && fp.AvgTPS > 0 {
+				v := fp.AvgTPS
+				item.AvgTPS = &v
+			}
+		}
 		if totalReqs > 0 {
 			rate := float64(totalErrs) / float64(totalReqs)
 			item.MonitorErrorRate = &rate

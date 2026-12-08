@@ -27,7 +27,10 @@ import type {
   OHLaoAdaptiveDispatchSnapshot,
   OHLaoAIAdvisorConfig,
   OHLaoAutoPricingOverview,
+  OHLaoAutopilotOverview,
   OHLaoGroupStatusItem,
+  OHLaoKeyHubOverview,
+  OHLaoOfficialTelemetryOverview,
   OHLaoRuntimeHotStateSnapshot,
   OHLaoRuntimeSnapshot,
   OHLaoSchedulerSnapshot,
@@ -753,6 +756,25 @@ export function useOHLaoGroupStatuses(windowKey: "1h" | "6h" | "24h" = "6h", ena
   )
 }
 
+export function useOHLaoOfficialTelemetry(windowKey: "1h" | "6h" | "24h" = "1h", enabled = true) {
+  const path = enabled ? `/ohlao/telemetry/official-status?window=${encodeURIComponent(windowKey)}` : null
+  const query = useApi<OHLaoOfficialTelemetryOverview>(path, { staleTimeMs: 25_000 })
+  const { forceLoading, forceRefetch } = useForceRefetch<OHLaoOfficialTelemetryOverview>(path, query.setData)
+  const { data, loading, fetching, error, refetch, setData } = query
+  return useMemo(
+    () => ({
+      data,
+      loading,
+      fetching: fetching || forceLoading,
+      error,
+      refetch,
+      forceRefetch,
+      setData,
+    }),
+    [data, error, fetching, forceLoading, forceRefetch, loading, refetch, setData],
+  )
+}
+
 export function useOHLaoAdaptiveDispatch(enabled = true) {
   return useApi<OHLaoAdaptiveDispatchSnapshot>(enabled ? "/ohlao/scheduler/adaptive" : null, { staleTimeMs: 25_000 })
 }
@@ -767,6 +789,14 @@ export function useOHLaoRateGuardStatus(enabled = true) {
 
 export function useOHLaoAutoPricingOverview(enabled = true) {
   return useApi<OHLaoAutoPricingOverview>(enabled ? "/ohlao/auto-pricing/overview" : null, { staleTimeMs: 30_000 })
+}
+
+export function useOHLaoAutopilotOverview(enabled = true) {
+  return useApi<OHLaoAutopilotOverview>(enabled ? "/ohlao/autopilot/overview" : null, { staleTimeMs: 25_000 })
+}
+
+export function useOHLaoKeyHubOverview(enabled = true) {
+  return useApi<OHLaoKeyHubOverview>(enabled ? "/ohlao/key-hub/overview" : null, { staleTimeMs: 30_000 })
 }
 
 export function useOHLaoRateMonitor(

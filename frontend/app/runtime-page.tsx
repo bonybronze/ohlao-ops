@@ -31,11 +31,13 @@ import { ErrorFingerprintCard, RuntimeTrafficTrendChart } from "@/components/cha
 import { useIgnoredErrorClasses } from "@/lib/error-ignore-filter"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import {
+  useOHLaoOfficialTelemetry,
   useOHLaoRuntimeHotState,
   useOHLaoRuntimeSnapshot,
   useOwnedSites,
   useSystemCapabilities,
 } from "@/lib/queries"
+import { OfficialStatusStrip } from "@/features/pools/official-telemetry-widgets"
 import { useAutoRefreshInterval } from "@/lib/use-auto-refresh-interval"
 import { useManualRefresh } from "@/lib/use-manual-refresh"
 import type {
@@ -102,6 +104,8 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
   const runtimeEnabled = isMainInstance && !schedulerView && sub2Connected
   const snapshot = useOHLaoRuntimeSnapshot(windowKey, false, runtimeEnabled, ignoreErrorsQuery, customStart, customEnd)
   const hotState = useOHLaoRuntimeHotState(windowKey === "7d" || windowKey === "custom" ? "24h" : windowKey, false, runtimeEnabled)
+  const officialWindow = windowKey === "24h" || windowKey === "7d" || windowKey === "custom" ? "24h" : windowKey === "6h" ? "6h" : "1h"
+  const officialTelemetry = useOHLaoOfficialTelemetry(officialWindow, runtimeEnabled)
   const data = snapshot.data
   const pool = data?.account_pool
   const traffic = data?.traffic
@@ -171,10 +175,11 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <PageHeader
         icon={<Activity className="size-4" />}
         title={view === "alerts" ? "异常热态监控" : "实时监控"}
+        description={view === "alerts" ? "聚焦错误指纹聚类、热态账号追踪与实时错误明细" : "实时请求水位、首字延迟、吞吐趋势与分组并发态势"}
         filters={
           <>
             <Segmented
@@ -223,13 +228,22 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
         refreshing={manualRefreshing}
       />
 
-      <div className="ops-surface flex flex-wrap items-center justify-between gap-2 rounded-[var(--ui-panel-radius)] border px-3 py-2">
-        <StatusStrip server={server} />
-        <ErrorIgnoreChips
-          selected={ignoredErrors}
-          onToggle={toggleClass}
-          onReset={resetDefaults}
-          ignoredCount={traffic?.ignored_errors}
+      <div className="space-y-2">
+        <div className="ops-surface flex flex-wrap items-center justify-between gap-2 rounded-[var(--ui-panel-radius)] border px-3 py-2">
+          <StatusStrip server={server} />
+          <ErrorIgnoreChips
+            selected={ignoredErrors}
+            onToggle={toggleClass}
+            onReset={resetDefaults}
+            ignoredCount={traffic?.ignored_errors}
+          />
+        </div>
+
+        <OfficialStatusStrip
+          items={officialTelemetry.data?.official_status}
+          guardActiveVendors={officialTelemetry.data?.guard_active_vendors}
+          loading={officialTelemetry.loading}
+          compact
         />
       </div>
 

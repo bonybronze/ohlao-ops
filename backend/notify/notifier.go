@@ -19,6 +19,13 @@ import (
 	"github.com/go-resty/resty/v2"
 )
 
+// Severity constants for priority routing and quiet-hours enforcement.
+const (
+	SeverityP0 = "p0" // 紧急止损/断流，永远穿透免打扰
+	SeverityP1 = "p1" // 重要变动/单点/套利机会，白天即时推、夜间入晨报
+	SeverityP2 = "p2" // 常规汇总/恢复，优先合并简报
+)
+
 // Message 待发送的通知消息。
 //
 // ChannelID / ModelName 用于 Dispatcher 做订阅过滤：
@@ -29,6 +36,9 @@ type Message struct {
 	ChannelID   uint
 	CooldownKey uint
 	ModelName   string
+	Severity    string
+	DeepLink    string
+	ActionHint  string
 	Subject     string
 	Body        string
 	Extra       map[string]any

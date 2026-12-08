@@ -75,6 +75,14 @@ func (w *webhook) SetProxy(proxyURL string) {
 }
 
 func inferSeverity(msg Message) string {
+	switch strings.ToLower(strings.TrimSpace(msg.Severity)) {
+	case SeverityP0:
+		return "critical"
+	case SeverityP1:
+		return "warning"
+	case SeverityP2:
+		return "info"
+	}
 	if msg.Extra != nil {
 		if raw, ok := msg.Extra["severity"].(string); ok {
 			switch strings.ToLower(strings.TrimSpace(raw)) {
@@ -91,12 +99,20 @@ func inferSeverity(msg Message) string {
 	case storage.EventSecurityTrafficAttack,
 		storage.EventSecurityFundAnomaly,
 		storage.EventRateMarginInverted,
-		storage.EventActiveGroupBalanceRisk:
+		storage.EventActiveGroupBalanceRisk,
+		storage.EventRealCostSurgePaused,
+		storage.EventAutopilotBlastBreaker,
+		storage.EventRateGuardPaused:
 		return "critical"
 	case storage.EventSecurityAlert,
 		storage.EventBalanceLow,
 		storage.EventBalanceBurnRateHigh,
 		storage.EventSchedulerKeyErrorRateHigh,
+		storage.EventUpstreamKeyInvalidated,
+		storage.EventGroupRedundancyDegraded,
+		storage.EventModelCatalogDrift,
+		storage.EventArbitrageOpportunity,
+		storage.EventAutopilotStandbyPromoted,
 		storage.EventLoginFailed,
 		storage.EventCaptchaFailed,
 		storage.EventMonitorFailed,

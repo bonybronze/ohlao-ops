@@ -1,0 +1,273 @@
+import { describe, expect, it, vi, beforeEach } from "vitest"
+import { render, screen, fireEvent, waitFor } from "@testing-library/react"
+import { KeyHubPanel } from "@/features/channel-keys/key-hub-panel"
+import { AutopilotInboxPanel } from "@/features/channel-keys/autopilot-inbox-panel"
+
+const apiFetchMock = vi.fn()
+
+vi.mock("@/lib/api", () => ({
+  apiFetch: (...args: unknown[]) => apiFetchMock(...args),
+}))
+
+vi.mock("sonner", () => ({
+  toast: {
+    success: vi.fn(),
+    error: vi.fn(),
+    warning: vi.fn(),
+  },
+}))
+
+describe("KeyHubPanel & AutopilotInboxPanel", () => {
+  beforeEach(() => {
+    apiFetchMock.mockReset()
+  })
+
+  it("renders cross-channel Key Hub items, filters arbitrage, and toggles standby", async () => {
+    apiFetchMock.mockImplementation((path: string) => {
+      if (path === "/ohlao/key-hub/overview") {
+        return Promise.resolve({
+          summary: {
+            total_keys: 2,
+            linked_keys: 1,
+            unlinked_keys: 1,
+            invalid_keys: 1,
+            arbitrage_keys: 1,
+            inverted_keys: 0,
+            standby_approved: 0,
+            channel_count: 2,
+          },
+          items: [
+            {
+              id: 1,
+              channel_id: 10,
+              channel_name: "MD",
+              channel_type: "newapi",
+              channel_balance: 88.5,
+              upstream_key_id: 101,
+              key_name: "MD-OLD-01",
+              key_masked: "sk-md***01",
+              upstream_group: "ChatGPT-Legacy",
+              inferred_platform: "openai",
+              upstream_ratio: 0.14,
+              effective_ratio: 0.14,
+              upstream_status: -1,
+              unlimited_quota: true,
+              remain_quota: 0,
+              used_quota: 0,
+              capability_tags: ["no_degrade"],
+              standby_approved: false,
+              standby_group_ids: [],
+              linked_account_ids: [6186],
+              linked_group_ids: [168],
+              health_flag: "removed",
+              missing_streak: 2,
+              last_seen_at: "2026-12-09T00:00:00Z",
+            },
+            {
+              id: 2,
+              channel_id: 17,
+              channel_name: "SIX",
+              channel_type: "newapi",
+              channel_balance: 210.0,
+              upstream_key_id: 202,
+              key_name: "SIX-FAST-NEW",
+              key_masked: "sk-six***02",
+              upstream_group: "ChatGPT-UltraFast",
+              inferred_platform: "openai",
+              upstream_ratio: 0.12,
+              effective_ratio: 0.12,
+              upstream_status: 1,
+              unlimited_quota: true,
+              remain_quota: 0,
+              used_quota: 0,
+              capability_tags: ["ultrafast_free"],
+              standby_approved: false,
+              standby_group_ids: [],
+              linked_account_ids: [],
+              linked_group_ids: [],
+              health_flag: "arbitrage",
+              missing_streak: 0,
+              last_seen_at: "2026-12-09T00:00:00Z",
+            },
+          ],
+          synced_at: "2026-12-09T00:00:00Z",
+          generated_at: "2026-12-09T00:01:00Z",
+        })
+      }
+      if (path === "/ohlao/key-hub/keys/17/202/standby") {
+        return Promise.resolve({ standby_approved: true })
+      }
+      return Promise.resolve({})
+    })
+
+    const onOpenChannel = vi.fn()
+    render(<KeyHubPanel onOpenChannel={onOpenChannel} />)
+
+    expect(await screen.findByText("MD-OLD-01")).toBeTruthy()
+    expect(screen.getByText("SIX-FAST-NEW")).toBeTruthy()
+
+    // Filter to arbitrage only.
+    fireEvent.click(screen.getByRole("button", { name: /低价未接入/ }))
+    expect(screen.queryByText("MD-OLD-01")).toBeNull()
+    expect(screen.getByText("SIX-FAST-NEW")).toBeTruthy()
+
+    // Approve standby.
+    fireEvent.click(screen.getByRole("button", { name: "设为预备" }))
+    await waitFor(() => {
+      expect(apiFetchMock).toHaveBeenCalledWith(
+        "/ohlao/key-hub/keys/17/202/standby",
+        expect.objectContaining({ method: "POST" }),
+      )
+    })
+  })
+
+  it("renders Autopilot policy, matrix single-provider alert, and applies pending action", async () => {
+    apiFetchMock.mockImplementation((path: string) => {
+      if (path === "/ohlao/autopilot/overview") {
+        return Promise.resolve({
+          policy: {
+            enabled: true,
+            mode: "stop_loss",
+            min_net_margin_pct: 5,
+            recovery_margin_pct: 10,
+            seller_discount_factor_pct: 5,
+            min_unique_providers: 2,
+            sync_account_cost_enabled: true,
+            auto_rebalance_priority: true,
+            real_cost_breaker_enabled: true,
+            real_cost_min_samples: 5,
+            real_cost_min_spend_usd: 1.5,
+            real_cost_max_drift_pct: 15,
+            auto_disable_invalid_keys: true,
+            auto_model_sync_enabled: true,
+            auto_standby_promote_enabled: false,
+            hourly_loss_cap_usd: 0,
+            blast_radius_max_per_10m: 6,
+            operator_lock_minutes: 60,
+            arbitrage_min_savings_pct: 15,
+          },
+          write_disabled: false,
+          blast_radius_used_10m: 1,
+          blast_radius_tripped: false,
+          sub2api_connected: true,
+          matrix: [
+            {
+              group_id: 174,
+              group_name: "ChatGPT 官Key",
+              platform: "openai",
+              sell_rate: 0.18,
+              net_sell_rate: 0.171,
+              min_cost: 0.14,
+              max_cost: 0.14,
+              worst_spread: 0.04,
+              worst_net_margin_pct: 18.1,
+              active_accounts: 1,
+              unique_providers: 1,
+              min_unique_providers: 2,
+              single_provider_risk: true,
+              priority_inverted: false,
+              empty_model_mapping_count: 0,
+              health_level: "warning",
+              issues: ["独立上游不足（1/2 家）"],
+              capability_tags: ["official_key"],
+              accounts: [],
+              standby_candidates: [],
+            },
+          ],
+          pending_actions: [
+            {
+              id: 42,
+              dedup_key: "cost_drag:103:6100",
+              kind: "cost_drag_account",
+              severity: "p1",
+              status: "pending",
+              title: "贵杂号拖死差价：建议将 MD-HS-01 移出 ChatGPT 稳定",
+              summary: "移出后仍保留 >=2 家独立上游且最坏净毛利升至 37.5%",
+              deep_link: "/channels/keys?view=inbox&group_id=103",
+              channel_id: 1,
+              channel_name: "MD",
+              account_id: 6100,
+              account_name: "MD-HS-01",
+              group_id: 103,
+              group_name: "ChatGPT 稳定",
+              upstream_key_id: 0,
+              estimated_impact: 0,
+              action_payload_json: "{}",
+              before_json: "{}",
+              after_json: "{}",
+              error_message: "",
+              can_rollback: false,
+              created_at: "2026-12-09T00:00:00Z",
+              updated_at: "2026-12-09T00:00:00Z",
+            },
+          ],
+          recent_auto_actions: [
+            {
+              id: 41,
+              dedup_key: "real_cost_surge:1:6186:168",
+              kind: "real_cost_surge",
+              severity: "p0",
+              status: "auto_applied",
+              title: "实测暗涨熔断：MD-FAST-01 已自动移出 168 组",
+              summary: "实测成本击穿净售价，已自动止损",
+              deep_link: "/channels/keys?view=inbox&group_id=168",
+              channel_id: 1,
+              channel_name: "MD",
+              account_id: 6186,
+              account_name: "MD-FAST-01",
+              group_id: 168,
+              group_name: "ChatGPT 免费UltraFast",
+              upstream_key_id: 0,
+              estimated_impact: 2.5,
+              action_payload_json: "{}",
+              before_json: "{}",
+              after_json: "{}",
+              error_message: "",
+              can_rollback: true,
+              created_at: "2026-12-09T00:00:00Z",
+              updated_at: "2026-12-09T00:00:00Z",
+            },
+          ],
+          summary: {
+            total_groups: 1,
+            single_provider_count: 1,
+            priority_invert_count: 0,
+            cost_drag_count: 1,
+            empty_model_map_count: 0,
+            pending_action_count: 1,
+            p0_pending_count: 0,
+            auto_applied_24h: 1,
+          },
+          generated_at: "2026-12-09T00:01:00Z",
+        })
+      }
+      return Promise.resolve({ ok: true })
+    })
+
+    render(<AutopilotInboxPanel highlightGroupID={174} />)
+
+    expect(await screen.findByText("ChatGPT 官Key")).toBeTruthy()
+    expect(screen.getByText("1 / 2 家 (1号)")).toBeTruthy()
+    expect(screen.getByText(/贵杂号拖死差价/)).toBeTruthy()
+    // 详细护栏参数默认折叠，避免霸占首屏待办与体检矩阵重心
+    expect(screen.queryByText("净毛利止损红线 (%)")).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: /护栏参数/ }))
+    expect(screen.getByText("净毛利止损红线 (%)")).toBeTruthy()
+
+    fireEvent.click(screen.getByRole("button", { name: /一键采纳/ }))
+    await waitFor(() => {
+      expect(apiFetchMock).toHaveBeenCalledWith(
+        "/ohlao/autopilot/actions/42/apply",
+        expect.objectContaining({ method: "POST" }),
+      )
+    })
+
+    fireEvent.click(screen.getByRole("button", { name: /一键回滚/ }))
+    await waitFor(() => {
+      expect(apiFetchMock).toHaveBeenCalledWith(
+        "/ohlao/autopilot/actions/41/rollback",
+        expect.objectContaining({ method: "POST" }),
+      )
+    })
+  })
+})

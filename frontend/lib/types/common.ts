@@ -55,6 +55,14 @@ export type NotificationEvent =
   | "security_alert"
   | "security_fund_anomaly"
   | "security_traffic_attack"
+  | "real_cost_surge_paused"
+  | "upstream_key_invalidated"
+  | "group_redundancy_degraded"
+  | "autopilot_standby_promoted"
+  | "model_catalog_drift"
+  | "arbitrage_opportunity"
+  | "daily_autopilot_digest"
+  | "autopilot_blast_breaker"
 
 export interface Channel {
   id: number

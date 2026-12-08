@@ -18,6 +18,7 @@ func registerOHLao(g *gin.RouterGroup, d *Deps) {
 	})
 	g.GET("/ohlao/group-status", func(c *gin.Context) { ohlaoGroupStatuses(c, d) })
 	g.GET("/ohlao/admin/group-status", func(c *gin.Context) { ohlaoAdminGroupStatuses(c, d) })
+	g.GET("/ohlao/telemetry/official-status", func(c *gin.Context) { ohlaoGetOfficialTelemetry(c, d) })
 	g.GET("/ohlao/affiliate/summary", ohlaoAffiliateSummary)
 	g.GET("/ohlao/scheduler/accounts", func(c *gin.Context) { ohlaoSchedulerAccounts(c, d) })
 	g.GET("/ohlao/scheduler/adaptive", func(c *gin.Context) { ohlaoAdaptiveDispatch(c, d) })
@@ -80,4 +81,20 @@ func registerOHLao(g *gin.RouterGroup, d *Deps) {
 	g.POST("/ohlao/security/scan", func(c *gin.Context) { ohlaoScanSecurity(c, d) })
 	g.GET("/ohlao/security/policy", func(c *gin.Context) { ohlaoGetSecurityPolicy(c, d) })
 	g.PUT("/ohlao/security/policy", func(c *gin.Context) { ohlaoSaveSecurityPolicy(c, d) })
+
+	// Autopilot unmanned stop-loss, profit/redundancy matrix, action inbox & digest.
+	g.GET("/ohlao/autopilot/overview", func(c *gin.Context) { ohlaoGetAutopilotOverview(c, d) })
+	g.PUT("/ohlao/autopilot/policy", func(c *gin.Context) { ohlaoSaveAutopilotPolicy(c, d) })
+	g.PUT("/ohlao/autopilot/contracts/:group_id", func(c *gin.Context) { ohlaoSaveGroupSupplyContract(c, d) })
+	g.POST("/ohlao/autopilot/run", func(c *gin.Context) { ohlaoRunAutopilot(c, d) })
+	g.POST("/ohlao/autopilot/actions/:id/apply", func(c *gin.Context) { ohlaoApplyAutopilotAction(c, d) })
+	g.POST("/ohlao/autopilot/actions/:id/rollback", func(c *gin.Context) { ohlaoRollbackAutopilotAction(c, d) })
+	g.POST("/ohlao/autopilot/actions/:id/dismiss", func(c *gin.Context) { ohlaoDismissAutopilotAction(c, d) })
+	g.POST("/ohlao/autopilot/digest/send", func(c *gin.Context) { ohlaoSendAutopilotDigest(c, d) })
+
+	// Cross-channel unified Key Hub, standby approval & safe /v1/models sync.
+	g.GET("/ohlao/key-hub/overview", func(c *gin.Context) { ohlaoGetKeyHubOverview(c, d) })
+	g.POST("/ohlao/key-hub/sync", func(c *gin.Context) { ohlaoSyncKeyHub(c, d) })
+	g.POST("/ohlao/key-hub/keys/:channel_id/:key_id/standby", func(c *gin.Context) { ohlaoSetKeyHubStandby(c, d) })
+	g.POST("/ohlao/key-hub/sync-models", func(c *gin.Context) { ohlaoSyncKeyHubModels(c, d) })
 }

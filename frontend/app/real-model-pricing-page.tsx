@@ -247,10 +247,11 @@ export function RealModelPricingPage() {
   const okPct = Math.max(0, 100 - abnPct - flucPct)
 
   return (
-    <div className="space-y-3.5">
+    <div className="space-y-4">
       <PageHeader
         icon={<Coins className="size-4" />}
         title="上游倍率核验"
+        description="按上游最新倍率抽样核验实扣与理论偏差，识别暗涨、波动与实测毛利"
         filters={
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="outline" className="font-mono text-[0.75rem] tabular-nums">

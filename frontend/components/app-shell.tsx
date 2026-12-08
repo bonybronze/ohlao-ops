@@ -121,10 +121,12 @@ export function AppShell() {
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
         <MonitorHeader scrolled={scrolled} />
         <div ref={contentRef} className="ops-workspace-scroll min-h-0 flex-1 overflow-auto" data-slot="workspace-scroll">
-          <main id="workspace-content" tabIndex={-1} className="@container flex w-full flex-col px-2.5 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] pt-2.5 outline-none sm:px-3.5 sm:pt-3">
-            <div className="flex min-h-0 flex-1 flex-col gap-[var(--ops-shell-gap,0.75rem)]">
+          <main id="workspace-content" tabIndex={-1} className="@container flex w-full flex-col px-3 pb-[calc(4rem+env(safe-area-inset-bottom,0px))] pt-3 outline-none sm:px-4 sm:pt-3.5">
+            <div className="flex min-h-0 flex-1 flex-col gap-[var(--ops-shell-gap,1rem)]">
               <WorkspaceErrorBoundary key={location.pathname}>
-                <Outlet />
+                <div key={location.pathname} className="ops-page-transition flex min-h-0 flex-1 flex-col">
+                  <Outlet />
+                </div>
               </WorkspaceErrorBoundary>
             </div>
           </main>
@@ -133,14 +135,13 @@ export function AppShell() {
           <Button
             type="button"
             variant="outline"
-            size="sm"
+            size="icon"
             onClick={scrollToTop}
             aria-label="回到顶部"
             title="回到顶部"
-            className="ops-surface fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] z-30 h-8 gap-1.5 rounded-full border-border/80 bg-card/90 px-3 text-xs shadow-md backdrop-blur-xs animate-in fade-in-0 zoom-in-95 duration-150 sm:right-6"
+            className="ops-surface fixed right-3.5 bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] z-20 size-9 rounded-full border-border/80 bg-card/90 shadow-md backdrop-blur-xs animate-in fade-in-0 zoom-in-95 duration-150 sm:right-5"
           >
-            <ArrowUp className="size-3.5 text-brand" aria-hidden="true" />
-            <span className="hidden sm:inline">回到顶部</span>
+            <ArrowUp className="size-4 text-brand" aria-hidden="true" />
           </Button>
         ) : null}
       </div>

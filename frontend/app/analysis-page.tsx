@@ -321,6 +321,7 @@ export default function AnalysisPage() {
       <PageHeader
         icon={<ChartNoAxesCombined className="size-4" />}
         title="渠道经营分析"
+        description="消耗核算 vs 现金流双轨经营对照，快速识别毛利趋势与资金结余"
         filters={(
           <>
             <Segmented

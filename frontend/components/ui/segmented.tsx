@@ -29,7 +29,13 @@ export function Segmented<T extends string = string>({
   className,
 }: SegmentedProps<T>) {
   const trackRef = useRef<HTMLDivElement>(null)
-  useDualSpringIndicator(trackRef, { selector: '[aria-pressed="true"]', syncKey: value })
+  const optionsSignature = options
+    .map((item) => `${item.value}:${typeof item.label === "string" || typeof item.label === "number" ? String(item.label) : ""}`)
+    .join("|")
+  useDualSpringIndicator(trackRef, {
+    selector: '[aria-pressed="true"]',
+    syncKey: `${value}::${optionsSignature}`,
+  })
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const enabledIndices = options
@@ -68,7 +74,7 @@ export function Segmented<T extends string = string>({
       aria-label={ariaLabel}
       onKeyDown={handleKeyDown}
       className={cn(
-        "ops-spring-track inline-flex flex-wrap items-center gap-0.5 rounded-[var(--ui-radius)] border border-border/70 bg-muted/25 p-0.5",
+        "ops-spring-track inline-flex w-fit shrink-0 flex-wrap items-center gap-0.5 rounded-[var(--ui-radius)] border border-border/70 bg-muted/25 p-0.5",
         "[&[data-indicator-ready='true']>button[aria-pressed='true']]:bg-transparent [&[data-indicator-ready='true']>button[aria-pressed='true']]:hover:bg-transparent",
         className,
       )}
@@ -93,7 +99,7 @@ export function Segmented<T extends string = string>({
             aria-pressed={active}
             onClick={() => onValueChange(option.value)}
             className={cn(
-              "h-7 gap-1.5 rounded-[max(0px,calc(var(--ui-radius)-2px))] px-2.5 text-xs",
+              "h-7 w-auto max-w-none shrink-0 gap-1.5 whitespace-nowrap rounded-[max(0px,calc(var(--ui-radius)-2px))] px-3 text-xs",
               active && "text-primary-foreground",
             )}
           >

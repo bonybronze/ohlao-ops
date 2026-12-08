@@ -388,53 +388,60 @@ export function RechargeLedgerView({
         refreshing={refreshing}
       />
 
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <label className="flex items-center gap-1.5 rounded-[var(--ui-radius)] border border-border/70 bg-background px-2.5 py-1 text-xs text-muted-foreground">
-          <span>显示已归档</span>
-          <Switch
-            checked={includeArchived}
-            onCheckedChange={(checked) => {
-              setIncludeArchived(checked)
-              if (!checked) setChannelID("all")
-            }}
-            aria-label="显示已归档渠道"
+      <div className="ops-surface flex flex-wrap items-center justify-between gap-2 rounded-[var(--ui-panel-radius)] border px-3 py-2">
+        <span className="text-xs text-muted-foreground tabular-nums">
+          {view === "summary"
+            ? `展示 ${filteredChannelRows.length} / ${channelRows.length} 个渠道${includeArchived ? "（含已归档）" : "（仅活跃渠道）"}`
+            : `期间变动 ${filteredEventItems.length} / ${changeItems.length} 条记录`}
+        </span>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <label className="flex items-center gap-1.5 rounded-[var(--ui-radius)] border border-border/70 bg-background px-2.5 py-1 text-xs text-muted-foreground">
+            <span>显示已归档</span>
+            <Switch
+              checked={includeArchived}
+              onCheckedChange={(checked) => {
+                setIncludeArchived(checked)
+                if (!checked) setChannelID("all")
+              }}
+              aria-label="显示已归档渠道"
+            />
+          </label>
+          {view === "summary" ? (
+            <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as StatusFilter)}>
+              <SelectTrigger size="sm" className="h-8 min-w-32 rounded-[var(--ui-radius)] bg-background"><SelectValue /></SelectTrigger>
+              <SelectContent align="end">
+                <SelectItem value="all">全部状态</SelectItem>
+                <SelectItem value="attention">待处理</SelectItem>
+                <SelectItem value="negative">余额倒挂</SelectItem>
+                <SelectItem value="pending">待核对</SelectItem>
+              </SelectContent>
+            </Select>
+          ) : (
+            <Select value={eventKindFilter} onValueChange={(value) => setEventKindFilter(value as EventKindFilter)}>
+              <SelectTrigger size="sm" className="h-8 min-w-32 rounded-[var(--ui-radius)] bg-background"><SelectValue /></SelectTrigger>
+              <SelectContent align="end">
+                <SelectItem value="all">全部类型</SelectItem>
+                <SelectItem value="recharge">新增充值</SelectItem>
+                <SelectItem value="correction">累计修正</SelectItem>
+                <SelectItem value="baseline">累计基线</SelectItem>
+              </SelectContent>
+            </Select>
+          )}
+          <SearchInput
+            value={view === "summary" ? summaryQuery : eventQuery}
+            onChange={(val) => (view === "summary" ? setSummaryQuery(val) : setEventQuery(val))}
+            placeholder="搜索渠道…"
+            ariaLabel="搜索渠道名称"
+            className="w-40"
           />
-        </label>
-        {view === "summary" ? (
-          <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as StatusFilter)}>
-            <SelectTrigger size="sm" className="h-8 min-w-32 rounded-[var(--ui-radius)] bg-background"><SelectValue /></SelectTrigger>
+          <Select value={channelID} onValueChange={setChannelID}>
+            <SelectTrigger size="sm" className="h-8 min-w-40 rounded-[var(--ui-radius)] bg-background"><SelectValue placeholder="全部渠道" /></SelectTrigger>
             <SelectContent align="end">
-              <SelectItem value="all">全部状态</SelectItem>
-              <SelectItem value="attention">待处理</SelectItem>
-              <SelectItem value="negative">余额倒挂</SelectItem>
-              <SelectItem value="pending">待核对</SelectItem>
+              <SelectItem value="all">全部渠道</SelectItem>
+              {channelOptions.map((channel) => <SelectItem key={channel.id} value={String(channel.id)}>{channel.name}</SelectItem>)}
             </SelectContent>
           </Select>
-        ) : (
-          <Select value={eventKindFilter} onValueChange={(value) => setEventKindFilter(value as EventKindFilter)}>
-            <SelectTrigger size="sm" className="h-8 min-w-32 rounded-[var(--ui-radius)] bg-background"><SelectValue /></SelectTrigger>
-            <SelectContent align="end">
-              <SelectItem value="all">全部类型</SelectItem>
-              <SelectItem value="recharge">新增充值</SelectItem>
-              <SelectItem value="correction">累计修正</SelectItem>
-              <SelectItem value="baseline">累计基线</SelectItem>
-            </SelectContent>
-          </Select>
-        )}
-        <SearchInput
-          value={view === "summary" ? summaryQuery : eventQuery}
-          onChange={(val) => (view === "summary" ? setSummaryQuery(val) : setEventQuery(val))}
-          placeholder="搜索渠道…"
-          ariaLabel="搜索渠道名称"
-          className="w-40"
-        />
-        <Select value={channelID} onValueChange={setChannelID}>
-          <SelectTrigger size="sm" className="h-8 min-w-40 rounded-[var(--ui-radius)] bg-background"><SelectValue placeholder="全部渠道" /></SelectTrigger>
-          <SelectContent align="end">
-            <SelectItem value="all">全部渠道</SelectItem>
-            {channelOptions.map((channel) => <SelectItem key={channel.id} value={String(channel.id)}>{channel.name}</SelectItem>)}
-          </SelectContent>
-        </Select>
+        </div>
       </div>
 
       {ledger.error ? (

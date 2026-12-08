@@ -82,7 +82,13 @@ function GitHubMark() {
   )
 }
 
+function isMacPlatform() {
+  if (typeof navigator === "undefined") return false
+  return /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || "")
+}
+
 export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {}) {
+  const isMac = useMemo(() => isMacPlatform(), [])
   const location = useLocation()
   const { username, authDisabled, logout } = useAuth()
   const { openAddSite, openAddPool, openEditSite } = useAddOwnedSite()
@@ -268,11 +274,20 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
       <SidebarTrigger className="size-8 shrink-0 rounded-[var(--ui-radius)] border border-border/60 bg-background/55 hover:bg-muted/70" />
       <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none sm:shrink-0">
         <nav aria-label="当前位置" className="flex min-w-0 items-center gap-1.5 text-[0.8125rem]">
-          <span className="hidden shrink-0 text-muted-foreground sm:inline">{crumb.group}</span>
-          <span className="hidden shrink-0 text-muted-foreground/60 sm:inline">›</span>
+          <span className="hidden shrink-0 text-muted-foreground 2xl:inline">{crumb.group}</span>
+          <span className="hidden shrink-0 text-muted-foreground/60 2xl:inline">›</span>
           {crumb.sub ? (
             <>
-              <span className="hidden shrink-0 font-medium text-foreground sm:inline">{crumb.page}</span>
+              {crumb.parentPath ? (
+                <Link
+                  to={crumb.parentPath}
+                  className="hidden shrink-0 font-medium text-foreground/85 transition-colors hover:text-brand sm:inline"
+                >
+                  {crumb.page}
+                </Link>
+              ) : (
+                <span className="hidden shrink-0 font-medium text-foreground sm:inline">{crumb.page}</span>
+              )}
               <span className="hidden shrink-0 text-muted-foreground/60 sm:inline">›</span>
               <h1 className="truncate font-semibold text-foreground sm:font-medium sm:text-brand">{crumb.sub}</h1>
             </>
@@ -300,7 +315,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
               <Button
                 variant="outline"
                 size="sm"
-                className="h-8 w-full min-w-0 max-w-full shrink justify-between gap-2 rounded-[var(--ui-radius)] border-border/60 bg-background/55 px-2.5 text-left shadow-none hover:bg-background/85 sm:w-auto sm:max-w-[180px] sm:justify-start sm:px-2.5 xl:max-w-[280px]"
+                className="h-8 w-full min-w-0 max-w-full shrink justify-between gap-2 rounded-[var(--ui-radius)] border-border/60 bg-background/55 px-2.5 text-left shadow-none hover:bg-background/85 sm:w-auto sm:min-w-[132px] sm:max-w-[210px] sm:justify-start sm:px-2.5 xl:max-w-[280px]"
                 disabled={!selectedInstance}
                 aria-label={`选择平台实例：${selectedInstance?.name ?? "读取中"}`}
               >
@@ -353,7 +368,9 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
         >
           <Search className="size-3.5" />
           <span className="hidden lg:inline">快速跳转</span>
-          <kbd className="hidden rounded-[max(0px,calc(var(--ui-radius)-4px))] border border-border bg-muted/80 px-1.5 py-0.2 font-mono text-[0.6875rem] shadow-2xs xl:inline-block">⌘K</kbd>
+          <kbd className="hidden rounded-[max(0px,calc(var(--ui-radius)-4px))] border border-border bg-muted/80 px-1.5 py-0.2 font-mono text-[0.6875rem] shadow-2xs xl:inline-block">
+            {isMac ? "⌘K" : "Ctrl K"}
+          </kbd>
         </Button>
         {!globalPage ? (
           <span className="hidden shrink-0 items-center gap-1 text-[0.75rem] text-muted-foreground 2xl:inline-flex">

@@ -566,6 +566,11 @@ func provisionChannelKeyToSub2API(c *gin.Context, d *Deps) {
 	if groupLabel == "" {
 		groupLabel = strings.TrimSpace(in.Group)
 	}
+	if in.Sub2API.RateMultiplier == nil {
+		if eff := resolveEffectiveRatioForUpstreamGroup(d, *ch, groupLabel); eff != nil {
+			in.Sub2API.RateMultiplier = eff
+		}
+	}
 	req := buildSub2APICreateAccountRequest(*ch, created.ID, groupLabel, respKey.Name, plainKey, in.Sub2API)
 	idemKey := fmt.Sprintf("ohlao-ops-provision-%d-%d", id, created.ID)
 	account, sErr := adminClient.CreateAccount(ctx, req, idemKey)
@@ -579,6 +584,13 @@ func provisionChannelKeyToSub2API(c *gin.Context, d *Deps) {
 			MixedChannelConflict: isConflict,
 		}})
 		return
+	}
+	if account != nil && account.ID > 0 {
+		baseURL := strings.TrimSpace(in.Sub2API.BaseURL)
+		if baseURL == "" {
+			baseURL = strings.TrimSpace(ch.SiteURL)
+		}
+		_ = probeAndFillNewAccountModelMapping(ctx, account.ID, req.Platform, baseURL, plainKey)
 	}
 
 	c.JSON(http.StatusOK, gin.H{"data": channelKeyProvisionResponse{
@@ -698,6 +710,11 @@ func syncExistingChannelKeyToSub2API(c *gin.Context, d *Deps) {
 			groupLabel = strings.TrimSpace(targetMeta.Group)
 		}
 	}
+	if subInput.RateMultiplier == nil {
+		if eff := resolveEffectiveRatioForUpstreamGroup(d, *ch, groupLabel); eff != nil {
+			subInput.RateMultiplier = eff
+		}
+	}
 	req := buildSub2APICreateAccountRequest(*ch, keyID, groupLabel, keyName, plainKey, subInput)
 	idemKey := fmt.Sprintf("ohlao-ops-sync-%d-%d", id, keyID)
 	account, sErr := adminClient.CreateAccount(ctx, req, idemKey)
@@ -712,6 +729,13 @@ func syncExistingChannelKeyToSub2API(c *gin.Context, d *Deps) {
 		}
 		fail(c, http.StatusBadRequest, sErr)
 		return
+	}
+	if account != nil && account.ID > 0 {
+		baseURL := strings.TrimSpace(subInput.BaseURL)
+		if baseURL == "" {
+			baseURL = strings.TrimSpace(ch.SiteURL)
+		}
+		_ = probeAndFillNewAccountModelMapping(ctx, account.ID, req.Platform, baseURL, plainKey)
 	}
 
 	c.JSON(http.StatusOK, gin.H{"data": account})

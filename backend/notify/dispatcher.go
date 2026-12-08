@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"sync"
 	"time"
 
@@ -15,13 +16,15 @@ import (
 
 // Dispatcher 把单条事件 fan-out 到所有启用的通知渠道，并按 Policy 做去抖。
 type Dispatcher struct {
-	repo     *storage.Notifications
-	cipher   *crypto.Cipher
-	log      *slog.Logger
-	mu       sync.RWMutex
-	policy   Policy
-	proxy    config.ProxyConfig
-	cooldown CooldownStore
+	repo           *storage.Notifications
+	cipher         *crypto.Cipher
+	log            *slog.Logger
+	mu             sync.RWMutex
+	policy         Policy
+	proxy          config.ProxyConfig
+	cooldown       CooldownStore
+	impactEnricher RateImpactEnricher
+	nowFunc        func() time.Time
 }
 
 // NewDispatcher 用 *storage.Notifications 作为 CooldownStore 的具体实现，
@@ -67,6 +70,48 @@ func (d *Dispatcher) UpdateProxyConfig(cfg config.ProxyConfig) {
 	d.mu.Unlock()
 }
 
+// SetRateImpactEnricher wires live Sub2API binding analysis into rate/structure notifications.
+func (d *Dispatcher) SetRateImpactEnricher(fn RateImpactEnricher) {
+	d.mu.Lock()
+	d.impactEnricher = fn
+	d.mu.Unlock()
+}
+
+func (d *Dispatcher) currentTime() time.Time {
+	d.mu.RLock()
+	fn := d.nowFunc
+	d.mu.RUnlock()
+	if fn != nil {
+		return fn()
+	}
+	return time.Now()
+}
+
+func (d *Dispatcher) enrichRateImpact(ctx context.Context, channel *storage.Channel, event storage.NotificationEvent, changes []RateChange) *RateImpactAssessment {
+	d.mu.RLock()
+	fn := d.impactEnricher
+	d.mu.RUnlock()
+	if fn == nil {
+		return nil
+	}
+	return fn(ctx, channel, event, changes)
+}
+
+func (d *Dispatcher) suppressedByQuietHours(msg Message) bool {
+	policy := d.Policy()
+	if !policy.QuietHoursEnabled {
+		return false
+	}
+	if EffectiveSeverity(msg) == SeverityP0 {
+		return false
+	}
+	// Daily digest is explicitly scheduled by the operator and never silenced by quiet hours.
+	if msg.Event == storage.EventDailyAutopilotDigest {
+		return false
+	}
+	return IsWithinQuietHours(d.currentTime(), policy.QuietHoursStart, policy.QuietHoursEnd)
+}
+
 func (d *Dispatcher) proxyURL() (string, error) {
 	d.mu.RLock()
 	cfg := d.proxy
@@ -102,6 +147,12 @@ func (d *Dispatcher) Send(ctx context.Context, ch *storage.NotificationChannel, 
 // 去抖：balance_low 同渠道在 BalanceLowCooldown 内不重复推送，状态在数据库里持久化。
 // 失败：按 SendMaxAttempts 进行指数退避重试。
 func (d *Dispatcher) Dispatch(ctx context.Context, msg Message) error {
+	if d.suppressedByQuietHours(msg) {
+		if d.log != nil {
+			d.log.Debug("notification suppressed by quiet hours", "event", msg.Event, "severity", EffectiveSeverity(msg))
+		}
+		return nil
+	}
 	if d.suppress(msg) {
 		return nil
 	}
@@ -135,6 +186,21 @@ func (d *Dispatcher) DispatchRateEventBatch(ctx context.Context, channel *storag
 		return nil
 	}
 
+	impact := d.enrichRateImpact(ctx, channel, event, filtered)
+	if policy.RelevanceFilterEnabled && impact != nil && !impact.Relevant && !impact.Arbitrage {
+		if d.log != nil {
+			d.log.Debug("rate notification suppressed by relevance filter", "channel_id", channel.ID, "event", event, "count", len(filtered))
+		}
+		return nil
+	}
+	probeMsg := Message{Event: event, ChannelID: channel.ID}
+	if impact != nil && impact.Severity != "" {
+		probeMsg.Severity = impact.Severity
+	}
+	if d.suppressedByQuietHours(probeMsg) {
+		return nil
+	}
+
 	notifyChannels, err := d.repo.ListEnabledChannels()
 	if err != nil {
 		return err
@@ -156,14 +222,14 @@ func (d *Dispatcher) DispatchRateEventBatch(ctx context.Context, channel *storag
 		}
 
 		if policy.BatchRateChanges {
-			merged := BuildRateBatchMessage(channel, event, matching)
+			merged := applyImpactToMessage(BuildRateBatchMessage(channel, event, matching), impact)
 			if err := d.sendOne(ctx, &nch, merged); err != nil {
 				errs = append(errs, err)
 			}
 		} else {
 			// 用户显式关掉合并：仍按订阅切片，但逐条发。
 			for _, c := range matching {
-				single := BuildRateBatchMessage(channel, event, []RateChange{c})
+				single := applyImpactToMessage(BuildRateBatchMessage(channel, event, []RateChange{c}), impact)
 				if err := d.sendOne(ctx, &nch, single); err != nil {
 					errs = append(errs, err)
 				}
@@ -175,6 +241,21 @@ func (d *Dispatcher) DispatchRateEventBatch(ctx context.Context, channel *storag
 
 func (d *Dispatcher) DispatchRateStructureBatch(ctx context.Context, channel *storage.Channel, change RateStructureChange) error {
 	if channel == nil || len(change.Added)+len(change.Removed) == 0 {
+		return nil
+	}
+	policy := d.Policy()
+	combined := make([]RateChange, 0, len(change.Added)+len(change.Removed))
+	combined = append(combined, change.Removed...)
+	combined = append(combined, change.Added...)
+	impact := d.enrichRateImpact(ctx, channel, storage.EventRateStructureChanged, combined)
+	if policy.RelevanceFilterEnabled && impact != nil && !impact.Relevant && !impact.Arbitrage {
+		return nil
+	}
+	probeMsg := Message{Event: storage.EventRateStructureChanged, ChannelID: channel.ID}
+	if impact != nil && impact.Severity != "" {
+		probeMsg.Severity = impact.Severity
+	}
+	if d.suppressedByQuietHours(probeMsg) {
 		return nil
 	}
 	notifyChannels, err := d.repo.ListEnabledChannels()
@@ -197,7 +278,7 @@ func (d *Dispatcher) DispatchRateStructureBatch(ctx context.Context, channel *st
 		if len(matching.Added)+len(matching.Removed) == 0 {
 			continue
 		}
-		msg := BuildRateStructureMessage(channel, matching)
+		msg := applyImpactToMessage(BuildRateStructureMessage(channel, matching), impact)
 		if err := d.sendOne(ctx, &nch, msg); err != nil {
 			errs = append(errs, err)
 		}
@@ -252,6 +333,17 @@ func (d *Dispatcher) suppress(msg Message) bool {
 		cooldown = policy.SchedulerKeyAlertCooldown
 	case storage.EventSecurityAlert, storage.EventSecurityFundAnomaly, storage.EventSecurityTrafficAttack:
 		cooldown = policy.SecurityAlertCooldown
+		if cooldown <= 0 {
+			cooldown = 15 * time.Minute
+		}
+	case storage.EventRealCostSurgePaused,
+		storage.EventUpstreamKeyInvalidated,
+		storage.EventGroupRedundancyDegraded,
+		storage.EventAutopilotStandbyPromoted,
+		storage.EventModelCatalogDrift,
+		storage.EventArbitrageOpportunity,
+		storage.EventAutopilotBlastBreaker:
+		cooldown = policy.AutopilotAlertCooldown
 		if cooldown <= 0 {
 			cooldown = 15 * time.Minute
 		}
@@ -372,11 +464,67 @@ func (d *Dispatcher) applyProxy(ch *storage.NotificationChannel, n Notifier) err
 }
 
 func (d *Dispatcher) withNotificationPrefix(msg Message) Message {
-	prefix := d.Policy().NotificationPrefix
-	if prefix == "" || msg.Subject == "" {
+	policy := d.Policy()
+	if policy.NotificationPrefix != "" && msg.Subject != "" {
+		msg.Subject = policy.NotificationPrefix + msg.Subject
+	}
+	if link := resolveNotificationDeepLink(policy.PublicBaseURL, msg.DeepLink); link != "" {
+		if msg.Body == "" {
+			msg.Body = "直达处理：" + link
+		} else if !strings.Contains(msg.Body, link) {
+			msg.Body = strings.TrimRight(msg.Body, "\n") + "\n直达处理：" + link
+		}
+	}
+	return msg
+}
+
+func resolveNotificationDeepLink(baseURL, deepLink string) string {
+	link := strings.TrimSpace(deepLink)
+	if link == "" {
+		return ""
+	}
+	if strings.HasPrefix(link, "http://") || strings.HasPrefix(link, "https://") {
+		return link
+	}
+	base := strings.TrimRight(strings.TrimSpace(baseURL), "/")
+	if base == "" {
+		return link
+	}
+	if !strings.HasPrefix(link, "/") {
+		link = "/" + link
+	}
+	return base + link
+}
+
+func applyImpactToMessage(msg Message, impact *RateImpactAssessment) Message {
+	if impact == nil {
 		return msg
 	}
-	msg.Subject = prefix + msg.Subject
+	if impact.Severity != "" {
+		msg.Severity = impact.Severity
+	}
+	if impact.DeepLink != "" && msg.DeepLink == "" {
+		msg.DeepLink = impact.DeepLink
+	}
+	if impact.ActionHint != "" && msg.ActionHint == "" {
+		msg.ActionHint = impact.ActionHint
+	}
+	if len(impact.SummaryLines) > 0 {
+		var b strings.Builder
+		b.WriteString(strings.TrimRight(msg.Body, "\n"))
+		b.WriteString("\n\n【我方影响分析】")
+		for _, line := range impact.SummaryLines {
+			if trimmed := strings.TrimSpace(line); trimmed != "" {
+				b.WriteString("\n  · ")
+				b.WriteString(trimmed)
+			}
+		}
+		if hint := strings.TrimSpace(impact.ActionHint); hint != "" {
+			b.WriteString("\n建议动作：")
+			b.WriteString(hint)
+		}
+		msg.Body = b.String()
+	}
 	return msg
 }
 

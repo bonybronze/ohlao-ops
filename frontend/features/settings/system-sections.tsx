@@ -782,6 +782,62 @@ export function SettingsNotifyPolicySection({
             三类资金提醒还需在消息订阅中分别勾选。预计耗尽小时数设为 0 时不限制耗尽时间；调度 Key 错误率设为 0 时关闭对应预警。
           </p>
         </div>
+        <div className="col-span-full grid gap-3 border-t border-border/60 pt-4 md:grid-cols-2">
+          <InlineSwitch
+            id="quiet-hours-enabled"
+            label="夜间免打扰（P0 紧急止损仍穿透）"
+            description="免打扰时段内仅放行 P0 断流/暗涨熔断与定时简报，P1/P2 自动汇总进早间晨报。"
+            checked={Boolean(form.notifications.quietHoursEnabled)}
+            onCheckedChange={(quietHoursEnabled) => updateNotifications({ quietHoursEnabled })}
+          />
+          <InlineSwitch
+            id="relevance-filter-enabled"
+            label="相关度智能降噪"
+            description="仅推送关联我方在用账号或具备套利机会的上游变动，静默无关冷门噪音。"
+            checked={Boolean(form.notifications.relevanceFilterEnabled)}
+            onCheckedChange={(relevanceFilterEnabled) => updateNotifications({ relevanceFilterEnabled })}
+          />
+        </div>
+        <div className="col-span-full grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+          <Field label="免打扰开始 (HH:MM)" description="北京时间，如 23:30">
+            <Input
+              value={form.notifications.quietHoursStart ?? "23:30"}
+              disabled={!form.notifications.quietHoursEnabled}
+              onChange={(e) => updateNotifications({ quietHoursStart: e.target.value })}
+            />
+          </Field>
+          <Field label="免打扰结束 (HH:MM)" description="北京时间，如 08:30">
+            <Input
+              value={form.notifications.quietHoursEnd ?? "08:30"}
+              disabled={!form.notifications.quietHoursEnabled}
+              onChange={(e) => updateNotifications({ quietHoursEnd: e.target.value })}
+            />
+          </Field>
+          <Field label="智能调控告警冷却(分钟)" description="同类止损事件冷却窗口，默认 15 分钟">
+            <Input
+              type="number"
+              min={1}
+              value={String(form.notifications.autopilotAlertCooldownMinutes ?? 15)}
+              onChange={(e) =>
+                updateNotifications({
+                  autopilotAlertCooldownMinutes: Math.max(1, Number(e.target.value || 15)),
+                })
+              }
+            />
+          </Field>
+          <Field label="晨间值班简报 Cron" description="默认每天 09:00">
+            <Input
+              value={form.notifications.morningDigestCron ?? "0 0 9 * * *"}
+              onChange={(e) => updateNotifications({ morningDigestCron: e.target.value })}
+            />
+          </Field>
+          <Field label="晚间经营快报 Cron" description="默认每天 22:00">
+            <Input
+              value={form.notifications.eveningDigestCron ?? "0 0 22 * * *"}
+              onChange={(e) => updateNotifications({ eveningDigestCron: e.target.value })}
+            />
+          </Field>
+        </div>
         <Field
           label="通知最大重试次数"
           description="发送失败后的最大尝试次数。"

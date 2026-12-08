@@ -201,6 +201,10 @@ func AutoMigrate(db *gorm.DB) error {
 		&AIAdvisorRun{},
 		&SecurityEvent{},
 		&SecurityPolicyRecord{},
+		&OHLaoAutopilotPolicyRecord{},
+		&OHLaoGroupSupplyContract{},
+		&OHLaoUpstreamKeySnapshot{},
+		&OHLaoAutopilotAction{},
 	); err != nil {
 		return err
 	}

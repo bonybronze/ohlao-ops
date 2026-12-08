@@ -172,6 +172,21 @@ func Run(ctx context.Context, opts Options) error {
 			}
 			return api.RunScheduledSecurityGuard(ctx, apiDeps)
 		})
+		sch.ConfigureAutopilot(func(ctx context.Context) error {
+			if apiDeps == nil {
+				return nil
+			}
+			_, _ = api.SyncOHLaoUpstreamKeyHub(ctx, apiDeps)
+			_, err := api.RunOHLaoAutopilotCycle(ctx, apiDeps, "cron")
+			return err
+		})
+		sch.ConfigureDigest(cfg.Notifications.MorningDigestCron, cfg.Notifications.EveningDigestCron, func(ctx context.Context, kind string) error {
+			if apiDeps == nil {
+				return nil
+			}
+			_, err := api.RunOHLaoAutopilotDigest(ctx, apiDeps, kind, true)
+			return err
+		})
 		return sch
 	}
 	sch := schedulerFactory(cfg.Scheduler, cfg.Proxy)
@@ -246,6 +261,7 @@ func Run(ctx context.Context, opts Options) error {
 		Frontend:        frontendFS,
 	}
 	api.Register(router, apiDeps)
+	dispatcher.SetRateImpactEnricher(api.BuildOHLaoRateImpactEnricher(apiDeps))
 
 	var cleanupOnce sync.Once
 	cleanup := func(srv *http.Server) {

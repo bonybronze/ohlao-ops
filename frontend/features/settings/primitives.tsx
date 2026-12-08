@@ -1,7 +1,8 @@
 "use client"
 
 import type { ReactNode } from "react"
-import { Bell, KeyRound, type LucideIcon } from "lucide-react"
+import { Link } from "react-router-dom"
+import { ArrowUpRight, Bell, KeyRound, Network, type LucideIcon } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { EmptyState } from "@/components/ui/state-feedback"
@@ -91,117 +92,205 @@ export function SystemSettingsScopeTabs({
   configStatusText?: string;
   configPending?: boolean;
 }) {
-  const extraItems: Array<{
-    tab: "notifications" | "captcha";
-    label: string;
-    hint: string;
-    icon: LucideIcon;
-  }> = [
+  const scopeByValue = new Map(SYSTEM_SETTING_SCOPES.map((item) => [item.value, item]))
+
+  type NavEntry =
+    | { kind: "scope"; scope: SystemSettingScope; label: string; hint: string; icon: LucideIcon }
+    | { kind: "tab"; tab: "notifications" | "captcha"; label: string; hint: string; icon: LucideIcon }
+
+  const pickScope = (scope: SystemSettingScope, labelOverride?: string): NavEntry => {
+    const meta = scopeByValue.get(scope)!
+    return {
+      kind: "scope",
+      scope,
+      label: labelOverride ?? meta.label,
+      hint: meta.hint,
+      icon: meta.icon as LucideIcon,
+    }
+  }
+
+  const navGroups: Array<{ title: string; items: NavEntry[] }> = [
     {
-      tab: "notifications",
-      label: "通知渠道",
-      hint: notificationHint || "订阅与出口",
-      icon: Bell,
+      title: "系统运行",
+      items: [
+        pickScope("basic", "基础概览"),
+        pickScope("auth", "登录安全"),
+        pickScope("scheduler", "调度与自愈"),
+        pickScope("upstream", "上游与账务"),
+      ],
     },
     {
-      tab: "captcha",
-      label: "验证码服务",
-      hint: captchaHint || "余额与自动过码",
-      icon: KeyRound,
+      title: "告警与风控",
+      items: [
+        pickScope("notify-policy", "通知策略"),
+        {
+          kind: "tab",
+          tab: "notifications",
+          label: "通知渠道",
+          hint: notificationHint || "订阅与出口",
+          icon: Bell,
+        },
+        {
+          kind: "tab",
+          tab: "captcha",
+          label: "验证码服务",
+          hint: captchaHint || "余额与自动过码",
+          icon: KeyRound,
+        },
+      ],
     },
-  ];
+    {
+      title: "网络与数据",
+      items: [
+        pickScope("proxy", "代理设置"),
+        pickScope("backup", "备份与恢复"),
+      ],
+    },
+  ]
+
+  const flatItems = navGroups.flatMap((g) => g.items)
+
+  const isEntryActive = (entry: NavEntry) =>
+    entry.kind === "scope"
+      ? activeSection === "system" && value === entry.scope
+      : activeSection === entry.tab
+
+  const handleSelectEntry = (entry: NavEntry) => {
+    if (entry.kind === "scope") {
+      onChange(entry.scope)
+      onSelectSection?.("system", entry.scope)
+    } else {
+      onSelectSection?.(entry.tab)
+    }
+  }
 
   return (
-    <nav
-      aria-label="系统设置分类"
-      className="ops-surface flex flex-col gap-2 rounded-[var(--ui-panel-radius)] border p-2 xl:flex-row xl:items-center xl:justify-between"
-    >
-      <div className="flex flex-wrap items-center gap-1">
-        {SYSTEM_SETTING_SCOPES.map((item) => {
-          const Icon = item.icon as LucideIcon;
-          const active = activeSection === "system" && value === item.value;
-          const dirty = Boolean(dirtyScopes?.[item.value]);
-          return (
-            <button
-              key={item.value}
-              type="button"
-              title={item.hint}
-              onClick={() => {
-                onChange(item.value);
-                onSelectSection?.("system", item.value);
-              }}
-              className={cn(
-                "group inline-flex shrink-0 items-center gap-1.5 rounded-[var(--ui-radius)] border px-2 py-1.5 text-xs font-medium transition-all",
-                active
-                  ? "border-brand/35 bg-brand text-brand-foreground shadow-xs"
-                  : "border-transparent bg-transparent text-muted-foreground hover:border-border/70 hover:bg-background/70 hover:text-foreground",
-              )}
-            >
-              <Icon className="size-3.5 shrink-0" />
-              <span>{item.label}</span>
-              {dirty ? (
-                <span className="size-1.5 shrink-0 rounded-full bg-warning" title="本节有未保存修改" />
-              ) : null}
-            </button>
-          );
-        })}
-
-        <span className="mx-1 hidden h-5 w-px bg-border/75 sm:inline-block" aria-hidden="true" />
-
-        {extraItems.map((item) => {
-          const Icon = item.icon;
-          const active = activeSection === item.tab;
-          return (
-            <button
-              key={item.tab}
-              type="button"
-              title={item.hint}
-              onClick={() => onSelectSection?.(item.tab)}
-              className={cn(
-                "group inline-flex shrink-0 items-center gap-1.5 rounded-[var(--ui-radius)] border px-2 py-1.5 text-xs font-medium transition-all",
-                active
-                  ? "border-brand/35 bg-brand text-brand-foreground shadow-xs"
-                  : "border-transparent bg-transparent text-muted-foreground hover:border-border/70 hover:bg-background/70 hover:text-foreground",
-              )}
-            >
-              <Icon className="size-3.5 shrink-0" />
-              <span>{item.label}</span>
-              <span
+    <>
+      {/* 移动端与平板：横向分组胶囊导航 */}
+      <nav
+        aria-label="系统设置分类"
+        className="ops-surface flex flex-col gap-2 rounded-[var(--ui-panel-radius)] border p-2 lg:hidden"
+      >
+        <div className="flex flex-wrap items-center gap-1">
+          {flatItems.map((entry) => {
+            const Icon = entry.icon
+            const active = isEntryActive(entry)
+            const dirty = entry.kind === "scope" && Boolean(dirtyScopes?.[entry.scope])
+            return (
+              <button
+                key={entry.kind === "scope" ? entry.scope : entry.tab}
+                type="button"
+                title={entry.hint}
+                onClick={() => handleSelectEntry(entry)}
                 className={cn(
-                  "hidden rounded-md px-1.5 py-px text-[0.75rem] font-normal 2xl:inline-block",
-                  active ? "bg-brand-foreground/15 text-brand-foreground" : "bg-muted/70 text-muted-foreground",
+                  "group inline-flex shrink-0 items-center gap-1.5 rounded-[var(--ui-radius)] border px-2.5 py-1.5 text-xs font-medium transition-all",
+                  active
+                    ? "border-brand/35 bg-brand text-brand-foreground shadow-xs"
+                    : "border-transparent bg-transparent text-muted-foreground hover:border-border/70 hover:bg-background/70 hover:text-foreground",
                 )}
               >
-                {item.hint}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+                <Icon className="size-3.5 shrink-0" />
+                <span>{entry.label}</span>
+                {dirty ? (
+                  <span className="size-1.5 shrink-0 rounded-full bg-warning" title="本节有未保存修改" />
+                ) : null}
+              </button>
+            )
+          })}
+        </div>
+      </nav>
 
-      {(adaptiveStatusText || configStatusText) ? (
-        <div className="flex shrink-0 flex-wrap items-center gap-1.5 px-1 text-[0.75rem]">
-          {adaptiveStatusText ? (
-            <span className="inline-flex items-center gap-1 rounded-lg border border-border/65 bg-background/60 px-2 py-0.5 text-muted-foreground">
-              <span>动态调度</span>
-              <span className="font-mono font-semibold text-foreground">{adaptiveStatusText}</span>
+      {/* 桌面端：左侧清晰分组 Rail */}
+      <aside
+        aria-label="系统设置分组导航"
+        className="ops-surface hidden w-[232px] shrink-0 flex-col justify-between gap-3 rounded-[var(--ui-panel-radius)] border p-2.5 lg:sticky lg:top-3 lg:flex lg:self-start"
+      >
+        <div className="space-y-3.5">
+          {navGroups.map((group) => (
+            <div key={group.title} className="space-y-1">
+              <p className="px-2.5 text-[11px] font-semibold tracking-wide text-muted-foreground/85">
+                {group.title}
+              </p>
+              <div className="space-y-0.5">
+                {group.items.map((entry) => {
+                  const Icon = entry.icon
+                  const active = isEntryActive(entry)
+                  const dirty = entry.kind === "scope" && Boolean(dirtyScopes?.[entry.scope])
+                  return (
+                    <button
+                      key={entry.kind === "scope" ? entry.scope : entry.tab}
+                      type="button"
+                      onClick={() => handleSelectEntry(entry)}
+                      className={cn(
+                        "group flex w-full items-start gap-2.5 rounded-[var(--ui-radius)] border px-2.5 py-2 text-left transition-all",
+                        active
+                          ? "border-brand/30 bg-brand/10 text-foreground shadow-2xs"
+                          : "border-transparent bg-transparent text-muted-foreground hover:border-border/60 hover:bg-background/60 hover:text-foreground",
+                      )}
+                    >
+                      <Icon
+                        className={cn(
+                          "mt-0.5 size-3.5 shrink-0",
+                          active ? "text-brand" : "text-muted-foreground group-hover:text-foreground",
+                        )}
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center justify-between gap-1.5 text-xs font-medium leading-tight">
+                          <span className="truncate">{entry.label}</span>
+                          {dirty ? (
+                            <span className="size-1.5 shrink-0 rounded-full bg-warning" title="本节有未保存修改" />
+                          ) : null}
+                        </span>
+                        <span className="mt-0.5 block truncate text-[11px] text-muted-foreground/90">
+                          {entry.hint}
+                        </span>
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="space-y-2 border-t border-border/65 pt-2.5 text-[11px]">
+          <Link
+            to="/proxy-pools"
+            className="flex items-center justify-between rounded-[var(--ui-radius)] border border-border/60 bg-background/55 px-2.5 py-1.5 text-muted-foreground transition-colors hover:border-border hover:text-foreground"
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <Network className="size-3.5 text-brand" />
+              出站代理池管理
             </span>
-          ) : null}
-          {configStatusText ? (
-            <span
-              className={cn(
-                "inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 font-medium",
-                configPending
-                  ? "border-warning/35 bg-warning/10 text-warning"
-                  : "border-success/35 bg-success/10 text-success",
-              )}
-            >
-              {configStatusText}
-            </span>
+            <ArrowUpRight className="size-3" />
+          </Link>
+
+          {(adaptiveStatusText || configStatusText) ? (
+            <div className="space-y-1.5 rounded-[var(--ui-radius)] border border-border/60 bg-muted/25 px-2.5 py-2">
+              {adaptiveStatusText ? (
+                <div className="flex items-center justify-between gap-2 text-muted-foreground">
+                  <span>动态调度</span>
+                  <span className="font-mono font-semibold text-foreground">{adaptiveStatusText}</span>
+                </div>
+              ) : null}
+              {configStatusText ? (
+                <div className="flex items-center justify-between gap-2 text-muted-foreground">
+                  <span>配置状态</span>
+                  <span
+                    className={cn(
+                      "font-medium",
+                      configPending ? "text-warning" : "text-success",
+                    )}
+                  >
+                    {configStatusText}
+                  </span>
+                </div>
+              ) : null}
+            </div>
           ) : null}
         </div>
-      ) : null}
-    </nav>
+      </aside>
+    </>
   );
 }
 

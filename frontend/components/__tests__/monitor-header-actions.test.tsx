@@ -116,6 +116,7 @@ vi.mock("@/lib/queries", () => ({
   useMainInstanceConfig: () => ({ data: null, loading: false, refetch: vi.fn() }),
   useAppVersion: () => mockUseAppVersion(),
   useSystemCapabilities: () => mockUseSystemCapabilities(),
+  useOHLaoAutopilotOverview: () => ({ data: null, loading: false }),
 }))
 
 describe("MonitorHeader top-right migrated actions", () => {

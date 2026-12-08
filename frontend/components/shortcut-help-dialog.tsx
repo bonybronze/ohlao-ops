@@ -22,24 +22,28 @@ interface ShortcutRow {
   description: string
 }
 
-const SHORTCUT_GROUPS: Array<{ title: string; items: ShortcutRow[] }> = [
-  {
-    title: "全局导航与面板",
-    items: [
-      { keys: ["Ctrl / ⌘", "K"], label: "快速跳转与命令面板", description: "跨页面、渠道与主题快捷切换" },
-      { keys: ["Ctrl / ⌘", "B"], label: "折叠 / 展开侧边栏", description: "切换桌面端侧栏与图标紧凑模式" },
-      { keys: ["?"], label: "键盘快捷键速查", description: "打开当前工作台快捷键帮助弹窗" },
-    ],
-  },
-  {
-    title: "列表、筛选与弹层交互",
-    items: [
-      { keys: ["←", "→"], label: "切换分段筛选与标签页", description: "在分段控件或 Tabs 上按方向键漫游切换" },
-      { keys: ["Home", "End"], label: "跳到首项 / 末项", description: "快速移动分段筛选或标签焦点" },
-      { keys: ["Esc"], label: "关闭浮层 / 清空输入或选中", description: "依次关闭面板、清空搜索词或取消表格批量勾选" },
-    ],
-  },
-]
+function buildShortcutGroups(isMac: boolean): Array<{ title: string; items: ShortcutRow[] }> {
+  const mod = isMac ? "⌘" : "Ctrl"
+  return [
+    {
+      title: "全局导航与面板",
+      items: [
+        { keys: [mod, "K"], label: "快速跳转与命令面板", description: "跨页面（智能调控/密钥池/状态监控）、渠道与主题快捷切换" },
+        { keys: [mod, "B"], label: "折叠 / 展开侧边栏", description: "切换桌面端侧栏与图标紧凑模式，偏好自动记忆" },
+        { keys: ["?"], label: "键盘快捷键速查", description: "打开当前工作台快捷键帮助弹窗" },
+      ],
+    },
+    {
+      title: "配置保存与列表交互",
+      items: [
+        { keys: [mod, "S"], label: "保存当前设置修改", description: "在系统设置页直接写入修改，随后可点击「应用」热生效" },
+        { keys: ["←", "→"], label: "切换分段筛选与标签页", description: "在分段控件或 Tabs 上按方向键漫游切换" },
+        { keys: ["Home", "End"], label: "跳到首项 / 末项", description: "快速移动分段筛选或标签焦点" },
+        { keys: ["Esc"], label: "关闭浮层 / 清空输入或选中", description: "依次关闭面板、清空搜索词或取消表格批量勾选" },
+      ],
+    },
+  ]
+}
 
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
@@ -50,6 +54,8 @@ function isEditableTarget(target: EventTarget | null): boolean {
 
 export function ShortcutHelpDialog() {
   const [open, setOpen] = useState(false)
+  const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || "")
+  const shortcutGroups = buildShortcutGroups(isMac)
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -86,7 +92,7 @@ export function ShortcutHelpDialog() {
         </DialogHeader>
 
         <div className="space-y-4">
-          {SHORTCUT_GROUPS.map((group) => (
+          {shortcutGroups.map((group) => (
             <div key={group.title} className="space-y-2">
               <p className="text-xs font-medium text-muted-foreground">{group.title}</p>
               <div className="divide-y divide-border/70 rounded-[var(--ui-radius)] border border-border/70 bg-muted/15">

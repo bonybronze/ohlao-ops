@@ -709,6 +709,14 @@ const (
 	EventSecurityAlert             NotificationEvent = "security_alert"
 	EventSecurityFundAnomaly       NotificationEvent = "security_fund_anomaly"
 	EventSecurityTrafficAttack     NotificationEvent = "security_traffic_attack"
+	EventRealCostSurgePaused       NotificationEvent = "real_cost_surge_paused"
+	EventUpstreamKeyInvalidated    NotificationEvent = "upstream_key_invalidated"
+	EventGroupRedundancyDegraded   NotificationEvent = "group_redundancy_degraded"
+	EventAutopilotStandbyPromoted  NotificationEvent = "autopilot_standby_promoted"
+	EventModelCatalogDrift         NotificationEvent = "model_catalog_drift"
+	EventArbitrageOpportunity      NotificationEvent = "arbitrage_opportunity"
+	EventDailyAutopilotDigest      NotificationEvent = "daily_autopilot_digest"
+	EventAutopilotBlastBreaker     NotificationEvent = "autopilot_blast_breaker"
 )
 
 // NotificationLog 通知发送记录。

@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Author: ohlao](https://img.shields.io/badge/Author-ohlao-111827.svg)
-[![Release: v1.5.4](https://img.shields.io/badge/Release-v1.5.4-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.5.4)
+[![Release: v1.6.0](https://img.shields.io/badge/Release-v1.6.0-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.6.0)
 ![QQ交流群: 260789529](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-260789529-12B7F5.svg)
 
 API 中转运维、安全防护、动态调度与双轨核账工作台（MIT License）。支持 **纯上游独立运行** 与 **Sub2API / NewAPI 深度联动**，提供 Docker 多架构镜像及 **零 CGO 桌面端**（Windows `.exe`/`.zip`、macOS `.app`/`.command`、Linux）。
@@ -15,11 +15,11 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 
 | 模块 | 路径 | 核心能力 |
 | --- | --- | --- |
-| **工作台** | `/` | 全局余额与今日盈亏 KPI、可折叠告警中心、7 天趋势、倍率变更与公告 |
-| **实时监控 & 号池** | `/runtime`、`/status`、`/pools` | 流量/延迟趋势、错误指纹聚类、24 时段分组健康、开源号池纳管 |
+| **工作台 & 智能调控** | `/`、`/autopilot` | 全局余额与今日盈亏 KPI、官方状态与智能调控快览、无人值守止损护栏、变动待办箱、分组利润容灾矩阵与一键回滚 |
+| **实时监控 & 号池** | `/runtime`、`/status`、`/pools` | 流量/延迟趋势、官方状态双轨对照、分组时段健康柱与吐字/首字心电图、轻量协议指纹摘要、错误指纹聚类与开源号池纳管 |
 | **动态调度** | `/scheduler` | Observe / Priority / Full 三档调度、去重可用额度、一键回滚与 AI 顾问 |
 | **安全防护** | `/security` | 每 2 分钟 8 维只读巡检（DDoS / 爆破 / 批量注册 / 资金异动）、Nginx 一键封禁 |
-| **渠道管理** | `/channels`、`/channels/keys` | 统一左侧分组（渠道列表 / 密钥管理 / 上游倍率核验 / 倍率守护 / 自动调价），账密/Key 免登、单渠道 `1 刀 = ¥X` 汇率与密钥-Sub2API 一键建号/分组绑定联动 |
+| **渠道管理** | `/channels`、`/channels/key-hub`、`/channels/keys` | 统一渠道与倍率分组（渠道列表 / 全网密钥池 / 单渠道密钥 / 上游倍率核验 / 倍率守护 / 自动调价），全网密钥资产盘点、预备池审批与一键建号/分组绑定联动 |
 | **上游倍率核验** | `/channels/pricing` | **小卡片抽样核验**：按最新倍率每组近 50 次抽样，自动剥离生图按次计费并兼容 272K 长上下文与 Fast 波动 |
 | **倍率守护** | `/rates` | 上下游倍率对比、自动暂停倒挂来源、5 类未知归因与应急兜底开关 |
 | **自动调价保供** | `/rates/auto-pricing` | **缺号不断流**：可用低于阈值时按最低成本锚点跟随上游加价，主力恢复后自动回落 |
@@ -54,8 +54,8 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 
 ### 方式一：客户端 / 桌面端（免 Docker，开箱即用）
 
-前往 [GitHub Releases v1.5.4](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.5.4) 下载：
-- **Windows**：直接双击 `ohlao-ops-desktop-v1.5.4-windows-amd64.exe`（或下载 `.zip` 解压运行，命令行带 `-portable` 参数可将数据存于同级 `data/` 目录）。
+前往 [GitHub Releases v1.6.0](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.6.0) 下载：
+- **Windows**：直接双击 `ohlao-ops-desktop-v1.6.0-windows-amd64.exe`（或下载 `.zip` 解压运行，命令行带 `-portable` 参数可将数据存于同级 `data/` 目录）。
 - **macOS (Apple Silicon / Intel)**：下载对应 `macos-arm64.zip` 或 `macos-amd64.zip`，解压后双击 `OHLao Ops.app`；首次解除系统隔离或启用便携模式可双击同级 `ohlao-ops-desktop-portable.command`。
 - **Linux**：下载 `linux-amd64.tar.gz` 解压运行 `./ohlao-ops-desktop`（支持 `-portable`）。
 
@@ -68,7 +68,7 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 | **Sub2API 同机共享** | `docker compose -f deploy/docker-compose.sub2api-shared.yml up -d` | 内网零公网暴露直连同机 Sub2API（推荐） |
 
 > 首次部署先执行 `cp .env.example .env` 修改 `APP_SECRET`、`ADMIN_PASSWORD` 与 `OPS_DATABASE_PASSWORD`。
-> 预构建多架构镜像：`docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.5.4`；如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
+> 预构建多架构镜像：`docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.6.0`；如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
 
 ---
 
@@ -79,7 +79,7 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 python scripts/release.py verify
 
 # 构建桌面全端产物（Windows .exe/.zip、macOS arm64/amd64 .app.zip、Linux tar.gz）
-python scripts/build-desktop.py --all --version v1.5.4
+python scripts/build-desktop.py --all --version v1.6.0
 ```
 
 ---
@@ -89,7 +89,9 @@ python scripts/build-desktop.py --all --version v1.5.4
 - 详细文档：[快速开始](docs/quickstart.md) · [Sub2API 联动教程](docs/sub2api-integration.md) · [反向代理与子路径](docs/reverse-proxy.md) · [系统架构](docs/architecture.md) · [部署说明](deploy/README.md) · [模块约定](DESIGN.md) · [安全报告](SECURITY.md)
 
 <details>
-<summary>历史版本更新记录（v1.1.0 ~ v1.5.4）</summary>
+<summary>历史版本更新记录（v1.1.0 ~ v1.6.0）</summary>
+
+- **v1.6.0**：无人值守止损「智能调控」× 全网密钥资产池 × 官方状态双轨对照与分组心电图 × 全站 UI 架构与体验细节重塑：① **独立「智能调控 (`/autopilot`)」与全网密钥资产池 (`/channels/key-hub`)**：新增跨渠道上游 Key 统一盘点、Fail-Safe 删/增/改价 Diff、折后净毛利止损与 Sub2API `accounts.rate_multiplier` 回写、实测暗涨熔断器、分组利润与多上游厂商容灾体检矩阵、预备池审批与 T1 自动补位、10 分钟爆炸半径熔断护栏、全站 `/v1/models` 同步、一键采纳与一键回滚审计，并对历史 `?view=inbox`/`?view=hub` 链接保持透明兼容重定向；② **智能分级决策推送**：新增 P0/P1/P2 三级告警路由、夜间免打扰窗口（Quiet Hours）、相关度降噪、可点击深链直达卡片及晨/晚定时值班简报；③ **官方状态双轨对照与分组实时心电图**：新增 OpenAI / Anthropic / Google 官方状态页安全外联同步与「官方状态异常防误杀保护」，`/status` 分组卡片支持「健康柱 / 吐字心电 / 首字心电」三态切换及分组级轻量协议指纹摘要；④ **全站 UI 主次重心与极致微细节升级**：首页接入「官方状态 × 智能调控 × 密钥池」决策条；系统设置升级为桌面端左侧三组导航 Rail + 页头/底部防遮挡操作栏 + `Ctrl/⌘+S` 快捷保存与「保存 → 应用生效」主色接力；`/rates/auto-pricing` 翻转主表置顶、`/ledger/subscriptions` 三表收拢为 Segmented 聚焦切换、`/proxy-pools` 补齐 3 格态势汇总；落地全站数字框防滚轮误改、OS 自适应快捷键提示、面包屑回跳、侧栏待办角标与折叠记忆、通知深链自动滚动定位高亮、密钥池多维排序与切页平滑过渡。
 
 - **v1.5.4**：全站 9 项全局统一化收口（刷新穿透、路由同源、交互原语与主题令牌闭环）：① **全局刷新穿透与真实反馈**：[refresh-context.tsx](frontend/lib/refresh-context.tsx) 新增 `ManualRefreshTickContext` 区分后台轮询与主动刷新，[queries.ts](frontend/lib/queries.ts) 令顶栏点击全局刷新穿透 `staleTimeMs` 冷却，[monitor-header.tsx](frontend/components/monitor/monitor-header.tsx) 顶栏刷新接入 `useManualRefresh` 消除假 800ms 动画；② **`?force=1` 缓存穿透全对齐与刷新反馈拉齐**：后端 [ohlao_runtime.go](backend/api/ohlao_runtime.go) `serveOHLaoGroupStatuses` 补齐 `isRuntimeForceRefresh(c)` 穿透，前端为 `useOHLaoSecurityOverview`、`useOHLaoGroupStatuses`、`useOHLaoBillingSummary` 接入 `useForceRefetch`，全站局部手动刷新补齐 `successMessage` 与真实 `fetching` 状态并淘汰 `usePanelAutoRefresh` 假 1200ms 动画；③ **路由单一事实源与共享原语**：[ops-navigation.ts](frontend/lib/ops-navigation.ts) 导出 `workspaceRouteCommands` 驱动 `Ctrl+K` 命令面板并修复顶栏 `document.title` 子页标题；全站复制按钮统一收口至 `<CopyButton />`，新增 [use-auto-refresh-interval.ts](frontend/lib/use-auto-refresh-interval.ts) 与 [state-feedback.tsx](frontend/components/ui/state-feedback.tsx)（`PageLoading` / `EmptyState` / `ErrorAlert`），收口全站存储至 `safeStorage*`；④ **主题圆角与图表语义色彻底闭环**：在 [globals.css](frontend/app/globals.css) 映射 `--radius-2xl/3xl` 并清零全站 20 处硬编码大圆角及 `runtime-charts.tsx` 9 处硬编码色盘。
 

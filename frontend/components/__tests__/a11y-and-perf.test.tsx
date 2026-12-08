@@ -112,6 +112,15 @@ vi.mock('@/lib/queries', () => ({
     forceRefetch: vi.fn().mockResolvedValue(undefined),
     setData: vi.fn(),
   }),
+  useOHLaoOfficialTelemetry: () => ({
+    data: null,
+    loading: false,
+    fetching: false,
+    error: null,
+    refetch: vi.fn(),
+    forceRefetch: vi.fn().mockResolvedValue(undefined),
+    setData: vi.fn(),
+  }),
   useOHLaoAdaptiveDispatch: () => ({ data: null, loading: false, refetch: vi.fn(), setData: vi.fn() }),
   useOHLaoAIAdvisor: () => ({ data: null, loading: false, refetch: vi.fn() }),
   useOHLaoRuntimeSnapshot: () => ({

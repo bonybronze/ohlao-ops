@@ -8,25 +8,32 @@ import {
 } from '@/lib/ops-navigation'
 
 describe('ops-navigation', () => {
-  it('exposes 4 clear workspace groups and 7 top-level navigation items', () => {
+  it('exposes 5 clear workspace groups and 10 top-level navigation items', () => {
     expect(workspaceNavigationGroups.map((g) => g.label)).toEqual([
       '核心',
       '监控与调度',
       '渠道与倍率',
       '经营与财务',
+      '系统与运维',
     ])
     expect(workspaceNavigation.map((item) => item.path)).toEqual([
       '/',
+      '/autopilot',
       '/runtime',
       '/scheduler',
       '/security',
       '/channels',
       '/analysis',
       '/ledger',
+      '/proxy-pools',
+      '/settings',
     ])
   })
 
   it('keeps backward compatibility for legacy routes', () => {
+    expect(workspaceSection('/autopilot')).toBe('/autopilot')
+    expect(workspaceSection('/channels/keys', '?view=inbox&group_id=12')).toBe('/autopilot')
+    expect(workspaceSection('/channels/key-hub')).toBe('/channels')
     expect(workspaceSection('/operations')).toBe('/channels')
     expect(workspaceSection('/operations', '?tab=channels')).toBe('/channels')
     expect(workspaceSection('/rates')).toBe('/channels')
@@ -42,19 +49,22 @@ describe('ops-navigation', () => {
     expect(workspaceSection('/status')).toBe('/runtime')
     expect(workspaceSection('/ledger/subscriptions')).toBe('/ledger')
     expect(workspaceSection('/ledger/recharges/events')).toBe('/ledger')
+    expect(workspaceSection('/proxy-pools')).toBe('/proxy-pools')
     expect(workspaceSection('/notifications')).toBe('/settings')
   })
 
   it('resolves descriptive Chinese titles for primary and auxiliary routes', () => {
     expect(workspaceTitle('/')).toBe('工作台')
     expect(workspaceNavigation.find((item) => item.path === '/')?.label).toBe('工作台')
+    expect(workspaceTitle('/autopilot')).toBe('智能调控')
     expect(workspaceTitle('/scheduler')).toBe('动态调度')
     expect(workspaceTitle('/security')).toBe('安全防护')
     expect(workspaceTitle('/runtime/alerts')).toBe('实时监控 · 异常与热态')
     expect(workspaceTitle('/status')).toBe('状态监控')
     expect(workspaceTitle('/pools')).toBe('号池管理')
     expect(workspaceTitle('/rates')).toBe('渠道管理 · 倍率守护')
-    expect(workspaceTitle('/channels/keys')).toBe('渠道管理 · 密钥管理')
+    expect(workspaceTitle('/channels/key-hub')).toBe('渠道管理 · 全网密钥池')
+    expect(workspaceTitle('/channels/keys')).toBe('渠道管理 · 单渠道密钥')
     expect(workspaceTitle('/channels/pricing')).toBe('渠道管理 · 上游倍率核验')
     expect(workspaceTitle('/rates/pricing')).toBe('渠道管理 · 上游倍率核验')
     expect(workspaceTitle('/rates/auto-pricing')).toBe('渠道管理 · 自动调价')
@@ -73,7 +83,14 @@ describe('ops-navigation', () => {
     const analysis = workspaceNavigation.find((item) => item.path === '/analysis')
     const ledger = workspaceNavigation.find((item) => item.path === '/ledger')
     expect(runtime?.children?.map((c) => c.path)).toEqual(['/runtime', '/runtime/alerts', '/status', '/pools'])
-    expect(channels?.children?.map((c) => c.path)).toEqual(['/channels', '/channels/keys', '/channels/pricing', '/rates', '/rates/auto-pricing'])
+    expect(channels?.children?.map((c) => c.path)).toEqual([
+      '/channels',
+      '/channels/key-hub',
+      '/channels/keys',
+      '/channels/pricing',
+      '/rates',
+      '/rates/auto-pricing',
+    ])
     expect(analysis?.children?.map((c) => c.path)).toEqual(['/analysis', '/analysis/channels'])
     expect(ledger?.children?.map((c) => c.path)).toEqual([
       '/ledger',
@@ -85,7 +102,10 @@ describe('ops-navigation', () => {
 
   it('derives command palette route catalog directly from navigation groups and auxiliary settings routes', () => {
     const commandPaths = workspaceRouteCommands.map((item) => item.path)
+    expect(commandPaths).toContain('/autopilot')
+    expect(commandPaths).toContain('/channels/key-hub')
     expect(commandPaths).toContain('/channels/keys')
+    expect(commandPaths).toContain('/proxy-pools')
     expect(commandPaths).toContain('/captcha')
     expect(commandPaths).toContain('/notifications')
     expect(commandPaths).toContain('/settings')

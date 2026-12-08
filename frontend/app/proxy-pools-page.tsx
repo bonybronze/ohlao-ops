@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { useConfirm } from "@/components/ui/confirm-dialog"
+import { KpiMetricCard } from "@/components/ui/kpi-metric-card"
 import { PageHeader } from "@/components/ui/page-header"
 import { apiFetch } from "@/lib/api"
 import { relativeTime } from "@/lib/format"
@@ -105,12 +106,18 @@ export default function ProxyPoolsPage() {
     }
   }
 
+  const totalOutlets = list.reduce((acc, p) => acc + (p.outlets?.length ?? 0), 0)
+  const healthyOutlets = list.reduce(
+    (acc, p) => acc + (p.outlets ?? []).filter((o) => o.enabled !== false && !o.last_error && Boolean(o.last_checked_at)).length,
+    0,
+  )
+
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <PageHeader
         icon={<Router className="size-4" />}
         title="出站代理池"
-        description="出站代理池只做连通测速与占用展示。"
+        description="统一管理 Resin 与自定义出站代理池，执行连通测速与节点占用观测"
         actions={
           <Button
             size="sm"
@@ -124,6 +131,33 @@ export default function ProxyPoolsPage() {
         onRefresh={() => void triggerRefresh()}
         refreshing={manualRefreshing}
       />
+
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+        <KpiMetricCard
+          className="ops-surface"
+          label="已纳管代理池"
+          icon={<Router className="size-3.5 text-brand" />}
+          value={`${list.length} 个`}
+          hint={activePool ? `当前选中：${activePool.name}` : "等待新增代理池"}
+        />
+        <KpiMetricCard
+          className="ops-surface"
+          label="出口节点总数"
+          icon={<Wifi className="size-3.5 text-muted-foreground" />}
+          value={`${totalOutlets} 个`}
+          hint={activePool ? `当前池含 ${activePool.outlets?.length ?? 0} 个节点` : "尚未配置出口节点"}
+        />
+        <KpiMetricCard
+          className="ops-surface"
+          label="连通测速健康"
+          icon={<Wifi className={cn("size-3.5", totalOutlets > 0 && healthyOutlets < totalOutlets ? "text-warning" : "text-success")} />}
+          valueClassName={totalOutlets > 0 && healthyOutlets < totalOutlets ? "text-warning" : "text-success"}
+          value={totalOutlets > 0 ? `${healthyOutlets} / ${totalOutlets}` : "—"}
+          hint={totalOutlets > 0 ? `可用率 ${Math.round((healthyOutlets / totalOutlets) * 100)}%` : "点击节点发起实时测速"}
+          progressPercent={totalOutlets > 0 ? (healthyOutlets / totalOutlets) * 100 : null}
+          progressClassName={totalOutlets > 0 && healthyOutlets < totalOutlets ? "bg-warning/80" : "bg-success/80"}
+        />
+      </div>
 
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-[340px_minmax(0,1fr)]">
         <Card className="ops-surface rounded-[var(--ui-panel-radius)] border shadow-none">

@@ -116,6 +116,14 @@ vi.mock('@/lib/queries', () => ({
     error: null,
     refetch: vi.fn(),
   }),
+  useOHLaoOfficialTelemetry: () => ({
+    data: null,
+    loading: false,
+    fetching: false,
+    error: null,
+    refetch: vi.fn(),
+    forceRefetch: vi.fn(),
+  }),
 }))
 
 describe('DialogContent overflow guard and NewAPI runtime dashboard', () => {

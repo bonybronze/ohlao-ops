@@ -645,6 +645,52 @@ export interface OHLaoOpenAIFastPolicyRule {
   fallback_action?: string
 }
 
+export interface OHLaoOfficialProviderStatus {
+  provider: string
+  display_name: string
+  official_status: "operational" | "degraded" | "major_outage" | "unknown" | string
+  official_description: string
+  official_page_url: string
+  official_checked_at: string
+  local_status: "healthy" | "degraded" | "outage" | "idle" | string
+  local_success_rate: number
+  avg_ttft_ms: number
+  avg_tps: number
+  cache_hit_rate: number
+  sample_count: number
+  error_count: number
+  verdict: "both_healthy" | "official_issue_routed" | "official_issue_impacted" | "local_degraded" | "idle" | string
+  verdict_label: string
+  verdict_detail: string
+  autopilot_guard_active: boolean
+}
+
+export interface OHLaoVerificationFingerprint {
+  sample_count: number
+  checked_count: number
+  mismatch_count: number
+  model_match_rate: number
+  cache_hit_rate: number
+  ultrafast_rate: number
+  stream_complete_rate: number
+  avg_ttft_ms: number
+  p90_ttft_ms?: number
+  avg_tps: number
+  verified: boolean
+  status: "verified" | "suspect" | "mismatch" | "degraded" | "idle" | string
+  status_label: string
+  issues?: string[]
+}
+
+export interface OHLaoOfficialTelemetryOverview {
+  window_key: string
+  window_minutes: number
+  official_status: OHLaoOfficialProviderStatus[]
+  guard_active_vendors: string[]
+  by_group: Record<string, OHLaoVerificationFingerprint>
+  generated_at: string
+}
+
 export interface OHLaoGroupStatusTimelinePoint {
   status: string
   checked_at?: string
@@ -653,6 +699,8 @@ export interface OHLaoGroupStatusTimelinePoint {
   errors?: number
   error_rate?: number
   p90_ttft_ms?: number
+  avg_ttft_ms?: number
+  avg_tps?: number
 }
 
 export interface OHLaoGroupStatusItem {
@@ -675,10 +723,12 @@ export interface OHLaoGroupStatusItem {
   monitor_requests?: number
   monitor_error_rate?: number
   p90_ttft_ms?: number
+  avg_tps?: number
   window_key?: string
   bucket_seconds?: number
   window_errors?: number
   timeline?: OHLaoGroupStatusTimelinePoint[]
+  fingerprint?: OHLaoVerificationFingerprint | null
   observed_at: string
 }
 

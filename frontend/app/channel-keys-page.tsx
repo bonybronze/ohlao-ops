@@ -1,8 +1,8 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react"
-import { useSearchParams } from "react-router-dom"
-import { AlertTriangle, KeyRound, Plus, RefreshCw } from "lucide-react"
+import { Link, Navigate, useSearchParams } from "react-router-dom"
+import { AlertTriangle, Database, KeyRound, Plus, RefreshCw } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/ui/page-header"
@@ -73,6 +73,16 @@ export default function ChannelKeysPage() {
   const mainSub2Enabled = isMainInstance && sub2Connected
 
   const [searchParams, setSearchParams] = useSearchParams()
+  const rawView = (searchParams.get("view") || "").toLowerCase()
+  const redirectToAutopilot = rawView === "inbox"
+  const redirectToKeyHub = rawView === "hub"
+  const legacyAutopilotTarget = useMemo(() => {
+    const next = new URLSearchParams(searchParams)
+    next.delete("view")
+    const qs = next.toString()
+    return qs ? `/autopilot?${qs}` : "/autopilot"
+  }, [searchParams])
+
   const channelsQuery = useChannels()
   const channelList = useMemo<Channel[]>(
     () => (channelsQuery.data ?? []).slice().sort((a, b) => (a.sort_order - b.sort_order) || (a.id - b.id)),
@@ -986,11 +996,18 @@ export default function ChannelKeysPage() {
     return upstreamGroups.find((g) => g.id != null && g.id === gid) ?? null
   }, [channel, upstreamGroups, form.group, form.group_id])
 
+  if (redirectToAutopilot) {
+    return <Navigate to={legacyAutopilotTarget} replace />
+  }
+  if (redirectToKeyHub) {
+    return <Navigate to="/channels/key-hub" replace />
+  }
+
   if (!isMainInstance) {
     return (
       <div className="space-y-4">
         <InstanceDataNotice
-          title="渠道密钥工作台仅作用于 Sub2API 主站"
+          title="单渠道密钥工作台仅作用于 Sub2API 主站"
           detail="当前处于副站实例视图，渠道密钥同步与账号绑定仅面向 Sub2API 主站账号池，已隔离主站密钥操作。请切回「Sub2API 主站」管理。"
         />
       </div>
@@ -1001,18 +1018,18 @@ export default function ChannelKeysPage() {
     return (
       <div className="space-y-4">
         <Sub2APIRequiredNotice
-          feature="渠道密钥工作台与 Sub2API 联动"
-          description="渠道密钥工作台需要将上游密钥自动关联或发送到 Sub2API 主站账号池，请先配置并连接 Sub2API 主站。"
+          feature="单渠道密钥与 Sub2API 联动"
+          description="单渠道密钥工作台需要将上游密钥自动关联或发送到 Sub2API 主站账号池，请先配置并连接 Sub2API 主站。"
         />
       </div>
     )
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <PageHeader
         icon={<KeyRound className="size-4" />}
-        title="渠道密钥管理"
+        title="单渠道密钥"
         filters={
           <>
             {channelList.length > 0 ? (
@@ -1045,11 +1062,17 @@ export default function ChannelKeysPage() {
         refreshDisabled={!selectedChannelID}
         actions={
           <>
+            <Button asChild variant="outline" size="sm" className="h-8 shrink-0 gap-1.5 rounded-[var(--ui-radius)] text-xs">
+              <Link to="/channels/key-hub">
+                <Database className="size-3.5" />
+                全网密钥池
+              </Link>
+            </Button>
             <Button
               type="button"
               variant="outline"
               size="sm"
-              className="h-8 shrink-0 gap-1.5 rounded-[var(--ui-radius)]"
+              className="h-8 shrink-0 gap-1.5 rounded-[var(--ui-radius)] text-xs"
               disabled={!selectedChannelID || syncingRates || loading}
               onClick={() => selectedChannelID && void loadWorkspace(selectedChannelID, true)}
             >
@@ -1059,7 +1082,7 @@ export default function ChannelKeysPage() {
             <Button
               type="button"
               size="sm"
-              className="h-8 shrink-0 gap-1.5 rounded-[var(--ui-radius)]"
+              className="h-8 shrink-0 gap-1.5 rounded-[var(--ui-radius)] text-xs"
               disabled={!selectedChannelID || !workspace}
               onClick={openCreateDialog}
             >

@@ -374,7 +374,7 @@ describe('ChannelKeysPage', () => {
         </Routes>
       </MemoryRouter>,
     )
-    expect(screen.getByText('渠道密钥工作台仅作用于 Sub2API 主站')).toBeInTheDocument()
+    expect(screen.getByText('单渠道密钥工作台仅作用于 Sub2API 主站')).toBeInTheDocument()
     expect(calls.some((u) => u.includes('/keys-workspace'))).toBe(false)
     unmount()
 
@@ -386,7 +386,30 @@ describe('ChannelKeysPage', () => {
         </Routes>
       </MemoryRouter>,
     )
-    expect(await screen.findByText('渠道密钥工作台与 Sub2API 联动需接入主站数据源')).toBeInTheDocument()
+    expect(await screen.findByText('单渠道密钥与 Sub2API 联动需接入主站数据源')).toBeInTheDocument()
     expect(calls.some((u) => u.includes('/keys-workspace'))).toBe(false)
+  })
+
+  it('redirects legacy ?view=inbox and ?view=hub links to /autopilot and /channels/key-hub', () => {
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/channels/keys?view=inbox&group_id=174']}>
+        <Routes>
+          <Route path="/channels/keys" element={<ChannelKeysPage />} />
+          <Route path="/autopilot" element={<div data-testid="autopilot-landing">Autopilot Ready</div>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    expect(screen.getByTestId('autopilot-landing')).toBeInTheDocument()
+    unmount()
+
+    render(
+      <MemoryRouter initialEntries={['/channels/keys?view=hub']}>
+        <Routes>
+          <Route path="/channels/keys" element={<ChannelKeysPage />} />
+          <Route path="/channels/key-hub" element={<div data-testid="keyhub-landing">KeyHub Ready</div>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    expect(screen.getByTestId('keyhub-landing')).toBeInTheDocument()
   })
 })

@@ -392,7 +392,7 @@ export default function SchedulerPage() {
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <PageHeader
         icon={<Route className="size-4" />}
         title="动态调度工作台"
@@ -409,17 +409,12 @@ export default function SchedulerPage() {
         }
         status={
           <>
-            <Badge variant="outline" className={snapshot.data?.source?.connected ? "border-success/30 text-success" : "border-danger/30 text-danger"}>
+            <Badge
+              variant="outline"
+              className={snapshot.data?.source?.connected ? "border-success/30 text-success" : "border-danger/30 text-danger"}
+              title={`高级调度：${strategy?.advanced_enabled ? "已开启" : "未开启"} · sticky：${strategy?.sticky_weighted_enabled ? "开" : "关"} · TopK ${formatOptionalNumber(strategy?.lb_top_k)}`}
+            >
               {snapshot.data?.source?.connected ? "Sub2API 已连接" : "数据源未连接"}
-            </Badge>
-            <Badge variant="outline" className={strategy?.advanced_enabled ? "border-success/30 text-success" : "border-warning/30 text-warning"}>
-              高级调度 {strategy?.advanced_enabled ? "已开启" : "未开启"}
-            </Badge>
-            <Badge variant="outline" className={strategy?.sticky_weighted_enabled ? "border-success/30 text-success" : "text-muted-foreground"}>
-              sticky {strategy?.sticky_weighted_enabled ? "开" : "关"}
-            </Badge>
-            <Badge variant="outline" className="text-muted-foreground">
-              TopK {formatOptionalNumber(strategy?.lb_top_k)}
             </Badge>
             <Badge variant="outline" className={adaptive.data?.config?.mode ? adaptiveModeTone(adaptive.data.config.mode) : "text-muted-foreground"}>
               健康策略 {adaptive.data?.config?.mode ? adaptiveModeLabel(adaptive.data.config.mode) : "策略页查看"}

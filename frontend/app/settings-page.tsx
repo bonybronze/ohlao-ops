@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from "react"
+import { Suspense, lazy, useEffect, useRef, useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { toast } from "sonner"
 import { CheckCircle2, CircleAlert, MonitorCog, RotateCcw } from "lucide-react"
@@ -178,6 +178,38 @@ export default function SettingsPage() {
     setSearchParams({ tab: "notifications", scope: nextScope })
   }
 
+  const saveShortcutRef = useRef<{
+    activeTab: SettingsTopTab
+    isDirty: boolean
+    saving: boolean
+    applying: boolean
+    onSave: () => Promise<void>
+  }>({
+    activeTab: "system",
+    isDirty: false,
+    saving: false,
+    applying: false,
+    onSave: async () => {},
+  })
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return
+      if (event.key.toLowerCase() !== "s") return
+      const cur = saveShortcutRef.current
+      if (cur.activeTab !== "system") return
+      event.preventDefault()
+      if (cur.saving || cur.applying) return
+      if (!cur.isDirty) {
+        toast.info("当前配置已是最新，无需保存")
+        return
+      }
+      void cur.onSave()
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [])
+
   if (query.loading && !form) {
     return <PageLoading />
   }
@@ -304,8 +336,10 @@ export default function SettingsPage() {
         method: "PUT",
         body: JSON.stringify(form),
       })
-      toast.success("已写入配置文件")
+      const savedSnapshot = JSON.parse(JSON.stringify(form)) as SystemConfig
+      setInitialForm(savedSnapshot)
       setConfigSavedPendingApply(true)
+      toast.success("已写入配置文件，请点击「应用生效」使其生效")
       void query.refetch()
       refreshGlobal()
     } catch (err) {
@@ -550,25 +584,82 @@ export default function SettingsPage() {
     }
   }
 
+  saveShortcutRef.current = {
+    activeTab,
+    isDirty,
+    saving,
+    applying,
+    onSave: handleSave,
+  }
+
+  function scrollSettingsTop() {
+    const el = document.querySelector<HTMLElement>('[data-slot="workspace-scroll"]')
+    if (el && el.scrollTop > 24) {
+      el.scrollTo({ top: 0, behavior: "smooth" })
+    }
+  }
+
   return (
     <section className="space-y-4">
       <PageHeader
         icon={<MonitorCog className="size-4" />}
         title="系统设置"
-        description="配置站点参数、动态调度策略、多渠道通知与备份恢复"
+        description="按运行、告警风控、网络备份分组配置；支持 Ctrl/⌘+S 快速保存，保存后点击应用生效"
+        actions={
+          activeTab === "system" ? (
+            <>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+                onClick={resetCurrentScope}
+                disabled={!isCurrentScopeDirty || saving || applying}
+                title="只撤销当前分类的未保存修改"
+              >
+                <RotateCcw className="size-3.5" />
+                撤销本节
+              </Button>
+              <Button
+                size="sm"
+                variant={isDirty ? "default" : "outline"}
+                className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+                onClick={() => void handleSave()}
+                disabled={saving || applying || !isDirty}
+                title="快捷键 Ctrl+S / ⌘+S"
+              >
+                {isDirty ? <span className="size-1.5 rounded-full bg-warning" aria-hidden="true" /> : null}
+                {saving ? "保存中..." : "保存"}
+              </Button>
+              <Button
+                size="sm"
+                variant={!isDirty && configSavedPendingApply ? "default" : "outline"}
+                className="h-8 rounded-[var(--ui-radius)] text-xs"
+                onClick={() => void handleApply()}
+                disabled={saving || applying}
+              >
+                {applying ? "应用中..." : !isDirty && configSavedPendingApply ? "应用生效" : "应用"}
+              </Button>
+            </>
+          ) : undefined
+        }
         onRefresh={() => void triggerRefresh()}
         refreshing={manualRefreshing || query.loading}
       />
 
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
         <SystemSettingsScopeTabs
           value={systemScope}
-          onChange={setSystemScope}
+          onChange={(nextScope) => {
+            setSystemScope(nextScope)
+            scrollSettingsTop()
+          }}
           dirtyScopes={dirtyScopes}
           activeSection={activeTab}
           onSelectSection={(nextTab, scope) => {
             if (scope) setSystemScope(scope)
             changeSettingsTab(nextTab)
+            scrollSettingsTop()
           }}
           notificationHint={`${enabledNotificationCount} 启用 · ${recentFailed} 失败`}
           captchaHint={
@@ -668,7 +759,7 @@ export default function SettingsPage() {
                   </span>
                 </div>
 
-                <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+                <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 sm:pr-12">
                   <Button
                     type="button"
                     size="sm"
@@ -681,16 +772,21 @@ export default function SettingsPage() {
                     <RotateCcw className="size-3.5" />
                     撤销本节
                   </Button>
-                  <Button size="sm" onClick={() => void handleSave()} disabled={saving || applying || !isDirty}>
+                  <Button
+                    size="sm"
+                    variant={isDirty ? "default" : "outline"}
+                    onClick={() => void handleSave()}
+                    disabled={saving || applying || !isDirty}
+                  >
                     {saving ? "保存中..." : "保存"}
                   </Button>
                   <Button
                     size="sm"
-                    variant="outline"
+                    variant={!isDirty && configSavedPendingApply ? "default" : "outline"}
                     onClick={() => void handleApply()}
                     disabled={saving || applying}
                   >
-                    {applying ? "应用中..." : "应用"}
+                    {applying ? "应用中..." : !isDirty && configSavedPendingApply ? "应用生效" : "应用"}
                   </Button>
                 </div>
               </div>

@@ -1,6 +1,6 @@
 "use client"
 
-import { memo, useCallback, useMemo, useState } from "react"
+import { memo, useCallback, useEffect, useMemo, useState } from "react"
 import { Activity, ChevronRight, Layers } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
@@ -13,12 +13,17 @@ import {
 } from "@/components/ui/dialog"
 import { SearchInput } from "@/components/ui/search-input"
 import { Segmented } from "@/components/ui/segmented"
-import { cn } from "@/lib/utils"
+import { cn, safeStorageGet, safeStorageSet } from "@/lib/utils"
 import type {
   OHLaoGroupStatusItem,
   OHLaoGroupStatusTimelinePoint,
   OHLaoSchedulerGroup,
+  OHLaoVerificationFingerprint,
 } from "@/lib/api-types"
+import {
+  FingerprintBadge,
+  GroupHeartbeatChart,
+} from "@/features/pools/official-telemetry-widgets"
 import {
   accountChannelLabel,
   formatCompactNumber,
@@ -40,6 +45,7 @@ import { StatusOverviewMetric } from "@/features/pools/pool-cards"
 
 export type GroupStatusWindow = "1h" | "6h" | "24h"
 type SortMode = "attention" | "platform"
+type TimelineDisplayMode = "bars" | "tps" | "ttft"
 
 const WINDOW_OPTIONS: Array<{ key: GroupStatusWindow; label: string; startLabel: string }> = [
   { key: "1h", label: "1小时", startLabel: "1小时前" },
@@ -49,6 +55,7 @@ const WINDOW_OPTIONS: Array<{ key: GroupStatusWindow; label: string; startLabel:
 
 interface MergedGroupCardModel {
   key: string
+  groupId?: number
   name: string
   platform: string
   rateMultiplier?: number
@@ -63,9 +70,11 @@ interface MergedGroupCardModel {
   errorRate: number
   hasTraffic: boolean
   p90TTFTMs: number | null
+  avgTPS: number | null
   tone: StatusTone
   statusLabel: string
   timeline: OHLaoGroupStatusTimelinePoint[]
+  fingerprint?: OHLaoVerificationFingerprint | null
   detailGroup?: AccountGroupStatus
 }
 
@@ -161,6 +170,7 @@ export function GroupStatusCards({
   apiStatuses,
   groupRows,
   catalogGroups = [],
+  fingerprintsByGroup,
   windowKey,
   onWindowChange,
   ignoredErrors,
@@ -171,6 +181,7 @@ export function GroupStatusCards({
   apiStatuses: OHLaoGroupStatusItem[]
   groupRows: AccountGroupStatus[]
   catalogGroups?: OHLaoSchedulerGroup[]
+  fingerprintsByGroup?: Record<string, OHLaoVerificationFingerprint>
   windowKey: GroupStatusWindow
   onWindowChange: (next: GroupStatusWindow) => void
   ignoredErrors?: IgnoredErrorClassKey[]
@@ -179,9 +190,24 @@ export function GroupStatusCards({
   loading: boolean
 }) {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all")
-  const [sortMode, setSortMode] = useState<SortMode>("platform")
+  const [sortMode, setSortMode] = useState<SortMode>(() => {
+    const raw = safeStorageGet("ohlao_ops_group_status_sort_v1")
+    return raw === "attention" || raw === "platform" ? raw : "platform"
+  })
+  const [timelineMode, setTimelineMode] = useState<TimelineDisplayMode>(() => {
+    const raw = safeStorageGet("ohlao_ops_group_status_timeline_v1")
+    return raw === "bars" || raw === "tps" || raw === "ttft" ? raw : "bars"
+  })
   const [searchQuery, setSearchQuery] = useState("")
   const [selectedGroupName, setSelectedGroupName] = useState<string | null>(null)
+
+  useEffect(() => {
+    safeStorageSet("ohlao_ops_group_status_sort_v1", sortMode)
+  }, [sortMode])
+
+  useEffect(() => {
+    safeStorageSet("ohlao_ops_group_status_timeline_v1", timelineMode)
+  }, [timelineMode])
 
   const cards = useMemo(() => {
     const detailByName = new Map<string, AccountGroupStatus>()
@@ -219,8 +245,12 @@ export function GroupStatusCards({
         requests,
         errorRate,
       )
+      const fallbackFp = fingerprintsByGroup?.[String(apiItem.group_id)] ?? null
+      const fp = apiItem.fingerprint ?? fallbackFp
+      const avgTPS = apiItem.avg_tps ?? (fp && fp.avg_tps > 0 ? fp.avg_tps : null)
       merged.push({
         key: `g:${apiItem.group_id}:${name}`,
+        groupId: apiItem.group_id,
         name,
         platform: apiItem.platform || platformByName.get(name) || "",
         rateMultiplier: apiItem.rate_multiplier || detail?.rateMultiplier,
@@ -235,9 +265,11 @@ export function GroupStatusCards({
         errorRate,
         hasTraffic: requests > 0,
         p90TTFTMs: apiItem.p90_ttft_ms ?? detail?.ttftMs ?? null,
+        avgTPS,
         tone: resolved.tone,
         statusLabel: resolved.label,
         timeline: apiItem.timeline ?? [],
+        fingerprint: fp,
         detailGroup: detail,
       })
     }
@@ -258,9 +290,11 @@ export function GroupStatusCards({
           errorRate: detail.errorRate,
           hasTraffic: detail.requests > 0,
           p90TTFTMs: detail.ttftMs ?? null,
+          avgTPS: null,
           tone: detail.tone,
           statusLabel: detail.statusLabel,
           timeline: [],
+          fingerprint: null,
           detailGroup: detail,
         })
       }
@@ -287,7 +321,7 @@ export function GroupStatusCards({
       if (rA !== rB) return rA - rB
       return a.name.localeCompare(b.name)
     })
-  }, [apiStatuses, catalogGroups, groupRows, sortMode])
+  }, [apiStatuses, catalogGroups, fingerprintsByGroup, groupRows, sortMode])
 
   const {
     dangerCount,
@@ -404,6 +438,17 @@ export function GroupStatusCards({
               { value: "attention", label: "异常优先" },
             ]}
           />
+
+          <Segmented
+            ariaLabel="卡片心电视图"
+            value={timelineMode}
+            onValueChange={setTimelineMode}
+            options={[
+              { value: "bars", label: "健康柱" },
+              { value: "tps", label: "吐字心电" },
+              { value: "ttft", label: "首字心电" },
+            ]}
+          />
         </div>
 
         <SearchInput
@@ -443,6 +488,7 @@ export function GroupStatusCards({
             <GroupHealthMiniCard
               key={card.key}
               card={card}
+              timelineMode={timelineMode}
               windowStartLabel={windowMeta.startLabel}
               onOpenDetail={handleOpenDetail}
             />
@@ -464,6 +510,7 @@ export function GroupStatusCards({
                   {selectedCard.statusLabel}
                 </Badge>
               ) : null}
+              {selectedCard?.fingerprint ? <FingerprintBadge fingerprint={selectedCard.fingerprint} /> : null}
             </DialogTitle>
             <DialogDescription>
               {selectedCard
@@ -474,6 +521,51 @@ export function GroupStatusCards({
 
           {selectedCard ? (
             <div className="max-h-[62vh] space-y-3 overflow-y-auto pr-1">
+              {selectedCard.fingerprint && selectedCard.fingerprint.sample_count > 0 ? (
+                <div className="rounded-[var(--ui-radius)] border border-border/70 bg-muted/20 p-3 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="font-semibold text-foreground">协议硬特征被动核验（近 {windowMeta.label} · 零额外探针消耗）</span>
+                    <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                      样本 {formatCompactNumber(selectedCard.fingerprint.sample_count)} 笔
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 text-xs">
+                    <div className="rounded border border-border/60 bg-background/70 px-2.5 py-1.5">
+                      <div className="text-[11px] text-muted-foreground">模型一致率</div>
+                      <div className={cn("mt-0.5 font-mono font-semibold tabular-nums", selectedCard.fingerprint.verified ? "text-success" : "text-danger")}>
+                        {selectedCard.fingerprint.checked_count > 0
+                          ? `${selectedCard.fingerprint.model_match_rate.toFixed(1)}%`
+                          : "-"}
+                      </div>
+                    </div>
+                    <div className="rounded border border-border/60 bg-background/70 px-2.5 py-1.5">
+                      <div className="text-[11px] text-muted-foreground">Prompt Cache 命中</div>
+                      <div className="mt-0.5 font-mono font-semibold text-foreground tabular-nums">
+                        {selectedCard.fingerprint.cache_hit_rate.toFixed(1)}%
+                      </div>
+                    </div>
+                    <div className="rounded border border-border/60 bg-background/70 px-2.5 py-1.5">
+                      <div className="text-[11px] text-muted-foreground">平均吐字速率</div>
+                      <div className="mt-0.5 font-mono font-semibold text-foreground tabular-nums">
+                        {selectedCard.fingerprint.avg_tps > 0 ? `${selectedCard.fingerprint.avg_tps.toFixed(1)} tok/s` : "-"}
+                      </div>
+                    </div>
+                    <div className="rounded border border-border/60 bg-background/70 px-2.5 py-1.5">
+                      <div className="text-[11px] text-muted-foreground">流式完整 / UltraFast</div>
+                      <div className="mt-0.5 font-mono font-semibold text-foreground tabular-nums">
+                        {selectedCard.fingerprint.stream_complete_rate.toFixed(1)}%
+                        {selectedCard.fingerprint.ultrafast_rate > 0 ? ` · ${selectedCard.fingerprint.ultrafast_rate.toFixed(0)}%` : ""}
+                      </div>
+                    </div>
+                  </div>
+                  {selectedCard.fingerprint.issues && selectedCard.fingerprint.issues.length > 0 ? (
+                    <div className="rounded border border-danger/35 bg-danger/10 px-2.5 py-1 text-xs text-danger">
+                      异常项：{selectedCard.fingerprint.issues.join("；")}
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+
               {selectedCard.detailGroup && selectedCard.detailGroup.channelGroups.length > 0 ? (
                 <div className="flex flex-wrap gap-1.5">
                   {selectedCard.detailGroup.channelGroups.map((channel) => (
@@ -616,10 +708,12 @@ const GroupTimelineBars = memo(function GroupTimelineBars({
 
 const GroupHealthMiniCard = memo(function GroupHealthMiniCard({
   card,
+  timelineMode,
   windowStartLabel,
   onOpenDetail,
 }: {
   card: MergedGroupCardModel
+  timelineMode: TimelineDisplayMode
   windowStartLabel: string
   onOpenDetail: (groupName: string) => void
 }) {
@@ -628,7 +722,7 @@ const GroupHealthMiniCard = memo(function GroupHealthMiniCard({
   return (
     <Card
       className={cn(
-        "ops-surface ops-card-motion ops-cv-card group cursor-pointer rounded-[var(--ui-panel-radius)] border py-0 transition-colors hover:border-brand/45",
+        "ops-surface ops-card-motion ops-cv-card group h-full cursor-pointer rounded-[var(--ui-panel-radius)] border py-0 transition-colors hover:border-brand/45",
         card.tone === "danger"
           ? "border-danger/35"
           : card.tone === "warning"
@@ -637,7 +731,7 @@ const GroupHealthMiniCard = memo(function GroupHealthMiniCard({
       )}
       onClick={() => onOpenDetail(card.name)}
     >
-      <CardContent className="space-y-2.5 p-3">
+      <CardContent className="flex h-full flex-col justify-between gap-2.5 p-3">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
@@ -677,6 +771,9 @@ const GroupHealthMiniCard = memo(function GroupHealthMiniCard({
           </div>
 
           <div className="flex shrink-0 items-center gap-1">
+            {card.fingerprint && card.fingerprint.sample_count > 0 ? (
+              <FingerprintBadge fingerprint={card.fingerprint} compact />
+            ) : null}
             <Badge variant="outline" className={cn("px-1.5 py-0 text-[0.75rem]", toneBadgeClass(card.tone))}>
               {card.statusLabel}
             </Badge>
@@ -713,23 +810,46 @@ const GroupHealthMiniCard = memo(function GroupHealthMiniCard({
             </p>
           </div>
           <div>
-            <p className="text-[0.75rem] text-muted-foreground">P90 TTFT</p>
+            <p className="text-[0.75rem] text-muted-foreground">
+              {timelineMode === "tps" ? "均速 / 首字" : "P90 TTFT / 均速"}
+            </p>
             <p
               className={cn(
-                "font-mono font-semibold",
+                "truncate font-mono font-semibold tabular-nums",
                 (card.p90TTFTMs ?? 0) > 12_000
                   ? "text-danger"
                   : (card.p90TTFTMs ?? 0) > 6_000
                     ? "text-warning"
                     : "text-foreground",
               )}
+              title={`P90 TTFT: ${formatMs(card.p90TTFTMs)}${card.avgTPS ? ` · 平均吐字: ${card.avgTPS.toFixed(1)} tok/s` : ""}`}
             >
-              {formatMs(card.p90TTFTMs)}
+              {timelineMode === "tps"
+                ? `${card.avgTPS != null && card.avgTPS > 0 ? `${card.avgTPS.toFixed(0)}t/s` : "-"}`
+                : formatMs(card.p90TTFTMs)}
+              {timelineMode === "tps" && card.p90TTFTMs != null ? (
+                <span className="ml-1 text-[11px] font-normal text-muted-foreground">
+                  {formatMs(card.p90TTFTMs)}
+                </span>
+              ) : timelineMode !== "tps" && card.avgTPS != null && card.avgTPS > 0 ? (
+                <span className="ml-1 text-[11px] font-normal text-muted-foreground">
+                  {card.avgTPS.toFixed(0)}t/s
+                </span>
+              ) : null}
             </p>
           </div>
         </div>
 
-        <GroupTimelineBars timeline={card.timeline} windowStartLabel={windowStartLabel} />
+        {timelineMode === "bars" ? (
+          <GroupTimelineBars timeline={card.timeline} windowStartLabel={windowStartLabel} />
+        ) : (
+          <GroupHeartbeatChart
+            timeline={card.timeline}
+            metric={timelineMode}
+            tone={card.tone}
+            windowStartLabel={windowStartLabel}
+          />
+        )}
       </CardContent>
     </Card>
   )

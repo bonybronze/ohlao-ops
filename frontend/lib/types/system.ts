@@ -142,6 +142,13 @@ export interface SystemNotificationsConfig {
   schedulerKeyErrorRateThresholdPct: number
   schedulerKeyErrorMinRequests1m: number
   schedulerKeyAlertCooldownMinutes: number
+  quietHoursEnabled?: boolean
+  quietHoursStart?: string
+  quietHoursEnd?: string
+  relevanceFilterEnabled?: boolean
+  autopilotAlertCooldownMinutes?: number
+  morningDigestCron?: string
+  eveningDigestCron?: string
   sendMaxAttempts: number
 }
 

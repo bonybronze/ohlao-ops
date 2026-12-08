@@ -43,6 +43,12 @@ type Scheduler struct {
 	securityGuard     func(context.Context) error
 	securityGuardMu   sync.Mutex
 	securityGuardBusy bool
+	autopilot         func(context.Context) error
+	autopilotMu       sync.Mutex
+	autopilotBusy     bool
+	digestFn          func(context.Context, string) error
+	morningDigestCron string
+	eveningDigestCron string
 	costLedger        func(context.Context) error
 	dailyAccounting   func(context.Context, time.Time, error) error
 	dailyAccountingMu sync.Mutex
@@ -137,6 +143,24 @@ func (s *Scheduler) ConfigureSecurityGuard(fn func(context.Context) error) {
 	s.securityGuard = fn
 }
 
+// ConfigureAutopilot registers periodic unified Key Hub diff + unmanned stop-loss reconciliation.
+func (s *Scheduler) ConfigureAutopilot(fn func(context.Context) error) {
+	if s == nil {
+		return
+	}
+	s.autopilot = fn
+}
+
+// ConfigureDigest registers scheduled morning duty digest and evening business digest dispatches.
+func (s *Scheduler) ConfigureDigest(morningCron, eveningCron string, fn func(context.Context, string) error) {
+	if s == nil {
+		return
+	}
+	s.morningDigestCron = morningCron
+	s.eveningDigestCron = eveningCron
+	s.digestFn = fn
+}
+
 // ConfigureAdaptiveCostLedger refreshes the OPS-only account cost ledger used
 // by adaptive profit scoring. It does not modify Sub2API data or scheduling.
 func (s *Scheduler) ConfigureAdaptiveCostLedger(fn func(context.Context) error) {
@@ -200,6 +224,23 @@ func (s *Scheduler) Start() error {
 			return err
 		}
 	}
+	if s.autopilot != nil {
+		if _, err := s.cron.AddFunc("25 */10 * * * *", s.runAutopilot); err != nil {
+			return err
+		}
+	}
+	if s.digestFn != nil {
+		if s.morningDigestCron != "" {
+			if _, err := s.cron.AddFunc(s.morningDigestCron, func() { s.runDigest("morning") }); err != nil {
+				return err
+			}
+		}
+		if s.eveningDigestCron != "" {
+			if _, err := s.cron.AddFunc(s.eveningDigestCron, func() { s.runDigest("evening") }); err != nil {
+				return err
+			}
+		}
+	}
 	s.cron.Start()
 	s.log.Info("scheduler started",
 		"balanceCron", s.cfg.BalanceCron,
@@ -243,6 +284,40 @@ func (s *Scheduler) runAdaptive() {
 	defer cancel()
 	if err := s.adaptive.Run(ctx); err != nil && s.log != nil {
 		s.log.Warn("adaptive scheduler run failed", "err", err)
+	}
+}
+
+func (s *Scheduler) runAutopilot() {
+	if s.autopilot == nil {
+		return
+	}
+	s.autopilotMu.Lock()
+	if s.autopilotBusy {
+		s.autopilotMu.Unlock()
+		return
+	}
+	s.autopilotBusy = true
+	s.autopilotMu.Unlock()
+	defer func() {
+		s.autopilotMu.Lock()
+		s.autopilotBusy = false
+		s.autopilotMu.Unlock()
+	}()
+	ctx, cancel := s.newJobContext(90 * time.Second)
+	defer cancel()
+	if err := s.autopilot(ctx); err != nil && s.log != nil {
+		s.log.Warn("autopilot scheduled run failed", "err", err)
+	}
+}
+
+func (s *Scheduler) runDigest(kind string) {
+	if s.digestFn == nil {
+		return
+	}
+	ctx, cancel := s.newJobContext(30 * time.Second)
+	defer cancel()
+	if err := s.digestFn(ctx, kind); err != nil && s.log != nil {
+		s.log.Warn("scheduled digest dispatch failed", "kind", kind, "err", err)
 	}
 }
 

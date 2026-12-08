@@ -103,7 +103,15 @@ func isGlobalEvent(event storage.NotificationEvent) bool {
 	case storage.EventSchedulerKeyErrorRateHigh,
 		storage.EventSecurityAlert,
 		storage.EventSecurityFundAnomaly,
-		storage.EventSecurityTrafficAttack:
+		storage.EventSecurityTrafficAttack,
+		storage.EventRealCostSurgePaused,
+		storage.EventUpstreamKeyInvalidated,
+		storage.EventGroupRedundancyDegraded,
+		storage.EventAutopilotStandbyPromoted,
+		storage.EventModelCatalogDrift,
+		storage.EventArbitrageOpportunity,
+		storage.EventDailyAutopilotDigest,
+		storage.EventAutopilotBlastBreaker:
 		return true
 	default:
 		return false
@@ -139,7 +147,9 @@ func (s Subscription) matchesEvent(event storage.NotificationEvent) bool {
 		if (event == storage.EventRateMarginInverted ||
 			event == storage.EventRateGuardPaused ||
 			event == storage.EventRateGuardRecovered ||
-			event == storage.EventRateAutoAdjusted) &&
+			event == storage.EventRateAutoAdjusted ||
+			event == storage.EventRealCostSurgePaused ||
+			event == storage.EventArbitrageOpportunity) &&
 			(e == storage.EventRateChanged || e == storage.EventRateMarginInverted) {
 			return true
 		}

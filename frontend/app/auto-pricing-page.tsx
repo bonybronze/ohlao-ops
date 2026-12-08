@@ -328,6 +328,7 @@ export function AutoPricingPage() {
       <PageHeader
         icon={<TrendingUp className="size-4" />}
         title="自动调价保供"
+        description="优先展示缺号分组水位与加价试算建议，全局默认参数与审计流置于下方"
         status={
           overview?.generated_at ? <span>刷新于 {relativeTime(overview.generated_at)}</span> : undefined
         }
@@ -432,122 +433,7 @@ export function AutoPricingPage() {
         />
       </div>
 
-      {/* 全局加价规则配置 */}
-      <Card className="ops-surface border shadow-none">
-        <CardHeader className="flex flex-col gap-2 pb-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-              <TrendingUp className="size-4 text-brand" />
-              全局调价规则
-            </CardTitle>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              可用低于阈值时按最低成本锚点加价并联动倍率守护，受最高封顶保护。
-            </p>
-          </div>
-          <Button
-            type="button"
-            size="sm"
-            className="h-8 shrink-0 gap-1.5 text-xs"
-            disabled={savingPolicy}
-            onClick={() => void savePolicy(draft)}
-          >
-            <Save className="size-3.5" />
-            {savingPolicy ? "保存中..." : "保存全局规则"}
-          </Button>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            <label className="space-y-1 text-xs">
-              <span className="text-muted-foreground">最低可用账号数</span>
-              <Input
-                type="number"
-                min={1}
-                max={50}
-                value={draft.min_available_accounts}
-                onChange={(e) => setDraft({ ...draft, min_available_accounts: Number(e.target.value) || 1 })}
-                className="h-8 font-mono text-xs"
-              />
-            </label>
-            <label className="space-y-1 text-xs">
-              <span className="text-muted-foreground">跟随加价比例 (%)</span>
-              <Input
-                type="number"
-                min={0}
-                max={500}
-                step={0.5}
-                value={draft.markup_percent}
-                onChange={(e) => setDraft({ ...draft, markup_percent: Number(e.target.value) || 0 })}
-                className="h-8 font-mono text-xs"
-              />
-            </label>
-            <label className="space-y-1 text-xs">
-              <span className="text-muted-foreground">最低保底毛利差</span>
-              <Input
-                type="number"
-                min={0}
-                max={20}
-                step={0.01}
-                value={draft.min_margin}
-                onChange={(e) => setDraft({ ...draft, min_margin: Number(e.target.value) || 0 })}
-                className="h-8 font-mono text-xs"
-              />
-            </label>
-            <label className="space-y-1 text-xs">
-              <span className="text-muted-foreground">最高封顶倍率</span>
-              <Input
-                type="number"
-                min={0.01}
-                max={100}
-                step={0.1}
-                value={draft.max_rate_multiplier}
-                onChange={(e) => setDraft({ ...draft, max_rate_multiplier: Number(e.target.value) || 0.1 })}
-                className="h-8 font-mono text-xs"
-              />
-            </label>
-            <label className="space-y-1 text-xs">
-              <span className="text-muted-foreground">向上取整步长</span>
-              <Input
-                type="number"
-                min={0.001}
-                max={1}
-                step={0.001}
-                value={draft.round_step}
-                onChange={(e) => setDraft({ ...draft, round_step: Number(e.target.value) || 0.01 })}
-                className="h-8 font-mono text-xs"
-              />
-            </label>
-            <label className="space-y-1 text-xs">
-              <span className="text-muted-foreground">调价冷却 (秒)</span>
-              <Input
-                type="number"
-                min={30}
-                max={86400}
-                value={draft.cooldown_seconds}
-                onChange={(e) => setDraft({ ...draft, cooldown_seconds: Number(e.target.value) || 300 })}
-                className="h-8 font-mono text-xs"
-              />
-            </label>
-          </div>
-          <div className="flex flex-wrap items-center gap-6 border-t border-border/60 pt-3 text-xs">
-            <label className="flex cursor-pointer items-center gap-2 text-muted-foreground">
-              <Switch
-                checked={draft.auto_restore_baseline}
-                onCheckedChange={(checked) => setDraft({ ...draft, auto_restore_baseline: checked })}
-              />
-              <span>低价主力账号恢复后自动回落基准原价</span>
-            </label>
-            <label className="flex cursor-pointer items-center gap-2 text-muted-foreground">
-              <Switch
-                checked={draft.notify_on_adjust}
-                onCheckedChange={(checked) => setDraft({ ...draft, notify_on_adjust: checked })}
-              />
-              <span>调价触发时发送多渠道通知 (`rate_auto_adjusted`)</span>
-            </label>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* 分组水位与建议表 */}
+      {/* 首屏主角：分组水位与建议表 */}
       <Card className="ops-surface border shadow-none">
         <CardHeader className="pb-2">
           <CardTitle className="text-sm font-semibold">各分组实时可用水位与自动调价试算</CardTitle>
@@ -557,12 +443,12 @@ export function AutoPricingPage() {
             <Table>
               <TableHeader className="bg-muted/30">
                 <TableRow>
-                  <TableHead className="min-w-[200px] pl-4">分组</TableHead>
-                  <TableHead className="w-40 text-right">健康水位 / 阈值</TableHead>
-                  <TableHead className="w-28 text-right">当前 / 原价</TableHead>
-                  <TableHead className="min-w-[210px]">跟随上游锚点 & 建议倍率</TableHead>
-                  <TableHead className="min-w-[240px]">状态与原因</TableHead>
-                  <TableHead className="w-36 pr-4 text-right">操作</TableHead>
+                  <TableHead className="min-w-[135px] pl-4">分组</TableHead>
+                  <TableHead className="w-28 text-right">健康水位 / 阈值</TableHead>
+                  <TableHead className="w-22 text-right">当前 / 原价</TableHead>
+                  <TableHead className="min-w-[150px]">跟随上游锚点 & 建议倍率</TableHead>
+                  <TableHead className="min-w-[160px]">状态与原因</TableHead>
+                  <TableHead className="w-28 pr-4 text-right">操作</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -687,6 +573,121 @@ export function AutoPricingPage() {
                 )}
               </TableBody>
             </Table>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* 次级配置区：全局默认加价规则 */}
+      <Card className="ops-surface border shadow-none">
+        <CardHeader className="flex flex-col gap-2 pb-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+              <SlidersHorizontal className="size-4 text-brand" />
+              全局默认调价规则
+            </CardTitle>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              可用低于阈值时按最低成本锚点加价并联动倍率守护，受最高封顶保护；单分组可覆盖此规则。
+            </p>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            className="h-8 shrink-0 gap-1.5 text-xs"
+            disabled={savingPolicy}
+            onClick={() => void savePolicy(draft)}
+          >
+            <Save className="size-3.5" />
+            {savingPolicy ? "保存中..." : "保存全局规则"}
+          </Button>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            <label className="space-y-1 text-xs">
+              <span className="text-muted-foreground">最低可用账号数</span>
+              <Input
+                type="number"
+                min={1}
+                max={50}
+                value={draft.min_available_accounts}
+                onChange={(e) => setDraft({ ...draft, min_available_accounts: Number(e.target.value) || 1 })}
+                className="h-8 font-mono text-xs"
+              />
+            </label>
+            <label className="space-y-1 text-xs">
+              <span className="text-muted-foreground">跟随加价比例 (%)</span>
+              <Input
+                type="number"
+                min={0}
+                max={500}
+                step={0.5}
+                value={draft.markup_percent}
+                onChange={(e) => setDraft({ ...draft, markup_percent: Number(e.target.value) || 0 })}
+                className="h-8 font-mono text-xs"
+              />
+            </label>
+            <label className="space-y-1 text-xs">
+              <span className="text-muted-foreground">最低保底毛利差</span>
+              <Input
+                type="number"
+                min={0}
+                max={20}
+                step={0.01}
+                value={draft.min_margin}
+                onChange={(e) => setDraft({ ...draft, min_margin: Number(e.target.value) || 0 })}
+                className="h-8 font-mono text-xs"
+              />
+            </label>
+            <label className="space-y-1 text-xs">
+              <span className="text-muted-foreground">最高封顶倍率</span>
+              <Input
+                type="number"
+                min={0.01}
+                max={100}
+                step={0.1}
+                value={draft.max_rate_multiplier}
+                onChange={(e) => setDraft({ ...draft, max_rate_multiplier: Number(e.target.value) || 0.1 })}
+                className="h-8 font-mono text-xs"
+              />
+            </label>
+            <label className="space-y-1 text-xs">
+              <span className="text-muted-foreground">向上取整步长</span>
+              <Input
+                type="number"
+                min={0.001}
+                max={1}
+                step={0.001}
+                value={draft.round_step}
+                onChange={(e) => setDraft({ ...draft, round_step: Number(e.target.value) || 0.01 })}
+                className="h-8 font-mono text-xs"
+              />
+            </label>
+            <label className="space-y-1 text-xs">
+              <span className="text-muted-foreground">调价冷却 (秒)</span>
+              <Input
+                type="number"
+                min={30}
+                max={86400}
+                value={draft.cooldown_seconds}
+                onChange={(e) => setDraft({ ...draft, cooldown_seconds: Number(e.target.value) || 300 })}
+                className="h-8 font-mono text-xs"
+              />
+            </label>
+          </div>
+          <div className="flex flex-wrap items-center gap-6 border-t border-border/60 pt-3 text-xs">
+            <label className="flex cursor-pointer items-center gap-2 text-muted-foreground">
+              <Switch
+                checked={draft.auto_restore_baseline}
+                onCheckedChange={(checked) => setDraft({ ...draft, auto_restore_baseline: checked })}
+              />
+              <span>低价主力账号恢复后自动回落基准原价</span>
+            </label>
+            <label className="flex cursor-pointer items-center gap-2 text-muted-foreground">
+              <Switch
+                checked={draft.notify_on_adjust}
+                onCheckedChange={(checked) => setDraft({ ...draft, notify_on_adjust: checked })}
+              />
+              <span>调价触发时发送多渠道通知（自动调价事件）</span>
+            </label>
           </div>
         </CardContent>
       </Card>

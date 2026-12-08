@@ -170,6 +170,24 @@ export const NOTIFICATION_EVENT_GROUPS: Array<{ id: string; label: string; event
       "security_traffic_attack",
     ],
   },
+  {
+    id: "autopilot_stop_loss",
+    label: "智能调控止损（暗涨熔断/删号失效/单上游/补位/套利）",
+    events: [
+      "real_cost_surge_paused",
+      "upstream_key_invalidated",
+      "group_redundancy_degraded",
+      "autopilot_standby_promoted",
+      "model_catalog_drift",
+      "arbitrage_opportunity",
+      "autopilot_blast_breaker",
+    ],
+  },
+  {
+    id: "autopilot_digest",
+    label: "定时值班简报（早间值班/晚间经营快报）",
+    events: ["daily_autopilot_digest"],
+  },
 ];
 
 export function validateSystemConfig(config: SystemConfig | null) {

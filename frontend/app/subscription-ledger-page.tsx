@@ -19,6 +19,7 @@ import { money } from "@/lib/format"
 import { SubscriptionDailyChart } from "@/components/charts/finance-charts"
 
 type SubscriptionRange = "today" | "yesterday" | "7d" | "30d" | "month" | "custom"
+type SubscriptionTableView = "active" | "days" | "orders"
 
 const RANGE_OPTIONS: ReadonlyArray<{ value: SubscriptionRange; label: string }> = [
   { value: "today", label: "今日" },
@@ -46,6 +47,7 @@ export default function SubscriptionLedgerPage() {
   const { isMainInstance, selectedInstanceID } = useOpsWorkspace()
   const capabilities = useSystemCapabilities()
   const [range, setRange] = useState<SubscriptionRange>("month")
+  const [tableView, setTableView] = useState<SubscriptionTableView>("active")
   const [start, setStart] = useState(() => shanghaiDate(-6))
   const [end, setEnd] = useState(() => shanghaiDate(0))
   const sub2Connected = capabilities.data ? capabilities.data.sub2api_connected : true
@@ -79,6 +81,7 @@ export default function SubscriptionLedgerPage() {
       <PageHeader
         icon={<PackageCheck className="size-4" />}
         title="套餐与订阅账本"
+        description="套餐独立核算：在线订单按付款日计收，人工/兑换订阅仅统计消耗用量"
         filters={(
           <>
             <Segmented
@@ -105,10 +108,6 @@ export default function SubscriptionLedgerPage() {
         refreshLoadingLabel="读取中"
       />
 
-      <div className="rounded-[var(--ui-radius)] border border-brand/20 bg-brand/5 px-3 py-1.5 text-xs text-brand">
-        套餐独立核算：在线订单按付款日计收，人工/兑换订阅仅统计消耗用量。
-      </div>
-
       <div className="grid grid-cols-2 gap-2 @min-[800px]:grid-cols-5" aria-busy={ledger.loading}>
         <KpiMetricCard
           label="在线付款收入"
@@ -129,7 +128,7 @@ export default function SubscriptionLedgerPage() {
         <KpiMetricCard
           label="在线订单数"
           value={summary ? `${summary.orders} 笔` : "—"}
-          hint="payment_orders"
+          hint="已完成在线支付订单"
         />
         <KpiMetricCard
           label="套餐请求数"
@@ -163,117 +162,151 @@ export default function SubscriptionLedgerPage() {
         />
       ) : null}
 
-      <Card className="gap-0 rounded-[var(--ui-panel-radius)] py-0 shadow-none">
-        <CardHeader className="border-b border-border/70 px-4 py-3">
-          <div className="flex items-center justify-between gap-2">
-            <CardTitle className="flex items-center gap-2 text-sm"><PackageCheck className="size-4 text-brand" />当前活跃订阅账号</CardTitle>
-            <Badge variant="outline">{activeSubscriptions.length} 个生效</Badge>
+      <Card className="ops-surface gap-0 rounded-[var(--ui-panel-radius)] py-0 shadow-none">
+        <CardHeader className="flex flex-col gap-2.5 border-b border-border/70 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2">
+            <CardTitle className="flex items-center gap-2 text-sm">
+              <PackageCheck className="size-4 text-brand" />
+              {tableView === "active"
+                ? "当前活跃订阅账号"
+                : tableView === "days"
+                  ? "按日套餐汇总"
+                  : "在线成功付款明细"}
+            </CardTitle>
+            <Badge variant="outline" className="font-mono text-[11px] tabular-nums">
+              {tableView === "active"
+                ? `${activeSubscriptions.length} 个生效`
+                : tableView === "days"
+                  ? `${ledger.data?.days?.length ?? 0} 天`
+                  : `${ledger.data?.orders?.length ?? 0} 笔`}
+            </Badge>
           </div>
+          <Segmented
+            ariaLabel="套餐账本明细视图"
+            value={tableView}
+            onValueChange={setTableView}
+            options={[
+              {
+                value: "active",
+                label: (
+                  <span className="inline-flex items-center gap-1.5">
+                    <span>活跃订阅</span>
+                    <span className="font-mono text-[11px] opacity-80 tabular-nums">{activeSubscriptions.length}</span>
+                  </span>
+                ),
+              },
+              {
+                value: "days",
+                label: (
+                  <span className="inline-flex items-center gap-1.5">
+                    <span>按日汇总</span>
+                    <span className="font-mono text-[11px] opacity-80 tabular-nums">{ledger.data?.days?.length ?? 0}</span>
+                  </span>
+                ),
+              },
+              {
+                value: "orders",
+                label: (
+                  <span className="inline-flex items-center gap-1.5">
+                    <span>付款明细</span>
+                    <span className="font-mono text-[11px] opacity-80 tabular-nums">{ledger.data?.orders?.length ?? 0}</span>
+                  </span>
+                ),
+              },
+            ]}
+          />
         </CardHeader>
         <CardContent className="overflow-x-auto p-0">
-          <Table className="min-w-[820px]">
-            <TableHeader className="bg-muted/35">
-              <TableRow>
-                <TableHead className="min-w-[180px] pl-4">用户</TableHead>
-                <TableHead className="w-32">订阅分组</TableHead>
-                <TableHead className="w-24 text-right">今日已用</TableHead>
-                <TableHead className="w-24 text-right">本周已用</TableHead>
-                <TableHead className="w-36 text-right">本月已用 / 限额</TableHead>
-                <TableHead className="w-40">到期时间</TableHead>
-                <TableHead className="min-w-[140px] pr-4">备注</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {activeSubscriptions.map((sub) => (
-                <TableRow key={sub.id}>
-                  <TableCell className="pl-4 text-xs font-medium">{sub.user_email || `用户 #${sub.id}`}</TableCell>
-                  <TableCell className="text-xs"><Badge variant="outline">{sub.group_name || "默认组"}</Badge></TableCell>
-                  <TableCell className="text-right font-mono text-xs tabular-nums">{money(sub.daily_usage_usd, { precise: true })}</TableCell>
-                  <TableCell className="text-right font-mono text-xs tabular-nums">{money(sub.weekly_usage_usd, { precise: true })}</TableCell>
-                  <TableCell className="text-right font-mono text-xs tabular-nums">
-                    {money(sub.monthly_usage_usd, { precise: true })}
-                    {sub.monthly_limit_usd != null ? ` / ${money(sub.monthly_limit_usd)}` : " / 不限"}
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
-                    {formatSafeDateTime(sub.expires_at, "永久 / 未设置")}
-                  </TableCell>
-                  <TableCell className="max-w-44 truncate pr-4 text-xs text-muted-foreground" title={sub.notes}>{sub.notes || "-"}</TableCell>
+          {tableView === "active" ? (
+            <Table className="min-w-[820px]">
+              <TableHeader className="bg-muted/35">
+                <TableRow>
+                  <TableHead className="min-w-[180px] pl-4">用户</TableHead>
+                  <TableHead className="w-32">订阅分组</TableHead>
+                  <TableHead className="w-24 text-right">今日已用</TableHead>
+                  <TableHead className="w-24 text-right">本周已用</TableHead>
+                  <TableHead className="w-36 text-right">本月已用 / 限额</TableHead>
+                  <TableHead className="w-40">到期时间</TableHead>
+                  <TableHead className="min-w-[140px] pr-4">备注</TableHead>
                 </TableRow>
-              ))}
-              {!ledger.loading && activeSubscriptions.length === 0 ? (
-                <TableRow><TableCell colSpan={7} className="h-20 text-center text-xs text-muted-foreground">当前没有生效中的订阅账号。</TableCell></TableRow>
-              ) : null}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
-
-      <Card className="gap-0 rounded-[var(--ui-panel-radius)] py-0 shadow-none">
-        <CardHeader className="border-b border-border/70 px-4 py-3"><CardTitle className="flex items-center gap-2 text-sm"><PackageCheck className="size-4" />按日套餐汇总</CardTitle></CardHeader>
-        <CardContent className="overflow-x-auto p-0">
-          <Table>
-            <TableHeader className="bg-muted/35">
-              <TableRow>
-                <TableHead>日期</TableHead>
-                <TableHead className="text-right">付款收入</TableHead>
-                <TableHead className="text-right">套餐用量</TableHead>
-                <TableHead className="text-right">请求数</TableHead>
-                <TableHead className="text-right">订单数</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody aria-busy={ledger.loading}>
-              {ledger.loading ? <TableRow><TableCell colSpan={5} className="py-4"><span className="sr-only">正在读取套餐汇总</span><Skeleton className="h-5 w-full" /></TableCell></TableRow> : null}
-              {(ledger.data?.days ?? []).map((day) => (
-                <TableRow key={day.date}>
-                  <TableCell className="font-medium">{day.date}</TableCell>
-                  <TableCell className="text-right font-mono">{money(day.payment_revenue, { precise: true })}</TableCell>
-                  <TableCell className="text-right font-mono">{money(day.usage_cost, { precise: true })}</TableCell>
-                  <TableCell className="text-right font-mono">{day.usage_requests}</TableCell>
-                  <TableCell className="text-right font-mono">{day.orders}</TableCell>
+              </TableHeader>
+              <TableBody>
+                {activeSubscriptions.map((sub) => (
+                  <TableRow key={sub.id}>
+                    <TableCell className="pl-4 text-xs font-medium">{sub.user_email || `用户 #${sub.id}`}</TableCell>
+                    <TableCell className="text-xs"><Badge variant="outline">{sub.group_name || "默认组"}</Badge></TableCell>
+                    <TableCell className="text-right font-mono text-xs tabular-nums">{money(sub.daily_usage_usd, { precise: true })}</TableCell>
+                    <TableCell className="text-right font-mono text-xs tabular-nums">{money(sub.weekly_usage_usd, { precise: true })}</TableCell>
+                    <TableCell className="text-right font-mono text-xs tabular-nums">
+                      {money(sub.monthly_usage_usd, { precise: true })}
+                      {sub.monthly_limit_usd != null ? ` / ${money(sub.monthly_limit_usd)}` : " / 不限"}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
+                      {formatSafeDateTime(sub.expires_at, "永久 / 未设置")}
+                    </TableCell>
+                    <TableCell className="max-w-44 truncate pr-4 text-xs text-muted-foreground" title={sub.notes}>{sub.notes || "-"}</TableCell>
+                  </TableRow>
+                ))}
+                {!ledger.loading && activeSubscriptions.length === 0 ? (
+                  <TableRow><TableCell colSpan={7} className="h-20 text-center text-xs text-muted-foreground">当前没有生效中的订阅账号。</TableCell></TableRow>
+                ) : null}
+              </TableBody>
+            </Table>
+          ) : tableView === "days" ? (
+            <Table>
+              <TableHeader className="bg-muted/35">
+                <TableRow>
+                  <TableHead className="pl-4">日期</TableHead>
+                  <TableHead className="text-right">付款收入</TableHead>
+                  <TableHead className="text-right">套餐用量</TableHead>
+                  <TableHead className="text-right">请求数</TableHead>
+                  <TableHead className="pr-4 text-right">订单数</TableHead>
                 </TableRow>
-              ))}
-              {!ledger.loading && !ledger.error && (ledger.data?.days?.length ?? 0) === 0 ? (
-                <TableRow><TableCell colSpan={5} className="h-24 text-center text-sm text-muted-foreground">当前范围没有套餐数据。</TableCell></TableRow>
-              ) : null}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
-
-      <Card className="gap-0 rounded-[var(--ui-panel-radius)] py-0 shadow-none">
-        <CardHeader className="border-b border-border/70 px-4 py-3">
-          <div className="flex items-center justify-between gap-2">
-            <CardTitle className="text-sm">在线成功付款明细</CardTitle>
-            <Badge variant="outline">{ledger.data ? `${ledger.data.orders?.length ?? 0} 笔` : "—"}</Badge>
-          </div>
-        </CardHeader>
-        <CardContent className="overflow-x-auto p-0">
-          <Table>
-            <TableHeader className="bg-muted/35">
-              <TableRow>
-                <TableHead>时间</TableHead>
-                <TableHead>套餐</TableHead>
-                <TableHead>用户</TableHead>
-                <TableHead className="text-right">套餐售价</TableHead>
-                <TableHead className="text-right">退款</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody aria-busy={ledger.loading}>
-              {ledger.loading ? <TableRow><TableCell colSpan={5} className="py-4"><span className="sr-only">正在读取付款明细</span><Skeleton className="h-5 w-full" /></TableCell></TableRow> : null}
-              {(ledger.data?.orders ?? []).map((order) => (
-                <TableRow key={order.id}>
-                  <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{formatSafeDateTime(order.completed_at, "-")}</TableCell>
-                  <TableCell>{order.plan_name || (order.plan_id ? `套餐 #${order.plan_id}` : "未命名套餐")}</TableCell>
-                  <TableCell className="max-w-56 truncate">{order.user_email || "-"}</TableCell>
-                  <TableCell className="text-right font-mono">{money(order.amount, { precise: true })}</TableCell>
-                  <TableCell className="text-right font-mono">{money(order.refund_amount, { precise: true })}</TableCell>
+              </TableHeader>
+              <TableBody aria-busy={ledger.loading}>
+                {ledger.loading ? <TableRow><TableCell colSpan={5} className="py-4"><span className="sr-only">正在读取套餐汇总</span><Skeleton className="h-5 w-full" /></TableCell></TableRow> : null}
+                {(ledger.data?.days ?? []).map((day) => (
+                  <TableRow key={day.date}>
+                    <TableCell className="pl-4 font-medium">{day.date}</TableCell>
+                    <TableCell className="text-right font-mono tabular-nums">{money(day.payment_revenue, { precise: true })}</TableCell>
+                    <TableCell className="text-right font-mono tabular-nums">{money(day.usage_cost, { precise: true })}</TableCell>
+                    <TableCell className="text-right font-mono tabular-nums">{day.usage_requests}</TableCell>
+                    <TableCell className="pr-4 text-right font-mono tabular-nums">{day.orders}</TableCell>
+                  </TableRow>
+                ))}
+                {!ledger.loading && !ledger.error && (ledger.data?.days?.length ?? 0) === 0 ? (
+                  <TableRow><TableCell colSpan={5} className="h-24 text-center text-sm text-muted-foreground">当前范围没有套餐数据。</TableCell></TableRow>
+                ) : null}
+              </TableBody>
+            </Table>
+          ) : (
+            <Table>
+              <TableHeader className="bg-muted/35">
+                <TableRow>
+                  <TableHead className="pl-4">时间</TableHead>
+                  <TableHead>套餐</TableHead>
+                  <TableHead>用户</TableHead>
+                  <TableHead className="text-right">套餐售价</TableHead>
+                  <TableHead className="pr-4 text-right">退款</TableHead>
                 </TableRow>
-              ))}
-              {!ledger.loading && !ledger.error && (ledger.data?.orders?.length ?? 0) === 0 ? (
-                <TableRow><TableCell colSpan={5} className="h-20 text-center text-sm text-muted-foreground">当前范围没有在线付费订阅订单。</TableCell></TableRow>
-              ) : null}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody aria-busy={ledger.loading}>
+                {ledger.loading ? <TableRow><TableCell colSpan={5} className="py-4"><span className="sr-only">正在读取付款明细</span><Skeleton className="h-5 w-full" /></TableCell></TableRow> : null}
+                {(ledger.data?.orders ?? []).map((order) => (
+                  <TableRow key={order.id}>
+                    <TableCell className="pl-4 whitespace-nowrap text-xs text-muted-foreground">{formatSafeDateTime(order.completed_at, "-")}</TableCell>
+                    <TableCell>{order.plan_name || (order.plan_id ? `套餐 #${order.plan_id}` : "未命名套餐")}</TableCell>
+                    <TableCell className="max-w-56 truncate">{order.user_email || "-"}</TableCell>
+                    <TableCell className="text-right font-mono tabular-nums">{money(order.amount, { precise: true })}</TableCell>
+                    <TableCell className="pr-4 text-right font-mono tabular-nums">{money(order.refund_amount, { precise: true })}</TableCell>
+                  </TableRow>
+                ))}
+                {!ledger.loading && !ledger.error && (ledger.data?.orders?.length ?? 0) === 0 ? (
+                  <TableRow><TableCell colSpan={5} className="h-20 text-center text-sm text-muted-foreground">当前范围没有在线付费订阅订单。</TableCell></TableRow>
+                ) : null}
+              </TableBody>
+            </Table>
+          )}
         </CardContent>
       </Card>
     </div>

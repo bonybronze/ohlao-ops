@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Link, useLocation } from "react-router-dom"
 import { ChevronRight, Keyboard, X } from "lucide-react"
 import { openShortcutHelp } from "@/components/shortcut-help-dialog"
@@ -20,19 +20,55 @@ import {
 import { toast } from "sonner"
 import { apiFetch } from "@/lib/api"
 import type { AppVersion } from "@/lib/api-types"
-import { useAppVersion } from "@/lib/queries"
+import { useOpsWorkspace } from "@/lib/ops-workspace-context"
+import { useAppVersion, useOHLaoAutopilotOverview, useSystemCapabilities } from "@/lib/queries"
 import { normalizeBrandTitle } from "@/lib/desktop-window"
 import { workspaceNavigationGroups, workspaceSection } from "@/lib/ops-navigation"
-import { cn } from "@/lib/utils"
+import { cn, safeStorageGet, safeStorageSet } from "@/lib/utils"
+
+const SIDEBAR_GROUPS_STORAGE_KEY = "ohlao_ops_sidebar_groups_v1"
+const DEFAULT_EXPANDED_GROUPS: Record<string, boolean> = {
+  "/runtime": true,
+  "/channels": true,
+  "/analysis": true,
+  "/ledger": true,
+}
+
+function readStoredSidebarGroups(): Record<string, boolean> {
+  try {
+    const raw = safeStorageGet(SIDEBAR_GROUPS_STORAGE_KEY)
+    if (!raw) return DEFAULT_EXPANDED_GROUPS
+    const parsed = JSON.parse(raw) as Record<string, unknown>
+    if (!parsed || typeof parsed !== "object") return DEFAULT_EXPANDED_GROUPS
+    return {
+      ...DEFAULT_EXPANDED_GROUPS,
+      ...Object.fromEntries(
+        Object.entries(parsed).filter(([, v]) => typeof v === "boolean"),
+      ),
+    } as Record<string, boolean>
+  } catch {
+    return DEFAULT_EXPANDED_GROUPS
+  }
+}
 
 export function WorkspaceSidebar() {
   const location = useLocation()
   const { setOpenMobile, state, isMobile } = useSidebar()
+  const { isMainInstance } = useOpsWorkspace()
   const isIconCollapsed = state === "collapsed" && !isMobile
+  const isMac = useMemo(
+    () => typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || ""),
+    [],
+  )
   const version = useAppVersion()
+  const capabilities = useSystemCapabilities()
+  const autopilotEnabled = Boolean(isMainInstance && capabilities.data?.sub2api_connected)
+  const autopilot = useOHLaoAutopilotOverview(autopilotEnabled)
+  const pendingAutopilotCount = autopilot.data?.summary?.pending_action_count ?? 0
+  const p0AutopilotCount = autopilot.data?.summary?.p0_pending_count ?? 0
   const [checkingVersion, setCheckingVersion] = useState(false)
   const appTitle = normalizeBrandTitle(version.data?.title)
-  const appVersionText = version.data?.version?.trim()
+  const appVersionText = version.data?.version?.trim().replace(/^v/i, "")
   const appAuthor = version.data?.author?.trim()
   const activeSection = workspaceSection(location.pathname, location.search)
 
@@ -54,12 +90,11 @@ export function WorkspaceSidebar() {
       setCheckingVersion(false)
     }
   }
-  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({
-    "/runtime": true,
-    "/channels": true,
-    "/analysis": true,
-    "/ledger": true,
-  })
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(() => readStoredSidebarGroups())
+
+  useEffect(() => {
+    safeStorageSet(SIDEBAR_GROUPS_STORAGE_KEY, JSON.stringify(expandedGroups))
+  }, [expandedGroups])
 
   function toggleGroupExpanded(path: string) {
     setExpandedGroups((current) => ({ ...current, [path]: !(current[path] ?? false) }))
@@ -136,7 +171,33 @@ export function WorkspaceSidebar() {
                           }}
                         >
                           <item.icon strokeWidth={1.8} />
-                          <span className="group-data-[collapsible=icon]:hidden">{item.label}</span>
+                          <span className="flex-1 truncate group-data-[collapsible=icon]:hidden">{item.label}</span>
+                          {item.path === "/autopilot" && pendingAutopilotCount > 0 ? (
+                            <>
+                              <span
+                                className={cn(
+                                  "ml-auto inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full px-1 font-mono text-[10px] font-semibold tabular-nums group-data-[collapsible=icon]:hidden",
+                                  p0AutopilotCount > 0
+                                    ? "bg-danger/15 text-danger ring-1 ring-danger/35"
+                                    : "bg-warning/15 text-warning ring-1 ring-warning/35",
+                                )}
+                                title={
+                                  p0AutopilotCount > 0
+                                    ? `${pendingAutopilotCount} 条待办（含 ${p0AutopilotCount} 条 P0 紧急）`
+                                    : `${pendingAutopilotCount} 条智能调控待办建议`
+                                }
+                              >
+                                {pendingAutopilotCount > 99 ? "99+" : pendingAutopilotCount}
+                              </span>
+                              <span
+                                className={cn(
+                                  "pointer-events-none absolute top-1 right-1 hidden size-2 rounded-full group-data-[collapsible=icon]:block",
+                                  p0AutopilotCount > 0 ? "bg-danger" : "bg-warning",
+                                )}
+                                aria-hidden="true"
+                              />
+                            </>
+                          ) : null}
                         </Link>
                       </SidebarMenuButton>
                       {hasChildren ? (
@@ -186,7 +247,9 @@ export function WorkspaceSidebar() {
         <div className="flex items-center justify-between gap-2 px-1 text-[0.75rem] text-muted-foreground">
           <span className="inline-flex items-center gap-1.5">
             <span>折叠侧栏</span>
-            <kbd className="rounded border border-border/70 bg-muted/60 px-1 font-mono text-[0.6875rem]">⌘B</kbd>
+            <kbd className="rounded border border-border/70 bg-muted/60 px-1 font-mono text-[0.6875rem]">
+              {isMac ? "⌘B" : "Ctrl+B"}
+            </kbd>
           </span>
           <button
             type="button"
