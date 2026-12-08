@@ -281,37 +281,49 @@ export default function AnalysisChannelsPage() {
         </CardHeader>
         <CardContent className="p-0">
           <div className="overflow-x-auto">
-            <Table className="min-w-[820px]">
+            <Table className="w-full min-w-[880px] table-fixed" ariaLabel="渠道毛利排行表">
+              <colgroup>
+                <col className="w-[5%]" />
+                <col className="w-[25%]" />
+                <col className="w-[10%]" />
+                <col className="w-[11%]" />
+                <col className="w-[12%]" />
+                <col className="w-[12%]" />
+                <col className="w-[15%]" />
+                <col className="w-[10%]" />
+              </colgroup>
               <TableHeader className="bg-muted/35">
                 <TableRow>
-                  <TableHead className="w-12 pl-4">#</TableHead>
-                  <TableHead className="min-w-[220px]">渠道</TableHead>
-                  <TableHead className="w-24 text-right">活跃天数</TableHead>
-                  <TableHead className="w-28 text-right">请求次数</TableHead>
-                  <TableHead className="w-28 text-right">客户收入</TableHead>
-                  <TableHead className="w-28 text-right">渠道成本</TableHead>
-                  <TableHead className="w-32 text-right">渠道毛利</TableHead>
-                  <TableHead className="w-24 pr-4 text-right">毛利率</TableHead>
+                  <TableHead className="pl-4">#</TableHead>
+                  <TableHead>渠道</TableHead>
+                  <TableHead className="text-right">活跃天数</TableHead>
+                  <TableHead className="text-right">请求次数</TableHead>
+                  <TableHead className="text-right">客户收入</TableHead>
+                  <TableHead className="text-right">渠道成本</TableHead>
+                  <TableHead className="text-right">渠道毛利</TableHead>
+                  <TableHead className="pr-4 text-right">毛利率</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {visibleRows.map((ch, idx) => (
                   <TableRow key={`${ch.channel_id}-${ch.channel_name}`}>
-                    <TableCell className="pl-4 font-mono text-xs text-muted-foreground tabular-nums">
+                    <TableCell className="pl-4 font-mono text-sm text-muted-foreground tabular-nums">
                       {(currentPage - 1) * pageSize + idx + 1}
                     </TableCell>
                     <TableCell>
-                      <p className="font-medium">{ch.channel_name || `渠道 #${ch.channel_id}`}</p>
-                      {ch.channel_type ? <p className="text-[0.75rem] text-muted-foreground">{channelTypeLabel(ch.channel_type as ChannelType)}</p> : null}
+                      <p className="truncate text-sm font-medium text-foreground" title={ch.channel_name || `渠道 #${ch.channel_id}`}>
+                        {ch.channel_name || `渠道 #${ch.channel_id}`}
+                      </p>
+                      {ch.channel_type ? <p className="mt-0.5 text-xs text-muted-foreground">{channelTypeLabel(ch.channel_type as ChannelType)}</p> : null}
                     </TableCell>
-                    <TableCell className="text-right font-mono text-xs tabular-nums">{ch.days ?? 0} 天</TableCell>
-                    <TableCell className="text-right font-mono text-xs tabular-nums">{(ch.requests ?? 0).toLocaleString()}</TableCell>
-                    <TableCell className="text-right font-mono text-xs tabular-nums">{money(ch.customer_revenue, { precise: true })}</TableCell>
-                    <TableCell className="text-right font-mono text-xs tabular-nums">{money(ch.channel_cost, { precise: true })}</TableCell>
-                    <TableCell className={cn("text-right font-mono text-xs font-semibold tabular-nums", ch.channel_margin < 0 ? "text-danger" : "text-success")}>
+                    <TableCell className="text-right font-mono text-sm tabular-nums">{ch.days ?? 0} 天</TableCell>
+                    <TableCell className="text-right font-mono text-sm tabular-nums">{(ch.requests ?? 0).toLocaleString()}</TableCell>
+                    <TableCell className="text-right font-mono text-sm tabular-nums">{money(ch.customer_revenue, { precise: true })}</TableCell>
+                    <TableCell className="text-right font-mono text-sm tabular-nums">{money(ch.channel_cost, { precise: true })}</TableCell>
+                    <TableCell className={cn("text-right font-mono text-sm font-semibold tabular-nums", ch.channel_margin < 0 ? "text-danger" : "text-success")}>
                       <div className="flex flex-col items-end gap-1">
                         <span>{money(ch.channel_margin, { precise: true })}</span>
-                        <span className="h-1 w-20 overflow-hidden rounded-full bg-muted/60">
+                        <span className="h-1.5 w-24 overflow-hidden rounded-full bg-muted/60">
                           <span
                             className={cn("block h-full rounded-full", ch.channel_margin < 0 ? "bg-danger/70" : "bg-success/75")}
                             style={{ width: `${Math.max(Math.round((Math.abs(ch.channel_margin) / maxAbsMargin) * 100), 6)}%` }}
@@ -319,7 +331,7 @@ export default function AnalysisChannelsPage() {
                         </span>
                       </div>
                     </TableCell>
-                    <TableCell className={cn("pr-4 text-right font-mono text-xs font-semibold tabular-nums", ch.channel_margin < 0 ? "text-danger" : "text-success")}>
+                    <TableCell className={cn("pr-4 text-right font-mono text-sm font-semibold tabular-nums", ch.channel_margin < 0 ? "text-danger" : "text-success")}>
                       {percentText(ch.profit_rate)}
                     </TableCell>
                   </TableRow>

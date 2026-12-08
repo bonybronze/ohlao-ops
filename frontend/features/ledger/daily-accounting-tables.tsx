@@ -177,17 +177,27 @@ export function ClosedClosuresTableCard({
         </div>
       </CardHeader>
       <CardContent className="overflow-x-auto p-0">
-        <Table className="w-full">
+        <Table className="w-full min-w-[1000px] table-fixed" ariaLabel="历史日结对账表">
+          <colgroup>
+            <col className="w-[17%]" />
+            <col className="w-[11%]" />
+            <col className="w-[11%]" />
+            <col className="w-[10%]" />
+            <col className="w-[10%]" />
+            <col className="w-[11%]" />
+            <col className="w-[9%]" />
+            <col className="w-[21%]" />
+          </colgroup>
           <TableHeader className="bg-muted/35">
             <TableRow>
-              <TableHead className="px-2.5 pl-3.5">日期</TableHead>
+              <TableHead className="px-3 pl-4">日期</TableHead>
               <TableHead className="px-2.5 text-right">客户收入</TableHead>
               <TableHead className="px-2.5 text-right">渠道成本</TableHead>
               <TableHead className="px-2.5 text-right">外购成本</TableHead>
               <TableHead className="px-2.5 text-right">管理员使用</TableHead>
               <TableHead className="px-2.5 text-right">最终利润</TableHead>
               <TableHead className="px-2.5 text-right">毛利率</TableHead>
-              <TableHead className="w-[236px] whitespace-normal px-2.5 pr-3.5 text-right">操作</TableHead>
+              <TableHead className="whitespace-normal px-3 pr-4 text-right">操作</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>

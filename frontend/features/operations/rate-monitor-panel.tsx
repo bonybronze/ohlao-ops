@@ -441,8 +441,18 @@ export function GroupRateMonitorPanel({
                 <Badge variant="outline">上游倍率 {formatRatioRange(selectedGroup.upstream_ratios)}</Badge>
               </div>
               <div className="max-h-[64vh] overflow-y-auto rounded-lg border border-border">
-                <Table>
-                  <TableHeader>
+                <Table className="w-full min-w-[940px] table-fixed" ariaLabel="倍率守护渠道明细表">
+                  <colgroup>
+                    <col className="w-[18%]" />
+                    <col className="w-[14%]" />
+                    <col className="w-[9%]" />
+                    <col className="w-[18%]" />
+                    <col className="w-[11%]" />
+                    <col className="w-[11%]" />
+                    <col className="w-[10%]" />
+                    <col className="w-[9%]" />
+                  </colgroup>
+                  <TableHeader className="bg-muted/35">
                     <TableRow>
                       <TableHead className="pl-4">监控渠道 / Key</TableHead>
                       <TableHead>我方分组</TableHead>
@@ -458,51 +468,51 @@ export function GroupRateMonitorPanel({
                     {selectedGroup.entries.map((entry) => (
                       <TableRow key={rateMonitorEntryKey(entry)}>
                         <TableCell className="pl-4">
-                          <div className="max-w-64 truncate font-medium" title={entry.channel_name}>{entry.channel_name}</div>
-                          <div className="max-w-64 truncate text-xs text-muted-foreground" title={entry.upstream_key_name || entry.account_name}>
+                          <div className="truncate text-sm font-medium text-foreground" title={entry.channel_name}>{entry.channel_name}</div>
+                          <div className="mt-0.5 truncate text-xs text-muted-foreground" title={entry.upstream_key_name || entry.account_name}>
                             {entry.upstream_key_name || entry.account_name}{entry.key_tail ? ` · ****${entry.key_tail}` : ""}
                           </div>
                         </TableCell>
                         <TableCell>
-                          <div className="max-w-48 truncate font-medium" title={entry.local_group}>{entry.local_group}</div>
+                          <div className="truncate text-sm font-medium text-foreground" title={entry.local_group}>{entry.local_group}</div>
                         </TableCell>
-                        <TableCell className="font-mono text-xs">{formatRatio(entry.local_ratio)}</TableCell>
+                        <TableCell className="font-mono text-sm">{formatRatio(entry.local_ratio)}</TableCell>
                         <TableCell>
-                          <div className="max-w-56 truncate font-medium" title={entry.upstream_group}>{entry.upstream_group || "-"}</div>
+                          <div className="truncate text-sm font-medium text-foreground" title={entry.upstream_group}>{entry.upstream_group || "-"}</div>
                           {entry.upstream_group_description ? (
-                            <div className="max-w-56 truncate text-xs text-muted-foreground" title={entry.upstream_group_description}>{entry.upstream_group_description}</div>
+                            <div className="mt-0.5 truncate text-xs text-muted-foreground" title={entry.upstream_group_description}>{entry.upstream_group_description}</div>
                           ) : null}
                         </TableCell>
-                        <TableCell className="font-mono text-xs">
+                        <TableCell className="font-mono text-sm">
                           <div>{formatRatio(entry.upstream_ratio)}</div>
                           {entry.channel_discount_rate != null && Math.abs(entry.channel_discount_rate - 1) > 0.0001 && entry.effective_upstream_ratio != null ? (
-                            <div className="mt-0.5 inline-flex items-center rounded bg-brand/10 px-1.5 py-0.5 text-[0.75rem] text-brand whitespace-nowrap">
+                            <div className="mt-0.5 inline-flex items-center rounded bg-brand/10 px-1.5 py-0.5 text-xs text-brand whitespace-nowrap">
                               折后 ×{formatRatio(entry.effective_upstream_ratio)}
                             </div>
                           ) : null}
                           {entry.channel_quota_cny_rate != null && Math.abs(entry.channel_quota_cny_rate - 1) > 0.0001 ? (
-                            <div className="mt-0.5 inline-flex items-center rounded bg-muted px-1.5 py-0.5 text-[0.75rem] text-muted-foreground whitespace-nowrap">
+                            <div className="mt-0.5 inline-flex items-center rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground whitespace-nowrap">
                               ¥{entry.channel_quota_cny_rate.toFixed(2)}/刀
                             </div>
                           ) : null}
                         </TableCell>
                         <TableCell>
-                          <span className={cn("rounded-full px-2 py-1 font-mono text-xs whitespace-nowrap", rateEntryMarginToneClass(entry))}>
+                          <span className={cn("rounded-full px-2 py-0.5 font-mono text-xs whitespace-nowrap", rateEntryMarginToneClass(entry))}>
                             {formatMargin(entry.margin)}
                           </span>
                           {entry.channel_discount_rate != null && Math.abs(entry.channel_discount_rate - 1) > 0.0001 && entry.effective_margin != null ? (
-                            <div className="mt-1 font-mono text-[0.75rem] text-muted-foreground whitespace-nowrap">
+                            <div className="mt-1 font-mono text-xs text-muted-foreground whitespace-nowrap">
                               折后差额 {formatMargin(entry.effective_margin)}
                             </div>
                           ) : null}
                           {isRateMonitorEntryInverted(entry) && !isRateMonitorEntryActive(entry) ? (
-                            <div className="mt-1 text-[0.75rem] text-muted-foreground">已暂停，不推送</div>
+                            <div className="mt-1 text-xs text-muted-foreground">已暂停，不推送</div>
                           ) : null}
                         </TableCell>
                         <TableCell>
                           <AccountDispatchSwitch entry={entry} canWrite={canWrite} busy={busyAccount === entry.account_id} onToggle={toggleAccount} />
                         </TableCell>
-                        <TableCell className="text-xs text-muted-foreground">{entry.match_source}</TableCell>
+                        <TableCell className="truncate text-xs text-muted-foreground" title={entry.match_source}>{entry.match_source}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

@@ -677,8 +677,19 @@ export function AdaptiveDispatchPanel({
 
         {snapshot && attention.length > 0 ? (
           <div className="overflow-x-auto rounded-[var(--ui-radius)] border border-border/70">
-            <Table>
-              <TableHeader>
+            <Table className="w-full min-w-[1000px] table-fixed" ariaLabel="自适应调度关注来源列表">
+              <colgroup>
+                <col className="w-[15%]" />
+                <col className="w-[9%]" />
+                <col className="w-[10%]" />
+                <col className="w-[11%]" />
+                <col className="w-[11%]" />
+                <col className="w-[12%]" />
+                <col className="w-[9%]" />
+                <col className="w-[9%]" />
+                <col className="w-[14%]" />
+              </colgroup>
+              <TableHeader className="bg-muted/35">
                 <TableRow>
                   <TableHead>来源</TableHead>
                   <TableHead>状态</TableHead>
@@ -694,19 +705,19 @@ export function AdaptiveDispatchPanel({
               <TableBody>
                 {attention.map((item) => (
                   <TableRow key={item.account_id}>
-                    <TableCell>
-                      <p className="max-w-44 truncate text-xs font-medium" title={item.account_name}>{item.account_name || `#${item.account_id}`}</p>
+                    <TableCell className="whitespace-normal">
+                      <p className="truncate text-sm font-medium text-foreground" title={item.account_name}>{item.account_name || `#${item.account_id}`}</p>
                       <div className="mt-0.5 flex flex-wrap items-center gap-1">
-                        <span className="text-[0.75rem] text-muted-foreground">{item.platform || "-"}</span>
+                        <span className="text-xs text-muted-foreground">{item.platform || "-"}</span>
                         {item.channel_degraded ? (
-                          <span className="rounded bg-warning/15 px-1 py-px text-[0.75rem] font-medium text-warning">
+                          <span className="rounded bg-warning/15 px-1.5 py-px text-xs font-medium text-warning">
                             渠道联动降门槛
                           </span>
                         ) : null}
                         {item.quota_remaining_pct != null ? (
                           <span
                             className={cn(
-                              "rounded px-1 py-px font-mono text-[0.75rem] tabular-nums",
+                              "rounded px-1.5 py-px font-mono text-xs tabular-nums",
                               item.quota_remaining_pct < 15
                                 ? "bg-warning/15 text-warning"
                                 : "bg-brand/10 text-brand",
@@ -717,43 +728,43 @@ export function AdaptiveDispatchPanel({
                         ) : null}
                       </div>
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="whitespace-normal">
                       <AdaptiveStateBadge state={item.recommended_state} />
                       {item.native_cooldown_reason ? (
-                        <p className="mt-0.5 text-[0.75rem] text-warning">
+                        <p className="mt-0.5 text-xs text-warning">
                           原生冷却({item.native_cooldown_reason})
                         </p>
                       ) : null}
                     </TableCell>
-                    <TableCell className="whitespace-nowrap font-mono text-xs">
+                    <TableCell className="whitespace-nowrap font-mono text-sm">
                       P{item.actual_priority} · {item.actual_available ? "可用" : "停用"}
                     </TableCell>
-                    <TableCell className="whitespace-nowrap text-xs">
-                      <p className="font-mono">P{item.planned_priority || item.actual_priority} · {item.planned_available ? "可用" : "停用"}</p>
-                      <p className={cn("mt-0.5 text-[0.75rem]", item.planned_blocked ? "text-warning" : "text-muted-foreground")}>
+                    <TableCell className="whitespace-nowrap">
+                      <p className="font-mono text-sm">P{item.planned_priority || item.actual_priority} · {item.planned_available ? "可用" : "停用"}</p>
+                      <p className={cn("mt-0.5 text-xs", item.planned_blocked ? "text-warning" : "text-muted-foreground")}>
                         {plannedActionLabel(item.planned_action || item.last_action)}
                       </p>
                     </TableCell>
-                    <TableCell className="font-mono text-xs">{item.hard_errors_1m + item.soft_errors_1m}/{item.attempts_1m} · {percent(item.source_error_rate_1m)}</TableCell>
-                    <TableCell className="font-mono text-xs">
+                    <TableCell className="font-mono text-sm">{item.hard_errors_1m + item.soft_errors_1m}/{item.attempts_1m} · {percent(item.source_error_rate_1m)}</TableCell>
+                    <TableCell className="font-mono text-sm">
                       <p>{item.source_errors_15m}/{item.attempts_15m} · {percent(item.source_error_rate_15m)}</p>
                       {(item.ewma_error_rate ?? 0) > 0 ? (
-                        <p className="mt-0.5 text-[0.75rem] text-muted-foreground">EWMA {percent(item.ewma_error_rate ?? 0)}</p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">EWMA {percent(item.ewma_error_rate ?? 0)}</p>
                       ) : null}
                     </TableCell>
-                    <TableCell className="font-mono text-xs">
+                    <TableCell className="font-mono text-sm">
                       <p>{ms(item.long_ttft_p90_ms || item.short_ttft_p90_ms)}</p>
                       {(item.group_ttft_baseline_ms ?? 0) > 0 ? (
-                        <p className="mt-0.5 text-[0.75rem] text-muted-foreground">组基线 {ms(item.group_ttft_baseline_ms ?? 0)}</p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">组基线 {ms(item.group_ttft_baseline_ms ?? 0)}</p>
                       ) : null}
                     </TableCell>
-                    <TableCell className="whitespace-nowrap text-xs">
+                    <TableCell className="whitespace-nowrap">
                       {item.profit_known ? (
                         <div>
-                          <p className={cn("font-mono", (item.profit_margin_1h ?? 0) < 0.12 ? "text-warning" : "text-success")}>
+                          <p className={cn("font-mono text-sm font-medium", (item.profit_margin_1h ?? 0) < 0.12 ? "text-warning" : "text-success")}>
                             {((item.profit_margin_1h ?? 0) * 100).toFixed(1)}%
                           </p>
-                          <p className="mt-0.5 text-[0.75rem] text-muted-foreground">
+                          <p className="mt-0.5 text-xs text-muted-foreground">
                             {costSourceLabel(item.cost_source)}
                             {item.discount_rate && item.discount_rate > 0 && item.discount_rate !== 1
                               ? ` · ${item.discount_rate.toFixed(2)}x`
@@ -761,11 +772,11 @@ export function AdaptiveDispatchPanel({
                           </p>
                         </div>
                       ) : (
-                        <span className="text-muted-foreground">-</span>
+                        <span className="text-sm text-muted-foreground">-</span>
                       )}
                     </TableCell>
-                    <TableCell>
-                      <p className="max-w-72 truncate text-xs text-muted-foreground" title={item.planned_reason || item.last_reason}>
+                    <TableCell className="whitespace-normal">
+                      <p className="line-clamp-2 text-xs leading-5 text-muted-foreground" title={item.planned_reason || item.last_reason}>
                         {(item.planned_reason || item.last_reason) || "-"}
                       </p>
                     </TableCell>
@@ -786,8 +797,16 @@ export function AdaptiveDispatchPanel({
           </div>
           {events.length > 0 ? (
             <div className="max-h-60 overflow-auto">
-              <Table>
-                <TableHeader>
+              <Table className="w-full min-w-[780px] table-fixed" ariaLabel="近期自动变更审计流水">
+                <colgroup>
+                  <col className="w-[11%]" />
+                  <col className="w-[17%]" />
+                  <col className="w-[15%]" />
+                  <col className="w-[12%]" />
+                  <col className="w-[14%]" />
+                  <col className="w-[31%]" />
+                </colgroup>
+                <TableHeader className="bg-muted/35">
                   <TableRow>
                     <TableHead>时间</TableHead>
                     <TableHead>账号</TableHead>
@@ -800,14 +819,14 @@ export function AdaptiveDispatchPanel({
                 <TableBody>
                   {events.map((ev) => (
                     <TableRow key={ev.id}>
-                      <TableCell className="whitespace-nowrap text-[0.75rem] text-muted-foreground">{relativeTime(ev.created_at)}</TableCell>
-                      <TableCell className="max-w-36 truncate text-xs font-medium" title={ev.account_name}>{ev.account_name || `#${ev.account_id}`}</TableCell>
-                      <TableCell className="max-w-32 truncate text-[0.75rem] text-muted-foreground" title={ev.group_names}>{ev.group_names || "-"}</TableCell>
+                      <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{relativeTime(ev.created_at)}</TableCell>
+                      <TableCell className="truncate text-sm font-medium text-foreground" title={ev.account_name}>{ev.account_name || `#${ev.account_id}`}</TableCell>
+                      <TableCell className="truncate text-xs text-muted-foreground" title={ev.group_names}>{ev.group_names || "-"}</TableCell>
                       <TableCell>
-                        <Badge variant="outline" className="text-[0.75rem]">{plannedActionLabel(ev.action)}</Badge>
+                        <Badge variant="outline" className="text-xs">{plannedActionLabel(ev.action)}</Badge>
                       </TableCell>
-                      <TableCell className="whitespace-nowrap font-mono text-xs">P{ev.previous_priority} → P{ev.target_priority}</TableCell>
-                      <TableCell className="max-w-72 truncate text-[0.75rem] text-muted-foreground" title={ev.reason}>{ev.reason || "-"}</TableCell>
+                      <TableCell className="whitespace-nowrap font-mono text-sm">P{ev.previous_priority} → P{ev.target_priority}</TableCell>
+                      <TableCell className="truncate text-xs text-muted-foreground" title={ev.reason}>{ev.reason || "-"}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

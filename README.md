@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Author: ohlao](https://img.shields.io/badge/Author-ohlao-111827.svg)
-[![Release: v1.6.2](https://img.shields.io/badge/Release-v1.6.2-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.6.2)
+[![Release: v1.6.3](https://img.shields.io/badge/Release-v1.6.3-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.6.3)
 ![QQ交流群: 260789529](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-260789529-12B7F5.svg)
 
 API 中转运维、安全防护、动态调度与双轨核账工作台（MIT License）。支持 **纯上游独立运行** 与 **Sub2API / NewAPI 深度联动**，提供 Docker 多架构镜像及 **零 CGO 桌面端**（Windows `.exe`/`.zip`、macOS `.app`/`.command`、Linux）。
@@ -54,8 +54,8 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 
 ### 方式一：客户端 / 桌面端（免 Docker，开箱即用）
 
-前往 [GitHub Releases v1.6.2](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.6.2) 下载：
-- **Windows**：直接双击 `ohlao-ops-desktop-v1.6.2-windows-amd64.exe`（或下载 `.zip` 解压运行，命令行带 `-portable` 参数可将数据存于同级 `data/` 目录）。
+前往 [GitHub Releases v1.6.3](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.6.3) 下载：
+- **Windows**：直接双击 `ohlao-ops-desktop-v1.6.3-windows-amd64.exe`（或下载 `.zip` 解压运行，命令行带 `-portable` 参数可将数据存于同级 `data/` 目录）。
 - **macOS (Apple Silicon / Intel)**：下载对应 `macos-arm64.zip` 或 `macos-amd64.zip`，解压后双击 `OHLao Ops.app`；首次解除系统隔离或启用便携模式可双击同级 `ohlao-ops-desktop-portable.command`。
 - **Linux**：下载 `linux-amd64.tar.gz` 解压运行 `./ohlao-ops-desktop`（支持 `-portable`）。
 
@@ -68,7 +68,7 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 | **Sub2API 同机共享** | `docker compose -f deploy/docker-compose.sub2api-shared.yml up -d` | 内网零公网暴露直连同机 Sub2API（推荐） |
 
 > 首次部署先执行 `cp .env.example .env` 修改 `APP_SECRET`、`ADMIN_PASSWORD` 与 `OPS_DATABASE_PASSWORD`。
-> 预构建多架构镜像：`docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.6.2`；如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
+> 预构建多架构镜像：`docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.6.3`；如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
 
 ---
 
@@ -79,7 +79,7 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 python scripts/release.py verify
 
 # 构建桌面全端产物（Windows .exe/.zip、macOS arm64/amd64 .app.zip、Linux tar.gz）
-python scripts/build-desktop.py --all --version v1.6.2
+python scripts/build-desktop.py --all --version v1.6.3
 ```
 
 ---
@@ -89,7 +89,9 @@ python scripts/build-desktop.py --all --version v1.6.2
 - 详细文档：[快速开始](docs/quickstart.md) · [Sub2API 联动教程](docs/sub2api-integration.md) · [反向代理与子路径](docs/reverse-proxy.md) · [系统架构](docs/architecture.md) · [部署说明](deploy/README.md) · [模块约定](DESIGN.md) · [安全报告](SECURITY.md)
 
 <details>
-<summary>历史版本更新记录（v1.1.0 ~ v1.6.2）</summary>
+<summary>历史版本更新记录（v1.1.0 ~ v1.6.3）</summary>
+
+- **v1.6.3**：全站数据列表字号提档与固定比例列宽重构（消除宽屏中间大片留空与右侧操作列裁切）：① **基础表格组件提档**：升级 [table.tsx](frontend/components/ui/table.tsx) 表头为 `h-10 / 0.8125rem`、单元格默认 `py-2.5 / text-sm`（14px 随全局字号滑块弹性缩放），全面清除各核心列表中的 `10px/11px` 细小字号，统一「主文 14px + 辅助信息/胶囊 12px」清晰层次；② **全站 15 处核心数据列表升级 `table-fixed` + 科学 `<colgroup>` 比例约束**：重点重构全网密钥池 (`/channels/key-hub`)、单渠道密钥 (`/channels/keys`)、智能调控待办与分组体检矩阵 (`/autopilot`)、渠道毛利排行 (`/analysis/channels`)、自动调价 (`/rates/auto-pricing`)、套餐账 (`/ledger/subscriptions`)、充值汇总与明细 (`/ledger/recharges`)、运行总览分组表 (`/runtime`)、历史日结对账表 (`/ledger`)、动态调度/AI 建议与倍率守护详情表，杜绝长描述撑爆列表把右侧操作列挤出屏幕，同时彻底消灭左对齐弹性列与右对齐数值列之间的宽屏大段空白。
 
 - **v1.6.2**：长列表瘦身与一键明暗切换体验升级：① **智能调控 (`/autopilot`) 三页签聚焦 + 分页**：将「变动待办箱」「分组体检矩阵」「执行审计与回滚」收口为同一工作区卡片内的三态 Segmented 页签，告别生产多待办/多分组下的数屏超长纵向堆叠；待办箱新增按类型筛选（暗涨止损 / 单点风险 / 优先级倒挂 / 贵杂号拖累）、关键词搜索与默认 8 条/页标准分页，矩阵与审计均配标准分页及通知深链自动跳页定位；② **全网密钥池 (`/channels/key-hub`) 标准分页**：接入 `DataPagination`（默认 15 把/页，支持 15/30/50 切换），全网数十上百把密钥同样一屏稳健浏览；③ **顶栏一键深浅色切换小图标**：在顶栏右上角新增太阳/月亮快捷图标，一键零闪屏切换明暗模式，无需每次展开完整外观设置面板。
 

@@ -218,42 +218,60 @@ export default function SubscriptionLedgerPage() {
         </CardHeader>
         <CardContent className="overflow-x-auto p-0">
           {tableView === "active" ? (
-            <Table className="min-w-[820px]">
+            <Table className="w-full min-w-[880px] table-fixed" ariaLabel="生效中订阅账号表">
+              <colgroup>
+                <col className="w-[20%]" />
+                <col className="w-[13%]" />
+                <col className="w-[11%]" />
+                <col className="w-[11%]" />
+                <col className="w-[16%]" />
+                <col className="w-[15%]" />
+                <col className="w-[14%]" />
+              </colgroup>
               <TableHeader className="bg-muted/35">
                 <TableRow>
-                  <TableHead className="min-w-[180px] pl-4">用户</TableHead>
-                  <TableHead className="w-32">订阅分组</TableHead>
-                  <TableHead className="w-24 text-right">今日已用</TableHead>
-                  <TableHead className="w-24 text-right">本周已用</TableHead>
-                  <TableHead className="w-36 text-right">本月已用 / 限额</TableHead>
-                  <TableHead className="w-40">到期时间</TableHead>
-                  <TableHead className="min-w-[140px] pr-4">备注</TableHead>
+                  <TableHead className="pl-4">用户</TableHead>
+                  <TableHead>订阅分组</TableHead>
+                  <TableHead className="text-right">今日已用</TableHead>
+                  <TableHead className="text-right">本周已用</TableHead>
+                  <TableHead className="text-right">本月已用 / 限额</TableHead>
+                  <TableHead>到期时间</TableHead>
+                  <TableHead className="pr-4">备注</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {activeSubscriptions.map((sub) => (
                   <TableRow key={sub.id}>
-                    <TableCell className="pl-4 text-xs font-medium">{sub.user_email || `用户 #${sub.id}`}</TableCell>
-                    <TableCell className="text-xs"><Badge variant="outline">{sub.group_name || "默认组"}</Badge></TableCell>
-                    <TableCell className="text-right font-mono text-xs tabular-nums">{money(sub.daily_usage_usd, { precise: true })}</TableCell>
-                    <TableCell className="text-right font-mono text-xs tabular-nums">{money(sub.weekly_usage_usd, { precise: true })}</TableCell>
-                    <TableCell className="text-right font-mono text-xs tabular-nums">
+                    <TableCell className="truncate pl-4 text-sm font-medium text-foreground" title={sub.user_email || `用户 #${sub.id}`}>
+                      {sub.user_email || `用户 #${sub.id}`}
+                    </TableCell>
+                    <TableCell><Badge variant="outline" className="text-xs">{sub.group_name || "默认组"}</Badge></TableCell>
+                    <TableCell className="text-right font-mono text-sm tabular-nums">{money(sub.daily_usage_usd, { precise: true })}</TableCell>
+                    <TableCell className="text-right font-mono text-sm tabular-nums">{money(sub.weekly_usage_usd, { precise: true })}</TableCell>
+                    <TableCell className="text-right font-mono text-sm tabular-nums">
                       {money(sub.monthly_usage_usd, { precise: true })}
                       {sub.monthly_limit_usd != null ? ` / ${money(sub.monthly_limit_usd)}` : " / 不限"}
                     </TableCell>
-                    <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
+                    <TableCell className="whitespace-nowrap text-xs text-muted-foreground tabular-nums">
                       {formatSafeDateTime(sub.expires_at, "永久 / 未设置")}
                     </TableCell>
-                    <TableCell className="max-w-44 truncate pr-4 text-xs text-muted-foreground" title={sub.notes}>{sub.notes || "-"}</TableCell>
+                    <TableCell className="truncate pr-4 text-xs text-muted-foreground" title={sub.notes}>{sub.notes || "-"}</TableCell>
                   </TableRow>
                 ))}
                 {!ledger.loading && activeSubscriptions.length === 0 ? (
-                  <TableRow><TableCell colSpan={7} className="h-20 text-center text-xs text-muted-foreground">当前没有生效中的订阅账号。</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={7} className="h-20 text-center text-sm text-muted-foreground">当前没有生效中的订阅账号。</TableCell></TableRow>
                 ) : null}
               </TableBody>
             </Table>
           ) : tableView === "days" ? (
-            <Table>
+            <Table className="w-full min-w-[680px] table-fixed" ariaLabel="套餐按日汇总表">
+              <colgroup>
+                <col className="w-[22%]" />
+                <col className="w-[22%]" />
+                <col className="w-[22%]" />
+                <col className="w-[17%]" />
+                <col className="w-[17%]" />
+              </colgroup>
               <TableHeader className="bg-muted/35">
                 <TableRow>
                   <TableHead className="pl-4">日期</TableHead>
@@ -280,7 +298,14 @@ export default function SubscriptionLedgerPage() {
               </TableBody>
             </Table>
           ) : (
-            <Table>
+            <Table className="w-full min-w-[760px] table-fixed" ariaLabel="套餐付款明细表">
+              <colgroup>
+                <col className="w-[19%]" />
+                <col className="w-[22%]" />
+                <col className="w-[29%]" />
+                <col className="w-[15%]" />
+                <col className="w-[15%]" />
+              </colgroup>
               <TableHeader className="bg-muted/35">
                 <TableRow>
                   <TableHead className="pl-4">时间</TableHead>
@@ -294,9 +319,9 @@ export default function SubscriptionLedgerPage() {
                 {ledger.loading ? <TableRow><TableCell colSpan={5} className="py-4"><span className="sr-only">正在读取付款明细</span><Skeleton className="h-5 w-full" /></TableCell></TableRow> : null}
                 {(ledger.data?.orders ?? []).map((order) => (
                   <TableRow key={order.id}>
-                    <TableCell className="pl-4 whitespace-nowrap text-xs text-muted-foreground">{formatSafeDateTime(order.completed_at, "-")}</TableCell>
-                    <TableCell>{order.plan_name || (order.plan_id ? `套餐 #${order.plan_id}` : "未命名套餐")}</TableCell>
-                    <TableCell className="max-w-56 truncate">{order.user_email || "-"}</TableCell>
+                    <TableCell className="pl-4 whitespace-nowrap text-xs text-muted-foreground tabular-nums">{formatSafeDateTime(order.completed_at, "-")}</TableCell>
+                    <TableCell className="truncate font-medium">{order.plan_name || (order.plan_id ? `套餐 #${order.plan_id}` : "未命名套餐")}</TableCell>
+                    <TableCell className="truncate" title={order.user_email || undefined}>{order.user_email || "-"}</TableCell>
                     <TableCell className="text-right font-mono tabular-nums">{money(order.amount, { precise: true })}</TableCell>
                     <TableCell className="pr-4 text-right font-mono tabular-nums">{money(order.refund_amount, { precise: true })}</TableCell>
                   </TableRow>

@@ -599,17 +599,27 @@ export const GroupTable = memo(function GroupTable({
             </div>
           ) : (
             <div className="max-h-[420px] overflow-y-auto">
-              <Table className="min-w-[780px]">
+              <Table className="w-full min-w-[840px] table-fixed" ariaLabel="分组实时流量与错误率表">
+                <colgroup>
+                  <col className="w-[24%]" />
+                  <col className="w-[16%]" />
+                  <col className="w-[10%]" />
+                  <col className="w-[10%]" />
+                  <col className="w-[9%]" />
+                  <col className="w-[9%]" />
+                  <col className="w-[11%]" />
+                  <col className="w-[11%]" />
+                </colgroup>
                 <TableHeader className="bg-muted/35">
                   <TableRow>
-                    <TableHead className="min-w-[220px] pl-4">分组</TableHead>
-                    <TableHead className="w-36">流量热度</TableHead>
-                    <TableHead className="w-20 text-right">请求</TableHead>
-                    <TableHead className="w-20 text-right">错误率</TableHead>
-                    <TableHead className="w-16 text-right">非流</TableHead>
-                    <TableHead className="w-16 text-right">生图</TableHead>
-                    <TableHead className="w-24 text-right">TTFT</TableHead>
-                    <TableHead className="w-28 pr-4 text-right">缓存读</TableHead>
+                    <TableHead className="pl-4">分组</TableHead>
+                    <TableHead>流量热度</TableHead>
+                    <TableHead className="text-right">请求</TableHead>
+                    <TableHead className="text-right">错误率</TableHead>
+                    <TableHead className="text-right">非流</TableHead>
+                    <TableHead className="text-right">生图</TableHead>
+                    <TableHead className="text-right">TTFT</TableHead>
+                    <TableHead className="pr-4 text-right">缓存读</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -621,16 +631,16 @@ export const GroupTable = memo(function GroupTable({
                       <TableRow key={`${g.group_id ?? "none"}-${g.group_name}`}>
                         <TableCell className="pl-4">
                           <div className="flex min-w-0 items-center gap-2">
-                            <span className="truncate font-medium">{g.group_name}</span>
+                            <span className="truncate text-sm font-medium text-foreground" title={g.group_name}>{g.group_name}</span>
                             {g.platform ? (
-                              <Badge variant="outline" className="shrink-0 px-1.5 py-0 text-[0.75rem] font-normal text-muted-foreground">
+                              <Badge variant="outline" className="shrink-0 px-1.5 py-0.5 text-xs font-normal text-muted-foreground">
                                 {g.platform}
                               </Badge>
                             ) : null}
                           </div>
                         </TableCell>
                         <TableCell>
-                          <div className="h-1.5 w-28 overflow-hidden rounded-full bg-muted/60">
+                          <div className="h-2 w-full max-w-36 overflow-hidden rounded-full bg-muted/60">
                             {sharePct > 0 ? (
                               <div
                                 className={cn("h-full rounded-full", g.errors > 0 ? "bg-danger/75" : "bg-brand/75")}
@@ -639,18 +649,18 @@ export const GroupTable = memo(function GroupTable({
                             ) : null}
                           </div>
                         </TableCell>
-                        <TableCell className="text-right font-mono text-xs tabular-nums">
+                        <TableCell className="text-right font-mono text-sm tabular-nums">
                           {noSample ? <span className="text-muted-foreground">无样本</span> : compact(reqs)}
                         </TableCell>
-                        <TableCell className="text-right font-mono text-xs tabular-nums">
+                        <TableCell className="text-right font-mono text-sm tabular-nums">
                           <span className={cn(noSample ? "text-muted-foreground" : g.errors > 0 ? "text-danger font-semibold" : "text-success")}>
                             {percent(g.error_rate)}
                           </span>
                         </TableCell>
-                        <TableCell className="text-right font-mono text-xs tabular-nums">{compact(g.non_stream_requests)}</TableCell>
-                        <TableCell className="text-right font-mono text-xs tabular-nums">{compact(g.image_requests)}</TableCell>
-                        <TableCell className="text-right font-mono text-xs tabular-nums">{ms(g.ttft_p50_ms)}</TableCell>
-                        <TableCell className="pr-4 text-right font-mono text-xs tabular-nums">{compact(g.cache_read_tokens)}</TableCell>
+                        <TableCell className="text-right font-mono text-sm tabular-nums">{compact(g.non_stream_requests)}</TableCell>
+                        <TableCell className="text-right font-mono text-sm tabular-nums">{compact(g.image_requests)}</TableCell>
+                        <TableCell className="text-right font-mono text-sm tabular-nums">{ms(g.ttft_p50_ms)}</TableCell>
+                        <TableCell className="pr-4 text-right font-mono text-sm tabular-nums">{compact(g.cache_read_tokens)}</TableCell>
                       </TableRow>
                     )
                   })}

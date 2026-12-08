@@ -432,8 +432,16 @@ export function AIAdvisorResult({
       </div>
       {recommendations.length > 0 ? (
         <div className="max-h-64 overflow-auto">
-          <Table>
-            <TableHeader>
+          <Table className="w-full min-w-[780px] table-fixed" ariaLabel="AI 调度建议列表">
+            <colgroup>
+              <col className="w-[18%]" />
+              <col className="w-[14%]" />
+              <col className="w-[11%]" />
+              <col className="w-[9%]" />
+              <col className="w-[34%]" />
+              <col className="w-[14%]" />
+            </colgroup>
+            <TableHeader className="bg-muted/35">
               <TableRow>
                 <TableHead>账号</TableHead>
                 <TableHead>动作</TableHead>
@@ -450,25 +458,25 @@ export function AIAdvisorResult({
                 const itemConfidence = Number.isFinite(item.confidence) ? Math.round(item.confidence * 100) : 0
                 return (
                   <TableRow key={key}>
-                    <TableCell className="max-w-40 truncate text-xs" title={item.account_name}>{item.account_name || `#${item.account_id}`}</TableCell>
-                    <TableCell><Badge variant="outline" className={item.eligible ? "border-success/30 text-success" : "text-muted-foreground"}>{aiAdvisorActionLabel(item.action)}</Badge></TableCell>
-                    <TableCell className="font-mono text-xs">{item.target_priority ?? "-"}</TableCell>
-                    <TableCell className="font-mono text-xs">{itemConfidence}%</TableCell>
-                    <TableCell className="max-w-72 truncate text-xs text-muted-foreground" title={item.reason}>{item.reason || "-"}</TableCell>
+                    <TableCell className="truncate text-sm font-medium text-foreground" title={item.account_name}>{item.account_name || `#${item.account_id}`}</TableCell>
+                    <TableCell><Badge variant="outline" className={cn("text-xs", item.eligible ? "border-success/30 text-success" : "text-muted-foreground")}>{aiAdvisorActionLabel(item.action)}</Badge></TableCell>
+                    <TableCell className="font-mono text-sm">{item.target_priority ?? "-"}</TableCell>
+                    <TableCell className="font-mono text-sm">{itemConfidence}%</TableCell>
+                    <TableCell className="whitespace-normal text-xs leading-5 text-muted-foreground" title={item.reason}>{item.reason || "-"}</TableCell>
                     <TableCell className="text-right">
                       {applicable && onApply ? (
                         <Button
                           type="button"
                           variant="outline"
                           size="sm"
-                          className="h-7 px-2 text-[0.75rem]"
+                          className="h-8 px-2.5 text-xs"
                           disabled={applyingKey !== null && applyingKey !== undefined}
                           onClick={() => onApply(item)}
                         >
                           {applyingKey === key ? "执行中" : "采纳执行"}
                         </Button>
                       ) : (
-                        <span className="text-[0.75rem] text-muted-foreground">—</span>
+                        <span className="text-xs text-muted-foreground">—</span>
                       )}
                     </TableCell>
                   </TableRow>

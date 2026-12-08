@@ -112,26 +112,34 @@ export function GroupAccountCheckDialog({
         ) : null}
 
         <div className="min-h-48 overflow-auto rounded-lg border border-border">
-          <Table className="min-w-[720px]">
-            <TableHeader>
+          <Table className="w-full min-w-[740px] table-fixed" ariaLabel="分组账号连通性检查结果">
+            <colgroup>
+              <col className="w-[20%]" />
+              <col className="w-[11%]" />
+              <col className="w-[13%]" />
+              <col className="w-[18%]" />
+              <col className="w-[10%]" />
+              <col className="w-[28%]" />
+            </colgroup>
+            <TableHeader className="bg-muted/35">
               <TableRow>
                 <TableHead>账号</TableHead>
                 <TableHead>平台</TableHead>
                 <TableHead>调度状态</TableHead>
                 <TableHead>测试模型</TableHead>
                 <TableHead>耗时</TableHead>
-                <TableHead className="min-w-64">结果</TableHead>
+                <TableHead>结果</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {results.map((result) => (
                 <TableRow key={result.account_id}>
-                  <TableCell className="font-medium">{result.account_name || `#${result.account_id}`}</TableCell>
-                  <TableCell>{result.platform || "-"}</TableCell>
+                  <TableCell className="truncate font-medium" title={result.account_name || `#${result.account_id}`}>{result.account_name || `#${result.account_id}`}</TableCell>
+                  <TableCell className="truncate">{result.platform || "-"}</TableCell>
                   <TableCell>{result.schedulable ? "参与调度" : "已暂停"}</TableCell>
-                  <TableCell className="font-mono text-xs">{result.model_id || model}</TableCell>
-                  <TableCell>{result.status === "checking" ? "-" : `${result.latency_ms}ms`}</TableCell>
-                  <TableCell>
+                  <TableCell className="truncate font-mono text-xs" title={result.model_id || model}>{result.model_id || model}</TableCell>
+                  <TableCell className="font-mono tabular-nums">{result.status === "checking" ? "-" : `${result.latency_ms}ms`}</TableCell>
+                  <TableCell className="whitespace-normal">
                     {result.status === "checking" ? (
                       <span className="text-muted-foreground">检查中</span>
                     ) : result.ok ? (
@@ -329,8 +337,16 @@ export const AccountTable = memo(function AccountTable({
 }) {
   return (
     <div className="overflow-x-auto rounded-lg border border-border">
-      <Table>
-        <TableHeader>
+      <Table className="w-full min-w-[980px] table-fixed" ariaLabel="调度账号明细列表">
+        <colgroup>
+          <col className="w-[18%]" />
+          <col className="w-[15%]" />
+          <col className="w-[29%]" />
+          <col className="w-[12%]" />
+          <col className="w-[18%]" />
+          <col className="w-[8%]" />
+        </colgroup>
+        <TableHeader className="bg-muted/35">
           <TableRow>
             <TableHead className="pl-4">账号</TableHead>
             <TableHead>{mode === "group" ? "渠道" : "分组"}</TableHead>
@@ -345,21 +361,21 @@ export const AccountTable = memo(function AccountTable({
             <TableRow key={`${section.name}-${account.id}`}>
               <TableCell className="pl-4">
                 <div className="flex min-w-0 flex-col">
-                  <span className="max-w-64 truncate font-medium">{account.name}</span>
-                  <span className="text-xs text-muted-foreground">
+                  <span className="truncate font-medium text-foreground" title={account.name}>{account.name}</span>
+                  <span className="mt-0.5 truncate text-xs text-muted-foreground">
                     #{account.id} · {account.platform || "unknown"} · 并发 {account.concurrency}
                   </span>
                 </div>
               </TableCell>
-              <TableCell>
-                <div className="flex max-w-72 flex-wrap gap-1">
+              <TableCell className="whitespace-normal">
+                <div className="flex flex-wrap gap-1">
                   {relatedNames(account, mode).slice(0, 4).map((name) => (
-                    <Badge key={name} variant="outline" className="max-w-36 truncate">{name}</Badge>
+                    <Badge key={name} variant="outline" className="max-w-full truncate text-xs">{name}</Badge>
                   ))}
                 </div>
               </TableCell>
-              <TableCell>
-                <div className="flex min-w-[260px] flex-wrap items-center gap-1">
+              <TableCell className="whitespace-normal">
+                <div className="flex flex-wrap items-center gap-1">
                   <Badge variant="outline" className={!isActiveStatus(account) ? "border-danger/30 text-danger" : account.schedulable ? "border-success/30 text-success" : "border-warning/30 text-warning"}>
                     {!isActiveStatus(account) ? "账号已停用" : account.schedulable ? "可调度" : "已暂停"}
                   </Badge>

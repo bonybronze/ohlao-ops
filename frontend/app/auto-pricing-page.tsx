@@ -440,21 +440,29 @@ export function AutoPricingPage() {
         </CardHeader>
         <CardContent className="p-0">
           <div className="overflow-x-auto">
-            <Table>
-              <TableHeader className="bg-muted/30">
+            <Table className="w-full min-w-[960px] table-fixed" ariaLabel="分组水位与保供调价列表">
+              <colgroup>
+                <col className="w-[20%]" />
+                <col className="w-[14%]" />
+                <col className="w-[11%]" />
+                <col className="w-[19%]" />
+                <col className="w-[22%]" />
+                <col className="w-[14%]" />
+              </colgroup>
+              <TableHeader className="bg-muted/35">
                 <TableRow>
-                  <TableHead className="min-w-[135px] pl-4">分组</TableHead>
-                  <TableHead className="w-28 text-right">健康水位 / 阈值</TableHead>
-                  <TableHead className="w-22 text-right">当前 / 原价</TableHead>
-                  <TableHead className="min-w-[150px]">跟随上游锚点 & 建议倍率</TableHead>
-                  <TableHead className="min-w-[160px]">状态与原因</TableHead>
-                  <TableHead className="w-28 pr-4 text-right">操作</TableHead>
+                  <TableHead className="pl-4">分组</TableHead>
+                  <TableHead className="text-right">健康水位 / 阈值</TableHead>
+                  <TableHead className="text-right">当前 / 原价</TableHead>
+                  <TableHead>跟随上游锚点 & 建议倍率</TableHead>
+                  <TableHead>状态与原因</TableHead>
+                  <TableHead className="pr-4 text-right">操作</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {groups.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="py-8 text-center text-xs text-muted-foreground">
+                    <TableCell colSpan={6} className="py-8 text-center text-sm text-muted-foreground">
                       {overviewQuery.loading ? "正在加载 Sub2API 分组水位..." : "未检测到活跃分组。"}
                     </TableCell>
                   </TableRow>
@@ -464,78 +472,78 @@ export function AutoPricingPage() {
                     const busy = busyGroupId === g.group_id
                     return (
                       <TableRow key={g.group_id}>
-                        <TableCell className="pl-4 align-top">
+                        <TableCell className="whitespace-normal pl-4 align-top">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="font-semibold text-foreground">{g.group_name}</span>
+                            <span className="text-sm font-semibold text-foreground">{g.group_name}</span>
                             {g.platform ? (
-                              <Badge variant="outline" className="text-[0.75rem]">
+                              <Badge variant="outline" className="text-xs font-normal">
                                 {g.platform}
                               </Badge>
                             ) : null}
                             {g.has_custom_rule ? (
-                              <Badge variant="outline" className="border-brand/35 bg-brand/5 text-[0.75rem] text-brand">
+                              <Badge variant="outline" className="border-brand/35 bg-brand/5 text-xs text-brand">
                                 独立规则
                               </Badge>
                             ) : null}
                           </div>
-                          <p className="mt-0.5 text-[0.75rem] text-muted-foreground tabular-nums">
+                          <p className="mt-1 text-xs text-muted-foreground tabular-nums">
                             封顶 ×{fmtRatio(g.max_rate_multiplier)} · +{g.markup_percent}% / 毛利≥{fmtRatio(g.min_margin)}
                           </p>
                         </TableCell>
-                        <TableCell className="text-right align-top text-xs">
-                          <div className="font-mono font-semibold tabular-nums">
+                        <TableCell className="text-right align-top">
+                          <div className="font-mono text-sm font-semibold tabular-nums">
                             <span className={g.healthy_available_count < g.min_available_target ? "text-warning" : "text-success"}>
                               {g.healthy_available_count}
                             </span>
                             <span className="text-muted-foreground"> / {g.min_available_target}</span>
                           </div>
-                          <p className="mt-0.5 text-[0.75rem] text-muted-foreground tabular-nums">
+                          <p className="mt-1 text-xs text-muted-foreground tabular-nums">
                             OAuth {g.oauth_available_count} · Key {g.key_healthy_count} · 可救 {g.guard_paused_recoverable}
                           </p>
                         </TableCell>
-                        <TableCell className="text-right align-top font-mono text-xs tabular-nums">
-                          <div className="font-semibold text-foreground">×{fmtRatio(g.current_rate)}</div>
-                          <div className="text-[0.75rem] text-muted-foreground">原价 ×{fmtRatio(g.baseline_rate)}</div>
+                        <TableCell className="text-right align-top font-mono tabular-nums">
+                          <div className="text-sm font-semibold text-foreground">×{fmtRatio(g.current_rate)}</div>
+                          <div className="mt-1 text-xs text-muted-foreground">原价 ×{fmtRatio(g.baseline_rate)}</div>
                         </TableCell>
-                        <TableCell className="align-top text-xs">
+                        <TableCell className="whitespace-normal align-top">
                           {g.recommended_rate != null ? (
-                            <div>
+                            <div className="text-sm">
                               <span className="font-mono font-semibold text-brand tabular-nums">
                                 → ×{fmtRatio(g.recommended_rate)}
                               </span>
-                              <span className="ml-1.5 text-[0.75rem] text-muted-foreground tabular-nums">
+                              <span className="ml-1.5 text-xs text-muted-foreground tabular-nums">
                                 (可用将达 {g.projected_available} 个)
                               </span>
                             </div>
                           ) : (
-                            <span className="text-muted-foreground">-</span>
+                            <span className="text-sm text-muted-foreground">-</span>
                           )}
                           {g.anchor_candidate ? (
-                            <p className="mt-0.5 text-[0.75rem] text-muted-foreground">
+                            <p className="mt-1 text-xs text-muted-foreground">
                               锚点：{g.anchor_candidate.channel_name} · 上游 ×{fmtRatio(g.anchor_candidate.upstream_ratio)}
                             </p>
                           ) : null}
                         </TableCell>
-                        <TableCell className="max-w-md align-top text-xs">
+                        <TableCell className="whitespace-normal align-top">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <Badge variant="outline" className={cn("text-[0.75rem]", meta.cls)}>
+                            <Badge variant="outline" className={cn("text-xs", meta.cls)}>
                               {meta.label}
                             </Badge>
                             {g.cooldown_active ? (
-                              <Badge variant="outline" className="text-[0.75rem] text-muted-foreground tabular-nums">
+                              <Badge variant="outline" className="text-xs text-muted-foreground tabular-nums">
                                 冷却 {g.cooldown_remaining_sec}s
                               </Badge>
                             ) : null}
                           </div>
-                          <p className="mt-1 text-[0.75rem] leading-relaxed text-muted-foreground">{g.reason}</p>
+                          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{g.reason}</p>
                         </TableCell>
-                        <TableCell className="pr-4 text-right align-top">
+                        <TableCell className="whitespace-normal pr-4 text-right align-top">
                           <div className="flex flex-wrap justify-end gap-1.5">
                             {g.recommended_action === "raise" ? (
                               <Button
                                 type="button"
                                 size="sm"
-                                className="h-7 px-2.5 text-xs"
+                                className="h-8 px-2.5 text-xs"
                                 disabled={!canWrite || busy}
                                 onClick={() => void handleRun(true, g.group_id, true)}
                               >
@@ -547,11 +555,11 @@ export function AutoPricingPage() {
                                 type="button"
                                 variant="outline"
                                 size="sm"
-                                className="h-7 gap-1 px-2 text-xs"
+                                className="h-8 gap-1 px-2.5 text-xs"
                                 disabled={!canWrite || busy}
                                 onClick={() => void handleRestoreBaseline(g)}
                               >
-                                <RotateCcw className="size-3" />
+                                <RotateCcw className="size-3.5" />
                                 回退原价
                               </Button>
                             ) : null}
@@ -559,10 +567,10 @@ export function AutoPricingPage() {
                               type="button"
                               variant="outline"
                               size="sm"
-                              className="h-7 gap-1 px-2 text-xs"
+                              className="h-8 gap-1 px-2.5 text-xs"
                               onClick={() => openGroupRuleEditor(g)}
                             >
-                              <SlidersHorizontal className="size-3" />
+                              <SlidersHorizontal className="size-3.5" />
                               规则
                             </Button>
                           </div>
@@ -702,8 +710,16 @@ export function AutoPricingPage() {
         </CardHeader>
         <CardContent className="p-0">
           <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
+            <Table className="w-full min-w-[820px] table-fixed" ariaLabel="最近保供调价审计记录">
+              <colgroup>
+                <col className="w-[11%]" />
+                <col className="w-[16%]" />
+                <col className="w-[12%]" />
+                <col className="w-[16%]" />
+                <col className="w-[15%]" />
+                <col className="w-[30%]" />
+              </colgroup>
+              <TableHeader className="bg-muted/35">
                 <TableRow>
                   <TableHead className="pl-4">时间</TableHead>
                   <TableHead>分组</TableHead>
@@ -716,29 +732,31 @@ export function AutoPricingPage() {
               <TableBody>
                 {events.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="py-6 text-center text-xs text-muted-foreground">
+                    <TableCell colSpan={6} className="py-6 text-center text-sm text-muted-foreground">
                       暂无自动调价或回退记录。
                     </TableCell>
                   </TableRow>
                 ) : (
                   events.map((ev) => (
                     <TableRow key={ev.id}>
-                      <TableCell className="pl-4 text-[0.75rem] text-muted-foreground tabular-nums" title={dateTime(ev.created_at)}>
+                      <TableCell className="pl-4 text-xs text-muted-foreground tabular-nums" title={dateTime(ev.created_at)}>
                         {relativeTime(ev.created_at)}
                       </TableCell>
-                      <TableCell className="text-xs font-medium">{ev.group_name}</TableCell>
-                      <TableCell className="text-xs">
-                        <Badge variant="outline" className="text-[0.75rem]">
+                      <TableCell className="truncate text-sm font-medium text-foreground" title={ev.group_name}>
+                        {ev.group_name}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className="text-xs">
                           {actionLabel(ev.action)}
                         </Badge>
                       </TableCell>
-                      <TableCell className="font-mono text-xs tabular-nums">
+                      <TableCell className="font-mono text-sm tabular-nums">
                         ×{fmtRatio(ev.previous_rate)} → <span className="font-semibold text-foreground">×{fmtRatio(ev.new_rate)}</span>
                       </TableCell>
-                      <TableCell className="text-[0.75rem] text-muted-foreground tabular-nums">
+                      <TableCell className="text-xs text-muted-foreground tabular-nums">
                         {ev.available_before}/{ev.min_available_target} → +{ev.recovered_accounts} 账号
                       </TableCell>
-                      <TableCell className="max-w-md pr-4 text-[0.75rem] text-muted-foreground">{ev.reason}</TableCell>
+                      <TableCell className="whitespace-normal pr-4 text-xs leading-5 text-muted-foreground">{ev.reason}</TableCell>
                     </TableRow>
                   ))
                 )}

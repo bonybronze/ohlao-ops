@@ -357,14 +357,14 @@ export function AutopilotInboxPanel({
                 ariaLabel="智能调控模式"
               />
               {!policyExpanded ? (
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground tabular-nums">
-                  <Badge variant="outline" className="rounded-[var(--ui-radius)] font-normal">
+                <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
+                  <Badge variant="outline" className="rounded-[var(--ui-radius)] text-xs font-normal">
                     毛利红线 ≥{policyDraft.min_net_margin_pct}%
                   </Badge>
-                  <Badge variant="outline" className="rounded-[var(--ui-radius)] font-normal">
+                  <Badge variant="outline" className="rounded-[var(--ui-radius)] text-xs font-normal">
                     厂商≥{policyDraft.min_unique_providers}家
                   </Badge>
-                  <Badge variant="outline" className="rounded-[var(--ui-radius)] font-normal">
+                  <Badge variant="outline" className="rounded-[var(--ui-radius)] text-xs font-normal">
                     10m熔断≤{policyDraft.blast_radius_max_per_10m}
                   </Badge>
                 </div>
@@ -556,7 +556,7 @@ export function AutopilotInboxPanel({
                 label: (
                   <span className="inline-flex items-center gap-1.5">
                     <span>变动待办箱</span>
-                    <span className="font-mono text-[11px] opacity-80 tabular-nums">{pendingActions.length}</span>
+                    <span className="font-mono text-xs opacity-80 tabular-nums">{pendingActions.length}</span>
                   </span>
                 ),
               },
@@ -565,7 +565,7 @@ export function AutopilotInboxPanel({
                 label: (
                   <span className="inline-flex items-center gap-1.5">
                     <span>分组体检矩阵</span>
-                    <span className="font-mono text-[11px] opacity-80 tabular-nums">{matrixRows.length}</span>
+                    <span className="font-mono text-xs opacity-80 tabular-nums">{matrixRows.length}</span>
                   </span>
                 ),
               },
@@ -574,7 +574,7 @@ export function AutopilotInboxPanel({
                 label: (
                   <span className="inline-flex items-center gap-1.5">
                     <span>执行审计与回滚</span>
-                    <span className="font-mono text-[11px] opacity-80 tabular-nums">{auditActions.length}</span>
+                    <span className="font-mono text-xs opacity-80 tabular-nums">{auditActions.length}</span>
                   </span>
                 ),
               },
@@ -678,35 +678,35 @@ export function AutopilotInboxPanel({
                       <div
                         key={act.id}
                         className={cn(
-                          "flex flex-col gap-2 px-4 py-2.5 transition-colors hover:bg-muted/20 sm:flex-row sm:items-center sm:justify-between",
+                          "flex flex-col gap-2.5 px-4 py-3 transition-colors hover:bg-muted/20 sm:flex-row sm:items-center sm:justify-between",
                           isHighlighted && "bg-brand/6 ring-1 ring-inset ring-brand/35",
                         )}
                       >
-                        <div className="min-w-0 space-y-0.5">
-                          <div className="flex flex-wrap items-center gap-1.5">
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
                             <span
                               className={cn(
-                                "inline-flex rounded-[var(--ui-radius)] border px-1.5 py-0 text-[10px] font-semibold uppercase",
+                                "inline-flex rounded-[var(--ui-radius)] border px-2 py-0.5 text-xs font-semibold uppercase",
                                 SEVERITY_BADGE[act.severity] ?? SEVERITY_BADGE.p2,
                               )}
                             >
                               {act.severity}
                             </span>
-                            <span className="text-xs font-medium text-foreground">{act.title}</span>
+                            <span className="text-sm font-medium text-foreground">{act.title}</span>
                             {isHighlighted ? (
-                              <Badge variant="outline" className="rounded-[var(--ui-radius)] border-brand/45 bg-brand/12 px-1.5 py-0 text-[10px] text-brand">
+                              <Badge variant="outline" className="rounded-[var(--ui-radius)] border-brand/45 bg-brand/12 px-2 py-0.5 text-xs text-brand">
                                 通知定位
                               </Badge>
                             ) : null}
-                            <span className="text-[11px] text-muted-foreground">{relativeTime(act.updated_at)}</span>
+                            <span className="text-xs text-muted-foreground">{relativeTime(act.updated_at)}</span>
                           </div>
-                          <p className="text-xs leading-5 text-muted-foreground">{act.summary}</p>
+                          <p className="text-[0.8125rem] leading-5 text-muted-foreground">{act.summary}</p>
                         </div>
                         <div className="flex shrink-0 items-center gap-1.5">
                           <Button
                             type="button"
                             size="sm"
-                            className="h-7 gap-1 rounded-[var(--ui-radius)] px-2.5 text-xs"
+                            className="h-8 gap-1.5 rounded-[var(--ui-radius)] px-3 text-xs"
                             disabled={busyActionID === act.id || overview?.write_disabled}
                             onClick={() => void handleAction(act, "apply")}
                           >
@@ -717,7 +717,7 @@ export function AutopilotInboxPanel({
                             type="button"
                             size="sm"
                             variant="ghost"
-                            className="h-7 rounded-[var(--ui-radius)] px-2 text-xs text-muted-foreground"
+                            className="h-8 rounded-[var(--ui-radius)] px-2 text-xs text-muted-foreground"
                             disabled={busyActionID === act.id}
                             onClick={() => void handleAction(act, "dismiss")}
                             aria-label="忽略该待办"
@@ -758,7 +758,14 @@ export function AutopilotInboxPanel({
             ) : (
               <>
                 <div className="overflow-x-auto">
-                  <Table>
+                  <Table className="w-full min-w-[940px] table-fixed" ariaLabel="分组体检矩阵">
+                    <colgroup>
+                      <col className="w-[24%]" />
+                      <col className="w-[12%]" />
+                      <col className="w-[17%]" />
+                      <col className="w-[14%]" />
+                      <col className="w-[33%]" />
+                    </colgroup>
                     <TableHeader className="bg-muted/35">
                       <TableRow>
                         <TableHead className="pl-4">分组 / 平台</TableHead>
@@ -777,37 +784,39 @@ export function AutopilotInboxPanel({
                             ref={isHighlighted ? highlightedRowRef : undefined}
                             className={cn(isHighlighted && "bg-brand/8 ring-1 ring-inset ring-brand/40")}
                           >
-                            <TableCell className="pl-4 align-middle">
-                              <div className="flex flex-wrap items-center gap-1.5 text-xs font-medium">
-                                <span>{row.group_name}</span>
-                                <Badge variant="outline" className="rounded-[var(--ui-radius)] px-1.5 py-0 text-[10px]">
+                            <TableCell className="whitespace-normal pl-4 align-middle">
+                              <div className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-foreground">
+                                <span className="truncate">{row.group_name}</span>
+                                <Badge variant="outline" className="rounded-[var(--ui-radius)] px-2 py-0.5 text-xs font-normal">
                                   #{row.group_id} · {row.platform}
                                 </Badge>
                                 {isHighlighted ? (
-                                  <Badge variant="outline" className="rounded-[var(--ui-radius)] border-brand/45 bg-brand/12 px-1.5 py-0 text-[10px] text-brand">
+                                  <Badge variant="outline" className="rounded-[var(--ui-radius)] border-brand/45 bg-brand/12 px-2 py-0.5 text-xs text-brand">
                                     通知定位
                                   </Badge>
                                 ) : null}
                               </div>
-                              <div className="mt-0.5 flex flex-wrap gap-1">
-                                {(row.capability_tags ?? []).map((t) => (
-                                  <span key={t} className="text-[10px] text-muted-foreground">
-                                    #{t}
-                                  </span>
-                                ))}
-                              </div>
+                              {(row.capability_tags?.length ?? 0) > 0 ? (
+                                <div className="mt-1 flex flex-wrap gap-1.5">
+                                  {(row.capability_tags ?? []).map((t) => (
+                                    <span key={t} className="text-xs text-muted-foreground">
+                                      #{t}
+                                    </span>
+                                  ))}
+                                </div>
+                              ) : null}
                             </TableCell>
-                            <TableCell className="text-right align-middle text-xs tabular-nums">
-                              <div className="font-semibold">{row.sell_rate.toFixed(4)}×</div>
-                              <div className="text-[11px] text-muted-foreground">净 {row.net_sell_rate.toFixed(4)}×</div>
+                            <TableCell className="text-right align-middle tabular-nums">
+                              <div className="font-mono text-sm font-semibold text-foreground">{row.sell_rate.toFixed(4)}×</div>
+                              <div className="mt-0.5 font-mono text-xs text-muted-foreground">净 {row.net_sell_rate.toFixed(4)}×</div>
                             </TableCell>
-                            <TableCell className="text-right align-middle text-xs tabular-nums">
-                              <div>
+                            <TableCell className="text-right align-middle tabular-nums">
+                              <div className="font-mono text-sm text-foreground">
                                 {row.min_cost.toFixed(3)} ~ {row.max_cost.toFixed(3)}×
                               </div>
                               <div
                                 className={cn(
-                                  "text-[11px] font-semibold",
+                                  "mt-0.5 text-xs font-semibold",
                                   row.worst_net_margin_pct < (policyDraft?.min_net_margin_pct ?? 5)
                                     ? "text-danger"
                                     : row.worst_net_margin_pct < 15
@@ -821,7 +830,7 @@ export function AutopilotInboxPanel({
                             <TableCell className="text-center align-middle tabular-nums">
                               <span
                                 className={cn(
-                                  "inline-flex rounded-[var(--ui-radius)] border px-2 py-0.5 text-xs font-semibold",
+                                  "inline-flex rounded-[var(--ui-radius)] border px-2.5 py-0.5 text-xs font-semibold",
                                   row.single_provider_risk
                                     ? "border-danger/40 bg-danger/10 text-danger"
                                     : "border-success/40 bg-success/10 text-success",
@@ -830,18 +839,18 @@ export function AutopilotInboxPanel({
                                 {row.unique_providers} / {row.min_unique_providers} 家 ({row.active_accounts}号)
                               </span>
                             </TableCell>
-                            <TableCell className="pr-4 align-middle text-xs">
+                            <TableCell className="whitespace-normal pr-4 align-middle text-[0.8125rem] leading-5">
                               {row.issues.length === 0 ? (
-                                <span className="text-success">多厂商且毛利健康</span>
+                                <span className="font-medium text-success">多厂商且毛利健康</span>
                               ) : (
-                                <div className="space-y-0.5">
+                                <div className="space-y-1">
                                   {row.issues.map((issue) => (
                                     <div key={issue} className="text-warning">
                                       · {issue}
                                     </div>
                                   ))}
                                   {row.standby_candidates?.length > 0 ? (
-                                    <div className="text-[11px] text-muted-foreground">
+                                    <div className="text-xs text-muted-foreground">
                                       候选备胎：{row.standby_candidates[0].channel_name}·{row.standby_candidates[0].upstream_group}（折后{" "}
                                       {row.standby_candidates[0].effective_ratio.toFixed(4)}×）
                                     </div>
@@ -884,27 +893,27 @@ export function AutopilotInboxPanel({
               <>
                 <div className="divide-y divide-border/60">
                   {visibleAudits.map((act) => (
-                    <div key={act.id} className="flex flex-col gap-2 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between">
-                      <div className="min-w-0 space-y-0.5">
-                        <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                          <Badge variant="outline" className="rounded-[var(--ui-radius)] px-1.5 py-0 text-[10px]">
+                    <div key={act.id} className="flex flex-col gap-2.5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge variant="outline" className="rounded-[var(--ui-radius)] px-2 py-0.5 text-xs">
                             {act.status === "auto_applied" ? "自动执行" : act.status === "rolled_back" ? "已回滚" : "人工采纳"}
                           </Badge>
-                          <span className="font-medium">{act.title}</span>
-                          <span className="text-[11px] text-muted-foreground">{relativeTime(act.updated_at)}</span>
+                          <span className="text-sm font-medium text-foreground">{act.title}</span>
+                          <span className="text-xs text-muted-foreground">{relativeTime(act.updated_at)}</span>
                         </div>
-                        <p className="text-[11px] text-muted-foreground">{act.summary}</p>
+                        <p className="text-[0.8125rem] leading-5 text-muted-foreground">{act.summary}</p>
                       </div>
                       {act.can_rollback ? (
                         <Button
                           type="button"
                           size="sm"
                           variant="outline"
-                          className="h-7 shrink-0 gap-1 rounded-[var(--ui-radius)] px-2 text-xs"
+                          className="h-8 shrink-0 gap-1.5 rounded-[var(--ui-radius)] px-2.5 text-xs"
                           disabled={busyActionID === act.id || overview?.write_disabled}
                           onClick={() => void handleAction(act, "rollback")}
                         >
-                          <RotateCcw className="size-3" />
+                          <RotateCcw className="size-3.5" />
                           一键回滚
                         </Button>
                       ) : null}

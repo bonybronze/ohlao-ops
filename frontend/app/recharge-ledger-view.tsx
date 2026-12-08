@@ -517,10 +517,19 @@ export function RechargeLedgerView({
             </CardHeader>
             <CardContent className="px-0 pb-0">
               <div className="overflow-x-auto">
-                <Table className="min-w-[960px]">
+                <Table className="w-full min-w-[940px] table-fixed" ariaLabel="渠道充值与消耗汇总表">
+                  <colgroup>
+                    <col className="w-[8%]" />
+                    <col className="w-[26%]" />
+                    <col className="w-[12%]" />
+                    <col className="w-[12%]" />
+                    <col className="w-[13%]" />
+                    <col className="w-[18%]" />
+                    <col className="w-[11%]" />
+                  </colgroup>
                   <TableHeader className="bg-muted/35">
                     <TableRow>
-                      <TableHead className="w-20 pl-4">
+                      <TableHead className="pl-4">
                         <div className="flex items-center gap-2">
                           <Checkbox
                             checked={allVisibleSelected ? true : someVisibleSelected ? "indeterminate" : false}
@@ -531,12 +540,12 @@ export function RechargeLedgerView({
                           <span>同步</span>
                         </div>
                       </TableHead>
-                      <TableHead className="min-w-[240px]">渠道 / 状态</TableHead>
-                      <TableHead className="w-28 text-right">区间充值</TableHead>
-                      <TableHead className="w-28 text-right">区间消耗</TableHead>
-                      <TableHead className="w-32 text-right">阶段剩余余额</TableHead>
-                      <TableHead className="min-w-[200px]">来源</TableHead>
-                      <TableHead className="w-28 pr-4 text-right">余额采样</TableHead>
+                      <TableHead>渠道 / 状态</TableHead>
+                      <TableHead className="text-right">区间充值</TableHead>
+                      <TableHead className="text-right">区间消耗</TableHead>
+                      <TableHead className="text-right">阶段剩余余额</TableHead>
+                      <TableHead>来源</TableHead>
+                      <TableHead className="pr-4 text-right">余额采样</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -560,28 +569,28 @@ export function RechargeLedgerView({
                               })}
                             />
                           </TableCell>
-                          <TableCell>
-                            <div className="flex flex-wrap items-center gap-2 font-medium">
-                              <span>{item.channel_name || `渠道 #${item.channel_id}`}</span>
-                              {item.archived ? <Badge variant="outline" className="text-muted-foreground">已归档</Badge> : null}
-                              <Badge variant="outline" className={negative ? "border-danger/35 text-danger" : attention ? "border-warning/35 text-warning" : "border-success/30 text-success"}>
+                          <TableCell className="whitespace-normal">
+                            <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-foreground">
+                              <span className="truncate">{item.channel_name || `渠道 #${item.channel_id}`}</span>
+                              {item.archived ? <Badge variant="outline" className="text-xs text-muted-foreground">已归档</Badge> : null}
+                              <Badge variant="outline" className={cn("text-xs", negative ? "border-danger/35 text-danger" : attention ? "border-warning/35 text-warning" : "border-success/30 text-success")}>
                                 {negative ? <><AlertTriangle className="size-3" />余额倒挂</> : pending ? <><AlertTriangle className="size-3" />待同步</> : pendingConsumption ? <><AlertTriangle className="size-3" />消耗待核对</> : <><CheckCircle2 className="size-3" />正常</>}
                               </Badge>
                             </div>
-                            <p className="mt-1 text-[0.75rem] text-muted-foreground">累计充值 {money(item.total_amount, { precise: true })} · {item.completed_orders} 笔上游订单</p>
+                            <p className="mt-1 text-xs text-muted-foreground tabular-nums">累计充值 {money(item.total_amount, { precise: true })} · {item.completed_orders} 笔上游订单</p>
                           </TableCell>
-                          <TableCell className="text-right font-mono tabular-nums">{item.range_recharge > 0 ? money(item.range_recharge, { precise: true }) : "-"}</TableCell>
-                          <TableCell className={cn("text-right font-mono tabular-nums", pendingConsumption ? "text-warning" : "text-foreground")}>
+                          <TableCell className="text-right font-mono text-sm tabular-nums">{item.range_recharge > 0 ? money(item.range_recharge, { precise: true }) : "-"}</TableCell>
+                          <TableCell className={cn("text-right font-mono text-sm tabular-nums", pendingConsumption ? "text-warning" : "text-foreground")}>
                             {item.range_consumption == null ? "未采集" : money(item.range_consumption, { precise: true })}
                           </TableCell>
-                          <TableCell className={cn("text-right font-mono font-semibold tabular-nums", negative ? "text-danger" : stage == null ? "text-muted-foreground" : "text-foreground")}>
+                          <TableCell className={cn("text-right font-mono text-sm font-semibold tabular-nums", negative ? "text-danger" : stage == null ? "text-muted-foreground" : "text-foreground")}>
                             {stage == null ? "未采集" : money(stage, { precise: true })}
                           </TableCell>
-                          <TableCell>
-                            <div className="text-xs text-muted-foreground">{sourceLabel(item.source)}</div>
-                            <div className="mt-1 text-[0.75rem] text-muted-foreground">{item.complete ? "充值数据完整" : "充值数据不完整"} · {pendingConsumption ? "消耗待核对" : "消耗已覆盖"}</div>
+                          <TableCell className="whitespace-normal">
+                            <div className="text-sm text-foreground/90">{sourceLabel(item.source)}</div>
+                            <div className="mt-0.5 text-xs text-muted-foreground">{item.complete ? "充值数据完整" : "充值数据不完整"} · {pendingConsumption ? "消耗待核对" : "消耗已覆盖"}</div>
                           </TableCell>
-                          <TableCell className="pr-4 text-right text-xs text-muted-foreground">{item.ending_balance_at ? relativeTime(item.ending_balance_at) : "未采集"}</TableCell>
+                          <TableCell className="pr-4 text-right text-xs text-muted-foreground tabular-nums">{item.ending_balance_at ? relativeTime(item.ending_balance_at) : "未采集"}</TableCell>
                         </TableRow>
                       )
                     })}
@@ -618,16 +627,25 @@ export function RechargeLedgerView({
           </CardHeader>
           <CardContent className="px-0 pb-0">
             <div className="overflow-x-auto">
-              <Table className="min-w-[900px]">
+              <Table className="w-full min-w-[900px] table-fixed" ariaLabel="期间充值变化明细表">
+                <colgroup>
+                  <col className="w-[17%]" />
+                  <col className="w-[18%]" />
+                  <col className="w-[11%]" />
+                  <col className="w-[13%]" />
+                  <col className="w-[13%]" />
+                  <col className="w-[13%]" />
+                  <col className="w-[15%]" />
+                </colgroup>
                 <TableHeader className="bg-muted/35">
                   <TableRow>
-                    <TableHead className="w-40 pl-4">时间</TableHead>
-                    <TableHead className="min-w-[180px]">渠道</TableHead>
-                    <TableHead className="w-28">变化类型</TableHead>
-                    <TableHead className="w-28 text-right">充值变化</TableHead>
-                    <TableHead className="w-28 text-right">变化后累计</TableHead>
-                    <TableHead className="w-28 text-right">记录时余额</TableHead>
-                    <TableHead className="min-w-[140px] pr-4">来源</TableHead>
+                    <TableHead className="pl-4">时间</TableHead>
+                    <TableHead>渠道</TableHead>
+                    <TableHead>变化类型</TableHead>
+                    <TableHead className="text-right">充值变化</TableHead>
+                    <TableHead className="text-right">变化后累计</TableHead>
+                    <TableHead className="text-right">记录时余额</TableHead>
+                    <TableHead className="pr-4">来源</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -636,20 +654,20 @@ export function RechargeLedgerView({
                     const sampledText = formatFullShanghaiDateTime(item.sampled_at)
                     return (
                       <TableRow key={item.id}>
-                        <TableCell className="pl-4 text-xs text-muted-foreground" title={sampledText}>{sampledText}</TableCell>
-                        <TableCell className="font-medium">{item.channel_name || `渠道 #${item.channel_id}`}</TableCell>
-                        <TableCell><Badge variant="outline" className={meta.className}>{meta.label}</Badge></TableCell>
-                        <TableCell className={cn("text-right font-mono font-semibold tabular-nums", item.delta_amount > 0 ? "text-success" : "text-danger")}>
+                        <TableCell className="truncate pl-4 text-xs text-muted-foreground tabular-nums" title={sampledText}>{sampledText}</TableCell>
+                        <TableCell className="truncate text-sm font-medium text-foreground" title={item.channel_name || `渠道 #${item.channel_id}`}>{item.channel_name || `渠道 #${item.channel_id}`}</TableCell>
+                        <TableCell><Badge variant="outline" className={cn("text-xs", meta.className)}>{meta.label}</Badge></TableCell>
+                        <TableCell className={cn("text-right font-mono text-sm font-semibold tabular-nums", item.delta_amount > 0 ? "text-success" : "text-danger")}>
                           {item.delta_amount > 0 ? "+" : ""}{money(item.delta_amount, { precise: true })}
                         </TableCell>
-                        <TableCell className="text-right font-mono tabular-nums">{money(item.total_amount, { precise: true })}</TableCell>
-                        <TableCell className={cn("text-right font-mono tabular-nums", isNegativeBalance(item.balance) && "text-danger")}>
+                        <TableCell className="text-right font-mono text-sm tabular-nums">{money(item.total_amount, { precise: true })}</TableCell>
+                        <TableCell className={cn("text-right font-mono text-sm tabular-nums", isNegativeBalance(item.balance) && "text-danger")}>
                           {item.balance == null ? "-" : money(item.balance, { precise: true })}
                         </TableCell>
                         <TableCell className="pr-4">
-                          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                            {item.complete ? <CheckCircle2 className="size-3.5 text-success" /> : <AlertTriangle className="size-3.5 text-warning" />}
-                            {sourceLabel(item.source)}
+                          <div className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
+                            {item.complete ? <CheckCircle2 className="size-3.5 shrink-0 text-success" /> : <AlertTriangle className="size-3.5 shrink-0 text-warning" />}
+                            <span className="truncate">{sourceLabel(item.source)}</span>
                           </div>
                         </TableCell>
                       </TableRow>

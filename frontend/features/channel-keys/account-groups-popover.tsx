@@ -101,12 +101,12 @@ export function AccountGroupsPopover({
           type="button"
           size="sm"
           variant="outline"
-          className="h-6 gap-1 rounded-[var(--ui-radius)] px-1.5 text-[11px]"
+          className="h-7 gap-1 rounded-[var(--ui-radius)] px-2 text-xs"
           aria-label="管理分组"
           disabled={!canWrite}
           title={canWrite ? "快速勾选或取消我方 Sub2API 分组" : writeDisabledReason || "当前只读模式"}
         >
-          <Layers className="size-3" />
+          <Layers className="size-3.5" />
           {account.groups.length > 0 ? "改组" : "绑定分组"}
         </Button>
       </PopoverTrigger>

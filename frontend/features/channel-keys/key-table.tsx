@@ -299,23 +299,33 @@ export function ChannelKeysTableCard({
           />
         ) : (
           <div className="overflow-x-auto">
-            <Table className="min-w-[990px]" ariaLabel="渠道上游密钥与 Sub2API 绑定列表">
+            <Table className="w-full min-w-[960px] table-fixed" ariaLabel="渠道上游密钥与 Sub2API 绑定列表">
+              <colgroup>
+                <col className="w-11" />
+                <col className="w-[15%]" />
+                <col className="w-[16%]" />
+                <col className="w-[21%]" />
+                <col className="w-[8%]" />
+                <col className="w-[14%]" />
+                <col className="w-[13%]" />
+                <col className="w-[154px]" />
+              </colgroup>
               <TableHeader sticky className="bg-muted/35">
                 <TableRow>
-                  <TableHead className="w-10">
+                  <TableHead>
                     <Checkbox
                       checked={allVisibleSelected ? true : someVisibleSelected ? "indeterminate" : false}
                       onCheckedChange={onToggleSelectAllVisible}
                       aria-label="全选当前列表密钥"
                     />
                   </TableHead>
-                  <TableHead className="min-w-[150px]">密钥名称</TableHead>
-                  <TableHead className="w-[180px]">密钥</TableHead>
-                  <TableHead className="min-w-[160px] max-w-[240px]">上游分组</TableHead>
-                  <TableHead className="w-[88px] text-right">上游倍率</TableHead>
-                  <TableHead className="min-w-[170px] max-w-[220px]">我方 Sub2API 账号</TableHead>
-                  <TableHead className="min-w-[200px]">我方分组</TableHead>
-                  <TableHead className="w-[110px] text-right">操作</TableHead>
+                  <TableHead>密钥名称</TableHead>
+                  <TableHead>密钥</TableHead>
+                  <TableHead>上游分组</TableHead>
+                  <TableHead className="text-right">上游倍率</TableHead>
+                  <TableHead>我方 Sub2API 账号</TableHead>
+                  <TableHead>我方分组</TableHead>
+                  <TableHead className="text-right">操作</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -337,43 +347,43 @@ export function ChannelKeysTableCard({
                       <TableCell className="align-middle">
                         <div className="min-w-0 space-y-0.5">
                           <div className="flex items-center gap-1.5">
-                            <span className={cn("size-1.5 shrink-0 rounded-full", dotMeta.dotCls)} title={dotMeta.label} />
-                            <span className="truncate text-xs font-medium text-foreground" title={`${item.name}（${dotMeta.label}）`}>
+                            <span className={cn("size-2 shrink-0 rounded-full", dotMeta.dotCls)} title={dotMeta.label} />
+                            <span className="truncate text-sm font-medium text-foreground" title={`${item.name}（${dotMeta.label}）`}>
                               {item.name}
                             </span>
                           </div>
-                          <p className="truncate text-[11px] text-muted-foreground tabular-nums">
+                          <p className="truncate text-xs text-muted-foreground tabular-nums">
                             {formatQuotaAndExpiry(item)}
                           </p>
                         </div>
                       </TableCell>
 
                       <TableCell className="align-middle">
-                        <div className="flex items-center gap-1">
-                          <span className="font-mono text-xs text-foreground/90 select-all">
+                        <div className="flex min-w-0 items-center gap-1">
+                          <span className="truncate font-mono text-[0.8125rem] text-foreground/90 select-all" title={revealed || maskDisplayKey(item)}>
                             {revealed || maskDisplayKey(item)}
                           </span>
                           <Button
                             type="button"
                             size="icon"
                             variant="ghost"
-                            className="size-6 shrink-0 text-muted-foreground hover:text-foreground"
+                            className="size-7 shrink-0 text-muted-foreground hover:text-foreground"
                             title={revealed ? "隐藏完整密钥" : "查看完整密钥"}
                             disabled={isRevealing}
                             onClick={() => onToggleReveal(item)}
                           >
-                            {isRevealing ? <Loader2 className="size-3 animate-spin" /> : revealed ? <EyeOff className="size-3" /> : <Eye className="size-3" />}
+                            {isRevealing ? <Loader2 className="size-3.5 animate-spin" /> : revealed ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
                           </Button>
                         </div>
                       </TableCell>
 
-                      <TableCell className="max-w-[240px] align-middle">
+                      <TableCell className="align-middle">
                         <div className="min-w-0 space-y-0.5">
-                          <p className="truncate text-xs font-medium text-foreground" title={upGroupName}>
+                          <p className="truncate text-sm font-medium text-foreground" title={upGroupName}>
                             {upGroupName}
                           </p>
                           {item.group_description ? (
-                            <p className="truncate text-[11px] text-muted-foreground" title={item.group_description}>
+                            <p className="truncate text-xs text-muted-foreground" title={item.group_description}>
                               {item.group_description}
                             </p>
                           ) : null}
@@ -382,17 +392,17 @@ export function ChannelKeysTableCard({
 
                       <TableCell className="text-right align-middle">
                         {item.group_ratio > 0 ? (
-                          <span className="font-mono text-xs font-semibold text-brand tabular-nums">
+                          <span className="font-mono text-sm font-semibold text-brand tabular-nums">
                             {formatRatio(item.group_ratio)}×
                           </span>
                         ) : (
-                          <span className="text-xs text-muted-foreground">—</span>
+                          <span className="text-sm text-muted-foreground">—</span>
                         )}
                       </TableCell>
 
-                      <TableCell className="max-w-[220px] align-middle">
+                      <TableCell className="align-middle">
                         {item.linked_accounts.length === 0 ? (
-                          <span className="text-xs text-muted-foreground">未接入</span>
+                          <span className="text-sm text-muted-foreground">未接入</span>
                         ) : (
                           <div className="space-y-1">
                             {item.linked_accounts.map((acc) => {
@@ -404,13 +414,13 @@ export function ChannelKeysTableCard({
                                   title={`#${acc.id} ${acc.name} · ${acc.platform} · ${accDot.label}${acc.match_source ? `（${acc.match_source}）` : ""}`}
                                 >
                                   <div className="flex items-center gap-1.5">
-                                    <span className={cn("size-1.5 shrink-0 rounded-full", accDot.dotCls)} />
-                                    <span className="shrink-0 font-mono text-xs font-medium text-foreground tabular-nums">
+                                    <span className={cn("size-2 shrink-0 rounded-full", accDot.dotCls)} />
+                                    <span className="shrink-0 font-mono text-[0.8125rem] font-medium text-foreground tabular-nums">
                                       #{acc.id}
                                     </span>
-                                    <span className="truncate text-xs text-foreground">{acc.name}</span>
+                                    <span className="truncate text-sm text-foreground">{acc.name}</span>
                                   </div>
-                                  <p className="pl-3 text-[11px] text-muted-foreground">{acc.platform}</p>
+                                  <p className="pl-3.5 text-xs text-muted-foreground">{acc.platform}</p>
                                 </div>
                               )
                             })}
@@ -418,17 +428,17 @@ export function ChannelKeysTableCard({
                         )}
                       </TableCell>
 
-                      <TableCell className="align-middle whitespace-normal">
+                      <TableCell className="whitespace-normal align-middle">
                         {item.linked_accounts.length === 0 ? (
-                          <span className="text-xs text-muted-foreground">—</span>
+                          <span className="text-sm text-muted-foreground">—</span>
                         ) : (
                           <div className="space-y-1">
                             {item.linked_accounts.map((acc) => (
-                              <div key={acc.id} className="flex flex-wrap items-center gap-1">
+                              <div key={acc.id} className="flex flex-wrap items-center gap-1.5">
                                 {acc.groups.map((g) => (
                                   <span
                                     key={g.id}
-                                    className="inline-flex items-center gap-1 rounded bg-muted/60 px-1.5 py-0.5 text-[11px] text-foreground"
+                                    className="inline-flex items-center gap-1 rounded bg-muted/65 px-2 py-0.5 text-xs text-foreground"
                                   >
                                     <span>{g.name}</span>
                                     <span className="font-mono text-muted-foreground tabular-nums">
@@ -464,7 +474,7 @@ export function ChannelKeysTableCard({
                               title={workspace?.can_write ? "发送此密钥到我方 Sub2API" : workspace?.write_disabled_reason || "只读保护"}
                               onClick={() => onOpenSyncExisting(item)}
                             >
-                              <Send className="size-3" />
+                              <Send className="size-3.5" />
                               发送
                             </Button>
                           ) : null}

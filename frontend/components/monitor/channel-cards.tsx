@@ -462,43 +462,50 @@ function ChannelGroupsDialog({
         ) : null}
 
         <ScrollArea className="h-[60vh] rounded-md border">
-          <Table className="text-xs">
-            <TableHeader>
+          <Table className="w-full min-w-[680px] table-fixed" ariaLabel="全渠道分组倍率列表">
+            <colgroup>
+              <col className="w-[18%]" />
+              <col className="w-[13%]" />
+              <col className="w-[43%]" />
+              <col className="w-[13%]" />
+              <col className="w-[13%]" />
+            </colgroup>
+            <TableHeader className="bg-muted/35">
               <TableRow>
-                <TableHead className="h-9 font-medium text-muted-foreground">{"渠道"}</TableHead>
-                <TableHead className="h-9 font-medium text-muted-foreground">{"类型"}</TableHead>
-                <TableHead className="h-9 font-medium text-muted-foreground">{"分组"}</TableHead>
-                <TableHead className="h-9 text-right font-medium text-muted-foreground">{"倍率"}</TableHead>
-                <TableHead className="h-9 text-right font-medium text-muted-foreground">{"更新"}</TableHead>
+                <TableHead>{"渠道"}</TableHead>
+                <TableHead>{"类型"}</TableHead>
+                <TableHead>{"分组"}</TableHead>
+                <TableHead className="text-right">{"倍率"}</TableHead>
+                <TableHead className="text-right">{"更新"}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="h-24 text-center text-xs text-muted-foreground">
+                  <TableCell colSpan={5} className="h-24 text-center text-sm text-muted-foreground">
                     {"加载中…"}
                   </TableCell>
                 </TableRow>
               ) : error && rows.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="h-24 text-center text-xs text-danger">
+                  <TableCell colSpan={5} className="h-24 text-center text-sm text-danger">
                     {error}
                   </TableCell>
                 </TableRow>
               ) : filteredRows.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="h-24 text-center text-xs text-muted-foreground">
+                  <TableCell colSpan={5} className="h-24 text-center text-sm text-muted-foreground">
                     {rows.length === 0 ? "暂无分组数据" : "没有匹配的分组"}
                   </TableCell>
                 </TableRow>
               ) : (
                 filteredRows.map(({ key, channel, rate }) => (
                   <TableRow key={key}>
-                    <TableCell>{channel.name}</TableCell>
+                    <TableCell className="truncate font-medium text-foreground" title={channel.name}>{channel.name}</TableCell>
                     <TableCell>
                       <span
                         className={cn(
-                          "inline-flex items-center rounded px-1.5 py-0.5 text-[0.75rem] font-normal ring-1 ring-inset",
+                          "inline-flex items-center rounded px-2 py-0.5 text-xs font-normal ring-1 ring-inset",
                           channel.type === "newapi"
                             ? "bg-brand/10 text-brand ring-brand/20"
                             : "bg-success/10 text-success ring-success/25",
@@ -507,8 +514,8 @@ function ChannelGroupsDialog({
                         {channelTypeLabel(channel.type)}
                       </span>
                     </TableCell>
-                    <TableCell className="min-w-60 whitespace-normal">
-                      <div>{rate.model_name}</div>
+                    <TableCell className="whitespace-normal">
+                      <div className="text-sm font-medium text-foreground">{rate.model_name}</div>
                       {rate.description ? (
                         <div className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
                           {rate.description}
@@ -516,11 +523,11 @@ function ChannelGroupsDialog({
                       ) : null}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
-                      <span className={cn("rounded px-1.5 py-0.5 ring-1 ring-inset", ratioTone(rate.ratio))}>
+                      <span className={cn("rounded px-2 py-0.5 font-mono text-sm ring-1 ring-inset", ratioTone(rate.ratio))}>
                         {formatRatio(rate.ratio)}
                       </span>
                     </TableCell>
-                    <TableCell className="text-right text-muted-foreground">
+                    <TableCell className="text-right text-xs text-muted-foreground">
                       {relativeTime(rate.last_seen_at)}
                     </TableCell>
                   </TableRow>

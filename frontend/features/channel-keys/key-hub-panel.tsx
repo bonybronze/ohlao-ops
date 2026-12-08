@@ -386,13 +386,22 @@ export function KeyHubPanel({
             />
           ) : (
             <div className="overflow-x-auto rounded-[var(--ui-radius)] border border-border/70">
-              <Table>
-                <TableHeader>
+              <Table className="w-full min-w-[980px] table-fixed" ariaLabel="全网上游密钥统一资产池列表">
+                <colgroup>
+                  <col className="w-[15%]" />
+                  <col className="w-[26%]" />
+                  <col className="w-[15%]" />
+                  <col className="w-[11%]" />
+                  <col className="w-[10%]" />
+                  <col className="w-[10%]" />
+                  <col className="w-[13%]" />
+                </colgroup>
+                <TableHeader className="bg-muted/35">
                   <TableRow>
                     <TableHead>上游渠道 / 余额</TableHead>
                     <TableHead>密钥 / 上游分组</TableHead>
                     <TableHead>平台 / 能力标签</TableHead>
-                    <TableHead className="text-right">标称 / 折后成本</TableHead>
+                    <TableHead className="text-right">折后 / 标称成本</TableHead>
                     <TableHead>健康态</TableHead>
                     <TableHead>Sub2API 关联</TableHead>
                     <TableHead className="text-right">快捷管控</TableHead>
@@ -402,51 +411,58 @@ export function KeyHubPanel({
                   {visibleItems.map((item) => {
                     const meta = HEALTH_META[item.health_flag] ?? HEALTH_META.ok
                     const busyKey = `${item.channel_id}:${item.upstream_key_id}`
+                    const groupTooltip = [item.upstream_group, item.upstream_description].filter(Boolean).join(" · ")
                     return (
                       <TableRow key={busyKey}>
                         <TableCell className="align-middle">
-                          <div className="font-medium text-xs">{item.channel_name}</div>
-                          <div className="text-[11px] text-muted-foreground tabular-nums">
+                          <div className="truncate text-sm font-medium text-foreground" title={item.channel_name}>
+                            {item.channel_name}
+                          </div>
+                          <div className="mt-0.5 truncate text-xs text-muted-foreground tabular-nums">
                             {item.channel_balance != null ? `余额 ${money(item.channel_balance)}` : "余额未知"}
                           </div>
                         </TableCell>
                         <TableCell className="align-middle">
-                          <div className="flex items-center gap-1.5 text-xs font-medium">
-                            <span>{item.key_name || `#${item.upstream_key_id}`}</span>
-                            <span className="font-mono text-[11px] text-muted-foreground">{item.key_masked}</span>
+                          <div className="flex min-w-0 items-baseline gap-2">
+                            <span className="truncate text-sm font-medium text-foreground" title={item.key_name || `#${item.upstream_key_id}`}>
+                              {item.key_name || `#${item.upstream_key_id}`}
+                            </span>
+                            <span className="shrink-0 font-mono text-xs text-muted-foreground">{item.key_masked}</span>
                           </div>
-                          <div className="text-[11px] text-muted-foreground">{item.upstream_group || "—"}</div>
+                          <div className="mt-0.5 truncate text-xs text-muted-foreground" title={groupTooltip || undefined}>
+                            {item.upstream_group || "—"}
+                          </div>
                         </TableCell>
-                        <TableCell className="align-middle">
-                          <div className="flex flex-wrap items-center gap-1">
+                        <TableCell className="whitespace-normal align-middle">
+                          <div className="flex flex-wrap items-center gap-1.5">
                             {item.inferred_platform ? (
-                              <Badge variant="outline" className="rounded-[var(--ui-radius)] px-1.5 py-0 text-[10px]">
+                              <Badge variant="outline" className="rounded-[var(--ui-radius)] px-2 py-0.5 text-xs font-normal">
                                 {item.inferred_platform}
                               </Badge>
                             ) : null}
                             {(item.capability_tags ?? []).slice(0, 3).map((tag) => (
-                              <Badge key={tag} variant="secondary" className="rounded-[var(--ui-radius)] px-1.5 py-0 text-[10px]">
+                              <Badge key={tag} variant="secondary" className="rounded-[var(--ui-radius)] px-2 py-0.5 text-xs font-normal">
                                 {tag}
                               </Badge>
                             ))}
                           </div>
                         </TableCell>
                         <TableCell className="text-right align-middle tabular-nums">
-                          <div className="text-xs font-semibold">
+                          <div className="font-mono text-sm font-semibold text-foreground">
                             {item.effective_ratio > 0 ? `${item.effective_ratio.toFixed(4)}×` : "—"}
                           </div>
-                          <div className="text-[11px] text-muted-foreground">
+                          <div className="mt-0.5 font-mono text-xs text-muted-foreground">
                             标称 {item.upstream_ratio > 0 ? `${item.upstream_ratio.toFixed(4)}×` : "—"}
                           </div>
                         </TableCell>
                         <TableCell className="align-middle">
-                          <span className={cn("inline-flex rounded-[var(--ui-radius)] border px-2 py-0.5 text-[11px] font-medium", meta.cls)}>
+                          <span className={cn("inline-flex rounded-[var(--ui-radius)] border px-2.5 py-0.5 text-xs font-medium", meta.cls)}>
                             {meta.label}
                           </span>
                         </TableCell>
-                        <TableCell className="align-middle text-xs tabular-nums">
+                        <TableCell className="align-middle text-sm tabular-nums">
                           {(item.linked_account_ids?.length ?? 0) > 0 ? (
-                            <span>
+                            <span className="font-medium text-foreground">
                               {item.linked_account_ids.length} 账号 · {item.linked_group_ids?.length ?? 0} 分组
                             </span>
                           ) : (
@@ -459,7 +475,7 @@ export function KeyHubPanel({
                               type="button"
                               size="sm"
                               variant={item.standby_approved ? "default" : "outline"}
-                              className="h-7 rounded-[var(--ui-radius)] px-2 text-[11px]"
+                              className="h-8 rounded-[var(--ui-radius)] px-2.5 text-xs"
                               disabled={togglingStandbyKey === busyKey}
                               onClick={() => void handleToggleStandby(item)}
                             >
@@ -469,11 +485,11 @@ export function KeyHubPanel({
                               type="button"
                               size="sm"
                               variant="ghost"
-                              className="h-7 gap-1 rounded-[var(--ui-radius)] px-2 text-[11px]"
+                              className="h-8 gap-1 rounded-[var(--ui-radius)] px-2 text-xs"
                               onClick={() => onOpenChannel(item.channel_id)}
                             >
                               管理
-                              <ArrowUpRight className="size-3" />
+                              <ArrowUpRight className="size-3.5" />
                             </Button>
                           </div>
                         </TableCell>
