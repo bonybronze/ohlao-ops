@@ -24,7 +24,7 @@ import {
   qualityTone,
 } from "@/features/pools/proxy-pool-dialogs"
 
-export default function ProxyPoolsPage() {
+export default function ProxyPoolsPage({ embedded = false }: { embedded?: boolean } = {}) {
   const pools = useProxyPools()
   const { confirm, dialog: confirmDialog } = useConfirm()
   const [activePoolID, setActivePoolID] = useState<number | null>(null)
@@ -114,23 +114,58 @@ export default function ProxyPoolsPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        icon={<Router className="size-4" />}
-        title="出站代理池"
-        description="统一管理 Resin 与自定义出站代理池，执行连通测速与节点占用观测"
-        actions={
-          <Button
-            size="sm"
-            className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
-            onClick={() => setPoolDialog({ open: true, pool: null })}
-          >
-            <Plus className="size-3.5" />
-            新增代理池
-          </Button>
-        }
-        onRefresh={() => void triggerRefresh()}
-        refreshing={manualRefreshing}
-      />
+      {embedded ? (
+        <div className="ops-surface flex flex-wrap items-center justify-between gap-2 rounded-[var(--ui-panel-radius)] border px-4 py-3">
+          <div className="min-w-0">
+            <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+              <Router className="size-4 text-brand" />
+              出站代理池管理
+            </h3>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              统一管理 Resin 与自定义出站代理池，执行连通测速与节点占用观测
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+              disabled={manualRefreshing}
+              onClick={() => void triggerRefresh()}
+            >
+              <RefreshCw className={cn("size-3.5", manualRefreshing && "animate-spin")} />
+              刷新
+            </Button>
+            <Button
+              size="sm"
+              className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+              onClick={() => setPoolDialog({ open: true, pool: null })}
+            >
+              <Plus className="size-3.5" />
+              新增代理池
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <PageHeader
+          icon={<Router className="size-4" />}
+          title="出站代理池"
+          description="统一管理 Resin 与自定义出站代理池，执行连通测速与节点占用观测"
+          actions={
+            <Button
+              size="sm"
+              className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+              onClick={() => setPoolDialog({ open: true, pool: null })}
+            >
+              <Plus className="size-3.5" />
+              新增代理池
+            </Button>
+          }
+          onRefresh={() => void triggerRefresh()}
+          refreshing={manualRefreshing}
+        />
+      )}
 
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
         <KpiMetricCard

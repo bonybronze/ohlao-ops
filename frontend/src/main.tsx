@@ -29,7 +29,6 @@ const AnalysisPage = lazy(() => import('@/app/analysis-page'))
 const LedgerHistoryPage = lazy(() => import('@/app/ledger-history-page'))
 const GroupStatusPage = lazy(() => import('@/app/group-status-page'))
 const AccountPoolsPage = lazy(() => import('@/app/account-pools-page'))
-const ProxyPoolsPage = lazy(() => import('@/app/proxy-pools-page'))
 const RuntimePage = lazy(() => import('@/app/runtime-page'))
 const RuntimeAlertsPage = lazy(() => import('@/app/runtime-alerts-page'))
 const SchedulerPage = lazy(() => import('@/app/scheduler-page'))
@@ -86,7 +85,7 @@ createRoot(document.getElementById('root')!).render(
                           <Route path="operations" element={<OperationsRedirect />} />
                           <Route path="pools" element={lazyPage(AccountPoolsPage)} />
                           <Route path="status" element={lazyPage(GroupStatusPage)} />
-                          <Route path="proxy-pools" element={lazyPage(ProxyPoolsPage)} />
+                          <Route path="proxy-pools" element={<Navigate to="/settings?tab=proxy-pools" replace />} />
                           <Route path="analysis" element={lazyPage(AnalysisPage)} />
                           <Route path="analysis/channels" element={lazyPage(AnalysisChannelsPage)} />
                           <Route path="ledger" element={lazyPage(LedgerHistoryPage)} />

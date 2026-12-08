@@ -65,8 +65,9 @@ const NotificationFormDialog = lazy(() =>
     default: m.NotificationFormDialog,
   })),
 )
+const ProxyPoolsEmbeddedView = lazy(() => import("@/app/proxy-pools-page"))
 
-type SettingsTopTab = "system" | "notifications" | "captcha"
+type SettingsTopTab = "system" | "notifications" | "captcha" | "proxy-pools"
 
 export default function SettingsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -76,7 +77,9 @@ export default function SettingsPage() {
       ? "notifications"
       : rawTabParam === "captcha"
         ? "captcha"
-        : "system"
+        : rawTabParam === "proxy-pools"
+          ? "proxy-pools"
+          : "system"
   const requestedNotificationScope = searchParams.get("scope") === "delivery" ? "delivery" : "routes"
   const [activeTab, setActiveTab] = useState<SettingsTopTab>(requestedTab)
   const query = useSystemConfig()
@@ -161,12 +164,16 @@ export default function SettingsPage() {
         ? "notifications"
         : value === "captcha"
           ? "captcha"
-          : "system"
+          : value === "proxy-pools"
+            ? "proxy-pools"
+            : "system"
     setActiveTab(nextTab)
     if (nextTab === "notifications") {
       setSearchParams({ tab: "notifications", scope: notificationScope })
     } else if (nextTab === "captcha") {
       setSearchParams({ tab: "captcha" })
+    } else if (nextTab === "proxy-pools") {
+      setSearchParams({ tab: "proxy-pools" })
     } else {
       setSearchParams({})
     }
@@ -604,45 +611,7 @@ export default function SettingsPage() {
       <PageHeader
         icon={<MonitorCog className="size-4" />}
         title="系统设置"
-        description="按运行、告警风控、网络备份分组配置；支持 Ctrl/⌘+S 快速保存，保存后点击应用生效"
-        actions={
-          activeTab === "system" ? (
-            <>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
-                onClick={resetCurrentScope}
-                disabled={!isCurrentScopeDirty || saving || applying}
-                title="只撤销当前分类的未保存修改"
-              >
-                <RotateCcw className="size-3.5" />
-                撤销本节
-              </Button>
-              <Button
-                size="sm"
-                variant={isDirty ? "default" : "outline"}
-                className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
-                onClick={() => void handleSave()}
-                disabled={saving || applying || !isDirty}
-                title="快捷键 Ctrl+S / ⌘+S"
-              >
-                {isDirty ? <span className="size-1.5 rounded-full bg-warning" aria-hidden="true" /> : null}
-                {saving ? "保存中..." : "保存"}
-              </Button>
-              <Button
-                size="sm"
-                variant={!isDirty && configSavedPendingApply ? "default" : "outline"}
-                className="h-8 rounded-[var(--ui-radius)] text-xs"
-                onClick={() => void handleApply()}
-                disabled={saving || applying}
-              >
-                {applying ? "应用中..." : !isDirty && configSavedPendingApply ? "应用生效" : "应用"}
-              </Button>
-            </>
-          ) : undefined
-        }
+        description="按运行、告警风控、网络与数据分组配置；支持 Ctrl/⌘+S 快速保存，保存后点击应用生效"
         onRefresh={() => void triggerRefresh()}
         refreshing={manualRefreshing || query.loading}
       />
@@ -736,7 +705,7 @@ export default function SettingsPage() {
                 handleDownloadBackup={(file) => void handleDownloadBackup(file)}
               />
 
-              <div className="ops-surface flex flex-col gap-3 rounded-[var(--ui-panel-radius)] border px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="ops-surface sticky bottom-2 z-10 flex flex-col gap-3 rounded-[var(--ui-panel-radius)] border bg-card/95 px-4 py-3 shadow-sm backdrop-blur-md sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex min-w-0 items-center gap-2 text-xs">
                   {isDirty || configSavedPendingApply ? (
                     <CircleAlert className="size-3.5 shrink-0 text-warning" />
@@ -754,12 +723,12 @@ export default function SettingsPage() {
                     {isDirty
                       ? `“${activeScope?.label ?? "当前"}”有未保存修改`
                       : configSavedPendingApply
-                        ? "已写入文件，点击“应用”生效"
+                        ? "已写入文件，点击“应用生效”使其生效"
                         : "已与配置同步"}
                   </span>
                 </div>
 
-                <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 sm:pr-12">
+                <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 sm:pr-14">
                   <Button
                     type="button"
                     size="sm"
@@ -775,9 +744,12 @@ export default function SettingsPage() {
                   <Button
                     size="sm"
                     variant={isDirty ? "default" : "outline"}
+                    className="gap-1.5"
                     onClick={() => void handleSave()}
                     disabled={saving || applying || !isDirty}
+                    title="快捷键 Ctrl+S / ⌘+S"
                   >
+                    {isDirty ? <span className="size-1.5 rounded-full bg-warning" aria-hidden="true" /> : null}
                     {saving ? "保存中..." : "保存"}
                   </Button>
                   <Button
@@ -820,6 +792,10 @@ export default function SettingsPage() {
               }}
               onDeleteNotification={(channel) => void handleDeleteNotification(channel)}
             />
+          ) : activeTab === "proxy-pools" ? (
+            <Suspense fallback={<PageLoading />}>
+              <ProxyPoolsEmbeddedView embedded />
+            </Suspense>
           ) : (
             <SettingsCaptchaTab
               items={captchas.data ?? []}

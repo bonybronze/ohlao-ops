@@ -120,13 +120,6 @@ export const workspaceNavigationGroups: WorkspaceNavGroup[] = [
       },
     ],
   },
-  {
-    label: "系统与运维",
-    items: [
-      { path: "/proxy-pools", label: "代理池", icon: Network },
-      { path: "/settings", label: "全局配置", icon: Settings },
-    ],
-  },
 ]
 
 export const workspaceNavigation: WorkspaceNavItem[] = workspaceNavigationGroups.flatMap((group) => group.items)
@@ -161,18 +154,25 @@ const ROUTE_COMMAND_META: Record<string, { subtitle: string; keywords: string }>
   "/ledger/subscriptions": { subtitle: "Sub2API 订阅订单实收与用量流水", keywords: "subscriptions 套餐 订阅 套餐账" },
   "/ledger/recharges": { subtitle: "渠道充值增量汇总与阶段期末余额", keywords: "recharges 充值 汇总 台账 充值汇总" },
   "/ledger/recharges/events": { subtitle: "期间新增充值、修正事件逐笔筛选分页", keywords: "recharges events 充值明细 期间变化" },
-  "/proxy-pools": { subtitle: "出站代理通道、测速与节点占用", keywords: "proxy 代理池 代理池管理 出站代理" },
-  "/settings": { subtitle: "密码安全、同步调度、通知策略、备份恢复与全局配置", keywords: "settings 设置 系统 全局配置 系统设置" },
 }
 
 const AUXILIARY_ROUTE_COMMANDS: WorkspaceRouteMeta[] = [
+  {
+    path: "/proxy-pools",
+    title: "代理池管理",
+    subtitle: "出站代理通道、测速与节点占用",
+    keywords: "proxy 代理池 代理池管理 出站代理",
+    icon: Network,
+    group: "系统设置",
+    section: "/settings",
+  },
   {
     path: "/notifications",
     title: "通知管理",
     subtitle: "Telegram / Webhook / 飞书告警通道",
     keywords: "notifications 通知 告警 通知管理",
     icon: Bell,
-    group: "系统与运维",
+    group: "系统设置",
     section: "/settings",
   },
   {
@@ -181,7 +181,16 @@ const AUXILIARY_ROUTE_COMMANDS: WorkspaceRouteMeta[] = [
     subtitle: "打码平台凭据、余额警戒与调用统计",
     keywords: "captcha 打码 验证码 验证码服务",
     icon: ShieldCheck,
-    group: "系统与运维",
+    group: "系统设置",
+    section: "/settings",
+  },
+  {
+    path: "/settings",
+    title: "系统设置",
+    subtitle: "密码安全、同步调度、通知策略、备份恢复与全局配置",
+    keywords: "settings 设置 系统 全局配置 系统设置",
+    icon: Settings,
+    group: "系统设置",
     section: "/settings",
   },
 ]
@@ -234,8 +243,7 @@ export function workspaceSection(pathname: string, search = "") {
   if (pathname === "/scheduler") return "/scheduler"
   if (pathname.startsWith("/security")) return "/security"
   if (pathname === "/operations" || pathname.startsWith("/channels") || pathname.startsWith("/rates")) return "/channels"
-  if (pathname === "/proxy-pools") return "/proxy-pools"
-  if (["/settings", "/captcha", "/notifications"].includes(pathname)) return "/settings"
+  if (["/settings", "/proxy-pools", "/captcha", "/notifications"].includes(pathname)) return "/settings"
   return pathname
 }
 
@@ -278,8 +286,8 @@ export function workspaceBreadcrumb(
   if (workspaceSection(pathname, search) === "/settings") {
     const title = workspaceTitle(pathname, search)
     return {
-      group: "系统与运维",
-      page: title === "系统设置" ? "全局配置" : title,
+      group: "系统设置",
+      page: title === "系统设置" ? "系统设置" : title,
     }
   }
   const section = workspaceSection(pathname, search)

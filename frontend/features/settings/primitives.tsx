@@ -1,8 +1,7 @@
 "use client"
 
 import type { ReactNode } from "react"
-import { Link } from "react-router-dom"
-import { ArrowUpRight, Bell, KeyRound, Network, type LucideIcon } from "lucide-react"
+import { Bell, KeyRound, Router, type LucideIcon } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { EmptyState } from "@/components/ui/state-feedback"
@@ -84,8 +83,8 @@ export function SystemSettingsScopeTabs({
   value: SystemSettingScope;
   onChange: (value: SystemSettingScope) => void;
   dirtyScopes?: Partial<Record<SystemSettingScope, boolean>>;
-  activeSection?: "system" | "notifications" | "captcha";
-  onSelectSection?: (tab: "system" | "notifications" | "captcha", scope?: SystemSettingScope) => void;
+  activeSection?: "system" | "notifications" | "captcha" | "proxy-pools";
+  onSelectSection?: (tab: "system" | "notifications" | "captcha" | "proxy-pools", scope?: SystemSettingScope) => void;
   notificationHint?: string;
   captchaHint?: string;
   adaptiveStatusText?: string;
@@ -96,7 +95,7 @@ export function SystemSettingsScopeTabs({
 
   type NavEntry =
     | { kind: "scope"; scope: SystemSettingScope; label: string; hint: string; icon: LucideIcon }
-    | { kind: "tab"; tab: "notifications" | "captcha"; label: string; hint: string; icon: LucideIcon }
+    | { kind: "tab"; tab: "notifications" | "captcha" | "proxy-pools"; label: string; hint: string; icon: LucideIcon }
 
   const pickScope = (scope: SystemSettingScope, labelOverride?: string): NavEntry => {
     const meta = scopeByValue.get(scope)!
@@ -143,6 +142,13 @@ export function SystemSettingsScopeTabs({
       title: "网络与数据",
       items: [
         pickScope("proxy", "代理设置"),
+        {
+          kind: "tab",
+          tab: "proxy-pools",
+          label: "代理池管理",
+          hint: "节点池与连通测速",
+          icon: Router,
+        },
         pickScope("backup", "备份与恢复"),
       ],
     },
@@ -253,19 +259,8 @@ export function SystemSettingsScopeTabs({
           ))}
         </div>
 
-        <div className="space-y-2 border-t border-border/65 pt-2.5 text-[11px]">
-          <Link
-            to="/proxy-pools"
-            className="flex items-center justify-between rounded-[var(--ui-radius)] border border-border/60 bg-background/55 px-2.5 py-1.5 text-muted-foreground transition-colors hover:border-border hover:text-foreground"
-          >
-            <span className="inline-flex items-center gap-1.5">
-              <Network className="size-3.5 text-brand" />
-              出站代理池管理
-            </span>
-            <ArrowUpRight className="size-3" />
-          </Link>
-
-          {(adaptiveStatusText || configStatusText) ? (
+        {(adaptiveStatusText || configStatusText) ? (
+          <div className="border-t border-border/65 pt-2.5 text-[11px]">
             <div className="space-y-1.5 rounded-[var(--ui-radius)] border border-border/60 bg-muted/25 px-2.5 py-2">
               {adaptiveStatusText ? (
                 <div className="flex items-center justify-between gap-2 text-muted-foreground">
@@ -287,8 +282,8 @@ export function SystemSettingsScopeTabs({
                 </div>
               ) : null}
             </div>
-          ) : null}
-        </div>
+          </div>
+        ) : null}
       </aside>
     </>
   );

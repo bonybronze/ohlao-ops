@@ -8,13 +8,12 @@ import {
 } from '@/lib/ops-navigation'
 
 describe('ops-navigation', () => {
-  it('exposes 5 clear workspace groups and 10 top-level navigation items', () => {
+  it('exposes 4 clear workspace groups and 8 top-level navigation items', () => {
     expect(workspaceNavigationGroups.map((g) => g.label)).toEqual([
       '核心',
       '监控与调度',
       '渠道与倍率',
       '经营与财务',
-      '系统与运维',
     ])
     expect(workspaceNavigation.map((item) => item.path)).toEqual([
       '/',
@@ -25,8 +24,6 @@ describe('ops-navigation', () => {
       '/channels',
       '/analysis',
       '/ledger',
-      '/proxy-pools',
-      '/settings',
     ])
   })
 
@@ -49,7 +46,7 @@ describe('ops-navigation', () => {
     expect(workspaceSection('/status')).toBe('/runtime')
     expect(workspaceSection('/ledger/subscriptions')).toBe('/ledger')
     expect(workspaceSection('/ledger/recharges/events')).toBe('/ledger')
-    expect(workspaceSection('/proxy-pools')).toBe('/proxy-pools')
+    expect(workspaceSection('/proxy-pools')).toBe('/settings')
     expect(workspaceSection('/notifications')).toBe('/settings')
   })
 
