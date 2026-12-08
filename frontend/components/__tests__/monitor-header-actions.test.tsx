@@ -477,4 +477,31 @@ describe("MonitorHeader top-right migrated actions", () => {
 
     expect(screen.getByRole("link", { name: "渠道管理" })).toHaveAttribute("data-active", "true")
   })
+
+  it("toggles light and dark theme directly from the compact header icon without opening appearance popover", () => {
+    mockSetTheme.mockClear()
+    mockUseSystemCapabilities.mockReturnValue({
+      data: {
+        desktop_mode: false,
+        sub2api_connected: true,
+      },
+      loading: false,
+    })
+
+    render(
+      <MemoryRouter initialEntries={["/autopilot"]}>
+        <TooltipProvider>
+          <SidebarProvider>
+            <MonitorHeader />
+          </SidebarProvider>
+        </TooltipProvider>
+      </MemoryRouter>,
+    )
+
+    const toggleButton = screen.getByRole("button", { name: "切换浅色模式" })
+    fireEvent.click(toggleButton)
+    expect(mockSetTheme).toHaveBeenCalledTimes(1)
+    expect(mockSetTheme).toHaveBeenCalledWith("light")
+    expect(screen.queryByRole("dialog", { name: "外观设置" })).not.toBeInTheDocument()
+  })
 })

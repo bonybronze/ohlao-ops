@@ -13,6 +13,7 @@ import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { DataPagination } from "@/components/ui/data-pagination"
 import { KpiMetricCard } from "@/components/ui/kpi-metric-card"
 import { SearchInput } from "@/components/ui/search-input"
 import {
@@ -73,6 +74,8 @@ export function KeyHubPanel({
   const [filter, setFilter] = useState<HubFilter>("all")
   const [sortBy, setSortBy] = useState<HubSort>("priority")
   const [search, setSearch] = useState("")
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(15)
   const [syncingHub, setSyncingHub] = useState(false)
   const [syncingModels, setSyncingModels] = useState(false)
   const [togglingStandbyKey, setTogglingStandbyKey] = useState<string | null>(null)
@@ -205,6 +208,14 @@ export function KeyHubPanel({
       return aCost - bCost
     })
   }, [data, filter, search, sortBy])
+
+  useEffect(() => {
+    setPage(1)
+  }, [filter, search, sortBy, pageSize])
+
+  const totalPages = Math.max(1, Math.ceil(filteredItems.length / pageSize))
+  const safePage = Math.min(page, totalPages)
+  const visibleItems = filteredItems.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   if (loading && !data) {
     return <PageLoading />
@@ -388,7 +399,7 @@ export function KeyHubPanel({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredItems.map((item) => {
+                  {visibleItems.map((item) => {
                     const meta = HEALTH_META[item.health_flag] ?? HEALTH_META.ok
                     const busyKey = `${item.channel_id}:${item.upstream_key_id}`
                     return (
@@ -471,6 +482,18 @@ export function KeyHubPanel({
                   })}
                 </TableBody>
               </Table>
+              <DataPagination
+                page={safePage}
+                pageSize={pageSize}
+                total={filteredItems.length}
+                pageSizeOptions={[15, 30, 50]}
+                onPageChange={setPage}
+                onPageSizeChange={(next) => {
+                  setPageSize(next)
+                  setPage(1)
+                }}
+                itemLabel="把密钥"
+              />
             </div>
           )}
         </CardContent>

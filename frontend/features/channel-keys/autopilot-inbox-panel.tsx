@@ -18,9 +18,18 @@ import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { DataPagination } from "@/components/ui/data-pagination"
 import { Input } from "@/components/ui/input"
 import { KpiMetricCard } from "@/components/ui/kpi-metric-card"
+import { SearchInput } from "@/components/ui/search-input"
 import { Segmented } from "@/components/ui/segmented"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { EmptyState, ErrorAlert, PageLoading } from "@/components/ui/state-feedback"
 import { Switch } from "@/components/ui/switch"
 import {
@@ -54,6 +63,21 @@ const MODE_OPTIONS: Array<{ value: AutopilotMode; label: string }> = [
   { value: "autopilot", label: "T1 自动止损 + 补位" },
 ]
 
+type WorkspaceTab = "pending" | "matrix" | "audit"
+type PendingKindFilter = "all" | "cost_surge" | "single_provider" | "priority" | "cost_drag" | "other"
+
+function pendingKindBucket(action: OHLaoAutopilotAction): Exclude<PendingKindFilter, "all"> {
+  const k = `${action.kind} ${action.title}`.toLowerCase()
+  if (k.includes("surge") || k.includes("暗涨") || k.includes("倒挂") && k.includes("亏")) return "cost_surge"
+  if (k.includes("single_provider") || k.includes("单点")) return "single_provider"
+  if (k.includes("priority") || k.includes("优先级")) return "priority"
+  if (k.includes("cost_drag") || k.includes("贵杂")) return "cost_drag"
+  return "other"
+}
+
+const PENDING_PAGE_SIZES = [8, 15, 30]
+const TABLE_PAGE_SIZES = [10, 20, 50]
+
 export function AutopilotInboxPanel({
   highlightGroupID,
 }: {
@@ -68,8 +92,18 @@ export function AutopilotInboxPanel({
   const [busyActionID, setBusyActionID] = useState<number | null>(null)
   const [sendingDigest, setSendingDigest] = useState<string | null>(null)
   const [policyExpanded, setPolicyExpanded] = useState(false)
+  const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>("pending")
   const [matrixFilter, setMatrixFilter] = useState<"all" | "issues" | "single">("all")
+  const [matrixSearch, setMatrixSearch] = useState("")
+  const [matrixPage, setMatrixPage] = useState(1)
+  const [matrixPageSize, setMatrixPageSize] = useState(10)
   const [pendingFilter, setPendingFilter] = useState<"all" | "p0" | "p1">("all")
+  const [pendingKind, setPendingKind] = useState<PendingKindFilter>("all")
+  const [pendingSearch, setPendingSearch] = useState("")
+  const [pendingPage, setPendingPage] = useState(1)
+  const [pendingPageSize, setPendingPageSize] = useState(8)
+  const [auditPage, setAuditPage] = useState(1)
+  const [auditPageSize, setAuditPageSize] = useState(10)
   const highlightedRowRef = useRef<HTMLTableRowElement | null>(null)
   const scrolledToHighlightRef = useRef<number | null>(null)
 
@@ -156,25 +190,80 @@ export function AutopilotInboxPanel({
 
   const pendingActions = overview?.pending_actions ?? []
   const filteredPending = useMemo(() => {
-    if (pendingFilter === "all") return pendingActions
-    return pendingActions.filter((item) => item.severity === pendingFilter)
-  }, [pendingActions, pendingFilter])
+    const kw = pendingSearch.trim().toLowerCase()
+    return pendingActions.filter((item) => {
+      if (pendingFilter !== "all" && item.severity !== pendingFilter) return false
+      if (pendingKind !== "all" && pendingKindBucket(item) !== pendingKind) return false
+      if (!kw) return true
+      return `${item.title} ${item.summary} ${item.group_name ?? ""} ${item.channel_name ?? ""}`.toLowerCase().includes(kw)
+    })
+  }, [pendingActions, pendingFilter, pendingKind, pendingSearch])
 
   const matrixRows = overview?.matrix ?? []
   const filteredMatrix = useMemo(() => {
-    if (matrixFilter === "single") return matrixRows.filter((row) => row.single_provider_risk)
-    if (matrixFilter === "issues") return matrixRows.filter((row) => row.issues.length > 0 || row.single_provider_risk)
-    return matrixRows
-  }, [matrixFilter, matrixRows])
+    const kw = matrixSearch.trim().toLowerCase()
+    return matrixRows.filter((row) => {
+      if (matrixFilter === "single" && !row.single_provider_risk) return false
+      if (matrixFilter === "issues" && !(row.issues.length > 0 || row.single_provider_risk)) return false
+      if (!kw) return true
+      return `${row.group_name} ${row.platform} #${row.group_id} ${(row.issues ?? []).join(" ")}`.toLowerCase().includes(kw)
+    })
+  }, [matrixFilter, matrixRows, matrixSearch])
+
+  const auditActions = overview?.recent_auto_actions ?? []
+
+  useEffect(() => {
+    setPendingPage(1)
+  }, [pendingFilter, pendingKind, pendingSearch, pendingPageSize])
+
+  useEffect(() => {
+    setMatrixPage(1)
+  }, [matrixFilter, matrixSearch, matrixPageSize])
 
   useEffect(() => {
     if (!highlightGroupID || !overview || scrolledToHighlightRef.current === highlightGroupID) return
+    const inPending = pendingActions.some((a) => a.group_id === highlightGroupID)
+    const matrixIndex = matrixRows.findIndex((r) => r.group_id === highlightGroupID)
+    if (!inPending && matrixIndex >= 0) {
+      setWorkspaceTab("matrix")
+      setMatrixPage(Math.floor(matrixIndex / matrixPageSize) + 1)
+    } else if (inPending) {
+      const pendingIndex = pendingActions.findIndex((a) => a.group_id === highlightGroupID)
+      if (pendingIndex >= 0) {
+        setPendingPage(Math.floor(pendingIndex / pendingPageSize) + 1)
+      }
+    }
+    scrolledToHighlightRef.current = highlightGroupID
+  }, [highlightGroupID, overview, pendingActions, matrixRows, matrixPageSize, pendingPageSize])
+
+  useEffect(() => {
+    if (!highlightGroupID || workspaceTab !== "matrix") return
     const target = highlightedRowRef.current
     if (target && typeof target.scrollIntoView === "function") {
-      scrolledToHighlightRef.current = highlightGroupID
       target.scrollIntoView({ behavior: "smooth", block: "center" })
     }
-  }, [highlightGroupID, overview, filteredMatrix.length])
+  }, [highlightGroupID, workspaceTab, matrixPage])
+
+  const pendingTotalPages = Math.max(1, Math.ceil(filteredPending.length / pendingPageSize))
+  const safePendingPage = Math.min(pendingPage, pendingTotalPages)
+  const visiblePending = filteredPending.slice(
+    (safePendingPage - 1) * pendingPageSize,
+    safePendingPage * pendingPageSize,
+  )
+
+  const matrixTotalPages = Math.max(1, Math.ceil(filteredMatrix.length / matrixPageSize))
+  const safeMatrixPage = Math.min(matrixPage, matrixTotalPages)
+  const visibleMatrix = filteredMatrix.slice(
+    (safeMatrixPage - 1) * matrixPageSize,
+    safeMatrixPage * matrixPageSize,
+  )
+
+  const auditTotalPages = Math.max(1, Math.ceil(auditActions.length / auditPageSize))
+  const safeAuditPage = Math.min(auditPage, auditTotalPages)
+  const visibleAudits = auditActions.slice(
+    (safeAuditPage - 1) * auditPageSize,
+    safeAuditPage * auditPageSize,
+  )
 
   if (loading && !overview) {
     return <PageLoading />
@@ -454,264 +543,391 @@ export function AutopilotInboxPanel({
         </Card>
       ) : null}
 
-      {/* 首屏第一主角：变动待办箱 */}
-      <Card className="ops-surface rounded-[var(--ui-panel-radius)] border shadow-none">
-        <CardHeader className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2">
-            <CardTitle className="text-sm font-semibold">变动待办箱（一键采纳优化）</CardTitle>
-            <Badge variant="outline" className="rounded-[var(--ui-radius)] font-mono text-[11px] tabular-nums">
-              {filteredPending.length} / {pendingActions.length}
-            </Badge>
-          </div>
-          {pendingActions.length > 0 ? (
-            <Segmented
-              value={pendingFilter}
-              onValueChange={setPendingFilter}
-              ariaLabel="待办紧急度筛选"
-              options={[
-                { value: "all", label: "全部" },
-                { value: "p0", label: "仅 P0" },
-                { value: "p1", label: "仅 P1" },
-              ]}
-            />
-          ) : null}
-        </CardHeader>
-        <CardContent className="space-y-2 px-4 pb-4 pt-0">
-          {filteredPending.length === 0 ? (
-            <EmptyState
-              compact
-              title={pendingActions.length === 0 ? "当前无待处理变动建议" : "当前筛选级别下无待办"}
-              description={
-                pendingActions.length === 0
-                  ? "所有分组毛利与容灾状态正常，或已被智能调控引擎完成止损。"
-                  : "切换到「全部」查看其余建议项。"
-              }
-            />
+      {/* 聚焦三页签主工作区：彻底收拢长页面，一屏掌控待办、体检矩阵与审计回滚 */}
+      <Card className="ops-surface gap-0 rounded-[var(--ui-panel-radius)] border py-0 shadow-none">
+        <CardHeader className="flex flex-col gap-3 border-b border-border/70 px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
+          <Segmented
+            ariaLabel="智能调控主工作区"
+            value={workspaceTab}
+            onValueChange={setWorkspaceTab}
+            options={[
+              {
+                value: "pending",
+                label: (
+                  <span className="inline-flex items-center gap-1.5">
+                    <span>变动待办箱</span>
+                    <span className="font-mono text-[11px] opacity-80 tabular-nums">{pendingActions.length}</span>
+                  </span>
+                ),
+              },
+              {
+                value: "matrix",
+                label: (
+                  <span className="inline-flex items-center gap-1.5">
+                    <span>分组体检矩阵</span>
+                    <span className="font-mono text-[11px] opacity-80 tabular-nums">{matrixRows.length}</span>
+                  </span>
+                ),
+              },
+              {
+                value: "audit",
+                label: (
+                  <span className="inline-flex items-center gap-1.5">
+                    <span>执行审计与回滚</span>
+                    <span className="font-mono text-[11px] opacity-80 tabular-nums">{auditActions.length}</span>
+                  </span>
+                ),
+              },
+            ]}
+          />
+
+          {workspaceTab === "pending" ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <SearchInput
+                value={pendingSearch}
+                onChange={setPendingSearch}
+                placeholder="搜分组、账号或建议…"
+                className="w-44"
+              />
+              <Select value={pendingKind} onValueChange={(v) => setPendingKind(v as PendingKindFilter)}>
+                <SelectTrigger size="sm" className="h-8 min-w-28 rounded-[var(--ui-radius)] bg-background text-xs" aria-label="按建议类型筛选">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent align="end">
+                  <SelectItem value="all">全部类型</SelectItem>
+                  <SelectItem value="cost_surge">暗涨止损</SelectItem>
+                  <SelectItem value="single_provider">单点风险</SelectItem>
+                  <SelectItem value="priority">优先级倒挂</SelectItem>
+                  <SelectItem value="cost_drag">贵杂号拖累</SelectItem>
+                  <SelectItem value="other">其他建议</SelectItem>
+                </SelectContent>
+              </Select>
+              <Segmented
+                value={pendingFilter}
+                onValueChange={setPendingFilter}
+                ariaLabel="待办紧急度筛选"
+                options={[
+                  { value: "all", label: "全部" },
+                  { value: "p0", label: "仅 P0" },
+                  { value: "p1", label: "仅 P1" },
+                ]}
+              />
+            </div>
+          ) : workspaceTab === "matrix" ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <SearchInput
+                value={matrixSearch}
+                onChange={setMatrixSearch}
+                placeholder="搜分组名或平台…"
+                className="w-44"
+              />
+              <Segmented
+                value={matrixFilter}
+                onValueChange={setMatrixFilter}
+                ariaLabel="体检矩阵筛选"
+                options={[
+                  { value: "all", label: "全部分组" },
+                  { value: "issues", label: "仅看风险" },
+                  { value: "single", label: "单点上游" },
+                ]}
+              />
+            </div>
           ) : (
-            <div className="divide-y divide-border/60 rounded-[var(--ui-radius)] border border-border/70">
-              {filteredPending.map((act) => (
-                <div
-                  key={act.id}
-                  className={cn(
-                    "flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between",
-                    highlightGroupID && act.group_id === highlightGroupID && "bg-brand/5",
-                  )}
-                >
-                  <div className="min-w-0 space-y-0.5">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span
+            <span className="text-xs text-muted-foreground">
+              最近自动止损与人工采纳流水，支持一键安全回滚
+            </span>
+          )}
+        </CardHeader>
+
+        {workspaceTab === "pending" ? (
+          <CardContent className="p-0">
+            {filteredPending.length === 0 ? (
+              <div className="p-4">
+                <EmptyState
+                  compact
+                  title={pendingActions.length === 0 ? "当前无待处理变动建议" : "当前筛选条件下无待办"}
+                  description={
+                    pendingActions.length === 0
+                      ? "所有分组毛利与容灾状态正常，或已被智能调控引擎完成止损。"
+                      : "可重置筛选条件查看全部待办建议。"
+                  }
+                  action={
+                    pendingActions.length > 0 ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setPendingFilter("all")
+                          setPendingKind("all")
+                          setPendingSearch("")
+                        }}
+                      >
+                        重置筛选
+                      </Button>
+                    ) : undefined
+                  }
+                />
+              </div>
+            ) : (
+              <>
+                <div className="divide-y divide-border/60">
+                  {visiblePending.map((act) => {
+                    const isHighlighted = Boolean(highlightGroupID && act.group_id === highlightGroupID)
+                    return (
+                      <div
+                        key={act.id}
                         className={cn(
-                          "inline-flex rounded-[var(--ui-radius)] border px-1.5 py-0 text-[10px] font-semibold uppercase",
-                          SEVERITY_BADGE[act.severity] ?? SEVERITY_BADGE.p2,
+                          "flex flex-col gap-2 px-4 py-2.5 transition-colors hover:bg-muted/20 sm:flex-row sm:items-center sm:justify-between",
+                          isHighlighted && "bg-brand/6 ring-1 ring-inset ring-brand/35",
                         )}
                       >
-                        {act.severity}
-                      </span>
-                      <span className="text-xs font-medium text-foreground">{act.title}</span>
-                      <span className="text-[11px] text-muted-foreground">{relativeTime(act.updated_at)}</span>
-                    </div>
-                    <p className="text-xs leading-5 text-muted-foreground">{act.summary}</p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    <Button
-                      type="button"
-                      size="sm"
-                      className="h-7 gap-1 rounded-[var(--ui-radius)] px-2.5 text-xs"
-                      disabled={busyActionID === act.id || overview?.write_disabled}
-                      onClick={() => void handleAction(act, "apply")}
-                    >
-                      <Check className="size-3.5" />
-                      一键采纳
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      className="h-7 rounded-[var(--ui-radius)] px-2 text-xs text-muted-foreground"
-                      disabled={busyActionID === act.id}
-                      onClick={() => void handleAction(act, "dismiss")}
-                    >
-                      <X className="size-3.5" />
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* 首屏第二主角：分组利润 & 多上游容灾体检矩阵 */}
-      <Card className="ops-surface rounded-[var(--ui-panel-radius)] border shadow-none">
-        <CardHeader className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2">
-            <CardTitle className="text-sm font-semibold">分组利润 & 多上游容灾体检矩阵</CardTitle>
-            <Badge variant="outline" className="rounded-[var(--ui-radius)] font-mono text-[11px] tabular-nums">
-              {filteredMatrix.length} / {matrixRows.length} 组
-            </Badge>
-          </div>
-          {matrixRows.length > 0 ? (
-            <Segmented
-              value={matrixFilter}
-              onValueChange={setMatrixFilter}
-              ariaLabel="体检矩阵筛选"
-              options={[
-                { value: "all", label: "全部分组" },
-                { value: "issues", label: "仅看风险" },
-                { value: "single", label: "单点上游" },
-              ]}
-            />
-          ) : null}
-        </CardHeader>
-        <CardContent className="px-4 pb-4 pt-0">
-          {filteredMatrix.length === 0 ? (
-            <EmptyState
-              compact
-              title={matrixRows.length === 0 ? "暂无活跃盈利分组数据" : "当前筛选下无异常分组"}
-              description={matrixRows.length === 0 ? (overview?.sub2api_error || "请检查 Sub2API 数据库连接。") : "所有分组均满足当前筛选健康标准。"}
-            />
-          ) : (
-            <div className="overflow-x-auto rounded-[var(--ui-radius)] border border-border/70">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>分组 / 平台</TableHead>
-                    <TableHead className="text-right">售价 / 净售价</TableHead>
-                    <TableHead className="text-right">成本区间 (最坏毛利)</TableHead>
-                    <TableHead className="text-center">独立上游厂商</TableHead>
-                    <TableHead>体检诊断与推荐备胎</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredMatrix.map((row) => {
-                    const isHighlighted = Boolean(highlightGroupID && highlightGroupID === row.group_id)
-                    return (
-                    <TableRow
-                      key={row.group_id}
-                      ref={isHighlighted ? highlightedRowRef : undefined}
-                      className={cn(isHighlighted && "bg-brand/8 ring-1 ring-inset ring-brand/40")}
-                    >
-                      <TableCell className="align-middle">
-                        <div className="flex flex-wrap items-center gap-1.5 text-xs font-medium">
-                          <span>{row.group_name}</span>
-                          <Badge variant="outline" className="rounded-[var(--ui-radius)] px-1.5 py-0 text-[10px]">
-                            #{row.group_id} · {row.platform}
-                          </Badge>
-                          {isHighlighted ? (
-                            <Badge variant="outline" className="rounded-[var(--ui-radius)] border-brand/45 bg-brand/12 px-1.5 py-0 text-[10px] text-brand">
-                              通知定位
-                            </Badge>
-                          ) : null}
-                        </div>
-                        <div className="mt-0.5 flex flex-wrap gap-1">
-                          {(row.capability_tags ?? []).map((t) => (
-                            <span key={t} className="text-[10px] text-muted-foreground">
-                              #{t}
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span
+                              className={cn(
+                                "inline-flex rounded-[var(--ui-radius)] border px-1.5 py-0 text-[10px] font-semibold uppercase",
+                                SEVERITY_BADGE[act.severity] ?? SEVERITY_BADGE.p2,
+                              )}
+                            >
+                              {act.severity}
                             </span>
-                          ))}
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-right align-middle text-xs tabular-nums">
-                        <div className="font-semibold">{row.sell_rate.toFixed(4)}×</div>
-                        <div className="text-[11px] text-muted-foreground">净 {row.net_sell_rate.toFixed(4)}×</div>
-                      </TableCell>
-                      <TableCell className="text-right align-middle text-xs tabular-nums">
-                        <div>
-                          {row.min_cost.toFixed(3)} ~ {row.max_cost.toFixed(3)}×
-                        </div>
-                        <div
-                          className={cn(
-                            "text-[11px] font-semibold",
-                            row.worst_net_margin_pct < (policyDraft?.min_net_margin_pct ?? 5)
-                              ? "text-danger"
-                              : row.worst_net_margin_pct < 15
-                                ? "text-warning"
-                                : "text-success",
-                          )}
-                        >
-                          最坏净毛利 {row.worst_net_margin_pct.toFixed(1)}%
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-center align-middle tabular-nums">
-                        <span
-                          className={cn(
-                            "inline-flex rounded-[var(--ui-radius)] border px-2 py-0.5 text-xs font-semibold",
-                            row.single_provider_risk
-                              ? "border-danger/40 bg-danger/10 text-danger"
-                              : "border-success/40 bg-success/10 text-success",
-                          )}
-                        >
-                          {row.unique_providers} / {row.min_unique_providers} 家 ({row.active_accounts}号)
-                        </span>
-                      </TableCell>
-                      <TableCell className="align-middle text-xs">
-                        {row.issues.length === 0 ? (
-                          <span className="text-success">多厂商且毛利健康</span>
-                        ) : (
-                          <div className="space-y-0.5">
-                            {row.issues.map((issue) => (
-                              <div key={issue} className="text-warning">
-                                · {issue}
-                              </div>
-                            ))}
-                            {row.standby_candidates?.length > 0 ? (
-                              <div className="text-[11px] text-muted-foreground">
-                                候选备胎：{row.standby_candidates[0].channel_name}·{row.standby_candidates[0].upstream_group}（折后{" "}
-                                {row.standby_candidates[0].effective_ratio.toFixed(4)}×）
-                              </div>
+                            <span className="text-xs font-medium text-foreground">{act.title}</span>
+                            {isHighlighted ? (
+                              <Badge variant="outline" className="rounded-[var(--ui-radius)] border-brand/45 bg-brand/12 px-1.5 py-0 text-[10px] text-brand">
+                                通知定位
+                              </Badge>
                             ) : null}
+                            <span className="text-[11px] text-muted-foreground">{relativeTime(act.updated_at)}</span>
                           </div>
-                        )}
-                      </TableCell>
-                    </TableRow>
+                          <p className="text-xs leading-5 text-muted-foreground">{act.summary}</p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <Button
+                            type="button"
+                            size="sm"
+                            className="h-7 gap-1 rounded-[var(--ui-radius)] px-2.5 text-xs"
+                            disabled={busyActionID === act.id || overview?.write_disabled}
+                            onClick={() => void handleAction(act, "apply")}
+                          >
+                            <Check className="size-3.5" />
+                            一键采纳
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 rounded-[var(--ui-radius)] px-2 text-xs text-muted-foreground"
+                            disabled={busyActionID === act.id}
+                            onClick={() => void handleAction(act, "dismiss")}
+                            aria-label="忽略该待办"
+                            title="忽略该待办"
+                          >
+                            <X className="size-3.5" />
+                          </Button>
+                        </div>
+                      </div>
                     )
                   })}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Recent Auto Actions with 1-Click Rollback */}
-      {(overview?.recent_auto_actions?.length ?? 0) > 0 ? (
-        <Card className="ops-surface rounded-[var(--ui-panel-radius)] border shadow-none">
-          <CardHeader className="px-4 py-3">
-            <CardTitle className="text-sm font-semibold">最近自动止损 / 执行审计（支持一键回滚）</CardTitle>
-          </CardHeader>
-          <CardContent className="px-4 pb-4 pt-0">
-            <div className="divide-y divide-border/60 rounded-[var(--ui-radius)] border border-border/70">
-              {overview!.recent_auto_actions.map((act) => (
-                <div key={act.id} className="flex flex-col gap-2 px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="min-w-0 space-y-0.5">
-                    <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                      <Badge variant="outline" className="rounded-[var(--ui-radius)] px-1.5 py-0 text-[10px]">
-                        {act.status === "auto_applied" ? "自动执行" : act.status === "rolled_back" ? "已回滚" : "人工采纳"}
-                      </Badge>
-                      <span className="font-medium">{act.title}</span>
-                      <span className="text-[11px] text-muted-foreground">{relativeTime(act.updated_at)}</span>
-                    </div>
-                    <p className="text-[11px] text-muted-foreground">{act.summary}</p>
-                  </div>
-                  {act.can_rollback ? (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      className="h-7 shrink-0 gap-1 rounded-[var(--ui-radius)] px-2 text-xs"
-                      disabled={busyActionID === act.id || overview?.write_disabled}
-                      onClick={() => void handleAction(act, "rollback")}
-                    >
-                      <RotateCcw className="size-3" />
-                      一键回滚
-                    </Button>
-                  ) : null}
                 </div>
-              ))}
-            </div>
+                <DataPagination
+                  page={safePendingPage}
+                  pageSize={pendingPageSize}
+                  total={filteredPending.length}
+                  pageSizeOptions={PENDING_PAGE_SIZES}
+                  onPageChange={setPendingPage}
+                  onPageSizeChange={(next) => {
+                    setPendingPageSize(next)
+                    setPendingPage(1)
+                  }}
+                  itemLabel="条待办"
+                />
+              </>
+            )}
           </CardContent>
-        </Card>
-      ) : null}
+        ) : workspaceTab === "matrix" ? (
+          <CardContent className="p-0">
+            {filteredMatrix.length === 0 ? (
+              <div className="p-4">
+                <EmptyState
+                  compact
+                  title={matrixRows.length === 0 ? "暂无活跃盈利分组数据" : "当前筛选下无异常分组"}
+                  description={matrixRows.length === 0 ? (overview?.sub2api_error || "请检查 Sub2API 数据库连接。") : "所有分组均满足当前筛选健康标准。"}
+                />
+              </div>
+            ) : (
+              <>
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader className="bg-muted/35">
+                      <TableRow>
+                        <TableHead className="pl-4">分组 / 平台</TableHead>
+                        <TableHead className="text-right">售价 / 净售价</TableHead>
+                        <TableHead className="text-right">成本区间 (最坏毛利)</TableHead>
+                        <TableHead className="text-center">独立上游厂商</TableHead>
+                        <TableHead className="pr-4">体检诊断与推荐备胎</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {visibleMatrix.map((row) => {
+                        const isHighlighted = Boolean(highlightGroupID && highlightGroupID === row.group_id)
+                        return (
+                          <TableRow
+                            key={row.group_id}
+                            ref={isHighlighted ? highlightedRowRef : undefined}
+                            className={cn(isHighlighted && "bg-brand/8 ring-1 ring-inset ring-brand/40")}
+                          >
+                            <TableCell className="pl-4 align-middle">
+                              <div className="flex flex-wrap items-center gap-1.5 text-xs font-medium">
+                                <span>{row.group_name}</span>
+                                <Badge variant="outline" className="rounded-[var(--ui-radius)] px-1.5 py-0 text-[10px]">
+                                  #{row.group_id} · {row.platform}
+                                </Badge>
+                                {isHighlighted ? (
+                                  <Badge variant="outline" className="rounded-[var(--ui-radius)] border-brand/45 bg-brand/12 px-1.5 py-0 text-[10px] text-brand">
+                                    通知定位
+                                  </Badge>
+                                ) : null}
+                              </div>
+                              <div className="mt-0.5 flex flex-wrap gap-1">
+                                {(row.capability_tags ?? []).map((t) => (
+                                  <span key={t} className="text-[10px] text-muted-foreground">
+                                    #{t}
+                                  </span>
+                                ))}
+                              </div>
+                            </TableCell>
+                            <TableCell className="text-right align-middle text-xs tabular-nums">
+                              <div className="font-semibold">{row.sell_rate.toFixed(4)}×</div>
+                              <div className="text-[11px] text-muted-foreground">净 {row.net_sell_rate.toFixed(4)}×</div>
+                            </TableCell>
+                            <TableCell className="text-right align-middle text-xs tabular-nums">
+                              <div>
+                                {row.min_cost.toFixed(3)} ~ {row.max_cost.toFixed(3)}×
+                              </div>
+                              <div
+                                className={cn(
+                                  "text-[11px] font-semibold",
+                                  row.worst_net_margin_pct < (policyDraft?.min_net_margin_pct ?? 5)
+                                    ? "text-danger"
+                                    : row.worst_net_margin_pct < 15
+                                      ? "text-warning"
+                                      : "text-success",
+                                )}
+                              >
+                                最坏净毛利 {row.worst_net_margin_pct.toFixed(1)}%
+                              </div>
+                            </TableCell>
+                            <TableCell className="text-center align-middle tabular-nums">
+                              <span
+                                className={cn(
+                                  "inline-flex rounded-[var(--ui-radius)] border px-2 py-0.5 text-xs font-semibold",
+                                  row.single_provider_risk
+                                    ? "border-danger/40 bg-danger/10 text-danger"
+                                    : "border-success/40 bg-success/10 text-success",
+                                )}
+                              >
+                                {row.unique_providers} / {row.min_unique_providers} 家 ({row.active_accounts}号)
+                              </span>
+                            </TableCell>
+                            <TableCell className="pr-4 align-middle text-xs">
+                              {row.issues.length === 0 ? (
+                                <span className="text-success">多厂商且毛利健康</span>
+                              ) : (
+                                <div className="space-y-0.5">
+                                  {row.issues.map((issue) => (
+                                    <div key={issue} className="text-warning">
+                                      · {issue}
+                                    </div>
+                                  ))}
+                                  {row.standby_candidates?.length > 0 ? (
+                                    <div className="text-[11px] text-muted-foreground">
+                                      候选备胎：{row.standby_candidates[0].channel_name}·{row.standby_candidates[0].upstream_group}（折后{" "}
+                                      {row.standby_candidates[0].effective_ratio.toFixed(4)}×）
+                                    </div>
+                                  ) : null}
+                                </div>
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        )
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+                <DataPagination
+                  page={safeMatrixPage}
+                  pageSize={matrixPageSize}
+                  total={filteredMatrix.length}
+                  pageSizeOptions={TABLE_PAGE_SIZES}
+                  onPageChange={setMatrixPage}
+                  onPageSizeChange={(next) => {
+                    setMatrixPageSize(next)
+                    setMatrixPage(1)
+                  }}
+                  itemLabel="个分组"
+                />
+              </>
+            )}
+          </CardContent>
+        ) : (
+          <CardContent className="p-0">
+            {auditActions.length === 0 ? (
+              <div className="p-4">
+                <EmptyState
+                  compact
+                  title="暂无自动止损或人工采纳记录"
+                  description="触发自动止损或一键采纳待办后，审计记录与一键回滚入口会出现在这里。"
+                />
+              </div>
+            ) : (
+              <>
+                <div className="divide-y divide-border/60">
+                  {visibleAudits.map((act) => (
+                    <div key={act.id} className="flex flex-col gap-2 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                          <Badge variant="outline" className="rounded-[var(--ui-radius)] px-1.5 py-0 text-[10px]">
+                            {act.status === "auto_applied" ? "自动执行" : act.status === "rolled_back" ? "已回滚" : "人工采纳"}
+                          </Badge>
+                          <span className="font-medium">{act.title}</span>
+                          <span className="text-[11px] text-muted-foreground">{relativeTime(act.updated_at)}</span>
+                        </div>
+                        <p className="text-[11px] text-muted-foreground">{act.summary}</p>
+                      </div>
+                      {act.can_rollback ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-7 shrink-0 gap-1 rounded-[var(--ui-radius)] px-2 text-xs"
+                          disabled={busyActionID === act.id || overview?.write_disabled}
+                          onClick={() => void handleAction(act, "rollback")}
+                        >
+                          <RotateCcw className="size-3" />
+                          一键回滚
+                        </Button>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
+                <DataPagination
+                  page={safeAuditPage}
+                  pageSize={auditPageSize}
+                  total={auditActions.length}
+                  pageSizeOptions={TABLE_PAGE_SIZES}
+                  onPageChange={setAuditPage}
+                  onPageSizeChange={(next) => {
+                    setAuditPageSize(next)
+                    setAuditPage(1)
+                  }}
+                  itemLabel="条审计"
+                />
+              </>
+            )}
+          </CardContent>
+        )}
+      </Card>
     </div>
   )
 }

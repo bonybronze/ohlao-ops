@@ -246,14 +246,17 @@ describe("KeyHubPanel & AutopilotInboxPanel", () => {
 
     render(<AutopilotInboxPanel highlightGroupID={174} />)
 
+    // 1. highlightGroupID=174 仅在矩阵中存在，自动切至「分组体检矩阵」定位高亮；护栏参数默认折叠
     expect(await screen.findByText("ChatGPT 官Key")).toBeTruthy()
     expect(screen.getByText("1 / 2 家 (1号)")).toBeTruthy()
-    expect(screen.getByText(/贵杂号拖死差价/)).toBeTruthy()
-    // 详细护栏参数默认折叠，避免霸占首屏待办与体检矩阵重心
+    expect(screen.getByText("通知定位")).toBeTruthy()
     expect(screen.queryByText("净毛利止损红线 (%)")).toBeNull()
     fireEvent.click(screen.getByRole("button", { name: /护栏参数/ }))
     expect(screen.getByText("净毛利止损红线 (%)")).toBeTruthy()
 
+    // 2. 切换至「变动待办箱」并执行一键采纳
+    fireEvent.click(screen.getByRole("button", { name: /变动待办箱/ }))
+    expect(await screen.findByText(/贵杂号拖死差价/)).toBeTruthy()
     fireEvent.click(screen.getByRole("button", { name: /一键采纳/ }))
     await waitFor(() => {
       expect(apiFetchMock).toHaveBeenCalledWith(
@@ -262,7 +265,9 @@ describe("KeyHubPanel & AutopilotInboxPanel", () => {
       )
     })
 
-    fireEvent.click(screen.getByRole("button", { name: /一键回滚/ }))
+    // 3. 切换至「执行审计与回滚」执行一键回滚
+    fireEvent.click(screen.getByRole("button", { name: /执行审计与回滚/ }))
+    fireEvent.click(await screen.findByRole("button", { name: /一键回滚/ }))
     await waitFor(() => {
       expect(apiFetchMock).toHaveBeenCalledWith(
         "/ohlao/autopilot/actions/41/rollback",

@@ -1,7 +1,9 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react"
 import { Link, useLocation } from "react-router-dom"
-import { Check, ChevronDown, Copy, ExternalLink, LogOut, Minus, MoreHorizontal, Palette, Pencil, Plus, Power, RefreshCw, Search, Settings, Square, X } from "lucide-react"
+import { Check, ChevronDown, Copy, ExternalLink, LogOut, Minus, Moon, MoreHorizontal, Palette, Pencil, Plus, Power, RefreshCw, Search, Settings, Square, Sun, X } from "lucide-react"
+import { useTheme } from "next-themes"
 import { openCommandPalette } from "@/components/command-palette"
+import { withThemeTransition } from "@/lib/theme-transition"
 import {
   closeDesktopWindow,
   isDesktopWindowMaximized,
@@ -89,6 +91,8 @@ function isMacPlatform() {
 
 export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {}) {
   const isMac = useMemo(() => isMacPlatform(), [])
+  const { resolvedTheme, setTheme } = useTheme()
+  const isDarkTheme = resolvedTheme === "dark"
   const location = useLocation()
   const { username, authDisabled, logout } = useAuth()
   const { openAddSite, openAddPool, openEditSite } = useAddOwnedSite()
@@ -456,6 +460,23 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
             </Button>
           </TooltipTrigger>
           <TooltipContent side="bottom" className="text-xs">GitHub 项目仓库</TooltipContent>
+        </Tooltip>
+        <Tooltip delayDuration={200}>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-8 rounded-[var(--ui-radius)]"
+              onClick={() => withThemeTransition(() => setTheme(isDarkTheme ? "light" : "dark"))}
+              aria-label={isDarkTheme ? "切换浅色模式" : "切换深色模式"}
+            >
+              {isDarkTheme ? <Sun className="size-3.5" /> : <Moon className="size-3.5" />}
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" className="text-xs">
+            {isDarkTheme ? "切换浅色模式" : "切换深色模式"}
+          </TooltipContent>
         </Tooltip>
         <Popover modal open={appearanceOpen} onOpenChange={handleAppearanceOpenChange}>
           <PopoverTrigger asChild>
