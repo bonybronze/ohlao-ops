@@ -22,6 +22,8 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { useConfirm } from "@/components/ui/confirm-dialog"
+import { Input } from "@/components/ui/input"
 import {
   Dialog,
   DialogContent,
@@ -204,6 +206,7 @@ export function GroupRateMonitorPanel({
   const [gridColumns, setGridColumns] = useState<RateGridColumnCount>("4")
   const [groupRateDrafts, setGroupRateDrafts] = useState<Record<string, string>>({})
   const [savingGroupRate, setSavingGroupRate] = useState<string | null>(null)
+  const { confirm, dialog: confirmDialog } = useConfirm()
   const groups = useMemo(
     () => buildGroupRateMonitor(entries),
     [entries],
@@ -242,7 +245,7 @@ export function GroupRateMonitorPanel({
     })
   }, [groups])
 
-  async function toggleAccount(entry: OHLaoRateMonitorEntry, next: boolean) {
+  async function toggleAccount(entry: OHLaoRateMonitorEntry, next: boolean, skipUndoToast = false) {
     setBusyAccount(entry.account_id)
     try {
       await apiFetch(`/ohlao/scheduler/accounts/${entry.account_id}/${next ? "resume" : "pause"}`, {
@@ -253,7 +256,19 @@ export function GroupRateMonitorPanel({
             : `pause from OHLao Ops rate monitor: ${entry.local_group} margin ${formatMargin(entry.margin)}`,
         }),
       })
-      toast.success(`${entry.account_name} 已${next ? "恢复" : "暂停"}调度`)
+      if (skipUndoToast) {
+        toast.success(`已撤销，${entry.account_name} 已${next ? "恢复" : "暂停"}调度`)
+      } else {
+        toast.success(`${entry.account_name} 已${next ? "恢复" : "暂停"}调度`, {
+          duration: 5200,
+          action: {
+            label: "撤销",
+            onClick: () => {
+              void toggleAccount(entry, !next, true)
+            },
+          },
+        })
+      }
       onRefresh()
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "操作失败")
@@ -272,12 +287,21 @@ export function GroupRateMonitorPanel({
 
   async function saveGroupRate(group: GroupRateMonitorCard) {
     const key = groupRateCardKey(group)
+    if (savingGroupRate === key) return
     const raw = (groupRateDrafts[key] ?? "").trim()
     const rate = Number(raw)
     if (!raw || !Number.isFinite(rate) || rate < 0 || rate > 100) {
       toast.error("请输入 0 到 100 之间的倍率")
       return
     }
+    const currentLabel = group.local_ratios.length > 0 ? group.local_ratios.map(formatRatio).join(" / ") : "未设置"
+    const ok = await confirm({
+      title: `确认修改线上分组「${group.group_name}」倍率？`,
+      description: `将直接写入 Sub2API 线上配置：当前我方倍率 ${currentLabel} → 新倍率 ${formatRatio(rate)}，保存后立即对线上计费生效。`,
+      confirmLabel: "确认写入线上",
+      destructive: rate === 0,
+    })
+    if (!ok) return
     setSavingGroupRate(key)
     try {
       await apiFetch("/ohlao/groups/rate", {
@@ -404,7 +428,7 @@ export function GroupRateMonitorPanel({
                     </p>
                   </div>
                   <div className="flex w-full max-w-md items-center gap-2">
-                    <input
+                    <Input
                       type="number"
                       min="0"
                       max="100"
@@ -413,9 +437,13 @@ export function GroupRateMonitorPanel({
                       disabled={!canWrite || savingGroupRate === selectedGroupKey}
                       onChange={(event) => setGroupRateDraft(selectedGroup, event.target.value)}
                       onKeyDown={(event) => {
-                        if (event.key === "Enter") saveGroupRate(selectedGroup)
+                        if (event.nativeEvent.isComposing || event.keyCode === 229) return
+                        if (event.key === "Enter" && canSaveSelectedGroupRate && savingGroupRate !== selectedGroupKey) {
+                          event.preventDefault()
+                          void saveGroupRate(selectedGroup)
+                        }
                       }}
-                      className="h-9 min-w-0 flex-1 rounded-md border border-border bg-background px-3 font-mono text-sm outline-none focus:border-brand"
+                      className="h-9 min-w-0 flex-1 rounded-md border border-border bg-background px-3 font-mono text-sm"
                     />
                     <Button
                       type="button"
@@ -441,14 +469,14 @@ export function GroupRateMonitorPanel({
                 <Badge variant="outline">上游倍率 {formatRatioRange(selectedGroup.upstream_ratios)}</Badge>
               </div>
               <div className="max-h-[64vh] overflow-y-auto rounded-lg border border-border">
-                <Table className="w-full min-w-[940px] table-fixed" ariaLabel="倍率守护渠道明细表">
+                <Table className="w-full min-w-[1060px] table-fixed" ariaLabel="倍率守护渠道明细表">
                   <colgroup>
-                    <col className="w-[18%]" />
-                    <col className="w-[14%]" />
+                    <col className="w-[17%]" />
+                    <col className="w-[12%]" />
                     <col className="w-[9%]" />
-                    <col className="w-[18%]" />
-                    <col className="w-[11%]" />
-                    <col className="w-[11%]" />
+                    <col className="w-[16%]" />
+                    <col className="w-[13%]" />
+                    <col className="w-[14%]" />
                     <col className="w-[10%]" />
                     <col className="w-[9%]" />
                   </colgroup>
@@ -483,25 +511,25 @@ export function GroupRateMonitorPanel({
                             <div className="mt-0.5 truncate text-xs text-muted-foreground" title={entry.upstream_group_description}>{entry.upstream_group_description}</div>
                           ) : null}
                         </TableCell>
-                        <TableCell className="font-mono text-sm">
+                        <TableCell className="whitespace-normal font-mono text-sm">
                           <div>{formatRatio(entry.upstream_ratio)}</div>
                           {entry.channel_discount_rate != null && Math.abs(entry.channel_discount_rate - 1) > 0.0001 && entry.effective_upstream_ratio != null ? (
-                            <div className="mt-0.5 inline-flex items-center rounded bg-brand/10 px-1.5 py-0.5 text-xs text-brand whitespace-nowrap">
+                            <div className="mt-0.5 inline-flex items-center rounded bg-brand/10 px-1.5 py-0.5 text-xs text-brand">
                               折后 ×{formatRatio(entry.effective_upstream_ratio)}
                             </div>
                           ) : null}
                           {entry.channel_quota_cny_rate != null && Math.abs(entry.channel_quota_cny_rate - 1) > 0.0001 ? (
-                            <div className="mt-0.5 inline-flex items-center rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground whitespace-nowrap">
+                            <div className="mt-0.5 inline-flex items-center rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
                               ¥{entry.channel_quota_cny_rate.toFixed(2)}/刀
                             </div>
                           ) : null}
                         </TableCell>
-                        <TableCell>
-                          <span className={cn("rounded-full px-2 py-0.5 font-mono text-xs whitespace-nowrap", rateEntryMarginToneClass(entry))}>
+                        <TableCell className="whitespace-normal">
+                          <span className={cn("inline-block rounded-full px-2 py-0.5 font-mono text-xs", rateEntryMarginToneClass(entry))}>
                             {formatMargin(entry.margin)}
                           </span>
                           {entry.channel_discount_rate != null && Math.abs(entry.channel_discount_rate - 1) > 0.0001 && entry.effective_margin != null ? (
-                            <div className="mt-1 font-mono text-xs text-muted-foreground whitespace-nowrap">
+                            <div className="mt-1 font-mono text-xs text-muted-foreground">
                               折后差额 {formatMargin(entry.effective_margin)}
                             </div>
                           ) : null}
@@ -542,6 +570,7 @@ export function GroupRateMonitorPanel({
           </div>
         </DialogContent>
       </Dialog>
+      {confirmDialog}
     </>
   )
 }

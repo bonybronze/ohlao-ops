@@ -1,19 +1,25 @@
 "use client"
 
-import { Link, useNavigate } from "react-router-dom"
+import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import { Database, KeyRound, Sparkles } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/ui/page-header"
 import { InstanceDataNotice } from "@/components/monitor/instance-data-notice"
 import { Sub2APIRequiredNotice } from "@/components/monitor/sub2api-required-notice"
-import { KeyHubPanel } from "@/features/channel-keys/key-hub-panel"
+import { KeyHubPanel, type KeyHubFilter } from "@/features/channel-keys/key-hub-panel"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import { useSystemCapabilities } from "@/lib/queries"
+import { runViewTransition } from "@/lib/view-transition"
+
+const VALID_FILTERS = new Set<KeyHubFilter>(["all", "invalid", "arbitrage", "inverted", "unlinked", "standby"])
 
 export default function KeyHubPage() {
   const { isMainInstance } = useOpsWorkspace()
   const capabilities = useSystemCapabilities()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const rawFilter = (searchParams.get("filter") || "").toLowerCase() as KeyHubFilter
+  const initialFilter = VALID_FILTERS.has(rawFilter) ? rawFilter : undefined
 
   if (!isMainInstance) {
     return (
@@ -61,7 +67,14 @@ export default function KeyHubPage() {
         }
       />
 
-      <KeyHubPanel onOpenChannel={(chID) => navigate(`/channels/keys?channel_id=${chID}`)} />
+      <KeyHubPanel
+        initialFilter={initialFilter}
+        onOpenChannel={(chID) =>
+          runViewTransition(() => navigate(`/channels/keys?channel_id=${chID}`), {
+            focusSelector: "#workspace-content",
+          })
+        }
+      />
     </div>
   )
 }

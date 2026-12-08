@@ -9,9 +9,11 @@ vi.mock("@/lib/api", () => ({
   apiFetch: (...args: unknown[]) => apiFetchMock(...args),
 }))
 
+const toastSuccessMock = vi.fn()
+
 vi.mock("sonner", () => ({
   toast: {
-    success: vi.fn(),
+    success: (...args: unknown[]) => toastSuccessMock(...args),
     error: vi.fn(),
     warning: vi.fn(),
   },
@@ -20,6 +22,7 @@ vi.mock("sonner", () => ({
 describe("KeyHubPanel & AutopilotInboxPanel", () => {
   beforeEach(() => {
     apiFetchMock.mockReset()
+    toastSuccessMock.mockReset()
   })
 
   it("renders cross-channel Key Hub items, filters arbitrage, and toggles standby", async () => {
@@ -246,17 +249,31 @@ describe("KeyHubPanel & AutopilotInboxPanel", () => {
 
     render(<AutopilotInboxPanel highlightGroupID={174} />)
 
-    // 1. highlightGroupID=174 仅在矩阵中存在，自动切至「分组体检矩阵」定位高亮；护栏参数默认折叠
+    // 1. highlightGroupID=174 仅在矩阵中存在，自动切至「分组体检矩阵」定位高亮；护栏参数默认折叠且显示自解释边界提示
     expect(await screen.findByText("ChatGPT 官Key")).toBeTruthy()
+    expect(screen.getByText(/T0 自动止损生效中/)).toBeTruthy()
     expect(screen.getByText("1 / 2 家 (1号)")).toBeTruthy()
     expect(screen.getByText("通知定位")).toBeTruthy()
     expect(screen.queryByText("净毛利止损红线 (%)")).toBeNull()
     fireEvent.click(screen.getByRole("button", { name: /护栏参数/ }))
     expect(screen.getByText("净毛利止损红线 (%)")).toBeTruthy()
 
-    // 2. 切换至「变动待办箱」并执行一键采纳
+    // 2. 切换至「变动待办箱」：先验证渐进式披露「详情」展开与忽略-撤销窗，再执行一键采纳
     fireEvent.click(screen.getByRole("button", { name: /变动待办箱/ }))
     expect(await screen.findByText(/贵杂号拖死差价/)).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "详情" }))
+    expect(screen.getByText(/目标分组/)).toBeTruthy()
+
+    // 忽略待办 -> 乐观移出 -> 点击 Toast 撤销立即原地恢复，且未提交后端 /dismiss
+    fireEvent.click(screen.getByRole("button", { name: "忽略该待办" }))
+    expect(screen.queryByText(/贵杂号拖死差价/)).toBeNull()
+    const dismissToastOpts = toastSuccessMock.mock.calls.at(-1)?.[1] as { action?: { label: string; onClick: () => void } } | undefined
+    expect(dismissToastOpts?.action?.label).toBe("撤销")
+    dismissToastOpts?.action?.onClick()
+    expect(await screen.findByText(/贵杂号拖死差价/)).toBeTruthy()
+    expect(apiFetchMock).not.toHaveBeenCalledWith("/ohlao/autopilot/actions/42/dismiss", expect.anything())
+
+    // 正式一键采纳并检查撤销回滚 Toast 动作
     fireEvent.click(screen.getByRole("button", { name: /一键采纳/ }))
     await waitFor(() => {
       expect(apiFetchMock).toHaveBeenCalledWith(

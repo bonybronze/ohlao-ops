@@ -338,7 +338,24 @@ export default function AnalysisChannelsPage() {
                 ))}
                 {!loading && visibleRows.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={8} className="h-24 text-center text-xs text-muted-foreground">当前筛选没有匹配的渠道记录。</TableCell>
+                    <TableCell colSpan={8} className="py-10 text-center">
+                      <p className="text-sm font-medium text-foreground">当前筛选没有匹配的渠道记录</p>
+                      {(searchQuery.trim() !== "" || profitFilter !== "all" || activeOnly) ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="mt-2.5 h-8 text-xs"
+                          onClick={() => {
+                            setSearchQuery("")
+                            setProfitFilter("all")
+                            setActiveOnly(false)
+                          }}
+                        >
+                          重置全部筛选
+                        </Button>
+                      ) : null}
+                    </TableCell>
                   </TableRow>
                 ) : null}
               </TableBody>

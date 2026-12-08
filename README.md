@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Author: ohlao](https://img.shields.io/badge/Author-ohlao-111827.svg)
-[![Release: v1.6.3](https://img.shields.io/badge/Release-v1.6.3-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.6.3)
+[![Release: v1.7.0](https://img.shields.io/badge/Release-v1.7.0-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.7.0)
 ![QQ交流群: 260789529](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-260789529-12B7F5.svg)
 
 API 中转运维、安全防护、动态调度与双轨核账工作台（MIT License）。支持 **纯上游独立运行** 与 **Sub2API / NewAPI 深度联动**，提供 Docker 多架构镜像及 **零 CGO 桌面端**（Windows `.exe`/`.zip`、macOS `.app`/`.command`、Linux）。
@@ -54,8 +54,8 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 
 ### 方式一：客户端 / 桌面端（免 Docker，开箱即用）
 
-前往 [GitHub Releases v1.6.3](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.6.3) 下载：
-- **Windows**：直接双击 `ohlao-ops-desktop-v1.6.3-windows-amd64.exe`（或下载 `.zip` 解压运行，命令行带 `-portable` 参数可将数据存于同级 `data/` 目录）。
+前往 [GitHub Releases v1.7.0](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.7.0) 下载：
+- **Windows**：直接双击 `ohlao-ops-desktop-v1.7.0-windows-amd64.exe`（或下载 `.zip` 解压运行，命令行带 `-portable` 参数可将数据存于同级 `data/` 目录）。
 - **macOS (Apple Silicon / Intel)**：下载对应 `macos-arm64.zip` 或 `macos-amd64.zip`，解压后双击 `OHLao Ops.app`；首次解除系统隔离或启用便携模式可双击同级 `ohlao-ops-desktop-portable.command`。
 - **Linux**：下载 `linux-amd64.tar.gz` 解压运行 `./ohlao-ops-desktop`（支持 `-portable`）。
 
@@ -68,7 +68,7 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 | **Sub2API 同机共享** | `docker compose -f deploy/docker-compose.sub2api-shared.yml up -d` | 内网零公网暴露直连同机 Sub2API（推荐） |
 
 > 首次部署先执行 `cp .env.example .env` 修改 `APP_SECRET`、`ADMIN_PASSWORD` 与 `OPS_DATABASE_PASSWORD`。
-> 预构建多架构镜像：`docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.6.3`；如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
+> 预构建多架构镜像：`docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.7.0`；如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
 
 ---
 
@@ -79,7 +79,7 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 python scripts/release.py verify
 
 # 构建桌面全端产物（Windows .exe/.zip、macOS arm64/amd64 .app.zip、Linux tar.gz）
-python scripts/build-desktop.py --all --version v1.6.3
+python scripts/build-desktop.py --all --version v1.7.0
 ```
 
 ---
@@ -89,7 +89,9 @@ python scripts/build-desktop.py --all --version v1.6.3
 - 详细文档：[快速开始](docs/quickstart.md) · [Sub2API 联动教程](docs/sub2api-integration.md) · [反向代理与子路径](docs/reverse-proxy.md) · [系统架构](docs/architecture.md) · [部署说明](deploy/README.md) · [模块约定](DESIGN.md) · [安全报告](SECURITY.md)
 
 <details>
-<summary>历史版本更新记录（v1.1.0 ~ v1.6.3）</summary>
+<summary>历史版本更新记录（v1.1.0 ~ v1.7.0）</summary>
+
+- **v1.7.0**：全站九大交互体验哲学全面升级（自解释、渐进式披露、空间连续性、键盘优先与指令化、乐观更新、撤销优于确认、边缘状态打磨、上下文感知、意图驱动）：① **键盘优先与指令化**：新增全站键盘导航层（`/` 一键聚焦当前页搜索框并显示自解释 `/` 徽章、`G`+`H/A/K/C/R/S/,` 弦键全站极速直达与底部浮动提示、`R` 刷新当前视图）；全局命令面板升级支持多词模糊分词搜索、最近使用记录、快捷键回显与 `page-context-actions` 上下文专属指令注册；② **上下文感知与意图驱动**：智能调控、全网密钥池与单渠道密钥按页面自动注入专属 `Ctrl/⌘+K` 操作，命令面板新增「处理 P0 紧急止损」「排查单点容灾」「寻找低价替补密钥」「清理失效密钥」「排查官方故障」「核对今日盈亏」等自然运维意图任务；工作台态势条 P0 / 失效 / 低价全面升级为可点击意图直达胶囊并透传 URL 预筛参数；③ **乐观更新与撤销优于确认**：全网密钥池预备池切换与智能调控采纳/回滚全部 0ms 乐观响应（失败精准还原）并在 Toast 内嵌即时「撤销 / 一键回滚」按钮；忽略待办升级为「5 秒撤销窗延迟提交」，取消破坏性二次确认弹窗打断；④ **自解释、渐进式披露、空间连续性与边缘状态打磨**：智能调控护栏条随开关/模式动态呈现白话行为边界与未保存提醒、待办项支持默认两行极简与按需展开目标详情、密钥池健康态胶囊补齐自解释语义提示；封装原生 `startViewTransition` 渐进增强工具（含减弱动效豁免与无障碍焦点路由）；新增全站断网/恢复感知条、错误态一键复制排查详情及多列表空结果态一键重置筛选。
 
 - **v1.6.3**：全站数据列表字号提档与固定比例列宽重构（消除宽屏中间大片留空与右侧操作列裁切）：① **基础表格组件提档**：升级 [table.tsx](frontend/components/ui/table.tsx) 表头为 `h-10 / 0.8125rem`、单元格默认 `py-2.5 / text-sm`（14px 随全局字号滑块弹性缩放），全面清除各核心列表中的 `10px/11px` 细小字号，统一「主文 14px + 辅助信息/胶囊 12px」清晰层次；② **全站 15 处核心数据列表升级 `table-fixed` + 科学 `<colgroup>` 比例约束**：重点重构全网密钥池 (`/channels/key-hub`)、单渠道密钥 (`/channels/keys`)、智能调控待办与分组体检矩阵 (`/autopilot`)、渠道毛利排行 (`/analysis/channels`)、自动调价 (`/rates/auto-pricing`)、套餐账 (`/ledger/subscriptions`)、充值汇总与明细 (`/ledger/recharges`)、运行总览分组表 (`/runtime`)、历史日结对账表 (`/ledger`)、动态调度/AI 建议与倍率守护详情表，杜绝长描述撑爆列表把右侧操作列挤出屏幕，同时彻底消灭左对齐弹性列与右对齐数值列之间的宽屏大段空白。
 

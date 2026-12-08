@@ -37,21 +37,24 @@ export function Segmented<T extends string = string>({
     syncKey: `${value}::${optionsSignature}`,
   })
 
+  const enabledIndices = options
+    .map((item, idx) => (!item.disabled ? idx : -1))
+    .filter((idx) => idx >= 0)
+  const currentIdx = options.findIndex((item) => item.value === value)
+  const fallbackTabIdx = enabledIndices[0] ?? 0
+
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    const enabledIndices = options
-      .map((item, idx) => (!item.disabled ? idx : -1))
-      .filter((idx) => idx >= 0)
     if (enabledIndices.length === 0) return
 
-    const currentIdx = options.findIndex((item) => item.value === value)
     const enabledPos = enabledIndices.indexOf(currentIdx)
+    const safePos = enabledPos >= 0 ? enabledPos : 0
     let nextOptionIdx: number | null = null
 
     if (event.key === "ArrowRight") {
-      nextOptionIdx = enabledIndices[(enabledPos + 1) % enabledIndices.length]
+      nextOptionIdx = enabledIndices[(safePos + 1) % enabledIndices.length]
     } else if (event.key === "ArrowLeft") {
       nextOptionIdx =
-        enabledIndices[(enabledPos - 1 + enabledIndices.length) % enabledIndices.length]
+        enabledIndices[(safePos - 1 + enabledIndices.length) % enabledIndices.length]
     } else if (event.key === "Home") {
       nextOptionIdx = enabledIndices[0]
     } else if (event.key === "End") {
@@ -87,8 +90,9 @@ export function Segmented<T extends string = string>({
           height: "var(--ui-tab-indicator-h, calc(100% - 4px))",
         }}
       />
-      {options.map((option) => {
+      {options.map((option, idx) => {
         const active = value === option.value
+        const isTabStop = active || (currentIdx < 0 && idx === fallbackTabIdx)
         return (
           <Button
             key={option.value}
@@ -96,10 +100,11 @@ export function Segmented<T extends string = string>({
             size="sm"
             variant={active ? "default" : "ghost"}
             disabled={option.disabled}
+            tabIndex={option.disabled ? -1 : isTabStop ? 0 : -1}
             aria-pressed={active}
             onClick={() => onValueChange(option.value)}
             className={cn(
-              "h-7 w-auto max-w-none shrink-0 gap-1.5 whitespace-nowrap rounded-[max(0px,calc(var(--ui-radius)-2px))] px-3 text-xs",
+              "min-h-7 h-auto w-auto max-w-none shrink-0 gap-1.5 whitespace-nowrap rounded-[max(0px,calc(var(--ui-radius)-2px))] px-3 py-1 text-xs",
               active && "text-primary-foreground",
             )}
           >

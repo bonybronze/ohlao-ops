@@ -2,17 +2,40 @@
  * 表单文本解析与本地日期时间转换公共纯函数。
  */
 
-/** 按换行或英文逗号切分文本并清理空白与空项。 */
+/** 归一化全角字符、零宽字符与常见粘贴修饰符。 */
+export function normalizeForgivingNumberText(value: string): string {
+  return value
+    .replace(/[\u200B-\u200D\uFEFF]/g, "")
+    .replace(/[\uFF01-\uFF5E]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
+    .replace(/\u3000/g, " ")
+    .replace(/[，,]/g, "")
+    .replace(/^[¥￥$]+/, "")
+    .replace(/[×xX]+$/, "")
+    .trim()
+}
+
+/** 宽容清洗 API Key / Token：去零宽字符、全角空白与误粘贴的 Bearer 前缀。 */
+export function normalizeSecretInput(value: string): string {
+  return value
+    .replace(/[\u200B-\u200D\uFEFF]/g, "")
+    .replace(/\u3000/g, " ")
+    .trim()
+    .replace(/^Bearer\s+/i, "")
+    .trim()
+}
+
+/** 按换行、中英文逗号、顿号或分号切分文本并清理空白与空项。 */
 export function splitLines(value: string): string[] {
   return value
-    .split(/\r?\n|,/)
+    .replace(/[\u200B-\u200D\uFEFF]/g, "")
+    .split(/\r?\n|[,，、;；]/)
     .map((item) => item.trim())
     .filter(Boolean)
 }
 
 /** 解析可选整数字段；空字符串返回 undefined，非法输入抛出提示错误。 */
 export function optionalInt(value: string): number | undefined {
-  const trimmed = value.trim()
+  const trimmed = normalizeForgivingNumberText(value)
   if (!trimmed) return undefined
   const n = Number(trimmed)
   if (!Number.isFinite(n)) throw new Error("请输入有效整数")
@@ -21,7 +44,7 @@ export function optionalInt(value: string): number | undefined {
 
 /** 解析可选浮点数字段；空字符串返回 undefined，非法输入抛出提示错误。 */
 export function optionalFloat(value: string): number | undefined {
-  const trimmed = value.trim()
+  const trimmed = normalizeForgivingNumberText(value)
   if (!trimmed) return undefined
   const n = Number(trimmed)
   if (!Number.isFinite(n)) throw new Error("请输入有效数字")

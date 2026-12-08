@@ -1,16 +1,23 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
-import { useNavigate } from "react-router-dom"
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
+import { useLocation, useNavigate } from "react-router-dom"
 import { useTheme } from "next-themes"
 import {
+  AlertTriangle,
+  ChartNoAxesCombined,
+  Clock,
   CornerDownLeft,
-  Gauge,
+  Globe2,
   Keyboard,
   LayoutGrid,
   Moon,
   RefreshCw,
   Search,
   Server,
+  ShieldAlert,
+  Sparkles,
   Sun,
+  Trash2,
+  type LucideIcon,
 } from "lucide-react"
 import { openShortcutHelp } from "@/components/shortcut-help-dialog"
 import {
@@ -22,12 +29,17 @@ import {
 import { Input } from "@/components/ui/input"
 import { useDesignPreferences } from "@/components/theme-provider"
 import { workspaceRouteCommands } from "@/lib/ops-navigation"
+import { useRegisteredPageCommands } from "@/lib/page-context-actions"
 import { useChannels } from "@/lib/queries"
 import { useTriggerRefresh } from "@/lib/refresh-context"
+import { withThemeTransition } from "@/lib/theme-transition"
+import { runViewTransition } from "@/lib/view-transition"
 import { channelTypeLabel } from "@/lib/format"
-import { cn } from "@/lib/utils"
+import { cn, safeStorageGet, safeStorageSet } from "@/lib/utils"
 
 export const OPEN_COMMAND_PALETTE_EVENT = "ohlao-ops:open-command-palette"
+const RECENT_COMMANDS_STORAGE_KEY = "ohlao_ops_recent_commands_v1"
+const MAX_RECENT_COMMANDS = 4
 
 export function openCommandPalette() {
   if (typeof window !== "undefined") {
@@ -35,24 +47,52 @@ export function openCommandPalette() {
   }
 }
 
+type CommandGroup = "当前页面" | "最近使用" | "意图直达" | "页面导航" | "快捷操作" | "上游渠道"
+
 interface PaletteCommand {
   id: string
-  group: "页面导航" | "快捷操作" | "上游渠道"
+  group: CommandGroup
   title: string
   subtitle?: string
   keywords: string
-  icon: typeof Gauge
+  icon: LucideIcon
+  shortcut?: string[]
   action: () => void
 }
 
+function readRecentCommandIDs(): string[] {
+  const raw = safeStorageGet(RECENT_COMMANDS_STORAGE_KEY)
+  if (!raw) return []
+  try {
+    const parsed = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter((item): item is string => typeof item === "string").slice(0, MAX_RECENT_COMMANDS)
+  } catch {
+    return []
+  }
+}
+
+function persistRecentCommandID(id: string, prev: string[]): string[] {
+  const next = [id, ...prev.filter((item) => item !== id)].slice(0, MAX_RECENT_COMMANDS)
+  safeStorageSet(RECENT_COMMANDS_STORAGE_KEY, JSON.stringify(next))
+  return next
+}
+
+function matchesMultiTokenQuery(item: PaletteCommand, rawQuery: string): boolean {
+  const tokens = rawQuery.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  if (tokens.length === 0) return true
+  const haystack = `${item.title} ${item.subtitle ?? ""} ${item.keywords}`.toLowerCase()
+  return tokens.every((token) => haystack.includes(token))
+}
+
 function HighlightText({ text, query }: { text: string; query: string }) {
-  const q = query.trim()
-  if (!q) return <>{text}</>
-  const idx = text.toLowerCase().indexOf(q.toLowerCase())
+  const firstToken = query.trim().split(/\s+/).filter(Boolean)[0] ?? ""
+  if (!firstToken) return <>{text}</>
+  const idx = text.toLowerCase().indexOf(firstToken.toLowerCase())
   if (idx < 0) return <>{text}</>
   const before = text.slice(0, idx)
-  const match = text.slice(idx, idx + q.length)
-  const after = text.slice(idx + q.length)
+  const match = text.slice(idx, idx + firstToken.length)
+  const after = text.slice(idx + firstToken.length)
   return (
     <>
       {before}
@@ -64,14 +104,25 @@ function HighlightText({ text, query }: { text: string; query: string }) {
 
 export function CommandPalette() {
   const navigate = useNavigate()
+  const location = useLocation()
   const { resolvedTheme, setTheme } = useTheme()
   const { density, setDensity } = useDesignPreferences()
   const triggerRefresh = useTriggerRefresh()
   const channels = useChannels()
+  const pageCommands = useRegisteredPageCommands()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
   const [activeIndex, setActiveIndex] = useState(0)
+  const [recentIDs, setRecentIDs] = useState<string[]>(() => readRecentCommandIDs())
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([])
+
+  const goTo = useCallback(
+    (target: string) => {
+      runViewTransition(() => navigate(target), { focusSelector: "#workspace-content" })
+      setOpen(false)
+    },
+    [navigate],
+  )
 
   useEffect(() => {
     function handleKeyDown(event: globalThis.KeyboardEvent) {
@@ -98,18 +149,97 @@ export function CommandPalette() {
     }
   }, [open])
 
-  const allCommands = useMemo<PaletteCommand[]>(() => {
+  const baseCommands = useMemo<PaletteCommand[]>(() => {
+    const contextItems: PaletteCommand[] = pageCommands.map((cmd) => ({
+      id: `ctx:${cmd.id}`,
+      group: "当前页面",
+      title: cmd.title,
+      subtitle: cmd.subtitle,
+      keywords: `当前页面 本页 ${cmd.keywords}`,
+      icon: cmd.icon,
+      shortcut: cmd.shortcut,
+      action: () => {
+        setOpen(false)
+        cmd.action()
+      },
+    }))
+
+    const intentItems: PaletteCommand[] = [
+      {
+        id: "intent:p0-stop-loss",
+        group: "意图直达",
+        title: "处理 P0 紧急止损待办",
+        subtitle: "直达智能调控待办箱并自动筛选 P0 紧急倒挂/暗涨建议",
+        keywords: "intent 止损 亏钱 倒挂 暗涨 紧急 p0 处理 待办",
+        icon: ShieldAlert,
+        action: () => goTo("/autopilot?tab=pending&severity=p0"),
+      },
+      {
+        id: "intent:single-provider",
+        group: "意图直达",
+        title: "排查单点上游与分组容灾",
+        subtitle: "直达智能调控分组体检矩阵，定位仅剩单一厂商的高危分组",
+        keywords: "intent 单点 容灾 备胎 风险 体检 矩阵",
+        icon: AlertTriangle,
+        action: () => goTo("/autopilot?tab=matrix"),
+      },
+      {
+        id: "intent:arbitrage-keys",
+        group: "意图直达",
+        title: "寻找低价未接入替补密钥",
+        subtitle: "直达全网密钥池「低价未接入」视图，快速替代贵号提毛利",
+        keywords: "intent 省钱 便宜 低价 替补 机会 换源 密钥池",
+        icon: Sparkles,
+        action: () => goTo("/channels/key-hub?filter=arbitrage"),
+      },
+      {
+        id: "intent:invalid-keys",
+        group: "意图直达",
+        title: "清理上游已删与失效密钥",
+        subtitle: "直达全网密钥池「已删/失效」视图，快速停用死号防报错",
+        keywords: "intent 清理 失效 报错 死号 删除 停用",
+        icon: Trash2,
+        action: () => goTo("/channels/key-hub?filter=invalid"),
+      },
+      {
+        id: "intent:official-status",
+        group: "意图直达",
+        title: "排查官方故障与线路波动",
+        subtitle: "对照 OpenAI / Anthropic / Google 官方状态与分组心电图",
+        keywords: "intent 排障 故障 挂了 慢 卡顿 心电图 官方状态 波动",
+        icon: Globe2,
+        action: () => goTo("/status"),
+      },
+      {
+        id: "intent:profit-cashflow",
+        group: "意图直达",
+        title: "核对今日盈亏与净现金流",
+        subtitle: "直达经营总览双轨核账，对照消耗毛利与实收现金流",
+        keywords: "intent 对账 赚钱 亏钱 毛利 营收 财务 现金流",
+        icon: ChartNoAxesCombined,
+        action: () => goTo("/analysis"),
+      },
+    ]
+
+    const routeShortcuts: Record<string, string[]> = {
+      "/": ["G", "H"],
+      "/autopilot": ["G", "A"],
+      "/channels/key-hub": ["G", "K"],
+      "/channels": ["G", "C"],
+      "/runtime": ["G", "R"],
+      "/status": ["G", "S"],
+      "/settings": ["G", ","],
+    }
+
     const routes: PaletteCommand[] = workspaceRouteCommands.map((route) => ({
       id: `route:${route.path}`,
       group: "页面导航",
       title: route.title,
-      subtitle: route.subtitle,
+      subtitle: route.path === location.pathname ? `${route.subtitle}（当前所在）` : route.subtitle,
       keywords: route.keywords,
       icon: route.icon,
-      action: () => {
-        navigate(route.path)
-        setOpen(false)
-      },
+      shortcut: routeShortcuts[route.path],
+      action: () => goTo(route.path),
     }))
 
     const quickActions: PaletteCommand[] = [
@@ -117,11 +247,11 @@ export function CommandPalette() {
         id: "action:theme",
         group: "快捷操作",
         title: resolvedTheme === "dark" ? "切换到浅色外观" : "切换到深色外观",
-        subtitle: "切换工作台明暗对比主题",
-        keywords: "theme light dark 浅色 深色 主题",
+        subtitle: "零闪屏切换工作台明暗对比主题",
+        keywords: "theme light dark 浅色 深色 主题 明暗",
         icon: resolvedTheme === "dark" ? Sun : Moon,
         action: () => {
-          setTheme(resolvedTheme === "dark" ? "light" : "dark")
+          withThemeTransition(() => setTheme(resolvedTheme === "dark" ? "light" : "dark"))
           setOpen(false)
         },
       },
@@ -142,8 +272,9 @@ export function CommandPalette() {
         group: "快捷操作",
         title: "刷新当前视图数据",
         subtitle: "触发当前激活页面的最新数据重拉",
-        keywords: "refresh reload 刷新 数据",
+        keywords: "refresh reload 刷新 数据 重载",
         icon: RefreshCw,
+        shortcut: ["R"],
         action: () => {
           triggerRefresh()
           setOpen(false)
@@ -153,9 +284,10 @@ export function CommandPalette() {
         id: "action:shortcuts",
         group: "快捷操作",
         title: "查看键盘快捷键速查",
-        subtitle: "展示全局导航、列表与弹窗快捷键 (?)",
+        subtitle: "展示全局导航、弦键跳转、搜索聚焦与列表快捷键",
         keywords: "shortcut keyboard help 快捷键 帮助 ?",
         icon: Keyboard,
+        shortcut: ["?"],
         action: () => {
           setOpen(false)
           openShortcutHelp()
@@ -167,23 +299,51 @@ export function CommandPalette() {
       id: `channel:${ch.id}`,
       group: "上游渠道",
       title: ch.name,
-      subtitle: `${channelTypeLabel(ch.type)} · 折扣系数 ${ch.discount_rate ?? 1} · 打开密钥管理`,
+      subtitle: `${channelTypeLabel(ch.type)} · 折扣系数 ${ch.discount_rate ?? 1} · 打开单渠道密钥`,
       keywords: `channel 渠道 密钥 ${ch.name} ${ch.site_url} ${ch.type}`,
       icon: Server,
-      action: () => {
-        navigate(`/channels/keys?channel_id=${ch.id}`)
-        setOpen(false)
-      },
+      action: () => goTo(`/channels/keys?channel_id=${ch.id}`),
     }))
 
-    return [...routes, ...quickActions, ...channelItems]
-  }, [channels.data, density, navigate, resolvedTheme, setDensity, setTheme, triggerRefresh])
+    return [...contextItems, ...intentItems, ...routes, ...quickActions, ...channelItems]
+  }, [channels.data, density, goTo, location.pathname, pageCommands, resolvedTheme, setDensity, setTheme, triggerRefresh])
+
+  const allCommands = useMemo<PaletteCommand[]>(() => {
+    if (query.trim().length > 0 || recentIDs.length === 0) return baseCommands
+    const map = new Map(baseCommands.map((cmd) => [cmd.id, cmd]))
+    const recents: PaletteCommand[] = []
+    for (const id of recentIDs) {
+      const found = map.get(id)
+      if (!found || found.group === "当前页面") continue
+      recents.push({
+        ...found,
+        id: `recent:${found.id}`,
+        group: "最近使用",
+        icon: Clock,
+      })
+    }
+    if (recents.length === 0) return baseCommands
+    const firstNonContextIdx = baseCommands.findIndex((c) => c.group !== "当前页面")
+    if (firstNonContextIdx < 0) return [...baseCommands, ...recents]
+    return [
+      ...baseCommands.slice(0, firstNonContextIdx),
+      ...recents,
+      ...baseCommands.slice(firstNonContextIdx),
+    ]
+  }, [baseCommands, query, recentIDs])
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    if (!q) return allCommands
-    return allCommands.filter((item) => item.keywords.toLowerCase().includes(q))
+    if (!query.trim()) return allCommands
+    return allCommands.filter((item) => matchesMultiTokenQuery(item, query))
   }, [allCommands, query])
+
+  const runCommand = useCallback((cmd: PaletteCommand) => {
+    const canonicalID = cmd.id.startsWith("recent:") ? cmd.id.slice(7) : cmd.id
+    if (!canonicalID.startsWith("ctx:")) {
+      setRecentIDs((prev) => persistRecentCommandID(canonicalID, prev))
+    }
+    cmd.action()
+  }, [])
 
   useEffect(() => {
     setActiveIndex(0)
@@ -207,13 +367,13 @@ export function CommandPalette() {
     } else if (event.key === "Enter") {
       event.preventDefault()
       const selected = filtered[activeIndex] ?? filtered[0]
-      selected?.action()
+      if (selected) runCommand(selected)
     }
   }
 
   const grouped = useMemo(() => {
-    const groups: Array<{ label: PaletteCommand["group"]; items: Array<{ item: PaletteCommand; index: number }> }> = []
-    const map = new Map<PaletteCommand["group"], Array<{ item: PaletteCommand; index: number }>>()
+    const groups: Array<{ label: CommandGroup; items: Array<{ item: PaletteCommand; index: number }> }> = []
+    const map = new Map<CommandGroup, Array<{ item: PaletteCommand; index: number }>>()
     filtered.forEach((item, index) => {
       const bucket = map.get(item.group) ?? []
       bucket.push({ item, index })
@@ -229,7 +389,7 @@ export function CommandPalette() {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="overflow-hidden p-0 sm:max-w-xl" aria-label="全局命令面板">
         <DialogTitle className="sr-only">全局命令面板</DialogTitle>
-        <DialogDescription className="sr-only">快速搜索导航页面、上游渠道与全局工作台控制命令。</DialogDescription>
+        <DialogDescription className="sr-only">输入运维意图、页面名、渠道名或本页操作，按回车直达执行。</DialogDescription>
         <div className="flex items-center gap-2 border-b border-border px-3.5 py-2.5">
           <Search className="size-4 shrink-0 text-muted-foreground" />
           <Input
@@ -237,7 +397,7 @@ export function CommandPalette() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleInputKeyDown}
-            placeholder="搜索页面、渠道名或快捷操作…"
+            placeholder="输入意图（如 止损 / 低价 / 排障）、页面、渠道或本页操作…"
             aria-label="搜索工作台命令"
             className="h-8 border-0 bg-transparent px-0 text-sm shadow-none focus-visible:ring-0"
           />
@@ -246,14 +406,22 @@ export function CommandPalette() {
           </kbd>
         </div>
 
-        <div className="max-h-[360px] overflow-y-auto p-2">
+        <div className="max-h-[400px] overflow-y-auto p-2">
           {grouped.length === 0 ? (
-            <p className="py-8 text-center text-xs text-muted-foreground">未找到匹配的页面、渠道或命令</p>
+            <div className="space-y-2 py-8 text-center">
+              <p className="text-sm font-medium text-foreground">未找到匹配的页面、意图或渠道</p>
+              <p className="text-xs text-muted-foreground">试试输入「止损」「低价」「清理」「排障」「对账」或渠道关键词</p>
+            </div>
           ) : (
             <div className="space-y-3">
               {grouped.map((section) => (
                 <div key={section.label} className="space-y-1">
-                  <p className="px-2.5 text-[0.75rem] font-medium text-muted-foreground">{section.label}</p>
+                  <p className="flex items-center gap-1.5 px-2.5 text-xs font-medium text-muted-foreground">
+                    <span>{section.label}</span>
+                    {section.label === "当前页面" ? (
+                      <span className="rounded bg-brand/12 px-1.5 py-px text-[0.6875rem] text-brand">上下文</span>
+                    ) : null}
+                  </p>
                   <div className="space-y-0.5" role="listbox">
                     {section.items.map(({ item, index }) => {
                       const Icon = item.icon
@@ -268,23 +436,35 @@ export function CommandPalette() {
                           role="option"
                           aria-selected={active}
                           onMouseEnter={() => setActiveIndex(index)}
-                          onClick={item.action}
+                          onClick={() => runCommand(item)}
                           className={cn(
-                            "flex w-full cursor-pointer items-center gap-3 rounded-md px-2.5 py-2 text-left text-xs transition-colors",
+                            "flex w-full cursor-pointer items-center gap-3 rounded-md px-2.5 py-2 text-left transition-colors",
                             active ? "bg-accent text-accent-foreground" : "hover:bg-accent/60",
                           )}
                         >
-                          <Icon className="size-4 shrink-0 text-muted-foreground" />
+                          <Icon className={cn("size-4 shrink-0", section.label === "当前页面" || section.label === "意图直达" ? "text-brand" : "text-muted-foreground")} />
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate font-medium text-foreground">
+                            <span className="block truncate text-[0.8125rem] font-medium text-foreground">
                               <HighlightText text={item.title} query={query} />
                             </span>
                             {item.subtitle ? (
-                              <span className="block truncate text-[0.75rem] text-muted-foreground">
+                              <span className="block truncate text-xs text-muted-foreground">
                                 <HighlightText text={item.subtitle} query={query} />
                               </span>
                             ) : null}
                           </span>
+                          {item.shortcut?.length ? (
+                            <span className="hidden shrink-0 items-center gap-0.5 sm:inline-flex">
+                              {item.shortcut.map((keyLabel) => (
+                                <kbd
+                                  key={keyLabel}
+                                  className="inline-flex h-5 min-w-5 items-center justify-center rounded border border-border bg-background px-1 font-mono text-[0.6875rem] text-muted-foreground"
+                                >
+                                  {keyLabel}
+                                </kbd>
+                              ))}
+                            </span>
+                          ) : null}
                           {active ? <CornerDownLeft className="size-3.5 shrink-0 text-muted-foreground" /> : null}
                         </button>
                       )
@@ -296,7 +476,7 @@ export function CommandPalette() {
           )}
         </div>
 
-        <div className="flex items-center justify-between border-t border-border/70 bg-muted/20 px-3.5 py-2 text-[0.75rem] text-muted-foreground">
+        <div className="flex items-center justify-between border-t border-border/70 bg-muted/20 px-3.5 py-2 text-xs text-muted-foreground">
           <div className="flex items-center gap-3">
             <span className="inline-flex items-center gap-1">
               <kbd className="rounded border border-border bg-background px-1 font-mono text-[0.6875rem]">↑↓</kbd>

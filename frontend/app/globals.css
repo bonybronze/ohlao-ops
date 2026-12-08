@@ -470,6 +470,18 @@
     letter-spacing: 0;
   }
 
+  body {
+    font-optical-sizing: auto;
+    font-kerning: normal;
+    hanging-punctuation: first last;
+  }
+
+  p,
+  dd,
+  li {
+    text-wrap: pretty;
+  }
+
   h1,
   h2,
   h3 {
@@ -477,7 +489,7 @@
   }
 
   ::selection {
-    background: color-mix(in oklch, var(--brand) 22%, transparent);
+    background: color-mix(in oklab, var(--brand) 22%, transparent);
   }
 }
 
@@ -1030,9 +1042,11 @@
 @keyframes ops-page-in {
   from {
     opacity: 0;
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
+    transform: translateY(0);
   }
 }
 
@@ -1326,6 +1340,12 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
     animation: none !important;
   }
 
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+
   .ops-spring-indicator {
     transition: none !important;
   }
@@ -1344,4 +1364,22 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
     animation: none !important;
   }
 
+}
+
+.ops-workspace-scroll {
+  overflow-anchor: auto;
+}
+
+@media (pointer: coarse) {
+  .ops-hit-expand {
+    position: relative;
+  }
+  .ops-hit-expand::after {
+    content: "";
+    position: absolute;
+    inset: -8px;
+    min-width: 44px;
+    min-height: 44px;
+    margin: auto;
+  }
 }

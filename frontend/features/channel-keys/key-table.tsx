@@ -135,6 +135,7 @@ export function ChannelKeysTableCard({
   useEffect(() => {
     if (selectedVisibleItems.length === 0) return
     function handleKeyDown(event: KeyboardEvent) {
+      if (event.isComposing || event.keyCode === 229) return
       if (event.key !== "Escape") return
       if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return
       event.preventDefault()
@@ -294,21 +295,45 @@ export function ChannelKeysTableCard({
           />
         ) : filteredItems.length === 0 ? (
           <EmptyState
-            title="当前筛选条件下暂无上游密钥"
+            title={
+              search.trim() !== "" || syncFilter !== "all"
+                ? "当前筛选条件下暂无匹配的上游密钥"
+                : "当前渠道暂无上游密钥"
+            }
+            description={
+              search.trim() !== "" || syncFilter !== "all"
+                ? `已启用筛选：${syncFilter !== "all" ? `状态「${SYNC_FILTER_OPTIONS.find((o) => o.value === syncFilter)?.label ?? syncFilter}」` : ""}${search.trim() ? ` 关键词「${search.trim()}」` : ""}，清空后可查看全部密钥。`
+                : "可点击右上角「新建密钥」在上游渠道创建并一键同步至 Sub2API。"
+            }
+            action={
+              search.trim() !== "" || syncFilter !== "all" ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    onSearchChange("")
+                    onSyncFilterChange("all")
+                  }}
+                >
+                  清空筛选条件
+                </Button>
+              ) : undefined
+            }
             className="m-4"
           />
         ) : (
-          <div className="overflow-x-auto">
-            <Table className="w-full min-w-[960px] table-fixed" ariaLabel="渠道上游密钥与 Sub2API 绑定列表">
+          <div>
+            <Table className="w-full min-w-[1060px] table-fixed" ariaLabel="渠道上游密钥与 Sub2API 绑定列表">
               <colgroup>
-                <col className="w-11" />
-                <col className="w-[15%]" />
-                <col className="w-[16%]" />
-                <col className="w-[21%]" />
-                <col className="w-[8%]" />
+                <col className="w-[4%]" />
                 <col className="w-[14%]" />
+                <col className="w-[15%]" />
+                <col className="w-[19%]" />
+                <col className="w-[10%]" />
                 <col className="w-[13%]" />
-                <col className="w-[154px]" />
+                <col className="w-[11%]" />
+                <col className="w-[14%]" />
               </colgroup>
               <TableHeader sticky className="bg-muted/35">
                 <TableRow>

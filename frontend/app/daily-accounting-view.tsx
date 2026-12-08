@@ -1,6 +1,6 @@
 "use client"
 
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react"
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Calculator, ChevronDown, ChevronRight, ReceiptText } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -79,6 +79,7 @@ export default function DailyAccountingView() {
   const [chartsExpanded, setChartsExpanded] = useState(true)
   const [retryingDate, setRetryingDate] = useState<string | null>(null)
   const [retryPhase, setRetryPhase] = useState("")
+  const detailReqSeqRef = useRef(0)
   const { confirm, dialog: confirmDialog } = useConfirm()
 
   useEffect(() => {
@@ -148,6 +149,7 @@ export default function DailyAccountingView() {
       return
     }
     setCollecting(true)
+    const reqSeq = ++detailReqSeqRef.current
     setDetailsOpen(false)
     setDraft({
       mode: existing ? "edit" : "create",
@@ -168,6 +170,7 @@ export default function DailyAccountingView() {
         collectRateMonitor(`/ohlao/rate-monitor?${params.toString()}`),
         apiFetch<OHLaoBusinessExternalCostSnapshot>(`/ohlao/business-external-costs?${params.toString()}`),
       ])
+      if (reqSeq !== detailReqSeqRef.current) return
       const channelDetails = buildChannelDetails(monitor)
       const channelCost = channelDetails.length > 0
         ? channelDetails.reduce((sum, item) => sum + item.channel_cost, 0)
@@ -186,10 +189,11 @@ export default function DailyAccountingView() {
         note: existing?.note ?? "",
       })
     } catch (error) {
+      if (reqSeq !== detailReqSeqRef.current) return
       setDraft(null)
       toast.error(error instanceof Error ? error.message : "采集当日账目失败")
     } finally {
-      setCollecting(false)
+      if (reqSeq === detailReqSeqRef.current) setCollecting(false)
     }
   }
 
@@ -198,15 +202,18 @@ export default function DailyAccountingView() {
     setEditingChannelCost("")
     setDetailsOpen(true)
     setDraft(closureToDraft(item))
+    const reqSeq = ++detailReqSeqRef.current
     if ((item.channel_details?.length ?? 0) > 0) return
     setCollecting(true)
     try {
       const full = await apiFetch<OHLaoDailyAccountingClosure>(`/ohlao/daily-accounting-closures/${item.id}`)
+      if (reqSeq !== detailReqSeqRef.current) return
       setDraft(closureToDraft(full))
     } catch (error) {
+      if (reqSeq !== detailReqSeqRef.current) return
       toast.error(error instanceof Error ? error.message : "读取单日渠道明细失败")
     } finally {
-      setCollecting(false)
+      if (reqSeq === detailReqSeqRef.current) setCollecting(false)
     }
   }
 
@@ -221,6 +228,12 @@ export default function DailyAccountingView() {
       description: warning,
       confirmLabel: "采用原始账",
       destructive: raw.warning_channels > 0,
+      ...(raw.warning_channels > 0
+        ? {
+            requireText: item.business_date,
+            requireTextHint: `原始账存在采集缺失，请输入日期「${item.business_date}」确认覆盖核对账`,
+          }
+        : {}),
     })
     if (!ok) return
     setAdoptingRawID(item.id)

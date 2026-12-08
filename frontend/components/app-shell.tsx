@@ -1,11 +1,14 @@
 "use client"
 
+import { createScrollRestoration } from "@ai-design-system/effects"
 import { Outlet, useLocation } from "react-router-dom"
 import { useEffect, useRef, useState, type CSSProperties } from "react"
 import { ArrowUp } from "lucide-react"
 import { WorkspaceErrorBoundary } from "@/components/error-boundary"
 import { MonitorHeader } from "@/components/monitor/monitor-header"
 import { CommandPalette } from "@/components/command-palette"
+import { KeyboardNavigationLayer } from "@/components/keyboard-navigation-layer"
+import { NetworkStatusBanner } from "@/components/network-status-banner"
 import { ShortcutHelpDialog } from "@/components/shortcut-help-dialog"
 import { Button } from "@/components/ui/button"
 import { SidebarProvider } from "@/components/ui/sidebar"
@@ -31,10 +34,16 @@ const FRAMELESS_RESIZE_HANDLES: Array<{ edge: DesktopResizeEdge; className: stri
 export function AppShell() {
   const location = useLocation()
   const contentRef = useRef<HTMLDivElement>(null)
+  const scrollRestorerRef = useRef<ReturnType<typeof createScrollRestoration> | null>(null)
+  const prevPathRef = useRef(location.pathname)
   const frameless = isFramelessDesktopWindow()
   const [maximized, setMaximized] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   const [showBackToTop, setShowBackToTop] = useState(false)
+
+  if (!scrollRestorerRef.current) {
+    scrollRestorerRef.current = createScrollRestoration({ storageKey: "ohlao-ops:scroll:v1" })
+  }
 
   useEffect(() => {
     if (!frameless) return
@@ -54,11 +63,19 @@ export function AppShell() {
 
   useEffect(() => {
     const el = contentRef.current
-    if (el && el.scrollTop > 0) {
+    const restorer = scrollRestorerRef.current
+    if (!el) return
+    if (prevPathRef.current !== location.pathname) {
+      restorer?.save(prevPathRef.current, el)
+      prevPathRef.current = location.pathname
+    }
+    const restored = restorer?.restore(location.pathname, el) ?? false
+    if (!restored && el.scrollTop > 0) {
       el.scrollTo({ top: 0, behavior: "instant" })
     }
-    setScrolled(false)
-    setShowBackToTop(false)
+    const top = el.scrollTop || 0
+    setScrolled(top > 8)
+    setShowBackToTop(top > 420)
   }, [location.pathname])
 
   useEffect(() => {
@@ -70,6 +87,7 @@ export function AppShell() {
       const top = el.scrollTop || 0
       setScrolled(top > 8)
       setShowBackToTop(top > 420)
+      scrollRestorerRef.current?.save(prevPathRef.current, el)
     }
     const onScroll = () => {
       if (!rafId) rafId = requestAnimationFrame(syncScroll)
@@ -117,9 +135,11 @@ export function AppShell() {
         : null}
       <WorkspaceSidebar />
       <CommandPalette />
+      <KeyboardNavigationLayer />
       <ShortcutHelpDialog />
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
         <MonitorHeader scrolled={scrolled} />
+        <NetworkStatusBanner />
         <div ref={contentRef} className="ops-workspace-scroll min-h-0 flex-1 overflow-auto" data-slot="workspace-scroll">
           <main id="workspace-content" tabIndex={-1} className="@container flex w-full flex-col px-3 pb-[calc(4rem+env(safe-area-inset-bottom,0px))] pt-3 outline-none sm:px-4 sm:pt-3.5">
             <div className="flex min-h-0 flex-1 flex-col gap-[var(--ops-shell-gap,1rem)]">

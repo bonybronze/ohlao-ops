@@ -213,6 +213,7 @@ export function DailyAccountingDraftDialog({
                                     step="0.000001"
                                     inputMode="decimal"
                                     value={editingChannelCost}
+                                    onWheel={(event) => event.currentTarget.blur()}
                                     onChange={(event) => onEditingChannelCostChange(event.target.value)}
                                     disabled={collectingChannelID != null}
                                     aria-label={`${item.channel_name} 渠道成本`}
@@ -344,6 +345,7 @@ function AmountField({
         step="0.000001"
         inputMode="decimal"
         value={value}
+        onWheel={(event) => event.currentTarget.blur()}
         onChange={(event) => onChange(event.target.value)}
         disabled={disabled}
         className="h-9 rounded-[var(--ui-radius)] border border-input bg-background px-2 font-mono text-sm text-foreground disabled:opacity-70"

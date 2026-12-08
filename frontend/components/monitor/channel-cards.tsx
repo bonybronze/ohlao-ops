@@ -926,11 +926,26 @@ export function ChannelCards({
   }, [])
 
   const handleToggleMonitor = useCallback((channel: Channel) => {
-    void withBusy(`toggle-${channel.id}`, () =>
-      apiFetch(`/channels/${channel.id}/${channel.monitor_enabled ? "disable" : "enable"}`, {
+    const wasEnabled = channel.monitor_enabled
+    const nextAction = wasEnabled ? "disable" : "enable"
+    const undoAction = wasEnabled ? "enable" : "disable"
+    void withBusy(`toggle-${channel.id}`, async () => {
+      await apiFetch(`/channels/${channel.id}/${nextAction}`, {
         method: "POST",
-      }),
-    )
+      })
+      toast.success(`已${wasEnabled ? "暂停" : "开启"}渠道「${channel.name}」监控`, {
+        duration: 5200,
+        action: {
+          label: "撤销",
+          onClick: () => {
+            void withBusy(`toggle-${channel.id}`, async () => {
+              await apiFetch(`/channels/${channel.id}/${undoAction}`, { method: "POST" })
+              toast.success(`已撤销，恢复渠道「${channel.name}」原监控状态`)
+            })
+          },
+        },
+      })
+    })
   }, [withBusy])
 
   const handleClearLogin = useCallback(async (channel: Channel) => {
@@ -951,8 +966,10 @@ export function ChannelCards({
     const ok = await confirm({
       title: `删除渠道 ${channel.name}？`,
       description: "删除后该渠道的余额历史、倍率快照与登录凭据都将一并清除，且无法恢复。",
-      confirmLabel: "删除",
+      confirmLabel: "确认删除",
       destructive: true,
+      requireText: channel.name,
+      requireTextHint: `此操作不可撤销，请输入渠道名称「${channel.name}」以解锁删除`,
     })
     if (!ok) return
     void withBusy(`delete-${channel.id}`, () =>

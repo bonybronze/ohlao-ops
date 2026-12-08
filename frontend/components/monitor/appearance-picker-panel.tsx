@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { useTheme } from "next-themes"
+import { toast } from "sonner"
 import { UiAppearancePicker } from "@ai-design-system/react/core"
 import { withThemeTransition } from "@/lib/theme-transition"
 import {
@@ -104,8 +105,36 @@ export default function AppearancePickerPanel() {
         onFontSizeChange={(next) => setFontSize(next)}
         onDensityChange={(next) => setDensity(next as DensityPreset)}
         onReset={() => {
+          const prev = {
+            mode: resolvedTheme === "dark" ? "dark" : "light",
+            design,
+            palette,
+            font,
+            fontSize,
+            density,
+          }
           resetAppearance()
-          withThemeTransition(() => setTheme("light"))
+          setTheme("light")
+          toast.success("已恢复默认外观设置", {
+            duration: 5200,
+            action: {
+              label: "撤销",
+              onClick: () => {
+                withThemeTransition(() => {
+                  if (applyAppearanceBundle) {
+                    applyAppearanceBundle({ design: prev.design, palette: prev.palette })
+                  } else {
+                    setDesign(prev.design)
+                    setPalette(prev.palette)
+                  }
+                  setFont(prev.font)
+                  setFontSize(prev.fontSize)
+                  setDensity(prev.density)
+                  setTheme(prev.mode)
+                })
+              },
+            },
+          })
         }}
       />
     </div>

@@ -26,11 +26,25 @@ function buildShortcutGroups(isMac: boolean): Array<{ title: string; items: Shor
   const mod = isMac ? "⌘" : "Ctrl"
   return [
     {
-      title: "全局导航与面板",
+      title: "全局指令与快速搜索",
       items: [
-        { keys: [mod, "K"], label: "快速跳转与命令面板", description: "跨页面（智能调控/密钥池/状态监控）、渠道与主题快捷切换" },
+        { keys: [mod, "K"], label: "命令面板（上下文 + 意图直达）", description: "执行当前页操作、按意图跳转（止损/低价/排障）或直达渠道" },
+        { keys: ["/"], label: "一键聚焦当前页搜索框", description: "在密钥池、智能调控、毛利排行等列表页直接开搜" },
+        { keys: ["R"], label: "刷新当前视图数据", description: "即时重拉当前页最新快照（不拦截浏览器强刷）" },
         { keys: [mod, "B"], label: "折叠 / 展开侧边栏", description: "切换桌面端侧栏与图标紧凑模式，偏好自动记忆" },
-        { keys: ["?"], label: "键盘快捷键速查", description: "打开当前工作台快捷键帮助弹窗" },
+        { keys: ["?"], label: "键盘快捷键速查", description: "打开或关闭本快捷键帮助面板" },
+      ],
+    },
+    {
+      title: "弦键极速跳转（先按 G，再按次键）",
+      items: [
+        { keys: ["G", "H"], label: "前往工作台首页", description: "查看全局余额、官方状态与待办态势" },
+        { keys: ["G", "A"], label: "前往智能调控", description: "处理止损待办、体检矩阵与一键回滚" },
+        { keys: ["G", "K"], label: "前往全网密钥池", description: "盘点跨渠道密钥、失效清理与低价预备池" },
+        { keys: ["G", "C"], label: "前往渠道列表", description: "管理上游渠道同步、倍率与余额" },
+        { keys: ["G", "R"], label: "前往运行总览", description: "查看实时流量、并发与延迟水位" },
+        { keys: ["G", "S"], label: "前往状态监控", description: "官方状态对照与分组实时心电图" },
+        { keys: ["G", ","], label: "前往系统设置", description: "全局运行、告警、代理池与备份恢复" },
       ],
     },
     {
@@ -59,6 +73,7 @@ export function ShortcutHelpDialog() {
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
+      if (event.isComposing || event.keyCode === 229) return
       if (event.metaKey || event.ctrlKey || event.altKey) return
       if (event.key !== "?") return
       if (isEditableTarget(event.target)) return
@@ -102,8 +117,8 @@ export function ShortcutHelpDialog() {
                     className="flex items-center justify-between gap-3 px-3 py-2.5"
                   >
                     <div className="min-w-0">
-                      <p className="text-xs font-medium text-foreground">{item.label}</p>
-                      <p className="truncate text-[0.75rem] text-muted-foreground">{item.description}</p>
+                      <p className="text-[0.8125rem] font-medium text-foreground">{item.label}</p>
+                      <p className="truncate text-xs text-muted-foreground">{item.description}</p>
                     </div>
                     <div className="flex shrink-0 items-center gap-1">
                       {item.keys.map((keyLabel) => (

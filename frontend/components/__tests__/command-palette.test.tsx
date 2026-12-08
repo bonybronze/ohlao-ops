@@ -1,7 +1,14 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
+import { Play } from 'lucide-react'
 import { describe, expect, it, vi } from 'vitest'
 import { CommandPalette } from '@/components/command-palette'
+import { KeyboardNavigationLayer } from '@/components/keyboard-navigation-layer'
+import { NetworkStatusBanner } from '@/components/network-status-banner'
+import { SearchInput } from '@/components/ui/search-input'
+import { usePageCommands } from '@/lib/page-context-actions'
+
+const mockTriggerRefresh = vi.fn()
 
 vi.mock('next-themes', () => ({
   useTheme: () => ({
@@ -33,12 +40,17 @@ vi.mock('@/lib/queries', () => ({
 }))
 
 vi.mock('@/lib/refresh-context', () => ({
-  useTriggerRefresh: () => vi.fn(),
+  useTriggerRefresh: () => mockTriggerRefresh,
 }))
 
 function LocationProbe() {
   const location = useLocation()
-  return <div data-testid="current-path">{location.pathname}</div>
+  return (
+    <>
+      <div data-testid="current-path">{location.pathname}</div>
+      <div data-testid="current-full">{`${location.pathname}${location.search}`}</div>
+    </>
+  )
 }
 
 describe('CommandPalette', () => {
@@ -79,5 +91,72 @@ describe('CommandPalette', () => {
 
     fireEvent.keyDown(searchInput, { key: 'Enter' })
     expect(screen.getByTestId('current-path')).toHaveTextContent('/channels/keys')
+  })
+
+  it('surfaces context-aware page commands and supports multi-token intent jumps', () => {
+    const onRunContextAction = vi.fn()
+    function ContextRegistrar() {
+      usePageCommands('test-scope', [
+        {
+          id: 'run-demo',
+          title: '执行本页专属巡检',
+          subtitle: '测试上下文指令注册',
+          keywords: 'patrol 巡检',
+          icon: Play,
+          action: onRunContextAction,
+        },
+      ])
+      return null
+    }
+
+    render(
+      <MemoryRouter initialEntries={['/autopilot']}>
+        <LocationProbe />
+        <ContextRegistrar />
+        <CommandPalette />
+      </MemoryRouter>,
+    )
+
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+    expect(screen.getByText('当前页面')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('option', { name: /执行本页专属巡检/ }))
+    expect(onRunContextAction).toHaveBeenCalledTimes(1)
+
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+    const searchInput = screen.getByLabelText('搜索工作台命令')
+    fireEvent.change(searchInput, { target: { value: '止损 p0' } })
+    fireEvent.keyDown(searchInput, { key: 'Enter' })
+    expect(screen.getByTestId('current-full')).toHaveTextContent('/autopilot?tab=pending&severity=p0')
+  })
+
+  it('focuses SearchInput on "/", navigates via G-chord, and reacts to offline/online events', () => {
+    mockTriggerRefresh.mockClear()
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <LocationProbe />
+        <NetworkStatusBanner />
+        <KeyboardNavigationLayer />
+        <SearchInput value="" onChange={vi.fn()} placeholder="搜密钥…" />
+      </MemoryRouter>,
+    )
+
+    const input = screen.getByPlaceholderText('搜密钥…')
+    fireEvent.keyDown(window, { key: '/' })
+    expect(document.activeElement).toBe(input)
+    input.blur()
+
+    fireEvent.keyDown(window, { key: 'g' })
+    expect(screen.getByLabelText('快捷导航弦键提示')).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'a' })
+    expect(screen.getByTestId('current-path')).toHaveTextContent('/autopilot')
+
+    fireEvent.keyDown(window, { key: 'r' })
+    expect(mockTriggerRefresh).toHaveBeenCalledTimes(1)
+
+    fireEvent(window, new Event('offline'))
+    expect(screen.getByText(/当前网络连接已断开/)).toBeInTheDocument()
+    fireEvent(window, new Event('online'))
+    expect(screen.queryByText(/当前网络连接已断开/)).not.toBeInTheDocument()
+    expect(mockTriggerRefresh).toHaveBeenCalledTimes(2)
   })
 })

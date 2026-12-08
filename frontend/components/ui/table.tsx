@@ -18,7 +18,7 @@ function Table({
       aria-label={ariaLabel}
       tabIndex={0}
       className={cn(
-        'relative w-full overflow-x-auto outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+        'relative w-full overflow-x-auto overscroll-x-contain outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
         containerClassName,
       )}
     >
@@ -90,7 +90,7 @@ function TableHead({ className, ...props }: React.ComponentProps<'th'>) {
     <th
       data-slot="table-head"
       className={cn(
-        'text-muted-foreground h-10 px-3.5 first:pl-4 last:pr-4 text-left align-middle text-[0.8125rem] font-medium whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]',
+        'text-muted-foreground min-h-10 px-3.5 py-2 first:pl-4 last:pr-4 text-left align-middle text-[0.8125rem] font-medium whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]',
         className,
       )}
       {...props}

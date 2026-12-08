@@ -15,6 +15,10 @@ export default function AutopilotPage() {
   const capabilities = useSystemCapabilities()
   const [searchParams] = useSearchParams()
   const highlightGroupID = Number(searchParams.get("group_id") || 0) || null
+  const rawTab = (searchParams.get("tab") || "").toLowerCase()
+  const initialTab = rawTab === "pending" || rawTab === "matrix" || rawTab === "audit" ? rawTab : undefined
+  const rawSeverity = (searchParams.get("severity") || "").toLowerCase()
+  const initialSeverity = rawSeverity === "p0" || rawSeverity === "p1" || rawSeverity === "all" ? rawSeverity : undefined
 
   if (!isMainInstance) {
     return (
@@ -62,7 +66,11 @@ export default function AutopilotPage() {
         }
       />
 
-      <AutopilotInboxPanel highlightGroupID={highlightGroupID} />
+      <AutopilotInboxPanel
+        highlightGroupID={highlightGroupID}
+        initialTab={initialTab}
+        initialSeverity={initialSeverity}
+      />
     </div>
   )
 }

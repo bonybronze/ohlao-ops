@@ -36,6 +36,7 @@ import {
   toDateTimeLocal,
 } from "@/lib/form-parsers"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
+import { usePageCommands, type PageContextCommand } from "@/lib/page-context-actions"
 import { useChannels, useSystemCapabilities } from "@/lib/queries"
 import { useManualRefresh } from "@/lib/use-manual-refresh"
 import { cn } from "@/lib/utils"
@@ -995,6 +996,47 @@ export default function ChannelKeysPage() {
     const gid = Number(form.group_id)
     return upstreamGroups.find((g) => g.id != null && g.id === gid) ?? null
   }, [channel, upstreamGroups, form.group, form.group_id])
+
+  const channelKeysCommands = useMemo<PageContextCommand[]>(() => {
+    if (redirectToAutopilot || redirectToKeyHub || !mainSub2Enabled || !selectedChannelID) return []
+    return [
+      {
+        id: "channel-keys-create",
+        title: `新建上游密钥${channel ? `（${channel.name}）` : ""}`,
+        subtitle: "在上游渠道建 Key 并可选一键同步到我方 Sub2API",
+        keywords: "create new key 新建 密钥 添加",
+        icon: Plus,
+        action: () => openCreateDialog(),
+      },
+      {
+        id: "channel-keys-sync-rates",
+        title: "同步当前渠道上游倍率与密钥",
+        subtitle: "立即拉取最新上游分组倍率并重新匹配 Sub2API 绑定关系",
+        keywords: "sync rates 同步 倍率 刷新 密钥",
+        icon: RefreshCw,
+        action: () => void loadWorkspace(selectedChannelID, true),
+      },
+      {
+        id: "channel-keys-filter-unsynced",
+        title: "仅看未接入 Sub2API 的密钥",
+        subtitle: "快速筛选待同步至我方分组的游离上游 Key",
+        keywords: "unsynced 未接入 筛选",
+        icon: KeyRound,
+        action: () => setSyncFilter("unsynced"),
+      },
+      {
+        id: "channel-keys-filter-synced",
+        title: "仅看已接入 Sub2API 的密钥",
+        subtitle: "核对当前渠道已绑定到我方账号与分组的 Key",
+        keywords: "synced 已接入 筛选",
+        icon: Database,
+        action: () => setSyncFilter("synced"),
+      },
+    ]
+    // openCreateDialog 引用当前渲染上下文状态，稳定随 selectedChannelID/channel 更新即可
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [channel, loadWorkspace, mainSub2Enabled, redirectToAutopilot, redirectToKeyHub, selectedChannelID])
+  usePageCommands("channel-keys", channelKeysCommands)
 
   if (redirectToAutopilot) {
     return <Navigate to={legacyAutopilotTarget} replace />

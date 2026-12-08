@@ -60,7 +60,12 @@ export function PendingDatesCard({
         <span className="text-xs text-muted-foreground">补采或手工核对确认后自动转入下方已结账</span>
       </CardHeader>
       <CardContent className="p-0">
-        <Table className="min-w-[640px] table-fixed">
+        <Table className="w-full min-w-[640px] table-fixed" ariaLabel="待核对日期列表">
+          <colgroup>
+            <col className="w-[22%]" />
+            <col className="w-[48%]" />
+            <col className="w-[30%]" />
+          </colgroup>
           <TableBody>
             {pendingDates.map((date) => {
               const failedAttempt = pendingRawByDate.get(date)
@@ -176,8 +181,8 @@ export function ClosedClosuresTableCard({
           </Button>
         </div>
       </CardHeader>
-      <CardContent className="overflow-x-auto p-0">
-        <Table className="w-full min-w-[1000px] table-fixed" ariaLabel="历史日结对账表">
+      <CardContent className="p-0">
+        <Table className="w-full min-w-[1040px] table-fixed" ariaLabel="历史日结对账表">
           <colgroup>
             <col className="w-[17%]" />
             <col className="w-[11%]" />
@@ -225,7 +230,7 @@ export function ClosedClosuresTableCard({
                       </Badge>
                     )}
                     {latestRaw ? (
-                      <p className="mt-1 text-[0.75rem] text-brand">
+                      <p className="mt-1 whitespace-normal break-words text-[0.75rem] text-brand">
                         冻结 {frozenRaw ? relativeTime(frozenRaw.collected_at) : "-"} · 最新重采 {relativeTime(latestRaw.collected_at)}
                       </p>
                     ) : null}
@@ -239,7 +244,7 @@ export function ClosedClosuresTableCard({
                     <p>{percent(item.profit_rate)}</p>
                     {raw ? <p className="mt-1 text-[0.75rem] text-muted-foreground">原始 {percent(raw.profit_rate)}</p> : <p className="mt-1 text-[0.75rem] text-muted-foreground">原始 -</p>}
                   </TableCell>
-                  <TableCell className="w-[236px] whitespace-normal px-2.5 pr-3.5 text-right align-top">
+                  <TableCell className="whitespace-normal px-2.5 pr-3.5 text-right align-top">
                     <div className="flex flex-wrap justify-end gap-1">
                       <Button
                         variant="outline"

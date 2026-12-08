@@ -13,6 +13,7 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { useConfirm } from "@/components/ui/confirm-dialog"
 import {
   Dialog,
   DialogContent,
@@ -129,6 +130,7 @@ export function AutoPricingPage() {
   const [runningApply, setRunningApply] = useState(false)
   const [busyGroupId, setBusyGroupId] = useState<number | null>(null)
   const [editingRule, setEditingRule] = useState<RuleDraft | null>(null)
+  const { confirm, dialog: confirmDialog } = useConfirm()
 
   useEffect(() => {
     if (!overview?.policy) return
@@ -179,6 +181,14 @@ export function AutoPricingPage() {
 
   async function handleRun(apply: boolean, groupId = 0, ignoreCooldown = false) {
     if (apply) {
+      const ok = await confirm({
+        title: groupId > 0 ? "确认对该分组立即写入自动调价？" : "确认立即执行全量自动调价保供？",
+        description: groupId > 0
+          ? "将立即把试算建议倍率写回 Sub2API 线上分组并同步释放可调度账号。"
+          : "将立即扫描全部达标分组并把建议倍率写回 Sub2API 线上计费配置。",
+        confirmLabel: "确认写回线上",
+      })
+      if (!ok) return
       setRunningApply(true)
       if (groupId > 0) setBusyGroupId(groupId)
     }
@@ -207,6 +217,12 @@ export function AutoPricingPage() {
   }
 
   async function handleRestoreBaseline(group: OHLaoAutoPricingGroupEvaluation) {
+    const ok = await confirm({
+      title: `确认将「${group.group_name}」回退至基准原价 ×${fmtRatio(group.baseline_rate)}？`,
+      description: "回退后将立即覆盖该分组当前线上倍率并恢复原价计费。",
+      confirmLabel: "确认回退原价",
+    })
+    if (!ok) return
     setBusyGroupId(group.group_id)
     try {
       const updated = await apiFetch<OHLaoAutoPricingOverview>(
@@ -850,6 +866,7 @@ export function AutoPricingPage() {
           ) : null}
         </DialogContent>
       </Dialog>
+      {confirmDialog}
     </div>
   )
 }

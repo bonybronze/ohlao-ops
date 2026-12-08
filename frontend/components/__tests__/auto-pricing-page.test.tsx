@@ -137,6 +137,7 @@ describe("AutoPricingPage", () => {
     expect(screen.getByText("建议加价保供")).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole("button", { name: "一键加价保供" }))
+    fireEvent.click(await screen.findByRole("button", { name: "确认写回线上" }))
     await waitFor(() => {
       expect(mockApiFetch).toHaveBeenCalledWith("/ohlao/auto-pricing/run", {
         method: "POST",

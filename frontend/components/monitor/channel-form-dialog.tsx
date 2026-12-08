@@ -138,6 +138,8 @@ function initialState(c?: Channel | null): FormState {
   }
 }
 
+import { normalizeSecretInput } from "@/lib/form-parsers"
+
 /**
  * buildTokenCredential 把当前表单里的 API Key / Token 字段序列化成后端期望的 JSON 字符串。
  * 字段命名与 channel/service.go 里的 NewAPITokenCredential / Sub2APITokenCredential 对齐。
@@ -146,28 +148,28 @@ function buildTokenCredential(form: FormState): string {
   if (form.type === "newapi") {
     if (form.newapi_token_kind === "api_key") {
       return JSON.stringify({
-        api_key: form.newapi_api_key.trim(),
+        api_key: normalizeSecretInput(form.newapi_api_key),
       })
     }
     if (form.newapi_token_kind === "access_token") {
       return JSON.stringify({
-        access_token: form.newapi_access_token.trim(),
+        access_token: normalizeSecretInput(form.newapi_access_token),
         user_id: form.newapi_user_id.trim(),
       })
     }
     return JSON.stringify({
-      cookie: form.newapi_cookie.trim(),
+      cookie: form.newapi_cookie.replace(/[\u200B-\u200D\uFEFF]/g, "").trim(),
       user_id: form.newapi_user_id.trim(),
     })
   }
   if (form.sub2api_token_kind === "api_key") {
     return JSON.stringify({
-      api_key: form.sub2api_api_key.trim(),
+      api_key: normalizeSecretInput(form.sub2api_api_key),
     })
   }
-  const refreshToken = form.sub2api_refresh_token.trim()
+  const refreshToken = normalizeSecretInput(form.sub2api_refresh_token)
   return JSON.stringify({
-    access_token: form.sub2api_access_token.trim(),
+    access_token: normalizeSecretInput(form.sub2api_access_token),
     ...(refreshToken ? { refresh_token: refreshToken } : {}),
   })
 }
@@ -189,7 +191,7 @@ function validateExternalRechargeURLInput(raw: string): string {
 function normalizeURLAliasLines(value: string): string[] {
   const aliases: string[] = []
   const seen = new Set<string>()
-  for (const part of value.split(/[\n,;]+/)) {
+  for (const part of value.replace(/[\u200B-\u200D\uFEFF]/g, "").split(/[\n,;，；、]+/)) {
     const alias = part.trim().replace(/\/+$/, "")
     if (!alias) continue
     const key = alias.toLowerCase()

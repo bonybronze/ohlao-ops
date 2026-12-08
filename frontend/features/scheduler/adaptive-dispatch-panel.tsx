@@ -676,8 +676,8 @@ export function AdaptiveDispatchPanel({
         ) : null}
 
         {snapshot && attention.length > 0 ? (
-          <div className="overflow-x-auto rounded-[var(--ui-radius)] border border-border/70">
-            <Table className="w-full min-w-[1000px] table-fixed" ariaLabel="自适应调度关注来源列表">
+          <div className="rounded-[var(--ui-radius)] border border-border/70">
+            <Table className="w-full min-w-[1120px] table-fixed" ariaLabel="自适应调度关注来源列表">
               <colgroup>
                 <col className="w-[15%]" />
                 <col className="w-[9%]" />
@@ -686,8 +686,8 @@ export function AdaptiveDispatchPanel({
                 <col className="w-[11%]" />
                 <col className="w-[12%]" />
                 <col className="w-[9%]" />
-                <col className="w-[9%]" />
-                <col className="w-[14%]" />
+                <col className="w-[10%]" />
+                <col className="w-[13%]" />
               </colgroup>
               <TableHeader className="bg-muted/35">
                 <TableRow>
@@ -745,26 +745,26 @@ export function AdaptiveDispatchPanel({
                         {plannedActionLabel(item.planned_action || item.last_action)}
                       </p>
                     </TableCell>
-                    <TableCell className="font-mono text-sm">{item.hard_errors_1m + item.soft_errors_1m}/{item.attempts_1m} · {percent(item.source_error_rate_1m)}</TableCell>
-                    <TableCell className="font-mono text-sm">
+                    <TableCell className="whitespace-normal font-mono text-sm break-words">{item.hard_errors_1m + item.soft_errors_1m}/{item.attempts_1m} · {percent(item.source_error_rate_1m)}</TableCell>
+                    <TableCell className="whitespace-normal font-mono text-sm break-words">
                       <p>{item.source_errors_15m}/{item.attempts_15m} · {percent(item.source_error_rate_15m)}</p>
                       {(item.ewma_error_rate ?? 0) > 0 ? (
                         <p className="mt-0.5 text-xs text-muted-foreground">EWMA {percent(item.ewma_error_rate ?? 0)}</p>
                       ) : null}
                     </TableCell>
-                    <TableCell className="font-mono text-sm">
+                    <TableCell className="whitespace-normal font-mono text-sm">
                       <p>{ms(item.long_ttft_p90_ms || item.short_ttft_p90_ms)}</p>
                       {(item.group_ttft_baseline_ms ?? 0) > 0 ? (
-                        <p className="mt-0.5 text-xs text-muted-foreground">组基线 {ms(item.group_ttft_baseline_ms ?? 0)}</p>
+                        <p className="mt-0.5 truncate text-xs text-muted-foreground" title={`组基线 ${ms(item.group_ttft_baseline_ms ?? 0)}`}>组基线 {ms(item.group_ttft_baseline_ms ?? 0)}</p>
                       ) : null}
                     </TableCell>
-                    <TableCell className="whitespace-nowrap">
+                    <TableCell className="whitespace-normal">
                       {item.profit_known ? (
                         <div>
                           <p className={cn("font-mono text-sm font-medium", (item.profit_margin_1h ?? 0) < 0.12 ? "text-warning" : "text-success")}>
                             {((item.profit_margin_1h ?? 0) * 100).toFixed(1)}%
                           </p>
-                          <p className="mt-0.5 text-xs text-muted-foreground">
+                          <p className="mt-0.5 truncate text-xs text-muted-foreground" title={`${costSourceLabel(item.cost_source)}${item.discount_rate && item.discount_rate > 0 && item.discount_rate !== 1 ? ` · ${item.discount_rate.toFixed(2)}x` : ""}`}>
                             {costSourceLabel(item.cost_source)}
                             {item.discount_rate && item.discount_rate > 0 && item.discount_rate !== 1
                               ? ` · ${item.discount_rate.toFixed(2)}x`

@@ -40,9 +40,11 @@ import type {
   OHLaoModelSyncResult,
 } from "@/lib/api-types"
 import { money, relativeTime } from "@/lib/format"
+import { usePageCommands, type PageContextCommand } from "@/lib/page-context-actions"
 import { cn } from "@/lib/utils"
 
-type HubFilter = "all" | "invalid" | "arbitrage" | "inverted" | "unlinked" | "standby"
+export type KeyHubFilter = "all" | "invalid" | "arbitrage" | "inverted" | "unlinked" | "standby"
+type HubFilter = KeyHubFilter
 type HubSort = "priority" | "cost_asc" | "balance_desc"
 
 const HEALTH_SORT_ORDER: Record<string, number> = {
@@ -54,24 +56,59 @@ const HEALTH_SORT_ORDER: Record<string, number> = {
   ok: 5,
 }
 
-const HEALTH_META: Record<string, { label: string; cls: string }> = {
-  removed: { label: "上游已删", cls: "border-danger/40 bg-danger/10 text-danger" },
-  disabled: { label: "已禁用/耗尽", cls: "border-danger/40 bg-danger/10 text-danger" },
-  inverted: { label: "净毛利倒挂", cls: "border-danger/40 bg-danger/10 text-danger" },
-  thin_margin: { label: "毛利偏薄", cls: "border-warning/40 bg-warning/10 text-warning" },
-  arbitrage: { label: "低价未接入", cls: "border-success/40 bg-success/10 text-success" },
-  ok: { label: "正常", cls: "border-border bg-muted/40 text-muted-foreground" },
+const HEALTH_META: Record<string, { label: string; cls: string; hint: string }> = {
+  removed: {
+    label: "上游已删",
+    cls: "border-danger/40 bg-danger/10 text-danger",
+    hint: "上游站点已移除该密钥，建议尽快停用或替换对应 Sub2API 账号，避免报错",
+  },
+  disabled: {
+    label: "已禁用/耗尽",
+    cls: "border-danger/40 bg-danger/10 text-danger",
+    hint: "上游已停用或额度耗尽，请及时停用关联账号或补充渠道余额",
+  },
+  inverted: {
+    label: "净毛利倒挂",
+    cls: "border-danger/40 bg-danger/10 text-danger",
+    hint: "折后成本高于我方净售价，继续放量会亏损，建议移出分组或降权止损",
+  },
+  thin_margin: {
+    label: "毛利偏薄",
+    cls: "border-warning/40 bg-warning/10 text-warning",
+    hint: "净毛利低于智能调控安全红线，建议降低优先级或引入更便宜的上游替代",
+  },
+  arbitrage: {
+    label: "低价未接入",
+    cls: "border-success/40 bg-success/10 text-success",
+    hint: "折后成本明显低于同类在用渠道且尚未接入 Sub2API，可设为预备池或一键接入提毛利",
+  },
+  ok: {
+    label: "正常",
+    cls: "border-border bg-muted/40 text-muted-foreground",
+    hint: "密钥有效且成本健康",
+  },
+}
+
+const FILTER_CONTEXT_HINT: Record<HubFilter, string> = {
+  all: "按风险优先排列：失效/倒挂置顶，低价机会随后",
+  invalid: "仅显示上游已删除或额度耗尽的失效密钥，便于一键止损清理",
+  inverted: "仅显示净毛利倒挂或低于毛利红线的密钥，建议优先降权或移出",
+  arbitrage: "仅显示尚未接入 Sub2API 的低价机会密钥，可核准入预备池自动补位",
+  standby: "仅显示已核准加入 T1 自动补位预备池的合规密钥",
+  unlinked: "仅显示上游存在但尚未绑定到我方 Sub2API 的密钥",
 }
 
 export function KeyHubPanel({
+  initialFilter,
   onOpenChannel,
 }: {
+  initialFilter?: KeyHubFilter
   onOpenChannel: (channelID: number) => void
 }) {
   const [data, setData] = useState<OHLaoKeyHubOverview | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [filter, setFilter] = useState<HubFilter>("all")
+  const [filter, setFilter] = useState<HubFilter>(initialFilter ?? "all")
   const [sortBy, setSortBy] = useState<HubSort>("priority")
   const [search, setSearch] = useState("")
   const [page, setPage] = useState(1)
@@ -79,6 +116,12 @@ export function KeyHubPanel({
   const [syncingHub, setSyncingHub] = useState(false)
   const [syncingModels, setSyncingModels] = useState(false)
   const [togglingStandbyKey, setTogglingStandbyKey] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (initialFilter) {
+      setFilter(initialFilter)
+    }
+  }, [initialFilter])
 
   const loadHub = useCallback(async () => {
     setLoading(true)
@@ -97,7 +140,7 @@ export function KeyHubPanel({
     void loadHub()
   }, [loadHub])
 
-  async function handleSyncHub() {
+  const handleSyncHub = useCallback(async () => {
     setSyncingHub(true)
     try {
       const res = await apiFetch<OHLaoKeyHubSyncResult>("/ohlao/key-hub/sync", { method: "POST" })
@@ -113,9 +156,9 @@ export function KeyHubPanel({
     } finally {
       setSyncingHub(false)
     }
-  }
+  }, [loadHub])
 
-  async function handleSyncAllModels() {
+  const handleSyncAllModels = useCallback(async () => {
     setSyncingModels(true)
     try {
       const res = await apiFetch<OHLaoModelSyncResult>("/ohlao/key-hub/sync-models", {
@@ -128,40 +171,116 @@ export function KeyHubPanel({
     } finally {
       setSyncingModels(false)
     }
-  }
+  }, [])
 
-  async function handleToggleStandby(item: OHLaoKeyHubItem) {
-    const key = `${item.channel_id}:${item.upstream_key_id}`
-    setTogglingStandbyKey(key)
-    try {
-      const next = !item.standby_approved
-      await apiFetch(`/ohlao/key-hub/keys/${item.channel_id}/${item.upstream_key_id}/standby`, {
-        method: "POST",
-        body: JSON.stringify({ standby_approved: next }),
-      })
-      toast.success(next ? `已将 ${item.key_name} 核准加入自动补位预备池` : `已将 ${item.key_name} 移出预备池`)
-      setData((prev) =>
-        prev
-          ? {
-              ...prev,
-              summary: {
-                ...prev.summary,
-                standby_approved: Math.max(0, prev.summary.standby_approved + (next ? 1 : -1)),
-              },
-              items: prev.items.map((it) =>
-                it.channel_id === item.channel_id && it.upstream_key_id === item.upstream_key_id
-                  ? { ...it, standby_approved: next }
-                  : it,
-              ),
-            }
-          : prev,
+  const applyStandbyOptimistic = useCallback((channelID: number, upstreamKeyID: number, next: boolean) => {
+    setData((prev) => {
+      if (!prev) return prev
+      const existing = prev.items.find(
+        (it) => it.channel_id === channelID && it.upstream_key_id === upstreamKeyID,
       )
-    } catch (e) {
-      toast.error((e as Error).message || "更新预备池标记失败")
-    } finally {
-      setTogglingStandbyKey(null)
-    }
-  }
+      if (!existing || existing.standby_approved === next) return prev
+      return {
+        ...prev,
+        summary: {
+          ...prev.summary,
+          standby_approved: Math.max(0, prev.summary.standby_approved + (next ? 1 : -1)),
+        },
+        items: prev.items.map((it) =>
+          it.channel_id === channelID && it.upstream_key_id === upstreamKeyID
+            ? { ...it, standby_approved: next }
+            : it,
+        ),
+      }
+    })
+  }, [])
+
+  const handleToggleStandby = useCallback(
+    async (item: OHLaoKeyHubItem, forcedNext?: boolean, allowUndo = true) => {
+      const key = `${item.channel_id}:${item.upstream_key_id}`
+      const prevApproved = item.standby_approved
+      const next = forcedNext ?? !prevApproved
+      setTogglingStandbyKey(key)
+      // 乐观更新：0ms 即时响应按钮状态与顶部预备池计数
+      applyStandbyOptimistic(item.channel_id, item.upstream_key_id, next)
+      try {
+        await apiFetch(`/ohlao/key-hub/keys/${item.channel_id}/${item.upstream_key_id}/standby`, {
+          method: "POST",
+          body: JSON.stringify({ standby_approved: next }),
+        })
+        const message = next
+          ? `已将 ${item.key_name || `#${item.upstream_key_id}`} 核准加入自动补位预备池`
+          : `已将 ${item.key_name || `#${item.upstream_key_id}`} 移出预备池`
+        if (allowUndo) {
+          toast.success(message, {
+            duration: 5000,
+            action: {
+              label: "撤销",
+              onClick: () => {
+                void handleToggleStandby({ ...item, standby_approved: next }, prevApproved, false)
+              },
+            },
+          })
+        } else {
+          toast.success(`已撤销，${message}`)
+        }
+      } catch (e) {
+        // 失败精准回滚至原状态
+        applyStandbyOptimistic(item.channel_id, item.upstream_key_id, prevApproved)
+        toast.error((e as Error).message || "更新预备池标记失败，已自动还原")
+      } finally {
+        setTogglingStandbyKey(null)
+      }
+    },
+    [applyStandbyOptimistic],
+  )
+
+  const pageCommands = useMemo<PageContextCommand[]>(
+    () => [
+      {
+        id: "key-hub-sync",
+        title: "同步全网密钥与 Diff",
+        subtitle: "立即拉取全部监控渠道密钥并识别增/删/改价",
+        keywords: "sync diff 同步 全网 密钥 刷新 扫描",
+        icon: RefreshCw,
+        action: () => void handleSyncHub(),
+      },
+      {
+        id: "key-hub-sync-models",
+        title: "同步全站 /v1/models 模型列表",
+        subtitle: "检查并补齐所有关联账号的上游支持模型",
+        keywords: "models sync 模型 同步 /v1/models",
+        icon: Layers,
+        action: () => void handleSyncAllModels(),
+      },
+      {
+        id: "key-hub-filter-arbitrage",
+        title: "仅查看低价未接入机会池",
+        subtitle: "筛选可替代贵号、消除单点风险的低价上游 Key",
+        keywords: "arbitrage 低价 便宜 机会 替补",
+        icon: Sparkles,
+        action: () => setFilter("arbitrage"),
+      },
+      {
+        id: "key-hub-filter-invalid",
+        title: "仅查看已删 / 失效密钥",
+        subtitle: "快速定位上游已移除或额度耗尽的死号",
+        keywords: "invalid removed 失效 删除 死号 清理",
+        icon: AlertTriangle,
+        action: () => setFilter("invalid"),
+      },
+      {
+        id: "key-hub-filter-standby",
+        title: "仅查看已核准预备池",
+        subtitle: "审阅允许 T1 缺号自动补位的预备 Key",
+        keywords: "standby 预备 补位 核准",
+        icon: ShieldCheck,
+        action: () => setFilter("standby"),
+      },
+    ],
+    [handleSyncAllModels, handleSyncHub],
+  )
+  usePageCommands("key-hub", pageCommands)
 
   const filteredItems = useMemo(() => {
     const items = data?.items ?? []
@@ -284,7 +403,9 @@ export function KeyHubPanel({
           <div className="space-y-0.5">
             <CardTitle className="text-sm font-semibold">全网上游密钥统一资产池</CardTitle>
             <p className="text-xs text-muted-foreground">
-              {data?.synced_at ? `上次全网快照：${relativeTime(data.synced_at)}` : "尚未执行首次全网快照，点击右侧按钮拉取全部监控渠道密钥并自动识别增/删/改价"}
+              {data?.synced_at
+                ? `上次全网快照：${relativeTime(data.synced_at)} · ${FILTER_CONTEXT_HINT[filter]}`
+                : "尚未执行首次全网快照，点击右侧按钮拉取全部监控渠道密钥并自动识别增/删/改价"}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -385,16 +506,16 @@ export function KeyHubPanel({
               }
             />
           ) : (
-            <div className="overflow-x-auto rounded-[var(--ui-radius)] border border-border/70">
-              <Table className="w-full min-w-[980px] table-fixed" ariaLabel="全网上游密钥统一资产池列表">
+            <div className="rounded-[var(--ui-radius)] border border-border/70">
+              <Table className="w-full min-w-[1100px] table-fixed" ariaLabel="全网上游密钥统一资产池列表">
                 <colgroup>
-                  <col className="w-[15%]" />
-                  <col className="w-[26%]" />
-                  <col className="w-[15%]" />
+                  <col className="w-[14%]" />
+                  <col className="w-[24%]" />
+                  <col className="w-[14%]" />
                   <col className="w-[11%]" />
                   <col className="w-[10%]" />
-                  <col className="w-[10%]" />
-                  <col className="w-[13%]" />
+                  <col className="w-[11%]" />
+                  <col className="w-[16%]" />
                 </colgroup>
                 <TableHeader className="bg-muted/35">
                   <TableRow>
@@ -456,15 +577,26 @@ export function KeyHubPanel({
                           </div>
                         </TableCell>
                         <TableCell className="align-middle">
-                          <span className={cn("inline-flex rounded-[var(--ui-radius)] border px-2.5 py-0.5 text-xs font-medium", meta.cls)}>
+                          <span
+                            tabIndex={0}
+                            title={meta.hint}
+                            aria-label={`${meta.label}：${meta.hint}`}
+                            className={cn(
+                              "inline-flex cursor-help rounded-[var(--ui-radius)] border px-2.5 py-0.5 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
+                              meta.cls,
+                            )}
+                          >
                             {meta.label}
                           </span>
                         </TableCell>
                         <TableCell className="align-middle text-sm tabular-nums">
                           {(item.linked_account_ids?.length ?? 0) > 0 ? (
-                            <span className="font-medium text-foreground">
+                            <div
+                              className="truncate font-medium text-foreground"
+                              title={`${item.linked_account_ids.length} 账号 · ${item.linked_group_ids?.length ?? 0} 分组`}
+                            >
                               {item.linked_account_ids.length} 账号 · {item.linked_group_ids?.length ?? 0} 分组
-                            </span>
+                            </div>
                           ) : (
                             <span className="text-muted-foreground">未接入</span>
                           )}

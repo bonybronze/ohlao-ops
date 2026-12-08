@@ -237,7 +237,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
         method: "PUT",
         body: JSON.stringify({
           api_base_url: mainInstanceURLDraft.trim(),
-          admin_api_key: mainInstanceAdminKeyDraft,
+          admin_api_key: mainInstanceAdminKeyDraft.replace(/[\u200B-\u200D\uFEFF]/g, "").trim().replace(/^Bearer\s+/i, "").trim(),
           database_host: mainInstanceDatabaseHostDraft.trim(),
           database_port: Number(mainInstanceDatabasePortDraft || 0),
         }),

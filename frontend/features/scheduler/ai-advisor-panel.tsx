@@ -432,14 +432,14 @@ export function AIAdvisorResult({
       </div>
       {recommendations.length > 0 ? (
         <div className="max-h-64 overflow-auto">
-          <Table className="w-full min-w-[780px] table-fixed" ariaLabel="AI 调度建议列表">
+          <Table className="w-full min-w-[900px] table-fixed" ariaLabel="AI 调度建议列表">
             <colgroup>
-              <col className="w-[18%]" />
-              <col className="w-[14%]" />
-              <col className="w-[11%]" />
-              <col className="w-[9%]" />
-              <col className="w-[34%]" />
-              <col className="w-[14%]" />
+              <col className="w-[17%]" />
+              <col className="w-[16%]" />
+              <col className="w-[12%]" />
+              <col className="w-[10%]" />
+              <col className="w-[32%]" />
+              <col className="w-[13%]" />
             </colgroup>
             <TableHeader className="bg-muted/35">
               <TableRow>

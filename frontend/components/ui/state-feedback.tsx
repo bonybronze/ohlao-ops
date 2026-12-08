@@ -1,13 +1,36 @@
-import type { ReactNode } from "react"
+import { createDelayedLoading } from "@ai-design-system/effects"
+import { useEffect, useState, type ReactNode } from "react"
 import { AlertCircle, Inbox, RefreshCw, type LucideIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { CopyButton } from "@/components/ui/copy-button"
 import { Skeleton } from "@/components/ui/skeleton"
+import { copyText } from "@/lib/clipboard"
 import { cn } from "@/lib/utils"
 
 /**
- * 全站路由懒加载与页面切换共享骨架屏：统一跟随全局圆角与卡片边框令牌。
+ * 全站路由懒加载与页面切换共享骨架屏：统一跟随全局圆角与卡片边框令牌，内置 160ms+280ms 防闪烁延迟。
  */
-export function PageLoading({ className }: { className?: string } = {}) {
+export function PageLoading({ className, immediate = false }: { className?: string; immediate?: boolean } = {}) {
+  const [visible, setVisible] = useState(immediate)
+
+  useEffect(() => {
+    if (immediate) {
+      setVisible(true)
+      return
+    }
+    const ctrl = createDelayedLoading({
+      delayMs: 160,
+      minDurationMs: 280,
+      onChange: (next) => setVisible(next),
+    })
+    ctrl.setLoading(true)
+    return () => ctrl.destroy()
+  }, [immediate])
+
+  if (!visible) {
+    return <div role="status" aria-live="polite" aria-busy="true" className={cn("min-h-[240px]", className)} />
+  }
+
   return (
     <div role="status" aria-live="polite" className={cn("space-y-3", className)}>
       <span className="sr-only">加载页面中...</span>
@@ -55,12 +78,12 @@ export function EmptyState({
         className,
       )}
     >
-      <span className="mb-2 inline-flex size-8 items-center justify-center rounded-[var(--ui-radius)] border border-border/70 bg-muted/40 text-muted-foreground">
-        <Icon className="size-4" aria-hidden="true" />
+      <span className="mb-2.5 inline-flex size-9 items-center justify-center rounded-[var(--ui-radius)] border border-border/70 bg-muted/40 text-muted-foreground">
+        <Icon className="size-4.5" aria-hidden="true" />
       </span>
-      <p className="text-xs font-medium text-foreground">{title}</p>
-      {description ? <p className="mt-1 max-w-md text-xs leading-5 text-muted-foreground">{description}</p> : null}
-      {action ? <div className="mt-3 flex flex-wrap items-center justify-center gap-2">{action}</div> : null}
+      <p className="text-sm font-medium text-foreground">{title}</p>
+      {description ? <p className="mt-1 max-w-md text-[0.8125rem] leading-5 text-muted-foreground">{description}</p> : null}
+      {action ? <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2">{action}</div> : null}
     </div>
   )
 }
@@ -89,26 +112,37 @@ export function ErrorAlert({
         className,
       )}
     >
-      <div className="flex min-w-0 items-start gap-2">
+      <div className="flex min-w-0 items-start gap-2.5">
         <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
         <div className="min-w-0 space-y-0.5">
-          {title ? <p className="font-medium">{title}</p> : null}
-          <p className="break-words">{message}</p>
+          {title ? <p className="text-sm font-semibold">{title}</p> : null}
+          <p className="break-words text-xs leading-5">{message}</p>
         </div>
       </div>
-      {onRetry ? (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={retrying}
-          onClick={onRetry}
-          className="h-7 shrink-0 gap-1 rounded-[var(--ui-radius)] border-destructive/30 bg-background/80 px-2.5 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
-        >
-          <RefreshCw className={cn("size-3", retrying && "animate-spin")} aria-hidden="true" />
-          重试
-        </Button>
-      ) : null}
+      <div className="flex shrink-0 items-center gap-1.5">
+        <CopyButton
+          size="icon"
+          variant="ghost"
+          className="size-7 text-destructive/80 hover:bg-destructive/15 hover:text-destructive"
+          title="复制错误详情用于排查"
+          copiedTitle="已复制错误详情"
+          ariaLabel="复制错误详情"
+          onCopy={() => copyText(title ? `${title}: ${message}` : message)}
+        />
+        {onRetry ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={retrying}
+            onClick={onRetry}
+            className="h-7 shrink-0 gap-1 rounded-[var(--ui-radius)] border-destructive/30 bg-background/80 px-2.5 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
+          >
+            <RefreshCw className={cn("size-3", retrying && "animate-spin")} aria-hidden="true" />
+            重试
+          </Button>
+        ) : null}
+      </div>
     </div>
   )
 }

@@ -189,6 +189,7 @@ export function SettingsBackupProxySections({
                     if (internalEmailError) setInternalEmailError(null);
                   }}
                   onKeyDown={(e) => {
+                    if (e.nativeEvent.isComposing || e.keyCode === 229) return
                     if (e.key === "Enter") {
                       e.preventDefault();
                       handleAddInternalEmails();
