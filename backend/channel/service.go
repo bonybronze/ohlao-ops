@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"net/http"
 	"net/url"
 	"strings"
 	"sync"
@@ -1332,6 +1333,18 @@ func (s *Service) RedeemCode(ctx context.Context, channelID uint, code string) (
 	}
 
 	result, err := conn.RedeemCode(ctx, resolved, session, code)
+	if err != nil {
+		// 仅当上游明确返回 401（会话过期）时清理近期验证缓存并刷新会话重试一次；
+		// 403（如 Personal API Key 禁止写操作）属于权限边界，直接透传不触发无效重登。
+		var statusErr *connector.HTTPStatusErr
+		if errors.As(err, &statusErr) && statusErr.StatusCode == http.StatusUnauthorized {
+			s.invalidateSessionAttempt(c.ID)
+			if refreshedSession, refreshErr := s.EnsureSession(ctx, c, resolved, conn); refreshErr == nil && refreshedSession != nil {
+				session = refreshedSession
+				result, err = conn.RedeemCode(ctx, resolved, session, code)
+			}
+		}
+	}
 	if err != nil {
 		return nil, err
 	}

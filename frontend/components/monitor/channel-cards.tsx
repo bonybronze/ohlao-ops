@@ -987,6 +987,10 @@ export function ChannelCards({
       const extra = result.new_concurrency != null ? ` · 当前并发 ${result.new_concurrency}` : ""
       return `${result.message || "兑换成功"}${extra}`
     }
+    if (result.type === "bonus" || result.type === "subsite_bonus") {
+      const bonus = result.value > 0 ? ` · +${money(result.value)}` : ""
+      return `${result.message || "赠金兑换成功"}${bonus}`
+    }
     const extra = result.new_balance != null ? ` · 当前余额 ${money(result.new_balance)}` : ""
     return `${result.message || "兑换成功"}${extra}`
   }
@@ -1162,6 +1166,10 @@ export function ChannelCards({
             channel={redeeming}
             onSuccess={(result) => {
               toast.success(renderRedeemSummary(result))
+            }}
+            onEditChannel={(ch) => {
+              setRedeeming(null)
+              handleEditChannel(ch)
             }}
           />
         </Suspense>

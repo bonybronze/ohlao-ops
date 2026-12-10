@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState, type FormEvent } from "react"
+import { AlertCircle, Settings2 } from "lucide-react"
 import {
   Dialog,
   DialogContent,
@@ -22,6 +23,18 @@ interface ChannelRedeemDialogProps {
   onOpenChange: (v: boolean) => void
   channel: Channel | null
   onSuccess?: (result: ChannelRedeemResult) => void
+  onEditChannel?: (channel: Channel) => void
+}
+
+function isCredentialGuidanceError(message: string): boolean {
+  const lower = message.toLowerCase()
+  return (
+    lower.includes("personal api key") ||
+    message.includes("个人只读令牌") ||
+    message.includes("仅填写普通 API Key") ||
+    message.includes("凭据已失效") ||
+    message.includes("账密登录")
+  )
 }
 
 export function ChannelRedeemDialog({
@@ -29,6 +42,7 @@ export function ChannelRedeemDialog({
   onOpenChange,
   channel,
   onSuccess,
+  onEditChannel,
 }: ChannelRedeemDialogProps) {
   const [code, setCode] = useState("")
   const [submitting, setSubmitting] = useState(false)
@@ -88,12 +102,35 @@ export function ChannelRedeemDialog({
           </div>
 
           {error ? (
-            <p className="text-sm text-destructive" role="alert">
-              {error}
-            </p>
+            <div
+              role="alert"
+              className="space-y-2.5 rounded-[var(--ui-radius)] border border-destructive/35 bg-destructive/10 px-3.5 py-3 text-destructive"
+            >
+              <div className="flex items-start gap-2">
+                <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                <p className="min-w-0 break-words text-xs leading-5">{error}</p>
+              </div>
+              {channel && onEditChannel && isCredentialGuidanceError(error) ? (
+                <div className="pl-6">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 gap-1.5 rounded-[var(--ui-radius)] border-destructive/35 bg-background/85 px-2.5 text-xs text-foreground hover:bg-background"
+                    onClick={() => {
+                      onOpenChange(false)
+                      onEditChannel(channel)
+                    }}
+                  >
+                    <Settings2 className="size-3.5" aria-hidden="true" />
+                    去编辑渠道凭据
+                  </Button>
+                </div>
+              ) : null}
+            </div>
           ) : null}
 
-          <DialogFooter>
+          <DialogFooter className="pt-1">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={submitting}>
               取消
             </Button>

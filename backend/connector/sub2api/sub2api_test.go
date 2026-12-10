@@ -3,6 +3,7 @@ package sub2api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -1066,5 +1067,81 @@ func TestGetRechargeLedgerMarksIncompleteWhenTruncatedAtMaxPages(t *testing.T) {
 	}
 	if res.CompletedOrders != 200 {
 		t.Fatalf("CompletedOrders = %d, want 200", res.CompletedOrders)
+	}
+}
+
+func TestRedeemCodePersonalAPIKeyWriteDeniedGuidance(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v1/redeem" {
+			http.NotFound(w, r)
+			return
+		}
+		if r.Header.Get("X-User-UI-Request") != "1" {
+			t.Errorf("expected X-User-UI-Request header to be set")
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = w.Write([]byte(`{"code":403,"message":"Personal API key does not permit write operations on this endpoint"}`))
+	}))
+	defer srv.Close()
+
+	_, err := New().RedeemCode(
+		context.Background(),
+		&connector.Channel{SiteURL: srv.URL},
+		&connector.AuthSession{AccessToken: "pak_readonly_token"},
+		"TEST-CODE-123",
+	)
+	if err == nil {
+		t.Fatal("expected error for personal API key write denial")
+	}
+	if !strings.Contains(err.Error(), "Personal API Key") || !strings.Contains(err.Error(), "账密登录") {
+		t.Fatalf("unexpected error guidance: %v", err)
+	}
+	var statusErr *connector.HTTPStatusErr
+	if !errors.As(err, &statusErr) || statusErr.StatusCode != http.StatusForbidden {
+		t.Fatalf("expected wrapped HTTPStatusErr(403), got %v", err)
+	}
+}
+
+func TestRedeemCodeAPIKeyOnlyRejected(t *testing.T) {
+	_, err := New().RedeemCode(
+		context.Background(),
+		&connector.Channel{SiteURL: "https://example.invalid"},
+		&connector.AuthSession{APIKey: "sk-test-only"},
+		"TEST-CODE",
+	)
+	if err == nil || !strings.Contains(err.Error(), "仅填写普通 API Key") {
+		t.Fatalf("expected api-key-only guidance error, got %v", err)
+	}
+}
+
+func TestRedeemCodeSupportsBonusBalanceType(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/api/v1/redeem":
+			_, _ = w.Write([]byte(`{"code":0,"message":"success","data":{"type":"subsite_bonus","value":50,"new_subsite_bonus_balance":120}}`))
+		case "/api/v1/payment/checkout-info":
+			_, _ = w.Write([]byte(`{"code":0,"data":{"balance_recharge_multiplier":2}}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	res, err := New().RedeemCode(
+		context.Background(),
+		&connector.Channel{
+			SiteURL:                srv.URL,
+			RechargeMultiplierMode: connector.RechargeMultiplierModeDivide,
+		},
+		&connector.AuthSession{AccessToken: "jwt-token"},
+		"BONUS-CODE",
+	)
+	if err != nil {
+		t.Fatalf("RedeemCode bonus: %v", err)
+	}
+	if res.Type != "subsite_bonus" || res.Value != 25 || res.Message != "赠金兑换成功" {
+		t.Fatalf("bonus redeem result = %#v", res)
 	}
 }

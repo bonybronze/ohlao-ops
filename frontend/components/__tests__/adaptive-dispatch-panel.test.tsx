@@ -177,8 +177,14 @@ describe('AdaptiveDispatchPanel', () => {
       expect(apiSpy).toHaveBeenCalledWith('/ohlao/scheduler/adaptive/recalibrate', { method: 'POST' })
     })
 
+    // Wait for recalibrate finally flush to clear busy before clicking rollback
+    const rollbackBtn = screen.getByRole('button', { name: /一键回滚人工基线/ })
+    await waitFor(() => {
+      expect(rollbackBtn).toBeEnabled()
+    })
+
     // Click rollback baseline button
-    fireEvent.click(screen.getByRole('button', { name: /一键回滚人工基线/ }))
+    fireEvent.click(rollbackBtn)
     await waitFor(() => {
       expect(apiSpy).toHaveBeenCalledWith('/ohlao/scheduler/adaptive/rollback', { method: 'POST' })
     })

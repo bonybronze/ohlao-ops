@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -682,7 +683,8 @@ func redeemChannel(c *gin.Context, d *Deps) {
 		fail(c, http.StatusBadRequest, err)
 		return
 	}
-	if _, err := d.Channels.FindByID(id); err != nil {
+	ch, err := d.Channels.FindByID(id)
+	if err != nil {
 		fail(c, http.StatusNotFound, err)
 		return
 	}
@@ -694,6 +696,14 @@ func redeemChannel(c *gin.Context, d *Deps) {
 	}
 	res, err := d.ChannelSvc.RedeemCode(c.Request.Context(), id, in.Code)
 	if err != nil {
+		// 脱敏记录失败原因以便线上排障（绝不记录兑换码明文）。
+		slog.Warn("channel redeem failed",
+			"channel_id", ch.ID,
+			"channel_name", ch.Name,
+			"channel_type", ch.Type,
+			"credential_mode", ch.CredentialMode,
+			"err", err,
+		)
 		fail(c, http.StatusBadRequest, err)
 		return
 	}

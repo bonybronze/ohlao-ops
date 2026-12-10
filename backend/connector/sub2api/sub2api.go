@@ -752,36 +752,68 @@ func (c *Client) GetAnnouncements(ctx context.Context, ch *connector.Channel, se
 }
 
 func (c *Client) RedeemCode(ctx context.Context, ch *connector.Channel, session *connector.AuthSession, code string) (*connector.RedeemResult, error) {
+	if isSub2APIKeyOnly(session) {
+		return nil, errors.New("sub2api redeem: 仅填写普通 API Key 不支持在线兑换；请编辑渠道改用「账密登录」，或在免登录模式改填网页登录 JWT（access_token + refresh_token）")
+	}
+	if session == nil || strings.TrimSpace(session.AccessToken) == "" {
+		return nil, errors.New("sub2api redeem: 缺少有效登录会话令牌，请先测试登录或更新凭据")
+	}
 	site := strings.TrimRight(ch.SiteURL, "/")
 	resp, err := c.http.R().
 		SetContext(ctx).
 		SetHeader("Content-Type", "application/json").
-		SetHeader("Authorization", "Bearer "+session.AccessToken).
+		SetHeader("Accept-Language", "zh-CN,zh;q=0.9").
+		SetHeader("X-User-UI-Request", "1").
+		SetHeader("Origin", site).
+		SetHeader("Referer", site+"/redeem").
+		SetHeader("Authorization", "Bearer "+strings.TrimSpace(session.AccessToken)).
 		SetBody(map[string]string{"code": code}).
 		Post(site + "/api/v1/redeem")
 	if err != nil {
 		return nil, fmt.Errorf("sub2api redeem http: %w", err)
 	}
 	if resp.IsError() {
-		return nil, fmt.Errorf("sub2api redeem: %w", connector.HTTPStatusError(resp.StatusCode(), resp.Body()))
+		httpErr := connector.HTTPStatusError(resp.StatusCode(), resp.Body())
+		if resp.StatusCode() == http.StatusForbidden && isPersonalAPIKeyWriteDenied(resp.Body()) {
+			return nil, fmt.Errorf("上游禁止使用 Personal API Key（个人只读令牌）执行在线兑换；请编辑渠道改用「账密登录」，或在免登录模式中改填网页登录 JWT（access_token + refresh_token）（%w）", httpErr)
+		}
+		return nil, fmt.Errorf("sub2api redeem: %w", httpErr)
 	}
-	var wrapped sub2Resp
+	var wrapped struct {
+		Code    int             `json:"code"`
+		Message string          `json:"message"`
+		Detail  string          `json:"detail"`
+		Reason  string          `json:"reason"`
+		Data    json.RawMessage `json:"data"`
+	}
 	if err := json.Unmarshal(resp.Body(), &wrapped); err != nil {
 		return nil, fmt.Errorf("sub2api redeem decode: %w", err)
 	}
 	if wrapped.Code != 0 {
-		return nil, fmt.Errorf("sub2api redeem: %s", wrapped.Message)
+		errMsg := strings.TrimSpace(wrapped.Detail)
+		if errMsg == "" {
+			errMsg = strings.TrimSpace(wrapped.Message)
+		}
+		if errMsg == "" {
+			errMsg = strings.TrimSpace(wrapped.Reason)
+		}
+		if errMsg == "" {
+			errMsg = fmt.Sprintf("code %d", wrapped.Code)
+		}
+		return nil, fmt.Errorf("sub2api redeem: %s", errMsg)
 	}
 
 	var raw struct {
-		Message        string   `json:"message"`
-		Type           string   `json:"type"`
-		Value          float64  `json:"value"`
-		NewBalance     *float64 `json:"new_balance"`
-		NewConcurrency *int     `json:"new_concurrency"`
-		GroupName      *string  `json:"group_name"`
-		ValidityDays   *int     `json:"validity_days"`
-		Group          *struct {
+		Message                string   `json:"message"`
+		Type                   string   `json:"type"`
+		Value                  float64  `json:"value"`
+		NewBalance             *float64 `json:"new_balance"`
+		NewBonusBalance        *float64 `json:"new_bonus_balance"`
+		NewSubsiteBonusBalance *float64 `json:"new_subsite_bonus_balance"`
+		NewConcurrency         *int     `json:"new_concurrency"`
+		GroupName              *string  `json:"group_name"`
+		ValidityDays           *int     `json:"validity_days"`
+		Group                  *struct {
 			Name string `json:"name"`
 		} `json:"group"`
 	}
@@ -790,8 +822,8 @@ func (c *Client) RedeemCode(ctx context.Context, ch *connector.Channel, session 
 	}
 
 	res := &connector.RedeemResult{
-		Message:        raw.Message,
-		Type:           raw.Type,
+		Message:        strings.TrimSpace(raw.Message),
+		Type:           strings.TrimSpace(raw.Type),
 		Value:          raw.Value,
 		NewBalance:     raw.NewBalance,
 		NewConcurrency: raw.NewConcurrency,
@@ -807,14 +839,20 @@ func (c *Client) RedeemCode(ctx context.Context, ch *connector.Channel, session 
 			res.Type = "subscription"
 		} else if raw.NewConcurrency != nil {
 			res.Type = "concurrency"
+		} else if raw.NewBonusBalance != nil || raw.NewSubsiteBonusBalance != nil {
+			res.Type = "bonus"
 		} else {
 			res.Type = "balance"
 		}
 	}
 	if res.Message == "" {
-		res.Message = "兑换成功"
+		if res.Type == "bonus" || res.Type == "subsite_bonus" {
+			res.Message = "赠金兑换成功"
+		} else {
+			res.Message = "兑换成功"
+		}
 	}
-	if res.Type == "balance" {
+	if res.Type == "balance" || res.Type == "bonus" || res.Type == "subsite_bonus" {
 		multiplier := c.rechargeMultiplier(ctx, ch, session)
 		res.Value = connector.ApplyRechargeMultiplier(res.Value, multiplier, ch.RechargeMultiplierMode)
 		if res.NewBalance != nil {
@@ -823,6 +861,12 @@ func (c *Client) RedeemCode(ctx context.Context, ch *connector.Channel, session 
 		}
 	}
 	return res, nil
+}
+
+func isPersonalAPIKeyWriteDenied(body []byte) bool {
+	lower := strings.ToLower(string(body))
+	return strings.Contains(lower, "personal api key") &&
+		(strings.Contains(lower, "write") || strings.Contains(lower, "does not permit") || strings.Contains(lower, "read-only") || strings.Contains(lower, "readonly"))
 }
 
 func (c *Client) GetRechargeInfo(ctx context.Context, ch *connector.Channel, session *connector.AuthSession) (*connector.RechargeInfo, error) {
