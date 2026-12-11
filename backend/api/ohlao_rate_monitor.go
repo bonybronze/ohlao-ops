@@ -391,7 +391,7 @@ func loadOHLaoAccountKeyBaselines(ctx context.Context, db *sql.DB) ([]ohlaoAccou
 				string_agg(distinct concat_ws(E'\t', g.id::text, g.name, coalesce(g.rate_multiplier::text, '')), E'\n') group_rates
 			from accounts a
 			left join account_groups ag on ag.account_id = a.id
-			left join groups g on g.id = ag.group_id
+			left join groups g on g.id = ag.group_id and g.deleted_at is null
 			where a.deleted_at is null
 			group by a.id
 		)

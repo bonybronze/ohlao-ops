@@ -1274,7 +1274,7 @@ func loadOHLaoHotAccounts(ctx context.Context, db *sql.DB, window ohlaoRuntimeWi
 				string_agg(distinct c.name, ', ' order by c.name) channels
 			from accounts a
 			left join account_groups ag on ag.account_id = a.id
-			left join groups g on g.id = ag.group_id
+			left join groups g on g.id = ag.group_id and g.deleted_at is null
 			left join channel_groups cg on cg.group_id = g.id
 			left join channels c on c.id = cg.channel_id
 			where a.deleted_at is null
