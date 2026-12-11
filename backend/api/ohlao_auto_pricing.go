@@ -478,8 +478,13 @@ func evaluateOHLaoAutoPricingGroups(
 	policy AutoPricingPolicy,
 	states map[int64]storage.OHLaoAutoPricingGroupState,
 	now time.Time,
+	economics ...OHLaoAutopilotPolicy,
 ) []OHLaoAutoPricingGroupEvaluation {
 	policy = normalizeAutoPricingPolicy(policy)
+	var netPolicy OHLaoAutopilotPolicy
+	if len(economics) > 0 && autopilotNetPolicyActive(economics[0]) {
+		netPolicy = economics[0]
+	}
 	type acctGroupSummary struct {
 		AccountID              int64
 		AccountName            string
@@ -537,7 +542,7 @@ func evaluateOHLaoAutoPricingGroups(
 				sum.ChannelName = item.ChannelName
 			}
 			sum.Matched = true
-			if item.Margin != nil && *item.Margin < -ohlaoRateGuardInversionLimit && item.ChannelMonitorEnabled && !item.RateGuardExempt {
+			if isOHLaoRateItemInverted(item, netPolicy.MinNetMarginPct, netPolicy.SellerDiscountFactorPct) && item.ChannelMonitorEnabled && !item.RateGuardExempt {
 				sum.Inverted = true
 			}
 		}
@@ -632,7 +637,7 @@ func evaluateOHLaoAutoPricingGroups(
 			}
 			byMarkup := sum.EffectiveUpstreamRatio * (1.0 + markupPct/100.0)
 			byMargin := sum.EffectiveUpstreamRatio + minMargin
-			byGuard := sum.EffectiveUpstreamRatio + math.Max(minMargin, recoveryMargin) + 0.0002
+			byGuard := requiredAutopilotRecoveryRate(sum.EffectiveUpstreamRatio, math.Max(minMargin, recoveryMargin), netPolicy) + 0.0002
 			reqRate := ceilAutoPriceStep(math.Max(math.Max(byMarkup, byMargin), byGuard), policy.RoundStep)
 			candidates = append(candidates, autoPricingCandidateAccount{
 				AccountID:              acctID,
@@ -770,7 +775,7 @@ func evaluateOHLaoAutoPricingGroups(
 					healthyAtBaseline++
 					continue
 				}
-				if baselineRate-sum.EffectiveUpstreamRatio >= recoveryMargin-ohlaoRateGuardMarginEpsilon {
+				if baselineRate+ohlaoRateGuardMarginEpsilon >= requiredAutopilotRecoveryRate(sum.EffectiveUpstreamRatio, recoveryMargin, netPolicy) {
 					healthyAtBaseline++
 				}
 			}
@@ -781,7 +786,7 @@ func evaluateOHLaoAutoPricingGroups(
 				if eligibleAccounts != nil && !eligibleAccounts[acctID] {
 					continue
 				}
-				if sum.Matched && baselineRate-sum.EffectiveUpstreamRatio >= recoveryMargin-ohlaoRateGuardMarginEpsilon {
+				if sum.Matched && baselineRate+ohlaoRateGuardMarginEpsilon >= requiredAutopilotRecoveryRate(sum.EffectiveUpstreamRatio, recoveryMargin, netPolicy) {
 					healthyAtBaseline++
 				}
 			}
@@ -874,7 +879,7 @@ func runOHLaoAutoPricingPreGuard(
 		return nil
 	}
 	now := time.Now()
-	evals := evaluateOHLaoAutoPricingGroups(groups, members, eligible, items, recoveryMargin, policy, states, now)
+	evals := evaluateOHLaoAutoPricingGroups(groups, members, eligible, items, recoveryMargin, policy, states, now, loadOHLaoAutopilotPolicy(ctx, d.DB))
 	_, adjustedRates := applyAutoPricingEvaluations(ctx, d, subDB, newSub2APIWriter(), policy, states, evals, "scheduled", 0, false, now)
 	return adjustedRates
 }
@@ -919,9 +924,16 @@ func applyAutoPricingEvaluations(
 	if d == nil || d.DB == nil || writer == nil {
 		return 0, nil
 	}
+	var unresolved int64
+	if err := d.DB.WithContext(ctx).Model(&storage.OHLaoAutopilotAction{}).Where("status = ?", "applying").Count(&unresolved).Error; err != nil || unresolved > 0 {
+		return 0, nil
+	}
 	applied := 0
 	adjustedRates := make(map[int64]float64)
 	for _, eval := range evals {
+		if locked, err := autopilotGroupLocked(ctx, d.DB, eval.GroupID); err != nil || locked {
+			continue
+		}
 		if targetGroupID > 0 && eval.GroupID != targetGroupID {
 			continue
 		}
@@ -939,6 +951,10 @@ func applyAutoPricingEvaluations(
 		unlock := lockAutoPricingGroup(eval.GroupID)
 		// 在分组互斥锁内复核本地最新状态与 Sub2API 最新倍率，消除与并发手动触发/恢复基线的竞态。
 		latestStates, stateErr := loadAutoPricingGroupStates(ctx, d.DB)
+		if stateErr != nil {
+			unlock()
+			continue
+		}
 		if stateErr == nil {
 			if latestState, ok := latestStates[eval.GroupID]; ok {
 				states[eval.GroupID] = latestState
@@ -962,6 +978,9 @@ func applyAutoPricingEvaluations(
 					unlock()
 					continue
 				}
+			} else {
+				unlock()
+				continue
 			}
 		}
 
@@ -1158,7 +1177,7 @@ func buildOHLaoAutoPricingOverview(ctx context.Context, d *Deps) (OHLaoAutoPrici
 		return out, err
 	}
 
-	evals := evaluateOHLaoAutoPricingGroups(groups, members, eligible, items, guardConfig.GuardRecoveryMargin, policy, states, time.Now())
+	evals := evaluateOHLaoAutoPricingGroups(groups, members, eligible, items, guardConfig.GuardRecoveryMargin, policy, states, time.Now(), loadOHLaoAutopilotPolicy(ctx, d.DB))
 	out.Sub2APIConnected = true
 	out.Groups = evals
 	out.Summary.TotalGroups = len(evals)
@@ -1273,7 +1292,7 @@ func ohlaoRunAutoPricing(c *gin.Context, d *Deps) {
 			fail(c, http.StatusInternalServerError, err)
 			return
 		}
-		evals := evaluateOHLaoAutoPricingGroups(groups, members, eligible, items, guardConfig.GuardRecoveryMargin, policy, states, time.Now())
+		evals := evaluateOHLaoAutoPricingGroups(groups, members, eligible, items, guardConfig.GuardRecoveryMargin, policy, states, time.Now(), loadOHLaoAutopilotPolicy(ctx, d.DB))
 		applied, _ = applyAutoPricingEvaluations(ctx, d, subDB, newSub2APIWriter(), policy, states, evals, "manual", in.GroupID, in.IgnoreCooldown, time.Now())
 		if applied > 0 {
 			_ = RunOHLaoRateMarginGuard(ctx, d)

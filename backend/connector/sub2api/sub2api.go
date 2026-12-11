@@ -634,6 +634,14 @@ func (c *Client) rechargeMultiplier(ctx context.Context, ch *connector.Channel, 
 	return &raw.BalanceRechargeMultiplier
 }
 
+func (c *Client) QuotaCostFactor(ctx context.Context, ch *connector.Channel, session *connector.AuthSession) (float64, error) {
+	multiplier := c.rechargeMultiplier(ctx, ch, session)
+	if multiplier == nil {
+		return 0, errors.New("上游充值换算倍率未确认，请配置渠道充值倍率后重试")
+	}
+	return connector.RechargeCostFactor(multiplier, ch.RechargeMultiplierMode), nil
+}
+
 func (c *Client) GetRates(ctx context.Context, ch *connector.Channel, session *connector.AuthSession) ([]connector.RateResult, error) {
 	site := strings.TrimRight(ch.SiteURL, "/")
 	if isSub2APIKeyOnly(session) {
@@ -780,16 +788,19 @@ func (c *Client) RedeemCode(ctx context.Context, ch *connector.Channel, session 
 		return nil, fmt.Errorf("sub2api redeem: %w", httpErr)
 	}
 	var wrapped struct {
-		Code    int             `json:"code"`
+		Code    *int            `json:"code"`
 		Message string          `json:"message"`
 		Detail  string          `json:"detail"`
 		Reason  string          `json:"reason"`
 		Data    json.RawMessage `json:"data"`
 	}
 	if err := json.Unmarshal(resp.Body(), &wrapped); err != nil {
-		return nil, fmt.Errorf("sub2api redeem decode: %w", err)
+		return nil, fmt.Errorf("兑换结果未确认，请先核对上游兑换记录和余额，勿重复提交：%w", err)
 	}
-	if wrapped.Code != 0 {
+	if wrapped.Code == nil {
+		return nil, errors.New("兑换结果未确认：上游缺少业务状态，请先核对上游兑换记录和余额，勿重复提交")
+	}
+	if *wrapped.Code != 0 {
 		errMsg := strings.TrimSpace(wrapped.Detail)
 		if errMsg == "" {
 			errMsg = strings.TrimSpace(wrapped.Message)
@@ -798,7 +809,7 @@ func (c *Client) RedeemCode(ctx context.Context, ch *connector.Channel, session 
 			errMsg = strings.TrimSpace(wrapped.Reason)
 		}
 		if errMsg == "" {
-			errMsg = fmt.Sprintf("code %d", wrapped.Code)
+			errMsg = fmt.Sprintf("code %d", *wrapped.Code)
 		}
 		return nil, fmt.Errorf("sub2api redeem: %s", errMsg)
 	}
@@ -806,7 +817,7 @@ func (c *Client) RedeemCode(ctx context.Context, ch *connector.Channel, session 
 	var raw struct {
 		Message                string   `json:"message"`
 		Type                   string   `json:"type"`
-		Value                  float64  `json:"value"`
+		Value                  *float64 `json:"value"`
 		NewBalance             *float64 `json:"new_balance"`
 		NewBonusBalance        *float64 `json:"new_bonus_balance"`
 		NewSubsiteBonusBalance *float64 `json:"new_subsite_bonus_balance"`
@@ -818,17 +829,22 @@ func (c *Client) RedeemCode(ctx context.Context, ch *connector.Channel, session 
 		} `json:"group"`
 	}
 	if err := json.Unmarshal(wrapped.Data, &raw); err != nil {
-		return nil, fmt.Errorf("sub2api redeem data: %w", err)
+		return nil, fmt.Errorf("兑换结果未确认，请先核对上游兑换记录和余额，勿重复提交：%w", err)
+	}
+	if strings.TrimSpace(raw.Type) == "" && raw.Value == nil && raw.NewBalance == nil && raw.NewBonusBalance == nil && raw.NewSubsiteBonusBalance == nil && raw.NewConcurrency == nil && raw.GroupName == nil && raw.Group == nil {
+		return nil, errors.New("兑换结果未确认：上游缺少兑换回执，请先核对上游兑换记录和余额，勿重复提交")
 	}
 
 	res := &connector.RedeemResult{
 		Message:        strings.TrimSpace(raw.Message),
 		Type:           strings.TrimSpace(raw.Type),
-		Value:          raw.Value,
 		NewBalance:     raw.NewBalance,
 		NewConcurrency: raw.NewConcurrency,
 		GroupName:      raw.GroupName,
 		ValidityDays:   raw.ValidityDays,
+	}
+	if raw.Value != nil {
+		res.Value = *raw.Value
 	}
 	if res.GroupName == nil && raw.Group != nil && raw.Group.Name != "" {
 		name := raw.Group.Name
@@ -1861,7 +1877,7 @@ type sub2APIKey struct {
 	HasSealedSecret bool   `json:"has_sealed_secret"`
 	Name            string `json:"name"`
 	GroupID         *int64 `json:"group_id"`
-	Group   *struct {
+	Group           *struct {
 		ID             int64   `json:"id"`
 		Name           string  `json:"name"`
 		Description    string  `json:"description"`

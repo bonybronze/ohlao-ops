@@ -70,6 +70,22 @@ func ApplyRechargeMultiplier(value float64, multiplier *float64, mode string) fl
 	return round4(value / *multiplier)
 }
 
+// QuotaCostFactorProvider uses the same conversion as balance/usage collection.
+// Missing upstream conversion data must not be silently treated as a live cost.
+type QuotaCostFactorProvider interface {
+	QuotaCostFactor(context.Context, *Channel, *AuthSession) (float64, error)
+}
+
+func RechargeCostFactor(multiplier *float64, mode string) float64 {
+	if multiplier == nil || *multiplier <= 0 {
+		return 1
+	}
+	if NormalizeRechargeMultiplierMode(mode) == RechargeMultiplierModeMultiply {
+		return *multiplier
+	}
+	return 1 / *multiplier
+}
+
 func round4(value float64) float64 {
 	return math.Round(value*10000) / 10000
 }

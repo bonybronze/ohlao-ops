@@ -1110,6 +1110,26 @@ func newAPIRechargeMultiplier(ch *connector.Channel, price float64) *float64 {
 	return &multiplier
 }
 
+func (c *Client) QuotaCostFactor(ctx context.Context, ch *connector.Channel, session *connector.AuthSession) (float64, error) {
+	if ch.RechargeMultiplier != nil && *ch.RechargeMultiplier > 0 {
+		return connector.RechargeCostFactor(ch.RechargeMultiplier, ch.RechargeMultiplierMode), nil
+	}
+	body, err := c.getJSON(ctx, strings.TrimRight(ch.SiteURL, "/")+"/api/status", nil)
+	if err != nil {
+		return 0, err
+	}
+	var raw struct {
+		Price *float64 `json:"price"`
+	}
+	if err := json.Unmarshal(body, &raw); err != nil {
+		return 0, err
+	}
+	if raw.Price == nil || *raw.Price <= 0 {
+		return 0, errors.New("上游充值价格未确认，请配置渠道充值倍率后重试")
+	}
+	return connector.RechargeCostFactor(newAPIRechargeMultiplier(ch, *raw.Price), ch.RechargeMultiplierMode), nil
+}
+
 func round4(v float64) float64 {
 	return math.Round(v*10000) / 10000
 }

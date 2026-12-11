@@ -520,3 +520,22 @@ func TestPairUpstreamWithSub2RowsMatchesByClosestTime(t *testing.T) {
 		t.Fatalf("pair[2] mismatch: %+v", pairs[2])
 	}
 }
+
+func TestPairUpstreamRejectsStaleMissingAndAmbiguousTimes(t *testing.T) {
+	base := time.Date(2026, 12, 12, 0, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		name string
+		up   []connector.UsageRecord
+		sub  []sub2RecentUsageRow
+	}{
+		{"stale", []connector.UsageRecord{{CreatedAt: base}}, []sub2RecentUsageRow{{CreatedAt: base.Add(time.Hour)}}},
+		{"missing", []connector.UsageRecord{{}}, []sub2RecentUsageRow{{}}},
+		{"concurrent", []connector.UsageRecord{{CreatedAt: base}, {CreatedAt: base}}, []sub2RecentUsageRow{{CreatedAt: base}, {CreatedAt: base}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if pairs := pairUpstreamWithSub2Rows(tc.up, tc.sub, 25*time.Second); len(pairs) != 0 {
+				t.Fatalf("unconfirmed attribution must not produce measured ratios: %+v", pairs)
+			}
+		})
+	}
+}

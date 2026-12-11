@@ -23,28 +23,28 @@ import (
 )
 
 type ohlaoKeyHubItem struct {
-	ID                  uint     `json:"id"`
-	ChannelID           uint     `json:"channel_id"`
-	ChannelName         string   `json:"channel_name"`
-	ChannelType         string   `json:"channel_type"`
-	ChannelBalance      *float64 `json:"channel_balance,omitempty"`
-	UpstreamKeyID       int64    `json:"upstream_key_id"`
-	KeyName             string   `json:"key_name"`
-	KeyMasked           string   `json:"key_masked"`
-	UpstreamGroup       string   `json:"upstream_group"`
-	UpstreamDescription string   `json:"upstream_description,omitempty"`
-	InferredPlatform    string   `json:"inferred_platform"`
-	UpstreamRatio       float64  `json:"upstream_ratio"`
-	EffectiveRatio      float64  `json:"effective_ratio"`
-	UpstreamStatus      int      `json:"upstream_status"`
-	UnlimitedQuota      bool     `json:"unlimited_quota"`
-	RemainQuota         int64    `json:"remain_quota"`
-	UsedQuota           int64    `json:"used_quota"`
-	CapabilityTags      []string `json:"capability_tags"`
-	StandbyApproved     bool     `json:"standby_approved"`
-	StandbyGroupIDs     []int64  `json:"standby_group_ids"`
-	LinkedAccountIDs    []int64  `json:"linked_account_ids"`
-	LinkedGroupIDs      []int64  `json:"linked_group_ids"`
+	ID                  uint      `json:"id"`
+	ChannelID           uint      `json:"channel_id"`
+	ChannelName         string    `json:"channel_name"`
+	ChannelType         string    `json:"channel_type"`
+	ChannelBalance      *float64  `json:"channel_balance,omitempty"`
+	UpstreamKeyID       int64     `json:"upstream_key_id"`
+	KeyName             string    `json:"key_name"`
+	KeyMasked           string    `json:"key_masked"`
+	UpstreamGroup       string    `json:"upstream_group"`
+	UpstreamDescription string    `json:"upstream_description,omitempty"`
+	InferredPlatform    string    `json:"inferred_platform"`
+	UpstreamRatio       float64   `json:"upstream_ratio"`
+	EffectiveRatio      float64   `json:"effective_ratio"`
+	UpstreamStatus      int       `json:"upstream_status"`
+	UnlimitedQuota      bool      `json:"unlimited_quota"`
+	RemainQuota         int64     `json:"remain_quota"`
+	UsedQuota           int64     `json:"used_quota"`
+	CapabilityTags      []string  `json:"capability_tags"`
+	StandbyApproved     bool      `json:"standby_approved"`
+	StandbyGroupIDs     []int64   `json:"standby_group_ids"`
+	LinkedAccountIDs    []int64   `json:"linked_account_ids"`
+	LinkedGroupIDs      []int64   `json:"linked_group_ids"`
 	HealthFlag          string    `json:"health_flag"`
 	MissingStreak       int       `json:"missing_streak"`
 	LastSeenAt          time.Time `json:"last_seen_at"`
@@ -69,19 +69,21 @@ type ohlaoKeyHubOverview struct {
 }
 
 type ohlaoKeyHubSyncResult struct {
-	ChannelsScanned  int      `json:"channels_scanned"`
-	ChannelsFailed   int      `json:"channels_failed"`
-	KeysUpserted     int      `json:"keys_upserted"`
-	InvalidDetected  int      `json:"invalid_detected"`
-	AutoPausedCount  int      `json:"auto_paused_count"`
-	ArbitrageFound   int      `json:"arbitrage_found"`
-	Warnings         []string `json:"warnings"`
-	SyncedAt         time.Time `json:"synced_at"`
+	ChannelsScanned int       `json:"channels_scanned"`
+	ChannelsFailed  int       `json:"channels_failed"`
+	KeysUpserted    int       `json:"keys_upserted"`
+	InvalidDetected int       `json:"invalid_detected"`
+	AutoPausedCount int       `json:"auto_paused_count"`
+	ArbitrageFound  int       `json:"arbitrage_found"`
+	Warnings        []string  `json:"warnings"`
+	SyncedAt        time.Time `json:"synced_at"`
 }
 
 // SyncOHLaoUpstreamKeyHub refreshes the cross-channel key inventory snapshot,
 // performs fail-safe added/removed/disabled diffing, and triggers T0 stop-loss on confirmed invalid keys.
 func SyncOHLaoUpstreamKeyHub(ctx context.Context, d *Deps) (ohlaoKeyHubSyncResult, error) {
+	autopilotMutationMu.Lock()
+	defer autopilotMutationMu.Unlock()
 	now := time.Now()
 	res := ohlaoKeyHubSyncResult{
 		Warnings: []string{},
@@ -157,8 +159,9 @@ func SyncOHLaoUpstreamKeyHub(ctx context.Context, d *Deps) (ohlaoKeyHubSyncResul
 
 	// Fetch upstream keys concurrently respecting monitor batch concurrency.
 	type fetchOut struct {
-		keys []connector.APIKey
-		err  error
+		keys       []connector.APIKey
+		costFactor float64
+		err        error
 	}
 	fetched := make(map[uint]fetchOut, len(channels))
 	var fetchMu sync.Mutex
@@ -166,8 +169,12 @@ func SyncOHLaoUpstreamKeyHub(ctx context.Context, d *Deps) (ohlaoKeyHubSyncResul
 		chCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 		defer cancel()
 		keys, kErr := listAllChannelAPIKeys(chCtx, d, ch.ID)
+		factor := 1.0
+		if kErr == nil {
+			factor, kErr = channelQuotaCostFactor(chCtx, d, ch)
+		}
 		fetchMu.Lock()
-		fetched[ch.ID] = fetchOut{keys: keys, err: kErr}
+		fetched[ch.ID] = fetchOut{keys: keys, costFactor: factor, err: kErr}
 		fetchMu.Unlock()
 	})
 
@@ -191,7 +198,7 @@ func SyncOHLaoUpstreamKeyHub(ctx context.Context, d *Deps) (ohlaoKeyHubSyncResul
 		prevActiveCount := 0
 		for _, ps := range prevList {
 			prevByKeyID[ps.UpstreamKeyID] = ps
-			if ps.MissingStreak == 0 && ps.UpstreamStatus == 1 {
+			if ps.UpstreamStatus == 1 {
 				prevActiveCount++
 			}
 		}
@@ -223,6 +230,7 @@ func SyncOHLaoUpstreamKeyHub(ctx context.Context, d *Deps) (ohlaoKeyHubSyncResul
 		if localQuotaCNY > 0 {
 			exchangeFactor = qRate / localQuotaCNY
 		}
+		exchangeFactor *= out.costFactor
 
 		// Build per-key Sub2API match index.
 		keyBySecret := map[string]connector.APIKey{}
@@ -234,6 +242,7 @@ func SyncOHLaoUpstreamKeyHub(ctx context.Context, d *Deps) (ohlaoKeyHubSyncResul
 		}
 		linkedAccountsByKeyID := map[int64][]int64{}
 		linkedGroupsByKeyID := map[int64][]int64{}
+		linkedCredentialsByKeyID := map[int64]map[int64]string{}
 		for _, row := range accountRows {
 			if !accountKeyMatchesChannel(ch, row.Baseline) && !accountMatchesChannelUpstreamKeys(row.Baseline, out.keys, keyBySecret) {
 				continue
@@ -242,6 +251,10 @@ func SyncOHLaoUpstreamKeyHub(ctx context.Context, d *Deps) (ohlaoKeyHubSyncResul
 			if !matched || matchedKey.ID <= 0 {
 				continue
 			}
+			if linkedCredentialsByKeyID[matchedKey.ID] == nil {
+				linkedCredentialsByKeyID[matchedKey.ID] = map[int64]string{}
+			}
+			linkedCredentialsByKeyID[matchedKey.ID][row.Baseline.ID] = autopilotAccountIdentity(row.Baseline)
 			linkedAccountsByKeyID[matchedKey.ID] = appendUniqueInt64(linkedAccountsByKeyID[matchedKey.ID], row.Baseline.ID)
 			for _, gr := range row.Baseline.GroupRates {
 				if gr.ID > 0 {
@@ -289,6 +302,7 @@ func SyncOHLaoUpstreamKeyHub(ctx context.Context, d *Deps) (ohlaoKeyHubSyncResul
 			linkedAccs := linkedAccountsByKeyID[k.ID]
 			linkedGrps := linkedGroupsByKeyID[k.ID]
 			accRaw, _ := json.Marshal(nonNilInt64(linkedAccs))
+			credentialsRaw, _ := json.Marshal(linkedCredentialsByKeyID[k.ID])
 			grpRaw, _ := json.Marshal(nonNilInt64(linkedGrps))
 
 			statusCode := upstreamKeyStatusCode(k.Status, k.ExpiresAt, k.ExpiredTime)
@@ -330,32 +344,33 @@ func SyncOHLaoUpstreamKeyHub(ctx context.Context, d *Deps) (ohlaoKeyHubSyncResul
 				firstSeen = prev.FirstSeenAt
 			}
 			snap := storage.OHLaoUpstreamKeySnapshot{
-				ChannelID:            ch.ID,
-				UpstreamKeyID:        k.ID,
-				ChannelName:          ch.Name,
-				ChannelType:          string(ch.Type),
-				ChannelBalance:       latestBalances[ch.ID],
-				KeyName:              strings.TrimSpace(k.Name),
-				KeyMasked:            maskChannelAPIKeyForDisplay(k),
-				UpstreamGroup:        upGroup,
-				UpstreamDescription:  upDesc,
-				InferredPlatform:     plat,
-				UpstreamRatio:        roundAutoPricingFloat(upRatio),
-				EffectiveRatio:       effRatio,
-				UpstreamStatus:       statusCode,
-				UnlimitedQuota:       k.UnlimitedQuota || k.Quota <= 0,
-				RemainQuota:          int64(math.Round(math.Max(0, k.Quota-k.QuotaUsed) * 10000)),
-				UsedQuota:            int64(math.Round(k.QuotaUsed * 10000)),
-				CapabilityTagsJSON:   string(tagsRaw),
-				StandbyApproved:      hasPrev && prev.StandbyApproved,
-				StandbyGroupIDsJSON:  fallbackJSONArray(prev.StandbyGroupIDsJSON),
-				LinkedAccountIDsJSON: string(accRaw),
-				LinkedGroupIDsJSON:   string(grpRaw),
-				HealthFlag:           healthFlag,
-				MissingStreak:        0,
-				FirstSeenAt:          firstSeen,
-				LastSeenAt:           now,
-				UpdatedAt:            now,
+				ChannelID:             ch.ID,
+				UpstreamKeyID:         k.ID,
+				ChannelName:           ch.Name,
+				ChannelType:           string(ch.Type),
+				ChannelBalance:        latestBalances[ch.ID],
+				KeyName:               strings.TrimSpace(k.Name),
+				KeyMasked:             maskChannelAPIKeyForDisplay(k),
+				UpstreamGroup:         upGroup,
+				UpstreamDescription:   upDesc,
+				InferredPlatform:      plat,
+				UpstreamRatio:         roundAutoPricingFloat(upRatio),
+				EffectiveRatio:        effRatio,
+				UpstreamStatus:        statusCode,
+				UnlimitedQuota:        k.UnlimitedQuota || k.Quota <= 0,
+				RemainQuota:           int64(math.Round(math.Max(0, k.Quota-k.QuotaUsed) * 10000)),
+				UsedQuota:             int64(math.Round(k.QuotaUsed * 10000)),
+				CapabilityTagsJSON:    string(tagsRaw),
+				StandbyApproved:       hasPrev && prev.StandbyApproved,
+				StandbyGroupIDsJSON:   fallbackJSONArray(prev.StandbyGroupIDsJSON),
+				LinkedAccountIDsJSON:  string(accRaw),
+				LinkedCredentialsJSON: string(credentialsRaw),
+				LinkedGroupIDsJSON:    string(grpRaw),
+				HealthFlag:            healthFlag,
+				MissingStreak:         0,
+				FirstSeenAt:           firstSeen,
+				LastSeenAt:            now,
+				UpdatedAt:             now,
 			}
 			if err := d.DB.WithContext(ctx).Clauses(clause.OnConflict{
 				Columns: []clause.Column{{Name: "channel_id"}, {Name: "upstream_key_id"}},
@@ -363,7 +378,7 @@ func SyncOHLaoUpstreamKeyHub(ctx context.Context, d *Deps) (ohlaoKeyHubSyncResul
 					"channel_name", "channel_type", "channel_balance", "key_name", "key_masked",
 					"upstream_group", "upstream_description", "inferred_platform", "upstream_ratio",
 					"effective_ratio", "upstream_status", "unlimited_quota", "remain_quota", "used_quota",
-					"capability_tags_json", "linked_account_ids_json", "linked_group_ids_json",
+					"capability_tags_json", "linked_account_ids_json", "linked_group_ids_json", "linked_credentials_json",
 					"health_flag", "missing_streak", "last_seen_at", "updated_at",
 				}),
 			}).Create(&snap).Error; err == nil {
@@ -379,13 +394,17 @@ func SyncOHLaoUpstreamKeyHub(ctx context.Context, d *Deps) (ohlaoKeyHubSyncResul
 
 		// Detect removed keys (fail-safe: skip if >50% vanished in one round when >=3 existed).
 		missingList := make([]storage.OHLaoUpstreamKeySnapshot, 0)
+		missingActiveCount := 0
 		for _, prev := range prevList {
 			if !seenKeyIDs[prev.UpstreamKeyID] {
 				missingList = append(missingList, prev)
+				if prev.UpstreamStatus == 1 {
+					missingActiveCount++
+				}
 			}
 		}
-		if prevActiveCount >= 3 && len(missingList)*2 > prevActiveCount {
-			res.Warnings = append(res.Warnings, fmt.Sprintf("%s: 单轮缺失 %d/%d 条密钥，触发防误杀冻结删除判定", ch.Name, len(missingList), prevActiveCount))
+		if prevActiveCount >= 3 && missingActiveCount*2 > prevActiveCount {
+			res.Warnings = append(res.Warnings, fmt.Sprintf("%s: 单轮缺失 %d/%d 条密钥，触发防误杀冻结删除判定", ch.Name, missingActiveCount, prevActiveCount))
 			continue
 		}
 		for _, prev := range missingList {
@@ -423,14 +442,23 @@ func handleInvalidatedUpstreamKey(
 	autoPausedCounter *int,
 ) {
 	for _, accID := range linkedAccIDs {
+		account, eligibleErr := invalidatedAutopilotAccount(ctx, d, snap, accID)
+		if eligibleErr != nil || account == nil {
+			continue
+		}
 		dedup := fmt.Sprintf("key_invalidated:%d:%d:%d", snap.ChannelID, snap.UpstreamKeyID, accID)
 		payloadBytes, _ := json.Marshal(map[string]any{
-			"op":         "disable_invalid_account",
-			"account_id": accID,
+			"op":                  "disable_invalid_account",
+			"account_id":          accID,
+			"credential_identity": autopilotAccountIdentity(*account),
 		})
 		if canAutoStop {
 			if _, tripped := checkAutopilotBlastRadius(ctx, d.DB, policy); tripped {
 				dispatchBlastRadiusBreakerAlert(ctx, d, policy)
+				return
+			}
+			reservationID, err := reserveAutopilotMutation(ctx, d.DB, accID, 0, "disable_invalid_account", map[string]any{"schedulable": account.Schedulable})
+			if err != nil {
 				return
 			}
 			if _, err := writer.SetAccountSchedulable(ctx, accID, false, "autopilot stop-loss: "+reason); err == nil {
@@ -438,6 +466,7 @@ func handleInvalidatedUpstreamKey(
 				beforeBytes, _ := json.Marshal(map[string]any{"schedulable": true})
 				afterBytes, _ := json.Marshal(map[string]any{"schedulable": false})
 				_, _ = upsertAutopilotAction(ctx, d.DB, &storage.OHLaoAutopilotAction{
+					ID:                reservationID,
 					DedupKey:          dedup,
 					Kind:              autopilotKindKeyInvalidated,
 					Severity:          notify.SeverityP1,

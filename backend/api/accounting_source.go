@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/bejix/upstream-ops/backend/config"
+	"github.com/bejix/upstream-ops/backend/connector"
 	"github.com/bejix/upstream-ops/backend/storage"
 	"github.com/gin-gonic/gin"
 )
@@ -32,7 +33,7 @@ var internalUserEmailsOverride struct {
 
 var quotaExchangeOverride struct {
 	sync.RWMutex
-	configured     bool
+	configured      bool
 	defaultQuotaCNY float64
 	localQuotaCNY   float64
 	officialUSDCNY  float64
@@ -74,6 +75,15 @@ func effectiveChannelQuotaCNYRate(ch storage.Channel, defaultQuotaCNY float64) f
 	base := effectiveChannelBaseQuotaCNYRate(ch, defaultQuotaCNY)
 	discount := effectiveChannelDiscountRate(ch.DiscountRate)
 	return math.Round(base*discount*1_000_000) / 1_000_000
+}
+
+func channelQuotaCostFactor(ctx context.Context, d *Deps, ch storage.Channel) (float64, error) {
+	if provider, ok := d.ChannelSvc.(interface {
+		QuotaCostFactor(context.Context, uint) (float64, error)
+	}); ok {
+		return provider.QuotaCostFactor(ctx, ch.ID)
+	}
+	return connector.RechargeCostFactor(ch.RechargeMultiplier, ch.RechargeMultiplierMode), nil
 }
 
 func configureInternalUserEmails(emails []string, configured bool) {

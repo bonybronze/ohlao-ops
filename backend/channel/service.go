@@ -1262,7 +1262,7 @@ func (s *Service) TestLoginCandidate(ctx context.Context, in CreateInput) error 
 			}
 			return nil
 		}(),
-		MonitorEnabled:         in.MonitorEnabled,
+		MonitorEnabled: in.MonitorEnabled,
 	}
 	if mode == storage.CredentialModeToken {
 		c.CaptchaConfigID = nil
@@ -1338,10 +1338,11 @@ func (s *Service) RedeemCode(ctx context.Context, channelID uint, code string) (
 		// 403（如 Personal API Key 禁止写操作）属于权限边界，直接透传不触发无效重登。
 		var statusErr *connector.HTTPStatusErr
 		if errors.As(err, &statusErr) && statusErr.StatusCode == http.StatusUnauthorized {
-			s.invalidateSessionAttempt(c.ID)
-			if refreshedSession, refreshErr := s.EnsureSession(ctx, c, resolved, conn); refreshErr == nil && refreshedSession != nil {
+			if refreshedSession, refreshErr := s.refreshRejectedSession(ctx, c, resolved, conn, session); refreshErr == nil && refreshedSession != nil {
 				session = refreshedSession
 				result, err = conn.RedeemCode(ctx, resolved, session, code)
+			} else if refreshErr != nil {
+				return nil, fmt.Errorf("兑换会话刷新失败：%w", refreshErr)
 			}
 		}
 	}
@@ -1383,6 +1384,54 @@ func (s *Service) RedeemCode(ctx context.Context, channelID uint, code string) (
 	}
 
 	return result, nil
+}
+
+// A write endpoint's 401 invalidates the credential even if CheckAuth still
+// accepts it. Serialize recovery with collectors and reuse a concurrently rotated
+// credential so a single-use refresh token is never replayed after rotation.
+func (s *Service) refreshRejectedSession(ctx context.Context, c *storage.Channel, resolved *connector.Channel, conn connector.Connector, rejected *connector.AuthSession) (*connector.AuthSession, error) {
+	return s.attemptSession(ctx, c, resolved, false, func() (*connector.AuthSession, error) {
+		latest, err := s.Channels.FindByID(c.ID)
+		if err != nil {
+			return nil, err
+		}
+		if latest.Type != c.Type || latest.SiteURL != c.SiteURL || latest.Username != c.Username || latest.CredentialMode != c.CredentialMode {
+			return nil, errors.New("渠道配置已变更，请核对配置后重新提交")
+		}
+		var current *connector.AuthSession
+		if latest.CredentialMode == storage.CredentialModeToken {
+			current, err = s.buildSessionFromToken(latest)
+		} else {
+			var saved *storage.AuthSession
+			saved, err = s.AuthSessions.FindByChannel(c.ID)
+			if err == nil && saved != nil {
+				current, err = s.decryptSession(saved)
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+		if current != nil && sessionCredentialHash(current) != sessionCredentialHash(rejected) {
+			return s.ensureSession(ctx, latest, resolved, conn)
+		}
+		var refreshed *connector.AuthSession
+		var ok bool
+		if latest.CredentialMode == storage.CredentialModeToken {
+			refreshed, ok, err = s.refreshProvidedTokenSession(ctx, latest, resolved, conn, rejected)
+			if err == nil && !ok {
+				err = errors.New("凭据已失效，请更新渠道登录凭据")
+			}
+		} else {
+			refreshed, ok, err = s.refreshStoredSession(ctx, latest, resolved, conn, rejected)
+			if err == nil && !ok {
+				refreshed, err = s.login(ctx, latest, resolved, conn)
+			}
+		}
+		if err == nil {
+			s.markSessionVerified(c.ID, refreshed, time.Now())
+		}
+		return refreshed, err
+	})
 }
 
 func (s *Service) GetRechargeInfo(ctx context.Context, channelID uint) (*connector.RechargeInfo, error) {
@@ -1491,6 +1540,17 @@ func (s *Service) ListAPIKeyGroups(ctx context.Context, channelID uint) ([]conne
 	}
 	_ = s.Channels.SetLastError(c.ID, "")
 	return groups, nil
+}
+
+func (s *Service) QuotaCostFactor(ctx context.Context, channelID uint) (float64, error) {
+	_, resolved, conn, session, err := s.prepareConnectorCall(ctx, channelID)
+	if err != nil {
+		return 0, err
+	}
+	if provider, ok := conn.(connector.QuotaCostFactorProvider); ok {
+		return provider.QuotaCostFactor(ctx, resolved, session)
+	}
+	return connector.RechargeCostFactor(resolved.RechargeMultiplier, resolved.RechargeMultiplierMode), nil
 }
 
 func (s *Service) CreateAPIKey(ctx context.Context, channelID uint, req connector.APIKeyCreateRequest) (*connector.APIKey, error) {

@@ -24,6 +24,10 @@ type apiKeyChannelServiceStub struct {
 	lastQuery connector.APIKeyQuery
 }
 
+func (s *apiKeyChannelServiceStub) QuotaCostFactor(context.Context, uint) (float64, error) {
+	return 1, nil
+}
+
 func (s *apiKeyChannelServiceStub) GetRechargeInfo(ctx context.Context, channelID uint) (*connector.RechargeInfo, error) {
 	return nil, nil
 }

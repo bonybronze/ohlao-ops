@@ -126,6 +126,7 @@ func NewWriter(cfg WriterConfig) Writer {
 			apiKey:  cfg.AdminAPIKey,
 			client:  client,
 			openDB:  cfg.OpenDB,
+			outbox:  cfg.Outbox,
 		}
 	}
 	return &dbWriter{
@@ -152,6 +153,7 @@ type apiWriter struct {
 	apiKey  string
 	client  *http.Client
 	openDB  func(context.Context) (*sql.DB, error)
+	outbox  OutboxEnqueuer
 }
 
 func (w *apiWriter) Mode() string { return "api" }
@@ -294,6 +296,9 @@ func (w *apiWriter) RemoveAccountFromGroup(ctx context.Context, accountID, group
 	if IsSchedulerWriteDisabled() {
 		return false, 0, ErrWriteDisabled
 	}
+	if w.openDB != nil {
+		return (&dbWriter{openDB: w.openDB, outbox: w.outbox}).RemoveAccountFromGroup(ctx, accountID, groupID, reason, outboxPayload)
+	}
 	groupIDs, err := w.fetchAccountGroupIDs(ctx, accountID)
 	if err != nil {
 		return false, 0, err
@@ -327,6 +332,9 @@ func (w *apiWriter) RemoveAccountFromGroup(ctx context.Context, accountID, group
 func (w *apiWriter) RestoreAccountToGroup(ctx context.Context, accountID, groupID int64, priority int, reason string, outboxPayload map[string]any) (bool, error) {
 	if IsSchedulerWriteDisabled() {
 		return false, ErrWriteDisabled
+	}
+	if w.openDB != nil {
+		return (&dbWriter{openDB: w.openDB, outbox: w.outbox}).RestoreAccountToGroup(ctx, accountID, groupID, priority, reason, outboxPayload)
 	}
 	groupIDs, err := w.fetchAccountGroupIDs(ctx, accountID)
 	if err != nil {
@@ -406,12 +414,9 @@ func (w *apiWriter) SetAccountGroupPriority(ctx context.Context, accountID, grou
 		return fmt.Errorf("%w: invalid account or group id", ErrNotFound)
 	}
 	if w.openDB != nil {
-		if err := updateAccountGroupPriorityInDB(ctx, w.openDB, nil, accountID, groupID, priority, reason); err == nil {
-			return nil
-		}
+		return updateAccountGroupPriorityInDB(ctx, w.openDB, w.outbox, accountID, groupID, priority, reason)
 	}
-	_, err := w.SetAccountPriority(ctx, accountID, priority, reason)
-	return err
+	return ErrUnsupportedAPIMutation
 }
 
 func (w *apiWriter) ClearLegacyRateGuardPause(ctx context.Context, accountID int64, reasonPrefixes []string, invertedGroupIDs []int64, outboxPayload map[string]any) (bool, error) {
@@ -420,9 +425,9 @@ func (w *apiWriter) ClearLegacyRateGuardPause(ctx context.Context, accountID int
 	}
 	var resp struct {
 		Data struct {
-			ID          int64  `json:"id"`
-			Status      string `json:"status"`
-			Schedulable bool   `json:"schedulable"`
+			ID          int64   `json:"id"`
+			Status      string  `json:"status"`
+			Schedulable bool    `json:"schedulable"`
 			GroupIDs    []int64 `json:"group_ids"`
 		} `json:"data"`
 	}
@@ -718,10 +723,10 @@ func (w *dbWriter) SetAccountTempPause(ctx context.Context, accountID int64, unt
 	}
 	if w.outbox != nil {
 		if err := w.outbox(ctx, tx, updatedID, map[string]any{
-			"source":                   "ohlao-ops",
-			"adaptive":                 true,
-			"pause":                    true,
-			"temp_unschedulable_until": until,
+			"source":                    "ohlao-ops",
+			"adaptive":                  true,
+			"pause":                     true,
+			"temp_unschedulable_until":  until,
 			"temp_unschedulable_reason": reason,
 		}); err != nil {
 			return err
@@ -1199,6 +1204,7 @@ func updateAccountGroupPriorityInDB(
 			"source":         "ohlao-ops-autopilot",
 			"group_id":       groupID,
 			"group_priority": priority,
+			"group_ids":      []int64{groupID},
 			"reason":         reason,
 		}); err != nil {
 			return err

@@ -794,8 +794,9 @@ func buildOHLaoRateMonitorItems(
 	items := []ohlaoRateMonitorItem{}
 	itemErrors := []ohlaoRateMonitorError{}
 	type channelAPIKeyResult struct {
-		keys []connector.APIKey
-		err  error
+		keys       []connector.APIKey
+		costFactor float64
+		err        error
 	}
 	keyResults := make(map[uint]channelAPIKeyResult)
 	selected := make([]storage.Channel, 0, len(channels))
@@ -813,8 +814,12 @@ func buildOHLaoRateMonitorItems(
 		channelCtx, cancel := context.WithTimeout(ctx, 6*time.Second)
 		defer cancel()
 		keys, err := listAllChannelAPIKeys(channelCtx, d, channel.ID)
+		factor := 1.0
+		if err == nil {
+			factor, err = channelQuotaCostFactor(channelCtx, d, channel)
+		}
 		keyResultsMu.Lock()
-		keyResults[channel.ID] = channelAPIKeyResult{keys: keys, err: err}
+		keyResults[channel.ID] = channelAPIKeyResult{keys: keys, costFactor: factor, err: err}
 		keyResultsMu.Unlock()
 	})
 
@@ -882,7 +887,7 @@ func buildOHLaoRateMonitorItems(
 			upstreamKey, matched, matchSource := matchUpstreamAPIKey(account, upstreamKeys, keyBySecret)
 			for _, group := range account.GroupRates {
 				item := baseRateMonitorItem(channel, account, group, "本地 key 未在上游 key 列表找到")
-				if matched {
+				if matched && upstreamErr == nil {
 					item.Matched = true
 					item.MatchSource = matchSource
 					item.UpstreamKeyID = upstreamKey.ID
@@ -898,7 +903,7 @@ func buildOHLaoRateMonitorItems(
 						if localQuotaCNY > 0 {
 							exchangeFactor = quotaCNYRate / localQuotaCNY
 						}
-						effectiveRatio := math.Round(ratio*exchangeFactor*10000) / 10000
+						effectiveRatio := math.Round(ratio*exchangeFactor*keyResult.costFactor*10000) / 10000
 						effectiveMargin := math.Round((group.RateMultiplier-effectiveRatio)*10000) / 10000
 						item.UpstreamRatio = &ratio
 						item.Margin = &margin
@@ -1075,6 +1080,8 @@ func baseRateMonitorItem(channel storage.Channel, account ohlaoAccountKeyBaselin
 func listAllChannelAPIKeys(ctx context.Context, d *Deps, channelID uint) ([]connector.APIKey, error) {
 	const pageSize = 100
 	keys := []connector.APIKey{}
+	seenIDs := map[int64]bool{}
+	complete := false
 	for page := 1; page <= 20; page++ {
 		res, err := d.ChannelSvc.ListAPIKeys(ctx, channelID, connector.APIKeyQuery{
 			Page:     page,
@@ -1083,27 +1090,48 @@ func listAllChannelAPIKeys(ctx context.Context, d *Deps, channelID uint) ([]conn
 		if err != nil {
 			return nil, err
 		}
-		keys = append(keys, res.Items...)
+		if res == nil {
+			return nil, errors.New("upstream key inventory returned no receipt")
+		}
+		for _, key := range res.Items {
+			if key.ID <= 0 || seenIDs[key.ID] {
+				return nil, errors.New("upstream key inventory contains invalid or repeated key IDs")
+			}
+			seenIDs[key.ID] = true
+			keys = append(keys, key)
+		}
 		if len(res.Items) == 0 {
+			if res.Total > int64(len(keys)) {
+				return nil, errors.New("upstream key inventory ended before its reported total")
+			}
+			complete = true
 			break
 		}
 		if res.Pages > 0 && page >= res.Pages {
+			if res.Total > int64(len(keys)) {
+				return nil, errors.New("upstream key inventory page count contradicts its reported total")
+			}
+			complete = true
 			break
 		}
 		if res.Total > 0 && int64(len(keys)) >= res.Total {
+			complete = true
 			break
 		}
+	}
+	if !complete {
+		return nil, errors.New("upstream key inventory exceeded the page limit; deletion detection skipped")
 	}
 	hydrateMaskedChannelAPIKeys(ctx, d, channelID, keys)
 	return keys, nil
 }
 
 const (
-	ohlaoRevealedKeyPositiveTTL      = 6 * time.Hour
-	ohlaoRevealedKeyNegativeTTL      = 30 * time.Minute
-	ohlaoRevealedKeyMaxCacheEntries  = 4096
-	ohlaoRevealedKeyProbeTimeout     = 1500 * time.Millisecond
-	ohlaoRevealedKeyRevealWorkers    = 4
+	ohlaoRevealedKeyPositiveTTL     = 6 * time.Hour
+	ohlaoRevealedKeyNegativeTTL     = 30 * time.Minute
+	ohlaoRevealedKeyMaxCacheEntries = 4096
+	ohlaoRevealedKeyProbeTimeout    = 1500 * time.Millisecond
+	ohlaoRevealedKeyRevealWorkers   = 4
 )
 
 type ohlaoChannelKeyID struct {

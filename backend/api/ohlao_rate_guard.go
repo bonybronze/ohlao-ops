@@ -34,15 +34,17 @@ const (
 // A rate inversion in one group must not take the same key out of its other
 // healthy groups.
 type ohlaoRateGuardGroupState struct {
-	AccountID     int64
-	AccountName   string
-	AccountStatus string
-	GuardPaused   bool
-	GroupID       int64
-	GroupName     string
-	Observed      []ohlaoRateMonitorItem
-	Inverted      []ohlaoRateMonitorItem
-	Unknown       int
+	AccountID            int64
+	AccountName          string
+	AccountStatus        string
+	GuardPaused          bool
+	GroupID              int64
+	GroupName            string
+	Observed             []ohlaoRateMonitorItem
+	Inverted             []ohlaoRateMonitorItem
+	Unknown              int
+	RecoveryNetMarginPct float64
+	SellerDiscountPct    float64
 }
 
 type ohlaoRateGuardGroupKey struct {
@@ -62,6 +64,8 @@ type ohlaoRateGuardTransition struct {
 // removes the affected group assignment, and restores only assignments that
 // were previously removed by this guard.
 func RunOHLaoRateMarginGuard(ctx context.Context, d *Deps) (runErr error) {
+	autopilotMutationMu.Lock()
+	defer autopilotMutationMu.Unlock()
 	started := time.Now()
 	var scanStatus *ohlaoRateGuardStatus
 	defer func() {
@@ -84,12 +88,22 @@ func RunOHLaoRateMarginGuard(ctx context.Context, d *Deps) (runErr error) {
 	if err := ensureOHLaoRateGuardLocalStorage(d.DB); err != nil {
 		return err
 	}
+	var unresolved int64
+	if err := d.DB.WithContext(ctx).Model(&storage.OHLaoAutopilotAction{}).Where("status = ?", "applying").Count(&unresolved).Error; err != nil {
+		return err
+	}
+	if unresolved > 0 {
+		return errors.New("存在结果待核对的操作，倍率守护写入已冻结")
+	}
 
 	db, err := openSub2DB(ctx)
 	if err != nil {
 		return err
 	}
-	writeDisabled := sub2api.IsSchedulerWriteDisabled()
+	autopilotPolicy := loadOHLaoAutopilotPolicy(ctx, d.DB)
+	// Monitoring alone never grants mutation permission. The explicit autopilot
+	// switch and execution mode own automatic rate-guard removals and recovery.
+	writeDisabled := sub2api.IsSchedulerWriteDisabled() || !autopilotNetPolicyActive(autopilotPolicy)
 	writer := newSub2APIWriter()
 	guardConfig, err := loadOHLaoRateGuardConfig(d)
 	if err != nil {
@@ -155,10 +169,13 @@ func RunOHLaoRateMarginGuard(ctx context.Context, d *Deps) (runErr error) {
 	scanStatus.ResumeAfterAccountID = previous.ResumeAfterAccountID
 	scanStatus.ResumeAfterGroupID = previous.ResumeAfterGroupID
 	scanStatus.LegacyResumeAfterAccountID = previous.LegacyResumeAfterAccountID
-	autopilotPolicy := loadOHLaoAutopilotPolicy(ctx, d.DB)
 	var states map[ohlaoRateGuardGroupKey]*ohlaoRateGuardGroupState
-	if autopilotPolicy.Enabled && (autopilotPolicy.Mode == autopilotModeStopLoss || autopilotPolicy.Mode == autopilotModeFull) {
+	if autopilotNetPolicyActive(autopilotPolicy) {
 		states = buildOHLaoRateGuardStatesWithPolicy(items, autopilotPolicy.MinNetMarginPct, autopilotPolicy.SellerDiscountFactorPct)
+		for _, state := range states {
+			state.RecoveryNetMarginPct = autopilotPolicy.RecoveryMarginPct
+			state.SellerDiscountPct = autopilotPolicy.SellerDiscountFactorPct
+		}
 		if !writeDisabled && autopilotPolicy.SyncAccountCostEnabled {
 			syncEffectiveCostsToSub2API(ctx, d, db, writer, items, autopilotPolicy)
 		}
@@ -877,6 +894,14 @@ func applyOHLaoRateGuardGroupState(ctx context.Context, subDB *sql.DB, opsDB *go
 		return nil, nil
 	}
 
+	locked, err := autopilotGroupLocked(ctx, opsDB, state.GroupID)
+	if err != nil {
+		return nil, err
+	}
+	if locked {
+		return nil, nil
+	}
+
 	var priority sql.NullInt64
 	if err := subDB.QueryRowContext(ctx, `select priority from account_groups where account_id = $1 and group_id = $2`, state.AccountID, state.GroupID).Scan(&priority); err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
@@ -975,7 +1000,7 @@ func decideOHLaoRateGuardAction(assignmentExists bool, guardPaused bool, state *
 	if guardPaused {
 		for _, item := range state.Observed {
 			m := effectiveMarginForGuard(item)
-			if m == nil || *m+ohlaoRateGuardMarginEpsilon < recoveryMargin {
+			if m == nil || *m+ohlaoRateGuardMarginEpsilon < recoveryMargin || (item.LocalRatio > 0 && item.LocalRatio+ohlaoRateGuardMarginEpsilon < requiredAutopilotRecoveryRate(effectiveCostForGuard(item), recoveryMargin, OHLaoAutopilotPolicy{RecoveryMarginPct: state.RecoveryNetMarginPct, SellerDiscountFactorPct: state.SellerDiscountPct})) {
 				return ohlaoRateGuardActionNone
 			}
 		}

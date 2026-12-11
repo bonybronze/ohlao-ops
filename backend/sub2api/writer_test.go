@@ -6,6 +6,7 @@ import (
 	"database/sql/driver"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -23,6 +24,27 @@ func TestNewWriterModeSelection(t *testing.T) {
 	}
 	if w := NewWriter(WriterConfig{Mode: "db", AdminURL: "https://sub.example", AdminAPIKey: "k"}); w.Mode() != "db" {
 		t.Fatalf("explicit db override mode=%s, want db", w.Mode())
+	}
+}
+
+func TestGroupPriorityFailureNeverChangesGlobalPriority(t *testing.T) {
+	for _, unavailableDB := range []bool{false, true} {
+		t.Run(fmt.Sprint(unavailableDB), func(t *testing.T) {
+			calls := 0
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				calls++
+				_, _ = w.Write([]byte(`{"code":0,"data":{}}`))
+			}))
+			defer srv.Close()
+			cfg := WriterConfig{Mode: "api", AdminURL: srv.URL, AdminAPIKey: "test-only", HTTPClient: srv.Client()}
+			if unavailableDB {
+				cfg.OpenDB = func(context.Context) (*sql.DB, error) { return nil, errors.New("database unavailable") }
+			}
+			err := NewWriter(cfg).(ExtendedWriter).SetAccountGroupPriority(context.Background(), 12, 9, 10, "group-only")
+			if err == nil || calls != 0 {
+				t.Fatalf("group failure must propagate without global mutation: err=%v calls=%d", err, calls)
+			}
+		})
 	}
 }
 
@@ -275,9 +297,9 @@ func (r *groupUpdateRows) Next(dest []driver.Value) error {
 
 type emptyRows struct{}
 
-func (*emptyRows) Columns() []string              { return []string{} }
-func (*emptyRows) Close() error                   { return nil }
-func (*emptyRows) Next([]driver.Value) error      { return io.EOF }
+func (*emptyRows) Columns() []string         { return []string{} }
+func (*emptyRows) Close() error              { return nil }
+func (*emptyRows) Next([]driver.Value) error { return io.EOF }
 
 func TestSoftDeleteFilterOnGroupQueries(t *testing.T) {
 	t.Setenv("SUB2API_SCHEDULER_WRITE_DISABLED", "false")

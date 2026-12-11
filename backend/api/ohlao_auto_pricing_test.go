@@ -218,12 +218,13 @@ func TestEvaluateOHLaoAutoPricingUnmatchedKeysAndDiscountSymmetry(t *testing.T) 
 	eff045 := 0.45
 	mPos := 0.10
 	mInv := -0.05
+	mNominalLoss := -0.30
 
 	items := []ohlaoRateMonitorItem{
 		// 101 故意不提供任何 item 或提供 Matched: false 的 item
 		{ChannelID: 1, ChannelMonitorEnabled: true, AccountID: 101, LocalGroupID: 10, LocalGroup: "claude-main", Matched: false},
 		// 102 名义 0.80 折算 0.40 -> 在当前 0.50 组价下健康可用
-		{ChannelID: 2, ChannelName: "discounted-ok", ChannelMonitorEnabled: true, AccountID: 102, LocalGroupID: 10, LocalGroup: "claude-main", LocalRatio: 0.50, Matched: true, UpstreamRatio: &r080, EffectiveUpstreamRatio: &eff040, Margin: &mPos},
+		{ChannelID: 2, ChannelName: "discounted-ok", ChannelMonitorEnabled: true, AccountID: 102, LocalGroupID: 10, LocalGroup: "claude-main", LocalRatio: 0.50, Matched: true, UpstreamRatio: &r080, EffectiveUpstreamRatio: &eff040, Margin: &mNominalLoss, EffectiveMargin: &mPos},
 		// 103 暂停待救，上游名义 0.60，折算 0.45 -> 需加价至 max(0.45*1.1=0.495, 0.45+0.05=0.50, 0.45+0.05+0.0002=0.5002) -> 0.51，绝不能按名义 0.60 抬到 0.66
 		{ChannelID: 3, ChannelName: "discounted-rescue", ChannelMonitorEnabled: true, AccountID: 103, LocalGroupID: 10, LocalGroup: "claude-main", LocalRatio: 0.50, GuardPaused: true, Matched: true, UpstreamRatio: &r060, EffectiveUpstreamRatio: &eff045, Margin: &mInv},
 	}

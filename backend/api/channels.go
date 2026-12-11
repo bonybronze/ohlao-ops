@@ -696,13 +696,19 @@ func redeemChannel(c *gin.Context, d *Deps) {
 	}
 	res, err := d.ChannelSvc.RedeemCode(c.Request.Context(), id, in.Code)
 	if err != nil {
-		// 脱敏记录失败原因以便线上排障（绝不记录兑换码明文）。
+		// Upstream error text may echo codes or credentials. Log only metadata.
+		upstreamStatus := 0
+		var statusErr *connector.HTTPStatusErr
+		if errors.As(err, &statusErr) {
+			upstreamStatus = statusErr.StatusCode
+		}
 		slog.Warn("channel redeem failed",
 			"channel_id", ch.ID,
 			"channel_name", ch.Name,
 			"channel_type", ch.Type,
 			"credential_mode", ch.CredentialMode,
-			"err", err,
+			"upstream_status", upstreamStatus,
+			"error_type", fmt.Sprintf("%T", err),
 		)
 		fail(c, http.StatusBadRequest, err)
 		return

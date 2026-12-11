@@ -55,21 +55,27 @@ type ohlaoRealPricingSummary struct {
 }
 
 type ohlaoRealChannelGroupBreakdown struct {
-	GroupName             string     `json:"group_name"`
-	BillingKind           string     `json:"billing_kind,omitempty"`
-	AvgUnitCost           *float64   `json:"avg_unit_cost,omitempty"`
-	PerUnitRequests       int64      `json:"per_unit_requests,omitempty"`
-	UpstreamRatio         float64    `json:"upstream_ratio"`
-	RealUpstreamRatio     *float64   `json:"real_upstream_ratio,omitempty"`
-	RatioDriftPct         *float64   `json:"ratio_drift_pct,omitempty"`
-	CapturedUpstreamQuota float64    `json:"captured_upstream_quota"`
-	ExpectedUpstreamQuota float64    `json:"expected_upstream_quota"`
-	OfficialCostUSD       float64    `json:"official_cost_usd"`
-	OfficialDiscountRatio *float64   `json:"official_discount_ratio,omitempty"`
-	Requests              int64      `json:"requests"`
-	SampleLimit           int        `json:"sample_limit"`
-	RateChangedAt         *time.Time `json:"rate_changed_at,omitempty"`
-	SharePct              float64    `json:"share_pct"`
+	TokenRequests            int64      `json:"token_requests"`
+	TokenOfficialCostUSD     float64    `json:"token_official_cost_usd"`
+	EffectiveRealRatio       *float64   `json:"effective_real_ratio,omitempty"`
+	HasPremiumTieredRequests bool       `json:"has_premium_tiered_requests,omitempty"`
+	SampledKeyIDs            []int64    `json:"sampled_key_ids,omitempty"`
+	LatestSampleAt           time.Time  `json:"latest_sample_at,omitempty"`
+	GroupName                string     `json:"group_name"`
+	BillingKind              string     `json:"billing_kind,omitempty"`
+	AvgUnitCost              *float64   `json:"avg_unit_cost,omitempty"`
+	PerUnitRequests          int64      `json:"per_unit_requests,omitempty"`
+	UpstreamRatio            float64    `json:"upstream_ratio"`
+	RealUpstreamRatio        *float64   `json:"real_upstream_ratio,omitempty"`
+	RatioDriftPct            *float64   `json:"ratio_drift_pct,omitempty"`
+	CapturedUpstreamQuota    float64    `json:"captured_upstream_quota"`
+	ExpectedUpstreamQuota    float64    `json:"expected_upstream_quota"`
+	OfficialCostUSD          float64    `json:"official_cost_usd"`
+	OfficialDiscountRatio    *float64   `json:"official_discount_ratio,omitempty"`
+	Requests                 int64      `json:"requests"`
+	SampleLimit              int        `json:"sample_limit"`
+	RateChangedAt            *time.Time `json:"rate_changed_at,omitempty"`
+	SharePct                 float64    `json:"share_pct"`
 }
 
 type ohlaoChannelLatestFeed struct {
@@ -136,6 +142,11 @@ type ohlaoRealModelPricingSnapshot struct {
 }
 
 type ohlaoSampledGroupResult struct {
+	RawCapturedQuota         float64
+	TokenRawQuota            float64
+	TokenNominalQuota        float64
+	TokenExpectedQuota       float64
+	SampledKeyIDs            []int64
 	ChannelID                uint
 	GroupName                string
 	NominalRatio             float64
@@ -669,7 +680,7 @@ func buildActiveGroupKeySources(items []ohlaoRateMonitorItem, lastUsedByAccount 
 			}
 			merged[id] = entry
 		}
-		entry.AccountIDs = append(entry.AccountIDs, it.AccountID)
+		entry.AccountIDs = appendUniqueInt64(entry.AccountIDs, it.AccountID)
 		if lastUsed.After(entry.LatestActivity) {
 			entry.LatestActivity = lastUsed
 		}
@@ -815,8 +826,10 @@ func loadSub2RecentRowsForAccounts(
 }
 
 type matchedUsagePair struct {
-	up  connector.UsageRecord
-	sub sub2RecentUsageRow
+	nominalRatio  float64
+	upstreamKeyID int64
+	up            connector.UsageRecord
+	sub           sub2RecentUsageRow
 }
 
 func isNonTokenMeteredRow(s sub2RecentUsageRow) bool {
@@ -871,7 +884,13 @@ func pairUpstreamWithSub2Rows(upRecs []connector.UsageRecord, subRows []sub2Rece
 	}
 	candidates := make([]pairCandidate, 0, len(upRecs)*2)
 	for i, u := range upRecs {
+		if u.CreatedAt.IsZero() {
+			continue
+		}
 		for j, s := range subRows {
+			if s.CreatedAt.IsZero() {
+				continue
+			}
 			d := u.CreatedAt.Sub(s.CreatedAt)
 			if d < 0 {
 				d = -d
@@ -895,6 +914,18 @@ func pairUpstreamWithSub2Rows(upRecs []connector.UsageRecord, subRows []sub2Rece
 		usedS := make([]bool, len(subRows))
 		picked := make([]pairCandidate, 0, len(upRecs))
 		for _, c := range candidates {
+			// Timestamps alone cannot distinguish concurrent, equally close requests.
+			// Do not turn an arbitrary attribution into an actionable measured cost.
+			ambiguous := false
+			for _, other := range candidates {
+				if other.diff == c.diff && other != c && (other.uIdx == c.uIdx || other.sIdx == c.sIdx) {
+					ambiguous = true
+					break
+				}
+			}
+			if ambiguous {
+				continue
+			}
 			if usedU[c.uIdx] || usedS[c.sIdx] {
 				continue
 			}
@@ -914,26 +945,7 @@ func pairUpstreamWithSub2Rows(upRecs []connector.UsageRecord, subRows []sub2Rece
 		}
 	}
 
-	diffLen := len(upRecs) - len(subRows)
-	if diffLen < 0 {
-		diffLen = -diffLen
-	}
-	maxLen := len(upRecs)
-	if len(subRows) > maxLen {
-		maxLen = len(subRows)
-	}
-	if diffLen > 5 && float64(diffLen) > float64(maxLen)*0.25 {
-		return nil
-	}
-	m := len(upRecs)
-	if len(subRows) < m {
-		m = len(subRows)
-	}
-	out := make([]matchedUsagePair, 0, m)
-	for i := 0; i < m; i++ {
-		out = append(out, matchedUsagePair{up: upRecs[i], sub: subRows[i]})
-	}
-	return out
+	return nil
 }
 
 func sampleActiveGroupsLatest50(
@@ -961,15 +973,11 @@ func sampleActiveGroupsLatest50(
 			if len(list) == 0 {
 				continue
 			}
-			// 每组最多取最新活跃前 2 个 Key 凑近 50 次，避免冷Key拖慢整体
-			maxKeys := 2
-			if len(list) < maxKeys {
-				maxKeys = len(list)
-			}
+
 			tasks = append(tasks, groupTask{
 				channel:   ch,
 				groupName: gName,
-				keys:      list[:maxKeys],
+				keys:      list,
 			})
 		}
 	}
@@ -1052,21 +1060,18 @@ func sampleActiveGroupsLatest50(
 			cc := connsByChannel[task.channel.ID]
 			connMu.Unlock()
 
-			remaining := ohlaoRealPricingSampleLimit
+			allPairs := make([]matchedUsagePair, 0, ohlaoRealPricingSampleLimit*len(task.keys))
 			for _, src := range task.keys {
-				if remaining <= 0 {
-					break
-				}
 				if src.LatestActivity.Before(since) {
 					continue
 				}
 
-				localRecs := loadLocalChannelUsageSampleFallback(sampleCtx, d, task.channel.ID, src.UpstreamKeyID, since, remaining)
+				localRecs := loadLocalChannelUsageSampleFallback(sampleCtx, d, task.channel.ID, src.UpstreamKeyID, since, ohlaoRealPricingSampleLimit)
 				upRecs := localRecs
 				needLive := forceSync || len(localRecs) == 0 || src.LatestActivity.Sub(localRecs[0].CreatedAt) > 10*time.Minute
 				if needLive && cc != nil {
 					pCtx, pCancel := context.WithTimeout(sampleCtx, 4*time.Second)
-					liveRecs, err := cc.sampler.SampleRecentKeyUsage(pCtx, cc.resolved, cc.session, src.UpstreamKeyID, src.KeyName, since, remaining)
+					liveRecs, err := cc.sampler.SampleRecentKeyUsage(pCtx, cc.resolved, cc.session, src.UpstreamKeyID, src.KeyName, since, ohlaoRealPricingSampleLimit)
 					pCancel()
 					if err == nil && len(liveRecs) > 0 {
 						upRecs = liveRecs
@@ -1094,51 +1099,68 @@ func sampleActiveGroupsLatest50(
 					continue
 				}
 
-				pairs := pairUpstreamWithSub2Rows(upRecs, subRows, 25*time.Second)
-				m := len(pairs)
-				if m > remaining {
-					m = remaining
+				for _, pair := range pairUpstreamWithSub2Rows(upRecs, subRows, 25*time.Second) {
+					// Neither side may precede the current rate-change boundary.
+					if pair.up.CreatedAt.Before(since) || pair.sub.CreatedAt.Before(since) {
+						continue
+					}
+					pair.nominalRatio = src.NominalRatio
+					pair.upstreamKeyID = src.UpstreamKeyID
+					allPairs = append(allPairs, pair)
 				}
-				for i := 0; i < m; i++ {
-					u := pairs[i].up
-					s := pairs[i].sub
-					upCost := math.Max(0, u.Cost)
-					subTotal := math.Max(0, s.TotalCost)
-					agg.CapturedUpstreamQuota += upCost
-					agg.OfficialCostUSD += subTotal
-					agg.CustomerBilledQuota += math.Max(0, s.ActualCost)
-					agg.TotalTokens += s.Tokens
-					agg.SampledRequests++
-					if s.ModelName != "" {
-						modelsSet[s.ModelName] = true
-					}
-					if isNonTokenMeteredRow(s) {
-						agg.PerUnitRequests++
-						agg.PerUnitCapturedQuota += upCost
-					} else {
-						agg.TokenSampledRequests++
-						agg.TokenCapturedQuota += upCost
-						agg.TokenOfficialCostUSD += subTotal
-						if isPremiumTieredTokenRow(s) {
-							agg.HasPremiumTieredRequests = true
-						}
-						if subTotal > 0.0001 && upCost > 0 {
-							perRatio := upCost / subTotal
-							if perRatio > 0 && perRatio <= 10 {
-								samplePointsDesc = append(samplePointsDesc, perRatio)
-							}
-						}
-					}
-					if agg.LatestAt.IsZero() || s.CreatedAt.After(agg.LatestAt) {
-						agg.LatestAt = s.CreatedAt
-					}
-					if agg.EarliestAt.IsZero() || s.CreatedAt.Before(agg.EarliestAt) {
-						agg.EarliestAt = s.CreatedAt
-					}
-				}
-				remaining -= m
 			}
-
+			sort.SliceStable(allPairs, func(i, j int) bool { return allPairs[i].sub.CreatedAt.After(allPairs[j].sub.CreatedAt) })
+			if len(allPairs) > ohlaoRealPricingSampleLimit {
+				allPairs = allPairs[:ohlaoRealPricingSampleLimit]
+			}
+			for _, pair := range allPairs {
+				u := pair.up
+				s := pair.sub
+				upCost := math.Max(0, u.Cost)
+				rawCost := math.Max(0, u.ActualCost)
+				if rawCost <= 0 {
+					rawCost = upCost
+				}
+				agg.RawCapturedQuota += rawCost
+				agg.SampledKeyIDs = appendUniqueInt64(agg.SampledKeyIDs, pair.upstreamKeyID)
+				subTotal := math.Max(0, s.TotalCost)
+				agg.CapturedUpstreamQuota += upCost
+				agg.OfficialCostUSD += subTotal
+				agg.CustomerBilledQuota += math.Max(0, s.ActualCost)
+				agg.TotalTokens += s.Tokens
+				agg.SampledRequests++
+				if s.ModelName != "" {
+					modelsSet[s.ModelName] = true
+				}
+				if isNonTokenMeteredRow(s) {
+					agg.PerUnitRequests++
+					agg.PerUnitCapturedQuota += upCost
+				} else {
+					agg.TokenSampledRequests++
+					agg.TokenCapturedQuota += upCost
+					agg.TokenRawQuota += rawCost
+					agg.TokenNominalQuota += subTotal * pair.nominalRatio
+					if rawCost > 0 {
+						agg.TokenExpectedQuota += subTotal * pair.nominalRatio * upCost / rawCost
+					}
+					agg.TokenOfficialCostUSD += subTotal
+					if isPremiumTieredTokenRow(s) {
+						agg.HasPremiumTieredRequests = true
+					}
+					if subTotal > 0.0001 && upCost > 0 {
+						perRatio := rawCost / subTotal
+						if perRatio > 0 && perRatio <= 10 {
+							samplePointsDesc = append(samplePointsDesc, perRatio)
+						}
+					}
+				}
+				if agg.LatestAt.IsZero() || s.CreatedAt.After(agg.LatestAt) {
+					agg.LatestAt = s.CreatedAt
+				}
+				if agg.EarliestAt.IsZero() || s.CreatedAt.Before(agg.EarliestAt) {
+					agg.EarliestAt = s.CreatedAt
+				}
+			}
 			agg.ModelCount = len(modelsSet)
 			// 转为时间正序，供迷你折线使用
 			for i := len(samplePointsDesc) - 1; i >= 0; i-- {
@@ -1218,14 +1240,16 @@ func computeOHLaoSamplePricingSnapshot(
 		changedMap := inputs.RateChangedByGroup[ch.ID]
 
 		var (
-			capturedQuota   float64
-			expectedQuota   float64
-			chanOfficialUSD float64
-			chanBilledQuota float64
-			chanRequests    int64
-			chanTotalTokens int64
-			chanModelCount  int
-			trendPoints     []float64
+			capturedQuota    float64
+			rawCapturedQuota float64
+			rawExpectedQuota float64
+			expectedQuota    float64
+			chanOfficialUSD  float64
+			chanBilledQuota  float64
+			chanRequests     int64
+			chanTotalTokens  int64
+			chanModelCount   int
+			trendPoints      []float64
 		)
 
 		type sampledGroupMeta struct {
@@ -1241,6 +1265,11 @@ func computeOHLaoSamplePricingSnapshot(
 			norm := strings.ToLower(strings.TrimSpace(gs.GroupName))
 			seenGroupNames[norm] = true
 			capturedQuota += math.Max(0, gs.CapturedUpstreamQuota)
+			rawCaptured := gs.RawCapturedQuota
+			if rawCaptured <= 0 {
+				rawCaptured = gs.CapturedUpstreamQuota
+			}
+			rawCapturedQuota += rawCaptured
 			chanOfficialUSD += math.Max(0, gs.OfficialCostUSD)
 			chanBilledQuota += math.Max(0, gs.CustomerBilledQuota)
 			chanRequests += gs.SampledRequests
@@ -1255,6 +1284,20 @@ func computeOHLaoSamplePricingSnapshot(
 				tokenCap = gs.CapturedUpstreamQuota
 				tokenOff = gs.OfficialCostUSD
 			}
+
+			tokenRaw := gs.TokenRawQuota
+			if tokenRaw <= 0 {
+				tokenRaw = tokenCap
+			}
+			nominalQuota := gs.TokenNominalQuota
+			if nominalQuota <= 0 {
+				nominalQuota = tokenOff * gs.NominalRatio
+			}
+			nominalRatio := gs.NominalRatio
+			if tokenOff > 0 {
+				nominalRatio = nominalQuota / tokenOff
+			}
+			rawExpectedQuota += nominalQuota + math.Max(0, rawCaptured-tokenRaw)
 
 			var (
 				billingKind    string
@@ -1277,15 +1320,19 @@ func computeOHLaoSamplePricingSnapshot(
 					perUnitReqs = gs.PerUnitRequests
 					avgUnitCostPtr = positiveDivPtr(gs.PerUnitCapturedQuota, float64(gs.PerUnitRequests))
 				}
-				expQ = math.Max(0, tokenOff)*gs.NominalRatio + math.Max(0, gs.PerUnitCapturedQuota)
+				expectedToken := gs.TokenExpectedQuota
+				if expectedToken <= 0 {
+					expectedToken = nominalQuota
+				}
+				expQ = expectedToken + math.Max(0, gs.PerUnitCapturedQuota)
 				if tokenOff > 0 && tokenCap > 0 {
-					rr := tokenCap / tokenOff
+					rr := tokenRaw / tokenOff
 					grpRealPtr = floatPtr6(rr)
 					if rates.OfficialUSDCNYRate > 0 {
-						grpDiscountPtr = floatPtr6((rr * effectiveQuotaCNY) / rates.OfficialUSDCNYRate)
+						grpDiscountPtr = floatPtr6(((tokenCap / tokenOff) * effectiveQuotaCNY) / rates.OfficialUSDCNYRate)
 					}
 					if gs.NominalRatio > 0 {
-						drift := ((rr - gs.NominalRatio) / gs.NominalRatio) * 100
+						drift := ((rr - nominalRatio) / nominalRatio) * 100
 						dRounded := math.Round(drift*100) / 100
 						grpDriftPtr = &dRounded
 					}
@@ -1297,25 +1344,31 @@ func computeOHLaoSamplePricingSnapshot(
 			expectedQuota += expQ
 			groupMetaMap[norm] = sampledGroupMeta{
 				tokenReqs:      tokenReqs,
-				tokenOverQuota: tokenCap - math.Max(0, tokenOff)*gs.NominalRatio,
+				tokenOverQuota: tokenRaw - nominalQuota,
 				hasPremium:     gs.HasPremiumTieredRequests,
 			}
 
 			groupList = append(groupList, ohlaoRealChannelGroupBreakdown{
-				GroupName:             gs.GroupName,
-				BillingKind:           billingKind,
-				AvgUnitCost:           avgUnitCostPtr,
-				PerUnitRequests:       perUnitReqs,
-				UpstreamRatio:         math.Round(gs.NominalRatio*10000) / 10000,
-				RealUpstreamRatio:     grpRealPtr,
-				RatioDriftPct:         grpDriftPtr,
-				CapturedUpstreamQuota: roundPricing6(gs.CapturedUpstreamQuota),
-				ExpectedUpstreamQuota: roundPricing6(expQ),
-				OfficialCostUSD:       roundPricing6(gs.OfficialCostUSD),
-				OfficialDiscountRatio: grpDiscountPtr,
-				Requests:              gs.SampledRequests,
-				SampleLimit:           ohlaoRealPricingSampleLimit,
-				RateChangedAt:         gs.RateChangedAt,
+				GroupName:                gs.GroupName,
+				BillingKind:              billingKind,
+				AvgUnitCost:              avgUnitCostPtr,
+				PerUnitRequests:          perUnitReqs,
+				UpstreamRatio:            math.Round(nominalRatio*10000) / 10000,
+				TokenRequests:            tokenReqs,
+				TokenOfficialCostUSD:     tokenOff,
+				EffectiveRealRatio:       positiveDivPtr(tokenCap*effectiveQuotaCNY, tokenOff*rates.LocalQuotaCNYRate),
+				HasPremiumTieredRequests: gs.HasPremiumTieredRequests,
+				SampledKeyIDs:            gs.SampledKeyIDs,
+				LatestSampleAt:           gs.LatestAt,
+				RealUpstreamRatio:        grpRealPtr,
+				RatioDriftPct:            grpDriftPtr,
+				CapturedUpstreamQuota:    roundPricing6(gs.CapturedUpstreamQuota),
+				ExpectedUpstreamQuota:    roundPricing6(expQ),
+				OfficialCostUSD:          roundPricing6(gs.OfficialCostUSD),
+				OfficialDiscountRatio:    grpDiscountPtr,
+				Requests:                 gs.SampledRequests,
+				SampleLimit:              ohlaoRealPricingSampleLimit,
+				RateChangedAt:            gs.RateChangedAt,
 			})
 			trendPoints = append(trendPoints, gs.SampleRatios...)
 		}
@@ -1396,19 +1449,19 @@ func computeOHLaoSamplePricingSnapshot(
 		)
 		pricingSource := "nominal_fallback"
 		if chanOfficialUSD > 0 && expectedQuota > 0 {
-			nominalPtr = floatPtr6(expectedQuota / chanOfficialUSD)
+			nominalPtr = floatPtr6(rawExpectedQuota / chanOfficialUSD)
 		}
 		if capturedQuota > 0 && chanOfficialUSD > 0 {
 			pricingSource = "real_capture"
-			realRatio := capturedQuota / chanOfficialUSD
+			realRatio := rawCapturedQuota / chanOfficialUSD
 			realRatioPtr = floatPtr6(realRatio)
-			cnyPerOfficial := realRatio * effectiveQuotaCNY
+			cnyPerOfficial := capturedQuota / chanOfficialUSD * effectiveQuotaCNY
 			cnyPerOfficialPtr = floatPtr6(cnyPerOfficial)
 			if rates.OfficialUSDCNYRate > 0 {
 				officialDiscountPtr = floatPtr6(cnyPerOfficial / rates.OfficialUSDCNYRate)
 			}
 			if expectedQuota > 0 {
-				drift := ((capturedQuota - expectedQuota) / expectedQuota) * 100
+				drift := ((rawCapturedQuota - rawExpectedQuota) / rawExpectedQuota) * 100
 				driftRounded := math.Round(drift*100) / 100
 				driftPctPtr = &driftRounded
 			}

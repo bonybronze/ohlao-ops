@@ -1145,3 +1145,27 @@ func TestRedeemCodeSupportsBonusBalanceType(t *testing.T) {
 		t.Fatalf("bonus redeem result = %#v", res)
 	}
 }
+
+func TestRedeemCodeRejectsUnconfirmedReceipts(t *testing.T) {
+	for _, body := range []string{
+		`null`, `{}`, `{"error":"upstream unavailable"}`,
+		`{"code":0,"data":null}`, `{"code":0,"data":{}}`,
+		`{"code":0,"data":{"message":"success"}}`,
+	} {
+		t.Run(body, func(t *testing.T) {
+			calls := 0
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				calls++
+				_, _ = w.Write([]byte(body))
+			}))
+			defer srv.Close()
+			result, err := New().RedeemCode(context.Background(), &connector.Channel{SiteURL: srv.URL}, &connector.AuthSession{AccessToken: "test-session"}, "TEST-CODE")
+			if result != nil || err == nil || !strings.Contains(err.Error(), "结果未确认") {
+				t.Fatalf("unconfirmed receipt reported as success: result=%+v err=%v", result, err)
+			}
+			if calls != 1 {
+				t.Fatalf("unconfirmed redemption was retried: calls=%d", calls)
+			}
+		})
+	}
+}

@@ -34,33 +34,34 @@ func (OHLaoGroupSupplyContract) TableName() string { return "ohlao_group_supply_
 // used for instant all-channel views, diff detection (added/removed/rate changed),
 // and pre-approved warm standby promotion.
 type OHLaoUpstreamKeySnapshot struct {
-	ID                   uint       `gorm:"primaryKey" json:"id"`
-	ChannelID            uint       `gorm:"not null;uniqueIndex:idx_ohlao_upstream_key_snap_ch_key" json:"channel_id"`
-	UpstreamKeyID        int64      `gorm:"not null;uniqueIndex:idx_ohlao_upstream_key_snap_ch_key" json:"upstream_key_id"`
-	ChannelName          string     `gorm:"size:191;not null;default:''" json:"channel_name"`
-	ChannelType          string     `gorm:"size:32;not null;default:''" json:"channel_type"`
-	ChannelBalance       *float64   `json:"channel_balance,omitempty"`
-	KeyName              string     `gorm:"size:255;not null;default:''" json:"key_name"`
-	KeyMasked            string     `gorm:"size:128;not null;default:''" json:"key_masked"`
-	UpstreamGroup        string     `gorm:"size:191;not null;default:''" json:"upstream_group"`
-	UpstreamDescription  string     `gorm:"type:text;not null;default:''" json:"upstream_description"`
-	InferredPlatform     string     `gorm:"size:64;not null;default:''" json:"inferred_platform"`
-	UpstreamRatio        float64    `gorm:"not null;default:0" json:"upstream_ratio"`
-	EffectiveRatio       float64    `gorm:"not null;default:0" json:"effective_ratio"`
-	UpstreamStatus       int        `gorm:"not null;default:1" json:"upstream_status"` // 1=enabled, 2=disabled, 3=expired/exhausted, -1=removed
-	UnlimitedQuota       bool       `gorm:"not null;default:false" json:"unlimited_quota"`
-	RemainQuota          int64      `gorm:"not null;default:0" json:"remain_quota"`
-	UsedQuota            int64      `gorm:"not null;default:0" json:"used_quota"`
-	CapabilityTagsJSON   string     `gorm:"type:text;not null;default:'[]'" json:"capability_tags_json"`
-	StandbyApproved      bool       `gorm:"not null;default:false" json:"standby_approved"`
-	StandbyGroupIDsJSON  string     `gorm:"type:text;not null;default:'[]'" json:"standby_group_ids_json"`
-	LinkedAccountIDsJSON string     `gorm:"type:text;not null;default:'[]'" json:"linked_account_ids_json"`
-	LinkedGroupIDsJSON   string     `gorm:"type:text;not null;default:'[]'" json:"linked_group_ids_json"`
-	HealthFlag           string     `gorm:"size:48;not null;default:'ok';index" json:"health_flag"` // ok / removed / disabled / inverted / thin_margin / arbitrage / drift
-	MissingStreak        int        `gorm:"not null;default:0" json:"missing_streak"`
-	LastSeenAt           time.Time  `gorm:"not null;index" json:"last_seen_at"`
-	FirstSeenAt          time.Time  `gorm:"not null" json:"first_seen_at"`
-	UpdatedAt            time.Time  `gorm:"not null" json:"updated_at"`
+	ID                    uint      `gorm:"primaryKey" json:"id"`
+	ChannelID             uint      `gorm:"not null;uniqueIndex:idx_ohlao_upstream_key_snap_ch_key" json:"channel_id"`
+	UpstreamKeyID         int64     `gorm:"not null;uniqueIndex:idx_ohlao_upstream_key_snap_ch_key" json:"upstream_key_id"`
+	ChannelName           string    `gorm:"size:191;not null;default:''" json:"channel_name"`
+	ChannelType           string    `gorm:"size:32;not null;default:''" json:"channel_type"`
+	ChannelBalance        *float64  `json:"channel_balance,omitempty"`
+	KeyName               string    `gorm:"size:255;not null;default:''" json:"key_name"`
+	KeyMasked             string    `gorm:"size:128;not null;default:''" json:"key_masked"`
+	UpstreamGroup         string    `gorm:"size:191;not null;default:''" json:"upstream_group"`
+	UpstreamDescription   string    `gorm:"type:text;not null;default:''" json:"upstream_description"`
+	InferredPlatform      string    `gorm:"size:64;not null;default:''" json:"inferred_platform"`
+	UpstreamRatio         float64   `gorm:"not null;default:0" json:"upstream_ratio"`
+	EffectiveRatio        float64   `gorm:"not null;default:0" json:"effective_ratio"`
+	UpstreamStatus        int       `gorm:"not null;default:1" json:"upstream_status"` // 1=enabled, 2=disabled, 3=expired/exhausted, -1=removed
+	UnlimitedQuota        bool      `gorm:"not null;default:false" json:"unlimited_quota"`
+	RemainQuota           int64     `gorm:"not null;default:0" json:"remain_quota"`
+	UsedQuota             int64     `gorm:"not null;default:0" json:"used_quota"`
+	CapabilityTagsJSON    string    `gorm:"type:text;not null;default:'[]'" json:"capability_tags_json"`
+	StandbyApproved       bool      `gorm:"not null;default:false" json:"standby_approved"`
+	StandbyGroupIDsJSON   string    `gorm:"type:text;not null;default:'[]'" json:"standby_group_ids_json"`
+	LinkedCredentialsJSON string    `gorm:"type:text;not null;default:'{}'" json:"-"`
+	LinkedAccountIDsJSON  string    `gorm:"type:text;not null;default:'[]'" json:"linked_account_ids_json"`
+	LinkedGroupIDsJSON    string    `gorm:"type:text;not null;default:'[]'" json:"linked_group_ids_json"`
+	HealthFlag            string    `gorm:"size:48;not null;default:'ok';index" json:"health_flag"` // ok / removed / disabled / inverted / thin_margin / arbitrage / drift
+	MissingStreak         int       `gorm:"not null;default:0" json:"missing_streak"`
+	LastSeenAt            time.Time `gorm:"not null;index" json:"last_seen_at"`
+	FirstSeenAt           time.Time `gorm:"not null" json:"first_seen_at"`
+	UpdatedAt             time.Time `gorm:"not null" json:"updated_at"`
 }
 
 func (OHLaoUpstreamKeySnapshot) TableName() string { return "ohlao_upstream_key_snapshots" }
@@ -68,10 +69,11 @@ func (OHLaoUpstreamKeySnapshot) TableName() string { return "ohlao_upstream_key_
 // OHLaoAutopilotAction stores both pending optimization suggestions (Change Action Inbox)
 // and executed automated stop-loss/rebalance actions with full rollback snapshots.
 type OHLaoAutopilotAction struct {
+	Automatic         bool       `gorm:"not null;default:false" json:"automatic"`
 	ID                uint       `gorm:"primaryKey" json:"id"`
 	DedupKey          string     `gorm:"size:255;not null;index" json:"dedup_key"`
 	Kind              string     `gorm:"size:64;not null;index" json:"kind"`
-	Severity          string     `gorm:"size:16;not null;default:'p1';index" json:"severity"` // p0 / p1 / p2
+	Severity          string     `gorm:"size:16;not null;default:'p1';index" json:"severity"`    // p0 / p1 / p2
 	Status            string     `gorm:"size:32;not null;default:'pending';index" json:"status"` // pending / auto_applied / applied / rolled_back / dismissed
 	Title             string     `gorm:"size:255;not null" json:"title"`
 	Summary           string     `gorm:"type:text;not null;default:''" json:"summary"`

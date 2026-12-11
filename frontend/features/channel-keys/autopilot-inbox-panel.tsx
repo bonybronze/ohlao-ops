@@ -324,7 +324,8 @@ export function AutopilotInboxPanel({
         await loadOverview(true)
       } catch (e) {
         if (snapshot) setOverview(snapshot)
-        toast.error((e as Error).message || "操作失败，状态已自动还原")
+        toast.error((e as Error).message || "操作结果待核对，请查看执行审计")
+        await loadOverview(true)
       } finally {
         setBusyActionID(null)
       }
@@ -662,7 +663,9 @@ export function AutopilotInboxPanel({
             </div>
           </CardHeader>
           {(() => {
-            const explain = policyModeExplanation(policyDraft)
+            const explain = overview?.blast_radius_tripped
+              ? { tone: "warning", text: "自动写入已冻结：存在结果待核对的操作，或已达到 10 分钟操作上限。请查看执行审计；未核对前不会继续自动调控。" }
+              : policyModeExplanation(policyDraft)
             return (
               <div
                 className={cn(
@@ -1190,14 +1193,27 @@ export function AutopilotInboxPanel({
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <Badge variant="outline" className="rounded-[var(--ui-radius)] px-2 py-0.5 text-xs">
-                            {act.status === "auto_applied" ? "自动执行" : act.status === "rolled_back" ? "已回滚" : "人工采纳"}
+                            {act.status === "applying" ? "结果待核对 · 自动写入已冻结" : act.status === "auto_applied" ? "自动执行" : act.status === "rolled_back" ? "已回滚" : "人工采纳"}
                           </Badge>
                           <span className="text-sm font-medium text-foreground">{act.title}</span>
                           <span className="text-xs text-muted-foreground">{relativeTime(act.updated_at)}</span>
                         </div>
                         <p className="text-[0.8125rem] leading-5 text-muted-foreground">{act.summary}</p>
                       </div>
-                      {act.can_rollback ? (
+                      {act.status === "applying" ? (
+                        <Button type="button" size="sm" variant="outline"
+                          disabled={busyActionID === act.id}
+                          onClick={() => {
+                            setBusyActionID(act.id)
+                            void apiFetch(`/ohlao/autopilot/actions/${act.id}/dismiss`, {
+                              method: "POST", body: JSON.stringify({ reconciled: true }),
+                            }).then(() => loadOverview(true))
+                              .catch((e) => toast.error((e as Error).message || "解除冻结失败"))
+                              .finally(() => setBusyActionID(null))
+                          }}>
+                          已核对实际状态，解除冻结
+                        </Button>
+                      ) : act.can_rollback ? (
                         <Button
                           type="button"
                           size="sm"
