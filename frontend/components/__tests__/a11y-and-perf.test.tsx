@@ -99,7 +99,7 @@ vi.mock('@/lib/queries', () => ({
   useCaptchaConfigs: () => ({ data: [], loading: false }),
   useProxyPools: () => ({ data: [], loading: false }),
   useSystemCapabilities: () => ({
-    data: { sub2api_configured: mockSub2Connected, sub2api_connected: mockSub2Connected, desktop_mode: false },
+    data: { sub2api_configured: mockSub2Connected, sub2api_connected: mockSub2Connected, },
     loading: false,
   }),
   useOHLaoGroupStatuses: () => ({

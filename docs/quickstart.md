@@ -1,36 +1,18 @@
 # 快速开始
 
-OHLao Ops 支持 **跨平台桌面端** 与 **三种服务端 Docker 部署路线**，可纯上游独立监控，也可联动 Sub2API 主站。
+OHLao Ops 采用 **服务端常驻 + 浏览器管理**，提供三种 Docker 部署路线，可纯上游独立监控，也可联动 Sub2API 主站。关闭浏览器不会停止后台任务。从 v1.7.5 起停止维护和分发桌面客户端。
 
 ## 一、部署选型
 
 | 方式 | 适用场景 | 入口 / 命令 | 默认端口 |
 | --- | --- | --- | --- |
-| **桌面端（Windows / macOS / Linux）** | 本机直开管理，内置 SQLite，免 Docker | 下载对应 `.exe` / `.app.zip` / `.tar.gz` | `18418` |
 | **SQLite 容器试用** | 1C1G 轻量服务器纯上游监控 | `docker compose -f docker-compose.sqlite.yml up -d` | `8418` |
 | **PostgreSQL 独立部署** | 长期运行、多上游核账或跨机连 Sub2API | `docker compose up -d` | `8418` |
 | **Sub2API 同机共享** | 与 Sub2API 共用 Docker 网络，零公网暴露 | `docker compose -f deploy/docker-compose.sub2api-shared.yml up -d` | `127.0.0.1:8418` |
 
 ---
 
-## 二、桌面端启动
-
-前往 [GitHub Releases](https://github.com/margetrp-hub/ohlao-ops/releases/latest) 下载：
-
-- **Windows**：直接运行 `ohlao-ops-desktop-v1.7.2-windows-amd64.exe`（数据默认存于 `%APPDATA%\OHLaoOps`）；若解压 `.zip` 并在命令行传入 `-portable` 参数，数据存于同级 `data/` 目录。
-- **macOS (Apple Silicon / Intel)**：下载 `ohlao-ops-desktop-v1.7.2-macos-arm64.zip`（M 系列）或 `macos-amd64.zip`（Intel），解压后：
-  - 常规模式：双击 `OHLao Ops.app` 启动（数据存于 `~/Library/Application Support/OHLaoOps`）；
-  - 便携/首次免拦截：双击同级 `ohlao-ops-desktop-portable.command`（自动移除下载隔离属性并将数据存于 `.app` 同级 `data/`）。
-- **Linux**：解压 `tar.gz` 解压运行 `./ohlao-ops-desktop`（支持 `-portable`）。
-
-源码自构建全部桌面端产物：
-```sh
-python scripts/build-desktop.py --all --version v1.7.2
-```
-
----
-
-## 三、服务端 Docker 启动
+## 二、服务端 Docker 启动
 
 ```sh
 git clone https://github.com/margetrp-hub/ohlao-ops.git
@@ -40,7 +22,7 @@ cp .env.example .env
 
 编辑 `.env` 填入必填密钥（`APP_SECRET`、`ADMIN_PASSWORD`、`OPS_DATABASE_PASSWORD`），或拉取预构建镜像：
 ```sh
-docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.7.2
+docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.7.5
 docker compose up -d
 ```
 
@@ -48,7 +30,7 @@ docker compose up -d
 
 ---
 
-## 四、首次使用 3 步配置
+## 三、首次使用 3 步配置
 
 1. **导入上游**：工作台点「一键登录同步」输入站点 URL 与账密自动导入；或在「渠道管理」添加 `sk-...` API Key。
 2. **绑定告警**：在「系统设置 → 通知」配置 Telegram、飞书、企微、钉钉或 Webhook。

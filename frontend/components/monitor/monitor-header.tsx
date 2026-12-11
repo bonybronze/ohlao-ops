@@ -1,19 +1,9 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react"
 import { Link, useLocation } from "react-router-dom"
-import { Check, ChevronDown, Copy, ExternalLink, LogOut, Minus, Moon, MoreHorizontal, Palette, Pencil, Plus, Power, RefreshCw, Search, Settings, Square, Sun, X } from "lucide-react"
+import { Check, ChevronDown, ExternalLink, LogOut, Moon, MoreHorizontal, Palette, Pencil, Plus, RefreshCw, Search, Settings, Sun } from "lucide-react"
 import { useTheme } from "next-themes"
 import { openCommandPalette } from "@/components/command-palette"
 import { withThemeTransition } from "@/lib/theme-transition"
-import {
-  closeDesktopWindow,
-  isDesktopWindowMaximized,
-  isFramelessDesktopWindow,
-  isWindowDragInteractiveTarget,
-  minimizeDesktopWindow,
-  normalizeBrandTitle,
-  startDesktopWindowDrag,
-  toggleMaximizeDesktopWindow,
-} from "@/lib/desktop-window"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { workspaceBreadcrumb, workspaceSection, workspaceTitle } from "@/lib/ops-navigation"
 import { Button } from "@/components/ui/button"
@@ -115,16 +105,13 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
   const [mainInstanceDatabasePortDraft, setMainInstanceDatabasePortDraft] = useState("")
   const [savingMainInstance, setSavingMainInstance] = useState(false)
   const [mainInstanceDialogOpen, setMainInstanceDialogOpen] = useState(false)
-  const [windowMaximized, setWindowMaximized] = useState(false)
 
-  const appTitle = normalizeBrandTitle(appVersion.data?.title)
+  const appTitle = appVersion.data?.title?.trim() || "OHLao Ops"
   const latestVersion = appVersion.data?.latest_version?.trim()
   const updateAvailable = Boolean(appVersion.data?.update_available && latestVersion)
   const updateURL = safeExternalURL(appVersion.data?.release_url) || safeExternalURL(appVersion.data?.repo_url)
   const repoURL = safeExternalURL(appVersion.data?.repo_url) || "https://github.com/margetrp-hub/ohlao-ops"
   const sub2apiConnected = capabilities.data?.sub2api_connected ?? false
-  const desktopMode = capabilities.data?.desktop_mode ?? false
-  const frameless = isFramelessDesktopWindow()
   const multiInstanceEnabled = Boolean(systemConfig.data?.config?.upstream?.multiInstanceMonitoringEnabled)
 
   function handleAppearanceOpenChange(nextOpen: boolean) {
@@ -133,22 +120,6 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
     }
     setAppearanceOpen(nextOpen)
   }
-
-  useEffect(() => {
-    if (!frameless) return
-    let active = true
-    const syncMaximized = () => {
-      void isDesktopWindowMaximized().then((next) => {
-        if (active) setWindowMaximized(next)
-      })
-    }
-    syncMaximized()
-    window.addEventListener("resize", syncMaximized)
-    return () => {
-      active = false
-      window.removeEventListener("resize", syncMaximized)
-    }
-  }, [frameless])
 
   const crumb = workspaceBreadcrumb(location.pathname, location.search)
   const pageTitle = workspaceTitle(location.pathname, location.search)
@@ -194,22 +165,6 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
     successMessage: "工作台数据已刷新",
     errorMessage: "工作台数据刷新失败",
   })
-
-  async function handleDesktopQuit() {
-    try {
-      await closeDesktopWindow()
-      toast.info("桌面端正在安全退出…")
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "退出失败")
-    }
-  }
-
-  async function handleToggleWindowMaximize() {
-    const next = await toggleMaximizeDesktopWindow()
-    if (typeof next === "boolean") {
-      setWindowMaximized(next)
-    }
-  }
 
   function selectInstance(id: string) {
     setSelectedInstanceID(id)
@@ -260,20 +215,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
   return (
     <header
       data-scrolled={scrolled ? "true" : undefined}
-      className={cn(
-        "ops-workspace-header z-20 mx-2.5 mt-2 flex min-h-13 shrink-0 flex-wrap items-center gap-x-2 gap-y-1.5 rounded-[var(--ui-panel-radius)] border px-3 py-1.5 sm:mx-3.5 sm:h-13 sm:flex-nowrap sm:gap-2 sm:px-3.5 sm:py-0",
-        frameless && "select-none",
-      )}
-      onMouseDown={(event) => {
-        if (!frameless || event.button !== 0 || event.detail > 1) return
-        if (isWindowDragInteractiveTarget(event.target)) return
-        startDesktopWindowDrag()
-      }}
-      onDoubleClick={(event) => {
-        if (!frameless) return
-        if (isWindowDragInteractiveTarget(event.target)) return
-        void handleToggleWindowMaximize()
-      }}
+      className="ops-workspace-header z-20 mx-2.5 mt-2 flex min-h-13 shrink-0 flex-wrap items-center gap-x-2 gap-y-1.5 rounded-[var(--ui-panel-radius)] border px-3 py-1.5 sm:mx-3.5 sm:h-13 sm:flex-nowrap sm:gap-2 sm:px-3.5 sm:py-0"
     >
       <SidebarTrigger className="size-8 shrink-0 rounded-[var(--ui-radius)] border border-border/60 bg-background/55 hover:bg-muted/70" />
       <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none sm:shrink-0">
@@ -413,7 +355,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
           <TooltipTrigger asChild>
             <div
               className="hidden h-8 items-center gap-1.5 rounded-[var(--ui-radius)] border border-border/60 bg-background/55 px-2.5 text-[0.75rem] text-muted-foreground xl:inline-flex"
-              aria-label={desktopMode ? (sub2apiConnected ? "桌面版 · Sub2API 已连接" : "桌面版 · 本地 SQLite") : (sub2apiConnected ? "Sub2API 已连接" : "Sub2API 未连接")}
+              aria-label={sub2apiConnected ? "Sub2API 已连接" : "Sub2API 未连接"}
             >
               <span
                 className={cn(
@@ -423,7 +365,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
                 aria-hidden="true"
               />
               <span className="whitespace-nowrap">
-                {desktopMode ? (sub2apiConnected ? "桌面版 · Sub2API 已连接" : "桌面版 · 本地 SQLite") : (sub2apiConnected ? "Sub2API 已连接" : "Sub2API 未连接")}
+                {sub2apiConnected ? "Sub2API 已连接" : "Sub2API 未连接"}
               </span>
             </div>
           </TooltipTrigger>
@@ -515,67 +457,6 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
             </PopoverContent>
           ) : null}
         </Popover>
-        {frameless ? (
-          <div className="ml-0.5 flex items-center gap-0.5 border-l border-border/60 pl-1.5">
-            <Tooltip delayDuration={200}>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="size-8 rounded-[var(--ui-radius)] text-muted-foreground hover:text-foreground"
-                  onClick={() => minimizeDesktopWindow()}
-                  aria-label="最小化窗口"
-                >
-                  <Minus className="size-3.5" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom" className="text-xs">最小化</TooltipContent>
-            </Tooltip>
-            <Tooltip delayDuration={200}>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="size-8 rounded-[var(--ui-radius)] text-muted-foreground hover:text-foreground"
-                  onClick={() => void handleToggleWindowMaximize()}
-                  aria-label={windowMaximized ? "还原窗口" : "最大化窗口"}
-                >
-                  {windowMaximized ? <Copy className="size-3" /> : <Square className="size-3" />}
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom" className="text-xs">{windowMaximized ? "还原" : "最大化"}</TooltipContent>
-            </Tooltip>
-            <Tooltip delayDuration={200}>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="size-8 rounded-[var(--ui-radius)] text-muted-foreground hover:bg-destructive hover:text-destructive-foreground"
-                  onClick={() => void handleDesktopQuit()}
-                  aria-label="关闭窗口"
-                >
-                  <X className="size-3.5" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom" className="text-xs">关闭</TooltipContent>
-            </Tooltip>
-          </div>
-        ) : desktopMode ? (
-          <Tooltip delayDuration={200}>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="hidden size-8 text-muted-foreground hover:text-destructive sm:inline-flex"
-                onClick={() => void handleDesktopQuit()}
-                aria-label="安全退出桌面端"
-              >
-                <Power className="size-3.5" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom" className="text-xs">退出桌面端</TooltipContent>
-          </Tooltip>
-        ) : null}
         {authDisabled ? null : (
           <Tooltip delayDuration={200}>
             <TooltipTrigger asChild>
@@ -602,7 +483,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
                 aria-hidden="true"
               />
               <span className="truncate">
-                {desktopMode ? (sub2apiConnected ? "桌面版 · Sub2API 已连接" : "桌面版 · 本地 SQLite") : (sub2apiConnected ? "Sub2API 已连接" : "Sub2API 未连接")}
+                {sub2apiConnected ? "Sub2API 已连接" : "Sub2API 未连接"}
               </span>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
@@ -618,12 +499,6 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
                 GitHub 项目仓库
               </a>
             </DropdownMenuItem>
-            {desktopMode && !frameless ? (
-              <DropdownMenuItem className="cursor-pointer gap-2 text-xs text-destructive" onSelect={() => void handleDesktopQuit()}>
-                <Power className="size-3.5" />
-                安全退出桌面端
-              </DropdownMenuItem>
-            ) : null}
             {!authDisabled ? (
               <DropdownMenuItem className="cursor-pointer gap-2 text-xs" onSelect={logout}>
                 <LogOut className="size-3.5" />

@@ -1,16 +1,12 @@
 #!/usr/bin/env python3
-"""Generate multi-size OHLao Ops brand icons for Windows desktop (.ico) and web assets."""
+"""Generate OHLao Ops web brand icons."""
 
 from __future__ import annotations
 
-import io
 import pathlib
-import struct
 from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-DESKTOP_ICO = ROOT / "cmd" / "desktop" / "app.ico"
-DESKTOP_ICNS = ROOT / "cmd" / "desktop" / "AppIcon.icns"
 PUBLIC_DIR = ROOT / "frontend" / "public"
 
 
@@ -144,42 +140,19 @@ def build_svg() -> str:
 """
 
 
-def save_icns(master: Image.Image, dest: pathlib.Path) -> None:
-    """Write a standard macOS .icns container with PNG-encoded ic07..ic10 chunks."""
-    entries = [
-        (b"ic07", 128),
-        (b"ic08", 256),
-        (b"ic09", 512),
-        (b"ic10", 1024),
-    ]
-    chunks: list[bytes] = []
-    for ostype, dim in entries:
-        resized = master if dim == master.width else master.resize((dim, dim), Image.Resampling.LANCZOS)
-        buf = io.BytesIO()
-        resized.save(buf, format="PNG")
-        png_data = buf.getvalue()
-        chunks.append(struct.pack(">4sI", ostype, 8 + len(png_data)) + png_data)
-    body = b"".join(chunks)
-    dest.write_bytes(b"icns" + struct.pack(">I", 8 + len(body)) + body)
-
-
 def main() -> int:
-    DESKTOP_ICO.parent.mkdir(parents=True, exist_ok=True)
     PUBLIC_DIR.mkdir(parents=True, exist_ok=True)
 
     dark_master = render_brand_master(1024, dark_variant=True)
     light_master = render_brand_master(1024, dark_variant=False)
 
-    ico_sizes = [(16, 16), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)]
-    dark_master.save(DESKTOP_ICO, format="ICO", sizes=ico_sizes)
-    save_icns(dark_master, DESKTOP_ICNS)
     dark_master.save(PUBLIC_DIR / "favicon.ico", format="ICO", sizes=[(16, 16), (32, 32), (48, 48)])
 
     dark_master.resize((32, 32), Image.Resampling.LANCZOS).save(PUBLIC_DIR / "icon-dark-32x32.png", format="PNG")
     light_master.resize((32, 32), Image.Resampling.LANCZOS).save(PUBLIC_DIR / "icon-light-32x32.png", format="PNG")
     (PUBLIC_DIR / "icon.svg").write_text(build_svg(), encoding="utf-8")
 
-    print(f"Generated {DESKTOP_ICO}, {DESKTOP_ICNS} and web brand assets in {PUBLIC_DIR}")
+    print(f"Generated web brand assets in {PUBLIC_DIR}")
     return 0
 
 

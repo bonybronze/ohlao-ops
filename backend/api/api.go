@@ -11,7 +11,6 @@ import (
 	"encoding/json"
 	"io/fs"
 	"log/slog"
-	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -69,43 +68,41 @@ type groupStatusWindowCacheEntry struct {
 
 // Deps 把所有 handler 需要的依赖打包传入。
 type Deps struct {
-	channelSyncMu          sync.Mutex
-	rateMonitorMu          sync.Mutex
-	rateMonitorJobs        map[string]*rateMonitorRefresh
-	groupStatusMu          sync.Mutex
-	groupStatusCacheAt     time.Time
-	groupStatusCacheData   []ohlaoGroupStatus
-	groupStatusWindowCache map[string]groupStatusWindowCacheEntry
+	channelSyncMu            sync.Mutex
+	rateMonitorMu            sync.Mutex
+	rateMonitorJobs          map[string]*rateMonitorRefresh
+	groupStatusMu            sync.Mutex
+	groupStatusCacheAt       time.Time
+	groupStatusCacheData     []ohlaoGroupStatus
+	groupStatusWindowCache   map[string]groupStatusWindowCacheEntry
 	cashflowMu               sync.Mutex
 	cashflowCache            map[string]ohlaoCashflowCacheEntry
 	securityOverviewMu       sync.Mutex
 	securityOverviewCache    map[string]securityOverviewCacheEntry
 	securityOverviewInflight map[string]*securityOverviewFlight
 	asyncWG                  sync.WaitGroup
-	defaultLimiter  *auth.LoginRateLimiter
-	defaultLimiterOnce sync.Once
-	ShutdownCtx     context.Context
-	JobRunner       *jobs.Runner
-	LoginLimiter    *auth.LoginRateLimiter
-	DB              *gorm.DB
-	Cipher          *crypto.Cipher
-	Runtime         *runtimeconfig.Manager
-	Channels        *storage.Channels
-	OwnedSites      *storage.OwnedSites
-	ProxyPools      *storage.ProxyPools
-	Sessions        *storage.AuthSessions
-	Captchas        *storage.Captchas
-	Notifies        *storage.Notifications
-	Announcements   *storage.UpstreamAnnouncements
-	Rates           *storage.Rates
-	MonLogs         *storage.MonitorLogs
-	ChannelSvc      channelService
-	Monitor         monitorService
-	Dispatcher      *notify.Dispatcher
-	CPUGuard        *cpuguard.Service
-	Log             *slog.Logger
-	DesktopMode     bool
-	RequestShutdown func()
+	defaultLimiter           *auth.LoginRateLimiter
+	defaultLimiterOnce       sync.Once
+	ShutdownCtx              context.Context
+	JobRunner                *jobs.Runner
+	LoginLimiter             *auth.LoginRateLimiter
+	DB                       *gorm.DB
+	Cipher                   *crypto.Cipher
+	Runtime                  *runtimeconfig.Manager
+	Channels                 *storage.Channels
+	OwnedSites               *storage.OwnedSites
+	ProxyPools               *storage.ProxyPools
+	Sessions                 *storage.AuthSessions
+	Captchas                 *storage.Captchas
+	Notifies                 *storage.Notifications
+	Announcements            *storage.UpstreamAnnouncements
+	Rates                    *storage.Rates
+	MonLogs                  *storage.MonitorLogs
+	ChannelSvc               channelService
+	Monitor                  monitorService
+	Dispatcher               *notify.Dispatcher
+	CPUGuard                 *cpuguard.Service
+	Log                      *slog.Logger
 
 	// Frontend 可选：传入嵌入的前端 dist 文件系统。nil 表示不挂载（本地开发用 vite dev server）。
 	Frontend fs.FS
@@ -158,22 +155,6 @@ func Register(r *gin.Engine, d *Deps) {
 		registerDashboard(api, d)
 		registerSettings(api, d)
 		registerOHLao(api, d)
-		api.POST("/desktop/quit", func(c *gin.Context) {
-			if d == nil || !d.DesktopMode || d.RequestShutdown == nil {
-				c.AbortWithStatus(http.StatusNotFound)
-				return
-			}
-			ip := net.ParseIP(c.ClientIP())
-			if ip == nil || !ip.IsLoopback() {
-				c.AbortWithStatus(http.StatusForbidden)
-				return
-			}
-			c.JSON(http.StatusOK, gin.H{"ok": true})
-			go func() {
-				time.Sleep(150 * time.Millisecond)
-				d.RequestShutdown()
-			}()
-		})
 	}
 	api := r.Group("/api")
 	if d.Runtime != nil {

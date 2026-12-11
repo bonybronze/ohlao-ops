@@ -134,13 +134,12 @@ describe("MonitorHeader top-right migrated actions", () => {
         dispatchEvent: vi.fn(),
       })),
     })
-    delete (window as unknown as { __OHLAO_DESKTOP_FRAMELESS__?: boolean }).__OHLAO_DESKTOP_FRAMELESS__
     window.sessionStorage.clear()
     window.history.replaceState({}, "", "/")
     mockUseAppVersion.mockReturnValue({
       data: {
         name: "ohlao-ops",
-        title: "OHLao Ops Desktop",
+        title: "OHLao Ops",
         author: "ohlao",
         version: "1.2.0",
         repo_url: "https://github.com/margetrp-hub/ohlao-ops",
@@ -150,13 +149,12 @@ describe("MonitorHeader top-right migrated actions", () => {
   })
 
   afterEach(() => {
-    delete (window as unknown as { __OHLAO_DESKTOP_FRAMELESS__?: boolean }).__OHLAO_DESKTOP_FRAMELESS__
     window.sessionStorage.clear()
     window.history.replaceState({}, "", "/")
     mockUseAppVersion.mockReturnValue({
       data: {
         name: "ohlao-ops",
-        title: "OHLao Ops Desktop",
+        title: "OHLao Ops",
         author: "ohlao",
         version: "1.2.0",
         repo_url: "https://github.com/margetrp-hub/ohlao-ops",
@@ -165,10 +163,9 @@ describe("MonitorHeader top-right migrated actions", () => {
     })
   })
 
-  it("renders desktop status, settings, GitHub, short brand title OHLao Ops, and quit button in header and omits them from sidebar footer", () => {
+  it("renders server status, settings, GitHub and version actions once", () => {
     mockUseSystemCapabilities.mockReturnValue({
       data: {
-        desktop_mode: true,
         sub2api_connected: false,
       },
       loading: false,
@@ -186,14 +183,13 @@ describe("MonitorHeader top-right migrated actions", () => {
     )
 
     expect(screen.getByText("OHLao Ops")).toBeInTheDocument()
-    expect(screen.queryByText("OHLao Ops Desktop")).not.toBeInTheDocument()
-    expect(screen.getByText("桌面版 · 本地 SQLite")).toBeInTheDocument()
+    expect(screen.getByText("Sub2API 未连接")).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "系统设置" })).toHaveAttribute("href", "/settings")
     expect(screen.getByRole("link", { name: "打开 GitHub 项目仓库" })).toHaveAttribute(
       "href",
       "https://github.com/margetrp-hub/ohlao-ops",
     )
-    expect(screen.getByRole("button", { name: "安全退出桌面端" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "关闭窗口" })).not.toBeInTheDocument()
     expect(screen.getAllByRole("link", { name: "系统设置" })).toHaveLength(1)
     expect(screen.getAllByRole("link", { name: "打开 GitHub 项目仓库" })).toHaveLength(1)
     expect(screen.queryByText("v1.2.0")).not.toBeInTheDocument()
@@ -201,37 +197,9 @@ describe("MonitorHeader top-right migrated actions", () => {
     expect(screen.getAllByTitle("点击检测更新")).toHaveLength(1)
   })
 
-  it("renders frameless window controls when __OHLAO_DESKTOP_FRAMELESS__ is enabled", () => {
-    ;(window as unknown as { __OHLAO_DESKTOP_FRAMELESS__?: boolean }).__OHLAO_DESKTOP_FRAMELESS__ = true
+  it("renders Sub2API connected status without window controls", () => {
     mockUseSystemCapabilities.mockReturnValue({
       data: {
-        desktop_mode: true,
-        sub2api_connected: false,
-      },
-      loading: false,
-    })
-
-    render(
-      <MemoryRouter initialEntries={["/"]}>
-        <TooltipProvider>
-          <SidebarProvider>
-            <WorkspaceSidebar />
-            <MonitorHeader />
-          </SidebarProvider>
-        </TooltipProvider>
-      </MemoryRouter>,
-    )
-
-    expect(screen.getByRole("button", { name: "最小化窗口" })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "最大化窗口" })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "关闭窗口" })).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "安全退出桌面端" })).not.toBeInTheDocument()
-  })
-
-  it("renders Sub2API connected status without desktop quit button when desktop_mode is false", () => {
-    mockUseSystemCapabilities.mockReturnValue({
-      data: {
-        desktop_mode: false,
         sub2api_connected: true,
       },
       loading: false,
@@ -251,47 +219,11 @@ describe("MonitorHeader top-right migrated actions", () => {
     expect(screen.queryByRole("button", { name: "安全退出桌面端" })).not.toBeInTheDocument()
   })
 
-  it("remembers ?frameless=1 preview state across sub-route navigation", () => {
-    window.history.replaceState({}, "", "/?frameless=1")
-    mockUseSystemCapabilities.mockReturnValue({
-      data: {
-        desktop_mode: true,
-        sub2api_connected: false,
-      },
-      loading: false,
-    })
-
-    const { unmount } = render(
-      <MemoryRouter initialEntries={["/?frameless=1"]}>
-        <TooltipProvider>
-          <SidebarProvider>
-            <MonitorHeader />
-          </SidebarProvider>
-        </TooltipProvider>
-      </MemoryRouter>,
-    )
-    expect(screen.getByRole("button", { name: "关闭窗口" })).toBeInTheDocument()
-    unmount()
-
-    window.history.replaceState({}, "", "/settings")
-    render(
-      <MemoryRouter initialEntries={["/settings"]}>
-        <TooltipProvider>
-          <SidebarProvider>
-            <MonitorHeader />
-          </SidebarProvider>
-        </TooltipProvider>
-      </MemoryRouter>,
-    )
-    expect(screen.getByRole("button", { name: "关闭窗口" })).toBeInTheDocument()
-  })
-
   it("opens visual theme cards picker on click and updates font size via horizontal slider", async () => {
     mockSetFontSize.mockClear()
     mockSetDesign.mockClear()
     mockUseSystemCapabilities.mockReturnValue({
       data: {
-        desktop_mode: false,
         sub2api_connected: true,
       },
       loading: false,
@@ -331,7 +263,6 @@ describe("MonitorHeader top-right migrated actions", () => {
     mockApplyAppearanceBundle.mockClear()
     mockUseSystemCapabilities.mockReturnValue({
       data: {
-        desktop_mode: false,
         sub2api_connected: true,
       },
       loading: false,
@@ -363,7 +294,6 @@ describe("MonitorHeader top-right migrated actions", () => {
   it("returns focus to appearance trigger on Escape and filters unsafe external version links", async () => {
     mockUseSystemCapabilities.mockReturnValue({
       data: {
-        desktop_mode: false,
         sub2api_connected: true,
       },
       loading: false,
@@ -419,7 +349,6 @@ describe("MonitorHeader top-right migrated actions", () => {
   it("renders single leaf heading, instance trigger, and mobile overflow menu on nested routes", () => {
     mockUseSystemCapabilities.mockReturnValue({
       data: {
-        desktop_mode: false,
         sub2api_connected: true,
       },
       loading: false,
@@ -445,7 +374,6 @@ describe("MonitorHeader top-right migrated actions", () => {
   it("highlights parent navigation icon consistently on nested sub-routes when sidebar is collapsed", () => {
     mockUseSystemCapabilities.mockReturnValue({
       data: {
-        desktop_mode: false,
         sub2api_connected: true,
       },
       loading: false,
@@ -482,7 +410,6 @@ describe("MonitorHeader top-right migrated actions", () => {
     mockSetTheme.mockClear()
     mockUseSystemCapabilities.mockReturnValue({
       data: {
-        desktop_mode: false,
         sub2api_connected: true,
       },
       loading: false,

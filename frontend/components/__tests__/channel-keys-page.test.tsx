@@ -153,7 +153,7 @@ describe('ChannelKeysPage', () => {
 
       if (url.endsWith('/system/capabilities')) {
         return new Response(
-          JSON.stringify({ data: { sub2api_connected: true, desktop_mode: false } }),
+          JSON.stringify({ data: { sub2api_connected: true, } }),
           { status: 200, headers: { 'Content-Type': 'application/json' } },
         )
       }
@@ -268,7 +268,7 @@ describe('ChannelKeysPage', () => {
 
       if (url.endsWith('/system/capabilities')) {
         return new Response(
-          JSON.stringify({ data: { sub2api_connected: true, desktop_mode: false } }),
+          JSON.stringify({ data: { sub2api_connected: true, } }),
           { status: 200, headers: { 'Content-Type': 'application/json' } },
         )
       }
@@ -356,7 +356,7 @@ describe('ChannelKeysPage', () => {
       calls.push(url)
       if (url.endsWith('/system/capabilities')) {
         return new Response(
-          JSON.stringify({ data: { sub2api_connected: false, desktop_mode: false } }),
+          JSON.stringify({ data: { sub2api_connected: false, } }),
           { status: 200, headers: { 'Content-Type': 'application/json' } },
         )
       }

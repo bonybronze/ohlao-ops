@@ -622,16 +622,6 @@
     will-change: scroll-position;
   }
 
-  .ops-shell[data-frameless="true"]::after {
-    content: "";
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    z-index: 40;
-    border-radius: inherit;
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-frame, var(--border)) 65%, transparent);
-  }
-
   [data-ui-design='liquid-glass'] .ops-navigation-link[data-active='true'] {
     border-color: rgba(255, 255, 255, 0.85);
     background: linear-gradient(135deg, rgba(255, 255, 255, 0.94), rgba(248, 251, 255, 0.86));

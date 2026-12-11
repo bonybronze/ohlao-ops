@@ -2,10 +2,10 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Author: ohlao](https://img.shields.io/badge/Author-ohlao-111827.svg)
-[![Release: v1.7.4](https://img.shields.io/badge/Release-v1.7.4-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.7.4)
+[![Release: v1.7.5](https://img.shields.io/badge/Release-v1.7.5-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.7.5)
 ![QQ交流群: 260789529](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-260789529-12B7F5.svg)
 
-API 中转运维、安全防护、动态调度与双轨核账工作台（MIT License）。支持 **纯上游独立运行** 与 **Sub2API / NewAPI 深度联动**，提供 Docker 多架构镜像及 **零 CGO 桌面端**（Windows `.exe`/`.zip`、macOS `.app`/`.command`、Linux）。
+API 中转运维、安全防护、动态调度与双轨核账工作台（MIT License）。支持 **纯上游独立运行** 与 **Sub2API / NewAPI 深度联动**，通过多架构 Docker 镜像常驻运行，使用浏览器管理。
 
 ![OHLao Ops 液态玻璃 · 冰川工作台](docs/images/theme-liquid-glass.png)
 
@@ -46,20 +46,13 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 
 | 经营与双轨核账 (`/analysis`) | 系统设置 (`/settings`) | — |
 | :---: | :---: | --- |
-| ![经营分析](docs/images/analysis.png) | ![系统设置](docs/images/settings.png) | 支持 Windows 无边框窗口、macOS `.app` 应用包与 Linux 运行 |
+| ![经营分析](docs/images/analysis.png) | ![系统设置](docs/images/settings.png) | 浏览器跨平台访问，后台持续监测 |
 
 ---
 
 ## 快速开始
 
-### 方式一：客户端 / 桌面端（免 Docker，开箱即用）
-
-前往 [GitHub Releases v1.7.4](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.7.4) 下载：
-- **Windows**：直接双击 `ohlao-ops-desktop-v1.7.4-windows-amd64.exe`（或下载 `.zip` 解压运行，命令行带 `-portable` 参数可将数据存于同级 `data/` 目录）。
-- **macOS (Apple Silicon / Intel)**：下载对应 `macos-arm64.zip` 或 `macos-amd64.zip`，解压后双击 `OHLao Ops.app`；首次解除系统隔离或启用便携模式可双击同级 `ohlao-ops-desktop-portable.command`。
-- **Linux**：下载 `linux-amd64.tar.gz` 解压运行 `./ohlao-ops-desktop`（支持 `-portable`）。
-
-### 方式二：Docker 服务端部署（默认端口 `8418`）
+### Docker 服务端部署（默认端口 `8418`）
 
 | 场景 | 命令 | 适用说明 |
 | --- | --- | --- |
@@ -68,18 +61,16 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 | **Sub2API 同机共享** | `docker compose -f deploy/docker-compose.sub2api-shared.yml up -d` | 内网零公网暴露直连同机 Sub2API（推荐） |
 
 > 首次部署先执行 `cp .env.example .env` 修改 `APP_SECRET`、`ADMIN_PASSWORD` 与 `OPS_DATABASE_PASSWORD`。
-> 预构建多架构镜像：`docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.7.4`；如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
+> 预构建多架构镜像：`docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.7.5`；如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
+> 从 v1.7.5 起停止维护和分发桌面客户端。关闭浏览器不影响服务端监测；生产推荐 PostgreSQL。
 
 ---
 
-## 本地校验与全平台打包
+## 本地校验
 
 ```bash
 # 全量门禁：隐私审计 + Go 静态检查/测试 + 前端 Vitest/Typecheck/Build
 python scripts/release.py verify
-
-# 构建桌面全端产物（Windows .exe/.zip、macOS arm64/amd64 .app.zip、Linux tar.gz）
-python scripts/build-desktop.py --all --version v1.7.4
 ```
 
 ---
@@ -89,7 +80,9 @@ python scripts/build-desktop.py --all --version v1.7.4
 - 详细文档：[快速开始](docs/quickstart.md) · [Sub2API 联动教程](docs/sub2api-integration.md) · [反向代理与子路径](docs/reverse-proxy.md) · [系统架构](docs/architecture.md) · [部署说明](deploy/README.md) · [模块约定](DESIGN.md) · [安全报告](SECURITY.md)
 
 <details>
-<summary>历史版本更新记录（v1.1.0 ~ v1.7.4）</summary>
+<summary>历史版本更新记录（v1.1.0 ~ v1.7.5）</summary>
+
+- **v1.7.5**：集中修复智能调控和上游倍率核验：关闭或 Observe 模式继续生成建议，自动写入统一受执行闸门控制；修正充值折扣成本、账单配对和暗涨熔断证据；组内写入采用事务与 outbox，操作前记录意图，未知结果冻结同轮后续自动写入；加固 Key 清单完整性、手工暂停/换 Key/分组锁保护，并合入软删除分组查询修复。停止维护桌面客户端，移除启动器、窗口桥接、退出接口和桌面打包流水线，统一采用服务端常驻与浏览器访问。完整边界见 [Sub2API 接入说明](docs/sub2api-integration.md)。
 
 - **v1.7.4**：Sub2API v2.4.x 在线兑换兼容性与自解释错误引导升级：① **Personal API Key 只读拒绝自解释**：识别 Sub2API 返回 `403 Personal API key does not permit write operations` 与仅普通 API Key 模式，转为清晰中文指引并在兑换弹窗告警框内直接提供「去编辑渠道凭据」直达按钮（同时把报错区与底部操作按钮视觉隔开）；② **Sub2API v2.4.x 协议兼容与 401 自动续期重试**：兑换请求补充标准网页端头（`X-User-UI-Request`、`Accept-Language`、`Origin`/`Referer`）、兼容 `bonus` / `subsite_bonus` 赠金券返回与 `detail`/`reason` 错误字段，仅在真 `401` 会话过期时自动刷新令牌重试一次（不对 `403` 权限拒绝触发无效重登）；③ **脱敏失败日志**：`POST /api/channels/:id/redeem` 失败时写入脱敏结构化日志（绝不记录兑换码明文），便于线上排障。
 

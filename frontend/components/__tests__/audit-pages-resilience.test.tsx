@@ -80,7 +80,7 @@ vi.mock('@/lib/queries', async (importOriginal) => {
     useChannels: () => ({ data: [], loading: false, fetching: false, error: null, refetch: vi.fn() }),
   useOwnedSites: () => ({ data: [newapiSite], loading: false, fetching: false, error: null, refetch: vi.fn() }),
   useSystemCapabilities: () => ({
-    data: { sub2api_configured: true, sub2api_connected: true, desktop_mode: false },
+    data: { sub2api_configured: true, sub2api_connected: true, },
     loading: false,
     fetching: false,
     error: null,

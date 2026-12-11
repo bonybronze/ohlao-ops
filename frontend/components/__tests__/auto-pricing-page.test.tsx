@@ -27,7 +27,7 @@ let mockedOverview: OHLaoAutoPricingOverview
 
 vi.mock("@/lib/queries", () => ({
   useSystemCapabilities: () => ({
-    data: { sub2api_connected: mockSub2Connected, desktop_mode: false },
+    data: { sub2api_connected: mockSub2Connected, },
     loading: false,
   }),
   useOHLaoAutoPricingOverview: (enabled = true) => {

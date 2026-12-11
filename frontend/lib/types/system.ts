@@ -571,7 +571,6 @@ export interface SystemCapabilities {
   sub2api_error?: string
   sub2api_writer_mode: string
   redis_hot_state_enabled: boolean
-  desktop_mode?: boolean
   jobs: Array<{
     name: string
     running: boolean

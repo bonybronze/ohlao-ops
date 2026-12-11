@@ -1,6 +1,5 @@
 // Package appserver encapsulates server initialization, background workers,
-// and graceful shutdown so both the headless server and desktop launcher share
-// identical runtime behavior.
+// and graceful shutdown for the persistent HTTP service.
 package appserver
 
 import (
@@ -39,11 +38,8 @@ import (
 )
 
 type Options struct {
-	ConfigPath         string
-	ListenHost         string
-	FallbackRandomPort bool
-	DesktopMode        bool
-	OnListening        func(listenAddr, baseURL string)
+	ConfigPath string
+	ListenHost string
 }
 
 func Run(ctx context.Context, opts Options) error {
@@ -67,10 +63,10 @@ func Run(ctx context.Context, opts Options) error {
 	resolvedConfigPath := config.ResolvePath(opts.ConfigPath, usedConfigPath)
 
 	log := logger.New(cfg.Log.Level, cfg.Log.Format)
-	if storage.DBDriver(driver) == storage.DBDriverSQLite && !opts.DesktopMode {
+	if storage.DBDriver(driver) == storage.DBDriverSQLite {
 		log.Warn("running in lightweight SQLite trial mode; PostgreSQL is recommended for production workloads", "path", cfg.Database.ToStorageConfig().SQLitePath())
 	}
-	log.Info("starting OHLao Ops", "title", cfg.App.Title, "version", global.VERSION, "author", global.AUTHOR, "port", cfg.Server.Port, "mode", cfg.Server.Mode, "db_driver", driver, "desktop", opts.DesktopMode)
+	log.Info("starting OHLao Ops", "title", cfg.App.Title, "version", global.VERSION, "author", global.AUTHOR, "port", cfg.Server.Port, "mode", cfg.Server.Mode, "db_driver", driver)
 
 	if _, err := os.Stat(resolvedConfigPath); errors.Is(err, os.ErrNotExist) {
 		if err := config.Save(resolvedConfigPath, cfg); err != nil {
@@ -100,7 +96,7 @@ func Run(ctx context.Context, opts Options) error {
 			return fmt.Errorf("init auth failed (set ADMIN_USERNAME / ADMIN_PASSWORD or AUTH_ENABLED=false): %w", err)
 		}
 		log.Info("auth enabled", "username", cfg.Auth.Username)
-	} else if !opts.DesktopMode {
+	} else {
 		log.Warn(
 			"built-in auth disabled; keep the app behind loopback/reverse-proxy auth or set AUTH_ENABLED=true before direct exposure",
 			"server_base_url", cfg.Server.BaseURL,
@@ -236,29 +232,27 @@ func Run(ctx context.Context, opts Options) error {
 
 	jobRunner := jobs.NewRunner(log)
 	apiDeps = &api.Deps{
-		ShutdownCtx:     rootCtx,
-		JobRunner:       jobRunner,
-		LoginLimiter:    auth.NewLoginRateLimiter(10, 10*time.Minute),
-		DB:              db,
-		Cipher:          cipher,
-		Runtime:         runtimeMgr,
-		Channels:        channels,
-		OwnedSites:      ownedSites,
-		ProxyPools:      proxyPools,
-		Sessions:        authSessions,
-		Captchas:        captchas,
-		Notifies:        notifies,
-		Announcements:   announcements,
-		Rates:           rates,
-		MonLogs:         monLogs,
-		ChannelSvc:      channelSvc,
-		Monitor:         monitorSvc,
-		Dispatcher:      dispatcher,
-		CPUGuard:        cpuGuard,
-		Log:             log,
-		DesktopMode:     opts.DesktopMode,
-		RequestShutdown: rootCancel,
-		Frontend:        frontendFS,
+		ShutdownCtx:   rootCtx,
+		JobRunner:     jobRunner,
+		LoginLimiter:  auth.NewLoginRateLimiter(10, 10*time.Minute),
+		DB:            db,
+		Cipher:        cipher,
+		Runtime:       runtimeMgr,
+		Channels:      channels,
+		OwnedSites:    ownedSites,
+		ProxyPools:    proxyPools,
+		Sessions:      authSessions,
+		Captchas:      captchas,
+		Notifies:      notifies,
+		Announcements: announcements,
+		Rates:         rates,
+		MonLogs:       monLogs,
+		ChannelSvc:    channelSvc,
+		Monitor:       monitorSvc,
+		Dispatcher:    dispatcher,
+		CPUGuard:      cpuGuard,
+		Log:           log,
+		Frontend:      frontendFS,
 	}
 	api.Register(router, apiDeps)
 	dispatcher.SetRateImpactEnricher(api.BuildOHLaoRateImpactEnricher(apiDeps))
@@ -306,10 +300,6 @@ func Run(ctx context.Context, opts Options) error {
 	listenHost := strings.TrimSpace(opts.ListenHost)
 	addr := net.JoinHostPort(listenHost, fmt.Sprintf("%d", cfg.Server.Port))
 	ln, err := net.Listen("tcp", addr)
-	if err != nil && opts.FallbackRandomPort {
-		fallbackAddr := net.JoinHostPort(listenHost, "0")
-		ln, err = net.Listen("tcp", fallbackAddr)
-	}
 	if err != nil {
 		cleanup(nil)
 		return fmt.Errorf("listen %s: %w", addr, err)
@@ -330,19 +320,6 @@ func Run(ctx context.Context, opts Options) error {
 		serveErrCh <- nil
 	}()
 	log.Info("http server listening", "addr", ln.Addr().String())
-
-	if opts.OnListening != nil {
-		tcpAddr, _ := ln.Addr().(*net.TCPAddr)
-		actualPort := cfg.Server.Port
-		if tcpAddr != nil && tcpAddr.Port > 0 {
-			actualPort = tcpAddr.Port
-		}
-		urlHost := listenHost
-		if urlHost == "" || urlHost == "0.0.0.0" || urlHost == "::" {
-			urlHost = "127.0.0.1"
-		}
-		opts.OnListening(ln.Addr().String(), fmt.Sprintf("http://%s:%d", urlHost, actualPort))
-	}
 
 	var serveErr error
 	select {

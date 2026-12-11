@@ -22,7 +22,6 @@ import { apiFetch } from "@/lib/api"
 import type { AppVersion } from "@/lib/api-types"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import { useAppVersion, useOHLaoAutopilotOverview, useSystemCapabilities } from "@/lib/queries"
-import { normalizeBrandTitle } from "@/lib/desktop-window"
 import { workspaceNavigationGroups, workspaceSection } from "@/lib/ops-navigation"
 import { cn, safeStorageGet, safeStorageSet } from "@/lib/utils"
 
@@ -67,7 +66,7 @@ export function WorkspaceSidebar() {
   const pendingAutopilotCount = autopilot.data?.summary?.pending_action_count ?? 0
   const p0AutopilotCount = autopilot.data?.summary?.p0_pending_count ?? 0
   const [checkingVersion, setCheckingVersion] = useState(false)
-  const appTitle = normalizeBrandTitle(version.data?.title)
+  const appTitle = version.data?.title?.trim() || "OHLao Ops"
   const appVersionText = version.data?.version?.trim().replace(/^v/i, "")
   const appAuthor = version.data?.author?.trim()
   const activeSection = workspaceSection(location.pathname, location.search)

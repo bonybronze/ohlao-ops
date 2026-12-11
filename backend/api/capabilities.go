@@ -13,17 +13,16 @@ import (
 )
 
 type systemCapabilitiesResponse struct {
-	AppTitle             string              `json:"app_title"`
-	Version              string              `json:"version"`
-	DatabaseDriver       string              `json:"database_driver"`
-	AuthEnabled          bool                `json:"auth_enabled"`
-	Sub2APIConfigured    bool                `json:"sub2api_configured"`
-	Sub2APIConnected     bool                `json:"sub2api_connected"`
-	Sub2APIError         string              `json:"sub2api_error,omitempty"`
-	Sub2APIWriterMode    string              `json:"sub2api_writer_mode"`
-	RedisHotStateEnabled bool                `json:"redis_hot_state_enabled"`
-	DesktopMode          bool                `json:"desktop_mode"`
-	Jobs                 []jobs.Heartbeat    `json:"jobs"`
+	AppTitle             string           `json:"app_title"`
+	Version              string           `json:"version"`
+	DatabaseDriver       string           `json:"database_driver"`
+	AuthEnabled          bool             `json:"auth_enabled"`
+	Sub2APIConfigured    bool             `json:"sub2api_configured"`
+	Sub2APIConnected     bool             `json:"sub2api_connected"`
+	Sub2APIError         string           `json:"sub2api_error,omitempty"`
+	Sub2APIWriterMode    string           `json:"sub2api_writer_mode"`
+	RedisHotStateEnabled bool             `json:"redis_hot_state_enabled"`
+	Jobs                 []jobs.Heartbeat `json:"jobs"`
 }
 
 func registerCapabilities(api *gin.RouterGroup, d *Deps) {
@@ -43,7 +42,6 @@ func buildSystemCapabilities(ctx context.Context, d *Deps) systemCapabilitiesRes
 	}
 
 	if d != nil {
-		resp.DesktopMode = d.DesktopMode
 		if d.Runtime != nil {
 			if cfg, err := config.LoadRuntime(d.Runtime.ConfigPath()); err == nil {
 				if title := strings.TrimSpace(cfg.App.Title); title != "" {

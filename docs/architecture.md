@@ -1,13 +1,12 @@
 # 系统架构说明
 
-OHLao Ops 采用 **单体全栈二进制架构**：前端由 Vite 构建后通过 `//go:embed` 打入 Go HTTP 二进制，运行期零 Node.js 依赖；桌面端通过 `cmd/desktop` 启动本机免登录 SQLite 服务并承载原生应用窗口。
+OHLao Ops 采用 **单体全栈二进制架构**：前端由 Vite 构建后通过 `//go:embed` 打入 Go HTTP 二进制，运行期零 Node.js 依赖。服务端常驻运行采集和调控任务，浏览器负责管理界面；窗口关闭不影响后台任务。
 
 ## 目录结构
 
 | 路径 | 职责 |
 | --- | --- |
 | `cmd/server/` | 服务端入口：PG/SQLite 启动初始化、后台定时任务调度与优雅停机收口 |
-| `cmd/desktop/` | 跨平台零 CGO 客户端启动器：Win32 无边框窗口（`.exe`）、macOS 原生 `.app` Bundle（`.command`/`.icns`）与 Linux 便携支持 |
 | `backend/api/` | Gin API 路由、安全响应头与各业务模块（实时监控、倍率守护/核验/自动调价、调度、核账） |
 | `backend/auth/` | 无状态 HMAC-SHA256 Token 鉴权与滑动窗口登录防爆破限流 |
 | `backend/channel/` & `connector/` | 统一代理连接、会话复用退避与 `newapi` / `sub2api` 上游适配 |

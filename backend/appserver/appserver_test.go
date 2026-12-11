@@ -82,10 +82,8 @@ func TestRunCleansUpResourcesWhenListenFails(t *testing.T) {
 	}
 
 	err = Run(context.Background(), Options{
-		ConfigPath:         cfgPath,
-		ListenHost:         "127.0.0.1",
-		FallbackRandomPort: false,
-		DesktopMode:        true,
+		ConfigPath: cfgPath,
+		ListenHost: "127.0.0.1",
 	})
 	if err == nil || !strings.Contains(err.Error(), "listen") {
 		t.Fatalf("expected listen error, got %v", err)

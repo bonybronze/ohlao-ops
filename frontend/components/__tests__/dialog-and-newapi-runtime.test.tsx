@@ -101,7 +101,7 @@ vi.mock('@/lib/queries', () => ({
     refetch: vi.fn(async () => undefined),
   }),
   useSystemCapabilities: () => ({
-    data: { sub2api_configured: mockSub2apiConnected, sub2api_connected: mockSub2apiConnected, desktop_mode: false },
+    data: { sub2api_configured: mockSub2apiConnected, sub2api_connected: mockSub2apiConnected, },
     loading: false,
   }),
   useOHLaoRuntimeSnapshot: () => ({
