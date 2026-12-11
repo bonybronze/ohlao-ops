@@ -178,6 +178,14 @@ func RunOHLaoRateMarginGuard(ctx context.Context, d *Deps) (runErr error) {
 		}
 		if !writeDisabled && autopilotPolicy.SyncAccountCostEnabled {
 			syncEffectiveCostsToSub2API(ctx, d, db, writer, items, autopilotPolicy)
+			// Cost synchronization can leave an unknown result in this very scan.
+			// Recheck before any of the following group mutations are attempted.
+			if err := d.DB.WithContext(ctx).Model(&storage.OHLaoAutopilotAction{}).Where("status = ?", "applying").Count(&unresolved).Error; err != nil {
+				return err
+			}
+			if unresolved > 0 {
+				return errors.New("成本同步结果待核对，本轮后续倍率守护写入已冻结")
+			}
 		}
 	} else {
 		states = buildOHLaoRateGuardStates(items)
