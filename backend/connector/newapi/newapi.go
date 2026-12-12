@@ -506,17 +506,17 @@ func isNewAPIRateLimitError(err error) bool {
 	return strings.Contains(strings.ToLower(err.Error()), "status 429")
 }
 
-func (c *Client) GetRates(ctx context.Context, ch *connector.Channel, session *connector.AuthSession) ([]connector.RateResult, error) {
+func (c *Client) GetRates(ctx context.Context, ch *connector.Channel, session *connector.AuthSession) (connector.RateCollection, error) {
 	if isNewAPIKeyOnly(session) {
 		body, err := c.getJSON(ctx, strings.TrimRight(ch.SiteURL, "/")+"/api/pricing", nil)
 		if err != nil {
-			return nil, fmt.Errorf("newapi pricing: %w", err)
+			return connector.RateCollection{}, fmt.Errorf("newapi pricing: %w", err)
 		}
 		var pricing struct {
 			GroupRatio map[string]float64 `json:"group_ratio"`
 		}
 		if err := json.Unmarshal(body, &pricing); err != nil {
-			return nil, fmt.Errorf("newapi pricing decode: %w", err)
+			return connector.RateCollection{}, fmt.Errorf("newapi pricing decode: %w", err)
 		}
 		names := make([]string, 0, len(pricing.GroupRatio))
 		for name := range pricing.GroupRatio {
@@ -530,11 +530,11 @@ func (c *Client) GetRates(ctx context.Context, ch *connector.Channel, session *c
 				Ratio:     pricing.GroupRatio[name],
 			})
 		}
-		return out, nil
+		return connector.RateCollection{Items: out, Complete: true}, nil
 	}
 	body, err := c.getJSON(ctx, strings.TrimRight(ch.SiteURL, "/")+"/api/user/self/groups", session)
 	if err != nil {
-		return nil, fmt.Errorf("newapi groups: %w", err)
+		return connector.RateCollection{}, fmt.Errorf("newapi groups: %w", err)
 	}
 	// data: { "default": { "ratio": 1, "desc": "..." }, "auto": { "ratio": "自动", ... } }
 	raw := map[string]struct {
@@ -542,13 +542,15 @@ func (c *Client) GetRates(ctx context.Context, ch *connector.Channel, session *c
 		Desc  string          `json:"desc"`
 	}{}
 	if err := json.Unmarshal(body, &raw); err != nil {
-		return nil, fmt.Errorf("newapi groups decode: %w", err)
+		return connector.RateCollection{}, fmt.Errorf("newapi groups decode: %w", err)
 	}
 	out := make([]connector.RateResult, 0, len(raw))
+	complete := true
 	for name, v := range raw {
 		var ratio float64
 		if err := json.Unmarshal(v.Ratio, &ratio); err != nil {
 			// "auto" 组的 ratio 是字符串 "自动"，跳过。
+			complete = false
 			continue
 		}
 		out = append(out, connector.RateResult{
@@ -557,7 +559,7 @@ func (c *Client) GetRates(ctx context.Context, ch *connector.Channel, session *c
 			Ratio:       ratio,
 		})
 	}
-	return out, nil
+	return connector.RateCollection{Items: out, Complete: complete}, nil
 }
 
 func (c *Client) GetAnnouncements(ctx context.Context, ch *connector.Channel, session *connector.AuthSession) ([]connector.AnnouncementResult, error) {

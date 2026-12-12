@@ -957,7 +957,7 @@ func TestSub2APIKeyModeBalanceCostsRates(t *testing.T) {
 		if got := r.Header.Get("Authorization"); got != "Bearer sk-sub2-test" {
 			t.Fatalf("Authorization = %q", got)
 		}
-		_, _ = w.Write([]byte(`{"object":"sub2api.key_billing","group_name":"codex-pro","group_description":"Pro 通道","group_rate_multiplier":0.8,"resolved_rate_multiplier":0.8,"effective_rate_multiplier":0.8}`))
+		_, _ = w.Write([]byte(`{"object":"sub2api.key_billing","group_id":3,"group_name":"codex-pro","group_description":"Pro 通道","group_rate_multiplier":0.8,"resolved_rate_multiplier":0.8,"effective_rate_multiplier":0.8}`))
 	})
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
@@ -977,11 +977,31 @@ func TestSub2APIKeyModeBalanceCostsRates(t *testing.T) {
 		t.Fatalf("GetCosts = %#v, err=%v", costs, err)
 	}
 	rates, err := c.GetRates(context.Background(), ch, sess)
-	if err != nil || len(rates) != 1 || rates[0].ModelName != "codex-pro" || rates[0].Ratio != 0.8 {
+	if err != nil || rates.Complete || len(rates.Items) != 1 || rates.Items[0].GroupID != 3 || rates.Items[0].ModelName != "codex-pro" || rates.Items[0].Ratio != 0.8 {
 		t.Fatalf("GetRates = %#v, err=%v", rates, err)
 	}
 	if anns, err := c.GetAnnouncements(context.Background(), ch, sess); err != nil || len(anns) != 0 {
 		t.Fatalf("GetAnnouncements = %#v, err=%v", anns, err)
+	}
+}
+
+func TestGetRatesAdminReturnsStableGroupIDs(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v1/groups/available", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"code":0,"message":"success","data":[{"id":42,"name":"codex-renamed","description":"Pro 通道","rate_multiplier":0.8}]}`))
+	})
+	mux.HandleFunc("/api/v1/groups/rates", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"code":0,"message":"success","data":{}}`))
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	rates, err := New().GetRates(context.Background(), &connector.Channel{SiteURL: srv.URL}, &connector.AuthSession{AccessToken: "token"})
+	if err != nil {
+		t.Fatalf("GetRates: %v", err)
+	}
+	if !rates.Complete || len(rates.Items) != 1 || rates.Items[0].GroupID != 42 || rates.Items[0].ModelName != "codex-renamed" {
+		t.Fatalf("rates = %#v", rates)
 	}
 }
 

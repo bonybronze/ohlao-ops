@@ -95,6 +95,25 @@ func TestDashboardSummaryIncludesCosts(t *testing.T) {
 	}}); err != nil {
 		t.Fatalf("sync announcements: %v", err)
 	}
+	loc := ohlaoBillingLocation()
+	now := time.Now().In(loc)
+	dayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
+	todayChangedAt := dayStart.Add(time.Minute)
+	expectedTodayChanges := int64(1)
+	if !todayChangedAt.Before(now) {
+		todayChangedAt = now.Add(time.Second)
+		expectedTodayChanges = 0
+	}
+	for _, changedAt := range []time.Time{todayChangedAt, now.Add(-24 * time.Hour)} {
+		if err := rates.AppendChange(&storage.RateChangeLog{
+			ChannelID: 1,
+			ModelName: "alpha",
+			NewRatio:  1,
+			ChangedAt: changedAt,
+		}); err != nil {
+			t.Fatalf("append rate change: %v", err)
+		}
+	}
 
 	r := gin.New()
 	api := r.Group("/api")
@@ -115,9 +134,10 @@ func TestDashboardSummaryIncludesCosts(t *testing.T) {
 
 	var resp struct {
 		Data struct {
-			TodayTotalCost float64 `json:"today_total_cost"`
-			TotalCost      float64 `json:"total_cost"`
-			Channels       []struct {
+			TodayTotalCost       float64 `json:"today_total_cost"`
+			TotalCost            float64 `json:"total_cost"`
+			TodayRateChangeCount int64   `json:"today_rate_change_count"`
+			Channels             []struct {
 				TodayCost float64 `json:"today_cost"`
 				TotalCost float64 `json:"total_cost"`
 			} `json:"channels"`
@@ -131,6 +151,9 @@ func TestDashboardSummaryIncludesCosts(t *testing.T) {
 	}
 	if resp.Data.TotalCost != 40.5 {
 		t.Fatalf("total cost = %v, want 40.5", resp.Data.TotalCost)
+	}
+	if resp.Data.TodayRateChangeCount != expectedTodayChanges {
+		t.Fatalf("today rate change count = %d, want %d", resp.Data.TodayRateChangeCount, expectedTodayChanges)
 	}
 	if len(resp.Data.Channels) != 2 {
 		t.Fatalf("channels len = %d, want 2", len(resp.Data.Channels))

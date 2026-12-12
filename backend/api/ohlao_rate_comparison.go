@@ -1123,7 +1123,40 @@ func listAllChannelAPIKeys(ctx context.Context, d *Deps, channelID uint) ([]conn
 		return nil, errors.New("upstream key inventory exceeded the page limit; deletion detection skipped")
 	}
 	hydrateMaskedChannelAPIKeys(ctx, d, channelID, keys)
+	if d.Rates != nil {
+		if rates, err := d.Rates.ListByChannel(channelID); err == nil {
+			applyKeyGroupSnapshots(keys, rates)
+		}
+	}
 	return keys, nil
+}
+
+func applyKeyGroupSnapshots(keys []connector.APIKey, rates []storage.RateSnapshot) {
+	byID := make(map[int64]storage.RateSnapshot, len(rates))
+	byName := make(map[string]storage.RateSnapshot, len(rates))
+	for _, rate := range rates {
+		if rate.UpstreamGroupID > 0 {
+			byID[rate.UpstreamGroupID] = rate
+		}
+		byName[strings.ToLower(strings.TrimSpace(rate.ModelName))] = rate
+	}
+	for i := range keys {
+		key := &keys[i]
+		rate, ok := byName[strings.ToLower(upstreamAPIKeyGroupName(*key))]
+		if key.GroupID != nil && *key.GroupID > 0 {
+			rate, ok = byID[*key.GroupID]
+		}
+		if !ok {
+			continue
+		}
+		key.GroupName = strings.TrimSpace(rate.ModelName)
+		if key.GroupRatio <= 0 {
+			key.GroupRatio = rate.Ratio
+		}
+		if key.GroupDescription == "" {
+			key.GroupDescription = strings.TrimSpace(rate.Description)
+		}
+	}
 }
 
 const (

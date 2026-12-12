@@ -211,20 +211,6 @@ func SyncOHLaoUpstreamKeyHub(ctx context.Context, d *Deps) (ohlaoKeyHubSyncResul
 			continue
 		}
 
-		// Rate snapshots for group ratio lookup.
-		snapshotByName := map[string]storage.RateSnapshot{}
-		if d.Rates != nil {
-			if snaps, sErr := d.Rates.ListByChannel(ch.ID); sErr == nil {
-				for _, sn := range snaps {
-					n := strings.TrimSpace(sn.ModelName)
-					if n != "" {
-						snapshotByName[n] = sn
-						snapshotByName[strings.ToLower(n)] = sn
-					}
-				}
-			}
-		}
-
 		qRate := effectiveChannelQuotaCNYRate(ch, defaultQuotaCNY)
 		exchangeFactor := effectiveChannelDiscountRate(ch.DiscountRate)
 		if localQuotaCNY > 0 {
@@ -272,15 +258,9 @@ func SyncOHLaoUpstreamKeyHub(ctx context.Context, d *Deps) (ohlaoKeyHubSyncResul
 			upGroup := upstreamAPIKeyGroupName(k)
 			upDesc := strings.TrimSpace(k.GroupDescription)
 			upRatio := k.GroupRatio
-			if (upRatio <= 0 || upDesc == "") && upGroup != "" {
-				if sn, ok := lookupSnapshotRate(snapshotByName, upGroup); ok {
-					if upRatio <= 0 && sn.Ratio > 0 {
-						upRatio = sn.Ratio
-					}
-					if upDesc == "" {
-						upDesc = strings.TrimSpace(sn.Description)
-					}
-				}
+			var groupID int64
+			if k.GroupID != nil {
+				groupID = *k.GroupID
 			}
 			effRatio := 0.0
 			if upRatio > 0 {
@@ -352,6 +332,7 @@ func SyncOHLaoUpstreamKeyHub(ctx context.Context, d *Deps) (ohlaoKeyHubSyncResul
 				KeyName:               strings.TrimSpace(k.Name),
 				KeyMasked:             maskChannelAPIKeyForDisplay(k),
 				UpstreamGroup:         upGroup,
+				UpstreamGroupID:       groupID,
 				UpstreamDescription:   upDesc,
 				InferredPlatform:      plat,
 				UpstreamRatio:         roundAutoPricingFloat(upRatio),
@@ -376,7 +357,7 @@ func SyncOHLaoUpstreamKeyHub(ctx context.Context, d *Deps) (ohlaoKeyHubSyncResul
 				Columns: []clause.Column{{Name: "channel_id"}, {Name: "upstream_key_id"}},
 				DoUpdates: clause.AssignmentColumns([]string{
 					"channel_name", "channel_type", "channel_balance", "key_name", "key_masked",
-					"upstream_group", "upstream_description", "inferred_platform", "upstream_ratio",
+					"upstream_group", "upstream_group_id", "upstream_description", "inferred_platform", "upstream_ratio",
 					"effective_ratio", "upstream_status", "unlimited_quota", "remain_quota", "used_quota",
 					"capability_tags_json", "linked_account_ids_json", "linked_group_ids_json", "linked_credentials_json",
 					"health_flag", "missing_streak", "last_seen_at", "updated_at",

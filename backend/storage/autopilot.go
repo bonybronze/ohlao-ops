@@ -43,6 +43,7 @@ type OHLaoUpstreamKeySnapshot struct {
 	KeyName               string    `gorm:"size:255;not null;default:''" json:"key_name"`
 	KeyMasked             string    `gorm:"size:128;not null;default:''" json:"key_masked"`
 	UpstreamGroup         string    `gorm:"size:191;not null;default:''" json:"upstream_group"`
+	UpstreamGroupID       int64     `gorm:"not null;default:0" json:"upstream_group_id,omitempty"`
 	UpstreamDescription   string    `gorm:"type:text;not null;default:''" json:"upstream_description"`
 	InferredPlatform      string    `gorm:"size:64;not null;default:''" json:"inferred_platform"`
 	UpstreamRatio         float64   `gorm:"not null;default:0" json:"upstream_ratio"`
@@ -74,7 +75,7 @@ type OHLaoAutopilotAction struct {
 	DedupKey          string     `gorm:"size:255;not null;index" json:"dedup_key"`
 	Kind              string     `gorm:"size:64;not null;index" json:"kind"`
 	Severity          string     `gorm:"size:16;not null;default:'p1';index" json:"severity"`    // p0 / p1 / p2
-	Status            string     `gorm:"size:32;not null;default:'pending';index" json:"status"` // pending / auto_applied / applied / rolled_back / dismissed
+	Status            string     `gorm:"size:32;not null;default:'pending';index" json:"status"` // pending / resolved / auto_applied / applied / rolled_back / dismissed
 	Title             string     `gorm:"size:255;not null" json:"title"`
 	Summary           string     `gorm:"type:text;not null;default:''" json:"summary"`
 	DeepLink          string     `gorm:"size:255;not null;default:''" json:"deep_link"`
@@ -85,6 +86,7 @@ type OHLaoAutopilotAction struct {
 	GroupID           int64      `gorm:"not null;default:0;index" json:"group_id"`
 	GroupName         string     `gorm:"size:191;not null;default:''" json:"group_name"`
 	UpstreamKeyID     int64      `gorm:"not null;default:0" json:"upstream_key_id"`
+	UpstreamGroupID   int64      `gorm:"not null;default:0" json:"upstream_group_id,omitempty"`
 	EstimatedImpact   float64    `gorm:"not null;default:0" json:"estimated_impact"`
 	ActionPayloadJSON string     `gorm:"type:text;not null;default:'{}'" json:"action_payload_json"`
 	BeforeJSON        string     `gorm:"type:text;not null;default:'{}'" json:"before_json"`

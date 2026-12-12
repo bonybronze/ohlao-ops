@@ -29,11 +29,11 @@ type ohlaoBusinessFlight struct {
 }
 
 var (
-	ohlaoBusinessCacheMu    sync.Mutex
-	ohlaoBusinessCache      = map[string]ohlaoBusinessCacheEntry{}
-	ohlaoBusinessFlightsMu  sync.Mutex
-	ohlaoBusinessFlights    = map[string]*ohlaoBusinessFlight{}
-	ohlaoBusinessCacheTTL   = 60 * time.Second
+	ohlaoBusinessCacheMu   sync.Mutex
+	ohlaoBusinessCache     = map[string]ohlaoBusinessCacheEntry{}
+	ohlaoBusinessFlightsMu sync.Mutex
+	ohlaoBusinessFlights   = map[string]*ohlaoBusinessFlight{}
+	ohlaoBusinessCacheTTL  = 60 * time.Second
 )
 
 func init() {
@@ -113,7 +113,6 @@ func applyOHLaoBusinessAttributions(ctx context.Context, opsDB *gorm.DB, items [
 	}
 	return nil
 }
-
 
 func loadOHLaoBusinessAnalysis(ctx context.Context, db *sql.DB, meta map[int64]ohlaoBusinessAccountMeta, r ohlaoBillingRange, costResults map[uint]ohlaoChannelCostResult) ([]ohlaoBusinessAnalysis, error) {
 	accountIDs := sortedRateMonitorAccountIDs(meta)
@@ -232,7 +231,7 @@ func computeOHLaoBusinessAnalysis(ctx context.Context, db *sql.DB, meta map[int6
 			where l.account_id = any($1)
 			  and l.created_at >= $2
 			  and l.created_at < $3
-			  and l.subscription_id is null
+			  and (l.subscription_id is null or lower(coalesce(u.email, '')) = any($4))
 			group by l.account_id, internal_user
 			order by internal_user asc, coalesce(sum(l.total_cost), 0) - coalesce(sum(l.actual_cost), 0) desc, count(*) desc
 		`, pq.Array(accountIDs), r.Start, r.End, pq.Array(internalEmails))
@@ -661,7 +660,7 @@ func loadOHLaoUnclassifiedBusinessAnalysis(ctx context.Context, db *sql.DB, acco
 		left join accounts a on a.id = l.account_id
 		where l.created_at >= $1
 		  and l.created_at < $2
-		  and l.subscription_id is null
+		  and (l.subscription_id is null or lower(coalesce(u.email, '')) = any($3))
 	`
 	args := []any{r.Start, r.End, pq.Array(internalEmails)}
 	if len(accountIDs) > 0 {

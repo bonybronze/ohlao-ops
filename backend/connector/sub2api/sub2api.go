@@ -642,18 +642,19 @@ func (c *Client) QuotaCostFactor(ctx context.Context, ch *connector.Channel, ses
 	return connector.RechargeCostFactor(multiplier, ch.RechargeMultiplierMode), nil
 }
 
-func (c *Client) GetRates(ctx context.Context, ch *connector.Channel, session *connector.AuthSession) ([]connector.RateResult, error) {
+func (c *Client) GetRates(ctx context.Context, ch *connector.Channel, session *connector.AuthSession) (connector.RateCollection, error) {
 	site := strings.TrimRight(ch.SiteURL, "/")
 	if isSub2APIKeyOnly(session) {
 		body, err := c.getPlainJSON(ctx, site+"/v1/sub2api/billing?include=group", session)
 		if err != nil {
 			var statusErr *connector.HTTPStatusErr
 			if errors.As(err, &statusErr) && statusErr.StatusCode == http.StatusNotFound {
-				return []connector.RateResult{}, nil
+				return connector.RateCollection{}, nil
 			}
-			return nil, fmt.Errorf("sub2api api key billing: %w", err)
+			return connector.RateCollection{}, fmt.Errorf("sub2api api key billing: %w", err)
 		}
 		var billing struct {
+			GroupID                 int64   `json:"group_id"`
 			GroupName               string  `json:"group_name"`
 			GroupDescription        string  `json:"group_description"`
 			GroupRateMultiplier     float64 `json:"group_rate_multiplier"`
@@ -661,7 +662,7 @@ func (c *Client) GetRates(ctx context.Context, ch *connector.Channel, session *c
 			EffectiveRateMultiplier float64 `json:"effective_rate_multiplier"`
 		}
 		if err := json.Unmarshal(body, &billing); err != nil {
-			return nil, fmt.Errorf("sub2api api key billing decode: %w", err)
+			return connector.RateCollection{}, fmt.Errorf("sub2api api key billing decode: %w", err)
 		}
 		name := strings.TrimSpace(billing.GroupName)
 		if name == "" {
@@ -674,16 +675,17 @@ func (c *Client) GetRates(ctx context.Context, ch *connector.Channel, session *c
 		if rate <= 0 {
 			rate = billing.GroupRateMultiplier
 		}
-		return []connector.RateResult{{
+		return connector.RateCollection{Items: []connector.RateResult{{
+			GroupID:     billing.GroupID,
 			ModelName:   name,
 			Description: strings.TrimSpace(billing.GroupDescription),
 			Ratio:       rate,
-		}}, nil
+		}}, Complete: false}, nil
 	}
 
 	availBody, err := c.getJSON(ctx, site+"/api/v1/groups/available", session)
 	if err != nil {
-		return nil, fmt.Errorf("sub2api groups available: %w", err)
+		return connector.RateCollection{}, fmt.Errorf("sub2api groups available: %w", err)
 	}
 	var groups []struct {
 		ID             uint64  `json:"id"`
@@ -692,7 +694,7 @@ func (c *Client) GetRates(ctx context.Context, ch *connector.Channel, session *c
 		RateMultiplier float64 `json:"rate_multiplier"`
 	}
 	if err := json.Unmarshal(availBody, &groups); err != nil {
-		return nil, fmt.Errorf("sub2api groups available decode: %w", err)
+		return connector.RateCollection{}, fmt.Errorf("sub2api groups available decode: %w", err)
 	}
 
 	overrides := map[string]float64{}
@@ -707,12 +709,13 @@ func (c *Client) GetRates(ctx context.Context, ch *connector.Channel, session *c
 			rate = v
 		}
 		out = append(out, connector.RateResult{
+			GroupID:     int64(g.ID),
 			ModelName:   g.Name,
 			Description: g.Description,
 			Ratio:       rate,
 		})
 	}
-	return out, nil
+	return connector.RateCollection{Items: out, Complete: true}, nil
 }
 
 func (c *Client) GetAnnouncements(ctx context.Context, ch *connector.Channel, session *connector.AuthSession) ([]connector.AnnouncementResult, error) {

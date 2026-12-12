@@ -60,6 +60,9 @@ export default function SubscriptionLedgerPage() {
   })
   const summary = ledger.data?.summary
   const activeSubscriptions = ledger.data?.active_subscriptions ?? []
+  const activeSubscriptionCount = summary?.active_subscriptions ?? activeSubscriptions.length
+  const orderCount = summary?.orders ?? 0
+  const orders = ledger.data?.orders ?? []
 
   if (!isMainInstance) {
     return (
@@ -122,8 +125,8 @@ export default function SubscriptionLedgerPage() {
         />
         <KpiMetricCard
           label="当前生效订阅"
-          value={summary ? `${summary.active_subscriptions ?? activeSubscriptions.length} 个` : "—"}
-          hint="含人工分配与兑换订阅"
+          value={summary ? `${activeSubscriptionCount} 个` : "—"}
+          hint="按状态与起止时间核算"
         />
         <KpiMetricCard
           label="在线订单数"
@@ -175,10 +178,10 @@ export default function SubscriptionLedgerPage() {
             </CardTitle>
             <Badge variant="outline" className="font-mono text-[11px] tabular-nums">
               {tableView === "active"
-                ? `${activeSubscriptions.length} 个生效`
+                ? `${activeSubscriptionCount} 个生效`
                 : tableView === "days"
                   ? `${ledger.data?.days?.length ?? 0} 天`
-                  : `${ledger.data?.orders?.length ?? 0} 笔`}
+                  : `${orderCount} 笔`}
             </Badge>
           </div>
           <Segmented
@@ -191,7 +194,7 @@ export default function SubscriptionLedgerPage() {
                 label: (
                   <span className="inline-flex items-center gap-1.5">
                     <span>活跃订阅</span>
-                    <span className="font-mono text-[11px] opacity-80 tabular-nums">{activeSubscriptions.length}</span>
+                    <span className="font-mono text-[11px] opacity-80 tabular-nums">{activeSubscriptionCount}</span>
                   </span>
                 ),
               },
@@ -209,13 +212,23 @@ export default function SubscriptionLedgerPage() {
                 label: (
                   <span className="inline-flex items-center gap-1.5">
                     <span>付款明细</span>
-                    <span className="font-mono text-[11px] opacity-80 tabular-nums">{ledger.data?.orders?.length ?? 0}</span>
+                    <span className="font-mono text-[11px] opacity-80 tabular-nums">{orderCount}</span>
                   </span>
                 ),
               },
             ]}
           />
         </CardHeader>
+        {tableView === "active" && activeSubscriptionCount > activeSubscriptions.length ? (
+          <div role="status" className="border-b border-warning/30 bg-warning/5 px-4 py-2 text-xs text-warning">
+            共 {activeSubscriptionCount} 个当前生效订阅，明细仅展示月用量最高的前 200 个。
+          </div>
+        ) : null}
+        {tableView === "orders" && orderCount > orders.length ? (
+          <div role="status" className="border-b border-warning/30 bg-warning/5 px-4 py-2 text-xs text-warning">
+            汇总覆盖全部 {orderCount} 笔订单；明细仅展示最近 {orders.length} 笔。
+          </div>
+        ) : null}
         <CardContent className="overflow-x-auto p-0">
           {tableView === "active" ? (
             <Table className="w-full min-w-[880px] table-fixed" ariaLabel="生效中订阅账号表">
@@ -317,7 +330,7 @@ export default function SubscriptionLedgerPage() {
               </TableHeader>
               <TableBody aria-busy={ledger.loading}>
                 {ledger.loading ? <TableRow><TableCell colSpan={5} className="py-4"><span className="sr-only">正在读取付款明细</span><Skeleton className="h-5 w-full" /></TableCell></TableRow> : null}
-                {(ledger.data?.orders ?? []).map((order) => (
+                {orders.map((order) => (
                   <TableRow key={order.id}>
                     <TableCell className="pl-4 whitespace-nowrap text-xs text-muted-foreground tabular-nums">{formatSafeDateTime(order.completed_at, "-")}</TableCell>
                     <TableCell className="truncate font-medium">{order.plan_name || (order.plan_id ? `套餐 #${order.plan_id}` : "未命名套餐")}</TableCell>

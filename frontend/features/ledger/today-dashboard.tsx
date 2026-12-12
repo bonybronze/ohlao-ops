@@ -511,7 +511,7 @@ export function TodayOperationsDashboard({
       hint: unverifiedCostCount > 0 ? `${unverifiedCostCount} 个渠道待核对（未扣外购/号池成本）` : profitRate == null ? "暂无客户收入" : `毛利率 ${formatPercent(profitRate)} · 未扣外购成本`,
       tone: unverifiedCostCount > 0 ? "text-warning" : businessProfitTextClass(profit),
     },
-    { label: "管理员使用", value: money(administratorBilled), hint: "单列观察，历史确认时入账", tone: "text-foreground" },
+    { label: "管理员使用", value: money(administratorBilled), hint: "按量与订阅消耗，独立于客户收入", tone: "text-foreground" },
     { label: "自建号池扣费", value: money(ownedPoolBilled), hint: `${ownedPoolSites.length} 个 CPA / Codex2API 号池，含 OAuth 账号`, tone: "text-brand" },
   ]
 

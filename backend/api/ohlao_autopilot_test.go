@@ -7,9 +7,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/bejix/upstream-ops/backend/connector"
 	"github.com/bejix/upstream-ops/backend/notify"
 	"github.com/bejix/upstream-ops/backend/storage"
 	"github.com/gin-gonic/gin"
@@ -198,6 +200,73 @@ func TestAutopilotPolicyPersistenceAndDigestGeneration(t *testing.T) {
 	}
 	if msg.Event != storage.EventDailyAutopilotDigest || msg.DeepLink != "/autopilot" {
 		t.Fatalf("unexpected digest msg: %+v", msg)
+	}
+}
+
+func TestRateImpactUsesIdentityNotZeroRatio(t *testing.T) {
+	change := notify.RateChange{GroupID: 7, GroupName: "alpha", NewRatio: 0}
+	if removedGroup(storage.EventRateStructureChanged, change) || removedGroup(storage.EventRateAdded, change) {
+		t.Fatal("a free group is not a removal")
+	}
+	change.Removed = true
+	if !removedGroup(storage.EventRateStructureChanged, change) {
+		t.Fatal("explicit removal lost in mixed structure batch")
+	}
+	id := int64(7)
+	keys := []connector.APIKey{{GroupID: &id, GroupName: "old"}}
+	applyKeyGroupSnapshots(keys, []storage.RateSnapshot{{UpstreamGroupID: 8, ModelName: "old", Ratio: 99}, {UpstreamGroupID: 7, ModelName: "new", Ratio: 2}})
+	if keys[0].GroupName != "new" || keys[0].GroupRatio != 2 {
+		t.Fatal("wrong group after rename and name reuse")
+	}
+}
+
+func TestAutopilotDigestCountsBeyondPreview(t *testing.T) {
+	d := openTestSQLiteGorm(t)
+	now := time.Now()
+	var rows []storage.OHLaoAutopilotAction
+	for i := 0; i < 128; i++ {
+		row := storage.OHLaoAutopilotAction{Title: "test", Status: autopilotStatusPending}
+		if i < 23 {
+			row.Status = autopilotStatusAutoApplied
+			row.AppliedAt = &now
+		}
+		rows = append(rows, row)
+	}
+	if err := d.DB.CreateInBatches(rows, 20).Error; err != nil {
+		t.Fatal(err)
+	}
+	msg, err := RunOHLaoAutopilotDigest(context.Background(), d, "morning", false)
+	if err != nil || !strings.Contains(msg.Subject, "自动处置 23 项 · 待办 105 项") || !strings.Contains(msg.Body, "其余 18 条") {
+		t.Fatalf("truncated digest: %v %v", msg, err)
+	}
+}
+
+func TestAdministratorSubscriptionAccountingPostgres(t *testing.T) {
+	db, _, _ := newRateGuardPostgresFixture(t)
+	configureInternalUserEmails([]string{"admin@example.com"}, true)
+	t.Cleanup(func() { configureInternalUserEmails(nil, false) })
+	rateGuardExec(t, db, `
+		alter table accounts add column type text, add column platform text, add column credentials jsonb;
+		create table users(id bigint primary key,email text);
+		create table usage_logs(user_id bigint, account_id bigint, subscription_id bigint, actual_cost numeric,
+			total_cost numeric, account_stats_cost numeric, account_rate_multiplier numeric, created_at timestamptz default now(),
+			image_count bigint, output_tokens bigint, first_token_ms bigint, duration_ms bigint);
+		insert into users values (1,'Admin@example.com'),(2,'external@example.com');
+		insert into usage_logs(user_id,account_id,subscription_id,actual_cost,total_cost) values
+			(1,1,null,2,2),(1,1,9,13,13),(2,1,null,4,4),(2,1,10,50,50),(2,2,null,3,3);
+	`)
+	window := ohlaoBillingRange{Start: time.Now().Add(-time.Hour), End: time.Now().Add(time.Hour)}
+	b, err := loadOHLaoRateMonitorBilling(context.Background(), db, window, []int64{2})
+	if err != nil || b.TotalInternalBilledCost != 15 || b.TodayInternalBilledCost != 15 || b.TodayUserBilledCost != 4 || b.TotalUserBilledCost != 4 {
+		t.Fatalf("administrator subscription or customer revenue incorrect: %+v %v", b, err)
+	}
+	items, err := computeOHLaoBusinessAnalysis(context.Background(), db, map[int64]ohlaoBusinessAccountMeta{1: {ChannelID: 1}}, []int64{1}, window, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	channels := buildOHLaoBusinessChannelAnalysis(items, nil, []storage.Channel{{ID: 1}}, nil)
+	if len(channels) != 1 || channels[0].InternalBilledCost != 15 || channels[0].BilledCost != 4 {
+		t.Fatalf("channel attribution incorrect: %+v", channels)
 	}
 }
 

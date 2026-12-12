@@ -517,38 +517,102 @@ func (s *Service) RefreshRates(ctx context.Context, c *storage.Channel) error {
 
 	progress.Start(ctx, progress.StageRates, "拉取分组倍率…")
 	started := time.Now()
-	results, err := conn.GetRates(ctx, resolved, session)
+	rateCollection, err := conn.GetRates(ctx, resolved, session)
 	finished := time.Now()
-	_ = s.monitorLogs.Append(&storage.MonitorLog{
-		ChannelID:    c.ID,
-		Job:          storage.MonitorJobRates,
-		Success:      err == nil,
-		ErrorMessage: errString(err),
-		StartedAt:    started,
-		FinishedAt:   finished,
-	})
 	if err != nil {
+		_ = s.monitorLogs.Append(&storage.MonitorLog{
+			ChannelID:    c.ID,
+			Job:          storage.MonitorJobRates,
+			Success:      false,
+			ErrorMessage: errString(err),
+			StartedAt:    started,
+			FinishedAt:   finished,
+		})
 		progress.Fail(ctx, progress.StageRates, err.Error())
 		s.notifyError(ctx, c, storage.EventMonitorFailed, "倍率采集失败", err)
 		return err
 	}
+	results := rateCollection.Items
 
 	now := time.Now()
 	existing, err := s.rates.ListByChannel(c.ID)
 	if err != nil {
 		return err
 	}
+	if len(results) == 0 && len(existing) > 0 {
+		err = errors.New("上游倍率列表为空，保留已有快照并自动重试")
+		finished = time.Now()
+		_ = s.monitorLogs.Append(&storage.MonitorLog{
+			ChannelID:    c.ID,
+			Job:          storage.MonitorJobRates,
+			Success:      false,
+			ErrorMessage: errString(err),
+			StartedAt:    started,
+			FinishedAt:   finished,
+		})
+		progress.Fail(ctx, progress.StageRates, err.Error())
+		s.notifyError(ctx, c, storage.EventMonitorFailed, "倍率列表为空，已保留旧快照", err)
+		return err
+	}
+	batch, changes, structure, err := planRateSync(c.ID, existing, rateCollection, now)
+	if err == nil {
+		err = s.rates.SyncChannelRates(c.ID, batch)
+	}
+	_ = s.monitorLogs.Append(&storage.MonitorLog{
+		ChannelID: c.ID, Job: storage.MonitorJobRates, Success: err == nil,
+		StartedAt: started, FinishedAt: time.Now(), ErrorMessage: errString(err),
+	})
+	if err != nil {
+		progress.Fail(ctx, progress.StageRates, err.Error())
+		return err
+	}
+	if s.dispatcher != nil && len(changes) > 0 {
+		_ = s.dispatcher.DispatchRateBatch(ctx, c, changes)
+	}
+	if s.dispatcher != nil && len(structure.Added)+len(structure.Removed) > 0 {
+		_ = s.dispatcher.DispatchRateStructureBatch(ctx, c, structure)
+	}
+	if err := s.syncAnnouncements(ctx, c, resolved, conn, session); err != nil {
+		s.log.Warn("sync announcements failed", "channel", c.Name, "err", err)
+	}
+	progress.OK(ctx, progress.StageRates, fmt.Sprintf("拉到 %d 个分组", len(results)),
+		map[string]any{"count": len(results), "complete": rateCollection.Complete, "renamed": len(structure.Renamed)})
+	return nil
+}
+
+func planRateSync(channelID uint, existing []storage.RateSnapshot, rateCollection connector.RateCollection, now time.Time) (storage.RateSyncBatch, []notify.RateChange, notify.RateStructureChange, error) {
+	results := rateCollection.Items
 	isFirstSync := len(existing) == 0
 	existingByName := make(map[string]storage.RateSnapshot, len(existing))
+	existingByGroupID := make(map[int64]storage.RateSnapshot, len(existing))
 	for _, snapshot := range existing {
 		existingByName[snapshot.ModelName] = snapshot
+		if snapshot.UpstreamGroupID > 0 {
+			existingByGroupID[snapshot.UpstreamGroupID] = snapshot
+		}
 	}
 
-	// 上游若返回重名模型，按后出现项覆盖保留，避免批量插入触发唯一索引冲突。
+	// Repeated rows are harmless. Ambiguous identities must never evict a live group.
 	deduped := make([]connector.RateResult, 0, len(results))
 	posByModel := make(map[string]int, len(results))
+	namesByID := make(map[int64]string, len(results))
+	stableList := rateCollection.Complete && len(results) > 0
 	for _, r := range results {
+		if strings.TrimSpace(r.ModelName) == "" {
+			return storage.RateSyncBatch{}, nil, notify.RateStructureChange{}, errors.New("上游分组名称为空")
+		}
+		if r.GroupID <= 0 {
+			stableList = false
+		} else {
+			if name, found := namesByID[r.GroupID]; found && name != r.ModelName {
+				return storage.RateSyncBatch{}, nil, notify.RateStructureChange{}, fmt.Errorf("上游分组 ID %d 重复", r.GroupID)
+			}
+			namesByID[r.GroupID] = r.ModelName
+		}
 		if idx, ok := posByModel[r.ModelName]; ok {
+			if deduped[idx].GroupID != r.GroupID {
+				return storage.RateSyncBatch{}, nil, notify.RateStructureChange{}, fmt.Errorf("上游分组名称重复: %s", r.ModelName)
+			}
 			deduped[idx] = r
 			continue
 		}
@@ -556,19 +620,28 @@ func (s *Service) RefreshRates(ctx context.Context, c *storage.Channel) error {
 		deduped = append(deduped, r)
 	}
 
-	seen := make(map[string]struct{}, len(deduped))
+	matchedSnapshotIDs := make(map[uint]struct{}, len(deduped))
 	changes := make([]notify.RateChange, 0)
 	added := make([]notify.RateChange, 0)
+	renamed := make([]notify.RateRename, 0)
 	batch := storage.RateSyncBatch{
-		SyncedAt: now,
+		SyncedAt:         now,
+		CompleteGroupIDs: stableList,
 	}
 
 	for _, r := range deduped {
-		seen[r.ModelName] = struct{}{}
-		prev, ok := existingByName[r.ModelName]
+		prev, ok := existingByGroupID[r.GroupID]
+		named, byName := existingByName[r.ModelName]
+		if byName && named.UpstreamGroupID > 0 && named.UpstreamGroupID != r.GroupID && !stableList {
+			continue
+		}
+		if !ok && byName && named.UpstreamGroupID == 0 {
+			prev, ok = named, true
+		}
 		if !ok {
 			batch.CreateSnapshots = append(batch.CreateSnapshots, storage.RateSnapshot{
-				ChannelID:       c.ID,
+				ChannelID:       channelID,
+				UpstreamGroupID: r.GroupID,
 				ModelName:       r.ModelName,
 				Description:     r.Description,
 				Ratio:           r.Ratio,
@@ -578,6 +651,7 @@ func (s *Service) RefreshRates(ctx context.Context, c *storage.Channel) error {
 			})
 			if !isFirstSync {
 				added = append(added, notify.RateChange{
+					GroupID:   r.GroupID,
 					GroupName: r.ModelName,
 					NewRatio:  r.Ratio,
 					NewComp:   r.CompletionRatio,
@@ -586,87 +660,91 @@ func (s *Service) RefreshRates(ctx context.Context, c *storage.Channel) error {
 			}
 			continue
 		}
-		if prev.Ratio == r.Ratio && prev.CompletionRatio == r.CompletionRatio {
-			if prev.Description != r.Description {
-				batch.UpdateSnapshots = append(batch.UpdateSnapshots, storage.RateSnapshot{
-					ID:              prev.ID,
-					ChannelID:       c.ID,
-					ModelName:       r.ModelName,
-					Description:     r.Description,
-					Ratio:           r.Ratio,
-					CompletionRatio: r.CompletionRatio,
-					LastSeenAt:      now,
-				})
-			} else {
-				batch.TouchModelNames = append(batch.TouchModelNames, r.ModelName)
-			}
-			continue
+		if prev.ID > 0 {
+			matchedSnapshotIDs[prev.ID] = struct{}{}
+		}
+		if prev.UpstreamGroupID > 0 && r.GroupID == prev.UpstreamGroupID && prev.ModelName != r.ModelName {
+			batch.Renames = append(batch.Renames, storage.RateRename{ID: prev.ID, GroupID: r.GroupID, OldName: prev.ModelName, NewName: r.ModelName})
+			renamed = append(renamed, notify.RateRename{
+				OldGroupName: prev.ModelName,
+				NewGroupName: r.ModelName,
+				GroupID:      r.GroupID,
+				Ratio:        r.Ratio,
+			})
 		}
 
-		oldRatio := prev.Ratio
-		oldComp := prev.CompletionRatio
+		ratioChanged := prev.Ratio != r.Ratio || prev.CompletionRatio != r.CompletionRatio
+		snapshotChanged := prev.ModelName != r.ModelName ||
+			prev.UpstreamGroupID != r.GroupID ||
+			prev.Description != r.Description || ratioChanged
+		if !snapshotChanged {
+			batch.TouchModelNames = append(batch.TouchModelNames, r.ModelName)
+			continue
+		}
 		batch.UpdateSnapshots = append(batch.UpdateSnapshots, storage.RateSnapshot{
 			ID:              prev.ID,
-			ChannelID:       c.ID,
+			ChannelID:       channelID,
+			UpstreamGroupID: r.GroupID,
 			ModelName:       r.ModelName,
 			Description:     r.Description,
 			Ratio:           r.Ratio,
 			CompletionRatio: r.CompletionRatio,
 			LastSeenAt:      now,
 		})
-		batch.Changes = append(batch.Changes, storage.RateChangeLog{
-			ChannelID:          c.ID,
-			ModelName:          r.ModelName,
-			OldRatio:           &oldRatio,
-			NewRatio:           r.Ratio,
-			OldCompletionRatio: &oldComp,
-			NewCompletionRatio: r.CompletionRatio,
-			ChangedAt:          now,
-		})
-		changes = append(changes, notify.RateChange{
-			GroupName: r.ModelName,
-			OldRatio:  oldRatio,
-			NewRatio:  r.Ratio,
-			OldComp:   oldComp,
-			NewComp:   r.CompletionRatio,
-			ChangedAt: now,
-		})
+		if ratioChanged {
+			oldRatio := prev.Ratio
+			oldComp := prev.CompletionRatio
+			batch.Changes = append(batch.Changes, storage.RateChangeLog{
+				ChannelID:          channelID,
+				ModelName:          r.ModelName,
+				OldRatio:           &oldRatio,
+				NewRatio:           r.Ratio,
+				OldCompletionRatio: &oldComp,
+				NewCompletionRatio: r.CompletionRatio,
+				ChangedAt:          now,
+			})
+			changes = append(changes, notify.RateChange{
+				GroupID:   r.GroupID,
+				GroupName: r.ModelName,
+				OldRatio:  oldRatio,
+				NewRatio:  r.Ratio,
+				OldComp:   oldComp,
+				NewComp:   r.CompletionRatio,
+				ChangedAt: now,
+			})
+		}
 	}
 
 	removed := make([]notify.RateChange, 0)
-	for _, snapshot := range existingByName {
-		if _, ok := seen[snapshot.ModelName]; ok {
+	legacyUnmatched := false
+	for _, snapshot := range existing {
+		if _, ok := matchedSnapshotIDs[snapshot.ID]; ok {
+			continue
+		}
+		if !rateCollection.Complete || (snapshot.UpstreamGroupID > 0 && !stableList) {
 			continue
 		}
 		batch.DeleteModels = append(batch.DeleteModels, snapshot.ModelName)
+		if snapshot.UpstreamGroupID == 0 {
+			legacyUnmatched = true
+			continue
+		}
 		removed = append(removed, notify.RateChange{
+			GroupID:   snapshot.UpstreamGroupID,
+			Removed:   true,
 			GroupName: snapshot.ModelName,
 			OldRatio:  snapshot.Ratio,
 			OldComp:   snapshot.CompletionRatio,
 			ChangedAt: now,
 		})
 	}
-
-	if err := s.rates.SyncChannelRates(c.ID, batch); err != nil {
-		return err
+	if legacyUnmatched {
+		// Existing name-only rows cannot be safely paired with IDs on the first scan.
+		// Reconcile them silently to avoid reporting a rename as one deletion plus one addition.
+		added = nil
 	}
 
-	// 一次扫描的所有变化打包推送：去抖策略（合并 / 涨跌幅过滤）由 Dispatcher.Policy 决定。
-	if s.dispatcher != nil && len(changes) > 0 {
-		_ = s.dispatcher.DispatchRateBatch(ctx, c, changes)
-	}
-	if s.dispatcher != nil && len(added)+len(removed) > 0 {
-		_ = s.dispatcher.DispatchRateStructureBatch(ctx, c, notify.RateStructureChange{
-			Added:   added,
-			Removed: removed,
-		})
-	}
-	if err := s.syncAnnouncements(ctx, c, resolved, conn, session); err != nil {
-		s.log.Warn("sync announcements failed", "channel", c.Name, "err", err)
-	}
-	progress.OK(ctx, progress.StageRates, fmt.Sprintf("拉到 %d 个分组", len(results)),
-		map[string]any{"count": len(results)})
-	return nil
+	return batch, changes, notify.RateStructureChange{Added: added, Removed: removed, Renamed: renamed}, nil
 }
 
 func (s *Service) CheckSubscriptionUsageAlerts(ctx context.Context, c *storage.Channel) error {

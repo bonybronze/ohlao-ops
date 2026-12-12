@@ -203,6 +203,31 @@ describe("KeyHubPanel & AutopilotInboxPanel", () => {
               created_at: "2026-12-09T00:00:00Z",
               updated_at: "2026-12-09T00:00:00Z",
             },
+            {
+              id: 43,
+              dedup_key: "upstream_removed:10:id:77:14:123",
+              kind: "upstream_removed",
+              severity: "p0",
+              status: "pending",
+              title: "上游分组已移除：示例渠道·标准组 影响 [本地组]",
+              summary: "在用密钥 Demo 绑定的上游分组 #77 已移除。",
+              deep_link: "/autopilot?group_id=123",
+              channel_id: 10,
+              channel_name: "示例渠道",
+              account_id: 0,
+              account_name: "",
+              group_id: 123,
+              group_name: "本地组",
+              upstream_key_id: 14,
+              estimated_impact: 0,
+              action_payload_json: "{}",
+              before_json: "{}",
+              after_json: "{}",
+              error_message: "",
+              can_rollback: false,
+              created_at: "2026-12-09T00:00:00Z",
+              updated_at: "2026-12-09T00:00:00Z",
+            },
           ],
           recent_auto_actions: [
             {
@@ -237,8 +262,8 @@ describe("KeyHubPanel & AutopilotInboxPanel", () => {
             priority_invert_count: 0,
             cost_drag_count: 1,
             empty_model_map_count: 0,
-            pending_action_count: 1,
-            p0_pending_count: 0,
+            pending_action_count: 2,
+            p0_pending_count: 1,
             auto_applied_24h: 1,
           },
           generated_at: "2026-12-09T00:01:00Z",
@@ -258,17 +283,22 @@ describe("KeyHubPanel & AutopilotInboxPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: /护栏参数/ }))
     expect(screen.getByText("净毛利止损红线 (%)")).toBeTruthy()
 
-    // 2. 切换至「变动待办箱」：先验证渐进式披露「详情」展开与忽略-撤销窗，再执行一键采纳
+    // 2. 查看真实移除告警、详情、关闭撤销与一键采纳
     fireEvent.click(screen.getByRole("button", { name: /变动待办箱/ }))
     expect(await screen.findByText(/贵杂号拖死差价/)).toBeTruthy()
-    fireEvent.click(screen.getByRole("button", { name: "详情" }))
+    expect(screen.getByText(/上游分组已移除：示例渠道/)).toBeTruthy()
+    expect(screen.getByText(/上游分组 #77 已移除/)).toBeTruthy()
+    expect(screen.getAllByRole("button", { name: "一键采纳" })).toHaveLength(1)
+    expect(screen.queryByText(/未返回|核对告警中的原名称是否存在/)).toBeNull()
+    expect(screen.queryByText(/如已改名/)).toBeNull()
+    fireEvent.click(screen.getAllByRole("button", { name: "详情" })[0])
     expect(screen.getByText(/目标分组/)).toBeTruthy()
 
-    // 忽略待办 -> 乐观移出 -> 点击 Toast 撤销立即原地恢复，且未提交后端 /dismiss
-    fireEvent.click(screen.getByRole("button", { name: "忽略该待办" }))
+    // 关闭待办 -> 乐观移出 -> 点击 Toast 撤销立即原地恢复，且未提交后端 /dismiss
+    fireEvent.click(screen.getAllByRole("button", { name: "关闭该待办" })[0])
     expect(screen.queryByText(/贵杂号拖死差价/)).toBeNull()
     const dismissToastOpts = toastSuccessMock.mock.calls.at(-1)?.[1] as { action?: { label: string; onClick: () => void } } | undefined
-    expect(dismissToastOpts?.action?.label).toBe("撤销")
+    expect(dismissToastOpts?.action?.label).toBe("撤销关闭")
     dismissToastOpts?.action?.onClick()
     expect(await screen.findByText(/贵杂号拖死差价/)).toBeTruthy()
     expect(apiFetchMock).not.toHaveBeenCalledWith("/ohlao/autopilot/actions/42/dismiss", expect.anything())

@@ -464,6 +464,7 @@ func (CaptchaBalanceSnapshot) TableName() string { return "captcha_balance_snaps
 type RateSnapshot struct {
 	ID              uint    `gorm:"primaryKey" json:"id"`
 	ChannelID       uint    `gorm:"not null;uniqueIndex:idx_rate_chan_model" json:"channel_id"`
+	UpstreamGroupID int64   `gorm:"not null;default:0" json:"upstream_group_id,omitempty"`
 	ModelName       string  `gorm:"size:256;not null;uniqueIndex:idx_rate_chan_model" json:"model_name"`
 	Description     string  `gorm:"size:512" json:"description,omitempty"`
 	Ratio           float64 `gorm:"not null" json:"ratio"`

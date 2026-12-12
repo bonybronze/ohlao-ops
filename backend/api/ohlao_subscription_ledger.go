@@ -277,7 +277,7 @@ func ohlaoSubscriptionLedger(c *gin.Context, d *Deps) {
 	}
 	_ = ordersRows.Close()
 
-	activeSubscriptions, err := loadActiveSub2APISubscriptions(ctx, db)
+	activeSubscriptions, activeSubscriptionCount, err := loadActiveSub2APISubscriptions(ctx, db)
 	if err != nil {
 		fail(c, http.StatusBadGateway, err)
 		return
@@ -292,7 +292,7 @@ func ohlaoSubscriptionLedger(c *gin.Context, d *Deps) {
 		summary.UsageRequests += day.UsageRequests
 		summary.Orders += day.Orders
 	}
-	summary.ActiveSubscriptions = int64(len(activeSubscriptions))
+	summary.ActiveSubscriptions = activeSubscriptionCount
 	sort.Slice(dayList, func(i, j int) bool { return dayList[i].Date > dayList[j].Date })
 
 	snapshot := ohlaoSubscriptionLedgerSnapshot{
@@ -304,9 +304,11 @@ func ohlaoSubscriptionLedger(c *gin.Context, d *Deps) {
 	c.JSON(http.StatusOK, gin.H{"data": snapshot})
 }
 
-func loadActiveSub2APISubscriptions(ctx context.Context, db *sql.DB) ([]ohlaoActiveSubscription, error) {
+func loadActiveSub2APISubscriptions(ctx context.Context, db *sql.DB) ([]ohlaoActiveSubscription, int64, error) {
+	var total int64
 	rows, err := db.QueryContext(ctx, `
 		select
+			count(*) over (),
 			us.id,
 			coalesce(u.email, ''),
 			coalesce(g.name, ''),
@@ -325,11 +327,13 @@ func loadActiveSub2APISubscriptions(ctx context.Context, db *sql.DB) ([]ohlaoAct
 		left join public.groups g on g.id = us.group_id
 		where us.deleted_at is null
 		  and lower(coalesce(us.status, '')) = 'active'
+		  and (us.starts_at is null or us.starts_at <= now())
+		  and (us.expires_at is null or us.expires_at > now())
 		order by us.monthly_usage_usd desc, us.id desc
 		limit 200
 	`)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	defer rows.Close()
 
@@ -339,6 +343,7 @@ func loadActiveSub2APISubscriptions(ctx context.Context, db *sql.DB) ([]ohlaoAct
 		var dailyLimit, weeklyLimit, monthlyLimit sql.NullFloat64
 		var startsAt, expiresAt sql.NullTime
 		if err := rows.Scan(
+			&total,
 			&item.ID,
 			&item.UserEmail,
 			&item.GroupName,
@@ -353,7 +358,7 @@ func loadActiveSub2APISubscriptions(ctx context.Context, db *sql.DB) ([]ohlaoAct
 			&expiresAt,
 			&item.Notes,
 		); err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		if dailyLimit.Valid {
 			v := dailyLimit.Float64
@@ -378,7 +383,7 @@ func loadActiveSub2APISubscriptions(ctx context.Context, db *sql.DB) ([]ohlaoAct
 		out = append(out, item)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	return out, nil
+	return out, total, nil
 }

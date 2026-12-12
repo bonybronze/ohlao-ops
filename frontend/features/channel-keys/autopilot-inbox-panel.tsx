@@ -244,16 +244,16 @@ export function AutopilotInboxPanel({
             .then(() => loadOverview(true))
             .catch((e) => {
               if (snapshot) setOverview(snapshot)
-              toast.error((e as Error).message || "忽略待办失败，已自动恢复")
+              toast.error((e as Error).message || "关闭待办失败，已自动恢复")
             })
         }
 
         const timer = window.setTimeout(commitDismiss, 5000)
         pendingDismissTimersRef.current.set(action.id, { timer, flush: commitDismiss })
-        toast.success(`已忽略「${action.title}」`, {
+        toast.success(`已关闭待办「${action.title}」`, {
           duration: 5000,
           action: {
-            label: "撤销",
+            label: "撤销关闭",
             onClick: () => {
               const entry = pendingDismissTimersRef.current.get(action.id)
               if (entry) {
@@ -890,7 +890,7 @@ export function AutopilotInboxPanel({
             </div>
           ) : (
             <span className="text-xs text-muted-foreground">
-              最近自动止损与人工采纳流水，支持一键安全回滚
+            最近自动止损、人工采纳与关闭流水；执行记录支持安全回滚
             </span>
           )}
         </CardHeader>
@@ -998,17 +998,19 @@ export function AutopilotInboxPanel({
                           ) : null}
                         </div>
                         <div className="flex shrink-0 items-center gap-1.5">
-                          <Button
-                            type="button"
-                            size="sm"
-                            className="h-8 gap-1.5 rounded-[var(--ui-radius)] px-3 text-xs"
-                            disabled={busyActionID === act.id || overview?.write_disabled}
-                            title={overview?.write_disabled ? "当前已开启 Sub2API 只读保护，暂不可执行写回" : "立即执行该优化动作（支持一键回滚）"}
-                            onClick={() => void handleAction(act, "apply")}
-                          >
-                            <Check className="size-3.5" />
-                            一键采纳
-                          </Button>
+                          {act.kind !== "upstream_removed" && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              className="h-8 gap-1.5 rounded-[var(--ui-radius)] px-3 text-xs"
+                              disabled={busyActionID === act.id || overview?.write_disabled}
+                              title={overview?.write_disabled ? "当前已开启 Sub2API 只读保护，暂不可执行写回" : "采纳该建议"}
+                              onClick={() => void handleAction(act, "apply")}
+                            >
+                              <Check className="size-3.5" />
+                              一键采纳
+                            </Button>
+                          )}
                           <Button
                             type="button"
                             size="sm"
@@ -1016,8 +1018,8 @@ export function AutopilotInboxPanel({
                             className="h-8 rounded-[var(--ui-radius)] px-2 text-xs text-muted-foreground"
                             disabled={busyActionID === act.id}
                             onClick={() => void handleAction(act, "dismiss")}
-                            aria-label="忽略该待办"
-                            title="忽略该待办（5 秒内可撤销）"
+                            aria-label="关闭该待办"
+                            title="关闭该待办；保留审计记录，不会修改上游（5 秒内可撤销）"
                           >
                             <X className="size-3.5" />
                           </Button>
@@ -1181,8 +1183,8 @@ export function AutopilotInboxPanel({
               <div className="p-4">
                 <EmptyState
                   compact
-                  title="暂无自动止损或人工采纳记录"
-                  description="触发自动止损或一键采纳待办后，审计记录与一键回滚入口会出现在这里。"
+                  title="暂无自动处置或自动结案记录"
+                  description="自动处置、识别分组改名或一键采纳后的记录会出现在这里。"
                 />
               </div>
             ) : (
@@ -1193,7 +1195,17 @@ export function AutopilotInboxPanel({
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <Badge variant="outline" className="rounded-[var(--ui-radius)] px-2 py-0.5 text-xs">
-                            {act.status === "applying" ? "结果待核对 · 自动写入已冻结" : act.status === "auto_applied" ? "自动执行" : act.status === "rolled_back" ? "已回滚" : "人工采纳"}
+                            {act.status === "resolved"
+                              ? "已自动结案"
+                              : act.status === "applying"
+                                ? "结果待核对 · 自动写入已冻结"
+                                : act.status === "auto_applied"
+                                ? "自动执行"
+                                : act.status === "rolled_back"
+                                  ? "已回滚"
+                                  : act.status === "dismissed"
+                                    ? "已关闭 · 记录保留"
+                                    : "人工采纳"}
                           </Badge>
                           <span className="text-sm font-medium text-foreground">{act.title}</span>
                           <span className="text-xs text-muted-foreground">{relativeTime(act.updated_at)}</span>
