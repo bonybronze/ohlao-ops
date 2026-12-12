@@ -57,6 +57,9 @@ func (r *Rates) Upsert(snapshot *RateSnapshot) (*RateSnapshot, error) {
 	switch {
 	case err == nil:
 		old := prev
+		if snapshot.UpstreamGroupID > 0 {
+			prev.UpstreamGroupID = snapshot.UpstreamGroupID
+		}
 		prev.Ratio = snapshot.Ratio
 		prev.CompletionRatio = snapshot.CompletionRatio
 		prev.Description = snapshot.Description
@@ -89,12 +92,20 @@ func (r *Rates) DeleteSnapshot(channelID uint, modelName string) error {
 
 // RateSyncBatch 描述单次倍率扫描后的增量持久化计划。
 type RateSyncBatch struct {
-	CreateSnapshots []RateSnapshot
-	UpdateSnapshots []RateSnapshot
-	TouchModelNames []string
-	Changes         []RateChangeLog
-	DeleteModels    []string
-	SyncedAt        time.Time
+	CompleteGroupIDs bool
+	Renames          []RateRename
+	CreateSnapshots  []RateSnapshot
+	UpdateSnapshots  []RateSnapshot
+	TouchModelNames  []string
+	Changes          []RateChangeLog
+	DeleteModels     []string
+	SyncedAt         time.Time
+}
+
+type RateRename struct {
+	ID               uint
+	GroupID          int64
+	OldName, NewName string
 }
 
 const rateBatchChunkSize = 400
@@ -124,6 +135,23 @@ func (r *Rates) SyncChannelRates(channelID uint, batch RateSyncBatch) error {
 			}
 		}
 
+		// Free the unique names before applying a swap or a rename chain.
+		for _, rename := range batch.Renames {
+			result := tx.Model(&RateSnapshot{}).Where("channel_id = ? AND id = ? AND upstream_group_id = ? AND model_name = ?", channelID, rename.ID, rename.GroupID, rename.OldName).
+				Update("model_name", fmt.Sprintf("__ops_rename_%d_%d", syncedAt.UnixNano(), rename.ID))
+			if result.Error != nil {
+				return result.Error
+			}
+			if result.RowsAffected != 1 {
+				return fmt.Errorf("rate snapshot changed during rename: %d", rename.ID)
+			}
+			if err := tx.Model(&OHLaoUpstreamKeySnapshot{}).
+				Where("channel_id = ? AND (upstream_group_id = ? OR (upstream_group_id = 0 AND upstream_group = ?))", channelID, rename.GroupID, rename.OldName).
+				Updates(map[string]any{"upstream_group_id": rename.GroupID, "upstream_group": rename.NewName}).Error; err != nil {
+				return err
+			}
+		}
+
 		for i := range batch.UpdateSnapshots {
 			snap := &batch.UpdateSnapshots[i]
 			lastSeen := snap.LastSeenAt
@@ -132,15 +160,17 @@ func (r *Rates) SyncChannelRates(channelID uint, batch RateSyncBatch) error {
 			}
 			q := tx.Model(&RateSnapshot{})
 			if snap.ID != 0 {
-				q = q.Where("id = ?", snap.ID)
+				q = q.Where("channel_id = ? AND id = ?", channelID, snap.ID)
 			} else {
 				q = q.Where("channel_id = ? AND model_name = ?", channelID, snap.ModelName)
 			}
 			if err := q.Updates(map[string]any{
-				"description":      snap.Description,
-				"ratio":            snap.Ratio,
-				"completion_ratio": snap.CompletionRatio,
-				"last_seen_at":     lastSeen,
+				"model_name":        snap.ModelName,
+				"upstream_group_id": snap.UpstreamGroupID,
+				"description":       snap.Description,
+				"ratio":             snap.Ratio,
+				"completion_ratio":  snap.CompletionRatio,
+				"last_seen_at":      lastSeen,
 			}).Error; err != nil {
 				return err
 			}
@@ -172,7 +202,7 @@ func (r *Rates) SyncChannelRates(channelID uint, batch RateSyncBatch) error {
 			}
 			if err := tx.Clauses(clause.OnConflict{
 				Columns:   []clause.Column{{Name: "channel_id"}, {Name: "model_name"}},
-				DoUpdates: clause.AssignmentColumns([]string{"description", "ratio", "completion_ratio", "last_seen_at"}),
+				DoUpdates: clause.AssignmentColumns([]string{"upstream_group_id", "description", "ratio", "completion_ratio", "last_seen_at"}),
 			}).CreateInBatches(&creates, 200).Error; err != nil {
 				return err
 			}
@@ -190,6 +220,9 @@ func (r *Rates) SyncChannelRates(channelID uint, batch RateSyncBatch) error {
 			if err := tx.CreateInBatches(&changes, 200).Error; err != nil {
 				return err
 			}
+		}
+		if batch.CompleteGroupIDs {
+			return reconcileGroupAlerts(tx, channelID, syncedAt)
 		}
 		return nil
 	})
@@ -209,6 +242,14 @@ func (r *Rates) ListChanges(channelID uint, limit int) ([]RateChangeLog, error) 
 		return nil, err
 	}
 	return list, nil
+}
+
+func (r *Rates) CountChangesBetween(start, end time.Time) (int64, error) {
+	var count int64
+	err := r.db.Model(&RateChangeLog{}).
+		Where("changed_at >= ? AND changed_at < ?", start, end).
+		Count(&count).Error
+	return count, err
 }
 
 func (r *Rates) ListChangesPage(channelID uint, page, pageSize int) ([]RateChangeLog, int64, error) {

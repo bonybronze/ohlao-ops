@@ -367,6 +367,23 @@ func TestListAPIKeyGroups(t *testing.T) {
 	}
 }
 
+func TestGetRatesMarksFilteredGroupListIncomplete(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/user/self/groups", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"success":true,"message":"","data":{"default":{"ratio":1.25,"desc":"默认分组"},"auto":{"ratio":"自动","desc":"动态分组"}}}`))
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	rates, err := New().GetRates(context.Background(), &connector.Channel{SiteURL: srv.URL}, &connector.AuthSession{Cookie: "session=1", UserID: "7"})
+	if err != nil {
+		t.Fatalf("GetRates: %v", err)
+	}
+	if rates.Complete || len(rates.Items) != 1 || rates.Items[0].ModelName != "default" {
+		t.Fatalf("filtered rate list should be marked incomplete: %#v", rates)
+	}
+}
+
 func TestGetAnnouncements(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/status", func(w http.ResponseWriter, r *http.Request) {
@@ -574,7 +591,7 @@ func TestNewAPIKeyModeBalanceCostsRates(t *testing.T) {
 		t.Fatalf("GetCosts = %#v, err=%v", costs, err)
 	}
 	rates, err := c.GetRates(context.Background(), ch, sess)
-	if err != nil || len(rates) != 2 || rates[0].ModelName != "default" || rates[1].Ratio != 0.6 {
+	if err != nil || !rates.Complete || len(rates.Items) != 2 || rates.Items[0].ModelName != "default" || rates.Items[1].Ratio != 0.6 {
 		t.Fatalf("GetRates = %#v, err=%v", rates, err)
 	}
 }

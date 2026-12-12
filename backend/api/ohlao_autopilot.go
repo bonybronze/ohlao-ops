@@ -37,6 +37,7 @@ const (
 	autopilotStatusApplied     = "applied"
 	autopilotStatusRolledBack  = "rolled_back"
 	autopilotStatusDismissed   = "dismissed"
+	autopilotStatusResolved    = "resolved"
 
 	autopilotKindRealCostSurge      = "real_cost_surge"
 	autopilotKindSingleProviderRisk = "single_provider_risk"
@@ -1630,6 +1631,10 @@ func dispatchBlastRadiusBreakerAlert(ctx context.Context, d *Deps, policy OHLaoA
 	}))
 }
 
+func removedGroup(event storage.NotificationEvent, change notify.RateChange) bool {
+	return change.GroupID > 0 && (event == storage.EventRateRemoved || change.Removed)
+}
+
 // BuildOHLaoRateImpactEnricher returns a notify.RateImpactEnricher that maps upstream
 // rate/structure changes onto local Sub2API bindings and arbitrage opportunities.
 func BuildOHLaoRateImpactEnricher(d *Deps) notify.RateImpactEnricher {
@@ -1654,7 +1659,15 @@ func BuildOHLaoRateImpactEnricher(d *Deps) notify.RateImpactEnricher {
 		var snaps []storage.OHLaoUpstreamKeySnapshot
 		_ = d.DB.WithContext(ctx).Where("channel_id = ?", ch.ID).Find(&snaps).Error
 		snapsByGroup := map[string][]storage.OHLaoUpstreamKeySnapshot{}
+		snapsByID := map[int64][]storage.OHLaoUpstreamKeySnapshot{}
 		for _, s := range snaps {
+			if s.UpstreamStatus != 1 || s.MissingStreak > 0 {
+				continue
+			}
+			if s.UpstreamGroupID > 0 {
+				snapsByID[s.UpstreamGroupID] = append(snapsByID[s.UpstreamGroupID], s)
+				continue
+			}
 			k := strings.ToLower(strings.TrimSpace(s.UpstreamGroup))
 			snapsByGroup[k] = append(snapsByGroup[k], s)
 		}
@@ -1686,8 +1699,14 @@ func BuildOHLaoRateImpactEnricher(d *Deps) notify.RateImpactEnricher {
 			DeepLink: fmt.Sprintf("/autopilot?channel_id=%d", ch.ID),
 		}
 		for _, rc := range changes {
+			if rc.GroupID > 0 && strings.TrimSpace(rc.OldGroupName) != "" {
+				continue
+			}
 			gKey := strings.ToLower(strings.TrimSpace(rc.GroupName))
 			linked := snapsByGroup[gKey]
+			if rc.GroupID > 0 {
+				linked = snapsByID[rc.GroupID]
+			}
 			effNew := roundAutoPricingFloat(rc.NewRatio * factor)
 			if len(linked) > 0 {
 				assessment.Relevant = true
@@ -1697,23 +1716,25 @@ func BuildOHLaoRateImpactEnricher(d *Deps) notify.RateImpactEnricher {
 						assessment.ImpactedCount++
 						if gm, ok := groupsByID[gid]; ok {
 							netSell := gm.SellRate * (1 - policy.SellerDiscountFactorPct/100.0)
-							if event == storage.EventRateRemoved || rc.NewRatio == 0 {
+							if removedGroup(event, rc) {
 								assessment.Severity = notify.SeverityP0
 								assessment.SummaryLines = append(assessment.SummaryLines,
-									fmt.Sprintf("在用号 %s 所属上游分组已删除，影响我方 [%s]（售价 %.4fx）", ks.KeyName, gm.Name, gm.SellRate))
-								assessment.ActionHint = "请立即核查该组是否掉为单上游并在 OPS 变动待办箱补位"
+									fmt.Sprintf("在用号 %s 的上游分组 #%d 已移除，影响我方 [%s]（售价 %.4fx）", ks.KeyName, rc.GroupID, gm.Name, gm.SellRate))
+								assessment.ActionHint = "请为受影响的本地分组安排可用号源"
 								_, _ = upsertAutopilotAction(ctx, d.DB, &storage.OHLaoAutopilotAction{
-									DedupKey:    fmt.Sprintf("upstream_removed:%d:%s:%d", ch.ID, gKey, gid),
-									Kind:        autopilotKindUpstreamRemoved,
-									Severity:    notify.SeverityP0,
-									Status:      autopilotStatusPending,
-									Title:       fmt.Sprintf("上游分组已删除：%s·%s 影响 [%s]", ch.Name, rc.GroupName, gm.Name),
-									Summary:     fmt.Sprintf("在用密钥 %s 绑定的上游分组已从渠道列表消失，建议立即核实并停用/补位。", ks.KeyName),
-									DeepLink:    fmt.Sprintf("/autopilot?group_id=%d", gid),
-									ChannelID:   ch.ID,
-									ChannelName: ch.Name,
-									GroupID:     gid,
-									GroupName:   gm.Name,
+									DedupKey:        fmt.Sprintf("upstream_removed:%d:id:%d:%d:%d", ch.ID, rc.GroupID, ks.UpstreamKeyID, gid),
+									UpstreamKeyID:   ks.UpstreamKeyID,
+									UpstreamGroupID: rc.GroupID,
+									Kind:            autopilotKindUpstreamRemoved,
+									Severity:        notify.SeverityP0,
+									Status:          autopilotStatusPending,
+									Title:           fmt.Sprintf("上游分组已移除：%s·%s 影响 [%s]", ch.Name, rc.GroupName, gm.Name),
+									Summary:         fmt.Sprintf("在用密钥 %s 绑定的分组 #%d 已从渠道可用分组中移除。", ks.KeyName, rc.GroupID),
+									DeepLink:        fmt.Sprintf("/autopilot?group_id=%d", gid),
+									ChannelID:       ch.ID,
+									ChannelName:     ch.Name,
+									GroupID:         gid,
+									GroupName:       gm.Name,
 								})
 							} else if netSell > 0 {
 								marginPct := math.Round(((netSell-effNew)/netSell)*1000) / 10
@@ -1800,23 +1821,28 @@ func RunOHLaoAutopilotDigest(ctx context.Context, d *Deps, kind string, send boo
 		since = time.Date(nowLocal.Year(), nowLocal.Month(), nowLocal.Day(), 0, 0, 0, 0, loc)
 	}
 
-	var autoActions []storage.OHLaoAutopilotAction
-	_ = d.DB.WithContext(ctx).
-		Where("status = ? AND applied_at >= ?", autopilotStatusAutoApplied, since).
-		Order("applied_at desc").
-		Limit(20).
-		Find(&autoActions).Error
-
-	var pendingActions []storage.OHLaoAutopilotAction
-	_ = d.DB.WithContext(ctx).
-		Where("status = ?", autopilotStatusPending).
-		Order("created_at desc").
-		Limit(10).
-		Find(&pendingActions).Error
+	var autoActions, pendingActions []storage.OHLaoAutopilotAction
+	var autoCount, pendingCount int64
+	auto := d.DB.WithContext(ctx).Model(&storage.OHLaoAutopilotAction{}).Where("status = ? AND applied_at >= ?", autopilotStatusAutoApplied, since)
+	if err := auto.Count(&autoCount).Error; err != nil {
+		return notify.Message{}, err
+	}
+	if err := auto.Order("applied_at desc").Limit(5).Find(&autoActions).Error; err != nil {
+		return notify.Message{}, err
+	}
+	pending := d.DB.WithContext(ctx).Model(&storage.OHLaoAutopilotAction{}).Where("status = ?", autopilotStatusPending)
+	if err := pending.Count(&pendingCount).Error; err != nil {
+		return notify.Message{}, err
+	}
+	if err := pending.Order("severity, updated_at desc, id desc").Limit(5).Find(&pendingActions).Error; err != nil {
+		return notify.Message{}, err
+	}
 
 	singleProviders := []string{}
+	matrixAvailable := false
 	if subDB, err := openSub2DB(ctx); err == nil {
 		if matrix, mErr := buildOHLaoGroupEconomicsMatrix(ctx, d.DB, subDB, policy); mErr == nil {
+			matrixAvailable = true
 			for _, row := range matrix {
 				if row.SingleProviderRisk {
 					singleProviders = append(singleProviders, fmt.Sprintf("%s(%d家)", row.GroupName, row.UniqueProviders))
@@ -1832,25 +1858,25 @@ func RunOHLaoAutopilotDigest(ctx context.Context, d *Deps, kind string, send boo
 
 	var b strings.Builder
 	fmt.Fprintf(&b, "运行模式：%s | 净毛利止损线：%.1f%%（卖方折损预留 %.1f%%）\n", policy.Mode, policy.MinNetMarginPct, policy.SellerDiscountFactorPct)
-	fmt.Fprintf(&b, "自动执行动作：%d 次（实测暗涨/摘除/回写成本/提权/补位）\n", len(autoActions))
-	for i, a := range autoActions {
-		if i >= 5 {
-			fmt.Fprintf(&b, "  …其余 %d 条详见 OPS 审计\n", len(autoActions)-5)
-			break
-		}
+	fmt.Fprintf(&b, "自动执行动作：%d 次（实测暗涨/摘除/回写成本/提权/补位）\n", autoCount)
+	for _, a := range autoActions {
 		fmt.Fprintf(&b, "  · %s\n", a.Title)
 	}
-	if len(singleProviders) > 0 {
+	if autoCount > 5 {
+		fmt.Fprintf(&b, "  …其余 %d 条详见 OPS 审计\n", autoCount-5)
+	}
+	singleLabel := fmt.Sprintf("%d 组", len(singleProviders))
+	if !matrixAvailable {
+		singleLabel = "数据不可用"
+		fmt.Fprintln(&b, "\n单点上游风险数据不可用")
+	} else if len(singleProviders) > 0 {
 		fmt.Fprintf(&b, "\n单点上游风险组（%d 个）：%s\n", len(singleProviders), strings.Join(singleProviders, "、"))
 	} else {
 		fmt.Fprintf(&b, "\n单点上游风险：全部主力组满足多厂商冗余\n")
 	}
-	if len(pendingActions) > 0 {
-		fmt.Fprintf(&b, "\n待一键处理建议（%d 条）：\n", len(pendingActions))
-		for i, p := range pendingActions {
-			if i >= 5 {
-				break
-			}
+	if pendingCount > 0 {
+		fmt.Fprintf(&b, "\n待处理建议（%d 条）：\n", pendingCount)
+		for _, p := range pendingActions {
 			fmt.Fprintf(&b, "  · [%s] %s\n", strings.ToUpper(p.Severity), p.Title)
 		}
 	} else {
@@ -1862,7 +1888,7 @@ func RunOHLaoAutopilotDigest(ctx context.Context, d *Deps, kind string, send boo
 		Event:    storage.EventDailyAutopilotDigest,
 		Severity: notify.SeverityP2,
 		DeepLink: "/autopilot",
-		Subject:  fmt.Sprintf("【%s】自动处置 %d 项 · 待办 %d 项 · 单点 %d 组", title, len(autoActions), len(pendingActions), len(singleProviders)),
+		Subject:  fmt.Sprintf("【%s】自动处置 %d 项 · 待办 %d 项 · 单点 %s", title, autoCount, pendingCount, singleLabel),
 		Body:     strings.TrimSpace(b.String()),
 	}
 	if send && d.Dispatcher != nil {
@@ -1913,17 +1939,28 @@ func ohlaoGetAutopilotOverview(c *gin.Context, d *Deps) {
 	}
 	offCancel()
 
-	_ = d.DB.WithContext(ctx).
+	if err := d.DB.WithContext(ctx).
 		Where("status = ?", autopilotStatusPending).
-		Order("case severity when 'p0' then 0 when 'p1' then 1 else 2 end asc, updated_at desc").
-		Limit(100).
-		Find(&out.PendingActions).Error
+		Order("case severity when 'p0' then 0 when 'p1' then 1 else 2 end asc, updated_at desc, id desc").
+		Find(&out.PendingActions).Error; err != nil {
+		fail(c, http.StatusInternalServerError, err)
+		return
+	}
+	p0PendingCount := 0
+	for _, action := range out.PendingActions {
+		if strings.EqualFold(action.Severity, notify.SeverityP0) {
+			p0PendingCount++
+		}
+	}
 
-	_ = d.DB.WithContext(ctx).
-		Where("status IN ?", []string{autopilotStatusAutoApplied, autopilotStatusApplied, autopilotStatusRolledBack, "applying"}).
+	if err := d.DB.WithContext(ctx).
+		Where("status IN ?", []string{autopilotStatusResolved, autopilotStatusAutoApplied, autopilotStatusApplied, autopilotStatusRolledBack, autopilotStatusDismissed, "applying"}).
 		Order("updated_at desc").
 		Limit(50).
-		Find(&out.RecentAutoActions).Error
+		Find(&out.RecentAutoActions).Error; err != nil {
+		fail(c, http.StatusInternalServerError, err)
+		return
+	}
 
 	var auto24h int64
 	_ = d.DB.WithContext(ctx).Model(&storage.OHLaoAutopilotAction{}).
@@ -1933,6 +1970,7 @@ func ohlaoGetAutopilotOverview(c *gin.Context, d *Deps) {
 	sum := ohlaoAutopilotSummary{
 		TotalGroups:        len(out.Matrix),
 		PendingActionCount: len(out.PendingActions),
+		P0PendingCount:     p0PendingCount,
 		AutoApplied24h:     int(auto24h),
 	}
 	for _, r := range out.Matrix {
@@ -1946,11 +1984,6 @@ func ohlaoGetAutopilotOverview(c *gin.Context, d *Deps) {
 			sum.CostDragCount++
 		}
 		sum.EmptyModelMapCount += r.EmptyModelMappingCount
-	}
-	for _, p := range out.PendingActions {
-		if strings.EqualFold(p.Severity, notify.SeverityP0) {
-			sum.P0PendingCount++
-		}
 	}
 	out.Summary = sum
 	c.JSON(http.StatusOK, gin.H{"data": out})

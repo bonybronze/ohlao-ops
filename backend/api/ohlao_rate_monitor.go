@@ -300,7 +300,7 @@ func ohlaoRateMonitorChannelKey(channelIDs map[uint]bool) string {
 }
 
 func ohlaoRateMonitorCacheKey(r ohlaoBillingRange, channelKey string) string {
-	return fmt.Sprintf("ohlao-rate-monitor:v5:%s:%s:%s:%s", r.Key, r.StartLabel, r.EndLabel, channelKey)
+	return fmt.Sprintf("ohlao-rate-monitor:v6:%s:%s:%s:%s", r.Key, r.StartLabel, r.EndLabel, channelKey)
 }
 
 func loadOHLaoRateMonitorCache(ctx context.Context, opsDB *gorm.DB, cacheKey string, ttl time.Duration) (ohlaoRateMonitorSnapshot, time.Time, bool, error) {
@@ -381,7 +381,6 @@ func buildOHLaoReconcileDiff(previous ohlaoRateMonitorSnapshot, current ohlaoRat
 		BusinessChannelsDelta: len(current.BusinessChannels) - len(previous.BusinessChannels),
 	}
 }
-
 
 func loadOHLaoAccountKeyBaselines(ctx context.Context, db *sql.DB) ([]ohlaoAccountKeyBaseline, error) {
 	rows, err := db.QueryContext(ctx, `
@@ -654,8 +653,8 @@ func loadOHLaoRateMonitorBilling(ctx context.Context, db *sql.DB, r ohlaoBilling
 			from usage_logs u
 			left join accounts a on a.id = u.account_id
 			left join users u2 on u2.id = u.user_id
-		where u.created_at >= $1 and u.created_at < $2
-		  and u.subscription_id is null
+			where u.created_at >= $1 and u.created_at < $2
+			  and (u.subscription_id is null or lower(coalesce(u2.email, '')) = any($3))
 		)
 		select
 			coalesce(sum(account_cost), 0) as today_actual_cost,
@@ -764,5 +763,3 @@ func finalizeOHLaoBillingRange(billing *ohlaoRateMonitorBilling) {
 	billing.RangeProfitRate = billing.TotalProfitRate
 	billing.RangeRequests = billing.TotalRequests
 }
-
-

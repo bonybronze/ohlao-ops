@@ -57,17 +57,28 @@ type CooldownStore interface {
 
 // RateChange 是一条待发送的倍率相关记录（去抖 / 合并的基本单元）。
 type RateChange struct {
-	GroupName string
-	OldRatio  float64
-	NewRatio  float64
-	OldComp   float64
-	NewComp   float64
-	ChangedAt time.Time
+	Removed      bool
+	GroupName    string
+	OldGroupName string
+	GroupID      int64
+	OldRatio     float64
+	NewRatio     float64
+	OldComp      float64
+	NewComp      float64
+	ChangedAt    time.Time
 }
 
 type RateStructureChange struct {
 	Added   []RateChange
 	Removed []RateChange
+	Renamed []RateRename
+}
+
+type RateRename struct {
+	OldGroupName string
+	NewGroupName string
+	GroupID      int64
+	Ratio        float64
 }
 
 // ChangePctAbove 涨跌幅是否达到阈值。
@@ -113,9 +124,9 @@ func BuildRateBatchMessage(channel *storage.Channel, event storage.NotificationE
 				Event:     storage.EventRateRemoved,
 				ChannelID: channel.ID,
 				ModelName: c.GroupName,
-				Subject:   fmt.Sprintf("【分组删除提醒】%s · %s", channel.Name, c.GroupName),
+				Subject:   fmt.Sprintf("【分组移除提醒】%s · %s", channel.Name, c.GroupName),
 				Body: fmt.Sprintf(
-					"渠道：%s\n删除分组：%s\n原倍率：%g\n发现时间：%s",
+					"渠道：%s\n移除分组：%s\n原倍率：%g\n发现时间：%s",
 					channel.Name, c.GroupName, c.OldRatio, now.Format("2006-01-02 15:04"),
 				),
 			}
@@ -150,7 +161,7 @@ func BuildRateBatchMessage(channel *storage.Channel, event storage.NotificationE
 			Body:      b.String(),
 		}
 	case storage.EventRateRemoved:
-		fmt.Fprintf(&b, "渠道：%s\n共 %d 个删除分组：\n", channel.Name, len(changes))
+		fmt.Fprintf(&b, "渠道：%s\n移除 %d 个分组：\n", channel.Name, len(changes))
 		for _, c := range changes {
 			fmt.Fprintf(&b, "  · %s：原倍率 %g\n", c.GroupName, c.OldRatio)
 		}
@@ -159,7 +170,7 @@ func BuildRateBatchMessage(channel *storage.Channel, event storage.NotificationE
 			Event:     storage.EventRateRemoved,
 			ChannelID: channel.ID,
 			ModelName: "",
-			Subject:   fmt.Sprintf("【分组删除提醒】%s · %d 个分组", channel.Name, len(changes)),
+			Subject:   fmt.Sprintf("【分组移除提醒】%s · %d 个分组", channel.Name, len(changes)),
 			Body:      b.String(),
 		}
 	default:
@@ -182,7 +193,7 @@ func BuildRateBatchMessage(channel *storage.Channel, event storage.NotificationE
 }
 
 func BuildRateStructureMessage(channel *storage.Channel, change RateStructureChange) Message {
-	total := len(change.Added) + len(change.Removed)
+	total := len(change.Added) + len(change.Removed) + len(change.Renamed)
 	if channel == nil || total == 0 {
 		return Message{}
 	}
@@ -196,18 +207,28 @@ func BuildRateStructureMessage(channel *storage.Channel, change RateStructureCha
 		}
 	}
 	if len(change.Removed) > 0 {
-		fmt.Fprintf(&b, "\n删除 %d 个分组：\n", len(change.Removed))
+		fmt.Fprintf(&b, "\n移除 %d 个分组：\n", len(change.Removed))
 		for _, c := range change.Removed {
 			fmt.Fprintf(&b, "  · %s：原倍率 %g\n", c.GroupName, c.OldRatio)
 		}
 	}
+	if len(change.Renamed) > 0 {
+		fmt.Fprintf(&b, "\n上游分组改名 %d 个：\n", len(change.Renamed))
+		for _, c := range change.Renamed {
+			fmt.Fprintf(&b, "  · %s → %s：倍率 %g\n", c.OldGroupName, c.NewGroupName, c.Ratio)
+		}
+	}
 	fmt.Fprintf(&b, "\n时间：%s", now.Format("2006-01-02 15:04"))
 
+	subject := fmt.Sprintf("[分组变动通知] %s · 新增 %d / 移除 %d", channel.Name, len(change.Added), len(change.Removed))
+	if len(change.Renamed) > 0 {
+		subject = fmt.Sprintf("[分组变动通知] %s · 新增 %d / 改名 %d / 移除 %d", channel.Name, len(change.Added), len(change.Renamed), len(change.Removed))
+	}
 	return Message{
 		Event:     storage.EventRateStructureChanged,
 		ChannelID: channel.ID,
 		ModelName: "",
-		Subject:   fmt.Sprintf("[分组变动通知] %s · 新增 %d / 删除 %d", channel.Name, len(change.Added), len(change.Removed)),
+		Subject:   subject,
 		Body:      b.String(),
 	}
 }

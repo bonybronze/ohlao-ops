@@ -90,14 +90,13 @@ func parseCustomRuntimeWindow(startRaw, endRaw string, now time.Time) ohlaoRunti
 	}
 }
 
-
 const (
-	groupStatusCacheTTL          = 5 * time.Second
-	groupStatusWindowCacheTTL    = 15 * time.Second
-	ohlaoRuntimeCacheTTL         = 3 * time.Second
-	ohlaoRuntimeCacheMaxEntries  = 32
-	ohlaoRuntimeMaxConcurrency   = 4
-	ohlaoBillingSummaryCacheTTL  = 5 * time.Second
+	groupStatusCacheTTL         = 5 * time.Second
+	groupStatusWindowCacheTTL   = 15 * time.Second
+	ohlaoRuntimeCacheTTL        = 3 * time.Second
+	ohlaoRuntimeCacheMaxEntries = 32
+	ohlaoRuntimeMaxConcurrency  = 4
+	ohlaoBillingSummaryCacheTTL = 5 * time.Second
 )
 
 type flightCall[T any] struct {
@@ -699,7 +698,6 @@ func loadOHLaoBillingSummary(ctx context.Context, d *Deps, r ohlaoBillingRange) 
 			), 0) as customer_revenue,
 			coalesce(sum(l.actual_cost) filter (
 				where lower(coalesce(u.email, '')) = any($3)
-				  and l.subscription_id is null
 			), 0) as internal_revenue,
 			count(*) filter (
 				where not (lower(coalesce(u.email, '')) = any($3))
@@ -965,7 +963,6 @@ func loadOHLaoRuntimeSnapshot(
 	snapshot.GeneratedAt = time.Now()
 	return snapshot
 }
-
 
 func loadOHLaoAccountPool(ctx context.Context, db *sql.DB, out *ohlaoAccountPool) error {
 	rows, err := db.QueryContext(ctx, `
@@ -1535,7 +1532,6 @@ func loadOHLaoHeartbeats(ctx context.Context, db *sql.DB) ([]ohlaoJobHeartbeat, 
 	}
 	return items, rows.Err()
 }
-
 
 func loadOHLaoGroupStatuses(ctx context.Context, db *sql.DB, observedAt time.Time) ([]ohlaoGroupStatus, error) {
 	v2Config, err := loadOHLaoV2Config(ctx, db)

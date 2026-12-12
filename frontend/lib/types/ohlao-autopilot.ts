@@ -85,7 +85,7 @@ export interface OHLaoAutopilotAction {
   dedup_key: string
   kind: string
   severity: "p0" | "p1" | "p2" | string
-  status: "pending" | "auto_applied" | "applied" | "rolled_back" | "dismissed" | string
+  status: "pending" | "resolved" | "auto_applied" | "applied" | "rolled_back" | "dismissed" | string
   title: string
   summary: string
   deep_link: string

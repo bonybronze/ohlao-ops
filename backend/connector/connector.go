@@ -167,8 +167,15 @@ type RechargeLedgerResult struct {
 	SampledAt            time.Time
 }
 
-// RateResult 一条倍率记录。ModelName 在两个上游分别是"分组名"，Description 是该分组的描述（来自上游接口）。
+// RateCollection describes whether rates are a complete group list or a scoped view.
+type RateCollection struct {
+	Items    []RateResult
+	Complete bool
+}
+
+// RateResult 一条倍率记录。GroupID 在上游提供稳定 ID 时用于区分改名与删除。
 type RateResult struct {
+	GroupID         int64
 	ModelName       string
 	Description     string
 	Ratio           float64
@@ -415,7 +422,7 @@ type Connector interface {
 	CheckAuth(ctx context.Context, channel *Channel, session *AuthSession) error
 	GetBalance(ctx context.Context, channel *Channel, session *AuthSession) (*BalanceResult, error)
 	GetCosts(ctx context.Context, channel *Channel, session *AuthSession) (*CostResult, error)
-	GetRates(ctx context.Context, channel *Channel, session *AuthSession) ([]RateResult, error)
+	GetRates(ctx context.Context, channel *Channel, session *AuthSession) (RateCollection, error)
 	GetAnnouncements(ctx context.Context, channel *Channel, session *AuthSession) ([]AnnouncementResult, error)
 	RedeemCode(ctx context.Context, channel *Channel, session *AuthSession, code string) (*RedeemResult, error)
 	GetRechargeInfo(ctx context.Context, channel *Channel, session *AuthSession) (*RechargeInfo, error)

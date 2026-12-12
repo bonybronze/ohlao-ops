@@ -435,6 +435,7 @@ export interface DashboardSummary {
   lowest_balance: DashboardLowest | null
   channels: DashboardChannelStat[]
   recent_rate_changes: RateChangeLog[]
+  today_rate_change_count: number
 }
 
 export interface BalanceTrendPoint {

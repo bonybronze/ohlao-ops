@@ -3,6 +3,7 @@ package api
 import (
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/gin-gonic/gin"
 )
@@ -82,18 +83,27 @@ func dashboardSummary(c *gin.Context, d *Deps) {
 		fail(c, http.StatusInternalServerError, err)
 		return
 	}
+	loc := ohlaoBillingLocation()
+	now := time.Now().In(loc)
+	dayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
+	todayRateChangeCount, err := d.Rates.CountChangesBetween(dayStart, now)
+	if err != nil {
+		fail(c, http.StatusInternalServerError, err)
+		return
+	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"data": gin.H{
-			"total_channels":      len(channels),
-			"active_channels":     activeCount,
-			"failed_channels":     failedCount,
-			"total_balance":       totalBalance,
-			"today_total_cost":    todayTotalCost,
-			"total_cost":          totalCost,
-			"lowest_balance":      lowest,
-			"channels":            stats,
-			"recent_rate_changes": recentChanges,
+			"total_channels":          len(channels),
+			"active_channels":         activeCount,
+			"failed_channels":         failedCount,
+			"total_balance":           totalBalance,
+			"today_total_cost":        todayTotalCost,
+			"total_cost":              totalCost,
+			"lowest_balance":          lowest,
+			"channels":                stats,
+			"recent_rate_changes":     recentChanges,
+			"today_rate_change_count": todayRateChangeCount,
 		},
 	})
 }

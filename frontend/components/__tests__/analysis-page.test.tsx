@@ -118,6 +118,7 @@ describe('AnalysisPage', () => {
         today_actual_cost: 12.5,
         today_billed_cost: 25,
         today_user_billed_cost: 25,
+        today_internal_billed_cost: 75,
         today_profit: 12.5,
         today_requests: 100,
         total_actual_cost: 12.5,
@@ -264,7 +265,10 @@ describe('AnalysisPage', () => {
     expect(screen.getByText('消耗核算口径')).toBeTruthy()
     expect(screen.getByText('现金收支口径')).toBeTruthy()
     expect(screen.getByText('今日渠道收支对比')).toBeTruthy()
-    expect(screen.getByText('今日经营结构')).toBeTruthy()
+    expect(screen.getByText('今日用量分布')).toBeTruthy()
+    expect(screen.getByText('管理员占比')).toBeTruthy()
+    expect(screen.getByText('(75%)')).toBeTruthy()
+    expect(screen.getByText('(25%)')).toBeTruthy()
     expect(screen.getByText('$300.0000')).toBeTruthy()
     expect(screen.getByText('$85.0000')).toBeTruthy()
     expect(screen.getByText('$215.0000')).toBeTruthy()

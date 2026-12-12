@@ -240,15 +240,25 @@ func (d *Dispatcher) DispatchRateEventBatch(ctx context.Context, channel *storag
 }
 
 func (d *Dispatcher) DispatchRateStructureBatch(ctx context.Context, channel *storage.Channel, change RateStructureChange) error {
-	if channel == nil || len(change.Added)+len(change.Removed) == 0 {
+	if channel == nil || len(change.Added)+len(change.Removed)+len(change.Renamed) == 0 {
 		return nil
 	}
 	policy := d.Policy()
 	combined := make([]RateChange, 0, len(change.Added)+len(change.Removed))
-	combined = append(combined, change.Removed...)
+	for _, removed := range change.Removed {
+		removed.Removed = true
+		combined = append(combined, removed)
+	}
 	combined = append(combined, change.Added...)
+	for _, rename := range change.Renamed {
+		combined = append(combined, RateChange{
+			GroupName:    rename.NewGroupName,
+			OldGroupName: rename.OldGroupName,
+			GroupID:      rename.GroupID,
+		})
+	}
 	impact := d.enrichRateImpact(ctx, channel, storage.EventRateStructureChanged, combined)
-	if policy.RelevanceFilterEnabled && impact != nil && !impact.Relevant && !impact.Arbitrage {
+	if policy.RelevanceFilterEnabled && impact != nil && !impact.Relevant && !impact.Arbitrage && len(change.Renamed) == 0 {
 		return nil
 	}
 	probeMsg := Message{Event: storage.EventRateStructureChanged, ChannelID: channel.ID}
@@ -275,7 +285,24 @@ func (d *Dispatcher) DispatchRateStructureBatch(ctx context.Context, channel *st
 			Added:   subsetForSubscriptions(channel.ID, storage.EventRateStructureChanged, change.Added, subs, channelActive),
 			Removed: subsetForSubscriptions(channel.ID, storage.EventRateStructureChanged, change.Removed, subs, channelActive),
 		}
-		if len(matching.Added)+len(matching.Removed) == 0 {
+		for _, rename := range change.Renamed {
+			matched := len(subs) == 0
+			for _, groupName := range []string{rename.OldGroupName, rename.NewGroupName} {
+				stub := Message{
+					Event:     storage.EventRateStructureChanged,
+					ChannelID: channel.ID,
+					ModelName: groupName,
+				}
+				if AnyMatchWithChannelActive(subs, stub, channelActive) {
+					matched = true
+					break
+				}
+			}
+			if matched {
+				matching.Renamed = append(matching.Renamed, rename)
+			}
+		}
+		if len(matching.Added)+len(matching.Removed)+len(matching.Renamed) == 0 {
 			continue
 		}
 		msg := applyImpactToMessage(BuildRateStructureMessage(channel, matching), impact)

@@ -520,10 +520,26 @@ func TestRefreshRatesEmitsRateAddedAndRemoved(t *testing.T) {
 				]}`))
 				return
 			}
-			_, _ = w.Write([]byte(`{"code":0,"message":"success","data":[
+			if n == 2 {
+				_, _ = w.Write([]byte(`{"code":0,"message":"success","data":[
+				{"id":1,"name":"alpha-renamed","description":"a","rate_multiplier":1.0},
 				{"id":2,"name":"beta","description":"b","rate_multiplier":2.0},
 				{"id":3,"name":"gamma","description":"c","rate_multiplier":3.0}
 			]}`))
+				return
+			}
+			if n == 3 {
+				_, _ = w.Write([]byte(`{"code":0,"message":"success","data":[
+				{"id":2,"name":"beta","description":"b","rate_multiplier":2.0},
+				{"id":3,"name":"gamma","description":"c","rate_multiplier":3.0}
+			]}`))
+				return
+			}
+			if n == 4 {
+				_, _ = w.Write([]byte(`{"code":0,"message":"success","data":null}`))
+				return
+			}
+			_, _ = w.Write([]byte(`{"code":0,"message":"success","data":[]}`))
 		case "/api/v1/groups/rates":
 			_, _ = w.Write([]byte(`{"code":0,"message":"success","data":{}}`))
 		case "/api/v1/announcements":
@@ -578,9 +594,11 @@ func TestRefreshRatesEmitsRateAddedAndRemoved(t *testing.T) {
 		if log.Event == storage.EventRateStructureChanged {
 			structureChanged++
 			if !strings.Contains(log.Subject, "[分组变动通知]") ||
-				!strings.Contains(log.Subject, "新增 1 / 删除 1") ||
+				!strings.Contains(log.Subject, "新增 1 / 改名 1 / 移除 0") ||
 				!strings.Contains(log.Body, "gamma") ||
-				!strings.Contains(log.Body, "alpha") {
+				!strings.Contains(log.Body, "alpha") ||
+				!strings.Contains(log.Body, "alpha-renamed") ||
+				strings.Contains(log.Body, "核对这些原名称是否存在") {
 				t.Fatalf("unexpected structure change log = %#v", log)
 			}
 		}
@@ -588,11 +606,45 @@ func TestRefreshRatesEmitsRateAddedAndRemoved(t *testing.T) {
 	if structureChanged != 1 {
 		t.Fatalf("structureChanged=%d logs=%#v", structureChanged, logs)
 	}
-	if got := webhookHits.Load(); got != 1 {
-		t.Fatalf("webhook hits = %d, want 1", got)
+	list, err := rates.ListByChannel(ch.ID)
+	if err != nil {
+		t.Fatalf("list renamed rates: %v", err)
+	}
+	var renamedSnapshot *storage.RateSnapshot
+	for i := range list {
+		if list[i].ModelName == "alpha-renamed" {
+			renamedSnapshot = &list[i]
+		}
+	}
+	if renamedSnapshot == nil || renamedSnapshot.UpstreamGroupID != 1 {
+		t.Fatalf("renamed rate snapshot = %#v", renamedSnapshot)
 	}
 
-	list, err := rates.ListByChannel(ch.ID)
+	if err := svc.RefreshRates(context.Background(), ch); err != nil {
+		t.Fatalf("third refresh: %v", err)
+	}
+	logs, err = notifies.ListLogs(20)
+	if err != nil {
+		t.Fatalf("list removal logs: %v", err)
+	}
+	var sawTrueRemoval bool
+	for _, log := range logs {
+		if log.Event == storage.EventRateStructureChanged &&
+			strings.Contains(log.Subject, "移除 1") && strings.Contains(log.Body, "alpha-renamed") {
+			sawTrueRemoval = true
+		}
+	}
+	if !sawTrueRemoval {
+		t.Fatalf("stable-ID removal was not reported: %#v", logs)
+	}
+	if got := webhookHits.Load(); got != 2 {
+		t.Fatalf("webhook hits = %d, want 2", got)
+	}
+	if err := svc.RefreshRates(context.Background(), ch); err == nil {
+		t.Fatal("invalid upstream response must fail while preserving existing snapshots")
+	}
+
+	list, err = rates.ListByChannel(ch.ID)
 	if err != nil {
 		t.Fatalf("list rates: %v", err)
 	}
@@ -605,6 +657,146 @@ func TestRefreshRatesEmitsRateAddedAndRemoved(t *testing.T) {
 	}
 	if !got["beta"] || !got["gamma"] || got["alpha"] {
 		t.Fatalf("rate snapshots = %#v", got)
+	}
+	var latestLog storage.MonitorLog
+	if err := db.Where("channel_id = ? AND job = ?", ch.ID, storage.MonitorJobRates).Order("id desc").First(&latestLog).Error; err != nil {
+		t.Fatalf("load latest monitor log: %v", err)
+	}
+	if latestLog.Success || latestLog.ErrorMessage == "" {
+		t.Fatalf("invalid response should be recorded as failure: %+v", latestLog)
+	}
+	for i := 0; i < 2; i++ {
+		if err := svc.RefreshRates(context.Background(), ch); err != nil {
+			t.Fatalf("complete empty group list: %v", err)
+		}
+		if list, err := rates.ListByChannel(ch.ID); err != nil || len(list) != 0 {
+			t.Fatalf("expected no remaining groups: %+v %v", list, err)
+		}
+	}
+	if logs, err := notifies.ListLogs(20); err != nil || len(logs) == 0 || !strings.Contains(logs[0].Subject, "移除 2") {
+		t.Fatalf("final removals: %+v %v", logs, err)
+	}
+}
+
+func TestRateIdentityAndLegacyRecovery(t *testing.T) {
+	db := openTestDB(t)
+	rates := storage.NewRates(db)
+	now := time.Now()
+	prev := []storage.RateSnapshot{{ChannelID: 7, UpstreamGroupID: 21, ModelName: "one", Ratio: 1}, {ChannelID: 7, UpstreamGroupID: 22, ModelName: "two", Ratio: 2}}
+	if err := db.Create(&prev).Error; err != nil {
+		t.Fatal(err)
+	}
+	keys := []storage.OHLaoUpstreamKeySnapshot{
+		{ChannelID: 7, UpstreamKeyID: 10, KeyName: "A", UpstreamGroup: "one", UpstreamGroupID: 21, LastSeenAt: now},
+		{ChannelID: 7, UpstreamKeyID: 11, KeyName: "B", UpstreamGroup: "two", UpstreamGroupID: 22, LastSeenAt: now},
+		{ChannelID: 7, UpstreamKeyID: 12, KeyName: "C", UpstreamGroup: "gone", UpstreamGroupID: 23, LastSeenAt: now},
+	}
+	if err := db.Create(&keys).Error; err != nil {
+		t.Fatal(err)
+	}
+	alerts := []storage.OHLaoAutopilotAction{
+		{ChannelID: 7, Kind: "upstream_removed", Status: "pending", Title: "old", Summary: "在用密钥 A 绑定的上游分组已从渠道列表消失", CreatedAt: now.Add(-time.Hour)},
+		{ChannelID: 7, Kind: "upstream_removed", Status: "pending", UpstreamGroupID: 23, UpstreamKeyID: 12},
+		{ChannelID: 8, Kind: "upstream_removed", Status: "pending", UpstreamGroupID: 21},
+		{ChannelID: 7, Kind: "upstream_removed", Status: "dismissed", UpstreamGroupID: 21},
+	}
+	if err := db.Create(&alerts).Error; err != nil {
+		t.Fatal(err)
+	}
+	input := connector.RateCollection{Complete: true, Items: []connector.RateResult{{GroupID: 21, ModelName: "two", Ratio: 1}, {GroupID: 22, ModelName: "one", Ratio: 2}}}
+	batch, changes, structure, err := planRateSync(7, prev, input, now)
+	if err != nil || len(changes) != 0 || len(structure.Removed)+len(structure.Added) != 0 || len(structure.Renamed) != 2 {
+		t.Fatalf("swap: %+v %v", structure, err)
+	}
+	if err := rates.SyncChannelRates(7, batch); err != nil {
+		t.Fatal(err)
+	}
+	var got []storage.OHLaoUpstreamKeySnapshot
+	if err := db.Order("id").Find(&got).Error; err != nil || got[0].UpstreamGroup != "two" || got[1].UpstreamGroup != "one" {
+		t.Fatalf("keys: %+v %v", got, err)
+	}
+	var audit []storage.OHLaoAutopilotAction
+	if err := db.Order("id").Find(&audit).Error; err != nil || audit[0].Status != "resolved" || !strings.Contains(audit[0].BeforeJSON, "old") || audit[1].Status != "pending" || audit[2].Status != "pending" || audit[3].Status != "dismissed" {
+		t.Fatalf("recovery: %+v %v", audit, err)
+	}
+	input.Items[0].GroupID = 24
+	current, err := rates.ListByChannel(7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	batch, _, structure, err = planRateSync(7, current, input, now)
+	if err != nil || len(structure.Removed) != 1 || structure.Removed[0].GroupID != 21 || len(structure.Added) != 1 || structure.Added[0].GroupID != 24 {
+		t.Fatalf("name reuse: %+v %v", structure, err)
+	}
+	if err := rates.SyncChannelRates(7, batch); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestNameOnlyRatesDoNotInventRemovals(t *testing.T) {
+	prev := []storage.RateSnapshot{{ID: 1, ModelName: "old"}}
+	for _, id := range []int64{0, 44} {
+		input := connector.RateCollection{Complete: true, Items: []connector.RateResult{{ModelName: "new", GroupID: id}}}
+		batch, _, structure, err := planRateSync(1, prev, input, time.Now())
+		if err != nil || len(structure.Removed)+len(structure.Added) != 0 || len(batch.CreateSnapshots) != 1 || len(batch.DeleteModels) != 1 {
+			t.Fatalf("legacy: %+v %+v %v", batch, structure, err)
+		}
+	}
+}
+
+func TestRefreshRatesDoesNotDeleteFromPartialAPIKeyRates(t *testing.T) {
+	defer outbound.SetAllowPrivateTargetsForTest(true)()
+	db := openTestDB(t)
+	channels := storage.NewChannels(db)
+	rates := storage.NewRates(db)
+	monitorLogs := storage.NewMonitorLogs(db)
+	cipher, err := crypto.NewCipher("secret")
+	if err != nil {
+		t.Fatalf("cipher: %v", err)
+	}
+
+	apiSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1/usage":
+			_, _ = w.Write([]byte(`{"mode":"unrestricted","isValid":true,"balance":10,"remaining":10}`))
+		case "/v1/sub2api/billing":
+			_, _ = w.Write([]byte(`{"object":"sub2api.key_billing","group_id":2,"group_name":"beta","group_rate_multiplier":2}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer apiSrv.Close()
+
+	ch := &storage.Channel{
+		Name:           "key-only",
+		Type:           storage.ChannelTypeSub2API,
+		SiteURL:        apiSrv.URL,
+		PasswordCipher: mustEncrypt(t, cipher, `{"api_key":"sk-test"}`),
+		CredentialMode: storage.CredentialModeToken,
+		MonitorEnabled: true,
+	}
+	if err := channels.Create(ch); err != nil {
+		t.Fatalf("create channel: %v", err)
+	}
+	if err := db.Create(&[]storage.RateSnapshot{
+		{ChannelID: ch.ID, UpstreamGroupID: 1, ModelName: "alpha", Ratio: 1},
+		{ChannelID: ch.ID, UpstreamGroupID: 2, ModelName: "beta", Ratio: 2},
+	}).Error; err != nil {
+		t.Fatalf("create rate snapshots: %v", err)
+	}
+
+	channelSvc := channel.NewService(channels, storage.NewAuthSessions(db), storage.NewCaptchas(db), rates, monitorLogs, cipher)
+	svc := NewService(channels, nil, rates, monitorLogs, channelSvc, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err := svc.RefreshRates(context.Background(), ch); err != nil {
+		t.Fatalf("refresh rates: %v", err)
+	}
+
+	list, err := rates.ListByChannel(ch.ID)
+	if err != nil {
+		t.Fatalf("list rates: %v", err)
+	}
+	if len(list) != 2 {
+		t.Fatalf("partial API-key list deleted unrelated groups: %#v", list)
 	}
 }
 
@@ -826,11 +1018,11 @@ func TestRateEventSubscriptionFiltersGroups(t *testing.T) {
 		if log.Event != storage.EventRateStructureChanged {
 			continue
 		}
-		if strings.Contains(log.Subject, "新增 1 / 删除 0") &&
+		if strings.Contains(log.Subject, "新增 1 / 移除 0") &&
 			strings.Contains(log.Body, "beta") {
 			foundAddedBeta = true
 		}
-		if strings.Contains(log.Subject, "新增 0 / 删除 1") &&
+		if strings.Contains(log.Subject, "新增 0 / 移除 1") &&
 			strings.Contains(log.Body, "beta") {
 			foundRemovedBeta = true
 		}

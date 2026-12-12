@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Author: ohlao](https://img.shields.io/badge/Author-ohlao-111827.svg)
-[![Release: v1.7.5](https://img.shields.io/badge/Release-v1.7.5-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.7.5)
+[![Release: v1.7.6](https://img.shields.io/badge/Release-v1.7.6-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.7.6)
 ![QQ交流群: 260789529](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-260789529-12B7F5.svg)
 
 API 中转运维、安全防护、动态调度与双轨核账工作台（MIT License）。支持 **纯上游独立运行** 与 **Sub2API / NewAPI 深度联动**，通过多架构 Docker 镜像常驻运行，使用浏览器管理。
@@ -61,7 +61,7 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 | **Sub2API 同机共享** | `docker compose -f deploy/docker-compose.sub2api-shared.yml up -d` | 内网零公网暴露直连同机 Sub2API（推荐） |
 
 > 首次部署先执行 `cp .env.example .env` 修改 `APP_SECRET`、`ADMIN_PASSWORD` 与 `OPS_DATABASE_PASSWORD`。
-> 预构建多架构镜像：`docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.7.5`；如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
+> 预构建多架构镜像：`docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.7.6`；如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
 > 从 v1.7.5 起停止维护和分发桌面客户端。关闭浏览器不影响服务端监测；生产推荐 PostgreSQL。
 
 ---
@@ -80,7 +80,9 @@ python scripts/release.py verify
 - 详细文档：[快速开始](docs/quickstart.md) · [Sub2API 联动教程](docs/sub2api-integration.md) · [反向代理与子路径](docs/reverse-proxy.md) · [系统架构](docs/architecture.md) · [部署说明](deploy/README.md) · [模块约定](DESIGN.md) · [安全报告](SECURITY.md)
 
 <details>
-<summary>历史版本更新记录（v1.1.0 ~ v1.7.5）</summary>
+<summary>历史版本更新记录（v1.1.0 ~ v1.7.6）</summary>
+
+- **v1.7.6**：按渠道和上游分组 ID 同步改名，修复零倍率和局部列表触发移除告警的问题，自动结案已恢复的在用分组告警。管理员用量包含订阅消耗，客户营业收入单独核算。修正待办、简报、当日倍率变化和有效订阅总数。
 
 - **v1.7.5**：集中修复智能调控和上游倍率核验：关闭或 Observe 模式继续生成建议，自动写入统一受执行闸门控制；修正充值折扣成本、账单配对和暗涨熔断证据；组内写入采用事务与 outbox，操作前记录意图，未知结果冻结同轮后续自动写入；加固 Key 清单完整性、手工暂停/换 Key/分组锁保护，并合入软删除分组查询修复。停止维护桌面客户端，移除启动器、窗口桥接、退出接口和桌面打包流水线，统一采用服务端常驻与浏览器访问。完整边界见 [Sub2API 接入说明](docs/sub2api-integration.md)。
 

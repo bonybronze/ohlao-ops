@@ -4,7 +4,7 @@ import { memo, useMemo, type ReactNode } from "react"
 import { ArrowUpRight, CircleDollarSign, DollarSign, Scale, ShieldCheck, Wallet } from "lucide-react"
 import { Card } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
-import { useDashboardSummary, useOHLaoBillingSummary, useRateChanges } from "@/lib/queries"
+import { useDashboardSummary, useOHLaoBillingSummary } from "@/lib/queries"
 import { money } from "@/lib/format"
 import type { LucideIcon } from "lucide-react"
 
@@ -16,12 +16,6 @@ interface SecondaryKpi {
   iconColor: string
   footer: ReactNode
   dots?: Array<"success" | "danger" | "idle">
-}
-
-function countTodayChanges(changes: { changed_at: string }[]) {
-  const startOfDay = new Date()
-  startOfDay.setHours(0, 0, 0, 0)
-  return changes.filter((c) => new Date(c.changed_at) >= startOfDay).length
 }
 
 function buildHealthDots(active: number, failed: number, total: number, count = 12): Array<"success" | "danger" | "idle"> {
@@ -38,7 +32,6 @@ function buildHealthDots(active: number, failed: number, total: number, count = 
 export const KpiRow = memo(function KpiRow() {
   const summary = useDashboardSummary()
   const billing = useOHLaoBillingSummary()
-  const recentChanges = useRateChanges(1, 100)
 
   const data = summary.data
   const total = data?.total_channels ?? 0
@@ -53,10 +46,7 @@ export const KpiRow = memo(function KpiRow() {
   const todayRevenue = billing.data?.today_customer_revenue ?? 0
   const todaySpread = todayRevenue - todayTotalCost
 
-  const todayChangeCount = useMemo(
-    () => countTodayChanges(recentChanges.data?.items ?? []),
-    [recentChanges.data?.items],
-  )
+  const todayChangeCount = data?.today_rate_change_count ?? 0
   const healthDots = useMemo(
     () => buildHealthDots(active, failed, total, 12),
     [active, failed, total],
