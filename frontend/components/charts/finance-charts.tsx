@@ -412,10 +412,10 @@ export const FinanceBreakdownDonutCard = memo(function FinanceBreakdownDonutCard
               暂无构成
             </div>
           )}
-          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+          {validSlices.length > 0 && <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
             <span className="text-[0.75rem] text-muted-foreground">{centerLabel}</span>
             <span className={cn("font-mono text-base font-bold tabular-nums", toneClass)}>{centerValue}</span>
-          </div>
+          </div>}
         </div>
 
         <div className="space-y-1.5 border-t border-border/60 pt-2.5 text-xs">

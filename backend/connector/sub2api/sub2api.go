@@ -696,6 +696,9 @@ func (c *Client) GetRates(ctx context.Context, ch *connector.Channel, session *c
 	if err := json.Unmarshal(availBody, &groups); err != nil {
 		return connector.RateCollection{}, fmt.Errorf("sub2api groups available decode: %w", err)
 	}
+	if groups == nil {
+		return connector.RateCollection{}, errors.New("sub2api groups available: expected an array")
+	}
 
 	overrides := map[string]float64{}
 	if ratesBody, err := c.getJSON(ctx, site+"/api/v1/groups/rates", session); err == nil {

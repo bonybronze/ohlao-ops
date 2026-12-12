@@ -530,7 +530,7 @@ func (c *Client) GetRates(ctx context.Context, ch *connector.Channel, session *c
 				Ratio:     pricing.GroupRatio[name],
 			})
 		}
-		return connector.RateCollection{Items: out, Complete: true}, nil
+		return connector.RateCollection{Items: out, Complete: pricing.GroupRatio != nil}, nil
 	}
 	body, err := c.getJSON(ctx, strings.TrimRight(ch.SiteURL, "/")+"/api/user/self/groups", session)
 	if err != nil {
@@ -545,7 +545,7 @@ func (c *Client) GetRates(ctx context.Context, ch *connector.Channel, session *c
 		return connector.RateCollection{}, fmt.Errorf("newapi groups decode: %w", err)
 	}
 	out := make([]connector.RateResult, 0, len(raw))
-	complete := true
+	complete := raw != nil
 	for name, v := range raw {
 		var ratio float64
 		if err := json.Unmarshal(v.Ratio, &ratio); err != nil {

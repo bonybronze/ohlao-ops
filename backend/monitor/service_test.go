@@ -535,6 +535,10 @@ func TestRefreshRatesEmitsRateAddedAndRemoved(t *testing.T) {
 			]}`))
 				return
 			}
+			if n == 4 {
+				_, _ = w.Write([]byte(`{"code":0,"message":"success","data":null}`))
+				return
+			}
 			_, _ = w.Write([]byte(`{"code":0,"message":"success","data":[]}`))
 		case "/api/v1/groups/rates":
 			_, _ = w.Write([]byte(`{"code":0,"message":"success","data":{}}`))
@@ -637,7 +641,7 @@ func TestRefreshRatesEmitsRateAddedAndRemoved(t *testing.T) {
 		t.Fatalf("webhook hits = %d, want 2", got)
 	}
 	if err := svc.RefreshRates(context.Background(), ch); err == nil {
-		t.Fatal("empty upstream group list must fail while preserving existing snapshots")
+		t.Fatal("invalid upstream response must fail while preserving existing snapshots")
 	}
 
 	list, err = rates.ListByChannel(ch.ID)
@@ -658,8 +662,19 @@ func TestRefreshRatesEmitsRateAddedAndRemoved(t *testing.T) {
 	if err := db.Where("channel_id = ? AND job = ?", ch.ID, storage.MonitorJobRates).Order("id desc").First(&latestLog).Error; err != nil {
 		t.Fatalf("load latest monitor log: %v", err)
 	}
-	if latestLog.Success || !strings.Contains(latestLog.ErrorMessage, "保留已有快照") {
-		t.Fatalf("empty result should be recorded as a retained-snapshot failure: %+v", latestLog)
+	if latestLog.Success || latestLog.ErrorMessage == "" {
+		t.Fatalf("invalid response should be recorded as failure: %+v", latestLog)
+	}
+	for i := 0; i < 2; i++ {
+		if err := svc.RefreshRates(context.Background(), ch); err != nil {
+			t.Fatalf("complete empty group list: %v", err)
+		}
+		if list, err := rates.ListByChannel(ch.ID); err != nil || len(list) != 0 {
+			t.Fatalf("expected no remaining groups: %+v %v", list, err)
+		}
+	}
+	if logs, err := notifies.ListLogs(20); err != nil || len(logs) == 0 || !strings.Contains(logs[0].Subject, "移除 2") {
+		t.Fatalf("final removals: %+v %v", logs, err)
 	}
 }
 

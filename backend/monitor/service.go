@@ -539,7 +539,7 @@ func (s *Service) RefreshRates(ctx context.Context, c *storage.Channel) error {
 	if err != nil {
 		return err
 	}
-	if len(results) == 0 && len(existing) > 0 {
+	if !rateCollection.Complete && len(results) == 0 && len(existing) > 0 {
 		err = errors.New("上游倍率列表为空，保留已有快照并自动重试")
 		finished = time.Now()
 		_ = s.monitorLogs.Append(&storage.MonitorLog{
@@ -596,7 +596,7 @@ func planRateSync(channelID uint, existing []storage.RateSnapshot, rateCollectio
 	deduped := make([]connector.RateResult, 0, len(results))
 	posByModel := make(map[string]int, len(results))
 	namesByID := make(map[int64]string, len(results))
-	stableList := rateCollection.Complete && len(results) > 0
+	stableList := rateCollection.Complete && results != nil
 	for _, r := range results {
 		if strings.TrimSpace(r.ModelName) == "" {
 			return storage.RateSyncBatch{}, nil, notify.RateStructureChange{}, errors.New("上游分组名称为空")

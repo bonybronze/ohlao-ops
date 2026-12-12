@@ -489,21 +489,19 @@ export function TodayOperationsDashboard({
     .filter((item) => item.requests > 0 || item.billed_cost > 0 || item.actual_cost > 0 || (item.internal_billed_cost ?? 0) > 0)
     .sort((a, b) => b.billed_cost - a.billed_cost || b.actual_cost - a.actual_cost)
   const channelCustomerBilled = rows.reduce((sum, item) => sum + item.billed_cost, 0)
-  const customerIncome = billing?.today_user_billed_cost ?? billing?.total_user_billed_cost ?? channelCustomerBilled
-  const upstreamDeduction = rows.length > 0
-    ? rows.reduce((sum, item) => sum + item.actual_cost, 0)
-    : billing?.total_actual_cost ?? billing?.today_actual_cost ?? 0
+  const customerIncome = billing?.today_user_billed_cost ?? channelCustomerBilled
+  const upstreamDeduction = billing?.today_actual_cost ?? rows.reduce((sum, item) => sum + item.actual_cost, 0)
   const administratorBilled = billing?.today_internal_billed_cost
-    ?? billing?.total_internal_billed_cost
     ?? rows.reduce((sum, item) => sum + (item.internal_billed_cost ?? 0), 0)
-  const ownedPoolBilled = billing?.total_local_pool_billed_cost ?? billing?.today_local_pool_billed_cost ?? 0
+  const ownedPoolBilled = billing?.today_local_pool_billed_cost ?? 0
+  const usageTotal = customerIncome + administratorBilled
   const profit = customerIncome - upstreamDeduction
   const profitRate = customerIncome > 0 ? profit / customerIncome : null
   const unverifiedCostCount = rows.filter(isBusinessCostUnverified).length
   const issueCount = rows.filter((item) => isBusinessCostUnverified(item) || item.actual_cost > item.billed_cost).length
 
   const metrics = [
-    { label: "今日收入", value: money(customerIncome), hint: "全部外部客户，含自建号池", tone: "text-brand" },
+    { label: "今日收入", value: money(customerIncome), hint: "外部客户按量扣费，含自建号池", tone: "text-brand" },
     { label: "渠道扣款", value: money(upstreamDeduction), hint: "渠道余额实时扣减", tone: "text-warning" },
     {
       label: "今日预估毛利",
@@ -512,7 +510,7 @@ export function TodayOperationsDashboard({
       tone: unverifiedCostCount > 0 ? "text-warning" : businessProfitTextClass(profit),
     },
     { label: "管理员使用", value: money(administratorBilled), hint: "按量与订阅消耗，独立于客户收入", tone: "text-foreground" },
-    { label: "自建号池扣费", value: money(ownedPoolBilled), hint: `${ownedPoolSites.length} 个 CPA / Codex2API 号池，含 OAuth 账号`, tone: "text-brand" },
+    { label: "自建号池用量", value: money(ownedPoolBilled), hint: `${ownedPoolSites.length} 个 CPA / Codex2API 号池，含管理员用量`, tone: "text-brand" },
   ]
 
   return (
@@ -555,15 +553,14 @@ export function TodayOperationsDashboard({
         </div>
         <div className="min-w-0 lg:col-span-5">
           <FinanceBreakdownDonutCard
-            title="今日经营结构"
-            subtitle="消耗口径毛利、上游扣款与内部用量分布"
-            centerLabel="预估毛利率"
-            centerValue={profitRate != null ? formatPercent(profitRate) : "—"}
-            centerTone={profit < 0 ? "danger" : issueCount > 0 ? "warning" : "success"}
+            title="今日用量分布"
+            subtitle="客户按量扣费与管理员用量，客户订阅另计"
+            centerLabel="管理员占比"
+            centerValue={usageTotal > 0 ? formatPercent(administratorBilled / usageTotal) : "—"}
+            centerTone="brand"
             slices={[
-              { name: "预估净毛利", value: Math.max(profit, 0), color: "var(--success)" },
-              { name: "渠道扣款", value: Math.max(upstreamDeduction, 0), color: "var(--warning)" },
-              { name: "管理员使用", value: Math.max(administratorBilled, 0), color: "var(--chart-3)" },
+              { name: "客户按量扣费", value: customerIncome, color: "var(--success)" },
+              { name: "管理员用量", value: administratorBilled, color: "var(--chart-3)" },
             ]}
             dotMatrixLabel={rows.length > 0 ? `渠道健康分布：${rows.length - issueCount} 正常 · ${issueCount} 关注` : undefined}
             dotMatrix={
@@ -612,7 +609,7 @@ export function TodayOperationsDashboard({
                   </TableCell>
                   <TableCell className="text-right font-mono text-xs tabular-nums">{money(item.billed_cost)}</TableCell>
                   <TableCell className="text-right font-mono text-xs tabular-nums">{money(item.actual_cost)}</TableCell>
-                  <TableCell className={cn("text-right font-mono text-xs font-semibold tabular-nums", issue ? "text-warning" : businessProfitTextClass(rowProfit))}>{item.billed_cost <= 0 ? "-" : formatPercent(rowProfit / item.billed_cost)}</TableCell>
+                  <TableCell className={cn("text-right font-mono text-xs font-semibold tabular-nums", issue ? "text-warning" : businessProfitTextClass(rowProfit))}>{issue || item.billed_cost <= 0 ? "-" : formatPercent(rowProfit / item.billed_cost)}</TableCell>
                   <TableCell className="text-right font-mono text-xs tabular-nums">{money(item.internal_billed_cost ?? 0)}</TableCell>
                   <TableCell className="pr-4 text-right">
                     <div className="flex items-center justify-end gap-2">
