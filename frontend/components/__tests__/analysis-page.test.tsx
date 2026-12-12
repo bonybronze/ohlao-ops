@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import AnalysisPage from '@/app/analysis-page'
@@ -120,6 +120,9 @@ describe('AnalysisPage', () => {
         today_user_billed_cost: 25,
         today_internal_billed_cost: 75,
         today_profit: 12.5,
+        profit_verified: true,
+        unverified_cost_channels: 0,
+        today_profit_rate: 0.5,
         today_requests: 100,
         total_actual_cost: 12.5,
         total_billed_cost: 25,
@@ -263,6 +266,8 @@ describe('AnalysisPage', () => {
       Boolean(statusEl.compareDocumentPosition(dualTrackSection) & Node.DOCUMENT_POSITION_FOLLOWING),
     ).toBe(true)
     expect(screen.getByText('消耗核算口径')).toBeTruthy()
+    expect(within(dualTrackSection).getByText('账面毛利')).toBeTruthy()
+    expect(within(dualTrackSection).getByText('毛利率 50.0%')).toBeTruthy()
     expect(screen.getByText('现金收支口径')).toBeTruthy()
     expect(screen.getByText('今日渠道收支对比')).toBeTruthy()
     expect(screen.getByText('今日用量分布')).toBeTruthy()
@@ -287,7 +292,30 @@ describe('AnalysisPage', () => {
     expect(screen.getByText('$180.0000')).toBeTruthy()
   })
 
+  it('keeps the real-time margin provisional when the server reports missing costs outside the visible rows', () => {
+    const monitor = mockUseOHLaoRateMonitor()
+    Object.assign(monitor.data.billing, { profit_verified: false, unverified_cost_channels: 1, today_profit_rate: undefined })
+    render(<MemoryRouter><AnalysisPage /></MemoryRouter>)
+    const comparison = within(screen.getByRole('region', { name: '双轨经营对照' }))
+    expect(comparison.getByText('预估毛利')).toBeTruthy()
+    expect(comparison.getByText('1 个渠道成本未齐')).toBeTruthy()
+    expect(comparison.queryByText('账面毛利')).toBeNull()
+    expect(screen.queryByText(/^毛利率 /)).toBeNull()
+    expect(screen.getAllByText(/1 个渠道成本未齐/)).toHaveLength(2)
+  })
+
+  it('does not present missing snapshot values as zero revenue, cost or profit', () => {
+    const monitor = mockUseOHLaoRateMonitor()
+    monitor.data.has_snapshot = false
+    render(<MemoryRouter><AnalysisPage /></MemoryRouter>)
+    const comparison = within(screen.getByRole('region', { name: '双轨经营对照' }))
+    expect(comparison.getAllByText('—')).toHaveLength(3)
+    expect(comparison.queryByText('$0.0000')).toBeNull()
+  })
+
   it('switches to monthly range, requests closures with include_details=false, and links to channel ranking page', async () => {
+    const monitor = mockUseOHLaoRateMonitor()
+    Object.assign(monitor.data.billing, { profit_verified: false, unverified_cost_channels: 1 })
     render(
       <MemoryRouter>
         <AnalysisPage />
@@ -305,6 +333,10 @@ describe('AnalysisPage', () => {
     expect(requestedPath).toContain('range=month')
 
     expect(await screen.findByText('每日收入、成本与利润趋势')).toBeTruthy()
+    const comparison = within(screen.getByRole('region', { name: '双轨经营对照' }))
+    expect(comparison.getByText('账面毛利')).toBeTruthy()
+    expect(comparison.getByText('毛利率 58.3%')).toBeTruthy()
+    expect(comparison.queryByText('1 个渠道成本未齐')).toBeNull()
     expect(screen.getByText('账期收支与成本结构')).toBeTruthy()
     expect(screen.getByText('渠道累计毛利分布')).toBeTruthy()
     const rankLink = screen.getByRole('link', { name: /查看全部渠道排行/ })

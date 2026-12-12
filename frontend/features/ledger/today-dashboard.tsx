@@ -33,6 +33,7 @@ import {
   formatPercent,
   isBusinessCostUnverified,
   ownedPoolKindLabel,
+  todayMargin,
   type BillingRangeKey,
 } from "@/features/operations/shared"
 import { BusinessFinanceMetric } from "@/features/operations/ui-controls"
@@ -495,9 +496,8 @@ export function TodayOperationsDashboard({
     ?? rows.reduce((sum, item) => sum + (item.internal_billed_cost ?? 0), 0)
   const ownedPoolBilled = billing?.today_local_pool_billed_cost ?? 0
   const usageTotal = customerIncome + administratorBilled
-  const profit = customerIncome - upstreamDeduction
-  const profitRate = customerIncome > 0 ? profit / customerIncome : null
-  const unverifiedCostCount = rows.filter(isBusinessCostUnverified).length
+  const profit = billing?.today_profit ?? (customerIncome - upstreamDeduction)
+  const { costNotice, profitRate } = todayMargin(billing, businessChannels)
   const issueCount = rows.filter((item) => isBusinessCostUnverified(item) || item.actual_cost > item.billed_cost).length
 
   const metrics = [
@@ -506,8 +506,8 @@ export function TodayOperationsDashboard({
     {
       label: "今日预估毛利",
       value: money(profit),
-      hint: unverifiedCostCount > 0 ? `${unverifiedCostCount} 个渠道待核对（未扣外购/号池成本）` : profitRate == null ? "暂无客户收入" : `毛利率 ${formatPercent(profitRate)} · 未扣外购成本`,
-      tone: unverifiedCostCount > 0 ? "text-warning" : businessProfitTextClass(profit),
+      hint: costNotice ? `${costNotice}（未扣外购/号池成本）` : profitRate == null ? (customerIncome > 0 ? "未扣外购成本" : "暂无客户收入") : `毛利率 ${formatPercent(profitRate)} · 未扣外购成本`,
+      tone: costNotice ? "text-warning" : businessProfitTextClass(profit),
     },
     { label: "管理员使用", value: money(administratorBilled), hint: "按量与订阅消耗，独立于客户收入", tone: "text-foreground" },
     { label: "自建号池用量", value: money(ownedPoolBilled), hint: `${ownedPoolSites.length} 个 CPA / Codex2API 号池，含管理员用量`, tone: "text-brand" },
@@ -545,7 +545,7 @@ export function TodayOperationsDashboard({
                 primary: Number(billed.toFixed(4)),
                 secondary: Number(actual.toFixed(4)),
                 margin: Number(margin.toFixed(4)),
-                profitRate: billed > 0 ? margin / billed : null,
+                profitRate: !isBusinessCostUnverified(item) && billed > 0 ? margin / billed : null,
               }
             })}
             emptyText={loading ? "正在采集今日渠道对比数据…" : "今日暂无活跃渠道收支数据"}

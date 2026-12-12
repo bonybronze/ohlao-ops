@@ -38,6 +38,7 @@ import {
   isBillingForSelectedRange,
   isOwnedAccountPoolSite,
   todayDateString,
+  todayMargin,
 } from "@/features/operations/shared"
 import { TodayOperationsDashboard } from "@/features/ledger/today-dashboard"
 
@@ -243,7 +244,10 @@ export default function AnalysisPage() {
   const accrualProfit = analysisRange === "today"
     ? (billing?.today_profit ?? 0)
     : (summary?.operating_profit ?? 0)
-  const accrualMarginRate = accrualRevenue > 0 ? accrualProfit / accrualRevenue : null
+  const accrualReady = analysisRange === "today" ? Boolean(billing) : Boolean(summary)
+  const { costNotice, profitRate: accrualMarginRate } = analysisRange === "today"
+    ? todayMargin(billing, currentRateMonitor?.business_channels ?? [])
+    : { costNotice: null, profitRate: summary?.profit_rate }
   const cashflowData = cashflow.data
   const cashIn = cashflowData?.cash_in
   const onlineRevenue = cashIn
@@ -381,30 +385,32 @@ export default function AnalysisPage() {
             <Badge variant="outline" className="shrink-0 whitespace-nowrap text-[0.75rem]">Accrual / Usage</Badge>
           </CardHeader>
           <CardContent className="space-y-2.5 px-4 py-3">
-            <div className="grid grid-cols-3 gap-3">
+            <div className="ops-track-metrics">
               <div>
                 <p className="text-[0.75rem] text-muted-foreground">消耗计费收入</p>
                 <p className="mt-1 font-mono text-base font-semibold text-brand tabular-nums">
-                  {money(accrualRevenue, { precise: true })}
+                  {accrualReady ? money(accrualRevenue, { precise: true }) : "—"}
                 </p>
               </div>
               <div>
                 <p className="text-[0.75rem] text-muted-foreground">消耗对应成本</p>
                 <p className="mt-1 font-mono text-base font-semibold text-warning tabular-nums">
-                  {money(accrualCost, { precise: true })}
+                  {accrualReady ? money(accrualCost, { precise: true }) : "—"}
                 </p>
               </div>
               <div>
-                <p className="text-[0.75rem] text-muted-foreground">账面毛利</p>
-                <p className={cn("mt-1 font-mono text-base font-semibold tabular-nums", accrualProfit < 0 ? "text-danger" : "text-success")}>
-                  {money(accrualProfit, { precise: true })}
+                <p className="text-[0.75rem] text-muted-foreground">{costNotice ? "预估毛利" : "账面毛利"}</p>
+                <p className={cn("mt-1 font-mono text-base font-semibold tabular-nums", costNotice ? "text-warning" : accrualProfit < 0 ? "text-danger" : "text-success")}>
+                  {accrualReady ? money(accrualProfit, { precise: true }) : "—"}
                 </p>
-                {accrualMarginRate != null ? (
+                {costNotice ? (
+                  <p className="text-[0.75rem] text-warning">{costNotice}</p>
+                ) : accrualMarginRate != null ? (
                   <p className="text-[0.75rem] text-muted-foreground">毛利率 {percentText(accrualMarginRate)}</p>
                 ) : null}
               </div>
             </div>
-            {accrualRevenue > 0 || accrualCost > 0 ? (
+            {!costNotice && (accrualRevenue > 0 || accrualCost > 0) ? (
               <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-muted/50" aria-hidden="true">
                 <span
                   className="h-full bg-warning/80 transition-all"
@@ -470,7 +476,7 @@ export default function AnalysisPage() {
             </div>
           </CardHeader>
           <CardContent className="space-y-2.5 px-4 py-3">
-            <div className="grid grid-cols-3 gap-3">
+            <div className="ops-track-metrics">
               <div>
                 <p className="text-[0.75rem] text-muted-foreground">实收现金（含已选入账）</p>
                 <p className="mt-1 font-mono text-base font-semibold text-brand tabular-nums">
