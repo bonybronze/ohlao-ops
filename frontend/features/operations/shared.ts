@@ -283,6 +283,13 @@ export function isBusinessCostUnverified(item: OHLaoBusinessAnalysisItem) {
   return item.profit_comparable === false || Boolean(item.cost_disputed) || Boolean(item.cost_coverage_incomplete)
 }
 
+export function todayMargin(billing: OHLaoRateMonitorBilling | undefined, channels: OHLaoBusinessAnalysisItem[]) {
+  // Older snapshots only carry the per-channel verification flags.
+  const count = billing?.unverified_cost_channels ?? channels.filter(isBusinessCostUnverified).length
+  const costNotice = count > 0 ? `${count} 个渠道成本未齐` : billing?.profit_verified === false ? "成本未核定" : null
+  return { costNotice, profitRate: costNotice ? null : billing?.today_profit_rate ?? null }
+}
+
 export function p50(values: number[]) {
   const sorted = values.filter((v) => Number.isFinite(v) && v > 0).sort((a, b) => a - b)
   if (sorted.length === 0) return null

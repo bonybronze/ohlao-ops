@@ -95,6 +95,8 @@ export interface OHLaoBusinessExternalCostSnapshot {
 }
 
 export interface OHLaoRateMonitorBilling {
+  profit_verified?: boolean
+  unverified_cost_channels?: number
   today_actual_cost: number
   today_billed_cost: number
   today_standard_cost?: number
