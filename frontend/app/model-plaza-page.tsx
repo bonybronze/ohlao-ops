@@ -36,6 +36,9 @@ type UpstreamModelRow = {
   CompletionRatio: number
   ModelPrice: number
   QuotaType: number
+  PricingJSON: string
+  OfficialJSON: string
+  RawJSON: string
   FetchedAt: string
 }
 
@@ -50,15 +53,51 @@ type VendorSummary = { vendor: string; models: number }
 
 const PAGE_SIZE = 50
 
+function groupRatioOf(row: UpstreamModelRow): number {
+  if (!row.PricingJSON) return 0
+  try {
+    const parsed = JSON.parse(row.PricingJSON) as { group_ratio?: number }
+    return Number(parsed?.group_ratio ?? 0)
+  } catch {
+    return 0
+  }
+}
+
+function billingLabel(row: UpstreamModelRow) {
+  const mode = (row.BillingMode || "").toLowerCase()
+  if (mode === "token") return "按量"
+  if (mode === "per_second") return "按秒"
+  if (mode === "per_request") return "按次"
+  if (mode === "tiered_expr") return "表达式"
+  if (mode) return mode
+  return row.QuotaType === 1 ? "按次" : "按量"
+}
+
 function formatPrice(row: UpstreamModelRow) {
-  if (row.ModelPrice > 0) return `$${row.ModelPrice} / 次`
-  if (row.PerRequestPrice > 0) return `$${row.PerRequestPrice} / 请求`
+  if (row.ModelPrice > 0) return `${row.ModelPrice} / 次`
+  if (row.PerRequestPrice > 0) return `${row.PerRequestPrice} / 请求`
   if (row.InputPrice > 0 || row.OutputPrice > 0) {
     const input = (row.InputPrice * 1_000_000).toFixed(4)
     const output = (row.OutputPrice * 1_000_000).toFixed(4)
-    return `$${input} / $${output} 每百万 token`
+    const official = (() => {
+      if (!row.OfficialJSON) return ""
+      try {
+        const parsed = JSON.parse(row.OfficialJSON) as { input_price?: number; output_price?: number }
+        if (!parsed?.input_price && !parsed?.output_price) return ""
+        return `｜官方 ${((parsed.input_price ?? 0) * 1_000_000).toFixed(4)} / ${((parsed.output_price ?? 0) * 1_000_000).toFixed(4)}`
+      } catch {
+        return ""
+      }
+    })()
+    return `${input} / ${output} 每百万${official}`
   }
-  if (row.ModelRatio > 0) return `倍率 ${row.ModelRatio}`
+  if (row.ModelRatio > 0) {
+    const groupRatio = groupRatioOf(row)
+    const effective = groupRatio > 0 ? ` × 分组 ${groupRatio} = ${(row.ModelRatio * groupRatio).toFixed(4)}` : ""
+    const expr = row.BillingExpr ? `｜${row.BillingExpr}` : ""
+    return `倍率 ${row.ModelRatio}${effective}${expr}`
+  }
+  if (row.BillingExpr) return row.BillingExpr
   return "-"
 }
 
@@ -274,7 +313,7 @@ export function ModelPlazaPage() {
                       ) : null}
                     </td>
                     <td className="px-3 py-2 whitespace-nowrap">{row.Vendor || "—"}</td>
-                    <td className="px-3 py-2 whitespace-nowrap">{row.BillingMode || (row.QuotaType === 1 ? "按次" : "按量")}</td>
+                    <td className="px-3 py-2 whitespace-nowrap">{billingLabel(row)}</td>
                     <td className="px-3 py-2 whitespace-nowrap">{formatPrice(row)}</td>
                     <td className="max-w-[380px] px-3 py-2 text-xs text-muted-foreground">
                       <span className="line-clamp-2" title={row.Description}>
