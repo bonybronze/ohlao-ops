@@ -124,6 +124,7 @@ func Run(ctx context.Context, opts Options) error {
 	announcements := storage.NewUpstreamAnnouncements(db)
 	rates := storage.NewRates(db)
 	monLogs := storage.NewMonitorLogs(db)
+	upstreamModels := storage.NewUpstreamModels(db)
 
 	channelSvc := channel.NewService(channels, authSessions, captchas, rates, monLogs, cipher)
 	channelSvc.UpdateProxyConfig(cfg.Proxy)
@@ -247,6 +248,7 @@ func Run(ctx context.Context, opts Options) error {
 		Announcements: announcements,
 		Rates:         rates,
 		MonLogs:       monLogs,
+		UpstreamModels: upstreamModels,
 		ChannelSvc:    channelSvc,
 		Monitor:       monitorSvc,
 		Dispatcher:    dispatcher,

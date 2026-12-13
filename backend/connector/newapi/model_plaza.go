@@ -1,0 +1,175 @@
+package newapi
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"sort"
+	"strconv"
+	"strings"
+
+	"github.com/bejix/upstream-ops/backend/connector"
+)
+
+type newapiPlazaVendor struct {
+	ID   int    `json:"id"`
+	Name string `json:"name"`
+}
+
+type newapiPlazaItem struct {
+	ModelName              string          `json:"model_name"`
+	Description            string          `json:"description"`
+	VendorID               int             `json:"vendor_id"`
+	QuotaType              json.RawMessage `json:"quota_type"`
+	ModelRatio             float64         `json:"model_ratio"`
+	ModelPrice             float64         `json:"model_price"`
+	CompletionRatio        float64         `json:"completion_ratio"`
+	EnableGroups           []string        `json:"enable_groups"`
+	SupportedEndpointTypes []string        `json:"supported_endpoint_types"`
+	BillingMode            string          `json:"billing_mode"`
+	BillingExpr            string          `json:"billing_expr"`
+}
+
+type newapiPlazaPayload struct {
+	Data       []newapiPlazaItem   `json:"data"`
+	GroupRatio map[string]float64  `json:"group_ratio"`
+	Vendors    []newapiPlazaVendor `json:"vendors"`
+}
+
+// GetModelPlaza 抓取 newapi 的模型广场（GET /api/pricing，公开接口，不需要登录态）。
+func (c *Client) GetModelPlaza(ctx context.Context, ch *connector.Channel, session *connector.AuthSession) (*connector.ModelPlazaResult, error) {
+	site := strings.TrimRight(ch.SiteURL, "/")
+	raw, err := c.getRaw(ctx, site+"/api/pricing", nil)
+	if err != nil {
+		return nil, fmt.Errorf("newapi pricing: %w", err)
+	}
+
+	var root struct {
+		Success bool   `json:"success"`
+		Message string `json:"message"`
+		newapiPlazaPayload
+	}
+	if err := json.Unmarshal(raw, &root); err != nil {
+		return nil, fmt.Errorf("newapi pricing decode: %w", err)
+	}
+	if !root.Success && len(root.Data) == 0 {
+		// 兼容 {success, data:{data:[...], group_ratio:..., vendors:...}} 的包一层结构。
+		var nested struct {
+			Success bool               `json:"success"`
+			Message string             `json:"message"`
+			Data    newapiPlazaPayload `json:"data"`
+		}
+		if err := json.Unmarshal(raw, &nested); err == nil && len(nested.Data.Data) > 0 {
+			root.Data = nested.Data.Data
+			root.GroupRatio = nested.Data.GroupRatio
+			root.Vendors = nested.Data.Vendors
+			root.Success = nested.Success
+			root.Message = nested.Message
+		}
+	}
+	if len(root.Data) == 0 {
+		if strings.TrimSpace(root.Message) != "" {
+			return nil, fmt.Errorf("newapi pricing: %s", strings.TrimSpace(root.Message))
+		}
+		return nil, fmt.Errorf("newapi pricing: empty model list")
+	}
+
+	vendors := make(map[int]string, len(root.Vendors))
+	for _, vendor := range root.Vendors {
+		if vendor.ID > 0 && strings.TrimSpace(vendor.Name) != "" {
+			vendors[vendor.ID] = strings.TrimSpace(vendor.Name)
+		}
+	}
+
+	out := &connector.ModelPlazaResult{Complete: true, Items: []connector.ModelPlazaModel{}}
+	groupSeen := map[string]bool{}
+	for _, item := range root.Data {
+		name := strings.TrimSpace(item.ModelName)
+		if name == "" {
+			continue
+		}
+		groups := normalizePlazaGroups(item.EnableGroups)
+		if len(groups) == 0 {
+			groups = []string{""}
+		}
+		for _, group := range groups {
+			if group != "" {
+				groupSeen[group] = true
+			}
+			entry := connector.ModelPlazaModel{
+				GroupName:       group,
+				Platform:        "newapi",
+				Name:            name,
+				Description:     strings.TrimSpace(item.Description),
+				Vendor:          vendors[item.VendorID],
+				BillingMode:     strings.TrimSpace(item.BillingMode),
+				BillingExpr:     strings.TrimSpace(item.BillingExpr),
+				Endpoints:       append([]string{}, item.SupportedEndpointTypes...),
+				Groups:          normalizePlazaGroups(item.EnableGroups),
+				ModelRatio:      item.ModelRatio,
+				CompletionRatio: item.CompletionRatio,
+				ModelPrice:      item.ModelPrice,
+				QuotaType:       plazaQuotaType(item.QuotaType),
+				Raw: map[string]any{
+					"model_name":               name,
+					"model_ratio":              item.ModelRatio,
+					"completion_ratio":         item.CompletionRatio,
+					"model_price":              item.ModelPrice,
+					"billing_mode":             item.BillingMode,
+					"billing_expr":             item.BillingExpr,
+					"enable_groups":            item.EnableGroups,
+					"supported_endpoint_types": item.SupportedEndpointTypes,
+				},
+			}
+			if ratio, ok := root.GroupRatio[group]; ok && group != "" {
+				entry.Pricing = map[string]any{"group_ratio": ratio}
+			}
+			out.Items = append(out.Items, entry)
+		}
+	}
+	out.Groups = len(groupSeen)
+	out.Models = len(out.Items)
+	sortPlazaEntries(out.Items)
+	return out, nil
+}
+
+func normalizePlazaGroups(values []string) []string {
+	out := make([]string, 0, len(values))
+	seen := map[string]bool{}
+	for _, value := range values {
+		value = strings.TrimSpace(value)
+		if value == "" || seen[value] {
+			continue
+		}
+		seen[value] = true
+		out = append(out, value)
+	}
+	sort.Strings(out)
+	return out
+}
+
+func plazaQuotaType(raw json.RawMessage) int {
+	if len(raw) == 0 {
+		return 0
+	}
+	var number int
+	if err := json.Unmarshal(raw, &number); err == nil {
+		return number
+	}
+	var text string
+	if err := json.Unmarshal(raw, &text); err == nil {
+		if parsed, err := strconv.Atoi(strings.TrimSpace(text)); err == nil {
+			return parsed
+		}
+	}
+	return 0
+}
+
+func sortPlazaEntries(items []connector.ModelPlazaModel) {
+	sort.SliceStable(items, func(i, j int) bool {
+		if items[i].GroupName != items[j].GroupName {
+			return items[i].GroupName < items[j].GroupName
+		}
+		return items[i].Name < items[j].Name
+	})
+}
