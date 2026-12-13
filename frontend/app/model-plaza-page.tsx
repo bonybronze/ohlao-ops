@@ -312,3 +312,5 @@ export function ModelPlazaPage() {
     </div>
   )
 }
+
+export default ModelPlazaPage
