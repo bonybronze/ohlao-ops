@@ -3,7 +3,9 @@ package newapi
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"net/http"
 	"sort"
 	"strconv"
 	"strings"
@@ -41,7 +43,14 @@ func (c *Client) GetModelPlaza(ctx context.Context, ch *connector.Channel, sessi
 	site := strings.TrimRight(ch.SiteURL, "/")
 	raw, err := c.getRaw(ctx, site+"/api/pricing", nil)
 	if err != nil {
-		return nil, fmt.Errorf("newapi pricing: %w", err)
+		// 部分站点（如 llmnex）的 /api/pricing 要求登录态，公开访问返回 401。
+		var statusErr *connector.HTTPStatusErr
+		if errors.As(err, &statusErr) && statusErr.StatusCode == http.StatusUnauthorized && session != nil && session.AccessToken != "" {
+			raw, err = c.getRaw(ctx, site+"/api/pricing", session)
+		}
+		if err != nil {
+			return nil, fmt.Errorf("newapi pricing: %w", err)
+		}
 	}
 
 	var root struct {
