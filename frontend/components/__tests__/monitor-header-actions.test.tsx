@@ -20,6 +20,7 @@ vi.mock("next-themes", () => ({
 const mockSetFontSize = vi.fn()
 const mockSetDesign = vi.fn()
 const mockApplyAppearanceBundle = vi.fn()
+const mockResetAppearance = vi.fn()
 
 vi.mock("@/components/theme-provider", () => ({
   MIN_FONT_SIZE: 13,
@@ -76,7 +77,7 @@ vi.mock("@/components/theme-provider", () => ({
     setFont: vi.fn(),
     setFontSize: mockSetFontSize,
     applyAppearanceBundle: mockApplyAppearanceBundle,
-    resetAppearance: vi.fn(),
+    resetAppearance: mockResetAppearance,
   }),
 }))
 
@@ -258,7 +259,7 @@ describe("MonitorHeader top-right migrated actions", () => {
     expect(mockSetDesign).toHaveBeenCalledWith("industrial")
   })
 
-  it("applies curated theme bundle atomically without nested transition calls and updates document.title per route", async () => {
+  it("applies the full curated combination preset while keeping mode toggle outside the panel", async () => {
     mockSetTheme.mockClear()
     mockApplyAppearanceBundle.mockClear()
     mockUseSystemCapabilities.mockReturnValue({
@@ -289,6 +290,33 @@ describe("MonitorHeader top-right migrated actions", () => {
       palette: "black-gold",
     })
     expect(mockSetTheme).toHaveBeenCalledWith("dark")
+  })
+
+  it("resets appearance settings without changing the current mode", async () => {
+    mockResetAppearance.mockClear()
+    mockSetTheme.mockClear()
+    mockUseSystemCapabilities.mockReturnValue({
+      data: {
+        sub2api_connected: true,
+      },
+      loading: false,
+    })
+
+    render(
+      <MemoryRouter initialEntries={["/runtime"]}>
+        <TooltipProvider>
+          <SidebarProvider>
+            <MonitorHeader />
+          </SidebarProvider>
+        </TooltipProvider>
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "外观与主题" }))
+    fireEvent.click(await screen.findByRole("button", { name: "恢复默认" }))
+
+    expect(mockResetAppearance).toHaveBeenCalledOnce()
+    expect(mockSetTheme).not.toHaveBeenCalled()
   })
 
   it("returns focus to appearance trigger on Escape and filters unsafe external version links", async () => {

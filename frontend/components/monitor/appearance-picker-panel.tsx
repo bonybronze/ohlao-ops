@@ -42,6 +42,7 @@ export default function AppearancePickerPanel() {
   } = useDesignPreferences()
   const [mounted, setMounted] = useState(false)
   const containerRef = useRef<HTMLDivElement | null>(null)
+  const mode: "light" | "dark" = mounted && resolvedTheme === "dark" ? "dark" : "light"
 
   useEffect(() => {
     setMounted(true)
@@ -64,7 +65,7 @@ export default function AppearancePickerPanel() {
     <div ref={containerRef}>
       <UiAppearancePicker
         inline
-        mode={mounted && resolvedTheme === "dark" ? "dark" : "light"}
+        mode={mode}
         design={design}
         palette={palette}
         font={font}
@@ -81,10 +82,7 @@ export default function AppearancePickerPanel() {
         defaultFontSize={DEFAULT_FONT_SIZE}
         title="外观设置"
         label="外观与主题"
-        className="max-h-[min(84vh,620px)] w-[min(376px,calc(100vw-16px))] shadow-[var(--ui-overlay-shadow)]"
-        onModeChange={(nextMode) => {
-          withThemeTransition(() => setTheme(nextMode))
-        }}
+        className="ops-appearance-picker max-h-[min(84vh,620px)] w-[min(376px,calc(100vw-16px))] shadow-[var(--ui-overlay-shadow)]"
         onBundleSelect={(bundle) => {
           withThemeTransition(() => {
             if (applyAppearanceBundle) {
@@ -106,7 +104,6 @@ export default function AppearancePickerPanel() {
         onDensityChange={(next) => setDensity(next as DensityPreset)}
         onReset={() => {
           const prev = {
-            mode: resolvedTheme === "dark" ? "dark" : "light",
             design,
             palette,
             font,
@@ -114,7 +111,6 @@ export default function AppearancePickerPanel() {
             density,
           }
           resetAppearance()
-          setTheme("light")
           toast.success("已恢复默认外观设置", {
             duration: 5200,
             action: {
@@ -130,7 +126,6 @@ export default function AppearancePickerPanel() {
                   setFont(prev.font)
                   setFontSize(prev.fontSize)
                   setDensity(prev.density)
-                  setTheme(prev.mode)
                 })
               },
             },

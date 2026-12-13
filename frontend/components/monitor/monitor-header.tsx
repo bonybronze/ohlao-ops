@@ -409,11 +409,11 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
               type="button"
               variant="ghost"
               size="icon"
-              className="size-8 rounded-[var(--ui-radius)]"
+              className="ops-theme-toggle size-8 rounded-[var(--ui-radius)]"
               onClick={() => withThemeTransition(() => setTheme(isDarkTheme ? "light" : "dark"))}
               aria-label={isDarkTheme ? "切换浅色模式" : "切换深色模式"}
             >
-              {isDarkTheme ? <Sun className="size-3.5" /> : <Moon className="size-3.5" />}
+              {isDarkTheme ? <Sun className="ops-theme-icon-in size-3.5" /> : <Moon className="ops-theme-icon-in size-3.5" />}
             </Button>
           </TooltipTrigger>
           <TooltipContent side="bottom" className="text-xs">
