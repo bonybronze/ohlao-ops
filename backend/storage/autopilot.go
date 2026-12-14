@@ -95,8 +95,10 @@ type OHLaoAutopilotAction struct {
 	CanRollback       bool       `gorm:"not null;default:false" json:"can_rollback"`
 	AppliedAt         *time.Time `json:"applied_at,omitempty"`
 	RolledBackAt      *time.Time `json:"rolled_back_at,omitempty"`
-	CreatedAt         time.Time  `gorm:"not null;index" json:"created_at"`
-	UpdatedAt         time.Time  `gorm:"not null" json:"updated_at"`
+	// DismissedUntil 用于「一键清理 / 忽略」后的静默期，避免下一轮巡检立刻重建同一条建议。
+	DismissedUntil *time.Time `json:"dismissed_until,omitempty"`
+	CreatedAt      time.Time  `gorm:"not null;index" json:"created_at"`
+	UpdatedAt      time.Time  `gorm:"not null" json:"updated_at"`
 }
 
 func (OHLaoAutopilotAction) TableName() string { return "ohlao_autopilot_actions" }

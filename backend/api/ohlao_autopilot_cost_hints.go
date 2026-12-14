@@ -110,8 +110,9 @@ func needsCustomerCostReview(samples []ohlaoCustomerCostSample, quotaCNY, localC
 // Reconcile only an evaluated account/group. Missing samples never imply recovery.
 func reconcileSampleCostHints(ctx context.Context, db *gorm.DB, channelID uint, accountID, groupID, keyID int64, currentKind string, sampleAt time.Time) error {
 	var pending []storage.OHLaoAutopilotAction
-	if err := db.WithContext(ctx).Where("status = ? AND channel_id = ? AND account_id = ? AND group_id = ? AND (upstream_key_id = ? OR upstream_key_id = 0) AND kind IN ?", autopilotStatusPending, channelID, accountID, groupID, keyID,
-		[]string{autopilotKindRealCostSurge, autopilotKindSampleLoss, autopilotKindSampleLowMargin, autopilotKindMarginObservation}).Find(&pending).Error; err != nil {
+	// margin_family:* 是稳定对象键，分类变化走原地更新，不在这里 resolve。
+	if err := db.WithContext(ctx).Where("status = ? AND channel_id = ? AND account_id = ? AND group_id = ? AND (upstream_key_id = ? OR upstream_key_id = 0) AND kind IN ? AND dedup_key NOT LIKE ?", autopilotStatusPending, channelID, accountID, groupID, keyID,
+		[]string{autopilotKindRealCostSurge, autopilotKindSampleLoss, autopilotKindSampleLowMargin, autopilotKindMarginObservation}, "margin_family:%").Find(&pending).Error; err != nil {
 		return err
 	}
 	for _, act := range pending {
@@ -218,7 +219,9 @@ func sampleCostHint(sample ohlaoCustomerCostSample, channel storage.Channel, acc
 	}
 	payload, _ := json.Marshal(map[string]any{"op": "cost_hint", "sample_latest_at": sample.LatestAt, "sample_earliest_at": sample.EarliestAt,
 		"requests": sample.Requests, "customer_billed_cny": revenue, "upstream_cost_cny": cost, "profit_cny": revenue - cost, "basis": "customer_balance_deduction", "review_complete": sample.ReviewComplete, "sample_limit": sample.SampleLimit, "slight_loss_pct": autopilotSlightLossPct})
-	return &storage.OHLaoAutopilotAction{DedupKey: fmt.Sprintf("%s:%d:%d:%d:%d", kind, channel.ID, sample.AccountID, sample.GroupID, sample.UpstreamKeyID), Kind: kind, Severity: severity, Status: autopilotStatusPending,
+	// 同一组 (渠道/账号/分组/上游Key) 的毛利结论共用一个稳定对象键，kind 只是可变字段。
+	// 这样样本在亏损↔低毛利之间抖动时只会原地更新，不会 resolve 一条又新建一条。
+	return &storage.OHLaoAutopilotAction{DedupKey: fmt.Sprintf("margin_family:%d:%d:%d:%d", channel.ID, sample.AccountID, sample.GroupID, sample.UpstreamKeyID), Kind: kind, Severity: severity, Status: autopilotStatusPending,
 		Title: fmt.Sprintf("%s：%s · %s", label, accountName, groupName),
 		Summary: fmt.Sprintf("%s · %s，%d 笔客户请求，扣费折合 ¥%.6f，上游成本 ¥%.6f，差额 ¥%.6f，%s。%s。轻微负毛利观察线 -%.1f%%。样本 %s 至 %s。未计客户充值优惠；管理员与订阅请求不参与该毛利判断。仅提示，未执行停用。", channel.Name, upstreamGroup, sample.Requests, revenue, cost, revenue-cost, marginText, reviewText, autopilotSlightLossPct,
 			sample.EarliestAt.In(ohlaoBillingLocation()).Format("01-02 15:04"), sample.LatestAt.In(ohlaoBillingLocation()).Format("01-02 15:04")),

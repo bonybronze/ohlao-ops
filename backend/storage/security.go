@@ -26,10 +26,17 @@ type SecurityEvent struct {
 	Acknowledged    bool       `gorm:"not null;default:false;index" json:"acknowledged"`
 	AcknowledgedAt  *time.Time `json:"acknowledged_at,omitempty"`
 	NotifiedAt      *time.Time `json:"notified_at,omitempty"`
-	FirstSeenAt     time.Time  `gorm:"not null" json:"first_seen_at"`
-	LastSeenAt      time.Time  `gorm:"not null;index" json:"last_seen_at"`
-	CreatedAt       time.Time  `json:"created_at"`
-	UpdatedAt       time.Time  `json:"updated_at"`
+	// Status 是事件生命周期：open / acknowledged / resolved。
+	// 旧数据的 acknowledged=true 会映射为 acknowledged，其余为 open。
+	Status     string     `gorm:"size:16;not null;default:'open';index" json:"status"`
+	ResolvedAt *time.Time `json:"resolved_at,omitempty"`
+	// NotifyCount 记录真正送达通道的次数（发送失败或没有订阅者不算）。
+	NotifyCount     int       `gorm:"not null;default:0" json:"notify_count"`
+	SuppressedCount int64     `gorm:"not null;default:0" json:"suppressed_count"`
+	FirstSeenAt     time.Time `gorm:"not null" json:"first_seen_at"`
+	LastSeenAt      time.Time `gorm:"not null;index" json:"last_seen_at"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
 }
 
 func (SecurityEvent) TableName() string { return "security_events" }
@@ -81,9 +88,38 @@ func (s *SecurityStore) SavePolicyJSON(raw string) error {
 	}).Create(&rec).Error
 }
 
+// SecurityEventChange 描述一次 Upsert 相对旧状态发生的变化，用于「只在状态变化时通知」。
+type SecurityEventChange struct {
+	Created          bool
+	SeverityUpgraded bool
+	Reopened         bool
+}
+
+func securitySeverityRank(sev string) int {
+	switch strings.ToLower(strings.TrimSpace(sev)) {
+	case "critical":
+		return 4
+	case "high":
+		return 3
+	case "warning":
+		return 2
+	default:
+		return 1
+	}
+}
+
 func (s *SecurityStore) UpsertEvent(in SecurityEvent) (*SecurityEvent, error) {
+	saved, _, err := s.UpsertEventWithChange(in)
+	return saved, err
+}
+
+// UpsertEventWithChange 幂等更新事件，并返回本次是否新建 / 升级 / 复发。
+//
+// 旧逻辑会在较高危事件确认后的 30 分钟再次强制「未确认」，导致同一个持续状态
+// 每天反复推送。现在的规则：确认只在事件恢复后复发、或严重度升级时重新打开。
+func (s *SecurityStore) UpsertEventWithChange(in SecurityEvent) (*SecurityEvent, SecurityEventChange, error) {
 	if s == nil || s.db == nil {
-		return &in, nil
+		return &in, SecurityEventChange{Created: true}, nil
 	}
 	now := time.Now()
 	if in.LastSeenAt.IsZero() {
@@ -96,6 +132,47 @@ func (s *SecurityStore) UpsertEvent(in SecurityEvent) (*SecurityEvent, error) {
 		in.OccurrenceCount = 1
 	}
 	in.UpdatedAt = now
+
+	var existing SecurityEvent
+	lookupErr := s.db.Where("fingerprint = ?", in.Fingerprint).First(&existing).Error
+	exists := lookupErr == nil
+	if lookupErr != nil && !errors.Is(lookupErr, gorm.ErrRecordNotFound) {
+		return nil, SecurityEventChange{}, lookupErr
+	}
+
+	change := SecurityEventChange{Created: !exists}
+	status := "open"
+	var resolvedAt *time.Time
+	acked := false
+	var ackAt *time.Time
+	if exists {
+		status = existing.Status
+		if status == "" {
+			if existing.Acknowledged {
+				status = "acknowledged"
+			} else {
+				status = "open"
+			}
+		}
+		if status == "open" && existing.Acknowledged {
+			status = "acknowledged"
+		}
+		resolvedAt = existing.ResolvedAt
+		acked = existing.Acknowledged
+		ackAt = existing.AcknowledgedAt
+		change.SeverityUpgraded = securitySeverityRank(in.Severity) > securitySeverityRank(existing.Severity)
+		change.Reopened = status == "resolved"
+		if change.Reopened {
+			status = "open"
+			resolvedAt = nil
+			acked = false
+			ackAt = nil
+		} else if change.SeverityUpgraded && (status == "acknowledged" || acked) {
+			status = "open"
+			acked = false
+			ackAt = nil
+		}
+	}
 
 	assignments := []clause.Assignment{
 		{Column: clause.Column{Name: "category"}, Value: in.Category},
@@ -110,41 +187,67 @@ func (s *SecurityStore) UpsertEvent(in SecurityEvent) (*SecurityEvent, error) {
 		{Column: clause.Column{Name: "occurrence_count"}, Value: gorm.Expr("security_events.occurrence_count + 1")},
 		{Column: clause.Column{Name: "last_seen_at"}, Value: in.LastSeenAt},
 		{Column: clause.Column{Name: "updated_at"}, Value: now},
-	}
-	if in.Severity == "critical" || in.Severity == "high" {
-		// 若高危问题持续复现（距上次确认已超过 30 分钟），重新唤醒待处理状态
-		cutoff := now.Add(-30 * time.Minute)
-		assignments = append(assignments,
-			clause.Assignment{
-				Column: clause.Column{Name: "acknowledged"},
-				Value:  gorm.Expr("CASE WHEN security_events.acknowledged = ? AND (security_events.acknowledged_at IS NULL OR security_events.acknowledged_at < ?) THEN ? ELSE security_events.acknowledged END", true, cutoff, false),
-			},
-			clause.Assignment{
-				Column: clause.Column{Name: "acknowledged_at"},
-				Value:  gorm.Expr("CASE WHEN security_events.acknowledged = ? AND (security_events.acknowledged_at IS NULL OR security_events.acknowledged_at < ?) THEN NULL ELSE security_events.acknowledged_at END", true, cutoff),
-			},
-		)
+		{Column: clause.Column{Name: "acknowledged"}, Value: acked},
+		{Column: clause.Column{Name: "acknowledged_at"}, Value: ackAt},
+		{Column: clause.Column{Name: "status"}, Value: status},
+		{Column: clause.Column{Name: "resolved_at"}, Value: resolvedAt},
 	}
 
 	if err := s.db.Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "fingerprint"}},
 		DoUpdates: clause.Set(assignments),
 	}).Create(&in).Error; err != nil {
-		return nil, err
+		return nil, SecurityEventChange{}, err
 	}
 
 	var saved SecurityEvent
 	if err := s.db.Where("fingerprint = ?", in.Fingerprint).First(&saved).Error; err != nil {
+		return nil, SecurityEventChange{}, err
+	}
+	return &saved, change, nil
+}
+
+// ResolveMissingEvents 把本轮扫描中不再出现的 open/acknowledged 事件自动关闭。
+// seen 为当前扫描产出的 fingerprint 集合；返回本次被关闭的事件（供恢复通知使用）。
+func (s *SecurityStore) ResolveMissingEvents(seen map[string]struct{}, now time.Time) ([]SecurityEvent, error) {
+	if s == nil || s.db == nil {
+		return nil, nil
+	}
+	var active []SecurityEvent
+	if err := s.db.Where("status IS NULL OR status <> ?", "resolved").Find(&active).Error; err != nil {
 		return nil, err
 	}
-	return &saved, nil
+	var resolved []SecurityEvent
+	for i := range active {
+		if _, ok := seen[active[i].Fingerprint]; ok {
+			continue
+		}
+		if active[i].Status == "resolved" {
+			continue
+		}
+		resolvedAt := now
+		if err := s.db.Model(&SecurityEvent{}).Where("id = ?", active[i].ID).Updates(map[string]any{
+			"status":      "resolved",
+			"resolved_at": resolvedAt,
+			"updated_at":  now,
+		}).Error; err != nil {
+			return resolved, err
+		}
+		active[i].Status = "resolved"
+		active[i].ResolvedAt = &resolvedAt
+		resolved = append(resolved, active[i])
+	}
+	return resolved, nil
 }
 
 func (s *SecurityStore) MarkNotified(id uint, at time.Time) error {
 	if s == nil || s.db == nil || id == 0 {
 		return nil
 	}
-	return s.db.Model(&SecurityEvent{}).Where("id = ?", id).Update("notified_at", at).Error
+	return s.db.Model(&SecurityEvent{}).Where("id = ?", id).Updates(map[string]any{
+		"notified_at":  at,
+		"notify_count": gorm.Expr("notify_count + 1"),
+	}).Error
 }
 
 func (s *SecurityStore) AcknowledgeEvent(id uint, acknowledged bool) (*SecurityEvent, error) {
@@ -160,14 +263,26 @@ func (s *SecurityStore) AcknowledgeEvent(id uint, acknowledged bool) (*SecurityE
 		now := time.Now()
 		ackAt = &now
 	}
-	if err := s.db.Model(&item).Updates(map[string]any{
+	updates := map[string]any{
 		"acknowledged":    acknowledged,
 		"acknowledged_at": ackAt,
-	}).Error; err != nil {
+	}
+	// 已恢复的事件不会因为确认/取消确认而被重新打开。
+	if item.Status != "resolved" {
+		if acknowledged {
+			updates["status"] = "acknowledged"
+		} else if item.Status == "acknowledged" {
+			updates["status"] = "open"
+		}
+	}
+	if err := s.db.Model(&item).Updates(updates).Error; err != nil {
 		return nil, err
 	}
 	item.Acknowledged = acknowledged
 	item.AcknowledgedAt = ackAt
+	if st, ok := updates["status"].(string); ok {
+		item.Status = st
+	}
 	return &item, nil
 }
 
@@ -216,5 +331,5 @@ func (s *SecurityStore) PruneOldEvents(keepDays int) error {
 		return nil
 	}
 	cutoff := time.Now().AddDate(0, 0, -keepDays)
-	return s.db.Where("last_seen_at < ? AND acknowledged = ?", cutoff, true).Delete(&SecurityEvent{}).Error
+	return s.db.Where("last_seen_at < ? AND (acknowledged = ? OR status = ?)", cutoff, true, "resolved").Delete(&SecurityEvent{}).Error
 }

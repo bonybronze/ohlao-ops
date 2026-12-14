@@ -55,7 +55,7 @@ func DefaultPolicy() SecurityPolicy {
 		HighValueRedeemUSDThreshold: 100,
 		PaymentCancelBurstThreshold: 5,
 		LargePaymentUSDThreshold:    500,
-		KeyMultiIPThreshold:         5,
+		KeyMultiIPThreshold:         8,
 		OPSBlockedLoginThreshold:    5,
 		RetainDays:                  30,
 		TrustedIPs:                  []string{},

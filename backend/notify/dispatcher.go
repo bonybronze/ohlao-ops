@@ -159,6 +159,22 @@ func (d *Dispatcher) Dispatch(ctx context.Context, msg Message) error {
 	return d.fanout(ctx, msg, nil)
 }
 
+// DispatchWithStats 与 Dispatch 相同，但额外返回成功送达的渠道数。
+// 当没有任何启用的渠道订阅该事件、处于静默时段、或冷却命中时返回 0。
+// 调用方只有在 count > 0 时才应把「已通知」落库，避免静默失败被误记为成功。
+func (d *Dispatcher) DispatchWithStats(ctx context.Context, msg Message) (int, error) {
+	if d.suppressedByQuietHours(msg) {
+		if d.log != nil {
+			d.log.Debug("notification suppressed by quiet hours", "event", msg.Event, "severity", EffectiveSeverity(msg))
+		}
+		return 0, nil
+	}
+	if d.suppress(msg) {
+		return 0, nil
+	}
+	return d.fanoutCount(ctx, msg, nil)
+}
+
 // DispatchRateBatch 把一次扫描收集到的多条 RateChange 按 Policy 合并 / 过滤后推送。
 //
 //   - 先按 MinChangePct 过滤掉小变动
@@ -403,12 +419,17 @@ func (d *Dispatcher) suppress(msg Message) bool {
 // extraFilter 可选：用于在 ParseSubscriptions / AnyMatch 之后做额外裁剪；
 // 当前没有调用方传入，保留参数位是为以后扩展。
 func (d *Dispatcher) fanout(ctx context.Context, msg Message, extraFilter func(*storage.NotificationChannel) bool) error {
+	_, err := d.fanoutCount(ctx, msg, extraFilter)
+	return err
+}
+
+func (d *Dispatcher) fanoutCount(ctx context.Context, msg Message, extraFilter func(*storage.NotificationChannel) bool) (int, error) {
 	channels, err := d.repo.ListEnabledChannels()
 	if err != nil {
-		return err
+		return 0, err
 	}
 	if len(channels) == 0 {
-		return nil
+		return 0, nil
 	}
 	channelActive := true
 	if msg.ChannelID != 0 {
@@ -423,6 +444,7 @@ func (d *Dispatcher) fanout(ctx context.Context, msg Message, extraFilter func(*
 		}
 	}
 	var errs []error
+	delivered := 0
 	for i := range channels {
 		ch := channels[i]
 		subs, _ := ParseSubscriptions(ch.Subscriptions)
@@ -434,9 +456,11 @@ func (d *Dispatcher) fanout(ctx context.Context, msg Message, extraFilter func(*
 		}
 		if err := d.sendOne(ctx, &ch, msg); err != nil {
 			errs = append(errs, err)
+		} else {
+			delivered++
 		}
 	}
-	return errors.Join(errs...)
+	return delivered, errors.Join(errs...)
 }
 
 func (d *Dispatcher) upstreamChannelActive(channelID uint) (bool, error) {

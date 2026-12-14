@@ -251,10 +251,13 @@ func (e *Engine) EvaluateAndNotify(ctx context.Context, windowRaw string, forceN
 	}
 
 	now := time.Now()
+	changes := make(map[string]storage.SecurityEventChange, len(overview.Alerts))
+	var resolvedEvents []storage.SecurityEvent
 	if e.store != nil {
+		seen := make(map[string]struct{}, len(overview.Alerts))
 		for i := range overview.Alerts {
 			a := &overview.Alerts[i]
-			saved, saveErr := e.store.UpsertEvent(storage.SecurityEvent{
+			saved, change, saveErr := e.store.UpsertEventWithChange(storage.SecurityEvent{
 				Fingerprint:  a.Fingerprint,
 				Category:     a.Category,
 				Severity:     a.Severity,
@@ -277,7 +280,16 @@ func (e *Engine) EvaluateAndNotify(ctx context.Context, windowRaw string, forceN
 				a.Acknowledged = saved.Acknowledged
 				a.NotifiedAt = saved.NotifiedAt
 				a.FirstSeenAt = saved.FirstSeenAt
+				changes[a.Fingerprint] = change
 			}
+			seen[a.Fingerprint] = struct{}{}
+		}
+		if events, resErr := e.store.ResolveMissingEvents(seen, now); resErr != nil {
+			if e.log != nil {
+				e.log.Warn("resolve missing security events", "err", resErr)
+			}
+		} else {
+			resolvedEvents = events
 		}
 		_ = e.store.PruneOldEvents(overview.Policy.RetainDays)
 	}
@@ -289,14 +301,21 @@ func (e *Engine) EvaluateAndNotify(ctx context.Context, windowRaw string, forceN
 	cooldownDur := time.Duration(overview.Policy.CooldownMinutes) * time.Minute
 	for i := range overview.Alerts {
 		a := &overview.Alerts[i]
-		if a.Acknowledged && !forceNotify {
-			continue
-		}
-		if !forceNotify && !severityMeetsMin(a.Severity, overview.Policy.NotifyMinSeverity) {
-			continue
-		}
-		if !forceNotify && a.NotifiedAt != nil && now.Sub(*a.NotifiedAt) < cooldownDur {
-			continue
+		change := changes[a.Fingerprint]
+		if !forceNotify {
+			if a.Acknowledged && !change.SeverityUpgraded {
+				continue
+			}
+			if !severityMeetsMin(a.Severity, overview.Policy.NotifyMinSeverity) {
+				continue
+			}
+			transitioned := change.Created || change.SeverityUpgraded || change.Reopened
+			if !transitioned && a.NotifiedAt != nil {
+				continue
+			}
+			if !change.SeverityUpgraded && a.NotifiedAt != nil && now.Sub(*a.NotifiedAt) < cooldownDur {
+				continue
+			}
 		}
 		eventType := EventForCategory(a.Category)
 		msg := notify.Message{
@@ -309,16 +328,51 @@ func (e *Engine) EvaluateAndNotify(ctx context.Context, windowRaw string, forceN
 				a.CategoryLabel, strings.ToUpper(a.Severity), a.Summary, a.PlainExplain, a.ActionGuide, overview.WindowLabel,
 			),
 		}
-		if err := e.dispatcher.Dispatch(ctx, msg); err != nil {
+		sent, err := e.dispatcher.DispatchWithStats(ctx, msg)
+		if err != nil {
 			if e.log != nil {
 				e.log.Warn("dispatch security alert failed", "err", err, "fingerprint", a.Fingerprint)
 			}
+			continue
+		}
+		if sent <= 0 {
 			continue
 		}
 		sentAt := time.Now()
 		a.NotifiedAt = &sentAt
 		if e.store != nil && a.ID > 0 {
 			_ = e.store.MarkNotified(a.ID, sentAt)
+		}
+	}
+
+	// 恢复通知：只有真正通知过的高危/严重事件在关闭时发一条，避免恢复动作本身变成噪音。
+	for i := range resolvedEvents {
+		ev := &resolvedEvents[i]
+		if !forceNotify && ev.NotifiedAt == nil {
+			continue
+		}
+		if !severityMeetsMin(ev.Severity, overview.Policy.NotifyMinSeverity) {
+			continue
+		}
+		msg := notify.Message{
+			Event:       EventForCategory(ev.Category),
+			CooldownKey: stableCooldownKey(ev.Fingerprint + ":resolved"),
+			ModelName:   "安全防护中心",
+			Subject:     fmt.Sprintf("[已恢复] %s", ev.Title),
+			Body: fmt.Sprintf(
+				"【安全告警恢复】\n原威胁级别：%s\n问题概述：%s\n状态：该条件在本轮扫描中已不再出现，事件已自动关闭。",
+				strings.ToUpper(ev.Severity), ev.Summary,
+			),
+		}
+		sent, err := e.dispatcher.DispatchWithStats(ctx, msg)
+		if err != nil {
+			if e.log != nil {
+				e.log.Warn("dispatch security recovery failed", "err", err, "fingerprint", ev.Fingerprint)
+			}
+			continue
+		}
+		if sent > 0 && e.store != nil && ev.ID > 0 {
+			_ = e.store.MarkNotified(ev.ID, time.Now())
 		}
 	}
 
@@ -356,17 +410,17 @@ func (e *Engine) collectOPSLOCALRisks(
 				sev = SeverityCritical
 			}
 			appendAlert(ThreatAlert{
-				Fingerprint: "ops_login_brute:" + stat.ClientIP,
-				Category:    CategoryBruteForce,
-				Severity:    sev,
-				Title:       fmt.Sprintf("有人正在暴力试探管理后台密码（来源 %s）", stat.ClientIP),
-				Summary:     fmt.Sprintf("IP %s 在 10 分钟内连续登录失败 %d 次（已触发防爆破拦截：%v）。", stat.ClientIP, stat.FailureCount, stat.Blocked),
+				Fingerprint:  "ops_login_brute:" + stat.ClientIP,
+				Category:     CategoryBruteForce,
+				Severity:     sev,
+				Title:        fmt.Sprintf("有人正在暴力试探管理后台密码（来源 %s）", stat.ClientIP),
+				Summary:      fmt.Sprintf("IP %s 在 10 分钟内连续登录失败 %d 次（已触发防爆破拦截：%v）。", stat.ClientIP, stat.FailureCount, stat.Blocked),
 				PlainExplain: "通俗讲就是有人或脚本在不断猜你的运维后台登录密码。只要触发拦截，后台就会直接返回 429 拒绝它的登录请求。",
-				ActionGuide: fmt.Sprintf("1. 确认密码复杂度足够高（16 位以上随机字符）；2. 建议在 Nginx/Cloudflare 对该 IP 执行封禁：deny %s;。", stat.ClientIP),
-				Target:      stat.ClientIP,
-				MetricValue: float64(stat.FailureCount),
-				Threshold:   float64(policy.OPSBlockedLoginThreshold),
-				LastSeenAt:  stat.LastFailedAt,
+				ActionGuide:  fmt.Sprintf("1. 确认密码复杂度足够高（16 位以上随机字符）；2. 建议在 Nginx/Cloudflare 对该 IP 执行封禁：deny %s;。", stat.ClientIP),
+				Target:       stat.ClientIP,
+				MetricValue:  float64(stat.FailureCount),
+				Threshold:    float64(policy.OPSBlockedLoginThreshold),
+				LastSeenAt:   stat.LastFailedAt,
 			})
 		}
 	}
@@ -659,15 +713,16 @@ func (e *Engine) collectSub2Risks(
 						}
 					}
 					if st.invalidKey >= policy.InvalidKeyRejectThreshold {
-						sev := SeverityHigh
+						// 无效/停用 Key 的高频重试通常只是失效脚本在死循环，不再直接标 high/critical。
+						sev := SeverityWarning
 						if st.invalidKey >= policy.InvalidKeyRejectThreshold*3 {
-							sev = SeverityCritical
+							sev = SeverityHigh
 						}
 						appendAlert(ThreatAlert{
 							Fingerprint:  "sub2_invalid_key_brute:" + ip,
 							Category:     CategoryBruteForce,
 							Severity:     sev,
-							Title:        fmt.Sprintf("疑似 API Key 字典爆破 / 失效脚本死循环 (%s)", ip),
+							Title:        fmt.Sprintf("无效/停用 Key 高频重试（疑似失效脚本或撞库，来源 %s）", ip),
 							Summary:      fmt.Sprintf("该 IP 在窗口内累计发送 %d 次无效或禁用 Key 请求（阈值 %d）。", st.invalidKey, policy.InvalidKeyRejectThreshold),
 							PlainExplain: "有外部脚本在拿大量无效/已封禁的 sk- 密钥反复试探你的接口，或者老客户客户端卡死循环疯狂重试（极耗网关 CPU）。",
 							ActionGuide:  fmt.Sprintf("检查该 IP 是恶意扫描还是老客户忘换 Key；若属恶意可直接封禁：deny %s;。", ip),
@@ -1178,8 +1233,9 @@ func (e *Engine) collectSub2Risks(
 			WHERE created_at >= $1 AND api_key_id > 0
 			GROUP BY api_key_id, user_id
 			HAVING COUNT(DISTINCT NULLIF(ip_address, '')) >= $2
+			   AND COUNT(*) >= $3
 			ORDER BY distinct_ips DESC, reqs DESC
-			LIMIT 20`, since, policy.KeyMultiIPThreshold)
+			LIMIT 20`, since, policy.KeyMultiIPThreshold, policy.KeyMultiIPThreshold*4)
 		if err == nil {
 			for rows.Next() {
 				var keyID, userID, distinctIPs, reqs int64
