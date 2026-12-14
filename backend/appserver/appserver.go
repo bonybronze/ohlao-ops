@@ -213,11 +213,11 @@ func Run(ctx context.Context, opts Options) error {
 	gin.SetMode(cfg.Server.Mode)
 	router := gin.New()
 	router.Use(gin.Recovery())
-	trustedProxies := cfg.Server.TrustedProxies
-	if len(trustedProxies) == 0 {
-		trustedProxies = DefaultTrustedProxies()
+	trustedProxies := effectiveTrustedProxies(cfg.Server.TrustedProxies)
+	if err := router.SetTrustedProxies(trustedProxies); err != nil {
+		return fmt.Errorf("configure trusted proxies: %w", err)
 	}
-	_ = router.SetTrustedProxies(trustedProxies)
+	log.Info("trusted proxies configured", "proxies", strings.Join(trustedProxies, ","))
 
 	var frontendFS fs.FS
 	if web.HasFrontend() {

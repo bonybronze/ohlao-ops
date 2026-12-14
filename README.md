@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Author: ohlao](https://img.shields.io/badge/Author-ohlao-111827.svg)
-[![Release: v1.8.2](https://img.shields.io/badge/Release-v1.8.2-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.8.2)
+[![Release: v1.8.3](https://img.shields.io/badge/Release-v1.8.3-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.8.3)
 ![QQ交流群: 260789529](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-260789529-12B7F5.svg)
 
 API 中转运维、安全防护、动态调度与双轨核账工作台（MIT License）。支持 **纯上游独立运行** 与 **Sub2API / NewAPI 深度联动**，通过多架构 Docker 镜像常驻运行，使用浏览器管理。
@@ -61,7 +61,7 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 | **Sub2API 同机共享** | `docker compose -f deploy/docker-compose.sub2api-shared.yml up -d` | 内网零公网暴露直连同机 Sub2API（推荐） |
 
 > 首次部署先执行 `cp .env.example .env` 修改 `APP_SECRET`、`ADMIN_PASSWORD` 与 `OPS_DATABASE_PASSWORD`。
-> 预构建多架构镜像 `docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.8.2`。如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
+> 预构建多架构镜像 `docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.8.3`。如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
 > 从 v1.7.5 起停止维护和分发桌面客户端。关闭浏览器不影响服务端监测；生产推荐 PostgreSQL。
 
 ---
@@ -80,7 +80,9 @@ python scripts/release.py verify
 - 详细文档：[快速开始](docs/quickstart.md) · [Sub2API 联动教程](docs/sub2api-integration.md) · [反向代理与子路径](docs/reverse-proxy.md) · [系统架构](docs/architecture.md) · [部署说明](deploy/README.md) · [模块约定](DESIGN.md) · [安全报告](SECURITY.md)
 
 <details>
-<summary>历史版本更新记录（v1.1.0 ~ v1.8.2）</summary>
+<summary>历史版本更新记录（v1.1.0 ~ v1.8.3）</summary>
+
+- **v1.8.3** 修复容器部署下 OPS 登录限速和审计把反代源 IP 记为 Docker 网关的问题：留空 `server.trustedProxies` 时自动信任容器默认网关，仍默认信任回环；显式配置的行为不变。启动日志会打印实际生效的可信代理列表。
 
 - **v1.8.2** 安全可疑 IP 增加细化状态（失效 Key 重试、旧分组/非法模型探测、混合探测、高频 API 调用、OPS 登录爆破等）和更准确的中文说明，并展示废弃分组/非法模型计数；余额不足提醒改为状态迁移通知；日结采集报错中文化，不完整重采支持人工最终确认，重算弹窗明确「最终确认」入口；智能调控顶部增加一键清理。
 
