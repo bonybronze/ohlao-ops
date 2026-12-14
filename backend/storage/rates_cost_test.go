@@ -95,6 +95,29 @@ func TestTodayCostDeltaSumsSegmentsAcrossRechargeReset(t *testing.T) {
 	}
 }
 
+func TestBalanceFallbackPreservesPositiveDailyEvidence(t *testing.T) {
+	rates := openRatesCostTestDB(t)
+	for i, source := range []string{ChannelCostSourceUpstreamUsageStats, ChannelCostSourceBalanceReconciled} {
+		day := "2026-07-19"
+		id := uint(i + 1)
+		for _, input := range []ChannelCostDaily{
+			{ChannelID: id, CostDate: day, Cost: 10, Source: source},
+			{ChannelID: id, CostDate: day, Cost: 9.5, Source: ChannelCostSourceBalanceReconciled},
+		} {
+			if err := rates.UpsertChannelCostDaily(&input); err != nil {
+				t.Fatal(err)
+			}
+		}
+		var row ChannelCostDaily
+		if err := rates.db.Where("channel_id = ? AND cost_date = ?", id, day).First(&row).Error; err != nil {
+			t.Fatal(err)
+		}
+		if row.Cost != 10 || row.Source != source {
+			t.Fatalf("counter replaced %s: %+v", source, row)
+		}
+	}
+}
+
 func TestReconciledCostReplacesEmptyUsageLedger(t *testing.T) {
 	rates := openRatesCostTestDB(t)
 	day := "2026-07-19"

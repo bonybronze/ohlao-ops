@@ -221,9 +221,6 @@ func (s *Service) captureDailyReconciliation(ctx context.Context, c *storage.Cha
 			}
 			return upstreamErr
 		}
-		// A failed upstream query cannot certify a pre-midnight sample as
-		// a full day's cost. Keep any earlier daily evidence intact.
-		return upstreamErr
 	}
 
 	cost, complete, err := s.rates.TodayCostDelta(c.ID, start, end)
