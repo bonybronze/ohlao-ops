@@ -35,6 +35,7 @@ import (
 	// Register connector implementations.
 	_ "github.com/bejix/upstream-ops/backend/connector/newapi"
 	_ "github.com/bejix/upstream-ops/backend/connector/sub2api"
+	_ "github.com/bejix/upstream-ops/backend/connector/weixiang"
 )
 
 type Options struct {

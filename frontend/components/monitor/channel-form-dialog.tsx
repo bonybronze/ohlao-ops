@@ -73,6 +73,8 @@ interface FormState {
   sub2api_api_key: string
   sub2api_access_token: string
   sub2api_refresh_token: string
+  // 微象（未象AI）：只有一把 yz_ 开头的开放 API 密钥，没有访问令牌和分组倍率
+  weixiang_api_key: string
 
   balance_threshold: string
   recharge_multiplier: string
@@ -123,6 +125,7 @@ function initialState(c?: Channel | null): FormState {
     sub2api_api_key: "",
     sub2api_access_token: "",
     sub2api_refresh_token: "",
+    weixiang_api_key: "",
     balance_threshold: c?.balance_threshold != null ? String(c.balance_threshold) : "0",
     recharge_multiplier: c?.recharge_multiplier != null ? String(c.recharge_multiplier) : "",
     recharge_multiplier_mode: rechargeMultiplierMode,
@@ -145,6 +148,11 @@ import { normalizeSecretInput } from "@/lib/form-parsers"
  * 字段命名与 channel/service.go 里的 NewAPITokenCredential / Sub2APITokenCredential 对齐。
  */
 function buildTokenCredential(form: FormState): string {
+  if (form.type === "weixiang") {
+    return JSON.stringify({
+      api_key: normalizeSecretInput(form.weixiang_api_key),
+    })
+  }
   if (form.type === "newapi") {
     if (form.newapi_token_kind === "api_key") {
       return JSON.stringify({
@@ -252,7 +260,14 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
 
     let tokenCredential = ""
     if (isTokenMode) {
-      if (form.type === "newapi") {
+      if (form.type === "weixiang") {
+        const apiKey = form.weixiang_api_key.trim()
+        const shouldSendCredential = !isEdit || modeChanged || typeChanged || !!apiKey
+        if (!apiKey && shouldSendCredential) {
+          throw new Error("微象免登录模式必须填写 yz_ 开头的开放 API 密钥")
+        }
+        if (shouldSendCredential) tokenCredential = buildTokenCredential(form)
+      } else if (form.type === "newapi") {
         if (form.newapi_token_kind === "api_key") {
           const apiKey = form.newapi_api_key.trim()
           const shouldSendCredential = !isEdit || modeChanged || typeChanged || !!apiKey
@@ -446,7 +461,13 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
       let tokenCredential = ""
       const externalRechargeURL = validateExternalRechargeURLInput(form.external_recharge_url)
       if (isTokenMode) {
-        if (form.type === "newapi") {
+        if (form.type === "weixiang") {
+          const apiKey = form.weixiang_api_key.trim()
+          if (!isEdit || modeChanged || typeChanged || apiKey) {
+            if (!apiKey) throw new Error("微象免登录模式必须填写 yz_ 开头的开放 API 密钥")
+            tokenCredential = buildTokenCredential(form)
+          }
+        } else if (form.type === "newapi") {
           if (form.newapi_token_kind === "api_key") {
             const apiKey = form.newapi_api_key.trim()
             if (!isEdit || modeChanged || typeChanged || apiKey) {
@@ -623,6 +644,8 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
                     setForm({
                       ...form,
                       type: v as ChannelType,
+                      // 微象只有 yz_ 开放 API 密钥，不存在账号密码登录
+                      credential_mode: v === "weixiang" ? "token" : form.credential_mode,
                       usage_stats_path:
                         v === "newapi" && !form.usage_stats_path ? "/api/log/self/stat" : form.usage_stats_path,
                     })
@@ -635,6 +658,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
                   <SelectContent>
                     <SelectItem value="sub2api">Sub2API</SelectItem>
                     <SelectItem value="newapi">NewAPI</SelectItem>
+                    <SelectItem value="weixiang">微象（未象AI）</SelectItem>
                   </SelectContent>
                 </Select>
                 {typeChanged ? (
@@ -737,13 +761,15 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
               <div className="grid grid-cols-1 gap-2 rounded-lg border border-border bg-background/70 p-1 sm:grid-cols-2">
                 <button
                   type="button"
-                  disabled={submitting}
+                  disabled={submitting || form.type === "weixiang"}
+                  title={form.type === "weixiang" ? "微象站点没有账号密码登录，只能用 yz_ 开放 API 密钥" : undefined}
                   onClick={() => setForm({ ...form, credential_mode: "password" })}
                   className={cn(
                     "rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
                     !isTokenMode
                       ? "bg-foreground text-background"
                       : "text-muted-foreground hover:bg-muted",
+                    form.type === "weixiang" && "cursor-not-allowed opacity-40",
                   )}
                 >
                   账号密码
@@ -763,9 +789,11 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
                 </button>
               </div>
               <p className="text-[0.75rem] text-muted-foreground">
-                {isTokenMode
-                  ? "支持直接填写 API Key (sk-...)、NewAPI 系统访问令牌或已登录 Cookie/JWT，0 登录会话不触发登录频率限制。"
-                  : "提供账号密码，系统自动登录并复用缓存会话；可能需要配合打码 provider。"}
+                {form.type === "weixiang"
+                  ? "微象（未象AI）自研站没有访问令牌和分组倍率，只需一把 yz_ 开头的开放 API 密钥：用它抓型号清单（含单价）和钱包余额。"
+                  : isTokenMode
+                    ? "支持直接填写 API Key (sk-...)、NewAPI 系统访问令牌或已登录 Cookie/JWT，0 登录会话不触发登录频率限制。"
+                    : "提供账号密码，系统自动登录并复用缓存会话；可能需要配合打码 provider。"}
               </p>
             </div>
 
@@ -867,7 +895,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
                         </button>
                       </div>
                     </div>
-                  ) : (
+                  ) : form.type === "weixiang" ? null : (
                     <div className="space-y-1.5">
                       <Label>免登录鉴权方式</Label>
                       <div className="grid grid-cols-2 gap-1 rounded-lg border border-border bg-background/70 p-1">
@@ -986,6 +1014,32 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
                       </div>
                     </div>
                   )
+                ) : form.type === "weixiang" ? (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <Label htmlFor="weixiang-api-key">微象开放 API 密钥 (yz_...)</Label>
+                      <span className="text-[0.75rem] text-muted-foreground">
+                        站点「API 接入」页创建，权限需含 read
+                      </span>
+                    </div>
+                    <Input
+                      id="weixiang-api-key"
+                      type="password"
+                      placeholder={
+                        isEdit && channel?.token_kind === "api_key"
+                          ? "已配置密钥，留空不修改；填写则覆盖"
+                          : "粘贴 yz_ 开头的密钥（用于抓型号单价 + 钱包余额，免登录）"
+                      }
+                      value={form.weixiang_api_key}
+                      onChange={(e) => setForm({ ...form, weixiang_api_key: e.target.value })}
+                      className="font-mono text-xs"
+                      disabled={submitting}
+                    />
+                    <p className="text-[0.75rem] leading-5 text-muted-foreground">
+                      连接器地址填 <span className="font-mono">https://weixiangapi.com</span>
+                      ，系统会自动走 <span className="font-mono">/api/v1/openapi</span>。
+                    </p>
+                  </div>
                 ) : form.sub2api_token_kind === "api_key" ? (
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between">

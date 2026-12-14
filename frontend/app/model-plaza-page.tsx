@@ -109,9 +109,35 @@ type RawPricing = {
   doubao_video_output_pricing?: DoubaoResolutionPrice[]
 }
 
-type PricingMeta = { group_ratio?: number; group_desc?: string }
+type PricingMeta = {
+  group_ratio?: number
+  group_desc?: string
+  // 微象（未象AI）这类「直接给单价」的上游用它标口径：second / count / image
+  unit?: string
+  unit_price?: number
+  resolution_prices?: Record<string, number>
+  call_number?: string
+}
 
 const CNY_PER_USD = 7.3
+
+/**
+ * 视频 Token 计价的换算基准：豆包/Seedance 系按「宽 × 高 × 帧率 × 时长 / 1024」折算 token。
+ * 这里只需要每秒 token 数，所以 = 宽 × 高 × 24 / 1024。
+ */
+const VIDEO_TOKENS_PER_SECOND: Array<{ match: RegExp; label: string; tokens: number }> = [
+  { match: /^480p$/, label: "480P", tokens: Math.round((864 * 480 * 24) / 1024) },
+  { match: /^720p$/, label: "720P", tokens: Math.round((1280 * 720 * 24) / 1024) },
+  { match: /^1080p$/, label: "1080P", tokens: Math.round((1920 * 1080 * 24) / 1024) },
+  { match: /^2k$/, label: "2K", tokens: Math.round((2560 * 1440 * 24) / 1024) },
+  { match: /^4k$/, label: "4K", tokens: Math.round((3840 * 2160 * 24) / 1024) },
+]
+
+function tokensPerSecondOf(resolution: string): number {
+  const key = resolution.trim().toLowerCase()
+  const hit = VIDEO_TOKENS_PER_SECOND.find((item) => item.match.test(key))
+  return hit ? hit.tokens : 0
+}
 
 function parseJSON<T>(value: string): T | null {
   if (!value) return null
@@ -193,6 +219,7 @@ function doubaoResolutionPrices(row: UpstreamModelRow, raw: RawPricing, groupRat
   const baseOfficial = row.ModelRatio * 2
   const wanted = ["480p", "720p", "1080p", "4k"]
   const lines: string[] = []
+  const secondLines: string[] = []
   for (const resolution of wanted) {
     if (only1080 && resolution !== "1080p") continue
     if (only720And1080 && resolution !== "720p" && resolution !== "1080p") continue
@@ -207,15 +234,47 @@ function doubaoResolutionPrices(row: UpstreamModelRow, raw: RawPricing, groupRat
     lines.push(
       `${resolution} ${money(without, 2)}${withVideo > 0 ? ` / ${money(withVideo, 2)}` : ""}`,
     )
+    // 折合秒价：本次展示只按「不含参考视频」口径折算，避免一行塞两套数字。
+    const tokensPerSecond = tokensPerSecondOf(resolution)
+    if (tokensPerSecond > 0) {
+      const perSecond = (without / 1_000_000) * tokensPerSecond
+      secondLines.push(`${resolution.replace("p", "P")} ${money(perSecond, 3)}/秒`)
+    }
   }
   if (!lines.length) return []
+  if (secondLines.length) {
+    return [
+      `折合 ${secondLines.join(" · ")}`,
+      `按 Token（每百万，不含/含参考视频）`,
+      ...lines,
+    ]
+  }
   return [`直价（每百万 Token，不含/含参考视频）`, ...lines]
 }
 
 function directPriceLines(row: UpstreamModelRow): string[] {
+  const meta = pricingMetaOf(row)
+  const resolutionPrices = meta.resolution_prices ?? {}
   if (row.ModelPrice > 0) {
-    const unit = (row.BillingMode || "").toLowerCase() === "per_second" ? "秒" : "次"
-    return [`直价 ${money(row.ModelPrice)} / ${unit}`]
+    // 直接给单价的上游（微象）：unit 决定 秒 / 条 / 张，分辨率还有分档
+    const rawUnit = (meta.unit || "").toLowerCase()
+    const unit =
+      rawUnit === "second"
+        ? "秒"
+        : rawUnit === "image"
+          ? "张"
+          : rawUnit === "count"
+            ? "条"
+            : (row.BillingMode || "").toLowerCase() === "per_second"
+              ? "秒"
+              : "次"
+    const lines = [`直价 ${money(row.ModelPrice, row.ModelPrice < 1 ? 3 : 2)} / ${unit}`]
+    const tiers = Object.entries(resolutionPrices)
+      .filter(([, price]) => Number(price) > 0)
+      .sort((a, b) => Number(a[1]) - Number(b[1]))
+      .map(([resolution, price]) => `${resolution} ${money(Number(price), Number(price) < 1 ? 3 : 2)}`)
+    if (tiers.length > 1) lines.push(`分档 ${tiers.join(" · ")}`)
+    return lines
   }
   if (row.PerRequestPrice > 0) return [`直价 ${money(row.PerRequestPrice)} / 请求`]
   if (row.InputPrice > 0 || row.OutputPrice > 0) {

@@ -147,6 +147,12 @@ type Sub2APITokenCredential struct {
 	APIKey       string `json:"api_key,omitempty"`
 }
 
+// WeixiangTokenCredential 微象（未象AI）开放 API 密钥，yz_ 开头。
+// 站点没有 NewAPI 那套访问令牌，只有这把 key。
+type WeixiangTokenCredential struct {
+	APIKey string `json:"api_key,omitempty"`
+}
+
 // CreateInput 新建渠道使用的明文输入。
 //
 // CredentialMode 决定字段语义：
@@ -712,6 +718,14 @@ func validateCredential(channelType storage.ChannelType, mode storage.Credential
 		if strings.TrimSpace(cred.AccessToken) != "" && strings.TrimSpace(cred.APIKey) != "" {
 			return errors.New("Sub2API 免登录模式 API Key 与 access_token 只能二选一")
 		}
+	case storage.ChannelTypeWeixiang:
+		var cred WeixiangTokenCredential
+		if err := json.Unmarshal([]byte(raw), &cred); err != nil {
+			return fmt.Errorf("解析微象凭据 JSON 失败：%w", err)
+		}
+		if strings.TrimSpace(cred.APIKey) == "" {
+			return errors.New("微象免登录模式需要 API Key（yz_ 开头）")
+		}
 	default:
 		return fmt.Errorf("unknown channel type: %s", channelType)
 	}
@@ -870,6 +884,15 @@ func (s *Service) buildSessionFromToken(c *storage.Channel) (*connector.AuthSess
 			RefreshToken: strings.TrimSpace(cred.RefreshToken),
 			APIKey:       strings.TrimSpace(cred.APIKey),
 			ExpiresAt:    time.Now().Add(tokenSessionTTL),
+		}, nil
+	case storage.ChannelTypeWeixiang:
+		var cred WeixiangTokenCredential
+		if err := json.Unmarshal([]byte(raw), &cred); err != nil {
+			return nil, fmt.Errorf("parse weixiang token credential: %w", err)
+		}
+		return &connector.AuthSession{
+			APIKey:    strings.TrimSpace(cred.APIKey),
+			ExpiresAt: time.Now().Add(tokenSessionTTL),
 		}, nil
 	default:
 		return nil, fmt.Errorf("unknown channel type: %s", c.Type)

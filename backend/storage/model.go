@@ -8,6 +8,9 @@ type ChannelType string
 const (
 	ChannelTypeNewAPI  ChannelType = "newapi"
 	ChannelTypeSub2API ChannelType = "sub2api"
+	// ChannelTypeWeixiang 微象（未象AI）自研站，没有 NewAPI 的访问令牌/分组/倍率，
+	// 只提供 Bearer yz_ 开放 API：型号清单（自带单价）+ 钱包余额。
+	ChannelTypeWeixiang ChannelType = "weixiang"
 )
 
 // CredentialMode 渠道凭据模式：
