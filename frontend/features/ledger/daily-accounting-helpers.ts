@@ -121,6 +121,69 @@ export function canAdoptAccount(raw?: OHLaoDailyAccountingRawSnapshot) {
   return raw?.collection_status === "success" && raw.warning_channels === 0 && !raw.collection_error?.trim()
 }
 
+/** 部分失败的结果不能自动采用，但允许管理员人工核对后最终确认。 */
+export function canManuallyAdoptRaw(raw?: OHLaoDailyAccountingRawSnapshot) {
+  return Boolean(raw) && raw?.collection_status !== "failed"
+}
+
+function translateCollectionMessage(message: string): string {
+  const lower = message.toLowerCase()
+  if (/status\s*429|too many requests/.test(lower)) return "上游接口限流（429）"
+  if (/status\s*401|unauthori[sz]ed/.test(lower)) return "上游认证失败（401）"
+  if (/status\s*403|forbidden/.test(lower)) return "上游拒绝访问（403）"
+  if (/status\s*5\d\d|service temporarily unavailable|bad gateway|internal server error/.test(lower)) return "上游服务暂时不可用"
+  if (/timeout|deadline exceeded|timed out/.test(lower)) return "上游接口超时"
+  if (/connection refused|connection reset|dial tcp|no such host/.test(lower)) return "上游连接失败"
+  if (/missing an immutable identifier/.test(lower)) return "上游缺少不可变记录标识"
+  if (/record count mismatch/.test(lower)) return "上游记录数量不一致"
+  if (/零消费|本地消费证据不符/.test(message)) return "上游返回零消费，与本地账目不一致"
+  const cjk = (message.match(/[\u4e00-\u9fff]/g) ?? []).length
+  if (cjk >= 4) return message.replace(/[.。]+$/, "")
+  return "采集失败"
+}
+
+const COLLECTION_ERROR_LABELS: Record<string, string> = {
+  "sub2api usage page stats": "Sub2API 使用页",
+  "sub2api usage records": "Sub2API 使用记录",
+  "sub2api dashboard stats": "Sub2API 日账面板",
+  "sub2api api keys": "Sub2API Key 列表",
+  "sub2api usage stats": "Sub2API 使用统计",
+}
+
+/** 把上游返回的英文技术报错转成给运营看的中文摘要；同类错误合并计数。 */
+export function humanizeCollectionError(raw?: string): string {
+  const text = (raw ?? "").trim()
+  if (!text) return ""
+  const groups = new Map<string, Map<string, number>>()
+  for (const part of text.split(/[;；]\s*/).map((item) => item.trim()).filter(Boolean)) {
+    let label = ""
+    let message = part
+    const colon = part.search(/[:：]/)
+    if (colon > 0) {
+      label = part.slice(0, colon).trim()
+      message = part.slice(colon + 1).trim()
+    }
+    // "SIX：sub2api usage page stats：status 429..." 这类两层前缀，把内层英文组件名也收进标签。
+    const innerColon = message.search(/[:：]/)
+    if (innerColon > 0) {
+      const innerLabel = message.slice(0, innerColon).trim().toLowerCase()
+      const mappedInner = COLLECTION_ERROR_LABELS[innerLabel]
+      if (mappedInner) {
+        label = label ? `${label} · ${mappedInner}` : mappedInner
+        message = message.slice(innerColon + 1).trim()
+      }
+    }
+    const key = label || "采集"
+    const notes = groups.get(key) ?? new Map<string, number>()
+    const summary = translateCollectionMessage(message)
+    notes.set(summary, (notes.get(summary) ?? 0) + 1)
+    groups.set(key, notes)
+  }
+  return [...groups.entries()]
+    .map(([label, notes]) => `${label}：${[...notes.entries()].map(([msg, count]) => (count > 1 ? `${msg}（${count} 次）` : msg)).join("、")}`)
+    .join("；")
+}
+
 export function accountingValuesDiffer(item: OHLaoDailyAccountingClosure) {
   return amountsDiffer(item, frozenAccount(item))
 }

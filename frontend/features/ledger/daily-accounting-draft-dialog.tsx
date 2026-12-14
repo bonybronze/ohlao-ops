@@ -24,6 +24,7 @@ import {
   displayDate,
   hasChannelActivity,
   hasTrustedNewAPIDailyCost,
+  humanizeCollectionError,
   needsUpstreamCalibration,
   parseAmount,
   percent,
@@ -199,8 +200,11 @@ export function DailyAccountingDraftDialog({
                                     </a>
                                   ) : null}
                                 </div>
-                                <p className={cn("text-xs", item.collection_error ? "text-danger" : "text-muted-foreground")}>
-                                  {item.collection_error || sourceLabel}
+                                <p
+                                  className={cn("text-xs", item.collection_error ? "text-danger" : "text-muted-foreground")}
+                                  title={item.collection_error}
+                                >
+                                  {item.collection_error ? humanizeCollectionError(item.collection_error) : sourceLabel}
                                 </p>
                               </TableCell>
                               <TableCell className="text-right font-mono">{money(item.customer_revenue, { precise: true })}</TableCell>
@@ -301,7 +305,9 @@ export function DailyAccountingDraftDialog({
 
                 <div className="flex min-w-0 flex-col gap-2 pt-1 sm:flex-row sm:items-center sm:justify-between">
                   <p className="text-xs text-muted-foreground">
-                    仅对有活动且成本待确认的渠道逐条校准；0 成本无活动渠道不会发起采集。确认入账后数据不会自动改写。
+                    {draft.mode === "edit"
+                      ? "点击「最终确认」将按以上数字更新当天已结账日账（版本号 +1），原始账保持不变。"
+                      : "仅对有活动且成本待确认的渠道逐条校准；0 成本无活动渠道不会发起采集。确认入账后数据不会自动改写。"}
                   </p>
                   <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto sm:shrink-0">
                     {draft.mode === "view" ? (
@@ -311,7 +317,7 @@ export function DailyAccountingDraftDialog({
                     ) : null}
                     {draft.mode !== "view" ? (
                       <Button size="sm" className="gap-1.5" onClick={onSaveDraft} disabled={saving || upstreamCollecting || editingChannelID != null}>
-                        <Save className="size-3.5" />{saving ? "保存中" : draft.mode === "edit" ? "保存修改" : "确认入账"}
+                        <Save className="size-3.5" />{saving ? "保存中" : draft.mode === "edit" ? "最终确认" : "确认入账"}
                       </Button>
                     ) : null}
                   </div>

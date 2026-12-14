@@ -672,6 +672,18 @@ export function AutopilotInboxPanel({
                 <Play className="size-3.5" />
                 {runningCycle ? "巡检中…" : "立即巡检"}
               </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs text-danger hover:text-danger"
+                disabled={clearingPending || (overview?.pending_actions?.length ?? 0) === 0}
+                title="清理当前全部待办建议；24 小时内不重复生成，不修改上游"
+                onClick={() => void handleClearPending()}
+              >
+                <Trash2 className="size-3.5" />
+                {clearingPending ? "清理中…" : "一键清理"}
+              </Button>
               {policyDirty ? (
                 <Button
                   type="button"

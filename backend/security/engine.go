@@ -181,7 +181,7 @@ func (e *Engine) Scan(ctx context.Context, windowRaw string) (*OverviewResponse,
 		default:
 			item.RiskLevel = SeverityWarning
 		}
-		item.PlainHint = buildIPPlainHint(item)
+		item.StatusLabel, item.PlainHint = buildIPSuspicionVerdict(item)
 		resp.SuspiciousIPs = append(resp.SuspiciousIPs, *item)
 	}
 	sort.Slice(resp.SuspiciousIPs, func(i, j int) bool {
@@ -403,7 +403,7 @@ func (e *Engine) collectOPSLOCALRisks(
 				if stat.LastFailedAt.After(ipItem.LastSeenAt) {
 					ipItem.LastSeenAt = stat.LastFailedAt
 				}
-				addIPReason(ipItem, "爆破 OHLao Ops 管理登录")
+				addIPReason(ipItem, fmt.Sprintf("OPS 管理后台登录失败 %d 次", stat.FailureCount))
 			}
 			sev := SeverityHigh
 			if stat.Blocked {
@@ -649,10 +649,12 @@ func (e *Engine) collectSub2Risks(
 			LIMIT 80`, since)
 		if err == nil {
 			type ipRejectStat struct {
-				total      int64
-				invalidKey int64
-				deletedGrp int64
-				lastSeen   time.Time
+				total           int64
+				invalidKey      int64
+				deletedGrp      int64
+				groupDeleted    int64
+				modelNotAllowed int64
+				lastSeen        time.Time
 			}
 			perIP := map[string]*ipRejectStat{}
 			var deletedProbeTotal int64
@@ -675,8 +677,13 @@ func (e *Engine) collectSub2Risks(
 				switch reason {
 				case "invalid_api_key", "api_key_disabled", "api_key_required":
 					st.invalidKey += cnt
-				case "group_deleted", "model_not_allowed":
+				case "group_deleted":
 					st.deletedGrp += cnt
+					st.groupDeleted += cnt
+					deletedProbeTotal += cnt
+				case "model_not_allowed":
+					st.deletedGrp += cnt
+					st.modelNotAllowed += cnt
 					deletedProbeTotal += cnt
 				}
 			}
@@ -699,17 +706,19 @@ func (e *Engine) collectSub2Risks(
 					if item != nil {
 						item.RejectHits += st.total
 						item.InvalidKeyHits += st.invalidKey
+						item.GroupDeletedHits += st.groupDeleted
+						item.ModelNotAllowedHits += st.modelNotAllowed
 						if st.lastSeen.After(item.LastSeenAt) {
 							item.LastSeenAt = st.lastSeen
 						}
 						if st.invalidKey >= policy.InvalidKeyRejectThreshold {
-							addIPReason(item, "高频无效 Key / 停用 Key 字典爆破")
+							addIPReason(item, fmt.Sprintf("无效/停用 Key 请求 %d 次", st.invalidKey))
 						}
 						if st.total >= policy.IPBurstRequestsThreshold {
-							addIPReason(item, "入口 CC 洪水攻击 (高频拒绝)")
+							addIPReason(item, fmt.Sprintf("网关拒绝 %d 次", st.total))
 						}
 						if st.deletedGrp > 30 {
-							addIPReason(item, "废弃分组 / 不允许模型反复撞库")
+							addIPReason(item, fmt.Sprintf("废弃分组/非法模型探测 %d 次", st.deletedGrp))
 						}
 					}
 					if st.invalidKey >= policy.InvalidKeyRejectThreshold {
@@ -1964,17 +1973,62 @@ func explainAuditAction(action string) string {
 	}
 }
 
-func buildIPPlainHint(item *SuspiciousIPItem) string {
-	if item.OPSBlocked {
-		return "此 IP 已因爆破后台密码被 OPS 自动 429 封锁，请配合 Nginx 彻底拉黑。"
+func hasIPReasonPrefix(reasons []string, prefix string) bool {
+	for _, reason := range reasons {
+		if strings.HasPrefix(reason, prefix) {
+			return true
+		}
 	}
-	if item.RejectHits >= 300 || item.InvalidKeyHits >= 100 {
-		return "大量无效/禁用 Key 或拒绝请求撞击网关，极大概率为脚本扫库或客户脚本死循环。"
+	return false
+}
+
+// buildIPSuspicionVerdict 给可疑来源 IP 一个可读的细化状态和更准确的解释。
+func buildIPSuspicionVerdict(item *SuspiciousIPItem) (label, hint string) {
+	if item == nil {
+		return "待观察", ""
 	}
-	if item.Auth401Hits >= 30 {
-		return "多次登录或刷新 Token 返回 401，建议重点盯防字典爆破账号密码。"
+	if hasIPReasonPrefix(item.Reasons, "高频创建未支付/取消订单") {
+		return "未支付订单刷单", "该 IP 在窗口内高频创建未支付或取消订单，疑似占用库存/刷单；建议限制下单频率或直接封禁。"
 	}
-	return "存在异常请求或高频订单操作特征，建议结合近期日志核实。"
+	if item.OPSBlocked || item.OPSLoginFailures > 0 {
+		if item.OPSBlocked {
+			return "OPS 后台登录爆破（已拦截）", fmt.Sprintf("该 IP 对 OPS 管理后台连续登录失败 %d 次，已触发自动 429 拦截；建议在 Nginx/Cloudflare 彻底封禁。", item.OPSLoginFailures)
+		}
+		return "OPS 后台登录爆破", fmt.Sprintf("该 IP 对 OPS 管理后台连续登录失败 %d 次；建议确认密码强度并尽快封禁。", item.OPSLoginFailures)
+	}
+	if hasIPReasonPrefix(item.Reasons, "登录/令牌接口") {
+		return "登录/Token 爆破", fmt.Sprintf("该 IP 登录或刷新令牌接口返回 401/429 共 %d 次；若没有正常业务调用，基本可判定为账号密码或 Token 撞库。", item.Auth401Hits)
+	}
+	groupHits := item.GroupDeletedHits + item.ModelNotAllowedHits
+	invalid := item.InvalidKeyHits
+	rejects := item.RejectHits
+	usage := item.UsageRequests
+	switch {
+	case rejects > 0 && invalid > 0 && groupHits > 0:
+		label = "混合型 Key/分组探测"
+		if invalid >= groupHits*3 {
+			label = "失效 Key 重试（含少量旧分组探测）"
+		} else if groupHits >= invalid*3 {
+			label = "旧分组/非法模型探测（含少量失效 Key）"
+		}
+		hint = fmt.Sprintf("网关拒绝 %d 次，其中无效/停用 Key %d 次、废弃分组 %d 次、非法模型 %d 次；登录失败 %d 次；正常 API 调用 %d 次。建议直接封禁或先加白观察。", rejects, invalid, item.GroupDeletedHits, item.ModelNotAllowedHits, item.Auth401Hits, usage)
+	case rejects > 0 && invalid > 0:
+		label = "失效/停用 Key 重试"
+		hint = fmt.Sprintf("网关拒绝 %d 次，其中无效/停用 Key %d 次；登录失败 %d 次；正常 API 调用 %d 次。多为旧客户端或脚本拿着过期 Key 循环重试；若有多个不同 Key 则更像字典扫描。", rejects, invalid, item.Auth401Hits, usage)
+	case rejects > 0 && groupHits > 0:
+		label = "旧分组/非法模型探测"
+		hint = fmt.Sprintf("网关拒绝 %d 次，其中废弃分组 %d 次、非法模型 %d 次；无效 Key %d 次；登录失败 %d 次；正常 API 调用 %d 次。该来源在探测已删除分组或历史模型名，常见于扫描器或旧订阅配置。", rejects, item.GroupDeletedHits, item.ModelNotAllowedHits, invalid, item.Auth401Hits, usage)
+	case rejects > 0:
+		label = "网关拒绝（原因待查）"
+		hint = fmt.Sprintf("网关拒绝 %d 次，但无法归类为无效 Key、废弃分组或登录失败，可能是限流或特定接口被拒；建议查看请求路径与 UA。", rejects)
+	case usage > 0:
+		label = "高频 API 调用（已放行）"
+		hint = fmt.Sprintf("该 IP 正常调用 API %d 次，网关拒绝 0 次，请求全部被放行。是否异常取决于 Key 归属：若来自同一客户的多设备或共享网关，可能正常；若是陌生来源，建议核对 Key 与 UA。", usage)
+	default:
+		label = "待观察"
+		hint = "该 IP 仅有少量异常记录，未命中明确的攻击特征；建议结合日志继续观察。"
+	}
+	return label, hint
 }
 
 func truncateRunes(s string, max int) string {

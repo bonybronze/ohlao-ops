@@ -64,11 +64,13 @@ type Channel struct {
 	// 最近一次采集结果（聚合视图，便于列表页直接展示）
 	LastBalance   *float64   `json:"last_balance,omitempty"`
 	LastBalanceAt *time.Time `json:"last_balance_at,omitempty"`
-	TodayCost     *float64   `json:"today_cost,omitempty"`
-	TotalCost     *float64   `json:"total_cost,omitempty"`
-	LastError     string     `gorm:"type:text" json:"last_error,omitempty"`
-	ArchivedAt    *time.Time `gorm:"index" json:"archived_at,omitempty"`
-	ArchiveReason string     `gorm:"type:text" json:"archive_reason,omitempty"`
+	// BalanceAlertState 记录余额提醒状态（空/ok/low/exhausted），用于只在状态迁移时通知。
+	BalanceAlertState string     `gorm:"size:16;not null;default:''" json:"-"`
+	TodayCost         *float64   `json:"today_cost,omitempty"`
+	TotalCost         *float64   `json:"total_cost,omitempty"`
+	LastError         string     `gorm:"type:text" json:"last_error,omitempty"`
+	ArchivedAt        *time.Time `gorm:"index" json:"archived_at,omitempty"`
+	ArchiveReason     string     `gorm:"type:text" json:"archive_reason,omitempty"`
 
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`

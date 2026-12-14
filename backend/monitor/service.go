@@ -399,16 +399,101 @@ func (s *Service) RefreshBalance(ctx context.Context, c *storage.Channel) error 
 	progress.OK(ctx, progress.StageCost, fmt.Sprintf("今日 %0.4f / 累计 %0.4f", costRes.TodayCost, costRes.TotalCost),
 		map[string]any{"today_cost": costRes.TodayCost, "total_cost": costRes.TotalCost})
 
-	if s.dispatcher != nil {
-		policy := s.dispatcher.Policy()
-		if policy.BalanceLowEnabled {
-			if msg, ok := balanceRiskMessage(c, res.Balance); ok {
-				_ = s.dispatcher.Dispatch(ctx, msg)
-			}
-		}
-	}
+	s.handleBalanceAlertState(ctx, c, res.Balance)
 	s.checkBalanceBurnRate(ctx, c, res.Balance, sampledAt)
 	return nil
+}
+
+// balanceAlertStateFor 把余额映射到 ok / low / exhausted 三态。
+func balanceAlertStateFor(c *storage.Channel, balance float64) string {
+	if balance <= 0 {
+		return "exhausted"
+	}
+	if c != nil && c.BalanceThreshold > 0 && balance < c.BalanceThreshold {
+		return "low"
+	}
+	return "ok"
+}
+
+// handleBalanceAlertState 仅在低余额状态迁移时通知，避免持续低余额每小时重复报警。
+func balanceTransitionNeedsNotify(previous, next string) bool {
+	if previous == "" {
+		previous = "ok"
+	}
+	if previous == next {
+		return false
+	}
+	switch next {
+	case "exhausted":
+		return true
+	case "low":
+		return previous != "exhausted"
+	case "ok":
+		return previous == "low" || previous == "exhausted"
+	}
+	return false
+}
+
+func (s *Service) handleBalanceAlertState(ctx context.Context, c *storage.Channel, balance float64) {
+	if s == nil || s.dispatcher == nil || c == nil {
+		return
+	}
+	policy := s.dispatcher.Policy()
+	if !policy.BalanceLowEnabled {
+		return
+	}
+	next := balanceAlertStateFor(c, balance)
+	recorded := strings.TrimSpace(c.BalanceAlertState)
+	previous := recorded
+	if previous == "" {
+		// 升级前没有状态字段时按 ok 处理（部署后会用一次性回填校准现有渠道）。
+		previous = "ok"
+	}
+	if previous == next {
+		if recorded == "" {
+			_ = s.channels.UpdateBalanceAlertState(c.ID, next)
+			c.BalanceAlertState = next
+		}
+		return
+	}
+	if balanceTransitionNeedsNotify(previous, next) {
+		var msg notify.Message
+		if next == "ok" {
+			msg = balanceRecoveredMessage(c, balance)
+		} else if m, ok := balanceRiskMessage(c, balance); ok {
+			msg = m
+		} else {
+			msg = notify.Message{Event: storage.EventBalanceLow, ChannelID: c.ID, Subject: fmt.Sprintf("%s 余额不足", c.Name), Body: fmt.Sprintf("渠道：%s\n当前余额：%.4f", c.Name, balance)}
+		}
+		sent, err := s.dispatcher.DispatchWithStats(ctx, msg)
+		if err != nil {
+			if s.log != nil {
+				s.log.Warn("dispatch balance alert failed", "channel", c.Name, "err", err, "state", next)
+			}
+			return
+		}
+		if sent <= 0 {
+			// 静默时段/端口未订阅/冷却命中：不落状态，下一轮会重试。
+			return
+		}
+	}
+	if err := s.channels.UpdateBalanceAlertState(c.ID, next); err != nil {
+		if s.log != nil {
+			s.log.Warn("update balance alert state", "channel", c.Name, "err", err)
+		}
+		return
+	}
+	c.BalanceAlertState = next
+}
+
+func balanceRecoveredMessage(c *storage.Channel, balance float64) notify.Message {
+	msg := notify.Message{
+		Event:     storage.EventBalanceLow,
+		ChannelID: c.ID,
+		Subject:   fmt.Sprintf("%s 余额已恢复", c.Name),
+		Body:      fmt.Sprintf("渠道：%s\n当前余额：%.4f\n提醒阈值：%.4f", c.Name, balance, c.BalanceThreshold),
+	}
+	return msg
 }
 
 func balanceRiskMessage(c *storage.Channel, balance float64) (notify.Message, bool) {
