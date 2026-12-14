@@ -194,11 +194,6 @@ func (s *Scheduler) Start() error {
 			return err
 		}
 	}
-	if s.cfg.DailyReconcileCron != "" {
-		if _, err := s.cron.AddFunc(s.cfg.DailyReconcileCron, s.runDailyReconciliation); err != nil {
-			return err
-		}
-	}
 	if s.dailyAccounting != nil && s.cfg.DailyAccountingCron != "" {
 		if _, err := s.cron.AddFunc(s.cfg.DailyAccountingCron, s.runDailyAccounting); err != nil {
 			return err
@@ -246,7 +241,6 @@ func (s *Scheduler) Start() error {
 		"balanceCron", s.cfg.BalanceCron,
 		"rateCron", s.cfg.RateCron,
 		"rateGuardCron", s.cfg.RateGuardCron,
-		"dailyReconcileCron", s.cfg.DailyReconcileCron,
 		"dailyAccountingCron", s.cfg.DailyAccountingCron,
 		"retentionCron", s.cfg.Retention.Cron,
 		"usageRecordsCleanupCron", s.cfg.Retention.UsageRecordsCleanupCron,
@@ -374,11 +368,6 @@ func (s *Scheduler) runSecurityGuard() {
 func (s *Scheduler) runBalance() {
 	ctx, cancel := s.newJobContext(5 * time.Minute)
 	defer cancel()
-	defer func() {
-		if ctx.Err() == nil {
-			s.runDailyReconciliation()
-		}
-	}()
 	s.monitor.ScanAllBalances(ctx)
 	if ctx.Err() != nil {
 		return
@@ -431,38 +420,25 @@ func (s *Scheduler) runRateGuard() {
 	}
 }
 
-func (s *Scheduler) runDailyReconciliation() {
-	if !s.dailyAccountingMu.TryLock() {
+func (s *Scheduler) runDailyAccounting() {
+	if s.dailyAccounting == nil || !s.dailyAccountingMu.TryLock() {
 		return
 	}
 	defer s.dailyAccountingMu.Unlock()
 	ctx, cancel := s.newJobContext(15 * time.Minute)
 	defer cancel()
-	dates, err := s.rates.DueAccountingDates(ctx, time.Now())
+	date, due, err := s.rates.PendingDailyFreeze(ctx, time.Now())
 	if err != nil {
-		s.log.Warn("load accounting retry dates failed", "err", err)
+		s.log.Warn("check daily freeze failed", "err", err)
 		return
 	}
-	for _, date := range dates {
-		if ctx.Err() != nil {
-			return
-		}
-		collectionErr := s.monitor.CaptureDailyReconciliation(ctx, date.AddDate(0, 0, 1))
-		if s.dailyAccounting != nil {
-			if err := s.dailyAccounting(ctx, date, collectionErr); err != nil {
-				s.log.Warn("daily accounting capture failed", "date", date, "err", err)
-			}
-		} else if collectionErr != nil {
-			s.log.Warn("daily reconciliation failed", "date", date, "err", collectionErr)
-		}
-	}
-}
-
-func (s *Scheduler) runDailyAccounting() {
-	if s.dailyAccounting == nil {
+	if !due || ctx.Err() != nil {
 		return
 	}
-	s.runDailyReconciliation()
+	collectionErr := s.monitor.CaptureDailyReconciliation(ctx, date.AddDate(0, 0, 1))
+	if err := s.dailyAccounting(ctx, date, collectionErr); err != nil {
+		s.log.Warn("daily accounting capture failed", "date", date, "err", err)
+	}
 }
 
 func (s *Scheduler) hasRetention() bool {

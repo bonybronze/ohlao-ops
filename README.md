@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Author: ohlao](https://img.shields.io/badge/Author-ohlao-111827.svg)
-[![Release: v1.7.8](https://img.shields.io/badge/Release-v1.7.8-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.7.8)
+[![Release: v1.7.9](https://img.shields.io/badge/Release-v1.7.9-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.7.9)
 ![QQ交流群: 260789529](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-260789529-12B7F5.svg)
 
 API 中转运维、安全防护、动态调度与双轨核账工作台（MIT License）。支持 **纯上游独立运行** 与 **Sub2API / NewAPI 深度联动**，通过多架构 Docker 镜像常驻运行，使用浏览器管理。
@@ -61,7 +61,7 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 | **Sub2API 同机共享** | `docker compose -f deploy/docker-compose.sub2api-shared.yml up -d` | 内网零公网暴露直连同机 Sub2API（推荐） |
 
 > 首次部署先执行 `cp .env.example .env` 修改 `APP_SECRET`、`ADMIN_PASSWORD` 与 `OPS_DATABASE_PASSWORD`。
-> 预构建多架构镜像 `docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.7.8`。如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
+> 预构建多架构镜像 `docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.7.9`。如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
 > 从 v1.7.5 起停止维护和分发桌面客户端。关闭浏览器不影响服务端监测；生产推荐 PostgreSQL。
 
 ---
@@ -80,7 +80,9 @@ python scripts/release.py verify
 - 详细文档：[快速开始](docs/quickstart.md) · [Sub2API 联动教程](docs/sub2api-integration.md) · [反向代理与子路径](docs/reverse-proxy.md) · [系统架构](docs/architecture.md) · [部署说明](deploy/README.md) · [模块约定](DESIGN.md) · [安全报告](SECURITY.md)
 
 <details>
-<summary>历史版本更新记录（v1.1.0 ~ v1.7.8）</summary>
+<summary>历史版本更新记录（v1.1.0 ~ v1.7.9）</summary>
+
+- **v1.7.9** 日结仅在北京时间次日 00:01 首采，停止余额巡检、历史补采队列和重启后的自动重采。列表、趋势和渠道详情统一对照冻结原始账，手动重采单独留存，采集不完整禁止采用。上游统计失败保留已有日成本，防止不完整余额快照制造差额。
 
 - **v1.7.8** 智能调控把客户样本亏损、低毛利和上游涨价拆分为单独提示，样本提示不再触发账号或分组写入；使用实际客户样本扩大有效观察量，并降低微小差额导致的噪音。同步按真实近期用量核算 NewAPI 与 Sub2API 样本成本。
 - **v1.7.7** 经营分析根据核算状态显示预估毛利，成本未核定时隐藏毛利率，已确认日结保留账本数据；优化窄屏收支金额排版，避免高精度数字重叠。外观设置将视觉语言与配色独立选择，明暗继续由顶栏按钮控制，整套预设仍会应用完整组合，恢复默认不再改变明暗；增强液态玻璃层次及外观选择、顶栏切换的轻量反馈，并尊重减少动态效果与透明度的系统偏好。

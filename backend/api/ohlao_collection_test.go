@@ -256,7 +256,7 @@ func TestDailyRetryEndpointRetainsFailureAndReportsTerminalState(t *testing.T) {
 	if err := d.DB.First(&raw).Error; err != nil {
 		t.Fatal(err)
 	}
-	if raw.CollectionStatus != "failed" || raw.NextRetryAt == nil {
+	if raw.CollectionStatus != "failed" || raw.NextRetryAt != nil {
 		t.Fatalf("failed retry was not retained: %+v", raw)
 	}
 }
@@ -286,7 +286,7 @@ func TestDailyAccountingRetryClosesOnlyCompleteEvidenceAndPreservesConfirmation(
 	if err := d.DB.First(&raw).Error; err != nil {
 		t.Fatal(err)
 	}
-	if raw.ConsecutiveFailures != 2 || raw.NextRetryAt == nil || time.Until(*raw.NextRetryAt) < 29*time.Minute || raw.LatestStatus != "failed" || raw.ChannelCost != 8 {
+	if raw.NextRetryAt != nil || raw.LatestStatus != "failed" || raw.ChannelCost != 8 {
 		t.Fatalf("retry state or original evidence lost: %+v", raw)
 	}
 	in.CollectionStatus, in.CollectionError, in.ChannelCost = "success", "", 10

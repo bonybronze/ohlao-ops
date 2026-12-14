@@ -447,6 +447,11 @@ func (r *Rates) UpsertChannelCostDaily(s *ChannelCostDaily) error {
 			First(&existing).Error; err != nil {
 			return err
 		}
+		// Counter samples can miss usage between the last scan and midnight.
+		// They may fill an empty day but must never replace a positive daily cost.
+		if s.Source == ChannelCostSourceBalanceReconciled && existing.Cost > dailyCostEpsilon {
+			return nil
+		}
 		// A successful usage-record import is immutable. If the upstream later
 		// removes its records, keep the locally observed result rather than
 		// replacing it with a guessed zero.

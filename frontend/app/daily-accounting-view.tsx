@@ -15,6 +15,7 @@ import {
 } from "@/components/charts/finance-charts"
 import { apiDownload, apiFetch } from "@/lib/api"
 import { safeRound4, shanghaiDate, shanghaiMonth } from "@/lib/date"
+import { money } from "@/lib/format"
 import { useManualQuery } from "@/lib/queries"
 import { useManualRefresh } from "@/lib/use-manual-refresh"
 import { collectRateMonitor } from "@/lib/rate-monitor"
@@ -29,8 +30,10 @@ import type {
 import {
   accountingValuesDiffer,
   buildChannelDetails,
+  canAdoptAccount,
   closureToDraft,
   displayDate,
+  frozenAccount,
   hasChannelActivity,
   needsUpstreamCalibration,
   parseAmount,
@@ -217,35 +220,28 @@ export default function DailyAccountingView() {
     }
   }
 
-  async function adoptRawSnapshot(item: OHLaoDailyAccountingClosure) {
-    const raw = item.latest_raw_snapshot ?? item.raw_snapshot
-    if (!raw) return
-    const warning = raw.warning_channels > 0
-      ? `原始账仍有 ${raw.warning_channels} 个渠道采集不完整。确定仍然用原始账替换核对账吗？`
-      : "确定用当前原始账替换这一天的核对账吗？"
+  async function adoptRawSnapshot(item: OHLaoDailyAccountingClosure, source: "frozen" | "latest") {
+    const raw = source === "frozen" ? item.raw_snapshot : item.latest_raw_snapshot
+    if (!raw || !canAdoptAccount(raw)) return
+    const label = source === "frozen" ? "冻结原始账" : "重采结果"
+    const amount = (value: number) => money(value, { precise: true })
     const ok = await confirm({
-      title: `将 ${displayDate(item.business_date)} 替换为原始账？`,
-      description: warning,
-      confirmLabel: "采用原始账",
-      destructive: raw.warning_channels > 0,
-      ...(raw.warning_channels > 0
-        ? {
-            requireText: item.business_date,
-            requireTextHint: `原始账存在采集缺失，请输入日期「${item.business_date}」确认覆盖核对账`,
-          }
-        : {}),
+      title: `用${label}替换 ${displayDate(item.business_date)} 的核对账？`,
+      description: `客户收入 ${amount(item.customer_revenue)} → ${amount(raw.customer_revenue)}，渠道成本 ${amount(item.channel_cost)} → ${amount(raw.channel_cost)}，外购成本 ${amount(item.external_cost)} → ${amount(raw.external_cost)}，管理员使用 ${amount(item.administrator_cost)} → ${amount(raw.administrator_cost)}，最终利润 ${amount(item.operating_profit)} → ${amount(raw.operating_profit)}。冻结原始账保持不变。`,
+      confirmLabel: `采用${label}`,
+      destructive: true,
     })
     if (!ok) return
     setAdoptingRawID(item.id)
     try {
       await apiFetch(`/ohlao/daily-accounting-closures/${item.id}/adopt-raw`, {
         method: "POST",
-        body: JSON.stringify({ version: item.version }),
+        body: JSON.stringify({ version: item.version, source, collected_at: raw.collected_at }),
       })
-      toast.success(`${displayDate(item.business_date)} 已采用原始账`)
+      toast.success(`${displayDate(item.business_date)} 已采用${label}`)
       await loadClosures()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "采用原始账失败")
+      toast.error(error instanceof Error ? error.message : `采用${label}失败`)
     } finally {
       setAdoptingRawID(null)
     }
@@ -441,8 +437,7 @@ export default function DailyAccountingView() {
     const rows = (snapshot?.items ?? []).slice().sort((a, b) => a.business_date.localeCompare(b.business_date))
     if (rows.length === 0) return []
     return rows.slice(-12).map((item) => {
-      const hasRaw = Boolean(item.latest_raw_snapshot ?? item.raw_snapshot)
-      if (!hasRaw) return "warning"
+      if (!frozenAccount(item)) return "warning"
       return accountingValuesDiffer(item) ? "danger" : "success"
     })
   }, [snapshot?.items])
@@ -452,7 +447,7 @@ export default function DailyAccountingView() {
       <PageHeader
         icon={<Calculator className="size-4" />}
         title="历史日结对账"
-        description="逐日确认渠道与主站双账一致性、处理补采队列与外购成本"
+        description="核对已确认日账、冻结原始账与外购成本"
         filters={(
           <>
             <Segmented
@@ -581,7 +576,7 @@ export default function DailyAccountingView() {
         onManualDateChange={setManualDate}
         onCollectDay={(date, recompute) => void collectDay(date, recompute)}
         onRetryDay={(date) => void retryDay(date)}
-        onAdoptRaw={(item) => void adoptRawSnapshot(item)}
+        onAdoptRaw={(item, source) => void adoptRawSnapshot(item, source)}
         onOpenDetails={(item) => void openClosureDetails(item)}
         onExport={() => void exportClosedRows()}
       />
