@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"strings"
 	"time"
 
 	"github.com/bejix/upstream-ops/backend/notify"
@@ -110,13 +111,28 @@ func needsCustomerCostReview(samples []ohlaoCustomerCostSample, quotaCNY, localC
 // Reconcile only an evaluated account/group. Missing samples never imply recovery.
 func reconcileSampleCostHints(ctx context.Context, db *gorm.DB, channelID uint, accountID, groupID, keyID int64, currentKind string, sampleAt time.Time) error {
 	var pending []storage.OHLaoAutopilotAction
-	// margin_family:* 是稳定对象键，分类变化走原地更新，不在这里 resolve。
-	if err := db.WithContext(ctx).Where("status = ? AND channel_id = ? AND account_id = ? AND group_id = ? AND (upstream_key_id = ? OR upstream_key_id = 0) AND kind IN ? AND dedup_key NOT LIKE ?", autopilotStatusPending, channelID, accountID, groupID, keyID,
-		[]string{autopilotKindRealCostSurge, autopilotKindSampleLoss, autopilotKindSampleLowMargin, autopilotKindMarginObservation}, "margin_family:%").Find(&pending).Error; err != nil {
+	if err := db.WithContext(ctx).Where("status = ? AND channel_id = ? AND account_id = ? AND group_id = ? AND (upstream_key_id = ? OR upstream_key_id = 0) AND kind IN ?", autopilotStatusPending, channelID, accountID, groupID, keyID,
+		[]string{autopilotKindRealCostSurge, autopilotKindSampleLoss, autopilotKindSampleLowMargin, autopilotKindMarginObservation}).Find(&pending).Error; err != nil {
 		return err
 	}
+	hasStable := false
+	for i := range pending {
+		if strings.HasPrefix(pending[i].DedupKey, "margin_family:") {
+			hasStable = true
+			break
+		}
+	}
 	for _, act := range pending {
-		if act.Kind == currentKind {
+		stable := strings.HasPrefix(act.DedupKey, "margin_family:")
+		if stable {
+			// margin_family:* 是稳定对象键：亏损<->低毛利之间的分类切换由 upsert 原地更新，
+			// 只有当前已是健康（currentKind 为空）时才在这里关闭。
+			if currentKind != "" {
+				continue
+			}
+		} else if hasStable {
+			// 已有稳定对象键的待办时，旧格式的重复 pending 一律清理。
+		} else if act.Kind == currentKind {
 			continue
 		}
 		var evidence struct {
@@ -133,6 +149,20 @@ func reconcileSampleCostHints(ctx context.Context, db *gorm.DB, channelID uint, 
 		}
 	}
 	return nil
+}
+
+// resolveLegacyMarginDuplicates 清理同一对象上旧格式（kind:channel:account:group:key）
+// 的 pending 建议：新的稳定 margin_family:* 待办已存在时，旧条目只会造成重复噪音。
+func resolveLegacyMarginDuplicates(ctx context.Context, db *gorm.DB, channelID uint, accountID, groupID, keyID int64) error {
+	return db.WithContext(ctx).Model(&storage.OHLaoAutopilotAction{}).
+		Where("status = ? AND channel_id = ? AND account_id = ? AND group_id = ? AND (upstream_key_id = ? OR upstream_key_id = 0) AND kind IN ? AND dedup_key NOT LIKE ?",
+			autopilotStatusPending, channelID, accountID, groupID, keyID,
+			[]string{autopilotKindRealCostSurge, autopilotKindSampleLoss, autopilotKindSampleLowMargin, autopilotKindMarginObservation}, "margin_family:%").
+		Updates(map[string]any{
+			"status":     autopilotStatusResolved,
+			"after_json": `{"reason":"legacy_margin_duplicate"}`,
+			"updated_at": time.Now(),
+		}).Error
 }
 
 func persistSampleCostHint(ctx context.Context, db *gorm.DB, channelID uint, sample ohlaoCustomerCostSample, kind string, hint *storage.OHLaoAutopilotAction) (bool, error) {
@@ -170,6 +200,9 @@ func persistSampleCostHint(ctx context.Context, db *gorm.DB, channelID uint, sam
 			}
 			var err error
 			created, err = upsertAutopilotAction(ctx, tx, hint)
+			if err == nil {
+				err = resolveLegacyMarginDuplicates(ctx, tx, channelID, sample.AccountID, sample.GroupID, sample.UpstreamKeyID)
+			}
 			return err
 		}
 		if hint == nil && sample.Requests < max(int64(ohlaoRealPricingSampleLimit), loadOHLaoAutopilotPolicy(ctx, tx).RealCostMinSamples) {
@@ -181,6 +214,9 @@ func persistSampleCostHint(ctx context.Context, db *gorm.DB, channelID uint, sam
 		if hint != nil {
 			var err error
 			created, err = upsertAutopilotAction(ctx, tx, hint)
+			if err == nil {
+				err = resolveLegacyMarginDuplicates(ctx, tx, channelID, sample.AccountID, sample.GroupID, sample.UpstreamKeyID)
+			}
 			return err
 		}
 		return nil
