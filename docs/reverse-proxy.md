@@ -11,6 +11,7 @@ OHLao Ops 默认以根路径 `/` 运行（监听 `8418` 端口），可绑定独
   1. 务必关闭代理缓冲（Nginx `proxy_buffering off;` / Caddy `flush_interval -1`），否则信道采集、登录测试与批量巡检的 SSE 实时流会被截断或卡住；
   2. 设置 `proxy_read_timeout 300s;`，覆盖大账本回补与并发检查耗时；
   3. **公网安全隔离**：建议在反代层显式拦截未受控探测路由（如公开 `/api/ohlao/group-status` 仅返回 `404`），管理端严格走 JWT 登录与 `/api/ohlao/admin/*` 鉴权。
+  4. **可信反代源 IP**：OPS 从 `X-Forwarded-For` / `X-Real-IP` 读取真实客户端 IP（用于登录限速、审计与安全事件）。留空 `server.trustedProxies` 时默认信任回环；容器部署（Docker 端口映射）会自动信任容器默认网关，避免所有用户都被记成容器网关地址。如反代在其它主机/网段，请显式配置，例如 `trustedProxies: ["127.0.0.1/32", "::1/128", "<container-gateway>/32"]`，不要直接信任整个内网段。
 
 ## 二、同域名 `/ops/` 子路径部署
 

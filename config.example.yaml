@@ -9,7 +9,8 @@ server:
   port: 8418
   mode: release
   baseURL: "http://localhost:8418"
-  # 留空时默认信任回环与 RFC1918/ULA 内网反代段；生产可按反代 IP 显式收紧
+  # 留空时默认信任回环；容器部署会自动追加容器默认网关（避免反代源 IP 被记成容器网关）
+  # 生产也可按反代 IP 显式配置，例如 ["127.0.0.1/32", "::1/128", "<container-gateway>/32"]
   trustedProxies: []
 
 database:

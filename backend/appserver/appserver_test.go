@@ -50,6 +50,63 @@ func TestDefaultTrustedProxiesRestrictsRFC1918(t *testing.T) {
 	}
 }
 
+func TestParseDefaultRouteGateways(t *testing.T) {
+	content := "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\n" +
+		"eth0\t00000000\t010011AC\t0003\t0\t0\t0\t00000000\t0\t0\t0\n" +
+		"eth0\t000012AC\t00000000\t0001\t0\t0\t0\t0000FFFF\t0\t0\t0\n"
+	got := parseDefaultRouteGateways(content)
+	if len(got) != 1 || got[0] != "172.17.0.1/32" {
+		t.Fatalf("parseDefaultRouteGateways = %v, want [172.17.0.1/32]", got)
+	}
+}
+
+func TestMergeTrustedProxies(t *testing.T) {
+	explicit := []string{"10.0.0.1/32"}
+	if got := mergeTrustedProxies(explicit, []string{"172.17.0.1/32"}); len(got) != 1 || got[0] != "10.0.0.1/32" {
+		t.Fatalf("explicit proxies = %v, want only explicit config", got)
+	}
+	got := mergeTrustedProxies(nil, []string{"172.17.0.1/32"})
+	if len(got) != 3 || got[0] != "127.0.0.1/32" || got[1] != "::1/128" || got[2] != "172.17.0.1/32" {
+		t.Fatalf("merged default proxies = %v", got)
+	}
+	dup := mergeTrustedProxies(nil, []string{"127.0.0.1/32"})
+	if len(dup) != 2 {
+		t.Fatalf("duplicate default proxies were not deduplicated: %v", dup)
+	}
+}
+
+func TestContainerGatewayForwardsRealClientIP(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	proxies := mergeTrustedProxies(nil, []string{"172.17.0.1/32"})
+	if err := r.SetTrustedProxies(proxies); err != nil {
+		t.Fatal(err)
+	}
+	var gotIP string
+	r.GET("/ip", func(c *gin.Context) {
+		gotIP = c.ClientIP()
+		c.Status(http.StatusOK)
+	})
+
+	// Docker port mapping: peer is the bridge gateway, real client is in X-Forwarded-For.
+	req := httptest.NewRequest(http.MethodGet, "/ip", nil)
+	req.RemoteAddr = "172.17.0.1:45678"
+	req.Header.Set("X-Forwarded-For", "198.51.100.23")
+	r.ServeHTTP(httptest.NewRecorder(), req)
+	if gotIP != "198.51.100.23" {
+		t.Fatalf("gateway proxy ClientIP = %q, want 198.51.100.23", gotIP)
+	}
+
+	// A spoofed left-most XFF entry must not win over the address appended by nginx.
+	req2 := httptest.NewRequest(http.MethodGet, "/ip", nil)
+	req2.RemoteAddr = "172.17.0.1:45679"
+	req2.Header.Set("X-Forwarded-For", "192.0.2.99, 198.51.100.24")
+	r.ServeHTTP(httptest.NewRecorder(), req2)
+	if gotIP != "198.51.100.24" {
+		t.Fatalf("spoofed left-most XFF ClientIP = %q, want 198.51.100.24", gotIP)
+	}
+}
+
 func TestRunCleansUpResourcesWhenListenFails(t *testing.T) {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
