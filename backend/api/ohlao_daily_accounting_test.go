@@ -292,7 +292,25 @@ func TestDailyAccountingRawSnapshotIsolatedUntilExplicitAdoption(t *testing.T) {
 		t.Fatalf("frozen/latest raw snapshots = %+v", item)
 	}
 
-	adoptBody := []byte(`{"version":1}`)
+	adopt := func(source string, at time.Time) *httptest.ResponseRecorder {
+		t.Helper()
+		payload, err := json.Marshal(ohlaoDailyAccountingAdoptRawInput{Version: closure.Version, Source: source, CollectedAt: at})
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := httptest.NewRequest(http.MethodPost, "/api/ohlao/daily-accounting-closures/"+itoa(closure.ID)+"/adopt-raw", bytes.NewReader(payload))
+		r.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, r)
+		return w
+	}
+	if w := adopt("latest", item.LatestRawSnapshot.CollectedAt); w.Code != http.StatusConflict {
+		t.Fatalf("partial retry accepted: %d %s", w.Code, w.Body.String())
+	}
+	if w := adopt("", time.Time{}); w.Code != http.StatusBadRequest {
+		t.Fatalf("ambiguous adoption: %d", w.Code)
+	}
+	adoptBody := []byte(`{"version":1,"source":"frozen"}`)
 	request = httptest.NewRequest(http.MethodPost, "/api/ohlao/daily-accounting-closures/"+itoa(closure.ID)+"/adopt-raw", bytes.NewReader(adoptBody))
 	request.Header.Set("Content-Type", "application/json")
 	recorder = httptest.NewRecorder()
@@ -306,7 +324,7 @@ func TestDailyAccountingRawSnapshotIsolatedUntilExplicitAdoption(t *testing.T) {
 	if err := json.Unmarshal(recorder.Body.Bytes(), &adopted); err != nil {
 		t.Fatalf("decode adopted closure: %v", err)
 	}
-	if adopted.Data.Version != 2 || adopted.Data.CustomerRevenue != 120 || adopted.Data.ChannelCost != 70 || adopted.Data.OperatingProfit != 43 {
+	if adopted.Data.Version != 2 || adopted.Data.CustomerRevenue != 110 || adopted.Data.ChannelCost != 65 || adopted.Data.OperatingProfit != 39 {
 		t.Fatalf("adopted closure = %+v", adopted.Data)
 	}
 
@@ -316,6 +334,29 @@ func TestDailyAccountingRawSnapshotIsolatedUntilExplicitAdoption(t *testing.T) {
 	router.ServeHTTP(recorder, request)
 	if recorder.Code != http.StatusConflict {
 		t.Fatalf("stale adopt status = %d body = %s", recorder.Code, recorder.Body.String())
+	}
+	closure.Version = adopted.Data.Version
+	var complete ohlaoDailyAccountingRawSnapshotInput
+	if err := json.Unmarshal(rawBody, &complete); err != nil {
+		t.Fatal(err)
+	}
+	complete.CustomerRevenue = 130
+	if err := persistOHLaoDailyAccountingRawSnapshot(context.Background(), &Deps{DB: db}, closure, complete); err != nil {
+		t.Fatal(err)
+	}
+	var updated storage.OHLaoDailyAccountingRawSnapshot
+	if err := db.First(&updated).Error; err != nil {
+		t.Fatal(err)
+	}
+	latest := dailyAccountingLatestRawSnapshotView(updated)
+	if latest == nil || updated.CustomerRevenue != 110 {
+		t.Fatal("retry did not preserve first capture")
+	}
+	if w := adopt("latest", item.LatestRawSnapshot.CollectedAt); w.Code != http.StatusConflict {
+		t.Fatalf("stale retry accepted: %d", w.Code)
+	}
+	if w := adopt("latest", latest.CollectedAt); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"customer_revenue":130`) {
+		t.Fatalf("complete retry not adopted: %d %s", w.Code, w.Body.String())
 	}
 }
 

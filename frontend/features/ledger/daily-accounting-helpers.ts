@@ -2,6 +2,7 @@ import { shanghaiDate, shanghaiMonth } from "@/lib/date"
 import type {
   OHLaoDailyAccountingChannelDetail,
   OHLaoDailyAccountingClosure,
+  OHLaoDailyAccountingRawSnapshot,
   OHLaoRateMonitorSnapshot,
 } from "@/lib/api-types"
 
@@ -111,8 +112,20 @@ export function buildChannelDetails(monitor: OHLaoRateMonitorSnapshot) {
   })
 }
 
+export function frozenAccount(item: OHLaoDailyAccountingClosure) {
+  const raw = item.raw_snapshot
+  return raw?.collection_status === "failed" ? undefined : raw
+}
+
+export function canAdoptAccount(raw?: OHLaoDailyAccountingRawSnapshot) {
+  return raw?.collection_status === "success" && raw.warning_channels === 0 && !raw.collection_error?.trim()
+}
+
 export function accountingValuesDiffer(item: OHLaoDailyAccountingClosure) {
-  const raw = item.latest_raw_snapshot ?? item.raw_snapshot
+  return amountsDiffer(item, frozenAccount(item))
+}
+
+export function amountsDiffer(item: OHLaoDailyAccountingClosure, raw?: OHLaoDailyAccountingRawSnapshot) {
   if (!raw) return false
   return [
     raw.customer_revenue - item.customer_revenue,
@@ -123,7 +136,7 @@ export function accountingValuesDiffer(item: OHLaoDailyAccountingClosure) {
 }
 
 export function closureToDraft(item: OHLaoDailyAccountingClosure): AccountingDraft {
-  const raw = item.latest_raw_snapshot ?? item.raw_snapshot
+  const raw = frozenAccount(item)
   const rawChannelCosts: Record<string, number> = {}
   for (const ch of raw?.channel_details ?? []) {
     rawChannelCosts[`${ch.channel_id}:${ch.channel_name}`] = Number(ch.channel_cost ?? 0)

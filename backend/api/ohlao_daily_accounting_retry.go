@@ -11,8 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// The existing history page can explicitly retry a day without waiting for the
-// next scheduled round. Progress streams while other pages remain usable.
+// Only the history page can request another attempt for a frozen day.
 func ohlaoRetryDailyAccounting(c *gin.Context, d *Deps) {
 	var in struct {
 		Date string `json:"business_date"`
@@ -53,7 +52,7 @@ func ohlaoRetryDailyAccounting(c *gin.Context, d *Deps) {
 		status, message = raw.LatestStatus, raw.LatestError
 	}
 	if status != "success" {
-		progress.Fail(ctx, progress.StageError, "已保存采集证据，仍需补采核对："+message)
+		progress.Fail(ctx, progress.StageError, "采集不完整，已保留记录："+message)
 		return
 	}
 	progress.OK(ctx, progress.StageDone, "补采和核账完成", map[string]string{"business_date": in.Date})

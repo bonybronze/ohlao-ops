@@ -35,6 +35,8 @@ func TestDailyCollectionRetainsPagesRetriesAndDetectsDeletedHistory(t *testing.T
 			fmt.Fprint(w, `{"code":0,"data":{"balance":50}}`)
 		case "/api/v1/usage/stats":
 			switch phase.Load() {
+			case 4:
+				http.Error(w, "rate limited", http.StatusTooManyRequests)
 			case 2:
 				fmt.Fprint(w, `{"code":0,"data":{"total_actual_cost":6,"total_requests":3}}`)
 			case 3:
@@ -82,8 +84,18 @@ func TestDailyCollectionRetainsPagesRetriesAndDetectsDeletedHistory(t *testing.T
 		count      int64
 		walletCost float64
 	}{
-		{0, true, 1, 1}, {1, false, 2, 3}, {1, false, 2, 3}, {2, false, 3, 6}, {3, true, 3, 6},
+		{0, true, 1, 1}, {1, false, 2, 3}, {1, false, 2, 3}, {2, false, 3, 6}, {3, true, 3, 6}, {4, true, 3, 6},
 	} {
+		if tc.phase == 4 {
+			for _, sample := range []storage.CostSnapshot{
+				{ChannelID: active.ID, SampledAt: boundary.Add(-24*time.Hour + time.Minute), TodayCost: 0.1},
+				{ChannelID: active.ID, SampledAt: boundary.Add(-15 * time.Minute), TodayCost: 2.4829},
+			} {
+				if err := rates.AppendCost(&sample); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
 		phase.Store(tc.phase)
 		err := svc.CaptureDailyReconciliation(context.Background(), boundary)
 		if (err != nil) != tc.wantError {

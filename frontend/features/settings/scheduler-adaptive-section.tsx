@@ -108,7 +108,7 @@ export function SettingsSchedulerSection({
                 </Field>
                 <Field
                   label="昨日账冻结 Cron"
-                  description="每天冻结前一天的原始账；默认 00:01，后续采集只保留最新重采。"
+                  description="默认北京时间 00:01 冻结昨日原始账，仅采集一次。后续仅手动补采。"
                 >
                   <Input
                     value={form.scheduler.dailyAccountingCron}
@@ -116,21 +116,6 @@ export function SettingsSchedulerSection({
                       setForm((prev) =>
                         prev
                           ? { ...prev, scheduler: { ...prev.scheduler, dailyAccountingCron: e.target.value } }
-                          : prev,
-                      )
-                    }
-                  />
-                </Field>
-                <Field
-                  label="每日对账 Cron"
-                  description="保留现有渠道对账任务，与原始账冻结分开。"
-                >
-                  <Input
-                    value={form.scheduler.dailyReconcileCron}
-                    onChange={(e) =>
-                      setForm((prev) =>
-                        prev
-                          ? { ...prev, scheduler: { ...prev.scheduler, dailyReconcileCron: e.target.value } }
                           : prev,
                       )
                     }

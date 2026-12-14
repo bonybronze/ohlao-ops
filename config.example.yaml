@@ -40,7 +40,6 @@ scheduler:
   rateCron: "13 */5 * * * *"
   rateGuardCron: "45 */1 * * * *"
   dailyAccountingCron: "0 1 0 * * *"
-  dailyReconcileCron: "0 1 3 * * *"
   concurrency: 4
   adaptive:
     enabled: true

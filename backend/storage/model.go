@@ -386,8 +386,7 @@ func (OHLaoDailyAccountingClosure) TableName() string {
 	return "ohlao_daily_accounting_closures"
 }
 
-// OHLaoDailyAccountingRawSnapshot stores the latest source-derived account for
-// a closed day. It is deliberately separate from the operator-confirmed ledger.
+// The first capture is immutable. Later manual attempts only update Latest*.
 type OHLaoDailyAccountingRawSnapshot struct {
 	ID                  uint       `gorm:"primaryKey" json:"id"`
 	BusinessDate        string     `gorm:"size:16;not null;uniqueIndex" json:"business_date"`

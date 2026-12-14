@@ -438,7 +438,6 @@ export interface OHLaoDailyAccountingRawSnapshot {
   verified_channels: number
   warning_channels: number
   collection_status?: string
-  next_retry_at?: string
   collection_error?: string
   collected_at: string
   updated_at: string
