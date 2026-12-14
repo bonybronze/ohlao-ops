@@ -1091,12 +1091,12 @@ func TestAtomicUpsertsConcurrency(t *testing.T) {
 		t.Fatalf("SecurityEvent.OccurrenceCount = %d, want %d", ev.OccurrenceCount, workers)
 	}
 
-	// Verify high-severity acknowledged event re-opens after 30 minutes.
-	oldAck := time.Now().Add(-31 * time.Minute)
-	if err := db.Model(&ev).Updates(map[string]any{"acknowledged": true, "acknowledged_at": &oldAck}).Error; err != nil {
+	// Verify an acknowledged event stays acknowledged while the condition persists at the same severity.
+	ackAt := time.Now()
+	if err := db.Model(&ev).Updates(map[string]any{"acknowledged": true, "acknowledged_at": &ackAt}).Error; err != nil {
 		t.Fatalf("acknowledge security event: %v", err)
 	}
-	reopened, err := secStore.UpsertEvent(SecurityEvent{
+	still, err := secStore.UpsertEvent(SecurityEvent{
 		Fingerprint: "fp-concurrent",
 		Category:    "brute_force",
 		Severity:    "high",
@@ -1105,8 +1105,21 @@ func TestAtomicUpsertsConcurrency(t *testing.T) {
 	if err != nil {
 		t.Fatalf("re-upsert security event: %v", err)
 	}
-	if reopened.Acknowledged || reopened.OccurrenceCount != workers+1 {
-		t.Fatalf("expected high-severity event to re-open and increment count, got ack=%v count=%d", reopened.Acknowledged, reopened.OccurrenceCount)
+	if !still.Acknowledged || still.OccurrenceCount != workers+1 {
+		t.Fatalf("expected acknowledged event to stay acknowledged at same severity, got ack=%v count=%d", still.Acknowledged, still.OccurrenceCount)
+	}
+	// A severity upgrade re-opens the acknowledged event.
+	reopened, err := secStore.UpsertEvent(SecurityEvent{
+		Fingerprint: "fp-concurrent",
+		Category:    "brute_force",
+		Severity:    "critical",
+		Title:       "Brute Force",
+	})
+	if err != nil {
+		t.Fatalf("upgrade security event: %v", err)
+	}
+	if reopened.Acknowledged || reopened.OccurrenceCount != workers+2 {
+		t.Fatalf("expected severity upgrade to re-open event, got ack=%v count=%d", reopened.Acknowledged, reopened.OccurrenceCount)
 	}
 }
 

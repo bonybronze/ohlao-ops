@@ -12,12 +12,14 @@ import {
   ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
+  Trash2,
   X,
 } from "lucide-react"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { useConfirm } from "@/components/ui/confirm-dialog"
 import { DataPagination } from "@/components/ui/data-pagination"
 import { Input } from "@/components/ui/input"
 import { KpiMetricCard } from "@/components/ui/kpi-metric-card"
@@ -117,12 +119,14 @@ export function AutopilotInboxPanel({
   initialTab?: AutopilotWorkspaceTab
   initialSeverity?: "all" | "p0" | "p1"
 }) {
+  const { confirm, dialog: confirmDialog } = useConfirm()
   const [overview, setOverview] = useState<OHLaoAutopilotOverview | null>(null)
   const [policyDraft, setPolicyDraft] = useState<OHLaoAutopilotPolicy | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [savingPolicy, setSavingPolicy] = useState(false)
   const [runningCycle, setRunningCycle] = useState(false)
+  const [clearingPending, setClearingPending] = useState(false)
   const [busyActionID, setBusyActionID] = useState<number | null>(null)
   const [sendingDigest, setSendingDigest] = useState<string | null>(null)
   const [policyExpanded, setPolicyExpanded] = useState(false)
@@ -219,6 +223,34 @@ export function AutopilotInboxPanel({
       setRunningCycle(false)
     }
   }, [loadOverview])
+
+  const handleClearPending = useCallback(async () => {
+    const total = overview?.pending_actions.length ?? 0
+    if (total === 0) {
+      toast.info("当前没有待办建议")
+      return
+    }
+    const ok = await confirm({
+      title: `一键清理全部 ${total} 条待办建议？`,
+      description: "只把待办标记为忽略并静默 24 小时，不会修改任何上游或账号；已执行、回滚与审计记录都会保留。",
+      confirmLabel: "一键清理",
+      destructive: true,
+    })
+    if (!ok) return
+    setClearingPending(true)
+    try {
+      const res = await apiFetch<{ cleared: number; dismissed_until: string }>("/ohlao/autopilot/clear", {
+        method: "POST",
+        body: JSON.stringify({}),
+      })
+      toast.success(`已清理 ${res.cleared} 条待办建议，24 小时内不再重复生成`)
+      await loadOverview(true)
+    } catch (e) {
+      toast.error((e as Error).message || "清理待办失败")
+    } finally {
+      setClearingPending(false)
+    }
+  }, [confirm, loadOverview, overview?.pending_actions.length])
 
   const handleAction = useCallback(
     async (action: OHLaoAutopilotAction, op: "apply" | "rollback" | "dismiss") => {
@@ -867,6 +899,18 @@ export function AutopilotInboxPanel({
                   { value: "p1", label: "仅 P1" },
                 ]}
               />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs text-danger hover:text-danger"
+                disabled={clearingPending || pendingActions.length === 0}
+                title="清理当前全部待办建议；24 小时内不重复生成，不修改上游"
+                onClick={() => void handleClearPending()}
+              >
+                <Trash2 className="size-3.5" />
+                {clearingPending ? "清理中…" : "一键清理"}
+              </Button>
             </div>
           ) : workspaceTab === "matrix" ? (
             <div className="flex flex-wrap items-center gap-2">
@@ -1261,6 +1305,7 @@ export function AutopilotInboxPanel({
           </CardContent>
         )}
       </Card>
+      {confirmDialog}
     </div>
   )
 }

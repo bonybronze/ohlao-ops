@@ -43,13 +43,14 @@ func (t *telegram) SetProxy(proxyURL string) {
 
 func (t *telegram) Send(ctx context.Context, msg Message) error {
 	url := fmt.Sprintf("https://api.telegram.org/bot%s/sendMessage", t.cfg.BotToken)
-	text := fmt.Sprintf("*%s*\n%s", msg.Subject, msg.Body)
+	// 使用纯文本发送：标题和正文里可能包含 * _ [ ] 等字符，Markdown 解析失败时
+	// Telegram 会直接返回 400，导致整条通知丢失。纯文本换取可靠送达。
+	text := fmt.Sprintf("%s\n%s", msg.Subject, msg.Body)
 	resp, err := t.http.R().
 		SetContext(ctx).
 		SetBody(map[string]any{
-			"chat_id":    t.cfg.ChatID,
-			"text":       text,
-			"parse_mode": "Markdown",
+			"chat_id": t.cfg.ChatID,
+			"text":    text,
 		}).
 		Post(url)
 	if err != nil {

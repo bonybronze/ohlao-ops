@@ -38,6 +38,11 @@ const (
 	autopilotStatusRolledBack  = "rolled_back"
 	autopilotStatusDismissed   = "dismissed"
 	autopilotStatusResolved    = "resolved"
+	autopilotStatusExpired     = "expired"
+
+	// 忽略建议后的静默期：一键清理默认静默 24 小时，防止下一轮巡检把同一条建议立刻建回来。
+	autopilotDismissQuietDuration = 24 * time.Hour
+	autopilotStalePendingDuration = 24 * time.Hour
 
 	autopilotKindRealCostSurge      = "real_cost_surge"
 	autopilotKindSingleProviderRisk = "single_provider_risk"
@@ -440,6 +445,7 @@ func upsertAutopilotAction(ctx context.Context, opsDB *gorm.DB, action *storage.
 			Where("dedup_key = ? AND status = ?", action.DedupKey, autopilotStatusPending).
 			First(&existing).Error
 		if err == nil {
+			existing.Kind = action.Kind
 			existing.Severity = action.Severity
 			existing.Title = action.Title
 			existing.Summary = action.Summary
@@ -450,6 +456,20 @@ func upsertAutopilotAction(ctx context.Context, opsDB *gorm.DB, action *storage.
 			return false, opsDB.WithContext(ctx).Save(&existing).Error
 		}
 		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			return false, err
+		}
+	}
+	// 「一键清理 / 忽略」后的静默期内，同一 dedup_key 不再重新生成。
+	if strings.TrimSpace(action.DedupKey) != "" && action.Status == autopilotStatusPending {
+		var muted storage.OHLaoAutopilotAction
+		err := opsDB.WithContext(ctx).
+			Where("dedup_key = ? AND status IN ? AND dismissed_until IS NOT NULL AND dismissed_until > ?",
+				action.DedupKey, []string{autopilotStatusDismissed, autopilotStatusExpired}, now).
+			Order("dismissed_until desc").Limit(1).Find(&muted).Error
+		if err == nil && muted.ID > 0 {
+			return false, nil
+		}
+		if err != nil {
 			return false, err
 		}
 	}
@@ -1093,6 +1113,11 @@ func RunOHLaoAutopilotCycle(ctx context.Context, d *Deps, trigger string) (ohlao
 	res.Mode = policy.Mode
 	if !policy.Enabled {
 		res.Notes = append(res.Notes, "智能调控自动执行已关闭，仅扫描并生成待办建议")
+	}
+	if expired, expErr := expireStaleAutopilotActions(ctx, d.DB, now); expErr != nil {
+		res.Notes = append(res.Notes, "清理过期待办失败："+expErr.Error())
+	} else if expired > 0 {
+		res.Notes = append(res.Notes, fmt.Sprintf("已归档 %d 条超过 24 小时未更新的旧待办", expired))
 	}
 
 	subDB, err := openSub2DB(ctx)
@@ -1844,7 +1869,7 @@ func ohlaoGetAutopilotOverview(c *gin.Context, d *Deps) {
 	}
 
 	if err := d.DB.WithContext(ctx).
-		Where("status IN ?", []string{autopilotStatusResolved, autopilotStatusAutoApplied, autopilotStatusApplied, autopilotStatusRolledBack, autopilotStatusDismissed, "applying"}).
+		Where("status IN ?", []string{autopilotStatusResolved, autopilotStatusAutoApplied, autopilotStatusApplied, autopilotStatusRolledBack, autopilotStatusDismissed, autopilotStatusExpired, "applying"}).
 		Order("updated_at desc").
 		Limit(50).
 		Find(&out.RecentAutoActions).Error; err != nil {
@@ -2381,14 +2406,83 @@ func ohlaoDismissAutopilotAction(c *gin.Context, d *Deps) {
 		return
 	}
 	now := time.Now()
+	muteUntil := now.Add(autopilotDismissQuietDuration)
 	if err := d.DB.WithContext(c.Request.Context()).
 		Model(&storage.OHLaoAutopilotAction{}).
 		Where("id = ?", id).
-		Updates(map[string]any{"status": autopilotStatusDismissed, "updated_at": now}).Error; err != nil {
+		Updates(map[string]any{
+			"status":          autopilotStatusDismissed,
+			"dismissed_until": muteUntil,
+			"updated_at":      now,
+		}).Error; err != nil {
 		fail(c, http.StatusInternalServerError, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"data": gin.H{"id": id, "status": autopilotStatusDismissed}})
+}
+
+// ohlaoClearAutopilotActions 一键清理待办建议：把当前 pending 全部标记为 dismissed，
+// 并设置静默期（默认 24 小时），避免下一轮巡检立即把同样的建议重新生成。
+// 支持按 kind / severity 过滤，未传则清理全部待办；已执行/回滚/待核对的记录不受影响。
+func ohlaoClearAutopilotActions(c *gin.Context, d *Deps) {
+	autopilotMutationMu.Lock()
+	defer autopilotMutationMu.Unlock()
+	if d == nil || d.DB == nil {
+		fail(c, http.StatusInternalServerError, errors.New("database not configured"))
+		return
+	}
+	var in struct {
+		Kind      string `json:"kind"`
+		Severity  string `json:"severity"`
+		MuteHours int    `json:"mute_hours"`
+	}
+	_ = c.ShouldBindJSON(&in)
+	now := time.Now()
+	muteUntil := now.Add(autopilotDismissQuietDuration)
+	if in.MuteHours > 0 {
+		hours := in.MuteHours
+		if hours > 24*30 {
+			hours = 24 * 30
+		}
+		muteUntil = now.Add(time.Duration(hours) * time.Hour)
+	}
+	q := d.DB.WithContext(c.Request.Context()).Model(&storage.OHLaoAutopilotAction{}).
+		Where("status = ?", autopilotStatusPending)
+	if kind := strings.TrimSpace(in.Kind); kind != "" {
+		q = q.Where("kind = ?", kind)
+	}
+	if sev := strings.ToLower(strings.TrimSpace(in.Severity)); sev != "" {
+		q = q.Where("severity = ?", sev)
+	}
+	tx := q.Updates(map[string]any{
+		"status":          autopilotStatusDismissed,
+		"dismissed_until": muteUntil,
+		"updated_at":      now,
+	})
+	if tx.Error != nil {
+		fail(c, http.StatusInternalServerError, tx.Error)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": gin.H{
+		"cleared":         tx.RowsAffected,
+		"dismissed_until": muteUntil,
+	}})
+}
+
+// expireStaleAutopilotActions 归档长时间没有被更新的 pending 建议。
+// 这些建议往往条件已变化、也没有人处理，继续留在待办箱只会让队列越来越吵。
+func expireStaleAutopilotActions(ctx context.Context, db *gorm.DB, now time.Time) (int64, error) {
+	if db == nil {
+		return 0, nil
+	}
+	res := db.WithContext(ctx).Model(&storage.OHLaoAutopilotAction{}).
+		Where("status = ? AND updated_at < ?", autopilotStatusPending, now.Add(-autopilotStalePendingDuration)).
+		Updates(map[string]any{
+			"status":     autopilotStatusExpired,
+			"updated_at": now,
+			"after_json": `{"reason":"stale_pending_expired"}`,
+		})
+	return res.RowsAffected, res.Error
 }
 
 func ohlaoSendAutopilotDigest(c *gin.Context, d *Deps) {

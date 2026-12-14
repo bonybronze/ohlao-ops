@@ -336,7 +336,7 @@ function AccountingComparisonCell({
   tone?: "default" | "brand" | "success" | "danger"
   strong?: boolean
 }) {
-  const difference = raw == null ? null : raw - confirmed
+  const difference = raw == null ? null : confirmed - raw
   const differs = difference != null && Math.abs(difference) > accountingDifferenceEpsilon
   return (
     <TableCell className="px-2.5 text-right align-top font-mono">
@@ -346,7 +346,7 @@ function AccountingComparisonCell({
       <p className="mt-1 text-[0.75rem] text-muted-foreground">原始 {raw == null ? "-" : money(raw, { precise: true })}</p>
       {differs ? (
         <p className="text-[0.75rem] font-semibold text-danger">
-          差额 {difference > 0 ? "+" : ""}{money(difference, { precise: true })}
+          较原始 {difference > 0 ? "+" : ""}{money(difference, { precise: true })}
         </p>
       ) : raw != null ? (
         <p className="text-[0.75rem] text-success">一致</p>

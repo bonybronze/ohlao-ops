@@ -181,7 +181,7 @@ export function DailyAccountingDraftDialog({
                                     : "无活动，已跳过"
                           const safeUsageURL = safeExternalURL(item.upstream_usage_url)
                           const rawCost = draft.rawChannelCosts?.[`${item.channel_id}:${item.channel_name}`]
-                          const diff = rawCost != null ? rawCost - item.channel_cost : 0
+                          const diff = rawCost != null ? item.channel_cost - rawCost : 0
                           const hasRawDiff = rawCost != null && Math.abs(diff) > accountingDifferenceEpsilon
                           return (
                             <TableRow key={`${item.channel_id}:${item.channel_name}`}>
@@ -224,7 +224,7 @@ export function DailyAccountingDraftDialog({
                                     <p>{money(item.channel_cost, { precise: true })}</p>
                                     {hasRawDiff && rawCost != null ? (
                                       <p className="text-[0.75rem] font-medium text-danger">
-                                        原始 {money(rawCost, { precise: true })} ({diff > 0 ? "+" : ""}{money(diff, { precise: true })})
+                                        原始 {money(rawCost, { precise: true })}（较原始 {diff > 0 ? "+" : ""}{money(diff, { precise: true })}）
                                       </p>
                                     ) : null}
                                   </div>

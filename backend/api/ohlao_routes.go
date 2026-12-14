@@ -89,6 +89,7 @@ func registerOHLao(g *gin.RouterGroup, d *Deps) {
 	g.POST("/ohlao/autopilot/run", func(c *gin.Context) { ohlaoRunAutopilot(c, d) })
 	g.POST("/ohlao/autopilot/actions/:id/apply", func(c *gin.Context) { ohlaoApplyAutopilotAction(c, d) })
 	g.POST("/ohlao/autopilot/actions/:id/rollback", func(c *gin.Context) { ohlaoRollbackAutopilotAction(c, d) })
+	g.POST("/ohlao/autopilot/clear", func(c *gin.Context) { ohlaoClearAutopilotActions(c, d) })
 	g.POST("/ohlao/autopilot/actions/:id/dismiss", func(c *gin.Context) { ohlaoDismissAutopilotAction(c, d) })
 	g.POST("/ohlao/autopilot/digest/send", func(c *gin.Context) { ohlaoSendAutopilotDigest(c, d) })
 

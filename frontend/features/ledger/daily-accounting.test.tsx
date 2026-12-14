@@ -56,6 +56,11 @@ describe("daily accounting frozen evidence", () => {
     expect(onAdopt).toHaveBeenCalledWith(expect.objectContaining({ id: closure.id }), "latest")
   })
 
+  it("shows the difference as current minus original, not the reverse", () => {
+    show({ ...closure, channel_cost: 90 })
+    expect(screen.getByText(/较原始 \+\$9\.8749/)).toBeInTheDocument()
+  })
+
   it("does not compare a failed first capture as zero", () => {
     const item = { ...closure, raw_snapshot: { ...frozen, collection_status: "failed", channel_cost: 0 } }
     expect(accountingValuesDiffer(item)).toBe(false)
