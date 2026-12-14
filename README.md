@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Author: ohlao](https://img.shields.io/badge/Author-ohlao-111827.svg)
-[![Release: v1.8.0](https://img.shields.io/badge/Release-v1.8.0-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.8.0)
+[![Release: v1.8.1](https://img.shields.io/badge/Release-v1.8.1-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.8.1)
 ![QQ交流群: 260789529](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-260789529-12B7F5.svg)
 
 API 中转运维、安全防护、动态调度与双轨核账工作台（MIT License）。支持 **纯上游独立运行** 与 **Sub2API / NewAPI 深度联动**，通过多架构 Docker 镜像常驻运行，使用浏览器管理。
@@ -61,7 +61,7 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 | **Sub2API 同机共享** | `docker compose -f deploy/docker-compose.sub2api-shared.yml up -d` | 内网零公网暴露直连同机 Sub2API（推荐） |
 
 > 首次部署先执行 `cp .env.example .env` 修改 `APP_SECRET`、`ADMIN_PASSWORD` 与 `OPS_DATABASE_PASSWORD`。
-> 预构建多架构镜像 `docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.8.0`。如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
+> 预构建多架构镜像 `docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.8.1`。如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
 > 从 v1.7.5 起停止维护和分发桌面客户端。关闭浏览器不影响服务端监测；生产推荐 PostgreSQL。
 
 ---
@@ -80,7 +80,9 @@ python scripts/release.py verify
 - 详细文档：[快速开始](docs/quickstart.md) · [Sub2API 联动教程](docs/sub2api-integration.md) · [反向代理与子路径](docs/reverse-proxy.md) · [系统架构](docs/architecture.md) · [部署说明](deploy/README.md) · [模块约定](DESIGN.md) · [安全报告](SECURITY.md)
 
 <details>
-<summary>历史版本更新记录（v1.1.0 ~ v1.8.0）</summary>
+<summary>历史版本更新记录（v1.1.0 ~ v1.8.1）</summary>
+
+- **v1.8.1** 修复样本毛利建议迁移到稳定 `margin_family` 对象键后，旧格式 pending 与新待办并存造成重复的问题；巡检时自动清理同对象的旧格式条目。
 
 - **v1.8.0** 安全防护改为状态机（open / acknowledged / resolved + 自动恢复），只在新建、升级或复发时通知，同一持续事件不再反复推送；无效/停用 Key 重试降级为 warning，Key 多 IP 阈值提高到 8 并叠加请求量；Telegram 通知改纯文本，修复 Markdown 解析导致的 400；智能调控待办箱新增「一键清理」并在 24 小时内静默，样本毛利建议按对象稳定去重；历史日账「差额」方向改为当前−原始，统一标注为「较原始」。
 
