@@ -169,6 +169,7 @@ type SchedulerConfig struct {
 	BalanceCron         string                    `mapstructure:"balanceCron" yaml:"balanceCron" json:"balanceCron"`
 	RateCron            string                    `mapstructure:"rateCron" yaml:"rateCron" json:"rateCron"`
 	RateGuardCron       string                    `mapstructure:"rateGuardCron" yaml:"rateGuardCron" json:"rateGuardCron"`
+	ModelPlazaCron      string                    `mapstructure:"modelPlazaCron" yaml:"modelPlazaCron" json:"modelPlazaCron"`
 	DailyAccountingCron string                    `mapstructure:"dailyAccountingCron" yaml:"dailyAccountingCron" json:"dailyAccountingCron"`
 	DailyReconcileCron  string                    `mapstructure:"dailyReconcileCron" yaml:"dailyReconcileCron" json:"dailyReconcileCron"`
 	Concurrency         int                       `mapstructure:"concurrency" yaml:"concurrency" json:"concurrency"`
@@ -281,6 +282,10 @@ func DefaultSchedulerPriorityPresets() []SchedulerPriorityPreset {
 func (s SchedulerConfig) WithDefaults() SchedulerConfig {
 	if strings.TrimSpace(s.RateGuardCron) == "" {
 		s.RateGuardCron = "45 */1 * * * *"
+	}
+	if strings.TrimSpace(s.ModelPlazaCron) == "" {
+		// 模型广场默认每小时抓一次；置空字符串可关闭自动抓取。
+		s.ModelPlazaCron = "0 41 * * * *"
 	}
 	if strings.TrimSpace(s.DailyReconcileCron) == "" {
 		s.DailyReconcileCron = "0 1 3 * * *"
@@ -806,6 +811,7 @@ func setDefaults(v *viper.Viper) {
 	// CLAUDE.md 默认建议：余额 15 分钟，倍率 30 分钟。
 	v.SetDefault("scheduler.balanceCron", "37 */15 * * * *")
 	v.SetDefault("scheduler.rateCron", "13 */30 * * * *")
+	v.SetDefault("scheduler.modelPlazaCron", "0 41 * * * *")
 	v.SetDefault("scheduler.dailyAccountingCron", "0 1 0 * * *")
 	v.SetDefault("scheduler.dailyReconcileCron", "0 1 3 * * *")
 	v.SetDefault("scheduler.concurrency", 4)

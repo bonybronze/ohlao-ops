@@ -102,6 +102,18 @@ func (r *Channels) FindByID(id uint) (*Channel, error) {
 	}
 	return &c, nil
 }
+
+// FindByName returns the channel occupying a unique name, including archived rows.
+func (r *Channels) FindByName(name string) (*Channel, error) {
+	var c Channel
+	if err := r.db.Where("name = ?", name).First(&c).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &c, nil
+}
 func (r *Channels) List() ([]Channel, error) {
 	var list []Channel
 	if err := r.db.Where("archived_at IS NULL").Order("sort_order DESC").Order("id ASC").Find(&list).Error; err != nil {

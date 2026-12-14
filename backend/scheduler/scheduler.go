@@ -43,6 +43,9 @@ type Scheduler struct {
 	securityGuard     func(context.Context) error
 	securityGuardMu   sync.Mutex
 	securityGuardBusy bool
+	modelPlazaSync    func(context.Context) error
+	modelPlazaMu      sync.Mutex
+	modelPlazaRunning bool
 	autopilot         func(context.Context) error
 	autopilotMu       sync.Mutex
 	autopilotBusy     bool
@@ -178,6 +181,14 @@ func (s *Scheduler) ConfigureDailyAccounting(fn func(context.Context, time.Time,
 	s.dailyAccounting = fn
 }
 
+// ConfigureModelPlazaSync registers the periodic upstream model plaza scrape.
+func (s *Scheduler) ConfigureModelPlazaSync(fn func(context.Context) error) {
+	if s == nil {
+		return
+	}
+	s.modelPlazaSync = fn
+}
+
 func (s *Scheduler) Start() error {
 	if s.cfg.BalanceCron != "" {
 		if _, err := s.cron.AddFunc(s.cfg.BalanceCron, s.runBalance); err != nil {
@@ -188,6 +199,13 @@ func (s *Scheduler) Start() error {
 		if _, err := s.cron.AddFunc(s.cfg.RateCron, s.runRates); err != nil {
 			return err
 		}
+	}
+	if s.modelPlazaSync != nil && s.cfg.ModelPlazaCron != "" {
+		if _, err := s.cron.AddFunc(s.cfg.ModelPlazaCron, s.runModelPlazaSync); err != nil {
+			return err
+		}
+		// 启动后先补跑一次，避免刚重启的实例要等到下一个周期才有数据。
+		time.AfterFunc(45*time.Second, s.runModelPlazaSync)
 	}
 	if s.rateGuard != nil && s.cfg.RateGuardCron != "" {
 		if _, err := s.cron.AddFunc(s.cfg.RateGuardCron, s.runRateGuard); err != nil {
@@ -246,6 +264,7 @@ func (s *Scheduler) Start() error {
 		"balanceCron", s.cfg.BalanceCron,
 		"rateCron", s.cfg.RateCron,
 		"rateGuardCron", s.cfg.RateGuardCron,
+		"modelPlazaCron", s.cfg.ModelPlazaCron,
 		"dailyReconcileCron", s.cfg.DailyReconcileCron,
 		"dailyAccountingCron", s.cfg.DailyAccountingCron,
 		"retentionCron", s.cfg.Retention.Cron,
@@ -428,6 +447,34 @@ func (s *Scheduler) runRateGuard() {
 	defer cancel()
 	if err := s.rateGuard(ctx); err != nil && s.log != nil {
 		s.log.Warn("rate margin guard run failed", "err", err)
+	}
+}
+
+func (s *Scheduler) runModelPlazaSync() {
+	if s.modelPlazaSync == nil {
+		return
+	}
+	s.modelPlazaMu.Lock()
+	if s.modelPlazaRunning {
+		s.modelPlazaMu.Unlock()
+		if s.log != nil {
+			s.log.Debug("model plaza sync skipped because the previous run is still active")
+		}
+		return
+	}
+	s.modelPlazaRunning = true
+	s.modelPlazaMu.Unlock()
+	defer func() {
+		s.modelPlazaMu.Lock()
+		s.modelPlazaRunning = false
+		s.modelPlazaMu.Unlock()
+	}()
+
+	// 8 个上游串行抓取，每个最长 2 分钟，整体给足 10 分钟。
+	ctx, cancel := s.newJobContext(10 * time.Minute)
+	defer cancel()
+	if err := s.modelPlazaSync(ctx); err != nil && s.log != nil {
+		s.log.Warn("model plaza sync run failed", "err", err)
 	}
 }
 

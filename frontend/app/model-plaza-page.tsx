@@ -26,6 +26,8 @@ type UpstreamModelRow = {
   Description: string
   BillingMode: string
   BillingExpr: string
+  Category: string
+  BillingKind: string
   Endpoints: string
   InputPrice: number
   OutputPrice: number
@@ -50,17 +52,87 @@ type GroupSummary = {
 }
 
 type VendorSummary = { vendor: string; models: number }
+type FacetSummary = { key: string; models: number }
 
-const PAGE_SIZE = 50
+type AutoSyncState = {
+  enabled: boolean
+  cron?: string
+  intervalText?: string
+  lastRunAt?: string
+  lastError?: string
+  lastSaved?: number
+}
+
+type GroupsResponse = {
+  groups: GroupSummary[]
+  vendors: VendorSummary[]
+  categories?: FacetSummary[]
+  billings?: FacetSummary[]
+  lastSyncAt?: string | null
+  autoSync?: AutoSyncState
+}
+
+const CATEGORY_LABELS: Record<string, string> = {
+  text: "文本",
+  image: "图片",
+  video: "视频",
+  audio: "音频",
+  embedding: "向量",
+  other: "其他",
+}
+
+const BILLING_KIND_LABELS: Record<string, string> = {
+  token: "按 Token",
+  per_request: "按次",
+  per_second: "按秒",
+  expr: "表达式",
+  other: "其他",
+}
+
+const PAGE_SIZE = 100
+
+type RawUsageSchema = Record<
+  string,
+  { unit?: string; unitLabel?: { zh?: string; en?: string }; description?: { zh?: string; en?: string } }
+>
+
+type DoubaoResolutionPrice = {
+  resolution?: string
+  without_video_ratio?: number
+  with_video_ratio?: number
+  without_video_configured?: boolean
+  with_video_configured?: boolean
+}
+
+type RawPricing = {
+  billing_usage_schema?: RawUsageSchema
+  doubao_video_output_pricing?: DoubaoResolutionPrice[]
+}
+
+type PricingMeta = { group_ratio?: number; group_desc?: string }
+
+const CNY_PER_USD = 7.3
+
+function parseJSON<T>(value: string): T | null {
+  if (!value) return null
+  try {
+    return JSON.parse(value) as T
+  } catch {
+    return null
+  }
+}
+
+function pricingMetaOf(row: UpstreamModelRow): PricingMeta {
+  return parseJSON<PricingMeta>(row.PricingJSON) ?? {}
+}
 
 function groupRatioOf(row: UpstreamModelRow): number {
-  if (!row.PricingJSON) return 0
-  try {
-    const parsed = JSON.parse(row.PricingJSON) as { group_ratio?: number }
-    return Number(parsed?.group_ratio ?? 0)
-  } catch {
-    return 0
-  }
+  const ratio = Number(pricingMetaOf(row).group_ratio ?? 0)
+  return ratio > 0 ? ratio : 1
+}
+
+function rawPricingOf(row: UpstreamModelRow): RawPricing {
+  return parseJSON<RawPricing>(row.RawJSON) ?? {}
 }
 
 function billingLabel(row: UpstreamModelRow) {
@@ -73,44 +145,149 @@ function billingLabel(row: UpstreamModelRow) {
   return row.QuotaType === 1 ? "按次" : "按量"
 }
 
-function formatPrice(row: UpstreamModelRow) {
-  if (row.ModelPrice > 0) return `${row.ModelPrice} / 次`
-  if (row.PerRequestPrice > 0) return `${row.PerRequestPrice} / 请求`
+function money(value: number, digits = 4): string {
+  if (!Number.isFinite(value)) return "-"
+  return `¥${value.toFixed(digits)}`
+}
+
+function unitLabelOf(raw: RawPricing, key: string): string {
+  const schema = raw.billing_usage_schema?.[key]
+  const zh = schema?.unitLabel?.zh?.trim()
+  if (zh) return zh
+  const unit = (schema?.unit || "").toLowerCase()
+  if (unit === "second") return "秒"
+  if (unit === "count") return "次"
+  if (unit === "token") return "1M tokens"
+  if (key.includes("second")) return "秒"
+  if (key.includes("count")) return "条"
+  if (key.includes("image")) return "张"
+  return "次"
+}
+
+function simpleExpressionPrice(row: UpstreamModelRow, raw: RawPricing, groupRatio: number): string | null {
+  if (!row.BillingExpr) return null
+  const schema = raw.billing_usage_schema ?? {}
+  const pattern = /u\("([^"]+)"\)\s*\*\s*([0-9.]+)/g
+  let match: RegExpExecArray | null
+  while ((match = pattern.exec(row.BillingExpr)) !== null) {
+    const key = match[1]
+    const coefficient = Number(match[2])
+    if (!Number.isFinite(coefficient) || coefficient <= 0) continue
+    if (!schema[key] && key !== "video_seconds" && key !== "video_count" && key !== "image_count") continue
+    const direct = coefficient * CNY_PER_USD * groupRatio
+    const unit = unitLabelOf(raw, key)
+    return `直价 ${money(direct)} / ${unit}`
+  }
+  return null
+}
+
+function doubaoResolutionPrices(row: UpstreamModelRow, raw: RawPricing, groupRatio: number): string[] {
+  const rows = raw.doubao_video_output_pricing
+  if (!rows?.length || row.ModelRatio <= 0) return []
+  const desc = pricingMetaOf(row).group_desc || ""
+  const groupName = row.GroupName || ""
+  const only1080 = desc.includes("只支持1080p")
+  const has4k = /4k/i.test(desc)
+  const only720And1080 = !has4k && desc.includes("只支持720") && desc.includes("1080")
+  const no480 = groupName.includes("无480p") || desc.includes("无480p") || desc.includes("只支持720&1080&4k")
+  const baseOfficial = row.ModelRatio * 2
+  const wanted = ["480p", "720p", "1080p", "4k"]
+  const lines: string[] = []
+  for (const resolution of wanted) {
+    if (only1080 && resolution !== "1080p") continue
+    if (only720And1080 && resolution !== "720p" && resolution !== "1080p") continue
+    if (no480 && resolution === "480p") continue
+    const item = rows.find((entry) => (entry.resolution || "").toLowerCase() === resolution)
+    if (!item) continue
+    const withoutRatio = Number(item.without_video_ratio ?? 1)
+    const withRatio = Number(item.with_video_ratio ?? 0)
+    if (!Number.isFinite(withoutRatio) || withoutRatio <= 0) continue
+    const without = baseOfficial * withoutRatio * groupRatio
+    const withVideo = withRatio > 0 ? baseOfficial * withRatio * groupRatio : 0
+    lines.push(
+      `${resolution} ${money(without, 2)}${withVideo > 0 ? ` / ${money(withVideo, 2)}` : ""}`,
+    )
+  }
+  if (!lines.length) return []
+  return [`直价（每百万 Token，不含/含参考视频）`, ...lines]
+}
+
+function directPriceLines(row: UpstreamModelRow): string[] {
+  if (row.ModelPrice > 0) {
+    const unit = (row.BillingMode || "").toLowerCase() === "per_second" ? "秒" : "次"
+    return [`直价 ${money(row.ModelPrice)} / ${unit}`]
+  }
+  if (row.PerRequestPrice > 0) return [`直价 ${money(row.PerRequestPrice)} / 请求`]
   if (row.InputPrice > 0 || row.OutputPrice > 0) {
     const input = (row.InputPrice * 1_000_000).toFixed(4)
     const output = (row.OutputPrice * 1_000_000).toFixed(4)
-    const official = (() => {
-      if (!row.OfficialJSON) return ""
-      try {
-        const parsed = JSON.parse(row.OfficialJSON) as { input_price?: number; output_price?: number }
-        if (!parsed?.input_price && !parsed?.output_price) return ""
-        return `｜官方 ${((parsed.input_price ?? 0) * 1_000_000).toFixed(4)} / ${((parsed.output_price ?? 0) * 1_000_000).toFixed(4)}`
-      } catch {
-        return ""
-      }
-    })()
-    return `${input} / ${output} 每百万${official}`
+    const official = parseJSON<{ input_price?: number; output_price?: number }>(row.OfficialJSON)
+    const officialText =
+      official && (official.input_price || official.output_price)
+        ? `｜官方 ${((official.input_price ?? 0) * 1_000_000).toFixed(4)} / ${((official.output_price ?? 0) * 1_000_000).toFixed(4)}`
+        : ""
+    return [`直价 输入 ${input} / 输出 ${output} 每百万${officialText}`]
   }
+  const raw = rawPricingOf(row)
+  const groupRatio = groupRatioOf(row)
+  const resolutionLines = doubaoResolutionPrices(row, raw, groupRatio)
+  if (resolutionLines.length) return resolutionLines
+  const expressionLine = simpleExpressionPrice(row, raw, groupRatio)
+  if (expressionLine) return [expressionLine]
   if (row.ModelRatio > 0) {
-    const groupRatio = groupRatioOf(row)
+    return [`直价 ${money(row.ModelRatio * 2 * groupRatio)} / 1M`]
+  }
+  return []
+}
+
+function formulaLine(row: UpstreamModelRow): string {
+  if (row.ModelRatio > 0) {
+    const groupRatio = Number(pricingMetaOf(row).group_ratio ?? 0)
     const effective = groupRatio > 0 ? ` × 分组 ${groupRatio} = ${(row.ModelRatio * groupRatio).toFixed(4)}` : ""
-    const expr = row.BillingExpr ? `｜${row.BillingExpr}` : ""
-    return `倍率 ${row.ModelRatio}${effective}${expr}`
+    return `倍率 ${row.ModelRatio}${effective}${row.BillingExpr ? `｜${row.BillingExpr}` : ""}`
   }
   if (row.BillingExpr) return row.BillingExpr
-  return "-"
+  return ""
+}
+
+function PriceCell({ row }: { row: UpstreamModelRow }) {
+  const direct = directPriceLines(row)
+  const formula = formulaLine(row)
+  if (!direct.length && !formula) {
+    return <td className="px-3 py-2 align-top text-muted-foreground">-</td>
+  }
+  return (
+    <td className="min-w-[250px] px-3 py-2 align-top">
+      <div className="space-y-1">
+        {direct.length ? (
+          <div className="space-y-0.5 font-medium text-emerald-700">
+            {direct.map((line) => (
+              <div key={line}>{line}</div>
+            ))}
+          </div>
+        ) : null}
+        {formula ? <div className="break-all text-xs text-muted-foreground">{formula}</div> : null}
+      </div>
+    </td>
+  )
 }
 
 export function ModelPlazaPage() {
   const channels = useChannels()
   const [channelID, setChannelID] = useState<string>("")
   const [group, setGroup] = useState<string>("")
+  const [category, setCategory] = useState<string>("")
+  const [billing, setBilling] = useState<string>("")
   const [keyword, setKeyword] = useState("")
   const [rows, setRows] = useState<UpstreamModelRow[]>([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(0)
   const [groups, setGroups] = useState<GroupSummary[]>([])
   const [vendors, setVendors] = useState<VendorSummary[]>([])
+  const [categories, setCategories] = useState<FacetSummary[]>([])
+  const [billings, setBillings] = useState<FacetSummary[]>([])
+  const [lastSyncAt, setLastSyncAt] = useState<string | null>(null)
+  const [autoSync, setAutoSync] = useState<AutoSyncState | null>(null)
   const [loading, setLoading] = useState(false)
   const [syncing, setSyncing] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -118,11 +295,13 @@ export function ModelPlazaPage() {
   const loadGroups = useCallback(async () => {
     const query = channelID ? `?channel_id=${channelID}` : ""
     try {
-      const res = await apiFetch<{ groups: GroupSummary[]; vendors: VendorSummary[] }>(
-        `/ohlao/upstream-models/groups${query}`,
-      )
+      const res = await apiFetch<GroupsResponse>(`/ohlao/upstream-models/groups${query}`)
       setGroups(res.groups ?? [])
       setVendors(res.vendors ?? [])
+      setCategories(res.categories ?? [])
+      setBillings(res.billings ?? [])
+      setLastSyncAt(res.lastSyncAt ?? null)
+      setAutoSync(res.autoSync ?? null)
     } catch {
       setGroups([])
       setVendors([])
@@ -136,6 +315,8 @@ export function ModelPlazaPage() {
       const params = new URLSearchParams()
       if (channelID) params.set("channel_id", channelID)
       if (group) params.set("group", group)
+      if (category) params.set("category", category)
+      if (billing) params.set("billing", billing)
       if (keyword.trim()) params.set("q", keyword.trim())
       params.set("limit", String(PAGE_SIZE))
       params.set("offset", String(page * PAGE_SIZE))
@@ -151,7 +332,7 @@ export function ModelPlazaPage() {
     } finally {
       setLoading(false)
     }
-  }, [channelID, group, keyword, page])
+  }, [channelID, group, category, billing, keyword, page])
 
   useEffect(() => {
     void loadGroups()
@@ -224,6 +405,27 @@ export function ModelPlazaPage() {
         }
       />
 
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border bg-muted/30 px-3 py-1.5 text-xs text-muted-foreground">
+        <span className="flex items-center gap-1.5">
+          <span className={cn("inline-block h-2 w-2 rounded-full", autoSync?.enabled ? "bg-emerald-500" : "bg-muted-foreground/40")} />
+          {autoSync?.enabled ? `自动抓取已开启${autoSync.intervalText ? ` · ${autoSync.intervalText}` : ""}` : "自动抓取未开启"}
+        </span>
+        <span>
+          上次抓取：
+          {autoSync?.lastRunAt
+            ? new Date(autoSync.lastRunAt).toLocaleString("zh-CN", { hour12: false })
+            : lastSyncAt
+              ? new Date(lastSyncAt).toLocaleString("zh-CN", { hour12: false })
+              : "尚未抓取"}
+        </span>
+        {autoSync?.lastSaved ? <span>写入 {autoSync.lastSaved} 条</span> : null}
+        {autoSync?.lastError ? (
+          <span className="max-w-[520px] truncate text-amber-700" title={autoSync.lastError}>
+            部分渠道失败：{autoSync.lastError}
+          </span>
+        ) : null}
+      </div>
+
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <KpiMetricCard label="渠道" value={channelCount} icon={<Boxes className="h-4 w-4" />} />
         <KpiMetricCard label="分组" value={groupOptions.length} icon={<Tags className="h-4 w-4" />} />
@@ -269,6 +471,38 @@ export function ModelPlazaPage() {
               ))}
             </select>
 
+            <select
+              className="h-9 rounded-md border bg-background px-2 text-sm"
+              value={category}
+              onChange={(event) => {
+                setCategory(event.target.value)
+                setPage(0)
+              }}
+            >
+              <option value="">全部分类</option>
+              {categories.map((item) => (
+                <option key={item.key} value={item.key}>
+                  {CATEGORY_LABELS[item.key] ?? item.key}（{item.models}）
+                </option>
+              ))}
+            </select>
+
+            <select
+              className="h-9 rounded-md border bg-background px-2 text-sm"
+              value={billing}
+              onChange={(event) => {
+                setBilling(event.target.value)
+                setPage(0)
+              }}
+            >
+              <option value="">全部计费</option>
+              {billings.map((item) => (
+                <option key={item.key} value={item.key}>
+                  {BILLING_KIND_LABELS[item.key] ?? item.key}（{item.models}）
+                </option>
+              ))}
+            </select>
+
             <div className="relative">
               <Search className="pointer-events-none absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
               <SearchInput
@@ -293,6 +527,7 @@ export function ModelPlazaPage() {
                   <th className="px-3 py-2 text-left">渠道</th>
                   <th className="px-3 py-2 text-left">分组</th>
                   <th className="px-3 py-2 text-left">模型</th>
+                  <th className="px-3 py-2 text-left">分类</th>
                   <th className="px-3 py-2 text-left">厂商</th>
                   <th className="px-3 py-2 text-left">计费</th>
                   <th className="px-3 py-2 text-left">价格</th>
@@ -312,9 +547,14 @@ export function ModelPlazaPage() {
                         <div className="text-xs text-muted-foreground">{row.Endpoints.split(",").join(" · ")}</div>
                       ) : null}
                     </td>
+                    <td className="px-3 py-2 whitespace-nowrap">
+                      <Badge variant={row.Category === "video" ? "default" : "secondary"}>
+                        {CATEGORY_LABELS[row.Category] ?? row.Category ?? "—"}
+                      </Badge>
+                    </td>
                     <td className="px-3 py-2 whitespace-nowrap">{row.Vendor || "—"}</td>
                     <td className="px-3 py-2 whitespace-nowrap">{billingLabel(row)}</td>
-                    <td className="px-3 py-2 whitespace-nowrap">{formatPrice(row)}</td>
+                    <PriceCell row={row} />
                     <td className="max-w-[380px] px-3 py-2 text-xs text-muted-foreground">
                       <span className="line-clamp-2" title={row.Description}>
                         {row.Description || "—"}
@@ -324,7 +564,7 @@ export function ModelPlazaPage() {
                 ))}
                 {rows.length === 0 && !loading ? (
                   <tr>
-                    <td colSpan={7} className="px-3 py-8 text-center text-sm text-muted-foreground">
+                    <td colSpan={8} className="px-3 py-8 text-center text-sm text-muted-foreground">
                       暂无数据，点右上角「抓取模型广场」。
                     </td>
                   </tr>

@@ -30,7 +30,10 @@ const SessionRefreshThreshold = 5 * time.Minute
 const tokenSessionTTL = 365 * 24 * time.Hour
 
 // Service 渠道领域服务。
-var ErrInvalidInput = errors.New("invalid channel input")
+var (
+	ErrInvalidInput  = errors.New("invalid channel input")
+	ErrDuplicateName = errors.New("channel name already exists")
+)
 
 type Service struct {
 	Channels     *storage.Channels
@@ -181,6 +184,16 @@ type CreateInput struct {
 }
 
 func (s *Service) Create(in CreateInput) (*storage.Channel, error) {
+	name := strings.TrimSpace(in.Name)
+	if name == "" {
+		return nil, fmt.Errorf("%w: 渠道名称不能为空", ErrInvalidInput)
+	}
+	if existing, err := s.Channels.FindByName(name); err != nil {
+		return nil, err
+	} else if existing != nil {
+		return nil, duplicateChannelNameError(name, existing)
+	}
+
 	mode := in.CredentialMode
 	if mode == "" {
 		mode = storage.CredentialModePassword
@@ -218,7 +231,7 @@ func (s *Service) Create(in CreateInput) (*storage.Channel, error) {
 		return nil, fmt.Errorf("encrypt credential: %w", err)
 	}
 	c := &storage.Channel{
-		Name:                   in.Name,
+		Name:                   name,
 		Type:                   in.Type,
 		SiteURL:                in.SiteURL,
 		ExternalRechargeURL:    externalRechargeURL,
@@ -247,6 +260,9 @@ func (s *Service) Create(in CreateInput) (*storage.Channel, error) {
 		c.CaptchaConfigID = nil
 	}
 	if err := s.Channels.Create(c); err != nil {
+		if isDuplicateChannelNameError(err) {
+			return nil, fmt.Errorf("%w: 渠道名称 %q 已存在，请直接编辑现有渠道或换一个名称", ErrDuplicateName, name)
+		}
 		return nil, err
 	}
 	return c, nil
@@ -296,7 +312,16 @@ func (s *Service) Update(id uint, in UpdateInput) (*storage.Channel, error) {
 	}
 	typeChanged := finalType != c.Type
 	if in.Name != nil {
-		c.Name = *in.Name
+		name := strings.TrimSpace(*in.Name)
+		if name == "" {
+			return nil, fmt.Errorf("%w: 渠道名称不能为空", ErrInvalidInput)
+		}
+		if existing, err := s.Channels.FindByName(name); err != nil {
+			return nil, err
+		} else if existing != nil && existing.ID != id {
+			return nil, duplicateChannelNameError(name, existing)
+		}
+		c.Name = name
 	}
 	siteURLChanged := false
 	if in.SiteURL != nil {
@@ -454,6 +479,9 @@ func (s *Service) Update(id uint, in UpdateInput) (*storage.Channel, error) {
 		c.MonitorEnabled = *in.MonitorEnabled
 	}
 	if err := s.Channels.Update(c); err != nil {
+		if isDuplicateChannelNameError(err) {
+			return nil, fmt.Errorf("%w: 渠道名称 %q 已存在，请换一个名称", ErrDuplicateName, c.Name)
+		}
 		return nil, err
 	}
 	if siteURLChanged {
@@ -461,6 +489,24 @@ func (s *Service) Update(id uint, in UpdateInput) (*storage.Channel, error) {
 		s.invalidateSessionAttempt(c.ID)
 	}
 	return c, nil
+}
+
+func duplicateChannelNameError(name string, existing *storage.Channel) error {
+	if existing == nil {
+		return fmt.Errorf("%w: 渠道名称 %q 已存在", ErrDuplicateName, name)
+	}
+	if existing.ArchivedAt != nil {
+		return fmt.Errorf("%w: 渠道名称 %q 已被归档渠道 #%d 占用，请先恢复或重命名该渠道", ErrDuplicateName, name, existing.ID)
+	}
+	return fmt.Errorf("%w: 渠道名称 %q 已存在（渠道 #%d），请直接编辑现有渠道或换一个名称", ErrDuplicateName, name, existing.ID)
+}
+
+func isDuplicateChannelNameError(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := err.Error()
+	return strings.Contains(msg, "idx_channels_name") || (strings.Contains(msg, "SQLSTATE 23505") && strings.Contains(msg, "channels"))
 }
 
 func normalizeRechargeMultiplier(v *float64) *float64 {
