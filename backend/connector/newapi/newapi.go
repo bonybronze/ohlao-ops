@@ -378,7 +378,7 @@ func (c *Client) SampleRecentKeyUsage(ctx context.Context, ch *connector.Channel
 	if isNewAPIKeyOnly(session) {
 		return nil, errors.New("key-only session does not support per-log sampling")
 	}
-	if limit <= 0 || limit > 100 {
+	if limit <= 0 || limit > 200 {
 		limit = 50
 	}
 	site := strings.TrimRight(ch.SiteURL, "/")
@@ -399,8 +399,8 @@ func (c *Client) SampleRecentKeyUsage(ctx context.Context, ch *connector.Channel
 	multiplier := newAPIRechargeMultiplier(ch, status.Price)
 
 	params := url.Values{}
-	params.Set("p", "1")
-	params.Set("size", strconv.Itoa(limit))
+	pageSize := min(limit, 100)
+	params.Set("size", strconv.Itoa(pageSize))
 	params.Set("type", "2")
 	if trimmedName := strings.TrimSpace(tokenName); trimmedName != "" {
 		params.Set("token_name", trimmedName)
@@ -408,47 +408,61 @@ func (c *Client) SampleRecentKeyUsage(ctx context.Context, ch *connector.Channel
 	if !since.IsZero() {
 		params.Set("start_timestamp", strconv.FormatInt(since.Unix(), 10))
 	}
-	body, err := c.getJSON(ctx, site+"/api/log/self?"+params.Encode(), session)
-	if err != nil {
-		return nil, fmt.Errorf("newapi sample recent usage: %w", err)
-	}
-	var rawPage struct {
-		Items []struct {
-			ID        int64   `json:"id"`
-			Quota     float64 `json:"quota"`
-			CreatedAt int64   `json:"created_at"`
-		} `json:"items"`
-	}
-	items := rawPage.Items
-	if err := json.Unmarshal(body, &rawPage); err != nil || len(rawPage.Items) == 0 {
-		var sliceItems []struct {
-			ID        int64   `json:"id"`
-			Quota     float64 `json:"quota"`
-			CreatedAt int64   `json:"created_at"`
+	records := make([]connector.UsageRecord, 0, limit)
+	seen := map[int64]bool{}
+	for page := 1; page <= (limit+pageSize-1)/pageSize; page++ {
+		params.Set("p", strconv.Itoa(page))
+		body, err := c.getJSON(ctx, site+"/api/log/self?"+params.Encode(), session)
+		if err != nil {
+			return nil, fmt.Errorf("newapi sample recent usage: %w", err)
 		}
-		if err2 := json.Unmarshal(body, &sliceItems); err2 == nil {
+		var rawPage struct {
+			Items []struct {
+				ID        int64   `json:"id"`
+				Quota     float64 `json:"quota"`
+				CreatedAt int64   `json:"created_at"`
+			} `json:"items"`
+		}
+		items := rawPage.Items
+		if err := json.Unmarshal(body, &rawPage); err != nil || len(rawPage.Items) == 0 {
+			var sliceItems []struct {
+				ID        int64   `json:"id"`
+				Quota     float64 `json:"quota"`
+				CreatedAt int64   `json:"created_at"`
+			}
+			if err2 := json.Unmarshal(body, &sliceItems); err2 != nil && err != nil {
+				return nil, fmt.Errorf("newapi sample recent usage decode: %w", err)
+			}
 			items = sliceItems
+		} else {
+			items = rawPage.Items
 		}
-	} else {
-		items = rawPage.Items
-	}
-	records := make([]connector.UsageRecord, 0, len(items))
-	for _, item := range items {
-		if item.Quota <= 0 || item.CreatedAt <= 0 {
-			continue
+		newRecords := 0
+		for _, item := range items {
+			if item.ID <= 0 || item.Quota <= 0 || item.CreatedAt <= 0 || seen[item.ID] {
+				continue
+			}
+			seen[item.ID] = true
+			newRecords++
+			ts := time.Unix(item.CreatedAt, 0)
+			if !since.IsZero() && ts.Before(since) {
+				continue
+			}
+			actualUSD := item.Quota / status.QuotaPerUnit
+			records = append(records, connector.UsageRecord{
+				UpstreamID: item.ID,
+				APIKeyID:   apiKeyID,
+				ActualCost: actualUSD,
+				Cost:       actualUSD * connector.RechargeCostFactor(multiplier, ch.RechargeMultiplierMode),
+				CreatedAt:  ts,
+			})
 		}
-		ts := time.Unix(item.CreatedAt, 0)
-		if !since.IsZero() && ts.Before(since) {
-			continue
+		if len(records) >= limit || len(items) < pageSize {
+			break
 		}
-		actualUSD := item.Quota / status.QuotaPerUnit
-		records = append(records, connector.UsageRecord{
-			UpstreamID: item.ID,
-			APIKeyID:   apiKeyID,
-			ActualCost: actualUSD,
-			Cost:       connector.ApplyRechargeMultiplier(actualUSD, multiplier, ch.RechargeMultiplierMode),
-			CreatedAt:  ts,
-		})
+		if newRecords == 0 {
+			return nil, errors.New("newapi recent usage pagination repeated a page")
+		}
 	}
 	sort.SliceStable(records, func(i, j int) bool {
 		return records[i].CreatedAt.After(records[j].CreatedAt)

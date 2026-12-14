@@ -372,7 +372,7 @@ func (c *Client) GetUsageRecordsForRange(ctx context.Context, ch *connector.Chan
 			UpstreamID: record.ID,
 			APIKeyID:   record.APIKeyID,
 			ActualCost: record.ActualCost,
-			Cost:       connector.ApplyRechargeMultiplier(record.ActualCost, multiplier, ch.RechargeMultiplierMode),
+			Cost:       record.ActualCost * connector.RechargeCostFactor(multiplier, ch.RechargeMultiplierMode),
 			CreatedAt:  record.CreatedAt,
 		})
 	}
@@ -396,7 +396,7 @@ func (c *Client) SampleRecentKeyUsage(ctx context.Context, ch *connector.Channel
 	if apiKeyID <= 0 || isSub2APIKeyOnly(session) {
 		return nil, nil
 	}
-	if limit <= 0 || limit > 100 {
+	if limit <= 0 || limit > 200 {
 		limit = 50
 	}
 	loc := time.FixedZone("Asia/Shanghai", 8*3600)
@@ -411,34 +411,47 @@ func (c *Client) SampleRecentKeyUsage(ctx context.Context, ch *connector.Channel
 	params.Set("start_date", start.In(loc).Format("2006-01-02"))
 	params.Set("end_date", now.Format("2006-01-02"))
 	params.Set("timezone", "Asia/Shanghai")
-	params.Set("page", "1")
-	params.Set("page_size", strconv.Itoa(limit))
+	pageSize := min(limit, 100)
+	params.Set("page_size", strconv.Itoa(pageSize))
 	params.Set("sort_by", "created_at")
 	params.Set("sort_order", "desc")
-	body, err := c.getJSON(ctx, site+"/api/v1/usage?"+params.Encode(), session)
-	if err != nil {
-		return nil, fmt.Errorf("sub2api sample recent usage: %w", err)
-	}
-	var raw sub2UsagePage
-	if err := json.Unmarshal(body, &raw); err != nil {
-		return nil, fmt.Errorf("sub2api sample recent usage decode: %w", err)
-	}
 	multiplier := c.rechargeMultiplier(ctx, ch, session)
-	records := make([]connector.UsageRecord, 0, len(raw.Items))
-	for _, record := range raw.Items {
-		if record.ID <= 0 || record.ActualCost <= 0 || record.CreatedAt.IsZero() {
-			continue
+	records := make([]connector.UsageRecord, 0, limit)
+	seen := map[int64]bool{}
+	for page := 1; page <= (limit+pageSize-1)/pageSize; page++ {
+		params.Set("page", strconv.Itoa(page))
+		body, err := c.getJSON(ctx, site+"/api/v1/usage?"+params.Encode(), session)
+		if err != nil {
+			return nil, fmt.Errorf("sub2api sample recent usage: %w", err)
 		}
-		if !since.IsZero() && record.CreatedAt.Before(since) {
-			continue
+		var raw sub2UsagePage
+		if err := json.Unmarshal(body, &raw); err != nil {
+			return nil, fmt.Errorf("sub2api sample recent usage decode: %w", err)
 		}
-		records = append(records, connector.UsageRecord{
-			UpstreamID: record.ID,
-			APIKeyID:   record.APIKeyID,
-			ActualCost: record.ActualCost,
-			Cost:       connector.ApplyRechargeMultiplier(record.ActualCost, multiplier, ch.RechargeMultiplierMode),
-			CreatedAt:  record.CreatedAt,
-		})
+		newRecords := 0
+		for _, record := range raw.Items {
+			if record.ID <= 0 || record.APIKeyID != apiKeyID || record.ActualCost <= 0 || record.CreatedAt.IsZero() || seen[record.ID] {
+				continue
+			}
+			seen[record.ID] = true
+			newRecords++
+			if !since.IsZero() && record.CreatedAt.Before(since) {
+				continue
+			}
+			records = append(records, connector.UsageRecord{
+				UpstreamID: record.ID,
+				APIKeyID:   record.APIKeyID,
+				ActualCost: record.ActualCost,
+				Cost:       record.ActualCost * connector.RechargeCostFactor(multiplier, ch.RechargeMultiplierMode),
+				CreatedAt:  record.CreatedAt,
+			})
+		}
+		if len(records) >= limit || len(raw.Items) < pageSize || (raw.Pages > 0 && page >= raw.Pages) {
+			break
+		}
+		if newRecords == 0 {
+			return nil, errors.New("sub2api recent usage pagination repeated a page")
+		}
 	}
 	sort.SliceStable(records, func(i, j int) bool {
 		return records[i].CreatedAt.After(records[j].CreatedAt)
@@ -457,7 +470,7 @@ func (c *Client) CollectUsageRecordsForRange(ctx context.Context, ch *connector.
 	_, err := c.walkSub2UsageRecords(ctx, ch, session, nil, start, end, func(page []sub2UsageRecord) error {
 		records := make([]connector.UsageRecord, 0, len(page))
 		for _, record := range page {
-			records = append(records, connector.UsageRecord{UpstreamID: record.ID, APIKeyID: record.APIKeyID, CreatedAt: record.CreatedAt, ActualCost: record.ActualCost, Cost: connector.ApplyRechargeMultiplier(record.ActualCost, multiplier, ch.RechargeMultiplierMode)})
+			records = append(records, connector.UsageRecord{UpstreamID: record.ID, APIKeyID: record.APIKeyID, CreatedAt: record.CreatedAt, ActualCost: record.ActualCost, Cost: record.ActualCost * connector.RechargeCostFactor(multiplier, ch.RechargeMultiplierMode)})
 		}
 		return consume(records)
 	})

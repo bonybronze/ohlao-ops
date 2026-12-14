@@ -77,9 +77,14 @@ func TestIsOHLaoRateItemInvertedUsesEffectiveNetMargin(t *testing.T) {
 	if isOHLaoRateItemInverted(item, 0, 0) {
 		t.Fatal("legacy mode should not invert positive +0.005 margin")
 	}
-	// Autopilot policy (minNetMargin=5%, sellerDiscount=5%) MUST catch this thin/loss-prone spread.
+	// A positive margin below the warning floor is not a loss.
+	if isOHLaoRateItemInverted(item, 5.0, 5.0) {
+		t.Fatal("positive low margin must not trigger loss stop-loss")
+	}
+	loss := 0.082
+	item.EffectiveUpstreamRatio = &loss
 	if !isOHLaoRateItemInverted(item, 5.0, 5.0) {
-		t.Fatal("autopilot net-margin policy must flag 0.080 cost on 0.085 sell (5% seller discount + 5% floor)")
+		t.Fatal("cost above net sell must trigger loss stop-loss")
 	}
 
 	// Safe cheap account: 0.050 cost on 0.085 sell -> netSell=0.08075, margin=38% -> safe.

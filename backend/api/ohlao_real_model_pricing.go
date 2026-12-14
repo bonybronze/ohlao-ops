@@ -55,27 +55,28 @@ type ohlaoRealPricingSummary struct {
 }
 
 type ohlaoRealChannelGroupBreakdown struct {
-	TokenRequests            int64      `json:"token_requests"`
-	TokenOfficialCostUSD     float64    `json:"token_official_cost_usd"`
-	EffectiveRealRatio       *float64   `json:"effective_real_ratio,omitempty"`
-	HasPremiumTieredRequests bool       `json:"has_premium_tiered_requests,omitempty"`
-	SampledKeyIDs            []int64    `json:"sampled_key_ids,omitempty"`
-	LatestSampleAt           time.Time  `json:"latest_sample_at,omitempty"`
-	GroupName                string     `json:"group_name"`
-	BillingKind              string     `json:"billing_kind,omitempty"`
-	AvgUnitCost              *float64   `json:"avg_unit_cost,omitempty"`
-	PerUnitRequests          int64      `json:"per_unit_requests,omitempty"`
-	UpstreamRatio            float64    `json:"upstream_ratio"`
-	RealUpstreamRatio        *float64   `json:"real_upstream_ratio,omitempty"`
-	RatioDriftPct            *float64   `json:"ratio_drift_pct,omitempty"`
-	CapturedUpstreamQuota    float64    `json:"captured_upstream_quota"`
-	ExpectedUpstreamQuota    float64    `json:"expected_upstream_quota"`
-	OfficialCostUSD          float64    `json:"official_cost_usd"`
-	OfficialDiscountRatio    *float64   `json:"official_discount_ratio,omitempty"`
-	Requests                 int64      `json:"requests"`
-	SampleLimit              int        `json:"sample_limit"`
-	RateChangedAt            *time.Time `json:"rate_changed_at,omitempty"`
-	SharePct                 float64    `json:"share_pct"`
+	CustomerSamples          []ohlaoCustomerCostSample `json:"customer_samples,omitempty"`
+	TokenRequests            int64                     `json:"token_requests"`
+	TokenOfficialCostUSD     float64                   `json:"token_official_cost_usd"`
+	EffectiveRealRatio       *float64                  `json:"effective_real_ratio,omitempty"`
+	HasPremiumTieredRequests bool                      `json:"has_premium_tiered_requests,omitempty"`
+	SampledKeyIDs            []int64                   `json:"sampled_key_ids,omitempty"`
+	LatestSampleAt           time.Time                 `json:"latest_sample_at,omitempty"`
+	GroupName                string                    `json:"group_name"`
+	BillingKind              string                    `json:"billing_kind,omitempty"`
+	AvgUnitCost              *float64                  `json:"avg_unit_cost,omitempty"`
+	PerUnitRequests          int64                     `json:"per_unit_requests,omitempty"`
+	UpstreamRatio            float64                   `json:"upstream_ratio"`
+	RealUpstreamRatio        *float64                  `json:"real_upstream_ratio,omitempty"`
+	RatioDriftPct            *float64                  `json:"ratio_drift_pct,omitempty"`
+	CapturedUpstreamQuota    float64                   `json:"captured_upstream_quota"`
+	ExpectedUpstreamQuota    float64                   `json:"expected_upstream_quota"`
+	OfficialCostUSD          float64                   `json:"official_cost_usd"`
+	OfficialDiscountRatio    *float64                  `json:"official_discount_ratio,omitempty"`
+	Requests                 int64                     `json:"requests"`
+	SampleLimit              int                       `json:"sample_limit"`
+	RateChangedAt            *time.Time                `json:"rate_changed_at,omitempty"`
+	SharePct                 float64                   `json:"share_pct"`
 }
 
 type ohlaoChannelLatestFeed struct {
@@ -142,6 +143,7 @@ type ohlaoRealModelPricingSnapshot struct {
 }
 
 type ohlaoSampledGroupResult struct {
+	CustomerSamples          []ohlaoCustomerCostSample
 	RawCapturedQuota         float64
 	TokenRawQuota            float64
 	TokenNominalQuota        float64
@@ -409,6 +411,10 @@ type activeGroupKeySource struct {
 }
 
 type sub2RecentUsageRow struct {
+	AccountID          int64
+	GroupID            int64
+	InternalUser       bool
+	Subscription       bool
 	TotalCost          float64
 	ActualCost         float64
 	Tokens             int64
@@ -769,6 +775,10 @@ func loadSub2RecentRowsForAccounts(
 	}
 	rows, err := db.QueryContext(ctx, `
 		SELECT
+			account_id,
+			COALESCE(group_id, 0),
+			EXISTS (SELECT 1 FROM users u WHERE u.id = usage_logs.user_id AND lower(coalesce(u.email, '')) = ANY($5)),
+			subscription_id IS NOT NULL,
 			total_cost::double precision,
 			actual_cost::double precision,
 			COALESCE(
@@ -796,7 +806,7 @@ func loadSub2RecentRowsForAccounts(
 		  AND created_at <= $3
 		ORDER BY created_at DESC
 		LIMIT $4
-	`, pq.Array(accountIDs), since, until, limit)
+	`, pq.Array(accountIDs), since, until, limit, pq.Array(ohlaoInternalUserEmails()))
 	if err != nil {
 		return nil, err
 	}
@@ -806,6 +816,10 @@ func loadSub2RecentRowsForAccounts(
 	for rows.Next() {
 		var r sub2RecentUsageRow
 		if scanErr := rows.Scan(
+			&r.AccountID,
+			&r.GroupID,
+			&r.InternalUser,
+			&r.Subscription,
 			&r.TotalCost,
 			&r.ActualCost,
 			&r.Tokens,
@@ -818,9 +832,10 @@ func loadSub2RecentRowsForAccounts(
 			&r.LongContextApplied,
 			&r.ServiceTier,
 			&r.CreatedAt,
-		); scanErr == nil {
-			out = append(out, r)
+		); scanErr != nil {
+			return nil, scanErr
 		}
+		out = append(out, r)
 	}
 	return out, rows.Err()
 }
@@ -987,9 +1002,10 @@ func sampleActiveGroupsLatest50(
 
 	// 按渠道准备连接器会话（复用，避免每个分组重复登录）
 	type chanConn struct {
-		resolved *connector.Channel
-		sampler  connector.RecentKeyUsageSampler
-		session  *connector.AuthSession
+		resolved   *connector.Channel
+		sampler    connector.RecentKeyUsageSampler
+		session    *connector.AuthSession
+		costFactor float64
 	}
 	connsByChannel := map[uint]*chanConn{}
 	var connMu sync.Mutex
@@ -1021,8 +1037,12 @@ func sampleActiveGroupsLatest50(
 		if err != nil {
 			return
 		}
+		factor := 0.0
+		if provider, ok := conn.(connector.QuotaCostFactorProvider); ok {
+			factor, _ = provider.QuotaCostFactor(cCtx, resolved, session)
+		}
 		connMu.Lock()
-		connsByChannel[ch.ID] = &chanConn{resolved: resolved, sampler: sampler, session: session}
+		connsByChannel[ch.ID] = &chanConn{resolved: resolved, sampler: sampler, session: session, costFactor: factor}
 		connMu.Unlock()
 	})
 	prepCancel()
@@ -1034,6 +1054,10 @@ func sampleActiveGroupsLatest50(
 	var resMu sync.Mutex
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, 6)
+	policy := loadOHLaoAutopilotPolicy(ctx, d.DB)
+	defaultQuotaCNY, localQuotaCNY, _ := ohlaoQuotaExchangeRates()
+	var pendingCostHints []storage.OHLaoAutopilotAction
+	d.DB.WithContext(ctx).Where("status = ? AND kind IN ?", autopilotStatusPending, []string{autopilotKindRealCostSurge, autopilotKindSampleLoss, autopilotKindSampleLowMargin, autopilotKindMarginObservation}).Find(&pendingCostHints)
 
 	for _, t := range tasks {
 		wg.Add(1)
@@ -1060,56 +1084,109 @@ func sampleActiveGroupsLatest50(
 			cc := connsByChannel[task.channel.ID]
 			connMu.Unlock()
 
-			allPairs := make([]matchedUsagePair, 0, ohlaoRealPricingSampleLimit*len(task.keys))
-			for _, src := range task.keys {
-				if src.LatestActivity.Before(since) {
-					continue
-				}
-
-				localRecs := loadLocalChannelUsageSampleFallback(sampleCtx, d, task.channel.ID, src.UpstreamKeyID, since, ohlaoRealPricingSampleLimit)
-				upRecs := localRecs
-				needLive := forceSync || len(localRecs) == 0 || src.LatestActivity.Sub(localRecs[0].CreatedAt) > 10*time.Minute
-				if needLive && cc != nil {
-					pCtx, pCancel := context.WithTimeout(sampleCtx, 4*time.Second)
-					liveRecs, err := cc.sampler.SampleRecentKeyUsage(pCtx, cc.resolved, cc.session, src.UpstreamKeyID, src.KeyName, since, ohlaoRealPricingSampleLimit)
-					pCancel()
-					if err == nil && len(liveRecs) > 0 {
-						upRecs = liveRecs
-					}
-				}
-				if len(upRecs) == 0 {
-					continue
-				}
-
-				tMin, tMax := upRecs[0].CreatedAt, upRecs[0].CreatedAt
-				for _, u := range upRecs[1:] {
-					if u.CreatedAt.Before(tMin) {
-						tMin = u.CreatedAt
-					}
-					if u.CreatedAt.After(tMax) {
-						tMax = u.CreatedAt
-					}
-				}
-				winStart := tMin.Add(-30 * time.Second)
-				if sinceFloor := since.Add(-30 * time.Second); sinceFloor.After(winStart) {
-					winStart = sinceFloor
-				}
-				subRows, err := loadSub2RecentRowsForAccounts(sampleCtx, sub2DB, src.AccountIDs, winStart, tMax.Add(30*time.Second), len(upRecs)*2+20)
-				if err != nil || len(subRows) == 0 {
-					continue
-				}
-
-				for _, pair := range pairUpstreamWithSub2Rows(upRecs, subRows, 25*time.Second) {
-					// Neither side may precede the current rate-change boundary.
-					if pair.up.CreatedAt.Before(since) || pair.sub.CreatedAt.Before(since) {
+			loadPairs := func(limit int) ([]matchedUsagePair, bool) {
+				allPairs := make([]matchedUsagePair, 0, limit*len(task.keys))
+				complete := true
+				for _, src := range task.keys {
+					if src.LatestActivity.Before(since) {
 						continue
 					}
-					pair.nominalRatio = src.NominalRatio
-					pair.upstreamKeyID = src.UpstreamKeyID
-					allPairs = append(allPairs, pair)
+
+					localRecs := loadLocalChannelUsageSampleFallback(sampleCtx, d, task.channel.ID, src.UpstreamKeyID, since, limit)
+					// Historical cache rows contain rounded Cost. Rebuild from raw cost only with a verified conversion.
+					if cc != nil && cc.costFactor > 0 {
+						for i := range localRecs {
+							localRecs[i].Cost = localRecs[i].ActualCost * cc.costFactor
+						}
+					} else {
+						localRecs = nil
+					}
+					upRecs := localRecs
+					needLive := forceSync || len(localRecs) < limit || src.LatestActivity.Sub(localRecs[0].CreatedAt) > 10*time.Minute
+					if needLive && cc == nil {
+						complete = false
+					}
+					if needLive && cc != nil {
+						pCtx, pCancel := context.WithTimeout(sampleCtx, 4*time.Second)
+						liveRecs, err := cc.sampler.SampleRecentKeyUsage(pCtx, cc.resolved, cc.session, src.UpstreamKeyID, src.KeyName, since, limit)
+						pCancel()
+						if err == nil {
+							upRecs = liveRecs
+						} else {
+							complete = false
+						}
+					}
+					if cc == nil || cc.costFactor <= 0 {
+						complete = false
+					}
+					if len(upRecs) == 0 {
+						continue
+					}
+
+					tMin, tMax := upRecs[0].CreatedAt, upRecs[0].CreatedAt
+					for _, u := range upRecs[1:] {
+						if u.CreatedAt.Before(tMin) {
+							tMin = u.CreatedAt
+						}
+						if u.CreatedAt.After(tMax) {
+							tMax = u.CreatedAt
+						}
+					}
+					winStart := tMin.Add(-30 * time.Second)
+					if sinceFloor := since.Add(-30 * time.Second); sinceFloor.After(winStart) {
+						winStart = sinceFloor
+					}
+					subRows, err := loadSub2RecentRowsForAccounts(sampleCtx, sub2DB, src.AccountIDs, winStart, tMax.Add(30*time.Second), len(upRecs)*2+20)
+					if err != nil || len(subRows) == 0 {
+						complete = false
+						continue
+					}
+
+					pairs := pairUpstreamWithSub2Rows(upRecs, subRows, 25*time.Second)
+					if len(pairs) != len(upRecs) {
+						complete = false
+					}
+					for _, pair := range pairs {
+						// Neither side may precede the current rate-change boundary.
+						if pair.up.CreatedAt.Before(since) || pair.sub.CreatedAt.Before(since) {
+							continue
+						}
+						pair.nominalRatio = src.NominalRatio
+						pair.upstreamKeyID = src.UpstreamKeyID
+						allPairs = append(allPairs, pair)
+					}
+				}
+				sort.SliceStable(allPairs, func(i, j int) bool { return allPairs[i].sub.CreatedAt.After(allPairs[j].sub.CreatedAt) })
+				return allPairs, complete
+			}
+			allPairs, _ := loadPairs(ohlaoRealPricingSampleLimit)
+			quickPairs := allPairs
+			if len(quickPairs) > ohlaoRealPricingSampleLimit {
+				quickPairs = quickPairs[:ohlaoRealPricingSampleLimit]
+			}
+			agg.CustomerSamples = customerCostSamples(quickPairs)
+			needsReview := needsCustomerCostReview(agg.CustomerSamples, effectiveChannelQuotaCNYRate(task.channel, defaultQuotaCNY), localQuotaCNY, policy)
+			for _, hint := range pendingCostHints {
+				if hint.ChannelID != task.channel.ID {
+					continue
+				}
+				for _, src := range task.keys {
+					if hint.UpstreamKeyID == 0 || hint.UpstreamKeyID == src.UpstreamKeyID {
+						needsReview = true
+					}
 				}
 			}
-			sort.SliceStable(allPairs, func(i, j int) bool { return allPairs[i].sub.CreatedAt.After(allPairs[j].sub.CreatedAt) })
+			if needsReview {
+				reviewPairs, complete := loadPairs(ohlaoCustomerReviewLimit)
+				if complete {
+					agg.CustomerSamples = customerCostSamples(reviewPairs)
+				}
+				for i := range agg.CustomerSamples {
+					agg.CustomerSamples[i].ReviewRequested = true
+					agg.CustomerSamples[i].ReviewComplete = complete
+					agg.CustomerSamples[i].SampleLimit = ohlaoCustomerReviewLimit
+				}
+			}
 			if len(allPairs) > ohlaoRealPricingSampleLimit {
 				allPairs = allPairs[:ohlaoRealPricingSampleLimit]
 			}
@@ -1349,6 +1426,7 @@ func computeOHLaoSamplePricingSnapshot(
 			}
 
 			groupList = append(groupList, ohlaoRealChannelGroupBreakdown{
+				CustomerSamples:          gs.CustomerSamples,
 				GroupName:                gs.GroupName,
 				BillingKind:              billingKind,
 				AvgUnitCost:              avgUnitCostPtr,

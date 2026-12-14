@@ -36,7 +36,7 @@ export default function AutopilotPage() {
       <div className="space-y-4">
         <Sub2APIRequiredNotice
           feature="智能调控与无人值守止损"
-          description="智能调控引擎依赖 Sub2API 主站分组、账号与实测日志来执行倒挂止损、暗涨熔断、多厂商容灾与一键回滚。"
+          description="智能调控依赖 Sub2API 主站分组、账号与实测日志，分别展示客户样本亏损、低毛利和上游涨价提示。"
         />
       </div>
     )

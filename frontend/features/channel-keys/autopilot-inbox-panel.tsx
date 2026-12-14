@@ -52,6 +52,7 @@ import { relativeTime } from "@/lib/format"
 import { usePageCommands, type PageContextCommand } from "@/lib/page-context-actions"
 import { cn } from "@/lib/utils"
 import { runViewTransition } from "@/lib/view-transition"
+import { costHintCategory, costHintSampleTime } from "./autopilot-cost-hints"
 
 const SEVERITY_BADGE: Record<string, string> = {
   p0: "border-danger/50 bg-danger/15 text-danger",
@@ -67,7 +68,7 @@ const MODE_OPTIONS: Array<{ value: AutopilotMode; label: string }> = [
 
 export type AutopilotWorkspaceTab = "pending" | "matrix" | "audit"
 type WorkspaceTab = AutopilotWorkspaceTab
-type PendingKindFilter = "all" | "cost_surge" | "single_provider" | "priority" | "cost_drag" | "other"
+type PendingKindFilter = "all" | "loss" | "low_margin" | "margin_observation" | "price_increase" | "legacy_cost" | "single_provider" | "priority" | "cost_drag" | "other"
 
 function policyModeExplanation(policy: OHLaoAutopilotPolicy): { tone: "muted" | "brand" | "warning"; text: string } {
   if (!policy.enabled) {
@@ -79,24 +80,25 @@ function policyModeExplanation(policy: OHLaoAutopilotPolicy): { tone: "muted" | 
   if (policy.mode === "observe") {
     return {
       tone: "muted",
-      text: "演练建议模式：仅扫描暗涨、倒挂与单点风险并推送待办，所有变更均由你人工一键采纳，随时可回滚。",
+      text: "演练建议模式，仅生成亏损、低毛利、上游涨价与单点风险提示，未自动执行变更。",
     }
   }
   if (policy.mode === "stop_loss") {
     return {
       tone: "brand",
-      text: `T0 自动止损生效中：实测暗涨（≥${policy.real_cost_min_samples} 样本且偏移 ≥${policy.real_cost_max_drift_pct}%）与上游确凿失效自动止损，10 分钟熔断上限 ${policy.blast_radius_max_per_10m} 次，官方故障期防误杀保护开启，每步均可一键回滚。`,
+      text: `T0 自动止损生效中，上游失效与策略成本亏损按已开启规则处理，10 分钟上限 ${policy.blast_radius_max_per_10m} 次。客户样本亏损、低毛利与涨价当前仅提示。`,
     }
   }
   return {
     tone: "warning",
-    text: `T1 自动止损 + 补位生效中：自动熔断亏损/失效源，并在独立上游不足 ${policy.min_unique_providers} 家时从已核准预备池自动补位，10 分钟熔断上限 ${policy.blast_radius_max_per_10m} 次，全程留痕可一键回滚。`,
+    text: `T1 自动止损 + 补位生效中，亏损或失效源按已开启规则处理，独立上游不足 ${policy.min_unique_providers} 家时从已核准预备池补位，10 分钟上限 ${policy.blast_radius_max_per_10m} 次。客户样本毛利与涨价当前仅提示。`,
   }
 }
 
 function pendingKindBucket(action: OHLaoAutopilotAction): Exclude<PendingKindFilter, "all"> {
+  const costCategory = costHintCategory(action)
+  if (costCategory) return costCategory
   const k = `${action.kind} ${action.title}`.toLowerCase()
-  if (k.includes("surge") || k.includes("暗涨") || k.includes("倒挂") && k.includes("亏")) return "cost_surge"
   if (k.includes("single_provider") || k.includes("单点")) return "single_provider"
   if (k.includes("priority") || k.includes("优先级")) return "priority"
   if (k.includes("cost_drag") || k.includes("贵杂")) return "cost_drag"
@@ -208,7 +210,7 @@ export function AutopilotInboxPanel({
     try {
       const res = await apiFetch<OHLaoAutopilotRunResult>("/ohlao/autopilot/run", { method: "POST" })
       toast.success(
-        `巡检完成：自动执行 ${res.auto_applied_count} 项（暗涨熔断 ${res.real_cost_tripped} / 补位 ${res.standby_promoted}），新增待办 ${res.pending_created} 项`,
+        `巡检完成，自动执行 ${res.auto_applied_count} 项，新增提示与待办 ${res.pending_created} 项`,
       )
       await loadOverview(true)
     } catch (e) {
@@ -357,7 +359,7 @@ export function AutopilotInboxPanel({
       {
         id: "autopilot-run-now",
         title: "立即执行一次智能调控巡检",
-        subtitle: "扫描全站分组毛利、暗涨偏移与单点上游风险",
+        subtitle: "扫描客户样本毛利、上游报价变动与单点风险",
         keywords: "run patrol 巡检 扫描 立即 止损",
         icon: Play,
         action: () => void handleRunNow(),
@@ -392,7 +394,7 @@ export function AutopilotInboxPanel({
       {
         id: "autopilot-toggle-params",
         title: policyExpanded ? "收起护栏详细参数" : "展开护栏详细参数",
-        subtitle: "调整净毛利红线、卖方折损、暗涨阈值与熔断开关",
+        subtitle: "调整低毛利提示线、卖方折损与调控开关",
         keywords: "params policy 护栏 参数 阈值 配置",
         icon: SlidersHorizontal,
         action: () => setPolicyExpanded((prev) => !prev),
@@ -581,7 +583,7 @@ export function AutopilotInboxPanel({
               {!policyExpanded ? (
                 <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
                   <Badge variant="outline" className="rounded-[var(--ui-radius)] text-xs font-normal">
-                    毛利红线 ≥{policyDraft.min_net_margin_pct}%
+                    低毛利提示线 {policyDraft.min_net_margin_pct}%
                   </Badge>
                   <Badge variant="outline" className="rounded-[var(--ui-radius)] text-xs font-normal">
                     厂商≥{policyDraft.min_unique_providers}家
@@ -687,7 +689,7 @@ export function AutopilotInboxPanel({
           {policyExpanded ? (
             <CardContent className="grid gap-3 border-t border-border/60 px-4 py-3 sm:grid-cols-2 lg:grid-cols-5">
               <label className="space-y-1 text-xs">
-                <span className="text-muted-foreground">净毛利止损红线 (%)</span>
+                <span className="text-muted-foreground">低毛利提示线 (%)</span>
                 <Input
                   type="number"
                   step="0.5"
@@ -718,7 +720,7 @@ export function AutopilotInboxPanel({
                 />
               </label>
               <label className="space-y-1 text-xs">
-                <span className="text-muted-foreground">暗涨熔断最小样本 / 偏移%</span>
+                <span className="text-muted-foreground">毛利提示最少客户样本</span>
                 <div className="flex gap-1.5">
                   <Input
                     type="number"
@@ -726,15 +728,8 @@ export function AutopilotInboxPanel({
                     value={String(policyDraft.real_cost_min_samples)}
                     onChange={(e) => setPolicyDraft({ ...policyDraft, real_cost_min_samples: Number(e.target.value || 5) })}
                     className="h-8 text-xs tabular-nums"
-                    title="最小连续样本数"
-                  />
-                  <Input
-                    type="number"
-                    min={1}
-                    value={String(policyDraft.real_cost_max_drift_pct)}
-                    onChange={(e) => setPolicyDraft({ ...policyDraft, real_cost_max_drift_pct: Number(e.target.value || 15) })}
-                    className="h-8 text-xs tabular-nums"
-                    title="实测倍率偏移百分比"
+                    max={200}
+                    title="同一账号、分组和密钥的有效客户请求数，最多 200 笔；管理员与订阅不计入"
                   />
                 </div>
               </label>
@@ -763,7 +758,7 @@ export function AutopilotInboxPanel({
                     checked={policyDraft.real_cost_breaker_enabled}
                     onCheckedChange={(real_cost_breaker_enabled) => setPolicyDraft({ ...policyDraft, real_cost_breaker_enabled })}
                   />
-                  <span>实测暗涨熔断器</span>
+                  <span>客户样本亏损与低毛利提示</span>
                 </label>
                 <label className="flex cursor-pointer items-center gap-2">
                   <Switch
@@ -851,7 +846,11 @@ export function AutopilotInboxPanel({
                 </SelectTrigger>
                 <SelectContent align="end">
                   <SelectItem value="all">全部类型</SelectItem>
-                  <SelectItem value="cost_surge">暗涨止损</SelectItem>
+                  <SelectItem value="loss">客户样本亏损</SelectItem>
+                  <SelectItem value="low_margin">客户样本低毛利</SelectItem>
+                  <SelectItem value="margin_observation">轻微负毛利观察</SelectItem>
+                  <SelectItem value="price_increase">上游涨价</SelectItem>
+                  <SelectItem value="legacy_cost">旧口径成本记录</SelectItem>
                   <SelectItem value="single_provider">单点风险</SelectItem>
                   <SelectItem value="priority">优先级倒挂</SelectItem>
                   <SelectItem value="cost_drag">贵杂号拖累</SelectItem>
@@ -904,7 +903,7 @@ export function AutopilotInboxPanel({
                   title={pendingActions.length === 0 ? "当前无待处理变动建议" : "当前筛选条件下无待办"}
                   description={
                     pendingActions.length === 0
-                      ? "所有分组毛利与容灾状态正常，或已被智能调控引擎完成止损。"
+                      ? "当前没有待处理提示，采样不足的分组尚不作毛利结论。"
                       : "可重置筛选条件查看全部待办建议。"
                   }
                   action={
@@ -950,13 +949,15 @@ export function AutopilotInboxPanel({
                             >
                               {act.severity}
                             </span>
-                            <span className="text-sm font-medium text-foreground">{act.title}</span>
+                            <span className="text-sm font-medium text-foreground">{act.kind === "real_cost_surge" ? `旧口径成本记录 · ${act.account_name || act.group_name}` : act.title}</span>
                             {isHighlighted ? (
                               <Badge variant="outline" className="rounded-[var(--ui-radius)] border-brand/45 bg-brand/12 px-2 py-0.5 text-xs text-brand">
                                 通知定位
                               </Badge>
                             ) : null}
-                            <span className="text-xs text-muted-foreground">{relativeTime(act.updated_at)}</span>
+                            <span className="text-xs text-muted-foreground" title={costHintSampleTime(act) ?? act.updated_at}>
+                              {costHintSampleTime(act) ? `最新样本 ${relativeTime(costHintSampleTime(act)!)}` : `记录更新 ${relativeTime(act.updated_at)}`}
+                            </span>
                             {hasDetail ? (
                               <button
                                 type="button"
@@ -971,7 +972,9 @@ export function AutopilotInboxPanel({
                               </button>
                             ) : null}
                           </div>
-                          <p className="text-[0.8125rem] leading-5 text-muted-foreground">{act.summary}</p>
+                          <p className="text-[0.8125rem] leading-5 text-muted-foreground">
+                            {act.kind === "real_cost_surge" ? "该记录由旧版成本偏移规则生成，不能代表当前亏损或上游涨价。新巡检取得对应客户样本后会重新分类并结案。" : act.summary}
+                          </p>
                           {expanded ? (
                             <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-[var(--ui-radius)] border border-border/60 bg-muted/25 px-3 py-2 text-xs text-muted-foreground">
                               {act.group_name ? (
@@ -998,7 +1001,7 @@ export function AutopilotInboxPanel({
                           ) : null}
                         </div>
                         <div className="flex shrink-0 items-center gap-1.5">
-                          {act.kind !== "upstream_removed" && (
+                          {act.kind !== "upstream_removed" && !costHintCategory(act) && (
                             <Button
                               type="button"
                               size="sm"

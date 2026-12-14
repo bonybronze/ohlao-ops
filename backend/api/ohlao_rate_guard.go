@@ -814,10 +814,7 @@ func isOHLaoRateItemInverted(item ohlaoRateMonitorItem, minNetMarginPct, sellerD
 			if netSell <= 0 {
 				return cost > 0
 			}
-			maxAllowedCost := netSell * (1 - minNetMarginPct/100.0)
-			if cost > maxAllowedCost+ohlaoRateGuardMarginEpsilon {
-				return true
-			}
+			return cost > netSell+ohlaoRateGuardMarginEpsilon
 		}
 	}
 	return *margin < -ohlaoRateGuardInversionLimit
