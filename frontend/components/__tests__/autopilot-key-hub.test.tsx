@@ -279,9 +279,9 @@ describe("KeyHubPanel & AutopilotInboxPanel", () => {
     expect(screen.getByText(/T0 自动止损生效中/)).toBeTruthy()
     expect(screen.getByText("1 / 2 家 (1号)")).toBeTruthy()
     expect(screen.getByText("通知定位")).toBeTruthy()
-    expect(screen.queryByText("净毛利止损红线 (%)")).toBeNull()
+    expect(screen.queryByText("低毛利提示线 (%)")).toBeNull()
     fireEvent.click(screen.getByRole("button", { name: /护栏参数/ }))
-    expect(screen.getByText("净毛利止损红线 (%)")).toBeTruthy()
+    expect(screen.getByText("低毛利提示线 (%)")).toBeTruthy()
 
     // 2. 查看真实移除告警、详情、关闭撤销与一键采纳
     fireEvent.click(screen.getByRole("button", { name: /变动待办箱/ }))
@@ -321,5 +321,29 @@ describe("KeyHubPanel & AutopilotInboxPanel", () => {
         expect.objectContaining({ method: "POST" }),
       )
     })
+  })
+
+  it("keeps sample loss, low margin, price increase and legacy records advisory", async () => {
+    const now = new Date().toISOString()
+    apiFetchMock.mockResolvedValue({
+      policy: { enabled: true, mode: "autopilot", min_net_margin_pct: 5, min_unique_providers: 2, blast_radius_max_per_10m: 5 },
+      matrix: [], recent_auto_actions: [],
+      summary: { pending_action_count: 5, p0_pending_count: 1, auto_applied_24h: 0, total_groups: 0 },
+      pending_actions: ["sample_loss", "sample_low_margin", "sample_margin_observation", "upstream_price_increase", "real_cost_surge"].map((kind, i) => ({
+        id: i + 1, kind, title: kind, summary: "提示示例", severity: "p1", status: "pending",
+        action_payload_json: JSON.stringify({ op: i < 3 ? "cost_hint" : i === 3 ? "price_hint" : "remove_from_group", sample_latest_at: now }),
+        updated_at: now, account_name: "sample", group_name: "group",
+      })),
+    })
+    render(<AutopilotInboxPanel />)
+    expect(await screen.findByText("sample_loss")).toBeTruthy()
+    expect(screen.getByText("sample_low_margin")).toBeTruthy()
+    expect(screen.getByText("sample_margin_observation")).toBeTruthy()
+    expect(screen.getByText("upstream_price_increase")).toBeTruthy()
+    expect(screen.getByText(/旧口径成本记录/)).toBeTruthy()
+    expect(screen.getAllByText(/最新样本/)).toHaveLength(5)
+    expect(screen.queryByRole("button", { name: "一键采纳" })).toBeNull()
+    expect(screen.getAllByRole("button", { name: "关闭该待办" })).toHaveLength(5)
+    expect(apiFetchMock).not.toHaveBeenCalledWith(expect.stringMatching(/\/apply$/), expect.anything())
   })
 })

@@ -121,8 +121,8 @@ func normalizeOHLaoAutopilotPolicy(in OHLaoAutopilotPolicy) OHLaoAutopilotPolicy
 	}
 	if out.RealCostMinSamples < 1 {
 		out.RealCostMinSamples = def.RealCostMinSamples
-	} else if out.RealCostMinSamples > 500 {
-		out.RealCostMinSamples = 500
+	} else if out.RealCostMinSamples > ohlaoCustomerReviewLimit {
+		out.RealCostMinSamples = ohlaoCustomerReviewLimit
 	}
 	out.RealCostMinSpendUSD = clampFloat(out.RealCostMinSpendUSD, 0, 1000, def.RealCostMinSpendUSD)
 	out.RealCostMaxDriftPct = clampFloat(out.RealCostMaxDriftPct, 1, 500, def.RealCostMaxDriftPct)
@@ -1077,7 +1077,7 @@ func isExcludedFreeAccountName(name string) bool {
 }
 
 // RunOHLaoAutopilotCycle runs one ordered single-loop reconciliation:
-// real-cost暗涨检测 -> group matrix diagnostics -> T0 stop-loss/priority rebalance -> T1 standby promotion.
+// customer sample hints -> group matrix diagnostics -> T0 stop-loss/priority rebalance -> T1 standby promotion.
 func RunOHLaoAutopilotCycle(ctx context.Context, d *Deps, trigger string) (ohlaoAutopilotRunResult, error) {
 	autopilotMutationMu.Lock()
 	defer autopilotMutationMu.Unlock()
@@ -1116,7 +1116,7 @@ func RunOHLaoAutopilotCycle(ctx context.Context, d *Deps, trigger string) (ohlao
 		}
 	}
 
-	// 2. Real-cost surge circuit breaker (catches hidden 2x/6x upstream markups).
+	// Customer sample hints remain advisory even when other automation is enabled.
 	if policy.RealCostBreakerEnabled {
 		tripped, pendingCnt := runRealCostSurgeBreaker(ctx, d, subDB, writer, policy, canWrite)
 		res.RealCostTripped = tripped
@@ -1384,15 +1384,14 @@ func RunOHLaoAutopilotCycle(ctx context.Context, d *Deps, trigger string) (ohlao
 	return res, nil
 }
 
-// runRealCostSurgeBreaker inspects real sampled upstream billing ratios vs nominal/selling ratios
-// to catch hidden 2x/6x markups before losses compound overnight.
+// runRealCostSurgeBreaker retains its legacy entry point for the sample-hint scanner.
 func runRealCostSurgeBreaker(
 	ctx context.Context,
 	d *Deps,
 	subDB *sql.DB,
-	writer sub2api.Writer,
+	_ sub2api.Writer,
 	policy OHLaoAutopilotPolicy,
-	canWrite bool,
+	_ bool,
 ) (trippedCount int, pendingCount int) {
 	if d == nil || d.DB == nil || d.Channels == nil || subDB == nil {
 		return 0, 0
@@ -1460,153 +1459,29 @@ func runRealCostSurgeBreaker(
 
 	for _, ch := range snap.Channels {
 		for _, grp := range ch.Groups {
-			if grp.BillingKind == "per_unit" || grp.TokenRequests < policy.RealCostMinSamples {
-				continue
-			}
-			if grp.RealUpstreamRatio == nil || *grp.RealUpstreamRatio <= 0 {
-				continue
-			}
-			if grp.TokenOfficialCostUSD < policy.RealCostMinSpendUSD {
-				continue
-			}
-			driftPct := 0.0
-			if grp.RatioDriftPct != nil {
-				driftPct = *grp.RatioDriftPct
-			}
-			if driftPct < policy.RealCostMaxDriftPct {
-				continue
-			}
-			// Effective real ratio in our local quota unit.
-			effFactor := 1.0
-			if localQuotaCNY > 0 && ch.EffectiveQuotaCNYRate > 0 {
-				effFactor = ch.EffectiveQuotaCNYRate / localQuotaCNY
-			}
-			realEffCost := roundAutoPricingFloat(*grp.RealUpstreamRatio * effFactor)
-			if grp.EffectiveRealRatio != nil {
-				realEffCost = *grp.EffectiveRealRatio
-			}
-			// Premium billing and a multi-key aggregate are evidence for review,
-			// not proof that each associated key is secretly charging more.
-			autoConfirmed := realCostSurgeAutoConfirmed(grp, policy, time.Now())
 			key := fmt.Sprintf("%d:%s", ch.ChannelID, strings.ToLower(strings.TrimSpace(grp.GroupName)))
-			matchedSnaps := keySnapMap[key]
-			for _, ks := range matchedSnaps {
-				if len(grp.SampledKeyIDs) == 0 || !containsAutopilotID(grp.SampledKeyIDs, ks.UpstreamKeyID) {
+			for _, sample := range grp.CustomerSamples {
+				if sample.Requests < policy.RealCostMinSamples || sample.LatestAt.IsZero() {
 					continue
 				}
-				accIDs := parseJSONInt64Slice(ks.LinkedAccountIDsJSON)
-				grpIDs := parseJSONInt64Slice(ks.LinkedGroupIDsJSON)
-				for _, accID := range accIDs {
-					for _, gid := range grpIDs {
-						locked, lockErr := autopilotGroupLocked(ctx, d.DB, gid)
-						if lockErr != nil {
-							return trippedCount, pendingCount
-						}
-						gm, ok := groupMeta[gid]
-						if !ok || gm.SellRate <= 0 {
-							continue
-						}
-						netSell := gm.SellRate * (1 - policy.SellerDiscountFactorPct/100.0)
-						// Only trip when real measured cost actually breaches net sell rate (negative real margin).
-						if realEffCost <= netSell {
-							continue
-						}
-						dedup := fmt.Sprintf("real_cost_surge:%d:%d:%d", ch.ChannelID, accID, gid)
-						payloadBytes, _ := json.Marshal(map[string]any{
-							"op":         "remove_from_group",
-							"account_id": accID,
-							"group_id":   gid,
-							"real_cost":  realEffCost,
-							"scope":      "group",
-						})
-						if canWrite && autoConfirmed && !locked {
-							if _, blastTripped := checkAutopilotBlastRadius(ctx, d.DB, policy); blastTripped {
-								dispatchBlastRadiusBreakerAlert(ctx, d, policy)
-								return trippedCount, pendingCount
-							}
-							reason := fmt.Sprintf("autopilot real-cost surge breaker: measured %.4fx > net sell %.4fx (drift +%.1f%%)", realEffCost, netSell, driftPct)
-							var originalPriority int
-							if err := subDB.QueryRowContext(ctx, `select priority from account_groups where account_id=$1 and group_id=$2`, accID, gid).Scan(&originalPriority); err != nil {
-								continue
-							}
-							reservationID, err := reserveAutopilotMutation(ctx, d.DB, accID, gid, "remove_from_group", map[string]any{"assigned": true, "priority": originalPriority})
-							if err != nil {
-								return trippedCount, pendingCount
-							}
-							removed, prevPrio, rErr := writer.RemoveAccountFromGroup(ctx, accID, gid, reason, map[string]any{
-								"source":        "ohlao-ops-autopilot",
-								"group_id":      gid,
-								"group_ids":     []int64{gid},
-								"assignment_on": false,
-								"reason":        reason,
-							})
-							if rErr == nil && removed {
-								now := time.Now()
-								beforeBytes, _ := json.Marshal(map[string]any{"assigned": true, "priority": prevPrio})
-								afterBytes, _ := json.Marshal(map[string]any{"assigned": false, "measured_cost": realEffCost})
-								_, _ = upsertAutopilotAction(ctx, d.DB, &storage.OHLaoAutopilotAction{
-									ID:                reservationID,
-									DedupKey:          dedup,
-									Kind:              autopilotKindRealCostSurge,
-									Severity:          notify.SeverityP0,
-									Status:            autopilotStatusAutoApplied,
-									Title:             fmt.Sprintf("实测暗涨熔断：%s 已自动移出 %s", ks.KeyName, gm.Name),
-									Summary:           fmt.Sprintf("上游 %s·%s 标称 %.4fx，但近 %d 笔实测折后高达 %.4fx（偏移 +%.1f%%），已击穿组净售价 %.4fx，已自动摘除止损。", ch.ChannelName, grp.GroupName, grp.UpstreamRatio, grp.Requests, realEffCost, driftPct, netSell),
-									DeepLink:          fmt.Sprintf("/channels/pricing?channel_id=%d", ch.ChannelID),
-									ChannelID:         ch.ChannelID,
-									ChannelName:       ch.ChannelName,
-									AccountID:         accID,
-									AccountName:       ks.KeyName,
-									GroupID:           gid,
-									GroupName:         gm.Name,
-									UpstreamKeyID:     ks.UpstreamKeyID,
-									EstimatedImpact:   roundAutoPricingFloat(grp.CapturedUpstreamQuota),
-									ActionPayloadJSON: string(payloadBytes),
-									BeforeJSON:        string(beforeBytes),
-									AfterJSON:         string(afterBytes),
-									CanRollback:       true,
-									AppliedAt:         &now,
-								})
-								trippedCount++
-								if d.Dispatcher != nil {
-									_ = d.Dispatcher.Dispatch(ctx, notify.BuildDecisionCardMessage(notify.DecisionCard{
-										Event:       storage.EventRealCostSurgePaused,
-										Severity:    notify.SeverityP0,
-										ChannelID:   ch.ChannelID,
-										CooldownKey: uint(accID*1000 + gid),
-										ModelName:   gm.Name,
-										Headline:    fmt.Sprintf("%s 暗涨熔断：%s 实测倒挂，已自动止损", gm.Name, ks.KeyName),
-										AccountLine: fmt.Sprintf("上游 %s·%s 标称 %.4fx，近 %d 笔实测折后 %.4fx（+%.1f%%）> 净售价 %.4fx", ch.ChannelName, grp.GroupName, grp.UpstreamRatio, grp.Requests, realEffCost, driftPct, netSell),
-										ActionTaken: "已自动从该分组摘除，保留其他分组与账号成本配置",
-										Redundancy:  "请核查该组剩余独立上游数量是否充足",
-										NextStep:    "若确认为上游临时误扣，可在 OPS 变动待办中一键回滚",
-										DeepLink:    fmt.Sprintf("/autopilot?group_id=%d", gid),
-									}))
-								}
-							}
-						} else {
-							if created, _ := upsertAutopilotAction(ctx, d.DB, &storage.OHLaoAutopilotAction{
-								DedupKey:          dedup,
-								Kind:              autopilotKindRealCostSurge,
-								Severity:          notify.SeverityP0,
-								Status:            autopilotStatusPending,
-								Title:             fmt.Sprintf("疑似暗涨倒挂：%s 在 %s 实测 %.4fx", ks.KeyName, gm.Name, realEffCost),
-								Summary:           fmt.Sprintf("近 %d 笔实测折后成本 %.4fx（标称 %.4fx，偏移 +%.1f%%），高于组净售价 %.4fx；建议立即摘除止损。", grp.Requests, realEffCost, grp.UpstreamRatio, driftPct, netSell),
-								DeepLink:          fmt.Sprintf("/channels/pricing?channel_id=%d", ch.ChannelID),
-								ChannelID:         ch.ChannelID,
-								ChannelName:       ch.ChannelName,
-								AccountID:         accID,
-								AccountName:       ks.KeyName,
-								GroupID:           gid,
-								GroupName:         gm.Name,
-								UpstreamKeyID:     ks.UpstreamKeyID,
-								EstimatedImpact:   roundAutoPricingFloat(grp.CapturedUpstreamQuota),
-								ActionPayloadJSON: string(payloadBytes),
-							}); created {
-								pendingCount++
-							}
-						}
+				gm, ok := groupMeta[sample.GroupID]
+				if !ok {
+					continue
+				}
+				accountName := ""
+				for _, ks := range keySnapMap[key] {
+					if ks.UpstreamKeyID == sample.UpstreamKeyID && containsAutopilotID(parseJSONInt64Slice(ks.LinkedAccountIDsJSON), sample.AccountID) && containsAutopilotID(parseJSONInt64Slice(ks.LinkedGroupIDsJSON), sample.GroupID) {
+						accountName = ks.KeyName
+						break
 					}
+				}
+				if accountName == "" || localQuotaCNY <= 0 || ch.EffectiveQuotaCNYRate <= 0 {
+					continue
+				}
+				kind := classifySampleMargin(sample.CustomerBilled*localQuotaCNY, sample.UpstreamCost*ch.EffectiveQuotaCNYRate, policy.MinNetMarginPct)
+				hint := sampleCostHint(sample, storage.Channel{ID: ch.ChannelID, Name: ch.ChannelName}, accountName, gm.Name, grp.GroupName, ch.EffectiveQuotaCNYRate, localQuotaCNY, policy)
+				if created, err := persistSampleCostHint(ctx, d.DB, ch.ChannelID, sample, kind, hint); err == nil && created {
+					pendingCount++
 				}
 			}
 		}
@@ -1737,11 +1612,26 @@ func BuildOHLaoRateImpactEnricher(d *Deps) notify.RateImpactEnricher {
 									GroupName:       gm.Name,
 								})
 							} else if netSell > 0 {
+								if rc.OldRatio > 0 && rc.NewRatio > rc.OldRatio {
+									payload, _ := json.Marshal(map[string]any{"op": "price_hint", "old_ratio": rc.OldRatio, "new_ratio": rc.NewRatio})
+									_, _ = upsertAutopilotAction(ctx, d.DB, &storage.OHLaoAutopilotAction{
+										DedupKey: fmt.Sprintf("price_increase:%d:%d:%d", ch.ID, ks.UpstreamKeyID, gid), Kind: autopilotKindPriceIncrease, Severity: notify.SeverityP1, Status: autopilotStatusPending,
+										Title:     fmt.Sprintf("上游报价上涨：%s · %s", ch.Name, rc.GroupName),
+										Summary:   fmt.Sprintf("上游报价由 %.4fx 调至 %.4fx（+%.1f%%），影响 [%s]。涨价与客户样本毛利分别判断，仅提示，未更改售价或路由。", rc.OldRatio, rc.NewRatio, (rc.NewRatio/rc.OldRatio-1)*100, gm.Name),
+										ChannelID: ch.ID, ChannelName: ch.Name, UpstreamKeyID: ks.UpstreamKeyID, UpstreamGroupID: rc.GroupID, GroupID: gid, GroupName: gm.Name,
+										DeepLink: fmt.Sprintf("/channels/pricing?channel_id=%d", ch.ID), ActionPayloadJSON: string(payload),
+									})
+								}
 								marginPct := math.Round(((netSell-effNew)/netSell)*1000) / 10
 								tag := "正常"
-								if marginPct < policy.MinNetMarginPct {
-									tag = "⚠️跌破止损线"
+								if effNew > netSell {
+									tag = "预计亏损"
 									assessment.Severity = notify.SeverityP0
+								} else if marginPct < policy.MinNetMarginPct {
+									tag = "预计低毛利"
+									if assessment.Severity == "" {
+										assessment.Severity = notify.SeverityP1
+									}
 								} else if assessment.Severity == "" {
 									assessment.Severity = notify.SeverityP1
 								}
@@ -1857,8 +1747,8 @@ func RunOHLaoAutopilotDigest(ctx context.Context, d *Deps, kind string, send boo
 	}
 
 	var b strings.Builder
-	fmt.Fprintf(&b, "运行模式：%s | 净毛利止损线：%.1f%%（卖方折损预留 %.1f%%）\n", policy.Mode, policy.MinNetMarginPct, policy.SellerDiscountFactorPct)
-	fmt.Fprintf(&b, "自动执行动作：%d 次（实测暗涨/摘除/回写成本/提权/补位）\n", autoCount)
+	fmt.Fprintf(&b, "运行模式：%s | 低毛利提示线：%.1f%%（策略估算的卖方折损预留 %.1f%%）\n", policy.Mode, policy.MinNetMarginPct, policy.SellerDiscountFactorPct)
+	fmt.Fprintf(&b, "自动执行动作：%d 次（摘除/回写成本/提权/补位；客户样本毛利与涨价仅提示）\n", autoCount)
 	for _, a := range autoActions {
 		fmt.Fprintf(&b, "  · %s\n", a.Title)
 	}
@@ -2116,6 +2006,10 @@ func ohlaoApplyAutopilotAction(c *gin.Context, d *Deps) {
 	var payload map[string]any
 	_ = json.Unmarshal([]byte(act.ActionPayloadJSON), &payload)
 	op, _ := payload["op"].(string)
+	if act.Kind == autopilotKindRealCostSurge || op == "cost_hint" || op == "price_hint" {
+		fail(c, http.StatusConflict, errors.New("该记录仅作提示，不执行账号或分组变更"))
+		return
+	}
 	if act.AccountID == 0 {
 		if v, ok := payload["account_id"].(float64); ok && v > 0 {
 			act.AccountID = int64(v)
