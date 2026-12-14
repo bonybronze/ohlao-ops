@@ -27,8 +27,10 @@ import {
   accountingValuesDiffer,
   amountsDiffer,
   canAdoptAccount,
+  canManuallyAdoptRaw,
   displayDate,
   frozenAccount,
+  humanizeCollectionError,
   percent,
 } from "@/features/ledger/daily-accounting-helpers"
 
@@ -82,7 +84,9 @@ export function PendingDatesCard({
                     {failedAttempt ? (
                       <details className="mt-1 text-xs text-muted-foreground">
                         <summary className="cursor-pointer">{relativeTime(failedAttempt.collected_at)} · 查看失败详情</summary>
-                        <p className="mt-1 break-words">{failedAttempt.collection_error || "原始账采集失败"}</p>
+                        <p className="mt-1 break-words text-warning" title={failedAttempt.collection_error}>
+                          {humanizeCollectionError(failedAttempt.collection_error) || "原始账采集失败"}
+                        </p>
                       </details>
                     ) : null}
                   </TableCell>
@@ -259,16 +263,16 @@ export function ClosedClosuresTableCard({
                       >
                         <Calculator className="size-3.5" />重算
                       </Button>
-                      {canAdoptAccount(raw) && mismatch ? (
+                      {mismatch && (canAdoptAccount(raw) || canManuallyAdoptRaw(raw)) ? (
                         <Button
                           variant="outline"
                           size="sm"
                           className="h-7 gap-1 border-danger/30 px-2 text-xs text-danger hover:text-danger"
                           onClick={() => onAdoptRaw(item, "frozen")}
                           disabled={retryingDate != null || adoptingRawID != null}
-                          title="采用原始账替换当前已确认日账"
+                          title={canAdoptAccount(raw) ? "采用原始账替换当前已确认日账" : "采集不完整，但可人工核对后确认采用"}
                         >
-                          <ArrowRightLeft className="size-3.5" />{adoptingThisRaw ? "替换中" : "采用冻结账"}
+                          <ArrowRightLeft className="size-3.5" />{adoptingThisRaw ? "替换中" : canAdoptAccount(raw) ? "采用冻结账" : "人工确认冻结账"}
                         </Button>
                       ) : null}
                       <Button
@@ -285,28 +289,32 @@ export function ClosedClosuresTableCard({
                     {collectingThisRaw ? <p className="mt-1 break-words text-right text-xs text-muted-foreground">{retryPhase}</p> : null}
                     {frozenRaw?.collection_error ? (
                       <details className="mt-1 text-xs text-muted-foreground">
-                        <summary className="cursor-pointer">首采详情 · 已校验 {frozenRaw.verified_channels} 个渠道</summary>
-                        <p className="mt-1 break-words">{frozenRaw.collection_error}</p>
+                        <summary className="cursor-pointer" title={frozenRaw.collection_error}>
+                          首采详情 · 已校验 {frozenRaw.verified_channels} 个渠道
+                        </summary>
+                        <p className="mt-1 break-words text-warning">{humanizeCollectionError(frozenRaw.collection_error)}</p>
                       </details>
                     ) : null}
                     {latestRaw ? (
                       <details className="mt-1 text-xs text-muted-foreground">
-                        <summary className="cursor-pointer">最新重采 {relativeTime(latestRaw.collected_at)} · {canAdoptAccount(latestRaw) ? "成功" : "不完整，未采用"}</summary>
-                        {latestRaw.collection_error ? <p className="mt-1 break-words">{latestRaw.collection_error}</p> : null}
-                        {canAdoptAccount(latestRaw) ? (
-                          <div className="mt-1 space-y-1">
-                            <p>客户收入 {money(latestRaw.customer_revenue, { precise: true })}</p>
-                            <p>渠道成本 {money(latestRaw.channel_cost, { precise: true })}</p>
-                            <p>外购成本 {money(latestRaw.external_cost, { precise: true })}</p>
-                            <p>管理员使用 {money(latestRaw.administrator_cost, { precise: true })}</p>
-                            <p>最终利润 {money(latestRaw.operating_profit, { precise: true })}</p>
-                            {amountsDiffer(item, latestRaw) ? (
+                        <summary className="cursor-pointer" title={latestRaw.collection_error}>
+                          最新重采 {relativeTime(latestRaw.collected_at)} · {canAdoptAccount(latestRaw) ? "成功" : canManuallyAdoptRaw(latestRaw) ? "部分失败，待确认" : "失败"}
+                        </summary>
+                        {latestRaw.collection_error ? <p className="mt-1 break-words text-warning">{humanizeCollectionError(latestRaw.collection_error)}</p> : null}
+                        <div className="mt-1 space-y-1">
+                          <p>客户收入 {money(latestRaw.customer_revenue, { precise: true })}</p>
+                          <p>渠道成本 {money(latestRaw.channel_cost, { precise: true })}</p>
+                          <p>外购成本 {money(latestRaw.external_cost, { precise: true })}</p>
+                          <p>管理员使用 {money(latestRaw.administrator_cost, { precise: true })}</p>
+                          <p>最终利润 {money(latestRaw.operating_profit, { precise: true })}</p>
+                          {amountsDiffer(item, latestRaw) ? (
+                            canAdoptAccount(latestRaw) || canManuallyAdoptRaw(latestRaw) ? (
                               <Button variant="outline" size="sm" onClick={() => onAdoptRaw(item, "latest")} disabled={retryingDate != null || adoptingRawID != null}>
-                                <ArrowRightLeft className="size-3.5" />采用重采结果
+                                <ArrowRightLeft className="size-3.5" />{adoptingThisRaw ? "替换中" : canAdoptAccount(latestRaw) ? "采用重采结果" : "人工确认采用重采"}
                               </Button>
-                            ) : <p>与核对账一致</p>}
-                          </div>
-                        ) : null}
+                            ) : null
+                          ) : <p>与核对账一致</p>}
+                        </div>
                       </details>
                     ) : null}
                   </TableCell>

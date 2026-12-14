@@ -61,19 +61,22 @@ type ThreatAlert struct {
 }
 
 type SuspiciousIPItem struct {
-	ClientIP         string    `json:"client_ip"`
-	TotalHits        int64     `json:"total_hits"`
-	RejectHits       int64     `json:"reject_hits"`
-	Auth401Hits      int64     `json:"auth_401_hits"`
-	InvalidKeyHits   int64     `json:"invalid_key_hits"`
-	UsageRequests    int64     `json:"usage_requests"`
-	OPSLoginFailures int       `json:"ops_login_failures"`
-	OPSBlocked       bool      `json:"ops_blocked"`
-	RiskLevel        string    `json:"risk_level"`
-	Reasons          []string  `json:"reasons"`
-	PlainHint        string    `json:"plain_hint"`
-	NginxDenySnippet string    `json:"nginx_deny_snippet"`
-	LastSeenAt       time.Time `json:"last_seen_at"`
+	ClientIP            string    `json:"client_ip"`
+	TotalHits           int64     `json:"total_hits"`
+	RejectHits          int64     `json:"reject_hits"`
+	Auth401Hits         int64     `json:"auth_401_hits"`
+	InvalidKeyHits      int64     `json:"invalid_key_hits"`
+	GroupDeletedHits    int64     `json:"group_deleted_hits"`
+	ModelNotAllowedHits int64     `json:"model_not_allowed_hits"`
+	UsageRequests       int64     `json:"usage_requests"`
+	OPSLoginFailures    int       `json:"ops_login_failures"`
+	OPSBlocked          bool      `json:"ops_blocked"`
+	RiskLevel           string    `json:"risk_level"`
+	StatusLabel         string    `json:"status_label"`
+	Reasons             []string  `json:"reasons"`
+	PlainHint           string    `json:"plain_hint"`
+	NginxDenySnippet    string    `json:"nginx_deny_snippet"`
+	LastSeenAt          time.Time `json:"last_seen_at"`
 }
 
 type FundAnomalyItem struct {

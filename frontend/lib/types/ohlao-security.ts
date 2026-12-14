@@ -79,10 +79,13 @@ export interface SecuritySuspiciousIPItem {
   reject_hits: number
   auth_401_hits: number
   invalid_key_hits: number
+  group_deleted_hits?: number
+  model_not_allowed_hits?: number
   usage_requests: number
   ops_login_failures: number
   ops_blocked: boolean
   risk_level: SecuritySeverity
+  status_label?: string
   reasons: string[]
   plain_hint: string
   nginx_deny_snippet: string

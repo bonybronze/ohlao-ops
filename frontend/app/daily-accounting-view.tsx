@@ -31,10 +31,12 @@ import {
   accountingValuesDiffer,
   buildChannelDetails,
   canAdoptAccount,
+  canManuallyAdoptRaw,
   closureToDraft,
   displayDate,
   frozenAccount,
   hasChannelActivity,
+  humanizeCollectionError,
   needsUpstreamCalibration,
   parseAmount,
   percent,
@@ -222,13 +224,17 @@ export default function DailyAccountingView() {
 
   async function adoptRawSnapshot(item: OHLaoDailyAccountingClosure, source: "frozen" | "latest") {
     const raw = source === "frozen" ? item.raw_snapshot : item.latest_raw_snapshot
-    if (!raw || !canAdoptAccount(raw)) return
+    if (!raw || (!canAdoptAccount(raw) && !canManuallyAdoptRaw(raw))) return
     const label = source === "frozen" ? "冻结原始账" : "重采结果"
+    const partial = !canAdoptAccount(raw)
     const amount = (value: number) => money(value, { precise: true })
+    const warning = partial
+      ? `本次采集不完整（已校验 ${raw.verified_channels} 个渠道，${raw.warning_channels} 个渠道有告警）。${humanizeCollectionError(raw.collection_error)}。如已人工核对，可确认采用。`
+      : ""
     const ok = await confirm({
       title: `用${label}替换 ${displayDate(item.business_date)} 的核对账？`,
-      description: `客户收入 ${amount(item.customer_revenue)} → ${amount(raw.customer_revenue)}，渠道成本 ${amount(item.channel_cost)} → ${amount(raw.channel_cost)}，外购成本 ${amount(item.external_cost)} → ${amount(raw.external_cost)}，管理员使用 ${amount(item.administrator_cost)} → ${amount(raw.administrator_cost)}，最终利润 ${amount(item.operating_profit)} → ${amount(raw.operating_profit)}。冻结原始账保持不变。`,
-      confirmLabel: `采用${label}`,
+      description: `${warning ? `${warning} ` : ""}客户收入 ${amount(item.customer_revenue)} → ${amount(raw.customer_revenue)}，渠道成本 ${amount(item.channel_cost)} → ${amount(raw.channel_cost)}，外购成本 ${amount(item.external_cost)} → ${amount(raw.external_cost)}，管理员使用 ${amount(item.administrator_cost)} → ${amount(raw.administrator_cost)}，最终利润 ${amount(item.operating_profit)} → ${amount(raw.operating_profit)}。冻结原始账保持不变。`,
+      confirmLabel: partial ? `人工确认采用${label}` : `采用${label}`,
       destructive: true,
     })
     if (!ok) return
@@ -236,12 +242,13 @@ export default function DailyAccountingView() {
     try {
       await apiFetch(`/ohlao/daily-accounting-closures/${item.id}/adopt-raw`, {
         method: "POST",
-        body: JSON.stringify({ version: item.version, source, collected_at: raw.collected_at }),
+        body: JSON.stringify({ version: item.version, source, collected_at: raw.collected_at, confirm_partial: partial }),
       })
       toast.success(`${displayDate(item.business_date)} 已采用${label}`)
       await loadClosures()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : `采用${label}失败`)
+      await loadClosures()
     } finally {
       setAdoptingRawID(null)
     }
@@ -298,7 +305,7 @@ export default function DailyAccountingView() {
         }
       })
       if (!collected.success) {
-        toast.error(`${channel.channel_name} 校准失败：${collected.error || "上游统计采集失败"}`)
+        toast.error(`${channel.channel_name} 校准失败：${humanizeCollectionError(collected.error) || "上游统计采集失败"}`)
       } else {
         if (force) setEditingChannelCost(String(collected.cost))
         toast.success(`${channel.channel_name} 已完成上游校准，请确认后保存`)

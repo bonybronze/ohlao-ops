@@ -94,9 +94,10 @@ type ohlaoDailyAccountingRawSnapshotInput struct {
 }
 
 type ohlaoDailyAccountingAdoptRawInput struct {
-	Version     uint      `json:"version"`
-	Source      string    `json:"source"`
-	CollectedAt time.Time `json:"collected_at"`
+	Version        uint      `json:"version"`
+	Source         string    `json:"source"`
+	CollectedAt    time.Time `json:"collected_at"`
+	ConfirmPartial bool      `json:"confirm_partial"`
 }
 
 type ohlaoDailyAccountingRawSnapshotView struct {
@@ -1215,9 +1216,16 @@ func ohlaoAdoptDailyAccountingRawSnapshot(c *gin.Context, d *Deps) {
 		fail(c, http.StatusBadRequest, errors.New("请明确选择冻结原始账或重采结果"))
 		return
 	}
-	if selectedRaw.CollectionStatus != "success" || selectedRaw.WarningChannels != 0 || strings.TrimSpace(selectedRaw.CollectionError) != "" {
-		fail(c, http.StatusConflict, errors.New("采集不完整，不能替换核对账"))
-		return
+	partialCollection := selectedRaw.CollectionStatus != "success" || selectedRaw.WarningChannels != 0 || strings.TrimSpace(selectedRaw.CollectionError) != ""
+	if partialCollection {
+		if selectedRaw.CollectionStatus == "failed" {
+			fail(c, http.StatusConflict, errors.New("采集失败，无法采用"))
+			return
+		}
+		if !in.ConfirmPartial {
+			fail(c, http.StatusConflict, errors.New("采集不完整；如已人工核对，请确认采用"))
+			return
+		}
 	}
 	query := d.DB.WithContext(ctx).Model(&storage.OHLaoDailyAccountingClosure{}).
 		Where("id = ? and version = ?", id, in.Version)

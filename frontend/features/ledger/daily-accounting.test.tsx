@@ -40,8 +40,8 @@ describe("daily accounting frozen evidence", () => {
     show()
     expect(screen.queryByText(/差额/)).not.toBeInTheDocument()
     expect(screen.queryByText(/下次重试/)).not.toBeInTheDocument()
-    expect(screen.getByText(/不完整，未采用/)).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: /采用/ })).not.toBeInTheDocument()
+    expect(screen.getByText(/部分失败，待确认/)).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /人工确认采用重采/ })).toBeInTheDocument()
     const cost = screen.getByRole("columnheader", { name: "渠道成本" })
     const table = cost.closest("table")!
     expect(within(table).getByText(/原始.*80\.1251/)).toBeInTheDocument()

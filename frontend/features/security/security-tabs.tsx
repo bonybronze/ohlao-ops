@@ -257,6 +257,11 @@ export function SecurityDetailTabs({
                       <Badge variant="outline" className={cn("text-[0.75rem]", severityBadgeClass(ip.risk_level))}>
                         {severityLabel(ip.risk_level)}
                       </Badge>
+                      {ip.status_label ? (
+                        <Badge variant="outline" className="border-brand/40 bg-brand/10 text-[0.75rem] text-brand">
+                          {ip.status_label}
+                        </Badge>
+                      ) : null}
                       {ip.ops_blocked ? (
                         <Badge variant="outline" className="border-danger/40 bg-danger/10 text-[0.75rem] text-danger">
                           OPS 已 429 封锁
@@ -270,7 +275,7 @@ export function SecurityDetailTabs({
                     </div>
                     <p className="text-xs text-muted-foreground">{ip.plain_hint}</p>
                     <p className="font-mono text-[0.75rem] text-muted-foreground tabular-nums">
-                      总命中 {ip.total_hits} · 网关拒绝 {ip.reject_hits} · 登录401 {ip.auth_401_hits} · 无效Key {ip.invalid_key_hits} · 接口调用 {ip.usage_requests} · 最近 {relativeTime(ip.last_seen_at)}
+                      总命中 {ip.total_hits} · 网关拒绝 {ip.reject_hits} · 登录401 {ip.auth_401_hits} · 无效 Key {ip.invalid_key_hits} · 废弃分组 {ip.group_deleted_hits ?? 0} · 非法模型 {ip.model_not_allowed_hits ?? 0} · 接口调用 {ip.usage_requests} · 最近 {relativeTime(ip.last_seen_at)}
                     </p>
                   </div>
                   <div className="flex shrink-0 flex-wrap items-center gap-2">

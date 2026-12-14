@@ -272,6 +272,37 @@ func TestBalanceRiskMessageDistinguishesLowAndExhausted(t *testing.T) {
 	}
 }
 
+func TestBalanceAlertStateTransitions(t *testing.T) {
+	channel := &storage.Channel{ID: 7, Name: "upstream", BalanceThreshold: 10}
+	if got := balanceAlertStateFor(channel, 25); got != "ok" {
+		t.Fatalf("balance 25 state = %q, want ok", got)
+	}
+	if got := balanceAlertStateFor(channel, 5); got != "low" {
+		t.Fatalf("balance 5 state = %q, want low", got)
+	}
+	if got := balanceAlertStateFor(channel, 0); got != "exhausted" {
+		t.Fatalf("balance 0 state = %q, want exhausted", got)
+	}
+
+	transitions := []struct {
+		from, to string
+		want     bool
+	}{
+		{"ok", "low", true},
+		{"low", "low", false},
+		{"low", "exhausted", true},
+		{"exhausted", "low", false},
+		{"low", "ok", true},
+		{"exhausted", "ok", true},
+		{"ok", "ok", false},
+	}
+	for _, tc := range transitions {
+		if got := balanceTransitionNeedsNotify(tc.from, tc.to); got != tc.want {
+			t.Fatalf("transition %s->%s notify = %v, want %v", tc.from, tc.to, got, tc.want)
+		}
+	}
+}
+
 func TestRefreshRatesSyncAnnouncementsAndNotify(t *testing.T) {
 	defer outbound.SetAllowPrivateTargetsForTest(true)()
 	db := openTestDB(t)

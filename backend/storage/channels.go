@@ -145,6 +145,11 @@ func (r *Channels) UpdateBalance(id uint, balance float64, at any, lastErr strin
 	}).Error
 }
 
+// UpdateBalanceAlertState 记录余额提醒状态，避免同一个低余额状态每小时重复提醒。
+func (r *Channels) UpdateBalanceAlertState(id uint, state string) error {
+	return r.db.Model(&Channel{}).Where("id = ?", id).Update("balance_alert_state", state).Error
+}
+
 func (r *Channels) UpdateCosts(id uint, todayCost float64, totalCost float64) error {
 	return r.db.Model(&Channel{}).Where("id = ?", id).Updates(map[string]any{
 		"today_cost": todayCost,
