@@ -116,6 +116,9 @@ type PricingMeta = {
   unit?: string
   unit_price?: number
   resolution_prices?: Record<string, number>
+  input_resolution_prices?: Record<string, number>
+  reference_supported?: Record<string, boolean>
+  reference_limits?: Record<string, number | null>
   call_number?: string
 }
 
@@ -274,6 +277,16 @@ function directPriceLines(row: UpstreamModelRow): string[] {
       .sort((a, b) => Number(a[1]) - Number(b[1]))
       .map(([resolution, price]) => `${resolution} ${money(Number(price), Number(price) < 1 ? 3 : 2)}`)
     if (tiers.length > 1) lines.push(`分档 ${tiers.join(" · ")}`)
+    // 参考视频/音频输入侧另有秒价的型号（m011 / m17780 / m24971 等）
+    const inputPrices = meta.input_resolution_prices ?? {}
+    const inputTiers = Object.entries(inputPrices)
+      .filter(([, price]) => Number(price) > 0)
+      .sort((a, b) => Number(a[1]) - Number(b[1]))
+      .map(([resolution, price]) => `${resolution} ${money(Number(price), Number(price) < 1 ? 3 : 2)}`)
+    if (inputTiers.length) lines.push(`参考输入 ${inputTiers.join(" · ")} / 秒（另计）`)
+    const supported = meta.reference_supported ?? {}
+    const refs = (["image", "video", "audio"] as const).filter((kind) => supported[kind])
+    if (refs.length) lines.push(`支持参考 ${refs.map((kind) => (kind === "image" ? "图" : kind === "video" ? "视频" : "音频")).join("/")}`)
     return lines
   }
   if (row.PerRequestPrice > 0) return [`直价 ${money(row.PerRequestPrice)} / 请求`]
