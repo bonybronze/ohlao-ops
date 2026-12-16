@@ -92,9 +92,16 @@ func SyncOHLaoUpstreamKeyHub(ctx context.Context, d *Deps) (ohlaoKeyHubSyncResul
 	if d == nil || d.DB == nil || d.Channels == nil || d.ChannelSvc == nil {
 		return res, errors.New("key hub dependencies unavailable")
 	}
-	channels, err := d.Channels.ListMonitorEnabled()
+	allChannels, err := d.Channels.ListMonitorEnabled()
 	if err != nil {
 		return res, err
+	}
+	channels := make([]storage.Channel, 0, len(allChannels))
+	for _, ch := range allChannels {
+		if ch.Type == storage.ChannelTypeWeixiang {
+			continue
+		}
+		channels = append(channels, ch)
 	}
 	if len(channels) == 0 {
 		return res, nil

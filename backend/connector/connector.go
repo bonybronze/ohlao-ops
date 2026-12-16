@@ -26,6 +26,9 @@ type ChannelType string
 const (
 	TypeNewAPI  ChannelType = "newapi"
 	TypeSub2API ChannelType = "sub2api"
+	// TypeWeixiang 微象/未象AI 自研站（weixiangapi.com）：无访问令牌页、无分组无倍率，
+	// 只有开放 API + Bearer yz_ 密钥，能直接拿到型号清单（含单价）与钱包余额。
+	TypeWeixiang ChannelType = "weixiang"
 )
 
 // Channel 已解密的渠道连接信息，由 channel 层负责构造。

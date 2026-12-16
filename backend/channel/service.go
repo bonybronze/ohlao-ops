@@ -30,7 +30,10 @@ const SessionRefreshThreshold = 5 * time.Minute
 const tokenSessionTTL = 365 * 24 * time.Hour
 
 // Service 渠道领域服务。
-var ErrInvalidInput = errors.New("invalid channel input")
+var (
+	ErrInvalidInput  = errors.New("invalid channel input")
+	ErrDuplicateName = errors.New("channel name already exists")
+)
 
 type Service struct {
 	Channels     *storage.Channels
@@ -144,6 +147,12 @@ type Sub2APITokenCredential struct {
 	APIKey       string `json:"api_key,omitempty"`
 }
 
+// WeixiangTokenCredential 微象（未象AI）开放 API 密钥，yz_ 开头。
+// 站点没有 NewAPI 那套访问令牌，只有这把 key。
+type WeixiangTokenCredential struct {
+	APIKey string `json:"api_key,omitempty"`
+}
+
 // CreateInput 新建渠道使用的明文输入。
 //
 // CredentialMode 决定字段语义：
@@ -181,6 +190,16 @@ type CreateInput struct {
 }
 
 func (s *Service) Create(in CreateInput) (*storage.Channel, error) {
+	name := strings.TrimSpace(in.Name)
+	if name == "" {
+		return nil, fmt.Errorf("%w: 渠道名称不能为空", ErrInvalidInput)
+	}
+	if existing, err := s.Channels.FindByName(name); err != nil {
+		return nil, err
+	} else if existing != nil {
+		return nil, duplicateChannelNameError(name, existing)
+	}
+
 	mode := in.CredentialMode
 	if mode == "" {
 		mode = storage.CredentialModePassword
@@ -218,7 +237,7 @@ func (s *Service) Create(in CreateInput) (*storage.Channel, error) {
 		return nil, fmt.Errorf("encrypt credential: %w", err)
 	}
 	c := &storage.Channel{
-		Name:                   in.Name,
+		Name:                   name,
 		Type:                   in.Type,
 		SiteURL:                in.SiteURL,
 		ExternalRechargeURL:    externalRechargeURL,
@@ -247,6 +266,9 @@ func (s *Service) Create(in CreateInput) (*storage.Channel, error) {
 		c.CaptchaConfigID = nil
 	}
 	if err := s.Channels.Create(c); err != nil {
+		if isDuplicateChannelNameError(err) {
+			return nil, fmt.Errorf("%w: 渠道名称 %q 已存在，请直接编辑现有渠道或换一个名称", ErrDuplicateName, name)
+		}
 		return nil, err
 	}
 	return c, nil
@@ -290,13 +312,22 @@ func (s *Service) Update(id uint, in UpdateInput) (*storage.Channel, error) {
 		finalType = *in.Type
 	}
 	switch finalType {
-	case storage.ChannelTypeNewAPI, storage.ChannelTypeSub2API:
+	case storage.ChannelTypeNewAPI, storage.ChannelTypeSub2API, storage.ChannelTypeWeixiang:
 	default:
 		return nil, fmt.Errorf("unknown channel type: %s", finalType)
 	}
 	typeChanged := finalType != c.Type
 	if in.Name != nil {
-		c.Name = *in.Name
+		name := strings.TrimSpace(*in.Name)
+		if name == "" {
+			return nil, fmt.Errorf("%w: 渠道名称不能为空", ErrInvalidInput)
+		}
+		if existing, err := s.Channels.FindByName(name); err != nil {
+			return nil, err
+		} else if existing != nil && existing.ID != id {
+			return nil, duplicateChannelNameError(name, existing)
+		}
+		c.Name = name
 	}
 	siteURLChanged := false
 	if in.SiteURL != nil {
@@ -454,6 +485,9 @@ func (s *Service) Update(id uint, in UpdateInput) (*storage.Channel, error) {
 		c.MonitorEnabled = *in.MonitorEnabled
 	}
 	if err := s.Channels.Update(c); err != nil {
+		if isDuplicateChannelNameError(err) {
+			return nil, fmt.Errorf("%w: 渠道名称 %q 已存在，请换一个名称", ErrDuplicateName, c.Name)
+		}
 		return nil, err
 	}
 	if siteURLChanged {
@@ -461,6 +495,24 @@ func (s *Service) Update(id uint, in UpdateInput) (*storage.Channel, error) {
 		s.invalidateSessionAttempt(c.ID)
 	}
 	return c, nil
+}
+
+func duplicateChannelNameError(name string, existing *storage.Channel) error {
+	if existing == nil {
+		return fmt.Errorf("%w: 渠道名称 %q 已存在", ErrDuplicateName, name)
+	}
+	if existing.ArchivedAt != nil {
+		return fmt.Errorf("%w: 渠道名称 %q 已被归档渠道 #%d 占用，请先恢复或重命名该渠道", ErrDuplicateName, name, existing.ID)
+	}
+	return fmt.Errorf("%w: 渠道名称 %q 已存在（渠道 #%d），请直接编辑现有渠道或换一个名称", ErrDuplicateName, name, existing.ID)
+}
+
+func isDuplicateChannelNameError(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := err.Error()
+	return strings.Contains(msg, "idx_channels_name") || (strings.Contains(msg, "SQLSTATE 23505") && strings.Contains(msg, "channels"))
 }
 
 func normalizeRechargeMultiplier(v *float64) *float64 {
@@ -666,6 +718,14 @@ func validateCredential(channelType storage.ChannelType, mode storage.Credential
 		if strings.TrimSpace(cred.AccessToken) != "" && strings.TrimSpace(cred.APIKey) != "" {
 			return errors.New("Sub2API 免登录模式 API Key 与 access_token 只能二选一")
 		}
+	case storage.ChannelTypeWeixiang:
+		var cred WeixiangTokenCredential
+		if err := json.Unmarshal([]byte(raw), &cred); err != nil {
+			return fmt.Errorf("解析微象凭据 JSON 失败：%w", err)
+		}
+		if strings.TrimSpace(cred.APIKey) == "" {
+			return errors.New("微象免登录模式需要 API Key（yz_ 开头）")
+		}
 	default:
 		return fmt.Errorf("unknown channel type: %s", channelType)
 	}
@@ -707,6 +767,14 @@ func (s *Service) DetectTokenKind(c *storage.Channel) string {
 		}
 		if strings.TrimSpace(cred.AccessToken) != "" {
 			return "access_token"
+		}
+	case storage.ChannelTypeWeixiang:
+		var cred WeixiangTokenCredential
+		if json.Unmarshal([]byte(raw), &cred) != nil {
+			return ""
+		}
+		if strings.TrimSpace(cred.APIKey) != "" {
+			return "api_key"
 		}
 	}
 	return ""
@@ -824,6 +892,15 @@ func (s *Service) buildSessionFromToken(c *storage.Channel) (*connector.AuthSess
 			RefreshToken: strings.TrimSpace(cred.RefreshToken),
 			APIKey:       strings.TrimSpace(cred.APIKey),
 			ExpiresAt:    time.Now().Add(tokenSessionTTL),
+		}, nil
+	case storage.ChannelTypeWeixiang:
+		var cred WeixiangTokenCredential
+		if err := json.Unmarshal([]byte(raw), &cred); err != nil {
+			return nil, fmt.Errorf("parse weixiang token credential: %w", err)
+		}
+		return &connector.AuthSession{
+			APIKey:    strings.TrimSpace(cred.APIKey),
+			ExpiresAt: time.Now().Add(tokenSessionTTL),
 		}, nil
 	default:
 		return nil, fmt.Errorf("unknown channel type: %s", c.Type)

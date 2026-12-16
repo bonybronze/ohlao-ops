@@ -7,6 +7,7 @@ import (
 )
 
 func registerOHLao(g *gin.RouterGroup, d *Deps) {
+	registerUpstreamModels(g, d)
 	g.GET("/ohlao/runtime", ohlaoRuntime)
 	g.GET("/ohlao/runtime-hot-state", ohlaoRuntimeHotState)
 	g.GET("/ohlao/system/cpu-guard", func(c *gin.Context) {

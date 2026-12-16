@@ -98,6 +98,7 @@ type Deps struct {
 	Announcements            *storage.UpstreamAnnouncements
 	Rates                    *storage.Rates
 	MonLogs                  *storage.MonitorLogs
+	UpstreamModels           *storage.UpstreamModels
 	ChannelSvc               channelService
 	Monitor                  monitorService
 	Dispatcher               *notify.Dispatcher

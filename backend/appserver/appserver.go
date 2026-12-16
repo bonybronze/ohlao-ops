@@ -35,6 +35,7 @@ import (
 	// Register connector implementations.
 	_ "github.com/bejix/upstream-ops/backend/connector/newapi"
 	_ "github.com/bejix/upstream-ops/backend/connector/sub2api"
+	_ "github.com/bejix/upstream-ops/backend/connector/weixiang"
 )
 
 type Options struct {
@@ -124,6 +125,14 @@ func Run(ctx context.Context, opts Options) error {
 	announcements := storage.NewUpstreamAnnouncements(db)
 	rates := storage.NewRates(db)
 	monLogs := storage.NewMonitorLogs(db)
+	upstreamModels := storage.NewUpstreamModels(db)
+	// 历史数据补齐分类 / 计费口径，新增字段后首次启动时执行一次。
+	if backfilled, backfillErr := upstreamModels.BackfillClassification(); backfillErr != nil {
+		log.Warn("upstream model classification backfill failed", "err", backfillErr)
+	} else if backfilled > 0 {
+		log.Info("upstream model classification backfilled", "rows", backfilled)
+	}
+	api.ConfigureModelPlazaAutoSync(cfg.Scheduler.ModelPlazaCron != "", cfg.Scheduler.ModelPlazaCron)
 
 	channelSvc := channel.NewService(channels, authSessions, captchas, rates, monLogs, cipher)
 	channelSvc.UpdateProxyConfig(cfg.Proxy)
@@ -135,6 +144,7 @@ func Run(ctx context.Context, opts Options) error {
 	var apiDeps *api.Deps
 	schedulerFactory := func(scfg config.SchedulerConfig, pcfg config.ProxyConfig) *scheduler.Scheduler {
 		monitorSvc.ConfigureConcurrency(scfg.Concurrency)
+		api.ConfigureModelPlazaAutoSync(strings.TrimSpace(scfg.ModelPlazaCron) != "", scfg.ModelPlazaCron)
 		sch := scheduler.New(scfg, monitorSvc, monLogs, rates, notifies, announcements, captchas, cipher, pcfg, log)
 		sch.ConfigureAdaptive(db, api.OpenSub2Database, dispatcher)
 		sch.ConfigureAdaptiveHooks(api.NewSub2APIWriter(), func(ctx context.Context, accountID int64) (bool, string) {
@@ -174,6 +184,16 @@ func Run(ctx context.Context, opts Options) error {
 			}
 			_, _ = api.SyncOHLaoUpstreamKeyHub(ctx, apiDeps)
 			_, err := api.RunOHLaoAutopilotCycle(ctx, apiDeps, "cron")
+			return err
+		})
+		sch.ConfigureModelPlazaSync(func(ctx context.Context) error {
+			if apiDeps == nil {
+				return errors.New("model plaza sync dependencies are not ready")
+			}
+			result, err := api.RunOHLaoModelPlazaSync(ctx, apiDeps, nil)
+			if result != nil {
+				log.Info("model plaza auto sync finished", "ok", result.OK, "failed", result.Failed, "saved", result.Saved, "elapsed", result.Elapsed)
+			}
 			return err
 		})
 		sch.ConfigureDigest(cfg.Notifications.MorningDigestCron, cfg.Notifications.EveningDigestCron, func(ctx context.Context, kind string) error {
@@ -232,27 +252,28 @@ func Run(ctx context.Context, opts Options) error {
 
 	jobRunner := jobs.NewRunner(log)
 	apiDeps = &api.Deps{
-		ShutdownCtx:   rootCtx,
-		JobRunner:     jobRunner,
-		LoginLimiter:  auth.NewLoginRateLimiter(10, 10*time.Minute),
-		DB:            db,
-		Cipher:        cipher,
-		Runtime:       runtimeMgr,
-		Channels:      channels,
-		OwnedSites:    ownedSites,
-		ProxyPools:    proxyPools,
-		Sessions:      authSessions,
-		Captchas:      captchas,
-		Notifies:      notifies,
-		Announcements: announcements,
-		Rates:         rates,
-		MonLogs:       monLogs,
-		ChannelSvc:    channelSvc,
-		Monitor:       monitorSvc,
-		Dispatcher:    dispatcher,
-		CPUGuard:      cpuGuard,
-		Log:           log,
-		Frontend:      frontendFS,
+		ShutdownCtx:    rootCtx,
+		JobRunner:      jobRunner,
+		LoginLimiter:   auth.NewLoginRateLimiter(10, 10*time.Minute),
+		DB:             db,
+		Cipher:         cipher,
+		Runtime:        runtimeMgr,
+		Channels:       channels,
+		OwnedSites:     ownedSites,
+		ProxyPools:     proxyPools,
+		Sessions:       authSessions,
+		Captchas:       captchas,
+		Notifies:       notifies,
+		Announcements:  announcements,
+		Rates:          rates,
+		MonLogs:        monLogs,
+		UpstreamModels: upstreamModels,
+		ChannelSvc:     channelSvc,
+		Monitor:        monitorSvc,
+		Dispatcher:     dispatcher,
+		CPUGuard:       cpuGuard,
+		Log:            log,
+		Frontend:       frontendFS,
 	}
 	api.Register(router, apiDeps)
 	dispatcher.SetRateImpactEnricher(api.BuildOHLaoRateImpactEnricher(apiDeps))

@@ -3,7 +3,7 @@
  * Keep in sync with backend/storage/*.go and backend/api/*.go.
  */
 
-export type ChannelType = "newapi" | "sub2api"
+export type ChannelType = "newapi" | "sub2api" | "weixiang"
 
 export interface OHLaoSourceState {
   connected: boolean

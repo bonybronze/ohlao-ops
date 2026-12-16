@@ -38,6 +38,7 @@ const RechargeLedgerPage = lazy(() => import('@/app/recharge-ledger-page'))
 const RechargeEventsPage = lazy(() => import('@/app/recharge-events-page'))
 const SubscriptionLedgerPage = lazy(() => import('@/app/subscription-ledger-page'))
 const AnalysisChannelsPage = lazy(() => import('@/app/analysis-channels-page'))
+const ModelPlazaPage = lazy(() => import('@/app/model-plaza-page'))
 
 const routerBase = getRouterBasename()
 
@@ -82,6 +83,7 @@ createRoot(document.getElementById('root')!).render(
                           <Route path="channels/key-hub" element={lazyPage(KeyHubPage)} />
                           <Route path="channels/keys" element={lazyPage(ChannelKeysPage)} />
                           <Route path="channels/pricing" element={lazyPage(RealModelPricingPage)} />
+          <Route path="channels/models" element={lazyPage(ModelPlazaPage)} />
                           <Route path="operations" element={<OperationsRedirect />} />
                           <Route path="pools" element={lazyPage(AccountPoolsPage)} />
                           <Route path="status" element={lazyPage(GroupStatusPage)} />

@@ -244,8 +244,11 @@ func createChannel(c *gin.Context, d *Deps) {
 	})
 	if err != nil {
 		status := http.StatusInternalServerError
-		if errors.Is(err, channel.ErrInvalidInput) {
+		switch {
+		case errors.Is(err, channel.ErrInvalidInput):
 			status = http.StatusBadRequest
+		case errors.Is(err, channel.ErrDuplicateName):
+			status = http.StatusConflict
 		}
 		fail(c, status, err)
 		return
@@ -399,8 +402,11 @@ func updateChannel(c *gin.Context, d *Deps) {
 	})
 	if err != nil {
 		status := http.StatusInternalServerError
-		if errors.Is(err, channel.ErrInvalidInput) {
+		switch {
+		case errors.Is(err, channel.ErrInvalidInput):
 			status = http.StatusBadRequest
+		case errors.Is(err, channel.ErrDuplicateName):
+			status = http.StatusConflict
 		}
 		fail(c, status, err)
 		return
