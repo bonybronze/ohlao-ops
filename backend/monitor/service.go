@@ -77,7 +77,7 @@ func (s *Service) ScanAllBalances(ctx context.Context) {
 		}
 		if connector.ChannelType(c.Type) == connector.TypeSub2API {
 			date := time.Now().In(time.FixedZone("Asia/Shanghai", 8*60*60)).Format("2006-01-02")
-			recCtx, recCancel := context.WithTimeout(ctx, 180*time.Second)
+			recCtx, recCancel := context.WithTimeout(ctx, 300*time.Second)
 			defer recCancel()
 			if err := s.captureDailyReconciliation(recCtx, &c, date); err != nil {
 				s.log.Warn("capture open-day usage failed; retained pages will be retried", "channel", c.Name, "err", err)
@@ -97,7 +97,7 @@ func (s *Service) CaptureDailyReconciliation(ctx context.Context, boundary time.
 	var failures []error
 	var mu sync.Mutex
 	s.scanChannels(ctx, list, func(c storage.Channel) {
-		channelCtx, cancel := context.WithTimeout(ctx, 180*time.Second)
+		channelCtx, cancel := context.WithTimeout(ctx, 300*time.Second)
 		defer cancel()
 		current, err := s.channels.FindByID(c.ID)
 		if err == nil && !current.MonitorEnabled {

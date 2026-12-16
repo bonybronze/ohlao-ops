@@ -1212,7 +1212,8 @@ func TestCollectUsageRecordsForRangeResumesFromOffsetRetries429AndAllowsZeroAPIK
 		}
 		switch page {
 		case "1":
-			_, _ = w.Write([]byte(`{"code":0,"data":{"items":[{"id":1,"api_key_id":10,"actual_cost":0.1,"created_at":"2026-12-16T01:00:00+08:00"},{"id":2,"api_key_id":10,"actual_cost":0.2,"created_at":"2026-12-16T01:01:00+08:00"}],"total":8,"page":1,"page_size":2,"pages":4}}`))
+			// Real sub2api prepends synthetic negative-ID inflight rows (actual_cost=0) on page 1.
+			_, _ = w.Write([]byte(`{"code":0,"data":{"items":[{"id":-8739975591521664285,"inflight":true,"api_key_id":17975,"actual_cost":0,"created_at":"2026-12-16T19:33:22+08:00"},{"id":1,"api_key_id":10,"actual_cost":0.1,"created_at":"2026-12-16T01:00:00+08:00"},{"id":2,"api_key_id":10,"actual_cost":0.2,"created_at":"2026-12-16T01:01:00+08:00"}],"total":8,"page":1,"page_size":2,"pages":4}}`))
 		case "3":
 			// api_key_id == 0 is valid when key was deleted or unkeyed
 			_, _ = w.Write([]byte(`{"code":0,"data":{"items":[{"id":5,"api_key_id":0,"actual_cost":0.5,"created_at":"2026-12-16T03:00:00+08:00"},{"id":6,"api_key_id":10,"actual_cost":0.6,"created_at":"2026-12-16T03:01:00+08:00"}],"total":8,"page":3,"page_size":2,"pages":4}}`))

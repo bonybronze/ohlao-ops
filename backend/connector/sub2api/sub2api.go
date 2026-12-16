@@ -386,6 +386,11 @@ type sub2UsageRecord struct {
 	ActualCost float64   `json:"actual_cost"`
 	APIKeyID   int64     `json:"api_key_id"`
 	CreatedAt  time.Time `json:"created_at"`
+	Inflight   bool      `json:"inflight"`
+}
+
+func (r sub2UsageRecord) isTransientInflight() bool {
+	return r.Inflight || (r.ID < 0 && r.ActualCost == 0)
 }
 
 func (c *Client) listSub2UsageRecords(ctx context.Context, ch *connector.Channel, session *connector.AuthSession, keyID *int64, start, end time.Time) ([]sub2UsageRecord, error) {
@@ -430,6 +435,9 @@ func (c *Client) SampleRecentKeyUsage(ctx context.Context, ch *connector.Channel
 		}
 		newRecords := 0
 		for _, record := range raw.Items {
+			if record.isTransientInflight() {
+				continue
+			}
 			if record.ID <= 0 || record.APIKeyID != apiKeyID || record.ActualCost <= 0 || record.CreatedAt.IsZero() || seen[record.ID] {
 				continue
 			}
@@ -511,9 +519,17 @@ func (c *Client) walkSub2UsageRecords(ctx context.Context, ch *connector.Channel
 		if err := json.Unmarshal(body, &raw); err != nil {
 			return nil, fmt.Errorf("sub2api usage records decode: %w", err)
 		}
+		settled := make([]sub2UsageRecord, 0, len(raw.Items))
 		for _, record := range raw.Items {
+			// Newer sub2api deployments prepend synthetic negative-ID in-flight
+			// rows (inflight=true, actual_cost=0) to page 1. Skip them because
+			// they are unsettled and will appear with a positive immutable ID
+			// once finalized.
+			if record.isTransientInflight() {
+				continue
+			}
 			if record.ID <= 0 || record.APIKeyID < 0 || record.CreatedAt.IsZero() {
-				return nil, errors.New("sub2api usage record is missing an immutable identifier")
+				return nil, fmt.Errorf("sub2api usage record is missing an immutable identifier (page=%d id=%d api_key_id=%d created_at=%q)", page, record.ID, record.APIKeyID, record.CreatedAt.Format(time.RFC3339))
 			}
 			if keyID != nil && record.APIKeyID != *keyID {
 				return nil, fmt.Errorf("sub2api usage record has unexpected api key %d", record.APIKeyID)
@@ -522,13 +538,16 @@ func (c *Client) walkSub2UsageRecords(ctx context.Context, ch *connector.Channel
 			if date < startLabel || date > endLabel {
 				return nil, fmt.Errorf("sub2api usage record for key %d is outside requested date range", record.APIKeyID)
 			}
+			settled = append(settled, record)
 		}
 		if consume != nil {
-			if err := consume(raw.Items); err != nil {
-				return nil, err
+			if len(settled) > 0 {
+				if err := consume(settled); err != nil {
+					return nil, err
+				}
 			}
 		} else {
-			records = append(records, raw.Items...)
+			records = append(records, settled...)
 		}
 		effectivePageSize := raw.PageSize
 		if effectivePageSize <= 0 {
@@ -1405,9 +1424,10 @@ func (c *Client) RevealAPIKey(ctx context.Context, ch *connector.Channel, sessio
 }
 
 var sub2RateLimitBackoffs = []time.Duration{
-	5 * time.Second,
-	15 * time.Second,
-	30 * time.Second,
+	10 * time.Second,
+	20 * time.Second,
+	35 * time.Second,
+	62 * time.Second,
 	62 * time.Second,
 }
 
