@@ -3,6 +3,7 @@ package channel
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -591,5 +592,29 @@ func TestCreateChannelAPIKeyAndExternalRechargeURL(t *testing.T) {
 	sub2Sess, err := svc.buildSessionFromToken(sub2Ch)
 	if err != nil || sub2Sess.APIKey != "sk-demo-sub2" {
 		t.Fatalf("buildSessionFromToken sub2 api_key = %+v, err=%v", sub2Sess, err)
+	}
+
+	// Weixiang token credential & DetectTokenKind + duplicate channel name guard
+	wxCh, err := svc.Create(CreateInput{
+		Name:            "weixiang-main",
+		Type:            storage.ChannelTypeWeixiang,
+		SiteURL:         "https://weixiang.example.com",
+		CredentialMode:  storage.CredentialModeToken,
+		TokenCredential: `{"api_key":"yz_demo_token"}`,
+	})
+	if err != nil {
+		t.Fatalf("create weixiang channel: %v", err)
+	}
+	if kind := svc.DetectTokenKind(wxCh); kind != "api_key" {
+		t.Fatalf("weixiang DetectTokenKind = %q, want api_key", kind)
+	}
+	if _, err := svc.Create(CreateInput{
+		Name:            "weixiang-main",
+		Type:            storage.ChannelTypeWeixiang,
+		SiteURL:         "https://weixiang.example.com",
+		CredentialMode:  storage.CredentialModeToken,
+		TokenCredential: `{"api_key":"yz_demo_token_2"}`,
+	}); !errors.Is(err, ErrDuplicateName) {
+		t.Fatalf("expected ErrDuplicateName, got %v", err)
 	}
 }

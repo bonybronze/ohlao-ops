@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { Link, useInRouterContext } from "react-router-dom"
 import {
   AlertTriangle,
   Bot,
   Check,
   ChevronDown,
   ChevronUp,
+  ExternalLink,
+  Lock,
   Mail,
   Play,
   RotateCcw,
@@ -13,6 +16,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Trash2,
+  Unlock,
   X,
 } from "lucide-react"
 import { toast } from "sonner"
@@ -43,6 +47,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { apiFetch } from "@/lib/api"
+import { withAppBase } from "@/lib/base-path"
 import type {
   AutopilotMode,
   OHLaoAutopilotAction,
@@ -107,6 +112,62 @@ function pendingKindBucket(action: OHLaoAutopilotAction): Exclude<PendingKindFil
   return "other"
 }
 
+function parseActionOp(action: Pick<OHLaoAutopilotAction, "action_payload_json">): string {
+  try {
+    const parsed = JSON.parse(action.action_payload_json || "{}") as { op?: unknown }
+    return typeof parsed?.op === "string" ? parsed.op : ""
+  } catch {
+    return ""
+  }
+}
+
+function isExecutableAutopilotAction(action: OHLaoAutopilotAction): boolean {
+  if (action.kind === "upstream_removed" || Boolean(costHintCategory(action))) {
+    return false
+  }
+  const op = parseActionOp(action)
+  if (op === "single_provider_alert" || op === "arbitrage_review" || op === "cost_hint" || op === "price_hint") {
+    return false
+  }
+  if (action.kind === "arbitrage_opportunity") {
+    return false
+  }
+  return true
+}
+
+function advisoryActionDestination(action: OHLaoAutopilotAction): { to: string; label: string } | null {
+  const op = parseActionOp(action)
+  if (action.kind === "arbitrage_opportunity" || op === "arbitrage_review") {
+    return {
+      to: action.deep_link && action.deep_link.startsWith("/") ? action.deep_link : "/channels/keys",
+      label: "去密钥管理",
+    }
+  }
+  if (action.kind === "single_provider_risk" && op === "single_provider_alert") {
+    return {
+      to: "/channels/key-hub",
+      label: "去密钥池",
+    }
+  }
+  return null
+}
+
+function SafeNavLink({ to, className, children }: { to: string; className?: string; children: ReactNode }) {
+  const inRouter = useInRouterContext()
+  if (inRouter) {
+    return (
+      <Link to={to} className={className}>
+        {children}
+      </Link>
+    )
+  }
+  return (
+    <a href={withAppBase(to)} className={className}>
+      {children}
+    </a>
+  )
+}
+
 const PENDING_PAGE_SIZES = [8, 15, 30]
 const TABLE_PAGE_SIZES = [10, 20, 50]
 
@@ -128,6 +189,7 @@ export function AutopilotInboxPanel({
   const [runningCycle, setRunningCycle] = useState(false)
   const [clearingPending, setClearingPending] = useState(false)
   const [busyActionID, setBusyActionID] = useState<number | null>(null)
+  const [busyLockGroupID, setBusyLockGroupID] = useState<number | null>(null)
   const [sendingDigest, setSendingDigest] = useState<string | null>(null)
   const [policyExpanded, setPolicyExpanded] = useState(false)
   const [expandedActionIDs, setExpandedActionIDs] = useState<Record<number, boolean>>({})
@@ -362,6 +424,69 @@ export function AutopilotInboxPanel({
         await loadOverview(true)
       } finally {
         setBusyActionID(null)
+      }
+    },
+    [loadOverview, overview],
+  )
+
+  const handleTogglePriorityLock = useCallback(
+    async (groupID: number, groupName: string, platform: string, nextLocked: boolean) => {
+      if (groupID <= 0) return
+      const snapshot = overview
+      setBusyLockGroupID(groupID)
+      setOverview((prev) => {
+        if (!prev) return prev
+        const remainingPending = nextLocked
+          ? prev.pending_actions.filter((item) => !(item.kind === "priority_inverted" && item.group_id === groupID))
+          : prev.pending_actions
+        const removedCount = prev.pending_actions.length - remainingPending.length
+        const nextMatrix = prev.matrix.map((row) => {
+          if (row.group_id !== groupID) return row
+          return {
+            ...row,
+            priority_order_locked: nextLocked,
+            priority_inverted: nextLocked ? false : row.priority_inverted,
+            issues: nextLocked ? row.issues.filter((msg) => !msg.includes("优先级倒挂")) : row.issues,
+          }
+        })
+        return {
+          ...prev,
+          matrix: nextMatrix,
+          pending_actions: remainingPending,
+          summary: {
+            ...prev.summary,
+            pending_action_count: Math.max(0, prev.summary.pending_action_count - removedCount),
+            priority_invert_count: nextMatrix.filter((r) => r.priority_inverted).length,
+          },
+        }
+      })
+      try {
+        await apiFetch(`/ohlao/autopilot/contracts/${groupID}`, {
+          method: "PUT",
+          body: JSON.stringify({
+            group_name: groupName,
+            platform,
+            priority_order_locked: nextLocked,
+          }),
+        })
+        toast.success(
+          nextLocked ? `已锁定「${groupName || `#${groupID}`}」当前优先级编排` : `已解锁「${groupName || `#${groupID}`}」优先级编排`,
+          {
+            duration: 5000,
+            action: {
+              label: "撤销",
+              onClick: () => {
+                void handleTogglePriorityLock(groupID, groupName, platform, !nextLocked)
+              },
+            },
+          },
+        )
+        await loadOverview(true)
+      } catch (e) {
+        if (snapshot) setOverview(snapshot)
+        toast.error((e as Error).message || "更新分组编排锁失败")
+      } finally {
+        setBusyLockGroupID(null)
       }
     },
     [loadOverview, overview],
@@ -1057,7 +1182,7 @@ export function AutopilotInboxPanel({
                           ) : null}
                         </div>
                         <div className="flex shrink-0 items-center gap-1.5">
-                          {act.kind !== "upstream_removed" && !costHintCategory(act) && (
+                          {isExecutableAutopilotAction(act) ? (
                             <Button
                               type="button"
                               size="sm"
@@ -1069,7 +1194,46 @@ export function AutopilotInboxPanel({
                               <Check className="size-3.5" />
                               一键采纳
                             </Button>
-                          )}
+                          ) : (() => {
+                            const dest = advisoryActionDestination(act)
+                            if (!dest) return null
+                            return (
+                              <Button
+                                asChild
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="h-8 gap-1.5 rounded-[var(--ui-radius)] px-3 text-xs"
+                              >
+                                <SafeNavLink to={dest.to}>
+                                  <ExternalLink className="size-3.5" />
+                                  {dest.label}
+                                </SafeNavLink>
+                              </Button>
+                            )
+                          })()}
+                          {act.kind === "priority_inverted" && act.group_id > 0 ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="h-8 gap-1 rounded-[var(--ui-radius)] px-2.5 text-xs text-muted-foreground hover:text-foreground"
+                              disabled={busyLockGroupID === act.group_id}
+                              title="尊重当前手工优先级顺序，锁定后巡检不再提醒该组优先级倒挂"
+                              onClick={() => {
+                                const matrixRow = matrixRows.find((r) => r.group_id === act.group_id)
+                                void handleTogglePriorityLock(
+                                  act.group_id,
+                                  act.group_name || matrixRow?.group_name || "",
+                                  matrixRow?.platform || "",
+                                  true,
+                                )
+                              }}
+                            >
+                              <Lock className="size-3.5" />
+                              锁定编排
+                            </Button>
+                          ) : null}
                           <Button
                             type="button"
                             size="sm"
@@ -1152,6 +1316,19 @@ export function AutopilotInboxPanel({
                                     通知定位
                                   </Badge>
                                 ) : null}
+                                {row.priority_order_locked ? (
+                                  <button
+                                    type="button"
+                                    disabled={busyLockGroupID === row.group_id}
+                                    onClick={() => void handleTogglePriorityLock(row.group_id, row.group_name, row.platform, false)}
+                                    title="当前已锁定手工优先级顺序，点击解锁恢复倒挂检测"
+                                    className="inline-flex cursor-pointer items-center gap-1 rounded-[var(--ui-radius)] border border-border/80 bg-muted/50 px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:border-brand/45 hover:text-foreground"
+                                  >
+                                    <Lock className="size-3" />
+                                    编排已锁定
+                                    <Unlock className="size-3 opacity-70" />
+                                  </button>
+                                ) : null}
                               </div>
                               {(row.capability_tags?.length ?? 0) > 0 ? (
                                 <div className="mt-1 flex flex-wrap gap-1.5">
@@ -1210,6 +1387,21 @@ export function AutopilotInboxPanel({
                                     <div className="text-xs text-muted-foreground">
                                       候选备胎：{row.standby_candidates[0].channel_name}·{row.standby_candidates[0].upstream_group}（折后{" "}
                                       {row.standby_candidates[0].effective_ratio.toFixed(4)}×）
+                                    </div>
+                                  ) : null}
+                                  {row.priority_inverted && !row.priority_order_locked ? (
+                                    <div className="pt-0.5">
+                                      <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        className="h-6 gap-1 rounded-[var(--ui-radius)] px-2 text-xs text-muted-foreground hover:text-foreground"
+                                        disabled={busyLockGroupID === row.group_id}
+                                        onClick={() => void handleTogglePriorityLock(row.group_id, row.group_name, row.platform, true)}
+                                      >
+                                        <Lock className="size-3" />
+                                        锁定当前顺序
+                                      </Button>
                                     </div>
                                   ) : null}
                                 </div>

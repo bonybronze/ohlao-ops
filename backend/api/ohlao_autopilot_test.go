@@ -333,3 +333,195 @@ func TestKeyHubOverviewAndStandbyHTTPFlow(t *testing.T) {
 		t.Fatalf("unexpected key hub overview: %+v", resp.Data)
 	}
 }
+
+func TestCapabilityTagsExclusiveModalIsolation(t *testing.T) {
+	imageKey := inferCapabilityTags("image 1K(高质量超分", "")
+	if capabilityTagsCompatible(nil, imageKey) {
+		t.Fatalf("image key must not match untagged general chat group: %v", imageKey)
+	}
+	if !capabilityTagsCompatible([]string{"image"}, imageKey) {
+		t.Fatalf("image key must match image group: %v", imageKey)
+	}
+	kiroKey := inferCapabilityTags("KIRO-01", "Kiro dedicated")
+	if capabilityTagsCompatible(nil, kiroKey) {
+		t.Fatalf("kiro key must not match untagged general group: %v", kiroKey)
+	}
+	cursorKey := inferCapabilityTags("Cursor Pool", "")
+	if capabilityTagsCompatible([]string{"no_degrade"}, cursorKey) {
+		t.Fatalf("cursor key must not match non-cursor group: %v", cursorKey)
+	}
+	// General non-exclusive tags may still reinforce an untagged chat group.
+	budgetChat := inferCapabilityTags("ChatGPT 特价", "高缓")
+	if !capabilityTagsCompatible(nil, budgetChat) {
+		t.Fatalf("general chat key should match untagged group: %v", budgetChat)
+	}
+}
+
+func TestGroupPriorityRebalancePlanTiersAndPatrolReconcile(t *testing.T) {
+	// Tiny 0.005x spread must not count as significant inversion.
+	if isGroupCostSignificantlyCheaper(0.030, 0.035) {
+		t.Fatal("0.005x spread should not trigger priority inversion")
+	}
+	if !isGroupCostSignificantlyCheaper(0.040, 0.050) {
+		t.Fatal("0.040 vs 0.050 (20% and 0.01x) should count as significant cost gap")
+	}
+
+	// Same-cost accounts share the same target tier priority (round-robin preserved).
+	accs := []OHLaoGroupEconomicsAccount{
+		{AccountID: 3, AccountName: "XT-CMT-01", EffectiveCost: 0.80, GroupPriority: 1},
+		{AccountID: 2, AccountName: "SIX-CZD-04", EffectiveCost: 0.50, GroupPriority: 55},
+		{AccountID: 1, AccountName: "SIX-CZD-01", EffectiveCost: 0.50, GroupPriority: 50},
+		{AccountID: 4, AccountName: "HJM-CMT-01", EffectiveCost: 0.40, GroupPriority: 1},
+	}
+	plan := buildGroupPriorityRebalancePlan(accs)
+	if plan.Cheapest.AccountID != 4 {
+		t.Fatalf("cheapest=%+v want account 4", plan.Cheapest)
+	}
+	if plan.TargetByID["4"] != 10 || plan.TargetByID["1"] != 20 || plan.TargetByID["2"] != 20 || plan.TargetByID["3"] != 30 {
+		t.Fatalf("unexpected tiered targets: %+v", plan.TargetByID)
+	}
+	if !strings.Contains(plan.Preview, "P10:HJM-CMT-01") || !strings.Contains(plan.Preview, "P20:SIX-CZD-01/SIX-CZD-04") {
+		t.Fatalf("unexpected preview: %s", plan.Preview)
+	}
+
+	// Patrol reconcile immediately closes legacy per-account fragments and inactive-group arbitrage.
+	d := openTestSQLiteGorm(t)
+	ctx := context.Background()
+	now := time.Now()
+	seed := []storage.OHLaoAutopilotAction{
+		{DedupKey: "priority_inverted:163:6317", Kind: autopilotKindPriorityInverted, Status: autopilotStatusPending, GroupID: 163, Title: "legacy per-account"},
+		{DedupKey: "priority_inverted_group:163", Kind: autopilotKindPriorityInverted, Status: autopilotStatusPending, GroupID: 163, Title: "current grouped"},
+		{DedupKey: "single_provider:152", Kind: autopilotKindSingleProviderRisk, Status: autopilotStatusPending, GroupID: 152, Title: "routine single provider"},
+		{DedupKey: "arbitrage:8:uf:175", Kind: autopilotKindArbitrage, Status: autopilotStatusPending, GroupID: 175, Title: "empty group arbitrage", ActionPayloadJSON: `{"upstream_group":"UF专属组"}`},
+	}
+	for i := range seed {
+		if err := d.DB.Create(&seed[i]).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	cleared, err := reconcileStalePatrolPendingActions(ctx, d.DB, now, map[string]bool{"priority_inverted_group:163": true}, map[int64][]string{163: {"cc_max"}})
+	if err != nil || cleared != 3 {
+		t.Fatalf("cleared=%d err=%v, want 3", cleared, err)
+	}
+	var stillPending []storage.OHLaoAutopilotAction
+	if err := d.DB.Where("status = ?", autopilotStatusPending).Find(&stillPending).Error; err != nil {
+		t.Fatal(err)
+	}
+	if len(stillPending) != 1 || stillPending[0].DedupKey != "priority_inverted_group:163" {
+		t.Fatalf("unexpected remaining pending: %+v", stillPending)
+	}
+}
+
+func TestGroupSupplyContractPriorityOrderLockAndResolve(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	d := openTestSQLiteGorm(t)
+	if err := d.DB.Create(&storage.OHLaoGroupSupplyContract{
+		GroupID:            163,
+		GroupName:          "CC MAX 特价",
+		Platform:           "anthropic",
+		MinAvailable:       3,
+		MinUniqueProviders: 3,
+		CapabilityTagsJSON: `["cc_max"]`,
+		UpdatedAt:          time.Now(),
+	}).Error; err != nil {
+		t.Fatal(err)
+	}
+	act := storage.OHLaoAutopilotAction{
+		DedupKey: "priority_inverted_group:163",
+		Kind:     autopilotKindPriorityInverted,
+		Status:   autopilotStatusPending,
+		GroupID:  163,
+		Title:    "优先级倒挂：CC MAX 特价",
+	}
+	if err := d.DB.Create(&act).Error; err != nil {
+		t.Fatal(err)
+	}
+	r := gin.New()
+	r.PUT("/api/ohlao/autopilot/contracts/:group_id", func(c *gin.Context) { ohlaoSaveGroupSupplyContract(c, d) })
+
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPut, "/api/ohlao/autopilot/contracts/163", autopilotJSONBody(t, map[string]any{
+		"priority_order_locked": true,
+	}))
+	req.Header.Set("Content-Type", "application/json")
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%s", w.Code, w.Body.String())
+	}
+	var saved storage.OHLaoGroupSupplyContract
+	if err := d.DB.First(&saved, 163).Error; err != nil {
+		t.Fatal(err)
+	}
+	if !saved.PriorityOrderLocked || saved.MinAvailable != 3 || saved.MinUniqueProviders != 3 || saved.GroupName != "CC MAX 特价" {
+		t.Fatalf("partial priority lock overwrote existing contract fields: %+v", saved)
+	}
+	var updatedAct storage.OHLaoAutopilotAction
+	if err := d.DB.First(&updatedAct, act.ID).Error; err != nil || updatedAct.Status != autopilotStatusResolved {
+		t.Fatalf("pending priority action not resolved on lock: %+v %v", updatedAct, err)
+	}
+}
+
+func TestAutopilotFallbackExemptionAndGroupRebalanceApplyRollback(t *testing.T) {
+	db, d, dsn := newAutopilotPostgresFixture(t)
+	t.Setenv("SUB2API_DATABASE_DSN", dsn)
+	t.Setenv("SUB2API_SCHEDULER_WRITE_DISABLED", "false")
+	t.Cleanup(CloseExternalDatabases)
+
+	// Group 10: 3 providers; expensive account 3 (0.092x, margin=+3.2% >= 0%) is strictly isolated at P50 behind P1/P1 -> NOT inverted and NOT cost_drag!
+	// Group 20: 3 providers; expensive account 6 (1.00x, margin=-5.3% < 0%) at P50 -> still cost_drag because net margin < 0%!
+	// Group 30: empty shell group (0 accounts, 0 usage) -> skipped from matrix!
+	rateGuardExec(t, db, `
+		insert into accounts(id,name,priority,rate_multiplier,credentials) values
+			(1,'a1',1,0.05,'{"base_url":"https://p1.example","api_key":"k1","model_mapping":{"m":"m"}}'),
+			(2,'a2',1,0.05,'{"base_url":"https://p2.example","api_key":"k2","model_mapping":{"m":"m"}}'),
+			(3,'a3-fallback',50,0.092,'{"base_url":"https://p3.example","api_key":"k3","model_mapping":{"m":"m"}}'),
+			(4,'b1',1,0.10,'{"base_url":"https://p1.example","api_key":"k4","model_mapping":{"m":"m"}}'),
+			(5,'b2',1,0.15,'{"base_url":"https://p2.example","api_key":"k5","model_mapping":{"m":"m"}}'),
+			(6,'b3-loss',50,1.00,'{"base_url":"https://p3.example","api_key":"k6","model_mapping":{"m":"m"}}');
+		insert into groups(id,name,rate_multiplier) values
+			(10,'safe-fallback',0.10),
+			(20,'loss-outlier',1.00),
+			(30,'empty-shell',1.00);
+		insert into account_groups values
+			(1,10,1),(2,10,1),(3,10,50),
+			(4,20,10),(5,20,1),(6,20,50);
+	`)
+	ctx := context.Background()
+	m, err := buildOHLaoGroupEconomicsMatrix(ctx, d.DB, db, defaultOHLaoAutopilotPolicy())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(m) != 2 {
+		t.Fatalf("empty shell group should be excluded, got %d groups: %+v", len(m), m)
+	}
+	byID := map[int64]OHLaoGroupEconomicsRow{}
+	for _, row := range m {
+		byID[row.GroupID] = row
+	}
+	if byID[10].PriorityInverted || byID[10].CostDragAccountID != 0 {
+		t.Fatalf("non-loss lowest-priority fallback should be clean, got %+v", byID[10])
+	}
+	if !byID[20].PriorityInverted || byID[20].CostDragAccountID != 6 {
+		t.Fatalf("group 20 should detect inversion + negative-margin cost drag, got %+v", byID[20])
+	}
+
+	// Verify advisory-only op rejection on apply.
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	r.POST("/actions/:id/apply", func(c *gin.Context) { ohlaoApplyAutopilotAction(c, d) })
+	r.POST("/actions/:id/rollback", func(c *gin.Context) { ohlaoRollbackAutopilotAction(c, d) })
+	adv := storage.OHLaoAutopilotAction{
+		Kind:              autopilotKindArbitrage,
+		Status:            autopilotStatusPending,
+		Title:             "套利提示",
+		ActionPayloadJSON: `{"op":"arbitrage_review","group_id":10}`,
+	}
+	if err := d.DB.Create(&adv).Error; err != nil {
+		t.Fatal(err)
+	}
+	wAdv := httptest.NewRecorder()
+	r.ServeHTTP(wAdv, httptest.NewRequest(http.MethodPost, "/actions/1/apply", nil))
+	if wAdv.Code != http.StatusConflict {
+		t.Fatalf("advisory arbitrage apply status=%d body=%s", wAdv.Code, wAdv.Body.String())
+	}
+}

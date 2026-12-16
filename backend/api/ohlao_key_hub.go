@@ -136,27 +136,44 @@ func SyncOHLaoUpstreamKeyHub(ctx context.Context, d *Deps) (ohlaoKeyHubSyncResul
 	// Load Sub2API accounts & active groups once for cross-channel matching.
 	accountRows := []channelKeyAccountRow{}
 	activeGroupsByPlatform := map[string][]struct {
-		ID       int64
-		Name     string
-		SellRate float64
+		ID          int64
+		Name        string
+		Description string
+		SellRate    float64
 	}{}
 	groupSellByID := map[int64]float64{}
 	if subDB, dbErr := openSub2DB(ctx); dbErr == nil {
 		if loaded, lErr := loadChannelKeyAccountRows(ctx, subDB); lErr == nil {
 			accountRows = loaded
 		}
-		if gRows, gErr := subDB.QueryContext(ctx, `select id, coalesce(name,''), coalesce(platform,''), coalesce(rate_multiplier,0) from groups where deleted_at is null and status = 'active' and rate_multiplier > 0.015`); gErr == nil {
+		if gRows, gErr := subDB.QueryContext(ctx, `
+			select g.id, coalesce(g.name,''), coalesce(g.platform,''), coalesce(g.rate_multiplier,0), coalesce(g.description,'')
+			from groups g
+			where g.deleted_at is null
+			  and g.status = 'active'
+			  and g.rate_multiplier > 0.015
+			  and exists (
+			    select 1
+			    from account_groups ag
+			    join accounts a on a.id = ag.account_id
+			    where ag.group_id = g.id
+			      and a.deleted_at is null
+			      and a.status = 'active'
+			      and a.schedulable = true
+			  )
+		`); gErr == nil {
 			for gRows.Next() {
 				var gid int64
-				var name, plat string
+				var name, plat, desc string
 				var rate float64
-				if gRows.Scan(&gid, &name, &plat, &rate) == nil {
+				if gRows.Scan(&gid, &name, &plat, &rate, &desc) == nil {
 					p := strings.ToLower(strings.TrimSpace(plat))
 					activeGroupsByPlatform[p] = append(activeGroupsByPlatform[p], struct {
-						ID       int64
-						Name     string
-						SellRate float64
-					}{ID: gid, Name: name, SellRate: rate})
+						ID          int64
+						Name        string
+						Description string
+						SellRate    float64
+					}{ID: gid, Name: name, Description: desc, SellRate: rate})
 					groupSellByID[gid] = rate
 				}
 			}
@@ -317,6 +334,9 @@ func SyncOHLaoUpstreamKeyHub(ctx context.Context, d *Deps) (ohlaoKeyHubSyncResul
 				}
 			} else if len(linkedAccs) == 0 && effRatio > 0 && plat != "" {
 				for _, g := range activeGroupsByPlatform[strings.ToLower(plat)] {
+					if !capabilityTagsCompatible(inferCapabilityTags(g.Name, g.Description), tags) {
+						continue
+					}
 					netSell := g.SellRate * (1 - policy.SellerDiscountFactorPct/100.0)
 					if netSell > 0 && ((netSell-effRatio)/netSell)*100 >= policy.ArbitrageMinSavingsPct {
 						healthFlag = "arbitrage"

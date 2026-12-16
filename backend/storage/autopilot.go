@@ -24,6 +24,7 @@ type OHLaoGroupSupplyContract struct {
 	MinNetMarginPct     *float64   `json:"min_net_margin_pct,omitempty"`
 	HourlyLossCapUSD    *float64   `json:"hourly_loss_cap_usd,omitempty"`
 	StandbyAutoPromote  bool       `gorm:"not null;default:false" json:"standby_auto_promote"`
+	PriorityOrderLocked bool       `gorm:"not null;default:false" json:"priority_order_locked"`
 	OperatorLockedUntil *time.Time `json:"operator_locked_until,omitempty"`
 	UpdatedAt           time.Time  `gorm:"not null" json:"updated_at"`
 }

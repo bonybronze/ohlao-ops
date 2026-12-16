@@ -17,10 +17,71 @@ const (
 	autopilotKindSampleLoss        = "sample_loss"
 	autopilotKindSampleLowMargin   = "sample_low_margin"
 	autopilotKindMarginObservation = "sample_margin_observation"
-	autopilotKindPriceIncrease     = "upstream_price_increase"
-	autopilotSlightLossPct         = 1.0
-	ohlaoCustomerReviewLimit       = 200
+	autopilotKindPriceIncrease      = "upstream_price_increase"
+	autopilotSlightLossPct          = 1.0
+	autopilotMinSampleLossCNY       = 0.35
+	autopilotMinLowMarginRevenueCNY = 1.00
+	ohlaoCustomerReviewLimit        = 200
 )
+
+func sampleMeetsHintThreshold(kind string, revenueCNY, costCNY float64) bool {
+	if revenueCNY < 0 || costCNY < 0 || math.IsNaN(revenueCNY) || math.IsNaN(costCNY) || math.IsInf(revenueCNY, 0) || math.IsInf(costCNY, 0) {
+		return false
+	}
+	switch kind {
+	case autopilotKindSampleLoss, autopilotKindMarginObservation:
+		return costCNY-revenueCNY >= autopilotMinSampleLossCNY
+	case autopilotKindSampleLowMargin:
+		return revenueCNY >= autopilotMinLowMarginRevenueCNY
+	default:
+		return false
+	}
+}
+
+func resolveNoiseSampleCostHints(ctx context.Context, db *gorm.DB, now time.Time) (int64, error) {
+	if db == nil {
+		return 0, nil
+	}
+	var pending []storage.OHLaoAutopilotAction
+	if err := db.WithContext(ctx).
+		Where("status = ? AND kind IN ?", autopilotStatusPending, []string{
+			autopilotKindSampleLoss,
+			autopilotKindSampleLowMargin,
+			autopilotKindMarginObservation,
+		}).
+		Find(&pending).Error; err != nil {
+		return 0, err
+	}
+	var resolved int64
+	for _, act := range pending {
+		var payload struct {
+			Op                string  `json:"op"`
+			CustomerBilledCNY float64 `json:"customer_billed_cny"`
+			UpstreamCostCNY   float64 `json:"upstream_cost_cny"`
+		}
+		if err := json.Unmarshal([]byte(act.ActionPayloadJSON), &payload); err != nil {
+			continue
+		}
+		if payload.Op != "cost_hint" || (payload.CustomerBilledCNY == 0 && payload.UpstreamCostCNY == 0) {
+			continue
+		}
+		if sampleMeetsHintThreshold(act.Kind, payload.CustomerBilledCNY, payload.UpstreamCostCNY) {
+			continue
+		}
+		tx := db.WithContext(ctx).Model(&storage.OHLaoAutopilotAction{}).
+			Where("id = ? AND status = ?", act.ID, autopilotStatusPending).
+			Updates(map[string]any{
+				"status":     autopilotStatusResolved,
+				"after_json": `{"reason":"below_min_sample_impact_threshold"}`,
+				"updated_at": now,
+			})
+		if tx.Error != nil {
+			return resolved, tx.Error
+		}
+		resolved += tx.RowsAffected
+	}
+	return resolved, nil
+}
 
 type ohlaoCustomerCostSample struct {
 	AccountID       int64     `json:"account_id"`
@@ -230,7 +291,7 @@ func sampleCostHint(sample ohlaoCustomerCostSample, channel storage.Channel, acc
 	}
 	revenue, cost := sample.CustomerBilled*localCNY, sample.UpstreamCost*quotaCNY
 	kind := classifySampleMargin(revenue, cost, policy.MinNetMarginPct)
-	if kind == "" {
+	if kind == "" || !sampleMeetsHintThreshold(kind, revenue, cost) {
 		return nil
 	}
 	label, severity := "客户样本低毛利", notify.SeverityP1

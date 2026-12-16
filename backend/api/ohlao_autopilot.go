@@ -244,6 +244,7 @@ type OHLaoGroupEconomicsRow struct {
 	HealthLevel            string                       `json:"health_level"` // healthy | warning | critical
 	Issues                 []string                     `json:"issues"`
 	CapabilityTags         []string                     `json:"capability_tags"`
+	PriorityOrderLocked    bool                         `json:"priority_order_locked"`
 	OperatorLockedUntil    *time.Time                   `json:"operator_locked_until,omitempty"`
 	Accounts               []OHLaoGroupEconomicsAccount `json:"accounts"`
 	StandbyCandidates      []OHLaoStandbyCandidate      `json:"standby_candidates"`
@@ -340,24 +341,211 @@ func inferCapabilityTags(name, desc string) []string {
 	return tags
 }
 
+var exclusiveCapabilityTags = map[string]bool{
+	"image":  true,
+	"kiro":   true,
+	"cursor": true,
+	"aws":    true,
+}
+
 func capabilityTagsCompatible(required, candidate []string) bool {
-	if len(required) == 0 {
-		return true
-	}
-	set := make(map[string]bool, len(candidate))
-	for _, t := range candidate {
-		set[strings.ToLower(strings.TrimSpace(t))] = true
-	}
+	reqSet := make(map[string]bool, len(required))
 	for _, req := range required {
-		r := strings.ToLower(strings.TrimSpace(req))
-		if r == "" {
-			continue
+		if r := strings.ToLower(strings.TrimSpace(req)); r != "" {
+			reqSet[r] = true
 		}
-		if !set[r] {
+	}
+	candSet := make(map[string]bool, len(candidate))
+	for _, t := range candidate {
+		if c := strings.ToLower(strings.TrimSpace(t)); c != "" {
+			candSet[c] = true
+		}
+	}
+	// Dedicated modal/protocol keys (image / kiro / cursor / aws) must never match groups that don't require them.
+	for tag := range exclusiveCapabilityTags {
+		if candSet[tag] && !reqSet[tag] {
+			return false
+		}
+	}
+	for r := range reqSet {
+		if !candSet[r] {
 			return false
 		}
 	}
 	return true
+}
+
+const (
+	autopilotPriorityMinAbsDiff = 0.01
+	autopilotPriorityMinRelDiff = 0.10
+	autopilotPriorityTierEps    = 0.005
+)
+
+func isGroupCostSignificantlyCheaper(cheaper, costlier float64) bool {
+	diff := costlier - cheaper
+	if diff < autopilotPriorityMinAbsDiff-1e-9 {
+		return false
+	}
+	if costlier <= 0 {
+		return diff >= autopilotPriorityMinAbsDiff-1e-9
+	}
+	return diff/costlier >= autopilotPriorityMinRelDiff-1e-9
+}
+
+type groupPriorityRebalanceItem struct {
+	AccountID      int64   `json:"account_id"`
+	AccountName    string  `json:"account_name"`
+	EffectiveCost  float64 `json:"effective_cost"`
+	FromPriority   int64   `json:"from_priority"`
+	TargetPriority int64   `json:"target_priority"`
+}
+
+type groupPriorityRebalancePlan struct {
+	Cheapest   OHLaoGroupEconomicsAccount
+	All        []groupPriorityRebalanceItem
+	Changed    []groupPriorityRebalanceItem
+	TargetByID map[string]int64
+	BeforeByID map[string]int64
+	Preview    string
+}
+
+func buildGroupPriorityRebalancePlan(accs []OHLaoGroupEconomicsAccount) groupPriorityRebalancePlan {
+	plan := groupPriorityRebalancePlan{
+		TargetByID: map[string]int64{},
+		BeforeByID: map[string]int64{},
+	}
+	if len(accs) == 0 {
+		return plan
+	}
+	ordered := append([]OHLaoGroupEconomicsAccount(nil), accs...)
+	sort.Slice(ordered, func(i, j int) bool {
+		if math.Abs(ordered[i].EffectiveCost-ordered[j].EffectiveCost) >= autopilotPriorityTierEps-1e-9 {
+			return ordered[i].EffectiveCost < ordered[j].EffectiveCost
+		}
+		if ordered[i].GroupPriority != ordered[j].GroupPriority {
+			return ordered[i].GroupPriority < ordered[j].GroupPriority
+		}
+		return ordered[i].AccountID < ordered[j].AccountID
+	})
+	plan.Cheapest = ordered[0]
+
+	type tierGroup struct {
+		priority int64
+		cost     float64
+		names    []string
+	}
+	tiers := make([]tierGroup, 0, len(ordered))
+	targetPrio := int64(10)
+	tierAnchorCost := ordered[0].EffectiveCost
+	for i, acc := range ordered {
+		if i > 0 && acc.EffectiveCost-tierAnchorCost >= autopilotPriorityTierEps-1e-9 {
+			targetPrio += 10
+			tierAnchorCost = acc.EffectiveCost
+		}
+		item := groupPriorityRebalanceItem{
+			AccountID:      acc.AccountID,
+			AccountName:    acc.AccountName,
+			EffectiveCost:  acc.EffectiveCost,
+			FromPriority:   acc.GroupPriority,
+			TargetPriority: targetPrio,
+		}
+		plan.All = append(plan.All, item)
+		key := strconv.FormatInt(acc.AccountID, 10)
+		plan.TargetByID[key] = targetPrio
+		plan.BeforeByID[key] = acc.GroupPriority
+		if acc.GroupPriority != targetPrio {
+			plan.Changed = append(plan.Changed, item)
+		}
+		if len(tiers) == 0 || tiers[len(tiers)-1].priority != targetPrio {
+			tiers = append(tiers, tierGroup{priority: targetPrio, cost: acc.EffectiveCost, names: []string{emptyAsDash(acc.AccountName)}})
+		} else {
+			tiers[len(tiers)-1].names = append(tiers[len(tiers)-1].names, emptyAsDash(acc.AccountName))
+		}
+	}
+
+	previewParts := make([]string, 0, len(tiers))
+	for _, tg := range tiers {
+		label := strings.Join(tg.names, "/")
+		if len(tg.names) > 2 {
+			label = fmt.Sprintf("%s/%s 等%d号", tg.names[0], tg.names[1], len(tg.names))
+		}
+		previewParts = append(previewParts, fmt.Sprintf("P%d:%s(%.3fx)", tg.priority, label, tg.cost))
+	}
+	plan.Preview = strings.Join(previewParts, " → ")
+	return plan
+}
+
+func groupHasRecentUsage(ctx context.Context, subDB *sql.DB, groupID int64) bool {
+	if subDB == nil || groupID <= 0 {
+		return false
+	}
+	var hasUsage bool
+	if err := subDB.QueryRowContext(ctx, `select exists(select 1 from usage_logs where group_id = $1 and created_at >= now() - interval '7 days')`, groupID).Scan(&hasUsage); err != nil {
+		return false
+	}
+	return hasUsage
+}
+
+func reconcileStalePatrolPendingActions(
+	ctx context.Context,
+	db *gorm.DB,
+	now time.Time,
+	activeMatrixDedupKeys map[string]bool,
+	activeMatrixGroupTags map[int64][]string,
+) (int64, error) {
+	if db == nil {
+		return 0, nil
+	}
+	var pending []storage.OHLaoAutopilotAction
+	if err := db.WithContext(ctx).
+		Where("status = ? AND kind IN ?", autopilotStatusPending, []string{
+			autopilotKindPriorityInverted,
+			autopilotKindCostDragAccount,
+			autopilotKindSingleProviderRisk,
+			autopilotKindModelDrift,
+			autopilotKindArbitrage,
+		}).
+		Find(&pending).Error; err != nil {
+		return 0, err
+	}
+	var resolved int64
+	for _, act := range pending {
+		reason := ""
+		if act.Kind == autopilotKindArbitrage {
+			if act.GroupID > 0 {
+				tags, ok := activeMatrixGroupTags[act.GroupID]
+				if !ok {
+					reason = "target_group_inactive"
+				} else {
+					var payload struct {
+						UpstreamGroup string `json:"upstream_group"`
+					}
+					_ = json.Unmarshal([]byte(act.ActionPayloadJSON), &payload)
+					if strings.TrimSpace(payload.UpstreamGroup) != "" && !capabilityTagsCompatible(tags, inferCapabilityTags(payload.UpstreamGroup, "")) {
+						reason = "capability_tags_incompatible"
+					}
+				}
+			}
+		} else if !activeMatrixDedupKeys[act.DedupKey] {
+			reason = "condition_cleared_on_patrol"
+		}
+		if reason == "" {
+			continue
+		}
+		afterRaw, _ := json.Marshal(map[string]any{"reason": reason})
+		tx := db.WithContext(ctx).Model(&storage.OHLaoAutopilotAction{}).
+			Where("id = ? AND status = ?", act.ID, autopilotStatusPending).
+			Updates(map[string]any{
+				"status":     autopilotStatusResolved,
+				"after_json": string(afterRaw),
+				"updated_at": now,
+			})
+		if tx.Error != nil {
+			return resolved, tx.Error
+		}
+		resolved += tx.RowsAffected
+	}
+	return resolved, nil
 }
 
 func parseJSONStringSlice(raw string) []string {
@@ -804,6 +992,10 @@ func buildOHLaoGroupEconomicsMatrix(
 
 		netSell := roundAutoPricingFloat(g.SellRate * (1 - policy.SellerDiscountFactorPct/100.0))
 		accs := accountsByGroup[g.ID]
+		// Skip empty/test shell groups that have no active accounts, no explicit supply contract, and no recent 7d traffic.
+		if len(accs) == 0 && !hasContract && !groupHasRecentUsage(ctx, subDB, g.ID) {
+			continue
+		}
 		providers := map[string]bool{}
 		minCost := 0.0
 		maxCost := 0.0
@@ -832,22 +1024,27 @@ func buildOHLaoGroupEconomicsMatrix(
 			worstNetMarginPct = math.Round(((netSell-maxCost)/netSell)*1000) / 10
 		}
 
-		// Detect priority inversion: a cheaper account has a strictly larger (worse) priority than a costlier one.
+		// Detect priority inversion: a significantly cheaper account shares or sits behind a costlier one.
+		// Respect operator-locked group ordering and allow same-tier accounts to tie for round-robin balancing.
+		priorityOrderLocked := hasContract && ct.PriorityOrderLocked
 		priorityInverted := false
-		for i := 0; i < len(accs); i++ {
-			for j := i + 1; j < len(accs); j++ {
-				a, b := accs[i], accs[j]
-				if a.EffectiveCost+0.005 < b.EffectiveCost && a.GroupPriority >= b.GroupPriority {
-					priorityInverted = true
-				}
-				if b.EffectiveCost+0.005 < a.EffectiveCost && b.GroupPriority >= a.GroupPriority {
-					priorityInverted = true
+		if !priorityOrderLocked {
+			for i := 0; i < len(accs); i++ {
+				for j := i + 1; j < len(accs); j++ {
+					a, b := accs[i], accs[j]
+					if isGroupCostSignificantlyCheaper(a.EffectiveCost, b.EffectiveCost) && a.GroupPriority >= b.GroupPriority {
+						priorityInverted = true
+					}
+					if isGroupCostSignificantlyCheaper(b.EffectiveCost, a.EffectiveCost) && b.GroupPriority >= a.GroupPriority {
+						priorityInverted = true
+					}
 				}
 			}
 		}
 
 		// Detect "cost drag" outlier account: removing the single most expensive account still keeps >= minProviders
-		// and lifts worstNetMarginPct by >= 8 percentage points (e.g., removing a 0.08 account from a 0.085 group).
+		// and lifts worstNetMarginPct by >= 8 percentage points.
+		// Exempt intentional non-loss fallback backups strictly isolated at a lower priority behind all cheaper primaries.
 		var costDragID int64
 		var costDragName string
 		var costDragImproved float64
@@ -858,25 +1055,47 @@ func buildOHLaoGroupEconomicsMatrix(
 					mostExpIdx = i
 				}
 			}
-			remProviders := map[string]bool{}
-			remMaxCost := 0.0
-			for i, a := range accs {
-				if i == mostExpIdx {
-					continue
+			dragAcc := accs[mostExpIdx]
+			isLowPrioNonLossFallback := dragAcc.NetMarginPct >= 0
+			if isLowPrioNonLossFallback {
+				hasStrictlyCheaper := false
+				for i, other := range accs {
+					if i == mostExpIdx {
+						continue
+					}
+					if isGroupCostSignificantlyCheaper(other.EffectiveCost, dragAcc.EffectiveCost) {
+						hasStrictlyCheaper = true
+						if other.GroupPriority >= dragAcc.GroupPriority {
+							isLowPrioNonLossFallback = false
+							break
+						}
+					}
 				}
-				if a.ProviderHost != "" {
-					remProviders[a.ProviderHost] = true
-				}
-				if remMaxCost == 0 || a.EffectiveCost > remMaxCost {
-					remMaxCost = a.EffectiveCost
+				if !hasStrictlyCheaper {
+					isLowPrioNonLossFallback = false
 				}
 			}
-			if len(remProviders) >= minProviders && len(accs)-1 >= ct.MinAvailable && netSell > 0 {
-				newMarginPct := math.Round(((netSell-remMaxCost)/netSell)*1000) / 10
-				if newMarginPct-worstNetMarginPct >= 8.0 {
-					costDragID = accs[mostExpIdx].AccountID
-					costDragName = accs[mostExpIdx].AccountName
-					costDragImproved = newMarginPct
+			if !isLowPrioNonLossFallback {
+				remProviders := map[string]bool{}
+				remMaxCost := 0.0
+				for i, a := range accs {
+					if i == mostExpIdx {
+						continue
+					}
+					if a.ProviderHost != "" {
+						remProviders[a.ProviderHost] = true
+					}
+					if remMaxCost == 0 || a.EffectiveCost > remMaxCost {
+						remMaxCost = a.EffectiveCost
+					}
+				}
+				if len(remProviders) >= minProviders && len(accs)-1 >= ct.MinAvailable && netSell > 0 {
+					newMarginPct := math.Round(((netSell-remMaxCost)/netSell)*1000) / 10
+					if newMarginPct-worstNetMarginPct >= 8.0 {
+						costDragID = dragAcc.AccountID
+						costDragName = dragAcc.AccountName
+						costDragImproved = newMarginPct
+					}
 				}
 			}
 		}
@@ -1065,6 +1284,7 @@ func buildOHLaoGroupEconomicsMatrix(
 			HealthLevel:            healthLevel,
 			Issues:                 issues,
 			CapabilityTags:         groupTags,
+			PriorityOrderLocked:    priorityOrderLocked,
 			OperatorLockedUntil:    lockedUntil,
 			Accounts:               accs,
 			StandbyCandidates:      standbyCandidates,
@@ -1155,55 +1375,55 @@ func RunOHLaoAutopilotCycle(ctx context.Context, d *Deps, trigger string) (ohlao
 		return res, err
 	}
 
+	activeMatrixDedupKeys := make(map[string]bool)
+	activeMatrixGroupTags := make(map[int64][]string, len(matrix))
+
 	for _, row := range matrix {
+		activeMatrixGroupTags[row.GroupID] = row.CapabilityTags
 		locked := row.OperatorLockedUntil != nil && row.OperatorLockedUntil.After(now)
 
-		// 2a. Priority inversion detection & T0 auto-rebalance.
-		if row.PriorityInverted && len(row.Accounts) >= 2 {
-			// Sort accounts by effective cost ascending -> assign clean priorities 10, 20, 30...
-			ordered := append([]OHLaoGroupEconomicsAccount(nil), row.Accounts...)
-			sort.Slice(ordered, func(i, j int) bool {
-				if math.Abs(ordered[i].EffectiveCost-ordered[j].EffectiveCost) > 0.0005 {
-					return ordered[i].EffectiveCost < ordered[j].EffectiveCost
-				}
-				return ordered[i].AccountID < ordered[j].AccountID
-			})
-			for idx, cheapest := range ordered {
-				targetPrio := int64((idx + 1) * 10)
-				if cheapest.GroupPriority != targetPrio {
-					payloadBytes, _ := json.Marshal(map[string]any{
-						"op":              "set_priority",
-						"scope":           "group",
-						"account_id":      cheapest.AccountID,
-						"group_id":        row.GroupID,
-						"target_priority": targetPrio,
-					})
-					beforeBytes, _ := json.Marshal(map[string]any{"priority": cheapest.GroupPriority, "scope": "group"})
-					afterBytes, _ := json.Marshal(map[string]any{"priority": targetPrio})
-					if canWrite && policy.AutoRebalancePriority && !locked {
-						if _, blastTripped := checkAutopilotBlastRadius(ctx, d.DB, policy); blastTripped {
-							res.BlastRadiusTripped = true
-							dispatchBlastRadiusBreakerAlert(ctx, d, policy)
-							break
+		// 2a. Priority inversion detection & T0 auto-rebalance (1 grouped action per group, preserving same-cost tiers).
+		if row.PriorityInverted && !row.PriorityOrderLocked && len(row.Accounts) >= 2 {
+			plan := buildGroupPriorityRebalancePlan(row.Accounts)
+			if len(plan.Changed) > 0 {
+				dedupKey := fmt.Sprintf("priority_inverted_group:%d", row.GroupID)
+				payloadBytes, _ := json.Marshal(map[string]any{
+					"op":       "rebalance_group_priority",
+					"scope":    "group",
+					"group_id": row.GroupID,
+					"items":    plan.Changed,
+				})
+				beforeMap := map[string]any{"scope": "group", "priorities": plan.BeforeByID}
+				afterMap := map[string]any{"scope": "group", "priorities": plan.TargetByID}
+				beforeBytes, _ := json.Marshal(beforeMap)
+				afterBytes, _ := json.Marshal(afterMap)
+				if canWrite && policy.AutoRebalancePriority && !locked {
+					if _, blastTripped := checkAutopilotBlastRadius(ctx, d.DB, policy); blastTripped {
+						res.BlastRadiusTripped = true
+						dispatchBlastRadiusBreakerAlert(ctx, d, policy)
+					} else if reservationID, err := reserveAutopilotMutation(ctx, d.DB, plan.Cheapest.AccountID, row.GroupID, "rebalance_group_priority", beforeMap); err != nil {
+						res.BlastRadiusTripped = true
+					} else {
+						allApplied := true
+						for _, item := range plan.Changed {
+							if pErr := setAutopilotGroupPriority(ctx, writer, item.AccountID, row.GroupID, item.TargetPriority, "autopilot group priority rebalance"); pErr != nil {
+								allApplied = false
+								break
+							}
 						}
-						reservationID, err := reserveAutopilotMutation(ctx, d.DB, cheapest.AccountID, row.GroupID, "set_priority", map[string]any{"priority": cheapest.GroupPriority, "scope": "group"})
-						if err != nil {
-							res.BlastRadiusTripped = true
-							break
-						}
-						if pErr := setAutopilotGroupPriority(ctx, writer, cheapest.AccountID, row.GroupID, targetPrio, "autopilot group priority rebalance"); pErr == nil {
+						if allApplied {
 							t := time.Now()
 							_, _ = upsertAutopilotAction(ctx, d.DB, &storage.OHLaoAutopilotAction{
 								ID:                reservationID,
-								DedupKey:          fmt.Sprintf("priority_inverted:%d:%d", row.GroupID, cheapest.AccountID),
+								DedupKey:          dedupKey,
 								Kind:              autopilotKindPriorityInverted,
 								Severity:          notify.SeverityP2,
 								Status:            autopilotStatusAutoApplied,
-								Title:             fmt.Sprintf("已自动提权高毛利主力：%s (%s)", cheapest.AccountName, row.GroupName),
-								Summary:           fmt.Sprintf("组内账号（%.4fx，净毛利 %.1f%%）优先级由 %d 提升至 %d，日常流量优先走高毛利通道。", cheapest.EffectiveCost, cheapest.NetMarginPct, cheapest.GroupPriority, targetPrio),
+								Title:             fmt.Sprintf("已自动按成本重排优先级：%s（%s 等 %d 号）", row.GroupName, emptyAsDash(plan.Cheapest.AccountName), len(plan.Changed)),
+								Summary:           fmt.Sprintf("已按折后成本分梯队整组重排（同成本并列轮询）：%s。", plan.Preview),
 								DeepLink:          fmt.Sprintf("/autopilot?group_id=%d", row.GroupID),
-								AccountID:         cheapest.AccountID,
-								AccountName:       cheapest.AccountName,
+								AccountID:         plan.Cheapest.AccountID,
+								AccountName:       plan.Cheapest.AccountName,
 								GroupID:           row.GroupID,
 								GroupName:         row.GroupName,
 								ActionPayloadJSON: string(payloadBytes),
@@ -1214,25 +1434,26 @@ func RunOHLaoAutopilotCycle(ctx context.Context, d *Deps, trigger string) (ohlao
 							})
 							res.AutoAppliedCount++
 						}
-					} else {
-						if created, _ := upsertAutopilotAction(ctx, d.DB, &storage.OHLaoAutopilotAction{
-							DedupKey:          fmt.Sprintf("priority_inverted:%d:%d", row.GroupID, cheapest.AccountID),
-							Kind:              autopilotKindPriorityInverted,
-							Severity:          notify.SeverityP1,
-							Status:            autopilotStatusPending,
-							Title:             fmt.Sprintf("优先级倒挂：%s 应提升 %s 为最高优先", row.GroupName, cheapest.AccountName),
-							Summary:           fmt.Sprintf("账号 %s（成本 %.4fx）组内 priority=%d，建议按成本顺序调整组内优先级。", cheapest.AccountName, cheapest.EffectiveCost, cheapest.GroupPriority),
-							DeepLink:          fmt.Sprintf("/autopilot?group_id=%d", row.GroupID),
-							AccountID:         cheapest.AccountID,
-							AccountName:       cheapest.AccountName,
-							GroupID:           row.GroupID,
-							GroupName:         row.GroupName,
-							ActionPayloadJSON: string(payloadBytes),
-							BeforeJSON:        string(beforeBytes),
-							AfterJSON:         string(afterBytes),
-						}); created {
-							res.PendingCreated++
-						}
+					}
+				} else {
+					activeMatrixDedupKeys[dedupKey] = true
+					if created, _ := upsertAutopilotAction(ctx, d.DB, &storage.OHLaoAutopilotAction{
+						DedupKey:          dedupKey,
+						Kind:              autopilotKindPriorityInverted,
+						Severity:          notify.SeverityP1,
+						Status:            autopilotStatusPending,
+						Title:             fmt.Sprintf("优先级倒挂：%s 按成本重排组内优先级（%s 等 %d 号）", row.GroupName, emptyAsDash(plan.Cheapest.AccountName), len(plan.Changed)),
+						Summary:           fmt.Sprintf("最便宜主力 %s（%.4fx）未处于最高优先梯队；建议整组按成本分梯队重排（同成本并列轮询）：%s。", emptyAsDash(plan.Cheapest.AccountName), plan.Cheapest.EffectiveCost, plan.Preview),
+						DeepLink:          fmt.Sprintf("/autopilot?group_id=%d", row.GroupID),
+						AccountID:         plan.Cheapest.AccountID,
+						AccountName:       plan.Cheapest.AccountName,
+						GroupID:           row.GroupID,
+						GroupName:         row.GroupName,
+						ActionPayloadJSON: string(payloadBytes),
+						BeforeJSON:        string(beforeBytes),
+						AfterJSON:         string(afterBytes),
+					}); created {
+						res.PendingCreated++
 					}
 				}
 			}
@@ -1240,13 +1461,15 @@ func RunOHLaoAutopilotCycle(ctx context.Context, d *Deps, trigger string) (ohlao
 
 		// 2b. Cost-drag outlier account suggestion (e.g. removing 0.08 outlier from 0.085 group).
 		if row.CostDragAccountID > 0 {
+			dedupKey := fmt.Sprintf("cost_drag:%d:%d", row.GroupID, row.CostDragAccountID)
+			activeMatrixDedupKeys[dedupKey] = true
 			payloadBytes, _ := json.Marshal(map[string]any{
 				"op":         "remove_from_group",
 				"account_id": row.CostDragAccountID,
 				"group_id":   row.GroupID,
 			})
 			if created, _ := upsertAutopilotAction(ctx, d.DB, &storage.OHLaoAutopilotAction{
-				DedupKey:          fmt.Sprintf("cost_drag:%d:%d", row.GroupID, row.CostDragAccountID),
+				DedupKey:          dedupKey,
 				Kind:              autopilotKindCostDragAccount,
 				Severity:          notify.SeverityP1,
 				Status:            autopilotStatusPending,
@@ -1337,35 +1560,47 @@ func RunOHLaoAutopilotCycle(ctx context.Context, d *Deps, trigger string) (ohlao
 					}
 				}
 			}
-			if !promoted {
-				nextHint := "暂无已入库合规备胎，请在上游渠道新增第 2 家厂商 Key"
+			// Only push actionable standby promotion or P0 zero-account outage into the Change Inbox.
+			// Routine single-provider groups without any standby remain visible in KPI & Group Health Matrix.
+			var actionableStandby *OHLaoStandbyCandidate
+			for i := range row.StandbyCandidates {
+				if row.StandbyCandidates[i].LinkedAccountID > 0 {
+					actionableStandby = &row.StandbyCandidates[i]
+					break
+				}
+			}
+			if !promoted && (row.ActiveAccounts == 0 || actionableStandby != nil) {
+				dedupKey := fmt.Sprintf("single_provider:%d", row.GroupID)
+				activeMatrixDedupKeys[dedupKey] = true
+				sev := notify.SeverityP1
+				title := fmt.Sprintf("单点上游风险：%s 仅剩 %d/%d 家厂商", row.GroupName, row.UniqueProviders, row.MinUniqueProviders)
+				nextHint := "暂无已入库合规备胎，请在上游渠道新增可用号源"
 				payload := map[string]any{"op": "single_provider_alert", "group_id": row.GroupID}
-				if len(row.StandbyCandidates) > 0 {
-					c := row.StandbyCandidates[0]
-					nextHint = fmt.Sprintf("推荐备胎：%s · %s（折后 %.4fx，预计净毛利 %.1f%%）", c.ChannelName, c.UpstreamGroup, c.EffectiveRatio, c.ProjectedMargin)
-					if c.LinkedAccountID > 0 {
-						payload = map[string]any{"op": "promote_standby", "account_id": c.LinkedAccountID, "group_id": row.GroupID}
-					}
+				deepLink := "/channels/key-hub"
+				if row.ActiveAccounts == 0 {
+					sev = notify.SeverityP0
+					title = fmt.Sprintf("分组断流风险：%s 当前无可用活跃账号", row.GroupName)
+				}
+				if actionableStandby != nil {
+					nextHint = fmt.Sprintf("推荐备胎：%s · %s（折后 %.4fx，预计净毛利 %.1f%%）", actionableStandby.ChannelName, actionableStandby.UpstreamGroup, actionableStandby.EffectiveRatio, actionableStandby.ProjectedMargin)
+					payload = map[string]any{"op": "promote_standby", "account_id": actionableStandby.LinkedAccountID, "group_id": row.GroupID}
+					deepLink = fmt.Sprintf("/autopilot?group_id=%d", row.GroupID)
 				}
 				payloadBytes, _ := json.Marshal(payload)
 				if created, _ := upsertAutopilotAction(ctx, d.DB, &storage.OHLaoAutopilotAction{
-					DedupKey:          fmt.Sprintf("single_provider:%d", row.GroupID),
+					DedupKey:          dedupKey,
 					Kind:              autopilotKindSingleProviderRisk,
-					Severity:          notify.SeverityP1,
+					Severity:          sev,
 					Status:            autopilotStatusPending,
-					Title:             fmt.Sprintf("单点上游风险：%s 仅剩 %d/%d 家厂商", row.GroupName, row.UniqueProviders, row.MinUniqueProviders),
+					Title:             title,
 					Summary:           nextHint,
-					DeepLink:          fmt.Sprintf("/autopilot?group_id=%d", row.GroupID),
+					DeepLink:          deepLink,
 					GroupID:           row.GroupID,
 					GroupName:         row.GroupName,
 					ActionPayloadJSON: string(payloadBytes),
 				}); created {
 					res.PendingCreated++
 					if d.Dispatcher != nil {
-						sev := notify.SeverityP1
-						if row.ActiveAccounts == 0 {
-							sev = notify.SeverityP0
-						}
 						_ = d.Dispatcher.Dispatch(ctx, notify.BuildDecisionCardMessage(notify.DecisionCard{
 							Event:       storage.EventGroupRedundancyDegraded,
 							Severity:    sev,
@@ -1385,9 +1620,11 @@ func RunOHLaoAutopilotCycle(ctx context.Context, d *Deps, trigger string) (ohlao
 
 		// 2d. Empty model_mapping drift notice.
 		if row.EmptyModelMappingCount > 0 {
+			dedupKey := fmt.Sprintf("model_drift:%d", row.GroupID)
+			activeMatrixDedupKeys[dedupKey] = true
 			payloadBytes, _ := json.Marshal(map[string]any{"op": "sync_group_models", "group_id": row.GroupID})
 			if created, _ := upsertAutopilotAction(ctx, d.DB, &storage.OHLaoAutopilotAction{
-				DedupKey:          fmt.Sprintf("model_drift:%d", row.GroupID),
+				DedupKey:          dedupKey,
 				Kind:              autopilotKindModelDrift,
 				Severity:          notify.SeverityP1,
 				Status:            autopilotStatusPending,
@@ -1400,6 +1637,19 @@ func RunOHLaoAutopilotCycle(ctx context.Context, d *Deps, trigger string) (ohlao
 			}); created {
 				res.PendingCreated++
 			}
+		}
+	}
+
+	if cleared, recErr := reconcileStalePatrolPendingActions(ctx, d.DB, now, activeMatrixDedupKeys, activeMatrixGroupTags); recErr != nil {
+		res.Notes = append(res.Notes, "自动结案失效待办失败："+recErr.Error())
+	} else if cleared > 0 {
+		res.Notes = append(res.Notes, fmt.Sprintf("已自动结案 %d 条条件已消除或升级合并的旧待办", cleared))
+	}
+	if policy.RealCostBreakerEnabled {
+		if noiseResolved, noiseErr := resolveNoiseSampleCostHints(ctx, d.DB, now); noiseErr != nil {
+			res.Notes = append(res.Notes, "清理微额样本噪声失败："+noiseErr.Error())
+		} else if noiseResolved > 0 {
+			res.Notes = append(res.Notes, fmt.Sprintf("已自动过滤 %d 条低于最小金额门槛的微额样本提示", noiseResolved))
 		}
 	}
 
@@ -1503,9 +1753,12 @@ func runRealCostSurgeBreaker(
 				if accountName == "" || localQuotaCNY <= 0 || ch.EffectiveQuotaCNYRate <= 0 {
 					continue
 				}
-				kind := classifySampleMargin(sample.CustomerBilled*localQuotaCNY, sample.UpstreamCost*ch.EffectiveQuotaCNYRate, policy.MinNetMarginPct)
 				hint := sampleCostHint(sample, storage.Channel{ID: ch.ChannelID, Name: ch.ChannelName}, accountName, gm.Name, grp.GroupName, ch.EffectiveQuotaCNYRate, localQuotaCNY, policy)
-				if created, err := persistSampleCostHint(ctx, d.DB, ch.ChannelID, sample, kind, hint); err == nil && created {
+				effectiveKind := ""
+				if hint != nil {
+					effectiveKind = hint.Kind
+				}
+				if created, err := persistSampleCostHint(ctx, d.DB, ch.ChannelID, sample, effectiveKind, hint); err == nil && created {
 					pendingCount++
 				}
 			}
@@ -1574,21 +1827,38 @@ func BuildOHLaoRateImpactEnricher(d *Deps) notify.RateImpactEnricher {
 
 		// Load active Sub2API groups for arbitrage and margin comparisons.
 		type gInfo struct {
-			ID       int64
-			Name     string
-			Platform string
-			SellRate float64
+			ID          int64
+			Name        string
+			Platform    string
+			SellRate    float64
+			Description string
+			HasActive   bool
 		}
 		groupsByID := map[int64]gInfo{}
 		groupsByPlatform := map[string][]gInfo{}
 		if subDB, err := openSub2DB(ctx); err == nil {
-			if rows, qErr := subDB.QueryContext(ctx, `select id, coalesce(name,''), coalesce(platform,''), coalesce(rate_multiplier,0) from groups where deleted_at is null and status = 'active' and rate_multiplier > 0.015`); qErr == nil {
+			if rows, qErr := subDB.QueryContext(ctx, `
+				select g.id, coalesce(g.name,''), coalesce(g.platform,''), coalesce(g.rate_multiplier,0), coalesce(g.description,''),
+				       exists (
+				         select 1
+				         from account_groups ag
+				         join accounts a on a.id = ag.account_id
+				         where ag.group_id = g.id
+				           and a.deleted_at is null
+				           and a.status = 'active'
+				           and a.schedulable = true
+				       ) as has_active
+				from groups g
+				where g.deleted_at is null and g.status = 'active' and g.rate_multiplier > 0.015
+			`); qErr == nil {
 				for rows.Next() {
 					var g gInfo
-					if rows.Scan(&g.ID, &g.Name, &g.Platform, &g.SellRate) == nil {
+					if rows.Scan(&g.ID, &g.Name, &g.Platform, &g.SellRate, &g.Description, &g.HasActive) == nil {
 						groupsByID[g.ID] = g
-						p := strings.ToLower(strings.TrimSpace(g.Platform))
-						groupsByPlatform[p] = append(groupsByPlatform[p], g)
+						if g.HasActive {
+							p := strings.ToLower(strings.TrimSpace(g.Platform))
+							groupsByPlatform[p] = append(groupsByPlatform[p], g)
+						}
 					}
 				}
 				rows.Close()
@@ -1672,7 +1942,11 @@ func BuildOHLaoRateImpactEnricher(d *Deps) notify.RateImpactEnricher {
 			// Not linked yet: check if added or price-dropped group is an arbitrage opportunity.
 			if rc.NewRatio > 0 && (event == storage.EventRateAdded || event == storage.EventRateStructureChanged || rc.NewRatio < rc.OldRatio) {
 				plat := strings.ToLower(inferPlatformFromUpstreamGroup(rc.GroupName, ""))
+				upTags := inferCapabilityTags(rc.GroupName, "")
 				for _, gm := range groupsByPlatform[plat] {
+					if !capabilityTagsCompatible(inferCapabilityTags(gm.Name, gm.Description), upTags) {
+						continue
+					}
 					netSell := gm.SellRate * (1 - policy.SellerDiscountFactorPct/100.0)
 					if netSell <= 0 {
 						continue
@@ -1933,62 +2207,129 @@ func ohlaoSaveGroupSupplyContract(c *gin.Context, d *Deps) {
 		return
 	}
 	var in struct {
-		GroupName          string   `json:"group_name"`
-		Platform           string   `json:"platform"`
-		CapabilityTags     []string `json:"capability_tags"`
-		RequiredModels     []string `json:"required_models"`
-		MinAvailable       int      `json:"min_available"`
-		MinUniqueProviders int      `json:"min_unique_providers"`
-		MinNetMarginPct    *float64 `json:"min_net_margin_pct"`
-		HourlyLossCapUSD   *float64 `json:"hourly_loss_cap_usd"`
-		StandbyAutoPromote bool     `json:"standby_auto_promote"`
-		LockMinutes        int      `json:"lock_minutes"`
+		GroupName           string   `json:"group_name"`
+		Platform            string   `json:"platform"`
+		CapabilityTags      []string `json:"capability_tags"`
+		RequiredModels      []string `json:"required_models"`
+		MinAvailable        int      `json:"min_available"`
+		MinUniqueProviders  int      `json:"min_unique_providers"`
+		MinNetMarginPct     *float64 `json:"min_net_margin_pct"`
+		HourlyLossCapUSD    *float64 `json:"hourly_loss_cap_usd"`
+		StandbyAutoPromote  *bool    `json:"standby_auto_promote"`
+		PriorityOrderLocked *bool    `json:"priority_order_locked"`
+		LockMinutes         *int     `json:"lock_minutes"`
 	}
 	if err := c.ShouldBindJSON(&in); err != nil {
 		fail(c, http.StatusBadRequest, err)
 		return
 	}
-	if in.MinAvailable < 1 {
-		in.MinAvailable = 2
-	}
-	if in.MinUniqueProviders < 1 {
-		in.MinUniqueProviders = 2
-	}
 	if in.HourlyLossCapUSD != nil && *in.HourlyLossCapUSD > 0 {
 		fail(c, http.StatusBadRequest, errors.New("小时亏损额度尚未接入实扣账本，不能保存为生效保护"))
 		return
 	}
-	tagsRaw, _ := json.Marshal(in.CapabilityTags)
-	modelsRaw, _ := json.Marshal(in.RequiredModels)
-	var lockUntil *time.Time
-	if in.LockMinutes > 0 {
-		t := time.Now().Add(time.Duration(in.LockMinutes) * time.Minute)
-		lockUntil = &t
+	var existing storage.OHLaoGroupSupplyContract
+	hasExisting := d.DB.WithContext(c.Request.Context()).First(&existing, gid).Error == nil
+
+	groupName := strings.TrimSpace(in.GroupName)
+	if groupName == "" && hasExisting {
+		groupName = existing.GroupName
 	}
+	platform := strings.TrimSpace(in.Platform)
+	if platform == "" && hasExisting {
+		platform = existing.Platform
+	}
+	minAvailable := in.MinAvailable
+	if minAvailable < 1 {
+		if hasExisting && existing.MinAvailable >= 1 {
+			minAvailable = existing.MinAvailable
+		} else {
+			minAvailable = 2
+		}
+	}
+	minUniqueProviders := in.MinUniqueProviders
+	if minUniqueProviders < 1 {
+		if hasExisting && existing.MinUniqueProviders >= 1 {
+			minUniqueProviders = existing.MinUniqueProviders
+		} else {
+			minUniqueProviders = 2
+		}
+	}
+	tagsJSON := "[]"
+	if in.CapabilityTags != nil {
+		if raw, mErr := json.Marshal(in.CapabilityTags); mErr == nil {
+			tagsJSON = string(raw)
+		}
+	} else if hasExisting && strings.TrimSpace(existing.CapabilityTagsJSON) != "" {
+		tagsJSON = existing.CapabilityTagsJSON
+	}
+	modelsJSON := "[]"
+	if in.RequiredModels != nil {
+		if raw, mErr := json.Marshal(in.RequiredModels); mErr == nil {
+			modelsJSON = string(raw)
+		}
+	} else if hasExisting && strings.TrimSpace(existing.RequiredModelsJSON) != "" {
+		modelsJSON = existing.RequiredModelsJSON
+	}
+	minNetMarginPct := in.MinNetMarginPct
+	if minNetMarginPct == nil && hasExisting {
+		minNetMarginPct = existing.MinNetMarginPct
+	}
+	standbyAutoPromote := false
+	if in.StandbyAutoPromote != nil {
+		standbyAutoPromote = *in.StandbyAutoPromote
+	} else if hasExisting {
+		standbyAutoPromote = existing.StandbyAutoPromote
+	}
+	priorityOrderLocked := false
+	if in.PriorityOrderLocked != nil {
+		priorityOrderLocked = *in.PriorityOrderLocked
+	} else if hasExisting {
+		priorityOrderLocked = existing.PriorityOrderLocked
+	}
+	var lockUntil *time.Time
+	if in.LockMinutes != nil {
+		if *in.LockMinutes > 0 {
+			t := time.Now().Add(time.Duration(*in.LockMinutes) * time.Minute)
+			lockUntil = &t
+		}
+	} else if hasExisting {
+		lockUntil = existing.OperatorLockedUntil
+	}
+	now := time.Now()
 	rec := storage.OHLaoGroupSupplyContract{
 		GroupID:             gid,
-		GroupName:           strings.TrimSpace(in.GroupName),
-		Platform:            strings.TrimSpace(in.Platform),
-		CapabilityTagsJSON:  string(tagsRaw),
-		RequiredModelsJSON:  string(modelsRaw),
-		MinAvailable:        in.MinAvailable,
-		MinUniqueProviders:  in.MinUniqueProviders,
-		MinNetMarginPct:     in.MinNetMarginPct,
+		GroupName:           groupName,
+		Platform:            platform,
+		CapabilityTagsJSON:  tagsJSON,
+		RequiredModelsJSON:  modelsJSON,
+		MinAvailable:        minAvailable,
+		MinUniqueProviders:  minUniqueProviders,
+		MinNetMarginPct:     minNetMarginPct,
 		HourlyLossCapUSD:    in.HourlyLossCapUSD,
-		StandbyAutoPromote:  in.StandbyAutoPromote,
+		StandbyAutoPromote:  standbyAutoPromote,
+		PriorityOrderLocked: priorityOrderLocked,
 		OperatorLockedUntil: lockUntil,
-		UpdatedAt:           time.Now(),
+		UpdatedAt:           now,
 	}
 	if err := d.DB.WithContext(c.Request.Context()).Clauses(clause.OnConflict{
 		Columns: []clause.Column{{Name: "group_id"}},
 		DoUpdates: clause.AssignmentColumns([]string{
 			"group_name", "platform", "capability_tags_json", "required_models_json",
 			"min_available", "min_unique_providers", "min_net_margin_pct",
-			"hourly_loss_cap_usd", "standby_auto_promote", "operator_locked_until", "updated_at",
+			"hourly_loss_cap_usd", "standby_auto_promote", "priority_order_locked", "operator_locked_until", "updated_at",
 		}),
 	}).Create(&rec).Error; err != nil {
 		fail(c, http.StatusInternalServerError, err)
 		return
+	}
+	if rec.PriorityOrderLocked {
+		_ = d.DB.WithContext(c.Request.Context()).Model(&storage.OHLaoAutopilotAction{}).
+			Where("status = ? AND kind = ? AND group_id = ?", autopilotStatusPending, autopilotKindPriorityInverted, gid).
+			Updates(map[string]any{
+				"status":     autopilotStatusResolved,
+				"after_json": `{"reason":"priority_order_locked"}`,
+				"updated_at": now,
+			}).Error
 	}
 	c.JSON(http.StatusOK, gin.H{"data": rec})
 }
@@ -2031,7 +2372,7 @@ func ohlaoApplyAutopilotAction(c *gin.Context, d *Deps) {
 	var payload map[string]any
 	_ = json.Unmarshal([]byte(act.ActionPayloadJSON), &payload)
 	op, _ := payload["op"].(string)
-	if act.Kind == autopilotKindRealCostSurge || op == "cost_hint" || op == "price_hint" {
+	if act.Kind == autopilotKindRealCostSurge || op == "cost_hint" || op == "price_hint" || op == "single_provider_alert" || op == "arbitrage_review" {
 		fail(c, http.StatusConflict, errors.New("该记录仅作提示，不执行账号或分组变更"))
 		return
 	}
@@ -2046,6 +2387,50 @@ func ohlaoApplyAutopilotAction(c *gin.Context, d *Deps) {
 	var afterData map[string]any
 
 	switch op {
+	case "rebalance_group_priority":
+		var groupPayload struct {
+			GroupID int64                        `json:"group_id"`
+			Items   []groupPriorityRebalanceItem `json:"items"`
+		}
+		if err := json.Unmarshal([]byte(act.ActionPayloadJSON), &groupPayload); err != nil || len(groupPayload.Items) == 0 {
+			fail(c, http.StatusConflict, errors.New("整组重排明细缺失，请重新巡检"))
+			return
+		}
+		gid := act.GroupID
+		if gid <= 0 {
+			gid = groupPayload.GroupID
+		}
+		subDB, err := openSub2DB(ctx)
+		if err != nil {
+			fail(c, http.StatusBadGateway, err)
+			return
+		}
+		beforePrios := make(map[string]int64, len(groupPayload.Items))
+		afterPrios := make(map[string]int64, len(groupPayload.Items))
+		for _, item := range groupPayload.Items {
+			var previous int64
+			if err := subDB.QueryRowContext(ctx, `select priority from account_groups where account_id=$1 and group_id=$2`, item.AccountID, gid).Scan(&previous); err != nil {
+				fail(c, http.StatusConflict, errors.New("组内账号关系已变化，请重新巡检"))
+				return
+			}
+			key := strconv.FormatInt(item.AccountID, 10)
+			beforePrios[key] = previous
+			afterPrios[key] = item.TargetPriority
+		}
+		beforeData = map[string]any{"scope": "group", "priorities": beforePrios}
+		if err := beginOperatorAutopilotMutation(ctx, d.DB, &act, beforeData); err != nil {
+			fail(c, http.StatusInternalServerError, err)
+			return
+		}
+		for _, item := range groupPayload.Items {
+			if err := setAutopilotGroupPriority(ctx, writer, item.AccountID, gid, item.TargetPriority, "operator apply group priority rebalance"); err != nil {
+				fail(c, http.StatusBadGateway, err)
+				return
+			}
+		}
+		afterData = map[string]any{"scope": "group", "priorities": afterPrios}
+		act.CanRollback = true
+
 	case "set_priority":
 		targetPrio := int64(10)
 		if v, ok := payload["target_priority"].(float64); ok && v >= 0 {
@@ -2247,6 +2632,23 @@ func ohlaoRollbackAutopilotAction(c *gin.Context, d *Deps) {
 		return
 	}
 	// Refuse to undo a later operator edit or a newer reconciliation.
+	if op == "rebalance_group_priority" {
+		afterPrios, okA := after["priorities"].(map[string]any)
+		beforePrios, okB := before["priorities"].(map[string]any)
+		if !okA || !okB || len(afterPrios) == 0 || len(beforePrios) == 0 || before["scope"] != "group" {
+			fail(c, http.StatusConflict, errors.New("整组重排记录缺少原优先级快照，请核对后手动恢复"))
+			return
+		}
+		for aidStr, rawTarget := range afterPrios {
+			aid, pErr := strconv.ParseInt(aidStr, 10, 64)
+			target, valid := rawTarget.(float64)
+			var current int64
+			if pErr != nil || !valid || db.QueryRowContext(ctx, `select priority from account_groups where account_id=$1 and group_id=$2`, aid, act.GroupID).Scan(&current) != nil || current != int64(target) {
+				fail(c, http.StatusConflict, errors.New("当前组内优先级与本次整组重排结果不符，请核对后手动恢复"))
+				return
+			}
+		}
+	}
 	if op == "set_priority" || op == "promote_standby" {
 		var current int64
 		target, valid := after["priority"].(float64)
@@ -2297,7 +2699,7 @@ func ohlaoRollbackAutopilotAction(c *gin.Context, d *Deps) {
 			return
 		}
 	}
-	if op != "set_priority" && op != "remove_from_group" && op != "promote_standby" && op != "disable_invalid_account" && op != "sync_account_cost" {
+	if op != "rebalance_group_priority" && op != "set_priority" && op != "remove_from_group" && op != "promote_standby" && op != "disable_invalid_account" && op != "sync_account_cost" {
 		fail(c, http.StatusBadRequest, errors.New("该动作类型暂不支持自动回滚"))
 		return
 	}
@@ -2306,6 +2708,32 @@ func ohlaoRollbackAutopilotAction(c *gin.Context, d *Deps) {
 		return
 	}
 	switch op {
+	case "rebalance_group_priority":
+		beforePrios, okB := before["priorities"].(map[string]any)
+		if !okB || len(beforePrios) == 0 || before["scope"] != "group" {
+			fail(c, http.StatusConflict, errors.New("整组重排记录缺少原优先级快照，请核对后手动恢复"))
+			return
+		}
+		aids := make([]int64, 0, len(beforePrios))
+		vals := make(map[int64]int64, len(beforePrios))
+		for aidStr, rawPrev := range beforePrios {
+			aid, pErr := strconv.ParseInt(aidStr, 10, 64)
+			prev, valid := rawPrev.(float64)
+			if pErr != nil || !valid {
+				fail(c, http.StatusConflict, errors.New("整组重排快照格式异常，请核对后手动恢复"))
+				return
+			}
+			aids = append(aids, aid)
+			vals[aid] = int64(prev)
+		}
+		sort.Slice(aids, func(i, j int) bool { return aids[i] < aids[j] })
+		for _, aid := range aids {
+			if err := setAutopilotGroupPriority(ctx, writer, aid, act.GroupID, vals[aid], "operator rollback group priority rebalance"); err != nil {
+				fail(c, http.StatusBadGateway, err)
+				return
+			}
+		}
+
 	case "set_priority":
 		prev, valid := before["priority"].(float64)
 		if !valid || before["scope"] != "group" {

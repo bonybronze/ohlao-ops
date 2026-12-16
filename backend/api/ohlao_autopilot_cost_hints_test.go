@@ -369,3 +369,59 @@ func TestCustomerReviewRespectsHigherPolicyMinimum(t *testing.T) {
 		t.Fatal("sample below configured minimum produced a hint")
 	}
 }
+
+func TestMicroSampleLossFilteredAndResolved(t *testing.T) {
+	policy := defaultOHLaoAutopilotPolicy()
+	now := time.Now()
+	// Micro loss (¥0.014 and ¥0.007) must be filtered out as rounding noise.
+	micro := ohlaoCustomerCostSample{
+		AccountID: 6129, GroupID: 103, UpstreamKeyID: 15082,
+		Requests: 22, CustomerBilled: 0.027422, UpstreamCost: 0.041411,
+		EarliestAt: now.Add(-time.Hour), LatestAt: now, ReviewComplete: true, SampleLimit: 200,
+	}
+	if hint := sampleCostHint(micro, storage.Channel{ID: 17, Name: "SIX"}, "SIX-BZ-01", "ChatGPT 稳定", "GPT 005", 1, 1, policy); hint != nil {
+		t.Fatalf("micro loss ¥0.014 should be filtered, got %+v", hint)
+	}
+	// Meaningful low-margin sample (¥1.58 revenue, 4.3% margin < 5%) must remain.
+	meaningful := ohlaoCustomerCostSample{
+		AccountID: 6334, GroupID: 174, UpstreamKeyID: 15278,
+		Requests: 50, CustomerBilled: 1.580458, UpstreamCost: 1.512706,
+		EarliestAt: now.Add(-time.Hour), LatestAt: now, ReviewComplete: true, SampleLimit: 200,
+	}
+	if hint := sampleCostHint(meaningful, storage.Channel{ID: 17, Name: "SIX"}, "SIX-UFST-01", "UltraFast", "UF", 1, 1, policy); hint == nil || hint.Kind != autopilotKindSampleLowMargin {
+		t.Fatalf("meaningful low-margin sample should produce hint, got %+v", hint)
+	}
+
+	// Existing pending micro-loss records are resolved automatically.
+	d := openTestSQLiteGorm(t)
+	noiseAct := storage.OHLaoAutopilotAction{
+		DedupKey:          "margin_family:17:6129:103:15082",
+		Kind:              autopilotKindSampleLoss,
+		Status:            autopilotStatusPending,
+		Title:             "micro",
+		ActionPayloadJSON: `{"op":"cost_hint","customer_billed_cny":0.027422,"upstream_cost_cny":0.041411,"profit_cny":-0.013989}`,
+	}
+	realAct := storage.OHLaoAutopilotAction{
+		DedupKey:          "margin_family:17:6334:174:15278",
+		Kind:              autopilotKindSampleLowMargin,
+		Status:            autopilotStatusPending,
+		Title:             "real",
+		ActionPayloadJSON: `{"op":"cost_hint","customer_billed_cny":1.580458,"upstream_cost_cny":1.512706,"profit_cny":0.067752}`,
+	}
+	if err := d.DB.Create(&noiseAct).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := d.DB.Create(&realAct).Error; err != nil {
+		t.Fatal(err)
+	}
+	resolved, err := resolveNoiseSampleCostHints(context.Background(), d.DB, now)
+	if err != nil || resolved != 1 {
+		t.Fatalf("resolved=%d err=%v want 1", resolved, err)
+	}
+	var gotNoise, gotReal storage.OHLaoAutopilotAction
+	_ = d.DB.First(&gotNoise, noiseAct.ID)
+	_ = d.DB.First(&gotReal, realAct.ID)
+	if gotNoise.Status != autopilotStatusResolved || gotReal.Status != autopilotStatusPending {
+		t.Fatalf("unexpected statuses: noise=%s real=%s", gotNoise.Status, gotReal.Status)
+	}
+}

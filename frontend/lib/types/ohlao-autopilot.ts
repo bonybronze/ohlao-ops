@@ -75,6 +75,7 @@ export interface OHLaoGroupEconomicsRow {
   health_level: "healthy" | "warning" | "critical"
   issues: string[]
   capability_tags: string[]
+  priority_order_locked?: boolean
   operator_locked_until?: string | null
   accounts: OHLaoGroupEconomicsAccount[]
   standby_candidates: OHLaoStandbyCandidate[]

@@ -84,6 +84,7 @@ describe('ops-navigation', () => {
       '/channels',
       '/channels/key-hub',
       '/channels/keys',
+      '/channels/models',
       '/channels/pricing',
       '/rates',
       '/rates/auto-pricing',

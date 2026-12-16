@@ -346,4 +346,117 @@ describe("KeyHubPanel & AutopilotInboxPanel", () => {
     expect(screen.getAllByRole("button", { name: "关闭该待办" })).toHaveLength(5)
     expect(apiFetchMock).not.toHaveBeenCalledWith(expect.stringMatching(/\/apply$/), expect.anything())
   })
+
+  it("renders navigation links for advisory arbitrage/single-provider items and locks group priority order", async () => {
+    const now = new Date().toISOString()
+    apiFetchMock.mockImplementation((path: string) => {
+      if (path === "/ohlao/autopilot/overview") {
+        return Promise.resolve({
+          policy: { enabled: false, mode: "observe", min_net_margin_pct: 5, min_unique_providers: 2, blast_radius_max_per_10m: 6 },
+          write_disabled: false,
+          blast_radius_used_10m: 0,
+          blast_radius_tripped: false,
+          sub2api_connected: true,
+          matrix: [
+            {
+              group_id: 163,
+              group_name: "CC MAX 特价",
+              platform: "anthropic",
+              sell_rate: 1.0,
+              net_sell_rate: 0.95,
+              min_cost: 0.4,
+              max_cost: 0.8,
+              worst_spread: 0.2,
+              worst_net_margin_pct: 15.8,
+              active_accounts: 2,
+              unique_providers: 2,
+              min_unique_providers: 2,
+              single_provider_risk: false,
+              priority_inverted: true,
+              priority_order_locked: false,
+              empty_model_mapping_count: 0,
+              health_level: "warning",
+              issues: ["组内优先级倒挂（便宜号排在贵号后面）"],
+              capability_tags: ["cc_max"],
+              accounts: [],
+              standby_candidates: [],
+            },
+          ],
+          pending_actions: [
+            {
+              id: 101,
+              dedup_key: "priority_inverted_group:163",
+              kind: "priority_inverted",
+              severity: "p1",
+              status: "pending",
+              title: "优先级倒挂：CC MAX 特价 按成本重排组内优先级（HJM-CMT-01 等 2 号）",
+              summary: "建议整组按成本分梯队重排：P10:HJM-CMT-01(0.400x) → P20:XT-CMT-01(0.800x)",
+              deep_link: "/autopilot?group_id=163",
+              group_id: 163,
+              group_name: "CC MAX 特价",
+              action_payload_json: JSON.stringify({ op: "rebalance_group_priority", group_id: 163, items: [] }),
+              updated_at: now,
+            },
+            {
+              id: 102,
+              dedup_key: "arbitrage:8:uf:103",
+              kind: "arbitrage_opportunity",
+              severity: "p1",
+              status: "pending",
+              title: "低价套利机会：麻豆·UF专属组",
+              summary: "可前往密钥管理一键建号同步上线。",
+              deep_link: "/channels/keys?channel_id=8",
+              group_id: 103,
+              group_name: "ChatGPT 稳定",
+              action_payload_json: JSON.stringify({ op: "arbitrage_review", channel_id: 8 }),
+              updated_at: now,
+            },
+            {
+              id: 103,
+              dedup_key: "single_provider:152",
+              kind: "single_provider_risk",
+              severity: "p0",
+              status: "pending",
+              title: "分组断流风险：Kimi 当前无可用活跃账号",
+              summary: "暂无已入库合规备胎，请在上游渠道新增可用号源",
+              deep_link: "/channels/key-hub",
+              group_id: 152,
+              group_name: "Kimi",
+              action_payload_json: JSON.stringify({ op: "single_provider_alert", group_id: 152 }),
+              updated_at: now,
+            },
+          ],
+          recent_auto_actions: [],
+          summary: {
+            total_groups: 1,
+            single_provider_count: 0,
+            priority_invert_count: 1,
+            cost_drag_count: 0,
+            empty_model_map_count: 0,
+            pending_action_count: 3,
+            p0_pending_count: 1,
+            auto_applied_24h: 0,
+          },
+          generated_at: now,
+        })
+      }
+      return Promise.resolve({ priority_order_locked: true })
+    })
+
+    render(<AutopilotInboxPanel />)
+    expect(await screen.findByText(/按成本重排组内优先级/)).toBeTruthy()
+    // Only priority_inverted renders 一键采纳; arbitrage_review & single_provider_alert render navigation links instead.
+    expect(screen.getAllByRole("button", { name: "一键采纳" })).toHaveLength(1)
+    expect(screen.getByRole("link", { name: /去密钥管理/ })).toBeTruthy()
+    expect(screen.getByRole("link", { name: /去密钥池/ })).toBeTruthy()
+
+    // Clicking 锁定编排 calls PUT /ohlao/autopilot/contracts/163 and optimistically removes the inverted item.
+    fireEvent.click(screen.getByRole("button", { name: /锁定编排/ }))
+    await waitFor(() => {
+      expect(apiFetchMock).toHaveBeenCalledWith(
+        "/ohlao/autopilot/contracts/163",
+        expect.objectContaining({ method: "PUT" }),
+      )
+    })
+  })
 })
