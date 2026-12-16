@@ -1189,3 +1189,60 @@ func TestRedeemCodeRejectsUnconfirmedReceipts(t *testing.T) {
 		})
 	}
 }
+
+func TestCollectUsageRecordsForRangeResumesFromOffsetRetries429AndAllowsZeroAPIKey(t *testing.T) {
+	origBackoffs := sub2RateLimitBackoffs
+	sub2RateLimitBackoffs = []time.Duration{5 * time.Millisecond, 10 * time.Millisecond}
+	defer func() { sub2RateLimitBackoffs = origBackoffs }()
+
+	var requestedPages []string
+	var hit429Once bool
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v1/usage" {
+			http.NotFound(w, r)
+			return
+		}
+		page := r.URL.Query().Get("page")
+		requestedPages = append(requestedPages, page)
+		if page == "4" && !hit429Once {
+			hit429Once = true
+			w.Header().Set("Retry-After", "")
+			http.Error(w, "Too many requests", http.StatusTooManyRequests)
+			return
+		}
+		switch page {
+		case "1":
+			_, _ = w.Write([]byte(`{"code":0,"data":{"items":[{"id":1,"api_key_id":10,"actual_cost":0.1,"created_at":"2026-12-16T01:00:00+08:00"},{"id":2,"api_key_id":10,"actual_cost":0.2,"created_at":"2026-12-16T01:01:00+08:00"}],"total":8,"page":1,"page_size":2,"pages":4}}`))
+		case "3":
+			// api_key_id == 0 is valid when key was deleted or unkeyed
+			_, _ = w.Write([]byte(`{"code":0,"data":{"items":[{"id":5,"api_key_id":0,"actual_cost":0.5,"created_at":"2026-12-16T03:00:00+08:00"},{"id":6,"api_key_id":10,"actual_cost":0.6,"created_at":"2026-12-16T03:01:00+08:00"}],"total":8,"page":3,"page_size":2,"pages":4}}`))
+		case "4":
+			_, _ = w.Write([]byte(`{"code":0,"data":{"items":[{"id":7,"api_key_id":10,"actual_cost":0.7,"created_at":"2026-12-16T04:00:00+08:00"},{"id":8,"api_key_id":10,"actual_cost":0.8,"created_at":"2026-12-16T04:01:00+08:00"}],"total":8,"page":4,"page_size":2,"pages":4}}`))
+		default:
+			t.Fatalf("unexpected page %s (should have jumped over page 2)", page)
+		}
+	}))
+	defer srv.Close()
+
+	loc := time.FixedZone("Asia/Shanghai", 8*3600)
+	start := time.Date(2026, 12, 16, 0, 0, 0, 0, loc)
+	end := start.AddDate(0, 0, 1)
+	ctx := connector.WithUsageRecordResumeOffset(context.Background(), 6) // 6 records / page_size 2 -> jump to page 3
+	var collected []connector.UsageRecord
+	err := New().CollectUsageRecordsForRange(ctx, &connector.Channel{SiteURL: srv.URL}, &connector.AuthSession{AccessToken: "tok"}, start, end, func(batch []connector.UsageRecord) error {
+		collected = append(collected, batch...)
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("CollectUsageRecordsForRange: %v", err)
+	}
+	if !hit429Once {
+		t.Fatal("expected 429 retry to trigger")
+	}
+	if got := strings.Join(requestedPages, ","); got != "1,3,4,4" {
+		t.Fatalf("requestedPages = %q, want 1,3,4,4", got)
+	}
+	if len(collected) != 6 {
+		t.Fatalf("collected len = %d, want 6", len(collected))
+	}
+}

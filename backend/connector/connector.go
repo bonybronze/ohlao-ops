@@ -460,6 +460,30 @@ type UsageRecordCollector interface {
 	CollectUsageRecordsForRange(context.Context, *Channel, *AuthSession, time.Time, time.Time, func([]UsageRecord) error) error
 }
 
+type usageRecordResumeOffsetCtxKey struct{}
+
+// WithUsageRecordResumeOffset attaches the already-captured record count for a
+// date range so paginated collectors (with sort_order=asc over immutable rows)
+// can resume near the tail instead of re-scanning from page 1 into rate limits.
+func WithUsageRecordResumeOffset(ctx context.Context, capturedCount int64) context.Context {
+	if ctx == nil || capturedCount <= 0 {
+		return ctx
+	}
+	return context.WithValue(ctx, usageRecordResumeOffsetCtxKey{}, capturedCount)
+}
+
+// UsageRecordResumeOffsetFromContext returns the resume record count if present.
+func UsageRecordResumeOffsetFromContext(ctx context.Context) int64 {
+	if ctx == nil {
+		return 0
+	}
+	v, _ := ctx.Value(usageRecordResumeOffsetCtxKey{}).(int64)
+	if v <= 0 {
+		return 0
+	}
+	return v
+}
+
 // RecentKeyUsageSampler fetches at most the newest `limit` billed consumption
 // records for one upstream key after `since` (read-only spot sampling).
 type RecentKeyUsageSampler interface {

@@ -77,7 +77,9 @@ func (s *Service) ScanAllBalances(ctx context.Context) {
 		}
 		if connector.ChannelType(c.Type) == connector.TypeSub2API {
 			date := time.Now().In(time.FixedZone("Asia/Shanghai", 8*60*60)).Format("2006-01-02")
-			if err := s.captureDailyReconciliation(channelCtx, &c, date); err != nil {
+			recCtx, recCancel := context.WithTimeout(ctx, 180*time.Second)
+			defer recCancel()
+			if err := s.captureDailyReconciliation(recCtx, &c, date); err != nil {
 				s.log.Warn("capture open-day usage failed; retained pages will be retried", "channel", c.Name, "err", err)
 			}
 		}
@@ -95,7 +97,7 @@ func (s *Service) CaptureDailyReconciliation(ctx context.Context, boundary time.
 	var failures []error
 	var mu sync.Mutex
 	s.scanChannels(ctx, list, func(c storage.Channel) {
-		channelCtx, cancel := context.WithTimeout(ctx, 90*time.Second)
+		channelCtx, cancel := context.WithTimeout(ctx, 180*time.Second)
 		defer cancel()
 		current, err := s.channels.FindByID(c.ID)
 		if err == nil && !current.MonitorEnabled {
@@ -177,7 +179,11 @@ func (s *Service) captureDailyReconciliation(ctx context.Context, c *storage.Cha
 	// Persist each validated page so a timeout on a later page cannot erase the
 	// evidence already collected. The daily summary below verifies completeness.
 	if collector, ok := conn.(connector.UsageRecordCollector); ok {
-		err := collector.CollectUsageRecordsForRange(ctx, resolved, session, start, end, func(page []connector.UsageRecord) error {
+		collectCtx := ctx
+		if existing, capErr := s.rates.FindChannelUsageCapture(c.ID, previousDate); capErr == nil && existing != nil && existing.RecordCount > 0 {
+			collectCtx = connector.WithUsageRecordResumeOffset(ctx, existing.RecordCount)
+		}
+		err := collector.CollectUsageRecordsForRange(collectCtx, resolved, session, start, end, func(page []connector.UsageRecord) error {
 			records := make([]storage.UsageRecordInput, 0, len(page))
 			for _, record := range page {
 				records = append(records, storage.UsageRecordInput{UpstreamUsageID: record.UpstreamID, APIKeyID: record.APIKeyID, OccurredAt: record.CreatedAt, ActualCost: record.ActualCost, Cost: record.Cost})

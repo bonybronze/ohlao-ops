@@ -486,6 +486,11 @@ func (c *Client) walkSub2UsageRecords(ctx context.Context, ch *connector.Channel
 	startLabel := start.In(loc).Format("2006-01-02")
 	endLabel := inclusiveRangeEndDate(start, end)
 	records := []sub2UsageRecord{}
+	resumeOffset := int64(0)
+	if keyID == nil {
+		resumeOffset = connector.UsageRecordResumeOffsetFromContext(ctx)
+	}
+	jumped := false
 	for page := 1; page <= 10000; page++ {
 		params := url.Values{}
 		if keyID != nil {
@@ -507,7 +512,7 @@ func (c *Client) walkSub2UsageRecords(ctx context.Context, ch *connector.Channel
 			return nil, fmt.Errorf("sub2api usage records decode: %w", err)
 		}
 		for _, record := range raw.Items {
-			if record.ID <= 0 || record.APIKeyID <= 0 || record.CreatedAt.IsZero() {
+			if record.ID <= 0 || record.APIKeyID < 0 || record.CreatedAt.IsZero() {
 				return nil, errors.New("sub2api usage record is missing an immutable identifier")
 			}
 			if keyID != nil && record.APIKeyID != *keyID {
@@ -525,6 +530,13 @@ func (c *Client) walkSub2UsageRecords(ctx context.Context, ch *connector.Channel
 		} else {
 			records = append(records, raw.Items...)
 		}
+		effectivePageSize := raw.PageSize
+		if effectivePageSize <= 0 {
+			effectivePageSize = len(raw.Items)
+		}
+		if effectivePageSize <= 0 {
+			effectivePageSize = sub2UsagePageSize
+		}
 		if raw.Pages > 0 {
 			if page >= raw.Pages {
 				break
@@ -532,10 +544,29 @@ func (c *Client) walkSub2UsageRecords(ctx context.Context, ch *connector.Channel
 			if len(raw.Items) == 0 {
 				return nil, fmt.Errorf("sub2api usage page %d is empty before page %d", page, raw.Pages)
 			}
+			if !jumped && page == 1 && resumeOffset >= int64(effectivePageSize) {
+				// Overlap by one full page to guard against boundary shifts while
+				// skipping already-persisted head pages on rate-limited upstreams.
+				jumpTo := int(resumeOffset / int64(effectivePageSize))
+				if jumpTo > raw.Pages {
+					jumpTo = raw.Pages
+				}
+				if jumpTo > 2 {
+					page = jumpTo - 1 // loop post-statement increments to jumpTo
+				}
+				jumped = true
+			}
 			continue
 		}
-		if raw.Total <= int64(page*sub2UsagePageSize) || len(raw.Items) == 0 {
+		if raw.Total <= int64(page*effectivePageSize) || len(raw.Items) == 0 {
 			break
+		}
+		if !jumped && page == 1 && resumeOffset >= int64(effectivePageSize) {
+			jumpTo := int(resumeOffset / int64(effectivePageSize))
+			if jumpTo > 2 {
+				page = jumpTo - 1
+			}
+			jumped = true
 		}
 	}
 	return records, nil
@@ -1373,26 +1404,75 @@ func (c *Client) RevealAPIKey(ctx context.Context, ch *connector.Channel, sessio
 	return raw.Key, nil
 }
 
+var sub2RateLimitBackoffs = []time.Duration{
+	5 * time.Second,
+	15 * time.Second,
+	30 * time.Second,
+	62 * time.Second,
+}
+
+func parseSub2RetryAfter(header string, fallback time.Duration) time.Duration {
+	header = strings.TrimSpace(header)
+	if header == "" {
+		return fallback
+	}
+	if secs, err := strconv.Atoi(header); err == nil && secs > 0 {
+		d := time.Duration(secs) * time.Second
+		if d > 65*time.Second {
+			d = 65 * time.Second
+		}
+		return d
+	}
+	if t, err := http.ParseTime(header); err == nil {
+		d := time.Until(t)
+		if d > 0 {
+			if d > 65*time.Second {
+				d = 65 * time.Second
+			}
+			return d
+		}
+	}
+	return fallback
+}
+
 func (c *Client) getJSON(ctx context.Context, url string, session *connector.AuthSession) ([]byte, error) {
-	req := c.http.R().SetContext(ctx)
-	if session != nil && session.AccessToken != "" {
-		req.SetHeader("Authorization", "Bearer "+session.AccessToken)
+	maxAttempts := len(sub2RateLimitBackoffs) + 1
+	for attempt := 0; attempt < maxAttempts; attempt++ {
+		req := c.http.R().SetContext(ctx)
+		if session != nil && session.AccessToken != "" {
+			req.SetHeader("Authorization", "Bearer "+session.AccessToken)
+		}
+		resp, err := req.Get(url)
+		if err != nil {
+			return nil, err
+		}
+		if resp.StatusCode() == http.StatusTooManyRequests && attempt < len(sub2RateLimitBackoffs) {
+			wait := parseSub2RetryAfter(resp.Header().Get("Retry-After"), sub2RateLimitBackoffs[attempt])
+			if deadline, ok := ctx.Deadline(); ok && time.Until(deadline) <= wait+time.Second {
+				return nil, connector.HTTPStatusError(resp.StatusCode(), resp.Body())
+			}
+			timer := time.NewTimer(wait)
+			select {
+			case <-ctx.Done():
+				timer.Stop()
+				return nil, ctx.Err()
+			case <-timer.C:
+			}
+			continue
+		}
+		if resp.IsError() {
+			return nil, connector.HTTPStatusError(resp.StatusCode(), resp.Body())
+		}
+		var wrapped sub2Resp
+		if err := json.Unmarshal(resp.Body(), &wrapped); err != nil {
+			return nil, fmt.Errorf("decode: %w", err)
+		}
+		if wrapped.Code != 0 {
+			return nil, errors.New(wrapped.Message)
+		}
+		return wrapped.Data, nil
 	}
-	resp, err := req.Get(url)
-	if err != nil {
-		return nil, err
-	}
-	if resp.IsError() {
-		return nil, connector.HTTPStatusError(resp.StatusCode(), resp.Body())
-	}
-	var wrapped sub2Resp
-	if err := json.Unmarshal(resp.Body(), &wrapped); err != nil {
-		return nil, fmt.Errorf("decode: %w", err)
-	}
-	if wrapped.Code != 0 {
-		return nil, errors.New(wrapped.Message)
-	}
-	return wrapped.Data, nil
+	return nil, errors.New("sub2api request exhausted rate-limit retries")
 }
 
 type sub2APIKeyUsagePayload struct {

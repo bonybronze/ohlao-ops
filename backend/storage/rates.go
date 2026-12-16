@@ -497,7 +497,7 @@ func (r *Rates) CaptureChannelUsageRecords(channelID uint, costDate string, reco
 	}
 	rows := make([]ChannelUsageRecord, 0, len(records))
 	for _, record := range records {
-		if record.UpstreamUsageID <= 0 || record.APIKeyID <= 0 || record.OccurredAt.IsZero() || record.OccurredAt.In(trendLocation).Format("2006-01-02") != costDate {
+		if record.UpstreamUsageID <= 0 || record.APIKeyID < 0 || record.OccurredAt.IsZero() || record.OccurredAt.In(trendLocation).Format("2006-01-02") != costDate {
 			return false, fmt.Errorf("invalid upstream usage record or capture date")
 		}
 		rows = append(rows, ChannelUsageRecord{ChannelID: channelID, UpstreamUsageID: record.UpstreamUsageID, APIKeyID: record.APIKeyID, CostDate: costDate, OccurredAt: record.OccurredAt, ActualCost: record.ActualCost, Cost: record.Cost, CapturedAt: capturedAt})
