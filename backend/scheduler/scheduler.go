@@ -599,10 +599,25 @@ func (s *Scheduler) runRetention() {
 
 	if r.DispatchEventsDays > 0 && s.adaptiveStates != nil {
 		cutoff := now.AddDate(0, 0, -r.DispatchEventsDays)
-		if n, err := s.adaptiveStates.DeleteEventsBefore(context.Background(), cutoff); err != nil {
+		ctx, cancel := s.newJobContext(2 * time.Minute)
+		n, err := s.adaptiveStates.DeleteEventsBefore(ctx, cutoff)
+		cancel()
+		if err != nil {
 			s.log.Warn("retention adaptive_dispatch_events failed", "err", err)
 		} else if n > 0 {
 			s.log.Info("retention adaptive_dispatch_events deleted", "rows", n, "before", cutoff)
+		}
+	}
+
+	if s.opsDB != nil {
+		ctx, cancel := s.newJobContext(3 * time.Minute)
+		deleted, err := storage.RunRetentionMaintenance(ctx, s.opsDB, now)
+		cancel()
+		if err != nil {
+			s.log.Warn("retention operational maintenance partial failure", "err", err)
+		}
+		if len(deleted) > 0 {
+			s.log.Info("retention operational maintenance completed", "deleted", deleted)
 		}
 	}
 }

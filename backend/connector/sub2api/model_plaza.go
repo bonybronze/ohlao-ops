@@ -31,6 +31,9 @@ func (c *Client) GetModelPlaza(ctx context.Context, ch *connector.Channel, sessi
 		}
 	}
 	if err != nil {
+		if connector.IsUnsupportedError(err) {
+			return nil, fmt.Errorf("sub2api model plaza (%w): %w", connector.ErrUnsupported, err)
+		}
 		return nil, fmt.Errorf("sub2api model plaza: %w", err)
 	}
 	var plaza struct {

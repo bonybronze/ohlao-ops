@@ -481,7 +481,7 @@ export function ChannelRechargeDialog({
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <Button type="button" size="sm" className="gap-1.5" asChild>
+          <Button size="sm" className="gap-1.5" asChild>
             <a href={externalBuyURL} target="_blank" rel="noopener noreferrer">
               <ExternalLink className="size-3.5" />
               打开外部充值

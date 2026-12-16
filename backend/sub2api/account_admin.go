@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/bejix/upstream-ops/backend/connector"
 )
 
 // CreateAccountRequest maps directly to Sub2API POST /api/v1/admin/accounts payload.
@@ -83,7 +85,10 @@ type httpAccountAdminClient struct {
 // NewAccountAdminClient builds a Sub2API HTTP Admin API client for account lifecycle writes.
 func NewAccountAdminClient(baseURL, adminAPIKey string, client *http.Client) AccountAdminClient {
 	if client == nil {
-		client = &http.Client{Timeout: 12 * time.Second}
+		client = &http.Client{
+			Timeout:   12 * time.Second,
+			Transport: connector.PooledTransport(),
+		}
 	}
 	return &httpAccountAdminClient{
 		baseURL: strings.TrimRight(strings.TrimSpace(baseURL), "/"),

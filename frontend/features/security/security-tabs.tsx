@@ -428,7 +428,10 @@ export function SecurityDetailTabs({
                       <span className="font-medium text-foreground">{au.plain_label}</span>
                       <span className="font-mono text-[0.75rem] text-muted-foreground">{au.actor_masked || "system"}</span>
                     </div>
-                    <p className="truncate font-mono text-[0.75rem] text-muted-foreground">
+                    <p
+                      className="truncate font-mono text-[0.75rem] text-muted-foreground"
+                      title={`${au.action} · ${au.client_ip} · HTTP ${au.status_code}`}
+                    >
                       {au.action} · {au.client_ip} · HTTP {au.status_code}
                     </p>
                   </div>

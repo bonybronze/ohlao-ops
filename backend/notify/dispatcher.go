@@ -370,6 +370,11 @@ func (d *Dispatcher) suppress(msg Message) bool {
 		cooldown = policy.RateMarginInversionCooldown
 	case storage.EventMonitorFailed:
 		cooldown = policy.RateMarginInversionCooldown
+	case storage.EventLoginFailed:
+		cooldown = policy.RateMarginInversionCooldown
+		if cooldown <= 0 {
+			cooldown = 30 * time.Minute
+		}
 	case storage.EventSubscriptionDailyLow, storage.EventSubscriptionWeeklyLow, storage.EventSubscriptionMonthlyLow, storage.EventSubscriptionExpiring:
 		cooldown = policy.SubscriptionAlertCooldown
 	case storage.EventSchedulerKeyErrorRateHigh:

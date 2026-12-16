@@ -90,10 +90,9 @@ func (r *Notifications) ListLogsPage(page, pageSize int) ([]NotificationLog, int
 	return list, total, nil
 }
 
-// DeleteLogsBefore 删除 sent_at < cutoff 的通知日志，返回删除行数。
+// DeleteLogsBefore 分批删除 sent_at < cutoff 的通知日志，返回删除行数。
 func (r *Notifications) DeleteLogsBefore(cutoff time.Time) (int64, error) {
-	res := r.db.Where("sent_at < ?", cutoff).Delete(&NotificationLog{})
-	return res.RowsAffected, res.Error
+	return BatchDeleteByID(r.db, &NotificationLog{}, "sent_at < ?", cutoff)
 }
 
 // TryClaimCooldown 原子地尝试占用 (channelID, event) 的发送名额。

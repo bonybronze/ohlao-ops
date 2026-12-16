@@ -22,7 +22,7 @@ import { apiFetch } from "@/lib/api"
 import type { AppVersion } from "@/lib/api-types"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import { useAppVersion, useOHLaoAutopilotOverview, useSystemCapabilities } from "@/lib/queries"
-import { workspaceNavigationGroups, workspaceSection } from "@/lib/ops-navigation"
+import { workspaceNavigationGroups, workspaceSection, workspaceSidebarSubPath } from "@/lib/ops-navigation"
 import { cn, safeStorageGet, safeStorageSet } from "@/lib/utils"
 
 const SIDEBAR_GROUPS_STORAGE_KEY = "ohlao_ops_sidebar_groups_v1"
@@ -140,12 +140,7 @@ export function WorkspaceSidebar() {
                 {group.items.map((item) => {
                   const hasChildren = Boolean(item.children && item.children.length > 0)
                   const inSection = activeSection === item.path
-                  const normalizedPath =
-                    location.pathname === "/ledger/today"
-                      ? "/analysis"
-                      : location.pathname === "/rates/pricing"
-                        ? "/channels/pricing"
-                        : location.pathname
+                  const normalizedPath = workspaceSidebarSubPath(location.pathname)
                   const matchedChild = item.children?.some((sub) => sub.path === normalizedPath) ?? false
                   const isOpen = hasChildren && (inSection || Boolean(expandedGroups[item.path]))
                   return (

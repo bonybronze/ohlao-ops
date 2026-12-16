@@ -200,7 +200,7 @@ export function GroupRateMonitorPanel({
   loading: boolean
   onRefresh: () => void
 }) {
-  const [selectedGroup, setSelectedGroup] = useState<GroupRateMonitorCard | null>(null)
+  const [selectedGroupKeyState, setSelectedGroupKeyState] = useState<string | null>(null)
   const [showRateErrors, setShowRateErrors] = useState(false)
   const [busyAccount, setBusyAccount] = useState<number | null>(null)
   const [gridColumns, setGridColumns] = useState<RateGridColumnCount>("4")
@@ -211,6 +211,13 @@ export function GroupRateMonitorPanel({
     () => buildGroupRateMonitor(entries),
     [entries],
   )
+  const selectedGroup = useMemo(
+    () => (selectedGroupKeyState ? groups.find((g) => groupRateCardKey(g) === selectedGroupKeyState) ?? null : null),
+    [groups, selectedGroupKeyState],
+  )
+  const setSelectedGroup = (group: GroupRateMonitorCard | null) => {
+    setSelectedGroupKeyState(group ? groupRateCardKey(group) : null)
+  }
   const inverted = groups.reduce((sum, group) => sum + group.inverted_count, 0)
   const inactiveInverted = groups.reduce((sum, group) => sum + group.inactive_inverted_count, 0)
   const exemptInverted = groups.reduce((sum, group) => sum + group.exempt_inverted_count, 0)

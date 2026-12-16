@@ -69,8 +69,9 @@ export function PricingChannelCardsGrid({
       {channels.map((ch) => {
         const meta = statusMeta(ch.health_status)
         const mono = channelMonogram(ch.channel_name)
-        const topGroups = ch.groups.slice(0, 5)
-        const moreGroups = Math.max(0, ch.groups.length - topGroups.length)
+        const groups = ch.groups ?? []
+        const topGroups = groups.slice(0, 5)
+        const moreGroups = Math.max(0, groups.length - topGroups.length)
         const activeHeadline =
           ch.ratio_drift_pct != null
             ? formatDriftPct(ch.ratio_drift_pct)
@@ -83,9 +84,18 @@ export function PricingChannelCardsGrid({
         return (
           <Card
             key={ch.channel_id}
+            role="button"
+            tabIndex={0}
+            aria-label={`查看渠道 ${ch.channel_name} 实扣核验明细`}
             onClick={() => onSelectChannel(ch.channel_id)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault()
+                onSelectChannel(ch.channel_id)
+              }
+            }}
             className={cn(
-              "ops-surface ops-card-motion ops-cv-card group flex cursor-pointer flex-col justify-between rounded-[var(--ui-panel-radius)] border py-0 shadow-none transition-colors hover:border-brand/50",
+              "ops-surface ops-card-motion ops-cv-card group flex cursor-pointer flex-col justify-between rounded-[var(--ui-panel-radius)] border py-0 shadow-none transition-colors hover:border-brand/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/45",
               meta.cardBorder,
               ch.health_status === "abnormal"
                 ? "ops-card-breathe-danger"
@@ -108,8 +118,13 @@ export function PricingChannelCardsGrid({
                     {mono.letter}
                   </div>
                   <div className="min-w-0">
-                    <h2 className="truncate text-sm font-semibold text-foreground">{ch.channel_name}</h2>
-                    <p className="mt-0.5 truncate font-mono text-[0.75rem] text-muted-foreground">
+                    <h2 className="truncate text-sm font-semibold text-foreground" title={ch.channel_name}>
+                      {ch.channel_name}
+                    </h2>
+                    <p
+                      className="mt-0.5 truncate font-mono text-[0.75rem] text-muted-foreground"
+                      title={`${ch.site_host || ch.channel_type} · ¥${decimal(ch.effective_quota_cny_rate, 2)}/刀`}
+                    >
                       {ch.site_host || ch.channel_type} · ¥{decimal(ch.effective_quota_cny_rate, 2)}/刀
                     </p>
                   </div>

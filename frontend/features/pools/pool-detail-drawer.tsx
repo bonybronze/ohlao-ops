@@ -245,13 +245,13 @@ export function AccountLedgerSiteSection({ site }: { site: OwnedSite }) {
         </div>
       </div>
 
-      {data ? (
+      {data?.summary ? (
         <div className="mt-3 grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
-          <LedgerMetric label="账号" value={`${data.summary.active_accounts}/${data.summary.total_accounts}`} />
-          <LedgerMetric label="请求" value={formatCompactNumber(data.summary.total_requests)} />
-          <LedgerMetric label="成功/失败" value={`${formatCompactNumber(data.summary.success_requests)}/${formatCompactNumber(data.summary.failure_requests)}`} tone={data.summary.failure_requests > 0 ? "warning" : "success"} />
-          <LedgerMetric label="总 Token" value={formatCompactNumber(data.summary.total_tokens)} />
-          <LedgerMetric label="缓存 Token" value={formatCompactNumber(data.summary.cached_tokens)} />
+          <LedgerMetric label="账号" value={`${data.summary.active_accounts ?? 0}/${data.summary.total_accounts ?? 0}`} />
+          <LedgerMetric label="请求" value={formatCompactNumber(data.summary.total_requests ?? 0)} />
+          <LedgerMetric label="成功/失败" value={`${formatCompactNumber(data.summary.success_requests ?? 0)}/${formatCompactNumber(data.summary.failure_requests ?? 0)}`} tone={(data.summary.failure_requests ?? 0) > 0 ? "warning" : "success"} />
+          <LedgerMetric label="总 Token" value={formatCompactNumber(data.summary.total_tokens ?? 0)} />
+          <LedgerMetric label="缓存 Token" value={formatCompactNumber(data.summary.cached_tokens ?? 0)} />
           <LedgerMetric
             label="扣费请求"
             value={formatCompactNumber(data.summary.gateway_requests ?? 0)}
@@ -259,9 +259,9 @@ export function AccountLedgerSiteSection({ site }: { site: OwnedSite }) {
           />
         </div>
       ) : null}
-      {data?.summary.gateway_source || data?.summary.gateway_billing_error || data?.source?.error ? (
+      {data?.summary?.gateway_source || data?.summary?.gateway_billing_error || data?.source?.error ? (
         <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/10 px-3 py-2 text-xs text-muted-foreground">
-          {data.summary.gateway_source ? (
+          {data?.summary?.gateway_source ? (
             <>
               <Badge variant="outline" className="border-success/30 text-success">
                 来源 {data.summary.gateway_source.toUpperCase()}
@@ -275,7 +275,7 @@ export function AccountLedgerSiteSection({ site }: { site: OwnedSite }) {
               ) : null}
             </>
           ) : null}
-          {data.summary.gateway_billing_error ? (
+          {data?.summary?.gateway_billing_error ? (
             <details className="min-w-0 max-w-full text-warning">
               <summary className="cursor-pointer truncate" title={data.summary.gateway_billing_error}>扣费读取异常：查看详细错误</summary>
               <p className="mt-1 max-h-20 overflow-auto break-words leading-5">{data.summary.gateway_billing_error}</p>

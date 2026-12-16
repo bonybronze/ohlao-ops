@@ -865,7 +865,8 @@ func collectOHLaoDailyAccountingRaw(ctx context.Context, d *Deps, date time.Time
 
 	var externalCost float64
 	if err := d.DB.WithContext(ctx).Table("ohlao_business_external_costs").
-		Where("cost_date = ?", r.StartLabel).Select("coalesce(sum(amount), 0)").Scan(&externalCost).Error; err != nil {
+		Where("cost_date = ? AND cost_category <> ? AND entity_kind <> ?", r.StartLabel, "monthly_adjustment", "monthly_close_evidence").
+		Select("coalesce(sum(amount), 0)").Scan(&externalCost).Error; err != nil {
 		return ohlaoDailyAccountingRawSnapshotInput{}, err
 	}
 	channelCost := 0.0

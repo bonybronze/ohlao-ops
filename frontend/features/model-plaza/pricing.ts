@@ -97,10 +97,23 @@ export interface FormattedStandardPrice {
   secondary?: string
   extraLines?: string[]
   isDefaultOfficial: boolean
+  isPeakValley?: boolean
+  peakValleyLabel?: string
   isMismatch: boolean
   mismatchLabel?: string
   cnTag?: string
   hasPrice: boolean
+}
+
+export function inferOfferUnitSuffix(row: EnrichedUpstreamModelOffer): string {
+  const meta = parseJSON<PricingMeta>(row.PricingJSON) ?? {}
+  const rawUnit = (meta.unit || "").toLowerCase()
+  if (rawUnit === "second" || (row.BillingMode || "").toLowerCase() === "per_second" || row.BillingKind === "per_second") {
+    return "秒"
+  }
+  if (rawUnit === "image") return "张"
+  if (rawUnit === "count") return "条"
+  return "次"
 }
 
 function formatWeixiangOrUnit(row: EnrichedUpstreamModelOffer): FormattedStandardPrice {
@@ -232,14 +245,22 @@ export function formatStandardOfferPrice(row: EnrichedUpstreamModelOffer): Forma
 
   // 2. 固定单价（微象 / NewAPI 按次）
   if (row.ModelPrice > 0) {
-    return formatWeixiangOrUnit(row)
+    const formatted = formatWeixiangOrUnit(row)
+    return {
+      ...formatted,
+      isMismatch: mismatch,
+      mismatchLabel: mismatch ? row.price_vs_official_note || "与官价不一致" : undefined,
+      cnTag,
+    }
   }
   if (row.PerRequestPrice > 0) {
     return {
       primary: `${fmtCompactPrice(row.PerRequestPrice, "USD")} / 次`,
-      secondary: "上游标准按次价",
+      secondary: row.price_vs_official_note || "上游标准按次价",
       isDefaultOfficial: false,
-      isMismatch: false,
+      isMismatch: mismatch,
+      mismatchLabel: mismatch ? row.price_vs_official_note || "与官价不一致" : undefined,
+      cnTag,
       hasPrice: true,
     }
   }
@@ -248,13 +269,21 @@ export function formatStandardOfferPrice(row: EnrichedUpstreamModelOffer): Forma
   const stdIn = row.standard_input_per_1m > 0 ? row.standard_input_per_1m : row.InputPrice * 1_000_000
   const stdOut = row.standard_output_per_1m > 0 ? row.standard_output_per_1m : row.OutputPrice * 1_000_000
   if (stdIn > 0 || stdOut > 0) {
+    const isPeakValley = row.price_vs_official_status === "peak_valley"
     const primary = fmtTokenPair(stdIn, stdOut, { isCN: row.is_cn_model, cnMode: row.cn_conversion_mode })
     const refLabelSource = row.reference_source ? REFERENCE_SOURCE_LABELS[row.reference_source] ?? "基准官价" : "基准官价"
     const hasRef = row.reference_input_per_1m > 0 || row.reference_output_per_1m > 0
+    // 若国模主站基准本身按汇率折美元（ref <= $2/$8 且上游是 1:1 人民币），按 fx_usd 显示基准带 $；否则默认按国模 1:1 展示
+    const refCNMode =
+      row.is_cn_model &&
+      row.cn_conversion_mode === "cny_1to1" &&
+      row.standard_price_multiplier >= 4.5
+        ? "fx_usd"
+        : "cny_1to1"
     const refPair = hasRef
       ? fmtTokenPair(row.reference_input_per_1m, row.reference_output_per_1m, {
           isCN: row.is_cn_model,
-          cnMode: "cny_1to1",
+          cnMode: refCNMode,
         })
       : ""
     let secondary = "每百万 Token 标准价"
@@ -267,6 +296,8 @@ export function formatStandardOfferPrice(row: EnrichedUpstreamModelOffer): Forma
       primary,
       secondary,
       isDefaultOfficial: false,
+      isPeakValley,
+      peakValleyLabel: isPeakValley ? "峰谷官价" : undefined,
       isMismatch: mismatch,
       mismatchLabel: mismatch ? row.price_vs_official_note || "与官价不一致" : undefined,
       cnTag,

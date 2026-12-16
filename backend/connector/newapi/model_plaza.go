@@ -52,10 +52,14 @@ func (c *Client) GetModelPlaza(ctx context.Context, ch *connector.Channel, sessi
 	if err != nil {
 		// 部分站点（如 llmnex）的 /api/pricing 要求登录态，公开访问返回 401。
 		var statusErr *connector.HTTPStatusErr
-		if errors.As(err, &statusErr) && statusErr.StatusCode == http.StatusUnauthorized && session != nil && session.AccessToken != "" {
+		if errors.As(err, &statusErr) && statusErr.StatusCode == http.StatusUnauthorized && session != nil &&
+			(strings.TrimSpace(session.AccessToken) != "" || strings.TrimSpace(session.Cookie) != "") {
 			raw, err = c.getRaw(ctx, site+"/api/pricing", session)
 		}
 		if err != nil {
+			if connector.IsUnsupportedError(err) {
+				return nil, fmt.Errorf("newapi pricing (%w): %w", connector.ErrUnsupported, err)
+			}
 			return nil, fmt.Errorf("newapi pricing: %w", err)
 		}
 	}
@@ -112,6 +116,13 @@ func (c *Client) GetModelPlaza(ctx context.Context, ch *connector.Channel, sessi
 			if group != "" {
 				groupSeen[group] = true
 			}
+			endpoints := make([]string, 0, len(item.SupportedEndpointTypes))
+			for _, ep := range item.SupportedEndpointTypes {
+				if trimmed := strings.TrimSpace(ep); trimmed != "" {
+					endpoints = append(endpoints, trimmed)
+				}
+			}
+			sort.Strings(endpoints)
 			entry := connector.ModelPlazaModel{
 				GroupName:       group,
 				Platform:        "newapi",
@@ -120,7 +131,7 @@ func (c *Client) GetModelPlaza(ctx context.Context, ch *connector.Channel, sessi
 				Vendor:          vendors[item.VendorID],
 				BillingMode:     strings.TrimSpace(item.BillingMode),
 				BillingExpr:     strings.TrimSpace(item.BillingExpr),
-				Endpoints:       append([]string{}, item.SupportedEndpointTypes...),
+				Endpoints:       endpoints,
 				Groups:          normalizePlazaGroups(item.EnableGroups),
 				ModelRatio:      item.ModelRatio,
 				CompletionRatio: item.CompletionRatio,

@@ -7,6 +7,7 @@ import {
   Play,
   RotateCcw,
   Save,
+  ShieldCheck,
   SlidersHorizontal,
   TrendingUp,
 } from "lucide-react"
@@ -24,6 +25,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { KpiMetricCard } from "@/components/ui/kpi-metric-card"
 import { PageHeader } from "@/components/ui/page-header"
+import { RouteViewTabs } from "@/components/ui/route-view-tabs"
 import { Switch } from "@/components/ui/switch"
 import {
   Table,
@@ -130,6 +132,8 @@ export function AutoPricingPage() {
   const [runningApply, setRunningApply] = useState(false)
   const [busyGroupId, setBusyGroupId] = useState<number | null>(null)
   const [editingRule, setEditingRule] = useState<RuleDraft | null>(null)
+  const [groupFilter, setGroupFilter] = useState<"all" | "needs_raise" | "elevated">("all")
+  const eventsSectionRef = useRef<HTMLDivElement | null>(null)
   const { confirm, dialog: confirmDialog } = useConfirm()
 
   useEffect(() => {
@@ -335,6 +339,12 @@ export function AutoPricingPage() {
 
   const canWrite = overview?.can_write ?? false
   const groups = overview?.groups ?? []
+  const visibleGroups =
+    groupFilter === "needs_raise"
+      ? groups.filter((g) => g.recommended_action === "raise" || g.status === "recommend_raise" || g.status === "capped_blocked")
+      : groupFilter === "elevated"
+        ? groups.filter((g) => g.elevated || g.status === "elevated_holding" || g.status === "recommend_restore" || g.recommended_action === "restore_baseline")
+        : groups
   const events = overview?.events ?? []
   const summary = overview?.summary
   const actionableCount = groups.filter((g) => g.recommended_action !== "none").length
@@ -343,8 +353,18 @@ export function AutoPricingPage() {
     <div className="space-y-4">
       <PageHeader
         icon={<TrendingUp className="size-4" />}
-        title="自动调价保供"
+        title="自动调价"
         description="优先展示缺号分组水位与加价试算建议，全局默认参数与审计流置于下方"
+        filters={
+          <RouteViewTabs
+            ariaLabel="倍率与调价视图切换"
+            activePath="/rates/auto-pricing"
+            items={[
+              { to: "/rates", label: "倍率守护", icon: ShieldCheck },
+              { to: "/rates/auto-pricing", label: "自动调价", icon: TrendingUp },
+            ]}
+          />
+        }
         status={
           overview?.generated_at ? <span>刷新于 {relativeTime(overview.generated_at)}</span> : undefined
         }
@@ -428,6 +448,9 @@ export function AutoPricingPage() {
           hint={`封顶受限 ${summary?.capped_blocked_count ?? 0} 个`}
           progressPercent={Math.round(((summary?.needs_raise_count ?? 0) / Math.max(1, summary?.total_groups ?? 1)) * 100)}
           progressClassName="bg-warning/80"
+          active={groupFilter === "needs_raise"}
+          title="点击筛选缺号待加价分组"
+          onClick={() => setGroupFilter((prev) => (prev === "needs_raise" ? "all" : "needs_raise"))}
         />
 
         <KpiMetricCard
@@ -437,6 +460,9 @@ export function AutoPricingPage() {
           valueClassName="text-brand"
           value={summary?.elevated_groups_count ?? 0}
           hint={`具备回落原价条件 ${summary?.restore_ready_count ?? 0} 个`}
+          active={groupFilter === "elevated"}
+          title="点击筛选抬价保供运行中分组"
+          onClick={() => setGroupFilter((prev) => (prev === "elevated" ? "all" : "elevated"))}
         />
 
         <KpiMetricCard
@@ -446,13 +472,27 @@ export function AutoPricingPage() {
           valueClassName="text-success"
           value={summary?.recent_recovered_total ?? 0}
           hint={`近 ${events.length} 次调价累计恢复`}
+          title="点击定位至最近保供调价审计记录"
+          onClick={() => eventsSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
       </div>
 
       {/* 首屏主角：分组水位与建议表 */}
       <Card className="ops-surface border shadow-none">
-        <CardHeader className="pb-2">
+        <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
           <CardTitle className="text-sm font-semibold">各分组实时可用水位与自动调价试算</CardTitle>
+          {groupFilter !== "all" ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-7 gap-1 px-2 text-xs text-muted-foreground"
+              onClick={() => setGroupFilter("all")}
+            >
+              <RotateCcw className="size-3" />
+              显示全部 ({groups.length})
+            </Button>
+          ) : null}
         </CardHeader>
         <CardContent className="p-0">
           <div className="overflow-x-auto">
@@ -476,14 +516,18 @@ export function AutoPricingPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {groups.length === 0 ? (
+                {visibleGroups.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={6} className="py-8 text-center text-sm text-muted-foreground">
-                      {overviewQuery.loading ? "正在加载 Sub2API 分组水位..." : "未检测到活跃分组。"}
+                      {overviewQuery.loading
+                        ? "正在加载 Sub2API 分组水位..."
+                        : groupFilter !== "all"
+                          ? "当前筛选条件下没有匹配分组。"
+                          : "未检测到活跃分组。"}
                     </TableCell>
                   </TableRow>
                 ) : (
-                  groups.map((g) => {
+                  visibleGroups.map((g) => {
                     const meta = statusBadgeMeta(g.status)
                     const busy = busyGroupId === g.group_id
                     return (
@@ -717,7 +761,8 @@ export function AutoPricingPage() {
       </Card>
 
       {/* 调价审计流水 */}
-      <Card className="ops-surface border shadow-none">
+      <div ref={eventsSectionRef}>
+        <Card className="ops-surface border shadow-none">
         <CardHeader className="pb-2">
           <CardTitle className="flex items-center gap-2 text-sm font-semibold">
             <CheckCircle2 className="size-4 text-success" />
@@ -781,6 +826,7 @@ export function AutoPricingPage() {
           </div>
         </CardContent>
       </Card>
+      </div>
 
       {/* 单组规则弹窗 */}
       <Dialog open={editingRule != null} onOpenChange={(open) => !open && setEditingRule(null)}>

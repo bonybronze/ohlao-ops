@@ -84,11 +84,8 @@ describe('ops-navigation', () => {
     expect(channels?.children?.map((c) => c.path)).toEqual([
       '/channels',
       '/channels/key-hub',
-      '/channels/keys',
       '/channels/models',
-      '/channels/pricing',
       '/rates',
-      '/rates/auto-pricing',
     ])
     expect(analysis?.children?.map((c) => c.path)).toEqual(['/analysis', '/analysis/channels'])
     expect(ledger?.children?.map((c) => c.path)).toEqual([
@@ -105,6 +102,8 @@ describe('ops-navigation', () => {
     expect(commandPaths).toContain('/channels/key-hub')
     expect(commandPaths).toContain('/channels/keys')
     expect(commandPaths).toContain('/channels/models')
+    expect(commandPaths).toContain('/channels/pricing')
+    expect(commandPaths).toContain('/rates/auto-pricing')
     expect(commandPaths).toContain('/proxy-pools')
     expect(commandPaths).toContain('/captcha')
     expect(commandPaths).toContain('/notifications')

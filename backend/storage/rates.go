@@ -733,21 +733,18 @@ func (r *Rates) saveChannelCostDaily(channelID uint, costDate string, cost float
 	return source, nil
 }
 
-// DeleteBalanceSnapshotsBefore 删除 sampled_at < cutoff 的余额快照，返回删除行数。
+// DeleteBalanceSnapshotsBefore 分批删除 sampled_at < cutoff 的余额快照，返回删除行数。
 func (r *Rates) DeleteBalanceSnapshotsBefore(cutoff time.Time) (int64, error) {
-	res := r.db.Where("sampled_at < ?", cutoff).Delete(&BalanceSnapshot{})
-	return res.RowsAffected, res.Error
+	return BatchDeleteByID(r.db, &BalanceSnapshot{}, "sampled_at < ?", cutoff)
 }
 
-// DeleteCostSnapshotsBefore 删除 sampled_at < cutoff 的消费快照，返回删除行数。
+// DeleteCostSnapshotsBefore 分批删除 sampled_at < cutoff 的消费快照，返回删除行数。
 func (r *Rates) DeleteCostSnapshotsBefore(cutoff time.Time) (int64, error) {
-	res := r.db.Where("sampled_at < ?", cutoff).Delete(&CostSnapshot{})
-	return res.RowsAffected, res.Error
+	return BatchDeleteByID(r.db, &CostSnapshot{}, "sampled_at < ?", cutoff)
 }
 
 func (r *Rates) DeleteChannelReconciliationSnapshotsBefore(cutoff time.Time) (int64, error) {
-	res := r.db.Where("sampled_at < ?", cutoff).Delete(&ChannelReconciliationSnapshot{})
-	return res.RowsAffected, res.Error
+	return BatchDeleteByID(r.db, &ChannelReconciliationSnapshot{}, "sampled_at < ?", cutoff)
 }
 
 // BalanceHistory 倒序拉取余额历史。

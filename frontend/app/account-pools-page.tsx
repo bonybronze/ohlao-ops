@@ -171,6 +171,9 @@ export default function AccountPoolsPage() {
             </>
           }
           hint={`已接入 ${kindBuckets.length} 类号池协议`}
+          active={kindFilter === "all"}
+          title="点击重置筛选查看全部外部号池"
+          onClick={() => setKindFilter("all")}
         />
         <KpiMetricCard
           className="ops-surface"

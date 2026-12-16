@@ -271,7 +271,7 @@ export default function DailyAccountingView() {
         method: "POST",
         body: JSON.stringify({ business_date: draft.businessDate, channel_ids: [channelID] }),
       })
-      const collected = result.items.find((item) => item.channel_id === channelID)
+      const collected = (result.items ?? []).find((item) => item.channel_id === channelID)
       if (!collected) throw new Error("上游没有返回该渠道的采集结果")
       setDraft((current) => {
         if (!current || current.businessDate !== result.business_date) return current
@@ -508,7 +508,11 @@ export default function DailyAccountingView() {
         </div>
       ) : null}
 
-      <DailyAccountingKpiRow summary={summary} rangeLabel={snapshot?.range_label} />
+      <DailyAccountingKpiRow
+        summary={summary}
+        rangeLabel={snapshot?.range_label}
+        onOpenExternalCosts={() => setExternalCostsOpen(true)}
+      />
 
       {closureItems.length > 0 ? (
         <section className="space-y-2.5">

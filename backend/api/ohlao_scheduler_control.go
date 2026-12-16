@@ -638,6 +638,7 @@ func loadOHLaoSchedulerStrategy(ctx context.Context, db *sql.DB) (ohlaoScheduler
 			{Key: "session_sticky", Label: "会话粘性", Value: parseSchedulerFloat(values["openai_advanced_scheduler_weight_session_sticky"])},
 		},
 		OpenAIFastPolicy: parseOHLaoOpenAIFastPolicy(values[schedulerOpenAIFastPolicySettingKey]),
+		PriorityPresets:  config.DefaultSchedulerPriorityPresets(),
 	}
 
 	var latestOutbox sql.NullTime

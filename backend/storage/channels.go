@@ -74,12 +74,24 @@ func (r *Channels) Delete(id uint) error {
 			&BalanceSnapshot{},
 			&CostSnapshot{},
 			&ChannelCostDaily{},
+			&ChannelUsageRecord{},
+			&ChannelUsageCapture{},
+			&ChannelReconciliationSnapshot{},
+			&ChannelRechargeTotal{},
+			&ChannelRechargeSnapshot{},
+			&OHLaoAdaptiveAccountCostDaily{},
+			&OHLaoUpstreamKeySnapshot{},
+			&OHLaoAutopilotAction{},
+			&OHLaoChannelProfitReconciliation{},
 			&MonitorLog{},
 			&NotificationCooldown{},
 			&UpstreamAnnouncement{},
 			&UpstreamModel{},
 			&UpstreamModelChange{},
 		} {
+			if !tx.Migrator().HasTable(model) {
+				continue
+			}
 			if err := tx.Where("channel_id = ?", id).Delete(model).Error; err != nil {
 				return err
 			}

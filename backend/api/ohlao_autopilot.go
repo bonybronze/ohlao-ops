@@ -992,6 +992,9 @@ func buildOHLaoGroupEconomicsMatrix(
 
 		netSell := roundAutoPricingFloat(g.SellRate * (1 - policy.SellerDiscountFactorPct/100.0))
 		accs := accountsByGroup[g.ID]
+		if accs == nil {
+			accs = []OHLaoGroupEconomicsAccount{}
+		}
 		// Skip empty/test shell groups that have no active accounts, no explicit supply contract, and no recent 7d traffic.
 		if len(accs) == 0 && !hasContract && !groupHasRecentUsage(ctx, subDB, g.ID) {
 			continue
@@ -1318,9 +1321,8 @@ func isExcludedFreeAccountName(name string) bool {
 
 // RunOHLaoAutopilotCycle runs one ordered single-loop reconciliation:
 // customer sample hints -> group matrix diagnostics -> T0 stop-loss/priority rebalance -> T1 standby promotion.
+// All slow upstream HTTP reads run outside autopilotMutationMu so manual actions never stall behind periodic scans.
 func RunOHLaoAutopilotCycle(ctx context.Context, d *Deps, trigger string) (ohlaoAutopilotRunResult, error) {
-	autopilotMutationMu.Lock()
-	defer autopilotMutationMu.Unlock()
 	now := time.Now()
 	res := ohlaoAutopilotRunResult{
 		Notes: []string{},
@@ -1334,20 +1336,13 @@ func RunOHLaoAutopilotCycle(ctx context.Context, d *Deps, trigger string) (ohlao
 	if !policy.Enabled {
 		res.Notes = append(res.Notes, "智能调控自动执行已关闭，仅扫描并生成待办建议")
 	}
-	if expired, expErr := expireStaleAutopilotActions(ctx, d.DB, now); expErr != nil {
-		res.Notes = append(res.Notes, "清理过期待办失败："+expErr.Error())
-	} else if expired > 0 {
-		res.Notes = append(res.Notes, fmt.Sprintf("已归档 %d 条超过 24 小时未更新的旧待办", expired))
-	}
 
 	subDB, err := openSub2DB(ctx)
 	if err != nil {
 		return res, err
 	}
-	writer := newSub2APIWriter()
-	canWrite := !sub2api.WriteDisabled() && autopilotNetPolicyActive(policy)
 
-	// 1. Official provider status guard check (prevents false-positive auto-pauses during official outages).
+	// 1. Official provider status guard check (read-only external HTTP, outside mutation lock).
 	if policy.OfficialOutageGuardEnabled {
 		offMap := defaultOHLaoOfficialCache.Get(ctx, false)
 		for prov, snap := range offMap {
@@ -1361,9 +1356,49 @@ func RunOHLaoAutopilotCycle(ctx context.Context, d *Deps, trigger string) (ohlao
 		}
 	}
 
+	// Pre-collect real-pricing + rate-monitor snapshots outside the mutation lock so user clicks never block on upstream HTTP.
+	var prefetchedRealPricing *ohlaoRealModelPricingSnapshot
+	var prefetchedRateItems []ohlaoRateMonitorItem
+	if policy.RealCostBreakerEnabled && d.Channels != nil {
+		defaultQuotaCNY, localQuotaCNY, officialUSDCNY := ohlaoQuotaExchangeRates()
+		rates := ohlaoRealPricingExchangeRates{
+			DefaultQuotaCNYRate: defaultQuotaCNY,
+			LocalQuotaCNYRate:   localQuotaCNY,
+			OfficialUSDCNYRate:  officialUSDCNY,
+		}
+		if snap, snapErr := buildOHLaoRealModelPricingSnapshot(ctx, d, nil, rates, false); snapErr == nil && snap.Sub2APIConnected {
+			snapCopy := snap
+			prefetchedRealPricing = &snapCopy
+			if accounts, accErr := loadOHLaoAccountKeyBaselines(ctx, subDB); accErr == nil {
+				if exempt, exErr := loadOHLaoRateGuardExemptAccountIDs(ctx, d.DB); exErr == nil {
+					markOHLaoRateGuardExemptions(accounts, exempt)
+				}
+				if channels, chErr := d.Channels.ListMonitorEnabled(); chErr == nil {
+					prefetchedRateItems, _ = buildOHLaoRateMonitorItems(ctx, d, channels, accounts, nil)
+				}
+			}
+		}
+	}
+
+	// Enter mutation critical section only after all slow upstream HTTP fetches finish.
+	autopilotMutationMu.Lock()
+	defer autopilotMutationMu.Unlock()
+
+	// Reload policy under lock in case user changed mode during HTTP fetch.
+	policy = loadOHLaoAutopilotPolicy(ctx, d.DB)
+	res.Mode = policy.Mode
+	if expired, expErr := expireStaleAutopilotActions(ctx, d.DB, now); expErr != nil {
+		res.Notes = append(res.Notes, "清理过期待办失败："+expErr.Error())
+	} else if expired > 0 {
+		res.Notes = append(res.Notes, fmt.Sprintf("已归档 %d 条超过 24 小时未更新的旧待办", expired))
+	}
+
+	writer := newSub2APIWriter()
+	canWrite := !sub2api.WriteDisabled() && autopilotNetPolicyActive(policy)
+
 	// Customer sample hints remain advisory even when other automation is enabled.
 	if policy.RealCostBreakerEnabled {
-		tripped, pendingCnt := runRealCostSurgeBreaker(ctx, d, subDB, writer, policy, canWrite)
+		tripped, pendingCnt := runRealCostSurgeBreakerWithPrefetch(ctx, d, subDB, writer, policy, canWrite, prefetchedRealPricing, prefetchedRateItems)
 		res.RealCostTripped = tripped
 		res.AutoAppliedCount += tripped
 		res.PendingCreated += pendingCnt
@@ -1664,40 +1699,60 @@ func runRealCostSurgeBreaker(
 	ctx context.Context,
 	d *Deps,
 	subDB *sql.DB,
+	w sub2api.Writer,
+	policy OHLaoAutopilotPolicy,
+	canWrite bool,
+) (trippedCount int, pendingCount int) {
+	return runRealCostSurgeBreakerWithPrefetch(ctx, d, subDB, w, policy, canWrite, nil, nil)
+}
+
+func runRealCostSurgeBreakerWithPrefetch(
+	ctx context.Context,
+	d *Deps,
+	subDB *sql.DB,
 	_ sub2api.Writer,
 	policy OHLaoAutopilotPolicy,
 	_ bool,
+	prefetchedSnap *ohlaoRealModelPricingSnapshot,
+	prefetchedItems []ohlaoRateMonitorItem,
 ) (trippedCount int, pendingCount int) {
 	if d == nil || d.DB == nil || d.Channels == nil || subDB == nil {
 		return 0, 0
 	}
 	defaultQuotaCNY, localQuotaCNY, officialUSDCNY := ohlaoQuotaExchangeRates()
-	rates := ohlaoRealPricingExchangeRates{
-		DefaultQuotaCNYRate: defaultQuotaCNY,
-		LocalQuotaCNYRate:   localQuotaCNY,
-		OfficialUSDCNYRate:  officialUSDCNY,
-	}
-	snap, err := buildOHLaoRealModelPricingSnapshot(ctx, d, nil, rates, false)
-	if err != nil || !snap.Sub2APIConnected {
-		return 0, 0
+	var snap ohlaoRealModelPricingSnapshot
+	if prefetchedSnap != nil {
+		snap = *prefetchedSnap
+	} else {
+		rates := ohlaoRealPricingExchangeRates{
+			DefaultQuotaCNYRate: defaultQuotaCNY,
+			LocalQuotaCNYRate:   localQuotaCNY,
+			OfficialUSDCNYRate:  officialUSDCNY,
+		}
+		loaded, err := buildOHLaoRealModelPricingSnapshot(ctx, d, nil, rates, false)
+		if err != nil || !loaded.Sub2APIConnected {
+			return 0, 0
+		}
+		snap = loaded
 	}
 
-	// Re-resolve current credentials and actual memberships. Cached snapshot ID
-	// unions cannot establish an account-group relation or survive a key rotation.
-	accounts, err := loadOHLaoAccountKeyBaselines(ctx, subDB)
-	if err != nil {
-		return 0, 0
+	items := prefetchedItems
+	if items == nil {
+		accounts, err := loadOHLaoAccountKeyBaselines(ctx, subDB)
+		if err != nil {
+			return 0, 0
+		}
+		exempt, err := loadOHLaoRateGuardExemptAccountIDs(ctx, d.DB)
+		if err != nil {
+			return 0, 0
+		}
+		markOHLaoRateGuardExemptions(accounts, exempt)
+		channels, err := d.Channels.ListMonitorEnabled()
+		if err != nil {
+			return 0, 0
+		}
+		items, _ = buildOHLaoRateMonitorItems(ctx, d, channels, accounts, nil)
 	}
-	exempt, err := loadOHLaoRateGuardExemptAccountIDs(ctx, d.DB)
-	if err != nil {
-		return 0, 0
-	}
-	markOHLaoRateGuardExemptions(accounts, exempt)
-	channels, err := d.Channels.ListMonitorEnabled()
-	if err != nil {
-		return 0, 0
-	}
-	items, _ := buildOHLaoRateMonitorItems(ctx, d, channels, accounts, nil)
 	keySnapMap := map[string][]storage.OHLaoUpstreamKeySnapshot{}
 	for _, item := range items {
 		if !item.Matched || !item.ChannelMonitorEnabled || item.RateGuardExempt || !item.Schedulable || item.AccountStatus != "active" {

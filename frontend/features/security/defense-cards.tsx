@@ -135,7 +135,9 @@ export const DefenseCardTile = memo(function DefenseCardTile({
       </div>
       <div>
         <p className="font-mono text-sm font-semibold text-foreground tabular-nums">{card.primary_value}</p>
-        <p className="mt-0.5 truncate text-[0.75rem] text-muted-foreground">{card.sub_text}</p>
+        <p className="mt-0.5 truncate text-[0.75rem] text-muted-foreground" title={card.sub_text}>
+          {card.sub_text}
+        </p>
       </div>
       <p className="border-t border-border/50 pt-1.5 text-[0.75rem] leading-4 text-muted-foreground">
         {card.plain_tip}

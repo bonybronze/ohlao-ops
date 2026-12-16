@@ -304,7 +304,7 @@ export function AutopilotInboxPanel({
         const snapshot = overview
         setOverview((prev) => {
           if (!prev) return prev
-          const remaining = prev.pending_actions.filter((item) => item.id !== action.id)
+          const remaining = (prev.pending_actions ?? []).filter((item) => item.id !== action.id)
           const removedP0 = action.severity === "p0" ? 1 : 0
           return {
             ...prev,
@@ -353,7 +353,7 @@ export function AutopilotInboxPanel({
       if (op === "apply") {
         setOverview((prev) => {
           if (!prev) return prev
-          const remaining = prev.pending_actions.filter((item) => item.id !== action.id)
+          const remaining = (prev.pending_actions ?? []).filter((item) => item.id !== action.id)
           const removedP0 = action.severity === "p0" ? 1 : 0
           const appliedEntry: OHLaoAutopilotAction = {
             ...action,
@@ -364,7 +364,7 @@ export function AutopilotInboxPanel({
           return {
             ...prev,
             pending_actions: remaining,
-            recent_auto_actions: [appliedEntry, ...prev.recent_auto_actions.filter((item) => item.id !== action.id)],
+            recent_auto_actions: [appliedEntry, ...(prev.recent_auto_actions ?? []).filter((item) => item.id !== action.id)],
             summary: {
               ...prev.summary,
               pending_action_count: Math.max(0, prev.summary.pending_action_count - 1),
@@ -377,7 +377,7 @@ export function AutopilotInboxPanel({
           prev
             ? {
                 ...prev,
-                recent_auto_actions: prev.recent_auto_actions.map((item) =>
+                recent_auto_actions: (prev.recent_auto_actions ?? []).map((item) =>
                   item.id === action.id ? { ...item, status: "rolled_back", can_rollback: false } : item,
                 ),
               }
@@ -1219,7 +1219,6 @@ export function AutopilotInboxPanel({
                             return (
                               <Button
                                 asChild
-                                type="button"
                                 size="sm"
                                 variant="outline"
                                 className="h-8 gap-1.5 rounded-[var(--ui-radius)] px-3 text-xs"
@@ -1326,7 +1325,7 @@ export function AutopilotInboxPanel({
                           >
                             <TableCell className="whitespace-normal pl-4 align-middle">
                               <div className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-foreground">
-                                <span className="truncate">{row.group_name}</span>
+                                <span className="truncate" title={row.group_name}>{row.group_name}</span>
                                 <Badge variant="outline" className="rounded-[var(--ui-radius)] px-2 py-0.5 text-xs font-normal">
                                   #{row.group_id} · {row.platform}
                                 </Badge>

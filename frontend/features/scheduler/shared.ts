@@ -222,11 +222,13 @@ export interface AccountViewProps {
 
 export function groupAccounts(items: OHLaoSchedulerAccount[], mode: GroupMode, groups: OHLaoSchedulerGroup[]): AccountSection[] {
   const map = new Map<string, OHLaoSchedulerAccount[]>()
-  const groupsByName = new Map(groups.map((group) => [group.name, group]))
-  for (const item of items) {
+  const groupsByName = new Map((groups ?? []).map((group) => [group.name, group]))
+  for (const item of items ?? []) {
+    const itemGroups = item.groups ?? []
+    const itemChannels = item.channels ?? []
     const keys = mode === "group"
-      ? (item.groups.length > 0 ? item.groups : ["未分组"])
-      : (item.channels.length > 0 ? item.channels : [item.platform || "未知渠道"])
+      ? (itemGroups.length > 0 ? itemGroups : ["未分组"])
+      : (itemChannels.length > 0 ? itemChannels : [item.platform || "未知渠道"])
     for (const key of keys) {
       const list = map.get(key) ?? []
       list.push(item)
@@ -239,7 +241,7 @@ export function groupAccounts(items: OHLaoSchedulerAccount[], mode: GroupMode, g
 }
 
 export function relatedNames(account: OHLaoSchedulerAccount, mode: GroupMode) {
-  const names = mode === "group" ? account.channels : account.groups
+  const names = (mode === "group" ? account.channels : account.groups) ?? []
   if (names.length > 0) return names
   return [mode === "group" ? account.platform || "未知渠道" : "未分组"]
 }
@@ -270,7 +272,7 @@ export function priorityOptions(priority: number, presets: SchedulerPriorityPres
 export function updateSchedulerAccountPriority(snapshot: OHLaoSchedulerSnapshot, accountID: number, priority: number): OHLaoSchedulerSnapshot {
   return {
     ...snapshot,
-    items: snapshot.items.map((item) => (
+    items: (snapshot.items ?? []).map((item) => (
       item.id === accountID ? { ...item, priority } : item
     )),
   }
@@ -279,7 +281,7 @@ export function updateSchedulerAccountPriority(snapshot: OHLaoSchedulerSnapshot,
 export function updateSchedulerAccountActive(snapshot: OHLaoSchedulerSnapshot, accountID: number, active: boolean): OHLaoSchedulerSnapshot {
   return {
     ...snapshot,
-    items: snapshot.items.map((item) => (
+    items: (snapshot.items ?? []).map((item) => (
       item.id === accountID ? { ...item, status: active ? "active" : "inactive" } : item
     )),
   }
@@ -288,7 +290,7 @@ export function updateSchedulerAccountActive(snapshot: OHLaoSchedulerSnapshot, a
 export function updateSchedulerAccountSchedulable(snapshot: OHLaoSchedulerSnapshot, accountID: number, schedulable: boolean): OHLaoSchedulerSnapshot {
   return {
     ...snapshot,
-    items: snapshot.items.map((item) => (
+    items: (snapshot.items ?? []).map((item) => (
       item.id === accountID ? { ...item, schedulable } : item
     )),
   }
@@ -297,7 +299,7 @@ export function updateSchedulerAccountSchedulable(snapshot: OHLaoSchedulerSnapsh
 export function updateSchedulerAccountRateGuardExemption(snapshot: OHLaoSchedulerSnapshot, accountID: number, exempt: boolean): OHLaoSchedulerSnapshot {
   return {
     ...snapshot,
-    items: snapshot.items.map((item) => (
+    items: (snapshot.items ?? []).map((item) => (
       item.id === accountID ? { ...item, rate_guard_exempt: exempt } : item
     )),
   }

@@ -89,7 +89,7 @@ export function DetachedInstanceHome({ site, loading }: { site: OwnedSite | null
             <Table>
               <TableHeader className="bg-muted/35"><TableRow><TableHead className="pl-4">渠道</TableHead><TableHead className="w-20">状态</TableHead><TableHead className="w-28 text-right">余额</TableHead><TableHead className="w-24 pr-4 text-right">响应</TableHead></TableRow></TableHeader>
               <TableBody>
-                {data.channels.map((channel) => (
+                {(data.channels ?? []).map((channel) => (
                   <TableRow key={channel.id}>
                     <TableCell className="pl-4 font-medium">{channel.name || `#${channel.id}`}</TableCell>
                     <TableCell><Badge variant="outline" className={channel.status === 1 ? "border-success/30 text-success" : "border-danger/30 text-danger"}>{channel.status === 1 ? "启用" : "停用"}</Badge></TableCell>
@@ -97,7 +97,7 @@ export function DetachedInstanceHome({ site, loading }: { site: OwnedSite | null
                     <TableCell className="pr-4 text-right font-mono text-xs tabular-nums">{channel.response_time > 0 ? `${channel.response_time} ms` : "-"}</TableCell>
                   </TableRow>
                 ))}
-                {data.channels.length === 0 ? <TableRow><TableCell colSpan={4} className="h-28 text-center text-muted-foreground">副站当前没有渠道</TableCell></TableRow> : null}
+                {(data.channels ?? []).length === 0 ? <TableRow><TableCell colSpan={4} className="h-28 text-center text-muted-foreground">副站当前没有渠道</TableCell></TableRow> : null}
               </TableBody>
             </Table>
           </CardContent>
@@ -108,7 +108,7 @@ export function DetachedInstanceHome({ site, loading }: { site: OwnedSite | null
             <Table>
               <TableHeader className="bg-muted/35"><TableRow><TableHead className="w-24 pl-4">时间</TableHead><TableHead>客户 / 模型</TableHead><TableHead className="w-32">渠道</TableHead><TableHead className="w-24 pr-4 text-right">扣费</TableHead></TableRow></TableHeader>
               <TableBody>
-                {data.recent_usage.map((item) => (
+                {(data.recent_usage ?? []).map((item) => (
                   <TableRow key={item.id}>
                     <TableCell className="pl-4 text-xs text-muted-foreground">
                       {Number.isFinite(item.created_at) && item.created_at > 0
@@ -120,7 +120,7 @@ export function DetachedInstanceHome({ site, loading }: { site: OwnedSite | null
                     <TableCell className="pr-4 text-right font-mono text-xs tabular-nums">{money(item.amount)}</TableCell>
                   </TableRow>
                 ))}
-                {data.recent_usage.length === 0 ? <TableRow><TableCell colSpan={4} className="h-28 text-center text-muted-foreground">副站当前没有客户调用</TableCell></TableRow> : null}
+                {(data.recent_usage ?? []).length === 0 ? <TableRow><TableCell colSpan={4} className="h-28 text-center text-muted-foreground">副站当前没有客户调用</TableCell></TableRow> : null}
               </TableBody>
             </Table>
           </CardContent>
@@ -137,7 +137,7 @@ function DetachedHealthSummary({
   summary: OwnedSiteNewAPIInstanceSnapshot["summary"]
   channels: OwnedSiteNewAPIInstanceSnapshot["channels"]
 }) {
-  const slowChannels = channels.filter((channel) => channel.response_time > 6_000).length
+  const slowChannels = (channels ?? []).filter((channel) => channel.response_time > 6_000).length
   const metrics = [
     {
       label: "可用渠道",

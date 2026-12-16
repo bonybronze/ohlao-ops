@@ -27,10 +27,16 @@ func getSharedOutboundTransport() *http.Transport {
 				Proxy: http.ProxyFromEnvironment,
 			}
 		}
+		t.DialContext = (&net.Dialer{
+			Timeout:   10 * time.Second,
+			KeepAlive: 30 * time.Second,
+		}).DialContext
 		t.MaxIdleConns = 64
 		t.MaxIdleConnsPerHost = 12
+		t.MaxConnsPerHost = 16
 		t.IdleConnTimeout = 90 * time.Second
 		t.TLSHandshakeTimeout = 8 * time.Second
+		t.ResponseHeaderTimeout = 25 * time.Second
 		sharedOutboundTransport = t
 	})
 	return sharedOutboundTransport

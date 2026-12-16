@@ -363,9 +363,13 @@ export const WorkbenchAlertsCenter = memo(function WorkbenchAlertsCenter({
                     <span className="shrink-0 whitespace-nowrap rounded bg-background/80 px-1.5 py-px text-[0.75rem] font-medium text-muted-foreground">
                       {item.category}
                     </span>
-                    <span className="truncate text-xs font-semibold text-foreground">{item.title}</span>
+                    <span className="truncate text-xs font-semibold text-foreground" title={item.title}>
+                      {item.title}
+                    </span>
                   </div>
-                  <p className="truncate pl-3.5 text-[0.75rem] text-muted-foreground">{item.detail}</p>
+                  <p className="truncate pl-3.5 text-[0.75rem] text-muted-foreground" title={item.detail}>
+                    {item.detail}
+                  </p>
                 </div>
                 <span className="inline-flex shrink-0 items-center gap-1 text-[0.75rem] font-medium text-foreground group-hover:text-primary">
                   {item.cta}

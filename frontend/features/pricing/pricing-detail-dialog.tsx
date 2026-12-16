@@ -187,14 +187,14 @@ export function PricingDetailDialog({
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {detailChannel.groups.length === 0 ? (
+                    {(detailChannel.groups ?? []).length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={6} className="py-6 text-center text-muted-foreground">
                           暂无分组倍率明细
                         </TableCell>
                       </TableRow>
                     ) : (
-                      detailChannel.groups.map((g) => {
+                      (detailChannel.groups ?? []).map((g) => {
                         const isPerUnit = g.billing_kind === "per_unit"
                         const driftVal = g.ratio_drift_pct
                         const driftCls =

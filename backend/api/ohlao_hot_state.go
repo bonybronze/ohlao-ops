@@ -287,7 +287,9 @@ func loadOHLaoRuntimeHotState(ctx context.Context, db *sql.DB, windowMinutes int
 		byModelRaw   []byte
 		byChannelRaw []byte
 	)
-	err := db.QueryRowContext(ctx, `
+	_, ignoredMap, _ := parseIgnoredErrorClasses("", false)
+	effectiveErrSQL := opsErrorEffectiveWhereSQL("", ignoredMap)
+	query := fmt.Sprintf(`
 		WITH base AS MATERIALIZED (
 			SELECT
 				account_id,
@@ -310,18 +312,18 @@ func loadOHLaoRuntimeHotState(ctx context.Context, db *sql.DB, windowMinutes int
 		err_summary AS (
 			SELECT COUNT(*) AS errors
 			FROM ops_error_logs
-			WHERE created_at > NOW() - ($1::int * INTERVAL '1 minute')
+			WHERE created_at > NOW() - ($1::int * INTERVAL '1 minute') AND (%s)
 		),
 		err_acc AS (
 			SELECT account_id, COUNT(*) AS errors
 			FROM ops_error_logs
-			WHERE created_at > NOW() - ($1::int * INTERVAL '1 minute') AND account_id IS NOT NULL
+			WHERE created_at > NOW() - ($1::int * INTERVAL '1 minute') AND account_id IS NOT NULL AND (%s)
 			GROUP BY account_id
 		),
 		err_model AS (
 			SELECT COALESCE(NULLIF(requested_model, ''), NULLIF(upstream_model, ''), model, 'unknown') AS model_name, COUNT(*) AS errors
 			FROM ops_error_logs
-			WHERE created_at > NOW() - ($1::int * INTERVAL '1 minute')
+			WHERE created_at > NOW() - ($1::int * INTERVAL '1 minute') AND (%s)
 			GROUP BY 1
 		),
 		summary_agg AS (
@@ -409,7 +411,8 @@ func loadOHLaoRuntimeHotState(ctx context.Context, db *sql.DB, windowMinutes int
 			(SELECT payload FROM account_agg),
 			(SELECT payload FROM model_agg),
 			(SELECT payload FROM channel_agg)
-	`, windowMinutes, limit).Scan(&summaryRaw, &byAccountRaw, &byModelRaw, &byChannelRaw)
+	`, effectiveErrSQL, effectiveErrSQL, effectiveErrSQL)
+	err := db.QueryRowContext(ctx, query, windowMinutes, limit).Scan(&summaryRaw, &byAccountRaw, &byModelRaw, &byChannelRaw)
 	if err != nil {
 		return err
 	}
@@ -417,7 +420,7 @@ func loadOHLaoRuntimeHotState(ctx context.Context, db *sql.DB, windowMinutes int
 		if err := json.Unmarshal(summaryRaw, &out.Summary); err != nil {
 			return err
 		}
-		out.Summary.ErrorRate = rate(out.Summary.Errors, out.Summary.Requests)
+		out.Summary.ErrorRate = rate(out.Summary.Errors, out.Summary.Requests+out.Summary.Errors)
 	}
 	byAccount := []ohlaoRuntimeHotStateItem{}
 	if len(byAccountRaw) > 0 {
@@ -429,7 +432,7 @@ func loadOHLaoRuntimeHotState(ctx context.Context, db *sql.DB, windowMinutes int
 			if byAccount[i].AccountName != "" {
 				byAccount[i].Key = byAccount[i].AccountName
 			}
-			byAccount[i].ErrorRate = rate(byAccount[i].Errors, byAccount[i].Requests)
+			byAccount[i].ErrorRate = rate(byAccount[i].Errors, byAccount[i].Requests+byAccount[i].Errors)
 		}
 	}
 	byModel := []ohlaoRuntimeHotStateItem{}
@@ -437,7 +440,7 @@ func loadOHLaoRuntimeHotState(ctx context.Context, db *sql.DB, windowMinutes int
 		_ = json.Unmarshal(byModelRaw, &byModel)
 		for i := range byModel {
 			byModel[i].Key = byModel[i].Model
-			byModel[i].ErrorRate = rate(byModel[i].Errors, byModel[i].Requests)
+			byModel[i].ErrorRate = rate(byModel[i].Errors, byModel[i].Requests+byModel[i].Errors)
 		}
 	}
 	byChannel := []ohlaoRuntimeHotStateItem{}
@@ -449,7 +452,7 @@ func loadOHLaoRuntimeHotState(ctx context.Context, db *sql.DB, windowMinutes int
 			} else {
 				byChannel[i].Key = "unknown channel"
 			}
-			byChannel[i].ErrorRate = rate(byChannel[i].Errors, byChannel[i].Requests)
+			byChannel[i].ErrorRate = rate(byChannel[i].Errors, byChannel[i].Requests+byChannel[i].Errors)
 		}
 	}
 	out.ByAccount = byAccount

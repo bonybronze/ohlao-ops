@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { Link } from "react-router-dom"
+import { Link, useNavigate } from "react-router-dom"
 import { toast } from "sonner"
 import { ArrowUpRight, ChartNoAxesCombined, Check, Download, ReceiptText, RefreshCw } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
@@ -80,6 +80,7 @@ function readCashflowInclusions(): CashflowInclusions {
 }
 
 export default function AnalysisPage() {
+  const navigate = useNavigate()
   const { isMainInstance, selectedInstanceID } = useOpsWorkspace()
   const capabilities = useSystemCapabilities()
   const channels = useChannels()
@@ -485,7 +486,7 @@ export default function AnalysisPage() {
                 </p>
                 {cashflowData ? (
                   <p className="text-[0.75rem] text-muted-foreground">
-                    余额 {money(cashflowData.cash_in.balance_recharge_revenue)} · 订阅 {money(cashflowData.cash_in.subscription_revenue)}
+                    余额 {money(cashflowData.cash_in?.balance_recharge_revenue ?? 0)} · 订阅 {money(cashflowData.cash_in?.subscription_revenue ?? 0)}
                   </p>
                 ) : null}
               </div>
@@ -505,10 +506,10 @@ export default function AnalysisPage() {
                         : "当前区间暂无上游充值变动"
                     }
                   >
-                    上游充值 {money(cashflowData.cash_out.discounted_channel_recharge)}
+                    上游充值 {money(cashflowData.cash_out?.discounted_channel_recharge ?? 0)}
                     {discountSavings > 0.005 ? `（省 ${money(discountSavings)}）` : ""}
                     {" + 手动支出 "}
-                    {money(cashflowData.cash_out.external_purchase_cost)}
+                    {money(cashflowData.cash_out?.external_purchase_cost ?? 0)}
                   </p>
                 ) : null}
               </div>
@@ -524,7 +525,7 @@ export default function AnalysisPage() {
                 </p>
                 {cashflowData ? (
                   <p className="text-[0.75rem] text-muted-foreground">
-                    入账 {effectiveCashInOrders} 笔 · 充值 {cashflowData.cash_out.recharge_records} 笔
+                    入账 {effectiveCashInOrders} 笔 · 充值 {cashflowData.cash_out?.recharge_records ?? 0} 笔
                   </p>
                 ) : null}
               </div>
@@ -594,6 +595,8 @@ export default function AnalysisPage() {
                   ? `另有 ${historySnapshot?.pending_dates?.length ?? 0} 天待核对`
                   : `${historySnapshot?.range_label ?? "历史周期"}完整已结`
               }
+              title="点击前往历史日结核对"
+              onClick={() => navigate("/ledger")}
             />
             <KpiMetricCard
               label="客户收入"

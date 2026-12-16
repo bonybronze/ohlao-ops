@@ -498,7 +498,9 @@ export const AccountChecklist = memo(function AccountChecklist({
                 #{account.id} · {account.platform || "unknown"} · {relatedNames(account, mode).slice(0, 2).join(" / ") || "未归类"}
               </p>
               {account.latest_error_message ? (
-                <p className="mt-1 line-clamp-1 text-xs text-danger">{account.latest_error_message}</p>
+                <p className="mt-1 line-clamp-1 text-xs text-danger" title={account.latest_error_message}>
+                  {account.latest_error_message}
+                </p>
               ) : null}
             </div>
           </div>

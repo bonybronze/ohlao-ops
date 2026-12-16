@@ -1,8 +1,10 @@
 "use client"
 
 import { lazy, Suspense, useEffect, useMemo, useState } from "react"
+import { useSearchParams } from "react-router-dom"
 import {
   AlertTriangle,
+  Boxes,
   Coins,
   SlidersHorizontal,
   Sparkles,
@@ -21,6 +23,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { DataPagination } from "@/components/ui/data-pagination"
 import { KpiMetricCard } from "@/components/ui/kpi-metric-card"
 import { PageHeader } from "@/components/ui/page-header"
+import { RouteViewTabs } from "@/components/ui/route-view-tabs"
 import { SearchInput } from "@/components/ui/search-input"
 import { ErrorAlert } from "@/components/ui/state-feedback"
 import { Switch } from "@/components/ui/switch"
@@ -57,10 +60,12 @@ export function RealModelPricingPage() {
   >(undefined)
   const [savingGlobalRates, setSavingGlobalRates] = useState(false)
 
-  const [searchTerm, setSearchTerm] = useState(() => {
-    if (typeof window === "undefined") return ""
-    return new URLSearchParams(window.location.search).get("q") || ""
-  })
+  const [searchParams] = useSearchParams()
+  const paramQuery = searchParams.get("q") || ""
+  const [searchTerm, setSearchTerm] = useState(paramQuery)
+  useEffect(() => {
+    setSearchTerm(paramQuery)
+  }, [paramQuery])
   const [onlyAbnormal, setOnlyAbnormal] = useState(false)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState<number>(6)
@@ -200,7 +205,7 @@ export function RealModelPricingPage() {
       return (
         ch.channel_name.toLowerCase().includes(keyword) ||
         (ch.site_host ?? "").toLowerCase().includes(keyword) ||
-        ch.groups.some((g) => g.group_name.toLowerCase().includes(keyword))
+        (ch.groups ?? []).some((g) => g.group_name.toLowerCase().includes(keyword))
       )
     })
   }, [snapshot?.channels, searchTerm, onlyAbnormal])
@@ -257,6 +262,14 @@ export function RealModelPricingPage() {
         description="按上游最新倍率抽样核验实扣与理论偏差，识别暗涨、波动与实测毛利"
         filters={
           <div className="flex flex-wrap items-center gap-2">
+            <RouteViewTabs
+              ariaLabel="上游模型与核验视图切换"
+              activePath="/channels/pricing"
+              items={[
+                { to: "/channels/models", label: "模型与比价", icon: Boxes },
+                { to: "/channels/pricing", label: "实扣倍率核验", icon: Coins },
+              ]}
+            />
             <Badge variant="outline" className="font-mono text-[0.75rem] tabular-nums">
               最新倍率 · 每组近 {sampleLimit} 次
             </Badge>
@@ -334,27 +347,34 @@ export function RealModelPricingPage() {
 
       {/* 4 张核心汇总 KPI */}
       <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
-        <Card className="ops-surface rounded-[var(--ui-panel-radius)] border-border/70 py-0 shadow-none">
-          <CardContent className="space-y-1 px-3 py-2.5">
-            <div className="flex items-center justify-between gap-2 text-[0.75rem] text-muted-foreground">
-              <span>异常 / 波动上游</span>
-              <AlertTriangle className={cn("size-3.5", (summary?.abnormal_channels ?? 0) > 0 ? "text-danger" : "text-muted-foreground")} />
-            </div>
-            <p className="font-mono text-lg font-bold leading-tight tabular-nums">
-              <span className={(summary?.abnormal_channels ?? 0) > 0 ? "text-danger" : "text-foreground"}>
-                {summary?.abnormal_channels ?? 0}
-              </span>
-              <span className="ml-1.5 font-sans text-xs font-normal text-muted-foreground">
-                异常 · {summary?.fluctuating_channels ?? 0} 波动 · {summary?.healthy_channels ?? 0} 稳定
-              </span>
-            </p>
-            <div className="flex h-1 w-full overflow-hidden rounded-full bg-muted/60" aria-hidden="true">
-              {okPct > 0 ? <span className="h-full bg-success/75" style={{ width: `${okPct}%` }} /> : null}
-              {flucPct > 0 ? <span className="h-full bg-warning/80" style={{ width: `${flucPct}%` }} /> : null}
-              {abnPct > 0 ? <span className="h-full bg-danger/80" style={{ width: `${abnPct}%` }} /> : null}
-            </div>
-          </CardContent>
-        </Card>
+        <button
+          type="button"
+          aria-pressed={onlyAbnormal}
+          title={onlyAbnormal ? "点击取消「仅看异常」，查看全部上游" : "点击仅看异常与波动上游"}
+          onClick={() => setOnlyAbnormal((prev) => !prev)}
+          className={cn(
+            "ops-surface flex flex-col justify-between gap-1 rounded-[var(--ui-panel-radius)] border px-3 py-2.5 text-left transition-colors hover:border-brand/45 hover:bg-muted/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40",
+            onlyAbnormal ? "border-danger/60 ring-1 ring-danger/35" : "border-border/70",
+          )}
+        >
+          <div className="flex w-full items-center justify-between gap-2 text-[0.75rem] text-muted-foreground">
+            <span>异常 / 波动上游</span>
+            <AlertTriangle className={cn("size-3.5", (summary?.abnormal_channels ?? 0) > 0 ? "text-danger" : "text-muted-foreground")} />
+          </div>
+          <p className="font-mono text-lg font-bold leading-tight tabular-nums">
+            <span className={(summary?.abnormal_channels ?? 0) > 0 ? "text-danger" : "text-foreground"}>
+              {summary?.abnormal_channels ?? 0}
+            </span>
+            <span className="ml-1.5 font-sans text-xs font-normal text-muted-foreground">
+              异常 · {summary?.fluctuating_channels ?? 0} 波动 · {summary?.healthy_channels ?? 0} 稳定
+            </span>
+          </p>
+          <div className="flex h-1 w-full overflow-hidden rounded-full bg-muted/60" aria-hidden="true">
+            {okPct > 0 ? <span className="h-full bg-success/75" style={{ width: `${okPct}%` }} /> : null}
+            {flucPct > 0 ? <span className="h-full bg-warning/80" style={{ width: `${flucPct}%` }} /> : null}
+            {abnPct > 0 ? <span className="h-full bg-danger/80" style={{ width: `${abnPct}%` }} /> : null}
+          </div>
+        </button>
 
         <KpiMetricCard
           className="ops-surface"

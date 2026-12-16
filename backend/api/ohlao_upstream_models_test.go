@@ -6,9 +6,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/bejix/upstream-ops/backend/connector"
 	"github.com/bejix/upstream-ops/backend/storage"
 	"github.com/gin-gonic/gin"
 )
@@ -287,5 +289,146 @@ func TestUpstreamModelsAggregatedOfficialMismatchAndCNConversion(t *testing.T) {
 	_ = json.Unmarshal(recG.Body.Bytes(), &grpResp)
 	if grpResp.Data.MismatchModels != 2 || grpResp.Data.MismatchOffers != 3 || grpResp.Data.LocalRefCount != 3 {
 		t.Fatalf("unexpected groups mismatch stats: %+v", grpResp.Data)
+	}
+}
+
+func TestUpstreamModelsPeakValleyMissingOutputAndNormalization(t *testing.T) {
+	// 1. 主站存在高低峰两档（DeepSeek 2/8 + DeepSeek 官Key 1/4），上游报 1/4 应识别为 peak_valley 而非标红误报
+	plazaJSON := []byte(`{
+		"data": {
+			"groups": [
+				{
+					"name": "DeepSeek",
+					"platform": "openai",
+					"models": [{"name": "deepseek-v4.1-flash", "pricing": {"input_price": 2e-6, "output_price": 8e-6}}]
+				},
+				{
+					"name": "DeepSeek 官Key",
+					"platform": "openai",
+					"models": [{"name": "deepseek-v4.1-flash", "pricing": {"input_price": 1e-6, "output_price": 4e-6}}]
+				},
+				{
+					"name": "Claude",
+					"platform": "anthropic",
+					"models": [{"name": "claude-sonnet-4", "pricing": {"input_price": 3e-6, "output_price": 15e-6}}]
+				}
+			]
+		}
+	}`)
+	refs, err := parseSub2PlazaReferenceJSON(plazaJSON)
+	if err != nil {
+		t.Fatalf("parseSub2PlazaReferenceJSON: %v", err)
+	}
+	dsRef := refs["deepseek-v4.1-flash"]
+	if len(dsRef.AltTiers) != 1 || dsRef.AltTiers[0].TierKind != "peak_valley" {
+		t.Fatalf("expected 1 peak_valley alt tier, got %+v", dsRef)
+	}
+
+	valleyOffer := EnrichedUpstreamModelOffer{
+		UpstreamModel: storage.UpstreamModel{
+			ModelName:   "deepseek-v4.1-flash",
+			Vendor:      "DeepSeek",
+			GroupName:   "deepseek 官key",
+			Description: "和官方一样峰谷计费",
+			GroupRatio:  0.3,
+		},
+		EffectiveGroupRatio: 0.3,
+		StandardInputPer1M:  1,
+		StandardOutputPer1M: 4,
+	}
+	evaluateOfferAgainstReference(&valleyOffer, &dsRef)
+	if valleyOffer.PriceVsOfficialStatus != PriceVsOfficialPeakValley || isOfferPriceMismatch(valleyOffer.PriceVsOfficialStatus) {
+		t.Fatalf("expected peak_valley without red mismatch, got %+v", valleyOffer)
+	}
+	if math.Abs(valleyOffer.EffectiveOfficialRatio-0.15) > 1e-4 {
+		t.Fatalf("expected effective ratio 0.15x (0.3 * 0.5), got %v", valleyOffer.EffectiveOfficialRatio)
+	}
+
+	// 2. 单边缺失输出价（stdIn=3, stdOut=0 vs ref 3/15）不得误判 match 且不得虚低 mult=0.1667 抢占最低价
+	claudeRef := refs["claude-sonnet-4"]
+	halfOffer := EnrichedUpstreamModelOffer{
+		UpstreamModel: storage.UpstreamModel{
+			ModelName:  "claude-sonnet-4",
+			Vendor:     "Anthropic",
+			GroupRatio: 0.5,
+		},
+		EffectiveGroupRatio: 0.5,
+		StandardInputPer1M:  3,
+		StandardOutputPer1M: 0,
+	}
+	evaluateOfferAgainstReference(&halfOffer, &claudeRef)
+	if halfOffer.PriceVsOfficialStatus == PriceVsOfficialMatch {
+		t.Fatalf("missing output price must not be marked match: %+v", halfOffer)
+	}
+	if math.Abs(halfOffer.StandardPriceMultiplier-1.0) > 1e-4 || math.Abs(halfOffer.EffectiveOfficialRatio-0.5) > 1e-4 {
+		t.Fatalf("missing output price must not deflate multiplier, got mult=%v eff=%v", halfOffer.StandardPriceMultiplier, halfOffer.EffectiveOfficialRatio)
+	}
+
+	// 3. 命名空间前缀归一化
+	if got := storage.CanonicalUpstreamModelKey("MiniMaxAI/MiniMax-M2.5"); got != "minimax-m2.5" {
+		t.Fatalf("CanonicalUpstreamModelKey(MiniMaxAI/MiniMax-M2.5) = %q", got)
+	}
+	if got := storage.CanonicalUpstreamModelKey("Qwen/Qwen3-14B"); got != "qwen3-14b" {
+		t.Fatalf("CanonicalUpstreamModelKey(Qwen/Qwen3-14B) = %q", got)
+	}
+}
+
+func TestUpstreamModelsGroupsEmptySlicesAreNotNull(t *testing.T) {
+	db, err := storage.Open(storage.DBConfig{
+		Driver: storage.DBDriverSQLite,
+		Path:   filepath.Join(t.TempDir(), "empty-plaza.db"),
+	})
+	if err != nil {
+		t.Fatalf("open sqlite: %v", err)
+	}
+	t.Cleanup(func() {
+		if sqlDB, dbErr := db.DB(); dbErr == nil {
+			_ = sqlDB.Close()
+		}
+	})
+	if err := storage.AutoMigrate(db); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	registerUpstreamModels(r.Group("/api"), &Deps{
+		DB:             db,
+		Channels:       storage.NewChannels(db),
+		UpstreamModels: storage.NewUpstreamModels(db),
+	})
+	req := httptest.NewRequest(http.MethodGet, "/api/ohlao/upstream-models/groups", nil)
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	body := rec.Body.String()
+	for _, field := range []string{`"groups":[]`, `"vendors":[]`, `"categories":[]`, `"billings":[]`} {
+		if !strings.Contains(body, field) {
+			t.Fatalf("expected non-null empty array %s in response: %s", field, body)
+		}
+	}
+}
+
+func TestConnectorErrorClassification(t *testing.T) {
+	notEnabled := connector.HTTPStatusError(http.StatusNotFound, []byte(`{"message":"Model plaza is not enabled"}`))
+	if !connector.IsUnsupportedError(notEnabled) || connector.IsAuthRejectedError(notEnabled) {
+		t.Fatalf("expected unsupported & non-auth for 404 not enabled, kind=%s", connector.ClassifyError(notEnabled))
+	}
+
+	wafHdr := http.Header{"Content-Type": []string{"text/html"}, "CF-Ray": []string{"abc-SJC"}}
+	wafErr := connector.HTTPStatusErrorWithHeaders(http.StatusForbidden, []byte(`<html><title>Just a moment...</title></html>`), wafHdr)
+	if !connector.IsWAFError(wafErr) || connector.IsAuthRejectedError(wafErr) {
+		t.Fatalf("WAF 403 must not trigger auth rejection, kind=%s", connector.ClassifyError(wafErr))
+	}
+
+	permErr := connector.HTTPStatusError(http.StatusForbidden, []byte(`{"message":"Personal API key does not permit write operations on this endpoint"}`))
+	if !connector.IsPermissionError(permErr) || connector.IsAuthRejectedError(permErr) {
+		t.Fatalf("read-only key 403 must not trigger auth rejection, kind=%s", connector.ClassifyError(permErr))
+	}
+
+	authErr := connector.HTTPStatusError(http.StatusUnauthorized, []byte(`{"message":"token expired"}`))
+	if !connector.IsAuthRejectedError(authErr) {
+		t.Fatalf("401 must trigger auth rejection")
 	}
 }

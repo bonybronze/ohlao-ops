@@ -159,10 +159,14 @@ func (d *Deps) startRateMonitorRefresh(key, token string, refresh, force bool, c
 	if baseCtx == nil {
 		baseCtx = context.Background()
 	}
+	jobTimeout := 90 * time.Second
+	if force {
+		jobTimeout = 5 * time.Minute
+	}
 	d.asyncWG.Add(1)
 	go func() {
 		defer d.asyncWG.Done()
-		ctx, cancel := context.WithTimeout(baseCtx, 90*time.Second)
+		ctx, cancel := context.WithTimeout(baseCtx, jobTimeout)
 		defer cancel()
 		err := collect(ctx)
 		doneAt := time.Now()

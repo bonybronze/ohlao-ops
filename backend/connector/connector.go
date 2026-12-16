@@ -15,6 +15,7 @@ import (
 	"math"
 	"net"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -569,6 +570,7 @@ func PooledTransport() *http.Transport {
 		t.IdleConnTimeout = 90 * time.Second
 		t.MaxIdleConns = 64
 		t.MaxIdleConnsPerHost = 12
+		t.MaxConnsPerHost = 16
 		pooledTransport = t
 	})
 	return pooledTransport
@@ -577,4 +579,113 @@ func PooledTransport() *http.Transport {
 // ClonePooledTransport returns a fresh transport copy safe for per-instance proxy configuration.
 func ClonePooledTransport() *http.Transport {
 	return PooledTransport().Clone()
+}
+
+type cachedProxyTransport struct {
+	transport *http.Transport
+	lastUsed  time.Time
+}
+
+var (
+	proxyTransportMu    sync.Mutex
+	proxyTransportCache = map[string]*cachedProxyTransport{}
+)
+
+const maxCachedProxyTransports = 32
+
+// PooledProxyTransport returns a connection-pooled *http.Transport bound to proxyURL,
+// reusing idle TCP/TLS connections across requests with LRU eviction and cleanup.
+func PooledProxyTransport(proxyURL string) *http.Transport {
+	raw := strings.TrimSpace(proxyURL)
+	if raw == "" {
+		return PooledTransport()
+	}
+	parsed, err := url.Parse(raw)
+	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
+		return PooledTransport()
+	}
+
+	now := time.Now()
+	proxyTransportMu.Lock()
+	defer proxyTransportMu.Unlock()
+	if entry, ok := proxyTransportCache[raw]; ok {
+		entry.lastUsed = now
+		return entry.transport
+	}
+	if len(proxyTransportCache) >= maxCachedProxyTransports {
+		var oldestKey string
+		var oldestTime time.Time
+		for k, v := range proxyTransportCache {
+			if oldestKey == "" || v.lastUsed.Before(oldestTime) {
+				oldestKey = k
+				oldestTime = v.lastUsed
+			}
+		}
+		if oldestKey != "" {
+			if evicted := proxyTransportCache[oldestKey]; evicted != nil && evicted.transport != nil {
+				evicted.transport.CloseIdleConnections()
+			}
+			delete(proxyTransportCache, oldestKey)
+		}
+	}
+	t := PooledTransport().Clone()
+	t.Proxy = http.ProxyURL(parsed)
+	proxyTransportCache[raw] = &cachedProxyTransport{
+		transport: t,
+		lastUsed:  now,
+	}
+	return t
+}
+
+const maxConcurrentPerUpstreamHost = 3
+
+var (
+	hostSlotMu  sync.Mutex
+	hostSlotSem = map[string]chan struct{}{}
+)
+
+// AcquireHostSlot bounds concurrent in-flight requests to the same upstream host
+// so parallel sampling/sync jobs do not burst a single upstream into 429 rate limits.
+func AcquireHostSlot(ctx context.Context, rawURL string) (func(), error) {
+	u, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil || strings.TrimSpace(u.Host) == "" {
+		return func() {}, nil
+	}
+	host := strings.ToLower(strings.TrimSpace(u.Host))
+	hostSlotMu.Lock()
+	sem := hostSlotSem[host]
+	if sem == nil {
+		sem = make(chan struct{}, maxConcurrentPerUpstreamHost)
+		hostSlotSem[host] = sem
+	}
+	hostSlotMu.Unlock()
+
+	select {
+	case sem <- struct{}{}:
+		var once sync.Once
+		return func() {
+			once.Do(func() { <-sem })
+		}, nil
+	case <-ctx.Done():
+		return func() {}, ctx.Err()
+	}
+}
+
+// SleepWithContext waits up to wait respecting ctx deadline and cancellation.
+// Returns false if remaining context deadline is insufficient or context cancelled.
+func SleepWithContext(ctx context.Context, wait time.Duration) bool {
+	if wait <= 0 {
+		return ctx.Err() == nil
+	}
+	if deadline, ok := ctx.Deadline(); ok && time.Until(deadline) <= wait+500*time.Millisecond {
+		return false
+	}
+	timer := time.NewTimer(wait)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return false
+	case <-timer.C:
+		return true
+	}
 }

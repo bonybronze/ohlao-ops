@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Author: ohlao](https://img.shields.io/badge/Author-ohlao-111827.svg)
-[![Release: v1.8.11](https://img.shields.io/badge/Release-v1.8.11-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.8.11)
+[![Release: v1.9.0](https://img.shields.io/badge/Release-v1.9.0-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.9.0)
 ![QQ交流群: 260789529](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-260789529-12B7F5.svg)
 
 API 中转运维、安全防护、动态调度与双轨核账工作台（MIT License）。支持 **纯上游独立运行** 与 **Sub2API / NewAPI 深度联动**，通过多架构 Docker 镜像常驻运行，使用浏览器管理。
@@ -19,7 +19,7 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 | **实时监控 & 号池** | `/runtime`、`/status`、`/pools` | 流量/延迟趋势、官方状态双轨对照、分组时段健康柱与吐字/首字心电图、轻量协议指纹摘要、错误指纹聚类与开源号池纳管 |
 | **动态调度** | `/scheduler` | Observe / Priority / Full 三档调度、去重可用额度、一键回滚与 AI 顾问 |
 | **安全防护** | `/security` | 每 2 分钟 8 维只读巡检（DDoS / 爆破 / 批量注册 / 资金异动）、Nginx 一键封禁 |
-| **渠道管理** | `/channels`、`/channels/key-hub`、`/channels/keys`、`/channels/models` | 统一渠道与倍率分组（渠道列表 / 全网密钥池 / 单渠道密钥 / 上游模型广场 / 上游倍率核验 / 倍率守护 / 自动调价），支持 NewAPI / Sub2API / 微象上游盘点、跨渠道模型聚合比价与异动追踪、全网密钥池与预备池联动 |
+| **渠道管理** | `/channels`、`/channels/key-hub`、`/channels/models`、`/rates` | 精简为 4 项入口（渠道列表 / 密钥管理[全网+单渠道] / 上游模型广场[比价+实扣核验] / 倍率与调价[倍率守护+自动调价]），全面兼容旧路由与 `Ctrl+K` 直达 |
 | **上游倍率核验** | `/channels/pricing` | **小卡片抽样核验**：按最新倍率每组近 50 次抽样，自动剥离生图按次计费并兼容 272K 长上下文与 Fast 波动 |
 | **倍率守护** | `/rates` | 上下游倍率对比、自动暂停倒挂来源、5 类未知归因与应急兜底开关 |
 | **自动调价保供** | `/rates/auto-pricing` | **缺号不断流**：可用低于阈值时按最低成本锚点跟随上游加价，主力恢复后自动回落 |
@@ -61,7 +61,7 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 | **Sub2API 同机共享** | `docker compose -f deploy/docker-compose.sub2api-shared.yml up -d` | 内网零公网暴露直连同机 Sub2API（推荐） |
 
 > 首次部署先执行 `cp .env.example .env` 修改 `APP_SECRET`、`ADMIN_PASSWORD` 与 `OPS_DATABASE_PASSWORD`。
-> 预构建多架构镜像 `docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.8.11`。如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
+> 预构建多架构镜像 `docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.9.0`。如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
 > 从 v1.7.5 起停止维护和分发桌面客户端。关闭浏览器不影响服务端监测；生产推荐 PostgreSQL。
 
 ---
@@ -80,7 +80,9 @@ python scripts/release.py verify
 - 详细文档：[快速开始](docs/quickstart.md) · [Sub2API 联动教程](docs/sub2api-integration.md) · [反向代理与子路径](docs/reverse-proxy.md) · [系统架构](docs/architecture.md) · [部署说明](deploy/README.md) · [模块约定](DESIGN.md) · [安全报告](SECURITY.md)
 
 <details>
-<summary>历史版本更新记录（v1.1.0 ~ v1.8.11）</summary>
+<summary>历史版本更新记录（v1.1.0 ~ v1.9.0）</summary>
+
+- **v1.9.0** 全栈压实收口大版本——模型广场峰谷官价精准化、侧边栏方案 B 整合、全站 KPI 联动、数据库索引/增量写/清理闭环与批量采集可靠性全面升级：① **上游模型广场精准度与闭环**：主站官价尺支持多档合法标准价（修复 DeepSeek 高低峰 2/8 vs 1/4 误标红，改标蓝绿「峰谷官价」并正常折算倍率）；拦截单边缺输出价（`stdOut=0`）虚低倍率篡夺最低价；修复命名空间厂商前缀剥离（`MiniMaxAI/MiniMax-M2.5`、`Qwen/Qwen3-14B` 统一聚合与对齐官价）；增加空返回不清空历史基线保护、`:free` 免费模型保护、按次/微象统一币种比价、NewAPI 补全倍率/缓存价变更检测、端点排序防抖与 72h 异动去闪断；支持 `EventModelCatalogDrift` 涨价/下架通知闭环。② **侧边栏压实与全站交互收口**：渠道管理子菜单由 7 项整合为 4 项（渠道列表 / 密钥管理 / 上游模型广场 / 倍率与调价），配对页面顶部增加统一 `RouteViewTabs` 双视图切换且 100% 兼容旧 URL 与 `Ctrl+K`；修复模型广场→密钥池深链多词 AND 搜索、安全页 `/settings?tab=upstream` 直达、倍率弹窗实时刷新、操作列宽度溢出、404 兜底路由、前端 10 处空值防白屏、键盘无障碍与长文本 Tooltip；为订阅账、状态监控、倍率核验、渠道毛利、充值账本、自动调价、号池、历史日结、经营分析等全站页面补齐 `KpiMetricCard` 点击联动。③ **后端稳定性、口径与解耦**：修复 3 处必现 JSON `null` 切片与 `ohlao_runtime.go` 克隆；修复每月 1 日历史日结混入 `monthly_adjustment`、折扣渠道误报倒挂、热态监控错误率分母可超 100%；统一兼容 `SUB2API_ADMIN_URL` / `SUB2API_ADMIN_BASE_URL` 并补齐生产编排模板；解耦 `autopilotMutationMu` 持锁外网 HTTP（消除 10 分钟巡检阻塞手工点待办/调价）。④ **报错降噪、并发采集与数据库层压实**：建立结构化 `ErrorKind`（`404 Model plaza is not enabled` / 无公告 / 微象等预期不支持优雅降级 + 24h 负缓存，不再刷 WARN 和假黄条；Cloudflare WAF 403 与只读 Key 403 不再误触发重登和付费打码）；新增 `EventLoginFailed` 冷却与瞬时故障连续 2 次升级缓冲；新增代理 LRU 池化 Transport、按 Host 并发限流、全连接器 429 `Retry-After` 与瞬时 GET 重试、45s `singleflight` 渠道密钥共享缓存与模型广场/历史成本并发采集；数据库补齐 15+ 高频复合索引、模型广场增量 Diff 写、KeyHub 单事务批量 Upsert、`Channels.Delete` 全表级联清理、6 张无上限运营表定时分批清理及 SQLite PRAGMA / `wal_checkpoint` / `incremental_vacuum` 维护。
 
 - **v1.8.11** 修复「经营总览」零点空数组崩溃、上游模型广场按钮样式丢失与 KPI 指标卡全线可点击联动：① **修复 `/analysis` `Cannot read properties of null (reading 'length')` 崩溃**：`cloneOHLaoCashflowSnapshot` 与分组状态缓存克隆改用既有 `cloneSliceNonNil`，修复 Go `append([]T(nil), emptySlice...)` 在跨零点无充值时将空切片变为 `nil`（JSON `null`）的缺陷；同步在 `analysis-page.tsx`、`todayMargin`、模型广场与智能调控页面补齐前端空数组防御；② **修复 `Button asChild` 导航按钮样式丢失**：抽离共享 `RouterSafeLink`（`forwardRef` + 完整透传 `className` / `...props` + `withAppBase` 子路径前缀），替换上游模型广场与智能调控的局部封装，彻底修复「全网密钥池 / 倍率守护 / 倍率核验」按钮无边框、图标文字换行问题；③ **KPI 指标卡全线支持点击联动**：升级 `KpiMetricCard` 支持 `onClick` / `active` / 键盘与无障碍按钮语义，在上游模型广场（6 张）、全网密钥池（6 张，新增 `linked` 筛选）与智能调控（6 张）全部接入一键切换视图或精准筛选联动。
 

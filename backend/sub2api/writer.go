@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/bejix/upstream-ops/backend/connector"
 )
 
 var (
@@ -119,7 +121,10 @@ func NewWriter(cfg WriterConfig) Writer {
 	if mode == "api" || (mode == "" && cfg.AdminURL != "" && cfg.AdminAPIKey != "") {
 		client := cfg.HTTPClient
 		if client == nil {
-			client = &http.Client{Timeout: 8 * time.Second}
+			client = &http.Client{
+				Timeout:   8 * time.Second,
+				Transport: connector.PooledTransport(),
+			}
 		}
 		return &apiWriter{
 			baseURL: strings.TrimRight(cfg.AdminURL, "/"),

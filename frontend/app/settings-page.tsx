@@ -72,6 +72,9 @@ type SettingsTopTab = "system" | "notifications" | "captcha" | "proxy-pools"
 export default function SettingsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const rawTabParam = searchParams.get("tab")
+  const rawScopeParam = searchParams.get("scope")
+  const isValidSystemScope = (v: string | null): v is SystemSettingScope =>
+    Boolean(v && SYSTEM_SETTING_SCOPES.some((item) => item.value === v))
   const requestedTab: SettingsTopTab =
     rawTabParam === "notifications"
       ? "notifications"
@@ -80,7 +83,12 @@ export default function SettingsPage() {
         : rawTabParam === "proxy-pools"
           ? "proxy-pools"
           : "system"
-  const requestedNotificationScope = searchParams.get("scope") === "delivery" ? "delivery" : "routes"
+  const requestedSystemScope: SystemSettingScope = isValidSystemScope(rawTabParam)
+    ? rawTabParam
+    : isValidSystemScope(rawScopeParam)
+      ? rawScopeParam
+      : "basic"
+  const requestedNotificationScope = rawScopeParam === "delivery" ? "delivery" : "routes"
   const [activeTab, setActiveTab] = useState<SettingsTopTab>(requestedTab)
   const query = useSystemConfig()
   const authEnvironment = query.data?.auth_environment ?? {}
@@ -110,7 +118,7 @@ export default function SettingsPage() {
   const [captchaDialogMounted, setCaptchaDialogMounted] = useState(false)
   const [busyNotificationID, setBusyNotificationID] = useState<number | null>(null)
   const [busyCaptchaID, setBusyCaptchaID] = useState<number | null>(null)
-  const [systemScope, setSystemScope] = useState<SystemSettingScope>("basic")
+  const [systemScope, setSystemScope] = useState<SystemSettingScope>(requestedSystemScope)
   const [notificationScope, setNotificationScope] = useState(requestedNotificationScope)
   const [notificationDialogMode, setNotificationDialogMode] = useState<"delivery" | "subscriptions">("delivery")
   const [versionInfo, setVersionInfo] = useState<AppVersion | null>(null)
@@ -130,10 +138,13 @@ export default function SettingsPage() {
 
   useEffect(() => {
     setActiveTab(requestedTab)
+    if (requestedTab === "system" && (isValidSystemScope(rawTabParam) || isValidSystemScope(rawScopeParam))) {
+      setSystemScope(requestedSystemScope)
+    }
     if (requestedTab === "notifications") {
       setNotificationScope(requestedNotificationScope)
     }
-  }, [requestedNotificationScope, requestedTab])
+  }, [rawScopeParam, rawTabParam, requestedNotificationScope, requestedSystemScope, requestedTab])
 
   useEffect(() => {
     if (notificationOpen) setNotificationDialogMounted(true)

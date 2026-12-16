@@ -324,16 +324,16 @@ export function ChannelKeysTableCard({
           />
         ) : (
           <div>
-            <Table className="w-full min-w-[1060px] table-fixed" ariaLabel="渠道上游密钥与 Sub2API 绑定列表">
+            <Table className="w-full min-w-[1100px] table-fixed" ariaLabel="渠道上游密钥与 Sub2API 绑定列表">
               <colgroup>
                 <col className="w-[4%]" />
                 <col className="w-[14%]" />
-                <col className="w-[15%]" />
-                <col className="w-[19%]" />
-                <col className="w-[10%]" />
+                <col className="w-[14%]" />
+                <col className="w-[18%]" />
+                <col className="w-[9%]" />
                 <col className="w-[13%]" />
                 <col className="w-[11%]" />
-                <col className="w-[14%]" />
+                <col className="w-[17%]" />
               </colgroup>
               <TableHeader sticky className="bg-muted/35">
                 <TableRow>
@@ -426,11 +426,11 @@ export function ChannelKeysTableCard({
                       </TableCell>
 
                       <TableCell className="align-middle">
-                        {item.linked_accounts.length === 0 ? (
+                        {(item.linked_accounts ?? []).length === 0 ? (
                           <span className="text-sm text-muted-foreground">未接入</span>
                         ) : (
                           <div className="space-y-1">
-                            {item.linked_accounts.map((acc) => {
+                            {(item.linked_accounts ?? []).map((acc) => {
                               const accDot = statusDotMeta(acc.status)
                               return (
                                 <div
@@ -454,13 +454,13 @@ export function ChannelKeysTableCard({
                       </TableCell>
 
                       <TableCell className="whitespace-normal align-middle">
-                        {item.linked_accounts.length === 0 ? (
+                        {(item.linked_accounts ?? []).length === 0 ? (
                           <span className="text-sm text-muted-foreground">—</span>
                         ) : (
                           <div className="space-y-1">
-                            {item.linked_accounts.map((acc) => (
+                            {(item.linked_accounts ?? []).map((acc) => (
                               <div key={acc.id} className="flex flex-wrap items-center gap-1.5">
-                                {acc.groups.map((g) => (
+                                {(acc.groups ?? []).map((g) => (
                                   <span
                                     key={g.id}
                                     className="inline-flex items-center gap-1 rounded bg-muted/65 px-2 py-0.5 text-xs text-foreground"

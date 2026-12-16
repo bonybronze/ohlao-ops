@@ -431,5 +431,32 @@ describe("ModelPlazaPage (上游模型广场)", () => {
         ),
       ).toBe(true)
     })
+  }, 15000)
+
+  it("renders peak_valley offers with non-mismatch badge instead of red official deviation", async () => {
+    const { formatStandardOfferPrice } = await import("@/features/model-plaza/pricing")
+    const formatted = formatStandardOfferPrice({
+      ...(SAMPLE_AGGREGATED_RESPONSE.items[0].offers[0] as unknown as import("@/features/model-plaza/types").EnrichedUpstreamModelOffer),
+      ModelName: "deepseek-v4.1-flash",
+      Vendor: "DeepSeek",
+      GroupName: "deepseek 官key",
+      GroupRatio: 0.3,
+      is_default_official: false,
+      standard_input_per_1m: 1,
+      standard_output_per_1m: 4,
+      reference_input_per_1m: 2,
+      reference_output_per_1m: 8,
+      reference_source: "local_sub2api",
+      price_vs_official_status: "peak_valley",
+      price_vs_official_note: "峰谷官价 · 谷时 0.50×（峰 2/8）",
+      standard_price_multiplier: 0.5,
+      effective_official_ratio: 0.15,
+      is_cn_model: true,
+      cn_conversion_mode: "cny_1to1",
+    })
+    expect(formatted.isMismatch).toBe(false)
+    expect(formatted.isPeakValley).toBe(true)
+    expect(formatted.peakValleyLabel).toBe("峰谷官价")
+    expect(formatted.primary).toBe("入 1 / 出 4")
   })
 })

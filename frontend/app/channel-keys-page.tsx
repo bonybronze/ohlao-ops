@@ -6,6 +6,7 @@ import { AlertTriangle, Database, KeyRound, Plus, RefreshCw } from "lucide-react
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/ui/page-header"
+import { RouteViewTabs } from "@/components/ui/route-view-tabs"
 import {
   Select,
   SelectContent,
@@ -108,10 +109,8 @@ export default function ChannelKeysPage() {
   const [syncFilter, setSyncFilter] = useState<SyncFilter>("all")
 
   useEffect(() => {
-    if (paramQuery) {
-      setSearch(paramQuery)
-    }
-  }, [paramQuery])
+    setSearch(paramQuery)
+  }, [paramQuery, paramChannelID])
   const [revealedKeys, setRevealedKeys] = useState<Record<number, string>>({})
   const [revealingID, setRevealingID] = useState<number | null>(null)
   const [selectedKeyIDs, setSelectedKeyIDs] = useState<number[]>([])
@@ -1081,6 +1080,14 @@ export default function ChannelKeysPage() {
         title="单渠道密钥"
         filters={
           <>
+            <RouteViewTabs
+              ariaLabel="密钥管理视图切换"
+              activePath="/channels/keys"
+              items={[
+                { to: "/channels/key-hub", label: "全网密钥池", icon: Database },
+                { to: "/channels/keys", label: "单渠道密钥", icon: KeyRound },
+              ]}
+            />
             {channelList.length > 0 ? (
               <Select value={selectedChannelID != null ? String(selectedChannelID) : ""} onValueChange={handleSelectChannel}>
                 <SelectTrigger className="h-8 w-56 bg-background text-xs sm:w-64" aria-label="选择上游渠道">

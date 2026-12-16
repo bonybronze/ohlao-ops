@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import { Boxes, Database, KeyRound, Sparkles } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/ui/page-header"
+import { RouteViewTabs } from "@/components/ui/route-view-tabs"
 import { InstanceDataNotice } from "@/components/monitor/instance-data-notice"
 import { Sub2APIRequiredNotice } from "@/components/monitor/sub2api-required-notice"
 import { KeyHubPanel, type KeyHubFilter } from "@/features/channel-keys/key-hub-panel"
@@ -48,8 +49,18 @@ export default function KeyHubPage() {
     <div className="space-y-4">
       <PageHeader
         icon={<Database className="size-4" />}
-        title="全网密钥资产池"
+        title="全网密钥池"
         description="跨渠道统一盘点上游 Key 绑定、失效清理、低价机会与 T1 补位预备池"
+        filters={
+          <RouteViewTabs
+            ariaLabel="密钥管理视图切换"
+            activePath="/channels/key-hub"
+            items={[
+              { to: "/channels/key-hub", label: "全网密钥池", icon: Database },
+              { to: "/channels/keys", label: "单渠道密钥", icon: KeyRound },
+            ]}
+          />
+        }
         actions={
           <>
             <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs">
@@ -62,12 +73,6 @@ export default function KeyHubPage() {
               <Link to="/channels/models">
                 <Boxes className="size-3.5" />
                 上游模型广场
-              </Link>
-            </Button>
-            <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs">
-              <Link to="/channels/keys">
-                <KeyRound className="size-3.5" />
-                单渠道密钥
               </Link>
             </Button>
           </>

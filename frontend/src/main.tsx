@@ -100,6 +100,7 @@ createRoot(document.getElementById('root')!).render(
                           <Route path="captcha" element={<Navigate to="/settings?tab=captcha" replace />} />
                           <Route path="notifications" element={<Navigate to="/settings?tab=notifications&scope=routes" replace />} />
                           <Route path="settings" element={lazyPage(SettingsPage)} />
+                          <Route path="*" element={<Navigate to="/" replace />} />
                         </Route>
                       </Routes>
                     </WorkspaceErrorBoundary>

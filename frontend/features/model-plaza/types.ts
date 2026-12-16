@@ -4,6 +4,7 @@ export type ModelKeyLinkStatus = "linked" | "has_key" | "none"
 export type PriceVsOfficialStatus =
   | "default_official"
   | "match"
+  | "peak_valley"
   | "mismatch_high"
   | "mismatch_low"
   | "mismatch_mixed"
@@ -168,6 +169,7 @@ export interface AutoSyncState {
   lastError?: string
   lastSaved?: number
   lastDiff?: ModelPlazaDiffSummary
+  notEnabledChannels?: string[]
 }
 
 export interface GroupsResponse {

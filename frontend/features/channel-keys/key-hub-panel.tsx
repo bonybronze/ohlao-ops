@@ -317,7 +317,8 @@ export function KeyHubPanel({
       }
       if (!kw) return true
       const hay = `${item.channel_name} ${item.key_name} ${item.upstream_group} ${item.inferred_platform} ${item.key_masked} ${(item.capability_tags ?? []).join(" ")}`.toLowerCase()
-      return hay.includes(kw)
+      const terms = kw.split(/\s+/).filter(Boolean)
+      return terms.every((term) => hay.includes(term))
     })
 
     return filtered.slice().sort((a, b) => {

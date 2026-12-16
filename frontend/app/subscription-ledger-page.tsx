@@ -117,26 +117,41 @@ export default function SubscriptionLedgerPage() {
           value={money(summary?.payment_revenue, { precise: true })}
           hint="仅含在线支付成功订单"
           valueClassName="text-brand"
+          active={tableView === "orders"}
+          title="点击查看在线支付订单明细"
+          onClick={() => setTableView("orders")}
         />
         <KpiMetricCard
           label="套餐累计消耗"
           value={money(summary?.usage_cost, { precise: true })}
           hint="当前范围订阅消耗折算"
+          active={tableView === "days"}
+          title="点击查看按日订阅消耗趋势表"
+          onClick={() => setTableView("days")}
         />
         <KpiMetricCard
           label="当前生效订阅"
           value={summary ? `${activeSubscriptionCount} 个` : "—"}
           hint="按状态与起止时间核算"
+          active={tableView === "active"}
+          title="点击查看当前生效订阅列表"
+          onClick={() => setTableView("active")}
         />
         <KpiMetricCard
           label="在线订单数"
           value={summary ? `${summary.orders} 笔` : "—"}
           hint="已完成在线支付订单"
+          active={tableView === "orders"}
+          title="点击查看已完成在线订单列表"
+          onClick={() => setTableView("orders")}
         />
         <KpiMetricCard
           label="套餐请求数"
           value={summary ? `${summary.usage_requests}` : "—"}
           hint="仅做用量追踪"
+          active={tableView === "days"}
+          title="点击查看每日用量与请求明细"
+          onClick={() => setTableView("days")}
         />
       </div>
 

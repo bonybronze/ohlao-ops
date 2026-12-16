@@ -112,10 +112,11 @@ func buildOHLaoRateGuardScanStatus(channels []storage.Channel, accounts []ohlaoA
 		if key.AccountID > 0 && key.GroupID > 0 {
 			itemsByKey[key] = append(itemsByKey[key], item)
 		}
-		if item.RateGuardExempt {
+		if item.RateGuardExempt || !item.ChannelMonitorEnabled {
 			continue
 		}
-		if item.Margin != nil && *item.Margin < -ohlaoRateGuardMarginEpsilon {
+		margin := effectiveRateMonitorMargin(item)
+		if margin != nil && *margin < -ohlaoRateGuardMarginEpsilon {
 			invertedAccountSet[item.AccountID] = true
 		}
 	}

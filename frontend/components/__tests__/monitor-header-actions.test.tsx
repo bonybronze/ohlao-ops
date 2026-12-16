@@ -418,8 +418,20 @@ describe("MonitorHeader top-right migrated actions", () => {
     )
 
     expect(screen.getByRole("link", { name: "渠道管理" })).toHaveAttribute("data-active", "false")
-    expect(screen.getByRole("link", { name: "倍率守护" })).toHaveAttribute("data-active", "true")
+    expect(screen.getByRole("link", { name: "倍率与调价" })).toHaveAttribute("data-active", "true")
     unmount()
+
+    const { unmount: unmountSub } = render(
+      <MemoryRouter initialEntries={["/rates/auto-pricing"]}>
+        <TooltipProvider>
+          <SidebarProvider defaultOpen={true}>
+            <WorkspaceSidebar />
+          </SidebarProvider>
+        </TooltipProvider>
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole("link", { name: "倍率与调价" })).toHaveAttribute("data-active", "true")
+    unmountSub()
 
     render(
       <MemoryRouter initialEntries={["/rates"]}>

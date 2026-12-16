@@ -738,10 +738,7 @@ func ignoredOHLaoBusinessAccountIDs(ctx context.Context, d *Deps) ([]int64, erro
 }
 
 func newEmptyOHLaoRuntimeSnapshot(window ohlaoRuntimeWindow, ignoredClasses []string) ohlaoRuntimeSnapshot {
-	copiedIgnored := append([]string(nil), ignoredClasses...)
-	if copiedIgnored == nil {
-		copiedIgnored = []string{}
-	}
+	copiedIgnored := cloneSliceNonNil(ignoredClasses)
 	return ohlaoRuntimeSnapshot{
 		GeneratedAt: time.Now(),
 		Window:      window,
@@ -750,7 +747,7 @@ func newEmptyOHLaoRuntimeSnapshot(window ohlaoRuntimeWindow, ignoredClasses []st
 			ByPlatform: []ohlaoPlatformCount{},
 		},
 		Traffic: ohlaoTrafficStats{
-			IgnoredClasses: append([]string(nil), copiedIgnored...),
+			IgnoredClasses: cloneSliceNonNil(copiedIgnored),
 		},
 		Groups:              []ohlaoGroupStat{},
 		Errors:              []ohlaoErrorLog{},
@@ -932,7 +929,7 @@ func loadOHLaoRuntimeSnapshot(
 	} else {
 		snapshot.Traffic = trafficRes
 	}
-	snapshot.Traffic.IgnoredClasses = append([]string(nil), ignoredClasses...)
+	snapshot.Traffic.IgnoredClasses = cloneSliceNonNil(ignoredClasses)
 
 	if groupsErr == nil && groupsRes != nil {
 		snapshot.Groups = groupsRes

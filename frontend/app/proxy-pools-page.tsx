@@ -319,7 +319,7 @@ function PoolCard({
       <button type="button" onClick={onSelect} className="w-full text-left">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-foreground">{pool.name}</p>
+            <p className="truncate text-sm font-semibold text-foreground" title={pool.name}>{pool.name}</p>
             <p className="mt-0.5 text-xs text-muted-foreground">{providerLabel(pool.provider)}</p>
           </div>
           <Badge variant="outline" className={pool.enabled ? "border-success/30 text-success" : "border-muted-foreground/30 text-muted-foreground"}>
@@ -327,7 +327,9 @@ function PoolCard({
           </Badge>
         </div>
         {pool.description ? (
-          <p className="mt-2 line-clamp-2 text-xs leading-5 text-muted-foreground">{pool.description}</p>
+          <p className="mt-2 line-clamp-2 text-xs leading-5 text-muted-foreground" title={pool.description}>
+            {pool.description}
+          </p>
         ) : null}
         <div className="mt-3 grid grid-cols-3 gap-2">
           <MiniMetric label="出口" value={String(outlets.length)} />
@@ -415,8 +417,11 @@ function OutletCard({
     <div className="rounded-[var(--ui-radius)] border border-border bg-background p-3">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-foreground">{outlet.name}</p>
-          <p className="mt-0.5 truncate font-mono text-[0.75rem] text-muted-foreground">
+          <p className="truncate text-sm font-semibold text-foreground" title={outlet.name}>{outlet.name}</p>
+          <p
+            className="mt-0.5 truncate font-mono text-[0.75rem] text-muted-foreground"
+            title={`${outlet.protocol}://${outlet.username ? `${outlet.username}@` : ""}${outlet.host}:${outlet.port}`}
+          >
             {outlet.protocol}://{outlet.username ? `${outlet.username}@` : ""}{outlet.host}:{outlet.port}
           </p>
         </div>
@@ -434,7 +439,9 @@ function OutletCard({
       <div className="mt-2.5 rounded-lg border border-border bg-muted/20 p-2">
         <div className="flex items-center justify-between gap-2">
           <span className="text-[0.75rem] text-muted-foreground">出口 IP</span>
-          <span className="truncate font-mono text-xs font-medium text-foreground">{outlet.last_ip || "未检测"}</span>
+          <span className="truncate font-mono text-xs font-medium text-foreground" title={outlet.last_ip || "未检测"}>
+            {outlet.last_ip || "未检测"}
+          </span>
         </div>
         <div className="mt-1 flex items-center justify-between gap-2">
           <span className="text-[0.75rem] text-muted-foreground">延迟</span>

@@ -9,10 +9,11 @@ import { percent } from "@/features/ledger/daily-accounting-helpers"
 export interface DailyAccountingKpiRowProps {
   summary?: OHLaoDailyAccountingSnapshot["summary"]
   rangeLabel?: string
+  onOpenExternalCosts?: () => void
 }
 
 /** 日结对账核心 6 项汇总指标卡片栏。 */
-export function DailyAccountingKpiRow({ summary, rangeLabel }: DailyAccountingKpiRowProps) {
+export function DailyAccountingKpiRow({ summary, rangeLabel, onOpenExternalCosts }: DailyAccountingKpiRowProps) {
   const profit = summary?.operating_profit ?? 0
   return (
     <div className="grid grid-cols-2 gap-2 @min-[800px]:grid-cols-3 @min-[1320px]:grid-cols-6">
@@ -41,6 +42,8 @@ export function DailyAccountingKpiRow({ summary, rangeLabel }: DailyAccountingKp
         value={money(summary?.external_cost ?? 0, { precise: true })}
         hint="手工成本流水"
         icon={<CalendarDays className="size-3.5" />}
+        title={onOpenExternalCosts ? "点击打开外购成本流水抽屉" : undefined}
+        onClick={onOpenExternalCosts}
       />
       <KpiMetricCard
         label="管理员成本"

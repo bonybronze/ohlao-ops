@@ -62,9 +62,30 @@ export function GroupedStatusTable({
     <section className="overflow-hidden rounded-lg border border-border bg-background">
       <div className="border-b border-border p-3">
         <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
-          <StatusOverviewMetric label="异常分组" value={String(dangerCount)} tone={dangerCount > 0 ? "danger" : "success"} />
-          <StatusOverviewMetric label="需观察" value={String(warningCount)} tone={warningCount > 0 ? "warning" : "success"} />
-          <StatusOverviewMetric label="正常分组" value={String(healthyCount)} tone="success" />
+          <StatusOverviewMetric
+            label="异常分组"
+            value={String(dangerCount)}
+            tone={dangerCount > 0 ? "danger" : "success"}
+            active={statusFilter === "attention"}
+            title="点击筛选异常/需关注分组"
+            onClick={() => setStatusFilter((prev) => (prev === "attention" ? "all" : "attention"))}
+          />
+          <StatusOverviewMetric
+            label="需观察"
+            value={String(warningCount)}
+            tone={warningCount > 0 ? "warning" : "success"}
+            active={statusFilter === "attention"}
+            title="点击筛选异常/需关注分组"
+            onClick={() => setStatusFilter((prev) => (prev === "attention" ? "all" : "attention"))}
+          />
+          <StatusOverviewMetric
+            label="正常分组"
+            value={String(healthyCount)}
+            tone="success"
+            active={statusFilter === "healthy"}
+            title="点击筛选正常分组"
+            onClick={() => setStatusFilter((prev) => (prev === "healthy" ? "all" : "healthy"))}
+          />
           <StatusOverviewMetric label="可用账号" value={`${availableAccounts}/${uniqueRows.length}`} tone={availableAccounts > 0 ? "brand" : "warning"} />
           <StatusOverviewMetric label="近 1 小时错误率" value={formatPercent(totalErrorRate)} tone={totalErrorRate >= 10 ? "danger" : totalErrorRate > 1 ? "warning" : "success"} />
         </div>
@@ -119,10 +140,16 @@ export function StatusOverviewMetric({
   label,
   value,
   tone = "brand",
+  onClick,
+  active,
+  title,
 }: {
   label: string
   value: string
   tone?: "brand" | "success" | "warning" | "danger"
+  onClick?: () => void
+  active?: boolean
+  title?: string
 }) {
   return (
     <KpiMetricCard
@@ -130,6 +157,9 @@ export function StatusOverviewMetric({
       value={value}
       valueClassName={ledgerToneClass(tone)}
       className="bg-muted/10"
+      onClick={onClick}
+      active={active}
+      title={title}
     />
   )
 }

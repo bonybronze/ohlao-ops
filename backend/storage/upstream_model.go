@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"sort"
 	"strings"
 	"time"
 
@@ -44,7 +45,7 @@ const (
 // UpstreamModel 上游模型广场抓取结果，一行 = 渠道 × 分组 × 模型。
 type UpstreamModel struct {
 	ID          uint   `gorm:"primaryKey"`
-	ChannelID   uint   `gorm:"index:idx_upstream_model_key,unique"`
+	ChannelID   uint   `gorm:"index:idx_upstream_model_key,unique;index:idx_upstream_model_ch_fetched;index:idx_upstream_model_ch_change"`
 	GroupName   string `gorm:"size:191;index:idx_upstream_model_key,unique"`
 	ModelName   string `gorm:"size:191;index:idx_upstream_model_key,unique"`
 	ChannelName string `gorm:"size:191;index"`
@@ -75,7 +76,7 @@ type UpstreamModel struct {
 	OfficialJSON string `gorm:"type:text"`
 	RawJSON      string `gorm:"type:text"`
 
-	ChangeStatus    string     `gorm:"size:24;index"`
+	ChangeStatus    string     `gorm:"size:24;index;index:idx_upstream_model_ch_change"`
 	ChangeSummary   string     `gorm:"type:text"`
 	PrevGroupRatio  float64
 	PrevInputPrice  float64
@@ -84,7 +85,7 @@ type UpstreamModel struct {
 	PrevModelPrice  float64
 	ChangedAt       *time.Time `gorm:"index"`
 
-	FetchedAt time.Time `gorm:"index"`
+	FetchedAt time.Time `gorm:"index;index:idx_upstream_model_ch_fetched"`
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
@@ -92,19 +93,19 @@ type UpstreamModel struct {
 // UpstreamModelChange 记录上游模型广场每次抓取发现的新增、涨价、降价、配置变更与下架流水。
 type UpstreamModelChange struct {
 	ID            uint      `gorm:"primaryKey" json:"id"`
-	ChannelID     uint      `gorm:"index" json:"channel_id"`
+	ChannelID     uint      `gorm:"index;index:idx_upstream_model_change_ch_det" json:"channel_id"`
 	ChannelName   string    `gorm:"size:191;index" json:"channel_name"`
 	GroupID       int64     `json:"group_id"`
 	GroupName     string    `gorm:"size:191;index" json:"group_name"`
 	ModelName     string    `gorm:"size:191;index" json:"model_name"`
 	Vendor        string    `gorm:"size:128;index" json:"vendor"`
 	Category      string    `gorm:"size:32;index" json:"category"`
-	ChangeType    string    `gorm:"size:24;index" json:"change_type"`
+	ChangeType    string    `gorm:"size:24;index;index:idx_upstream_model_change_type_det" json:"change_type"`
 	ChangeSummary string    `gorm:"type:text" json:"change_summary"`
 	BeforeMetric  string    `gorm:"size:191" json:"before_metric"`
 	AfterMetric   string    `gorm:"size:191" json:"after_metric"`
 	DeltaPct      float64   `json:"delta_pct"`
-	DetectedAt    time.Time `gorm:"index" json:"detected_at"`
+	DetectedAt    time.Time `gorm:"index;index:idx_upstream_model_change_ch_det;index:idx_upstream_model_change_type_det" json:"detected_at"`
 }
 
 // UpstreamModelDiffSummary 单次或汇总差分计数。
@@ -140,7 +141,9 @@ func (s *UpstreamModels) ReplaceChannel(channelID uint, rows []UpstreamModel) er
 	return err
 }
 
-// ReplaceChannelWithDiff 替换指定渠道模型清单并返回本次抓取识别到的新增/涨价/降价/变更/下架统计。
+// ReplaceChannelWithDiff 以增量方式同步指定渠道模型清单并返回本次抓取识别到的新增/涨价/降价/变更/下架统计。
+// 保护策略：若库内已有基线而本次传入为空（上游临时空返回），保留原库存避免清空基线；
+// 正常同步时仅增/改/删差异行，大幅降低 SQLite WAL 与 PostgreSQL dead tuples 写放大。
 func (s *UpstreamModels) ReplaceChannelWithDiff(channelID uint, rows []UpstreamModel) (UpstreamModelDiffSummary, error) {
 	var diff UpstreamModelDiffSummary
 	now := time.Now()
@@ -160,6 +163,11 @@ func (s *UpstreamModels) ReplaceChannelWithDiff(channelID uint, rows []UpstreamM
 		}
 
 		hasBaseline := len(prevRows) > 0
+		if hasBaseline && len(prepared) == 0 {
+			// 上游接口空返回保护：不清空原库存、不破坏历史基线。
+			return nil
+		}
+
 		prevByKey := make(map[string]UpstreamModel, len(prevRows))
 		for i := range prevRows {
 			NormalizeUpstreamModelRow(&prevRows[i])
@@ -168,6 +176,9 @@ func (s *UpstreamModels) ReplaceChannelWithDiff(channelID uint, rows []UpstreamM
 
 		changes := make([]UpstreamModelChange, 0)
 		seen := make(map[string]bool, len(prepared))
+		toInsert := make([]UpstreamModel, 0)
+		toUpdate := make([]UpstreamModel, 0)
+		unchangedIDs := make([]uint, 0, len(prepared))
 
 		for i := range prepared {
 			row := &prepared[i]
@@ -177,6 +188,7 @@ func (s *UpstreamModels) ReplaceChannelWithDiff(channelID uint, rows []UpstreamM
 				row.ChangeStatus = ""
 				row.ChangeSummary = ""
 				row.ChangedAt = nil
+				toInsert = append(toInsert, *row)
 				continue
 			}
 
@@ -200,9 +212,12 @@ func (s *UpstreamModels) ReplaceChannelWithDiff(channelID uint, rows []UpstreamM
 					AfterMetric:   formatUpstreamPriceMetric(row),
 					DetectedAt:    now,
 				})
+				toInsert = append(toInsert, *row)
 				continue
 			}
 
+			row.ID = prev.ID
+			row.CreatedAt = prev.CreatedAt
 			changeType, summary, beforeMetric, afterMetric, deltaPct := compareUpstreamModelRows(&prev, row)
 			if changeType != "" {
 				ts := now
@@ -237,6 +252,7 @@ func (s *UpstreamModels) ReplaceChannelWithDiff(channelID uint, rows []UpstreamM
 					DeltaPct:      deltaPct,
 					DetectedAt:    now,
 				})
+				toUpdate = append(toUpdate, *row)
 			} else if prev.ChangeStatus != "" && prev.ChangedAt != nil && now.Sub(*prev.ChangedAt) <= modelChangeRetentionWindow {
 				// 保留 72 小时内的最近一次实质变动，防止小时级自动抓取抹掉当天涨跌提示。
 				ts := *prev.ChangedAt
@@ -248,14 +264,29 @@ func (s *UpstreamModels) ReplaceChannelWithDiff(channelID uint, rows []UpstreamM
 				row.PrevModelRatio = prev.PrevModelRatio
 				row.PrevModelPrice = prev.PrevModelPrice
 				row.ChangedAt = &ts
+				if upstreamModelRowSubstantiallyEqual(&prev, row) {
+					unchangedIDs = append(unchangedIDs, prev.ID)
+				} else {
+					toUpdate = append(toUpdate, *row)
+				}
 			} else {
 				row.ChangeStatus = ""
 				row.ChangeSummary = ""
+				row.PrevGroupRatio = 0
+				row.PrevInputPrice = 0
+				row.PrevOutputPrice = 0
+				row.PrevModelRatio = 0
+				row.PrevModelPrice = 0
 				row.ChangedAt = nil
+				if upstreamModelRowSubstantiallyEqual(&prev, row) {
+					unchangedIDs = append(unchangedIDs, prev.ID)
+				} else {
+					toUpdate = append(toUpdate, *row)
+				}
 			}
 		}
 
-		// 仅在有基线且本次抓取返回了模型数据时记录下架，避免上游接口临时空返回误报全量下架。
+		toDeleteIDs := make([]uint, 0)
 		if hasBaseline && len(prepared) > 0 {
 			for i := range prevRows {
 				prev := prevRows[i]
@@ -263,6 +294,7 @@ func (s *UpstreamModels) ReplaceChannelWithDiff(channelID uint, rows []UpstreamM
 				if seen[key] {
 					continue
 				}
+				toDeleteIDs = append(toDeleteIDs, prev.ID)
 				diff.Removed++
 				changes = append(changes, UpstreamModelChange{
 					ChannelID:     prev.ChannelID,
@@ -280,11 +312,33 @@ func (s *UpstreamModels) ReplaceChannelWithDiff(channelID uint, rows []UpstreamM
 			}
 		}
 
-		if err := tx.Where("channel_id = ?", channelID).Delete(&UpstreamModel{}).Error; err != nil {
-			return err
+		for start := 0; start < len(toDeleteIDs); start += 500 {
+			end := start + 500
+			if end > len(toDeleteIDs) {
+				end = len(toDeleteIDs)
+			}
+			if err := tx.Where("id IN ?", toDeleteIDs[start:end]).Delete(&UpstreamModel{}).Error; err != nil {
+				return err
+			}
 		}
-		if len(prepared) > 0 {
-			if err := tx.CreateInBatches(prepared, 200).Error; err != nil {
+		if len(toInsert) > 0 {
+			if err := tx.CreateInBatches(toInsert, 200).Error; err != nil {
+				return err
+			}
+		}
+		for i := range toUpdate {
+			if err := tx.Save(&toUpdate[i]).Error; err != nil {
+				return err
+			}
+		}
+		for start := 0; start < len(unchangedIDs); start += 500 {
+			end := start + 500
+			if end > len(unchangedIDs) {
+				end = len(unchangedIDs)
+			}
+			if err := tx.Model(&UpstreamModel{}).
+				Where("id IN ?", unchangedIDs[start:end]).
+				Updates(map[string]any{"fetched_at": now}).Error; err != nil {
 				return err
 			}
 		}
@@ -300,6 +354,67 @@ func (s *UpstreamModels) ReplaceChannelWithDiff(channelID uint, rows []UpstreamM
 		return nil
 	})
 	return diff, err
+}
+
+func upstreamModelRowSubstantiallyEqual(a, b *UpstreamModel) bool {
+	if a == nil || b == nil {
+		return false
+	}
+	return a.ChannelName == b.ChannelName &&
+		a.SiteURL == b.SiteURL &&
+		a.Platform == b.Platform &&
+		a.GroupID == b.GroupID &&
+		a.Description == b.Description &&
+		a.Vendor == b.Vendor &&
+		a.BillingMode == b.BillingMode &&
+		a.BillingExpr == b.BillingExpr &&
+		a.Category == b.Category &&
+		a.BillingKind == b.BillingKind &&
+		a.Endpoints == b.Endpoints &&
+		a.Groups == b.Groups &&
+		math.Abs(a.GroupRatio-b.GroupRatio) <= 1e-9 &&
+		math.Abs(a.InputPrice-b.InputPrice) <= 1e-12 &&
+		math.Abs(a.OutputPrice-b.OutputPrice) <= 1e-12 &&
+		math.Abs(a.CacheReadPrice-b.CacheReadPrice) <= 1e-12 &&
+		math.Abs(a.CacheWritePrice-b.CacheWritePrice) <= 1e-12 &&
+		math.Abs(a.PerRequestPrice-b.PerRequestPrice) <= 1e-9 &&
+		math.Abs(a.ModelRatio-b.ModelRatio) <= 1e-9 &&
+		math.Abs(a.CompletionRatio-b.CompletionRatio) <= 1e-9 &&
+		math.Abs(a.ModelPrice-b.ModelPrice) <= 1e-9 &&
+		a.QuotaType == b.QuotaType &&
+		a.PricingJSON == b.PricingJSON &&
+		a.OfficialJSON == b.OfficialJSON &&
+		a.RawJSON == b.RawJSON &&
+		a.ChangeStatus == b.ChangeStatus &&
+		a.ChangeSummary == b.ChangeSummary &&
+		sameTimePtr(a.ChangedAt, b.ChangedAt)
+}
+
+func sameTimePtr(a, b *time.Time) bool {
+	if a == nil && b == nil {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	return a.Equal(*b)
+}
+
+// CanonicalUpstreamModelKey 生成跨渠道聚合与官价对齐用的规范模型键：
+// 小写去空白，若带有已知厂商命名空间前缀（如 MiniMaxAI/MiniMax-M2.5、Qwen/Qwen3-14B），剥离前缀统一对齐本体。
+func CanonicalUpstreamModelKey(modelName string) string {
+	key := strings.ToLower(strings.TrimSpace(modelName))
+	if key == "" {
+		return ""
+	}
+	if slash := strings.IndexByte(key, '/'); slash > 0 && slash < len(key)-1 {
+		ns := key[:slash]
+		rest := strings.TrimSpace(key[slash+1:])
+		if rest != "" && vendorFromNamespace(ns) != "" {
+			return rest
+		}
+	}
+	return key
 }
 
 func upstreamModelRowKey(groupName, modelName string) string {
@@ -447,79 +562,69 @@ func InferUpstreamModelVendor(modelName, platform, existing string) string {
 	return vendorFromPlatform(platform)
 }
 
+var canonicalVendorNames = map[string]string{
+	"openai":            "OpenAI",
+	"anthropic":         "Anthropic",
+	"claude":            "Anthropic",
+	"google":            "Google",
+	"gemini":            "Google",
+	"deepseek":          "DeepSeek",
+	"deepseek-ai":       "DeepSeek",
+	"xai":               "xAI",
+	"x-ai":              "xAI",
+	"moonshot":          "Moonshot",
+	"moonshotai":        "Moonshot",
+	"minimax":           "MiniMax",
+	"minimaxai":         "MiniMax",
+	"qwen":              "Qwen",
+	"alibaba":           "Qwen",
+	"aliyun":            "Qwen",
+	"zhipu":             "Zhipu",
+	"zhipuai":           "Zhipu",
+	"zai-org":           "Zhipu",
+	"bytedance":         "ByteDance",
+	"volcengine":        "ByteDance",
+	"doubao":            "ByteDance",
+	"kling":             "Kling",
+	"kuaishou":          "Kling",
+	"meta":              "Meta",
+	"meta-llama":        "Meta",
+	"mistral":           "Mistral",
+	"mistralai":         "Mistral",
+	"nousresearch":      "NousResearch",
+	"midjourney":        "Midjourney",
+	"black-forest-labs": "Black Forest Labs",
+	"bfl":               "Black Forest Labs",
+	"stability":         "Stability",
+	"stabilityai":       "Stability",
+	"cohere":            "Cohere",
+	"perplexity":        "Perplexity",
+	"tencent":           "Tencent",
+	"baidu":             "Baidu",
+	"stepfun":           "StepFun",
+	"01-ai":             "01.AI",
+	"01.ai":             "01.AI",
+	"baai":              "BAAI",
+	"thudm":             "Zhipu",
+	"google-deepmind":   "Google",
+	"nvidia":            "NVIDIA",
+	"microsoft":         "Microsoft",
+	"amazon":            "Amazon",
+}
+
 func normalizeVendorName(raw string) string {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
 		return ""
 	}
-	canonical := map[string]string{
-		"openai":            "OpenAI",
-		"anthropic":         "Anthropic",
-		"claude":            "Anthropic",
-		"google":            "Google",
-		"gemini":            "Google",
-		"deepseek":          "DeepSeek",
-		"deepseek-ai":       "DeepSeek",
-		"xai":               "xAI",
-		"x-ai":              "xAI",
-		"moonshot":          "Moonshot",
-		"moonshotai":        "Moonshot",
-		"minimax":           "MiniMax",
-		"minimaxai":         "MiniMax",
-		"qwen":              "Qwen",
-		"alibaba":           "Qwen",
-		"aliyun":            "Qwen",
-		"zhipu":             "Zhipu",
-		"zhipuai":           "Zhipu",
-		"zai-org":           "Zhipu",
-		"bytedance":         "ByteDance",
-		"volcengine":        "ByteDance",
-		"doubao":            "ByteDance",
-		"kling":             "Kling",
-		"kuaishou":          "Kling",
-		"meta":              "Meta",
-		"meta-llama":        "Meta",
-		"mistral":           "Mistral",
-		"mistralai":         "Mistral",
-		"nousresearch":      "NousResearch",
-		"midjourney":        "Midjourney",
-		"black-forest-labs": "Black Forest Labs",
-		"bfl":               "Black Forest Labs",
-		"stability":         "Stability",
-		"stabilityai":       "Stability",
-		"cohere":            "Cohere",
-		"perplexity":        "Perplexity",
-		"tencent":           "Tencent",
-		"baidu":             "Baidu",
-		"stepfun":           "StepFun",
-		"01-ai":             "01.AI",
-		"01.ai":             "01.AI",
-		"baai":              "BAAI",
-	}
-	if hit, ok := canonical[strings.ToLower(trimmed)]; ok {
+	if hit, ok := canonicalVendorNames[strings.ToLower(trimmed)]; ok {
 		return hit
 	}
 	return trimmed
 }
 
 func vendorFromNamespace(ns string) string {
-	if hit := normalizeVendorName(ns); hit != "" && !strings.EqualFold(hit, ns) {
-		return hit
-	}
-	switch ns {
-	case "thudm":
-		return "Zhipu"
-	case "google-deepmind":
-		return "Google"
-	case "nvidia":
-		return "NVIDIA"
-	case "microsoft":
-		return "Microsoft"
-	case "amazon":
-		return "Amazon"
-	default:
-		return ""
-	}
+	return canonicalVendorNames[strings.ToLower(strings.TrimSpace(ns))]
 }
 
 func vendorFromPlatform(platform string) string {
@@ -535,39 +640,81 @@ func vendorFromPlatform(platform string) string {
 	}
 }
 
+func isCNYModelPriceRow(row *UpstreamModel) bool {
+	if row == nil {
+		return false
+	}
+	return strings.EqualFold(strings.TrimSpace(row.Platform), "weixiang")
+}
+
+func modelPriceCurrencySymbol(row *UpstreamModel) string {
+	if isCNYModelPriceRow(row) {
+		return "¥"
+	}
+	return "$"
+}
+
+func normalizeSortedCSV(raw string) string {
+	if strings.TrimSpace(raw) == "" {
+		return ""
+	}
+	parts := strings.Split(raw, ",")
+	seen := make(map[string]bool, len(parts))
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		trimmed := strings.TrimSpace(p)
+		if trimmed == "" || seen[trimmed] {
+			continue
+		}
+		seen[trimmed] = true
+		out = append(out, trimmed)
+	}
+	sort.Strings(out)
+	return strings.Join(out, ",")
+}
+
 func compareUpstreamModelRows(prev, curr *UpstreamModel) (changeType, summary, beforeMetric, afterMetric string, deltaPct float64) {
 	prevGR := effectiveGroupRatio(prev.GroupRatio)
 	currGR := effectiveGroupRatio(curr.GroupRatio)
+	sym := modelPriceCurrencySymbol(curr)
 
 	// 1. 按次/按秒固定单价比较（微象 / NewAPI ModelPrice / Sub2API PerRequestPrice）
 	if prev.ModelPrice > 0 || curr.ModelPrice > 0 {
 		prevVal := prev.ModelPrice * prevGR
 		currVal := curr.ModelPrice * currGR
-		if prevVal > 0 && currVal > 0 && math.Abs(currVal-prevVal)/prevVal > 0.001 {
-			pct := (currVal - prevVal) / prevVal * 100
-			beforeMetric = fmt.Sprintf("¥%.4f", prevVal)
-			afterMetric = fmt.Sprintf("¥%.4f", currVal)
-			if currVal > prevVal {
-				return ModelChangePriceUp, fmt.Sprintf("单价 %s → %s (+%.1f%%)", beforeMetric, afterMetric, pct), beforeMetric, afterMetric, pct
+		if prevVal > 0 && currVal > 0 {
+			if math.Abs(currVal-prevVal)/prevVal > 0.001 {
+				pct := (currVal - prevVal) / prevVal * 100
+				beforeMetric = fmt.Sprintf("%s%.4f", sym, prevVal)
+				afterMetric = fmt.Sprintf("%s%.4f", sym, currVal)
+				if currVal > prevVal {
+					return ModelChangePriceUp, fmt.Sprintf("单价 %s → %s (+%.1f%%)", beforeMetric, afterMetric, pct), beforeMetric, afterMetric, pct
+				}
+				return ModelChangePriceDown, fmt.Sprintf("单价 %s → %s (%.1f%%)", beforeMetric, afterMetric, pct), beforeMetric, afterMetric, pct
 			}
-			return ModelChangePriceDown, fmt.Sprintf("单价 %s → %s (%.1f%%)", beforeMetric, afterMetric, pct), beforeMetric, afterMetric, pct
+		} else if (prev.ModelPrice > 0) != (curr.ModelPrice > 0) {
+			return ModelChangeChanged, "计费模式切换（按次 ↔ 按量）", formatUpstreamPriceMetric(prev), formatUpstreamPriceMetric(curr), 0
 		}
 	}
 	if prev.PerRequestPrice > 0 || curr.PerRequestPrice > 0 {
 		prevVal := prev.PerRequestPrice * prevGR
 		currVal := curr.PerRequestPrice * currGR
-		if prevVal > 0 && currVal > 0 && math.Abs(currVal-prevVal)/prevVal > 0.001 {
-			pct := (currVal - prevVal) / prevVal * 100
-			beforeMetric = fmt.Sprintf("$%.4f/次", prevVal)
-			afterMetric = fmt.Sprintf("$%.4f/次", currVal)
-			if currVal > prevVal {
-				return ModelChangePriceUp, fmt.Sprintf("按次价 %s → %s (+%.1f%%)", beforeMetric, afterMetric, pct), beforeMetric, afterMetric, pct
+		if prevVal > 0 && currVal > 0 {
+			if math.Abs(currVal-prevVal)/prevVal > 0.001 {
+				pct := (currVal - prevVal) / prevVal * 100
+				beforeMetric = fmt.Sprintf("$%.4f/次", prevVal)
+				afterMetric = fmt.Sprintf("$%.4f/次", currVal)
+				if currVal > prevVal {
+					return ModelChangePriceUp, fmt.Sprintf("按次价 %s → %s (+%.1f%%)", beforeMetric, afterMetric, pct), beforeMetric, afterMetric, pct
+				}
+				return ModelChangePriceDown, fmt.Sprintf("按次价 %s → %s (%.1f%%)", beforeMetric, afterMetric, pct), beforeMetric, afterMetric, pct
 			}
-			return ModelChangePriceDown, fmt.Sprintf("按次价 %s → %s (%.1f%%)", beforeMetric, afterMetric, pct), beforeMetric, afterMetric, pct
+		} else if (prev.PerRequestPrice > 0) != (curr.PerRequestPrice > 0) {
+			return ModelChangeChanged, "计费模式切换（按次 ↔ 按量）", formatUpstreamPriceMetric(prev), formatUpstreamPriceMetric(curr), 0
 		}
 	}
 
-	// 2. Sub2API Token 折后单价比较（input_price / output_price × group_ratio）
+	// 2. Sub2API Token 折后单价比较（input_price / output_price × group_ratio + 缓存价）
 	if (prev.InputPrice > 0 || prev.OutputPrice > 0) && (curr.InputPrice > 0 || curr.OutputPrice > 0) {
 		prevIn := prev.InputPrice * 1_000_000 * prevGR
 		prevOut := prev.OutputPrice * 1_000_000 * prevGR
@@ -593,20 +740,61 @@ func compareUpstreamModelRows(prev, curr *UpstreamModel) (changeType, summary, b
 			}
 			return ModelChangePriceDown, fmt.Sprintf("折后每百万 %s → %s (%.1f%%)", beforeMetric, afterMetric, pct), beforeMetric, afterMetric, pct
 		}
+		// 输入输出反向调价但总和抵消，不漏报
+		inChanged := prevIn > 0 && math.Abs(currIn-prevIn)/prevIn > 0.001
+		outChanged := prevOut > 0 && math.Abs(currOut-prevOut)/prevOut > 0.001
+		if inChanged || outChanged {
+			beforeMetric = fmt.Sprintf("$%.4g / $%.4g", prevIn, prevOut)
+			afterMetric = fmt.Sprintf("$%.4g / $%.4g", currIn, currOut)
+			return ModelChangeChanged, fmt.Sprintf("输入/输出结构调价 %s → %s", beforeMetric, afterMetric), beforeMetric, afterMetric, 0
+		}
+		// 缓存读/写价变更监测
+		prevCache := (prev.CacheReadPrice + prev.CacheWritePrice) * 1_000_000 * prevGR
+		currCache := (curr.CacheReadPrice + curr.CacheWritePrice) * 1_000_000 * currGR
+		if prevCache > 0 && currCache > 0 && math.Abs(currCache-prevCache)/prevCache > 0.005 {
+			pct := (currCache - prevCache) / prevCache * 100
+			beforeMetric = fmt.Sprintf("缓存 $%.4g", prevCache)
+			afterMetric = fmt.Sprintf("缓存 $%.4g", currCache)
+			if currCache > prevCache {
+				return ModelChangePriceUp, fmt.Sprintf("缓存价 %s → %s (+%.1f%%)", beforeMetric, afterMetric, pct), beforeMetric, afterMetric, pct
+			}
+			return ModelChangePriceDown, fmt.Sprintf("缓存价 %s → %s (%.1f%%)", beforeMetric, afterMetric, pct), beforeMetric, afterMetric, pct
+		}
 	}
 
-	// 3. NewAPI 模型倍率 × 分组倍率
+	// 3. NewAPI 模型倍率 × 分组倍率（同时监测 CompletionRatio 输出倍率变化）
 	if prev.ModelRatio > 0 && curr.ModelRatio > 0 {
-		prevEff := prev.ModelRatio * prevGR
-		currEff := curr.ModelRatio * currGR
+		prevIn := prev.ModelRatio * prevGR
+		currIn := curr.ModelRatio * currGR
+		prevComp := prev.CompletionRatio
+		currComp := curr.CompletionRatio
+		prevEff := prevIn
+		currEff := currIn
+		if prevComp > 0 && currComp > 0 {
+			prevEff = prevIn * (1 + prevComp)
+			currEff = currIn * (1 + currComp)
+		}
 		if prevEff > 0 && math.Abs(currEff-prevEff)/prevEff > 0.001 {
 			pct := (currEff - prevEff) / prevEff * 100
-			beforeMetric = fmt.Sprintf("%.4g×", prevEff)
-			afterMetric = fmt.Sprintf("%.4g×", currEff)
+			if math.Abs(prevIn-currIn) <= 1e-9 && math.Abs(prevComp-currComp) > 1e-6 {
+				beforeMetric = fmt.Sprintf("输出 %.4g×", prevComp)
+				afterMetric = fmt.Sprintf("输出 %.4g×", currComp)
+				if currEff > prevEff {
+					return ModelChangePriceUp, fmt.Sprintf("补全倍率 %s → %s (+%.1f%%)", beforeMetric, afterMetric, pct), beforeMetric, afterMetric, pct
+				}
+				return ModelChangePriceDown, fmt.Sprintf("补全倍率 %s → %s (%.1f%%)", beforeMetric, afterMetric, pct), beforeMetric, afterMetric, pct
+			}
+			beforeMetric = fmt.Sprintf("%.4g×", prevIn)
+			afterMetric = fmt.Sprintf("%.4g×", currIn)
 			if currEff > prevEff {
 				return ModelChangePriceUp, fmt.Sprintf("有效倍率 %s → %s (+%.1f%%)", beforeMetric, afterMetric, pct), beforeMetric, afterMetric, pct
 			}
 			return ModelChangePriceDown, fmt.Sprintf("有效倍率 %s → %s (%.1f%%)", beforeMetric, afterMetric, pct), beforeMetric, afterMetric, pct
+		}
+		if prevIn > 0 && math.Abs(currIn-prevIn)/prevIn > 0.001 {
+			beforeMetric = fmt.Sprintf("%.4g× / 输出 %.4g×", prevIn, prevComp)
+			afterMetric = fmt.Sprintf("%.4g× / 输出 %.4g×", currIn, currComp)
+			return ModelChangeChanged, fmt.Sprintf("输入/补全倍率调整 %s → %s", beforeMetric, afterMetric), beforeMetric, afterMetric, 0
 		}
 	}
 
@@ -621,13 +809,13 @@ func compareUpstreamModelRows(prev, curr *UpstreamModel) (changeType, summary, b
 		return ModelChangePriceDown, fmt.Sprintf("分组倍率 %s → %s (%.1f%%)", beforeMetric, afterMetric, pct), beforeMetric, afterMetric, pct
 	}
 
-	// 5. 计费模式/表达式/端点实质变更
+	// 5. 计费模式/表达式/端点实质变更（端点先排序去重防顺序抖动误报）
 	if strings.TrimSpace(prev.BillingMode) != strings.TrimSpace(curr.BillingMode) ||
 		strings.TrimSpace(prev.BillingExpr) != strings.TrimSpace(curr.BillingExpr) {
 		return ModelChangeChanged, "计费规则变更", strings.TrimSpace(prev.BillingMode), strings.TrimSpace(curr.BillingMode), 0
 	}
-	if strings.TrimSpace(prev.Endpoints) != strings.TrimSpace(curr.Endpoints) {
-		return ModelChangeChanged, "支持端点变更", strings.TrimSpace(prev.Endpoints), strings.TrimSpace(curr.Endpoints), 0
+	if normalizeSortedCSV(prev.Endpoints) != normalizeSortedCSV(curr.Endpoints) {
+		return ModelChangeChanged, "支持端点变更", normalizeSortedCSV(prev.Endpoints), normalizeSortedCSV(curr.Endpoints), 0
 	}
 	return "", "", "", "", 0
 }
@@ -638,7 +826,7 @@ func formatUpstreamPriceMetric(row *UpstreamModel) string {
 	}
 	gr := effectiveGroupRatio(row.GroupRatio)
 	if row.ModelPrice > 0 {
-		return fmt.Sprintf("¥%.4g", row.ModelPrice*gr)
+		return fmt.Sprintf("%s%.4g", modelPriceCurrencySymbol(row), row.ModelPrice*gr)
 	}
 	if row.PerRequestPrice > 0 {
 		return fmt.Sprintf("$%.4g/次", row.PerRequestPrice*gr)
@@ -735,40 +923,75 @@ func ClassifyUpstreamModel(row *UpstreamModel) (category, billingKind string) {
 	return category, billingKind
 }
 
-// BackfillClassification 启动时按最新规则幂等补齐分类、计费口径、厂商与分组倍率。
+// BackfillClassification 启动时仅扫描缺失分类/计费口径/厂商或分组倍率的行并按单事务批量补齐，避免每次启动全表扫描与逐行提交。
 func (s *UpstreamModels) BackfillClassification() (int64, error) {
 	var rows []UpstreamModel
-	if err := s.db.Limit(50000).Find(&rows).Error; err != nil {
+	if err := s.db.
+		Where("category = '' OR billing_kind = '' OR vendor = '' OR group_ratio <= 0").
+		Limit(10000).
+		Find(&rows).Error; err != nil {
 		return 0, err
 	}
-	var updated int64
-	for i := range rows {
-		origCat := rows[i].Category
-		origBill := rows[i].BillingKind
-		origVendor := rows[i].Vendor
-		origGR := rows[i].GroupRatio
-
-		category, billingKind := ClassifyUpstreamModel(&rows[i])
-		rows[i].Category = category
-		rows[i].BillingKind = billingKind
-		groupRatio := ExtractUpstreamGroupRatio(&rows[i])
-		vendor := InferUpstreamModelVendor(rows[i].ModelName, rows[i].Platform, rows[i].Vendor)
-
-		if origCat == category && origBill == billingKind && origVendor == vendor && math.Abs(origGR-groupRatio) <= 1e-9 {
-			continue
-		}
-		res := s.db.Model(&UpstreamModel{}).Where("id = ?", rows[i].ID).Updates(map[string]any{
-			"category":     category,
-			"billing_kind": billingKind,
-			"vendor":       vendor,
-			"group_ratio":  groupRatio,
-		})
-		if res.Error != nil {
-			return updated, res.Error
-		}
-		updated += res.RowsAffected
+	if len(rows) == 0 {
+		return 0, nil
 	}
-	return updated, nil
+	var updated int64
+	err := s.db.Transaction(func(tx *gorm.DB) error {
+		for i := range rows {
+			origCat := rows[i].Category
+			origBill := rows[i].BillingKind
+			origVendor := rows[i].Vendor
+			origGR := rows[i].GroupRatio
+
+			category, billingKind := ClassifyUpstreamModel(&rows[i])
+			rows[i].Category = category
+			rows[i].BillingKind = billingKind
+			groupRatio := ExtractUpstreamGroupRatio(&rows[i])
+			vendor := InferUpstreamModelVendor(rows[i].ModelName, rows[i].Platform, rows[i].Vendor)
+
+			if origCat == category && origBill == billingKind && origVendor == vendor && math.Abs(origGR-groupRatio) <= 1e-9 {
+				continue
+			}
+			res := tx.Model(&UpstreamModel{}).Where("id = ?", rows[i].ID).Updates(map[string]any{
+				"category":     category,
+				"billing_kind": billingKind,
+				"vendor":       vendor,
+				"group_ratio":  groupRatio,
+			})
+			if res.Error != nil {
+				return res.Error
+			}
+			updated += res.RowsAffected
+		}
+		return nil
+	})
+	return updated, err
+}
+
+// DeleteChangesBefore 全局分批清理超期模型异动流水（覆盖已停用或同步失败的渠道）。
+func (s *UpstreamModels) DeleteChangesBefore(cutoff time.Time) (int64, error) {
+	var total int64
+	for {
+		var ids []uint
+		if err := s.db.Model(&UpstreamModelChange{}).
+			Where("detected_at < ?", cutoff).
+			Order("id asc").
+			Limit(2000).
+			Pluck("id", &ids).Error; err != nil {
+			return total, err
+		}
+		if len(ids) == 0 {
+			return total, nil
+		}
+		res := s.db.Where("id IN ?", ids).Delete(&UpstreamModelChange{})
+		if res.Error != nil {
+			return total, res.Error
+		}
+		total += res.RowsAffected
+		if len(ids) < 2000 {
+			return total, nil
+		}
+	}
 }
 
 // UpstreamModelFilter 列表与聚合查询条件。
@@ -905,10 +1128,14 @@ func (s *UpstreamModels) ListChanges(filter UpstreamModelChangeFilter) ([]Upstre
 	return rows, total, counts, err
 }
 
-// ActiveChangeCounts 返回当前在售表里仍在 72h 高亮期的变更计数，以及 72h 内下架计数。
+// ActiveChangeCounts 返回当前在售表里仍在 72h 高亮期的变更计数，以及 72h 内当前确实不在售的下架计数。
 func (s *UpstreamModels) ActiveChangeCounts(channelID uint) (UpstreamModelDiffSummary, error) {
 	var counts UpstreamModelDiffSummary
-	q := s.db.Model(&UpstreamModel{}).Select("change_status, count(*) as count").Where("change_status <> ''").Group("change_status")
+	cutoff := time.Now().Add(-modelChangeRetentionWindow)
+	q := s.db.Model(&UpstreamModel{}).
+		Select("change_status, count(*) as count").
+		Where("change_status <> '' AND changed_at IS NOT NULL AND changed_at >= ?", cutoff).
+		Group("change_status")
 	if channelID > 0 {
 		q = q.Where("channel_id = ?", channelID)
 	}
@@ -932,8 +1159,10 @@ func (s *UpstreamModels) ActiveChangeCounts(channelID uint) (UpstreamModelDiffSu
 		}
 	}
 
-	cutoff := time.Now().Add(-modelChangeRetentionWindow)
-	remQ := s.db.Model(&UpstreamModelChange{}).Where("change_type = ? AND detected_at >= ?", ModelChangeRemoved, cutoff)
+	// 剔除 72h 内短暂下架后又恢复在售的闪断记录，避免同一模型既计入 added 又计入 removed。
+	remQ := s.db.Model(&UpstreamModelChange{}).
+		Where("change_type = ? AND detected_at >= ?", ModelChangeRemoved, cutoff).
+		Where("NOT EXISTS (SELECT 1 FROM upstream_models um WHERE um.channel_id = upstream_model_changes.channel_id AND um.group_name = upstream_model_changes.group_name AND um.model_name = upstream_model_changes.model_name)")
 	if channelID > 0 {
 		remQ = remQ.Where("channel_id = ?", channelID)
 	}
@@ -972,8 +1201,11 @@ func (s *UpstreamModels) GroupSummary(channelID uint) ([]UpstreamModelGroupSumma
 	if channelID > 0 {
 		query = query.Where("channel_id = ?", channelID)
 	}
-	var rows []UpstreamModelGroupSummary
+	rows := make([]UpstreamModelGroupSummary, 0)
 	err := query.Order("channel_name asc, group_name asc").Scan(&rows).Error
+	if rows == nil {
+		rows = []UpstreamModelGroupSummary{}
+	}
 	return rows, err
 }
 
@@ -985,6 +1217,8 @@ type UpstreamModelFacet struct {
 
 // FacetSummary 按分类、计费口径统计模型数量（随渠道筛选联动）。
 func (s *UpstreamModels) FacetSummary(channelID uint) (categories, billings []UpstreamModelFacet, err error) {
+	categories = make([]UpstreamModelFacet, 0)
+	billings = make([]UpstreamModelFacet, 0)
 	base := func() *gorm.DB {
 		query := s.db.Model(&UpstreamModel{})
 		if channelID > 0 {
@@ -997,6 +1231,12 @@ func (s *UpstreamModels) FacetSummary(channelID uint) (categories, billings []Up
 	}
 	if err = base().Select("billing_kind as key, count(*) as models").Where("billing_kind <> ''").Group("billing_kind").Order("models desc").Scan(&billings).Error; err != nil {
 		return nil, nil, err
+	}
+	if categories == nil {
+		categories = []UpstreamModelFacet{}
+	}
+	if billings == nil {
+		billings = []UpstreamModelFacet{}
 	}
 	return categories, billings, nil
 }

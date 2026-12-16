@@ -217,12 +217,18 @@ export default function AnalysisChannelsPage() {
           hint={`总 ${allRows.length} 个 · 活跃 ${activeCount} 个`}
           progressPercent={allRows.length > 0 ? (activeCount / allRows.length) * 100 : null}
           progressClassName="bg-brand/75"
+          active={activeOnly}
+          title={activeOnly ? "点击展示含无活跃渠道在内的全部渠道" : "点击仅看当前周期有流量的活跃渠道"}
+          onClick={() => setActiveOnly((prev) => !prev)}
         />
         <KpiMetricCard
           label="合计客户收入"
           value={money(totalRevenue, { precise: true })}
           hint="当前筛选合计"
           valueClassName="text-brand"
+          active={sortBy === "revenue"}
+          title="点击按客户收入由高到低排序"
+          onClick={() => setSortBy("revenue")}
         />
         <KpiMetricCard
           label="合计渠道成本"
@@ -231,6 +237,9 @@ export default function AnalysisChannelsPage() {
           valueClassName="text-warning"
           progressPercent={totalRevenue > 0 ? (totalCost / totalRevenue) * 100 : null}
           progressClassName="bg-warning/80"
+          active={sortBy === "cost"}
+          title="点击按渠道成本由高到低排序"
+          onClick={() => setSortBy("cost")}
         />
         <KpiMetricCard
           label="合计渠道毛利"
@@ -239,6 +248,9 @@ export default function AnalysisChannelsPage() {
           valueClassName={totalMargin < 0 ? "text-danger" : "text-success"}
           progressPercent={totalRevenue > 0 ? Math.max(4, (Math.abs(totalMargin) / totalRevenue) * 100) : null}
           progressClassName={totalMargin < 0 ? "bg-danger/80" : "bg-success/80"}
+          active={sortBy === "margin"}
+          title="点击按渠道毛利排序"
+          onClick={() => setSortBy("margin")}
         />
       </div>
 

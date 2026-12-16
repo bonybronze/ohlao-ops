@@ -84,7 +84,7 @@ describe('CommandPalette', () => {
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
 
     const searchInput = screen.getByLabelText('搜索工作台命令')
-    fireEvent.change(searchInput, { target: { value: '密钥管理' } })
+    fireEvent.change(searchInput, { target: { value: '单渠道密钥' } })
 
     const marks = document.querySelectorAll('mark')
     expect(marks.length).toBeGreaterThan(0)

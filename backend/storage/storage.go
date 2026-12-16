@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"net"
@@ -67,6 +68,7 @@ func (c DBConfig) PostgresDSN() string {
 		Path:   "/" + c.Name,
 		RawQuery: url.Values{
 			"sslmode":                             {sslMode},
+			"connect_timeout":                     {"5"},
 			"statement_timeout":                   {"30000"},
 			"idle_in_transaction_session_timeout": {"30000"},
 		}.Encode(),
@@ -125,11 +127,19 @@ func Open(cfg DBConfig) (*gorm.DB, error) {
 
 	switch driver {
 	case DBDriverSQLite:
-		if err := db.Exec("PRAGMA journal_mode=WAL").Error; err != nil {
-			return nil, fmt.Errorf("set sqlite journal mode: %w", err)
-		}
-		if err := db.Exec("PRAGMA busy_timeout=5000").Error; err != nil {
-			return nil, fmt.Errorf("set sqlite busy timeout: %w", err)
+		for _, pragma := range []string{
+			"PRAGMA journal_mode=WAL",
+			"PRAGMA busy_timeout=5000",
+			"PRAGMA synchronous=NORMAL",
+			"PRAGMA cache_size=-16000",
+			"PRAGMA temp_store=MEMORY",
+			"PRAGMA foreign_keys=ON",
+			"PRAGMA wal_autocheckpoint=1000",
+			"PRAGMA auto_vacuum=INCREMENTAL",
+		} {
+			if err := db.Exec(pragma).Error; err != nil {
+				return nil, fmt.Errorf("set sqlite pragma (%s): %w", pragma, err)
+			}
 		}
 		sqlDB.SetMaxOpenConns(1)
 		sqlDB.SetMaxIdleConns(1)
@@ -228,6 +238,117 @@ func dropEmptyRetiredTable(db *gorm.DB, tableName string) error {
 		_ = db.Migrator().DropTable(tableName)
 	}
 	return nil
+}
+
+// BatchDeleteByID deletes matching rows in bounded chunks (default 2000) to avoid
+// holding long SQLite/Postgres locks or inflating WAL during daily retention runs.
+func BatchDeleteByID(db *gorm.DB, model any, where string, args ...any) (int64, error) {
+	if db == nil {
+		return 0, nil
+	}
+	const batchSize = 2000
+	var total int64
+	for {
+		var ids []uint
+		q := db.Model(model).Where(where, args...).Order("id asc").Limit(batchSize)
+		if err := q.Pluck("id", &ids).Error; err != nil {
+			return total, err
+		}
+		if len(ids) == 0 {
+			return total, nil
+		}
+		res := db.Where("id IN ?", ids).Delete(model)
+		if res.Error != nil {
+			return total, res.Error
+		}
+		total += res.RowsAffected
+		if len(ids) < batchSize {
+			return total, nil
+		}
+	}
+}
+
+// RunRetentionMaintenance prunes unbounded operational tables (terminal autopilot actions,
+// auto-pricing events, stale rate monitor cache rows, daily account cost history, removed
+// key snapshots, and expired model plaza change logs) in batches and runs SQLite maintenance.
+func RunRetentionMaintenance(ctx context.Context, db *gorm.DB, now time.Time) (map[string]int64, error) {
+	deleted := map[string]int64{}
+	if db == nil {
+		return deleted, nil
+	}
+	gdb := db.WithContext(ctx)
+
+	type cleanupTask struct {
+		name  string
+		model any
+		where string
+		args  []any
+	}
+	tasks := []cleanupTask{
+		{
+			name:  "ohlao_autopilot_actions",
+			model: &OHLaoAutopilotAction{},
+			where: "status IN ? AND updated_at < ?",
+			args:  []any{[]string{"resolved", "expired", "dismissed", "rolled_back"}, now.AddDate(0, 0, -30)},
+		},
+		{
+			name:  "ohlao_auto_pricing_events",
+			model: &OHLaoAutoPricingEvent{},
+			where: "created_at < ?",
+			args:  []any{now.AddDate(0, 0, -90)},
+		},
+		{
+			name:  "ohlao_rate_monitor_caches",
+			model: &OHLaoRateMonitorCache{},
+			where: "updated_at < ?",
+			args:  []any{now.AddDate(0, 0, -7)},
+		},
+		{
+			name:  "ohlao_adaptive_account_cost_daily",
+			model: &OHLaoAdaptiveAccountCostDaily{},
+			where: "cost_date < ?",
+			args:  []any{now.AddDate(0, 0, -90).Format("2006-01-02")},
+		},
+		{
+			name:  "ohlao_upstream_key_snapshots_removed",
+			model: &OHLaoUpstreamKeySnapshot{},
+			where: "upstream_status = ? AND updated_at < ?",
+			args:  []any{-1, now.AddDate(0, 0, -30)},
+		},
+		{
+			name:  "upstream_model_changes",
+			model: &UpstreamModelChange{},
+			where: "detected_at < ?",
+			args:  []any{now.Add(-modelChangeLogRetention)},
+		},
+	}
+
+	var firstErr error
+	for _, task := range tasks {
+		if ctx.Err() != nil {
+			break
+		}
+		if !gdb.Migrator().HasTable(task.model) {
+			continue
+		}
+		n, err := BatchDeleteByID(gdb, task.model, task.where, task.args...)
+		if err != nil {
+			if firstErr == nil {
+				firstErr = fmt.Errorf("%s: %w", task.name, err)
+			}
+			continue
+		}
+		if n > 0 {
+			deleted[task.name] = n
+		}
+	}
+
+	if gdb.Dialector.Name() == "sqlite" && ctx.Err() == nil {
+		_ = gdb.Exec("PRAGMA wal_checkpoint(TRUNCATE)").Error
+		_ = gdb.Exec("PRAGMA incremental_vacuum(200)").Error
+		_ = gdb.Exec("PRAGMA optimize").Error
+	}
+	return deleted, firstErr
 }
 
 func dropDeletedAtColumns(db *gorm.DB) error {

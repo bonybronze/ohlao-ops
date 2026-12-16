@@ -483,13 +483,13 @@ func (RateSnapshot) TableName() string { return "rate_snapshots" }
 // RateChangeLog 倍率变化历史。每次扫描发现差异时写入一行。
 type RateChangeLog struct {
 	ID                 uint      `gorm:"primaryKey" json:"id"`
-	ChannelID          uint      `gorm:"not null;index" json:"channel_id"`
+	ChannelID          uint      `gorm:"not null;index;index:idx_rate_change_logs_ch_changed" json:"channel_id"`
 	ModelName          string    `gorm:"size:256;not null;index" json:"model_name"`
 	OldRatio           *float64  `json:"old_ratio,omitempty"`
 	NewRatio           float64   `gorm:"not null" json:"new_ratio"`
 	OldCompletionRatio *float64  `json:"old_completion_ratio,omitempty"`
 	NewCompletionRatio float64   `json:"new_completion_ratio"`
-	ChangedAt          time.Time `gorm:"not null;index" json:"changed_at"`
+	ChangedAt          time.Time `gorm:"not null;index;index:idx_rate_change_logs_ch_changed" json:"changed_at"`
 }
 
 func (RateChangeLog) TableName() string { return "rate_change_logs" }
@@ -517,7 +517,7 @@ type BalanceSnapshot struct {
 	ID        uint      `gorm:"primaryKey" json:"id"`
 	ChannelID uint      `gorm:"not null;index:idx_balance_snapshots_channel_sampled" json:"channel_id"`
 	Balance   float64   `gorm:"not null" json:"balance"`
-	SampledAt time.Time `gorm:"not null;index:idx_balance_snapshots_channel_sampled" json:"sampled_at"`
+	SampledAt time.Time `gorm:"not null;index;index:idx_balance_snapshots_channel_sampled" json:"sampled_at"`
 }
 
 func (BalanceSnapshot) TableName() string { return "balance_snapshots" }
@@ -544,7 +544,7 @@ type CostSnapshot struct {
 	ChannelID uint      `gorm:"not null;index:idx_cost_snapshots_channel_sampled" json:"channel_id"`
 	TodayCost float64   `gorm:"not null" json:"today_cost"`
 	TotalCost *float64  `json:"total_cost,omitempty"`
-	SampledAt time.Time `gorm:"not null;index:idx_cost_snapshots_channel_sampled" json:"sampled_at"`
+	SampledAt time.Time `gorm:"not null;index;index:idx_cost_snapshots_channel_sampled" json:"sampled_at"`
 }
 
 func (CostSnapshot) TableName() string { return "cost_snapshots" }
@@ -585,11 +585,11 @@ func (ChannelUsageCapture) TableName() string { return "channel_usage_captures" 
 // local historical accounting and a later read-only reconciliation.
 type ChannelUsageRecord struct {
 	ID              uint      `gorm:"primaryKey" json:"id"`
-	ChannelID       uint      `gorm:"not null;uniqueIndex:idx_channel_upstream_usage;index" json:"channel_id"`
+	ChannelID       uint      `gorm:"not null;uniqueIndex:idx_channel_upstream_usage;index;index:idx_usage_rec_ch_date;index:idx_usage_rec_ch_key_occ" json:"channel_id"`
 	UpstreamUsageID int64     `gorm:"not null;uniqueIndex:idx_channel_upstream_usage" json:"upstream_usage_id"`
-	APIKeyID        int64     `gorm:"not null;index" json:"api_key_id"`
-	CostDate        string    `gorm:"size:16;not null;index" json:"cost_date"`
-	OccurredAt      time.Time `gorm:"not null;index" json:"occurred_at"`
+	APIKeyID        int64     `gorm:"not null;index;index:idx_usage_rec_ch_key_occ" json:"api_key_id"`
+	CostDate        string    `gorm:"size:16;not null;index;index:idx_usage_rec_ch_date" json:"cost_date"`
+	OccurredAt      time.Time `gorm:"not null;index;index:idx_usage_rec_ch_key_occ" json:"occurred_at"`
 	ActualCost      float64   `gorm:"not null" json:"actual_cost"`
 	Cost            float64   `gorm:"not null" json:"cost"`
 	CapturedAt      time.Time `gorm:"not null;index" json:"captured_at"`
@@ -734,7 +734,7 @@ type NotificationLog struct {
 	Body              string            `gorm:"type:text" json:"body"`
 	Success           bool              `gorm:"not null" json:"success"`
 	ErrorMessage      string            `gorm:"type:text" json:"error_message,omitempty"`
-	SentAt            time.Time         `gorm:"not null;index:idx_notification_logs_event_sent" json:"sent_at"`
+	SentAt            time.Time         `gorm:"not null;index;index:idx_notification_logs_event_sent" json:"sent_at"`
 }
 
 func (NotificationLog) TableName() string { return "notification_logs" }
@@ -771,12 +771,12 @@ const (
 // MonitorLog 每次扫描 / 登录尝试的结果，便于诊断失败。
 type MonitorLog struct {
 	ID           uint       `gorm:"primaryKey" json:"id"`
-	ChannelID    uint       `gorm:"not null;index" json:"channel_id"`
+	ChannelID    uint       `gorm:"not null;index;index:idx_monitor_logs_ch_started" json:"channel_id"`
 	Job          MonitorJob `gorm:"size:32;not null;index" json:"job"`
 	Success      bool       `gorm:"not null" json:"success"`
 	ErrorMessage string     `gorm:"type:text" json:"error_message,omitempty"`
 	DurationMS   int64      `json:"duration_ms"`
-	StartedAt    time.Time  `gorm:"not null;index" json:"started_at"`
+	StartedAt    time.Time  `gorm:"not null;index;index:idx_monitor_logs_ch_started" json:"started_at"`
 	FinishedAt   time.Time  `json:"finished_at"`
 }
 

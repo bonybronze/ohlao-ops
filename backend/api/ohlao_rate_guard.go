@@ -64,8 +64,6 @@ type ohlaoRateGuardTransition struct {
 // removes the affected group assignment, and restores only assignments that
 // were previously removed by this guard.
 func RunOHLaoRateMarginGuard(ctx context.Context, d *Deps) (runErr error) {
-	autopilotMutationMu.Lock()
-	defer autopilotMutationMu.Unlock()
 	started := time.Now()
 	var scanStatus *ohlaoRateGuardStatus
 	defer func() {
@@ -88,6 +86,42 @@ func RunOHLaoRateMarginGuard(ctx context.Context, d *Deps) (runErr error) {
 	if err := ensureOHLaoRateGuardLocalStorage(d.DB); err != nil {
 		return err
 	}
+	db, err := openSub2DB(ctx)
+	if err != nil {
+		return err
+	}
+	autopilotPolicy := loadOHLaoAutopilotPolicy(ctx, d.DB)
+	writeDisabled := sub2api.IsSchedulerWriteDisabled() || !autopilotNetPolicyActive(autopilotPolicy)
+	exemptAccounts, err := loadOHLaoRateGuardExemptAccountIDs(ctx, d.DB)
+	if err != nil {
+		return err
+	}
+	var accounts []ohlaoAccountKeyBaseline
+	if writeDisabled {
+		accounts, err = loadOHLaoAccountKeyBaselines(ctx, db)
+	} else {
+		accounts, err = loadOHLaoRateGuardAccountKeyBaselines(ctx, db, d.DB)
+	}
+	if err != nil {
+		return err
+	}
+	markOHLaoRateGuardExemptions(accounts, exemptAccounts)
+	monitored, err := d.Channels.ListMonitorEnabled()
+	if err != nil {
+		return err
+	}
+	allChannels, listErr := d.Channels.List()
+	if listErr != nil {
+		allChannels = monitored
+	}
+
+	// Execute all upstream HTTP key/rate fetches OUTSIDE autopilotMutationMu so
+	// 1-minute scans never lock out manual autopilot clicks or 10-minute cycles.
+	items, itemErrors := buildOHLaoRateMonitorItems(ctx, d, monitored, accounts, nil)
+
+	autopilotMutationMu.Lock()
+	defer autopilotMutationMu.Unlock()
+
 	var unresolved int64
 	if err := d.DB.WithContext(ctx).Model(&storage.OHLaoAutopilotAction{}).Where("status = ?", "applying").Count(&unresolved).Error; err != nil {
 		return err
@@ -96,14 +130,9 @@ func RunOHLaoRateMarginGuard(ctx context.Context, d *Deps) (runErr error) {
 		return errors.New("存在结果待核对的操作，倍率守护写入已冻结")
 	}
 
-	db, err := openSub2DB(ctx)
-	if err != nil {
-		return err
-	}
-	autopilotPolicy := loadOHLaoAutopilotPolicy(ctx, d.DB)
-	// Monitoring alone never grants mutation permission. The explicit autopilot
-	// switch and execution mode own automatic rate-guard removals and recovery.
-	writeDisabled := sub2api.IsSchedulerWriteDisabled() || !autopilotNetPolicyActive(autopilotPolicy)
+	// Re-read policy under mutation lock in case mode changed during HTTP scan.
+	autopilotPolicy = loadOHLaoAutopilotPolicy(ctx, d.DB)
+	writeDisabled = sub2api.IsSchedulerWriteDisabled() || !autopilotNetPolicyActive(autopilotPolicy)
 	writer := newSub2APIWriter()
 	guardConfig, err := loadOHLaoRateGuardConfig(d)
 	if err != nil {
@@ -125,36 +154,12 @@ func RunOHLaoRateMarginGuard(ctx context.Context, d *Deps) (runErr error) {
 			}
 		}
 	}
-	exemptAccounts, err := loadOHLaoRateGuardExemptAccountIDs(ctx, d.DB)
-	if err != nil {
-		return err
-	}
 	if !writeDisabled && len(exemptAccounts) > 0 {
 		if _, err := releaseOHLaoRateGuardPausedAccounts(ctx, d.DB, db, writer, exemptAccounts); err != nil {
 			return err
 		}
 	}
 
-	var accounts []ohlaoAccountKeyBaseline
-	if writeDisabled {
-		accounts, err = loadOHLaoAccountKeyBaselines(ctx, db)
-	} else {
-		accounts, err = loadOHLaoRateGuardAccountKeyBaselines(ctx, db, d.DB)
-	}
-	if err != nil {
-		return err
-	}
-	markOHLaoRateGuardExemptions(accounts, exemptAccounts)
-	monitored, err := d.Channels.ListMonitorEnabled()
-	if err != nil {
-		return err
-	}
-	allChannels, listErr := d.Channels.List()
-	if listErr != nil {
-		allChannels = monitored
-	}
-
-	items, itemErrors := buildOHLaoRateMonitorItems(ctx, d, monitored, accounts, nil)
 	if !writeDisabled {
 		if adjustedRates := runOHLaoAutoPricingPreGuard(ctx, d, db, accounts, items, recoveryMargin); len(adjustedRates) > 0 {
 			items = applyGroupRateAdjustmentsToMonitorItems(items, adjustedRates)
@@ -383,8 +388,11 @@ func loadOHLaoRateGuardExemptAccountIDs(ctx context.Context, opsDB *gorm.DB) (ma
 	if opsDB == nil {
 		return exempt, nil
 	}
-	if !opsDB.Migrator().HasTable(&storage.OHLaoRateGuardAccountExemption{}) {
-		return exempt, nil
+	if _, ready := rateGuardLocalStorageReady.Load(opsDB); !ready {
+		if !opsDB.Migrator().HasTable(&storage.OHLaoRateGuardAccountExemption{}) {
+			return exempt, nil
+		}
+		rateGuardLocalStorageReady.Store(opsDB, struct{}{})
 	}
 	var ids []int64
 	if err := opsDB.WithContext(ctx).Model(&storage.OHLaoRateGuardAccountExemption{}).Pluck("account_id", &ids).Error; err != nil {

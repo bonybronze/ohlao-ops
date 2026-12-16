@@ -42,8 +42,7 @@ func (c *Client) SetProxy(proxyURL string) {
 	if strings.TrimSpace(proxyURL) == "" {
 		return
 	}
-	c.http.SetTransport(connector.ClonePooledTransport())
-	c.http.SetProxy(proxyURL)
+	c.http.SetTransport(connector.PooledProxyTransport(proxyURL))
 }
 
 func (c *Client) SetHTTPConfig(cfg connector.HTTPConfig) {
@@ -1082,6 +1081,11 @@ func (c *Client) getJSON(ctx context.Context, url string, session *connector.Aut
 }
 
 func (c *Client) postJSON(ctx context.Context, url string, session *connector.AuthSession, body any) ([]byte, error) {
+	release, slotErr := connector.AcquireHostSlot(ctx, url)
+	if slotErr != nil {
+		return nil, slotErr
+	}
+	defer release()
 	req := c.http.R().
 		SetContext(ctx).
 		SetHeader("Content-Type", "application/json").
@@ -1092,23 +1096,57 @@ func (c *Client) postJSON(ctx context.Context, url string, session *connector.Au
 		return nil, err
 	}
 	if resp.IsError() {
-		return nil, connector.HTTPStatusError(resp.StatusCode(), resp.Body())
+		return nil, connector.HTTPStatusErrorWithHeaders(resp.StatusCode(), resp.Body(), resp.Header())
 	}
 	return resp.Body(), nil
 }
 
 func (c *Client) getRaw(ctx context.Context, url string, session *connector.AuthSession) ([]byte, error) {
-	req := c.http.R().SetContext(ctx)
-	applyNewAPIAuth(req, session)
-	// NewAPI 即便用 session 鉴权也要求带 New-Api-User 头（"unauthorized, New-Api-User header not provided"）。
-	resp, err := req.Get(url)
-	if err != nil {
-		return nil, err
+	backoffs := []time.Duration{2 * time.Second, 6 * time.Second}
+	transientRetried := false
+	for attempt := 0; attempt <= len(backoffs); attempt++ {
+		release, slotErr := connector.AcquireHostSlot(ctx, url)
+		if slotErr != nil {
+			return nil, slotErr
+		}
+		req := c.http.R().SetContext(ctx)
+		applyNewAPIAuth(req, session)
+		// NewAPI 即便用 session 鉴权也要求带 New-Api-User 头（"unauthorized, New-Api-User header not provided"）。
+		resp, err := req.Get(url)
+		release()
+		if err != nil {
+			if !transientRetried && connector.IsTransientError(err) && connector.SleepWithContext(ctx, 1*time.Second) {
+				transientRetried = true
+				continue
+			}
+			return nil, err
+		}
+		if resp.StatusCode() == http.StatusTooManyRequests && attempt < len(backoffs) {
+			httpErr := connector.HTTPStatusErrorWithHeaders(resp.StatusCode(), resp.Body(), resp.Header())
+			wait := connector.RetryAfterDuration(httpErr)
+			if wait <= 0 {
+				wait = backoffs[attempt]
+			}
+			if wait > 30*time.Second {
+				wait = 30 * time.Second
+			}
+			if !connector.SleepWithContext(ctx, wait) {
+				return nil, httpErr
+			}
+			continue
+		}
+		if !transientRetried && (resp.StatusCode() == http.StatusBadGateway || resp.StatusCode() == http.StatusServiceUnavailable || resp.StatusCode() == http.StatusGatewayTimeout) {
+			if connector.SleepWithContext(ctx, 1*time.Second) {
+				transientRetried = true
+				continue
+			}
+		}
+		if resp.IsError() {
+			return nil, connector.HTTPStatusErrorWithHeaders(resp.StatusCode(), resp.Body(), resp.Header())
+		}
+		return resp.Body(), nil
 	}
-	if resp.IsError() {
-		return nil, connector.HTTPStatusError(resp.StatusCode(), resp.Body())
-	}
-	return resp.Body(), nil
+	return nil, errors.New("newapi request exhausted retries")
 }
 
 func (c *Client) quotaToUSD(quota float64, quotaPerUnit float64) float64 {

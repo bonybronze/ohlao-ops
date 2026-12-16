@@ -88,8 +88,8 @@ export function QuickBootstrapDialog({ open, onOpenChange }: QuickBootstrapDialo
       setAccessToken("")
       refresh()
       toast.success(
-        data.created_channels.length > 0
-          ? `已自动导入 ${data.created_channels.length} 个渠道并同步 ${data.synced_count} 个`
+        (data.created_channels ?? []).length > 0
+          ? `已自动导入 ${(data.created_channels ?? []).length} 个渠道并同步 ${data.synced_count} 个`
           : `已完成校验与同步（跳过 ${data.existing_skipped} 个已存在渠道）`,
       )
     } catch (err) {
@@ -234,13 +234,13 @@ export function QuickBootstrapDialog({ open, onOpenChange }: QuickBootstrapDialo
                 {result.owned_site_created ? <Badge variant="outline">已记录为主站实例</Badge> : null}
               </div>
               <p className="text-muted-foreground">
-                扫描 {result.scanned_upstream_accounts} 个条目 · 新导入 {result.created_channels.length} 个渠道 · 成功同步 {result.synced_count} 个
+                扫描 {result.scanned_upstream_accounts} 个条目 · 新导入 {(result.created_channels ?? []).length} 个渠道 · 成功同步 {result.synced_count} 个
                 {result.existing_skipped > 0 ? ` · 跳过已存在 ${result.existing_skipped} 个` : ""}
                 {result.official_or_local_skipped > 0 ? ` · 略过官方/本地直连 ${result.official_or_local_skipped} 个` : ""}
               </p>
-              {result.created_channels.length > 0 ? (
+              {(result.created_channels ?? []).length > 0 ? (
                 <ul className="max-h-36 space-y-1 overflow-y-auto pt-1">
-                  {result.created_channels.map((item) => (
+                  {(result.created_channels ?? []).map((item) => (
                     <li key={item.channel_id} className="flex items-center justify-between rounded border border-border/60 bg-background/80 px-2.5 py-1.5">
                       <span className="truncate font-medium">
                         {item.name} <span className="font-normal text-muted-foreground">({item.site_url})</span>

@@ -5,6 +5,7 @@ import { Link } from "react-router-dom"
 import { RefreshCw, ShieldCheck, Sparkles, TrendingUp } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/ui/page-header"
+import { RouteViewTabs } from "@/components/ui/route-view-tabs"
 import { InstanceDataNotice } from "@/components/monitor/instance-data-notice"
 import { RateGuardStatus } from "@/components/monitor/rate-guard-status"
 
@@ -118,22 +119,24 @@ export default function RatesPage() {
         icon={<ShieldCheck className="size-4" />}
         title="倍率守护与主站比对"
         description="上下游实时倍率对照、倒挂告警与自动守卫暂停关系审计"
+        filters={
+          <RouteViewTabs
+            ariaLabel="倍率与调价视图切换"
+            activePath="/rates"
+            items={[
+              { to: "/rates", label: "倍率守护", icon: ShieldCheck },
+              { to: "/rates/auto-pricing", label: "自动调价", icon: TrendingUp },
+            ]}
+          />
+        }
         status={headerStatus}
         actions={
-          <>
-            <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs">
-              <Link to="/rates/auto-pricing">
-                <TrendingUp className="size-3.5" />
-                自动调价
-              </Link>
-            </Button>
-            <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs">
-              <Link to="/autopilot">
-                <Sparkles className="size-3.5" />
-                智能调控
-              </Link>
-            </Button>
-          </>
+          <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs">
+            <Link to="/autopilot">
+              <Sparkles className="size-3.5" />
+              智能调控
+            </Link>
+          </Button>
         }
         onRefresh={() => void triggerRefresh()}
         refreshing={manualRefreshing}

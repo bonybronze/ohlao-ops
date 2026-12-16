@@ -17,6 +17,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"time"
 
@@ -45,8 +46,7 @@ func (c *Client) SetProxy(proxyURL string) {
 	if strings.TrimSpace(proxyURL) == "" {
 		return
 	}
-	c.http.SetTransport(connector.ClonePooledTransport())
-	c.http.SetProxy(proxyURL)
+	c.http.SetTransport(connector.PooledProxyTransport(proxyURL))
 }
 
 func (c *Client) SetHTTPConfig(cfg connector.HTTPConfig) {
@@ -78,18 +78,52 @@ func (c *Client) getJSON(ctx context.Context, url string, session *connector.Aut
 	if key == "" {
 		return nil, errors.New("微象渠道缺少 API Key（yz_ 开头），请在渠道凭据里重新填写")
 	}
-	resp, err := c.http.R().
-		SetContext(ctx).
-		SetHeader("Authorization", "Bearer "+key).
-		SetHeader("X-Weixiang-Contract", "2").
-		Get(url)
-	if err != nil {
-		return nil, err
+	backoffs := []time.Duration{2 * time.Second, 6 * time.Second}
+	transientRetried := false
+	for attempt := 0; attempt <= len(backoffs); attempt++ {
+		release, slotErr := connector.AcquireHostSlot(ctx, url)
+		if slotErr != nil {
+			return nil, slotErr
+		}
+		resp, err := c.http.R().
+			SetContext(ctx).
+			SetHeader("Authorization", "Bearer "+key).
+			SetHeader("X-Weixiang-Contract", "2").
+			Get(url)
+		release()
+		if err != nil {
+			if !transientRetried && connector.IsTransientError(err) && connector.SleepWithContext(ctx, 1*time.Second) {
+				transientRetried = true
+				continue
+			}
+			return nil, err
+		}
+		if resp.StatusCode() == http.StatusTooManyRequests && attempt < len(backoffs) {
+			httpErr := connector.HTTPStatusErrorWithHeaders(resp.StatusCode(), resp.Body(), resp.Header())
+			wait := connector.RetryAfterDuration(httpErr)
+			if wait <= 0 {
+				wait = backoffs[attempt]
+			}
+			if wait > 30*time.Second {
+				wait = 30 * time.Second
+			}
+			if !connector.SleepWithContext(ctx, wait) {
+				return nil, httpErr
+			}
+			continue
+		}
+		if !transientRetried && (resp.StatusCode() == http.StatusBadGateway || resp.StatusCode() == http.StatusServiceUnavailable || resp.StatusCode() == http.StatusGatewayTimeout) {
+			if connector.SleepWithContext(ctx, 1*time.Second) {
+				transientRetried = true
+				continue
+			}
+		}
+		if resp.IsError() {
+			return nil, connector.HTTPStatusErrorWithHeaders(resp.StatusCode(), resp.Body(), resp.Header())
+		}
+		return resp.Body(), nil
 	}
-	if resp.IsError() {
-		return nil, connector.HTTPStatusError(resp.StatusCode(), resp.Body())
-	}
-	return resp.Body(), nil
+	return nil, errors.New("weixiang request exhausted retries")
 }
 
 func (c *Client) GetTurnstileSiteKey(context.Context, *connector.Channel) (string, error) {
@@ -181,7 +215,7 @@ func (c *Client) GetAnnouncements(context.Context, *connector.Channel, *connecto
 }
 
 func unsupported(what string) error {
-	return fmt.Errorf("微象站点暂不支持%s", what)
+	return fmt.Errorf("微象站点暂不支持%s (%w)", what, connector.ErrUnsupported)
 }
 
 func (c *Client) RedeemCode(context.Context, *connector.Channel, *connector.AuthSession, string) (*connector.RedeemResult, error) {

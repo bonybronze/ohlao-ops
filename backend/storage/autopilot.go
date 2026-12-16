@@ -36,7 +36,7 @@ func (OHLaoGroupSupplyContract) TableName() string { return "ohlao_group_supply_
 // and pre-approved warm standby promotion.
 type OHLaoUpstreamKeySnapshot struct {
 	ID                    uint      `gorm:"primaryKey" json:"id"`
-	ChannelID             uint      `gorm:"not null;uniqueIndex:idx_ohlao_upstream_key_snap_ch_key" json:"channel_id"`
+	ChannelID             uint      `gorm:"not null;uniqueIndex:idx_ohlao_upstream_key_snap_ch_key;index:idx_ohlao_key_snap_ch_grp;index:idx_ohlao_key_snap_ch_status" json:"channel_id"`
 	UpstreamKeyID         int64     `gorm:"not null;uniqueIndex:idx_ohlao_upstream_key_snap_ch_key" json:"upstream_key_id"`
 	ChannelName           string    `gorm:"size:191;not null;default:''" json:"channel_name"`
 	ChannelType           string    `gorm:"size:32;not null;default:''" json:"channel_type"`
@@ -44,12 +44,12 @@ type OHLaoUpstreamKeySnapshot struct {
 	KeyName               string    `gorm:"size:255;not null;default:''" json:"key_name"`
 	KeyMasked             string    `gorm:"size:128;not null;default:''" json:"key_masked"`
 	UpstreamGroup         string    `gorm:"size:191;not null;default:''" json:"upstream_group"`
-	UpstreamGroupID       int64     `gorm:"not null;default:0" json:"upstream_group_id,omitempty"`
+	UpstreamGroupID       int64     `gorm:"not null;default:0;index:idx_ohlao_key_snap_ch_grp" json:"upstream_group_id,omitempty"`
 	UpstreamDescription   string    `gorm:"type:text;not null;default:''" json:"upstream_description"`
 	InferredPlatform      string    `gorm:"size:64;not null;default:''" json:"inferred_platform"`
 	UpstreamRatio         float64   `gorm:"not null;default:0" json:"upstream_ratio"`
 	EffectiveRatio        float64   `gorm:"not null;default:0" json:"effective_ratio"`
-	UpstreamStatus        int       `gorm:"not null;default:1" json:"upstream_status"` // 1=enabled, 2=disabled, 3=expired/exhausted, -1=removed
+	UpstreamStatus        int       `gorm:"not null;default:1;index:idx_ohlao_key_snap_ch_status" json:"upstream_status"` // 1=enabled, 2=disabled, 3=expired/exhausted, -1=removed
 	UnlimitedQuota        bool      `gorm:"not null;default:false" json:"unlimited_quota"`
 	RemainQuota           int64     `gorm:"not null;default:0" json:"remain_quota"`
 	UsedQuota             int64     `gorm:"not null;default:0" json:"used_quota"`
@@ -73,14 +73,14 @@ func (OHLaoUpstreamKeySnapshot) TableName() string { return "ohlao_upstream_key_
 type OHLaoAutopilotAction struct {
 	Automatic         bool       `gorm:"not null;default:false" json:"automatic"`
 	ID                uint       `gorm:"primaryKey" json:"id"`
-	DedupKey          string     `gorm:"size:255;not null;index" json:"dedup_key"`
-	Kind              string     `gorm:"size:64;not null;index" json:"kind"`
+	DedupKey          string     `gorm:"size:255;not null;index;index:idx_autopilot_act_status_dedup" json:"dedup_key"`
+	Kind              string     `gorm:"size:64;not null;index;index:idx_autopilot_act_status_kind_ch" json:"kind"`
 	Severity          string     `gorm:"size:16;not null;default:'p1';index" json:"severity"`    // p0 / p1 / p2
-	Status            string     `gorm:"size:32;not null;default:'pending';index" json:"status"` // pending / resolved / auto_applied / applied / rolled_back / dismissed
+	Status            string     `gorm:"size:32;not null;default:'pending';index;index:idx_autopilot_act_status_dedup;index:idx_autopilot_act_status_kind_ch;index:idx_autopilot_act_status_applied;index:idx_autopilot_act_status_updated" json:"status"` // pending / resolved / auto_applied / applied / rolled_back / dismissed
 	Title             string     `gorm:"size:255;not null" json:"title"`
 	Summary           string     `gorm:"type:text;not null;default:''" json:"summary"`
 	DeepLink          string     `gorm:"size:255;not null;default:''" json:"deep_link"`
-	ChannelID         uint       `gorm:"not null;default:0;index" json:"channel_id"`
+	ChannelID         uint       `gorm:"not null;default:0;index;index:idx_autopilot_act_status_kind_ch" json:"channel_id"`
 	ChannelName       string     `gorm:"size:191;not null;default:''" json:"channel_name"`
 	AccountID         int64      `gorm:"not null;default:0;index" json:"account_id"`
 	AccountName       string     `gorm:"size:191;not null;default:''" json:"account_name"`
@@ -94,12 +94,12 @@ type OHLaoAutopilotAction struct {
 	AfterJSON         string     `gorm:"type:text;not null;default:'{}'" json:"after_json"`
 	ErrorMessage      string     `gorm:"type:text;not null;default:''" json:"error_message"`
 	CanRollback       bool       `gorm:"not null;default:false" json:"can_rollback"`
-	AppliedAt         *time.Time `json:"applied_at,omitempty"`
+	AppliedAt         *time.Time `gorm:"index:idx_autopilot_act_status_applied" json:"applied_at,omitempty"`
 	RolledBackAt      *time.Time `json:"rolled_back_at,omitempty"`
 	// DismissedUntil 用于「一键清理 / 忽略」后的静默期，避免下一轮巡检立刻重建同一条建议。
 	DismissedUntil *time.Time `json:"dismissed_until,omitempty"`
 	CreatedAt      time.Time  `gorm:"not null;index" json:"created_at"`
-	UpdatedAt      time.Time  `gorm:"not null" json:"updated_at"`
+	UpdatedAt      time.Time  `gorm:"not null;index:idx_autopilot_act_status_updated" json:"updated_at"`
 }
 
 func (OHLaoAutopilotAction) TableName() string { return "ohlao_autopilot_actions" }

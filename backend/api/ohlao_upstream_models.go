@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"math"
 	"net/http"
 	"sort"
@@ -14,6 +15,7 @@ import (
 
 	channelservice "github.com/bejix/upstream-ops/backend/channel"
 	"github.com/bejix/upstream-ops/backend/connector"
+	"github.com/bejix/upstream-ops/backend/notify"
 	"github.com/bejix/upstream-ops/backend/storage"
 	"github.com/gin-gonic/gin"
 )
@@ -30,6 +32,7 @@ type upstreamModelSyncItem struct {
 	ChannelID   uint                             `json:"channel_id"`
 	ChannelName string                           `json:"channel_name"`
 	Supported   bool                             `json:"supported"`
+	Status      string                           `json:"status"` // ok | not_enabled | unsupported | skipped | failed
 	Groups      int                              `json:"groups"`
 	Models      int                              `json:"models"`
 	Diff        storage.UpstreamModelDiffSummary `json:"diff"`
@@ -37,25 +40,59 @@ type upstreamModelSyncItem struct {
 }
 
 type upstreamModelSyncResult struct {
-	OK      int                              `json:"ok"`
-	Failed  int                              `json:"failed"`
-	Saved   int                              `json:"saved"`
-	Diff    storage.UpstreamModelDiffSummary `json:"diff"`
-	Items   []upstreamModelSyncItem          `json:"items"`
-	Elapsed string                           `json:"elapsed"`
+	OK         int                              `json:"ok"`
+	Failed     int                              `json:"failed"`
+	Skipped    int                              `json:"skipped"`
+	NotEnabled []string                         `json:"not_enabled,omitempty"`
+	Saved      int                              `json:"saved"`
+	Diff       storage.UpstreamModelDiffSummary `json:"diff"`
+	Items      []upstreamModelSyncItem          `json:"items"`
+	Elapsed    string                           `json:"elapsed"`
+}
+
+const modelPlazaNotEnabledTTL = 24 * time.Hour
+
+var modelPlazaNotEnabledCache struct {
+	mu    sync.RWMutex
+	until map[uint]time.Time
+}
+
+func markModelPlazaNotEnabled(channelID uint) {
+	modelPlazaNotEnabledCache.mu.Lock()
+	defer modelPlazaNotEnabledCache.mu.Unlock()
+	if modelPlazaNotEnabledCache.until == nil {
+		modelPlazaNotEnabledCache.until = map[uint]time.Time{}
+	}
+	modelPlazaNotEnabledCache.until[channelID] = time.Now().Add(modelPlazaNotEnabledTTL)
+}
+
+func clearModelPlazaNotEnabled(channelID uint) {
+	modelPlazaNotEnabledCache.mu.Lock()
+	defer modelPlazaNotEnabledCache.mu.Unlock()
+	delete(modelPlazaNotEnabledCache.until, channelID)
+}
+
+func isModelPlazaNotEnabledCached(channelID uint) bool {
+	modelPlazaNotEnabledCache.mu.RLock()
+	defer modelPlazaNotEnabledCache.mu.RUnlock()
+	if until, ok := modelPlazaNotEnabledCache.until[channelID]; ok && time.Now().Before(until) {
+		return true
+	}
+	return false
 }
 
 // modelPlazaAutoSyncState 供页面展示「自动抓取」状态；由 appserver 在启动时注入配置，
 // 由调度器在每次运行后更新结果。
 type modelPlazaAutoSyncState struct {
-	mu           sync.Mutex
-	Enabled      bool                             `json:"enabled"`
-	Cron         string                           `json:"cron,omitempty"`
-	IntervalText string                           `json:"intervalText,omitempty"`
-	LastRunAt    *time.Time                       `json:"lastRunAt,omitempty"`
-	LastError    string                           `json:"lastError,omitempty"`
-	LastSaved    int                              `json:"lastSaved"`
-	LastDiff     storage.UpstreamModelDiffSummary `json:"lastDiff"`
+	mu             sync.Mutex
+	Enabled        bool                             `json:"enabled"`
+	Cron           string                           `json:"cron,omitempty"`
+	IntervalText   string                           `json:"intervalText,omitempty"`
+	LastRunAt      *time.Time                       `json:"lastRunAt,omitempty"`
+	LastError      string                           `json:"lastError,omitempty"`
+	LastSaved      int                              `json:"lastSaved"`
+	LastDiff       storage.UpstreamModelDiffSummary `json:"lastDiff"`
+	NotEnabledList []string                         `json:"notEnabledChannels,omitempty"`
 }
 
 var modelPlazaAutoSync modelPlazaAutoSyncState
@@ -69,12 +106,19 @@ func ConfigureModelPlazaAutoSync(enabled bool, cron string) {
 	modelPlazaAutoSync.IntervalText = describeCronInterval(modelPlazaAutoSync.Cron)
 }
 
-func recordModelPlazaAutoSyncRun(at time.Time, saved int, diff storage.UpstreamModelDiffSummary, runErr error) {
+func recordModelPlazaAutoSyncRun(at time.Time, saved int, diff storage.UpstreamModelDiffSummary, notEnabled []string, runErr error) {
 	modelPlazaAutoSync.mu.Lock()
 	defer modelPlazaAutoSync.mu.Unlock()
 	modelPlazaAutoSync.LastRunAt = &at
 	modelPlazaAutoSync.LastSaved = saved
 	modelPlazaAutoSync.LastDiff = diff
+	if len(notEnabled) > 0 {
+		copied := make([]string, len(notEnabled))
+		copy(copied, notEnabled)
+		modelPlazaAutoSync.NotEnabledList = copied
+	} else {
+		modelPlazaAutoSync.NotEnabledList = nil
+	}
 	if runErr != nil {
 		modelPlazaAutoSync.LastError = runErr.Error()
 	} else {
@@ -85,14 +129,19 @@ func recordModelPlazaAutoSyncRun(at time.Time, saved int, diff storage.UpstreamM
 func modelPlazaAutoSyncSnapshot() gin.H {
 	modelPlazaAutoSync.mu.Lock()
 	defer modelPlazaAutoSync.mu.Unlock()
+	notEnabled := modelPlazaAutoSync.NotEnabledList
+	if notEnabled == nil {
+		notEnabled = []string{}
+	}
 	return gin.H{
-		"enabled":      modelPlazaAutoSync.Enabled,
-		"cron":         modelPlazaAutoSync.Cron,
-		"intervalText": modelPlazaAutoSync.IntervalText,
-		"lastRunAt":    modelPlazaAutoSync.LastRunAt,
-		"lastError":    modelPlazaAutoSync.LastError,
-		"lastSaved":    modelPlazaAutoSync.LastSaved,
-		"lastDiff":     modelPlazaAutoSync.LastDiff,
+		"enabled":            modelPlazaAutoSync.Enabled,
+		"cron":               modelPlazaAutoSync.Cron,
+		"intervalText":       modelPlazaAutoSync.IntervalText,
+		"lastRunAt":          modelPlazaAutoSync.LastRunAt,
+		"lastError":          modelPlazaAutoSync.LastError,
+		"lastSaved":          modelPlazaAutoSync.LastSaved,
+		"lastDiff":           modelPlazaAutoSync.LastDiff,
+		"notEnabledChannels": notEnabled,
 	}
 }
 
@@ -131,6 +180,8 @@ func describeCronInterval(spec string) string {
 }
 
 // RunOHLaoModelPlazaSync 是调度器与手动按钮共用的抓取入口。
+// 采用有界并发（避免单个慢上游阻塞整批）、默认跳过未开启监控渠道、
+// 对上游明确返回 404/not_enabled 的渠道优雅降级并记 24h 负缓存，不再触发系统失败告警。
 func RunOHLaoModelPlazaSync(ctx context.Context, d *Deps, channelIDs map[uint]bool) (*upstreamModelSyncResult, error) {
 	if d == nil || d.Channels == nil || d.ChannelSvc == nil || d.UpstreamModels == nil {
 		return nil, errors.New("ops services are not configured")
@@ -141,60 +192,177 @@ func RunOHLaoModelPlazaSync(ctx context.Context, d *Deps, channelIDs map[uint]bo
 	if err != nil {
 		return nil, err
 	}
-	out := &upstreamModelSyncResult{Items: []upstreamModelSyncItem{}}
-	var failed []string
+
+	isManual := len(channelIDs) > 0
+	targets := make([]storage.Channel, 0, len(channels))
 	for i := range channels {
-		channel := channels[i]
-		if len(channelIDs) > 0 && !channelIDs[channel.ID] {
+		ch := channels[i]
+		if isManual {
+			if !channelIDs[ch.ID] {
+				continue
+			}
+		} else if !ch.MonitorEnabled {
 			continue
 		}
-		item := upstreamModelSyncItem{ChannelID: channel.ID, ChannelName: channel.Name}
-		conn, connErr := connector.For(connector.ChannelType(channel.Type))
-		if connErr != nil {
-			item.Error = connErr.Error()
-			out.Failed++
-			failed = append(failed, channel.Name+": "+connErr.Error())
-			out.Items = append(out.Items, item)
-			continue
-		}
-		if _, ok := conn.(connector.ModelPlazaGetter); !ok {
-			item.Error = "connector does not support model plaza"
-			out.Items = append(out.Items, item)
-			continue
-		}
-		item.Supported = true
-		plaza, syncErr := ohlaoFetchModelPlaza(ctx, d, &channel)
-		if syncErr != nil {
-			item.Error = syncErr.Error()
-			out.Failed++
-			failed = append(failed, channel.Name+": "+syncErr.Error())
-			out.Items = append(out.Items, item)
-			continue
-		}
-		rows := buildUpstreamModelRows(channel, plaza)
-		diff, saveErr := d.UpstreamModels.ReplaceChannelWithDiff(channel.ID, rows)
-		if saveErr != nil {
-			item.Error = saveErr.Error()
-			out.Failed++
-			failed = append(failed, channel.Name+": "+saveErr.Error())
-			out.Items = append(out.Items, item)
-			continue
-		}
-		item.Groups = plaza.Groups
-		item.Models = len(rows)
-		item.Diff = diff
-		out.Diff.Add(diff)
-		out.OK++
-		out.Saved += len(rows)
-		out.Items = append(out.Items, item)
+		targets = append(targets, ch)
 	}
+
+	out := &upstreamModelSyncResult{
+		Items:      make([]upstreamModelSyncItem, len(targets)),
+		NotEnabled: []string{},
+	}
+
+	const maxWorkers = 4
+	sem := make(chan struct{}, maxWorkers)
+	var wg sync.WaitGroup
+
+	for idx, ch := range targets {
+		wg.Add(1)
+		go func(i int, channel storage.Channel) {
+			defer wg.Done()
+			sem <- struct{}{}
+			defer func() { <-sem }()
+
+			item := upstreamModelSyncItem{
+				ChannelID:   channel.ID,
+				ChannelName: channel.Name,
+				Status:      "failed",
+			}
+			conn, connErr := connector.For(connector.ChannelType(channel.Type))
+			if connErr != nil {
+				item.Error = connErr.Error()
+				out.Items[i] = item
+				return
+			}
+			if _, ok := conn.(connector.ModelPlazaGetter); !ok {
+				item.Status = "unsupported"
+				item.Error = "connector does not support model plaza"
+				out.Items[i] = item
+				return
+			}
+			item.Supported = true
+
+			// 自动巡检命中 24h 负缓存时直接跳过，避免每小时重复请求未开广场的上游；手动指定渠道可主动重试。
+			if !isManual && isModelPlazaNotEnabledCached(channel.ID) {
+				item.Status = "not_enabled"
+				item.Error = "上游未开启模型广场（已自动跳过）"
+				out.Items[i] = item
+				return
+			}
+
+			plaza, syncErr := ohlaoFetchModelPlaza(ctx, d, &channel)
+			if syncErr != nil {
+				if connector.IsUnsupportedError(syncErr) {
+					markModelPlazaNotEnabled(channel.ID)
+					item.Status = "not_enabled"
+					item.Error = "上游未开启模型广场"
+					out.Items[i] = item
+					return
+				}
+				item.Error = syncErr.Error()
+				out.Items[i] = item
+				return
+			}
+			clearModelPlazaNotEnabled(channel.ID)
+
+			if plaza == nil || !plaza.Complete || len(plaza.Items) == 0 {
+				item.Status = "skipped"
+				item.Error = "上游返回空模型列表，已保留原库存基线"
+				out.Items[i] = item
+				return
+			}
+
+			rows := buildUpstreamModelRows(channel, plaza)
+			if len(rows) == 0 {
+				item.Status = "skipped"
+				item.Error = "无有效模型记录，已保留原库存基线"
+				out.Items[i] = item
+				return
+			}
+			diff, saveErr := d.UpstreamModels.ReplaceChannelWithDiff(channel.ID, rows)
+			if saveErr != nil {
+				item.Error = saveErr.Error()
+				out.Items[i] = item
+				return
+			}
+			item.Status = "ok"
+			item.Groups = plaza.Groups
+			item.Models = len(rows)
+			item.Diff = diff
+			out.Items[i] = item
+		}(idx, ch)
+	}
+	wg.Wait()
+
+	var failed []string
+	var linkedAlertParts []string
+	for _, item := range out.Items {
+		switch item.Status {
+		case "ok":
+			out.OK++
+			out.Saved += item.Models
+			out.Diff.Add(item.Diff)
+			if item.Diff.PriceUp > 0 || item.Diff.Removed > 0 {
+				linkedAlertParts = append(linkedAlertParts, fmt.Sprintf("%s（涨价 %d / 下架 %d）", item.ChannelName, item.Diff.PriceUp, item.Diff.Removed))
+			}
+		case "not_enabled":
+			out.Skipped++
+			out.NotEnabled = append(out.NotEnabled, item.ChannelName)
+		case "unsupported", "skipped":
+			out.Skipped++
+		default:
+			out.Failed++
+			failed = append(failed, item.ChannelName+": "+item.Error)
+		}
+	}
+	sort.Strings(out.NotEnabled)
+
 	out.Elapsed = time.Since(started).Round(time.Millisecond).String()
 	var runErr error
 	if len(failed) > 0 {
 		runErr = errors.New(strings.Join(failed, "; "))
 	}
-	recordModelPlazaAutoSyncRun(started, out.Saved, out.Diff, runErr)
+	recordModelPlazaAutoSyncRun(started, out.Saved, out.Diff, out.NotEnabled, runErr)
+
+	// 闭环联动：检测到上游涨价或下架且涉及我方已接入渠道分组时，通过既有 EventModelCatalogDrift 发送单条聚合提醒。
+	if len(linkedAlertParts) > 0 && d.Dispatcher != nil {
+		dispatchModelPlazaDriftAlert(ctx, d, linkedAlertParts, out.Diff)
+	}
 	return out, runErr
+}
+
+func dispatchModelPlazaDriftAlert(ctx context.Context, d *Deps, parts []string, diff storage.UpstreamModelDiffSummary) {
+	if d == nil || d.Dispatcher == nil || d.UpstreamModels == nil {
+		return
+	}
+	// 仅当存在与我方已接入（KeyStatus == "linked"）的报价发生涨价或下架，或本次涨价/下架数显著时发送，避免无关噪声。
+	lctx := loadModelPlazaContext(ctx, d)
+	if len(lctx.ByGroupID) == 0 && len(lctx.ByGroup) == 0 {
+		return
+	}
+	recentRows, err := d.UpstreamModels.ListAll(storage.UpstreamModelFilter{ChangeStatus: storage.ModelChangePriceUp})
+	linkedPriceUp := 0
+	if err == nil {
+		for _, r := range recentRows {
+			off := enrichUpstreamModelOffer(r, lctx)
+			if off.KeyStatus == "linked" {
+				linkedPriceUp++
+			}
+		}
+	}
+	if linkedPriceUp == 0 && diff.Removed == 0 {
+		return
+	}
+	subject := fmt.Sprintf("上游模型广场检测到价格/目录异动（涨价 %d · 下架 %d）", diff.PriceUp, diff.Removed)
+	body := fmt.Sprintf("涉及渠道：%s。其中命中我方已接入 Sub2API 分组的涨价条目 %d 条，请前往「上游模型广场 → 近期异动」核查。", strings.Join(parts, "、"), linkedPriceUp)
+	_ = d.Dispatcher.Dispatch(ctx, notify.Message{
+		Event:      storage.EventModelCatalogDrift,
+		Severity:   notify.SeverityP1,
+		Subject:    subject,
+		Body:       body,
+		DeepLink:   "/channels/models?view=changes",
+		ActionHint: "前往上游模型广场核查涨价/下架渠道",
+	})
 }
 
 func ohlaoSyncUpstreamModels(c *gin.Context, d *Deps) {
@@ -208,7 +376,7 @@ func ohlaoSyncUpstreamModels(c *gin.Context, d *Deps) {
 }
 
 func ohlaoFetchModelPlaza(ctx context.Context, d *Deps, channel *storage.Channel) (*connector.ModelPlazaResult, error) {
-	channelCtx, cancel := context.WithTimeout(ctx, 120*time.Second)
+	channelCtx, cancel := context.WithTimeout(ctx, 45*time.Second)
 	defer cancel()
 	resolved, conn, err := channelservice.PrepareConnector(channelCtx, d.ChannelSvc, channel)
 	if err != nil {
@@ -298,10 +466,11 @@ type plazaGroupKeyLink struct {
 }
 
 type plazaLinkageContext struct {
-	Channels  map[uint]plazaChannelMeta
-	ByGroupID map[string]*plazaGroupKeyLink
-	ByGroup   map[string]*plazaGroupKeyLink
-	LocalRefs map[string]modelStandardReference
+	Channels        map[uint]plazaChannelMeta
+	ByGroupID       map[string]*plazaGroupKeyLink
+	ByGroup         map[string]*plazaGroupKeyLink
+	LocalRefs       map[string]modelStandardReference
+	DefaultCNYPerUSD float64
 }
 
 // EnrichedUpstreamModelOffer 附带上游标准价对照官价、国模换算口径与全网密钥池/Sub2API 联动状态的单条报价。
@@ -386,6 +555,11 @@ func loadModelPlazaContext(ctx context.Context, d *Deps) plazaLinkageContext {
 		return out
 	}
 	defaultQuotaCNY, localQuotaCNY, _ := ohlaoQuotaExchangeRates()
+	if defaultQuotaCNY > 0 {
+		out.DefaultCNYPerUSD = defaultQuotaCNY
+	} else {
+		out.DefaultCNYPerUSD = 7.2
+	}
 	if d.Channels != nil {
 		if list, err := d.Channels.List(); err == nil {
 			for _, ch := range list {
@@ -556,16 +730,21 @@ func enrichUpstreamModelOffer(row storage.UpstreamModel, lctx plazaLinkageContex
 
 	switch {
 	case row.ModelPrice > 0:
-		// 微象直价（人民币）或 NewAPI 固定按次价
+		// 微象直价（人民币）或 NewAPI 固定按次价；ComparablePrice 统一换算为 USD 便于跨币种比价排序
 		if offer.ChannelType == string(storage.ChannelTypeWeixiang) {
 			offer.PriceCurrency = "CNY"
 			offer.EffectiveUnitPrice = roundPrice(row.ModelPrice * offer.ChannelDiscountRate)
+			cnyRate := lctx.DefaultCNYPerUSD
+			if cnyRate <= 0 {
+				cnyRate = 7.2
+			}
+			offer.ComparablePrice = roundPrice(offer.EffectiveUnitPrice / cnyRate)
 		} else {
 			offer.PriceCurrency = "USD"
 			offer.EffectiveUnitPrice = roundPrice(row.ModelPrice * gr * factor)
+			offer.ComparablePrice = offer.EffectiveUnitPrice
 		}
 		offer.EffectiveMultiplier = roundPrice(gr * factor)
-		offer.ComparablePrice = offer.EffectiveUnitPrice
 	case row.PerRequestPrice > 0:
 		offer.PriceCurrency = "USD"
 		offer.EffectiveMultiplier = roundPrice(gr * factor)
@@ -590,7 +769,7 @@ func enrichUpstreamModelOffer(row storage.UpstreamModel, lctx plazaLinkageContex
 		offer.EffectiveOutputPer1M = roundPrice(offer.StandardOutputPer1M * gr * factor)
 		offer.ComparablePrice = roundPrice(offer.EffectiveInputPer1M + offer.EffectiveOutputPer1M)
 	default:
-		if strings.TrimSpace(row.BillingExpr) == "" {
+		if strings.TrimSpace(row.BillingExpr) == "" && !isFreeModelName(row.ModelName) {
 			offer.IsDefaultOfficial = true
 		}
 		if row.GroupRatio > 0 {
@@ -607,7 +786,7 @@ func enrichAndEvaluateOffers(rows []storage.UpstreamModel, lctx plazaLinkageCont
 	}
 	refs := buildModelReferenceMap(enriched, lctx.LocalRefs)
 	for i := range enriched {
-		key := strings.ToLower(strings.TrimSpace(enriched[i].ModelName))
+		key := storage.CanonicalUpstreamModelKey(enriched[i].ModelName)
 		if ref, ok := refs[key]; ok {
 			refCopy := ref
 			evaluateOfferAgainstReference(&enriched[i], &refCopy)
@@ -668,7 +847,7 @@ func buildAggregatedUpstreamModels(rows []storage.UpstreamModel, lctx plazaLinka
 	keys := make([]string, 0)
 
 	for _, offer := range enrichedOffers {
-		mKey := strings.ToLower(strings.TrimSpace(offer.ModelName))
+		mKey := storage.CanonicalUpstreamModelKey(offer.ModelName)
 		if mKey == "" {
 			continue
 		}
@@ -906,28 +1085,17 @@ func ohlaoListUpstreamModels(c *gin.Context, d *Deps) {
 	sortBy := strings.ToLower(strings.TrimSpace(c.Query("sort")))
 	lctx := loadModelPlazaContext(c.Request.Context(), d)
 
-	// 为了确保与官价的基准对照在筛选单渠道时依然准确（跨渠道共识 + 我方主站），统一全量评估后筛选分页。
-	allRowsForRefs, err := d.UpstreamModels.ListAll(storage.UpstreamModelFilter{})
+	// 单次读取全库构建全局官价对照并在内存中过滤，避免同一次请求扫两遍全表。
+	allRows, err := d.UpstreamModels.ListAll(storage.UpstreamModelFilter{})
 	if err != nil {
 		fail(c, http.StatusInternalServerError, err)
 		return
 	}
-	_, globalRefs := enrichAndEvaluateOffers(allRowsForRefs, lctx)
-
-	rawRows, err := d.UpstreamModels.ListAll(filter)
-	if err != nil {
-		fail(c, http.StatusInternalServerError, err)
-		return
-	}
-	enriched := make([]EnrichedUpstreamModelOffer, 0, len(rawRows))
-	for _, row := range rawRows {
-		off := enrichUpstreamModelOffer(row, lctx)
-		key := strings.ToLower(strings.TrimSpace(off.ModelName))
-		if ref, ok := globalRefs[key]; ok {
-			refCopy := ref
-			evaluateOfferAgainstReference(&off, &refCopy)
-		} else {
-			evaluateOfferAgainstReference(&off, nil)
+	allEnriched, _ := enrichAndEvaluateOffers(allRows, lctx)
+	enriched := make([]EnrichedUpstreamModelOffer, 0, len(allEnriched))
+	for _, off := range allEnriched {
+		if !matchesRawModelFilter(off.UpstreamModel, filter) {
+			continue
 		}
 		if !matchesOfferLinkage(off, linkage) || !matchesOfferPriceCheck(off, priceCheck) {
 			continue
@@ -981,6 +1149,43 @@ func ohlaoListUpstreamModels(c *gin.Context, d *Deps) {
 		end = total
 	}
 	c.JSON(http.StatusOK, gin.H{"data": gin.H{"items": enriched[offset:end], "total": total}})
+}
+
+func matchesRawModelFilter(row storage.UpstreamModel, filter storage.UpstreamModelFilter) bool {
+	if filter.ChannelID > 0 && row.ChannelID != filter.ChannelID {
+		return false
+	}
+	if g := strings.TrimSpace(filter.Group); g != "" && row.GroupName != g {
+		return false
+	}
+	if v := strings.TrimSpace(filter.Vendor); v != "" && !strings.EqualFold(row.Vendor, v) {
+		return false
+	}
+	if cat := strings.TrimSpace(filter.Category); cat != "" && row.Category != cat {
+		return false
+	}
+	if b := strings.TrimSpace(filter.BillingKind); b != "" && row.BillingKind != b {
+		return false
+	}
+	if ch := strings.TrimSpace(filter.ChangeStatus); ch != "" && ch != "all" {
+		if ch == "any" {
+			if row.ChangeStatus == "" {
+				return false
+			}
+		} else if row.ChangeStatus != ch {
+			return false
+		}
+	}
+	if kw := strings.ToLower(strings.TrimSpace(filter.Query)); kw != "" {
+		terms := strings.Fields(kw)
+		hay := strings.ToLower(row.ModelName + " " + row.Description + " " + row.Vendor + " " + row.ChannelName + " " + row.GroupName)
+		for _, t := range terms {
+			if !strings.Contains(hay, t) {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func matchesOfferPriceCheck(off EnrichedUpstreamModelOffer, priceCheck string) bool {
@@ -1097,17 +1302,20 @@ func ohlaoListAggregatedUpstreamModels(c *gin.Context, d *Deps) {
 		offset = 0
 	}
 
-	rawRows, err := d.UpstreamModels.ListAll(filter)
+	// 单次读取全库计算全局基准，再按筛选条件切出目标行构建聚合，防止任意过滤条件改变多渠道共识基准且避免二次扫表。
+	allRows, err := d.UpstreamModels.ListAll(storage.UpstreamModelFilter{})
 	if err != nil {
 		fail(c, http.StatusInternalServerError, err)
 		return
 	}
 	lctx := loadModelPlazaContext(c.Request.Context(), d)
-	// 若带了渠道/分组等局部筛选，仍用全库跨渠道共识 + 我方主站基准计算官价参照，避免单渠道视图丢失官价对照！
-	if filter.ChannelID > 0 || strings.TrimSpace(filter.Group) != "" {
-		if allRows, allErr := d.UpstreamModels.ListAll(storage.UpstreamModelFilter{}); allErr == nil {
-			_, globalRefs := enrichAndEvaluateOffers(allRows, lctx)
-			lctx.LocalRefs = globalRefs
+	_, globalRefs := enrichAndEvaluateOffers(allRows, lctx)
+	lctx.LocalRefs = globalRefs
+
+	rawRows := make([]storage.UpstreamModel, 0, len(allRows))
+	for _, r := range allRows {
+		if matchesRawModelFilter(r, filter) {
+			rawRows = append(rawRows, r)
 		}
 	}
 	aggregated := buildAggregatedUpstreamModels(rawRows, lctx)
@@ -1272,24 +1480,32 @@ func ohlaoUpstreamModelGroups(c *gin.Context, d *Deps) {
 		return
 	}
 
-	// 计算接入覆盖、偏离官价与低价机会模型数，直接驱动顶部 KPI 与筛选角标
+	// 单次读取全库，在内存中复用构建全局基准、目标渠道聚合及各维度 KPI，消除重复全表查询，
+	// 且 distinctModels 与按规范键聚合的条目数严格一致。
 	linkedModels := 0
 	opportunityModels := 0
 	mismatchModels := 0
 	mismatchOffers := 0
 	totalOffers := 0
 	localRefCount := 0
-	if rawRows, listErr := d.UpstreamModels.ListAll(storage.UpstreamModelFilter{ChannelID: channelID}); listErr == nil {
-		totalOffers = len(rawRows)
+	if allRows, listErr := d.UpstreamModels.ListAll(storage.UpstreamModelFilter{}); listErr == nil {
 		lctx := loadModelPlazaContext(c.Request.Context(), d)
 		localRefCount = len(lctx.LocalRefs)
+		_, globalRefs := enrichAndEvaluateOffers(allRows, lctx)
+		lctx.LocalRefs = globalRefs
+
+		targetRows := allRows
 		if channelID > 0 {
-			if allRows, allErr := d.UpstreamModels.ListAll(storage.UpstreamModelFilter{}); allErr == nil {
-				_, globalRefs := enrichAndEvaluateOffers(allRows, lctx)
-				lctx.LocalRefs = globalRefs
+			targetRows = make([]storage.UpstreamModel, 0)
+			for _, r := range allRows {
+				if r.ChannelID == channelID {
+					targetRows = append(targetRows, r)
+				}
 			}
 		}
-		aggs := buildAggregatedUpstreamModels(rawRows, lctx)
+		totalOffers = len(targetRows)
+		aggs := buildAggregatedUpstreamModels(targetRows, lctx)
+		distinctModels = int64(len(aggs))
 		for _, agg := range aggs {
 			if agg.LinkageStatus == "linked" {
 				linkedModels++

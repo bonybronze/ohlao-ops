@@ -459,6 +459,8 @@ export function RechargeLedgerView({
               hint={changeItems.length > 0 ? `${changeItems.length} 条充值变化` : "当前范围没有新增充值"}
               icon={<History className={cn("size-3.5", summary?.range_recharge ? "text-success" : "text-brand")} />}
               valueClassName={summary?.range_recharge ? "text-success" : "text-brand"}
+              title={onOpenEvents ? "点击查看区间充值明细流水" : undefined}
+              onClick={onOpenEvents}
             />
             <KpiMetricCard
               label="区间消耗"
@@ -466,6 +468,9 @@ export function RechargeLedgerView({
               hint={summary?.consumption_complete === false ? `${pendingConsumptionRows.length} 个渠道消耗待核对` : "已覆盖当前范围"}
               icon={<RefreshCw className={cn("size-3.5", summary?.consumption_complete === false ? "text-warning" : "text-brand")} />}
               valueClassName={summary?.consumption_complete === false ? "text-warning" : undefined}
+              active={statusFilter === "pending"}
+              title="点击筛选待核对渠道"
+              onClick={() => setStatusFilter((prev) => (prev === "pending" ? "all" : "pending"))}
             />
             <KpiMetricCard
               label="阶段剩余余额"
@@ -473,6 +478,9 @@ export function RechargeLedgerView({
               hint={summary?.ending_balance_complete === false ? `${pendingRows.length} 个渠道缺少结束边界余额` : "范围结束时的余额合计"}
               icon={<WalletCards className={cn("size-3.5", summary?.ending_balance_complete === false ? "text-warning" : "text-brand")} />}
               valueClassName={summary?.ending_balance_complete === false ? "text-warning" : undefined}
+              active={statusFilter === "attention"}
+              title="点击筛选异常/待关注渠道"
+              onClick={() => setStatusFilter((prev) => (prev === "attention" ? "all" : "attention"))}
             />
             <KpiMetricCard
               label="区间净流入"
@@ -480,6 +488,9 @@ export function RechargeLedgerView({
               hint="区间充值 - 区间消耗"
               icon={<CircleAlert className={cn("size-3.5", summary?.consumption_complete === false ? "text-warning" : rangeNet >= 0 ? "text-success" : "text-danger")} />}
               valueClassName={summary?.consumption_complete === false ? "text-warning" : rangeNet >= 0 ? "text-success" : "text-danger"}
+              active={statusFilter === "negative"}
+              title="点击筛选净流出/差额为负渠道"
+              onClick={() => setStatusFilter((prev) => (prev === "negative" ? "all" : "negative"))}
             />
           </div>
 

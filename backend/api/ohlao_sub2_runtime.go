@@ -117,6 +117,9 @@ func loadSub2APIAdminTestConfig(ctx context.Context, db *sql.DB, configPath stri
 
 	baseURL := strings.TrimSpace(configured.APIBaseURL)
 	if baseURL == "" {
+		baseURL = strings.TrimSpace(os.Getenv("SUB2API_ADMIN_URL"))
+	}
+	if baseURL == "" {
 		baseURL = strings.TrimSpace(os.Getenv("SUB2API_ADMIN_BASE_URL"))
 	}
 	if baseURL == "" {

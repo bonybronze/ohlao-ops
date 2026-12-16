@@ -38,6 +38,7 @@ import {
   fmtRatio,
   formatReferenceSummary,
   formatStandardOfferPrice,
+  inferOfferUnitSuffix,
 } from "./pricing"
 import {
   BILLING_KIND_LABELS,
@@ -113,10 +114,21 @@ function StandardPriceBlock({ offer }: { offer: EnrichedUpstreamModelOffer }) {
           </span>
         )}
         {std.isMismatch && std.mismatchLabel ? (
-          <span className="inline-flex items-center gap-1 rounded-[var(--ui-radius)] border border-danger/40 bg-danger/10 px-1.5 py-0.5 text-[0.7rem] font-semibold text-danger whitespace-nowrap">
+          <span
+            className="inline-flex max-w-full items-center gap-1 rounded-[var(--ui-radius)] border border-danger/40 bg-danger/10 px-1.5 py-0.5 text-[0.7rem] font-semibold text-danger break-words"
+            title={std.mismatchLabel}
+          >
             <AlertTriangle className="size-3 shrink-0" />
-            {std.mismatchLabel}
+            <span>{std.mismatchLabel}</span>
           </span>
+        ) : std.isPeakValley ? (
+          <Badge
+            variant="outline"
+            className="rounded-[var(--ui-radius)] border-info/35 bg-info/10 px-1.5 py-0 text-[0.68rem] font-medium text-info"
+            title={offer.price_vs_official_note || "主站合法峰谷官价档"}
+          >
+            {std.peakValleyLabel ?? "峰谷官价"}
+          </Badge>
         ) : std.cnTag ? (
           <Badge
             variant="outline"
@@ -149,8 +161,10 @@ function GroupRatioBlock({ offer }: { offer: EnrichedUpstreamModelOffer }) {
   const hasGroupRatio = offer.GroupRatio > 0
   const hasEff = offer.effective_official_ratio > 0
   const mismatch = isPriceMismatchStatus(offer.price_vs_official_status)
+  const isPeakValley = offer.price_vs_official_status === "peak_valley"
   const hasDiscount = offer.channel_exchange_factor > 0 && Math.abs(offer.channel_exchange_factor - 1) > 0.001
-  const showConverted = hasEff && (mismatch || hasDiscount)
+  const showConverted = hasEff && (mismatch || isPeakValley || hasDiscount)
+  const multPart = offer.standard_price_multiplier > 0 ? ` × 标准价系数 ${fmtRatio(offer.standard_price_multiplier)}` : ""
 
   if (!hasGroupRatio && !hasEff) {
     return <span className="font-mono text-sm text-muted-foreground">—</span>
@@ -167,7 +181,7 @@ function GroupRatioBlock({ offer }: { offer: EnrichedUpstreamModelOffer }) {
             "font-mono text-xs font-semibold",
             offer.standard_price_multiplier > 1.015 ? "text-danger" : "text-success",
           )}
-          title={`折合我方官价倍率 = 分组倍率 ${fmtRatio(offer.effective_group_ratio)} × 标准价系数 ${fmtRatio(offer.standard_price_multiplier)}${hasDiscount ? ` × 渠道折算 ${fmtRatio(offer.channel_exchange_factor)}` : ""}`}
+          title={`折合我方官价倍率 = 分组倍率 ${fmtRatio(offer.effective_group_ratio)}${multPart}${hasDiscount ? ` × 渠道折算 ${fmtRatio(offer.channel_exchange_factor)}` : ""}`}
         >
           折合 {fmtRatio(offer.effective_official_ratio)}
         </div>
@@ -439,10 +453,10 @@ export function AggregatedModelsTable({
                             {best.effective_official_ratio > 0
                               ? fmtRatio(best.effective_official_ratio)
                               : best.effective_unit_price > 0
-                                ? fmtCompactPrice(
+                                ? `${fmtCompactPrice(
                                     best.effective_unit_price,
                                     best.price_currency === "CNY" ? "CNY" : "USD",
-                                  )
+                                  )} / ${inferOfferUnitSuffix(best)}`
                                 : "—"}
                           </span>
                           {item.price_spread_ratio >= 1.25 ? (
@@ -505,10 +519,10 @@ export function AggregatedModelsTable({
                           status={item.primary_change}
                           summary={
                             [
-                              item.change_counts.price_up ? `涨价 ${item.change_counts.price_up}` : "",
-                              item.change_counts.price_down ? `降价 ${item.change_counts.price_down}` : "",
-                              item.change_counts.added ? `新增 ${item.change_counts.added}` : "",
-                              item.change_counts.changed ? `变更 ${item.change_counts.changed}` : "",
+                              item.change_counts?.price_up ? `涨价 ${item.change_counts.price_up}` : "",
+                              item.change_counts?.price_down ? `降价 ${item.change_counts.price_down}` : "",
+                              item.change_counts?.added ? `新增 ${item.change_counts.added}` : "",
+                              item.change_counts?.changed ? `变更 ${item.change_counts.changed}` : "",
                             ]
                               .filter(Boolean)
                               .join(" · ")
@@ -538,27 +552,27 @@ export function AggregatedModelsTable({
                         </div>
 
                         <div className="rounded-[var(--ui-radius)] border border-border/70 bg-card">
-                          <Table className="w-full min-w-[980px] table-fixed" ariaLabel={`${item.model_name} 各渠道标准价对照明细`}>
+                          <Table className="w-full min-w-[1040px] table-fixed" ariaLabel={`${item.model_name} 各渠道标准价对照明细`}>
                             <colgroup>
                               <col className="w-[15%]" />
-                              <col className="w-[17%]" />
-                              <col className="w-[24%]" />
+                              <col className="w-[16%]" />
+                              <col className="w-[23%]" />
                               <col className="w-[12%]" />
-                              <col className="w-[16%]" />
-                              <col className="w-[16%]" />
+                              <col className="w-[15%]" />
+                              <col className="w-[19%]" />
                             </colgroup>
                             <TableHeader className="bg-muted/35">
                               <TableRow>
                                 <TableHead>上游渠道 / 余额</TableHead>
                                 <TableHead>上游分组 / 说明</TableHead>
-                                <TableHead>上游标准价（每百万）</TableHead>
+                                <TableHead>上游标准价</TableHead>
                                 <TableHead className="text-right">分组 / 折合倍率</TableHead>
                                 <TableHead>密钥与 Sub2API 联动</TableHead>
                                 <TableHead className="text-right">快捷联动</TableHead>
                               </TableRow>
                             </TableHeader>
                             <TableBody>
-                              {item.offers.map((offer) => {
+                              {(item.offers ?? []).map((offer) => {
                                 const rowChangeMeta = offer.ChangeStatus ? CHANGE_STYLE_META[offer.ChangeStatus] : null
                                 const mismatch = isPriceMismatchStatus(offer.price_vs_official_status)
                                 return (
@@ -646,15 +660,15 @@ export function AggregatedModelsTable({
 export function DetailOffersTable({ items }: { items: EnrichedUpstreamModelOffer[] }) {
   return (
     <div className="rounded-[var(--ui-radius)] border border-border/70">
-      <Table className="w-full min-w-[1140px] table-fixed" ariaLabel="上游模型全量明细表">
+      <Table className="w-full min-w-[1220px] table-fixed" ariaLabel="上游模型全量明细表">
         <colgroup>
-          <col className="w-[12%]" />
-          <col className="w-[14%]" />
-          <col className="w-[20%]" />
-          <col className="w-[22%]" />
-          <col className="w-[10%]" />
           <col className="w-[11%]" />
+          <col className="w-[13%]" />
+          <col className="w-[19%]" />
+          <col className="w-[21%]" />
+          <col className="w-[9%]" />
           <col className="w-[11%]" />
+          <col className="w-[16%]" />
         </colgroup>
         <TableHeader className="bg-muted/35">
           <TableRow>
@@ -794,8 +808,12 @@ export function RecentChangesTable({
                   </div>
                 </TableCell>
                 <TableCell className="whitespace-normal align-middle">
-                  <div className="truncate text-sm font-medium text-foreground">{item.channel_name}</div>
-                  <div className="mt-0.5 truncate text-xs text-muted-foreground">{item.group_name || "默认分组"}</div>
+                  <div className="truncate text-sm font-medium text-foreground" title={item.channel_name}>
+                    {item.channel_name}
+                  </div>
+                  <div className="mt-0.5 truncate text-xs text-muted-foreground" title={item.group_name || "默认分组"}>
+                    {item.group_name || "默认分组"}
+                  </div>
                 </TableCell>
                 <TableCell className="whitespace-normal align-middle">
                   <div className="text-sm font-medium text-foreground">{item.change_summary}</div>

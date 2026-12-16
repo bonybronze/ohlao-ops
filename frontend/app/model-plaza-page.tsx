@@ -24,6 +24,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { DataPagination } from "@/components/ui/data-pagination"
 import { KpiMetricCard } from "@/components/ui/kpi-metric-card"
 import { PageHeader } from "@/components/ui/page-header"
+import { RouteViewTabs } from "@/components/ui/route-view-tabs"
 import { RouterSafeLink } from "@/components/ui/router-safe-link"
 import { SearchInput } from "@/components/ui/search-input"
 import { Segmented } from "@/components/ui/segmented"
@@ -67,19 +68,30 @@ function totalChangesOf(counts?: ModelPlazaDiffSummary | null): number {
   return (counts.added ?? 0) + (counts.price_up ?? 0) + (counts.price_down ?? 0) + (counts.changed ?? 0) + (counts.removed ?? 0)
 }
 
+function readInitialPlazaParam(name: string): string {
+  if (typeof window === "undefined") return ""
+  return new URLSearchParams(window.location.search).get(name)?.trim() || ""
+}
+
+const VALID_VIEW_MODES = new Set<ModelPlazaViewMode>(["aggregated", "detail", "changes"])
+const DETAIL_VALID_SORTS = new Set(["channels_desc", "mismatch_first", "ratio_asc", "changed_first"])
+
 export function ModelPlazaPage() {
   const channels = useChannels()
-  const [viewMode, setViewMode] = useState<ModelPlazaViewMode>("aggregated")
-  const [channelID, setChannelID] = useState<string>("")
-  const [group, setGroup] = useState<string>("")
-  const [vendor, setVendor] = useState<string>("")
-  const [category, setCategory] = useState<string>("")
-  const [billing, setBilling] = useState<string>("")
-  const [changeFilter, setChangeFilter] = useState<string>("")
-  const [priceCheckFilter, setPriceCheckFilter] = useState<string>("")
-  const [linkageFilter, setLinkageFilter] = useState<string>("")
-  const [sortBy, setSortBy] = useState<string>("channels_desc")
-  const [keyword, setKeyword] = useState("")
+  const [viewMode, setViewMode] = useState<ModelPlazaViewMode>(() => {
+    const raw = readInitialPlazaParam("view") as ModelPlazaViewMode
+    return VALID_VIEW_MODES.has(raw) ? raw : "aggregated"
+  })
+  const [channelID, setChannelID] = useState<string>(() => readInitialPlazaParam("channel_id"))
+  const [group, setGroup] = useState<string>(() => readInitialPlazaParam("group"))
+  const [vendor, setVendor] = useState<string>(() => readInitialPlazaParam("vendor"))
+  const [category, setCategory] = useState<string>(() => readInitialPlazaParam("category"))
+  const [billing, setBilling] = useState<string>(() => readInitialPlazaParam("billing"))
+  const [changeFilter, setChangeFilter] = useState<string>(() => readInitialPlazaParam("change"))
+  const [priceCheckFilter, setPriceCheckFilter] = useState<string>(() => readInitialPlazaParam("price_check"))
+  const [linkageFilter, setLinkageFilter] = useState<string>(() => readInitialPlazaParam("linkage"))
+  const [sortBy, setSortBy] = useState<string>(() => readInitialPlazaParam("sort") || "channels_desc")
+  const [keyword, setKeyword] = useState(() => readInitialPlazaParam("q"))
   const [vendorSelectOpen, setVendorSelectOpen] = useState(false)
 
   const [page, setPage] = useState(1)
@@ -139,6 +151,10 @@ export function ModelPlazaPage() {
     } catch {
       setGroups([])
       setVendors([])
+      setCategories([])
+      setBillings([])
+      setDistinctModels(0)
+      setTotalOffers(0)
     }
   }, [channelID])
 
@@ -278,6 +294,7 @@ export function ModelPlazaPage() {
     setLinkageFilter("")
     setKeyword("")
     setSortBy("channels_desc")
+    setExpandedKeys(new Set())
     setPage(1)
   }, [])
 
@@ -363,9 +380,21 @@ export function ModelPlazaPage() {
   const channelCount = useMemo(() => new Set(groups.map((item) => item.channel_id)).size, [groups])
   const totalActiveChanges = totalChangesOf(activeChangeCounts)
   const displayChangeCounts = viewMode === "changes" && changeTabCounts ? changeTabCounts : activeChangeCounts
-  const hasActiveFilters = Boolean(
-    channelID || group || vendor || category || billing || changeFilter || priceCheckFilter || linkageFilter || keyword.trim(),
-  )
+  const hasActiveFilters =
+    viewMode === "changes"
+      ? Boolean(channelID || changeFilter || keyword.trim())
+      : Boolean(
+          channelID ||
+            group ||
+            vendor ||
+            category ||
+            billing ||
+            changeFilter ||
+            priceCheckFilter ||
+            linkageFilter ||
+            keyword.trim() ||
+            sortBy !== "channels_desc",
+        )
 
   const topVendorsHint = useMemo(() => {
     const names = vendors
@@ -395,6 +424,14 @@ export function ModelPlazaPage() {
       ) : (
         <span>官价尺：官方价与多渠道共识（国模 1:1）</span>
       )}
+      {autoSync?.notEnabledChannels && autoSync.notEnabledChannels.length > 0 ? (
+        <span
+          className="text-muted-foreground"
+          title={`以下上游未开启模型广场接口，已自动跳过：${autoSync.notEnabledChannels.join("、")}`}
+        >
+          已跳过未开启广场：{autoSync.notEnabledChannels.join("、")}
+        </span>
+      ) : null}
       {autoSync?.lastError ? (
         <span className="max-w-[260px] truncate text-warning" title={autoSync.lastError}>
           部分失败：{autoSync.lastError}
@@ -440,7 +477,17 @@ export function ModelPlazaPage() {
       <PageHeader
         icon={<Boxes className="size-4" />}
         title="上游模型广场"
-        description="展示上游标准价对照基准官价（未单标 = 默认官价，不一致自动标红；国模默认按 1:1 换算校验）及分组倍率与密钥池联动"
+        description="展示上游标准价对照基准官价（未单标 = 默认官价，不一致自动标红；支持主站峰谷双档与国模 1:1 校验）及分组倍率与密钥池联动"
+        filters={
+          <RouteViewTabs
+            ariaLabel="上游模型与核验视图切换"
+            activePath="/channels/models"
+            items={[
+              { to: "/channels/models", label: "模型与比价", icon: Boxes },
+              { to: "/channels/pricing", label: "实扣倍率核验", icon: Coins },
+            ]}
+          />
+        }
         status={headerStatus}
         onRefresh={() => void handleRefreshAll()}
         refreshing={loading}
@@ -611,6 +658,9 @@ export function ModelPlazaPage() {
               onValueChange={(next) => {
                 setViewMode(next)
                 setPage(1)
+                if (next === "detail" && !DETAIL_VALID_SORTS.has(sortBy)) {
+                  setSortBy("channels_desc")
+                }
                 if (next === "changes" && changeFilter === "any") {
                   setChangeFilter("")
                 }
@@ -978,12 +1028,22 @@ export function ModelPlazaPage() {
             <EmptyState
               compact
               icon={Activity}
-              title="近 14 天暂无模型或价格异动"
-              description="每当上游新增模型、调整标准价/分组倍率或下架分组模型，这里会以红/绿/蓝语义色标记录完整前后对照。"
+              title={hasActiveFilters ? "当前筛选条件下无匹配异动" : "近 14 天暂无模型或价格异动"}
+              description={
+                hasActiveFilters
+                  ? "尝试清空关键词或切换其他异动类型与渠道条件。"
+                  : "每当上游新增模型、调整标准价/分组倍率或下架分组模型，这里会以红/绿/蓝语义色标记录完整前后对照。"
+              }
               action={
-                <Button type="button" variant="outline" size="sm" onClick={() => void sync()} disabled={syncing}>
-                  立即抓取检测异动
-                </Button>
+                hasActiveFilters ? (
+                  <Button type="button" variant="outline" size="sm" onClick={resetFilters}>
+                    重置筛选条件
+                  </Button>
+                ) : (
+                  <Button type="button" variant="outline" size="sm" onClick={() => void sync()} disabled={syncing}>
+                    立即抓取检测异动
+                  </Button>
+                )
               }
             />
           ) : (

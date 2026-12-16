@@ -87,12 +87,9 @@ export const workspaceNavigationGroups: WorkspaceNavGroup[] = [
         icon: Server,
         children: [
           { path: "/channels", label: "渠道列表", icon: Server },
-          { path: "/channels/key-hub", label: "全网密钥池", icon: Database },
-          { path: "/channels/keys", label: "单渠道密钥", icon: KeyRound },
+          { path: "/channels/key-hub", label: "密钥管理", icon: KeyRound },
           { path: "/channels/models", label: "上游模型广场", icon: Boxes },
-          { path: "/channels/pricing", label: "上游倍率核验", icon: Coins },
-          { path: "/rates", label: "倍率守护", icon: ShieldCheck },
-          { path: "/rates/auto-pricing", label: "自动调价", icon: TrendingUp },
+          { path: "/rates", label: "倍率与调价", icon: ShieldCheck },
         ],
       },
     ],
@@ -163,6 +160,33 @@ const ROUTE_COMMAND_META: Record<string, { subtitle: string; keywords: string }>
 }
 
 const AUXILIARY_ROUTE_COMMANDS: WorkspaceRouteMeta[] = [
+  {
+    path: "/channels/keys",
+    title: "单渠道密钥",
+    subtitle: ROUTE_COMMAND_META["/channels/keys"].subtitle,
+    keywords: ROUTE_COMMAND_META["/channels/keys"].keywords,
+    icon: KeyRound,
+    group: "渠道与倍率",
+    section: "/channels",
+  },
+  {
+    path: "/channels/pricing",
+    title: "上游倍率核验",
+    subtitle: ROUTE_COMMAND_META["/channels/pricing"].subtitle,
+    keywords: ROUTE_COMMAND_META["/channels/pricing"].keywords,
+    icon: Coins,
+    group: "渠道与倍率",
+    section: "/channels",
+  },
+  {
+    path: "/rates/auto-pricing",
+    title: "自动调价",
+    subtitle: ROUTE_COMMAND_META["/rates/auto-pricing"].subtitle,
+    keywords: ROUTE_COMMAND_META["/rates/auto-pricing"].keywords,
+    icon: TrendingUp,
+    group: "渠道与倍率",
+    section: "/channels",
+  },
   {
     path: "/proxy-pools",
     title: "代理池管理",
@@ -280,6 +304,23 @@ export function workspaceTitle(pathname: string, search = "") {
   return workspaceNavigation.find((item) => item.path === section)?.label ?? "工作台"
 }
 
+/** 将合并到同一侧边栏入口的视图子路由映射回侧边栏对应的父级子菜单 path，保证导航激活态不丢。 */
+export function workspaceSidebarSubPath(pathname: string): string {
+  switch (pathname) {
+    case "/ledger/today":
+      return "/analysis"
+    case "/channels/keys":
+      return "/channels/key-hub"
+    case "/channels/pricing":
+    case "/rates/pricing":
+      return "/channels/models"
+    case "/rates/auto-pricing":
+      return "/rates"
+    default:
+      return pathname
+  }
+}
+
 export function workspaceBreadcrumb(
   pathname: string,
   search = "",
@@ -290,6 +331,12 @@ export function workspaceBreadcrumb(
       : pathname === "/rates/pricing"
         ? "/channels/pricing"
         : pathname
+  const sidebarSubPath = workspaceSidebarSubPath(normalizedPath)
+  const mergedSubLabels: Record<string, string> = {
+    "/channels/keys": "密钥管理 · 单渠道密钥",
+    "/channels/pricing": "上游模型广场 · 实扣核验",
+    "/rates/auto-pricing": "倍率与调价 · 自动调价",
+  }
   if (workspaceSection(pathname, search) === "/settings") {
     const title = workspaceTitle(pathname, search)
     return {
@@ -301,11 +348,11 @@ export function workspaceBreadcrumb(
   for (const group of workspaceNavigationGroups) {
     for (const item of group.items) {
       if (item.path === section) {
-        const subItem = item.children?.find((sub) => sub.path === normalizedPath)
+        const subItem = item.children?.find((sub) => sub.path === normalizedPath || sub.path === sidebarSubPath)
         return {
           group: group.label,
           page: item.label,
-          sub: subItem ? subItem.label : undefined,
+          sub: mergedSubLabels[normalizedPath] ?? (subItem ? subItem.label : undefined),
           parentPath: subItem && item.path !== normalizedPath ? item.path : undefined,
         }
       }

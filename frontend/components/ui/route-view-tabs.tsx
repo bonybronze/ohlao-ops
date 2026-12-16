@@ -1,0 +1,54 @@
+import type { LucideIcon } from "lucide-react"
+import { RouterSafeLink } from "@/components/ui/router-safe-link"
+import { cn } from "@/lib/utils"
+
+export interface RouteViewTabItem {
+  to: string
+  label: string
+  icon?: LucideIcon
+}
+
+interface RouteViewTabsProps {
+  items: RouteViewTabItem[]
+  activePath: string
+  ariaLabel?: string
+  className?: string
+}
+
+/**
+ * 同模块多视图顶部切换条（用于合并侧边栏后的成对页面：
+ * 密钥管理 [全网密钥池 / 单渠道密钥]、上游模型广场 [模型与比价 / 实扣倍率核验]、倍率与调价 [倍率守护 / 自动调价]）。
+ * 基于 RouterSafeLink，保留各视图独立 URL 与收藏能力，同时兼容无 Router 单测。
+ */
+export function RouteViewTabs({ items, activePath, ariaLabel = "子视图切换", className }: RouteViewTabsProps) {
+  return (
+    <nav
+      aria-label={ariaLabel}
+      className={cn(
+        "inline-flex flex-wrap items-center gap-0.5 rounded-[var(--ui-radius)] border border-border/80 bg-muted/45 p-0.5",
+        className,
+      )}
+    >
+      {items.map((item) => {
+        const active = item.to === activePath
+        const Icon = item.icon
+        return (
+          <RouterSafeLink
+            key={item.to}
+            to={item.to}
+            aria-current={active ? "page" : undefined}
+            className={cn(
+              "inline-flex h-7 items-center gap-1.5 rounded-[calc(var(--ui-radius)-2px)] px-2.5 text-xs font-medium transition-colors whitespace-nowrap",
+              active
+                ? "bg-primary text-primary-foreground shadow-xs"
+                : "text-muted-foreground hover:bg-background/80 hover:text-foreground",
+            )}
+          >
+            {Icon ? <Icon className="size-3.5 shrink-0" aria-hidden="true" /> : null}
+            <span>{item.label}</span>
+          </RouterSafeLink>
+        )
+      })}
+    </nav>
+  )
+}

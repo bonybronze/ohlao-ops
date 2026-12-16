@@ -40,6 +40,9 @@ func getMainInstanceConfig(c *gin.Context, d *Deps) {
 
 	baseURL := strings.TrimSpace(cfg.Instances.Main.APIBaseURL)
 	if baseURL == "" {
+		baseURL = strings.TrimSpace(os.Getenv("SUB2API_ADMIN_URL"))
+	}
+	if baseURL == "" {
 		baseURL = strings.TrimSpace(os.Getenv("SUB2API_ADMIN_BASE_URL"))
 	}
 	database := effectiveMainAccountingSourceConfig(*cfg)

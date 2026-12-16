@@ -61,22 +61,28 @@ func (r *UpstreamAnnouncements) Sync(channelID uint, list []UpstreamAnnouncement
 	}
 	now := time.Now()
 	newItems := make([]UpstreamAnnouncement, 0, len(list))
-	for i := range list {
-		item := list[i]
-		item.ChannelID = channelID
-		if item.FirstSeenAt.IsZero() {
-			item.FirstSeenAt = now
+	err := r.db.Transaction(func(tx *gorm.DB) error {
+		for i := range list {
+			item := list[i]
+			item.ChannelID = channelID
+			if item.FirstSeenAt.IsZero() {
+				item.FirstSeenAt = now
+			}
+			res := tx.Clauses(clause.OnConflict{
+				Columns:   []clause.Column{{Name: "channel_id"}, {Name: "source_key"}},
+				DoNothing: true,
+			}).Create(&item)
+			if res.Error != nil {
+				return res.Error
+			}
+			if res.RowsAffected > 0 {
+				newItems = append(newItems, item)
+			}
 		}
-		res := r.db.Clauses(clause.OnConflict{
-			Columns:   []clause.Column{{Name: "channel_id"}, {Name: "source_key"}},
-			DoNothing: true,
-		}).Create(&item)
-		if res.Error != nil {
-			return nil, res.Error
-		}
-		if res.RowsAffected > 0 {
-			newItems = append(newItems, item)
-		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 	return newItems, nil
 }
@@ -87,8 +93,7 @@ func (r *UpstreamAnnouncements) DeleteByChannel(channelID uint) (int64, error) {
 }
 
 func (r *UpstreamAnnouncements) DeleteBefore(cutoff time.Time) (int64, error) {
-	res := r.db.Where("first_seen_at < ?", cutoff).Delete(&UpstreamAnnouncement{})
-	return res.RowsAffected, res.Error
+	return BatchDeleteByID(r.db, &UpstreamAnnouncement{}, "first_seen_at < ?", cutoff)
 }
 
 func (r *UpstreamAnnouncements) Exists(channelID uint, sourceKey string) (bool, error) {
