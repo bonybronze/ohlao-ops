@@ -198,6 +198,10 @@ func (s *Service) captureDailyReconciliation(ctx context.Context, c *storage.Cha
 			if existingDaily != nil && existingDaily.Cost >= 0.01 && stats.Requests == 0 && stats.ActualCost <= 0.0000001 {
 				return errors.Join(upstreamErr, fmt.Errorf("上游返回零消费，与本地已记录日成本不一致（本地 %.6f），保留本地账目", existingDaily.Cost))
 			}
+			todayLabel := time.Now().In(loc).Format("2006-01-02")
+			if previousDate < todayLabel && existingDaily != nil && existingDaily.Cost >= 1.0 && stats.Cost > 0 && stats.Cost < existingDaily.Cost*0.9 && existingDaily.Cost-stats.Cost >= 1.0 {
+				return errors.Join(upstreamErr, fmt.Errorf("上游返回成本（%.4f）显著低于本地已记录日成本（%.4f），疑似上游已清理历史日志，保留本地账目", stats.Cost, existingDaily.Cost))
+			}
 			if err := s.rates.UpsertChannelCostDaily(&storage.ChannelCostDaily{
 				ChannelID: c.ID, CostDate: previousDate, Cost: stats.Cost,
 				Source: storage.ChannelCostSourceUpstreamUsageStats, SyncedAt: stats.SampledAt,

@@ -69,4 +69,47 @@ describe("daily accounting frozen evidence", () => {
     expect(screen.getByText("首采失败")).toBeInTheDocument()
     expect(screen.queryByText(/差额/)).not.toBeInTheDocument()
   })
+
+  it("promotes a complete higher-cost recollection over a partial first capture while guarding against regressions", () => {
+    const partialFrozen: OHLaoDailyAccountingRawSnapshot = {
+      ...frozen,
+      channel_cost: 109.7787,
+      operating_profit: 213.5601,
+      customer_revenue: 323.3388,
+      external_cost: 0,
+      administrator_cost: 14.5575,
+      collection_status: "partial",
+    }
+    const completeLatest: OHLaoDailyAccountingRawSnapshot = {
+      ...partialFrozen,
+      channel_cost: 262.7251,
+      operating_profit: 60.6137,
+      collection_status: "success",
+      warning_channels: 0,
+      collection_error: "",
+    }
+    const matchedClosure: OHLaoDailyAccountingClosure = {
+      ...closure,
+      customer_revenue: 323.3388,
+      channel_cost: 262.7251,
+      external_cost: 0,
+      administrator_cost: 14.5575,
+      operating_profit: 60.6137,
+      raw_snapshot: partialFrozen,
+      latest_raw_snapshot: completeLatest,
+    }
+    expect(accountingValuesDiffer(matchedClosure)).toBe(false)
+    show(matchedClosure)
+    expect(screen.getByText("补采已一致")).toBeInTheDocument()
+    expect(screen.queryByText("数据不一致")).not.toBeInTheDocument()
+
+    // If upstream pruned logs and a later "success" recollection dropped below frozen, keep frozen baseline.
+    const regressedClosure: OHLaoDailyAccountingClosure = {
+      ...matchedClosure,
+      channel_cost: 109.7787,
+      operating_profit: 213.5601,
+      latest_raw_snapshot: { ...completeLatest, channel_cost: 78.8645, operating_profit: 244.4743 },
+    }
+    expect(accountingValuesDiffer(regressedClosure)).toBe(false)
+  })
 })

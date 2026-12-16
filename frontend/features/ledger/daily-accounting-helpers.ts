@@ -117,6 +117,26 @@ export function frozenAccount(item: OHLaoDailyAccountingClosure) {
   return raw?.collection_status === "failed" ? undefined : raw
 }
 
+/**
+ * 返回用于与已结账日账比对的权威基准：
+ * - 首采完整（success）时始终以首采冻结账为准，避免上游后续清理历史日志导致重采倒退。
+ * - 首采残缺（partial / failed）且最新重采完整（success），并且渠道成本未低于残缺首采时，
+ *   以完整重采作为比对基准，避免已补齐的日期被永久标红为“数据不一致”。
+ */
+export function comparisonAccount(item: OHLaoDailyAccountingClosure) {
+  const frozen = frozenAccount(item)
+  const latest = item.latest_raw_snapshot
+  if (frozen?.collection_status === "success") return frozen
+  if (
+    latest &&
+    canAdoptAccount(latest) &&
+    (!frozen || latest.channel_cost + accountingDifferenceEpsilon >= frozen.channel_cost)
+  ) {
+    return latest
+  }
+  return frozen
+}
+
 export function canAdoptAccount(raw?: OHLaoDailyAccountingRawSnapshot) {
   return raw?.collection_status === "success" && raw.warning_channels === 0 && !raw.collection_error?.trim()
 }
@@ -185,7 +205,7 @@ export function humanizeCollectionError(raw?: string): string {
 }
 
 export function accountingValuesDiffer(item: OHLaoDailyAccountingClosure) {
-  return amountsDiffer(item, frozenAccount(item))
+  return amountsDiffer(item, comparisonAccount(item))
 }
 
 export function amountsDiffer(item: OHLaoDailyAccountingClosure, raw?: OHLaoDailyAccountingRawSnapshot) {

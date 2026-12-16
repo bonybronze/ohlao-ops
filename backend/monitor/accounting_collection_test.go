@@ -38,6 +38,8 @@ func TestDailyCollectionRetainsPagesRetriesAndDetectsDeletedHistory(t *testing.T
 			switch phase.Load() {
 			case 0:
 				http.Error(w, "stats temporarily unavailable", http.StatusBadGateway)
+			case 5:
+				fmt.Fprint(w, `{"code":0,"data":{"total_actual_cost":2,"total_requests":1}}`)
 			case 4:
 				http.Error(w, "rate limited", http.StatusTooManyRequests)
 			case 2:
@@ -150,5 +152,17 @@ func TestDailyCollectionRetainsPagesRetriesAndDetectsDeletedHistory(t *testing.T
 	}
 	if disabledCalls.Load() != 0 {
 		t.Fatalf("disabled channel was contacted %d times", disabledCalls.Load())
+	}
+
+	// Phase 5: upstream truncates historical logs (cost drops from 3.0 to 1.0) -> rejected and local cost preserved.
+	phase.Store(5)
+	if err := svc.CaptureDailyReconciliation(context.Background(), boundary); err == nil {
+		t.Fatal("phase 5: expected error when upstream truncates historical cost")
+	}
+	if err := db.Where("channel_id = ? AND cost_date = ?", active.ID, "2026-07-19").First(&preserved).Error; err != nil {
+		t.Fatal(err)
+	}
+	if preserved.Cost != 3.0 {
+		t.Fatalf("phase 5: truncated upstream cost overwrote local daily cost: %+v", preserved)
 	}
 }

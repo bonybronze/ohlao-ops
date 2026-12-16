@@ -28,8 +28,8 @@ import {
   amountsDiffer,
   canAdoptAccount,
   canManuallyAdoptRaw,
+  comparisonAccount,
   displayDate,
-  frozenAccount,
   humanizeCollectionError,
   percent,
 } from "@/features/ledger/daily-accounting-helpers"
@@ -205,7 +205,8 @@ export function ClosedClosuresTableCard({
               const mismatch = accountingValuesDiffer(item)
               const frozenRaw = item.raw_snapshot
               const latestRaw = item.latest_raw_snapshot
-              const raw = frozenAccount(item)
+              const raw = comparisonAccount(item)
+              const usingLatestBaseline = Boolean(raw && latestRaw && raw === latestRaw && raw !== frozenRaw)
               const collectingThisRaw = retryingDate === item.business_date
               const adoptingThisRaw = adoptingRawID === item.id
               return (
@@ -220,8 +221,12 @@ export function ClosedClosuresTableCard({
                         <AlertTriangle className="mr-1 size-3" />数据不一致
                       </Badge>
                     ) : (
-                      <Badge variant="outline" className="mt-1 h-5 border-success/30 text-[0.75rem] text-success">
-                        <CheckCircle2 className="mr-1 size-3" />两账一致
+                      <Badge
+                        variant="outline"
+                        className="mt-1 h-5 border-success/30 text-[0.75rem] text-success"
+                        title={usingLatestBaseline ? "首采部分失败，已按最新完整重采结果核对一致" : undefined}
+                      >
+                        <CheckCircle2 className="mr-1 size-3" />{usingLatestBaseline ? "补采已一致" : "两账一致"}
                       </Badge>
                     )}
                     {frozenRaw ? (
@@ -268,11 +273,20 @@ export function ClosedClosuresTableCard({
                           variant="outline"
                           size="sm"
                           className="h-7 gap-1 border-danger/30 px-2 text-xs text-danger hover:text-danger"
-                          onClick={() => onAdoptRaw(item, "frozen")}
+                          onClick={() => onAdoptRaw(item, usingLatestBaseline ? "latest" : "frozen")}
                           disabled={retryingDate != null || adoptingRawID != null}
-                          title={canAdoptAccount(raw) ? "采用原始账替换当前已确认日账" : "采集不完整，但可人工核对后确认采用"}
+                          title={
+                            canAdoptAccount(raw)
+                              ? (usingLatestBaseline ? "采用完整重采结果替换当前已确认日账" : "采用原始账替换当前已确认日账")
+                              : "警告：首采采集不完整，点击将用残缺首采覆盖当前已确认日账，请先重采核对"
+                          }
                         >
-                          <ArrowRightLeft className="size-3.5" />{adoptingThisRaw ? "替换中" : canAdoptAccount(raw) ? "采用冻结账" : "人工确认冻结账"}
+                          <ArrowRightLeft className="size-3.5" />
+                          {adoptingThisRaw
+                            ? "替换中"
+                            : canAdoptAccount(raw)
+                              ? (usingLatestBaseline ? "采用重采账" : "采用冻结账")
+                              : "用残缺首采覆盖"}
                         </Button>
                       ) : null}
                       <Button

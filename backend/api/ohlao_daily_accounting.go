@@ -849,6 +849,11 @@ func collectOHLaoDailyAccountingRaw(ctx context.Context, d *Deps, date time.Time
 			row.CostCoverageComplete = false
 			continue
 		}
+		if row.ChannelCost >= 1.0 && result.Cost > 0 && result.Cost < row.ChannelCost*0.9 && row.ChannelCost-result.Cost >= 1.0 {
+			row.CollectionError = fmt.Sprintf("上游返回成本（%.4f）显著低于本地既有记录（%.4f），疑似上游已清理历史日志，保留本地账目等待核对", result.Cost, row.ChannelCost)
+			row.CostCoverageComplete = false
+			continue
+		}
 		row.ChannelCost = result.Cost
 		row.ChannelMargin = row.CustomerRevenue - result.Cost
 		row.CostSource = "upstream_usage_stats"

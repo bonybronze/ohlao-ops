@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Author: ohlao](https://img.shields.io/badge/Author-ohlao-111827.svg)
-[![Release: v1.8.6](https://img.shields.io/badge/Release-v1.8.6-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.8.6)
+[![Release: v1.8.7](https://img.shields.io/badge/Release-v1.8.7-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.8.7)
 ![QQ交流群: 260789529](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-260789529-12B7F5.svg)
 
 API 中转运维、安全防护、动态调度与双轨核账工作台（MIT License）。支持 **纯上游独立运行** 与 **Sub2API / NewAPI 深度联动**，通过多架构 Docker 镜像常驻运行，使用浏览器管理。
@@ -61,7 +61,7 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 | **Sub2API 同机共享** | `docker compose -f deploy/docker-compose.sub2api-shared.yml up -d` | 内网零公网暴露直连同机 Sub2API（推荐） |
 
 > 首次部署先执行 `cp .env.example .env` 修改 `APP_SECRET`、`ADMIN_PASSWORD` 与 `OPS_DATABASE_PASSWORD`。
-> 预构建多架构镜像 `docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.8.6`。如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
+> 预构建多架构镜像 `docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.8.7`。如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
 > 从 v1.7.5 起停止维护和分发桌面客户端。关闭浏览器不影响服务端监测；生产推荐 PostgreSQL。
 
 ---
@@ -80,7 +80,9 @@ python scripts/release.py verify
 - 详细文档：[快速开始](docs/quickstart.md) · [Sub2API 联动教程](docs/sub2api-integration.md) · [反向代理与子路径](docs/reverse-proxy.md) · [系统架构](docs/architecture.md) · [部署说明](deploy/README.md) · [模块约定](DESIGN.md) · [安全报告](SECURITY.md)
 
 <details>
-<summary>历史版本更新记录（v1.1.0 ~ v1.8.6）</summary>
+<summary>历史版本更新记录（v1.1.0 ~ v1.8.7）</summary>
+
+- **v1.8.7** 增强历史日账防上游日志截断保护与对账基准逻辑：① 当上游（如滚动清理 3 天日志的 Sub2API）返回的历史日成本骤降超过 10% 且差额 ≥ $1 时自动拦截报错并保留本地既有冻结记录，防止被截断数据覆写；② 历史日账列表在首采 `partial`/`failed` 残缺且最新重采 `success` 完整（且成本未低于残缺首采）时，自动以完整重采为对账基准并显示「补采已一致」；同时将残缺首采覆盖按钮文案改为「用残缺首采覆盖」并加强风险提示，避免误操作。
 
 - **v1.8.6** 修复现金流折后实付支出与 Sub2API 日结补采限流：① 现金流改用 `00:00` 边界累计充值差值（并防御跨源降级跳变），避免跨零点 `00:01` 采样把前一天充值错算进今天；刷新余额时直接复用 `/api/v1/auth/me` 的 `total_recharged` 零请求自动同步累计充值；增删手动外购支出与同步充值账即时清理现金流缓存；前端「折后实付支出」副文明确展示「上游充值 + 手动支出」与分渠道明细悬停提示。② Sub2API 日结与开日采集改为单次 `/api/v1/usage/stats` 权威统计优先（仅在不支持或非 429 失败时降级分页，并保留既有日成本防清零保护），避免高流量小分页站触发 HTTP 429 限流；放宽 `< $0.01` 探活尾数的零消费拦截误报。
 
