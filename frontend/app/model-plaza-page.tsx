@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import { Link, useInRouterContext } from "react-router-dom"
 import {
   Activity,
+  AlertTriangle,
   Boxes,
   CheckCircle2,
   Coins,
@@ -89,6 +90,7 @@ export function ModelPlazaPage() {
   const [category, setCategory] = useState<string>("")
   const [billing, setBilling] = useState<string>("")
   const [changeFilter, setChangeFilter] = useState<string>("")
+  const [priceCheckFilter, setPriceCheckFilter] = useState<string>("")
   const [linkageFilter, setLinkageFilter] = useState<string>("")
   const [sortBy, setSortBy] = useState<string>("channels_desc")
   const [keyword, setKeyword] = useState("")
@@ -111,6 +113,9 @@ export function ModelPlazaPage() {
   const [totalOffers, setTotalOffers] = useState(0)
   const [linkedModels, setLinkedModels] = useState(0)
   const [opportunityModels, setOpportunityModels] = useState(0)
+  const [mismatchModels, setMismatchModels] = useState(0)
+  const [mismatchOffers, setMismatchOffers] = useState(0)
+  const [localRefCount, setLocalRefCount] = useState(0)
   const [activeChangeCounts, setActiveChangeCounts] = useState<ModelPlazaDiffSummary>({
     added: 0,
     price_up: 0,
@@ -136,6 +141,9 @@ export function ModelPlazaPage() {
       setTotalOffers(res.totalOffers ?? (res.groups ?? []).reduce((sum, item) => sum + Number(item.models), 0))
       setLinkedModels(res.linkedModels ?? 0)
       setOpportunityModels(res.opportunityModels ?? 0)
+      setMismatchModels(res.mismatchModels ?? 0)
+      setMismatchOffers(res.mismatchOffers ?? 0)
+      setLocalRefCount(res.localRefCount ?? 0)
       setActiveChangeCounts(
         res.changeCounts ?? { added: 0, price_up: 0, price_down: 0, changed: 0, removed: 0 },
       )
@@ -175,6 +183,7 @@ export function ModelPlazaPage() {
         if (category) params.set("category", category)
         if (billing) params.set("billing", billing)
         if (changeFilter) params.set("change", changeFilter)
+        if (priceCheckFilter) params.set("price_check", priceCheckFilter)
         if (linkageFilter) params.set("linkage", linkageFilter)
         if (sortBy) params.set("sort", sortBy)
 
@@ -203,7 +212,21 @@ export function ModelPlazaPage() {
     } finally {
       setLoading(false)
     }
-  }, [viewMode, channelID, group, vendor, category, billing, changeFilter, linkageFilter, sortBy, keyword, page, pageSize])
+  }, [
+    viewMode,
+    channelID,
+    group,
+    vendor,
+    category,
+    billing,
+    changeFilter,
+    priceCheckFilter,
+    linkageFilter,
+    sortBy,
+    keyword,
+    page,
+    pageSize,
+  ])
 
   useEffect(() => {
     void loadGroups()
@@ -264,6 +287,7 @@ export function ModelPlazaPage() {
     setCategory("")
     setBilling("")
     setChangeFilter("")
+    setPriceCheckFilter("")
     setLinkageFilter("")
     setKeyword("")
     setSortBy("channels_desc")
@@ -282,6 +306,7 @@ export function ModelPlazaPage() {
   const inspectModelFromChange = useCallback((modelName: string) => {
     setViewMode("aggregated")
     setChangeFilter("")
+    setPriceCheckFilter("")
     setLinkageFilter("")
     setKeyword(modelName)
     setPage(1)
@@ -293,19 +318,21 @@ export function ModelPlazaPage() {
       {
         id: "model-plaza-sync",
         title: "立即抓取上游模型广场",
-        subtitle: "拉取全部上游模型价格并自动识别新增、涨价、降价与下架",
+        subtitle: "拉取上游标准价与分组倍率，自动对照官价并检测涨跌与下架",
         keywords: "sync fetch 抓取 上游模型广场 同步 刷新",
         icon: Download,
         action: () => void sync(),
       },
       {
-        id: "model-plaza-view-aggregated",
-        title: "切至按模型聚合比价视图",
-        subtitle: "跨渠道合并同类模型并按折后单价自动排序",
-        keywords: "aggregate compare 聚合 比价 合并",
-        icon: Layers,
+        id: "model-plaza-filter-mismatch",
+        title: "仅看偏离官价的上游模型",
+        subtitle: "标红筛选出上游标准价与我方/官方标准价不一致的模型",
+        keywords: "mismatch official 偏离 官价 标红 暗涨 国模",
+        icon: AlertTriangle,
         action: () => {
           setViewMode("aggregated")
+          setPriceCheckFilter("mismatch")
+          setSortBy("mismatch_first")
           setPage(1)
         },
       },
@@ -322,8 +349,8 @@ export function ModelPlazaPage() {
       },
       {
         id: "model-plaza-filter-opportunity",
-        title: "仅看最优价未接入机会模型",
-        subtitle: "筛选最便宜分组尚未接入 Sub2API 的潜在省钱模型",
+        title: "仅看最优倍率未接入机会模型",
+        subtitle: "筛选最低等效倍率分组尚未接入 Sub2API 的潜在省钱模型",
         keywords: "opportunity unlinked 未接入 机会 套利 低价",
         icon: Sparkles,
         action: () => {
@@ -350,7 +377,7 @@ export function ModelPlazaPage() {
   const totalActiveChanges = totalChangesOf(activeChangeCounts)
   const displayChangeCounts = viewMode === "changes" && changeTabCounts ? changeTabCounts : activeChangeCounts
   const hasActiveFilters = Boolean(
-    channelID || group || vendor || category || billing || changeFilter || linkageFilter || keyword.trim(),
+    channelID || group || vendor || category || billing || changeFilter || priceCheckFilter || linkageFilter || keyword.trim(),
   )
 
   const topVendorsHint = useMemo(() => {
@@ -376,6 +403,11 @@ export function ModelPlazaPage() {
           : "自动巡检未开启"}
       </span>
       <span>上次抓取：{syncTimeIso ? relativeTime(syncTimeIso) : "尚未抓取"}</span>
+      {localRefCount > 0 ? (
+        <span>官价尺：我方主站 {localRefCount} 模型（国模 1:1）</span>
+      ) : (
+        <span>官价尺：官方价与多渠道共识（国模 1:1）</span>
+      )}
       {autoSync?.lastError ? (
         <span className="max-w-[260px] truncate text-warning" title={autoSync.lastError}>
           部分失败：{autoSync.lastError}
@@ -421,7 +453,7 @@ export function ModelPlazaPage() {
       <PageHeader
         icon={<Boxes className="size-4" />}
         title="上游模型广场"
-        description="跨渠道按模型聚合比价、分组折后实价测算、价格异动颜色追踪与全网密钥池/Sub2API 接入联动"
+        description="展示上游标准价对照基准官价（未单标 = 默认官价，不一致自动标红；国模默认按 1:1 换算校验）及分组倍率与密钥池联动"
         status={headerStatus}
         onRefresh={() => void handleRefreshAll()}
         refreshing={loading}
@@ -459,7 +491,7 @@ export function ModelPlazaPage() {
         }
       />
 
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
         <KpiMetricCard
           label="聚合模型"
           value={distinctModels}
@@ -473,10 +505,17 @@ export function ModelPlazaPage() {
           icon={<Boxes className="size-3.5" />}
         />
         <KpiMetricCard
+          label="偏离官价"
+          value={mismatchModels}
+          tone={mismatchModels > 0 ? "danger" : "default"}
+          hint={mismatchOffers > 0 ? `涉及 ${mismatchOffers} 条报价` : "全部标准价与官价一致"}
+          icon={<AlertTriangle className={cn("size-3.5", mismatchModels > 0 ? "text-danger" : "text-muted-foreground")} />}
+        />
+        <KpiMetricCard
           label="已接入 Sub2API"
           value={linkedModels}
           tone="brand"
-          hint={opportunityModels > 0 ? `另有 ${opportunityModels} 个最优价未接入` : "全模型已覆盖接入"}
+          hint={opportunityModels > 0 ? `另有 ${opportunityModels} 个最优未接入` : "全模型已覆盖接入"}
           progressPercent={distinctModels > 0 ? (linkedModels / distinctModels) * 100 : null}
           icon={<CheckCircle2 className="size-3.5 text-success" />}
         />
@@ -524,7 +563,7 @@ export function ModelPlazaPage() {
       <Card className="ops-surface gap-0 rounded-[var(--ui-panel-radius)] border py-0 shadow-none">
         <CardHeader className="flex flex-col gap-3 border-b border-border/60 px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-3">
-            <CardTitle className="sr-only">上游模型比价与异动视图</CardTitle>
+            <CardTitle className="sr-only">上游模型标准价对照与异动视图</CardTitle>
             <Segmented<ModelPlazaViewMode>
               ariaLabel="上游模型广场视图切换"
               value={viewMode}
@@ -545,14 +584,19 @@ export function ModelPlazaPage() {
 
           <div className="flex flex-wrap items-center gap-1.5">
             {quickPills.map((pill) => {
-              const active = changeFilter === pill.id && (pill.id !== "" || linkageFilter !== "opportunity")
+              const active =
+                changeFilter === pill.id &&
+                (pill.id !== "" || (priceCheckFilter === "" && linkageFilter === ""))
               return (
                 <button
                   key={pill.id || "all"}
                   type="button"
                   onClick={() => {
                     setChangeFilter(pill.id)
-                    if (pill.id === "") setLinkageFilter("")
+                    if (pill.id === "") {
+                      setPriceCheckFilter("")
+                      setLinkageFilter("")
+                    }
                     setPage(1)
                   }}
                   className={cn(
@@ -567,6 +611,27 @@ export function ModelPlazaPage() {
                 </button>
               )
             })}
+            {viewMode !== "changes" ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setPriceCheckFilter((prev) => (prev === "mismatch" ? "" : "mismatch"))
+                  setPage(1)
+                }}
+                className={cn(
+                  "inline-flex cursor-pointer items-center gap-1.5 rounded-[var(--ui-radius)] border px-2.5 py-1 text-xs transition-colors",
+                  priceCheckFilter === "mismatch"
+                    ? "border-danger/50 bg-danger/12 font-medium text-danger"
+                    : "border-border/70 bg-background/60 text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+                )}
+              >
+                <AlertTriangle className="size-3 text-danger" />
+                <span>偏离官价</span>
+                <span className="font-semibold text-danger tabular-nums">
+                  {viewMode === "aggregated" ? mismatchModels : mismatchOffers}
+                </span>
+              </button>
+            ) : null}
             {viewMode === "aggregated" ? (
               <button
                 type="button"
@@ -582,7 +647,7 @@ export function ModelPlazaPage() {
                 )}
               >
                 <Sparkles className="size-3 text-brand" />
-                <span>最优价未接入</span>
+                <span>最优未接入</span>
                 <span className="font-semibold text-brand tabular-nums">{opportunityModels}</span>
               </button>
             ) : null}
@@ -599,7 +664,7 @@ export function ModelPlazaPage() {
                 setPage(1)
               }}
             >
-              <SelectTrigger size="sm" className="h-8 min-w-[128px] rounded-[var(--ui-radius)] bg-background text-xs" aria-label="按上游渠道筛选">
+              <SelectTrigger size="sm" className="h-8 min-w-[122px] rounded-[var(--ui-radius)] bg-background text-xs" aria-label="按上游渠道筛选">
                 <SelectValue placeholder="全部渠道" />
               </SelectTrigger>
               <SelectContent>
@@ -621,7 +686,7 @@ export function ModelPlazaPage() {
                     setPage(1)
                   }}
                 >
-                  <SelectTrigger size="sm" className="h-8 max-w-[210px] min-w-[130px] rounded-[var(--ui-radius)] bg-background text-xs" aria-label="按上游分组筛选">
+                  <SelectTrigger size="sm" className="h-8 max-w-[200px] min-w-[124px] rounded-[var(--ui-radius)] bg-background text-xs" aria-label="按上游分组筛选">
                     <SelectValue placeholder="全部分组" />
                   </SelectTrigger>
                   <SelectContent>
@@ -641,7 +706,7 @@ export function ModelPlazaPage() {
                     setPage(1)
                   }}
                 >
-                  <SelectTrigger size="sm" className="h-8 min-w-[120px] rounded-[var(--ui-radius)] bg-background text-xs" aria-label="按厂商筛选">
+                  <SelectTrigger size="sm" className="h-8 min-w-[116px] rounded-[var(--ui-radius)] bg-background text-xs" aria-label="按厂商筛选">
                     <SelectValue placeholder="全部厂商" />
                   </SelectTrigger>
                   <SelectContent>
@@ -655,13 +720,31 @@ export function ModelPlazaPage() {
                 </Select>
 
                 <Select
+                  value={priceCheckFilter || ALL_VALUE}
+                  onValueChange={(val) => {
+                    setPriceCheckFilter(val === ALL_VALUE ? "" : val)
+                    setPage(1)
+                  }}
+                >
+                  <SelectTrigger size="sm" className="h-8 min-w-[122px] rounded-[var(--ui-radius)] bg-background text-xs" aria-label="按官价核验状态筛选">
+                    <SelectValue placeholder="全部官价态" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={ALL_VALUE}>全部官价态</SelectItem>
+                    <SelectItem value="mismatch">偏离官价（标红）</SelectItem>
+                    <SelectItem value="default_official">未单标（默认官价）</SelectItem>
+                    <SelectItem value="cn_model">仅看国产模型</SelectItem>
+                  </SelectContent>
+                </Select>
+
+                <Select
                   value={category || ALL_VALUE}
                   onValueChange={(val) => {
                     setCategory(val === ALL_VALUE ? "" : val)
                     setPage(1)
                   }}
                 >
-                  <SelectTrigger size="sm" className="h-8 min-w-[110px] rounded-[var(--ui-radius)] bg-background text-xs" aria-label="按模型分类筛选">
+                  <SelectTrigger size="sm" className="h-8 min-w-[104px] rounded-[var(--ui-radius)] bg-background text-xs" aria-label="按模型分类筛选">
                     <SelectValue placeholder="全部分类" />
                   </SelectTrigger>
                   <SelectContent>
@@ -681,7 +764,7 @@ export function ModelPlazaPage() {
                     setPage(1)
                   }}
                 >
-                  <SelectTrigger size="sm" className="h-8 min-w-[112px] rounded-[var(--ui-radius)] bg-background text-xs" aria-label="按计费方式筛选">
+                  <SelectTrigger size="sm" className="h-8 min-w-[106px] rounded-[var(--ui-radius)] bg-background text-xs" aria-label="按计费方式筛选">
                     <SelectValue placeholder="全部计费" />
                   </SelectTrigger>
                   <SelectContent>
@@ -701,14 +784,14 @@ export function ModelPlazaPage() {
                     setPage(1)
                   }}
                 >
-                  <SelectTrigger size="sm" className="h-8 min-w-[126px] rounded-[var(--ui-radius)] bg-background text-xs" aria-label="按 Sub2API 接入态筛选">
+                  <SelectTrigger size="sm" className="h-8 min-w-[122px] rounded-[var(--ui-radius)] bg-background text-xs" aria-label="按 Sub2API 接入态筛选">
                     <SelectValue placeholder="全部接入态" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value={ALL_VALUE}>全部接入态</SelectItem>
                     <SelectItem value="linked">已接入 Sub2API</SelectItem>
                     <SelectItem value="has_key">已有 Key 未接入</SelectItem>
-                    <SelectItem value="opportunity">最优价未接入</SelectItem>
+                    <SelectItem value="opportunity">最优未接入</SelectItem>
                     <SelectItem value="none">尚未建 Key</SelectItem>
                   </SelectContent>
                 </Select>
@@ -727,15 +810,17 @@ export function ModelPlazaPage() {
                     {viewMode === "aggregated" ? (
                       <>
                         <SelectItem value="channels_desc">多渠道覆盖优先</SelectItem>
-                        <SelectItem value="changed_first">最新异动优先</SelectItem>
+                        <SelectItem value="mismatch_first">偏离官价优先</SelectItem>
+                        <SelectItem value="ratio_asc">最低等效倍率优先</SelectItem>
                         <SelectItem value="spread_desc">跨渠道价差优先</SelectItem>
-                        <SelectItem value="price_asc">最低折后价优先</SelectItem>
+                        <SelectItem value="changed_first">最新异动优先</SelectItem>
                         <SelectItem value="name_asc">模型名 A-Z</SelectItem>
                       </>
                     ) : (
                       <>
                         <SelectItem value="channels_desc">渠道 / 分组默认</SelectItem>
-                        <SelectItem value="price_asc">折后价由低到高</SelectItem>
+                        <SelectItem value="mismatch_first">偏离官价优先</SelectItem>
+                        <SelectItem value="ratio_asc">等效倍率由低到高</SelectItem>
                         <SelectItem value="changed_first">最新异动优先</SelectItem>
                       </>
                     )}
@@ -747,7 +832,7 @@ export function ModelPlazaPage() {
             <SearchInput
               value={keyword}
               placeholder="搜模型 / 厂商 / 渠道 / 分组"
-              className="w-full sm:w-64"
+              className="w-full sm:w-60"
               onChange={(value) => {
                 setKeyword(value)
                 setPage(1)
@@ -778,8 +863,8 @@ export function ModelPlazaPage() {
                 title={totalOffers === 0 ? "尚未抓取上游模型广场" : "当前筛选条件下无匹配模型"}
                 description={
                   totalOffers === 0
-                    ? "点击右上角「抓取上游广场」，OPS 会并发拉取各上游模型与分组倍率，自动聚合比价并关联密钥池。"
-                    : "可切换上方异动胶囊、放宽接入状态或重置筛选条件查看完整列表。"
+                    ? "点击右上角「抓取上游广场」，OPS 会并发拉取各上游模型标准价与分组倍率，自动对照基准官价并关联密钥池。"
+                    : "可切换上方胶囊、放宽官价核验或接入状态筛选条件查看完整列表。"
                 }
                 action={
                   totalOffers === 0 ? (
@@ -820,7 +905,7 @@ export function ModelPlazaPage() {
                 compact
                 icon={ListFilter}
                 title="当前筛选条件下无明细报价"
-                description="尝试清空关键词或切换其他渠道 / 分组条件。"
+                description="尝试清空关键词或切换其他渠道 / 分组 / 官价态条件。"
                 action={
                   hasActiveFilters ? (
                     <Button type="button" variant="outline" size="sm" onClick={resetFilters}>
@@ -851,7 +936,7 @@ export function ModelPlazaPage() {
               compact
               icon={Activity}
               title="近 14 天暂无模型或价格异动"
-              description="每当上游新增模型、调整分组倍率/单价或下架分组模型，这里会以红/绿/蓝语义色标记录完整前后对照。"
+              description="每当上游新增模型、调整标准价/分组倍率或下架分组模型，这里会以红/绿/蓝语义色标记录完整前后对照。"
               action={
                 <Button type="button" variant="outline" size="sm" onClick={() => void sync()} disabled={syncing}>
                   立即抓取检测异动

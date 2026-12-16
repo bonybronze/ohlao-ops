@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from "react"
 import { Link, useInRouterContext } from "react-router-dom"
 import {
+  AlertTriangle,
   ArrowDownRight,
   ArrowUpRight,
   CheckCircle2,
@@ -33,13 +34,16 @@ import {
   buildChannelKeysLink,
   buildChannelPricingLink,
   buildKeyHubLink,
+  fmtCompactPrice,
   fmtRatio,
-  formatOfferPrice,
+  formatReferenceSummary,
+  formatStandardOfferPrice,
 } from "./pricing"
 import {
   BILLING_KIND_LABELS,
   CATEGORY_LABELS,
   CHANGE_STYLE_META,
+  isPriceMismatchStatus,
   KEY_HEALTH_BADGE,
   type AggregatedUpstreamModel,
   type EnrichedUpstreamModelOffer,
@@ -111,6 +115,96 @@ export function ChangeBadge({
       <span>{meta.label}</span>
       {pctText ? <span className="font-mono tabular-nums">{pctText}</span> : null}
     </span>
+  )
+}
+
+function StandardPriceBlock({ offer }: { offer: EnrichedUpstreamModelOffer }) {
+  const std = formatStandardOfferPrice(offer)
+  return (
+    <div className="space-y-0.5">
+      <div className="flex flex-wrap items-center gap-1.5">
+        {std.isDefaultOfficial ? (
+          <Badge
+            variant="outline"
+            className="rounded-[var(--ui-radius)] border-border bg-muted/50 px-2 py-0.5 text-xs font-medium text-foreground"
+          >
+            默认官价
+          </Badge>
+        ) : (
+          <span
+            className={cn(
+              "font-mono text-sm font-semibold tabular-nums",
+              std.isMismatch ? "text-danger" : "text-foreground",
+            )}
+          >
+            {std.primary}
+          </span>
+        )}
+        {std.isMismatch && std.mismatchLabel ? (
+          <span className="inline-flex items-center gap-1 rounded-[var(--ui-radius)] border border-danger/40 bg-danger/10 px-1.5 py-0.5 text-[0.7rem] font-semibold text-danger whitespace-nowrap">
+            <AlertTriangle className="size-3 shrink-0" />
+            {std.mismatchLabel}
+          </span>
+        ) : std.cnTag ? (
+          <Badge
+            variant="outline"
+            className="rounded-[var(--ui-radius)] border-brand/25 bg-brand/6 px-1.5 py-0 text-[0.68rem] font-normal text-brand"
+          >
+            {std.cnTag}
+          </Badge>
+        ) : null}
+      </div>
+      {std.secondary ? (
+        <div
+          className={cn(
+            "text-xs tabular-nums",
+            std.isMismatch ? "text-danger/85" : "text-muted-foreground",
+          )}
+        >
+          {std.secondary}
+        </div>
+      ) : null}
+      {std.extraLines?.map((line) => (
+        <div key={line} className="text-xs text-muted-foreground">
+          {line}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function GroupRatioBlock({ offer }: { offer: EnrichedUpstreamModelOffer }) {
+  const hasGroupRatio = offer.GroupRatio > 0
+  const hasEff = offer.effective_official_ratio > 0
+  const mismatch = isPriceMismatchStatus(offer.price_vs_official_status)
+  const hasDiscount = offer.channel_exchange_factor > 0 && Math.abs(offer.channel_exchange_factor - 1) > 0.001
+  const showConverted = hasEff && (mismatch || hasDiscount)
+
+  if (!hasGroupRatio && !hasEff) {
+    return <span className="font-mono text-sm text-muted-foreground">—</span>
+  }
+
+  return (
+    <div className="space-y-0.5 text-right tabular-nums">
+      <div className="font-mono text-sm font-semibold text-foreground">
+        {hasGroupRatio ? fmtRatio(offer.effective_group_ratio) : "—"}
+      </div>
+      {showConverted ? (
+        <div
+          className={cn(
+            "font-mono text-xs font-semibold",
+            offer.standard_price_multiplier > 1.015 ? "text-danger" : "text-success",
+          )}
+          title={`折合我方官价倍率 = 分组倍率 ${fmtRatio(offer.effective_group_ratio)} × 标准价系数 ${fmtRatio(offer.standard_price_multiplier)}${hasDiscount ? ` × 渠道折算 ${fmtRatio(offer.channel_exchange_factor)}` : ""}`}
+        >
+          折合 {fmtRatio(offer.effective_official_ratio)}
+        </div>
+      ) : (
+        <div className="text-[0.7rem] text-muted-foreground">
+          {offer.is_default_official ? "按官价计" : "等官价倍率"}
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -215,21 +309,21 @@ export function AggregatedModelsTable({
 }) {
   return (
     <div className="rounded-[var(--ui-radius)] border border-border/70">
-      <Table className="w-full min-w-[1060px] table-fixed" ariaLabel="上游模型聚合比价表">
+      <Table className="w-full min-w-[1080px] table-fixed" ariaLabel="上游模型聚合比价表">
         <colgroup>
-          <col className="w-[26%]" />
-          <col className="w-[10%]" />
-          <col className="w-[17%]" />
-          <col className="w-[23%]" />
-          <col className="w-[13%]" />
+          <col className="w-[25%]" />
+          <col className="w-[19%]" />
+          <col className="w-[15%]" />
+          <col className="w-[18%]" />
+          <col className="w-[12%]" />
           <col className="w-[11%]" />
         </colgroup>
         <TableHeader className="bg-muted/35">
           <TableRow>
             <TableHead>模型 / 厂商</TableHead>
-            <TableHead>分类 / 计费</TableHead>
+            <TableHead>基准官价（每百万标准价）</TableHead>
             <TableHead>覆盖渠道与分组</TableHead>
-            <TableHead>最低折后报价（含分组倍率）</TableHead>
+            <TableHead>最低等效倍率</TableHead>
             <TableHead>我方接入态</TableHead>
             <TableHead className="text-right">异动 / 展开</TableHead>
           </TableRow>
@@ -238,18 +332,26 @@ export function AggregatedModelsTable({
           {items.map((item) => {
             const expanded = expandedKeys.has(item.model_key)
             const best = item.best_offer
-            const bestPrice = best ? formatOfferPrice(best) : null
+            const refSummary = formatReferenceSummary(item.reference_input_per_1m, item.reference_output_per_1m, {
+              isCN: item.is_cn_model,
+              cnMode: item.cn_conversion_mode,
+              source: item.reference_source,
+            })
             const changeMeta = item.primary_change ? CHANGE_STYLE_META[item.primary_change] : null
+            const rowToneClass = changeMeta
+              ? changeMeta.rowCls
+              : item.has_price_mismatch
+                ? "border-l-2 border-l-danger/70 bg-danger/[0.025] hover:bg-danger/[0.05]"
+                : expanded
+                  ? "bg-muted/30"
+                  : ""
 
             return (
               <Fragment key={item.model_key}>
                 <TableRow
                   data-expanded={expanded ? "true" : "false"}
                   onClick={() => onToggleExpand(item.model_key)}
-                  className={cn(
-                    "cursor-pointer select-none",
-                    changeMeta ? changeMeta.rowCls : expanded && "bg-muted/30",
-                  )}
+                  className={cn("cursor-pointer select-none", rowToneClass)}
                 >
                   <TableCell className="align-middle">
                     <div className="flex min-w-0 items-center gap-1.5">
@@ -281,37 +383,49 @@ export function AggregatedModelsTable({
                         />
                       </span>
                     </div>
-                    <div className="mt-1 flex items-center gap-1.5 pl-6">
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5 pl-6">
                       {item.vendor ? (
                         <Badge variant="outline" className="rounded-[var(--ui-radius)] px-1.5 py-0 text-[0.7rem] font-normal">
                           {item.vendor}
                         </Badge>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">未识别厂商</span>
-                      )}
-                      {item.price_spread_ratio >= 1.25 ? (
+                      ) : null}
+                      <Badge
+                        variant={item.category === "video" || item.category === "image" ? "default" : "secondary"}
+                        className="rounded-[var(--ui-radius)] px-1.5 py-0 text-[0.7rem] font-normal"
+                      >
+                        {CATEGORY_LABELS[item.category] ?? item.category ?? "文本"}
+                      </Badge>
+                      {item.is_cn_model ? (
                         <Badge
                           variant="outline"
-                          className="rounded-[var(--ui-radius)] border-brand/30 bg-brand/8 px-1.5 py-0 text-[0.7rem] font-medium text-brand"
-                          title={`同模型跨渠道最高价为最低价的 ${item.price_spread_ratio.toFixed(1)} 倍`}
+                          className="rounded-[var(--ui-radius)] border-brand/25 bg-brand/6 px-1.5 py-0 text-[0.68rem] font-normal text-brand"
                         >
-                          价差 {item.price_spread_ratio.toFixed(1)}×
+                          国模 1:1
                         </Badge>
+                      ) : null}
+                      {item.has_price_mismatch ? (
+                        <span
+                          title={`以下渠道标准价与官价不一致：${(item.mismatch_channels ?? []).join("、")}`}
+                          className="inline-flex items-center gap-1 rounded-[var(--ui-radius)] border border-danger/40 bg-danger/10 px-1.5 py-0 text-[0.7rem] font-semibold text-danger"
+                        >
+                          <AlertTriangle className="size-3 shrink-0" />
+                          {item.mismatch_offer_count} 组偏离官价
+                        </span>
                       ) : null}
                     </div>
                   </TableCell>
 
-                  <TableCell className="align-middle">
-                    <div className="flex flex-col items-start gap-1">
-                      <Badge
-                        variant={item.category === "video" || item.category === "image" ? "default" : "secondary"}
-                        className="rounded-[var(--ui-radius)] px-2 py-0.5 text-xs font-normal"
-                      >
-                        {CATEGORY_LABELS[item.category] ?? item.category ?? "其他"}
-                      </Badge>
-                      <span className="text-xs text-muted-foreground">
-                        {BILLING_KIND_LABELS[item.billing_kind] ?? item.billing_kind ?? "按 Token"}
-                      </span>
+                  <TableCell className="whitespace-normal align-middle">
+                    <div
+                      className={cn(
+                        "font-mono text-sm font-semibold tabular-nums",
+                        refSummary.hasRef ? "text-foreground" : "text-muted-foreground",
+                      )}
+                    >
+                      {refSummary.primary}
+                    </div>
+                    <div className="mt-0.5 text-xs text-muted-foreground">
+                      {refSummary.secondary || (BILLING_KIND_LABELS[item.billing_kind] ?? "按 Token")}
                     </div>
                   </TableCell>
 
@@ -324,8 +438,17 @@ export function AggregatedModelsTable({
                         <Badge
                           key={chName}
                           variant="outline"
-                          className="max-w-[100px] truncate rounded-[var(--ui-radius)] px-1.5 py-0 text-[0.7rem] font-normal text-muted-foreground"
-                          title={chName}
+                          className={cn(
+                            "max-w-[92px] truncate rounded-[var(--ui-radius)] px-1.5 py-0 text-[0.7rem] font-normal",
+                            item.mismatch_channels?.includes(chName)
+                              ? "border-danger/40 bg-danger/8 text-danger"
+                              : "text-muted-foreground",
+                          )}
+                          title={
+                            item.mismatch_channels?.includes(chName)
+                              ? `${chName}（标准价偏离官价）`
+                              : chName
+                          }
                         >
                           {chName}
                         </Badge>
@@ -337,29 +460,40 @@ export function AggregatedModelsTable({
                   </TableCell>
 
                   <TableCell className="whitespace-normal align-middle">
-                    {best && bestPrice ? (
+                    {best ? (
                       <div className="space-y-0.5">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span
-                            className={cn(
-                              "font-mono text-sm font-semibold tabular-nums",
-                              bestPrice.hasPrice ? "text-success" : "text-muted-foreground",
-                            )}
-                          >
-                            {bestPrice.primary}
+                          <span className="font-mono text-sm font-semibold text-success tabular-nums">
+                            {best.effective_official_ratio > 0
+                              ? fmtRatio(best.effective_official_ratio)
+                              : best.effective_unit_price > 0
+                                ? fmtCompactPrice(
+                                    best.effective_unit_price,
+                                    best.price_currency === "CNY" ? "CNY" : "USD",
+                                  )
+                                : "—"}
                           </span>
-                          {best.effective_group_ratio > 0 && best.GroupRatio > 0 ? (
+                          {item.price_spread_ratio >= 1.25 ? (
                             <Badge
                               variant="outline"
-                              className="rounded-[var(--ui-radius)] border-success/30 bg-success/8 px-1.5 py-0 font-mono text-[0.7rem] text-success"
+                              className="rounded-[var(--ui-radius)] border-brand/30 bg-brand/8 px-1.5 py-0 text-[0.68rem] font-medium text-brand"
+                              title={`同模型跨渠道最高等效倍率为最低的 ${item.price_spread_ratio.toFixed(1)} 倍`}
                             >
-                              {fmtRatio(best.effective_group_ratio)}
+                              价差 {item.price_spread_ratio.toFixed(1)}×
                             </Badge>
                           ) : null}
                         </div>
-                        <div className="truncate text-xs text-muted-foreground" title={`${best.ChannelName} · ${best.GroupName}`}>
-                          最优：{best.ChannelName} · {best.GroupName || "默认分组"}
+                        <div
+                          className="truncate text-xs text-muted-foreground"
+                          title={`${best.ChannelName} · ${best.GroupName}`}
+                        >
+                          {best.ChannelName} · {best.GroupName || "默认分组"}
                         </div>
+                        {isPriceMismatchStatus(best.price_vs_official_status) && best.GroupRatio > 0 ? (
+                          <div className="font-mono text-[0.7rem] text-danger">
+                            组 {fmtRatio(best.effective_group_ratio)} × 标价 {fmtRatio(best.standard_price_multiplier)}
+                          </div>
+                        ) : null}
                       </div>
                     ) : (
                       <span className="text-xs text-muted-foreground">—</span>
@@ -386,7 +520,7 @@ export function AggregatedModelsTable({
                       {item.best_offer_unlinked ? (
                         <span className="inline-flex items-center gap-1 text-[0.72rem] font-medium text-brand">
                           <Sparkles className="size-3 shrink-0" />
-                          最优价未接入
+                          最优未接入
                         </span>
                       ) : null}
                     </div>
@@ -422,43 +556,49 @@ export function AggregatedModelsTable({
                       <div className="border-t border-border/60 bg-background/60 px-4 py-3">
                         <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                           <span>
-                            <strong className="font-mono text-foreground">{item.model_name}</strong> 跨渠道 / 分组报价对比（按折后单价由低到高排列）
+                            <strong className="font-mono text-foreground">{item.model_name}</strong> 上游标准价对照与分组倍率对比（未单标 = 默认官价，偏离官价自动标红）
                           </span>
-                          {best ? (
-                            <span>
-                              最低价渠道：<strong className="text-foreground">{best.ChannelName}</strong> / {best.GroupName || "默认分组"}
+                          {refSummary.hasRef ? (
+                            <span className="font-mono text-foreground">
+                              基准官价：{refSummary.primary}
                             </span>
                           ) : null}
                         </div>
 
                         <div className="rounded-[var(--ui-radius)] border border-border/70 bg-card">
-                          <Table className="w-full min-w-[960px] table-fixed" ariaLabel={`${item.model_name} 各渠道报价对比明细`}>
+                          <Table className="w-full min-w-[980px] table-fixed" ariaLabel={`${item.model_name} 各渠道标准价对照明细`}>
                             <colgroup>
                               <col className="w-[15%]" />
-                              <col className="w-[18%]" />
-                              <col className="w-[9%]" />
-                              <col className="w-[23%]" />
                               <col className="w-[17%]" />
-                              <col className="w-[18%]" />
+                              <col className="w-[24%]" />
+                              <col className="w-[12%]" />
+                              <col className="w-[16%]" />
+                              <col className="w-[16%]" />
                             </colgroup>
                             <TableHeader className="bg-muted/35">
                               <TableRow>
                                 <TableHead>上游渠道 / 余额</TableHead>
                                 <TableHead>上游分组 / 说明</TableHead>
-                                <TableHead className="text-right">分组倍率</TableHead>
-                                <TableHead>折后实价 / 官方对照</TableHead>
+                                <TableHead>上游标准价（每百万）</TableHead>
+                                <TableHead className="text-right">分组 / 折合倍率</TableHead>
                                 <TableHead>密钥与 Sub2API 联动</TableHead>
                                 <TableHead className="text-right">快捷联动</TableHead>
                               </TableRow>
                             </TableHeader>
                             <TableBody>
                               {item.offers.map((offer) => {
-                                const price = formatOfferPrice(offer)
                                 const rowChangeMeta = offer.ChangeStatus ? CHANGE_STYLE_META[offer.ChangeStatus] : null
+                                const mismatch = isPriceMismatchStatus(offer.price_vs_official_status)
                                 return (
                                   <TableRow
                                     key={`${offer.ChannelID}:${offer.GroupName}:${offer.ID}`}
-                                    className={cn(rowChangeMeta?.rowCls)}
+                                    className={cn(
+                                      rowChangeMeta
+                                        ? rowChangeMeta.rowCls
+                                        : mismatch
+                                          ? "border-l-2 border-l-danger bg-danger/[0.035] hover:bg-danger/[0.07]"
+                                          : "",
+                                    )}
                                   >
                                     <TableCell className="align-middle">
                                       <div className="flex items-center gap-1.5">
@@ -467,7 +607,7 @@ export function AggregatedModelsTable({
                                         </span>
                                         {offer.is_cheapest ? (
                                           <Badge className="shrink-0 rounded-[var(--ui-radius)] border border-success/35 bg-success/15 px-1.5 py-0 text-[0.68rem] font-semibold text-success shadow-none hover:bg-success/15">
-                                            最低价
+                                            最低
                                           </Badge>
                                         ) : null}
                                       </div>
@@ -497,27 +637,12 @@ export function AggregatedModelsTable({
                                       ) : null}
                                     </TableCell>
 
-                                    <TableCell className="text-right font-mono text-sm font-semibold align-middle tabular-nums">
-                                      {offer.GroupRatio > 0 ? fmtRatio(offer.effective_group_ratio) : "—"}
+                                    <TableCell className="whitespace-normal align-middle">
+                                      <StandardPriceBlock offer={offer} />
                                     </TableCell>
 
-                                    <TableCell className="whitespace-normal align-middle">
-                                      <div
-                                        className={cn(
-                                          "font-mono text-sm font-semibold tabular-nums",
-                                          price.hasPrice ? "text-success" : "text-muted-foreground",
-                                        )}
-                                      >
-                                        {price.primary}
-                                      </div>
-                                      {price.secondary ? (
-                                        <div className="mt-0.5 text-xs text-muted-foreground tabular-nums">{price.secondary}</div>
-                                      ) : null}
-                                      {price.extraLines?.map((line) => (
-                                        <div key={line} className="mt-0.5 text-xs text-muted-foreground">
-                                          {line}
-                                        </div>
-                                      ))}
+                                    <TableCell className="align-middle">
+                                      <GroupRatioBlock offer={offer} />
                                     </TableCell>
 
                                     <TableCell className="whitespace-normal align-middle">
@@ -549,33 +674,42 @@ export function AggregatedModelsTable({
 export function DetailOffersTable({ items }: { items: EnrichedUpstreamModelOffer[] }) {
   return (
     <div className="rounded-[var(--ui-radius)] border border-border/70">
-      <Table className="w-full min-w-[1120px] table-fixed" ariaLabel="上游模型全量明细表">
+      <Table className="w-full min-w-[1140px] table-fixed" ariaLabel="上游模型全量明细表">
         <colgroup>
           <col className="w-[12%]" />
           <col className="w-[14%]" />
-          <col className="w-[21%]" />
-          <col className="w-[8%]" />
-          <col className="w-[21%]" />
-          <col className="w-[12%]" />
-          <col className="w-[12%]" />
+          <col className="w-[20%]" />
+          <col className="w-[22%]" />
+          <col className="w-[10%]" />
+          <col className="w-[11%]" />
+          <col className="w-[11%]" />
         </colgroup>
         <TableHeader className="bg-muted/35">
           <TableRow>
             <TableHead>渠道 / 余额</TableHead>
             <TableHead>上游分组</TableHead>
             <TableHead>模型 / 厂商</TableHead>
-            <TableHead className="text-right">分组倍率</TableHead>
-            <TableHead>折后实价 / 异动</TableHead>
+            <TableHead>上游标准价（偏离官价标红）</TableHead>
+            <TableHead className="text-right">分组 / 折合</TableHead>
             <TableHead>接入状态</TableHead>
             <TableHead className="text-right">联动操作</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {items.map((row) => {
-            const price = formatOfferPrice(row)
             const changeMeta = row.ChangeStatus ? CHANGE_STYLE_META[row.ChangeStatus] : null
+            const mismatch = isPriceMismatchStatus(row.price_vs_official_status)
             return (
-              <TableRow key={row.ID} className={cn(changeMeta?.rowCls)}>
+              <TableRow
+                key={row.ID}
+                className={cn(
+                  changeMeta
+                    ? changeMeta.rowCls
+                    : mismatch
+                      ? "border-l-2 border-l-danger bg-danger/[0.035] hover:bg-danger/[0.07]"
+                      : "",
+                )}
+              >
                 <TableCell className="align-middle">
                   <div className="truncate text-sm font-medium text-foreground" title={row.ChannelName}>
                     {row.ChannelName}
@@ -607,34 +741,20 @@ export function DetailOffersTable({ items }: { items: EnrichedUpstreamModelOffer
                       className="size-6 shrink-0 text-muted-foreground hover:text-foreground"
                     />
                   </div>
-                  <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                     <span>{row.Vendor || "—"}</span>
                     <span>·</span>
                     <span>{CATEGORY_LABELS[row.Category] ?? row.Category}</span>
                     <span>·</span>
                     <span>{billingLabel(row)}</span>
-                  </div>
-                </TableCell>
-                <TableCell className="text-right font-mono text-sm font-semibold align-middle tabular-nums">
-                  {row.GroupRatio > 0 ? fmtRatio(row.effective_group_ratio) : "—"}
-                </TableCell>
-                <TableCell className="whitespace-normal align-middle">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span
-                      className={cn(
-                        "font-mono text-sm font-semibold tabular-nums",
-                        price.hasPrice ? "text-success" : "text-muted-foreground",
-                      )}
-                    >
-                      {price.primary}
-                    </span>
                     {row.ChangeStatus ? <ChangeBadge status={row.ChangeStatus} summary={row.ChangeSummary} /> : null}
                   </div>
-                  {row.ChangeSummary ? (
-                    <div className="mt-0.5 text-xs font-medium text-foreground/85">{row.ChangeSummary}</div>
-                  ) : price.secondary ? (
-                    <div className="mt-0.5 text-xs text-muted-foreground">{price.secondary}</div>
-                  ) : null}
+                </TableCell>
+                <TableCell className="whitespace-normal align-middle">
+                  <StandardPriceBlock offer={row} />
+                </TableCell>
+                <TableCell className="align-middle">
+                  <GroupRatioBlock offer={row} />
                 </TableCell>
                 <TableCell className="whitespace-normal align-middle">
                   <OfferLinkageBadge offer={row} />

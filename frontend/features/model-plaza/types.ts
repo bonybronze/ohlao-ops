@@ -1,6 +1,14 @@
 export type ModelChangeStatus = "" | "added" | "price_up" | "price_down" | "changed" | "removed"
 export type ModelPlazaViewMode = "aggregated" | "detail" | "changes"
 export type ModelKeyLinkStatus = "linked" | "has_key" | "none"
+export type PriceVsOfficialStatus =
+  | "default_official"
+  | "match"
+  | "mismatch_high"
+  | "mismatch_low"
+  | "mismatch_mixed"
+  | "unknown"
+  | ""
 
 export interface ModelPlazaDiffSummary {
   added: number
@@ -49,13 +57,26 @@ export interface EnrichedUpstreamModelOffer {
   ChangedAt?: string | null
   FetchedAt: string
 
-  // 后端实时关联增强字段
+  // 后端实时关联与官价核验增强字段
   channel_type: string
   channel_balance?: number | null
   channel_discount_rate: number
   channel_exchange_factor: number
   effective_group_ratio: number
   effective_multiplier: number
+  standard_input_per_1m: number
+  standard_output_per_1m: number
+  is_default_official: boolean
+  reference_input_per_1m: number
+  reference_output_per_1m: number
+  reference_source?: "local_sub2api" | "consensus" | "official" | string
+  price_vs_official_status: PriceVsOfficialStatus
+  price_vs_official_delta_pct: number
+  price_vs_official_note?: string
+  standard_price_multiplier: number
+  effective_official_ratio: number
+  is_cn_model: boolean
+  cn_conversion_mode?: "cny_1to1" | "fx_usd" | "custom" | string
   effective_input_per_1m: number
   effective_output_per_1m: number
   official_input_per_1m: number
@@ -79,6 +100,14 @@ export interface AggregatedUpstreamModel {
   category: string
   vendor: string
   billing_kind: string
+  is_cn_model: boolean
+  cn_conversion_mode?: "cny_1to1" | "fx_usd" | "custom" | string
+  reference_input_per_1m: number
+  reference_output_per_1m: number
+  reference_source?: "local_sub2api" | "consensus" | "official" | string
+  has_price_mismatch: boolean
+  mismatch_offer_count: number
+  mismatch_channels?: string[]
   channel_count: number
   group_count: number
   offer_count: number
@@ -150,6 +179,9 @@ export interface GroupsResponse {
   totalOffers?: number
   linkedModels?: number
   opportunityModels?: number
+  mismatchModels?: number
+  mismatchOffers?: number
+  localRefCount?: number
   changeCounts?: ModelPlazaDiffSummary
   lastSyncAt?: string | null
   autoSync?: AutoSyncState
@@ -170,6 +202,12 @@ export const BILLING_KIND_LABELS: Record<string, string> = {
   per_second: "按秒",
   expr: "表达式",
   other: "其他",
+}
+
+export const REFERENCE_SOURCE_LABELS: Record<string, string> = {
+  local_sub2api: "我方主站基准",
+  official: "官方标准价",
+  consensus: "多渠道共识价",
 }
 
 export const CHANGE_STYLE_META: Record<
@@ -213,4 +251,8 @@ export const KEY_HEALTH_BADGE: Record<string, { label: string; cls: string }> = 
   disabled: { label: "密钥失效", cls: "border-danger/40 bg-danger/10 text-danger" },
   thin_margin: { label: "毛利偏薄", cls: "border-warning/40 bg-warning/10 text-warning" },
   arbitrage: { label: "低价机会", cls: "border-success/40 bg-success/10 text-success" },
+}
+
+export function isPriceMismatchStatus(status?: PriceVsOfficialStatus): boolean {
+  return status === "mismatch_high" || status === "mismatch_low" || status === "mismatch_mixed"
 }

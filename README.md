@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Author: ohlao](https://img.shields.io/badge/Author-ohlao-111827.svg)
-[![Release: v1.8.9](https://img.shields.io/badge/Release-v1.8.9-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.8.9)
+[![Release: v1.8.10](https://img.shields.io/badge/Release-v1.8.10-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.8.10)
 ![QQ交流群: 260789529](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-260789529-12B7F5.svg)
 
 API 中转运维、安全防护、动态调度与双轨核账工作台（MIT License）。支持 **纯上游独立运行** 与 **Sub2API / NewAPI 深度联动**，通过多架构 Docker 镜像常驻运行，使用浏览器管理。
@@ -61,7 +61,7 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 | **Sub2API 同机共享** | `docker compose -f deploy/docker-compose.sub2api-shared.yml up -d` | 内网零公网暴露直连同机 Sub2API（推荐） |
 
 > 首次部署先执行 `cp .env.example .env` 修改 `APP_SECRET`、`ADMIN_PASSWORD` 与 `OPS_DATABASE_PASSWORD`。
-> 预构建多架构镜像 `docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.8.9`。如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
+> 预构建多架构镜像 `docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.8.10`。如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
 > 从 v1.7.5 起停止维护和分发桌面客户端。关闭浏览器不影响服务端监测；生产推荐 PostgreSQL。
 
 ---
@@ -80,7 +80,9 @@ python scripts/release.py verify
 - 详细文档：[快速开始](docs/quickstart.md) · [Sub2API 联动教程](docs/sub2api-integration.md) · [反向代理与子路径](docs/reverse-proxy.md) · [系统架构](docs/architecture.md) · [部署说明](deploy/README.md) · [模块约定](DESIGN.md) · [安全报告](SECURITY.md)
 
 <details>
-<summary>历史版本更新记录（v1.1.0 ~ v1.8.9）</summary>
+<summary>历史版本更新记录（v1.1.0 ~ v1.8.10）</summary>
+
+- **v1.8.10** 校正「上游模型广场」（`/channels/models`）核心计价展示与官价对照体系：① **主显上游标准价、未单标显「默认官价」**：不再把分组倍率与模型基准价混乘遮盖原价，明确展示每条报价的上游标准每百万价（未单独标价的上游如 `getelucid` 显「默认官价」并按 `1.0×` 官价直接参与等效倍率排序）；② **对接我方主站基准官价尺 + 偏离官价自动标红**：自动拉取并缓存我方 Sub2API 主站 `/api/v1/model-plaza` 作为权威基准官价（未上架模型兜底多渠道共识与官方价），凡上游标准价与基准官价不一致的一律整格标红并标注偏差倍数（如 `高于官价 +33.3%`、`高于官价 4.00×`、`低于官价 0.50×`），同时自动换算「折合官价倍率 = 分组倍率 × 标准价系数」，并新增顶部「偏离官价」KPI 与一键筛选；③ **国产模型换算口径识别**：自动区分国产模型（DeepSeek / Kimi / GLM / MiniMax / Qwen / 豆包等）主流 **1:1 人民币直标** 与 **美元汇率折算（÷7）** 口径，避免将 1:1 国模按美元官价误标红，同时精准标红非 1:1 汇率折算与半价/翻倍标价。
 
 - **v1.8.9** 重构升级「上游模型广场」（`/channels/models`）为跨渠道聚合比价、异动追踪与密钥池联动工作台：① **跨渠道聚合比价与折后实价**：默认按模型大小写不敏感聚合（线上 1,525 条报价收敛至 ~333 个模型），点击展开各渠道×分组比价子表并按折后单价自动排序标出「最低价」与跨渠道价差倍数；修正 Sub2API 分组倍率（`rate_multiplier` / 独立生图与视频倍率）与渠道折扣率折算，同时启动自动幂等推断与回填历史厂商（彻底修复厂商为 0）；② **颜色区分的异动追踪**：新增 72 小时高亮保留与 14 天变更流水表（`upstream_model_changes`），对每次抓取发现的涨价（红）、降价（绿）、新增（蓝）、配置变更（琥珀）与已下架（灰红删除线）以左色条与语义徽章清晰标注；③ **站内深度联动与全自有组件重构**：实时关联全网密钥池快照与 Sub2API 接入状态（已接入账号数 / 预备池 / 健康态 / 最优价未接入机会），支持一键深链跳转单渠道密钥（自动定位渠道并筛选分组）、全网密钥池与上游倍率核验；全面改用 `PageHeader`、`KpiMetricCard`、`Segmented`、`Select`、`SearchInput`、`Table`、`DataPagination`、`CopyButton`、`EmptyState` 与 `usePageCommands` 设计系统组件。
 

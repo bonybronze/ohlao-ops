@@ -1,4 +1,8 @@
-import type { EnrichedUpstreamModelOffer } from "./types"
+import {
+  isPriceMismatchStatus,
+  REFERENCE_SOURCE_LABELS,
+  type EnrichedUpstreamModelOffer,
+} from "./types"
 
 type RawUsageSchema = Record<
   string,
@@ -45,13 +49,29 @@ function parseJSON<T>(value: string): T | null {
   }
 }
 
-export function fmtCompactPrice(value: number, currency: "USD" | "CNY" = "USD"): string {
+export function fmtCompactNum(value: number): string {
+  if (!Number.isFinite(value) || value <= 0) return "0"
+  if (value >= 10) return value.toFixed(2).replace(/0+$/, "").replace(/\.$/, "")
+  if (value >= 1) return value.toFixed(3).replace(/0+$/, "").replace(/\.$/, "")
+  if (value >= 0.01) return value.toFixed(4).replace(/0+$/, "").replace(/\.$/, "")
+  return value.toFixed(5).replace(/0+$/, "").replace(/\.$/, "")
+}
+
+export function fmtCompactPrice(value: number, currency: "USD" | "CNY" | "NONE" = "USD"): string {
   if (!Number.isFinite(value) || value <= 0) return "—"
-  const sym = currency === "CNY" ? "¥" : "$"
-  if (value >= 10) return `${sym}${value.toFixed(2)}`
-  if (value >= 1) return `${sym}${value.toFixed(3).replace(/0+$/, "").replace(/\.$/, "")}`
-  if (value >= 0.01) return `${sym}${value.toFixed(4).replace(/0+$/, "").replace(/\.$/, "")}`
-  return `${sym}${value.toFixed(5).replace(/0+$/, "").replace(/\.$/, "")}`
+  const sym = currency === "CNY" ? "¥" : currency === "USD" ? "$" : ""
+  return `${sym}${fmtCompactNum(value)}`
+}
+
+export function fmtTokenPair(
+  inputPer1M: number,
+  outputPer1M: number,
+  opts?: { isCN?: boolean; cnMode?: string },
+): string {
+  if (inputPer1M <= 0 && outputPer1M <= 0) return "—"
+  // 国模 1:1 平台直标不强制写 $，避免误解为美金；若为美元汇率折算则显式标 $
+  const currency: "USD" | "NONE" = opts?.isCN && opts?.cnMode !== "fx_usd" ? "NONE" : "USD"
+  return `入 ${fmtCompactPrice(inputPer1M, currency)} / 出 ${fmtCompactPrice(outputPer1M, currency)}`
 }
 
 export function fmtRatio(value: number | null | undefined): string {
@@ -72,14 +92,18 @@ export function billingLabel(row: EnrichedUpstreamModelOffer): string {
   return row.QuotaType === 1 ? "按次" : "按 Token"
 }
 
-export interface FormattedOfferPrice {
+export interface FormattedStandardPrice {
   primary: string
   secondary?: string
   extraLines?: string[]
+  isDefaultOfficial: boolean
+  isMismatch: boolean
+  mismatchLabel?: string
+  cnTag?: string
   hasPrice: boolean
 }
 
-function formatWeixiangOrUnit(row: EnrichedUpstreamModelOffer): FormattedOfferPrice {
+function formatWeixiangOrUnit(row: EnrichedUpstreamModelOffer): FormattedStandardPrice {
   const meta = parseJSON<PricingMeta>(row.PricingJSON) ?? {}
   const rawUnit = (meta.unit || "").toLowerCase()
   const unit =
@@ -93,8 +117,7 @@ function formatWeixiangOrUnit(row: EnrichedUpstreamModelOffer): FormattedOfferPr
             ? "秒"
             : "次"
   const currency: "USD" | "CNY" = row.price_currency === "CNY" ? "CNY" : "USD"
-  const unitPrice = row.effective_unit_price > 0 ? row.effective_unit_price : row.ModelPrice
-  const primary = `${fmtCompactPrice(unitPrice, currency)} / ${unit}`
+  const primary = `${fmtCompactPrice(row.ModelPrice, currency)} / ${unit}`
 
   const extraLines: string[] = []
   const tiers = Object.entries(meta.resolution_prices ?? {})
@@ -113,17 +136,18 @@ function formatWeixiangOrUnit(row: EnrichedUpstreamModelOffer): FormattedOfferPr
     primary,
     secondary:
       row.channel_discount_rate > 0 && Math.abs(row.channel_discount_rate - 1) > 0.001
-        ? `原价 ${fmtCompactPrice(row.ModelPrice, currency)} · 渠道 ${(row.channel_discount_rate * 10).toFixed(1)} 折`
-        : undefined,
+        ? `渠道 ${(row.channel_discount_rate * 10).toFixed(1)} 折实付 ${fmtCompactPrice(row.effective_unit_price, currency)}`
+        : "上游直标单价",
     extraLines: extraLines.length ? extraLines : undefined,
+    isDefaultOfficial: false,
+    isMismatch: false,
     hasPrice: true,
   }
 }
 
-function formatDoubaoVideo(row: EnrichedUpstreamModelOffer, raw: RawPricing): FormattedOfferPrice | null {
+function formatDoubaoVideo(row: EnrichedUpstreamModelOffer, raw: RawPricing): FormattedStandardPrice | null {
   const rows = raw.doubao_video_output_pricing
   if (!rows?.length || row.ModelRatio <= 0) return null
-  const groupRatio = row.effective_group_ratio > 0 ? row.effective_group_ratio : 1
   const baseOfficial = row.ModelRatio * 2
   const secondLines: string[] = []
   for (const res of ["480p", "720p", "1080p", "4k"]) {
@@ -131,7 +155,7 @@ function formatDoubaoVideo(row: EnrichedUpstreamModelOffer, raw: RawPricing): Fo
     if (!item) continue
     const ratio = Number(item.without_video_ratio ?? 1)
     if (!Number.isFinite(ratio) || ratio <= 0) continue
-    const perM = baseOfficial * ratio * groupRatio * (row.channel_exchange_factor || 1)
+    const perM = baseOfficial * ratio
     const hit = VIDEO_TOKENS_PER_SECOND.find((v) => v.match.test(res))
     if (hit) {
       const perSec = (perM / 1_000_000) * hit.tokens
@@ -141,12 +165,14 @@ function formatDoubaoVideo(row: EnrichedUpstreamModelOffer, raw: RawPricing): Fo
   if (!secondLines.length) return null
   return {
     primary: secondLines[0],
-    secondary: secondLines.length > 1 ? secondLines.slice(1).join(" · ") : `有效倍率 ${fmtRatio(row.effective_multiplier)}`,
+    secondary: secondLines.length > 1 ? secondLines.slice(1).join(" · ") : `模型倍率 ${fmtRatio(row.ModelRatio)}`,
+    isDefaultOfficial: false,
+    isMismatch: false,
     hasPrice: true,
   }
 }
 
-function formatSimpleExpr(row: EnrichedUpstreamModelOffer, raw: RawPricing): FormattedOfferPrice | null {
+function formatSimpleExpr(row: EnrichedUpstreamModelOffer, raw: RawPricing): FormattedStandardPrice | null {
   if (!row.BillingExpr) return null
   const schema = raw.billing_usage_schema ?? {}
   const pattern = /u\("([^"]+)"\)\s*\*\s*([0-9.]+)/g
@@ -156,12 +182,13 @@ function formatSimpleExpr(row: EnrichedUpstreamModelOffer, raw: RawPricing): For
     const coeff = Number(match[2])
     if (!Number.isFinite(coeff) || coeff <= 0) continue
     if (!schema[key] && key !== "video_seconds" && key !== "video_count" && key !== "image_count") continue
-    const gr = row.effective_group_ratio > 0 ? row.effective_group_ratio : 1
-    const direct = coeff * CNY_PER_USD * gr * (row.channel_exchange_factor || 1)
+    const direct = coeff * CNY_PER_USD
     const unit = schema[key]?.unitLabel?.zh || (key.includes("second") ? "秒" : key.includes("image") ? "张" : "次")
     return {
       primary: `${fmtCompactPrice(direct, "CNY")} / ${unit}`,
       secondary: row.BillingExpr,
+      isDefaultOfficial: false,
+      isMismatch: false,
       hasPrice: true,
     }
   }
@@ -169,37 +196,80 @@ function formatSimpleExpr(row: EnrichedUpstreamModelOffer, raw: RawPricing): For
 }
 
 /**
- * 统一格式化单条报价（优先展示真实分组折后价，副文补充官方价/倍率对照）。
+ * 格式化上游标准价（不把分组倍率乘进去）：
+ * - 未单标价格 -> 展示「默认官价」；
+ * - 与基准官价不一致 -> 标红并给出偏差系数与基准价对照；
+ * - 国模清晰标识 1:1 直标或美元汇率折算。
  */
-export function formatOfferPrice(row: EnrichedUpstreamModelOffer): FormattedOfferPrice {
+export function formatStandardOfferPrice(row: EnrichedUpstreamModelOffer): FormattedStandardPrice {
+  const mismatch = isPriceMismatchStatus(row.price_vs_official_status)
+  const cnTag = row.is_cn_model
+    ? row.cn_conversion_mode === "fx_usd"
+      ? "汇率折美元"
+      : row.cn_conversion_mode === "custom"
+        ? "国模自定义"
+        : "国模 1:1"
+    : undefined
+
+  // 1. 上游未单独标模型单价 -> 默认官价
+  if (row.is_default_official) {
+    const hasRef = row.reference_input_per_1m > 0 || row.reference_output_per_1m > 0
+    const refLabel = hasRef
+      ? `默认按基准 ${fmtTokenPair(row.reference_input_per_1m, row.reference_output_per_1m, {
+          isCN: row.is_cn_model,
+          cnMode: row.cn_conversion_mode,
+        })} 计`
+      : "上游未单标，默认走官价"
+    return {
+      primary: "默认官价",
+      secondary: refLabel,
+      isDefaultOfficial: true,
+      isMismatch: false,
+      cnTag,
+      hasPrice: hasRef,
+    }
+  }
+
+  // 2. 固定单价（微象 / NewAPI 按次）
   if (row.ModelPrice > 0) {
     return formatWeixiangOrUnit(row)
   }
   if (row.PerRequestPrice > 0) {
-    const eff = row.effective_unit_price > 0 ? row.effective_unit_price : row.PerRequestPrice
     return {
-      primary: `${fmtCompactPrice(eff, "USD")} / 次`,
-      secondary:
-        row.effective_group_ratio > 0 && Math.abs(row.effective_group_ratio - 1) > 0.0001
-          ? `基准 ${fmtCompactPrice(row.PerRequestPrice, "USD")} × ${fmtRatio(row.effective_group_ratio)}`
-          : undefined,
+      primary: `${fmtCompactPrice(row.PerRequestPrice, "USD")} / 次`,
+      secondary: "上游标准按次价",
+      isDefaultOfficial: false,
+      isMismatch: false,
       hasPrice: true,
     }
   }
-  if (row.InputPrice > 0 || row.OutputPrice > 0) {
-    const effIn = row.effective_input_per_1m > 0 ? row.effective_input_per_1m : row.InputPrice * 1_000_000
-    const effOut = row.effective_output_per_1m > 0 ? row.effective_output_per_1m : row.OutputPrice * 1_000_000
-    const primary = `入 ${fmtCompactPrice(effIn, "USD")} / 出 ${fmtCompactPrice(effOut, "USD")}`
-    const parts: string[] = ["每百万 Token"]
-    if (row.official_input_per_1m > 0 || row.official_output_per_1m > 0) {
-      parts.push(`官方 ${fmtCompactPrice(row.official_input_per_1m, "USD")}/${fmtCompactPrice(row.official_output_per_1m, "USD")}`)
-    }
-    if (row.channel_exchange_factor > 0 && Math.abs(row.channel_exchange_factor - 1) > 0.001) {
-      parts.push(`渠道折算 ${fmtRatio(row.channel_exchange_factor)}`)
+
+  // 3. Token 标准价（Sub2API input/output 或 NewAPI model_ratio 换算）
+  const stdIn = row.standard_input_per_1m > 0 ? row.standard_input_per_1m : row.InputPrice * 1_000_000
+  const stdOut = row.standard_output_per_1m > 0 ? row.standard_output_per_1m : row.OutputPrice * 1_000_000
+  if (stdIn > 0 || stdOut > 0) {
+    const primary = fmtTokenPair(stdIn, stdOut, { isCN: row.is_cn_model, cnMode: row.cn_conversion_mode })
+    const refLabelSource = row.reference_source ? REFERENCE_SOURCE_LABELS[row.reference_source] ?? "基准官价" : "基准官价"
+    const hasRef = row.reference_input_per_1m > 0 || row.reference_output_per_1m > 0
+    const refPair = hasRef
+      ? fmtTokenPair(row.reference_input_per_1m, row.reference_output_per_1m, {
+          isCN: row.is_cn_model,
+          cnMode: "cny_1to1",
+        })
+      : ""
+    let secondary = "每百万 Token 标准价"
+    if (mismatch && hasRef) {
+      secondary = `${refLabelSource}：${refPair}`
+    } else if (row.price_vs_official_note) {
+      secondary = row.price_vs_official_note
     }
     return {
       primary,
-      secondary: parts.join(" · "),
+      secondary,
+      isDefaultOfficial: false,
+      isMismatch: mismatch,
+      mismatchLabel: mismatch ? row.price_vs_official_note || "与官价不一致" : undefined,
+      cnTag,
       hasPrice: true,
     }
   }
@@ -210,36 +280,38 @@ export function formatOfferPrice(row: EnrichedUpstreamModelOffer): FormattedOffe
   const expr = formatSimpleExpr(row, raw)
   if (expr) return expr
 
-  if (row.ModelRatio > 0) {
-    const effIn = row.effective_input_per_1m > 0 ? row.effective_input_per_1m : row.ModelRatio * 2 * (row.effective_group_ratio || 1)
-    const primary =
-      row.effective_output_per_1m > 0
-        ? `入 ${fmtCompactPrice(effIn, "USD")} / 出 ${fmtCompactPrice(row.effective_output_per_1m, "USD")}`
-        : `${fmtCompactPrice(effIn, "USD")} / 1M`
-    return {
-      primary,
-      secondary: `模型 ${fmtRatio(row.ModelRatio)} × 分组 ${fmtRatio(row.effective_group_ratio)} = ${fmtRatio(row.effective_multiplier)}`,
-      hasPrice: true,
-    }
-  }
-
-  if (row.effective_multiplier > 0 && row.GroupRatio > 0) {
-    return {
-      primary: `分组倍率 ${fmtRatio(row.effective_multiplier)}`,
-      secondary: "上游未公布基准单价",
-      hasPrice: false,
-    }
-  }
-
   if (row.BillingExpr) {
     return {
       primary: "表达式计费",
       secondary: row.BillingExpr,
+      isDefaultOfficial: false,
+      isMismatch: false,
       hasPrice: false,
     }
   }
 
-  return { primary: "上游未定价", hasPrice: false }
+  return {
+    primary: "默认官价",
+    secondary: "上游未单标，默认走官价",
+    isDefaultOfficial: true,
+    isMismatch: false,
+    cnTag,
+    hasPrice: false,
+  }
+}
+
+export function formatReferenceSummary(
+  in1M: number,
+  out1M: number,
+  opts?: { isCN?: boolean; cnMode?: string; source?: string },
+): { primary: string; secondary?: string; hasRef: boolean } {
+  if (in1M <= 0 && out1M <= 0) {
+    return { primary: "按上游各自计价", secondary: "暂无统一 Token 官价", hasRef: false }
+  }
+  const primary = fmtTokenPair(in1M, out1M, { isCN: opts?.isCN, cnMode: opts?.cnMode })
+  const sourceText = opts?.source ? REFERENCE_SOURCE_LABELS[opts.source] ?? "官方基准" : "官方基准"
+  const secondary = opts?.isCN ? `${sourceText} · 国模 1:1（每百万）` : `${sourceText}（每百万）`
+  return { primary, secondary, hasRef: true }
 }
 
 export function buildChannelKeysLink(channelID: number, groupName?: string): string {

@@ -135,6 +135,7 @@ func RunOHLaoModelPlazaSync(ctx context.Context, d *Deps, channelIDs map[uint]bo
 	if d == nil || d.Channels == nil || d.ChannelSvc == nil || d.UpstreamModels == nil {
 		return nil, errors.New("ops services are not configured")
 	}
+	invalidateLocalSub2StandardPricingCache()
 	started := time.Now()
 	channels, err := d.Channels.List()
 	if err != nil {
@@ -300,56 +301,78 @@ type plazaLinkageContext struct {
 	Channels  map[uint]plazaChannelMeta
 	ByGroupID map[string]*plazaGroupKeyLink
 	ByGroup   map[string]*plazaGroupKeyLink
+	LocalRefs map[string]modelStandardReference
 }
 
-// EnrichedUpstreamModelOffer 附带渠道折后成本与全网密钥池/Sub2API 联动状态的单条报价。
+// EnrichedUpstreamModelOffer 附带上游标准价对照官价、国模换算口径与全网密钥池/Sub2API 联动状态的单条报价。
 type EnrichedUpstreamModelOffer struct {
 	storage.UpstreamModel
-	ChannelType           string   `json:"channel_type"`
-	ChannelBalance        *float64 `json:"channel_balance,omitempty"`
-	ChannelDiscountRate   float64  `json:"channel_discount_rate"`
-	ChannelExchangeFactor float64  `json:"channel_exchange_factor"`
-	EffectiveGroupRatio   float64  `json:"effective_group_ratio"`
-	EffectiveMultiplier   float64  `json:"effective_multiplier"`
-	EffectiveInputPer1M   float64  `json:"effective_input_per_1m"`
-	EffectiveOutputPer1M  float64  `json:"effective_output_per_1m"`
-	OfficialInputPer1M    float64  `json:"official_input_per_1m"`
-	OfficialOutputPer1M   float64  `json:"official_output_per_1m"`
-	EffectiveUnitPrice    float64  `json:"effective_unit_price"`
-	PriceCurrency         string   `json:"price_currency"`
-	ComparablePrice       float64  `json:"comparable_price"`
-	IsCheapest            bool     `json:"is_cheapest"`
-	KeyStatus             string   `json:"key_status"` // linked / has_key / none
-	KeyCount              int      `json:"key_count"`
-	LinkedAccountCount    int      `json:"linked_account_count"`
-	LinkedGroupCount      int      `json:"linked_group_count"`
-	StandbyCount          int      `json:"standby_count"`
-	KeyHealthFlag         string   `json:"key_health_flag,omitempty"`
-	KeyNames              []string `json:"key_names,omitempty"`
+	ChannelType             string   `json:"channel_type"`
+	ChannelBalance          *float64 `json:"channel_balance,omitempty"`
+	ChannelDiscountRate     float64  `json:"channel_discount_rate"`
+	ChannelExchangeFactor   float64  `json:"channel_exchange_factor"`
+	EffectiveGroupRatio     float64  `json:"effective_group_ratio"`
+	EffectiveMultiplier     float64  `json:"effective_multiplier"`
+	StandardInputPer1M      float64  `json:"standard_input_per_1m"`
+	StandardOutputPer1M     float64  `json:"standard_output_per_1m"`
+	IsDefaultOfficial       bool     `json:"is_default_official"`
+	ReferenceInputPer1M     float64  `json:"reference_input_per_1m"`
+	ReferenceOutputPer1M    float64  `json:"reference_output_per_1m"`
+	ReferenceSource         string   `json:"reference_source,omitempty"`
+	PriceVsOfficialStatus   string   `json:"price_vs_official_status"`
+	PriceVsOfficialDeltaPct float64  `json:"price_vs_official_delta_pct"`
+	PriceVsOfficialNote     string   `json:"price_vs_official_note,omitempty"`
+	StandardPriceMultiplier float64  `json:"standard_price_multiplier"`
+	EffectiveOfficialRatio  float64  `json:"effective_official_ratio"`
+	IsCNModel               bool     `json:"is_cn_model"`
+	CNConversionMode        string   `json:"cn_conversion_mode,omitempty"`
+	EffectiveInputPer1M     float64  `json:"effective_input_per_1m"`
+	EffectiveOutputPer1M    float64  `json:"effective_output_per_1m"`
+	OfficialInputPer1M      float64  `json:"official_input_per_1m"`
+	OfficialOutputPer1M     float64  `json:"official_output_per_1m"`
+	EffectiveUnitPrice      float64  `json:"effective_unit_price"`
+	PriceCurrency           string   `json:"price_currency"`
+	ComparablePrice         float64  `json:"comparable_price"`
+	IsCheapest              bool     `json:"is_cheapest"`
+	KeyStatus               string   `json:"key_status"` // linked / has_key / none
+	KeyCount                int      `json:"key_count"`
+	LinkedAccountCount      int      `json:"linked_account_count"`
+	LinkedGroupCount        int      `json:"linked_group_count"`
+	StandbyCount            int      `json:"standby_count"`
+	KeyHealthFlag           string   `json:"key_health_flag,omitempty"`
+	KeyNames                []string `json:"key_names,omitempty"`
 }
 
-// AggregatedUpstreamModel 按模型名聚合跨渠道、跨分组的比价实体。
+// AggregatedUpstreamModel 按模型名聚合跨渠道、跨分组的标准价对照与比价实体。
 type AggregatedUpstreamModel struct {
-	ModelKey           string                           `json:"model_key"`
-	ModelName          string                           `json:"model_name"`
-	Category           string                           `json:"category"`
-	Vendor             string                           `json:"vendor"`
-	BillingKind        string                           `json:"billing_kind"`
-	ChannelCount       int                              `json:"channel_count"`
-	GroupCount         int                              `json:"group_count"`
-	OfferCount         int                              `json:"offer_count"`
-	Channels           []string                         `json:"channels"`
-	LinkedOfferCount   int                              `json:"linked_offer_count"`
-	KeyOfferCount      int                              `json:"key_offer_count"`
-	LinkageStatus      string                           `json:"linkage_status"` // linked / has_key / none
-	BestOfferUnlinked  bool                             `json:"best_offer_unlinked"`
-	HasChange          bool                             `json:"has_change"`
-	PrimaryChange      string                           `json:"primary_change,omitempty"`
-	ChangeCounts       storage.UpstreamModelDiffSummary `json:"change_counts"`
-	LatestChangedAt    *time.Time                       `json:"latest_changed_at,omitempty"`
-	BestOffer          *EnrichedUpstreamModelOffer      `json:"best_offer,omitempty"`
-	PriceSpreadRatio   float64                          `json:"price_spread_ratio"`
-	Offers             []EnrichedUpstreamModelOffer     `json:"offers"`
+	ModelKey             string                           `json:"model_key"`
+	ModelName            string                           `json:"model_name"`
+	Category             string                           `json:"category"`
+	Vendor               string                           `json:"vendor"`
+	BillingKind          string                           `json:"billing_kind"`
+	IsCNModel            bool                             `json:"is_cn_model"`
+	CNConversionMode     string                           `json:"cn_conversion_mode,omitempty"`
+	ReferenceInputPer1M  float64                          `json:"reference_input_per_1m"`
+	ReferenceOutputPer1M float64                          `json:"reference_output_per_1m"`
+	ReferenceSource      string                           `json:"reference_source,omitempty"`
+	HasPriceMismatch     bool                             `json:"has_price_mismatch"`
+	MismatchOfferCount   int                              `json:"mismatch_offer_count"`
+	MismatchChannels     []string                         `json:"mismatch_channels,omitempty"`
+	ChannelCount         int                              `json:"channel_count"`
+	GroupCount           int                              `json:"group_count"`
+	OfferCount           int                              `json:"offer_count"`
+	Channels             []string                         `json:"channels"`
+	LinkedOfferCount     int                              `json:"linked_offer_count"`
+	KeyOfferCount        int                              `json:"key_offer_count"`
+	LinkageStatus        string                           `json:"linkage_status"` // linked / has_key / none
+	BestOfferUnlinked    bool                             `json:"best_offer_unlinked"`
+	HasChange            bool                             `json:"has_change"`
+	PrimaryChange        string                           `json:"primary_change,omitempty"`
+	ChangeCounts         storage.UpstreamModelDiffSummary `json:"change_counts"`
+	LatestChangedAt      *time.Time                       `json:"latest_changed_at,omitempty"`
+	BestOffer            *EnrichedUpstreamModelOffer      `json:"best_offer,omitempty"`
+	PriceSpreadRatio     float64                          `json:"price_spread_ratio"`
+	Offers               []EnrichedUpstreamModelOffer     `json:"offers"`
 }
 
 func loadModelPlazaContext(ctx context.Context, d *Deps) plazaLinkageContext {
@@ -357,6 +380,7 @@ func loadModelPlazaContext(ctx context.Context, d *Deps) plazaLinkageContext {
 		Channels:  map[uint]plazaChannelMeta{},
 		ByGroupID: map[string]*plazaGroupKeyLink{},
 		ByGroup:   map[string]*plazaGroupKeyLink{},
+		LocalRefs: loadLocalSub2StandardPricing(ctx, d, false),
 	}
 	if d == nil {
 		return out
@@ -549,25 +573,49 @@ func enrichUpstreamModelOffer(row storage.UpstreamModel, lctx plazaLinkageContex
 		offer.ComparablePrice = offer.EffectiveUnitPrice
 	case row.InputPrice > 0 || row.OutputPrice > 0:
 		offer.PriceCurrency = "USD"
+		offer.StandardInputPer1M = roundPrice(row.InputPrice * 1_000_000)
+		offer.StandardOutputPer1M = roundPrice(row.OutputPrice * 1_000_000)
 		offer.EffectiveMultiplier = roundPrice(gr * factor)
-		offer.EffectiveInputPer1M = roundPrice(row.InputPrice * 1_000_000 * gr * factor)
-		offer.EffectiveOutputPer1M = roundPrice(row.OutputPrice * 1_000_000 * gr * factor)
-		// 统一用 1:1 输入+输出每百万价作排序比较键（同一模型输出/输入比例一致，等价于按单价升序）
+		offer.EffectiveInputPer1M = roundPrice(offer.StandardInputPer1M * gr * factor)
+		offer.EffectiveOutputPer1M = roundPrice(offer.StandardOutputPer1M * gr * factor)
 		offer.ComparablePrice = roundPrice(offer.EffectiveInputPer1M + offer.EffectiveOutputPer1M)
 	case row.ModelRatio > 0:
 		offer.PriceCurrency = "USD"
-		offer.EffectiveMultiplier = roundPrice(row.ModelRatio * gr * factor)
-		offer.EffectiveInputPer1M = roundPrice(row.ModelRatio * 2 * gr * factor)
+		offer.StandardInputPer1M = roundPrice(row.ModelRatio * 2)
 		if row.CompletionRatio > 0 {
-			offer.EffectiveOutputPer1M = roundPrice(offer.EffectiveInputPer1M * row.CompletionRatio)
+			offer.StandardOutputPer1M = roundPrice(offer.StandardInputPer1M * row.CompletionRatio)
 		}
+		offer.EffectiveMultiplier = roundPrice(row.ModelRatio * gr * factor)
+		offer.EffectiveInputPer1M = roundPrice(offer.StandardInputPer1M * gr * factor)
+		offer.EffectiveOutputPer1M = roundPrice(offer.StandardOutputPer1M * gr * factor)
 		offer.ComparablePrice = roundPrice(offer.EffectiveInputPer1M + offer.EffectiveOutputPer1M)
 	default:
+		if strings.TrimSpace(row.BillingExpr) == "" {
+			offer.IsDefaultOfficial = true
+		}
 		if row.GroupRatio > 0 {
 			offer.EffectiveMultiplier = roundPrice(row.GroupRatio * factor)
 		}
 	}
 	return offer
+}
+
+func enrichAndEvaluateOffers(rows []storage.UpstreamModel, lctx plazaLinkageContext) ([]EnrichedUpstreamModelOffer, map[string]modelStandardReference) {
+	enriched := make([]EnrichedUpstreamModelOffer, 0, len(rows))
+	for _, row := range rows {
+		enriched = append(enriched, enrichUpstreamModelOffer(row, lctx))
+	}
+	refs := buildModelReferenceMap(enriched, lctx.LocalRefs)
+	for i := range enriched {
+		key := strings.ToLower(strings.TrimSpace(enriched[i].ModelName))
+		if ref, ok := refs[key]; ok {
+			refCopy := ref
+			evaluateOfferAgainstReference(&enriched[i], &refCopy)
+		} else {
+			evaluateOfferAgainstReference(&enriched[i], nil)
+		}
+	}
+	return enriched, refs
 }
 
 func roundPrice(v float64) float64 {
@@ -604,6 +652,8 @@ func keyStatusSortRank(status string) int {
 }
 
 func buildAggregatedUpstreamModels(rows []storage.UpstreamModel, lctx plazaLinkageContext) []AggregatedUpstreamModel {
+	enrichedOffers, refs := enrichAndEvaluateOffers(rows, lctx)
+
 	type bucket struct {
 		modelKey      string
 		nameCounts    map[string]int
@@ -617,8 +667,7 @@ func buildAggregatedUpstreamModels(rows []storage.UpstreamModel, lctx plazaLinka
 	buckets := make(map[string]*bucket)
 	keys := make([]string, 0)
 
-	for _, row := range rows {
-		offer := enrichUpstreamModelOffer(row, lctx)
+	for _, offer := range enrichedOffers {
 		mKey := strings.ToLower(strings.TrimSpace(offer.ModelName))
 		if mKey == "" {
 			continue
@@ -659,29 +708,36 @@ func buildAggregatedUpstreamModels(rows []storage.UpstreamModel, lctx plazaLinka
 		b := buckets[k]
 		sortOffersForComparison(b.offers)
 
-		// 计算最低价标记与同模型跨渠道价差倍数
-		minComp := 0.0
-		maxComp := 0.0
+		// 优先按等效官价倍率（涵盖默认官价行与标价行）标注最低价与价差倍数；兜底按固定单价 ComparablePrice
+		minMetric, maxMetric := 0.0, 0.0
+		useEffRatio := false
 		for _, off := range b.offers {
-			if off.ComparablePrice > 0 {
-				if minComp == 0 || off.ComparablePrice < minComp {
-					minComp = off.ComparablePrice
+			if off.EffectiveOfficialRatio > 0 {
+				useEffRatio = true
+				break
+			}
+		}
+		for _, off := range b.offers {
+			v := off.ComparablePrice
+			if useEffRatio {
+				v = off.EffectiveOfficialRatio
+			}
+			if v > 0 {
+				if minMetric == 0 || v < minMetric {
+					minMetric = v
 				}
-				if off.ComparablePrice > maxComp {
-					maxComp = off.ComparablePrice
+				if v > maxMetric {
+					maxMetric = v
 				}
 			}
 		}
-		if minComp > 0 {
+		if minMetric > 0 {
 			for i := range b.offers {
-				if b.offers[i].ComparablePrice > 0 && math.Abs(b.offers[i].ComparablePrice-minComp) <= 1e-6 {
-					b.offers[i].IsCheapest = true
+				v := b.offers[i].ComparablePrice
+				if useEffRatio {
+					v = b.offers[i].EffectiveOfficialRatio
 				}
-			}
-		} else if len(b.offers) > 0 && b.offers[0].EffectiveMultiplier > 0 {
-			minMult := b.offers[0].EffectiveMultiplier
-			for i := range b.offers {
-				if b.offers[i].EffectiveMultiplier > 0 && math.Abs(b.offers[i].EffectiveMultiplier-minMult) <= 1e-6 {
+				if v > 0 && math.Abs(v-minMetric) <= 1e-6 {
 					b.offers[i].IsCheapest = true
 				}
 			}
@@ -693,25 +749,48 @@ func buildAggregatedUpstreamModels(rows []storage.UpstreamModel, lctx plazaLinka
 		}
 		sort.Strings(channels)
 
+		vendor := pickDominantKey(b.vendorCounts)
+		modelName := pickDominantKey(b.nameCounts)
 		agg := AggregatedUpstreamModel{
-			ModelKey:     b.modelKey,
-			ModelName:    pickDominantKey(b.nameCounts),
-			Category:     pickDominantKey(b.catCounts),
-			Vendor:       pickDominantKey(b.vendorCounts),
-			BillingKind:  pickDominantKey(b.billingCounts),
-			ChannelCount: len(channels),
-			GroupCount:   len(b.groupSet),
-			OfferCount:   len(b.offers),
-			Channels:     channels,
+			ModelKey:      b.modelKey,
+			ModelName:     modelName,
+			Category:      pickDominantKey(b.catCounts),
+			Vendor:        vendor,
+			BillingKind:   pickDominantKey(b.billingCounts),
+			IsCNModel:     isChineseVendorOrModel(vendor, modelName),
+			ChannelCount:  len(channels),
+			GroupCount:    len(b.groupSet),
+			OfferCount:    len(b.offers),
+			Channels:      channels,
 			LinkageStatus: "none",
-			Offers:       b.offers,
+			Offers:        b.offers,
 		}
-		if minComp > 0 && maxComp > minComp {
-			agg.PriceSpreadRatio = math.Round((maxComp/minComp)*100) / 100
+		if ref, ok := refs[k]; ok {
+			agg.ReferenceInputPer1M = ref.InputPer1M
+			agg.ReferenceOutputPer1M = ref.OutputPer1M
+			agg.ReferenceSource = ref.Source
+			if ref.IsCNModel {
+				agg.IsCNModel = true
+			}
+			agg.CNConversionMode = ref.CNConversionMode
+		}
+		if agg.IsCNModel && agg.CNConversionMode == "" {
+			agg.CNConversionMode = CNConversion1To1
+		}
+		if minMetric > 0 && maxMetric > minMetric {
+			agg.PriceSpreadRatio = math.Round((maxMetric/minMetric)*100) / 100
 		}
 
+		mismatchChSet := map[string]bool{}
 		for i := range b.offers {
 			off := b.offers[i]
+			if isOfferPriceMismatch(off.PriceVsOfficialStatus) {
+				agg.HasPriceMismatch = true
+				agg.MismatchOfferCount++
+				if off.ChannelName != "" {
+					mismatchChSet[off.ChannelName] = true
+				}
+			}
 			switch off.KeyStatus {
 			case "linked":
 				agg.LinkedOfferCount++
@@ -740,6 +819,12 @@ func buildAggregatedUpstreamModels(rows []storage.UpstreamModel, lctx plazaLinka
 				}
 			}
 		}
+		if len(mismatchChSet) > 0 {
+			for chName := range mismatchChSet {
+				agg.MismatchChannels = append(agg.MismatchChannels, chName)
+			}
+			sort.Strings(agg.MismatchChannels)
+		}
 
 		if agg.LinkedOfferCount > 0 {
 			agg.LinkageStatus = "linked"
@@ -749,7 +834,7 @@ func buildAggregatedUpstreamModels(rows []storage.UpstreamModel, lctx plazaLinka
 		if len(b.offers) > 0 {
 			best := b.offers[0]
 			agg.BestOffer = &best
-			if best.KeyStatus != "linked" && (best.ComparablePrice > 0 || best.EffectiveMultiplier > 0) {
+			if best.KeyStatus != "linked" && (best.EffectiveOfficialRatio > 0 || best.ComparablePrice > 0 || best.EffectiveMultiplier > 0) {
 				agg.BestOfferUnlinked = true
 			}
 		}
@@ -762,6 +847,14 @@ func buildAggregatedUpstreamModels(rows []storage.UpstreamModel, lctx plazaLinka
 func sortOffersForComparison(offers []EnrichedUpstreamModelOffer) {
 	sort.SliceStable(offers, func(i, j int) bool {
 		a, b := offers[i], offers[j]
+		aHasRatio := a.EffectiveOfficialRatio > 0
+		bHasRatio := b.EffectiveOfficialRatio > 0
+		if aHasRatio != bHasRatio {
+			return aHasRatio
+		}
+		if aHasRatio && math.Abs(a.EffectiveOfficialRatio-b.EffectiveOfficialRatio) > 1e-6 {
+			return a.EffectiveOfficialRatio < b.EffectiveOfficialRatio
+		}
 		aHasPrice := a.ComparablePrice > 0
 		bHasPrice := b.ComparablePrice > 0
 		if aHasPrice != bHasPrice {
@@ -769,14 +862,6 @@ func sortOffersForComparison(offers []EnrichedUpstreamModelOffer) {
 		}
 		if aHasPrice && math.Abs(a.ComparablePrice-b.ComparablePrice) > 1e-6 {
 			return a.ComparablePrice < b.ComparablePrice
-		}
-		aHasMult := a.EffectiveMultiplier > 0
-		bHasMult := b.EffectiveMultiplier > 0
-		if aHasMult != bHasMult {
-			return aHasMult
-		}
-		if aHasMult && math.Abs(a.EffectiveMultiplier-b.EffectiveMultiplier) > 1e-6 {
-			return a.EffectiveMultiplier < b.EffectiveMultiplier
 		}
 		if rA, rB := keyStatusSortRank(a.KeyStatus), keyStatusSortRank(b.KeyStatus); rA != rB {
 			return rA < rB
@@ -817,66 +902,124 @@ func ohlaoListUpstreamModels(c *gin.Context, d *Deps) {
 		Offset:       int(parseOHLaoUint(c.Query("offset"))),
 	}
 	linkage := strings.ToLower(strings.TrimSpace(c.Query("linkage")))
+	priceCheck := strings.ToLower(strings.TrimSpace(c.Query("price_check")))
 	sortBy := strings.ToLower(strings.TrimSpace(c.Query("sort")))
 	lctx := loadModelPlazaContext(c.Request.Context(), d)
 
-	// 若需按联动态筛选或按折后价/异动排序，走全量增强后内存分页，确保精确计数。
-	if linkage != "" || sortBy == "price_asc" || sortBy == "changed_first" {
-		rawRows, err := d.UpstreamModels.ListAll(filter)
-		if err != nil {
-			fail(c, http.StatusInternalServerError, err)
-			return
-		}
-		enriched := make([]EnrichedUpstreamModelOffer, 0, len(rawRows))
-		for _, row := range rawRows {
-			off := enrichUpstreamModelOffer(row, lctx)
-			if !matchesOfferLinkage(off, linkage) {
-				continue
-			}
-			enriched = append(enriched, off)
-		}
-		switch sortBy {
-		case "price_asc":
-			sortOffersForComparison(enriched)
-		case "changed_first":
-			sort.SliceStable(enriched, func(i, j int) bool {
-				pi, pj := changePriority(enriched[i].ChangeStatus), changePriority(enriched[j].ChangeStatus)
-				if pi != pj {
-					return pi > pj
-				}
-				return compareTimePtrDesc(enriched[i].ChangedAt, enriched[j].ChangedAt)
-			})
-		}
-		total := len(enriched)
-		limit := filter.Limit
-		if limit <= 0 || limit > 2000 {
-			limit = 50
-		}
-		offset := filter.Offset
-		if offset < 0 {
-			offset = 0
-		}
-		if offset > total {
-			offset = total
-		}
-		end := offset + limit
-		if end > total {
-			end = total
-		}
-		c.JSON(http.StatusOK, gin.H{"data": gin.H{"items": enriched[offset:end], "total": total}})
-		return
-	}
-
-	rows, total, err := d.UpstreamModels.List(filter)
+	// 为了确保与官价的基准对照在筛选单渠道时依然准确（跨渠道共识 + 我方主站），统一全量评估后筛选分页。
+	allRowsForRefs, err := d.UpstreamModels.ListAll(storage.UpstreamModelFilter{})
 	if err != nil {
 		fail(c, http.StatusInternalServerError, err)
 		return
 	}
-	enriched := make([]EnrichedUpstreamModelOffer, 0, len(rows))
-	for _, row := range rows {
-		enriched = append(enriched, enrichUpstreamModelOffer(row, lctx))
+	_, globalRefs := enrichAndEvaluateOffers(allRowsForRefs, lctx)
+
+	rawRows, err := d.UpstreamModels.ListAll(filter)
+	if err != nil {
+		fail(c, http.StatusInternalServerError, err)
+		return
 	}
-	c.JSON(http.StatusOK, gin.H{"data": gin.H{"items": enriched, "total": total}})
+	enriched := make([]EnrichedUpstreamModelOffer, 0, len(rawRows))
+	for _, row := range rawRows {
+		off := enrichUpstreamModelOffer(row, lctx)
+		key := strings.ToLower(strings.TrimSpace(off.ModelName))
+		if ref, ok := globalRefs[key]; ok {
+			refCopy := ref
+			evaluateOfferAgainstReference(&off, &refCopy)
+		} else {
+			evaluateOfferAgainstReference(&off, nil)
+		}
+		if !matchesOfferLinkage(off, linkage) || !matchesOfferPriceCheck(off, priceCheck) {
+			continue
+		}
+		enriched = append(enriched, off)
+	}
+	switch sortBy {
+	case "price_asc", "ratio_asc":
+		sortOffersForComparison(enriched)
+	case "mismatch_first":
+		sort.SliceStable(enriched, func(i, j int) bool {
+			mi, mj := isOfferPriceMismatch(enriched[i].PriceVsOfficialStatus), isOfferPriceMismatch(enriched[j].PriceVsOfficialStatus)
+			if mi != mj {
+				return mi
+			}
+			return math.Abs(enriched[i].PriceVsOfficialDeltaPct) > math.Abs(enriched[j].PriceVsOfficialDeltaPct)
+		})
+	case "changed_first":
+		sort.SliceStable(enriched, func(i, j int) bool {
+			pi, pj := changePriority(enriched[i].ChangeStatus), changePriority(enriched[j].ChangeStatus)
+			if pi != pj {
+				return pi > pj
+			}
+			return compareTimePtrDesc(enriched[i].ChangedAt, enriched[j].ChangedAt)
+		})
+	default:
+		sort.SliceStable(enriched, func(i, j int) bool {
+			if enriched[i].ChannelName != enriched[j].ChannelName {
+				return enriched[i].ChannelName < enriched[j].ChannelName
+			}
+			if enriched[i].GroupName != enriched[j].GroupName {
+				return enriched[i].GroupName < enriched[j].GroupName
+			}
+			return enriched[i].ModelName < enriched[j].ModelName
+		})
+	}
+	total := len(enriched)
+	limit := filter.Limit
+	if limit <= 0 || limit > 2000 {
+		limit = 50
+	}
+	offset := filter.Offset
+	if offset < 0 {
+		offset = 0
+	}
+	if offset > total {
+		offset = total
+	}
+	end := offset + limit
+	if end > total {
+		end = total
+	}
+	c.JSON(http.StatusOK, gin.H{"data": gin.H{"items": enriched[offset:end], "total": total}})
+}
+
+func matchesOfferPriceCheck(off EnrichedUpstreamModelOffer, priceCheck string) bool {
+	switch priceCheck {
+	case "", "all":
+		return true
+	case "mismatch":
+		return isOfferPriceMismatch(off.PriceVsOfficialStatus)
+	case "mismatch_high":
+		return off.PriceVsOfficialStatus == PriceVsOfficialHigh
+	case "mismatch_low":
+		return off.PriceVsOfficialStatus == PriceVsOfficialLow
+	case "default_official":
+		return off.IsDefaultOfficial
+	case "cn_model":
+		return off.IsCNModel
+	default:
+		return true
+	}
+}
+
+func matchesAggregatedPriceCheck(agg AggregatedUpstreamModel, priceCheck string) bool {
+	switch priceCheck {
+	case "", "all":
+		return true
+	case "mismatch":
+		return agg.HasPriceMismatch
+	case "default_official":
+		for _, off := range agg.Offers {
+			if off.IsDefaultOfficial {
+				return true
+			}
+		}
+		return false
+	case "cn_model":
+		return agg.IsCNModel
+	default:
+		return true
+	}
 }
 
 func matchesOfferLinkage(off EnrichedUpstreamModelOffer, linkage string) bool {
@@ -943,6 +1086,7 @@ func ohlaoListAggregatedUpstreamModels(c *gin.Context, d *Deps) {
 		ChangeStatus: c.Query("change"),
 	}
 	linkage := strings.ToLower(strings.TrimSpace(c.Query("linkage")))
+	priceCheck := strings.ToLower(strings.TrimSpace(c.Query("price_check")))
 	sortBy := strings.ToLower(strings.TrimSpace(c.Query("sort")))
 	limit := int(parseOHLaoUint(c.Query("limit")))
 	if limit <= 0 || limit > 500 {
@@ -959,12 +1103,19 @@ func ohlaoListAggregatedUpstreamModels(c *gin.Context, d *Deps) {
 		return
 	}
 	lctx := loadModelPlazaContext(c.Request.Context(), d)
+	// 若带了渠道/分组等局部筛选，仍用全库跨渠道共识 + 我方主站基准计算官价参照，避免单渠道视图丢失官价对照！
+	if filter.ChannelID > 0 || strings.TrimSpace(filter.Group) != "" {
+		if allRows, allErr := d.UpstreamModels.ListAll(storage.UpstreamModelFilter{}); allErr == nil {
+			_, globalRefs := enrichAndEvaluateOffers(allRows, lctx)
+			lctx.LocalRefs = globalRefs
+		}
+	}
 	aggregated := buildAggregatedUpstreamModels(rawRows, lctx)
 
 	filtered := make([]AggregatedUpstreamModel, 0, len(aggregated))
 	totalOffers := 0
 	for _, agg := range aggregated {
-		if !matchesAggregatedLinkage(agg, linkage) {
+		if !matchesAggregatedLinkage(agg, linkage) || !matchesAggregatedPriceCheck(agg, priceCheck) {
 			continue
 		}
 		filtered = append(filtered, agg)
@@ -1012,20 +1163,31 @@ func sortAggregatedModels(items []AggregatedUpstreamModel, sortBy string) {
 				return a.ChannelCount > b.ChannelCount
 			}
 			return a.ModelKey < b.ModelKey
-		case "price_asc":
-			aPrice := 0.0
+		case "mismatch_first":
+			if a.HasPriceMismatch != b.HasPriceMismatch {
+				return a.HasPriceMismatch
+			}
+			if a.MismatchOfferCount != b.MismatchOfferCount {
+				return a.MismatchOfferCount > b.MismatchOfferCount
+			}
+			if a.ChannelCount != b.ChannelCount {
+				return a.ChannelCount > b.ChannelCount
+			}
+			return a.ModelKey < b.ModelKey
+		case "price_asc", "ratio_asc":
+			aRatio := 0.0
 			if a.BestOffer != nil {
-				aPrice = a.BestOffer.ComparablePrice
+				aRatio = a.BestOffer.EffectiveOfficialRatio
 			}
-			bPrice := 0.0
+			bRatio := 0.0
 			if b.BestOffer != nil {
-				bPrice = b.BestOffer.ComparablePrice
+				bRatio = b.BestOffer.EffectiveOfficialRatio
 			}
-			if (aPrice > 0) != (bPrice > 0) {
-				return aPrice > 0
+			if (aRatio > 0) != (bRatio > 0) {
+				return aRatio > 0
 			}
-			if aPrice > 0 && math.Abs(aPrice-bPrice) > 1e-6 {
-				return aPrice < bPrice
+			if aRatio > 0 && math.Abs(aRatio-bRatio) > 1e-6 {
+				return aRatio < bRatio
 			}
 			return a.ModelKey < b.ModelKey
 		case "spread_desc":
@@ -1110,13 +1272,23 @@ func ohlaoUpstreamModelGroups(c *gin.Context, d *Deps) {
 		return
 	}
 
-	// 计算接入覆盖与低价机会模型数，直接驱动顶部 KPI 与筛选角标
+	// 计算接入覆盖、偏离官价与低价机会模型数，直接驱动顶部 KPI 与筛选角标
 	linkedModels := 0
 	opportunityModels := 0
+	mismatchModels := 0
+	mismatchOffers := 0
 	totalOffers := 0
+	localRefCount := 0
 	if rawRows, listErr := d.UpstreamModels.ListAll(storage.UpstreamModelFilter{ChannelID: channelID}); listErr == nil {
 		totalOffers = len(rawRows)
 		lctx := loadModelPlazaContext(c.Request.Context(), d)
+		localRefCount = len(lctx.LocalRefs)
+		if channelID > 0 {
+			if allRows, allErr := d.UpstreamModels.ListAll(storage.UpstreamModelFilter{}); allErr == nil {
+				_, globalRefs := enrichAndEvaluateOffers(allRows, lctx)
+				lctx.LocalRefs = globalRefs
+			}
+		}
 		aggs := buildAggregatedUpstreamModels(rawRows, lctx)
 		for _, agg := range aggs {
 			if agg.LinkageStatus == "linked" {
@@ -1124,6 +1296,10 @@ func ohlaoUpstreamModelGroups(c *gin.Context, d *Deps) {
 			}
 			if agg.BestOfferUnlinked {
 				opportunityModels++
+			}
+			if agg.HasPriceMismatch {
+				mismatchModels++
+				mismatchOffers += agg.MismatchOfferCount
 			}
 		}
 	}
@@ -1141,6 +1317,9 @@ func ohlaoUpstreamModelGroups(c *gin.Context, d *Deps) {
 		"totalOffers":       totalOffers,
 		"linkedModels":      linkedModels,
 		"opportunityModels": opportunityModels,
+		"mismatchModels":    mismatchModels,
+		"mismatchOffers":    mismatchOffers,
+		"localRefCount":     localRefCount,
 		"changeCounts":      changeCounts,
 		"lastSyncAt":        lastSync,
 		"autoSync":          modelPlazaAutoSyncSnapshot(),
