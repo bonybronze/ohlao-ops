@@ -12,6 +12,11 @@ export interface KpiMetricCardProps {
   progressPercent?: number | null
   progressClassName?: string
   className?: string
+  onClick?: () => void
+  active?: boolean
+  disabled?: boolean
+  title?: string
+  ariaLabel?: string
 }
 
 const TONE_CLASS: Record<NonNullable<KpiMetricCardProps["tone"]>, string> = {
@@ -23,7 +28,8 @@ const TONE_CLASS: Record<NonNullable<KpiMetricCardProps["tone"]>, string> = {
 }
 
 /**
- * 全站标准 KPI 指标卡：强制 py-0 消除 Card 默认上下留白叠加，统一令牌圆角、等宽数字与可选状态微光。
+ * 全站标准 KPI 指标卡：强制 py-0 消除 Card 默认上下留白叠加，统一令牌圆角、等宽数字与可选状态微光；
+ * 传入 onClick 时自动渲染为无障碍语义按钮，支持悬停/按下/聚焦/选中态联动筛选。
  */
 export function KpiMetricCard({
   label,
@@ -35,12 +41,68 @@ export function KpiMetricCard({
   progressPercent,
   progressClassName,
   className,
+  onClick,
+  active,
+  disabled = false,
+  title,
+  ariaLabel,
 }: KpiMetricCardProps) {
   const showProgress = progressPercent != null && Number.isFinite(progressPercent)
   const clampedPercent = showProgress ? Math.max(0, Math.min(100, Math.round(progressPercent))) : 0
 
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        data-slot="card"
+        data-interactive="true"
+        data-active={active ? "true" : undefined}
+        aria-pressed={active}
+        aria-label={ariaLabel}
+        title={title}
+        disabled={disabled}
+        onClick={onClick}
+        className={cn(
+          "ops-card-motion ops-surface text-card-foreground flex w-full cursor-pointer flex-col rounded-[var(--ui-panel-radius)] border border-border/70 py-0 text-left shadow-none transition-all",
+          "hover:border-brand/45 hover:bg-accent/35 active:scale-[0.99]",
+          "focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
+          "disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
+          TONE_CLASS[tone],
+          active && "border-brand/60 bg-brand/[0.06] ring-1 ring-brand/25",
+          className,
+        )}
+      >
+        <span data-slot="card-content" className="block w-full space-y-1 px-3 py-2.5">
+          <span className="flex items-center justify-between gap-2 text-[0.75rem] text-muted-foreground">
+            <span className="truncate">{label}</span>
+            {icon ? <span className="flex shrink-0 items-center">{icon}</span> : null}
+          </span>
+          <span className={cn("block font-mono text-lg font-bold leading-tight tabular-nums text-foreground", valueClassName)}>
+            {value}
+          </span>
+          {hint != null || showProgress ? (
+            <span className="flex items-center justify-between gap-2 text-[0.75rem] text-muted-foreground">
+              <span className="truncate">{hint}</span>
+              {showProgress ? (
+                <span className="h-1 w-14 shrink-0 overflow-hidden rounded-full bg-muted/60" aria-hidden="true">
+                  <span
+                    className={cn("block h-full rounded-full bg-brand/80 transition-[width] duration-300 ease-out", progressClassName)}
+                    style={{ width: `${clampedPercent}%` }}
+                  />
+                </span>
+              ) : null}
+            </span>
+          ) : null}
+        </span>
+      </button>
+    )
+  }
+
   return (
-    <Card className={cn("rounded-[var(--ui-panel-radius)] border-border/70 py-0 shadow-none", TONE_CLASS[tone], className)}>
+    <Card
+      title={title}
+      className={cn("rounded-[var(--ui-panel-radius)] border-border/70 py-0 shadow-none", TONE_CLASS[tone], className)}
+    >
       <CardContent className="space-y-1 px-3 py-2.5">
         <div className="flex items-center justify-between gap-2 text-[0.75rem] text-muted-foreground">
           <span className="truncate">{label}</span>

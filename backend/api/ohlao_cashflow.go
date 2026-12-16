@@ -27,9 +27,7 @@ var (
 
 func cloneOHLaoCashflowSnapshot(src ohlaoCashflowSummarySnapshot) ohlaoCashflowSummarySnapshot {
 	out := src
-	if src.Channels != nil {
-		out.Channels = append([]ohlaoCashflowChannelItem(nil), src.Channels...)
-	}
+	out.Channels = cloneSliceNonNil(src.Channels)
 	return out
 }
 

@@ -358,3 +358,36 @@ func TestOHLaoCashflowSummaryUsesBoundarySnapshotsAndExcludesPriorDayMidnightCap
 		t.Fatalf("yesterday discounted_channel_recharge = %v, want 317.505", yesterday.CashOut.DiscountedChannelRecharge)
 	}
 }
+
+func TestOHLaoCashflowCloneAndEmptyChannelsReturnsJSONArray(t *testing.T) {
+	empty := ohlaoCashflowSummarySnapshot{Channels: []ohlaoCashflowChannelItem{}}
+	cloned := cloneOHLaoCashflowSnapshot(empty)
+	if cloned.Channels == nil {
+		t.Fatalf("expected cloned empty Channels to remain non-nil slice, got nil")
+	}
+	raw, err := json.Marshal(cloned)
+	if err != nil {
+		t.Fatalf("marshal cloned snapshot: %v", err)
+	}
+	if string(raw) == "" || !containsSubstring(string(raw), `"channels":[]`) {
+		t.Fatalf("expected JSON to encode empty channels as [], got: %s", string(raw))
+	}
+
+	nilCloned := cloneOHLaoCashflowSnapshot(ohlaoCashflowSummarySnapshot{})
+	if nilCloned.Channels == nil {
+		t.Fatalf("expected cloned nil Channels to normalize to empty non-nil slice, got nil")
+	}
+}
+
+func containsSubstring(s, sub string) bool {
+	return len(sub) == 0 || (len(s) >= len(sub) && indexOf(s, sub) >= 0)
+}
+
+func indexOf(s, sub string) int {
+	for i := 0; i+len(sub) <= len(s); i++ {
+		if s[i:i+len(sub)] == sub {
+			return i
+		}
+	}
+	return -1
+}

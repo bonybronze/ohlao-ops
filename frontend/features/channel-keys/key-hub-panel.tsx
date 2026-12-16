@@ -43,7 +43,7 @@ import { money, relativeTime } from "@/lib/format"
 import { usePageCommands, type PageContextCommand } from "@/lib/page-context-actions"
 import { cn } from "@/lib/utils"
 
-export type KeyHubFilter = "all" | "invalid" | "arbitrage" | "inverted" | "unlinked" | "standby"
+export type KeyHubFilter = "all" | "linked" | "invalid" | "arbitrage" | "inverted" | "unlinked" | "standby"
 type HubFilter = KeyHubFilter
 type HubSort = "priority" | "cost_asc" | "balance_desc"
 
@@ -95,6 +95,7 @@ const FILTER_CONTEXT_HINT: Record<HubFilter, string> = {
   inverted: "仅显示净毛利倒挂或低于毛利红线的密钥，建议优先降权或移出",
   arbitrage: "仅显示尚未接入 Sub2API 的低价机会密钥，可核准入预备池自动补位",
   standby: "仅显示已核准加入 T1 自动补位预备池的合规密钥",
+  linked: "仅显示已绑定到我方 Sub2API 账号池的在用密钥",
   unlinked: "仅显示上游存在但尚未绑定到我方 Sub2API 的密钥",
 }
 
@@ -295,6 +296,9 @@ export function KeyHubPanel({
     const kw = search.trim().toLowerCase()
     const filtered = items.filter((item) => {
       switch (filter) {
+        case "linked":
+          if ((item.linked_account_ids?.length ?? 0) === 0) return false
+          break
         case "invalid":
           if (item.health_flag !== "removed" && item.health_flag !== "disabled") return false
           break
@@ -375,14 +379,33 @@ export function KeyHubPanel({
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
-        <KpiMetricCard label="全网纳管密钥" value={s.total_keys} hint={`${s.channel_count} 个监控渠道`} icon={<Layers className="size-3.5" />} />
-        <KpiMetricCard label="已接入 Sub2API" value={s.linked_keys} hint={`未接入 ${s.unlinked_keys}`} icon={<CheckCircle2 className="size-3.5 text-success" />} />
+        <KpiMetricCard
+          label="全网纳管密钥"
+          value={s.total_keys}
+          hint={`${s.channel_count} 个监控渠道`}
+          icon={<Layers className="size-3.5" />}
+          title="点击查看全部纳管密钥"
+          active={filter === "all"}
+          onClick={() => setFilter("all")}
+        />
+        <KpiMetricCard
+          label="已接入 Sub2API"
+          value={s.linked_keys}
+          hint={`未接入 ${s.unlinked_keys}`}
+          icon={<CheckCircle2 className="size-3.5 text-success" />}
+          title="点击筛选已接入 Sub2API 的密钥"
+          active={filter === "linked"}
+          onClick={() => setFilter((prev) => (prev === "linked" ? "all" : "linked"))}
+        />
         <KpiMetricCard
           label="已删 / 失效"
           value={s.invalid_keys}
           tone={s.invalid_keys > 0 ? "danger" : "default"}
           hint="上游移除或停用"
           icon={<AlertTriangle className="size-3.5 text-danger" />}
+          title="点击筛选上游已删除或停用的失效密钥"
+          active={filter === "invalid"}
+          onClick={() => setFilter((prev) => (prev === "invalid" ? "all" : "invalid"))}
         />
         <KpiMetricCard
           label="倒挂 / 薄利"
@@ -390,6 +413,9 @@ export function KeyHubPanel({
           tone={s.inverted_keys > 0 ? "warning" : "default"}
           hint="低于净毛利红线"
           icon={<Coins className="size-3.5 text-warning" />}
+          title="点击筛选净毛利倒挂或薄利密钥"
+          active={filter === "inverted"}
+          onClick={() => setFilter((prev) => (prev === "inverted" ? "all" : "inverted"))}
         />
         <KpiMetricCard
           label="低价机会池"
@@ -397,6 +423,9 @@ export function KeyHubPanel({
           tone={s.arbitrage_keys > 0 ? "success" : "default"}
           hint="可替代贵号/补单点"
           icon={<Sparkles className="size-3.5 text-success" />}
+          title="点击筛选低价未接入机会密钥"
+          active={filter === "arbitrage"}
+          onClick={() => setFilter((prev) => (prev === "arbitrage" ? "all" : "arbitrage"))}
         />
         <KpiMetricCard
           label="预备池已核准"
@@ -404,6 +433,9 @@ export function KeyHubPanel({
           tone="brand"
           hint="T1 缺号自动补位"
           icon={<ShieldCheck className="size-3.5 text-brand" />}
+          title="点击筛选已核准预备池密钥"
+          active={filter === "standby"}
+          onClick={() => setFilter((prev) => (prev === "standby" ? "all" : "standby"))}
         />
       </div>
 

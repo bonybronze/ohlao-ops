@@ -1,5 +1,4 @@
-import { Fragment, type ReactNode } from "react"
-import { Link, useInRouterContext } from "react-router-dom"
+import { Fragment } from "react"
 import {
   AlertTriangle,
   ArrowDownRight,
@@ -19,6 +18,7 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { CopyButton } from "@/components/ui/copy-button"
+import { RouterSafeLink } from "@/components/ui/router-safe-link"
 import {
   Table,
   TableBody,
@@ -50,34 +50,6 @@ import {
   type ModelChangeStatus,
   type UpstreamModelChangeItem,
 } from "./types"
-
-function SafeLink({
-  to,
-  className,
-  title,
-  children,
-  onClick,
-}: {
-  to: string
-  className?: string
-  title?: string
-  children: ReactNode
-  onClick?: (e: React.MouseEvent) => void
-}) {
-  const inRouter = useInRouterContext()
-  if (inRouter) {
-    return (
-      <Link to={to} className={className} title={title} onClick={onClick}>
-        {children}
-      </Link>
-    )
-  }
-  return (
-    <a href={to} className={className} title={title} onClick={onClick}>
-      {children}
-    </a>
-  )
-}
 
 export function ChangeBadge({
   status,
@@ -265,10 +237,10 @@ function OfferQuickActions({ offer }: { offer: EnrichedUpstreamModelOffer }) {
     <div className="flex items-center justify-end gap-1">
       {offer.key_status !== "none" ? (
         <Button asChild variant="outline" size="sm" className="h-7 gap-1 rounded-[var(--ui-radius)] px-2 text-xs">
-          <SafeLink to={hubTo} title="前往全网密钥池定位该渠道分组的纳管密钥">
+          <RouterSafeLink to={hubTo} title="前往全网密钥池定位该渠道分组的纳管密钥">
             <Database className="size-3" />
             密钥池
-          </SafeLink>
+          </RouterSafeLink>
         </Button>
       ) : null}
       <Button
@@ -277,7 +249,7 @@ function OfferQuickActions({ offer }: { offer: EnrichedUpstreamModelOffer }) {
         size="sm"
         className="h-7 gap-1 rounded-[var(--ui-radius)] px-2 text-xs"
       >
-        <SafeLink
+        <RouterSafeLink
           to={keysTo}
           title={
             offer.key_status === "none"
@@ -287,12 +259,12 @@ function OfferQuickActions({ offer }: { offer: EnrichedUpstreamModelOffer }) {
         >
           <KeyRound className="size-3" />
           {offer.key_status === "none" ? "去建 Key" : "管 Key"}
-        </SafeLink>
+        </RouterSafeLink>
       </Button>
       <Button asChild variant="ghost" size="icon-sm" className="size-7 rounded-[var(--ui-radius)] text-muted-foreground hover:text-foreground">
-        <SafeLink to={pricingTo} title={`前往上游倍率核验查看「${offer.ChannelName}」实扣与毛利`}>
+        <RouterSafeLink to={pricingTo} title={`前往上游倍率核验查看「${offer.ChannelName}」实扣与毛利`}>
           <Coins className="size-3.5" />
-        </SafeLink>
+        </RouterSafeLink>
       </Button>
     </div>
   )
@@ -434,7 +406,7 @@ export function AggregatedModelsTable({
                       {item.channel_count} 渠道 · {item.offer_count} 报价
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-1">
-                      {item.channels.slice(0, 3).map((chName) => (
+                      {(item.channels ?? []).slice(0, 3).map((chName) => (
                         <Badge
                           key={chName}
                           variant="outline"
@@ -453,8 +425,8 @@ export function AggregatedModelsTable({
                           {chName}
                         </Badge>
                       ))}
-                      {item.channels.length > 3 ? (
-                        <span className="text-[0.7rem] text-muted-foreground">+{item.channels.length - 3}</span>
+                      {(item.channels?.length ?? 0) > 3 ? (
+                        <span className="text-[0.7rem] text-muted-foreground">+{(item.channels?.length ?? 0) - 3}</span>
                       ) : null}
                     </div>
                   </TableCell>
@@ -851,10 +823,10 @@ export function RecentChangesTable({
                       </Button>
                     ) : null}
                     <Button asChild variant="ghost" size="sm" className="h-7 gap-1 rounded-[var(--ui-radius)] px-2 text-xs">
-                      <SafeLink to={buildChannelKeysLink(item.channel_id, item.group_name)}>
+                      <RouterSafeLink to={buildChannelKeysLink(item.channel_id, item.group_name)}>
                         <KeyRound className="size-3" />
                         管 Key
-                      </SafeLink>
+                      </RouterSafeLink>
                     </Button>
                   </div>
                 </TableCell>

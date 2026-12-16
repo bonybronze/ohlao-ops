@@ -11,7 +11,7 @@ import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import { useSystemCapabilities } from "@/lib/queries"
 import { runViewTransition } from "@/lib/view-transition"
 
-const VALID_FILTERS = new Set<KeyHubFilter>(["all", "invalid", "arbitrage", "inverted", "unlinked", "standby"])
+const VALID_FILTERS = new Set<KeyHubFilter>(["all", "linked", "invalid", "arbitrage", "inverted", "unlinked", "standby"])
 
 export default function KeyHubPage() {
   const { isMainInstance } = useOpsWorkspace()

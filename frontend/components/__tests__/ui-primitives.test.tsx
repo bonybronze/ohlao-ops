@@ -168,6 +168,27 @@ describe('Wave 1 shared UI primitives', () => {
     expect(screen.getByText('12 / 15').className).toContain('tabular-nums')
   })
 
+  it('renders interactive KpiMetricCard as a button with aria-pressed and invokes onClick', () => {
+    const onClick = vi.fn()
+    render(
+      <KpiMetricCard
+        label="偏离官价"
+        value={27}
+        hint="涉及 58 条报价"
+        active
+        onClick={onClick}
+      />,
+    )
+
+    const button = screen.getByRole('button', { name: /偏离官价/ })
+    expect(button.getAttribute('data-slot')).toBe('card')
+    expect(button.getAttribute('aria-pressed')).toBe('true')
+    expect(button.className).toContain('cursor-pointer')
+    expect(button.className).toContain('py-0')
+    fireEvent.click(button)
+    expect(onClick).toHaveBeenCalledTimes(1)
+  })
+
   it('configures Toaster centered below header with auto-dismiss duration and omits hardcoded position in main.tsx', () => {
     const sonnerSrc = fs.readFileSync(path.resolve(__dirname, '../ui/sonner.tsx'), 'utf8')
     const mainSrc = fs.readFileSync(path.resolve(__dirname, '../../src/main.tsx'), 'utf8')

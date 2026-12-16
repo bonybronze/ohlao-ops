@@ -297,9 +297,7 @@ type groupStatusFlightResult struct {
 
 func cloneGroupStatusFlightResult(res groupStatusFlightResult) groupStatusFlightResult {
 	out := res
-	if res.items != nil {
-		out.items = append([]ohlaoGroupStatus(nil), res.items...)
-	}
+	out.items = cloneSliceNonNil(res.items)
 	return out
 }
 
@@ -441,12 +439,12 @@ func readGroupStatusCache(d *Deps, hasWindow bool, cacheKey string) ([]ohlaoGrou
 	defer d.groupStatusMu.Unlock()
 	if hasWindow {
 		if entry, ok := d.groupStatusWindowCache[cacheKey]; ok && len(entry.data) > 0 && time.Since(entry.at) < groupStatusWindowCacheTTL {
-			return append([]ohlaoGroupStatus(nil), entry.data...), entry.at, true
+			return cloneSliceNonNil(entry.data), entry.at, true
 		}
 		return nil, time.Time{}, false
 	}
 	if len(d.groupStatusCacheData) > 0 && time.Since(d.groupStatusCacheAt) < groupStatusCacheTTL {
-		return append([]ohlaoGroupStatus(nil), d.groupStatusCacheData...), d.groupStatusCacheAt, true
+		return cloneSliceNonNil(d.groupStatusCacheData), d.groupStatusCacheAt, true
 	}
 	return nil, time.Time{}, false
 }

@@ -343,4 +343,24 @@ describe('AnalysisPage', () => {
     expect(rankLink.getAttribute('href')).toBe('/analysis/channels')
     expect(screen.queryByText('渠道累计毛利排行')).toBeNull()
   })
+
+  it('does not crash when cashflow summary returns null channels after midnight reset', () => {
+    const current = mockUseOHLaoCashflowSummary()
+    mockUseOHLaoCashflowSummary.mockReturnValue({
+      ...current,
+      data: {
+        ...current.data,
+        channels: null as unknown as [],
+      },
+    })
+
+    render(
+      <MemoryRouter>
+        <AnalysisPage />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByRole('heading', { name: '渠道经营分析' })).toBeTruthy()
+    expect(screen.getByTitle('当前区间暂无上游充值变动')).toBeTruthy()
+  })
 })

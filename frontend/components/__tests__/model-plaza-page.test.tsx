@@ -365,6 +365,14 @@ describe("ModelPlazaPage (上游模型广场)", () => {
     // 确认无原生 <select>、使用自有 Table 组件
     expect(container.querySelectorAll("select").length).toBe(0)
     expect(container.querySelector('[data-slot="table"]')).toBeTruthy()
+    // 确认顶部三个导航链接按钮完整透传 Radix Slot (<Button asChild>) 样式与属性
+    for (const label of ["全网密钥池", "倍率守护", "倍率核验"]) {
+      const linkBtn = screen.getByRole("link", { name: label })
+      expect(linkBtn.getAttribute("data-slot")).toBe("button")
+      expect(linkBtn.className).toContain("inline-flex")
+      expect(linkBtn.className).toContain("border")
+      expect(linkBtn.className).toContain("h-8")
+    }
     // 确认主表展示基准官价、偏离官价告警与等效倍率
     expect(screen.getByText("入 $3 / 出 $15")).toBeTruthy()
     expect(screen.getByText("1 组偏离官价")).toBeTruthy()
@@ -388,6 +396,40 @@ describe("ModelPlazaPage (上游模型广场)", () => {
     await waitFor(() => {
       expect(screen.getByText("legacy-model")).toBeTruthy()
       expect(screen.getByText("上游分组已下架")).toBeTruthy()
+    })
+
+    // 确认全部 6 张 KPI 卡片均可点击联动
+    const kpiButtons = Array.from(container.querySelectorAll<HTMLButtonElement>('button[data-slot="card"][data-interactive="true"]'))
+    expect(kpiButtons.length).toBe(6)
+
+    apiFetchMock.mockClear()
+    fireEvent.click(screen.getByTitle("点击筛选标准价与基准官价不一致的模型"))
+    await waitFor(() => {
+      expect(
+        apiFetchMock.mock.calls.some(
+          ([path]) => typeof path === "string" && path.includes("/ohlao/upstream-models/aggregated") && path.includes("price_check=mismatch"),
+        ),
+      ).toBe(true)
+    })
+
+    apiFetchMock.mockClear()
+    fireEvent.click(screen.getByTitle("点击按渠道与分组明细查看全部报价"))
+    await waitFor(() => {
+      expect(
+        apiFetchMock.mock.calls.some(
+          ([path]) => typeof path === "string" && path.startsWith("/ohlao/upstream-models?"),
+        ),
+      ).toBe(true)
+    })
+
+    apiFetchMock.mockClear()
+    fireEvent.click(screen.getByTitle("点击查看全部聚合模型并重置筛选"))
+    await waitFor(() => {
+      expect(
+        apiFetchMock.mock.calls.some(
+          ([path]) => typeof path === "string" && path.includes("/ohlao/upstream-models/aggregated") && !path.includes("price_check="),
+        ),
+      ).toBe(true)
     })
   })
 })

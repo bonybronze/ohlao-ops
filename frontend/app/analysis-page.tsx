@@ -272,6 +272,7 @@ export default function AnalysisPage() {
     (cashflowInclusions.includeCDK ? cdkOrders : 0) +
     (cashflowInclusions.includeAdminManual ? adminManualOrders : 0) +
     (cashflowInclusions.includeBonus ? bonusCreditRecords : 0)
+  const cashflowChannels = Array.isArray(cashflowData?.channels) ? cashflowData.channels : []
   const totalCashOut = cashflowData?.cash_out?.total_paid ?? 0
   const effectiveNetCashflow = effectiveCashIn - totalCashOut
   const discountSavings = Math.max(
@@ -497,8 +498,8 @@ export default function AnalysisPage() {
                   <p
                     className="text-[0.75rem] text-muted-foreground"
                     title={
-                      cashflowData.channels.length > 0
-                        ? cashflowData.channels
+                      cashflowChannels.length > 0
+                        ? cashflowChannels
                             .map((ch) => `${ch.channel_name} ${money(ch.discounted_paid)}`)
                             .join(" · ")
                         : "当前区间暂无上游充值变动"

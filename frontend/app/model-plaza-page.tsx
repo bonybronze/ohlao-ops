@@ -1,7 +1,6 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { Link, useInRouterContext } from "react-router-dom"
 import {
   Activity,
   AlertTriangle,
@@ -25,6 +24,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { DataPagination } from "@/components/ui/data-pagination"
 import { KpiMetricCard } from "@/components/ui/kpi-metric-card"
 import { PageHeader } from "@/components/ui/page-header"
+import { RouterSafeLink } from "@/components/ui/router-safe-link"
 import { SearchInput } from "@/components/ui/search-input"
 import { Segmented } from "@/components/ui/segmented"
 import {
@@ -62,20 +62,6 @@ import { cn } from "@/lib/utils"
 
 const ALL_VALUE = "__all__"
 
-function NavButtonLink({
-  to,
-  children,
-}: {
-  to: string
-  children: React.ReactNode
-}) {
-  const inRouter = useInRouterContext()
-  if (inRouter) {
-    return <Link to={to}>{children}</Link>
-  }
-  return <a href={to}>{children}</a>
-}
-
 function totalChangesOf(counts?: ModelPlazaDiffSummary | null): number {
   if (!counts) return 0
   return (counts.added ?? 0) + (counts.price_up ?? 0) + (counts.price_down ?? 0) + (counts.changed ?? 0) + (counts.removed ?? 0)
@@ -94,6 +80,7 @@ export function ModelPlazaPage() {
   const [linkageFilter, setLinkageFilter] = useState<string>("")
   const [sortBy, setSortBy] = useState<string>("channels_desc")
   const [keyword, setKeyword] = useState("")
+  const [vendorSelectOpen, setVendorSelectOpen] = useState(false)
 
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(30)
@@ -460,22 +447,22 @@ export function ModelPlazaPage() {
         actions={
           <>
             <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs">
-              <NavButtonLink to="/channels/key-hub">
+              <RouterSafeLink to="/channels/key-hub">
                 <Database className="size-3.5" />
                 全网密钥池
-              </NavButtonLink>
+              </RouterSafeLink>
             </Button>
             <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs">
-              <NavButtonLink to="/rates">
+              <RouterSafeLink to="/rates">
                 <ShieldCheck className="size-3.5" />
                 倍率守护
-              </NavButtonLink>
+              </RouterSafeLink>
             </Button>
             <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs">
-              <NavButtonLink to="/channels/pricing">
+              <RouterSafeLink to="/channels/pricing">
                 <Coins className="size-3.5" />
                 倍率核验
-              </NavButtonLink>
+              </RouterSafeLink>
             </Button>
             <Button
               type="button"
@@ -497,12 +484,27 @@ export function ModelPlazaPage() {
           value={distinctModels}
           hint={`共 ${totalOffers} 条渠道报价`}
           icon={<Layers className="size-3.5 text-brand" />}
+          title="点击查看全部聚合模型并重置筛选"
+          active={viewMode === "aggregated" && !hasActiveFilters}
+          onClick={() => {
+            setViewMode("aggregated")
+            resetFilters()
+          }}
         />
         <KpiMetricCard
           label="覆盖渠道 / 分组"
           value={channelCount}
           hint={`${groupOptions.length} 个上游分组`}
           icon={<Boxes className="size-3.5" />}
+          title="点击按渠道与分组明细查看全部报价"
+          active={viewMode === "detail" && !priceCheckFilter && !linkageFilter && !changeFilter}
+          onClick={() => {
+            setViewMode((prev) => (prev === "detail" ? "aggregated" : "detail"))
+            setChangeFilter("")
+            setPriceCheckFilter("")
+            setLinkageFilter("")
+            setPage(1)
+          }}
         />
         <KpiMetricCard
           label="偏离官价"
@@ -510,6 +512,16 @@ export function ModelPlazaPage() {
           tone={mismatchModels > 0 ? "danger" : "default"}
           hint={mismatchOffers > 0 ? `涉及 ${mismatchOffers} 条报价` : "全部标准价与官价一致"}
           icon={<AlertTriangle className={cn("size-3.5", mismatchModels > 0 ? "text-danger" : "text-muted-foreground")} />}
+          title="点击筛选标准价与基准官价不一致的模型"
+          active={viewMode !== "changes" && priceCheckFilter === "mismatch"}
+          onClick={() => {
+            const nextMismatch = viewMode !== "changes" && priceCheckFilter === "mismatch" ? "" : "mismatch"
+            if (viewMode === "changes") setViewMode("aggregated")
+            setPriceCheckFilter(nextMismatch)
+            setChangeFilter("")
+            setSortBy(nextMismatch ? "mismatch_first" : "channels_desc")
+            setPage(1)
+          }}
         />
         <KpiMetricCard
           label="已接入 Sub2API"
@@ -518,12 +530,32 @@ export function ModelPlazaPage() {
           hint={opportunityModels > 0 ? `另有 ${opportunityModels} 个最优未接入` : "全模型已覆盖接入"}
           progressPercent={distinctModels > 0 ? (linkedModels / distinctModels) * 100 : null}
           icon={<CheckCircle2 className="size-3.5 text-success" />}
+          title="点击筛选已接入 Sub2API 的模型"
+          active={viewMode !== "changes" && linkageFilter === "linked"}
+          onClick={() => {
+            const nextLinkage = viewMode !== "changes" && linkageFilter === "linked" ? "" : "linked"
+            if (viewMode === "changes") setViewMode("aggregated")
+            setLinkageFilter(nextLinkage)
+            setChangeFilter("")
+            setPage(1)
+          }}
         />
         <KpiMetricCard
           label="覆盖厂商"
           value={vendors.length}
-          hint={topVendorsHint}
+          hint={vendor ? `当前筛选：${vendor}` : topVendorsHint}
           icon={<Tags className="size-3.5" />}
+          title="点击打开厂商下拉框按厂商筛选"
+          active={Boolean(vendor)}
+          onClick={() => {
+            if (viewMode === "changes") {
+              setViewMode("aggregated")
+              setPage(1)
+              window.setTimeout(() => setVendorSelectOpen(true), 60)
+            } else {
+              setVendorSelectOpen((prev) => !prev)
+            }
+          }}
         />
         <KpiMetricCard
           label="近 72h 异动"
@@ -548,6 +580,15 @@ export function ModelPlazaPage() {
               )}
             />
           }
+          title="点击查看近 14 天新增、涨跌与下架异动流水"
+          active={viewMode === "changes"}
+          onClick={() => {
+            setViewMode((prev) => (prev === "changes" ? "aggregated" : "changes"))
+            setChangeFilter("")
+            setPriceCheckFilter("")
+            setLinkageFilter("")
+            setPage(1)
+          }}
         />
       </div>
 
@@ -700,6 +741,8 @@ export function ModelPlazaPage() {
                 </Select>
 
                 <Select
+                  open={vendorSelectOpen}
+                  onOpenChange={setVendorSelectOpen}
                   value={vendor || ALL_VALUE}
                   onValueChange={(val) => {
                     setVendor(val === ALL_VALUE ? "" : val)

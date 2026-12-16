@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
-import { Link, useInRouterContext } from "react-router-dom"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   AlertTriangle,
   Bot,
@@ -36,6 +35,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { RouterSafeLink } from "@/components/ui/router-safe-link"
 import { EmptyState, ErrorAlert, PageLoading } from "@/components/ui/state-feedback"
 import { Switch } from "@/components/ui/switch"
 import {
@@ -47,7 +47,6 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { apiFetch } from "@/lib/api"
-import { withAppBase } from "@/lib/base-path"
 import type {
   AutopilotMode,
   OHLaoAutopilotAction,
@@ -150,22 +149,6 @@ function advisoryActionDestination(action: OHLaoAutopilotAction): { to: string; 
     }
   }
   return null
-}
-
-function SafeNavLink({ to, className, children }: { to: string; className?: string; children: ReactNode }) {
-  const inRouter = useInRouterContext()
-  if (inRouter) {
-    return (
-      <Link to={to} className={className}>
-        {children}
-      </Link>
-    )
-  }
-  return (
-    <a href={withAppBase(to)} className={className}>
-      {children}
-    </a>
-  )
 }
 
 const PENDING_PAGE_SIZES = [8, 15, 30]
@@ -287,7 +270,7 @@ export function AutopilotInboxPanel({
   }, [loadOverview])
 
   const handleClearPending = useCallback(async () => {
-    const total = overview?.pending_actions.length ?? 0
+    const total = overview?.pending_actions?.length ?? 0
     if (total === 0) {
       toast.info("当前没有待办建议")
       return
@@ -312,7 +295,7 @@ export function AutopilotInboxPanel({
     } finally {
       setClearingPending(false)
     }
-  }, [confirm, loadOverview, overview?.pending_actions.length])
+  }, [confirm, loadOverview, overview?.pending_actions?.length])
 
   const handleAction = useCallback(
     async (action: OHLaoAutopilotAction, op: "apply" | "rollback" | "dismiss") => {
@@ -436,17 +419,19 @@ export function AutopilotInboxPanel({
       setBusyLockGroupID(groupID)
       setOverview((prev) => {
         if (!prev) return prev
+        const prevPending = prev.pending_actions ?? []
         const remainingPending = nextLocked
-          ? prev.pending_actions.filter((item) => !(item.kind === "priority_inverted" && item.group_id === groupID))
-          : prev.pending_actions
-        const removedCount = prev.pending_actions.length - remainingPending.length
-        const nextMatrix = prev.matrix.map((row) => {
+          ? prevPending.filter((item) => !(item.kind === "priority_inverted" && item.group_id === groupID))
+          : prevPending
+        const removedCount = prevPending.length - remainingPending.length
+        const nextMatrix = (prev.matrix ?? []).map((row) => {
           if (row.group_id !== groupID) return row
+          const rowIssues = row.issues ?? []
           return {
             ...row,
             priority_order_locked: nextLocked,
             priority_inverted: nextLocked ? false : row.priority_inverted,
-            issues: nextLocked ? row.issues.filter((msg) => !msg.includes("优先级倒挂")) : row.issues,
+            issues: nextLocked ? rowIssues.filter((msg) => !msg.includes("优先级倒挂")) : rowIssues,
           }
         })
         return {
@@ -585,7 +570,7 @@ export function AutopilotInboxPanel({
     const kw = matrixSearch.trim().toLowerCase()
     return matrixRows.filter((row) => {
       if (matrixFilter === "single" && !row.single_provider_risk) return false
-      if (matrixFilter === "issues" && !(row.issues.length > 0 || row.single_provider_risk)) return false
+      if (matrixFilter === "issues" && !((row.issues?.length ?? 0) > 0 || row.single_provider_risk)) return false
       if (!kw) return true
       return `${row.group_name} ${row.platform} #${row.group_id} ${(row.issues ?? []).join(" ")}`.toLowerCase().includes(kw)
     })
@@ -682,6 +667,13 @@ export function AutopilotInboxPanel({
           tone={sum.p0_pending_count > 0 ? "danger" : sum.pending_action_count > 0 ? "warning" : "success"}
           hint={sum.p0_pending_count > 0 ? `含 ${sum.p0_pending_count} 条 P0 紧急` : "可一键采纳"}
           icon={<ShieldAlert className="size-3.5 text-warning" />}
+          title="点击查看全部待办变动建议"
+          active={workspaceTab === "pending" && pendingFilter === "all" && pendingKind === "all"}
+          onClick={() => {
+            setWorkspaceTab("pending")
+            setPendingFilter("all")
+            setPendingKind("all")
+          }}
         />
         <KpiMetricCard
           label="24h 自动止损"
@@ -689,6 +681,9 @@ export function AutopilotInboxPanel({
           tone="brand"
           hint={`10m 熔断配额 ${overview?.blast_radius_used_10m ?? 0}/${policyDraft?.blast_radius_max_per_10m ?? 6}`}
           icon={<Bot className="size-3.5 text-brand" />}
+          title="点击查看执行审计与回滚记录"
+          active={workspaceTab === "audit"}
+          onClick={() => setWorkspaceTab("audit")}
         />
         <KpiMetricCard
           label="单点上游组"
@@ -696,18 +691,36 @@ export function AutopilotInboxPanel({
           tone={sum.single_provider_count > 0 ? "danger" : "success"}
           hint={`共 ${sum.total_groups} 个盈利分组`}
           icon={<AlertTriangle className="size-3.5 text-danger" />}
+          title="点击查看分组体检矩阵中的单点上游组"
+          active={workspaceTab === "matrix" && matrixFilter === "single"}
+          onClick={() => {
+            setWorkspaceTab("matrix")
+            setMatrixFilter("single")
+          }}
         />
         <KpiMetricCard
           label="优先级倒挂组"
           value={sum.priority_invert_count}
           tone={sum.priority_invert_count > 0 ? "warning" : "default"}
           hint="便宜号排在贵号后"
+          title="点击筛选优先级倒挂待办建议"
+          active={workspaceTab === "pending" && pendingKind === "priority"}
+          onClick={() => {
+            setWorkspaceTab("pending")
+            setPendingKind((prev) => (prev === "priority" ? "all" : "priority"))
+          }}
         />
         <KpiMetricCard
           label="贵杂号拖累组"
           value={sum.cost_drag_count}
           tone={sum.cost_drag_count > 0 ? "warning" : "default"}
           hint="移出可大幅提毛利"
+          title="点击筛选贵杂号拖累待办建议"
+          active={workspaceTab === "pending" && pendingKind === "cost_drag"}
+          onClick={() => {
+            setWorkspaceTab("pending")
+            setPendingKind((prev) => (prev === "cost_drag" ? "all" : "cost_drag"))
+          }}
         />
         <KpiMetricCard
           label="空白模型映射"
@@ -715,6 +728,12 @@ export function AutopilotInboxPanel({
           tone={sum.empty_model_map_count > 0 ? "warning" : "default"}
           hint="404→503 高危口子"
           icon={<ShieldCheck className="size-3.5 text-success" />}
+          title="点击查看分组体检矩阵中的异常分组"
+          active={workspaceTab === "matrix" && matrixFilter === "issues"}
+          onClick={() => {
+            setWorkspaceTab("matrix")
+            setMatrixFilter("issues")
+          }}
         />
       </div>
 
@@ -1205,10 +1224,10 @@ export function AutopilotInboxPanel({
                                 variant="outline"
                                 className="h-8 gap-1.5 rounded-[var(--ui-radius)] px-3 text-xs"
                               >
-                                <SafeNavLink to={dest.to}>
+                                <RouterSafeLink to={dest.to}>
                                   <ExternalLink className="size-3.5" />
                                   {dest.label}
-                                </SafeNavLink>
+                                </RouterSafeLink>
                               </Button>
                             )
                           })()}
@@ -1374,11 +1393,11 @@ export function AutopilotInboxPanel({
                               </span>
                             </TableCell>
                             <TableCell className="whitespace-normal pr-4 align-middle text-[0.8125rem] leading-5">
-                              {row.issues.length === 0 ? (
+                              {(row.issues?.length ?? 0) === 0 ? (
                                 <span className="font-medium text-success">多厂商且毛利健康</span>
                               ) : (
                                 <div className="space-y-1">
-                                  {row.issues.map((issue) => (
+                                  {(row.issues ?? []).map((issue) => (
                                     <div key={issue} className="text-warning">
                                       · {issue}
                                     </div>
