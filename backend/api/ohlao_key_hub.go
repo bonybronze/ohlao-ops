@@ -618,7 +618,7 @@ func fetchUpstreamModelsList(ctx context.Context, platform, baseURL, apiKey stri
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "ohlao-ops-model-sync/1.6")
+	req.Header.Set("User-Agent", "ops-model-sync/1.9")
 	if plat == "anthropic" && strings.Contains(strings.ToLower(base), "api.anthropic.com") {
 		req.Header.Set("x-api-key", apiKey)
 		req.Header.Set("anthropic-version", "2023-06-01")
@@ -787,7 +787,7 @@ func syncActiveSub2APIUpstreamModels(ctx context.Context, d *Deps, filterGroupID
 				} else if dryRun {
 					item.Status = "updated"
 				} else {
-					if uErr := extWriter.SetAccountModelMapping(ctx, a.ID, nextMap, "ohlao-ops key-hub model sync"); uErr != nil {
+					if uErr := extWriter.SetAccountModelMapping(ctx, a.ID, nextMap, "ops key-hub model sync"); uErr != nil {
 						item.Status = "failed"
 						item.Error = uErr.Error()
 					} else {

@@ -275,7 +275,15 @@ export function SecurityDetailTabs({
                     </div>
                     <p className="text-xs text-muted-foreground">{ip.plain_hint}</p>
                     <p className="font-mono text-[0.75rem] text-muted-foreground tabular-nums">
-                      总命中 {ip.total_hits} · 网关拒绝 {ip.reject_hits} · 登录401 {ip.auth_401_hits} · 无效 Key {ip.invalid_key_hits} · 废弃分组 {ip.group_deleted_hits ?? 0} · 非法模型 {ip.model_not_allowed_hits ?? 0} · 接口调用 {ip.usage_requests} · 最近 {relativeTime(ip.last_seen_at)}
+                      总命中 {ip.total_hits} · 网关拒绝 {ip.reject_hits} · 登录401 {ip.auth_401_hits} · 无效 Key {ip.invalid_key_hits}
+                      {(ip.disabled_key_hits ?? 0) > 0 ? `（停用 ${ip.disabled_key_hits}）` : ""}
+                      {(ip.missing_key_hits ?? 0) > 0 ? `（缺Key ${ip.missing_key_hits}）` : ""}
+                      {(ip.peak_hits_per_min ?? 0) > 0 ? ` · 峰值 ${ip.peak_hits_per_min}/分` : ""}
+                      {(ip.active_minutes ?? 0) > 0 ? ` · 活跃 ${ip.active_minutes}分` : ""}
+                      {typeof ip.historical_usage_30d === "number" && ip.historical_usage_30d > 0 ? ` · 30天正常调用 ${ip.historical_usage_30d}` : ""}
+                      {(ip.distinct_key_count ?? 0) > 0 ? ` · 涉及Key ${ip.distinct_key_count}` : ""}
+                      {(ip.route_families?.length ?? 0) > 0 ? ` · 路径 ${ip.route_families?.join("/")}` : ""}
+                      {" · "}废弃分组 {ip.group_deleted_hits ?? 0} · 非法模型 {ip.model_not_allowed_hits ?? 0} · 接口调用 {ip.usage_requests} · 最近 {relativeTime(ip.last_seen_at)}
                     </p>
                   </div>
                   <div className="flex shrink-0 flex-wrap items-center gap-2">

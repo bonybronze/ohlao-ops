@@ -18,7 +18,7 @@ func TestOHLaoRechargeLedgerReturnsPersistentBaselineAndRangeDelta(t *testing.T)
 	rates := storage.NewRates(db)
 	balance := 6.6578
 	channel := &storage.Channel{
-		Name:           "聪明 Sub2API",
+		Name:           "Upstream-D Sub2API",
 		Type:           storage.ChannelTypeSub2API,
 		SiteURL:        "https://example.com",
 		Username:       "ops@example.com",

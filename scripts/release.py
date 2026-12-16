@@ -20,6 +20,8 @@ from datetime import datetime, timezone
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 PRIVATE_KEY_RE = re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----")
+PERSONAL_EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@(?:qq|163|126|foxmail|sina|yeah)\.(?:com|net)\b", re.IGNORECASE)
+LOCAL_WORKSPACE_PATH_RE = re.compile(r"[A-Za-z]:\\(?:wiki|Users)\\", re.IGNORECASE)
 FORBIDDEN_TRACKED_FILES = {".env", ".env.production", "config.yaml", "data/config.yaml"}
 
 AUDIT_RULES: list[tuple[str, re.Pattern[str]]] = [
@@ -85,8 +87,9 @@ def scan_tracked_audit() -> list[dict[str, object]]:
         p = ROOT / rel_norm
         if not p.is_file() or p.stat().st_size > 2 * 1024 * 1024:
             continue
-        if rel_norm == "scripts/release.py" or rel_norm.endswith("_test.go") or rel_norm.endswith(".test.ts") or rel_norm.endswith(".test.tsx"):
+        if rel_norm == "scripts/release.py":
             continue
+        is_test_file = rel_norm.endswith("_test.go") or rel_norm.endswith(".test.ts") or rel_norm.endswith(".test.tsx")
         try:
             text = p.read_text(encoding="utf-8")
         except UnicodeDecodeError:
@@ -94,6 +97,12 @@ def scan_tracked_audit() -> list[dict[str, object]]:
         for lineno, line in enumerate(text.splitlines(), 1):
             if PRIVATE_KEY_RE.search(line):
                 findings.append({"file": rel_norm, "rule": "private_key_block", "line": lineno})
+            if m := PERSONAL_EMAIL_RE.search(line):
+                findings.append({"file": rel_norm, "rule": "personal_email_address", "line": lineno, "match": m.group(0)})
+            if m := LOCAL_WORKSPACE_PATH_RE.search(line):
+                findings.append({"file": rel_norm, "rule": "local_workspace_path", "line": lineno, "match": m.group(0)})
+            if is_test_file:
+                continue
             if (
                 rel_norm == "README.md"
                 or rel_norm.startswith("docs/")

@@ -38,11 +38,28 @@ type newapiPlazaItem struct {
 	DoubaoVideoOutputPricing []map[string]any `json:"doubao_video_output_pricing"`
 }
 
+type plazaPage struct {
+	Success    *bool `json:"success"`
+	Complete   *bool `json:"complete"`
+	Partial    bool  `json:"partial"`
+	HasMore    bool  `json:"has_more"`
+	Page       int   `json:"page"`
+	Pages      int   `json:"pages"`
+	TotalPages int   `json:"total_pages"`
+	Total      int   `json:"total"`
+}
+
+func (page plazaPage) incomplete(rows int) bool {
+	return (page.Complete != nil && !*page.Complete) || page.Partial || page.HasMore ||
+		page.Page > 1 || page.Pages > 1 || page.TotalPages > 1 || page.Total > rows
+}
+
 type newapiPlazaPayload struct {
-	Data        []newapiPlazaItem             `json:"data"`
-	GroupRatio  map[string]float64            `json:"group_ratio"`
-	UsableGroup map[string]json.RawMessage    `json:"usable_group"`
-	Vendors     []newapiPlazaVendor           `json:"vendors"`
+	plazaPage
+	Data        []newapiPlazaItem          `json:"data"`
+	GroupRatio  map[string]float64         `json:"group_ratio"`
+	UsableGroup map[string]json.RawMessage `json:"usable_group"`
+	Vendors     []newapiPlazaVendor        `json:"vendors"`
 }
 
 // GetModelPlaza 抓取 newapi 的模型广场（GET /api/pricing，公开接口，不需要登录态）。
@@ -50,7 +67,7 @@ func (c *Client) GetModelPlaza(ctx context.Context, ch *connector.Channel, sessi
 	site := strings.TrimRight(ch.SiteURL, "/")
 	raw, err := c.getRaw(ctx, site+"/api/pricing", nil)
 	if err != nil {
-		// 部分站点（如 llmnex）的 /api/pricing 要求登录态，公开访问返回 401。
+		// 部分站点的 /api/pricing 要求登录态，公开访问返回 401。
 		var statusErr *connector.HTTPStatusErr
 		if errors.As(err, &statusErr) && statusErr.StatusCode == http.StatusUnauthorized && session != nil &&
 			(strings.TrimSpace(session.AccessToken) != "" || strings.TrimSpace(session.Cookie) != "") {
@@ -65,27 +82,24 @@ func (c *Client) GetModelPlaza(ctx context.Context, ch *connector.Channel, sessi
 	}
 
 	var root struct {
-		Success bool   `json:"success"`
 		Message string `json:"message"`
 		newapiPlazaPayload
 	}
+	var outer plazaPage
 	if err := json.Unmarshal(raw, &root); err != nil {
-		return nil, fmt.Errorf("newapi pricing decode: %w", err)
-	}
-	if !root.Success && len(root.Data) == 0 {
 		// 兼容 {success, data:{data:[...], group_ratio:..., vendors:...}} 的包一层结构。
 		var nested struct {
-			Success bool               `json:"success"`
+			plazaPage
 			Message string             `json:"message"`
 			Data    newapiPlazaPayload `json:"data"`
 		}
-		if err := json.Unmarshal(raw, &nested); err == nil && len(nested.Data.Data) > 0 {
-			root.Data = nested.Data.Data
-			root.GroupRatio = nested.Data.GroupRatio
-			root.Vendors = nested.Data.Vendors
-			root.Success = nested.Success
-			root.Message = nested.Message
+		if nestedErr := json.Unmarshal(raw, &nested); nestedErr != nil || nested.Data.Data == nil {
+			return nil, fmt.Errorf("newapi pricing decode: %w", err)
 		}
+		outer, root.Message, root.newapiPlazaPayload = nested.plazaPage, nested.Message, nested.Data
+	}
+	if (outer.Success != nil && !*outer.Success) || (root.Success != nil && !*root.Success) {
+		return nil, fmt.Errorf("newapi pricing: success=false: %s", strings.TrimSpace(root.Message))
 	}
 	if len(root.Data) == 0 {
 		if strings.TrimSpace(root.Message) != "" {
@@ -101,11 +115,13 @@ func (c *Client) GetModelPlaza(ctx context.Context, ch *connector.Channel, sessi
 		}
 	}
 
-	out := &connector.ModelPlazaResult{Complete: true, Items: []connector.ModelPlazaModel{}}
+	complete := !outer.incomplete(len(root.Data)) && !root.incomplete(len(root.Data))
+	out := &connector.ModelPlazaResult{Complete: complete, Items: []connector.ModelPlazaModel{}}
 	groupSeen := map[string]bool{}
 	for _, item := range root.Data {
 		name := strings.TrimSpace(item.ModelName)
 		if name == "" {
+			out.Complete = false
 			continue
 		}
 		groups := normalizePlazaGroups(item.EnableGroups)
@@ -201,7 +217,8 @@ func newapiGroupMeta(raw json.RawMessage) (float64, string) {
 	return 0, ""
 }
 
-func normalizePlazaGroups(values []string) []string {	out := make([]string, 0, len(values))
+func normalizePlazaGroups(values []string) []string {
+	out := make([]string, 0, len(values))
 	seen := map[string]bool{}
 	for _, value := range values {
 		value = strings.TrimSpace(value)

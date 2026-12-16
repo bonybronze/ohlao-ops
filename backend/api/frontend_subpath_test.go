@@ -17,7 +17,7 @@ func TestRegisterFrontendRuntimeSubpath(t *testing.T) {
 
 	dist := fstest.MapFS{
 		"index.html": {
-			Data: []byte(`<!doctype html><html><head><title>OHLao Ops</title><link rel="icon" href="./icon.svg" /><script type="module" src="./assets/app-123.js"></script><link rel="stylesheet" href="./assets/app-123.css"></head><body><div id="root"></div></body></html>`),
+			Data: []byte(`<!doctype html><html><head><title>OPS</title><link rel="icon" href="./icon.svg" /><script type="module" src="./assets/app-123.js"></script><link rel="stylesheet" href="./assets/app-123.css"></head><body><div id="root"></div></body></html>`),
 		},
 		"assets/app-123.js": {
 			Data: []byte(`console.log("ok");`),
@@ -120,7 +120,7 @@ func TestRegisterFrontendRuntimeSubpath(t *testing.T) {
 		t.Setenv("OPS_BASE_PATH", "")
 		t.Setenv("SERVER_BASE_URL", "")
 
-		largeHTML := `<!doctype html><html><head><title>OHLao Ops</title><script type="module" src="./assets/app-123.js"></script></head><body>` +
+		largeHTML := `<!doctype html><html><head><title>OPS</title><script type="module" src="./assets/app-123.js"></script></head><body>` +
 			strings.Repeat("<div>ohlao-ops</div>", 80) + `</body></html>`
 		largeDist := fstest.MapFS{
 			"index.html":        {Data: []byte(largeHTML)},

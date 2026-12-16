@@ -786,7 +786,7 @@ func configSearchPaths() []string {
 }
 
 func setDefaults(v *viper.Viper) {
-	v.SetDefault("app.title", "OHLao Ops")
+	v.SetDefault("app.title", "OPS")
 	v.SetDefault("app.notificationPrefix", "[AI 聚合监控] ")
 	v.SetDefault("app.repoURL", "https://github.com/margetrp-hub/ohlao-ops")
 	v.SetDefault("app.latestReleaseURL", "https://api.github.com/repos/margetrp-hub/ohlao-ops/releases/latest")

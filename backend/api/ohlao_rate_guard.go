@@ -20,7 +20,8 @@ import (
 )
 
 const (
-	ohlaoRateGuardReasonPrefix   = "pause from OHLao Ops rate guard:"
+	ohlaoRateGuardReasonPrefix   = "pause from OPS rate guard:"
+	ohlaoLegacyRateGuardReason   = "pause from OHLao Ops rate guard:"
 	ohlaoLegacyRateMonitorReason = "pause from OHLao Ops rate monitor:"
 	ohlaoRateGuardMarginEpsilon  = 0.0001
 	ohlaoRateGuardInversionLimit = 0.01
@@ -1052,9 +1053,9 @@ func migrateOHLaoLegacyRateGuardPausesBatch(ctx context.Context, db *sql.DB, wri
 	rows, err := db.QueryContext(ctx, `
 		select id from accounts
 		where deleted_at is null and status = 'active' and schedulable = false
-		  and (btrim(temp_unschedulable_reason) like $1 or btrim(temp_unschedulable_reason) like $2)
+		  and (btrim(temp_unschedulable_reason) like $1 or btrim(temp_unschedulable_reason) like $2 or btrim(temp_unschedulable_reason) like $3)
 		order by id
-	`, ohlaoRateGuardReasonPrefix+"%", ohlaoLegacyRateMonitorReason+"%")
+	`, ohlaoRateGuardReasonPrefix+"%", ohlaoLegacyRateGuardReason+"%", ohlaoLegacyRateMonitorReason+"%")
 	if err != nil {
 		return result, err
 	}
@@ -1131,7 +1132,7 @@ func migrateOHLaoLegacyRateGuardAccount(ctx context.Context, writer sub2api.Writ
 	_, err := writer.ClearLegacyRateGuardPause(
 		ctx,
 		accountID,
-		[]string{ohlaoRateGuardReasonPrefix, ohlaoLegacyRateMonitorReason},
+		[]string{ohlaoRateGuardReasonPrefix, ohlaoLegacyRateGuardReason, ohlaoLegacyRateMonitorReason},
 		invertedGroupIDs,
 		map[string]any{
 			"source": ohlaoRateGuardSource,
@@ -1144,6 +1145,7 @@ func migrateOHLaoLegacyRateGuardAccount(ctx context.Context, writer sub2api.Writ
 func isOHLaoRateGuardReason(reason string) bool {
 	reason = strings.TrimSpace(reason)
 	return strings.HasPrefix(reason, ohlaoRateGuardReasonPrefix) ||
+		strings.HasPrefix(reason, ohlaoLegacyRateGuardReason) ||
 		strings.HasPrefix(reason, ohlaoLegacyRateMonitorReason)
 }
 

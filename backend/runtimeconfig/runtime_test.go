@@ -161,7 +161,7 @@ func TestApplyFromFileAuthFailureAndRecovery(t *testing.T) {
 
 func TestBuildNotifyPolicyIncludesRateMarginInversionCooldown(t *testing.T) {
 	cfg := &config.Config{
-		App: config.AppConfig{NotificationPrefix: "OHLao Ops"},
+		App: config.AppConfig{NotificationPrefix: "OPS"},
 		Notifications: config.NotificationsConfig{
 			RateMarginInversionCooldownMinutes: 45,
 			BalanceLowCooldownMinutes:          60,
@@ -172,7 +172,7 @@ func TestBuildNotifyPolicyIncludesRateMarginInversionCooldown(t *testing.T) {
 	if policy.RateMarginInversionCooldown != 45*time.Minute {
 		t.Fatalf("RateMarginInversionCooldown = %v, want 45m", policy.RateMarginInversionCooldown)
 	}
-	if policy.BalanceLowCooldown != 60*time.Minute || policy.NotificationPrefix != "OHLao Ops" || policy.SendMaxAttempts != 3 {
+	if policy.BalanceLowCooldown != 60*time.Minute || policy.NotificationPrefix != "OPS" || policy.SendMaxAttempts != 3 {
 		t.Fatalf("unexpected built policy: %+v", policy)
 	}
 }

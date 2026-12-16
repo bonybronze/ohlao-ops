@@ -169,7 +169,7 @@ func TestRecordChannelRechargeSnapshotOnlyAppendsCumulativeChanges(t *testing.T)
 	base := time.Date(2026, 7, 20, 9, 0, 0, 0, time.UTC)
 	baseline := &ChannelRechargeSnapshot{
 		ChannelID:   6,
-		ChannelName: "聪明 Sub2API",
+		ChannelName: "Upstream-D Sub2API",
 		TotalAmount: 710,
 		Source:      "user_profile_total",
 		Complete:    true,
@@ -182,7 +182,7 @@ func TestRecordChannelRechargeSnapshotOnlyAppendsCumulativeChanges(t *testing.T)
 
 	duplicate := &ChannelRechargeSnapshot{
 		ChannelID:   6,
-		ChannelName: "聪明 Sub2API",
+		ChannelName: "Upstream-D Sub2API",
 		TotalAmount: 710,
 		Source:      "user_profile_total",
 		Complete:    true,
@@ -195,7 +195,7 @@ func TestRecordChannelRechargeSnapshotOnlyAppendsCumulativeChanges(t *testing.T)
 
 	recharge := &ChannelRechargeSnapshot{
 		ChannelID:   6,
-		ChannelName: "聪明 Sub2API",
+		ChannelName: "Upstream-D Sub2API",
 		TotalAmount: 760,
 		Source:      "user_profile_total",
 		Complete:    true,
@@ -208,7 +208,7 @@ func TestRecordChannelRechargeSnapshotOnlyAppendsCumulativeChanges(t *testing.T)
 
 	correction := &ChannelRechargeSnapshot{
 		ChannelID:   6,
-		ChannelName: "聪明 Sub2API",
+		ChannelName: "Upstream-D Sub2API",
 		TotalAmount: 755,
 		Source:      "redeem_history",
 		Complete:    false,

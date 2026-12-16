@@ -403,7 +403,7 @@ describe("KeyHubPanel & AutopilotInboxPanel", () => {
               kind: "arbitrage_opportunity",
               severity: "p1",
               status: "pending",
-              title: "低价套利机会：麻豆·UF专属组",
+              title: "低价套利机会：Upstream-B·专属组",
               summary: "可前往密钥管理一键建号同步上线。",
               deep_link: "/channels/keys?channel_id=8",
               group_id: 103,

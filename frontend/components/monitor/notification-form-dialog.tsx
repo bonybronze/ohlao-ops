@@ -793,7 +793,7 @@ function ConfigFields({ type, cfg, updateCfg, disabled, isEdit }: ConfigFieldsPr
               <Label htmlFor="wh-source" className="text-xs">来源标识（可选）</Label>
               <Input
                 id="wh-source"
-                placeholder="ohlao-ops"
+                placeholder="ops"
                 value={cfg.source}
                 onChange={(e) => updateCfg({ source: e.target.value })}
                 disabled={disabled}

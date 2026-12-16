@@ -498,7 +498,7 @@ func ohlaoInternalUserEmails() []string {
 	if fromEnv := parseInternalUserEmailsEnv(); len(fromEnv) > 0 {
 		return fromEnv
 	}
-	return []string{"7066237@qq.com"}
+	return []string{}
 }
 
 func isOHLaoLocalPoolBaseURL(raw string) bool {

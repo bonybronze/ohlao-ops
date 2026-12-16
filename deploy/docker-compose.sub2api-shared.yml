@@ -22,7 +22,7 @@ services:
     command: ["-config", "/app/data/config.yaml"]
     environment:
       TZ: ${TZ:-Asia/Shanghai}
-      APP_TITLE: ${APP_TITLE:-OHLao Ops}
+      APP_TITLE: ${APP_TITLE:-OPS}
       SERVER_PORT: 8418
       OPS_BASE_PATH: ${OPS_BASE_PATH:-}
       DATABASE_DRIVER: postgres

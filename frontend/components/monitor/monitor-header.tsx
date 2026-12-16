@@ -106,7 +106,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
   const [savingMainInstance, setSavingMainInstance] = useState(false)
   const [mainInstanceDialogOpen, setMainInstanceDialogOpen] = useState(false)
 
-  const appTitle = appVersion.data?.title?.trim() || "OHLao Ops"
+  const appTitle = appVersion.data?.title?.trim() || "OPS"
   const latestVersion = appVersion.data?.latest_version?.trim()
   const updateAvailable = Boolean(appVersion.data?.update_available && latestVersion)
   const updateURL = safeExternalURL(appVersion.data?.release_url) || safeExternalURL(appVersion.data?.repo_url)

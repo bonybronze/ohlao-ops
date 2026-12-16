@@ -189,7 +189,7 @@ func ohlaoSetAccountSchedulable(c *gin.Context, schedulable bool) {
 	_ = c.ShouldBindJSON(&in)
 	reason := strings.TrimSpace(in.Reason)
 	if reason == "" {
-		reason = "manual action from OHLao Ops"
+		reason = "manual action from OPS"
 	}
 
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
@@ -221,7 +221,7 @@ func ohlaoSetAccountActive(c *gin.Context) {
 	}
 	reason := strings.TrimSpace(in.Reason)
 	if reason == "" {
-		reason = "manual account status update from OHLao Ops"
+		reason = "manual account status update from OPS"
 	}
 
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
@@ -263,7 +263,7 @@ func ohlaoSetAccountPriority(c *gin.Context) {
 	}
 	reason := strings.TrimSpace(in.Reason)
 	if reason == "" {
-		reason = "manual priority update from OHLao Ops"
+		reason = "manual priority update from OPS"
 	}
 
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
@@ -342,7 +342,7 @@ func ohlaoSetAccountRateGuardExemption(c *gin.Context, d *Deps) {
 	}
 	reason := strings.TrimSpace(in.Reason)
 	if reason == "" {
-		reason = "manual rate guard exemption from OHLao Ops"
+		reason = "manual rate guard exemption from OPS"
 	}
 
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 8*time.Second)

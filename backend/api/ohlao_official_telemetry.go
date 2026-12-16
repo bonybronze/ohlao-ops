@@ -260,7 +260,7 @@ func (c *ohlaoOfficialStatusCache) fetchAtlassianStatuspage(ctx context.Context,
 		return officialRawSnapshot{}, err
 	}
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "OHLao-Ops-Telemetry/1.6")
+	req.Header.Set("User-Agent", "OPS-Telemetry/1.9")
 	resp, err := c.client.Do(req)
 	if err != nil {
 		return officialRawSnapshot{}, err
@@ -300,7 +300,7 @@ func (c *ohlaoOfficialStatusCache) fetchGoogleCloudStatus(ctx context.Context, e
 		return officialRawSnapshot{}, err
 	}
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "OHLao-Ops-Telemetry/1.6")
+	req.Header.Set("User-Agent", "OPS-Telemetry/1.9")
 	resp, err := c.client.Do(req)
 	if err != nil {
 		return officialRawSnapshot{}, err

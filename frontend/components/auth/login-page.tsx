@@ -21,7 +21,7 @@ export function LoginPage() {
   const [submitting, setSubmitting] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const appTitle = appVersion.data?.title?.trim() || "OHLao Ops"
+  const appTitle = appVersion.data?.title?.trim() || "OPS"
 
   useEffect(() => {
     const savedUsername = safeStorageGet(REMEMBERED_USERNAME_KEY)

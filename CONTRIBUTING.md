@@ -1,6 +1,6 @@
 # 贡献指南（Contributing）
 
-欢迎向 **OHLao Ops** 提交 Issue 和 Pull Request！本工具致力于服务 AI API 中转站长群体，让上游监控、倍率守护与财务核账更加清晰稳定。
+欢迎向 **OPS** 提交 Issue 和 Pull Request！本工具致力于服务 AI API 中转站长群体，让上游监控、倍率守护与财务核账更加清晰稳定。
 
 ## 开发环境准备
 

@@ -408,7 +408,7 @@ func TestDailyAccountingCollectsUpstreamUsagePageStats(t *testing.T) {
 	db := openTestDB(t)
 	channels := storage.NewChannels(db)
 	channelRow := &storage.Channel{
-		Name: "麻豆 Sub2API", Type: storage.ChannelTypeSub2API, SiteURL: upstream.URL,
+		Name: "Upstream-B Sub2API", Type: storage.ChannelTypeSub2API, SiteURL: upstream.URL,
 		Username: "test", PasswordCipher: "cipher", MonitorEnabled: true,
 	}
 	if err := channels.Create(channelRow); err != nil {

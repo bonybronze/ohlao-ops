@@ -225,7 +225,7 @@ export default function AnalysisPage() {
       const url = URL.createObjectURL(blob)
       const anchor = document.createElement("a")
       anchor.href = url
-      anchor.download = `OHLao经营分析-${historySnapshot?.range_label ?? analysisRange}-${shanghaiDate()}.xlsx`
+      anchor.download = `OPS经营分析-${historySnapshot?.range_label ?? analysisRange}-${shanghaiDate()}.xlsx`
       anchor.click()
       setTimeout(() => URL.revokeObjectURL(url), 1000)
     } catch (error) {

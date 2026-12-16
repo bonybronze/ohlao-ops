@@ -273,3 +273,94 @@ func TestBuildGlossaryCoversCommonStatusCodes(t *testing.T) {
 		}
 	}
 }
+
+func TestBuildIPSuspicionVerdictEvidenceBased(t *testing.T) {
+	policy := DefaultPolicy()
+
+	t.Run("old client with 30d history", func(t *testing.T) {
+		item := &SuspiciousIPItem{
+			ClientIP:           "198.51.100.11",
+			RejectHits:         80,
+			InvalidKeyHits:     80,
+			ActiveMinutes:      40,
+			PeakHitsPerMin:     3,
+			HistoricalUsage30d: 1200,
+			RouteFamilies:      []string{"other"},
+		}
+		kind, label, hint := buildIPSuspicionVerdict(item)
+		item.VerdictKind = kind
+		if kind != "old_client_retry" || !strings.Contains(label, "老客户端") || !strings.Contains(hint, "近 30 天正常调用 1200 次") {
+			t.Fatalf("unexpected verdict: kind=%s label=%s hint=%s", kind, label, hint)
+		}
+		if risk := classifySuspiciousIPRisk(item, policy); risk != SeverityWarning {
+			t.Fatalf("expected warning risk for old client retry, got %s", risk)
+		}
+	})
+
+	t.Run("stranger steady polling script", func(t *testing.T) {
+		item := &SuspiciousIPItem{
+			ClientIP:       "198.51.100.12",
+			RejectHits:     100,
+			InvalidKeyHits: 100,
+			ActiveMinutes:  48,
+			PeakHitsPerMin: 3,
+			RouteFamilies:  []string{"other"},
+		}
+		kind, label, hint := buildIPSuspicionVerdict(item)
+		item.VerdictKind = kind
+		if kind != "steady_script_retry" || !strings.Contains(label, "匀速重试") || !strings.Contains(hint, "峰值 3 次/分") || strings.Contains(hint, "多为旧客户端") {
+			t.Fatalf("unexpected verdict: kind=%s label=%s hint=%s", kind, label, hint)
+		}
+		if risk := classifySuspiciousIPRisk(item, policy); risk != SeverityWarning {
+			t.Fatalf("expected warning risk for steady low-rate retry, got %s", risk)
+		}
+	})
+
+	t.Run("high-rate dictionary brute force", func(t *testing.T) {
+		item := &SuspiciousIPItem{
+			ClientIP:       "198.51.100.13",
+			RejectHits:     120,
+			InvalidKeyHits: 120,
+			ActiveMinutes:  3,
+			PeakHitsPerMin: 55,
+			RouteFamilies:  []string{"chat_completions", "models"},
+		}
+		kind, label, hint := buildIPSuspicionVerdict(item)
+		item.VerdictKind = kind
+		if kind != "key_brute_force" || !strings.Contains(label, "爆破") || !strings.Contains(hint, "峰值 55 次/分") {
+			t.Fatalf("unexpected verdict: kind=%s label=%s hint=%s", kind, label, hint)
+		}
+		if risk := classifySuspiciousIPRisk(item, policy); risk != SeverityCritical {
+			t.Fatalf("expected critical risk for high-rate brute force, got %s", risk)
+		}
+	})
+
+	t.Run("disabled known key", func(t *testing.T) {
+		item := &SuspiciousIPItem{
+			ClientIP:          "198.51.100.14",
+			RejectHits:        40,
+			InvalidKeyHits:    40,
+			DisabledKeyHits:   40,
+			DistinctKeyCount:  1,
+			DistinctUserCount: 1,
+		}
+		kind, label, hint := buildIPSuspicionVerdict(item)
+		if kind != "disabled_known_key" || !strings.Contains(label, "已停用 Key") || !strings.Contains(hint, "1 个已停用 Key") {
+			t.Fatalf("unexpected verdict: kind=%s label=%s hint=%s", kind, label, hint)
+		}
+	})
+
+	t.Run("missing key probe", func(t *testing.T) {
+		item := &SuspiciousIPItem{
+			ClientIP:       "198.51.100.15",
+			RejectHits:     36,
+			InvalidKeyHits: 36,
+			MissingKeyHits: 36,
+			RouteFamilies:  []string{"models"},
+		}
+		kind, label, hint := buildIPSuspicionVerdict(item)
+		if kind != "missing_key_probe" || !strings.Contains(label, "无鉴权") || !strings.Contains(hint, "api_key_required") {
+			t.Fatalf("unexpected verdict: kind=%s label=%s hint=%s", kind, label, hint)
+		}
+	})
+}

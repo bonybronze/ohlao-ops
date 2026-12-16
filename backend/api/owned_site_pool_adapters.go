@@ -625,7 +625,7 @@ func getCollectorJSON(ctx context.Context, rawURL, secret string, out *any) erro
 		return err
 	}
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "OHLao-Ops/1.0")
+	req.Header.Set("User-Agent", "OPS/1.0")
 	if strings.TrimSpace(secret) != "" {
 		req.Header.Set("X-Admin-Key", secret)
 		req.Header.Set("X-Management-Key", secret)

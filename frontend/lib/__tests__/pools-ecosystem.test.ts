@@ -57,7 +57,7 @@ describe('open-source pool ecosystem recognition', () => {
 
   it('does not treat custom probes named 主站 as duplicate platform instances', () => {
     const customMainProbe = mockSite({
-      name: 'OHLao 主站',
+      name: 'OPS 主站',
       url: 'https://ohlaoo.com/',
       site_kind: 'custom',
       site_role: '',

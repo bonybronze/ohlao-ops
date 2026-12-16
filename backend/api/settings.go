@@ -507,7 +507,7 @@ func buildBackupLines(cfg *config.Config, backupDir string) []backupLineView {
 		{
 			Key:          "ops-self",
 			Name:         "OPS 自身数据备份",
-			Owner:        "OHLao Ops",
+			Owner:        "OPS",
 			Source:       "OPS PostgreSQL dump + config.yaml + manifest.json",
 			LocalPath:    backupDir,
 			RemotePrefix: remotePrefix,

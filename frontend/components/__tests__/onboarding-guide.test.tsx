@@ -15,7 +15,7 @@ vi.mock('@/lib/queries', () => ({
   useSystemCapabilities: () => ({
     loading: false,
     data: {
-      app_title: 'OHLao Ops',
+      app_title: 'OPS',
       version: '0.0.36',
       database_driver: 'sqlite',
       auth_enabled: true,

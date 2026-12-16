@@ -265,17 +265,10 @@ func RunOHLaoModelPlazaSync(ctx context.Context, d *Deps, channelIDs map[uint]bo
 			}
 			clearModelPlazaNotEnabled(channel.ID)
 
-			if plaza == nil || !plaza.Complete || len(plaza.Items) == 0 {
-				item.Status = "skipped"
-				item.Error = "上游返回空模型列表，已保留原库存基线"
-				out.Items[i] = item
-				return
-			}
-
-			rows := buildUpstreamModelRows(channel, plaza)
-			if len(rows) == 0 {
-				item.Status = "skipped"
-				item.Error = "无有效模型记录，已保留原库存基线"
+			rows, validationErr := completePlazaRows(channel, plaza)
+			if validationErr != nil {
+				item.Status = "failed"
+				item.Error = validationErr.Error()
 				out.Items[i] = item
 				return
 			}
@@ -395,6 +388,17 @@ func ohlaoFetchModelPlaza(ctx context.Context, d *Deps, channel *storage.Channel
 		session = nil
 	}
 	return getter.GetModelPlaza(channelCtx, resolved, session)
+}
+
+func completePlazaRows(channel storage.Channel, plaza *connector.ModelPlazaResult) ([]storage.UpstreamModel, error) {
+	if plaza == nil || !plaza.Complete || len(plaza.Items) == 0 || plaza.Models != len(plaza.Items) {
+		return nil, errors.New("模型广场数据不完整或为空，已保留上次目录")
+	}
+	rows := buildUpstreamModelRows(channel, plaza)
+	if len(rows) == 0 {
+		return nil, errors.New("模型广场无有效模型记录，已保留上次目录")
+	}
+	return rows, nil
 }
 
 func buildUpstreamModelRows(channel storage.Channel, plaza *connector.ModelPlazaResult) []storage.UpstreamModel {

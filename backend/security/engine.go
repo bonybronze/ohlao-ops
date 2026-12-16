@@ -22,7 +22,7 @@ import (
 
 type Sub2DBOpener func(ctx context.Context) (*sql.DB, error)
 
-// Engine 只读巡检 Sub2API 与 OHLao Ops 运行态，识别风险并驱动多渠道安全告警。
+// Engine 只读巡检 Sub2API 与 OPS 运行态，识别风险并驱动多渠道安全告警。
 type Engine struct {
 	opsDB        *gorm.DB
 	openSub2DB   Sub2DBOpener
@@ -155,7 +155,7 @@ func (e *Engine) Scan(ctx context.Context, windowRaw string) (*OverviewResponse,
 		alerts = append(alerts, a)
 	}
 
-	// 1. 检查 OHLao Ops 本身后台登录限流爆破与上游渠道资金风险
+	// 1. 检查 OPS 本身后台登录限流爆破与上游渠道资金风险
 	e.collectOPSLOCALRisks(policy, now, isTrustedIP, getIP, addIPReason, appendAlert, &resp.FundAnomalies)
 
 	// 2. 只读采集 Sub2API PostgreSQL 安全数据（任何缺表优雅降级）
@@ -170,18 +170,11 @@ func (e *Engine) Scan(ctx context.Context, windowRaw string) (*OverviewResponse,
 		}
 	}
 
-	// 3. 整理可疑 IP 列表（按总危险分排序）
+	// 3. 整理可疑 IP 列表（按证据分类与总危险分排序）
 	for _, item := range ipAgg {
 		item.TotalHits = item.RejectHits + item.Auth401Hits + item.UsageRequests + int64(item.OPSLoginFailures)*10
-		switch {
-		case item.OPSBlocked || item.Auth401Hits >= policy.BruteForce401Threshold*2 || item.RejectHits >= policy.IPBurstRequestsThreshold || item.InvalidKeyHits >= policy.InvalidKeyRejectThreshold*2:
-			item.RiskLevel = SeverityCritical
-		case item.Auth401Hits >= policy.BruteForce401Threshold || item.InvalidKeyHits >= policy.InvalidKeyRejectThreshold || item.UsageRequests >= policy.IPBurstRequestsThreshold:
-			item.RiskLevel = SeverityHigh
-		default:
-			item.RiskLevel = SeverityWarning
-		}
-		item.StatusLabel, item.PlainHint = buildIPSuspicionVerdict(item)
+		item.VerdictKind, item.StatusLabel, item.PlainHint = buildIPSuspicionVerdict(item)
+		item.RiskLevel = classifySuspiciousIPRisk(item, policy)
 		resp.SuspiciousIPs = append(resp.SuspiciousIPs, *item)
 	}
 	sort.Slice(resp.SuspiciousIPs, func(i, j int) bool {
@@ -633,7 +626,7 @@ func (e *Engine) collectSub2Risks(
 		}
 	}
 
-	// B. 入口拒绝聚合：DDoS 洪水 / 无效 Key 字典爆破 / 删除资源撞库 (ops_ingress_reject_aggregates)
+	// B. 入口拒绝聚合：DDoS 洪水 / 无效 Key 探测 / 停用 Key / 无鉴权探活 / 删除资源撞库 (ops_ingress_reject_aggregates)
 	if has["ops_ingress_reject_aggregates"] {
 		qCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
 		rows, err := db.QueryContext(qCtx, `
@@ -641,42 +634,76 @@ func (e *Engine) collectSub2Risks(
 			       COALESCE(reject_reason, ''),
 			       COALESCE(route_family, ''),
 			       SUM(request_count)::bigint AS cnt,
+			       COUNT(DISTINCT bucket_start)::bigint AS active_mins,
+			       MAX(request_count)::bigint AS max_bucket_cnt,
+			       COUNT(DISTINCT NULLIF(api_key_id, 0))::bigint AS distinct_keys,
+			       COUNT(DISTINCT NULLIF(user_id, 0))::bigint AS distinct_users,
 			       MAX(last_seen) AS latest
 			FROM ops_ingress_reject_aggregates
 			WHERE bucket_start >= $1 AND client_ip IS NOT NULL
 			GROUP BY 1, 2, 3
 			ORDER BY cnt DESC
-			LIMIT 80`, since)
+			LIMIT 120`, since)
 		if err == nil {
 			type ipRejectStat struct {
 				total           int64
 				invalidKey      int64
+				onlyInvalid     int64
+				disabledKey     int64
+				missingKey      int64
 				deletedGrp      int64
 				groupDeleted    int64
 				modelNotAllowed int64
+				activeMins      int64
+				peakPerMin      int64
+				distinctKeys    int64
+				distinctUsers   int64
+				routeSet        map[string]bool
 				lastSeen        time.Time
 			}
 			perIP := map[string]*ipRejectStat{}
 			var deletedProbeTotal int64
 			for rows.Next() {
 				var ip, reason, family string
-				var cnt int64
+				var cnt, activeMins, maxBucket, distinctKeys, distinctUsers int64
 				var latest sql.NullTime
-				if err := rows.Scan(&ip, &reason, &family, &cnt, &latest); err != nil {
+				if err := rows.Scan(&ip, &reason, &family, &cnt, &activeMins, &maxBucket, &distinctKeys, &distinctUsers, &latest); err != nil {
 					continue
 				}
 				st := perIP[ip]
 				if st == nil {
-					st = &ipRejectStat{}
+					st = &ipRejectStat{routeSet: map[string]bool{}}
 					perIP[ip] = st
 				}
 				st.total += cnt
+				if activeMins > st.activeMins {
+					st.activeMins = activeMins
+				}
+				if maxBucket > st.peakPerMin {
+					st.peakPerMin = maxBucket
+				}
+				if distinctKeys > st.distinctKeys {
+					st.distinctKeys = distinctKeys
+				}
+				if distinctUsers > st.distinctUsers {
+					st.distinctUsers = distinctUsers
+				}
+				if trimmedFam := strings.TrimSpace(family); trimmedFam != "" {
+					st.routeSet[trimmedFam] = true
+				}
 				if latest.Valid && latest.Time.After(st.lastSeen) {
 					st.lastSeen = latest.Time
 				}
 				switch reason {
-				case "invalid_api_key", "api_key_disabled", "api_key_required":
+				case "invalid_api_key":
 					st.invalidKey += cnt
+					st.onlyInvalid += cnt
+				case "api_key_disabled":
+					st.invalidKey += cnt
+					st.disabledKey += cnt
+				case "api_key_required":
+					st.invalidKey += cnt
+					st.missingKey += cnt
 				case "group_deleted":
 					st.deletedGrp += cnt
 					st.groupDeleted += cnt
@@ -695,6 +722,36 @@ func (e *Engine) collectSub2Risks(
 					e.log.Warn("query ops_ingress_reject_aggregates rows", "err", rowsErr)
 				}
 			} else {
+				candidateIPs := make([]string, 0, len(perIP))
+				for ip, st := range perIP {
+					if (st.total < 20 && st.invalidKey < 15) || (isTrustedIP != nil && isTrustedIP(ip)) {
+						continue
+					}
+					candidateIPs = append(candidateIPs, ip)
+				}
+				// 精确计算候选 IP 在所有路径族合并后的单分钟真实峰值与活跃分钟数
+				if len(candidateIPs) > 0 {
+					enrichIngressBucketPeaks(ctx, db, since, candidateIPs, func(ip string, activeMins, peakPerMin int64) {
+						if st := perIP[ip]; st != nil {
+							if activeMins > 0 {
+								st.activeMins = activeMins
+							}
+							if peakPerMin > 0 {
+								st.peakPerMin = peakPerMin
+							}
+						}
+					})
+				}
+				// 批量补充近 30 天历史正常调用记录与（若可用）ops_error_logs 的 Key 前缀/已删 Key 归属
+				histUsageByIP := map[string]int64{}
+				if has["usage_logs"] && len(candidateIPs) > 0 {
+					histUsageByIP = fetchHistoricalUsageByIPs(ctx, db, now.Add(-30*24*time.Hour), candidateIPs)
+				}
+				keyEvidenceByIP := map[string]ipKeyErrorEvidence{}
+				if len(candidateIPs) > 0 {
+					keyEvidenceByIP = fetchKeyErrorEvidenceByIPs(ctx, db, since, candidateIPs)
+				}
+
 				for ip, st := range perIP {
 					if st.total < 20 && st.invalidKey < 15 {
 						continue
@@ -702,17 +759,59 @@ func (e *Engine) collectSub2Risks(
 					if isTrustedIP != nil && isTrustedIP(ip) {
 						continue
 					}
+					routes := make([]string, 0, len(st.routeSet))
+					for r := range st.routeSet {
+						routes = append(routes, r)
+					}
+					sort.Strings(routes)
+					histUsage := histUsageByIP[ip]
+					keyEv := keyEvidenceByIP[ip]
+					distinctKeys := st.distinctKeys
+					if keyEv.distinctKeyPrefixes > distinctKeys {
+						distinctKeys = keyEv.distinctKeyPrefixes
+					}
+
 					item := getIP(ip)
 					if item != nil {
 						item.RejectHits += st.total
 						item.InvalidKeyHits += st.invalidKey
+						item.DisabledKeyHits += st.disabledKey
+						item.MissingKeyHits += st.missingKey
+						if distinctKeys > item.DistinctKeyCount {
+							item.DistinctKeyCount = distinctKeys
+						}
+						if st.distinctUsers > item.DistinctUserCount {
+							item.DistinctUserCount = st.distinctUsers
+						}
+						item.DeletedKeyHits += keyEv.deletedKeyHits
+						if st.activeMins > item.ActiveMinutes {
+							item.ActiveMinutes = st.activeMins
+						}
+						if st.peakPerMin > item.PeakHitsPerMin {
+							item.PeakHitsPerMin = st.peakPerMin
+						}
+						if histUsage > item.HistoricalUsage30d {
+							item.HistoricalUsage30d = histUsage
+						}
+						if len(routes) > 0 {
+							item.RouteFamilies = mergeUniqueStrings(item.RouteFamilies, routes)
+						}
 						item.GroupDeletedHits += st.groupDeleted
 						item.ModelNotAllowedHits += st.modelNotAllowed
 						if st.lastSeen.After(item.LastSeenAt) {
 							item.LastSeenAt = st.lastSeen
 						}
-						if st.invalidKey >= policy.InvalidKeyRejectThreshold {
-							addIPReason(item, fmt.Sprintf("无效/停用 Key 请求 %d 次", st.invalidKey))
+						if st.onlyInvalid >= policy.InvalidKeyRejectThreshold {
+							addIPReason(item, fmt.Sprintf("无效 Key 请求 %d 次", st.onlyInvalid))
+						} else if st.invalidKey >= policy.InvalidKeyRejectThreshold {
+							switch {
+							case st.disabledKey >= st.missingKey && st.disabledKey > 0:
+								addIPReason(item, fmt.Sprintf("已停用 Key 请求 %d 次", st.disabledKey))
+							case st.missingKey > 0 && st.onlyInvalid == 0 && st.disabledKey == 0:
+								addIPReason(item, fmt.Sprintf("未携带 Key 请求 %d 次", st.missingKey))
+							default:
+								addIPReason(item, fmt.Sprintf("无效/停用 Key 请求 %d 次", st.invalidKey))
+							}
 						}
 						if st.total >= policy.IPBurstRequestsThreshold {
 							addIPReason(item, fmt.Sprintf("网关拒绝 %d 次", st.total))
@@ -722,19 +821,32 @@ func (e *Engine) collectSub2Risks(
 						}
 					}
 					if st.invalidKey >= policy.InvalidKeyRejectThreshold {
-						// 无效/停用 Key 的高频重试通常只是失效脚本在死循环，不再直接标 high/critical。
+						verdictKind, verdictLabel, verdictHint := "", "", ""
+						if item != nil {
+							verdictKind, verdictLabel, verdictHint = buildIPSuspicionVerdict(item)
+						}
 						sev := SeverityWarning
-						if st.invalidKey >= policy.InvalidKeyRejectThreshold*3 {
+						if verdictKind == "key_brute_force" || st.invalidKey >= policy.InvalidKeyRejectThreshold*3 && (st.peakPerMin >= 15 || distinctKeys >= 3) {
 							sev = SeverityHigh
+						}
+						title := fmt.Sprintf("无效/停用 Key 高频重试（%s）", ip)
+						if verdictLabel != "" {
+							title = fmt.Sprintf("%s（%s）", verdictLabel, ip)
+						}
+						actionGuide := fmt.Sprintf("如确认非本人客户端或已通知失效，可在 Nginx 封禁降噪：deny %s;。", ip)
+						if verdictKind == "old_client_retry" || verdictKind == "disabled_known_key" {
+							actionGuide = fmt.Sprintf("该来源对应站内老客户或已停用 Key，请优先核实并通知用户更新/停用旧客户端，避免直接误封正常出口 IP（%s）。", ip)
+						} else if verdictKind == "key_brute_force" {
+							actionGuide = fmt.Sprintf("该来源表现为短时高频爆发或尝试多个不同 Key，建议立即在 Nginx/Cloudflare 封禁：deny %s;。", ip)
 						}
 						appendAlert(ThreatAlert{
 							Fingerprint:  "sub2_invalid_key_brute:" + ip,
 							Category:     CategoryBruteForce,
 							Severity:     sev,
-							Title:        fmt.Sprintf("无效/停用 Key 高频重试（疑似失效脚本或撞库，来源 %s）", ip),
-							Summary:      fmt.Sprintf("该 IP 在窗口内累计发送 %d 次无效或禁用 Key 请求（阈值 %d）。", st.invalidKey, policy.InvalidKeyRejectThreshold),
-							PlainExplain: "有外部脚本在拿大量无效/已封禁的 sk- 密钥反复试探你的接口，或者老客户客户端卡死循环疯狂重试（极耗网关 CPU）。",
-							ActionGuide:  fmt.Sprintf("检查该 IP 是恶意扫描还是老客户忘换 Key；若属恶意可直接封禁：deny %s;。", ip),
+							Title:        title,
+							Summary:      fmt.Sprintf("窗口内累计鉴权拒绝 %d 次（阈值 %d，峰值 %d 次/分，活跃 %d 分钟，30天历史正常调用 %d 次）。", st.invalidKey, policy.InvalidKeyRejectThreshold, st.peakPerMin, st.activeMins, histUsage),
+							PlainExplain: verdictHint,
+							ActionGuide:  actionGuide,
 							Target:       ip,
 							MetricValue:  float64(st.invalidKey),
 							Threshold:    float64(policy.InvalidKeyRejectThreshold),
@@ -1982,53 +2094,364 @@ func hasIPReasonPrefix(reasons []string, prefix string) bool {
 	return false
 }
 
-// buildIPSuspicionVerdict 给可疑来源 IP 一个可读的细化状态和更准确的解释。
-func buildIPSuspicionVerdict(item *SuspiciousIPItem) (label, hint string) {
+type ipKeyErrorEvidence struct {
+	distinctKeyPrefixes int64
+	deletedKeyHits      int64
+}
+
+func buildSQLInPlaceholders(startIdx, count int) string {
+	parts := make([]string, count)
+	for i := 0; i < count; i++ {
+		parts[i] = fmt.Sprintf("$%d", startIdx+i)
+	}
+	return strings.Join(parts, ",")
+}
+
+func mergeUniqueStrings(existing, extra []string) []string {
+	seen := make(map[string]bool, len(existing)+len(extra))
+	out := make([]string, 0, len(existing)+len(extra))
+	for _, s := range existing {
+		if s != "" && !seen[s] {
+			seen[s] = true
+			out = append(out, s)
+		}
+	}
+	for _, s := range extra {
+		if s != "" && !seen[s] {
+			seen[s] = true
+			out = append(out, s)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+func enrichIngressBucketPeaks(ctx context.Context, db *sql.DB, since time.Time, ips []string, apply func(ip string, activeMins, peakPerMin int64)) {
+	if db == nil || len(ips) == 0 {
+		return
+	}
+	if len(ips) > 40 {
+		ips = ips[:40]
+	}
+	qCtx, cancel := context.WithTimeout(ctx, 2500*time.Millisecond)
+	defer cancel()
+	args := make([]any, 0, len(ips)+1)
+	args = append(args, since)
+	for _, ip := range ips {
+		args = append(args, ip)
+	}
+	query := fmt.Sprintf(`
+		SELECT ip, COUNT(*)::bigint AS active_mins, MAX(bucket_hits)::bigint AS peak_per_min
+		FROM (
+			SELECT host(client_ip)::text AS ip, bucket_start, SUM(request_count)::bigint AS bucket_hits
+			FROM ops_ingress_reject_aggregates
+			WHERE bucket_start >= $1 AND host(client_ip)::text IN (%s)
+			GROUP BY 1, 2
+		) t
+		GROUP BY 1`, buildSQLInPlaceholders(2, len(ips)))
+	rows, err := db.QueryContext(qCtx, query, args...)
+	if err != nil {
+		return
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var ip string
+		var activeMins, peak int64
+		if err := rows.Scan(&ip, &activeMins, &peak); err == nil {
+			apply(ip, activeMins, peak)
+		}
+	}
+}
+
+func fetchHistoricalUsageByIPs(ctx context.Context, db *sql.DB, since time.Time, ips []string) map[string]int64 {
+	out := map[string]int64{}
+	if db == nil || len(ips) == 0 {
+		return out
+	}
+	if len(ips) > 40 {
+		ips = ips[:40]
+	}
+	qCtx, cancel := context.WithTimeout(ctx, 2500*time.Millisecond)
+	defer cancel()
+	args := make([]any, 0, len(ips)+1)
+	args = append(args, since)
+	for _, ip := range ips {
+		args = append(args, ip)
+	}
+	query := fmt.Sprintf(`
+		SELECT COALESCE(ip_address, ''), COUNT(*)::bigint
+		FROM usage_logs
+		WHERE created_at >= $1 AND ip_address IN (%s)
+		GROUP BY 1`, buildSQLInPlaceholders(2, len(ips)))
+	rows, err := db.QueryContext(qCtx, query, args...)
+	if err != nil {
+		return out
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var ip string
+		var cnt int64
+		if err := rows.Scan(&ip, &cnt); err == nil && ip != "" {
+			out[ip] = cnt
+		}
+	}
+	return out
+}
+
+func fetchKeyErrorEvidenceByIPs(ctx context.Context, db *sql.DB, since time.Time, ips []string) map[string]ipKeyErrorEvidence {
+	out := map[string]ipKeyErrorEvidence{}
+	if db == nil || len(ips) == 0 {
+		return out
+	}
+	if len(ips) > 40 {
+		ips = ips[:40]
+	}
+	colCtx, colCancel := context.WithTimeout(ctx, 1500*time.Millisecond)
+	colRows, err := db.QueryContext(colCtx, `
+		SELECT column_name
+		FROM information_schema.columns
+		WHERE table_schema = 'public' AND table_name = 'ops_error_logs'
+		  AND column_name IN ('attempted_key_prefix', 'deleted_key_owner_user_id')`)
+	colCancel()
+	if err != nil {
+		return out
+	}
+	hasPrefix, hasDeletedOwner := false, false
+	for colRows.Next() {
+		var col string
+		if colRows.Scan(&col) == nil {
+			if col == "attempted_key_prefix" {
+				hasPrefix = true
+			}
+			if col == "deleted_key_owner_user_id" {
+				hasDeletedOwner = true
+			}
+		}
+	}
+	colRows.Close()
+	if !hasPrefix && !hasDeletedOwner {
+		return out
+	}
+
+	prefixExpr := "0::bigint"
+	if hasPrefix {
+		prefixExpr = "COUNT(DISTINCT NULLIF(attempted_key_prefix, ''))::bigint"
+	}
+	deletedExpr := "0::bigint"
+	if hasDeletedOwner {
+		deletedExpr = "COUNT(*) FILTER (WHERE deleted_key_owner_user_id IS NOT NULL)::bigint"
+	}
+	qCtx, cancel := context.WithTimeout(ctx, 2500*time.Millisecond)
+	defer cancel()
+	args := make([]any, 0, len(ips)+1)
+	args = append(args, since)
+	for _, ip := range ips {
+		args = append(args, ip)
+	}
+	query := fmt.Sprintf(`
+		SELECT host(client_ip)::text, %s, %s
+		FROM ops_error_logs
+		WHERE created_at >= $1 AND client_ip IS NOT NULL AND host(client_ip)::text IN (%s)
+		GROUP BY 1`, prefixExpr, deletedExpr, buildSQLInPlaceholders(2, len(ips)))
+	rows, err := db.QueryContext(qCtx, query, args...)
+	if err != nil {
+		return out
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var ip string
+		var distinctPrefixes, deletedHits int64
+		if rows.Scan(&ip, &distinctPrefixes, &deletedHits) == nil && ip != "" {
+			out[ip] = ipKeyErrorEvidence{
+				distinctKeyPrefixes: distinctPrefixes,
+				deletedKeyHits:      deletedHits,
+			}
+		}
+	}
+	return out
+}
+
+func classifySuspiciousIPRisk(item *SuspiciousIPItem, policy SecurityPolicy) string {
 	if item == nil {
-		return "待观察", ""
+		return SeverityWarning
+	}
+	// 明确的高危/严重攻击：后台爆破已封锁、登录 401 爆破、CC 洪水、或已实证的高频 Key 爆破
+	if item.OPSBlocked || item.Auth401Hits >= policy.BruteForce401Threshold*2 || item.RejectHits >= policy.IPBurstRequestsThreshold {
+		return SeverityCritical
+	}
+	if item.VerdictKind == "key_brute_force" {
+		if item.InvalidKeyHits >= policy.InvalidKeyRejectThreshold*2 || item.PeakHitsPerMin >= 40 {
+			return SeverityCritical
+		}
+		return SeverityHigh
+	}
+	if item.Auth401Hits >= policy.BruteForce401Threshold || item.UsageRequests >= policy.IPBurstRequestsThreshold {
+		return SeverityHigh
+	}
+	// 低速匀速重试、老客户失效 Key、无鉴权探活默认归为预警，避免与短时高频爆破混标为高危
+	if item.VerdictKind == "steady_script_retry" || item.VerdictKind == "old_client_retry" || item.VerdictKind == "disabled_known_key" || item.VerdictKind == "missing_key_probe" {
+		return SeverityWarning
+	}
+	if item.InvalidKeyHits >= policy.InvalidKeyRejectThreshold*2 {
+		return SeverityCritical
+	}
+	if item.InvalidKeyHits >= policy.InvalidKeyRejectThreshold {
+		return SeverityHigh
+	}
+	return SeverityWarning
+}
+
+func formatIPCadenceNote(item *SuspiciousIPItem, hits int64) string {
+	parts := make([]string, 0, 4)
+	if item.ActiveMinutes > 0 {
+		avg := float64(hits) / float64(item.ActiveMinutes)
+		if item.PeakHitsPerMin > 0 {
+			parts = append(parts, fmt.Sprintf("分布在 %d 个分钟桶（峰值 %d 次/分，均值 %.1f 次/分）", item.ActiveMinutes, item.PeakHitsPerMin, avg))
+		} else {
+			parts = append(parts, fmt.Sprintf("分布在 %d 个分钟桶（均值 %.1f 次/分）", item.ActiveMinutes, avg))
+		}
+	} else if item.PeakHitsPerMin > 0 {
+		parts = append(parts, fmt.Sprintf("单分钟峰值 %d 次", item.PeakHitsPerMin))
+	}
+	if len(item.RouteFamilies) > 0 {
+		parts = append(parts, "路径 "+strings.Join(item.RouteFamilies, "/"))
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return strings.Join(parts, "，")
+}
+
+// buildIPSuspicionVerdict 基于真实可核验字段（拒绝原因拆分、速率分布、30 天历史正常调用、Key 去重证据）给出确定性归因。
+func buildIPSuspicionVerdict(item *SuspiciousIPItem) (kind, label, hint string) {
+	if item == nil {
+		return "observe", "待观察", ""
 	}
 	if hasIPReasonPrefix(item.Reasons, "高频创建未支付/取消订单") {
-		return "未支付订单刷单", "该 IP 在窗口内高频创建未支付或取消订单，疑似占用库存/刷单；建议限制下单频率或直接封禁。"
+		return "unpaid_order_spam", "未支付订单刷单", "该 IP 在窗口内高频创建未支付或取消订单，疑似占用库存/刷单；建议限制下单频率或直接封禁。"
 	}
 	if item.OPSBlocked || item.OPSLoginFailures > 0 {
 		if item.OPSBlocked {
-			return "OPS 后台登录爆破（已拦截）", fmt.Sprintf("该 IP 对 OPS 管理后台连续登录失败 %d 次，已触发自动 429 拦截；建议在 Nginx/Cloudflare 彻底封禁。", item.OPSLoginFailures)
+			return "ops_login_brute", "OPS 后台登录爆破（已拦截）", fmt.Sprintf("该 IP 对 OPS 管理后台连续登录失败 %d 次，已触发自动 429 拦截；建议在 Nginx/Cloudflare 彻底封禁。", item.OPSLoginFailures)
 		}
-		return "OPS 后台登录爆破", fmt.Sprintf("该 IP 对 OPS 管理后台连续登录失败 %d 次；建议确认密码强度并尽快封禁。", item.OPSLoginFailures)
+		return "ops_login_brute", "OPS 后台登录爆破", fmt.Sprintf("该 IP 对 OPS 管理后台连续登录失败 %d 次；建议确认密码强度并尽快封禁。", item.OPSLoginFailures)
 	}
 	if hasIPReasonPrefix(item.Reasons, "登录/令牌接口") {
-		return "登录/Token 爆破", fmt.Sprintf("该 IP 登录或刷新令牌接口返回 401/429 共 %d 次；若没有正常业务调用，基本可判定为账号密码或 Token 撞库。", item.Auth401Hits)
+		return "auth_brute", "登录/Token 爆破", fmt.Sprintf("该 IP 登录或刷新令牌接口返回 401/429 共 %d 次，正常 API 调用 %d 次；%s", item.Auth401Hits, item.UsageRequests, func() string {
+			if item.UsageRequests == 0 && item.HistoricalUsage30d == 0 {
+				return "近 30 天无任何正常调用，可判定为账号密码或 Token 撞库，建议直接封禁。"
+			}
+			return "该 IP 存在正常业务调用记录，可能是客户端 Token 失效后异常循环刷新，建议先核对用户再处理。"
+		}())
 	}
 	groupHits := item.GroupDeletedHits + item.ModelNotAllowedHits
 	invalid := item.InvalidKeyHits
+	disabled := item.DisabledKeyHits
+	missing := item.MissingKeyHits
+	onlyInvalid := invalid - disabled - missing
+	if onlyInvalid < 0 {
+		onlyInvalid = 0
+	}
 	rejects := item.RejectHits
 	usage := item.UsageRequests
+	cadence := formatIPCadenceNote(item, invalid)
 	switch {
 	case rejects > 0 && invalid > 0 && groupHits > 0:
+		kind = "mixed_probe"
 		label = "混合型 Key/分组探测"
 		if invalid >= groupHits*3 {
 			label = "失效 Key 重试（含少量旧分组探测）"
 		} else if groupHits >= invalid*3 {
 			label = "旧分组/非法模型探测（含少量失效 Key）"
 		}
-		hint = fmt.Sprintf("网关拒绝 %d 次，其中无效/停用 Key %d 次、废弃分组 %d 次、非法模型 %d 次；登录失败 %d 次；正常 API 调用 %d 次。建议直接封禁或先加白观察。", rejects, invalid, item.GroupDeletedHits, item.ModelNotAllowedHits, item.Auth401Hits, usage)
+		extra := ""
+		if cadence != "" {
+			extra = "，" + cadence
+		}
+		hint = fmt.Sprintf("网关拒绝 %d 次（无效/停用 Key %d 次、废弃分组 %d 次、非法模型 %d 次%s）；30 天正常调用 %d 次。建议结合历史调用决定通知客户或直接封禁。", rejects, invalid, item.GroupDeletedHits, item.ModelNotAllowedHits, extra, item.HistoricalUsage30d+usage)
+	case rejects > 0 && missing > 0 && onlyInvalid == 0 && disabled == 0:
+		kind = "missing_key_probe"
+		label = "无鉴权裸请求/探活"
+		extra := ""
+		if cadence != "" {
+			extra = "，" + cadence
+		}
+		hint = fmt.Sprintf("共 %d 次未携带 API Key 的请求被拒（api_key_required%s），并非 Key 字典爆破，通常为外部探活脚本、爬虫或忘记填 Key 的客户端。", missing, extra)
+	case rejects > 0 && disabled > 0 && disabled >= onlyInvalid:
+		kind = "disabled_known_key"
+		label = "已停用 Key 持续调用"
+		ownerNote := ""
+		if item.DistinctKeyCount > 0 || item.DistinctUserCount > 0 {
+			ownerNote = fmt.Sprintf("（命中站内 %d 个已停用 Key / %d 个用户）", item.DistinctKeyCount, item.DistinctUserCount)
+		}
+		extra := ""
+		if cadence != "" {
+			extra = "，" + cadence
+		}
+		hint = fmt.Sprintf("已确认为站内被停用的已知 Key 仍在调用%s：api_key_disabled %d 次%s。非外部字典扫描，建议通知对应用户更换 Key 或停掉旧进程。", ownerNote, disabled, extra)
 	case rejects > 0 && invalid > 0:
-		label = "失效/停用 Key 重试"
-		hint = fmt.Sprintf("网关拒绝 %d 次，其中无效/停用 Key %d 次；登录失败 %d 次；正常 API 调用 %d 次。多为旧客户端或脚本拿着过期 Key 循环重试；若有多个不同 Key 则更像字典扫描。", rejects, invalid, item.Auth401Hits, usage)
+		// 基于真实客观信号精准判定，不再给出模糊猜测：
+		// 1) 历史/当前有正常调用或命中已删 Key 归属 -> 老客户/旧设备 Key 失效重试
+		// 2) 短时高并发突刺（峰值 >= 20 次/分）或观测到 >= 3 个不同 Key 前缀 -> 高频 Key 爆破/字典扫描
+		// 3) 陌生 IP + 低频匀速跨分钟桶 -> 失效脚本/旧客户端低速定时重试（非高频字典爆破）
+		extra := ""
+		if cadence != "" {
+			extra = "，" + cadence
+		}
+		switch {
+		case item.HistoricalUsage30d > 0 || usage > 0 || item.DeletedKeyHits > 0:
+			kind = "old_client_retry"
+			label = "老客户端失效 Key 重试"
+			evidenceParts := make([]string, 0, 3)
+			if usage > 0 {
+				evidenceParts = append(evidenceParts, fmt.Sprintf("当前窗口正常调用 %d 次", usage))
+			}
+			if item.HistoricalUsage30d > 0 {
+				evidenceParts = append(evidenceParts, fmt.Sprintf("近 30 天正常调用 %d 次", item.HistoricalUsage30d))
+			}
+			if item.DeletedKeyHits > 0 {
+				evidenceParts = append(evidenceParts, fmt.Sprintf("命中已删 Key 记录 %d 次", item.DeletedKeyHits))
+			}
+			hint = fmt.Sprintf("已核实为历史正常来源（%s），当前触发 invalid_api_key %d 次%s。可判定为老客户旧设备/脚本拿着过期或已删 Key 循环重试，非外部字典扫描，请勿直接误封。", strings.Join(evidenceParts, "，"), invalid, extra)
+		case item.DistinctKeyCount >= 3 || item.PeakHitsPerMin >= 20 || (item.ActiveMinutes > 0 && item.ActiveMinutes <= 3 && invalid >= 40):
+			kind = "key_brute_force"
+			label = "高频 Key 爆破/字典扫描"
+			keyNote := ""
+			if item.DistinctKeyCount >= 3 {
+				keyNote = fmt.Sprintf("（捕获 %d 个不同 Key 前缀）", item.DistinctKeyCount)
+			}
+			hint = fmt.Sprintf("近 30 天无任何正常调用，窗口内短时集中爆发 invalid_api_key %d 次%s%s。具备明显高频爆破/扫 Key 特征，建议立即封禁。", invalid, keyNote, extra)
+		default:
+			kind = "steady_script_retry"
+			label = "失效 Key 匀速重试（陌生 IP）"
+			if item.ActiveMinutes > 0 {
+				hint = fmt.Sprintf("近 30 天无正常调用，%d 次 invalid_api_key %s。速率平稳无高并发突刺，符合未停机脚本或失效客户端定时轮询，非高频字典爆破（入口聚合表不保存原始 Key，无法统计不同 Key 个数）；若确认非本人服务可直接封禁降噪。", invalid, cadence)
+			} else {
+				hint = fmt.Sprintf("近 30 天无正常调用，累计 invalid_api_key %d 次%s。无高频突刺特征，更接近失效客户端持续重试而非并发爆破；若非本人服务可直接封禁。", invalid, extra)
+			}
+		}
 	case rejects > 0 && groupHits > 0:
+		kind = "deleted_group_probe"
 		label = "旧分组/非法模型探测"
-		hint = fmt.Sprintf("网关拒绝 %d 次，其中废弃分组 %d 次、非法模型 %d 次；无效 Key %d 次；登录失败 %d 次；正常 API 调用 %d 次。该来源在探测已删除分组或历史模型名，常见于扫描器或旧订阅配置。", rejects, item.GroupDeletedHits, item.ModelNotAllowedHits, invalid, item.Auth401Hits, usage)
+		hint = fmt.Sprintf("网关拒绝 %d 次（废弃分组 %d 次、非法模型 %d 次），正常调用 %d 次，30 天历史正常调用 %d 次。该来源在持续请求已删除分组或未授权模型名，建议核对旧订阅配置或封禁。", rejects, item.GroupDeletedHits, item.ModelNotAllowedHits, usage, item.HistoricalUsage30d)
 	case rejects > 0:
-		label = "网关拒绝（原因待查）"
-		hint = fmt.Sprintf("网关拒绝 %d 次，但无法归类为无效 Key、废弃分组或登录失败，可能是限流或特定接口被拒；建议查看请求路径与 UA。", rejects)
+		kind = "gateway_reject_other"
+		label = "网关拒绝（非 Key 原因）"
+		extra := ""
+		if cadence != "" {
+			extra = "（" + cadence + "）"
+		}
+		hint = fmt.Sprintf("网关拒绝 %d 次%s，未归类为无效 Key、废弃分组或登录失败，多为限流、IP 限制或特定路由被拒。", rejects, extra)
 	case usage > 0:
+		kind = "high_usage"
 		label = "高频 API 调用（已放行）"
-		hint = fmt.Sprintf("该 IP 正常调用 API %d 次，网关拒绝 0 次，请求全部被放行。是否异常取决于 Key 归属：若来自同一客户的多设备或共享网关，可能正常；若是陌生来源，建议核对 Key 与 UA。", usage)
+		hint = fmt.Sprintf("该 IP 正常调用 API %d 次，网关拒绝 0 次，请求全部被放行；若非已知大客户共享出口，建议核对 Key 归属。", usage)
 	default:
+		kind = "observe"
 		label = "待观察"
 		hint = "该 IP 仅有少量异常记录，未命中明确的攻击特征；建议结合日志继续观察。"
 	}
-	return label, hint
+	return kind, label, hint
 }
 
 func truncateRunes(s string, max int) string {

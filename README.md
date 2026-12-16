@@ -1,13 +1,12 @@
-# OHLao Ops
+# OPS
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-![Author: ohlao](https://img.shields.io/badge/Author-ohlao-111827.svg)
-[![Release: v1.9.0](https://img.shields.io/badge/Release-v1.9.0-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.9.0)
+[![Release: v1.9.1](https://img.shields.io/badge/Release-v1.9.1-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.9.1)
 ![QQ交流群: 260789529](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-260789529-12B7F5.svg)
 
 API 中转运维、安全防护、动态调度与双轨核账工作台（MIT License）。支持 **纯上游独立运行** 与 **Sub2API / NewAPI 深度联动**，通过多架构 Docker 镜像常驻运行，使用浏览器管理。
 
-![OHLao Ops 液态玻璃 · 冰川工作台](docs/images/theme-liquid-glass.png)
+![OPS 液态玻璃 · 冰川工作台](docs/images/theme-liquid-glass.png)
 
 ---
 
@@ -80,13 +79,15 @@ python scripts/release.py verify
 - 详细文档：[快速开始](docs/quickstart.md) · [Sub2API 联动教程](docs/sub2api-integration.md) · [反向代理与子路径](docs/reverse-proxy.md) · [系统架构](docs/architecture.md) · [部署说明](deploy/README.md) · [模块约定](DESIGN.md) · [安全报告](SECURITY.md)
 
 <details>
-<summary>历史版本更新记录（v1.1.0 ~ v1.9.0）</summary>
+<summary>历史版本更新记录（v1.1.0 ~ v1.9.1）</summary>
+
+- **v1.9.1** 开源品牌与脱敏收口、安全可疑 IP 精准归因、模型广场采集完整性保护：① **安全防护可疑 IP 证据化精准归因**：拆分 `invalid_api_key` / `api_key_disabled` / `api_key_required` 三类拒绝原因，叠加 `ops_ingress_reject_aggregates` 单分钟真实峰值/活跃分钟桶/路径族、近 30 天 `usage_logs` 历史正常调用及可选 `ops_error_logs` Key 前缀/已删 Key 归属，彻底替换模糊猜测文案，精准区分「老客户端失效 Key 重试」「已停用 Key 持续调用」「无鉴权裸请求」「失效 Key 匀速重试（陌生 IP）」与「高频 Key 爆破/字典扫描」，并按真实爆发速率分级；② **模型广场采集完整性保护（吸收 PR #12 核心改进）**：在 NewAPI / Sub2API / 微象连接器补齐分页截断、业务失败（NewAPI `success:false`、Sub2API 缺 `code`）与空条目信号检测，采集不完整时保留上次目录避免误报下架，同时兼容空分组与重复条目幂等去重；③ **开源命名统一为 `OPS` 与隐私审计加固**：默认应用标题、导出文件名、默认密钥前缀、操作审计与文档统一收口为 `OPS`（100% 兼容历史路由、表名与已暂停账号前缀），移除源码默认个人邮箱兜底与测试夹具真实站点名，并在 `scripts/release.py audit` 新增个人邮箱与本地路径防泄漏检查。
 
 - **v1.9.0** 全栈压实收口大版本——模型广场峰谷官价精准化、侧边栏方案 B 整合、全站 KPI 联动、数据库索引/增量写/清理闭环与批量采集可靠性全面升级：① **上游模型广场精准度与闭环**：主站官价尺支持多档合法标准价（修复 DeepSeek 高低峰 2/8 vs 1/4 误标红，改标蓝绿「峰谷官价」并正常折算倍率）；拦截单边缺输出价（`stdOut=0`）虚低倍率篡夺最低价；修复命名空间厂商前缀剥离（`MiniMaxAI/MiniMax-M2.5`、`Qwen/Qwen3-14B` 统一聚合与对齐官价）；增加空返回不清空历史基线保护、`:free` 免费模型保护、按次/微象统一币种比价、NewAPI 补全倍率/缓存价变更检测、端点排序防抖与 72h 异动去闪断；支持 `EventModelCatalogDrift` 涨价/下架通知闭环。② **侧边栏压实与全站交互收口**：渠道管理子菜单由 7 项整合为 4 项（渠道列表 / 密钥管理 / 上游模型广场 / 倍率与调价），配对页面顶部增加统一 `RouteViewTabs` 双视图切换且 100% 兼容旧 URL 与 `Ctrl+K`；修复模型广场→密钥池深链多词 AND 搜索、安全页 `/settings?tab=upstream` 直达、倍率弹窗实时刷新、操作列宽度溢出、404 兜底路由、前端 10 处空值防白屏、键盘无障碍与长文本 Tooltip；为订阅账、状态监控、倍率核验、渠道毛利、充值账本、自动调价、号池、历史日结、经营分析等全站页面补齐 `KpiMetricCard` 点击联动。③ **后端稳定性、口径与解耦**：修复 3 处必现 JSON `null` 切片与 `ohlao_runtime.go` 克隆；修复每月 1 日历史日结混入 `monthly_adjustment`、折扣渠道误报倒挂、热态监控错误率分母可超 100%；统一兼容 `SUB2API_ADMIN_URL` / `SUB2API_ADMIN_BASE_URL` 并补齐生产编排模板；解耦 `autopilotMutationMu` 持锁外网 HTTP（消除 10 分钟巡检阻塞手工点待办/调价）。④ **报错降噪、并发采集与数据库层压实**：建立结构化 `ErrorKind`（`404 Model plaza is not enabled` / 无公告 / 微象等预期不支持优雅降级 + 24h 负缓存，不再刷 WARN 和假黄条；Cloudflare WAF 403 与只读 Key 403 不再误触发重登和付费打码）；新增 `EventLoginFailed` 冷却与瞬时故障连续 2 次升级缓冲；新增代理 LRU 池化 Transport、按 Host 并发限流、全连接器 429 `Retry-After` 与瞬时 GET 重试、45s `singleflight` 渠道密钥共享缓存与模型广场/历史成本并发采集；数据库补齐 15+ 高频复合索引、模型广场增量 Diff 写、KeyHub 单事务批量 Upsert、`Channels.Delete` 全表级联清理、6 张无上限运营表定时分批清理及 SQLite PRAGMA / `wal_checkpoint` / `incremental_vacuum` 维护。
 
 - **v1.8.11** 修复「经营总览」零点空数组崩溃、上游模型广场按钮样式丢失与 KPI 指标卡全线可点击联动：① **修复 `/analysis` `Cannot read properties of null (reading 'length')` 崩溃**：`cloneOHLaoCashflowSnapshot` 与分组状态缓存克隆改用既有 `cloneSliceNonNil`，修复 Go `append([]T(nil), emptySlice...)` 在跨零点无充值时将空切片变为 `nil`（JSON `null`）的缺陷；同步在 `analysis-page.tsx`、`todayMargin`、模型广场与智能调控页面补齐前端空数组防御；② **修复 `Button asChild` 导航按钮样式丢失**：抽离共享 `RouterSafeLink`（`forwardRef` + 完整透传 `className` / `...props` + `withAppBase` 子路径前缀），替换上游模型广场与智能调控的局部封装，彻底修复「全网密钥池 / 倍率守护 / 倍率核验」按钮无边框、图标文字换行问题；③ **KPI 指标卡全线支持点击联动**：升级 `KpiMetricCard` 支持 `onClick` / `active` / 键盘与无障碍按钮语义，在上游模型广场（6 张）、全网密钥池（6 张，新增 `linked` 筛选）与智能调控（6 张）全部接入一键切换视图或精准筛选联动。
 
-- **v1.8.10** 校正「上游模型广场」（`/channels/models`）核心计价展示与官价对照体系：① **主显上游标准价、未单标显「默认官价」**：不再把分组倍率与模型基准价混乘遮盖原价，明确展示每条报价的上游标准每百万价（未单独标价的上游如 `getelucid` 显「默认官价」并按 `1.0×` 官价直接参与等效倍率排序）；② **对接我方主站基准官价尺 + 偏离官价自动标红**：自动拉取并缓存我方 Sub2API 主站 `/api/v1/model-plaza` 作为权威基准官价（未上架模型兜底多渠道共识与官方价），凡上游标准价与基准官价不一致的一律整格标红并标注偏差倍数（如 `高于官价 +33.3%`、`高于官价 4.00×`、`低于官价 0.50×`），同时自动换算「折合官价倍率 = 分组倍率 × 标准价系数」，并新增顶部「偏离官价」KPI 与一键筛选；③ **国产模型换算口径识别**：自动区分国产模型（DeepSeek / Kimi / GLM / MiniMax / Qwen / 豆包等）主流 **1:1 人民币直标** 与 **美元汇率折算（÷7）** 口径，避免将 1:1 国模按美元官价误标红，同时精准标红非 1:1 汇率折算与半价/翻倍标价。
+- **v1.8.10** 校正「上游模型广场」（`/channels/models`）核心计价展示与官价对照体系：① **主显上游标准价、未单标显「默认官价」**：不再把分组倍率与模型基准价混乘遮盖原价，明确展示每条报价的上游标准每百万价（未单独标价的上游显「默认官价」并按 `1.0×` 官价直接参与等效倍率排序）；② **对接主站基准官价尺 + 偏离官价自动标红**：自动拉取并缓存主站 Sub2API `/api/v1/model-plaza` 作为权威基准官价（未上架模型兜底多渠道共识与官方价），凡上游标准价与基准官价不一致的一律整格标红并标注偏差倍数（如 `高于官价 +33.3%`、`高于官价 4.00×`、`低于官价 0.50×`），同时自动换算「折合官价倍率 = 分组倍率 × 标准价系数」，并新增顶部「偏离官价」KPI 与一键筛选；③ **国产模型换算口径识别**：自动区分国产模型（DeepSeek / Kimi / GLM / MiniMax / Qwen / 豆包等）主流 **1:1 人民币直标** 与 **美元汇率折算（÷7）** 口径，避免将 1:1 国模按美元官价误标红，同时精准标红非 1:1 汇率折算与半价/翻倍标价。
 
 - **v1.8.9** 重构升级「上游模型广场」（`/channels/models`）为跨渠道聚合比价、异动追踪与密钥池联动工作台：① **跨渠道聚合比价与折后实价**：默认按模型大小写不敏感聚合（线上 1,525 条报价收敛至 ~333 个模型），点击展开各渠道×分组比价子表并按折后单价自动排序标出「最低价」与跨渠道价差倍数；修正 Sub2API 分组倍率（`rate_multiplier` / 独立生图与视频倍率）与渠道折扣率折算，同时启动自动幂等推断与回填历史厂商（彻底修复厂商为 0）；② **颜色区分的异动追踪**：新增 72 小时高亮保留与 14 天变更流水表（`upstream_model_changes`），对每次抓取发现的涨价（红）、降价（绿）、新增（蓝）、配置变更（琥珀）与已下架（灰红删除线）以左色条与语义徽章清晰标注；③ **站内深度联动与全自有组件重构**：实时关联全网密钥池快照与 Sub2API 接入状态（已接入账号数 / 预备池 / 健康态 / 最优价未接入机会），支持一键深链跳转单渠道密钥（自动定位渠道并筛选分组）、全网密钥池与上游倍率核验；全面改用 `PageHeader`、`KpiMetricCard`、`Segmented`、`Select`、`SearchInput`、`Table`、`DataPagination`、`CopyButton`、`EmptyState` 与 `usePageCommands` 设计系统组件。
 

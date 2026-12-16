@@ -1,7 +1,7 @@
 {
-  "name": "ohlao-ops-web",
-  "version": "1.9.0",
-  "author": "ohlao",
+  "name": "ops-web",
+  "version": "1.9.1",
+  "author": "ops",
   "homepage": "https://github.com/margetrp-hub/ohlao-ops",
   "private": true,
   "type": "module",

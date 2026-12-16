@@ -15,9 +15,9 @@ vi.mock("@/lib/refresh-context", () => ({
 
 const sampleChannel: Channel = {
   id: 17,
-  name: "SIX",
+  name: "Upstream-A",
   type: "sub2api",
-  site_url: "https://sixoner.ai",
+  site_url: "https://upstream-a.example.com",
   username: "",
   credential_mode: "token",
   sort_order: 1,

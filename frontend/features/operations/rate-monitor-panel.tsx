@@ -259,8 +259,8 @@ export function GroupRateMonitorPanel({
         method: "POST",
         body: JSON.stringify({
           reason: next
-            ? "resume from OHLao Ops rate monitor"
-            : `pause from OHLao Ops rate monitor: ${entry.local_group} margin ${formatMargin(entry.margin)}`,
+            ? "resume from OPS rate monitor"
+            : `pause from OPS rate monitor: ${entry.local_group} margin ${formatMargin(entry.margin)}`,
         }),
       })
       if (skipUndoToast) {

@@ -179,7 +179,7 @@ export default function SchedulerPage() {
         method: "PATCH",
         body: JSON.stringify({
           priority,
-          reason: "manual priority update from OHLao Ops",
+          reason: "manual priority update from OPS",
         }),
       })
       toast.success(`${account.name || `#${result.id}`} 优先级已设为 ${result.priority}`)
@@ -203,7 +203,7 @@ export default function SchedulerPage() {
         method: "PATCH",
         body: JSON.stringify({
           active: next,
-          reason: `manual ${next ? "enable" : "disable"} from OHLao Ops`,
+          reason: `manual ${next ? "enable" : "disable"} from OPS`,
         }),
       })
       toast.success(`${account.name || `#${result.id}`} 已${result.active ? "启用" : "停用"}`)
@@ -239,7 +239,7 @@ export default function SchedulerPage() {
         {
           method: "POST",
           body: JSON.stringify({
-            reason: `manual ${next ? "resume" : "pause"} from OHLao Ops`,
+            reason: `manual ${next ? "resume" : "pause"} from OPS`,
           }),
         },
       )
@@ -273,7 +273,7 @@ export default function SchedulerPage() {
         method: "PATCH",
         body: JSON.stringify({
           exempt: next,
-          reason: "manual account exemption from OHLao Ops",
+          reason: "manual account exemption from OPS",
         }),
       })
       const restored = result.restored_groups > 0 ? `，已恢复 ${result.restored_groups} 个守卫移除分组` : ""

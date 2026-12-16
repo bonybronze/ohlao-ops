@@ -539,7 +539,7 @@ func TestOHLaoChannelCostUsesBalanceEstimateWhenLiveUsageStopsAfterRecharge(t *t
 		t.Fatalf("create balance snapshots: %v", err)
 	}
 
-	channels := []storage.Channel{{ID: 8, Name: "麻豆 Sub2API", MonitorEnabled: true}}
+	channels := []storage.Channel{{ID: 8, Name: "Upstream-B Sub2API", MonitorEnabled: true}}
 	got, err := loadOHLaoChannelCostsForBusiness(ctx, &Deps{DB: db}, r, channels, nil)
 	if err != nil {
 		t.Fatalf("load costs: %v", err)
@@ -601,14 +601,14 @@ func TestOHLaoChannelCostKeepsFreshCounterWhenCumulativeRechargeIsBackfilled(t *
 		t.Fatalf("create balance snapshots: %v", err)
 	}
 	if err := db.Create(&storage.ChannelRechargeSnapshot{
-		ChannelID: 17, ChannelName: "SIX", Kind: "recharge", DeltaAmount: 106,
+		ChannelID: 17, ChannelName: "Upstream-A", Kind: "recharge", DeltaAmount: 106,
 		TotalAmount: 1362, Source: "user_profile_total", Complete: true,
 		SampledAt: start.Add(time.Hour),
 	}).Error; err != nil {
 		t.Fatalf("create cumulative recharge backfill: %v", err)
 	}
 
-	channels := []storage.Channel{{ID: 17, Name: "SIX", MonitorEnabled: true}}
+	channels := []storage.Channel{{ID: 17, Name: "Upstream-A", MonitorEnabled: true}}
 	got, err := loadOHLaoChannelCostsForBusiness(ctx, &Deps{DB: db}, r, channels, nil)
 	if err != nil {
 		t.Fatalf("load costs: %v", err)
@@ -631,12 +631,12 @@ func TestOHLaoChannelCostKeepsFreshCounterWhenCumulativeRechargeIsBackfilled(t *
 func TestOHLaoBusinessAttributionOverridesMatchedChannel(t *testing.T) {
 	db := openTestDB(t)
 	channelID := uint(4)
-	signature := ohlaoBusinessAttributionSignature(4438, "api_key", "https://ai.ruikon.cc", "RULK-GPT-01", "")
+	signature := ohlaoBusinessAttributionSignature(4438, "api_key", "https://upstream-r.example.com", "UPR-GPT-01", "")
 	if err := db.Create(&storage.OHLaoBusinessAttribution{
 		Signature:       signature,
 		AccountID:       4438,
-		AccountName:     "RULK-GPT-01",
-		BaseURL:         "https://ai.ruikon.cc",
+		AccountName:     "UPR-GPT-01",
+		BaseURL:         "https://upstream-r.example.com",
 		AccountKind:     "api_key",
 		AttributionKind: "channel",
 		LedgerCategory:  "channel",
@@ -650,25 +650,25 @@ func TestOHLaoBusinessAttributionOverridesMatchedChannel(t *testing.T) {
 	}
 	items := []ohlaoBusinessAnalysis{{
 		ChannelID:             9,
-		ChannelName:           "瑞科-返",
+		ChannelName:           "Upstream-R-Alt",
 		ChannelType:           "sub2api",
 		AccountID:             4438,
-		AccountName:           "RULK-GPT-01",
-		BaseURL:               "https://ai.ruikon.cc",
+		AccountName:           "UPR-GPT-01",
+		BaseURL:               "https://upstream-r.example.com",
 		AccountKind:           "api_key",
 		AttributionSignature:  signature,
 		AttributionSignatures: []string{signature},
 		Unclassified:          false,
 	}}
 	channels := []storage.Channel{
-		{ID: 4, Name: "瑞科 Sub2API", Type: storage.ChannelTypeSub2API},
-		{ID: 9, Name: "瑞科-返", Type: storage.ChannelTypeSub2API},
+		{ID: 4, Name: "Upstream-R Sub2API", Type: storage.ChannelTypeSub2API},
+		{ID: 9, Name: "Upstream-R-Alt", Type: storage.ChannelTypeSub2API},
 	}
 	if err := applyOHLaoBusinessAttributions(context.Background(), db, items, channels); err != nil {
 		t.Fatalf("apply attribution: %v", err)
 	}
-	if items[0].ChannelID != 4 || items[0].ChannelName != "瑞科 Sub2API" {
-		t.Fatalf("matched item channel = %d/%q, want 4/瑞科 Sub2API", items[0].ChannelID, items[0].ChannelName)
+	if items[0].ChannelID != 4 || items[0].ChannelName != "Upstream-R Sub2API" {
+		t.Fatalf("matched item channel = %d/%q, want 4/Upstream-R Sub2API", items[0].ChannelID, items[0].ChannelName)
 	}
 	if items[0].Unclassified {
 		t.Fatalf("matched attributed item became unclassified")
@@ -679,8 +679,8 @@ func TestOHLaoChannelCostsExcludeArchivedChannelEvidence(t *testing.T) {
 	db := openTestDB(t)
 	start := time.Date(2026, 8, 11, 0, 0, 0, 0, ohlaoBillingLocation())
 	now := time.Now()
-	active := storage.Channel{ID: 15, Name: "getelucid", Type: storage.ChannelTypeNewAPI, SiteURL: "https://active.example.com", Username: "u", PasswordCipher: "x", MonitorEnabled: true}
-	archived := storage.Channel{ID: 27, Name: "getelucid2", Type: storage.ChannelTypeNewAPI, SiteURL: "https://archived.example.com", Username: "u", PasswordCipher: "x", MonitorEnabled: false, ArchivedAt: &now, ArchiveReason: "merged_into:15"}
+	active := storage.Channel{ID: 15, Name: "Upstream-C", Type: storage.ChannelTypeNewAPI, SiteURL: "https://active.example.com", Username: "u", PasswordCipher: "x", MonitorEnabled: true}
+	archived := storage.Channel{ID: 27, Name: "Upstream-C-Old", Type: storage.ChannelTypeNewAPI, SiteURL: "https://archived.example.com", Username: "u", PasswordCipher: "x", MonitorEnabled: false, ArchivedAt: &now, ArchiveReason: "merged_into:15"}
 	if err := db.Create(&active).Error; err != nil {
 		t.Fatalf("create active channel: %v", err)
 	}

@@ -66,12 +66,22 @@ type SuspiciousIPItem struct {
 	RejectHits          int64     `json:"reject_hits"`
 	Auth401Hits         int64     `json:"auth_401_hits"`
 	InvalidKeyHits      int64     `json:"invalid_key_hits"`
+	DisabledKeyHits     int64     `json:"disabled_key_hits,omitempty"`
+	MissingKeyHits      int64     `json:"missing_key_hits,omitempty"`
+	DistinctKeyCount    int64     `json:"distinct_key_count,omitempty"`
+	DistinctUserCount   int64     `json:"distinct_user_count,omitempty"`
+	DeletedKeyHits      int64     `json:"deleted_key_hits,omitempty"`
+	ActiveMinutes       int64     `json:"active_minutes,omitempty"`
+	PeakHitsPerMin      int64     `json:"peak_hits_per_min,omitempty"`
+	HistoricalUsage30d  int64     `json:"historical_usage_30d,omitempty"`
+	RouteFamilies       []string  `json:"route_families,omitempty"`
 	GroupDeletedHits    int64     `json:"group_deleted_hits"`
 	ModelNotAllowedHits int64     `json:"model_not_allowed_hits"`
 	UsageRequests       int64     `json:"usage_requests"`
 	OPSLoginFailures    int       `json:"ops_login_failures"`
 	OPSBlocked          bool      `json:"ops_blocked"`
 	RiskLevel           string    `json:"risk_level"`
+	VerdictKind         string    `json:"verdict_kind,omitempty"`
 	StatusLabel         string    `json:"status_label"`
 	Reasons             []string  `json:"reasons"`
 	PlainHint           string    `json:"plain_hint"`

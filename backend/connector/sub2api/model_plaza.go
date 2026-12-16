@@ -11,20 +11,38 @@ import (
 	"github.com/bejix/upstream-ops/backend/connector"
 )
 
+type plazaPage struct {
+	Complete   *bool `json:"complete"`
+	Partial    bool  `json:"partial"`
+	HasMore    bool  `json:"has_more"`
+	Page       int   `json:"page"`
+	Pages      int   `json:"pages"`
+	TotalPages int   `json:"total_pages"`
+}
+
+func (page plazaPage) incomplete() bool {
+	return (page.Complete != nil && !*page.Complete) || page.Partial || page.HasMore ||
+		page.Page > 1 || page.Pages > 1 || page.TotalPages > 1
+}
+
 // GetModelPlaza 抓取 sub2api 的模型广场（GET /api/v1/model-plaza）。
 func (c *Client) GetModelPlaza(ctx context.Context, ch *connector.Channel, session *connector.AuthSession) (*connector.ModelPlazaResult, error) {
 	site := strings.TrimRight(ch.SiteURL, "/")
+	var auth connector.AuthSession
+	if session != nil {
+		auth.AccessToken = session.AccessToken
+	}
 	endpoint := site + "/api/v1/model-plaza"
-	body, err := c.getJSON(ctx, endpoint, session)
+	body, err := c.getPlainJSON(ctx, endpoint, &auth)
 	if err != nil {
 		var statusErr *connector.HTTPStatusErr
 		if errors.As(err, &statusErr) && (statusErr.StatusCode == http.StatusUnauthorized || statusErr.StatusCode == http.StatusForbidden) {
 			if session != nil && strings.TrimSpace(session.AccessToken) != "" {
-				if retryBody, retryErr := c.getJSON(ctx, endpoint, nil); retryErr == nil {
+				if retryBody, retryErr := c.getPlainJSON(ctx, endpoint, nil); retryErr == nil {
 					body, err = retryBody, nil
 				}
 			} else if session != nil && strings.TrimSpace(session.AccessToken) == "" && strings.TrimSpace(session.APIKey) != "" {
-				if retryBody, retryErr := c.getJSON(ctx, endpoint, &connector.AuthSession{AccessToken: strings.TrimSpace(session.APIKey)}); retryErr == nil {
+				if retryBody, retryErr := c.getPlainJSON(ctx, endpoint, &connector.AuthSession{AccessToken: strings.TrimSpace(session.APIKey)}); retryErr == nil {
 					body, err = retryBody, nil
 				}
 			}
@@ -36,10 +54,27 @@ func (c *Client) GetModelPlaza(ctx context.Context, ch *connector.Channel, sessi
 		}
 		return nil, fmt.Errorf("sub2api model plaza: %w", err)
 	}
+	var envelope struct {
+		plazaPage
+		Code    *int            `json:"code"`
+		Message string          `json:"message"`
+		Data    json.RawMessage `json:"data"`
+	}
+	if err := json.Unmarshal(body, &envelope); err != nil {
+		return nil, fmt.Errorf("sub2api model plaza envelope: %w", err)
+	}
+	if envelope.Code == nil {
+		return nil, fmt.Errorf("sub2api model plaza: missing business code")
+	}
+	if *envelope.Code != 0 {
+		return nil, fmt.Errorf("sub2api model plaza: code %d: %s", *envelope.Code, envelope.Message)
+	}
 	var plaza struct {
+		plazaPage
 		Description string `json:"description"`
 		Groups      []struct {
-			ID             int64   `json:"id"`
+			plazaPage
+			ID                        int64   `json:"id"`
 			Name           string  `json:"name"`
 			Description    string  `json:"description"`
 			Platform       string  `json:"platform"`
@@ -63,12 +98,15 @@ func (c *Client) GetModelPlaza(ctx context.Context, ch *connector.Channel, sessi
 			} `json:"models"`
 		} `json:"groups"`
 	}
-	if err := json.Unmarshal(body, &plaza); err != nil {
+	if err := json.Unmarshal(envelope.Data, &plaza); err != nil {
 		return nil, fmt.Errorf("sub2api model plaza decode: %w", err)
 	}
-	out := &connector.ModelPlazaResult{Complete: true, Items: []connector.ModelPlazaModel{}}
+	out := &connector.ModelPlazaResult{Complete: !envelope.incomplete() && !plaza.incomplete() && plaza.Groups != nil, Items: []connector.ModelPlazaModel{}}
 	out.Groups = len(plaza.Groups)
 	for _, g := range plaza.Groups {
+		if g.incomplete() || (g.Models == nil && g.ID == 0 && strings.TrimSpace(g.Name) == "") {
+			out.Complete = false
+		}
 		groupDescription := strings.TrimSpace(g.Description)
 		for _, m := range g.Models {
 			entry := connector.ModelPlazaModel{
@@ -83,6 +121,7 @@ func (c *Client) GetModelPlaza(ctx context.Context, ch *connector.Channel, sessi
 				Raw:         plazaDecodeObject(m.Pricing),
 			}
 			if entry.Name == "" {
+				out.Complete = false
 				continue
 			}
 			applySub2Pricing(&entry)

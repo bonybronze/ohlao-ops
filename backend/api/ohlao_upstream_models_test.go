@@ -15,6 +15,29 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+func TestCompletePlazaRows(t *testing.T) {
+	items := []connector.ModelPlazaModel{{GroupName: "standard", Name: "demo"}}
+	for _, invalid := range []*connector.ModelPlazaResult{
+		nil,
+		{Complete: true},
+		{Models: 1, Items: items},
+		{Complete: true, Models: 2, Items: items},
+	} {
+		if rows, err := completePlazaRows(storage.Channel{}, invalid); err == nil || rows != nil {
+			t.Fatalf("unsafe replacement: %+v", invalid)
+		}
+	}
+	rows, err := completePlazaRows(storage.Channel{}, &connector.ModelPlazaResult{Complete: true, Models: 1, Items: items})
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("complete response rejected: %v", err)
+	}
+	dupItems := []connector.ModelPlazaModel{items[0], items[0]}
+	dedupRows, err := completePlazaRows(storage.Channel{}, &connector.ModelPlazaResult{Complete: true, Models: 2, Items: dupItems})
+	if err != nil || len(dedupRows) != 1 {
+		t.Fatalf("expected idempotent dedup for duplicate items, got len=%d err=%v", len(dedupRows), err)
+	}
+}
+
 func TestUpstreamModelsAggregatedOfficialMismatchAndCNConversion(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	// Mock 我方主站 Sub2API /api/v1/model-plaza 作为基准官价尺（含海外模型与国模 1:1 基准）
@@ -83,10 +106,10 @@ func TestUpstreamModelsAggregatedOfficialMismatchAndCNConversion(t *testing.T) {
 	balSix := 137.5
 	balGet := 12.0
 	balXT := 6.5
-	chSix := &storage.Channel{Name: "SIX", Type: storage.ChannelTypeSub2API, SiteURL: "https://six.example", Username: "u1", PasswordCipher: "p", DiscountRate: 1, LastBalance: &balSix}
-	chGet := &storage.Channel{Name: "getelucid", Type: storage.ChannelTypeSub2API, SiteURL: "https://get.example", Username: "u2", PasswordCipher: "p", DiscountRate: 1, LastBalance: &balGet}
-	chXT := &storage.Channel{Name: "XT", Type: storage.ChannelTypeSub2API, SiteURL: "https://xt.example", Username: "u3", PasswordCipher: "p", DiscountRate: 1, LastBalance: &balXT}
-	for _, ch := range []*storage.Channel{chSix, chGet, chXT} {
+	chA := &storage.Channel{Name: "Upstream-A", Type: storage.ChannelTypeSub2API, SiteURL: "https://upstream-a.example", Username: "u1", PasswordCipher: "p", DiscountRate: 1, LastBalance: &balSix}
+	chB := &storage.Channel{Name: "Upstream-B", Type: storage.ChannelTypeSub2API, SiteURL: "https://upstream-b.example", Username: "u2", PasswordCipher: "p", DiscountRate: 1, LastBalance: &balGet}
+	chC := &storage.Channel{Name: "Upstream-C", Type: storage.ChannelTypeSub2API, SiteURL: "https://upstream-c.example", Username: "u3", PasswordCipher: "p", DiscountRate: 1, LastBalance: &balXT}
+	for _, ch := range []*storage.Channel{chA, chB, chC} {
 		if err := channels.Create(ch); err != nil {
 			t.Fatalf("create channel %s: %v", ch.Name, err)
 		}
@@ -94,12 +117,12 @@ func TestUpstreamModelsAggregatedOfficialMismatchAndCNConversion(t *testing.T) {
 
 	now := time.Now()
 	if err := db.Create(&storage.OHLaoUpstreamKeySnapshot{
-		ChannelID:            chSix.ID,
+		ChannelID:            chA.ID,
 		UpstreamKeyID:        1001,
-		ChannelName:          chSix.Name,
-		ChannelType:          string(chSix.Type),
-		KeyName:              "SIX-GEM-01",
-		KeyMasked:            "sk-six***01",
+		ChannelName:          chA.Name,
+		ChannelType:          string(chA.Type),
+		KeyName:              "UPA-GEM-01",
+		KeyMasked:            "sk-upa***01",
 		UpstreamGroup:        "Gemini企业",
 		UpstreamGroupID:      101,
 		UpstreamStatus:       1,
@@ -113,12 +136,12 @@ func TestUpstreamModelsAggregatedOfficialMismatchAndCNConversion(t *testing.T) {
 		t.Fatalf("seed key snapshot: %v", err)
 	}
 
-	// 1. SIX: gemini-4-neon 标准价 $4/$20（高于官价 $3/$15 -> 1.3333x，分组 0.5x 折合 0.6667x）
-	//         kimi-k3 标准价 20/100（国模 1:1 与我方基准一致，即使 official_json 填了美元价 3/15 也不能误标红！）
-	_, err = models.ReplaceChannelWithDiff(chSix.ID, []storage.UpstreamModel{
+	// 1. Upstream-A: gemini-4-neon 标准价 $4/$20（高于官价 $3/$15 -> 1.3333x，分组 0.5x 折合 0.6667x）
+	//                kimi-k3 标准价 20/100（国模 1:1 与我方基准一致，即使 official_json 填了美元价 3/15 也不能误标红！）
+	_, err = models.ReplaceChannelWithDiff(chA.ID, []storage.UpstreamModel{
 		{
-			ChannelID:    chSix.ID,
-			ChannelName:  chSix.Name,
+			ChannelID:    chA.ID,
+			ChannelName:  chA.Name,
 			GroupID:      101,
 			GroupName:    "Gemini企业",
 			ModelName:    "gemini-4-neon",
@@ -130,8 +153,8 @@ func TestUpstreamModelsAggregatedOfficialMismatchAndCNConversion(t *testing.T) {
 			RawJSON:      `{"group":{"id":101,"name":"Gemini企业","rate_multiplier":0.5}}`,
 		},
 		{
-			ChannelID:    chSix.ID,
-			ChannelName:  chSix.Name,
+			ChannelID:    chA.ID,
+			ChannelName:  chA.Name,
 			GroupID:      102,
 			GroupName:    "Kimi 官key",
 			ModelName:    "kimi-k3",
@@ -144,14 +167,14 @@ func TestUpstreamModelsAggregatedOfficialMismatchAndCNConversion(t *testing.T) {
 		},
 	})
 	if err != nil {
-		t.Fatalf("seed SIX models: %v", err)
+		t.Fatalf("seed Upstream-A models: %v", err)
 	}
 
-	// 2. getelucid: 未标单价（默认官价！）但分组倍率 0.25x -> 应排在 gemini-4-neon 第一位（最低等效 0.25x）
-	_, err = models.ReplaceChannelWithDiff(chGet.ID, []storage.UpstreamModel{
+	// 2. Upstream-B: 未标单价（默认官价！）但分组倍率 0.25x -> 应排在 gemini-4-neon 第一位（最低等效 0.25x）
+	_, err = models.ReplaceChannelWithDiff(chB.ID, []storage.UpstreamModel{
 		{
-			ChannelID:   chGet.ID,
-			ChannelName: chGet.Name,
+			ChannelID:   chB.ID,
+			ChannelName: chB.Name,
 			GroupID:     201,
 			GroupName:   "【G】gemini-逆向",
 			ModelName:   "gemini-4-neon",
@@ -161,15 +184,15 @@ func TestUpstreamModelsAggregatedOfficialMismatchAndCNConversion(t *testing.T) {
 		},
 	})
 	if err != nil {
-		t.Fatalf("seed getelucid models: %v", err)
+		t.Fatalf("seed Upstream-B models: %v", err)
 	}
 
-	// 3. XT: deepseek-v4.1-flash 标 1/4（低于我方 1:1 基准 2/8 -> 0.5x，分组 0.05x 折合 0.025x）
-	//        另加一条按美元汇率折算 0.3/1.2（0.15x -> 识别为 fx_usd）
-	_, err = models.ReplaceChannelWithDiff(chXT.ID, []storage.UpstreamModel{
+	// 3. Upstream-C: deepseek-v4.1-flash 标 1/4（低于我方 1:1 基准 2/8 -> 0.5x，分组 0.05x 折合 0.025x）
+	//                另加一条按美元汇率折算 0.3/1.2（0.15x -> 识别为 fx_usd）
+	_, err = models.ReplaceChannelWithDiff(chC.ID, []storage.UpstreamModel{
 		{
-			ChannelID:   chXT.ID,
-			ChannelName: chXT.Name,
+			ChannelID:   chC.ID,
+			ChannelName: chC.Name,
 			GroupID:     301,
 			GroupName:   "国模-oai",
 			ModelName:   "deepseek-v4.1-flash",
@@ -180,8 +203,8 @@ func TestUpstreamModelsAggregatedOfficialMismatchAndCNConversion(t *testing.T) {
 			RawJSON:     `{"group":{"id":301,"name":"国模-oai","rate_multiplier":0.05}}`,
 		},
 		{
-			ChannelID:   chXT.ID,
-			ChannelName: chXT.Name,
+			ChannelID:   chC.ID,
+			ChannelName: chC.Name,
 			GroupID:     302,
 			GroupName:   "国模-美元折算",
 			ModelName:   "deepseek-v4.1-flash",
@@ -193,7 +216,7 @@ func TestUpstreamModelsAggregatedOfficialMismatchAndCNConversion(t *testing.T) {
 		},
 	})
 	if err != nil {
-		t.Fatalf("seed XT models: %v", err)
+		t.Fatalf("seed Upstream-C models: %v", err)
 	}
 
 	deps := &Deps{DB: db, Channels: channels, UpstreamModels: models}
@@ -221,20 +244,20 @@ func TestUpstreamModelsAggregatedOfficialMismatchAndCNConversion(t *testing.T) {
 		byKey[it.ModelKey] = it
 	}
 
-	// 检查 gemini-4-neon：getelucid 默认官价 0.25x 排第 1，SIX $4/$20 标红高于官价 1.3333x 折合 0.6667x 排第 2
+	// 检查 gemini-4-neon：Upstream-B 默认官价 0.25x 排第 1，Upstream-A $4/$20 标红高于官价 1.3333x 折合 0.6667x 排第 2
 	gem := byKey["gemini-4-neon"]
 	if !gem.HasPriceMismatch || gem.MismatchOfferCount != 1 || gem.ReferenceSource != RefSourceLocalSub2 {
 		t.Fatalf("unexpected gemini-4-neon agg: %+v", gem)
 	}
-	if gem.Offers[0].ChannelName != "getelucid" || !gem.Offers[0].IsDefaultOfficial || gem.Offers[0].PriceVsOfficialStatus != PriceVsOfficialDefault || math.Abs(gem.Offers[0].EffectiveOfficialRatio-0.25) > 1e-4 {
-		t.Fatalf("expected getelucid default_official @ 0.25x first, got %+v", gem.Offers[0])
+	if gem.Offers[0].ChannelName != "Upstream-B" || !gem.Offers[0].IsDefaultOfficial || gem.Offers[0].PriceVsOfficialStatus != PriceVsOfficialDefault || math.Abs(gem.Offers[0].EffectiveOfficialRatio-0.25) > 1e-4 {
+		t.Fatalf("expected Upstream-B default_official @ 0.25x first, got %+v", gem.Offers[0])
 	}
-	sixGem := gem.Offers[1]
-	if sixGem.ChannelName != "SIX" || sixGem.PriceVsOfficialStatus != PriceVsOfficialHigh || math.Abs(sixGem.StandardInputPer1M-4) > 1e-4 || math.Abs(sixGem.StandardPriceMultiplier-1.3333) > 1e-3 || math.Abs(sixGem.EffectiveOfficialRatio-0.6667) > 1e-3 {
-		t.Fatalf("expected SIX gemini mismatch_high 1.3333x eff=0.6667x, got %+v", sixGem)
+	upAGem := gem.Offers[1]
+	if upAGem.ChannelName != "Upstream-A" || upAGem.PriceVsOfficialStatus != PriceVsOfficialHigh || math.Abs(upAGem.StandardInputPer1M-4) > 1e-4 || math.Abs(upAGem.StandardPriceMultiplier-1.3333) > 1e-3 || math.Abs(upAGem.EffectiveOfficialRatio-0.6667) > 1e-3 {
+		t.Fatalf("expected Upstream-A gemini mismatch_high 1.3333x eff=0.6667x, got %+v", upAGem)
 	}
-	if sixGem.KeyStatus != "linked" || sixGem.LinkedAccountCount != 2 {
-		t.Fatalf("expected SIX linked 2 accounts, got %+v", sixGem)
+	if upAGem.KeyStatus != "linked" || upAGem.LinkedAccountCount != 2 {
+		t.Fatalf("expected Upstream-A linked 2 accounts, got %+v", upAGem)
 	}
 
 	// 检查 kimi-k3：国模 1:1 一致，不误报偏离官价

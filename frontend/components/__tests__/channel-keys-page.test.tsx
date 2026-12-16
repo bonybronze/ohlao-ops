@@ -188,7 +188,7 @@ describe('ChannelKeysPage', () => {
         return new Response(
           JSON.stringify({
             data: {
-              upstream_key: { id: 99, name: 'ohlao-vip', key: 'sk-new****9999', key_masked_view: 'sk-new****9999' },
+              upstream_key: { id: 99, name: 'ops-vip', key: 'sk-new****9999', key_masked_view: 'sk-new****9999' },
               sub2api_account: { id: 888, name: 'XT Sub2API · vip', platform: 'openai', status: 'active' },
               partial: false,
             },

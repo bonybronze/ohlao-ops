@@ -139,9 +139,9 @@ describe("MonitorHeader top-right migrated actions", () => {
     window.history.replaceState({}, "", "/")
     mockUseAppVersion.mockReturnValue({
       data: {
-        name: "ohlao-ops",
-        title: "OHLao Ops",
-        author: "ohlao",
+        name: "ops",
+        title: "OPS",
+        author: "ops",
         version: "1.2.0",
         repo_url: "https://github.com/margetrp-hub/ohlao-ops",
       },
@@ -154,9 +154,9 @@ describe("MonitorHeader top-right migrated actions", () => {
     window.history.replaceState({}, "", "/")
     mockUseAppVersion.mockReturnValue({
       data: {
-        name: "ohlao-ops",
-        title: "OHLao Ops",
-        author: "ohlao",
+        name: "ops",
+        title: "OPS",
+        author: "ops",
         version: "1.2.0",
         repo_url: "https://github.com/margetrp-hub/ohlao-ops",
       },
@@ -183,7 +183,7 @@ describe("MonitorHeader top-right migrated actions", () => {
       </MemoryRouter>,
     )
 
-    expect(screen.getByText("OHLao Ops")).toBeInTheDocument()
+    expect(screen.getByText("OPS", { selector: "a" })).toBeInTheDocument()
     expect(screen.getByText("Sub2API 未连接")).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "系统设置" })).toHaveAttribute("href", "/settings")
     expect(screen.getByRole("link", { name: "打开 GitHub 项目仓库" })).toHaveAttribute(
@@ -193,8 +193,7 @@ describe("MonitorHeader top-right migrated actions", () => {
     expect(screen.queryByRole("button", { name: "关闭窗口" })).not.toBeInTheDocument()
     expect(screen.getAllByRole("link", { name: "系统设置" })).toHaveLength(1)
     expect(screen.getAllByRole("link", { name: "打开 GitHub 项目仓库" })).toHaveLength(1)
-    expect(screen.queryByText("v1.2.0")).not.toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "v1.2.0 · ohlao" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "v1.2.0" })).toBeInTheDocument()
     expect(screen.getAllByTitle("点击检测更新")).toHaveLength(1)
   })
 
@@ -279,7 +278,7 @@ describe("MonitorHeader top-right migrated actions", () => {
       </MemoryRouter>,
     )
 
-    expect(document.title).toBe("实时监控 · OHLao Ops")
+    expect(document.title).toBe("实时监控 · OPS")
 
     fireEvent.click(screen.getByRole("button", { name: "外观与主题" }))
     const bundleButton = await screen.findByTitle("曜石玻璃搭配 24K 香槟金", {}, { timeout: 5000 })
@@ -328,9 +327,9 @@ describe("MonitorHeader top-right migrated actions", () => {
     })
     mockUseAppVersion.mockReturnValue({
       data: {
-        name: "ohlao-ops",
-        title: "OHLao Ops",
-        author: "ohlao",
+        name: "ops",
+        title: "OPS",
+        author: "ops",
         version: "1.3.5",
         latest_version: "1.3.6",
         update_available: true,

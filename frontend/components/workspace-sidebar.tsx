@@ -66,9 +66,10 @@ export function WorkspaceSidebar() {
   const pendingAutopilotCount = autopilot.data?.summary?.pending_action_count ?? 0
   const p0AutopilotCount = autopilot.data?.summary?.p0_pending_count ?? 0
   const [checkingVersion, setCheckingVersion] = useState(false)
-  const appTitle = version.data?.title?.trim() || "OHLao Ops"
+  const appTitle = version.data?.title?.trim() || "OPS"
   const appVersionText = version.data?.version?.trim().replace(/^v/i, "")
-  const appAuthor = version.data?.author?.trim()
+  const rawAuthor = version.data?.author?.trim()
+  const appAuthor = rawAuthor && rawAuthor.toLowerCase() !== "ops" && rawAuthor.toLowerCase() !== appTitle.toLowerCase() ? rawAuthor : ""
   const activeSection = workspaceSection(location.pathname, location.search)
 
   async function handleCheckVersion() {

@@ -58,7 +58,7 @@ vi.mock('@/lib/add-owned-site-context', () => ({
 }))
 
 vi.mock('@/lib/queries', () => ({
-  useAppVersion: () => ({ data: { title: 'OHLao Ops' }, loading: false }),
+  useAppVersion: () => ({ data: { title: 'OPS' }, loading: false }),
   useChannels: () => ({
     data: [
       {

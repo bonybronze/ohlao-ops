@@ -79,12 +79,22 @@ export interface SecuritySuspiciousIPItem {
   reject_hits: number
   auth_401_hits: number
   invalid_key_hits: number
+  disabled_key_hits?: number
+  missing_key_hits?: number
+  distinct_key_count?: number
+  distinct_user_count?: number
+  deleted_key_hits?: number
+  active_minutes?: number
+  peak_hits_per_min?: number
+  historical_usage_30d?: number
+  route_families?: string[]
   group_deleted_hits?: number
   model_not_allowed_hits?: number
   usage_requests: number
   ops_login_failures: number
   ops_blocked: boolean
   risk_level: SecuritySeverity
+  verdict_kind?: string
   status_label?: string
   reasons: string[]
   plain_hint: string

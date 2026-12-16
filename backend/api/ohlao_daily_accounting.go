@@ -429,7 +429,7 @@ func ohlaoExportDailyAccountingClosures(c *gin.Context, d *Deps) {
 		return
 	}
 	start, end := r.Start.Format("20060102"), r.End.AddDate(0, 0, -1).Format("20060102")
-	filename := fmt.Sprintf("OHLao-%s-%s-%s.xlsx", r.Key, start, end)
+	filename := fmt.Sprintf("OPS-%s-%s-%s.xlsx", r.Key, start, end)
 	c.Header("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
 	c.Data(http.StatusOK, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", content)
 }

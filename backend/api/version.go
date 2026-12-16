@@ -110,7 +110,7 @@ func canForceVersionRefresh(c *gin.Context, d *Deps) bool {
 }
 
 func buildVersionResponse(ctx context.Context, d *Deps, force bool) versionResponse {
-	app := config.AppConfig{Title: "OHLao Ops"}
+	app := config.AppConfig{Title: "OPS"}
 	proxyCfg := config.ProxyConfig{}
 	if d != nil && d.Runtime != nil {
 		if cfg, err := config.LoadFile(d.Runtime.ConfigPath()); err == nil {
@@ -122,7 +122,7 @@ func buildVersionResponse(ctx context.Context, d *Deps, force bool) versionRespo
 	cacheKey := repoURL + "|" + latestReleaseURL
 
 	resp := versionResponse{
-		Name:    "ohlao-ops",
+		Name:    "ops",
 		Title:   app.Title,
 		Author:  global.AUTHOR,
 		Version: global.VERSION,
@@ -302,7 +302,7 @@ func fetchLatestGitHubRelease(ctx context.Context, client *http.Client, latestRe
 		return "", "", err
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("User-Agent", "ohlao-ops")
+	req.Header.Set("User-Agent", "ops")
 	if token := githubToken(); token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}

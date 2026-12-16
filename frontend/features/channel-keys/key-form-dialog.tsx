@@ -91,7 +91,7 @@ export function ChannelKeyFormDialog({
                 id="ck-name"
                 value={form.name}
                 onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))}
-                placeholder="例如 ohlao-vip"
+                placeholder="例如 ops-vip"
               />
             </div>
             {channel?.type === "newapi" ? (

@@ -361,7 +361,7 @@ export default function ChannelKeysPage() {
       ...currentForm,
       group: channel.type === "newapi" ? group.name : currentForm.group,
       group_id: channel.type !== "newapi" && group.id != null ? String(group.id) : currentForm.group_id,
-      name: currentForm.name.trim() ? currentForm.name : `ohlao-${group.name}`,
+      name: currentForm.name.trim() ? currentForm.name : `ops-${group.name}`,
       sub2_name: `${chPrefix}${group.name}`,
       sub2_platform: plat,
       sub2_base_url: def.base_url,

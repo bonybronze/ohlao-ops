@@ -114,7 +114,7 @@ func effectiveInternalUserEmails(configured config.AccountingConfig) []string {
 	if fromEnv := parseInternalUserEmailsEnv(); len(fromEnv) > 0 {
 		return fromEnv
 	}
-	return []string{"7066237@qq.com"}
+	return []string{}
 }
 
 func configureSub2APIEndpoint(host string, port int) {

@@ -33,7 +33,7 @@ func registerCapabilities(api *gin.RouterGroup, d *Deps) {
 
 func buildSystemCapabilities(ctx context.Context, d *Deps) systemCapabilitiesResponse {
 	resp := systemCapabilitiesResponse{
-		AppTitle:             "OHLao Ops",
+		AppTitle:             "OPS",
 		Version:              global.VERSION,
 		DatabaseDriver:       "postgres",
 		Sub2APIWriterMode:    newSub2APIWriter().Mode(),

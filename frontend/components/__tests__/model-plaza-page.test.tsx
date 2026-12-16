@@ -13,8 +13,8 @@ vi.mock("@/lib/api", () => ({
 vi.mock("@/lib/queries", () => ({
   useChannels: () => ({
     data: [
-      { id: 17, name: "SIX", type: "sub2api" },
-      { id: 15, name: "getelucid", type: "sub2api" },
+      { id: 17, name: "Upstream-A", type: "sub2api" },
+      { id: 15, name: "Upstream-B", type: "sub2api" },
     ],
   }),
 }))
@@ -29,8 +29,8 @@ vi.mock("sonner", () => ({
 
 const SAMPLE_GROUPS_RESPONSE = {
   groups: [
-    { channel_id: 17, channel_name: "SIX", group_name: "Gemini【企业稳定】", models: 1 },
-    { channel_id: 15, channel_name: "getelucid", group_name: "【G】gemini-逆向", models: 1 },
+    { channel_id: 17, channel_name: "Upstream-A", group_name: "Gemini【企业稳定】", models: 1 },
+    { channel_id: 15, channel_name: "Upstream-B", group_name: "【G】gemini-逆向", models: 1 },
   ],
   vendors: [{ vendor: "Google", models: 2, distinct_models: 1 }],
   categories: [{ key: "text", models: 2 }],
@@ -61,11 +61,11 @@ const SAMPLE_AGGREGATED_RESPONSE = {
       reference_source: "local_sub2api",
       has_price_mismatch: true,
       mismatch_offer_count: 1,
-      mismatch_channels: ["SIX"],
+      mismatch_channels: ["Upstream-A"],
       channel_count: 2,
       group_count: 2,
       offer_count: 2,
-      channels: ["SIX", "getelucid"],
+      channels: ["Upstream-A", "Upstream-B"],
       linked_offer_count: 1,
       key_offer_count: 1,
       linkage_status: "linked",
@@ -77,7 +77,7 @@ const SAMPLE_AGGREGATED_RESPONSE = {
       best_offer: {
         ID: 1,
         ChannelID: 15,
-        ChannelName: "getelucid",
+        ChannelName: "Upstream-B",
         GroupName: "【G】gemini-逆向",
         GroupID: 201,
         ModelName: "gemini-4-neon",
@@ -146,7 +146,7 @@ const SAMPLE_AGGREGATED_RESPONSE = {
         {
           ID: 1,
           ChannelID: 15,
-          ChannelName: "getelucid",
+          ChannelName: "Upstream-B",
           GroupName: "【G】gemini-逆向",
           GroupID: 201,
           ModelName: "gemini-4-neon",
@@ -214,7 +214,7 @@ const SAMPLE_AGGREGATED_RESPONSE = {
         {
           ID: 2,
           ChannelID: 17,
-          ChannelName: "SIX",
+          ChannelName: "Upstream-A",
           GroupName: "Gemini【企业稳定】",
           GroupID: 101,
           ModelName: "gemini-4-neon",
@@ -279,7 +279,7 @@ const SAMPLE_AGGREGATED_RESPONSE = {
           linked_group_count: 1,
           standby_count: 0,
           key_health_flag: "ok",
-          key_names: ["SIX-GEM-01"],
+          key_names: ["UPA-GEM-01"],
         },
       ],
     },
@@ -293,7 +293,7 @@ const SAMPLE_CHANGES_RESPONSE = {
     {
       id: 11,
       channel_id: 17,
-      channel_name: "SIX",
+      channel_name: "Upstream-A",
       group_id: 101,
       group_name: "Gemini【企业稳定】",
       model_name: "gemini-4-neon",
@@ -309,7 +309,7 @@ const SAMPLE_CHANGES_RESPONSE = {
     {
       id: 12,
       channel_id: 15,
-      channel_name: "getelucid",
+      channel_name: "Upstream-B",
       group_id: 9,
       group_name: "Old Group",
       model_name: "legacy-model",
@@ -379,7 +379,7 @@ describe("ModelPlazaPage (上游模型广场)", () => {
     expect(screen.getByText("0.3×")).toBeTruthy()
     expect(screen.getByText("官价尺：我方主站 177 模型（国模 1:1）")).toBeTruthy()
 
-    // 展开聚合行核查：getelucid 显「默认官价」，SIX 显标红「入 $4 / 出 $20」+「高于官价 +33.3%」+「折合 0.6667×」
+    // 展开聚合行核查：Upstream-B 显「默认官价」，Upstream-A 显标红「入 $4 / 出 $20」+「高于官价 +33.3%」+「折合 0.6667×」
     fireEvent.click(screen.getByLabelText("展开 gemini-4-neon 渠道报价"))
     await waitFor(() => {
       expect(screen.getByText("默认官价")).toBeTruthy()

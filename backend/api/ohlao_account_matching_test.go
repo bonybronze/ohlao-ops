@@ -126,23 +126,23 @@ func TestBuildRateMonitorMatchesHashedMaskedKeysWithNegativeCache(t *testing.T) 
 	}
 	channels := []storage.Channel{{
 		ID:             17,
-		Name:           "SIX",
+		Name:           "Upstream-A",
 		Type:           storage.ChannelTypeSub2API,
-		SiteURL:        "https://sub.sixoner.com",
+		SiteURL:        "https://upstream-a.example.com",
 		MonitorEnabled: true,
 	}}
 	accounts := []ohlaoAccountKeyBaseline{
 		{
 			ID:          6228,
-			Name:        "SIX-KIRO-03",
-			BaseURL:     "https://sub.sixoner.com",
+			Name:        "UP-A-KIRO-03",
+			BaseURL:     "https://upstream-a.example.com",
 			APIKey:      "sk-8f3a199999999cd6d",
 			Schedulable: true,
 			GroupRates:  []ohlaoSchedulerGroupRate{{ID: 9, Name: "KIRO 企业版", RateMultiplier: 0.30}},
 		},
 		{
 			ID:          5911,
-			Name:        "SIX-HS-01",
+			Name:        "UP-A-HS-01",
 			BaseURL:     "",
 			APIKey:      "sk-9b2c488888888ee12",
 			Schedulable: true,
@@ -151,7 +151,7 @@ func TestBuildRateMonitorMatchesHashedMaskedKeysWithNegativeCache(t *testing.T) 
 		{
 			ID:          6999,
 			Name:        "dup-name-mismatch",
-			BaseURL:     "https://sub.sixoner.com",
+			BaseURL:     "https://upstream-a.example.com",
 			APIKey:      "sk-same155555555aaaa",
 			Schedulable: true,
 			GroupRates:  []ohlaoSchedulerGroupRate{{ID: 1, Name: "dup", RateMultiplier: 0.25}},

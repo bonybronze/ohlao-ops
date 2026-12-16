@@ -108,7 +108,13 @@ func (c *Client) GetModelPlaza(ctx context.Context, ch *connector.Channel, sessi
 		return nil, fmt.Errorf("weixiang models: %w", err)
 	}
 	var payload struct {
-		Models []wxModel `json:"models"`
+		Models     []wxModel `json:"models"`
+		Complete   *bool     `json:"complete"`
+		Partial    bool      `json:"partial"`
+		HasMore    bool      `json:"hasMore"`
+		Page       int       `json:"page"`
+		TotalPages int       `json:"totalPages"`
+		Total      int       `json:"total"`
 	}
 	if err := json.Unmarshal(body, &payload); err != nil {
 		return nil, fmt.Errorf("weixiang models decode: %w", err)
@@ -117,7 +123,9 @@ func (c *Client) GetModelPlaza(ctx context.Context, ch *connector.Channel, sessi
 		return nil, fmt.Errorf("weixiang models: 型号列表为空（密钥可能没有 read 权限）")
 	}
 
-	out := &connector.ModelPlazaResult{Complete: true, Items: []connector.ModelPlazaModel{}}
+	complete := (payload.Complete == nil || *payload.Complete) && !payload.Partial && !payload.HasMore &&
+		payload.Page <= 1 && payload.TotalPages <= 1 && payload.Total <= len(payload.Models)
+	out := &connector.ModelPlazaResult{Complete: complete, Items: []connector.ModelPlazaModel{}}
 	groups := map[string]bool{}
 	for _, model := range payload.Models {
 		name := strings.TrimSpace(model.Name)
@@ -125,6 +133,7 @@ func (c *Client) GetModelPlaza(ctx context.Context, ch *connector.Channel, sessi
 			name = strings.TrimSpace(model.DisplayName)
 		}
 		if name == "" {
+			out.Complete = false
 			continue
 		}
 		group := strings.TrimSpace(model.GroupName)

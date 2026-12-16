@@ -386,7 +386,7 @@ func doOwnedSiteProbe(ctx context.Context, client *http.Client, method string, r
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "OHLao-Ops/1.0")
+	req.Header.Set("User-Agent", "OPS/1.0")
 	res, err := client.Do(req)
 	if err != nil {
 		return nil, err
