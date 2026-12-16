@@ -702,6 +702,7 @@ func ohlaoRechargeLedgerSync(c *gin.Context, d *Deps) {
 		}
 		out.Items = append(out.Items, item)
 	}
+	clearOHLaoCashflowCache(d)
 	c.JSON(http.StatusOK, gin.H{"data": out})
 }
 

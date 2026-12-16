@@ -105,8 +105,9 @@ type AuthSession struct {
 
 // BalanceResult 一次余额采集结果。Balance 已经换算成显示单位（一般是 USD 等值）。
 type BalanceResult struct {
-	Balance   float64
-	SampledAt time.Time
+	Balance        float64
+	TotalRecharged *float64
+	SampledAt      time.Time
 }
 
 // CostResult 一次消费采集结果。单位统一为展示货币（通常是 USD）。

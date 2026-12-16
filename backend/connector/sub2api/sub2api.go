@@ -229,16 +229,22 @@ func (c *Client) GetBalance(ctx context.Context, ch *connector.Channel, session 
 		return nil, fmt.Errorf("sub2api me: %w", err)
 	}
 	var me struct {
-		Balance float64 `json:"balance"`
+		Balance        float64  `json:"balance"`
+		TotalRecharged *float64 `json:"total_recharged"`
 	}
 	if err := json.Unmarshal(body, &me); err != nil {
 		return nil, fmt.Errorf("sub2api me decode: %w", err)
 	}
 	multiplier := c.rechargeMultiplier(ctx, ch, session)
-	return &connector.BalanceResult{
+	result := &connector.BalanceResult{
 		Balance:   connector.ApplyRechargeMultiplier(me.Balance, multiplier, ch.RechargeMultiplierMode),
 		SampledAt: time.Now(),
-	}, nil
+	}
+	if me.TotalRecharged != nil && *me.TotalRecharged >= 0 && !math.IsNaN(*me.TotalRecharged) && !math.IsInf(*me.TotalRecharged, 0) {
+		total := connector.ApplyRechargeMultiplier(*me.TotalRecharged, multiplier, ch.RechargeMultiplierMode)
+		result.TotalRecharged = &total
+	}
+	return result, nil
 }
 
 func (c *Client) GetCosts(ctx context.Context, ch *connector.Channel, session *connector.AuthSession) (*connector.CostResult, error) {

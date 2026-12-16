@@ -221,3 +221,140 @@ func TestFinalizeCashflowCashInSeparatesBonusCreditsFromDefaultRevenue(t *testin
 		t.Fatalf("unexpected bonus credit total/records: %+v", in)
 	}
 }
+
+func TestOHLaoCashflowSummaryUsesBoundarySnapshotsAndExcludesPriorDayMidnightCapture(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	t.Setenv("SUB2API_DATABASE_DSN", "")
+
+	db := openTestDB(t)
+	channelsRepo := storage.NewChannels(db)
+	md := &storage.Channel{
+		Name:           "MD",
+		Type:           storage.ChannelTypeSub2API,
+		SiteURL:        "https://md.test",
+		Username:       "u1",
+		PasswordCipher: "c1",
+		DiscountRate:   1.0,
+	}
+	six := &storage.Channel{
+		Name:           "SIX",
+		Type:           storage.ChannelTypeSub2API,
+		SiteURL:        "https://six.test",
+		Username:       "u2",
+		PasswordCipher: "c2",
+		DiscountRate:   1.0,
+	}
+	hjm := &storage.Channel{
+		Name:           "HJM",
+		Type:           storage.ChannelTypeSub2API,
+		SiteURL:        "https://hjm.test",
+		Username:       "u3",
+		PasswordCipher: "c3",
+		DiscountRate:   1.0,
+	}
+	for _, ch := range []*storage.Channel{md, six, hjm} {
+		if err := channelsRepo.Create(ch); err != nil {
+			t.Fatalf("create %s: %v", ch.Name, err)
+		}
+	}
+
+	loc := ohlaoBillingLocation()
+	now := time.Now().In(loc)
+	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
+	yesterdayStart := todayStart.AddDate(0, 0, -1)
+	todayStr := todayStart.Format("2006-01-02")
+	yesterdayStr := yesterdayStart.Format("2006-01-02")
+	midnightToday := todayStart.Add(time.Minute)
+	midnightYesterday := yesterdayStart.Add(time.Minute)
+	laterToday := todayStart.Add(19 * time.Hour)
+
+	// Reconciliation boundaries captured at 00:01 each day.
+	for _, rs := range []storage.ChannelReconciliationSnapshot{
+		{ChannelID: md.ID, BoundaryDate: yesterdayStr, Balance: 10, TotalCompletedRecharge: 18886.2801, SampledAt: midnightYesterday},
+		{ChannelID: six.ID, BoundaryDate: yesterdayStr, Balance: 10, TotalCompletedRecharge: 17517.2277, SampledAt: midnightYesterday},
+		{ChannelID: hjm.ID, BoundaryDate: yesterdayStr, Balance: 10, TotalCompletedRecharge: 19370.0, SampledAt: midnightYesterday},
+		{ChannelID: md.ID, BoundaryDate: todayStr, Balance: 30, TotalCompletedRecharge: 18986.2801, SampledAt: midnightToday},
+		{ChannelID: six.ID, BoundaryDate: todayStr, Balance: 36, TotalCompletedRecharge: 17704.7327, SampledAt: midnightToday},
+		{ChannelID: hjm.ID, BoundaryDate: todayStr, Balance: 30, TotalCompletedRecharge: 19400.0, SampledAt: midnightToday},
+	} {
+		if err := db.Create(&rs).Error; err != nil {
+			t.Fatalf("create reconciliation snapshot: %v", err)
+		}
+	}
+
+	// Latest totals after today's real recharges (+70 MD, +200 SIX, +0 HJM).
+	for _, rt := range []storage.ChannelRechargeTotal{
+		{ChannelID: md.ID, TotalAmount: 19056.2801, SampledAt: laterToday},
+		{ChannelID: six.ID, TotalAmount: 17904.7327, SampledAt: laterToday},
+		{ChannelID: hjm.ID, TotalAmount: 19400.0, SampledAt: laterToday},
+	} {
+		if err := db.Create(&rt).Error; err != nil {
+			t.Fatalf("create recharge total: %v", err)
+		}
+	}
+
+	// Snapshot rows include 00:01 cron captures (belonging to yesterday!) plus today's 19:00 captures.
+	for _, snap := range []storage.ChannelRechargeSnapshot{
+		{ChannelID: md.ID, ChannelName: md.Name, Kind: "recharge", DeltaAmount: 100, TotalAmount: 18986.2801, Source: "user_profile_total", Complete: true, SampledAt: midnightToday},
+		{ChannelID: six.ID, ChannelName: six.Name, Kind: "recharge", DeltaAmount: 187.505, TotalAmount: 17704.7327, Source: "user_profile_total", Complete: true, SampledAt: midnightToday},
+		{ChannelID: hjm.ID, ChannelName: hjm.Name, Kind: "recharge", DeltaAmount: 30, TotalAmount: 19400, Source: "user_profile_total", Complete: true, SampledAt: midnightToday},
+		{ChannelID: md.ID, ChannelName: md.Name, Kind: "recharge", DeltaAmount: 70, TotalAmount: 19056.2801, Source: "user_profile_total", Complete: true, SampledAt: laterToday},
+		{ChannelID: six.ID, ChannelName: six.Name, Kind: "recharge", DeltaAmount: 200, TotalAmount: 17904.7327, Source: "user_profile_total", Complete: true, SampledAt: laterToday},
+	} {
+		if err := db.Create(&snap).Error; err != nil {
+			t.Fatalf("create snapshot: %v", err)
+		}
+	}
+
+	// Manual external purchase today = 25.
+	if err := db.Create(&storage.OHLaoBusinessExternalCost{
+		CostDate:        todayStr,
+		Amount:          25,
+		Currency:        "USD",
+		CostCategory:    "external_purchase",
+		AttributionKind: "oauth_pool",
+		AccountKind:     "oauth",
+		EntityKind:      "manual_cost",
+	}).Error; err != nil {
+		t.Fatalf("create external cost: %v", err)
+	}
+
+	d := &Deps{DB: db, Channels: channelsRepo}
+	router := gin.New()
+	registerOHLao(router.Group("/api"), d)
+
+	doGet := func(url string) ohlaoCashflowSummarySnapshot {
+		t.Helper()
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, url, nil)
+		router.ServeHTTP(w, req)
+		if w.Code != http.StatusOK {
+			t.Fatalf("GET %s status = %d: %s", url, w.Code, w.Body.String())
+		}
+		var resp struct {
+			Data ohlaoCashflowSummarySnapshot `json:"data"`
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+			t.Fatalf("decode: %v", err)
+		}
+		return resp.Data
+	}
+
+	// Today must be 70 + 200 = 270 (excluding yesterday's 317.505 captured at 00:01) + 25 manual = 295.
+	today := doGet("/api/ohlao/cashflow-summary?range=today&force=1")
+	if math.Abs(today.CashOut.DiscountedChannelRecharge-270) > 1e-4 {
+		t.Fatalf("today discounted_channel_recharge = %v, want 270", today.CashOut.DiscountedChannelRecharge)
+	}
+	if math.Abs(today.CashOut.TotalPaid-295) > 1e-4 {
+		t.Fatalf("today total_paid = %v, want 295", today.CashOut.TotalPaid)
+	}
+	if today.CashOut.RechargeRecords != 2 {
+		t.Fatalf("today recharge_records = %d, want 2", today.CashOut.RechargeRecords)
+	}
+
+	// Yesterday must be 100 + 187.505 + 30 = 317.505.
+	yesterday := doGet("/api/ohlao/cashflow-summary?range=custom&start=" + yesterdayStr + "&end=" + yesterdayStr + "&force=1")
+	if math.Abs(yesterday.CashOut.DiscountedChannelRecharge-317.505) > 1e-4 {
+		t.Fatalf("yesterday discounted_channel_recharge = %v, want 317.505", yesterday.CashOut.DiscountedChannelRecharge)
+	}
+}

@@ -224,13 +224,16 @@ func buildOHLaoCashflowSummary(ctx context.Context, d *Deps, r ohlaoBillingRange
 	}
 
 	var (
-		sub2CashIn ohlaoCashflowCashIn
-		sub2Err    error
-		channels   []storage.Channel
-		snapshots  []storage.ChannelRechargeSnapshot
-		extCosts   []storage.OHLaoBusinessExternalCost
-		localErr   error
+		sub2CashIn    ohlaoCashflowCashIn
+		sub2Err       error
+		channels      []storage.Channel
+		snapshots     []storage.ChannelRechargeSnapshot
+		reconcilSnaps []storage.ChannelReconciliationSnapshot
+		rechargeTots  []storage.ChannelRechargeTotal
+		extCosts      []storage.OHLaoBusinessExternalCost
+		localErr      error
 	)
+	closeBoundaryDate := r.End.Format("2006-01-02")
 
 	var wg sync.WaitGroup
 	wg.Add(2)
@@ -255,8 +258,19 @@ func buildOHLaoCashflowSummary(ctx context.Context, d *Deps, r ohlaoBillingRange
 			return
 		}
 		if err := d.DB.WithContext(ctx).
-			Where("kind = ? AND delta_amount > 0 AND sampled_at >= ? AND sampled_at < ?", "recharge", r.Start, r.End).
+			Where("sampled_at >= ? AND sampled_at < ?", r.Start, r.End).
+			Order("sampled_at ASC, id ASC").
 			Find(&snapshots).Error; err != nil {
+			localErr = err
+			return
+		}
+		if err := d.DB.WithContext(ctx).
+			Where("boundary_date IN ?", []string{r.StartLabel, closeBoundaryDate}).
+			Find(&reconcilSnaps).Error; err != nil {
+			localErr = err
+			return
+		}
+		if err := d.DB.WithContext(ctx).Find(&rechargeTots).Error; err != nil {
 			localErr = err
 			return
 		}
@@ -288,34 +302,140 @@ func buildOHLaoCashflowSummary(ctx context.Context, d *Deps, r ohlaoBillingRange
 		channelMap[ch.ID] = ch
 	}
 
-	byChannel := map[uint]*ohlaoCashflowChannelItem{}
+	openBoundary := map[uint]storage.ChannelReconciliationSnapshot{}
+	closeBoundary := map[uint]storage.ChannelReconciliationSnapshot{}
+	for _, rs := range reconcilSnaps {
+		if rs.BoundaryDate == r.StartLabel {
+			openBoundary[rs.ChannelID] = rs
+		}
+		if rs.BoundaryDate == closeBoundaryDate {
+			closeBoundary[rs.ChannelID] = rs
+		}
+	}
+	latestTotals := map[uint]storage.ChannelRechargeTotal{}
+	for _, rt := range rechargeTots {
+		latestTotals[rt.ChannelID] = rt
+	}
+	snapsByChannel := map[uint][]storage.ChannelRechargeSnapshot{}
 	for _, snap := range snapshots {
-		ch, hasChannel := channelMap[snap.ChannelID]
+		snapsByChannel[snap.ChannelID] = append(snapsByChannel[snap.ChannelID], snap)
+	}
+
+	candidateChannelIDs := map[uint]bool{}
+	for cid := range openBoundary {
+		candidateChannelIDs[cid] = true
+	}
+	for cid := range snapsByChannel {
+		candidateChannelIDs[cid] = true
+	}
+
+	todayLabel := time.Now().In(ohlaoBillingLocation()).Format("2006-01-02")
+	includesToday := r.EndLabel >= todayLabel
+
+	const rechargeEps = 0.0001
+	byChannel := map[uint]*ohlaoCashflowChannelItem{}
+	for cid := range candidateChannelIDs {
+		ch, hasChannel := channelMap[cid]
 		discountRate := 1.0
-		name := snap.ChannelName
+		name := ""
 		if hasChannel {
 			discountRate = effectiveChannelDiscountRate(ch.DiscountRate)
-			if ch.Name != "" {
-				name = ch.Name
-			}
+			name = ch.Name
 		}
-		paid := snap.DeltaAmount * discountRate
-		out.CashOut.RawChannelRecharge += snap.DeltaAmount
-		out.CashOut.DiscountedChannelRecharge += paid
-		out.CashOut.RechargeRecords++
+		chSnaps := snapsByChannel[cid]
+		if name == "" && len(chSnaps) > 0 {
+			name = chSnaps[0].ChannelName
+		}
 
-		item := byChannel[snap.ChannelID]
-		if item == nil {
-			item = &ohlaoCashflowChannelItem{
-				ChannelID:    snap.ChannelID,
-				ChannelName:  name,
-				DiscountRate: discountRate,
+		rawRecharge := 0.0
+		var records int64
+		usedBoundary := false
+
+		// Prefer daily 00:00 reconciliation boundary deltas so the 00:01 cron
+		// capture for the previous business day is never attributed to today,
+		// and transient mid-day source switches (e.g. redeem_history fallback)
+		// cannot inflate cumulative recharge totals.
+		if openSnap, hasOpen := openBoundary[cid]; hasOpen {
+			if !includesToday {
+				if closeSnap, hasClose := closeBoundary[cid]; hasClose && closeSnap.TotalCompletedRecharge >= openSnap.TotalCompletedRecharge-rechargeEps {
+					rawRecharge = math.Max(closeSnap.TotalCompletedRecharge-openSnap.TotalCompletedRecharge, 0)
+					for _, snap := range chSnaps {
+						if snap.Kind == "recharge" && snap.DeltaAmount > 0 && snap.SampledAt.After(openSnap.SampledAt) && !snap.SampledAt.After(closeSnap.SampledAt) {
+							records++
+						}
+					}
+					if rawRecharge > rechargeEps && records == 0 {
+						records = 1
+					}
+					usedBoundary = true
+				}
+			} else {
+				endTotal := openSnap.TotalCompletedRecharge
+				var endAt time.Time
+				if rt, hasRT := latestTotals[cid]; hasRT && !rt.SampledAt.Before(openSnap.SampledAt) && rt.TotalAmount >= openSnap.TotalCompletedRecharge-rechargeEps {
+					endTotal = rt.TotalAmount
+					endAt = rt.SampledAt
+				}
+				for _, snap := range chSnaps {
+					if snap.Complete && snap.SampledAt.After(openSnap.SampledAt) && snap.SampledAt.After(endAt) && snap.TotalAmount >= openSnap.TotalCompletedRecharge-rechargeEps {
+						endTotal = snap.TotalAmount
+						endAt = snap.SampledAt
+					}
+					if snap.Kind == "recharge" && snap.DeltaAmount > 0 && snap.SampledAt.After(openSnap.SampledAt) {
+						records++
+					}
+				}
+				rawRecharge = math.Max(endTotal-openSnap.TotalCompletedRecharge, 0)
+				if rawRecharge > rechargeEps && records == 0 {
+					records = 1
+				}
+				usedBoundary = true
 			}
-			byChannel[snap.ChannelID] = item
 		}
-		item.RawRecharge += snap.DeltaAmount
-		item.DiscountedPaid += paid
-		item.Records++
+
+		if !usedBoundary {
+			var prev *storage.ChannelRechargeSnapshot
+			lastBySource := map[string]float64{}
+			for i := range chSnaps {
+				snap := chSnaps[i]
+				if snap.Kind == "recharge" && snap.DeltaAmount > 0 {
+					delta := snap.DeltaAmount
+					// Guard against false jump when switching back from an incomplete fallback source.
+					if prev != nil && prev.Source != snap.Source && !prev.Complete && prev.Kind == "correction" {
+						if prevSame, ok := lastBySource[snap.Source]; ok {
+							delta = math.Max(snap.TotalAmount-prevSame, 0)
+						} else {
+							delta = 0
+						}
+					}
+					if delta > rechargeEps {
+						rawRecharge += delta
+						records++
+					}
+				}
+				if snap.Complete || snap.Source != "" {
+					lastBySource[snap.Source] = snap.TotalAmount
+				}
+				sCopy := snap
+				prev = &sCopy
+			}
+		}
+
+		if rawRecharge <= rechargeEps {
+			continue
+		}
+		paid := rawRecharge * discountRate
+		out.CashOut.RawChannelRecharge += rawRecharge
+		out.CashOut.DiscountedChannelRecharge += paid
+		out.CashOut.RechargeRecords += records
+		byChannel[cid] = &ohlaoCashflowChannelItem{
+			ChannelID:      cid,
+			ChannelName:    name,
+			DiscountRate:   discountRate,
+			RawRecharge:    rawRecharge,
+			DiscountedPaid: paid,
+			Records:        records,
+		}
 	}
 
 	for _, row := range extCosts {

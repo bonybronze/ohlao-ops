@@ -494,10 +494,20 @@ export default function AnalysisPage() {
                   {cashflowData ? money(totalCashOut, { precise: true }) : "—"}
                 </p>
                 {cashflowData ? (
-                  <p className="text-[0.75rem] text-muted-foreground">
-                    折后充值 {money(cashflowData.cash_out.discounted_channel_recharge)}
+                  <p
+                    className="text-[0.75rem] text-muted-foreground"
+                    title={
+                      cashflowData.channels.length > 0
+                        ? cashflowData.channels
+                            .map((ch) => `${ch.channel_name} ${money(ch.discounted_paid)}`)
+                            .join(" · ")
+                        : "当前区间暂无上游充值变动"
+                    }
+                  >
+                    上游充值 {money(cashflowData.cash_out.discounted_channel_recharge)}
                     {discountSavings > 0.005 ? `（省 ${money(discountSavings)}）` : ""}
-                    {cashflowData.cash_out.external_purchase_cost > 0 ? ` + 外购 ${money(cashflowData.cash_out.external_purchase_cost)}` : ""}
+                    {" + 手动支出 "}
+                    {money(cashflowData.cash_out.external_purchase_cost)}
                   </p>
                 ) : null}
               </div>

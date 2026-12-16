@@ -63,6 +63,10 @@ func TestDailyAccountingRunsAfterDurableCollectionAndReceivesFailure(t *testing.
 		case "/api/v1/payment/orders/my":
 			fmt.Fprint(w, `{"code":0,"data":{"items":[],"total":0}}`)
 		case "/api/v1/usage/stats":
+			if failPage.Load() {
+				http.Error(w, "unavailable", http.StatusBadGateway)
+				return
+			}
 			fmt.Fprint(w, `{"code":0,"data":{"total_actual_cost":5,"total_requests":1}}`)
 		case "/api/v1/usage":
 			if failPage.Load() {
@@ -93,9 +97,9 @@ func TestDailyAccountingRunsAfterDurableCollectionAndReceivesFailure(t *testing.
 	calls := 0
 	s.ConfigureDailyAccounting(func(ctx context.Context, date time.Time, collectionErr error) error {
 		calls++
-		capture, err := rates.FindChannelUsageCapture(ch.ID, day)
-		if err != nil || capture == nil || capture.RecordCount != 1 || date.Format("2006-01-02") != day {
-			t.Fatalf("closed before saved collection: %+v %v", capture, err)
+		daily, err := rates.FindChannelCostDaily(ch.ID, day)
+		if err != nil || daily == nil || daily.Cost != 5 || date.Format("2006-01-02") != day {
+			t.Fatalf("closed before saved collection: %+v %v", daily, err)
 		}
 		if (collectionErr != nil) != failPage.Load() {
 			t.Fatalf("collection failure not propagated: %v", collectionErr)

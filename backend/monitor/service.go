@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"net/http"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -176,8 +177,48 @@ func (s *Service) captureDailyReconciliation(ctx context.Context, c *storage.Cha
 		return errors.Join(upstreamErr, err)
 	}
 
-	// Persist each validated page so a timeout on a later page cannot erase the
-	// evidence already collected. The daily summary below verifies completeness.
+	// Prefer the single-request authoritative upstream usage stats aggregate so
+	// high-volume Sub2API sites with small max page sizes (e.g. 50 rows/page) do
+	// not get hammered with hundreds of paginated requests and trip HTTP 429.
+	var statsFallbackErr error
+	if statsGetter, ok := conn.(connector.UsagePageStatsGetter); ok {
+		stats, statsErr := statsGetter.GetUsagePageStatsForRange(ctx, resolved, session, start, end)
+		if statsErr == nil && stats != nil {
+			existing, capErr := s.rates.FindChannelUsageCapture(c.ID, previousDate)
+			if capErr != nil {
+				return capErr
+			}
+			if existing != nil && existing.Cost >= 0.01 && stats.Requests == 0 && stats.ActualCost <= 0.0000001 {
+				return errors.Join(upstreamErr, fmt.Errorf("上游返回零消费，与本地已采明细不一致（本地 %d 条 / %.6f），保留本地账目", existing.RecordCount, existing.Cost))
+			}
+			existingDaily, dailyErr := s.rates.FindChannelCostDaily(c.ID, previousDate)
+			if dailyErr != nil {
+				return dailyErr
+			}
+			if existingDaily != nil && existingDaily.Cost >= 0.01 && stats.Requests == 0 && stats.ActualCost <= 0.0000001 {
+				return errors.Join(upstreamErr, fmt.Errorf("上游返回零消费，与本地已记录日成本不一致（本地 %.6f），保留本地账目", existingDaily.Cost))
+			}
+			if err := s.rates.UpsertChannelCostDaily(&storage.ChannelCostDaily{
+				ChannelID: c.ID, CostDate: previousDate, Cost: stats.Cost,
+				Source: storage.ChannelCostSourceUpstreamUsageStats, SyncedAt: stats.SampledAt,
+			}); err != nil {
+				return err
+			}
+			return upstreamErr
+		}
+		if statsErr != nil {
+			var statusErr *connector.HTTPStatusErr
+			if errors.As(statsErr, &statusErr) && statusErr.StatusCode == http.StatusTooManyRequests {
+				return errors.Join(upstreamErr, fmt.Errorf("collect usage page stats: %w", statsErr))
+			}
+			statsFallbackErr = fmt.Errorf("collect usage page stats: %w", statsErr)
+		} else {
+			statsFallbackErr = fmt.Errorf("empty usage page stats response")
+		}
+	}
+
+	// Fall back to paginated usage capture only when the upstream does not expose
+	// (or temporarily failed without 429 on) the aggregate usage stats endpoint.
 	if collector, ok := conn.(connector.UsageRecordCollector); ok {
 		collectCtx := ctx
 		if existing, capErr := s.rates.FindChannelUsageCapture(c.ID, previousDate); capErr == nil && existing != nil && existing.RecordCount > 0 {
@@ -191,42 +232,14 @@ func (s *Service) captureDailyReconciliation(ctx context.Context, c *storage.Cha
 			_, err := s.rates.CaptureChannelUsageRecords(c.ID, previousDate, records, time.Now())
 			return err
 		})
-		if err != nil {
-			upstreamErr = errors.Join(upstreamErr, err)
-		}
-	} else {
-		upstreamErr = errors.Join(upstreamErr, fmt.Errorf("connector does not support paged usage capture"))
-	}
-
-	if statsGetter, ok := conn.(connector.UsagePageStatsGetter); ok {
-		stats, statsErr := statsGetter.GetUsagePageStatsForRange(ctx, resolved, session, start, end)
-		if statsErr != nil {
-			if upstreamErr == nil {
-				upstreamErr = fmt.Errorf("collect usage page stats: %w", statsErr)
-			}
-		} else if stats == nil {
-			if upstreamErr == nil {
-				upstreamErr = fmt.Errorf("empty usage page stats response")
-			}
-		} else {
-			capture, captureErr := s.rates.FindChannelUsageCapture(c.ID, previousDate)
-			if captureErr != nil {
-				return captureErr
-			}
-			if capture != nil && (capture.RecordCount != stats.Requests || math.Abs(capture.Cost-stats.ActualCost) > 0.00001) {
-				return errors.Join(upstreamErr, fmt.Errorf("上游统计与本地明细不一致（钱包扣款）：本地 %d 条 / %.6f，上游 %d 条 / %.6f", capture.RecordCount, capture.Cost, stats.Requests, stats.ActualCost))
-			}
-			if capture == nil && (stats.Requests > 0 || stats.Cost > 0.0000001) {
-				upstreamErr = errors.Join(upstreamErr, fmt.Errorf("上游有消费，但明细尚未采齐"))
-			}
-			if err := s.rates.UpsertChannelCostDaily(&storage.ChannelCostDaily{
-				ChannelID: c.ID, CostDate: previousDate, Cost: stats.Cost,
-				Source: storage.ChannelCostSourceUpstreamUsageStats, SyncedAt: stats.SampledAt,
-			}); err != nil {
-				return err
-			}
+		if err == nil {
 			return upstreamErr
 		}
+		upstreamErr = errors.Join(upstreamErr, statsFallbackErr, err)
+	} else if statsFallbackErr != nil {
+		upstreamErr = errors.Join(upstreamErr, statsFallbackErr)
+	} else {
+		upstreamErr = errors.Join(upstreamErr, fmt.Errorf("connector does not support usage stats or paged usage capture"))
 	}
 
 	cost, complete, err := s.rates.TodayCostDelta(c.ID, start, end)
@@ -364,6 +377,22 @@ func (s *Service) RefreshBalance(ctx context.Context, c *storage.Channel) error 
 	if err := s.channels.UpdateBalance(c.ID, res.Balance, &sampledAt, c.LastError); err != nil {
 		_ = s.channels.SetLastError(c.ID, err.Error())
 		return err
+	}
+	if res.TotalRecharged != nil && *res.TotalRecharged >= 0 && !math.IsNaN(*res.TotalRecharged) && !math.IsInf(*res.TotalRecharged, 0) {
+		bal := res.Balance
+		used := math.Max(*res.TotalRecharged-bal, 0)
+		_ = s.rates.UpsertChannelRechargeTotal(c.ID, 0, *res.TotalRecharged, sampledAt)
+		_, _ = s.rates.RecordChannelRechargeSnapshot(&storage.ChannelRechargeSnapshot{
+			ChannelID:     c.ID,
+			ChannelName:   c.Name,
+			TotalAmount:   *res.TotalRecharged,
+			Balance:       &bal,
+			ConsumedTotal: &used,
+			ObservedItems: 1,
+			Source:        "user_profile_total",
+			Complete:      true,
+			SampledAt:     sampledAt,
+		})
 	}
 	progress.OK(ctx, progress.StageBalance, fmt.Sprintf("当前余额 %.4f", res.Balance),
 		map[string]any{"balance": res.Balance})

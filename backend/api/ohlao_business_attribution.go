@@ -157,6 +157,7 @@ func ohlaoCreateBusinessExternalCost(c *gin.Context, d *Deps) {
 				return
 			}
 			_ = clearOHLaoRateMonitorCache(ctx, d.DB)
+			clearOHLaoCashflowCache(d)
 			c.JSON(http.StatusOK, gin.H{"data": existing})
 			return
 		}
@@ -170,6 +171,7 @@ func ohlaoCreateBusinessExternalCost(c *gin.Context, d *Deps) {
 		return
 	}
 	_ = clearOHLaoRateMonitorCache(ctx, d.DB)
+	clearOHLaoCashflowCache(d)
 	c.JSON(http.StatusOK, gin.H{"data": row})
 }
 
@@ -190,6 +192,7 @@ func ohlaoDeleteBusinessExternalCost(c *gin.Context, d *Deps) {
 		return
 	}
 	_ = clearOHLaoRateMonitorCache(ctx, d.DB)
+	clearOHLaoCashflowCache(d)
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 

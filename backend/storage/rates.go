@@ -539,6 +539,15 @@ func (r *Rates) CaptureChannelUsageRecords(channelID uint, costDate string, reco
 	return created, err
 }
 
+func (r *Rates) FindChannelCostDaily(channelID uint, date string) (*ChannelCostDaily, error) {
+	var row ChannelCostDaily
+	err := r.db.Where("channel_id = ? AND cost_date = ?", channelID, date).First(&row).Error
+	if err == gorm.ErrRecordNotFound {
+		return nil, nil
+	}
+	return &row, err
+}
+
 func (r *Rates) FindChannelUsageCapture(channelID uint, date string) (*ChannelUsageCapture, error) {
 	var capture ChannelUsageCapture
 	err := r.db.Where("channel_id = ? AND cost_date = ?", channelID, date).First(&capture).Error

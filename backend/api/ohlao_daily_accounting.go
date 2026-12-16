@@ -844,7 +844,7 @@ func collectOHLaoDailyAccountingRaw(ctx context.Context, d *Deps, date time.Time
 			row.CostCoverageComplete = false
 			continue
 		}
-		if result.Cost == 0 && (row.ChannelCost > 0 || row.Requests > 0) {
+		if result.Cost == 0 && (row.ChannelCost >= 0.01 || row.CustomerRevenue >= 0.01) {
 			row.CollectionError = "上游返回零消费，与本地消费证据不符，保留本地账目等待核对"
 			row.CostCoverageComplete = false
 			continue
