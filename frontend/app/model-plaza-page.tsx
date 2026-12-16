@@ -1,366 +1,126 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { Boxes, Download, RefreshCw, Tags } from "lucide-react"
+import { Link, useInRouterContext } from "react-router-dom"
+import {
+  Activity,
+  Boxes,
+  CheckCircle2,
+  Coins,
+  Database,
+  Download,
+  Layers,
+  ListFilter,
+  RotateCcw,
+  ShieldCheck,
+  Sparkles,
+  Tags,
+  TrendingUp,
+} from "lucide-react"
 import { toast } from "sonner"
 
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { DataPagination } from "@/components/ui/data-pagination"
 import { KpiMetricCard } from "@/components/ui/kpi-metric-card"
 import { PageHeader } from "@/components/ui/page-header"
 import { SearchInput } from "@/components/ui/search-input"
-import { ErrorAlert } from "@/components/ui/state-feedback"
+import { Segmented } from "@/components/ui/segmented"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { EmptyState, ErrorAlert, PageLoading } from "@/components/ui/state-feedback"
+import {
+  AggregatedModelsTable,
+  DetailOffersTable,
+  RecentChangesTable,
+} from "@/features/model-plaza/model-plaza-tables"
+import {
+  BILLING_KIND_LABELS,
+  CATEGORY_LABELS,
+  type AggregatedUpstreamModel,
+  type AutoSyncState,
+  type EnrichedUpstreamModelOffer,
+  type FacetSummary,
+  type GroupSummary,
+  type GroupsResponse,
+  type ModelPlazaDiffSummary,
+  type ModelPlazaViewMode,
+  type UpstreamModelChangeItem,
+  type VendorSummary,
+} from "@/features/model-plaza/types"
 import { apiFetch } from "@/lib/api"
+import { relativeTime } from "@/lib/format"
+import { usePageCommands, type PageContextCommand } from "@/lib/page-context-actions"
 import { useChannels } from "@/lib/queries"
 import { cn } from "@/lib/utils"
 
-type UpstreamModelRow = {
-  ID: number
-  ChannelID: number
-  ChannelName: string
-  GroupName: string
-  ModelName: string
-  Platform: string
-  Vendor: string
-  Description: string
-  BillingMode: string
-  BillingExpr: string
-  Category: string
-  BillingKind: string
-  Endpoints: string
-  InputPrice: number
-  OutputPrice: number
-  CacheReadPrice: number
-  CacheWritePrice: number
-  PerRequestPrice: number
-  ModelRatio: number
-  CompletionRatio: number
-  ModelPrice: number
-  QuotaType: number
-  PricingJSON: string
-  OfficialJSON: string
-  RawJSON: string
-  FetchedAt: string
-}
+const ALL_VALUE = "__all__"
 
-type GroupSummary = {
-  channel_id: number
-  channel_name: string
-  group_name: string
-  models: number
-}
-
-type VendorSummary = { vendor: string; models: number }
-type FacetSummary = { key: string; models: number }
-
-type AutoSyncState = {
-  enabled: boolean
-  cron?: string
-  intervalText?: string
-  lastRunAt?: string
-  lastError?: string
-  lastSaved?: number
-}
-
-type GroupsResponse = {
-  groups: GroupSummary[]
-  vendors: VendorSummary[]
-  categories?: FacetSummary[]
-  billings?: FacetSummary[]
-  lastSyncAt?: string | null
-  autoSync?: AutoSyncState
-}
-
-const CATEGORY_LABELS: Record<string, string> = {
-  text: "文本",
-  image: "图片",
-  video: "视频",
-  audio: "音频",
-  embedding: "向量",
-  other: "其他",
-}
-
-const BILLING_KIND_LABELS: Record<string, string> = {
-  token: "按 Token",
-  per_request: "按次",
-  per_second: "按秒",
-  expr: "表达式",
-  other: "其他",
-}
-
-const PAGE_SIZE = 100
-
-type RawUsageSchema = Record<
-  string,
-  { unit?: string; unitLabel?: { zh?: string; en?: string }; description?: { zh?: string; en?: string } }
->
-
-type DoubaoResolutionPrice = {
-  resolution?: string
-  without_video_ratio?: number
-  with_video_ratio?: number
-  without_video_configured?: boolean
-  with_video_configured?: boolean
-}
-
-type RawPricing = {
-  billing_usage_schema?: RawUsageSchema
-  doubao_video_output_pricing?: DoubaoResolutionPrice[]
-}
-
-type PricingMeta = {
-  group_ratio?: number
-  group_desc?: string
-  // 微象（未象AI）这类「直接给单价」的上游用它标口径：second / count / image
-  unit?: string
-  unit_price?: number
-  resolution_prices?: Record<string, number>
-  input_resolution_prices?: Record<string, number>
-  reference_supported?: Record<string, boolean>
-  reference_limits?: Record<string, number | null>
-  call_number?: string
-}
-
-const CNY_PER_USD = 7.3
-
-/**
- * 视频 Token 计价的换算基准：豆包/Seedance 系按「宽 × 高 × 帧率 × 时长 / 1024」折算 token。
- * 这里只需要每秒 token 数，所以 = 宽 × 高 × 24 / 1024。
- */
-const VIDEO_TOKENS_PER_SECOND: Array<{ match: RegExp; label: string; tokens: number }> = [
-  { match: /^480p$/, label: "480P", tokens: Math.round((864 * 480 * 24) / 1024) },
-  { match: /^720p$/, label: "720P", tokens: Math.round((1280 * 720 * 24) / 1024) },
-  { match: /^1080p$/, label: "1080P", tokens: Math.round((1920 * 1080 * 24) / 1024) },
-  { match: /^2k$/, label: "2K", tokens: Math.round((2560 * 1440 * 24) / 1024) },
-  { match: /^4k$/, label: "4K", tokens: Math.round((3840 * 2160 * 24) / 1024) },
-]
-
-function tokensPerSecondOf(resolution: string): number {
-  const key = resolution.trim().toLowerCase()
-  const hit = VIDEO_TOKENS_PER_SECOND.find((item) => item.match.test(key))
-  return hit ? hit.tokens : 0
-}
-
-function parseJSON<T>(value: string): T | null {
-  if (!value) return null
-  try {
-    return JSON.parse(value) as T
-  } catch {
-    return null
+function NavButtonLink({
+  to,
+  children,
+}: {
+  to: string
+  children: React.ReactNode
+}) {
+  const inRouter = useInRouterContext()
+  if (inRouter) {
+    return <Link to={to}>{children}</Link>
   }
+  return <a href={to}>{children}</a>
 }
 
-function pricingMetaOf(row: UpstreamModelRow): PricingMeta {
-  return parseJSON<PricingMeta>(row.PricingJSON) ?? {}
-}
-
-function groupRatioOf(row: UpstreamModelRow): number {
-  const ratio = Number(pricingMetaOf(row).group_ratio ?? 0)
-  return ratio > 0 ? ratio : 1
-}
-
-function rawPricingOf(row: UpstreamModelRow): RawPricing {
-  return parseJSON<RawPricing>(row.RawJSON) ?? {}
-}
-
-function billingLabel(row: UpstreamModelRow) {
-  const mode = (row.BillingMode || "").toLowerCase()
-  if (mode === "token") return "按量"
-  if (mode === "per_second") return "按秒"
-  if (mode === "per_request") return "按次"
-  if (mode === "tiered_expr") return "表达式"
-  if (mode) return mode
-  return row.QuotaType === 1 ? "按次" : "按量"
-}
-
-function money(value: number, digits = 4): string {
-  if (!Number.isFinite(value)) return "-"
-  return `¥${value.toFixed(digits)}`
-}
-
-function unitLabelOf(raw: RawPricing, key: string): string {
-  const schema = raw.billing_usage_schema?.[key]
-  const zh = schema?.unitLabel?.zh?.trim()
-  if (zh) return zh
-  const unit = (schema?.unit || "").toLowerCase()
-  if (unit === "second") return "秒"
-  if (unit === "count") return "次"
-  if (unit === "token") return "1M tokens"
-  if (key.includes("second")) return "秒"
-  if (key.includes("count")) return "条"
-  if (key.includes("image")) return "张"
-  return "次"
-}
-
-function simpleExpressionPrice(row: UpstreamModelRow, raw: RawPricing, groupRatio: number): string | null {
-  if (!row.BillingExpr) return null
-  const schema = raw.billing_usage_schema ?? {}
-  const pattern = /u\("([^"]+)"\)\s*\*\s*([0-9.]+)/g
-  let match: RegExpExecArray | null
-  while ((match = pattern.exec(row.BillingExpr)) !== null) {
-    const key = match[1]
-    const coefficient = Number(match[2])
-    if (!Number.isFinite(coefficient) || coefficient <= 0) continue
-    if (!schema[key] && key !== "video_seconds" && key !== "video_count" && key !== "image_count") continue
-    const direct = coefficient * CNY_PER_USD * groupRatio
-    const unit = unitLabelOf(raw, key)
-    return `直价 ${money(direct)} / ${unit}`
-  }
-  return null
-}
-
-function doubaoResolutionPrices(row: UpstreamModelRow, raw: RawPricing, groupRatio: number): string[] {
-  const rows = raw.doubao_video_output_pricing
-  if (!rows?.length || row.ModelRatio <= 0) return []
-  const desc = pricingMetaOf(row).group_desc || ""
-  const groupName = row.GroupName || ""
-  const only1080 = desc.includes("只支持1080p")
-  const has4k = /4k/i.test(desc)
-  const only720And1080 = !has4k && desc.includes("只支持720") && desc.includes("1080")
-  const no480 = groupName.includes("无480p") || desc.includes("无480p") || desc.includes("只支持720&1080&4k")
-  const baseOfficial = row.ModelRatio * 2
-  const wanted = ["480p", "720p", "1080p", "4k"]
-  const lines: string[] = []
-  const secondLines: string[] = []
-  for (const resolution of wanted) {
-    if (only1080 && resolution !== "1080p") continue
-    if (only720And1080 && resolution !== "720p" && resolution !== "1080p") continue
-    if (no480 && resolution === "480p") continue
-    const item = rows.find((entry) => (entry.resolution || "").toLowerCase() === resolution)
-    if (!item) continue
-    const withoutRatio = Number(item.without_video_ratio ?? 1)
-    const withRatio = Number(item.with_video_ratio ?? 0)
-    if (!Number.isFinite(withoutRatio) || withoutRatio <= 0) continue
-    const without = baseOfficial * withoutRatio * groupRatio
-    const withVideo = withRatio > 0 ? baseOfficial * withRatio * groupRatio : 0
-    lines.push(
-      `${resolution} ${money(without, 2)}${withVideo > 0 ? ` / ${money(withVideo, 2)}` : ""}`,
-    )
-    // 折合秒价：本次展示只按「不含参考视频」口径折算，避免一行塞两套数字。
-    const tokensPerSecond = tokensPerSecondOf(resolution)
-    if (tokensPerSecond > 0) {
-      const perSecond = (without / 1_000_000) * tokensPerSecond
-      secondLines.push(`${resolution.replace("p", "P")} ${money(perSecond, 3)}/秒`)
-    }
-  }
-  if (!lines.length) return []
-  if (secondLines.length) {
-    return [
-      `折合 ${secondLines.join(" · ")}`,
-      `按 Token（每百万，不含/含参考视频）`,
-      ...lines,
-    ]
-  }
-  return [`直价（每百万 Token，不含/含参考视频）`, ...lines]
-}
-
-function directPriceLines(row: UpstreamModelRow): string[] {
-  const meta = pricingMetaOf(row)
-  const resolutionPrices = meta.resolution_prices ?? {}
-  if (row.ModelPrice > 0) {
-    // 直接给单价的上游（微象）：unit 决定 秒 / 条 / 张，分辨率还有分档
-    const rawUnit = (meta.unit || "").toLowerCase()
-    const unit =
-      rawUnit === "second"
-        ? "秒"
-        : rawUnit === "image"
-          ? "张"
-          : rawUnit === "count"
-            ? "条"
-            : (row.BillingMode || "").toLowerCase() === "per_second"
-              ? "秒"
-              : "次"
-    const lines = [`直价 ${money(row.ModelPrice, row.ModelPrice < 1 ? 3 : 2)} / ${unit}`]
-    const tiers = Object.entries(resolutionPrices)
-      .filter(([, price]) => Number(price) > 0)
-      .sort((a, b) => Number(a[1]) - Number(b[1]))
-      .map(([resolution, price]) => `${resolution} ${money(Number(price), Number(price) < 1 ? 3 : 2)}`)
-    if (tiers.length > 1) lines.push(`分档 ${tiers.join(" · ")}`)
-    // 参考视频/音频输入侧另有秒价的型号（m011 / m17780 / m24971 等）
-    const inputPrices = meta.input_resolution_prices ?? {}
-    const inputTiers = Object.entries(inputPrices)
-      .filter(([, price]) => Number(price) > 0)
-      .sort((a, b) => Number(a[1]) - Number(b[1]))
-      .map(([resolution, price]) => `${resolution} ${money(Number(price), Number(price) < 1 ? 3 : 2)}`)
-    if (inputTiers.length) lines.push(`参考输入 ${inputTiers.join(" · ")} / 秒（另计）`)
-    const supported = meta.reference_supported ?? {}
-    const refs = (["image", "video", "audio"] as const).filter((kind) => supported[kind])
-    if (refs.length) lines.push(`支持参考 ${refs.map((kind) => (kind === "image" ? "图" : kind === "video" ? "视频" : "音频")).join("/")}`)
-    return lines
-  }
-  if (row.PerRequestPrice > 0) return [`直价 ${money(row.PerRequestPrice)} / 请求`]
-  if (row.InputPrice > 0 || row.OutputPrice > 0) {
-    const input = (row.InputPrice * 1_000_000).toFixed(4)
-    const output = (row.OutputPrice * 1_000_000).toFixed(4)
-    const official = parseJSON<{ input_price?: number; output_price?: number }>(row.OfficialJSON)
-    const officialText =
-      official && (official.input_price || official.output_price)
-        ? `｜官方 ${((official.input_price ?? 0) * 1_000_000).toFixed(4)} / ${((official.output_price ?? 0) * 1_000_000).toFixed(4)}`
-        : ""
-    return [`直价 输入 ${input} / 输出 ${output} 每百万${officialText}`]
-  }
-  const raw = rawPricingOf(row)
-  const groupRatio = groupRatioOf(row)
-  const resolutionLines = doubaoResolutionPrices(row, raw, groupRatio)
-  if (resolutionLines.length) return resolutionLines
-  const expressionLine = simpleExpressionPrice(row, raw, groupRatio)
-  if (expressionLine) return [expressionLine]
-  if (row.ModelRatio > 0) {
-    return [`直价 ${money(row.ModelRatio * 2 * groupRatio)} / 1M`]
-  }
-  return []
-}
-
-function formulaLine(row: UpstreamModelRow): string {
-  if (row.ModelRatio > 0) {
-    const groupRatio = Number(pricingMetaOf(row).group_ratio ?? 0)
-    const effective = groupRatio > 0 ? ` × 分组 ${groupRatio} = ${(row.ModelRatio * groupRatio).toFixed(4)}` : ""
-    return `倍率 ${row.ModelRatio}${effective}${row.BillingExpr ? `｜${row.BillingExpr}` : ""}`
-  }
-  if (row.BillingExpr) return row.BillingExpr
-  return ""
-}
-
-function PriceCell({ row }: { row: UpstreamModelRow }) {
-  const direct = directPriceLines(row)
-  const formula = formulaLine(row)
-  if (!direct.length && !formula) {
-    return <td className="px-3 py-2 align-top text-muted-foreground">-</td>
-  }
-  return (
-    <td className="min-w-[250px] px-3 py-2 align-top">
-      <div className="space-y-1">
-        {direct.length ? (
-          <div className="space-y-0.5 font-medium text-success">
-            {direct.map((line) => (
-              <div key={line}>{line}</div>
-            ))}
-          </div>
-        ) : null}
-        {formula ? <div className="break-all text-xs text-muted-foreground">{formula}</div> : null}
-      </div>
-    </td>
-  )
+function totalChangesOf(counts?: ModelPlazaDiffSummary | null): number {
+  if (!counts) return 0
+  return (counts.added ?? 0) + (counts.price_up ?? 0) + (counts.price_down ?? 0) + (counts.changed ?? 0) + (counts.removed ?? 0)
 }
 
 export function ModelPlazaPage() {
   const channels = useChannels()
+  const [viewMode, setViewMode] = useState<ModelPlazaViewMode>("aggregated")
   const [channelID, setChannelID] = useState<string>("")
   const [group, setGroup] = useState<string>("")
+  const [vendor, setVendor] = useState<string>("")
   const [category, setCategory] = useState<string>("")
   const [billing, setBilling] = useState<string>("")
+  const [changeFilter, setChangeFilter] = useState<string>("")
+  const [linkageFilter, setLinkageFilter] = useState<string>("")
+  const [sortBy, setSortBy] = useState<string>("channels_desc")
   const [keyword, setKeyword] = useState("")
-  const [rows, setRows] = useState<UpstreamModelRow[]>([])
+
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(30)
+  const [expandedKeys, setExpandedKeys] = useState<Set<string>>(() => new Set())
+
+  const [aggRows, setAggRows] = useState<AggregatedUpstreamModel[]>([])
+  const [detailRows, setDetailRows] = useState<EnrichedUpstreamModelOffer[]>([])
+  const [changeRows, setChangeRows] = useState<UpstreamModelChangeItem[]>([])
+  const [changeTabCounts, setChangeTabCounts] = useState<ModelPlazaDiffSummary | null>(null)
   const [total, setTotal] = useState(0)
-  const [page, setPage] = useState(0)
+
   const [groups, setGroups] = useState<GroupSummary[]>([])
   const [vendors, setVendors] = useState<VendorSummary[]>([])
   const [categories, setCategories] = useState<FacetSummary[]>([])
   const [billings, setBillings] = useState<FacetSummary[]>([])
+  const [distinctModels, setDistinctModels] = useState(0)
+  const [totalOffers, setTotalOffers] = useState(0)
+  const [linkedModels, setLinkedModels] = useState(0)
+  const [opportunityModels, setOpportunityModels] = useState(0)
+  const [activeChangeCounts, setActiveChangeCounts] = useState<ModelPlazaDiffSummary>({
+    added: 0,
+    price_up: 0,
+    price_down: 0,
+    changed: 0,
+    removed: 0,
+  })
   const [lastSyncAt, setLastSyncAt] = useState<string | null>(null)
   const [autoSync, setAutoSync] = useState<AutoSyncState | null>(null)
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [syncing, setSyncing] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -372,6 +132,13 @@ export function ModelPlazaPage() {
       setVendors(res.vendors ?? [])
       setCategories(res.categories ?? [])
       setBillings(res.billings ?? [])
+      setDistinctModels(res.distinctModels ?? 0)
+      setTotalOffers(res.totalOffers ?? (res.groups ?? []).reduce((sum, item) => sum + Number(item.models), 0))
+      setLinkedModels(res.linkedModels ?? 0)
+      setOpportunityModels(res.opportunityModels ?? 0)
+      setActiveChangeCounts(
+        res.changeCounts ?? { added: 0, price_up: 0, price_down: 0, changed: 0, removed: 0 },
+      )
       setLastSyncAt(res.lastSyncAt ?? null)
       setAutoSync(res.autoSync ?? null)
     } catch {
@@ -380,41 +147,77 @@ export function ModelPlazaPage() {
     }
   }, [channelID])
 
-  const loadRows = useCallback(async () => {
+  const loadData = useCallback(async () => {
     setLoading(true)
     setError(null)
     try {
       const params = new URLSearchParams()
       if (channelID) params.set("channel_id", channelID)
-      if (group) params.set("group", group)
-      if (category) params.set("category", category)
-      if (billing) params.set("billing", billing)
       if (keyword.trim()) params.set("q", keyword.trim())
-      params.set("limit", String(PAGE_SIZE))
-      params.set("offset", String(page * PAGE_SIZE))
-      const res = await apiFetch<{ items: UpstreamModelRow[]; total: number }>(
-        `/ohlao/upstream-models?${params.toString()}`,
-      )
-      setRows(res.items ?? [])
-      setTotal(res.total ?? 0)
+      params.set("limit", String(pageSize))
+      params.set("offset", String((page - 1) * pageSize))
+
+      if (viewMode === "changes") {
+        if (changeFilter && changeFilter !== "any") {
+          params.set("change_type", changeFilter)
+        }
+        const res = await apiFetch<{
+          items: UpstreamModelChangeItem[]
+          total: number
+          counts?: ModelPlazaDiffSummary
+        }>(`/ohlao/upstream-models/changes?${params.toString()}`)
+        setChangeRows(res.items ?? [])
+        setTotal(res.total ?? 0)
+        if (res.counts) setChangeTabCounts(res.counts)
+      } else {
+        if (group) params.set("group", group)
+        if (vendor) params.set("vendor", vendor)
+        if (category) params.set("category", category)
+        if (billing) params.set("billing", billing)
+        if (changeFilter) params.set("change", changeFilter)
+        if (linkageFilter) params.set("linkage", linkageFilter)
+        if (sortBy) params.set("sort", sortBy)
+
+        if (viewMode === "aggregated") {
+          const res = await apiFetch<{
+            items: AggregatedUpstreamModel[]
+            total: number
+          }>(`/ohlao/upstream-models/aggregated?${params.toString()}`)
+          setAggRows(res.items ?? [])
+          setTotal(res.total ?? 0)
+        } else {
+          const res = await apiFetch<{
+            items: EnrichedUpstreamModelOffer[]
+            total: number
+          }>(`/ohlao/upstream-models?${params.toString()}`)
+          setDetailRows(res.items ?? [])
+          setTotal(res.total ?? 0)
+        }
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "加载失败")
-      setRows([])
+      setError(err instanceof Error ? err.message : "加载上游模型广场数据失败")
+      setAggRows([])
+      setDetailRows([])
+      setChangeRows([])
       setTotal(0)
     } finally {
       setLoading(false)
     }
-  }, [channelID, group, category, billing, keyword, page])
+  }, [viewMode, channelID, group, vendor, category, billing, changeFilter, linkageFilter, sortBy, keyword, page, pageSize])
 
   useEffect(() => {
     void loadGroups()
   }, [loadGroups])
 
   useEffect(() => {
-    void loadRows()
-  }, [loadRows])
+    void loadData()
+  }, [loadData])
 
-  const sync = async () => {
+  const handleRefreshAll = useCallback(async () => {
+    await Promise.all([loadGroups(), loadData()])
+  }, [loadGroups, loadData])
+
+  const sync = useCallback(async () => {
     setSyncing(true)
     try {
       const query = channelID ? `?channel_ids=${channelID}` : ""
@@ -423,239 +226,655 @@ export function ModelPlazaPage() {
         failed: number
         saved: number
         elapsed: string
+        diff?: ModelPlazaDiffSummary
         items: Array<{ channel_name: string; models: number; error?: string }>
       }>(`/ohlao/upstream-models/sync${query}`, { method: "POST" })
       const failedNames = (res.items ?? [])
         .filter((item) => item.error)
         .map((item) => `${item.channel_name}: ${item.error}`)
+      const diffParts = [
+        res.diff?.added ? `新增 ${res.diff.added}` : "",
+        res.diff?.price_up ? `涨价 ${res.diff.price_up}` : "",
+        res.diff?.price_down ? `降价 ${res.diff.price_down}` : "",
+        res.diff?.changed ? `变更 ${res.diff.changed}` : "",
+        res.diff?.removed ? `下架 ${res.diff.removed}` : "",
+      ].filter(Boolean)
+      const diffDesc = diffParts.length ? `${diffParts.join(" · ")} · 耗时 ${res.elapsed}` : `无价格/清单异动 · 耗时 ${res.elapsed}`
       if (res.failed > 0) {
-        toast.warning(`同步完成 ${res.ok} 个，失败 ${res.failed} 个`, {
+        toast.warning(`同步完成 ${res.ok} 个渠道，失败 ${res.failed} 个`, {
           description: failedNames.slice(0, 3).join(" / "),
         })
       } else {
-        toast.success(`同步完成 ${res.ok} 个渠道，写入 ${res.saved} 条模型`, {
-          description: `耗时 ${res.elapsed}`,
+        toast.success(`已同步 ${res.ok} 个渠道，写入 ${res.saved} 条报价`, {
+          description: diffDesc,
         })
       }
-      await Promise.all([loadGroups(), loadRows()])
+      await Promise.all([loadGroups(), loadData()])
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "同步失败")
+      toast.error(err instanceof Error ? err.message : "抓取上游模型广场失败")
     } finally {
       setSyncing(false)
     }
-  }
+  }, [channelID, loadData, loadGroups])
+
+  const resetFilters = useCallback(() => {
+    setChannelID("")
+    setGroup("")
+    setVendor("")
+    setCategory("")
+    setBilling("")
+    setChangeFilter("")
+    setLinkageFilter("")
+    setKeyword("")
+    setSortBy("channels_desc")
+    setPage(1)
+  }, [])
+
+  const toggleExpand = useCallback((modelKey: string) => {
+    setExpandedKeys((prev) => {
+      const next = new Set(prev)
+      if (next.has(modelKey)) next.delete(modelKey)
+      else next.add(modelKey)
+      return next
+    })
+  }, [])
+
+  const inspectModelFromChange = useCallback((modelName: string) => {
+    setViewMode("aggregated")
+    setChangeFilter("")
+    setLinkageFilter("")
+    setKeyword(modelName)
+    setPage(1)
+    setExpandedKeys(new Set([modelName.toLowerCase()]))
+  }, [])
+
+  const pageCommands = useMemo<PageContextCommand[]>(
+    () => [
+      {
+        id: "model-plaza-sync",
+        title: "立即抓取上游模型广场",
+        subtitle: "拉取全部上游模型价格并自动识别新增、涨价、降价与下架",
+        keywords: "sync fetch 抓取 上游模型广场 同步 刷新",
+        icon: Download,
+        action: () => void sync(),
+      },
+      {
+        id: "model-plaza-view-aggregated",
+        title: "切至按模型聚合比价视图",
+        subtitle: "跨渠道合并同类模型并按折后单价自动排序",
+        keywords: "aggregate compare 聚合 比价 合并",
+        icon: Layers,
+        action: () => {
+          setViewMode("aggregated")
+          setPage(1)
+        },
+      },
+      {
+        id: "model-plaza-view-changes",
+        title: "查看近期异动流水（含下架）",
+        subtitle: "按颜色核查近 14 天新增、涨价、降价与下架模型",
+        keywords: "changes diff price up down 异动 变更 涨价 降价 新增 下架",
+        icon: Activity,
+        action: () => {
+          setViewMode("changes")
+          setPage(1)
+        },
+      },
+      {
+        id: "model-plaza-filter-opportunity",
+        title: "仅看最优价未接入机会模型",
+        subtitle: "筛选最便宜分组尚未接入 Sub2API 的潜在省钱模型",
+        keywords: "opportunity unlinked 未接入 机会 套利 低价",
+        icon: Sparkles,
+        action: () => {
+          setViewMode("aggregated")
+          setLinkageFilter("opportunity")
+          setPage(1)
+        },
+      },
+    ],
+    [sync],
+  )
+  usePageCommands("model-plaza", pageCommands)
 
   const groupOptions = useMemo(() => {
     const seen = new Map<string, number>()
     for (const item of groups) {
       if (!item.group_name) continue
-      seen.set(item.group_name, (seen.get(item.group_name) ?? 0) + item.models)
+      seen.set(item.group_name, (seen.get(item.group_name) ?? 0) + Number(item.models))
     }
     return [...seen.entries()].sort((a, b) => a[0].localeCompare(b[0]))
   }, [groups])
 
   const channelCount = useMemo(() => new Set(groups.map((item) => item.channel_id)).size, [groups])
-  const modelCount = useMemo(() => groups.reduce((sum, item) => sum + Number(item.models), 0), [groups])
-  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE))
+  const totalActiveChanges = totalChangesOf(activeChangeCounts)
+  const displayChangeCounts = viewMode === "changes" && changeTabCounts ? changeTabCounts : activeChangeCounts
+  const hasActiveFilters = Boolean(
+    channelID || group || vendor || category || billing || changeFilter || linkageFilter || keyword.trim(),
+  )
+
+  const topVendorsHint = useMemo(() => {
+    const names = vendors
+      .slice(0, 3)
+      .map((v) => v.vendor)
+      .filter(Boolean)
+    return names.length ? names.join(" / ") : "等待抓取识别"
+  }, [vendors])
+
+  const syncTimeIso = autoSync?.lastRunAt || lastSyncAt
+  const headerStatus = (
+    <>
+      <span className="inline-flex items-center gap-1.5">
+        <span
+          className={cn(
+            "inline-block size-2 rounded-full",
+            autoSync?.enabled ? "bg-success" : "bg-muted-foreground/40",
+          )}
+        />
+        {autoSync?.enabled
+          ? `自动巡检${autoSync.intervalText ? ` · ${autoSync.intervalText}` : ""}`
+          : "自动巡检未开启"}
+      </span>
+      <span>上次抓取：{syncTimeIso ? relativeTime(syncTimeIso) : "尚未抓取"}</span>
+      {autoSync?.lastError ? (
+        <span className="max-w-[260px] truncate text-warning" title={autoSync.lastError}>
+          部分失败：{autoSync.lastError}
+        </span>
+      ) : null}
+    </>
+  )
+
+  const quickPills = useMemo(
+    () =>
+      viewMode === "changes"
+        ? [
+            { id: "", label: "全部异动", count: totalChangesOf(displayChangeCounts), tone: undefined },
+            { id: "price_up", label: "涨价", count: displayChangeCounts.price_up, tone: "text-danger" },
+            { id: "price_down", label: "降价", count: displayChangeCounts.price_down, tone: "text-success" },
+            { id: "added", label: "新增", count: displayChangeCounts.added, tone: "text-brand" },
+            { id: "changed", label: "配置变更", count: displayChangeCounts.changed, tone: "text-warning" },
+            { id: "removed", label: "已下架", count: displayChangeCounts.removed, tone: "text-danger" },
+          ]
+        : [
+            { id: "", label: "全部", count: viewMode === "aggregated" ? distinctModels : totalOffers, tone: undefined },
+            {
+              id: "any",
+              label: "近 72h 异动",
+              count:
+                activeChangeCounts.added +
+                activeChangeCounts.price_up +
+                activeChangeCounts.price_down +
+                activeChangeCounts.changed,
+              tone: activeChangeCounts.price_up > 0 ? "text-danger" : "text-brand",
+            },
+            { id: "price_up", label: "涨价", count: activeChangeCounts.price_up, tone: "text-danger" },
+            { id: "price_down", label: "降价", count: activeChangeCounts.price_down, tone: "text-success" },
+            { id: "added", label: "新增", count: activeChangeCounts.added, tone: "text-brand" },
+          ],
+    [viewMode, displayChangeCounts, distinctModels, totalOffers, activeChangeCounts],
+  )
+
+  const isFirstLoading = loading && aggRows.length === 0 && detailRows.length === 0 && changeRows.length === 0 && !error
 
   return (
     <div className="space-y-4">
       <PageHeader
-        title="模型广场"
-        description="抓取各上游的模型广场明细：分组、模型、厂商、计费方式、价格与参数。"
+        icon={<Boxes className="size-4" />}
+        title="上游模型广场"
+        description="跨渠道按模型聚合比价、分组折后实价测算、价格异动颜色追踪与全网密钥池/Sub2API 接入联动"
+        status={headerStatus}
+        onRefresh={() => void handleRefreshAll()}
+        refreshing={loading}
         actions={
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => void Promise.all([loadGroups(), loadRows()])}>
-              <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
-              刷新
+          <>
+            <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs">
+              <NavButtonLink to="/channels/key-hub">
+                <Database className="size-3.5" />
+                全网密钥池
+              </NavButtonLink>
             </Button>
-            <Button size="sm" onClick={() => void sync()} disabled={syncing}>
-              <Download className={cn("h-4 w-4", syncing && "animate-bounce")} />
-              {syncing ? "抓取中…" : "抓取模型广场"}
+            <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs">
+              <NavButtonLink to="/rates">
+                <ShieldCheck className="size-3.5" />
+                倍率守护
+              </NavButtonLink>
             </Button>
-          </div>
+            <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs">
+              <NavButtonLink to="/channels/pricing">
+                <Coins className="size-3.5" />
+                倍率核验
+              </NavButtonLink>
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+              onClick={() => void sync()}
+              disabled={syncing}
+            >
+              <Download className={cn("size-3.5", syncing && "animate-bounce")} />
+              {syncing ? "抓取中…" : "抓取上游广场"}
+            </Button>
+          </>
         }
       />
 
-      <div className="ops-surface flex flex-wrap items-center gap-x-4 gap-y-1 rounded-[var(--ui-radius)] border px-3 py-1.5 text-xs text-muted-foreground">
-        <span className="flex items-center gap-1.5">
-          <span className={cn("inline-block h-2 w-2 rounded-full", autoSync?.enabled ? "bg-success" : "bg-muted-foreground/40")} />
-          {autoSync?.enabled ? `自动抓取已开启${autoSync.intervalText ? ` · ${autoSync.intervalText}` : ""}` : "自动抓取未开启"}
-        </span>
-        <span>
-          上次抓取：
-          {autoSync?.lastRunAt
-            ? new Date(autoSync.lastRunAt).toLocaleString("zh-CN", { hour12: false })
-            : lastSyncAt
-              ? new Date(lastSyncAt).toLocaleString("zh-CN", { hour12: false })
-              : "尚未抓取"}
-        </span>
-        {autoSync?.lastSaved ? <span>写入 {autoSync.lastSaved} 条</span> : null}
-        {autoSync?.lastError ? (
-          <span className="max-w-[520px] truncate text-warning" title={autoSync.lastError}>
-            部分渠道失败：{autoSync.lastError}
-          </span>
-        ) : null}
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+        <KpiMetricCard
+          label="聚合模型"
+          value={distinctModels}
+          hint={`共 ${totalOffers} 条渠道报价`}
+          icon={<Layers className="size-3.5 text-brand" />}
+        />
+        <KpiMetricCard
+          label="覆盖渠道 / 分组"
+          value={channelCount}
+          hint={`${groupOptions.length} 个上游分组`}
+          icon={<Boxes className="size-3.5" />}
+        />
+        <KpiMetricCard
+          label="已接入 Sub2API"
+          value={linkedModels}
+          tone="brand"
+          hint={opportunityModels > 0 ? `另有 ${opportunityModels} 个最优价未接入` : "全模型已覆盖接入"}
+          progressPercent={distinctModels > 0 ? (linkedModels / distinctModels) * 100 : null}
+          icon={<CheckCircle2 className="size-3.5 text-success" />}
+        />
+        <KpiMetricCard
+          label="覆盖厂商"
+          value={vendors.length}
+          hint={topVendorsHint}
+          icon={<Tags className="size-3.5" />}
+        />
+        <KpiMetricCard
+          label="近 72h 异动"
+          value={totalActiveChanges}
+          tone={
+            activeChangeCounts.price_up > 0
+              ? "danger"
+              : activeChangeCounts.price_down > 0 || activeChangeCounts.added > 0
+                ? "success"
+                : "default"
+          }
+          hint={
+            totalActiveChanges > 0
+              ? `涨 ${activeChangeCounts.price_up} · 降 ${activeChangeCounts.price_down} · 增 ${activeChangeCounts.added} · 下架 ${activeChangeCounts.removed}`
+              : "近期价格与清单稳定"
+          }
+          icon={
+            <TrendingUp
+              className={cn(
+                "size-3.5",
+                activeChangeCounts.price_up > 0 ? "text-danger" : "text-success",
+              )}
+            />
+          }
+        />
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <KpiMetricCard label="渠道" value={channelCount} icon={<Boxes className="h-4 w-4" />} />
-        <KpiMetricCard label="分组" value={groupOptions.length} icon={<Tags className="h-4 w-4" />} />
-        <KpiMetricCard label="模型条目" value={modelCount} icon={<Boxes className="h-4 w-4" />} />
-        <KpiMetricCard label="厂商" value={vendors.length} icon={<Tags className="h-4 w-4" />} />
-      </div>
+      {error ? (
+        <ErrorAlert
+          title="读取上游模型广场失败"
+          message={error}
+          onRetry={() => void handleRefreshAll()}
+          retrying={loading}
+        />
+      ) : null}
 
-      {error ? <ErrorAlert message={error} /> : null}
+      <Card className="ops-surface gap-0 rounded-[var(--ui-panel-radius)] border py-0 shadow-none">
+        <CardHeader className="flex flex-col gap-3 border-b border-border/60 px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-wrap items-center gap-3">
+            <CardTitle className="sr-only">上游模型比价与异动视图</CardTitle>
+            <Segmented<ModelPlazaViewMode>
+              ariaLabel="上游模型广场视图切换"
+              value={viewMode}
+              onValueChange={(next) => {
+                setViewMode(next)
+                setPage(1)
+                if (next === "changes" && changeFilter === "any") {
+                  setChangeFilter("")
+                }
+              }}
+              options={[
+                { value: "aggregated", label: `按模型聚合 (${distinctModels})`, icon: <Layers className="size-3.5" /> },
+                { value: "detail", label: `渠道明细 (${totalOffers})`, icon: <ListFilter className="size-3.5" /> },
+                { value: "changes", label: `近期异动 (${totalActiveChanges})`, icon: <Activity className="size-3.5" /> },
+              ]}
+            />
+          </div>
 
-      <Card className="ops-surface rounded-[var(--ui-panel-radius)] border shadow-none">
-        <CardContent className="space-y-3 pt-4">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {quickPills.map((pill) => {
+              const active = changeFilter === pill.id && (pill.id !== "" || linkageFilter !== "opportunity")
+              return (
+                <button
+                  key={pill.id || "all"}
+                  type="button"
+                  onClick={() => {
+                    setChangeFilter(pill.id)
+                    if (pill.id === "") setLinkageFilter("")
+                    setPage(1)
+                  }}
+                  className={cn(
+                    "inline-flex cursor-pointer items-center gap-1.5 rounded-[var(--ui-radius)] border px-2.5 py-1 text-xs transition-colors",
+                    active
+                      ? "border-brand/50 bg-brand/10 font-medium text-foreground"
+                      : "border-border/70 bg-background/60 text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+                  )}
+                >
+                  <span>{pill.label}</span>
+                  <span className={cn("font-semibold tabular-nums", pill.tone)}>{pill.count}</span>
+                </button>
+              )
+            })}
+            {viewMode === "aggregated" ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setLinkageFilter((prev) => (prev === "opportunity" ? "" : "opportunity"))
+                  setPage(1)
+                }}
+                className={cn(
+                  "inline-flex cursor-pointer items-center gap-1.5 rounded-[var(--ui-radius)] border px-2.5 py-1 text-xs transition-colors",
+                  linkageFilter === "opportunity"
+                    ? "border-brand/50 bg-brand/12 font-medium text-brand"
+                    : "border-border/70 bg-background/60 text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+                )}
+              >
+                <Sparkles className="size-3 text-brand" />
+                <span>最优价未接入</span>
+                <span className="font-semibold text-brand tabular-nums">{opportunityModels}</span>
+              </button>
+            ) : null}
+          </div>
+        </CardHeader>
+
+        <CardContent className="space-y-3 px-4 py-3">
           <div className="flex flex-wrap items-center gap-2">
-            <select
-              className="h-9 rounded-md border bg-background px-2 text-sm"
-              value={channelID}
-              onChange={(event) => {
-                setChannelID(event.target.value)
+            <Select
+              value={channelID || ALL_VALUE}
+              onValueChange={(val) => {
+                setChannelID(val === ALL_VALUE ? "" : val)
                 setGroup("")
-                setPage(0)
+                setPage(1)
               }}
             >
-              <option value="">全部渠道</option>
-              {(channels.data ?? []).map((channel) => (
-                <option key={channel.id} value={String(channel.id)}>
-                  {channel.name}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger size="sm" className="h-8 min-w-[128px] rounded-[var(--ui-radius)] bg-background text-xs" aria-label="按上游渠道筛选">
+                <SelectValue placeholder="全部渠道" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL_VALUE}>全部渠道</SelectItem>
+                {(channels.data ?? []).map((ch) => (
+                  <SelectItem key={ch.id} value={String(ch.id)}>
+                    {ch.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
 
-            <select
-              className="h-9 max-w-[260px] rounded-md border bg-background px-2 text-sm"
-              value={group}
-              onChange={(event) => {
-                setGroup(event.target.value)
-                setPage(0)
-              }}
-            >
-              <option value="">全部分组</option>
-              {groupOptions.map(([name, count]) => (
-                <option key={name} value={name}>
-                  {name}（{count}）
-                </option>
-              ))}
-            </select>
+            {viewMode !== "changes" ? (
+              <>
+                <Select
+                  value={group || ALL_VALUE}
+                  onValueChange={(val) => {
+                    setGroup(val === ALL_VALUE ? "" : val)
+                    setPage(1)
+                  }}
+                >
+                  <SelectTrigger size="sm" className="h-8 max-w-[210px] min-w-[130px] rounded-[var(--ui-radius)] bg-background text-xs" aria-label="按上游分组筛选">
+                    <SelectValue placeholder="全部分组" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={ALL_VALUE}>全部分组</SelectItem>
+                    {groupOptions.map(([name, count]) => (
+                      <SelectItem key={name} value={name}>
+                        {name}（{count}）
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
 
-            <select
-              className="h-9 rounded-md border bg-background px-2 text-sm"
-              value={category}
-              onChange={(event) => {
-                setCategory(event.target.value)
-                setPage(0)
-              }}
-            >
-              <option value="">全部分类</option>
-              {categories.map((item) => (
-                <option key={item.key} value={item.key}>
-                  {CATEGORY_LABELS[item.key] ?? item.key}（{item.models}）
-                </option>
-              ))}
-            </select>
+                <Select
+                  value={vendor || ALL_VALUE}
+                  onValueChange={(val) => {
+                    setVendor(val === ALL_VALUE ? "" : val)
+                    setPage(1)
+                  }}
+                >
+                  <SelectTrigger size="sm" className="h-8 min-w-[120px] rounded-[var(--ui-radius)] bg-background text-xs" aria-label="按厂商筛选">
+                    <SelectValue placeholder="全部厂商" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={ALL_VALUE}>全部厂商</SelectItem>
+                    {vendors.map((item) => (
+                      <SelectItem key={item.vendor} value={item.vendor}>
+                        {item.vendor}（{item.distinct_models ?? item.models}）
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
 
-            <select
-              className="h-9 rounded-md border bg-background px-2 text-sm"
-              value={billing}
-              onChange={(event) => {
-                setBilling(event.target.value)
-                setPage(0)
-              }}
-            >
-              <option value="">全部计费</option>
-              {billings.map((item) => (
-                <option key={item.key} value={item.key}>
-                  {BILLING_KIND_LABELS[item.key] ?? item.key}（{item.models}）
-                </option>
-              ))}
-            </select>
+                <Select
+                  value={category || ALL_VALUE}
+                  onValueChange={(val) => {
+                    setCategory(val === ALL_VALUE ? "" : val)
+                    setPage(1)
+                  }}
+                >
+                  <SelectTrigger size="sm" className="h-8 min-w-[110px] rounded-[var(--ui-radius)] bg-background text-xs" aria-label="按模型分类筛选">
+                    <SelectValue placeholder="全部分类" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={ALL_VALUE}>全部分类</SelectItem>
+                    {categories.map((item) => (
+                      <SelectItem key={item.key} value={item.key}>
+                        {CATEGORY_LABELS[item.key] ?? item.key}（{item.models}）
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                <Select
+                  value={billing || ALL_VALUE}
+                  onValueChange={(val) => {
+                    setBilling(val === ALL_VALUE ? "" : val)
+                    setPage(1)
+                  }}
+                >
+                  <SelectTrigger size="sm" className="h-8 min-w-[112px] rounded-[var(--ui-radius)] bg-background text-xs" aria-label="按计费方式筛选">
+                    <SelectValue placeholder="全部计费" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={ALL_VALUE}>全部计费</SelectItem>
+                    {billings.map((item) => (
+                      <SelectItem key={item.key} value={item.key}>
+                        {BILLING_KIND_LABELS[item.key] ?? item.key}（{item.models}）
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                <Select
+                  value={linkageFilter || ALL_VALUE}
+                  onValueChange={(val) => {
+                    setLinkageFilter(val === ALL_VALUE ? "" : val)
+                    setPage(1)
+                  }}
+                >
+                  <SelectTrigger size="sm" className="h-8 min-w-[126px] rounded-[var(--ui-radius)] bg-background text-xs" aria-label="按 Sub2API 接入态筛选">
+                    <SelectValue placeholder="全部接入态" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={ALL_VALUE}>全部接入态</SelectItem>
+                    <SelectItem value="linked">已接入 Sub2API</SelectItem>
+                    <SelectItem value="has_key">已有 Key 未接入</SelectItem>
+                    <SelectItem value="opportunity">最优价未接入</SelectItem>
+                    <SelectItem value="none">尚未建 Key</SelectItem>
+                  </SelectContent>
+                </Select>
+
+                <Select
+                  value={sortBy}
+                  onValueChange={(val) => {
+                    setSortBy(val)
+                    setPage(1)
+                  }}
+                >
+                  <SelectTrigger size="sm" className="h-8 min-w-[138px] rounded-[var(--ui-radius)] bg-background text-xs" aria-label="排序方式">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent align="end">
+                    {viewMode === "aggregated" ? (
+                      <>
+                        <SelectItem value="channels_desc">多渠道覆盖优先</SelectItem>
+                        <SelectItem value="changed_first">最新异动优先</SelectItem>
+                        <SelectItem value="spread_desc">跨渠道价差优先</SelectItem>
+                        <SelectItem value="price_asc">最低折后价优先</SelectItem>
+                        <SelectItem value="name_asc">模型名 A-Z</SelectItem>
+                      </>
+                    ) : (
+                      <>
+                        <SelectItem value="channels_desc">渠道 / 分组默认</SelectItem>
+                        <SelectItem value="price_asc">折后价由低到高</SelectItem>
+                        <SelectItem value="changed_first">最新异动优先</SelectItem>
+                      </>
+                    )}
+                  </SelectContent>
+                </Select>
+              </>
+            ) : null}
 
             <SearchInput
               value={keyword}
-              placeholder="搜模型 / 厂商 / 说明"
-              className="w-56"
+              placeholder="搜模型 / 厂商 / 渠道 / 分组"
+              className="w-full sm:w-64"
               onChange={(value) => {
                 setKeyword(value)
-                setPage(0)
+                setPage(1)
               }}
             />
 
-            <div className="ml-auto text-sm text-muted-foreground">
-              共 {total} 条 · 第 {page + 1} / {pages} 页
+            {hasActiveFilters ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-8 gap-1 rounded-[var(--ui-radius)] px-2.5 text-xs text-muted-foreground hover:text-foreground"
+                onClick={resetFilters}
+              >
+                <RotateCcw className="size-3.5" />
+                重置筛选
+              </Button>
+            ) : null}
+          </div>
+
+          {isFirstLoading ? (
+            <PageLoading />
+          ) : viewMode === "aggregated" ? (
+            aggRows.length === 0 && !loading ? (
+              <EmptyState
+                compact
+                icon={Boxes}
+                title={totalOffers === 0 ? "尚未抓取上游模型广场" : "当前筛选条件下无匹配模型"}
+                description={
+                  totalOffers === 0
+                    ? "点击右上角「抓取上游广场」，OPS 会并发拉取各上游模型与分组倍率，自动聚合比价并关联密钥池。"
+                    : "可切换上方异动胶囊、放宽接入状态或重置筛选条件查看完整列表。"
+                }
+                action={
+                  totalOffers === 0 ? (
+                    <Button type="button" size="sm" onClick={() => void sync()} disabled={syncing}>
+                      立即抓取上游广场
+                    </Button>
+                  ) : hasActiveFilters ? (
+                    <Button type="button" variant="outline" size="sm" onClick={resetFilters}>
+                      重置筛选条件
+                    </Button>
+                  ) : undefined
+                }
+              />
+            ) : (
+              <div>
+                <AggregatedModelsTable
+                  items={aggRows}
+                  expandedKeys={expandedKeys}
+                  onToggleExpand={toggleExpand}
+                />
+                <DataPagination
+                  page={page}
+                  pageSize={pageSize}
+                  total={total}
+                  pageSizeOptions={[20, 30, 50, 100]}
+                  onPageChange={setPage}
+                  onPageSizeChange={(next) => {
+                    setPageSize(next)
+                    setPage(1)
+                  }}
+                  itemLabel="个模型"
+                />
+              </div>
+            )
+          ) : viewMode === "detail" ? (
+            detailRows.length === 0 && !loading ? (
+              <EmptyState
+                compact
+                icon={ListFilter}
+                title="当前筛选条件下无明细报价"
+                description="尝试清空关键词或切换其他渠道 / 分组条件。"
+                action={
+                  hasActiveFilters ? (
+                    <Button type="button" variant="outline" size="sm" onClick={resetFilters}>
+                      重置筛选条件
+                    </Button>
+                  ) : undefined
+                }
+              />
+            ) : (
+              <div>
+                <DetailOffersTable items={detailRows} />
+                <DataPagination
+                  page={page}
+                  pageSize={pageSize}
+                  total={total}
+                  pageSizeOptions={[20, 30, 50, 100]}
+                  onPageChange={setPage}
+                  onPageSizeChange={(next) => {
+                    setPageSize(next)
+                    setPage(1)
+                  }}
+                  itemLabel="条报价"
+                />
+              </div>
+            )
+          ) : changeRows.length === 0 && !loading ? (
+            <EmptyState
+              compact
+              icon={Activity}
+              title="近 14 天暂无模型或价格异动"
+              description="每当上游新增模型、调整分组倍率/单价或下架分组模型，这里会以红/绿/蓝语义色标记录完整前后对照。"
+              action={
+                <Button type="button" variant="outline" size="sm" onClick={() => void sync()} disabled={syncing}>
+                  立即抓取检测异动
+                </Button>
+              }
+            />
+          ) : (
+            <div>
+              <RecentChangesTable items={changeRows} onInspectModel={inspectModelFromChange} />
+              <DataPagination
+                page={page}
+                pageSize={pageSize}
+                total={total}
+                pageSizeOptions={[20, 30, 50, 100]}
+                onPageChange={setPage}
+                onPageSizeChange={(next) => {
+                  setPageSize(next)
+                  setPage(1)
+                }}
+                itemLabel="条异动"
+              />
             </div>
-          </div>
-
-          <div className="overflow-x-auto rounded-md border">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
-                <tr>
-                  <th className="px-3 py-2 text-left">渠道</th>
-                  <th className="px-3 py-2 text-left">分组</th>
-                  <th className="px-3 py-2 text-left">模型</th>
-                  <th className="px-3 py-2 text-left">分类</th>
-                  <th className="px-3 py-2 text-left">厂商</th>
-                  <th className="px-3 py-2 text-left">计费</th>
-                  <th className="px-3 py-2 text-left">价格</th>
-                  <th className="px-3 py-2 text-left">说明</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <tr key={row.ID} className="border-t align-top">
-                    <td className="px-3 py-2 whitespace-nowrap">{row.ChannelName}</td>
-                    <td className="px-3 py-2 whitespace-nowrap">
-                      {row.GroupName ? <Badge variant="secondary">{row.GroupName}</Badge> : "—"}
-                    </td>
-                    <td className="px-3 py-2">
-                      <div className="font-medium">{row.ModelName}</div>
-                      {row.Endpoints ? (
-                        <div className="text-xs text-muted-foreground">{row.Endpoints.split(",").join(" · ")}</div>
-                      ) : null}
-                    </td>
-                    <td className="px-3 py-2 whitespace-nowrap">
-                      <Badge variant={row.Category === "video" ? "default" : "secondary"}>
-                        {CATEGORY_LABELS[row.Category] ?? row.Category ?? "—"}
-                      </Badge>
-                    </td>
-                    <td className="px-3 py-2 whitespace-nowrap">{row.Vendor || "—"}</td>
-                    <td className="px-3 py-2 whitespace-nowrap">{billingLabel(row)}</td>
-                    <PriceCell row={row} />
-                    <td className="max-w-[380px] px-3 py-2 text-xs text-muted-foreground">
-                      <span className="line-clamp-2" title={row.Description}>
-                        {row.Description || "—"}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-                {rows.length === 0 && !loading ? (
-                  <tr>
-                    <td colSpan={8} className="px-3 py-8 text-center text-sm text-muted-foreground">
-                      暂无数据，点右上角「抓取模型广场」。
-                    </td>
-                  </tr>
-                ) : null}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="flex items-center justify-end gap-2">
-            <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage((prev) => Math.max(0, prev - 1))}>
-              上一页
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page + 1 >= pages}
-              onClick={() => setPage((prev) => prev + 1)}
-            >
-              下一页
-            </Button>
-          </div>
+          )}
         </CardContent>
       </Card>
     </div>

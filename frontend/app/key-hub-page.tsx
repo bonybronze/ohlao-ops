@@ -1,7 +1,7 @@
 "use client"
 
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
-import { Database, KeyRound, Sparkles } from "lucide-react"
+import { Boxes, Database, KeyRound, Sparkles } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/ui/page-header"
 import { InstanceDataNotice } from "@/components/monitor/instance-data-notice"
@@ -20,6 +20,7 @@ export default function KeyHubPage() {
   const [searchParams] = useSearchParams()
   const rawFilter = (searchParams.get("filter") || "").toLowerCase() as KeyHubFilter
   const initialFilter = VALID_FILTERS.has(rawFilter) ? rawFilter : undefined
+  const initialSearch = searchParams.get("q") || undefined
 
   if (!isMainInstance) {
     return (
@@ -58,6 +59,12 @@ export default function KeyHubPage() {
               </Link>
             </Button>
             <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs">
+              <Link to="/channels/models">
+                <Boxes className="size-3.5" />
+                上游模型广场
+              </Link>
+            </Button>
+            <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs">
               <Link to="/channels/keys">
                 <KeyRound className="size-3.5" />
                 单渠道密钥
@@ -69,6 +76,7 @@ export default function KeyHubPage() {
 
       <KeyHubPanel
         initialFilter={initialFilter}
+        initialSearch={initialSearch}
         onOpenChannel={(chID) =>
           runViewTransition(() => navigate(`/channels/keys?channel_id=${chID}`), {
             focusSelector: "#workspace-content",

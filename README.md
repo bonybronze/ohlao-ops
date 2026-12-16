@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Author: ohlao](https://img.shields.io/badge/Author-ohlao-111827.svg)
-[![Release: v1.8.8](https://img.shields.io/badge/Release-v1.8.8-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.8.8)
+[![Release: v1.8.9](https://img.shields.io/badge/Release-v1.8.9-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.8.9)
 ![QQ交流群: 260789529](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-260789529-12B7F5.svg)
 
 API 中转运维、安全防护、动态调度与双轨核账工作台（MIT License）。支持 **纯上游独立运行** 与 **Sub2API / NewAPI 深度联动**，通过多架构 Docker 镜像常驻运行，使用浏览器管理。
@@ -19,7 +19,7 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 | **实时监控 & 号池** | `/runtime`、`/status`、`/pools` | 流量/延迟趋势、官方状态双轨对照、分组时段健康柱与吐字/首字心电图、轻量协议指纹摘要、错误指纹聚类与开源号池纳管 |
 | **动态调度** | `/scheduler` | Observe / Priority / Full 三档调度、去重可用额度、一键回滚与 AI 顾问 |
 | **安全防护** | `/security` | 每 2 分钟 8 维只读巡检（DDoS / 爆破 / 批量注册 / 资金异动）、Nginx 一键封禁 |
-| **渠道管理** | `/channels`、`/channels/key-hub`、`/channels/keys`、`/channels/models` | 统一渠道与倍率分组（渠道列表 / 全网密钥池 / 单渠道密钥 / 模型广场 / 上游倍率核验 / 倍率守护 / 自动调价），支持 NewAPI / Sub2API / 微象上游盘点、模型广场统一抓取与预备池联动 |
+| **渠道管理** | `/channels`、`/channels/key-hub`、`/channels/keys`、`/channels/models` | 统一渠道与倍率分组（渠道列表 / 全网密钥池 / 单渠道密钥 / 上游模型广场 / 上游倍率核验 / 倍率守护 / 自动调价），支持 NewAPI / Sub2API / 微象上游盘点、跨渠道模型聚合比价与异动追踪、全网密钥池与预备池联动 |
 | **上游倍率核验** | `/channels/pricing` | **小卡片抽样核验**：按最新倍率每组近 50 次抽样，自动剥离生图按次计费并兼容 272K 长上下文与 Fast 波动 |
 | **倍率守护** | `/rates` | 上下游倍率对比、自动暂停倒挂来源、5 类未知归因与应急兜底开关 |
 | **自动调价保供** | `/rates/auto-pricing` | **缺号不断流**：可用低于阈值时按最低成本锚点跟随上游加价，主力恢复后自动回落 |
@@ -61,7 +61,7 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 | **Sub2API 同机共享** | `docker compose -f deploy/docker-compose.sub2api-shared.yml up -d` | 内网零公网暴露直连同机 Sub2API（推荐） |
 
 > 首次部署先执行 `cp .env.example .env` 修改 `APP_SECRET`、`ADMIN_PASSWORD` 与 `OPS_DATABASE_PASSWORD`。
-> 预构建多架构镜像 `docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.8.8`。如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
+> 预构建多架构镜像 `docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.8.9`。如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
 > 从 v1.7.5 起停止维护和分发桌面客户端。关闭浏览器不影响服务端监测；生产推荐 PostgreSQL。
 
 ---
@@ -80,7 +80,9 @@ python scripts/release.py verify
 - 详细文档：[快速开始](docs/quickstart.md) · [Sub2API 联动教程](docs/sub2api-integration.md) · [反向代理与子路径](docs/reverse-proxy.md) · [系统架构](docs/architecture.md) · [部署说明](deploy/README.md) · [模块约定](DESIGN.md) · [安全报告](SECURITY.md)
 
 <details>
-<summary>历史版本更新记录（v1.1.0 ~ v1.8.8）</summary>
+<summary>历史版本更新记录（v1.1.0 ~ v1.8.9）</summary>
+
+- **v1.8.9** 重构升级「上游模型广场」（`/channels/models`）为跨渠道聚合比价、异动追踪与密钥池联动工作台：① **跨渠道聚合比价与折后实价**：默认按模型大小写不敏感聚合（线上 1,525 条报价收敛至 ~333 个模型），点击展开各渠道×分组比价子表并按折后单价自动排序标出「最低价」与跨渠道价差倍数；修正 Sub2API 分组倍率（`rate_multiplier` / 独立生图与视频倍率）与渠道折扣率折算，同时启动自动幂等推断与回填历史厂商（彻底修复厂商为 0）；② **颜色区分的异动追踪**：新增 72 小时高亮保留与 14 天变更流水表（`upstream_model_changes`），对每次抓取发现的涨价（红）、降价（绿）、新增（蓝）、配置变更（琥珀）与已下架（灰红删除线）以左色条与语义徽章清晰标注；③ **站内深度联动与全自有组件重构**：实时关联全网密钥池快照与 Sub2API 接入状态（已接入账号数 / 预备池 / 健康态 / 最优价未接入机会），支持一键深链跳转单渠道密钥（自动定位渠道并筛选分组）、全网密钥池与上游倍率核验；全面改用 `PageHeader`、`KpiMetricCard`、`Segmented`、`Select`、`SearchInput`、`Table`、`DataPagination`、`CopyButton`、`EmptyState` 与 `usePageCommands` 设计系统组件。
 
 - **v1.8.8** 合入上游模型广场与微象（未象AI）连接器（PR #5）并全面降噪升级智能调控（`/autopilot`）：① **模型广场统一抓取与微象连接器**：新增 `/channels/models` 模型广场页与小时级自动抓取（支持 NewAPI `/api/pricing`、Sub2API `/api/v1/model-plaza` 及微象开放 API），补齐跨 PostgreSQL 大小写不敏感检索、调度器停机定时器清理、渠道重名 409 防护与暗色主题适配；② **智能调控 6 项降噪与分组编排锁**：优先级倒挂由逐账号裂变改为「1 组 1 条」按成本分梯队整组重排与整组回滚（修正反向标题、尊重同价并列轮询与相对顺序，支持分组级「锁定/解锁编排」）；双向排他隔离 `image`/`kiro`/`cursor`/`aws` 专有模态，杜绝生图 Key 错配对话组备胎或套利；过滤无活跃账号且近 7 天无流量的空壳/测试分组；常态无备胎单点上游回归「分组体检矩阵」不再在待办箱常驻刷屏，并修正无执行动作项按钮语义；豁免已排低优先级且不亏本的异构兜底号免受贵杂号误报；为客户样本亏损/低毛利增加最小金额门槛（亏损 `≥ ¥0.35` / 低毛利扣费 `≥ ¥1.00`）并在巡检时即时自愈消解过期旧待办。
 

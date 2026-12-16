@@ -77,6 +77,8 @@ func (r *Channels) Delete(id uint) error {
 			&MonitorLog{},
 			&NotificationCooldown{},
 			&UpstreamAnnouncement{},
+			&UpstreamModel{},
+			&UpstreamModelChange{},
 		} {
 			if err := tx.Where("channel_id = ?", id).Delete(model).Error; err != nil {
 				return err

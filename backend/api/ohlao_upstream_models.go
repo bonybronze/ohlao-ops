@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"math"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -19,36 +21,41 @@ import (
 func registerUpstreamModels(g *gin.RouterGroup, d *Deps) {
 	g.POST("/ohlao/upstream-models/sync", func(c *gin.Context) { ohlaoSyncUpstreamModels(c, d) })
 	g.GET("/ohlao/upstream-models", func(c *gin.Context) { ohlaoListUpstreamModels(c, d) })
+	g.GET("/ohlao/upstream-models/aggregated", func(c *gin.Context) { ohlaoListAggregatedUpstreamModels(c, d) })
+	g.GET("/ohlao/upstream-models/changes", func(c *gin.Context) { ohlaoListUpstreamModelChanges(c, d) })
 	g.GET("/ohlao/upstream-models/groups", func(c *gin.Context) { ohlaoUpstreamModelGroups(c, d) })
 }
 
 type upstreamModelSyncItem struct {
-	ChannelID   uint   `json:"channel_id"`
-	ChannelName string `json:"channel_name"`
-	Supported   bool   `json:"supported"`
-	Groups      int    `json:"groups"`
-	Models      int    `json:"models"`
-	Error       string `json:"error,omitempty"`
+	ChannelID   uint                             `json:"channel_id"`
+	ChannelName string                           `json:"channel_name"`
+	Supported   bool                             `json:"supported"`
+	Groups      int                              `json:"groups"`
+	Models      int                              `json:"models"`
+	Diff        storage.UpstreamModelDiffSummary `json:"diff"`
+	Error       string                           `json:"error,omitempty"`
 }
 
 type upstreamModelSyncResult struct {
-	OK      int                     `json:"ok"`
-	Failed  int                     `json:"failed"`
-	Saved   int                     `json:"saved"`
-	Items   []upstreamModelSyncItem `json:"items"`
-	Elapsed string                  `json:"elapsed"`
+	OK      int                              `json:"ok"`
+	Failed  int                              `json:"failed"`
+	Saved   int                              `json:"saved"`
+	Diff    storage.UpstreamModelDiffSummary `json:"diff"`
+	Items   []upstreamModelSyncItem          `json:"items"`
+	Elapsed string                           `json:"elapsed"`
 }
 
 // modelPlazaAutoSyncState 供页面展示「自动抓取」状态；由 appserver 在启动时注入配置，
 // 由调度器在每次运行后更新结果。
 type modelPlazaAutoSyncState struct {
 	mu           sync.Mutex
-	Enabled      bool       `json:"enabled"`
-	Cron         string     `json:"cron,omitempty"`
-	IntervalText string     `json:"intervalText,omitempty"`
-	LastRunAt    *time.Time `json:"lastRunAt,omitempty"`
-	LastError    string     `json:"lastError,omitempty"`
-	LastSaved    int        `json:"lastSaved"`
+	Enabled      bool                             `json:"enabled"`
+	Cron         string                           `json:"cron,omitempty"`
+	IntervalText string                           `json:"intervalText,omitempty"`
+	LastRunAt    *time.Time                       `json:"lastRunAt,omitempty"`
+	LastError    string                           `json:"lastError,omitempty"`
+	LastSaved    int                              `json:"lastSaved"`
+	LastDiff     storage.UpstreamModelDiffSummary `json:"lastDiff"`
 }
 
 var modelPlazaAutoSync modelPlazaAutoSyncState
@@ -62,11 +69,12 @@ func ConfigureModelPlazaAutoSync(enabled bool, cron string) {
 	modelPlazaAutoSync.IntervalText = describeCronInterval(modelPlazaAutoSync.Cron)
 }
 
-func recordModelPlazaAutoSyncRun(at time.Time, saved int, runErr error) {
+func recordModelPlazaAutoSyncRun(at time.Time, saved int, diff storage.UpstreamModelDiffSummary, runErr error) {
 	modelPlazaAutoSync.mu.Lock()
 	defer modelPlazaAutoSync.mu.Unlock()
 	modelPlazaAutoSync.LastRunAt = &at
 	modelPlazaAutoSync.LastSaved = saved
+	modelPlazaAutoSync.LastDiff = diff
 	if runErr != nil {
 		modelPlazaAutoSync.LastError = runErr.Error()
 	} else {
@@ -84,6 +92,7 @@ func modelPlazaAutoSyncSnapshot() gin.H {
 		"lastRunAt":    modelPlazaAutoSync.LastRunAt,
 		"lastError":    modelPlazaAutoSync.LastError,
 		"lastSaved":    modelPlazaAutoSync.LastSaved,
+		"lastDiff":     modelPlazaAutoSync.LastDiff,
 	}
 }
 
@@ -162,7 +171,8 @@ func RunOHLaoModelPlazaSync(ctx context.Context, d *Deps, channelIDs map[uint]bo
 			continue
 		}
 		rows := buildUpstreamModelRows(channel, plaza)
-		if saveErr := d.UpstreamModels.ReplaceChannel(channel.ID, rows); saveErr != nil {
+		diff, saveErr := d.UpstreamModels.ReplaceChannelWithDiff(channel.ID, rows)
+		if saveErr != nil {
 			item.Error = saveErr.Error()
 			out.Failed++
 			failed = append(failed, channel.Name+": "+saveErr.Error())
@@ -171,6 +181,8 @@ func RunOHLaoModelPlazaSync(ctx context.Context, d *Deps, channelIDs map[uint]bo
 		}
 		item.Groups = plaza.Groups
 		item.Models = len(rows)
+		item.Diff = diff
+		out.Diff.Add(diff)
 		out.OK++
 		out.Saved += len(rows)
 		out.Items = append(out.Items, item)
@@ -180,7 +192,7 @@ func RunOHLaoModelPlazaSync(ctx context.Context, d *Deps, channelIDs map[uint]bo
 	if len(failed) > 0 {
 		runErr = errors.New(strings.Join(failed, "; "))
 	}
-	recordModelPlazaAutoSyncRun(started, out.Saved, runErr)
+	recordModelPlazaAutoSyncRun(started, out.Saved, out.Diff, runErr)
 	return out, runErr
 }
 
@@ -257,10 +269,535 @@ func buildUpstreamModelRows(channel storage.Channel, plaza *connector.ModelPlaza
 			RawJSON:         encodeOHLaoJSON(item.Raw),
 			FetchedAt:       now,
 		}
-		row.Category, row.BillingKind = storage.ClassifyUpstreamModel(&row)
+		storage.NormalizeUpstreamModelRow(&row)
 		rows = append(rows, row)
 	}
 	return rows
+}
+
+// =========================================================================
+// 渠道折扣折算、全网密钥池实时联动与跨渠道聚合比价引擎
+// =========================================================================
+
+type plazaChannelMeta struct {
+	Channel        storage.Channel
+	ExchangeFactor float64
+}
+
+type plazaGroupKeyLink struct {
+	KeyCount           int
+	ActiveKeyCount     int
+	LinkedAccountCount int
+	LinkedGroupCount   int
+	StandbyCount       int
+	HealthFlag         string
+	KeyNames           []string
+	accountSet         map[int64]bool
+	groupSet           map[int64]bool
+}
+
+type plazaLinkageContext struct {
+	Channels  map[uint]plazaChannelMeta
+	ByGroupID map[string]*plazaGroupKeyLink
+	ByGroup   map[string]*plazaGroupKeyLink
+}
+
+// EnrichedUpstreamModelOffer 附带渠道折后成本与全网密钥池/Sub2API 联动状态的单条报价。
+type EnrichedUpstreamModelOffer struct {
+	storage.UpstreamModel
+	ChannelType           string   `json:"channel_type"`
+	ChannelBalance        *float64 `json:"channel_balance,omitempty"`
+	ChannelDiscountRate   float64  `json:"channel_discount_rate"`
+	ChannelExchangeFactor float64  `json:"channel_exchange_factor"`
+	EffectiveGroupRatio   float64  `json:"effective_group_ratio"`
+	EffectiveMultiplier   float64  `json:"effective_multiplier"`
+	EffectiveInputPer1M   float64  `json:"effective_input_per_1m"`
+	EffectiveOutputPer1M  float64  `json:"effective_output_per_1m"`
+	OfficialInputPer1M    float64  `json:"official_input_per_1m"`
+	OfficialOutputPer1M   float64  `json:"official_output_per_1m"`
+	EffectiveUnitPrice    float64  `json:"effective_unit_price"`
+	PriceCurrency         string   `json:"price_currency"`
+	ComparablePrice       float64  `json:"comparable_price"`
+	IsCheapest            bool     `json:"is_cheapest"`
+	KeyStatus             string   `json:"key_status"` // linked / has_key / none
+	KeyCount              int      `json:"key_count"`
+	LinkedAccountCount    int      `json:"linked_account_count"`
+	LinkedGroupCount      int      `json:"linked_group_count"`
+	StandbyCount          int      `json:"standby_count"`
+	KeyHealthFlag         string   `json:"key_health_flag,omitempty"`
+	KeyNames              []string `json:"key_names,omitempty"`
+}
+
+// AggregatedUpstreamModel 按模型名聚合跨渠道、跨分组的比价实体。
+type AggregatedUpstreamModel struct {
+	ModelKey           string                           `json:"model_key"`
+	ModelName          string                           `json:"model_name"`
+	Category           string                           `json:"category"`
+	Vendor             string                           `json:"vendor"`
+	BillingKind        string                           `json:"billing_kind"`
+	ChannelCount       int                              `json:"channel_count"`
+	GroupCount         int                              `json:"group_count"`
+	OfferCount         int                              `json:"offer_count"`
+	Channels           []string                         `json:"channels"`
+	LinkedOfferCount   int                              `json:"linked_offer_count"`
+	KeyOfferCount      int                              `json:"key_offer_count"`
+	LinkageStatus      string                           `json:"linkage_status"` // linked / has_key / none
+	BestOfferUnlinked  bool                             `json:"best_offer_unlinked"`
+	HasChange          bool                             `json:"has_change"`
+	PrimaryChange      string                           `json:"primary_change,omitempty"`
+	ChangeCounts       storage.UpstreamModelDiffSummary `json:"change_counts"`
+	LatestChangedAt    *time.Time                       `json:"latest_changed_at,omitempty"`
+	BestOffer          *EnrichedUpstreamModelOffer      `json:"best_offer,omitempty"`
+	PriceSpreadRatio   float64                          `json:"price_spread_ratio"`
+	Offers             []EnrichedUpstreamModelOffer     `json:"offers"`
+}
+
+func loadModelPlazaContext(ctx context.Context, d *Deps) plazaLinkageContext {
+	out := plazaLinkageContext{
+		Channels:  map[uint]plazaChannelMeta{},
+		ByGroupID: map[string]*plazaGroupKeyLink{},
+		ByGroup:   map[string]*plazaGroupKeyLink{},
+	}
+	if d == nil {
+		return out
+	}
+	defaultQuotaCNY, localQuotaCNY, _ := ohlaoQuotaExchangeRates()
+	if d.Channels != nil {
+		if list, err := d.Channels.List(); err == nil {
+			for _, ch := range list {
+				qRate := effectiveChannelQuotaCNYRate(ch, defaultQuotaCNY)
+				factor := effectiveChannelDiscountRate(ch.DiscountRate)
+				if localQuotaCNY > 0 {
+					factor = qRate / localQuotaCNY
+				}
+				factor *= connector.RechargeCostFactor(ch.RechargeMultiplier, ch.RechargeMultiplierMode)
+				if factor <= 0 || math.IsNaN(factor) || math.IsInf(factor, 0) {
+					factor = 1
+				}
+				out.Channels[ch.ID] = plazaChannelMeta{
+					Channel:        ch,
+					ExchangeFactor: math.Round(factor*10000) / 10000,
+				}
+			}
+		}
+	}
+	if d.DB != nil {
+		var snaps []storage.OHLaoUpstreamKeySnapshot
+		if err := d.DB.WithContext(ctx).Find(&snaps).Error; err == nil {
+			for _, snap := range snaps {
+				if snap.UpstreamStatus == -1 || snap.HealthFlag == "removed" {
+					continue
+				}
+				linkedAccs := parseJSONInt64Slice(snap.LinkedAccountIDsJSON)
+				linkedGrps := parseJSONInt64Slice(snap.LinkedGroupIDsJSON)
+				if snap.UpstreamGroupID > 0 {
+					k := plazaGroupIDKey(snap.ChannelID, snap.UpstreamGroupID)
+					accumulateGroupKeyLink(out.ByGroupID, k, snap, linkedAccs, linkedGrps)
+				}
+				if g := strings.ToLower(strings.TrimSpace(snap.UpstreamGroup)); g != "" {
+					k := plazaGroupNameKey(snap.ChannelID, g)
+					accumulateGroupKeyLink(out.ByGroup, k, snap, linkedAccs, linkedGrps)
+				}
+			}
+		}
+	}
+	return out
+}
+
+func plazaGroupIDKey(channelID uint, groupID int64) string {
+	return strconv.FormatUint(uint64(channelID), 10) + "#" + strconv.FormatInt(groupID, 10)
+}
+
+func plazaGroupNameKey(channelID uint, lowerGroup string) string {
+	return strconv.FormatUint(uint64(channelID), 10) + ":" + lowerGroup
+}
+
+func accumulateGroupKeyLink(bucket map[string]*plazaGroupKeyLink, key string, snap storage.OHLaoUpstreamKeySnapshot, accs, grps []int64) {
+	entry := bucket[key]
+	if entry == nil {
+		entry = &plazaGroupKeyLink{
+			accountSet: map[int64]bool{},
+			groupSet:   map[int64]bool{},
+		}
+		bucket[key] = entry
+	}
+	entry.KeyCount++
+	if snap.UpstreamStatus == 1 {
+		entry.ActiveKeyCount++
+	}
+	if snap.StandbyApproved {
+		entry.StandbyCount++
+	}
+	for _, id := range accs {
+		if id > 0 && !entry.accountSet[id] {
+			entry.accountSet[id] = true
+			entry.LinkedAccountCount++
+		}
+	}
+	for _, id := range grps {
+		if id > 0 && !entry.groupSet[id] {
+			entry.groupSet[id] = true
+			entry.LinkedGroupCount++
+		}
+	}
+	if name := strings.TrimSpace(snap.KeyName); name != "" && len(entry.KeyNames) < 3 {
+		entry.KeyNames = append(entry.KeyNames, name)
+	}
+	if plazaHealthSeverity(snap.HealthFlag) > plazaHealthSeverity(entry.HealthFlag) {
+		entry.HealthFlag = snap.HealthFlag
+	}
+}
+
+func plazaHealthSeverity(flag string) int {
+	switch flag {
+	case "inverted":
+		return 5
+	case "disabled":
+		return 4
+	case "thin_margin":
+		return 3
+	case "arbitrage":
+		return 2
+	case "ok":
+		return 1
+	default:
+		return 0
+	}
+}
+
+func enrichUpstreamModelOffer(row storage.UpstreamModel, lctx plazaLinkageContext) EnrichedUpstreamModelOffer {
+	storage.NormalizeUpstreamModelRow(&row)
+	offer := EnrichedUpstreamModelOffer{
+		UpstreamModel:         row,
+		ChannelDiscountRate:   1,
+		ChannelExchangeFactor: 1,
+		KeyStatus:             "none",
+		PriceCurrency:         "USD",
+	}
+
+	if chMeta, ok := lctx.Channels[row.ChannelID]; ok {
+		offer.ChannelType = string(chMeta.Channel.Type)
+		offer.ChannelBalance = chMeta.Channel.LastBalance
+		offer.ChannelDiscountRate = effectiveChannelDiscountRate(chMeta.Channel.DiscountRate)
+		offer.ChannelExchangeFactor = chMeta.ExchangeFactor
+	}
+
+	// 关联全网密钥池快照（优先精确 group_id，次选分组名）
+	var link *plazaGroupKeyLink
+	if row.GroupID > 0 {
+		link = lctx.ByGroupID[plazaGroupIDKey(row.ChannelID, row.GroupID)]
+	}
+	if link == nil && strings.TrimSpace(row.GroupName) != "" {
+		link = lctx.ByGroup[plazaGroupNameKey(row.ChannelID, strings.ToLower(strings.TrimSpace(row.GroupName)))]
+	}
+	if link != nil {
+		offer.KeyCount = link.KeyCount
+		offer.LinkedAccountCount = link.LinkedAccountCount
+		offer.LinkedGroupCount = link.LinkedGroupCount
+		offer.StandbyCount = link.StandbyCount
+		offer.KeyHealthFlag = link.HealthFlag
+		offer.KeyNames = append([]string{}, link.KeyNames...)
+		if link.LinkedAccountCount > 0 {
+			offer.KeyStatus = "linked"
+		} else if link.KeyCount > 0 {
+			offer.KeyStatus = "has_key"
+		}
+	}
+
+	gr := row.GroupRatio
+	if gr <= 0 {
+		gr = 1
+	}
+	offer.EffectiveGroupRatio = math.Round(gr*10000) / 10000
+	factor := offer.ChannelExchangeFactor
+	if factor <= 0 {
+		factor = 1
+	}
+
+	// 提取官方价（若存在）
+	if offRaw := strings.TrimSpace(row.OfficialJSON); offRaw != "" {
+		var off struct {
+			InputPrice  float64 `json:"input_price"`
+			OutputPrice float64 `json:"output_price"`
+		}
+		if json.Unmarshal([]byte(offRaw), &off) == nil {
+			if off.InputPrice > 0 {
+				offer.OfficialInputPer1M = roundPrice(off.InputPrice * 1_000_000)
+			}
+			if off.OutputPrice > 0 {
+				offer.OfficialOutputPer1M = roundPrice(off.OutputPrice * 1_000_000)
+			}
+		}
+	}
+
+	switch {
+	case row.ModelPrice > 0:
+		// 微象直价（人民币）或 NewAPI 固定按次价
+		if offer.ChannelType == string(storage.ChannelTypeWeixiang) {
+			offer.PriceCurrency = "CNY"
+			offer.EffectiveUnitPrice = roundPrice(row.ModelPrice * offer.ChannelDiscountRate)
+		} else {
+			offer.PriceCurrency = "USD"
+			offer.EffectiveUnitPrice = roundPrice(row.ModelPrice * gr * factor)
+		}
+		offer.EffectiveMultiplier = roundPrice(gr * factor)
+		offer.ComparablePrice = offer.EffectiveUnitPrice
+	case row.PerRequestPrice > 0:
+		offer.PriceCurrency = "USD"
+		offer.EffectiveMultiplier = roundPrice(gr * factor)
+		offer.EffectiveUnitPrice = roundPrice(row.PerRequestPrice * gr * factor)
+		offer.ComparablePrice = offer.EffectiveUnitPrice
+	case row.InputPrice > 0 || row.OutputPrice > 0:
+		offer.PriceCurrency = "USD"
+		offer.EffectiveMultiplier = roundPrice(gr * factor)
+		offer.EffectiveInputPer1M = roundPrice(row.InputPrice * 1_000_000 * gr * factor)
+		offer.EffectiveOutputPer1M = roundPrice(row.OutputPrice * 1_000_000 * gr * factor)
+		// 统一用 1:1 输入+输出每百万价作排序比较键（同一模型输出/输入比例一致，等价于按单价升序）
+		offer.ComparablePrice = roundPrice(offer.EffectiveInputPer1M + offer.EffectiveOutputPer1M)
+	case row.ModelRatio > 0:
+		offer.PriceCurrency = "USD"
+		offer.EffectiveMultiplier = roundPrice(row.ModelRatio * gr * factor)
+		offer.EffectiveInputPer1M = roundPrice(row.ModelRatio * 2 * gr * factor)
+		if row.CompletionRatio > 0 {
+			offer.EffectiveOutputPer1M = roundPrice(offer.EffectiveInputPer1M * row.CompletionRatio)
+		}
+		offer.ComparablePrice = roundPrice(offer.EffectiveInputPer1M + offer.EffectiveOutputPer1M)
+	default:
+		if row.GroupRatio > 0 {
+			offer.EffectiveMultiplier = roundPrice(row.GroupRatio * factor)
+		}
+	}
+	return offer
+}
+
+func roundPrice(v float64) float64 {
+	if math.IsNaN(v) || math.IsInf(v, 0) {
+		return 0
+	}
+	return math.Round(v*1_000_000) / 1_000_000
+}
+
+func changePriority(status string) int {
+	switch status {
+	case storage.ModelChangePriceUp:
+		return 4
+	case storage.ModelChangePriceDown:
+		return 3
+	case storage.ModelChangeAdded:
+		return 2
+	case storage.ModelChangeChanged:
+		return 1
+	default:
+		return 0
+	}
+}
+
+func keyStatusSortRank(status string) int {
+	switch status {
+	case "linked":
+		return 0
+	case "has_key":
+		return 1
+	default:
+		return 2
+	}
+}
+
+func buildAggregatedUpstreamModels(rows []storage.UpstreamModel, lctx plazaLinkageContext) []AggregatedUpstreamModel {
+	type bucket struct {
+		modelKey      string
+		nameCounts    map[string]int
+		vendorCounts  map[string]int
+		catCounts     map[string]int
+		billingCounts map[string]int
+		channelSet    map[string]bool
+		groupSet      map[string]bool
+		offers        []EnrichedUpstreamModelOffer
+	}
+	buckets := make(map[string]*bucket)
+	keys := make([]string, 0)
+
+	for _, row := range rows {
+		offer := enrichUpstreamModelOffer(row, lctx)
+		mKey := strings.ToLower(strings.TrimSpace(offer.ModelName))
+		if mKey == "" {
+			continue
+		}
+		b := buckets[mKey]
+		if b == nil {
+			b = &bucket{
+				modelKey:      mKey,
+				nameCounts:    map[string]int{},
+				vendorCounts:  map[string]int{},
+				catCounts:     map[string]int{},
+				billingCounts: map[string]int{},
+				channelSet:    map[string]bool{},
+				groupSet:      map[string]bool{},
+			}
+			buckets[mKey] = b
+			keys = append(keys, mKey)
+		}
+		b.nameCounts[offer.ModelName]++
+		if offer.Vendor != "" {
+			b.vendorCounts[offer.Vendor]++
+		}
+		if offer.Category != "" {
+			b.catCounts[offer.Category]++
+		}
+		if offer.BillingKind != "" {
+			b.billingCounts[offer.BillingKind]++
+		}
+		if offer.ChannelName != "" {
+			b.channelSet[offer.ChannelName] = true
+		}
+		b.groupSet[strconv.FormatUint(uint64(offer.ChannelID), 10)+":"+offer.GroupName] = true
+		b.offers = append(b.offers, offer)
+	}
+
+	result := make([]AggregatedUpstreamModel, 0, len(keys))
+	for _, k := range keys {
+		b := buckets[k]
+		sortOffersForComparison(b.offers)
+
+		// 计算最低价标记与同模型跨渠道价差倍数
+		minComp := 0.0
+		maxComp := 0.0
+		for _, off := range b.offers {
+			if off.ComparablePrice > 0 {
+				if minComp == 0 || off.ComparablePrice < minComp {
+					minComp = off.ComparablePrice
+				}
+				if off.ComparablePrice > maxComp {
+					maxComp = off.ComparablePrice
+				}
+			}
+		}
+		if minComp > 0 {
+			for i := range b.offers {
+				if b.offers[i].ComparablePrice > 0 && math.Abs(b.offers[i].ComparablePrice-minComp) <= 1e-6 {
+					b.offers[i].IsCheapest = true
+				}
+			}
+		} else if len(b.offers) > 0 && b.offers[0].EffectiveMultiplier > 0 {
+			minMult := b.offers[0].EffectiveMultiplier
+			for i := range b.offers {
+				if b.offers[i].EffectiveMultiplier > 0 && math.Abs(b.offers[i].EffectiveMultiplier-minMult) <= 1e-6 {
+					b.offers[i].IsCheapest = true
+				}
+			}
+		}
+
+		channels := make([]string, 0, len(b.channelSet))
+		for chName := range b.channelSet {
+			channels = append(channels, chName)
+		}
+		sort.Strings(channels)
+
+		agg := AggregatedUpstreamModel{
+			ModelKey:     b.modelKey,
+			ModelName:    pickDominantKey(b.nameCounts),
+			Category:     pickDominantKey(b.catCounts),
+			Vendor:       pickDominantKey(b.vendorCounts),
+			BillingKind:  pickDominantKey(b.billingCounts),
+			ChannelCount: len(channels),
+			GroupCount:   len(b.groupSet),
+			OfferCount:   len(b.offers),
+			Channels:     channels,
+			LinkageStatus: "none",
+			Offers:       b.offers,
+		}
+		if minComp > 0 && maxComp > minComp {
+			agg.PriceSpreadRatio = math.Round((maxComp/minComp)*100) / 100
+		}
+
+		for i := range b.offers {
+			off := b.offers[i]
+			switch off.KeyStatus {
+			case "linked":
+				agg.LinkedOfferCount++
+				agg.KeyOfferCount++
+			case "has_key":
+				agg.KeyOfferCount++
+			}
+			if off.ChangeStatus != "" {
+				agg.HasChange = true
+				switch off.ChangeStatus {
+				case storage.ModelChangeAdded:
+					agg.ChangeCounts.Added++
+				case storage.ModelChangePriceUp:
+					agg.ChangeCounts.PriceUp++
+				case storage.ModelChangePriceDown:
+					agg.ChangeCounts.PriceDown++
+				case storage.ModelChangeChanged:
+					agg.ChangeCounts.Changed++
+				}
+				if changePriority(off.ChangeStatus) > changePriority(agg.PrimaryChange) {
+					agg.PrimaryChange = off.ChangeStatus
+				}
+				if off.ChangedAt != nil && (agg.LatestChangedAt == nil || off.ChangedAt.After(*agg.LatestChangedAt)) {
+					ts := *off.ChangedAt
+					agg.LatestChangedAt = &ts
+				}
+			}
+		}
+
+		if agg.LinkedOfferCount > 0 {
+			agg.LinkageStatus = "linked"
+		} else if agg.KeyOfferCount > 0 {
+			agg.LinkageStatus = "has_key"
+		}
+		if len(b.offers) > 0 {
+			best := b.offers[0]
+			agg.BestOffer = &best
+			if best.KeyStatus != "linked" && (best.ComparablePrice > 0 || best.EffectiveMultiplier > 0) {
+				agg.BestOfferUnlinked = true
+			}
+		}
+
+		result = append(result, agg)
+	}
+	return result
+}
+
+func sortOffersForComparison(offers []EnrichedUpstreamModelOffer) {
+	sort.SliceStable(offers, func(i, j int) bool {
+		a, b := offers[i], offers[j]
+		aHasPrice := a.ComparablePrice > 0
+		bHasPrice := b.ComparablePrice > 0
+		if aHasPrice != bHasPrice {
+			return aHasPrice
+		}
+		if aHasPrice && math.Abs(a.ComparablePrice-b.ComparablePrice) > 1e-6 {
+			return a.ComparablePrice < b.ComparablePrice
+		}
+		aHasMult := a.EffectiveMultiplier > 0
+		bHasMult := b.EffectiveMultiplier > 0
+		if aHasMult != bHasMult {
+			return aHasMult
+		}
+		if aHasMult && math.Abs(a.EffectiveMultiplier-b.EffectiveMultiplier) > 1e-6 {
+			return a.EffectiveMultiplier < b.EffectiveMultiplier
+		}
+		if rA, rB := keyStatusSortRank(a.KeyStatus), keyStatusSortRank(b.KeyStatus); rA != rB {
+			return rA < rB
+		}
+		if a.ChannelName != b.ChannelName {
+			return a.ChannelName < b.ChannelName
+		}
+		return a.GroupName < b.GroupName
+	})
+}
+
+func pickDominantKey(counts map[string]int) string {
+	bestKey := ""
+	bestCount := -1
+	for k, c := range counts {
+		if c > bestCount || (c == bestCount && k < bestKey) {
+			bestKey = k
+			bestCount = c
+		}
+	}
+	return bestKey
 }
 
 func ohlaoListUpstreamModels(c *gin.Context, d *Deps) {
@@ -269,21 +806,276 @@ func ohlaoListUpstreamModels(c *gin.Context, d *Deps) {
 		return
 	}
 	filter := storage.UpstreamModelFilter{
-		ChannelID:   parseOHLaoUint(c.Query("channel_id")),
-		Group:       c.Query("group"),
-		Query:       c.Query("q"),
-		Vendor:      c.Query("vendor"),
-		Category:    c.Query("category"),
-		BillingKind: c.Query("billing"),
-		Limit:       int(parseOHLaoUint(c.Query("limit"))),
-		Offset:      int(parseOHLaoUint(c.Query("offset"))),
+		ChannelID:    parseOHLaoUint(c.Query("channel_id")),
+		Group:        c.Query("group"),
+		Query:        c.Query("q"),
+		Vendor:       c.Query("vendor"),
+		Category:     c.Query("category"),
+		BillingKind:  c.Query("billing"),
+		ChangeStatus: c.Query("change"),
+		Limit:        int(parseOHLaoUint(c.Query("limit"))),
+		Offset:       int(parseOHLaoUint(c.Query("offset"))),
 	}
+	linkage := strings.ToLower(strings.TrimSpace(c.Query("linkage")))
+	sortBy := strings.ToLower(strings.TrimSpace(c.Query("sort")))
+	lctx := loadModelPlazaContext(c.Request.Context(), d)
+
+	// 若需按联动态筛选或按折后价/异动排序，走全量增强后内存分页，确保精确计数。
+	if linkage != "" || sortBy == "price_asc" || sortBy == "changed_first" {
+		rawRows, err := d.UpstreamModels.ListAll(filter)
+		if err != nil {
+			fail(c, http.StatusInternalServerError, err)
+			return
+		}
+		enriched := make([]EnrichedUpstreamModelOffer, 0, len(rawRows))
+		for _, row := range rawRows {
+			off := enrichUpstreamModelOffer(row, lctx)
+			if !matchesOfferLinkage(off, linkage) {
+				continue
+			}
+			enriched = append(enriched, off)
+		}
+		switch sortBy {
+		case "price_asc":
+			sortOffersForComparison(enriched)
+		case "changed_first":
+			sort.SliceStable(enriched, func(i, j int) bool {
+				pi, pj := changePriority(enriched[i].ChangeStatus), changePriority(enriched[j].ChangeStatus)
+				if pi != pj {
+					return pi > pj
+				}
+				return compareTimePtrDesc(enriched[i].ChangedAt, enriched[j].ChangedAt)
+			})
+		}
+		total := len(enriched)
+		limit := filter.Limit
+		if limit <= 0 || limit > 2000 {
+			limit = 50
+		}
+		offset := filter.Offset
+		if offset < 0 {
+			offset = 0
+		}
+		if offset > total {
+			offset = total
+		}
+		end := offset + limit
+		if end > total {
+			end = total
+		}
+		c.JSON(http.StatusOK, gin.H{"data": gin.H{"items": enriched[offset:end], "total": total}})
+		return
+	}
+
 	rows, total, err := d.UpstreamModels.List(filter)
 	if err != nil {
 		fail(c, http.StatusInternalServerError, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"data": gin.H{"items": rows, "total": total}})
+	enriched := make([]EnrichedUpstreamModelOffer, 0, len(rows))
+	for _, row := range rows {
+		enriched = append(enriched, enrichUpstreamModelOffer(row, lctx))
+	}
+	c.JSON(http.StatusOK, gin.H{"data": gin.H{"items": enriched, "total": total}})
+}
+
+func matchesOfferLinkage(off EnrichedUpstreamModelOffer, linkage string) bool {
+	switch linkage {
+	case "", "all":
+		return true
+	case "linked":
+		return off.KeyStatus == "linked"
+	case "has_key":
+		return off.KeyStatus == "has_key"
+	case "unlinked", "opportunity":
+		return off.KeyStatus != "linked"
+	case "none":
+		return off.KeyStatus == "none"
+	default:
+		return true
+	}
+}
+
+func matchesAggregatedLinkage(agg AggregatedUpstreamModel, linkage string) bool {
+	switch linkage {
+	case "", "all":
+		return true
+	case "linked":
+		return agg.LinkageStatus == "linked"
+	case "has_key":
+		return agg.LinkageStatus == "has_key"
+	case "unlinked":
+		return agg.LinkageStatus != "linked"
+	case "opportunity":
+		return agg.BestOfferUnlinked
+	case "none":
+		return agg.LinkageStatus == "none"
+	default:
+		return true
+	}
+}
+
+func compareTimePtrDesc(a, b *time.Time) bool {
+	if a == nil && b == nil {
+		return false
+	}
+	if a != nil && b == nil {
+		return true
+	}
+	if a == nil && b != nil {
+		return false
+	}
+	return a.After(*b)
+}
+
+func ohlaoListAggregatedUpstreamModels(c *gin.Context, d *Deps) {
+	if d == nil || d.UpstreamModels == nil {
+		fail(c, http.StatusInternalServerError, errors.New("ops services are not configured"))
+		return
+	}
+	filter := storage.UpstreamModelFilter{
+		ChannelID:    parseOHLaoUint(c.Query("channel_id")),
+		Group:        c.Query("group"),
+		Query:        c.Query("q"),
+		Vendor:       c.Query("vendor"),
+		Category:     c.Query("category"),
+		BillingKind:  c.Query("billing"),
+		ChangeStatus: c.Query("change"),
+	}
+	linkage := strings.ToLower(strings.TrimSpace(c.Query("linkage")))
+	sortBy := strings.ToLower(strings.TrimSpace(c.Query("sort")))
+	limit := int(parseOHLaoUint(c.Query("limit")))
+	if limit <= 0 || limit > 500 {
+		limit = 30
+	}
+	offset := int(parseOHLaoUint(c.Query("offset")))
+	if offset < 0 {
+		offset = 0
+	}
+
+	rawRows, err := d.UpstreamModels.ListAll(filter)
+	if err != nil {
+		fail(c, http.StatusInternalServerError, err)
+		return
+	}
+	lctx := loadModelPlazaContext(c.Request.Context(), d)
+	aggregated := buildAggregatedUpstreamModels(rawRows, lctx)
+
+	filtered := make([]AggregatedUpstreamModel, 0, len(aggregated))
+	totalOffers := 0
+	for _, agg := range aggregated {
+		if !matchesAggregatedLinkage(agg, linkage) {
+			continue
+		}
+		filtered = append(filtered, agg)
+		totalOffers += agg.OfferCount
+	}
+
+	sortAggregatedModels(filtered, sortBy)
+
+	total := len(filtered)
+	if offset > total {
+		offset = total
+	}
+	end := offset + limit
+	if end > total {
+		end = total
+	}
+	c.JSON(http.StatusOK, gin.H{"data": gin.H{
+		"items":        filtered[offset:end],
+		"total":        total,
+		"total_offers": totalOffers,
+	}})
+}
+
+func sortAggregatedModels(items []AggregatedUpstreamModel, sortBy string) {
+	sort.SliceStable(items, func(i, j int) bool {
+		a, b := items[i], items[j]
+		switch sortBy {
+		case "changed_first":
+			if a.HasChange != b.HasChange {
+				return a.HasChange
+			}
+			pa, pb := changePriority(a.PrimaryChange), changePriority(b.PrimaryChange)
+			if pa != pb {
+				return pa > pb
+			}
+			if a.LatestChangedAt != nil || b.LatestChangedAt != nil {
+				if a.LatestChangedAt != nil && b.LatestChangedAt != nil && !a.LatestChangedAt.Equal(*b.LatestChangedAt) {
+					return a.LatestChangedAt.After(*b.LatestChangedAt)
+				}
+				if (a.LatestChangedAt != nil) != (b.LatestChangedAt != nil) {
+					return a.LatestChangedAt != nil
+				}
+			}
+			if a.ChannelCount != b.ChannelCount {
+				return a.ChannelCount > b.ChannelCount
+			}
+			return a.ModelKey < b.ModelKey
+		case "price_asc":
+			aPrice := 0.0
+			if a.BestOffer != nil {
+				aPrice = a.BestOffer.ComparablePrice
+			}
+			bPrice := 0.0
+			if b.BestOffer != nil {
+				bPrice = b.BestOffer.ComparablePrice
+			}
+			if (aPrice > 0) != (bPrice > 0) {
+				return aPrice > 0
+			}
+			if aPrice > 0 && math.Abs(aPrice-bPrice) > 1e-6 {
+				return aPrice < bPrice
+			}
+			return a.ModelKey < b.ModelKey
+		case "spread_desc":
+			if math.Abs(a.PriceSpreadRatio-b.PriceSpreadRatio) > 1e-4 {
+				return a.PriceSpreadRatio > b.PriceSpreadRatio
+			}
+			if a.ChannelCount != b.ChannelCount {
+				return a.ChannelCount > b.ChannelCount
+			}
+			return a.ModelKey < b.ModelKey
+		case "name_asc":
+			return a.ModelKey < b.ModelKey
+		default:
+			// 默认：多渠道覆盖优先，其次多报价，其次有异动，再按模型名
+			if a.ChannelCount != b.ChannelCount {
+				return a.ChannelCount > b.ChannelCount
+			}
+			if a.OfferCount != b.OfferCount {
+				return a.OfferCount > b.OfferCount
+			}
+			if a.HasChange != b.HasChange {
+				return a.HasChange
+			}
+			return a.ModelKey < b.ModelKey
+		}
+	})
+}
+
+func ohlaoListUpstreamModelChanges(c *gin.Context, d *Deps) {
+	if d == nil || d.UpstreamModels == nil {
+		fail(c, http.StatusInternalServerError, errors.New("ops services are not configured"))
+		return
+	}
+	filter := storage.UpstreamModelChangeFilter{
+		ChannelID:  parseOHLaoUint(c.Query("channel_id")),
+		ChangeType: c.Query("change_type"),
+		Query:      c.Query("q"),
+		Limit:      int(parseOHLaoUint(c.Query("limit"))),
+		Offset:     int(parseOHLaoUint(c.Query("offset"))),
+	}
+	items, total, counts, err := d.UpstreamModels.ListChanges(filter)
+	if err != nil {
+		fail(c, http.StatusInternalServerError, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": gin.H{
+		"items":  items,
+		"total":  total,
+		"counts": counts,
+	}})
 }
 
 func ohlaoUpstreamModelGroups(c *gin.Context, d *Deps) {
@@ -307,17 +1099,51 @@ func ohlaoUpstreamModelGroups(c *gin.Context, d *Deps) {
 		fail(c, http.StatusInternalServerError, err)
 		return
 	}
+	distinctModels, err := d.UpstreamModels.DistinctModelCount(channelID)
+	if err != nil {
+		fail(c, http.StatusInternalServerError, err)
+		return
+	}
+	changeCounts, err := d.UpstreamModels.ActiveChangeCounts(channelID)
+	if err != nil {
+		fail(c, http.StatusInternalServerError, err)
+		return
+	}
+
+	// 计算接入覆盖与低价机会模型数，直接驱动顶部 KPI 与筛选角标
+	linkedModels := 0
+	opportunityModels := 0
+	totalOffers := 0
+	if rawRows, listErr := d.UpstreamModels.ListAll(storage.UpstreamModelFilter{ChannelID: channelID}); listErr == nil {
+		totalOffers = len(rawRows)
+		lctx := loadModelPlazaContext(c.Request.Context(), d)
+		aggs := buildAggregatedUpstreamModels(rawRows, lctx)
+		for _, agg := range aggs {
+			if agg.LinkageStatus == "linked" {
+				linkedModels++
+			}
+			if agg.BestOfferUnlinked {
+				opportunityModels++
+			}
+		}
+	}
+
 	var lastSync any
 	if at, syncErr := d.UpstreamModels.LastFetchedAt(channelID); syncErr == nil && !at.IsZero() {
 		lastSync = at
 	}
 	c.JSON(http.StatusOK, gin.H{"data": gin.H{
-		"groups":     groups,
-		"vendors":    vendors,
-		"categories": categories,
-		"billings":   billings,
-		"lastSyncAt": lastSync,
-		"autoSync":   modelPlazaAutoSyncSnapshot(),
+		"groups":            groups,
+		"vendors":           vendors,
+		"categories":        categories,
+		"billings":          billings,
+		"distinctModels":    distinctModels,
+		"totalOffers":       totalOffers,
+		"linkedModels":      linkedModels,
+		"opportunityModels": opportunityModels,
+		"changeCounts":      changeCounts,
+		"lastSyncAt":        lastSync,
+		"autoSync":          modelPlazaAutoSyncSnapshot(),
 	}})
 }
 

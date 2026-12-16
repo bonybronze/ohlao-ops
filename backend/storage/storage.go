@@ -160,6 +160,7 @@ func AutoMigrate(db *gorm.DB) error {
 		&Channel{},
 		&OwnedSite{},
 		&UpstreamModel{},
+		&UpstreamModelChange{},
 		&OwnedPoolAccountCost{},
 		&ProxyPool{},
 		&ProxyOutlet{},

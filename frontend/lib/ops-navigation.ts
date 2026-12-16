@@ -89,7 +89,7 @@ export const workspaceNavigationGroups: WorkspaceNavGroup[] = [
           { path: "/channels", label: "渠道列表", icon: Server },
           { path: "/channels/key-hub", label: "全网密钥池", icon: Database },
           { path: "/channels/keys", label: "单渠道密钥", icon: KeyRound },
-          { path: "/channels/models", label: "模型广场", icon: Boxes },
+          { path: "/channels/models", label: "上游模型广场", icon: Boxes },
           { path: "/channels/pricing", label: "上游倍率核验", icon: Coins },
           { path: "/rates", label: "倍率守护", icon: ShieldCheck },
           { path: "/rates/auto-pricing", label: "自动调价", icon: TrendingUp },
@@ -146,6 +146,10 @@ const ROUTE_COMMAND_META: Record<string, { subtitle: string; keywords: string }>
   "/channels/keys": {
     subtitle: "单渠道密钥管理、分组绑定与批量同步至 Sub2API",
     keywords: "channels keys api key 密钥管理 单渠道密钥 上游密钥 分组 同步",
+  },
+  "/channels/models": {
+    subtitle: "跨渠道模型聚合比价、价格异动颜色追踪与全网密钥池/Sub2API 接入联动",
+    keywords: "models plaza upstream 上游模型广场 模型广场 聚合 比价 涨价 降价 新增 下架 变更 联动",
   },
   "/channels/pricing": { subtitle: "按上游分组聚合核验实扣偏差与毛利", keywords: "pricing model rmb cny 上游倍率核验 1刀 汇率 异常 渠道管理" },
   "/rates": { subtitle: "上下游倍率对照、倒挂告警与守卫暂停", keywords: "rates guard 倍率守护 倒挂 渠道管理" },
@@ -262,6 +266,7 @@ export function workspaceTitle(pathname: string, search = "") {
     "/analysis/channels": "经营分析 · 渠道毛利排行",
     "/channels/key-hub": "渠道管理 · 全网密钥池",
     "/channels/keys": "渠道管理 · 单渠道密钥",
+    "/channels/models": "渠道管理 · 上游模型广场",
     "/channels/pricing": "渠道管理 · 上游倍率核验",
     "/rates": "渠道管理 · 倍率守护",
     "/rates/pricing": "渠道管理 · 上游倍率核验",

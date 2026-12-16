@@ -57,7 +57,10 @@ export function RealModelPricingPage() {
   >(undefined)
   const [savingGlobalRates, setSavingGlobalRates] = useState(false)
 
-  const [searchTerm, setSearchTerm] = useState("")
+  const [searchTerm, setSearchTerm] = useState(() => {
+    if (typeof window === "undefined") return ""
+    return new URLSearchParams(window.location.search).get("q") || ""
+  })
   const [onlyAbnormal, setOnlyAbnormal] = useState(false)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState<number>(6)

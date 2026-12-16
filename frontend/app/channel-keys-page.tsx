@@ -103,8 +103,15 @@ export default function ChannelKeysPage() {
   const [loading, setLoading] = useState(false)
   const [syncingRates, setSyncingRates] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [search, setSearch] = useState("")
+  const paramQuery = searchParams.get("q") || ""
+  const [search, setSearch] = useState(paramQuery)
   const [syncFilter, setSyncFilter] = useState<SyncFilter>("all")
+
+  useEffect(() => {
+    if (paramQuery) {
+      setSearch(paramQuery)
+    }
+  }, [paramQuery])
   const [revealedKeys, setRevealedKeys] = useState<Record<number, string>>({})
   const [revealingID, setRevealingID] = useState<number | null>(null)
   const [selectedKeyIDs, setSelectedKeyIDs] = useState<number[]>([])

@@ -83,6 +83,23 @@ func (c *Client) GetModelPlaza(ctx context.Context, ch *connector.Channel, sessi
 				continue
 			}
 			applySub2Pricing(&entry)
+			groupRatio := g.RateMultiplier
+			if groupRatio <= 0 {
+				groupRatio = 1
+			}
+			if entry.Pricing == nil {
+				entry.Pricing = map[string]any{}
+			}
+			entry.Pricing["group_ratio"] = groupRatio
+			if g.ImageRateIndependent && g.ImageRateMultiplier > 0 {
+				entry.Pricing["image_rate_multiplier"] = g.ImageRateMultiplier
+			}
+			if g.VideoRateIndependent && g.VideoRateMultiplier > 0 {
+				entry.Pricing["video_rate_multiplier"] = g.VideoRateMultiplier
+			}
+			if g.PeakRateEnabled && g.PeakRateMultiplier > 0 {
+				entry.Pricing["peak_rate_multiplier"] = g.PeakRateMultiplier
+			}
 			entry.Raw = map[string]any{
 				"pricing": entry.Pricing,
 				"official_pricing": entry.Official,

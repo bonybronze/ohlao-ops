@@ -100,9 +100,11 @@ const FILTER_CONTEXT_HINT: Record<HubFilter, string> = {
 
 export function KeyHubPanel({
   initialFilter,
+  initialSearch,
   onOpenChannel,
 }: {
   initialFilter?: KeyHubFilter
+  initialSearch?: string
   onOpenChannel: (channelID: number) => void
 }) {
   const [data, setData] = useState<OHLaoKeyHubOverview | null>(null)
@@ -110,7 +112,7 @@ export function KeyHubPanel({
   const [error, setError] = useState<string | null>(null)
   const [filter, setFilter] = useState<HubFilter>(initialFilter ?? "all")
   const [sortBy, setSortBy] = useState<HubSort>("priority")
-  const [search, setSearch] = useState("")
+  const [search, setSearch] = useState(initialSearch ?? "")
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(15)
   const [syncingHub, setSyncingHub] = useState(false)
@@ -122,6 +124,12 @@ export function KeyHubPanel({
       setFilter(initialFilter)
     }
   }, [initialFilter])
+
+  useEffect(() => {
+    if (initialSearch != null) {
+      setSearch(initialSearch)
+    }
+  }, [initialSearch])
 
   const loadHub = useCallback(async () => {
     setLoading(true)
