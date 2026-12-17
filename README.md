@@ -1,7 +1,7 @@
 # OPS
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Release: v1.10.0](https://img.shields.io/badge/Release-v1.10.0-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.10.0)
+[![Release: v1.10.1](https://img.shields.io/badge/Release-v1.10.1-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.10.1)
 ![QQ交流群: 260789529](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-260789529-12B7F5.svg)
 
 API 中转站全栈运维、**双轨成本核算**、价格风控、安全防护与无人值守调控工作台（MIT License）。采用 **Go 单体二进制内嵌 React 19 前端** 架构，运行期零 Node.js 依赖，通过多架构 Docker 镜像常驻后台，使用浏览器跨平台管理。
@@ -129,7 +129,7 @@ OPS 支持单独搭配 NewAPI、单独搭配 Sub2API，或将两者组成 **「S
 | **Sub2API 同机共享** | `docker compose -f deploy/docker-compose.sub2api-shared.yml up -d` | 内网零公网暴露直连同机 Sub2API（推荐） |
 
 > 首次部署先执行 `cp .env.example .env` 修改 `APP_SECRET`、`ADMIN_PASSWORD` 与 `OPS_DATABASE_PASSWORD`。
-> 预构建多架构镜像 `docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.10.0`。如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
+> 预构建多架构镜像 `docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.10.1`。如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
 > 从 v1.7.5 起停止维护和分发桌面客户端。关闭浏览器不影响服务端监测；生产推荐 PostgreSQL。
 
 ---
@@ -148,7 +148,9 @@ python scripts/release.py verify
 - 详细文档：[快速开始](docs/quickstart.md) · [NewAPI 搭配指南](docs/newapi-integration.md) · [Sub2API 联动教程](docs/sub2api-integration.md) · [反向代理与子路径](docs/reverse-proxy.md) · [系统架构](docs/architecture.md) · [部署说明](deploy/README.md) · [模块约定](DESIGN.md) · [安全报告](SECURITY.md)
 
 <details>
-<summary>历史版本更新记录（v1.1.0 ~ v1.10.0）</summary>
+<summary>历史版本更新记录（v1.1.0 ~ v1.10.1）</summary>
+
+- **v1.10.1** 安全防护中心降噪与精准归因升级：① **在线充值 `PAY-*` 兑换码误报消除**：排除 `redeem_codes` 中由 Sub2API 在线支付回调自动写入且可与 `payment_orders` 同用户 `COMPLETED/PAID/REFUNDED` 订单（含金额与赠金上限）交叉核验通过的 `PAY-*` 正常充值入账记录，避免大额在线充值被误报为「高额兑换码变动」；若存在无匹配已完成订单或金额不符的孤立 `PAY-*` 记录则升级为高危告警（`unmatched_payment_redeem`），并修正大额订单说明文案中的订单号格式。② **陌生 IP 关联 `audit_logs` 与已禁用账号状态**：关联 `audit_logs` 历史成功登录以区分活跃老客户与陌生 IP（活跃老客户 `<60/min` 失效 Key 重试归类为 `old_client_retry` 不拉响爆破告警，`≥60/min` 标记为 `old_client_burst` 慎封提示并展示绿色「关联活跃用户」徽标；已禁用/已删除账号绝不参与豁免）；登录爆破联动 `users.status` 与软删除状态，非管理员禁用/删除账号降级为 `info` 并弱化徽标；放宽 UA 采集长度（`64 → 160`）并收紧浏览器 UA 疑似撞破判定（`≥12 且 >2×成功`）以减少正常用户重复登录误报。
 
 - **v1.10.0** NewAPI 全栈闭环与单 NewAPI 独立主站模式上线：① **NewAPI v1.0 协议与上游连接器闭环**：完整适配 NewAPI v1.0 JWT 登录与 `/api/user/auth/refresh` 无感续期、统一按 `quota_per_unit` 换算 USD 额度语义、归一化 `sk-` 裸/掩码密钥匹配、补齐充值账本（`/api/log/self?type=1`）与消费明细采集及日结防清零/防截断保护；修复 Key-Only 费率与用量采集、`/api/token/search` 按名检索、状态切换走 `?status_only=true` 及局部编辑防丢字段，并修复模型广场负数内置 `vendor_id`、`cache_ratio` 与 `auto` 分组说明解析。② **自建 NewAPI 多实例隔离与读写闭环**：单站独立加密凭据支持**免数据库 Admin API 模式**（访问令牌 / 管理员账密自动续期）与**单站独立 PG 只读 DSN**，彻底解决多实例串库；新增测试连接、渠道一键启停（兼容 v1.0 `POST /api/channel/{id}/status` 与 v0.x）、测速、刷新余额、`/runtime/alerts` 专属异常与停用渠道恢复视图、`/pools` NewAPI 渠道号池采集及 5 分钟后台定时站点巡检。③ **单 NewAPI 独立主站全功能工作台**：无 Sub2API 时自动识别并切入主 NewAPI 实例，解除 `/channels/keys`、`/channels/key-hub`、`/ledger/recharges*`、`/pools` 四个通用页硬拦截；新增 `/analysis` 经营总览、`/analysis/channels` 渠道毛利排行（自动剥离管理员自用并关联 OPS 上游折扣率）、`/ledger` 自然日日结与 CSV 导出，以及 `/status` 24 时段渠道健康柱 / 延迟 / 吐字 TPS 与 OpenAI / Anthropic / Google 官方状态双轨对照。④ **文档与仓库排版升级**：重构 `README.md` 导航路由速查为防折行 3 列布局，并新增 NewAPI / Sub2API 搭配方案与完整指南 [docs/newapi-integration.md](docs/newapi-integration.md)。
 

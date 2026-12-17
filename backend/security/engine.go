@@ -1830,40 +1830,29 @@ func (e *Engine) collectSub2Risks(
 
 	// E. 资金异常变动：手动加款 / 大额兑换码 / 单用户异常消耗
 	if has["redeem_codes"] {
+		poCols := map[string]bool{}
+		if has["payment_orders"] {
+			poCols = sub2TableColumns(ctx, db, "payment_orders", []string{"recharge_code", "user_id", "amount", "bonus_amount", "status"})
+		}
+		hasOrderCrossCheck := poCols["recharge_code"] && poCols["user_id"] && poCols["amount"] && poCols["status"]
 		qCtx, cancel := context.WithTimeout(ctx, qTimeout)
-		rows, err := db.QueryContext(qCtx, `
-			SELECT id, COALESCE(type, ''), COALESCE(value, 0), COALESCE(status, ''), COALESCE(used_by, 0),
-			       COALESCE(used_at, created_at), COALESCE(notes, '')
-			FROM redeem_codes
-			WHERE created_at >= $1
-			  AND (type = 'admin_balance' OR value >= $2)
-			ORDER BY COALESCE(used_at, created_at) DESC
-			LIMIT 25`, since, policy.HighValueRedeemUSDThreshold)
+		rows, err := db.QueryContext(qCtx, buildRedeemAnomalyQuery(hasOrderCrossCheck, poCols["bonus_amount"]), since, policy.HighValueRedeemUSDThreshold)
 		if err == nil {
 			var adminAdjustCount int64
 			var adminAdjustTotal float64
 			for rows.Next() {
 				var id, usedBy int64
-				var rtype, status, notes string
+				var code, rtype, status, notes string
 				var val float64
 				var at time.Time
-				if err := rows.Scan(&id, &rtype, &val, &status, &usedBy, &at, &notes); err != nil {
+				if err := rows.Scan(&id, &code, &rtype, &val, &status, &usedBy, &at, &notes); err != nil {
 					continue
 				}
-				sev := SeverityWarning
-				kind := "high_value_redeem"
-				explain := fmt.Sprintf("监测到高额兑换码 #%d 变动（面值 $%.2f），请核实确系运营发卡活动。", id, val)
 				if rtype == "admin_balance" {
 					adminAdjustCount++
 					adminAdjustTotal += val
-					kind = "admin_balance_adjust"
-					explain = "管理员人工调整用户余额（非在线支付自动入账）。若非你本人操作，说明管理账号存在越权或盗用风险！"
-					if val >= policy.HighValueRedeemUSDThreshold || val < 0 {
-						sev = SeverityHigh
-					}
-				} else if val >= policy.HighValueRedeemUSDThreshold*3 {
-					sev = SeverityHigh
 				}
+				kind, sev, explain := classifyRedeemAnomaly(id, code, rtype, val, policy.HighValueRedeemUSDThreshold, hasOrderCrossCheck)
 				resp.FundAnomalies = append(resp.FundAnomalies, FundAnomalyItem{
 					Source:       "sub2api_redeem",
 					Kind:         kind,
@@ -1945,7 +1934,7 @@ func (e *Engine) collectSub2Risks(
 				}
 				sev := SeverityWarning
 				kind := "large_order"
-				explain := fmt.Sprintf("检测到单笔大额订单 #$%.2f，建议确认资金正常到账且无刷单欺诈。", amt)
+				explain := fmt.Sprintf("检测到单笔大额订单 #%d（$%.2f），建议确认资金正常到账且无刷单欺诈。", id, amt)
 				if status == "FAILED" {
 					failedCount++
 					kind = "callback_failed"
@@ -2359,6 +2348,96 @@ func resolveSub2Tables(ctx context.Context, db *sql.DB, names []string) map[stri
 	}
 	sub2TableCacheMu.Unlock()
 	return has
+}
+
+func isPaymentFulfillmentRedeemCode(code, rtype string) bool {
+	return rtype == "balance" && strings.HasPrefix(strings.TrimSpace(code), "PAY-")
+}
+
+func classifyRedeemAnomaly(id int64, code, rtype string, val, threshold float64, hasOrderCrossCheck bool) (kind, sev, explain string) {
+	if rtype == "admin_balance" {
+		sev = SeverityWarning
+		if val >= threshold || val < 0 {
+			sev = SeverityHigh
+		}
+		return "admin_balance_adjust", sev, "管理员人工调整用户余额（非在线支付自动入账）。若非你本人操作，说明管理账号存在越权或盗用风险！"
+	}
+	if hasOrderCrossCheck && isPaymentFulfillmentRedeemCode(code, rtype) {
+		return "unmatched_payment_redeem", SeverityHigh, fmt.Sprintf("监测到在线充值入账码 #%d（PAY-*，面值 $%.2f），但未匹配到同用户的已支付/已完成订单或金额不符，请核实是否存在异常补单或伪造入账！", id, val)
+	}
+	sev = SeverityWarning
+	if val >= threshold*3 {
+		sev = SeverityHigh
+	}
+	return "high_value_redeem", sev, fmt.Sprintf("监测到高额兑换码 #%d 变动（面值 $%.2f），请核实确系运营发卡活动。", id, val)
+}
+
+func buildRedeemAnomalyQuery(hasOrderCrossCheck, hasBonusAmount bool) string {
+	// Sub2API writes internal PAY-* balance rows into redeem_codes when an online payment order
+	// completes. Those are normal online recharges (already monitored via payment_orders), not
+	// manual/CDK redeem codes. Cross-check against payment_orders when available so an orphan or
+	// tampered PAY-* row without a matching paid/completed order is still flagged.
+	excludePayClause := `AND NOT (rc.type = 'balance' AND COALESCE(rc.code, '') LIKE 'PAY-%' AND COALESCE(rc.status, '') = 'used')`
+	if hasOrderCrossCheck {
+		maxAllowedExpr := "COALESCE(po.amount, 0)"
+		if hasBonusAmount {
+			maxAllowedExpr = "COALESCE(po.amount, 0) + COALESCE(po.bonus_amount, 0)"
+		}
+		excludePayClause = fmt.Sprintf(`AND NOT (
+				rc.type = 'balance'
+				AND COALESCE(rc.code, '') LIKE 'PAY-%%'
+				AND COALESCE(rc.status, '') = 'used'
+				AND rc.used_by IS NOT NULL
+				AND rc.used_by > 0
+				AND EXISTS (
+					SELECT 1
+					FROM payment_orders po
+					WHERE po.user_id = rc.used_by
+					  AND po.recharge_code = rc.code
+					  AND UPPER(COALESCE(po.status, '')) IN ('COMPLETED', 'PAID', 'REFUNDED')
+					  AND rc.value <= %s + 0.01
+				)
+			)`, maxAllowedExpr)
+	}
+	return fmt.Sprintf(`
+			SELECT rc.id, COALESCE(rc.code, ''), COALESCE(rc.type, ''), COALESCE(rc.value, 0),
+			       COALESCE(rc.status, ''), COALESCE(rc.used_by, 0),
+			       COALESCE(rc.used_at, rc.created_at), COALESCE(rc.notes, '')
+			FROM redeem_codes rc
+			WHERE rc.created_at >= $1
+			  AND (rc.type = 'admin_balance' OR rc.value >= $2)
+			  %s
+			ORDER BY COALESCE(rc.used_at, rc.created_at) DESC
+			LIMIT 25`, excludePayClause)
+}
+
+func sub2TableColumns(ctx context.Context, db *sql.DB, table string, cols []string) map[string]bool {
+	out := map[string]bool{}
+	if db == nil || table == "" || len(cols) == 0 {
+		return out
+	}
+	placeholders := make([]string, len(cols))
+	args := make([]any, 0, len(cols)+1)
+	args = append(args, table)
+	for i, col := range cols {
+		placeholders[i] = fmt.Sprintf("$%d", i+2)
+		args = append(args, col)
+	}
+	qCtx, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
+	defer cancel()
+	query := "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = $1 AND column_name IN (" + strings.Join(placeholders, ", ") + ")"
+	rows, err := db.QueryContext(qCtx, query, args...)
+	if err != nil {
+		return out
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var col string
+		if rows.Scan(&col) == nil {
+			out[col] = true
+		}
+	}
+	return out
 }
 
 func batchQuerySub2Tables(ctx context.Context, db *sql.DB, names []string) (map[string]bool, bool) {

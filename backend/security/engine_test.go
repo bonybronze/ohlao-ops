@@ -569,3 +569,45 @@ func TestDefaultWindow24hAndNoiseCalibration(t *testing.T) {
 		t.Fatalf("expected critical for real 60/min 4000-hit flood, got %s", risk)
 	}
 }
+
+func TestRedeemAnomalyClassificationAndQuery(t *testing.T) {
+	if !isPaymentFulfillmentRedeemCode("PAY-100-99999", "balance") {
+		t.Fatalf("expected PAY-* balance code to be recognized as payment fulfillment")
+	}
+	if isPaymentFulfillmentRedeemCode("PAY-100-99999", "admin_balance") {
+		t.Fatalf("admin_balance must never be treated as payment fulfillment")
+	}
+	if isPaymentFulfillmentRedeemCode("abcdef0123456789", "balance") {
+		t.Fatalf("regular CDK code must not be treated as payment fulfillment")
+	}
+
+	kind, sev, explain := classifyRedeemAnomaly(101, "PAY-100-99999", "balance", 102, 100, true)
+	if kind != "unmatched_payment_redeem" || sev != SeverityHigh || !strings.Contains(explain, "未匹配") {
+		t.Fatalf("expected unmatched_payment_redeem high severity, got kind=%s sev=%s explain=%s", kind, sev, explain)
+	}
+	if strings.Contains(explain, "PAY-100-99999") {
+		t.Fatalf("explain must not echo raw redeem code")
+	}
+
+	kind, sev, _ = classifyRedeemAnomaly(102, "PAY-100-99999", "admin_balance", 200, 100, true)
+	if kind != "admin_balance_adjust" || sev != SeverityHigh {
+		t.Fatalf("expected admin_balance_adjust high severity, got kind=%s sev=%s", kind, sev)
+	}
+
+	kind, sev, _ = classifyRedeemAnomaly(103, "abcdef0123456789", "balance", 150, 100, true)
+	if kind != "high_value_redeem" || sev != SeverityWarning {
+		t.Fatalf("expected high_value_redeem warning, got kind=%s sev=%s", kind, sev)
+	}
+
+	qChecked := buildRedeemAnomalyQuery(true, true)
+	for _, want := range []string{"FROM payment_orders po", "po.user_id = rc.used_by", "po.recharge_code = rc.code", "bonus_amount", "LIKE 'PAY-%'"} {
+		if !strings.Contains(qChecked, want) {
+			t.Fatalf("expected cross-checked query to contain %q", want)
+		}
+	}
+
+	qFallback := buildRedeemAnomalyQuery(false, false)
+	if strings.Contains(qFallback, "payment_orders") || !strings.Contains(qFallback, "LIKE 'PAY-%'") {
+		t.Fatalf("unexpected fallback query: %s", qFallback)
+	}
+}
