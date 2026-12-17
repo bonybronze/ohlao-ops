@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react"
 import type { OwnedSite } from "@/lib/api-types"
-import { useOwnedSites, useSystemConfig } from "@/lib/queries"
+import { useOwnedSites, useSystemCapabilities, useSystemConfig } from "@/lib/queries"
 import { safeStorageGet, safeStorageSet } from "@/lib/utils"
 
 const SELECTED_INSTANCE_KEY = "ohlao_ops_selected_instance_v1"
@@ -43,6 +43,7 @@ export function OpsWorkspaceProvider({ children }: { children: ReactNode }) {
   const [selectedInstanceID, setSelectedInstanceID] = useState(() => readSelectedInstanceID())
   const ownedSites = useOwnedSites()
   const systemConfig = useSystemConfig()
+  const capabilities = useSystemCapabilities()
 
   const selectInstance = useCallback((id: string) => {
     const next = id.trim() || "main"
@@ -66,26 +67,40 @@ export function OpsWorkspaceProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  // 单点维护非法 selectedInstanceID 自动回退 "main" 的逻辑：
-  // 仅当系统配置与站点列表已就绪时校验，避免加载过程中或离线场景误覆盖。
+  // 单点维护非法 selectedInstanceID 自动回退 "main" 的逻辑，
+  // 并在纯单 NewAPI 模式（未连接 Sub2API 且用户未手动固定选择）时默认切入首个 NewAPI 实例。
   useEffect(() => {
-    if (selectedInstanceID === "main") return
     if (systemConfig.loading || ownedSites.loading) return
     if (systemConfig.data == null || ownedSites.data == null) return
 
-    const multiInstanceEnabled = Boolean(systemConfig.data.config?.upstream?.multiInstanceMonitoringEnabled)
+    const platformSites = ownedSites.data.filter(isPlatformOwnedSite)
+    const sub2Connected = capabilities.data ? capabilities.data.sub2api_connected : true
+    const multiInstanceEnabled =
+      Boolean(systemConfig.data.config?.upstream?.multiInstanceMonitoringEnabled) ||
+      (!sub2Connected && platformSites.length > 0)
+
+    if (selectedInstanceID === "main") {
+      const hasStoredSelection = Boolean(safeStorageGet(SELECTED_INSTANCE_KEY))
+      if (!hasStoredSelection && capabilities.data && !capabilities.data.sub2api_connected) {
+        const primaryID = capabilities.data.newapi_primary_site_id
+        if (primaryID && platformSites.some((site) => site.id === primaryID)) {
+          selectInstance(`site:${primaryID}`)
+        }
+      }
+      return
+    }
+
     if (!multiInstanceEnabled) {
       selectInstance("main")
       return
     }
 
-    const validSiteIDs = new Set(
-      ownedSites.data.filter(isPlatformOwnedSite).map((site) => `site:${site.id}`),
-    )
+    const validSiteIDs = new Set(platformSites.map((site) => `site:${site.id}`))
     if (!validSiteIDs.has(selectedInstanceID)) {
       selectInstance("main")
     }
   }, [
+    capabilities.data,
     ownedSites.data,
     ownedSites.loading,
     selectInstance,
@@ -106,6 +121,10 @@ export function useOpsWorkspace() {
   const value = useContext(OpsWorkspaceContext)
   if (!value) throw new Error("useOpsWorkspace must be used inside OpsWorkspaceProvider")
   return value
+}
+
+export function useOptionalOpsWorkspace() {
+  return useContext(OpsWorkspaceContext)
 }
 
 function readSelectedInstanceID() {

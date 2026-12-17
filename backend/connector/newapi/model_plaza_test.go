@@ -44,3 +44,49 @@ func TestModelPlazaCompleteness(t *testing.T) {
 		})
 	}
 }
+
+func TestModelPlazaNegativeVendorIDAndAutoGroupDesc(t *testing.T) {
+	body := `{
+		"success": true,
+		"group_ratio": {"default": 1.0},
+		"usable_group": {"default": "默认分组", "auto": {"ratio": "自动", "desc": "自动智能路由"}},
+		"vendors": [{"id": -1012, "name": "OpenAI"}],
+		"data": [{
+			"model_name": "gpt-4o",
+			"quota_type": 0,
+			"model_ratio": 1.25,
+			"completion_ratio": 4,
+			"cache_ratio": 0.5,
+			"vendor_id": -1012,
+			"enable_groups": ["default", "auto"]
+		}]
+	}`
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, body)
+	}))
+	defer server.Close()
+
+	got, err := New().GetModelPlaza(context.Background(), &connector.Channel{SiteURL: server.URL}, nil)
+	if err != nil {
+		t.Fatalf("GetModelPlaza: %v", err)
+	}
+	if !got.Complete || len(got.Items) != 2 {
+		t.Fatalf("got = %+v", got)
+	}
+	byGroup := map[string]connector.ModelPlazaModel{}
+	for _, it := range got.Items {
+		byGroup[it.GroupName] = it
+	}
+	if byGroup["default"].Vendor != "OpenAI" {
+		t.Fatalf("vendor = %q, want OpenAI (negative vendor_id -1012)", byGroup["default"].Vendor)
+	}
+	if byGroup["default"].Pricing["group_desc"] != "默认分组" {
+		t.Fatalf("default group desc = %#v", byGroup["default"].Pricing)
+	}
+	if byGroup["auto"].Pricing["group_desc"] != "自动智能路由" {
+		t.Fatalf("auto group desc = %#v, want 自动智能路由", byGroup["auto"].Pricing)
+	}
+	if byGroup["default"].Raw["cache_ratio"] != 0.5 {
+		t.Fatalf("cache_ratio = %#v, want 0.5", byGroup["default"].Raw["cache_ratio"])
+	}
+}

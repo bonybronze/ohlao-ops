@@ -50,6 +50,9 @@ type Scheduler struct {
 	autopilot         func(context.Context) error
 	autopilotMu       sync.Mutex
 	autopilotBusy     bool
+	ownedSiteProbe     func(context.Context) error
+	ownedSiteProbeMu   sync.Mutex
+	ownedSiteProbeBusy bool
 	digestFn          func(context.Context, string) error
 	morningDigestCron string
 	eveningDigestCron string
@@ -155,6 +158,14 @@ func (s *Scheduler) ConfigureAutopilot(fn func(context.Context) error) {
 	s.autopilot = fn
 }
 
+// ConfigureOwnedSiteProbe registers periodic health probing for enabled OwnedSites.
+func (s *Scheduler) ConfigureOwnedSiteProbe(fn func(context.Context) error) {
+	if s == nil {
+		return
+	}
+	s.ownedSiteProbe = fn
+}
+
 // ConfigureDigest registers scheduled morning duty digest and evening business digest dispatches.
 func (s *Scheduler) ConfigureDigest(morningCron, eveningCron string, fn func(context.Context, string) error) {
 	if s == nil {
@@ -248,6 +259,11 @@ func (s *Scheduler) Start() error {
 			return err
 		}
 	}
+	if s.ownedSiteProbe != nil {
+		if _, err := s.cron.AddFunc("40 */5 * * * *", s.runOwnedSiteProbe); err != nil {
+			return err
+		}
+	}
 	if s.digestFn != nil {
 		if s.morningDigestCron != "" {
 			if _, err := s.cron.AddFunc(s.morningDigestCron, func() { s.runDigest("morning") }); err != nil {
@@ -326,6 +342,29 @@ func (s *Scheduler) runAutopilot() {
 	defer cancel()
 	if err := s.autopilot(ctx); err != nil && s.log != nil {
 		s.log.Warn("autopilot scheduled run failed", "err", err)
+	}
+}
+
+func (s *Scheduler) runOwnedSiteProbe() {
+	if s.ownedSiteProbe == nil {
+		return
+	}
+	s.ownedSiteProbeMu.Lock()
+	if s.ownedSiteProbeBusy {
+		s.ownedSiteProbeMu.Unlock()
+		return
+	}
+	s.ownedSiteProbeBusy = true
+	s.ownedSiteProbeMu.Unlock()
+	defer func() {
+		s.ownedSiteProbeMu.Lock()
+		s.ownedSiteProbeBusy = false
+		s.ownedSiteProbeMu.Unlock()
+	}()
+	ctx, cancel := s.newJobContext(30 * time.Second)
+	defer cancel()
+	if err := s.ownedSiteProbe(ctx); err != nil && s.log != nil {
+		s.log.Warn("owned site probe scheduled run failed", "err", err)
 	}
 }
 

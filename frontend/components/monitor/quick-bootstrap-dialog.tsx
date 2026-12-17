@@ -135,10 +135,10 @@ export function QuickBootstrapDialog({ open, onOpenChange }: QuickBootstrapDialo
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="quick-bootstrap-user">管理员 / 渠道账号</Label>
+              <Label htmlFor="quick-bootstrap-user">管理员 / 渠道账号（NewAPI 令牌模式填数字 User ID）</Label>
               <Input
                 id="quick-bootstrap-user"
-                placeholder="邮箱或用户名"
+                placeholder="邮箱、用户名或 NewAPI 数字 User ID（如 1）"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 disabled={submitting}

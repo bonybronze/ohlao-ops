@@ -885,6 +885,20 @@ func createChannelAPIKey(c *gin.Context, d *Deps) {
 		fail(c, http.StatusBadRequest, err)
 		return
 	}
+	if res == nil || res.ID <= 0 || !isPlaintextAPIKey(res.Key) {
+		existingID := int64(0)
+		if res != nil {
+			existingID = res.ID
+		}
+		if resolved, rErr := resolveNewUpstreamKeyAfterCreate(c.Request.Context(), d, id, in.Name, in.Group, in.GroupID, existingID); rErr == nil && resolved != nil {
+			res = resolved
+		}
+		if res != nil && res.ID > 0 && !isPlaintextAPIKey(res.Key) {
+			if revealed, revealErr := d.ChannelSvc.RevealAPIKey(c.Request.Context(), id, res.ID); revealErr == nil && isPlaintextAPIKey(revealed) {
+				res.Key = strings.TrimSpace(revealed)
+			}
+		}
+	}
 	c.JSON(http.StatusOK, gin.H{"data": res})
 }
 

@@ -271,7 +271,8 @@ describe('Accessibility, safe dialogs, and error resilience', () => {
         <AccountPoolsPage />
       </MemoryRouter>,
     )
-    expect(screen.getByText(/账号池与节点总览需接入主站数据源/)).toBeInTheDocument()
+    expect(screen.getByText('独立号池模式')).toBeInTheDocument()
+    expect(screen.getByText('CPA 号池甲')).toBeInTheDocument()
 
     mockIsMainInstance = false
     rerender(

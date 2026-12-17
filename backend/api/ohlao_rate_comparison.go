@@ -846,12 +846,9 @@ func buildOHLaoRateMonitorItems(
 				Message:     upstreamErr.Error(),
 			})
 		}
-		keyBySecret := make(map[string]connector.APIKey, len(upstreamKeys))
+		keyBySecret := make(map[string]connector.APIKey, len(upstreamKeys)*2)
 		for _, key := range upstreamKeys {
-			secret := strings.TrimSpace(key.Key)
-			if secret != "" {
-				keyBySecret[secret] = key
-			}
+			indexAPIKeySecret(keyBySecret, key)
 		}
 
 		channelAccounts := make([]ohlaoAccountKeyBaseline, 0)
@@ -967,7 +964,7 @@ func matchUpstreamAPIKey(
 	if secret == "" {
 		return connector.APIKey{}, false, ""
 	}
-	if key, ok := keyBySecret[secret]; ok {
+	if key, ok := lookupAPIKeyBySecret(keyBySecret, secret); ok {
 		return key, true, "精确 key 匹配"
 	}
 	if len(upstreamKeys) == 0 {
@@ -999,7 +996,49 @@ func matchUpstreamAPIKey(
 	return connector.APIKey{}, false, ""
 }
 
+func indexAPIKeySecret(index map[string]connector.APIKey, key connector.APIKey) {
+	if index == nil {
+		return
+	}
+	s := strings.TrimSpace(key.Key)
+	if !isPlaintextAPIKey(s) {
+		return
+	}
+	index[s] = key
+	if strings.HasPrefix(s, "sk-") && len(s) > 3 {
+		index[strings.TrimPrefix(s, "sk-")] = key
+	} else {
+		index["sk-"+s] = key
+	}
+}
+
+func lookupAPIKeyBySecret(index map[string]connector.APIKey, secret string) (connector.APIKey, bool) {
+	s := strings.TrimSpace(secret)
+	if s == "" || len(index) == 0 {
+		return connector.APIKey{}, false
+	}
+	if key, ok := index[s]; ok {
+		return key, true
+	}
+	if strings.HasPrefix(s, "sk-") && len(s) > 3 {
+		if key, ok := index[strings.TrimPrefix(s, "sk-")]; ok {
+			return key, true
+		}
+	} else {
+		if key, ok := index["sk-"+s]; ok {
+			return key, true
+		}
+	}
+	return connector.APIKey{}, false
+}
+
 func secretMatchesUpstreamMask(secret string, key connector.APIKey) bool {
+	secretVariants := []string{secret}
+	if strings.HasPrefix(secret, "sk-") && len(secret) > 3 {
+		secretVariants = append(secretVariants, strings.TrimPrefix(secret, "sk-"))
+	} else if secret != "" {
+		secretVariants = append(secretVariants, "sk-"+secret)
+	}
 	candidates := []string{
 		strings.TrimSpace(key.KeyMasked),
 		strings.TrimSpace(key.Key),
@@ -1013,20 +1052,25 @@ func secretMatchesUpstreamMask(secret string, key connector.APIKey) bool {
 			continue
 		}
 		if pre, suf, masked := splitMaskedAPIKeyPattern(raw); masked {
-			if suf != "" {
-				if len(pre) >= 4 && len(suf) >= 3 && len(secret) >= len(pre)+len(suf) &&
-					strings.HasPrefix(secret, pre) && strings.HasSuffix(secret, suf) {
+			for _, candidateSecret := range secretVariants {
+				if suf != "" {
+					if len(pre) >= 4 && len(suf) >= 3 && len(candidateSecret) >= len(pre)+len(suf) &&
+						strings.HasPrefix(candidateSecret, pre) && strings.HasSuffix(candidateSecret, suf) {
+						return true
+					}
+				} else if len(pre) >= 6 && strings.HasPrefix(candidateSecret, pre) {
 					return true
 				}
-			} else if len(pre) >= 6 && strings.HasPrefix(secret, pre) {
-				return true
 			}
-			return false
+			continue
 		}
-		if len(raw) >= 6 && strings.HasPrefix(secret, raw) {
-			return true
+		if len(raw) >= 6 {
+			for _, candidateSecret := range secretVariants {
+				if strings.HasPrefix(candidateSecret, raw) {
+					return true
+				}
+			}
 		}
-		return false
 	}
 	return false
 }
@@ -1290,7 +1334,7 @@ func isRevealUnsupportedError(err error) bool {
 	if err == nil {
 		return false
 	}
-	return strings.Contains(err.Error(), "未返回完整密钥")
+	return connector.IsUnsupportedError(err) || strings.Contains(err.Error(), "未返回完整密钥")
 }
 
 func getOHLaoRevealedAPIKeyEntry(channelID uint, keyID int64, now time.Time) (ohlaoRevealedAPIKeyEntry, bool) {

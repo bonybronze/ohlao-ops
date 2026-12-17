@@ -138,11 +138,16 @@ export interface OHLaoRateMonitorBilling {
 export interface OwnedSiteNewAPIInstanceSnapshot {
   generated_at: string
   source: OHLaoSourceState
+  source_mode?: string
+  version?: string
+  can_write?: boolean
+  write_disabled_reason?: string
   site_id: number
   site_name: string
   summary: {
     customers: number
     active_customers: number
+    today_active_customers?: number
     channels: number
     active_channels: number
     tokens: number
@@ -153,10 +158,15 @@ export interface OwnedSiteNewAPIInstanceSnapshot {
   channels: Array<{
     id: number
     name: string
+    type?: number
+    group?: string
     status: number
+    priority?: number
+    weight?: number
     balance: number
     used_quota: number
     response_time: number
+    test_time?: number
     models: string
   }>
   recent_usage: Array<{
@@ -169,6 +179,131 @@ export interface OwnedSiteNewAPIInstanceSnapshot {
     duration_ms: number
     stream: boolean
   }>
+  recent_errors?: Array<{
+    id: number
+    created_at: number
+    username: string
+    model: string
+    channel_name: string
+    content: string
+  }>
+}
+
+export interface OwnedSiteNewAPIDailyRow {
+  date: string
+  customer_revenue: number
+  internal_usage: number
+  total_usage: number
+  upstream_cost: number
+  external_cost: number
+  channel_margin: number
+  operating_profit: number
+  margin_rate: number
+  requests: number
+  errors: number
+  topup_inflow: number
+}
+
+export interface OwnedSiteNewAPIChannelProfit {
+  channel_id: number
+  channel_name: string
+  group: string
+  status: number
+  balance: number
+  requests: number
+  errors: number
+  customer_revenue: number
+  internal_usage: number
+  total_usage: number
+  upstream_cost: number
+  channel_margin: number
+  margin_rate: number
+  matched_ops_channel_id?: number
+  matched_ops_channel_name?: string
+  cost_basis: string
+}
+
+export interface OwnedSiteNewAPIAnalysisResponse {
+  generated_at: string
+  site_id: number
+  site_name: string
+  source_mode: string
+  version?: string
+  range_key: string
+  range_label: string
+  start_date: string
+  end_date: string
+  sampled: boolean
+  cost_basis_note: string
+  summary: {
+    customer_revenue: number
+    internal_usage: number
+    total_usage: number
+    upstream_cost: number
+    external_cost: number
+    channel_margin: number
+    operating_profit: number
+    margin_rate: number
+    requests: number
+    errors: number
+    active_days: number
+    topup_inflow: number
+    upstream_recharge_outflow: number
+    net_cashflow: number
+  }
+  daily: OwnedSiteNewAPIDailyRow[]
+  channels: OwnedSiteNewAPIChannelProfit[]
+}
+
+export interface OwnedSiteNewAPIStatusBucket {
+  start_unix: number
+  requests: number
+  errors: number
+  avg_latency_ms: number
+  avg_tps: number
+  status: "healthy" | "degraded" | "down" | "idle"
+}
+
+export interface OwnedSiteNewAPIStatusChannel {
+  id: number
+  name: string
+  group: string
+  status: number
+  health: "healthy" | "degraded" | "down" | "idle"
+  balance: number
+  models_count: number
+  response_time: number
+  requests: number
+  errors: number
+  success_rate: number
+  avg_latency_ms: number
+  avg_tps: number
+  buckets: OwnedSiteNewAPIStatusBucket[]
+}
+
+export interface OwnedSiteNewAPIStatusResponse {
+  generated_at: string
+  site_id: number
+  site_name: string
+  source_mode: string
+  version?: string
+  window_key: string
+  window_label: string
+  bucket_seconds: number
+  summary: {
+    total_channels: number
+    enabled_channels: number
+    healthy_channels: number
+    degraded_channels: number
+    down_channels: number
+    requests: number
+    errors: number
+    success_rate: number
+    avg_latency_ms: number
+    avg_tps: number
+  }
+  official_status: import("./ohlao-runtime").OHLaoOfficialProviderStatus[]
+  channels: OwnedSiteNewAPIStatusChannel[]
 }
 
 export interface OHLaoRateGuardExemptionUpdate {

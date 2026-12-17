@@ -112,7 +112,11 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
   const updateURL = safeExternalURL(appVersion.data?.release_url) || safeExternalURL(appVersion.data?.repo_url)
   const repoURL = safeExternalURL(appVersion.data?.repo_url) || "https://github.com/margetrp-hub/ohlao-ops"
   const sub2apiConnected = capabilities.data?.sub2api_connected ?? false
-  const multiInstanceEnabled = Boolean(systemConfig.data?.config?.upstream?.multiInstanceMonitoringEnabled)
+  const newapiConfigured = Boolean(capabilities.data?.newapi_configured)
+  const hasPlatformSites = (ownedSites.data ?? []).some(isPlatformSite)
+  const multiInstanceEnabled =
+    Boolean(systemConfig.data?.config?.upstream?.multiInstanceMonitoringEnabled) ||
+    (!sub2apiConnected && hasPlatformSites)
 
   function handleAppearanceOpenChange(nextOpen: boolean) {
     if (nextOpen) {
@@ -355,22 +359,26 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
           <TooltipTrigger asChild>
             <div
               className="hidden h-8 items-center gap-1.5 rounded-[var(--ui-radius)] border border-border/60 bg-background/55 px-2.5 text-[0.75rem] text-muted-foreground xl:inline-flex"
-              aria-label={sub2apiConnected ? "Sub2API 已连接" : "Sub2API 未连接"}
+              aria-label={sub2apiConnected ? "Sub2API 已连接" : newapiConfigured ? "NewAPI 已接入" : "Sub2API 未连接"}
             >
               <span
                 className={cn(
                   "size-2 shrink-0 rounded-full",
-                  sub2apiConnected ? "bg-success ops-status-live" : "bg-muted-foreground/50",
+                  sub2apiConnected || newapiConfigured ? "bg-success ops-status-live" : "bg-muted-foreground/50",
                 )}
                 aria-hidden="true"
               />
               <span className="whitespace-nowrap">
-                {sub2apiConnected ? "Sub2API 已连接" : "Sub2API 未连接"}
+                {sub2apiConnected ? "Sub2API 已连接" : newapiConfigured ? "NewAPI 已接入" : "Sub2API 未连接"}
               </span>
             </div>
           </TooltipTrigger>
           <TooltipContent side="bottom" className="text-xs">
-            {sub2apiConnected ? "Sub2API 数据库已连接" : "Sub2API 数据库未连接（仅本地运行态）"}
+            {sub2apiConnected
+              ? "Sub2API 数据库已连接"
+              : newapiConfigured
+                ? "单 NewAPI 独立模式运行中（已接入 NewAPI 实例，未连接 Sub2API）"
+                : "Sub2API 数据库未连接（仅本地运行态）"}
           </TooltipContent>
         </Tooltip>
         <Tooltip delayDuration={200}>
@@ -635,6 +643,9 @@ function buildHeaderInstances(sites: OwnedSite[], channels: Channel[], multiInst
 }
 
 function inferInstanceType(site: OwnedSite, channels: Channel[]): HeaderInstanceType {
+  const kind = String(site.site_kind || "").toLowerCase()
+  if (kind === "newapi" || kind === "oneapi" || kind === "veloera") return "newapi"
+  if (kind === "sub2api") return "sub2api"
   if (channels.length > 0) {
     const types = new Set(channels.map((channel) => channel.type))
     if (types.size === 1) return channels[0].type

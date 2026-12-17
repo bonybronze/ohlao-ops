@@ -210,6 +210,9 @@ export function isBillingForSelectedRange(
 }
 
 export function inferSiteType(site: OwnedSite, channels: Channel[]): ManagedSiteView["type"] {
+  const kind = String(site.site_kind || "").toLowerCase()
+  if (kind === "newapi" || kind === "oneapi" || kind === "veloera") return "newapi"
+  if (kind === "sub2api") return "sub2api"
   if (channels.length > 0) {
     const types = new Set(channels.map((channel) => channel.type))
     if (types.size === 1) return channels[0].type

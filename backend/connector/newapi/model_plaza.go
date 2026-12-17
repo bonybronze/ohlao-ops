@@ -25,9 +25,10 @@ type newapiPlazaItem struct {
 	DisplayCategory        string           `json:"display_category"`
 	VendorID               int              `json:"vendor_id"`
 	QuotaType              json.RawMessage  `json:"quota_type"`
-	ModelRatio             float64          `json:"model_ratio"`
-	ModelPrice             float64          `json:"model_price"`
-	CompletionRatio        float64          `json:"completion_ratio"`
+	ModelRatio               float64          `json:"model_ratio"`
+	ModelPrice               float64          `json:"model_price"`
+	CompletionRatio          float64          `json:"completion_ratio"`
+	CacheRatio               float64          `json:"cache_ratio"`
 	RequestPriceUnits      float64          `json:"request_price_units"`
 	RequestPriceDisplayUnit string          `json:"request_price_display_unit"`
 	EnableGroups           []string         `json:"enable_groups"`
@@ -110,7 +111,8 @@ func (c *Client) GetModelPlaza(ctx context.Context, ch *connector.Channel, sessi
 
 	vendors := make(map[int]string, len(root.Vendors))
 	for _, vendor := range root.Vendors {
-		if vendor.ID > 0 && strings.TrimSpace(vendor.Name) != "" {
+		// NewAPI v1.0 内置厂商使用负数 vendor_id（如 -1012），不能用 vendor.ID > 0 过滤。
+		if vendor.ID != 0 && strings.TrimSpace(vendor.Name) != "" {
 			vendors[vendor.ID] = strings.TrimSpace(vendor.Name)
 		}
 	}
@@ -157,6 +159,7 @@ func (c *Client) GetModelPlaza(ctx context.Context, ch *connector.Channel, sessi
 					"model_name":               name,
 					"model_ratio":              item.ModelRatio,
 					"completion_ratio":         item.CompletionRatio,
+					"cache_ratio":              item.CacheRatio,
 					"model_price":              item.ModelPrice,
 					"billing_mode":             item.BillingMode,
 					"billing_expr":             item.BillingExpr,
@@ -197,18 +200,20 @@ func (c *Client) GetModelPlaza(ctx context.Context, ch *connector.Channel, sessi
 }
 
 // newapiGroupMeta 兼容两种 usable_group 结构：
-//   - NewAPI 新版：{"group": {"ratio": 0.35, "desc": "只支持720&1080&4k"}}
+//   - NewAPI 新版：{"group": {"ratio": 0.35, "desc": "只支持720&1080&4k"}}（ratio 可能是 "自动" 字符串）
 //   - 旧版/定制版：{"group": "分组说明"}
 func newapiGroupMeta(raw json.RawMessage) (float64, string) {
 	if len(raw) == 0 {
 		return 0, ""
 	}
 	var obj struct {
-		Ratio float64 `json:"ratio"`
-		Desc  string  `json:"desc"`
+		Ratio json.RawMessage `json:"ratio"`
+		Desc  string          `json:"desc"`
 	}
 	if err := json.Unmarshal(raw, &obj); err == nil {
-		return obj.Ratio, strings.TrimSpace(obj.Desc)
+		var ratio float64
+		_ = json.Unmarshal(obj.Ratio, &ratio)
+		return ratio, strings.TrimSpace(obj.Desc)
 	}
 	var text string
 	if err := json.Unmarshal(raw, &text); err == nil {

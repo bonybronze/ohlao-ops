@@ -186,6 +186,12 @@ func Run(ctx context.Context, opts Options) error {
 			_, err := api.RunOHLaoAutopilotCycle(ctx, apiDeps, "cron")
 			return err
 		})
+		sch.ConfigureOwnedSiteProbe(func(ctx context.Context) error {
+			if apiDeps == nil {
+				return nil
+			}
+			return api.RunScheduledOwnedSiteProbes(ctx, apiDeps)
+		})
 		sch.ConfigureModelPlazaSync(func(ctx context.Context) error {
 			if apiDeps == nil {
 				return errors.New("model plaza sync dependencies are not ready")

@@ -41,6 +41,7 @@ import {
   todayMargin,
 } from "@/features/operations/shared"
 import { TodayOperationsDashboard } from "@/features/ledger/today-dashboard"
+import { NewAPIAnalysisWorkspace, resolveActiveNewAPISite } from "@/features/ledger/newapi-analysis-workspace"
 
 const CASHFLOW_INCLUSIONS_STORAGE_KEY = "ohlao.cashflow.inclusions.v1"
 
@@ -181,6 +182,11 @@ export default function AnalysisPage() {
         profitRate: item.profit_rate ?? null,
       }))
   }, [historySnapshot?.items])
+
+  const activeNewAPISite = resolveActiveNewAPISite(isMainInstance, selectedInstanceID, ownedSites.data, capabilities.data)
+  if (activeNewAPISite) {
+    return <NewAPIAnalysisWorkspace site={activeNewAPISite} mode="overview" />
+  }
 
   if (!isMainInstance) {
     return (

@@ -349,14 +349,12 @@ describe('ChannelKeysPage', () => {
     })
   }, 15000)
 
-  it('blocks keys-workspace requests when detached instance or Sub2API disconnected', async () => {
-    const calls: string[] = []
+  it('runs in standalone upstream key mode when detached instance or Sub2API disconnected', async () => {
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
-      calls.push(url)
       if (url.endsWith('/system/capabilities')) {
         return new Response(
-          JSON.stringify({ data: { sub2api_connected: false, } }),
+          JSON.stringify({ data: { sub2api_connected: false } }),
           { status: 200, headers: { 'Content-Type': 'application/json' } },
         )
       }
@@ -374,8 +372,7 @@ describe('ChannelKeysPage', () => {
         </Routes>
       </MemoryRouter>,
     )
-    expect(screen.getByText('单渠道密钥工作台仅作用于 Sub2API 主站')).toBeInTheDocument()
-    expect(calls.some((u) => u.includes('/keys-workspace'))).toBe(false)
+    expect(screen.getByText(/单站 \/ 上游独立密钥模式运行/)).toBeInTheDocument()
     unmount()
 
     mockIsMainInstance = true
@@ -386,8 +383,7 @@ describe('ChannelKeysPage', () => {
         </Routes>
       </MemoryRouter>,
     )
-    expect(await screen.findByText('单渠道密钥与 Sub2API 联动需接入主站数据源')).toBeInTheDocument()
-    expect(calls.some((u) => u.includes('/keys-workspace'))).toBe(false)
+    expect(await screen.findByText(/单站 \/ 上游独立密钥模式运行/)).toBeInTheDocument()
   })
 
   it('redirects legacy ?view=inbox and ?view=hub links to /autopilot and /channels/key-hub', () => {

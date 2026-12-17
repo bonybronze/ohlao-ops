@@ -35,7 +35,9 @@ import type {
   OHLaoRuntimeSnapshot,
   OHLaoSchedulerSnapshot,
   OwnedPoolAccountLedger,
+  OwnedSiteNewAPIAnalysisResponse,
   OwnedSiteNewAPIInstanceSnapshot,
+  OwnedSiteNewAPIStatusResponse,
   OwnedSite,
   MainInstanceConfig,
   ProxyPool,
@@ -920,6 +922,35 @@ export function useOHLaoRateMonitor(
 
 export function useOwnedSiteNewAPIInstanceSnapshot(siteID: number | null, enabled = true) {
   return useApi<OwnedSiteNewAPIInstanceSnapshot>(siteID != null && enabled ? `/owned-sites/${siteID}/newapi-snapshot` : null)
+}
+
+export function useOwnedSiteNewAPIAnalysis(
+  siteID: number | null,
+  range = "today",
+  start = "",
+  end = "",
+  enabled = true,
+) {
+  const params = new URLSearchParams({ range })
+  if (range === "custom") {
+    if (start) params.set("start", start)
+    if (end) params.set("end", end)
+  }
+  return useApi<OwnedSiteNewAPIAnalysisResponse>(
+    siteID != null && enabled ? `/owned-sites/${siteID}/newapi-analysis?${params.toString()}` : null,
+    { staleTimeMs: 30_000 },
+  )
+}
+
+export function useOwnedSiteNewAPIStatus(
+  siteID: number | null,
+  windowKey = "6h",
+  enabled = true,
+) {
+  const path = siteID != null && enabled ? `/owned-sites/${siteID}/newapi-status?window=${encodeURIComponent(windowKey)}` : null
+  const query = useApi<OwnedSiteNewAPIStatusResponse>(path, { staleTimeMs: 25_000 })
+  const { forceLoading, forceRefetch } = useForceRefetch<OwnedSiteNewAPIStatusResponse>(path, query.setData)
+  return { ...query, fetching: query.fetching || forceLoading, forceRefetch }
 }
 
 export function useOHLaoBusinessExternalCosts(range = "today", start?: string, end?: string, enabled = true) {

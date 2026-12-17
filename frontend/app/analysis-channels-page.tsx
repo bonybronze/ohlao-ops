@@ -27,7 +27,8 @@ import type { ChannelType, OHLaoDailyAccountingSnapshot } from "@/lib/api-types"
 import { shanghaiDate } from "@/lib/date"
 import { channelTypeLabel, money } from "@/lib/format"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
-import { useManualQuery, useSystemCapabilities } from "@/lib/queries"
+import { useManualQuery, useOwnedSites, useSystemCapabilities } from "@/lib/queries"
+import { NewAPIAnalysisWorkspace, resolveActiveNewAPISite } from "@/features/ledger/newapi-analysis-workspace"
 import { useManualRefresh } from "@/lib/use-manual-refresh"
 import { cn } from "@/lib/utils"
 
@@ -44,6 +45,7 @@ const RANGE_OPTIONS: ReadonlyArray<{ value: HistoryAnalysisRangeKey; label: stri
 export default function AnalysisChannelsPage() {
   const { isMainInstance, selectedInstanceID } = useOpsWorkspace()
   const capabilities = useSystemCapabilities()
+  const ownedSites = useOwnedSites()
   const sub2Connected = capabilities.data ? capabilities.data.sub2api_connected : true
 
   const [range, setRange] = useState<HistoryAnalysisRangeKey>("last_month")
@@ -128,6 +130,11 @@ export default function AnalysisChannelsPage() {
       return b.channel_margin - a.channel_margin
     })
   }, [activeOnly, allRows, profitFilter, searchQuery, sortBy])
+
+  const activeNewAPISite = resolveActiveNewAPISite(isMainInstance, selectedInstanceID, ownedSites.data, capabilities.data)
+  if (activeNewAPISite) {
+    return <NewAPIAnalysisWorkspace site={activeNewAPISite} mode="channels" />
+  }
 
   if (!isMainInstance) {
     return (

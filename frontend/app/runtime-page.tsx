@@ -48,6 +48,7 @@ import type {
   OHLaoRuntimeTimelinePoint,
 } from "@/lib/api-types"
 import { NewAPIRuntimeWorkspace } from "@/features/runtime/newapi-runtime-workspace"
+import { resolveActiveNewAPISite } from "@/features/ledger/newapi-analysis-workspace"
 import {
   ErrorDetailDialog,
   ErrorTable,
@@ -152,9 +153,14 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
     return <Navigate to="/scheduler" replace />
   }
 
+  const activeNewAPISite = resolveActiveNewAPISite(isMainInstance, selectedInstanceID, ownedSites.data, capabilities.data)
+  if (activeNewAPISite) {
+    return <NewAPIRuntimeWorkspace site={activeNewAPISite} view={view} />
+  }
+
   if (!isMainInstance) {
-    if (selectedSite?.site_kind === "newapi") {
-      return <NewAPIRuntimeWorkspace site={selectedSite} />
+    if (selectedSite && ["newapi", "oneapi", "veloera"].includes(String(selectedSite.site_kind || "").toLowerCase())) {
+      return <NewAPIRuntimeWorkspace site={selectedSite} view={view} />
     }
     return (
       <div className="space-y-3">

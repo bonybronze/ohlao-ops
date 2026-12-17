@@ -570,6 +570,9 @@ export interface SystemCapabilities {
   sub2api_connected: boolean
   sub2api_error?: string
   sub2api_writer_mode: string
+  newapi_configured?: boolean
+  newapi_primary_site_id?: number
+  newapi_primary_site_name?: string
   redis_hot_state_enabled: boolean
   jobs: Array<{
     name: string

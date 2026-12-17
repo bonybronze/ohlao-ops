@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/bejix/upstream-ops/backend/storage"
@@ -25,6 +26,12 @@ func registerOwnedSites(g *gin.RouterGroup, d *Deps) {
 	gp.POST("/:id/pool-snapshot", func(c *gin.Context) { collectOwnedSitePoolSnapshot(c, d) })
 	gp.GET("/:id/account-ledger", func(c *gin.Context) { collectOwnedSiteAccountLedger(c, d) })
 	gp.GET("/:id/newapi-snapshot", func(c *gin.Context) { getOwnedSiteNewAPIInstanceSnapshot(c, d) })
+	gp.GET("/:id/newapi-analysis", func(c *gin.Context) { getOwnedSiteNewAPIAnalysis(c, d) })
+	gp.GET("/:id/newapi-status", func(c *gin.Context) { getOwnedSiteNewAPIStatus(c, d) })
+	gp.POST("/:id/newapi/test-connection", func(c *gin.Context) { testOwnedSiteNewAPIConnection(c, d) })
+	gp.POST("/:id/newapi/channels/:channelId/status", func(c *gin.Context) { toggleOwnedSiteNewAPIChannelStatus(c, d) })
+	gp.POST("/:id/newapi/channels/:channelId/test", func(c *gin.Context) { testOwnedSiteNewAPIChannel(c, d) })
+	gp.POST("/:id/newapi/channels/:channelId/balance", func(c *gin.Context) { refreshOwnedSiteNewAPIChannelBalance(c, d) })
 	gp.PATCH("/:id/account-ledger-cost", func(c *gin.Context) { updateOwnedSiteAccountLedgerCost(c, d) })
 }
 
@@ -52,8 +59,9 @@ type ownedSiteUpdateInput struct {
 	SortOrder        *int    `json:"sort_order"`
 	CollectorURL     *string `json:"collector_url"`
 	BillingURLs      *string `json:"billing_urls"`
-	CollectorSecret  *string `json:"collector_secret"`
-	CollectorEnabled *bool   `json:"collector_enabled"`
+	CollectorSecret      *string `json:"collector_secret"`
+	ClearCollectorSecret *bool   `json:"clear_collector_secret"`
+	CollectorEnabled     *bool   `json:"collector_enabled"`
 }
 
 func listOwnedSites(c *gin.Context, d *Deps) {
@@ -121,6 +129,7 @@ func createOwnedSite(c *gin.Context, d *Deps) {
 		fail(c, http.StatusInternalServerError, err)
 		return
 	}
+	site.CollectorSecretConfigured = site.CollectorSecretCipher != ""
 	c.JSON(http.StatusOK, gin.H{"data": site})
 }
 
@@ -183,7 +192,9 @@ func updateOwnedSite(c *gin.Context, d *Deps) {
 	if in.BillingURLs != nil {
 		site.BillingURLs = normalizeOwnedSiteBillingURLs(*in.BillingURLs)
 	}
-	if in.CollectorSecret != nil && strings.TrimSpace(*in.CollectorSecret) != "" {
+	if in.ClearCollectorSecret != nil && *in.ClearCollectorSecret {
+		site.CollectorSecretCipher = ""
+	} else if in.CollectorSecret != nil && strings.TrimSpace(*in.CollectorSecret) != "" {
 		if d.Cipher == nil {
 			fail(c, http.StatusInternalServerError, fmt.Errorf("cipher is not configured"))
 			return
@@ -208,6 +219,7 @@ func updateOwnedSite(c *gin.Context, d *Deps) {
 		fail(c, http.StatusInternalServerError, err)
 		return
 	}
+	site.CollectorSecretConfigured = site.CollectorSecretCipher != ""
 	c.JSON(http.StatusOK, gin.H{"data": site})
 }
 
@@ -404,4 +416,51 @@ func parseUintParam(c *gin.Context, name string) (uint, error) {
 		return 0, fmt.Errorf("invalid %s", name)
 	}
 	return uint(n), nil
+}
+
+// RunScheduledOwnedSiteProbes 周期巡检已启用的自有站点可达性，保持实例列表状态新鲜。
+func RunScheduledOwnedSiteProbes(ctx context.Context, d *Deps) error {
+	if d == nil || d.OwnedSites == nil {
+		return nil
+	}
+	sites, err := d.OwnedSites.List()
+	if err != nil {
+		return err
+	}
+	targets := make([]storage.OwnedSite, 0, len(sites))
+	for _, s := range sites {
+		if s.Enabled && strings.TrimSpace(s.URL) != "" {
+			targets = append(targets, s)
+		}
+	}
+	if len(targets) == 0 {
+		return nil
+	}
+	sem := make(chan struct{}, 4)
+	var wg sync.WaitGroup
+	for _, site := range targets {
+		target := site
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			select {
+			case sem <- struct{}{}:
+			case <-ctx.Done():
+				return
+			}
+			defer func() { <-sem }()
+
+			status, latency, checkErr := probeOwnedSite(ctx, target.URL)
+			now := time.Now()
+			errText := ""
+			if checkErr != nil {
+				errText = checkErr.Error()
+			} else if target.ExpectedStatus > 0 && status != nil && *status != target.ExpectedStatus {
+				errText = fmt.Sprintf("status %d, expected %d", *status, target.ExpectedStatus)
+			}
+			_ = d.OwnedSites.UpdateCheck(target.ID, status, latency, now, errText)
+		}()
+	}
+	wg.Wait()
+	return nil
 }

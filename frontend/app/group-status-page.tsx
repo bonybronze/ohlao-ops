@@ -8,7 +8,9 @@ import { PageHeader } from "@/components/ui/page-header"
 import { InstanceDataNotice } from "@/components/monitor/instance-data-notice"
 import { Sub2APIRequiredNotice } from "@/components/monitor/sub2api-required-notice"
 import { GroupStatusCards, type GroupStatusWindow } from "@/features/pools/group-status-cards"
+import { NewAPIStatusWorkspace } from "@/features/pools/newapi-status-workspace"
 import { OfficialStatusStrip } from "@/features/pools/official-telemetry-widgets"
+import { resolveActiveNewAPISite } from "@/features/ledger/newapi-analysis-workspace"
 import { buildAccountGroupStatuses } from "@/features/pools/shared"
 import { formatShanghaiTime, relativeTime } from "@/lib/date"
 import { useIgnoredErrorClasses } from "@/lib/error-ignore-filter"
@@ -18,6 +20,7 @@ import {
   useOHLaoOfficialTelemetry,
   useOHLaoRuntimeSnapshot,
   useOHLaoSchedulerAccounts,
+  useOwnedSites,
   useSystemCapabilities,
 } from "@/lib/queries"
 import { useManualRefresh } from "@/lib/use-manual-refresh"
@@ -34,6 +37,7 @@ function readStoredStatusWindow(): GroupStatusWindow {
 export default function GroupStatusPage() {
   const { isMainInstance, selectedInstanceID } = useOpsWorkspace()
   const capabilities = useSystemCapabilities()
+  const ownedSites = useOwnedSites()
   const { selected: ignoredErrors, queryValue: ignoreErrorsQuery, toggleClass, resetDefaults } = useIgnoredErrorClasses()
   const [windowKey, setWindowKey] = useState<GroupStatusWindow>(() => readStoredStatusWindow())
   const [countdownResetKey, setCountdownResetKey] = useState(0)
@@ -70,6 +74,11 @@ export default function GroupStatusPage() {
     () => buildAccountGroupStatuses(scheduler.data?.items ?? [], scheduler.data?.groups ?? []),
     [scheduler.data?.groups, scheduler.data?.items],
   )
+
+  const activeNewAPISite = resolveActiveNewAPISite(isMainInstance, selectedInstanceID, ownedSites.data, capabilities.data)
+  if (activeNewAPISite) {
+    return <NewAPIStatusWorkspace site={activeNewAPISite} />
+  }
 
   if (!isMainInstance) {
     return (

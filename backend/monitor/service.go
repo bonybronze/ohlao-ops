@@ -173,7 +173,9 @@ func (s *Service) captureDailyReconciliation(ctx context.Context, c *storage.Cha
 	if ledgerGetter, ok := conn.(connector.RechargeLedgerGetter); ok && end.Format("2006-01-02") == time.Now().In(loc).Format("2006-01-02") {
 		ledger, err := ledgerGetter.GetRechargeLedger(ctx, resolved, session)
 		if err != nil {
-			upstreamErr = fmt.Errorf("collect recharge ledger: %w", err)
+			if !connector.IsUnsupportedError(err) {
+				upstreamErr = fmt.Errorf("collect recharge ledger: %w", err)
+			}
 		} else if ledger != nil {
 			if err := s.captureDailyRechargeEvidence(c, ledger, end.Format("2006-01-02")); err != nil {
 				upstreamErr = err
@@ -192,6 +194,17 @@ func (s *Service) captureDailyReconciliation(ctx context.Context, c *storage.Cha
 		}
 		if result == nil {
 			return fmt.Errorf("empty daily cost history response")
+		}
+		existingDaily, dailyErr := s.rates.FindChannelCostDaily(c.ID, previousDate)
+		if dailyErr != nil {
+			return dailyErr
+		}
+		if existingDaily != nil && existingDaily.Cost >= 0.01 && result.Cost <= 0.0000001 {
+			return errors.Join(upstreamErr, fmt.Errorf("上游返回零消费，与本地已记录日成本不一致（本地 %.6f），保留本地账目", existingDaily.Cost))
+		}
+		todayLabel := time.Now().In(loc).Format("2006-01-02")
+		if previousDate < todayLabel && existingDaily != nil && existingDaily.Cost >= 1.0 && result.Cost > 0 && result.Cost < existingDaily.Cost*0.9 && existingDaily.Cost-result.Cost >= 1.0 {
+			return errors.Join(upstreamErr, fmt.Errorf("上游返回成本（%.4f）显著低于本地已记录日成本（%.4f），疑似上游已清理历史日志，保留本地账目", result.Cost, existingDaily.Cost))
 		}
 		err = s.rates.UpsertChannelCostDaily(&storage.ChannelCostDaily{
 			ChannelID: c.ID, CostDate: previousDate, Cost: result.Cost,

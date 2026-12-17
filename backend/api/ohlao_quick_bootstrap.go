@@ -398,11 +398,15 @@ func bootstrapFromNewAPISite(
 		}
 	}
 
-	candidates, scanned, isAdmin, err := fetchNewAPIAdminChannels(ctx, httpClient, siteURL, session)
+	candidates, scanned, maskedSkipped, isAdmin, err := fetchNewAPIAdminChannels(ctx, httpClient, siteURL, session)
 	if err == nil && isAdmin {
 		res.Mode = "admin_import"
 		res.ScannedAccounts = scanned
 		res.OwnedSiteCreated = ensureBootstrapOwnedSite(d, siteURL, "NewAPI 主站", "newapi")
+		attachBootstrapNewAPICredentials(d, siteURL, username, password, accessToken)
+		if maskedSkipped > 0 {
+			res.SyncWarnings = append(res.SyncWarnings, fmt.Sprintf("检测到 %d 条 NewAPI 渠道密钥被上游脱敏且无法直接揭秘，已跳过自动导入；请在目标站手动补录或使用具 channel:read 权限的密钥", maskedSkipped))
+		}
 
 		createdTargets, createdSummaries, existingSkipped, skippedOfficial := importBootstrapCandidates(
 			ctx, d, httpClient, siteURL, candidates, quotaCNYRate, existingByHost, existingNames,
@@ -522,74 +526,184 @@ func fetchSub2APIAdminAccounts(
 	return out, len(payload.Accounts), true, nil
 }
 
-func fetchNewAPIAdminChannels(
-	ctx context.Context,
-	client *http.Client,
-	siteURL string,
-	session *connector.AuthSession,
-) ([]bootstrapCandidateUpstream, int, bool, error) {
-	if session == nil {
-		return nil, 0, false, nil
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, siteURL+"/api/channel/?p=0&page_size=100", nil)
-	if err != nil {
-		return nil, 0, false, err
-	}
-	if session.Cookie != "" {
-		req.Header.Set("Cookie", session.Cookie)
+func applyBootstrapNewAPISessionHeaders(req *http.Request, session *connector.AuthSession) {
+	if req == nil || session == nil {
+		return
 	}
 	if session.AccessToken != "" {
 		req.Header.Set("Authorization", "Bearer "+session.AccessToken)
+	} else if session.Cookie != "" {
+		req.Header.Set("Cookie", session.Cookie)
 	}
 	if session.UserID != "" {
 		req.Header.Set("New-Api-User", session.UserID)
 	}
+}
+
+func revealBootstrapNewAPIChannelKey(
+	ctx context.Context,
+	client *http.Client,
+	siteURL string,
+	session *connector.AuthSession,
+	channelID int64,
+) string {
+	if channelID <= 0 || session == nil {
+		return ""
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, fmt.Sprintf("%s/api/channel/%d/key", siteURL, channelID), strings.NewReader("{}"))
+	if err != nil {
+		return ""
+	}
+	req.Header.Set("Content-Type", "application/json")
+	applyBootstrapNewAPISessionHeaders(req, session)
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, 0, false, err
+		return ""
 	}
 	defer resp.Body.Close()
-
-	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
-		return nil, 0, false, nil
-	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, 0, false, fmt.Errorf("newapi channels HTTP %d", resp.StatusCode)
+		return ""
 	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil {
-		return nil, 0, false, err
-	}
-
-	type rawNewAPIChannel struct {
-		Name    string `json:"name"`
-		BaseURL string `json:"base_url"`
-		APIKey  string `json:"key"`
+		return ""
 	}
 	var wrapped struct {
 		Success bool            `json:"success"`
 		Data    json.RawMessage `json:"data"`
 	}
 	if err := json.Unmarshal(body, &wrapped); err != nil || !wrapped.Success {
-		return nil, 0, false, nil
+		return ""
 	}
+	var direct string
+	if err := json.Unmarshal(wrapped.Data, &direct); err == nil && strings.TrimSpace(direct) != "" {
+		return firstNonEmptyLine(direct)
+	}
+	var obj struct {
+		Key string `json:"key"`
+	}
+	if err := json.Unmarshal(wrapped.Data, &obj); err == nil {
+		return firstNonEmptyLine(obj.Key)
+	}
+	return ""
+}
 
-	var rows []rawNewAPIChannel
-	var paged struct {
-		Items []rawNewAPIChannel `json:"items"`
+func fetchNewAPIAdminChannels(
+	ctx context.Context,
+	client *http.Client,
+	siteURL string,
+	session *connector.AuthSession,
+) ([]bootstrapCandidateUpstream, int, int, bool, error) {
+	if session == nil {
+		return nil, 0, 0, false, nil
 	}
-	if len(wrapped.Data) > 0 && wrapped.Data[0] == '[' {
-		_ = json.Unmarshal(wrapped.Data, &rows)
-	} else if len(wrapped.Data) > 0 && wrapped.Data[0] == '{' {
-		if err := json.Unmarshal(wrapped.Data, &paged); err == nil {
-			rows = paged.Items
+	type rawNewAPIChannel struct {
+		ID      int64  `json:"id"`
+		Name    string `json:"name"`
+		BaseURL string `json:"base_url"`
+		APIKey  string `json:"key"`
+	}
+	const pageSize = 100
+	const maxPages = 20
+
+	allRows := make([]rawNewAPIChannel, 0, 128)
+	seenIDs := make(map[int64]bool)
+	for page := 1; page <= maxPages; page++ {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("%s/api/channel/?p=%d&page_size=%d", siteURL, page, pageSize), nil)
+		if err != nil {
+			if page == 1 {
+				return nil, 0, 0, false, err
+			}
+			break
+		}
+		applyBootstrapNewAPISessionHeaders(req, session)
+		resp, err := client.Do(req)
+		if err != nil {
+			if page == 1 {
+				return nil, 0, 0, false, err
+			}
+			break
+		}
+		body, readErr := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+		resp.Body.Close()
+
+		if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
+			if page == 1 {
+				return nil, 0, 0, false, nil
+			}
+			break
+		}
+		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+			if page == 1 {
+				return nil, 0, 0, false, fmt.Errorf("newapi channels HTTP %d", resp.StatusCode)
+			}
+			break
+		}
+		if readErr != nil {
+			if page == 1 {
+				return nil, 0, 0, false, readErr
+			}
+			break
+		}
+
+		var wrapped struct {
+			Success bool            `json:"success"`
+			Data    json.RawMessage `json:"data"`
+		}
+		if err := json.Unmarshal(body, &wrapped); err != nil || !wrapped.Success {
+			if page == 1 {
+				return nil, 0, 0, false, nil
+			}
+			break
+		}
+
+		var rows []rawNewAPIChannel
+		var total int64
+		var paged struct {
+			Items []rawNewAPIChannel `json:"items"`
+			Total int64              `json:"total"`
+		}
+		if len(wrapped.Data) > 0 && wrapped.Data[0] == '[' {
+			_ = json.Unmarshal(wrapped.Data, &rows)
+		} else if len(wrapped.Data) > 0 && wrapped.Data[0] == '{' {
+			if err := json.Unmarshal(wrapped.Data, &paged); err == nil {
+				rows = paged.Items
+				total = paged.Total
+			}
+		}
+		if len(rows) == 0 {
+			break
+		}
+		newCount := 0
+		for _, row := range rows {
+			if row.ID > 0 {
+				if seenIDs[row.ID] {
+					continue
+				}
+				seenIDs[row.ID] = true
+			}
+			newCount++
+			allRows = append(allRows, row)
+		}
+		if newCount == 0 || len(rows) < pageSize || (total > 0 && int64(len(allRows)) >= total) {
+			break
 		}
 	}
 
-	out := make([]bootstrapCandidateUpstream, 0, len(rows))
-	for _, row := range rows {
+	out := make([]bootstrapCandidateUpstream, 0, len(allRows))
+	maskedSkipped := 0
+	revealBudget := 30
+	for _, row := range allRows {
+		if strings.TrimSpace(row.BaseURL) == "" {
+			continue
+		}
 		firstKey := firstNonEmptyLine(row.APIKey)
-		if strings.TrimSpace(row.BaseURL) == "" || firstKey == "" {
+		if firstKey == "" && row.ID > 0 && revealBudget > 0 {
+			revealBudget--
+			firstKey = revealBootstrapNewAPIChannelKey(ctx, client, siteURL, session, row.ID)
+		}
+		if firstKey == "" {
+			maskedSkipped++
 			continue
 		}
 		out = append(out, bootstrapCandidateUpstream{
@@ -598,7 +712,7 @@ func fetchNewAPIAdminChannels(
 			APIKey:  firstKey,
 		})
 	}
-	return out, len(rows), true, nil
+	return out, len(allRows), maskedSkipped, true, nil
 }
 
 func importBootstrapCandidates(

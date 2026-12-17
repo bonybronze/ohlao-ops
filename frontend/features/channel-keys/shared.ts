@@ -126,12 +126,15 @@ export function statusDotMeta(status: string): { label: string; dotCls: string }
 }
 
 export function formatQuotaAndExpiry(item: ChannelKeyWorkspaceItem): string {
-  const isUnlimited = item.unlimited_quota || item.quota <= 0
+  const isUnlimited = item.unlimited_quota || (item.status !== "quota_exhausted" && item.quota <= 0 && item.expired_time === 0)
+  const exhausted = !isUnlimited && (item.status === "quota_exhausted" || (item.quota > 0 && item.quota_used >= item.quota) || item.quota <= 0)
   const quotaText = isUnlimited
     ? item.quota_used > 0
-      ? `已用 ${decimal(item.quota_used, 2)} / 无限`
+      ? `已用 $${decimal(item.quota_used, 2)} / 无限`
       : "无限"
-    : `${decimal(item.quota_used, 2)} / ${decimal(item.quota, 2)}`
+    : exhausted
+      ? `$${decimal(item.quota_used, 2)} / $${decimal(item.quota, 2)}（已耗尽）`
+      : `$${decimal(item.quota_used, 2)} / $${decimal(item.quota, 2)}`
   const expiryText = item.expires_at
     ? `到期 ${dateTime(item.expires_at)}`
     : item.expired_time > 0
@@ -146,18 +149,7 @@ export function buildUpstreamUpdatePayloadFromItem(
   status: "active" | "disabled",
 ): Record<string, unknown> {
   if (channelType === "newapi") {
-    return {
-      name: item.name,
-      status,
-      group: item.group ?? "",
-      remain_quota: item.quota ?? 0,
-      unlimited_quota: !!item.unlimited_quota,
-      expired_time: item.expired_time ?? -1,
-      model_limits_enabled: !!item.model_limits_enabled,
-      model_limits: item.model_limits ?? "",
-      allow_ips: item.allow_ips ?? "",
-      cross_group_retry: !!item.cross_group_retry,
-    }
+    return { status }
   }
   return {
     name: item.name,

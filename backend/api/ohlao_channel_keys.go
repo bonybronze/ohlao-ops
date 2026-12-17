@@ -303,12 +303,9 @@ func getChannelKeysWorkspace(c *gin.Context, d *Deps) {
 	}
 
 	// Build exact & masked index per upstream key -> matched Sub2API accounts.
-	keyBySecret := make(map[string]connector.APIKey, len(upstreamKeys))
+	keyBySecret := make(map[string]connector.APIKey, len(upstreamKeys)*2)
 	for _, k := range upstreamKeys {
-		trimmed := strings.TrimSpace(k.Key)
-		if isPlaintextAPIKey(trimmed) {
-			keyBySecret[trimmed] = k
-		}
+		indexAPIKeySecret(keyBySecret, k)
 	}
 	linkedByKeyID := make(map[int64][]channelKeyLinkedAccount)
 	matchedAccountIDs := make(map[int64]bool)

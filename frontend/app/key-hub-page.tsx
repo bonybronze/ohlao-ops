@@ -5,8 +5,6 @@ import { Boxes, Database, KeyRound, Sparkles } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/ui/page-header"
 import { RouteViewTabs } from "@/components/ui/route-view-tabs"
-import { InstanceDataNotice } from "@/components/monitor/instance-data-notice"
-import { Sub2APIRequiredNotice } from "@/components/monitor/sub2api-required-notice"
 import { KeyHubPanel, type KeyHubFilter } from "@/features/channel-keys/key-hub-panel"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import { useSystemCapabilities } from "@/lib/queries"
@@ -22,31 +20,15 @@ export default function KeyHubPage() {
   const rawFilter = (searchParams.get("filter") || "").toLowerCase() as KeyHubFilter
   const initialFilter = VALID_FILTERS.has(rawFilter) ? rawFilter : undefined
   const initialSearch = searchParams.get("q") || undefined
-
-  if (!isMainInstance) {
-    return (
-      <div className="space-y-4">
-        <InstanceDataNotice
-          title="全网密钥资产池仅作用于 Sub2API 主站"
-          detail="当前处于副站实例视图，全网上游密钥快照、预备池审批与 Sub2API 联动仅面向主站。请切回「Sub2API 主站」查看。"
-        />
-      </div>
-    )
-  }
-
-  if (capabilities.data && !capabilities.data.sub2api_connected) {
-    return (
-      <div className="space-y-4">
-        <Sub2APIRequiredNotice
-          feature="全网密钥资产池"
-          description="全网密钥资产池跨渠道盘点所有上游 Key，自动比对 Sub2API 绑定状态、识别失效与低价机会并核准自动补位预备池。"
-        />
-      </div>
-    )
-  }
+  const sub2Connected = capabilities.data ? capabilities.data.sub2api_connected : true
 
   return (
     <div className="space-y-4">
+      {!isMainInstance || !sub2Connected ? (
+        <div className="rounded-[var(--ui-radius)] border border-brand/25 bg-brand/5 px-3 py-2 text-xs text-muted-foreground">
+          全网密钥池当前以独立上游模式运行：可跨渠道统一盘点所有 NewAPI / 上游密钥、监控 USD 额度与失效状态；Sub2API 绑定列与自动补位将在接入 Sub2API 主站后启用。
+        </div>
+      ) : null}
       <PageHeader
         icon={<Database className="size-4" />}
         title="全网密钥池"

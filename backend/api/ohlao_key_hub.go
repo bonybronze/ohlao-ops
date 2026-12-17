@@ -243,10 +243,7 @@ func SyncOHLaoUpstreamKeyHub(ctx context.Context, d *Deps) (ohlaoKeyHubSyncResul
 		// Build per-key Sub2API match index.
 		keyBySecret := map[string]connector.APIKey{}
 		for _, k := range out.keys {
-			s := strings.TrimSpace(k.Key)
-			if isPlaintextAPIKey(s) {
-				keyBySecret[s] = k
-			}
+			indexAPIKeySecret(keyBySecret, k)
 		}
 		linkedAccountsByKeyID := map[int64][]int64{}
 		linkedGroupsByKeyID := map[int64][]int64{}
@@ -315,7 +312,8 @@ func SyncOHLaoUpstreamKeyHub(ctx context.Context, d *Deps) (ohlaoKeyHubSyncResul
 			grpRaw, _ := json.Marshal(nonNilInt64(linkedGrps))
 
 			statusCode := upstreamKeyStatusCode(k.Status, k.ExpiresAt, k.ExpiredTime)
-			quotaExhausted := !k.UnlimitedQuota && k.Quota > 0 && k.QuotaUsed >= k.Quota
+			isUnlimited := k.UnlimitedQuota || (ch.Type != storage.ChannelTypeNewAPI && k.Quota <= 0)
+			quotaExhausted := !isUnlimited && ((ch.Type == storage.ChannelTypeNewAPI && k.Quota-k.QuotaUsed <= 0.0001) || (k.Quota > 0 && k.QuotaUsed >= k.Quota))
 			healthFlag := "ok"
 			if statusCode != 1 || quotaExhausted {
 				healthFlag = "disabled"
@@ -370,7 +368,7 @@ func SyncOHLaoUpstreamKeyHub(ctx context.Context, d *Deps) (ohlaoKeyHubSyncResul
 				UpstreamRatio:         roundAutoPricingFloat(upRatio),
 				EffectiveRatio:        effRatio,
 				UpstreamStatus:        statusCode,
-				UnlimitedQuota:        k.UnlimitedQuota || k.Quota <= 0,
+				UnlimitedQuota:        isUnlimited,
 				RemainQuota:           int64(math.Round(math.Max(0, k.Quota-k.QuotaUsed) * 10000)),
 				UsedQuota:             int64(math.Round(k.QuotaUsed * 10000)),
 				CapabilityTagsJSON:    string(tagsRaw),

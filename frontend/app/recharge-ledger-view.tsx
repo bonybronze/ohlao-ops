@@ -62,6 +62,7 @@ function kindMeta(item: OHLaoRechargeLedgerItem) {
 function sourceLabel(source?: string) {
   switch (source) {
     case "user_profile_total": return "账户累计充值"
+    case "newapi_topup_logs": return "NewAPI 充值日志"
     case "redeem_history": return "兑换记录"
     case "payment_orders": return "支付订单"
     default: return source || "待同步"

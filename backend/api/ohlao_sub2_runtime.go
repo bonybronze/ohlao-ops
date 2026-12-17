@@ -42,12 +42,19 @@ func CloseExternalDatabases() {
 	security.ClearSub2TableCache(nil)
 
 	newAPIDBCache.Lock()
-	if newAPIDBCache.db != nil {
-		_ = newAPIDBCache.db.Close()
-		newAPIDBCache.db = nil
-		newAPIDBCache.dsn = ""
+	for k, db := range newAPIDBCache.pools {
+		if db != nil {
+			_ = db.Close()
+		}
+		delete(newAPIDBCache.pools, k)
 	}
 	newAPIDBCache.Unlock()
+
+	newAPISiteSessionCache.Lock()
+	for k := range newAPISiteSessionCache.items {
+		delete(newAPISiteSessionCache.items, k)
+	}
+	newAPISiteSessionCache.Unlock()
 }
 
 // NewSub2APIWriter constructs the Sub2API account/group writer respecting

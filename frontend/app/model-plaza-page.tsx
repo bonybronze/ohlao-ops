@@ -58,6 +58,7 @@ import {
 import { apiFetch } from "@/lib/api"
 import { relativeTime } from "@/lib/format"
 import { usePageCommands, type PageContextCommand } from "@/lib/page-context-actions"
+import { useOptionalOpsWorkspace } from "@/lib/ops-workspace-context"
 import { useChannels } from "@/lib/queries"
 import { cn } from "@/lib/utils"
 
@@ -77,6 +78,8 @@ const VALID_VIEW_MODES = new Set<ModelPlazaViewMode>(["aggregated", "detail", "c
 const DETAIL_VALID_SORTS = new Set(["channels_desc", "mismatch_first", "ratio_asc", "changed_first"])
 
 export function ModelPlazaPage() {
+  const workspace = useOptionalOpsWorkspace()
+  const isMainInstance = workspace ? workspace.isMainInstance : true
   const channels = useChannels()
   const [viewMode, setViewMode] = useState<ModelPlazaViewMode>(() => {
     const raw = readInitialPlazaParam("view") as ModelPlazaViewMode
@@ -524,6 +527,12 @@ export function ModelPlazaPage() {
           </>
         }
       />
+
+      {!isMainInstance ? (
+        <div className="rounded-[var(--ui-radius)] border border-brand/25 bg-brand/5 px-3 py-2 text-xs text-muted-foreground">
+          上游模型广场聚合全部已配置上游渠道的报价与异动；「已接入 Sub2API」与密钥池联动列反映主站 Sub2API 的路由关联状态。
+        </div>
+      ) : null}
 
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
         <KpiMetricCard

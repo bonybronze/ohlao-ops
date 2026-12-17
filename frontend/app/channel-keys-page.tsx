@@ -14,8 +14,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { InstanceDataNotice } from "@/components/monitor/instance-data-notice"
-import { Sub2APIRequiredNotice } from "@/components/monitor/sub2api-required-notice"
 import { apiFetch } from "@/lib/api"
 import type {
   Channel,
@@ -73,6 +71,7 @@ export default function ChannelKeysPage() {
   const capabilities = useSystemCapabilities()
   const sub2Connected = capabilities.data?.sub2api_connected !== false
   const mainSub2Enabled = isMainInstance && sub2Connected
+  const workspaceEnabled = true
 
   const [searchParams, setSearchParams] = useSearchParams()
   const rawView = (searchParams.get("view") || "").toLowerCase()
@@ -206,16 +205,16 @@ export default function ChannelKeysPage() {
   useEffect(() => {
     setRevealedKeys({})
     setSelectedKeyIDs([])
-    if (mainSub2Enabled && selectedChannelID != null) {
+    if (workspaceEnabled && selectedChannelID != null) {
       void loadWorkspace(selectedChannelID, false)
     } else {
       setWorkspace(null)
     }
-  }, [loadWorkspace, mainSub2Enabled, selectedChannelID])
+  }, [loadWorkspace, workspaceEnabled, selectedChannelID])
 
   const { refreshing: manualRefreshing, triggerRefresh } = useManualRefresh({
     onRefresh: async () => {
-      if (selectedChannelID != null && mainSub2Enabled) {
+      if (selectedChannelID != null && workspaceEnabled) {
         await loadWorkspace(selectedChannelID, false)
       }
     },
@@ -403,7 +402,8 @@ export default function ChannelKeysPage() {
     }
     if (channel.type === "newapi") {
       next.group = item.group ?? ""
-      next.remain_quota = item.quota ? String(item.quota) : "0"
+      const remainUSD = Math.max(0, Math.round(((item.quota ?? 0) - (item.quota_used ?? 0)) * 10000) / 10000)
+      next.remain_quota = String(remainUSD)
       next.unlimited_quota = !!item.unlimited_quota
       next.expired_time = item.expired_time != null ? String(item.expired_time) : "-1"
       next.model_limits_enabled = !!item.model_limits_enabled
@@ -443,7 +443,7 @@ export default function ChannelKeysPage() {
                 name: form.name.trim(),
                 status: form.status,
                 group: form.group.trim(),
-                remain_quota: optionalInt(form.remain_quota) ?? 0,
+                quota: optionalFloat(form.remain_quota) ?? 0,
                 unlimited_quota: form.unlimited_quota,
                 expired_time: optionalInt(form.expired_time) ?? -1,
                 model_limits_enabled: form.model_limits_enabled,
@@ -478,7 +478,7 @@ export default function ChannelKeysPage() {
           ? {
               name: form.name.trim(),
               group: form.group.trim(),
-              remain_quota: optionalInt(form.remain_quota) ?? 0,
+              quota: optionalFloat(form.remain_quota) ?? 0,
               unlimited_quota: form.unlimited_quota,
               expired_time: optionalInt(form.expired_time) ?? -1,
               model_limits_enabled: form.model_limits_enabled,
@@ -1004,7 +1004,7 @@ export default function ChannelKeysPage() {
   }, [channel, upstreamGroups, form.group, form.group_id])
 
   const channelKeysCommands = useMemo<PageContextCommand[]>(() => {
-    if (redirectToAutopilot || redirectToKeyHub || !mainSub2Enabled || !selectedChannelID) return []
+    if (redirectToAutopilot || redirectToKeyHub || !selectedChannelID) return []
     return [
       {
         id: "channel-keys-create",
@@ -1041,7 +1041,7 @@ export default function ChannelKeysPage() {
     ]
     // openCreateDialog 引用当前渲染上下文状态，稳定随 selectedChannelID/channel 更新即可
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [channel, loadWorkspace, mainSub2Enabled, redirectToAutopilot, redirectToKeyHub, selectedChannelID])
+  }, [channel, loadWorkspace, redirectToAutopilot, redirectToKeyHub, selectedChannelID])
   usePageCommands("channel-keys", channelKeysCommands)
 
   if (redirectToAutopilot) {
@@ -1051,30 +1051,13 @@ export default function ChannelKeysPage() {
     return <Navigate to="/channels/key-hub" replace />
   }
 
-  if (!isMainInstance) {
-    return (
-      <div className="space-y-4">
-        <InstanceDataNotice
-          title="单渠道密钥工作台仅作用于 Sub2API 主站"
-          detail="当前处于副站实例视图，渠道密钥同步与账号绑定仅面向 Sub2API 主站账号池，已隔离主站密钥操作。请切回「Sub2API 主站」管理。"
-        />
-      </div>
-    )
-  }
-
-  if (capabilities.data && !capabilities.data.sub2api_connected) {
-    return (
-      <div className="space-y-4">
-        <Sub2APIRequiredNotice
-          feature="单渠道密钥与 Sub2API 联动"
-          description="单渠道密钥工作台需要将上游密钥自动关联或发送到 Sub2API 主站账号池，请先配置并连接 Sub2API 主站。"
-        />
-      </div>
-    )
-  }
-
   return (
     <div className="space-y-4">
+      {!mainSub2Enabled ? (
+        <div className="rounded-[var(--ui-radius)] border border-brand/25 bg-brand/5 px-3 py-2 text-xs text-muted-foreground">
+          当前以单站 / 上游独立密钥模式运行：支持直接查看、创建、编辑、启停、揭秘与删除上游密钥（如 NewAPI 令牌）；Sub2API 账号池绑定与一键推送将在连接 Sub2API 主站后自动启用。
+        </div>
+      ) : null}
       <PageHeader
         icon={<KeyRound className="size-4" />}
         title="单渠道密钥"

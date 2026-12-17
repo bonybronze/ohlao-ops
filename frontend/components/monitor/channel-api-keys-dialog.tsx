@@ -122,7 +122,8 @@ function formFromKey(key: ChannelAPIKey, channel: Channel): KeyForm {
   base.status = key.status === "disabled" ? "disabled" : "active"
   if (channel.type === "newapi") {
     base.group = key.group ?? ""
-    base.remain_quota = key.quota ? String(key.quota) : "0"
+    const remainUSD = Math.max(0, Math.round(((key.quota ?? 0) - (key.quota_used ?? 0)) * 10000) / 10000)
+    base.remain_quota = String(remainUSD)
     base.unlimited_quota = !!key.unlimited_quota
     base.expired_time = key.expired_time != null ? String(key.expired_time) : "-1"
     base.model_limits_enabled = !!key.model_limits_enabled
@@ -313,7 +314,7 @@ export function ChannelAPIKeysDialog({
       const payload: Record<string, unknown> = {
         name: form.name.trim(),
         group: form.group.trim(),
-        remain_quota: optionalInt(form.remain_quota) ?? 0,
+        quota: optionalFloat(form.remain_quota) ?? 0,
         unlimited_quota: form.unlimited_quota,
         expired_time: optionalInt(form.expired_time) ?? -1,
         model_limits_enabled: form.model_limits_enabled,
@@ -558,8 +559,10 @@ export function ChannelAPIKeysDialog({
                           <TableCell>
                             {isNewAPI
                               ? item.unlimited_quota
-                                ? "无限"
-                                : decimal(item.quota, 0)
+                                ? item.quota_used > 0
+                                  ? `$${decimal(item.quota_used, 2)} / 无限`
+                                  : "无限"
+                                : `$${decimal(item.quota_used, 2)} / $${decimal(item.quota, 2)}`
                               : `${decimal(item.quota_used)}/${item.quota > 0 ? decimal(item.quota) : "无限"}`}
                           </TableCell>
                           <TableCell>
@@ -788,8 +791,8 @@ function NewAPIFields({
           </Select>
           <GroupHint group={selectedGroup} />
         </Field>
-        <Field label="剩余额度" htmlFor="newapi-remain-quota">
-          <Input id="newapi-remain-quota" value={form.remain_quota} onChange={(e) => setForm((f) => ({ ...f, remain_quota: e.target.value }))} disabled={disabled} inputMode="numeric" />
+        <Field label="剩余额度（$ USD）" htmlFor="newapi-remain-quota">
+          <Input id="newapi-remain-quota" value={form.remain_quota} onChange={(e) => setForm((f) => ({ ...f, remain_quota: e.target.value }))} disabled={disabled} inputMode="decimal" placeholder="100" />
         </Field>
         <Field label="过期时间戳" htmlFor="newapi-expired-time">
           <Input id="newapi-expired-time" value={form.expired_time} onChange={(e) => setForm((f) => ({ ...f, expired_time: e.target.value }))} disabled={disabled} inputMode="numeric" />

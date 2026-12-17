@@ -234,7 +234,7 @@ func ohlaoRechargeLedger(c *gin.Context, d *Deps) {
 		}
 	}
 	for _, channel := range channels {
-		if channel.Type != storage.ChannelTypeSub2API {
+		if channel.Type != storage.ChannelTypeSub2API && channel.Type != storage.ChannelTypeNewAPI {
 			continue
 		}
 		if len(channelIDs) > 0 && !channelIDs[channel.ID] {

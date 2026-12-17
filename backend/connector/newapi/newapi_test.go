@@ -459,11 +459,16 @@ func TestGetAnnouncementsEmpty(t *testing.T) {
 func TestSearchAPIKeys(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/token/search", func(w http.ResponseWriter, r *http.Request) {
-		if got := r.URL.Query().Get("keyword"); got != "main" {
-			t.Fatalf("keyword = %q, want main", got)
+		kw := r.URL.Query().Get("keyword")
+		tok := r.URL.Query().Get("token")
+		if kw == "main" && tok != "" {
+			t.Fatalf("name search must not pass token filter, got keyword=%q token=%q", kw, tok)
 		}
-		if got := r.URL.Query().Get("token"); got != "main" {
-			t.Fatalf("token = %q, want main", got)
+		if tok == "abc123" && kw != "" {
+			t.Fatalf("key search must not pass keyword filter, got keyword=%q token=%q", kw, tok)
+		}
+		if kw != "main" && tok != "abc123" {
+			t.Fatalf("unexpected search query keyword=%q token=%q", kw, tok)
 		}
 		_, _ = w.Write([]byte(`{"success":true,"message":"","data":{"items":[],"total":0,"page":1,"page_size":20,"pages":1}}`))
 	})
@@ -471,12 +476,12 @@ func TestSearchAPIKeys(t *testing.T) {
 	defer srv.Close()
 
 	c := New()
-	_, err := c.ListAPIKeys(context.Background(), &connector.Channel{SiteURL: srv.URL}, &connector.AuthSession{
-		Cookie: "session=1",
-		UserID: "7",
-	}, connector.APIKeyQuery{Search: "main"})
-	if err != nil {
-		t.Fatalf("ListAPIKeys search: %v", err)
+	sess := &connector.AuthSession{Cookie: "session=1", UserID: "7"}
+	if _, err := c.ListAPIKeys(context.Background(), &connector.Channel{SiteURL: srv.URL}, sess, connector.APIKeyQuery{Search: "main"}); err != nil {
+		t.Fatalf("ListAPIKeys name search: %v", err)
+	}
+	if _, err := c.ListAPIKeys(context.Background(), &connector.Channel{SiteURL: srv.URL}, sess, connector.APIKeyQuery{Search: "sk-abc123"}); err != nil {
+		t.Fatalf("ListAPIKeys key search: %v", err)
 	}
 }
 
@@ -593,5 +598,194 @@ func TestNewAPIKeyModeBalanceCostsRates(t *testing.T) {
 	rates, err := c.GetRates(context.Background(), ch, sess)
 	if err != nil || !rates.Complete || len(rates.Items) != 2 || rates.Items[0].ModelName != "default" || rates.Items[1].Ratio != 0.6 {
 		t.Fatalf("GetRates = %#v, err=%v", rates, err)
+	}
+}
+
+func TestNewAPIV1JWTLoginRefreshAndHeaderPriority(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/user/login", func(w http.ResponseWriter, r *http.Request) {
+		http.SetCookie(w, &http.Cookie{Name: "new_api_refresh", Value: "refresh-token-1"})
+		_, _ = w.Write([]byte(`{"success":true,"message":"","data":{"access_token":"jwt-v1","access_expires_at":1999999999,"token_type":"Bearer","user":{"id":42,"username":"root"}}}`))
+	})
+	mux.HandleFunc("/api/user/auth/refresh", func(w http.ResponseWriter, r *http.Request) {
+		if !strings.Contains(r.Header.Get("Cookie"), "new_api_refresh=refresh-token-1") {
+			t.Fatalf("refresh cookie = %q", r.Header.Get("Cookie"))
+		}
+		if r.Header.Get("New-Api-User") != "42" {
+			t.Fatalf("New-Api-User = %q", r.Header.Get("New-Api-User"))
+		}
+		http.SetCookie(w, &http.Cookie{Name: "new_api_refresh", Value: "refresh-token-2"})
+		_, _ = w.Write([]byte(`{"success":true,"message":"","data":{"access_token":"jwt-v2","access_expires_at":2000000100}}`))
+	})
+	mux.HandleFunc("/api/user/self", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer jwt-v2" {
+			t.Fatalf("Authorization = %q, want Bearer jwt-v2", r.Header.Get("Authorization"))
+		}
+		if r.Header.Get("New-Api-User") != "42" {
+			t.Fatalf("New-Api-User = %q, want 42", r.Header.Get("New-Api-User"))
+		}
+		_, _ = w.Write([]byte(`{"success":true,"message":"","data":{"id":42,"quota":5000000,"used_quota":0}}`))
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	c := New()
+	ch := &connector.Channel{SiteURL: srv.URL, Username: "root", Password: "secret"}
+	sess, err := c.Login(context.Background(), ch)
+	if err != nil {
+		t.Fatalf("Login: %v", err)
+	}
+	if sess.AccessToken != "jwt-v1" || sess.UserID != "42" || !strings.Contains(sess.RefreshToken, "new_api_refresh=refresh-token-1") {
+		t.Fatalf("unexpected v1 session: %#v", sess)
+	}
+	refreshed, err := c.RefreshSession(context.Background(), ch, sess)
+	if err != nil {
+		t.Fatalf("RefreshSession: %v", err)
+	}
+	if refreshed.AccessToken != "jwt-v2" || !strings.Contains(refreshed.RefreshToken, "new_api_refresh=refresh-token-2") {
+		t.Fatalf("unexpected refreshed session: %#v", refreshed)
+	}
+	if err := c.CheckAuth(context.Background(), ch, refreshed); err != nil {
+		t.Fatalf("CheckAuth after refresh: %v", err)
+	}
+}
+
+func TestNewAPIQuotaNormalizationBareAndMaskedKeysAndSafeUpdate(t *testing.T) {
+	var putQueries []string
+	var putBodies []map[string]any
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/status", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"success":true,"message":"","data":{"quota_per_unit":500000,"price":1}}`))
+	})
+	mux.HandleFunc("/api/user/self/groups", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"success":true,"message":"","data":{"default":{"ratio":1,"desc":"默认分组"}}}`))
+	})
+	mux.HandleFunc("/api/token/", func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodGet:
+			// Return raw array format (older NewAPI) with one masked key and one bare plaintext key.
+			_, _ = w.Write([]byte(`{"success":true,"message":"","data":[
+				{"id":1,"name":"masked-one","key":"JZK4**********vNFu","status":1,"remain_quota":46250000,"used_quota":3750000,"unlimited_quota":false,"group":"default"},
+				{"id":2,"name":"bare-two","key":"abc1234567890xyz","status":2,"remain_quota":0,"used_quota":500000,"unlimited_quota":false,"group":"default"}
+			]}`))
+		case http.MethodPut:
+			putQueries = append(putQueries, r.URL.RawQuery)
+			var body map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			putBodies = append(putBodies, body)
+			_, _ = w.Write([]byte(`{"success":true,"message":"","data":{"id":1,"name":"renamed","status":1,"remain_quota":46250000,"used_quota":3750000,"unlimited_quota":false,"group":"default"}}`))
+		}
+	})
+	mux.HandleFunc("/api/token/1", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"success":true,"message":"","data":{"id":1,"name":"masked-one","status":1,"remain_quota":46250000,"used_quota":3750000,"unlimited_quota":false,"expired_time":-1,"group":"default","allow_ips":"1.2.3.4"}}`))
+	})
+	mux.HandleFunc("/api/token/1/key", func(w http.ResponseWriter, r *http.Request) {
+		// NewAPI v1.0 returns bare key without sk- prefix
+		_, _ = w.Write([]byte(`{"success":true,"message":"","data":{"key":"JZK4plaintext9999vNFu"}}`))
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	c := New()
+	ch := &connector.Channel{SiteURL: srv.URL}
+	sess := &connector.AuthSession{AccessToken: "tok", UserID: "1"}
+
+	page, err := c.ListAPIKeys(context.Background(), ch, sess, connector.APIKeyQuery{Status: "active"})
+	if err != nil {
+		t.Fatalf("ListAPIKeys: %v", err)
+	}
+	if len(page.Items) != 1 {
+		t.Fatalf("filtered active items = %d, want 1", len(page.Items))
+	}
+	item := page.Items[0]
+	if item.Key != "" || item.KeyMasked != "sk-JZK4**********vNFu" {
+		t.Fatalf("masked key normalization = key:%q masked:%q", item.Key, item.KeyMasked)
+	}
+	if item.Quota != 100 || item.QuotaUsed != 7.5 || item.UnlimitedQuota {
+		t.Fatalf("quota USD conversion = quota:%v used:%v unlimited:%v, want 100/7.5/false", item.Quota, item.QuotaUsed, item.UnlimitedQuota)
+	}
+
+	allPage, err := c.ListAPIKeys(context.Background(), ch, sess, connector.APIKeyQuery{})
+	if err != nil || len(allPage.Items) != 2 {
+		t.Fatalf("allPage = %#v err=%v", allPage, err)
+	}
+	if allPage.Items[1].Key != "sk-abc1234567890xyz" {
+		t.Fatalf("bare key normalization = %q", allPage.Items[1].Key)
+	}
+
+	revealed, err := c.RevealAPIKey(context.Background(), ch, sess, 1)
+	if err != nil || revealed != "sk-JZK4plaintext9999vNFu" {
+		t.Fatalf("RevealAPIKey = %q err=%v", revealed, err)
+	}
+
+	// Status-only update must use ?status_only=true
+	if _, err := c.UpdateAPIKey(context.Background(), ch, sess, 1, connector.APIKeyUpdateRequest{Status: strPtr("disabled")}); err != nil {
+		t.Fatalf("status-only UpdateAPIKey: %v", err)
+	}
+	// Partial edit must GET existing and preserve allow_ips & remain_quota
+	if _, err := c.UpdateAPIKey(context.Background(), ch, sess, 1, connector.APIKeyUpdateRequest{Name: strPtr("renamed")}); err != nil {
+		t.Fatalf("partial UpdateAPIKey: %v", err)
+	}
+	if len(putQueries) != 2 || putQueries[0] != "status_only=true" || putQueries[1] != "" {
+		t.Fatalf("putQueries = %#v", putQueries)
+	}
+	if putBodies[1]["allow_ips"] != "1.2.3.4" || putBodies[1]["remain_quota"] != float64(46250000) || putBodies[1]["group"] != "default" {
+		t.Fatalf("partial edit lost existing fields: %#v", putBodies[1])
+	}
+}
+
+func TestNewAPIRechargeLedgerUsageStatsAndUsageRecords(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/status", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"success":true,"message":"","data":{"quota_per_unit":500000,"price":1}}`))
+	})
+	mux.HandleFunc("/api/log/self/stat", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"success":true,"message":"","data":{"quota":3750000}}`))
+	})
+	mux.HandleFunc("/api/log/self", func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Query().Get("type") {
+		case "1":
+			_, _ = w.Write([]byte(`{"success":true,"message":"","data":{"items":[{"id":10,"quota":50000000,"created_at":1700000100}],"total":1}}`))
+		case "2":
+			_, _ = w.Write([]byte(`{"success":true,"message":"","data":{"items":[{"id":20,"quota":1250000,"created_at":1700000200,"token_id":1},{"id":21,"quota":2500000,"created_at":1700000300,"token_id":1}],"total":2}}`))
+		default:
+			t.Fatalf("unexpected log type %q", r.URL.Query().Get("type"))
+		}
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	c := New()
+	ch := &connector.Channel{SiteURL: srv.URL}
+	sess := &connector.AuthSession{AccessToken: "tok", UserID: "1"}
+	start := time.Unix(1700000000, 0)
+	end := time.Unix(1700001000, 0)
+
+	ledger, err := c.GetRechargeLedger(context.Background(), ch, sess)
+	if err != nil {
+		t.Fatalf("GetRechargeLedger: %v", err)
+	}
+	if ledger.TotalCompletedAmount != 100 || ledger.CompletedOrders != 1 || !ledger.Complete {
+		t.Fatalf("ledger = %#v", ledger)
+	}
+
+	stats, err := c.GetUsagePageStatsForRange(context.Background(), ch, sess, start, end)
+	if err != nil {
+		t.Fatalf("GetUsagePageStatsForRange: %v", err)
+	}
+	if stats.ActualCost != 7.5 || stats.Cost != 7.5 || stats.Requests != 2 {
+		t.Fatalf("stats = %#v", stats)
+	}
+
+	var collected []connector.UsageRecord
+	err = c.CollectUsageRecordsForRange(context.Background(), ch, sess, start, end, func(page []connector.UsageRecord) error {
+		collected = append(collected, page...)
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("CollectUsageRecordsForRange: %v", err)
+	}
+	if len(collected) != 2 || collected[0].ActualCost != 2.5 || collected[1].ActualCost != 5.0 {
+		t.Fatalf("collected = %#v", collected)
 	}
 }
