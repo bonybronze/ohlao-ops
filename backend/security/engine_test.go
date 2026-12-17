@@ -363,6 +363,30 @@ func TestBuildIPSuspicionVerdictEvidenceBased(t *testing.T) {
 			t.Fatalf("unexpected verdict: kind=%s label=%s hint=%s", kind, label, hint)
 		}
 	})
+
+	t.Run("login password brute force", func(t *testing.T) {
+		item := &SuspiciousIPItem{
+			ClientIP:    "43.255.119.17",
+			Auth401Hits: 29,
+			Reasons:     []string{"登录密码接口连续失败 29 次 (401/429)"},
+		}
+		kind, label, hint := buildIPSuspicionVerdict(item)
+		if kind != "auth_brute" || !strings.Contains(label, "撞库爆破") || !strings.Contains(hint, "登录密码接口返回 401/429 共 29 次") {
+			t.Fatalf("unexpected verdict: kind=%s label=%s hint=%s", kind, label, hint)
+		}
+	})
+
+	t.Run("token refresh flood", func(t *testing.T) {
+		item := &SuspiciousIPItem{
+			ClientIP:    "198.51.100.16",
+			Auth401Hits: 300,
+			Reasons:     []string{"令牌刷新接口高频失败 300 次（均值 30.0 次/分）"},
+		}
+		kind, label, hint := buildIPSuspicionVerdict(item)
+		if kind != "refresh_flood" || !strings.Contains(label, "令牌刷新") || !strings.Contains(hint, "300 次") {
+			t.Fatalf("unexpected verdict: kind=%s label=%s hint=%s", kind, label, hint)
+		}
+	})
 }
 
 func TestDefaultWindow24hAndNoiseCalibration(t *testing.T) {

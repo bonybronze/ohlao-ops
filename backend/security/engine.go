@@ -1050,17 +1050,23 @@ func (e *Engine) collectSub2Risks(
 					if loginFails >= loginThresh*3 {
 						sev = SeverityCritical
 					}
+					summaryText := fmt.Sprintf("IP %s 触发登录密码鉴权失败 %d 次（阈值 %d，活跃 %d 分钟）。", ip, loginFails, loginThresh, activeMins)
+					effectiveThresh := float64(loginThresh)
+					if loginFails < loginThresh {
+						summaryText = fmt.Sprintf("IP %s 触发登录密码鉴权短时集中失败 %d 次（短时阈值 15 次/≤5 分钟，活跃 %d 分钟）。", ip, loginFails, activeMins)
+						effectiveThresh = 15
+					}
 					appendAlert(ThreatAlert{
 						Fingerprint:  "sub2_auth_brute:" + ip,
 						Category:     CategoryBruteForce,
 						Severity:     sev,
 						Title:        fmt.Sprintf("Sub2API 账号密码爆破攻击 (%s)", ip),
-						Summary:      fmt.Sprintf("IP %s 触发登录密码鉴权失败 %d 次（阈值 %d，活跃 %d 分钟）。", ip, loginFails, loginThresh, activeMins),
+						Summary:      summaryText,
 						PlainExplain: "攻击者在高频撞库猜测用户邮箱和密码（已排除普通网页标签页过期 Token 自动刷新）。",
 						ActionGuide:  fmt.Sprintf("建议确认 Nginx 已挂载 sub2api-risk-guard 认证限流，并将攻击 IP 加入黑名单：deny %s;。", ip),
 						Target:       ip,
 						MetricValue:  float64(loginFails),
-						Threshold:    float64(loginThresh),
+						Threshold:    effectiveThresh,
 						LastSeenAt:   latest.Time,
 					})
 				} else if isRefreshFlood {
@@ -2528,12 +2534,15 @@ func buildIPSuspicionVerdict(item *SuspiciousIPItem) (kind, label, hint string) 
 		}
 		return "ops_login_brute", "OPS 后台登录爆破", fmt.Sprintf("该 IP 对 OPS 管理后台连续登录失败 %d 次；建议确认密码强度并尽快封禁。", item.OPSLoginFailures)
 	}
-	if hasIPReasonPrefix(item.Reasons, "登录/令牌接口") {
-		return "auth_brute", "登录/Token 爆破", fmt.Sprintf("该 IP 登录或刷新令牌接口返回 401/429 共 %d 次，正常 API 调用 %d 次；%s", item.Auth401Hits, item.UsageRequests, func() string {
+	if hasIPReasonPrefix(item.Reasons, "令牌刷新接口") {
+		return "refresh_flood", "令牌刷新异常洪水", fmt.Sprintf("该 IP 令牌刷新接口返回 401/429 共 %d 次，正常 API 调用 %d 次；多为客户端或脚本卡死在死循环刷新失效令牌。", item.Auth401Hits, item.UsageRequests)
+	}
+	if hasIPReasonPrefix(item.Reasons, "登录密码接口") || hasIPReasonPrefix(item.Reasons, "登录/令牌接口") || item.Auth401Hits >= 15 {
+		return "auth_brute", "登录密码撞库爆破", fmt.Sprintf("该 IP 登录密码接口返回 401/429 共 %d 次，正常 API 调用 %d 次；%s", item.Auth401Hits, item.UsageRequests, func() string {
 			if item.UsageRequests == 0 && item.HistoricalUsage30d == 0 {
-				return "近 30 天无任何正常调用，可判定为账号密码或 Token 撞库，建议直接封禁。"
+				return "近 30 天无任何正常调用，可判定为账号密码撞库爆破，建议直接封禁。"
 			}
-			return "该 IP 存在正常业务调用记录，可能是客户端 Token 失效后异常循环刷新，建议先核对用户再处理。"
+			return "该 IP 存在正常业务调用记录，可能是客户端登录凭据失效后循环重试，建议先核对用户再处理。"
 		}())
 	}
 	groupHits := item.GroupDeletedHits + item.ModelNotAllowedHits
