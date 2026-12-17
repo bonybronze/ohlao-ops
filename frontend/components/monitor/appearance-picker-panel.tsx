@@ -65,6 +65,7 @@ export default function AppearancePickerPanel() {
     <div ref={containerRef}>
       <UiAppearancePicker
         inline
+        hideMode
         mode={mode}
         design={design}
         palette={palette}

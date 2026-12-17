@@ -1175,11 +1175,12 @@ html[data-ui-font-size] {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), var(--ui-overlay-shadow);
 }
 
-.ops-appearance-picker .ui-ap-section:has(> .ui-ap-mode-row) {
+.ops-appearance-picker .ui-ap-section:has(> .ui-ap-mode-row),
+.ops-appearance-picker .ui-ap-mode-icons {
   display: none;
 }
 
-.ops-appearance-picker :is(.ui-ap-tab, .ui-ap-card, .ui-ap-palette-card, .ui-ap-stop-btn) {
+.ops-appearance-picker :is(.ui-ap-tab, .ui-ap-card, .ui-ap-palette-card, .ui-ap-stop-btn, .ui-ap-swatch-dot, .ui-ap-seg-btn) {
   transition-duration: var(--ops-motion-fast);
   transition-property: background-color, border-color, box-shadow, color, opacity, transform;
   transition-timing-function: var(--ops-ease-emphasized);

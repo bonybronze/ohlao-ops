@@ -19,6 +19,7 @@ vi.mock("next-themes", () => ({
 
 const mockSetFontSize = vi.fn()
 const mockSetDesign = vi.fn()
+const mockSetPalette = vi.fn()
 const mockApplyAppearanceBundle = vi.fn()
 const mockResetAppearance = vi.fn()
 
@@ -72,7 +73,7 @@ vi.mock("@/components/theme-provider", () => ({
     font: "geist",
     fontSize: 16,
     setDesign: mockSetDesign,
-    setPalette: vi.fn(),
+    setPalette: mockSetPalette,
     setDensity: vi.fn(),
     setFont: vi.fn(),
     setFontSize: mockSetFontSize,
@@ -219,9 +220,10 @@ describe("MonitorHeader top-right migrated actions", () => {
     expect(screen.queryByRole("button", { name: "安全退出桌面端" })).not.toBeInTheDocument()
   })
 
-  it("opens visual theme cards picker on click and updates font size via horizontal slider", async () => {
+  it("opens visual theme cards picker on click and updates font size and palette via compact controls", async () => {
     mockSetFontSize.mockClear()
     mockSetDesign.mockClear()
+    mockSetPalette.mockClear()
     mockUseSystemCapabilities.mockReturnValue({
       data: {
         sub2api_connected: true,
@@ -246,16 +248,18 @@ describe("MonitorHeader top-right migrated actions", () => {
 
     fireEvent.click(trigger)
     expect(trigger).toHaveAttribute("aria-expanded", "true")
-    expect(await screen.findByRole("dialog", { name: "外观设置" })).toBeInTheDocument()
-    const slider = await screen.findByRole("slider", { name: "调整全站字体大小" }, { timeout: 5000 })
-    expect(screen.getAllByText("黑金流光").length).toBeGreaterThanOrEqual(2)
+    const dialog = await screen.findByRole("dialog", { name: "外观设置" })
+    expect(dialog).toBeInTheDocument()
+    const largeFontButton = await screen.findByRole("button", { name: "大号" }, { timeout: 5000 })
+    expect(screen.getByRole("button", { name: "黑金流光" })).toBeInTheDocument()
+    // 深浅模式切换保持在顶栏独立小图标，不在面板内重复渲染
+    expect(dialog.querySelector(".ui-ap-mode-icons")).toBeNull()
 
-    fireEvent.change(slider, { target: { value: "18" } })
+    fireEvent.click(largeFontButton)
     expect(mockSetFontSize).toHaveBeenCalledWith(18)
 
-    fireEvent.click(screen.getByRole("tab", { name: "风格" }))
-    fireEvent.click(screen.getByText("硬朗仪表"))
-    expect(mockSetDesign).toHaveBeenCalledWith("industrial")
+    fireEvent.click(screen.getByRole("button", { name: "冰川青蓝" }))
+    expect(mockSetPalette).toHaveBeenCalledWith("glacier")
   })
 
   it("applies the full curated combination preset while keeping mode toggle outside the panel", async () => {
@@ -360,7 +364,7 @@ describe("MonitorHeader top-right migrated actions", () => {
     const trigger = screen.getByRole("button", { name: "外观与主题" })
     fireEvent.click(trigger)
     const dialog = await screen.findByRole("dialog", { name: "外观设置" })
-    await screen.findByRole("slider", { name: "调整全站字体大小" }, { timeout: 5000 })
+    await screen.findByRole("button", { name: "大号" }, { timeout: 5000 })
     await waitFor(() => {
       expect(dialog.contains(document.activeElement)).toBe(true)
     })
