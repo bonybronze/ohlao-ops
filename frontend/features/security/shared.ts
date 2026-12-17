@@ -16,6 +16,8 @@ export const WINDOW_OPTIONS = [
   { value: "1h", label: "1 小时" },
   { value: "6h", label: "6 小时" },
   { value: "24h", label: "24 小时" },
+  { value: "7d", label: "7 天" },
+  { value: "30d", label: "30 天" },
 ] as const
 
 export function severityBadgeClass(sev: SecuritySeverity | string) {

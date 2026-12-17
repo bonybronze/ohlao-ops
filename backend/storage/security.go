@@ -122,6 +122,7 @@ func (s *SecurityStore) UpsertEventWithChange(in SecurityEvent) (*SecurityEvent,
 		return &in, SecurityEventChange{Created: true}, nil
 	}
 	now := time.Now()
+	explicitLastSeen := !in.LastSeenAt.IsZero()
 	if in.LastSeenAt.IsZero() {
 		in.LastSeenAt = now
 	}
@@ -174,6 +175,15 @@ func (s *SecurityStore) UpsertEventWithChange(in SecurityEvent) (*SecurityEvent,
 		}
 	}
 
+	occurrenceExpr := any(gorm.Expr("security_events.occurrence_count + 1"))
+	if explicitLastSeen {
+		occurrenceExpr = gorm.Expr(
+			"CASE WHEN security_events.status = 'resolved' OR security_events.last_seen_at < ? OR security_events.metric_value < ? THEN security_events.occurrence_count + 1 ELSE security_events.occurrence_count END",
+			in.LastSeenAt,
+			in.MetricValue,
+		)
+	}
+
 	assignments := []clause.Assignment{
 		{Column: clause.Column{Name: "category"}, Value: in.Category},
 		{Column: clause.Column{Name: "severity"}, Value: in.Severity},
@@ -184,7 +194,7 @@ func (s *SecurityStore) UpsertEventWithChange(in SecurityEvent) (*SecurityEvent,
 		{Column: clause.Column{Name: "target"}, Value: in.Target},
 		{Column: clause.Column{Name: "metric_value"}, Value: in.MetricValue},
 		{Column: clause.Column{Name: "threshold"}, Value: in.Threshold},
-		{Column: clause.Column{Name: "occurrence_count"}, Value: gorm.Expr("security_events.occurrence_count + 1")},
+		{Column: clause.Column{Name: "occurrence_count"}, Value: occurrenceExpr},
 		{Column: clause.Column{Name: "last_seen_at"}, Value: in.LastSeenAt},
 		{Column: clause.Column{Name: "updated_at"}, Value: now},
 		{Column: clause.Column{Name: "acknowledged"}, Value: acked},

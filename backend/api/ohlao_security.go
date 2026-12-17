@@ -58,7 +58,10 @@ func RunScheduledSecurityGuard(ctx context.Context, d *Deps) error {
 	return err
 }
 
-const securityOverviewCacheTTL = 10 * time.Second
+const (
+	securityOverviewCacheTTL     = 10 * time.Second
+	securityOverviewLongCacheTTL = 45 * time.Second
+)
 
 type securityOverviewCacheEntry struct {
 	expiresAt time.Time
@@ -83,7 +86,7 @@ func invalidateSecurityOverviewCache(d *Deps) {
 }
 
 func getCachedSecurityOverview(d *Deps, windowRaw string, force bool, reqCtx context.Context) (*security.OverviewResponse, error) {
-	windowKey, _, _ := security.ParseWindow(windowRaw)
+	windowKey, _, dur := security.ParseWindow(windowRaw)
 
 	d.securityOverviewMu.Lock()
 	if !force && d.securityOverviewCache != nil {
@@ -114,7 +117,13 @@ func getCachedSecurityOverview(d *Deps, windowRaw string, force bool, reqCtx con
 	if baseCtx == nil {
 		baseCtx = context.Background()
 	}
-	scanCtx, cancel := context.WithTimeout(baseCtx, 15*time.Second)
+	scanTimeout := 15 * time.Second
+	cacheTTL := securityOverviewCacheTTL
+	if dur > 24*time.Hour {
+		scanTimeout = 25 * time.Second
+		cacheTTL = securityOverviewLongCacheTTL
+	}
+	scanCtx, cancel := context.WithTimeout(baseCtx, scanTimeout)
 	overview, err := buildSecurityEngine(d).Scan(scanCtx, windowKey)
 	cancel()
 
@@ -133,7 +142,7 @@ func getCachedSecurityOverview(d *Deps, windowRaw string, force bool, reqCtx con
 			}
 		}
 		d.securityOverviewCache[windowKey] = securityOverviewCacheEntry{
-			expiresAt: now.Add(securityOverviewCacheTTL),
+			expiresAt: now.Add(cacheTTL),
 			overview:  overview,
 		}
 	}

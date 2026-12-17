@@ -396,6 +396,63 @@ func TestDefaultWindow24hAndNoiseCalibration(t *testing.T) {
 	if key, _, dur := ParseWindow("1h"); key != "1h" || dur != time.Hour {
 		t.Fatalf("expected explicit 1h window, got %s (%v)", key, dur)
 	}
+	if key, label, dur := ParseWindow("7d"); key != "7d" || label != "近 7 天" || dur != 7*24*time.Hour {
+		t.Fatalf("expected 7d window, got %s %s (%v)", key, label, dur)
+	}
+	if key, label, dur := ParseWindow("30d"); key != "30d" || label != "近 30 天" || dur != 30*24*time.Hour {
+		t.Fatalf("expected 30d window, got %s %s (%v)", key, label, dur)
+	}
+
+	// Nginx CIDR aggregation collapses >=3 IPs in the same /24 into a single subnet rule.
+	deny := buildNginxDenySnippet([]string{
+		"198.51.100.1", "198.51.100.2", "198.51.100.3", "198.51.100.4", "203.0.113.9",
+	})
+	if deny != "deny 198.51.100.0/24; deny 203.0.113.9;" {
+		t.Fatalf("unexpected aggregated nginx deny snippet: %q", deny)
+	}
+	if !isLikelyBrowserUA("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/159.0.0.0 Safari/537.36") {
+		t.Fatalf("expected browser UA to be detected as browser")
+	}
+	if isLikelyBrowserUA("Go-http-client/2.0") || isLikelyBrowserUA("curl/8.19.0") || isLikelyBrowserUA("python-requests/2.34.2") {
+		t.Fatalf("expected CLI/script UA not to be classified as browser")
+	}
+
+	// Non-existent account spray vs real account compromise verdicts & risk levels.
+	sprayIP := &SuspiciousIPItem{
+		ClientIP:        "198.51.100.55",
+		Auth401Hits:     29,
+		TargetAccounts:  []string{"admin@sub2api.local (不存在 ×29)"},
+		SampleUserAgent: "Go-http-client/2.0",
+		Reasons:         []string{"盲扫不存在账号 29 次 (Go-http-client/2.0)"},
+		LastSeenAt:      time.Now().Add(-5 * time.Hour),
+	}
+	kind, label, hint := buildIPSuspicionVerdict(sprayIP)
+	sprayIP.VerdictKind = kind
+	if kind != "nonexistent_account_spray" || !strings.Contains(label, "不存在账号") || !strings.Contains(hint, "admin@sub2api.local") {
+		t.Fatalf("unexpected nonexistent spray verdict: kind=%s label=%s hint=%s", kind, label, hint)
+	}
+	if risk := classifySuspiciousIPRiskForWindow(sprayIP, DefaultPolicy(), 24*time.Hour); risk != SeverityInfo {
+		t.Fatalf("expected subsided nonexistent spray IP to be info, got %s", risk)
+	}
+
+	realCompromised := &SuspiciousIPItem{
+		ClientIP:         "203.0.113.44",
+		Auth401Hits:      12,
+		LoginSuccessHits: 2,
+		MatchedUserCount: 1,
+		TargetAccounts:   []string{"victim@example.com (#42·user 败12/成2)"},
+		SampleUserAgent:  "python-requests/2.34.2",
+		Reasons:          []string{"撞击站内真实账号 1 个（失败 12 次）"},
+		LastSeenAt:       time.Now(),
+	}
+	kind, label, _ = buildIPSuspicionVerdict(realCompromised)
+	realCompromised.VerdictKind = kind
+	if kind != "auth_real_account_compromise" || !strings.Contains(label, "撞破") {
+		t.Fatalf("expected real compromise verdict, got kind=%s label=%s", kind, label)
+	}
+	if risk := classifySuspiciousIPRiskForWindow(realCompromised, DefaultPolicy(), 24*time.Hour); risk != SeverityCritical {
+		t.Fatalf("expected critical risk for suspected account compromise, got %s", risk)
+	}
 
 	// Cloudflare edge IPs must be recognized so CF Worker / CDN IP rotation does not false-positive Key abuse.
 	for _, cfIP := range []string{"104.22.197.120", "162.159.108.88", "172.64.213.40", "172.70.123.11"} {

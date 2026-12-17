@@ -1,7 +1,7 @@
 # OPS
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Release: v1.9.2](https://img.shields.io/badge/Release-v1.9.2-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.9.2)
+[![Release: v1.9.3](https://img.shields.io/badge/Release-v1.9.3-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.9.3)
 ![QQ交流群: 260789529](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-260789529-12B7F5.svg)
 
 API 中转站全栈运维、**双轨成本核算**、价格风控、安全防护与无人值守调控工作台（MIT License）。采用 **Go 单体二进制内嵌 React 19 前端** 架构，运行期零 Node.js 依赖，通过多架构 Docker 镜像常驻后台，使用浏览器跨平台管理。
@@ -104,7 +104,7 @@ API 中转站全栈运维、**双轨成本核算**、价格风控、安全防护
 | **Sub2API 同机共享** | `docker compose -f deploy/docker-compose.sub2api-shared.yml up -d` | 内网零公网暴露直连同机 Sub2API（推荐） |
 
 > 首次部署先执行 `cp .env.example .env` 修改 `APP_SECRET`、`ADMIN_PASSWORD` 与 `OPS_DATABASE_PASSWORD`。
-> 预构建多架构镜像 `docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.9.2`。如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
+> 预构建多架构镜像 `docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.9.3`。如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
 > 从 v1.7.5 起停止维护和分发桌面客户端。关闭浏览器不影响服务端监测；生产推荐 PostgreSQL。
 
 ---
@@ -123,7 +123,9 @@ python scripts/release.py verify
 - 详细文档：[快速开始](docs/quickstart.md) · [Sub2API 联动教程](docs/sub2api-integration.md) · [反向代理与子路径](docs/reverse-proxy.md) · [系统架构](docs/architecture.md) · [部署说明](deploy/README.md) · [模块约定](DESIGN.md) · [安全报告](SECURITY.md)
 
 <details>
-<summary>历史版本更新记录（v1.1.0 ~ v1.9.2）</summary>
+<summary>历史版本更新记录（v1.1.0 ~ v1.9.3）</summary>
+
+- **v1.9.3** 安全防护中心升级：抓出真实撞库目标账号与客户端证据、自动聚合并降噪不存在默认邮箱盲扫、支持 7 天 / 30 天长窗口：① **精准还原「撞什么、撞哪个账号」**：从 `audit_logs.request_body` 提取登录目标邮箱并联动 `users` 表判定真实站内账号（含 User ID / 角色 / 是否撞破成功）或不存在默认邮箱，同步采集命中路径与客户端 UA，并在告警卡与可疑 IP 榜直显目标账号、来源 IP、UA 及一键复制 `/24` 聚合 Nginx 封禁规则；② **消除盲扫默认邮箱刷屏**：将多代理 IP 盲扫 `admin@sub2api.local` 等不存在邮箱自动聚合成单条「提示」总览卡，仅在命中站内真实账号（尤其是管理员账号或出现失败后成功登录疑似撞破）时才按目标账号拉响高危/严重告警；③ **放长监控时间窗口至 `7d / 30d`**：新增「7 天 / 30 天」长周期视角，同步完成多表阈值长窗口校准（批量注册、人工调账、Key 多网段复用与支付取消刷单）及长周期查询超时/缓存优化，并修复 `occurrence_count` 在旧事件无新增命中时仍随巡检递增的问题。
 
 - **v1.9.2** 安全防护雷达默认 24 小时与实盘流量降噪校准、`AI-Design-System v1.23.0` 升级：① **全链路默认 24 小时窗口**：后端解析、定时巡检与前端安全页/工作台默认切换为 `24h`（保留 `15m / 1h / 6h` 按需切换）；② **实盘样本降噪校准**：移除正常高频业务调用入榜/标高危逻辑并对老客户偶发低占比错误增加良性豁免，消除正常付费用户误报；按统计窗口弹性缩放阈值并引入峰值流速门控（区分真实 DDoS / 高频 Key 字典爆破与低速匀速脚本重试）；拆分 `auth.login` 登录密码爆破与 `auth.token.refresh` 过期标签页刷新并统一撞库归因与短时阈值文案；Key 多 IP 复用自动排除 Cloudflare 边缘 IP 并按 `/24`（IPv6 `/48`）归并；低速旧分组探测、日常人工调账与已平息超 2 小时的历史瞬时告警均做降噪分级；③ **外观组件升级**：升级 `@ai-design-system/*` 至 `v1.23.0`，适配外观选择器与主题预览。
 

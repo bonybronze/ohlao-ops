@@ -41,23 +41,28 @@ type DefenseCard struct {
 }
 
 type ThreatAlert struct {
-	ID              uint       `json:"id,omitempty"`
-	Fingerprint     string     `json:"fingerprint"`
-	Category        string     `json:"category"`
-	CategoryLabel   string     `json:"category_label"`
-	Severity        string     `json:"severity"`
-	Title           string     `json:"title"`
-	Summary         string     `json:"summary"`
-	PlainExplain    string     `json:"plain_explain"`
-	ActionGuide     string     `json:"action_guide"`
-	Target          string     `json:"target,omitempty"`
-	MetricValue     float64    `json:"metric_value"`
-	Threshold       float64    `json:"threshold"`
-	OccurrenceCount int64      `json:"occurrence_count"`
-	Acknowledged    bool       `json:"acknowledged"`
-	FirstSeenAt     time.Time  `json:"first_seen_at"`
-	LastSeenAt      time.Time  `json:"last_seen_at"`
-	NotifiedAt      *time.Time `json:"notified_at,omitempty"`
+	ID               uint       `json:"id,omitempty"`
+	Fingerprint      string     `json:"fingerprint"`
+	Category         string     `json:"category"`
+	CategoryLabel    string     `json:"category_label"`
+	Severity         string     `json:"severity"`
+	Title            string     `json:"title"`
+	Summary          string     `json:"summary"`
+	PlainExplain     string     `json:"plain_explain"`
+	ActionGuide      string     `json:"action_guide"`
+	Target           string     `json:"target,omitempty"`
+	TargetAccounts   []string   `json:"target_accounts,omitempty"`
+	SourceIPs        []string   `json:"source_ips,omitempty"`
+	SamplePath       string     `json:"sample_path,omitempty"`
+	SampleUserAgent  string     `json:"sample_user_agent,omitempty"`
+	NginxDenySnippet string     `json:"nginx_deny_snippet,omitempty"`
+	MetricValue      float64    `json:"metric_value"`
+	Threshold        float64    `json:"threshold"`
+	OccurrenceCount  int64      `json:"occurrence_count"`
+	Acknowledged     bool       `json:"acknowledged"`
+	FirstSeenAt      time.Time  `json:"first_seen_at"`
+	LastSeenAt       time.Time  `json:"last_seen_at"`
+	NotifiedAt       *time.Time `json:"notified_at,omitempty"`
 }
 
 type SuspiciousIPItem struct {
@@ -65,16 +70,21 @@ type SuspiciousIPItem struct {
 	TotalHits           int64     `json:"total_hits"`
 	RejectHits          int64     `json:"reject_hits"`
 	Auth401Hits         int64     `json:"auth_401_hits"`
+	LoginSuccessHits    int64     `json:"login_success_hits,omitempty"`
 	InvalidKeyHits      int64     `json:"invalid_key_hits"`
 	DisabledKeyHits     int64     `json:"disabled_key_hits,omitempty"`
 	MissingKeyHits      int64     `json:"missing_key_hits,omitempty"`
 	DistinctKeyCount    int64     `json:"distinct_key_count,omitempty"`
 	DistinctUserCount   int64     `json:"distinct_user_count,omitempty"`
+	MatchedUserCount    int64     `json:"matched_user_count,omitempty"`
 	DeletedKeyHits      int64     `json:"deleted_key_hits,omitempty"`
 	ActiveMinutes       int64     `json:"active_minutes,omitempty"`
 	PeakHitsPerMin      int64     `json:"peak_hits_per_min,omitempty"`
 	HistoricalUsage30d  int64     `json:"historical_usage_30d,omitempty"`
 	RouteFamilies       []string  `json:"route_families,omitempty"`
+	TargetAccounts      []string  `json:"target_accounts,omitempty"`
+	SamplePath          string    `json:"sample_path,omitempty"`
+	SampleUserAgent     string    `json:"sample_user_agent,omitempty"`
 	GroupDeletedHits    int64     `json:"group_deleted_hits"`
 	ModelNotAllowedHits int64     `json:"model_not_allowed_hits"`
 	UsageRequests       int64     `json:"usage_requests"`
@@ -137,7 +147,9 @@ type AdminAuditItem struct {
 
 type KeyAbuseItem struct {
 	APIKeyID      int64     `json:"api_key_id"`
+	APIKeyName    string    `json:"api_key_name,omitempty"`
 	UserID        int64     `json:"user_id"`
+	UserEmail     string    `json:"user_email,omitempty"`
 	DistinctIPs   int64     `json:"distinct_ips"`
 	Requests      int64     `json:"requests"`
 	ActualCostUSD float64   `json:"actual_cost_usd"`
