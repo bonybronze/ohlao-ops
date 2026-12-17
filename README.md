@@ -1,7 +1,7 @@
 # OPS
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Release: v1.9.1](https://img.shields.io/badge/Release-v1.9.1-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.9.1)
+[![Release: v1.9.2](https://img.shields.io/badge/Release-v1.9.2-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.9.2)
 ![QQ交流群: 260789529](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-260789529-12B7F5.svg)
 
 API 中转运维、安全防护、动态调度与双轨核账工作台（MIT License）。支持 **纯上游独立运行** 与 **Sub2API / NewAPI 深度联动**，通过多架构 Docker 镜像常驻运行，使用浏览器管理。
@@ -60,7 +60,7 @@ API 中转运维、安全防护、动态调度与双轨核账工作台（MIT Lic
 | **Sub2API 同机共享** | `docker compose -f deploy/docker-compose.sub2api-shared.yml up -d` | 内网零公网暴露直连同机 Sub2API（推荐） |
 
 > 首次部署先执行 `cp .env.example .env` 修改 `APP_SECRET`、`ADMIN_PASSWORD` 与 `OPS_DATABASE_PASSWORD`。
-> 预构建多架构镜像 `docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.9.0`。如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
+> 预构建多架构镜像 `docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.9.2`。如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
 > 从 v1.7.5 起停止维护和分发桌面客户端。关闭浏览器不影响服务端监测；生产推荐 PostgreSQL。
 
 ---
@@ -79,7 +79,9 @@ python scripts/release.py verify
 - 详细文档：[快速开始](docs/quickstart.md) · [Sub2API 联动教程](docs/sub2api-integration.md) · [反向代理与子路径](docs/reverse-proxy.md) · [系统架构](docs/architecture.md) · [部署说明](deploy/README.md) · [模块约定](DESIGN.md) · [安全报告](SECURITY.md)
 
 <details>
-<summary>历史版本更新记录（v1.1.0 ~ v1.9.1）</summary>
+<summary>历史版本更新记录（v1.1.0 ~ v1.9.2）</summary>
+
+- **v1.9.2** 安全防护雷达默认 24 小时与实盘流量降噪校准、`AI-Design-System v1.23.0` 升级：① **全链路默认 24 小时窗口**：后端解析、定时巡检与前端安全页/工作台默认切换为 `24h`（保留 `15m / 1h / 6h` 按需切换）；② **实盘样本降噪校准**：移除正常高频业务调用入榜/标高危逻辑并对老客户偶发低占比错误增加良性豁免，消除正常付费用户误报；按统计窗口弹性缩放阈值并引入峰值流速门控（区分真实 DDoS / 高频 Key 字典爆破与低速匀速脚本重试）；拆分 `auth.login` 登录密码爆破与 `auth.token.refresh` 过期标签页刷新并统一撞库归因与短时阈值文案；Key 多 IP 复用自动排除 Cloudflare 边缘 IP 并按 `/24`（IPv6 `/48`）归并；低速旧分组探测、日常人工调账与已平息超 2 小时的历史瞬时告警均做降噪分级；③ **外观组件升级**：升级 `@ai-design-system/*` 至 `v1.23.0`，适配外观选择器与主题预览。
 
 - **v1.9.1** 开源品牌与脱敏收口、安全可疑 IP 精准归因、模型广场采集完整性保护：① **安全防护可疑 IP 证据化精准归因**：拆分 `invalid_api_key` / `api_key_disabled` / `api_key_required` 三类拒绝原因，叠加 `ops_ingress_reject_aggregates` 单分钟真实峰值/活跃分钟桶/路径族、近 30 天 `usage_logs` 历史正常调用及可选 `ops_error_logs` Key 前缀/已删 Key 归属，彻底替换模糊猜测文案，精准区分「老客户端失效 Key 重试」「已停用 Key 持续调用」「无鉴权裸请求」「失效 Key 匀速重试（陌生 IP）」与「高频 Key 爆破/字典扫描」，并按真实爆发速率分级；② **模型广场采集完整性保护（吸收 PR #12 核心改进）**：在 NewAPI / Sub2API / 微象连接器补齐分页截断、业务失败（NewAPI `success:false`、Sub2API 缺 `code`）与空条目信号检测，采集不完整时保留上次目录避免误报下架，同时兼容空分组与重复条目幂等去重；③ **开源命名统一为 `OPS` 与隐私审计加固**：默认应用标题、导出文件名、默认密钥前缀、操作审计与文档统一收口为 `OPS`（100% 兼容历史路由、表名与已暂停账号前缀），移除源码默认个人邮箱兜底与测试夹具真实站点名，并在 `scripts/release.py audit` 新增个人邮箱与本地路径防泄漏检查。
 
