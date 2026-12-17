@@ -833,6 +833,10 @@ func (e *Engine) collectSub2Risks(
 				if len(candidateIPs) > 0 {
 					rejectAccountsByIP = fetchIngressRejectAccountsByIPs(ctx, db, since, qTimeout, candidateIPs, has["users"], has["api_keys"])
 				}
+				auditUsersByIP := map[string]ipAuditUserEvidence{}
+				if has["audit_logs"] && len(candidateIPs) > 0 {
+					auditUsersByIP = fetchKnownAuditUsersByIPs(ctx, db, qTimeout, candidateIPs, has["users"])
+				}
 
 				invalidThresh := scaleThresholdInt(policy.InvalidKeyRejectThreshold, dur)
 				burstThresh := scaleThresholdInt(policy.IPBurstRequestsThreshold, dur)
@@ -854,6 +858,7 @@ func (e *Engine) collectSub2Risks(
 					winUsage := windowUsageByIP[ip]
 					histUsage := histUsageByIP[ip]
 					keyEv := keyEvidenceByIP[ip]
+					auditEv := auditUsersByIP[ip]
 					distinctKeys := st.distinctKeys
 					if keyEv.distinctKeyPrefixes > distinctKeys {
 						distinctKeys = keyEv.distinctKeyPrefixes
@@ -878,6 +883,7 @@ func (e *Engine) collectSub2Risks(
 						HistoricalUsage30d:  histUsage,
 						UsageRequests:       winUsage,
 						RouteFamilies:       routes,
+						KnownAuditUsers:     auditEv.activeUsers,
 						GroupDeletedHits:    st.groupDeleted,
 						ModelNotAllowedHits: st.modelNotAllowed,
 						LastSeenAt:          st.lastSeen,
@@ -885,8 +891,10 @@ func (e *Engine) collectSub2Risks(
 					verdictKind, verdictLabel, verdictHint := buildIPSuspicionVerdict(probeItem)
 
 					// 仅真正具备爆发速率或多 Key 枚举的恶意行为才触发爆破/洪水告警；
+					// 若 IP 在 audit_logs 有活跃老客户后台登录记录，高频突刺单独标为「关联老客户 IP 高频报错（慎封）」，避免误封；
 					// 低速匀速失效脚本（1-4 次/分）高累计时仅收入可疑 IP 榜作降噪参考，不误报爆破或严重 DDoS。
 					isRealKeyBrute := verdictKind == "key_brute_force" && st.invalidKey >= policy.InvalidKeyRejectThreshold
+					isKnownClientBurst := verdictKind == "old_client_burst" && st.invalidKey >= policy.InvalidKeyRejectThreshold
 					isRealFlood := st.total >= burstThresh && st.peakPerMin >= 30
 					isModelEnum := st.modelNotAllowed >= 30 || (st.groupDeleted >= invalidThresh && winUsage == 0 && histUsage == 0 && st.peakPerMin >= 10)
 					isNotableNoise := st.total >= invalidThresh
@@ -898,7 +906,7 @@ func (e *Engine) collectSub2Risks(
 						deletedProbeTotal += st.groupDeleted
 					}
 
-					if !isRealKeyBrute && !isRealFlood && !isModelEnum && !isNotableNoise {
+					if !isRealKeyBrute && !isKnownClientBurst && !isRealFlood && !isModelEnum && !isNotableNoise {
 						continue
 					}
 
@@ -936,6 +944,12 @@ func (e *Engine) collectSub2Risks(
 						if len(keyEv.sampleTargets) > 0 {
 							item.TargetAccounts = mergeUniqueStrings(item.TargetAccounts, keyEv.sampleTargets)
 						}
+						if len(auditEv.disabledUsers) > 0 {
+							item.TargetAccounts = mergeUniqueStrings(item.TargetAccounts, auditEv.disabledUsers)
+						}
+						if len(auditEv.activeUsers) > 0 {
+							item.KnownAuditUsers = mergeUniqueStrings(item.KnownAuditUsers, auditEv.activeUsers)
+						}
 						if item.SamplePath == "" && keyEv.samplePath != "" {
 							item.SamplePath = keyEv.samplePath
 						}
@@ -947,7 +961,7 @@ func (e *Engine) collectSub2Risks(
 						if st.lastSeen.After(item.LastSeenAt) {
 							item.LastSeenAt = st.lastSeen
 						}
-						if st.onlyInvalid >= invalidThresh || isRealKeyBrute {
+						if st.onlyInvalid >= invalidThresh || isRealKeyBrute || isKnownClientBurst {
 							addIPReason(item, fmt.Sprintf("无效 Key 请求 %d 次（峰值 %d/分）", st.onlyInvalid, st.peakPerMin))
 						} else if st.invalidKey >= invalidThresh {
 							switch {
@@ -986,7 +1000,36 @@ func (e *Engine) collectSub2Risks(
 							PlainExplain:     verdictHint,
 							ActionGuide:      actionGuide,
 							Target:           ip,
-							TargetAccounts:   mergeUniqueStrings(rejectAccountsByIP[ip], keyEv.sampleTargets),
+							TargetAccounts:   mergeUniqueStrings(mergeUniqueStrings(rejectAccountsByIP[ip], keyEv.sampleTargets), auditEv.disabledUsers),
+							SourceIPs:        []string{fmt.Sprintf("%s (×%d)", ip, st.invalidKey)},
+							SamplePath:       samplePath,
+							SampleUserAgent:  keyEv.sampleUA,
+							NginxDenySnippet: fmt.Sprintf("deny %s;", ip),
+							MetricValue:      float64(st.invalidKey),
+							Threshold:        float64(policy.InvalidKeyRejectThreshold),
+							LastSeenAt:       st.lastSeen,
+						})
+					} else if isKnownClientBurst {
+						sev := SeverityInfo
+						activeNow := !st.lastSeen.IsZero() && now.Sub(st.lastSeen) <= 2*time.Hour
+						if activeNow {
+							sev = SeverityWarning
+						}
+						samplePath := keyEv.samplePath
+						if samplePath == "" && len(routes) > 0 {
+							samplePath = strings.Join(routes, "/")
+						}
+						knownLabel := strings.Join(auditEv.activeUsers, "、")
+						appendAlert(ThreatAlert{
+							Fingerprint:      "sub2_known_client_key_burst:" + ip,
+							Category:         CategoryBruteForce,
+							Severity:         sev,
+							Title:            fmt.Sprintf("关联老客户 IP 高频失效 Key 报错（%s · 慎封）", ip),
+							Summary:          fmt.Sprintf("窗口内累计鉴权拒绝 %d 次（峰值 %d 次/分，活跃 %d 分钟）；该 IP 在审计日志中曾关联活跃用户：%s。", st.invalidKey, st.peakPerMin, st.activeMins, knownLabel),
+							PlainExplain:     verdictHint,
+							ActionGuide:      fmt.Sprintf("请勿直接盲封，先核实 %s 是否填错 Key 并发重试或与他人共用代理节点；确认异常后再执行 deny %s;。", knownLabel, ip),
+							Target:           ip,
+							TargetAccounts:   mergeUniqueStrings(auditEv.activeUsers, auditEv.disabledUsers),
 							SourceIPs:        []string{fmt.Sprintf("%s (×%d)", ip, st.invalidKey)},
 							SamplePath:       samplePath,
 							SampleUserAgent:  keyEv.sampleUA,
@@ -1063,7 +1106,7 @@ func (e *Engine) collectSub2Risks(
 					COUNT(*) FILTER (WHERE a.action IN ('auth.login', 'auth.login.2fa') AND a.status_code = 200)::bigint AS login_ok,
 					COUNT(*) FILTER (WHERE a.action = 'auth.token.refresh' AND a.status_code IN (401, 403, 429))::bigint AS refresh_fails,
 					COUNT(DISTINCT date_trunc('minute', a.created_at)) FILTER (WHERE a.status_code IN (401, 403, 429))::bigint AS active_mins,
-					COALESCE(MAX(NULLIF(LEFT(TRIM(a.user_agent), 64), '')) FILTER (WHERE a.status_code IN (401, 403, 429)), '') AS sample_ua,
+					COALESCE(MAX(NULLIF(LEFT(TRIM(a.user_agent), 160), '')) FILTER (WHERE a.status_code IN (401, 403, 429)), '') AS sample_ua,
 					MAX(a.created_at) FILTER (WHERE a.status_code IN (401, 403, 429)) AS last_fail_at
 				FROM audit_logs a
 				WHERE a.created_at >= $1
@@ -1076,7 +1119,7 @@ func (e *Engine) collectSub2Risks(
 				ORDER BY login_fails DESC, refresh_fails DESC
 				LIMIT 300
 			)
-			SELECT agg.client_ip, agg.target_email, 0::bigint, '', agg.sample_path,
+			SELECT agg.client_ip, agg.target_email, 0::bigint, '', '', false, agg.sample_path,
 			       agg.login_fails, agg.login_ok, agg.refresh_fails, agg.active_mins, agg.sample_ua, agg.last_fail_at
 			FROM agg`
 		if has["users"] {
@@ -1097,7 +1140,7 @@ func (e *Engine) collectSub2Risks(
 					COUNT(*) FILTER (WHERE a.action IN ('auth.login', 'auth.login.2fa') AND a.status_code = 200)::bigint AS login_ok,
 					COUNT(*) FILTER (WHERE a.action = 'auth.token.refresh' AND a.status_code IN (401, 403, 429))::bigint AS refresh_fails,
 					COUNT(DISTINCT date_trunc('minute', a.created_at)) FILTER (WHERE a.status_code IN (401, 403, 429))::bigint AS active_mins,
-					COALESCE(MAX(NULLIF(LEFT(TRIM(a.user_agent), 64), '')) FILTER (WHERE a.status_code IN (401, 403, 429)), '') AS sample_ua,
+					COALESCE(MAX(NULLIF(LEFT(TRIM(a.user_agent), 160), '')) FILTER (WHERE a.status_code IN (401, 403, 429)), '') AS sample_ua,
 					MAX(a.created_at) FILTER (WHERE a.status_code IN (401, 403, 429)) AS last_fail_at
 				FROM audit_logs a
 				WHERE a.created_at >= $1
@@ -1112,10 +1155,11 @@ func (e *Engine) collectSub2Risks(
 			)
 			SELECT agg.client_ip, agg.target_email,
 			       COALESCE(u.id, 0)::bigint, COALESCE(u.role, ''),
+			       COALESCE(LOWER(TRIM(u.status)), ''), (u.deleted_at IS NOT NULL),
 			       agg.sample_path, agg.login_fails, agg.login_ok, agg.refresh_fails,
 			       agg.active_mins, agg.sample_ua, agg.last_fail_at
 			FROM agg
-			LEFT JOIN users u ON u.deleted_at IS NULL AND agg.target_email <> '' AND LOWER(u.email) = agg.target_email`
+			LEFT JOIN users u ON agg.target_email <> '' AND LOWER(u.email) = agg.target_email`
 		}
 		rows, err := db.QueryContext(qCtx, authSQL, since)
 		if err == nil {
@@ -1124,6 +1168,8 @@ func (e *Engine) collectSub2Risks(
 				email        string
 				userID       int64
 				role         string
+				status       string
+				deleted      bool
 				path         string
 				loginFails   int64
 				loginOK      int64
@@ -1136,6 +1182,8 @@ func (e *Engine) collectSub2Risks(
 				email            string
 				userID           int64
 				role             string
+				status           string
+				deleted          bool
 				totalFails       int64
 				totalOK          int64
 				activeMins       int64
@@ -1158,6 +1206,7 @@ func (e *Engine) collectSub2Risks(
 				sampleUA          string
 				lastFail          time.Time
 				matchedUsers      map[string]int64
+				disabledUsers     map[string]int64
 				targetDetails     []authAttemptRow
 				nonExistentFails  int64
 			}
@@ -1167,12 +1216,13 @@ func (e *Engine) collectSub2Risks(
 			for rows.Next() {
 				var r authAttemptRow
 				var latest sql.NullTime
-				if err := rows.Scan(&r.ip, &r.email, &r.userID, &r.role, &r.path, &r.loginFails, &r.loginOK, &r.refreshFails, &r.activeMins, &r.ua, &latest); err != nil {
+				if err := rows.Scan(&r.ip, &r.email, &r.userID, &r.role, &r.status, &r.deleted, &r.path, &r.loginFails, &r.loginOK, &r.refreshFails, &r.activeMins, &r.ua, &latest); err != nil {
 					continue
 				}
 				r.ip = strings.TrimSpace(r.ip)
 				r.email = strings.TrimSpace(strings.ToLower(r.email))
 				r.role = strings.TrimSpace(strings.ToLower(r.role))
+				r.status = strings.TrimSpace(strings.ToLower(r.status))
 				r.path = strings.TrimSpace(r.path)
 				r.ua = strings.TrimSpace(r.ua)
 				if latest.Valid {
@@ -1181,11 +1231,13 @@ func (e *Engine) collectSub2Risks(
 				if r.ip == "" || (isTrustedIP != nil && isTrustedIP(r.ip)) {
 					continue
 				}
+				isRowInactive := isUserAccountInactive(r.status, r.deleted)
 				ipSt := byIP[r.ip]
 				if ipSt == nil {
 					ipSt = &ipAuthAgg{
-						ip:           r.ip,
-						matchedUsers: map[string]int64{},
+						ip:            r.ip,
+						matchedUsers:  map[string]int64{},
+						disabledUsers: map[string]int64{},
 					}
 					byIP[r.ip] = ipSt
 				}
@@ -1197,6 +1249,9 @@ func (e *Engine) collectSub2Risks(
 					ipSt.targetDetails = append(ipSt.targetDetails, r)
 					if r.userID > 0 {
 						ipSt.matchedUsers[r.email] = r.userID
+						if isRowInactive {
+							ipSt.disabledUsers[r.email] = r.userID
+						}
 					} else {
 						ipSt.nonExistentFails += r.loginFails
 					}
@@ -1225,6 +1280,8 @@ func (e *Engine) collectSub2Risks(
 							email:      accKey,
 							userID:     r.userID,
 							role:       r.role,
+							status:     r.status,
+							deleted:    r.deleted,
 							ipFails:    map[string]int64{},
 							ipOK:       map[string]int64{},
 							uas:        map[string]struct{}{},
@@ -1232,9 +1289,11 @@ func (e *Engine) collectSub2Risks(
 						}
 						byAccount[accKey] = acc
 					}
-					if r.userID > 0 && acc.userID == 0 {
+					if r.userID > 0 && (acc.userID == 0 || (isUserAccountInactive(acc.status, acc.deleted) && !isRowInactive)) {
 						acc.userID = r.userID
 						acc.role = r.role
+						acc.status = r.status
+						acc.deleted = r.deleted
 					}
 					acc.totalFails += r.loginFails
 					acc.totalOK += r.loginOK
@@ -1250,7 +1309,8 @@ func (e *Engine) collectSub2Risks(
 					if r.lastFail.After(acc.lastFail) {
 						acc.lastFail = r.lastFail
 					}
-					if r.loginFails >= 8 && r.loginOK > 0 {
+					// 非浏览器脚本失败 >=8 且成功 >=1 判疑似撞破；正常浏览器 UA 需失败显著高于成功（>=12 且 >2×成功）避免把反复输错密码后正常登录的本人误判
+					if r.loginOK > 0 && ((!isLikelyBrowserUA(r.ua) && r.loginFails >= 8) || (r.loginFails >= 12 && r.loginFails > r.loginOK*2)) {
 						acc.suspiciousWinIPs = append(acc.suspiciousWinIPs, r.ip)
 					}
 				}
@@ -1300,8 +1360,10 @@ func (e *Engine) collectSub2Risks(
 
 				for _, acc := range realAccs {
 					isAdmin := acc.role == "admin"
-					// 跳过普通用户浏览器偶发输错密码后正常登录的情况
-					if !isAdmin && !acc.hasNonBrowserUA && acc.totalFails < 15 && len(acc.suspiciousWinIPs) == 0 && (acc.totalOK >= 2 || len(acc.ipFails) <= 1) {
+					isInactive := isUserAccountInactive(acc.status, acc.deleted)
+					statusLabel := userAccountStatusLabel(acc.status, acc.deleted)
+					// 跳过普通活跃用户浏览器偶发输错密码后多次正常登录的情况（如自动填表/切代理反复登录）
+					if !isAdmin && !isInactive && !acc.hasNonBrowserUA && len(acc.suspiciousWinIPs) == 0 && (acc.totalOK >= 2 || (acc.totalFails < 15 && len(acc.ipFails) <= 1)) {
 						continue
 					}
 					realThresh := int64(10)
@@ -1324,7 +1386,9 @@ func (e *Engine) collectSub2Risks(
 					}
 					suspectedCompromised := len(acc.suspiciousWinIPs) > 0
 					sev := SeverityWarning
-					if suspectedCompromised || (isAdmin && (acc.totalOK > 0 || acc.totalFails >= 15)) {
+					if isInactive && !isAdmin {
+						sev = SeverityInfo
+					} else if suspectedCompromised || (isAdmin && (acc.totalOK > 0 || acc.totalFails >= 15)) {
 						sev = SeverityCritical
 					} else if isAdmin || acc.totalFails >= 20 || len(acc.ipFails) >= 3 || acc.hasNonBrowserUA {
 						sev = SeverityHigh
@@ -1333,24 +1397,44 @@ func (e *Engine) collectSub2Risks(
 					titlePrefix := "真实账号登录撞库"
 					if isAdmin {
 						titlePrefix = "真实管理员账号撞库"
+					} else if isInactive {
+						titlePrefix = "已禁用账号登录异常"
+						if acc.deleted {
+							titlePrefix = "已删除账号登录异常"
+						}
 					}
-					title := fmt.Sprintf("%s：%s（#%d · %s）", titlePrefix, acc.email, acc.userID, roleText)
-					if suspectedCompromised {
+					statusSuffix := ""
+					if statusLabel != "" {
+						statusSuffix = " · " + statusLabel
+					}
+					title := fmt.Sprintf("%s：%s（#%d · %s%s）", titlePrefix, acc.email, acc.userID, roleText, statusSuffix)
+					if isInactive && !isAdmin {
+						title += fmt.Sprintf("【%s】", statusLabel)
+					} else if suspectedCompromised {
 						title += "【疑似已撞破】"
 					}
-					targetTag := fmt.Sprintf("%s (用户 #%d · %s · 失败 %d / 成功 %d)", acc.email, acc.userID, roleText, acc.totalFails, acc.totalOK)
+					targetTag := fmt.Sprintf("%s (用户 #%d · %s%s · 失败 %d / 成功 %d)", acc.email, acc.userID, roleText, statusSuffix, acc.totalFails, acc.totalOK)
 					denySnippet := buildNginxDenySnippet(rawIPs)
 					summary := fmt.Sprintf(
-						"共 %d 个来源 IP 对 %s 发起 %d 次失败登录（同期成功 %d 次，活跃 %d 分钟）；目标为本站真实账号 #%d（%s）；主要客户端：%s。",
-						len(acc.ipFails), acc.samplePath, acc.totalFails, acc.totalOK, acc.activeMins, acc.userID, roleText, uaSummary,
+						"共 %d 个来源 IP 对 %s 发起 %d 次失败登录（同期成功 %d 次，活跃 %d 分钟）；目标为本站账号 #%d（%s%s）；主要客户端：%s。",
+						len(acc.ipFails), acc.samplePath, acc.totalFails, acc.totalOK, acc.activeMins, acc.userID, roleText, statusSuffix, uaSummary,
 					)
-					plainExplain := fmt.Sprintf("攻击目标 %s 是本站真实存在的%s账号（User #%d）。", acc.email, roleText, acc.userID)
-					if suspectedCompromised {
+					plainExplain := fmt.Sprintf("攻击目标 %s 是本站%s账号（User #%d）。", acc.email, roleText, acc.userID)
+					if isInactive {
+						if suspectedCompromised {
+							plainExplain += fmt.Sprintf("该账号当前已处于「%s」状态（无法继续登录）；历史上同 IP（%s）曾在多次失败后出现 200 成功登录，已自动降级为提示留档。", statusLabel, strings.Join(acc.suspiciousWinIPs, ", "))
+						} else {
+							plainExplain += fmt.Sprintf("该账号当前已处于「%s」状态，无法被继续登录，已自动降级为提示留档。", statusLabel)
+						}
+					} else if suspectedCompromised {
 						plainExplain += fmt.Sprintf("同一来源 IP（%s）在多次密码失败后出现 200 登录成功，存在极高撞破风险！", strings.Join(acc.suspiciousWinIPs, ", "))
 					} else {
 						plainExplain += "暂未观测到攻击 IP 撞破成功，但目标账号已暴露在撞库名单中。"
 					}
 					actionGuide := fmt.Sprintf("立即核查用户 #%d（%s）的近期登录记录与余额/Key 变动，强制改密并开启 2FA；封禁来源：%s", acc.userID, acc.email, denySnippet)
+					if isInactive {
+						actionGuide = fmt.Sprintf("账号 #%d 已%s；如尚未拉黑来源 IP，可按需封禁以防换号再试：%s", acc.userID, statusLabel, denySnippet)
+					}
 					appendAlert(ThreatAlert{
 						Fingerprint:      "sub2_auth_real_account:" + acc.email,
 						Category:         CategoryBruteForce,
@@ -1447,7 +1531,7 @@ func (e *Engine) collectSub2Risks(
 					}
 					isRefreshFlood := ipSt.refreshFails >= refreshFloodThresh && refreshAvgPerMin >= 10
 					hitsReal := len(ipSt.matchedUsers) > 0
-					isNotableRealIP := hitsReal && (ipSt.loginFails >= 8 || (!isLikelyBrowserUA(ipSt.sampleUA) && ipSt.loginFails >= 5))
+					isNotableRealIP := hitsReal && ((!isLikelyBrowserUA(ipSt.sampleUA) && ipSt.loginFails >= 5) || (ipSt.loginFails >= 12 && ipSt.loginFails > ipSt.loginOK*2) || (ipSt.loginFails >= 8 && ipSt.loginOK == 0))
 					isNotableSprayIP := !hitsReal && ipSt.loginFails >= 15
 					if !isRefreshFlood && !isNotableRealIP && !isNotableSprayIP {
 						continue
@@ -1474,6 +1558,10 @@ func (e *Engine) collectSub2Risks(
 							if roleTag == "" {
 								roleTag = "user"
 							}
+							stTag := userAccountStatusLabel(td.status, td.deleted)
+							if stTag != "" {
+								roleTag += "·" + stTag
+							}
 							if td.loginOK > 0 {
 								accTags = append(accTags, fmt.Sprintf("%s (#%d·%s 败%d/成%d)", em, td.userID, roleTag, td.loginFails, td.loginOK))
 							} else {
@@ -1490,6 +1578,7 @@ func (e *Engine) collectSub2Risks(
 							item.Auth401Hits += ipSt.loginFails
 							item.LoginSuccessHits += ipSt.loginOK
 							item.MatchedUserCount += int64(len(ipSt.matchedUsers))
+							item.DisabledTargetCount += int64(len(ipSt.disabledUsers))
 							item.TargetAccounts = mergeUniqueStrings(item.TargetAccounts, accTags)
 							if ipSt.activeMins > item.ActiveMinutes {
 								item.ActiveMinutes = ipSt.activeMins
@@ -3052,6 +3141,107 @@ func fetchHistoricalUsageByIPs(ctx context.Context, db *sql.DB, since time.Time,
 	return out
 }
 
+type ipAuditUserEvidence struct {
+	activeUsers   []string
+	disabledUsers []string
+	activeOKHits  int64
+}
+
+func isUserAccountInactive(status string, deleted bool) bool {
+	if deleted {
+		return true
+	}
+	s := strings.ToLower(strings.TrimSpace(status))
+	return s != "" && s != "active"
+}
+
+func userAccountStatusLabel(status string, deleted bool) string {
+	if deleted {
+		return "已删除"
+	}
+	switch strings.ToLower(strings.TrimSpace(status)) {
+	case "", "active":
+		return ""
+	case "disabled", "banned":
+		return "已禁用"
+	default:
+		return strings.TrimSpace(status)
+	}
+}
+
+// fetchKnownAuditUsersByIPs 关联 audit_logs 中 status_code=200 的历史已认证操作记录与 users 状态，
+// 区分活跃老客户 IP（防误封）与曾关联已禁用/已删除账号的 IP（绝不用于豁免）。
+func fetchKnownAuditUsersByIPs(ctx context.Context, db *sql.DB, timeout time.Duration, ips []string, hasUsers bool) map[string]ipAuditUserEvidence {
+	out := map[string]ipAuditUserEvidence{}
+	if db == nil || len(ips) == 0 {
+		return out
+	}
+	if len(ips) > 40 {
+		ips = ips[:40]
+	}
+	qCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	args := make([]any, 0, len(ips))
+	for _, ip := range ips {
+		args = append(args, ip)
+	}
+	q := fmt.Sprintf(`
+		SELECT COALESCE(a.client_ip, ''), a.actor_user_id::bigint,
+		       COALESCE(NULLIF(TRIM(a.actor_email), ''), '') AS email,
+		       'active' AS status, false AS is_deleted,
+		       COUNT(*)::bigint AS ok_cnt
+		FROM audit_logs a
+		WHERE a.client_ip IN (%s) AND a.status_code = 200 AND a.actor_user_id > 0
+		GROUP BY 1, 2, 3
+		ORDER BY 1, ok_cnt DESC`, buildSQLInPlaceholders(1, len(ips)))
+	if hasUsers {
+		q = fmt.Sprintf(`
+		SELECT COALESCE(a.client_ip, ''), a.actor_user_id::bigint,
+		       COALESCE(NULLIF(TRIM(u.email), ''), NULLIF(TRIM(a.actor_email), ''), '') AS email,
+		       COALESCE(LOWER(TRIM(u.status)), '') AS status,
+		       (u.deleted_at IS NOT NULL) AS is_deleted,
+		       COUNT(*)::bigint AS ok_cnt
+		FROM audit_logs a
+		LEFT JOIN users u ON u.id = a.actor_user_id
+		WHERE a.client_ip IN (%s) AND a.status_code = 200 AND a.actor_user_id > 0
+		GROUP BY 1, 2, 3, 4, 5
+		ORDER BY 1, ok_cnt DESC`, buildSQLInPlaceholders(1, len(ips)))
+	}
+	rows, err := db.QueryContext(qCtx, q, args...)
+	if err != nil {
+		return out
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var ip, email, status string
+		var uid, okCnt int64
+		var deleted bool
+		if rows.Scan(&ip, &uid, &email, &status, &deleted, &okCnt) != nil || ip == "" {
+			continue
+		}
+		ev := out[ip]
+		label := fmt.Sprintf("用户 #%d", uid)
+		if email != "" {
+			label = fmt.Sprintf("%s (#%d)", email, uid)
+		}
+		if isUserAccountInactive(status, deleted) {
+			if stLabel := userAccountStatusLabel(status, deleted); stLabel != "" {
+				label += " · " + stLabel
+			}
+			if len(ev.disabledUsers) < 4 {
+				ev.disabledUsers = append(ev.disabledUsers, label)
+			}
+		} else {
+			ev.activeOKHits += okCnt
+			if len(ev.activeUsers) < 4 {
+				ev.activeUsers = append(ev.activeUsers, label)
+			}
+		}
+		out[ip] = ev
+	}
+	return out
+}
+
 func fetchUserEmailMap(ctx context.Context, db *sql.DB, timeout time.Duration, ids []int64) map[int64]string {
 	out := map[int64]string{}
 	if db == nil || len(ids) == 0 {
@@ -3272,7 +3462,7 @@ func fetchKeyErrorEvidenceByIPs(ctx context.Context, db *sql.DB, since time.Time
 	}
 	uaExpr := "''"
 	if hasUA {
-		uaExpr = "COALESCE(MAX(NULLIF(LEFT(TRIM(user_agent), 64), '')), '')"
+		uaExpr = "COALESCE(MAX(NULLIF(LEFT(TRIM(user_agent), 160), '')), '')"
 	}
 	qCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
@@ -3345,7 +3535,13 @@ func classifySuspiciousIPRiskForWindow(item *SuspiciousIPItem, policy SecurityPo
 	if item.VerdictKind == "auth_real_account_compromise" {
 		return SeverityCritical
 	}
-	if item.VerdictKind == "nonexistent_account_spray" {
+	if item.VerdictKind == "nonexistent_account_spray" || item.VerdictKind == "auth_disabled_account" {
+		if item.LastSeenAt.IsZero() || time.Since(item.LastSeenAt) > 2*time.Hour {
+			return SeverityInfo
+		}
+		return SeverityWarning
+	}
+	if item.VerdictKind == "old_client_burst" {
 		if item.LastSeenAt.IsZero() || time.Since(item.LastSeenAt) > 2*time.Hour {
 			return SeverityInfo
 		}
@@ -3430,6 +3626,9 @@ func buildIPSuspicionVerdict(item *SuspiciousIPItem) (kind, label, hint string) 
 		if item.SampleUserAgent != "" {
 			uaNote = "，客户端 " + item.SampleUserAgent
 		}
+		if item.MatchedUserCount > 0 && item.DisabledTargetCount >= item.MatchedUserCount {
+			return "auth_disabled_account", "已禁用账号历史异常", fmt.Sprintf("该 IP 曾对 %d 个现已禁用/删除的账号触发登录失败 %d 次（成功 %d 次）%s%s；目标账号已无法登录，可按需封禁来源 IP 防止换号再试。", item.MatchedUserCount, item.Auth401Hits, item.LoginSuccessHits, targetsNote, uaNote)
+		}
 		if item.LoginSuccessHits > 0 && item.Auth401Hits >= 8 {
 			return "auth_real_account_compromise", "疑似撞破真实账号", fmt.Sprintf("该 IP 对站内 %d 个真实账号尝试登录失败 %d 次并出现 %d 次成功登录%s%s；存在极高被撞破风险，请立即核查账号安全！", item.MatchedUserCount, item.Auth401Hits, item.LoginSuccessHits, targetsNote, uaNote)
 		}
@@ -3509,15 +3708,22 @@ func buildIPSuspicionVerdict(item *SuspiciousIPItem) (kind, label, hint string) 
 			extra = "，" + cadence
 		}
 		switch {
-		case item.HistoricalUsage30d > 0 || usage > 0 || item.DeletedKeyHits > 0:
+		case len(item.KnownAuditUsers) > 0 && (item.PeakHitsPerMin >= 60 || item.DistinctKeyCount >= 3):
+			kind = "old_client_burst"
+			label = "关联老客户 IP 高频报错（慎封）"
+			hint = fmt.Sprintf("该 IP 在 audit_logs 中存在活跃用户正常登录/操作记录（%s），但窗口内短时爆发 invalid_api_key %d 次%s。可能是该老客户脚本填错 Key 并发重试，或与他人共用代理/机场节点，请先核实再决定是否封禁以免误伤。", strings.Join(item.KnownAuditUsers, "、"), invalid, extra)
+		case item.HistoricalUsage30d > 0 || usage > 0 || item.DeletedKeyHits > 0 || len(item.KnownAuditUsers) > 0:
 			kind = "old_client_retry"
 			label = "老客户端失效 Key 重试"
-			evidenceParts := make([]string, 0, 3)
+			evidenceParts := make([]string, 0, 4)
 			if usage > 0 {
 				evidenceParts = append(evidenceParts, fmt.Sprintf("当前窗口正常调用 %d 次", usage))
 			}
 			if item.HistoricalUsage30d > 0 {
 				evidenceParts = append(evidenceParts, fmt.Sprintf("近 30 天正常调用 %d 次", item.HistoricalUsage30d))
+			}
+			if len(item.KnownAuditUsers) > 0 {
+				evidenceParts = append(evidenceParts, fmt.Sprintf("审计日志关联活跃用户：%s", strings.Join(item.KnownAuditUsers, "、")))
 			}
 			if item.DeletedKeyHits > 0 {
 				evidenceParts = append(evidenceParts, fmt.Sprintf("命中已删 Key 记录 %d 次", item.DeletedKeyHits))

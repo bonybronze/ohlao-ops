@@ -454,6 +454,59 @@ func TestDefaultWindow24hAndNoiseCalibration(t *testing.T) {
 		t.Fatalf("expected critical risk for suspected account compromise, got %s", risk)
 	}
 
+	// Known active audit user IP with moderate invalid-key spike (e.g. Codex Desktop stale key) -> old_client_retry (not brute force).
+	knownClientModerate := &SuspiciousIPItem{
+		ClientIP:        "198.51.100.74",
+		RejectHits:      181,
+		InvalidKeyHits:  181,
+		PeakHitsPerMin:  21,
+		ActiveMinutes:   140,
+		KnownAuditUsers: []string{"regular@example.com (#772)"},
+	}
+	kind, label, hint = buildIPSuspicionVerdict(knownClientModerate)
+	if kind != "old_client_retry" || !strings.Contains(label, "老客户端") || !strings.Contains(hint, "regular@example.com") {
+		t.Fatalf("expected old_client_retry for known audit user IP, got kind=%s label=%s hint=%s", kind, label, hint)
+	}
+
+	// Known active audit user IP with sudden >=60/min burst -> old_client_burst (warn/info, never critical brute force).
+	knownClientBurst := &SuspiciousIPItem{
+		ClientIP:        "198.51.100.84",
+		RejectHits:      196,
+		InvalidKeyHits:  121,
+		PeakHitsPerMin:  121,
+		ActiveMinutes:   1,
+		KnownAuditUsers: []string{"owner@example.com (#1023)"},
+		LastSeenAt:      time.Now().Add(-48 * time.Hour),
+	}
+	kind, label, _ = buildIPSuspicionVerdict(knownClientBurst)
+	knownClientBurst.VerdictKind = kind
+	if kind != "old_client_burst" || !strings.Contains(label, "慎封") {
+		t.Fatalf("expected old_client_burst for known audit user burst, got kind=%s label=%s", kind, label)
+	}
+	if risk := classifySuspiciousIPRiskForWindow(knownClientBurst, DefaultPolicy(), 7*24*time.Hour); risk != SeverityInfo {
+		t.Fatalf("expected info for subsided old_client_burst, got %s", risk)
+	}
+
+	// Disabled target account -> auth_disabled_account (not critical compromise).
+	disabledTarget := &SuspiciousIPItem{
+		ClientIP:            "203.0.113.204",
+		Auth401Hits:         10,
+		LoginSuccessHits:    4,
+		MatchedUserCount:    1,
+		DisabledTargetCount: 1,
+		TargetAccounts:      []string{"probe@example.invalid (#1434·user·已禁用 败10/成4)"},
+		Reasons:             []string{"撞击站内真实账号 1 个（失败 10 次）"},
+		LastSeenAt:          time.Now().Add(-72 * time.Hour),
+	}
+	kind, label, _ = buildIPSuspicionVerdict(disabledTarget)
+	disabledTarget.VerdictKind = kind
+	if kind != "auth_disabled_account" || !strings.Contains(label, "已禁用") {
+		t.Fatalf("expected auth_disabled_account verdict, got kind=%s label=%s", kind, label)
+	}
+	if risk := classifySuspiciousIPRiskForWindow(disabledTarget, DefaultPolicy(), 7*24*time.Hour); risk != SeverityInfo {
+		t.Fatalf("expected info for subsided disabled-account IP, got %s", risk)
+	}
+
 	// Cloudflare edge IPs must be recognized so CF Worker / CDN IP rotation does not false-positive Key abuse.
 	for _, cfIP := range []string{"104.22.197.120", "162.159.108.88", "172.64.213.40", "172.70.123.11"} {
 		if !IsCloudflareEdgeIP(cfIP) {

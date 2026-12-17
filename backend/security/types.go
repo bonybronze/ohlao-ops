@@ -77,12 +77,14 @@ type SuspiciousIPItem struct {
 	DistinctKeyCount    int64     `json:"distinct_key_count,omitempty"`
 	DistinctUserCount   int64     `json:"distinct_user_count,omitempty"`
 	MatchedUserCount    int64     `json:"matched_user_count,omitempty"`
+	DisabledTargetCount int64     `json:"disabled_target_count,omitempty"`
 	DeletedKeyHits      int64     `json:"deleted_key_hits,omitempty"`
 	ActiveMinutes       int64     `json:"active_minutes,omitempty"`
 	PeakHitsPerMin      int64     `json:"peak_hits_per_min,omitempty"`
 	HistoricalUsage30d  int64     `json:"historical_usage_30d,omitempty"`
 	RouteFamilies       []string  `json:"route_families,omitempty"`
 	TargetAccounts      []string  `json:"target_accounts,omitempty"`
+	KnownAuditUsers     []string  `json:"known_audit_users,omitempty"`
 	SamplePath          string    `json:"sample_path,omitempty"`
 	SampleUserAgent     string    `json:"sample_user_agent,omitempty"`
 	GroupDeletedHits    int64     `json:"group_deleted_hits"`

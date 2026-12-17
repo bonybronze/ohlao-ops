@@ -115,6 +115,7 @@ const sampleOverview: SecurityOverviewResponse = {
       ops_blocked: false,
       risk_level: 'high',
       reasons: ['登录连续失败 120 次'],
+      known_audit_users: ['vip@example.com (#772)'],
       plain_hint: '高频 401 爆破',
       nginx_deny_snippet: 'deny 198.51.100.20;',
       last_seen_at: '2026-12-01T17:30:00Z',
@@ -222,6 +223,7 @@ describe('SecurityPage', () => {
     fireEvent.mouseDown(screen.getByRole('tab', { name: /可疑攻击 IP 榜/ }))
     fireEvent.click(screen.getByRole('tab', { name: /可疑攻击 IP 榜/ }))
     expect(screen.getByText('deny 198.51.100.20;')).toBeInTheDocument()
+    expect(screen.getByText('关联活跃用户: vip@example.com (#772)')).toBeInTheDocument()
 
     // 切到新手体检与 Sub2API 白话百科
     fireEvent.mouseDown(screen.getByRole('tab', { name: /新手体检与 Sub2API 白话百科/ }))

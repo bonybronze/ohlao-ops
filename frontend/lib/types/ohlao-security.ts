@@ -90,12 +90,14 @@ export interface SecuritySuspiciousIPItem {
   distinct_key_count?: number
   distinct_user_count?: number
   matched_user_count?: number
+  disabled_target_count?: number
   deleted_key_hits?: number
   active_minutes?: number
   peak_hits_per_min?: number
   historical_usage_30d?: number
   route_families?: string[]
   target_accounts?: string[]
+  known_audit_users?: string[]
   sample_path?: string
   sample_user_agent?: string
   group_deleted_hits?: number

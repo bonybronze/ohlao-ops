@@ -202,19 +202,22 @@ export function SecurityDetailTabs({
                   {(item.target_accounts?.length || item.sample_path || item.sample_user_agent || item.source_ips?.length) ? (
                     <div className="flex flex-wrap items-center gap-1.5 text-[0.75rem]">
                       {(item.target_accounts ?? []).map((acc) => {
-                        const isNonExistent = acc.includes("不存在")
+                        const isMuted = acc.includes("不存在") || acc.includes("已禁用") || acc.includes("已删除")
+                        const isKnownClientAlert = item.fingerprint.startsWith("sub2_known_client_key_burst:")
                         return (
                           <Badge
                             key={acc}
                             variant="outline"
                             className={cn(
                               "font-mono text-[0.75rem]",
-                              isNonExistent
+                              isMuted
                                 ? "border-border bg-muted/40 text-muted-foreground"
-                                : "border-danger/35 bg-danger/10 text-danger",
+                                : isKnownClientAlert
+                                  ? "border-success/35 bg-success/10 text-success"
+                                  : "border-danger/35 bg-danger/10 text-danger",
                             )}
                           >
-                            目标: {acc}
+                            {isKnownClientAlert && !isMuted ? "关联用户" : "目标"}: {acc}
                           </Badge>
                         )
                       })}
@@ -324,15 +327,24 @@ export function SecurityDetailTabs({
                       ))}
                     </div>
                     <p className="text-xs text-muted-foreground">{ip.plain_hint}</p>
-                    {(ip.target_accounts?.length || ip.sample_path || ip.sample_user_agent) ? (
+                    {(ip.known_audit_users?.length || ip.target_accounts?.length || ip.sample_path || ip.sample_user_agent) ? (
                       <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[0.75rem]">
+                        {(ip.known_audit_users ?? []).map((ku) => (
+                          <Badge
+                            key={`known-${ku}`}
+                            variant="outline"
+                            className="border-success/35 bg-success/10 font-mono text-[0.75rem] text-success"
+                          >
+                            关联活跃用户: {ku}
+                          </Badge>
+                        ))}
                         {(ip.target_accounts ?? []).map((acc) => (
                           <Badge
                             key={acc}
                             variant="outline"
                             className={cn(
                               "font-mono text-[0.75rem]",
-                              acc.includes("不存在")
+                              acc.includes("不存在") || acc.includes("已禁用") || acc.includes("已删除")
                                 ? "border-border bg-muted/35 text-muted-foreground"
                                 : "border-danger/35 bg-danger/10 text-danger",
                             )}
