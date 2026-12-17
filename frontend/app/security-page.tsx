@@ -28,7 +28,7 @@ import { SecurityPolicyDialog } from "@/features/security/security-policy-dialog
 
 export default function SecurityPage() {
   const { isMainInstance, selectedInstanceID } = useOpsWorkspace()
-  const [windowKey, setWindowKey] = useState<string>("1h")
+  const [windowKey, setWindowKey] = useState<string>("24h")
   const overview = useOHLaoSecurityOverview(windowKey, isMainInstance)
   const [selectedCategory, setSelectedCategory] = useState<string>("all")
   const [activeTab, setActiveTab] = useState<string>("threats")

@@ -54,7 +54,7 @@ func RunScheduledSecurityGuard(ctx context.Context, d *Deps) error {
 		return nil
 	}
 	engine := buildSecurityEngine(d)
-	_, err := engine.EvaluateAndNotify(ctx, "1h", false)
+	_, err := engine.EvaluateAndNotify(ctx, "24h", false)
 	return err
 }
 
@@ -150,7 +150,7 @@ func ohlaoSecurityOverview(c *gin.Context, d *Deps) {
 		fail(c, http.StatusServiceUnavailable, errors.New("security dependencies unavailable"))
 		return
 	}
-	window := c.DefaultQuery("window", "1h")
+	window := c.DefaultQuery("window", "24h")
 	force := c.Query("force") == "1" || strings.EqualFold(strings.TrimSpace(c.Query("force")), "true")
 	overview, err := getCachedSecurityOverview(d, window, force, c.Request.Context())
 	if err != nil {
@@ -230,7 +230,7 @@ func ohlaoScanSecurity(c *gin.Context, d *Deps) {
 	}
 	_ = c.ShouldBindJSON(&req)
 	if strings.TrimSpace(req.Window) == "" {
-		req.Window = c.DefaultQuery("window", "1h")
+		req.Window = c.DefaultQuery("window", "24h")
 	}
 	engine := buildSecurityEngine(d)
 	overview, err := engine.EvaluateAndNotify(c.Request.Context(), req.Window, req.Notify)

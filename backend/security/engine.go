@@ -63,13 +63,44 @@ func ParseWindow(raw string) (string, string, time.Duration) {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
 	case "15m":
 		return "15m", "近 15 分钟", 15 * time.Minute
+	case "1h":
+		return "1h", "近 1 小时", time.Hour
 	case "6h":
 		return "6h", "近 6 小时", 6 * time.Hour
-	case "24h":
-		return "24h", "近 24 小时", 24 * time.Hour
 	default:
-		return "1h", "近 1 小时", time.Hour
+		return "24h", "近 24 小时", 24 * time.Hour
 	}
+}
+
+func windowThresholdScale(dur time.Duration) float64 {
+	switch {
+	case dur <= 15*time.Minute:
+		return 0.5
+	case dur <= time.Hour:
+		return 1.0
+	case dur <= 6*time.Hour:
+		return 3.0
+	default:
+		return 6.0
+	}
+}
+
+func scaleThresholdInt(base int64, dur time.Duration) int64 {
+	if base <= 1 {
+		return base
+	}
+	scaled := int64(float64(base)*windowThresholdScale(dur) + 0.5)
+	if scaled < 1 {
+		return 1
+	}
+	return scaled
+}
+
+func scaleThresholdFloat(base float64, dur time.Duration) float64 {
+	if base <= 0 {
+		return base
+	}
+	return base * windowThresholdScale(dur)
 }
 
 func (e *Engine) Scan(ctx context.Context, windowRaw string) (*OverviewResponse, error) {
@@ -166,7 +197,26 @@ func (e *Engine) Scan(ctx context.Context, windowRaw string) (*OverviewResponse,
 			resp.Capabilities.Sub2APIError = err.Error()
 		} else if subDB != nil {
 			resp.Capabilities.Sub2APIConnected = true
-			e.collectSub2Risks(ctx, subDB, since, now, policy, resp, isTrustedIP, getIP, addIPReason, appendAlert)
+			e.collectSub2Risks(ctx, subDB, since, now, dur, policy, resp, isTrustedIP, getIP, addIPReason, appendAlert)
+		}
+	}
+
+	// 长窗口下（>2h）对已平息超过 2 小时的瞬时攻击类告警降级为历史预警，避免过时事件持续把当前安全分打成严重威胁
+	if dur > 2*time.Hour {
+		for i := range alerts {
+			a := &alerts[i]
+			if a.Category != CategoryDDoSFlood && a.Category != CategoryBruteForce && a.Category != CategoryScannerProbe {
+				continue
+			}
+			if a.LastSeenAt.IsZero() || now.Sub(a.LastSeenAt) <= 2*time.Hour {
+				continue
+			}
+			if a.Severity == SeverityCritical || a.Severity == SeverityHigh {
+				a.Severity = SeverityWarning
+				if !strings.Contains(a.Summary, "已平息") {
+					a.Summary += "（最近命中已超过 2 小时，当前已平息）"
+				}
+			}
 		}
 	}
 
@@ -174,7 +224,7 @@ func (e *Engine) Scan(ctx context.Context, windowRaw string) (*OverviewResponse,
 	for _, item := range ipAgg {
 		item.TotalHits = item.RejectHits + item.Auth401Hits + item.UsageRequests + int64(item.OPSLoginFailures)*10
 		item.VerdictKind, item.StatusLabel, item.PlainHint = buildIPSuspicionVerdict(item)
-		item.RiskLevel = classifySuspiciousIPRisk(item, policy)
+		item.RiskLevel = classifySuspiciousIPRiskForWindow(item, policy, dur)
 		resp.SuspiciousIPs = append(resp.SuspiciousIPs, *item)
 	}
 	sort.Slice(resp.SuspiciousIPs, func(i, j int) bool {
@@ -485,6 +535,7 @@ func (e *Engine) collectSub2Risks(
 	ctx context.Context,
 	db *sql.DB,
 	since, now time.Time,
+	dur time.Duration,
 	policy SecurityPolicy,
 	resp *OverviewResponse,
 	isTrustedIP func(string) bool,
@@ -742,15 +793,22 @@ func (e *Engine) collectSub2Risks(
 						}
 					})
 				}
-				// 批量补充近 30 天历史正常调用记录与（若可用）ops_error_logs 的 Key 前缀/已删 Key 归属
+				// 批量补充当前窗口与近 30 天历史正常调用记录及 ops_error_logs 的 Key 前缀/已删 Key 归属
+				windowUsageByIP := map[string]int64{}
 				histUsageByIP := map[string]int64{}
 				if has["usage_logs"] && len(candidateIPs) > 0 {
+					windowUsageByIP = fetchHistoricalUsageByIPs(ctx, db, since, candidateIPs)
 					histUsageByIP = fetchHistoricalUsageByIPs(ctx, db, now.Add(-30*24*time.Hour), candidateIPs)
 				}
 				keyEvidenceByIP := map[string]ipKeyErrorEvidence{}
 				if len(candidateIPs) > 0 {
 					keyEvidenceByIP = fetchKeyErrorEvidenceByIPs(ctx, db, since, candidateIPs)
 				}
+
+				invalidThresh := scaleThresholdInt(policy.InvalidKeyRejectThreshold, dur)
+				burstThresh := scaleThresholdInt(policy.IPBurstRequestsThreshold, dur)
+				deletedProbeThresh := scaleThresholdInt(200, dur)
+				deletedProbeTotal = 0
 
 				for ip, st := range perIP {
 					if st.total < 20 && st.invalidKey < 15 {
@@ -764,11 +822,55 @@ func (e *Engine) collectSub2Risks(
 						routes = append(routes, r)
 					}
 					sort.Strings(routes)
+					winUsage := windowUsageByIP[ip]
 					histUsage := histUsageByIP[ip]
 					keyEv := keyEvidenceByIP[ip]
 					distinctKeys := st.distinctKeys
 					if keyEv.distinctKeyPrefixes > distinctKeys {
 						distinctKeys = keyEv.distinctKeyPrefixes
+					}
+
+					// 已验证的正常付费/活跃老客户偶发少量配置偏差（如缺 Key、旧分组、失效旧设备）不报攻击也不入可疑榜
+					if isBenignRegularClientReject(st.total, st.peakPerMin, distinctKeys, winUsage, histUsage, burstThresh) {
+						continue
+					}
+
+					probeItem := &SuspiciousIPItem{
+						ClientIP:            ip,
+						RejectHits:          st.total,
+						InvalidKeyHits:      st.invalidKey,
+						DisabledKeyHits:     st.disabledKey,
+						MissingKeyHits:      st.missingKey,
+						DistinctKeyCount:    distinctKeys,
+						DistinctUserCount:   st.distinctUsers,
+						DeletedKeyHits:      keyEv.deletedKeyHits,
+						ActiveMinutes:       st.activeMins,
+						PeakHitsPerMin:      st.peakPerMin,
+						HistoricalUsage30d:  histUsage,
+						UsageRequests:       winUsage,
+						RouteFamilies:       routes,
+						GroupDeletedHits:    st.groupDeleted,
+						ModelNotAllowedHits: st.modelNotAllowed,
+						LastSeenAt:          st.lastSeen,
+					}
+					verdictKind, verdictLabel, verdictHint := buildIPSuspicionVerdict(probeItem)
+
+					// 仅真正具备爆发速率或多 Key 枚举的恶意行为才触发爆破/洪水告警；
+					// 低速匀速失效脚本（1-4 次/分）高累计时仅收入可疑 IP 榜作降噪参考，不误报爆破或严重 DDoS。
+					isRealKeyBrute := verdictKind == "key_brute_force" && st.invalidKey >= policy.InvalidKeyRejectThreshold
+					isRealFlood := st.total >= burstThresh && st.peakPerMin >= 30
+					isModelEnum := st.modelNotAllowed >= 30 || (st.groupDeleted >= invalidThresh && winUsage == 0 && histUsage == 0 && st.peakPerMin >= 10)
+					isNotableNoise := st.total >= invalidThresh
+
+					if st.modelNotAllowed > 0 {
+						deletedProbeTotal += st.modelNotAllowed
+					}
+					if st.groupDeleted > 0 && winUsage == 0 && histUsage == 0 && (st.peakPerMin >= 10 || st.groupDeleted >= invalidThresh) {
+						deletedProbeTotal += st.groupDeleted
+					}
+
+					if !isRealKeyBrute && !isRealFlood && !isModelEnum && !isNotableNoise {
+						continue
 					}
 
 					item := getIP(ip)
@@ -790,6 +892,9 @@ func (e *Engine) collectSub2Risks(
 						if st.peakPerMin > item.PeakHitsPerMin {
 							item.PeakHitsPerMin = st.peakPerMin
 						}
+						if winUsage > item.UsageRequests {
+							item.UsageRequests = winUsage
+						}
 						if histUsage > item.HistoricalUsage30d {
 							item.HistoricalUsage30d = histUsage
 						}
@@ -801,9 +906,9 @@ func (e *Engine) collectSub2Risks(
 						if st.lastSeen.After(item.LastSeenAt) {
 							item.LastSeenAt = st.lastSeen
 						}
-						if st.onlyInvalid >= policy.InvalidKeyRejectThreshold {
-							addIPReason(item, fmt.Sprintf("无效 Key 请求 %d 次", st.onlyInvalid))
-						} else if st.invalidKey >= policy.InvalidKeyRejectThreshold {
+						if st.onlyInvalid >= invalidThresh || isRealKeyBrute {
+							addIPReason(item, fmt.Sprintf("无效 Key 请求 %d 次（峰值 %d/分）", st.onlyInvalid, st.peakPerMin))
+						} else if st.invalidKey >= invalidThresh {
 							switch {
 							case st.disabledKey >= st.missingKey && st.disabledKey > 0:
 								addIPReason(item, fmt.Sprintf("已停用 Key 请求 %d 次", st.disabledKey))
@@ -813,38 +918,26 @@ func (e *Engine) collectSub2Risks(
 								addIPReason(item, fmt.Sprintf("无效/停用 Key 请求 %d 次", st.invalidKey))
 							}
 						}
-						if st.total >= policy.IPBurstRequestsThreshold {
-							addIPReason(item, fmt.Sprintf("网关拒绝 %d 次", st.total))
+						if isRealFlood {
+							addIPReason(item, fmt.Sprintf("网关拒绝洪水 %d 次（峰值 %d/分）", st.total, st.peakPerMin))
 						}
-						if st.deletedGrp > 30 {
+						if isModelEnum {
 							addIPReason(item, fmt.Sprintf("废弃分组/非法模型探测 %d 次", st.deletedGrp))
 						}
 					}
-					if st.invalidKey >= policy.InvalidKeyRejectThreshold {
-						verdictKind, verdictLabel, verdictHint := "", "", ""
-						if item != nil {
-							verdictKind, verdictLabel, verdictHint = buildIPSuspicionVerdict(item)
+					if isRealKeyBrute {
+						sev := SeverityHigh
+						if st.peakPerMin >= 40 || st.invalidKey >= policy.InvalidKeyRejectThreshold*3 {
+							sev = SeverityCritical
 						}
-						sev := SeverityWarning
-						if verdictKind == "key_brute_force" || st.invalidKey >= policy.InvalidKeyRejectThreshold*3 && (st.peakPerMin >= 15 || distinctKeys >= 3) {
-							sev = SeverityHigh
-						}
-						title := fmt.Sprintf("无效/停用 Key 高频重试（%s）", ip)
-						if verdictLabel != "" {
-							title = fmt.Sprintf("%s（%s）", verdictLabel, ip)
-						}
-						actionGuide := fmt.Sprintf("如确认非本人客户端或已通知失效，可在 Nginx 封禁降噪：deny %s;。", ip)
-						if verdictKind == "old_client_retry" || verdictKind == "disabled_known_key" {
-							actionGuide = fmt.Sprintf("该来源对应站内老客户或已停用 Key，请优先核实并通知用户更新/停用旧客户端，避免直接误封正常出口 IP（%s）。", ip)
-						} else if verdictKind == "key_brute_force" {
-							actionGuide = fmt.Sprintf("该来源表现为短时高频爆发或尝试多个不同 Key，建议立即在 Nginx/Cloudflare 封禁：deny %s;。", ip)
-						}
+						title := fmt.Sprintf("%s（%s）", verdictLabel, ip)
+						actionGuide := fmt.Sprintf("该来源表现为短时高频爆发或尝试多个不同 Key，建议立即在 Nginx/Cloudflare 封禁：deny %s;。", ip)
 						appendAlert(ThreatAlert{
 							Fingerprint:  "sub2_invalid_key_brute:" + ip,
 							Category:     CategoryBruteForce,
 							Severity:     sev,
 							Title:        title,
-							Summary:      fmt.Sprintf("窗口内累计鉴权拒绝 %d 次（阈值 %d，峰值 %d 次/分，活跃 %d 分钟，30天历史正常调用 %d 次）。", st.invalidKey, policy.InvalidKeyRejectThreshold, st.peakPerMin, st.activeMins, histUsage),
+							Summary:      fmt.Sprintf("窗口内累计鉴权拒绝 %d 次（峰值 %d 次/分，活跃 %d 分钟，30天历史正常调用 %d 次）。", st.invalidKey, st.peakPerMin, st.activeMins, histUsage),
 							PlainExplain: verdictHint,
 							ActionGuide:  actionGuide,
 							Target:       ip,
@@ -853,34 +946,34 @@ func (e *Engine) collectSub2Risks(
 							LastSeenAt:   st.lastSeen,
 						})
 					}
-					if st.total >= policy.IPBurstRequestsThreshold {
+					if isRealFlood {
 						appendAlert(ThreatAlert{
 							Fingerprint:  "sub2_cc_reject_flood:" + ip,
 							Category:     CategoryDDoSFlood,
 							Severity:     SeverityCritical,
 							Title:        fmt.Sprintf("检测到单 IP 高频无效请求洪水攻击 (%s)", ip),
-							Summary:      fmt.Sprintf("该 IP 被入口拦截高达 %d 次（阈值 %d）。", st.total, policy.IPBurstRequestsThreshold),
-							PlainExplain: "典型的应用层 CC/DDoS 攻击或失控机器人，大量垃圾请求撞击入口防火墙。",
+							Summary:      fmt.Sprintf("该 IP 被入口拦截高达 %d 次（阈值 %d，单分钟峰值 %d 次/分）。", st.total, burstThresh, st.peakPerMin),
+							PlainExplain: "典型的应用层 CC/DDoS 攻击或失控机器人，以高并发速率持续撞击入口防火墙。",
 							ActionGuide:  fmt.Sprintf("建议立即在 Nginx 或 Cloudflare WAF 封堵 IP：deny %s;。", ip),
 							Target:       ip,
 							MetricValue:  float64(st.total),
-							Threshold:    float64(policy.IPBurstRequestsThreshold),
+							Threshold:    float64(burstThresh),
 							LastSeenAt:   st.lastSeen,
 						})
 					}
 				}
-				if deletedProbeTotal >= 200 {
+				if deletedProbeTotal >= deletedProbeThresh {
 					appendAlert(ThreatAlert{
 						Fingerprint:  "sub2_scanner_deleted_probe",
 						Category:     CategoryScannerProbe,
 						Severity:     SeverityWarning,
-						Title:        fmt.Sprintf("废弃分组与非法模型撞库累计 %d 次", deletedProbeTotal),
-						Summary:      "大量请求指向已被删除的分组（group_deleted）或未授权模型（model_not_allowed）。",
-						PlainExplain: "说明外界有人在用字典枚举你站里隐藏的模型名/分组，或曾下架的旧渠道仍有客户端未下线。",
+						Title:        fmt.Sprintf("陌生来源非法模型/废弃分组探测累计 %d 次", deletedProbeTotal),
+						Summary:      "大量陌生来源请求指向未授权模型（model_not_allowed）或高频探测已删除分组（group_deleted）。",
+						PlainExplain: "说明外界有人在用字典枚举你站里隐藏的模型名/分组（已自动过滤老客户端低频残余请求）。",
 						ActionGuide:  "对照可疑 IP 榜排查来源，如为匿名扫描请开启 Cloudflare 拦截。",
 						Target:       "Ingress Scanner",
 						MetricValue:  float64(deletedProbeTotal),
-						Threshold:    200,
+						Threshold:    float64(deletedProbeThresh),
 						LastSeenAt:   now,
 					})
 				}
@@ -890,55 +983,98 @@ func (e *Engine) collectSub2Risks(
 		}
 	}
 
-	// C. 审计日志：登录 401/403 爆破 & 后台高危操作 (audit_logs)
+	// C. 审计日志：拆分登录密码爆破 (auth.login) 与浏览器过期令牌刷新 (auth.token.refresh)，避免过期标签页误报高危撞库
 	if has["audit_logs"] {
 		qCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
 		rows, err := db.QueryContext(qCtx, `
-			SELECT COALESCE(client_ip, ''), COUNT(*)::bigint, MAX(created_at)
+			SELECT COALESCE(client_ip, ''),
+			       COUNT(*) FILTER (WHERE action = 'auth.login')::bigint AS login_fails,
+			       COUNT(*) FILTER (WHERE action = 'auth.token.refresh')::bigint AS refresh_fails,
+			       COUNT(DISTINCT date_trunc('minute', created_at))::bigint AS active_mins,
+			       MAX(created_at)
 			FROM audit_logs
 			WHERE created_at >= $1
 			  AND action IN ('auth.login', 'auth.token.refresh')
 			  AND status_code IN (401, 403, 429)
 			  AND COALESCE(client_ip, '') <> ''
 			GROUP BY 1
-			HAVING COUNT(*) >= 15
-			ORDER BY 2 DESC
+			HAVING COUNT(*) FILTER (WHERE action = 'auth.login') >= 10
+			    OR COUNT(*) FILTER (WHERE action = 'auth.token.refresh') >= 60
+			ORDER BY 2 DESC, 3 DESC
 			LIMIT 20`, since)
 		if err == nil {
+			loginThresh := policy.BruteForce401Threshold / 2
+			if loginThresh < 20 {
+				loginThresh = 20
+			}
+			if dur > time.Hour && loginThresh < policy.BruteForce401Threshold {
+				loginThresh = policy.BruteForce401Threshold
+			}
+			refreshFloodThresh := scaleThresholdInt(policy.BruteForce401Threshold*4, dur)
 			for rows.Next() {
 				var ip string
-				var cnt int64
+				var loginFails, refreshFails, activeMins int64
 				var latest sql.NullTime
-				if err := rows.Scan(&ip, &cnt, &latest); err != nil {
+				if err := rows.Scan(&ip, &loginFails, &refreshFails, &activeMins, &latest); err != nil {
 					continue
 				}
 				if isTrustedIP != nil && isTrustedIP(ip) {
 					continue
 				}
+				// 真正的密码爆破：auth.login 失败达到阈值，或短时间内高频尝试密码
+				isLoginBrute := loginFails >= loginThresh || (loginFails >= 15 && activeMins > 0 && activeMins <= 5)
+				// 仅当刷新接口出现明显高并发洪水（非普通浏览器过期标签页慢速轮询）才视为异常
+				refreshAvgPerMin := float64(refreshFails)
+				if activeMins > 0 {
+					refreshAvgPerMin = float64(refreshFails) / float64(activeMins)
+				}
+				isRefreshFlood := refreshFails >= refreshFloodThresh && refreshAvgPerMin >= 10
+				if !isLoginBrute && !isRefreshFlood {
+					continue
+				}
 				item := getIP(ip)
 				if item != nil {
-					item.Auth401Hits += cnt
+					if isLoginBrute {
+						item.Auth401Hits += loginFails
+						addIPReason(item, fmt.Sprintf("登录密码接口连续失败 %d 次 (401/429)", loginFails))
+					} else {
+						item.Auth401Hits += refreshFails
+						addIPReason(item, fmt.Sprintf("令牌刷新接口高频失败 %d 次（均值 %.1f 次/分）", refreshFails, refreshAvgPerMin))
+					}
 					if latest.Valid && latest.Time.After(item.LastSeenAt) {
 						item.LastSeenAt = latest.Time
 					}
-					addIPReason(item, fmt.Sprintf("登录/令牌接口连续失败 %d 次 (401/429)", cnt))
 				}
-				if cnt >= policy.BruteForce401Threshold {
+				if isLoginBrute {
 					sev := SeverityHigh
-					if cnt >= policy.BruteForce401Threshold*3 {
+					if loginFails >= loginThresh*3 {
 						sev = SeverityCritical
 					}
 					appendAlert(ThreatAlert{
 						Fingerprint:  "sub2_auth_brute:" + ip,
 						Category:     CategoryBruteForce,
 						Severity:     sev,
-						Title:        fmt.Sprintf("Sub2API 账号密码 / Token 爆破攻击 (%s)", ip),
-						Summary:      fmt.Sprintf("IP %s 触发登录或续期鉴权失败 %d 次（阈值 %d）。", ip, cnt, policy.BruteForce401Threshold),
-						PlainExplain: "攻击者在高频撞库猜测用户邮箱和密码，或者某个旧前端标签页卡死在疯狂刷新失效 Token。",
-						ActionGuide:  fmt.Sprintf("建议确认 Nginx 已挂载 sub2api-risk-guard 认证限流，并将异常高频攻击 IP 加入黑名单：deny %s;。", ip),
+						Title:        fmt.Sprintf("Sub2API 账号密码爆破攻击 (%s)", ip),
+						Summary:      fmt.Sprintf("IP %s 触发登录密码鉴权失败 %d 次（阈值 %d，活跃 %d 分钟）。", ip, loginFails, loginThresh, activeMins),
+						PlainExplain: "攻击者在高频撞库猜测用户邮箱和密码（已排除普通网页标签页过期 Token 自动刷新）。",
+						ActionGuide:  fmt.Sprintf("建议确认 Nginx 已挂载 sub2api-risk-guard 认证限流，并将攻击 IP 加入黑名单：deny %s;。", ip),
 						Target:       ip,
-						MetricValue:  float64(cnt),
-						Threshold:    float64(policy.BruteForce401Threshold),
+						MetricValue:  float64(loginFails),
+						Threshold:    float64(loginThresh),
+						LastSeenAt:   latest.Time,
+					})
+				} else if isRefreshFlood {
+					appendAlert(ThreatAlert{
+						Fingerprint:  "sub2_refresh_flood:" + ip,
+						Category:     CategoryBruteForce,
+						Severity:     SeverityWarning,
+						Title:        fmt.Sprintf("令牌刷新接口异常洪水 (%s)", ip),
+						Summary:      fmt.Sprintf("IP %s 触发 auth.token.refresh 失败 %d 次（均值 %.1f 次/分，阈值 %d）。", ip, refreshFails, refreshAvgPerMin, refreshFloodThresh),
+						PlainExplain: "某客户端或脚本卡死在高频死循环刷新失效令牌，可能消耗认证入口资源。",
+						ActionGuide:  fmt.Sprintf("如非已知客户端异常，建议临时限流或封禁 %s。", ip),
+						Target:       ip,
+						MetricValue:  float64(refreshFails),
+						Threshold:    float64(refreshFloodThresh),
 						LastSeenAt:   latest.Time,
 					})
 				}
@@ -1186,22 +1322,31 @@ func (e *Engine) collectSub2Risks(
 			}
 			rowsErr := rows.Err()
 			rows.Close()
+			adminCountThresh := scaleThresholdInt(5, dur)
+			if adminCountThresh > 20 {
+				adminCountThresh = 20
+			}
+			adminTotalThresh := scaleThresholdFloat(policy.HighValueRedeemUSDThreshold*5, dur)
 			if rowsErr != nil {
 				if e.log != nil {
 					e.log.Warn("query redeem_codes rows", "err", rowsErr)
 				}
-			} else if adminAdjustCount >= 5 || adminAdjustTotal >= policy.HighValueRedeemUSDThreshold*5 {
+			} else if adminAdjustCount >= adminCountThresh || adminAdjustTotal >= adminTotalThresh {
+				sev := SeverityWarning
+				if adminAdjustTotal >= adminTotalThresh*2 || adminAdjustCount >= adminCountThresh*2 {
+					sev = SeverityHigh
+				}
 				appendAlert(ThreatAlert{
 					Fingerprint:  "sub2_admin_balance_surge",
 					Category:     CategoryFundAnomaly,
-					Severity:     SeverityHigh,
+					Severity:     sev,
 					Title:        fmt.Sprintf("窗口内高频/大额后台人工调账 (%d 笔 · 合计 $%.2f)", adminAdjustCount, adminAdjustTotal),
-					Summary:      fmt.Sprintf("%s内存在多笔 admin_balance 人工余额变动。", resp.WindowLabel),
+					Summary:      fmt.Sprintf("%s内存在 %d 笔 admin_balance 人工余额变动（合计 $%.2f，告警线 $%.0f）。", resp.WindowLabel, adminAdjustCount, adminAdjustTotal, adminTotalThresh),
 					PlainExplain: "人工给用户加减余额是不经过支付网关直接发钱的高敏动作，需要确认是否为站长本人操作。",
 					ActionGuide:  "核对「资金与支付异动」页签与 Sub2API 后台「用户管理 -> 余额记录」，如有非本人调账立即修改管理员密码。",
 					Target:       "admin_balance",
 					MetricValue:  adminAdjustTotal,
-					Threshold:    policy.HighValueRedeemUSDThreshold * 5,
+					Threshold:    adminTotalThresh,
 					LastSeenAt:   now,
 				})
 			}
@@ -1340,66 +1485,126 @@ func (e *Engine) collectSub2Risks(
 		cancel2()
 	}
 
-	// G. API Key 多 IP 并发盗刷 & 单 IP / 单用户高频消耗 (usage_logs)
+	// G. API Key 多 IP 并发盗刷 & 单用户高额消耗 (usage_logs)
+	// 注：正常付费用户的纯放行调用不再无条件打入「可疑攻击 IP 榜」
 	if has["usage_logs"] {
-		// 1. Key 多 IP 盗刷
+		// 1. Key 多 IP 盗刷：过滤 Cloudflare 边缘代理网段与白名单 IP，按 /24(/48) 独立网段评估真实泄漏风险
 		qCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 		rows, err := db.QueryContext(qCtx, `
-			SELECT api_key_id, user_id,
-			       COUNT(DISTINCT NULLIF(ip_address, ''))::bigint AS distinct_ips,
+			WITH cand AS (
+				SELECT api_key_id, user_id
+				FROM usage_logs
+				WHERE created_at >= $1 AND api_key_id > 0 AND COALESCE(ip_address, '') <> ''
+				GROUP BY api_key_id, user_id
+				HAVING COUNT(DISTINCT ip_address) >= $2
+				   AND COUNT(*) >= $3
+				ORDER BY COUNT(DISTINCT ip_address) DESC
+				LIMIT 25
+			)
+			SELECT u.api_key_id, u.user_id, u.ip_address,
 			       COUNT(*)::bigint AS reqs,
-			       COALESCE(SUM(actual_cost), 0) AS cost_usd,
-			       MAX(created_at) AS latest
-			FROM usage_logs
-			WHERE created_at >= $1 AND api_key_id > 0
-			GROUP BY api_key_id, user_id
-			HAVING COUNT(DISTINCT NULLIF(ip_address, '')) >= $2
-			   AND COUNT(*) >= $3
-			ORDER BY distinct_ips DESC, reqs DESC
-			LIMIT 20`, since, policy.KeyMultiIPThreshold, policy.KeyMultiIPThreshold*4)
+			       COALESCE(SUM(u.actual_cost), 0) AS cost_usd,
+			       MAX(u.created_at) AS latest
+			FROM usage_logs u
+			JOIN cand c ON c.api_key_id = u.api_key_id AND c.user_id = u.user_id
+			WHERE u.created_at >= $1 AND COALESCE(u.ip_address, '') <> ''
+			GROUP BY u.api_key_id, u.user_id, u.ip_address`, since, policy.KeyMultiIPThreshold, policy.KeyMultiIPThreshold*4)
 		if err == nil {
+			type keyIPAgg struct {
+				keyID   int64
+				userID  int64
+				subnets map[string]struct{}
+				reqs    int64
+				costUSD float64
+				latest  time.Time
+			}
+			perKey := map[int64]*keyIPAgg{}
 			for rows.Next() {
-				var keyID, userID, distinctIPs, reqs int64
+				var keyID, userID, reqs int64
+				var ip string
 				var costUSD float64
 				var latest time.Time
-				if err := rows.Scan(&keyID, &userID, &distinctIPs, &reqs, &costUSD, &latest); err != nil {
+				if err := rows.Scan(&keyID, &userID, &ip, &reqs, &costUSD, &latest); err != nil {
 					continue
 				}
-				resp.KeyAbuses = append(resp.KeyAbuses, KeyAbuseItem{
-					APIKeyID:      keyID,
-					UserID:        userID,
-					DistinctIPs:   distinctIPs,
-					Requests:      reqs,
-					ActualCostUSD: costUSD,
-					PlainExplain:  fmt.Sprintf("同一把 API Key (#%d) 短时间内从 %d 个不同国家/地区 IP 同时发起请求，极大概率已经泄漏或被转卖多人共享。", keyID, distinctIPs),
-					LastSeenAt:    latest,
-				})
-				sev := SeverityWarning
-				if distinctIPs >= policy.KeyMultiIPThreshold*2 || costUSD >= policy.HighCostUserUSDThreshold {
-					sev = SeverityHigh
+				if (isTrustedIP != nil && isTrustedIP(ip)) || IsCloudflareEdgeIP(ip) {
+					continue
 				}
-				appendAlert(ThreatAlert{
-					Fingerprint:  fmt.Sprintf("sub2_key_multi_ip:%d", keyID),
-					Category:     CategoryKeyAbuse,
-					Severity:     sev,
-					Title:        fmt.Sprintf("API Key #%d 疑似泄漏或多人并发盗刷 (%d 个 IP)", keyID, distinctIPs),
-					Summary:      fmt.Sprintf("用户 #%d 的 Key #%d 在 %s 内跨越 %d 个不同 IP，消耗 $%.2f（%d 次）。", userID, keyID, resp.WindowLabel, distinctIPs, costUSD, reqs),
-					PlainExplain: "一把正常的个人 Key 通常只有 1-2 个固定 IP。突然同时从几十个 IP 并发请求，通常是 Key 传上 GitHub 泄漏或被拿去当共享号池二道贩卖。",
-					ActionGuide:  "在 Sub2API 用户管理找到该用户与对应 Key ID，配置 IP 白名单或通知客户立即重置密钥。",
-					Target:       fmt.Sprintf("Key #%d (User #%d)", keyID, userID),
-					MetricValue:  float64(distinctIPs),
-					Threshold:    float64(policy.KeyMultiIPThreshold),
-					LastSeenAt:   latest,
-				})
+				agg := perKey[keyID]
+				if agg == nil {
+					agg = &keyIPAgg{keyID: keyID, userID: userID, subnets: map[string]struct{}{}}
+					perKey[keyID] = agg
+				}
+				agg.subnets[ipSubnetKey(ip)] = struct{}{}
+				agg.reqs += reqs
+				agg.costUSD += costUSD
+				if latest.After(agg.latest) {
+					agg.latest = latest
+				}
 			}
-			if rowsErr := rows.Err(); rowsErr != nil && e.log != nil {
-				e.log.Warn("query usage_logs key multi-ip rows", "err", rowsErr)
-			}
+			rowsErr := rows.Err()
 			rows.Close()
+			if rowsErr != nil {
+				if e.log != nil {
+					e.log.Warn("query usage_logs key multi-ip rows", "err", rowsErr)
+				}
+			} else {
+				effectiveKeyThresh := policy.KeyMultiIPThreshold
+				if dur > time.Hour {
+					effectiveKeyThresh = policy.KeyMultiIPThreshold * 2
+				}
+				sortedKeys := make([]*keyIPAgg, 0, len(perKey))
+				for _, agg := range perKey {
+					sortedKeys = append(sortedKeys, agg)
+				}
+				sort.Slice(sortedKeys, func(i, j int) bool {
+					if len(sortedKeys[i].subnets) != len(sortedKeys[j].subnets) {
+						return len(sortedKeys[i].subnets) > len(sortedKeys[j].subnets)
+					}
+					return sortedKeys[i].costUSD > sortedKeys[j].costUSD
+				})
+				for _, agg := range sortedKeys {
+					distinctSubnets := int64(len(agg.subnets))
+					if distinctSubnets < effectiveKeyThresh || agg.reqs < effectiveKeyThresh*4 {
+						continue
+					}
+					// 低额代理节点切换（例如 24h 内仅花几毛钱）不误报盗刷，除非网段离散度极高
+					if agg.costUSD < 2.0 && distinctSubnets < effectiveKeyThresh*2 {
+						continue
+					}
+					resp.KeyAbuses = append(resp.KeyAbuses, KeyAbuseItem{
+						APIKeyID:      agg.keyID,
+						UserID:        agg.userID,
+						DistinctIPs:   distinctSubnets,
+						Requests:      agg.reqs,
+						ActualCostUSD: agg.costUSD,
+						PlainExplain:  fmt.Sprintf("同一把 API Key (#%d) 在%s内跨越 %d 个独立非 CDN 网段（已自动排除 Cloudflare 边缘轮换 IP）并发调用 %d 次、消耗 $%.2f，疑似泄漏或多人共享。", agg.keyID, resp.WindowLabel, distinctSubnets, agg.reqs, agg.costUSD),
+						LastSeenAt:    agg.latest,
+					})
+					sev := SeverityWarning
+					if distinctSubnets >= effectiveKeyThresh*2 || agg.costUSD >= scaleThresholdFloat(policy.HighCostUserUSDThreshold, dur) {
+						sev = SeverityHigh
+					}
+					appendAlert(ThreatAlert{
+						Fingerprint:  fmt.Sprintf("sub2_key_multi_ip:%d", agg.keyID),
+						Category:     CategoryKeyAbuse,
+						Severity:     sev,
+						Title:        fmt.Sprintf("API Key #%d 疑似泄漏或多人并发盗刷 (%d 个独立网段)", agg.keyID, distinctSubnets),
+						Summary:      fmt.Sprintf("用户 #%d 的 Key #%d 在 %s 内跨越 %d 个独立非 CDN 网段，消耗 $%.2f（%d 次）。", agg.userID, agg.keyID, resp.WindowLabel, distinctSubnets, agg.costUSD, agg.reqs),
+						PlainExplain: "已剔除 Cloudflare 边缘代理轮换 IP 并按 /24 网段归并，仍出现大量分散出口并发扣费，通常是 Key 泄漏或被转卖共享。",
+						ActionGuide:  "在 Sub2API 用户管理找到该用户与对应 Key ID，配置 IP 白名单或通知客户立即重置密钥。",
+						Target:       fmt.Sprintf("Key #%d (User #%d)", agg.keyID, agg.userID),
+						MetricValue:  float64(distinctSubnets),
+						Threshold:    float64(effectiveKeyThresh),
+						LastSeenAt:   agg.latest,
+					})
+				}
+			}
 		}
 		cancel()
 
-		// 2. 单用户高额消耗异常 (资金异动)
+		// 2. 单用户高额消耗异常 (资金异动，按窗口缩比避免大客户日常正常消费刷屏)
+		highSpendThresh := scaleThresholdFloat(policy.HighCostUserUSDThreshold, dur)
 		qCtx2, cancel2 := context.WithTimeout(ctx, 5*time.Second)
 		urows, err2 := db.QueryContext(qCtx2, `
 			SELECT user_id, COUNT(*)::bigint, COALESCE(SUM(actual_cost), 0), MAX(created_at)
@@ -1408,7 +1613,7 @@ func (e *Engine) collectSub2Risks(
 			GROUP BY user_id
 			HAVING COALESCE(SUM(actual_cost), 0) >= $2
 			ORDER BY 3 DESC
-			LIMIT 15`, since, policy.HighCostUserUSDThreshold)
+			LIMIT 15`, since, highSpendThresh)
 		if err2 == nil {
 			for urows.Next() {
 				var uid, reqs int64
@@ -1422,8 +1627,8 @@ func (e *Engine) collectSub2Risks(
 					Kind:         "high_spend_user",
 					Subject:      fmt.Sprintf("User #%d", uid),
 					AmountUSD:    costUSD,
-					Detail:       fmt.Sprintf("%s内消耗 $%.2f（共 %d 次请求）", resp.WindowLabel, costUSD, reqs),
-					PlainExplain: "单一用户在短窗口内高速烧钱。如果是正常大客户请忽略；如果是 0 元购/优惠号或 Key 被盗刷需及时止损。",
+					Detail:       fmt.Sprintf("%s内消耗 $%.2f（共 %d 次请求，窗口参考线 $%.0f）", resp.WindowLabel, costUSD, reqs, highSpendThresh),
+					PlainExplain: "单一用户在当前窗口内消费显著高于常规水平。如果是正常大客户请忽略；如果是优惠号或 Key 被盗刷需及时止损。",
 					Severity:     SeverityWarning,
 					OccurredAt:   latest,
 				})
@@ -1434,43 +1639,6 @@ func (e *Engine) collectSub2Risks(
 			urows.Close()
 		}
 		cancel2()
-
-		// 3. 单 IP 疯狂高频请求 (入榜可疑 IP)
-		qCtx3, cancel3 := context.WithTimeout(ctx, 5*time.Second)
-		iprows, err3 := db.QueryContext(qCtx3, `
-			SELECT COALESCE(ip_address, ''), COUNT(*)::bigint, MAX(created_at)
-			FROM usage_logs
-			WHERE created_at >= $1 AND COALESCE(ip_address, '') <> ''
-			GROUP BY 1
-			HAVING COUNT(*) >= $2
-			ORDER BY 2 DESC
-			LIMIT 15`, since, policy.IPBurstRequestsThreshold)
-		if err3 == nil {
-			for iprows.Next() {
-				var ip string
-				var reqs int64
-				var latest time.Time
-				if err := iprows.Scan(&ip, &reqs, &latest); err != nil {
-					continue
-				}
-				if isTrustedIP != nil && isTrustedIP(ip) {
-					continue
-				}
-				item := getIP(ip)
-				if item != nil {
-					item.UsageRequests = reqs
-					if latest.After(item.LastSeenAt) {
-						item.LastSeenAt = latest
-					}
-					addIPReason(item, fmt.Sprintf("高频接口请求 (%d 次)", reqs))
-				}
-			}
-			if iprowsErr := iprows.Err(); iprowsErr != nil && e.log != nil {
-				e.log.Warn("query usage_logs burst-ip rows", "err", iprowsErr)
-			}
-			iprows.Close()
-		}
-		cancel3()
 	}
 }
 
@@ -2271,12 +2439,36 @@ func fetchKeyErrorEvidenceByIPs(ctx context.Context, db *sql.DB, since time.Time
 	return out
 }
 
+// isBenignRegularClientReject 识别已验证的正常付费/老客户偶发少量配置拒绝（缺 Key、旧分组、失效旧设备），
+// 避免把占比极低且无突发速率的正常客户噪声误报成攻击。
+func isBenignRegularClientReject(totalRejects, peakPerMin, distinctKeys, windowUsage, histUsage30d, burstThresh int64) bool {
+	if windowUsage < 50 && histUsage30d < 200 {
+		return false
+	}
+	if peakPerMin >= 30 || distinctKeys >= 3 || totalRejects >= burstThresh {
+		return false
+	}
+	if windowUsage > 0 && totalRejects*5 > windowUsage {
+		return false
+	}
+	if histUsage30d > 0 && totalRejects*10 > histUsage30d {
+		return false
+	}
+	return true
+}
+
 func classifySuspiciousIPRisk(item *SuspiciousIPItem, policy SecurityPolicy) string {
+	return classifySuspiciousIPRiskForWindow(item, policy, time.Hour)
+}
+
+func classifySuspiciousIPRiskForWindow(item *SuspiciousIPItem, policy SecurityPolicy, dur time.Duration) string {
 	if item == nil {
 		return SeverityWarning
 	}
-	// 明确的高危/严重攻击：后台爆破已封锁、登录 401 爆破、CC 洪水、或已实证的高频 Key 爆破
-	if item.OPSBlocked || item.Auth401Hits >= policy.BruteForce401Threshold*2 || item.RejectHits >= policy.IPBurstRequestsThreshold {
+	burstThresh := scaleThresholdInt(policy.IPBurstRequestsThreshold, dur)
+	invalidThresh := scaleThresholdInt(policy.InvalidKeyRejectThreshold, dur)
+	// 明确的高危/严重攻击：后台爆破已封锁、登录密码爆破、高并发 CC 洪水、或已实证的高频 Key 爆破
+	if item.OPSBlocked || item.Auth401Hits >= policy.BruteForce401Threshold*2 || (item.RejectHits >= burstThresh && item.PeakHitsPerMin >= 30) {
 		return SeverityCritical
 	}
 	if item.VerdictKind == "key_brute_force" {
@@ -2285,17 +2477,17 @@ func classifySuspiciousIPRisk(item *SuspiciousIPItem, policy SecurityPolicy) str
 		}
 		return SeverityHigh
 	}
-	if item.Auth401Hits >= policy.BruteForce401Threshold || item.UsageRequests >= policy.IPBurstRequestsThreshold {
+	if item.Auth401Hits >= policy.BruteForce401Threshold {
 		return SeverityHigh
 	}
-	// 低速匀速重试、老客户失效 Key、无鉴权探活默认归为预警，避免与短时高频爆破混标为高危
+	// 低速匀速重试、老客户失效 Key、无鉴权探活默认归为预警，绝不因正常付费调用量或 24h 慢速累积误标为高危/严重
 	if item.VerdictKind == "steady_script_retry" || item.VerdictKind == "old_client_retry" || item.VerdictKind == "disabled_known_key" || item.VerdictKind == "missing_key_probe" {
 		return SeverityWarning
 	}
-	if item.InvalidKeyHits >= policy.InvalidKeyRejectThreshold*2 {
+	if item.InvalidKeyHits >= invalidThresh*2 && item.PeakHitsPerMin >= 20 {
 		return SeverityCritical
 	}
-	if item.InvalidKeyHits >= policy.InvalidKeyRejectThreshold {
+	if item.InvalidKeyHits >= invalidThresh && item.PeakHitsPerMin >= 10 {
 		return SeverityHigh
 	}
 	return SeverityWarning

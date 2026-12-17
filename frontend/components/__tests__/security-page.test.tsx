@@ -156,6 +156,7 @@ const sampleOverview: SecurityOverviewResponse = {
 
 let mockedOverview: SecurityOverviewResponse = sampleOverview
 let mockIsMainInstance = true
+let lastRequestedWindow = ''
 
 vi.mock('@/lib/ops-workspace-context', () => ({
   useOpsWorkspace: () => ({
@@ -166,15 +167,18 @@ vi.mock('@/lib/ops-workspace-context', () => ({
 }))
 
 vi.mock('@/lib/queries', () => ({
-  useOHLaoSecurityOverview: () => ({
-    data: mockedOverview,
-    loading: false,
-    fetching: false,
-    error: null,
-    refetch: vi.fn(),
-    forceRefetch: vi.fn().mockResolvedValue(undefined),
-    setData: vi.fn(),
-  }),
+  useOHLaoSecurityOverview: (window = '24h') => {
+    lastRequestedWindow = window
+    return {
+      data: mockedOverview,
+      loading: false,
+      fetching: false,
+      error: null,
+      refetch: vi.fn(),
+      forceRefetch: vi.fn().mockResolvedValue(undefined),
+      setData: vi.fn(),
+    }
+  },
 }))
 
 describe('SecurityPage', () => {
@@ -192,6 +196,7 @@ describe('SecurityPage', () => {
     )
 
     expect(screen.getByText('实时安全防护与威胁响应中心')).toBeInTheDocument()
+    expect(lastRequestedWindow).toBe('24h')
     const criticalDefenseCard = screen.getByRole('button', { name: /字典爆破/ })
     expect(criticalDefenseCard).toHaveClass('ops-card-breathe-danger')
     const healthyDefenseCard = screen.getByRole('button', { name: /CC 刷量防护/ })

@@ -63,7 +63,7 @@ function MainInstanceHome() {
   const scheduler = useOHLaoSchedulerAccounts("", 200, sub2Connected)
   const groupStatuses = useOHLaoGroupStatuses("1h", sub2Connected, ignoreErrorsQuery)
   const rateGuard = useOHLaoRateGuardStatus(sub2Connected)
-  const securityOverview = useOHLaoSecurityOverview("1h", sub2Connected)
+  const securityOverview = useOHLaoSecurityOverview("24h", sub2Connected)
 
   const channelList = channels.data ?? EMPTY_CHANNELS
   const schedulerAccounts = scheduler.data?.items ?? EMPTY_SCHEDULER_ACCOUNTS

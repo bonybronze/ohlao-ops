@@ -197,6 +197,69 @@ func parseSecurityIP(raw string) (netip.Addr, bool) {
 	return netip.Addr{}, false
 }
 
+// cloudflareEdgePrefixes lists official Cloudflare IPv4/IPv6 edge egress/proxy ranges
+// used to avoid mistaking CF Worker / CDN IP rotation for multi-user API key leakage.
+var cloudflareEdgePrefixes = mustParsePrefixes([]string{
+	"173.245.48.0/20",
+	"103.21.244.0/22",
+	"103.22.200.0/22",
+	"103.31.4.0/22",
+	"141.101.64.0/18",
+	"108.162.192.0/18",
+	"190.93.240.0/20",
+	"188.114.96.0/20",
+	"197.234.240.0/22",
+	"198.41.128.0/17",
+	"162.158.0.0/15",
+	"104.16.0.0/12",
+	"172.64.0.0/13",
+	"131.0.72.0/22",
+	"2400:cb00::/32",
+	"2606:4700::/32",
+	"2803:f800::/32",
+	"2405:b500::/32",
+	"2405:8100::/32",
+	"2a06:98c0::/29",
+	"2c0f:f248::/32",
+})
+
+func mustParsePrefixes(cidrs []string) []netip.Prefix {
+	out := make([]netip.Prefix, 0, len(cidrs))
+	for _, c := range cidrs {
+		if pfx, err := netip.ParsePrefix(c); err == nil {
+			out = append(out, pfx.Masked())
+		}
+	}
+	return out
+}
+
+// IsCloudflareEdgeIP reports whether rawIP falls inside official Cloudflare edge ranges.
+func IsCloudflareEdgeIP(rawIP string) bool {
+	addr, ok := parseSecurityIP(rawIP)
+	if !ok {
+		return false
+	}
+	for _, pfx := range cloudflareEdgePrefixes {
+		if pfx.Contains(addr) {
+			return true
+		}
+	}
+	return false
+}
+
+// ipSubnetKey groups IPs into /24 (IPv4) or /48 (IPv6) buckets so dynamic residential/mobile
+// IP rotation within the same local ISP block is not over-counted as distinct leaked locations.
+func ipSubnetKey(rawIP string) string {
+	addr, ok := parseSecurityIP(rawIP)
+	if !ok {
+		return strings.TrimSpace(rawIP)
+	}
+	if addr.Is4() {
+		return netip.PrefixFrom(addr, 24).Masked().String()
+	}
+	return netip.PrefixFrom(addr, 48).Masked().String()
+}
+
 // TrustedIPMatcher 判定请求 IP 是否属于本机环回或已配置的可信白名单（单 IP / CIDR）。
 type TrustedIPMatcher struct {
 	addrs    map[netip.Addr]struct{}

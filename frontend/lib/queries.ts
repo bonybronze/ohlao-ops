@@ -961,7 +961,7 @@ export function useOHLaoCashflowSummary(
   }
 }
 
-export function useOHLaoSecurityOverview(window = "1h", enabled = true) {
+export function useOHLaoSecurityOverview(window = "24h", enabled = true) {
   const path = enabled ? `/ohlao/security/overview?window=${encodeURIComponent(window)}` : null
   const query = useApi<import("@/lib/api-types").SecurityOverviewResponse>(path, { staleTimeMs: 45_000 })
   const { forceLoading, forceRefetch } = useForceRefetch<import("@/lib/api-types").SecurityOverviewResponse>(path, query.setData)

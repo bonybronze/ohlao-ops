@@ -364,3 +364,74 @@ func TestBuildIPSuspicionVerdictEvidenceBased(t *testing.T) {
 		}
 	})
 }
+
+func TestDefaultWindow24hAndNoiseCalibration(t *testing.T) {
+	if key, _, dur := ParseWindow(""); key != "24h" || dur != 24*time.Hour {
+		t.Fatalf("expected default window 24h, got %s (%v)", key, dur)
+	}
+	if key, _, dur := ParseWindow("1h"); key != "1h" || dur != time.Hour {
+		t.Fatalf("expected explicit 1h window, got %s (%v)", key, dur)
+	}
+
+	// Cloudflare edge IPs must be recognized so CF Worker / CDN IP rotation does not false-positive Key abuse.
+	for _, cfIP := range []string{"104.22.197.120", "162.159.108.88", "172.64.213.40", "172.70.123.11"} {
+		if !IsCloudflareEdgeIP(cfIP) {
+			t.Fatalf("expected %s to be detected as Cloudflare edge IP", cfIP)
+		}
+	}
+	for _, nonCF := range []string{"51.81.246.245", "173.254.217.135", "198.51.100.10"} {
+		if IsCloudflareEdgeIP(nonCF) {
+			t.Fatalf("unexpected Cloudflare match for %s", nonCF)
+		}
+	}
+	if ipSubnetKey("198.51.100.12") != ipSubnetKey("198.51.100.240") {
+		t.Fatalf("expected same /24 subnet key, got %s vs %s", ipSubnetKey("198.51.100.12"), ipSubnetKey("198.51.100.240"))
+	}
+
+	// Regular paying clients with low reject ratio must be suppressed.
+	burst24h := scaleThresholdInt(DefaultPolicy().IPBurstRequestsThreshold, 24*time.Hour)
+	if !isBenignRegularClientReject(24, 24, 0, 13607, 21910, burst24h) {
+		t.Fatalf("expected active reseller with 24/13607 missing-key rejects to be treated as benign")
+	}
+	if !isBenignRegularClientReject(96, 6, 0, 0, 13802, burst24h) {
+		t.Fatalf("expected regular 30d customer with 96 low-rate retries to be treated as benign")
+	}
+	if isBenignRegularClientReject(1515, 4, 0, 0, 0, burst24h) {
+		t.Fatalf("stranger with 0 normal usage must not be treated as benign regular client")
+	}
+	if isBenignRegularClientReject(150, 45, 0, 1000, 5000, burst24h) {
+		t.Fatalf("high-velocity 45/min spike must not be suppressed even for known client")
+	}
+
+	// Slow 4/min polling script over 24h must NOT be classified as critical DDoS flood;
+	// pure normal usage must NOT be escalated to High risk.
+	policy := DefaultPolicy()
+	slowScript := &SuspiciousIPItem{
+		ClientIP:       "79.127.245.216",
+		RejectHits:     1515,
+		InvalidKeyHits: 1515,
+		ActiveMinutes:  617,
+		PeakHitsPerMin: 4,
+		VerdictKind:    "steady_script_retry",
+	}
+	if risk := classifySuspiciousIPRiskForWindow(slowScript, policy, 24*time.Hour); risk != SeverityWarning {
+		t.Fatalf("expected warning for 4/min slow script over 24h, got %s", risk)
+	}
+	normalHeavy := &SuspiciousIPItem{
+		ClientIP:      "173.254.217.135",
+		UsageRequests: 1870,
+		VerdictKind:   "high_usage",
+	}
+	if risk := classifySuspiciousIPRiskForWindow(normalHeavy, policy, 24*time.Hour); risk == SeverityHigh || risk == SeverityCritical {
+		t.Fatalf("normal paid usage must not be classified high/critical, got %s", risk)
+	}
+	realFlood := &SuspiciousIPItem{
+		ClientIP:       "203.0.113.77",
+		RejectHits:     4000,
+		PeakHitsPerMin: 60,
+		VerdictKind:    "key_brute_force",
+	}
+	if risk := classifySuspiciousIPRiskForWindow(realFlood, policy, 24*time.Hour); risk != SeverityCritical {
+		t.Fatalf("expected critical for real 60/min 4000-hit flood, got %s", risk)
+	}
+}
