@@ -12,7 +12,18 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// Saving a database endpoint changes the process-wide DSN override, even
+// when the persisted configuration lives in a test-only directory.
+func preserveSub2APIEndpoint(t *testing.T) {
+	t.Helper()
+	sub2APIEndpointOverride.RLock()
+	host, port := sub2APIEndpointOverride.host, sub2APIEndpointOverride.port
+	sub2APIEndpointOverride.RUnlock()
+	t.Cleanup(func() { configureSub2APIEndpoint(host, port) })
+}
+
 func TestMainInstanceConfigDoesNotReturnAdminKey(t *testing.T) {
+	preserveSub2APIEndpoint(t)
 	gin.SetMode(gin.TestMode)
 	t.Setenv("SUB2API_ADMIN_BASE_URL", "")
 	t.Setenv("SUB2API_ADMIN_API_KEY", "")
@@ -69,6 +80,7 @@ func TestMainInstanceConfigDoesNotReturnAdminKey(t *testing.T) {
 }
 
 func TestUpdateMainInstanceConfigKeepsKeyWhenBlank(t *testing.T) {
+	preserveSub2APIEndpoint(t)
 	gin.SetMode(gin.TestMode)
 	t.Setenv("SUB2API_ADMIN_BASE_URL", "")
 	t.Setenv("SUB2API_ADMIN_API_KEY", "")

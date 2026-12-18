@@ -186,6 +186,9 @@ func TestInstanceMatrixPostgres(t *testing.T) {
 				t.Setenv("SUB2API_DATABASE_DSN", "")
 				if mode != "newapi" {
 					t.Setenv("SUB2API_DATABASE_DSN", dsn)
+					if effectiveSub2APIDSN() != dsn {
+						t.Fatal("runtime endpoint override redirected the isolated PostgreSQL fixture")
+					}
 					pool.GatewayBindings = append(pool.GatewayBindings, storage.PoolGatewayBinding{InstanceID: "main", TargetID: 7})
 				}
 				if primary.Enabled {

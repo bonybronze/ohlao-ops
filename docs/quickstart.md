@@ -23,7 +23,7 @@ cp .env.example .env
 使用预构建镜像时，在 `.env` 中设置以下变量。首次运行建议先开启主站写保护。以下端口写法适用于根目录的两个模板。
 
 ```dotenv
-OPS_IMAGE=ghcr.io/margetrp-hub/ohlao-ops:v1.11.0
+OPS_IMAGE=ghcr.io/margetrp-hub/ohlao-ops:v1.11.1
 OPS_PORT=127.0.0.1:8418
 SUB2API_SCHEDULER_WRITE_DISABLED=true
 ```
