@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"slices"
 	"sort"
 	"strconv"
@@ -17,10 +18,18 @@ import (
 	"gorm.io/gorm"
 )
 
+type newAPIKeyVerification struct {
+	ChannelID int64  `json:"channel_id"`
+	Origin    string `json:"origin"`
+	Code      string `json:"code,omitempty"`
+}
+
 type newAPISupplySite struct {
-	client   *newAPIAdminClient
-	channels []ownedSiteNewAPIChannel
-	stats    map[int64]supplyOffer
+	verification *newAPIKeyVerification
+	challenge    *newAPIKeyVerification
+	client       *newAPIAdminClient
+	channels     []ownedSiteNewAPIChannel
+	stats        map[int64]supplyOffer
 }
 
 func splitNewAPIList(value string) []string {
@@ -170,13 +179,73 @@ func (o supplyOffer) matchesNewAPIChannel(ch ownedSiteNewAPIChannel, status int6
 	return ch.ID > 0 && ch.Type == 1 && ch.Status == status && ch.Group == o.target.GroupName && strings.TrimRight(ch.BaseURL, "/") == strings.TrimRight(o.ch.SiteURL, "/") && slices.Equal(splitNewAPIList(ch.Models), splitNewAPIList(strings.Join(o.Covered, ",")))
 }
 
-func (s *newAPISupplySite) verifyKey(ctx context.Context, id int64, secret string) bool {
-	_, env, err := s.client.doJSON(ctx, http.MethodPost, fmt.Sprintf("/api/channel/%d/key", id), gin.H{}, true)
+const channelKeyReadScope = "channel.key.read"
+
+func (s *newAPISupplySite) verifyKey(ctx context.Context, id int64, secret string) error {
+	denied := errors.New("无法复核渠道 Key，请核对主站权限与密钥")
+	if id <= 0 || !isPlaintextAPIKey(secret) {
+		return denied
+	}
+	endpoint, err := url.Parse(s.client.cred.BaseURL)
+	if err != nil || endpoint.Host == "" || endpoint.User != nil {
+		return denied
+	}
+	origin := endpoint.Scheme + "://" + endpoint.Host
+	secure := endpoint.Scheme == "https" || endpoint.Scheme == "http" && (endpoint.Hostname() == "127.0.0.1" || endpoint.Hostname() == "::1")
+	var proof struct {
+		Token  string `json:"proof_token"`
+		Scope  string `json:"scope"`
+		Method string `json:"method"`
+	}
+	if v := s.verification; v != nil {
+		if !secure {
+			return errors.New("请为 NewAPI 管理地址配置 HTTPS 后再提交动态码")
+		}
+		if v.ChannelID != id || v.Origin != origin || len(v.Code) != 6 || !isAllDigits(v.Code) {
+			return errors.New("验证目标已变化或动态码格式不正确，请重新核实")
+		}
+		payload := gin.H{"scope": channelKeyReadScope, "context": gin.H{"channel_id": id}, "method": "2fa", "code": v.Code}
+		status, env, err := s.client.requestJSON(ctx, http.MethodPost, "/api/verify", payload, true, &proof.Token)
+		if status == http.StatusTooManyRequests {
+			return errors.New("主站验证限流，请稍后再试")
+		}
+		if err != nil || json.Unmarshal(env.Data, &proof) != nil || proof.Scope != channelKeyReadScope || proof.Method != "2fa" || proof.Token == "" {
+			return errors.New("NewAPI 二次验证未通过，请核对主站与动态码")
+		}
+	}
+	status, env, err := s.client.requestJSON(ctx, http.MethodPost, fmt.Sprintf("/api/channel/%d/key", id), gin.H{}, true, &proof.Token)
+	if status == http.StatusForbidden && string(env.Code) == `"SECURITY_PROOF_REQUIRED"` && s.verification == nil {
+		var options struct {
+			Scope   string `json:"scope"`
+			Methods []struct {
+				Method    string
+				Available bool
+			} `json:"methods"`
+		}
+		_, methods, err := s.client.doJSON(ctx, http.MethodGet, "/api/verify/methods?scope="+channelKeyReadScope, nil, true)
+		if err != nil || json.Unmarshal(methods.Data, &options) != nil || options.Scope != channelKeyReadScope {
+			return errors.New("请检查 NewAPI 主站的二次验证权限")
+		}
+		if !secure && len(options.Methods) != 0 {
+			return errors.New("请为 NewAPI 管理地址配置 HTTPS 后再提交动态码")
+		}
+		for _, method := range options.Methods {
+			if method.Method == "2fa" && method.Available {
+				s.challenge = &newAPIKeyVerification{ChannelID: id, Origin: origin}
+				return errors.New("NewAPI 需要动态码才能复核渠道 Key")
+			}
+		}
+		return errors.New("NewAPI 未提供可用的动态码验证，请在主站核对二次验证设置")
+	}
 	var data struct {
 		Key string `json:"key"`
 	}
-	return err == nil && json.Unmarshal(env.Data, &data) == nil && isPlaintextAPIKey(secret) && data.Key == secret
+	if err != nil || json.Unmarshal(env.Data, &data) != nil || data.Key != secret {
+		return denied
+	}
+	return nil
 }
+
 func (s *newAPISupplySite) standby(ctx, verify context.Context, db *gorm.DB, e *storage.OHLaoSupplyEntry, o supplyOffer, secret string, create bool) (int64, error) {
 	name := supplyName(o.Source)
 	var receipt struct {
@@ -206,8 +275,13 @@ func (s *newAPISupplySite) standby(ctx, verify context.Context, db *gorm.DB, e *
 		}
 		match = ch
 	}
-	if match.ID == 0 || (receipt.ID == 0 && !s.verifyKey(verify, match.ID, secret)) {
+	if match.ID == 0 {
 		return 0, errors.New("渠道与 Key 尚未核实，请检查渠道权限，不重复创建")
+	}
+	if receipt.ID == 0 {
+		if err := s.verifyKey(verify, match.ID, secret); err != nil {
+			return 0, err
+		}
 	}
 	e.TargetProof = supplyHash([]any{match.ID, match.Name, match.Group, match.BaseURL, match.Models, secret})
 	return match.ID, nil
@@ -244,9 +318,10 @@ func newAPISupply(c *gin.Context, d *Deps, action string) {
 	db := d.DB.WithContext(ctx)
 	var in struct {
 		supplyConsent
-		Known  map[string]string `json:"known"`
-		Manual float64           `json:"manual_sell_rate"`
-		Models []string          `json:"required_models"`
+		Verification *newAPIKeyVerification `json:"verification"`
+		Known        map[string]string      `json:"known"`
+		Manual       float64                `json:"manual_sell_rate"`
+		Models       []string               `json:"required_models"`
 	}
 	if action != "groups" && (c.ShouldBindJSON(&in) != nil || in.GroupName == "" || in.GroupID <= 0) {
 		fail(c, 400, errors.New("缺少目标销售组"))
@@ -265,7 +340,7 @@ func newAPISupply(c *gin.Context, d *Deps, action string) {
 		c.JSON(200, gin.H{"data": e})
 		return
 	}
-	s := newAPISupplySite{client: newNewAPIAdminClient(id, cred, nil)}
+	s := newAPISupplySite{client: newNewAPIAdminClient(id, cred, nil), verification: in.Verification}
 	if cred.Mode == "api" {
 		s.channels, err = s.client.listChannels(ctx, newAPIQuotaPerUnit)
 	} else {
@@ -337,6 +412,10 @@ func newAPISupply(c *gin.Context, d *Deps, action string) {
 		if o.Source != in.Source || o.ChannelID != in.ChannelID || o.Revision != in.Revision {
 			continue
 		}
+		if in.Verification != nil && (o.Status != "reuse" || o.AccountID != in.Verification.ChannelID || o.Pool == nil || (action == "enroll" && o.Pool.State != "review")) {
+			fail(c, 409, errors.New("待验证渠道已变化，请重新扫描"))
+			return
+		}
 		var e storage.OHLaoSupplyEntry
 		switch action {
 		case "enroll":
@@ -348,6 +427,10 @@ func newAPISupply(c *gin.Context, d *Deps, action string) {
 			return
 		}
 		if err != nil {
+			if s.challenge != nil {
+				c.JSON(409, gin.H{"error": err.Error(), "verification": s.challenge})
+				return
+			}
 			fail(c, 409, err)
 			return
 		}
@@ -375,8 +458,11 @@ func (s *newAPISupplySite) promote(ctx context.Context, d *Deps, o supplyOffer, 
 		if ch.ID != e.AccountID {
 			continue
 		}
-		if !o.matchesNewAPIChannel(ch, 2) || e.TargetProof != supplyHash([]any{ch.ID, ch.Name, ch.Group, ch.BaseURL, ch.Models, secret}) || !s.verifyKey(ctx, ch.ID, secret) {
+		if !o.matchesNewAPIChannel(ch, 2) || e.TargetProof != supplyHash([]any{ch.ID, ch.Name, ch.Group, ch.BaseURL, ch.Models, secret}) {
 			return e, errors.New("渠道身份或 Key 无法复核，请检查权限")
+		}
+		if err = s.verifyKey(ctx, ch.ID, secret); err != nil {
+			return e, err
 		}
 		if err = recordSupply(d.DB.WithContext(ctx), &e, "promoting", fmt.Sprintf("授权启用渠道 #%d", ch.ID)); err != nil {
 			return e, err

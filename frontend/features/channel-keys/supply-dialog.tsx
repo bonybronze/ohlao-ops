@@ -3,7 +3,7 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
-import { apiFetch } from "@/lib/api"
+import { apiFetch, type ApiError } from "@/lib/api"
 import type { OHLaoGroupEconomicsRow } from "@/lib/api-types"
 
 const states = { bound: "已绑定", reuse: "可复用账号", link_key: "已有 Key 待关联", new_key: "需新建 Key", catalog: "仅目录可见", unknown: "无法确认" }
@@ -29,6 +29,8 @@ interface Offer {
   block?: string
   pool?: { state: string; history: string; account_id: number }
 }
+type Verification = { origin: string; channel_id: number }
+type Challenge = { target: Verification; source: string; action: "enroll" | "promote" }
 type Preview = { offers: Offer[]; removed: string[]; total: number }
 type Props = { row: OHLaoGroupEconomicsRow; newAPIBase?: string; readOnly?: boolean; refresh: () => Promise<void> }
 const pct = (n?: number) => n == null ? "待核" : `${n.toFixed(1)}%`
@@ -39,7 +41,7 @@ export function SupplyDialog(props: Props) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild><Button variant="outline" size="sm" className="mb-1">准入与货源</Button></DialogTrigger>
-      {open && <SupplyDetails {...props} />}
+      {open && <SupplyDetails key={`${props.newAPIBase}:${props.row.group_id}`} {...props} />}
     </Dialog>
   )
 }
@@ -55,12 +57,14 @@ function SupplyDetails({ row, refresh, newAPIBase, readOnly }: Props) {
   const [offers, setOffers] = useState<Offer[] | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState("")
+  const [challenge, setChallenge] = useState<Challenge | null>(null)
   const [selected, setSelected] = useState("")
   const [cap, setCap] = useState("")
   const [search, setSearch] = useState("")
   const [limit, setLimit] = useState(20)
   const group_id = row.group_id
-  async function run(work: () => Promise<void>) {
+  async function run(work: () => Promise<unknown>) {
+    setChallenge(null)
     setBusy(true)
     setMessage("")
     try { await work() } catch (e) { setMessage((e as Error).message || "操作未确认，请重新扫描") } finally { setBusy(false) }
@@ -80,15 +84,34 @@ function SupplyDetails({ row, refresh, newAPIBase, readOnly }: Props) {
     const known = Object.fromEntries(previous.map(o => [o.source, o.revision]))
     const data = await apiFetch<Preview>(`${base}/preview`, { method: "POST", body: JSON.stringify({ group_id, group_name: row.group_name, known }) })
     const removed = new Set([...data.removed, ...data.offers.map(o => o.source)])
-    setOffers([...data.offers, ...previous.filter(o => !removed.has(o.source))])
+    const next = [...data.offers, ...previous.filter(o => !removed.has(o.source))]
+    setOffers(next)
     setSelected("")
     setMessage(`共 ${data.total} 条，本次更新 ${data.offers.length} 条，移除 ${data.removed.length} 条`)
+    return next
   }
-  async function apply(o: Offer, action: "withdraw" | "enroll" | "promote") {
-    await apiFetch(`${base}/${action}`, { method: "POST", body: JSON.stringify({
-      group_id, group_name: row.group_name, traffic: action === "promote", key_quota: Number(quota), source: o.source, channel_id: o.channel_id, revision: o.revision, max_cost: Number(cap),
-      create_key: o.status === "new_key", create_account: o.status === "link_key" || o.status === "new_key",
-    }) })
+  async function apply(o: Offer, action: "withdraw" | "enroll" | "promote", verification?: Verification & { code: string }) {
+    try {
+      await apiFetch(`${base}/${action}`, { method: "POST", redirect: "error", body: JSON.stringify({
+        group_id, group_name: row.group_name, traffic: action === "promote", key_quota: Number(quota), source: o.source, channel_id: o.channel_id, revision: o.revision, max_cost: Number(cap),
+        create_key: o.status === "new_key", create_account: o.status === "link_key" || o.status === "new_key", verification,
+      }) })
+    } catch (e) {
+      const error = e as ApiError
+      const target = (error.body as { verification?: Verification })?.verification
+      if (!newAPIBase || action === "withdraw" || error.status !== 409 || !target || verification) throw e
+      // Enrolling can leave a new review record. Reconcile before confirming the same disabled channel.
+      if (action === "enroll") {
+        const current = (await scan(true)).find(item => item.source === o.source)
+        if (current?.account_id !== target.channel_id || current.pool?.state !== "review" || current.block || current.cost > Number(cap)) {
+          throw new Error("渠道或报价已变化，请重新核对货源")
+        }
+      } else if (o.pool?.account_id !== target.channel_id) throw new Error("备用渠道已变化，请重新扫描")
+      setChallenge({ target, source: o.source, action })
+      setSelected(o.source)
+      setMessage("")
+      return
+    }
     toast.success(action === "withdraw" ? `已撤回备用标记，保留原${object}和 Key` : action === "promote" ? "已核实渠道启用" : "已入备用池，未放量")
     setSelected("")
     await scan(true)
@@ -141,20 +164,47 @@ function SupplyDetails({ row, refresh, newAPIBase, readOnly }: Props) {
           <p>覆盖 {o.covered?.join("、") || "—"}　缺失 {o.missing?.join("、") || "—"}</p>
           {o.block && <p className="text-warning">{o.block}</p>}
           {o.pool && <details><summary className="cursor-pointer">{withdraw ? `备用池 · ${object} #${o.pool.account_id}` : o.pool.state === "withdrawn" ? "已撤回" : o.pool.state === "serving" ? "已放量" : "待核实"} · 操作记录</summary><p className="mt-2 whitespace-pre-wrap">{o.pool.history}</p></details>}
-          {newAPIBase && !readOnly && withdraw && !o.block && o.status === "reuse" && (
-            selected === o.source ? <Button size="sm" disabled={busy} onClick={() => void run(() => apply(o, "promote"))}>确认启用渠道 #{o.pool?.account_id} 并放量</Button>
-              : <Button size="sm" disabled={busy} onClick={() => setSelected(o.source)}>审批放量</Button>
-          )}
-          {readOnly || o.pool?.state === "serving" || o.pool?.state === "promoting" ? null : withdraw ? <Button variant="outline" size="sm" disabled={busy} onClick={() => void run(() => apply(o, "withdraw"))}>撤回备用标记</Button> : !o.block && o.pool?.state !== "withdrawn" && (selected !== o.source ?
-            <Button variant="outline" size="sm" disabled={busy} onClick={() => { setSelected(o.source); setCap(""); setQuota("") }}>{o.pool ? "核实结果" : "授权入池"}</Button> :
-            <div className="flex flex-wrap items-center gap-2"><span>{o.pool ? "仅核实，不重复创建" : o.status === "new_key" ? `新建 Key 和备用${object}` : o.status === "link_key" ? `复用 Key 并建备用${object}` : `复用${object} #${o.account_id}`}</span>
-              {o.needs_quota && <Input className="w-36" type="number" min="0" step="any" aria-label="新 Key 额度（美元）" placeholder="新 Key 额度（美元）" value={quota} onChange={e => setQuota(e.target.value)} />}
-              <Input className="w-32" type="number" step="any" aria-label="折后成本上限" placeholder="折后成本上限" value={cap} onChange={e => setCap(e.target.value)} />
-              <Button size="sm" disabled={busy || (o.needs_quota && !(Number(quota) > 0)) || !(Number(cap) >= o.cost)} onClick={() => void run(() => apply(o, "enroll"))}>确认入池</Button>
-            </div>)}
+          {challenge?.source === o.source && !readOnly ? (
+            <ChannelVerification challenge={challenge} onCancel={() => { setChallenge(null); setSelected("") }}
+              onVerify={code => void run(() => apply(o, challenge.action, { ...challenge.target, code }))} />
+          ) : (<>
+            {newAPIBase && !readOnly && withdraw && !o.block && o.status === "reuse" && (
+              selected === o.source ? <Button size="sm" disabled={busy} onClick={() => void run(() => apply(o, "promote"))}>确认启用渠道 #{o.pool?.account_id} 并放量</Button>
+                : <Button size="sm" disabled={busy} onClick={() => { setChallenge(null); setSelected(o.source) }}>审批放量</Button>
+            )}
+            {readOnly || o.pool?.state === "serving" || o.pool?.state === "promoting" ? null : withdraw ? <Button variant="outline" size="sm" disabled={busy} onClick={() => void run(() => apply(o, "withdraw"))}>撤回备用标记</Button> : !o.block && o.pool?.state !== "withdrawn" && (selected !== o.source ?
+              <Button variant="outline" size="sm" disabled={busy} onClick={() => { setChallenge(null); setSelected(o.source); setCap(""); setQuota("") }}>{o.pool ? "核实结果" : "授权入池"}</Button> :
+              <div className="flex flex-wrap items-center gap-2"><span>{o.pool ? "仅核实，不重复创建" : o.status === "new_key" ? `新建 Key 和备用${object}` : o.status === "link_key" ? `复用 Key 并建备用${object}` : `复用${object} #${o.account_id}`}</span>
+                {o.needs_quota && <Input className="w-36" type="number" min="0" step="any" aria-label="新 Key 额度（美元）" placeholder="新 Key 额度（美元）" value={quota} onChange={e => setQuota(e.target.value)} />}
+                <Input className="w-32" type="number" step="any" aria-label="折后成本上限" placeholder="折后成本上限" value={cap} onChange={e => setCap(e.target.value)} />
+                <Button size="sm" disabled={busy || (o.needs_quota && !(Number(quota) > 0)) || !(Number(cap) >= o.cost)} onClick={() => void run(() => apply(o, "enroll"))}>确认入池</Button>
+              </div>)}
+          </>)}
         </section>
       })}
       {visible.length > limit && <Button variant="outline" onClick={() => setLimit(limit + 20)}>显示更多</Button>}
     </DialogContent>
+  )
+}
+
+function ChannelVerification({ challenge, onCancel, onVerify }: {
+  challenge: Challenge
+  onCancel: () => void
+  onVerify: (code: string) => void
+}) {
+  const [code, setCode] = useState("")
+  const { origin, channel_id } = challenge.target
+  return (
+    <div className="space-y-2 rounded-md bg-muted/50 p-3">
+      <p>请核对 NewAPI 主站 {origin} 和渠道 #{channel_id}，再输入该站验证器的 6 位动态码。</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Input className="w-36" aria-label="NewAPI 动态码" placeholder="6 位动态码" autoComplete="one-time-code"
+          inputMode="numeric" maxLength={6} value={code} onChange={e => setCode(e.target.value.replace(/[^0-9]/g, ""))} />
+        <Button size="sm" disabled={code.length !== 6} onClick={() => onVerify(code)}>
+          {challenge.action === "promote" ? "验证并放量" : "验证并入备用池"}
+        </Button>
+        <Button size="sm" variant="outline" onClick={onCancel}>取消验证</Button>
+      </div>
+    </div>
   )
 }

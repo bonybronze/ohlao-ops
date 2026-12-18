@@ -18,7 +18,7 @@ import (
 )
 
 func TestNewAPISupplyLifecycle(t *testing.T) {
-	for _, mode := range []string{"create", "reuse", "unconfirmed"} {
+	for _, mode := range []string{"create", "reuse", "unconfirmed", "step-up"} {
 		t.Run(mode, func(t *testing.T) {
 			t.Setenv("SUB2API_DATABASE_DSN", "")
 			t.Setenv("SUB2API_SCHEDULER_WRITE_DISABLED", "false")
@@ -29,11 +29,29 @@ func TestNewAPISupplyLifecycle(t *testing.T) {
 				channels = append(channels, gin.H{"id": 23, "name": "already exists", "type": 1, "status": 2, "group": "retail", "base_url": "https://up.example", "models": "model-alpha"})
 			}
 			creates, imports, enabled := 0, 0, 0
+			proofs := 0
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				mu.Lock()
 				defer mu.Unlock()
 				respond := func(v any) { _ = json.NewEncoder(w).Encode(gin.H{"success": true, "data": v}) }
+				if r.URL.Path != "/api/channel/23/key" && r.Header.Get("X-Security-Proof") != "" {
+					t.Error("misdirected proof")
+				}
 				switch {
+				case r.URL.Path == "/api/verify/methods" && r.URL.Query().Get("scope") == "channel.key.read":
+					respond(gin.H{"scope": "channel.key.read", "methods": []gin.H{{"method": "2fa", "available": true}}})
+				case r.URL.Path == "/api/verify":
+					var in struct {
+						Scope, Method, Code string
+						Context             struct {
+							ID int64 `json:"channel_id"`
+						}
+					}
+					if json.NewDecoder(r.Body).Decode(&in) != nil || in.Scope != "channel.key.read" || in.Method != "2fa" || in.Context.ID != 23 || in.Code != "012345" {
+						t.Error("wrong proof request")
+					}
+					proofs++
+					respond(gin.H{"scope": in.Scope, "method": in.Method, "proof_token": "single-use-test"})
 				case r.URL.Path == "/api/group/":
 					respond([]string{"retail", "vip", "empty"})
 				case r.URL.Path == "/api/channel/" && r.Method == "GET":
@@ -55,6 +73,11 @@ func TestNewAPISupplyLifecycle(t *testing.T) {
 					}
 					w.WriteHeader(504)
 				case r.URL.Path == "/api/channel/23/key":
+					if mode == "step-up" && r.Header.Get("X-Security-Proof") != "single-use-test" {
+						w.WriteHeader(403)
+						fmt.Fprint(w, `{"success":false,"code":"SECURITY_PROOF_REQUIRED"}`)
+						return
+					}
 					respond(gin.H{"key": "sk-synthetic-key"})
 				case r.URL.Path == "/api/channel/23/status":
 					enabled++
@@ -114,7 +137,7 @@ func TestNewAPISupplyLifecycle(t *testing.T) {
 				r.Header.Set("X-OPS-Instance", target)
 				w := httptest.NewRecorder()
 				router.ServeHTTP(w, r)
-				if w.Code != want || strings.Contains(w.Body.String(), "synthetic-key") {
+				if w.Code != want || strings.Contains(w.Body.String(), "synthetic-key") || strings.Contains(w.Body.String(), "single-use-test") || strings.Contains(w.Body.String(), `"code":"012345"`) {
 					t.Fatalf("%s got %d want %d: %s", action, w.Code, want, w.Body.String())
 				}
 				return w.Body.Bytes()
@@ -176,7 +199,29 @@ func TestNewAPISupplyLifecycle(t *testing.T) {
 				}
 				return
 			}
+			challenge := func(action string) {
+				t.Helper()
+				var reply struct{ Verification newAPIKeyVerification }
+				if json.Unmarshal(call(action, body, 409), &reply) != nil || reply.Verification.ChannelID != 23 || reply.Verification.Origin != server.URL || reply.Verification.Code != "" {
+					t.Fatal("missing or invalid verification target")
+				}
+				if action == "enroll" {
+					preview()
+					body["create_account"] = false
+					body["create_key"] = false
+				}
+				v := reply.Verification
+				v.Code = "012345"
+				v.ChannelID = 42
+				body["verification"] = &v
+				call(action, body, 409)
+				v.ChannelID = 23
+			}
+			if mode == "step-up" {
+				challenge("enroll")
+			}
 			call("enroll", body, 200)
+			delete(body, "verification")
 			o = preview()
 			if o.Pool == nil || o.Pool.State != "ready" || o.Pool.AccountID != 23 {
 				t.Fatal("standby not verified")
@@ -200,13 +245,20 @@ func TestNewAPISupplyLifecycle(t *testing.T) {
 			svc.groups[0].Ratio = 2
 			call("promote", body, 409)
 			svc.groups[0].Ratio = .1
+			if mode == "step-up" {
+				challenge("promote")
+			}
 			call("promote", body, 200)
+			delete(body, "verification")
 			call("promote", body, 409)
 			if preview().Pool.State != "serving" {
 				t.Fatal("promotion missing")
 			}
 			mu.Lock()
 			defer mu.Unlock()
+			if mode == "step-up" && proofs != 2 {
+				t.Fatal("unexpected proof count", proofs)
+			}
 			if creates != 1 || imports != 1 || enabled != 1 {
 				t.Fatal("duplicate writes")
 			}

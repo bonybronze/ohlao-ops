@@ -999,6 +999,7 @@ func joinHTTPCookies(cookies []*http.Cookie) string {
 }
 
 type newAPIAdminEnvelope struct {
+	Code    json.RawMessage `json:"code,omitempty"`
 	Balance *float64        `json:"balance,omitempty"`
 	Success bool            `json:"success"`
 	Message string          `json:"message"`
@@ -1007,6 +1008,11 @@ type newAPIAdminEnvelope struct {
 }
 
 func (c *newAPIAdminClient) doJSON(ctx context.Context, method, path string, payload any, auth bool) (int, newAPIAdminEnvelope, error) {
+	return c.requestJSON(ctx, method, path, payload, auth, nil)
+}
+
+// Non-nil proof marks a single-use exchange. Never redirect or retry a code or proof.
+func (c *newAPIAdminClient) requestJSON(ctx context.Context, method, path string, payload any, auth bool, proof *string) (int, newAPIAdminEnvelope, error) {
 	var sess newAPICachedSession
 	var err error
 	if auth {
@@ -1037,7 +1043,16 @@ func (c *newAPIAdminClient) doJSON(ctx context.Context, method, path string, pay
 			req.Header.Set("Accept", "application/json")
 			req.Header.Set("User-Agent", "OPS/1.0")
 		}
-		resp, doErr := c.http.Do(req)
+		client := c.http
+		if proof != nil {
+			if *proof != "" {
+				req.Header.Set("X-Security-Proof", *proof)
+			}
+			once := *client
+			once.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+			client = &once
+		}
+		resp, doErr := client.Do(req)
 		if doErr != nil {
 			return 0, newAPIAdminEnvelope{}, doErr
 		}
@@ -1046,7 +1061,7 @@ func (c *newAPIAdminClient) doJSON(ctx context.Context, method, path string, pay
 		if readErr != nil {
 			return resp.StatusCode, newAPIAdminEnvelope{}, readErr
 		}
-		if auth && attempt == 0 && resp.StatusCode == http.StatusUnauthorized && c.cred.AccessToken == "" {
+		if auth && proof == nil && attempt == 0 && resp.StatusCode == http.StatusUnauthorized && c.cred.AccessToken == "" {
 			refreshed, refErr := c.ensureSession(ctx, &sess)
 			if refErr != nil {
 				return resp.StatusCode, newAPIAdminEnvelope{}, refErr
