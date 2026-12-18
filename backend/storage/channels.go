@@ -80,7 +80,7 @@ func NormalizeChannelURLAliases(values []string) []string {
 }
 
 func (r *Channels) Create(c *Channel) error { return r.db.Create(c).Error }
-func (r *Channels) Update(c *Channel) error { return r.db.Save(c).Error }
+func (r *Channels) Update(c *Channel) error { return r.db.Omit("AssignedKeyIDs").Save(c).Error }
 func (r *Channels) Delete(id uint) error {
 	return r.db.Transaction(func(tx *gorm.DB) error {
 		var channel Channel

@@ -1131,6 +1131,7 @@ type cachedChannelAPIKeysEntry struct {
 }
 
 type channelAPIKeysCacheKey struct {
+	scope     string
 	svc       any
 	channelID uint
 }
@@ -1146,6 +1147,13 @@ const channelAPIKeysCacheTTL = 45 * time.Second
 func init() {
 	registerChannelCacheInvalidator(func(_ context.Context, _ *Deps, channelID uint) {
 		invalidateChannelAPIKeysCache(channelID)
+		ohlaoRevealedAPIKeyCache.mu.Lock()
+		defer ohlaoRevealedAPIKeyCache.mu.Unlock()
+		for id := range ohlaoRevealedAPIKeyCache.entries {
+			if channelID == 0 || id.channelID == channelID {
+				delete(ohlaoRevealedAPIKeyCache.entries, id)
+			}
+		}
 	})
 }
 
@@ -1173,7 +1181,11 @@ func listAllChannelAPIKeys(ctx context.Context, d *Deps, channelID uint) ([]conn
 		return fetchAllChannelAPIKeysUncached(ctx, d, channelID)
 	}
 
-	cacheKey := channelAPIKeysCacheKey{svc: realSvc, channelID: channelID}
+	ch, err := realSvc.Channels.FindByID(channelID)
+	if err != nil {
+		return nil, err
+	}
+	cacheKey := channelAPIKeysCacheKey{svc: realSvc, channelID: channelID, scope: fmt.Sprint(ch.AssignedKeyIDs)}
 	channelAPIKeysCacheMu.RLock()
 	if entry, ok := channelAPIKeysCache[cacheKey]; ok && time.Now().Before(entry.expiresAt) {
 		copied := append([]connector.APIKey{}, entry.keys...)
@@ -1182,7 +1194,7 @@ func listAllChannelAPIKeys(ctx context.Context, d *Deps, channelID uint) ([]conn
 	}
 	channelAPIKeysCacheMu.RUnlock()
 
-	sfKey := fmt.Sprintf("%p:%d", realSvc, channelID)
+	sfKey := fmt.Sprintf("%p:%d:%s", realSvc, channelID, cacheKey.scope)
 	val, err, _ := channelAPIKeysSF.Do(sfKey, func() (any, error) {
 		keys, fErr := fetchAllChannelAPIKeysUncached(ctx, d, channelID)
 		if fErr != nil {

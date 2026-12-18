@@ -1,7 +1,7 @@
 # OHLao OPS · API 中转站运维工作台
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Release: v1.11.3](https://img.shields.io/badge/Release-v1.11.3-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.11.3)
+[![Release: v1.11.4](https://img.shields.io/badge/Release-v1.11.4-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.11.4)
 [![Verify OPS](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml)
 [![GHCR](https://img.shields.io/badge/GHCR-amd64%20%7C%20arm64-20856E)](https://github.com/margetrp-hub/ohlao-ops/pkgs/container/ohlao-ops)
 ![QQ 交流群 260789529](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-260789529-12B7F5.svg)
@@ -31,7 +31,7 @@
 
 ### 渠道归属与升级
 
-在目标主站下添加上游渠道。两站可分别登记同名渠道，使用各自的账号与密钥。连接器类型只决定上游协议。切换、停用或重启不会把渠道转给另一站。若两站配置了同一个外部上游账号，对该外部账号的操作仍会影响双方，完全隔离请分配独立账号。号池可通过显式绑定分站核账，绑定不会授予另一站管理该渠道的权限。
+在目标主站下添加上游渠道。两站可登记同名渠道，也可以共用上游账号、分开使用不同的 Key。用管理凭据接入时，在每个渠道填写「本站管理的 Key ID」，例如 Sub2API 填 `12`、NewAPI 填 `35`。每站只列出、同步和管理分给自己的 Key。直连时各填一把不同的 API Key。上游钱包、账号级限额与封禁状态仍共享。切换、停用或重启不会把渠道转给另一站。号池可通过显式绑定分站核账，绑定不会授予另一站管理该渠道的权限。
 
 首次升级前备份 OPS 数据库。旧渠道优先按已有明确的号池关联或在用、备用货源归属。缺少唯一归属时，单站归当前站，双站沿用 Sub2API。升级后请在各站复核渠道清单。单站调用渠道接口可省略实例头，双站缺失或指定未启用的站点会返回 409。
 
@@ -78,7 +78,7 @@ cd ohlao-ops
 cp .env.example .env
 ```
 
-编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/margetrp-hub/ohlao-ops:v1.11.3`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
+编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/margetrp-hub/ohlao-ops:v1.11.4`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
 
 ```sh
 docker compose pull
@@ -118,8 +118,9 @@ curl -fsS http://127.0.0.1:8418/healthz
 
 
 <details>
-<summary>历史版本更新记录（v1.1.0 ~ v1.11.3）</summary>
+<summary>历史版本更新记录（v1.1.0 ~ v1.11.4）</summary>
 
+- **v1.11.4** 同一上游账号可分配不同 Key 给各主站。NewAPI 合并并发登录与续期，按上游限流提示退避。修正余额刷新、渠道日志识别和小额扣费汇总。
 - **v1.11.3** 顶栏直接切换主站，双站可在系统设置中开启只读综合总览。按主站隔离上游渠道、密钥、报价、同步、备用货源与浏览器缓存。双站调用渠道 API 时通过 `X-OPS-Instance` 指定 `main` 或 `site:<id>`。
 - **v1.11.2** 仅源码标签，未发布镜像，升级请使用 v1.11.3。
 - **v1.11.1** 修复主站配置测试遗留的数据库地址覆盖，确保九种组合只连接隔离测试库。v1.11.0 未发布镜像。

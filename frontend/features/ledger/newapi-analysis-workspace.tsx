@@ -417,7 +417,7 @@ export function NewAPIAnalysisWorkspace({
                                 variant="outline"
                                 className={ch.status === 1 ? "border-success/30 text-success" : "border-danger/30 text-danger"}
                               >
-                                {ch.status === 1 ? "启用" : ch.status === 3 ? "自动禁用" : "停用"}
+                                {ch.status === 0 ? "历史渠道" : ch.status === 1 ? "启用" : ch.status === 3 ? "自动禁用" : "停用"}
                               </Badge>
                             </TableCell>
                             <TableCell className="text-right font-mono text-xs tabular-nums">

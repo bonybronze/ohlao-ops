@@ -148,7 +148,9 @@ export function NewAPIRuntimeWorkspace({
   const clampedErrors = Math.min(todayRequests, todayErrors)
   const todaySuccess = Math.max(0, todayRequests - clampedErrors)
   const successRatePct = todayRequests > 0 ? Math.max(0, Math.min(100, (todaySuccess / todayRequests) * 100)) : 100
-  const todayActiveCustomers = summary.today_active_customers ?? summary.active_customers
+  const activeUsers = summary.today_active_customers
+  const sampled = data.source_mode === "api" && todayRequests > recent.length
+  const activeLabel = sampled ? "近期活跃用户" : "今日活跃用户"
   const streamCount = recent.filter((item) => item.stream).length
   const nonStreamCount = Math.max(0, recent.length - streamCount)
   const activeTimed = channels.filter((ch) => ch.status === 1 && ch.response_time > 0)
@@ -331,7 +333,7 @@ export function NewAPIRuntimeWorkspace({
       <PageHeader
         icon={<Server className="size-4" />}
         title={data.site_name || site.name}
-        description={`${summary.active_channels}/${summary.channels} 渠道启用 · ${compact(todayActiveCustomers)} 今日活跃客户`}
+        description={`${summary.active_channels}/${summary.channels} 渠道启用 · ${activeLabel} ${activeUsers == null ? "-" : compact(activeUsers)}`}
         filters={
           <div className="flex flex-wrap items-center gap-1.5">
             <Badge variant="outline" className="border-brand/30 bg-brand/10 text-brand">
@@ -389,9 +391,9 @@ export function NewAPIRuntimeWorkspace({
         />
         <MetricCard
           icon={CircleDollarSign}
-          label="今日扣费"
+          label="今日总扣费"
           value={money(summary.today_revenue)}
-          hint="NewAPI 今日账本"
+          hint="含管理员自用"
         />
         <MetricCard
           icon={Users}
@@ -401,9 +403,9 @@ export function NewAPIRuntimeWorkspace({
         />
         <MetricCard
           icon={Activity}
-          label="今日活跃客户"
-          value={compact(todayActiveCustomers)}
-          hint="今日产生调用"
+          label={activeLabel}
+          value={activeUsers == null ? "-" : compact(activeUsers)}
+          hint={sampled ? `最近 ${recent.length} 条调用，含管理员` : "今日有调用，含管理员"}
         />
         <MetricCard
           icon={KeyRound}

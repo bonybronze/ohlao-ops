@@ -89,7 +89,7 @@ export function DetachedInstanceHome({ site, loading }: { site: OwnedSite | null
     { label: "渠道", value: `${summary.active_channels} / ${summary.channels}`, hint: "启用 / 全部", icon: Server },
     { label: "令牌", value: String(summary.tokens), hint: "当前启用", icon: KeyRound },
     { label: "今日请求", value: String(summary.today_requests), hint: `${summary.today_errors} 次异常`, icon: Activity },
-    { label: "今日客户扣费", value: money(summary.today_revenue), hint: "NewAPI 原始账本", icon: CircleDollarSign },
+    { label: "今日总扣费", value: money(summary.today_revenue), hint: "含管理员自用", icon: CircleDollarSign },
   ]
 
   return (

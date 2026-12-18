@@ -37,6 +37,7 @@ const (
 //
 // 复用 PasswordCipher 而不新增 TokenCipher 是为了让现有的 GORM 行 / 加密路径 / 迁移流程零变动。
 type Channel struct {
+	AssignedKeyIDs         []int64        `gorm:"type:text;serializer:json" json:"assigned_key_ids,omitempty"`
 	InstanceID             string         `gorm:"size:64;not null;default:'';uniqueIndex:idx_channel_owner_name" json:"instance_id"`
 	ID                     uint           `gorm:"primaryKey" json:"id"`
 	Name                   string         `gorm:"size:128;not null;uniqueIndex:idx_channel_owner_name" json:"name"`

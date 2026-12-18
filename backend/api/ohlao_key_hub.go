@@ -8,6 +8,7 @@ import (
 	"io"
 	"math"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -234,6 +235,13 @@ func syncUpstreamKeyInventory(ctx context.Context, d *Deps, allowActions bool) (
 			continue
 		}
 
+		// A scope edit during the HTTP fetch is not an upstream deletion.
+		current, readErr := d.Channels.FindByID(ch.ID)
+		if readErr != nil || !slices.Equal(ch.AssignedKeyIDs, current.AssignedKeyIDs) {
+			res.ChannelsFailed++
+			res.Warnings = append(res.Warnings, ch.Name+": 渠道或 Key 分配已变化，请重新同步")
+			continue
+		}
 		// Load existing snapshots for this channel to preserve standby flags & detect removals.
 		prevList := prevByChannel[ch.ID]
 		prevByKeyID := make(map[int64]storage.OHLaoUpstreamKeySnapshot, len(prevList))

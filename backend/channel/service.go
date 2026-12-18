@@ -159,6 +159,7 @@ type WeixiangTokenCredential struct {
 //   - password: Password 必填；Username 为登录账号
 //   - token:    TokenCredential 必填（已序列化为 JSON 字符串）；Username 仅作展示备注
 type CreateInput struct {
+	AssignedKeyIDs         []int64
 	InstanceID             string
 	Name                   string
 	Type                   storage.ChannelType
@@ -239,6 +240,7 @@ func (s *Service) Create(in CreateInput) (*storage.Channel, error) {
 	}
 	c := &storage.Channel{
 		InstanceID:             in.InstanceID,
+		AssignedKeyIDs:         in.AssignedKeyIDs,
 		Name:                   name,
 		Type:                   in.Type,
 		SiteURL:                in.SiteURL,
@@ -267,7 +269,7 @@ func (s *Service) Create(in CreateInput) (*storage.Channel, error) {
 		// token 模式不依赖打码 provider
 		c.CaptchaConfigID = nil
 	}
-	if err := s.Channels.Create(c); err != nil {
+	if err := s.saveAssignment(c); err != nil {
 		if isDuplicateChannelNameError(err) {
 			return nil, fmt.Errorf("%w: 渠道名称 %q 已存在，请直接编辑现有渠道或换一个名称", ErrDuplicateName, name)
 		}
@@ -278,6 +280,7 @@ func (s *Service) Create(in CreateInput) (*storage.Channel, error) {
 
 // UpdateInput 编辑渠道的可选字段。Password / TokenCredential 为空表示不修改凭据。
 type UpdateInput struct {
+	AssignedKeyIDs         *[]int64
 	Name                   *string
 	Type                   *storage.ChannelType
 	SiteURL                *string
@@ -486,7 +489,10 @@ func (s *Service) Update(id uint, in UpdateInput) (*storage.Channel, error) {
 	if in.MonitorEnabled != nil {
 		c.MonitorEnabled = *in.MonitorEnabled
 	}
-	if err := s.Channels.Update(c); err != nil {
+	if in.AssignedKeyIDs != nil {
+		c.AssignedKeyIDs = *in.AssignedKeyIDs
+	}
+	if err := s.saveAssignment(c); err != nil {
 		if isDuplicateChannelNameError(err) {
 			return nil, fmt.Errorf("%w: 渠道名称 %q 已存在，请换一个名称", ErrDuplicateName, c.Name)
 		}
@@ -645,7 +651,7 @@ func (s *Service) resolveTestCredential(in CreateInput, mode storage.CredentialM
 	if s == nil || s.Channels == nil || s.Cipher == nil {
 		return "", errors.New("cannot reuse saved credential: channel service is not configured")
 	}
-	saved, findErr := s.Channels.FindByID(in.ReuseCredentialChannelID)
+	saved, findErr := s.Channels.ForInstance(in.InstanceID).FindByID(in.ReuseCredentialChannelID)
 	if findErr != nil {
 		return "", fmt.Errorf("load saved channel credential: %w", findErr)
 	}
@@ -1600,6 +1606,11 @@ func (s *Service) ListAPIKeys(ctx context.Context, channelID uint, query connect
 	if err != nil {
 		return nil, err
 	}
+	if len(c.AssignedKeyIDs) > 0 {
+		return assignedPage(c, query, func(q connector.APIKeyQuery) (*connector.APIKeyPage, error) {
+			return conn.ListAPIKeys(ctx, resolved, session, q)
+		})
+	}
 	page, err := conn.ListAPIKeys(ctx, resolved, session, query)
 	if err != nil {
 		return nil, err
@@ -1637,6 +1648,9 @@ func (s *Service) CreateAPIKey(ctx context.Context, channelID uint, req connecto
 	if err != nil {
 		return nil, err
 	}
+	if len(c.AssignedKeyIDs) != 0 {
+		return s.createAssignedKey(ctx, c, resolved, conn, session, req)
+	}
 	key, err := conn.CreateAPIKey(ctx, resolved, session, req)
 	if err != nil {
 		return nil, err
@@ -1649,6 +1663,9 @@ func (s *Service) UpdateAPIKey(ctx context.Context, channelID uint, keyID int64,
 	c, resolved, conn, session, err := s.prepareConnectorCall(ctx, channelID)
 	if err != nil {
 		return nil, err
+	}
+	if !c.AllowsKey(keyID) {
+		return nil, ErrUnassignedKey
 	}
 	key, err := conn.UpdateAPIKey(ctx, resolved, session, keyID, req)
 	if err != nil {
@@ -1663,6 +1680,9 @@ func (s *Service) DeleteAPIKey(ctx context.Context, channelID uint, keyID int64)
 	if err != nil {
 		return err
 	}
+	if !c.AllowsKey(keyID) {
+		return ErrUnassignedKey
+	}
 	if err := conn.DeleteAPIKey(ctx, resolved, session, keyID); err != nil {
 		return err
 	}
@@ -1674,6 +1694,9 @@ func (s *Service) RevealAPIKey(ctx context.Context, channelID uint, keyID int64)
 	c, resolved, conn, session, err := s.prepareConnectorCall(ctx, channelID)
 	if err != nil {
 		return "", err
+	}
+	if !c.AllowsKey(keyID) {
+		return "", ErrUnassignedKey
 	}
 	key, err := conn.RevealAPIKey(ctx, resolved, session, keyID)
 	if err != nil {

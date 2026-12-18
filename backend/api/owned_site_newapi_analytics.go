@@ -759,7 +759,7 @@ func buildOwnedSiteNewAPIAnalysis(
 	// Build daily & per-channel rollups.
 	dailyMap := make(map[string]*ownedSiteNewAPIDailyRow, len(dr.DateLabels))
 	for _, day := range dr.DateLabels {
-		ext := round4Currency(externalCostByDate[day])
+		ext := roundNewAPICurrency(externalCostByDate[day])
 		topup := quotaToCurrencyWithUnit(raw.TopupByDate[day], raw.QuotaPerUnit)
 		dailyMap[day] = &ownedSiteNewAPIDailyRow{
 			Date:         day,
@@ -791,7 +791,7 @@ func buildOwnedSiteNewAPIAnalysis(
 	for _, r := range raw.Rows {
 		custUSD := quotaToCurrencyWithUnit(r.CustomerQuota, raw.QuotaPerUnit)
 		intUSD := quotaToCurrencyWithUnit(r.InternalQuota, raw.QuotaPerUnit)
-		totUSD := round4Currency(custUSD + intUSD)
+		totUSD := roundNewAPICurrency(custUSD + intUSD)
 
 		// Resolve upstream cost for this (date, channel).
 		var upCost float64
@@ -801,13 +801,13 @@ func buildOwnedSiteNewAPIAnalysis(
 			dedupKey := fmt.Sprintf("%d:%s", matched.ID, r.Date)
 			if recorded, ok := dailyCostByOpsChanDate[matched.ID][r.Date]; ok && recorded > 0 && !matchedDailyRecordedUsed[dedupKey] {
 				matchedDailyRecordedUsed[dedupKey] = true
-				upCost = round4Currency(recorded)
+				upCost = roundNewAPICurrency(recorded)
 			} else {
 				factor := opsFactorByID[matched.ID]
 				if factor <= 0 {
 					factor = 1
 				}
-				upCost = round4Currency(totUSD * factor)
+				upCost = roundNewAPICurrency(totUSD * factor)
 			}
 		} else {
 			upCost = totUSD
@@ -818,10 +818,10 @@ func buildOwnedSiteNewAPIAnalysis(
 			dRow = &ownedSiteNewAPIDailyRow{Date: r.Date}
 			dailyMap[r.Date] = dRow
 		}
-		dRow.CustomerRevenue = round4Currency(dRow.CustomerRevenue + custUSD)
-		dRow.InternalUsage = round4Currency(dRow.InternalUsage + intUSD)
-		dRow.TotalUsage = round4Currency(dRow.TotalUsage + totUSD)
-		dRow.UpstreamCost = round4Currency(dRow.UpstreamCost + upCost)
+		dRow.CustomerRevenue = roundNewAPICurrency(dRow.CustomerRevenue + custUSD)
+		dRow.InternalUsage = roundNewAPICurrency(dRow.InternalUsage + intUSD)
+		dRow.TotalUsage = roundNewAPICurrency(dRow.TotalUsage + totUSD)
+		dRow.UpstreamCost = roundNewAPICurrency(dRow.UpstreamCost + upCost)
 		dRow.Requests += r.Requests
 		dRow.Errors += r.Errors
 
@@ -835,22 +835,22 @@ func buildOwnedSiteNewAPIAnalysis(
 				cp = &ownedSiteNewAPIChannelProfit{
 					ChannelID:   r.ChannelID,
 					ChannelName: name,
-					Status:      1,
+					Status:      0, // Historical channel absent from the current inventory.
 					CostBasis:   "按渠道标称消耗估算（可在上游渠道配置折扣率）",
 				}
 				chanProfitMap[r.ChannelID] = cp
 			}
-			cp.CustomerRevenue = round4Currency(cp.CustomerRevenue + custUSD)
-			cp.InternalUsage = round4Currency(cp.InternalUsage + intUSD)
-			cp.TotalUsage = round4Currency(cp.TotalUsage + totUSD)
-			cp.UpstreamCost = round4Currency(cp.UpstreamCost + upCost)
+			cp.CustomerRevenue = roundNewAPICurrency(cp.CustomerRevenue + custUSD)
+			cp.InternalUsage = roundNewAPICurrency(cp.InternalUsage + intUSD)
+			cp.TotalUsage = roundNewAPICurrency(cp.TotalUsage + totUSD)
+			cp.UpstreamCost = roundNewAPICurrency(cp.UpstreamCost + upCost)
 			cp.Requests += r.Requests
 			cp.Errors += r.Errors
 		}
 	}
 
 	summary := ownedSiteNewAPIAnalysisSummary{
-		UpstreamRechargeOutflow: round4Currency(upstreamRechargeOutflow),
+		UpstreamRechargeOutflow: roundNewAPICurrency(upstreamRechargeOutflow),
 	}
 	daily := make([]ownedSiteNewAPIDailyRow, 0, len(dr.DateLabels))
 	for _, day := range dr.DateLabels {
@@ -858,34 +858,34 @@ func buildOwnedSiteNewAPIAnalysis(
 		if row == nil {
 			continue
 		}
-		row.ChannelMargin = round4Currency(row.CustomerRevenue - row.UpstreamCost)
-		row.OperatingProfit = round4Currency(row.CustomerRevenue - row.UpstreamCost - row.ExternalCost)
+		row.ChannelMargin = roundNewAPICurrency(row.CustomerRevenue - row.UpstreamCost)
+		row.OperatingProfit = roundNewAPICurrency(row.CustomerRevenue - row.UpstreamCost - row.ExternalCost)
 		if row.CustomerRevenue > 0 {
 			row.MarginRate = math.Round((row.OperatingProfit/row.CustomerRevenue)*10000) / 100
 		}
 		if row.Requests > 0 || row.TotalUsage > 0 || row.TopupInflow > 0 || row.ExternalCost > 0 {
 			summary.ActiveDays++
 		}
-		summary.CustomerRevenue = round4Currency(summary.CustomerRevenue + row.CustomerRevenue)
-		summary.InternalUsage = round4Currency(summary.InternalUsage + row.InternalUsage)
-		summary.TotalUsage = round4Currency(summary.TotalUsage + row.TotalUsage)
-		summary.UpstreamCost = round4Currency(summary.UpstreamCost + row.UpstreamCost)
-		summary.ExternalCost = round4Currency(summary.ExternalCost + row.ExternalCost)
+		summary.CustomerRevenue = roundNewAPICurrency(summary.CustomerRevenue + row.CustomerRevenue)
+		summary.InternalUsage = roundNewAPICurrency(summary.InternalUsage + row.InternalUsage)
+		summary.TotalUsage = roundNewAPICurrency(summary.TotalUsage + row.TotalUsage)
+		summary.UpstreamCost = roundNewAPICurrency(summary.UpstreamCost + row.UpstreamCost)
+		summary.ExternalCost = roundNewAPICurrency(summary.ExternalCost + row.ExternalCost)
 		summary.Requests += row.Requests
 		summary.Errors += row.Errors
-		summary.TopupInflow = round4Currency(summary.TopupInflow + row.TopupInflow)
+		summary.TopupInflow = roundNewAPICurrency(summary.TopupInflow + row.TopupInflow)
 		daily = append(daily, *row)
 	}
-	summary.ChannelMargin = round4Currency(summary.CustomerRevenue - summary.UpstreamCost)
-	summary.OperatingProfit = round4Currency(summary.CustomerRevenue - summary.UpstreamCost - summary.ExternalCost)
+	summary.ChannelMargin = roundNewAPICurrency(summary.CustomerRevenue - summary.UpstreamCost)
+	summary.OperatingProfit = roundNewAPICurrency(summary.CustomerRevenue - summary.UpstreamCost - summary.ExternalCost)
 	if summary.CustomerRevenue > 0 {
 		summary.MarginRate = math.Round((summary.OperatingProfit/summary.CustomerRevenue)*10000) / 100
 	}
-	summary.NetCashflow = round4Currency(summary.TopupInflow - summary.UpstreamRechargeOutflow - summary.ExternalCost)
+	summary.NetCashflow = roundNewAPICurrency(summary.TopupInflow - summary.UpstreamRechargeOutflow - summary.ExternalCost)
 
 	channelsOut := make([]ownedSiteNewAPIChannelProfit, 0, len(chanProfitMap))
 	for _, cp := range chanProfitMap {
-		cp.ChannelMargin = round4Currency(cp.CustomerRevenue - cp.UpstreamCost)
+		cp.ChannelMargin = roundNewAPICurrency(cp.CustomerRevenue - cp.UpstreamCost)
 		if cp.CustomerRevenue > 0 {
 			cp.MarginRate = math.Round((cp.ChannelMargin/cp.CustomerRevenue)*10000) / 100
 		}
@@ -1267,6 +1267,7 @@ func getOwnedSiteNewAPIStatus(c *gin.Context, d *Deps) {
 	}})
 }
 
-func round4Currency(v float64) float64 {
-	return math.Round(v*10000) / 10000
+func roundNewAPICurrency(v float64) float64 {
+	// Preserve sub-cent usage when rolling up small charges from separate channels.
+	return math.Round(v*1e9) / 1e9
 }

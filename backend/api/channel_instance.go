@@ -189,8 +189,15 @@ func guardChannelInstance(d *Deps) gin.HandlerFunc {
 				c.Abort()
 				return
 			}
-			if _, err = d.Channels.ForInstance(owner).FindByID(id); err != nil {
+			ch, err := d.Channels.ForInstance(owner).FindByID(id)
+			if err != nil {
 				fail(c, 404, errors.New("当前主站没有此渠道"))
+				c.Abort()
+				return
+			}
+			// Check before any linked account or gateway side effects.
+			if keyID, err := strconv.ParseInt(c.Param("key_id"), 10, 64); err == nil && !ch.AllowsKey(keyID) {
+				fail(c, 404, errors.New("当前渠道未分配此 Key"))
 				c.Abort()
 				return
 			}

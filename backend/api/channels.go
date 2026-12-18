@@ -72,6 +72,7 @@ func registerChannels(g *gin.RouterGroup, d *Deps) {
 }
 
 type channelInput struct {
+	AssignedKeyIDs         []int64                `json:"assigned_key_ids"`
 	Name                   string                 `json:"name" binding:"required"`
 	Type                   storage.ChannelType    `json:"type" binding:"required"`
 	SiteURL                string                 `json:"site_url" binding:"required"`
@@ -99,6 +100,7 @@ type channelInput struct {
 }
 
 type channelUpdateInput struct {
+	AssignedKeyIDs         *[]int64                `json:"assigned_key_ids"`
 	Name                   *string                 `json:"name"`
 	Type                   *storage.ChannelType    `json:"type"`
 	SiteURL                *string                 `json:"site_url"`
@@ -224,6 +226,7 @@ func createChannel(c *gin.Context, d *Deps) {
 		ExternalRechargeURL:    in.ExternalRechargeURL,
 		UsageStatsPath:         in.UsageStatsPath,
 		URLAliases:             in.URLAliases,
+		AssignedKeyIDs:         in.AssignedKeyIDs,
 		Username:               in.Username,
 		SortOrder:              in.SortOrder,
 		Password:               in.Password,
@@ -375,6 +378,10 @@ func updateChannel(c *gin.Context, d *Deps) {
 		fail(c, http.StatusBadRequest, err)
 		return
 	}
+	if in.AssignedKeyIDs != nil {
+		autopilotMutationMu.Lock()
+		defer autopilotMutationMu.Unlock()
+	}
 	updated, err := d.ChannelSvc.Update(id, channel.UpdateInput{
 		Name:                   in.Name,
 		Type:                   in.Type,
@@ -382,6 +389,7 @@ func updateChannel(c *gin.Context, d *Deps) {
 		ExternalRechargeURL:    in.ExternalRechargeURL,
 		UsageStatsPath:         in.UsageStatsPath,
 		URLAliases:             in.URLAliases,
+		AssignedKeyIDs:         in.AssignedKeyIDs,
 		Username:               in.Username,
 		SortOrder:              in.SortOrder,
 		Password:               in.Password,
@@ -620,6 +628,7 @@ func testUnsavedLogin(c *gin.Context, d *Deps) {
 	})
 
 	if err := d.ChannelSvc.TestLoginCandidate(ctx, channel.CreateInput{
+		InstanceID:               requestOwner(c),
 		ReuseCredentialChannelID: in.ChannelID,
 		Name:                     in.Name,
 		Type:                     in.Type,
@@ -881,6 +890,7 @@ func createChannelAPIKey(c *gin.Context, d *Deps) {
 		fail(c, http.StatusBadRequest, fmt.Errorf("密钥名称不能为空"))
 		return
 	}
+	defer invalidateChannelAPIKeysCache(id)
 	res, err := d.ChannelSvc.CreateAPIKey(c.Request.Context(), id, connector.APIKeyCreateRequest(in))
 	if err != nil {
 		fail(c, http.StatusBadRequest, err)
@@ -919,6 +929,7 @@ func updateChannelAPIKey(c *gin.Context, d *Deps) {
 		fail(c, http.StatusBadRequest, err)
 		return
 	}
+	defer invalidateChannelAPIKeysCache(id)
 	res, err := d.ChannelSvc.UpdateAPIKey(c.Request.Context(), id, keyID, connector.APIKeyUpdateRequest(in))
 	if err != nil {
 		fail(c, http.StatusBadRequest, err)
@@ -938,6 +949,8 @@ func deleteChannelAPIKey(c *gin.Context, d *Deps) {
 		fail(c, http.StatusBadRequest, fmt.Errorf("密钥 ID 无效"))
 		return
 	}
+	defer invalidateChannelAPIKeysCache(id)
+	defer deleteOHLaoRevealedAPIKeyEntry(id, keyID)
 	if err := d.ChannelSvc.DeleteAPIKey(c.Request.Context(), id, keyID); err != nil {
 		fail(c, http.StatusBadRequest, err)
 		return

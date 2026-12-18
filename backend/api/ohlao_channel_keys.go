@@ -497,6 +497,7 @@ func provisionChannelKeyToSub2API(c *gin.Context, d *Deps) {
 		}
 	}
 
+	defer invalidateChannelAPIKeysCache(id)
 	created, err := d.ChannelSvc.CreateAPIKey(ctx, id, connector.APIKeyCreateRequest(in.channelAPIKeyCreateInput))
 	if err != nil {
 		fail(c, http.StatusBadRequest, err)
@@ -871,6 +872,7 @@ func deleteChannelKeyWithSub2APISync(c *gin.Context, d *Deps) {
 		fail(c, http.StatusBadRequest, err)
 		return
 	}
+	invalidateChannelAPIKeysCache(id)
 	deleteOHLaoRevealedAPIKeyEntry(id, keyID)
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }

@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -371,5 +372,67 @@ func TestOwnedSiteNewAPIAnalysisAnd24BucketStatus(t *testing.T) {
 	}
 	if sResp.Data.Summary.Requests != 2 || sResp.Data.Summary.Errors != 1 || sResp.Data.Channels[0].AvgTPS <= 0 {
 		t.Fatalf("unexpected status metrics: summary=%+v ch0=%+v", sResp.Data.Summary, sResp.Data.Channels[0])
+	}
+}
+
+func TestNewAPIChannelBalanceFormats(t *testing.T) {
+	for _, tc := range []struct {
+		body  string
+		want  float64
+		valid bool
+	}{
+		{`{"success":true,"balance":20}`, 20, true},
+		{`{"success":true,"balance":0,"data":23}`, 0, true},
+		{`{"success":true,"data":{"balance":1.75}}`, 1.75, true},
+		{`{"success":true,"data":0}`, 0, true},
+		{`{"success":true}`, 0, false},
+		{`{"success":true,"data":null}`, 0, false},
+		{`{"success":true,"data":{"balance":null}}`, 0, false},
+		{`{"success":true,"data":"unknown"}`, 0, false},
+	} {
+		t.Run(tc.body, func(t *testing.T) {
+			s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != "/api/channel/update_balance/4" {
+					t.Error(r.URL.Path)
+				}
+				_, _ = w.Write([]byte(tc.body))
+			}))
+			defer s.Close()
+			c := newNewAPIAdminClient(1, newAPISiteCredential{BaseURL: s.URL, UserID: "1", AccessToken: "synthetic"}, s.Client())
+			balance, _, err := c.updateChannelBalance(context.Background(), 4)
+			if (err == nil) != tc.valid || balance != tc.want {
+				t.Fatalf("balance %v, error %v", balance, err)
+			}
+		})
+	}
+}
+
+func TestNewAPILogChannelAliases(t *testing.T) {
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"success":true,"data":{"items":[{"id":1,"channel":4,"quota":105},{"id":2,"channel_id":5,"channel":8},{"id":3,"channel_id":6}],"total":3}}`))
+	}))
+	defer s.Close()
+	c := newNewAPIAdminClient(1, newAPISiteCredential{BaseURL: s.URL, UserID: "1", AccessToken: "synthetic"}, s.Client())
+	check := func(rows []newAPIAdminLogRow, err error) {
+		t.Helper()
+		if err != nil || len(rows) != 3 || rows[0].ID != 1 || rows[0].Quota != 105 || rows[0].ChannelID != 4 || rows[1].ChannelID != 5 || rows[2].ChannelID != 6 {
+			t.Fatalf("unexpected rows %+v, error %v", rows, err)
+		}
+	}
+	recent, _, err := c.fetchLogs(context.Background(), 2, 0, 0, 20)
+	check(recent, err)
+	paged, _, _, err := c.fetchLogsPaged(context.Background(), 2, 0, 0, 2)
+	check(paged, err)
+}
+
+func TestNewAPISmallChargesAcrossHistoricalChannels(t *testing.T) {
+	const day = "2026-12-18"
+	data := rawNewAPIAnalysisData{QuotaPerUnit: 500000, Rows: []rawNewAPIUsageDayChan{
+		{Date: day, ChannelID: 4, Requests: 4, InternalQuota: 420},
+		{Date: day, ChannelID: 7, Requests: 1, CustomerQuota: 105},
+	}}
+	out := buildOwnedSiteNewAPIAnalysis(context.Background(), nil, &storage.OwnedSite{ID: 1}, newAPIAnalyticsDateRange{DateLabels: []string{day}}, data)
+	if len(out.Daily) != 1 || len(out.Channels) != 2 || out.Channels[0].Status != 0 || out.Summary.TotalUsage != quotaToCurrency(525) || out.Summary.TotalUsage != 0.00105 || out.Summary.CustomerRevenue != 0.00021 || out.Summary.InternalUsage != 0.00084 {
+		t.Fatalf("invalid small-charge summary %+v", out.Summary)
 	}
 }

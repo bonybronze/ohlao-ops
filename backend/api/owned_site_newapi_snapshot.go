@@ -3,6 +3,7 @@ package api
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -18,9 +19,11 @@ import (
 	"sync"
 	"time"
 
+	"github.com/bejix/upstream-ops/backend/connector"
 	"github.com/bejix/upstream-ops/backend/storage"
 	"github.com/bejix/upstream-ops/backend/sub2api"
 	"github.com/gin-gonic/gin"
+	"golang.org/x/sync/singleflight"
 )
 
 const newAPIQuotaPerUnit = 500000.0
@@ -38,7 +41,10 @@ type newAPICachedSession struct {
 	RefreshCookie string
 	UserID        string
 	ExpiresAt     time.Time
+	RetryAt       time.Time
 }
+
+var newAPIAdminAuth singleflight.Group
 
 var newAPISiteSessionCache = struct {
 	sync.Mutex
@@ -731,7 +737,7 @@ func quotaToCurrencyWithUnit(quota int64, quotaPerUnit float64) float64 {
 	if quotaPerUnit <= 0 {
 		quotaPerUnit = newAPIQuotaPerUnit
 	}
-	return math.Round((float64(quota)/quotaPerUnit)*10000) / 10000
+	return roundNewAPICurrency(float64(quota) / quotaPerUnit)
 }
 
 // ---------------- NewAPI Admin HTTP API Client ----------------
@@ -754,10 +760,10 @@ func newNewAPIAdminClient(siteID uint, cred newAPISiteCredential, httpClient *ht
 }
 
 func (c *newAPIAdminClient) sessionCacheKey() string {
-	return fmt.Sprintf("%d|%s|%s", c.siteID, c.cred.BaseURL, c.cred.Username)
+	return fmt.Sprintf("%d|%s|%s|%x", c.siteID, c.cred.BaseURL, c.cred.Username, sha256.Sum256([]byte(c.cred.Password)))
 }
 
-func (c *newAPIAdminClient) ensureSession(ctx context.Context, forceRefresh bool) (newAPICachedSession, error) {
+func (c *newAPIAdminClient) ensureSession(ctx context.Context, rejected *newAPICachedSession) (newAPICachedSession, error) {
 	if c.cred.AccessToken != "" {
 		return newAPICachedSession{
 			AccessToken: c.cred.AccessToken,
@@ -768,34 +774,68 @@ func (c *newAPIAdminClient) ensureSession(ctx context.Context, forceRefresh bool
 		return newAPICachedSession{}, errors.New("NewAPI Admin API 缺少访问令牌或管理员账密")
 	}
 
-	key := c.sessionCacheKey()
-	newAPISiteSessionCache.Lock()
-	cached, hasCached := newAPISiteSessionCache.items[key]
-	newAPISiteSessionCache.Unlock()
-
-	now := time.Now()
-	if hasCached && !forceRefresh && (cached.ExpiresAt.IsZero() || cached.ExpiresAt.After(now.Add(45*time.Second))) {
-		return cached, nil
-	}
-
-	// NewAPI v1.0: try refresh cookie first when expiring or forced.
-	if hasCached && cached.RefreshCookie != "" {
-		if refreshed, err := c.refreshV1Session(ctx, cached); err == nil {
-			newAPISiteSessionCache.Lock()
-			newAPISiteSessionCache.items[key] = refreshed
-			newAPISiteSessionCache.Unlock()
-			return refreshed, nil
-		}
-	}
-
-	fresh, err := c.login(ctx)
-	if err != nil {
+	if err := ctx.Err(); err != nil {
 		return newAPICachedSession{}, err
 	}
-	newAPISiteSessionCache.Lock()
-	newAPISiteSessionCache.items[key] = fresh
-	newAPISiteSessionCache.Unlock()
-	return fresh, nil
+	key := c.sessionCacheKey()
+	read := func() (newAPICachedSession, bool) {
+		newAPISiteSessionCache.Lock()
+		cached, found := newAPISiteSessionCache.items[key]
+		newAPISiteSessionCache.Unlock()
+		valid := found && cached.RetryAt.IsZero() && (rejected == nil || cached != *rejected) && (cached.ExpiresAt.IsZero() || cached.ExpiresAt.After(time.Now().Add(45*time.Second)))
+		return cached, valid
+	}
+	if cached, valid := read(); valid {
+		return cached, nil
+	}
+	// A delayed 401 only invalidates the session used for that request.
+	// Recheck inside the flight so late readers reuse the completed refresh.
+	result := newAPIAdminAuth.DoChan(key, func() (any, error) {
+		cached, valid := read()
+		if valid {
+			return cached, nil
+		}
+		now := time.Now()
+		if cached.RetryAt.After(now) {
+			return nil, &connector.HTTPStatusErr{StatusCode: http.StatusTooManyRequests, RetryAfter: cached.RetryAt.Sub(now), Summary: "NewAPI 登录限流，请稍后重试"}
+		}
+		// Cancelling one page must not cancel authentication for other readers.
+		authCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
+		defer cancel()
+		var fresh newAPICachedSession
+		var err error
+		if cached.RefreshCookie != "" {
+			fresh, err = c.refreshV1Session(authCtx, cached)
+		}
+		if cached.RefreshCookie == "" || connector.IsAuthRejectedError(err) {
+			fresh, err = c.login(authCtx)
+		}
+		newAPISiteSessionCache.Lock()
+		defer newAPISiteSessionCache.Unlock()
+		if err != nil {
+			var status *connector.HTTPStatusErr
+			if errors.As(err, &status) && status.StatusCode == http.StatusTooManyRequests {
+				delay := status.RetryAfter
+				if delay <= 0 {
+					delay = time.Minute
+				}
+				cached.RetryAt = time.Now().Add(delay)
+				newAPISiteSessionCache.items[key] = cached
+			}
+			return nil, err
+		}
+		newAPISiteSessionCache.items[key] = fresh
+		return fresh, nil
+	})
+	select {
+	case <-ctx.Done():
+		return newAPICachedSession{}, ctx.Err()
+	case v := <-result:
+		if v.Err != nil {
+			return newAPICachedSession{}, v.Err
+		}
+		return v.Val.(newAPICachedSession), nil
+	}
 }
 
 func (c *newAPIAdminClient) login(ctx context.Context) (newAPICachedSession, error) {
@@ -819,7 +859,7 @@ func (c *newAPIAdminClient) login(ctx context.Context) (newAPICachedSession, err
 		return newAPICachedSession{}, err
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return newAPICachedSession{}, fmt.Errorf("newapi admin login HTTP %d: %s", resp.StatusCode, trimBodyForError(body))
+		return newAPICachedSession{}, fmt.Errorf("newapi admin login: %w", connector.HTTPStatusErrorWithHeaders(resp.StatusCode, body, resp.Header))
 	}
 	var wrapped struct {
 		Success bool            `json:"success"`
@@ -893,8 +933,11 @@ func (c *newAPIAdminClient) refreshV1Session(ctx context.Context, prev newAPICac
 	}
 	defer resp.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-	if err != nil || resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return newAPICachedSession{}, fmt.Errorf("refresh failed HTTP %d", resp.StatusCode)
+	if err != nil {
+		return newAPICachedSession{}, err
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return newAPICachedSession{}, fmt.Errorf("newapi admin refresh: %w", connector.HTTPStatusErrorWithHeaders(resp.StatusCode, body, resp.Header))
 	}
 	var wrapped struct {
 		Success bool `json:"success"`
@@ -903,7 +946,9 @@ func (c *newAPIAdminClient) refreshV1Session(ctx context.Context, prev newAPICac
 			AccessExpiresAt int64  `json:"access_expires_at"`
 		} `json:"data"`
 	}
-	if err := json.Unmarshal(body, &wrapped); err != nil || !wrapped.Success || strings.TrimSpace(wrapped.Data.AccessToken) == "" {
+	if err := json.Unmarshal(body, &wrapped); err == nil && !wrapped.Success {
+		return newAPICachedSession{}, connector.HTTPStatusError(http.StatusUnauthorized, nil)
+	} else if err != nil || strings.TrimSpace(wrapped.Data.AccessToken) == "" {
 		return newAPICachedSession{}, errors.New("refresh returned invalid payload")
 	}
 	nextCookie := joinHTTPCookies(resp.Cookies())
@@ -954,6 +999,7 @@ func joinHTTPCookies(cookies []*http.Cookie) string {
 }
 
 type newAPIAdminEnvelope struct {
+	Balance *float64        `json:"balance,omitempty"`
 	Success bool            `json:"success"`
 	Message string          `json:"message"`
 	Data    json.RawMessage `json:"data"`
@@ -964,7 +1010,7 @@ func (c *newAPIAdminClient) doJSON(ctx context.Context, method, path string, pay
 	var sess newAPICachedSession
 	var err error
 	if auth {
-		sess, err = c.ensureSession(ctx, false)
+		sess, err = c.ensureSession(ctx, nil)
 		if err != nil {
 			return 0, newAPIAdminEnvelope{}, err
 		}
@@ -1001,10 +1047,12 @@ func (c *newAPIAdminClient) doJSON(ctx context.Context, method, path string, pay
 			return resp.StatusCode, newAPIAdminEnvelope{}, readErr
 		}
 		if auth && attempt == 0 && resp.StatusCode == http.StatusUnauthorized && c.cred.AccessToken == "" {
-			if refreshed, refErr := c.ensureSession(ctx, true); refErr == nil {
-				sess = refreshed
-				continue
+			refreshed, refErr := c.ensureSession(ctx, &sess)
+			if refErr != nil {
+				return resp.StatusCode, newAPIAdminEnvelope{}, refErr
 			}
+			sess = refreshed
+			continue
 		}
 		var env newAPIAdminEnvelope
 		if uErr := json.Unmarshal(rawBody, &env); uErr != nil {
@@ -1231,6 +1279,23 @@ type newAPIAdminLogRow struct {
 	IsStream         bool   `json:"is_stream"`
 }
 
+// Both the recent and paginated log APIs may return channel instead of channel_id.
+func (r *newAPIAdminLogRow) UnmarshalJSON(data []byte) error {
+	type row newAPIAdminLogRow
+	var v struct {
+		row
+		Channel int64 `json:"channel"`
+	}
+	if err := json.Unmarshal(data, &v); err != nil {
+		return err
+	}
+	*r = newAPIAdminLogRow(v.row)
+	if r.ChannelID == 0 {
+		r.ChannelID = v.Channel
+	}
+	return nil
+}
+
 func (c *newAPIAdminClient) fetchLogStatQuota(ctx context.Context, startUnix, endUnix int64) int64 {
 	path := fmt.Sprintf("/api/log/stat?type=2&start_timestamp=%d&end_timestamp=%d", startUnix, endUnix)
 	_, env, err := c.doJSON(ctx, http.MethodGet, path, nil, true)
@@ -1425,18 +1490,22 @@ func (c *newAPIAdminClient) updateChannelBalance(ctx context.Context, channelID 
 	if err != nil {
 		return 0, "", err
 	}
-	var balance float64
-	if len(env.Data) > 0 {
-		if err := json.Unmarshal(env.Data, &balance); err != nil {
-			var obj struct {
-				Balance float64 `json:"balance"`
-			}
-			if json.Unmarshal(env.Data, &obj) == nil {
-				balance = obj.Balance
-			}
+	// Current NewAPI returns a top-level balance. Older versions use data or data.balance.
+	balance := env.Balance
+	if balance == nil && len(env.Data) > 0 {
+		var obj struct {
+			Balance *float64 `json:"balance"`
+		}
+		if json.Unmarshal(env.Data, &obj) == nil {
+			balance = obj.Balance
+		} else if err := json.Unmarshal(env.Data, &balance); err != nil {
+			return 0, "", errors.New("NewAPI 返回的余额格式无效")
 		}
 	}
-	return balance, strings.TrimSpace(env.Message), nil
+	if balance == nil {
+		return 0, "", errors.New("NewAPI 未返回渠道余额")
+	}
+	return *balance, strings.TrimSpace(env.Message), nil
 }
 
 func attachBootstrapNewAPICredentials(d *Deps, siteURL, username, password, accessToken string) {

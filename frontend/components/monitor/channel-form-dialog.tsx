@@ -56,6 +56,7 @@ interface FormState {
   external_recharge_url: string
   usage_stats_path: string
   url_aliases: string
+  assigned_key_ids: string
   username: string
   sort_order: string
   password: string
@@ -111,6 +112,7 @@ function initialState(c?: Channel | null): FormState {
     external_recharge_url: c?.external_recharge_url ?? "",
     usage_stats_path: c?.usage_stats_path ?? (c?.type === "newapi" ? "/api/log/self/stat" : ""),
     url_aliases: (c?.url_aliases ?? []).join("\n"),
+    assigned_key_ids: (c?.assigned_key_ids ?? []).join(", "),
     username: c?.username ?? "",
     sort_order: c?.sort_order != null ? String(c.sort_order) : "1",
     password: "",
@@ -229,6 +231,8 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
 
   const isEdit = !!channel
   const isTokenMode = form.credential_mode === "token"
+  const directKey = form.type === "weixiang" || (isTokenMode &&
+    (form.type === "newapi" ? form.newapi_token_kind : form.sub2api_token_kind) === "api_key")
   const supportsSubscription = form.type === "sub2api"
   const typeChanged = isEdit && form.type !== channel?.type
   // 编辑模式下，若 credential_mode 没变，token / password 都可以留空表示不修改。
@@ -445,6 +449,12 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
       }
       const loginExtraParams = isTokenMode ? "" : form.login_extra_params.trim()
       const urlAliases = normalizeURLAliasLines(form.url_aliases)
+      const ids = directKey ? [] : form.assigned_key_ids.trim().split(/[，,\s]+/).filter(Boolean)
+      if (ids.some((id) => !/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id))) ||
+          (!directKey && form.assigned_key_ids.trim() && ids.length === 0)) {
+        throw new Error("请填写上游 Key 的数字 ID，多个 ID 用逗号分隔")
+      }
+      const assignedKeyIDs = [...new Set(ids.map(Number))]
       if (loginExtraParams) {
         let parsed: unknown
         try {
@@ -532,6 +542,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
           external_recharge_url: externalRechargeURL,
           usage_stats_path: form.type === "newapi" ? form.usage_stats_path.trim() : "",
           url_aliases: urlAliases,
+          assigned_key_ids: assignedKeyIDs,
           username: form.username,
           sort_order: sortOrder,
           credential_mode: form.credential_mode,
@@ -565,6 +576,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
             external_recharge_url: externalRechargeURL,
             usage_stats_path: form.type === "newapi" ? form.usage_stats_path.trim() : "",
             url_aliases: urlAliases,
+            assigned_key_ids: assignedKeyIDs,
             username: form.username,
             sort_order: sortOrder,
             credential_mode: form.credential_mode,
@@ -1106,6 +1118,23 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
               </div>
             )}
           </div>
+
+          {!directKey && (
+            <div className="space-y-1.5">
+              <Label htmlFor="assigned-key-ids">本站管理的 Key ID（选填）</Label>
+              <Input
+                id="assigned-key-ids"
+                value={form.assigned_key_ids}
+                placeholder="例如 12, 35"
+                onChange={(e) => setForm({ ...form, assigned_key_ids: e.target.value })}
+                disabled={submitting}
+                aria-describedby="assigned-key-help"
+              />
+              <p id="assigned-key-help" className="text-xs text-muted-foreground">
+                共用上游账号时，两站分别填写不同的数字 ID。留空管理整个账号的 Key。钱包和账号限额仍共享。
+              </p>
+            </div>
+          )}
 
           {/* 区块三：计费参数与监控开关（桌面端双栏对齐） */}
           <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">

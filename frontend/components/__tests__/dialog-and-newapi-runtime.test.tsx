@@ -40,7 +40,9 @@ const newapiSnapshot: OwnedSiteNewAPIInstanceSnapshot = {
   source: { connected: true },
   site_id: 7,
   site_name: 'NewAPI 独立演示站',
+  source_mode: 'api',
   summary: {
+    today_active_customers: 1,
     customers: 24,
     active_customers: 12,
     channels: 4,
@@ -312,6 +314,10 @@ describe('DialogContent overflow guard and NewAPI runtime dashboard', () => {
     expect(screen.queryByText('Sub2API 运维监控数据')).not.toBeInTheDocument()
     expect(screen.getByText('1,200')).toBeInTheDocument()
     expect(screen.getByText('主力通道A')).toBeInTheDocument()
+    expect(screen.getByText('今日总扣费')).toBeInTheDocument()
+    expect(screen.getByText('含管理员自用')).toBeInTheDocument()
+    expect(screen.getByText('近期活跃用户')).toBeInTheDocument()
+    expect(screen.getByText('最近 1 条调用，含管理员')).toBeInTheDocument()
   })
 
   it('maintains consistent hooks order when transitioning from disconnected guard to active main workspace', () => {
