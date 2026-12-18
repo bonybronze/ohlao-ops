@@ -1,7 +1,9 @@
 "use client"
 
 import { createScrollRestoration } from "@ai-design-system/effects"
-import { Outlet, useLocation } from "react-router-dom"
+import { useOpsWorkspace } from "@/lib/ops-workspace-context"
+import { workspaceRouteAvailable } from "@/lib/ops-navigation"
+import { Navigate, Outlet, useLocation } from "react-router-dom"
 import { useEffect, useRef, useState, type CSSProperties } from "react"
 import { ArrowUp } from "lucide-react"
 import { WorkspaceErrorBoundary } from "@/components/error-boundary"
@@ -16,6 +18,8 @@ import { WorkspaceSidebar } from "@/components/workspace-sidebar"
 
 export function AppShell() {
   const location = useLocation()
+  const { selectedInstanceID, isMainInstance, isDual } = useOpsWorkspace()
+  const available = workspaceRouteAvailable(location.pathname, isMainInstance, isDual)
   const contentRef = useRef<HTMLDivElement>(null)
   const scrollRestorerRef = useRef<ReturnType<typeof createScrollRestoration> | null>(null)
   const prevPathRef = useRef(location.pathname)
@@ -88,14 +92,14 @@ export function AppShell() {
       <KeyboardNavigationLayer />
       <ShortcutHelpDialog />
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-        <MonitorHeader scrolled={scrolled} />
+        <MonitorHeader key={`${selectedInstanceID}:${location.pathname === "/overview"}`} scrolled={scrolled} />
         <NetworkStatusBanner />
         <div ref={contentRef} className="ops-workspace-scroll min-h-0 flex-1 overflow-auto" data-slot="workspace-scroll">
           <main id="workspace-content" tabIndex={-1} className="@container flex w-full flex-col px-3 pb-[calc(4rem+env(safe-area-inset-bottom,0px))] pt-3 outline-none sm:px-4 sm:pt-3.5">
             <div className="flex min-h-0 flex-1 flex-col gap-[var(--ops-shell-gap,1rem)]">
-              <WorkspaceErrorBoundary key={location.pathname}>
+              <WorkspaceErrorBoundary key={`${selectedInstanceID}:${location.pathname}`}>
                 <div key={location.pathname} className="ops-page-transition flex min-h-0 flex-1 flex-col">
-                  <Outlet />
+                  {selectedInstanceID === "pending" ? <p role="status">正在读取主站配置…</p> : available ? <Outlet /> : <Navigate to="/" replace />}
                 </div>
               </WorkspaceErrorBoundary>
             </div>

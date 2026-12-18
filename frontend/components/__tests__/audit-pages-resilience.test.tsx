@@ -60,6 +60,7 @@ vi.mock('@/lib/api', () => ({
 }))
 
 vi.mock('@/lib/ops-workspace-context', () => ({
+  useOptionalOpsWorkspace: () => ({ selectedInstanceID: mockSelectedInstanceID }),
   useOpsWorkspace: () => ({
     selectedInstanceID: mockSelectedInstanceID,
     isMainInstance: mockIsMainInstance,

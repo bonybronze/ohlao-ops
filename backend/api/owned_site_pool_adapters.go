@@ -199,6 +199,8 @@ func cpaManagementBaseURLs(raw string) []string {
 }
 
 type ownedPoolGatewayBilling struct {
+	InstanceID      string
+	RangeOnly       bool
 	Source          string
 	Requests        int64
 	BilledCost      float64
@@ -209,12 +211,8 @@ type ownedPoolGatewayBilling struct {
 	MatchedBaseURL  string
 }
 
-func loadOwnedPoolGatewayBilling(ctx context.Context, site *storage.OwnedSite, baseURL string, r ohlaoBillingRange) (ownedPoolGatewayBilling, error) {
+func loadSub2PoolBilling(ctx context.Context, d *Deps, matcher poolMatcher, r ohlaoBillingRange) (ownedPoolGatewayBilling, error) {
 	out := ownedPoolGatewayBilling{}
-	keys := ownedPoolGatewayHostKeys(site, baseURL)
-	if len(keys) == 0 {
-		return out, nil
-	}
 	db, err := openSub2DB(ctx)
 	if err != nil {
 		return out, err
@@ -225,7 +223,6 @@ func loadOwnedPoolGatewayBilling(ctx context.Context, site *storage.OwnedSite, b
 			coalesce(a.name, '') as account_name,
 			coalesce(a.credentials->>'base_url', '') as base_url
 		from accounts a
-		where coalesce(a.credentials->>'base_url', '') <> ''
 	`)
 	if err != nil {
 		return out, err
@@ -241,7 +238,11 @@ func loadOwnedPoolGatewayBilling(ctx context.Context, site *storage.OwnedSite, b
 		if err := rows.Scan(&accountID, &accountName, &accountBaseURL); err != nil {
 			return out, err
 		}
-		if !ownedPoolGatewayBaseURLMatches(accountBaseURL, keys) {
+		matched, err := matcher.match(accountID, accountBaseURL)
+		if err != nil {
+			return out, err
+		}
+		if !matched {
 			continue
 		}
 		out.Source = "sub2api"
@@ -265,15 +266,20 @@ func loadOwnedPoolGatewayBilling(ctx context.Context, site *storage.OwnedSite, b
 	}
 	// Match the site's accounts before reading usage; the previous join aggregated
 	// the entire gateway history and discarded unrelated accounts afterwards.
+	ignored, err := ignoredOHLaoBusinessAccountIDs(ctx, d)
+	if err != nil {
+		return out, err
+	}
 	err = db.QueryRowContext(ctx, `
 		select
-			count(*) filter (where created_at >= $2 and created_at < $3),
-			coalesce(sum(actual_cost) filter (where created_at >= $2 and created_at < $3), 0),
+			count(*) filter (where l.created_at >= $2 and l.created_at < $3),
+			coalesce(sum(actual_cost) filter (where l.created_at >= $2 and l.created_at < $3), 0),
 			count(*),
 			coalesce(sum(actual_cost), 0)
-		from usage_logs
-		where account_id = any($1)
-	`, pq.Array(accountIDs), r.Start, r.End).Scan(
+		from usage_logs l left join users u on u.id=l.user_id
+        where l.account_id = any($1) and l.subscription_id is null
+          and not (lower(coalesce(u.email,'')) = any($4)) and not (l.account_id = any($5))
+    `, pq.Array(accountIDs), r.Start, r.End, pq.Array(ohlaoInternalUserEmails()), pq.Array(ignored)).Scan(
 		&out.Requests, &out.BilledCost, &out.TotalRequests, &out.TotalBilledCost)
 	return out, err
 }
@@ -349,6 +355,8 @@ func ownedPoolGatewayBaseURLMatches(raw string, keys map[string]bool) bool {
 }
 
 func applyGatewayBillingToAccountLedger(ledger *ownedPoolAccountLedger, r ohlaoBillingRange, billing ownedPoolGatewayBilling, billingErr error) {
+	ledger.Summary.GatewayInstanceID = billing.InstanceID
+	ledger.Summary.GatewayRangeOnly = billing.RangeOnly
 	ledger.Summary.GatewayRangeLabel = r.Label
 	if billingErr != nil {
 		ledger.Summary.GatewayBillingError = billingErr.Error()

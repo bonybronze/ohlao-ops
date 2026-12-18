@@ -28,7 +28,8 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { useDesignPreferences } from "@/components/theme-provider"
-import { workspaceRouteCommands } from "@/lib/ops-navigation"
+import { useOptionalOpsWorkspace } from "@/lib/ops-workspace-context"
+import { workspaceRouteAvailable, workspaceRouteCommands } from "@/lib/ops-navigation"
 import { useRegisteredPageCommands } from "@/lib/page-context-actions"
 import { useChannels } from "@/lib/queries"
 import { useTriggerRefresh } from "@/lib/refresh-context"
@@ -109,6 +110,9 @@ export function CommandPalette() {
   const { density, setDensity } = useDesignPreferences()
   const triggerRefresh = useTriggerRefresh()
   const channels = useChannels()
+  const scope = useOptionalOpsWorkspace()
+  const main = scope?.isMainInstance ?? true
+  const dual = scope?.isDual ?? false
   const pageCommands = useRegisteredPageCommands()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
@@ -231,7 +235,7 @@ export function CommandPalette() {
       "/settings": ["G", ","],
     }
 
-    const routes: PaletteCommand[] = workspaceRouteCommands.map((route) => ({
+    const routes: PaletteCommand[] = workspaceRouteCommands.filter(route => workspaceRouteAvailable(route.path, main, dual)).map((route) => ({
       id: `route:${route.path}`,
       group: "页面导航",
       title: route.title,
@@ -305,8 +309,8 @@ export function CommandPalette() {
       action: () => goTo(`/channels/keys?channel_id=${ch.id}`),
     }))
 
-    return [...contextItems, ...intentItems, ...routes, ...quickActions, ...channelItems]
-  }, [channels.data, density, goTo, location.pathname, pageCommands, resolvedTheme, setDensity, setTheme, triggerRefresh])
+    return [...contextItems, ...intentItems.filter(item => main || !["intent:p0-stop-loss", "intent:single-provider"].includes(item.id)), ...routes, ...quickActions, ...channelItems]
+  }, [main, dual, channels.data, density, goTo, location.pathname, pageCommands, resolvedTheme, setDensity, setTheme, triggerRefresh])
 
   const allCommands = useMemo<PaletteCommand[]>(() => {
     if (query.trim().length > 0 || recentIDs.length === 0) return baseCommands

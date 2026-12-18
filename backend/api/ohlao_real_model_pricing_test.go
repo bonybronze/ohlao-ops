@@ -539,3 +539,32 @@ func TestPairUpstreamRejectsStaleMissingAndAmbiguousTimes(t *testing.T) {
 		})
 	}
 }
+
+func TestPairUpstreamNonEquidistantCompetition(t *testing.T) {
+	base := time.Unix(1000, 0)
+	up := []connector.UsageRecord{{UpstreamID: 1, Cost: 10, CreatedAt: base.Add(1800 * time.Millisecond)}, {UpstreamID: 2, Cost: 1, CreatedAt: base.Add(2800 * time.Millisecond)}}
+	sub := []sub2RecentUsageRow{{ModelName: "a", TotalCost: 10, CreatedAt: base}, {ModelName: "b", TotalCost: 1, CreatedAt: base.Add(2 * time.Second)}}
+	for _, x := range []struct {
+		u []connector.UsageRecord
+		s []sub2RecentUsageRow
+	}{{up, sub}, {up[:1], sub}, {up, sub[:1]}} {
+		if pairs := pairUpstreamWithSub2Rows(x.u, x.s, 25*time.Second); len(pairs) != 0 {
+			t.Fatalf("ambiguous costs: %+v", pairs)
+		}
+	}
+	sub[0], sub[1] = sub[1], sub[0]
+	up[0].RequestID, sub[1].UpstreamRequestID = "b1", "b1"
+	up[1].RequestID, sub[0].UpstreamRequestID = "a2", "a2"
+	if pairs := pairUpstreamWithSub2Rows(up, sub, 25*time.Second); len(pairs) != 2 || pairs[0].sub.TotalCost != 10 || pairs[1].sub.TotalCost != 1 {
+		t.Fatalf("crossed IDs: %+v", pairs)
+	}
+	if pairs := pairUpstreamWithSub2Rows(up[:1], sub[:1], 25*time.Second); len(pairs) != 0 {
+		t.Fatal("conflicting IDs")
+	}
+	up[0].RequestID, up[1].RequestID = "", ""
+	up[0].Model, up[1].Model = "a", "b"
+	sub[1].UpstreamModel, sub[0].UpstreamModel = "a", "b"
+	if pairs := pairUpstreamWithSub2Rows(up, sub, 25*time.Second); len(pairs) != 2 || pairs[0].sub.TotalCost != 10 {
+		t.Fatalf("model match: %+v", pairs)
+	}
+}

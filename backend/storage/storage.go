@@ -215,6 +215,8 @@ func AutoMigrate(db *gorm.DB) error {
 		&SecurityPolicyRecord{},
 		&OHLaoAutopilotPolicyRecord{},
 		&OHLaoGroupSupplyContract{},
+		&OHLaoSupplyEntry{},
+		&NewAPISupplyContract{},
 		&OHLaoUpstreamKeySnapshot{},
 		&OHLaoAutopilotAction{},
 	); err != nil {

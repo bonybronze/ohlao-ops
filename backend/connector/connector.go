@@ -138,6 +138,8 @@ type CostRangeResult struct {
 // UsageRecord is an immutable upstream usage-log observation. It is persisted
 // locally at the daily capture boundary and never overwritten by a recheck.
 type UsageRecord struct {
+	RequestID  string // Never the billing row ID.
+	Model      string
 	UpstreamID int64
 	APIKeyID   int64
 	ActualCost float64
@@ -331,39 +333,41 @@ type APIKeyGroup struct {
 }
 
 type APIKey struct {
-	ID                 int64      `json:"id"`
-	Key                string     `json:"key"`
-	KeyMasked          string     `json:"key_masked,omitempty"`
-	KeyPrefix          string     `json:"key_prefix,omitempty"`
-	Name               string     `json:"name"`
-	Status             string     `json:"status"`
-	Group              string     `json:"group,omitempty"`
-	GroupName          string     `json:"group_name,omitempty"`
-	GroupDescription   string     `json:"group_description,omitempty"`
-	GroupRatio         float64    `json:"group_ratio"`
-	GroupRateVerified  bool       `json:"group_rate_verified"`
-	GroupMaxRatio      float64    `json:"group_max_ratio"`
-	GroupID            *int64     `json:"group_id,omitempty"`
-	Quota              float64    `json:"quota"`
-	QuotaUsed          float64    `json:"quota_used"`
-	UnlimitedQuota     bool       `json:"unlimited_quota"`
-	ExpiredTime        int64      `json:"expired_time"`
-	ExpiresAt          *time.Time `json:"expires_at,omitempty"`
-	CreatedAt          *time.Time `json:"created_at,omitempty"`
-	UpdatedAt          *time.Time `json:"updated_at,omitempty"`
-	LastUsedAt         *time.Time `json:"last_used_at,omitempty"`
-	AllowIPs           string     `json:"allow_ips,omitempty"`
-	IPWhitelist        []string   `json:"ip_whitelist,omitempty"`
-	IPBlacklist        []string   `json:"ip_blacklist,omitempty"`
-	ModelLimitsEnabled bool       `json:"model_limits_enabled"`
-	ModelLimits        string     `json:"model_limits,omitempty"`
-	CrossGroupRetry    bool       `json:"cross_group_retry"`
-	RateLimit5h        float64    `json:"rate_limit_5h"`
-	RateLimit1d        float64    `json:"rate_limit_1d"`
-	RateLimit7d        float64    `json:"rate_limit_7d"`
-	Usage5h            float64    `json:"usage_5h"`
-	Usage1d            float64    `json:"usage_1d"`
-	Usage7d            float64    `json:"usage_7d"`
+	GroupFallbackEnabled bool       `json:"group_fallback_enabled,omitempty"`
+	FallbackGroupIDs     []int64    `json:"fallback_group_ids,omitempty"`
+	ID                   int64      `json:"id"`
+	Key                  string     `json:"key"`
+	KeyMasked            string     `json:"key_masked,omitempty"`
+	KeyPrefix            string     `json:"key_prefix,omitempty"`
+	Name                 string     `json:"name"`
+	Status               string     `json:"status"`
+	Group                string     `json:"group,omitempty"`
+	GroupName            string     `json:"group_name,omitempty"`
+	GroupDescription     string     `json:"group_description,omitempty"`
+	GroupRatio           float64    `json:"group_ratio"`
+	GroupRateVerified    bool       `json:"group_rate_verified"`
+	GroupMaxRatio        float64    `json:"group_max_ratio"`
+	GroupID              *int64     `json:"group_id,omitempty"`
+	Quota                float64    `json:"quota"`
+	QuotaUsed            float64    `json:"quota_used"`
+	UnlimitedQuota       bool       `json:"unlimited_quota"`
+	ExpiredTime          int64      `json:"expired_time"`
+	ExpiresAt            *time.Time `json:"expires_at,omitempty"`
+	CreatedAt            *time.Time `json:"created_at,omitempty"`
+	UpdatedAt            *time.Time `json:"updated_at,omitempty"`
+	LastUsedAt           *time.Time `json:"last_used_at,omitempty"`
+	AllowIPs             string     `json:"allow_ips,omitempty"`
+	IPWhitelist          []string   `json:"ip_whitelist,omitempty"`
+	IPBlacklist          []string   `json:"ip_blacklist,omitempty"`
+	ModelLimitsEnabled   bool       `json:"model_limits_enabled"`
+	ModelLimits          string     `json:"model_limits,omitempty"`
+	CrossGroupRetry      bool       `json:"cross_group_retry"`
+	RateLimit5h          float64    `json:"rate_limit_5h"`
+	RateLimit1d          float64    `json:"rate_limit_1d"`
+	RateLimit7d          float64    `json:"rate_limit_7d"`
+	Usage5h              float64    `json:"usage_5h"`
+	Usage1d              float64    `json:"usage_1d"`
+	Usage7d              float64    `json:"usage_7d"`
 }
 
 type APIKeyCreateRequest struct {

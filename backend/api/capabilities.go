@@ -73,10 +73,7 @@ func buildSystemCapabilities(ctx context.Context, d *Deps) systemCapabilitiesRes
 				var fallbackSiteID uint
 				var fallbackSiteName string
 				for _, s := range sites {
-					if !s.Enabled || strings.EqualFold(strings.TrimSpace(s.SiteRole), "pool") {
-						continue
-					}
-					if !isNewAPIFamilyOwnedSiteKind(s.SiteKind) {
+					if !activeNewAPISite(&s) {
 						continue
 					}
 					if s.CollectorSecretCipher != "" || hasEnvNewAPIDSN {

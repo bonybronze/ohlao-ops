@@ -8,7 +8,7 @@ import {
 } from '@/lib/ops-navigation'
 
 describe('ops-navigation', () => {
-  it('exposes 4 clear workspace groups and 8 top-level navigation items', () => {
+  it('exposes 4 clear workspace groups and 9 top-level navigation items', () => {
     expect(workspaceNavigationGroups.map((g) => g.label)).toEqual([
       '核心',
       '监控与调度',
@@ -17,6 +17,7 @@ describe('ops-navigation', () => {
     ])
     expect(workspaceNavigation.map((item) => item.path)).toEqual([
       '/',
+      '/overview',
       '/autopilot',
       '/runtime',
       '/scheduler',

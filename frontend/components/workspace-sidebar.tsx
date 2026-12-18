@@ -22,7 +22,7 @@ import { apiFetch } from "@/lib/api"
 import type { AppVersion } from "@/lib/api-types"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import { useAppVersion, useOHLaoAutopilotOverview, useSystemCapabilities } from "@/lib/queries"
-import { workspaceNavigationGroups, workspaceSection, workspaceSidebarSubPath } from "@/lib/ops-navigation"
+import { workspaceRouteAvailable, workspaceNavigationGroups, workspaceSection, workspaceSidebarSubPath } from "@/lib/ops-navigation"
 import { cn, safeStorageGet, safeStorageSet } from "@/lib/utils"
 
 const SIDEBAR_GROUPS_STORAGE_KEY = "ohlao_ops_sidebar_groups_v1"
@@ -53,7 +53,8 @@ function readStoredSidebarGroups(): Record<string, boolean> {
 export function WorkspaceSidebar() {
   const location = useLocation()
   const { setOpenMobile, state, isMobile } = useSidebar()
-  const { isMainInstance } = useOpsWorkspace()
+  const { isMainInstance, isDual } = useOpsWorkspace()
+  const available = (item: { path: string }) => workspaceRouteAvailable(item.path, isMainInstance, isDual)
   const isIconCollapsed = state === "collapsed" && !isMobile
   const isMac = useMemo(
     () => typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || ""),
@@ -138,7 +139,7 @@ export function WorkspaceSidebar() {
             <div key={group.label}>
               <p className="mb-1.5 px-3 text-[0.75rem] font-semibold tracking-wide text-muted-foreground/85 group-data-[collapsible=icon]:hidden">{group.label}</p>
               <SidebarMenu className="gap-1 group-data-[collapsible=icon]:items-center">
-                {group.items.map((item) => {
+                {group.items.filter(available).map((item) => {
                   const hasChildren = Boolean(item.children && item.children.length > 0)
                   const inSection = activeSection === item.path
                   const normalizedPath = workspaceSidebarSubPath(location.pathname)
@@ -211,7 +212,7 @@ export function WorkspaceSidebar() {
                       ) : null}
                       {hasChildren && isOpen ? (
                         <SidebarMenuSub className="mx-3.5 mt-0.5 gap-0.5 border-l border-sidebar-border/75 py-0.5 pl-2.5 pr-0">
-                          {item.children!.map((sub) => {
+                          {item.children!.filter(available).map((sub) => {
                             const subActive = normalizedPath === sub.path
                             return (
                               <SidebarMenuSubItem key={sub.path}>

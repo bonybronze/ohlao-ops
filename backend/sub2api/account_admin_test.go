@@ -163,3 +163,27 @@ func TestAccountAdminClientWriteDisabledAndSecretSafeErrors(t *testing.T) {
 		t.Fatalf("error must exist and not leak plaintext api_key: %v", err)
 	}
 }
+
+func TestImportStandbyPreventsDefaultGroupBinding(t *testing.T) {
+	t.Setenv("SUB2API_SCHEDULER_WRITE_DISABLED", "false")
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Error(err)
+		}
+		if r.URL.Path != "/api/v1/admin/accounts/data" || r.Header.Get("Idempotency-Key") != "source" || body["skip_default_group_bind"] != true || len(body["group_ids"].([]any)) > 0 {
+			t.Error("unexpected binding")
+		}
+		_, _ = w.Write([]byte(`{"code":0,"data":{"account_created":1}}`))
+	}))
+	defer srv.Close()
+	client := NewAccountAdminClient(srv.URL, "fixture", srv.Client()).(*httpAccountAdminClient)
+	if err := client.ImportStandby(context.Background(), CreateAccountRequest{Type: "apikey"}, "source"); err != nil {
+		t.Fatal(err)
+	}
+	if err := client.ImportStandby(context.Background(), CreateAccountRequest{Type: "apikey", GroupIDs: []int64{1}}, "source"); err == nil || calls != 1 {
+		t.Fatal("live membership must be rejected")
+	}
+}

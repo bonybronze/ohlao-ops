@@ -104,7 +104,7 @@ describe("KeyHubPanel & AutopilotInboxPanel", () => {
     })
 
     const onOpenChannel = vi.fn()
-    render(<KeyHubPanel onOpenChannel={onOpenChannel} />)
+    render(<KeyHubPanel sub2Enabled onOpenChannel={onOpenChannel} />)
 
     expect(await screen.findByText("MD-OLD-01")).toBeTruthy()
     expect(screen.getByText("SIX-FAST-NEW")).toBeTruthy()

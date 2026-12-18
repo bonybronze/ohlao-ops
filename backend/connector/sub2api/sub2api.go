@@ -375,7 +375,7 @@ func (c *Client) GetUsageRecordsForRange(ctx context.Context, ch *connector.Chan
 	records := make([]connector.UsageRecord, 0, len(audit))
 	for _, record := range audit {
 		records = append(records, connector.UsageRecord{
-			UpstreamID: record.ID,
+			UpstreamID: record.ID, RequestID: record.RequestID, Model: record.Model,
 			APIKeyID:   record.APIKeyID,
 			ActualCost: record.ActualCost,
 			Cost:       record.ActualCost * connector.RechargeCostFactor(multiplier, ch.RechargeMultiplierMode),
@@ -388,6 +388,8 @@ func (c *Client) GetUsageRecordsForRange(ctx context.Context, ch *connector.Chan
 const sub2UsagePageSize = 1000
 
 type sub2UsageRecord struct {
+	RequestID  string    `json:"request_id"`
+	Model      string    `json:"model"`
 	ID         int64     `json:"id"`
 	ActualCost float64   `json:"actual_cost"`
 	APIKeyID   int64     `json:"api_key_id"`
@@ -453,7 +455,7 @@ func (c *Client) SampleRecentKeyUsage(ctx context.Context, ch *connector.Channel
 				continue
 			}
 			records = append(records, connector.UsageRecord{
-				UpstreamID: record.ID,
+				UpstreamID: record.ID, RequestID: record.RequestID, Model: record.Model,
 				APIKeyID:   record.APIKeyID,
 				ActualCost: record.ActualCost,
 				Cost:       record.ActualCost * connector.RechargeCostFactor(multiplier, ch.RechargeMultiplierMode),
@@ -484,7 +486,7 @@ func (c *Client) CollectUsageRecordsForRange(ctx context.Context, ch *connector.
 	_, err := c.walkSub2UsageRecords(ctx, ch, session, nil, start, end, func(page []sub2UsageRecord) error {
 		records := make([]connector.UsageRecord, 0, len(page))
 		for _, record := range page {
-			records = append(records, connector.UsageRecord{UpstreamID: record.ID, APIKeyID: record.APIKeyID, CreatedAt: record.CreatedAt, ActualCost: record.ActualCost, Cost: record.ActualCost * connector.RechargeCostFactor(multiplier, ch.RechargeMultiplierMode)})
+			records = append(records, connector.UsageRecord{UpstreamID: record.ID, RequestID: record.RequestID, Model: record.Model, APIKeyID: record.APIKeyID, CreatedAt: record.CreatedAt, ActualCost: record.ActualCost, Cost: record.ActualCost * connector.RechargeCostFactor(multiplier, ch.RechargeMultiplierMode)})
 		}
 		return consume(records)
 	})
@@ -2062,14 +2064,16 @@ func round2(v float64) float64 {
 }
 
 type sub2APIKey struct {
-	ID              int64  `json:"id"`
-	Key             string `json:"key"`
-	KeyMasked       string `json:"key_masked"`
-	KeyPrefix       string `json:"key_prefix"`
-	HasSealedSecret bool   `json:"has_sealed_secret"`
-	Name            string `json:"name"`
-	GroupID         *int64 `json:"group_id"`
-	Group           *struct {
+	GroupFallbackEnabled bool    `json:"group_fallback_enabled,omitempty"`
+	FallbackGroupIDs     []int64 `json:"fallback_group_ids,omitempty"`
+	ID                   int64   `json:"id"`
+	Key                  string  `json:"key"`
+	KeyMasked            string  `json:"key_masked"`
+	KeyPrefix            string  `json:"key_prefix"`
+	HasSealedSecret      bool    `json:"has_sealed_secret"`
+	Name                 string  `json:"name"`
+	GroupID              *int64  `json:"group_id"`
+	Group                *struct {
 		ID             int64   `json:"id"`
 		Name           string  `json:"name"`
 		Description    string  `json:"description"`
@@ -2094,6 +2098,7 @@ type sub2APIKey struct {
 
 func (k sub2APIKey) toConnector() connector.APIKey {
 	out := connector.APIKey{
+		GroupFallbackEnabled: k.GroupFallbackEnabled, FallbackGroupIDs: k.FallbackGroupIDs,
 		ID:          k.ID,
 		Key:         k.Key,
 		KeyMasked:   strings.TrimSpace(k.KeyMasked),

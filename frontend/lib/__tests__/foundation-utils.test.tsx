@@ -273,17 +273,8 @@ describe('queries.ts enabled gates, useQuery/useManualQuery, and OpsWorkspacePro
 
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
-      if (url.includes('/settings/config')) {
-        return new Response(
-          JSON.stringify({
-            data: {
-              config: {
-                upstream: { multiInstanceMonitoringEnabled: true },
-              },
-            },
-          }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } },
-        )
+      if (url.includes('/system/capabilities')) {
+        return Response.json({ data: { sub2api_configured: true, sub2api_connected: false } })
       }
       if (url.includes('/owned-sites')) {
         return new Response(
@@ -292,6 +283,7 @@ describe('queries.ts enabled gates, useQuery/useManualQuery, and OpsWorkspacePro
               {
                 id: 7,
                 name: 'NewAPI 副站',
+                enabled: true,
                 url: 'https://newapi.example.com',
                 site_kind: 'newapi',
                 site_role: 'site',

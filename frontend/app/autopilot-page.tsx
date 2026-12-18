@@ -4,14 +4,14 @@ import { Link, useSearchParams } from "react-router-dom"
 import { Database, ShieldCheck, Sparkles } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/ui/page-header"
-import { InstanceDataNotice } from "@/components/monitor/instance-data-notice"
+import { NewAPISupplyPanel } from "@/features/channel-keys/newapi-supply-panel"
 import { Sub2APIRequiredNotice } from "@/components/monitor/sub2api-required-notice"
 import { AutopilotInboxPanel } from "@/features/channel-keys/autopilot-inbox-panel"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import { useSystemCapabilities } from "@/lib/queries"
 
 export default function AutopilotPage() {
-  const { isMainInstance } = useOpsWorkspace()
+  const { isMainInstance, selectedInstanceID } = useOpsWorkspace()
   const capabilities = useSystemCapabilities()
   const [searchParams] = useSearchParams()
   const highlightGroupID = Number(searchParams.get("group_id") || 0) || null
@@ -20,18 +20,11 @@ export default function AutopilotPage() {
   const rawSeverity = (searchParams.get("severity") || "").toLowerCase()
   const initialSeverity = rawSeverity === "p0" || rawSeverity === "p1" || rawSeverity === "all" ? rawSeverity : undefined
 
-  if (!isMainInstance) {
-    return (
-      <div className="space-y-4">
-        <InstanceDataNotice
-          title="智能调控中心仅作用于 Sub2API 主站"
-          detail="当前处于副站实例视图，自动止损、变动待办与分组容灾矩阵仅面向 Sub2API 主站账号池，请切回「Sub2API 主站」管理。"
-        />
-      </div>
-    )
+  if (selectedInstanceID.startsWith("site:")) {
+    return <NewAPISupplyPanel key={selectedInstanceID} siteID={Number(selectedInstanceID.slice(5))} />
   }
 
-  if (capabilities.data && !capabilities.data.sub2api_connected) {
+  if (!isMainInstance || (capabilities.data && !capabilities.data.sub2api_connected)) {
     return (
       <div className="space-y-4">
         <Sub2APIRequiredNotice

@@ -19,20 +19,20 @@ import (
 )
 
 type ownedSiteNewAPIAnalysisResponse struct {
-	GeneratedAt   time.Time                       `json:"generated_at"`
-	SiteID        uint                            `json:"site_id"`
-	SiteName      string                          `json:"site_name"`
-	SourceMode    string                          `json:"source_mode"`
-	Version       string                          `json:"version,omitempty"`
-	RangeKey      string                          `json:"range_key"`
-	RangeLabel    string                          `json:"range_label"`
-	StartDate     string                          `json:"start_date"`
-	EndDate       string                          `json:"end_date"`
-	Sampled       bool                            `json:"sampled"`
-	CostBasisNote string                          `json:"cost_basis_note"`
-	Summary       ownedSiteNewAPIAnalysisSummary  `json:"summary"`
-	Daily         []ownedSiteNewAPIDailyRow       `json:"daily"`
-	Channels      []ownedSiteNewAPIChannelProfit  `json:"channels"`
+	GeneratedAt   time.Time                      `json:"generated_at"`
+	SiteID        uint                           `json:"site_id"`
+	SiteName      string                         `json:"site_name"`
+	SourceMode    string                         `json:"source_mode"`
+	Version       string                         `json:"version,omitempty"`
+	RangeKey      string                         `json:"range_key"`
+	RangeLabel    string                         `json:"range_label"`
+	StartDate     string                         `json:"start_date"`
+	EndDate       string                         `json:"end_date"`
+	Sampled       bool                           `json:"sampled"`
+	CostBasisNote string                         `json:"cost_basis_note"`
+	Summary       ownedSiteNewAPIAnalysisSummary `json:"summary"`
+	Daily         []ownedSiteNewAPIDailyRow      `json:"daily"`
+	Channels      []ownedSiteNewAPIChannelProfit `json:"channels"`
 }
 
 type ownedSiteNewAPIAnalysisSummary struct {
@@ -87,17 +87,17 @@ type ownedSiteNewAPIChannelProfit struct {
 }
 
 type ownedSiteNewAPIStatusResponse struct {
-	GeneratedAt    time.Time                       `json:"generated_at"`
-	SiteID         uint                            `json:"site_id"`
-	SiteName       string                          `json:"site_name"`
-	SourceMode     string                          `json:"source_mode"`
-	Version        string                          `json:"version,omitempty"`
-	WindowKey      string                          `json:"window_key"`
-	WindowLabel    string                          `json:"window_label"`
-	BucketSeconds  int64                           `json:"bucket_seconds"`
-	Summary        ownedSiteNewAPIStatusSummary    `json:"summary"`
-	OfficialStatus []OHLaoOfficialProviderStatus   `json:"official_status"`
-	Channels       []ownedSiteNewAPIStatusChannel  `json:"channels"`
+	GeneratedAt    time.Time                      `json:"generated_at"`
+	SiteID         uint                           `json:"site_id"`
+	SiteName       string                         `json:"site_name"`
+	SourceMode     string                         `json:"source_mode"`
+	Version        string                         `json:"version,omitempty"`
+	WindowKey      string                         `json:"window_key"`
+	WindowLabel    string                         `json:"window_label"`
+	BucketSeconds  int64                          `json:"bucket_seconds"`
+	Summary        ownedSiteNewAPIStatusSummary   `json:"summary"`
+	OfficialStatus []OHLaoOfficialProviderStatus  `json:"official_status"`
+	Channels       []ownedSiteNewAPIStatusChannel `json:"channels"`
 }
 
 type ownedSiteNewAPIStatusSummary struct {
@@ -226,13 +226,14 @@ func resolveNewAPIAnalyticsRange(c *gin.Context, now time.Time) (newAPIAnalytics
 }
 
 type rawNewAPIUsageDayChan struct {
-	Date            string
-	ChannelID       int64
-	ChannelName     string
-	CustomerQuota   int64
-	InternalQuota   int64
-	Requests        int64
-	Errors          int64
+	Date             string
+	ChannelID        int64
+	ChannelName      string
+	CustomerRequests int64
+	CustomerQuota    int64
+	InternalQuota    int64
+	Requests         int64
+	Errors           int64
 }
 
 type rawNewAPIAnalysisData struct {
@@ -256,7 +257,7 @@ func getOwnedSiteNewAPIAnalysis(c *gin.Context, d *Deps) {
 		fail(c, http.StatusNotFound, err)
 		return
 	}
-	if !isNewAPIFamilyOwnedSiteKind(site.SiteKind) {
+	if !activeNewAPISite(site) {
 		fail(c, http.StatusBadRequest, errors.New("selected site is not a NewAPI instance"))
 		return
 	}
@@ -295,31 +296,42 @@ func getOwnedSiteNewAPIAnalysis(c *gin.Context, d *Deps) {
 	c.JSON(http.StatusOK, gin.H{"data": resp})
 }
 
-func (c *newAPIAdminClient) fetchAdminUserSet(ctx context.Context) (map[int64]bool, map[string]bool) {
-	adminIDs := make(map[int64]bool)
-	adminNames := make(map[string]bool)
-	_, env, err := c.doJSON(ctx, http.MethodGet, "/api/user/?p=1&page_size=100", nil, true)
-	if err != nil {
-		return adminIDs, adminNames
-	}
+func (c *newAPIAdminClient) fetchAdminUserSet(ctx context.Context) (map[int64]bool, map[string]bool, error) {
+	adminIDs, adminNames := map[int64]bool{}, map[string]bool{}
 	type rawUser struct {
 		ID       int64  `json:"id"`
 		Username string `json:"username"`
-		Role     int64  `json:"role"`
+		Role     *int64 `json:"role"`
 	}
-	var items []rawUser
-	trimmed := strings.TrimSpace(string(env.Data))
-	if strings.HasPrefix(trimmed, "[") {
-		_ = json.Unmarshal(env.Data, &items)
-	} else {
-		var paged struct {
-			Items []rawUser `json:"items"`
+	seen := map[int64]bool{}
+	for page := 1; page <= 100; page++ {
+		_, env, err := c.doJSON(ctx, http.MethodGet, fmt.Sprintf("/api/user/?p=%d&page_size=100", page), nil, true)
+		if err != nil {
+			return adminIDs, adminNames, err
 		}
-		_ = json.Unmarshal(env.Data, &paged)
-		items = paged.Items
-	}
-	for _, u := range items {
-		if u.Role >= 100 {
+		var p struct {
+			Items []rawUser `json:"items"`
+			Total int       `json:"total"`
+		}
+		if strings.HasPrefix(strings.TrimSpace(string(env.Data)), "[") {
+			err = json.Unmarshal(env.Data, &p.Items)
+		} else {
+			err = json.Unmarshal(env.Data, &p)
+		}
+		if err != nil || p.Items == nil {
+			return adminIDs, adminNames, errors.New("用户角色数据不完整")
+		}
+		before := len(seen)
+		for _, u := range p.Items {
+			if u.ID > 0 {
+				seen[u.ID] = true
+			}
+			if u.Role == nil || (u.ID <= 0 && strings.TrimSpace(u.Username) == "") {
+				return adminIDs, adminNames, errors.New("用户角色数据不完整")
+			}
+			if *u.Role < 100 {
+				continue
+			}
 			if u.ID > 0 {
 				adminIDs[u.ID] = true
 			}
@@ -327,8 +339,14 @@ func (c *newAPIAdminClient) fetchAdminUserSet(ctx context.Context) (map[int64]bo
 				adminNames[name] = true
 			}
 		}
+		if (p.Total > 0 && len(seen) >= p.Total) || (p.Total == 0 && len(p.Items) < 100) {
+			return adminIDs, adminNames, nil
+		}
+		if len(seen) == before {
+			break
+		}
 	}
-	return adminIDs, adminNames
+	return adminIDs, adminNames, errors.New("无法完整核实管理员角色")
 }
 
 func (c *newAPIAdminClient) fetchLogsPaged(ctx context.Context, logType int, startUnix, endUnix int64, maxPages int) ([]newAPIAdminLogRow, int64, bool, error) {
@@ -373,6 +391,9 @@ func (c *newAPIAdminClient) fetchLogsPaged(ctx context.Context, logType int, sta
 				return nil, 0, false, err
 			}
 			rows = paged.Items
+			if rows == nil {
+				return nil, 0, true, errors.New("NewAPI 日志缺少明细")
+			}
 			if paged.Total > reportedTotal {
 				reportedTotal = paged.Total
 			}
@@ -391,7 +412,11 @@ func (c *newAPIAdminClient) fetchLogsPaged(ctx context.Context, logType int, sta
 			newCount++
 			out = append(out, r)
 		}
-		if newCount == 0 || len(rows) < pageSize {
+		if newCount == 0 {
+			sampled = true
+			break
+		}
+		if reportedTotal == 0 && len(rows) < pageSize {
 			break
 		}
 		if reportedTotal > 0 && int64(len(out)) >= reportedTotal {
@@ -408,17 +433,17 @@ func (c *newAPIAdminClient) fetchLogsPaged(ctx context.Context, logType int, sta
 }
 
 func (c *newAPIAdminClient) loadAnalysisData(ctx context.Context, dr newAPIAnalyticsDateRange) (rawNewAPIAnalysisData, error) {
-	quotaPerUnit, version := c.fetchStatus(ctx)
+	quotaPerUnit, version, knownUnit := c.statusUnit(ctx)
 	channels, err := c.listChannels(ctx, quotaPerUnit)
 	if err != nil {
 		return rawNewAPIAnalysisData{}, err
 	}
-	adminIDs, adminNames := c.fetchAdminUserSet(ctx)
+	adminIDs, adminNames, adminErr := c.fetchAdminUserSet(ctx)
 	loc := ohlaoBillingLocation()
 	startUnix := dr.StartTime.Unix()
 	endUnix := dr.EndTime.Unix()
 
-	consumeRows, _, sampledConsume, _ := c.fetchLogsPaged(ctx, 2, startUnix, endUnix, 12)
+	consumeRows, totalConsume, sampledConsume, consumeErr := c.fetchLogsPaged(ctx, 2, startUnix, endUnix, 12)
 	errorRows, _, _, _ := c.fetchLogsPaged(ctx, 5, startUnix, endUnix, 5)
 	topupRows, _, _, _ := c.fetchLogsPaged(ctx, 1, startUnix, endUnix, 5)
 
@@ -459,6 +484,7 @@ func (c *newAPIAdminClient) loadAnalysisData(ctx context.Context, dr newAPIAnaly
 		if isAdmin {
 			b.InternalQuota += r.Quota
 		} else {
+			b.CustomerRequests++
 			b.CustomerQuota += r.Quota
 		}
 	}
@@ -510,7 +536,7 @@ func (c *newAPIAdminClient) loadAnalysisData(ctx context.Context, dr newAPIAnaly
 		SourceMode:   "api",
 		Version:      version,
 		QuotaPerUnit: quotaPerUnit,
-		Sampled:      sampledConsume,
+		Sampled:      !knownUnit || sampledConsume || totalConsume > int64(len(consumeRows)) || adminErr != nil || consumeErr != nil,
 		Channels:     channels,
 		Rows:         rows,
 		TopupByDate:  topupByDate,
@@ -523,7 +549,11 @@ func loadNewAPIAnalysisDataFromDB(ctx context.Context, db *sql.DB, dr newAPIAnal
 	if err := db.QueryRowContext(ctx, `select value from options where key = 'QuotaPerUnit' limit 1`).Scan(&rawUnit); err == nil {
 		if parsed, parseErr := strconv.ParseFloat(strings.TrimSpace(rawUnit), 64); parseErr == nil && parsed > 0 {
 			quotaPerUnit = parsed
+		} else {
+			return rawNewAPIAnalysisData{}, errors.New("NewAPI 额度换算参数无效")
 		}
+	} else if !errors.Is(err, sql.ErrNoRows) {
+		return rawNewAPIAnalysisData{}, errors.New("无法读取 NewAPI 额度换算参数")
 	}
 
 	channels := make([]ownedSiteNewAPIChannel, 0, 32)
@@ -551,6 +581,9 @@ func loadNewAPIAnalysisDataFromDB(ctx context.Context, db *sql.DB, dr newAPIAnal
 		item.UsedQuota = quotaToCurrencyWithUnit(usedQ, quotaPerUnit)
 		channels = append(channels, item)
 	}
+	if err := chRows.Err(); err != nil {
+		return rawNewAPIAnalysisData{}, err
+	}
 	if err := chRows.Close(); err != nil {
 		return rawNewAPIAnalysisData{}, err
 	}
@@ -566,7 +599,8 @@ func loadNewAPIAnalysisDataFromDB(ctx context.Context, db *sql.DB, dr newAPIAnal
 			max(coalesce(l.channel_name, '')) as channel_name,
 			coalesce(sum(l.quota) filter (where l.type = 2 and coalesce(u.role, 1) < 100), 0) as customer_quota,
 			coalesce(sum(l.quota) filter (where l.type = 2 and coalesce(u.role, 1) >= 100), 0) as internal_quota,
-			count(*) filter (where l.type = 2) as reqs,
+			count(*) filter (where l.type = 2 and coalesce(u.role, 1) < 100) as customer_reqs,
+            count(*) filter (where l.type = 2) as reqs,
 			count(*) filter (where l.type = 5) as errs
 		from logs l
 		left join users u on u.id = l.user_id
@@ -578,11 +612,14 @@ func loadNewAPIAnalysisDataFromDB(ctx context.Context, db *sql.DB, dr newAPIAnal
 	}
 	for logRows.Next() {
 		var r rawNewAPIUsageDayChan
-		if scanErr := logRows.Scan(&r.Date, &r.ChannelID, &r.ChannelName, &r.CustomerQuota, &r.InternalQuota, &r.Requests, &r.Errors); scanErr != nil {
+		if scanErr := logRows.Scan(&r.Date, &r.ChannelID, &r.ChannelName, &r.CustomerQuota, &r.InternalQuota, &r.CustomerRequests, &r.Requests, &r.Errors); scanErr != nil {
 			logRows.Close()
 			return rawNewAPIAnalysisData{}, scanErr
 		}
 		rows = append(rows, r)
+	}
+	if err := logRows.Err(); err != nil {
+		return rawNewAPIAnalysisData{}, err
 	}
 	if err := logRows.Close(); err != nil {
 		return rawNewAPIAnalysisData{}, err
@@ -625,6 +662,12 @@ func buildOwnedSiteNewAPIAnalysis(
 	dr newAPIAnalyticsDateRange,
 	raw rawNewAPIAnalysisData,
 ) ownedSiteNewAPIAnalysisResponse {
+	// Global outflows and channel-day costs cannot be posted to each site.
+	shared := effectiveSub2APIDSN() != ""
+	if d != nil && d.OwnedSites != nil {
+		sites, err := d.OwnedSites.List()
+		shared = shared || err != nil || len(billingInstances(sites)) > 1
+	}
 	// Load OPS upstream channels, daily costs, external costs, and recharge outflows for cost matching.
 	opsChannels := []storage.Channel{}
 	if d != nil && d.Channels != nil {
@@ -652,7 +695,7 @@ func buildOwnedSiteNewAPIAnalysis(
 	externalCostByDate := make(map[string]float64)
 	var upstreamRechargeOutflow float64
 
-	if d != nil && d.DB != nil {
+	if !shared && d != nil && d.DB != nil {
 		var costRows []storage.ChannelCostDaily
 		if err := d.DB.WithContext(ctx).
 			Where("cost_date >= ? AND cost_date <= ?", dr.StartDate, dr.EndDate).
@@ -857,11 +900,14 @@ func buildOwnedSiteNewAPIAnalysis(
 		return channelsOut[i].ChannelID < channelsOut[j].ChannelID
 	})
 
-	costBasisNote := "收入与自用取自 NewAPI 日志（自动剥离管理员角色消耗）；上游成本已按同名/同域名关联 OPS 上游渠道折扣率与日成本核算。"
+	costBasisNote := "收入与自用取自 NewAPI 日志，上游成本按 OPS 渠道折扣率与日成本估算。"
 	if !anyOPSMatched {
 		costBasisNote = "收入与自用取自 NewAPI 日志；尚未匹配到 OPS 上游渠道折扣率，当前按 NewAPI 标称消耗 1:1 估算上游成本（在「渠道列表」录入对应上游及折扣率后将自动精准折算毛利）。"
 	}
 
+	if shared {
+		costBasisNote = "多主站模式下，本站成本和利润按消耗与折扣估算，未计全局外购、上游充值。分站已归属成本及待核金额见综合总览。"
+	}
 	return ownedSiteNewAPIAnalysisResponse{
 		GeneratedAt:   time.Now(),
 		SiteID:        site.ID,
@@ -893,7 +939,7 @@ func getOwnedSiteNewAPIStatus(c *gin.Context, d *Deps) {
 		fail(c, http.StatusNotFound, err)
 		return
 	}
-	if !isNewAPIFamilyOwnedSiteKind(site.SiteKind) {
+	if !activeNewAPISite(site) {
 		fail(c, http.StatusBadRequest, errors.New("selected site is not a NewAPI instance"))
 		return
 	}

@@ -58,6 +58,7 @@ import { relativeTime } from "@/lib/format"
 import { usePageCommands, type PageContextCommand } from "@/lib/page-context-actions"
 import { cn } from "@/lib/utils"
 import { runViewTransition } from "@/lib/view-transition"
+import { SupplyDialog } from "./supply-dialog"
 import { costHintCategory, costHintSampleTime } from "./autopilot-cost-hints"
 
 const SEVERITY_BADGE: Record<string, string> = {
@@ -1376,7 +1377,10 @@ export function AutopilotInboxPanel({
                                       : "text-success",
                                 )}
                               >
-                                最坏净毛利 {row.worst_net_margin_pct.toFixed(1)}%
+                                默认毛利 {row.worst_net_margin_pct.toFixed(1)}%
+                              </div>
+                              <div className="mt-1 text-xs font-semibold">
+                                保守毛利 {row.conservative_margin_pct == null ? "待核" : `${row.conservative_margin_pct.toFixed(1)}%`}
                               </div>
                             </TableCell>
                             <TableCell className="text-center align-middle tabular-nums">
@@ -1392,6 +1396,7 @@ export function AutopilotInboxPanel({
                               </span>
                             </TableCell>
                             <TableCell className="whitespace-normal pr-4 align-middle text-[0.8125rem] leading-5">
+                              <SupplyDialog row={row} refresh={() => loadOverview(true)} />
                               {(row.issues?.length ?? 0) === 0 ? (
                                 <span className="font-medium text-success">多厂商且毛利健康</span>
                               ) : (

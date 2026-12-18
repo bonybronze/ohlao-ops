@@ -538,26 +538,9 @@ func (c *Client) SampleRecentKeyUsage(ctx context.Context, ch *connector.Channel
 		if err != nil {
 			return nil, fmt.Errorf("newapi sample recent usage: %w", err)
 		}
-		var rawPage struct {
-			Items []struct {
-				ID        int64   `json:"id"`
-				Quota     float64 `json:"quota"`
-				CreatedAt int64   `json:"created_at"`
-			} `json:"items"`
-		}
-		items := rawPage.Items
-		if err := json.Unmarshal(body, &rawPage); err != nil || len(rawPage.Items) == 0 {
-			var sliceItems []struct {
-				ID        int64   `json:"id"`
-				Quota     float64 `json:"quota"`
-				CreatedAt int64   `json:"created_at"`
-			}
-			if err2 := json.Unmarshal(body, &sliceItems); err2 != nil && err != nil {
-				return nil, fmt.Errorf("newapi sample recent usage decode: %w", err)
-			}
-			items = sliceItems
-		} else {
-			items = rawPage.Items
+		items, _, err := decodeNewAPILogItems(body)
+		if err != nil {
+			return nil, fmt.Errorf("newapi sample recent usage decode: %w", err)
 		}
 		newRecords := 0
 		for _, item := range items {
@@ -572,7 +555,7 @@ func (c *Client) SampleRecentKeyUsage(ctx context.Context, ch *connector.Channel
 			}
 			actualUSD := item.Quota / status.QuotaPerUnit
 			records = append(records, connector.UsageRecord{
-				UpstreamID: item.ID,
+				UpstreamID: item.ID, RequestID: item.RequestID, Model: item.Model,
 				APIKeyID:   apiKeyID,
 				ActualCost: actualUSD,
 				Cost:       actualUSD * connector.RechargeCostFactor(multiplier, ch.RechargeMultiplierMode),
@@ -1179,7 +1162,7 @@ func (c *Client) CollectUsageRecordsForRange(
 			}
 			actualUSD := row.Quota / quotaPerUnit
 			batch = append(batch, connector.UsageRecord{
-				UpstreamID: row.ID,
+				UpstreamID: row.ID, RequestID: row.RequestID, Model: row.Model,
 				APIKeyID:   row.TokenID,
 				ActualCost: actualUSD,
 				Cost:       actualUSD * costFactor,
@@ -1199,6 +1182,8 @@ func (c *Client) CollectUsageRecordsForRange(
 }
 
 type newAPILogRow struct {
+	RequestID string  `json:"request_id"`
+	Model     string  `json:"model_name"`
 	ID        int64   `json:"id"`
 	Quota     float64 `json:"quota"`
 	CreatedAt int64   `json:"created_at"`

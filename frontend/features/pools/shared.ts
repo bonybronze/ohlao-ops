@@ -452,6 +452,7 @@ export const OPEN_SOURCE_POOL_KINDS = [
   "litellm",
   "gptload",
   "openai_pool",
+  "custom",
 ] as const
 
 const DEDICATED_POOL_KINDS = new Set([

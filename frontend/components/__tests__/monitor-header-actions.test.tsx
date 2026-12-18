@@ -101,6 +101,8 @@ vi.mock("@/lib/add-owned-site-context", () => ({
 vi.mock("@/lib/ops-workspace-context", () => ({
   useOpsWorkspace: () => ({
     selectedInstanceID: "main",
+    isMainInstance: true,
+    isDual: false,
     selectInstance: vi.fn(),
   }),
 }))

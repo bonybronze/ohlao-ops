@@ -70,18 +70,18 @@ type channelKeyPlatformDefault struct {
 }
 
 type channelKeyWorkspaceResponse struct {
-	Channel             storage.Channel              `json:"channel"`
-	SyncedAt            *time.Time                   `json:"synced_at,omitempty"`
-	RateSyncError       string                       `json:"rate_sync_error,omitempty"`
-	Sub2APIConnected    bool                         `json:"sub2api_connected"`
-	Sub2APIError        string                       `json:"sub2api_error,omitempty"`
-	CanWrite            bool                         `json:"can_write"`
-	WriteDisabledReason string                       `json:"write_disabled_reason,omitempty"`
+	Channel             storage.Channel               `json:"channel"`
+	SyncedAt            *time.Time                    `json:"synced_at,omitempty"`
+	RateSyncError       string                        `json:"rate_sync_error,omitempty"`
+	Sub2APIConnected    bool                          `json:"sub2api_connected"`
+	Sub2APIError        string                        `json:"sub2api_error,omitempty"`
+	CanWrite            bool                          `json:"can_write"`
+	WriteDisabledReason string                        `json:"write_disabled_reason,omitempty"`
 	UpstreamGroups      []channelKeyUpstreamGroupItem `json:"upstream_groups"`
-	Items               []channelKeyWorkspaceItem    `json:"items"`
-	Sub2APIGroups       []ohlaoSchedulerGroup        `json:"sub2api_groups"`
-	PlatformDefaults    []channelKeyPlatformDefault  `json:"platform_defaults"`
-	Summary             channelKeyWorkspaceSummary   `json:"summary"`
+	Items               []channelKeyWorkspaceItem     `json:"items"`
+	Sub2APIGroups       []ohlaoSchedulerGroup         `json:"sub2api_groups"`
+	PlatformDefaults    []channelKeyPlatformDefault   `json:"platform_defaults"`
+	Summary             channelKeyWorkspaceSummary    `json:"summary"`
 }
 
 type channelKeyWorkspaceSummary struct {
@@ -266,7 +266,7 @@ func getChannelKeysWorkspace(c *gin.Context, d *Deps) {
 	subErrMsg := ""
 	subGroups := []ohlaoSchedulerGroup{}
 	accountRows := []channelKeyAccountRow{}
-	if openChannelKeysSubDB != nil {
+	if target := c.GetHeader("X-OPS-Instance"); openChannelKeysSubDB != nil && (target == "" || target == "main") {
 		subDB, dbErr := openChannelKeysSubDB(ctx)
 		if dbErr != nil {
 			subErrMsg = dbErr.Error()
@@ -470,6 +470,9 @@ func provisionChannelKeyToSub2API(c *gin.Context, d *Deps) {
 	ctx := c.Request.Context()
 	var adminClient sub2api.AccountAdminClient
 	if in.SyncToSub2API {
+		if !allowSub2Target(c, d) {
+			return
+		}
 		if rejectIfSub2WriteDisabled(c) {
 			return
 		}
@@ -598,6 +601,9 @@ func provisionChannelKeyToSub2API(c *gin.Context, d *Deps) {
 }
 
 func syncExistingChannelKeyToSub2API(c *gin.Context, d *Deps) {
+	if !allowSub2Target(c, d) {
+		return
+	}
 	id, err := uintParam(c, "id")
 	if err != nil {
 		fail(c, http.StatusBadRequest, err)
@@ -688,7 +694,7 @@ func syncExistingChannelKeyToSub2API(c *gin.Context, d *Deps) {
 				for _, row := range rows {
 					if normalizeChannelAPIKeySecret(ch.Type, row.Baseline.APIKey) == plainKey || strings.TrimSpace(row.Baseline.APIKey) == plainKey {
 						c.JSON(http.StatusConflict, gin.H{
-							"error":              fmt.Sprintf("该密钥已同步至我方 Sub2API 账号 #%d（%s），请勿重复添加", row.Baseline.ID, row.Baseline.Name),
+							"error":               fmt.Sprintf("该密钥已同步至我方 Sub2API 账号 #%d（%s），请勿重复添加", row.Baseline.ID, row.Baseline.Name),
 							"existing_account_id": row.Baseline.ID,
 						})
 						return
@@ -739,6 +745,9 @@ func syncExistingChannelKeyToSub2API(c *gin.Context, d *Deps) {
 }
 
 func updateChannelKeySub2APIAccountGroups(c *gin.Context, d *Deps) {
+	if !allowSub2Target(c, d) {
+		return
+	}
 	if _, err := uintParam(c, "id"); err != nil {
 		fail(c, http.StatusBadRequest, err)
 		return
@@ -820,6 +829,9 @@ func deleteChannelKeyWithSub2APISync(c *gin.Context, d *Deps) {
 	}
 
 	if action != "none" && len(uniqueAccountIDs) > 0 {
+		if !allowSub2Target(c, d) {
+			return
+		}
 		if rejectIfSub2WriteDisabled(c) {
 			return
 		}
@@ -960,16 +972,16 @@ func buildSub2APICreateAccountRequest(
 	}
 	confirm := in.ConfirmMixedChannelRisk
 	req := sub2api.CreateAccountRequest{
-		Name:        name,
-		Notes:       &notesText,
-		Platform:    strings.TrimSpace(in.Platform),
-		Type:        "apikey",
-		Credentials: map[string]any{"api_key": plainKey, "base_url": strings.TrimSpace(in.BaseURL)},
-		ProxyID:     in.ProxyID,
-		Concurrency: concurrency,
-		Priority:    priority,
+		Name:           name,
+		Notes:          &notesText,
+		Platform:       strings.TrimSpace(in.Platform),
+		Type:           "apikey",
+		Credentials:    map[string]any{"api_key": plainKey, "base_url": strings.TrimSpace(in.BaseURL)},
+		ProxyID:        in.ProxyID,
+		Concurrency:    concurrency,
+		Priority:       priority,
 		RateMultiplier: in.RateMultiplier,
-		GroupIDs:    in.GroupIDs,
+		GroupIDs:       in.GroupIDs,
 	}
 	if confirm {
 		req.ConfirmMixedChannelRisk = &confirm

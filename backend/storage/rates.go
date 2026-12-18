@@ -476,6 +476,8 @@ func (r *Rates) UpsertChannelCostDaily(s *ChannelCostDaily) error {
 }
 
 type UsageRecordInput struct {
+	RequestID       string
+	Model           string
 	UpstreamUsageID int64
 	APIKeyID        int64
 	OccurredAt      time.Time
@@ -500,7 +502,7 @@ func (r *Rates) CaptureChannelUsageRecords(channelID uint, costDate string, reco
 		if record.UpstreamUsageID <= 0 || record.APIKeyID < 0 || record.OccurredAt.IsZero() || record.OccurredAt.In(trendLocation).Format("2006-01-02") != costDate {
 			return false, fmt.Errorf("invalid upstream usage record or capture date")
 		}
-		rows = append(rows, ChannelUsageRecord{ChannelID: channelID, UpstreamUsageID: record.UpstreamUsageID, APIKeyID: record.APIKeyID, CostDate: costDate, OccurredAt: record.OccurredAt, ActualCost: record.ActualCost, Cost: record.Cost, CapturedAt: capturedAt})
+		rows = append(rows, ChannelUsageRecord{ChannelID: channelID, UpstreamUsageID: record.UpstreamUsageID, RequestID: record.RequestID, Model: record.Model, APIKeyID: record.APIKeyID, CostDate: costDate, OccurredAt: record.OccurredAt, ActualCost: record.ActualCost, Cost: record.Cost, CapturedAt: capturedAt})
 	}
 	created := false
 	err := r.db.Transaction(func(tx *gorm.DB) error {

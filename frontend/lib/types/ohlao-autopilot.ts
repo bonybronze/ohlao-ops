@@ -47,6 +47,9 @@ export interface OHLaoStandbyCandidate {
   key_name: string
   upstream_group: string
   effective_ratio: number
+  default_margin_pct?: number
+  conservative_margin_pct?: number
+  review?: string
   projected_margin_pct: number
   standby_approved: boolean
   linked_account_id?: number
@@ -54,6 +57,24 @@ export interface OHLaoStandbyCandidate {
 }
 
 export interface OHLaoGroupEconomicsRow {
+  coverage?: { models: string[] | null; source: string; providers: Record<string, number>; missing: string[] | null; pending: boolean }
+  pricing?: {
+    mode: "default" | "minimum" | "manual"
+    manual_rate: number
+    effective_rate: number
+    conservative_rate: number
+    active_overrides: number
+    configured: number
+    reason?: string
+    samples: number
+    p10: number
+    p50: number
+    p90: number
+    history_read: boolean
+  }
+  min_margin_pct?: number
+  conservative_margin_pct?: number
+  review_candidates?: OHLaoStandbyCandidate[]
   group_id: number
   group_name: string
   platform: string

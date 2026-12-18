@@ -57,6 +57,7 @@ export const workspaceNavigationGroups: WorkspaceNavGroup[] = [
     label: "核心",
     items: [
       { path: "/", label: "工作台", icon: Gauge },
+      { path: "/overview", label: "综合总览", icon: ChartNoAxesCombined },
       { path: "/autopilot", label: "智能调控", icon: Sparkles },
     ],
   },
@@ -121,10 +122,18 @@ export const workspaceNavigationGroups: WorkspaceNavGroup[] = [
   },
 ]
 
+const sub2Only = new Set(["/scheduler", "/security", "/rates", "/rates/auto-pricing", "/ledger/subscriptions"])
+
+export function workspaceRouteAvailable(path: string, main: boolean, dual: boolean) {
+  if (path === "/overview") return dual
+  return main || !sub2Only.has(path)
+}
+
 export const workspaceNavigation: WorkspaceNavItem[] = workspaceNavigationGroups.flatMap((group) => group.items)
 
 const ROUTE_COMMAND_META: Record<string, { subtitle: string; keywords: string }> = {
   "/": { subtitle: "全局余额、官方状态、智能调控快览与急需处理告警", keywords: "home dashboard workbench 工作台 首页 总览" },
+  "/overview": { subtitle: "各主站收入与共享上游成本，只读", keywords: "综合总览 overview" },
   "/autopilot": {
     subtitle: "无人值守止损护栏、变动待办箱、分组利润容灾矩阵与一键回滚",
     keywords: "autopilot inbox stop loss 智能调控 自动止损 暗涨 熔断 待办 容灾 矩阵 回滚",
@@ -132,7 +141,7 @@ const ROUTE_COMMAND_META: Record<string, { subtitle: string; keywords: string }>
   "/runtime": { subtitle: "运行水位、分组并发与队列健康", keywords: "runtime monitor 实时监控 运行总览 运行态" },
   "/runtime/alerts": { subtitle: "热态账号追踪与最新错误日志", keywords: "runtime alerts errors 异常 热态 错误" },
   "/status": { subtitle: "官方状态对照、分组健康与实时心电图", keywords: "status group monitor 状态监控 分组 渠道监控 心电图 官方状态" },
-  "/pools": { subtitle: "CPA / Codex2API 号池总账与入口维护", keywords: "pools 号池 账号" },
+  "/pools": { subtitle: "共享上游号池、主站核账关联与入口维护", keywords: "pools 号池 账号" },
   "/scheduler": { subtitle: "自适应调度策略与事件流", keywords: "scheduler adaptive 动态调度 策略" },
   "/security": { subtitle: "实时威胁雷达、DDoS/爆破/资金风控与新手白话百科", keywords: "security ddos brute force 安全防护 爆破 恶意注册 支付 资金" },
   "/channels": { subtitle: "上游账号配置、折扣率与连接同步", keywords: "channels 渠道 折扣 渠道列表" },

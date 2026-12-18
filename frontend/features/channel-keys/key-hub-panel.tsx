@@ -102,9 +102,11 @@ const FILTER_CONTEXT_HINT: Record<HubFilter, string> = {
 export function KeyHubPanel({
   initialFilter,
   initialSearch,
+  sub2Enabled = false,
   onOpenChannel,
 }: {
   initialFilter?: KeyHubFilter
+  sub2Enabled?: boolean
   initialSearch?: string
   onOpenChannel: (channelID: number) => void
 }) {
@@ -168,6 +170,7 @@ export function KeyHubPanel({
   }, [loadHub])
 
   const handleSyncAllModels = useCallback(async () => {
+    if (!sub2Enabled) return
     setSyncingModels(true)
     try {
       const res = await apiFetch<OHLaoModelSyncResult>("/ohlao/key-hub/sync-models", {
@@ -180,7 +183,7 @@ export function KeyHubPanel({
     } finally {
       setSyncingModels(false)
     }
-  }, [])
+  }, [sub2Enabled])
 
   const applyStandbyOptimistic = useCallback((channelID: number, upstreamKeyID: number, next: boolean) => {
     setData((prev) => {
@@ -206,6 +209,7 @@ export function KeyHubPanel({
 
   const handleToggleStandby = useCallback(
     async (item: OHLaoKeyHubItem, forcedNext?: boolean, allowUndo = true) => {
+      if (!sub2Enabled) return
       const key = `${item.channel_id}:${item.upstream_key_id}`
       const prevApproved = item.standby_approved
       const next = forcedNext ?? !prevApproved
@@ -241,7 +245,7 @@ export function KeyHubPanel({
         setTogglingStandbyKey(null)
       }
     },
-    [applyStandbyOptimistic],
+    [applyStandbyOptimistic, sub2Enabled],
   )
 
   const pageCommands = useMemo<PageContextCommand[]>(
@@ -456,7 +460,7 @@ export function KeyHubPanel({
               variant="outline"
               size="sm"
               className="h-8 gap-1.5 rounded-[var(--ui-radius)]"
-              disabled={syncingModels}
+              disabled={!sub2Enabled || syncingModels}
               onClick={() => void handleSyncAllModels()}
             >
               <RefreshCw className={cn("size-3.5", syncingModels && "animate-spin")} />
@@ -650,7 +654,7 @@ export function KeyHubPanel({
                               size="sm"
                               variant={item.standby_approved ? "default" : "outline"}
                               className="h-8 rounded-[var(--ui-radius)] px-2.5 text-xs"
-                              disabled={togglingStandbyKey === busyKey}
+                              disabled={!sub2Enabled || togglingStandbyKey === busyKey}
                               onClick={() => void handleToggleStandby(item)}
                             >
                               {item.standby_approved ? "已入预备池" : "设为预备"}

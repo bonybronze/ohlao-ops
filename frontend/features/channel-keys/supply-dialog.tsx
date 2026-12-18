@@ -1,0 +1,160 @@
+import { useState } from "react"
+import { toast } from "sonner"
+import { Button } from "@/components/ui/button"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { apiFetch } from "@/lib/api"
+import type { OHLaoGroupEconomicsRow } from "@/lib/api-types"
+
+const states = { bound: "已绑定", reuse: "可复用账号", link_key: "已有 Key 待关联", new_key: "需新建 Key", catalog: "仅目录可见", unknown: "无法确认" }
+interface Offer {
+  source: string
+  revision: string
+  channel_id: number
+  channel: string
+  host: string
+  upstream: string
+  account_id?: number
+  key_id?: number
+  needs_quota?: boolean
+  independent: boolean
+  covered: string[] | null
+  missing: string[] | null
+  billing: string[] | null
+  cost: number
+  status: keyof typeof states
+  samples: number
+  success?: number
+  p95?: number
+  block?: string
+  pool?: { state: string; history: string; account_id: number }
+}
+type Preview = { offers: Offer[]; removed: string[]; total: number }
+type Props = { row: OHLaoGroupEconomicsRow; newAPIBase?: string; readOnly?: boolean; refresh: () => Promise<void> }
+const pct = (n?: number) => n == null ? "待核" : `${n.toFixed(1)}%`
+const rate = (n?: number) => n == null ? "待核" : `${n.toFixed(4)}×`
+
+export function SupplyDialog(props: Props) {
+  const [open, setOpen] = useState(false)
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild><Button variant="outline" size="sm" className="mb-1">准入与货源</Button></DialogTrigger>
+      {open && <SupplyDetails {...props} />}
+    </Dialog>
+  )
+}
+
+function SupplyDetails({ row, refresh, newAPIBase, readOnly }: Props) {
+  const base = newAPIBase || "/ohlao/autopilot/supply"
+  const object = newAPIBase ? "渠道" : "账号"
+  const [quota, setQuota] = useState("")
+  const { pricing, coverage } = row
+  const [mode, setMode] = useState<string>(pricing?.mode ?? "minimum")
+  const [manual, setManual] = useState(String(pricing?.manual_rate || ""))
+  const [required, setRequired] = useState(coverage?.source === "contract" ? coverage.models?.join(", ") ?? "" : "")
+  const [offers, setOffers] = useState<Offer[] | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState("")
+  const [selected, setSelected] = useState("")
+  const [cap, setCap] = useState("")
+  const [search, setSearch] = useState("")
+  const [limit, setLimit] = useState(20)
+  const group_id = row.group_id
+  async function run(work: () => Promise<void>) {
+    setBusy(true)
+    setMessage("")
+    try { await work() } catch (e) { setMessage((e as Error).message || "操作未确认，请重新扫描") } finally { setBusy(false) }
+  }
+  async function save() {
+    const required_models = required.split(/[,，\n]/).map(m => m.trim()).filter(Boolean)
+    await apiFetch(newAPIBase ? `${base}/contract` : `/ohlao/autopilot/contracts/${group_id}`, { method: newAPIBase ? "POST" : "PUT", body: JSON.stringify({
+      group_id, group_name: row.group_name, platform: row.platform, price_mode: mode, manual_sell_rate: Number(manual), required_models,
+    }) })
+    setOffers(null)
+    setSelected("")
+    await refresh()
+    toast.success("已保存准入规则")
+  }
+  async function scan(delta: boolean) {
+    const previous = delta ? offers ?? [] : []
+    const known = Object.fromEntries(previous.map(o => [o.source, o.revision]))
+    const data = await apiFetch<Preview>(`${base}/preview`, { method: "POST", body: JSON.stringify({ group_id, group_name: row.group_name, known }) })
+    const removed = new Set([...data.removed, ...data.offers.map(o => o.source)])
+    setOffers([...data.offers, ...previous.filter(o => !removed.has(o.source))])
+    setSelected("")
+    setMessage(`共 ${data.total} 条，本次更新 ${data.offers.length} 条，移除 ${data.removed.length} 条`)
+  }
+  async function apply(o: Offer, action: "withdraw" | "enroll" | "promote") {
+    await apiFetch(`${base}/${action}`, { method: "POST", body: JSON.stringify({
+      group_id, group_name: row.group_name, traffic: action === "promote", key_quota: Number(quota), source: o.source, channel_id: o.channel_id, revision: o.revision, max_cost: Number(cap),
+      create_key: o.status === "new_key", create_account: o.status === "link_key" || o.status === "new_key",
+    }) })
+    toast.success(action === "withdraw" ? `已撤回备用标记，保留原${object}和 Key` : action === "promote" ? "已核实渠道启用" : "已入备用池，未放量")
+    setSelected("")
+    await scan(true)
+    if (action === "promote") await refresh()
+  }
+  const visible = offers?.filter(o => `${o.channel} ${o.host} ${o.upstream} ${states[o.status]} ${o.covered?.join(" ")}`.toLowerCase().includes(search.trim().toLowerCase())) ?? []
+  return (
+    <DialogContent className="sm:max-w-3xl">
+      <DialogHeader>
+        <DialogTitle>{row.group_name} · 准入与货源</DialogTitle>
+        <DialogDescription>按模型核对独立上游。专属价低于毛利线的线路需人工复核。</DialogDescription>
+      </DialogHeader>
+      <section className="space-y-3 rounded-lg border p-3 text-sm">
+        {newAPIBase ? <p>最低净售价应包含所有客户折扣。毛利底线 {pct(row.min_margin_pct)}，新建渠道默认为停用状态。</p> : <div className="flex flex-wrap gap-x-6 gap-y-1 tabular-nums">
+          <span>默认 {rate(row.sell_rate)} · {pct(row.worst_net_margin_pct)}</span>
+          <span>保守 {pricing?.reason ? "待核" : rate(pricing?.conservative_rate)} · {pct(row.conservative_margin_pct)}</span>
+          <span>生效专属价 {pricing?.active_overrides ?? "—"} / {pricing?.configured ?? "—"}</span>
+        </div>}
+        {pricing?.reason && <p className="text-warning">{pricing.reason}</p>}
+        {!newAPIBase && <p className="text-xs text-muted-foreground">近 7 日钱包成交倍率 · {pricing?.samples ? `${pricing.samples} 笔，P10 ${rate(pricing.p10)} / P50 ${rate(pricing.p50)} / P90 ${rate(pricing.p90)}` : pricing?.history_read ? "暂无样本" : "数据待核"}</p>}
+        <div className="flex flex-wrap items-end gap-2">
+          {!newAPIBase && <label className="grid gap-1 text-xs">售价依据
+            <select className="h-9 rounded-md border bg-background px-2" value={mode} onChange={e => setMode(e.target.value)}>
+              <option value="minimum">有效用户最低价</option><option value="default">组默认价</option><option value="manual">手工保底价</option>
+            </select>
+          </label>}
+          {mode === "manual" && <label className="grid w-24 gap-1 text-xs">保底倍率<Input type="number" min="0" step="any" value={manual} onChange={e => setManual(e.target.value)} /></label>}
+          <label className="grid min-w-40 flex-1 gap-1 text-xs">必需模型（逗号分隔）<Input value={required} onChange={e => setRequired(e.target.value)} placeholder={newAPIBase ? "留空按在用渠道模型" : "留空按近 7 日请求"} /></label>
+          <Button disabled={readOnly || busy || (mode === "manual" && !(Number(manual) > 0))} onClick={() => void run(save)}>保存规则</Button>
+        </div>
+        <div className="flex flex-wrap gap-2 text-xs">
+          {coverage?.pending && <span className="text-warning">覆盖待核</span>}
+          {coverage?.models?.map(m => <span className={coverage.missing?.includes(m) ? "text-warning" : "text-muted-foreground"} key={m}>{m} · {coverage.providers[m]}/{row.min_unique_providers} 家</span>)}
+        </div>
+        {[...row.standby_candidates ?? [], ...row.review_candidates ?? []].map(c => <p key={`${c.channel_id}-${c.upstream_key_id}`} className="text-xs">{c.channel_name} · {c.upstream_group}　默认 {pct(c.default_margin_pct)} / 保守 {pct(c.conservative_margin_pct)}　{c.review || "可候选"}</p>)}
+      </section>
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="mr-auto text-sm font-semibold">存量货源</h3>
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => void run(() => scan(false))}>全量扫描</Button>
+        <Button size="sm" variant="outline" disabled={busy || !offers} onClick={() => void run(() => scan(true))}>增量更新</Button>
+      </div>
+      <p className="text-xs text-muted-foreground">扫描仅读取目录和近 24 小时{object}统计，不发付费探测。入池仅授权所选供应商和销售组，正式放量需另行审批。</p>
+      {message && <p role="status" className="text-sm">{message}</p>}
+      {offers && <Input aria-label="筛选货源" placeholder="搜索渠道、上游组、模型或状态" value={search} onChange={e => { setSearch(e.target.value); setLimit(20) }} />}
+      {visible.slice(0, limit).map(o => {
+        const withdraw = o.pool?.state === "ready"
+        return <section className="space-y-2 rounded-lg border p-3 text-xs break-words" key={o.source}>
+          <div className="flex flex-wrap items-center gap-2"><strong className="mr-auto text-sm">{o.channel} · {o.upstream}</strong><span>{o.status === "reuse" ? `可复用${object}` : states[o.status]} {o.key_id && `#${o.key_id}`}</span><strong>{o.cost > 0 ? rate(o.cost) : "成本待核"}</strong></div>
+          <p>{o.host || "来源待核"} · {o.independent ? "独立来源" : "已有来源"} · {o.billing?.join(" / ") || "计费待核"} · {o.samples ? `${o.samples} 条记录，成功率 ${pct(o.success)}，首字 P95 ${o.p95 == null ? "—" : `${Math.round(o.p95)} ms`}` : "无可核实样本"}</p>
+          <p>覆盖 {o.covered?.join("、") || "—"}　缺失 {o.missing?.join("、") || "—"}</p>
+          {o.block && <p className="text-warning">{o.block}</p>}
+          {o.pool && <details><summary className="cursor-pointer">{withdraw ? `备用池 · ${object} #${o.pool.account_id}` : o.pool.state === "withdrawn" ? "已撤回" : o.pool.state === "serving" ? "已放量" : "待核实"} · 操作记录</summary><p className="mt-2 whitespace-pre-wrap">{o.pool.history}</p></details>}
+          {newAPIBase && !readOnly && withdraw && !o.block && o.status === "reuse" && (
+            selected === o.source ? <Button size="sm" disabled={busy} onClick={() => void run(() => apply(o, "promote"))}>确认启用渠道 #{o.pool?.account_id} 并放量</Button>
+              : <Button size="sm" disabled={busy} onClick={() => setSelected(o.source)}>审批放量</Button>
+          )}
+          {readOnly || o.pool?.state === "serving" || o.pool?.state === "promoting" ? null : withdraw ? <Button variant="outline" size="sm" disabled={busy} onClick={() => void run(() => apply(o, "withdraw"))}>撤回备用标记</Button> : !o.block && o.pool?.state !== "withdrawn" && (selected !== o.source ?
+            <Button variant="outline" size="sm" disabled={busy} onClick={() => { setSelected(o.source); setCap(""); setQuota("") }}>{o.pool ? "核实结果" : "授权入池"}</Button> :
+            <div className="flex flex-wrap items-center gap-2"><span>{o.pool ? "仅核实，不重复创建" : o.status === "new_key" ? `新建 Key 和备用${object}` : o.status === "link_key" ? `复用 Key 并建备用${object}` : `复用${object} #${o.account_id}`}</span>
+              {o.needs_quota && <Input className="w-36" type="number" min="0" step="any" aria-label="新 Key 额度（美元）" placeholder="新 Key 额度（美元）" value={quota} onChange={e => setQuota(e.target.value)} />}
+              <Input className="w-32" type="number" step="any" aria-label="折后成本上限" placeholder="折后成本上限" value={cap} onChange={e => setCap(e.target.value)} />
+              <Button size="sm" disabled={busy || (o.needs_quota && !(Number(quota) > 0)) || !(Number(cap) >= o.cost)} onClick={() => void run(() => apply(o, "enroll"))}>确认入池</Button>
+            </div>)}
+        </section>
+      })}
+      {visible.length > limit && <Button variant="outline" onClick={() => setLimit(limit + 20)}>显示更多</Button>}
+    </DialogContent>
+  )
+}

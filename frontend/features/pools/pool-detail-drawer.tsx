@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button"
 import { AutoRefreshCountdown } from "@/components/ui/countdown-timer"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { RefreshActionButton } from "@/components/ui/refresh-button"
-import { relativeTime } from "@/lib/format"
+import { money, relativeTime } from "@/lib/format"
+import { useOptionalOpsWorkspace } from "@/lib/ops-workspace-context"
 import { useOwnedSiteAccountLedger } from "@/lib/queries"
 import { useManualRefresh } from "@/lib/use-manual-refresh"
 import { cn } from "@/lib/utils"
@@ -65,9 +66,9 @@ export function AccountPoolPanel({
           </p>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <Badge variant="outline" className={sourceOK ? "border-success/30 text-success" : "border-danger/30 text-danger"}>
+          {source && <Badge variant="outline" className={sourceOK ? "border-success/30 text-success" : "border-danger/30 text-danger"}>
             {sourceOK ? "数据源正常" : "数据源异常"}
-          </Badge>
+          </Badge>}
           <Badge variant="outline" className="border-border bg-muted/20 text-[0.75rem] tabular-nums text-muted-foreground">
             <AutoRefreshCountdown
               intervalSeconds={15}
@@ -97,7 +98,7 @@ export function AccountPoolPanel({
             <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-2.5 [&::-webkit-details-marker]:hidden">
               <div>
                 <p className="text-sm font-semibold text-foreground">开源号池与网关联合总账</p>
-                <p className="mt-0.5 text-xs text-muted-foreground">聚合展示各开源号池账号明细及与 Sub2API 网关匹配的使用流水。</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">显示号池账号明细与当前主站匹配的客户扣费。</p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 <Badge variant="outline" className="text-muted-foreground">{accountPoolSites.length} 个号池</Badge>
@@ -154,7 +155,7 @@ export function AccountLedgerTab({
   loading: boolean
 }) {
   const ledgerSites = sites.filter((site) =>
-    (OPEN_SOURCE_POOL_KINDS as readonly string[]).includes(String(site.site_kind || "").toLowerCase()),
+    site.enabled !== false && (OPEN_SOURCE_POOL_KINDS as readonly string[]).includes(String(site.site_kind || "").toLowerCase()),
   )
 
   if (ledgerSites.length === 0) {
@@ -175,7 +176,8 @@ export function AccountLedgerTab({
 }
 
 export function AccountLedgerSiteSection({ site }: { site: OwnedSite }) {
-  const ledger = useOwnedSiteAccountLedger(site.id, site.collector_enabled)
+  const workspace = useOptionalOpsWorkspace()
+  const ledger = useOwnedSiteAccountLedger(site.id, site.collector_enabled, "today", undefined, undefined, workspace?.selectedInstanceID)
   const { refreshing, triggerRefresh } = useManualRefresh({
     onRefresh: async () => {
       await ledger.refetch()
@@ -254,7 +256,7 @@ export function AccountLedgerSiteSection({ site }: { site: OwnedSite }) {
           <LedgerMetric label="缓存 Token" value={formatCompactNumber(data.summary.cached_tokens ?? 0)} />
           <LedgerMetric
             label="扣费请求"
-            value={formatCompactNumber(data.summary.gateway_requests ?? 0)}
+            value={data.summary.gateway_billing_error ? "待核" : formatCompactNumber(data.summary.gateway_requests ?? 0)}
             tone={(data.summary.gateway_requests ?? 0) > 0 ? "success" : "brand"}
           />
         </div>
@@ -266,7 +268,8 @@ export function AccountLedgerSiteSection({ site }: { site: OwnedSite }) {
               <Badge variant="outline" className="border-success/30 text-success">
                 来源 {data.summary.gateway_source.toUpperCase()}
               </Badge>
-              <span>匹配 {data.summary.gateway_account_count || 0} 个账号</span>
+              <span>今日客户扣费 {money(data.summary.gateway_billed_cost, { precise: true })}</span>
+              <span>匹配 {data.summary.gateway_account_count || 0} 个{data.summary.gateway_range_only ? "渠道" : "账号"}</span>
               {data.summary.gateway_account_names?.length ? (
                 <span className="truncate">账号 {data.summary.gateway_account_names.join(" / ")}</span>
               ) : null}
@@ -395,7 +398,7 @@ export function LedgerAccountCard({
 
       <div className="mt-2 flex flex-wrap gap-1.5 text-[0.75rem] text-muted-foreground">
         {item.gateway_billing_allocated ? (
-          <span className="rounded bg-background px-1.5 py-0.5">扣费按{item.gateway_billing_basis || "用量"}分摊</span>
+          <span className="rounded bg-background px-1.5 py-0.5">扣费按{item.gateway_billing_basis || "用量"}估算</span>
         ) : null}
         <span className="rounded bg-background px-1.5 py-0.5">最近使用 {relativeTime(item.last_used_at || item.stats_updated_at)}</span>
       </div>

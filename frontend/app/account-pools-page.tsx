@@ -116,7 +116,7 @@ export default function AccountPoolsPage() {
       <PageHeader
         icon={<Layers3 className="size-4" />}
         title="账号池与节点总览"
-        description="统一观测主站 Sub2API 账号水位与外部接入开源号池健康态势"
+        description="管理各主站共用的上游号池，按当前主站核对客户扣费"
         actions={
           <Button size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs" onClick={openAddPool}>
             <Plus className="size-3.5" />
@@ -131,7 +131,7 @@ export default function AccountPoolsPage() {
       <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         <KpiMetricCard
           className="ops-surface"
-          label={queriesEnabled ? "主站 Sub2API 账号池" : "独立号池模式"}
+          label={queriesEnabled ? "主站 Sub2API 账号池" : "共享上游号池"}
           icon={<Database className="size-3.5 text-brand" />}
           value={
             queriesEnabled
@@ -145,7 +145,7 @@ export default function AccountPoolsPage() {
               ? mainPoolStats
                 ? `冷却 ${mainPoolStats.cooling} · 异常 ${mainPoolStats.abnormal}`
                 : "可调度账号 / 总数"
-              : "支持 NewAPI / CPA / Codex2API 采集"
+              : "NewAPI、Sub2API 及其他号池"
           }
           progressPercent={queriesEnabled && mainPoolStats && mainPoolStats.total > 0 ? (mainPoolStats.schedulable / mainPoolStats.total) * 100 : null}
         />

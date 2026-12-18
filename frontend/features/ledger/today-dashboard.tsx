@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/table"
 import { apiFetch } from "@/lib/api"
 import { channelTypeLabel, money, relativeTime } from "@/lib/format"
+import { useOptionalOpsWorkspace } from "@/lib/ops-workspace-context"
 import { useOwnedSiteAccountLedger } from "@/lib/queries"
 import { cn } from "@/lib/utils"
 import type {
@@ -45,7 +46,6 @@ export function OwnedPoolFinancePanel({
   customStart,
   customEnd,
   rangeLabel,
-  rangeBilledCost,
   compact = false,
 }: {
   sites: OwnedSite[]
@@ -53,7 +53,6 @@ export function OwnedPoolFinancePanel({
   customStart: string
   customEnd: string
   rangeLabel: string
-  rangeBilledCost: number
   compact?: boolean
 }) {
   const [expanded, setExpanded] = useState(!compact)
@@ -68,15 +67,12 @@ export function OwnedPoolFinancePanel({
           <Badge variant="outline" className="w-fit text-muted-foreground">
             {rangeLabel} · {sites.length} 个号池
           </Badge>
-          <Badge variant="outline" className="w-fit border-brand/30 text-brand">
-            {rangeLabel}客户扣费 {money(rangeBilledCost, { precise: true })}
-          </Badge>
         </div>
       </CardHeader>
       <CardContent>
         {sites.length === 0 ? (
           <div className="rounded-[var(--ui-radius)] border border-dashed border-border px-6 py-8 text-center text-sm text-muted-foreground">
-            还没有配置 CPA / Codex2API 自建号池
+            还没有配置启用的上游号池
           </div>
         ) : compact ? (
           <div className="space-y-3">
@@ -147,7 +143,8 @@ export function OwnedPoolFinanceSiteCard({
   customStart: string
   customEnd: string
 }) {
-  const ledger = useOwnedSiteAccountLedger(site.id, site.collector_enabled, range, range === "custom" ? customStart : undefined, range === "custom" ? customEnd : undefined)
+  const workspace = useOptionalOpsWorkspace()
+  const ledger = useOwnedSiteAccountLedger(site.id, site.collector_enabled, range, range === "custom" ? customStart : undefined, range === "custom" ? customEnd : undefined, workspace?.selectedInstanceID)
   const [savingID, setSavingID] = useState<string | null>(null)
 
   async function saveCost(item: OwnedPoolAccountLedgerItem, manualCost: number, note: string) {
@@ -214,6 +211,9 @@ export function OwnedPoolFinanceSiteCard({
     return b.total_requests - a.total_requests
   })
   const sourceError = data?.source?.error
+  const verified = Boolean(data?.summary?.gateway_source && !data.summary.gateway_billing_error)
+  const rangeOnly = data?.summary?.gateway_range_only
+  const canCompare = verified && !rangeOnly && !workspace?.isDual
   const summaryManualCost = data?.summary?.manual_cost ?? 0
   const summaryGatewayBilledCost = data?.summary?.gateway_billed_cost ?? 0
   const summaryGatewayTotalBilledCost = data?.summary?.gateway_total_billed_cost ?? summaryGatewayBilledCost
@@ -250,8 +250,12 @@ export function OwnedPoolFinanceSiteCard({
 
       {data ? (
         <div className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
-          <BusinessFinanceMetric label="累计客户扣费" value={money(summaryGatewayTotalBilledCost, { precise: true })} hint={`${formatCompactNumber(summaryGatewayTotalRequests)} 次请求`} tone="brand" />
-          <BusinessFinanceMetric label="回本进度" value={formatPercent(summaryRecoveryRate)} hint={summaryRecoveryHint} tone={summaryRecoveryTone} />
+          <BusinessFinanceMetric label="区间客户扣费" value={verified ? money(summaryGatewayBilledCost, { precise: true }) : "待核"} hint={verified ? `${formatCompactNumber(data.summary.gateway_requests)} 次客户请求` : "请核对主站和关联"} tone="brand" />
+          {!canCompare ? (
+            <BusinessFinanceMetric label="号池录入成本" value={summaryManualCost ? money(summaryManualCost) : "—"} hint="全池成本，未分站" />
+          ) : (
+            <BusinessFinanceMetric label="回本进度" value={formatPercent(summaryRecoveryRate)} hint={`${summaryRecoveryHint} · 累计 ${formatCompactNumber(summaryGatewayTotalRequests)} 次`} tone={summaryRecoveryTone} />
+          )}
           <BusinessFinanceMetric label="账号" value={`${data.summary?.active_accounts ?? 0}/${data.summary?.total_accounts ?? 0}`} hint="启用 / 总数" />
           <BusinessFinanceMetric label="Token" value={formatCompactNumber(data.summary?.total_tokens ?? 0)} hint={`缓存 ${formatCompactNumber(data.summary?.cached_tokens ?? 0)}`} />
         </div>
@@ -262,8 +266,8 @@ export function OwnedPoolFinanceSiteCard({
           {data.summary?.gateway_source ? (
             <>
           <Badge variant="outline" className="border-success/30 text-success">来源 {data.summary.gateway_source.toUpperCase()}</Badge>
-              <span>匹配 {data.summary?.gateway_account_count || 0} 个账号</span>
-              {data.summary?.gateway_account_names?.length ? <span className="truncate">账号 {data.summary.gateway_account_names.join(" / ")}</span> : null}
+              <span>匹配 {data.summary?.gateway_account_count || 0} 个{rangeOnly ? "渠道" : "账号"}</span>
+              {data.summary?.gateway_account_names?.length ? <span className="truncate">{rangeOnly ? "渠道" : "账号"} {data.summary.gateway_account_names.join(" / ")}</span> : null}
             </>
           ) : null}
           {data.summary?.gateway_billing_error ? <span className="text-warning">扣费读取失败：{data.summary.gateway_billing_error}</span> : null}
@@ -278,6 +282,7 @@ export function OwnedPoolFinanceSiteCard({
       ) : items.length > 0 ? (
         <OwnedPoolFinanceAccountTable
           items={items}
+          canCompare={canCompare}
           savingID={savingID}
           onSave={saveCost}
         />
@@ -291,10 +296,12 @@ export function OwnedPoolFinanceSiteCard({
 }
 
 export function OwnedPoolFinanceAccountTable({
+  canCompare,
   items,
   savingID,
   onSave,
 }: {
+  canCompare?: boolean
   items: OwnedPoolAccountLedgerItem[]
   savingID: string | null
   onSave: (item: OwnedPoolAccountLedgerItem, manualCost: number, note: string) => void
@@ -323,7 +330,7 @@ export function OwnedPoolFinanceAccountTable({
               <TableHead className="w-[90px] pl-3">状态</TableHead>
               <TableHead className="min-w-[260px]">账号</TableHead>
               <TableHead className="text-right">客户扣费</TableHead>
-              <TableHead className="text-right">利润</TableHead>
+              <TableHead className="text-right">估算利润</TableHead>
               <TableHead className="text-right">成功 / 失败</TableHead>
               <TableHead className="min-w-[220px]">Token</TableHead>
               <TableHead className="min-w-[150px]">使用时间</TableHead>
@@ -337,6 +344,7 @@ export function OwnedPoolFinanceAccountTable({
               <OwnedPoolFinanceAccountRow
                 key={item.id}
                 item={item}
+                canCompare={canCompare}
                 saving={savingID === item.id}
                 onSave={onSave}
               />
@@ -349,10 +357,12 @@ export function OwnedPoolFinanceAccountTable({
 }
 
 export function OwnedPoolFinanceAccountRow({
+  canCompare,
   item,
   saving,
   onSave,
 }: {
+  canCompare?: boolean
   item: OwnedPoolAccountLedgerItem
   saving: boolean
   onSave: (item: OwnedPoolAccountLedgerItem, manualCost: number, note: string) => void
@@ -372,7 +382,7 @@ export function OwnedPoolFinanceAccountRow({
     : item.disabled
       ? "border-warning/30 text-warning"
       : "border-success/30 text-success"
-  const profit = item.manual_cost > 0 ? item.gateway_billed_cost - item.manual_cost : null
+  const profit = canCompare && item.gateway_billing_allocated && item.manual_cost > 0 ? item.gateway_billed_cost - item.manual_cost : null
 
   return (
     <TableRow className={cn("border-border/60 hover:bg-muted/20", item.deleted ? "opacity-60" : item.disabled ? "bg-warning/5" : "")}>
@@ -405,11 +415,11 @@ export function OwnedPoolFinanceAccountRow({
         </div>
       </TableCell>
       <TableCell className="whitespace-nowrap text-right align-top font-mono text-xs font-semibold tabular-nums text-brand">
-        {money(item.gateway_billed_cost, { precise: true })}
-        {item.gateway_billing_allocated ? <p className="mt-0.5 text-[0.75rem] font-normal text-muted-foreground">{item.gateway_billing_basis || "分摊"}</p> : null}
+        {item.gateway_billing_allocated ? money(item.gateway_billed_cost, { precise: true }) : "—"}
+        {item.gateway_billing_allocated ? <p className="mt-0.5 text-[0.75rem] font-normal text-muted-foreground">估算 · {item.gateway_billing_basis || "分摊"}</p> : null}
       </TableCell>
       <TableCell className={cn("whitespace-nowrap text-right align-top font-mono text-xs font-semibold tabular-nums", profit == null ? "text-muted-foreground" : businessProfitTextClass(profit))}>
-        {profit == null ? "待录成本" : money(profit, { precise: true })}
+        {profit == null ? "—" : money(profit, { precise: true })}
       </TableCell>
       <TableCell className="whitespace-nowrap text-right align-top font-mono text-xs tabular-nums">
         {formatCompactNumber(item.success_requests)} / {formatCompactNumber(item.failure_requests)}
@@ -510,7 +520,7 @@ export function TodayOperationsDashboard({
       tone: costNotice ? "text-warning" : businessProfitTextClass(profit),
     },
     { label: "管理员使用", value: money(administratorBilled), hint: "按量与订阅消耗，独立于客户收入", tone: "text-foreground" },
-    { label: "自建号池用量", value: money(ownedPoolBilled), hint: `${ownedPoolSites.length} 个 CPA / Codex2API 号池，含管理员用量`, tone: "text-brand" },
+    { label: "自建号池用量", value: money(ownedPoolBilled), hint: "按主站本地号池标记汇总，含管理员用量", tone: "text-brand" },
   ]
 
   return (
@@ -647,7 +657,6 @@ export function TodayOperationsDashboard({
         customStart=""
         customEnd=""
         rangeLabel="今日"
-        rangeBilledCost={ownedPoolBilled}
         compact
       />
     </div>

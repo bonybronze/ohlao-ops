@@ -35,7 +35,8 @@ import { useManualRefresh } from "@/lib/use-manual-refresh"
 import { cn } from "@/lib/utils"
 import type { OwnedSite, SystemCapabilities } from "@/lib/api-types"
 
-const NEWAPI_KINDS = new Set(["newapi", "oneapi", "veloera"])
+import { OwnedPoolFinancePanel } from "./today-dashboard"
+import { isActiveNewAPI } from "@/lib/instance-scope"
 
 export function resolveActiveNewAPISite(
   isMainInstance: boolean,
@@ -43,22 +44,10 @@ export function resolveActiveNewAPISite(
   sites: OwnedSite[] | null | undefined,
   capabilities: SystemCapabilities | null | undefined,
 ): OwnedSite | null {
-  const list = sites ?? []
-  if (!isMainInstance && selectedInstanceID.startsWith("site:")) {
-    const id = Number(selectedInstanceID.slice(5))
-    const found = list.find((s) => s.id === id)
-    if (found && NEWAPI_KINDS.has(String(found.site_kind || "").toLowerCase())) {
-      return found
-    }
-    return null
-  }
-  if (isMainInstance && capabilities && !capabilities.sub2api_connected && capabilities.newapi_primary_site_id) {
-    const found = list.find((s) => s.id === capabilities.newapi_primary_site_id)
-    if (found && NEWAPI_KINDS.has(String(found.site_kind || "").toLowerCase())) {
-      return found
-    }
-  }
-  return null
+  const active = (sites ?? []).filter(isActiveNewAPI)
+  if (!isMainInstance) return active.find(site => `site:${site.id}` === selectedInstanceID) ?? null
+  if (!capabilities || capabilities.sub2api_configured || capabilities.sub2api_connected) return null
+  return active.find(site => site.id === capabilities.newapi_primary_site_id) ?? active[0] ?? null
 }
 
 type NewAPIRangeKey = "today" | "7d" | "30d" | "month" | "last_month" | "custom"
@@ -98,7 +87,9 @@ function downloadCSV(filename: string, headers: string[], rows: Array<Array<stri
 export function NewAPIAnalysisWorkspace({
   site,
   mode,
+  pools = [],
 }: {
+  pools?: OwnedSite[]
   site: OwnedSite
   mode: "overview" | "channels" | "ledger"
 }) {
@@ -305,7 +296,7 @@ export function NewAPIAnalysisWorkspace({
             <span>{data.cost_basis_note}</span>
             {data.sampled ? (
               <span className="ml-2 font-medium text-warning">
-                （当前周期调用量较大，分渠道明细为前 1,200 条抽样，日度总额已通过 /api/log/stat 校准）
+                （数据不完整，本页仅供参考，未计入已核收入）
               </span>
             ) : null}
           </div>
@@ -367,6 +358,10 @@ export function NewAPIAnalysisWorkspace({
               />
             </div>
           ) : null}
+
+          {mode === "overview" && pools.length > 0 && (
+            <OwnedPoolFinancePanel sites={pools} range="custom" customStart={data.start_date} customEnd={data.end_date} rangeLabel={data.range_label} compact />
+          )}
 
           {mode === "channels" ? (
             <Card className="ops-surface rounded-[var(--ui-panel-radius)] border shadow-none">

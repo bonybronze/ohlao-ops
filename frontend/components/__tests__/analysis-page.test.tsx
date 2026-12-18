@@ -24,6 +24,7 @@ vi.mock('@/lib/api', () => ({
 }))
 
 vi.mock('@/lib/ops-workspace-context', () => ({
+  useOptionalOpsWorkspace: () => ({ selectedInstanceID: 'main' }),
   useOpsWorkspace: () => ({
     isMainInstance: true,
     selectedInstanceID: 'main',
@@ -55,6 +56,7 @@ vi.mock('@/lib/queries', async (importOriginal) => {
           name: 'CPA Pool Demo',
           url: 'https://cpa.example.com',
           site_kind: 'cpa',
+          enabled: true,
           collector_enabled: true,
           check_interval_minutes: 5,
           status: 'online',

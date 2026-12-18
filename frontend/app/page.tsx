@@ -41,7 +41,7 @@ export default function Page() {
     [ownedSites.data, siteID],
   )
 
-  if (selectedInstanceID !== "main") {
+  if (selectedInstanceID !== "main" && selectedInstanceID !== "unconfigured") {
     return <DetachedInstanceHome site={selectedSite} loading={ownedSites.loading} />
   }
 

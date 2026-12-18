@@ -16,6 +16,7 @@ import (
 )
 
 func registerOwnedSites(g *gin.RouterGroup, d *Deps) {
+	g.GET("/instances/overview", func(c *gin.Context) { getInstanceOverview(c, d) })
 	gp := g.Group("/owned-sites")
 	gp.GET("", func(c *gin.Context) { listOwnedSites(c, d) })
 	gp.POST("", func(c *gin.Context) { createOwnedSite(c, d) })
@@ -28,6 +29,8 @@ func registerOwnedSites(g *gin.RouterGroup, d *Deps) {
 	gp.GET("/:id/newapi-snapshot", func(c *gin.Context) { getOwnedSiteNewAPIInstanceSnapshot(c, d) })
 	gp.GET("/:id/newapi-analysis", func(c *gin.Context) { getOwnedSiteNewAPIAnalysis(c, d) })
 	gp.GET("/:id/newapi-status", func(c *gin.Context) { getOwnedSiteNewAPIStatus(c, d) })
+	gp.GET("/:id/newapi/supply/groups", func(c *gin.Context) { newAPISupply(c, d, "groups") })
+	gp.POST("/:id/newapi/supply/:action", func(c *gin.Context) { newAPISupply(c, d, c.Param("action")) })
 	gp.POST("/:id/newapi/test-connection", func(c *gin.Context) { testOwnedSiteNewAPIConnection(c, d) })
 	gp.POST("/:id/newapi/channels/:channelId/status", func(c *gin.Context) { toggleOwnedSiteNewAPIChannelStatus(c, d) })
 	gp.POST("/:id/newapi/channels/:channelId/test", func(c *gin.Context) { testOwnedSiteNewAPIChannel(c, d) })
@@ -36,32 +39,34 @@ func registerOwnedSites(g *gin.RouterGroup, d *Deps) {
 }
 
 type ownedSiteInput struct {
-	Name             string `json:"name" binding:"required"`
-	URL              string `json:"url" binding:"required"`
-	SiteKind         string `json:"site_kind"`
-	SiteRole         string `json:"site_role"`
-	ExpectedStatus   int    `json:"expected_status"`
-	Enabled          bool   `json:"enabled"`
-	SortOrder        int    `json:"sort_order"`
-	CollectorURL     string `json:"collector_url"`
-	BillingURLs      string `json:"billing_urls"`
-	CollectorSecret  string `json:"collector_secret"`
-	CollectorEnabled bool   `json:"collector_enabled"`
+	GatewayBindings  []storage.PoolGatewayBinding `json:"gateway_bindings"`
+	Name             string                       `json:"name" binding:"required"`
+	URL              string                       `json:"url" binding:"required"`
+	SiteKind         string                       `json:"site_kind"`
+	SiteRole         string                       `json:"site_role"`
+	ExpectedStatus   int                          `json:"expected_status"`
+	Enabled          bool                         `json:"enabled"`
+	SortOrder        int                          `json:"sort_order"`
+	CollectorURL     string                       `json:"collector_url"`
+	BillingURLs      string                       `json:"billing_urls"`
+	CollectorSecret  string                       `json:"collector_secret"`
+	CollectorEnabled bool                         `json:"collector_enabled"`
 }
 
 type ownedSiteUpdateInput struct {
-	Name             *string `json:"name"`
-	URL              *string `json:"url"`
-	SiteKind         *string `json:"site_kind"`
-	SiteRole         *string `json:"site_role"`
-	ExpectedStatus   *int    `json:"expected_status"`
-	Enabled          *bool   `json:"enabled"`
-	SortOrder        *int    `json:"sort_order"`
-	CollectorURL     *string `json:"collector_url"`
-	BillingURLs      *string `json:"billing_urls"`
-	CollectorSecret      *string `json:"collector_secret"`
-	ClearCollectorSecret *bool   `json:"clear_collector_secret"`
-	CollectorEnabled     *bool   `json:"collector_enabled"`
+	GatewayBindings      *[]storage.PoolGatewayBinding `json:"gateway_bindings"`
+	Name                 *string                       `json:"name"`
+	URL                  *string                       `json:"url"`
+	SiteKind             *string                       `json:"site_kind"`
+	SiteRole             *string                       `json:"site_role"`
+	ExpectedStatus       *int                          `json:"expected_status"`
+	Enabled              *bool                         `json:"enabled"`
+	SortOrder            *int                          `json:"sort_order"`
+	CollectorURL         *string                       `json:"collector_url"`
+	BillingURLs          *string                       `json:"billing_urls"`
+	CollectorSecret      *string                       `json:"collector_secret"`
+	ClearCollectorSecret *bool                         `json:"clear_collector_secret"`
+	CollectorEnabled     *bool                         `json:"collector_enabled"`
 }
 
 func listOwnedSites(c *gin.Context, d *Deps) {
@@ -109,6 +114,7 @@ func createOwnedSite(c *gin.Context, d *Deps) {
 		}
 	}
 	site := &storage.OwnedSite{
+		GatewayBindings:       in.GatewayBindings,
 		Name:                  strings.TrimSpace(in.Name),
 		URL:                   siteURL,
 		SiteKind:              normalizeOwnedSiteKind(in.SiteKind, in.Name, siteURL),
@@ -123,6 +129,10 @@ func createOwnedSite(c *gin.Context, d *Deps) {
 	}
 	if site.Name == "" {
 		fail(c, http.StatusBadRequest, fmt.Errorf("name is required"))
+		return
+	}
+	if err := validatePoolBindings(d, site); err != nil {
+		fail(c, http.StatusBadRequest, err)
 		return
 	}
 	if err := d.OwnedSites.Create(site); err != nil {
@@ -163,7 +173,12 @@ func updateOwnedSite(c *gin.Context, d *Deps) {
 		site.SiteKind = normalizeOwnedSiteKind(*in.SiteKind, site.Name, site.URL)
 	}
 	if in.SiteRole != nil {
-		site.SiteRole = normalizeOwnedSiteRole(*in.SiteRole)
+		role := normalizeOwnedSiteRole(*in.SiteRole)
+		if role == "" || (site.SiteRole != "" && role != site.SiteRole) {
+			fail(c, http.StatusConflict, fmt.Errorf("站点用途不能直接切换，请分别添加主站与号池"))
+			return
+		}
+		site.SiteRole = role
 	}
 	if in.ExpectedStatus != nil {
 		site.ExpectedStatus = *in.ExpectedStatus
@@ -189,6 +204,9 @@ func updateOwnedSite(c *gin.Context, d *Deps) {
 			}
 		}
 	}
+	if in.GatewayBindings != nil {
+		site.GatewayBindings = *in.GatewayBindings
+	}
 	if in.BillingURLs != nil {
 		site.BillingURLs = normalizeOwnedSiteBillingURLs(*in.BillingURLs)
 	}
@@ -213,6 +231,10 @@ func updateOwnedSite(c *gin.Context, d *Deps) {
 	}
 	if site.Name == "" {
 		fail(c, http.StatusBadRequest, fmt.Errorf("name is required"))
+		return
+	}
+	if err := validatePoolBindings(d, site); err != nil {
+		fail(c, http.StatusBadRequest, err)
 		return
 	}
 	if err := d.OwnedSites.Update(site); err != nil {

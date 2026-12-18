@@ -99,7 +99,15 @@ export interface Channel {
   updated_at: string
 }
 
+export interface PoolGatewayBinding {
+  instance_id: string
+  target_id: number
+  channel_id?: number
+  upstream_key_id?: number
+}
+
 export interface OwnedSite {
+  gateway_bindings?: PoolGatewayBinding[]
   id: number
   name: string
   url: string
@@ -183,6 +191,8 @@ export interface OwnedPoolAccountLedgerSummary {
   reasoning_tokens: number
   cached_tokens: number
   manual_cost: number
+  gateway_instance_id?: string
+  gateway_range_only?: boolean
   gateway_source?: string
   gateway_range_label?: string
   gateway_requests: number

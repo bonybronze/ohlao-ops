@@ -161,7 +161,11 @@ func newAutopilotPostgresFixture(t *testing.T) (*sql.DB, *Deps, string) {
 		create table groups(id bigint primary key,name text,platform text default 'openai',status text default 'active',rate_multiplier double precision,description text,sort_order integer default 0,deleted_at timestamptz);
 		create table channels(id bigint primary key,name text);
 		create table channel_groups(group_id bigint,channel_id bigint);
-		create table usage_logs(account_id bigint,created_at timestamptz,first_token_ms bigint,stream boolean);
+		create table usage_logs(account_id bigint,created_at timestamptz,first_token_ms bigint,stream boolean,group_id bigint,requested_model text,model text,user_id bigint,subscription_id bigint,billing_type int default 0,total_cost numeric,actual_cost numeric);
+ alter table groups add column model_allowlist jsonb default '{}',add column subscription_type text default 'standard',add column is_exclusive boolean default false;
+ create table users(id bigint primary key,email text default 'test@example.net',role text default 'user',status text default 'active',deleted_at timestamptz,restrict_public_groups boolean default false);
+ create table user_allowed_groups(user_id bigint,group_id bigint);
+ create table user_group_rate_multipliers(user_id bigint,group_id bigint,rate_multiplier numeric,expires_at timestamptz);
 		create table ops_error_logs(account_id bigint,created_at timestamptz,status_code integer,error_type text,error_message text,upstream_error_message text,upstream_error_detail text,error_body text);
 	`)
 	return db, openTestSQLiteGorm(t), dsn

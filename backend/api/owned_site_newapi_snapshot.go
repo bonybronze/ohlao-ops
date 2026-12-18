@@ -244,6 +244,20 @@ func resolveNewAPISiteCredential(d *Deps, site *storage.OwnedSite, overrideURL, 
 		}
 		secret = decrypted
 	}
+	if secret == "" && strings.TrimSpace(os.Getenv("NEWAPI_DATABASE_DSN")) != "" {
+		if !activeNewAPISite(site) || d == nil || d.OwnedSites == nil {
+			return newAPISiteCredential{}, errors.New("请为该站点单独配置凭据")
+		}
+		sites, err := d.OwnedSites.List()
+		if err != nil {
+			return newAPISiteCredential{}, err
+		}
+		for i := range sites {
+			if sites[i].ID != site.ID && isNewAPIFamilyOwnedSiteKind(sites[i].SiteKind) && !ownedSiteIsPool(&sites[i]) {
+				return newAPISiteCredential{}, errors.New("多 NewAPI 站点需要分别配置凭据")
+			}
+		}
+	}
 	cred := parseNewAPISiteCredential(site, secret, overrideURL)
 	if cred.Mode == "" {
 		return cred, errors.New("未配置该 NewAPI 实例的数据源凭据，请在编辑实例中填写 Admin API 令牌/账密或 PostgreSQL DSN")
@@ -281,7 +295,7 @@ func getOwnedSiteNewAPIInstanceSnapshot(c *gin.Context, d *Deps) {
 		fail(c, http.StatusNotFound, err)
 		return
 	}
-	if !isNewAPIFamilyOwnedSiteKind(site.SiteKind) {
+	if !activeNewAPISite(site) {
 		fail(c, http.StatusBadRequest, errors.New("selected site is not a NewAPI instance"))
 		return
 	}
@@ -329,7 +343,7 @@ func testOwnedSiteNewAPIConnection(c *gin.Context, d *Deps) {
 		return
 	}
 	if !isNewAPIFamilyOwnedSiteKind(site.SiteKind) {
-		fail(c, http.StatusBadRequest, errors.New("selected site is not a NewAPI instance"))
+		fail(c, http.StatusBadRequest, errors.New("selected site is not NewAPI"))
 		return
 	}
 	var in struct {
@@ -487,13 +501,17 @@ func requireWritableNewAPISite(c *gin.Context, d *Deps) (*storage.OwnedSite, new
 		fail(c, http.StatusNotFound, err)
 		return nil, newAPISiteCredential{}, false
 	}
-	if !isNewAPIFamilyOwnedSiteKind(site.SiteKind) {
+	if !activeNewAPISite(site) {
 		fail(c, http.StatusBadRequest, errors.New("selected site is not a NewAPI instance"))
 		return nil, newAPISiteCredential{}, false
 	}
 	cred, err := resolveNewAPISiteCredential(d, site, "", "")
 	if err != nil {
 		fail(c, http.StatusServiceUnavailable, err)
+		return nil, newAPISiteCredential{}, false
+	}
+	if target := c.GetHeader("X-OPS-Instance"); target != "" && target != ownedInstanceID(site.ID) {
+		fail(c, http.StatusConflict, errors.New("已切换主站，请刷新后重试"))
 		return nil, newAPISiteCredential{}, false
 	}
 	canWrite, reason := canWriteNewAPISite(cred)
@@ -610,7 +628,7 @@ func loadOwnedSiteNewAPISnapshot(ctx context.Context, db *sql.DB, siteID uint, s
 	rows, err := db.QueryContext(ctx, `
 		select id, coalesce(name, ''), coalesce(type, 0), coalesce("group", ''), status,
 		       coalesce(priority, 0), coalesce(weight, 0), coalesce(balance, 0), coalesce(used_quota, 0),
-		       coalesce(response_time, 0), coalesce(test_time, 0), coalesce(models, '')
+		       coalesce(response_time, 0), coalesce(test_time, 0), coalesce(models, ''), coalesce(base_url, '')
 		from channels
 		order by case when status = 1 then 0 else 1 end asc, coalesce(priority, 0) desc, id asc
 	`)
@@ -624,7 +642,7 @@ func loadOwnedSiteNewAPISnapshot(ctx context.Context, db *sql.DB, siteID uint, s
 		if err := rows.Scan(
 			&item.ID, &item.Name, &item.Type, &item.Group, &item.Status,
 			&item.Priority, &item.Weight, &balance, &usedQuota,
-			&item.ResponseTime, &item.TestTime, &item.Models,
+			&item.ResponseTime, &item.TestTime, &item.Models, &item.BaseURL,
 		); err != nil {
 			rows.Close()
 			return out, err
@@ -1015,22 +1033,20 @@ func (c *newAPIAdminClient) doJSON(ctx context.Context, method, path string, pay
 }
 
 func (c *newAPIAdminClient) fetchStatus(ctx context.Context) (float64, string) {
-	quotaPerUnit := newAPIQuotaPerUnit
+	unit, version, _ := c.statusUnit(ctx)
+	return unit, version
+}
+
+func (c *newAPIAdminClient) statusUnit(ctx context.Context) (float64, string, bool) {
 	_, env, err := c.doJSON(ctx, http.MethodGet, "/api/status", nil, false)
-	if err != nil {
-		return quotaPerUnit, ""
-	}
 	var st struct {
 		QuotaPerUnit float64 `json:"quota_per_unit"`
 		Version      string  `json:"version"`
 	}
-	if json.Unmarshal(env.Data, &st) == nil {
-		if st.QuotaPerUnit > 0 {
-			quotaPerUnit = st.QuotaPerUnit
-		}
-		return quotaPerUnit, strings.TrimSpace(st.Version)
+	if err != nil || json.Unmarshal(env.Data, &st) != nil || st.QuotaPerUnit <= 0 {
+		return newAPIQuotaPerUnit, strings.TrimSpace(st.Version), false
 	}
-	return quotaPerUnit, ""
+	return st.QuotaPerUnit, strings.TrimSpace(st.Version), true
 }
 
 func (c *newAPIAdminClient) listChannels(ctx context.Context, quotaPerUnit float64) ([]ownedSiteNewAPIChannel, error) {
@@ -1056,10 +1072,7 @@ func (c *newAPIAdminClient) listChannels(ctx context.Context, quotaPerUnit float
 	for page := 1; page <= maxPages; page++ {
 		_, env, err := c.doJSON(ctx, http.MethodGet, fmt.Sprintf("/api/channel/?p=%d&page_size=%d", page, pageSize), nil, true)
 		if err != nil {
-			if page == 1 {
-				return nil, fmt.Errorf("fetch newapi channels: %w", err)
-			}
-			break
+			return nil, fmt.Errorf("fetch newapi channels: %w", err)
 		}
 		var rows []rawCh
 		var total int64
@@ -1078,6 +1091,9 @@ func (c *newAPIAdminClient) listChannels(ctx context.Context, quotaPerUnit float
 			}
 			rows = paged.Items
 			total = paged.Total
+		}
+		if rows == nil || (len(rows) == 0 && int64(len(out)) < total) {
+			return nil, errors.New("NewAPI 渠道列表不完整")
 		}
 		if len(rows) == 0 {
 			break
@@ -1107,8 +1123,14 @@ func (c *newAPIAdminClient) listChannels(ctx context.Context, quotaPerUnit float
 				BaseURL:      strings.TrimSpace(r.BaseURL),
 			})
 		}
-		if newCount == 0 || len(rows) < pageSize || (total > 0 && int64(len(out)) >= total) {
+		if newCount == 0 {
+			return nil, errors.New("NewAPI 渠道分页重复")
+		}
+		if (total == 0 && len(rows) < pageSize) || (total > 0 && int64(len(out)) >= total) {
 			break
+		}
+		if page == maxPages {
+			return nil, errors.New("NewAPI 渠道列表不完整")
 		}
 	}
 	sortOwnedSiteNewAPIChannels(out)
@@ -1425,10 +1447,10 @@ func attachBootstrapNewAPICredentials(d *Deps, siteURL, username, password, acce
 	if err != nil {
 		return
 	}
-	targetHost := normalizeOHLaoHost(extractOHLaoHost(siteURL))
+	targetBase := normalizeNewAPISiteBaseURL(siteURL)
 	for i := range sites {
 		s := sites[i]
-		if normalizeOHLaoHost(extractOHLaoHost(s.URL)) != targetHost {
+		if !activeNewAPISite(&s) || s.SiteKind != "newapi" || normalizeNewAPISiteBaseURL(s.URL) != targetBase {
 			continue
 		}
 		if s.CollectorSecretCipher != "" {

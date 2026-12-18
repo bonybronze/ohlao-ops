@@ -40,16 +40,16 @@ type quickBootstrapCreatedChannel struct {
 }
 
 type quickBootstrapResult struct {
-	SiteURL               string                         `json:"site_url"`
-	DetectedPlatform      string                         `json:"detected_platform"`
-	Mode                  string                         `json:"mode"`
-	OwnedSiteCreated      bool                           `json:"owned_site_created"`
-	ScannedAccounts       int                            `json:"scanned_upstream_accounts"`
-	CreatedChannels       []quickBootstrapCreatedChannel `json:"created_channels"`
-	ExistingSkipped       int                            `json:"existing_skipped"`
-	OfficialOrLocalSkipped int                           `json:"official_or_local_skipped"`
-	SyncedCount           int                            `json:"synced_count"`
-	SyncWarnings          []string                       `json:"sync_warnings"`
+	SiteURL                string                         `json:"site_url"`
+	DetectedPlatform       string                         `json:"detected_platform"`
+	Mode                   string                         `json:"mode"`
+	OwnedSiteCreated       bool                           `json:"owned_site_created"`
+	ScannedAccounts        int                            `json:"scanned_upstream_accounts"`
+	CreatedChannels        []quickBootstrapCreatedChannel `json:"created_channels"`
+	ExistingSkipped        int                            `json:"existing_skipped"`
+	OfficialOrLocalSkipped int                            `json:"official_or_local_skipped"`
+	SyncedCount            int                            `json:"synced_count"`
+	SyncWarnings           []string                       `json:"sync_warnings"`
 }
 
 type bootstrapCandidateUpstream struct {
@@ -847,11 +847,11 @@ func ensureBootstrapOwnedSite(d *Deps, siteURL, defaultName, kind string) bool {
 	if err != nil {
 		return false
 	}
-	targetHost := normalizeOHLaoHost(extractOHLaoHost(siteURL))
+	targetBase := normalizeNewAPISiteBaseURL(siteURL)
 	usedNames := make(map[string]bool, len(sites))
 	for _, s := range sites {
 		usedNames[strings.ToLower(strings.TrimSpace(s.Name))] = true
-		if normalizeOHLaoHost(extractOHLaoHost(s.URL)) == targetHost {
+		if !ownedSiteIsPool(&s) && s.SiteKind == kind && normalizeNewAPISiteBaseURL(s.URL) == targetBase {
 			return false
 		}
 	}

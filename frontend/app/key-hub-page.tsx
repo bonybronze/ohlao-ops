@@ -13,20 +13,20 @@ import { runViewTransition } from "@/lib/view-transition"
 const VALID_FILTERS = new Set<KeyHubFilter>(["all", "linked", "invalid", "arbitrage", "inverted", "unlinked", "standby"])
 
 export default function KeyHubPage() {
-  const { isMainInstance } = useOpsWorkspace()
+  const { isMainInstance, selectedInstanceID } = useOpsWorkspace()
   const capabilities = useSystemCapabilities()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const rawFilter = (searchParams.get("filter") || "").toLowerCase() as KeyHubFilter
   const initialFilter = VALID_FILTERS.has(rawFilter) ? rawFilter : undefined
   const initialSearch = searchParams.get("q") || undefined
-  const sub2Connected = capabilities.data ? capabilities.data.sub2api_connected : true
+  const sub2Connected = Boolean(capabilities.data?.sub2api_connected)
 
   return (
     <div className="space-y-4">
       {!isMainInstance || !sub2Connected ? (
         <div className="rounded-[var(--ui-radius)] border border-brand/25 bg-brand/5 px-3 py-2 text-xs text-muted-foreground">
-          全网密钥池当前以独立上游模式运行：可跨渠道统一盘点所有 NewAPI / 上游密钥、监控 USD 额度与失效状态；Sub2API 绑定列与自动补位将在接入 Sub2API 主站后启用。
+          {selectedInstanceID?.startsWith("site:") ? "上游 Key 由各主站共享。进入智能调控，按 NewAPI 销售组复用 Key、接入备用渠道或审批放量。" : "当前可盘点上游密钥、额度与失效状态。"}
         </div>
       ) : null}
       <PageHeader
@@ -45,12 +45,12 @@ export default function KeyHubPage() {
         }
         actions={
           <>
-            <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs">
+            {(selectedInstanceID?.startsWith("site:") || (isMainInstance && sub2Connected)) && <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs">
               <Link to="/autopilot">
                 <Sparkles className="size-3.5" />
                 智能调控
               </Link>
-            </Button>
+            </Button>}
             <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs">
               <Link to="/channels/models">
                 <Boxes className="size-3.5" />
@@ -62,6 +62,7 @@ export default function KeyHubPage() {
       />
 
       <KeyHubPanel
+        sub2Enabled={isMainInstance && sub2Connected}
         initialFilter={initialFilter}
         initialSearch={initialSearch}
         onOpenChannel={(chID) =>

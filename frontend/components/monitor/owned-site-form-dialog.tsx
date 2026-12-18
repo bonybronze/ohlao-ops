@@ -25,7 +25,9 @@ import { Switch } from "@/components/ui/switch"
 import { apiFetch } from "@/lib/api"
 import { isAccountPoolSite } from "@/features/pools/shared"
 import { useTriggerRefresh } from "@/lib/refresh-context"
-import type { OwnedSite } from "@/lib/api-types"
+import { workspaceInstances } from "@/lib/instance-scope"
+import { useOwnedSites, useSystemCapabilities } from "@/lib/queries"
+import type { OwnedSite, PoolGatewayBinding } from "@/lib/api-types"
 
 interface OwnedSiteFormDialogProps {
   open: boolean
@@ -44,6 +46,7 @@ interface FormState {
   sort_order: string
   collector_url: string
   billing_urls: string
+  gateway_bindings: PoolGatewayBinding[]
   collector_secret: string
   collector_enabled: boolean
   newapi_auth_mode: "token" | "password" | "dsn"
@@ -105,7 +108,7 @@ const siteKindOptions: Record<SiteKind, {
   },
   veloera: {
     label: "Veloera",
-    description: "基于 One/NewAPI 架构的分流号池，支持在线探测与 Sub2API 上游映射核算。",
+    description: "基于 One/NewAPI 架构的分流号池，支持在线探测与分站核账。",
     defaultName: "Veloera 号池",
     placeholder: "https://veloera.example.com",
     healthPath: "/api/status",
@@ -187,6 +190,7 @@ const emptyForm: FormState = {
   sort_order: "1",
   collector_url: "",
   billing_urls: "",
+  gateway_bindings: [],
   collector_secret: "",
   collector_enabled: false,
   newapi_auth_mode: "token",
@@ -222,6 +226,7 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
       sort_order: String(site.sort_order || 1),
       collector_url: site.collector_url || "",
       billing_urls: site.billing_urls || "",
+      gateway_bindings: site.gateway_bindings ?? [],
       collector_secret: "",
       collector_enabled: Boolean(site.collector_enabled),
       newapi_auth_mode: "token",
@@ -335,6 +340,7 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
         sort_order: Number(form.sort_order) || 1,
         collector_url: form.collector_url.trim(),
         billing_urls: form.billing_urls.trim(),
+        gateway_bindings: isPool ? form.gateway_bindings : undefined,
         collector_secret: serializedSecret,
         collector_enabled: form.collector_enabled || (isNewAPIFamily && Boolean(serializedSecret)),
       }
@@ -377,6 +383,7 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
             <div className="grid grid-cols-2 gap-1.5 rounded-lg border border-border bg-muted/35 p-1">
               <button
                 type="button"
+                disabled={Boolean(site?.site_role)}
                 onClick={() => setForm((next) => ({ ...next, site_role: "site" }))}
                 className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${!isPool ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"}`}
               >
@@ -384,6 +391,7 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
               </button>
               <button
                 type="button"
+                disabled={Boolean(site?.site_role)}
                 onClick={() => setForm((next) => ({ ...next, site_role: "pool" }))}
                 className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${isPool ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"}`}
               >
@@ -600,7 +608,7 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <Label htmlFor="owned-site-collector-enabled" className="text-sm font-medium">账号采集接口</Label>
-                  <p className="text-xs text-muted-foreground">用于读取 CPA / Codex2API 的账号状态，密钥会加密保存。</p>
+                  <p className="text-xs text-muted-foreground">用于读取号池的账号状态，密钥会加密保存。</p>
                 </div>
                 <Switch
                   id="owned-site-collector-enabled"
@@ -641,11 +649,12 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
                   className="min-h-[72px] w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm outline-none ring-offset-background transition focus-visible:ring-2 focus-visible:ring-ring"
                 />
                 <p className="text-xs leading-5 text-muted-foreground">
-                  用于把 Sub2API 里的 base_url 客户扣费挂到这个号池，可一行一个。
+                  未指定编号时按主站入口唯一匹配，每行一个。
                 </p>
               </div>
             </div>
           ) : null}
+          {open && isPool && <PoolBindings rows={form.gateway_bindings} onChange={(gateway_bindings) => setForm(prev => ({ ...prev, gateway_bindings }))} />}
           <div className="grid grid-cols-2 gap-3">
             <div className="grid gap-2">
               <Label htmlFor="owned-site-status">期望状态码</Label>
@@ -729,4 +738,48 @@ function buildHealthURL(rawURL: string, kind: SiteKind): string {
   } catch {
     return rawURL
   }
+}
+
+function PoolBindings({ rows, onChange }: { rows: PoolGatewayBinding[]; onChange: (next: PoolGatewayBinding[]) => void }) {
+  const sites = useOwnedSites()
+  const capabilities = useSystemCapabilities()
+  const { sub2, newapi } = workspaceInstances(sites.data ?? [], capabilities.data)
+  const options = [
+    ...(sub2 ? [{ id: "main", name: "Sub2API" }] : []),
+    ...newapi.map(site => ({ id: `site:${site.id}`, name: `NewAPI · ${site.name}` })),
+  ]
+  function patch(index: number, value: Partial<PoolGatewayBinding>) {
+    onChange(rows.map((row, i) => i === index ? { ...row, ...value } : row))
+  }
+  return (
+    <fieldset className="min-w-0 space-y-2 rounded-lg border p-3 text-xs">
+      <legend className="px-1 font-medium">主站核账关联</legend>
+      <p className="text-muted-foreground">留空时按入口唯一匹配。添加后仅核算已列出的对象。共享号池可关联多个主站，指定 OPS 渠道和上游 Key 可区分成本。</p>
+      {rows.map((row, index) => (
+        <div key={index} className="grid grid-cols-2 items-end gap-2 border-t pt-2 sm:grid-cols-4">
+          <label className="col-span-2 grid min-w-0 gap-1">主站
+            <select className="h-9 min-w-0 rounded-md border bg-background px-2" value={row.instance_id}
+              onChange={e => patch(index, { instance_id: e.target.value, target_id: 0, channel_id: 0, upstream_key_id: 0 })}>
+              {!options.some(o => o.id === row.instance_id) && <option value={row.instance_id}>{row.instance_id} · 不可用</option>}
+              {options.map(o => <option value={o.id} key={o.id}>{o.name}</option>)}
+            </select>
+          </label>
+          <label className="grid gap-1">{row.instance_id === "main" ? "账号 ID" : "渠道 ID"}
+            <Input type="number" min={1} required value={row.target_id || ""} onChange={e => patch(index, { target_id: Number(e.target.value) })} />
+          </label>
+          <Button type="button" variant="outline" size="sm" onClick={() => onChange(rows.filter((_, i) => i !== index))}>移除关联</Button>
+          <label className="col-span-1 grid gap-1 sm:col-span-2">OPS 渠道 ID（可选）
+            <Input type="number" min={1} value={row.channel_id || ""} onChange={e => patch(index, { channel_id: Number(e.target.value), upstream_key_id: 0 })} />
+          </label>
+          <label className="col-span-1 grid gap-1 sm:col-span-2">上游 Key ID（可选）
+            <Input type="number" min={1} disabled={!row.channel_id} value={row.upstream_key_id || ""} onChange={e => patch(index, { upstream_key_id: Number(e.target.value) })} />
+          </label>
+        </div>
+      ))}
+      <Button type="button" variant="outline" size="sm" disabled={!options.length}
+        onClick={() => onChange([...rows, { instance_id: options[0].id, target_id: 0 }])}>
+        {options.length ? "添加主站关联" : "请先配置主站"}
+      </Button>
+    </fieldset>
+  )
 }

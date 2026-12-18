@@ -28,6 +28,7 @@ import type {
   OHLaoAIAdvisorConfig,
   OHLaoAutoPricingOverview,
   OHLaoAutopilotOverview,
+  OHLaoGroupEconomicsRow,
   OHLaoGroupStatusItem,
   OHLaoKeyHubOverview,
   OHLaoOfficialTelemetryOverview,
@@ -547,8 +548,9 @@ export function useOwnedSites() {
   return useApi<OwnedSite[]>("/owned-sites", { staleTimeMs: 120_000 })
 }
 
-export function useOwnedSiteAccountLedger(siteID: number | null, enabled = true, range?: string, start?: string, end?: string) {
+export function useOwnedSiteAccountLedger(siteID: number | null, enabled = true, range?: string, start?: string, end?: string, instanceID?: string) {
   const q = new URLSearchParams()
+  if (instanceID) q.set("instance_id", instanceID)
   if (range) q.set("range", range)
   if (start) q.set("start", start)
   if (end) q.set("end", end)
@@ -1032,4 +1034,8 @@ export function useOHLaoRealModelPricing(
     fetching: query.fetching || forceLoading,
     forceRefetch,
   }
+}
+
+export function useNewAPISupply(siteID: number) {
+  return useApi<{ groups: OHLaoGroupEconomicsRow[]; can_write: boolean; reason: string }>(`/owned-sites/${siteID}/newapi/supply/groups`)
 }

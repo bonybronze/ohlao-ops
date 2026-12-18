@@ -18,6 +18,8 @@ type OHLaoGroupSupplyContract struct {
 	GroupName           string     `gorm:"size:191;not null;default:''" json:"group_name"`
 	Platform            string     `gorm:"size:64;not null;default:''" json:"platform"`
 	CapabilityTagsJSON  string     `gorm:"type:text;not null;default:'[]'" json:"capability_tags_json"`
+	PriceMode           string     `gorm:"size:16;not null;default:minimum" json:"price_mode"`
+	ManualSellRate      float64    `gorm:"not null;default:0" json:"manual_sell_rate"`
 	RequiredModelsJSON  string     `gorm:"type:text;not null;default:'[]'" json:"required_models_json"`
 	MinAvailable        int        `gorm:"not null;default:2" json:"min_available"`
 	MinUniqueProviders  int        `gorm:"not null;default:2" json:"min_unique_providers"`
@@ -35,6 +37,7 @@ func (OHLaoGroupSupplyContract) TableName() string { return "ohlao_group_supply_
 // used for instant all-channel views, diff detection (added/removed/rate changed),
 // and pre-approved warm standby promotion.
 type OHLaoUpstreamKeySnapshot struct {
+	FallbackGroupIDsJSON  string    `gorm:"type:text;not null;default:'[]'" json:"-"`
 	ID                    uint      `gorm:"primaryKey" json:"id"`
 	ChannelID             uint      `gorm:"not null;uniqueIndex:idx_ohlao_upstream_key_snap_ch_key;index:idx_ohlao_key_snap_ch_grp;index:idx_ohlao_key_snap_ch_status" json:"channel_id"`
 	UpstreamKeyID         int64     `gorm:"not null;uniqueIndex:idx_ohlao_upstream_key_snap_ch_key" json:"upstream_key_id"`
@@ -75,7 +78,7 @@ type OHLaoAutopilotAction struct {
 	ID                uint       `gorm:"primaryKey" json:"id"`
 	DedupKey          string     `gorm:"size:255;not null;index;index:idx_autopilot_act_status_dedup" json:"dedup_key"`
 	Kind              string     `gorm:"size:64;not null;index;index:idx_autopilot_act_status_kind_ch" json:"kind"`
-	Severity          string     `gorm:"size:16;not null;default:'p1';index" json:"severity"`    // p0 / p1 / p2
+	Severity          string     `gorm:"size:16;not null;default:'p1';index" json:"severity"`                                                                                                                                                              // p0 / p1 / p2
 	Status            string     `gorm:"size:32;not null;default:'pending';index;index:idx_autopilot_act_status_dedup;index:idx_autopilot_act_status_kind_ch;index:idx_autopilot_act_status_applied;index:idx_autopilot_act_status_updated" json:"status"` // pending / resolved / auto_applied / applied / rolled_back / dismissed
 	Title             string     `gorm:"size:255;not null" json:"title"`
 	Summary           string     `gorm:"type:text;not null;default:''" json:"summary"`
@@ -103,3 +106,31 @@ type OHLaoAutopilotAction struct {
 }
 
 func (OHLaoAutopilotAction) TableName() string { return "ohlao_autopilot_actions" }
+
+// OHLaoSupplyEntry records a single approved source in the cold standby pool.
+// The unique source reservation survives timeouts. It never grants traffic.
+type OHLaoSupplyEntry struct {
+	SiteID        uint      `gorm:"not null;default:0;index" json:"site_id,omitempty"`
+	SalesGroup    string    `json:"sales_group,omitempty"`
+	TargetProof   string    `gorm:"size:64" json:"-"`
+	Source        string    `gorm:"size:64;primaryKey" json:"source"`
+	ChannelID     uint      `json:"channel_id"`
+	GroupID       int64     `gorm:"index" json:"group_id"`
+	UpstreamGroup string    `json:"upstream_group"`
+	KeyID         int64     `json:"key_id"`
+	AccountID     int64     `json:"account_id"`
+	MaxCost       float64   `json:"max_cost"`
+	State         string    `json:"state"`
+	History       string    `gorm:"type:text" json:"history"`
+	UpdatedAt     time.Time `json:"updated_at"`
+}
+
+// NewAPI group names belong to one installation.
+type NewAPISupplyContract struct {
+	SiteID             uint   `gorm:"primaryKey;autoIncrement:false"`
+	GroupName          string `gorm:"size:191;primaryKey"`
+	Endpoint           string `gorm:"size:64"`
+	RequiredModelsJSON string `gorm:"type:text"`
+	NetFloor           float64
+	UpdatedAt          time.Time
+}

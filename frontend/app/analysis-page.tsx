@@ -185,7 +185,7 @@ export default function AnalysisPage() {
 
   const activeNewAPISite = resolveActiveNewAPISite(isMainInstance, selectedInstanceID, ownedSites.data, capabilities.data)
   if (activeNewAPISite) {
-    return <NewAPIAnalysisWorkspace site={activeNewAPISite} mode="overview" />
+    return <NewAPIAnalysisWorkspace site={activeNewAPISite} mode="overview" pools={accountPoolSites} />
   }
 
   if (!isMainInstance) {

@@ -82,28 +82,36 @@ type Channel struct {
 func (Channel) TableName() string { return "channels" }
 
 // OwnedSite 是我们自己的入口 / 主站监控目标，和上游渠道分开。
+type PoolGatewayBinding struct {
+	InstanceID    string `json:"instance_id"`
+	TargetID      int64  `json:"target_id"`            // Sub2API account or NewAPI channel, scoped to InstanceID.
+	ChannelID     uint   `json:"channel_id,omitempty"` // Shared OPS connector, when known.
+	UpstreamKeyID int64  `json:"upstream_key_id,omitempty"`
+}
+
 type OwnedSite struct {
-	ID                        uint       `gorm:"primaryKey" json:"id"`
-	Name                      string     `gorm:"size:128;not null;uniqueIndex" json:"name"`
-	URL                       string     `gorm:"size:512;not null" json:"url"`
-	SiteKind                  string     `gorm:"size:32;not null;default:'custom'" json:"site_kind"`
-	SiteRole                  string     `gorm:"size:16;not null;default:''" json:"site_role,omitempty"`
-	ExpectedStatus            int        `gorm:"not null;default:200" json:"expected_status"`
-	Enabled                   bool       `gorm:"default:true" json:"enabled"`
-	SortOrder                 int        `gorm:"not null;default:1" json:"sort_order"`
-	CollectorURL              string     `gorm:"size:512" json:"collector_url,omitempty"`
-	BillingURLs               string     `gorm:"type:text" json:"billing_urls,omitempty"`
-	CollectorSecretCipher     string     `gorm:"size:4096" json:"-"`
-	CollectorEnabled          bool       `gorm:"default:false" json:"collector_enabled"`
-	CollectorSecretConfigured bool       `gorm:"-" json:"collector_secret_configured"`
-	LastStatus                *int       `json:"last_status,omitempty"`
-	LastLatencyMS             *int64     `json:"last_latency_ms,omitempty"`
-	LastCheckedAt             *time.Time `json:"last_checked_at,omitempty"`
-	LastError                 string     `gorm:"type:text" json:"last_error,omitempty"`
-	LastPoolCheckedAt         *time.Time `json:"last_pool_checked_at,omitempty"`
-	LastPoolError             string     `gorm:"type:text" json:"last_pool_error,omitempty"`
-	CreatedAt                 time.Time  `json:"created_at"`
-	UpdatedAt                 time.Time  `json:"updated_at"`
+	GatewayBindings           []PoolGatewayBinding `gorm:"type:text;serializer:json" json:"gateway_bindings,omitempty"`
+	ID                        uint                 `gorm:"primaryKey" json:"id"`
+	Name                      string               `gorm:"size:128;not null;uniqueIndex" json:"name"`
+	URL                       string               `gorm:"size:512;not null" json:"url"`
+	SiteKind                  string               `gorm:"size:32;not null;default:'custom'" json:"site_kind"`
+	SiteRole                  string               `gorm:"size:16;not null;default:''" json:"site_role,omitempty"`
+	ExpectedStatus            int                  `gorm:"not null;default:200" json:"expected_status"`
+	Enabled                   bool                 `gorm:"default:true" json:"enabled"`
+	SortOrder                 int                  `gorm:"not null;default:1" json:"sort_order"`
+	CollectorURL              string               `gorm:"size:512" json:"collector_url,omitempty"`
+	BillingURLs               string               `gorm:"type:text" json:"billing_urls,omitempty"`
+	CollectorSecretCipher     string               `gorm:"size:4096" json:"-"`
+	CollectorEnabled          bool                 `gorm:"default:false" json:"collector_enabled"`
+	CollectorSecretConfigured bool                 `gorm:"-" json:"collector_secret_configured"`
+	LastStatus                *int                 `json:"last_status,omitempty"`
+	LastLatencyMS             *int64               `json:"last_latency_ms,omitempty"`
+	LastCheckedAt             *time.Time           `json:"last_checked_at,omitempty"`
+	LastError                 string               `gorm:"type:text" json:"last_error,omitempty"`
+	LastPoolCheckedAt         *time.Time           `json:"last_pool_checked_at,omitempty"`
+	LastPoolError             string               `gorm:"type:text" json:"last_pool_error,omitempty"`
+	CreatedAt                 time.Time            `json:"created_at"`
+	UpdatedAt                 time.Time            `json:"updated_at"`
 }
 
 func (OwnedSite) TableName() string { return "owned_sites" }
@@ -584,6 +592,8 @@ func (ChannelUsageCapture) TableName() string { return "channel_usage_captures" 
 // ChannelUsageRecord stores the immutable upstream usage-log fields needed for
 // local historical accounting and a later read-only reconciliation.
 type ChannelUsageRecord struct {
+	RequestID       string    `json:"-"`
+	Model           string    `json:"-"`
 	ID              uint      `gorm:"primaryKey" json:"id"`
 	ChannelID       uint      `gorm:"not null;uniqueIndex:idx_channel_upstream_usage;index;index:idx_usage_rec_ch_date;index:idx_usage_rec_ch_key_occ" json:"channel_id"`
 	UpstreamUsageID int64     `gorm:"not null;uniqueIndex:idx_channel_upstream_usage" json:"upstream_usage_id"`

@@ -22,14 +22,14 @@ import (
 
 // Service 监控扫描服务。
 type Service struct {
-	channels      *storage.Channels
-	announcements *storage.UpstreamAnnouncements
-	rates         *storage.Rates
-	monitorLogs   *storage.MonitorLogs
-	channelSvc    *channel.Service
-	dispatcher    *notify.Dispatcher
-	log           *slog.Logger
-	concurrency   atomic.Int32
+	channels          *storage.Channels
+	announcements     *storage.UpstreamAnnouncements
+	rates             *storage.Rates
+	monitorLogs       *storage.MonitorLogs
+	channelSvc        *channel.Service
+	dispatcher        *notify.Dispatcher
+	log               *slog.Logger
+	concurrency       atomic.Int32
 	balanceScanMu     sync.Mutex
 	rateScanMu        sync.Mutex
 	channelLocks      sync.Map
@@ -267,7 +267,7 @@ func (s *Service) captureDailyReconciliation(ctx context.Context, c *storage.Cha
 		err := collector.CollectUsageRecordsForRange(collectCtx, resolved, session, start, end, func(page []connector.UsageRecord) error {
 			records := make([]storage.UsageRecordInput, 0, len(page))
 			for _, record := range page {
-				records = append(records, storage.UsageRecordInput{UpstreamUsageID: record.UpstreamID, APIKeyID: record.APIKeyID, OccurredAt: record.CreatedAt, ActualCost: record.ActualCost, Cost: record.Cost})
+				records = append(records, storage.UsageRecordInput{UpstreamUsageID: record.UpstreamID, RequestID: record.RequestID, Model: record.Model, APIKeyID: record.APIKeyID, OccurredAt: record.CreatedAt, ActualCost: record.ActualCost, Cost: record.Cost})
 			}
 			_, err := s.rates.CaptureChannelUsageRecords(c.ID, previousDate, records, time.Now())
 			return err

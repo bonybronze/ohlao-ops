@@ -36,6 +36,29 @@ describe('ChannelKeysPage', () => {
     resetQuerySnapshotCache()
   })
 
+  it('NewAPI 视角即使双实例已连接也只创建上游密钥', async () => {
+    mockIsMainInstance = false
+    const payloads: unknown[] = []
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = String(input)
+      if (path.endsWith('/system/capabilities')) return Response.json({ data: { sub2api_connected: true, sub2api_configured: true } })
+      if (path.endsWith('/channels')) return Response.json({ data: [{ id: 1, name: 'XT', type: 'newapi', site_url: 'https://xt.example.com', username: 'admin', monitor_enabled: true }] })
+      if (path.endsWith('/keys-workspace/provision')) {
+        payloads.push(JSON.parse(String(init?.body)))
+        return Response.json({ data: { upstream_key: { id: 99, name: 'test' } } })
+      }
+      if (path.endsWith('/keys-workspace')) return Response.json(buildWorkspacePayload())
+      return Response.json({ data: [] })
+    }))
+    render(<MemoryRouter initialEntries={['/channels/keys?channel_id=1']}><ChannelKeysPage /></MemoryRouter>)
+    expect(await screen.findByText('sk-plus****1234')).toBeInTheDocument()
+    expect(screen.queryByText('#701')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /新增密钥/ }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: '仅新建上游密钥' }))
+    await waitFor(() => expect(payloads).toEqual([expect.objectContaining({ sync_to_sub2api: false })]))
+  })
+
   function buildWorkspacePayload(syncRates = false) {
     return {
       data: {
@@ -372,7 +395,7 @@ describe('ChannelKeysPage', () => {
         </Routes>
       </MemoryRouter>,
     )
-    expect(screen.getByText(/单站 \/ 上游独立密钥模式运行/)).toBeInTheDocument()
+    expect(screen.getByText(/选择销售组并核对货源/)).toBeInTheDocument()
     unmount()
 
     mockIsMainInstance = true
@@ -383,7 +406,7 @@ describe('ChannelKeysPage', () => {
         </Routes>
       </MemoryRouter>,
     )
-    expect(await screen.findByText(/单站 \/ 上游独立密钥模式运行/)).toBeInTheDocument()
+    expect(await screen.findByText(/选择销售组并核对货源/)).toBeInTheDocument()
   })
 
   it('redirects legacy ?view=inbox and ?view=hub links to /autopilot and /channels/key-hub', () => {

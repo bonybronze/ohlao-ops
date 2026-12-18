@@ -72,6 +72,8 @@ type ownedPoolAccountLedger struct {
 }
 
 type ownedPoolAccountLedgerSummary struct {
+	GatewayInstanceID      string   `json:"gateway_instance_id,omitempty"`
+	GatewayRangeOnly       bool     `json:"gateway_range_only,omitempty"`
 	TotalAccounts          int64    `json:"total_accounts"`
 	ActiveAccounts         int64    `json:"active_accounts"`
 	DisabledAccounts       int64    `json:"disabled_accounts"`
@@ -172,8 +174,12 @@ func collectOwnedSiteAccountLedger(c *gin.Context, d *Deps) {
 		fail(c, http.StatusNotFound, err)
 		return
 	}
+	if !ownedSiteIsPool(site) || !site.Enabled {
+		fail(c, http.StatusConflict, fmt.Errorf("请选择启用的号池"))
+		return
+	}
 	billingRange := ohlaoBillingRangeFromQuery(c)
-	ledger, err := collectOwnedPoolAccountLedger(c.Request.Context(), d, site, billingRange)
+	ledger, err := collectOwnedPoolAccountLedger(c.Request.Context(), d, site, billingRange, c.Query("instance_id"))
 	if err != nil {
 		fail(c, http.StatusBadGateway, err)
 		return
@@ -190,6 +196,10 @@ func updateOwnedSiteAccountLedgerCost(c *gin.Context, d *Deps) {
 	site, err := d.OwnedSites.FindByID(id)
 	if err != nil {
 		fail(c, http.StatusNotFound, err)
+		return
+	}
+	if !ownedSiteIsPool(site) || !site.Enabled {
+		fail(c, http.StatusConflict, fmt.Errorf("请选择启用的号池"))
 		return
 	}
 	var in accountLedgerCostInput
@@ -224,7 +234,7 @@ func updateOwnedSiteAccountLedgerCost(c *gin.Context, d *Deps) {
 
 func isGenericOpenSourcePoolKind(kind string) bool {
 	switch kind {
-	case "sub2api", "newapi", "oneapi", "veloera", "claude_relay", "litellm", "gptload", "openai_pool":
+	case "sub2api", "newapi", "oneapi", "veloera", "claude_relay", "litellm", "gptload", "openai_pool", "custom":
 		return true
 	default:
 		return false
@@ -353,7 +363,7 @@ func collectGenericOpenSourcePool(ctx context.Context, site *storage.OwnedSite, 
 	return snap, nil
 }
 
-func collectOwnedPoolAccountLedger(ctx context.Context, d *Deps, site *storage.OwnedSite, billingRange ohlaoBillingRange) (*ownedPoolAccountLedger, error) {
+func collectOwnedPoolAccountLedger(ctx context.Context, d *Deps, site *storage.OwnedSite, billingRange ohlaoBillingRange, instanceID string) (*ownedPoolAccountLedger, error) {
 	kind := normalizeOwnedSiteKind(site.SiteKind, site.Name, site.URL)
 	if kind != "cpa" && kind != "codex2api" && !isGenericOpenSourcePoolKind(kind) {
 		return nil, fmt.Errorf("site kind %q has no account ledger collector", kind)
@@ -390,7 +400,7 @@ func collectOwnedPoolAccountLedger(ctx context.Context, d *Deps, site *storage.O
 	if err != nil {
 		return nil, err
 	}
-	gatewayBilling, gatewayBillingErr := loadOwnedPoolGatewayBilling(ctx, site, baseURL, billingRange)
+	gatewayBilling, gatewayBillingErr := loadScopedPoolBilling(ctx, d, site, instanceID, billingRange)
 	if kind == "codex2api" {
 		return collectCodex2APIAccountLedger(ctx, site, baseURL, secret, costs, billingRange, gatewayBilling, gatewayBillingErr)
 	}
@@ -398,9 +408,11 @@ func collectOwnedPoolAccountLedger(ctx context.Context, d *Deps, site *storage.O
 		return collectCPAAccountLedger(ctx, site, baseURL, secret, costs, billingRange, gatewayBilling, gatewayBillingErr)
 	}
 	if (kind == "newapi" || kind == "oneapi" || kind == "veloera") && strings.TrimSpace(secret) != "" {
-		if ledger, err := collectNewAPIAccountLedger(ctx, site, kind, baseURL, secret, costs, billingRange, gatewayBilling, gatewayBillingErr); err == nil {
-			return ledger, nil
+		ledger, err := collectNewAPIAccountLedger(ctx, site, kind, baseURL, secret, costs, billingRange, gatewayBilling, gatewayBillingErr)
+		if err != nil {
+			return billingOnlyAccountLedger(site, kind, billingRange, gatewayBilling, gatewayBillingErr, fmt.Errorf("NewAPI 号池采集失败，请检查凭据及连接")), nil
 		}
+		return ledger, nil
 	}
 	if isGenericOpenSourcePoolKind(kind) {
 		if strings.TrimSpace(site.CollectorURL) != "" {
@@ -734,4 +746,3 @@ func collectNewAPIAccountLedger(
 	applyGatewayBillingToAccountLedger(ledger, billingRange, gatewayBilling, gatewayBillingErr)
 	return ledger, nil
 }
-

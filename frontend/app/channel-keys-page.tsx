@@ -67,9 +67,14 @@ import {
 } from "@/features/channel-keys/shared"
 
 export default function ChannelKeysPage() {
+  const { selectedInstanceID } = useOpsWorkspace()
+  return <ChannelKeyWorkspace key={selectedInstanceID} />
+}
+
+function ChannelKeyWorkspace() {
   const { isMainInstance } = useOpsWorkspace()
   const capabilities = useSystemCapabilities()
-  const sub2Connected = capabilities.data?.sub2api_connected !== false
+  const sub2Connected = capabilities.data?.sub2api_connected === true
   const mainSub2Enabled = isMainInstance && sub2Connected
   const workspaceEnabled = true
 
@@ -99,7 +104,14 @@ export default function ChannelKeysPage() {
     return channelList[0].id
   }, [channelList, paramChannelID])
 
-  const [workspace, setWorkspace] = useState<ChannelKeyWorkspaceResponse | null>(null)
+  const [rawWorkspace, setWorkspace] = useState<ChannelKeyWorkspaceResponse | null>(null)
+  const workspace = useMemo(() => {
+    if (!rawWorkspace || rawWorkspace.channel.id !== selectedChannelID) return null
+    if (mainSub2Enabled) return rawWorkspace
+    return { ...rawWorkspace, can_write: false, sub2api_connected: false, sub2api_groups: [], platform_defaults: [],
+      items: rawWorkspace.items.map(item => ({ ...item, linked_accounts: [] })),
+      summary: { ...rawWorkspace.summary, synced_keys: 0 } }
+  }, [rawWorkspace, selectedChannelID, mainSub2Enabled])
   const [loading, setLoading] = useState(false)
   const [syncingRates, setSyncingRates] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -501,9 +513,9 @@ export default function ChannelKeysPage() {
 
       const body: Record<string, unknown> = {
         ...upstreamPayload,
-        sync_to_sub2api: form.sync_to_sub2api,
+        sync_to_sub2api: Boolean(workspace?.can_write && form.sync_to_sub2api),
       }
-      if (form.sync_to_sub2api) {
+      if (workspace?.can_write && form.sync_to_sub2api) {
         if (!form.sub2_base_url.trim()) throw new Error("请填写 Sub2API 上游 Base URL")
         const def = defaultForPlatform(workspace, form.sub2_platform)
         body.sub2api = {
@@ -568,6 +580,7 @@ export default function ChannelKeysPage() {
   }
 
   async function submitSyncExisting(confirmMixed = false) {
+    if (!workspace?.can_write) return
     if (!syncingKey || !selectedChannelID) return
     setSyncSubSubmitting(true)
     setSyncSubError(null)
@@ -614,7 +627,7 @@ export default function ChannelKeysPage() {
       await apiFetch(`/channels/${selectedChannelID}/api-keys/${deletingKey.id}/delete`, {
         method: "POST",
         body: JSON.stringify({
-          sub2api_action: deletingKey.linked_accounts.length > 0 ? deleteLinkAction : "none",
+          sub2api_action: workspace?.can_write && deletingKey.linked_accounts.length > 0 ? deleteLinkAction : "none",
           account_ids: deletingKey.linked_accounts.map((a) => a.id),
         }),
       })
@@ -678,6 +691,7 @@ export default function ChannelKeysPage() {
   }
 
   async function runBulkGroupUpdate(onlyConflicts = false) {
+    if (!workspace?.can_write) return
     if (!selectedChannelID) return
     const selectedGroupByID = new Map<number, ChannelKeySub2APIGroupOption>()
     for (const g of sub2Groups) selectedGroupByID.set(g.id, g)
@@ -777,6 +791,7 @@ export default function ChannelKeysPage() {
   }
 
   async function runBulkSync(onlyConflicts = false) {
+    if (!workspace?.can_write) return
     if (!selectedChannelID || !channel) return
     let tasks: Array<{ item: ChannelKeyWorkspaceItem; payload: Record<string, unknown> }>
     if (onlyConflicts) {
@@ -952,7 +967,7 @@ export default function ChannelKeysPage() {
         await apiFetch(`/channels/${selectedChannelID}/api-keys/${item.id}/delete`, {
           method: "POST",
           body: JSON.stringify({
-            sub2api_action: item.linked_accounts.length > 0 ? bulkDeleteAction : "none",
+            sub2api_action: workspace?.can_write && item.linked_accounts.length > 0 ? bulkDeleteAction : "none",
             account_ids: item.linked_accounts.map((a) => a.id),
           }),
         })
@@ -1055,7 +1070,7 @@ export default function ChannelKeysPage() {
     <div className="space-y-4">
       {!mainSub2Enabled ? (
         <div className="rounded-[var(--ui-radius)] border border-brand/25 bg-brand/5 px-3 py-2 text-xs text-muted-foreground">
-          当前以单站 / 上游独立密钥模式运行：支持直接查看、创建、编辑、启停、揭秘与删除上游密钥（如 NewAPI 令牌）；Sub2API 账号池绑定与一键推送将在连接 Sub2API 主站后自动启用。
+          在此管理上游密钥。接入主站时，请前往智能调控，选择销售组并核对货源。
         </div>
       ) : null}
       <PageHeader
@@ -1132,7 +1147,7 @@ export default function ChannelKeysPage() {
         }
       />
 
-      {workspace && !workspace.sub2api_connected ? (
+      {isMainInstance && workspace && !workspace.sub2api_connected ? (
         <div className="flex items-center gap-2 rounded-[var(--ui-radius)] border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning">
           <AlertTriangle className="size-4 shrink-0" />
           <span>当前未连接 Sub2API 数据库，仅展示上游密钥与倍率；配置主站数据库连接后即可自动关联我方账号与分组。</span>

@@ -478,6 +478,7 @@ func TestAutopilotFallbackExemptionAndGroupRebalanceApplyRollback(t *testing.T) 
 			(4,'b1',1,0.10,'{"base_url":"https://p1.example","api_key":"k4","model_mapping":{"m":"m"}}'),
 			(5,'b2',1,0.15,'{"base_url":"https://p2.example","api_key":"k5","model_mapping":{"m":"m"}}'),
 			(6,'b3-loss',50,1.00,'{"base_url":"https://p3.example","api_key":"k6","model_mapping":{"m":"m"}}');
+		insert into usage_logs(group_id,created_at,model) values(10,now(),'m'),(20,now(),'m');
 		insert into groups(id,name,rate_multiplier) values
 			(10,'safe-fallback',0.10),
 			(20,'loss-outlier',1.00),

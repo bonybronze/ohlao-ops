@@ -6,24 +6,17 @@ import { Coins, Database, Server } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/ui/page-header"
 import { ChannelCards as OperationsChannelCards } from "@/components/monitor/channel-cards"
-import { useAnnouncements, useChannels, useOwnedSites, useRateChanges } from "@/lib/queries"
-import { useOpsWorkspace } from "@/lib/ops-workspace-context"
+import { useAnnouncements, useChannels, useRateChanges } from "@/lib/queries"
 import { useManualRefresh } from "@/lib/use-manual-refresh"
-import { buildManagedSites } from "@/features/operations/shared"
 import { UpstreamActivityCard } from "@/features/operations/upstream-activity-card"
 
 export default function ChannelsPage() {
   const channels = useChannels()
-  const ownedSites = useOwnedSites()
   const changes = useRateChanges(1, 8)
   const announcements = useAnnouncements(1, 100)
-  const { selectedInstanceID: selectedSiteID, isMainInstance } = useOpsWorkspace()
 
   const allChannels = channels.data ?? []
-  const siteList = ownedSites.data ?? []
-  const managedSites = useMemo(() => buildManagedSites(siteList, allChannels), [siteList, allChannels])
-  const selectedSite = managedSites.find((site) => site.id === selectedSiteID) ?? managedSites[0]
-  const siteScopedChannels = selectedSite?.channels ?? []
+  const siteScopedChannels = allChannels
   const siteScopedChannelIDs = useMemo(() => siteScopedChannels.map((channel) => channel.id), [siteScopedChannels])
 
   const { refreshing: manualRefreshing, triggerRefresh: refreshActivity } = useManualRefresh({
@@ -44,7 +37,7 @@ export default function ChannelsPage() {
       <PageHeader
         icon={<Server className="size-4" />}
         title="渠道列表"
-        description={`${selectedSite?.name ?? "Sub2API 主站"} · 共 ${siteScopedChannels.length} 个上游渠道与实时上游动态`}
+        description={`全站共享 · 共 ${siteScopedChannels.length} 个上游渠道与实时上游动态`}
         actions={
           <>
             <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs">
@@ -72,8 +65,8 @@ export default function ChannelsPage() {
             channelsLoading={channels.loading}
             channelsFetching={channels.fetching}
             channelsError={channels.error}
-            scopeLabel={selectedSite?.name}
-            isMainScope={isMainInstance}
+            scopeLabel="共享上游"
+            isMainScope
             onLocalRefresh={() => channels.refetch()}
           />
         </div>

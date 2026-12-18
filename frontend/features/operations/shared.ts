@@ -243,7 +243,7 @@ export function isPlatformSite(site: OwnedSite) {
 }
 
 export function isOwnedAccountPoolSite(site: OwnedSite) {
-  return ["cpa", "codex2api"].includes(String(site.site_kind || "").toLowerCase())
+  return site.enabled && isAccountPoolSite(site)
 }
 
 export function ownedPoolKindLabel(site: OwnedSite) {

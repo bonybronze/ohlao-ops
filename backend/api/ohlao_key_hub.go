@@ -83,6 +83,12 @@ type ohlaoKeyHubSyncResult struct {
 // SyncOHLaoUpstreamKeyHub refreshes the cross-channel key inventory snapshot,
 // performs fail-safe added/removed/disabled diffing, and triggers T0 stop-loss on confirmed invalid keys.
 func SyncOHLaoUpstreamKeyHub(ctx context.Context, d *Deps) (ohlaoKeyHubSyncResult, error) {
+	return syncUpstreamKeyInventory(ctx, d, true)
+}
+
+// Background policy execution and an explicit Sub2API operator may act on
+// linked accounts. A shared inventory refresh must not trigger stop-loss.
+func syncUpstreamKeyInventory(ctx context.Context, d *Deps, allowActions bool) (ohlaoKeyHubSyncResult, error) {
 	now := time.Now()
 	res := ohlaoKeyHubSyncResult{
 		Warnings: []string{},
@@ -120,7 +126,10 @@ func SyncOHLaoUpstreamKeyHub(ctx context.Context, d *Deps) (ohlaoKeyHubSyncResul
 		SellRate    float64
 	}{}
 	groupSellByID := map[int64]float64{}
+	var supplyPrices map[int64]supplyPricing
+	var margins map[int64]float64
 	if subDB, dbErr := openSub2DB(ctx); dbErr == nil {
+		supplyPrices, margins = loadSupplyPriceBook(ctx, d.DB, subDB, loadOHLaoAutopilotPolicy(ctx, d.DB))
 		if loaded, lErr := loadChannelKeyAccountRows(ctx, subDB); lErr == nil {
 			accountRows = loaded
 		}
@@ -340,8 +349,7 @@ func SyncOHLaoUpstreamKeyHub(ctx context.Context, d *Deps) (ohlaoKeyHubSyncResul
 					if !capabilityTagsCompatible(inferCapabilityTags(g.Name, g.Description), tags) {
 						continue
 					}
-					netSell := g.SellRate * (1 - policy.SellerDiscountFactorPct/100.0)
-					if netSell > 0 && ((netSell-effRatio)/netSell)*100 >= policy.ArbitrageMinSavingsPct {
+					if supplyPrices[g.ID].admit(effRatio, math.Max(policy.ArbitrageMinSavingsPct, margins[g.ID])) {
 						healthFlag = "arbitrage"
 						res.ArbitrageFound++
 						break
@@ -353,7 +361,13 @@ func SyncOHLaoUpstreamKeyHub(ctx context.Context, d *Deps) (ohlaoKeyHubSyncResul
 			if hasPrev && !prev.FirstSeenAt.IsZero() {
 				firstSeen = prev.FirstSeenAt
 			}
+			fallback := []int64{}
+			if k.GroupFallbackEnabled {
+				fallback = k.FallbackGroupIDs
+			}
+			fallbackRaw, _ := json.Marshal(fallback)
 			snap := storage.OHLaoUpstreamKeySnapshot{
+				FallbackGroupIDsJSON:  string(fallbackRaw),
 				ChannelID:             ch.ID,
 				UpstreamKeyID:         k.ID,
 				ChannelName:           ch.Name,
@@ -412,7 +426,7 @@ func SyncOHLaoUpstreamKeyHub(ctx context.Context, d *Deps) (ohlaoKeyHubSyncResul
 					Columns: []clause.Column{{Name: "channel_id"}, {Name: "upstream_key_id"}},
 					DoUpdates: clause.AssignmentColumns([]string{
 						"channel_name", "channel_type", "channel_balance", "key_name", "key_masked",
-						"upstream_group", "upstream_group_id", "upstream_description", "inferred_platform", "upstream_ratio",
+						"fallback_group_ids_json", "upstream_group", "upstream_group_id", "upstream_description", "inferred_platform", "upstream_ratio",
 						"effective_ratio", "upstream_status", "unlimited_quota", "remain_quota", "used_quota",
 						"capability_tags_json", "linked_account_ids_json", "linked_group_ids_json", "linked_credentials_json",
 						"health_flag", "missing_streak", "last_seen_at", "updated_at",
@@ -442,6 +456,9 @@ func SyncOHLaoUpstreamKeyHub(ctx context.Context, d *Deps) (ohlaoKeyHubSyncResul
 			res.KeysUpserted += len(toUpsert)
 		}
 
+		if !allowActions {
+			continue
+		}
 		for _, act := range disabledActions {
 			res.InvalidDetected++
 			handleInvalidatedUpstreamKey(ctx, d, writer, policy, canAutoStop, act.snap, act.linkedAccs, "上游密钥已禁用或额度耗尽", &res.AutoPausedCount)
@@ -1016,7 +1033,7 @@ func ohlaoGetKeyHubOverview(c *gin.Context, d *Deps) {
 }
 
 func ohlaoSyncKeyHub(c *gin.Context, d *Deps) {
-	res, err := SyncOHLaoUpstreamKeyHub(c.Request.Context(), d)
+	res, err := syncUpstreamKeyInventory(c.Request.Context(), d, c.GetHeader("X-OPS-Instance") == "main" && effectiveSub2APIDSN() != "")
 	if err != nil {
 		fail(c, http.StatusBadGateway, err)
 		return
