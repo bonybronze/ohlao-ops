@@ -1,151 +1,119 @@
-# OPS
+# OHLao OPS · API 中转站运维工作台
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Release: v1.11.0](https://img.shields.io/badge/Release-v1.11.0-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.11.0)
-![QQ交流群: 260789529](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-260789529-12B7F5.svg)
+[![Verify OPS](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml)
+[![GHCR](https://img.shields.io/badge/GHCR-amd64%20%7C%20arm64-20856E)](https://github.com/margetrp-hub/ohlao-ops/pkgs/container/ohlao-ops)
+![QQ 交流群 260789529](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-260789529-12B7F5.svg)
 
-API 中转站全栈运维、**双轨成本核算**、价格风控、安全防护与无人值守调控工作台（MIT License）。采用 **Go 单体二进制内嵌 React 19 前端** 架构，运行期零 Node.js 依赖，通过多架构 Docker 镜像常驻后台，使用浏览器跨平台管理。
+**一个工作台，管理单 NewAPI、单 Sub2API 或两站并行的业务。** 站长可以在这里看各站收入、核对共享上游成本、找到缺少备用线路的模型，并按销售组接入新货源。
 
-支持三种运行与搭配模式：
-- **纯上游独立模式**（零网关依赖，SQLite / PostgreSQL）：多上游余额与消耗监测、模型广场跨站比价与异动追踪、全网密钥资产盘点、在线兑换卡密、代理池与打码调度、多渠道充值台账与告警推送。
-- **单 NewAPI 独立主站 / 多实例管理模式**（零 Sub2API 依赖，免数据库 Admin API 或单站独立 PG）：把 NewAPI 同时纳管为**独立主/副站**、**上游渠道**或**号池节点**，兼容 NewAPI v0.x 与 v1.0+（JWT 自动续期 / 访问令牌），无 Sub2API 时自动切入主站视角，直接解锁 **运行总览、异常告警与渠道启停/测速/刷余额**、**24 时段渠道健康监控 + 官方状态双轨对照**、**经营总览/渠道毛利排行/历史日结 CSV 导出**、**全网密钥池与单渠道密钥管理**、**上游模型广场比价**、**充值台账** 与 **号池管理**（详见 [NewAPI 搭配指南](docs/newapi-integration.md)）。
-- **Sub2API 深度联动模式**（只读主站库 + Admin API 写回）：完整解锁 **双轨成本核算与历史日结**、**上游倍率实扣抽样核验**、**倍率守护与自动调价保供**、**无人值守智能调控与一键回滚**、**自适应动态调度**、**24 时段心电图监控** 与 **8 维安全防护雷达**。
+[快速部署](#快速部署) · [选择主站与号池](#选择主站与号池) · [接入备用货源](#接入备用货源) · [分站核账](#分站核账) · [界面预览](#界面预览) · [文档与版本记录](#文档与版本记录)
 
-![OPS 液态玻璃 · 冰川工作台](docs/images/theme-liquid-glass.png)
+![双主站综合总览，演示数据展示两站客户收入、已归属成本与待分配金额](docs/images/dual-site-overview.png)
 
----
+## 选择主站与号池
 
-## 核心功能全景
+**主站**面向客户销售，决定从哪里读取客户扣费、对哪个对象执行操作。**上游号池**提供模型服务，可以供一站使用，也可以由两站共享。**OPS 渠道**保存采购侧的上游账户、Key、余额、倍率和折扣信息。三者分别配置。
 
-### 1. 成本核算与双轨经营财务（`/analysis`、`/analysis/channels`、`/ledger/*`）
+| 销售主站 | NewAPI 号池 | Sub2API 号池 | 其他号池 | 主站核账对象 |
+| --- | :---: | :---: | :---: | --- |
+| 单 NewAPI | ✓ | ✓ | ✓ | NewAPI 渠道 ID |
+| 单 Sub2API | ✓ | ✓ | ✓ | Sub2API 账号 ID |
+| NewAPI + Sub2API | ✓ | ✓ | ✓ | 每站独立关联，可共用一个池 |
 
-中转站日常经营最难算清「账面赚了多少」与「口袋净剩多少」的差额。OPS 内置完整的 **消耗核算 × 现金收支** 双轨财务体系：
+表中的 ✓ 表示可以建立关联并按主站核对客户扣费。号池内部能读到哪些账号、余额和健康指标，取决于采集接口与授权。CPA、Codex2API 等可按对应类型接入。自定义池可以先配置核账关联。
 
-- **双轨经营总览（`/analysis`）**：
-  - **消耗核算口径（Accrual / Usage）**：自动分离 **客户营业收入** 与 **管理员/内部自用消耗**（不把自用混入营收）；上游标称消耗按各渠道配置的 **真实充值折扣率** 折算为实际渠道成本，并叠加 **手动外购成本**，精确计算 `渠道毛利 = 客户收入 − 渠道成本`、`经营利润 = 客户收入 − 渠道成本 − 外购成本` 与真实毛利率（当某日上游成本未核定时，自动标示「预估毛利」并隐藏失真毛利率）。
-  - **现金收支口径（Cashflow · 折后实付）**：入账侧按 **余额充值 / 订阅套餐** 汇总实收现金，并支持一键勾选或剥离 **在线支付 / CDK 兑换 / 管理员手动调账 / 赠金（含返现转入、满赠、优惠码）** 四类来源；出账侧按 `00:00` 边界累计充值差值统计 **上游折后实付充值**（自动显示折扣节省额与分渠道实付明细）与 **手动外购支出**，实时核出净现金流结余。
-- **渠道毛利排行与归因核账（`/analysis/channels`）**：按渠道汇总活跃天数、请求量、客户收入、管理员内耗、上游折后成本、渠道毛利与毛利率，快速定位亏损/倒挂渠道；支持未归类上游账号手工归因、手动外购支出录入、月度调账隔离（`monthly_adjustment` 不污染日结）及单渠道人工对账确认。
-- **历史日结与不可变账本（`/ledger`）**：
-  - 北京时间次日 `00:01` 自动首采并冻结原始日结快照；手动重采单独留存并清晰标注「较原始」差额。
-  - **防上游日志截断保护**：针对滚动清理日志的上游，若重采历史日成本骤降超 `10%` 且差额 `≥ $1`，自动拦截报错并保留本地冻结账本；残缺首采在完整重采成功后自动切换对账基准，支持人工最终确认与 **一键导出 Excel（`.xlsx`）**。
-  - 采集链优先使用 Sub2API `/api/v1/usage/stats` 权威聚合统计，不支持时自动降级分页并具备断点续采、跳过在途临时单与 `HTTP 429` 退避能力。
-- **套餐账与充值台账（`/ledger/subscriptions`、`/ledger/recharges`、`/ledger/recharges/events`）**：追踪 Sub2API 订阅订单实收与套餐用量流水；汇总各渠道期初/期末余额、期间充值增量与消耗勾稽；逐笔审计充值变动与修正事件。
+- **单 NewAPI**　在顶栏添加 NewAPI 实例，配置 Admin API 凭据即可管理渠道，无需部署 Sub2API。PostgreSQL 直连可用于只读查看。详见 [NewAPI 接入指南](docs/newapi-integration.md)。
+- **单 Sub2API**　连接主站 PostgreSQL 读取业务数据，按需配置 Admin API 以执行账号和分组变更。详见 [Sub2API 接入指南](docs/sub2api-integration.md)。
+- **双主站**　在顶栏切换当前主站。临时断线会保留选择，双站汇总在只读的「综合总览」查看。主站和号池即使同域，也应分别登记用途和凭据。
+- **只监测上游**　暂时没有销售主站时，可以先在「渠道管理」添加上游，查看余额、密钥、模型价格、充值与告警。
 
-### 2. 价格风控、无人值守智能调控与动态调度（`/channels/pricing`、`/rates/*`、`/autopilot`、`/scheduler`）
+## 接入备用货源
 
-- **上游倍率实扣核验（`/channels/pricing`）**：剔除改价前旧账单，按每个上游分组最新倍率抽取近 50 次真实请求精确配对，分别保留上游原始实扣、标称倍率、充值折扣换算与本地折后成本；自动剥离按次生图计费，兼容 272K 长上下文与 Fast 阶梯波动，一眼揪出上游「暗涨 / 虚标」。
-- **倍率守护（`/rates`）**：持续比对上下游折后成本与售卖倍率，倒挂来源可自动暂停或告警；提供 5 类未知归因、豁免规则与应急兜底开关。
-- **自动调价保供（`/rates/auto-pricing`）**：主力低价号缺货时，按可用最低成本锚点自动跟随上游加价保供不断流，主力恢复后自动回落原价。
-- **无人值守智能调控（`/autopilot`）**：
-  - **变动待办箱**：统一归拢暗涨止损、优先级倒挂整组重排、贵杂号拖累、单点容灾、客户样本亏损与低毛利建议；支持一键采纳、一键忽略（5 秒撤销窗）与一键清理。
-  - **分组利润容灾矩阵 & 预备池补位**：可视化各分组盈利与多供应商冗余状态，经核准的预备池密钥支持 T1 自动补位。
-  - **安全护栏与一键回滚**：新装默认关闭自动执行；写入前先持久化原状态并走事务 Outbox，配备 10 分钟爆炸半径熔断、分组编排锁、手工操作保护及全量执行审计回滚（详见 [执行边界](docs/sub2api-integration.md)）。
-- **动态调度与 AI 顾问（`/scheduler`）**：支持分组级 `Observe` / `Priority` / `Full` 三档切换、去重可用额度统计、调度事件回滚与 AI 策略顾问。
+在「智能调控」选中销售组，打开 **准入与货源**。两种主站共用扫描和成本校验流程，实际接入对象随主站切换。
 
-### 3. 上游渠道、模型广场比价与全网密钥资产池（`/channels/*`）
+1. **核对模型覆盖。** 按模型统计独立来源，同一上游地址的多把 Key 只计作一个来源。可指定必需模型。留空时，NewAPI 取在用渠道的模型，Sub2API 参考近 7 日请求。
+2. **确定最低售价。** NewAPI 按组填写包含客户折扣的最低净售价倍率。Sub2API 可核对当前有效专属价、组默认价和历史成交分布。准入同时检查保守毛利。
+3. **预览差异。** 同步上游目录和密钥后做全量扫描，后续可增量更新。列表区分已绑定、可复用、需要建 Key 和待核实的货源，显示计费方式、折后成本、模型缺口及可用样本。扫描不发起付费模型探测。
+4. **授权入池。** 确认供应商、销售组和成本上限。新建 NewAPI 上游 Key 时另填美元额度。NewAPI 主站复用或创建停用的 OpenAI 兼容渠道，Sub2API 主站复用可用账号或导入未分组账号。创建超时先查回，结果不明时保留操作记录。
+5. **单独审批放量。** NewAPI 启用前复核渠道、Key、模型和实时成本。Sub2API 按备用提拔策略复核。撤回备用标记会保留原渠道、账号和共享 Key。
 
-- **多上游连接器与渠道管理（`/channels`）**：原生适配 **NewAPI / OneAPI 系、Sub2API、微象** 上游；统一配置渠道充值折扣率、自动同步余额/倍率/公告、在线兑换卡密（含只读 Key 自解释引导与 `401` 续期重试），并集成出站代理池与 4 家验证码打码平台（**2Captcha / CapSolver / Anti-Captcha / YesCaptcha**）。
-- **上游模型广场（`/channels/models`）**：跨渠道大小写不敏感聚合比价，按分组倍率与渠道折扣折算实价并标出全网最低价与价差倍数；自动拉取主站基准官价尺，偏离官价整格标红并标注偏差倍数，兼容 **峰谷官价**（如 DeepSeek 高低峰）与国产模型 **1:1 人民币直标 / 美元汇率折算** 口径；提供 **72 小时异动颜色追踪**（涨价/降价/新增/配置变更/下架）与 14 天变更流水，并支持采集完整性保护防止误报下架。
-- **全网密钥池与单渠道密钥（`/channels/key-hub`、`/channels/keys`）**：跨渠道统一盘点全部上游 Key，基于明文/掩码唯一指纹自动关联 Sub2API 账号与已绑分组；支持新建上游密钥一键推送至 Sub2API、批量改组/停启用/3 选 1 安全联动删除、低价未接入发现与失效密钥清理。
+![NewAPI 销售组的模型来源数、折后成本和备用准入操作，使用演示数据](docs/images/newapi-supply.png)
 
-### 4. 实时运行监控、安全防护与多通道通知（`/runtime/*`、`/status`、`/pools`、`/security`、`/settings`）
+## 分站核账
 
-- **实时运行监控与号池（`/runtime`、`/runtime/alerts`、`/status`、`/pools`）**：展示 QPS / TPS / Token / 请求与缓存分布、延迟 P50 & P90 分位条与抖动比、错误指纹聚类与热态账号追踪；`/status` 提供 **24 时段分组健康柱 + 吐字/首字心电图 + 轻量协议指纹摘要**，联动 **OpenAI / Anthropic / Google 官方状态页** 双轨对照（官方波动时防误杀上游）；`/pools` 纳管 CPA / Codex2API 开源号池。
-- **实时安全防护与威胁响应中心（`/security`）**：默认统计 **近 24 小时**（可切 `15m / 1h / 6h`），每 2 分钟执行 8 维只读巡检（服务器异常 / DDoS / 字典爆破 / 批量注册 / 资金异动 / 支付回调 / Key 盗刷复用 / 高危管理审计）。具备实盘降噪校准（豁免正常高频付费用户、窗口缩放与峰值流速门控、拆分登录密码与 Token 刷新、排除 Cloudflare 边缘 IP 并按 `/24` 归并）、证据化可疑 IP 归因、可信 IP/CIDR 白名单、状态机防刷屏通知、Nginx 一键封禁片段及内置新手白话状态码百科。
-- **7 类通知通道与值班简报**：支持 **Telegram、飞书、钉钉、企业微信、Server酱³、邮件（SMTP）、自定义 Webhook**，内置 P0/P1/P2 分级路由、夜间免打扰（Quiet Hours）、晨/晚定时值班简报与通知深链直达卡片。
-- **多实例隔离与高效交互**：支持主/副站多实例切换、代理池与系统配置备份恢复；全站支持 `Ctrl/⌘+K` 命令面板、`/` 聚焦搜索、`G+*` 弦键导航、`?` 快捷键速查，以及 6 套视觉语言、独立配色与 `13px~19px` 字号无级滑块。
+在「号池管理 → 主站核账关联」为每个销售对象添加一行。假设两个主站共用一个上游，NewAPI 的渠道 `#23` 与 Sub2API 的账号 `#23` 要分成两行。若还要区分采购成本，可填 OPS 渠道 ID 和上游 Key ID。未配置关联时，仅在入口地址能唯一匹配时归属。
 
----
-
-## 导航路由速查
-
-| 模块 | 路由 | 核心能力 |
+| 想了解的问题 | 去哪里看 | 如何读数 |
 | --- | --- | --- |
-| **工作台** | `/` | 全局态势、今日盈亏快览、官方状态与急需处理告警 |
-| **智能调控** | `/autopilot` | 无人值守变动待办箱、分组利润容灾矩阵与一键回滚 |
-| **运行总览** | `/runtime` | 流量与延迟分位、Sub2API 热态或 NewAPI 独立实例监控与渠道操作 |
-| **异常告警** | `/runtime/alerts` | 错误指纹聚类、热态账号追踪 / NewAPI 异常日志与停用渠道恢复 |
-| **状态与号池** | `/status`<br>`/pools` | 24 时段分组心电图与官方状态双轨对照；CPA / Codex2API / NewAPI 号池总账 |
-| **调度与安全** | `/scheduler`<br>`/security` | Observe / Priority / Full 自适应调度与 AI 顾问；8 维只读安全雷达与可疑 IP 归因 |
-| **渠道与密钥** | `/channels`<br>`/channels/key-hub`<br>`/channels/keys` | 上游接入与折扣配置、全网密钥资产池、单渠道密钥创建与跨站同步 |
-| **比价与核验** | `/channels/models`<br>`/channels/pricing` | 上游模型广场官价对照与 72h 异动追踪；实扣倍率抽样核验防暗涨 |
-| **倍率与调价** | `/rates`<br>`/rates/auto-pricing` | 倍率守护防倒挂、未知归因与豁免、缺号自动调价保供 |
-| **经营分析** | `/analysis`<br>`/analysis/channels` | 消耗核算 × 折后现金流双轨总览、分渠道毛利排行与归因对账 |
-| **财务核账** | `/ledger`<br>`/ledger/subscriptions` | 不可变历史日结与 Excel 导出；Sub2API 订阅套餐流水与用量账本 |
-| **充值台账** | `/ledger/recharges`<br>`/ledger/recharges/events` | 活跃渠道充值余额勾稽（支持 Sub2API 与 NewAPI）及逐笔变动审计 |
-| **系统设置** | `/settings` | 账号安全、同步调度、出站代理池、7 类告警通道、打码凭据与备份恢复 |
+| 两站一共收了多少，哪些成本还没分清？ | 综合总览 `/overview` | 只合计已核客户收入。上游成本按渠道和日期去重，优先采用日账，缺少日账时使用已采集流水 |
+| 某个渠道是否亏损？ | 经营总览 `/analysis`、渠道毛利排行 `/analysis/channels` | 分开查看客户扣费、内部自用与折后成本，检查缺失或估算的成本 |
+| 充值现金流与实际消耗为什么不同？ | 历史日结 `/ledger`、充值汇总 `/ledger/recharges` | 分开核对用量、充值和外购。Sub2API 另有套餐账、日结快照与重采差额 |
+| 上游计费是否符合约定？ | 上游倍率核验 `/channels/pricing` | 优先匹配请求编号，结合模型与双向唯一匹配核对交易，避免将相似请求重复归因 |
 
----
+**如何读首图**　两站已归属成本分别为 `437.33` 和 `328.40` 美元，另有 `46.92` 美元待分配，合计 `812.65` 美元。共享 Key 归属冲突、日账与明细不符时，差额留待核实。综合总览不含未采集记录、手工号池成本和外购支出，不能据此直接计算净利润。首图和货源图均使用演示数据。
 
-## NewAPI / Sub2API 搭配方案
+## 日常运维
 
-OPS 支持单独搭配 NewAPI、单独搭配 Sub2API，或将两者组成 **「Sub2API 主站 + NewAPI 副站 / 多家 NewAPI 上游」** 混合架构：
+| 工作 | 入口及能力 |
+| --- | --- |
+| 上游管理 | `/channels` 维护 NewAPI 系、Sub2API、微象等渠道的登录方式、余额、充值折扣与通知。`/channels/models` 按模型比价并追踪价格变化 |
+| 密钥管理 | `/channels/key-hub` 跨渠道盘点额度和失效情况。`/channels/keys` 按渠道管理密钥。操作范围取决于上游接口和凭据权限 |
+| 实时监控 | `/runtime` 与 `/runtime/alerts` 查看近期请求、异常和延迟。NewAPI 支持渠道启停、测速与刷新余额。`/status` 对照分时健康和官方服务状态 |
+| 号池管理 | `/pools` 维护号池、采集配置和主站关联，核对指定区间的客户扣费 |
+| 调价与调度 | Sub2API 可在 `/rates`、`/rates/auto-pricing`、`/scheduler` 管理倍率守护、调价和调度策略。建议先观察，再按组授权 |
+| 安全与通知 | Sub2API 的 `/security` 汇总异常访问、资金变动与管理操作。`/settings` 配置 Telegram、飞书、钉钉、企业微信、Server酱、邮件或 Webhook |
 
-| 搭配方式 | 接入入口 | 推荐凭据 | 解锁能力 |
-| --- | --- | --- | --- |
-| **NewAPI 作为上游渠道** | `/channels` → 新增渠道<br>或顶栏「一键接入」 | 账密（支持 v1.0 JWT 自动续期）、访问令牌或 `sk-` Key-Only | 余额/日结/充值账本、分组倍率与模型广场比价、密钥池 USD 额度统一管理与 `sk-` 跨站关联 |
-| **NewAPI 作为独立主/副站** | 顶栏「添加站点」→ 类型选 `NewAPI` | **Admin API**（推荐，免数据库）<br>或单站独立 PG 只读 DSN | 无 Sub2API 时自动作为默认主站；解锁 `/runtime` 实时看板、`/runtime/alerts` 异常与停用告警、`/status` 24 时段状态与官方对照、`/analysis` + `/analysis/channels` + `/ledger` 经营与日结、渠道启停/测速/刷余额 |
-| **NewAPI / One-API 号池** | `/pools` → 接入号池 | Admin API（User ID + Token 或管理员账密） | 渠道池可用率、余额、延迟与自动禁用状态采集，支持按 `billing_urls` 与主站扣费核账 |
+## 快速部署
 
-> **典型推荐组合**：
-> 1. **仅使用 NewAPI**：部署 OPS（SQLite 或 PostgreSQL）→ 顶栏添加自建 NewAPI 为「独立实例（Admin API 模式）」管渠道与监控 → 在 `/channels` 录入外部上游做比价、密钥池与余额告警。
-> 2. **Sub2API 主站 + NewAPI 副站 / 上游**：OPS 连接主站 Sub2API 开启完整经营财务、倍率守护与智能调控，同时通过顶栏实例选择器独立查看与操作 NewAPI 副站，并在 `/channels` 统一纳管 NewAPI 上游的密钥、充值账本与模型广场比价。
->
-> 完整配置步骤、NewAPI v0.x vs v1.0+ 鉴权差异与权限范围见 **[NewAPI 搭配指南](docs/newapi-integration.md)**。
+OPS 将 React 前端嵌入 Go 服务。Docker 镜像支持 `linux/amd64` 和 `linux/arm64`，运行时无需 Node.js。浏览器关闭后服务端继续采集。
 
----
-
-## 界面预览（脱敏实机截图）
-
-### 1. 上游倍率核验小卡片（`/channels/pricing`）
-剔除改价前旧账单，按每个上游分组最新倍率抽取近 50 次请求精确配对核验，区分 Token 倍率与按次生图，兼顾 272K/Fast 阶梯计费容差：
-
-![上游倍率核验小卡片](docs/images/upstream-pricing-cards.png)
-
-### 2. 曜石黑金暗色主题 & 运行总览（`/runtime`）
-顶栏支持 **液态玻璃（默认） / Base / Geist / Astryx / Industrial / Editorial** 与四套配色切换：
-
-![曜石黑金 · 运行总览](docs/images/theme-black-gold.png)
-
-### 3. 核心业务视图一览
-| 安全防护中心 (`/security`) | 智能调度中心 (`/scheduler`) | 24 时段分组监控 (`/status`) |
-| :---: | :---: | :---: |
-| ![安全防护](docs/images/security-shield.png) | ![智能调度](docs/images/scheduler.png) | ![分组监控](docs/images/group-status.png) |
-
-| 经营与双轨核账 (`/analysis`) | 系统设置 (`/settings`) | — |
-| :---: | :---: | --- |
-| ![经营分析](docs/images/analysis.png) | ![系统设置](docs/images/settings.png) | 浏览器跨平台访问，后台持续监测 |
-
----
-
-## 快速开始
-
-### Docker 服务端部署（默认端口 `8418`）
-
-| 场景 | 命令 | 适用说明 |
-| --- | --- | --- |
-| **SQLite 极速试用** | `docker compose -f docker-compose.sqlite.yml up -d` | 纯上游监控，零外部数据库依赖 |
-| **PostgreSQL 独立部署** | `docker compose up -d` | 自带 PostgreSQL 18，适合长期运行或跨机连 Sub2API |
-| **Sub2API 同机共享** | `docker compose -f deploy/docker-compose.sub2api-shared.yml up -d` | 内网零公网暴露直连同机 Sub2API（推荐） |
-
-> 首次部署先执行 `cp .env.example .env` 修改 `APP_SECRET`、`ADMIN_PASSWORD` 与 `OPS_DATABASE_PASSWORD`。
-> 预构建多架构镜像 `docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.11.0`。如需 `/ops/` 子路径挂载，在 `.env` 添加 `OPS_BASE_PATH=/ops` 并参考 [反向代理模板](docs/reverse-proxy.md)。
-> 从 v1.7.5 起停止维护和分发桌面客户端。关闭浏览器不影响服务端监测；生产推荐 PostgreSQL。
-
----
-
-## 本地校验
-
-```bash
-# 全量门禁：隐私审计 + Go 静态检查/测试 + 前端 Vitest/Typecheck/Build
-python scripts/release.py verify
+```sh
+git clone https://github.com/margetrp-hub/ohlao-ops.git
+cd ohlao-ops
+cp .env.example .env
 ```
 
----
+编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/margetrp-hub/ohlao-ops:v1.11.0`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
+
+```sh
+docker compose pull
+docker compose up -d --no-build
+docker compose ps
+curl -fsS http://127.0.0.1:8418/healthz
+```
+
+默认模板启动 OPS 和独立 PostgreSQL。打开 `http://127.0.0.1:8418` 登录。其他部署方式见 [SQLite 试用、同机共享与首次配置](docs/quickstart.md) 及 [反向代理与子路径](docs/reverse-proxy.md)。
+
+**升级前**请备份 OPS 数据库、配置与 `APP_SECRET`，保留旧版镜像。首次接入主站可先开启 `SUB2API_SCHEDULER_WRITE_DISABLED=true`，该保护也覆盖 NewAPI 主站渠道写入。上游账户另行按最小权限授权。详见[发布与回滚](deploy/README.md)。
+
+## 界面预览
+
+<details>
+<summary>工作台、渠道核验、调度和经营分析</summary>
+
+![OPS 工作台](docs/images/theme-liquid-glass.png)
+![上游倍率实扣核验](docs/images/upstream-pricing-cards.png)
+
+| 运行总览 | 分时监控 |
+| --- | --- |
+| ![运行总览](docs/images/theme-black-gold.png) | ![状态监控](docs/images/group-status.png) |
+| **安全防护** | **动态调度** |
+| ![安全防护](docs/images/security-shield.png) | ![动态调度](docs/images/scheduler.png) |
+| **经营分析** | **系统设置** |
+| ![经营分析](docs/images/analysis.png) | ![系统设置](docs/images/settings.png) |
+
+</details>
 
 ## 文档与版本记录
 
-- 详细文档：[快速开始](docs/quickstart.md) · [NewAPI 搭配指南](docs/newapi-integration.md) · [Sub2API 联动教程](docs/sub2api-integration.md) · [反向代理与子路径](docs/reverse-proxy.md) · [系统架构](docs/architecture.md) · [部署说明](deploy/README.md) · [模块约定](DESIGN.md) · [安全报告](SECURITY.md)
+- **配置与使用**　[快速开始](docs/quickstart.md) · [NewAPI](docs/newapi-integration.md) · [Sub2API](docs/sub2api-integration.md) · [反向代理](docs/reverse-proxy.md)
+- **开发与运维**　[系统架构](docs/architecture.md) · [模块约定](DESIGN.md) · [部署与回滚](deploy/README.md) · [贡献指南](CONTRIBUTING.md) · [安全报告](SECURITY.md)
+- **更新与交流**　[版本发布](https://github.com/margetrp-hub/ohlao-ops/releases) · [提交问题](https://github.com/margetrp-hub/ohlao-ops/issues) · QQ 群 **260789529**
+
+在已配置 Go、Node.js、pnpm 和 Python 的干净工作区运行 `python scripts/release.py verify`，可执行隐私审计、后端静态检查与测试、前端测试、类型检查和构建。
+
 
 <details>
 <summary>历史版本更新记录（v1.1.0 ~ v1.11.0）</summary>

@@ -1,18 +1,16 @@
 # 快速开始
 
-OPS 采用 **服务端常驻 + 浏览器管理**，提供三种 Docker 部署路线，可纯上游独立监控，也可联动 Sub2API 主站。关闭浏览器不会停止后台任务。从 v1.7.5 起停止维护和分发桌面客户端。
+OPS 在服务端持续采集数据，浏览器用于管理。先部署 OPS，再按实际业务添加零个、一个或两个销售主站。OPS 自己的数据库与销售主站数据库分开管理。
 
-## 一、部署选型
+## 1. 选择部署方式
 
-| 方式 | 适用场景 | 入口 / 命令 | 默认端口 |
-| --- | --- | --- | --- |
-| **SQLite 容器试用** | 1C1G 轻量服务器纯上游监控 | `docker compose -f docker-compose.sqlite.yml up -d` | `8418` |
-| **PostgreSQL 独立部署** | 长期运行、多上游核账或跨机连 Sub2API | `docker compose up -d` | `8418` |
-| **Sub2API 同机共享** | 与 Sub2API 共用 Docker 网络，零公网暴露 | `docker compose -f deploy/docker-compose.sub2api-shared.yml up -d` | `127.0.0.1:8418` |
+| 方式 | 适用场景 | 模板 |
+| --- | --- | --- |
+| 独立 PostgreSQL | 长期运行，单 NewAPI、单 Sub2API 或两站并行 | [docker-compose.yml](../docker-compose.yml) |
+| SQLite | 单容器体验和上游监控 | [docker-compose.sqlite.yml](../docker-compose.sqlite.yml) |
+| 共享 Sub2API 网络 | 同机复用 PostgreSQL 服务，预先为 OPS 创建独立数据库 | [同机配置](sub2api-integration.md) |
 
----
-
-## 二、服务端 Docker 启动
+## 2. 启动服务
 
 ```sh
 git clone https://github.com/margetrp-hub/ohlao-ops.git
@@ -20,23 +18,39 @@ cd ohlao-ops
 cp .env.example .env
 ```
 
-编辑 `.env` 填入必填密钥（`APP_SECRET`、`ADMIN_PASSWORD`、`OPS_DATABASE_PASSWORD`），或拉取预构建镜像：
-```sh
-docker pull ghcr.io/margetrp-hub/ohlao-ops:v1.7.5
-docker compose up -d
+编辑 `.env`，将 `APP_SECRET` 和 `ADMIN_PASSWORD` 分别换成独立的随机值。使用 PostgreSQL 时另设 `OPS_DATABASE_PASSWORD`。`openssl rand -hex 32` 可生成一个随机值，每项单独生成一次。妥善保存 `APP_SECRET`，恢复已有凭据时需要原值。
+
+使用预构建镜像时，在 `.env` 中设置以下变量。首次运行建议先开启主站写保护。以下端口写法适用于根目录的两个模板。
+
+```dotenv
+OPS_IMAGE=ghcr.io/margetrp-hub/ohlao-ops:v1.11.0
+OPS_PORT=127.0.0.1:8418
+SUB2API_SCHEDULER_WRITE_DISABLED=true
 ```
 
-打开 `http://<服务器IP>:8418` 登录即可。若挂载到主站 `/ops/` 子路径，见 [反向代理指南](reverse-proxy.md) 与 [Sub2API 联动教程](sub2api-integration.md)。
+默认 PostgreSQL 方案使用以下命令。SQLite 试用时，在每个 `docker compose` 后追加 `-f docker-compose.sqlite.yml`。轻量模板仅传入基础参数，若要启用主站写保护等可选项，需确认容器实际接收到对应环境变量。
 
----
+```sh
+docker compose config --quiet
+docker compose pull
+docker compose up -d --no-build
+docker compose ps
+curl -fsS http://127.0.0.1:8418/healthz
+```
 
-## 三、首次使用 3 步配置
+在服务器本机打开 `http://127.0.0.1:8418`，用配置的管理员账号登录。远程访问可用 SSH 隧道或 [HTTPS 反向代理](reverse-proxy.md)。挂载到 `/ops/` 时设置 `OPS_BASE_PATH=/ops` 并重建应用容器。服务端默认监听 `8418`。
 
-1. **导入上游**：工作台点「一键登录同步」输入站点 URL 与账密自动导入；或在「渠道管理」添加 `sk-...` API Key。
-2. **绑定告警**：在「系统设置 → 通知」配置 Telegram、飞书、企微、钉钉或 Webhook。
-3. **（可选）联动 Sub2API**：配置 `.env` 的 `SUB2API_DATABASE_DSN` 与 `SUB2API_ADMIN_API_KEY`，解锁倍率守护、近 50 次抽样核验、自动调价保供、动态调度与日结核账。
+## 3. 配置主站和上游
+
+1. **选择销售主站。** [NewAPI](newapi-integration.md) 在顶栏添加独立实例，使用 Admin API 读取渠道和日志，或配置只读数据库。[Sub2API](sub2api-integration.md) 配置 `SUB2API_DATABASE_DSN`，按需另配 Admin API。两者均配置后，可在顶栏切换主站并查看综合总览。
+2. **登记采购渠道。** 在「渠道管理」录入上游，核对余额、折扣率和模型目录，刷新全网密钥池。仅管理上游时可以跳过主站配置。
+3. **关联号池。** 在「号池管理」添加 NewAPI、Sub2API 或其他号池。为每个主站分别填销售渠道 ID 或账号 ID，再按需要关联 OPS 渠道与上游 Key。用两个主站分别查看同一池的区间客户扣费。
+4. **检查准入策略。** 在「智能调控」选择销售组，核对必需模型、独立来源和最低售价，先做全量扫描。启用写入前核对主站、权限、额度和成本上限。授权入备用池与正式放量分开执行。
+5. **设置告警。** 在系统设置配置通知通道，验证消息送达。检查运行总览、渠道余额和账单时间范围。
 
 ## 常见问题
 
-- **`/ops/` 子路径白屏或 SSE 卡顿**：确认 `.env` 设置 `OPS_BASE_PATH=/ops`，反代关闭 `proxy_buffering off;`（详见 `deploy/nginx-subpath.conf.example`）。
-- **只看不写主站数据**：设置 `SUB2API_SCHEDULER_WRITE_DISABLED=true`，或保持调度与自动调价在 `observe` 模式。
+- **NewAPI 只有查看权限**　检查是否采用数据库直连、是否启用全局主站写保护，以及 Admin API 的读写权限。部分渠道操作还要求单独核验 Key。
+- **双站收入显示待核**　检查站点连接、用户角色和日志是否完整。成本待分配时核对主站关联、Key 和日账，不要将待核金额当成零。
+- **使用了本地构建镜像**　检查 `OPS_IMAGE` 是否取消注释，执行 `docker compose config --images` 核对具体镜像。单独执行 `docker pull` 不会修改 Compose 的镜像选择。
+- **升级与恢复**　先备份 OPS 数据库、配置、密钥和旧镜像。参阅[部署与回滚](../deploy/README.md)。
