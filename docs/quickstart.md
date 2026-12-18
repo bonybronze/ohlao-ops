@@ -23,7 +23,7 @@ cp .env.example .env
 使用预构建镜像时，在 `.env` 中设置以下变量。首次运行建议先开启主站写保护。以下端口写法适用于根目录的两个模板。
 
 ```dotenv
-OPS_IMAGE=ghcr.io/margetrp-hub/ohlao-ops:v1.11.1
+OPS_IMAGE=ghcr.io/margetrp-hub/ohlao-ops:v1.11.2
 OPS_PORT=127.0.0.1:8418
 SUB2API_SCHEDULER_WRITE_DISABLED=true
 ```
@@ -42,7 +42,7 @@ curl -fsS http://127.0.0.1:8418/healthz
 
 ## 3. 配置主站和上游
 
-1. **选择销售主站。** [NewAPI](newapi-integration.md) 在顶栏添加独立实例，使用 Admin API 读取渠道和日志，或配置只读数据库。[Sub2API](sub2api-integration.md) 配置 `SUB2API_DATABASE_DSN`，按需另配 Admin API。两者均配置后，可在顶栏切换主站并查看综合总览。
+1. **选择销售主站。** [NewAPI](newapi-integration.md) 在顶栏添加独立实例，使用 Admin API 读取渠道和日志，或配置只读数据库。[Sub2API](sub2api-integration.md) 配置 `SUB2API_DATABASE_DSN`，按需另配 Admin API。两者均配置后，可在顶栏切换主站，工作台、渠道和密钥随所选主站更新。
 2. **登记采购渠道。** 在「渠道管理」录入上游，核对余额、折扣率和模型目录，刷新全网密钥池。仅管理上游时可以跳过主站配置。
 3. **关联号池。** 在「号池管理」添加 NewAPI、Sub2API 或其他号池。为每个主站分别填销售渠道 ID 或账号 ID，再按需要关联 OPS 渠道与上游 Key。用两个主站分别查看同一池的区间客户扣费。
 4. **检查准入策略。** 在「智能调控」选择销售组，核对必需模型、独立来源和最低售价，先做全量扫描。启用写入前核对主站、权限、额度和成本上限。授权入备用池与正式放量分开执行。

@@ -379,6 +379,9 @@ func TestAnnouncementsPage(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
 	db := openTestDB(t)
+	if err := db.Create(&[]storage.Channel{{ID: 1, Name: "one"}, {ID: 2, Name: "two"}}).Error; err != nil {
+		t.Fatal(err)
+	}
 	announcements := storage.NewUpstreamAnnouncements(db)
 	now := time.Now()
 	publishedOld := now.Add(-3 * time.Hour)
@@ -431,6 +434,9 @@ func TestRateChangesPage(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
 	db := openTestDB(t)
+	if err := db.Create(&[]storage.Channel{{ID: 1, Name: "one"}, {ID: 2, Name: "two"}}).Error; err != nil {
+		t.Fatal(err)
+	}
 	rates := storage.NewRates(db)
 	now := time.Now()
 	for i := 0; i < 3; i++ {
@@ -479,6 +485,9 @@ func TestRateChangesPageFiltersChannel(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
 	db := openTestDB(t)
+	if err := db.Create(&[]storage.Channel{{ID: 1, Name: "one"}, {ID: 2, Name: "two"}}).Error; err != nil {
+		t.Fatal(err)
+	}
 	rates := storage.NewRates(db)
 	now := time.Now()
 	for i := 0; i < 4; i++ {

@@ -26,7 +26,7 @@ func registerChannels(g *gin.RouterGroup, d *Deps) {
 	gp := g.Group("/channels")
 	gp.GET("", func(c *gin.Context) { listChannels(c, d) })
 	gp.GET("/rates", func(c *gin.Context) {
-		list, err := d.Rates.List()
+		list, err := d.Rates.ForInstance(requestOwner(c)).List()
 		if err != nil {
 			fail(c, http.StatusInternalServerError, err)
 			return
@@ -183,7 +183,7 @@ func listChannels(c *gin.Context, d *Deps) {
 			fail(c, http.StatusBadRequest, err)
 			return
 		}
-		list, total, err := d.Channels.ListPage(page, pageSize)
+		list, total, err := d.Channels.ForInstance(requestOwner(c)).ListPage(page, pageSize)
 		if err != nil {
 			fail(c, http.StatusInternalServerError, err)
 			return
@@ -202,7 +202,7 @@ func listChannels(c *gin.Context, d *Deps) {
 		return
 	}
 
-	list, err := d.Channels.List()
+	list, err := d.Channels.ForInstance(requestOwner(c)).List()
 	if err != nil {
 		fail(c, http.StatusInternalServerError, err)
 		return
@@ -217,6 +217,7 @@ func createChannel(c *gin.Context, d *Deps) {
 		return
 	}
 	created, err := d.ChannelSvc.Create(channel.CreateInput{
+		InstanceID:             requestOwner(c),
 		Name:                   in.Name,
 		Type:                   in.Type,
 		SiteURL:                in.SiteURL,
@@ -1171,7 +1172,7 @@ func syncAllChannels(c *gin.Context, d *Deps) {
 		return
 	}
 	defer d.channelSyncMu.Unlock()
-	list, err := d.Channels.ListMonitorEnabled()
+	list, err := d.Channels.ForInstance(requestOwner(c)).ListMonitorEnabled()
 	if err != nil {
 		fail(c, http.StatusInternalServerError, err)
 		return

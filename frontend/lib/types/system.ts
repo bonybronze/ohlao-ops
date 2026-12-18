@@ -512,6 +512,9 @@ export interface ChannelKeyUpstreamGroupItem {
 }
 
 export interface ChannelKeyWorkspaceItem extends ChannelAPIKey {
+  linked_channel_ids?: number[]
+  sales_groups?: string[]
+  standby_ready?: boolean
   key_masked_view: string
   linked_accounts: ChannelKeyLinkedAccount[]
   synced_to_sub2api: boolean

@@ -158,12 +158,10 @@ export function buildLoginBuckets(channels: Channel[]): LoginBucket[] {
 }
 
 export function buildManagedSites(sites: OwnedSite[], channels: Channel[]): ManagedSiteView[] {
-  const ownedSiteChannels = new Set<number>()
   const platformSites = sites.filter(isPlatformSite)
   const healthSites = sites.filter((site) => !isPlatformSite(site))
   const ownedViews = platformSites.map((site) => {
     const matched = channels.filter((channel) => channelBelongsToSite(channel, site))
-    for (const channel of matched) ownedSiteChannels.add(channel.id)
     return {
       id: `site:${site.id}`,
       name: site.name,
@@ -181,7 +179,7 @@ export function buildManagedSites(sites: OwnedSite[], channels: Channel[]): Mana
       name: "Sub2API 主站",
       kind: "main",
       type: "sub2api",
-      channels: channels.filter((channel) => !ownedSiteChannels.has(channel.id)),
+      channels: channels.filter((channel) => !channel.instance_id || channel.instance_id === "main"),
       healthSites,
     },
     ...ownedViews,
@@ -254,14 +252,7 @@ export function ownedPoolKindLabel(site: OwnedSite) {
 }
 
 export function channelBelongsToSite(channel: Channel, site: OwnedSite) {
-  const channelURL = safeURL(channel.site_url)
-  const siteURL = safeURL(site.url)
-  if (!channelURL || !siteURL) return false
-  if (channelURL.host !== siteURL.host) return false
-  const channelPath = normalizedSitePath(channelURL.pathname)
-  const sitePath = normalizedSitePath(siteURL.pathname)
-  if (!sitePath) return false
-  return channelPath === sitePath || channelPath.startsWith(`${sitePath}/`) || sitePath.startsWith(`${channelPath}/`)
+  return channel.instance_id === `site:${site.id}`
 }
 
 export function safeURL(raw: string) {

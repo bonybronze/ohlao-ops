@@ -55,6 +55,7 @@ const SYNC_FILTER_OPTIONS: ReadonlyArray<{ value: SyncFilter; label: string }> =
 ]
 
 export interface ChannelKeysTableCardProps {
+  newAPI?: boolean
   selectedChannelID: number | null
   channel: Channel | null
   workspace: ChannelKeyWorkspaceResponse | null
@@ -96,6 +97,7 @@ export interface ChannelKeysTableCardProps {
  * 渠道密钥列表主卡片：包含搜索筛选工具条、批量操作栏与密钥关联表。
  */
 export function ChannelKeysTableCard({
+  newAPI = false,
   selectedChannelID,
   channel,
   workspace,
@@ -193,6 +195,7 @@ export function ChannelKeysTableCard({
             </Button>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
+            {!newAPI && <>
             <Button
               type="button"
               size="sm"
@@ -229,6 +232,7 @@ export function ChannelKeysTableCard({
               <Send className="size-3" />
               批量发 Sub2API ({selectedUnsyncedItems.length})
             </Button>
+            </>}
             <Button
               type="button"
               size="sm"
@@ -272,7 +276,7 @@ export function ChannelKeysTableCard({
 
         {channelsLoading || (loading && !workspace) ? (
           <div role="status" aria-live="polite" className="divide-y divide-border/60">
-            <span className="sr-only">正在加载渠道密钥与 Sub2API 关联状态…</span>
+            <span className="sr-only">正在加载渠道密钥与本站关联状态…</span>
             {Array.from({ length: 5 }).map((_, idx) => (
               <div key={idx} className="flex items-center justify-between gap-4 px-4 py-3">
                 <div className="flex min-w-0 items-center gap-3">
@@ -303,7 +307,7 @@ export function ChannelKeysTableCard({
             description={
               search.trim() !== "" || syncFilter !== "all"
                 ? `已启用筛选：${syncFilter !== "all" ? `状态「${SYNC_FILTER_OPTIONS.find((o) => o.value === syncFilter)?.label ?? syncFilter}」` : ""}${search.trim() ? ` 关键词「${search.trim()}」` : ""}，清空后可查看全部密钥。`
-                : "可点击右上角「新建密钥」在上游渠道创建并一键同步至 Sub2API。"
+                : "可点击右上角「新建密钥」在上游渠道创建密钥。"
             }
             action={
               search.trim() !== "" || syncFilter !== "all" ? (
@@ -324,7 +328,7 @@ export function ChannelKeysTableCard({
           />
         ) : (
           <div>
-            <Table className="w-full min-w-[1100px] table-fixed" ariaLabel="渠道上游密钥与 Sub2API 绑定列表">
+            <Table className="w-full min-w-[1100px] table-fixed" ariaLabel="渠道上游密钥与本站绑定列表">
               <colgroup>
                 <col className="w-[4%]" />
                 <col className="w-[14%]" />
@@ -348,8 +352,8 @@ export function ChannelKeysTableCard({
                   <TableHead>密钥</TableHead>
                   <TableHead>上游分组</TableHead>
                   <TableHead className="text-right">上游倍率</TableHead>
-                  <TableHead>我方 Sub2API 账号</TableHead>
-                  <TableHead>我方分组</TableHead>
+                  <TableHead>{newAPI ? "NewAPI 渠道" : "我方 Sub2API 账号"}</TableHead>
+                  <TableHead>{newAPI ? "销售组" : "我方分组"}</TableHead>
                   <TableHead className="text-right">操作</TableHead>
                 </TableRow>
               </TableHeader>
@@ -426,7 +430,7 @@ export function ChannelKeysTableCard({
                       </TableCell>
 
                       <TableCell className="align-middle">
-                        {(item.linked_accounts ?? []).length === 0 ? (
+                        {newAPI ? (item.linked_channel_ids?.map(id => `#${id}`).join("、") || "未接入") : (item.linked_accounts ?? []).length === 0 ? (
                           <span className="text-sm text-muted-foreground">未接入</span>
                         ) : (
                           <div className="space-y-1">
@@ -454,7 +458,7 @@ export function ChannelKeysTableCard({
                       </TableCell>
 
                       <TableCell className="whitespace-normal align-middle">
-                        {(item.linked_accounts ?? []).length === 0 ? (
+                        {newAPI ? (item.sales_groups?.join("、") || "—") : (item.linked_accounts ?? []).length === 0 ? (
                           <span className="text-sm text-muted-foreground">—</span>
                         ) : (
                           <div className="space-y-1">
@@ -489,7 +493,7 @@ export function ChannelKeysTableCard({
 
                       <TableCell className="text-right align-middle">
                         <div className="inline-flex items-center justify-end gap-0.5">
-                          {!item.synced_to_sub2api ? (
+                          {!newAPI && !item.synced_to_sub2api ? (
                             <Button
                               type="button"
                               size="sm"

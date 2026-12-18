@@ -84,15 +84,10 @@ func isModelPlazaNotEnabledCached(channelID uint) bool {
 // modelPlazaAutoSyncState 供页面展示「自动抓取」状态；由 appserver 在启动时注入配置，
 // 由调度器在每次运行后更新结果。
 type modelPlazaAutoSyncState struct {
-	mu             sync.Mutex
-	Enabled        bool                             `json:"enabled"`
-	Cron           string                           `json:"cron,omitempty"`
-	IntervalText   string                           `json:"intervalText,omitempty"`
-	LastRunAt      *time.Time                       `json:"lastRunAt,omitempty"`
-	LastError      string                           `json:"lastError,omitempty"`
-	LastSaved      int                              `json:"lastSaved"`
-	LastDiff       storage.UpstreamModelDiffSummary `json:"lastDiff"`
-	NotEnabledList []string                         `json:"notEnabledChannels,omitempty"`
+	mu           sync.Mutex
+	Enabled      bool   `json:"enabled"`
+	Cron         string `json:"cron,omitempty"`
+	IntervalText string `json:"intervalText,omitempty"`
 }
 
 var modelPlazaAutoSync modelPlazaAutoSyncState
@@ -106,43 +101,25 @@ func ConfigureModelPlazaAutoSync(enabled bool, cron string) {
 	modelPlazaAutoSync.IntervalText = describeCronInterval(modelPlazaAutoSync.Cron)
 }
 
-func recordModelPlazaAutoSyncRun(at time.Time, saved int, diff storage.UpstreamModelDiffSummary, notEnabled []string, runErr error) {
-	modelPlazaAutoSync.mu.Lock()
-	defer modelPlazaAutoSync.mu.Unlock()
-	modelPlazaAutoSync.LastRunAt = &at
-	modelPlazaAutoSync.LastSaved = saved
-	modelPlazaAutoSync.LastDiff = diff
-	if len(notEnabled) > 0 {
-		copied := make([]string, len(notEnabled))
-		copy(copied, notEnabled)
-		modelPlazaAutoSync.NotEnabledList = copied
-	} else {
-		modelPlazaAutoSync.NotEnabledList = nil
-	}
-	if runErr != nil {
-		modelPlazaAutoSync.LastError = runErr.Error()
-	} else {
-		modelPlazaAutoSync.LastError = ""
-	}
-}
+var plazaRuns = map[string]gin.H{}
 
-func modelPlazaAutoSyncSnapshot() gin.H {
+func recordModelPlazaAutoSyncRun(owner string, at time.Time, saved int, diff storage.UpstreamModelDiffSummary, notEnabled []string, runErr error) {
 	modelPlazaAutoSync.mu.Lock()
 	defer modelPlazaAutoSync.mu.Unlock()
-	notEnabled := modelPlazaAutoSync.NotEnabledList
-	if notEnabled == nil {
-		notEnabled = []string{}
+	msg := ""
+	if runErr != nil {
+		msg = runErr.Error()
 	}
-	return gin.H{
-		"enabled":            modelPlazaAutoSync.Enabled,
-		"cron":               modelPlazaAutoSync.Cron,
-		"intervalText":       modelPlazaAutoSync.IntervalText,
-		"lastRunAt":          modelPlazaAutoSync.LastRunAt,
-		"lastError":          modelPlazaAutoSync.LastError,
-		"lastSaved":          modelPlazaAutoSync.LastSaved,
-		"lastDiff":           modelPlazaAutoSync.LastDiff,
-		"notEnabledChannels": notEnabled,
+	plazaRuns[owner] = gin.H{"lastRunAt": at, "lastSaved": saved, "lastDiff": diff, "lastError": msg, "notEnabledChannels": append([]string{}, notEnabled...)}
+}
+func modelPlazaAutoSyncSnapshot(owner string) gin.H {
+	modelPlazaAutoSync.mu.Lock()
+	defer modelPlazaAutoSync.mu.Unlock()
+	out := gin.H{"enabled": modelPlazaAutoSync.Enabled, "cron": modelPlazaAutoSync.Cron, "intervalText": modelPlazaAutoSync.IntervalText, "lastSaved": 0, "lastDiff": storage.UpstreamModelDiffSummary{}, "notEnabledChannels": []string{}}
+	for k, v := range plazaRuns[owner] {
+		out[k] = v
 	}
+	return out
 }
 
 // describeCronInterval 把 6 段 cron 粗略翻译成「每小时 / 每 30 分钟 / 每天」这类说明。
@@ -186,9 +163,11 @@ func RunOHLaoModelPlazaSync(ctx context.Context, d *Deps, channelIDs map[uint]bo
 	if d == nil || d.Channels == nil || d.ChannelSvc == nil || d.UpstreamModels == nil {
 		return nil, errors.New("ops services are not configured")
 	}
-	invalidateLocalSub2StandardPricingCache()
+	if contextOwner(ctx) == "main" {
+		invalidateLocalSub2StandardPricingCache()
+	}
 	started := time.Now()
-	channels, err := d.Channels.List()
+	channels, err := d.Channels.ForInstance(contextOwner(ctx)).List()
 	if err != nil {
 		return nil, err
 	}
@@ -315,7 +294,7 @@ func RunOHLaoModelPlazaSync(ctx context.Context, d *Deps, channelIDs map[uint]bo
 	if len(failed) > 0 {
 		runErr = errors.New(strings.Join(failed, "; "))
 	}
-	recordModelPlazaAutoSyncRun(started, out.Saved, out.Diff, out.NotEnabled, runErr)
+	recordModelPlazaAutoSyncRun(contextOwner(ctx), started, out.Saved, out.Diff, out.NotEnabled, runErr)
 
 	// 闭环联动：检测到上游涨价或下架且涉及我方已接入渠道分组时，通过既有 EventModelCatalogDrift 发送单条聚合提醒。
 	if len(linkedAlertParts) > 0 && d.Dispatcher != nil {
@@ -333,7 +312,7 @@ func dispatchModelPlazaDriftAlert(ctx context.Context, d *Deps, parts []string, 
 	if len(lctx.ByGroupID) == 0 && len(lctx.ByGroup) == 0 {
 		return
 	}
-	recentRows, err := d.UpstreamModels.ListAll(storage.UpstreamModelFilter{ChangeStatus: storage.ModelChangePriceUp})
+	recentRows, err := d.UpstreamModels.ForInstance(contextOwner(ctx)).ListAll(storage.UpstreamModelFilter{ChangeStatus: storage.ModelChangePriceUp})
 	linkedPriceUp := 0
 	if err == nil {
 		for _, r := range recentRows {
@@ -347,7 +326,7 @@ func dispatchModelPlazaDriftAlert(ctx context.Context, d *Deps, parts []string, 
 		return
 	}
 	subject := fmt.Sprintf("上游模型广场检测到价格/目录异动（涨价 %d · 下架 %d）", diff.PriceUp, diff.Removed)
-	body := fmt.Sprintf("涉及渠道：%s。其中命中我方已接入 Sub2API 分组的涨价条目 %d 条，请前往「上游模型广场 → 近期异动」核查。", strings.Join(parts, "、"), linkedPriceUp)
+	body := fmt.Sprintf("涉及渠道：%s。其中命中我方已接入本站分组的涨价条目 %d 条，请前往「上游模型广场 → 近期异动」核查。", strings.Join(parts, "、"), linkedPriceUp)
 	_ = d.Dispatcher.Dispatch(ctx, notify.Message{
 		Event:      storage.EventModelCatalogDrift,
 		Severity:   notify.SeverityP1,
@@ -360,6 +339,12 @@ func dispatchModelPlazaDriftAlert(ctx context.Context, d *Deps, parts []string, 
 
 func ohlaoSyncUpstreamModels(c *gin.Context, d *Deps) {
 	channelIDs := parseOHLaoChannelIDs(c.Query("channel_ids"))
+	for id := range channelIDs {
+		if _, err := d.Channels.ForInstance(requestOwner(c)).FindByID(id); err != nil {
+			fail(c, 404, errors.New("当前主站没有此渠道"))
+			return
+		}
+	}
 	out, runErr := RunOHLaoModelPlazaSync(c.Request.Context(), d, channelIDs)
 	if runErr != nil && out == nil {
 		fail(c, http.StatusInternalServerError, runErr)
@@ -470,10 +455,10 @@ type plazaGroupKeyLink struct {
 }
 
 type plazaLinkageContext struct {
-	Channels        map[uint]plazaChannelMeta
-	ByGroupID       map[string]*plazaGroupKeyLink
-	ByGroup         map[string]*plazaGroupKeyLink
-	LocalRefs       map[string]modelStandardReference
+	Channels         map[uint]plazaChannelMeta
+	ByGroupID        map[string]*plazaGroupKeyLink
+	ByGroup          map[string]*plazaGroupKeyLink
+	LocalRefs        map[string]modelStandardReference
 	DefaultCNYPerUSD float64
 }
 
@@ -553,10 +538,12 @@ func loadModelPlazaContext(ctx context.Context, d *Deps) plazaLinkageContext {
 		Channels:  map[uint]plazaChannelMeta{},
 		ByGroupID: map[string]*plazaGroupKeyLink{},
 		ByGroup:   map[string]*plazaGroupKeyLink{},
-		LocalRefs: loadLocalSub2StandardPricing(ctx, d, false),
 	}
 	if d == nil {
 		return out
+	}
+	if contextOwner(ctx) == "main" {
+		out.LocalRefs = loadLocalSub2StandardPricing(ctx, d, false)
 	}
 	defaultQuotaCNY, localQuotaCNY, _ := ohlaoQuotaExchangeRates()
 	if defaultQuotaCNY > 0 {
@@ -565,7 +552,7 @@ func loadModelPlazaContext(ctx context.Context, d *Deps) plazaLinkageContext {
 		out.DefaultCNYPerUSD = 7.2
 	}
 	if d.Channels != nil {
-		if list, err := d.Channels.List(); err == nil {
+		if list, err := d.Channels.ForInstance(contextOwner(ctx)).List(); err == nil {
 			for _, ch := range list {
 				qRate := effectiveChannelQuotaCNYRate(ch, defaultQuotaCNY)
 				factor := effectiveChannelDiscountRate(ch.DiscountRate)
@@ -585,13 +572,21 @@ func loadModelPlazaContext(ctx context.Context, d *Deps) plazaLinkageContext {
 	}
 	if d.DB != nil {
 		var snaps []storage.OHLaoUpstreamKeySnapshot
-		if err := d.DB.WithContext(ctx).Find(&snaps).Error; err == nil {
+		links, _ := newAPIKeyLinks(ctx, d)
+		if err := storage.InstanceRows(d.DB.WithContext(ctx), contextOwner(ctx)).Find(&snaps).Error; err == nil {
 			for _, snap := range snaps {
 				if snap.UpstreamStatus == -1 || snap.HealthFlag == "removed" {
 					continue
 				}
 				linkedAccs := parseJSONInt64Slice(snap.LinkedAccountIDsJSON)
 				linkedGrps := parseJSONInt64Slice(snap.LinkedGroupIDsJSON)
+				if contextOwner(ctx) != "main" {
+					link := links[upstreamKeyRef{snap.ChannelID, snap.UpstreamKeyID}]
+					linkedAccs, linkedGrps, snap.StandbyApproved = link.Channels, link.groups, link.Ready
+					if snap.HealthFlag != "disabled" {
+						snap.HealthFlag = "ok"
+					}
+				}
 				if snap.UpstreamGroupID > 0 {
 					k := plazaGroupIDKey(snap.ChannelID, snap.UpstreamGroupID)
 					accumulateGroupKeyLink(out.ByGroupID, k, snap, linkedAccs, linkedGrps)
@@ -1089,8 +1084,8 @@ func ohlaoListUpstreamModels(c *gin.Context, d *Deps) {
 	sortBy := strings.ToLower(strings.TrimSpace(c.Query("sort")))
 	lctx := loadModelPlazaContext(c.Request.Context(), d)
 
-	// 单次读取全库构建全局官价对照并在内存中过滤，避免同一次请求扫两遍全表。
-	allRows, err := d.UpstreamModels.ListAll(storage.UpstreamModelFilter{})
+	// 单次读取本站构建全局官价对照并在内存中过滤，避免同一次请求扫两遍全表。
+	allRows, err := d.UpstreamModels.ForInstance(requestOwner(c)).ListAll(storage.UpstreamModelFilter{})
 	if err != nil {
 		fail(c, http.StatusInternalServerError, err)
 		return
@@ -1306,8 +1301,8 @@ func ohlaoListAggregatedUpstreamModels(c *gin.Context, d *Deps) {
 		offset = 0
 	}
 
-	// 单次读取全库计算全局基准，再按筛选条件切出目标行构建聚合，防止任意过滤条件改变多渠道共识基准且避免二次扫表。
-	allRows, err := d.UpstreamModels.ListAll(storage.UpstreamModelFilter{})
+	// 单次读取本站计算全局基准，再按筛选条件切出目标行构建聚合，防止任意过滤条件改变多渠道共识基准且避免二次扫表。
+	allRows, err := d.UpstreamModels.ForInstance(requestOwner(c)).ListAll(storage.UpstreamModelFilter{})
 	if err != nil {
 		fail(c, http.StatusInternalServerError, err)
 		return
@@ -1440,7 +1435,7 @@ func ohlaoListUpstreamModelChanges(c *gin.Context, d *Deps) {
 		Limit:      int(parseOHLaoUint(c.Query("limit"))),
 		Offset:     int(parseOHLaoUint(c.Query("offset"))),
 	}
-	items, total, counts, err := d.UpstreamModels.ListChanges(filter)
+	items, total, counts, err := d.UpstreamModels.ForInstance(requestOwner(c)).ListChanges(filter)
 	if err != nil {
 		fail(c, http.StatusInternalServerError, err)
 		return
@@ -1458,33 +1453,33 @@ func ohlaoUpstreamModelGroups(c *gin.Context, d *Deps) {
 		return
 	}
 	channelID := parseOHLaoUint(c.Query("channel_id"))
-	groups, err := d.UpstreamModels.GroupSummary(channelID)
+	groups, err := d.UpstreamModels.ForInstance(requestOwner(c)).GroupSummary(channelID)
 	if err != nil {
 		fail(c, http.StatusInternalServerError, err)
 		return
 	}
-	vendors, err := d.UpstreamModels.VendorSummary(channelID)
+	vendors, err := d.UpstreamModels.ForInstance(requestOwner(c)).VendorSummary(channelID)
 	if err != nil {
 		fail(c, http.StatusInternalServerError, err)
 		return
 	}
-	categories, billings, err := d.UpstreamModels.FacetSummary(channelID)
+	categories, billings, err := d.UpstreamModels.ForInstance(requestOwner(c)).FacetSummary(channelID)
 	if err != nil {
 		fail(c, http.StatusInternalServerError, err)
 		return
 	}
-	distinctModels, err := d.UpstreamModels.DistinctModelCount(channelID)
+	distinctModels, err := d.UpstreamModels.ForInstance(requestOwner(c)).DistinctModelCount(channelID)
 	if err != nil {
 		fail(c, http.StatusInternalServerError, err)
 		return
 	}
-	changeCounts, err := d.UpstreamModels.ActiveChangeCounts(channelID)
+	changeCounts, err := d.UpstreamModels.ForInstance(requestOwner(c)).ActiveChangeCounts(channelID)
 	if err != nil {
 		fail(c, http.StatusInternalServerError, err)
 		return
 	}
 
-	// 单次读取全库，在内存中复用构建全局基准、目标渠道聚合及各维度 KPI，消除重复全表查询，
+	// 单次读取本站，在内存中复用构建全局基准、目标渠道聚合及各维度 KPI，消除重复全表查询，
 	// 且 distinctModels 与按规范键聚合的条目数严格一致。
 	linkedModels := 0
 	opportunityModels := 0
@@ -1492,7 +1487,7 @@ func ohlaoUpstreamModelGroups(c *gin.Context, d *Deps) {
 	mismatchOffers := 0
 	totalOffers := 0
 	localRefCount := 0
-	if allRows, listErr := d.UpstreamModels.ListAll(storage.UpstreamModelFilter{}); listErr == nil {
+	if allRows, listErr := d.UpstreamModels.ForInstance(requestOwner(c)).ListAll(storage.UpstreamModelFilter{}); listErr == nil {
 		lctx := loadModelPlazaContext(c.Request.Context(), d)
 		localRefCount = len(lctx.LocalRefs)
 		_, globalRefs := enrichAndEvaluateOffers(allRows, lctx)
@@ -1525,7 +1520,7 @@ func ohlaoUpstreamModelGroups(c *gin.Context, d *Deps) {
 	}
 
 	var lastSync any
-	if at, syncErr := d.UpstreamModels.LastFetchedAt(channelID); syncErr == nil && !at.IsZero() {
+	if at, syncErr := d.UpstreamModels.ForInstance(requestOwner(c)).LastFetchedAt(channelID); syncErr == nil && !at.IsZero() {
 		lastSync = at
 	}
 	c.JSON(http.StatusOK, gin.H{"data": gin.H{
@@ -1542,7 +1537,7 @@ func ohlaoUpstreamModelGroups(c *gin.Context, d *Deps) {
 		"localRefCount":     localRefCount,
 		"changeCounts":      changeCounts,
 		"lastSyncAt":        lastSync,
-		"autoSync":          modelPlazaAutoSyncSnapshot(),
+		"autoSync":          modelPlazaAutoSyncSnapshot(requestOwner(c)),
 	}})
 }
 

@@ -57,7 +57,6 @@ export const workspaceNavigationGroups: WorkspaceNavGroup[] = [
     label: "核心",
     items: [
       { path: "/", label: "工作台", icon: Gauge },
-      { path: "/overview", label: "综合总览", icon: ChartNoAxesCombined },
       { path: "/autopilot", label: "智能调控", icon: Sparkles },
     ],
   },
@@ -124,16 +123,15 @@ export const workspaceNavigationGroups: WorkspaceNavGroup[] = [
 
 const sub2Only = new Set(["/scheduler", "/security", "/rates", "/rates/auto-pricing", "/ledger/subscriptions"])
 
-export function workspaceRouteAvailable(path: string, main: boolean, dual: boolean) {
-  if (path === "/overview") return dual
+export function workspaceRouteAvailable(path: string, main: boolean) {
+  if (path === "/overview") return false
   return main || !sub2Only.has(path)
 }
 
 export const workspaceNavigation: WorkspaceNavItem[] = workspaceNavigationGroups.flatMap((group) => group.items)
 
 const ROUTE_COMMAND_META: Record<string, { subtitle: string; keywords: string }> = {
-  "/": { subtitle: "全局余额、官方状态、智能调控快览与急需处理告警", keywords: "home dashboard workbench 工作台 首页 总览" },
-  "/overview": { subtitle: "各主站收入与共享上游成本，只读", keywords: "综合总览 overview" },
+  "/": { subtitle: "本站余额、官方状态、智能调控快览与急需处理告警", keywords: "home dashboard workbench 工作台 首页 总览" },
   "/autopilot": {
     subtitle: "无人值守止损护栏、变动待办箱、分组利润容灾矩阵与一键回滚",
     keywords: "autopilot inbox stop loss 智能调控 自动止损 暗涨 熔断 待办 容灾 矩阵 回滚",

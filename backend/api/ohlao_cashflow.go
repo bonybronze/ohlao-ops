@@ -21,7 +21,7 @@ const (
 )
 
 var (
-	ohlaoCashflowFlights       = &singleflightGroup[ohlaoCashflowSummarySnapshot]{}
+	ohlaoCashflowFlights        = &singleflightGroup[ohlaoCashflowSummarySnapshot]{}
 	buildOHLaoCashflowSummaryFn = buildOHLaoCashflowSummary
 )
 
@@ -251,7 +251,7 @@ func buildOHLaoCashflowSummary(ctx context.Context, d *Deps, r ohlaoBillingRange
 	}()
 	go func() {
 		defer wg.Done()
-		if err := d.DB.WithContext(ctx).Find(&channels).Error; err != nil {
+		if err := d.DB.WithContext(ctx).Where("instance_id = ?", "main").Find(&channels).Error; err != nil {
 			localErr = err
 			return
 		}
@@ -334,6 +334,9 @@ func buildOHLaoCashflowSummary(ctx context.Context, d *Deps, r ohlaoBillingRange
 	byChannel := map[uint]*ohlaoCashflowChannelItem{}
 	for cid := range candidateChannelIDs {
 		ch, hasChannel := channelMap[cid]
+		if !hasChannel {
+			continue
+		}
 		discountRate := 1.0
 		name := ""
 		if hasChannel {

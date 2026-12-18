@@ -222,6 +222,13 @@ func AutoMigrate(db *gorm.DB) error {
 	); err != nil {
 		return err
 	}
+	// Replace the pre-instance global uniqueness constraint only after the
+	// composite index has been created successfully.
+	if db.Migrator().HasIndex(&Channel{}, "idx_channels_name") {
+		if err := db.Migrator().DropIndex(&Channel{}, "idx_channels_name"); err != nil {
+			return err
+		}
+	}
 	if err := db.Model(&Channel{}).Where("discount_rate IS NULL OR discount_rate <= 0").Update("discount_rate", 1).Error; err != nil {
 		return err
 	}

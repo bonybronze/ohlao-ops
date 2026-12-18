@@ -26,13 +26,13 @@ export default function KeyHubPage() {
     <div className="space-y-4">
       {!isMainInstance || !sub2Connected ? (
         <div className="rounded-[var(--ui-radius)] border border-brand/25 bg-brand/5 px-3 py-2 text-xs text-muted-foreground">
-          {selectedInstanceID?.startsWith("site:") ? "上游 Key 由各主站共享。进入智能调控，按 NewAPI 销售组复用 Key、接入备用渠道或审批放量。" : "当前可盘点上游密钥、额度与失效状态。"}
+          {selectedInstanceID?.startsWith("site:") ? "只展示本站上游密钥。进入智能调控，按 NewAPI 销售组复用 Key、接入备用渠道或审批放量。" : "当前可盘点上游密钥、额度与失效状态。"}
         </div>
       ) : null}
       <PageHeader
         icon={<Database className="size-4" />}
         title="全网密钥池"
-        description="跨渠道统一盘点上游 Key 绑定、失效清理、低价机会与 T1 补位预备池"
+        description={isMainInstance ? "盘点本站上游 Key 绑定、失效清理、低价机会与 T1 补位预备池" : "核对 NewAPI 渠道、销售组和备用密钥"}
         filters={
           <RouteViewTabs
             ariaLabel="密钥管理视图切换"
@@ -62,6 +62,9 @@ export default function KeyHubPage() {
       />
 
       <KeyHubPanel
+        key={selectedInstanceID}
+        newAPI={selectedInstanceID?.startsWith("site:")}
+        onSupply={() => navigate("/autopilot")}
         sub2Enabled={isMainInstance && sub2Connected}
         initialFilter={initialFilter}
         initialSearch={initialSearch}

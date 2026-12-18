@@ -357,7 +357,7 @@ export function ModelPlazaPage() {
       {
         id: "model-plaza-filter-opportunity",
         title: "仅看最优倍率未接入机会模型",
-        subtitle: "筛选最低等效倍率分组尚未接入 Sub2API 的潜在省钱模型",
+        subtitle: "筛选最低等效倍率分组尚未接入本站的潜在省钱模型",
         keywords: "opportunity unlinked 未接入 机会 套利 低价",
         icon: Sparkles,
         action: () => {
@@ -530,7 +530,7 @@ export function ModelPlazaPage() {
 
       {!isMainInstance ? (
         <div className="rounded-[var(--ui-radius)] border border-brand/25 bg-brand/5 px-3 py-2 text-xs text-muted-foreground">
-          上游模型广场聚合全部已配置上游渠道的报价与异动；「已接入 Sub2API」与密钥池联动列反映主站 Sub2API 的路由关联状态。
+          仅统计当前主站的上游报价、价格异动与密钥关联。
         </div>
       ) : null}
 
@@ -580,13 +580,13 @@ export function ModelPlazaPage() {
           }}
         />
         <KpiMetricCard
-          label="已接入 Sub2API"
+          label="已接入本站"
           value={linkedModels}
           tone="brand"
           hint={opportunityModels > 0 ? `另有 ${opportunityModels} 个最优未接入` : "全模型已覆盖接入"}
           progressPercent={distinctModels > 0 ? (linkedModels / distinctModels) * 100 : null}
           icon={<CheckCircle2 className="size-3.5 text-success" />}
-          title="点击筛选已接入 Sub2API 的模型"
+          title="点击筛选已接入本站的模型"
           active={viewMode !== "changes" && linkageFilter === "linked"}
           onClick={() => {
             const nextLinkage = viewMode !== "changes" && linkageFilter === "linked" ? "" : "linked"
@@ -886,12 +886,12 @@ export function ModelPlazaPage() {
                     setPage(1)
                   }}
                 >
-                  <SelectTrigger size="sm" className="h-8 min-w-[122px] rounded-[var(--ui-radius)] bg-background text-xs" aria-label="按 Sub2API 接入态筛选">
+                  <SelectTrigger size="sm" className="h-8 min-w-[122px] rounded-[var(--ui-radius)] bg-background text-xs" aria-label="按本站接入态筛选">
                     <SelectValue placeholder="全部接入态" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value={ALL_VALUE}>全部接入态</SelectItem>
-                    <SelectItem value="linked">已接入 Sub2API</SelectItem>
+                    <SelectItem value="linked">已接入本站</SelectItem>
                     <SelectItem value="has_key">已有 Key 未接入</SelectItem>
                     <SelectItem value="opportunity">最优未接入</SelectItem>
                     <SelectItem value="none">尚未建 Key</SelectItem>

@@ -171,6 +171,9 @@ export interface OHLaoAutopilotRunResult {
 }
 
 export interface OHLaoKeyHubItem {
+  linked_channel_ids?: number[]
+  sales_groups?: string[]
+  standby_ready?: boolean
   id: number
   channel_id: number
   channel_name: string

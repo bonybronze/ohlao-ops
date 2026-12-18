@@ -121,6 +121,7 @@ export interface ApiError extends Error {
 
 // Browser tab only. Never use localStorage as a live request target while a form is open.
 let requestInstance: string | null = null
+export function getRequestInstance() { return requestInstance }
 export function setRequestInstance(id: string | null) {
   requestInstance = id
 }
@@ -222,6 +223,7 @@ export async function apiFetch<T = unknown>(
 export async function apiDownload(path: string): Promise<Blob> {
   const url = resolveApiUrl(path)
   const headers = new Headers({ Accept: "application/octet-stream" })
+  if (requestInstance) headers.set("X-OPS-Instance", requestInstance)
   const requestToken = getToken()
   if (requestToken) headers.set("Authorization", `Bearer ${requestToken}`)
   const res = await fetch(url, { headers })

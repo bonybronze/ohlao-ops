@@ -129,7 +129,7 @@ func ohlaoQuickBootstrap(c *gin.Context, d *Deps) {
 		existingChannel *storage.Channel
 	)
 
-	existingList, err := d.Channels.List()
+	existingList, err := d.Channels.ForInstance(requestOwner(c)).List()
 	if err != nil {
 		fail(c, http.StatusInternalServerError, err)
 		return
@@ -150,7 +150,7 @@ func ohlaoQuickBootstrap(c *gin.Context, d *Deps) {
 			detected = "sub2api"
 		}
 		res, targetChannels, existingChannel, err = bootstrapSingleChannelWithAPIKey(
-			d,
+			ctx, d,
 			siteURL,
 			storage.ChannelType(detected),
 			username,
@@ -223,6 +223,7 @@ func ohlaoQuickBootstrap(c *gin.Context, d *Deps) {
 }
 
 func bootstrapSingleChannelWithAPIKey(
+	ctx context.Context,
 	d *Deps,
 	siteURL string,
 	channelType storage.ChannelType,
@@ -248,6 +249,7 @@ func bootstrapSingleChannelWithAPIKey(
 	rawCred, _ := json.Marshal(map[string]string{"api_key": apiKey})
 	name := uniqueBootstrapChannelName(host, existingNames)
 	created, err := d.ChannelSvc.Create(channel.CreateInput{
+		InstanceID:      contextOwner(ctx),
 		Name:            name,
 		Type:            channelType,
 		SiteURL:         siteURL,
@@ -310,8 +312,10 @@ func bootstrapFromSub2APISite(
 	if err == nil && isAdmin {
 		res.Mode = "admin_import"
 		res.ScannedAccounts = scanned
-		res.OwnedSiteCreated = ensureBootstrapOwnedSite(d, siteURL, "Sub2API 主站", "sub2api")
-		persistBootstrapMainBaseURL(d, siteURL)
+		if contextOwner(ctx) == "main" && effectiveSub2APIDSN() == "" {
+			res.OwnedSiteCreated = ensureBootstrapOwnedSite(d, siteURL, "Sub2API 主站", "sub2api")
+			persistBootstrapMainBaseURL(d, siteURL)
+		}
 
 		createdTargets, createdSummaries, existingSkipped, skippedOfficial := importBootstrapCandidates(
 			ctx, d, httpClient, siteURL, candidates, quotaCNYRate, existingByHost, existingNames,
@@ -329,6 +333,7 @@ func bootstrapFromSub2APISite(
 	}
 
 	in := channel.CreateInput{
+		InstanceID:     contextOwner(ctx),
 		Name:           uniqueBootstrapChannelName(host, existingNames),
 		Type:           storage.ChannelTypeSub2API,
 		SiteURL:        siteURL,
@@ -402,8 +407,29 @@ func bootstrapFromNewAPISite(
 	if err == nil && isAdmin {
 		res.Mode = "admin_import"
 		res.ScannedAccounts = scanned
-		res.OwnedSiteCreated = ensureBootstrapOwnedSite(d, siteURL, "NewAPI 主站", "newapi")
-		attachBootstrapNewAPICredentials(d, siteURL, username, password, accessToken)
+		// Once a main site is configured an admin import is just an import.
+		// A connector's protocol never changes the current main site.
+		if contextOwner(ctx) == "main" && effectiveSub2APIDSN() == "" && d.OwnedSites != nil {
+			res.OwnedSiteCreated = ensureBootstrapOwnedSite(d, siteURL, "NewAPI 主站", "newapi")
+			sites, err := d.OwnedSites.List()
+			if err != nil {
+				return res, nil, nil, err
+			}
+			target := ""
+			for i := range sites {
+				if activeNewAPISite(&sites[i]) && normalizeNewAPISiteBaseURL(sites[i].URL) == normalizeNewAPISiteBaseURL(siteURL) {
+					target = ownedInstanceID(sites[i].ID)
+					break
+				}
+			}
+			if target == "" {
+				return res, nil, nil, errors.New("无法确认导入目标主站")
+			}
+			attachBootstrapNewAPICredentials(d, siteURL, username, password, accessToken)
+			ctx = context.WithValue(ctx, channelOwnerKey{}, target)
+			existingByHost = map[string]storage.Channel{}
+			existingNames = map[string]bool{}
+		}
 		if maskedSkipped > 0 {
 			res.SyncWarnings = append(res.SyncWarnings, fmt.Sprintf("检测到 %d 条 NewAPI 渠道密钥被上游脱敏且无法直接揭秘，已跳过自动导入；请在目标站手动补录或使用具 channel:read 权限的密钥", maskedSkipped))
 		}
@@ -424,6 +450,7 @@ func bootstrapFromNewAPISite(
 	}
 
 	in := channel.CreateInput{
+		InstanceID:     contextOwner(ctx),
 		Name:           uniqueBootstrapChannelName(host, existingNames),
 		Type:           storage.ChannelTypeNewAPI,
 		SiteURL:        siteURL,
@@ -766,6 +793,7 @@ func importBootstrapCandidates(
 		rawCred, _ := json.Marshal(map[string]string{"api_key": cand.APIKey})
 
 		created, err := d.ChannelSvc.Create(channel.CreateInput{
+			InstanceID:      contextOwner(ctx),
 			Name:            name,
 			Type:            chType,
 			SiteURL:         normalizedURL,

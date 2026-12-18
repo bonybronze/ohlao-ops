@@ -141,7 +141,7 @@ func Register(r *gin.Engine, d *Deps) {
 	r.GET("/monitor/healthz", healthzHandler)
 
 	registerAPIGroup := func(api *gin.RouterGroup) {
-		api.Use(guardInstanceWrites(d))
+		api.Use(guardChannelInstance(d), guardInstanceWrites(d))
 		registerVersion(api, d)
 		registerCapabilities(api, d)
 		registerAuth(api, d)

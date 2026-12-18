@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react"
-import { resolveWorkspaceID, workspaceInstances } from "@/lib/instance-scope"
+import { RequestInstanceContext, resolveWorkspaceID, workspaceInstances } from "@/lib/instance-scope"
 import { setRequestInstance } from "@/lib/api"
 import { useOwnedSites, useSystemCapabilities } from "@/lib/queries"
 import { safeStorageGet, safeStorageSet } from "@/lib/utils"
@@ -69,7 +69,11 @@ export function OpsWorkspaceProvider({ children }: { children: ReactNode }) {
       <button type="button" className="ml-2 underline" onClick={() => void Promise.allSettled([capabilities.refetch(), ownedSites.refetch()])}>重试</button>
     </div>
   }
-  return <OpsWorkspaceContext.Provider value={value}>{children}</OpsWorkspaceContext.Provider>
+  return (
+    <OpsWorkspaceContext.Provider value={value}>
+      <RequestInstanceContext.Provider value={selectedInstanceID}>{children}</RequestInstanceContext.Provider>
+    </OpsWorkspaceContext.Provider>
+  )
 }
 
 export function useOpsWorkspace() {

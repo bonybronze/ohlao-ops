@@ -34,11 +34,11 @@ export function DetachedInstanceHome({ site, loading }: { site: OwnedSite | null
       await snapshot.refetch()
     },
     loading: snapshot.fetching,
-    successMessage: "副站首页已刷新",
+    successMessage: "NewAPI 首页已刷新",
   })
 
   if (loading || (isNewAPI && snapshot.loading && !snapshot.data)) {
-    return <StateCard title="正在读取副站数据" detail="" />
+    return <StateCard title={`正在读取 ${site?.name || "NewAPI 主站"} 数据`} detail="" />
   }
   if (!site) return <StateCard title="实例不存在" detail="请重新选择实例。" />
   if (!isNewAPI) return <StateCard title={site.name} detail="该实例尚未接入独立数据源。" />
@@ -127,7 +127,7 @@ export function DetachedInstanceHome({ site, loading }: { site: OwnedSite | null
 
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
         <Card className="ops-surface rounded-[var(--ui-panel-radius)] border shadow-none">
-          <CardHeader><CardTitle className="text-sm">副站渠道</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="text-sm">NewAPI 渠道</CardTitle></CardHeader>
           <CardContent className="px-0">
             <Table>
               <TableHeader className="bg-muted/35">
@@ -188,7 +188,7 @@ export function DetachedInstanceHome({ site, loading }: { site: OwnedSite | null
                 {(data.channels ?? []).length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={canWrite ? 5 : 4} className="h-28 text-center text-muted-foreground">
-                      副站当前没有渠道
+                      本站当前没有渠道
                     </TableCell>
                   </TableRow>
                 ) : null}
@@ -214,7 +214,7 @@ export function DetachedInstanceHome({ site, loading }: { site: OwnedSite | null
                     <TableCell className="pr-4 text-right font-mono text-xs tabular-nums">{money(item.amount)}</TableCell>
                   </TableRow>
                 ))}
-                {(data.recent_usage ?? []).length === 0 ? <TableRow><TableCell colSpan={4} className="h-28 text-center text-muted-foreground">副站当前没有客户调用</TableCell></TableRow> : null}
+                {(data.recent_usage ?? []).length === 0 ? <TableRow><TableCell colSpan={4} className="h-28 text-center text-muted-foreground">本站当前没有客户调用</TableCell></TableRow> : null}
               </TableBody>
             </Table>
           </CardContent>
@@ -270,7 +270,7 @@ function DetachedHealthSummary({
   return (
     <Card className="ops-surface rounded-[var(--ui-panel-radius)] border shadow-none">
       <CardHeader className="pb-2">
-        <CardTitle className="text-sm font-semibold">副站运行摘要</CardTitle>
+        <CardTitle className="text-sm font-semibold">本站运行摘要</CardTitle>
         <p className="mt-1 text-xs text-muted-foreground">只展示当前 NewAPI 实例结论，渠道明细保留在下方。</p>
       </CardHeader>
       <CardContent className="grid grid-cols-2 gap-2 pt-0 md:grid-cols-4">

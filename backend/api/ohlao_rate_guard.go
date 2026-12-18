@@ -107,11 +107,11 @@ func RunOHLaoRateMarginGuard(ctx context.Context, d *Deps) (runErr error) {
 		return err
 	}
 	markOHLaoRateGuardExemptions(accounts, exemptAccounts)
-	monitored, err := d.Channels.ListMonitorEnabled()
+	monitored, err := d.Channels.ForInstance("main").ListMonitorEnabled()
 	if err != nil {
 		return err
 	}
-	allChannels, listErr := d.Channels.List()
+	allChannels, listErr := d.Channels.ForInstance("main").List()
 	if listErr != nil {
 		allChannels = monitored
 	}

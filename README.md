@@ -1,7 +1,7 @@
 # OHLao OPS · API 中转站运维工作台
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Release: v1.11.1](https://img.shields.io/badge/Release-v1.11.1-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.11.1)
+[![Release: v1.11.2](https://img.shields.io/badge/Release-v1.11.2-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.11.2)
 [![Verify OPS](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml)
 [![GHCR](https://img.shields.io/badge/GHCR-amd64%20%7C%20arm64-20856E)](https://github.com/margetrp-hub/ohlao-ops/pkgs/container/ohlao-ops)
 ![QQ 交流群 260789529](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-260789529-12B7F5.svg)
@@ -10,7 +10,7 @@
 
 [快速部署](#快速部署) · [选择主站与号池](#选择主站与号池) · [接入备用货源](#接入备用货源) · [分站核账](#分站核账) · [界面预览](#界面预览) · [文档与版本记录](#文档与版本记录)
 
-![双主站综合总览，演示数据展示两站客户收入、已归属成本与待分配金额](docs/images/dual-site-overview.png)
+![OPS 工作台](docs/images/theme-liquid-glass.png)
 
 ## 选择主站与号池
 
@@ -26,8 +26,14 @@
 
 - **单 NewAPI**　在顶栏添加 NewAPI 实例，配置 Admin API 凭据即可管理渠道，无需部署 Sub2API。PostgreSQL 直连可用于只读查看。详见 [NewAPI 接入指南](docs/newapi-integration.md)。
 - **单 Sub2API**　连接主站 PostgreSQL 读取业务数据，按需配置 Admin API 以执行账号和分组变更。详见 [Sub2API 接入指南](docs/sub2api-integration.md)。
-- **双主站**　在顶栏切换当前主站。临时断线会保留选择，双站汇总在只读的「综合总览」查看。主站和号池即使同域，也应分别登记用途和凭据。
+- **双主站**　在顶栏切换当前主站。临时断线会保留选择。切站时保留两站都支持的功能页，并清除上一站的筛选条件。主站和号池即使同域，也应分别登记用途和凭据。
 - **只监测上游**　暂时没有销售主站时，可以先在「渠道管理」添加上游，查看余额、密钥、模型价格、充值与告警。
+
+### 渠道归属与升级
+
+在目标主站下添加上游渠道。两站可分别登记同名渠道，使用各自的账号与密钥。连接器类型只决定上游协议。切换、停用或重启不会把渠道转给另一站。若两站配置了同一个外部上游账号，对该外部账号的操作仍会影响双方，完全隔离请分配独立账号。号池可通过显式绑定分站核账，绑定不会授予另一站管理该渠道的权限。
+
+首次升级前备份 OPS 数据库。旧渠道优先按已有明确的号池关联或在用、备用货源归属。缺少唯一归属时，单站归当前站，双站沿用 Sub2API。升级后请在各站复核渠道清单。单站调用渠道接口可省略实例头，双站缺失或指定未启用的站点会返回 409。
 
 ## 接入备用货源
 
@@ -47,12 +53,9 @@
 
 | 想了解的问题 | 去哪里看 | 如何读数 |
 | --- | --- | --- |
-| 两站一共收了多少，哪些成本还没分清？ | 综合总览 `/overview` | 只合计已核客户收入。上游成本按渠道和日期去重，优先采用日账，缺少日账时使用已采集流水 |
 | 某个渠道是否亏损？ | 经营总览 `/analysis`、渠道毛利排行 `/analysis/channels` | 分开查看客户扣费、内部自用与折后成本，检查缺失或估算的成本 |
 | 充值现金流与实际消耗为什么不同？ | 历史日结 `/ledger`、充值汇总 `/ledger/recharges` | 分开核对用量、充值和外购。Sub2API 另有套餐账、日结快照与重采差额 |
 | 上游计费是否符合约定？ | 上游倍率核验 `/channels/pricing` | 优先匹配请求编号，结合模型与双向唯一匹配核对交易，避免将相似请求重复归因 |
-
-**如何读首图**　两站已归属成本分别为 `437.33` 和 `328.40` 美元，另有 `46.92` 美元待分配，合计 `812.65` 美元。共享 Key 归属冲突、日账与明细不符时，差额留待核实。综合总览不含未采集记录、手工号池成本和外购支出，不能据此直接计算净利润。首图和货源图均使用演示数据。
 
 ## 日常运维
 
@@ -75,7 +78,7 @@ cd ohlao-ops
 cp .env.example .env
 ```
 
-编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/margetrp-hub/ohlao-ops:v1.11.1`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
+编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/margetrp-hub/ohlao-ops:v1.11.2`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
 
 ```sh
 docker compose pull
@@ -93,7 +96,6 @@ curl -fsS http://127.0.0.1:8418/healthz
 <details>
 <summary>工作台、渠道核验、调度和经营分析</summary>
 
-![OPS 工作台](docs/images/theme-liquid-glass.png)
 ![上游倍率实扣核验](docs/images/upstream-pricing-cards.png)
 
 | 运行总览 | 分时监控 |
@@ -116,9 +118,10 @@ curl -fsS http://127.0.0.1:8418/healthz
 
 
 <details>
-<summary>历史版本更新记录（v1.1.0 ~ v1.11.1）</summary>
+<summary>历史版本更新记录（v1.1.0 ~ v1.11.2）</summary>
 
-- **v1.11.1** 修复主站配置测试遗留的数据库地址覆盖，确保九种组合只连接隔离测试库。升级时请直接选择此版本，v1.11.0 未发布镜像。
+- **v1.11.2** 统一从顶栏切换主站，旧总览链接返回工作台。按主站隔离上游渠道、密钥、报价、同步、备用货源与浏览器缓存。双站调用渠道 API 时通过 `X-OPS-Instance` 指定 `main` 或 `site:<id>`。
+- **v1.11.1** 修复主站配置测试遗留的数据库地址覆盖，确保九种组合只连接隔离测试库。v1.11.0 未发布镜像。
 - **v1.11.0** 单 NewAPI、单 Sub2API 及双主站按实例管理货源与上游号池。新增分站核账、存量货源发现、模型覆盖和保守毛利校验。NewAPI 支持复用或创建停用渠道、撤回备用和独立审批放量。详见[接入指南](docs/newapi-integration.md)。
 - **v1.10.1** 安全防护中心降噪与精准归因升级：① **在线充值 `PAY-*` 兑换码误报消除**：排除 `redeem_codes` 中由 Sub2API 在线支付回调自动写入且可与 `payment_orders` 同用户 `COMPLETED/PAID/REFUNDED` 订单（含金额与赠金上限）交叉核验通过的 `PAY-*` 正常充值入账记录，避免大额在线充值被误报为「高额兑换码变动」；若存在无匹配已完成订单或金额不符的孤立 `PAY-*` 记录则升级为高危告警（`unmatched_payment_redeem`），并修正大额订单说明文案中的订单号格式。② **陌生 IP 关联 `audit_logs` 与已禁用账号状态**：关联 `audit_logs` 历史成功登录以区分活跃老客户与陌生 IP（活跃老客户 `<60/min` 失效 Key 重试归类为 `old_client_retry` 不拉响爆破告警，`≥60/min` 标记为 `old_client_burst` 慎封提示并展示绿色「关联活跃用户」徽标；已禁用/已删除账号绝不参与豁免）；登录爆破联动 `users.status` 与软删除状态，非管理员禁用/删除账号降级为 `info` 并弱化徽标；放宽 UA 采集长度（`64 → 160`）并收紧浏览器 UA 疑似撞破判定（`≥12 且 >2×成功`）以减少正常用户重复登录误报。
 

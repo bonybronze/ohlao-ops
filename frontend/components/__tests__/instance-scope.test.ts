@@ -23,11 +23,10 @@ describe("主站和共享号池", () => {
   }
   it("禁用站点和旧号池不进入主站列表", () => {
     expect(resolveWorkspaceID("main", [{ ...primary, enabled: false }, { ...primary, id: 8, site_role: "", name: "NewAPI 号池" }])).toBe("unconfigured")
-    expect(workspaceRouteAvailable("/autopilot", false, true)).toBe(true)
-    expect(workspaceRouteAvailable("/autopilot", false, false)).toBe(true)
-    expect(workspaceRouteAvailable("/scheduler", false, true)).toBe(false)
-    expect(workspaceRouteAvailable("/overview", false, true)).toBe(true)
-    expect(workspaceRouteAvailable("/overview", true, false)).toBe(false)
-    expect(workspaceRouteAvailable("/pools", false, false)).toBe(true)
+    expect(workspaceRouteAvailable("/autopilot", false)).toBe(true)
+    expect(workspaceRouteAvailable("/scheduler", false)).toBe(false)
+    expect(workspaceRouteAvailable("/overview", false)).toBe(false)
+    expect(workspaceRouteAvailable("/overview", true)).toBe(false)
+    expect(workspaceRouteAvailable("/pools", false)).toBe(true)
   })
 })

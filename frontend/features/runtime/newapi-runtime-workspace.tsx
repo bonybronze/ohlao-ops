@@ -64,7 +64,7 @@ export function NewAPIRuntimeWorkspace({
       await snapshot.refetch()
     },
     loading: snapshot.loading || snapshot.fetching,
-    successMessage: "副站监控已刷新",
+    successMessage: "NewAPI 监控已刷新",
   })
 
   async function toggleChannelStatus(channelID: number, currentStatus: number, name: string) {

@@ -65,6 +65,7 @@ export type NotificationEvent =
   | "autopilot_blast_breaker"
 
 export interface Channel {
+  instance_id?: string
   id: number
   name: string
   type: ChannelType

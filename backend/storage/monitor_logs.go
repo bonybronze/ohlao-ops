@@ -8,6 +8,9 @@ import (
 
 type MonitorLogs struct{ db *gorm.DB }
 
+func (r *MonitorLogs) ForInstance(id string) *MonitorLogs {
+	return NewMonitorLogs(InstanceRows(r.db, id))
+}
 func NewMonitorLogs(db *gorm.DB) *MonitorLogs { return &MonitorLogs{db: db} }
 
 func (r *MonitorLogs) Append(l *MonitorLog) error {

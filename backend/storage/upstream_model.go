@@ -76,8 +76,8 @@ type UpstreamModel struct {
 	OfficialJSON string `gorm:"type:text"`
 	RawJSON      string `gorm:"type:text"`
 
-	ChangeStatus    string     `gorm:"size:24;index;index:idx_upstream_model_ch_change"`
-	ChangeSummary   string     `gorm:"type:text"`
+	ChangeStatus    string `gorm:"size:24;index;index:idx_upstream_model_ch_change"`
+	ChangeSummary   string `gorm:"type:text"`
 	PrevGroupRatio  float64
 	PrevInputPrice  float64
 	PrevOutputPrice float64
@@ -132,6 +132,9 @@ func (d *UpstreamModelDiffSummary) Add(other UpstreamModelDiffSummary) {
 // UpstreamModels 上游模型广场仓储。
 type UpstreamModels struct{ db *gorm.DB }
 
+func (s *UpstreamModels) ForInstance(id string) *UpstreamModels {
+	return NewUpstreamModels(InstanceRows(s.db, id))
+}
 func NewUpstreamModels(db *gorm.DB) *UpstreamModels { return &UpstreamModels{db: db} }
 
 // ReplaceChannel 用一次抓取结果整体替换某个渠道的模型清单，并自动计算与上一轮快照的变更。

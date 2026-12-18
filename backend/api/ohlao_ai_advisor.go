@@ -1059,7 +1059,7 @@ func loadAIAdvisorChannelDiscounts(ctx context.Context, db *gorm.DB) (map[string
 		return byName, byHost
 	}
 	var channels []storage.Channel
-	if err := db.WithContext(ctx).Where("archived_at IS NULL").Find(&channels).Error; err != nil {
+	if err := db.WithContext(ctx).Where("instance_id = ? AND archived_at IS NULL", "main").Find(&channels).Error; err != nil {
 		return byName, byHost
 	}
 	for _, ch := range channels {

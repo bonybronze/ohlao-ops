@@ -177,16 +177,21 @@ func scanSupplyCatalog(ctx context.Context, d *Deps, sub *sql.DB, target OHLaoGr
 	var models []storage.UpstreamModel
 	var keys []storage.OHLaoUpstreamKeySnapshot
 	var entries []storage.OHLaoSupplyEntry
-	if err = db.Where("archived_at is null").Find(&channels).Error; err != nil {
+	owner := "main"
+	if siteID != 0 {
+		owner = ownedInstanceID(siteID)
+	}
+	rows := storage.InstanceRows(db, owner)
+	if err = db.Where("instance_id = ? AND archived_at is null", owner).Find(&channels).Error; err != nil {
 		return nil, err
 	}
-	if err = db.Order("channel_id,model_name").Find(&rates).Error; err != nil {
+	if err = rows.Order("channel_id,model_name").Find(&rates).Error; err != nil {
 		return nil, err
 	}
-	if err = db.Select("channel_id,group_name,group_id,model_name,billing_kind,group_ratio,fetched_at").Order("channel_id,group_name,model_name").Find(&models).Error; err != nil {
+	if err = rows.Select("channel_id,group_name,group_id,model_name,billing_kind,group_ratio,fetched_at").Order("channel_id,group_name,model_name").Find(&models).Error; err != nil {
 		return nil, err
 	}
-	if err = db.Order("channel_id,upstream_key_id").Find(&keys).Error; err != nil {
+	if err = rows.Order("channel_id,upstream_key_id").Find(&keys).Error; err != nil {
 		return nil, err
 	}
 	if err = db.Where("site_id=? and group_id=?", siteID, gid).Find(&entries).Error; err != nil {

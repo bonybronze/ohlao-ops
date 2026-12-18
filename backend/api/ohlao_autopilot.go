@@ -839,11 +839,11 @@ func buildOHLaoGroupEconomicsMatrix(
 		for _, ct := range contracts {
 			contractsByGroup[ct.GroupID] = ct
 		}
-		if err := opsDB.WithContext(ctx).Where("upstream_status = 1 AND missing_streak = 0 AND health_flag NOT IN ?", []string{"disabled", "removed"}).Find(&keySnapshots).Error; err != nil {
+		if err := storage.InstanceRows(opsDB.WithContext(ctx), "main").Where("upstream_status = 1 AND missing_streak = 0 AND health_flag NOT IN ?", []string{"disabled", "removed"}).Find(&keySnapshots).Error; err != nil {
 			return nil, err
 		}
 		var channels []storage.Channel
-		if opsDB.WithContext(ctx).Where("archived_at IS NULL").Find(&channels).Error == nil {
+		if opsDB.WithContext(ctx).Where("instance_id = ? AND archived_at IS NULL", "main").Find(&channels).Error == nil {
 			for _, ch := range channels {
 				qRate := effectiveChannelQuotaCNYRate(ch, defaultQuotaCNY)
 				factor := effectiveChannelDiscountRate(ch.DiscountRate)
@@ -1402,7 +1402,7 @@ func RunOHLaoAutopilotCycle(ctx context.Context, d *Deps, trigger string) (ohlao
 				if exempt, exErr := loadOHLaoRateGuardExemptAccountIDs(ctx, d.DB); exErr == nil {
 					markOHLaoRateGuardExemptions(accounts, exempt)
 				}
-				if channels, chErr := d.Channels.ListMonitorEnabled(); chErr == nil {
+				if channels, chErr := d.Channels.ForInstance("main").ListMonitorEnabled(); chErr == nil {
 					prefetchedRateItems, _ = buildOHLaoRateMonitorItems(ctx, d, channels, accounts, nil)
 				}
 			}
@@ -1779,7 +1779,7 @@ func runRealCostSurgeBreakerWithPrefetch(
 			return 0, 0
 		}
 		markOHLaoRateGuardExemptions(accounts, exempt)
-		channels, err := d.Channels.ListMonitorEnabled()
+		channels, err := d.Channels.ForInstance("main").ListMonitorEnabled()
 		if err != nil {
 			return 0, 0
 		}

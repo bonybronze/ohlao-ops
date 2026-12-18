@@ -23,7 +23,7 @@ func registerRates(g *gin.RouterGroup, d *Deps) {
 			fail(c, http.StatusBadRequest, err)
 			return
 		}
-		list, total, err := d.Rates.ListChangesPage(channelID, page, pageSize)
+		list, total, err := d.Rates.ForInstance(requestOwner(c)).ListChangesPage(channelID, page, pageSize)
 		if err != nil {
 			fail(c, http.StatusInternalServerError, err)
 			return

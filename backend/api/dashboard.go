@@ -33,7 +33,7 @@ type dashboardChannelStat struct {
 }
 
 func dashboardSummary(c *gin.Context, d *Deps) {
-	channels, err := d.Channels.List()
+	channels, err := d.Channels.ForInstance(requestOwner(c)).List()
 	if err != nil {
 		fail(c, http.StatusInternalServerError, err)
 		return
@@ -78,7 +78,7 @@ func dashboardSummary(c *gin.Context, d *Deps) {
 		}
 	}
 
-	recentChanges, err := d.Rates.ListChanges(0, 10)
+	recentChanges, err := d.Rates.ForInstance(requestOwner(c)).ListChanges(0, 10)
 	if err != nil {
 		fail(c, http.StatusInternalServerError, err)
 		return
@@ -86,7 +86,7 @@ func dashboardSummary(c *gin.Context, d *Deps) {
 	loc := ohlaoBillingLocation()
 	now := time.Now().In(loc)
 	dayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
-	todayRateChangeCount, err := d.Rates.CountChangesBetween(dayStart, now)
+	todayRateChangeCount, err := d.Rates.ForInstance(requestOwner(c)).CountChangesBetween(dayStart, now)
 	if err != nil {
 		fail(c, http.StatusInternalServerError, err)
 		return
@@ -110,7 +110,7 @@ func dashboardSummary(c *gin.Context, d *Deps) {
 
 func dashboardBalanceTrend(c *gin.Context, d *Deps) {
 	days := dashboardTrendDays(c)
-	trend, err := d.Rates.AggregateBalanceTrend(days)
+	trend, err := d.Rates.ForInstance(requestOwner(c)).AggregateBalanceTrend(days)
 	if err != nil {
 		fail(c, http.StatusInternalServerError, err)
 		return
@@ -120,7 +120,7 @@ func dashboardBalanceTrend(c *gin.Context, d *Deps) {
 
 func dashboardCostTrend(c *gin.Context, d *Deps) {
 	days := dashboardTrendDays(c)
-	trend, err := d.Rates.AggregateCostTrend(days)
+	trend, err := d.Rates.ForInstance(requestOwner(c)).AggregateCostTrend(days)
 	if err != nil {
 		fail(c, http.StatusInternalServerError, err)
 		return

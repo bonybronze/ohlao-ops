@@ -15,8 +15,7 @@ export default function ChannelsPage() {
   const changes = useRateChanges(1, 8)
   const announcements = useAnnouncements(1, 100)
 
-  const allChannels = channels.data ?? []
-  const siteScopedChannels = allChannels
+  const siteScopedChannels = channels.data ?? []
   const siteScopedChannelIDs = useMemo(() => siteScopedChannels.map((channel) => channel.id), [siteScopedChannels])
 
   const { refreshing: manualRefreshing, triggerRefresh: refreshActivity } = useManualRefresh({
@@ -37,7 +36,7 @@ export default function ChannelsPage() {
       <PageHeader
         icon={<Server className="size-4" />}
         title="渠道列表"
-        description={`全站共享 · 共 ${siteScopedChannels.length} 个上游渠道与实时上游动态`}
+        description={`当前主站 · 共 ${siteScopedChannels.length} 个上游渠道与实时上游动态`}
         actions={
           <>
             <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs">
@@ -65,7 +64,7 @@ export default function ChannelsPage() {
             channelsLoading={channels.loading}
             channelsFetching={channels.fetching}
             channelsError={channels.error}
-            scopeLabel="共享上游"
+            scopeLabel="本站上游"
             isMainScope
             onLocalRefresh={() => channels.refetch()}
           />
@@ -74,7 +73,7 @@ export default function ChannelsPage() {
           <UpstreamActivityCard
             announcements={scopedAnnouncementItems}
             changes={scopedChangeItems}
-            channels={allChannels}
+            channels={siteScopedChannels}
             loading={manualRefreshing}
             onRefresh={refreshActivity}
           />

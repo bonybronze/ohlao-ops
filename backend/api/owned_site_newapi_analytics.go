@@ -671,7 +671,7 @@ func buildOwnedSiteNewAPIAnalysis(
 	// Load OPS upstream channels, daily costs, external costs, and recharge outflows for cost matching.
 	opsChannels := []storage.Channel{}
 	if d != nil && d.Channels != nil {
-		if list, err := d.Channels.List(); err == nil {
+		if list, err := d.Channels.ForInstance(ownedInstanceID(site.ID)).List(); err == nil {
 			opsChannels = list
 		}
 	}
@@ -697,7 +697,8 @@ func buildOwnedSiteNewAPIAnalysis(
 
 	if !shared && d != nil && d.DB != nil {
 		var costRows []storage.ChannelCostDaily
-		if err := d.DB.WithContext(ctx).
+		rows := storage.InstanceRows(d.DB.WithContext(ctx), ownedInstanceID(site.ID))
+		if err := rows.
 			Where("cost_date >= ? AND cost_date <= ?", dr.StartDate, dr.EndDate).
 			Find(&costRows).Error; err == nil {
 			for _, cr := range costRows {
@@ -722,7 +723,7 @@ func buildOwnedSiteNewAPIAnalysis(
 		}
 
 		var rechargeSnaps []storage.ChannelRechargeSnapshot
-		if err := d.DB.WithContext(ctx).
+		if err := rows.
 			Where("sampled_at >= ? AND sampled_at < ? AND delta_amount > 0", dr.StartTime, dr.EndTime).
 			Find(&rechargeSnaps).Error; err == nil {
 			for _, rs := range rechargeSnaps {

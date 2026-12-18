@@ -55,6 +55,7 @@ type channelKeyUpstreamGroupItem struct {
 }
 
 type channelKeyWorkspaceItem struct {
+	newAPIKeyLink
 	connector.APIKey
 	KeyMaskedView  string                    `json:"key_masked_view"`
 	LinkedAccounts []channelKeyLinkedAccount `json:"linked_accounts"`
@@ -287,7 +288,9 @@ func getChannelKeysWorkspace(c *gin.Context, d *Deps) {
 
 	canWrite := false
 	writeDisabledReason := ""
-	if sub2api.WriteDisabled() {
+	if requestOwner(c) != "main" {
+		writeDisabledReason = "请在智能调控中按本站销售组接入渠道"
+	} else if sub2api.WriteDisabled() {
 		writeDisabledReason = "已开启 SUB2API_SCHEDULER_WRITE_DISABLED 只读保护，仅允许查看"
 	} else if !subConnected {
 		writeDisabledReason = "主站 Sub2API 数据库未连接"
@@ -318,6 +321,11 @@ func getChannelKeysWorkspace(c *gin.Context, d *Deps) {
 		linkedByKeyID[matchedKey.ID] = append(linkedByKeyID[matchedKey.ID], toChannelKeyLinkedAccount(row, matchSource, subGroupMeta))
 	}
 
+	links, linkErr := newAPIKeyLinks(ctx, d)
+	if linkErr != nil {
+		fail(c, 500, linkErr)
+		return
+	}
 	items := make([]channelKeyWorkspaceItem, 0, len(upstreamKeys))
 	syncedCount := 0
 	for _, rawKey := range upstreamKeys {
@@ -334,10 +342,12 @@ func getChannelKeysWorkspace(c *gin.Context, d *Deps) {
 			linked = []channelKeyLinkedAccount{}
 		}
 		sort.Slice(linked, func(i, j int) bool { return linked[i].ID < linked[j].ID })
-		if len(linked) > 0 {
+		link := links[upstreamKeyRef{id, k.ID}]
+		if len(linked) > 0 || len(link.Channels) > 0 {
 			syncedCount++
 		}
 		items = append(items, channelKeyWorkspaceItem{
+			newAPIKeyLink:  link,
 			APIKey:         k,
 			KeyMaskedView:  maskedView,
 			LinkedAccounts: linked,

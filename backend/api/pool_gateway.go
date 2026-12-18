@@ -58,7 +58,7 @@ func validatePoolBindings(d *Deps, site *storage.OwnedSite) error {
 			if d.Channels == nil {
 				return errors.New("渠道列表不可用")
 			}
-			if _, err := d.Channels.FindByID(b.ChannelID); err != nil {
+			if _, err := d.Channels.ForInstance(b.InstanceID).FindByID(b.ChannelID); err != nil {
 				return fmt.Errorf("OPS 渠道 #%d 不可用", b.ChannelID)
 			}
 		}

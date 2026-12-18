@@ -1064,11 +1064,11 @@ export function ChannelCards({
           <p className="text-sm text-muted-foreground">
             {effectiveIsMainScope
               ? "还没有任何渠道。"
-              : `当前实例「${effectiveScopeLabel || "副站"}」暂无绑定渠道。`}
+              : `当前实例「${effectiveScopeLabel || "NewAPI"}」暂无绑定渠道。`}
           </p>
           {!effectiveIsMainScope ? (
             <p className="mt-1 text-xs text-muted-foreground">
-              添加渠道时将连接器地址设为对应副站域名与路径即可自动归属到此实例。
+              在当前主站添加上游渠道，渠道将归属此主站。
             </p>
           ) : null}
           <div className="mt-3 flex flex-wrap items-center justify-center gap-2">

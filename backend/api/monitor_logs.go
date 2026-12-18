@@ -19,7 +19,7 @@ func registerMonitorLogs(g *gin.RouterGroup, d *Deps) {
 			channelID = uint(id)
 		}
 		limit, _ := strconv.Atoi(c.DefaultQuery("limit", "100"))
-		list, err := d.MonLogs.List(channelID, limit)
+		list, err := d.MonLogs.ForInstance(requestOwner(c)).List(channelID, limit)
 		if err != nil {
 			fail(c, http.StatusInternalServerError, err)
 			return

@@ -2,7 +2,7 @@
  * SSE 流读取：用 fetch 而非 EventSource，以便附带 Authorization Bearer 头。
  */
 
-import { getToken, notifyUnauthorizedIfTokenMatches } from "@/lib/api"
+import { getRequestInstance, getToken, notifyUnauthorizedIfTokenMatches } from "@/lib/api"
 import { withAppBase } from "@/lib/base-path"
 
 export type ProgressStage =
@@ -45,6 +45,7 @@ async function streamSSE(
 ): Promise<void> {
   const { onEvent, signal } = options
   const requestToken = getToken()
+  const instance = getRequestInstance()
   const url = path.startsWith("http")
     ? path
     : path.startsWith("/api")
@@ -54,6 +55,7 @@ async function streamSSE(
     method: "POST",
     headers: {
       Accept: "text/event-stream",
+      ...(instance ? { "X-OPS-Instance": instance } : {}),
       ...(options.body !== undefined ? { "Content-Type": "application/json" } : {}),
       ...(requestToken ? { Authorization: `Bearer ${requestToken}` } : {}),
     },

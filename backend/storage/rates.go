@@ -2,13 +2,19 @@ package storage
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
 
-type Rates struct{ db *gorm.DB }
+type Rates struct {
+	db    *gorm.DB
+	owner string
+}
+
+func (r *Rates) ForInstance(id string) *Rates { return &Rates{db: InstanceRows(r.db, id), owner: id} }
 
 func NewRates(db *gorm.DB) *Rates { return &Rates{db: db} }
 
@@ -909,6 +915,10 @@ ORDER BY day`, dayExpr, valueColumn, dayExpr, table)
 		return nil, false, fmt.Errorf("unsupported trend database: %s", r.db.Dialector.Name())
 	}
 
+	if r.owner != "" {
+		query = strings.Replace(query, "\n  WHERE ", "\n  WHERE channel_id IN (SELECT id FROM channels WHERE instance_id = ? AND archived_at IS NULL) AND ", 1)
+		args = append([]any{r.owner}, args...)
+	}
 	var rows []dailyLatestValue
 	if err := r.db.Raw(query, args...).Scan(&rows).Error; err != nil {
 		return nil, false, err

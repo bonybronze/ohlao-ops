@@ -44,7 +44,7 @@ import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import { useTriggerRefresh } from "@/lib/refresh-context"
 import { useManualRefresh } from "@/lib/use-manual-refresh"
 import { useAppVersion, useChannels, useMainInstanceConfig, useOwnedSites, useSystemCapabilities } from "@/lib/queries"
-import type { Channel, ChannelType, OwnedSite } from "@/lib/api-types"
+import type { ChannelType, OwnedSite } from "@/lib/api-types"
 import { channelTypeLabel, relativeTime } from "@/lib/format"
 import { workspaceInstances } from "@/lib/instance-scope"
 import { toast } from "sonner"
@@ -60,7 +60,6 @@ interface HeaderInstance {
   id: string
   name: string
   type: HeaderInstanceType
-  channelCount: number
   enabled?: boolean
   connected?: boolean
   lastError?: string
@@ -86,14 +85,13 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
   const isDarkTheme = resolvedTheme === "dark"
   const location = useLocation()
   const navigate = useNavigate()
-  const overview = location.pathname === "/overview"
   const { username, authDisabled, logout } = useAuth()
   const { openAddSite, openAddPool, openEditSite } = useAddOwnedSite()
   const { selectedInstanceID, selectInstance: setSelectedInstanceID } = useOpsWorkspace()
   const refresh = useTriggerRefresh()
   const channels = useChannels()
   const ownedSites = useOwnedSites()
-  const mainInstanceConfig = useMainInstanceConfig()
+  const mainInstanceConfig = useMainInstanceConfig(selectedInstanceID === "main" || selectedInstanceID === "unconfigured")
   const appVersion = useAppVersion()
   const capabilities = useSystemCapabilities()
   const [appearanceOpen, setAppearanceOpen] = useState(false)
@@ -114,10 +112,10 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
   const updateURL = safeExternalURL(appVersion.data?.release_url) || safeExternalURL(appVersion.data?.repo_url)
   const repoURL = safeExternalURL(appVersion.data?.repo_url) || "https://github.com/margetrp-hub/ohlao-ops"
   const sub2apiConnected = capabilities.data?.sub2api_connected ?? false
-  const { sub2, newapi, dual } = workspaceInstances(ownedSites.data ?? [], capabilities.data)
+  const { sub2, newapi } = workspaceInstances(ownedSites.data ?? [], capabilities.data)
   const current = newapi.find(site => `site:${site.id}` === selectedInstanceID)
   const connected = current ? !current.last_error && Boolean(current.collector_secret_configured || current.last_checked_at) : sub2apiConnected
-  const statusText = overview ? "综合总览 · 只读" : current ? (current.last_error ? "NewAPI 异常" : "NewAPI 已配置") : sub2apiConnected ? "Sub2API 已连接" : "Sub2API 未连接"
+  const statusText = current ? (current.last_error ? "NewAPI 异常" : "NewAPI 已配置") : sub2apiConnected ? "Sub2API 已连接" : "Sub2API 未连接"
 
   function handleAppearanceOpenChange(nextOpen: boolean) {
     if (nextOpen) {
@@ -152,7 +150,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
     return best
   }, [channels.data])
 
-  const instances = buildHeaderInstances(newapi, channels.data ?? [], sub2, mainInstanceName, sub2apiConnected)
+  const instances = buildHeaderInstances(newapi, sub2, mainInstanceName, sub2apiConnected)
   const selectedInstance = instances.find(item => item.id === selectedInstanceID) ?? instances[0]
 
   const { refreshing: syncing, triggerRefresh: handleRefresh } = useManualRefresh({
@@ -167,7 +165,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
 
   function selectInstance(id: string) {
     setSelectedInstanceID(id)
-    if (overview) navigate("/")
+    if (id !== selectedInstanceID && (location.search || location.hash)) navigate(location.pathname, { replace: true })
   }
 
   function editCurrentInstance() {
@@ -263,16 +261,16 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
                 size="sm"
                 className="h-8 w-full min-w-0 max-w-full shrink justify-between gap-2 rounded-[var(--ui-radius)] border-border/60 bg-background/55 px-2.5 text-left shadow-none hover:bg-background/85 sm:w-auto sm:min-w-[132px] sm:max-w-[210px] sm:justify-start sm:px-2.5 xl:max-w-[280px]"
                 disabled={!selectedInstance}
-                aria-label={`选择平台实例：${overview ? "综合总览" : selectedInstance?.name ?? "读取中"}`}
+                aria-label={`选择平台实例：${selectedInstance?.name ?? "读取中"}`}
               >
                 <span className="flex min-w-0 items-center gap-1.5 sm:gap-2">
                   <span className="hidden shrink-0 text-[0.75rem] font-normal text-muted-foreground xl:inline">实例</span>
                   {selectedInstance ? (
                     <>
-                      <span className={cn("size-1.5 shrink-0 rounded-full", overview ? "bg-muted-foreground" : instanceDotClass(selectedInstance))} />
-                      <span className="min-w-0 truncate text-xs font-medium">{overview ? "综合总览" : selectedInstance.name}</span>
-                      <span className="hidden shrink-0 text-[0.75rem] text-muted-foreground xl:inline">{overview ? "只读" : instanceTypeLabel(selectedInstance.type)}</span>
-                      {!overview && <span className="shrink-0 font-mono text-[0.75rem] text-muted-foreground sm:hidden md:inline">{channels.data ? selectedInstance.channelCount : "—"}</span>}
+                      <span className={cn("size-1.5 shrink-0 rounded-full", instanceDotClass(selectedInstance))} />
+                      <span className="min-w-0 truncate text-xs font-medium">{selectedInstance.name}</span>
+                      <span className="hidden shrink-0 text-[0.75rem] text-muted-foreground xl:inline">{instanceTypeLabel(selectedInstance.type)}</span>
+                      <span className="shrink-0 font-mono text-[0.75rem] text-muted-foreground sm:hidden md:inline">{channels.data ? channels.data.length : "—"}</span>
                     </>
                   ) : <span className="text-xs text-muted-foreground">实例</span>}
                 </span>
@@ -281,13 +279,10 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-80 max-w-[calc(100vw-2rem)]">
               <DropdownMenuLabel className="text-xs text-muted-foreground">选择平台实例</DropdownMenuLabel>
-              <DropdownMenuItem className="cursor-pointer gap-2 text-xs" disabled={!selectedInstance || overview} onSelect={editCurrentInstance}>
+              <DropdownMenuItem className="cursor-pointer gap-2 text-xs" disabled={!selectedInstance} onSelect={editCurrentInstance}>
                 <Pencil className="size-3.5" />编辑当前实例
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              {dual && <DropdownMenuItem className="cursor-pointer" onSelect={() => navigate("/overview")}>
-                综合总览 · 只读 {overview && <Check className="ml-auto size-4" />}
-              </DropdownMenuItem>}
               {instances.map((item) => (
                 <DropdownMenuItem key={item.id} className="cursor-pointer items-start gap-3 py-2" onSelect={() => selectInstance(item.id)}>
                   <span className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", instanceDotClass(item))} />
@@ -295,11 +290,11 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
                     <span className="block truncate text-sm font-medium">{item.name}</span>
                     <span className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
                       <span>{instanceTypeLabel(item.type)}</span>
-                      <span>{item.channelCount} 个共享上游</span>
+                      {item.id === selectedInstanceID && channels.data && <span>{channels.data.length} 个本站上游</span>}
                       <span>{instanceStatusText(item)}</span>
                     </span>
                   </span>
-                  {!overview && item.id === selectedInstanceID ? <Check className="mt-0.5 size-4 shrink-0" /> : null}
+                  {item.id === selectedInstanceID ? <Check className="mt-0.5 size-4 shrink-0" /> : null}
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>
@@ -343,7 +338,6 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
               variant="outline"
               size="sm"
               className="h-8 gap-1.5 rounded-[var(--ui-radius)] border-border/60 bg-background/55 px-2 text-xs shadow-none hover:bg-background/85 xl:px-2.5"
-              disabled={overview}
               onClick={poolPage ? openAddPool : openAddSite}
               aria-label={poolPage ? "新增监控项" : "添加实例"}
             >
@@ -364,7 +358,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
               <span
                 className={cn(
                   "size-2 shrink-0 rounded-full",
-                  connected && !overview ? "bg-success ops-status-live" : "bg-muted-foreground/50",
+                  connected ? "bg-success ops-status-live" : "bg-muted-foreground/50",
                 )}
                 aria-hidden="true"
               />
@@ -601,13 +595,13 @@ function readMainInstanceName() {
   return safeStorageGet(MAIN_INSTANCE_NAME_KEY) || DEFAULT_MAIN_INSTANCE_NAME
 }
 
-function buildHeaderInstances(sites: OwnedSite[], channels: Channel[], sub2: boolean, mainInstanceName: string, connected: boolean): HeaderInstance[] {
+function buildHeaderInstances(sites: OwnedSite[], sub2: boolean, mainInstanceName: string, connected: boolean): HeaderInstance[] {
   const result: HeaderInstance[] = sites.map(site => ({
-    id: `site:${site.id}`, name: site.name, type: "newapi", channelCount: channels.length,
+    id: `site:${site.id}`, name: site.name, type: "newapi",
     enabled: site.enabled, lastError: site.last_error, site,
   }))
   if (sub2 || result.length === 0) {
-    result.unshift({ id: "main", connected, name: sub2 ? mainInstanceName : "配置 Sub2API", type: "sub2api", channelCount: channels.length })
+    result.unshift({ id: "main", connected, name: sub2 ? mainInstanceName : "配置 Sub2API", type: "sub2api" })
   }
   return result
 }

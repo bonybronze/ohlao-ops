@@ -279,6 +279,9 @@ func TestKeyHubOverviewAndStandbyHTTPFlow(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	d := openTestSQLiteGorm(t)
 	now := time.Now()
+	if err := d.DB.Create(&storage.Channel{ID: 7, Name: "SIX"}).Error; err != nil {
+		t.Fatal(err)
+	}
 	if err := d.DB.Create(&storage.OHLaoUpstreamKeySnapshot{
 		ChannelID:            7,
 		UpstreamKeyID:        701,

@@ -172,7 +172,7 @@ func ohlaoRechargeLedger(c *gin.Context, d *Deps) {
 	}
 	includeArchived := strings.EqualFold(strings.TrimSpace(c.Query("include_archived")), "true")
 	channelIDs := parseChannelIDSet(c.Query("channel_ids"))
-	channels, err := d.Channels.List()
+	channels, err := d.Channels.ForInstance(requestOwner(c)).List()
 	if err != nil {
 		fail(c, http.StatusInternalServerError, err)
 		return
@@ -184,7 +184,7 @@ func ohlaoRechargeLedger(c *gin.Context, d *Deps) {
 	channelByID := make(map[uint]storage.Channel, len(channels))
 	if includeArchived {
 		var allChannels []storage.Channel
-		if err := d.DB.Order("sort_order DESC, id ASC").Find(&allChannels).Error; err == nil {
+		if err := d.DB.Where("instance_id = ?", requestOwner(c)).Order("sort_order DESC, id ASC").Find(&allChannels).Error; err == nil {
 			for _, channel := range allChannels {
 				channelByID[channel.ID] = channel
 			}
@@ -195,7 +195,8 @@ func ohlaoRechargeLedger(c *gin.Context, d *Deps) {
 	}
 
 	var totals []storage.ChannelRechargeTotal
-	totalQuery := d.DB.Order("channel_id asc")
+	idsForSite := d.DB.Model(&storage.Channel{}).Select("id").Where("instance_id = ?", requestOwner(c))
+	totalQuery := d.DB.Where("channel_id IN (?)", idsForSite).Order("channel_id asc")
 	if len(channelIDs) > 0 {
 		ids := make([]uint, 0, len(channelIDs))
 		for id := range channelIDs {
@@ -209,7 +210,7 @@ func ohlaoRechargeLedger(c *gin.Context, d *Deps) {
 	}
 
 	var items []storage.ChannelRechargeSnapshot
-	itemQuery := d.DB.Order("sampled_at DESC, id DESC")
+	itemQuery := d.DB.Where("channel_id IN (?)", idsForSite).Order("sampled_at DESC, id DESC")
 	if len(channelIDs) > 0 {
 		ids := make([]uint, 0, len(channelIDs))
 		for id := range channelIDs {
@@ -229,7 +230,7 @@ func ohlaoRechargeLedger(c *gin.Context, d *Deps) {
 	visibleChannelIDs := make(map[uint]struct{}, len(totals)+len(channels))
 	for _, total := range totals {
 		totalsByChannel[total.ChannelID] = total
-		if _, isActive := activeChannelByID[total.ChannelID]; isActive || includeArchived || len(channelIDs) > 0 {
+		if _, visible := channelByID[total.ChannelID]; visible {
 			visibleChannelIDs[total.ChannelID] = struct{}{}
 		}
 	}
@@ -274,7 +275,7 @@ func ohlaoRechargeLedger(c *gin.Context, d *Deps) {
 	items = visibleItems
 
 	var costRows []storage.ChannelCostDaily
-	costQuery := d.DB.Order("cost_date asc, channel_id asc")
+	costQuery := d.DB.Where("channel_id IN (?)", idsForSite).Order("cost_date asc, channel_id asc")
 	if len(channelIDs) > 0 {
 		ids := make([]uint, 0, len(channelIDs))
 		for id := range channelIDs {
@@ -326,7 +327,7 @@ func ohlaoRechargeLedger(c *gin.Context, d *Deps) {
 	if startDate != "" && end != nil {
 		closingBoundaryDate = end.Format("2006-01-02")
 		var boundaryRows []storage.ChannelReconciliationSnapshot
-		boundaryQuery := d.DB.Where("boundary_date IN ?", []string{startDate, closingBoundaryDate}).Order("sampled_at desc, id desc")
+		boundaryQuery := d.DB.Where("channel_id IN (?)", idsForSite).Where("boundary_date IN ?", []string{startDate, closingBoundaryDate}).Order("sampled_at desc, id desc")
 		if len(channelIDs) > 0 {
 			ids := make([]uint, 0, len(channelIDs))
 			for id := range channelIDs {
@@ -628,7 +629,7 @@ func ohlaoRechargeLedgerSync(c *gin.Context, d *Deps) {
 		return
 	}
 	channelIDs := parseChannelIDSet(c.Query("channel_ids"))
-	channels, err := d.Channels.List()
+	channels, err := d.Channels.ForInstance(requestOwner(c)).List()
 	if err != nil {
 		fail(c, http.StatusInternalServerError, err)
 		return
@@ -721,4 +722,3 @@ func ohlaoCollectRechargeLedger(ctx context.Context, d *Deps, channel *storage.C
 	}
 	return ledgerGetter.GetRechargeLedger(ctx, resolved, session)
 }
-

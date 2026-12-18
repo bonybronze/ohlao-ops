@@ -13,6 +13,28 @@ type Channels struct{ db *gorm.DB }
 
 func NewChannels(db *gorm.DB) *Channels { return &Channels{db: db} }
 
+// Empty is reserved for pre-migration rows. Channel ownership is immutable.
+func (c *Channel) BeforeCreate(_ *gorm.DB) error {
+	if c.InstanceID == "" {
+		c.InstanceID = "main"
+	}
+	return nil
+}
+
+func (r *Channels) ForInstance(id string) *Channels {
+	if id == "" {
+		id = "main"
+	}
+	return NewChannels(r.db.Where("channels.instance_id = ?", id).Session(&gorm.Session{}))
+}
+
+// InstanceRows scopes tables keyed by channel_id, including totals and facets.
+// A station without channels always yields an empty set.
+func InstanceRows(db *gorm.DB, id string) *gorm.DB {
+	ids := db.Model(&Channel{}).Select("id").Where("instance_id = ? AND archived_at IS NULL", id)
+	return db.Where("channel_id IN (?)", ids).Session(&gorm.Session{})
+}
+
 func EncodeChannelURLAliases(values []string) string {
 	aliases := NormalizeChannelURLAliases(values)
 	if len(aliases) == 0 {

@@ -53,8 +53,8 @@ function readStoredSidebarGroups(): Record<string, boolean> {
 export function WorkspaceSidebar() {
   const location = useLocation()
   const { setOpenMobile, state, isMobile } = useSidebar()
-  const { isMainInstance, isDual } = useOpsWorkspace()
-  const available = (item: { path: string }) => workspaceRouteAvailable(item.path, isMainInstance, isDual)
+  const { isMainInstance } = useOpsWorkspace()
+  const available = (item: { path: string }) => workspaceRouteAvailable(item.path, isMainInstance)
   const isIconCollapsed = state === "collapsed" && !isMobile
   const isMac = useMemo(
     () => typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || ""),

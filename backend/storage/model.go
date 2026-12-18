@@ -37,8 +37,9 @@ const (
 //
 // 复用 PasswordCipher 而不新增 TokenCipher 是为了让现有的 GORM 行 / 加密路径 / 迁移流程零变动。
 type Channel struct {
+	InstanceID             string         `gorm:"size:64;not null;default:'';uniqueIndex:idx_channel_owner_name" json:"instance_id"`
 	ID                     uint           `gorm:"primaryKey" json:"id"`
-	Name                   string         `gorm:"size:128;not null;uniqueIndex" json:"name"`
+	Name                   string         `gorm:"size:128;not null;uniqueIndex:idx_channel_owner_name" json:"name"`
 	Type                   ChannelType    `gorm:"size:32;not null;index" json:"type"`
 	SiteURL                string         `gorm:"size:512;not null" json:"site_url"`
 	ExternalRechargeURL    string         `gorm:"size:512" json:"external_recharge_url,omitempty"`
@@ -85,7 +86,7 @@ func (Channel) TableName() string { return "channels" }
 type PoolGatewayBinding struct {
 	InstanceID    string `json:"instance_id"`
 	TargetID      int64  `json:"target_id"`            // Sub2API account or NewAPI channel, scoped to InstanceID.
-	ChannelID     uint   `json:"channel_id,omitempty"` // Shared OPS connector, when known.
+	ChannelID     uint   `json:"channel_id,omitempty"` // Instance-owned OPS connector, when known.
 	UpstreamKeyID int64  `json:"upstream_key_id,omitempty"`
 }
 

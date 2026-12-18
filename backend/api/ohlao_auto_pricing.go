@@ -1163,7 +1163,7 @@ func buildOHLaoAutoPricingOverview(ctx context.Context, d *Deps) (OHLaoAutoPrici
 
 	var monitored []storage.Channel
 	if d.Channels != nil {
-		monitored, _ = d.Channels.ListMonitorEnabled()
+		monitored, _ = d.Channels.ForInstance("main").ListMonitorEnabled()
 	}
 	items, _ := buildOHLaoRateMonitorItems(ctx, d, monitored, accounts, nil)
 	groups, members, eligible, err := loadSub2AutoPricingSnapshot(ctx, subDB)
@@ -1279,7 +1279,7 @@ func ohlaoRunAutoPricing(c *gin.Context, d *Deps) {
 		markOHLaoRateGuardExemptions(accounts, exemptAccounts)
 		var monitored []storage.Channel
 		if d.Channels != nil {
-			monitored, _ = d.Channels.ListMonitorEnabled()
+			monitored, _ = d.Channels.ForInstance("main").ListMonitorEnabled()
 		}
 		items, _ := buildOHLaoRateMonitorItems(ctx, d, monitored, accounts, nil)
 		groups, members, eligible, err := loadSub2AutoPricingSnapshot(ctx, subDB)

@@ -90,7 +90,7 @@ const siteKindOptions: Record<SiteKind, {
   },
   newapi: {
     label: "NewAPI",
-    description: "NewAPI 主站、副站或号池集群，支持监测在线健康、渠道余额、公告和倍率。",
+    description: "NewAPI 主站或号池集群，支持监测在线健康、渠道余额、公告和倍率。",
     defaultName: "NewAPI 号池",
     placeholder: "https://api.example.com/newapi",
     healthPath: "/api/status",
@@ -387,7 +387,7 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
                 onClick={() => setForm((next) => ({ ...next, site_role: "site" }))}
                 className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${!isPool ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"}`}
               >
-                独立副站 / 实例
+                独立主站 / 实例
               </button>
               <button
                 type="button"

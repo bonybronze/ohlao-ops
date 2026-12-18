@@ -1,6 +1,7 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { RequestInstanceContext } from "@/lib/instance-scope"
+import { useContext, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { apiFetch, getToken } from "@/lib/api"
 import { collectRateMonitor } from "@/lib/rate-monitor"
 import { useRefreshTick } from "@/lib/refresh-context"
@@ -101,7 +102,7 @@ const CACHE_TTL_MS = 800
 const MAX_CACHE_ENTRIES = 32
 
 /**
- * 会话级内存快照缓存：按登录态 + URL 隔离，切页回来 0ms 立即展示上次数据再后台静默刷新，
+ * 会话级内存快照缓存：按登录态 + 主站 + URL 隔离，切页回来 0ms 立即展示上次数据再后台静默刷新，
  * 并且对比序列化签名，数据无变化时跳过 setState 避免整页与图表无意义重渲染。
  */
 interface SnapshotEntry {
@@ -169,7 +170,7 @@ function cacheKey(path: string, tick: number, bump: number) {
   return `${path}#${tick}#${bump}`
 }
 
-function fetchShared<T>(path: string, scope: string, key: string, bypassInflight = false): Promise<T> {
+function fetchShared<T>(path: string, scope: string, key: string, instance: string | null, bypassInflight = false): Promise<T> {
   const now = Date.now()
   pruneCache(now)
 
@@ -183,7 +184,8 @@ function fetchShared<T>(path: string, scope: string, key: string, bypassInflight
     }
   }
 
-  const p = apiFetch<T>(path)
+  const request = instance ? apiFetch<T>(path, { headers: { "X-OPS-Instance": instance } }) : apiFetch<T>(path)
+  const p = request
     .then((d) => {
       cache.set(key, { data: d, expiresAt: Date.now() + CACHE_TTL_MS })
       return d
@@ -213,7 +215,10 @@ export interface UseApiOptions {
 function useApi<T>(path: string | null, watchRefreshOrOptions: boolean | UseApiOptions = true): QueryState<T> {
   const watchRefresh = typeof watchRefreshOrOptions === "boolean" ? watchRefreshOrOptions : (watchRefreshOrOptions.watchRefresh ?? true)
   const staleTimeMs = typeof watchRefreshOrOptions === "boolean" ? 0 : (watchRefreshOrOptions.staleTimeMs ?? 0)
-  const scope = `${getToken() ?? ""}:${path}`
+  const selected = useContext(RequestInstanceContext)
+  const instance = path === "/owned-sites" || path === "/system/capabilities" || path === "/version" ? null : selected
+  if (instance === "pending" || instance === "unavailable") path = null
+  const scope = JSON.stringify([getToken(), instance, path])
   const initialSnapshot = path !== null ? readSnapshot<T>(scope) : null
   const [result, setResult] = useState<{ scope: string; value: T; serialized: string | null } | null>(() =>
     initialSnapshot ? { scope, value: initialSnapshot.data as T, serialized: initialSnapshot.serialized } : null,
@@ -314,7 +319,7 @@ function useApi<T>(path: string | null, watchRefreshOrOptions: boolean | UseApiO
       setFetching(true)
     }
     if (error !== null) setError(null)
-    fetchShared<T>(path, scope, cacheKey(scope, globalTick, bump), isManualTrigger)
+    fetchShared<T>(path, scope, cacheKey(scope, globalTick, bump), instance, isManualTrigger)
       .then((d) => {
         if (cancelled) return
         const nextSerialized = safeSerialize(d)
@@ -348,7 +353,7 @@ function useApi<T>(path: string | null, watchRefreshOrOptions: boolean | UseApiO
     return () => {
       cancelled = true
     }
-  }, [path, scope, bump, globalTick, manualRefreshTick, staleTimeMs])
+  }, [path, scope, instance, bump, globalTick, manualRefreshTick, staleTimeMs])
 
   return {
     data,

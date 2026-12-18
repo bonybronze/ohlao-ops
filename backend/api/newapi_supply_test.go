@@ -73,7 +73,7 @@ func TestNewAPISupplyLifecycle(t *testing.T) {
 			if err := d.OwnedSites.Create(&site); err != nil {
 				t.Fatal(err)
 			}
-			for _, v := range []any{&storage.Channel{ID: 7, Name: "upstream", Type: storage.ChannelTypeNewAPI, SiteURL: "https://up.example", DiscountRate: 1}, &storage.RateSnapshot{ChannelID: 7, ModelName: "vip", Ratio: .1, LastSeenAt: time.Now()}, &storage.UpstreamModel{ChannelID: 7, GroupName: "vip", ModelName: "model-alpha", BillingKind: storage.BillingKindToken, FetchedAt: time.Now()}} {
+			for _, v := range []any{&storage.Channel{ID: 7, InstanceID: ownedInstanceID(site.ID), Name: "upstream", Type: storage.ChannelTypeNewAPI, SiteURL: "https://up.example", DiscountRate: 1}, &storage.RateSnapshot{ChannelID: 7, ModelName: "vip", Ratio: .1, LastSeenAt: time.Now()}, &storage.UpstreamModel{ChannelID: 7, GroupName: "vip", ModelName: "model-alpha", BillingKind: storage.BillingKindToken, FetchedAt: time.Now()}} {
 				if err := d.DB.Create(v).Error; err != nil {
 					t.Fatal(err)
 				}

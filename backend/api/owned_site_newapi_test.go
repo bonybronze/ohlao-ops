@@ -306,6 +306,7 @@ func TestOwnedSiteNewAPIAnalysisAnd24BucketStatus(t *testing.T) {
 	channels := storage.NewChannels(db)
 	rate05 := 0.5
 	if err := channels.Create(&storage.Channel{
+		InstanceID:   ownedInstanceID(site.ID),
 		Name:         "Upstream-A",
 		Type:         storage.ChannelTypeNewAPI,
 		SiteURL:      "https://up-a.example.com",

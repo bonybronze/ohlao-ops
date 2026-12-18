@@ -182,7 +182,10 @@ func Run(ctx context.Context, opts Options) error {
 			if apiDeps == nil {
 				return nil
 			}
-			_, _ = api.SyncOHLaoUpstreamKeyHub(ctx, apiDeps)
+			_ = api.ForEachChannelInstance(ctx, apiDeps, func(ctx context.Context) error {
+				_, err := api.SyncOHLaoUpstreamKeyHub(ctx, apiDeps)
+				return err
+			})
 			_, err := api.RunOHLaoAutopilotCycle(ctx, apiDeps, "cron")
 			return err
 		})
@@ -196,11 +199,13 @@ func Run(ctx context.Context, opts Options) error {
 			if apiDeps == nil {
 				return errors.New("model plaza sync dependencies are not ready")
 			}
-			result, err := api.RunOHLaoModelPlazaSync(ctx, apiDeps, nil)
-			if result != nil {
-				log.Info("model plaza auto sync finished", "ok", result.OK, "failed", result.Failed, "saved", result.Saved, "elapsed", result.Elapsed)
-			}
-			return err
+			return api.ForEachChannelInstance(ctx, apiDeps, func(ctx context.Context) error {
+				result, err := api.RunOHLaoModelPlazaSync(ctx, apiDeps, nil)
+				if result != nil {
+					log.Info("model plaza auto sync finished", "ok", result.OK, "failed", result.Failed, "saved", result.Saved, "elapsed", result.Elapsed)
+				}
+				return err
+			})
 		})
 		sch.ConfigureDigest(cfg.Notifications.MorningDigestCron, cfg.Notifications.EveningDigestCron, func(ctx context.Context, kind string) error {
 			if apiDeps == nil {
@@ -282,6 +287,9 @@ func Run(ctx context.Context, opts Options) error {
 		Frontend:       frontendFS,
 	}
 	api.Register(router, apiDeps)
+	if err := api.AssignLegacyChannels(apiDeps); err != nil {
+		return fmt.Errorf("migrate channel owners: %w", err)
+	}
 	dispatcher.SetRateImpactEnricher(api.BuildOHLaoRateImpactEnricher(apiDeps))
 
 	var cleanupOnce sync.Once

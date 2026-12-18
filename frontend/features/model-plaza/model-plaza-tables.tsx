@@ -567,7 +567,7 @@ export function AggregatedModelsTable({
                                 <TableHead>上游分组 / 说明</TableHead>
                                 <TableHead>上游标准价</TableHead>
                                 <TableHead className="text-right">分组 / 折合倍率</TableHead>
-                                <TableHead>密钥与 Sub2API 联动</TableHead>
+                                <TableHead>密钥与本站联动</TableHead>
                                 <TableHead className="text-right">快捷联动</TableHead>
                               </TableRow>
                             </TableHeader>

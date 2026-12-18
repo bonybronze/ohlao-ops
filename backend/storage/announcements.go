@@ -11,6 +11,9 @@ type UpstreamAnnouncements struct{ db *gorm.DB }
 
 const upstreamAnnouncementOrder = "published_at IS NULL ASC, published_at DESC, first_seen_at DESC, id DESC"
 
+func (r *UpstreamAnnouncements) ForInstance(id string) *UpstreamAnnouncements {
+	return NewUpstreamAnnouncements(InstanceRows(r.db, id))
+}
 func NewUpstreamAnnouncements(db *gorm.DB) *UpstreamAnnouncements {
 	return &UpstreamAnnouncements{db: db}
 }

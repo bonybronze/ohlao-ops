@@ -438,7 +438,7 @@ func buildOHLaoRealModelPricingSnapshot(
 	rates ohlaoRealPricingExchangeRates,
 	forceSync bool,
 ) (ohlaoRealModelPricingSnapshot, error) {
-	allChannels, err := d.Channels.List()
+	allChannels, err := d.Channels.ForInstance("main").List()
 	if err != nil {
 		return ohlaoRealModelPricingSnapshot{}, err
 	}

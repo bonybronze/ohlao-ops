@@ -527,7 +527,7 @@ func ohlaoCollectDailyAccountingUpstreamStats(c *gin.Context, d *Deps) {
 		return
 	}
 
-	channels, err := d.Channels.List()
+	channels, err := d.Channels.ForInstance("main").List()
 	if err != nil {
 		fail(c, http.StatusInternalServerError, err)
 		return
@@ -764,7 +764,7 @@ func collectOHLaoDailyAccountingRaw(ctx context.Context, d *Deps, date time.Time
 	if err != nil {
 		return ohlaoDailyAccountingRawSnapshotInput{}, err
 	}
-	channels, err := d.Channels.List()
+	channels, err := d.Channels.ForInstance("main").List()
 	if err != nil {
 		return ohlaoDailyAccountingRawSnapshotInput{}, err
 	}

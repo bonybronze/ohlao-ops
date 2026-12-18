@@ -24,7 +24,7 @@ func registerAnnouncements(g *gin.RouterGroup, d *Deps) {
 			fail(c, http.StatusBadRequest, err)
 			return
 		}
-		list, total, err := d.Announcements.ListPage(page, pageSize)
+		list, total, err := d.Announcements.ForInstance(requestOwner(c)).ListPage(page, pageSize)
 		if err != nil {
 			fail(c, http.StatusInternalServerError, err)
 			return

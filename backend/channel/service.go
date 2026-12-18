@@ -159,6 +159,7 @@ type WeixiangTokenCredential struct {
 //   - password: Password 必填；Username 为登录账号
 //   - token:    TokenCredential 必填（已序列化为 JSON 字符串）；Username 仅作展示备注
 type CreateInput struct {
+	InstanceID             string
 	Name                   string
 	Type                   storage.ChannelType
 	SiteURL                string
@@ -194,7 +195,7 @@ func (s *Service) Create(in CreateInput) (*storage.Channel, error) {
 	if name == "" {
 		return nil, fmt.Errorf("%w: 渠道名称不能为空", ErrInvalidInput)
 	}
-	if existing, err := s.Channels.FindByName(name); err != nil {
+	if existing, err := s.Channels.ForInstance(in.InstanceID).FindByName(name); err != nil {
 		return nil, err
 	} else if existing != nil {
 		return nil, duplicateChannelNameError(name, existing)
@@ -237,6 +238,7 @@ func (s *Service) Create(in CreateInput) (*storage.Channel, error) {
 		return nil, fmt.Errorf("encrypt credential: %w", err)
 	}
 	c := &storage.Channel{
+		InstanceID:             in.InstanceID,
 		Name:                   name,
 		Type:                   in.Type,
 		SiteURL:                in.SiteURL,
@@ -322,7 +324,7 @@ func (s *Service) Update(id uint, in UpdateInput) (*storage.Channel, error) {
 		if name == "" {
 			return nil, fmt.Errorf("%w: 渠道名称不能为空", ErrInvalidInput)
 		}
-		if existing, err := s.Channels.FindByName(name); err != nil {
+		if existing, err := s.Channels.ForInstance(c.InstanceID).FindByName(name); err != nil {
 			return nil, err
 		} else if existing != nil && existing.ID != id {
 			return nil, duplicateChannelNameError(name, existing)

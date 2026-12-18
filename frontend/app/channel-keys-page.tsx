@@ -108,10 +108,11 @@ function ChannelKeyWorkspace() {
   const workspace = useMemo(() => {
     if (!rawWorkspace || rawWorkspace.channel.id !== selectedChannelID) return null
     if (mainSub2Enabled) return rawWorkspace
+    const linked = rawWorkspace.items.filter(item => item.linked_channel_ids?.length).length
     return { ...rawWorkspace, can_write: false, sub2api_connected: false, sub2api_groups: [], platform_defaults: [],
-      items: rawWorkspace.items.map(item => ({ ...item, linked_accounts: [] })),
-      summary: { ...rawWorkspace.summary, synced_keys: 0 } }
-  }, [rawWorkspace, selectedChannelID, mainSub2Enabled])
+      items: rawWorkspace.items.map(item => ({ ...item, linked_accounts: [], synced_to_sub2api: false })),
+      summary: { ...rawWorkspace.summary, synced_keys: linked, unsynced_keys: rawWorkspace.items.length - linked } }
+  }, [rawWorkspace, selectedChannelID, mainSub2Enabled, isMainInstance])
   const [loading, setLoading] = useState(false)
   const [syncingRates, setSyncingRates] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -248,8 +249,8 @@ function ChannelKeyWorkspace() {
     const items = workspace?.items ?? []
     const kw = search.trim().toLowerCase()
     return items.filter((item) => {
-      if (syncFilter === "synced" && !item.synced_to_sub2api) return false
-      if (syncFilter === "unsynced" && item.synced_to_sub2api) return false
+      if (syncFilter === "synced" && !(item.synced_to_sub2api || item.linked_channel_ids?.length)) return false
+      if (syncFilter === "unsynced" && (item.synced_to_sub2api || item.linked_channel_ids?.length)) return false
       if (syncFilter === "active" && item.status !== "active") return false
       if (syncFilter === "disabled" && item.status !== "disabled") return false
       if (!kw) return true
@@ -287,7 +288,7 @@ function ChannelKeyWorkspace() {
   }, [selectedVisibleItems])
 
   const selectedUnsyncedItems = useMemo(
-    () => selectedVisibleItems.filter((item) => !item.synced_to_sub2api),
+    () => selectedVisibleItems.filter((item) => !(item.synced_to_sub2api || item.linked_channel_ids?.length)),
     [selectedVisibleItems],
   )
   const selectedDisabledItems = useMemo(
@@ -1024,7 +1025,7 @@ function ChannelKeyWorkspace() {
       {
         id: "channel-keys-create",
         title: `新建上游密钥${channel ? `（${channel.name}）` : ""}`,
-        subtitle: "在上游渠道建 Key 并可选一键同步到我方 Sub2API",
+        subtitle: "在本站的上游渠道创建密钥",
         keywords: "create new key 新建 密钥 添加",
         icon: Plus,
         action: () => openCreateDialog(),
@@ -1032,14 +1033,14 @@ function ChannelKeyWorkspace() {
       {
         id: "channel-keys-sync-rates",
         title: "同步当前渠道上游倍率与密钥",
-        subtitle: "立即拉取最新上游分组倍率并重新匹配 Sub2API 绑定关系",
+        subtitle: "立即拉取最新上游分组倍率并核对本站绑定关系",
         keywords: "sync rates 同步 倍率 刷新 密钥",
         icon: RefreshCw,
         action: () => void loadWorkspace(selectedChannelID, true),
       },
       {
         id: "channel-keys-filter-unsynced",
-        title: "仅看未接入 Sub2API 的密钥",
+        title: "仅看未接入本站的密钥",
         subtitle: "快速筛选待同步至我方分组的游离上游 Key",
         keywords: "unsynced 未接入 筛选",
         icon: KeyRound,
@@ -1047,8 +1048,8 @@ function ChannelKeyWorkspace() {
       },
       {
         id: "channel-keys-filter-synced",
-        title: "仅看已接入 Sub2API 的密钥",
-        subtitle: "核对当前渠道已绑定到我方账号与分组的 Key",
+        title: "仅看已接入本站的密钥",
+        subtitle: "核对当前渠道已绑定到本站的 Key",
         keywords: "synced 已接入 筛选",
         icon: Database,
         action: () => setSyncFilter("synced"),
@@ -1152,7 +1153,7 @@ function ChannelKeyWorkspace() {
           <AlertTriangle className="size-4 shrink-0" />
           <span>当前未连接 Sub2API 数据库，仅展示上游密钥与倍率；配置主站数据库连接后即可自动关联我方账号与分组。</span>
         </div>
-      ) : workspace && !workspace.can_write && workspace.write_disabled_reason ? (
+      ) : isMainInstance && workspace && !workspace.can_write && workspace.write_disabled_reason ? (
         <div className="flex items-center gap-2 rounded-[var(--ui-radius)] border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning">
           <AlertTriangle className="size-4 shrink-0" />
           <span>只读提示：{workspace.write_disabled_reason}</span>
@@ -1160,6 +1161,7 @@ function ChannelKeyWorkspace() {
       ) : null}
 
       <ChannelKeysTableCard
+        newAPI={!isMainInstance}
         selectedChannelID={selectedChannelID}
         channel={channel}
         workspace={workspace}
