@@ -1,7 +1,7 @@
 # OHLao OPS · API 中转站运维工作台
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Release: v1.11.2](https://img.shields.io/badge/Release-v1.11.2-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.11.2)
+[![Release: v1.11.3](https://img.shields.io/badge/Release-v1.11.3-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.11.3)
 [![Verify OPS](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml)
 [![GHCR](https://img.shields.io/badge/GHCR-amd64%20%7C%20arm64-20856E)](https://github.com/margetrp-hub/ohlao-ops/pkgs/container/ohlao-ops)
 ![QQ 交流群 260789529](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-260789529-12B7F5.svg)
@@ -26,7 +26,7 @@
 
 - **单 NewAPI**　在顶栏添加 NewAPI 实例，配置 Admin API 凭据即可管理渠道，无需部署 Sub2API。PostgreSQL 直连可用于只读查看。详见 [NewAPI 接入指南](docs/newapi-integration.md)。
 - **单 Sub2API**　连接主站 PostgreSQL 读取业务数据，按需配置 Admin API 以执行账号和分组变更。详见 [Sub2API 接入指南](docs/sub2api-integration.md)。
-- **双主站**　在顶栏切换当前主站。临时断线会保留选择。切站时保留两站都支持的功能页，并清除上一站的筛选条件。主站和号池即使同域，也应分别登记用途和凭据。
+- **双主站**　在顶栏切换当前主站。临时断线会保留选择。切站时保留两站都支持的功能页，并清除上一站的筛选条件。需要跨站核账时，在「系统设置 → 基础 → 应用信息」启用「显示综合总览」。默认关闭，单站不显示总览页。主站和号池即使同域，也应分别登记用途和凭据。
 - **只监测上游**　暂时没有销售主站时，可以先在「渠道管理」添加上游，查看余额、密钥、模型价格、充值与告警。
 
 ### 渠道归属与升级
@@ -78,7 +78,7 @@ cd ohlao-ops
 cp .env.example .env
 ```
 
-编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/margetrp-hub/ohlao-ops:v1.11.2`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
+编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/margetrp-hub/ohlao-ops:v1.11.3`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
 
 ```sh
 docker compose pull
@@ -118,9 +118,10 @@ curl -fsS http://127.0.0.1:8418/healthz
 
 
 <details>
-<summary>历史版本更新记录（v1.1.0 ~ v1.11.2）</summary>
+<summary>历史版本更新记录（v1.1.0 ~ v1.11.3）</summary>
 
-- **v1.11.2** 统一从顶栏切换主站，旧总览链接返回工作台。按主站隔离上游渠道、密钥、报价、同步、备用货源与浏览器缓存。双站调用渠道 API 时通过 `X-OPS-Instance` 指定 `main` 或 `site:<id>`。
+- **v1.11.3** 顶栏直接切换主站，双站可在系统设置中开启只读综合总览。按主站隔离上游渠道、密钥、报价、同步、备用货源与浏览器缓存。双站调用渠道 API 时通过 `X-OPS-Instance` 指定 `main` 或 `site:<id>`。
+- **v1.11.2** 仅源码标签，未发布镜像，升级请使用 v1.11.3。
 - **v1.11.1** 修复主站配置测试遗留的数据库地址覆盖，确保九种组合只连接隔离测试库。v1.11.0 未发布镜像。
 - **v1.11.0** 单 NewAPI、单 Sub2API 及双主站按实例管理货源与上游号池。新增分站核账、存量货源发现、模型覆盖和保守毛利校验。NewAPI 支持复用或创建停用渠道、撤回备用和独立审批放量。详见[接入指南](docs/newapi-integration.md)。
 - **v1.10.1** 安全防护中心降噪与精准归因升级：① **在线充值 `PAY-*` 兑换码误报消除**：排除 `redeem_codes` 中由 Sub2API 在线支付回调自动写入且可与 `payment_orders` 同用户 `COMPLETED/PAID/REFUNDED` 订单（含金额与赠金上限）交叉核验通过的 `PAY-*` 正常充值入账记录，避免大额在线充值被误报为「高额兑换码变动」；若存在无匹配已完成订单或金额不符的孤立 `PAY-*` 记录则升级为高危告警（`unmatched_payment_redeem`），并修正大额订单说明文案中的订单号格式。② **陌生 IP 关联 `audit_logs` 与已禁用账号状态**：关联 `audit_logs` 历史成功登录以区分活跃老客户与陌生 IP（活跃老客户 `<60/min` 失效 Key 重试归类为 `old_client_retry` 不拉响爆破告警，`≥60/min` 标记为 `old_client_burst` 慎封提示并展示绿色「关联活跃用户」徽标；已禁用/已删除账号绝不参与豁免）；登录爆破联动 `users.status` 与软删除状态，非管理员禁用/删除账号降级为 `info` 并弱化徽标；放宽 UA 采集长度（`64 → 160`）并收紧浏览器 UA 疑似撞破判定（`≥12 且 >2×成功`）以减少正常用户重复登录误报。

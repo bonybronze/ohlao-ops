@@ -12,7 +12,8 @@ export function workspaceInstances(sites: OwnedSite[], capabilities?: SystemCapa
   const sub2 = Boolean(capabilities?.sub2api_configured || capabilities?.sub2api_connected)
   const newapi = sites.filter(isActiveNewAPI)
   const primary = newapi.find(site => site.id === capabilities?.newapi_primary_site_id) ?? newapi[0]
-  return { sub2, newapi, primary, dual: sub2 && newapi.length > 0 }
+  const dual = sub2 && newapi.length > 0
+  return { sub2, newapi, primary, dual, showOverview: dual && capabilities?.show_instance_overview === true }
 }
 
 export function resolveWorkspaceID(requested: string, sites: OwnedSite[], capabilities?: SystemCapabilities | null) {

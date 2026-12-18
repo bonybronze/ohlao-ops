@@ -29,10 +29,11 @@ type Config struct {
 }
 
 type AppConfig struct {
-	Title              string `mapstructure:"title" yaml:"title" json:"title"`
-	NotificationPrefix string `mapstructure:"notificationPrefix" yaml:"notificationPrefix" json:"notificationPrefix"`
-	RepoURL            string `mapstructure:"repoURL" yaml:"repoURL" json:"repoURL"`
-	LatestReleaseURL   string `mapstructure:"latestReleaseURL" yaml:"latestReleaseURL" json:"latestReleaseURL"`
+	ShowInstanceOverview bool   `mapstructure:"showInstanceOverview" yaml:"showInstanceOverview" json:"showInstanceOverview"`
+	Title                string `mapstructure:"title" yaml:"title" json:"title"`
+	NotificationPrefix   string `mapstructure:"notificationPrefix" yaml:"notificationPrefix" json:"notificationPrefix"`
+	RepoURL              string `mapstructure:"repoURL" yaml:"repoURL" json:"repoURL"`
+	LatestReleaseURL     string `mapstructure:"latestReleaseURL" yaml:"latestReleaseURL" json:"latestReleaseURL"`
 }
 
 type ServerConfig struct {
@@ -787,6 +788,7 @@ func configSearchPaths() []string {
 
 func setDefaults(v *viper.Viper) {
 	v.SetDefault("app.title", "OPS")
+	v.SetDefault("app.showInstanceOverview", false)
 	v.SetDefault("app.notificationPrefix", "[AI 聚合监控] ")
 	v.SetDefault("app.repoURL", "https://github.com/margetrp-hub/ohlao-ops")
 	v.SetDefault("app.latestReleaseURL", "https://api.github.com/repos/margetrp-hub/ohlao-ops/releases/latest")

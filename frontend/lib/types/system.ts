@@ -23,6 +23,7 @@ export interface SystemAuthConfig {
 
 export interface AppConfig {
   title: string
+  showInstanceOverview?: boolean
   notificationPrefix: string
   repoURL?: string
   latestReleaseURL?: string
@@ -566,6 +567,7 @@ export interface ChannelKeyProvisionResponse {
 
 export interface SystemCapabilities {
   app_title: string
+  show_instance_overview?: boolean
   version: string
   database_driver: string
   auth_enabled: boolean

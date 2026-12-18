@@ -165,7 +165,8 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
 
   function selectInstance(id: string) {
     setSelectedInstanceID(id)
-    if (id !== selectedInstanceID && (location.search || location.hash)) navigate(location.pathname, { replace: true })
+    if (/^\/overview\/*$/i.test(location.pathname)) navigate("/", { replace: true })
+    else if (id !== selectedInstanceID && (location.search || location.hash)) navigate(location.pathname, { replace: true })
   }
 
   function editCurrentInstance() {

@@ -14,6 +14,12 @@ describe("主站和共享号池", () => {
         const capabilities = { sub2api_configured: mode !== "newapi", sub2api_connected: false, newapi_primary_site_id: 7 } as SystemCapabilities
         const options = workspaceInstances(sites, capabilities)
         expect(options.dual).toBe(mode === "dual")
+        expect(options.showOverview).toBe(false)
+        const enabled = workspaceInstances(sites, { ...capabilities, show_instance_overview: true })
+        for (const main of [true, false]) {
+          expect(workspaceRouteAvailable("/overview", main, enabled.showOverview)).toBe(mode === "dual")
+          expect(workspaceRouteAvailable("/Overview/", main, options.showOverview)).toBe(false)
+        }
         expect(options.newapi.map(s => s.id)).toEqual(mode === "sub2api" ? [] : [2])
         expect(resolveWorkspaceID("site:7", sites, capabilities)).toBe(mode === "newapi" ? "site:2" : "main")
         expect(resolveWorkspaceID("main", sites, capabilities)).toBe(mode === "newapi" ? "site:2" : "main")

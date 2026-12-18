@@ -18,8 +18,8 @@ import { WorkspaceSidebar } from "@/components/workspace-sidebar"
 
 export function AppShell() {
   const location = useLocation()
-  const { selectedInstanceID, isMainInstance } = useOpsWorkspace()
-  const available = workspaceRouteAvailable(location.pathname, isMainInstance)
+  const { selectedInstanceID, isMainInstance, showOverview } = useOpsWorkspace()
+  const available = workspaceRouteAvailable(location.pathname, isMainInstance, showOverview)
   const contentRef = useRef<HTMLDivElement>(null)
   const scrollRestorerRef = useRef<ReturnType<typeof createScrollRestoration> | null>(null)
   const prevPathRef = useRef(location.pathname)

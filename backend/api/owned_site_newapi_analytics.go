@@ -907,7 +907,7 @@ func buildOwnedSiteNewAPIAnalysis(
 	}
 
 	if shared {
-		costBasisNote = "多主站模式下，本站成本和利润按消耗与折扣估算，未计全局外购、上游充值。分站已归属成本及待核金额见综合总览。"
+		costBasisNote = "多主站模式下，本站成本和利润按消耗与折扣估算，未计全局外购、上游充值。"
 	}
 	return ownedSiteNewAPIAnalysisResponse{
 		GeneratedAt:   time.Now(),

@@ -14,10 +14,11 @@ import (
 )
 
 type systemCapabilitiesResponse struct {
-	AppTitle             string           `json:"app_title"`
-	Version              string           `json:"version"`
-	DatabaseDriver       string           `json:"database_driver"`
-	AuthEnabled          bool             `json:"auth_enabled"`
+	ShowInstanceOverview  bool             `json:"show_instance_overview"`
+	AppTitle              string           `json:"app_title"`
+	Version               string           `json:"version"`
+	DatabaseDriver        string           `json:"database_driver"`
+	AuthEnabled           bool             `json:"auth_enabled"`
 	Sub2APIConfigured     bool             `json:"sub2api_configured"`
 	Sub2APIConnected      bool             `json:"sub2api_connected"`
 	Sub2APIError          string           `json:"sub2api_error,omitempty"`
@@ -26,7 +27,7 @@ type systemCapabilitiesResponse struct {
 	NewAPIPrimarySiteID   uint             `json:"newapi_primary_site_id,omitempty"`
 	NewAPIPrimarySiteName string           `json:"newapi_primary_site_name,omitempty"`
 	RedisHotStateEnabled  bool             `json:"redis_hot_state_enabled"`
-	Jobs                 []jobs.Heartbeat `json:"jobs"`
+	Jobs                  []jobs.Heartbeat `json:"jobs"`
 }
 
 func registerCapabilities(api *gin.RouterGroup, d *Deps) {
@@ -48,6 +49,7 @@ func buildSystemCapabilities(ctx context.Context, d *Deps) systemCapabilitiesRes
 	if d != nil {
 		if d.Runtime != nil {
 			if cfg, err := config.LoadRuntime(d.Runtime.ConfigPath()); err == nil {
+				resp.ShowInstanceOverview = cfg.App.ShowInstanceOverview
 				if title := strings.TrimSpace(cfg.App.Title); title != "" {
 					resp.AppTitle = title
 				}

@@ -176,6 +176,7 @@ func saveSettingsConfig(c *gin.Context, d *Deps) {
 	}
 
 	cfg.App.Title = in.App.Title
+	cfg.App.ShowInstanceOverview = in.App.ShowInstanceOverview
 	cfg.App.NotificationPrefix = in.App.NotificationPrefix
 	cfg.App.RepoURL = in.App.RepoURL
 	cfg.App.LatestReleaseURL = in.App.LatestReleaseURL

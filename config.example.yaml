@@ -1,6 +1,7 @@
 # OPS 配置文件示例（所有敏感项也可全部通过环境变量传入，无需明文写入此文件）
 app:
   title: "OPS"
+  showInstanceOverview: false  # 双主站只读综合总览入口
   notificationPrefix: "OPS"
   repoURL: "https://github.com/margetrp-hub/ohlao-ops"
   latestReleaseURL: "https://api.github.com/repos/margetrp-hub/ohlao-ops/releases/latest"

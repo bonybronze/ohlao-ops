@@ -62,6 +62,9 @@ func TestSupplyPostgresAdmission(t *testing.T) {
 		t.Fatalf("initial %+v", row)
 	}
 	rateGuardExec(t, db, `delete from account_groups where account_id=2;`)
+	if err := d.DB.Create(&storage.Channel{ID: 7, InstanceID: "main", Name: "supply", SiteURL: "https://b.example"}).Error; err != nil {
+		t.Fatal(err)
+	}
 	balance := 20.
 	identity, _ := json.Marshal(map[int64]string{2: autopilotAccountIdentity(ohlaoAccountKeyBaseline{BaseURL: "https://b.example", APIKey: "b"})})
 	s := storage.OHLaoUpstreamKeySnapshot{ChannelID: 7, ChannelBalance: &balance, UpstreamKeyID: 33, LinkedAccountIDsJSON: "[2]", LinkedCredentialsJSON: string(identity), StandbyGroupIDsJSON: "[10]", InferredPlatform: "openai", EffectiveRatio: .65, UnlimitedQuota: true, LastSeenAt: time.Now()}
@@ -72,6 +75,15 @@ func TestSupplyPostgresAdmission(t *testing.T) {
 		t.Fatal("disjoint explicit candidate", r)
 	}
 	rateGuardExec(t, db, `update accounts set credentials=jsonb_set(credentials,'{model_mapping}','{"model-*":"alias"}') where id=2`)
+	if err := d.DB.Model(&storage.Channel{}).Where("id = ?", 7).Update("instance_id", "site:7").Error; err != nil {
+		t.Fatal(err)
+	}
+	if r := check(); len(r.StandbyCandidates)+len(r.ReviewCandidates) != 0 {
+		t.Fatal("foreign standby candidate", r)
+	}
+	if err := d.DB.Model(&storage.Channel{}).Where("id = ?", 7).Update("instance_id", "main").Error; err != nil {
+		t.Fatal(err)
+	}
 	if r := check(); len(r.StandbyCandidates) != 0 || len(r.ReviewCandidates) != 1 {
 		t.Fatal("customer discount", r)
 	}

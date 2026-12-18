@@ -15,6 +15,7 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import { relativeTime } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import type { useAccountingSourceStatus } from "@/lib/queries"
@@ -59,12 +60,13 @@ export function SettingsBasicOverviewSections({
   captchas: CaptchaConfig[]
   backupInfo?: SystemBackupStatus
 }) {
+  const { isDual } = useOpsWorkspace()
   return (
     <>
       <SectionCard
         icon={<MonitorCog className="size-4 text-brand" />}
         title="应用信息"
-        description="站台标题与通知前缀。"
+        description="应用标题、通知前缀与工作台显示。"
         className={systemScope !== "basic" ? "hidden" : undefined}
       >
         <div className="mb-4 flex flex-wrap items-center gap-2 text-xs">
@@ -200,6 +202,19 @@ export function SettingsBasicOverviewSections({
             />
           </Field>
         </div>
+        {isDual && (
+          <div className="mt-4">
+            <InlineSwitch
+              id="show-instance-overview"
+              label="显示综合总览"
+              description="在侧栏显示双主站的只读收入与成本汇总。顶栏仍用于切换主站。"
+              checked={form.app.showInstanceOverview === true}
+              onCheckedChange={(showInstanceOverview) =>
+                setForm((prev) => prev && { ...prev, app: { ...prev.app, showInstanceOverview } })
+              }
+            />
+          </div>
+        )}
       </SectionCard>
 
       {systemScope === "basic" ? (

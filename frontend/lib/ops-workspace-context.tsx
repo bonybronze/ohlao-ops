@@ -9,6 +9,7 @@ const SELECTED_INSTANCE_KEY = "ohlao_ops_selected_instance_v1"
 interface OpsWorkspaceValue {
   selectedInstanceID: string
   isDual: boolean
+  showOverview: boolean
   isMainInstance: boolean
   selectInstance: (id: string) => void
 }
@@ -58,10 +59,10 @@ export function OpsWorkspaceProvider({ children }: { children: ReactNode }) {
     }
   }, [ready, requested, selectedInstanceID, selectInstance])
 
-  const isDual = workspaceInstances(ownedSites.data ?? [], capabilities.data).dual
+  const { dual: isDual, showOverview } = workspaceInstances(ownedSites.data ?? [], capabilities.data)
   const value = useMemo(
-    () => ({ selectedInstanceID, isDual, isMainInstance: selectedInstanceID === "main", selectInstance }),
-    [selectInstance, selectedInstanceID, isDual],
+    () => ({ selectedInstanceID, isDual, showOverview, isMainInstance: selectedInstanceID === "main", selectInstance }),
+    [selectInstance, selectedInstanceID, isDual, showOverview],
   )
 
   if (selectedInstanceID === "unavailable") {

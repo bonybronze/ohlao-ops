@@ -112,6 +112,7 @@ export function CommandPalette() {
   const channels = useChannels()
   const scope = useOptionalOpsWorkspace()
   const main = scope?.isMainInstance ?? true
+  const showOverview = scope?.showOverview ?? false
   const pageCommands = useRegisteredPageCommands()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
@@ -234,7 +235,7 @@ export function CommandPalette() {
       "/settings": ["G", ","],
     }
 
-    const routes: PaletteCommand[] = workspaceRouteCommands.filter(route => workspaceRouteAvailable(route.path, main)).map((route) => ({
+    const routes: PaletteCommand[] = workspaceRouteCommands.filter(route => workspaceRouteAvailable(route.path, main, showOverview)).map((route) => ({
       id: `route:${route.path}`,
       group: "页面导航",
       title: route.title,
@@ -309,7 +310,7 @@ export function CommandPalette() {
     }))
 
     return [...contextItems, ...intentItems.filter(item => main || !["intent:p0-stop-loss", "intent:single-provider"].includes(item.id)), ...routes, ...quickActions, ...channelItems]
-  }, [main, channels.data, density, goTo, location.pathname, pageCommands, resolvedTheme, setDensity, setTheme, triggerRefresh])
+  }, [main, showOverview, channels.data, density, goTo, location.pathname, pageCommands, resolvedTheme, setDensity, setTheme, triggerRefresh])
 
   const allCommands = useMemo<PaletteCommand[]>(() => {
     if (query.trim().length > 0 || recentIDs.length === 0) return baseCommands

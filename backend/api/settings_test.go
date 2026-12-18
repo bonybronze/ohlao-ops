@@ -60,6 +60,7 @@ func TestSettingsReloadPreservesEnvironmentAuth(t *testing.T) {
 	group := r.Group("/api")
 	registerAuth(group, d)
 	registerSettings(group, d)
+	registerCapabilities(group, d)
 	request := func(method, url, body, token string, status int) *httptest.ResponseRecorder {
 		t.Helper()
 		req := httptest.NewRequest(method, url, strings.NewReader(body))
@@ -86,8 +87,19 @@ func TestSettingsReloadPreservesEnvironmentAuth(t *testing.T) {
 	token := session.Data.Token
 	request("GET", "/api/auth/me", "", "", http.StatusUnauthorized)
 
+	checkOverview := func(want bool) {
+		t.Helper()
+		res := request("GET", "/api/system/capabilities", "", token, http.StatusOK)
+		var body struct {
+			Data systemCapabilitiesResponse `json:"data"`
+		}
+		if err := json.Unmarshal(res.Body.Bytes(), &body); err != nil || body.Data.ShowInstanceOverview != want {
+			t.Fatalf("overview setting: got %t want %t: %v", body.Data.ShowInstanceOverview, want, err)
+		}
+	}
+	checkOverview(false)
 	// Save unrelated settings through the real endpoint, then apply them.
-	saved, err := json.Marshal(settingsConfigInput{App: config.AppConfig{Title: "After"}, Auth: fileAuth, Upstream: cfg.Upstream})
+	saved, err := json.Marshal(settingsConfigInput{App: config.AppConfig{Title: "After", ShowInstanceOverview: true}, Auth: fileAuth, Upstream: cfg.Upstream})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,6 +112,7 @@ func TestSettingsReloadPreservesEnvironmentAuth(t *testing.T) {
 	if mgr.CurrentAuth().TokenTTL() != 12*time.Hour || mgr.CurrentUpstream().TimeoutSeconds != 45 {
 		t.Fatal("auth environment must apply without changing other runtime configuration precedence")
 	}
+	checkOverview(true)
 	view := request("GET", "/api/settings/config", "", token, http.StatusOK)
 	var response struct {
 		Data struct {
@@ -117,12 +130,17 @@ func TestSettingsReloadPreservesEnvironmentAuth(t *testing.T) {
 		t.Fatal("settings exposed environment secrets")
 	}
 	// Saving the displayed form must not copy environment values or blank its stored credentials.
+	if !response.Data.Config.App.ShowInstanceOverview {
+		t.Fatal("overview setting missing from settings form")
+	}
+	response.Data.Config.App.ShowInstanceOverview = false
 	response.Data.Config.Auth.Enabled = false
 	roundTrip, err := json.Marshal(response.Data.Config)
 	if err != nil {
 		t.Fatal(err)
 	}
 	request("PUT", "/api/settings/config", string(roundTrip), token, http.StatusOK)
+	checkOverview(false)
 	onDisk, err := config.LoadFile(path)
 	if err != nil || onDisk.Auth != fileAuth || onDisk.App.Title != "After" {
 		t.Fatalf("file configuration changed unexpectedly: %v", err)
