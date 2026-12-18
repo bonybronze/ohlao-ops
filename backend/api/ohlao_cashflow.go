@@ -13,6 +13,7 @@ import (
 
 	"github.com/bejix/upstream-ops/backend/storage"
 	"github.com/gin-gonic/gin"
+	"github.com/lib/pq"
 )
 
 const (
@@ -509,36 +510,33 @@ func querySub2CashIn(ctx context.Context, db *sql.DB, start, end time.Time) (ohl
 
 	go func() {
 		defer wg.Done()
-		rows, err := db.QueryContext(ctx, `
+		// Sub2API records refunds in credited units (amount), including bonus.
+		// Apply the retained fraction to pay_amount per order, as in its payment stats.
+		const paymentSQL = `
 			select
 				case when lower(coalesce(order_type, 'balance')) = 'subscription' then 'subscription' else 'balance' end as order_kind,
-				coalesce(sum(greatest(amount - coalesce(refund_amount, 0), 0)), 0),
+				sum(case
+					when amount > 0 and refund_amount > 0 then
+						round(greatest(pay_amount, 0) * greatest(amount - refund_amount, 0) / amount, 2)
+					else greatest(pay_amount, 0)
+				end),
 				count(*),
-				coalesce(sum(coalesce(bonus_amount, 0)), 0),
-				coalesce(sum(case when coalesce(bonus_amount, 0) > 0 then 1 else 0 end), 0)
+				%s
 			from payment_orders
-			where upper(status) = 'COMPLETED'
+			where upper(status) in ('COMPLETED', 'PARTIALLY_REFUNDED')
 			  and completed_at >= $1 and completed_at < $2
 			group by 1
-		`, start, end)
+		`
+		const bonuses = `coalesce(sum(bonus_amount), 0), count(*) filter (where bonus_amount > 0)`
+		rows, err := db.QueryContext(ctx, fmt.Sprintf(paymentSQL, bonuses), start, end)
+		var pgErr *pq.Error
+		if errors.As(err, &pgErr) && pgErr.Code == "42703" {
+			// Older Sub2API schemas lack bonus_amount, but still record pay_amount.
+			rows, err = db.QueryContext(ctx, fmt.Sprintf(paymentSQL, "0::numeric, 0::bigint"), start, end)
+		}
 		if err != nil {
-			// Backward-compatible fallback for older schemas without bonus_amount.
-			rows, err = db.QueryContext(ctx, `
-				select
-					case when lower(coalesce(order_type, 'balance')) = 'subscription' then 'subscription' else 'balance' end as order_kind,
-					coalesce(sum(greatest(amount - coalesce(refund_amount, 0), 0)), 0),
-					count(*),
-					0::numeric,
-					0::bigint
-				from payment_orders
-				where upper(status) = 'COMPLETED'
-				  and completed_at >= $1 and completed_at < $2
-				group by 1
-			`, start, end)
-			if err != nil {
-				payErr = err
-				return
-			}
+			payErr = err
+			return
 		}
 		defer rows.Close()
 		for rows.Next() {

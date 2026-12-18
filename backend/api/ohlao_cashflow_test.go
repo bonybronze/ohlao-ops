@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"math"
 	"net/http"
@@ -187,6 +188,49 @@ func TestOHLaoCashflowSummaryExcludesBaselineAndAppliesChannelDiscount(t *testin
 	}
 	if math.Abs(forced.CashOut.TotalPaid-160) > 1e-6 {
 		t.Fatalf("expected forced total_paid=160, got %v", forced.CashOut.TotalPaid)
+	}
+}
+
+func TestCashflowPaidAmountPostgres(t *testing.T) {
+	db, _, _ := newRateGuardPostgresFixture(t)
+	rateGuardExec(t, db, `
+		create table payment_orders (
+			order_type text, status text, amount numeric, pay_amount numeric,
+			bonus_amount numeric, refund_amount numeric, completed_at timestamptz default now()
+		);
+		insert into payment_orders (order_type, status, amount, pay_amount, bonus_amount, refund_amount) values
+			('balance', 'COMPLETED', 102, 100, 2, 0),
+			('balance', 'REFUNDED', 51, 50, 1, 51),
+			('balance', 'PENDING', 51, 50, 1, 0);
+	`)
+	read := func() ohlaoCashflowCashIn {
+		t.Helper()
+		in, err := querySub2CashIn(context.Background(), db, time.Now().Add(-time.Hour), time.Now().Add(time.Hour))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return in
+	}
+	in := read()
+	if in.BalanceRechargeRevenue != 100 || in.OnlineRevenue != 100 || in.TotalRevenue != 100 || in.TotalOrders != 1 ||
+		in.OrderBonusAmount != 2 || in.BonusCreditTotal != 2 || in.BonusCreditRecords != 1 {
+		t.Fatalf("expected paid cash and bonus separately: %+v", in)
+	}
+
+	rateGuardExec(t, db, `
+		insert into payment_orders (order_type, status, amount, pay_amount, bonus_amount, refund_amount) values
+			('balance', 'PARTIALLY_REFUNDED', 105, 100, 0, 35),
+			('subscription', 'COMPLETED', 15, 15, null, null);
+	`)
+	in = read()
+	if in.BalanceRechargeRevenue != 166.67 || in.SubscriptionRevenue != 15 || in.OnlineRevenue != 181.67 || in.OnlineOrders != 3 {
+		t.Fatalf("expected a proportional refund against the paid amount: %+v", in)
+	}
+
+	rateGuardExec(t, db, `alter table payment_orders drop column bonus_amount`)
+	legacy := read()
+	if legacy.OnlineRevenue != in.OnlineRevenue || legacy.TotalOrders != in.TotalOrders || legacy.BonusCreditTotal != 0 || legacy.BonusCreditRecords != 0 {
+		t.Fatalf("legacy schema must also use the paid amount: %+v", legacy)
 	}
 }
 

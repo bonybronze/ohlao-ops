@@ -1,7 +1,7 @@
 # OHLao OPS · API 中转站运维工作台
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Release: v1.11.5](https://img.shields.io/badge/Release-v1.11.5-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.11.5)
+[![Release: v1.11.6](https://img.shields.io/badge/Release-v1.11.6-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.11.6)
 [![Verify OPS](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml)
 [![GHCR](https://img.shields.io/badge/GHCR-amd64%20%7C%20arm64-20856E)](https://github.com/margetrp-hub/ohlao-ops/pkgs/container/ohlao-ops)
 ![QQ 交流群 260789529](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-260789529-12B7F5.svg)
@@ -78,7 +78,7 @@ cd ohlao-ops
 cp .env.example .env
 ```
 
-编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/margetrp-hub/ohlao-ops:v1.11.5`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
+编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/margetrp-hub/ohlao-ops:v1.11.6`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
 
 ```sh
 docker compose pull
@@ -118,8 +118,9 @@ curl -fsS http://127.0.0.1:8418/healthz
 
 
 <details>
-<summary>历史版本更新记录（v1.1.0 ~ v1.11.5）</summary>
+<summary>历史版本更新记录（v1.1.0 ~ v1.11.6）</summary>
 
+- **v1.11.6** 经营分析的 Sub2API 在线支付按订单实付金额汇总，赠金单独列示。部分退款按订单到账额的退款比例折算实收。
 - **v1.11.5** NewAPI 复用备用渠道和审批放量时支持按渠道二次验证。动态码只用于本次核验，校验失败保留停用状态。
 - **v1.11.4** 同一上游账号可分配不同 Key 给各主站。NewAPI 合并并发登录与续期，按上游限流提示退避。修正余额刷新、渠道日志识别和小额扣费汇总。
 - **v1.11.3** 顶栏直接切换主站，双站可在系统设置中开启只读综合总览。按主站隔离上游渠道、密钥、报价、同步、备用货源与浏览器缓存。双站调用渠道 API 时通过 `X-OPS-Instance` 指定 `main` 或 `site:<id>`。
