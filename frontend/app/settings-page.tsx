@@ -1,7 +1,7 @@
-import { Suspense, lazy, useEffect, useRef, useState } from "react"
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { toast } from "sonner"
-import { CheckCircle2, CircleAlert, MonitorCog, RotateCcw } from "lucide-react"
+import { Archive, CheckCircle2, CircleAlert, MonitorCog, RefreshCw, RotateCcw, Save } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useConfirm } from "@/components/ui/confirm-dialog"
 import { PageHeader } from "@/components/ui/page-header"
@@ -18,6 +18,7 @@ import {
   useSystemBackupStatus,
   useSystemConfig,
 } from "@/lib/queries"
+import { usePageCommands, type PageContextCommand } from "@/lib/page-context-actions"
 import { useTriggerRefresh } from "@/lib/refresh-context"
 import { useManualRefresh } from "@/lib/use-manual-refresh"
 import { cn } from "@/lib/utils"
@@ -124,6 +125,56 @@ export default function SettingsPage() {
   const [notificationScope, setNotificationScope] = useState(requestedNotificationScope)
   const [notificationDialogMode, setNotificationDialogMode] = useState<"delivery" | "subscriptions">("delivery")
   const [versionInfo, setVersionInfo] = useState<AppVersion | null>(null)
+  const settingsActionsRef = useRef<{
+    save: () => Promise<void>
+    apply: () => Promise<void>
+    checkVersion: () => Promise<void>
+    createBackup: () => Promise<void>
+  }>({
+    save: async () => {},
+    apply: async () => {},
+    checkVersion: async () => {},
+    createBackup: async () => {},
+  })
+
+  const settingsPageCommands = useMemo<PageContextCommand[]>(
+    () => [
+      {
+        id: "settings-save",
+        title: "保存当前系统设置",
+        subtitle: "将当前表单改动写入配置文件（Ctrl/⌘+S）",
+        keywords: "save settings 保存 设置 配置",
+        icon: Save,
+        action: () => void settingsActionsRef.current.save(),
+      },
+      {
+        id: "settings-apply",
+        title: "立即应用已保存配置",
+        subtitle: "热重载调度、通知与监控策略使其生效",
+        keywords: "apply reload 应用 热重载 生效",
+        icon: CheckCircle2,
+        action: () => void settingsActionsRef.current.apply(),
+      },
+      {
+        id: "settings-check-version",
+        title: "检测 OPS 最新版本",
+        subtitle: "检查 GitHub Releases 是否有新版本可一键更新",
+        keywords: "version update upgrade 版本 更新 检查",
+        icon: RefreshCw,
+        action: () => void settingsActionsRef.current.checkVersion(),
+      },
+      {
+        id: "settings-backup-now",
+        title: "立即创建本地配置与数据库备份",
+        subtitle: "生成带时间戳的备份压缩包供下载或恢复",
+        keywords: "backup snapshot 备份 导出 快照",
+        icon: Archive,
+        action: () => void settingsActionsRef.current.createBackup(),
+      },
+    ],
+    [],
+  )
+  usePageCommands("settings-page", settingsPageCommands)
 
   useEffect(() => {
     if (query.data?.config) {
@@ -649,6 +700,13 @@ export default function SettingsPage() {
     } finally {
       setCreatingBackup(false)
     }
+  }
+
+  settingsActionsRef.current = {
+    save: handleSave,
+    apply: handleApply,
+    checkVersion: handleCheckVersion,
+    createBackup: handleCreateBackup,
   }
 
   async function handleDownloadBackup(file: SystemBackupFile) {

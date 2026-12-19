@@ -62,7 +62,7 @@ cat >"$ready_file" <<EOF
   "installed_at": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 }
 EOF
-chown 10001:10001 "$ready_file" 2>/dev/null || true
+chown -R 10001:10001 "$data_dir" 2>/dev/null || true
 chmod 0644 "$ready_file"
 
 echo "installed=ops-self-update.path"

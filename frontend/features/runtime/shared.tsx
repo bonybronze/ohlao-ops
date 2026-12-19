@@ -91,12 +91,18 @@ export function MetricCard({
   value,
   hint,
   tone = "brand",
+  onClick,
+  title,
+  active,
 }: {
   icon: LucideIcon
   label: string
   value: string
   hint: string
   tone?: "brand" | "success" | "warning" | "danger"
+  onClick?: () => void
+  title?: string
+  active?: boolean
 }) {
   const toneClass = {
     brand: "bg-brand/10 text-brand",
@@ -110,6 +116,9 @@ export function MetricCard({
       label={label}
       value={value}
       hint={hint}
+      onClick={onClick}
+      title={title}
+      active={active}
       icon={
         <span className={cn("flex size-5 shrink-0 items-center justify-center rounded", toneClass)}>
           <Icon className="size-3" />

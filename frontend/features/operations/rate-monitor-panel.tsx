@@ -203,13 +203,45 @@ export function GroupRateMonitorPanel({
   const [selectedGroupKeyState, setSelectedGroupKeyState] = useState<string | null>(null)
   const [showRateErrors, setShowRateErrors] = useState(false)
   const [busyAccount, setBusyAccount] = useState<number | null>(null)
+  const [optimisticSchedulable, setOptimisticSchedulable] = useState<Record<number, boolean>>({})
   const [gridColumns, setGridColumns] = useState<RateGridColumnCount>("4")
   const [groupRateDrafts, setGroupRateDrafts] = useState<Record<string, string>>({})
   const [savingGroupRate, setSavingGroupRate] = useState<string | null>(null)
   const { confirm, dialog: confirmDialog } = useConfirm()
+
+  const effectiveEntries = useMemo(
+    () =>
+      Object.keys(optimisticSchedulable).length === 0
+        ? entries
+        : entries.map((entry) =>
+            optimisticSchedulable[entry.account_id] !== undefined
+              ? { ...entry, schedulable: optimisticSchedulable[entry.account_id] }
+              : entry,
+          ),
+    [entries, optimisticSchedulable],
+  )
+
+  useEffect(() => {
+    setOptimisticSchedulable((prev) => {
+      const ids = Object.keys(prev)
+      if (ids.length === 0) return prev
+      let changed = false
+      const next = { ...prev }
+      for (const rawID of ids) {
+        const accountID = Number(rawID)
+        const serverItem = entries.find((item) => item.account_id === accountID)
+        if (!serverItem || serverItem.schedulable === prev[accountID]) {
+          delete next[accountID]
+          changed = true
+        }
+      }
+      return changed ? next : prev
+    })
+  }, [entries])
+
   const groups = useMemo(
-    () => buildGroupRateMonitor(entries),
-    [entries],
+    () => buildGroupRateMonitor(effectiveEntries),
+    [effectiveEntries],
   )
   const selectedGroup = useMemo(
     () => (selectedGroupKeyState ? groups.find((g) => groupRateCardKey(g) === selectedGroupKeyState) ?? null : null),
@@ -222,7 +254,7 @@ export function GroupRateMonitorPanel({
   const inactiveInverted = groups.reduce((sum, group) => sum + group.inactive_inverted_count, 0)
   const exemptInverted = groups.reduce((sum, group) => sum + group.exempt_inverted_count, 0)
   const unmatched = groups.reduce((sum, group) => sum + group.unmatched_count, 0)
-  const coveredChannels = new Set(entries.map((entry) => entry.channel_id)).size
+  const coveredChannels = new Set(effectiveEntries.map((entry) => entry.channel_id)).size
   const refreshControl = usePanelAutoRefresh(onRefresh, "0")
 
   useEffect(() => {
@@ -254,6 +286,7 @@ export function GroupRateMonitorPanel({
 
   async function toggleAccount(entry: OHLaoRateMonitorEntry, next: boolean, skipUndoToast = false) {
     setBusyAccount(entry.account_id)
+    setOptimisticSchedulable((prev) => ({ ...prev, [entry.account_id]: next }))
     try {
       await apiFetch(`/ohlao/scheduler/accounts/${entry.account_id}/${next ? "resume" : "pause"}`, {
         method: "POST",
@@ -278,6 +311,11 @@ export function GroupRateMonitorPanel({
       }
       onRefresh()
     } catch (err) {
+      setOptimisticSchedulable((prev) => {
+        const copy = { ...prev }
+        delete copy[entry.account_id]
+        return copy
+      })
       toast.error(err instanceof Error ? err.message : "操作失败")
     } finally {
       setBusyAccount(null)

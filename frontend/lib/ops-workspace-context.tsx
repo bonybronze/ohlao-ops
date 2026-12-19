@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react"
+import { ErrorAlert } from "@/components/ui/state-feedback"
 import { RequestInstanceContext, resolveWorkspaceID, workspaceInstances } from "@/lib/instance-scope"
 import { setRequestInstance } from "@/lib/api"
 import { useOwnedSites, useSystemCapabilities } from "@/lib/queries"
@@ -6,11 +7,19 @@ import { safeStorageGet, safeStorageSet } from "@/lib/utils"
 
 const SELECTED_INSTANCE_KEY = "ohlao_ops_selected_instance_v1"
 
+export interface OpsWorkspaceInstanceOption {
+  id: string
+  label: string
+  kind: "sub2api" | "newapi"
+}
+
 interface OpsWorkspaceValue {
   selectedInstanceID: string
   isDual: boolean
   showOverview: boolean
   isMainInstance: boolean
+  sub2Connected?: boolean
+  instances?: OpsWorkspaceInstanceOption[]
   selectInstance: (id: string) => void
 }
 
@@ -59,16 +68,40 @@ export function OpsWorkspaceProvider({ children }: { children: ReactNode }) {
     }
   }, [ready, requested, selectedInstanceID, selectInstance])
 
-  const { dual: isDual, showOverview } = workspaceInstances(ownedSites.data ?? [], capabilities.data)
+  const { sub2, newapi, dual: isDual, showOverview } = workspaceInstances(ownedSites.data ?? [], capabilities.data)
+  const sub2Connected = capabilities.data?.sub2api_connected === true
+  const instances = useMemo<OpsWorkspaceInstanceOption[]>(() => {
+    const list: OpsWorkspaceInstanceOption[] = []
+    if (sub2) list.push({ id: "main", label: "Sub2API 主站", kind: "sub2api" })
+    for (const site of newapi) {
+      list.push({ id: `site:${site.id}`, label: site.name, kind: "newapi" })
+    }
+    return list
+  }, [sub2, newapi])
   const value = useMemo(
-    () => ({ selectedInstanceID, isDual, showOverview, isMainInstance: selectedInstanceID === "main", selectInstance }),
-    [selectInstance, selectedInstanceID, isDual, showOverview],
+    () => ({
+      selectedInstanceID,
+      isDual,
+      showOverview,
+      isMainInstance: selectedInstanceID === "main",
+      sub2Connected,
+      instances,
+      selectInstance,
+    }),
+    [selectInstance, selectedInstanceID, isDual, showOverview, sub2Connected, instances],
   )
 
   if (selectedInstanceID === "unavailable") {
-    return <div role="alert" className="p-6 text-sm">无法读取主站配置。
-      <button type="button" className="ml-2 underline" onClick={() => void Promise.allSettled([capabilities.refetch(), ownedSites.refetch()])}>重试</button>
-    </div>
+    return (
+      <div className="mx-auto max-w-xl p-6">
+        <ErrorAlert
+          title="无法读取主站配置"
+          message={capabilities.error || ownedSites.error || "未能连接 OPS 后端读取实例清单，请确认服务正常后重试。"}
+          onRetry={() => void Promise.allSettled([capabilities.refetch(), ownedSites.refetch()])}
+          retrying={capabilities.fetching || ownedSites.fetching}
+        />
+      </div>
+    )
   }
   return (
     <OpsWorkspaceContext.Provider value={value}>

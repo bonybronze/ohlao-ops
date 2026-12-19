@@ -173,18 +173,18 @@ export function AdaptiveDispatchPanel({
   async function saveAdaptive() {
     if (!snapshot || !dirty) return
     const activeWriteMode = draft.enabled && (draft.mode === "priority" || draft.mode === "full")
-    const ok = await confirm({
-      title: activeWriteMode ? `切换为${adaptiveModeLabel(draft.mode)}？` : "保存动态调度策略？",
-      description:
-        draft.mode === "full"
-          ? "Full 模式会自动调整优先级，并对达到硬错误阈值的来源执行临时停调（受组内保底数保护）。"
-          : draft.mode === "priority"
-            ? "Priority 模式只自动调整优先级，不会临时停调来源。"
-            : "Observe 演练模式会完整计算拟议优先级与保护动作供预览，但绝不写入 Sub2API。",
-      confirmLabel: "保存策略",
-      destructive: draft.mode === "full",
-    })
-    if (!ok) return
+    if (activeWriteMode) {
+      const ok = await confirm({
+        title: `切换为${adaptiveModeLabel(draft.mode)}？`,
+        description:
+          draft.mode === "full"
+            ? "Full 模式会自动调整优先级，并对达到硬错误阈值的来源执行临时停调（受组内保底数保护）。"
+            : "Priority 模式只自动调整优先级，不会临时停调来源。",
+        confirmLabel: "保存并启用",
+        destructive: draft.mode === "full",
+      })
+      if (!ok) return
+    }
 
     const payload: OHLaoAdaptiveDispatchPatch = {
       enabled: draft.enabled,

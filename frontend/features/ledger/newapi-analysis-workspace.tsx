@@ -376,7 +376,17 @@ export function NewAPIAnalysisWorkspace({
               </CardHeader>
               <CardContent className="px-0">
                 {filteredChannels.length === 0 ? (
-                  <EmptyState title="暂无匹配渠道" description="调整搜索关键词或切换统计周期重试。" />
+                  <EmptyState
+                    title="暂无匹配渠道"
+                    description="调整搜索关键词或切换统计周期重试。"
+                    action={
+                      search.trim() ? (
+                        <Button type="button" variant="outline" size="sm" onClick={() => setSearch("")}>
+                          重置筛选
+                        </Button>
+                      ) : undefined
+                    }
+                  />
                 ) : (
                   <div className="overflow-x-auto">
                     <Table className="table-fixed">

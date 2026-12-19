@@ -3,6 +3,7 @@
 import { memo, useMemo, type ReactNode } from "react"
 import { ArrowUpRight, CircleDollarSign, DollarSign, Scale, ShieldCheck, Wallet } from "lucide-react"
 import { Card } from "@/components/ui/card"
+import { RouterSafeLink } from "@/components/ui/router-safe-link"
 import { cn } from "@/lib/utils"
 import { useDashboardSummary, useOHLaoBillingSummary } from "@/lib/queries"
 import { money } from "@/lib/format"
@@ -10,6 +11,8 @@ import type { LucideIcon } from "lucide-react"
 
 interface SecondaryKpi {
   label: string
+  to: string
+  title: string
   value: ReactNode
   icon: LucideIcon
   iconBg: string
@@ -55,6 +58,8 @@ export const KpiRow = memo(function KpiRow() {
   const secondaryKpis = useMemo<SecondaryKpi[]>(() => [
     {
       label: "累计渠道成本",
+      to: "/ledger",
+      title: "前往经营账本核对历史渠道成本与日结",
       value: money(totalCost),
       icon: DollarSign,
       iconBg: "bg-brand/10",
@@ -67,6 +72,8 @@ export const KpiRow = memo(function KpiRow() {
     },
     {
       label: "渠道健康状态",
+      to: failed > 0 ? "/channels?filter=failed" : "/channels",
+      title: failed > 0 ? "直达异常渠道列表排查报错" : "查看全部上游渠道监控卡片",
       value: (
         <span className="inline-flex items-baseline gap-1">
           <span>{active}</span>
@@ -93,6 +100,8 @@ export const KpiRow = memo(function KpiRow() {
     },
     {
       label: "今日倍率变动",
+      to: "/rates",
+      title: "前往倍率守护核对上游倍率变动与倒挂风险",
       value: (
         <span className={cn(todayChangeCount > 0 ? "text-danger" : "text-foreground")}>
           {todayChangeCount}
@@ -109,6 +118,8 @@ export const KpiRow = memo(function KpiRow() {
     },
     {
       label: billingReady ? "今日账面毛利差" : "模式覆盖范围",
+      to: billingReady ? "/analysis" : "/channels",
+      title: billingReady ? "前往经营总览核对今日营收、成本与毛利" : "管理已接入上游渠道",
       value: billingReady ? (
         <span className={cn(todaySpread < 0 ? "text-danger" : "text-success")}>
           {todaySpread >= 0 ? `+${money(todaySpread)}` : money(todaySpread)}
@@ -131,7 +142,12 @@ export const KpiRow = memo(function KpiRow() {
 
   return (
     <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
-      <Card className="ops-kpi-hero ops-card-motion flex min-w-0 flex-col justify-between gap-3 rounded-[var(--ui-panel-radius)] border p-4 shadow-none lg:col-span-5">
+      <RouterSafeLink
+        to="/channels"
+        title="点击前往渠道列表查看余额分布与低余额告警"
+        className="group block rounded-[var(--ui-panel-radius)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:col-span-5"
+      >
+        <Card className="ops-kpi-hero ops-card-motion flex h-full min-w-0 flex-col justify-between gap-3 rounded-[var(--ui-panel-radius)] border p-4 shadow-none transition-colors group-hover:border-brand/45">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
@@ -190,45 +206,50 @@ export const KpiRow = memo(function KpiRow() {
           )}
         </div>
       </Card>
+      </RouterSafeLink>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:col-span-7">
         {secondaryKpis.map((k) => (
-          <Card
+          <RouterSafeLink
             key={k.label}
-            className="ops-surface ops-card-motion relative flex min-w-0 flex-col justify-between gap-2 rounded-[var(--ui-panel-radius)] border p-3.5 shadow-none"
+            to={k.to}
+            title={k.title}
+            className="group block rounded-[var(--ui-panel-radius)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <span className="text-xs text-muted-foreground">{k.label}</span>
-                <p className="mt-1 font-mono text-xl font-semibold tracking-tight text-foreground tabular-nums">
-                  {k.value}
-                </p>
-              </div>
-              <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-sm", k.iconBg)}>
-                <k.icon className={cn("size-3.5", k.iconColor)} />
-              </span>
-            </div>
-            <div className="space-y-1.5">
-              {k.dots ? (
-                <div className="flex items-center gap-1" aria-hidden="true">
-                  {k.dots.map((tone, idx) => (
-                    <span
-                      key={idx}
-                      className={cn(
-                        "h-1.5 flex-1 rounded-full",
-                        tone === "success"
-                          ? "bg-success/80"
-                          : tone === "danger"
-                            ? "bg-danger/85"
-                            : "bg-muted-foreground/20",
-                      )}
-                    />
-                  ))}
+            <Card className="ops-surface ops-card-motion relative flex h-full min-w-0 flex-col justify-between gap-2 rounded-[var(--ui-panel-radius)] border p-3.5 shadow-none transition-colors group-hover:border-brand/45">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <span className="text-xs text-muted-foreground">{k.label}</span>
+                  <p className="mt-1 font-mono text-xl font-semibold tracking-tight text-foreground tabular-nums">
+                    {k.value}
+                  </p>
                 </div>
-              ) : null}
-              <p className="truncate text-[0.75rem]">{k.footer}</p>
-            </div>
-          </Card>
+                <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-sm", k.iconBg)}>
+                  <k.icon className={cn("size-3.5", k.iconColor)} />
+                </span>
+              </div>
+              <div className="space-y-1.5">
+                {k.dots ? (
+                  <div className="flex items-center gap-1" aria-hidden="true">
+                    {k.dots.map((tone, idx) => (
+                      <span
+                        key={idx}
+                        className={cn(
+                          "h-1.5 flex-1 rounded-full",
+                          tone === "success"
+                            ? "bg-success/80"
+                            : tone === "danger"
+                              ? "bg-danger/85"
+                              : "bg-muted-foreground/20",
+                        )}
+                      />
+                    ))}
+                  </div>
+                ) : null}
+                <p className="truncate text-[0.75rem]">{k.footer}</p>
+              </div>
+            </Card>
+          </RouterSafeLink>
         ))}
       </div>
     </div>

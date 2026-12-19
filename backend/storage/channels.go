@@ -80,8 +80,46 @@ func NormalizeChannelURLAliases(values []string) []string {
 	return out
 }
 
+// channelTelemetryFields lists status, telemetry, backoff, and archive columns
+// managed by dedicated update helpers so config edits never clobber concurrent
+// collector writes.
+var channelTelemetryFields = []string{
+	"LastBalance",
+	"LastBalanceAt",
+	"LastBalanceDetail",
+	"BalanceAlertState",
+	"TodayCost",
+	"TotalCost",
+	"LastError",
+	"LoginFailCount",
+	"LoginFailureKind",
+	"LoginRetryAt",
+	"LoginBackoffFp",
+	"ArchivedAt",
+	"ArchiveReason",
+}
+
 func (r *Channels) Create(c *Channel) error { return r.db.Create(c).Error }
-func (r *Channels) Update(c *Channel) error { return r.db.Omit("AssignedKeyIDs").Save(c).Error }
+func (r *Channels) Update(c *Channel) error {
+	omit := make([]string, 0, len(channelTelemetryFields)+1)
+	omit = append(omit, "AssignedKeyIDs")
+	omit = append(omit, channelTelemetryFields...)
+	return r.db.Omit(omit...).Save(c).Error
+}
+func (r *Channels) UpdatePasswordCipher(id uint, cipher string) error {
+	return r.db.Model(&Channel{}).Where("id = ?", id).Update("password_cipher", cipher).Error
+}
+func (r *Channels) ResetChannelTelemetry(id uint) error {
+	return r.db.Model(&Channel{}).Where("id = ?", id).Updates(map[string]any{
+		"last_balance":        nil,
+		"last_balance_at":     nil,
+		"last_balance_detail": "",
+		"balance_alert_state": "",
+		"today_cost":          nil,
+		"total_cost":          nil,
+		"last_error":          "",
+	}).Error
+}
 func (r *Channels) Delete(id uint) error {
 	return r.db.Transaction(func(tx *gorm.DB) error {
 		var channel Channel

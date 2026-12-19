@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { Navigate, useSearchParams } from "react-router-dom"
+import { Navigate, useNavigate, useSearchParams } from "react-router-dom"
 import {
   Activity,
   AlertTriangle,
@@ -30,6 +30,7 @@ import { Sub2APIRequiredNotice } from "@/components/monitor/sub2api-required-not
 import { ErrorFingerprintCard, RuntimeTrafficTrendChart } from "@/components/charts/runtime-charts"
 import { useIgnoredErrorClasses } from "@/lib/error-ignore-filter"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
+import { usePageCommands, type PageContextCommand } from "@/lib/page-context-actions"
 import {
   useOHLaoOfficialTelemetry,
   useOHLaoRuntimeHotState,
@@ -86,6 +87,7 @@ const EMPTY_HOT_ACCOUNTS: OHLaoHotAccount[] = []
 const EMPTY_ERRORS: OHLaoErrorLog[] = []
 
 export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "alerts" } = {}) {
+  const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { isMainInstance, selectedInstanceID } = useOpsWorkspace()
   const ownedSites = useOwnedSites()
@@ -138,6 +140,48 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
     successMessage: "实时监控已刷新",
     errorMessage: "实时监控刷新失败",
   })
+
+  const runtimePageCommands = useMemo<PageContextCommand[]>(
+    () =>
+      runtimeEnabled
+        ? [
+            {
+              id: "runtime-refresh",
+              title: "立即强制刷新实时运行快照",
+              subtitle: "绕过进程缓存重新采样流量、延迟与热态",
+              keywords: "refresh runtime 刷新 实时 运行 监控",
+              icon: Activity,
+              action: () => void triggerRefresh(),
+            },
+            {
+              id: "runtime-window-1m",
+              title: "切换为近 1 分钟高敏监控窗口",
+              subtitle: "实时排查突发报错、排队与延迟尖刺",
+              keywords: "1m window 窗口 高敏 1分钟",
+              icon: Clock3,
+              action: () => setWindowKey("1m"),
+            },
+            {
+              id: "runtime-window-24h",
+              title: "切换为近 24 小时全景窗口",
+              subtitle: "对照全天流量趋势、Token 消耗与账号切换",
+              keywords: "24h window 窗口 24小时 全天",
+              icon: Clock3,
+              action: () => setWindowKey("24h"),
+            },
+            {
+              id: "runtime-toggle-view",
+              title: view === "overview" ? "前往异常与热态诊断视图" : "返回实时运行总览",
+              subtitle: view === "overview" ? "查看报错指纹聚合与高负载热点账号" : "查看实时流量曲线与全局指标",
+              keywords: "alerts overview 异常 热态 总览 错误",
+              icon: AlertTriangle,
+              action: () => navigate(view === "overview" ? "/runtime/alerts" : "/runtime"),
+            },
+          ]
+        : [],
+    [runtimeEnabled, triggerRefresh, view, navigate],
+  )
+  usePageCommands("runtime-page", runtimePageCommands)
 
   const setPanelCollapsed = useCallback((key: string, next: boolean) => {
     setCollapsed((current) => ({ ...current, [key]: next }))
@@ -266,6 +310,9 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
           value={percent(traffic?.error_rate)}
           hint={`有效 ${compact(traffic?.errors)} · 已滤 ${compact(traffic?.ignored_errors)}`}
           tone={(traffic?.errors ?? 0) > 0 ? "danger" : "success"}
+          title={view === "overview" ? "点击前往异常与热态视图排查报错指纹" : "当前位于异常与热态诊断视图"}
+          active={view === "alerts"}
+          onClick={view === "overview" ? () => navigate("/runtime/alerts") : undefined}
         />
         <MetricCard
           icon={Timer}
@@ -279,6 +326,8 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
           value={compact(pool?.schedulable)}
           hint={`关 ${compact(pool?.unschedulable)} · 冷 ${compact(pool?.cooling)}`}
           tone={(pool?.cooling ?? 0) > 0 ? "warning" : "success"}
+          title="点击前往动态调度查看号池开启与冷却状态"
+          onClick={() => navigate("/scheduler")}
         />
         <MetricCard
           icon={Gauge}
@@ -297,6 +346,8 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
           label="窗口 Token"
           value={compact(ops?.token_consumed)}
           hint={`近 ${windowLabel} 消耗`}
+          title="点击前往经营分析核对 Token 收入与毛利"
+          onClick={() => navigate("/analysis")}
         />
         <MetricCard
           icon={ArrowLeftRight}
@@ -304,6 +355,8 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
           value={compact(ops?.account_switch_count)}
           hint={`近 ${windowLabel} 切号`}
           tone={(ops?.account_switch_count ?? 0) > 0 ? "warning" : "brand"}
+          title="点击前往动态调度检查切号与故障转移记录"
+          onClick={() => navigate("/scheduler")}
         />
       </div>
 

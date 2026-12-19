@@ -17,6 +17,7 @@ import { apiDownload, apiFetch } from "@/lib/api"
 import { safeRound4, shanghaiDate, shanghaiMonth } from "@/lib/date"
 import { money } from "@/lib/format"
 import { useManualQuery } from "@/lib/queries"
+import { useManualRefreshTick } from "@/lib/refresh-context"
 import { useManualRefresh } from "@/lib/use-manual-refresh"
 import { collectRateMonitor } from "@/lib/rate-monitor"
 import { retryDailyAccountingStream } from "@/lib/sync-stream"
@@ -105,9 +106,18 @@ export default function DailyAccountingView() {
 
   const loadClosures = useCallback(() => executeClosures(closuresPath), [closuresPath, executeClosures])
 
+  const manualRefreshTick = useManualRefreshTick()
+  const lastManualTickRef = useRef(manualRefreshTick)
+
   useEffect(() => {
     void loadClosures()
   }, [loadClosures])
+
+  useEffect(() => {
+    if (manualRefreshTick === lastManualTickRef.current) return
+    lastManualTickRef.current = manualRefreshTick
+    void loadClosures()
+  }, [manualRefreshTick, loadClosures])
 
   const { refreshing: headerRefreshing, triggerRefresh } = useManualRefresh({
     onRefresh: loadClosures,

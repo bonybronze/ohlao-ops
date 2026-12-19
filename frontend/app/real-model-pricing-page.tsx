@@ -437,8 +437,22 @@ export function RealModelPricingPage() {
         </Card>
       ) : filteredChannels.length === 0 ? (
         <Card className="ops-surface rounded-[var(--ui-panel-radius)] border py-0 shadow-none">
-          <CardContent className="p-8 text-center text-xs text-muted-foreground">
-            {onlyAbnormal ? "当前未检测到异常或波动上游。" : "暂无匹配的上游渠道。"}
+          <CardContent className="flex flex-col items-center justify-center gap-2.5 p-8 text-center text-xs text-muted-foreground">
+            <span>{onlyAbnormal ? "当前未检测到异常或波动上游。" : "暂无匹配的上游渠道。"}</span>
+            {onlyAbnormal || searchTerm.trim() ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-7 text-xs"
+                onClick={() => {
+                  setOnlyAbnormal(false)
+                  setSearchTerm("")
+                }}
+              >
+                重置筛选
+              </Button>
+            ) : null}
           </CardContent>
         </Card>
       ) : (

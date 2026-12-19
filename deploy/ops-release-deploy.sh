@@ -24,7 +24,18 @@ app_dir=/opt/ohlao-ops
 if printenv OPS_APP_DIR >/dev/null 2>&1; then
   app_dir="$(printenv OPS_APP_DIR)"
 fi
-compose_file="$app_dir/docker-compose.ohlao.yml"
+if [ -n "${OPS_COMPOSE_FILE:-}" ]; then
+  compose_file="$OPS_COMPOSE_FILE"
+elif [ -f "$app_dir/docker-compose.ohlao.yml" ]; then
+  compose_file="$app_dir/docker-compose.ohlao.yml"
+elif [ -f "$app_dir/docker-compose.yml" ]; then
+  compose_file="$app_dir/docker-compose.yml"
+elif [ -f "$app_dir/compose.yml" ]; then
+  compose_file="$app_dir/compose.yml"
+else
+  compose_file="$app_dir/docker-compose.ohlao.yml"
+fi
+compose_basename="$(basename "$compose_file")"
 backup_root="$app_dir/backups"
 container="ohlao-ops"
 env_file="$app_dir/.env"
@@ -77,7 +88,7 @@ docker exec "$container" sh -ec '
 test -s "$backup_dir/ohlao-ops.dump"
 docker exec -i "$container" pg_restore --list < "$backup_dir/ohlao-ops.dump" > "$backup_dir/pg-restore-list.txt"
 
-cp -p "$compose_file" "$backup_dir/docker-compose.ohlao.yml"
+cp -p "$compose_file" "$backup_dir/$compose_basename"
 cp -p "$env_file" "$backup_dir/.env"
 if [ -f "$app_dir/data/config.yaml" ]; then
   cp -p "$app_dir/data/config.yaml" "$backup_dir/config.yaml"
@@ -91,7 +102,7 @@ rollback() {
   trap - EXIT
   set +e
   echo "deployment failed; restoring $backup_dir" >&2
-  if cp -p "$backup_dir/docker-compose.ohlao.yml" "$compose_file" &&
+  if cp -p "$backup_dir/$compose_basename" "$compose_file" &&
     docker compose --project-directory "$app_dir" -f "$compose_file" up -d --no-deps app &&
     wait_for_health &&
     [ "$(docker inspect -f '{{.Config.Image}}' "$container")" = "$previous_image" ]; then

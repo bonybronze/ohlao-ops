@@ -63,7 +63,9 @@ func (r *Captchas) FindByID(id uint) (*CaptchaConfig, error) {
 }
 
 func (r *Captchas) Create(c *CaptchaConfig) error { return r.db.Create(c).Error }
-func (r *Captchas) Update(c *CaptchaConfig) error { return r.db.Save(c).Error }
+func (r *Captchas) Update(c *CaptchaConfig) error {
+	return r.db.Omit("LastBalance", "BalanceAt", "BalanceError").Save(c).Error
+}
 func (r *Captchas) Delete(id uint) error {
 	return r.db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Where("captcha_config_id = ?", id).Delete(&CaptchaBalanceSnapshot{}).Error; err != nil {

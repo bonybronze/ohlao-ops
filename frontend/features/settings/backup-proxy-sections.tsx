@@ -137,6 +137,27 @@ export function SettingsBackupProxySections({
         },
       };
     });
+    toast.success(`已移出内部屏蔽邮箱 ${targetEmail}`, {
+      duration: 5000,
+      action: {
+        label: "撤销",
+        onClick: () => {
+          setForm((prev) => {
+            if (!prev) return prev;
+            const existing = prev.accounting.internalUserEmails ?? [];
+            if (existing.includes(targetEmail)) return prev;
+            return {
+              ...prev,
+              accounting: {
+                ...prev.accounting,
+                internalUserEmails: [...existing, targetEmail],
+                internalUserEmailsConfigured: true,
+              },
+            };
+          });
+        },
+      },
+    });
   }
 
   return (

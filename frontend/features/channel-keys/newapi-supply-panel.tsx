@@ -1,8 +1,9 @@
 import { useNewAPISupply } from "@/lib/queries"
 import { Link } from "react-router-dom"
-import { Database, Sparkles } from "lucide-react"
+import { Database, Layers, Sparkles } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/ui/page-header"
+import { EmptyState, ErrorAlert, PageLoading } from "@/components/ui/state-feedback"
 import { SupplyDialog } from "./supply-dialog"
 
 export function NewAPISupplyPanel({ siteID }: { siteID: number }) {
@@ -10,15 +11,39 @@ export function NewAPISupplyPanel({ siteID }: { siteID: number }) {
   const matrix = useNewAPISupply(siteID)
   return <div className="space-y-4">
     <PageHeader icon={<Sparkles className="size-4" />} title="智能调控" description="按 NewAPI 销售组核对模型覆盖、独立来源和备用渠道"
+      onRefresh={() => void matrix.refetch()}
+      refreshing={matrix.fetching}
       actions={<Button asChild size="sm" variant="outline"><Link to="/channels/key-hub"><Database className="size-4" />全网密钥池</Link></Button>} />
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h2 className="text-base font-semibold">销售组与货源</h2>
       <Button size="sm" variant="outline" disabled={matrix.fetching} onClick={() => void matrix.refetch()}>刷新分组</Button>
     </div>
-    {matrix.loading && <p role="status">正在读取 NewAPI 销售组…</p>}
-    {matrix.error && <p role="alert" className="text-destructive">{matrix.error}</p>}
-    {matrix.data?.reason && <p className="text-sm text-muted-foreground">{matrix.data.reason}</p>}
-    {!matrix.error && matrix.data?.groups.length === 0 && <p>未读取到销售组，请检查主站分组和渠道读取权限。</p>}
+    {matrix.loading && !matrix.data ? <PageLoading /> : null}
+    {matrix.error ? (
+      <ErrorAlert
+        title="读取 NewAPI 销售组失败"
+        message={matrix.error}
+        onRetry={() => void matrix.refetch()}
+        retrying={matrix.fetching}
+      />
+    ) : null}
+    {matrix.data?.reason ? (
+      <div className="rounded-[var(--ui-radius)] border border-border/70 bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+        {matrix.data.reason}
+      </div>
+    ) : null}
+    {!matrix.loading && !matrix.error && matrix.data?.groups.length === 0 ? (
+      <EmptyState
+        icon={Layers}
+        title="未读取到销售组"
+        description="请检查 NewAPI 主站分组配置与渠道读取权限，确认后点击重新读取。"
+        action={
+          <Button size="sm" variant="outline" onClick={() => void matrix.refetch()} disabled={matrix.fetching}>
+            重新读取
+          </Button>
+        }
+      />
+    ) : null}
     {!matrix.error && matrix.data?.groups.map(row => (
       <section className="flex flex-wrap items-center gap-4 rounded-lg border bg-card p-4" key={row.group_name}>
         <div className="min-w-0 flex-1 space-y-1 break-words">

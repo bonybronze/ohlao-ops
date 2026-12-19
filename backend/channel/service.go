@@ -400,7 +400,8 @@ func (s *Service) Update(id uint, in UpdateInput) (*storage.Channel, error) {
 		return nil, fmt.Errorf("unknown credential mode: %s", finalMode)
 	}
 
-	if rawCred != "" {
+	credentialChanged := rawCred != ""
+	if credentialChanged {
 		if err := validateCredential(finalType, finalMode, rawCred); err != nil {
 			return nil, err
 		}
@@ -508,7 +509,10 @@ func (s *Service) Update(id uint, in UpdateInput) (*storage.Channel, error) {
 		}
 		return nil, err
 	}
-	if siteURLChanged {
+	if typeChanged {
+		_ = s.Channels.ResetChannelTelemetry(c.ID)
+	}
+	if credentialChanged || siteURLChanged {
 		_ = s.AuthSessions.Delete(c.ID)
 		s.invalidateSessionAttempt(c.ID)
 		_ = s.Channels.ClearLoginBackoff(c.ID)
@@ -843,14 +847,14 @@ func (s *Service) ClearLoginInfo(id uint) (*storage.Channel, error) {
 	c.LoginBackoffFp = ""
 	if c.CredentialMode == storage.CredentialModeToken {
 		c.PasswordCipher = ""
-		c.LastError = ""
-		if err := s.Channels.Update(c); err != nil {
+		if err := s.Channels.UpdatePasswordCipher(c.ID, ""); err != nil {
 			return nil, err
 		}
-		return c, nil
 	}
 	c.LastError = ""
-	_ = s.Channels.ClearLoginBackoff(c.ID)
+	if err := s.Channels.ClearLoginBackoff(c.ID); err != nil {
+		return nil, err
+	}
 	if err := s.Channels.SetLastError(c.ID, ""); err != nil {
 		return nil, err
 	}
@@ -1211,7 +1215,7 @@ func (s *Service) persistTokenCredential(c *storage.Channel, session *connector.
 			return fmt.Errorf("encrypt token credential: %w", err)
 		}
 		c.PasswordCipher = enc
-		return s.Channels.Update(c)
+		return s.Channels.UpdatePasswordCipher(c.ID, enc)
 	default:
 		return fmt.Errorf("%s token 模式不支持 refresh_token", c.Type)
 	}

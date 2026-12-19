@@ -99,6 +99,6 @@ func (r *Channels) writeAssignment(c *Channel, keyID int64, check assignmentChec
 				return err
 			}
 		}
-		return tx.Save(c).Error
+		return tx.Omit(channelTelemetryFields...).Save(c).Error
 	})
 }

@@ -420,10 +420,11 @@ func (s *Service) RefreshBalance(ctx context.Context, c *storage.Channel) error 
 		progress.Fail(ctx, progress.StageBalance, err.Error())
 		return err
 	}
-	if err := s.channels.UpdateBalance(c.ID, res.Balance, &sampledAt, c.LastError); err != nil {
+	if err := s.channels.UpdateBalance(c.ID, res.Balance, &sampledAt, ""); err != nil {
 		_ = s.channels.SetLastError(c.ID, err.Error())
 		return err
 	}
+	c.LastError = ""
 	detailJSON := ""
 	if res.Detail != nil {
 		if encoded, err := json.Marshal(res.Detail); err == nil {

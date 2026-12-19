@@ -99,17 +99,27 @@ function isPendingConsumption(item: { consumption_complete: boolean; range_consu
 
 export function RechargeLedgerView({
   view = "summary",
+  initialChannelID,
   onOpenEvents,
+  onOpenChannelEvents,
   onOpenSummary,
 }: {
   view?: "summary" | "events"
+  initialChannelID?: string
   onOpenEvents?: () => void
+  onOpenChannelEvents?: (channelID: number) => void
   onOpenSummary?: () => void
 } = {}) {
   const [range, setRange] = useState<RangeKey>("30d")
   const [customStart, setCustomStart] = useState(() => shanghaiDate(-29))
   const [customEnd, setCustomEnd] = useState(() => shanghaiDate(0))
-  const [channelID, setChannelID] = useState("all")
+  const [channelID, setChannelID] = useState(() => initialChannelID || "all")
+
+  useEffect(() => {
+    if (initialChannelID) {
+      setChannelID(initialChannelID)
+    }
+  }, [initialChannelID])
   const [includeArchived, setIncludeArchived] = useState(false)
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all")
   const [summaryQuery, setSummaryQuery] = useState("")
@@ -583,7 +593,19 @@ export function RechargeLedgerView({
                           </TableCell>
                           <TableCell className="whitespace-normal">
                             <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-foreground">
-                              <span className="truncate">{item.channel_name || `渠道 #${item.channel_id}`}</span>
+                              {onOpenChannelEvents ? (
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenChannelEvents(item.channel_id)}
+                                  title="点击查看该渠道的充值变动流水"
+                                  className="inline-flex cursor-pointer items-center gap-1 truncate text-left hover:text-brand hover:underline"
+                                >
+                                  <span className="truncate">{item.channel_name || `渠道 #${item.channel_id}`}</span>
+                                  <ArrowUpRight className="size-3 shrink-0 text-muted-foreground" />
+                                </button>
+                              ) : (
+                                <span className="truncate">{item.channel_name || `渠道 #${item.channel_id}`}</span>
+                              )}
                               {item.archived ? <Badge variant="outline" className="text-xs text-muted-foreground">已归档</Badge> : null}
                               <Badge variant="outline" className={cn("text-xs", negative ? "border-danger/35 text-danger" : attention ? "border-warning/35 text-warning" : "border-success/30 text-success")}>
                                 {negative ? <><AlertTriangle className="size-3" />余额倒挂</> : pending ? <><AlertTriangle className="size-3" />待同步</> : pendingConsumption ? <><AlertTriangle className="size-3" />消耗待核对</> : <><CheckCircle2 className="size-3" />正常</>}
@@ -607,7 +629,28 @@ export function RechargeLedgerView({
                       )
                     })}
                     {!ledger.loading && visibleChannelRows.length === 0 ? (
-                      <TableRow><TableCell colSpan={7} className="h-24 text-center text-sm text-muted-foreground">当前筛选没有渠道。</TableCell></TableRow>
+                      <TableRow>
+                        <TableCell colSpan={7} className="h-24 text-center text-sm text-muted-foreground">
+                          <div className="flex flex-col items-center justify-center gap-2 py-2">
+                            <span>当前筛选没有匹配的渠道。</span>
+                            {statusFilter !== "all" || summaryQuery.trim() || channelID !== "all" ? (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="h-7 text-xs"
+                                onClick={() => {
+                                  setStatusFilter("all")
+                                  setSummaryQuery("")
+                                  setChannelID("all")
+                                }}
+                              >
+                                重置筛选
+                              </Button>
+                            ) : null}
+                          </div>
+                        </TableCell>
+                      </TableRow>
                     ) : null}
                   </TableBody>
                 </Table>
@@ -686,7 +729,28 @@ export function RechargeLedgerView({
                     )
                   })}
                   {!ledger.loading && visibleEventItems.length === 0 ? (
-                    <TableRow><TableCell colSpan={7} className="h-24 text-center text-sm text-muted-foreground">当前范围没有真实充值变化。</TableCell></TableRow>
+                    <TableRow>
+                      <TableCell colSpan={7} className="h-24 text-center text-sm text-muted-foreground">
+                        <div className="flex flex-col items-center justify-center gap-2 py-2">
+                          <span>当前范围没有真实充值变化。</span>
+                          {eventKindFilter !== "all" || eventQuery.trim() || channelID !== "all" ? (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="h-7 text-xs"
+                              onClick={() => {
+                                setEventKindFilter("all")
+                                setEventQuery("")
+                                setChannelID("all")
+                              }}
+                            >
+                              重置筛选
+                            </Button>
+                          ) : null}
+                        </div>
+                      </TableCell>
+                    </TableRow>
                   ) : null}
                 </TableBody>
               </Table>

@@ -216,18 +216,9 @@ export default function SchedulerPage() {
     }
   }
 
-  async function toggleAccountSchedulable(account: OHLaoSchedulerAccount) {
+  async function toggleAccountSchedulable(account: OHLaoSchedulerAccount, skipUndoToast = false) {
     if (!canWrite || scheduleSavingID !== null) return
     const next = !account.schedulable
-    if (!next) {
-      const ok = await confirm({
-        title: `暂停调度 ${account.name || `#${account.id}`}？`,
-        description: "暂停后该账号将退出调度池，不再接收新流量，直到手动恢复。已在处理的请求不受影响。",
-        confirmLabel: "暂停调度",
-        destructive: true,
-      })
-      if (!ok) return
-    }
     const previous = snapshot.data
     if (previous) {
       snapshot.setData(updateSchedulerAccountSchedulable(previous, account.id, next))
@@ -243,7 +234,20 @@ export default function SchedulerPage() {
           }),
         },
       )
-      toast.success(`${account.name || `#${result.id}`} 已${result.schedulable ? "恢复调度" : "暂停调度"}`)
+      const label = account.name || `#${result.id}`
+      if (skipUndoToast) {
+        toast.success(`已撤销，${label} 已${result.schedulable ? "恢复调度" : "暂停调度"}`)
+      } else {
+        toast.success(`${label} 已${result.schedulable ? "恢复调度" : "暂停调度"}`, {
+          duration: 5200,
+          action: {
+            label: "撤销",
+            onClick: () => {
+              void toggleAccountSchedulable({ ...account, schedulable: next }, true)
+            },
+          },
+        })
+      }
       void snapshot.refetch()
     } catch (err) {
       if (previous) snapshot.setData(previous)
@@ -253,18 +257,9 @@ export default function SchedulerPage() {
     }
   }
 
-  async function toggleRateGuardExemption(account: OHLaoSchedulerAccount) {
+  async function toggleRateGuardExemption(account: OHLaoSchedulerAccount, skipUndoToast = false) {
     if (!canWrite || rateGuardSavingID !== null) return
     const next = !account.rate_guard_exempt
-    if (!next) {
-      const ok = await confirm({
-        title: `取消 ${account.name || `#${account.id}`} 的倍率豁免？`,
-        description: "取消后，倍率守卫会在下一次扫描时重新检查该账号，并可能移除倒挂分组。账号并发、优先级和手动调度状态不变。",
-        confirmLabel: "取消豁免",
-        destructive: true,
-      })
-      if (!ok) return
-    }
     const previous = snapshot.data
     if (previous) snapshot.setData(updateSchedulerAccountRateGuardExemption(previous, account.id, next))
     setRateGuardSavingID(account.id)
@@ -276,8 +271,21 @@ export default function SchedulerPage() {
           reason: "manual account exemption from OPS",
         }),
       })
+      const label = account.name || `#${result.id}`
       const restored = result.restored_groups > 0 ? `，已恢复 ${result.restored_groups} 个守卫移除分组` : ""
-      toast.success(`${account.name || `#${result.id}`} 已${result.exempt ? "开启" : "取消"}倍率豁免${restored}`)
+      if (skipUndoToast) {
+        toast.success(`已撤销，${label} 已${result.exempt ? "开启" : "取消"}倍率豁免${restored}`)
+      } else {
+        toast.success(`${label} 已${result.exempt ? "开启" : "取消"}倍率豁免${restored}`, {
+          duration: 5200,
+          action: {
+            label: "撤销",
+            onClick: () => {
+              void toggleRateGuardExemption({ ...account, rate_guard_exempt: next }, true)
+            },
+          },
+        })
+      }
       void snapshot.refetch()
     } catch (err) {
       if (previous) snapshot.setData(previous)

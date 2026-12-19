@@ -1,7 +1,7 @@
 # OHLao OPS · API 中转站运维工作台
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Release: v1.13.1](https://img.shields.io/badge/Release-v1.13.1-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.13.1)
+[![Release: v1.14.0](https://img.shields.io/badge/Release-v1.14.0-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.14.0)
 [![Verify OPS](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml)
 [![GHCR](https://img.shields.io/badge/GHCR-amd64%20%7C%20arm64-20856E)](https://github.com/margetrp-hub/ohlao-ops/pkgs/container/ohlao-ops)
 ![QQ 交流群 260789529](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-260789529-12B7F5.svg)

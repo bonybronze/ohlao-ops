@@ -248,11 +248,27 @@ export const CHANGE_STYLE_META: Record<
   },
 }
 
-export const KEY_HEALTH_BADGE: Record<string, { label: string; cls: string }> = {
-  inverted: { label: "净毛利倒挂", cls: "border-danger/40 bg-danger/10 text-danger" },
-  disabled: { label: "密钥失效", cls: "border-danger/40 bg-danger/10 text-danger" },
-  thin_margin: { label: "毛利偏薄", cls: "border-warning/40 bg-warning/10 text-warning" },
-  arbitrage: { label: "低价机会", cls: "border-success/40 bg-success/10 text-success" },
+export const KEY_HEALTH_BADGE: Record<string, { label: string; cls: string; hint: string }> = {
+  inverted: {
+    label: "净毛利倒挂",
+    cls: "border-danger/40 bg-danger/10 text-danger",
+    hint: "折后上游成本高于我方净售价，继续放量会亏损，建议降权或替换该分组密钥",
+  },
+  disabled: {
+    label: "密钥失效",
+    cls: "border-danger/40 bg-danger/10 text-danger",
+    hint: "上游已停用、删除或额度耗尽，请及时检查并解绑失效密钥",
+  },
+  thin_margin: {
+    label: "毛利偏薄",
+    cls: "border-warning/40 bg-warning/10 text-warning",
+    hint: "净毛利低于安全红线，建议对比同模型更低等效倍率分组",
+  },
+  arbitrage: {
+    label: "低价机会",
+    cls: "border-success/40 bg-success/10 text-success",
+    hint: "折后成本低于当前在用渠道且尚未接入，适合作为低价备选或补位来源",
+  },
 }
 
 export function isPriceMismatchStatus(status?: PriceVsOfficialStatus): boolean {

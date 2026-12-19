@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useMemo, useState } from "react"
+import { useCallback, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import { RefreshCw, Send, ShieldCheck, SlidersHorizontal } from "lucide-react"
 import { Link } from "react-router-dom"
@@ -12,6 +12,7 @@ import { InstanceDataNotice } from "@/components/monitor/instance-data-notice"
 import { apiFetch } from "@/lib/api"
 import { splitLines } from "@/lib/form-parsers"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
+import { usePageCommands, type PageContextCommand } from "@/lib/page-context-actions"
 import { useOHLaoSecurityOverview } from "@/lib/queries"
 import { useManualRefresh } from "@/lib/use-manual-refresh"
 import { cn } from "@/lib/utils"
@@ -85,6 +86,49 @@ export default function SecurityPage() {
     })
   }, [allGlossary, glossaryCategory, glossarySearch])
 
+  const triggerScanRef = useRef<(pushNotify: boolean) => Promise<void>>(async () => {})
+  const securityPageCommands = useMemo<PageContextCommand[]>(
+    () =>
+      isMainInstance
+        ? [
+            {
+              id: "security-scan-now",
+              title: "立即执行实时安全扫描",
+              subtitle: "按当前时间窗口重扫 8 维安全雷达与可疑 IP",
+              keywords: "security scan 扫描 安全 雷达 威胁",
+              icon: RefreshCw,
+              action: () => void triggerScanRef.current(false),
+            },
+            {
+              id: "security-scan-notify",
+              title: "执行安全扫描并推送高危告警",
+              subtitle: "扫描同时将高危异常推送到已配置通知渠道",
+              keywords: "security notify alert 告警 推送 报警",
+              icon: Send,
+              action: () => void triggerScanRef.current(true),
+            },
+            {
+              id: "security-policy",
+              title: "编辑安全防护阈值与白名单策略",
+              subtitle: "配置可信 IP、资金异动及防爆破报警阈值",
+              keywords: "policy whitelist threshold 策略 阈值 白名单",
+              icon: SlidersHorizontal,
+              action: () => setPolicyOpen(true),
+            },
+            {
+              id: "security-toggle-acked",
+              title: showAcked ? "隐藏已处理安全告警" : "显示全部（含已处理）安全告警",
+              subtitle: "切换告警列表的已处理过滤条件",
+              keywords: "acked filter 已处理 过滤 告警",
+              icon: ShieldCheck,
+              action: () => setShowAcked((prev) => !prev),
+            },
+          ]
+        : [],
+    [isMainInstance, showAcked],
+  )
+  usePageCommands("security-page", securityPageCommands)
+
   if (!isMainInstance) {
     return (
       <InstanceDataNotice
@@ -110,21 +154,43 @@ export default function SecurityPage() {
       setScanning(false)
     }
   }
+  triggerScanRef.current = triggerScan
 
-  async function toggleAck(item: SecurityThreatAlert) {
+  async function toggleAck(item: SecurityThreatAlert, skipUndoToast = false) {
     if (!item.id) {
       toast.info("请先点击上方「立即扫描」持久化该告警后再标记已处理")
       return
+    }
+    const prevData = overview.data
+    const nextAck = !item.acknowledged
+    if (prevData) {
+      overview.setData({
+        ...prevData,
+        alerts: (prevData.alerts ?? []).map((a) => (a.id === item.id ? { ...a, acknowledged: nextAck } : a)),
+      })
     }
     setAckingId(item.id)
     try {
       await apiFetch(`/ohlao/security/events/${item.id}/ack`, {
         method: "POST",
-        body: JSON.stringify({ acknowledged: !item.acknowledged }),
+        body: JSON.stringify({ acknowledged: nextAck }),
       })
-      toast.success(item.acknowledged ? "已恢复为待处理告警" : "已标记为已处理")
+      if (skipUndoToast) {
+        toast.success(nextAck ? "已撤销，恢复为已处理" : "已撤销，恢复为待处理告警")
+      } else {
+        toast.success(nextAck ? "已标记为已处理" : "已恢复为待处理告警", {
+          duration: 5200,
+          action: {
+            label: "撤销",
+            onClick: () => {
+              void toggleAck({ ...item, acknowledged: nextAck }, true)
+            },
+          },
+        })
+      }
       void overview.refetch()
     } catch (err) {
+      if (prevData) overview.setData(prevData)
       toast.error(err instanceof Error ? err.message : "更新状态失败")
     } finally {
       setAckingId(null)

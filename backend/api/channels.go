@@ -687,6 +687,7 @@ func refreshBalance(c *gin.Context, d *Deps) {
 		fail(c, http.StatusBadGateway, err)
 		return
 	}
+	invalidateChannelRelatedCaches(c.Request.Context(), d, ch.ID)
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
@@ -705,6 +706,7 @@ func refreshRates(c *gin.Context, d *Deps) {
 		fail(c, http.StatusBadGateway, err)
 		return
 	}
+	invalidateChannelRelatedCaches(c.Request.Context(), d, ch.ID)
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
@@ -744,6 +746,7 @@ func redeemChannel(c *gin.Context, d *Deps) {
 		fail(c, http.StatusBadRequest, err)
 		return
 	}
+	invalidateChannelRelatedCaches(c.Request.Context(), d, ch.ID)
 	c.JSON(http.StatusOK, gin.H{"data": res})
 }
 
@@ -925,6 +928,7 @@ func createChannelAPIKey(c *gin.Context, d *Deps) {
 			}
 		}
 	}
+	invalidateChannelRelatedCaches(c.Request.Context(), d, id)
 	c.JSON(http.StatusOK, gin.H{"data": res})
 }
 
@@ -950,6 +954,7 @@ func updateChannelAPIKey(c *gin.Context, d *Deps) {
 		fail(c, http.StatusBadRequest, err)
 		return
 	}
+	invalidateChannelRelatedCaches(c.Request.Context(), d, id)
 	c.JSON(http.StatusOK, gin.H{"data": res})
 }
 
@@ -970,6 +975,7 @@ func deleteChannelAPIKey(c *gin.Context, d *Deps) {
 		fail(c, http.StatusBadRequest, err)
 		return
 	}
+	invalidateChannelRelatedCaches(c.Request.Context(), d, id)
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
@@ -1185,6 +1191,9 @@ func syncChannel(c *gin.Context, d *Deps) {
 		subErr = d.Monitor.CheckSubscriptionUsageAlerts(ctx, ch)
 	}
 	rateErr := d.Monitor.RefreshRates(ctx, ch)
+	if balErr == nil || rateErr == nil {
+		invalidateChannelRelatedCaches(c.Request.Context(), d, ch.ID)
+	}
 
 	switch {
 	case balErr != nil || subErr != nil || rateErr != nil:
@@ -1264,6 +1273,9 @@ func syncAllChannels(c *gin.Context, d *Deps) {
 	runChannelBatch(baseCtx, d, list, work)
 	if baseCtx.Err() != nil {
 		return
+	}
+	if successCount.Load() > 0 {
+		invalidateChannelRelatedCaches(baseCtx, d, 0)
 	}
 	summary := fmt.Sprintf("批量同步完成：成功 %d，失败 %d", successCount.Load(), failedCount.Load())
 	stage := progress.StageDone

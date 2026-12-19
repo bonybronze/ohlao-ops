@@ -251,6 +251,36 @@ func deleteOwnedSite(c *gin.Context, d *Deps) {
 		fail(c, http.StatusBadRequest, err)
 		return
 	}
+	instanceID := ownedInstanceID(id)
+	if d != nil && d.DB != nil {
+		var channelCount int64
+		if err := d.DB.Model(&storage.Channel{}).Where("instance_id = ?", instanceID).Count(&channelCount).Error; err != nil {
+			fail(c, http.StatusInternalServerError, err)
+			return
+		}
+		if channelCount > 0 {
+			fail(c, http.StatusConflict, fmt.Errorf("该实例下仍有 %d 个上游渠道，请先清理后再删除实例", channelCount))
+			return
+		}
+	}
+	if d != nil && d.OwnedSites != nil {
+		sites, err := d.OwnedSites.List()
+		if err != nil {
+			fail(c, http.StatusInternalServerError, err)
+			return
+		}
+		for _, site := range sites {
+			if site.ID == id {
+				continue
+			}
+			for _, b := range site.GatewayBindings {
+				if strings.TrimSpace(b.InstanceID) == instanceID {
+					fail(c, http.StatusConflict, fmt.Errorf("自有号池 %q 仍绑定了该实例，请先解除绑定后再删除", site.Name))
+					return
+				}
+			}
+		}
+	}
 	if err := d.OwnedSites.Delete(id); err != nil {
 		fail(c, http.StatusInternalServerError, err)
 		return

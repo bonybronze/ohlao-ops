@@ -32,6 +32,7 @@ vi.mock('@/lib/queries', () => ({
   useChannels: () => ({
     data: [
       { id: 1, name: 'DemoDiscountChannel', type: 'newapi', site_url: 'https://demo.test', discount_rate: 0.7 },
+      { id: 2, name: 'OllamaCloud', type: 'ollama', site_url: 'https://ollama.com', discount_rate: 1 },
     ],
     loading: false,
     fetching: false,
@@ -158,5 +159,30 @@ describe('CommandPalette', () => {
     fireEvent(window, new Event('online'))
     expect(screen.queryByText(/当前网络连接已断开/)).not.toBeInTheDocument()
     expect(mockTriggerRefresh).toHaveBeenCalledTimes(2)
+
+    // G + M jumps to Model Plaza
+    fireEvent.keyDown(window, { key: 'g' })
+    fireEvent.keyDown(window, { key: 'm' })
+    expect(screen.getByTestId('current-path')).toHaveTextContent('/channels/models')
+  })
+
+  it('routes non-key channels (ollama) to /channels?q= and highlights multiple search tokens', () => {
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <LocationProbe />
+        <CommandPalette />
+      </MemoryRouter>,
+    )
+
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+    const searchInput = screen.getByLabelText('搜索工作台命令')
+    fireEvent.change(searchInput, { target: { value: 'OllamaCloud 定位' } })
+
+    const marks = Array.from(document.querySelectorAll('mark')).map((el) => el.textContent)
+    expect(marks).toContain('OllamaCloud')
+    expect(marks).toContain('定位')
+
+    fireEvent.keyDown(searchInput, { key: 'Enter' })
+    expect(screen.getByTestId('current-full')).toHaveTextContent('/channels?q=OllamaCloud')
   })
 })

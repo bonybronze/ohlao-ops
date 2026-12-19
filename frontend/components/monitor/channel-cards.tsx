@@ -1,9 +1,10 @@
 "use client"
 
-import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { useNavigate } from "react-router-dom"
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { useNavigate, useSearchParams } from "react-router-dom"
 import { toast } from "sonner"
 import {
+  AlertTriangle,
   ArrowUpDown,
   CheckCircle2,
   ChevronDown,
@@ -27,6 +28,7 @@ import {
 } from "lucide-react"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
+import { CopyButton } from "@/components/ui/copy-button"
 import { DataPagination } from "@/components/ui/data-pagination"
 import { PageHeader } from "@/components/ui/page-header"
 import { SearchInput } from "@/components/ui/search-input"
@@ -62,6 +64,7 @@ import { useConfirm } from "@/components/ui/confirm-dialog"
 import { useChannels, useChannelRates, useOwnedSites, useRateChanges } from "@/lib/queries"
 import { apiFetch } from "@/lib/api"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
+import { usePageCommands, type PageContextCommand } from "@/lib/page-context-actions"
 import { useTriggerRefresh } from "@/lib/refresh-context"
 import { useManualRefresh } from "@/lib/use-manual-refresh"
 import { buildManagedSites } from "@/features/operations/shared"
@@ -778,6 +781,13 @@ function SyncProgressStrip({ state }: { state: ChannelSyncState }) {
   )
 }
 
+const VALID_CHANNEL_QUICK_FILTERS = new Set<ChannelQuickFilter>(["all", "low", "depleted", "failed", "paused", "unfetched"])
+
+function parseChannelQuickFilter(raw: string | null): ChannelQuickFilter {
+  const val = (raw ?? "").trim() as ChannelQuickFilter
+  return VALID_CHANNEL_QUICK_FILTERS.has(val) ? val : "all"
+}
+
 export interface ChannelCardsProps {
   channels?: Channel[]
   channelsLoading?: boolean
@@ -785,7 +795,9 @@ export interface ChannelCardsProps {
   channelsError?: string | null
   scopeLabel?: string
   isMainScope?: boolean
+  extraActions?: ReactNode
   onLocalRefresh?: () => Promise<unknown> | void
+  onOptimisticChannelsChange?: (next: Channel[]) => void
 }
 
 export function ChannelCards({
@@ -795,12 +807,17 @@ export function ChannelCards({
   channelsError: propError,
   scopeLabel: propScopeLabel,
   isMainScope: propIsMainScope,
+  extraActions,
   onLocalRefresh,
+  onOptimisticChannelsChange,
 }: ChannelCardsProps = {}) {
   const channelsQuery = useChannels()
   const ownedSitesQuery = useOwnedSites()
   const { selectedInstanceID, isMainInstance } = useOpsWorkspace()
   const recentChanges = useRateChanges(1, 100)
+  const [searchParams] = useSearchParams()
+  const urlQuery = searchParams.get("q") ?? ""
+  const urlFilter = parseChannelQuickFilter(searchParams.get("filter"))
 
   const managedSites = useMemo(
     () => buildManagedSites(ownedSitesQuery.data ?? [], channelsQuery.data ?? []),
@@ -808,17 +825,59 @@ export function ChannelCards({
   )
   const selectedSite = managedSites.find((site) => site.id === selectedInstanceID) ?? managedSites[0]
 
-  const channels = propChannels ?? (selectedSite ? selectedSite.channels : channelsQuery.data ?? null)
+  const rawChannels = propChannels ?? (selectedSite ? selectedSite.channels : channelsQuery.data ?? null)
   const channelsLoading = propLoading ?? channelsQuery.loading
   const channelsFetching = propFetching ?? channelsQuery.fetching
   const channelsError = propError !== undefined ? propError : channelsQuery.error
   const effectiveScopeLabel = propScopeLabel ?? selectedSite?.name
   const effectiveIsMainScope = propIsMainScope ?? isMainInstance
 
+  const [optimisticMonitor, setOptimisticMonitor] = useState<Record<number, boolean>>({})
+  const channels = useMemo(() => {
+    if (!rawChannels) return null
+    if (Object.keys(optimisticMonitor).length === 0) return rawChannels
+    return rawChannels.map((c) =>
+      optimisticMonitor[c.id] !== undefined ? { ...c, monitor_enabled: optimisticMonitor[c.id] } : c,
+    )
+  }, [rawChannels, optimisticMonitor])
+
+  useEffect(() => {
+    if (!rawChannels) return
+    setOptimisticMonitor((prev) => {
+      const ids = Object.keys(prev)
+      if (ids.length === 0) return prev
+      let changed = false
+      const next = { ...prev }
+      for (const rawID of ids) {
+        const id = Number(rawID)
+        const serverItem = rawChannels.find((c) => c.id === id)
+        if (!serverItem || serverItem.monitor_enabled === prev[id]) {
+          delete next[id]
+          changed = true
+        }
+      }
+      return changed ? next : prev
+    })
+  }, [rawChannels])
+
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState<number>(readChannelPageSize)
-  const [searchQuery, setSearchQuery] = useState("")
-  const [quickFilter, setQuickFilter] = useState<ChannelQuickFilter>("all")
+  const [searchQuery, setSearchQuery] = useState(() => urlQuery)
+  const [quickFilter, setQuickFilter] = useState<ChannelQuickFilter>(() => urlFilter)
+  const prevUrlQueryRef = useRef(urlQuery)
+  const prevUrlFilterRef = useRef(urlFilter)
+  useEffect(() => {
+    if (urlQuery !== prevUrlQueryRef.current) {
+      prevUrlQueryRef.current = urlQuery
+      setSearchQuery(urlQuery)
+      setPage(1)
+    }
+    if (urlFilter !== prevUrlFilterRef.current) {
+      prevUrlFilterRef.current = urlFilter
+      setQuickFilter(urlFilter)
+      setPage(1)
+    }
+  }, [urlQuery, urlFilter])
   const [sortMode, setSortMode] = useState<ChannelSortMode>(readChannelSortMode)
   const [pendingLocate, setPendingLocate] = useState<{ id: number; name: string } | null>(null)
   const [hiddenCreatedNotice, setHiddenCreatedNotice] = useState<{ id: number; name: string; reason: string } | null>(null)
@@ -1139,28 +1198,127 @@ export function ChannelCards({
     setCreating(true)
   }, [])
 
-  const handleToggleMonitor = useCallback((channel: Channel) => {
-    const wasEnabled = channel.monitor_enabled
-    const nextAction = wasEnabled ? "disable" : "enable"
-    const undoAction = wasEnabled ? "enable" : "disable"
-    void withBusy(`toggle-${channel.id}`, async () => {
-      await apiFetch(`/channels/${channel.id}/${nextAction}`, {
-        method: "POST",
-      })
-      toast.success(`已${wasEnabled ? "暂停" : "开启"}渠道「${channel.name}」监控`, {
-        duration: 5200,
-        action: {
-          label: "撤销",
-          onClick: () => {
-            void withBusy(`toggle-${channel.id}`, async () => {
-              await apiFetch(`/channels/${channel.id}/${undoAction}`, { method: "POST" })
-              toast.success(`已撤销，恢复渠道「${channel.name}」原监控状态`)
-            })
-          },
+  const startBulkSyncRef = useRef<() => Promise<void>>(startBulkSync)
+  startBulkSyncRef.current = startBulkSync
+
+  const pageCommands = useMemo<PageContextCommand[]>(
+    () => [
+      {
+        id: "channels-create",
+        title: "新增上游渠道",
+        subtitle: "添加 NewAPI / Sub2API / 微象 / Ollama Cloud 渠道监控",
+        keywords: "add create channel 新增 添加 渠道",
+        icon: Plus,
+        action: () => {
+          setEditing(null)
+          setCreating(true)
         },
+      },
+      {
+        id: "channels-quick-bootstrap",
+        title: "一键导入上游渠道",
+        subtitle: "批量粘贴导入多个上游站点或密钥",
+        keywords: "import bootstrap 一键导入 批量 渠道",
+        icon: Wand2,
+        action: () => setQuickBootstrapOpen(true),
+      },
+      {
+        id: "channels-sync-all",
+        title: "同步全部已启用渠道",
+        subtitle: "实时并发刷新所有已开启监控渠道的余额与订阅状态",
+        keywords: "sync all 同步 全部 余额",
+        icon: RefreshCw,
+        action: () => void startBulkSyncRef.current(),
+      },
+      {
+        id: "channels-filter-failed",
+        title: "仅看异常 / 采集失败渠道",
+        subtitle: "快速定位存在 last_error 或登录退避的异常渠道",
+        keywords: "failed error 异常 失败 报错 筛选",
+        icon: AlertTriangle,
+        action: () => {
+          setQuickFilter("failed")
+          setPage(1)
+        },
+      },
+    ],
+    [],
+  )
+  usePageCommands("channels-cards", pageCommands)
+
+  const applyOptimisticMonitor = useCallback(
+    (channelID: number, nextEnabled: boolean) => {
+      setOptimisticMonitor((prev) => ({ ...prev, [channelID]: nextEnabled }))
+      if (onOptimisticChannelsChange && rawChannels) {
+        onOptimisticChannelsChange(
+          rawChannels.map((c) => (c.id === channelID ? { ...c, monitor_enabled: nextEnabled } : c)),
+        )
+      }
+    },
+    [onOptimisticChannelsChange, rawChannels],
+  )
+
+  const rollbackOptimisticMonitor = useCallback(
+    (channelID: number, prevEnabled: boolean) => {
+      setOptimisticMonitor((prev) => {
+        const next = { ...prev }
+        delete next[channelID]
+        return next
       })
-    })
-  }, [withBusy])
+      if (onOptimisticChannelsChange && rawChannels) {
+        onOptimisticChannelsChange(
+          rawChannels.map((c) => (c.id === channelID ? { ...c, monitor_enabled: prevEnabled } : c)),
+        )
+      }
+    },
+    [onOptimisticChannelsChange, rawChannels],
+  )
+
+  const handleToggleMonitor = useCallback(
+    (channel: Channel) => {
+      const wasEnabled = channel.monitor_enabled
+      const nextEnabled = !wasEnabled
+      const nextAction = nextEnabled ? "enable" : "disable"
+      const undoAction = wasEnabled ? "enable" : "disable"
+
+      applyOptimisticMonitor(channel.id, nextEnabled)
+      setBusyAction(`toggle-${channel.id}`)
+      void apiFetch(`/channels/${channel.id}/${nextAction}`, { method: "POST" })
+        .then(() => {
+          refresh()
+          toast.success(`已${wasEnabled ? "暂停" : "开启"}渠道「${channel.name}」监控`, {
+            duration: 5200,
+            action: {
+              label: "撤销",
+              onClick: () => {
+                applyOptimisticMonitor(channel.id, wasEnabled)
+                setBusyAction(`toggle-${channel.id}`)
+                void apiFetch(`/channels/${channel.id}/${undoAction}`, { method: "POST" })
+                  .then(() => {
+                    refresh()
+                    toast.success(`已撤销，恢复渠道「${channel.name}」原监控状态`)
+                  })
+                  .catch((err) => {
+                    rollbackOptimisticMonitor(channel.id, nextEnabled)
+                    toast.error(err instanceof Error ? err.message : "撤销失败")
+                  })
+                  .finally(() => {
+                    setBusyAction((cur) => (cur === `toggle-${channel.id}` ? null : cur))
+                  })
+              },
+            },
+          })
+        })
+        .catch((err) => {
+          rollbackOptimisticMonitor(channel.id, wasEnabled)
+          toast.error(err instanceof Error ? err.message : "切换监控状态失败")
+        })
+        .finally(() => {
+          setBusyAction((cur) => (cur === `toggle-${channel.id}` ? null : cur))
+        })
+    },
+    [applyOptimisticMonitor, rollbackOptimisticMonitor, refresh],
+  )
 
   const handleClearLogin = useCallback(async (channel: Channel) => {
     const ok = await confirm({
@@ -1229,6 +1387,7 @@ export function ChannelCards({
         refreshing={manualRefreshing}
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {extraActions}
             <Button
               variant="outline"
               size="sm"
@@ -1626,11 +1785,24 @@ const ChannelCardItem = memo(function ChannelCardItem({
   onClearLogin,
   onDelete,
 }: ChannelCardItemProps) {
+  const [errorExpanded, setErrorExpanded] = useState(false)
   const status = statusOf(c)
   const meta = statusMap[status]
   const safeSiteUrl = safeExternalURL(c.site_url)
   const syncRunning = Boolean(syncState?.running)
   const activeDupWarnings = (c.duplicate_wallet_warnings ?? []).filter((w) => w.monitor_enabled)
+  const supportsSessionLogin = c.type === "newapi" || c.type === "sub2api"
+  const supportsRedeem = c.type === "newapi" || c.type === "sub2api"
+  const supportsKeys = c.type === "newapi" || c.type === "sub2api"
+  const isLongError = Boolean(c.last_error && (c.last_error.length > 60 || c.last_error.includes("\n")))
+  const typeBadgeClass =
+    c.type === "newapi"
+      ? "bg-brand/10 text-brand ring-brand/20"
+      : c.type === "weixiang"
+        ? "bg-info/10 text-info ring-info/25"
+        : c.type === "ollama"
+          ? "bg-warning/10 text-warning ring-warning/25"
+          : "bg-success/10 text-success ring-success/25"
 
   return (
     <Card
@@ -1654,9 +1826,7 @@ const ChannelCardItem = memo(function ChannelCardItem({
           <span
             className={cn(
               "inline-flex items-center rounded px-1.5 py-0.5 text-[0.75rem] font-medium ring-1 ring-inset",
-              c.type === "newapi"
-                ? "bg-brand/10 text-brand ring-brand/20"
-                : "bg-success/10 text-success ring-success/25",
+              typeBadgeClass,
             )}
           >
             {channelTypeLabel(c.type)}
@@ -1786,10 +1956,36 @@ const ChannelCardItem = memo(function ChannelCardItem({
         </StatTile>
         <ChannelSubscriptionUsageMetricTiles channel={c} />
         {c.last_error ? (
-          <div className="col-span-full rounded-md border border-border bg-muted/20 px-2.5 py-2">
-            <p className="max-h-16 overflow-y-auto whitespace-pre-wrap break-words pr-1 text-[0.75rem] leading-4 text-danger" title={c.last_error}>
-              {c.last_error}
-            </p>
+          <div className="col-span-full rounded-md border border-danger/25 bg-danger/[0.04] px-2.5 py-1.5">
+            <div className="flex items-start justify-between gap-1.5">
+              <p
+                className={cn(
+                  "min-w-0 flex-1 break-words text-[0.75rem] leading-4 text-danger",
+                  errorExpanded ? "max-h-28 overflow-y-auto whitespace-pre-wrap pr-1" : "line-clamp-1",
+                )}
+                title={c.last_error}
+              >
+                {c.last_error}
+              </p>
+              <div className="flex shrink-0 items-center gap-0.5">
+                <CopyButton
+                  text={c.last_error}
+                  toastLabel="已复制错误详情"
+                  title="复制错误详情"
+                  ariaLabel={`复制 ${c.name} 错误详情`}
+                  className="size-5 text-danger/80 hover:text-danger"
+                />
+                {isLongError ? (
+                  <button
+                    type="button"
+                    onClick={() => setErrorExpanded((prev) => !prev)}
+                    className="cursor-pointer rounded px-1 py-0.5 text-[0.7rem] font-medium text-danger/85 hover:bg-danger/10 hover:text-danger"
+                  >
+                    {errorExpanded ? "收起" : "展开"}
+                  </button>
+                ) : null}
+              </div>
+            </div>
           </div>
         ) : null}
       </div>
@@ -1809,16 +2005,18 @@ const ChannelCardItem = memo(function ChannelCardItem({
           />
           {c.monitor_enabled ? "同步" : "手动同步"}
         </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          className="gap-1 text-xs"
-          disabled={syncRunning || anySyncRunning}
-          onClick={() => onSync(c, "test-login")}
-        >
-          <LogIn className="size-3" />
-          {"测试登录"}
-        </Button>
+        {supportsSessionLogin ? (
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-1 text-xs"
+            disabled={syncRunning || anySyncRunning}
+            onClick={() => onSync(c, "test-login")}
+          >
+            <LogIn className="size-3" />
+            {"测试登录"}
+          </Button>
+        ) : null}
         <Button
           variant="outline"
           size="sm"
@@ -1837,24 +2035,28 @@ const ChannelCardItem = memo(function ChannelCardItem({
           <CreditCard className="size-3" />
           {"打开充值"}
         </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          className="gap-1 text-xs"
-          onClick={() => onOpenRedeem(c)}
-        >
-          <Gift className="size-3" />
-          {"兑换"}
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          className="gap-1 text-xs"
-          onClick={() => onOpenKeys(c)}
-        >
-          <KeyRound className="size-3" />
-          {"密钥"}
-        </Button>
+        {supportsRedeem ? (
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-1 text-xs"
+            onClick={() => onOpenRedeem(c)}
+          >
+            <Gift className="size-3" />
+            {"兑换"}
+          </Button>
+        ) : null}
+        {supportsKeys ? (
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-1 text-xs"
+            onClick={() => onOpenKeys(c)}
+          >
+            <KeyRound className="size-3" />
+            {"密钥"}
+          </Button>
+        ) : null}
       </div>
 
       <SyncProgressStrip state={syncState ?? emptySyncState()} />
@@ -1888,17 +2090,21 @@ const ChannelCardItem = memo(function ChannelCardItem({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-44">
-              <DropdownMenuItem
-                disabled={clearLoginBusy}
-                onSelect={(e) => {
-                  e.preventDefault()
-                  void onClearLogin(c)
-                }}
-              >
-                <XCircle className="size-3.5" />
-                {"清空登录信息"}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
+              {supportsSessionLogin ? (
+                <>
+                  <DropdownMenuItem
+                    disabled={clearLoginBusy}
+                    onSelect={(e) => {
+                      e.preventDefault()
+                      void onClearLogin(c)
+                    }}
+                  >
+                    <XCircle className="size-3.5" />
+                    {"清空登录信息"}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                </>
+              ) : null}
               <DropdownMenuItem
                 variant="destructive"
                 disabled={deleteBusy}

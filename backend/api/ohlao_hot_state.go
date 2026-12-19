@@ -216,7 +216,7 @@ func ohlaoRuntimeHotState(c *gin.Context) {
 	limit := clampInt(queryInt(c, "limit", 12), 5, 30)
 	forceRefresh := strings.EqualFold(c.Query("refresh"), "true") || c.Query("refresh") == "1"
 	redisCfg := ohlaoRuntimeHotStateRedisConfigFromEnv(window.Key)
-	redisKey := ohlaoRuntimeHotStateRedisKey(redisCfg, window)
+	redisKey := ohlaoRuntimeHotStateRedisKey(redisCfg, window, limit)
 	localKey := fmt.Sprintf("%s:%d", window.Key, limit)
 
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 6*time.Second)
@@ -542,7 +542,7 @@ func runOHLaoRuntimeHotStateCollector(ctx context.Context, cfg ohlaoRuntimeHotSt
 		}
 
 		runCtx, cancel := context.WithTimeout(ctx, 6*time.Second)
-		key := ohlaoRuntimeHotStateRedisKey(cfg, window)
+		key := ohlaoRuntimeHotStateRedisKey(cfg, window, limit)
 		snapshot := newOHLaoRuntimeHotStateSnapshot(window, cfg, key)
 		err := generateOHLaoRuntimeHotState(runCtx, window, limit, cfg, key, &snapshot)
 		cancel()
@@ -602,8 +602,8 @@ func ohlaoRuntimeHotStateRedisConfigFromEnv(windowKey string) ohlaoRuntimeHotSta
 	}
 }
 
-func ohlaoRuntimeHotStateRedisKey(cfg ohlaoRuntimeHotStateRedisConfig, window ohlaoRuntimeWindow) string {
-	return cfg.KeyPrefix + ":" + window.Key
+func ohlaoRuntimeHotStateRedisKey(cfg ohlaoRuntimeHotStateRedisConfig, window ohlaoRuntimeWindow, limit int) string {
+	return fmt.Sprintf("%s:%s:%d", cfg.KeyPrefix, window.Key, limit)
 }
 
 type hotStateRedisTarget struct {

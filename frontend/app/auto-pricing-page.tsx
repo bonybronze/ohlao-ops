@@ -519,11 +519,26 @@ export function AutoPricingPage() {
                 {visibleGroups.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={6} className="py-8 text-center text-sm text-muted-foreground">
-                      {overviewQuery.loading
-                        ? "正在加载 Sub2API 分组水位..."
-                        : groupFilter !== "all"
-                          ? "当前筛选条件下没有匹配分组。"
-                          : "未检测到活跃分组。"}
+                      <div className="flex flex-col items-center justify-center gap-2">
+                        <span>
+                          {overviewQuery.loading
+                            ? "正在加载 Sub2API 分组水位..."
+                            : groupFilter !== "all"
+                              ? "当前筛选条件下没有匹配分组。"
+                              : "未检测到活跃分组。"}
+                        </span>
+                        {!overviewQuery.loading && groupFilter !== "all" ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-7 text-xs"
+                            onClick={() => setGroupFilter("all")}
+                          >
+                            重置筛选
+                          </Button>
+                        ) : null}
+                      </div>
                     </TableCell>
                   </TableRow>
                 ) : (

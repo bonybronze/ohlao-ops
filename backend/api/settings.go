@@ -463,7 +463,7 @@ func downloadSettingsBackup(c *gin.Context, d *Deps) {
 }
 
 func buildBackupStatus(d *Deps) (*backupStatusView, error) {
-	cfg, err := config.LoadFile(d.Runtime.ConfigPath())
+	cfg, err := config.Load(d.Runtime.ConfigPath())
 	if err != nil {
 		return nil, err
 	}

@@ -294,7 +294,7 @@ func (c *Client) GetCostForRange(ctx context.Context, ch *connector.Channel, ses
 	byDate := make(map[string]float64)
 	loc := start.Location()
 	for _, record := range result.Records {
-		byDate[record.CreatedAt.In(loc).Format("2006-01-02")] += record.ActualCost
+		byDate[record.CreatedAt.In(loc).Format("2006-01-02")] += record.Cost
 	}
 	dates := make([]string, 0, len(byDate))
 	for date := range byDate {
@@ -2164,9 +2164,12 @@ func buildSub2CreateAPIKey(req connector.APIKeyCreateRequest) map[string]any {
 }
 
 func buildSub2UpdateAPIKey(req connector.APIKeyUpdateRequest) (map[string]any, error) {
-	body := map[string]any{
-		"ip_whitelist": safeStringSlice(req.IPWhitelist),
-		"ip_blacklist": safeStringSlice(req.IPBlacklist),
+	body := map[string]any{}
+	if req.IPWhitelist != nil {
+		body["ip_whitelist"] = safeStringSlice(req.IPWhitelist)
+	}
+	if req.IPBlacklist != nil {
+		body["ip_blacklist"] = safeStringSlice(req.IPBlacklist)
 	}
 	if req.Name != nil {
 		body["name"] = strings.TrimSpace(*req.Name)

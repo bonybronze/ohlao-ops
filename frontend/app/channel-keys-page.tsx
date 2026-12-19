@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react"
 import { Link, Navigate, useSearchParams } from "react-router-dom"
 import { AlertTriangle, Database, KeyRound, Plus, RefreshCw } from "lucide-react"
 import { toast } from "sonner"
@@ -37,6 +37,7 @@ import {
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import { usePageCommands, type PageContextCommand } from "@/lib/page-context-actions"
 import { useChannels, useSystemCapabilities } from "@/lib/queries"
+import { useManualRefreshTick } from "@/lib/refresh-context"
 import { useManualRefresh } from "@/lib/use-manual-refresh"
 import { cn } from "@/lib/utils"
 import {
@@ -215,6 +216,9 @@ function ChannelKeyWorkspace() {
     }
   }, [])
 
+  const manualRefreshTick = useManualRefreshTick()
+  const lastManualTickRef = useRef(manualRefreshTick)
+
   useEffect(() => {
     setRevealedKeys({})
     setSelectedKeyIDs([])
@@ -224,6 +228,14 @@ function ChannelKeyWorkspace() {
       setWorkspace(null)
     }
   }, [loadWorkspace, workspaceEnabled, selectedChannelID])
+
+  useEffect(() => {
+    if (manualRefreshTick === lastManualTickRef.current) return
+    lastManualTickRef.current = manualRefreshTick
+    if (workspaceEnabled && selectedChannelID != null) {
+      void loadWorkspace(selectedChannelID, false)
+    }
+  }, [manualRefreshTick, loadWorkspace, workspaceEnabled, selectedChannelID])
 
   const { refreshing: manualRefreshing, triggerRefresh } = useManualRefresh({
     onRefresh: async () => {

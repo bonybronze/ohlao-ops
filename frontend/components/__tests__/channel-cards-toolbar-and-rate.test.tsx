@@ -170,4 +170,38 @@ describe("ChannelCards search, quick filters, sort, and true All pagination (#19
     expect(screen.getByText("Channel-51")).toBeInTheDocument()
     expect(screen.queryByText("Channel-52")).not.toBeInTheDocument()
   }, 20_000)
+
+  it("hides unsupported actions on ollama/weixiang while preserving redeem on newapi/sub2api", () => {
+    const list: Channel[] = [
+      makeChannel({ id: 1, name: "OllamaCloud", type: "ollama", last_balance: 25 }),
+      makeChannel({ id: 2, name: "WeixiangOne", type: "weixiang", last_balance: 40 }),
+      makeChannel({ id: 3, name: "Sub2Main", type: "sub2api", last_balance: 80 }),
+      makeChannel({ id: 4, name: "NewAPIMain", type: "newapi", last_balance: 60 }),
+    ]
+
+    const { container } = render(
+      <MemoryRouter>
+        <TooltipProvider>
+          <ChannelCards channels={list} channelsLoading={false} channelsFetching={false} channelsError={null} />
+        </TooltipProvider>
+      </MemoryRouter>,
+    )
+
+    const ollamaCard = container.querySelector('[data-channel-card-id="1"]')!
+    const weixiangCard = container.querySelector('[data-channel-card-id="2"]')!
+    const sub2Card = container.querySelector('[data-channel-card-id="3"]')!
+    const newapiCard = container.querySelector('[data-channel-card-id="4"]')!
+
+    for (const card of [ollamaCard, weixiangCard]) {
+      expect(card.textContent).not.toContain("测试登录")
+      expect(card.textContent).not.toContain("兑换")
+      expect(card.textContent).not.toContain("密钥")
+      expect(card.textContent).toContain("同步")
+    }
+    for (const card of [sub2Card, newapiCard]) {
+      expect(card.textContent).toContain("测试登录")
+      expect(card.textContent).toContain("兑换")
+      expect(card.textContent).toContain("密钥")
+    }
+  })
 })

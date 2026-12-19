@@ -22,7 +22,6 @@ import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { useConfirm } from "@/components/ui/confirm-dialog"
 import { DataPagination } from "@/components/ui/data-pagination"
 import { Input } from "@/components/ui/input"
 import { KpiMetricCard } from "@/components/ui/kpi-metric-card"
@@ -56,6 +55,7 @@ import type {
 } from "@/lib/api-types"
 import { relativeTime } from "@/lib/format"
 import { usePageCommands, type PageContextCommand } from "@/lib/page-context-actions"
+import { useManualRefreshTick } from "@/lib/refresh-context"
 import { cn } from "@/lib/utils"
 import { runViewTransition } from "@/lib/view-transition"
 import { SupplyDialog } from "./supply-dialog"
@@ -179,7 +179,6 @@ export function AutopilotInboxPanel({
   initialSupplyOpen?: boolean
   initialSupplyQuery?: string
 }) {
-  const { confirm, dialog: confirmDialog } = useConfirm()
   const [overview, setOverview] = useState<OHLaoAutopilotOverview | null>(null)
   const [policyDraft, setPolicyDraft] = useState<OHLaoAutopilotPolicy | null>(null)
   const [loading, setLoading] = useState(true)
@@ -211,6 +210,7 @@ export function AutopilotInboxPanel({
   const highlightedRowRef = useRef<HTMLTableRowElement | null>(null)
   const scrolledToHighlightRef = useRef<number | null>(null)
   const pendingDismissTimersRef = useRef<Map<number, { timer: number; flush: () => void }>>(new Map())
+  const pendingClearTimerRef = useRef<{ timer: number; flush: () => void } | null>(null)
 
   useEffect(() => {
     if (initialTab) setWorkspaceTab(initialTab)
@@ -227,6 +227,12 @@ export function AutopilotInboxPanel({
         entry.flush()
       }
       pendingDismissTimersRef.current.clear()
+      if (pendingClearTimerRef.current) {
+        const pending = pendingClearTimerRef.current
+        pendingClearTimerRef.current = null
+        window.clearTimeout(pending.timer)
+        pending.flush()
+      }
     }
   }, [])
 
@@ -251,9 +257,18 @@ export function AutopilotInboxPanel({
     }
   }, [])
 
+  const manualRefreshTick = useManualRefreshTick()
+  const lastManualTickRef = useRef(manualRefreshTick)
+
   useEffect(() => {
     void loadOverview()
   }, [loadOverview])
+
+  useEffect(() => {
+    if (manualRefreshTick === lastManualTickRef.current) return
+    lastManualTickRef.current = manualRefreshTick
+    void loadOverview()
+  }, [manualRefreshTick, loadOverview])
 
   const handleSavePolicy = useCallback(async () => {
     if (!policyDraft) return
@@ -289,33 +304,66 @@ export function AutopilotInboxPanel({
     }
   }, [loadOverview])
 
-  const handleClearPending = useCallback(async () => {
+  const handleClearPending = useCallback(() => {
     const total = overview?.pending_actions?.length ?? 0
     if (total === 0) {
       toast.info("当前没有待办建议")
       return
     }
-    const ok = await confirm({
-      title: `一键清理全部 ${total} 条待办建议？`,
-      description: "只把待办标记为忽略并静默 24 小时，不会修改任何上游或账号；已执行、回滚与审计记录都会保留。",
-      confirmLabel: "一键清理",
-      destructive: true,
-    })
-    if (!ok) return
-    setClearingPending(true)
-    try {
-      const res = await apiFetch<{ cleared: number; dismissed_until: string }>("/ohlao/autopilot/clear", {
+    if (pendingClearTimerRef.current) {
+      window.clearTimeout(pendingClearTimerRef.current.timer)
+      pendingClearTimerRef.current = null
+    }
+    const snapshot = overview
+    setOverview((prev) =>
+      prev
+        ? {
+            ...prev,
+            pending_actions: [],
+            summary: {
+              ...prev.summary,
+              pending_action_count: 0,
+              p0_pending_count: 0,
+            },
+          }
+        : prev,
+    )
+
+    const commitClear = () => {
+      pendingClearTimerRef.current = null
+      setClearingPending(true)
+      void apiFetch<{ cleared: number; dismissed_until: string }>("/ohlao/autopilot/clear", {
         method: "POST",
         body: JSON.stringify({}),
       })
-      toast.success(`已清理 ${res.cleared} 条待办建议，24 小时内不再重复生成`)
-      await loadOverview(true)
-    } catch (e) {
-      toast.error((e as Error).message || "清理待办失败")
-    } finally {
-      setClearingPending(false)
+        .then(() => loadOverview(true))
+        .catch((e) => {
+          if (snapshot) setOverview(snapshot)
+          toast.error((e as Error).message || "清理待办失败，已自动恢复")
+        })
+        .finally(() => {
+          setClearingPending(false)
+        })
     }
-  }, [confirm, loadOverview, overview?.pending_actions?.length])
+
+    const timer = window.setTimeout(commitClear, 5200)
+    pendingClearTimerRef.current = { timer, flush: commitClear }
+    toast.success(`已清理全部 ${total} 条待办建议（24 小时内静默）`, {
+      duration: 5200,
+      action: {
+        label: "撤销清理",
+        onClick: () => {
+          const pending = pendingClearTimerRef.current
+          if (pending) {
+            window.clearTimeout(pending.timer)
+            pendingClearTimerRef.current = null
+            if (snapshot) setOverview(snapshot)
+            toast.success(`已撤销，恢复 ${total} 条待办建议`)
+          }
+        },
+      },
+    })
+  }, [loadOverview, overview])
 
   const handleAction = useCallback(
     async (action: OHLaoAutopilotAction, op: "apply" | "rollback" | "dismiss") => {
@@ -1576,7 +1624,6 @@ export function AutopilotInboxPanel({
           </CardContent>
         )}
       </Card>
-      {confirmDialog}
     </div>
   )
 }

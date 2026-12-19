@@ -428,7 +428,7 @@ func (s *Service) applyLowBalanceSignals(ctx context.Context, accounts []account
 	}
 	var channels []storage.Channel
 	if err := s.opsDB.WithContext(ctx).
-		Where("monitor_enabled = ? AND balance_threshold > 0 AND last_balance IS NOT NULL AND last_balance <= balance_threshold", true).
+		Where("instance_id = ? AND archived_at IS NULL AND monitor_enabled = ? AND balance_threshold > 0 AND last_balance IS NOT NULL AND last_balance <= balance_threshold", "main", true).
 		Find(&channels).Error; err != nil {
 		if s.log != nil {
 			s.log.Warn("load low-balance channels for adaptive guard", "err", err)
@@ -1309,7 +1309,7 @@ func loadEconomicSignals(ctx context.Context, opsDB *gorm.DB, accounts []account
 	}
 
 	var channels []storage.Channel
-	if err := opsDB.WithContext(ctx).Where("archived_at IS NULL").Find(&channels).Error; err != nil {
+	if err := opsDB.WithContext(ctx).Where("instance_id = ? AND archived_at IS NULL", "main").Find(&channels).Error; err != nil {
 		return signals, err
 	}
 	discountByChannelID := make(map[uint]float64, len(channels))

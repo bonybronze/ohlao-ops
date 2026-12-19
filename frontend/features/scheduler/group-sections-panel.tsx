@@ -401,13 +401,15 @@ export function SchedulerGroupSectionsPanel({
                 <>
                   <Search className="size-6 text-muted-foreground/60" />
                   <p className="text-sm text-muted-foreground">没有匹配“{query}”的账号</p>
-                  <button
+                  <Button
                     type="button"
+                    variant="outline"
+                    size="sm"
                     onClick={onSearchClear}
-                    className="text-xs text-primary hover:underline"
+                    className="h-7 text-xs"
                   >
-                    清除搜索条件
-                  </button>
+                    重置搜索条件
+                  </Button>
                 </>
               ) : (
                 <>

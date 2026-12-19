@@ -11,7 +11,16 @@ type OwnedSites struct{ db *gorm.DB }
 func NewOwnedSites(db *gorm.DB) *OwnedSites { return &OwnedSites{db: db} }
 
 func (r *OwnedSites) Create(site *OwnedSite) error { return r.db.Create(site).Error }
-func (r *OwnedSites) Update(site *OwnedSite) error { return r.db.Save(site).Error }
+func (r *OwnedSites) Update(site *OwnedSite) error {
+	return r.db.Omit(
+		"LastStatus",
+		"LastLatencyMS",
+		"LastCheckedAt",
+		"LastError",
+		"LastPoolCheckedAt",
+		"LastPoolError",
+	).Save(site).Error
+}
 func (r *OwnedSites) Delete(id uint) error         { return r.db.Delete(&OwnedSite{}, id).Error }
 
 func (r *OwnedSites) FindByID(id uint) (*OwnedSite, error) {

@@ -46,7 +46,9 @@ func (r *ProxyPools) FindPoolByID(id uint) (*ProxyPool, error) {
 }
 
 func (r *ProxyPools) CreateOutlet(outlet *ProxyOutlet) error { return r.db.Create(outlet).Error }
-func (r *ProxyPools) UpdateOutlet(outlet *ProxyOutlet) error { return r.db.Save(outlet).Error }
+func (r *ProxyPools) UpdateOutlet(outlet *ProxyOutlet) error {
+	return r.db.Omit("LastIP", "LastLatencyMS", "LastCheckedAt", "LastError").Save(outlet).Error
+}
 func (r *ProxyPools) DeleteOutlet(id uint) error             { return r.db.Delete(&ProxyOutlet{}, id).Error }
 
 func (r *ProxyPools) FindOutletByID(id uint) (*ProxyOutlet, error) {

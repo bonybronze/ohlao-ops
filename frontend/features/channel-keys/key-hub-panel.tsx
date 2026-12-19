@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -41,6 +41,7 @@ import type {
 } from "@/lib/api-types"
 import { money, relativeTime } from "@/lib/format"
 import { usePageCommands, type PageContextCommand } from "@/lib/page-context-actions"
+import { useManualRefreshTick } from "@/lib/refresh-context"
 import { cn } from "@/lib/utils"
 
 export type KeyHubFilter = "all" | "linked" | "invalid" | "arbitrage" | "inverted" | "unlinked" | "standby"
@@ -152,9 +153,18 @@ export function KeyHubPanel({
     }
   }, [])
 
+  const manualRefreshTick = useManualRefreshTick()
+  const lastManualTickRef = useRef(manualRefreshTick)
+
   useEffect(() => {
     void loadHub()
   }, [loadHub])
+
+  useEffect(() => {
+    if (manualRefreshTick === lastManualTickRef.current) return
+    lastManualTickRef.current = manualRefreshTick
+    void loadHub()
+  }, [manualRefreshTick, loadHub])
 
   const handleSyncHub = useCallback(async () => {
     setSyncingHub(true)
