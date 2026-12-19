@@ -1598,27 +1598,6 @@ func (c *Client) getJSON(ctx context.Context, url string, session *connector.Aut
 	return wrapped.Data, nil
 }
 
-func (c *Client) postJSON(ctx context.Context, url string, session *connector.AuthSession, body any) ([]byte, error) {
-	release, slotErr := connector.AcquireHostSlot(ctx, url)
-	if slotErr != nil {
-		return nil, slotErr
-	}
-	defer release()
-	req := c.http.R().
-		SetContext(ctx).
-		SetHeader("Content-Type", "application/json").
-		SetBody(body)
-	applyNewAPIAuth(req, session)
-	resp, err := req.Post(url)
-	if err != nil {
-		return nil, err
-	}
-	if resp.IsError() {
-		return nil, connector.HTTPStatusErrorWithHeaders(resp.StatusCode(), resp.Body(), resp.Header())
-	}
-	return resp.Body(), nil
-}
-
 func (c *Client) getRaw(ctx context.Context, url string, session *connector.AuthSession) ([]byte, error) {
 	backoffs := []time.Duration{2 * time.Second, 6 * time.Second}
 	transientRetried := false
@@ -1959,10 +1938,6 @@ func maxInt64(a, b int64) int64 {
 	return b
 }
 
-func buildNewAPICreateToken(req connector.APIKeyCreateRequest) map[string]any {
-	return buildNewAPICreateTokenWithUnit(req, 500000)
-}
-
 func buildNewAPICreateTokenWithUnit(req connector.APIKeyCreateRequest, quotaPerUnit float64) map[string]any {
 	if quotaPerUnit <= 0 {
 		quotaPerUnit = 500000
@@ -2004,10 +1979,6 @@ func isNewAPIStatusOnlyUpdate(req connector.APIKeyUpdateRequest) bool {
 		req.ModelLimits == nil &&
 		req.AllowIPs == nil &&
 		req.CrossGroupRetry == nil
-}
-
-func buildNewAPIUpdateToken(id int64, req connector.APIKeyUpdateRequest) map[string]any {
-	return buildNewAPIUpdateTokenMerged(id, req, nil, 500000)
 }
 
 func buildNewAPIUpdateTokenMerged(id int64, req connector.APIKeyUpdateRequest, existing *newAPIToken, quotaPerUnit float64) map[string]any {

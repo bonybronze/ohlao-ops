@@ -4,6 +4,8 @@ import (
 	"context"
 	"net"
 	"net/http"
+	"net/url"
+	"strings"
 	"sync"
 	"time"
 
@@ -15,7 +17,16 @@ var (
 	sharedOutboundTransport     *http.Transport
 	safeOutboundTransportOnce   sync.Once
 	safeOutboundTransport       *http.Transport
+	safeProxyTransportMu        sync.Mutex
+	safeProxyTransports         = map[string]*cachedSafeProxyTransport{}
 )
+
+const maxSafeProxyTransports = 16
+
+type cachedSafeProxyTransport struct {
+	transport *http.Transport
+	lastUsed  time.Time
+}
 
 func getSharedOutboundTransport() *http.Transport {
 	sharedOutboundTransportOnce.Do(func() {
@@ -82,4 +93,57 @@ func safeOutboundClient(timeout time.Duration) *http.Client {
 		Transport:     getSafeOutboundTransport(),
 		CheckRedirect: outbound.SafeRedirectCheck,
 	}
+}
+
+// safeOutboundProxyClient 返回按代理地址池化复用的防 SSRF 外呼 HTTP 客户端。
+func safeOutboundProxyClient(timeout time.Duration, proxyURL string) *http.Client {
+	return &http.Client{
+		Timeout:       timeout,
+		Transport:     getSafeOutboundProxyTransport(proxyURL),
+		CheckRedirect: outbound.SafeRedirectCheck,
+	}
+}
+
+func getSafeOutboundProxyTransport(proxyURL string) *http.Transport {
+	raw := strings.TrimSpace(proxyURL)
+	if raw == "" {
+		return getSafeOutboundTransport()
+	}
+	parsed, err := url.Parse(raw)
+	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
+		return getSafeOutboundTransport()
+	}
+	now := time.Now()
+	safeProxyTransportMu.Lock()
+	defer safeProxyTransportMu.Unlock()
+	if entry, ok := safeProxyTransports[raw]; ok {
+		entry.lastUsed = now
+		return entry.transport
+	}
+	if len(safeProxyTransports) >= maxSafeProxyTransports {
+		var oldestKey string
+		var oldestAt time.Time
+		for k, v := range safeProxyTransports {
+			if oldestKey == "" || v.lastUsed.Before(oldestAt) {
+				oldestKey = k
+				oldestAt = v.lastUsed
+			}
+		}
+		if oldestKey != "" {
+			if evicted := safeProxyTransports[oldestKey]; evicted != nil && evicted.transport != nil {
+				evicted.transport.CloseIdleConnections()
+			}
+			delete(safeProxyTransports, oldestKey)
+		}
+	}
+	t := outbound.NewSafeTransport(10*time.Second, 8*time.Second, 20*time.Second)
+	t.MaxIdleConns = 32
+	t.MaxIdleConnsPerHost = 8
+	t.IdleConnTimeout = 90 * time.Second
+	t.Proxy = http.ProxyURL(parsed)
+	safeProxyTransports[raw] = &cachedSafeProxyTransport{
+		transport: t,
+		lastUsed:  now,
+	}
+	return t
 }

@@ -445,7 +445,7 @@ func (a AdaptiveDispatchConfig) WithDefaults() AdaptiveDispatchConfig {
 	a.DegradedPriority = clampSchedulerPriority(a.DegradedPriority, 600)
 	a.OpenPriority = clampSchedulerPriority(a.OpenPriority, 999)
 	if a.RunTimeoutSeconds <= 0 {
-		a.RunTimeoutSeconds = 8
+		a.RunTimeoutSeconds = 25
 	}
 	return a
 }

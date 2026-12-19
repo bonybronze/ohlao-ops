@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"hash/fnv"
 	"log/slog"
+	"net"
 	"os"
 	"runtime"
 	"sort"
@@ -17,6 +18,7 @@ import (
 	"github.com/bejix/upstream-ops/backend/auth"
 	"github.com/bejix/upstream-ops/backend/notify"
 	"github.com/bejix/upstream-ops/backend/storage"
+	"github.com/lib/pq"
 	"gorm.io/gorm"
 )
 
@@ -1123,43 +1125,12 @@ func (e *Engine) collectSub2Risks(
 			       agg.login_fails, agg.login_ok, agg.refresh_fails, agg.active_mins, agg.sample_ua, agg.last_fail_at
 			FROM agg`
 		if has["users"] {
-			authSQL = `
-			WITH agg AS (
-				SELECT
-					COALESCE(a.client_ip, '') AS client_ip,
-					CASE
-						WHEN a.action IN ('auth.login', 'auth.login.2fa') THEN COALESCE(
-							NULLIF(LOWER(TRIM(a.actor_email)), ''),
-							NULLIF(LOWER(TRIM((regexp_match(a.request_body, '"(?:email|username|account)"\s*:\s*"([^"]{1,160})"'))[1])), ''),
-							''
-						)
-						ELSE ''
-					END AS target_email,
-					COALESCE(MAX(NULLIF(TRIM(a.path), '')) FILTER (WHERE a.status_code IN (401, 403, 429)), '/api/v1/auth/login') AS sample_path,
-					COUNT(*) FILTER (WHERE a.action IN ('auth.login', 'auth.login.2fa') AND a.status_code IN (401, 403, 429))::bigint AS login_fails,
-					COUNT(*) FILTER (WHERE a.action IN ('auth.login', 'auth.login.2fa') AND a.status_code = 200)::bigint AS login_ok,
-					COUNT(*) FILTER (WHERE a.action = 'auth.token.refresh' AND a.status_code IN (401, 403, 429))::bigint AS refresh_fails,
-					COUNT(DISTINCT date_trunc('minute', a.created_at)) FILTER (WHERE a.status_code IN (401, 403, 429))::bigint AS active_mins,
-					COALESCE(MAX(NULLIF(LEFT(TRIM(a.user_agent), 160), '')) FILTER (WHERE a.status_code IN (401, 403, 429)), '') AS sample_ua,
-					MAX(a.created_at) FILTER (WHERE a.status_code IN (401, 403, 429)) AS last_fail_at
-				FROM audit_logs a
-				WHERE a.created_at >= $1
-				  AND a.action IN ('auth.login', 'auth.login.2fa', 'auth.token.refresh')
-				  AND a.status_code IN (200, 401, 403, 429)
-				  AND COALESCE(a.client_ip, '') <> ''
-				GROUP BY 1, 2
-				HAVING COUNT(*) FILTER (WHERE a.action IN ('auth.login', 'auth.login.2fa') AND a.status_code IN (401, 403, 429)) >= 2
-				    OR COUNT(*) FILTER (WHERE a.action = 'auth.token.refresh' AND a.status_code IN (401, 403, 429)) >= 60
-				ORDER BY login_fails DESC, refresh_fails DESC
-				LIMIT 300
-			)
-			SELECT agg.client_ip, agg.target_email,
-			       COALESCE(u.id, 0)::bigint, COALESCE(u.role, ''),
-			       COALESCE(LOWER(TRIM(u.status)), ''), (u.deleted_at IS NOT NULL),
-			       agg.sample_path, agg.login_fails, agg.login_ok, agg.refresh_fails,
-			       agg.active_mins, agg.sample_ua, agg.last_fail_at
-			FROM agg
-			LEFT JOIN users u ON agg.target_email <> '' AND LOWER(u.email) = agg.target_email`
+			userCols := sub2TableColumns(ctx, db, "users", []string{"subsite_id"})
+			userOrderClause := "(u.deleted_at IS NULL) DESC, (LOWER(TRIM(COALESCE(u.status, ''))) = 'active') DESC, u.id ASC"
+			if userCols["subsite_id"] {
+				userOrderClause = "(u.deleted_at IS NULL) DESC, (LOWER(TRIM(COALESCE(u.status, ''))) = 'active') DESC, (COALESCE(u.subsite_id, 0) = 0) DESC, u.id ASC"
+			}
+			authSQL = buildSecurityAuthAttemptSQL(userOrderClause)
 		}
 		rows, err := db.QueryContext(qCtx, authSQL, since)
 		if err == nil {
@@ -3148,30 +3119,98 @@ func mergeUniqueStrings(existing, extra []string) []string {
 	return out
 }
 
+func buildSecurityAuthAttemptSQL(userOrderClause string) string {
+	if strings.TrimSpace(userOrderClause) == "" {
+		userOrderClause = "(u.deleted_at IS NULL) DESC, (LOWER(TRIM(COALESCE(u.status, ''))) = 'active') DESC, u.id ASC"
+	}
+	return fmt.Sprintf(`
+			WITH agg AS (
+				SELECT
+					COALESCE(a.client_ip, '') AS client_ip,
+					CASE
+						WHEN a.action IN ('auth.login', 'auth.login.2fa') THEN COALESCE(
+							NULLIF(LOWER(TRIM(a.actor_email)), ''),
+							NULLIF(LOWER(TRIM((regexp_match(a.request_body, '"(?:email|username|account)"\s*:\s*"([^"]{1,160})"'))[1])), ''),
+							''
+						)
+						ELSE ''
+					END AS target_email,
+					COALESCE(MAX(NULLIF(TRIM(a.path), '')) FILTER (WHERE a.status_code IN (401, 403, 429)), '/api/v1/auth/login') AS sample_path,
+					COUNT(*) FILTER (WHERE a.action IN ('auth.login', 'auth.login.2fa') AND a.status_code IN (401, 403, 429))::bigint AS login_fails,
+					COUNT(*) FILTER (WHERE a.action IN ('auth.login', 'auth.login.2fa') AND a.status_code = 200)::bigint AS login_ok,
+					COUNT(*) FILTER (WHERE a.action = 'auth.token.refresh' AND a.status_code IN (401, 403, 429))::bigint AS refresh_fails,
+					COUNT(DISTINCT date_trunc('minute', a.created_at)) FILTER (WHERE a.status_code IN (401, 403, 429))::bigint AS active_mins,
+					COALESCE(MAX(NULLIF(LEFT(TRIM(a.user_agent), 160), '')) FILTER (WHERE a.status_code IN (401, 403, 429)), '') AS sample_ua,
+					MAX(a.created_at) FILTER (WHERE a.status_code IN (401, 403, 429)) AS last_fail_at
+				FROM audit_logs a
+				WHERE a.created_at >= $1
+				  AND a.action IN ('auth.login', 'auth.login.2fa', 'auth.token.refresh')
+				  AND a.status_code IN (200, 401, 403, 429)
+				  AND COALESCE(a.client_ip, '') <> ''
+				GROUP BY 1, 2
+				HAVING COUNT(*) FILTER (WHERE a.action IN ('auth.login', 'auth.login.2fa') AND a.status_code IN (401, 403, 429)) >= 2
+				    OR COUNT(*) FILTER (WHERE a.action = 'auth.token.refresh' AND a.status_code IN (401, 403, 429)) >= 60
+				ORDER BY login_fails DESC, refresh_fails DESC
+				LIMIT 300
+			)
+			SELECT agg.client_ip, agg.target_email,
+			       COALESCE(u.id, 0)::bigint, COALESCE(u.role, ''),
+			       COALESCE(LOWER(TRIM(u.status)), ''), COALESCE(u.is_deleted, false),
+			       agg.sample_path, agg.login_fails, agg.login_ok, agg.refresh_fails,
+			       agg.active_mins, agg.sample_ua, agg.last_fail_at
+			FROM agg
+			LEFT JOIN LATERAL (
+				SELECT u.id, u.role, u.status, (u.deleted_at IS NOT NULL) AS is_deleted
+				FROM users u
+				WHERE agg.target_email <> '' AND LOWER(u.email) = agg.target_email
+				ORDER BY %s
+				LIMIT 1
+			) u ON TRUE`, userOrderClause)
+}
+
+func normalizeValidIPStrings(ips []string, limit int) []string {
+	if len(ips) == 0 {
+		return nil
+	}
+	seen := make(map[string]struct{}, len(ips))
+	out := make([]string, 0, len(ips))
+	for _, raw := range ips {
+		trimmed := strings.TrimSpace(raw)
+		if trimmed == "" || net.ParseIP(trimmed) == nil {
+			continue
+		}
+		if _, exists := seen[trimmed]; exists {
+			continue
+		}
+		seen[trimmed] = struct{}{}
+		out = append(out, trimmed)
+		if limit > 0 && len(out) >= limit {
+			break
+		}
+	}
+	return out
+}
+
 func enrichIngressBucketPeaks(ctx context.Context, db *sql.DB, since time.Time, timeout time.Duration, ips []string, apply func(ip string, activeMins, peakPerMin int64)) {
 	if db == nil || len(ips) == 0 {
 		return
 	}
-	if len(ips) > 40 {
-		ips = ips[:40]
+	validIPs := normalizeValidIPStrings(ips, 40)
+	if len(validIPs) == 0 {
+		return
 	}
 	qCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	args := make([]any, 0, len(ips)+1)
-	args = append(args, since)
-	for _, ip := range ips {
-		args = append(args, ip)
-	}
-	query := fmt.Sprintf(`
+	const query = `
 		SELECT ip, COUNT(*)::bigint AS active_mins, MAX(bucket_hits)::bigint AS peak_per_min
 		FROM (
 			SELECT host(client_ip)::text AS ip, bucket_start, SUM(request_count)::bigint AS bucket_hits
 			FROM ops_ingress_reject_aggregates
-			WHERE bucket_start >= $1 AND host(client_ip)::text IN (%s)
+			WHERE bucket_start >= $1 AND client_ip = ANY($2::inet[])
 			GROUP BY 1, 2
 		) t
-		GROUP BY 1`, buildSQLInPlaceholders(2, len(ips)))
-	rows, err := db.QueryContext(qCtx, query, args...)
+		GROUP BY 1`
+	rows, err := db.QueryContext(qCtx, query, since, pq.Array(validIPs))
 	if err != nil {
 		return
 	}
@@ -3248,6 +3287,32 @@ func userAccountStatusLabel(status string, deleted bool) string {
 	}
 }
 
+func buildKnownAuditUsersByIPsSQL(ipCount int, hasUsers bool) string {
+	placeholders := buildSQLInPlaceholders(2, ipCount)
+	if hasUsers {
+		return fmt.Sprintf(`
+		SELECT COALESCE(a.client_ip, ''), a.actor_user_id::bigint,
+		       COALESCE(NULLIF(TRIM(u.email), ''), NULLIF(TRIM(a.actor_email), ''), '') AS email,
+		       COALESCE(LOWER(TRIM(u.status)), '') AS status,
+		       (u.deleted_at IS NOT NULL) AS is_deleted,
+		       COUNT(*)::bigint AS ok_cnt
+		FROM audit_logs a
+		LEFT JOIN users u ON u.id = a.actor_user_id
+		WHERE a.created_at >= $1 AND a.client_ip IN (%s) AND a.status_code = 200 AND a.actor_user_id > 0
+		GROUP BY 1, 2, 3, 4, 5
+		ORDER BY 1, ok_cnt DESC`, placeholders)
+	}
+	return fmt.Sprintf(`
+		SELECT COALESCE(a.client_ip, ''), a.actor_user_id::bigint,
+		       COALESCE(NULLIF(TRIM(a.actor_email), ''), '') AS email,
+		       'active' AS status, false AS is_deleted,
+		       COUNT(*)::bigint AS ok_cnt
+		FROM audit_logs a
+		WHERE a.created_at >= $1 AND a.client_ip IN (%s) AND a.status_code = 200 AND a.actor_user_id > 0
+		GROUP BY 1, 2, 3
+		ORDER BY 1, ok_cnt DESC`, placeholders)
+}
+
 // fetchKnownAuditUsersByIPs 关联 audit_logs 中 status_code=200 的历史已认证操作记录与 users 状态，
 // 区分活跃老客户 IP（防误封）与曾关联已禁用/已删除账号的 IP（绝不用于豁免）。
 func fetchKnownAuditUsersByIPs(ctx context.Context, db *sql.DB, timeout time.Duration, ips []string, hasUsers bool) map[string]ipAuditUserEvidence {
@@ -3260,32 +3325,13 @@ func fetchKnownAuditUsersByIPs(ctx context.Context, db *sql.DB, timeout time.Dur
 	}
 	qCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	args := make([]any, 0, len(ips))
+	cutoff := time.Now().Add(-30 * 24 * time.Hour)
+	args := make([]any, 0, len(ips)+1)
+	args = append(args, cutoff)
 	for _, ip := range ips {
 		args = append(args, ip)
 	}
-	q := fmt.Sprintf(`
-		SELECT COALESCE(a.client_ip, ''), a.actor_user_id::bigint,
-		       COALESCE(NULLIF(TRIM(a.actor_email), ''), '') AS email,
-		       'active' AS status, false AS is_deleted,
-		       COUNT(*)::bigint AS ok_cnt
-		FROM audit_logs a
-		WHERE a.client_ip IN (%s) AND a.status_code = 200 AND a.actor_user_id > 0
-		GROUP BY 1, 2, 3
-		ORDER BY 1, ok_cnt DESC`, buildSQLInPlaceholders(1, len(ips)))
-	if hasUsers {
-		q = fmt.Sprintf(`
-		SELECT COALESCE(a.client_ip, ''), a.actor_user_id::bigint,
-		       COALESCE(NULLIF(TRIM(u.email), ''), NULLIF(TRIM(a.actor_email), ''), '') AS email,
-		       COALESCE(LOWER(TRIM(u.status)), '') AS status,
-		       (u.deleted_at IS NOT NULL) AS is_deleted,
-		       COUNT(*)::bigint AS ok_cnt
-		FROM audit_logs a
-		LEFT JOIN users u ON u.id = a.actor_user_id
-		WHERE a.client_ip IN (%s) AND a.status_code = 200 AND a.actor_user_id > 0
-		GROUP BY 1, 2, 3, 4, 5
-		ORDER BY 1, ok_cnt DESC`, buildSQLInPlaceholders(1, len(ips)))
-	}
+	q := buildKnownAuditUsersByIPsSQL(len(ips), hasUsers)
 	rows, err := db.QueryContext(qCtx, q, args...)
 	if err != nil {
 		return out
@@ -3400,25 +3446,21 @@ func fetchIngressRejectAccountsByIPs(ctx context.Context, db *sql.DB, since time
 	if db == nil || len(ips) == 0 {
 		return out
 	}
-	if len(ips) > 40 {
-		ips = ips[:40]
+	validIPs := normalizeValidIPStrings(ips, 40)
+	if len(validIPs) == 0 {
+		return out
 	}
 	qCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	args := make([]any, 0, len(ips)+1)
-	args = append(args, since)
-	for _, ip := range ips {
-		args = append(args, ip)
-	}
-	q := fmt.Sprintf(`
+	const q = `
 		SELECT host(client_ip)::text, COALESCE(user_id, 0)::bigint, COALESCE(api_key_id, 0)::bigint, SUM(request_count)::bigint
 		FROM ops_ingress_reject_aggregates
-		WHERE bucket_start >= $1 AND host(client_ip)::text IN (%s)
+		WHERE bucket_start >= $1 AND client_ip = ANY($2::inet[])
 		  AND (COALESCE(user_id, 0) > 0 OR COALESCE(api_key_id, 0) > 0)
 		GROUP BY 1, 2, 3
 		ORDER BY 4 DESC
-		LIMIT 60`, buildSQLInPlaceholders(2, len(ips)))
-	rows, err := db.QueryContext(qCtx, q, args...)
+		LIMIT 60`
+	rows, err := db.QueryContext(qCtx, q, since, pq.Array(validIPs))
 	if err != nil {
 		return out
 	}

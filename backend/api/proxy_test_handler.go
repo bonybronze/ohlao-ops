@@ -82,6 +82,7 @@ func testProxy(c *gin.Context, d *Deps) {
 		SetTimeout(15*time.Second).
 		SetHeader("Accept", "application/json").
 		SetProxy(proxyURL)
+	defer client.GetClient().CloseIdleConnections()
 
 	for i := range providers {
 		provider := providers[i]

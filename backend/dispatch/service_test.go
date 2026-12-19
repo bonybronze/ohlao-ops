@@ -8,6 +8,9 @@ import (
 	"log/slog"
 	"math"
 	"path/filepath"
+	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -633,4 +636,85 @@ func TestApplyAccountUpdatePreservesBaselineWhenTempPauseFails(t *testing.T) {
 func ctxOrBg(t *testing.T) context.Context {
 	t.Helper()
 	return context.Background()
+}
+
+func TestAdaptiveUsageMetricsSQLAndRunTryLockAndProbeReserve(t *testing.T) {
+	if !strings.Contains(adaptiveUsageMetricsSQL, "filter (where created_at > now() - interval '15 minutes' and first_token_ms is not null)") {
+		t.Fatalf("adaptiveUsageMetricsSQL missing 15m filter on P9015m:\n%s", adaptiveUsageMetricsSQL)
+	}
+	defCfg := config.DefaultAdaptiveDispatchConfig()
+	if time.Duration(defCfg.RunTimeoutSeconds)*time.Second < time.Duration(maxHalfOpenProbes)*halfOpenProbeTimeout+minRunPersistReserve {
+		t.Fatalf("RunTimeoutSeconds=%ds must exceed %d*%s + %s", defCfg.RunTimeoutSeconds, maxHalfOpenProbes, halfOpenProbeTimeout, minRunPersistReserve)
+	}
+
+	db := openDispatchTestDB(t)
+	store := storage.NewAdaptiveDispatchStates(db)
+	past := time.Now().Add(-15 * time.Minute)
+	if err := store.Save(context.Background(), &storage.AdaptiveDispatchState{
+		AccountID:        501,
+		AccountName:      "PROBE-BUDGET",
+		State:            string(StateOpen),
+		RecommendedState: string(StateOpen),
+		LastTransitionAt: &past,
+		BaselinePriority: 50,
+	}); err != nil {
+		t.Fatalf("seed state: %v", err)
+	}
+
+	cfg := config.DefaultAdaptiveDispatchConfig()
+	cfg.Mode = "full"
+	cfg.HalfOpenProbeEnabled = true
+	svc := NewService(cfg, db, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	svc.SetWriter(&fakeSub2Writer{})
+
+	// 1. When ctx remaining deadline <= minRunPersistReserve, probing is skipped so SaveMany still succeeds.
+	var probed atomic.Int32
+	svc.SetProber(func(ctx context.Context, accountID int64) (bool, string) {
+		probed.Add(1)
+		return true, "ok"
+	})
+	svc.loadSnapshotFn = func(ctx context.Context, _ time.Time) (*snapshotBundle, error) {
+		return &snapshotBundle{
+			Accounts: []accountSnapshot{
+				{ID: 501, Name: "PROBE-BUDGET", Status: "active", Schedulable: true, Priority: 999, GroupIDs: []int64{1}},
+			},
+			Metrics:    map[int64]Metrics{501: {Successes15m: 5}},
+			GroupNames: map[int64]string{1: "default"},
+		}, nil
+	}
+	tightCtx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
+	defer cancel()
+	if err := svc.Run(tightCtx); err != nil {
+		t.Fatalf("Run with tight deadline failed: %v", err)
+	}
+	if probed.Load() != 0 {
+		t.Fatalf("expected probe skipped under tight persist reserve, got %d", probed.Load())
+	}
+
+	// 2. Concurrent overlapping Run calls do not execute simultaneously (TryLock guard).
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	var snapshotCalls atomic.Int32
+	svc.loadSnapshotFn = func(ctx context.Context, _ time.Time) (*snapshotBundle, error) {
+		if snapshotCalls.Add(1) == 1 {
+			close(entered)
+			<-release
+		}
+		return &snapshotBundle{}, nil
+	}
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		_ = svc.Run(context.Background())
+	}()
+	<-entered
+	if err := svc.Run(context.Background()); err != nil {
+		t.Fatalf("concurrent Run should skip cleanly, got %v", err)
+	}
+	close(release)
+	wg.Wait()
+	if snapshotCalls.Load() != 1 {
+		t.Fatalf("expected TryLock to prevent overlapping Run, got %d snapshot calls", snapshotCalls.Load())
+	}
 }

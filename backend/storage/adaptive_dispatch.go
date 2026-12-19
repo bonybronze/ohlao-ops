@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // AdaptiveDispatchState stores the OPS-owned state for one Sub2API account.
@@ -81,7 +82,7 @@ type AdaptiveDispatchState struct {
 	ChannelKey           string     `gorm:"size:128" json:"channel_key,omitempty"`
 	ChannelDegraded      bool       `json:"channel_degraded,omitempty"`
 
-	CreatedAt time.Time `json:"created_at"`
+	CreatedAt time.Time `gorm:"<-:create" json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
@@ -153,13 +154,24 @@ func (s *AdaptiveDispatchStates) SaveMany(ctx context.Context, rows []AdaptiveDi
 	if s == nil || s.db == nil || len(rows) == 0 {
 		return nil
 	}
-	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		for i := range rows {
-			if err := tx.Save(&rows[i]).Error; err != nil {
-				return err
-			}
+	now := time.Now()
+	deduped := make([]AdaptiveDispatchState, 0, len(rows))
+	indexByID := make(map[int64]int, len(rows))
+	for i := range rows {
+		row := rows[i]
+		row.UpdatedAt = now
+		if idx, exists := indexByID[row.AccountID]; exists {
+			deduped[idx] = row
+			continue
 		}
-		return nil
+		indexByID[row.AccountID] = len(deduped)
+		deduped = append(deduped, row)
+	}
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		return tx.Clauses(clause.OnConflict{
+			Columns:   []clause.Column{{Name: "account_id"}},
+			UpdateAll: true,
+		}).CreateInBatches(deduped, 100).Error
 	})
 }
 

@@ -1142,13 +1142,6 @@ func migrateOHLaoLegacyRateGuardAccount(ctx context.Context, writer sub2api.Writ
 	return err
 }
 
-func isOHLaoRateGuardReason(reason string) bool {
-	reason = strings.TrimSpace(reason)
-	return strings.HasPrefix(reason, ohlaoRateGuardReasonPrefix) ||
-		strings.HasPrefix(reason, ohlaoLegacyRateGuardReason) ||
-		strings.HasPrefix(reason, ohlaoLegacyRateMonitorReason)
-}
-
 func primaryOHLaoRateGuardItem(state *ohlaoRateGuardGroupState, action string) ohlaoRateMonitorItem {
 	items := state.Observed
 	if action == ohlaoRateGuardActionPause && len(state.Inverted) > 0 {

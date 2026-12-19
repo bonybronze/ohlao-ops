@@ -13,7 +13,6 @@ import (
 	"time"
 
 	sqliteDriver "github.com/glebarez/sqlite"
-	mysqlDriver "gorm.io/driver/mysql"
 	postgresDriver "gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
@@ -25,7 +24,6 @@ const (
 	// SQLite is retained only for offline migration and unit tests. Production
 	// deployments use PostgreSQL; the default is set in backend/config.
 	DBDriverSQLite   DBDriver = "sqlite"
-	DBDriverMySQL    DBDriver = "mysql"
 	DBDriverPostgres DBDriver = "postgres"
 )
 
@@ -47,13 +45,6 @@ func (c DBConfig) SQLitePath() string {
 		return c.Path
 	}
 	return "./data/upstream-ops.db"
-}
-
-func (c DBConfig) MySQLDSN() string {
-	return fmt.Sprintf(
-		"%s:%s@tcp(%s:%d)/%s?charset=utf8mb4&parseTime=True&loc=Local",
-		c.User, c.Password, c.Host, c.Port, c.Name,
-	)
 }
 
 func (c DBConfig) PostgresDSN() string {
@@ -106,8 +97,6 @@ func Open(cfg DBConfig) (*gorm.DB, error) {
 			return nil, fmt.Errorf("create sqlite dir: %w", err)
 		}
 		dialector = sqliteDriver.Open(path)
-	case DBDriverMySQL:
-		dialector = mysqlDriver.Open(cfg.MySQLDSN())
 	case DBDriverPostgres:
 		dialector = postgresDriver.Open(cfg.PostgresDSN())
 	default:

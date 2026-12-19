@@ -29,7 +29,8 @@ const (
 	autoPausePrefix             = "ohlao-auto:"
 	queueMetricMaxAge           = 2 * time.Minute
 	maxHalfOpenProbes           = 2
-	halfOpenProbeTimeout        = 12 * time.Second
+	halfOpenProbeTimeout        = 8 * time.Second
+	minRunPersistReserve        = 3 * time.Second
 	halfOpenProbeCooldown       = 10 * time.Minute
 )
 
@@ -66,6 +67,7 @@ type Service struct {
 
 	queueGuardActive bool
 	queueDepth       int64
+	runMu            sync.Mutex
 	probeMu          sync.Mutex
 	lastProbeAt      map[int64]time.Time
 }
@@ -122,6 +124,10 @@ func (s *Service) Run(ctx context.Context) error {
 	if s == nil || !s.cfg.Enabled || (s.provider == nil && s.loadSnapshotFn == nil) {
 		return nil
 	}
+	if !s.runMu.TryLock() {
+		return nil
+	}
+	defer s.runMu.Unlock()
 
 	started := time.Now()
 	run := &storage.AdaptiveDispatchRun{
@@ -371,9 +377,19 @@ func (s *Service) probeHalfOpenAccounts(ctx context.Context, decisions []decisio
 		if !s.canProbeAccount(item.account.ID, now) {
 			continue
 		}
+		probeTimeout := halfOpenProbeTimeout
+		if deadline, hasDeadline := ctx.Deadline(); hasDeadline {
+			remaining := time.Until(deadline)
+			if remaining <= minRunPersistReserve {
+				break
+			}
+			if budget := remaining - minRunPersistReserve; budget < probeTimeout {
+				probeTimeout = budget
+			}
+		}
 		probed++
 		s.recordAccountProbe(item.account.ID, now)
-		probeCtx, cancel := context.WithTimeout(ctx, halfOpenProbeTimeout)
+		probeCtx, cancel := context.WithTimeout(ctx, probeTimeout)
 		ok, detail := s.prober(probeCtx, item.account.ID)
 		cancel()
 		if ok {
@@ -1423,24 +1439,26 @@ func loadEconomicSignals(ctx context.Context, opsDB *gorm.DB, accounts []account
 	return signals, nil
 }
 
+const adaptiveUsageMetricsSQL = `
+	select account_id,
+	       count(*) filter (where created_at > now() - make_interval(secs => $2)),
+	       count(*) filter (where created_at > now() - interval '15 minutes'),
+	       count(*),
+	       count(*) filter (where coalesce(account_stats_cost, total_cost) is not null),
+	       sum(actual_cost)::double precision,
+	       (sum(coalesce(account_stats_cost, total_cost) * coalesce(account_rate_multiplier, 1)) filter (where coalesce(account_stats_cost, total_cost) is not null))::double precision,
+	       percentile_disc(0.9) within group (order by first_token_ms)
+	         filter (where created_at > now() - make_interval(secs => $2) and first_token_ms is not null),
+	       percentile_disc(0.9) within group (order by first_token_ms)
+	         filter (where created_at > now() - interval '15 minutes' and first_token_ms is not null),
+	       max(created_at)
+	from usage_logs
+	where account_id = any($1) and created_at > now() - interval '1 hour'
+	group by account_id
+`
+
 func loadUsageMetrics(ctx context.Context, conn *sql.Conn, ids []int64, shortWindowSec int) (map[int64]usageMetric, error) {
-	rows, err := conn.QueryContext(ctx, `
-		select account_id,
-		       count(*) filter (where created_at > now() - make_interval(secs => $2)),
-		       count(*) filter (where created_at > now() - interval '15 minutes'),
-		       count(*),
-		       count(*) filter (where coalesce(account_stats_cost, total_cost) is not null),
-		       sum(actual_cost)::double precision,
-		       (sum(coalesce(account_stats_cost, total_cost) * coalesce(account_rate_multiplier, 1)) filter (where coalesce(account_stats_cost, total_cost) is not null))::double precision,
-		       percentile_disc(0.9) within group (order by first_token_ms)
-		         filter (where created_at > now() - make_interval(secs => $2) and first_token_ms is not null),
-		       percentile_disc(0.9) within group (order by first_token_ms)
-		         filter (where first_token_ms is not null),
-		       max(created_at)
-		from usage_logs
-		where account_id = any($1) and created_at > now() - interval '1 hour'
-		group by account_id
-	`, pq.Array(ids), shortWindowSec)
+	rows, err := conn.QueryContext(ctx, adaptiveUsageMetricsSQL, pq.Array(ids), shortWindowSec)
 	if err != nil {
 		return nil, err
 	}

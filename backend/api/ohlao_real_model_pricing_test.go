@@ -568,3 +568,32 @@ func TestPairUpstreamNonEquidistantCompetition(t *testing.T) {
 		t.Fatalf("model match: %+v", pairs)
 	}
 }
+
+func TestLoadSub2AccountLatestUsageTimesLateralSQLAndDedupe(t *testing.T) {
+	for _, token := range []string{
+		"unnest($1::bigint[])",
+		"CROSS JOIN LATERAL",
+		"WHERE account_id = a.id",
+		"AND created_at >= $2",
+		"AND total_cost > 0",
+		"ORDER BY created_at DESC",
+		"LIMIT 1",
+	} {
+		if !strings.Contains(loadSub2AccountLatestUsageTimesSQL, token) {
+			t.Fatalf("loadSub2AccountLatestUsageTimesSQL missing %q:\n%s", token, loadSub2AccountLatestUsageTimesSQL)
+		}
+	}
+	gotIDs := dedupePositiveAccountIDs([]int64{0, -3, 42, 7, 42, 19, 7})
+	wantIDs := []int64{42, 7, 19}
+	if len(gotIDs) != len(wantIDs) {
+		t.Fatalf("dedupePositiveAccountIDs = %v, want %v", gotIDs, wantIDs)
+	}
+	for i := range wantIDs {
+		if gotIDs[i] != wantIDs[i] {
+			t.Fatalf("dedupePositiveAccountIDs[%d] = %d, want %d", i, gotIDs[i], wantIDs[i])
+		}
+	}
+	if out, err := loadSub2AccountLatestUsageTimes(context.Background(), nil, []int64{1, 2}, time.Now()); err != nil || len(out) != 0 {
+		t.Fatalf("expected empty map for nil db, got out=%v err=%v", out, err)
+	}
+}

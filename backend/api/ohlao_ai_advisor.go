@@ -657,13 +657,8 @@ func callAIAdvisorChat(
 	newClient := func(proxyURL string) *resty.Client {
 		timeout := time.Duration(cfg.TimeoutSeconds) * time.Second
 		if proxyURL != "" {
-			tr := outbound.NewSafeTransport(10*time.Second, 8*time.Second, 20*time.Second)
-			client := resty.New().
-				SetTransport(tr).
-				SetRedirectPolicy(resty.RedirectPolicyFunc(outbound.SafeRedirectCheck)).
-				SetTimeout(timeout)
-			client.SetProxy(proxyURL)
-			return client
+			return resty.NewWithClient(safeOutboundProxyClient(timeout, proxyURL)).
+				SetRedirectPolicy(resty.RedirectPolicyFunc(outbound.SafeRedirectCheck))
 		}
 		return resty.NewWithClient(safeOutboundClient(timeout)).
 			SetRedirectPolicy(resty.RedirectPolicyFunc(outbound.SafeRedirectCheck))

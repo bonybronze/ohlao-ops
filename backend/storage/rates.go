@@ -92,10 +92,6 @@ func (r *Rates) AppendChange(log *RateChangeLog) error {
 	return r.db.Create(log).Error
 }
 
-func (r *Rates) DeleteSnapshot(channelID uint, modelName string) error {
-	return r.db.Where("channel_id = ? AND model_name = ?", channelID, modelName).Delete(&RateSnapshot{}).Error
-}
-
 // RateSyncBatch 描述单次倍率扫描后的增量持久化计划。
 type RateSyncBatch struct {
 	CompleteGroupIDs bool
@@ -722,23 +718,6 @@ func (r *Rates) FinalizeChannelCostDaily(channelID uint, costDate, closingBounda
 		return nil
 	})
 	return resultSource, err
-}
-
-func (r *Rates) saveChannelCostDaily(channelID uint, costDate string, cost float64, source string, syncedAt time.Time) (string, error) {
-	row := ChannelCostDaily{
-		ChannelID: channelID,
-		CostDate:  costDate,
-		Cost:      cost,
-		Source:    source,
-		SyncedAt:  syncedAt,
-	}
-	if err := r.db.Clauses(clause.OnConflict{
-		Columns:   []clause.Column{{Name: "channel_id"}, {Name: "cost_date"}},
-		DoUpdates: clause.AssignmentColumns([]string{"cost", "source", "synced_at", "updated_at"}),
-	}).Create(&row).Error; err != nil {
-		return "", err
-	}
-	return source, nil
 }
 
 // DeleteBalanceSnapshotsBefore 分批删除 sampled_at < cutoff 的余额快照，返回删除行数。

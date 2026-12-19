@@ -34,6 +34,7 @@ type Scheduler struct {
 	opsDB             *gorm.DB
 	adaptiveStates    *storage.AdaptiveDispatchStates
 	adaptive          *dispatch.Service
+	adaptiveMu        sync.Mutex
 	adaptiveWriter    sub2api.Writer
 	adaptiveProber    dispatch.AccountProber
 	dispatcher        *notify.Dispatcher
@@ -311,9 +312,17 @@ func (s *Scheduler) runAdaptive() {
 	if s.adaptive == nil || !s.cfg.Adaptive.Enabled {
 		return
 	}
+	if !s.adaptiveMu.TryLock() {
+		return
+	}
+	defer s.adaptiveMu.Unlock()
+
 	timeout := time.Duration(s.cfg.Adaptive.RunTimeoutSeconds) * time.Second
 	if timeout <= 0 {
-		timeout = 8 * time.Second
+		timeout = 25 * time.Second
+	}
+	if s.cfg.Adaptive.HalfOpenProbeEnabled && timeout < 25*time.Second {
+		timeout = 25 * time.Second
 	}
 	ctx, cancel := s.newJobContext(timeout)
 	defer cancel()

@@ -528,14 +528,6 @@ func requireWritableNewAPISite(c *gin.Context, d *Deps) (*storage.OwnedSite, new
 	return site, cred, true
 }
 
-func openNewAPIInstanceDB(ctx context.Context) (*sql.DB, error) {
-	dsn := strings.TrimSpace(os.Getenv("NEWAPI_DATABASE_DSN"))
-	if dsn == "" {
-		return nil, errors.New("NewAPI instance data source is not configured")
-	}
-	return openNewAPIInstanceDBForDSN(ctx, dsn)
-}
-
 func openNewAPIInstanceDBForDSN(ctx context.Context, dsn string) (*sql.DB, error) {
 	dsn = strings.TrimSpace(dsn)
 	if dsn == "" {

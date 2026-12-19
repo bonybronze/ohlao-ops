@@ -74,6 +74,9 @@ func normalizeOHLaoAffiliateCode(value string) (string, bool) {
 }
 
 func loadOHLaoAffiliateSummary(ctx context.Context, db *sql.DB, code string) (ohlaoAffiliateSummaryView, error) {
+	trimmed := strings.TrimSpace(code)
+	upperCode := strings.ToUpper(trimmed)
+	lowerCode := strings.ToLower(trimmed)
 	var summary ohlaoAffiliateSummaryView
 	err := db.QueryRowContext(ctx, `
 		select
@@ -92,8 +95,8 @@ func loadOHLaoAffiliateSummary(ctx context.Context, db *sql.DB, code string) (oh
 				where invitee.user_id = ledger.source_user_id
 					and invitee.inviter_id = owner.user_id
 			)
-		where upper(owner.aff_code) = upper($1)
+		where owner.aff_code in ($1, $2, $3)
 		group by owner.aff_code, owner.aff_count
-	`, code).Scan(&summary.Code, &summary.InvitedCount, &summary.PaidInviteeCount, &summary.RebateTotal)
+	`, trimmed, upperCode, lowerCode).Scan(&summary.Code, &summary.InvitedCount, &summary.PaidInviteeCount, &summary.RebateTotal)
 	return summary, err
 }

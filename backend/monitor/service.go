@@ -655,16 +655,6 @@ func (s *Service) checkBalanceBurnRate(ctx context.Context, c *storage.Channel, 
 	})
 }
 
-func monitorCostDayRange(t time.Time) (time.Time, time.Time) {
-	loc, err := time.LoadLocation("Asia/Shanghai")
-	if err != nil {
-		loc = time.FixedZone("Asia/Shanghai", 8*60*60)
-	}
-	inLoc := t.In(loc)
-	start := time.Date(inLoc.Year(), inLoc.Month(), inLoc.Day(), 0, 0, 0, 0, loc)
-	return start, start.AddDate(0, 0, 1)
-}
-
 // RefreshRates 单个渠道倍率刷新，可被 API 手动触发。
 func (s *Service) RefreshRates(ctx context.Context, c *storage.Channel) error {
 	ctx, cancel := withBoundedChannelTimeout(ctx)

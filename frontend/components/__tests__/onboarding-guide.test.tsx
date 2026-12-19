@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { OnboardingGuide } from '@/components/monitor/onboarding-guide'
+import { OnboardingGuide } from '@/features/dashboard/onboarding-guide'
 
 const mockOpenAdd = vi.fn()
 

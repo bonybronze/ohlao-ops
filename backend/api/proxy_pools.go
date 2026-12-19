@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/bejix/upstream-ops/backend/connector"
 	"github.com/bejix/upstream-ops/backend/storage"
 	"github.com/gin-gonic/gin"
 	"github.com/go-resty/resty/v2"
@@ -346,10 +347,10 @@ func probeProxyOutlet(ctx context.Context, outlet *storage.ProxyOutlet, d *Deps)
 	if err != nil {
 		return "", nil, err
 	}
-	client := resty.New().
-		SetTimeout(15*time.Second).
-		SetHeader("Accept", "application/json").
-		SetProxy(proxyURL)
+	client := resty.NewWithClient(&http.Client{
+		Timeout:   15 * time.Second,
+		Transport: connector.PooledProxyTransport(proxyURL),
+	}).SetHeader("Accept", "application/json")
 
 	providers := make([]proxyIPProvider, len(proxyIPProviders))
 	copy(providers, proxyIPProviders)

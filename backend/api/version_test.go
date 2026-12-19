@@ -324,3 +324,39 @@ func TestVersionEndpointSingleflightLeaderCancelDoesNotPoisonWaitersOrCache(t *t
 		t.Fatalf("expected cache hit with hits=1, got %d", hits.Load())
 	}
 }
+
+func TestVersionConfigSnapshotReloadsOnFileModification(t *testing.T) {
+	resetVersionCache()
+	t.Cleanup(resetVersionCache)
+
+	cfgPath := filepath.Join(t.TempDir(), "config.yaml")
+	cfg1 := &config.Config{
+		App: config.AppConfig{Title: "OPS-A"},
+	}
+	cfg1.Instances.Main.APIBaseURL = "https://main-a.example.com/"
+	if err := config.Save(cfgPath, cfg1); err != nil {
+		t.Fatal(err)
+	}
+	snap1, ok := loadCachedRuntimeConfigSnapshot(cfgPath)
+	if !ok || snap1.app.Title != "OPS-A" || snap1.mainAPIBaseURL != "https://main-a.example.com" {
+		t.Fatalf("unexpected snap1: ok=%v snap=%+v", ok, snap1)
+	}
+	// Second read hits stat-validated cache.
+	snap1Cached, ok := loadCachedRuntimeConfigSnapshot(cfgPath)
+	if !ok || snap1Cached.app.Title != "OPS-A" {
+		t.Fatalf("unexpected cached snap: %+v", snap1Cached)
+	}
+
+	// Updating file size/mtime refreshes snapshot immediately.
+	cfg2 := &config.Config{
+		App: config.AppConfig{Title: "OPS-UPDATED-TITLE"},
+	}
+	cfg2.Instances.Main.APIBaseURL = "https://main-updated.example.com/"
+	if err := config.Save(cfgPath, cfg2); err != nil {
+		t.Fatal(err)
+	}
+	snap2, ok := loadCachedRuntimeConfigSnapshot(cfgPath)
+	if !ok || snap2.app.Title != "OPS-UPDATED-TITLE" || snap2.mainAPIBaseURL != "https://main-updated.example.com" {
+		t.Fatalf("expected updated snapshot after config save, got %+v", snap2)
+	}
+}

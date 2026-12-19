@@ -13,7 +13,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/bejix/upstream-ops/backend/config"
 	"github.com/bejix/upstream-ops/backend/connector"
 	"github.com/bejix/upstream-ops/backend/storage"
 	"golang.org/x/sync/singleflight"
@@ -64,27 +63,22 @@ type modelStandardReference struct {
 }
 
 type localSub2PlazaCacheState struct {
-	mu        sync.RWMutex
-	baseURL   string
-	fetchedAt time.Time
-	models    map[string]modelStandardReference
-	sf        singleflight.Group
+	mu           sync.RWMutex
+	baseURL      string
+	fromSettings bool
+	fetchedAt    time.Time
+	models       map[string]modelStandardReference
+	sf           singleflight.Group
 }
 
 var localSub2PlazaCache localSub2PlazaCacheState
 
 const localSub2PlazaCacheTTL = 10 * time.Minute
 
-// resolveMainSub2APIPublicBaseURL 获取我方主站 Sub2API 基础地址（公开只读，不需要 Admin Key）。
-// 同时兼容 config.yaml、SUB2API_ADMIN_URL、SUB2API_ADMIN_BASE_URL 与 Sub2API settings 表。
-func resolveMainSub2APIPublicBaseURL(ctx context.Context, d *Deps) string {
+func resolveConfiguredMainSub2APIPublicBaseURL(d *Deps) string {
 	if d != nil && d.Runtime != nil {
-		if path := strings.TrimSpace(d.Runtime.ConfigPath()); path != "" {
-			if cfg, err := config.LoadFile(path); err == nil {
-				if base := strings.TrimSpace(cfg.Instances.Main.APIBaseURL); base != "" {
-					return strings.TrimRight(base, "/")
-				}
-			}
+		if snap, ok := loadCachedRuntimeConfigSnapshot(d.Runtime.ConfigPath()); ok && snap.mainAPIBaseURL != "" {
+			return snap.mainAPIBaseURL
 		}
 	}
 	for _, envKey := range []string{"SUB2API_ADMIN_URL", "SUB2API_ADMIN_BASE_URL"} {
@@ -92,21 +86,42 @@ func resolveMainSub2APIPublicBaseURL(ctx context.Context, d *Deps) string {
 			return strings.TrimRight(base, "/")
 		}
 	}
+	return ""
+}
+
+// resolveMainSub2APIPublicBaseURL 获取我方主站 Sub2API 基础地址（公开只读，不需要 Admin Key）。
+// 同时兼容 config.yaml、SUB2API_ADMIN_URL、SUB2API_ADMIN_BASE_URL 与 Sub2API settings 表。
+func resolveMainSub2APIPublicBaseURL(ctx context.Context, d *Deps) (string, bool) {
+	if base := resolveConfiguredMainSub2APIPublicBaseURL(d); base != "" {
+		return base, false
+	}
 	if subDB, err := openSub2DB(ctx); err == nil {
 		subCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 		defer cancel()
 		if values, sErr := loadSub2APIAdminSettings(subCtx, subDB); sErr == nil {
 			if base := strings.TrimSpace(values[sub2APIBaseURLSetting]); base != "" {
-				return strings.TrimRight(base, "/")
+				return strings.TrimRight(base, "/"), true
 			}
 		}
 	}
-	return ""
+	return "", false
 }
 
 // loadLocalSub2StandardPricing 拉取并缓存我方 Sub2API 主站 /api/v1/model-plaza 作为基准官价尺（带 singleflight 防并发击穿）。
 func loadLocalSub2StandardPricing(ctx context.Context, d *Deps, forceRefresh bool) map[string]modelStandardReference {
-	baseURL := resolveMainSub2APIPublicBaseURL(ctx, d)
+	configuredBase := resolveConfiguredMainSub2APIPublicBaseURL(d)
+	if !forceRefresh {
+		localSub2PlazaCache.mu.RLock()
+		fresh := len(localSub2PlazaCache.models) > 0 && time.Since(localSub2PlazaCache.fetchedAt) < localSub2PlazaCacheTTL
+		if fresh && ((configuredBase != "" && localSub2PlazaCache.baseURL == configuredBase) || (configuredBase == "" && localSub2PlazaCache.fromSettings)) {
+			cached := localSub2PlazaCache.models
+			localSub2PlazaCache.mu.RUnlock()
+			return cached
+		}
+		localSub2PlazaCache.mu.RUnlock()
+	}
+
+	baseURL, fromSettings := resolveMainSub2APIPublicBaseURL(ctx, d)
 	if baseURL == "" {
 		return nil
 	}
@@ -132,6 +147,7 @@ func loadLocalSub2StandardPricing(ctx context.Context, d *Deps, forceRefresh boo
 		}
 		localSub2PlazaCache.mu.Lock()
 		localSub2PlazaCache.baseURL = baseURL
+		localSub2PlazaCache.fromSettings = fromSettings
 		localSub2PlazaCache.fetchedAt = time.Now()
 		localSub2PlazaCache.models = parsed
 		localSub2PlazaCache.mu.Unlock()
@@ -149,6 +165,7 @@ func loadLocalSub2StandardPricing(ctx context.Context, d *Deps, forceRefresh boo
 func invalidateLocalSub2StandardPricingCache() {
 	localSub2PlazaCache.mu.Lock()
 	localSub2PlazaCache.fetchedAt = time.Time{}
+	localSub2PlazaCache.fromSettings = false
 	localSub2PlazaCache.mu.Unlock()
 }
 

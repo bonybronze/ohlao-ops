@@ -611,3 +611,24 @@ func TestRedeemAnomalyClassificationAndQuery(t *testing.T) {
 		t.Fatalf("unexpected fallback query: %s", qFallback)
 	}
 }
+
+func TestSecurityQueryBuildersApplyCutoffLateralAndInetFilter(t *testing.T) {
+	for _, hasUsers := range []bool{false, true} {
+		q := buildKnownAuditUsersByIPsSQL(2, hasUsers)
+		if !strings.Contains(q, "a.created_at >= $1") || !strings.Contains(q, "($2,$3)") {
+			t.Fatalf("expected 30d created_at cutoff and shifted placeholders (hasUsers=%v), got:\n%s", hasUsers, q)
+		}
+	}
+
+	authLateral := buildSecurityAuthAttemptSQL("(u.deleted_at IS NULL) DESC, (COALESCE(u.subsite_id, 0) = 0) DESC, u.id ASC")
+	for _, want := range []string{"LEFT JOIN LATERAL (", "COALESCE(u.subsite_id, 0) = 0", "LIMIT 1", ") u ON TRUE"} {
+		if !strings.Contains(authLateral, want) {
+			t.Fatalf("authSQL missing %q:\n%s", want, authLateral)
+		}
+	}
+
+	ips := normalizeValidIPStrings([]string{"", "not-an-ip", " 203.0.113.5 ", "2001:db8::1", "203.0.113.5", "198.51.100.9"}, 2)
+	if len(ips) != 2 || ips[0] != "203.0.113.5" || ips[1] != "2001:db8::1" {
+		t.Fatalf("unexpected normalized IPs: %v", ips)
+	}
+}

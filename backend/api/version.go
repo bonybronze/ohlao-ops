@@ -50,13 +50,61 @@ var (
 	versionFlights         = map[string]*versionFlight{}
 	proxyVersionClientMu   sync.Mutex
 	proxyVersionClients    = map[string]*http.Client{}
+	runtimeCfgSnapMu       sync.RWMutex
+	runtimeCfgSnapshots    = map[string]cachedRuntimeConfigSnapshot{}
 )
+
+type cachedRuntimeConfigSnapshot struct {
+	modTime        time.Time
+	size           int64
+	app            config.AppConfig
+	mainAPIBaseURL string
+}
+
+func loadCachedRuntimeConfigSnapshot(path string) (cachedRuntimeConfigSnapshot, bool) {
+	trimmed := strings.TrimSpace(path)
+	if trimmed == "" {
+		return cachedRuntimeConfigSnapshot{}, false
+	}
+	info, err := os.Stat(trimmed)
+	if err != nil {
+		return cachedRuntimeConfigSnapshot{}, false
+	}
+	runtimeCfgSnapMu.RLock()
+	if snap, ok := runtimeCfgSnapshots[trimmed]; ok && snap.modTime.Equal(info.ModTime()) && snap.size == info.Size() {
+		runtimeCfgSnapMu.RUnlock()
+		return snap, true
+	}
+	runtimeCfgSnapMu.RUnlock()
+
+	cfg, err := config.LoadFile(trimmed)
+	if err != nil || cfg == nil {
+		return cachedRuntimeConfigSnapshot{}, false
+	}
+	snap := cachedRuntimeConfigSnapshot{
+		modTime:        info.ModTime(),
+		size:           info.Size(),
+		app:            cfg.App,
+		mainAPIBaseURL: strings.TrimRight(strings.TrimSpace(cfg.Instances.Main.APIBaseURL), "/"),
+	}
+	runtimeCfgSnapMu.Lock()
+	if len(runtimeCfgSnapshots) >= 16 {
+		clear(runtimeCfgSnapshots)
+	}
+	runtimeCfgSnapshots[trimmed] = snap
+	runtimeCfgSnapMu.Unlock()
+	return snap, true
+}
 
 func resetVersionCache() {
 	versionCacheMu.Lock()
 	versionCache = map[string]versionCacheEntry{}
 	versionFlights = map[string]*versionFlight{}
 	versionCacheMu.Unlock()
+
+	runtimeCfgSnapMu.Lock()
+	runtimeCfgSnapshots = map[string]cachedRuntimeConfigSnapshot{}
+	runtimeCfgSnapMu.Unlock()
 
 	proxyVersionClientMu.Lock()
 	for _, client := range proxyVersionClients {
@@ -113,8 +161,8 @@ func buildVersionResponse(ctx context.Context, d *Deps, force bool) versionRespo
 	app := config.AppConfig{Title: "OPS"}
 	proxyCfg := config.ProxyConfig{}
 	if d != nil && d.Runtime != nil {
-		if cfg, err := config.LoadFile(d.Runtime.ConfigPath()); err == nil {
-			app = cfg.App
+		if snap, ok := loadCachedRuntimeConfigSnapshot(d.Runtime.ConfigPath()); ok {
+			app = snap.app
 		}
 		proxyCfg = d.Runtime.CurrentProxy()
 	}

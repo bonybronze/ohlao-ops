@@ -632,14 +632,11 @@ func loadSub2AccountLatestUsageTimes(ctx context.Context, db *sql.DB, accountIDs
 	if db == nil || len(accountIDs) == 0 {
 		return out, nil
 	}
-	rows, err := db.QueryContext(ctx, `
-		SELECT account_id, MAX(created_at) AS last_used_at
-		FROM usage_logs
-		WHERE account_id = ANY($1)
-		  AND total_cost > 0
-		  AND created_at >= $2
-		GROUP BY account_id
-	`, pq.Array(accountIDs), since)
+	uniqueIDs := dedupePositiveAccountIDs(accountIDs)
+	if len(uniqueIDs) == 0 {
+		return out, nil
+	}
+	rows, err := db.QueryContext(ctx, loadSub2AccountLatestUsageTimesSQL, pq.Array(uniqueIDs), since)
 	if err != nil {
 		return nil, err
 	}
@@ -652,6 +649,36 @@ func loadSub2AccountLatestUsageTimes(ctx context.Context, db *sql.DB, accountIDs
 		}
 	}
 	return out, rows.Err()
+}
+
+const loadSub2AccountLatestUsageTimesSQL = `
+	SELECT a.id AS account_id, u.created_at AS last_used_at
+	FROM unnest($1::bigint[]) AS a(id)
+	CROSS JOIN LATERAL (
+		SELECT created_at
+		FROM usage_logs
+		WHERE account_id = a.id
+		  AND created_at >= $2
+		  AND total_cost > 0
+		ORDER BY created_at DESC
+		LIMIT 1
+	) u
+`
+
+func dedupePositiveAccountIDs(accountIDs []int64) []int64 {
+	seen := make(map[int64]struct{}, len(accountIDs))
+	out := make([]int64, 0, len(accountIDs))
+	for _, id := range accountIDs {
+		if id <= 0 {
+			continue
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		out = append(out, id)
+	}
+	return out
 }
 
 func buildActiveGroupKeySources(items []ohlaoRateMonitorItem, lastUsedByAccount map[int64]time.Time) map[uint]map[string][]*activeGroupKeySource {

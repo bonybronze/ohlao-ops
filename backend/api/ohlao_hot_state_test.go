@@ -1,10 +1,17 @@
 package api
 
 import (
+	"bufio"
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -113,5 +120,134 @@ func TestOHLaoRuntimeHotStateErrorsDoNotPolluteCache(t *testing.T) {
 	router.ServeHTTP(rec2, httptest.NewRequest(http.MethodGet, "/api/ohlao/runtime-hot-state?window=5m", nil))
 	if rec2.Code != http.StatusOK || calls.Load() != 2 {
 		t.Fatalf("error polluted cache: status=%d calls=%d", rec2.Code, calls.Load())
+	}
+}
+
+func TestChannelAPIKeysCacheTTLOutlivesRateGuardPeriod(t *testing.T) {
+	if channelAPIKeysCacheTTL < 3*time.Minute {
+		t.Fatalf("channelAPIKeysCacheTTL = %s, want >= 3m so 60s RateGuardCron hits cache", channelAPIKeysCacheTTL)
+	}
+}
+
+func TestOHLaoRuntimeHotStateRedisPoolReusesAndReconnects(t *testing.T) {
+	resetHotStateLocalCache()
+	t.Cleanup(resetHotStateLocalCache)
+
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	defer ln.Close()
+
+	var (
+		accepts        atomic.Int32
+		closeAfterNext atomic.Bool
+		storeMu        sync.Mutex
+		kvStore        = map[string]string{}
+	)
+
+	go func() {
+		for {
+			conn, acceptErr := ln.Accept()
+			if acceptErr != nil {
+				return
+			}
+			accepts.Add(1)
+			go func(c net.Conn) {
+				defer c.Close()
+				r := bufio.NewReader(c)
+				for {
+					header, rErr := r.ReadString('\n')
+					if rErr != nil {
+						return
+					}
+					header = strings.TrimSpace(header)
+					if !strings.HasPrefix(header, "*") {
+						return
+					}
+					argc, _ := strconv.Atoi(strings.TrimPrefix(header, "*"))
+					args := make([]string, 0, argc)
+					for i := 0; i < argc; i++ {
+						szLine, lErr := r.ReadString('\n')
+						if lErr != nil {
+							return
+						}
+						sz, _ := strconv.Atoi(strings.TrimPrefix(strings.TrimSpace(szLine), "$"))
+						buf := make([]byte, sz+2)
+						if _, lErr = io.ReadFull(r, buf); lErr != nil {
+							return
+						}
+						args = append(args, string(buf[:sz]))
+					}
+					if len(args) == 0 {
+						continue
+					}
+					switch strings.ToUpper(args[0]) {
+					case "AUTH", "SELECT":
+						_, _ = io.WriteString(c, "+OK\r\n")
+					case "SET":
+						storeMu.Lock()
+						kvStore[args[1]] = args[2]
+						storeMu.Unlock()
+						_, _ = io.WriteString(c, "+OK\r\n")
+					case "GET":
+						storeMu.Lock()
+						val, ok := kvStore[args[1]]
+						storeMu.Unlock()
+						if !ok {
+							_, _ = io.WriteString(c, "$-1\r\n")
+						} else {
+							_, _ = fmt.Fprintf(c, "$%d\r\n%s\r\n", len(val), val)
+						}
+					default:
+						_, _ = io.WriteString(c, "-ERR unknown\r\n")
+					}
+					if closeAfterNext.CompareAndSwap(true, false) {
+						return
+					}
+				}
+			}(conn)
+		}
+	}()
+
+	cfg := ohlaoRuntimeHotStateRedisConfig{
+		Enabled:    true,
+		Addr:       ln.Addr().String(),
+		Password:   "secret",
+		DB:         1,
+		KeyPrefix:  "ops:hot",
+		TTLSeconds: 90,
+	}
+	ctx := context.Background()
+
+	// 1. Miss returns (nil, nil) and keeps connection pooled.
+	gotMiss, err := ohlaoRuntimeHotStateRedisGet(ctx, cfg, "ops:hot:5m")
+	if err != nil || gotMiss != nil {
+		t.Fatalf("expected nil miss without error, got %+v, %v", gotMiss, err)
+	}
+
+	// 2. SET + GET reuse the exact same pooled TCP connection (accepts == 1).
+	snap := ohlaoRuntimeHotStateSnapshot{Summary: ohlaoRuntimeHotStateSummary{Requests: 77}}
+	payload, _ := json.Marshal(snap)
+	if err := ohlaoRuntimeHotStateRedisSet(ctx, cfg, "ops:hot:5m", payload); err != nil {
+		t.Fatalf("RedisSet: %v", err)
+	}
+	closeAfterNext.Store(true)
+	gotHit, err := ohlaoRuntimeHotStateRedisGet(ctx, cfg, "ops:hot:5m")
+	if err != nil || gotHit == nil || gotHit.Summary.Requests != 77 {
+		t.Fatalf("RedisGet hit mismatch: got=%+v err=%v", gotHit, err)
+	}
+	if accepts.Load() != 1 {
+		t.Fatalf("expected 1 pooled TCP connection across 3 commands, got %d accepts", accepts.Load())
+	}
+
+	// 3. Server closed the idle socket after previous GET; next GET transparently dials a fresh conn and succeeds.
+	time.Sleep(15 * time.Millisecond)
+	gotRecovered, err := ohlaoRuntimeHotStateRedisGet(ctx, cfg, "ops:hot:5m")
+	if err != nil || gotRecovered == nil || gotRecovered.Summary.Requests != 77 {
+		t.Fatalf("expected transparent reconnect on closed pooled conn, got=%+v err=%v", gotRecovered, err)
+	}
+	if accepts.Load() != 2 {
+		t.Fatalf("expected reconnect to establish 2nd TCP connection, got %d accepts", accepts.Load())
 	}
 }

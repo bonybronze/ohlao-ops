@@ -1142,7 +1142,7 @@ var (
 	channelAPIKeysSF      singleflight.Group
 )
 
-const channelAPIKeysCacheTTL = 45 * time.Second
+const channelAPIKeysCacheTTL = 4 * time.Minute
 
 func init() {
 	registerChannelCacheInvalidator(func(_ context.Context, _ *Deps, channelID uint) {

@@ -98,13 +98,3 @@ func (r *UpstreamAnnouncements) DeleteByChannel(channelID uint) (int64, error) {
 func (r *UpstreamAnnouncements) DeleteBefore(cutoff time.Time) (int64, error) {
 	return BatchDeleteByID(r.db, &UpstreamAnnouncement{}, "first_seen_at < ?", cutoff)
 }
-
-func (r *UpstreamAnnouncements) Exists(channelID uint, sourceKey string) (bool, error) {
-	var n int64
-	if err := r.db.Model(&UpstreamAnnouncement{}).
-		Where("channel_id = ? AND source_key = ?", channelID, sourceKey).
-		Count(&n).Error; err != nil {
-		return false, err
-	}
-	return n > 0, nil
-}

@@ -6,10 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"strings"
 	"time"
 
 	"github.com/bejix/upstream-ops/backend/config"
+	"github.com/bejix/upstream-ops/backend/connector"
 	"github.com/bejix/upstream-ops/backend/crypto"
 	"github.com/bejix/upstream-ops/backend/storage"
 	"github.com/go-resty/resty/v2"
@@ -47,10 +49,10 @@ func FetchBalanceWithProxy(ctx context.Context, cfg *storage.CaptchaConfig, apiK
 	if err != nil {
 		return nil, err
 	}
-	client := resty.New().SetTimeout(30 * time.Second)
-	if proxyURL != "" {
-		client.SetProxy(proxyURL)
-	}
+	client := resty.NewWithClient(&http.Client{
+		Timeout:   30 * time.Second,
+		Transport: connector.PooledProxyTransport(proxyURL),
+	})
 	resp, err := client.R().
 		SetContext(ctx).
 		SetHeader("Content-Type", "application/json").
