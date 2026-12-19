@@ -176,23 +176,24 @@ func TestSub2DBPreflightAndRestrictedColumns(t *testing.T) {
 	}
 
 	// Attempt restricted column-level PostgreSQL role verification when test role has CREATEROLE.
+	schemaIdent := quotePGIdent(report.Schema)
 	roleName := "ops_ro_col_test_" + time.Now().Format("150405")
 	if _, err := db.ExecContext(ctx, `CREATE ROLE `+quotePGIdent(roleName)+` LOGIN PASSWORD 'ops_ro_test_pw'`); err == nil {
 		t.Cleanup(func() {
-			_, _ = db.Exec(`REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM ` + quotePGIdent(roleName))
-			_, _ = db.Exec(`REVOKE USAGE ON SCHEMA public FROM ` + quotePGIdent(roleName))
+			_, _ = db.Exec(`REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA ` + schemaIdent + ` FROM ` + quotePGIdent(roleName))
+			_, _ = db.Exec(`REVOKE USAGE ON SCHEMA ` + schemaIdent + ` FROM ` + quotePGIdent(roleName))
 			_, _ = db.Exec(`DROP ROLE IF EXISTS ` + quotePGIdent(roleName))
 		})
 		rateGuardExec(t, db, `
-			GRANT USAGE ON SCHEMA public TO `+quotePGIdent(roleName)+`;
-			GRANT SELECT (id, name, type, platform, status, schedulable, priority, concurrency, rate_multiplier, proxy_id, credentials, deleted_at, temp_unschedulable_until, rate_limit_reset_at, overload_until, extra) ON TABLE public.accounts TO `+quotePGIdent(roleName)+`;
-			GRANT SELECT (account_id, group_id, priority) ON TABLE public.account_groups TO `+quotePGIdent(roleName)+`;
-			GRANT SELECT (id, name, description, platform, rate_multiplier, sort_order, status, is_exclusive, subscription_type, deleted_at, model_allowlist) ON TABLE public.groups TO `+quotePGIdent(roleName)+`;
-			GRANT SELECT (id, email, role, status, restrict_public_groups, deleted_at) ON TABLE public.users TO `+quotePGIdent(roleName)+`;
-			GRANT SELECT (user_id, group_id, rate_multiplier, expires_at) ON TABLE public.user_group_rate_multipliers TO `+quotePGIdent(roleName)+`;
-			GRANT SELECT (user_id, group_id) ON TABLE public.user_allowed_groups TO `+quotePGIdent(roleName)+`;
-			GRANT SELECT (account_id, created_at, first_token_ms, stream, group_id, requested_model, model, user_id, subscription_id, billing_type, total_cost, actual_cost) ON TABLE public.usage_logs TO `+quotePGIdent(roleName)+`;
-			GRANT SELECT (account_id, status_code, created_at) ON TABLE public.ops_error_logs TO `+quotePGIdent(roleName)+`;
+			GRANT USAGE ON SCHEMA `+schemaIdent+` TO `+quotePGIdent(roleName)+`;
+			GRANT SELECT (id, name, type, platform, status, schedulable, priority, concurrency, rate_multiplier, proxy_id, credentials, deleted_at, temp_unschedulable_until, rate_limit_reset_at, overload_until, extra, error_message) ON TABLE `+schemaIdent+`.accounts TO `+quotePGIdent(roleName)+`;
+			GRANT SELECT (account_id, group_id, priority) ON TABLE `+schemaIdent+`.account_groups TO `+quotePGIdent(roleName)+`;
+			GRANT SELECT (id, name, description, platform, rate_multiplier, sort_order, status, is_exclusive, subscription_type, deleted_at, model_allowlist) ON TABLE `+schemaIdent+`.groups TO `+quotePGIdent(roleName)+`;
+			GRANT SELECT (id, email, role, status, restrict_public_groups, deleted_at) ON TABLE `+schemaIdent+`.users TO `+quotePGIdent(roleName)+`;
+			GRANT SELECT (user_id, group_id, rate_multiplier, expires_at) ON TABLE `+schemaIdent+`.user_group_rate_multipliers TO `+quotePGIdent(roleName)+`;
+			GRANT SELECT (user_id, group_id) ON TABLE `+schemaIdent+`.user_allowed_groups TO `+quotePGIdent(roleName)+`;
+			GRANT SELECT (account_id, created_at, first_token_ms, stream, group_id, requested_model, model, user_id, subscription_id, billing_type, total_cost, actual_cost) ON TABLE `+schemaIdent+`.usage_logs TO `+quotePGIdent(roleName)+`;
+			GRANT SELECT (account_id, status_code, created_at) ON TABLE `+schemaIdent+`.ops_error_logs TO `+quotePGIdent(roleName)+`;
 		`)
 		if roDSN, ok := replacePGDSNUserPass(dsn, roleName, "ops_ro_test_pw"); ok {
 			roDB, openErr := sql.Open("postgres", roDSN)
@@ -208,7 +209,7 @@ func TestSub2DBPreflightAndRestrictedColumns(t *testing.T) {
 						t.Fatalf("restricted role matrix failed (to_jsonb regression?): %v", matErr)
 					}
 					// Now revoke SELECT on accounts(extra) and verify preflight pinpoints it with GRANT SQL.
-					rateGuardExec(t, db, `REVOKE SELECT (extra) ON TABLE public.accounts FROM `+quotePGIdent(roleName))
+					rateGuardExec(t, db, `REVOKE SELECT (extra) ON TABLE `+schemaIdent+`.accounts FROM `+quotePGIdent(roleName))
 					deniedReport := inspectSub2DBPermissions(ctx, roDB)
 					if deniedReport.OK || len(deniedReport.Issues) == 0 || deniedReport.MinimalGrantSQL == "" {
 						t.Fatalf("expected missing_privilege report for accounts(extra), got %+v", deniedReport)

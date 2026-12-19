@@ -1245,3 +1245,52 @@ func TestAdaptiveDispatchSaveManyBatchUpsertPreservesCreatedAt(t *testing.T) {
 		}
 	}
 }
+
+func TestRunRetentionMaintenanceDeletesStringPKRateMonitorCache(t *testing.T) {
+	db := openTestDB(t)
+	now := time.Now().UTC()
+	stale := OHLaoRateMonitorCache{
+		CacheKey:    "stale-range-key",
+		RangeKey:    "7d",
+		RangeStart:  "2026-12-01",
+		RangeEnd:    "2026-12-07",
+		ChannelKey:  "all",
+		PayloadJSON: "{}",
+		CreatedAt:   now.AddDate(0, 0, -10),
+		UpdatedAt:   now.AddDate(0, 0, -10),
+	}
+	fresh := OHLaoRateMonitorCache{
+		CacheKey:    "fresh-range-key",
+		RangeKey:    "24h",
+		RangeStart:  "2026-12-19",
+		RangeEnd:    "2026-12-20",
+		ChannelKey:  "all",
+		PayloadJSON: "{}",
+		CreatedAt:   now.Add(-time.Hour),
+		UpdatedAt:   now.Add(-time.Hour),
+	}
+	if err := db.Create(&stale).Error; err != nil {
+		t.Fatalf("create stale cache: %v", err)
+	}
+	if err := db.Model(&OHLaoRateMonitorCache{}).Where("cache_key = ?", stale.CacheKey).UpdateColumn("updated_at", now.AddDate(0, 0, -10)).Error; err != nil {
+		t.Fatalf("backdate stale cache: %v", err)
+	}
+	if err := db.Create(&fresh).Error; err != nil {
+		t.Fatalf("create fresh cache: %v", err)
+	}
+
+	deleted, err := RunRetentionMaintenance(context.Background(), db, now)
+	if err != nil {
+		t.Fatalf("RunRetentionMaintenance error: %v", err)
+	}
+	if deleted["ohlao_rate_monitor_caches"] != 1 {
+		t.Fatalf("deleted ohlao_rate_monitor_caches = %d, want 1 (map=%v)", deleted["ohlao_rate_monitor_caches"], deleted)
+	}
+	var remaining []OHLaoRateMonitorCache
+	if err := db.Find(&remaining).Error; err != nil {
+		t.Fatalf("list remaining caches: %v", err)
+	}
+	if len(remaining) != 1 || remaining[0].CacheKey != fresh.CacheKey {
+		t.Fatalf("unexpected remaining caches: %+v", remaining)
+	}
+}

@@ -241,26 +241,43 @@ func dropEmptyRetiredTable(db *gorm.DB, tableName string) error {
 // BatchDeleteByID deletes matching rows in bounded chunks (default 2000) to avoid
 // holding long SQLite/Postgres locks or inflating WAL during daily retention runs.
 func BatchDeleteByID(db *gorm.DB, model any, where string, args ...any) (int64, error) {
+	return BatchDeleteByColumn[uint](db, model, "id", where, args...)
+}
+
+// BatchDeleteByColumn deletes matching rows in bounded chunks keyed by an explicit
+// single-column primary key (such as "id" or "cache_key").
+func BatchDeleteByColumn[K comparable](db *gorm.DB, model any, pkCol string, where string, args ...any) (int64, error) {
 	if db == nil {
 		return 0, nil
 	}
+	for i := 0; i < len(pkCol); i++ {
+		ch := pkCol[i]
+		if !((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '_') {
+			return 0, fmt.Errorf("invalid batch delete column %q", pkCol)
+		}
+	}
+	if pkCol == "" {
+		return 0, fmt.Errorf("empty batch delete column")
+	}
 	const batchSize = 2000
 	var total int64
+	orderExpr := pkCol + " asc"
+	inExpr := pkCol + " IN ?"
 	for {
-		var ids []uint
-		q := db.Model(model).Where(where, args...).Order("id asc").Limit(batchSize)
-		if err := q.Pluck("id", &ids).Error; err != nil {
+		var keys []K
+		q := db.Model(model).Where(where, args...).Order(orderExpr).Limit(batchSize)
+		if err := q.Pluck(pkCol, &keys).Error; err != nil {
 			return total, err
 		}
-		if len(ids) == 0 {
+		if len(keys) == 0 {
 			return total, nil
 		}
-		res := db.Where("id IN ?", ids).Delete(model)
+		res := db.Where(inExpr, keys).Delete(model)
 		if res.Error != nil {
 			return total, res.Error
 		}
 		total += res.RowsAffected
-		if len(ids) < batchSize {
+		if len(keys) < batchSize {
 			return total, nil
 		}
 	}
@@ -277,10 +294,11 @@ func RunRetentionMaintenance(ctx context.Context, db *gorm.DB, now time.Time) (m
 	gdb := db.WithContext(ctx)
 
 	type cleanupTask struct {
-		name  string
-		model any
-		where string
-		args  []any
+		name      string
+		model     any
+		stringPK  string
+		where     string
+		args      []any
 	}
 	tasks := []cleanupTask{
 		{
@@ -296,10 +314,11 @@ func RunRetentionMaintenance(ctx context.Context, db *gorm.DB, now time.Time) (m
 			args:  []any{now.AddDate(0, 0, -90)},
 		},
 		{
-			name:  "ohlao_rate_monitor_caches",
-			model: &OHLaoRateMonitorCache{},
-			where: "updated_at < ?",
-			args:  []any{now.AddDate(0, 0, -7)},
+			name:     "ohlao_rate_monitor_caches",
+			model:    &OHLaoRateMonitorCache{},
+			stringPK: "cache_key",
+			where:    "updated_at < ?",
+			args:     []any{now.AddDate(0, 0, -7)},
 		},
 		{
 			name:  "ohlao_adaptive_account_cost_daily",
@@ -329,7 +348,15 @@ func RunRetentionMaintenance(ctx context.Context, db *gorm.DB, now time.Time) (m
 		if !gdb.Migrator().HasTable(task.model) {
 			continue
 		}
-		n, err := BatchDeleteByID(gdb, task.model, task.where, task.args...)
+		var (
+			n   int64
+			err error
+		)
+		if task.stringPK != "" {
+			n, err = BatchDeleteByColumn[string](gdb, task.model, task.stringPK, task.where, task.args...)
+		} else {
+			n, err = BatchDeleteByID(gdb, task.model, task.where, task.args...)
+		}
 		if err != nil {
 			if firstErr == nil {
 				firstErr = fmt.Errorf("%s: %w", task.name, err)
