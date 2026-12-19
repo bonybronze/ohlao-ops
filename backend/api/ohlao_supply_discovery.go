@@ -36,13 +36,17 @@ type supplyOffer struct {
 	Missing     []string                  `json:"missing"`
 	Billing     []string                  `json:"billing"`
 	Cost        float64                   `json:"cost"`
-	Status      string                    `json:"status"`
-	KeyID       int64                     `json:"key_id,omitempty"`
-	AccountID   int64                     `json:"account_id,omitempty"`
-	Samples     int                       `json:"samples"`
-	Success     *float64                  `json:"success,omitempty"`
-	P95         *float64                  `json:"p95,omitempty"`
-	Block       string                    `json:"block,omitempty"`
+	Status         string                    `json:"status"`
+	KeyID          int64                     `json:"key_id,omitempty"`
+	AccountID      int64                     `json:"account_id,omitempty"`
+	Schedulable    *bool                     `json:"schedulable,omitempty"`
+	AccountStatus  string                    `json:"account_status,omitempty"`
+	Samples        int                       `json:"samples"`
+	Success        *float64                  `json:"success,omitempty"`
+	P95            *float64                  `json:"p95,omitempty"`
+	LastRequestAt  *time.Time                `json:"last_request_at,omitempty"`
+	TelemetryKnown bool                      `json:"telemetry_known,omitempty"`
+	Block          string                    `json:"block,omitempty"`
 	Pool        *storage.OHLaoSupplyEntry `json:"pool,omitempty"`
 	ch          storage.Channel
 	target      OHLaoGroupEconomicsRow
@@ -98,6 +102,9 @@ func (o *supplyOffer) classify(keys []storage.OHLaoUpstreamKeySnapshot, accounts
 					o.AccountID = id
 					o.KeyID = k.UpstreamKeyID
 					o.Status = "bound"
+					sched := strings.EqualFold(strings.TrimSpace(a.Status), "active") && a.Schedulable
+					o.Schedulable = &sched
+					o.AccountStatus = strings.TrimSpace(a.Status)
 					return
 				}
 			}
@@ -111,11 +118,33 @@ func (o *supplyOffer) classify(keys []storage.OHLaoUpstreamKeySnapshot, accounts
 		}
 	}
 }
+func (o *supplyOffer) boundStateLabel() string {
+	if o.siteID != 0 {
+		return "已在服务"
+	}
+	if o.AccountStatus != "" && !strings.EqualFold(o.AccountStatus, "active") {
+		return fmt.Sprintf("已绑定 · 账号未启用（%s）", o.AccountStatus)
+	}
+	if o.Schedulable != nil && !*o.Schedulable {
+		if o.Pool != nil && o.Pool.State == "ready" {
+			return "已绑定 · 冷备（未放量）"
+		}
+		return "已绑定 · 调度关闭"
+	}
+	if !o.TelemetryKnown {
+		return "已绑定 · 可调度（近期统计未知）"
+	}
+	if o.Samples == 0 {
+		return "可调度 · 近 24h 无流量"
+	}
+	return "已在服务"
+}
+
 func (o *supplyOffer) eligibility() string {
 	u, err := url.Parse(o.ch.SiteURL)
 	switch {
 	case o.Status == "bound":
-		return "已在服务"
+		return o.boundStateLabel()
 	case o.Status == "unknown" || o.Status == "catalog":
 		return "需人工确认分组和权限"
 	case err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || !o.Independent:
@@ -284,23 +313,35 @@ func scanSupplyCatalog(ctx context.Context, d *Deps, sub *sql.DB, target OHLaoGr
 				o.Status = "catalog"
 			}
 		}
+		if site != nil && o.Status == "bound" && o.Schedulable == nil {
+			sched := true
+			o.Schedulable = &sched
+			if o.AccountStatus == "" {
+				o.AccountStatus = "active"
+			}
+		}
 		if o.AccountID > 0 {
 			accountIDs = append(accountIDs, o.AccountID)
 		}
-		o.Block = o.eligibility()
 		result = append(result, o)
 	}
 	var stats map[int64]supplyOffer
+	var telemetryOK bool
 	if site == nil {
-		stats = supplyTelemetry(ctx, sub, accountIDs)
+		stats, telemetryOK = supplyTelemetry(ctx, sub, accountIDs)
 	} else {
 		stats = site.stats
+		telemetryOK = site.stats != nil
 	}
 	for i := range result {
 		o := &result[i]
 		s := stats[o.AccountID]
-		o.Success, o.Samples, o.P95 = s.Success, s.Samples, s.P95
+		o.Success, o.Samples, o.P95, o.LastRequestAt = s.Success, s.Samples, s.P95, s.LastRequestAt
+		o.TelemetryKnown = telemetryOK && o.AccountID > 0
+		o.Block = o.eligibility()
 		snapshot := *o
+		snapshot.LastRequestAt = nil
+		snapshot.TelemetryKnown = false
 		if site != nil {
 			snapshot.Samples = 0
 			snapshot.Success = nil
@@ -320,30 +361,43 @@ func scanSupplyCatalog(ctx context.Context, d *Deps, sub *sql.DB, target OHLaoGr
 	})
 	return result, nil
 }
-func supplyTelemetry(ctx context.Context, db *sql.DB, ids []int64) map[int64]supplyOffer {
+func supplyTelemetry(ctx context.Context, db *sql.DB, ids []int64) (map[int64]supplyOffer, bool) {
 	if len(ids) == 0 {
-		return nil
+		return map[int64]supplyOffer{}, true
 	}
-	rows, err := db.QueryContext(ctx, `with observations as (
- select account_id,1 as ok,case when stream and first_token_ms>0 then first_token_ms end as ttft from usage_logs where account_id=any($1) and created_at>=now()-interval '24 hours'
- union all select account_id,0,null from ops_error_logs where account_id=any($1) and status_code>=400 and created_at>=now()-interval '24 hours')
- select account_id,count(*),100.0*avg(ok),percentile_cont(.95) within group(order by ttft) from observations group by account_id`, pq.Array(ids))
+	includeErrorLogs := true
+	if errCols, errReadable, errTable, probeErr := probeSub2TableColumns(ctx, db, "ops_error_logs", "account_id", "status_code", "created_at"); probeErr == nil {
+		if !errTable || !errCols["account_id"] || !errReadable["account_id"] || !errCols["status_code"] || !errReadable["status_code"] || !errCols["created_at"] || !errReadable["created_at"] {
+			includeErrorLogs = false
+		}
+	}
+	obsSQL := `select account_id,1 as ok,case when stream and first_token_ms>0 then first_token_ms end as ttft,created_at from usage_logs where account_id=any($1) and created_at>=now()-interval '24 hours'`
+	if includeErrorLogs {
+		obsSQL += ` union all select account_id,0,null,created_at from ops_error_logs where account_id=any($1) and status_code>=400 and created_at>=now()-interval '24 hours'`
+	}
+	rows, err := db.QueryContext(ctx, `with observations as (`+obsSQL+`)
+ select account_id,count(*),100.0*avg(ok),percentile_cont(.95) within group(order by ttft),max(created_at) from observations group by account_id`, pq.Array(ids))
 	if err != nil {
-		return nil
+		return nil, false
 	}
 	defer rows.Close()
 	out := map[int64]supplyOffer{}
 	for rows.Next() {
 		var s supplyOffer
-		if rows.Scan(&s.AccountID, &s.Samples, &s.Success, &s.P95) != nil {
-			return nil
+		var lastAt sql.NullTime
+		if rows.Scan(&s.AccountID, &s.Samples, &s.Success, &s.P95, &lastAt) != nil {
+			return nil, false
+		}
+		if lastAt.Valid {
+			t := lastAt.Time
+			s.LastRequestAt = &t
 		}
 		out[s.AccountID] = s
 	}
 	if rows.Err() != nil {
-		return nil
+		return nil, false
 	}
-	return out
+	return out, true
 }
 func supplyPreview(c *gin.Context, d *Deps) {
 	var in struct {
@@ -357,12 +411,12 @@ func supplyPreview(c *gin.Context, d *Deps) {
 	ctx := c.Request.Context()
 	sub, err := openSub2DB(ctx)
 	if err != nil {
-		fail(c, 502, err)
+		fail(c, 502, translateSub2DBError(err))
 		return
 	}
 	offers, err := scanSupply(ctx, d, sub, in.GroupID)
 	if err != nil {
-		fail(c, 502, err)
+		fail(c, 502, translateSub2DBError(err))
 		return
 	}
 	writeSupplyPreview(c, offers, in.Known)

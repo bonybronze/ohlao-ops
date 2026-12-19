@@ -193,7 +193,7 @@ export function QuickBootstrapDialog({ open, onOpenChange }: QuickBootstrapDialo
                     <Input
                       id="quick-bootstrap-cny"
                       type="number"
-                      step="0.01"
+                      step="any"
                       min="0.001"
                       max="100"
                       value={quotaCNYRate}

@@ -35,6 +35,7 @@ func registerChannels(g *gin.RouterGroup, d *Deps) {
 	})
 	gp.POST("", func(c *gin.Context) { createChannel(c, d) })
 	gp.POST("/sync-all", func(c *gin.Context) { syncAllChannels(c, d) })
+	gp.POST("/check-duplicate-wallet", func(c *gin.Context) { checkDuplicateChannelWallet(c, d) })
 	gp.POST("/test-connection", func(c *gin.Context) { testChannelConnection(c, d) })
 	gp.POST("/test-login", func(c *gin.Context) { testUnsavedLogin(c, d) })
 	gp.GET("/:id", func(c *gin.Context) { getChannel(c, d) })
@@ -154,9 +155,10 @@ type channelLoginTestInput struct {
 
 type channelOutput struct {
 	storage.Channel
-	URLAliases []string `json:"url_aliases"`
-	UserID     string   `json:"user_id,omitempty"`
-	TokenKind  string   `json:"token_kind,omitempty"`
+	URLAliases              []string                  `json:"url_aliases"`
+	UserID                  string                    `json:"user_id,omitempty"`
+	TokenKind               string                    `json:"token_kind,omitempty"`
+	DuplicateWalletWarnings []channelWalletDupWarning `json:"duplicate_wallet_warnings,omitempty"`
 }
 
 type channelRedeemInput struct {
@@ -262,6 +264,12 @@ func createChannel(c *gin.Context, d *Deps) {
 }
 
 func channelOutputs(d *Deps, list []storage.Channel) []channelOutput {
+	out := channelOutputsWithoutDup(d, list)
+	attachDuplicateWalletWarnings(d, list, out)
+	return out
+}
+
+func channelOutputsWithoutDup(d *Deps, list []storage.Channel) []channelOutput {
 	out := make([]channelOutput, 0, len(list))
 	if len(list) == 0 {
 		return out

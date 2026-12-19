@@ -106,15 +106,119 @@ const ChannelAPIKeysDialog = lazy(() =>
 
 type Status = "healthy" | "low" | "failed" | "idle"
 type GroupSortMode = "channel-asc" | "channel-desc" | "ratio-asc" | "ratio-desc"
+export type ChannelQuickFilter = "all" | "low" | "depleted" | "failed" | "paused" | "unfetched"
+export type ChannelSortMode =
+  | "risk"
+  | "balance-desc"
+  | "balance-asc"
+  | "today-cost-desc"
+  | "total-cost-desc"
+  | "name-asc"
+  | "manual"
 
 const CHANNEL_PAGE_SIZE_KEY = "ohlao_ops_channel_page_size_v1"
+const CHANNEL_SORT_KEY = "ohlao_ops_channel_sort_v1"
 const channelPageSizeOptions = [6, 9, 12, 18, 50]
+const validChannelSortModes: ChannelSortMode[] = [
+  "risk",
+  "balance-desc",
+  "balance-asc",
+  "today-cost-desc",
+  "total-cost-desc",
+  "name-asc",
+  "manual",
+]
 
 function readChannelPageSize(): number {
   const stored = safeStorageGet(CHANNEL_PAGE_SIZE_KEY)
-  if (stored === "all") return 50
+  if (stored === "all" || stored === "0") return 0
   const value = Number(stored)
   return channelPageSizeOptions.includes(value) ? value : 6
+}
+
+function readChannelSortMode(): ChannelSortMode {
+  const stored = safeStorageGet(CHANNEL_SORT_KEY) as ChannelSortMode | null
+  return stored && validChannelSortModes.includes(stored) ? stored : "risk"
+}
+
+function normalizeSearchableSite(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, "")
+    .replace(/\/+$/, "")
+}
+
+export function matchesChannelSearch(channel: Channel, rawQuery: string): boolean {
+  const q = rawQuery.trim().toLowerCase()
+  if (!q) return true
+  const normalizedQ = normalizeSearchableSite(q)
+  if (channel.name.toLowerCase().includes(q)) return true
+  if (channel.username && channel.username.toLowerCase().includes(q)) return true
+  if (channel.user_id && channel.user_id.toLowerCase().includes(q)) return true
+  const targets = [channel.site_url, ...(channel.url_aliases ?? [])]
+  for (const raw of targets) {
+    if (!raw) continue
+    const lower = raw.toLowerCase()
+    if (lower.includes(q)) return true
+    if (normalizedQ && normalizeSearchableSite(raw).includes(normalizedQ)) return true
+  }
+  return false
+}
+
+export function matchesChannelQuickFilter(channel: Channel, filter: ChannelQuickFilter): boolean {
+  switch (filter) {
+    case "all":
+      return true
+    case "low":
+      return channel.monitor_enabled && isLowBalance(channel)
+    case "depleted":
+      return channel.monitor_enabled && channel.last_balance != null && channel.last_balance <= 0
+    case "failed":
+      return channel.monitor_enabled && Boolean(channel.last_error)
+    case "paused":
+      return !channel.monitor_enabled
+    case "unfetched":
+      return channel.monitor_enabled && !channel.last_error && channel.last_balance == null
+  }
+}
+
+function compareNullableNumber(a: number | null | undefined, b: number | null | undefined, dir: "asc" | "desc"): number {
+  const aMissing = a == null || !Number.isFinite(a)
+  const bMissing = b == null || !Number.isFinite(b)
+  if (aMissing && bMissing) return 0
+  if (aMissing) return 1
+  if (bMissing) return -1
+  return dir === "desc" ? b - a : a - b
+}
+
+function compareStableTail(a: Channel, b: Channel): number {
+  return a.name.localeCompare(b.name, "zh-CN") || a.id - b.id
+}
+
+export function compareChannelsByMode(
+  a: Channel,
+  b: Channel,
+  mode: ChannelSortMode,
+  changes: Map<number, number>,
+): number {
+  switch (mode) {
+    case "balance-desc":
+      return compareNullableNumber(a.last_balance, b.last_balance, "desc") || compareStableTail(a, b)
+    case "balance-asc":
+      return compareNullableNumber(a.last_balance, b.last_balance, "asc") || compareStableTail(a, b)
+    case "today-cost-desc":
+      return compareNullableNumber(a.today_cost, b.today_cost, "desc") || compareStableTail(a, b)
+    case "total-cost-desc":
+      return compareNullableNumber(a.total_cost, b.total_cost, "desc") || compareStableTail(a, b)
+    case "name-asc":
+      return compareStableTail(a, b)
+    case "manual":
+      return a.sort_order - b.sort_order || compareStableTail(a, b)
+    case "risk":
+    default:
+      return compareChannels(a, b, changes) || a.id - b.id
+  }
 }
 
 function statusOf(c: Channel): Status {
@@ -690,6 +794,13 @@ export function ChannelCards({
 
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState<number>(readChannelPageSize)
+  const [searchQuery, setSearchQuery] = useState("")
+  const [quickFilter, setQuickFilter] = useState<ChannelQuickFilter>("all")
+  const [sortMode, setSortMode] = useState<ChannelSortMode>(readChannelSortMode)
+  const [pendingLocate, setPendingLocate] = useState<{ id: number; name: string } | null>(null)
+  const [hiddenCreatedNotice, setHiddenCreatedNotice] = useState<{ id: number; name: string; reason: string } | null>(null)
+  const [highlightedChannelID, setHighlightedChannelID] = useState<number | null>(null)
+  const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const refresh = useTriggerRefresh()
   const { refreshing: manualRefreshing, triggerRefresh: triggerLocalRefresh } = useManualRefresh({
     onRefresh: async () => {
@@ -734,14 +845,47 @@ export function ChannelCards({
     () => latestChannelChanges(recentChanges.data?.items ?? []),
     [recentChanges.data?.items],
   )
-  const sortedChannels = useMemo(
-    () => [...(channels ?? [])].sort((a, b) => compareChannels(a, b, changesByChannel)),
-    [channels, changesByChannel],
+  const allChannels = useMemo(() => channels ?? [], [channels])
+  const searchMatchedChannels = useMemo(
+    () => allChannels.filter((c) => matchesChannelSearch(c, searchQuery)),
+    [allChannels, searchQuery],
   )
-  const totalChannels = sortedChannels.length
-  const totalPages = Math.max(1, Math.ceil(totalChannels / Math.max(1, pageSize)))
-  const currentPage = Math.min(page, totalPages)
-  const visibleChannels = sortedChannels.slice((currentPage - 1) * pageSize, currentPage * pageSize)
+  const quickFilterCounts = useMemo(() => {
+    const counts: Record<ChannelQuickFilter, number> = {
+      all: searchMatchedChannels.length,
+      low: 0,
+      depleted: 0,
+      failed: 0,
+      paused: 0,
+      unfetched: 0,
+    }
+    for (const c of searchMatchedChannels) {
+      if (matchesChannelQuickFilter(c, "low")) counts.low++
+      if (matchesChannelQuickFilter(c, "depleted")) counts.depleted++
+      if (matchesChannelQuickFilter(c, "failed")) counts.failed++
+      if (matchesChannelQuickFilter(c, "paused")) counts.paused++
+      if (matchesChannelQuickFilter(c, "unfetched")) counts.unfetched++
+    }
+    return counts
+  }, [searchMatchedChannels])
+  const sortedChannels = useMemo(
+    () =>
+      searchMatchedChannels
+        .filter((c) => matchesChannelQuickFilter(c, quickFilter))
+        .sort((a, b) => compareChannelsByMode(a, b, sortMode, changesByChannel)),
+    [searchMatchedChannels, quickFilter, sortMode, changesByChannel],
+  )
+  const totalChannels = allChannels.length
+  const filteredTotal = sortedChannels.length
+  const showAll = pageSize === 0
+  const totalPages = showAll ? 1 : Math.max(1, Math.ceil(filteredTotal / Math.max(1, pageSize)))
+  const currentPage = showAll ? 1 : Math.min(page, totalPages)
+  const visibleChannels = showAll
+    ? sortedChannels
+    : sortedChannels.slice((currentPage - 1) * pageSize, currentPage * pageSize)
+  const rangeStart = filteredTotal === 0 ? 0 : showAll ? 1 : (currentPage - 1) * pageSize + 1
+  const rangeEnd = showAll ? filteredTotal : Math.min(filteredTotal, currentPage * pageSize)
+  const hasActiveFilter = Boolean(searchQuery.trim()) || quickFilter !== "all"
 
   // 成功后自动消失需要的两段定时器：先 5s 显示，再 500ms 过渡（与 strip 的 transition-opacity duration-500 对齐）。
   const hideTimers = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map())
@@ -751,6 +895,7 @@ export function ChannelCards({
     return () => {
       timers.forEach((t) => clearTimeout(t))
       timers.clear()
+      if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current)
     }
   }, [])
 
@@ -758,10 +903,56 @@ export function ChannelCards({
     setPage((prev) => Math.min(prev, totalPages))
   }, [totalPages])
 
+  useEffect(() => {
+    if (!pendingLocate) return
+    const existsInScope = allChannels.some((c) => c.id === pendingLocate.id)
+    if (!existsInScope) return
+    const index = sortedChannels.findIndex((c) => c.id === pendingLocate.id)
+    if (index >= 0) {
+      const targetPage = pageSize === 0 ? 1 : Math.floor(index / Math.max(1, pageSize)) + 1
+      setPage(targetPage)
+      setHiddenCreatedNotice(null)
+      setHighlightedChannelID(pendingLocate.id)
+      const locateID = pendingLocate.id
+      setPendingLocate(null)
+      if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current)
+      highlightTimerRef.current = setTimeout(() => {
+        setHighlightedChannelID((prev) => (prev === locateID ? null : prev))
+      }, 3500)
+      requestAnimationFrame(() => {
+        const el = document.querySelector(`[data-channel-card-id="${locateID}"]`)
+        if (el && typeof el.scrollIntoView === "function") {
+          el.scrollIntoView({ behavior: "smooth", block: "nearest" })
+        }
+      })
+    } else {
+      const reasons: string[] = []
+      if (searchQuery.trim()) reasons.push(`关键词「${searchQuery.trim()}」`)
+      if (quickFilter !== "all") reasons.push("状态筛选")
+      setHiddenCreatedNotice({
+        id: pendingLocate.id,
+        name: pendingLocate.name,
+        reason: reasons.length > 0 ? reasons.join("与") : "当前筛选条件",
+      })
+      setPendingLocate(null)
+    }
+  }, [pendingLocate, allChannels, sortedChannels, pageSize, searchQuery, quickFilter])
+
   function changePageSize(next: number) {
     setPageSize(next)
     setPage(1)
-    safeStorageSet(CHANNEL_PAGE_SIZE_KEY, String(next))
+    safeStorageSet(CHANNEL_PAGE_SIZE_KEY, next === 0 ? "all" : String(next))
+  }
+
+  function changeSortMode(next: ChannelSortMode) {
+    setSortMode(next)
+    setPage(1)
+    safeStorageSet(CHANNEL_SORT_KEY, next)
+  }
+
+  function handleChannelCreated(created: Channel) {
+    setPendingLocate({ id: created.id, name: created.name })
+    toast.success(`已新增渠道「${created.name}」`)
   }
 
   function clearHideTimer(id: number) {
@@ -1002,7 +1193,13 @@ export function ChannelCards({
         filters={
           <span className="text-xs text-muted-foreground tabular-nums">
             {effectiveScopeLabel ? `${effectiveScopeLabel} · ` : ""}
-            {channels ? `${totalChannels} 个渠道` : "渠道列表"}
+            {channels
+              ? hasActiveFilter
+                ? `命中 ${filteredTotal} / 共 ${totalChannels} 个渠道`
+                : totalChannels > 0
+                  ? `显示 ${rangeStart}–${rangeEnd} / 共 ${totalChannels} 个渠道`
+                  : "0 个渠道"
+              : "渠道列表"}
           </span>
         }
         onRefresh={() => void triggerLocalRefresh()}
@@ -1095,45 +1292,180 @@ export function ChannelCards({
           </div>
         </div>
       ) : (
-        <div className="flex flex-1 flex-col">
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] items-stretch gap-3">
-            {visibleChannels.map((c) => (
-              <ChannelCardItem
-                key={c.id}
-                channel={c}
-                changedToday={changesByChannel.has(c.id)}
-                syncState={syncState[c.id]}
-                anySyncRunning={anySyncRunning}
-                toggleBusy={busyAction === `toggle-${c.id}`}
-                clearLoginBusy={busyAction === `clear-login-${c.id}`}
-                deleteBusy={busyAction === `delete-${c.id}`}
-                onEdit={handleEditChannel}
-                onSync={startStream}
-                onOpenRechargeHistory={setRechargeHistory}
-                onOpenRecharge={setRecharging}
-                onOpenRedeem={setRedeeming}
-                onOpenKeys={(target) => {
-                  navigate(`/channels/keys?channel_id=${target.id}`)
+        <div className="flex flex-1 flex-col gap-3">
+          <div className="flex flex-col gap-2 rounded-[var(--ui-panel-radius)] border border-border/80 bg-muted/10 px-3 py-2.5 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="渠道状态筛选">
+              {([
+                { key: "all", label: "全部" },
+                { key: "low", label: "低余额" },
+                { key: "depleted", label: "耗尽/为负" },
+                { key: "failed", label: "采集失败" },
+                { key: "paused", label: "暂停监控" },
+                { key: "unfetched", label: "未获取余额" },
+              ] as const).map((item) => {
+                const active = quickFilter === item.key
+                const count = quickFilterCounts[item.key]
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      setQuickFilter(item.key)
+                      setPage(1)
+                    }}
+                    className={cn(
+                      "inline-flex cursor-pointer items-center gap-1 rounded-[var(--ui-radius)] border px-2 py-1 text-xs font-medium transition-colors",
+                      active
+                        ? "border-brand/50 bg-brand/12 text-brand"
+                        : "border-border/80 bg-background text-muted-foreground hover:border-border hover:text-foreground",
+                    )}
+                  >
+                    <span>{item.label}</span>
+                    <span className="font-mono text-[0.7rem] opacity-80 tabular-nums">{count}</span>
+                  </button>
+                )
+              })}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <SearchInput
+                value={searchQuery}
+                onChange={(next) => {
+                  setSearchQuery(next)
+                  setPage(1)
                 }}
-                onToggleMonitor={handleToggleMonitor}
-                onClearLogin={handleClearLogin}
-                onDelete={handleDeleteChannel}
+                placeholder="搜渠道名、域名或账号…"
+                ariaLabel="搜索渠道"
+                className="w-full sm:w-52"
               />
-            ))}
+              <Select value={sortMode} onValueChange={(v) => changeSortMode(v as ChannelSortMode)}>
+                <SelectTrigger size="sm" aria-label="渠道排序方式" className="h-8 min-w-36 rounded-[var(--ui-radius)] bg-background text-xs">
+                  <ArrowUpDown className="mr-1 size-3.5 text-muted-foreground" />
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent align="end">
+                  <SelectItem value="risk">异常与风险优先</SelectItem>
+                  <SelectItem value="balance-desc">余额：从高到低</SelectItem>
+                  <SelectItem value="balance-asc">余额：从低到高</SelectItem>
+                  <SelectItem value="today-cost-desc">今日消耗：从高到低</SelectItem>
+                  <SelectItem value="total-cost-desc">累计消耗：从高到低</SelectItem>
+                  <SelectItem value="name-asc">渠道名称 A–Z</SelectItem>
+                  <SelectItem value="manual">手动排序值</SelectItem>
+                </SelectContent>
+              </Select>
+              {hasActiveFilter ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 px-2 text-xs text-muted-foreground hover:text-foreground"
+                  onClick={() => {
+                    setSearchQuery("")
+                    setQuickFilter("all")
+                    setPage(1)
+                  }}
+                >
+                  清空筛选
+                </Button>
+              ) : null}
+            </div>
           </div>
 
-          <div className="mt-auto pt-3">
-            <DataPagination
-              page={currentPage}
-              pageSize={pageSize}
-              total={totalChannels}
-              pageSizeOptions={channelPageSizeOptions}
-              onPageChange={setPage}
-              onPageSizeChange={changePageSize}
-              itemLabel="个渠道"
-              className="rounded-[var(--ui-panel-radius)] border border-border bg-muted/10 px-3 py-2"
-            />
-          </div>
+          {hiddenCreatedNotice ? (
+            <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--ui-radius)] border border-brand/35 bg-brand/5 px-3 py-2 text-xs">
+              <span>
+                已新增渠道「<strong className="font-medium text-foreground">{hiddenCreatedNotice.name}</strong>」，因当前{hiddenCreatedNotice.reason}暂未显示。
+              </span>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-xs"
+                  onClick={() => {
+                    const target = hiddenCreatedNotice
+                    setSearchQuery("")
+                    setQuickFilter("all")
+                    setHiddenCreatedNotice(null)
+                    setPendingLocate({ id: target.id, name: target.name })
+                  }}
+                >
+                  查看刚新增的渠道
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 px-2 text-xs text-muted-foreground"
+                  onClick={() => setHiddenCreatedNotice(null)}
+                >
+                  关闭
+                </Button>
+              </div>
+            </div>
+          ) : null}
+
+          {filteredTotal === 0 ? (
+            <div className="rounded-[var(--ui-panel-radius)] border border-dashed border-border px-4 py-10 text-center">
+              <p className="text-sm text-muted-foreground">当前筛选条件下没有匹配的渠道。</p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-3 text-xs"
+                onClick={() => {
+                  setSearchQuery("")
+                  setQuickFilter("all")
+                  setPage(1)
+                }}
+              >
+                重置筛选条件
+              </Button>
+            </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] items-stretch gap-3">
+                {visibleChannels.map((c) => (
+                  <ChannelCardItem
+                    key={c.id}
+                    channel={c}
+                    changedToday={changesByChannel.has(c.id)}
+                    highlighted={highlightedChannelID === c.id}
+                    syncState={syncState[c.id]}
+                    anySyncRunning={anySyncRunning}
+                    toggleBusy={busyAction === `toggle-${c.id}`}
+                    clearLoginBusy={busyAction === `clear-login-${c.id}`}
+                    deleteBusy={busyAction === `delete-${c.id}`}
+                    onEdit={handleEditChannel}
+                    onSync={startStream}
+                    onOpenRechargeHistory={setRechargeHistory}
+                    onOpenRecharge={setRecharging}
+                    onOpenRedeem={setRedeeming}
+                    onOpenKeys={(target) => {
+                      navigate(`/channels/keys?channel_id=${target.id}`)
+                    }}
+                    onToggleMonitor={handleToggleMonitor}
+                    onClearLogin={handleClearLogin}
+                    onDelete={handleDeleteChannel}
+                  />
+                ))}
+              </div>
+
+              <div className="mt-auto pt-1">
+                <DataPagination
+                  page={currentPage}
+                  pageSize={pageSize}
+                  total={filteredTotal}
+                  pageSizeOptions={channelPageSizeOptions}
+                  allowAllOption
+                  onPageChange={setPage}
+                  onPageSizeChange={changePageSize}
+                  itemLabel="个渠道"
+                  className="rounded-[var(--ui-panel-radius)] border border-border bg-muted/10 px-3 py-2"
+                />
+              </div>
+            </>
+          )}
         </div>
       )}
 
@@ -1146,6 +1478,7 @@ export function ChannelCards({
               if (!v) setEditing(null)
             }}
             channel={editing}
+            onCreated={handleChannelCreated}
           />
         </Suspense>
       ) : null}
@@ -1234,6 +1567,7 @@ export function ChannelCards({
 interface ChannelCardItemProps {
   channel: Channel
   changedToday: boolean
+  highlighted?: boolean
   syncState?: ChannelSyncState
   anySyncRunning: boolean
   toggleBusy: boolean
@@ -1253,6 +1587,7 @@ interface ChannelCardItemProps {
 const ChannelCardItem = memo(function ChannelCardItem({
   channel: c,
   changedToday,
+  highlighted = false,
   syncState,
   anySyncRunning,
   toggleBusy,
@@ -1272,11 +1607,15 @@ const ChannelCardItem = memo(function ChannelCardItem({
   const meta = statusMap[status]
   const safeSiteUrl = safeExternalURL(c.site_url)
   const syncRunning = Boolean(syncState?.running)
+  const activeDupWarnings = (c.duplicate_wallet_warnings ?? []).filter((w) => w.monitor_enabled)
 
   return (
     <Card
+      data-channel-card-id={c.id}
+      data-highlighted={highlighted ? "true" : undefined}
       className={cn(
-        "ops-cv-card @container/channel-card flex h-full min-w-0 flex-col gap-0 border border-border p-2.5 shadow-none sm:p-3",
+        "ops-cv-card @container/channel-card flex h-full min-w-0 flex-col gap-0 border border-border p-2.5 shadow-none transition-shadow sm:p-3",
+        highlighted && "border-brand ring-2 ring-brand/45",
         c.monitor_enabled && status === "failed"
           ? "border-danger/40 ops-card-breathe-danger"
           : c.monitor_enabled && status === "low"
@@ -1313,6 +1652,18 @@ const ChannelCardItem = memo(function ChannelCardItem({
             <span className="inline-flex items-center rounded bg-brand/10 px-1.5 py-0.5 text-[0.75rem] font-medium text-brand ring-1 ring-inset ring-brand/20">
               今日变价
             </span>
+          ) : null}
+          {c.monitor_enabled && activeDupWarnings.length > 0 ? (
+            <Tooltip delayDuration={150}>
+              <TooltipTrigger asChild>
+                <span className="inline-flex items-center rounded bg-warning/15 px-1.5 py-0.5 text-[0.75rem] font-medium text-warning ring-1 ring-inset ring-warning/30">
+                  {activeDupWarnings.some((w) => w.level === "confirmed") ? "重复钱包监控" : "可能同钱包"}
+                </span>
+              </TooltipTrigger>
+              <TooltipContent side="top" className="max-w-xs text-xs">
+                {activeDupWarnings.map((w) => `${w.channel_name}：${w.reason}`).join("；")}
+              </TooltipContent>
+            </Tooltip>
           ) : null}
         </div>
         <div className="col-start-2 row-start-1 flex shrink-0 items-center gap-1.5">

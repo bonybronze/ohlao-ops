@@ -28,7 +28,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import type { Channel, ChannelType, CredentialMode, RechargeMultiplierMode } from "@/lib/api-types"
+import type { Channel, ChannelType, ChannelWalletDupWarning, CredentialMode, RechargeMultiplierMode } from "@/lib/api-types"
 import { apiFetch } from "@/lib/api"
 import { useTriggerRefresh } from "@/lib/refresh-context"
 import { useCaptchaConfigs } from "@/lib/queries"
@@ -40,6 +40,19 @@ interface ChannelFormDialogProps {
   onOpenChange: (v: boolean) => void
   /** 编辑模式时传入；为空表示新增 */
   channel?: Channel | null
+  /** 仅手动单条新建成功时回调，用于列表定位与高亮 */
+  onCreated?: (created: Channel) => void
+}
+
+export function formatRatePreviewValue(value: number, maxDecimals = 6): string {
+  if (!Number.isFinite(value)) return "0.00"
+  const factor = 10 ** maxDecimals
+  const rounded = Math.round(value * factor) / factor
+  return rounded.toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: maxDecimals,
+    useGrouping: false,
+  })
 }
 
 /**
@@ -212,12 +225,14 @@ function normalizeURLAliasLines(value: string): string[] {
   return aliases
 }
 
-export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDialogProps) {
+export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: ChannelFormDialogProps) {
   const [form, setForm] = useState<FormState>(() => initialState(channel))
   const [submitting, setSubmitting] = useState(false)
   const [testingConnection, setTestingConnection] = useState(false)
   const [testingLogin, setTestingLogin] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [dupWarnings, setDupWarnings] = useState<ChannelWalletDupWarning[]>([])
+  const [dupSignature, setDupSignature] = useState("")
   const refresh = useTriggerRefresh()
   const captchas = useCaptchaConfigs(open)
 
@@ -226,6 +241,8 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
     if (open) {
       setForm(initialState(channel))
       setError(null)
+      setDupWarnings([])
+      setDupSignature("")
     }
   }, [open, channel])
 
@@ -414,8 +431,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
     }
   }
 
-  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault()
+  async function submitChannel(opts?: { forceMonitorDisabled?: boolean; disableOtherIDs?: number[]; skipDupCheck?: boolean }) {
     setError(null)
     setSubmitting(true)
     try {
@@ -534,6 +550,44 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
         }
       }
 
+      const effectiveMonitorEnabled = opts?.forceMonitorDisabled ? false : form.monitor_enabled
+      const checkSig = JSON.stringify([
+        channel?.id ?? 0,
+        form.type,
+        form.site_url.trim(),
+        urlAliases,
+        form.username.trim(),
+        form.credential_mode,
+        tokenCredential ? "has-token" : "",
+      ])
+      if (!opts?.skipDupCheck && effectiveMonitorEnabled && checkSig !== dupSignature) {
+        try {
+          const checkRes = await apiFetch<{ warnings?: ChannelWalletDupWarning[] }>("/channels/check-duplicate-wallet", {
+            method: "POST",
+            body: JSON.stringify({
+              exclude_channel_id: channel?.id ?? 0,
+              type: form.type,
+              site_url: form.site_url,
+              url_aliases: urlAliases,
+              username: form.username,
+              credential_mode: form.credential_mode,
+              token_credential: isTokenMode ? tokenCredential : "",
+            }),
+          })
+          const found = checkRes?.warnings ?? []
+          if (found.length > 0) {
+            setDupWarnings(found)
+            setDupSignature(checkSig)
+            return
+          }
+          setDupWarnings([])
+          setDupSignature(checkSig)
+        } catch {
+          // Non-blocking: do not break channel save if local duplicate check fails unexpectedly.
+        }
+      }
+
+      let createdChannel: Channel | null = null
       if (isEdit) {
         const body: Record<string, unknown> = {
           name: form.name,
@@ -553,7 +607,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
           discount_rate: discountRate,
           quota_cny_rate: quotaCNYRate ?? 0,
           non_beijing_day_reset: form.non_beijing_day_reset,
-          monitor_enabled: form.monitor_enabled,
+          monitor_enabled: effectiveMonitorEnabled,
           turnstile_enabled: !isTokenMode && form.turnstile_enabled,
           ignore_announcements: form.ignore_announcements,
           subscription_enabled: supportsSubscription && form.subscription_enabled,
@@ -567,7 +621,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
           body: JSON.stringify(body),
         })
       } else {
-        await apiFetch(`/channels`, {
+        createdChannel = await apiFetch<Channel>(`/channels`, {
           method: "POST",
           body: JSON.stringify({
             name: form.name,
@@ -589,7 +643,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
             discount_rate: discountRate,
             ...(quotaCNYRate !== undefined ? { quota_cny_rate: quotaCNYRate } : {}),
             non_beijing_day_reset: form.non_beijing_day_reset,
-            monitor_enabled: form.monitor_enabled,
+            monitor_enabled: effectiveMonitorEnabled,
             turnstile_enabled: !isTokenMode && form.turnstile_enabled,
             ignore_announcements: form.ignore_announcements,
             subscription_enabled: supportsSubscription && form.subscription_enabled,
@@ -598,7 +652,19 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
           }),
         })
       }
+      if (opts?.disableOtherIDs && opts.disableOtherIDs.length > 0) {
+        await Promise.all(
+          opts.disableOtherIDs.map((otherID) =>
+            apiFetch(`/channels/${otherID}/disable`, { method: "POST" }).catch(() => null),
+          ),
+        )
+        toast.success("已保存当前渠道并暂停重复钱包渠道监控（历史账务与绑定均保留）")
+      }
+      setDupWarnings([])
       onOpenChange(false)
+      if (createdChannel && onCreated) {
+        onCreated(createdChannel)
+      }
       refresh()
     } catch (e) {
       const err = e as Error
@@ -606,6 +672,11 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
     } finally {
       setSubmitting(false)
     }
+  }
+
+  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    void submitChannel()
   }
 
   return (
@@ -1158,7 +1229,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
                   <Input
                     id="channel-discount-rate"
                     type="number"
-                    step="0.01"
+                    step="any"
                     min="0.01"
                     max="2"
                     placeholder="默认 1（如 0.7 为七折）"
@@ -1205,7 +1276,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
                 <Input
                   id="channel-quota-cny-rate"
                   type="number"
-                  step="0.01"
+                  step="any"
                   min="0.001"
                   max="100"
                   placeholder="留空 = 跟随全局默认（默认 1.0 RMB）"
@@ -1219,7 +1290,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
                     const baseRate = Number.isFinite(base) && base > 0 ? base : 1
                     const discount = Number(form.discount_rate.trim())
                     const effDiscount = Number.isFinite(discount) && discount > 0 ? discount : 1
-                    return `实付 ¥${(baseRate * effDiscount).toFixed(2)} / 刀（按 1 刀 = ¥${baseRate.toFixed(2)} × 折扣 ${effDiscount.toFixed(2)} 自动换算真实上游价格）。`
+                    return `实付 ¥${formatRatePreviewValue(baseRate * effDiscount)} / 刀（按 1 刀 = ¥${formatRatePreviewValue(baseRate)} × 折扣 ${formatRatePreviewValue(effDiscount)} 自动换算真实上游价格）。`
                   })()}
                 </p>
               </div>
@@ -1344,6 +1415,63 @@ export function ChannelFormDialog({ open, onOpenChange, channel }: ChannelFormDi
               ) : null}
             </div>
           </div>
+
+          {dupWarnings.length > 0 ? (
+            <div role="alert" className="space-y-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-xs">
+              <p className="font-medium text-foreground">
+                检测到可能重复监控同一上游钱包（历史账务与主站绑定均不受影响）：
+              </p>
+              <ul className="space-y-1 text-muted-foreground">
+                {dupWarnings.map((w) => (
+                  <li key={`${w.channel_id}-${w.level}`}>
+                    <span className="font-medium text-foreground">
+                      [{w.level === "confirmed" ? "已确认共同钱包" : "可能重复"}] {w.channel_name}
+                    </span>
+                    （{w.monitor_enabled ? "监控中" : "已暂停"}）：{w.reason}
+                  </li>
+                ))}
+              </ul>
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {dupWarnings.some((w) => w.monitor_enabled) ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="default"
+                    className="h-7 text-xs"
+                    disabled={submitting}
+                    onClick={() =>
+                      void submitChannel({
+                        skipDupCheck: true,
+                        disableOtherIDs: dupWarnings.filter((w) => w.monitor_enabled).map((w) => w.channel_id),
+                      })
+                    }
+                  >
+                    保存并暂停旧渠道监控
+                  </Button>
+                ) : null}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-xs"
+                  disabled={submitting}
+                  onClick={() => void submitChannel({ skipDupCheck: true, forceMonitorDisabled: true })}
+                >
+                  保存本条但先暂停监控
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-xs"
+                  disabled={submitting}
+                  onClick={() => void submitChannel({ skipDupCheck: true })}
+                >
+                  保留两条同时监控
+                </Button>
+              </div>
+            </div>
+          ) : null}
 
           {error ? (
             <p className="text-sm text-destructive" role="alert">

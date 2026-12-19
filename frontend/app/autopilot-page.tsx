@@ -19,6 +19,8 @@ export default function AutopilotPage() {
   const initialTab = rawTab === "pending" || rawTab === "matrix" || rawTab === "audit" ? rawTab : undefined
   const rawSeverity = (searchParams.get("severity") || "").toLowerCase()
   const initialSeverity = rawSeverity === "p0" || rawSeverity === "p1" || rawSeverity === "all" ? rawSeverity : undefined
+  const initialSupplyOpen = searchParams.get("supply_open") === "1"
+  const initialSupplyQuery = searchParams.get("supply_q") || ""
 
   if (selectedInstanceID.startsWith("site:")) {
     return <NewAPISupplyPanel key={selectedInstanceID} siteID={Number(selectedInstanceID.slice(5))} />
@@ -63,6 +65,8 @@ export default function AutopilotPage() {
         highlightGroupID={highlightGroupID}
         initialTab={initialTab}
         initialSeverity={initialSeverity}
+        initialSupplyOpen={initialSupplyOpen}
+        initialSupplyQuery={initialSupplyQuery}
       />
     </div>
   )

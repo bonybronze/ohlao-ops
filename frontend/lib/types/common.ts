@@ -64,6 +64,34 @@ export type NotificationEvent =
   | "daily_autopilot_digest"
   | "autopilot_blast_breaker"
 
+export interface ChannelWalletDupWarning {
+  channel_id: number
+  channel_name: string
+  monitor_enabled: boolean
+  level: "confirmed" | "possible"
+  reason: string
+}
+
+export interface AccountingSourcePreflightIssue {
+  kind: "missing_table" | "missing_column" | "missing_privilege"
+  optional?: boolean
+  table: string
+  columns?: string[]
+  features: string[]
+  message: string
+}
+
+export interface AccountingSourcePreflightReport {
+  connected: boolean
+  ok: boolean
+  checked_tables: number
+  role?: string
+  schema?: string
+  issues: AccountingSourcePreflightIssue[]
+  minimal_grant_sql?: string
+  error?: string
+}
+
 export interface Channel {
   assigned_key_ids?: number[]
   instance_id?: string
@@ -97,6 +125,7 @@ export interface Channel {
   today_cost?: number | null
   total_cost?: number | null
   last_error?: string
+  duplicate_wallet_warnings?: ChannelWalletDupWarning[]
   created_at: string
   updated_at: string
 }

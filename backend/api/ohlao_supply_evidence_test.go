@@ -96,3 +96,144 @@ func TestSupplyPostgresAdmission(t *testing.T) {
 		t.Fatal("missing access", r)
 	}
 }
+
+func TestSupplyBoundColdStandbyAndUnschedulableStates(t *testing.T) {
+	now := time.Now()
+	acct := ohlaoAccountKeyBaseline{
+		ID:          42,
+		BaseURL:     "https://up.example",
+		APIKey:      "k-bound",
+		Status:      "active",
+		Schedulable: false,
+		Platform:    "openai",
+		GroupRates:  []ohlaoSchedulerGroupRate{{ID: 10, Name: "openai"}},
+	}
+	ident, _ := json.Marshal(map[int64]string{42: autopilotAccountIdentity(acct)})
+	keys := []storage.OHLaoUpstreamKeySnapshot{{
+		ChannelID:             7,
+		UpstreamKeyID:         99,
+		UpstreamGroup:         "vip",
+		UpstreamStatus:        1,
+		UnlimitedQuota:        true,
+		LastSeenAt:            now,
+		LinkedAccountIDsJSON:  "[42]",
+		LinkedCredentialsJSON: string(ident),
+	}}
+
+	makeOffer := func(a ohlaoAccountKeyBaseline, pool *storage.OHLaoSupplyEntry, telemetryKnown bool, samples int) supplyOffer {
+		o := supplyOffer{
+			GroupID:        10,
+			Upstream:       "vip",
+			Pool:           pool,
+			TelemetryKnown: telemetryKnown,
+			Samples:        samples,
+			ch:             storage.Channel{SiteURL: "https://up.example", Type: storage.ChannelTypeNewAPI},
+		}
+		o.classify(keys, map[int64]ohlaoAccountKeyBaseline{42: a}, now)
+		o.Block = o.eligibility()
+		return o
+	}
+
+	// Active but schedulable=false must never show "已在服务".
+	if got := makeOffer(acct, nil, true, 12); got.Status != "bound" || got.Block != "已绑定 · 调度关闭" {
+		t.Fatalf("schedulable=false: status=%q block=%q", got.Status, got.Block)
+	}
+	// Explicit cold standby pool entry + schedulable=false.
+	if got := makeOffer(acct, &storage.OHLaoSupplyEntry{State: "ready", AccountID: 42}, true, 0); got.Status != "bound" || got.Block != "已绑定 · 冷备（未放量）" {
+		t.Fatalf("cold standby: status=%q block=%q", got.Status, got.Block)
+	}
+	// Disabled account.
+	disabled := acct
+	disabled.Status = "disabled"
+	if got := makeOffer(disabled, nil, true, 8); got.Status != "bound" || got.Block != "已绑定 · 账号未启用（disabled）" {
+		t.Fatalf("disabled: status=%q block=%q", got.Status, got.Block)
+	}
+	// Active + schedulable + 0 recent traffic.
+	live := acct
+	live.Schedulable = true
+	if got := makeOffer(live, nil, true, 0); got.Status != "bound" || got.Block != "可调度 · 近 24h 无流量" {
+		t.Fatalf("idle schedulable: status=%q block=%q", got.Status, got.Block)
+	}
+	// Active + schedulable + telemetry unknown.
+	if got := makeOffer(live, nil, false, 0); got.Status != "bound" || got.Block != "已绑定 · 可调度（近期统计未知）" {
+		t.Fatalf("unknown telemetry: status=%q block=%q", got.Status, got.Block)
+	}
+	// Active + schedulable + active traffic.
+	if got := makeOffer(live, nil, true, 5); got.Status != "bound" || got.Block != "已在服务" {
+		t.Fatalf("serving: status=%q block=%q", got.Status, got.Block)
+	}
+}
+
+func TestSub2DBPreflightAndRestrictedColumns(t *testing.T) {
+	db, d, dsn := newAutopilotPostgresFixture(t)
+	ctx := context.Background()
+
+	// Add optional extra column and an unrelated column on accounts to verify explicit column queries do not touch unrelated columns.
+	rateGuardExec(t, db, `alter table accounts add column extra jsonb default '{}', add column unrelated_secret text default 'hidden';`)
+	report := inspectSub2DBPermissions(ctx, db)
+	if !report.Connected || !report.OK || report.CheckedTables != len(sub2ReadPreflightSpecs) || len(report.Issues) != 0 {
+		t.Fatalf("unexpected preflight baseline: %+v", report)
+	}
+
+	// Attempt restricted column-level PostgreSQL role verification when test role has CREATEROLE.
+	roleName := "ops_ro_col_test_" + time.Now().Format("150405")
+	if _, err := db.ExecContext(ctx, `CREATE ROLE `+quotePGIdent(roleName)+` LOGIN PASSWORD 'ops_ro_test_pw'`); err == nil {
+		t.Cleanup(func() {
+			_, _ = db.Exec(`REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM ` + quotePGIdent(roleName))
+			_, _ = db.Exec(`REVOKE USAGE ON SCHEMA public FROM ` + quotePGIdent(roleName))
+			_, _ = db.Exec(`DROP ROLE IF EXISTS ` + quotePGIdent(roleName))
+		})
+		rateGuardExec(t, db, `
+			GRANT USAGE ON SCHEMA public TO `+quotePGIdent(roleName)+`;
+			GRANT SELECT (id, name, type, platform, status, schedulable, priority, concurrency, rate_multiplier, proxy_id, credentials, deleted_at, temp_unschedulable_until, rate_limit_reset_at, overload_until, extra) ON TABLE public.accounts TO `+quotePGIdent(roleName)+`;
+			GRANT SELECT (account_id, group_id, priority) ON TABLE public.account_groups TO `+quotePGIdent(roleName)+`;
+			GRANT SELECT (id, name, description, platform, rate_multiplier, sort_order, status, is_exclusive, subscription_type, deleted_at, model_allowlist) ON TABLE public.groups TO `+quotePGIdent(roleName)+`;
+			GRANT SELECT (id, email, role, status, restrict_public_groups, deleted_at) ON TABLE public.users TO `+quotePGIdent(roleName)+`;
+			GRANT SELECT (user_id, group_id, rate_multiplier, expires_at) ON TABLE public.user_group_rate_multipliers TO `+quotePGIdent(roleName)+`;
+			GRANT SELECT (user_id, group_id) ON TABLE public.user_allowed_groups TO `+quotePGIdent(roleName)+`;
+			GRANT SELECT (account_id, created_at, first_token_ms, stream, group_id, requested_model, model, user_id, subscription_id, billing_type, total_cost, actual_cost) ON TABLE public.usage_logs TO `+quotePGIdent(roleName)+`;
+			GRANT SELECT (account_id, status_code, created_at) ON TABLE public.ops_error_logs TO `+quotePGIdent(roleName)+`;
+		`)
+		if roDSN, ok := replacePGDSNUserPass(dsn, roleName, "ops_ro_test_pw"); ok {
+			roDB, openErr := sql.Open("postgres", roDSN)
+			if openErr == nil {
+				defer roDB.Close()
+				if roDB.PingContext(ctx) == nil {
+					// Even though accounts.unrelated_secret is NOT granted, matrix + preflight must succeed!
+					roReport := inspectSub2DBPermissions(ctx, roDB)
+					if !roReport.OK {
+						t.Fatalf("restricted role with required columns should pass preflight: %+v", roReport)
+					}
+					if _, matErr := buildOHLaoGroupEconomicsMatrix(ctx, d.DB, roDB, defaultOHLaoAutopilotPolicy()); matErr != nil {
+						t.Fatalf("restricted role matrix failed (to_jsonb regression?): %v", matErr)
+					}
+					// Now revoke SELECT on accounts(extra) and verify preflight pinpoints it with GRANT SQL.
+					rateGuardExec(t, db, `REVOKE SELECT (extra) ON TABLE public.accounts FROM `+quotePGIdent(roleName))
+					deniedReport := inspectSub2DBPermissions(ctx, roDB)
+					if deniedReport.OK || len(deniedReport.Issues) == 0 || deniedReport.MinimalGrantSQL == "" {
+						t.Fatalf("expected missing_privilege report for accounts(extra), got %+v", deniedReport)
+					}
+				}
+			}
+		}
+	}
+
+	// Dropping a required table must always be reported by preflight.
+	rateGuardExec(t, db, `drop table user_group_rate_multipliers`)
+	afterDrop := inspectSub2DBPermissions(ctx, db)
+	if afterDrop.OK || len(afterDrop.Issues) == 0 {
+		t.Fatalf("expected preflight issue after dropping user_group_rate_multipliers: %+v", afterDrop)
+	}
+}
+
+func replacePGDSNUserPass(rawDSN, user, pass string) (string, bool) {
+	u, err := sql.Open("postgres", rawDSN)
+	if err == nil {
+		_ = u.Close()
+	}
+	parsed, err := urlParseForTest(rawDSN)
+	if err != nil {
+		return "", false
+	}
+	return parsed(user, pass), true
+}

@@ -8,6 +8,7 @@ export interface DataPaginationProps {
   pageSize: number
   total: number
   pageSizeOptions?: number[]
+  allowAllOption?: boolean
   onPageChange: (page: number) => void
   onPageSizeChange?: (pageSize: number) => void
   itemLabel?: string
@@ -24,14 +25,16 @@ export function DataPagination({
   pageSize,
   total,
   pageSizeOptions = DEFAULT_PAGE_SIZE_OPTIONS,
+  allowAllOption = false,
   onPageChange,
   onPageSizeChange,
   itemLabel = "条",
   className,
 }: DataPaginationProps) {
-  const safePageSize = Math.max(1, pageSize)
-  const totalPages = Math.max(1, Math.ceil(Math.max(0, total) / safePageSize))
-  const currentPage = Math.min(Math.max(1, page), totalPages)
+  const showAll = allowAllOption && pageSize === 0
+  const safePageSize = showAll ? Math.max(1, total) : Math.max(1, pageSize)
+  const totalPages = showAll ? 1 : Math.max(1, Math.ceil(Math.max(0, total) / safePageSize))
+  const currentPage = showAll ? 1 : Math.min(Math.max(1, page), totalPages)
 
   return (
     <div
@@ -41,7 +44,7 @@ export function DataPagination({
       )}
     >
       <span className="tabular-nums">
-        共 {total} {itemLabel} · 第 {currentPage} / {totalPages} 页
+        {showAll ? `共 ${total} ${itemLabel} · 已显示全部` : `共 ${total} ${itemLabel} · 第 ${currentPage} / ${totalPages} 页`}
       </span>
       <div className="flex items-center gap-2">
         {onPageSizeChange ? (
@@ -50,8 +53,12 @@ export function DataPagination({
               每页
             </Badge>
             <Select
-              value={String(safePageSize)}
+              value={showAll ? "all" : String(safePageSize)}
               onValueChange={(nextValue) => {
+                if (allowAllOption && nextValue === "all") {
+                  onPageSizeChange(0)
+                  return
+                }
                 const parsed = Number(nextValue)
                 if (Number.isFinite(parsed) && parsed > 0) {
                   onPageSizeChange(parsed)
@@ -61,7 +68,7 @@ export function DataPagination({
               <SelectTrigger
                 size="sm"
                 aria-label="每页显示条数"
-                className="h-7 w-16 rounded-[var(--ui-radius)] bg-background text-xs"
+                className="h-7 w-20 rounded-[var(--ui-radius)] bg-background text-xs"
               >
                 <SelectValue />
               </SelectTrigger>
@@ -71,6 +78,9 @@ export function DataPagination({
                     {option}
                   </SelectItem>
                 ))}
+                {allowAllOption ? (
+                  <SelectItem value="all">全部</SelectItem>
+                ) : null}
               </SelectContent>
             </Select>
           </>

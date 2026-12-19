@@ -775,10 +775,17 @@ func loadSub2RecentRowsForAccounts(
 	if db == nil || len(accountIDs) == 0 || limit <= 0 {
 		return nil, nil
 	}
+	reqIDExpr := "''"
+	if ulExists, ulReadable, ulTable, ulErr := probeSub2TableColumns(ctx, db, "usage_logs", "upstream_request_id"); ulErr == nil && ulTable && ulExists["upstream_request_id"] {
+		if !ulReadable["upstream_request_id"] {
+			return nil, errors.New("主站数据库只读权限不足：缺少 usage_logs(upstream_request_id) 的 SELECT 权限")
+		}
+		reqIDExpr = "COALESCE(upstream_request_id::text, '')"
+	}
 	rows, err := db.QueryContext(ctx, `
 		SELECT
 			account_id,
- COALESCE(to_jsonb(usage_logs)->>'upstream_request_id',''), COALESCE(NULLIF(BTRIM(upstream_model),''),model,''),
+			`+reqIDExpr+`, COALESCE(NULLIF(BTRIM(upstream_model),''),model,''),
 			COALESCE(group_id, 0),
 			EXISTS (SELECT 1 FROM users u WHERE u.id = usage_logs.user_id AND lower(coalesce(u.email, '')) = ANY($5)),
 			subscription_id IS NOT NULL,

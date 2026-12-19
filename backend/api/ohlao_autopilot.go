@@ -880,15 +880,26 @@ func buildOHLaoGroupEconomicsMatrix(
 		SortOrder   int
 	}
 	groups := make([]subGroup, 0)
+	allowlistExpr := "'{}'"
+	if gExists, gReadable, gTable, gErr := probeSub2TableColumns(ctx, subDB, "groups", "model_allowlist"); gErr != nil {
+		return nil, translateSub2DBError(gErr)
+	} else if !gTable {
+		return nil, errors.New("主站数据库缺少 groups 表")
+	} else if gExists["model_allowlist"] {
+		if !gReadable["model_allowlist"] {
+			return nil, errors.New("主站数据库只读权限不足：缺少 groups(model_allowlist) 的 SELECT 权限，请在系统设置运行只读权限自检")
+		}
+		allowlistExpr = "coalesce(model_allowlist::text, '{}')"
+	}
 	gRows, err := subDB.QueryContext(ctx, `
 		select id, coalesce(name, ''), coalesce(platform, ''), coalesce(rate_multiplier, 0),
-		       coalesce(description, ''), coalesce(sort_order, 0), coalesce(to_jsonb(groups)->>'model_allowlist','{}')
+		       coalesce(description, ''), coalesce(sort_order, 0), `+allowlistExpr+`
 		from groups
 		where deleted_at is null and status = 'active'
 		order by platform asc, sort_order asc, id asc
 	`)
 	if err != nil {
-		return nil, err
+		return nil, translateSub2DBError(err)
 	}
 	for gRows.Next() {
 		var g subGroup
@@ -900,12 +911,16 @@ func buildOHLaoGroupEconomicsMatrix(
 	}
 	if err := gRows.Err(); err != nil {
 		gRows.Close()
-		return nil, err
+		return nil, translateSub2DBError(err)
 	}
 	gRows.Close()
 	demand := loadSupplyDemand(ctx, subDB)
-	overrides := loadSupplyOverrides(ctx, subDB)
+	overrides, overrideReason := loadSupplyOverrides(ctx, subDB)
 	history := loadSupplyHistory(ctx, subDB)
+	passthroughSQL, err := buildSupplyPassthroughSQL(ctx, subDB)
+	if err != nil {
+		return nil, err
+	}
 	// Query active schedulable account-group memberships.
 	accountsByGroup := map[int64][]OHLaoGroupEconomicsAccount{}
 	mRows, err := subDB.QueryContext(ctx, `
@@ -914,7 +929,7 @@ func buildOHLaoGroupEconomicsMatrix(
 		       coalesce(a.rate_multiplier, 0),
 		       coalesce(a.credentials->>'base_url', ''),
 		       coalesce(a.credentials->'model_mapping','{}'::jsonb)::text,
-               `+supplyPassthroughSQL+`
+               `+passthroughSQL+`
         from account_groups ag
 		join accounts a on a.id = ag.account_id
 		where a.deleted_at is null
@@ -926,7 +941,7 @@ func buildOHLaoGroupEconomicsMatrix(
 		order by ag.group_id asc, ag.priority asc, a.id asc
 	`)
 	if err != nil {
-		return nil, err
+		return nil, translateSub2DBError(err)
 	}
 	for mRows.Next() {
 		var gid int64
@@ -961,16 +976,16 @@ func buildOHLaoGroupEconomicsMatrix(
 
 	candidateAccounts, err := loadChannelKeyAccountRows(ctx, subDB)
 	if err != nil {
-		return nil, err
+		return nil, translateSub2DBError(err)
 	}
 	eligibleStandby := map[int64]ohlaoAccountKeyBaseline{}
-	eligibleRows, err := subDB.QueryContext(ctx, `select a.id,coalesce(a.credentials->'model_mapping','{}'::jsonb)::text,`+supplyPassthroughSQL+` from accounts a
+	eligibleRows, err := subDB.QueryContext(ctx, `select a.id,coalesce(a.credentials->'model_mapping','{}'::jsonb)::text,`+passthroughSQL+` from accounts a
  where deleted_at is null and status='active' and schedulable=true and type='apikey'
 		and (temp_unschedulable_until is null or temp_unschedulable_until<=now())
 		and (rate_limit_reset_at is null or rate_limit_reset_at<=now())
 		and (overload_until is null or overload_until<=now())`)
 	if err != nil {
-		return nil, err
+		return nil, translateSub2DBError(err)
 	}
 	eligibleIDs := map[int64]supplyMapping{}
 	for eligibleRows.Next() {
@@ -1016,7 +1031,7 @@ func buildOHLaoGroupEconomicsMatrix(
 			}
 		}
 
-		price := evaluateSupplyPrice(g.SellRate, policy.SellerDiscountFactorPct, ct, overrides, history, g.ID)
+		price := evaluateSupplyPrice(g.SellRate, policy.SellerDiscountFactorPct, ct, overrides, history, g.ID, overrideReason)
 		netSell := roundAutoPricingFloat(price.defaultNet)
 		accs := accountsByGroup[g.ID]
 		if accs == nil {
@@ -2033,6 +2048,14 @@ func BuildOHLaoRateImpactEnricher(d *Deps) notify.RateImpactEnricher {
 			if rc.NewRatio > 0 && (event == storage.EventRateAdded || event == storage.EventRateStructureChanged || rc.NewRatio < rc.OldRatio) {
 				plat := strings.ToLower(inferPlatformFromUpstreamGroup(rc.GroupName, ""))
 				upTags := inferCapabilityTags(rc.GroupName, "")
+				isNewGroup := event == storage.EventRateAdded
+				var reusableKeyCount int64
+				if d.DB != nil {
+					_ = d.DB.WithContext(ctx).Model(&storage.OHLaoUpstreamKeySnapshot{}).
+						Where("channel_id = ? AND lower(trim(upstream_group)) = ? AND upstream_status = 1 AND missing_streak = 0 AND (unlimited_quota = ? OR remain_quota > 0)", ch.ID, gKey, true).
+						Count(&reusableKeyCount).Error
+				}
+				hasReusableKey := reusableKeyCount > 0
 				for _, gm := range groupsByPlatform[plat] {
 					if !capabilityTagsCompatible(inferCapabilityTags(gm.Name, gm.Description), upTags) {
 						continue
@@ -2046,31 +2069,40 @@ func BuildOHLaoRateImpactEnricher(d *Deps) notify.RateImpactEnricher {
 					if assessment.Severity == "" {
 						assessment.Severity = notify.SeverityP1
 					}
+					reusableHint := ""
+					if hasReusableKey {
+						reusableHint = " · 已有可用 Key 可核准入冷备"
+					}
 					assessment.SummaryLines = append(assessment.SummaryLines,
-						fmt.Sprintf("套利机会：%s 折后 %.4fx，对接 [%s](%.4fx) 预计净毛利 %.1f%%", rc.GroupName, effNew, gm.Name, price.ConservativeRate, marginPct))
-					assessment.ActionHint = "请在存量货源预览核对模型与可复用 Key"
+						fmt.Sprintf("套利机会：%s 折后 %.4fx，对接 [%s](%.4fx) 预计净毛利 %.1f%%%s", rc.GroupName, effNew, gm.Name, price.ConservativeRate, marginPct, reusableHint))
+					assessment.ActionHint = "请点击待办直达「准入与货源」核对模型并确认入冷备"
 					payloadBytes, _ := json.Marshal(map[string]any{
 						"op":              "arbitrage_review",
 						"channel_id":      ch.ID,
 						"upstream_group":  rc.GroupName,
 						"effective_ratio": effNew,
 						"target_group_id": gm.ID,
+						"is_new_group":    isNewGroup,
+						"reusable_key":    hasReusableKey,
 					})
+					titlePrefix := "低价套利机会"
+					if isNewGroup {
+						titlePrefix = "发现新增低价分组"
+					}
 					_, _ = upsertAutopilotAction(ctx, d.DB, &storage.OHLaoAutopilotAction{
 						DedupKey:          fmt.Sprintf("arbitrage:%d:%s:%d", ch.ID, gKey, gm.ID),
 						Kind:              autopilotKindArbitrage,
 						Severity:          notify.SeverityP1,
 						Status:            autopilotStatusPending,
-						Title:             fmt.Sprintf("低价套利机会：%s·%s (折后 %.4fx)", ch.Name, rc.GroupName, effNew),
-						Summary:           fmt.Sprintf("适配我方 [%s]（售价 %.4fx），预计净毛利 %.1f%%，请核对货源和备用账号。", gm.Name, price.ConservativeRate, marginPct),
-						DeepLink:          fmt.Sprintf("/autopilot?tab=matrix&group_id=%d", gm.ID),
+						Title:             fmt.Sprintf("%s：%s·%s (折后 %.4fx)", titlePrefix, ch.Name, rc.GroupName, effNew),
+						Summary:           fmt.Sprintf("适配我方 [%s]（售价 %.4fx），预计净毛利 %.1f%%%s，请核对货源与备用账号。", gm.Name, price.ConservativeRate, marginPct, reusableHint),
+						DeepLink:          fmt.Sprintf("/autopilot?tab=matrix&group_id=%d&supply_open=1&supply_q=%s", gm.ID, url.QueryEscape(rc.GroupName)),
 						ChannelID:         ch.ID,
 						ChannelName:       ch.Name,
 						GroupID:           gm.ID,
 						GroupName:         gm.Name,
 						ActionPayloadJSON: string(payloadBytes),
 					})
-					break
 				}
 			}
 		}

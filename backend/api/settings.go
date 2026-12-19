@@ -116,6 +116,7 @@ func registerSettings(g *gin.RouterGroup, d *Deps) {
 	gs.POST("/proxy/test", func(c *gin.Context) { testProxy(c, d) })
 	gs.GET("/backup/status", func(c *gin.Context) { getSettingsBackupStatus(c, d) })
 	gs.GET("/accounting-source", func(c *gin.Context) { ohlaoAccountingSource(c, d) })
+	gs.GET("/accounting-source/preflight", func(c *gin.Context) { ohlaoAccountingSourcePreflight(c, d) })
 	gs.POST("/backup/create", func(c *gin.Context) { createSettingsBackup(c, d) })
 	gs.GET("/backup/download/:name", func(c *gin.Context) { downloadSettingsBackup(c, d) })
 }

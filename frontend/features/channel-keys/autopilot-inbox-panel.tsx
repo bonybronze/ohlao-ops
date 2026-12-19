@@ -135,12 +135,23 @@ function isExecutableAutopilotAction(action: OHLaoAutopilotAction): boolean {
   return true
 }
 
-function advisoryActionDestination(action: OHLaoAutopilotAction): { to: string; label: string } | null {
+function parseActionUpstreamGroup(action: OHLaoAutopilotAction): string {
+  if (!action.action_payload_json) return ""
+  try {
+    const parsed = JSON.parse(action.action_payload_json) as { upstream_group?: string }
+    return typeof parsed.upstream_group === "string" ? parsed.upstream_group.trim() : ""
+  } catch {
+    return ""
+  }
+}
+
+function advisoryActionDestination(action: OHLaoAutopilotAction): { to: string; label: string; openSupply?: boolean } | null {
   const op = parseActionOp(action)
   if (action.kind === "arbitrage_opportunity" || op === "arbitrage_review") {
     return {
-      to: action.deep_link && action.deep_link.startsWith("/") ? action.deep_link : "/channels/keys",
-      label: "去密钥管理",
+      to: action.deep_link && action.deep_link.startsWith("/") ? action.deep_link : "/autopilot?tab=matrix",
+      label: "核对并入备用池",
+      openSupply: action.group_id > 0,
     }
   }
   if (action.kind === "single_provider_risk" && op === "single_provider_alert") {
@@ -159,10 +170,14 @@ export function AutopilotInboxPanel({
   highlightGroupID,
   initialTab,
   initialSeverity,
+  initialSupplyOpen,
+  initialSupplyQuery,
 }: {
   highlightGroupID?: number | null
   initialTab?: AutopilotWorkspaceTab
   initialSeverity?: "all" | "p0" | "p1"
+  initialSupplyOpen?: boolean
+  initialSupplyQuery?: string
 }) {
   const { confirm, dialog: confirmDialog } = useConfirm()
   const [overview, setOverview] = useState<OHLaoAutopilotOverview | null>(null)
@@ -189,6 +204,10 @@ export function AutopilotInboxPanel({
   const [pendingPageSize, setPendingPageSize] = useState(8)
   const [auditPage, setAuditPage] = useState(1)
   const [auditPageSize, setAuditPageSize] = useState(10)
+  const [supplyAutoOpenGroupID, setSupplyAutoOpenGroupID] = useState<number | null>(
+    initialSupplyOpen && highlightGroupID ? highlightGroupID : null,
+  )
+  const [supplyInitialQuery, setSupplyInitialQuery] = useState<string>(initialSupplyQuery ?? "")
   const highlightedRowRef = useRef<HTMLTableRowElement | null>(null)
   const scrolledToHighlightRef = useRef<number | null>(null)
   const pendingDismissTimersRef = useRef<Map<number, { timer: number; flush: () => void }>>(new Map())
@@ -1217,6 +1236,24 @@ export function AutopilotInboxPanel({
                           ) : (() => {
                             const dest = advisoryActionDestination(act)
                             if (!dest) return null
+                            if (dest.openSupply && act.group_id > 0) {
+                              return (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-8 gap-1.5 rounded-[var(--ui-radius)] px-3 text-xs"
+                                  onClick={() => {
+                                    setSupplyInitialQuery(parseActionUpstreamGroup(act))
+                                    setSupplyAutoOpenGroupID(act.group_id)
+                                    switchWorkspaceTab("matrix")
+                                  }}
+                                >
+                                  <ExternalLink className="size-3.5" />
+                                  {dest.label}
+                                </Button>
+                              )
+                            }
                             return (
                               <Button
                                 asChild
@@ -1396,7 +1433,14 @@ export function AutopilotInboxPanel({
                               </span>
                             </TableCell>
                             <TableCell className="whitespace-normal pr-4 align-middle text-[0.8125rem] leading-5">
-                              <SupplyDialog row={row} refresh={() => loadOverview(true)} />
+                              <SupplyDialog
+                                row={row}
+                                refresh={() => loadOverview(true)}
+                                hintCount={pendingActions.filter((a) => a.kind === "arbitrage_opportunity" && a.group_id === row.group_id).length}
+                                autoOpen={supplyAutoOpenGroupID === row.group_id}
+                                initialSearch={supplyAutoOpenGroupID === row.group_id ? supplyInitialQuery : undefined}
+                                onAutoOpened={() => setSupplyAutoOpenGroupID(null)}
+                              />
                               {(row.issues?.length ?? 0) === 0 ? (
                                 <span className="font-medium text-success">多厂商且毛利健康</span>
                               ) : (

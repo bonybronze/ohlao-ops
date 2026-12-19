@@ -1,9 +1,10 @@
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { apiFetch, type ApiError } from "@/lib/api"
+import { relativeTime } from "@/lib/format"
 import type { OHLaoGroupEconomicsRow } from "@/lib/api-types"
 
 const states = { bound: "已绑定", reuse: "可复用账号", link_key: "已有 Key 待关联", new_key: "需新建 Key", catalog: "仅目录可见", unknown: "无法确认" }
@@ -23,30 +24,68 @@ interface Offer {
   billing: string[] | null
   cost: number
   status: keyof typeof states
+  schedulable?: boolean
+  account_status?: string
   samples: number
   success?: number
   p95?: number
+  last_request_at?: string
+  telemetry_known?: boolean
   block?: string
   pool?: { state: string; history: string; account_id: number }
 }
 type Verification = { origin: string; channel_id: number }
 type Challenge = { target: Verification; source: string; action: "enroll" | "promote" }
 type Preview = { offers: Offer[]; removed: string[]; total: number }
-type Props = { row: OHLaoGroupEconomicsRow; newAPIBase?: string; readOnly?: boolean; refresh: () => Promise<void> }
+type Props = {
+  row: OHLaoGroupEconomicsRow
+  newAPIBase?: string
+  readOnly?: boolean
+  refresh: () => Promise<void>
+  autoOpen?: boolean
+  initialSearch?: string
+  hintCount?: number
+  onAutoOpened?: () => void
+}
 const pct = (n?: number) => n == null ? "待核" : `${n.toFixed(1)}%`
 const rate = (n?: number) => n == null ? "待核" : `${n.toFixed(4)}×`
 
+function boundBadgeText(o: Offer, object: string): string {
+  if (o.status !== "bound") {
+    return o.status === "reuse" ? `可复用${object}` : states[o.status]
+  }
+  if (o.account_status && o.account_status !== "active") return `已绑定 · 未启用(${o.account_status})`
+  if (o.schedulable === false) return o.pool?.state === "ready" ? "已绑定 · 冷备" : "已绑定 · 调度关闭"
+  if (o.schedulable === true) return "已绑定 · 可调度"
+  return states.bound
+}
+
 export function SupplyDialog(props: Props) {
   const [open, setOpen] = useState(false)
+  useEffect(() => {
+    if (props.autoOpen) {
+      setOpen(true)
+      props.onAutoOpened?.()
+    }
+  }, [props.autoOpen, props.onAutoOpened])
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild><Button variant="outline" size="sm" className="mb-1">准入与货源</Button></DialogTrigger>
+      <DialogTrigger asChild>
+        <Button variant="outline" size="sm" className="mb-1 gap-1.5">
+          <span>准入与货源</span>
+          {(props.hintCount ?? 0) > 0 ? (
+            <span className="rounded bg-success/15 px-1.5 py-0.5 text-[0.7rem] font-semibold text-success tabular-nums">
+              新机会 {props.hintCount}
+            </span>
+          ) : null}
+        </Button>
+      </DialogTrigger>
       {open && <SupplyDetails key={`${props.newAPIBase}:${props.row.group_id}`} {...props} />}
     </Dialog>
   )
 }
 
-function SupplyDetails({ row, refresh, newAPIBase, readOnly }: Props) {
+function SupplyDetails({ row, refresh, newAPIBase, readOnly, initialSearch }: Props) {
   const base = newAPIBase || "/ohlao/autopilot/supply"
   const object = newAPIBase ? "渠道" : "账号"
   const [quota, setQuota] = useState("")
@@ -60,8 +99,9 @@ function SupplyDetails({ row, refresh, newAPIBase, readOnly }: Props) {
   const [challenge, setChallenge] = useState<Challenge | null>(null)
   const [selected, setSelected] = useState("")
   const [cap, setCap] = useState("")
-  const [search, setSearch] = useState("")
+  const [search, setSearch] = useState(initialSearch ?? "")
   const [limit, setLimit] = useState(20)
+  const autoScannedRef = useRef(false)
   const group_id = row.group_id
   async function run(work: () => Promise<unknown>) {
     setChallenge(null)
@@ -117,7 +157,13 @@ function SupplyDetails({ row, refresh, newAPIBase, readOnly }: Props) {
     await scan(true)
     if (action === "promote") await refresh()
   }
-  const visible = offers?.filter(o => `${o.channel} ${o.host} ${o.upstream} ${states[o.status]} ${o.covered?.join(" ")}`.toLowerCase().includes(search.trim().toLowerCase())) ?? []
+  useEffect(() => {
+    if (initialSearch && !autoScannedRef.current) {
+      autoScannedRef.current = true
+      void run(() => scan(false))
+    }
+  }, [initialSearch])
+  const visible = offers?.filter(o => `${o.channel} ${o.host} ${o.upstream} ${boundBadgeText(o, object)} ${o.block ?? ""} ${o.covered?.join(" ")}`.toLowerCase().includes(search.trim().toLowerCase())) ?? []
   return (
     <DialogContent className="sm:max-w-3xl">
       <DialogHeader>
@@ -159,8 +205,8 @@ function SupplyDetails({ row, refresh, newAPIBase, readOnly }: Props) {
       {visible.slice(0, limit).map(o => {
         const withdraw = o.pool?.state === "ready"
         return <section className="space-y-2 rounded-lg border p-3 text-xs break-words" key={o.source}>
-          <div className="flex flex-wrap items-center gap-2"><strong className="mr-auto text-sm">{o.channel} · {o.upstream}</strong><span>{o.status === "reuse" ? `可复用${object}` : states[o.status]} {o.key_id && `#${o.key_id}`}</span><strong>{o.cost > 0 ? rate(o.cost) : "成本待核"}</strong></div>
-          <p>{o.host || "来源待核"} · {o.independent ? "独立来源" : "已有来源"} · {o.billing?.join(" / ") || "计费待核"} · {o.samples ? `${o.samples} 条记录，成功率 ${pct(o.success)}，首字 P95 ${o.p95 == null ? "—" : `${Math.round(o.p95)} ms`}` : "无可核实样本"}</p>
+          <div className="flex flex-wrap items-center gap-2"><strong className="mr-auto text-sm">{o.channel} · {o.upstream}</strong><span>{boundBadgeText(o, object)} {o.key_id && `#${o.key_id}`}</span><strong>{o.cost > 0 ? rate(o.cost) : "成本待核"}</strong></div>
+          <p>{o.host || "来源待核"} · {o.independent ? "独立来源" : "已有来源"} · {o.billing?.join(" / ") || "计费待核"} · {o.samples > 0 ? `近 24h ${o.samples} 笔，成功率 ${pct(o.success)}，首字 P95 ${o.p95 == null ? "—" : `${Math.round(o.p95)} ms`}${o.last_request_at ? `（最近 ${relativeTime(o.last_request_at)}）` : ""}` : o.telemetry_known ? "近 24h 无请求" : "近期统计未知"}</p>
           <p>覆盖 {o.covered?.join("、") || "—"}　缺失 {o.missing?.join("、") || "—"}</p>
           {o.block && <p className="text-warning">{o.block}</p>}
           {o.pool && <details><summary className="cursor-pointer">{withdraw ? `备用池 · ${object} #${o.pool.account_id}` : o.pool.state === "withdrawn" ? "已撤回" : o.pool.state === "serving" ? "已放量" : "待核实"} · 操作记录</summary><p className="mt-2 whitespace-pre-wrap">{o.pool.history}</p></details>}

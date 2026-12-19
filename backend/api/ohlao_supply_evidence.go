@@ -193,20 +193,40 @@ type supplyOverride struct {
 	standard           bool
 }
 
-func loadSupplyOverrides(ctx context.Context, db *sql.DB) map[int64]supplyOverride {
+func loadSupplyOverrides(ctx context.Context, db *sql.DB) (map[int64]supplyOverride, string) {
 	// Access follows User.CanBindGroup, including restricted public groups. Do
 	// not expose user identifiers. Missing permissions/schema fail closed.
+	rExists, rReadable, rTable, rErr := probeSub2TableColumns(ctx, db, "user_group_rate_multipliers", "user_id", "group_id", "rate_multiplier", "expires_at")
+	if rErr != nil {
+		return nil, translateSub2DBErrorString(rErr, "专属价待核，无法检查专属倍率表权限")
+	}
+	if !rTable {
+		return nil, "专属价待核：缺少 user_group_rate_multipliers 表"
+	}
+	for _, col := range []string{"user_id", "group_id", "rate_multiplier"} {
+		if !rExists[col] || !rReadable[col] {
+			return nil, "专属价待核：缺少 user_group_rate_multipliers(" + col + ") 只读权限或列结构"
+		}
+	}
+	expiryClause := "true"
+	if rExists["expires_at"] {
+		if !rReadable["expires_at"] {
+			return nil, "专属价待核：缺少 user_group_rate_multipliers(expires_at) 的 SELECT 权限"
+		}
+		expiryClause = "(r.expires_at is null or r.expires_at > now())"
+	}
+
 	rows, err := db.QueryContext(ctx, `with overrides as (
  select r.group_id,r.rate_multiplier,
  (u.deleted_at is null and u.status='active' and u.role='user' and not(lower(u.email)=any(coalesce($1::text[], '{}'::text[])))
  and (not g.is_exclusive and not u.restrict_public_groups or exists(select 1 from user_allowed_groups a where a.user_id=u.id and a.group_id=g.id))
- and (nullif(to_jsonb(r)->>'expires_at','') is null or (to_jsonb(r)->>'expires_at')::timestamptz>now())) as eligible
+ and `+expiryClause+`) as eligible
  from user_group_rate_multipliers r join users u on u.id=r.user_id join groups g on g.id=r.group_id
  where r.rate_multiplier is not null)
  select g.id,g.subscription_type='standard',count(o.rate_multiplier),count(*) filter(where o.eligible),min(o.rate_multiplier) filter(where o.eligible)
  from groups g left join overrides o on o.group_id=g.id where g.deleted_at is null and g.status='active' group by g.id,g.subscription_type`, pq.Array(ohlaoInternalUserEmails()))
 	if err != nil {
-		return nil
+		return nil, translateSub2DBErrorString(err, "专属价待核，无法读取有效用户或分组权限")
 	}
 	defer rows.Close()
 	out := map[int64]supplyOverride{}
@@ -214,14 +234,14 @@ func loadSupplyOverrides(ctx context.Context, db *sql.DB) map[int64]supplyOverri
 		var id int64
 		var v supplyOverride
 		if rows.Scan(&id, &v.standard, &v.configured, &v.active, &v.lowest) != nil {
-			return nil
+			return nil, "专属价待核，专属倍率字段读取失败"
 		}
 		out[id] = v
 	}
-	if rows.Err() != nil {
-		return nil
+	if err := rows.Err(); err != nil {
+		return nil, translateSub2DBErrorString(err, "专属价待核，无法读取有效用户或分组权限")
 	}
-	return out
+	return out, ""
 }
 func loadSupplyHistory(ctx context.Context, db *sql.DB) map[int64]supplyPricing {
 	rows, err := db.QueryContext(ctx, `select l.group_id,count(*),percentile_cont(array[.1,.5,.9]) within group(order by (l.actual_cost/l.total_cost)::double precision)
@@ -247,7 +267,7 @@ func loadSupplyHistory(ctx context.Context, db *sql.DB) map[int64]supplyPricing 
 	}
 	return out
 }
-func evaluateSupplyPrice(rate, discount float64, ct storage.OHLaoGroupSupplyContract, overrides map[int64]supplyOverride, history map[int64]supplyPricing, id int64) supplyPricing {
+func evaluateSupplyPrice(rate, discount float64, ct storage.OHLaoGroupSupplyContract, overrides map[int64]supplyOverride, history map[int64]supplyPricing, id int64, overrideReason ...string) supplyPricing {
 	p := history[id]
 	p.HistoryRead = history != nil
 	p.Mode = ct.PriceMode
@@ -278,7 +298,14 @@ func evaluateSupplyPrice(rate, discount float64, ct storage.OHLaoGroupSupplyCont
 	p.conservativeNet = p.ConservativeRate * factor
 	p.selectedNet = p.EffectiveRate * factor
 	if !ok {
-		p.Reason = "专属价待核，无法读取有效用户或分组权限"
+		reason := ""
+		if len(overrideReason) > 0 {
+			reason = strings.TrimSpace(overrideReason[0])
+		}
+		if reason == "" {
+			reason = "专属价待核，无法读取有效用户或分组权限"
+		}
+		p.Reason = reason
 	} else if !v.standard {
 		p.Reason = "订阅组需单独核价"
 	} else if p.conservativeNet <= 0 || p.selectedNet <= 0 {
@@ -296,8 +323,6 @@ func (p supplyPricing) admit(cost, threshold float64) bool {
 	return p.Reason == "" && cost > 0 && p.conservativeNet > 0 && supplyMargin(p.conservativeNet, cost) >= threshold && supplyMargin(p.selectedNet, cost) >= threshold
 }
 
-const supplyPassthroughSQL = `(coalesce(a.platform,'')='openai' and coalesce(to_jsonb(a)->'extra'->>'openai_passthrough',to_jsonb(a)->'extra'->>'openai_oauth_passthrough','false')='true' and coalesce(to_jsonb(a)->'extra'->>'openai_passthrough_model_filter','false')<>'true')`
-
 func (p supplyPricing) margin(cost float64) *float64 {
 	if p.Reason != "" || cost <= 0 {
 		return nil
@@ -314,7 +339,7 @@ func loadSupplyPriceBook(ctx context.Context, ops *gorm.DB, sub *sql.DB, policy 
 	for _, ct := range contracts {
 		byID[ct.GroupID] = ct
 	}
-	overrides := loadSupplyOverrides(ctx, sub)
+	overrides, overrideReason := loadSupplyOverrides(ctx, sub)
 	rows, err := sub.QueryContext(ctx, `select id,coalesce(rate_multiplier,0) from groups where status='active' and deleted_at is null`)
 	if err != nil {
 		return nil, nil
@@ -329,7 +354,7 @@ func loadSupplyPriceBook(ctx context.Context, ops *gorm.DB, sub *sql.DB, policy 
 			return nil, nil
 		}
 		ct := byID[id]
-		prices[id] = evaluateSupplyPrice(rate, policy.SellerDiscountFactorPct, ct, overrides, nil, id)
+		prices[id] = evaluateSupplyPrice(rate, policy.SellerDiscountFactorPct, ct, overrides, nil, id, overrideReason)
 		margins[id] = policy.MinNetMarginPct
 		if ct.MinNetMarginPct != nil {
 			margins[id] = *ct.MinNetMarginPct

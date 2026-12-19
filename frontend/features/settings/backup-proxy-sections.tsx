@@ -1,5 +1,6 @@
 import { useState, type Dispatch, type SetStateAction } from "react";
-import { Archive, Database, Download, Network, Plus, RefreshCw, Server, ShieldCheck, UserX, X } from "lucide-react";
+import { Archive, Copy, Database, Download, Network, Plus, RefreshCw, Server, ShieldCheck, UserX, X } from "lucide-react";
+import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,7 +11,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { apiFetch } from "@/lib/api";
 import type {
+  AccountingSourcePreflightReport,
   SystemBackupFile,
   SystemBackupStatus,
   SystemConfig,
@@ -67,7 +70,28 @@ export function SettingsBackupProxySections({
 }: SettingsBackupProxySectionsProps) {
   const [internalEmailDraft, setInternalEmailDraft] = useState("");
   const [internalEmailError, setInternalEmailError] = useState<string | null>(null);
+  const [preflightBusy, setPreflightBusy] = useState(false);
+  const [preflight, setPreflight] = useState<AccountingSourcePreflightReport | null>(null);
+  const [preflightError, setPreflightError] = useState<string | null>(null);
   const internalEmails = form.accounting.internalUserEmails ?? [];
+
+  async function handleRunDBPreflight() {
+    setPreflightBusy(true);
+    setPreflightError(null);
+    try {
+      const report = await apiFetch<AccountingSourcePreflightReport>("/settings/accounting-source/preflight");
+      setPreflight(report);
+      if (report.ok) {
+        toast.success(`只读权限自检通过（已核验 ${report.checked_tables} 张表）`);
+      } else {
+        toast.warning(`发现 ${report.issues.length} 项表/列只读权限或结构差异`);
+      }
+    } catch (e) {
+      setPreflightError((e as Error).message || "只读权限自检失败");
+    } finally {
+      setPreflightBusy(false);
+    }
+  }
 
   function handleAddInternalEmails() {
     const tokens = internalEmailDraft
@@ -132,14 +156,77 @@ export function SettingsBackupProxySections({
                     <p className="mt-0.5 text-xs text-muted-foreground">主站 Sub2API 连接在顶部“编辑实例”维护。</p>
                   </div>
                 </div>
-                <Badge variant="outline" className={accountingSource.data?.connected ? "border-success/30 text-success" : "border-warning/30 text-warning"}>
-                  {accountingSource.data?.connected ? "已连接" : "未连接"}
-                </Badge>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 gap-1 px-2.5 text-xs"
+                    disabled={preflightBusy}
+                    onClick={() => void handleRunDBPreflight()}
+                  >
+                    <ShieldCheck className={cn("size-3.5", preflightBusy && "animate-pulse")} />
+                    {preflightBusy ? "自检中..." : "只读权限自检"}
+                  </Button>
+                  <Badge variant="outline" className={accountingSource.data?.connected ? "border-success/30 text-success" : "border-warning/30 text-warning"}>
+                    {accountingSource.data?.connected ? "已连接" : "未连接"}
+                  </Badge>
+                </div>
               </div>
               <div className="mt-3 grid gap-2 rounded-md border border-border/60 bg-muted/15 px-3 py-2 text-xs text-muted-foreground sm:grid-cols-2">
                 <span>当前连接：{accountingSource.data?.host ? `${accountingSource.data.host}:${accountingSource.data.port}` : "—"}</span>
                 <span>最新客户用量：{accountingSource.data?.latest_usage_at ? relativeTime(accountingSource.data.latest_usage_at) : "—"}</span>
               </div>
+              {preflightError ? (
+                <p role="alert" className="mt-2.5 rounded-md border border-danger/30 bg-danger/5 px-3 py-2 text-xs text-danger">
+                  {preflightError}
+                </p>
+              ) : null}
+              {preflight ? (
+                <div className={cn(
+                  "mt-2.5 space-y-2 rounded-md border px-3 py-2.5 text-xs",
+                  preflight.ok ? "border-success/30 bg-success/5" : "border-warning/35 bg-warning/5",
+                )}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-medium text-foreground">
+                      {preflight.ok
+                        ? `只读权限完整：已在只读事务中核验 ${preflight.checked_tables} 张表（角色 ${preflight.role || "—"}，模式 ${preflight.schema || "public"}）`
+                        : `发现 ${preflight.issues.length} 项权限或表结构缺口（角色 ${preflight.role || "—"}，模式 ${preflight.schema || "public"}）`}
+                    </span>
+                    {preflight.minimal_grant_sql ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-7 gap-1 px-2 text-xs"
+                        onClick={() => {
+                          void navigator.clipboard?.writeText(preflight.minimal_grant_sql || "")
+                          toast.success("已复制最小列级授权 SQL（不含连接串与业务数据）")
+                        }}
+                      >
+                        <Copy className="size-3" />
+                        复制最小授权 SQL
+                      </Button>
+                    ) : null}
+                  </div>
+                  {preflight.error ? <p className="text-danger">{preflight.error}</p> : null}
+                  {preflight.issues.length > 0 ? (
+                    <ul className="space-y-1 text-muted-foreground">
+                      {preflight.issues.map((item, idx) => (
+                        <li key={`${item.table}-${item.kind}-${idx}`}>
+                          <span className="font-medium text-foreground">[{item.table}]</span> {item.message}
+                          {item.features?.length ? `（影响：${item.features.join("、")}）` : ""}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  {preflight.minimal_grant_sql ? (
+                    <pre className="overflow-x-auto rounded border border-border/70 bg-background/80 p-2 font-mono text-[0.72rem] leading-5 text-foreground">
+                      {preflight.minimal_grant_sql}
+                    </pre>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
             <div className="mb-4 rounded-md border border-border/70 bg-background/50 p-3">
               <div className="flex flex-wrap items-start justify-between gap-2">
@@ -223,7 +310,7 @@ export function SettingsBackupProxySections({
                 <Field label="上游默认 1 刀 = ¥ (RMB)" description="全局默认（默认 1.00）">
                   <Input
                     type="number"
-                    step="0.01"
+                    step="any"
                     min="0.001"
                     max="100"
                     value={String(form.accounting.defaultQuotaCNYRate ?? 1)}
@@ -245,7 +332,7 @@ export function SettingsBackupProxySections({
                 <Field label="我方售卖 1 刀 = ¥ (RMB)" description="主站默认（默认 1.00）">
                   <Input
                     type="number"
-                    step="0.01"
+                    step="any"
                     min="0.001"
                     max="100"
                     value={String(form.accounting.localQuotaCNYRate ?? 1)}

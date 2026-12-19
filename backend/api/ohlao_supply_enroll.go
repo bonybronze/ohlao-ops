@@ -115,11 +115,15 @@ func recordSupply(db *gorm.DB, e *storage.OHLaoSupplyEntry, state, note string) 
 	return db.Save(e).Error
 }
 func (o supplyOffer) lookupAccount(ctx context.Context, db *sql.DB, secret string) (int64, error) {
-	rows, err := db.QueryContext(ctx, `select id,coalesce(credentials->>'base_url',''),coalesce(credentials->'model_mapping','{}'::jsonb)::text,`+supplyPassthroughSQL+`,
+	passthroughSQL, err := buildSupplyPassthroughSQL(ctx, db)
+	if err != nil {
+		return 0, err
+	}
+	rows, err := db.QueryContext(ctx, `select id,coalesce(credentials->>'base_url',''),coalesce(credentials->'model_mapping','{}'::jsonb)::text,`+passthroughSQL+`,
  (platform=$2 and type='apikey' and status='active' and schedulable and not exists(select 1 from account_groups ag where ag.account_id=a.id and ag.group_id=$3))
  from accounts a where deleted_at is null and credentials->>'api_key'=$1`, secret, o.target.Platform, o.GroupID)
 	if err != nil {
-		return 0, errors.New("主站账号核对失败")
+		return 0, translateSub2DBError(err)
 	}
 	defer rows.Close()
 	var id int64
