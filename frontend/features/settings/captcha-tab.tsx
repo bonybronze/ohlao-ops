@@ -7,6 +7,7 @@ import type { CaptchaConfig } from "@/lib/api-types"
 import { relativeTime } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import {
+  captchaCurrencyBadgeLabel,
   captchaLabel,
   captchaSpendHint,
   captchaSpendUnit,
@@ -15,6 +16,7 @@ import {
   formatCaptchaBalanceSummary,
   formatCaptchaSpendSummary,
   formatCaptchaSpendValue,
+  normalizeCaptchaUnit,
 } from "@/features/settings/shared"
 import { CaptchaSpendMetric, EmptyPanel, MiniMetric, SectionCard } from "@/features/settings/primitives"
 
@@ -84,11 +86,12 @@ export function SettingsCaptchaTab({
             ) : (
               <div className="space-y-3">
                 {items.map((item) => {
+                  const unit = normalizeCaptchaUnit(item.balance_unit, item.type, item.currency);
                   const isLowBalance =
                     !item.balance_error &&
                     item.last_balance != null &&
-                    item.balance_unit !== "points" &&
-                    item.last_balance < 1;
+                    unit !== "points" &&
+                    item.last_balance < (unit === "cny" ? 5 : 1);
                   return (
                   <div
                     key={item.id}
@@ -105,6 +108,12 @@ export function SettingsCaptchaTab({
                             className="border-border bg-muted/40"
                           >
                             {captchaLabel(item.type)}
+                          </Badge>
+                          <Badge
+                            variant="outline"
+                            className="border-border bg-background font-mono text-[0.7rem]"
+                          >
+                            {captchaCurrencyBadgeLabel(item)}
                           </Badge>
                           <Badge
                             variant="outline"

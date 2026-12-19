@@ -136,12 +136,12 @@ func probeSub2TableColumns(ctx context.Context, q sub2Queryer, table string, col
 			c.oid IS NOT NULL AS table_exists,
 			COALESCE(a.attname, '') AS col_name,
 			CASE WHEN a.attnum IS NOT NULL THEN pg_catalog.has_column_privilege(c.oid, a.attnum, 'SELECT') ELSE false END AS can_select
-		FROM (SELECT to_regclass(format('%I.%I', current_schema(), $1)) AS oid) c
+		FROM (SELECT to_regclass(format('%I.%I', current_schema(), $1::text)) AS oid) c
 		LEFT JOIN pg_catalog.pg_attribute a
 			ON a.attrelid = c.oid
 			AND a.attnum > 0
 			AND NOT a.attisdropped
-			AND a.attname = ANY($2)
+			AND a.attname = ANY($2::text[])
 	`, table, pq.Array(cols))
 	if err != nil {
 		if isNonPostgresCatalogError(err) {

@@ -5,16 +5,21 @@ import {
   Archive,
   Bell,
   Clock3,
+  Copy,
   Database,
+  Download,
+  ExternalLink,
   MonitorCog,
   Network,
   RefreshCw,
   Server,
   ShieldCheck,
 } from "lucide-react"
+import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import { relativeTime } from "@/lib/format"
 import { cn } from "@/lib/utils"
@@ -37,7 +42,9 @@ export function SettingsBasicOverviewSections({
   changeSettingsTab,
   versionInfo,
   checkingVersion,
+  selfUpdating,
   handleCheckVersion,
+  handleTriggerSelfUpdate,
   enabledNotificationCount,
   recentFailed,
   lastSent,
@@ -52,7 +59,9 @@ export function SettingsBasicOverviewSections({
   changeSettingsTab: (tab: string) => void
   versionInfo: AppVersion | null
   checkingVersion: boolean
+  selfUpdating?: boolean
   handleCheckVersion: () => void
+  handleTriggerSelfUpdate?: () => void
   enabledNotificationCount: number
   recentFailed: number
   lastSent: string | null
@@ -61,6 +70,17 @@ export function SettingsBasicOverviewSections({
   backupInfo?: SystemBackupStatus
 }) {
   const { isDual } = useOpsWorkspace()
+  const activeUpdateState = versionInfo?.update_status?.state
+  const isUpdateRunning = Boolean(
+    selfUpdating ||
+      activeUpdateState === "queued" ||
+      activeUpdateState === "pulling" ||
+      activeUpdateState === "deploying",
+  )
+  const latestTag = versionInfo?.latest_version?.trim() || ""
+  const manualUpgradeCommand = latestTag
+    ? `docker pull ghcr.io/margetrp-hub/ohlao-ops:${latestTag} && docker tag ghcr.io/margetrp-hub/ohlao-ops:${latestTag} ohlao-ops:${latestTag} && sudo /opt/ohlao-ops/bin/ops-release-deploy.sh ${latestTag} ohlao-ops:${latestTag}`
+    : "sudo ./deploy/install-host-updater.sh"
   return (
     <>
       <SectionCard
@@ -106,7 +126,7 @@ export function SettingsBasicOverviewSections({
             variant="outline"
             className="h-7 border-border bg-background px-2 text-xs"
             onClick={handleCheckVersion}
-            disabled={checkingVersion}
+            disabled={checkingVersion || isUpdateRunning}
           >
             <RefreshCw
               className={cn(
@@ -116,7 +136,99 @@ export function SettingsBasicOverviewSections({
             />
             {checkingVersion ? "检测中..." : "检测更新"}
           </Button>
+          {versionInfo?.update_available && latestTag ? (
+            versionInfo.can_self_update && handleTriggerSelfUpdate ? (
+              <Button
+                size="sm"
+                variant="default"
+                className="h-7 gap-1.5 px-2.5 text-xs"
+                onClick={handleTriggerSelfUpdate}
+                disabled={isUpdateRunning}
+              >
+                <Download className={cn("size-3.5", isUpdateRunning ? "animate-bounce" : "")} />
+                {isUpdateRunning
+                  ? activeUpdateState === "pulling"
+                    ? "拉取镜像中…"
+                    : activeUpdateState === "deploying"
+                      ? "备份并切换中…"
+                      : "更新中…"
+                  : `一键更新至 ${latestTag}`}
+              </Button>
+            ) : (
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 gap-1.5 border-warning/40 bg-warning/10 px-2.5 text-xs text-warning hover:bg-warning/15"
+                  >
+                    <Download className="size-3.5" />
+                    {"升级命令"}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent align="start" className="w-[min(28rem,calc(100vw-2rem))] space-y-2.5 p-3 text-xs">
+                  <div className="space-y-1">
+                    <p className="font-medium text-foreground">{"当前宿主机未启用一键更新守护"}</p>
+                    <p className="leading-5 text-muted-foreground">
+                      {"OPS 不挂载 docker.sock，也不会自动后台更新。可在宿主机执行一次 "}
+                      <code className="rounded bg-muted px-1 py-0.5 font-mono">sudo ./deploy/install-host-updater.sh</code>
+                      {" 开启按钮一键更新，或直接复制下方命令手动升级："}
+                    </p>
+                  </div>
+                  <pre className="overflow-x-auto rounded-md border border-border bg-muted/50 p-2 font-mono text-[0.7rem] leading-5 text-foreground">
+                    {manualUpgradeCommand}
+                  </pre>
+                  <div className="flex items-center justify-between gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-7 gap-1.5 px-2 text-xs"
+                      onClick={() => {
+                        void navigator.clipboard.writeText(manualUpgradeCommand)
+                        toast.success("升级命令已复制")
+                      }}
+                    >
+                      <Copy className="size-3.5" />
+                      {"复制命令"}
+                    </Button>
+                    {versionInfo.release_url && /^https?:\/\//i.test(versionInfo.release_url) ? (
+                      <a
+                        href={versionInfo.release_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-xs text-brand hover:underline"
+                      >
+                        {"查看 Release 说明"}
+                        <ExternalLink className="size-3" />
+                      </a>
+                    ) : null}
+                  </div>
+                </PopoverContent>
+              </Popover>
+            )
+          ) : null}
         </div>
+        {versionInfo?.update_status &&
+        (isUpdateRunning || versionInfo.update_status.state === "failed") ? (
+          <div
+            className={cn(
+              "mb-4 rounded-[var(--ui-radius)] border px-3 py-2 text-xs",
+              versionInfo.update_status.state === "failed"
+                ? "border-destructive/40 bg-destructive/5 text-destructive"
+                : "border-brand/35 bg-brand/5 text-foreground",
+            )}
+          >
+            <p className="font-medium">
+              {versionInfo.update_status.state === "failed"
+                ? `更新 ${versionInfo.update_status.target_tag || ""} 失败`
+                : `正在更新至 ${versionInfo.update_status.target_tag || latestTag}`}
+            </p>
+            {versionInfo.update_status.message ? (
+              <p className="mt-0.5 text-muted-foreground">{versionInfo.update_status.message}</p>
+            ) : null}
+          </div>
+        ) : null}
         <div className="grid gap-4 md:grid-cols-2">
           <Field
             label="应用标题"

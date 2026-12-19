@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"time"
 
 	"gorm.io/gorm"
 )
@@ -193,6 +194,10 @@ func (r *Channels) UpdateBalance(id uint, balance float64, at any, lastErr strin
 	}).Error
 }
 
+func (r *Channels) UpdateBalanceDetail(id uint, detailJSON string) error {
+	return r.db.Model(&Channel{}).Where("id = ?", id).Update("last_balance_detail", detailJSON).Error
+}
+
 // UpdateBalanceAlertState 记录余额提醒状态，避免同一个低余额状态每小时重复提醒。
 func (r *Channels) UpdateBalanceAlertState(id uint, state string) error {
 	return r.db.Model(&Channel{}).Where("id = ?", id).Update("balance_alert_state", state).Error
@@ -206,4 +211,23 @@ func (r *Channels) UpdateCosts(id uint, todayCost float64, totalCost float64) er
 }
 func (r *Channels) SetLastError(id uint, msg string) error {
 	return r.db.Model(&Channel{}).Where("id = ?", id).Update("last_error", msg).Error
+}
+
+func (r *Channels) UpdateLoginBackoff(id uint, failCount int, kind string, retryAt *time.Time, fp string, lastErr string) error {
+	return r.db.Model(&Channel{}).Where("id = ?", id).Updates(map[string]any{
+		"login_fail_count":   failCount,
+		"login_failure_kind": kind,
+		"login_retry_at":     retryAt,
+		"login_backoff_fp":   fp,
+		"last_error":         lastErr,
+	}).Error
+}
+
+func (r *Channels) ClearLoginBackoff(id uint) error {
+	return r.db.Model(&Channel{}).Where("id = ?", id).Updates(map[string]any{
+		"login_fail_count":   0,
+		"login_failure_kind": "",
+		"login_retry_at":     nil,
+		"login_backoff_fp":   "",
+	}).Error
 }

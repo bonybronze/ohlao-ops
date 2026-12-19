@@ -20,7 +20,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
-import type { CaptchaConfig, CaptchaProviderType } from "@/lib/api-types"
+import type { CaptchaConfig, CaptchaCurrency, CaptchaProviderType } from "@/lib/api-types"
 import { apiFetch } from "@/lib/api"
 import { useTriggerRefresh } from "@/lib/refresh-context"
 
@@ -33,16 +33,30 @@ interface CaptchaFormDialogProps {
 interface FormState {
   name: string
   type: CaptchaProviderType
+  currency: CaptchaCurrency
   api_key: string
   endpoint: string
   enabled: boolean
   proxy_enabled: boolean
 }
 
+function defaultCurrencyForType(type: CaptchaProviderType): CaptchaCurrency {
+  return type === "yescaptcha" ? "points" : "usd"
+}
+
+function detectInitialCurrency(c?: CaptchaConfig | null): CaptchaCurrency {
+  const raw = (c?.currency || c?.balance_unit || "").trim().toLowerCase()
+  if (raw === "cny" || raw === "rmb") return "cny"
+  if (raw === "points" || raw === "point") return "points"
+  if (raw === "usd") return "usd"
+  return defaultCurrencyForType(c?.type ?? "2captcha")
+}
+
 function initialState(c?: CaptchaConfig | null): FormState {
   return {
     name: c?.name ?? "",
     type: c?.type ?? "2captcha",
+    currency: detectInitialCurrency(c),
     api_key: "",
     endpoint: c?.endpoint ?? "",
     enabled: c?.enabled ?? true,
@@ -73,6 +87,7 @@ export function CaptchaFormDialog({ open, onOpenChange, config }: CaptchaFormDia
       const body: Record<string, unknown> = {
         name: form.name,
         type: form.type,
+        currency: form.currency,
         endpoint: form.endpoint,
         enabled: form.enabled,
         proxy_enabled: form.proxy_enabled,
@@ -142,7 +157,14 @@ export function CaptchaFormDialog({ open, onOpenChange, config }: CaptchaFormDia
               <Label htmlFor="captcha-type">平台</Label>
               <Select
                 value={form.type}
-                onValueChange={(v) => setForm({ ...form, type: v as CaptchaProviderType })}
+                onValueChange={(v) => {
+                  const nextType = v as CaptchaProviderType
+                  setForm((prev) => ({
+                    ...prev,
+                    type: nextType,
+                    currency: isEdit ? prev.currency : defaultCurrencyForType(nextType),
+                  }))
+                }}
                 disabled={submitting}
               >
                 <SelectTrigger id="captcha-type" className="w-full">
@@ -174,15 +196,36 @@ export function CaptchaFormDialog({ open, onOpenChange, config }: CaptchaFormDia
             <p className="text-[0.75rem] text-muted-foreground">{"从打码平台后台获取，加密存储后不会回显。"}</p>
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="captcha-endpoint">Endpoint（可选）</Label>
-            <Input
-              id="captcha-endpoint"
-              placeholder={placeholders[form.type].endpoint ?? ""}
-              value={form.endpoint}
-              onChange={(e) => setForm({ ...form, endpoint: e.target.value })}
-              disabled={submitting}
-            />
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="captcha-currency">计价币种</Label>
+              <Select
+                value={form.currency}
+                onValueChange={(v) => setForm({ ...form, currency: v as CaptchaCurrency })}
+                disabled={submitting}
+              >
+                <SelectTrigger id="captcha-currency" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="usd">{"USD（美元 $）"}</SelectItem>
+                  <SelectItem value="cny">{"CNY（人民币 ¥，如 2Captcha 人民币账号）"}</SelectItem>
+                  <SelectItem value="points">{"点数（Points，如 YesCaptcha）"}</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-[0.75rem] text-muted-foreground">{"修正币种会同步更正历史快照单位，不改变历史余额数值。"}</p>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="captcha-endpoint">Endpoint（可选）</Label>
+              <Input
+                id="captcha-endpoint"
+                placeholder={placeholders[form.type].endpoint ?? ""}
+                value={form.endpoint}
+                onChange={(e) => setForm({ ...form, endpoint: e.target.value })}
+                disabled={submitting}
+              />
+            </div>
           </div>
 
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">

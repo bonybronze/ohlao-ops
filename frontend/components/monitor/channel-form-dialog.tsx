@@ -89,6 +89,8 @@ interface FormState {
   sub2api_refresh_token: string
   // 微象（未象AI）：只有一把 yz_ 开头的开放 API 密钥，没有访问令牌和分组倍率
   weixiang_api_key: string
+  // Ollama Cloud：官方 API Key（Bearer），仅采集 /api/balance
+  ollama_api_key: string
 
   balance_threshold: string
   recharge_multiplier: string
@@ -141,6 +143,7 @@ function initialState(c?: Channel | null): FormState {
     sub2api_access_token: "",
     sub2api_refresh_token: "",
     weixiang_api_key: "",
+    ollama_api_key: "",
     balance_threshold: c?.balance_threshold != null ? String(c.balance_threshold) : "0",
     recharge_multiplier: c?.recharge_multiplier != null ? String(c.recharge_multiplier) : "",
     recharge_multiplier_mode: rechargeMultiplierMode,
@@ -166,6 +169,11 @@ function buildTokenCredential(form: FormState): string {
   if (form.type === "weixiang") {
     return JSON.stringify({
       api_key: normalizeSecretInput(form.weixiang_api_key),
+    })
+  }
+  if (form.type === "ollama") {
+    return JSON.stringify({
+      api_key: normalizeSecretInput(form.ollama_api_key),
     })
   }
   if (form.type === "newapi") {
@@ -248,7 +256,8 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
 
   const isEdit = !!channel
   const isTokenMode = form.credential_mode === "token"
-  const directKey = form.type === "weixiang" || (isTokenMode &&
+  const isTokenOnlyType = form.type === "weixiang" || form.type === "ollama"
+  const directKey = isTokenOnlyType || (isTokenMode &&
     (form.type === "newapi" ? form.newapi_token_kind : form.sub2api_token_kind) === "api_key")
   const supportsSubscription = form.type === "sub2api"
   const typeChanged = isEdit && form.type !== channel?.type
@@ -286,6 +295,13 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
         const shouldSendCredential = !isEdit || modeChanged || typeChanged || !!apiKey
         if (!apiKey && shouldSendCredential) {
           throw new Error("微象免登录模式必须填写 yz_ 开头的开放 API 密钥")
+        }
+        if (shouldSendCredential) tokenCredential = buildTokenCredential(form)
+      } else if (form.type === "ollama") {
+        const apiKey = form.ollama_api_key.trim()
+        const shouldSendCredential = !isEdit || modeChanged || typeChanged || !!apiKey
+        if (!apiKey && shouldSendCredential) {
+          throw new Error("Ollama Cloud 免登录模式必须填写官方 API Key")
         }
         if (shouldSendCredential) tokenCredential = buildTokenCredential(form)
       } else if (form.type === "newapi") {
@@ -491,6 +507,12 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
           const apiKey = form.weixiang_api_key.trim()
           if (!isEdit || modeChanged || typeChanged || apiKey) {
             if (!apiKey) throw new Error("微象免登录模式必须填写 yz_ 开头的开放 API 密钥")
+            tokenCredential = buildTokenCredential(form)
+          }
+        } else if (form.type === "ollama") {
+          const apiKey = form.ollama_api_key.trim()
+          if (!isEdit || modeChanged || typeChanged || apiKey) {
+            if (!apiKey) throw new Error("Ollama Cloud 免登录模式必须填写官方 API Key")
             tokenCredential = buildTokenCredential(form)
           }
         } else if (form.type === "newapi") {
@@ -727,8 +749,10 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                     setForm({
                       ...form,
                       type: v as ChannelType,
-                      // 微象只有 yz_ 开放 API 密钥，不存在账号密码登录
-                      credential_mode: v === "weixiang" ? "token" : form.credential_mode,
+                      // 微象与 Ollama Cloud 仅支持 API Key 免登录模式
+                      credential_mode: v === "weixiang" || v === "ollama" ? "token" : form.credential_mode,
+                      site_url:
+                        v === "ollama" && !form.site_url.trim() ? "https://ollama.com" : form.site_url,
                       usage_stats_path:
                         v === "newapi" && !form.usage_stats_path ? "/api/log/self/stat" : form.usage_stats_path,
                     })
@@ -742,6 +766,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                     <SelectItem value="sub2api">Sub2API</SelectItem>
                     <SelectItem value="newapi">NewAPI</SelectItem>
                     <SelectItem value="weixiang">微象（未象AI）</SelectItem>
+                    <SelectItem value="ollama">Ollama Cloud（官方云余额）</SelectItem>
                   </SelectContent>
                 </Select>
                 {typeChanged ? (
@@ -757,7 +782,13 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                 <Label htmlFor="site_url">连接器地址</Label>
                 <Input
                   id="site_url"
-                  placeholder={form.type === "newapi" ? "https://example.com/newapi-monitor" : "https://example.com"}
+                  placeholder={
+                    form.type === "ollama"
+                      ? "https://ollama.com"
+                      : form.type === "newapi"
+                        ? "https://example.com/newapi-monitor"
+                        : "https://example.com"
+                  }
                   value={form.site_url}
                   onChange={(e) => setForm({ ...form, site_url: e.target.value })}
                   required
@@ -844,15 +875,21 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
               <div className="grid grid-cols-1 gap-2 rounded-lg border border-border bg-background/70 p-1 sm:grid-cols-2">
                 <button
                   type="button"
-                  disabled={submitting || form.type === "weixiang"}
-                  title={form.type === "weixiang" ? "微象站点没有账号密码登录，只能用 yz_ 开放 API 密钥" : undefined}
+                  disabled={submitting || isTokenOnlyType}
+                  title={
+                    form.type === "ollama"
+                      ? "Ollama Cloud 仅支持官方 API Key（Bearer）免登录监控"
+                      : form.type === "weixiang"
+                        ? "微象站点没有账号密码登录，只能用 yz_ 开放 API 密钥"
+                        : undefined
+                  }
                   onClick={() => setForm({ ...form, credential_mode: "password" })}
                   className={cn(
                     "rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
                     !isTokenMode
                       ? "bg-foreground text-background"
                       : "text-muted-foreground hover:bg-muted",
-                    form.type === "weixiang" && "cursor-not-allowed opacity-40",
+                    isTokenOnlyType && "cursor-not-allowed opacity-40",
                   )}
                 >
                   账号密码
@@ -872,11 +909,13 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                 </button>
               </div>
               <p className="text-[0.75rem] text-muted-foreground">
-                {form.type === "weixiang"
-                  ? "微象（未象AI）自研站没有访问令牌和分组倍率，只需一把 yz_ 开头的开放 API 密钥：用它抓型号清单（含单价）和钱包余额。"
-                  : isTokenMode
-                    ? "支持直接填写 API Key (sk-...)、NewAPI 系统访问令牌或已登录 Cookie/JWT，0 登录会话不触发登录频率限制。"
-                    : "提供账号密码，系统自动登录并复用缓存会话；可能需要配合打码 provider。"}
+                {form.type === "ollama"
+                  ? "Ollama Cloud 官方接口仅需 Bearer API Key，通过 GET /api/balance 监控套餐额度与充值包余额，不虚构消费记录、不把周期重置误记为充值。"
+                  : form.type === "weixiang"
+                    ? "微象（未象AI）自研站没有访问令牌和分组倍率，只需一把 yz_ 开头的开放 API 密钥：用它抓型号清单（含单价）和钱包余额。"
+                    : isTokenMode
+                      ? "支持直接填写 API Key (sk-...)、NewAPI 系统访问令牌或已登录 Cookie/JWT，0 登录会话不触发登录频率限制。"
+                      : "提供账号密码，系统自动登录并复用缓存会话；可能需要配合打码 provider。"}
               </p>
             </div>
 
@@ -978,7 +1017,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                         </button>
                       </div>
                     </div>
-                  ) : form.type === "weixiang" ? null : (
+                  ) : isTokenOnlyType ? null : (
                     <div className="space-y-1.5">
                       <Label>免登录鉴权方式</Label>
                       <div className="grid grid-cols-2 gap-1 rounded-lg border border-border bg-background/70 p-1">
@@ -1097,6 +1136,32 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                       </div>
                     </div>
                   )
+                ) : form.type === "ollama" ? (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <Label htmlFor="ollama-api-key">Ollama Cloud API Key</Label>
+                      <span className="text-[0.75rem] text-muted-foreground">
+                        ollama.com/settings/keys 创建
+                      </span>
+                    </div>
+                    <Input
+                      id="ollama-api-key"
+                      type="password"
+                      placeholder={
+                        isEdit && channel?.token_kind === "api_key"
+                          ? "已配置 API Key，留空不修改；填写则覆盖"
+                          : "粘贴 Ollama Cloud API Key（通过 GET /api/balance 监控余额）"
+                      }
+                      value={form.ollama_api_key}
+                      onChange={(e) => setForm({ ...form, ollama_api_key: e.target.value })}
+                      className="font-mono text-xs"
+                      disabled={submitting}
+                    />
+                    <p className="text-[0.75rem] leading-5 text-muted-foreground">
+                      连接器地址默认填 <span className="font-mono">https://ollama.com</span>
+                      （填写 <span className="font-mono">/api</span> 或 <span className="font-mono">/v1</span> 后缀也会自动归一化到 <span className="font-mono">/api/balance</span>）。
+                    </p>
+                  </div>
                 ) : form.type === "weixiang" ? (
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between">

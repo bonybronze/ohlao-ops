@@ -251,6 +251,29 @@ function isLowBalance(channel: Channel) {
     && channel.last_balance < channel.balance_threshold
 }
 
+function formatBalanceDetailSummary(channel: Channel): string {
+  const detail = channel.balance_detail
+  if (!detail) return ""
+  const parts: string[] = []
+  if (detail.included_usd != null) {
+    parts.push(
+      detail.allowance_usd != null && detail.allowance_usd > 0
+        ? `套餐 ${money(detail.included_usd)}/${money(detail.allowance_usd)}`
+        : `套餐 ${money(detail.included_usd)}`,
+    )
+  }
+  if (detail.purchased_usd != null) {
+    parts.push(`充值 ${money(detail.purchased_usd)}`)
+  }
+  if (detail.session_remaining_pct != null) {
+    parts.push(`会话余 ${Math.round(detail.session_remaining_pct)}%`)
+  }
+  if (detail.weekly_remaining_pct != null) {
+    parts.push(`周余 ${Math.round(detail.weekly_remaining_pct)}%`)
+  }
+  return parts.join(" · ")
+}
+
 function channelSortRank(channel: Channel, changedToday: boolean) {
   if (!channel.monitor_enabled) return 5
   if (isLowBalance(channel)) return 0
@@ -1733,9 +1756,14 @@ const ChannelCardItem = memo(function ChannelCardItem({
               {rechargeMultiplierTip(c)}
             </TooltipContent>
           </Tooltip>
+          {c.balance_detail ? (
+            <p className="mt-0.5 truncate text-[0.7rem] leading-4 text-muted-foreground" title={formatBalanceDetailSummary(c)}>
+              {formatBalanceDetailSummary(c)}
+            </p>
+          ) : null}
         </StatTile>
-        <StatTile label="今日成本">{money(c.today_cost)}</StatTile>
-        <StatTile label="累计成本">{money(c.total_cost)}</StatTile>
+        <StatTile label="今日成本">{c.type === "ollama" && c.today_cost == null ? "不支持" : money(c.today_cost)}</StatTile>
+        <StatTile label="累计成本">{c.type === "ollama" && c.total_cost == null ? "不支持" : money(c.total_cost)}</StatTile>
         <StatTile label="阈值 / 状态">
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             <Tooltip delayDuration={150}>

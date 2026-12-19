@@ -97,7 +97,7 @@ func TestSessionManualRetryAndCancelledWait(t *testing.T) {
 	for i := 0; i < 8; i++ {
 		_, _ = s.attemptSession(context.Background(), c, resolved, true, run)
 	}
-	if delay := time.Until(state.retryAt); delay > 15*time.Minute || delay < 14*time.Minute {
+	if delay := time.Until(state.retryAt); delay > 24*time.Hour || delay < 23*time.Hour+59*time.Minute {
 		t.Fatalf("unbounded delay %v", delay)
 	}
 	state.gate <- struct{}{}
@@ -338,5 +338,156 @@ func TestUpdateSiteURLClearsAuthSession(t *testing.T) {
 	}
 	if saved != nil {
 		t.Fatalf("expected AuthSession to be cleared on SiteURL change, got %+v", saved)
+	}
+}
+
+type refreshFlowConnector struct {
+	connector.Connector
+	refreshErr   error
+	refreshCalls atomic.Int32
+	loginCalls   atomic.Int32
+}
+
+func (c *refreshFlowConnector) CheckAuth(context.Context, *connector.Channel, *connector.AuthSession) error {
+	return connector.HTTPStatusError(401, []byte("token expired"))
+}
+
+func (c *refreshFlowConnector) RefreshSession(context.Context, *connector.Channel, *connector.AuthSession) (*connector.AuthSession, error) {
+	c.refreshCalls.Add(1)
+	return nil, c.refreshErr
+}
+
+func (c *refreshFlowConnector) Login(context.Context, *connector.Channel) (*connector.AuthSession, error) {
+	c.loginCalls.Add(1)
+	return &connector.AuthSession{AccessToken: "fresh-login", RefreshToken: "new_api_refresh=fresh", ExpiresAt: time.Now().Add(time.Hour)}, nil
+}
+
+func TestRefreshStoredSessionPreservesSessionOnTransientAndConflictErrors(t *testing.T) {
+	svc, cipher := testService(t)
+	enc, _ := cipher.Encrypt("pass123")
+	c := &storage.Channel{
+		Name:           "refresh-preserve",
+		Type:           storage.ChannelTypeNewAPI,
+		SiteURL:        "https://newapi.example.com",
+		Username:       "alice",
+		PasswordCipher: enc,
+	}
+	if err := svc.Channels.Create(c); err != nil {
+		t.Fatal(err)
+	}
+	// Stored session already near expiry so ensureSession goes directly to refreshStoredSession.
+	if err := svc.persistSession(c.ID, &connector.AuthSession{
+		AccessToken:  "old-jwt",
+		RefreshToken: "new_api_refresh=keep-me",
+		ExpiresAt:    time.Now().Add(time.Minute),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	resolved := &connector.Channel{Type: connector.TypeNewAPI, SiteURL: c.SiteURL}
+	for _, status := range []int{409, 429, 502} {
+		conn := &refreshFlowConnector{
+			refreshErr: connector.HTTPStatusError(status, []byte("temporary")),
+		}
+		svc.invalidateSessionAttempt(c.ID)
+		_, err := svc.EnsureSession(context.Background(), c, resolved, conn)
+		if err == nil {
+			t.Fatalf("status %d: expected refresh error", status)
+		}
+		if conn.loginCalls.Load() != 0 {
+			t.Fatalf("status %d: must NOT fall through to password Login / Turnstile, got %d calls", status, conn.loginCalls.Load())
+		}
+		saved, _ := svc.AuthSessions.FindByChannel(c.ID)
+		if saved == nil {
+			t.Fatalf("status %d: stored session must be preserved", status)
+		}
+	}
+
+	// Genuine 401 auth rejection on refresh MUST fall back to password login.
+	authConn := &refreshFlowConnector{
+		refreshErr: connector.HTTPStatusError(401, []byte("refresh expired")),
+	}
+	svc.invalidateSessionAttempt(c.ID)
+	sess, err := svc.EnsureSession(context.Background(), c, resolved, authConn)
+	if err != nil {
+		t.Fatalf("401 fallback login: %v", err)
+	}
+	if authConn.loginCalls.Load() != 1 || sess.AccessToken != "fresh-login" {
+		t.Fatalf("expected 1 fallback login, got calls=%d sess=%+v", authConn.loginCalls.Load(), sess)
+	}
+}
+
+type retryAfterLoginConnector struct {
+	connector.Connector
+	calls      atomic.Int32
+	retryAfter string
+	fail       bool
+}
+
+func (c *retryAfterLoginConnector) CheckAuth(context.Context, *connector.Channel, *connector.AuthSession) error {
+	return nil
+}
+
+func (c *retryAfterLoginConnector) Login(context.Context, *connector.Channel) (*connector.AuthSession, error) {
+	c.calls.Add(1)
+	if c.fail {
+		hdr := make(map[string][]string)
+		if c.retryAfter != "" {
+			hdr["Retry-After"] = []string{c.retryAfter}
+		}
+		return nil, connector.HTTPStatusErrorWithHeaders(429, []byte("too many requests"), hdr)
+	}
+	return &connector.AuthSession{AccessToken: "ok", ExpiresAt: time.Now().Add(time.Hour)}, nil
+}
+
+func TestPersistentLoginBackoffSurvivesRestartAndHonorsRetryAfter(t *testing.T) {
+	svc1, cipher := testService(t)
+	enc, _ := cipher.Encrypt("pass123")
+	c := &storage.Channel{
+		Name:           "persist-backoff",
+		Type:           storage.ChannelTypeSub2API,
+		SiteURL:        "https://sub2.example.com",
+		Username:       "bob",
+		PasswordCipher: enc,
+	}
+	if err := svc1.Channels.Create(c); err != nil {
+		t.Fatal(err)
+	}
+
+	resolved := &connector.Channel{Type: connector.TypeSub2API, SiteURL: c.SiteURL}
+	conn := &retryAfterLoginConnector{fail: true, retryAfter: "600"}
+	if _, err := svc1.EnsureSession(context.Background(), c, resolved, conn); err == nil {
+		t.Fatal("expected first login attempt to fail")
+	}
+	stored, err := svc1.Channels.FindByID(c.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stored.LoginFailCount != 1 || stored.LoginRetryAt == nil || stored.LoginBackoffFp == "" {
+		t.Fatalf("expected persisted backoff fields, got count=%d retryAt=%v fp=%q", stored.LoginFailCount, stored.LoginRetryAt, stored.LoginBackoffFp)
+	}
+	if d := time.Until(*stored.LoginRetryAt); d < 9*time.Minute || d > 11*time.Minute {
+		t.Fatalf("expected Retry-After 600s honored, got remaining %v", d)
+	}
+
+	// Simulate full process restart with a brand new channel.Service instance backed by the same DB.
+	svc2 := NewService(svc1.Channels, svc1.AuthSessions, svc1.Captchas, svc1.Rates, svc1.MonitorLogs, cipher)
+	if _, err := svc2.EnsureSession(context.Background(), stored, resolved, conn); err == nil {
+		t.Fatal("expected restarted service to stay in persisted backoff")
+	}
+	if conn.calls.Load() != 1 {
+		t.Fatalf("restarted service must NOT retry during persisted backoff, got %d calls", conn.calls.Load())
+	}
+
+	// Force recovery (manual TestLogin) clears persisted backoff.
+	conn.fail = false
+	if _, err := svc2.attemptSession(context.Background(), stored, resolved, true, func() (*connector.AuthSession, error) {
+		return svc2.login(context.Background(), stored, resolved, conn)
+	}); err != nil {
+		t.Fatalf("forced recovery: %v", err)
+	}
+	recovered, _ := svc1.Channels.FindByID(c.ID)
+	if recovered.LoginFailCount != 0 || recovered.LoginRetryAt != nil || recovered.LoginBackoffFp != "" {
+		t.Fatalf("expected persisted backoff cleared on recovery, got %+v", recovered)
 	}
 }

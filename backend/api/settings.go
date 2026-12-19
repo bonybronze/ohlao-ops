@@ -119,6 +119,7 @@ func registerSettings(g *gin.RouterGroup, d *Deps) {
 	gs.GET("/accounting-source/preflight", func(c *gin.Context) { ohlaoAccountingSourcePreflight(c, d) })
 	gs.POST("/backup/create", func(c *gin.Context) { createSettingsBackup(c, d) })
 	gs.GET("/backup/download/:name", func(c *gin.Context) { downloadSettingsBackup(c, d) })
+	gs.POST("/self-update", func(c *gin.Context) { triggerSelfUpdate(c, d) })
 }
 
 func getSettingsConfig(c *gin.Context, d *Deps) {

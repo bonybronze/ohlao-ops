@@ -247,6 +247,15 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
                 新版本 {latestVersion}
               </a>
             ) : <span>新版本 {latestVersion}</span>}
+            {appVersion.data?.can_self_update ? (
+              <button
+                type="button"
+                onClick={() => navigate("/settings?tab=system&scope=basic")}
+                className="rounded-full bg-success/20 px-1.5 py-0.5 text-[0.7rem] font-medium text-success transition-colors hover:bg-success/30"
+              >
+                去更新
+              </button>
+            ) : null}
           </div>
         ) : null}
       </div>

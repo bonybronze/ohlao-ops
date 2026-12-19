@@ -11,6 +11,8 @@ const (
 	// ChannelTypeWeixiang 微象（未象AI）自研站，没有 NewAPI 的访问令牌/分组/倍率，
 	// 只提供 Bearer yz_ 开放 API：型号清单（自带单价）+ 钱包余额。
 	ChannelTypeWeixiang ChannelType = "weixiang"
+	// ChannelTypeOllama Ollama Cloud 官方云余额监控（GET /api/balance + Bearer API Key）。
+	ChannelTypeOllama ChannelType = "ollama"
 )
 
 // CredentialMode 渠道凭据模式：
@@ -67,13 +69,18 @@ type Channel struct {
 	MonitorEnabled     bool `gorm:"default:true" json:"monitor_enabled"`
 
 	// 最近一次采集结果（聚合视图，便于列表页直接展示）
-	LastBalance   *float64   `json:"last_balance,omitempty"`
-	LastBalanceAt *time.Time `json:"last_balance_at,omitempty"`
+	LastBalance       *float64   `json:"last_balance,omitempty"`
+	LastBalanceAt     *time.Time `json:"last_balance_at,omitempty"`
+	LastBalanceDetail string     `gorm:"type:text" json:"-"`
 	// BalanceAlertState 记录余额提醒状态（空/ok/low/exhausted），用于只在状态迁移时通知。
 	BalanceAlertState string     `gorm:"size:16;not null;default:''" json:"-"`
 	TodayCost         *float64   `json:"today_cost,omitempty"`
 	TotalCost         *float64   `json:"total_cost,omitempty"`
 	LastError         string     `gorm:"type:text" json:"last_error,omitempty"`
+	LoginFailCount    int        `gorm:"not null;default:0" json:"login_fail_count,omitempty"`
+	LoginFailureKind  string     `gorm:"size:32;not null;default:''" json:"login_failure_kind,omitempty"`
+	LoginRetryAt      *time.Time `json:"login_retry_at,omitempty"`
+	LoginBackoffFp    string     `gorm:"size:64;not null;default:''" json:"-"`
 	ArchivedAt        *time.Time `gorm:"index" json:"archived_at,omitempty"`
 	ArchiveReason     string     `gorm:"type:text" json:"archive_reason,omitempty"`
 
@@ -452,6 +459,7 @@ type CaptchaConfig struct {
 	Extra        string              `gorm:"type:text" json:"extra,omitempty"`
 	Enabled      bool                `gorm:"default:true" json:"enabled"`
 	ProxyEnabled bool                `gorm:"default:false" json:"proxy_enabled"`
+	Currency     string              `gorm:"size:16;not null;default:''" json:"currency,omitempty"`
 	LastBalance  *float64            `json:"last_balance,omitempty"`
 	BalanceUnit  string              `gorm:"size:32" json:"balance_unit,omitempty"`
 	BalanceAt    *time.Time          `json:"balance_at,omitempty"`

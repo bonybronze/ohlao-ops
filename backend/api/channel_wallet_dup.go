@@ -225,6 +225,11 @@ func parseTokenCredentialFields(chType storage.ChannelType, rawJSON string) (api
 		if json.Unmarshal([]byte(trimmed), &cred) == nil {
 			return strings.TrimSpace(cred.APIKey), "", ""
 		}
+	case storage.ChannelTypeOllama:
+		var cred channel.OllamaTokenCredential
+		if json.Unmarshal([]byte(trimmed), &cred) == nil {
+			return strings.TrimSpace(cred.APIKey), "", ""
+		}
 	}
 	var generic struct {
 		APIKey      string `json:"api_key"`

@@ -3,7 +3,7 @@
  * Keep in sync with backend/storage/*.go and backend/api/*.go.
  */
 
-export type ChannelType = "newapi" | "sub2api" | "weixiang"
+export type ChannelType = "newapi" | "sub2api" | "weixiang" | "ollama"
 
 export interface OHLaoSourceState {
   connected: boolean
@@ -28,6 +28,8 @@ export type CaptchaProviderType =
   | "2captcha"
   | "anticaptcha"
   | "yescaptcha"
+
+export type CaptchaCurrency = "usd" | "cny" | "points"
 
 export type MonitorJob = "login" | "balance" | "rates"
 
@@ -92,6 +94,18 @@ export interface AccountingSourcePreflightReport {
   error?: string
 }
 
+export interface ChannelBalanceDetail {
+  purchased_usd?: number | null
+  included_usd?: number | null
+  allowance_usd?: number | null
+  period_from?: string
+  period_until?: string
+  session_remaining_pct?: number | null
+  session_resets_at?: string
+  weekly_remaining_pct?: number | null
+  weekly_resets_at?: string
+}
+
 export interface Channel {
   assigned_key_ids?: number[]
   instance_id?: string
@@ -122,9 +136,13 @@ export interface Channel {
   monitor_enabled: boolean
   last_balance?: number | null
   last_balance_at?: string | null
+  balance_detail?: ChannelBalanceDetail | null
   today_cost?: number | null
   total_cost?: number | null
   last_error?: string
+  login_fail_count?: number
+  login_failure_kind?: string
+  login_retry_at?: string | null
   duplicate_wallet_warnings?: ChannelWalletDupWarning[]
   created_at: string
   updated_at: string
@@ -328,6 +346,7 @@ export interface CaptchaConfig {
   extra?: string
   enabled: boolean
   proxy_enabled: boolean
+  currency?: CaptchaCurrency
   last_balance?: number | null
   balance_unit?: string
   balance_at?: string | null

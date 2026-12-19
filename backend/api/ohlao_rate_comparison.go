@@ -164,6 +164,9 @@ func loadOHLaoChannelCostsForBusiness(ctx context.Context, d *Deps, r ohlaoBilli
 			if len(channelIDs) > 0 && !channelIDs[channel.ID] {
 				continue
 			}
+			if channel.Type == storage.ChannelTypeOllama {
+				continue
+			}
 			current := out[channel.ID]
 			if channel.NonBeijingDayReset {
 				if resolved, ok := resolveOHLaoNonBeijingTodayCost(
@@ -194,6 +197,9 @@ func loadOHLaoChannelCostsForBusiness(ctx context.Context, d *Deps, r ohlaoBilli
 		fallbackIDs := map[uint]bool{}
 		for _, channel := range channels {
 			if len(channelIDs) > 0 && !channelIDs[channel.ID] {
+				continue
+			}
+			if channel.Type == storage.ChannelTypeOllama {
 				continue
 			}
 			if existing, ok := out[channel.ID]; ok && existing.Cost > 0 {
@@ -803,7 +809,7 @@ func buildOHLaoRateMonitorItems(
 		if !channel.MonitorEnabled {
 			continue
 		}
-		if channel.Type == storage.ChannelTypeWeixiang {
+		if channel.Type == storage.ChannelTypeWeixiang || channel.Type == storage.ChannelTypeOllama {
 			continue
 		}
 		if len(channelIDs) > 0 && !channelIDs[channel.ID] {
@@ -830,7 +836,7 @@ func buildOHLaoRateMonitorItems(
 		if len(channelIDs) > 0 && !channelIDs[channel.ID] {
 			continue
 		}
-		if channel.Type == storage.ChannelTypeWeixiang {
+		if channel.Type == storage.ChannelTypeWeixiang || channel.Type == storage.ChannelTypeOllama {
 			continue
 		}
 

@@ -1,10 +1,12 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -358,5 +360,86 @@ func TestVersionConfigSnapshotReloadsOnFileModification(t *testing.T) {
 	snap2, ok := loadCachedRuntimeConfigSnapshot(cfgPath)
 	if !ok || snap2.app.Title != "OPS-UPDATED-TITLE" || snap2.mainAPIBaseURL != "https://main-updated.example.com" {
 		t.Fatalf("expected updated snapshot after config save, got %+v", snap2)
+	}
+}
+
+func TestSelfUpdateEndpointValidationAndRequestGeneration(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	withGitHubReleaseServer(t, http.StatusOK, `{"tag_name":"v999.0.0","html_url":"https://github.com/margetrp-hub/ohlao-ops/releases/tag/v999.0.0"}`)
+
+	dir := t.TempDir()
+	cfgPath := filepath.Join(dir, "config.yaml")
+	if err := config.Save(cfgPath, &config.Config{App: config.AppConfig{Title: "OPS"}}); err != nil {
+		t.Fatal(err)
+	}
+	rt := runtimeconfig.New(cfgPath, "", nil, nil, nil, nil, nil, nil, config.ProxyConfig{}, config.UpstreamConfig{}, nil)
+	deps := &Deps{Runtime: rt}
+
+	r := gin.New()
+	apiGroup := r.Group("/api")
+	registerVersion(apiGroup, deps)
+	registerSettings(apiGroup, deps)
+
+	// Without updater-ready.json, can_self_update is false and POST /settings/self-update returns 400.
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/version", nil))
+	var v1 versionResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &v1); err != nil {
+		t.Fatal(err)
+	}
+	if v1.CanSelfUpdate {
+		t.Fatalf("expected can_self_update=false without updater-ready.json")
+	}
+
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/settings/self-update", bytes.NewBufferString(`{"target_tag":"v999.0.0"}`)))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("POST without updater-ready status = %d, want 400", rec.Code)
+	}
+
+	// Enable host updater marker.
+	if err := os.WriteFile(filepath.Join(dir, updaterReadyFile), []byte(`{"enabled":true}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Arbitrary unverified tag must be rejected.
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/settings/self-update", bytes.NewBufferString(`{"target_tag":"v998.0.0"}`)))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("POST arbitrary tag status = %d, want 400", rec.Code)
+	}
+
+	// Valid latest tag queues update-request.json & update-status.json.
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/settings/self-update", bytes.NewBufferString(`{"target_tag":"v999.0.0"}`)))
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("POST valid self-update status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+
+	rawReq, err := os.ReadFile(filepath.Join(dir, updateRequestFile))
+	if err != nil {
+		t.Fatalf("expected update-request.json written: %v", err)
+	}
+	var reqFile selfUpdateRequest
+	if err := json.Unmarshal(rawReq, &reqFile); err != nil || reqFile.TargetTag != "v999.0.0" {
+		t.Fatalf("unexpected update-request.json: %s err=%v", string(rawReq), err)
+	}
+
+	// Duplicate trigger while queued must return 409 Conflict.
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/settings/self-update", bytes.NewBufferString(`{"target_tag":"v999.0.0"}`)))
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("duplicate POST status = %d, want 409", rec.Code)
+	}
+
+	// GET /api/version exposes can_self_update=true and update_status.state="queued".
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/version", nil))
+	var v2 versionResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &v2); err != nil {
+		t.Fatal(err)
+	}
+	if !v2.CanSelfUpdate || v2.UpdateStatus == nil || v2.UpdateStatus.State != "queued" || v2.UpdateStatus.TargetTag != "v999.0.0" {
+		t.Fatalf("unexpected /api/version self-update metadata: %+v", v2)
 	}
 }

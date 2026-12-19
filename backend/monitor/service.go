@@ -3,6 +3,7 @@ package monitor
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -423,6 +424,16 @@ func (s *Service) RefreshBalance(ctx context.Context, c *storage.Channel) error 
 		_ = s.channels.SetLastError(c.ID, err.Error())
 		return err
 	}
+	detailJSON := ""
+	if res.Detail != nil {
+		if encoded, err := json.Marshal(res.Detail); err == nil {
+			detailJSON = string(encoded)
+		}
+	}
+	if detailJSON != c.LastBalanceDetail {
+		_ = s.channels.UpdateBalanceDetail(c.ID, detailJSON)
+		c.LastBalanceDetail = detailJSON
+	}
 	if res.TotalRecharged != nil && *res.TotalRecharged >= 0 && !math.IsNaN(*res.TotalRecharged) && !math.IsInf(*res.TotalRecharged, 0) {
 		bal := res.Balance
 		used := math.Max(*res.TotalRecharged-bal, 0)
@@ -445,6 +456,15 @@ func (s *Service) RefreshBalance(ctx context.Context, c *storage.Channel) error 
 	progress.Start(ctx, progress.StageCost, "拉取消费…")
 	costRes, err := conn.GetCosts(ctx, resolved, session)
 	if err != nil {
+		if errors.Is(err, connector.ErrUnsupported) {
+			if err := s.channels.SetLastError(c.ID, ""); err != nil {
+				return err
+			}
+			progress.OK(ctx, progress.StageCost, "上游未提供消费明细，已跳过")
+			s.handleBalanceAlertState(ctx, c, res.Balance)
+			s.checkBalanceBurnRate(ctx, c, res.Balance, sampledAt)
+			return nil
+		}
 		_ = s.channels.SetLastError(c.ID, err.Error())
 		progress.Fail(ctx, progress.StageCost, err.Error())
 		s.notifyError(ctx, c, storage.EventMonitorFailed, "消费采集失败", err)

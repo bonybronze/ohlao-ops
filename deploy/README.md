@@ -15,6 +15,16 @@
 3. 仅重建 `app` 服务并等待 `/healthz` 就绪；若健康检查超时自动回滚上一版镜像与编排（保留实时数据库写入，不回灌旧快照）。
 4. 成功后默认只保留当前版本与最近一份回滚镜像。
 
+## 宿主机一键更新守护（仅手动触发，不自动更新）
+
+OPS 不把 `/var/run/docker.sock` 挂载进容器，也不在后台无人值守自动升级。若希望在设置页「应用信息」中直接点击「一键更新」触发升级，在宿主机执行一次安装即可：
+
+```bash
+sudo ./deploy/install-host-updater.sh
+```
+
+安装脚本会注册零常驻开销的 `systemd.path`（`ops-self-update.path` + `ops-self-update.service`），监听 `$OPS_APP_DIR/data/update-request.json` 并在管理员手动点击「一键更新」后拉取官方 GHCR 镜像、执行 `ops-release-deploy.sh` 自动备份与切换，并把进度写回 `update-status.json`。未安装该宿主机守护时，界面会自动降级展示可复制的手动升级命令。
+
 ## 运行模式
 
 - **生产模式（PostgreSQL 18）**：使用 `deploy/docker-compose.ohlao.production.yml`，复用同机共享网络与独立库 `ohlao_ops`，默认绑定回环端口并通过 Nginx/Caddy 反代暴露 `/ops/`。

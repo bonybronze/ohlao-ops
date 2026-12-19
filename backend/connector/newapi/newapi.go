@@ -186,6 +186,9 @@ func (c *Client) RefreshSession(ctx context.Context, ch *connector.Channel, sess
 		SetHeader("Content-Type", "application/json").
 		SetHeader("Cookie", refreshCookie).
 		SetBody(map[string]any{})
+	if origin := siteOrigin(ch.SiteURL); origin != "" {
+		req.SetHeader("Origin", origin)
+	}
 	if strings.TrimSpace(session.UserID) != "" {
 		req.SetHeader("New-Api-User", strings.TrimSpace(session.UserID))
 	}
@@ -202,6 +205,9 @@ func (c *Client) RefreshSession(ctx context.Context, ch *connector.Channel, sess
 		return nil, fmt.Errorf("newapi refresh decode: %w", err)
 	}
 	if !wrapped.Success {
+		if isNewAPIRefreshAuthRejectedMessage(wrapped.Message) {
+			return nil, fmt.Errorf("newapi refresh: %w", connector.HTTPStatusError(http.StatusUnauthorized, resp.Body()))
+		}
 		return nil, fmt.Errorf("newapi refresh: %s", wrapped.Message)
 	}
 	var data struct {
@@ -226,6 +232,42 @@ func (c *Client) RefreshSession(ctx context.Context, ch *connector.Channel, sess
 		Cookie:       nextCookie,
 		ExpiresAt:    expiresAt,
 	}, nil
+}
+
+func siteOrigin(raw string) string {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil {
+		return ""
+	}
+	scheme := strings.ToLower(strings.TrimSpace(u.Scheme))
+	if (scheme != "http" && scheme != "https") || strings.TrimSpace(u.Host) == "" {
+		return ""
+	}
+	return scheme + "://" + u.Host
+}
+
+func isNewAPIRefreshAuthRejectedMessage(msg string) bool {
+	lower := strings.ToLower(strings.TrimSpace(msg))
+	if lower == "" {
+		return false
+	}
+	for _, needle := range []string{
+		"unauthorized",
+		"unauthenticated",
+		"invalid",
+		"expired",
+		"revoked",
+		"未登录",
+		"无权",
+		"过期",
+		"失效",
+		"无效",
+	} {
+		if strings.Contains(lower, needle) {
+			return true
+		}
+	}
+	return false
 }
 
 func isNewAPIKeyOnly(session *connector.AuthSession) bool {

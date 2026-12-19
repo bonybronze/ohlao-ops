@@ -142,6 +142,7 @@ func TestOHLaoRuntimeHotStateRedisPoolReusesAndReconnects(t *testing.T) {
 	var (
 		accepts        atomic.Int32
 		closeAfterNext atomic.Bool
+		closedCh       = make(chan struct{}, 4)
 		storeMu        sync.Mutex
 		kvStore        = map[string]string{}
 	)
@@ -154,7 +155,13 @@ func TestOHLaoRuntimeHotStateRedisPoolReusesAndReconnects(t *testing.T) {
 			}
 			accepts.Add(1)
 			go func(c net.Conn) {
-				defer c.Close()
+				defer func() {
+					_ = c.Close()
+					select {
+					case closedCh <- struct{}{}:
+					default:
+					}
+				}()
 				r := bufio.NewReader(c)
 				for {
 					header, rErr := r.ReadString('\n')
@@ -202,7 +209,7 @@ func TestOHLaoRuntimeHotStateRedisPoolReusesAndReconnects(t *testing.T) {
 					default:
 						_, _ = io.WriteString(c, "-ERR unknown\r\n")
 					}
-					if closeAfterNext.CompareAndSwap(true, false) {
+					if strings.EqualFold(args[0], "GET") && closeAfterNext.CompareAndSwap(true, false) {
 						return
 					}
 				}
@@ -242,7 +249,11 @@ func TestOHLaoRuntimeHotStateRedisPoolReusesAndReconnects(t *testing.T) {
 	}
 
 	// 3. Server closed the idle socket after previous GET; next GET transparently dials a fresh conn and succeeds.
-	time.Sleep(15 * time.Millisecond)
+	select {
+	case <-closedCh:
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for mock redis server to close socket")
+	}
 	gotRecovered, err := ohlaoRuntimeHotStateRedisGet(ctx, cfg, "ops:hot:5m")
 	if err != nil || gotRecovered == nil || gotRecovered.Summary.Requests != 77 {
 		t.Fatalf("expected transparent reconnect on closed pooled conn, got=%+v err=%v", gotRecovered, err)

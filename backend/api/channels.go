@@ -158,6 +158,7 @@ type channelOutput struct {
 	URLAliases              []string                  `json:"url_aliases"`
 	UserID                  string                    `json:"user_id,omitempty"`
 	TokenKind               string                    `json:"token_kind,omitempty"`
+	BalanceDetail           *connector.BalanceDetail  `json:"balance_detail,omitempty"`
 	DuplicateWalletWarnings []channelWalletDupWarning `json:"duplicate_wallet_warnings,omitempty"`
 }
 
@@ -321,6 +322,12 @@ func channelOutputWithUserID(d *Deps, ch storage.Channel, userID string) channel
 		out.URLAliases = []string{}
 	}
 	out.UserID = userID
+	if strings.TrimSpace(ch.LastBalanceDetail) != "" {
+		var detail connector.BalanceDetail
+		if json.Unmarshal([]byte(ch.LastBalanceDetail), &detail) == nil {
+			out.BalanceDetail = &detail
+		}
+	}
 	if d != nil && d.ChannelSvc != nil {
 		if detector, ok := d.ChannelSvc.(interface{ DetectTokenKind(*storage.Channel) string }); ok {
 			out.TokenKind = detector.DetectTokenKind(&ch)

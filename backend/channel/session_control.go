@@ -3,9 +3,11 @@ package channel
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -18,6 +20,60 @@ import (
 // triggers CheckAuth requests to the upstream, cutting redundant /self polling
 // and 429 login storms across concurrent collectors.
 const SessionCheckTTL = 3 * time.Minute
+
+var loginBackoffSchedule = []time.Duration{
+	1 * time.Minute,
+	5 * time.Minute,
+	15 * time.Minute,
+	1 * time.Hour,
+	3 * time.Hour,
+	6 * time.Hour,
+	12 * time.Hour,
+	24 * time.Hour,
+}
+
+func loginBackoffDelay(failures int, cause error) time.Duration {
+	idx := failures - 1
+	if idx < 0 {
+		idx = 0
+	}
+	if idx >= len(loginBackoffSchedule) {
+		idx = len(loginBackoffSchedule) - 1
+	}
+	delay := loginBackoffSchedule[idx]
+	if ra := connector.RetryAfterDuration(cause); ra > delay {
+		if ra > 24*time.Hour {
+			ra = 24 * time.Hour
+		}
+		delay = ra
+	}
+	return delay
+}
+
+func unwrapSessionRetryCause(err error) error {
+	var retryErr *sessionRetryError
+	for errors.As(err, &retryErr) && retryErr.cause != nil {
+		err = retryErr.cause
+		retryErr = nil
+	}
+	return err
+}
+
+func persistedLoginCause(lastErr, kind string) string {
+	trimmed := strings.TrimSpace(lastErr)
+	if idx := strings.Index(trimmed, "立即重试："); idx >= 0 {
+		if rest := strings.TrimSpace(trimmed[idx+len("立即重试："):]); rest != "" {
+			return rest
+		}
+	}
+	if trimmed != "" {
+		return trimmed
+	}
+	if strings.TrimSpace(kind) != "" {
+		return "login backoff (" + strings.TrimSpace(kind) + ")"
+	}
+	return "上次登录失败仍在退避期"
+}
 
 type sessionAttempt struct {
 	mu                  sync.Mutex
@@ -125,8 +181,9 @@ func (s *Service) attemptSession(ctx context.Context, c *storage.Channel, resolv
 
 	// Exclude mutable balances/errors. Only credential and connection changes
 	// release a failed channel early; no credential text is retained in this map.
-	raw, _ := json.Marshal([]any{c.Type, c.SiteURL, c.Username, c.CredentialMode, c.PasswordCipher, c.LoginExtraParams, c.TurnstileEnabled, c.CaptchaConfigID, resolved.ProxyURL})
+	raw, _ := json.Marshal([]any{c.Type, c.SiteURL, c.Username, c.CredentialMode, c.PasswordCipher, c.LoginExtraParams, c.TurnstileEnabled, c.CaptchaConfigID, c.ProxyEnabled, resolved.ProxyURL})
 	fingerprint := sha256.Sum256(raw)
+	fpHex := hex.EncodeToString(fingerprint[:])
 
 	state.mu.Lock()
 	genBefore := state.generation
@@ -134,10 +191,23 @@ func (s *Service) attemptSession(ctx context.Context, c *storage.Channel, resolv
 		state.fingerprint = fingerprint
 		state.failures, state.err = 0, nil
 		state.retryAt = time.Time{}
+		if c.LoginBackoffFp == fpHex && c.LoginFailCount > 0 && c.LoginRetryAt != nil {
+			state.failures = c.LoginFailCount
+			state.retryAt = *c.LoginRetryAt
+			state.err = errors.New(persistedLoginCause(c.LastError, c.LoginFailureKind))
+		}
+	} else if state.failures == 0 && state.retryAt.IsZero() && c.LoginBackoffFp == fpHex && c.LoginFailCount > 0 && c.LoginRetryAt != nil {
+		state.failures = c.LoginFailCount
+		state.retryAt = *c.LoginRetryAt
+		state.err = errors.New(persistedLoginCause(c.LastError, c.LoginFailureKind))
 	}
 	stateErr := state.err
 	retryAt := state.retryAt
 	state.mu.Unlock()
+
+	if c.LoginBackoffFp != "" && c.LoginBackoffFp != fpHex && s.Channels != nil {
+		_ = s.Channels.ClearLoginBackoff(c.ID)
+	}
 
 	if !force && stateErr != nil && time.Now().Before(retryAt) {
 		err := &sessionRetryError{until: retryAt, cause: stateErr}
@@ -165,18 +235,24 @@ func (s *Service) attemptSession(ctx context.Context, c *storage.Channel, resolv
 		state.failures, state.err = 0, nil
 		state.retryAt = time.Time{}
 		state.mu.Unlock()
-		_ = s.Channels.SetLastError(c.ID, "")
+		if s.Channels != nil {
+			_ = s.Channels.ClearLoginBackoff(c.ID)
+			_ = s.Channels.SetLastError(c.ID, "")
+		}
 		return session, nil
 	}
+	cause := unwrapSessionRetryCause(err)
 	state.failures++
-	delay := time.Minute << min(state.failures-1, 4)
-	if delay > 15*time.Minute {
-		delay = 15 * time.Minute
-	}
-	state.retryAt, state.err = time.Now().Add(delay), err
-	retryErr := &sessionRetryError{until: state.retryAt, cause: err}
+	delay := loginBackoffDelay(state.failures, cause)
+	nextRetryAt := time.Now().Add(delay)
+	state.retryAt, state.err = nextRetryAt, cause
+	failCount := state.failures
+	retryErr := &sessionRetryError{until: nextRetryAt, cause: cause}
 	state.mu.Unlock()
-	_ = s.Channels.SetLastError(c.ID, retryErr.Error())
+	if s.Channels != nil {
+		kind := string(connector.ClassifyError(cause))
+		_ = s.Channels.UpdateLoginBackoff(c.ID, failCount, kind, &nextRetryAt, fpHex, retryErr.Error())
+	}
 	progress.Fail(ctx, progress.StageSession, retryErr.Error())
 	return nil, retryErr
 }

@@ -14,7 +14,7 @@ import {
   Webhook,
 } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
-import { decimal, money } from "@/lib/format"
+import { cnyMoney, decimal, money } from "@/lib/format"
 import type {
   CaptchaConfig,
   NotificationChannel,
@@ -302,10 +302,28 @@ export function captchaLabel(type: CaptchaConfig["type"]) {
   return map[type] ?? type;
 }
 
+export function normalizeCaptchaUnit(unit?: string | null, type?: CaptchaConfig["type"], currency?: string | null): "usd" | "cny" | "points" {
+  const candidates = [currency, unit];
+  for (const raw of candidates) {
+    const normalized = (raw ?? "").trim().toLowerCase();
+    if (normalized === "cny" || normalized === "rmb") return "cny";
+    if (normalized === "points" || normalized === "point") return "points";
+    if (normalized === "usd") return "usd";
+  }
+  return type === "yescaptcha" ? "points" : "usd";
+}
+
+export function captchaCurrencyBadgeLabel(item: CaptchaConfig) {
+  const unit = normalizeCaptchaUnit(item.balance_unit, item.type, item.currency);
+  if (unit === "cny") return "CNY ¥";
+  if (unit === "points") return "点数";
+  return "USD $";
+}
+
 export function formatCaptchaBalance(item: CaptchaConfig) {
   if (item.last_balance == null) return "—";
-  if (item.balance_unit === "points") return `${decimal(item.last_balance, 0)} 点`;
-  return money(item.last_balance, { precise: true });
+  const unit = normalizeCaptchaUnit(item.balance_unit, item.type, item.currency);
+  return formatCaptchaSpendValue(item.last_balance, unit);
 }
 
 export function formatCaptchaBalanceSummary(items: CaptchaConfig[]) {
@@ -313,13 +331,15 @@ export function formatCaptchaBalanceSummary(items: CaptchaConfig[]) {
     ? items.filter((item) => item.enabled && item.last_balance != null)
     : items.filter((item) => item.last_balance != null);
   if (candidates.length === 0) return "未获取";
-  const totals = new Map<string, number>();
+  const totals = new Map<"usd" | "cny" | "points", number>();
   for (const item of candidates) {
-    const unit = item.balance_unit === "points" ? "points" : "usd";
+    const unit = normalizeCaptchaUnit(item.balance_unit, item.type, item.currency);
     totals.set(unit, (totals.get(unit) ?? 0) + (item.last_balance ?? 0));
   }
-  return Array.from(totals.entries())
-    .map(([unit, value]) => (unit === "points" ? `${decimal(value, 0)} 点` : money(value, { precise: true })))
+  const order: Array<"usd" | "cny" | "points"> = ["usd", "cny", "points"];
+  return order
+    .filter((unit) => totals.has(unit))
+    .map((unit) => formatCaptchaSpendValue(totals.get(unit), unit))
     .join(" / ");
 }
 
@@ -358,7 +378,7 @@ export function cleanObjectPrefix(prefix: string) {
 }
 
 export function captchaSpendUnit(item: CaptchaConfig) {
-  return item.spend?.spend_unit || item.balance_unit || (item.type === "yescaptcha" ? "points" : "usd");
+  return normalizeCaptchaUnit(item.spend?.spend_unit || item.balance_unit, item.type, item.currency);
 }
 
 export function captchaSpendHint(item: CaptchaConfig) {
@@ -368,13 +388,15 @@ export function captchaSpendHint(item: CaptchaConfig) {
 
 export function formatCaptchaSpendValue(value: number | null | undefined, unit: string) {
   if (value == null || !Number.isFinite(value)) return "—";
-  if (unit === "points") return `${decimal(value, 0)} 点`;
+  const normalized = unit.trim().toLowerCase();
+  if (normalized === "points" || normalized === "point") return `${decimal(value, 0)} 点`;
+  if (normalized === "cny" || normalized === "rmb") return cnyMoney(value, { precise: true });
   return money(value, { precise: true });
 }
 
 export function formatCaptchaSpendSummary(items: CaptchaConfig[], key: "today_spend" | "seven_day_spend" | "total_spend") {
   if (items.length === 0) return "—";
-  const totals = new Map<string, number>();
+  const totals = new Map<"usd" | "cny" | "points", number>();
   let hasStats = false;
   for (const item of items) {
     const unit = captchaSpendUnit(item);
@@ -385,8 +407,10 @@ export function formatCaptchaSpendSummary(items: CaptchaConfig[], key: "today_sp
     }
   }
   if (!hasStats) return "等待快照";
-  return Array.from(totals.entries())
-    .map(([unit, value]) => formatCaptchaSpendValue(value, unit))
+  const order: Array<"usd" | "cny" | "points"> = ["usd", "cny", "points"];
+  return order
+    .filter((unit) => totals.has(unit))
+    .map((unit) => formatCaptchaSpendValue(totals.get(unit), unit))
     .join(" / ");
 }
 

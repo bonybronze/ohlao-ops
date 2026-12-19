@@ -61,6 +61,7 @@ type captchaInput struct {
 	APIKey       string                      `json:"api_key"`
 	Endpoint     string                      `json:"endpoint"`
 	Extra        string                      `json:"extra"`
+	Currency     string                      `json:"currency"`
 	Enabled      bool                        `json:"enabled"`
 	ProxyEnabled bool                        `json:"proxy_enabled"`
 }
@@ -76,12 +77,15 @@ func createCaptcha(c *gin.Context, d *Deps) {
 		fail(c, http.StatusInternalServerError, err)
 		return
 	}
+	currency := storage.NormalizeCaptchaCurrency(in.Currency, in.Type, "")
 	cfg := &storage.CaptchaConfig{
 		Name:         in.Name,
 		Type:         in.Type,
 		APIKeyCipher: key,
 		Endpoint:     in.Endpoint,
 		Extra:        in.Extra,
+		Currency:     currency,
+		BalanceUnit:  currency,
 		Enabled:      in.Enabled,
 		ProxyEnabled: in.ProxyEnabled,
 	}
@@ -131,10 +135,14 @@ func updateCaptcha(c *gin.Context, d *Deps) {
 		fail(c, http.StatusBadRequest, err)
 		return
 	}
+	prevUnit := storage.NormalizeCaptchaCurrency(cfg.Currency, cfg.Type, cfg.BalanceUnit)
+	nextCurrency := storage.NormalizeCaptchaCurrency(in.Currency, in.Type, firstNonEmpty(cfg.Currency, cfg.BalanceUnit))
 	cfg.Name = in.Name
 	cfg.Type = in.Type
 	cfg.Endpoint = in.Endpoint
 	cfg.Extra = in.Extra
+	cfg.Currency = nextCurrency
+	cfg.BalanceUnit = nextCurrency
 	cfg.Enabled = in.Enabled
 	cfg.ProxyEnabled = in.ProxyEnabled
 	if in.APIKey != "" {
@@ -148,6 +156,12 @@ func updateCaptcha(c *gin.Context, d *Deps) {
 	if err := d.Captchas.Update(cfg); err != nil {
 		fail(c, http.StatusInternalServerError, err)
 		return
+	}
+	if nextCurrency != prevUnit {
+		if err := d.Captchas.ReassignSnapshotUnits(cfg.ID, nextCurrency); err != nil {
+			fail(c, http.StatusInternalServerError, err)
+			return
+		}
 	}
 	c.JSON(http.StatusOK, gin.H{"data": cfg})
 }

@@ -30,6 +30,8 @@ const (
 	// TypeWeixiang 微象/未象AI 自研站（weixiangapi.com）：无访问令牌页、无分组无倍率，
 	// 只有开放 API + Bearer yz_ 密钥，能直接拿到型号清单（含单价）与钱包余额。
 	TypeWeixiang ChannelType = "weixiang"
+	// TypeOllama Ollama Cloud 官方云余额接口（GET /api/balance + Bearer API Key）。
+	TypeOllama ChannelType = "ollama"
 )
 
 // Channel 已解密的渠道连接信息，由 channel 层负责构造。
@@ -107,10 +109,24 @@ type AuthSession struct {
 	ExpiresAt    time.Time
 }
 
+// BalanceDetail 保存连接器返回的结构化余额拆分（如 Ollama Cloud 的套餐余额、充值包余额与周期剩余百分比）。
+type BalanceDetail struct {
+	PurchasedUSD        *float64 `json:"purchased_usd,omitempty"`
+	IncludedUSD         *float64 `json:"included_usd,omitempty"`
+	AllowanceUSD        *float64 `json:"allowance_usd,omitempty"`
+	PeriodFrom          string   `json:"period_from,omitempty"`
+	PeriodUntil         string   `json:"period_until,omitempty"`
+	SessionRemainingPct *float64 `json:"session_remaining_pct,omitempty"`
+	SessionResetsAt     string   `json:"session_resets_at,omitempty"`
+	WeeklyRemainingPct  *float64 `json:"weekly_remaining_pct,omitempty"`
+	WeeklyResetsAt      string   `json:"weekly_resets_at,omitempty"`
+}
+
 // BalanceResult 一次余额采集结果。Balance 已经换算成显示单位（一般是 USD 等值）。
 type BalanceResult struct {
 	Balance        float64
 	TotalRecharged *float64
+	Detail         *BalanceDetail
 	SampledAt      time.Time
 }
 

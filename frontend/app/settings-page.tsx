@@ -108,6 +108,8 @@ export default function SettingsPage() {
   const [configSavedPendingApply, setConfigSavedPendingApply] = useState(false)
   const [testingProxy, setTestingProxy] = useState(false)
   const [checkingVersion, setCheckingVersion] = useState(false)
+  const [selfUpdating, setSelfUpdating] = useState(false)
+  const selfUpdatePollRef = useRef<number | null>(null)
   const [creatingBackup, setCreatingBackup] = useState(false)
   const [downloadingBackup, setDownloadingBackup] = useState<string | null>(null)
   const [editingNotification, setEditingNotification] = useState<NotificationChannel | null>(null)
@@ -530,6 +532,83 @@ export default function SettingsPage() {
     }
   }
 
+  useEffect(() => {
+    return () => {
+      if (selfUpdatePollRef.current != null) {
+        window.clearInterval(selfUpdatePollRef.current)
+        selfUpdatePollRef.current = null
+      }
+    }
+  }, [])
+
+  function stopSelfUpdatePolling() {
+    if (selfUpdatePollRef.current != null) {
+      window.clearInterval(selfUpdatePollRef.current)
+      selfUpdatePollRef.current = null
+    }
+  }
+
+  function startSelfUpdatePolling(targetTag: string) {
+    stopSelfUpdatePolling()
+    const startedAt = Date.now()
+    const normalizedTarget = targetTag.replace(/^v/i, "")
+    selfUpdatePollRef.current = window.setInterval(async () => {
+      if (Date.now() - startedAt > 120_000) {
+        stopSelfUpdatePolling()
+        setSelfUpdating(false)
+        toast.warning("等待容器重启超时，请刷新页面确认当前版本")
+        return
+      }
+      try {
+        const result = await apiFetch<AppVersion>("/version?force=1")
+        setVersionInfo(result)
+        appVersion.setData(result)
+        const currentNorm = result.version.replace(/^v/i, "")
+        const state = result.update_status?.state
+        if (currentNorm === normalizedTarget || state === "succeeded") {
+          stopSelfUpdatePolling()
+          setSelfUpdating(false)
+          toast.success(`已成功更新至 ${result.version.startsWith("v") ? result.version : `v${result.version}`}`)
+          refreshGlobal()
+          return
+        }
+        if (state === "failed") {
+          stopSelfUpdatePolling()
+          setSelfUpdating(false)
+          toast.error(result.update_status?.message || "宿主机更新失败，已自动保持或回滚上一版本")
+        }
+      } catch {
+        // Container restart briefly drops HTTP connections; keep polling.
+      }
+    }, 2500)
+  }
+
+  async function handleTriggerSelfUpdate() {
+    const targetTag = versionInfo?.latest_version?.trim()
+    if (!targetTag) return
+    const ok = await confirm({
+      title: `一键更新至 ${targetTag}`,
+      description:
+        "更新由宿主机守护按本次手动点击执行（不会在后台自动升级）：将自动执行数据库 pg_dump 备份、拉取官方镜像并重建 OPS 容器，期间页面会短暂断开约 5–15 秒，失败会自动回滚上一版本。",
+      confirmLabel: `确认更新至 ${targetTag}`,
+      cancelLabel: "取消",
+    })
+    if (!ok) return
+    setSelfUpdating(true)
+    try {
+      const status = await apiFetch<NonNullable<AppVersion["update_status"]>>("/settings/self-update", {
+        method: "POST",
+        body: JSON.stringify({ target_tag: targetTag }),
+      })
+      setVersionInfo((prev) => (prev ? { ...prev, update_status: status } : prev))
+      toast.info(status.message || `已提交更新至 ${targetTag}，正在等待宿主机执行…`)
+      startSelfUpdatePolling(targetTag)
+    } catch (err) {
+      setSelfUpdating(false)
+      toast.error(err instanceof Error ? err.message : "提交一键更新失败")
+    }
+  }
+
   async function handleCheckVersion() {
     setCheckingVersion(true)
     try {
@@ -663,7 +742,9 @@ export default function SettingsPage() {
                 changeSettingsTab={changeSettingsTab}
                 versionInfo={versionInfo}
                 checkingVersion={checkingVersion}
+                selfUpdating={selfUpdating}
                 handleCheckVersion={() => void handleCheckVersion()}
+                handleTriggerSelfUpdate={() => void handleTriggerSelfUpdate()}
                 enabledNotificationCount={enabledNotificationCount}
                 recentFailed={recentFailed}
                 lastSent={lastSent}

@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -26,7 +28,41 @@ const (
 	githubTokenEnv             = "OPS_GITHUB_TOKEN"
 	versionCacheTTL            = 15 * time.Minute
 	versionErrorCacheTTL       = 60 * time.Second
+	updaterReadyFile           = "updater-ready.json"
+	updateRequestFile          = "update-request.json"
+	updateStatusFile           = "update-status.json"
+	selfUpdateStaleTimeout     = 15 * time.Minute
 )
+
+var (
+	releaseTagRE = regexp.MustCompile(`^v[0-9]+\.[0-9]+\.[0-9]+$`)
+	selfUpdateMu sync.Mutex
+)
+
+type selfUpdateStatus struct {
+	RequestID   string `json:"request_id,omitempty"`
+	State       string `json:"state"`
+	TargetTag   string `json:"target_tag,omitempty"`
+	FromVersion string `json:"from_version,omitempty"`
+	Message     string `json:"message,omitempty"`
+	RequestedAt string `json:"requested_at,omitempty"`
+	UpdatedAt   string `json:"updated_at,omitempty"`
+}
+
+type selfUpdateRequest struct {
+	RequestID   string `json:"request_id"`
+	TargetTag   string `json:"target_tag"`
+	FromVersion string `json:"from_version"`
+	RequestedAt string `json:"requested_at"`
+}
+
+type selfUpdateReadyMarker struct {
+	Enabled bool `json:"enabled"`
+}
+
+type selfUpdateTriggerInput struct {
+	TargetTag string `json:"target_tag"`
+}
 
 type versionCacheEntry struct {
 	latest     string
@@ -117,15 +153,17 @@ func resetVersionCache() {
 }
 
 type versionResponse struct {
-	Name            string `json:"name"`
-	Title           string `json:"title"`
-	Author          string `json:"author"`
-	Version         string `json:"version"`
-	LatestVersion   string `json:"latest_version"`
-	UpdateAvailable bool   `json:"update_available"`
-	RepoURL         string `json:"repo_url"`
-	ReleaseURL      string `json:"release_url"`
-	UpdateError     string `json:"update_error"`
+	Name            string            `json:"name"`
+	Title           string            `json:"title"`
+	Author          string            `json:"author"`
+	Version         string            `json:"version"`
+	LatestVersion   string            `json:"latest_version"`
+	UpdateAvailable bool              `json:"update_available"`
+	RepoURL         string            `json:"repo_url"`
+	ReleaseURL      string            `json:"release_url"`
+	UpdateError     string            `json:"update_error"`
+	CanSelfUpdate   bool              `json:"can_self_update"`
+	UpdateStatus    *selfUpdateStatus `json:"update_status,omitempty"`
 }
 
 type githubReleaseResponse struct {
@@ -176,6 +214,7 @@ func buildVersionResponse(ctx context.Context, d *Deps, force bool) versionRespo
 		Version: global.VERSION,
 		RepoURL: repoURL,
 	}
+	attachSelfUpdateMetadata(&resp, d)
 
 	versionCacheMu.Lock()
 	if !force {
@@ -428,4 +467,204 @@ func parseVersion(v string) ([3]int, bool) {
 		out[i] = n
 	}
 	return out, true
+}
+
+func selfUpdateDataDir(d *Deps) string {
+	if d == nil || d.Runtime == nil {
+		return ""
+	}
+	cfgPath := strings.TrimSpace(d.Runtime.ConfigPath())
+	if cfgPath == "" {
+		return ""
+	}
+	dir := filepath.Dir(cfgPath)
+	if dir == "" || dir == "." {
+		return ""
+	}
+	return dir
+}
+
+func canSelfUpdate(d *Deps) bool {
+	dir := selfUpdateDataDir(d)
+	if dir == "" {
+		return false
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, updaterReadyFile))
+	if err != nil {
+		return false
+	}
+	var marker selfUpdateReadyMarker
+	if err := json.Unmarshal(raw, &marker); err != nil {
+		return false
+	}
+	return marker.Enabled
+}
+
+func isSelfUpdateActiveState(state string) bool {
+	switch strings.ToLower(strings.TrimSpace(state)) {
+	case "queued", "pulling", "deploying":
+		return true
+	default:
+		return false
+	}
+}
+
+func readSelfUpdateStatus(d *Deps) *selfUpdateStatus {
+	dir := selfUpdateDataDir(d)
+	if dir == "" {
+		return nil
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, updateStatusFile))
+	if err != nil {
+		return nil
+	}
+	var status selfUpdateStatus
+	if err := json.Unmarshal(raw, &status); err != nil {
+		return nil
+	}
+	status.State = strings.ToLower(strings.TrimSpace(status.State))
+	if status.State == "" {
+		return nil
+	}
+	if isSelfUpdateActiveState(status.State) {
+		if status.TargetTag != "" && !isVersionNewer(status.TargetTag, global.VERSION) {
+			status.State = "succeeded"
+			if strings.TrimSpace(status.Message) == "" || strings.Contains(status.Message, "正在") || strings.Contains(status.Message, "已提交") {
+				status.Message = fmt.Sprintf("已更新至 %s", status.TargetTag)
+			}
+			return &status
+		}
+		tsRaw := strings.TrimSpace(status.UpdatedAt)
+		if tsRaw == "" {
+			tsRaw = strings.TrimSpace(status.RequestedAt)
+		}
+		if ts, err := time.Parse(time.RFC3339, tsRaw); err == nil && time.Since(ts) > selfUpdateStaleTimeout {
+			status.State = "failed"
+			status.Message = "宿主机更新器超时未响应，请检查 ops-self-update.path 服务状态"
+		}
+	}
+	return &status
+}
+
+func attachSelfUpdateMetadata(resp *versionResponse, d *Deps) {
+	if resp == nil {
+		return
+	}
+	resp.CanSelfUpdate = canSelfUpdate(d)
+	resp.UpdateStatus = readSelfUpdateStatus(d)
+}
+
+func normalizeReleaseTag(raw string) (string, bool) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "", false
+	}
+	if !strings.HasPrefix(trimmed, "v") {
+		trimmed = "v" + trimmed
+	}
+	if !releaseTagRE.MatchString(trimmed) {
+		return "", false
+	}
+	return trimmed, true
+}
+
+func writeJSONAtomic(path string, v any, perm os.FileMode) error {
+	data, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		return err
+	}
+	data = append(data, '\n')
+	tmpPath := fmt.Sprintf("%s.tmp-%d", path, time.Now().UnixNano())
+	if err := os.WriteFile(tmpPath, data, perm); err != nil {
+		return err
+	}
+	if err := os.Rename(tmpPath, path); err != nil {
+		_ = os.Remove(tmpPath)
+		return err
+	}
+	return nil
+}
+
+func triggerSelfUpdate(c *gin.Context, d *Deps) {
+	if !canSelfUpdate(d) {
+		fail(c, http.StatusBadRequest, errors.New("当前实例未启用宿主机一键更新守护（ops-self-update.path），请使用升级命令或先执行 install-host-updater.sh"))
+		return
+	}
+	dir := selfUpdateDataDir(d)
+	if dir == "" {
+		fail(c, http.StatusBadRequest, errors.New("未解析到数据目录，无法提交一键更新请求"))
+		return
+	}
+
+	var in selfUpdateTriggerInput
+	if c.Request != nil && c.Request.Body != nil {
+		if err := c.ShouldBindJSON(&in); err != nil && !errors.Is(err, io.EOF) {
+			fail(c, http.StatusBadRequest, err)
+			return
+		}
+	}
+
+	selfUpdateMu.Lock()
+	defer selfUpdateMu.Unlock()
+
+	if existing := readSelfUpdateStatus(d); existing != nil && isSelfUpdateActiveState(existing.State) {
+		fail(c, http.StatusConflict, fmt.Errorf("已有更新任务正在执行（%s，状态：%s）", existing.TargetTag, existing.State))
+		return
+	}
+
+	ver := buildVersionResponse(c.Request.Context(), d, true)
+	if strings.TrimSpace(ver.UpdateError) != "" {
+		fail(c, http.StatusBadGateway, fmt.Errorf("检测最新版本失败：%s", ver.UpdateError))
+		return
+	}
+	latestTag, ok := normalizeReleaseTag(ver.LatestVersion)
+	if !ok {
+		fail(c, http.StatusBadGateway, fmt.Errorf("最新版本号格式不受支持：%q", ver.LatestVersion))
+		return
+	}
+	targetTag := latestTag
+	if strings.TrimSpace(in.TargetTag) != "" {
+		normalized, valid := normalizeReleaseTag(in.TargetTag)
+		if !valid {
+			fail(c, http.StatusBadRequest, fmt.Errorf("目标版本格式不合法：%q", in.TargetTag))
+			return
+		}
+		if normalized != latestTag {
+			fail(c, http.StatusBadRequest, fmt.Errorf("仅允许更新至官方最新版本 %s（收到 %s）", latestTag, normalized))
+			return
+		}
+		targetTag = normalized
+	}
+	if !isVersionNewer(targetTag, global.VERSION) {
+		fail(c, http.StatusConflict, fmt.Errorf("当前版本 v%s 已是最新（目标 %s）", strings.TrimPrefix(global.VERSION, "v"), targetTag))
+		return
+	}
+
+	nowStr := time.Now().UTC().Format(time.RFC3339)
+	reqID := fmt.Sprintf("upd-%d", time.Now().UnixNano())
+	status := selfUpdateStatus{
+		RequestID:   reqID,
+		State:       "queued",
+		TargetTag:   targetTag,
+		FromVersion: global.VERSION,
+		Message:     fmt.Sprintf("已提交更新至 %s，正在唤醒宿主机更新器…", targetTag),
+		RequestedAt: nowStr,
+		UpdatedAt:   nowStr,
+	}
+	reqPayload := selfUpdateRequest{
+		RequestID:   reqID,
+		TargetTag:   targetTag,
+		FromVersion: global.VERSION,
+		RequestedAt: nowStr,
+	}
+
+	if err := writeJSONAtomic(filepath.Join(dir, updateStatusFile), status, 0o644); err != nil {
+		fail(c, http.StatusInternalServerError, fmt.Errorf("写入更新状态失败：%w", err))
+		return
+	}
+	if err := writeJSONAtomic(filepath.Join(dir, updateRequestFile), reqPayload, 0o644); err != nil {
+		fail(c, http.StatusInternalServerError, fmt.Errorf("写入更新请求失败：%w", err))
+		return
+	}
+	c.JSON(http.StatusAccepted, gin.H{"data": status})
 }

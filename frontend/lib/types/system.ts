@@ -281,6 +281,16 @@ export interface SystemBackupCreateResult {
   status: SystemBackupStatus
 }
 
+export interface SelfUpdateStatus {
+  request_id?: string
+  state: "idle" | "queued" | "pulling" | "deploying" | "succeeded" | "failed" | string
+  target_tag?: string
+  from_version?: string
+  message?: string
+  requested_at?: string
+  updated_at?: string
+}
+
 export interface AppVersion {
   name: string
   title: string
@@ -291,6 +301,8 @@ export interface AppVersion {
   repo_url?: string
   release_url?: string
   update_error?: string
+  can_self_update?: boolean
+  update_status?: SelfUpdateStatus | null
 }
 
 export interface ApplyConfigResult {

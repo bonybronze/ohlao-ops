@@ -1,10 +1,36 @@
 package storage
 
 import (
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
 )
+
+func NormalizeCaptchaCurrency(raw string, providerType CaptchaProviderType, fallbackUnit string) string {
+	parse := func(v string) string {
+		switch strings.ToLower(strings.TrimSpace(v)) {
+		case "usd", "$":
+			return "usd"
+		case "cny", "rmb", "¥":
+			return "cny"
+		case "points", "point", "pts":
+			return "points"
+		default:
+			return ""
+		}
+	}
+	if u := parse(raw); u != "" {
+		return u
+	}
+	if u := parse(fallbackUnit); u != "" {
+		return u
+	}
+	if providerType == CaptchaYesCaptcha {
+		return "points"
+	}
+	return "usd"
+}
 
 type Captchas struct{ db *gorm.DB }
 
@@ -48,10 +74,11 @@ func (r *Captchas) Delete(id uint) error {
 }
 
 func (r *Captchas) UpdateBalance(id uint, balance *float64, unit string, errText string, at time.Time) error {
+	normalizedUnit := strings.ToLower(strings.TrimSpace(unit))
 	return r.db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Model(&CaptchaConfig{}).Where("id = ?", id).Updates(map[string]any{
 			"last_balance":  balance,
-			"balance_unit":  unit,
+			"balance_unit":  normalizedUnit,
 			"balance_at":    at,
 			"balance_error": errText,
 		}).Error; err != nil {
@@ -63,10 +90,23 @@ func (r *Captchas) UpdateBalance(id uint, balance *float64, unit string, errText
 		return tx.Create(&CaptchaBalanceSnapshot{
 			CaptchaConfigID: id,
 			Balance:         *balance,
-			Unit:            unit,
+			Unit:            normalizedUnit,
 			SampledAt:       at,
 		}).Error
 	})
+}
+
+// ReassignSnapshotUnits updates unit tags on historical balance snapshots for a
+// captcha config without altering any recorded balance numbers (e.g. fixing a
+// 2Captcha RMB account that was previously stored as "usd").
+func (r *Captchas) ReassignSnapshotUnits(id uint, unit string) error {
+	normalizedUnit := strings.ToLower(strings.TrimSpace(unit))
+	if normalizedUnit == "" {
+		return nil
+	}
+	return r.db.Model(&CaptchaBalanceSnapshot{}).
+		Where("captcha_config_id = ?", id).
+		Update("unit", normalizedUnit).Error
 }
 
 func (r *Captchas) SpendStats(id uint, now time.Time) (*CaptchaSpendStats, error) {
@@ -109,14 +149,16 @@ func computeCaptchaSpendStats(snapshots []CaptchaBalanceSnapshot, now time.Time)
 	if len(snapshots) == 0 {
 		return stats
 	}
-	stats.SpendUnit = snapshots[len(snapshots)-1].Unit
+	stats.SpendUnit = strings.ToLower(strings.TrimSpace(snapshots[len(snapshots)-1].Unit))
 	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 	sevenDayStart := now.AddDate(0, 0, -7)
 
 	for i := 1; i < len(snapshots); i++ {
 		prev := snapshots[i-1]
 		cur := snapshots[i]
-		if prev.Unit != cur.Unit {
+		prevUnit := strings.ToLower(strings.TrimSpace(prev.Unit))
+		curUnit := strings.ToLower(strings.TrimSpace(cur.Unit))
+		if prevUnit != curUnit {
 			continue
 		}
 		spend := prev.Balance - cur.Balance
@@ -134,7 +176,7 @@ func computeCaptchaSpendStats(snapshots []CaptchaBalanceSnapshot, now time.Time)
 		stats.LastSpend = &spendCopy
 		lastAt := cur.SampledAt
 		stats.LastSpendAt = &lastAt
-		stats.SpendUnit = cur.Unit
+		stats.SpendUnit = curUnit
 	}
 	return stats
 }
