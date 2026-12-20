@@ -4,7 +4,6 @@ import {
   AlertTriangle,
   ArrowRightLeft,
   Calculator,
-  CheckCircle2,
   Download,
   Eye,
   LoaderCircle,
@@ -215,18 +214,35 @@ export function ClosedClosuresTableCard({
                     <p className="font-medium">{item.business_date}</p>
                     <p className="text-xs text-muted-foreground">核对账 {relativeTime(item.updated_at)}</p>
                     {!raw ? (
-                      <Badge variant="outline" className="mt-1 h-5 text-[0.75rem] text-muted-foreground">{frozenRaw ? "首采失败" : "待采原始账"}</Badge>
+                      <Badge
+                        variant={frozenRaw ? "warning" : "outline"}
+                        className="mt-1.5 rounded-full px-2 py-[2px]"
+                      >
+                        <span
+                          className={cn(
+                            "size-1.5 shrink-0 rounded-full",
+                            frozenRaw ? "bg-amber-500 shadow-[0_0_0_2.5px_rgba(245,158,11,0.20)]" : "bg-muted-foreground/55",
+                          )}
+                          aria-hidden="true"
+                        />
+                        {frozenRaw ? "首采失败" : "待采原始账"}
+                      </Badge>
                     ) : mismatch ? (
-                      <Badge variant="outline" className="mt-1 h-5 border-danger/40 bg-danger/5 text-[0.75rem] text-danger">
-                        <AlertTriangle className="mr-1 size-3" />数据不一致
+                      <Badge variant="danger" className="mt-1.5 px-2 py-[2px]">
+                        <AlertTriangle className="size-3 shrink-0 stroke-[2.2]" />
+                        数据不一致
                       </Badge>
                     ) : (
                       <Badge
-                        variant="outline"
-                        className="mt-1 h-5 border-success/30 text-[0.75rem] text-success"
+                        variant="success"
+                        className="mt-1.5 px-2 py-[2px]"
                         title={usingLatestBaseline ? "首采部分失败，已按最新完整重采结果核对一致" : undefined}
                       >
-                        <CheckCircle2 className="mr-1 size-3" />{usingLatestBaseline ? "补采已一致" : "两账一致"}
+                        <span
+                          className="size-1.5 shrink-0 rounded-full bg-emerald-500 shadow-[0_0_0_2.5px_rgba(16,185,129,0.22)] dark:bg-emerald-400"
+                          aria-hidden="true"
+                        />
+                        {usingLatestBaseline ? "补采已一致" : "两账一致"}
                       </Badge>
                     )}
                     {frozenRaw ? (

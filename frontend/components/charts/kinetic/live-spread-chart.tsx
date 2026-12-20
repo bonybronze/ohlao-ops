@@ -632,9 +632,12 @@ export const UiLiveSpreadChart = memo(function UiLiveSpreadChart({
     }
     const maxLabels = 8
     const step = Math.max(1, Math.ceil((points.length - 1) / (maxLabels - 1)))
+    const minTailGap = Math.max(1, Math.ceil(step * 0.65))
     const items: Array<{ x: number; label: string }> = []
     for (let i = 0; i < points.length; i += 1) {
-      if (i % step === 0 || i === points.length - 1) {
+      const isLast = i === points.length - 1
+      const isRegular = i % step === 0 && (points.length - 1 - i) >= minTailGap
+      if (isRegular || isLast) {
         items.push({
           x: PAD.l + (i / (points.length - 1)) * plotW,
           label: points[i].label,

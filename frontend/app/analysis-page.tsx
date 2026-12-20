@@ -250,6 +250,18 @@ export default function AnalysisPage() {
     ? (billing?.today_profit ?? 0)
     : (summary?.operating_profit ?? 0)
   const accrualReady = analysisRange === "today" ? Boolean(billing) : Boolean(summary)
+  const accrualChannelCost = analysisRange === "today"
+    ? (billing?.today_actual_cost ?? 0)
+    : (summary?.channel_cost ?? 0)
+  const accrualExternalCost = analysisRange === "today"
+    ? null
+    : (summary?.external_cost ?? 0)
+  const accrualAdminUsage = analysisRange === "today"
+    ? (billing?.today_internal_billed_cost ?? 0)
+    : (summary?.administrator_cost ?? 0)
+  const accrualRequests = analysisRange === "today"
+    ? (billing?.today_requests ?? 0)
+    : channelSummary.reduce((sum, item) => sum + (item.requests ?? 0), 0)
   const { costNotice, profitRate: accrualMarginRate } = analysisRange === "today"
     ? todayMargin(billing, currentRateMonitor?.business_channels ?? [])
     : { costNotice: null, profitRate: summary?.profit_rate }
@@ -414,7 +426,7 @@ export default function AnalysisPage() {
             <div className="min-w-0">
               <p className="text-[11.5px] text-muted-foreground">消耗计费收入</p>
               <p className="mt-1.5 font-mono text-[1.4rem] font-medium leading-none tracking-[-0.03em] text-foreground tabular-nums">
-                {accrualReady ? money(accrualRevenue, { precise: true }) : "—"}
+                {accrualReady ? <RollingNumber value={money(accrualRevenue, { precise: true })} /> : "—"}
               </p>
               <p className="mt-1.5 truncate text-[11px] text-muted-foreground">
                 外部客户按量计费
@@ -423,7 +435,7 @@ export default function AnalysisPage() {
             <div className="min-w-0">
               <p className="text-[11.5px] text-muted-foreground">消耗对应成本</p>
               <p className="mt-1.5 font-mono text-[1.4rem] font-medium leading-none tracking-[-0.03em] text-foreground tabular-nums">
-                {accrualReady ? money(accrualCost, { precise: true }) : "—"}
+                {accrualReady ? <RollingNumber value={money(accrualCost, { precise: true })} /> : "—"}
               </p>
               <p className="mt-1.5 truncate text-[11px] text-muted-foreground">
                 {analysisRange === "today" ? "上游渠道实时扣减" : "渠道采购与外购合计"}
@@ -437,7 +449,7 @@ export default function AnalysisPage() {
                   costNotice ? "text-warning" : accrualProfit < 0 ? "text-danger" : "text-foreground",
                 )}
               >
-                {accrualReady ? money(accrualProfit, { precise: true }) : "—"}
+                {accrualReady ? <RollingNumber value={money(accrualProfit, { precise: true })} /> : "—"}
               </p>
               {costNotice ? (
                 <p className="mt-1.5 text-[11px] text-warning">{costNotice}</p>
@@ -449,43 +461,113 @@ export default function AnalysisPage() {
             </div>
           </div>
 
-          <div className="mt-auto space-y-3 border-t border-border/55 pt-3.5">
+          <div className="flex flex-1 flex-col justify-between gap-3 border-t border-border/55 pt-3.5">
             {!costNotice && (accrualRevenue > 0 || accrualCost > 0) ? (() => {
               const denom = Math.max(accrualRevenue, accrualCost, 0.01)
               const costPct = Math.min(100, (accrualCost / denom) * 100)
               const profitPct = accrualProfit > 0 ? Math.max(0, 100 - costPct) : 0
               return (
                 <div className="space-y-2">
-                  <div className="flex h-2 w-full gap-[2px] overflow-hidden rounded-full bg-muted/60" aria-hidden="true">
+                  <div
+                    className="flex h-[3px] w-full gap-[1.5px] overflow-hidden rounded-full bg-muted/55"
+                    role="img"
+                    aria-label={`成本占营收 ${costPct.toFixed(1)}%，${accrualProfit >= 0 ? `留存毛利 ${profitPct.toFixed(1)}%` : "成本倒挂"}`}
+                  >
                     <span
-                      className={cn("h-full rounded-full", accrualProfit < 0 ? "bg-danger/85" : "bg-muted-foreground/45")}
+                      className={cn(
+                        "h-full rounded-full transition-[width] duration-300 ease-out",
+                        accrualProfit < 0 ? "bg-danger/85" : "bg-muted-foreground/45",
+                      )}
                       style={{ width: `${costPct}%` }}
                     />
                     {profitPct > 0 ? (
-                      <span className="h-full rounded-full bg-emerald-500/85" style={{ width: `${profitPct}%` }} />
+                      <span
+                        className="h-full rounded-full bg-success/85 transition-[width] duration-300 ease-out"
+                        style={{ width: `${profitPct}%` }}
+                      />
                     ) : null}
                   </div>
                   <div className="flex items-center justify-between font-mono text-[11px] text-muted-foreground tabular-nums">
-                    <span>成本占营收 {costPct.toFixed(1)}%</span>
-                    <span className={accrualProfit < 0 ? "text-danger" : "text-emerald-600 dark:text-emerald-400"}>
-                      {accrualProfit >= 0 ? `留存毛利 ${profitPct.toFixed(1)}%` : "成本倒挂"}
+                    <span className="inline-flex items-baseline gap-1">
+                      <span>成本占营收</span>
+                      <RollingNumber value={`${costPct.toFixed(1)}%`} className="text-foreground" />
+                    </span>
+                    <span className={cn("inline-flex items-baseline gap-1", accrualProfit < 0 ? "text-danger" : "text-success")}>
+                      {accrualProfit >= 0 ? (
+                        <>
+                          <span>留存毛利</span>
+                          <RollingNumber value={`${profitPct.toFixed(1)}%`} />
+                        </>
+                      ) : (
+                        "成本倒挂"
+                      )}
                     </span>
                   </div>
                 </div>
               )
             })() : costNotice ? (
               <div className="space-y-2">
-                <div className="flex h-2 w-full overflow-hidden rounded-full bg-muted/55" aria-hidden="true">
-                  <span className="h-full w-full rounded-full bg-amber-500/20" />
+                <div className="flex h-[3px] w-full overflow-hidden rounded-full bg-muted/55" aria-hidden="true">
+                  <span className="h-full w-full rounded-full bg-warning/35" />
                 </div>
                 <div className="flex items-center justify-between font-mono text-[11px] text-muted-foreground tabular-nums">
                   <span>待全部渠道补采后计算完整成本占比</span>
                   <span className="text-warning">实时校验中</span>
                 </div>
               </div>
+            ) : accrualReady ? (
+              <div className="space-y-2">
+                <div className="flex h-[3px] w-full overflow-hidden rounded-full bg-muted/55" aria-hidden="true" />
+                <div className="flex items-center justify-between font-mono text-[11px] text-muted-foreground tabular-nums">
+                  <span>当前时段暂无客户按量扣费</span>
+                  <span>等待请求产生</span>
+                </div>
+              </div>
             ) : null}
 
-            <div className="grid grid-cols-2 divide-x divide-border/55 rounded-[var(--ui-radius)] border border-border/60 bg-muted/20 py-2.5 text-[11px]">
+            {accrualReady ? (
+              <dl className="divide-y divide-border/50 border-y border-border/50 text-[11.5px]">
+                <div className="flex items-center justify-between gap-3 py-2">
+                  <dt className="text-muted-foreground">上游渠道扣减</dt>
+                  <dd className="flex items-baseline gap-2 font-mono tabular-nums">
+                    <span className="font-medium text-foreground">{money(accrualChannelCost)}</span>
+                    <span className="text-[11px] text-muted-foreground">
+                      {!costNotice && accrualRevenue > 0
+                        ? `占营收 ${((accrualChannelCost / accrualRevenue) * 100).toFixed(1)}%`
+                        : analysisRange === "today"
+                          ? "实时扣减"
+                          : "已结渠道"}
+                    </span>
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-3 py-2">
+                  <dt className="text-muted-foreground">外购与固定分摊</dt>
+                  <dd className="flex items-baseline gap-2 font-mono tabular-nums">
+                    <span className={cn("font-medium", accrualExternalCost == null ? "text-muted-foreground" : "text-foreground")}>
+                      {accrualExternalCost == null ? "实时口径不含" : money(accrualExternalCost)}
+                    </span>
+                    <span className="text-[11px] text-muted-foreground">
+                      {accrualExternalCost == null
+                        ? "日结账本计入"
+                        : accrualRevenue > 0
+                          ? `占营收 ${((accrualExternalCost / accrualRevenue) * 100).toFixed(1)}%`
+                          : "本账期无分摊"}
+                    </span>
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-3 py-2">
+                  <dt className="text-muted-foreground">管理员内部用量</dt>
+                  <dd className="flex items-baseline gap-2 font-mono tabular-nums">
+                    <span className="font-medium text-foreground">{money(accrualAdminUsage)}</span>
+                    <span className="text-[11px] text-muted-foreground">
+                      {accrualRequests > 0 ? `${accrualRequests.toLocaleString()} 次客户请求` : "独立于客户收入"}
+                    </span>
+                  </dd>
+                </div>
+              </dl>
+            ) : null}
+
+            <div className="mt-auto grid grid-cols-2 divide-x divide-border/55 rounded-[var(--ui-radius)] border border-border/60 bg-muted/20 py-2.5 text-[11px]">
               <div className="px-3">
                 <p className="text-muted-foreground">核算口径</p>
                 <p className="mt-0.5 font-medium text-foreground">

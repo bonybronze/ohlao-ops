@@ -1,6 +1,7 @@
 "use client"
 
 import { memo, useMemo, useState } from "react"
+import { UiBulletBar } from "@ai-design-system/react/core"
 import {
   Activity,
   Bot,
@@ -376,19 +377,22 @@ export function HeartbeatMatrixPanel({
   const dbHealthy = server ? server.db_ok !== false : true
 
   return (
-    <div className="flex flex-1 flex-col justify-between rounded-lg border border-border/75 bg-muted/15 p-3">
+    <div className="flex flex-1 flex-col gap-3 rounded-[var(--ui-radius)] border border-border/75 bg-muted/15 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
           <Bot className="size-3.5 text-brand" />
           <span>守护任务心跳</span>
           {items.length > 0 ? (
-            <Badge
-              variant="outline"
-              className={cn(
-                "px-1.5 py-0 text-[0.75rem]",
-                failedCount > 0 ? "border-danger/30 text-danger" : "border-success/30 text-success",
-              )}
-            >
+            <Badge variant={failedCount > 0 ? "danger" : "success"} className="px-2 py-[1px]">
+              <span
+                className={cn(
+                  "size-1.5 shrink-0 rounded-full",
+                  failedCount > 0
+                    ? "bg-danger shadow-[0_0_0_2px_color-mix(in_srgb,var(--danger)_22%,transparent)]"
+                    : "bg-emerald-500 shadow-[0_0_0_2px_rgba(16,185,129,0.22)] dark:bg-emerald-400",
+                )}
+                aria-hidden="true"
+              />
               {okCount}/{items.length} 正常
             </Badge>
           ) : null}
@@ -401,11 +405,11 @@ export function HeartbeatMatrixPanel({
       </div>
 
       {items.length === 0 && !server ? (
-        <div className="mt-2.5 flex flex-1 items-center justify-center rounded-md border border-dashed border-border/70 py-6 text-xs text-muted-foreground">
+        <div className="flex flex-1 items-center justify-center rounded-md border border-dashed border-border/70 py-6 text-xs text-muted-foreground">
           暂无任务心跳
         </div>
       ) : (
-        <div className="mt-2.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2 2xl:grid-cols-3">
+        <div className="grid flex-1 auto-rows-fr grid-cols-1 gap-2 sm:grid-cols-2 2xl:grid-cols-3">
           {items.map((item) => {
             const failed = Boolean(
               item.last_error_at && (!item.last_success_at || new Date(item.last_error_at) > new Date(item.last_success_at)),
@@ -417,22 +421,39 @@ export function HeartbeatMatrixPanel({
                 key={item.job_name}
                 title={item.last_error || item.last_result || jobName(item.job_name)}
                 className={cn(
-                  "flex min-w-0 items-center justify-between gap-2 rounded-md border px-2.5 py-1.5",
-                  failed ? "border-danger/35 bg-danger/5" : "border-border/70 bg-background/65",
+                  "flex min-w-0 flex-col justify-between gap-1.5 rounded-[var(--ui-radius)] border px-3 py-2.5",
+                  failed ? "border-danger/35 bg-danger/5" : "border-border/70 bg-background/70",
                 )}
               >
-                <span className="flex min-w-0 items-center gap-1.5">
-                  <span className={cn("size-1.5 shrink-0 rounded-full", failed ? "bg-danger" : "bg-success")} />
-                  <span className="truncate text-xs font-medium text-foreground">{jobName(item.job_name)}</span>
-                </span>
-                <span
+                <div className="flex min-w-0 items-center justify-between gap-2">
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <span
+                      className={cn(
+                        "size-1.5 shrink-0 rounded-full",
+                        failed
+                          ? "bg-danger shadow-[0_0_0_2.5px_color-mix(in_srgb,var(--danger)_20%,transparent)]"
+                          : "bg-emerald-500 shadow-[0_0_0_2.5px_rgba(16,185,129,0.20)]",
+                      )}
+                    />
+                    <span className="truncate text-xs font-medium text-foreground">{jobName(item.job_name)}</span>
+                  </span>
+                  <span
+                    className={cn(
+                      "shrink-0 font-mono text-[10.5px] tabular-nums",
+                      failed ? "text-danger" : "text-emerald-600 dark:text-emerald-400",
+                    )}
+                  >
+                    {failed ? "异常" : ms(item.last_duration_ms)}
+                  </span>
+                </div>
+                <p
                   className={cn(
-                    "max-w-[54%] shrink-0 truncate font-mono text-[0.75rem] tabular-nums",
+                    "truncate font-mono text-[11px] tabular-nums",
                     failed ? "text-danger" : "text-muted-foreground",
                   )}
                 >
-                  {statusText}
-                </span>
+                  {failed ? statusText : `最近执行 · ${timeLabel}`}
+                </p>
               </div>
             )
           })}
@@ -440,22 +461,39 @@ export function HeartbeatMatrixPanel({
           {server ? (
             <div
               className={cn(
-                "flex min-w-0 items-center justify-between gap-2 rounded-md border px-2.5 py-1.5",
-                dbHealthy ? "border-border/70 bg-background/65" : "border-danger/35 bg-danger/5",
+                "flex min-w-0 flex-col justify-between gap-1.5 rounded-[var(--ui-radius)] border px-3 py-2.5",
+                dbHealthy ? "border-border/70 bg-background/70" : "border-danger/35 bg-danger/5",
               )}
             >
-              <span className="flex min-w-0 items-center gap-1.5">
-                <span className={cn("size-1.5 shrink-0 rounded-full", dbHealthy ? "bg-success" : "bg-danger")} />
-                <span className="truncate text-xs font-medium text-foreground">并发队列 / PG</span>
-              </span>
-              <span
+              <div className="flex min-w-0 items-center justify-between gap-2">
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <span
+                    className={cn(
+                      "size-1.5 shrink-0 rounded-full",
+                      dbHealthy
+                        ? "bg-emerald-500 shadow-[0_0_0_2.5px_rgba(16,185,129,0.20)]"
+                        : "bg-danger shadow-[0_0_0_2.5px_color-mix(in_srgb,var(--danger)_20%,transparent)]",
+                    )}
+                  />
+                  <span className="truncate text-xs font-medium text-foreground">并发队列 / PG</span>
+                </span>
+                <span
+                  className={cn(
+                    "shrink-0 font-mono text-[10.5px] tabular-nums",
+                    dbHealthy ? "text-emerald-600 dark:text-emerald-400" : "text-danger",
+                  )}
+                >
+                  {dbHealthy ? "健康" : "异常"}
+                </span>
+              </div>
+              <p
                 className={cn(
-                  "shrink-0 font-mono text-[0.75rem] tabular-nums",
+                  "truncate font-mono text-[11px] tabular-nums",
                   dbHealthy ? "text-muted-foreground" : "text-danger",
                 )}
               >
                 {dbHealthy ? `队列 ${compact(server.concurrency_queue_depth)} · 活跃 ${compact(dbActive)}` : "PG 异常"}
-              </span>
+              </p>
             </div>
           ) : null}
         </div>
@@ -584,10 +622,10 @@ export const GroupTable = memo(function GroupTable({
                         </div>
                       </div>
 
-                      <div className="h-1 w-full overflow-hidden rounded-full bg-muted/60" aria-hidden="true">
+                      <div className="h-[3px] w-full overflow-hidden rounded-full bg-muted/55" aria-hidden="true">
                         {sharePct > 0 ? (
                           <div
-                            className={cn("h-full rounded-full", hasErr ? "bg-danger/75" : "bg-brand/75")}
+                            className={cn("h-full rounded-full transition-[width] duration-300 ease-out", hasErr ? "bg-danger/80" : "bg-brand/80")}
                             style={{ width: `${sharePct}%` }}
                           />
                         ) : null}
@@ -626,7 +664,6 @@ export const GroupTable = memo(function GroupTable({
                   {safeGroups.map((g) => {
                     const noSample = g.has_sample === false
                     const reqs = noSample ? 0 : Math.max(0, g.requests ?? 0)
-                    const sharePct = reqs > 0 ? Math.max(4, Math.min(100, Math.round((reqs / maxRequests) * 100))) : 0
                     return (
                       <TableRow key={`${g.group_id ?? "none"}-${g.group_name}`}>
                         <TableCell className="pl-4">
@@ -640,14 +677,15 @@ export const GroupTable = memo(function GroupTable({
                           </div>
                         </TableCell>
                         <TableCell>
-                          <div className="h-2 w-full max-w-36 overflow-hidden rounded-full bg-muted/60">
-                            {sharePct > 0 ? (
-                              <div
-                                className={cn("h-full rounded-full", g.errors > 0 ? "bg-danger/75" : "bg-brand/75")}
-                                style={{ width: `${sharePct}%` }}
-                              />
-                            ) : null}
-                          </div>
+                          <UiBulletBar
+                            label={`${g.group_name} 流量占比`}
+                            value={reqs}
+                            max={maxRequests}
+                            formattedValue=""
+                            tone={g.errors > 0 ? "danger" : "accent"}
+                            compact
+                            className="max-w-36 gap-0 [&_.ui-bullet-head]:sr-only [&_.ui-bullet-track]:h-[3px] [&_.ui-bullet-track]:rounded-full [&_.ui-bullet-track]:bg-muted/55 [&_.ui-bullet-track]:shadow-none [&_.ui-bullet-fill]:inset-y-0 [&_.ui-bullet-fill]:rounded-full"
+                          />
                         </TableCell>
                         <TableCell className="text-right font-mono text-sm tabular-nums">
                           {noSample ? <span className="text-muted-foreground">无样本</span> : compact(reqs)}

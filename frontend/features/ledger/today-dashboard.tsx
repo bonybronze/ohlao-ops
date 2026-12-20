@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
-import { RefreshCw } from "lucide-react"
-import { UiCraftCard, UiStackedDeckCard } from "@ai-design-system/react/core"
+import { ChevronDown, RefreshCw } from "lucide-react"
+import { UiCraftCard } from "@ai-design-system/react/core"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -57,38 +57,101 @@ export function OwnedPoolFinancePanel({
   compact?: boolean
 }) {
   const [expanded, setExpanded] = useState(!compact)
+  const [hasOpened, setHasOpened] = useState(!compact)
+
+  function handleToggleExpanded() {
+    setExpanded((prev) => {
+      const next = !prev
+      if (next) setHasOpened(true)
+      return next
+    })
+  }
+
   if (compact && sites.length > 0) {
     return (
-      <UiStackedDeckCard
-        surface="porcelain"
-        feel="gelatin"
-        title="自建号池分析"
-        subtitle="客户扣费、录入成本与账号备注"
-        badge={`${rangeLabel} / ${sites.length} 个号池`}
-        expandLabel="展开账号成本明细（按需加载）"
-        collapseLabel="收起账号成本明细"
-        open={expanded}
-        onOpenChange={setExpanded}
-        items={sites.map((site) => ({
-          id: String(site.id),
-          title: site.name,
-          meta: ownedPoolKindLabel(site),
-          value: site.collector_enabled ? "已接入" : "未启用",
-          tone: site.collector_enabled ? "success" : "warning",
-        }))}
+      <section
+        aria-label="自建号池分析"
+        className="ops-surface overflow-hidden rounded-[var(--ui-panel-radius)] border"
       >
-        <div className="space-y-3">
-          {sites.map((site) => (
-            <OwnedPoolFinanceSiteCard
-              key={site.id}
-              site={site}
-              range={range}
-              customStart={customStart}
-              customEnd={customEnd}
-            />
-          ))}
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={handleToggleExpanded}
+          className="flex w-full cursor-pointer flex-wrap items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/25 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+        >
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[13.5px] font-medium tracking-[-0.01em] text-foreground">自建号池分析</span>
+              <span className="rounded-full border border-border/75 bg-muted/35 px-2 py-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
+                {rangeLabel} / {sites.length} 个号池
+              </span>
+              <span className="hidden text-[11.5px] text-muted-foreground md:inline">
+                客户扣费、录入成本与账号备注
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px]">
+              {sites.map((site) => (
+                <span key={site.id} className="inline-flex items-center gap-1.5 text-muted-foreground">
+                  <span
+                    className={cn(
+                      "size-1.5 shrink-0 rounded-full",
+                      site.collector_enabled ? "bg-emerald-500/85" : "bg-amber-500/85",
+                    )}
+                    aria-hidden="true"
+                  />
+                  <span className="font-medium text-foreground">{site.name}</span>
+                  <span className="text-[11px]">{ownedPoolKindLabel(site)}</span>
+                  <span
+                    className={cn(
+                      "font-mono text-[11px]",
+                      site.collector_enabled ? "text-emerald-600 dark:text-emerald-400" : "text-warning",
+                    )}
+                  >
+                    {site.collector_enabled ? "已接入" : "未启用"}
+                  </span>
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <span className="inline-flex shrink-0 items-center gap-2 text-xs font-medium text-brand">
+            <span>{expanded ? "收起账号成本明细" : "展开账号成本明细（按需加载）"}</span>
+            <span
+              className="inline-flex size-6 items-center justify-center rounded-full border border-border/75 bg-background/70 text-foreground"
+              aria-hidden="true"
+            >
+              <ChevronDown
+                className={cn("size-3.5 transition-transform duration-200 ease-out", expanded && "rotate-180")}
+              />
+            </span>
+          </span>
+        </button>
+
+        <div
+          className="grid transition-[grid-template-rows,opacity] duration-200 ease-out"
+          style={{
+            gridTemplateRows: expanded ? "1fr" : "0fr",
+            opacity: expanded ? 1 : 0,
+          }}
+          aria-hidden={!expanded}
+        >
+          <div className="min-h-0 overflow-hidden">
+            {hasOpened ? (
+              <div className="space-y-3 border-t border-border/65 p-4">
+                {sites.map((site) => (
+                  <OwnedPoolFinanceSiteCard
+                    key={site.id}
+                    site={site}
+                    range={range}
+                    customStart={customStart}
+                    customEnd={customEnd}
+                  />
+                ))}
+              </div>
+            ) : null}
+          </div>
         </div>
-      </UiStackedDeckCard>
+      </section>
     )
   }
 

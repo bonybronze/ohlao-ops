@@ -139,7 +139,7 @@ export const UiKineticRing = memo(function UiKineticRing({
 
       <div
         className={cn(
-          "flex flex-col items-center gap-4",
+          "my-auto flex flex-col items-center gap-4",
           size === "sm" ? "@[330px]:flex-row @[330px]:items-center" : "@[420px]:flex-row @[420px]:items-center",
         )}
       >
@@ -147,7 +147,7 @@ export const UiKineticRing = memo(function UiKineticRing({
         <div
           className={cn(
             "relative flex shrink-0 items-center justify-center",
-            size === "sm" ? "size-[132px]" : "size-[152px]",
+            size === "sm" ? "size-[132px]" : "size-[164px]",
           )}
         >
           <svg
@@ -232,30 +232,42 @@ export const UiKineticRing = memo(function UiKineticRing({
                 <li
                   key={row.name}
                   className={cn(
-                    "flex cursor-pointer items-center justify-between gap-2 rounded-[6px] px-1.5 py-1.5 text-[12px] transition-[background-color,opacity] duration-150",
+                    "cursor-pointer space-y-1.5 rounded-[6px] px-1.5 py-2 text-[12px] transition-[background-color,opacity] duration-150",
                     hot && "bg-muted/55",
                     dimmed && "opacity-45",
                   )}
                   onPointerEnter={() => setFocusedIdx(row.idx)}
                   title={`${row.name}：${money(row.value, { precise: true })}（${row.pct.toFixed(1)}%）`}
                 >
-                  <span className="inline-flex min-w-0 flex-1 items-center gap-2">
-                    <span
-                      className={cn(
-                        "size-2 shrink-0 rounded-full transition-transform duration-200",
-                        hot && "scale-125",
-                      )}
-                      style={{ backgroundColor: row.color }}
-                      aria-hidden="true"
-                    />
-                    <span className="truncate text-foreground">{row.name}</span>
-                  </span>
-                  <span className="shrink-0 whitespace-nowrap font-mono tabular-nums">
-                    <span className="font-medium text-foreground">{formatValue(row.value)}</span>
-                    <span className="ml-1.5 text-[11px] text-muted-foreground">
-                      {total > 0 ? `${row.pct.toFixed(1)}%` : "—"}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex min-w-0 flex-1 items-center gap-2">
+                      <span
+                        className={cn(
+                          "size-2 shrink-0 rounded-full transition-transform duration-200",
+                          hot && "scale-125",
+                        )}
+                        style={{ backgroundColor: row.color }}
+                        aria-hidden="true"
+                      />
+                      <span className="truncate text-foreground">{row.name}</span>
                     </span>
-                  </span>
+                    <span className="shrink-0 whitespace-nowrap font-mono tabular-nums">
+                      <span className="font-medium text-foreground">{formatValue(row.value)}</span>
+                      <span className="ml-1.5 text-[11px] text-muted-foreground">
+                        {total > 0 ? `${row.pct.toFixed(1)}%` : "—"}
+                      </span>
+                    </span>
+                  </div>
+                  <div className="h-[2.5px] w-full overflow-hidden rounded-full bg-muted/55" aria-hidden="true">
+                    <span
+                      className="block h-full rounded-full transition-opacity duration-150"
+                      style={{
+                        width: `${Math.max(row.value > 0 ? 2 : 0, Math.min(100, row.pct))}%`,
+                        backgroundColor: row.color,
+                        opacity: hot ? 1 : 0.78,
+                      }}
+                    />
+                  </div>
                 </li>
               )
             })}

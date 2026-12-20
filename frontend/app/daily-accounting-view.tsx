@@ -547,7 +547,7 @@ export default function DailyAccountingView() {
               <div className="min-w-0 lg:col-span-8">
                 <FinanceDailyTrendChart
                   title="日结收入、成本与利润趋势"
-                  subtitle="柱状对比客户收入与总成本，折线追踪净利润及毛利率，红点提示两账不一致日。"
+                  subtitle="划过曲线追焦单日收入、成本与净毛利，红环提示两账不一致日"
                   badgeText={`${chartTrendPoints.length} 个交易日`}
                   points={chartTrendPoints}
                 />
