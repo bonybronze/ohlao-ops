@@ -250,7 +250,7 @@ describe("RealModelPricingPage sample-50 cards view", () => {
       </MemoryRouter>,
     )
 
-    expect(screen.getByText("上游倍率核验")).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "实扣成本核验" })).toBeInTheDocument()
     expect(screen.getByText("最新倍率 · 每组近 50 次")).toBeInTheDocument()
     expect(screen.getByText("默认 1 刀 = ¥1")).toBeInTheDocument()
     expect(screen.getByText("Demo上游异常")).toBeInTheDocument()
@@ -328,7 +328,7 @@ describe("RealModelPricingPage sample-50 cards view", () => {
       </MemoryRouter>,
     )
     expect(mockUseOHLaoRealModelPricing).toHaveBeenLastCalledWith(null, undefined, false)
-    expect(screen.getByText("上游倍率核验仅作用于 Sub2API 主站")).toBeInTheDocument()
+    expect(screen.getByText("实扣成本核验仅作用于 Sub2API 主站")).toBeInTheDocument()
 
     mockIsMainInstance = true
     mockSub2Connected = false
@@ -338,7 +338,7 @@ describe("RealModelPricingPage sample-50 cards view", () => {
       </MemoryRouter>,
     )
     expect(mockUseOHLaoRealModelPricing).toHaveBeenLastCalledWith(null, undefined, false)
-    expect(screen.getByText("上游倍率核验需接入主站数据源")).toBeInTheDocument()
+    expect(screen.getByText("实扣成本核验需接入主站数据源")).toBeInTheDocument()
   })
 })
 

@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
-import { AlertTriangle, ArrowLeft, ArrowUpRight, CheckCircle2, CircleAlert, History, RefreshCw, WalletCards } from "lucide-react"
+import { AlertTriangle, ArrowUpRight, CheckCircle2, CircleAlert, History, ListChecks, RefreshCw, WalletCards } from "lucide-react"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -11,6 +11,7 @@ import { DataPagination } from "@/components/ui/data-pagination"
 import { DateRangePickerPopover } from "@/components/ui/date-picker"
 import { KpiMetricCard } from "@/components/ui/kpi-metric-card"
 import { PageHeader } from "@/components/ui/page-header"
+import { RouteViewTabs } from "@/components/ui/route-view-tabs"
 import { SearchInput } from "@/components/ui/search-input"
 import { Segmented } from "@/components/ui/segmented"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -102,7 +103,6 @@ export function RechargeLedgerView({
   initialChannelID,
   onOpenEvents,
   onOpenChannelEvents,
-  onOpenSummary,
 }: {
   view?: "summary" | "events"
   initialChannelID?: string
@@ -340,9 +340,18 @@ export function RechargeLedgerView({
     <div className="space-y-4">
       <PageHeader
         icon={<WalletCards className="size-4" />}
-        title={view === "events" ? "期间充值明细" : "渠道充值核对"}
+        title="充值台账"
+        description={view === "events" ? "期间新增充值、累计修正与基线变动逐笔明细" : "按渠道汇总期间充值增量与阶段期末余额"}
         filters={(
           <>
+            <RouteViewTabs
+              ariaLabel="充值台账视图切换"
+              activePath={view === "events" ? "/ledger/recharges/events" : "/ledger/recharges"}
+              items={[
+                { to: "/ledger/recharges", label: "充值汇总", icon: WalletCards },
+                { to: "/ledger/recharges/events", label: `充值明细 (${changeItems.length})`, icon: ListChecks },
+              ]}
+            />
             <Segmented
               value={range}
               onValueChange={setRange}
@@ -368,32 +377,18 @@ export function RechargeLedgerView({
           </Badge>
         )}
         actions={(
-          <>
-            {view === "events" && onOpenSummary ? (
-              <Button variant="outline" size="sm" className="h-8 gap-1 rounded-[var(--ui-radius)] px-2.5 text-xs" onClick={onOpenSummary}>
-                <ArrowLeft className="size-3.5" />
-                返回充值汇总
-              </Button>
-            ) : null}
-            {view === "summary" && onOpenEvents ? (
-              <Button variant="outline" size="sm" className="h-8 gap-1 rounded-[var(--ui-radius)] px-2.5 text-xs" onClick={onOpenEvents}>
-                查看期间充值明细（{changeItems.length} 条）
-                <ArrowUpRight className="size-3.5" />
-              </Button>
-            ) : null}
-            {view === "summary" ? (
-              <Button
-                size="sm"
-                className="h-8 min-w-32 gap-1.5 rounded-[var(--ui-radius)]"
-                onClick={syncLedger}
-                disabled={syncing || !selectionReady || selectedChannelIDs.size === 0}
-                aria-busy={syncing}
-              >
-                <RefreshCw className={cn("size-3.5", syncing ? "animate-spin" : "")} />
-                {syncing ? `补采中 ${syncProgress.completed}/${syncProgress.total}` : `同步所选 ${selectedChannelIDs.size}`}
-              </Button>
-            ) : null}
-          </>
+          view === "summary" ? (
+            <Button
+              size="sm"
+              className="h-8 min-w-32 gap-1.5 rounded-[var(--ui-radius)]"
+              onClick={syncLedger}
+              disabled={syncing || !selectionReady || selectedChannelIDs.size === 0}
+              aria-busy={syncing}
+            >
+              <RefreshCw className={cn("size-3.5", syncing ? "animate-spin" : "")} />
+              {syncing ? `补采中 ${syncProgress.completed}/${syncProgress.total}` : `同步所选 ${selectedChannelIDs.size}`}
+            </Button>
+          ) : undefined
         )}
         onRefresh={() => void triggerRefresh()}
         refreshing={refreshing}

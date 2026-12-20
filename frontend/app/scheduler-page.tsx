@@ -1,27 +1,34 @@
 "use client"
 
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react"
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { Link, useSearchParams } from "react-router-dom"
 import { toast } from "sonner"
 import {
   Activity,
   Clock3,
   Layers3,
   Route,
-  SlidersHorizontal,
+  ShieldCheck,
+  Sparkles,
   Target,
 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import { useConfirm } from "@/components/ui/confirm-dialog"
 import { PageHeader } from "@/components/ui/page-header"
 import { Segmented } from "@/components/ui/segmented"
 import { InstanceDataNotice } from "@/components/monitor/instance-data-notice"
+import { RateGuardStatus } from "@/components/monitor/rate-guard-status"
 import { Sub2APIRequiredNotice } from "@/components/monitor/sub2api-required-notice"
 import { apiFetch } from "@/lib/api"
+import { todayShanghaiDate } from "@/lib/date"
 import { toastWithUndo } from "@/lib/undo-stack"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import {
+  useChannels,
   useOHLaoAdaptiveDispatch,
-  useOHLaoAIAdvisor,
+  useOHLaoRateGuardStatus,
+  useOHLaoRateMonitor,
   useOHLaoSchedulerAccounts,
   useSystemCapabilities,
 } from "@/lib/queries"
@@ -30,7 +37,11 @@ import { checkSchedulerGroupAccountsStream } from "@/lib/sync-stream"
 import { useManualRefresh } from "@/lib/use-manual-refresh"
 import { safeStorageGet, safeStorageSet } from "@/lib/utils"
 import type {
+  Channel,
+  OHLaoAutopilotOverview,
+  OHLaoGroupEconomicsRow,
   OHLaoRateGuardExemptionUpdate,
+  OHLaoRateMonitorEntry,
   OHLaoSchedulerAccount,
   OHLaoSchedulerActiveUpdate,
   OHLaoSchedulerGroup,
@@ -50,7 +61,6 @@ import {
   normalizePriorityPresets,
   percent,
   rate,
-  rateGuardScheduleLabel,
   SCHEDULER_VIEW_MODE_KEY,
   updateSchedulerAccountActive,
   updateSchedulerAccountPriority,
@@ -58,6 +68,7 @@ import {
   updateSchedulerAccountSchedulable,
   type GroupAccountCheckState,
   type GroupMode,
+  type GroupRiskFilter,
   type SchedulerTab,
   type ViewMode,
 } from "@/features/scheduler/shared"
@@ -68,36 +79,42 @@ import {
   SchedulerStat,
 } from "@/features/scheduler/account-views"
 import { SchedulerGroupSectionsPanel } from "@/features/scheduler/group-sections-panel"
+import { GroupRateMonitorPanel } from "@/features/operations/rate-monitor-panel"
 
-const AdaptiveDispatchPanel = lazy(() =>
-  import("@/features/scheduler/adaptive-dispatch-panel").then((m) => ({
-    default: m.AdaptiveDispatchPanel,
+const ChannelAPIKeysDialog = lazy(() =>
+  import("@/components/monitor/channel-api-keys-dialog").then((m) => ({
+    default: m.ChannelAPIKeysDialog,
   })),
 )
-const AIAdvisorPanel = lazy(() =>
-  import("@/features/scheduler/ai-advisor-panel").then((m) => ({
-    default: m.AIAdvisorPanel,
-  })),
-)
-const SchedulerStrategyPanel = lazy(() =>
-  import("@/features/scheduler/strategy-panel").then((m) => ({
-    default: m.SchedulerStrategyPanel,
+const ChannelFormDialog = lazy(() =>
+  import("@/components/monitor/channel-form-dialog").then((m) => ({
+    default: m.ChannelFormDialog,
   })),
 )
 
 export default function SchedulerPage() {
   const { isMainInstance, selectedInstanceID } = useOpsWorkspace()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const rawTab = (searchParams.get("tab") || "").toLowerCase()
+  const initialTab: SchedulerTab = rawTab === "rates" ? "rates" : "groups"
+  const highlightGroupID = Number(searchParams.get("group_id") || 0) || null
+
   const [input, setInput] = useState("")
   const [query, setQuery] = useState("")
   const [groupMode, setGroupMode] = useState<GroupMode>("group")
   const [viewMode, setViewMode] = useState<ViewMode>("list")
-  const [activeTab, setActiveTab] = useState<SchedulerTab>("groups")
+  const [riskFilter, setRiskFilter] = useState<GroupRiskFilter>("all")
+  const [activeTab, setActiveTab] = useState<SchedulerTab>(initialTab)
   const [expandedSection, setExpandedSection] = useState<string | null>(null)
   const initializedSection = useRef(false)
   const [prioritySavingID, setPrioritySavingID] = useState<number | null>(null)
   const [activeSavingID, setActiveSavingID] = useState<number | null>(null)
   const [scheduleSavingID, setScheduleSavingID] = useState<number | null>(null)
   const [rateGuardSavingID, setRateGuardSavingID] = useState<number | null>(null)
+  const [busyLockGroupID, setBusyLockGroupID] = useState<number | null>(null)
+  const [economicsRows, setEconomicsRows] = useState<OHLaoGroupEconomicsRow[]>([])
+  const [guardChannel, setGuardChannel] = useState<Channel | null>(null)
+  const [apiKeysChannel, setApiKeysChannel] = useState<Channel | null>(null)
   const [groupCheck, setGroupCheck] = useState<GroupAccountCheckState>({
     open: false,
     group: null,
@@ -113,12 +130,37 @@ export default function SchedulerPage() {
   const capabilities = useSystemCapabilities()
   const sub2Connected = capabilities.data ? capabilities.data.sub2api_connected : true
   const queriesEnabled = isMainInstance && sub2Connected
+  const today = todayShanghaiDate()
 
   const snapshot = useOHLaoSchedulerAccounts(query, 180, queriesEnabled)
-  const adaptive = useOHLaoAdaptiveDispatch(queriesEnabled && activeTab === "strategy")
-  const aiAdvisor = useOHLaoAIAdvisor(queriesEnabled && activeTab === "strategy")
+  const adaptive = useOHLaoAdaptiveDispatch(queriesEnabled)
+  const rateGuard = useOHLaoRateGuardStatus(queriesEnabled)
+  const rateMonitor = useOHLaoRateMonitor([], "today", today, today, true, queriesEnabled)
+  const channels = useChannels()
   const refreshGlobal = useTriggerRefresh()
   const { confirm, dialog } = useConfirm()
+
+  const loadEconomics = useCallback(async () => {
+    if (!queriesEnabled) return
+    try {
+      const ov = await apiFetch<OHLaoAutopilotOverview>("/ohlao/autopilot/overview")
+      if (mountedRef.current && Array.isArray(ov?.matrix)) {
+        setEconomicsRows(ov.matrix)
+      }
+    } catch {
+      // Non-blocking enrichment: scheduler view still renders cleanly without economics matrix.
+    }
+  }, [queriesEnabled])
+
+  useEffect(() => {
+    void loadEconomics()
+  }, [loadEconomics])
+
+  useEffect(() => {
+    if (rawTab === "rates" || rawTab === "groups") {
+      setActiveTab(rawTab)
+    }
+  }, [rawTab])
 
   useEffect(() => {
     const stored = safeStorageGet(SCHEDULER_VIEW_MODE_KEY)
@@ -133,13 +175,14 @@ export default function SchedulerPage() {
 
   const { refreshing: manualRefreshing, triggerRefresh } = useManualRefresh({
     onRefresh: async () => {
-      const tasks: Promise<unknown>[] = [snapshot.refetch()]
-      if (activeTab === "strategy") {
-        tasks.push(adaptive.refetch(), aiAdvisor.refetch())
-      }
-      await Promise.all(tasks)
+      await Promise.all([
+        snapshot.refetch(),
+        rateGuard.refetch(),
+        rateMonitor.forceRefetchNow(),
+        loadEconomics(),
+      ])
     },
-    successMessage: "调度状态已刷新",
+    successMessage: "分组运营数据已刷新",
   })
 
   const items = snapshot.data?.items ?? []
@@ -367,6 +410,14 @@ export default function SchedulerPage() {
       setExpandedSection(null)
       return
     }
+    if (highlightGroupID) {
+      const target = sections.find((s) => s.group?.id === highlightGroupID)
+      if (target) {
+        initializedSection.current = true
+        setExpandedSection(target.name)
+        return
+      }
+    }
     if (!initializedSection.current) {
       initializedSection.current = true
       setExpandedSection(sections[0].name)
@@ -375,34 +426,90 @@ export default function SchedulerPage() {
     if (expandedSection && !sections.some((section) => section.name === expandedSection)) {
       setExpandedSection(sections[0].name)
     }
-  }, [expandedSection, sections])
+  }, [expandedSection, highlightGroupID, sections])
+
+  const rateByKey = useMemo(() => {
+    const map = new Map<string, OHLaoRateMonitorEntry>()
+    for (const entry of rateMonitor.data?.items ?? []) {
+      if (entry.account_id > 0 && entry.local_group) {
+        map.set(`${entry.account_id}:${entry.local_group}`, entry)
+      }
+      if (entry.account_id > 0 && !map.has(String(entry.account_id))) {
+        map.set(String(entry.account_id), entry)
+      }
+    }
+    return map
+  }, [rateMonitor.data?.items])
+
+  const economicsByGroupID = useMemo(() => {
+    const map = new Map<number, OHLaoGroupEconomicsRow>()
+    for (const row of economicsRows) {
+      map.set(row.group_id, row)
+    }
+    return map
+  }, [economicsRows])
+
+  async function handleTogglePriorityLock(groupID: number, groupName: string, platform: string, lock: boolean) {
+    setBusyLockGroupID(groupID)
+    try {
+      await apiFetch(`/ohlao/autopilot/contracts/${groupID}`, {
+        method: "PUT",
+        body: JSON.stringify({ group_name: groupName, platform, priority_order_locked: lock }),
+      })
+      setEconomicsRows((prev) =>
+        prev.map((row) =>
+          row.group_id === groupID ? { ...row, priority_order_locked: lock } : row,
+        ),
+      )
+      toast.success(lock ? `已锁定「${groupName}」手工顺位` : `已解锁「${groupName}」顺位`)
+      refreshGlobal()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "更新分组顺位锁失败")
+    } finally {
+      setBusyLockGroupID(null)
+    }
+  }
+
+  function handleTabChange(next: SchedulerTab) {
+    setActiveTab(next)
+    const params = new URLSearchParams(searchParams)
+    if (next === "rates") {
+      params.set("tab", "rates")
+    } else {
+      params.delete("tab")
+    }
+    setSearchParams(params, { replace: true })
+  }
+
+  const rgActive = Boolean(rateGuard.data && !rateGuard.data.write_disabled)
 
   if (!isMainInstance) {
     return (
       <InstanceDataNotice
-        title="当前副站尚未接入动态调度接口"
-        detail={`当前选择的实例（${selectedInstanceID}）不会回退展示 Sub2API 主站账号调度与策略。`}
+        title="当前副站尚未接入分组运营接口"
+        detail={`当前选择的实例（${selectedInstanceID}）不会回退展示 Sub2API 主站分组运营与倍率守护。`}
       />
     )
   }
 
   if (capabilities.data && !capabilities.data.sub2api_connected) {
-    return <Sub2APIRequiredNotice feature="动态调度与账号优先级控制" />
+    return <Sub2APIRequiredNotice feature="分组运营、倍率守护与账号优先级控制" />
   }
 
   return (
     <div className="space-y-4">
       <PageHeader
         icon={<Route className="size-4" />}
-        title="动态调度工作台"
+        title="分组运营"
+        description="一屏统筹各分组卖价毛利、上游容灾、实时健康与账号优先级；自动化规则统一收口至智能调控"
         filters={
           <Segmented
-            ariaLabel="调度页面视图"
+            ariaLabel="分组运营视图"
             value={activeTab}
-            onValueChange={(v) => setActiveTab(v as SchedulerTab)}
+            onValueChange={(v) => handleTabChange(v as SchedulerTab)}
             options={[
-              { value: "groups", label: "分组运营", icon: <Route className="size-3.5" /> },
-              { value: "strategy", label: "策略配置", icon: <SlidersHorizontal className="size-3.5" /> },
+              { value: "groups", label: "分组与账号", icon: <Route className="size-3.5" /> },
+              { value: "rates", label: "倍率守卫与对照", icon: <ShieldCheck className="size-3.5" /> },
             ]}
           />
         }
@@ -415,133 +522,153 @@ export default function SchedulerPage() {
             >
               {snapshot.data?.source?.connected ? "Sub2API 已连接" : "数据源未连接"}
             </Badge>
-            <Badge variant="outline" className={adaptive.data?.config?.mode ? adaptiveModeTone(adaptive.data.config.mode) : "text-muted-foreground"}>
-              健康策略 {adaptive.data?.config?.mode ? adaptiveModeLabel(adaptive.data.config.mode) : "策略页查看"}
-            </Badge>
             <Badge
               variant="outline"
-              className={strategy?.rate_guard_cron ? "border-success/30 text-success" : "text-muted-foreground"}
-              title="服务器配置 scheduler.rateGuardCron；账号开启倍率豁免后不移除、不告警"
+              className={rgActive ? "border-success/30 text-success" : "border-warning/35 text-warning"}
+              title={rateGuard.data?.write_disabled_reason || (rgActive ? "倒挂账号将按规则自动移出对应分组" : "当前仅观测，不自动移出")}
             >
-              倍率守卫 {rateGuardScheduleLabel(strategy?.rate_guard_cron)}
+              倍率守卫 {rateGuard.data ? (rgActive ? "生效中" : "仅观测") : "读取中"}
+            </Badge>
+            <Badge variant="outline" className={adaptive.data?.config?.mode ? adaptiveModeTone(adaptive.data.config.mode) : "text-muted-foreground"}>
+              故障避险 {adaptive.data?.config?.mode ? adaptiveModeLabel(adaptive.data.config.mode) : "读取中"}
             </Badge>
           </>
+        }
+        actions={
+          <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs">
+            <Link to="/autopilot">
+              <Sparkles className="size-3.5" />
+              智能调控规则
+            </Link>
+          </Button>
         }
         onRefresh={() => void triggerRefresh()}
         refreshing={manualRefreshing || snapshot.loading}
       />
 
-      <div className="grid grid-cols-2 gap-2 xl:grid-cols-5">
-        <SchedulerStat
-          icon={Layers3}
-          label="主池候选"
-          value={`${stats.main}`}
-          hint={`可调度 ${stats.schedulable} / 展示 ${items.length}`}
-          tone="success"
-          ratioPct={items.length > 0 ? Math.round((stats.main / items.length) * 100) : 0}
-        />
-        <SchedulerStat
-          icon={Target}
-          label="观察保底"
-          value={`${stats.reserve}`}
-          hint="可用但需要观察的账号"
-          tone={stats.reserve > 0 ? "warning" : "success"}
-          ratioPct={items.length > 0 ? Math.round((stats.reserve / items.length) * 100) : 0}
-        />
-        <SchedulerStat
-          icon={Clock3}
-          label="慢源候选"
-          value={`${stats.slow}`}
-          hint="P90 或慢首Token触发"
-          tone={stats.slow > 0 ? "danger" : "success"}
-          ratioPct={items.length > 0 ? Math.round((stats.slow / items.length) * 100) : 0}
-        />
-        <SchedulerStat
-          icon={Clock3}
-          label="暂停 / 冷却"
-          value={`${stats.blocked}`}
-          hint={`暂停 ${stats.paused} · 冷却 ${stats.cooling}`}
-          tone={stats.blocked > 0 ? "warning" : "success"}
-          ratioPct={items.length > 0 ? Math.round((stats.blocked / items.length) * 100) : 0}
-        />
-        <SchedulerStat
-          icon={Activity}
-          label="近 1 小时"
-          value={`${stats.requests}`}
-          hint={`错误 ${stats.errors} · ${percent(rate(stats.errors, stats.requests))}`}
-          tone={stats.errors > 0 ? "danger" : "success"}
-          ratioPct={stats.requests > 0 ? Math.round((1 - rate(stats.errors, stats.requests)) * 100) : 100}
-        />
-      </div>
-
-      {activeTab === "strategy" ? (
-        <Suspense fallback={null}>
-          <div className="space-y-4">
-            <AdaptiveDispatchPanel
-              snapshot={adaptive.data}
-              groups={snapshot.data?.groups ?? []}
-              loading={adaptive.loading}
-              confirm={confirm}
-              onSaved={(next) => {
-                adaptive.setData(next)
-                refreshGlobal()
-                void snapshot.refetch()
-              }}
+      {activeTab === "rates" ? (
+        <div className="space-y-4">
+          <RateGuardStatus
+            channels={channels.data ?? []}
+            onEditChannel={setGuardChannel}
+            onManageKeys={setApiKeysChannel}
+            onShowRates={rateMonitor.forceRefetch}
+            enabled={queriesEnabled}
+          />
+          {guardChannel ? (
+            <Suspense fallback={null}>
+              <ChannelFormDialog
+                open
+                onOpenChange={(open) => {
+                  if (!open) setGuardChannel(null)
+                }}
+                channel={guardChannel}
+              />
+            </Suspense>
+          ) : null}
+          {apiKeysChannel ? (
+            <Suspense fallback={null}>
+              <ChannelAPIKeysDialog
+                open
+                onOpenChange={(open) => {
+                  if (!open) setApiKeysChannel(null)
+                }}
+                channel={apiKeysChannel}
+              />
+            </Suspense>
+          ) : null}
+          <GroupRateMonitorPanel
+            entries={rateMonitor.data?.items ?? []}
+            errors={rateMonitor.data?.errors ?? []}
+            canWrite={rateMonitor.data?.can_write ?? false}
+            loading={rateMonitor.loading}
+            onRefresh={rateMonitor.forceRefetch}
+          />
+        </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-2 xl:grid-cols-5">
+            <SchedulerStat
+              icon={Layers3}
+              label="主池候选"
+              value={`${stats.main}`}
+              hint={`可调度 ${stats.schedulable} / 展示 ${items.length}`}
+              tone="success"
+              ratioPct={items.length > 0 ? Math.round((stats.main / items.length) * 100) : 0}
             />
-            <AIAdvisorPanel
-              snapshot={aiAdvisor.data}
-              loading={aiAdvisor.loading}
-              confirm={confirm}
-              onChanged={() => {
-                void aiAdvisor.refetch()
-                void adaptive.refetch()
-                void snapshot.refetch()
-              }}
+            <SchedulerStat
+              icon={Target}
+              label="观察保底"
+              value={`${stats.reserve}`}
+              hint="可用但需要观察的账号"
+              tone={stats.reserve > 0 ? "warning" : "success"}
+              ratioPct={items.length > 0 ? Math.round((stats.reserve / items.length) * 100) : 0}
             />
-            <SchedulerStrategyPanel
-              strategy={strategy}
-              canWrite={canWrite}
-              confirm={confirm}
-              onSaved={() => {
-                refreshGlobal()
-                void snapshot.refetch()
-              }}
+            <SchedulerStat
+              icon={Clock3}
+              label="慢源候选"
+              value={`${stats.slow}`}
+              hint="P90 或慢首Token触发"
+              tone={stats.slow > 0 ? "danger" : "success"}
+              ratioPct={items.length > 0 ? Math.round((stats.slow / items.length) * 100) : 0}
+            />
+            <SchedulerStat
+              icon={Clock3}
+              label="暂停 / 冷却"
+              value={`${stats.blocked}`}
+              hint={`暂停 ${stats.paused} · 冷却 ${stats.cooling}`}
+              tone={stats.blocked > 0 ? "warning" : "success"}
+              ratioPct={items.length > 0 ? Math.round((stats.blocked / items.length) * 100) : 0}
+            />
+            <SchedulerStat
+              icon={Activity}
+              label="近 1 小时"
+              value={`${stats.requests}`}
+              hint={`错误 ${stats.errors} · ${percent(rate(stats.errors, stats.requests))}`}
+              tone={stats.errors > 0 ? "danger" : "success"}
+              ratioPct={stats.requests > 0 ? Math.round((1 - rate(stats.errors, stats.requests)) * 100) : 100}
             />
           </div>
-        </Suspense>
-      ) : (
-        <SchedulerGroupSectionsPanel
-          groupMode={groupMode}
-          onGroupModeChange={setGroupMode}
-          viewMode={viewMode}
-          onViewModeChange={setViewMode}
-          input={input}
-          onInputChange={setInput}
-          query={query}
-          onSearchSubmit={(val) => setQuery(val)}
-          onSearchClear={() => {
-            setInput("")
-            setQuery("")
-          }}
-          sourceConnected={snapshot.data?.source?.connected}
-          sourceError={snapshot.data?.source?.error}
-          loading={snapshot.loading}
-          sections={sections}
-          expandedSection={expandedSection}
-          onToggleSection={toggleSection}
-          canWrite={canWrite}
-          priorityPresets={priorityPresets}
-          prioritySavingID={prioritySavingID}
-          activeSavingID={activeSavingID}
-          scheduleSavingID={scheduleSavingID}
-          rateGuardSavingID={rateGuardSavingID}
-          onPriorityChange={updateAccountPriority}
-          onToggleActive={toggleAccountActive}
-          onToggleSchedulable={toggleAccountSchedulable}
-          onToggleRateGuardExemption={toggleRateGuardExemption}
-          groupCheck={groupCheck}
-          onCheckGroupAccounts={(group) => void checkGroupAccounts(group)}
-        />
+
+          <SchedulerGroupSectionsPanel
+            groupMode={groupMode}
+            onGroupModeChange={setGroupMode}
+            viewMode={viewMode}
+            onViewModeChange={setViewMode}
+            riskFilter={riskFilter}
+            onRiskFilterChange={setRiskFilter}
+            input={input}
+            onInputChange={setInput}
+            query={query}
+            onSearchSubmit={(val) => setQuery(val)}
+            onSearchClear={() => {
+              setInput("")
+              setQuery("")
+            }}
+            sourceConnected={snapshot.data?.source?.connected}
+            sourceError={snapshot.data?.source?.error}
+            loading={snapshot.loading}
+            sections={sections}
+            expandedSection={expandedSection}
+            onToggleSection={toggleSection}
+            canWrite={canWrite}
+            priorityPresets={priorityPresets}
+            prioritySavingID={prioritySavingID}
+            activeSavingID={activeSavingID}
+            scheduleSavingID={scheduleSavingID}
+            rateGuardSavingID={rateGuardSavingID}
+            onPriorityChange={updateAccountPriority}
+            onToggleActive={toggleAccountActive}
+            onToggleSchedulable={toggleAccountSchedulable}
+            onToggleRateGuardExemption={toggleRateGuardExemption}
+            groupCheck={groupCheck}
+            onCheckGroupAccounts={(group) => void checkGroupAccounts(group)}
+            rateByKey={rateByKey}
+            economicsByGroupID={economicsByGroupID}
+            busyLockGroupID={busyLockGroupID}
+            onTogglePriorityLock={(gid, name, plat, lock) => void handleTogglePriorityLock(gid, name, plat, lock)}
+          />
+        </>
       )}
 
       <GroupAccountCheckDialog

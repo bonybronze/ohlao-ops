@@ -115,7 +115,7 @@ interface RuleDraft {
   pinned_baseline_rate: string
 }
 
-export function AutoPricingPage() {
+export function AutoPricingPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { isMainInstance } = useOpsWorkspace()
   const capabilities = useSystemCapabilities()
   const sub2Connected = capabilities.data ? capabilities.data.sub2api_connected : true
@@ -351,40 +351,70 @@ export function AutoPricingPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        icon={<TrendingUp className="size-4" />}
-        title="自动调价"
-        description="优先展示缺号分组水位与加价试算建议，全局默认参数与审计流置于下方"
-        filters={
-          <RouteViewTabs
-            ariaLabel="倍率与调价视图切换"
-            activePath="/rates/auto-pricing"
-            items={[
-              { to: "/rates", label: "倍率守护", icon: ShieldCheck },
-              { to: "/rates/auto-pricing", label: "自动调价", icon: TrendingUp },
-            ]}
-          />
-        }
-        status={
-          overview?.generated_at ? <span>刷新于 {relativeTime(overview.generated_at)}</span> : undefined
-        }
-        onRefresh={() => void triggerScanRefresh()}
-        refreshing={scanningRefresh}
-        refreshLabel="重新扫描试算"
-        refreshLoadingLabel="扫描中"
-        actions={
-          <Button
-            type="button"
-            size="sm"
-            className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
-            disabled={!canWrite || runningApply || actionableCount === 0}
-            onClick={() => void handleRun(true, 0, true)}
-          >
-            <Play className="size-3.5" />
-            {runningApply ? "执行中..." : `一键应用全部建议 (${actionableCount})`}
-          </Button>
-        }
-      />
+      {embedded ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="text-xs text-muted-foreground">
+            {overview?.generated_at ? `自动调价试算刷新于 ${relativeTime(overview.generated_at)}` : "各分组实时可用水位与加价保供试算"}
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-7 rounded-[var(--ui-radius)] px-2.5 text-xs"
+              disabled={scanningRefresh}
+              onClick={() => void triggerScanRefresh()}
+            >
+              {scanningRefresh ? "扫描中..." : "重新扫描试算"}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              className="h-7 gap-1.5 rounded-[var(--ui-radius)] px-2.5 text-xs"
+              disabled={!canWrite || runningApply || actionableCount === 0}
+              onClick={() => void handleRun(true, 0, true)}
+            >
+              <Play className="size-3" />
+              {runningApply ? "执行中..." : `一键应用全部建议 (${actionableCount})`}
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <PageHeader
+          icon={<TrendingUp className="size-4" />}
+          title="自动调价"
+          description="优先展示缺号分组水位与加价试算建议，全局默认参数与审计流置于下方"
+          filters={
+            <RouteViewTabs
+              ariaLabel="倍率与调价视图切换"
+              activePath="/rates/auto-pricing"
+              items={[
+                { to: "/scheduler?tab=rates", label: "倍率守护", icon: ShieldCheck },
+                { to: "/rates/auto-pricing", label: "自动调价", icon: TrendingUp },
+              ]}
+            />
+          }
+          status={
+            overview?.generated_at ? <span>刷新于 {relativeTime(overview.generated_at)}</span> : undefined
+          }
+          onRefresh={() => void triggerScanRefresh()}
+          refreshing={scanningRefresh}
+          refreshLabel="重新扫描试算"
+          refreshLoadingLabel="扫描中"
+          actions={
+            <Button
+              type="button"
+              size="sm"
+              className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+              disabled={!canWrite || runningApply || actionableCount === 0}
+              onClick={() => void handleRun(true, 0, true)}
+            >
+              <Play className="size-3.5" />
+              {runningApply ? "执行中..." : `一键应用全部建议 (${actionableCount})`}
+            </Button>
+          }
+        />
+      )}
 
       {/* 顶部 4 指标概览 */}
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">

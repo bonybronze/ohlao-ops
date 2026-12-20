@@ -57,6 +57,8 @@ type ohlaoRateGuardStatus struct {
 	NextScheduledAt            *time.Time                     `json:"next_scheduled_at,omitempty"`
 	DurationMS                 int64                          `json:"duration_ms"`
 	WriteDisabled              bool                           `json:"write_disabled"`
+	WriteDisabledReason        string                         `json:"write_disabled_reason,omitempty"`
+	RateGuardEnabled           bool                           `json:"rate_guard_enabled"`
 	ConsecutiveFailures        int                            `json:"consecutive_failures"`
 	TotalRelations             int                            `json:"total_relations"`
 	CoveredRelations           int                            `json:"covered_relations"`

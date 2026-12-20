@@ -10,15 +10,14 @@
 
 生产是一套 Go API/采集/调度进程，内嵌 React / TypeScript / Vite / Tailwind 前端。**PostgreSQL 18** 是生产默认推荐运行数据库（支持与 Sub2API 共用实例并使用独立库）；同时支持显式配置 `DATABASE_DRIVER=sqlite` 单文件轻量模式，供个人站长或纯上游监控快速免运维试用。Node 只参与构建与前端单测，Python 只用于显式本地校验、隐私审计与发布规划辅助（`scripts/release.py`）。
 
-| 核心 | 工作台 / 智能调控 | `/`、`/autopilot` | 全局余额、官方状态与智能调控态势快览、急需处理告警中心、独立无人值守止损护栏、变动待办箱、分组利润容灾矩阵与一键回滚 | `frontend/app/page.tsx`、`autopilot-page.tsx` |
-| 监控与调度 | 实时监控 | `/runtime`、`/runtime/alerts` | 号池状态、在线观测、官方状态对照、错误指纹聚类、热态号池与采集日志 | `frontend/app/runtime-page.tsx`、`runtime-alerts-page.tsx` |
-| 监控与调度 | 状态监控 / 号池 | `/status`、`/pools` | 官方状态双轨对照、分组时段健康柱与吐字/首字心电图、轻量协议指纹摘要与全开源生态号池总览 | `frontend/app/group-status-page.tsx`、`account-pools-page.tsx` |
-| 监控与调度 | 动态调度 | `/scheduler` | 自适应并发、三档健康调度（演练/调权/临停）、分组灰度、一键回滚与按需 AI 顾问 | `frontend/app/scheduler-page.tsx` |
+| 核心 | 工作台 / 智能调控 | `/`、`/autopilot` | 全局余额、官方状态与智能调控态势快览、急需处理告警中心、统一规则配置（倒挂止损+自动调价 / 健康调度 / 成本提权 / 容灾补位+按需AI顾问）、变动待办箱、分组利润容灾矩阵与三源审计回滚 | `frontend/app/page.tsx`、`autopilot-page.tsx` |
+| 监控与调度 | 实时监控 | `/runtime`、`/runtime/alerts`、`/status` | 运行总览与异常热态页内切换（`RouteViewTabs`）、官方状态双轨对照、分组时段健康柱与心电图、错误指纹聚类与采集日志 | `frontend/app/runtime-page.tsx`、`runtime-alerts-page.tsx`、`group-status-page.tsx` |
+| 监控与调度 | 分组运营 | `/scheduler`（含 `?tab=rates`） | 按分组管理账号启停、成本/倒挂内联标记、一键顺位锁定、单点风险筛选与倍率守卫对照（兼容 `/rates` → `/scheduler?tab=rates` 重定向） | `frontend/app/scheduler-page.tsx` |
 | 监控与调度 | 安全防护 | `/security` | 8 维只读安全威胁雷达、可疑 IP 榜、资金/支付异动、白话百科与多渠道报警 | `frontend/app/security-page.tsx` |
-| 渠道与倍率 | 渠道管理 | `/channels`、`/channels/key-hub`、`/channels/keys`、`/channels/pricing`、`/rates`、`/rates/auto-pricing` | 渠道列表与动态、独立全网密钥资产池、单渠道密钥联动（兼容 `?view=inbox` → `/autopilot` 与 `?view=hub` → `/channels/key-hub` 重定向）、上游倍率抽样核验、倍率守护及缺号自动调价保供 | `frontend/app/channels-page.tsx`、`key-hub-page.tsx`、`channel-keys-page.tsx`、`real-model-pricing-page.tsx`、`rates-page.tsx`、`auto-pricing-page.tsx` |
-| 经营与财务 | 经营分析 | `/analysis`、`/analysis/channels` | 多周期经营闭环（今日实时 `view=business` / 近7天 / 本月 / 上月 / 自定义）、三口径现金流、渠道毛利排行与 Excel 导出 | `frontend/app/analysis-page.tsx`、`analysis-channels-page.tsx` |
-| 经营与财务 | 财务核账 | `/ledger`、`/ledger/subscriptions`、`/ledger/recharges`、`/ledger/recharges/events` | 历史日结确认（含原始差异对比与按需加载明细）、外购成本管理、套餐订阅账（Segmented 聚焦切换活跃/日汇/订单）与活跃渠道充值对账/变动明细 | `frontend/app/ledger-history-page.tsx`、`subscription-ledger-page.tsx`、`recharge-ledger-view.tsx`、`recharge-events-page.tsx` |
-| 全局配置 | 系统设置 | `/settings`（`/proxy-pools`、`/captcha`、`/notifications` 均收口至此） | 顶栏齿轮唯一视觉入口；桌面端采用左侧三组导航 Rail（系统运行 / 告警与风控 / 网络与数据，内置出站代理池管理）+ 唯一 `sticky` 吸底保存/应用操作栏 | `frontend/app/settings-page.tsx`、`proxy-pools-page.tsx` |
+| 渠道与倍率 | 渠道管理 | `/channels`、`/channels/key-hub`、`/channels/keys`、`/channels/models`、`/channels/pricing`、`/pools` | 渠道列表与动态、独立全网密钥资产池、单渠道密钥联动（兼容 `?view=inbox` → `/autopilot` 与 `?view=hub` → `/channels/key-hub`）、上游模型广场、实扣成本核验（区别于名义倍率守护）与自有号池总览 | `frontend/app/channels-page.tsx`、`key-hub-page.tsx`、`channel-keys-page.tsx`、`model-plaza-page.tsx`、`real-model-pricing-page.tsx`、`account-pools-page.tsx` |
+| 经营与财务 | 经营分析 | `/analysis`、`/analysis/channels` | 多周期经营闭环（明确区分今日实时估值口径与历史日结账本口径）、三口径现金流、渠道毛利排行与 Excel 导出 | `frontend/app/analysis-page.tsx`、`analysis-channels-page.tsx` |
+| 经营与财务 | 财务核账 | `/ledger`、`/ledger/subscriptions`、`/ledger/recharges`、`/ledger/recharges/events` | 历史日结确认（含原始差异对比与按需加载明细）、外购成本管理、套餐订阅账与统一充值台账（汇总/明细页内 `RouteViewTabs` 切换） | `frontend/app/ledger-history-page.tsx`、`subscription-ledger-page.tsx`、`recharge-ledger-view.tsx`、`recharge-events-page.tsx` |
+| 全局配置 | 系统设置 | `/settings`（`/proxy-pools`、`/captcha`、`/notifications` 均收口至此） | 顶栏齿轮唯一视觉入口；桌面端采用左侧三组导航 Rail（系统运行 / 告警与风控 / 网络与数据，内置出站代理池与 Sub2API 网关底层调度参数）+ 唯一 `sticky` 吸底保存/应用操作栏 | `frontend/app/settings-page.tsx`、`proxy-pools-page.tsx` |
 
 主工作区与辅助页均在单页常驻悬浮液态玻璃外壳中切换，同时对所有历史兼容路径（如 `/operations` → `/rates`、`/ledger/today` → `/analysis`、`/monitor/runtime` → `/runtime`）保留透明兼容路由。`app-shell.tsx` 持有外壳与独立内容滚动区，`ops-navigation.ts` 统一导航分组与位置标题，`workspace-sidebar.tsx` 持有左侧分组入口、折叠、GitHub 仓外链与版本作者徽章；`monitor-header.tsx` 保留实例切换、刷新、主题切换与添加站点操作。桌面导航可完全隐藏并记住选择，手机使用同一导航的抽屉。切页只替换内容，隐藏导航不触发采集或重新读取数据。前端业务面板与类型按域拆分为 `frontend/features/{operations,ledger,pools,scheduler,settings}/` 与 `frontend/lib/types/`（`api-types.ts` 保留全量 barrel 导出），按路由及重型设置弹窗（`Suspense` + `lazy`）按需加载独立 chunk。
 

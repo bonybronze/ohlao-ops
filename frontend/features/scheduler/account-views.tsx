@@ -40,6 +40,7 @@ import {
 import { money, relativeTime } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import type {
+  OHLaoRateMonitorEntry,
   OHLaoSchedulerAccount,
   OHLaoSchedulerGroup,
   OHLaoSchedulerGroupAccountCheckResult,
@@ -212,11 +213,57 @@ export function PoolMiniStat({
   )
 }
 
+function lookupAccountRate(
+  rateByKey: Map<string, OHLaoRateMonitorEntry> | undefined,
+  accountID: number,
+  groupName?: string,
+): OHLaoRateMonitorEntry | undefined {
+  if (!rateByKey || rateByKey.size === 0) return undefined
+  if (groupName) {
+    const exact = rateByKey.get(`${accountID}:${groupName}`)
+    if (exact) return exact
+  }
+  return rateByKey.get(String(accountID))
+}
+
+function AccountRateMarginBadge({ entry }: { entry?: OHLaoRateMonitorEntry }) {
+  if (!entry) return null
+  if (entry.rate_guard_exempt) {
+    return (
+      <Badge variant="outline" className="border-border bg-muted/40 px-1.5 py-0 font-mono text-[0.75rem] text-muted-foreground">
+        已豁免
+      </Badge>
+    )
+  }
+  const margin = entry.effective_margin ?? entry.margin
+  const cost = entry.effective_upstream_ratio ?? entry.upstream_ratio
+  if (!entry.matched || margin == null || cost == null) return null
+  const inverted = margin < -0.01
+  const sign = margin > 0 ? "+" : ""
+  return (
+    <Badge
+      variant="outline"
+      className={cn(
+        "px-1.5 py-0 font-mono text-[0.75rem] tabular-nums",
+        inverted
+          ? "border-danger/45 bg-danger/10 text-danger"
+          : margin >= 0.01
+            ? "border-success/30 bg-success/5 text-success"
+            : "border-border text-muted-foreground",
+      )}
+      title={`我方 ${entry.local_ratio}× · 上游 ${entry.upstream_group || "-"} 折后 ${Number(cost.toFixed(4))}× · 差额 ${sign}${Number(margin.toFixed(4))}×`}
+    >
+      {inverted ? "倒挂 " : ""}成本 {Number(cost.toFixed(4))}× · {sign}{Number(margin.toFixed(4))}×
+    </Badge>
+  )
+}
+
 export const AccountCards = memo(function AccountCards({
   section,
   mode,
   canWrite,
   priorityPresets,
+  rateByKey,
   savingPriorityID,
   activeSavingID,
   onPriorityChange,
@@ -230,6 +277,7 @@ export const AccountCards = memo(function AccountCards({
   mode: GroupMode
   canWrite: boolean
   priorityPresets: SchedulerPriorityPreset[]
+  rateByKey?: Map<string, OHLaoRateMonitorEntry>
   savingPriorityID: number | null
   activeSavingID: number | null
   onPriorityChange: AccountPriorityChangeHandler
@@ -241,7 +289,9 @@ export const AccountCards = memo(function AccountCards({
 }) {
   return (
     <div className="grid grid-cols-1 gap-2 lg:grid-cols-2 xl:grid-cols-3 @min-[1440px]:grid-cols-4">
-      {section.accounts.map((account) => (
+      {section.accounts.map((account) => {
+        const rateEntry = lookupAccountRate(rateByKey, account.id, section.group?.name ?? section.name)
+        return (
         <div key={account.id} className={cn("rounded-md border p-2 transition-colors duration-200", accountCardClass(account))}>
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
@@ -255,9 +305,12 @@ export const AccountCards = memo(function AccountCards({
               {isSlowAccount(account) ? <SlowSourceBadge account={account} /> : null}
             </div>
           </div>
-          <p className="mt-1 truncate text-[0.75rem] text-muted-foreground" title={relatedNames(account, mode).join(" / ")}>
-            {relatedNames(account, mode).slice(0, 3).join(" / ") || "未归类"}
-          </p>
+          <div className="mt-1 flex flex-wrap items-center gap-1">
+            <span className="truncate text-[0.75rem] text-muted-foreground" title={relatedNames(account, mode).join(" / ")}>
+              {relatedNames(account, mode).slice(0, 3).join(" / ") || "未归类"}
+            </span>
+            <AccountRateMarginBadge entry={rateEntry} />
+          </div>
           <div className="mt-1 grid grid-cols-4 gap-1 text-xs">
             <Metric label="请求" value={`${account.requests_1h}`} />
             <Metric label="错误" value={`${account.errors_1h}`} danger={account.errors_1h > 0} />
@@ -303,7 +356,8 @@ export const AccountCards = memo(function AccountCards({
             <AccountScheduleState account={account} />
           </div>
         </div>
-      ))}
+        )
+      })}
     </div>
   )
 })
@@ -313,6 +367,7 @@ export const AccountTable = memo(function AccountTable({
   mode,
   canWrite,
   priorityPresets,
+  rateByKey,
   savingPriorityID,
   activeSavingID,
   onPriorityChange,
@@ -326,6 +381,7 @@ export const AccountTable = memo(function AccountTable({
   mode: GroupMode
   canWrite: boolean
   priorityPresets: SchedulerPriorityPreset[]
+  rateByKey?: Map<string, OHLaoRateMonitorEntry>
   savingPriorityID: number | null
   activeSavingID: number | null
   onPriorityChange: AccountPriorityChangeHandler
@@ -381,6 +437,7 @@ export const AccountTable = memo(function AccountTable({
                   </Badge>
                   <AccountPoolBadge account={account} />
                   {isSlowAccount(account) ? <SlowSourceBadge account={account} /> : null}
+                  <AccountRateMarginBadge entry={lookupAccountRate(rateByKey, account.id, section.group?.name ?? section.name)} />
                   <AccountPriorityControl
                     account={account}
                     disabled={!canWrite}
@@ -464,6 +521,7 @@ export const AccountChecklist = memo(function AccountChecklist({
   mode,
   canWrite,
   priorityPresets,
+  rateByKey,
   savingPriorityID,
   activeSavingID,
   onToggleActive,
@@ -477,6 +535,7 @@ export const AccountChecklist = memo(function AccountChecklist({
   mode: GroupMode
   canWrite: boolean
   priorityPresets: SchedulerPriorityPreset[]
+  rateByKey?: Map<string, OHLaoRateMonitorEntry>
   savingPriorityID: number | null
   activeSavingID: number | null
   onToggleActive: AccountActiveToggleHandler
@@ -509,6 +568,7 @@ export const AccountChecklist = memo(function AccountChecklist({
             <span className={cn("text-xs", account.errors_1h > 0 ? "text-danger" : "text-muted-foreground")}>错误 {account.errors_1h}</span>
             <span className={cn("font-mono text-xs", isSlowAccount(account) ? "text-danger" : "")}>P90 {ms(account.ttft_p90_ms)}</span>
             {isSlowAccount(account) ? <SlowSourceBadge account={account} /> : null}
+            <AccountRateMarginBadge entry={lookupAccountRate(rateByKey, account.id, section.group?.name ?? section.name)} />
             <AccountPriorityControl
               account={account}
               disabled={!canWrite}

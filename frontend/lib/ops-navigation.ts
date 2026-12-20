@@ -6,7 +6,6 @@ import {
   Boxes,
   ChartNoAxesCombined,
   Coins,
-  Database,
   Gauge,
   KeyRound,
   Layers,
@@ -69,13 +68,11 @@ export const workspaceNavigationGroups: WorkspaceNavGroup[] = [
         label: "实时监控",
         icon: Activity,
         children: [
-          { path: "/runtime", label: "运行总览", icon: Activity },
-          { path: "/runtime/alerts", label: "异常与热态", icon: AlertTriangle },
+          { path: "/runtime", label: "运行与异常", icon: Activity },
           { path: "/status", label: "状态监控", icon: Server },
-          { path: "/pools", label: "号池管理", icon: Layers },
         ],
       },
-      { path: "/scheduler", label: "动态调度", icon: Bot },
+      { path: "/scheduler", label: "分组运营", icon: Bot },
       { path: "/security", label: "安全防护", icon: ShieldAlert },
     ],
   },
@@ -90,7 +87,8 @@ export const workspaceNavigationGroups: WorkspaceNavGroup[] = [
           { path: "/channels", label: "渠道列表", icon: Server },
           { path: "/channels/key-hub", label: "密钥管理", icon: KeyRound },
           { path: "/channels/models", label: "上游模型广场", icon: Boxes },
-          { path: "/rates", label: "倍率与调价", icon: ShieldCheck },
+          { path: "/channels/pricing", label: "实扣成本核验", icon: Coins },
+          { path: "/pools", label: "自有号池", icon: Layers },
         ],
       },
     ],
@@ -114,15 +112,22 @@ export const workspaceNavigationGroups: WorkspaceNavGroup[] = [
         children: [
           { path: "/ledger", label: "历史日结", icon: ChartNoAxesCombined },
           { path: "/ledger/subscriptions", label: "套餐账", icon: PackageCheck },
-          { path: "/ledger/recharges", label: "充值汇总", icon: WalletCards },
-          { path: "/ledger/recharges/events", label: "充值明细", icon: ListChecks },
+          { path: "/ledger/recharges", label: "充值台账", icon: WalletCards },
         ],
       },
     ],
   },
 ]
 
-const sub2Only = new Set(["/scheduler", "/security", "/rates", "/rates/auto-pricing", "/ledger/subscriptions"])
+const sub2Only = new Set([
+  "/scheduler",
+  "/scheduler?tab=rates",
+  "/security",
+  "/rates",
+  "/rates/auto-pricing",
+  "/channels/pricing",
+  "/ledger/subscriptions",
+])
 
 export function workspaceRouteAvailable(path: string, main: boolean, showOverview = false) {
   const route = path.toLowerCase().replace(/\/+$/, "")
@@ -136,14 +141,15 @@ const ROUTE_COMMAND_META: Record<string, { subtitle: string; keywords: string }>
   "/": { subtitle: "本站余额、官方状态、智能调控快览与急需处理告警", keywords: "home dashboard workbench 工作台 首页 总览" },
   "/overview": { subtitle: "双主站收入与上游成本，只读", keywords: "综合总览 overview" },
   "/autopilot": {
-    subtitle: "无人值守止损护栏、变动待办箱、分组利润容灾矩阵与一键回滚",
-    keywords: "autopilot inbox stop loss 智能调控 自动止损 暗涨 熔断 待办 容灾 矩阵 回滚",
+    subtitle: "统一规则配置（止损/调价/健康调度/补位）、变动待办箱、分组利润容灾矩阵与三源审计回滚",
+    keywords: "autopilot inbox stop loss auto pricing adaptive 智能调控 自动止损 自动调价 健康调度 暗涨 熔断 待办 容灾 矩阵 回滚",
   },
-  "/runtime": { subtitle: "运行水位、分组并发与队列健康", keywords: "runtime monitor 实时监控 运行总览 运行态" },
-  "/runtime/alerts": { subtitle: "热态账号追踪与最新错误日志", keywords: "runtime alerts errors 异常 热态 错误" },
+  "/runtime": { subtitle: "运行水位、分组并发、队列健康与异常热态", keywords: "runtime monitor 实时监控 运行总览 运行与异常 运行态" },
+  "/runtime/alerts": { subtitle: "错误指纹聚类、热态账号追踪与最新错误日志", keywords: "runtime alerts errors 异常 热态 错误" },
   "/status": { subtitle: "官方状态对照、分组健康与实时心电图", keywords: "status group monitor 状态监控 分组 渠道监控 心电图 官方状态" },
-  "/pools": { subtitle: "共享上游号池、主站核账关联与入口维护", keywords: "pools 号池 账号" },
-  "/scheduler": { subtitle: "自适应调度策略与事件流", keywords: "scheduler adaptive 动态调度 策略" },
+  "/pools": { subtitle: "自有与外购上游号池总览、可用度巡检与主站核账归属", keywords: "pools 自有号池 号池 账号 渠道管理" },
+  "/scheduler": { subtitle: "按业务分组管理账号启停、顺位锁定、实时倒挂标记与倍率守卫对照", keywords: "scheduler groups rates 分组运营 动态调度 分组 账号 倍率守卫 倒挂 顺位" },
+  "/scheduler?tab=rates": { subtitle: "上下游名义倍率对照、倒挂暂停、手动豁免与守卫巡检状态", keywords: "rates guard 倍率守卫 倍率守护 倒挂 暂停 豁免 分组运营" },
   "/security": { subtitle: "实时威胁雷达、DDoS/爆破/资金风控与新手白话百科", keywords: "security ddos brute force 安全防护 爆破 恶意注册 支付 资金" },
   "/channels": { subtitle: "上游账号配置、折扣率与连接同步", keywords: "channels 渠道 折扣 渠道列表" },
   "/channels/key-hub": {
@@ -158,18 +164,34 @@ const ROUTE_COMMAND_META: Record<string, { subtitle: string; keywords: string }>
     subtitle: "跨渠道模型聚合比价、价格异动颜色追踪与全网密钥池/Sub2API 接入联动",
     keywords: "models plaza upstream 上游模型广场 模型广场 聚合 比价 涨价 降价 新增 下架 变更 联动",
   },
-  "/channels/pricing": { subtitle: "按上游分组聚合核验实扣偏差与毛利", keywords: "pricing model rmb cny 上游倍率核验 1刀 汇率 异常 渠道管理" },
-  "/rates": { subtitle: "上下游倍率对照、倒挂告警与守卫暂停", keywords: "rates guard 倍率守护 倒挂 渠道管理" },
-  "/rates/auto-pricing": { subtitle: "缺号时自动跟随上游加价保供", keywords: "auto pricing rate guard 自动调价 加价 保供 渠道管理" },
-  "/analysis": { subtitle: "消耗核算 vs 现金流双轨经营对照", keywords: "analysis profit cashflow 经营分析 经营总览 双轨 毛利" },
+  "/channels/pricing": { subtitle: "按真实消耗美元与汇率反推上游实扣倍率，识别隐性暗涨与汇率差", keywords: "pricing model rmb cny 实扣成本核验 上游倍率核验 1刀 汇率 异常 暗涨 渠道管理" },
+  "/analysis": { subtitle: "消耗核算 vs 现金流双轨经营对照（实时估值 / 历史日结分口径）", keywords: "analysis profit cashflow 经营分析 经营总览 双轨 毛利" },
   "/analysis/channels": { subtitle: "全渠道活跃天数、收入成本与盈亏排行", keywords: "analysis channels ranking 渠道毛利 排行 倒挂" },
   "/ledger": { subtitle: "日结快照与人工复核对账", keywords: "ledger 财务核账 历史日结 日结" },
   "/ledger/subscriptions": { subtitle: "Sub2API 订阅订单实收与用量流水", keywords: "subscriptions 套餐 订阅 套餐账" },
-  "/ledger/recharges": { subtitle: "渠道充值增量汇总与阶段期末余额", keywords: "recharges 充值 汇总 台账 充值汇总" },
-  "/ledger/recharges/events": { subtitle: "期间新增充值、修正事件逐笔筛选分页", keywords: "recharges events 充值明细 期间变化" },
+  "/ledger/recharges": { subtitle: "渠道充值增量汇总、阶段期末余额与期间变动明细", keywords: "recharges 充值 汇总 台账 充值台账 充值汇总" },
+  "/ledger/recharges/events": { subtitle: "期间新增充值、修正事件逐笔筛选分页", keywords: "recharges events 充值明细 期间变化 充值台账" },
 }
 
 const AUXILIARY_ROUTE_COMMANDS: WorkspaceRouteMeta[] = [
+  {
+    path: "/runtime/alerts",
+    title: "异常与热态",
+    subtitle: ROUTE_COMMAND_META["/runtime/alerts"].subtitle,
+    keywords: ROUTE_COMMAND_META["/runtime/alerts"].keywords,
+    icon: AlertTriangle,
+    group: "监控与调度",
+    section: "/runtime",
+  },
+  {
+    path: "/scheduler?tab=rates",
+    title: "倍率守卫与对照",
+    subtitle: ROUTE_COMMAND_META["/scheduler?tab=rates"].subtitle,
+    keywords: ROUTE_COMMAND_META["/scheduler?tab=rates"].keywords,
+    icon: ShieldCheck,
+    group: "监控与调度",
+    section: "/scheduler",
+  },
   {
     path: "/channels/keys",
     title: "单渠道密钥",
@@ -180,22 +202,13 @@ const AUXILIARY_ROUTE_COMMANDS: WorkspaceRouteMeta[] = [
     section: "/channels",
   },
   {
-    path: "/channels/pricing",
-    title: "上游倍率核验",
-    subtitle: ROUTE_COMMAND_META["/channels/pricing"].subtitle,
-    keywords: ROUTE_COMMAND_META["/channels/pricing"].keywords,
-    icon: Coins,
-    group: "渠道与倍率",
-    section: "/channels",
-  },
-  {
-    path: "/rates/auto-pricing",
-    title: "自动调价",
-    subtitle: ROUTE_COMMAND_META["/rates/auto-pricing"].subtitle,
-    keywords: ROUTE_COMMAND_META["/rates/auto-pricing"].keywords,
-    icon: TrendingUp,
-    group: "渠道与倍率",
-    section: "/channels",
+    path: "/ledger/recharges/events",
+    title: "充值明细",
+    subtitle: ROUTE_COMMAND_META["/ledger/recharges/events"].subtitle,
+    keywords: ROUTE_COMMAND_META["/ledger/recharges/events"].keywords,
+    icon: ListChecks,
+    group: "经营与财务",
+    section: "/ledger",
   },
   {
     path: "/proxy-pools",
@@ -274,39 +287,54 @@ export function workspaceSection(pathname: string, search = "") {
   if (pathname === "/runtime" && new URLSearchParams(search).get("view") === "scheduler") {
     return "/scheduler"
   }
-  if (pathname === "/autopilot" || (pathname === "/channels/keys" && new URLSearchParams(search).get("view") === "inbox")) {
+  if (
+    pathname === "/autopilot" ||
+    pathname === "/rates/auto-pricing" ||
+    (pathname === "/channels/keys" && new URLSearchParams(search).get("view") === "inbox")
+  ) {
     return "/autopilot"
   }
   if (pathname.startsWith("/analysis") || pathname === "/ledger/today") return "/analysis"
   if (pathname.startsWith("/ledger")) return "/ledger"
-  if (pathname.startsWith("/runtime") || ["/pools", "/status"].includes(pathname)) return "/runtime"
-  if (pathname === "/scheduler") return "/scheduler"
+  if (pathname.startsWith("/runtime") || pathname === "/status") return "/runtime"
+  if (pathname === "/scheduler" || pathname === "/rates") return "/scheduler"
   if (pathname.startsWith("/security")) return "/security"
-  if (pathname === "/operations" || pathname.startsWith("/channels") || pathname.startsWith("/rates")) return "/channels"
+  if (
+    pathname === "/operations" ||
+    pathname === "/pools" ||
+    pathname === "/rates/pricing" ||
+    pathname.startsWith("/channels")
+  ) {
+    return "/channels"
+  }
   if (["/settings", "/proxy-pools", "/captcha", "/notifications"].includes(pathname)) return "/settings"
   return pathname
 }
 
 export function workspaceTitle(pathname: string, search = "") {
+  if (pathname === "/scheduler" && new URLSearchParams(search).get("tab") === "rates") {
+    return "分组运营 · 倍率守卫"
+  }
   const auxiliary: Record<string, string> = {
     "/autopilot": "智能调控",
+    "/scheduler": "分组运营",
     "/settings": "系统设置",
     "/proxy-pools": "代理池",
     "/captcha": "验证码服务",
     "/notifications": "通知管理",
     "/runtime/alerts": "实时监控 · 异常与热态",
-    "/pools": "号池管理",
     "/status": "状态监控",
+    "/pools": "渠道管理 · 自有号池",
     "/analysis/channels": "经营分析 · 渠道毛利排行",
     "/channels/key-hub": "渠道管理 · 全网密钥池",
     "/channels/keys": "渠道管理 · 单渠道密钥",
     "/channels/models": "渠道管理 · 上游模型广场",
-    "/channels/pricing": "渠道管理 · 上游倍率核验",
-    "/rates": "渠道管理 · 倍率守护",
-    "/rates/pricing": "渠道管理 · 上游倍率核验",
-    "/rates/auto-pricing": "渠道管理 · 自动调价",
+    "/channels/pricing": "渠道管理 · 实扣成本核验",
+    "/rates": "分组运营 · 倍率守卫",
+    "/rates/pricing": "渠道管理 · 实扣成本核验",
+    "/rates/auto-pricing": "智能调控 · 自动调价",
     "/ledger/subscriptions": "财务核账 · 套餐账",
-    "/ledger/recharges": "财务核账 · 充值汇总",
+    "/ledger/recharges": "财务核账 · 充值台账",
     "/ledger/recharges/events": "财务核账 · 充值明细",
   }
   if (auxiliary[pathname]) return auxiliary[pathname]
@@ -319,13 +347,18 @@ export function workspaceSidebarSubPath(pathname: string): string {
   switch (pathname) {
     case "/ledger/today":
       return "/analysis"
+    case "/runtime/alerts":
+      return "/runtime"
+    case "/ledger/recharges/events":
+      return "/ledger/recharges"
     case "/channels/keys":
       return "/channels/key-hub"
-    case "/channels/pricing":
     case "/rates/pricing":
-      return "/channels/models"
+      return "/channels/pricing"
+    case "/rates":
+      return "/scheduler"
     case "/rates/auto-pricing":
-      return "/rates"
+      return "/autopilot"
     default:
       return pathname
   }
@@ -335,6 +368,22 @@ export function workspaceBreadcrumb(
   pathname: string,
   search = "",
 ): { group: string; page: string; sub?: string; parentPath?: string } {
+  if (pathname === "/rates" || (pathname === "/scheduler" && new URLSearchParams(search).get("tab") === "rates")) {
+    return {
+      group: "监控与调度",
+      page: "分组运营",
+      sub: "倍率守卫与对照",
+      parentPath: "/scheduler",
+    }
+  }
+  if (pathname === "/rates/auto-pricing") {
+    return {
+      group: "核心",
+      page: "智能调控",
+      sub: "自动调价",
+      parentPath: "/autopilot",
+    }
+  }
   const normalizedPath =
     pathname === "/ledger/today"
       ? "/analysis"
@@ -343,9 +392,9 @@ export function workspaceBreadcrumb(
         : pathname
   const sidebarSubPath = workspaceSidebarSubPath(normalizedPath)
   const mergedSubLabels: Record<string, string> = {
+    "/runtime/alerts": "运行与异常 · 异常与热态",
     "/channels/keys": "密钥管理 · 单渠道密钥",
-    "/channels/pricing": "上游模型广场 · 实扣核验",
-    "/rates/auto-pricing": "倍率与调价 · 自动调价",
+    "/ledger/recharges/events": "充值台账 · 充值明细",
   }
   if (workspaceSection(pathname, search) === "/settings") {
     const title = workspaceTitle(pathname, search)

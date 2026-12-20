@@ -72,7 +72,7 @@ describe('CommandPalette', () => {
     fireEvent.change(searchInput, { target: { value: '倍率守护' } })
     fireEvent.keyDown(searchInput, { key: 'Enter' })
 
-    expect(screen.getByTestId('current-path')).toHaveTextContent('/rates')
+    expect(screen.getByTestId('current-full')).toHaveTextContent('/scheduler?tab=rates')
   })
 
   it('includes /channels/keys route and highlights matched text', () => {
@@ -211,10 +211,10 @@ describe('CommandPalette', () => {
     fireEvent.keyDown(window, { key: 'z', ctrlKey: true })
     expect(undoFn).toHaveBeenCalledTimes(1)
 
-    // G + P -> /rates, G + X -> /security, G + B -> /analysis
+    // G + P -> /scheduler?tab=rates, G + X -> /security, G + B -> /analysis
     fireEvent.keyDown(window, { key: 'g' })
     fireEvent.keyDown(window, { key: 'p' })
-    expect(screen.getByTestId('current-path')).toHaveTextContent('/rates')
+    expect(screen.getByTestId('current-full')).toHaveTextContent('/scheduler?tab=rates')
 
     fireEvent.keyDown(window, { key: 'g' })
     fireEvent.keyDown(window, { key: 'x' })

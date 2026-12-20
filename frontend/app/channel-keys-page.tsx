@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react"
-import { Link, Navigate, useSearchParams } from "react-router-dom"
+import { Navigate, useSearchParams } from "react-router-dom"
 import { AlertTriangle, Database, KeyRound, Plus, RefreshCw } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -1146,12 +1146,6 @@ function ChannelKeyWorkspace() {
         refreshDisabled={!selectedChannelID}
         actions={
           <>
-            <Button asChild variant="outline" size="sm" className="h-8 shrink-0 gap-1.5 rounded-[var(--ui-radius)] text-xs">
-              <Link to="/channels/key-hub">
-                <Database className="size-3.5" />
-                全网密钥池
-              </Link>
-            </Button>
             <Button
               type="button"
               variant="outline"

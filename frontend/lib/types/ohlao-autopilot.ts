@@ -5,6 +5,7 @@ export type AutopilotMode = "observe" | "stop_loss" | "autopilot"
 export interface OHLaoAutopilotPolicy {
   enabled: boolean
   mode: AutopilotMode
+  rate_guard_enabled?: boolean
   min_net_margin_pct: number
   recovery_margin_pct: number
   seller_discount_factor_pct: number

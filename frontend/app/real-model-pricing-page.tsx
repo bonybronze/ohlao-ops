@@ -218,8 +218,8 @@ export function RealModelPricingPage() {
     return (
       <div className="space-y-4">
         <InstanceDataNotice
-          title="上游倍率核验仅作用于 Sub2API 主站"
-          detail="真实倍率核验需要关联 Sub2API 主站请求日志与上游消耗抽样，当前副站实例视图已隔离。请切回「Sub2API 主站」查看。"
+          title="实扣成本核验仅作用于 Sub2API 主站"
+          detail="实扣成本核验需要关联 Sub2API 主站请求日志与上游消耗抽样，当前副站实例视图已隔离。请切回「Sub2API 主站」查看。"
         />
       </div>
     )
@@ -229,8 +229,8 @@ export function RealModelPricingPage() {
     return (
       <div className="space-y-4">
         <Sub2APIRequiredNotice
-          feature="上游倍率核验"
-          description="真实倍率核验需要关联 Sub2API 主站请求日志与上游消耗抽样，请先配置并连接 Sub2API 主站。"
+          feature="实扣成本核验"
+          description="实扣成本核验需要关联 Sub2API 主站请求日志与上游消耗抽样，请先配置并连接 Sub2API 主站。"
         />
       </div>
     )
@@ -258,8 +258,8 @@ export function RealModelPricingPage() {
     <div className="space-y-4">
       <PageHeader
         icon={<Coins className="size-4" />}
-        title="上游倍率核验"
-        description="按上游最新倍率抽样核验实扣与理论偏差，识别暗涨、波动与实测毛利"
+        title="实扣成本核验"
+        description="按真实消耗美元与汇率反推上游实扣倍率，识别隐性暗涨、波动与实测毛利（区别于分组运营中的名义倍率守护）"
         filters={
           <div className="flex flex-wrap items-center gap-2">
             <RouteViewTabs
@@ -267,7 +267,7 @@ export function RealModelPricingPage() {
               activePath="/channels/pricing"
               items={[
                 { to: "/channels/models", label: "模型与比价", icon: Boxes },
-                { to: "/channels/pricing", label: "实扣倍率核验", icon: Coins },
+                { to: "/channels/pricing", label: "实扣成本核验", icon: Coins },
               ]}
             />
             <Badge variant="outline" className="font-mono text-[0.75rem] tabular-nums">

@@ -92,7 +92,8 @@ func RunOHLaoRateMarginGuard(ctx context.Context, d *Deps) (runErr error) {
 		return err
 	}
 	autopilotPolicy := loadOHLaoAutopilotPolicy(ctx, d.DB)
-	writeDisabled := sub2api.IsSchedulerWriteDisabled() || !autopilotNetPolicyActive(autopilotPolicy)
+	rgEnabled := rateGuardWriteEnabled(autopilotPolicy)
+	writeDisabled := sub2api.IsSchedulerWriteDisabled() || !rgEnabled
 	exemptAccounts, err := loadOHLaoRateGuardExemptAccountIDs(ctx, d.DB)
 	if err != nil {
 		return err
@@ -133,7 +134,14 @@ func RunOHLaoRateMarginGuard(ctx context.Context, d *Deps) (runErr error) {
 
 	// Re-read policy under mutation lock in case mode changed during HTTP scan.
 	autopilotPolicy = loadOHLaoAutopilotPolicy(ctx, d.DB)
-	writeDisabled = sub2api.IsSchedulerWriteDisabled() || !autopilotNetPolicyActive(autopilotPolicy)
+	rgEnabled = rateGuardWriteEnabled(autopilotPolicy)
+	writeDisabled = sub2api.IsSchedulerWriteDisabled() || !rgEnabled
+	writeDisabledReason := ""
+	if sub2api.IsSchedulerWriteDisabled() {
+		writeDisabledReason = "全局只读保护已开启（SUB2API_SCHEDULER_WRITE_DISABLED=true）"
+	} else if !rgEnabled {
+		writeDisabledReason = "倍率守卫自动移出开关已关闭，请前往「智能调控」开启倒挂止损"
+	}
 	writer := newSub2APIWriter()
 	guardConfig, err := loadOHLaoRateGuardConfig(d)
 	if err != nil {
@@ -161,13 +169,15 @@ func RunOHLaoRateMarginGuard(ctx context.Context, d *Deps) (runErr error) {
 		}
 	}
 
-	if !writeDisabled {
+	if !sub2api.IsSchedulerWriteDisabled() {
 		if adjustedRates := runOHLaoAutoPricingPreGuard(ctx, d, db, accounts, items, recoveryMargin); len(adjustedRates) > 0 {
 			items = applyGroupRateAdjustmentsToMonitorItems(items, adjustedRates)
 		}
 	}
 	scanStatus = buildOHLaoRateGuardScanStatus(allChannels, accounts, items, itemErrors, time.Now())
 	scanStatus.WriteDisabled = writeDisabled
+	scanStatus.WriteDisabledReason = writeDisabledReason
+	scanStatus.RateGuardEnabled = rgEnabled
 	previous, err := loadOHLaoRateGuardStatus(ctx, d.DB)
 	if err != nil {
 		return fmt.Errorf("load rate guard progress: %w", err)
@@ -176,13 +186,13 @@ func RunOHLaoRateMarginGuard(ctx context.Context, d *Deps) (runErr error) {
 	scanStatus.ResumeAfterGroupID = previous.ResumeAfterGroupID
 	scanStatus.LegacyResumeAfterAccountID = previous.LegacyResumeAfterAccountID
 	var states map[ohlaoRateGuardGroupKey]*ohlaoRateGuardGroupState
-	if autopilotNetPolicyActive(autopilotPolicy) {
+	if rgEnabled || autopilotNetPolicyActive(autopilotPolicy) {
 		states = buildOHLaoRateGuardStatesWithPolicy(items, autopilotPolicy.MinNetMarginPct, autopilotPolicy.SellerDiscountFactorPct)
 		for _, state := range states {
 			state.RecoveryNetMarginPct = autopilotPolicy.RecoveryMarginPct
 			state.SellerDiscountPct = autopilotPolicy.SellerDiscountFactorPct
 		}
-		if !writeDisabled && autopilotPolicy.SyncAccountCostEnabled {
+		if !sub2api.IsSchedulerWriteDisabled() && autopilotNetPolicyActive(autopilotPolicy) && autopilotPolicy.SyncAccountCostEnabled {
 			syncEffectiveCostsToSub2API(ctx, d, db, writer, items, autopilotPolicy)
 			// Cost synchronization can leave an unknown result in this very scan.
 			// Recheck before any of the following group mutations are attempted.
@@ -258,6 +268,7 @@ func RunOHLaoRateMarginGuard(ctx context.Context, d *Deps) (runErr error) {
 	}
 
 	if len(transitions) > 0 && d.DB != nil {
+		recordOHLaoRateGuardTransitionAudit(ctx, d.DB, transitions)
 		if err := clearOHLaoRateMonitorCache(ctx, d.DB); err != nil {
 			runErrs = append(runErrs, fmt.Errorf("clear rate monitor cache: %w", err))
 		}
@@ -1209,6 +1220,60 @@ func dispatchOHLaoRateGuardTransitions(ctx context.Context, d *Deps, transitions
 		}
 	}
 	return errors.Join(dispatchErrs...)
+}
+
+func recordOHLaoRateGuardTransitionAudit(ctx context.Context, opsDB *gorm.DB, transitions []ohlaoRateGuardTransition) {
+	if opsDB == nil || len(transitions) == 0 {
+		return
+	}
+	now := time.Now()
+	for _, tr := range transitions {
+		item := tr.Item
+		kind := autopilotKindRateGuardPaused
+		severity := notify.SeverityP0
+		title := fmt.Sprintf("倍率守卫已移出：%s 移出 %s", emptyAsDash(tr.AccountName), emptyAsDash(item.LocalGroup))
+		effCost := effectiveCostForGuard(item)
+		summary := fmt.Sprintf("我方倍率 %s < 上游折后 %s（差额 %s），已自动停止该分组调度。",
+			formatOHLaoRateRatio(item.LocalRatio),
+			formatOHLaoRateRatio(effCost),
+			formatOHLaoRateMargin(effectiveMarginForGuard(item)),
+		)
+		if tr.Action == ohlaoRateGuardActionRecover {
+			kind = autopilotKindRateGuardRecovered
+			severity = notify.SeverityP2
+			title = fmt.Sprintf("倍率守卫已恢复：%s 恢复至 %s", emptyAsDash(tr.AccountName), emptyAsDash(item.LocalGroup))
+			summary = fmt.Sprintf("上游折后 %s 已恢复正常（我方 %s，差额 %s），已重新加入分组调度。",
+				formatOHLaoRateRatio(effCost),
+				formatOHLaoRateRatio(item.LocalRatio),
+				formatOHLaoRateMargin(effectiveMarginForGuard(item)),
+			)
+		}
+		appliedAt := now
+		act := storage.OHLaoAutopilotAction{
+			DedupKey:          fmt.Sprintf("%s:%d:%d:%d", kind, tr.AccountID, item.LocalGroupID, now.UnixNano()),
+			Kind:              kind,
+			Severity:          severity,
+			Status:            autopilotStatusAutoApplied,
+			Title:             title,
+			Summary:           summary,
+			DeepLink:          fmt.Sprintf("/scheduler?tab=rates&group_id=%d", item.LocalGroupID),
+			ChannelID:         item.ChannelID,
+			ChannelName:       item.ChannelName,
+			AccountID:         tr.AccountID,
+			AccountName:       tr.AccountName,
+			GroupID:           item.LocalGroupID,
+			GroupName:         item.LocalGroup,
+			ActionPayloadJSON: "{}",
+			BeforeJSON:        "{}",
+			AfterJSON:         "{}",
+			Automatic:         true,
+			CanRollback:       false,
+			AppliedAt:         &appliedAt,
+			CreatedAt:         now,
+			UpdatedAt:         now,
+		}
+		_ = opsDB.WithContext(ctx).Create(&act).Error
+	}
 }
 
 func buildOHLaoRateGuardMessage(action string, channelID uint, channelName string, transitions []ohlaoRateGuardTransition) notify.Message {

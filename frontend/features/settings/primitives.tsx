@@ -264,7 +264,7 @@ export function SystemSettingsScopeTabs({
             <div className="space-y-1.5 rounded-[var(--ui-radius)] border border-border/60 bg-muted/25 px-2.5 py-2">
               {adaptiveStatusText ? (
                 <div className="flex items-center justify-between gap-2 text-muted-foreground">
-                  <span>动态调度</span>
+                  <span>健康调度</span>
                   <span className="font-mono font-semibold text-foreground">{adaptiveStatusText}</span>
                 </div>
               ) : null}

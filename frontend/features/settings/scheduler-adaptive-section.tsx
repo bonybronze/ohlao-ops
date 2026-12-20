@@ -1,22 +1,18 @@
-import type { Dispatch, SetStateAction } from "react";
-import { Clock3, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { lazy, Suspense, useState, type Dispatch, type SetStateAction } from "react";
+import { Link } from "react-router-dom";
+import { Clock3, Plus, RefreshCw, Sparkles, Trash2 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { useOHLaoSchedulerAccounts, useSystemCapabilities } from "@/lib/queries";
+import { useTriggerRefresh } from "@/lib/refresh-context";
 import type {
   DashboardSummary,
   SchedulerPriorityPreset,
-  SystemAdaptiveDispatchConfig,
   SystemConfig,
 } from "@/lib/api-types";
+import type { ConfirmFn } from "@/features/scheduler/shared";
 import {
-  ADAPTIVE_SETTING_GROUPS,
   num,
   priorityPresetRows,
   type AdaptiveNumberKey,
@@ -26,9 +22,14 @@ import {
   CompactNumberField,
   Field,
   InlineSwitch,
-  NoteBox,
   SectionCard,
 } from "@/features/settings/primitives";
+
+const SchedulerStrategyPanel = lazy(() =>
+  import("@/features/scheduler/strategy-panel").then((m) => ({
+    default: m.SchedulerStrategyPanel,
+  })),
+);
 
 export interface SettingsSchedulerSectionProps {
   form: SystemConfig;
@@ -41,21 +42,27 @@ export interface SettingsSchedulerSectionProps {
   addPriorityPreset: () => void;
   removePriorityPreset: (index: number) => void;
   resetPriorityPresets: () => void;
+  confirm?: ConfirmFn;
 }
 
 export function SettingsSchedulerSection({
   form,
   setForm,
   systemScope,
-  summary,
   updateCPUGuard,
-  updateAdaptiveNumber,
   updatePriorityPreset,
   addPriorityPreset,
   removePriorityPreset,
   resetPriorityPresets,
+  confirm,
 }: SettingsSchedulerSectionProps) {
   const priorityPresets = priorityPresetRows(form.scheduler.priorityPresets);
+  const [gatewayOpen, setGatewayOpen] = useState(false);
+  const capabilities = useSystemCapabilities();
+  const sub2Connected = capabilities.data ? capabilities.data.sub2api_connected : false;
+  const schedulerSnapshot = useOHLaoSchedulerAccounts("", 1, systemScope === "scheduler" && gatewayOpen && sub2Connected);
+  const refreshGlobal = useTriggerRefresh();
+  const fallbackConfirm: ConfirmFn = confirm ?? (async () => true);
   return (
             <SectionCard
               icon={<Clock3 className="size-4 text-brand" />}
@@ -244,256 +251,55 @@ export function SettingsSchedulerSection({
                 </div>
               </div>
 
-              <details className="mt-3 rounded-lg border border-border/70 bg-background/60 p-3">
-                <summary className="cursor-pointer text-sm font-medium text-foreground">自适应健康阈值</summary>
-                <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-                  <InlineSwitch
-                    id="adaptive-enabled"
-                    label="启用自适应调度"
-                    description="按健康阈值调整优先级、暂停和恢复。"
-                    checked={form.scheduler.adaptive.enabled}
-                    onCheckedChange={(enabled) =>
-                      setForm((prev) =>
-                        prev
-                          ? {
-                              ...prev,
-                              scheduler: {
-                                ...prev.scheduler,
-                                adaptive: { ...prev.scheduler.adaptive, enabled },
-                              },
-                            }
-                          : prev,
-                      )
-                    }
-                  />
-                  <Field label="运行模式" description="observe 只观察；其他模式才会执行自动动作。">
-                    <Select
-                      value={form.scheduler.adaptive.mode}
-                      onValueChange={(mode) =>
-                        setForm((prev) =>
-                          prev
-                            ? {
-                                ...prev,
-                                scheduler: {
-                                  ...prev.scheduler,
-                                  adaptive: {
-                                    ...prev.scheduler.adaptive,
-                                    mode: mode as SystemAdaptiveDispatchConfig["mode"],
-                                  },
-                                },
-                              }
-                            : prev,
-                        )
-                      }
-                    >
-                      <SelectTrigger className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="observe">observe · 观察演练</SelectItem>
-                        <SelectItem value="priority">priority · 调整优先级</SelectItem>
-                        <SelectItem value="full">full · 完整自动动作</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </Field>
-                  <Field label="优先级策略" description="只影响自适应计算，不改账号手工优先级。">
-                    <Select
-                      value={form.scheduler.adaptive.priorityProfile}
-                      onValueChange={(priorityProfile) =>
-                        setForm((prev) =>
-                          prev
-                            ? {
-                                ...prev,
-                                scheduler: {
-                                  ...prev.scheduler,
-                                  adaptive: {
-                                    ...prev.scheduler.adaptive,
-                                    priorityProfile: priorityProfile as SystemAdaptiveDispatchConfig["priorityProfile"],
-                                  },
-                                },
-                              }
-                            : prev,
-                        )
-                      }
-                    >
-                      <SelectTrigger className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="balanced">balanced · 平衡</SelectItem>
-                        <SelectItem value="profit">profit · 利润优先</SelectItem>
-                        <SelectItem value="performance">performance · 稳定优先</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </Field>
-                  <Field label="执行 Cron">
-                    <Input
-                      value={form.scheduler.adaptive.cron}
-                      onChange={(e) =>
-                        setForm((prev) =>
-                          prev
-                            ? {
-                                ...prev,
-                                scheduler: {
-                                  ...prev.scheduler,
-                                  adaptive: { ...prev.scheduler.adaptive, cron: e.target.value },
-                                },
-                              }
-                            : prev,
-                        )
-                      }
-                    />
-                  </Field>
-                </div>
-                <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-                  <InlineSwitch
-                    id="adaptive-auto-priority"
-                    label="自动调整优先级"
-                    description="允许健康状态改变账号调度优先级。"
-                    checked={form.scheduler.adaptive.autoPriority}
-                    onCheckedChange={(autoPriority) =>
-                      setForm((prev) =>
-                        prev
-                          ? {
-                              ...prev,
-                              scheduler: {
-                                ...prev.scheduler,
-                                adaptive: { ...prev.scheduler.adaptive, autoPriority },
-                              },
-                            }
-                          : prev,
-                      )
-                    }
-                  />
-                  <InlineSwitch
-                    id="adaptive-auto-pause"
-                    label="自动暂停风险账号"
-                    description="错误阶梯命中后暂停对应账号或分组。"
-                    checked={form.scheduler.adaptive.autoPause}
-                    onCheckedChange={(autoPause) =>
-                      setForm((prev) =>
-                        prev
-                          ? {
-                              ...prev,
-                              scheduler: {
-                                ...prev.scheduler,
-                                adaptive: { ...prev.scheduler.adaptive, autoPause },
-                              },
-                            }
-                          : prev,
-                      )
-                    }
-                  />
-                  <InlineSwitch
-                    id="adaptive-auto-recover"
-                    label="自动恢复账号"
-                    description="恢复窗口达标后解除自动暂停。"
-                    checked={form.scheduler.adaptive.autoRecover}
-                    onCheckedChange={(autoRecover) =>
-                      setForm((prev) =>
-                        prev
-                          ? {
-                              ...prev,
-                              scheduler: {
-                                ...prev.scheduler,
-                                adaptive: { ...prev.scheduler.adaptive, autoRecover },
-                              },
-                            }
-                          : prev,
-                      )
-                    }
-                  />
-                  <InlineSwitch
-                    id="adaptive-queue-guard"
-                    label="队列保护"
-                    description="队列过深时降低自动调度动作的激进程度。"
-                    checked={form.scheduler.adaptive.queueGuardEnabled}
-                    onCheckedChange={(queueGuardEnabled) =>
-                      setForm((prev) =>
-                        prev
-                          ? {
-                              ...prev,
-                              scheduler: {
-                                ...prev.scheduler,
-                                adaptive: { ...prev.scheduler.adaptive, queueGuardEnabled },
-                              },
-                            }
-                          : prev,
-                      )
-                    }
-                  />
-                </div>
-                <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  <CompactNumberField
-                    label="每组最少可用账号"
-                    value={form.scheduler.adaptive.minAvailablePerGroup}
-                    min={1}
-                    onChange={(minAvailablePerGroup) => updateAdaptiveNumber("minAvailablePerGroup", minAvailablePerGroup)}
-                  />
-                  <CompactNumberField
-                    label="队列深度阈值"
-                    value={form.scheduler.adaptive.queueDepthThreshold}
-                    min={1}
-                    onChange={(queueDepthThreshold) => updateAdaptiveNumber("queueDepthThreshold", queueDepthThreshold)}
-                  />
-                  <InlineSwitch
-                    id="adaptive-emergency-manual"
-                    label="允许手动应急"
-                    description="保留人工临时干预入口。"
-                    checked={form.scheduler.adaptive.emergencyManual}
-                    onCheckedChange={(emergencyManual) =>
-                      setForm((prev) =>
-                        prev
-                          ? {
-                              ...prev,
-                              scheduler: {
-                                ...prev.scheduler,
-                                adaptive: { ...prev.scheduler.adaptive, emergencyManual },
-                              },
-                            }
-                          : prev,
-                      )
-                    }
-                  />
-                  <InlineSwitch
-                    id="adaptive-emergency-auto"
-                    label="启用自动应急"
-                    description="生产环境建议保持关闭，避免大范围自动动作。"
-                    checked={form.scheduler.adaptive.emergencyAuto}
-                    onCheckedChange={(emergencyAuto) =>
-                      setForm((prev) =>
-                        prev
-                          ? {
-                              ...prev,
-                              scheduler: {
-                                ...prev.scheduler,
-                                adaptive: { ...prev.scheduler.adaptive, emergencyAuto },
-                              },
-                            }
-                          : prev,
-                      )
-                    }
-                  />
-                </div>
-                {ADAPTIVE_SETTING_GROUPS.map((group) => (
-                  <div key={group.title} className="mt-3 border-t border-border/60 pt-3">
-                    <p className="mb-2 text-xs font-semibold text-foreground">{group.title}</p>
-                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-                      {group.fields.map((field) => (
-                        <CompactNumberField
-                          key={field.key}
-                          label={field.label}
-                          value={form.scheduler.adaptive[field.key]}
-                          min={field.min}
-                          max={field.max}
-                          step={field.step}
-                          onChange={(value) => updateAdaptiveNumber(field.key, value)}
-                        />
-                      ))}
-                    </div>
+              <div className="mt-3 flex flex-col gap-3 rounded-lg border border-border/70 bg-background/60 p-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-sm font-medium text-foreground">自动化调控与故障避险规则</p>
+                    <Badge variant="outline" className="text-xs">
+                      {form.scheduler.adaptive.enabled ? form.scheduler.adaptive.mode : "已关闭"}
+                    </Badge>
                   </div>
-                ))}
-              </details>
+                  <p className="text-xs text-muted-foreground">
+                    为消除双头配置冲突，倍率守卫、自动调价、故障避险（自适应健康阈值）与成本提权均已统一收口至「智能调控」实时生效。
+                  </p>
+                </div>
+                <Button asChild variant="outline" size="sm" className="h-8 shrink-0 gap-1.5 text-xs">
+                  <Link to="/autopilot?focus=adaptive">
+                    <Sparkles className="size-3.5" />
+                    前往智能调控配置
+                  </Link>
+                </Button>
+              </div>
+
+              {sub2Connected ? (
+                <details
+                  className="mt-3 rounded-lg border border-border/70 bg-background/60 p-3"
+                  open={gatewayOpen}
+                  onToggle={(e) => setGatewayOpen(e.currentTarget.open)}
+                >
+                  <summary className="cursor-pointer text-sm font-medium text-foreground">
+                    Sub2API 网关底层调度参数（高级调度 / TopK / 粘性加权 / Fast 策略）
+                  </summary>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    低频内核级配置，直接写入 Sub2API settings 表；日常运营无需改动。
+                  </p>
+                  {gatewayOpen ? (
+                    <div className="mt-3">
+                      <Suspense fallback={<div className="py-4 text-xs text-muted-foreground">加载 Sub2API 网关参数…</div>}>
+                        <SchedulerStrategyPanel
+                          strategy={schedulerSnapshot.data?.strategy}
+                          canWrite={schedulerSnapshot.data?.can_write ?? false}
+                          confirm={fallbackConfirm}
+                          onSaved={() => {
+                            refreshGlobal();
+                            void schedulerSnapshot.refetch();
+                          }}
+                        />
+                      </Suspense>
+                    </div>
+                  ) : null}
+                </details>
+              ) : null}
 
               <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
                 <Field

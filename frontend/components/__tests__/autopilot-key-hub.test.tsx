@@ -7,6 +7,7 @@ const apiFetchMock = vi.fn()
 
 vi.mock("@/lib/api", () => ({
   apiFetch: (...args: unknown[]) => apiFetchMock(...args),
+  getToken: () => null,
 }))
 
 const toastSuccessMock = vi.fn()
@@ -14,6 +15,7 @@ const toastSuccessMock = vi.fn()
 vi.mock("sonner", () => ({
   toast: {
     success: (...args: unknown[]) => toastSuccessMock(...args),
+    info: vi.fn(),
     error: vi.fn(),
     warning: vi.fn(),
   },
@@ -457,6 +459,85 @@ describe("KeyHubPanel & AutopilotInboxPanel", () => {
         "/ohlao/autopilot/contracts/163",
         expect.objectContaining({ method: "PUT" }),
       )
+    })
+  })
+
+  it("renders unified AutopilotRulesPanel precedence strip, scene presets, and independent rate_guard_enabled toggle", async () => {
+    const now = new Date().toISOString()
+    apiFetchMock.mockImplementation((path: string) => {
+      if (path === "/ohlao/autopilot/overview") {
+        return Promise.resolve({
+          policy: {
+            enabled: false,
+            mode: "observe",
+            rate_guard_enabled: true,
+            min_net_margin_pct: 0,
+            recovery_margin_pct: 0,
+            seller_discount_factor_pct: 0,
+            min_unique_providers: 2,
+            sync_account_cost_enabled: false,
+            auto_rebalance_priority: false,
+            real_cost_breaker_enabled: true,
+            real_cost_min_samples: 5,
+            real_cost_min_spend_usd: 1.5,
+            real_cost_max_drift_pct: 15,
+            auto_disable_invalid_keys: false,
+            auto_model_sync_enabled: false,
+            auto_standby_promote_enabled: false,
+            official_outage_guard_enabled: true,
+            hourly_loss_cap_usd: 0,
+            blast_radius_max_per_10m: 6,
+            operator_lock_minutes: 60,
+            arbitrage_min_savings_pct: 15,
+          },
+          write_disabled: false,
+          blast_radius_used_10m: 0,
+          blast_radius_tripped: false,
+          sub2api_connected: true,
+          matrix: [],
+          pending_actions: [],
+          recent_auto_actions: [],
+          summary: {
+            total_groups: 0,
+            single_provider_count: 0,
+            priority_invert_count: 0,
+            cost_drag_count: 0,
+            empty_model_map_count: 0,
+            pending_action_count: 0,
+            p0_pending_count: 0,
+            auto_applied_24h: 0,
+          },
+          generated_at: now,
+        })
+      }
+      if (path === "/ohlao/autopilot/policy") {
+        return Promise.resolve({
+          enabled: true,
+          mode: "stop_loss",
+          rate_guard_enabled: true,
+        })
+      }
+      return Promise.resolve({})
+    })
+
+    render(<AutopilotInboxPanel />)
+    expect(await screen.findByText(/裁决优先级：人工锁定分组/)).toBeTruthy()
+    expect(screen.getByText(/① 倒挂止损与自动调价/)).toBeTruthy()
+    expect(screen.getByText(/倍率守卫自动移出（独立开关）/)).toBeTruthy()
+
+    // Selecting "稳健止损 · 推荐" scene preset enables stop_loss + rate_guard_enabled and saves via PUT
+    fireEvent.click(screen.getByRole("button", { name: /稳健止损/ }))
+    fireEvent.click(screen.getByRole("button", { name: /保存策略/ }))
+    await waitFor(() => {
+      const putCall = apiFetchMock.mock.calls.find(
+        ([url, opts]) => url === "/ohlao/autopilot/policy" && (opts as { method?: string } | undefined)?.method === "PUT",
+      )
+      expect(putCall).toBeTruthy()
+      const body = JSON.parse(String((putCall?.[1] as { body?: string })?.body ?? "{}"))
+      expect(body.enabled).toBe(true)
+      expect(body.mode).toBe("stop_loss")
+      expect(body.rate_guard_enabled).toBe(true)
+      expect(body.sync_account_cost_enabled).toBe(false)
     })
   })
 })

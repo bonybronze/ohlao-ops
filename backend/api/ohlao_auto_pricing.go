@@ -482,7 +482,7 @@ func evaluateOHLaoAutoPricingGroups(
 ) []OHLaoAutoPricingGroupEvaluation {
 	policy = normalizeAutoPricingPolicy(policy)
 	var netPolicy OHLaoAutopilotPolicy
-	if len(economics) > 0 && autopilotNetPolicyActive(economics[0]) {
+	if len(economics) > 0 && (rateGuardWriteEnabled(economics[0]) || autopilotNetPolicyActive(economics[0])) {
 		netPolicy = economics[0]
 	}
 	type acctGroupSummary struct {

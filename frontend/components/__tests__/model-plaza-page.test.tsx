@@ -365,16 +365,11 @@ describe("ModelPlazaPage (上游模型广场)", () => {
     // 确认无原生 <select>、使用自有 Table 组件
     expect(container.querySelectorAll("select").length).toBe(0)
     expect(container.querySelector('[data-slot="table"]')).toBeTruthy()
-    // 确认顶部导航链接按钮去重（实扣倍率核验已在 RouteViewTabs 中）且完整透传 Radix Slot (<Button asChild>) 样式与属性
-    for (const label of ["全网密钥池", "倍率守护"]) {
-      const linkBtn = screen.getByRole("link", { name: label })
-      expect(linkBtn.getAttribute("data-slot")).toBe("button")
-      expect(linkBtn.className).toContain("inline-flex")
-      expect(linkBtn.className).toContain("border")
-      expect(linkBtn.className).toContain("h-8")
-    }
+    // 确认顶部去除跨模块蛛网跳转（全网密钥池与倍率守卫均在侧边栏直接可见），仅保留同域 RouteViewTabs
+    expect(screen.queryByRole("link", { name: "全网密钥池" })).toBeNull()
+    expect(screen.queryByRole("link", { name: "倍率守护" })).toBeNull()
     expect(screen.queryByRole("link", { name: "倍率核验" })).toBeNull()
-    expect(screen.getByRole("link", { name: "实扣倍率核验" })).toBeTruthy()
+    expect(screen.getByRole("link", { name: "实扣成本核验" })).toBeTruthy()
     // 确认主表展示基准官价、偏离官价告警与等效倍率
     expect(screen.getByText("入 $3 / 出 $15")).toBeTruthy()
     expect(screen.getByText("1 组偏离官价")).toBeTruthy()

@@ -8,13 +8,11 @@ import {
   Boxes,
   CheckCircle2,
   Coins,
-  Database,
   Download,
   Layers,
   ListFilter,
   RefreshCw,
   RotateCcw,
-  ShieldCheck,
   SlidersHorizontal,
   Sparkles,
   Tags,
@@ -31,7 +29,6 @@ import { KpiMetricCard } from "@/components/ui/kpi-metric-card"
 import { PageHeader } from "@/components/ui/page-header"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { RouteViewTabs } from "@/components/ui/route-view-tabs"
-import { RouterSafeLink } from "@/components/ui/router-safe-link"
 import { SearchInput } from "@/components/ui/search-input"
 import { Segmented } from "@/components/ui/segmented"
 import {
@@ -789,7 +786,7 @@ export function ModelPlazaPage() {
               activePath="/channels/models"
               items={[
                 { to: "/channels/models", label: "模型与比价", icon: Boxes },
-                { to: "/channels/pricing", label: "实扣倍率核验", icon: Coins },
+                { to: "/channels/pricing", label: "实扣成本核验", icon: Coins },
               ]}
             />
           ) : undefined
@@ -798,32 +795,16 @@ export function ModelPlazaPage() {
         onRefresh={() => void handleRefreshAll()}
         refreshing={loading}
         actions={
-          <>
-            <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs">
-              <RouterSafeLink to="/channels/key-hub">
-                <Database className="size-3.5" />
-                全网密钥池
-              </RouterSafeLink>
-            </Button>
-            {sub2Enabled ? (
-              <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs">
-                <RouterSafeLink to="/rates">
-                  <ShieldCheck className="size-3.5" />
-                  倍率守护
-                </RouterSafeLink>
-              </Button>
-            ) : null}
-            <Button
-              type="button"
-              size="sm"
-              className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
-              onClick={() => void sync()}
-              disabled={syncing}
-            >
-              <Download className={cn("size-3.5", syncing && "animate-bounce")} />
-              {syncing ? "抓取中…" : "抓取上游广场"}
-            </Button>
-          </>
+          <Button
+            type="button"
+            size="sm"
+            className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+            onClick={() => void sync()}
+            disabled={syncing}
+          >
+            <Download className={cn("size-3.5", syncing && "animate-bounce")} />
+            {syncing ? "抓取中…" : "抓取上游广场"}
+          </Button>
         }
       />
 

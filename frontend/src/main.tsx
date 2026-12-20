@@ -19,9 +19,7 @@ import '@/app/globals.css'
 
 const DashboardPage = lazy(() => import('@/app/page'))
 const AutopilotPage = lazy(() => import('@/app/autopilot-page'))
-const RatesPage = lazy(() => import('@/app/rates-page'))
 const RealModelPricingPage = lazy(() => import('@/app/real-model-pricing-page'))
-const AutoPricingPage = lazy(() => import('@/app/auto-pricing-page'))
 const ChannelsPage = lazy(() => import('@/app/channels-page'))
 const ChannelKeysPage = lazy(() => import('@/app/channel-keys-page'))
 const KeyHubPage = lazy(() => import('@/app/key-hub-page'))
@@ -54,7 +52,14 @@ function lazyPage(Component: ComponentType) {
 function OperationsRedirect() {
   const location = useLocation()
   const tab = new URLSearchParams(location.search).get('tab')
-  return <Navigate to={tab === 'channels' ? '/channels' : '/rates'} replace />
+  return <Navigate to={tab === 'channels' ? '/channels' : '/scheduler?tab=rates'} replace />
+}
+
+function RatesRedirect() {
+  const location = useLocation()
+  const params = new URLSearchParams(location.search)
+  params.set('tab', 'rates')
+  return <Navigate to={`/scheduler?${params.toString()}`} replace />
 }
 
 createRoot(document.getElementById('root')!).render(
@@ -77,9 +82,9 @@ createRoot(document.getElementById('root')!).render(
                           <Route path="runtime/alerts" element={lazyPage(RuntimeAlertsPage)} />
                           <Route path="scheduler" element={lazyPage(SchedulerPage)} />
                           <Route path="security" element={lazyPage(SecurityPage)} />
-                          <Route path="rates" element={lazyPage(RatesPage)} />
+                          <Route path="rates" element={<RatesRedirect />} />
                           <Route path="rates/pricing" element={<Navigate to="/channels/pricing" replace />} />
-                          <Route path="rates/auto-pricing" element={lazyPage(AutoPricingPage)} />
+                          <Route path="rates/auto-pricing" element={<Navigate to="/autopilot?focus=auto-pricing" replace />} />
                           <Route path="channels" element={lazyPage(ChannelsPage)} />
                           <Route path="channels/key-hub" element={lazyPage(KeyHubPage)} />
                           <Route path="channels/keys" element={lazyPage(ChannelKeysPage)} />

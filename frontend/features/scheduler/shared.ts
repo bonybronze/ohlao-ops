@@ -17,7 +17,8 @@ import type {
 
 export type GroupMode = "group" | "channel"
 export type ViewMode = "cards" | "list" | "checklist"
-export type SchedulerTab = "groups" | "strategy"
+export type SchedulerTab = "groups" | "rates"
+export type GroupRiskFilter = "all" | "issues" | "single"
 
 export const SCHEDULER_VIEW_MODE_KEY = "ohlao_ops_scheduler_view_mode_v1"
 export type ConfirmFn = ReturnType<typeof useConfirm>["confirm"]

@@ -109,7 +109,16 @@ function MainInstanceHome() {
         <div className="flex min-h-0 min-w-0 flex-col lg:col-span-3"><BalanceOverview /></div>
         <div className="flex min-h-0 min-w-0 flex-col lg:col-span-2"><MultiplierChanges /></div>
       </div>
-      <BottomPanels />
+      <details className="ops-surface group rounded-[var(--ui-panel-radius)] border">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-2.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground [&::-webkit-details-marker]:hidden">
+          <span>最近告警推送流水与上游公告动态</span>
+          <span className="text-[11px] text-muted-foreground group-open:hidden">点击展开</span>
+          <span className="hidden text-[11px] text-muted-foreground group-open:inline">点击收起</span>
+        </summary>
+        <div className="border-t border-border/60 p-3">
+          <BottomPanels />
+        </div>
+      </details>
     </div>
   )
 }

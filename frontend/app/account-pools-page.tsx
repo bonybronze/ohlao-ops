@@ -115,8 +115,8 @@ export default function AccountPoolsPage() {
     <div className="space-y-4">
       <PageHeader
         icon={<Layers3 className="size-4" />}
-        title="账号池与节点总览"
-        description="管理各主站共用的上游号池，按当前主站核对客户扣费"
+        title="自有号池"
+        description="管理主站及各站点共用的自建/外购上游号池，统一盘点可用度与核账归属"
         actions={
           <Button size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs" onClick={openAddPool}>
             <Plus className="size-3.5" />

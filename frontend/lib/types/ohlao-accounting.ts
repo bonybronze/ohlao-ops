@@ -658,6 +658,8 @@ export interface OHLaoRateGuardStatus {
   next_scheduled_at?: string
   duration_ms: number
   write_disabled: boolean
+  write_disabled_reason?: string
+  rate_guard_enabled?: boolean
   consecutive_failures: number
   total_relations: number
   covered_relations: number

@@ -122,6 +122,8 @@ vi.mock('@/lib/queries', () => ({
     setData: vi.fn(),
   }),
   useOHLaoAdaptiveDispatch: () => ({ data: null, loading: false, refetch: vi.fn(), setData: vi.fn() }),
+  useOHLaoRateGuardStatus: () => ({ data: null, loading: false, fetching: false, error: null, refetch: vi.fn(), forceRefetch: vi.fn() }),
+  useOHLaoRateMonitor: () => ({ data: null, loading: false, refreshing: false, error: null, refetch: vi.fn(), forceRefetch: vi.fn(), forceRefetchNow: vi.fn() }),
   useOHLaoAIAdvisor: () => ({ data: null, loading: false, refetch: vi.fn() }),
   useOHLaoRuntimeSnapshot: () => ({
     data: { account_pool: { schedulable: 4, total: 5, cooling: 0, abnormal: 1 } },
@@ -280,6 +282,6 @@ describe('Accessibility, safe dialogs, and error resilience', () => {
         <SchedulerPage />
       </MemoryRouter>,
     )
-    expect(screen.getByText('当前副站尚未接入动态调度接口')).toBeInTheDocument()
+    expect(screen.getByText('当前副站尚未接入分组运营接口')).toBeInTheDocument()
   })
 })

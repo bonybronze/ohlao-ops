@@ -281,6 +281,15 @@ export default function SettingsPage() {
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [])
 
+  useEffect(() => {
+    return () => {
+      if (selfUpdatePollRef.current != null) {
+        window.clearInterval(selfUpdatePollRef.current)
+        selfUpdatePollRef.current = null
+      }
+    }
+  }, [])
+
   if (query.loading && !form) {
     return <PageLoading />
   }
@@ -583,15 +592,6 @@ export default function SettingsPage() {
     }
   }
 
-  useEffect(() => {
-    return () => {
-      if (selfUpdatePollRef.current != null) {
-        window.clearInterval(selfUpdatePollRef.current)
-        selfUpdatePollRef.current = null
-      }
-    }
-  }, [])
-
   function stopSelfUpdatePolling() {
     if (selfUpdatePollRef.current != null) {
       window.clearInterval(selfUpdatePollRef.current)
@@ -830,6 +830,7 @@ export default function SettingsPage() {
                   addPriorityPreset={addPriorityPreset}
                   removePriorityPreset={removePriorityPreset}
                   resetPriorityPresets={resetPriorityPresets}
+                  confirm={confirm}
                 />
               </div>
 

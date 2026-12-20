@@ -1,7 +1,7 @@
 "use client"
 
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
-import { Boxes, Database, KeyRound, Sparkles } from "lucide-react"
+import { Database, KeyRound, Sparkles } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/ui/page-header"
 import { RouteViewTabs } from "@/components/ui/route-view-tabs"
@@ -44,20 +44,14 @@ export default function KeyHubPage() {
           />
         }
         actions={
-          <>
-            {(selectedInstanceID?.startsWith("site:") || (isMainInstance && sub2Connected)) && <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs">
+          selectedInstanceID?.startsWith("site:") || (isMainInstance && sub2Connected) ? (
+            <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs">
               <Link to="/autopilot">
                 <Sparkles className="size-3.5" />
                 智能调控
               </Link>
-            </Button>}
-            <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs">
-              <Link to="/channels/models">
-                <Boxes className="size-3.5" />
-                上游模型广场
-              </Link>
             </Button>
-          </>
+          ) : undefined
         }
       />
 

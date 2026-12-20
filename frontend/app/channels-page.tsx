@@ -1,9 +1,6 @@
 "use client"
 
 import { useMemo } from "react"
-import { Link } from "react-router-dom"
-import { Coins, Database } from "lucide-react"
-import { Button } from "@/components/ui/button"
 import { ChannelCards as OperationsChannelCards } from "@/components/monitor/channel-cards"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import { useAnnouncements, useChannels, useRateChanges } from "@/lib/queries"
@@ -11,8 +8,7 @@ import { useManualRefresh } from "@/lib/use-manual-refresh"
 import { UpstreamActivityCard } from "@/features/operations/upstream-activity-card"
 
 export default function ChannelsPage() {
-  const { isMainInstance, sub2Connected } = useOpsWorkspace()
-  const mainSub2Enabled = isMainInstance && (sub2Connected ?? true)
+  const { isMainInstance } = useOpsWorkspace()
   const channels = useChannels()
   const changes = useRateChanges(1, 8)
   const announcements = useAnnouncements(1, 100)
@@ -46,24 +42,6 @@ export default function ChannelsPage() {
             isMainScope={isMainInstance}
             onLocalRefresh={() => Promise.all([channels.refetch(), announcements.refetch(), changes.refetch()])}
             onOptimisticChannelsChange={channels.setData}
-            extraActions={
-              <>
-                <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs">
-                  <Link to="/channels/key-hub">
-                    <Database className="size-3.5" />
-                    全网密钥池
-                  </Link>
-                </Button>
-                {mainSub2Enabled ? (
-                  <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs">
-                    <Link to="/channels/pricing">
-                      <Coins className="size-3.5" />
-                      上游倍率核验
-                    </Link>
-                  </Button>
-                ) : null}
-              </>
-            }
           />
         </div>
         <div className="flex min-h-full min-w-0 xl:self-stretch">

@@ -313,7 +313,7 @@ function OfferQuickActions({
       </Button>
       {sub2Enabled ? (
         <Button asChild variant="ghost" size="icon-sm" className="size-7 rounded-[var(--ui-radius)] text-muted-foreground hover:text-foreground">
-          <RouterSafeLink to={pricingTo} title={`前往上游倍率核验查看「${offer.ChannelName}」实扣与毛利`}>
+          <RouterSafeLink to={pricingTo} title={`前往实扣成本核验查看「${offer.ChannelName}」实扣与毛利`}>
             <Coins className="size-3.5" />
           </RouterSafeLink>
         </Button>

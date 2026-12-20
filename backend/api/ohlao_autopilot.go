@@ -60,12 +60,15 @@ const (
 	autopilotKindModelDrift         = "model_drift"
 	autopilotKindCostSynced         = "cost_synced"
 	autopilotKindStandbyPromoted    = "standby_promoted"
+	autopilotKindRateGuardPaused    = "rate_guard_paused"
+	autopilotKindRateGuardRecovered = "rate_guard_recovered"
 )
 
 // OHLaoAutopilotPolicy defines the unmanned stop-loss, redundancy, and safety guardrails.
 type OHLaoAutopilotPolicy struct {
 	Enabled                    bool    `json:"enabled"`
 	Mode                       string  `json:"mode"` // observe | stop_loss | autopilot
+	RateGuardEnabled           *bool   `json:"rate_guard_enabled,omitempty"`
 	MinNetMarginPct            float64 `json:"min_net_margin_pct"`
 	RecoveryMarginPct          float64 `json:"recovery_margin_pct"`
 	SellerDiscountFactorPct    float64 `json:"seller_discount_factor_pct"`
@@ -611,7 +614,8 @@ func checkAutopilotBlastRadius(ctx context.Context, opsDB *gorm.DB, policy OHLao
 	cutoff := time.Now().Add(-10 * time.Minute)
 	var cnt int64
 	if err := opsDB.WithContext(ctx).Model(&storage.OHLaoAutopilotAction{}).
-		Where("(automatic = ? OR status = ?) AND applied_at >= ?", true, autopilotStatusAutoApplied, cutoff).
+		Where("(automatic = ? OR status = ?) AND kind NOT IN ? AND applied_at >= ?",
+			true, autopilotStatusAutoApplied, []string{autopilotKindRateGuardPaused, autopilotKindRateGuardRecovered}, cutoff).
 		Count(&cnt).Error; err != nil {
 		return 0, true
 	}
@@ -2241,6 +2245,8 @@ func ohlaoGetAutopilotOverview(c *gin.Context, d *Deps) {
 	}
 	ctx := c.Request.Context()
 	policy := loadOHLaoAutopilotPolicy(ctx, d.DB)
+	rgEnabled := rateGuardWriteEnabled(policy)
+	policy.RateGuardEnabled = &rgEnabled
 	used10m, blastTripped := checkAutopilotBlastRadius(ctx, d.DB, policy)
 
 	out := ohlaoAutopilotOverview{
@@ -2337,6 +2343,8 @@ func ohlaoSaveAutopilotPolicy(c *gin.Context, d *Deps) {
 		fail(c, http.StatusInternalServerError, err)
 		return
 	}
+	rgEnabled := rateGuardWriteEnabled(saved)
+	saved.RateGuardEnabled = &rgEnabled
 	c.JSON(http.StatusOK, gin.H{"data": saved})
 }
 
@@ -3095,6 +3103,16 @@ func setAutopilotGroupPriority(ctx context.Context, writer sub2api.Writer, accou
 
 func autopilotNetPolicyActive(p OHLaoAutopilotPolicy) bool {
 	return p.Enabled && (p.Mode == autopilotModeStopLoss || p.Mode == autopilotModeFull)
+}
+
+// rateGuardWriteEnabled decouples automatic rate-guard removals/recoveries from
+// the broader autopilot switch when explicitly configured, while preserving
+// legacy behavior when RateGuardEnabled is nil.
+func rateGuardWriteEnabled(p OHLaoAutopilotPolicy) bool {
+	if p.RateGuardEnabled != nil {
+		return *p.RateGuardEnabled
+	}
+	return autopilotNetPolicyActive(p)
 }
 
 // A recovery must clear both the absolute spread and the discounted net-margin

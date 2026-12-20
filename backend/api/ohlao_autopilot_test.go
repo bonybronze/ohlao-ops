@@ -529,3 +529,82 @@ func TestAutopilotFallbackExemptionAndGroupRebalanceApplyRollback(t *testing.T) 
 		t.Fatalf("advisory arbitrage apply status=%d body=%s", wAdv.Code, wAdv.Body.String())
 	}
 }
+
+func TestRateGuardEnabledDecoupledAndAuditDoesNotTripBlastRadius(t *testing.T) {
+	d := openTestSQLiteGorm(t)
+	ctx := context.Background()
+
+	// Legacy nil inherits autopilotNetPolicyActive
+	def := defaultOHLaoAutopilotPolicy()
+	if rateGuardWriteEnabled(def) {
+		t.Fatalf("expected nil RateGuardEnabled with observe default to be false")
+	}
+	legacyActive := def
+	legacyActive.Enabled = true
+	legacyActive.Mode = autopilotModeStopLoss
+	if !rateGuardWriteEnabled(legacyActive) {
+		t.Fatalf("expected nil RateGuardEnabled with enabled stop_loss to be true")
+	}
+
+	// Explicit true works even when Autopilot is disabled / observe
+	yes := true
+	no := false
+	onlyRG := def
+	onlyRG.Enabled = false
+	onlyRG.Mode = autopilotModeObserve
+	onlyRG.RateGuardEnabled = &yes
+	saved, err := saveOHLaoAutopilotPolicy(ctx, d.DB, onlyRG)
+	if err != nil {
+		t.Fatalf("save policy failed: %v", err)
+	}
+	if !rateGuardWriteEnabled(saved) || autopilotNetPolicyActive(saved) {
+		t.Fatalf("expected independent RateGuardEnabled=true without activating full autopilot: %+v", saved)
+	}
+	reloaded := loadOHLaoAutopilotPolicy(ctx, d.DB)
+	if reloaded.RateGuardEnabled == nil || !*reloaded.RateGuardEnabled {
+		t.Fatalf("expected persisted RateGuardEnabled=true, got %+v", reloaded.RateGuardEnabled)
+	}
+
+	// Explicit false disables Rate Guard even when Autopilot is enabled stop_loss
+	noRG := legacyActive
+	noRG.RateGuardEnabled = &no
+	if rateGuardWriteEnabled(noRG) {
+		t.Fatalf("expected explicit RateGuardEnabled=false to disable rate guard")
+	}
+
+	// Rate guard audit entries record cleanly and do not consume autopilot blast-radius budget
+	margin := -0.10
+	effUp := 0.50
+	transitions := make([]ohlaoRateGuardTransition, 8)
+	for i := range transitions {
+		transitions[i] = ohlaoRateGuardTransition{
+			Action:      ohlaoRateGuardActionPause,
+			AccountID:   int64(100 + i),
+			AccountName: "SIX-TEST",
+			Item: ohlaoRateMonitorItem{
+				AccountID:              int64(100 + i),
+				AccountName:            "SIX-TEST",
+				LocalGroupID:           11,
+				LocalGroup:             "Gemini",
+				LocalRatio:             0.40,
+				EffectiveUpstreamRatio: &effUp,
+				EffectiveMargin:        &margin,
+				ChannelID:              17,
+				ChannelName:            "SIX",
+			},
+		}
+	}
+	recordOHLaoRateGuardTransitionAudit(ctx, d.DB, transitions)
+
+	var auditCount int64
+	if err := d.DB.Model(&storage.OHLaoAutopilotAction{}).Where("kind = ?", autopilotKindRateGuardPaused).Count(&auditCount).Error; err != nil {
+		t.Fatalf("count audit rows: %v", err)
+	}
+	if auditCount != 8 {
+		t.Fatalf("expected 8 rate_guard_paused audit rows, got %d", auditCount)
+	}
+	used, tripped := checkAutopilotBlastRadius(ctx, d.DB, defaultOHLaoAutopilotPolicy())
+	if used != 0 || tripped {
+		t.Fatalf("rate guard transitions must not trip autopilot blast radius: used=%d tripped=%v", used, tripped)
+	}
+}

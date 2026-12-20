@@ -274,7 +274,7 @@ export function CommandPalette() {
       "/channels/key-hub": ["G", "K"],
       "/channels/models": ["G", "M"],
       "/channels": ["G", "C"],
-      "/rates": ["G", "P"],
+      "/scheduler?tab=rates": ["G", "P"],
       "/scheduler": ["G", "D"],
       "/analysis": ["G", "B"],
       "/ledger": ["G", "L"],

@@ -342,6 +342,23 @@ export default function AnalysisPage() {
               options={ANALYSIS_RANGE_OPTIONS}
               ariaLabel="经营分析时间范围"
             />
+            {analysisRange === "today" ? (
+              <Badge
+                variant="outline"
+                className="h-7 rounded-[var(--ui-radius)] border-warning/40 bg-warning/10 px-2 text-xs font-medium text-warning"
+                title="实时数据随请求持续变化，不含外购号池/月度分摊成本；正式入账请切换到历史日期或财务核账"
+              >
+                实时估值口径 · 未日结 · 不含外购分摊
+              </Badge>
+            ) : (
+              <Badge
+                variant="outline"
+                className="h-7 rounded-[var(--ui-radius)] border-success/35 bg-success/10 px-2 text-xs font-medium text-success"
+                title="基于已冻结/可复核的日结账本汇总，含渠道采购与外购分摊成本"
+              >
+                已确认日结账本口径
+              </Badge>
+            )}
             {analysisRange === "custom" ? (
               <DateRangePickerPopover
                 ariaLabel="分析自定义日期范围"
@@ -390,7 +407,17 @@ export default function AnalysisPage() {
             <div>
               <CardTitle className="text-sm font-semibold">消耗核算口径</CardTitle>
             </div>
-            <Badge variant="outline" className="shrink-0 whitespace-nowrap text-[0.75rem]">Accrual / Usage</Badge>
+            <Badge
+              variant="outline"
+              className={cn(
+                "shrink-0 whitespace-nowrap text-[0.75rem]",
+                analysisRange === "today"
+                  ? "border-warning/35 bg-warning/10 text-warning"
+                  : "border-success/30 bg-success/5 text-success",
+              )}
+            >
+              {analysisRange === "today" ? "今日实时估值 · Accrual" : "历史日结账本 · Accrual"}
+            </Badge>
           </CardHeader>
           <CardContent className="space-y-2.5 px-4 py-3">
             <div className="ops-track-metrics">

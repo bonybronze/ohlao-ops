@@ -100,8 +100,8 @@ export const KpiRow = memo(function KpiRow() {
     },
     {
       label: "今日倍率变动",
-      to: "/rates",
-      title: "前往倍率守护核对上游倍率变动与倒挂风险",
+      to: "/scheduler?tab=rates",
+      title: "前往分组运营 · 倍率守卫核对上游倍率变动与倒挂风险",
       value: (
         <span className={cn(todayChangeCount > 0 ? "text-danger" : "text-foreground")}>
           {todayChangeCount}

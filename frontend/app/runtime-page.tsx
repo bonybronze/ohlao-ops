@@ -16,6 +16,7 @@ import {
 import { DateRangePickerPopover, shanghaiToday } from "@/components/ui/date-picker"
 import { TargetCountdown } from "@/components/ui/countdown-timer"
 import { PageHeader } from "@/components/ui/page-header"
+import { RouteViewTabs } from "@/components/ui/route-view-tabs"
 import { Segmented } from "@/components/ui/segmented"
 import {
   Select,
@@ -228,10 +229,18 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
     <div className="space-y-4">
       <PageHeader
         icon={<Activity className="size-4" />}
-        title={view === "alerts" ? "异常热态监控" : "实时监控"}
+        title={view === "alerts" ? "异常与热态" : "实时监控"}
         description={view === "alerts" ? "聚焦错误指纹聚类、热态账号追踪与实时错误明细" : "实时请求水位、首字延迟、吞吐趋势与分组并发态势"}
         filters={
           <>
+            <RouteViewTabs
+              ariaLabel="实时监控视图切换"
+              activePath={view === "alerts" ? "/runtime/alerts" : "/runtime"}
+              items={[
+                { to: "/runtime", label: "运行总览", icon: Activity },
+                { to: "/runtime/alerts", label: "异常与热态", icon: AlertTriangle },
+              ]}
+            />
             <Segmented
               ariaLabel="监控时间窗口"
               value={windowKey}
@@ -326,7 +335,7 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
           value={compact(pool?.schedulable)}
           hint={`关 ${compact(pool?.unschedulable)} · 冷 ${compact(pool?.cooling)}`}
           tone={(pool?.cooling ?? 0) > 0 ? "warning" : "success"}
-          title="点击前往动态调度查看号池开启与冷却状态"
+          title="点击前往分组运营查看号池开启与冷却状态"
           onClick={() => navigate("/scheduler")}
         />
         <MetricCard
@@ -355,7 +364,7 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
           value={compact(ops?.account_switch_count)}
           hint={`近 ${windowLabel} 切号`}
           tone={(ops?.account_switch_count ?? 0) > 0 ? "warning" : "brand"}
-          title="点击前往动态调度检查切号与故障转移记录"
+          title="点击前往分组运营检查切号与故障转移记录"
           onClick={() => navigate("/scheduler")}
         />
       </div>

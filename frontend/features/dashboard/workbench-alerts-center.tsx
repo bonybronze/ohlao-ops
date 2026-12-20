@@ -138,8 +138,8 @@ export const WorkbenchAlertsCenter = memo(function WorkbenchAlertsCenter({
                 : `倍率守护巡检异常（${rateGuardStateLabel[rateGuard.state] ?? rateGuard.state}）`,
           detail: `当前暂停分组 ${rateGuard.paused_groups} · 豁免 ${rateGuard.exempt_relations}`,
           count: Math.max(1, inverted || rateGuard.paused_groups),
-          to: "/rates",
-          cta: "前往倍率守护",
+          to: "/scheduler?tab=rates",
+          cta: "前往倍率守卫",
         })
       }
 
@@ -173,7 +173,7 @@ export const WorkbenchAlertsCenter = memo(function WorkbenchAlertsCenter({
           detail: `来源：${sample}${unavailableAccounts.length > 3 ? " 等" : ""}`,
           count: unavailableAccounts.length,
           to: "/scheduler",
-          cta: "调度工作台",
+          cta: "分组运营",
         })
       }
 
@@ -339,7 +339,7 @@ export const WorkbenchAlertsCenter = memo(function WorkbenchAlertsCenter({
                 to="/scheduler"
                 className="inline-flex items-center gap-1 rounded-md border border-border/75 bg-background/60 px-2 py-1 text-[0.75rem] text-muted-foreground transition-colors hover:border-brand/40 hover:text-foreground"
               >
-                动态调度
+                分组运营
               </Link>
               <Link
                 to="/runtime/alerts"

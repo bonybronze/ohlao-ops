@@ -1,6 +1,6 @@
 "use client"
 
-import { Activity, ChevronRight, Layers3, LayoutGrid, List, ListChecks, Search } from "lucide-react"
+import { Activity, ChevronRight, Layers3, LayoutGrid, List, ListChecks, Lock, Search, Unlock } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -9,6 +9,8 @@ import { Segmented } from "@/components/ui/segmented"
 import { cn } from "@/lib/utils"
 import { money } from "@/lib/format"
 import type {
+  OHLaoGroupEconomicsRow,
+  OHLaoRateMonitorEntry,
   OHLaoSchedulerAccount,
   OHLaoSchedulerGroup,
   SchedulerPriorityPreset,
@@ -18,6 +20,7 @@ import {
   type AccountSection,
   type GroupAccountCheckState,
   type GroupMode,
+  type GroupRiskFilter,
   type ViewMode,
 } from "@/features/scheduler/shared"
 import {
@@ -56,6 +59,12 @@ export interface SchedulerGroupSectionsPanelProps {
   onToggleRateGuardExemption: (account: OHLaoSchedulerAccount) => void
   groupCheck: GroupAccountCheckState
   onCheckGroupAccounts: (group: OHLaoSchedulerGroup) => void
+  rateByKey?: Map<string, OHLaoRateMonitorEntry>
+  economicsByGroupID?: Map<number, OHLaoGroupEconomicsRow>
+  busyLockGroupID?: number | null
+  onTogglePriorityLock?: (groupID: number, groupName: string, platform: string, lock: boolean) => void
+  riskFilter?: GroupRiskFilter
+  onRiskFilterChange?: (filter: GroupRiskFilter) => void
 }
 
 export function SchedulerGroupSectionsPanel({
@@ -86,13 +95,41 @@ export function SchedulerGroupSectionsPanel({
   onToggleRateGuardExemption,
   groupCheck,
   onCheckGroupAccounts,
+  rateByKey,
+  economicsByGroupID,
+  busyLockGroupID,
+  onTogglePriorityLock,
+  riskFilter = "all",
+  onRiskFilterChange,
 }: SchedulerGroupSectionsPanelProps) {
+  function countInvertedInSection(section: AccountSection): number {
+    if (!rateByKey || rateByKey.size === 0) return 0
+    let cnt = 0
+    for (const acc of section.accounts) {
+      const groupName = section.group?.name ?? section.name
+      const entry = (groupName ? rateByKey.get(`${acc.id}:${groupName}`) : undefined) ?? rateByKey.get(String(acc.id))
+      if (!entry || entry.rate_guard_exempt || !entry.matched) continue
+      const m = entry.effective_margin ?? entry.margin
+      if (m != null && m < -0.01) cnt++
+    }
+    return cnt
+  }
+
+  const visibleSections = sections.filter((section) => {
+    if (riskFilter === "all") return true
+    const econ = section.group?.id ? economicsByGroupID?.get(section.group.id) : undefined
+    if (riskFilter === "single") {
+      return Boolean(econ?.single_provider_risk)
+    }
+    return section.errors > 0 || countInvertedInSection(section) > 0 || Boolean(econ?.priority_inverted) || Boolean(econ?.single_provider_risk)
+  })
+
   return (
     <Card className="ops-surface rounded-[var(--ui-panel-radius)] border shadow-none">
       <CardHeader className="flex flex-col gap-3 pb-3 2xl:flex-row 2xl:items-center 2xl:justify-between">
-        <div className="flex flex-col gap-2 xl:flex-row xl:items-center">
+        <div className="flex flex-wrap items-center gap-2">
           <div>
-            <CardTitle className="text-base font-semibold">分组调度池</CardTitle>
+            <CardTitle className="text-base font-semibold">分组调度与毛利总览</CardTitle>
           </div>
           <Segmented
             ariaLabel="分组维度"
@@ -103,6 +140,18 @@ export function SchedulerGroupSectionsPanel({
               { value: "channel", label: "按渠道" },
             ]}
           />
+          {onRiskFilterChange ? (
+            <Segmented
+              ariaLabel="风险筛选"
+              value={riskFilter}
+              onValueChange={(v) => onRiskFilterChange(v as GroupRiskFilter)}
+              options={[
+                { value: "all", label: "全部" },
+                { value: "issues", label: "异常/倒挂" },
+                { value: "single", label: "单点风险" },
+              ]}
+            />
+          ) : null}
           <Segmented
             ariaLabel="展示视图"
             value={viewMode}
@@ -155,9 +204,11 @@ export function SchedulerGroupSectionsPanel({
               <SchedulerSkeleton />
             </div>
           ) : null}
-          {sections.map((section) => {
+          {visibleSections.map((section) => {
             const isCollapsed = expandedSection !== section.name
             const slowCount = section.accounts.filter(isSlowAccount).length
+            const invertedCount = countInvertedInSection(section)
+            const econ = section.group?.id ? economicsByGroupID?.get(section.group.id) : undefined
             if (viewMode === "cards" && isCollapsed) {
               const statusDotClass =
                 section.errors > 0
@@ -286,6 +337,29 @@ export function SchedulerGroupSectionsPanel({
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="truncate text-sm font-semibold">{section.name}</p>
+                        {econ ? (
+                          <Badge variant="outline" className="px-1.5 py-0 font-mono text-[0.75rem] tabular-nums text-foreground">
+                            卖价 {Number(econ.sell_rate.toFixed(4))}× · 成本 {Number(econ.min_cost.toFixed(3))}~{Number(econ.max_cost.toFixed(3))}×
+                          </Badge>
+                        ) : null}
+                        {invertedCount > 0 ? (
+                          <Badge variant="outline" className="border-danger/40 bg-danger/10 px-1.5 py-0 text-[0.75rem] text-danger">
+                            倒挂 {invertedCount}
+                          </Badge>
+                        ) : null}
+                        {econ ? (
+                          <Badge
+                            variant="outline"
+                            className={cn(
+                              "px-1.5 py-0 font-mono text-[0.75rem] tabular-nums",
+                              econ.single_provider_risk
+                                ? "border-warning/40 bg-warning/10 text-warning"
+                                : "border-success/30 text-success",
+                            )}
+                          >
+                            {econ.single_provider_risk ? `单点 ${econ.unique_providers}/${econ.min_unique_providers}家` : `${econ.unique_providers}家上游`}
+                          </Badge>
+                        ) : null}
                         {groupMode === "group" && section.group?.available_balance_usd != null ? (
                           <Badge
                             variant="outline"
@@ -317,6 +391,23 @@ export function SchedulerGroupSectionsPanel({
                     </div>
                   </button>
                   <div className="flex shrink-0 items-center gap-2 pl-7 sm:pl-0">
+                    {econ && onTogglePriorityLock ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className={cn(
+                          "h-7 gap-1 px-2 text-xs",
+                          econ.priority_order_locked ? "border-brand/45 bg-brand/10 text-brand" : "text-muted-foreground",
+                        )}
+                        disabled={!canWrite || busyLockGroupID === econ.group_id}
+                        title={econ.priority_order_locked ? "已锁定手工顺位，自动成本提权将跳过本组；点击解锁" : "锁定当前组内手工优先级顺位，防止自动重排"}
+                        onClick={() => onTogglePriorityLock(econ.group_id, econ.group_name, econ.platform, !econ.priority_order_locked)}
+                      >
+                        {econ.priority_order_locked ? <Lock className="size-3" /> : <Unlock className="size-3" />}
+                        {econ.priority_order_locked ? "顺位已锁" : "锁定顺位"}
+                      </Button>
+                    ) : null}
                     <Badge variant="outline" className={section.errors > 0 ? "border-danger/30 text-danger" : "border-success/30 text-success"}>
                       请求 {section.requests}
                     </Badge>
@@ -347,6 +438,7 @@ export function SchedulerGroupSectionsPanel({
                         mode={groupMode}
                         canWrite={canWrite}
                         priorityPresets={priorityPresets}
+                        rateByKey={rateByKey}
                         savingPriorityID={prioritySavingID}
                         activeSavingID={activeSavingID}
                         onPriorityChange={onPriorityChange}
@@ -363,6 +455,7 @@ export function SchedulerGroupSectionsPanel({
                         mode={groupMode}
                         canWrite={canWrite}
                         priorityPresets={priorityPresets}
+                        rateByKey={rateByKey}
                         savingPriorityID={prioritySavingID}
                         activeSavingID={activeSavingID}
                         onPriorityChange={onPriorityChange}
@@ -379,6 +472,7 @@ export function SchedulerGroupSectionsPanel({
                         mode={groupMode}
                         canWrite={canWrite}
                         priorityPresets={priorityPresets}
+                        rateByKey={rateByKey}
                         savingPriorityID={prioritySavingID}
                         activeSavingID={activeSavingID}
                         onPriorityChange={onPriorityChange}
@@ -395,7 +489,7 @@ export function SchedulerGroupSectionsPanel({
             )
           })}
 
-          {!loading && sections.length === 0 ? (
+          {!loading && visibleSections.length === 0 ? (
             <div className={cn("flex flex-col items-center gap-2 rounded-lg border border-dashed border-border px-6 py-10 text-center", viewMode === "cards" && "md:col-span-2 xl:col-span-3")}>
               {query ? (
                 <>

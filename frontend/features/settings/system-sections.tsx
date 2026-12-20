@@ -366,7 +366,7 @@ export function SettingsBasicOverviewSections({
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
                   <Clock3 className="size-3.5 text-brand" />
-                  动态调度与采集
+                  采集与网关调度
                 </span>
                 <Badge variant="outline" className="font-mono text-[0.75rem]">
                   {form.scheduler.adaptive.enabled ? form.scheduler.adaptive.mode : "已关闭"}

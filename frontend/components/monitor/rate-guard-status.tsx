@@ -142,7 +142,16 @@ export function RateGuardStatus({
             {status.next_scheduled_at ? <span>下轮计划 {dateTime(status.next_scheduled_at)}</span> : null}
             <span className="tabular-nums">本轮耗时 {typeof status.duration_ms === "number" && Number.isFinite(status.duration_ms) ? `${(status.duration_ms / 1000).toFixed(1)}s` : "—"}</span>
           </div>
-          {status.write_disabled ? <p className="px-4 pb-3 text-muted-foreground">当前只采集和比较，不自动移除或恢复账号分组。</p> : null}
+          {status.write_disabled ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-3">
+              <p className="text-muted-foreground">
+                {status.write_disabled_reason || "当前只采集和比较，不自动移除或恢复账号分组。"}
+              </p>
+              <Button asChild variant="outline" size="sm" className="h-7 px-2 text-xs">
+                <Link to="/autopilot">前往智能调控开启</Link>
+              </Button>
+            </div>
+          ) : null}
           {status.state === "stale" || status.state === "failed" || status.state === "unknown" ? (
             <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-3">
               <p className="text-muted-foreground">{status.state === "stale" ? "已超过计划执行窗口，请检查调度记录。" : status.state === "failed" ? "本轮未完成，保留最近扫描结果；请检查任务错误。" : "尚无有效扫描，请检查任务是否启用。"}</p>

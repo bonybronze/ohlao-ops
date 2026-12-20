@@ -13,7 +13,6 @@ import {
   Save,
   ShieldAlert,
   ShieldCheck,
-  SlidersHorizontal,
   Trash2,
   Unlock,
   X,
@@ -21,15 +20,8 @@ import {
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { DataPagination } from "@/components/ui/data-pagination"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { Input } from "@/components/ui/input"
 import { KpiMetricCard } from "@/components/ui/kpi-metric-card"
 import { SearchInput } from "@/components/ui/search-input"
 import { Segmented } from "@/components/ui/segmented"
@@ -42,7 +34,6 @@ import {
 } from "@/components/ui/select"
 import { RouterSafeLink } from "@/components/ui/router-safe-link"
 import { EmptyState, ErrorAlert, PageLoading } from "@/components/ui/state-feedback"
-import { Switch } from "@/components/ui/switch"
 import {
   Table,
   TableBody,
@@ -53,7 +44,6 @@ import {
 } from "@/components/ui/table"
 import { apiFetch } from "@/lib/api"
 import type {
-  AutopilotMode,
   OHLaoAutopilotAction,
   OHLaoAutopilotOverview,
   OHLaoAutopilotPolicy,
@@ -61,12 +51,14 @@ import type {
 } from "@/lib/api-types"
 import { relativeTime } from "@/lib/format"
 import { usePageCommands, type PageContextCommand } from "@/lib/page-context-actions"
+import { useOHLaoAdaptiveDispatch, useOHLaoAutoPricingOverview } from "@/lib/queries"
 import { useManualRefreshTick } from "@/lib/refresh-context"
 import { toastWithUndo } from "@/lib/undo-stack"
 import { cn } from "@/lib/utils"
 import { runViewTransition } from "@/lib/view-transition"
 import { SupplyDialog } from "./supply-dialog"
 import { costHintCategory, costHintSampleTime } from "./autopilot-cost-hints"
+import { AutopilotRulesPanel } from "./autopilot-rules-panel"
 
 const SEVERITY_BADGE: Record<string, string> = {
   p0: "border-danger/50 bg-danger/15 text-danger",
@@ -93,42 +85,14 @@ const ACTION_KIND_LABELS: Record<string, string> = {
   price_increase: "上游暗涨/涨价",
   empty_model_mapping: "空白模型映射",
   standby_promote: "备用池补位",
+  rate_guard_paused: "倍率守卫移出",
+  rate_guard_recovered: "倍率守卫恢复",
 }
-
-const MODE_OPTIONS: Array<{ value: AutopilotMode; label: string }> = [
-  { value: "observe", label: "演练建议 (Observe)" },
-  { value: "stop_loss", label: "T0 自动止损" },
-  { value: "autopilot", label: "T1 自动止损 + 补位" },
-]
 
 export type AutopilotWorkspaceTab = "pending" | "matrix" | "audit"
 type WorkspaceTab = AutopilotWorkspaceTab
+type AuditSourceFilter = "all" | "autopilot" | "adaptive" | "auto_pricing"
 type PendingKindFilter = "all" | "loss" | "low_margin" | "margin_observation" | "price_increase" | "legacy_cost" | "single_provider" | "priority" | "cost_drag" | "other"
-
-function policyModeExplanation(policy: OHLaoAutopilotPolicy): { tone: "muted" | "brand" | "warning"; text: string } {
-  if (!policy.enabled) {
-    return {
-      tone: "muted",
-      text: "总开关已关闭：仅周期扫描并生成待办建议，绝不会自动修改任何 Sub2API 账号、优先级或分组。",
-    }
-  }
-  if (policy.mode === "observe") {
-    return {
-      tone: "muted",
-      text: "演练建议模式，仅生成亏损、低毛利、上游涨价与单点风险提示，未自动执行变更。",
-    }
-  }
-  if (policy.mode === "stop_loss") {
-    return {
-      tone: "brand",
-      text: `T0 自动止损生效中，上游失效与策略成本亏损按已开启规则处理，10 分钟上限 ${policy.blast_radius_max_per_10m} 次。客户样本亏损、低毛利与涨价当前仅提示。`,
-    }
-  }
-  return {
-    tone: "warning",
-    text: `T1 自动止损 + 补位生效中，亏损或失效源按已开启规则处理，独立上游不足 ${policy.min_unique_providers} 家时从已核准预备池补位，10 分钟上限 ${policy.blast_radius_max_per_10m} 次。客户样本毛利与涨价当前仅提示。`,
-  }
-}
 
 function pendingKindBucket(action: OHLaoAutopilotAction): Exclude<PendingKindFilter, "all"> {
   const costCategory = costHintCategory(action)
@@ -198,12 +162,14 @@ export function AutopilotInboxPanel({
   highlightGroupID,
   initialTab,
   initialSeverity,
+  initialFocus,
   initialSupplyOpen,
   initialSupplyQuery,
 }: {
   highlightGroupID?: number | null
   initialTab?: AutopilotWorkspaceTab
   initialSeverity?: "all" | "p0" | "p1"
+  initialFocus?: string
   initialSupplyOpen?: boolean
   initialSupplyQuery?: string
 }) {
@@ -217,9 +183,9 @@ export function AutopilotInboxPanel({
   const [busyActionID, setBusyActionID] = useState<number | null>(null)
   const [busyLockGroupID, setBusyLockGroupID] = useState<number | null>(null)
   const [sendingDigest, setSendingDigest] = useState<string | null>(null)
-  const [policyExpanded, setPolicyExpanded] = useState(false)
   const [expandedActionIDs, setExpandedActionIDs] = useState<Record<number, boolean>>({})
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>(initialTab ?? "pending")
+  const [auditSource, setAuditSource] = useState<AuditSourceFilter>("all")
   const [matrixFilter, setMatrixFilter] = useState<"all" | "issues" | "single">("all")
   const [matrixSearch, setMatrixSearch] = useState("")
   const [matrixPage, setMatrixPage] = useState(1)
@@ -238,6 +204,8 @@ export function AutopilotInboxPanel({
   const highlightedRowRef = useRef<HTMLTableRowElement | null>(null)
   const scrolledToHighlightRef = useRef<number | null>(null)
   const pendingDismissTimersRef = useRef<Map<number, { timer: number; flush: () => void }>>(new Map())
+  const adaptiveAudit = useOHLaoAdaptiveDispatch(workspaceTab === "audit")
+  const autoPricingAudit = useOHLaoAutoPricingOverview(workspaceTab === "audit")
   const pendingClearTimerRef = useRef<{ timer: number; flush: () => void } | null>(null)
 
   useEffect(() => {
@@ -626,14 +594,6 @@ export function AutopilotInboxPanel({
         action: () => switchWorkspaceTab("audit"),
       },
       {
-        id: "autopilot-toggle-params",
-        title: policyExpanded ? "收起护栏详细参数" : "展开护栏详细参数",
-        subtitle: "调整低毛利提示线、卖方折损与调控开关",
-        keywords: "params policy 护栏 参数 阈值 配置",
-        icon: SlidersHorizontal,
-        action: () => setPolicyExpanded((prev) => !prev),
-      },
-      {
         id: "autopilot-send-morning",
         title: "发送值班晨报",
         subtitle: "立即向已配置通知通道推送智能调控汇总简报",
@@ -642,7 +602,7 @@ export function AutopilotInboxPanel({
         action: () => void handleSendDigest("morning"),
       },
     ],
-    [handleRunNow, handleSendDigest, policyExpanded, switchWorkspaceTab],
+    [handleRunNow, handleSendDigest, switchWorkspaceTab],
   )
   usePageCommands("autopilot", pageCommands)
 
@@ -829,240 +789,23 @@ export function AutopilotInboxPanel({
         />
       </div>
 
-      {/* 紧凑护栏指挥条：默认收起细节参数，确保首屏直达变动待办与利润容灾矩阵 */}
+      {/* 统一自动化规则总控：3 档场景预设 + 4 块平级独立护栏卡片 */}
       {policyDraft ? (
-        <Card className="ops-surface rounded-[var(--ui-panel-radius)] border shadow-none">
-          <CardHeader className="flex flex-col gap-3 px-4 py-3 xl:flex-row xl:items-center xl:justify-between">
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex items-center gap-2">
-                <Switch
-                  checked={policyDraft.enabled}
-                  onCheckedChange={(enabled) => setPolicyDraft({ ...policyDraft, enabled })}
-                  aria-label="启用智能调控止损"
-                />
-                <CardTitle className="text-sm font-semibold">无人值守止损护栏</CardTitle>
-              </div>
-              <Segmented
-                value={policyDraft.mode}
-                onValueChange={(mode) => setPolicyDraft({ ...policyDraft, mode })}
-                options={MODE_OPTIONS}
-                ariaLabel="智能调控模式"
-              />
-              {!policyExpanded ? (
-                <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
-                  <Badge variant="outline" className="rounded-[var(--ui-radius)] text-xs font-normal">
-                    低毛利提示线 {policyDraft.min_net_margin_pct}%
-                  </Badge>
-                  <Badge variant="outline" className="rounded-[var(--ui-radius)] text-xs font-normal">
-                    厂商≥{policyDraft.min_unique_providers}家
-                  </Badge>
-                  <Badge variant="outline" className="rounded-[var(--ui-radius)] text-xs font-normal">
-                    10m熔断≤{policyDraft.blast_radius_max_per_10m}
-                  </Badge>
-                </div>
-              ) : null}
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
-                onClick={() => setPolicyExpanded((prev) => !prev)}
-                aria-expanded={policyExpanded}
-              >
-                <SlidersHorizontal className="size-3.5" />
-                {policyExpanded ? "收起参数" : "护栏参数"}
-                {policyExpanded ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
-              </Button>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
-                    disabled={sendingDigest !== null}
-                  >
-                    <Mail className="size-3.5" />
-                    {sendingDigest ? "发送中…" : "发送简报"}
-                    <ChevronDown className="size-3" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-36">
-                  <DropdownMenuItem onSelect={() => void handleSendDigest("morning")}>
-                    <Mail className="size-3.5" />
-                    发送早间晨报
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => void handleSendDigest("evening")}>
-                    <Mail className="size-3.5" />
-                    发送晚间快报
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
-                disabled={runningCycle}
-                onClick={() => void handleRunNow()}
-              >
-                <Play className="size-3.5" />
-                {runningCycle ? "巡检中…" : "立即巡检"}
-              </Button>
-              {policyDirty ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-8 rounded-[var(--ui-radius)] px-2.5 text-xs text-muted-foreground hover:text-foreground"
-                  onClick={() => overview?.policy && setPolicyDraft(overview.policy)}
-                >
-                  放弃修改
-                </Button>
-              ) : null}
-              <Button
-                type="button"
-                size="sm"
-                variant={policyDirty ? "default" : "outline"}
-                className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
-                disabled={savingPolicy}
-                onClick={() => void handleSavePolicy()}
-              >
-                <Save className="size-3.5" />
-                {policyDirty ? "保存策略 *" : "保存策略"}
-              </Button>
-            </div>
-          </CardHeader>
-          {(() => {
-            const explain = overview?.blast_radius_tripped
-              ? { tone: "warning", text: "自动写入已冻结：存在结果待核对的操作，或已达到 10 分钟操作上限。请查看执行审计；未核对前不会继续自动调控。" }
-              : policyModeExplanation(policyDraft)
-            return (
-              <div
-                className={cn(
-                  "flex flex-wrap items-center justify-between gap-2 border-t border-border/50 px-4 py-2 text-xs",
-                  explain.tone === "warning"
-                    ? "bg-warning/[0.06] text-warning"
-                    : explain.tone === "brand"
-                      ? "bg-brand/[0.05] text-foreground/85"
-                      : "bg-muted/20 text-muted-foreground",
-                )}
-              >
-                <span>{explain.text}</span>
-                {policyDirty ? (
-                  <span className="shrink-0 font-medium text-brand">有未保存更改，点击「保存策略」后生效</span>
-                ) : null}
-              </div>
-            )
-          })()}
-          {policyExpanded ? (
-            <CardContent className="grid gap-3 border-t border-border/60 px-4 py-3 sm:grid-cols-2 lg:grid-cols-5">
-              <label className="space-y-1 text-xs">
-                <span className="text-muted-foreground">低毛利提示线 (%)</span>
-                <Input
-                  type="number"
-                  step="0.5"
-                  value={String(policyDraft.min_net_margin_pct)}
-                  onChange={(e) => setPolicyDraft({ ...policyDraft, min_net_margin_pct: Number(e.target.value || 0) })}
-                  className="h-8 text-xs tabular-nums"
-                />
-              </label>
-              <label className="space-y-1 text-xs">
-                <span className="text-muted-foreground">卖方折损预留 (%)</span>
-                <Input
-                  type="number"
-                  step="0.5"
-                  value={String(policyDraft.seller_discount_factor_pct)}
-                  onChange={(e) => setPolicyDraft({ ...policyDraft, seller_discount_factor_pct: Number(e.target.value || 0) })}
-                  className="h-8 text-xs tabular-nums"
-                />
-              </label>
-              <label className="space-y-1 text-xs">
-                <span className="text-muted-foreground">最少独立上游厂商数</span>
-                <Input
-                  type="number"
-                  min={1}
-                  max={10}
-                  value={String(policyDraft.min_unique_providers)}
-                  onChange={(e) => setPolicyDraft({ ...policyDraft, min_unique_providers: Number(e.target.value || 2) })}
-                  className="h-8 text-xs tabular-nums"
-                />
-              </label>
-              <label className="space-y-1 text-xs">
-                <span className="text-muted-foreground">毛利提示最少客户样本</span>
-                <div className="flex gap-1.5">
-                  <Input
-                    type="number"
-                    min={1}
-                    value={String(policyDraft.real_cost_min_samples)}
-                    onChange={(e) => setPolicyDraft({ ...policyDraft, real_cost_min_samples: Number(e.target.value || 5) })}
-                    className="h-8 text-xs tabular-nums"
-                    max={200}
-                    title="同一账号、分组和密钥的有效客户请求数，最多 200 笔；管理员与订阅不计入"
-                  />
-                </div>
-              </label>
-              <label className="space-y-1 text-xs">
-                <span className="text-muted-foreground">10 分钟爆炸半径熔断上限</span>
-                <Input
-                  type="number"
-                  min={1}
-                  max={100}
-                  value={String(policyDraft.blast_radius_max_per_10m)}
-                  onChange={(e) => setPolicyDraft({ ...policyDraft, blast_radius_max_per_10m: Number(e.target.value || 6) })}
-                  className="h-8 text-xs tabular-nums"
-                />
-              </label>
-
-              <div className="col-span-full flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border/50 pt-2.5 text-xs">
-                <label className="flex cursor-pointer items-center gap-2">
-                  <Switch
-                    checked={policyDraft.sync_account_cost_enabled}
-                    onCheckedChange={(sync_account_cost_enabled) => setPolicyDraft({ ...policyDraft, sync_account_cost_enabled })}
-                  />
-                  <span>自动回写折后成本至 Sub2API（喂给毫秒利润门）</span>
-                </label>
-                <label className="flex cursor-pointer items-center gap-2">
-                  <Switch
-                    checked={policyDraft.real_cost_breaker_enabled}
-                    onCheckedChange={(real_cost_breaker_enabled) => setPolicyDraft({ ...policyDraft, real_cost_breaker_enabled })}
-                  />
-                  <span>客户样本亏损与低毛利提示</span>
-                </label>
-                <label className="flex cursor-pointer items-center gap-2">
-                  <Switch
-                    checked={policyDraft.auto_rebalance_priority}
-                    onCheckedChange={(auto_rebalance_priority) => setPolicyDraft({ ...policyDraft, auto_rebalance_priority })}
-                  />
-                  <span>组内便宜号自动提权</span>
-                </label>
-                <label className="flex cursor-pointer items-center gap-2">
-                  <Switch
-                    checked={policyDraft.auto_disable_invalid_keys}
-                    onCheckedChange={(auto_disable_invalid_keys) => setPolicyDraft({ ...policyDraft, auto_disable_invalid_keys })}
-                  />
-                  <span>失效/已删上游 Key 自动临停</span>
-                </label>
-                <label className="flex cursor-pointer items-center gap-2">
-                  <Switch
-                    checked={policyDraft.auto_standby_promote_enabled}
-                    onCheckedChange={(auto_standby_promote_enabled) => setPolicyDraft({ ...policyDraft, auto_standby_promote_enabled })}
-                  />
-                  <span>T1 单点风险自动从预备池补位</span>
-                </label>
-                <label className="flex cursor-pointer items-center gap-2">
-                  <Switch
-                    checked={policyDraft.official_outage_guard_enabled ?? true}
-                    onCheckedChange={(official_outage_guard_enabled) => setPolicyDraft({ ...policyDraft, official_outage_guard_enabled })}
-                  />
-                  <span>官方状态异常防误杀保护</span>
-                </label>
-              </div>
-            </CardContent>
-          ) : null}
-        </Card>
+        <AutopilotRulesPanel
+          policyDraft={policyDraft}
+          setPolicyDraft={setPolicyDraft}
+          policyDirty={policyDirty}
+          savingPolicy={savingPolicy}
+          onSavePolicy={() => void handleSavePolicy()}
+          onResetPolicy={() => overview?.policy && setPolicyDraft(overview.policy)}
+          blastRadiusTripped={Boolean(overview?.blast_radius_tripped)}
+          writeDisabled={Boolean(overview?.write_disabled)}
+          runningCycle={runningCycle}
+          onRunNow={() => void handleRunNow()}
+          sendingDigest={sendingDigest}
+          onSendDigest={(kind) => void handleSendDigest(kind)}
+          initialFocus={initialFocus}
+        />
       ) : null}
 
       {/* 聚焦三页签主工作区：彻底收拢长页面，一屏掌控待办、体检矩阵与审计回滚 */}
@@ -1560,12 +1303,73 @@ export function AutopilotInboxPanel({
           </CardContent>
         ) : (
           <CardContent className="p-0">
-            {auditActions.length === 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 px-4 py-2.5">
+              <Segmented
+                ariaLabel="审计来源筛选"
+                value={auditSource}
+                onValueChange={(v) => {
+                  setAuditSource(v as AuditSourceFilter)
+                  setAuditPage(1)
+                }}
+                options={[
+                  { value: "all", label: "全部来源" },
+                  { value: "autopilot", label: `止损与守卫 (${auditActions.length})` },
+                  { value: "adaptive", label: `故障避险 (${adaptiveAudit.data?.events?.length ?? 0})` },
+                  { value: "auto_pricing", label: `自动调价 (${autoPricingAudit.data?.events?.length ?? 0})` },
+                ]}
+              />
+              <span className="text-xs text-muted-foreground">所有自动写入 Sub2API 的操作统一留痕</span>
+            </div>
+            {auditSource === "adaptive" ? (
+              (adaptiveAudit.data?.events?.length ?? 0) === 0 ? (
+                <div className="p-4">
+                  <EmptyState compact title="暂无故障避险事件" description="自适应健康调度触发降权、临停或恢复后将在此留痕。" />
+                </div>
+              ) : (
+                <div className="divide-y divide-border/60">
+                  {(adaptiveAudit.data?.events ?? []).slice(0, 30).map((ev) => (
+                    <div key={ev.id} className="flex flex-col gap-1 px-4 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between">
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge variant="outline" className="px-1.5 py-0 text-[0.75rem]">故障避险 · {ev.action}</Badge>
+                          <span className="font-medium text-foreground">{ev.account_name || `#${ev.account_id}`}</span>
+                          <span className="text-muted-foreground">{relativeTime(ev.created_at)}</span>
+                        </div>
+                        <p className="text-muted-foreground">{ev.reason || `优先级 ${ev.previous_priority} → ${ev.target_priority}`}</p>
+                      </div>
+                      <Badge variant="outline" className="shrink-0 text-[0.75rem]">{ev.mode === "observe" ? "演练" : "已生效"}</Badge>
+                    </div>
+                  ))}
+                </div>
+              )
+            ) : auditSource === "auto_pricing" ? (
+              (autoPricingAudit.data?.events?.length ?? 0) === 0 ? (
+                <div className="p-4">
+                  <EmptyState compact title="暂无自动调价记录" description="缺号自动加价或回落原价执行后将在此展示。" />
+                </div>
+              ) : (
+                <div className="divide-y divide-border/60">
+                  {(autoPricingAudit.data?.events ?? []).slice(0, 30).map((ev) => (
+                    <div key={ev.id} className="flex flex-col gap-1 px-4 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between">
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge variant="outline" className="px-1.5 py-0 text-[0.75rem]">自动调价 · {ev.action}</Badge>
+                          <span className="font-medium text-foreground">{ev.group_name || `分组 #${ev.group_id}`}</span>
+                          <span className="font-mono tabular-nums text-muted-foreground">{ev.previous_rate}× → {ev.new_rate}×</span>
+                          <span className="text-muted-foreground">{relativeTime(ev.created_at)}</span>
+                        </div>
+                        <p className="text-muted-foreground">{ev.reason}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )
+            ) : auditActions.length === 0 && (adaptiveAudit.data?.events?.length ?? 0) === 0 && (autoPricingAudit.data?.events?.length ?? 0) === 0 ? (
               <div className="p-4">
                 <EmptyState
                   compact
                   title="暂无自动处置或自动结案记录"
-                  description="自动处置、识别分组改名或一键采纳后的记录会出现在这里。"
+                  description="倍率守卫、自动调价、故障避险与智能调控的所有自动执行和人工采纳记录都会汇总到这里。"
                 />
               </div>
             ) : (
@@ -1581,12 +1385,12 @@ export function AutopilotInboxPanel({
                               : act.status === "applying"
                                 ? "结果待核对 · 自动写入已冻结"
                                 : act.status === "auto_applied"
-                                ? "自动执行"
-                                : act.status === "rolled_back"
-                                  ? "已回滚"
-                                  : act.status === "dismissed"
-                                    ? "已关闭 · 记录保留"
-                                    : "人工采纳"}
+                                  ? ACTION_KIND_LABELS[act.kind] || "自动执行"
+                                  : act.status === "rolled_back"
+                                    ? "已回滚"
+                                    : act.status === "dismissed"
+                                      ? "已关闭 · 记录保留"
+                                      : "人工采纳"}
                           </Badge>
                           <span className="text-sm font-medium text-foreground">{act.title}</span>
                           <span className="text-xs text-muted-foreground">{relativeTime(act.updated_at)}</span>
