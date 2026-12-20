@@ -117,7 +117,7 @@ export function MonthPickerPopover({
           size="sm"
           aria-label={ariaLabel}
           className={cn(
-            "h-9 gap-2 rounded-[var(--ui-radius)] border-border/75 bg-background/70 px-3 text-xs font-medium shadow-none hover:bg-background",
+            "h-9 gap-2 rounded-[var(--ui-radius)] border-border/80 bg-card px-3 text-xs font-medium hover:bg-muted/55",
             className,
           )}
         >
@@ -317,7 +317,7 @@ export function DateRangePickerPopover({
           size="sm"
           aria-label={ariaLabel}
           className={cn(
-            "h-9 gap-2 rounded-[var(--ui-radius)] border-border/75 bg-background/70 px-3 text-xs font-medium shadow-none hover:bg-background",
+            "h-9 gap-2 rounded-[var(--ui-radius)] border-border/80 bg-card px-3 text-xs font-medium hover:bg-muted/55",
             className,
           )}
         >
@@ -496,7 +496,7 @@ export function SingleDatePickerPopover({
           size="sm"
           aria-label={ariaLabel}
           className={cn(
-            "h-8 gap-1.5 rounded-[var(--ui-radius)] border-border/75 bg-background/70 px-2.5 text-xs font-medium shadow-none hover:bg-background",
+            "h-8 gap-1.5 rounded-[var(--ui-radius)] border-border/80 bg-card px-2.5 text-xs font-medium hover:bg-muted/55",
             className,
           )}
         >

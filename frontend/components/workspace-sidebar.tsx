@@ -111,7 +111,7 @@ export function WorkspaceSidebar() {
           <div className="min-w-0 group-data-[collapsible=icon]:hidden">
             <Link
               to="/"
-              className="block truncate text-[0.9375rem] font-semibold tracking-tight text-foreground hover:text-foreground/90"
+              className="block truncate text-[0.9375rem] font-semibold tracking-[-0.02em] text-foreground hover:text-foreground/90"
               onClick={() => setOpenMobile(false)}
             >
               {appTitle}
@@ -121,7 +121,7 @@ export function WorkspaceSidebar() {
               onClick={handleCheckVersion}
               disabled={checkingVersion}
               title="点击检测更新"
-              className="mt-1 inline-flex items-center gap-1 rounded-[var(--ui-badge-radius,99px)] border border-border/70 bg-background/65 px-2 py-px font-mono text-[0.75rem] font-medium text-muted-foreground transition-colors hover:border-border hover:text-foreground disabled:opacity-60"
+              className="mt-1 inline-flex items-center gap-1 rounded-[var(--ops-badge-radius,6px)] border border-border/80 bg-muted/55 px-1.5 py-px font-mono text-[0.6875rem] font-medium text-muted-foreground transition-colors hover:border-border hover:text-foreground disabled:opacity-60"
             >
               {checkingVersion
                 ? "检测中…"
@@ -137,8 +137,8 @@ export function WorkspaceSidebar() {
         <nav id="ops-navigation" aria-label="主导航" className="space-y-4 group-data-[collapsible=icon]:space-y-2">
           {workspaceNavigationGroups.map((group) => (
             <div key={group.label}>
-              <p className="mb-1.5 px-3 text-[0.75rem] font-semibold tracking-wide text-muted-foreground/85 group-data-[collapsible=icon]:hidden">{group.label}</p>
-              <SidebarMenu className="gap-1 group-data-[collapsible=icon]:items-center">
+              <p className="mb-1.5 px-2.5 text-[0.6875rem] font-semibold tracking-[0.06em] text-muted-foreground/75 group-data-[collapsible=icon]:hidden">{group.label}</p>
+              <SidebarMenu className="gap-0.5 group-data-[collapsible=icon]:items-center">
                 {group.items.filter(available).map((item) => {
                   const hasChildren = Boolean(item.children && item.children.length > 0)
                   const inSection = activeSection === item.path
@@ -172,10 +172,10 @@ export function WorkspaceSidebar() {
                             <>
                               <span
                                 className={cn(
-                                  "ml-auto inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full px-1 font-mono text-[10px] font-semibold tabular-nums group-data-[collapsible=icon]:hidden",
+                                  "ml-auto inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-[var(--ops-badge-radius,6px)] px-1 font-mono text-[10px] font-semibold tabular-nums group-data-[collapsible=icon]:hidden",
                                   p0AutopilotCount > 0
-                                    ? "bg-danger/15 text-danger ring-1 ring-danger/35"
-                                    : "bg-warning/15 text-warning ring-1 ring-warning/35",
+                                    ? "bg-danger/12 text-danger ring-1 ring-danger/30"
+                                    : "bg-warning/12 text-warning ring-1 ring-warning/30",
                                 )}
                                 title={
                                   p0AutopilotCount > 0
@@ -239,11 +239,11 @@ export function WorkspaceSidebar() {
           ))}
         </nav>
       </SidebarContent>
-      <SidebarFooter className="hidden border-t border-sidebar-border/45 px-2.5 pb-2.5 pt-2 group-data-[collapsible=icon]:hidden md:block">
+      <SidebarFooter className="hidden border-t border-sidebar-border/60 px-2.5 pb-2.5 pt-2 group-data-[collapsible=icon]:hidden md:block">
         <div className="flex items-center justify-between gap-2 px-1 text-[0.75rem] text-muted-foreground">
           <span className="inline-flex items-center gap-1.5">
             <span>折叠侧栏</span>
-            <kbd className="rounded border border-border/70 bg-muted/60 px-1 font-mono text-[0.6875rem]">
+            <kbd className="ops-kbd-key rounded-[4px] border border-border/80 bg-muted/75 px-1.5 py-px font-mono text-[0.6875rem] text-foreground/80">
               {isMac ? "⌘B" : "Ctrl+B"}
             </kbd>
           </span>
@@ -252,7 +252,7 @@ export function WorkspaceSidebar() {
             onClick={openShortcutHelp}
             title="查看键盘快捷键 (?)"
             aria-label="查看键盘快捷键"
-            className="inline-flex cursor-pointer items-center gap-1 rounded px-1 py-0.5 text-[0.75rem] text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-[4px] px-1.5 py-0.5 text-[0.75rem] text-muted-foreground transition-colors hover:bg-muted/75 hover:text-foreground"
           >
             <Keyboard className="size-3" aria-hidden="true" />
             <kbd className="font-mono text-[0.6875rem]">?</kbd>

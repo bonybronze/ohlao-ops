@@ -63,30 +63,30 @@ export function KpiMetricCard({
         disabled={disabled}
         onClick={onClick}
         className={cn(
-          "ops-card-motion ops-surface text-card-foreground flex w-full cursor-pointer flex-col rounded-[var(--ui-panel-radius)] border border-border/70 py-0 text-left shadow-none transition-[color,background-color,border-color,transform,box-shadow]",
-          "hover:border-brand/45 hover:bg-accent/35 active:scale-[0.99]",
-          "focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
+          "ops-card-motion ops-surface text-card-foreground flex w-full cursor-pointer flex-col rounded-[var(--ui-panel-radius)] border py-0 text-left transition-[color,background-color,border-color,transform,box-shadow]",
+          "hover:border-brand/45 hover:-translate-y-[0.5px] active:translate-y-0 active:scale-[0.995]",
+          "focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
           "disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
           TONE_CLASS[tone],
-          active && "border-brand/60 bg-brand/[0.06] ring-1 ring-brand/25",
+          active && "border-brand/60 bg-brand/[0.045] ring-1 ring-brand/20",
           className,
         )}
       >
-        <span data-slot="card-content" className="block w-full space-y-1 px-3 py-2.5">
-          <span className="flex items-center justify-between gap-2 text-[0.75rem] text-muted-foreground">
+        <span data-slot="card-content" className="block w-full space-y-1 px-3.5 py-2.5">
+          <span className="flex items-center justify-between gap-2 text-[0.75rem] font-medium tracking-[0.01em] text-muted-foreground">
             <span className="truncate">{label}</span>
-            {icon ? <span className="flex shrink-0 items-center">{icon}</span> : null}
+            {icon ? <span className="flex shrink-0 items-center text-muted-foreground/85">{icon}</span> : null}
           </span>
-          <span className={cn("block font-mono text-lg font-bold leading-tight tabular-nums text-foreground", valueClassName)}>
+          <span className={cn("block font-mono text-[1.25rem] font-semibold tracking-[-0.025em] leading-tight tabular-nums text-foreground", valueClassName)}>
             {value}
           </span>
           {hint != null || showProgress ? (
             <span className="flex items-center justify-between gap-1.5 text-[0.75rem] text-muted-foreground">
               <span className="truncate">{hint}</span>
               {showProgress ? (
-                <span className="h-1 w-10 shrink-0 overflow-hidden rounded-full bg-muted/60 xl:w-14" aria-hidden="true">
+                <span className="h-1 w-10 shrink-0 overflow-hidden rounded-full bg-muted/85 xl:w-14" aria-hidden="true">
                   <span
-                    className={cn("block h-full rounded-full bg-brand/80 transition-[width] duration-300 ease-out", progressClassName)}
+                    className={cn("block h-full rounded-full bg-brand/85 transition-[width] duration-300 ease-out", progressClassName)}
                     style={{ width: `${clampedPercent}%` }}
                   />
                 </span>
@@ -101,23 +101,23 @@ export function KpiMetricCard({
   return (
     <Card
       title={title}
-      className={cn("rounded-[var(--ui-panel-radius)] border-border/70 py-0 shadow-none", TONE_CLASS[tone], className)}
+      className={cn("rounded-[var(--ui-panel-radius)] py-0", TONE_CLASS[tone], className)}
     >
-      <CardContent className="space-y-1 px-3 py-2.5">
-        <div className="flex items-center justify-between gap-2 text-[0.75rem] text-muted-foreground">
+      <CardContent className="space-y-1 px-3.5 py-2.5">
+        <div className="flex items-center justify-between gap-2 text-[0.75rem] font-medium tracking-[0.01em] text-muted-foreground">
           <span className="truncate">{label}</span>
-          {icon ? <span className="flex shrink-0 items-center">{icon}</span> : null}
+          {icon ? <span className="flex shrink-0 items-center text-muted-foreground/85">{icon}</span> : null}
         </div>
-        <p className={cn("font-mono text-lg font-bold leading-tight tabular-nums text-foreground", valueClassName)}>
+        <p className={cn("font-mono text-[1.25rem] font-semibold tracking-[-0.025em] leading-tight tabular-nums text-foreground", valueClassName)}>
           {value}
         </p>
         {hint != null || showProgress ? (
           <div className="flex items-center justify-between gap-1.5 text-[0.75rem] text-muted-foreground">
             <span className="truncate">{hint}</span>
             {showProgress ? (
-              <span className="h-1 w-10 shrink-0 overflow-hidden rounded-full bg-muted/60 xl:w-14" aria-hidden="true">
+              <span className="h-1 w-10 shrink-0 overflow-hidden rounded-full bg-muted/85 xl:w-14" aria-hidden="true">
                 <span
-                  className={cn("block h-full rounded-full bg-brand/80 transition-[width] duration-300 ease-out", progressClassName)}
+                  className={cn("block h-full rounded-full bg-brand/85 transition-[width] duration-300 ease-out", progressClassName)}
                   style={{ width: `${clampedPercent}%` }}
                 />
               </span>

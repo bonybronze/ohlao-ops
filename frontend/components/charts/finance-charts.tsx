@@ -114,7 +114,7 @@ function DailyTrendTooltip({
   const pt = payload?.[0]?.payload
   if (!active || !pt) return null
   return (
-    <div className="min-w-44 rounded-[var(--ui-radius)] border border-border/80 bg-popover/96 px-3 py-2 text-xs shadow-lg">
+    <div className="min-w-44 rounded-[var(--ui-radius)] border border-border/90 bg-popover/98 px-3 py-2 text-xs shadow-[var(--ops-shadow-overlay)]">
       <div className="mb-1.5 flex items-center justify-between gap-2 border-b border-border/60 pb-1">
         <span className="font-medium text-foreground">{label}</span>
         {pt.mismatch ? (
@@ -192,7 +192,7 @@ export const FinanceDailyTrendChart = memo(function FinanceDailyTrendChart({
   )
 
   return (
-    <Card className="ops-surface ops-card-motion flex h-full flex-col gap-0 rounded-[var(--ui-panel-radius)] py-0 shadow-none">
+    <Card className="ops-surface ops-card-motion flex h-full flex-col gap-0 rounded-[var(--ui-panel-radius)] py-0">
       <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border/70 px-4 py-3">
         <div className="min-w-0">
           <CardTitle className="text-sm font-semibold">{title}</CardTitle>
@@ -377,7 +377,7 @@ export const FinanceBreakdownDonutCard = memo(function FinanceBreakdownDonutCard
   }[centerTone]
 
   return (
-    <Card className="ops-surface ops-card-motion flex h-full flex-col gap-0 rounded-[var(--ui-panel-radius)] py-0 shadow-none">
+    <Card className="ops-surface ops-card-motion flex h-full flex-col gap-0 rounded-[var(--ui-panel-radius)] py-0">
       <CardHeader className="border-b border-border/70 px-4 py-3">
         <CardTitle className="text-sm font-semibold">{title}</CardTitle>
         <p className="mt-0.5 truncate text-xs text-muted-foreground">{subtitle}</p>
@@ -479,7 +479,7 @@ function CompareTooltip({
   const row = payload?.[0]?.payload
   if (!active || !row) return null
   return (
-    <div className="min-w-44 rounded-[var(--ui-radius)] border border-border/80 bg-popover/96 px-3 py-2 text-xs shadow-lg">
+    <div className="min-w-44 rounded-[var(--ui-radius)] border border-border/90 bg-popover/98 px-3 py-2 text-xs shadow-[var(--ops-shadow-overlay)]">
       <p className="mb-1 border-b border-border/60 pb-1 font-medium text-foreground">{row.name}</p>
       <div className="space-y-1 font-mono tabular-nums">
         <div className="flex items-center justify-between gap-4">
@@ -541,7 +541,7 @@ export const ChannelCompareBarChart = memo(function ChannelCompareBarChart({
   )
 
   return (
-    <Card className="ops-surface ops-card-motion flex h-full flex-col gap-0 rounded-[var(--ui-panel-radius)] py-0 shadow-none">
+    <Card className="ops-surface ops-card-motion flex h-full flex-col gap-0 rounded-[var(--ui-panel-radius)] py-0">
       <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border/70 px-4 py-3">
         <div className="min-w-0">
           <CardTitle className="text-sm font-semibold">{title}</CardTitle>
@@ -674,7 +674,7 @@ function BalanceTooltip({
   const row = payload?.[0]?.payload
   if (!active || !row) return null
   return (
-    <div className="min-w-44 rounded-[var(--ui-radius)] border border-border/80 bg-popover/96 px-3 py-2 text-xs shadow-lg">
+    <div className="min-w-44 rounded-[var(--ui-radius)] border border-border/90 bg-popover/98 px-3 py-2 text-xs shadow-[var(--ops-shadow-overlay)]">
       <p className="mb-1 border-b border-border/60 pb-1 font-medium text-foreground">{row.name}</p>
       <div className="space-y-1 font-mono tabular-nums">
         <div className="flex items-center justify-between gap-4">
@@ -719,7 +719,7 @@ export const ChannelBalanceBarChart = memo(function ChannelBalanceBarChart({
   )
 
   return (
-    <Card className="ops-surface ops-card-motion flex h-full flex-col gap-0 rounded-[var(--ui-panel-radius)] py-0 shadow-none">
+    <Card className="ops-surface ops-card-motion flex h-full flex-col gap-0 rounded-[var(--ui-panel-radius)] py-0">
       <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border/70 px-4 py-3">
         <div className="min-w-0">
           <CardTitle className="text-sm font-semibold">{title}</CardTitle>
@@ -792,7 +792,7 @@ function SubscriptionTooltip({
   const row = payload?.[0]?.payload
   if (!active || !row) return null
   return (
-    <div className="min-w-44 rounded-[var(--ui-radius)] border border-border/80 bg-popover/96 px-3 py-2 text-xs shadow-lg">
+    <div className="min-w-44 rounded-[var(--ui-radius)] border border-border/90 bg-popover/98 px-3 py-2 text-xs shadow-[var(--ops-shadow-overlay)]">
       <p className="mb-1 border-b border-border/60 pb-1 font-medium text-foreground">{label}</p>
       <div className="space-y-1 font-mono tabular-nums">
         <div className="flex items-center justify-between gap-4">
@@ -826,7 +826,7 @@ export const SubscriptionDailyChart = memo(function SubscriptionDailyChart({
   const gradId = useId().replace(/:/g, "")
 
   return (
-    <Card className="ops-surface ops-card-motion gap-0 rounded-[var(--ui-panel-radius)] py-0 shadow-none">
+    <Card className="ops-surface ops-card-motion gap-0 rounded-[var(--ui-panel-radius)] py-0">
       <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border/70 px-4 py-3">
         <div className="min-w-0">
           <CardTitle className="text-sm font-semibold">{title}</CardTitle>

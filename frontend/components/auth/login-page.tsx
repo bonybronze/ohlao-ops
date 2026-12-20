@@ -55,43 +55,44 @@ export function LoginPage() {
 
   return (
     <div className="ops-shell ops-workspace-scroll flex min-h-screen items-center justify-center bg-background px-4 py-8">
-      <div className="grid w-full max-w-4xl overflow-hidden rounded-[var(--ui-panel-radius)] border border-border bg-card shadow-sm lg:grid-cols-12">
+      <div className="grid w-full max-w-4xl overflow-hidden rounded-[var(--ui-panel-radius)] border border-border bg-card shadow-[var(--ops-shadow-overlay)] lg:grid-cols-12">
         <div
           className="relative hidden flex-col justify-between overflow-hidden border-r border-border bg-muted/25 p-8 lg:col-span-6 lg:flex"
           style={{
             backgroundImage:
-              "radial-gradient(circle at 12% 8%, color-mix(in srgb, var(--brand) 14%, transparent) 0%, transparent 56%)",
+              "radial-gradient(circle at 12% 8%, color-mix(in srgb, var(--brand) 11%, transparent) 0%, transparent 56%), linear-gradient(to right, color-mix(in srgb, var(--border) 42%, transparent) 1px, transparent 1px), linear-gradient(to bottom, color-mix(in srgb, var(--border) 42%, transparent) 1px, transparent 1px)",
+            backgroundSize: "100% 100%, 28px 28px, 28px 28px",
           }}
         >
           <div className="space-y-4">
             <div className="flex items-center gap-3">
               <span className="ops-brand-mark" aria-hidden="true">OPS</span>
               <div>
-                <p className="text-sm font-semibold tracking-tight text-foreground">{appTitle}</p>
-                <p className="font-mono text-[0.75rem] tracking-[0.14em] text-muted-foreground">OPERATIONS COMMAND</p>
+                <p className="text-sm font-semibold tracking-[-0.015em] text-foreground">{appTitle}</p>
+                <p className="font-mono text-[0.6875rem] tracking-[0.16em] text-muted-foreground">OPERATIONS COMMAND</p>
               </div>
             </div>
             <div className="space-y-2 pt-2">
-              <h2 className="text-2xl font-semibold tracking-tight text-foreground">
+              <h2 className="text-2xl font-semibold tracking-[-0.025em] text-foreground">
                 API 运维与经营核账工作台
               </h2>
             </div>
           </div>
 
-          <div className="space-y-3 pt-6">
-            <div className="flex items-start gap-3 rounded-[var(--ui-radius)] border border-border/70 bg-background/70 p-3">
+          <div className="space-y-2.5 pt-6">
+            <div className="flex items-start gap-3 rounded-[var(--ui-radius)] border border-border/80 bg-card/90 p-3 shadow-[var(--ops-shadow-control)]">
               <ShieldCheck className="mt-0.5 size-4 shrink-0 text-brand" />
               <div>
                 <p className="text-xs font-medium text-foreground">倍率守护与自动保供</p>
               </div>
             </div>
-            <div className="flex items-start gap-3 rounded-[var(--ui-radius)] border border-border/70 bg-background/70 p-3">
+            <div className="flex items-start gap-3 rounded-[var(--ui-radius)] border border-border/80 bg-card/90 p-3 shadow-[var(--ops-shadow-control)]">
               <Activity className="mt-0.5 size-4 shrink-0 text-success" />
               <div>
                 <p className="text-xs font-medium text-foreground">号池与调度健康观测</p>
               </div>
             </div>
-            <div className="flex items-start gap-3 rounded-[var(--ui-radius)] border border-border/70 bg-background/70 p-3">
+            <div className="flex items-start gap-3 rounded-[var(--ui-radius)] border border-border/80 bg-card/90 p-3 shadow-[var(--ops-shadow-control)]">
               <ReceiptText className="mt-0.5 size-4 shrink-0 text-warning" />
               <div>
                 <p className="text-xs font-medium text-foreground">消耗与现金双轨核账</p>

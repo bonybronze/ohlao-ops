@@ -25,7 +25,7 @@ export function RouteViewTabs({ items, activePath, ariaLabel = "子视图切换"
     <nav
       aria-label={ariaLabel}
       className={cn(
-        "inline-flex flex-wrap items-center gap-0.5 rounded-[var(--ui-radius)] border border-border/80 bg-muted/45 p-0.5",
+        "inline-flex flex-wrap items-center gap-0.5 rounded-[var(--ui-radius)] border border-border/75 bg-muted/65 p-0.5 shadow-[var(--ops-shadow-track)] dark:bg-muted/35",
         className,
       )}
     >
@@ -38,10 +38,10 @@ export function RouteViewTabs({ items, activePath, ariaLabel = "子视图切换"
             to={item.to}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "inline-flex h-7 items-center gap-1.5 rounded-[calc(var(--ui-radius)-2px)] px-2.5 text-xs font-medium transition-colors whitespace-nowrap",
+              "inline-flex h-7 items-center gap-1.5 rounded-[max(0px,calc(var(--ui-radius)-2px))] border px-2.5 text-xs font-medium transition-all whitespace-nowrap",
               active
-                ? "bg-primary text-primary-foreground shadow-xs"
-                : "text-muted-foreground hover:bg-background/80 hover:text-foreground",
+                ? "border-border/75 bg-card font-semibold text-foreground shadow-[var(--ops-shadow-control)] dark:border-white/10 dark:bg-popover"
+                : "border-transparent text-muted-foreground hover:text-foreground",
             )}
           >
             {Icon ? <Icon className="size-3.5 shrink-0" aria-hidden="true" /> : null}

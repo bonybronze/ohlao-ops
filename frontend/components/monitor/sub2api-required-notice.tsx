@@ -12,7 +12,7 @@ export function Sub2APIRequiredNotice({
   description?: string
 }) {
   return (
-    <Card className="ops-surface rounded-[var(--ui-panel-radius)] border py-0 shadow-none">
+    <Card className="ops-surface rounded-[var(--ui-panel-radius)] border py-0">
       <CardContent className="flex flex-col items-center justify-center gap-3 px-6 py-12 text-center">
         <span className="flex size-10 items-center justify-center rounded-[var(--ui-radius)] border border-brand/20 bg-brand/10 text-brand">
           <Database className="size-5" aria-hidden="true" />

@@ -24,9 +24,15 @@ const Toaster = ({
         {
           '--normal-bg': 'var(--popover)',
           '--normal-text': 'var(--popover-foreground)',
-          '--normal-border': 'var(--border)',
+          '--normal-border': 'var(--ops-surface-border)',
+          '--border-radius': 'var(--ui-panel-radius)',
         } as React.CSSProperties
       }
+      toastOptions={{
+        style: {
+          boxShadow: 'var(--ops-shadow-overlay)',
+        },
+      }}
       {...props}
     />
   )

@@ -216,7 +216,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
       data-scrolled={scrolled ? "true" : undefined}
       className="ops-workspace-header z-20 mx-2.5 mt-2 flex min-h-13 shrink-0 flex-wrap items-center gap-x-2 gap-y-1.5 rounded-[var(--ui-panel-radius)] border px-3 py-1.5 sm:mx-3.5 sm:h-13 sm:flex-nowrap sm:gap-2 sm:px-3.5 sm:py-0"
     >
-      <SidebarTrigger className="size-8 shrink-0 rounded-[var(--ui-radius)] border border-border/60 bg-background/55 hover:bg-muted/70" />
+      <SidebarTrigger className="size-8 shrink-0 rounded-[var(--ui-radius)] border border-border/80 bg-card text-muted-foreground shadow-[var(--ops-shadow-control)] hover:bg-muted/60 hover:text-foreground" />
       <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none sm:max-w-[230px] xl:max-w-[290px]">
         <nav aria-label="当前位置" className="flex min-w-0 items-center gap-1.5 text-[0.8125rem]">
           <span className="hidden shrink-0 text-muted-foreground 2xl:inline">{crumb.group}</span>
@@ -241,7 +241,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
           )}
         </nav>
         {updateAvailable ? (
-          <div className="hidden shrink-0 items-center gap-1.5 rounded-full border border-success/35 bg-success/10 px-2 py-0.5 text-[0.75rem] leading-4 text-success xl:flex">
+          <div className="hidden shrink-0 items-center gap-1.5 rounded-[var(--ops-badge-radius,6px)] border border-success/30 bg-success/10 px-2 py-0.5 text-[0.75rem] leading-4 text-success xl:flex">
             {updateURL ? (
               <a href={updateURL} target="_blank" rel="noopener noreferrer" className="hover:underline">
                 新版本 {latestVersion}
@@ -251,7 +251,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
               <button
                 type="button"
                 onClick={() => navigate("/settings?tab=system&scope=basic")}
-                className="rounded-full bg-success/20 px-1.5 py-0.5 text-[0.7rem] font-medium text-success transition-colors hover:bg-success/30"
+                className="rounded-[4px] bg-success/18 px-1.5 py-0.5 text-[0.6875rem] font-medium text-success transition-colors hover:bg-success/28"
               >
                 去更新
               </button>
@@ -269,7 +269,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
               <Button
                 variant="outline"
                 size="sm"
-                className="h-8 w-full min-w-0 max-w-full shrink justify-between gap-2 rounded-[var(--ui-radius)] border-border/60 bg-background/55 px-2.5 text-left shadow-none hover:bg-background/85 sm:w-auto sm:min-w-[180px] sm:max-w-[260px] sm:justify-start sm:px-2.5 xl:max-w-[300px]"
+                className="h-8 w-full min-w-0 max-w-full shrink justify-between gap-2 rounded-[var(--ui-radius)] px-2.5 text-left sm:w-auto sm:min-w-[180px] sm:max-w-[260px] sm:justify-start sm:px-2.5 xl:max-w-[300px]"
                 disabled={!selectedInstance}
                 aria-label={`选择平台实例：${selectedInstance?.name ?? "读取中"}`}
               >
@@ -316,13 +316,13 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
         <Button
           variant="outline"
           size="sm"
-          className="h-8 gap-2 rounded-[var(--ui-radius)] border-border/60 bg-background/55 px-2 text-xs text-muted-foreground shadow-none hover:bg-background/85 hover:text-foreground xl:px-2.5"
+          className="h-8 gap-2 rounded-[var(--ui-radius)] px-2 text-xs text-muted-foreground hover:text-foreground xl:px-2.5"
           onClick={openCommandPalette}
           aria-label="打开命令面板"
         >
           <Search className="size-3.5" />
           <span className="hidden lg:inline">快速跳转</span>
-          <kbd className="hidden rounded-[max(0px,calc(var(--ui-radius)-4px))] border border-border bg-muted/80 px-1.5 py-0.2 font-mono text-[0.6875rem] shadow-2xs xl:inline-block">
+          <kbd className="ops-kbd-key hidden rounded-[4px] border border-border/80 bg-muted/75 px-1.5 py-px font-mono text-[0.6875rem] text-foreground/80 xl:inline-block">
             {isMac ? "⌘K" : "Ctrl K"}
           </kbd>
         </Button>
@@ -347,7 +347,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
             <Button
               variant="outline"
               size="sm"
-              className="h-8 gap-1.5 rounded-[var(--ui-radius)] border-border/60 bg-background/55 px-2 text-xs shadow-none hover:bg-background/85 xl:px-2.5"
+              className="h-8 gap-1.5 rounded-[var(--ui-radius)] px-2 text-xs xl:px-2.5"
               onClick={poolPage ? openAddPool : openAddSite}
               aria-label={poolPage ? "新增监控项" : "添加实例"}
             >
@@ -362,7 +362,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
         <Tooltip delayDuration={200}>
           <TooltipTrigger asChild>
             <div
-              className="hidden h-8 items-center gap-1.5 rounded-[var(--ui-radius)] border border-border/60 bg-background/55 px-2.5 text-[0.75rem] text-muted-foreground xl:inline-flex"
+              className="hidden h-8 items-center gap-1.5 rounded-[var(--ui-radius)] border border-border/80 bg-muted/35 px-2.5 text-[0.75rem] font-medium text-muted-foreground xl:inline-flex"
               aria-label={statusText}
             >
               <span
@@ -381,6 +381,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
             {statusText}
           </TooltipContent>
         </Tooltip>
+        <span aria-hidden="true" className="mx-0.5 hidden h-4 w-px bg-border/80 sm:inline-block" />
         <Tooltip delayDuration={200}>
           <TooltipTrigger asChild>
             <Button

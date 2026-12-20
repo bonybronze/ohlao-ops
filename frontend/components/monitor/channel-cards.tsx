@@ -1434,7 +1434,7 @@ export function ChannelCards({
       {channelsLoading && !channels ? (
         <div aria-busy="true" className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] gap-3">
           <span className="sr-only">正在读取渠道</span>
-          {[0, 1].map((item) => <Card key={item} className="gap-3 p-3 shadow-none"><Skeleton className="h-5 w-1/2" /><div className="grid grid-cols-2 gap-2">{[0, 1, 2, 3].map((tile) => <Skeleton key={tile} className="h-16" />)}</div><Skeleton className="h-16" /><Skeleton className="h-8" /></Card>)}
+          {[0, 1].map((item) => <Card key={item} className="gap-3 p-3"><Skeleton className="h-5 w-1/2" /><div className="grid grid-cols-2 gap-2">{[0, 1, 2, 3].map((tile) => <Skeleton key={tile} className="h-16" />)}</div><Skeleton className="h-16" /><Skeleton className="h-8" /></Card>)}
         </div>
       ) : !channels ? null : totalChannels === 0 ? (
         <div className="rounded-[var(--ui-panel-radius)] border border-dashed border-border px-4 py-10 text-center">
@@ -1807,7 +1807,7 @@ const ChannelCardItem = memo(function ChannelCardItem({
       data-channel-card-id={c.id}
       data-highlighted={highlighted ? "true" : undefined}
       className={cn(
-        "ops-cv-card @container/channel-card flex h-full min-w-0 flex-col gap-0 border border-border p-2.5 shadow-none transition-shadow sm:p-3",
+        "ops-cv-card @container/channel-card flex h-full min-w-0 flex-col gap-0 border border-border p-2.5 transition-[border-color,box-shadow] sm:p-3",
         highlighted && "border-brand ring-2 ring-brand/45",
         c.monitor_enabled && status === "failed"
           ? "border-danger/40 ops-card-breathe-danger"

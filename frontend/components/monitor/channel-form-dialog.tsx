@@ -985,10 +985,10 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
           </div>
 
           {/* 区块二：凭据认证方式（全宽清晰分区） */}
-          <div className="space-y-3 rounded-[var(--ui-panel-radius)] border border-border/80 bg-muted/20 p-3.5">
+          <div className="space-y-3 rounded-[var(--ui-panel-radius)] border border-border/80 bg-muted/25 p-3.5">
             <div className="space-y-1.5">
               <Label>凭据类型</Label>
-              <div className="grid grid-cols-1 gap-2 rounded-lg border border-border bg-background/70 p-1 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-1 rounded-[var(--ui-radius)] border border-border/75 bg-muted/65 p-0.5 shadow-[var(--ops-shadow-track)] dark:bg-muted/35 sm:grid-cols-2">
                 <button
                   type="button"
                   disabled={submitting || isTokenOnlyType}
@@ -1005,11 +1005,11 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                   }
                   onClick={() => setForm({ ...form, credential_mode: "password" })}
                   className={cn(
-                    "rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+                    "cursor-pointer rounded-[max(0px,calc(var(--ui-radius)-2px))] border px-3 py-1.5 text-xs font-medium transition-all",
                     !isTokenMode
-                      ? "bg-foreground text-background"
-                      : "text-muted-foreground hover:bg-muted",
-                    isTokenOnlyType && "cursor-not-allowed opacity-40",
+                      ? "border-border/75 bg-card font-semibold text-foreground shadow-[var(--ops-shadow-control)] dark:border-white/10 dark:bg-popover"
+                      : "border-transparent text-muted-foreground hover:text-foreground",
+                    isTokenOnlyType && "cursor-not-allowed opacity-45 hover:text-muted-foreground",
                   )}
                 >
                   账号密码
@@ -1019,10 +1019,10 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                   disabled={submitting}
                   onClick={() => setForm({ ...form, credential_mode: "token" })}
                   className={cn(
-                    "rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+                    "cursor-pointer rounded-[max(0px,calc(var(--ui-radius)-2px))] border px-3 py-1.5 text-xs font-medium transition-all",
                     isTokenMode
-                      ? "bg-foreground text-background"
-                      : "text-muted-foreground hover:bg-muted",
+                      ? "border-border/75 bg-card font-semibold text-foreground shadow-[var(--ops-shadow-control)] dark:border-white/10 dark:bg-popover"
+                      : "border-transparent text-muted-foreground hover:text-foreground",
                   )}
                 >
                   API Key / Token (免登录 · 推荐)
@@ -1099,16 +1099,16 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                   {form.type === "newapi" ? (
                     <div className="space-y-1.5">
                       <Label>免登录鉴权方式</Label>
-                      <div className="grid grid-cols-3 gap-1 rounded-lg border border-border bg-background/70 p-1">
+                      <div className="grid grid-cols-3 gap-0.5 rounded-[var(--ui-radius)] border border-border/75 bg-muted/65 p-0.5 shadow-[var(--ops-shadow-track)] dark:bg-muted/35">
                         <button
                           type="button"
                           disabled={submitting}
                           onClick={() => setForm({ ...form, newapi_token_kind: "api_key" })}
                           className={cn(
-                            "rounded-md px-2 py-1.5 text-xs font-medium transition-colors",
+                            "cursor-pointer rounded-[max(0px,calc(var(--ui-radius)-2px))] border px-2 py-1.5 text-xs font-medium transition-all",
                             form.newapi_token_kind === "api_key"
-                              ? "bg-foreground text-background"
-                              : "text-muted-foreground hover:bg-muted",
+                              ? "border-border/75 bg-card font-semibold text-foreground shadow-[var(--ops-shadow-control)] dark:border-white/10 dark:bg-popover"
+                              : "border-transparent text-muted-foreground hover:text-foreground",
                           )}
                         >
                           API Key (sk-)
@@ -1118,10 +1118,10 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                           disabled={submitting}
                           onClick={() => setForm({ ...form, newapi_token_kind: "access_token" })}
                           className={cn(
-                            "rounded-md px-2 py-1.5 text-xs font-medium transition-colors",
+                            "cursor-pointer rounded-[max(0px,calc(var(--ui-radius)-2px))] border px-2 py-1.5 text-xs font-medium transition-all",
                             form.newapi_token_kind === "access_token"
-                              ? "bg-foreground text-background"
-                              : "text-muted-foreground hover:bg-muted",
+                              ? "border-border/75 bg-card font-semibold text-foreground shadow-[var(--ops-shadow-control)] dark:border-white/10 dark:bg-popover"
+                              : "border-transparent text-muted-foreground hover:text-foreground",
                           )}
                         >
                           系统访问令牌
@@ -1131,10 +1131,10 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                           disabled={submitting}
                           onClick={() => setForm({ ...form, newapi_token_kind: "cookie" })}
                           className={cn(
-                            "rounded-md px-2 py-1.5 text-xs font-medium transition-colors",
+                            "cursor-pointer rounded-[max(0px,calc(var(--ui-radius)-2px))] border px-2 py-1.5 text-xs font-medium transition-all",
                             form.newapi_token_kind === "cookie"
-                              ? "bg-foreground text-background"
-                              : "text-muted-foreground hover:bg-muted",
+                              ? "border-border/75 bg-card font-semibold text-foreground shadow-[var(--ops-shadow-control)] dark:border-white/10 dark:bg-popover"
+                              : "border-transparent text-muted-foreground hover:text-foreground",
                           )}
                         >
                           Cookie
@@ -1144,16 +1144,16 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                   ) : isTokenOnlyType ? null : (
                     <div className="space-y-1.5">
                       <Label>免登录鉴权方式</Label>
-                      <div className="grid grid-cols-2 gap-1 rounded-lg border border-border bg-background/70 p-1">
+                      <div className="grid grid-cols-2 gap-0.5 rounded-[var(--ui-radius)] border border-border/75 bg-muted/65 p-0.5 shadow-[var(--ops-shadow-track)] dark:bg-muted/35">
                         <button
                           type="button"
                           disabled={submitting}
                           onClick={() => setForm({ ...form, sub2api_token_kind: "api_key" })}
                           className={cn(
-                            "rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors",
+                            "cursor-pointer rounded-[max(0px,calc(var(--ui-radius)-2px))] border px-2.5 py-1.5 text-xs font-medium transition-all",
                             form.sub2api_token_kind === "api_key"
-                              ? "bg-foreground text-background"
-                              : "text-muted-foreground hover:bg-muted",
+                              ? "border-border/75 bg-card font-semibold text-foreground shadow-[var(--ops-shadow-control)] dark:border-white/10 dark:bg-popover"
+                              : "border-transparent text-muted-foreground hover:text-foreground",
                           )}
                         >
                           API Key (sk- · 推荐)
@@ -1163,10 +1163,10 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                           disabled={submitting}
                           onClick={() => setForm({ ...form, sub2api_token_kind: "access_token" })}
                           className={cn(
-                            "rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors",
+                            "cursor-pointer rounded-[max(0px,calc(var(--ui-radius)-2px))] border px-2.5 py-1.5 text-xs font-medium transition-all",
                             form.sub2api_token_kind === "access_token"
-                              ? "bg-foreground text-background"
-                              : "text-muted-foreground hover:bg-muted",
+                              ? "border-border/75 bg-card font-semibold text-foreground shadow-[var(--ops-shadow-control)] dark:border-white/10 dark:bg-popover"
+                              : "border-transparent text-muted-foreground hover:text-foreground",
                           )}
                         >
                           Access Token (JWT)
@@ -1336,7 +1336,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                         <Label htmlFor="api-compat-models-path">自定义模型目录路径（选填）</Label>
                         <Input
                           id="api-compat-models-path"
-                          placeholder="留空按协议默认，如 /compatible-mode/v1/models"
+                          placeholder="留空默认，如 /v1/models"
                           value={form.api_compat_models_path}
                           onChange={(e) => setForm({ ...form, api_compat_models_path: e.target.value })}
                           className="font-mono text-xs"
@@ -1368,7 +1368,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                       />
                     </div>
 
-                    <details className="rounded-md border border-border/70 bg-background/60 p-2.5">
+                    <details className="rounded-[var(--ui-radius)] border border-border/80 bg-card/75 p-2.5">
                       <summary className="cursor-pointer select-none text-xs font-medium text-foreground">
                         高级可选：自定义 JSON 余额接口（纯 HTTP，无需浏览器）
                       </summary>

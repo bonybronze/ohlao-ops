@@ -77,14 +77,14 @@ export function Segmented<T extends string = string>({
       aria-label={ariaLabel}
       onKeyDown={handleKeyDown}
       className={cn(
-        "ops-spring-track inline-flex w-fit shrink-0 flex-wrap items-center gap-0.5 rounded-[var(--ui-radius)] border border-border/70 bg-muted/25 p-0.5",
-        "[&[data-indicator-ready='true']>button[aria-pressed='true']]:bg-transparent [&[data-indicator-ready='true']>button[aria-pressed='true']]:hover:bg-transparent",
+        "ops-spring-track inline-flex w-fit shrink-0 flex-wrap items-center gap-0.5 rounded-[var(--ui-radius)] border border-border/75 bg-muted/65 p-0.5 shadow-[var(--ops-shadow-track)] dark:bg-muted/35",
+        "[&[data-indicator-ready='true']>button[aria-pressed='true']]:border-transparent [&[data-indicator-ready='true']>button[aria-pressed='true']]:bg-transparent [&[data-indicator-ready='true']>button[aria-pressed='true']]:shadow-none [&[data-indicator-ready='true']>button[aria-pressed='true']]:hover:bg-transparent",
         className,
       )}
     >
       <span
         aria-hidden="true"
-        className="ops-spring-indicator rounded-[max(0px,calc(var(--ui-radius)-2px))] bg-primary shadow-xs"
+        className="ops-spring-indicator rounded-[max(0px,calc(var(--ui-radius)-2px))] border border-border/75 bg-card shadow-[var(--ops-shadow-control)] dark:border-white/10 dark:bg-popover"
         style={{
           top: "var(--ui-tab-indicator-y, 2px)",
           height: "var(--ui-tab-indicator-h, calc(100% - 4px))",
@@ -98,14 +98,16 @@ export function Segmented<T extends string = string>({
             key={option.value}
             type="button"
             size="sm"
-            variant={active ? "default" : "ghost"}
+            variant="ghost"
             disabled={option.disabled}
             tabIndex={option.disabled ? -1 : isTabStop ? 0 : -1}
             aria-pressed={active}
             onClick={() => onValueChange(option.value)}
             className={cn(
-              "min-h-7 h-auto w-auto max-w-none shrink-0 gap-1.5 whitespace-nowrap rounded-[max(0px,calc(var(--ui-radius)-2px))] px-3 py-1 text-xs",
-              active && "text-primary-foreground",
+              "min-h-7 h-auto w-auto max-w-none shrink-0 gap-1.5 whitespace-nowrap rounded-[max(0px,calc(var(--ui-radius)-2px))] border border-transparent px-3 py-1 text-xs",
+              active
+                ? "border-border/75 bg-card font-semibold text-foreground shadow-[var(--ops-shadow-control)] hover:bg-card dark:border-white/10 dark:bg-popover dark:hover:bg-popover"
+                : "text-muted-foreground hover:bg-transparent hover:text-foreground",
             )}
           >
             {option.icon ? <span className="flex shrink-0 items-center">{option.icon}</span> : null}

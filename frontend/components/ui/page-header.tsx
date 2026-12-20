@@ -39,19 +39,19 @@ export function PageHeader({
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 border-b border-border/70 pb-3.5",
+        "flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 border-b border-border/75 pb-3.5",
         className,
       )}
     >
       <div className="flex min-w-0 flex-wrap items-center gap-3">
         <div className="flex min-w-0 items-center gap-2.5">
           {icon ? (
-            <span className="flex size-7 shrink-0 items-center justify-center rounded-[var(--ui-radius)] border border-brand/20 bg-brand/8 text-brand">
+            <span className="flex size-7.5 shrink-0 items-center justify-center rounded-[var(--ui-radius)] border border-border/80 bg-card text-brand shadow-[var(--ops-shadow-control)]">
               {icon}
             </span>
           ) : null}
           <div className="min-w-0">
-            <h2 className="truncate text-[0.9375rem] font-semibold tracking-tight text-foreground">{title}</h2>
+            <h2 className="truncate text-[1rem] font-semibold tracking-[-0.02em] text-foreground">{title}</h2>
             {description ? (
               <p className="mt-0.5 truncate text-xs text-muted-foreground">{description}</p>
             ) : null}

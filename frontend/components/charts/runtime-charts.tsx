@@ -61,7 +61,7 @@ function TrendTooltip({
   const pt = payload?.[0]?.payload
   if (!active || !pt) return null
   return (
-    <div className="min-w-44 rounded-lg border border-border/80 bg-popover/96 px-3 py-2 text-xs shadow-lg">
+    <div className="min-w-44 rounded-[var(--ui-radius)] border border-border/90 bg-popover/98 px-3 py-2 text-xs shadow-[var(--ops-shadow-overlay)]">
       <div className="mb-1.5 border-b border-border/60 pb-1 font-medium text-foreground">
         {label}
       </div>
@@ -106,7 +106,7 @@ export const RuntimeTrafficTrendChart = memo(function RuntimeTrafficTrendChart({
 }) {
   const hasAny = timeline.some((pt) => pt.requests > 0 || pt.errors > 0 || pt.raw_errors > 0)
   return (
-    <Card className="ops-surface border shadow-none">
+    <Card className="ops-surface border">
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
         <CardTitle className="flex items-center gap-2 text-sm font-semibold">
           <Activity className="size-4 text-brand" />
@@ -600,7 +600,7 @@ export const ErrorFingerprintCard = memo(function ErrorFingerprintCard({
   const safeItems = Array.isArray(items) ? items : []
   const maxCount = Math.max(1, ...safeItems.map((i) => i.count))
   return (
-    <Card className="ops-surface border shadow-none">
+    <Card className="ops-surface border">
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
         <CardTitle className="flex items-center gap-2 text-sm font-semibold">
           <AlertTriangle className="size-4 text-warning" />
