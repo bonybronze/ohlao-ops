@@ -564,16 +564,16 @@ export default function AnalysisPage() {
               </div>
             </div>
             {cashflowData ? (
-              <div className="grid grid-cols-2 gap-1.5 rounded-[var(--ui-radius)] border border-border/60 bg-muted/20 px-2.5 py-1.5 text-[0.75rem] text-muted-foreground sm:grid-cols-4">
-                <span>在线支付 {money(onlineRevenue)}（{onlineOrders} 笔）</span>
-                <span className={cashflowInclusions.includeCDK ? "text-foreground" : "opacity-60"}>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-[var(--ui-radius)] border border-border/60 bg-muted/20 px-2.5 py-1.5 text-[0.75rem] text-muted-foreground">
+                <span className="whitespace-nowrap">在线支付 {money(onlineRevenue)}（{onlineOrders} 笔）</span>
+                <span className={cn("whitespace-nowrap", cashflowInclusions.includeCDK ? "text-foreground" : "opacity-60")}>
                   CDK 兑换 {money(cdkRevenue)}（{cdkOrders} 笔）{cashflowInclusions.includeCDK ? "" : "· 未计入"}
                 </span>
-                <span className={cashflowInclusions.includeAdminManual ? "text-foreground" : "opacity-60"}>
+                <span className={cn("whitespace-nowrap", cashflowInclusions.includeAdminManual ? "text-foreground" : "opacity-60")}>
                   管理员手动 {money(adminManualRevenue)}（{adminManualOrders} 笔）{cashflowInclusions.includeAdminManual ? "" : "· 未计入"}
                 </span>
                 <span
-                  className={cashflowInclusions.includeBonus ? "text-foreground" : "opacity-75"}
+                  className={cn("whitespace-nowrap", cashflowInclusions.includeBonus ? "text-foreground" : "opacity-75")}
                   title={`含返现转入 ${money(cashIn?.affiliate_transfer_amount ?? 0)}、满赠 ${money(cashIn?.order_bonus_amount ?? 0)}、优惠码 ${money(cashIn?.promo_bonus_amount ?? 0)}`}
                 >
                   赠金 {money(bonusCreditTotal)}（{bonusCreditRecords} 笔）{cashflowInclusions.includeBonus ? "· 已计入" : "· 仅展示"}

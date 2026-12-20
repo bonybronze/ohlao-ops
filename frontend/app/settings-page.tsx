@@ -856,7 +856,14 @@ export default function SettingsPage() {
                 handleDownloadBackup={(file) => void handleDownloadBackup(file)}
               />
 
-              <div className="ops-surface sticky bottom-2 z-10 flex flex-col gap-3 rounded-[var(--ui-panel-radius)] border bg-card/95 px-4 py-3 shadow-sm backdrop-blur-md sm:flex-row sm:items-center sm:justify-between">
+              <div
+                className={cn(
+                  "ops-surface flex flex-col gap-3 rounded-[var(--ui-panel-radius)] border bg-card/95 px-4 py-3 sm:flex-row sm:items-center sm:justify-between",
+                  isDirty || configSavedPendingApply
+                    ? "sticky bottom-2 z-20 border-warning/40 shadow-md backdrop-blur-md"
+                    : "shadow-none",
+                )}
+              >
                 <div className="flex min-w-0 items-center gap-2 text-xs">
                   {isDirty || configSavedPendingApply ? (
                     <CircleAlert className="size-3.5 shrink-0 text-warning" />

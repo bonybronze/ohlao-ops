@@ -1473,7 +1473,7 @@ export function ChannelCards({
         </div>
       ) : (
         <div className="flex flex-1 flex-col gap-3">
-          <div className="flex flex-col gap-2 rounded-[var(--ui-panel-radius)] border border-border/80 bg-muted/10 px-3 py-2.5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-col gap-2 rounded-[var(--ui-panel-radius)] border border-border/80 bg-muted/10 px-3 py-2.5 2xl:flex-row 2xl:items-center 2xl:justify-between">
             <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="渠道状态筛选">
               {([
                 { key: "all", label: "全部" },
@@ -1507,19 +1507,19 @@ export function ChannelCards({
                 )
               })}
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
               <SearchInput
                 value={searchQuery}
                 onChange={(next) => {
                   setSearchQuery(next)
                   setPage(1)
                 }}
-                placeholder="搜渠道名、域名或账号…"
+                placeholder="搜渠道 / 域名 / 账号"
                 ariaLabel="搜索渠道"
-                className="w-full sm:w-52"
+                className="w-full min-w-[180px] flex-1 sm:w-52 sm:flex-none"
               />
               <Select value={sortMode} onValueChange={(v) => changeSortMode(v as ChannelSortMode)}>
-                <SelectTrigger size="sm" aria-label="渠道排序方式" className="h-8 min-w-36 rounded-[var(--ui-radius)] bg-background text-xs">
+                <SelectTrigger size="sm" aria-label="渠道排序方式" className="h-8 min-w-36 shrink-0 rounded-[var(--ui-radius)] bg-background text-xs">
                   <ArrowUpDown className="mr-1 size-3.5 text-muted-foreground" />
                   <SelectValue />
                 </SelectTrigger>

@@ -62,10 +62,15 @@ export function dateTime(iso?: string | null): string {
   return ZH_CN_DATE_TIME_FORMATTER.format(d)
 }
 
-/** 货币格式：保留账务值的有效小数，至少显示两位。 */
+/** 货币格式：常规展示 2 位小数（极小额保留至多 4 位）；precise 模式保留 4 位小数（极小额至多 6 位），避免 9 位浮点尾数泄漏。 */
 export function money(value: number | null | undefined, opts?: { precise?: boolean }) {
   if (value == null || !Number.isFinite(value)) return "—"
-  return "$" + getEnUsNumberFormatter(opts?.precise ? 4 : 2, 9).format(value)
+  const abs = Math.abs(value)
+  if (opts?.precise) {
+    return "$" + getEnUsNumberFormatter(4, abs > 0 && abs < 0.001 ? 6 : 4).format(value)
+  }
+  const maxDigits = abs > 0 && abs < 0.01 ? 4 : 2
+  return "$" + getEnUsNumberFormatter(2, maxDigits).format(value)
 }
 
 /** 人民币货币格式：¥X.XX（高精度用于单百万 Token 单价）。 */

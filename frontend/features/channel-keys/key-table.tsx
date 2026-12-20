@@ -328,12 +328,12 @@ export function ChannelKeysTableCard({
           />
         ) : (
           <div>
-            <Table className="w-full min-w-[1100px] table-fixed" ariaLabel="渠道上游密钥与本站绑定列表">
+            <Table className="w-full min-w-[920px] table-fixed" ariaLabel="渠道上游密钥与本站绑定列表">
               <colgroup>
                 <col className="w-[4%]" />
+                <col className="w-[15%]" />
                 <col className="w-[14%]" />
-                <col className="w-[14%]" />
-                <col className="w-[18%]" />
+                <col className="w-[17%]" />
                 <col className="w-[9%]" />
                 <col className="w-[13%]" />
                 <col className="w-[11%]" />

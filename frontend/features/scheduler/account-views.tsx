@@ -393,7 +393,7 @@ export const AccountTable = memo(function AccountTable({
 }) {
   return (
     <div className="overflow-x-auto rounded-lg border border-border">
-      <Table className="w-full min-w-[980px] table-fixed" ariaLabel="调度账号明细列表">
+      <Table className="w-full min-w-[860px] table-fixed" ariaLabel="调度账号明细列表">
         <colgroup>
           <col className="w-[18%]" />
           <col className="w-[15%]" />

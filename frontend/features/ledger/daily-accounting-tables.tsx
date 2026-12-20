@@ -177,7 +177,7 @@ export function ClosedClosuresTableCard({
         </div>
       </CardHeader>
       <CardContent className="p-0">
-        <Table className="w-full min-w-[1040px] table-fixed" ariaLabel="历史日结对账表">
+        <Table className="w-full min-w-[940px] table-fixed" ariaLabel="历史日结对账表">
           <colgroup>
             <col className="w-[17%]" />
             <col className="w-[11%]" />

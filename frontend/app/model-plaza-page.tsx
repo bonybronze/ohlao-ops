@@ -519,10 +519,11 @@ export function ModelPlazaPage() {
 
   const topVendorsHint = useMemo(() => {
     const names = vendors
-      .slice(0, 3)
+      .slice(0, 2)
       .map((v) => v.vendor)
       .filter(Boolean)
-    return names.length ? names.join(" / ") : "等待抓取识别"
+    if (!names.length) return "等待抓取识别"
+    return vendors.length > 2 ? `${names.join(" / ")} 等` : names.join(" / ")
   }, [vendors])
 
   const failedErrorEntries = useMemo(() => {
@@ -863,7 +864,7 @@ export function ModelPlazaPage() {
           label="已接入本站"
           value={linkedModels}
           tone="brand"
-          hint={opportunityModels > 0 ? `另有 ${opportunityModels} 个最优未接入` : "全模型已覆盖接入"}
+          hint={opportunityModels > 0 ? `${opportunityModels} 个最优未接入` : "全模型已覆盖接入"}
           progressPercent={distinctModels > 0 ? (linkedModels / distinctModels) * 100 : null}
           icon={<CheckCircle2 className="size-3.5 text-success" />}
           title="点击筛选已接入本站的模型"
@@ -905,7 +906,7 @@ export function ModelPlazaPage() {
           }
           hint={
             totalActiveChanges > 0
-              ? `涨 ${activeChangeCounts.price_up} · 降 ${activeChangeCounts.price_down} · 增 ${activeChangeCounts.added} · 下架 ${activeChangeCounts.removed}`
+              ? `涨${activeChangeCounts.price_up} · 降${activeChangeCounts.price_down} · 增${activeChangeCounts.added} · 删${activeChangeCounts.removed}`
               : "近期价格与清单稳定"
           }
           icon={
@@ -938,11 +939,12 @@ export function ModelPlazaPage() {
       ) : null}
 
       <Card className="ops-surface gap-0 rounded-[var(--ui-panel-radius)] border py-0 shadow-none">
-        <CardHeader className="flex flex-col gap-3 border-b border-border/60 px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap items-center gap-3">
+        <CardHeader className="flex flex-col gap-2.5 border-b border-border/60 px-4 py-3 2xl:flex-row 2xl:items-center 2xl:justify-between">
+          <div className="flex shrink-0 items-center gap-3">
             <CardTitle className="sr-only">上游模型标准价对照与异动视图</CardTitle>
             <Segmented<ModelPlazaViewMode>
               ariaLabel="上游模型广场视图切换"
+              className="shrink-0 whitespace-nowrap"
               value={viewMode}
               onValueChange={(next) => {
                 setViewMode(next)
@@ -1035,7 +1037,7 @@ export function ModelPlazaPage() {
         </CardHeader>
 
         <CardContent className="space-y-3 px-4 py-3">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <Select
               value={channelID || ALL_VALUE}
               onValueChange={(val) => {
@@ -1044,7 +1046,7 @@ export function ModelPlazaPage() {
                 setPage(1)
               }}
             >
-              <SelectTrigger size="sm" className="h-8 min-w-[122px] rounded-[var(--ui-radius)] bg-background text-xs" aria-label="按上游渠道筛选">
+              <SelectTrigger size="sm" className="h-8 min-w-[104px] rounded-[var(--ui-radius)] bg-background text-xs" aria-label="按上游渠道筛选">
                 <SelectValue placeholder="全部渠道" />
               </SelectTrigger>
               <SelectContent>
@@ -1066,7 +1068,7 @@ export function ModelPlazaPage() {
                     setPage(1)
                   }}
                 >
-                  <SelectTrigger size="sm" className="h-8 max-w-[200px] min-w-[124px] rounded-[var(--ui-radius)] bg-background text-xs" aria-label="按上游分组筛选">
+                  <SelectTrigger size="sm" className="h-8 max-w-[168px] min-w-[108px] rounded-[var(--ui-radius)] bg-background text-xs" aria-label="按上游分组筛选">
                     <SelectValue placeholder="全部分组" />
                   </SelectTrigger>
                   <SelectContent>
@@ -1088,7 +1090,7 @@ export function ModelPlazaPage() {
                     setPage(1)
                   }}
                 >
-                  <SelectTrigger size="sm" className="h-8 min-w-[116px] rounded-[var(--ui-radius)] bg-background text-xs" aria-label="按厂商筛选">
+                  <SelectTrigger size="sm" className="h-8 min-w-[98px] rounded-[var(--ui-radius)] bg-background text-xs" aria-label="按厂商筛选">
                     <SelectValue placeholder="全部厂商" />
                   </SelectTrigger>
                   <SelectContent>
@@ -1108,7 +1110,7 @@ export function ModelPlazaPage() {
                     setPage(1)
                   }}
                 >
-                  <SelectTrigger size="sm" className="h-8 min-w-[122px] rounded-[var(--ui-radius)] bg-background text-xs" aria-label="按官价核验状态筛选">
+                  <SelectTrigger size="sm" className="h-8 min-w-[108px] rounded-[var(--ui-radius)] bg-background text-xs" aria-label="按官价核验状态筛选">
                     <SelectValue placeholder="全部官价态" />
                   </SelectTrigger>
                   <SelectContent>
@@ -1126,7 +1128,7 @@ export function ModelPlazaPage() {
                     setPage(1)
                   }}
                 >
-                  <SelectTrigger size="sm" className="h-8 min-w-[138px] rounded-[var(--ui-radius)] bg-background text-xs" aria-label="排序方式">
+                  <SelectTrigger size="sm" className="h-8 min-w-[126px] rounded-[var(--ui-radius)] bg-background text-xs" aria-label="排序方式">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent align="end">
@@ -1262,8 +1264,8 @@ export function ModelPlazaPage() {
 
             <SearchInput
               value={keyword}
-              placeholder="搜模型 / 厂商 / 渠道 / 分组"
-              className="w-full sm:w-60"
+              placeholder="搜模型 / 厂商 / 渠道"
+              className="w-full min-w-[164px] flex-1 sm:max-w-[220px]"
               onChange={(value) => {
                 setKeyword(value)
                 setPage(1)

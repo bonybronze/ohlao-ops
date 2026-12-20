@@ -570,12 +570,12 @@ export function KeyHubPanel({
             />
           ) : (
             <div className="rounded-[var(--ui-radius)] border border-border/70">
-              <Table className="w-full min-w-[1100px] table-fixed" ariaLabel="全网上游密钥统一资产池列表">
+              <Table className="w-full min-w-[900px] table-fixed" ariaLabel="全网上游密钥统一资产池列表">
                 <colgroup>
                   <col className="w-[14%]" />
-                  <col className="w-[24%]" />
-                  <col className="w-[14%]" />
-                  <col className="w-[11%]" />
+                  <col className="w-[22%]" />
+                  <col className="w-[15%]" />
+                  <col className="w-[12%]" />
                   <col className="w-[10%]" />
                   <col className="w-[11%]" />
                   <col className="w-[16%]" />
@@ -618,17 +618,26 @@ export function KeyHubPanel({
                           </div>
                         </TableCell>
                         <TableCell className="whitespace-normal align-middle">
-                          <div className="flex flex-wrap items-center gap-1.5">
+                          <div className="flex flex-wrap items-center gap-1">
                             {item.inferred_platform ? (
-                              <Badge variant="outline" className="rounded-[var(--ui-radius)] px-2 py-0.5 text-xs font-normal">
+                              <Badge variant="outline" className="max-w-full truncate rounded-[var(--ui-radius)] px-1.5 py-0 text-[0.7rem] font-normal">
                                 {item.inferred_platform}
                               </Badge>
                             ) : null}
-                            {(item.capability_tags ?? []).slice(0, 3).map((tag) => (
-                              <Badge key={tag} variant="secondary" className="rounded-[var(--ui-radius)] px-2 py-0.5 text-xs font-normal">
+                            {(item.capability_tags ?? []).slice(0, 2).map((tag) => (
+                              <Badge key={tag} variant="secondary" className="max-w-full truncate rounded-[var(--ui-radius)] px-1.5 py-0 text-[0.7rem] font-normal">
                                 {tag}
                               </Badge>
                             ))}
+                            {(item.capability_tags?.length ?? 0) > 2 ? (
+                              <Badge
+                                variant="outline"
+                                className="rounded-[var(--ui-radius)] px-1.5 py-0 text-[0.68rem] font-normal text-muted-foreground"
+                                title={`全部能力标签：${(item.capability_tags ?? []).join("、")}`}
+                              >
+                                +{(item.capability_tags?.length ?? 0) - 2}
+                              </Badge>
+                            ) : null}
                           </div>
                         </TableCell>
                         <TableCell className="text-right align-middle tabular-nums">

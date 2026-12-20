@@ -1118,7 +1118,7 @@ function ChannelKeyWorkspace() {
             />
             {channelList.length > 0 ? (
               <Select value={selectedChannelID != null ? String(selectedChannelID) : ""} onValueChange={handleSelectChannel}>
-                <SelectTrigger className="h-8 w-56 bg-background text-xs sm:w-64" aria-label="选择上游渠道">
+                <SelectTrigger className="h-8 w-48 bg-background text-xs sm:w-52" aria-label="选择上游渠道">
                   <SelectValue placeholder="选择渠道" />
                 </SelectTrigger>
                 <SelectContent>
@@ -1130,16 +1130,18 @@ function ChannelKeyWorkspace() {
                 </SelectContent>
               </Select>
             ) : null}
-            {channel ? (
-              <span className="text-xs text-muted-foreground tabular-nums">
-                {channelTypeLabel(channel.type)}
-                {channel.last_balance != null ? ` · 余额 ${money(channel.last_balance)}` : ""}
-                {workspace
-                  ? ` · ${workspace.summary.total_keys} 密钥（已接入 ${workspace.summary.synced_keys}）· ${workspace.summary.upstream_group_count} 分组`
-                  : ""}
-              </span>
-            ) : null}
           </>
+        }
+        status={
+          channel ? (
+            <span className="tabular-nums">
+              {channelTypeLabel(channel.type)}
+              {channel.last_balance != null ? ` · 余额 ${money(channel.last_balance)}` : ""}
+              {workspace
+                ? ` · ${workspace.summary.total_keys} 密钥（已接入 ${workspace.summary.synced_keys}）· ${workspace.summary.upstream_group_count} 分组`
+                : ""}
+            </span>
+          ) : undefined
         }
         onRefresh={() => void triggerRefresh()}
         refreshing={manualRefreshing}

@@ -217,7 +217,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
       className="ops-workspace-header z-20 mx-2.5 mt-2 flex min-h-13 shrink-0 flex-wrap items-center gap-x-2 gap-y-1.5 rounded-[var(--ui-panel-radius)] border px-3 py-1.5 sm:mx-3.5 sm:h-13 sm:flex-nowrap sm:gap-2 sm:px-3.5 sm:py-0"
     >
       <SidebarTrigger className="size-8 shrink-0 rounded-[var(--ui-radius)] border border-border/60 bg-background/55 hover:bg-muted/70" />
-      <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none sm:shrink-0">
+      <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none sm:max-w-[230px] xl:max-w-[290px]">
         <nav aria-label="当前位置" className="flex min-w-0 items-center gap-1.5 text-[0.8125rem]">
           <span className="hidden shrink-0 text-muted-foreground 2xl:inline">{crumb.group}</span>
           <span className="hidden shrink-0 text-muted-foreground/60 2xl:inline">›</span>
@@ -226,18 +226,18 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
               {crumb.parentPath ? (
                 <Link
                   to={crumb.parentPath}
-                  className="hidden shrink-0 font-medium text-foreground/85 transition-colors hover:text-brand sm:inline"
+                  className="hidden shrink-0 font-medium text-foreground/85 transition-colors hover:text-brand md:inline"
                 >
                   {crumb.page}
                 </Link>
               ) : (
-                <span className="hidden shrink-0 font-medium text-foreground sm:inline">{crumb.page}</span>
+                <span className="hidden shrink-0 font-medium text-foreground md:inline">{crumb.page}</span>
               )}
-              <span className="hidden shrink-0 text-muted-foreground/60 sm:inline">›</span>
-              <h1 className="truncate font-semibold text-foreground sm:font-medium sm:text-brand">{crumb.sub}</h1>
+              <span className="hidden shrink-0 text-muted-foreground/60 md:inline">›</span>
+              <h1 className="min-w-0 truncate font-semibold text-foreground sm:font-medium sm:text-brand">{crumb.sub}</h1>
             </>
           ) : (
-            <h1 className="truncate font-semibold text-foreground">{crumb.page}</h1>
+            <h1 className="min-w-0 truncate font-semibold text-foreground">{crumb.page}</h1>
           )}
         </nav>
         {updateAvailable ? (
@@ -263,23 +263,23 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
       {globalPage ? (
         <div className="hidden sm:block sm:flex-1" />
       ) : (
-        <div className="order-last flex w-full items-center border-t border-border/45 pt-1.5 sm:order-none sm:w-0 sm:min-w-0 sm:flex-1 sm:overflow-hidden sm:border-t-0 sm:pt-0 sm:pl-1">
+        <div className="order-last flex w-full items-center border-t border-border/45 pt-1.5 sm:order-none sm:w-auto sm:min-w-[196px] sm:flex-1 sm:overflow-hidden sm:border-t-0 sm:pt-0 sm:pl-1">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
                 variant="outline"
                 size="sm"
-                className="h-8 w-full min-w-0 max-w-full shrink justify-between gap-2 rounded-[var(--ui-radius)] border-border/60 bg-background/55 px-2.5 text-left shadow-none hover:bg-background/85 sm:w-auto sm:min-w-[132px] sm:max-w-[210px] sm:justify-start sm:px-2.5 xl:max-w-[280px]"
+                className="h-8 w-full min-w-0 max-w-full shrink justify-between gap-2 rounded-[var(--ui-radius)] border-border/60 bg-background/55 px-2.5 text-left shadow-none hover:bg-background/85 sm:w-auto sm:min-w-[180px] sm:max-w-[260px] sm:justify-start sm:px-2.5 xl:max-w-[300px]"
                 disabled={!selectedInstance}
                 aria-label={`选择平台实例：${selectedInstance?.name ?? "读取中"}`}
               >
                 <span className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-                  <span className="hidden shrink-0 text-[0.75rem] font-normal text-muted-foreground xl:inline">实例</span>
+                  <span className="hidden shrink-0 text-[0.75rem] font-normal text-muted-foreground 2xl:inline">实例</span>
                   {selectedInstance ? (
                     <>
                       <span className={cn("size-1.5 shrink-0 rounded-full", instanceDotClass(selectedInstance))} />
                       <span className="min-w-0 truncate text-xs font-medium">{selectedInstance.name}</span>
-                      <span className="hidden shrink-0 text-[0.75rem] text-muted-foreground xl:inline">{instanceTypeLabel(selectedInstance.type)}</span>
+                      <span className="hidden shrink-0 text-[0.75rem] text-muted-foreground 2xl:inline">{instanceTypeLabel(selectedInstance.type)}</span>
                       <span className="shrink-0 font-mono text-[0.75rem] text-muted-foreground sm:hidden md:inline">{channels.data ? channels.data.length : "—"}</span>
                     </>
                   ) : <span className="text-xs text-muted-foreground">实例</span>}

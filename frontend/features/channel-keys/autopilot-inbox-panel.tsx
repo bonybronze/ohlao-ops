@@ -1251,11 +1251,21 @@ export function AutopilotInboxPanel({
                                 <span className="font-medium text-success">多厂商且毛利健康</span>
                               ) : (
                                 <div className="space-y-1">
-                                  {(row.issues ?? []).map((issue) => (
-                                    <div key={issue} className="text-warning">
-                                      · {issue}
-                                    </div>
-                                  ))}
+                                  {(row.issues ?? []).map((issue) => {
+                                    const match = issue.match(/^([^：:]+[：:])\s*(.+)$/)
+                                    let displayText = issue
+                                    if (match) {
+                                      const parts = match[2].split(/[、,，]\s*/).filter(Boolean)
+                                      if (parts.length > 3) {
+                                        displayText = `${match[1]} ${parts.slice(0, 3).join("、")} 等 ${parts.length} 项`
+                                      }
+                                    }
+                                    return (
+                                      <div key={issue} className="text-warning" title={displayText !== issue ? issue : undefined}>
+                                        · {displayText}
+                                      </div>
+                                    )
+                                  })}
                                   {row.standby_candidates?.length > 0 ? (
                                     <div className="text-xs text-muted-foreground">
                                       候选备胎：{row.standby_candidates[0].channel_name}·{row.standby_candidates[0].upstream_group}（折后{" "}

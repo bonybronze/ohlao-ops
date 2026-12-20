@@ -438,7 +438,7 @@ export function RechargeLedgerView({
             onChange={(val) => (view === "summary" ? setSummaryQuery(val) : setEventQuery(val))}
             placeholder="搜索渠道…"
             ariaLabel="搜索渠道名称"
-            className="w-40"
+            className="w-48"
           />
           <Select value={channelID} onValueChange={setChannelID}>
             <SelectTrigger size="sm" className="h-8 min-w-40 rounded-[var(--ui-radius)] bg-background"><SelectValue placeholder="全部渠道" /></SelectTrigger>

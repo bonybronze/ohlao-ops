@@ -106,6 +106,18 @@ function parseStoredStringArray(raw: string | null): string[] {
   return parsed.filter((item): item is string => typeof item === "string")
 }
 
+function stripMarkdownPreview(raw?: string | null): string {
+  if (!raw) return ""
+  return raw
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/^[ \t]*#{1,6}[ \t]+/gm, "")
+    .replace(/^[ \t]*>[ \t]?/gm, "")
+    .replace(/^[ \t]*[-*+][ \t]+/gm, "· ")
+    .replace(/[*_`~]+/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+}
+
 export function UpstreamActivityCard({
   announcements,
   changes,
@@ -236,7 +248,9 @@ export function UpstreamActivityCard({
           </div>
         </div>
         <button type="button" className="block w-full text-left" onClick={() => openAnnouncement(item)}>
-          <p className={cn("mt-1 text-xs leading-5 text-muted-foreground", compact ? "line-clamp-1" : "line-clamp-3")}>{item.content}</p>
+          <p className={cn("mt-1 text-xs leading-5 text-muted-foreground", compact ? "line-clamp-1" : "line-clamp-3")}>
+            {stripMarkdownPreview(item.content)}
+          </p>
           <p className="mt-1 text-[0.75rem] text-muted-foreground">{relativeTime(item.published_at || item.first_seen_at)}</p>
         </button>
       </div>

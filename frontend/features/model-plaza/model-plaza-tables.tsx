@@ -284,9 +284,9 @@ function OfferQuickActions({
   const pricingTo = buildChannelPricingLink(offer.ChannelName)
 
   return (
-    <div className="flex items-center justify-end gap-1">
+    <div className="flex flex-wrap items-center justify-end gap-1">
       {offer.key_status !== "none" ? (
-        <Button asChild variant="outline" size="sm" className="h-7 gap-1 rounded-[var(--ui-radius)] px-2 text-xs">
+        <Button asChild variant="outline" size="sm" className="h-7 gap-1 rounded-[var(--ui-radius)] px-1.5 text-xs">
           <RouterSafeLink to={hubTo} title="前往全网密钥池定位该渠道分组的纳管密钥">
             <Database className="size-3" />
             密钥池
@@ -297,7 +297,7 @@ function OfferQuickActions({
         asChild
         variant={offer.key_status === "none" && offer.is_cheapest ? "default" : "outline"}
         size="sm"
-        className="h-7 gap-1 rounded-[var(--ui-radius)] px-2 text-xs"
+        className="h-7 gap-1 rounded-[var(--ui-radius)] px-1.5 text-xs"
       >
         <RouterSafeLink
           to={keysTo}
@@ -338,13 +338,13 @@ export function AggregatedModelsTable({
   return (
     <TooltipProvider delayDuration={180}>
       <div className="rounded-[var(--ui-radius)] border border-border/70">
-      <Table className="w-full min-w-[1080px] table-fixed" ariaLabel="上游模型聚合比价表">
+      <Table className="w-full min-w-[860px] table-fixed" ariaLabel="上游模型聚合比价表">
         <colgroup>
-          <col className="w-[25%]" />
-          <col className="w-[19%]" />
-          <col className="w-[15%]" />
+          <col className="w-[26%]" />
           <col className="w-[18%]" />
-          <col className="w-[12%]" />
+          <col className="w-[15%]" />
+          <col className="w-[17%]" />
+          <col className="w-[13%]" />
           <col className="w-[11%]" />
         </colgroup>
         <TableHeader className="bg-muted/35">
@@ -602,13 +602,13 @@ export function AggregatedModelsTable({
                         </div>
 
                         <div className="rounded-[var(--ui-radius)] border border-border/70 bg-card">
-                          <Table className="w-full min-w-[1040px] table-fixed" ariaLabel={`${item.model_name} 各渠道标准价对照明细`}>
+                          <Table className="w-full min-w-[840px] table-fixed" ariaLabel={`${item.model_name} 各渠道标准价对照明细`}>
                             <colgroup>
                               <col className="w-[15%]" />
                               <col className="w-[16%]" />
-                              <col className="w-[23%]" />
+                              <col className="w-[22%]" />
                               <col className="w-[12%]" />
-                              <col className="w-[15%]" />
+                              <col className="w-[16%]" />
                               <col className="w-[19%]" />
                             </colgroup>
                             <TableHeader className="bg-muted/35">
@@ -720,15 +720,15 @@ export function DetailOffersTable({
   return (
     <TooltipProvider delayDuration={180}>
       <div className="rounded-[var(--ui-radius)] border border-border/70">
-      <Table className="w-full min-w-[1220px] table-fixed" ariaLabel="上游模型全量明细表">
+      <Table className="w-full min-w-[920px] table-fixed" ariaLabel="上游模型全量明细表">
         <colgroup>
-          <col className="w-[11%]" />
-          <col className="w-[13%]" />
+          <col className="w-[12%]" />
+          <col className="w-[12%]" />
           <col className="w-[19%]" />
           <col className="w-[21%]" />
           <col className="w-[9%]" />
-          <col className="w-[11%]" />
-          <col className="w-[16%]" />
+          <col className="w-[12%]" />
+          <col className="w-[15%]" />
         </colgroup>
         <TableHeader className="bg-muted/35">
           <TableRow>
@@ -827,7 +827,7 @@ export function RecentChangesTable({
 }) {
   return (
     <div className="rounded-[var(--ui-radius)] border border-border/70">
-      <Table className="w-full min-w-[1020px] table-fixed" ariaLabel="上游模型近期异动表">
+      <Table className="w-full min-w-[860px] table-fixed" ariaLabel="上游模型近期异动表">
         <colgroup>
           <col className="w-[12%]" />
           <col className="w-[22%]" />

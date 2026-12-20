@@ -129,8 +129,8 @@ export const BalanceOverview = memo(function BalanceOverview() {
   const isLoading = trend.loading || costTrend.loading
   const xInterval = Math.max(0, Math.ceil(data.length / (isMobile ? 4 : 8)) - 1)
   const chartMargin = isMobile
-    ? { top: 6, right: 4, left: -18, bottom: 0 }
-    : { top: 8, right: 12, left: 0, bottom: 0 }
+    ? { top: 6, right: 6, left: 4, bottom: 0 }
+    : { top: 8, right: 12, left: 4, bottom: 0 }
   const dot = isMobile ? false : { r: 4, fill: "var(--background)", strokeWidth: 2 }
   const activeDot = isMobile ? { r: 4, strokeWidth: 0 } : { r: 5, strokeWidth: 0 }
 
@@ -199,7 +199,7 @@ export const BalanceOverview = memo(function BalanceOverview() {
                 <YAxis
                   tickLine={false}
                   axisLine={false}
-                  width={isMobile ? 40 : 48}
+                  width={isMobile ? 48 : 50}
                   tick={{ fill: "var(--muted-foreground)", fontSize: isMobile ? 10 : 11 }}
                   tickFormatter={formatY}
                   domain={[0, yMax]}
@@ -278,10 +278,12 @@ function TrendMetric({ label, value, hint }: { label: string; value: string; hin
   return (
     <div className="min-w-0 border-r border-border/70 px-2.5 py-1.5 last:border-r-0">
       <p className="truncate text-[0.75rem] text-muted-foreground">{label}</p>
-      <div className="mt-0.5 flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-        <p className="break-all font-mono text-xs font-semibold tabular-nums">{value}</p>
-        {hint ? <span className="hidden text-[0.75rem] text-muted-foreground xl:inline">{hint}</span> : null}
-      </div>
+      <p className="mt-0.5 truncate font-mono text-xs font-semibold tabular-nums" title={value}>{value}</p>
+      {hint ? (
+        <p className="mt-0.5 hidden truncate text-[0.7rem] text-muted-foreground tabular-nums xl:block" title={hint}>
+          {hint}
+        </p>
+      ) : null}
     </div>
   )
 }
