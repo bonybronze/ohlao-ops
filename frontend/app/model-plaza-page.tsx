@@ -6,6 +6,7 @@ import {
   Activity,
   AlertTriangle,
   Boxes,
+  Calculator,
   CheckCircle2,
   Coins,
   Download,
@@ -39,6 +40,10 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { EmptyState, ErrorAlert, PageLoading } from "@/components/ui/state-feedback"
+import {
+  MediaPricingCalculatorDialog,
+  type MediaPricingSource,
+} from "@/components/model-plaza/media-pricing-calculator-dialog"
 import {
   AggregatedModelsTable,
   DetailOffersTable,
@@ -92,6 +97,21 @@ function readParam(params: URLSearchParams, name: string): string {
 
 const VALID_VIEW_MODES = new Set<ModelPlazaViewMode>(["aggregated", "detail", "changes"])
 const DETAIL_VALID_SORTS = new Set(["channels_desc", "mismatch_first", "ratio_asc", "changed_first"])
+
+function calculatorSourceOf(offer: EnrichedUpstreamModelOffer): MediaPricingSource {
+  return {
+    id: offer.ID,
+    channelId: offer.ChannelID,
+    channelName: offer.ChannelName,
+    groupName: offer.GroupName,
+    modelName: offer.ModelName,
+    description: offer.Description,
+    modelRatio: offer.ModelRatio,
+    pricingJson: offer.PricingJSON,
+    rawJson: offer.RawJSON,
+    category: offer.Category,
+  }
+}
 
 export function ModelPlazaPage() {
   const workspace = useOptionalOpsWorkspace()
@@ -161,6 +181,16 @@ export function ModelPlazaPage() {
   const [loading, setLoading] = useState(true)
   const [syncing, setSyncing] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [calculatorOpen, setCalculatorOpen] = useState(false)
+  const [calculatorRow, setCalculatorRow] = useState<EnrichedUpstreamModelOffer | null>(null)
+  const calculatorSource = useMemo(
+    () => (calculatorRow ? calculatorSourceOf(calculatorRow) : null),
+    [calculatorRow],
+  )
+  const openCalculator = useCallback((offer?: EnrichedUpstreamModelOffer) => {
+    setCalculatorRow(offer ?? null)
+    setCalculatorOpen(true)
+  }, [])
 
   const loadGroups = useCallback(async () => {
     groupsAbortRef.current?.abort()
@@ -796,16 +826,28 @@ export function ModelPlazaPage() {
         onRefresh={() => void handleRefreshAll()}
         refreshing={loading}
         actions={
-          <Button
-            type="button"
-            size="sm"
-            className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
-            onClick={() => void sync()}
-            disabled={syncing}
-          >
-            <Download className={cn("size-3.5", syncing && "animate-bounce")} />
-            {syncing ? "抓取中…" : "抓取上游广场"}
-          </Button>
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+              onClick={() => openCalculator()}
+            >
+              <Calculator className="size-3.5" />
+              媒体计价
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+              onClick={() => void sync()}
+              disabled={syncing}
+            >
+              <Download className={cn("size-3.5", syncing && "animate-bounce")} />
+              {syncing ? "抓取中…" : "抓取上游广场"}
+            </Button>
+          </>
         }
       />
 
@@ -1353,6 +1395,7 @@ export function ModelPlazaPage() {
                   items={aggRows}
                   expandedKeys={expandedKeys}
                   onToggleExpand={toggleExpand}
+                  onOpenCalculator={openCalculator}
                   isMainInstance={isMainInstance}
                   sub2Enabled={sub2Enabled}
                 />
@@ -1389,6 +1432,7 @@ export function ModelPlazaPage() {
               <div className={cn("transition-opacity duration-150", isRevalidating && "pointer-events-none opacity-60")}>
                 <DetailOffersTable
                   items={detailRows}
+                  onOpenCalculator={openCalculator}
                   isMainInstance={isMainInstance}
                   sub2Enabled={sub2Enabled}
                 />
@@ -1447,6 +1491,14 @@ export function ModelPlazaPage() {
           )}
         </CardContent>
       </Card>
+      <MediaPricingCalculatorDialog
+        open={calculatorOpen}
+        onOpenChange={setCalculatorOpen}
+        source={calculatorSource}
+        initialChannelId={channelID}
+        initialGroup={group}
+        initialKeyword={keyword}
+      />
     </div>
   )
 }
