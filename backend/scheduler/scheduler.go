@@ -213,17 +213,12 @@ func (s *Scheduler) Start() error {
 			return err
 		}
 	}
+	armModelPlazaBoot := false
 	if s.modelPlazaSync != nil && s.cfg.ModelPlazaCron != "" {
 		if _, err := s.cron.AddFunc(s.cfg.ModelPlazaCron, s.runModelPlazaSync); err != nil {
 			return err
 		}
-		// 启动后先补跑一次，避免刚重启的实例要等到下一个周期才有数据。
-		s.modelPlazaMu.Lock()
-		if s.modelPlazaBootTimer != nil {
-			s.modelPlazaBootTimer.Stop()
-		}
-		s.modelPlazaBootTimer = time.AfterFunc(45*time.Second, s.runModelPlazaSync)
-		s.modelPlazaMu.Unlock()
+		armModelPlazaBoot = true
 	}
 	if s.rateGuard != nil && s.cfg.RateGuardCron != "" {
 		if _, err := s.cron.AddFunc(s.cfg.RateGuardCron, s.runRateGuard); err != nil {
@@ -276,6 +271,15 @@ func (s *Scheduler) Start() error {
 				return err
 			}
 		}
+	}
+	if armModelPlazaBoot {
+		// 启动后先补跑一次，避免刚重启的实例要等到下一个周期才有数据。
+		s.modelPlazaMu.Lock()
+		if s.modelPlazaBootTimer != nil {
+			s.modelPlazaBootTimer.Stop()
+		}
+		s.modelPlazaBootTimer = time.AfterFunc(45*time.Second, s.runModelPlazaSync)
+		s.modelPlazaMu.Unlock()
 	}
 	s.cron.Start()
 	s.log.Info("scheduler started",

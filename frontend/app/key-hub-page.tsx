@@ -68,11 +68,13 @@ export default function KeyHubPage() {
         sub2Enabled={isMainInstance && sub2Connected}
         initialFilter={initialFilter}
         initialSearch={initialSearch}
-        onOpenChannel={(chID) =>
-          runViewTransition(() => navigate(`/channels/keys?channel_id=${chID}`), {
+        onOpenChannel={(chID, keyQuery) => {
+          const qs = new URLSearchParams({ channel_id: String(chID) })
+          if (keyQuery) qs.set("q", keyQuery)
+          runViewTransition(() => navigate(`/channels/keys?${qs.toString()}`), {
             focusSelector: "#workspace-content",
           })
-        }
+        }}
       />
     </div>
   )

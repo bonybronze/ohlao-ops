@@ -23,6 +23,12 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { DataPagination } from "@/components/ui/data-pagination"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { KpiMetricCard } from "@/components/ui/kpi-metric-card"
 import { SearchInput } from "@/components/ui/search-input"
@@ -56,6 +62,7 @@ import type {
 import { relativeTime } from "@/lib/format"
 import { usePageCommands, type PageContextCommand } from "@/lib/page-context-actions"
 import { useManualRefreshTick } from "@/lib/refresh-context"
+import { toastWithUndo } from "@/lib/undo-stack"
 import { cn } from "@/lib/utils"
 import { runViewTransition } from "@/lib/view-transition"
 import { SupplyDialog } from "./supply-dialog"
@@ -65,6 +72,27 @@ const SEVERITY_BADGE: Record<string, string> = {
   p0: "border-danger/50 bg-danger/15 text-danger",
   p1: "border-warning/50 bg-warning/15 text-warning",
   p2: "border-border bg-muted/50 text-muted-foreground",
+}
+
+const MODE_LABELS: Record<string, string> = {
+  observe: "演练建议",
+  stop_loss: "T0 自动止损",
+  autopilot: "T1 自动止损 + 补位",
+}
+
+const ACTION_KIND_LABELS: Record<string, string> = {
+  priority_inverted: "优先级倒挂",
+  cost_drag: "贵杂号拖累",
+  single_provider: "单点上游风险",
+  single_provider_risk: "单点上游风险",
+  invalid_key: "上游失效密钥",
+  upstream_key_invalid: "上游失效密钥",
+  real_cost_surge: "实耗成本异常",
+  loss_making: "策略成本亏损",
+  low_margin: "低毛利预警",
+  price_increase: "上游暗涨/涨价",
+  empty_model_mapping: "空白模型映射",
+  standby_promote: "备用池补位",
 }
 
 const MODE_OPTIONS: Array<{ value: AutopilotMode; label: string }> = [
@@ -280,7 +308,7 @@ export function AutopilotInboxPanel({
       })
       setPolicyDraft(saved)
       setOverview((prev) => (prev ? { ...prev, policy: saved } : prev))
-      toast.success(`智能调控策略已保存（模式：${saved.mode}）`)
+      toast.success(`智能调控策略已保存（模式：${MODE_LABELS[saved.mode] ?? saved.mode}）`)
       await loadOverview(true)
     } catch (e) {
       toast.error((e as Error).message || "保存智能调控策略失败")
@@ -348,19 +376,17 @@ export function AutopilotInboxPanel({
 
     const timer = window.setTimeout(commitClear, 5200)
     pendingClearTimerRef.current = { timer, flush: commitClear }
-    toast.success(`已清理全部 ${total} 条待办建议（24 小时内静默）`, {
+    toastWithUndo(`已清理全部 ${total} 条待办建议（24 小时内静默）`, {
+      label: "撤销清理",
       duration: 5200,
-      action: {
-        label: "撤销清理",
-        onClick: () => {
-          const pending = pendingClearTimerRef.current
-          if (pending) {
-            window.clearTimeout(pending.timer)
-            pendingClearTimerRef.current = null
-            if (snapshot) setOverview(snapshot)
-            toast.success(`已撤销，恢复 ${total} 条待办建议`)
-          }
-        },
+      undo: () => {
+        const pending = pendingClearTimerRef.current
+        if (pending) {
+          window.clearTimeout(pending.timer)
+          pendingClearTimerRef.current = null
+          if (snapshot) setOverview(snapshot)
+          toast.success(`已撤销，恢复 ${total} 条待办建议`)
+        }
       },
     })
   }, [loadOverview, overview])
@@ -397,19 +423,17 @@ export function AutopilotInboxPanel({
 
         const timer = window.setTimeout(commitDismiss, 5000)
         pendingDismissTimersRef.current.set(action.id, { timer, flush: commitDismiss })
-        toast.success(`已关闭待办「${action.title}」`, {
+        toastWithUndo(`已关闭待办「${action.title}」`, {
+          label: "撤销关闭",
           duration: 5000,
-          action: {
-            label: "撤销关闭",
-            onClick: () => {
-              const entry = pendingDismissTimersRef.current.get(action.id)
-              if (entry) {
-                window.clearTimeout(entry.timer)
-                pendingDismissTimersRef.current.delete(action.id)
-                if (snapshot) setOverview(snapshot)
-                toast.success("已恢复该待办")
-              }
-            },
+          undo: () => {
+            const entry = pendingDismissTimersRef.current.get(action.id)
+            if (entry) {
+              window.clearTimeout(entry.timer)
+              pendingDismissTimersRef.current.delete(action.id)
+              if (snapshot) setOverview(snapshot)
+              toast.success("已恢复该待办")
+            }
           },
         })
         return
@@ -851,28 +875,31 @@ export function AutopilotInboxPanel({
                 {policyExpanded ? "收起参数" : "护栏参数"}
                 {policyExpanded ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
               </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
-                disabled={sendingDigest !== null}
-                onClick={() => void handleSendDigest("morning")}
-              >
-                <Mail className="size-3.5" />
-                发晨报
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
-                disabled={sendingDigest !== null}
-                onClick={() => void handleSendDigest("evening")}
-              >
-                <Mail className="size-3.5" />
-                发晚报
-              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+                    disabled={sendingDigest !== null}
+                  >
+                    <Mail className="size-3.5" />
+                    {sendingDigest ? "发送中…" : "发送简报"}
+                    <ChevronDown className="size-3" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-36">
+                  <DropdownMenuItem onSelect={() => void handleSendDigest("morning")}>
+                    <Mail className="size-3.5" />
+                    发送早间晨报
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => void handleSendDigest("evening")}>
+                    <Mail className="size-3.5" />
+                    发送晚间快报
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
               <Button
                 type="button"
                 variant="outline"
@@ -883,18 +910,6 @@ export function AutopilotInboxPanel({
               >
                 <Play className="size-3.5" />
                 {runningCycle ? "巡检中…" : "立即巡检"}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs text-danger hover:text-danger"
-                disabled={clearingPending || (overview?.pending_actions?.length ?? 0) === 0}
-                title="清理当前全部待办建议；24 小时内不重复生成，不修改上游"
-                onClick={() => void handleClearPending()}
-              >
-                <Trash2 className="size-3.5" />
-                {clearingPending ? "清理中…" : "一键清理"}
               </Button>
               {policyDirty ? (
                 <Button
@@ -1264,7 +1279,7 @@ export function AutopilotInboxPanel({
                                   </strong>
                                 </span>
                               ) : null}
-                              <span>规则类型：{act.kind}</span>
+                              <span>规则类型：{ACTION_KIND_LABELS[act.kind] ?? act.kind}</span>
                             </div>
                           ) : null}
                         </div>

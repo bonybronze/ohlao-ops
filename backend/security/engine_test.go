@@ -632,3 +632,70 @@ func TestSecurityQueryBuildersApplyCutoffLateralAndInetFilter(t *testing.T) {
 		t.Fatalf("unexpected normalized IPs: %v", ips)
 	}
 }
+
+func TestSecurityEnginePreservesSub2EventsWhenDisconnectedAndClearsNotifiedOnReopen(t *testing.T) {
+	store, channels, dispatcher := openTestSecurityDB(t)
+	now := time.Now()
+
+	// Seed one active sub2_* event and one active ops_* event.
+	sub2Ev, _, err := store.UpsertEventWithChange(storage.SecurityEvent{
+		Fingerprint: "sub2_cpu_high",
+		Category:    CategoryServerAnomaly,
+		Severity:    SeverityCritical,
+		Title:       "CPU High",
+		LastSeenAt:  now,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	opsEv, _, err := store.UpsertEventWithChange(storage.SecurityEvent{
+		Fingerprint: "ops_channels_exhausted",
+		Category:    CategoryFundAnomaly,
+		Severity:    SeverityCritical,
+		Title:       "Exhausted",
+		LastSeenAt:  now,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.MarkNotified(opsEv.ID, now); err != nil {
+		t.Fatal(err)
+	}
+
+	// Sub2API is disconnected (openSub2DB == nil): EvaluateAndNotify must resolve missing ops_*
+	// events while preserving active sub2_* events.
+	eng := NewEngine(nil, nil, channels, store, dispatcher, nil, func() bool { return true }, func() string { return "observe" }, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if _, err := eng.EvaluateAndNotify(context.Background(), "1h", false); err != nil {
+		t.Fatalf("EvaluateAndNotify: %v", err)
+	}
+
+	events, _, err := store.ListEvents(storage.SecurityEventFilter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	byFP := map[string]storage.SecurityEvent{}
+	for _, ev := range events {
+		byFP[ev.Fingerprint] = ev
+	}
+	if byFP[sub2Ev.Fingerprint].Status == "resolved" {
+		t.Fatalf("sub2_* event must be preserved when Sub2API is disconnected: %+v", byFP[sub2Ev.Fingerprint])
+	}
+	if byFP[opsEv.Fingerprint].Status != "resolved" {
+		t.Fatalf("missing ops_* event should be resolved: %+v", byFP[opsEv.Fingerprint])
+	}
+
+	// Reopening the resolved event must clear notified_at = nil so it can notify immediately.
+	reopened, change, err := store.UpsertEventWithChange(storage.SecurityEvent{
+		Fingerprint: "ops_channels_exhausted",
+		Category:    CategoryFundAnomaly,
+		Severity:    SeverityCritical,
+		Title:       "Exhausted again",
+		LastSeenAt:  now.Add(time.Minute),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !change.Reopened || reopened.NotifiedAt != nil || reopened.Status != "open" {
+		t.Fatalf("reopened event should clear notified_at and reopen: change=%+v ev=%+v", change, reopened)
+	}
+}

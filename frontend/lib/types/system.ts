@@ -350,7 +350,7 @@ export interface ChannelRechargeInfo {
 }
 
 export interface ChannelRechargeLaunch {
-  mode: "qrcode" | "redirect" | "form" | "success"
+  mode: "qrcode" | "redirect" | "url" | "form" | "success"
   qr_code?: string
   pay_url?: string
   form_action?: string

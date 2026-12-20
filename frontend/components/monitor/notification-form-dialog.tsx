@@ -242,16 +242,18 @@ function initialState(c?: NotificationChannel | null): FormState {
 }
 
 // buildConfigByType 把 cfg state 序列化成各 notifier 期望的 JSON。
-// 留空字段会被剔除（除非该字段是必填）。
-function buildConfigByType(type: NotificationChannelType, cfg: ConfigState): string {
+// 编辑模式下仅发送非空/已修改字段，交由后端保留未触碰的原密钥与配置项。
+function buildConfigByType(type: NotificationChannelType, cfg: ConfigState, isEdit = false): string {
   switch (type) {
-    case "telegram":
-      return JSON.stringify({
-        bot_token: cfg.bot_token,
-        chat_id: cfg.chat_id,
-      })
+    case "telegram": {
+      const body: Record<string, unknown> = {}
+      if (!isEdit || cfg.bot_token.trim()) body.bot_token = cfg.bot_token
+      if (!isEdit || cfg.chat_id.trim()) body.chat_id = cfg.chat_id
+      return JSON.stringify(body)
+    }
     case "webhook": {
-      const body: Record<string, unknown> = { url: cfg.url }
+      const body: Record<string, unknown> = {}
+      if (!isEdit || cfg.url.trim()) body.url = cfg.url
       if (cfg.method && cfg.method !== "POST") body.method = cfg.method
       if (cfg.headers.trim()) {
         // 验证是合法 JSON object；不是就抛错让用户改
@@ -281,25 +283,30 @@ function buildConfigByType(type: NotificationChannelType, cfg: ConfigState): str
       return JSON.stringify(body)
     }
     case "email": {
-      const port = Number(cfg.port)
-      if (!Number.isFinite(port) || port <= 0) throw new Error("端口必须是正整数")
-      const to = cfg.to.split(",").map((s) => s.trim()).filter(Boolean)
-      if (to.length === 0) throw new Error("收件人至少一个")
-      return JSON.stringify({
-        host: cfg.host,
-        port,
-        username: cfg.username,
-        password: cfg.password,
-        from: cfg.from,
-        to,
-        use_tls: cfg.use_tls,
-      })
+      const body: Record<string, unknown> = {}
+      if (!isEdit || cfg.host.trim()) body.host = cfg.host
+      if (cfg.port.trim() || !isEdit) {
+        const port = Number(cfg.port)
+        if (!Number.isFinite(port) || port <= 0) throw new Error("端口必须是正整数")
+        body.port = port
+      }
+      if (!isEdit || cfg.username.trim()) body.username = cfg.username
+      if (!isEdit || cfg.password) body.password = cfg.password
+      if (!isEdit || cfg.from.trim()) body.from = cfg.from
+      if (cfg.to.trim() || !isEdit) {
+        const to = cfg.to.split(",").map((s) => s.trim()).filter(Boolean)
+        if (to.length === 0) throw new Error("收件人至少一个")
+        body.to = to
+      }
+      if (!isEdit || cfg.use_tls) body.use_tls = cfg.use_tls
+      return JSON.stringify(body)
     }
     case "wecom":
-      return JSON.stringify({ webhook_url: cfg.webhook_url })
+      return JSON.stringify(cfg.webhook_url.trim() || !isEdit ? { webhook_url: cfg.webhook_url } : {})
     case "dingtalk":
     case "feishu": {
-      const body: Record<string, unknown> = { webhook_url: cfg.webhook_url }
+      const body: Record<string, unknown> = {}
+      if (!isEdit || cfg.webhook_url.trim()) body.webhook_url = cfg.webhook_url
       if (cfg.secret) body.secret = cfg.secret
       return JSON.stringify(body)
     }
@@ -442,18 +449,39 @@ export function NotificationFormDialog({
         if (!showDelivery) return false
         switch (form.type) {
           case "telegram":
-            return !!(form.cfg.bot_token || form.cfg.chat_id)
+            return !!(form.cfg.bot_token.trim() || form.cfg.chat_id.trim())
           case "webhook":
-            return !!form.cfg.url
+            return !!(
+              form.cfg.url.trim() ||
+              (form.cfg.method && form.cfg.method !== "POST") ||
+              form.cfg.headers.trim() ||
+              form.cfg.payload_format !== "default" ||
+              form.cfg.source.trim() ||
+              form.cfg.bot_mode !== "direct" ||
+              form.cfg.bot_channel.trim() ||
+              form.cfg.bot_target.trim() ||
+              form.cfg.body_template.trim()
+            )
           case "email":
-            return !!(form.cfg.host || form.cfg.from || form.cfg.to)
+            return !!(
+              form.cfg.host.trim() ||
+              form.cfg.port.trim() ||
+              form.cfg.username.trim() ||
+              form.cfg.password ||
+              form.cfg.from.trim() ||
+              form.cfg.to.trim() ||
+              form.cfg.use_tls
+            )
+          case "dingtalk":
+          case "feishu":
+            return !!(form.cfg.webhook_url.trim() || form.cfg.secret)
           default:
-            return !!form.cfg.webhook_url
+            return !!form.cfg.webhook_url.trim()
         }
       })()
 
       if (requireConfig || hasConfigInput) {
-        configJSON = buildConfigByType(form.type, form.cfg)
+        configJSON = buildConfigByType(form.type, form.cfg, isEdit)
       }
 
       const subscriptions = JSON.stringify(
@@ -752,7 +780,6 @@ function ConfigFields({ type, cfg, updateCfg, disabled, isEdit }: ConfigFieldsPr
               <SelectContent>
                 <SelectItem value="POST">POST</SelectItem>
                 <SelectItem value="PUT">PUT</SelectItem>
-                <SelectItem value="GET">GET</SelectItem>
               </SelectContent>
             </Select>
           </div>

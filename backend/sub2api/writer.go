@@ -127,11 +127,12 @@ func NewWriter(cfg WriterConfig) Writer {
 			}
 		}
 		return &apiWriter{
-			baseURL: strings.TrimRight(cfg.AdminURL, "/"),
-			apiKey:  cfg.AdminAPIKey,
-			client:  client,
-			openDB:  cfg.OpenDB,
-			outbox:  cfg.Outbox,
+			baseURL:           strings.TrimRight(cfg.AdminURL, "/"),
+			apiKey:            cfg.AdminAPIKey,
+			client:            client,
+			openDB:            cfg.OpenDB,
+			outbox:            cfg.Outbox,
+			fullRebuildOutbox: cfg.FullRebuildOutbox,
 		}
 	}
 	return &dbWriter{
@@ -154,11 +155,12 @@ func WriteDisabled() bool {
 }
 
 type apiWriter struct {
-	baseURL string
-	apiKey  string
-	client  *http.Client
-	openDB  func(context.Context) (*sql.DB, error)
-	outbox  OutboxEnqueuer
+	baseURL           string
+	apiKey            string
+	client            *http.Client
+	openDB            func(context.Context) (*sql.DB, error)
+	outbox            OutboxEnqueuer
+	fullRebuildOutbox FullRebuildOutboxEnqueuer
 }
 
 func (w *apiWriter) Mode() string { return "api" }
@@ -225,17 +227,28 @@ func (w *apiWriter) SetAccountPriority(ctx context.Context, accountID int64, pri
 }
 
 // SetAccountTempPause pauses an account temporarily.
-// Sub2API Admin API currently exposes schedulable toggle rather than temporary
-// cooldown TTL, so API mode falls back to SetAccountSchedulable(false, reason).
+// When DB access is available, it delegates to dbWriter to write
+// temp_unschedulable_until/reason + outbox instead of toggling schedulable=false.
+// When DB access is absent, API mode falls back to SetAccountSchedulable(false, reason).
 func (w *apiWriter) SetAccountTempPause(ctx context.Context, accountID int64, until time.Time, reason string) error {
+	if WriteDisabled() {
+		return ErrWriteDisabled
+	}
+	if w.openDB != nil {
+		return (&dbWriter{openDB: w.openDB, outbox: w.outbox, fullRebuildOutbox: w.fullRebuildOutbox}).SetAccountTempPause(ctx, accountID, until, reason)
+	}
 	_, err := w.SetAccountSchedulable(ctx, accountID, false, reason)
 	return err
 }
 
-// ClearAccountAutoPause restores schedulability via Sub2API Admin API when clearing auto-pause.
+// ClearAccountAutoPause clears OPS auto-pause via dbWriter when DB access is available,
+// otherwise restores schedulability via Sub2API Admin API.
 func (w *apiWriter) ClearAccountAutoPause(ctx context.Context, accountID int64, reasonPrefix string) (bool, error) {
 	if WriteDisabled() {
 		return false, ErrWriteDisabled
+	}
+	if w.openDB != nil {
+		return (&dbWriter{openDB: w.openDB, outbox: w.outbox, fullRebuildOutbox: w.fullRebuildOutbox}).ClearAccountAutoPause(ctx, accountID, reasonPrefix)
 	}
 	_, err := w.SetAccountSchedulable(ctx, accountID, true, "")
 	if errors.Is(err, ErrNotFound) {
@@ -385,7 +398,7 @@ func (w *apiWriter) SetAccountModelMapping(ctx context.Context, accountID int64,
 		return fmt.Errorf("%w: invalid account id", ErrNotFound)
 	}
 	if w.openDB != nil {
-		return updateAccountModelMappingInDB(ctx, w.openDB, nil, accountID, mapping, reason)
+		return updateAccountModelMappingInDB(ctx, w.openDB, w.outbox, accountID, mapping, reason)
 	}
 	var current struct {
 		Data struct {
@@ -797,10 +810,16 @@ func (w *dbWriter) SetGroupRate(ctx context.Context, groupName string, rateMulti
 	if err != nil {
 		return nil, err
 	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+
 	var updatedID int64
 	var updatedName string
 	var updatedRate float64
-	err = db.QueryRowContext(ctx, `
+	err = tx.QueryRowContext(ctx, `
 		update groups
 		set rate_multiplier = $2,
 		    updated_at = now()
@@ -811,6 +830,19 @@ func (w *dbWriter) SetGroupRate(ctx context.Context, groupName string, rateMulti
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("%w: group not found", ErrNotFound)
 		}
+		return nil, err
+	}
+	if w.fullRebuildOutbox != nil {
+		if err := w.fullRebuildOutbox(ctx, tx, map[string]any{
+			"source":          "ohlao-ops",
+			"group_id":        updatedID,
+			"group_name":      updatedName,
+			"rate_multiplier": updatedRate,
+		}); err != nil {
+			return nil, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
 	return &GroupRateResult{
@@ -850,17 +882,14 @@ func (w *dbWriter) RemoveAccountFromGroup(ctx context.Context, accountID, groupI
 		return false, 0, nil
 	}
 
-	var priority sql.NullInt64
+	var prevPrio int
 	if err := tx.QueryRowContext(ctx, `
-		select priority from account_groups where account_id = $1 and group_id = $2 for update
-	`, accountID, groupID).Scan(&priority); err != nil {
+		select coalesce(priority, 0) from account_groups where account_id = $1 and group_id = $2 for update
+	`, accountID, groupID).Scan(&prevPrio); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return false, 0, nil
 		}
 		return false, 0, err
-	}
-	if !priority.Valid {
-		return false, 0, nil
 	}
 
 	if _, err := tx.ExecContext(ctx, `
@@ -887,7 +916,7 @@ func (w *dbWriter) RemoveAccountFromGroup(ctx context.Context, accountID, groupI
 	if err := tx.Commit(); err != nil {
 		return false, 0, err
 	}
-	return true, int(priority.Int64), nil
+	return true, prevPrio, nil
 }
 
 func (w *dbWriter) RestoreAccountToGroup(ctx context.Context, accountID, groupID int64, priority int, reason string, outboxPayload map[string]any) (bool, error) {

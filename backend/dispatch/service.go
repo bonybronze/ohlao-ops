@@ -208,7 +208,7 @@ func (s *Service) Run(ctx context.Context) error {
 		m := bundle.Metrics[account.ID]
 		applyEWMAAndStickyGrace(row, &m, now)
 		bundle.Metrics[account.ID] = m
-		if isOperatorDisabled(account) {
+		if isOperatorDisabled(account, row) {
 			decisions = append(decisions, evaluateDisabledAccount(account, row, m))
 			continue
 		}
@@ -586,8 +586,14 @@ func evaluateDisabledAccount(account accountSnapshot, row storage.AdaptiveDispat
 	}
 }
 
-func isOperatorDisabled(account accountSnapshot) bool {
-	return account.Status != "active" || !account.Schedulable
+func isOperatorDisabled(account accountSnapshot, row storage.AdaptiveDispatchState) bool {
+	if account.Status != "active" {
+		return true
+	}
+	if !account.Schedulable {
+		return !(row.PauseApplied || strings.HasPrefix(strings.TrimSpace(account.TempReason), autoPausePrefix))
+	}
+	return false
 }
 
 func evaluateAccount(policy Policy, account accountSnapshot, row storage.AdaptiveDispatchState, metrics Metrics, now time.Time) decision {
@@ -705,7 +711,7 @@ func (s *Service) apply(
 	plan := s.planAction(account, *row, evaluation, metrics, availableByGroup, now)
 	recordPlannedState(row, account, plan, now)
 
-	if isOperatorDisabled(account) {
+	if isOperatorDisabled(account, *row) {
 		row.LastAction = "inactive_skip"
 		return nil
 	}
@@ -775,13 +781,13 @@ func (s *Service) planAction(account accountSnapshot, row storage.AdaptiveDispat
 		effectiveMode = "full"
 	}
 	pauseApplied := row.PauseApplied
-	pauseOwned := strings.HasPrefix(strings.TrimSpace(account.TempReason), autoPausePrefix)
+	pauseOwned := strings.HasPrefix(strings.TrimSpace(account.TempReason), autoPausePrefix) || (!account.Schedulable && pauseApplied)
 	if effectiveMode == "full" {
 		plan.pauseCandidate = evaluation.State == StateOpen && s.cfg.AutoPause && !pauseApplied && (account.TempUntil == nil || !account.TempUntil.After(now))
 	}
 	shouldRecoverPause := evaluation.State != StateOpen || s.cfg.Mode != "full" || !s.cfg.AutoPause
 	plan.recoveryCandidate = shouldRecoverPause && s.cfg.AutoRecover && pauseApplied && pauseOwned
-	if isOperatorDisabled(account) {
+	if isOperatorDisabled(account, row) {
 		return actionPlan{
 			targetPriority:    account.Priority,
 			proposedAvailable: false,
@@ -1688,7 +1694,9 @@ func applyNativeCooldownSignals(accounts []accountSnapshot, metrics map[int64]Me
 		}
 		pick(account.RateLimitResetAt, "rate_limit")
 		pick(account.OverloadUntil, "overload")
-		pick(account.TempUntil, "temp_unschedulable")
+		if !strings.HasPrefix(strings.TrimSpace(account.TempReason), autoPausePrefix) {
+			pick(account.TempUntil, "temp_unschedulable")
+		}
 		if until == nil && account.AutoPauseOnExpired && account.ExpiresAt != nil && !account.ExpiresAt.IsZero() && !account.ExpiresAt.After(now) {
 			cp := *account.ExpiresAt
 			until = &cp

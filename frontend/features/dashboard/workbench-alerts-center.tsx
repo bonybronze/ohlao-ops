@@ -67,7 +67,7 @@ export const WorkbenchAlertsCenter = memo(function WorkbenchAlertsCenter({
         title: `${failedChannels.length} 个上游渠道采集 / 登录失败`,
         detail: `受影响：${sample}${failedChannels.length > 3 ? " 等" : ""}`,
         count: failedChannels.length,
-        to: "/channels",
+        to: "/channels?filter=failed",
         cta: "排查渠道",
       })
     }
@@ -84,7 +84,7 @@ export const WorkbenchAlertsCenter = memo(function WorkbenchAlertsCenter({
         title: `${exhaustedChannels.length} 个渠道可用余额已归零或透支`,
         detail: `急需充值 / 换卡：${sample}${exhaustedChannels.length > 3 ? " 等" : ""}`,
         count: exhaustedChannels.length,
-        to: "/channels",
+        to: "/channels?filter=depleted",
         cta: "去充值",
       })
     }
@@ -109,7 +109,7 @@ export const WorkbenchAlertsCenter = memo(function WorkbenchAlertsCenter({
         title: `${lowBalanceChannels.length} 个渠道余额低于告警阈值`,
         detail: sample,
         count: lowBalanceChannels.length,
-        to: "/channels",
+        to: "/channels?filter=low",
         cta: "查看渠道",
       })
     }
@@ -118,6 +118,14 @@ export const WorkbenchAlertsCenter = memo(function WorkbenchAlertsCenter({
       if (rateGuard && ((rateGuard.inverted_accounts ?? 0) > 0 || rateGuard.paused_groups > 0 || rateGuard.state === "failed" || rateGuard.state === "degraded")) {
         const inverted = rateGuard.inverted_accounts ?? 0
         const critical = inverted > 0 || rateGuard.state === "failed"
+        const rateGuardStateLabel: Record<string, string> = {
+          failed: "本轮失败",
+          degraded: "降级运行",
+          stale: "已过期",
+          partial: "部分待续跑",
+          unknown: "待扫描",
+          disabled: "仅观测",
+        }
         items.push({
           id: "rate-guard-alert",
           severity: critical ? "critical" : "warning",
@@ -127,7 +135,7 @@ export const WorkbenchAlertsCenter = memo(function WorkbenchAlertsCenter({
               ? `检测到 ${inverted} 个账户存在倍率倒挂风险`
               : rateGuard.paused_groups > 0
                 ? `倍率守卫已暂停 ${rateGuard.paused_groups} 个倒挂分组`
-                : `倍率守护巡检状态异常（${rateGuard.state}）`,
+                : `倍率守护巡检异常（${rateGuardStateLabel[rateGuard.state] ?? rateGuard.state}）`,
           detail: `当前暂停分组 ${rateGuard.paused_groups} · 豁免 ${rateGuard.exempt_relations}`,
           count: Math.max(1, inverted || rateGuard.paused_groups),
           to: "/rates",

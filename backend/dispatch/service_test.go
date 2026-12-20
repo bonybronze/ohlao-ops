@@ -718,3 +718,39 @@ func TestAdaptiveUsageMetricsSQLAndRunTryLockAndProbeReserve(t *testing.T) {
 		t.Fatalf("expected TryLock to prevent overlapping Run, got %d snapshot calls", snapshotCalls.Load())
 	}
 }
+
+func TestAutoPauseDoesNotDeadlockOperatorDisabledOrNativeCooldown(t *testing.T) {
+	now := time.Now()
+	future := now.Add(5 * time.Minute)
+
+	// 1. Account paused by OPS in API mode (!Schedulable + row.PauseApplied) is NOT operator-disabled.
+	apiPaused := accountSnapshot{ID: 71, Status: "active", Schedulable: false, Priority: 999, GroupIDs: []int64{1}}
+	rowPaused := storage.AdaptiveDispatchState{AccountID: 71, BaselinePriority: 20, HasBaselinePriority: true, PauseApplied: true, State: string(StateHalfOpen)}
+	if isOperatorDisabled(apiPaused, rowPaused) {
+		t.Fatal("API-mode OPS auto-paused account must not be treated as operator-disabled")
+	}
+
+	// Genuine operator disable (no PauseApplied and no autoPausePrefix) MUST still be operator-disabled.
+	if !isOperatorDisabled(apiPaused, storage.AdaptiveDispatchState{AccountID: 71}) {
+		t.Fatal("operator-disabled account without OPS auto-pause must remain disabled")
+	}
+
+	// 2. planAction generates recoveryCandidate for API-mode auto-paused account once state exits StateOpen.
+	svc := &Service{cfg: config.AdaptiveDispatchConfig{Mode: "full", AutoPriority: true, AutoPause: true, AutoRecover: true}.WithDefaults()}
+	plan := svc.planAction(apiPaused, rowPaused, Evaluation{State: StateHalfOpen, Reason: "cooldown elapsed"}, Metrics{}, map[int64]int{1: 1}, now)
+	if !plan.recoveryCandidate {
+		t.Fatalf("expected recoveryCandidate=true to break API-mode deadlock, got %+v", plan)
+	}
+
+	// 3. applyNativeCooldownSignals ignores OPS's own auto-pause TempUntil, while preserving native TempUntil.
+	ownPaused := accountSnapshot{ID: 72, Status: "active", Schedulable: true, TempUntil: &future, TempReason: autoPausePrefix + " state=open"}
+	nativePaused := accountSnapshot{ID: 73, Status: "active", Schedulable: true, TempUntil: &future, TempReason: "upstream 429 cooldown"}
+	metrics := map[int64]Metrics{72: {}, 73: {}}
+	applyNativeCooldownSignals([]accountSnapshot{ownPaused, nativePaused}, metrics, now)
+	if metrics[72].NativeCooldownActive {
+		t.Fatalf("OPS own auto-pause must not trigger NativeCooldownActive: %+v", metrics[72])
+	}
+	if !metrics[73].NativeCooldownActive || metrics[73].NativeCooldownReason != "temp_unschedulable" {
+		t.Fatalf("native temp_unschedulable cooldown must still be respected: %+v", metrics[73])
+	}
+}

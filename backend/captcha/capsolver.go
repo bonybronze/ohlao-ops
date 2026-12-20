@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/bejix/upstream-ops/backend/storage"
@@ -30,20 +31,20 @@ type capSolver struct {
 }
 
 func newCapSolver(c Config) *capSolver {
-	base := c.Endpoint
+	base := strings.TrimRight(strings.TrimSpace(c.Endpoint), "/")
 	if base == "" {
 		base = "https://api.capsolver.com"
 	}
 	return &capSolver{
 		cfg:  c,
-		http: resty.New().SetTimeout(30 * time.Second),
+		http: newCaptchaHTTPClient(c.ProxyURL, 30*time.Second),
 		base: base,
 	}
 }
 
 func (p *capSolver) SetProxy(proxyURL string) {
 	if proxyURL != "" {
-		p.http.SetProxy(proxyURL)
+		setCaptchaClientProxy(p.http, proxyURL)
 	}
 }
 

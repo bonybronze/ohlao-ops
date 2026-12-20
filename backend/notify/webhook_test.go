@@ -138,6 +138,7 @@ func TestWebhookPermanent4xxDoesNotRetryAnd5xxRetries(t *testing.T) {
 }
 
 func TestEmailHeaderSanitizationAndCancelPromptly(t *testing.T) {
+	defer outbound.SetAllowPrivateTargetsForTest(true)()
 	body := buildEmailBody("from@example.com\r\nBcc: evil@example.com", []string{"a@example.com\nCc: b@example.com"}, "subj\r\nX-Injected: 1", "hello\r\nworld")
 	headerPart := strings.Split(body, "\r\n\r\n")[0]
 	headerLines := strings.Split(headerPart, "\r\n")
@@ -218,5 +219,26 @@ func TestWebhookBlocksSSRFTargetsAndUnsafeMethods(t *testing.T) {
 	}
 	if _, err := newWebhook(`{"url":"https://hooks.example.com/notify","method":"put"}`); err != nil {
 		t.Fatalf("expected PUT method to be allowed, got %v", err)
+	}
+}
+
+func TestSendSMTPBlocksSSRFTargets(t *testing.T) {
+	defer outbound.SetAllowPrivateTargetsForTest(false)()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+
+	for _, target := range []struct {
+		addr string
+		host string
+	}{
+		{"127.0.0.1:25", "127.0.0.1"},
+		{"169.254.169.254:25", "169.254.169.254"},
+		{"10.0.0.1:25", "10.0.0.1"},
+		{"localhost:25", "localhost"},
+	} {
+		err := sendSMTP(ctx, target.addr, target.host, nil, "from@example.com", []string{"to@example.com"}, []byte("test"), false)
+		if err == nil || !strings.Contains(err.Error(), "SSRF") {
+			t.Fatalf("expected SSRF error for SMTP target %s, got %v", target.addr, err)
+		}
 	}
 }

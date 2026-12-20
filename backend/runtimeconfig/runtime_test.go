@@ -165,12 +165,16 @@ func TestBuildNotifyPolicyIncludesRateMarginInversionCooldown(t *testing.T) {
 		Notifications: config.NotificationsConfig{
 			RateMarginInversionCooldownMinutes: 45,
 			BalanceLowCooldownMinutes:          60,
+			SecurityAlertCooldownMinutes:       25,
 			SendMaxAttempts:                    3,
 		},
 	}
 	policy := BuildNotifyPolicy(cfg)
 	if policy.RateMarginInversionCooldown != 45*time.Minute {
 		t.Fatalf("RateMarginInversionCooldown = %v, want 45m", policy.RateMarginInversionCooldown)
+	}
+	if policy.SecurityAlertCooldown != 25*time.Minute {
+		t.Fatalf("SecurityAlertCooldown = %v, want 25m", policy.SecurityAlertCooldown)
 	}
 	if policy.BalanceLowCooldown != 60*time.Minute || policy.NotificationPrefix != "OPS" || policy.SendMaxAttempts != 3 {
 		t.Fatalf("unexpected built policy: %+v", policy)

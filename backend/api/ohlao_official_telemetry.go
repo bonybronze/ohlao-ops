@@ -493,20 +493,19 @@ func detectUsageLogsTelemetryColumns(ctx context.Context, db *sql.DB) usageLogTe
 		return res
 	}
 	defer rows.Close()
-	foundAny := false
 	found := map[string]bool{}
 	for rows.Next() {
 		var col string
 		if rows.Scan(&col) == nil {
-			foundAny = true
 			found[strings.ToLower(strings.TrimSpace(col))] = true
 		}
 	}
-	if foundAny {
-		res.hasMismatch = found["upstream_model_mismatch"]
-		res.hasServiceTier = found["service_tier"]
-		res.hasCacheRead = found["cache_read_tokens"]
+	if rows.Err() != nil {
+		return res
 	}
+	res.hasMismatch = found["upstream_model_mismatch"]
+	res.hasServiceTier = found["service_tier"]
+	res.hasCacheRead = found["cache_read_tokens"]
 	usageColsMu.Lock()
 	usageColsCache = res
 	usageColsMu.Unlock()

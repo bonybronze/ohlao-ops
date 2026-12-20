@@ -156,8 +156,11 @@ func ohlaoCreateBusinessExternalCost(c *gin.Context, d *Deps) {
 				fail(c, http.StatusInternalServerError, err)
 				return
 			}
-			_ = clearOHLaoRateMonitorCache(ctx, d.DB)
-			clearOHLaoCashflowCache(d)
+			channelID := uint(0)
+			if in.ChannelID != nil {
+				channelID = *in.ChannelID
+			}
+			invalidateChannelRelatedCaches(ctx, d, channelID)
 			c.JSON(http.StatusOK, gin.H{"data": existing})
 			return
 		}
@@ -170,8 +173,11 @@ func ohlaoCreateBusinessExternalCost(c *gin.Context, d *Deps) {
 		fail(c, http.StatusInternalServerError, err)
 		return
 	}
-	_ = clearOHLaoRateMonitorCache(ctx, d.DB)
-	clearOHLaoCashflowCache(d)
+	channelID := uint(0)
+	if in.ChannelID != nil {
+		channelID = *in.ChannelID
+	}
+	invalidateChannelRelatedCaches(ctx, d, channelID)
 	c.JSON(http.StatusOK, gin.H{"data": row})
 }
 
@@ -191,8 +197,7 @@ func ohlaoDeleteBusinessExternalCost(c *gin.Context, d *Deps) {
 		fail(c, http.StatusInternalServerError, err)
 		return
 	}
-	_ = clearOHLaoRateMonitorCache(ctx, d.DB)
-	clearOHLaoCashflowCache(d)
+	invalidateChannelRelatedCaches(ctx, d, 0)
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
@@ -293,6 +298,7 @@ func ohlaoSaveChannelProfitReconciliation(c *gin.Context, d *Deps) {
 		fail(c, http.StatusInternalServerError, err)
 		return
 	}
+	invalidateChannelRelatedCaches(ctx, d, in.ChannelID)
 	c.JSON(http.StatusOK, gin.H{"data": row})
 }
 
@@ -316,6 +322,7 @@ func ohlaoDeleteChannelProfitReconciliation(c *gin.Context, d *Deps) {
 		fail(c, http.StatusInternalServerError, err)
 		return
 	}
+	invalidateChannelRelatedCaches(ctx, d, 0)
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
@@ -417,7 +424,11 @@ func ohlaoSaveBusinessAttribution(c *gin.Context, d *Deps) {
 		fail(c, http.StatusInternalServerError, err)
 		return
 	}
-	_ = clearOHLaoRateMonitorCache(ctx, d.DB)
+	channelID := uint(0)
+	if in.ChannelID != nil {
+		channelID = *in.ChannelID
+	}
+	invalidateChannelRelatedCaches(ctx, d, channelID)
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
@@ -441,7 +452,7 @@ func ohlaoDeleteBusinessAttributionSignatures(c *gin.Context, d *Deps, signature
 		fail(c, http.StatusInternalServerError, err)
 		return
 	}
-	_ = clearOHLaoRateMonitorCache(ctx, d.DB)
+	invalidateChannelRelatedCaches(ctx, d, 0)
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 

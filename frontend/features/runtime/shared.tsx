@@ -218,7 +218,7 @@ export function ResourceRingGaugeCard({
             strokeLinecap="round"
             strokeDasharray={circumference}
             strokeDashoffset={dashOffset}
-            className={cn("transition-all", strokeClass)}
+            className={cn("transition-[stroke-dashoffset,stroke,opacity]", strokeClass)}
           />
         </svg>
         <span className="absolute font-mono text-[0.6875rem] font-semibold text-foreground">{Math.round(safePct)}</span>

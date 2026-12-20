@@ -19,6 +19,7 @@ import (
 	"github.com/bejix/upstream-ops/backend/auth"
 	"github.com/bejix/upstream-ops/backend/config"
 	"github.com/bejix/upstream-ops/backend/global"
+	"github.com/bejix/upstream-ops/backend/outbound"
 	"github.com/gin-gonic/gin"
 )
 
@@ -80,7 +81,7 @@ type versionFlight struct {
 
 var (
 	githubLatestReleaseURL = defaultGitHubLatestRelease
-	githubReleaseClient    = sharedOutboundClient(2 * time.Second)
+	githubReleaseClient    = safeOutboundClient(2 * time.Second)
 	versionCacheMu         sync.Mutex
 	versionCache           = map[string]versionCacheEntry{}
 	versionFlights         = map[string]*versionFlight{}
@@ -363,16 +364,11 @@ func versionCheckClient(proxyCfg config.ProxyConfig, baseClient *http.Client, fo
 	if client, ok := proxyVersionClients[normalizedProxy]; ok {
 		return client, false
 	}
-	transport := getSharedOutboundTransport().Clone()
-	transport.Proxy = http.ProxyURL(u)
 	timeout := baseClient.Timeout
 	if timeout <= 0 {
 		timeout = githubReleaseClient.Timeout
 	}
-	client := &http.Client{
-		Timeout:   timeout,
-		Transport: transport,
-	}
+	client := safeOutboundProxyClient(timeout, normalizedProxy)
 	if len(proxyVersionClients) < 8 {
 		proxyVersionClients[normalizedProxy] = client
 		return client, false
@@ -384,13 +380,16 @@ func fetchLatestGitHubRelease(ctx context.Context, client *http.Client, latestRe
 	if client == nil {
 		client = githubReleaseClient
 	}
+	if _, err := outbound.ValidateOutboundURL(latestReleaseURL); err != nil {
+		return "", "", fmt.Errorf("invalid latest release url: %w", err)
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, latestReleaseURL, nil)
 	if err != nil {
 		return "", "", err
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("User-Agent", "ops")
-	if token := githubToken(); token != "" {
+	if token := githubToken(); token != "" && strings.EqualFold(req.URL.Hostname(), "api.github.com") {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
 

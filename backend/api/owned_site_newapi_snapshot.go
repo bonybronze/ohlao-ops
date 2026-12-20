@@ -585,7 +585,7 @@ func loadOwnedSiteNewAPISnapshot(ctx context.Context, db *sql.DB, siteID uint, s
 
 	quotaPerUnit := newAPIQuotaPerUnit
 	var rawUnit string
-	if err := db.QueryRowContext(ctx, `select value from options where key = 'QuotaPerUnit' limit 1`).Scan(&rawUnit); err == nil {
+	if err := db.QueryRowContext(ctx, `select coalesce(value, '') from options where key = 'QuotaPerUnit' limit 1`).Scan(&rawUnit); err == nil {
 		if parsed, parseErr := strconv.ParseFloat(strings.TrimSpace(rawUnit), 64); parseErr == nil && parsed > 0 {
 			quotaPerUnit = parsed
 		}
@@ -594,19 +594,19 @@ func loadOwnedSiteNewAPISnapshot(ctx context.Context, db *sql.DB, siteID uint, s
 	start := startOfShanghaiDay(time.Now()).Unix()
 	if err := db.QueryRowContext(ctx, `
 		select
-			count(*) filter (where role <> 100 and deleted_at is null),
-			count(*) filter (where role <> 100 and deleted_at is null and status = 1)
+			count(*) filter (where coalesce(role, 0) <> 100 and deleted_at is null),
+			count(*) filter (where coalesce(role, 0) <> 100 and deleted_at is null and coalesce(status, 0) = 1)
 		from users
 	`).Scan(&out.Summary.Customers, &out.Summary.ActiveCustomers); err != nil {
 		return out, err
 	}
 	if err := db.QueryRowContext(ctx, `
-		select count(*), count(*) filter (where status = 1) from channels
+		select count(*), count(*) filter (where coalesce(status, 0) = 1) from channels
 	`).Scan(&out.Summary.Channels, &out.Summary.ActiveChannels); err != nil {
 		return out, err
 	}
 	if err := db.QueryRowContext(ctx, `
-		select count(*) from tokens where deleted_at is null and status = 1
+		select count(*) from tokens where deleted_at is null and coalesce(status, 0) = 1
 	`).Scan(&out.Summary.Tokens); err != nil {
 		return out, err
 	}
@@ -624,11 +624,11 @@ func loadOwnedSiteNewAPISnapshot(ctx context.Context, db *sql.DB, siteID uint, s
 	out.Summary.TodayRevenue = quotaToCurrencyWithUnit(todayQuota, quotaPerUnit)
 
 	rows, err := db.QueryContext(ctx, `
-		select id, coalesce(name, ''), coalesce(type, 0), coalesce("group", ''), status,
+		select id, coalesce(name, ''), coalesce(type, 0), coalesce("group", ''), coalesce(status, 0),
 		       coalesce(priority, 0), coalesce(weight, 0), coalesce(balance, 0), coalesce(used_quota, 0),
 		       coalesce(response_time, 0), coalesce(test_time, 0), coalesce(models, ''), coalesce(base_url, '')
 		from channels
-		order by case when status = 1 then 0 else 1 end asc, coalesce(priority, 0) desc, id asc
+		order by case when coalesce(status, 0) = 1 then 0 else 1 end asc, coalesce(priority, 0) desc, id asc
 	`)
 	if err != nil {
 		return out, err

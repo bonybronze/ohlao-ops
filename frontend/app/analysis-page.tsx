@@ -421,12 +421,12 @@ export default function AnalysisPage() {
             {!costNotice && (accrualRevenue > 0 || accrualCost > 0) ? (
               <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-muted/50" aria-hidden="true">
                 <span
-                  className="h-full bg-warning/80 transition-all"
+                  className="h-full bg-warning/80 transition-[width,opacity]"
                   style={{ width: `${Math.min(100, Math.round((accrualCost / Math.max(accrualRevenue, accrualCost, 0.01)) * 100))}%` }}
                 />
                 {accrualProfit > 0 ? (
                   <span
-                    className="h-full bg-success/80 transition-all"
+                    className="h-full bg-success/80 transition-[width,opacity]"
                     style={{ width: `${Math.max(0, Math.round((accrualProfit / Math.max(accrualRevenue, 0.01)) * 100))}%` }}
                   />
                 ) : null}
@@ -556,14 +556,14 @@ export default function AnalysisPage() {
             {cashflowData && (effectiveCashIn > 0 || totalCashOut > 0) ? (
               <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-muted/50" aria-hidden="true">
                 <span
-                  className="h-full bg-warning/80 transition-all"
+                  className="h-full bg-warning/80 transition-[width,opacity]"
                   style={{
                     width: `${Math.min(100, Math.round((totalCashOut / Math.max(effectiveCashIn, totalCashOut, 0.01)) * 100))}%`,
                   }}
                 />
                 {effectiveNetCashflow > 0 ? (
                   <span
-                    className="h-full bg-success/80 transition-all"
+                    className="h-full bg-success/80 transition-[width,opacity]"
                     style={{
                       width: `${Math.max(0, Math.round((effectiveNetCashflow / Math.max(effectiveCashIn, 0.01)) * 100))}%`,
                     }}

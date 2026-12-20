@@ -236,6 +236,7 @@ func BuildNotifyPolicy(cfg *config.Config) notify.Policy {
 		SchedulerKeyErrorRateThreshold:           cfg.Notifications.SchedulerKeyErrorRateThresholdPct / 100,
 		SchedulerKeyErrorMinRequests1m:           int64(cfg.Notifications.SchedulerKeyErrorMinRequests1m),
 		SchedulerKeyAlertCooldown:                time.Duration(cfg.Notifications.SchedulerKeyAlertCooldownMinutes) * time.Minute,
+		SecurityAlertCooldown:                    time.Duration(cfg.Notifications.SecurityAlertCooldownMinutes) * time.Minute,
 		AutopilotAlertCooldown:                   time.Duration(cfg.Notifications.AutopilotAlertCooldownMinutes) * time.Minute,
 		QuietHoursEnabled:                        cfg.Notifications.QuietHoursEnabled,
 		QuietHoursStart:                          cfg.Notifications.QuietHoursStart,

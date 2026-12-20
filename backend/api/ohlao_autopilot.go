@@ -25,7 +25,11 @@ import (
 )
 
 // Serialize local reconciliation and operator actions across independent schedulers.
-var autopilotMutationMu sync.Mutex
+var (
+	autopilotMutationMu    sync.Mutex
+	autopilotOpenSub2DB    = openSub2DB
+	autopilotNewSub2Writer = newSub2APIWriter
+)
 
 const (
 	autopilotModeObserve  = "observe"
@@ -39,6 +43,7 @@ const (
 	autopilotStatusDismissed   = "dismissed"
 	autopilotStatusResolved    = "resolved"
 	autopilotStatusExpired     = "expired"
+	autopilotStatusFailed      = "failed"
 
 	// 忽略建议后的静默期：一键清理默认静默 24 小时，防止下一轮巡检把同一条建议立刻建回来。
 	autopilotDismissQuietDuration = 24 * time.Hour
@@ -1484,11 +1489,18 @@ func RunOHLaoAutopilotCycle(ctx context.Context, d *Deps, trigger string) (ohlao
 						res.BlastRadiusTripped = true
 					} else {
 						allApplied := true
-						for _, item := range plan.Changed {
+						appliedAny := false
+						var applyErr error
+						for i, item := range plan.Changed {
 							if pErr := setAutopilotGroupPriority(ctx, writer, item.AccountID, row.GroupID, item.TargetPriority, "autopilot group priority rebalance"); pErr != nil {
 								allApplied = false
+								applyErr = pErr
+								if i == 0 {
+									appliedAny = false
+								}
 								break
 							}
+							appliedAny = true
 						}
 						if allApplied {
 							t := time.Now()
@@ -1512,6 +1524,18 @@ func RunOHLaoAutopilotCycle(ctx context.Context, d *Deps, trigger string) (ohlao
 								AppliedAt:         &t,
 							})
 							res.AutoAppliedCount++
+						} else if !appliedAny {
+							failSummary := "自动重排组内优先级首项失败，未产生部分写入"
+							if applyErr != nil {
+								failSummary += "：" + applyErr.Error()
+							}
+							_ = d.DB.WithContext(ctx).Model(&storage.OHLaoAutopilotAction{}).
+								Where("id = ? AND status = ?", reservationID, "applying").
+								Updates(map[string]any{
+									"status":     autopilotStatusFailed,
+									"summary":    failSummary,
+									"updated_at": time.Now(),
+								}).Error
 						}
 					}
 				} else {
@@ -2249,8 +2273,8 @@ func ohlaoGetAutopilotOverview(c *gin.Context, d *Deps) {
 	offCancel()
 
 	if err := d.DB.WithContext(ctx).
-		Where("status = ?", autopilotStatusPending).
-		Order("case severity when 'p0' then 0 when 'p1' then 1 else 2 end asc, updated_at desc, id desc").
+		Where("status IN ?", []string{autopilotStatusPending, "applying"}).
+		Order("case when status = 'applying' then 0 else 1 end asc, case severity when 'p0' then 0 when 'p1' then 1 else 2 end asc, updated_at desc, id desc").
 		Find(&out.PendingActions).Error; err != nil {
 		fail(c, http.StatusInternalServerError, err)
 		return
@@ -2263,7 +2287,7 @@ func ohlaoGetAutopilotOverview(c *gin.Context, d *Deps) {
 	}
 
 	if err := d.DB.WithContext(ctx).
-		Where("status IN ?", []string{autopilotStatusResolved, autopilotStatusAutoApplied, autopilotStatusApplied, autopilotStatusRolledBack, autopilotStatusDismissed, autopilotStatusExpired, "applying"}).
+		Where("status IN ?", []string{autopilotStatusResolved, autopilotStatusAutoApplied, autopilotStatusApplied, autopilotStatusRolledBack, autopilotStatusDismissed, autopilotStatusExpired, autopilotStatusFailed, "applying"}).
 		Order("updated_at desc").
 		Limit(50).
 		Find(&out.RecentAutoActions).Error; err != nil {
@@ -2745,9 +2769,9 @@ func ohlaoRollbackAutopilotAction(c *gin.Context, d *Deps) {
 	_ = json.Unmarshal([]byte(act.ActionPayloadJSON), &payload)
 	_ = json.Unmarshal([]byte(act.BeforeJSON), &before)
 	op, _ := payload["op"].(string)
-	writer := newSub2APIWriter()
+	writer := autopilotNewSub2Writer()
 
-	db, err := openSub2DB(ctx)
+	db, err := autopilotOpenSub2DB(ctx)
 	if err != nil {
 		fail(c, http.StatusBadGateway, err)
 		return
@@ -2809,30 +2833,13 @@ func ohlaoRollbackAutopilotAction(c *gin.Context, d *Deps) {
 		}
 	}
 
-	if op == "set_priority" {
-		if _, valid := before["priority"].(float64); !valid || before["scope"] != "group" {
-			fail(c, http.StatusConflict, errors.New("旧版动作缺少原组内优先级，请核对历史后手动恢复"))
-			return
-		}
-	}
-	if op == "remove_from_group" && act.Kind == autopilotKindRealCostSurge && payload["scope"] != "group" {
-		fail(c, http.StatusConflict, errors.New("旧版暗涨熔断同时改写了未留原值的账号成本，请核对后手动恢复"))
-		return
-	}
-	if op == "sync_account_cost" {
-		if _, valid := before["rate_multiplier"].(float64); !valid {
-			fail(c, http.StatusConflict, errors.New("缺少原成本倍率，请核对后手动恢复"))
-			return
-		}
-	}
-	if op != "rebalance_group_priority" && op != "set_priority" && op != "remove_from_group" && op != "promote_standby" && op != "disable_invalid_account" && op != "sync_account_cost" {
-		fail(c, http.StatusBadRequest, errors.New("该动作类型暂不支持自动回滚"))
-		return
-	}
-	if err := beginOperatorAutopilotMutation(ctx, d.DB, &act, nil); err != nil {
-		fail(c, http.StatusInternalServerError, err)
-		return
-	}
+	var (
+		rebalanceAIDs  []int64
+		rebalanceVals  map[int64]int64
+		setPriorityVal int64
+		syncCostVal    float64
+		syncCostWriter sub2api.ExtendedWriter
+	)
 	switch op {
 	case "rebalance_group_priority":
 		beforePrios, okB := before["priorities"].(map[string]any)
@@ -2840,8 +2847,8 @@ func ohlaoRollbackAutopilotAction(c *gin.Context, d *Deps) {
 			fail(c, http.StatusConflict, errors.New("整组重排记录缺少原优先级快照，请核对后手动恢复"))
 			return
 		}
-		aids := make([]int64, 0, len(beforePrios))
-		vals := make(map[int64]int64, len(beforePrios))
+		rebalanceAIDs = make([]int64, 0, len(beforePrios))
+		rebalanceVals = make(map[int64]int64, len(beforePrios))
 		for aidStr, rawPrev := range beforePrios {
 			aid, pErr := strconv.ParseInt(aidStr, 10, 64)
 			prev, valid := rawPrev.(float64)
@@ -2849,33 +2856,61 @@ func ohlaoRollbackAutopilotAction(c *gin.Context, d *Deps) {
 				fail(c, http.StatusConflict, errors.New("整组重排快照格式异常，请核对后手动恢复"))
 				return
 			}
-			aids = append(aids, aid)
-			vals[aid] = int64(prev)
+			rebalanceAIDs = append(rebalanceAIDs, aid)
+			rebalanceVals[aid] = int64(prev)
 		}
-		sort.Slice(aids, func(i, j int) bool { return aids[i] < aids[j] })
-		for _, aid := range aids {
-			if err := setAutopilotGroupPriority(ctx, writer, aid, act.GroupID, vals[aid], "operator rollback group priority rebalance"); err != nil {
-				fail(c, http.StatusBadGateway, err)
-				return
-			}
-		}
-
+		sort.Slice(rebalanceAIDs, func(i, j int) bool { return rebalanceAIDs[i] < rebalanceAIDs[j] })
 	case "set_priority":
 		prev, valid := before["priority"].(float64)
 		if !valid || before["scope"] != "group" {
 			fail(c, http.StatusConflict, errors.New("旧版动作缺少原组内优先级，请核对历史后手动恢复"))
 			return
 		}
-		if err := setAutopilotGroupPriority(ctx, writer, act.AccountID, act.GroupID, int64(prev), "operator rollback group priority"); err != nil {
-			fail(c, http.StatusBadGateway, err)
-			return
-		}
-
+		setPriorityVal = int64(prev)
 	case "remove_from_group":
 		if act.Kind == autopilotKindRealCostSurge && payload["scope"] != "group" {
 			fail(c, http.StatusConflict, errors.New("旧版暗涨熔断同时改写了未留原值的账号成本，请核对后手动恢复"))
 			return
 		}
+	case "promote_standby", "disable_invalid_account":
+	case "sync_account_cost":
+		v, valid := before["rate_multiplier"].(float64)
+		if !valid {
+			fail(c, http.StatusConflict, errors.New("缺少原成本倍率，请核对后手动恢复"))
+			return
+		}
+		extW, ok := writer.(sub2api.ExtendedWriter)
+		if !ok {
+			fail(c, http.StatusBadRequest, errors.New("当前写入器不支持回滚成本倍率"))
+			return
+		}
+		syncCostVal = v
+		syncCostWriter = extW
+	default:
+		fail(c, http.StatusBadRequest, errors.New("该动作类型暂不支持自动回滚"))
+		return
+	}
+
+	if err := beginOperatorAutopilotMutation(ctx, d.DB, &act, nil); err != nil {
+		fail(c, http.StatusInternalServerError, err)
+		return
+	}
+	switch op {
+	case "rebalance_group_priority":
+		for _, aid := range rebalanceAIDs {
+			if err := setAutopilotGroupPriority(ctx, writer, aid, act.GroupID, rebalanceVals[aid], "operator rollback group priority rebalance"); err != nil {
+				fail(c, http.StatusBadGateway, err)
+				return
+			}
+		}
+
+	case "set_priority":
+		if err := setAutopilotGroupPriority(ctx, writer, act.AccountID, act.GroupID, setPriorityVal, "operator rollback group priority"); err != nil {
+			fail(c, http.StatusBadGateway, err)
+			return
+		}
+
+	case "remove_from_group":
 		prevPrio := 50
 		if v, ok := before["priority"].(float64); ok {
 			prevPrio = int(v)
@@ -2902,20 +2937,10 @@ func ohlaoRollbackAutopilotAction(c *gin.Context, d *Deps) {
 		}
 
 	case "sync_account_cost":
-		extW, ok := writer.(sub2api.ExtendedWriter)
-		if !ok {
-			fail(c, http.StatusBadRequest, errors.New("当前写入器不支持回滚成本倍率"))
+		if _, err := syncCostWriter.SetAccountRateMultiplier(ctx, act.AccountID, syncCostVal, "operator rollback cost multiplier"); err != nil {
+			fail(c, http.StatusBadGateway, err)
 			return
 		}
-		if v, ok := before["rate_multiplier"].(float64); ok {
-			if _, err := extW.SetAccountRateMultiplier(ctx, act.AccountID, v, "operator rollback cost multiplier"); err != nil {
-				fail(c, http.StatusBadGateway, err)
-				return
-			}
-		}
-	default:
-		fail(c, http.StatusBadRequest, errors.New("该动作类型暂不支持自动回滚"))
-		return
 	}
 
 	now := time.Now()

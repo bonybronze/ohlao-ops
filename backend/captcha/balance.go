@@ -6,15 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net/http"
 	"strings"
 	"time"
 
 	"github.com/bejix/upstream-ops/backend/config"
-	"github.com/bejix/upstream-ops/backend/connector"
 	"github.com/bejix/upstream-ops/backend/crypto"
+	"github.com/bejix/upstream-ops/backend/outbound"
 	"github.com/bejix/upstream-ops/backend/storage"
-	"github.com/go-resty/resty/v2"
 )
 
 type BalanceResult struct {
@@ -50,10 +48,10 @@ func FetchBalanceWithProxy(ctx context.Context, cfg *storage.CaptchaConfig, apiK
 	if err != nil {
 		return nil, err
 	}
-	client := resty.NewWithClient(&http.Client{
-		Timeout:   30 * time.Second,
-		Transport: connector.PooledProxyTransport(proxyURL),
-	})
+	if _, err := outbound.ValidateOutboundURL(base); err != nil {
+		return nil, fmt.Errorf("%s invalid endpoint: %w", cfg.Type, err)
+	}
+	client := newCaptchaHTTPClient(proxyURL, 30*time.Second)
 	resp, err := client.R().
 		SetContext(ctx).
 		SetHeader("Content-Type", "application/json").
@@ -138,8 +136,8 @@ func RefreshAllBalancesWithProxy(ctx context.Context, repo *storage.Captchas, ci
 
 func balanceEndpoint(cfg *storage.CaptchaConfig) (string, string, error) {
 	unit := storage.NormalizeCaptchaCurrency(cfg.Currency, cfg.Type, cfg.BalanceUnit)
-	if cfg.Endpoint != "" {
-		return cfg.Endpoint, unit, nil
+	if ep := strings.TrimSpace(cfg.Endpoint); ep != "" {
+		return ep, unit, nil
 	}
 	switch cfg.Type {
 	case storage.CaptchaCapSolver:

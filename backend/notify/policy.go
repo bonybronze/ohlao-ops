@@ -55,6 +55,11 @@ type CooldownStore interface {
 	TryClaimCooldown(channelID uint, event storage.NotificationEvent, cooldown time.Duration) (bool, error)
 }
 
+// CooldownResetter 可选扩展：当广播结果没有任何渠道成功送达时，释放刚刚占用的冷却名额。
+type CooldownResetter interface {
+	ResetCooldown(channelID uint, event storage.NotificationEvent) error
+}
+
 // RateChange 是一条待发送的倍率相关记录（去抖 / 合并的基本单元）。
 type RateChange struct {
 	Removed      bool

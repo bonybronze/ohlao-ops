@@ -408,6 +408,7 @@ describe('audit-pages-resilience', () => {
         onSaved={vi.fn()}
       />,
     )
+    fireEvent.click(screen.getByRole('button', { name: /策略参数/ }))
     fireEvent.click(screen.getByRole('button', { name: '激进' }))
     expect(screen.getByText(/30s 确认/)).toBeInTheDocument()
 

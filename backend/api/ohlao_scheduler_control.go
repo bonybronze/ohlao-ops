@@ -276,7 +276,7 @@ func ohlaoSetAccountPriority(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"ok": true, "id": res.ID, "priority": res.Priority})
 }
 
-func ohlaoSetGroupRate(c *gin.Context) {
+func ohlaoSetGroupRate(c *gin.Context, d *Deps) {
 	if rejectIfSub2WriteDisabled(c) {
 		return
 	}
@@ -305,6 +305,7 @@ func ohlaoSetGroupRate(c *gin.Context) {
 		mapSub2APIWriteError(c, err)
 		return
 	}
+	invalidateChannelRelatedCaches(ctx, d, 0)
 	c.JSON(http.StatusOK, gin.H{
 		"ok":              true,
 		"id":              res.ID,
@@ -370,6 +371,7 @@ func ohlaoSetAccountRateGuardExemption(c *gin.Context, d *Deps) {
 		fail(c, http.StatusInternalServerError, err)
 		return
 	}
+	invalidateChannelRelatedCaches(ctx, d, 0)
 	c.JSON(http.StatusOK, gin.H{
 		"ok":              true,
 		"id":              id,

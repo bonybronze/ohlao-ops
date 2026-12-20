@@ -138,6 +138,8 @@ export function ModelPlazaPage() {
 
   const loadSeqRef = useRef(0)
   const loadAbortRef = useRef<AbortController | null>(null)
+  const groupsSeqRef = useRef(0)
+  const groupsAbortRef = useRef<AbortController | null>(null)
 
   const [groups, setGroups] = useState<GroupSummary[]>([])
   const [vendors, setVendors] = useState<VendorSummary[]>([])
@@ -164,9 +166,16 @@ export function ModelPlazaPage() {
   const [error, setError] = useState<string | null>(null)
 
   const loadGroups = useCallback(async () => {
+    groupsAbortRef.current?.abort()
+    const controller = new AbortController()
+    groupsAbortRef.current = controller
+    const seq = ++groupsSeqRef.current
     const query = channelID ? `?channel_id=${channelID}` : ""
     try {
-      const res = await apiFetch<GroupsResponse>(`/ohlao/upstream-models/groups${query}`)
+      const res = await apiFetch<GroupsResponse>(`/ohlao/upstream-models/groups${query}`, {
+        signal: controller.signal,
+      })
+      if (controller.signal.aborted || seq !== groupsSeqRef.current) return
       setGroups(res.groups ?? [])
       setVendors(res.vendors ?? [])
       setCategories(res.categories ?? [])
@@ -183,7 +192,8 @@ export function ModelPlazaPage() {
       )
       setLastSyncAt(res.lastSyncAt ?? null)
       setAutoSync(res.autoSync ?? null)
-    } catch {
+    } catch (err) {
+      if ((err as Error)?.name === "AbortError" || controller.signal.aborted || seq !== groupsSeqRef.current) return
       setGroups([])
       setVendors([])
       setCategories([])
@@ -324,6 +334,7 @@ export function ModelPlazaPage() {
 
   useEffect(() => () => {
     loadAbortRef.current?.abort()
+    groupsAbortRef.current?.abort()
   }, [])
 
   useEffect(() => {

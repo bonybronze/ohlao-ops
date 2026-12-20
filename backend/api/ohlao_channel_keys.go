@@ -401,6 +401,7 @@ func syncChannelKeyRates(c *gin.Context, d *Deps) {
 			fail(c, http.StatusBadRequest, rErr)
 			return
 		}
+		invalidateChannelRelatedCaches(ctx, d, id)
 	}
 	groupsRaw, err := d.ChannelSvc.ListAPIKeyGroups(ctx, id)
 	if err != nil {
@@ -554,6 +555,7 @@ func provisionChannelKeyToSub2API(c *gin.Context, d *Deps) {
 	}
 
 	if !in.SyncToSub2API {
+		invalidateChannelRelatedCaches(ctx, d, id)
 		c.JSON(http.StatusOK, gin.H{"data": channelKeyProvisionResponse{
 			UpstreamKey: &respKey,
 			Partial:     false,
@@ -562,6 +564,7 @@ func provisionChannelKeyToSub2API(c *gin.Context, d *Deps) {
 	}
 
 	if !isPlaintextAPIKey(plainKey) {
+		invalidateChannelRelatedCaches(ctx, d, id)
 		c.JSON(http.StatusOK, gin.H{"data": channelKeyProvisionResponse{
 			UpstreamKey: &respKey,
 			Partial:     true,

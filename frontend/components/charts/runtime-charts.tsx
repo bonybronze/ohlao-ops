@@ -659,7 +659,7 @@ export const ErrorFingerprintCard = memo(function ErrorFingerprintCard({
                   <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted/55">
                     <div
                       className={cn(
-                        "h-full rounded-full transition-all",
+                        "h-full rounded-full transition-[width,opacity]",
                         fp.ignored ? "bg-muted-foreground/45" : fp.category === "rate_limit" ? "bg-warning/80" : "bg-danger/80",
                       )}
                       style={{ width: `${widthPct}%` }}

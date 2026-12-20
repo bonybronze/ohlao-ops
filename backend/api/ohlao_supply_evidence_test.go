@@ -193,7 +193,7 @@ func TestSub2DBPreflightAndRestrictedColumns(t *testing.T) {
 			GRANT SELECT (user_id, group_id, rate_multiplier, expires_at) ON TABLE `+schemaIdent+`.user_group_rate_multipliers TO `+quotePGIdent(roleName)+`;
 			GRANT SELECT (user_id, group_id) ON TABLE `+schemaIdent+`.user_allowed_groups TO `+quotePGIdent(roleName)+`;
 			GRANT SELECT (account_id, created_at, first_token_ms, stream, group_id, requested_model, model, user_id, subscription_id, billing_type, total_cost, actual_cost) ON TABLE `+schemaIdent+`.usage_logs TO `+quotePGIdent(roleName)+`;
-			GRANT SELECT (account_id, status_code, created_at) ON TABLE `+schemaIdent+`.ops_error_logs TO `+quotePGIdent(roleName)+`;
+			GRANT SELECT (account_id, status_code, created_at, error_type, error_message, upstream_error_message, upstream_error_detail, error_body) ON TABLE `+schemaIdent+`.ops_error_logs TO `+quotePGIdent(roleName)+`;
 		`)
 		if roDSN, ok := replacePGDSNUserPass(dsn, roleName, "ops_ro_test_pw"); ok {
 			roDB, openErr := sql.Open("postgres", roDSN)

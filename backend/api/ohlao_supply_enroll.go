@@ -299,6 +299,7 @@ func supplyEnroll(c *gin.Context, d *Deps) {
 				fail(c, 409, err)
 				return
 			}
+			invalidateChannelRelatedCaches(ctx, d, a.ChannelID)
 			c.JSON(200, gin.H{"data": e})
 			return
 		}
@@ -323,6 +324,7 @@ func supplyWithdraw(c *gin.Context, d *Deps) {
 		fail(c, 500, err)
 		return
 	}
+	invalidateChannelRelatedCaches(c.Request.Context(), d, a.ChannelID)
 	c.JSON(200, gin.H{"data": e})
 }
 

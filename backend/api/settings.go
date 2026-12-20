@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/bejix/upstream-ops/backend/config"
+	"github.com/bejix/upstream-ops/backend/outbound"
 	"github.com/gin-gonic/gin"
 )
 
@@ -177,11 +178,18 @@ func saveSettingsConfig(c *gin.Context, d *Deps) {
 		return
 	}
 
+	latestReleaseURL := strings.TrimSpace(in.App.LatestReleaseURL)
+	if latestReleaseURL != "" {
+		if _, err := outbound.ValidateOutboundURL(latestReleaseURL); err != nil {
+			fail(c, http.StatusBadRequest, fmt.Errorf("invalid app.latestReleaseURL: %w", err))
+			return
+		}
+	}
 	cfg.App.Title = in.App.Title
 	cfg.App.ShowInstanceOverview = in.App.ShowInstanceOverview
 	cfg.App.NotificationPrefix = in.App.NotificationPrefix
 	cfg.App.RepoURL = in.App.RepoURL
-	cfg.App.LatestReleaseURL = in.App.LatestReleaseURL
+	cfg.App.LatestReleaseURL = latestReleaseURL
 	// Environment-owned fields are read-only. Keep their file values intact,
 	// including secrets hidden from the settings response.
 	authEnvironment := config.AuthEnvironmentOverrides()

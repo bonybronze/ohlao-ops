@@ -76,17 +76,44 @@ backup_dir="$backup_root/$timestamp-pre-release-$release_tag"
 mkdir -p "$backup_dir"
 
 # Use the running application's endpoint, including its effective credentials.
-# pg_dump takes a consistent PostgreSQL snapshot; rollback never restores it
+# pg_dump/sqlite backup takes a pre-release snapshot; rollback never restores it
 # automatically because that would overwrite writes committed during deployment.
-docker exec "$container" sh -ec '
-  test "$DATABASE_DRIVER" = postgres
-  export PGHOST="$DATABASE_HOST" PGPORT="$DATABASE_PORT"
-  export PGUSER="$DATABASE_USER" PGPASSWORD="$DATABASE_PASSWORD"
-  export PGDATABASE="$DATABASE_NAME" PGSSLMODE="${DATABASE_SSLMODE:-disable}"
-  exec pg_dump --format=custom --no-owner --no-privileges
-' > "$backup_dir/ohlao-ops.dump"
-test -s "$backup_dir/ohlao-ops.dump"
-docker exec -i "$container" pg_restore --list < "$backup_dir/ohlao-ops.dump" > "$backup_dir/pg-restore-list.txt"
+db_driver="$(docker exec "$container" sh -ec 'printf "%s" "${DATABASE_DRIVER:-postgres}"' | tr '[:upper:]' '[:lower:]')"
+case "$db_driver" in
+  postgres)
+    docker exec "$container" sh -ec '
+      test "${DATABASE_DRIVER:-postgres}" = postgres
+      export PGHOST="$DATABASE_HOST" PGPORT="$DATABASE_PORT"
+      export PGUSER="$DATABASE_USER" PGPASSWORD="$DATABASE_PASSWORD"
+      export PGDATABASE="$DATABASE_NAME" PGSSLMODE="${DATABASE_SSLMODE:-disable}"
+      exec pg_dump --format=custom --no-owner --no-privileges
+    ' > "$backup_dir/ohlao-ops.dump"
+    test -s "$backup_dir/ohlao-ops.dump"
+    docker exec -i "$container" pg_restore --list < "$backup_dir/ohlao-ops.dump" > "$backup_dir/pg-restore-list.txt"
+    ;;
+  sqlite)
+    docker exec "$container" sh -ec '
+      db_path="${DATABASE_PATH:-./data/upstream-ops.db}"
+      if [ ! -f "$db_path" ] && [ -f /app/data/ohlao-ops.db ]; then
+        db_path=/app/data/ohlao-ops.db
+      fi
+      test -f "$db_path"
+      if command -v sqlite3 >/dev/null 2>&1; then
+        tmp_db="$(mktemp)"
+        trap "rm -f \"$tmp_db\"" EXIT
+        sqlite3 "$db_path" ".backup \"$tmp_db\""
+        cat "$tmp_db"
+      else
+        cat "$db_path"
+      fi
+    ' > "$backup_dir/ohlao-ops.db"
+    test -s "$backup_dir/ohlao-ops.db"
+    ;;
+  *)
+    echo "unsupported DATABASE_DRIVER: $db_driver" >&2
+    exit 1
+    ;;
+esac
 
 cp -p "$compose_file" "$backup_dir/$compose_basename"
 cp -p "$env_file" "$backup_dir/.env"

@@ -194,6 +194,19 @@ func isSub2APIKeyOnly(session *connector.AuthSession) bool {
 	return strings.TrimSpace(session.APIKey) != "" && strings.TrimSpace(session.AccessToken) == ""
 }
 
+func requireSub2AccountSession(session *connector.AuthSession, action string) error {
+	if session == nil {
+		return fmt.Errorf("sub2api %s: 缺少登录会话", action)
+	}
+	if isSub2APIKeyOnly(session) {
+		return fmt.Errorf("sub2api %s: 当前渠道为 API Key 免登录模式，不支持账户级操作", action)
+	}
+	if strings.TrimSpace(session.AccessToken) == "" {
+		return fmt.Errorf("sub2api %s: 缺少 access_token", action)
+	}
+	return nil
+}
+
 func (c *Client) CheckAuth(ctx context.Context, ch *connector.Channel, session *connector.AuthSession) error {
 	if session == nil || (strings.TrimSpace(session.AccessToken) == "" && strings.TrimSpace(session.APIKey) == "") {
 		return errors.New("missing sub2api credential: 需要提供 API Key 或 access_token")
@@ -1206,6 +1219,9 @@ func (c *Client) GetSubscriptionInfo(ctx context.Context, ch *connector.Channel,
 }
 
 func (c *Client) CreateRecharge(ctx context.Context, ch *connector.Channel, session *connector.AuthSession, req connector.RechargeRequest) (*connector.RechargeLaunch, error) {
+	if err := requireSub2AccountSession(session, "create recharge"); err != nil {
+		return nil, err
+	}
 	if req.PaymentMethod != "alipay" && req.PaymentMethod != "wxpay" {
 		return nil, errors.New("sub2api 仅支持 alipay 或 wxpay")
 	}
@@ -1238,6 +1254,9 @@ func (c *Client) CreateRecharge(ctx context.Context, ch *connector.Channel, sess
 }
 
 func (c *Client) CreateSubscription(ctx context.Context, ch *connector.Channel, session *connector.AuthSession, req connector.SubscriptionRequest) (*connector.SubscriptionLaunch, error) {
+	if err := requireSub2AccountSession(session, "create subscription"); err != nil {
+		return nil, err
+	}
 	planID, err := strconv.ParseInt(strings.TrimSpace(req.PlanID), 10, 64)
 	if err != nil || planID <= 0 {
 		return nil, errors.New("sub2api 订阅套餐 ID 无效")
@@ -1370,6 +1389,9 @@ func (c *Client) ListAPIKeyGroups(ctx context.Context, ch *connector.Channel, se
 }
 
 func (c *Client) CreateAPIKey(ctx context.Context, ch *connector.Channel, session *connector.AuthSession, req connector.APIKeyCreateRequest) (*connector.APIKey, error) {
+	if err := requireSub2AccountSession(session, "create api key"); err != nil {
+		return nil, err
+	}
 	if strings.TrimSpace(req.Name) == "" {
 		return nil, errors.New("密钥名称不能为空")
 	}
@@ -1398,6 +1420,9 @@ func (c *Client) CreateAPIKey(ctx context.Context, ch *connector.Channel, sessio
 }
 
 func (c *Client) UpdateAPIKey(ctx context.Context, ch *connector.Channel, session *connector.AuthSession, id int64, req connector.APIKeyUpdateRequest) (*connector.APIKey, error) {
+	if err := requireSub2AccountSession(session, "update api key"); err != nil {
+		return nil, err
+	}
 	if id <= 0 {
 		return nil, errors.New("密钥 ID 无效")
 	}
@@ -1430,6 +1455,9 @@ func (c *Client) UpdateAPIKey(ctx context.Context, ch *connector.Channel, sessio
 }
 
 func (c *Client) DeleteAPIKey(ctx context.Context, ch *connector.Channel, session *connector.AuthSession, id int64) error {
+	if err := requireSub2AccountSession(session, "delete api key"); err != nil {
+		return err
+	}
 	if id <= 0 {
 		return errors.New("密钥 ID 无效")
 	}

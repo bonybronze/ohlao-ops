@@ -337,6 +337,7 @@ func newAPISupply(c *gin.Context, d *Deps, action string) {
 			fail(c, 500, err)
 			return
 		}
+		invalidateChannelRelatedCaches(ctx, d, in.ChannelID)
 		c.JSON(200, gin.H{"data": e})
 		return
 	}
@@ -434,6 +435,7 @@ func newAPISupply(c *gin.Context, d *Deps, action string) {
 			fail(c, 409, err)
 			return
 		}
+		invalidateChannelRelatedCaches(ctx, d, in.ChannelID)
 		c.JSON(200, gin.H{"data": e})
 		return
 	}

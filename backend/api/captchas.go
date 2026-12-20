@@ -2,10 +2,12 @@ package api
 
 import (
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/bejix/upstream-ops/backend/captcha"
 	"github.com/bejix/upstream-ops/backend/config"
+	"github.com/bejix/upstream-ops/backend/outbound"
 	"github.com/bejix/upstream-ops/backend/storage"
 	"github.com/gin-gonic/gin"
 )
@@ -72,6 +74,13 @@ func createCaptcha(c *gin.Context, d *Deps) {
 		fail(c, http.StatusBadRequest, err)
 		return
 	}
+	endpoint := strings.TrimSpace(in.Endpoint)
+	if endpoint != "" {
+		if _, err := outbound.ValidateOutboundURL(endpoint); err != nil {
+			fail(c, http.StatusBadRequest, err)
+			return
+		}
+	}
 	key, err := d.Cipher.Encrypt(in.APIKey)
 	if err != nil {
 		fail(c, http.StatusInternalServerError, err)
@@ -82,7 +91,7 @@ func createCaptcha(c *gin.Context, d *Deps) {
 		Name:         in.Name,
 		Type:         in.Type,
 		APIKeyCipher: key,
-		Endpoint:     in.Endpoint,
+		Endpoint:     endpoint,
 		Extra:        in.Extra,
 		Currency:     currency,
 		BalanceUnit:  currency,
@@ -135,11 +144,18 @@ func updateCaptcha(c *gin.Context, d *Deps) {
 		fail(c, http.StatusBadRequest, err)
 		return
 	}
+	endpoint := strings.TrimSpace(in.Endpoint)
+	if endpoint != "" {
+		if _, err := outbound.ValidateOutboundURL(endpoint); err != nil {
+			fail(c, http.StatusBadRequest, err)
+			return
+		}
+	}
 	prevUnit := storage.NormalizeCaptchaCurrency(cfg.Currency, cfg.Type, cfg.BalanceUnit)
 	nextCurrency := storage.NormalizeCaptchaCurrency(in.Currency, in.Type, firstNonEmpty(cfg.Currency, cfg.BalanceUnit))
 	cfg.Name = in.Name
 	cfg.Type = in.Type
-	cfg.Endpoint = in.Endpoint
+	cfg.Endpoint = endpoint
 	cfg.Extra = in.Extra
 	cfg.Currency = nextCurrency
 	cfg.BalanceUnit = nextCurrency

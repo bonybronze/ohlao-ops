@@ -52,7 +52,8 @@ var sub2ReadPreflightSpecs = []sub2PreflightTableSpec{
 			"subscription_id", "billing_type", "total_cost", "actual_cost",
 		},
 		OptionalColumns: []string{
-			"id", "upstream_model", "upstream_request_id", "upstream_model_mismatch",
+			"id", "channel_id", "duration_ms", "account_stats_cost", "account_rate_multiplier",
+			"upstream_model", "upstream_request_id", "upstream_model_mismatch",
 			"billing_mode", "input_tokens", "output_tokens", "cache_read_tokens",
 			"cache_creation_tokens", "cache_creation_5m_tokens", "cache_creation_1h_tokens",
 			"image_count", "video_count", "long_context_billing_applied", "service_tier",
@@ -104,7 +105,12 @@ var sub2ReadPreflightSpecs = []sub2PreflightTableSpec{
 		Table:           "ops_error_logs",
 		OptionalTable:   true,
 		RequiredColumns: []string{"account_id", "status_code", "created_at"},
-		Features:        []string{"近 24h 失败率统计"},
+		OptionalColumns: []string{
+			"id", "group_id", "platform", "model", "requested_model", "upstream_model",
+			"error_type", "error_owner", "error_source", "severity", "upstream_status_code",
+			"error_message", "upstream_error_message", "upstream_error_detail", "error_body",
+		},
+		Features: []string{"近 24h 失败率统计"},
 	},
 }
 
@@ -255,15 +261,8 @@ func inspectSub2DBPermissions(ctx context.Context, db *sql.DB) sub2DBPreflightRe
 		report.Error = "主站数据库连接不可用"
 		return report
 	}
-	tx, err := db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
-	if err != nil {
-		report.Error = translateSub2DBErrorString(err, "无法启动只读自检事务")
-		return report
-	}
-	defer func() { _ = tx.Rollback() }()
-
 	var roleName, schemaName string
-	if err := tx.QueryRowContext(ctx, `SELECT current_user, current_schema()`).Scan(&roleName, &schemaName); err != nil {
+	if err := db.QueryRowContext(ctx, `SELECT current_user, COALESCE(current_schema(), '')`).Scan(&roleName, &schemaName); err != nil {
 		report.Error = translateSub2DBErrorString(err, "无法识别当前数据库角色")
 		return report
 	}
@@ -279,7 +278,9 @@ func inspectSub2DBPermissions(ctx context.Context, db *sql.DB) sub2DBPreflightRe
 		allCols := make([]string, 0, len(spec.RequiredColumns)+len(spec.OptionalColumns))
 		allCols = append(allCols, spec.RequiredColumns...)
 		allCols = append(allCols, spec.OptionalColumns...)
-		exists, readable, tableExists, probeErr := probeSub2TableColumns(ctx, tx, spec.Table, allCols...)
+		// Probe each table independently outside a shared transaction so a single
+		// catalog/permission failure cannot trigger PostgreSQL 25P02 cascades.
+		exists, readable, tableExists, probeErr := probeSub2TableColumns(ctx, db, spec.Table, allCols...)
 		report.CheckedTables++
 		if probeErr != nil {
 			report.Issues = append(report.Issues, sub2DBPreflightIssue{

@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils"
 const states: Record<OHLaoRateGuardStatus["state"], { label: string; tone: string }> = {
   unknown: { label: "等待有效扫描", tone: "text-muted-foreground" },
   healthy: { label: "守护运行中", tone: "text-success" },
-  degraded: { label: "守护运行中", tone: "text-success" },
+  degraded: { label: "降级运行", tone: "text-warning" },
   partial: { label: "等待下轮续跑", tone: "text-warning" },
   failed: { label: "本轮执行失败", tone: "text-danger" },
   stale: { label: "守护状态已过期", tone: "text-warning" },

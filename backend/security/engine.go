@@ -348,7 +348,11 @@ func (e *Engine) EvaluateAndNotify(ctx context.Context, windowRaw string, forceN
 			}
 			seen[a.Fingerprint] = struct{}{}
 		}
-		if events, resErr := e.store.ResolveMissingEvents(seen, now); resErr != nil {
+		resolvePrefix := ""
+		if !overview.Capabilities.Sub2APIConnected {
+			resolvePrefix = "ops_"
+		}
+		if events, resErr := e.store.ResolveMissingEventsWithPrefix(seen, resolvePrefix, now); resErr != nil {
 			if e.log != nil {
 				e.log.Warn("resolve missing security events", "err", resErr)
 			}
@@ -428,15 +432,11 @@ func (e *Engine) EvaluateAndNotify(ctx context.Context, windowRaw string, forceN
 				strings.ToUpper(ev.Severity), ev.Summary,
 			),
 		}
-		sent, err := e.dispatcher.DispatchWithStats(ctx, msg)
-		if err != nil {
+		if _, err := e.dispatcher.DispatchWithStats(ctx, msg); err != nil {
 			if e.log != nil {
 				e.log.Warn("dispatch security recovery failed", "err", err, "fingerprint", ev.Fingerprint)
 			}
 			continue
-		}
-		if sent > 0 && e.store != nil && ev.ID > 0 {
-			_ = e.store.MarkNotified(ev.ID, time.Now())
 		}
 	}
 
@@ -598,8 +598,10 @@ func (e *Engine) collectSub2Risks(
 			       db_conn_waiting, concurrency_queue_depth, goroutine_count, qps,
 			       upstream_429_count, upstream_529_count
 			FROM ops_system_metrics
+			WHERE created_at >= $1
 			ORDER BY created_at DESC
 			LIMIT 1`,
+			[]any{now.Add(-5 * time.Minute)},
 			&sampledAt, &cpu, &mem, &dbOK, &redisOK, &dbWait, &qDepth, &goroutines, &qps, &u429, &u529,
 		)
 		if err == nil && sampledAt.Valid {
@@ -2456,10 +2458,10 @@ func sub2TableExists(ctx context.Context, db *sql.DB, table string) bool {
 	return exists
 }
 
-func queryRowTimeout(ctx context.Context, db *sql.DB, query string, dest ...any) error {
+func queryRowTimeout(ctx context.Context, db *sql.DB, query string, args []any, dest ...any) error {
 	qCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
-	return db.QueryRowContext(qCtx, query).Scan(dest...)
+	return db.QueryRowContext(qCtx, query, args...).Scan(dest...)
 }
 
 func computeSecurityScore(critical, high, warning int, sub2Connected bool) int {

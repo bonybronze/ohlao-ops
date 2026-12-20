@@ -240,12 +240,22 @@ func (c *captureQueryConn) BeginTx(context.Context, driver.TxOptions) (driver.Tx
 	return captureQueryTx{}, nil
 }
 func (c *captureQueryConn) QueryContext(_ context.Context, query string, _ []driver.NamedValue) (driver.Rows, error) {
-	*c.queries = append(*c.queries, strings.ToLower(query))
-	if strings.Contains(strings.ToLower(query), "from groups") && strings.Contains(strings.ToLower(query), "returning") == false {
+	q := strings.ToLower(query)
+	*c.queries = append(*c.queries, q)
+	if strings.Contains(q, "from groups") && !strings.Contains(q, "returning") {
 		return &singleRowInt64Rows{val: 9}, nil
 	}
-	if strings.Contains(strings.ToLower(query), "update groups") {
+	if strings.Contains(q, "update groups") {
 		return &groupUpdateRows{id: 9, name: "std-group", rate: 0.25}, nil
+	}
+	if strings.Contains(q, "update accounts") && strings.Contains(q, "returning id") {
+		return &singleRowInt64Rows{val: 12}, nil
+	}
+	if strings.Contains(q, "select coalesce(status, '')") && strings.Contains(q, "from accounts") {
+		return &singleRowStringRows{val: "active"}, nil
+	}
+	if strings.Contains(q, "coalesce(priority, 0)") && strings.Contains(q, "from account_groups") {
+		return &singleRowInt64Rows{val: 0}, nil
 	}
 	return &emptyRows{}, nil
 }
@@ -301,6 +311,22 @@ func (*emptyRows) Columns() []string         { return []string{} }
 func (*emptyRows) Close() error              { return nil }
 func (*emptyRows) Next([]driver.Value) error { return io.EOF }
 
+type singleRowStringRows struct {
+	val  string
+	done bool
+}
+
+func (r *singleRowStringRows) Columns() []string { return []string{"status"} }
+func (r *singleRowStringRows) Close() error      { return nil }
+func (r *singleRowStringRows) Next(dest []driver.Value) error {
+	if r.done {
+		return io.EOF
+	}
+	r.done = true
+	dest[0] = r.val
+	return nil
+}
+
 func TestSoftDeleteFilterOnGroupQueries(t *testing.T) {
 	t.Setenv("SUB2API_SCHEDULER_WRITE_DISABLED", "false")
 	var queries []string
@@ -332,5 +358,95 @@ func TestSoftDeleteFilterOnGroupQueries(t *testing.T) {
 		if strings.Contains(q, "groups") && !strings.Contains(q, "deleted_at is null") {
 			t.Fatalf("group query missing deleted_at is null filter: %s", q)
 		}
+	}
+}
+
+func TestWriterOutboxDelegationAndNullPriorityRemoval(t *testing.T) {
+	t.Setenv("SUB2API_SCHEDULER_WRITE_DISABLED", "false")
+	var queries []string
+	fakeDB := sql.OpenDB(&captureQueryConnector{queries: &queries})
+	defer fakeDB.Close()
+
+	var httpCalls int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		httpCalls++
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer srv.Close()
+
+	outboxCalls := 0
+	fullRebuildCalls := 0
+	var lastFullPayload map[string]any
+
+	apiW := NewWriter(WriterConfig{
+		Mode:        "api",
+		AdminURL:    srv.URL,
+		AdminAPIKey: "k",
+		HTTPClient:  srv.Client(),
+		OpenDB:      func(context.Context) (*sql.DB, error) { return fakeDB, nil },
+		Outbox: func(_ context.Context, tx *sql.Tx, accountID int64, _ any) error {
+			if tx == nil || accountID != 12 {
+				t.Fatalf("unexpected outbox call tx=%v accountID=%d", tx, accountID)
+			}
+			outboxCalls++
+			return nil
+		},
+	})
+
+	// 1. apiWriter.SetAccountModelMapping passes w.outbox into DB transaction.
+	if err := apiW.(ExtendedWriter).SetAccountModelMapping(context.Background(), 12, map[string]string{"a": "b"}, "sync"); err != nil {
+		t.Fatalf("SetAccountModelMapping: %v", err)
+	}
+	if outboxCalls != 1 {
+		t.Fatalf("expected outbox enqueue on SetAccountModelMapping, got %d", outboxCalls)
+	}
+
+	// 2. apiWriter.SetAccountTempPause & ClearAccountAutoPause delegate to dbWriter when openDB != nil.
+	if err := apiW.SetAccountTempPause(context.Background(), 12, time.Now().Add(time.Minute), "ohlao-auto: open"); err != nil {
+		t.Fatalf("SetAccountTempPause: %v", err)
+	}
+	if cleared, err := apiW.ClearAccountAutoPause(context.Background(), 12, "ohlao-auto:"); err != nil || !cleared {
+		t.Fatalf("ClearAccountAutoPause = (%v, %v), want (true, nil)", cleared, err)
+	}
+	if httpCalls != 0 {
+		t.Fatalf("expected DB delegation without Admin HTTP /schedulable fallback, got %d HTTP calls", httpCalls)
+	}
+	if outboxCalls != 3 {
+		t.Fatalf("expected 3 total outbox enqueues (mapping + pause + clear), got %d", outboxCalls)
+	}
+
+	// 3. dbWriter.SetGroupRate runs in a transaction and invokes fullRebuildOutbox.
+	dbW := NewWriter(WriterConfig{
+		Mode:   "db",
+		OpenDB: func(context.Context) (*sql.DB, error) { return fakeDB, nil },
+		Outbox: func(_ context.Context, tx *sql.Tx, _ int64, _ any) error {
+			if tx == nil {
+				t.Fatal("expected non-nil tx")
+			}
+			outboxCalls++
+			return nil
+		},
+		FullRebuildOutbox: func(_ context.Context, tx *sql.Tx, payload any) error {
+			if tx == nil {
+				t.Fatal("expected non-nil tx for fullRebuildOutbox")
+			}
+			fullRebuildCalls++
+			if m, ok := payload.(map[string]any); ok {
+				lastFullPayload = m
+			}
+			return nil
+		},
+	})
+	if res, err := dbW.SetGroupRate(context.Background(), "std-group", 0.25); err != nil || res.ID != 9 || res.RateMultiplier != 0.25 {
+		t.Fatalf("dbWriter.SetGroupRate = (%+v, %v)", res, err)
+	}
+	if fullRebuildCalls != 1 || lastFullPayload["group_name"] != "std-group" || lastFullPayload["rate_multiplier"] != 0.25 {
+		t.Fatalf("expected fullRebuildOutbox called with group rate payload, calls=%d payload=%+v", fullRebuildCalls, lastFullPayload)
+	}
+
+	// 4. dbWriter.RemoveAccountFromGroup handles NULL priority via COALESCE(priority, 0) without aborting deletion.
+	removed, prevPrio, err := dbW.RemoveAccountFromGroup(context.Background(), 12, 9, "test", nil)
+	if err != nil || !removed || prevPrio != 0 {
+		t.Fatalf("RemoveAccountFromGroup = (%v, %d, %v), want (true, 0, nil)", removed, prevPrio, err)
 	}
 }

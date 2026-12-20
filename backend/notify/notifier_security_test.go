@@ -6,8 +6,11 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"testing"
+	"time"
 
+	"github.com/bejix/upstream-ops/backend/crypto"
 	"github.com/bejix/upstream-ops/backend/outbound"
+	"github.com/bejix/upstream-ops/backend/storage"
 )
 
 func TestNotifyHTTPClientReusesSafeTransportAndIsolatesProxy(t *testing.T) {
@@ -137,5 +140,113 @@ func TestServerChan3UIDValidation(t *testing.T) {
 
 	if _, err := newServerChan3(`{"uid":"sctp12345_test-1","sendkey":"sctp-key"}`); err != nil {
 		t.Fatalf("expected valid UID to succeed, got %v", err)
+	}
+}
+
+type fakeResettableCooldown struct {
+	claims int
+	resets int
+	active map[string]bool
+}
+
+func (f *fakeResettableCooldown) TryClaimCooldown(channelID uint, event storage.NotificationEvent, _ time.Duration) (bool, error) {
+	f.claims++
+	key := eventKey(channelID, event)
+	if f.active == nil {
+		f.active = map[string]bool{}
+	}
+	if f.active[key] {
+		return false, nil
+	}
+	f.active[key] = true
+	return true, nil
+}
+
+func (f *fakeResettableCooldown) ResetCooldown(channelID uint, event storage.NotificationEvent) error {
+	f.resets++
+	if f.active != nil {
+		delete(f.active, eventKey(channelID, event))
+	}
+	return nil
+}
+
+func eventKey(id uint, ev storage.NotificationEvent) string {
+	return string(ev) + ":" + string(rune(id))
+}
+
+func TestDispatcherCooldownChecksChannelsFirstAndReleasesOnZeroDelivered(t *testing.T) {
+	defer outbound.SetAllowPrivateTargetsForTest(true)()
+
+	db, err := storage.Open(storage.DBConfig{
+		Driver: storage.DBDriverSQLite,
+		Path:   t.TempDir() + "/notify-cooldown.db",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := storage.AutoMigrate(db); err != nil {
+		t.Fatal(err)
+	}
+	sqlDB, _ := db.DB()
+	defer sqlDB.Close()
+
+	cipher, err := crypto.NewCipher("12345678901234567890123456789012")
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo := storage.NewNotifications(db)
+	cd := &fakeResettableCooldown{}
+	disp := NewDispatcherWithCooldown(repo, cipher, nil, Policy{
+		SecurityAlertCooldown: 15 * time.Minute,
+		SendMaxAttempts:       1,
+	}, cd)
+
+	msg := Message{
+		Event:       storage.EventSecurityAlert,
+		CooldownKey: 42,
+		Subject:     "test",
+		Body:        "body",
+	}
+
+	// 1. No enabled channels -> must NOT claim cooldown.
+	sent, err := disp.DispatchWithStats(context.Background(), msg)
+	if err != nil || sent != 0 || cd.claims != 0 {
+		t.Fatalf("no matching channels should not claim cooldown: sent=%d err=%v claims=%d", sent, err, cd.claims)
+	}
+
+	// 2. Enabled channel fails delivery -> cooldown must be released so subsequent retry succeeds.
+	failFirst := true
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if failFirst {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+
+	enc, err := cipher.Encrypt(`{"url":"` + srv.URL + `"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.CreateChannel(&storage.NotificationChannel{
+		Name:         "hook",
+		Type:         storage.NotifyWebhook,
+		ConfigCipher: enc,
+		Enabled:      true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	sent, err = disp.DispatchWithStats(context.Background(), msg)
+	if err == nil || sent != 0 || cd.claims != 1 || cd.resets != 1 {
+		t.Fatalf("failed delivery should release cooldown: sent=%d err=%v claims=%d resets=%d", sent, err, cd.claims, cd.resets)
+	}
+
+	// Retry after failure succeeds immediately because cooldown was released.
+	failFirst = false
+	sent, err = disp.DispatchWithStats(context.Background(), msg)
+	if err != nil || sent != 1 || cd.claims != 2 || cd.resets != 1 {
+		t.Fatalf("retry after released cooldown should deliver: sent=%d err=%v claims=%d resets=%d", sent, err, cd.claims, cd.resets)
 	}
 }

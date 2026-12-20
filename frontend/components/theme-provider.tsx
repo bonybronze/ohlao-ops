@@ -396,6 +396,26 @@ function ThemeTokens({
       timers.delete(target)
     }
 
+    let rafId = 0
+    const pendingTargets = new Set<HTMLElement>()
+    const flushScrollTargets = () => {
+      rafId = 0
+      const now = Date.now()
+      for (const target of pendingTargets) {
+        if (target.dataset.uiScrolling !== 'true') {
+          target.dataset.uiScrolling = 'true'
+        }
+        const existing = timers.get(target)
+        if (existing) {
+          existing.lastAt = now
+        } else {
+          const timer = window.setTimeout(() => scheduleIdleCleanup(target), SCROLL_IDLE_MS)
+          timers.set(target, { timer, lastAt: now })
+        }
+      }
+      pendingTargets.clear()
+    }
+
     const onScroll = (event: Event) => {
       const target =
         event.target === document || event.target === window
@@ -407,18 +427,19 @@ function ThemeTokens({
       if (target.dataset.uiScrolling !== 'true') {
         target.dataset.uiScrolling = 'true'
       }
-      const existing = timers.get(target)
-      if (existing) {
-        existing.lastAt = Date.now()
-        return
+      pendingTargets.add(target)
+      if (rafId === 0) {
+        rafId = window.requestAnimationFrame(flushScrollTargets)
       }
-      const timer = window.setTimeout(() => scheduleIdleCleanup(target), SCROLL_IDLE_MS)
-      timers.set(target, { timer, lastAt: Date.now() })
     }
 
     window.addEventListener('scroll', onScroll, { capture: true, passive: true })
     return () => {
       window.removeEventListener('scroll', onScroll, { capture: true })
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId)
+      }
+      pendingTargets.clear()
       for (const [node, state] of timers.entries()) {
         window.clearTimeout(state.timer)
         delete node.dataset.uiScrolling

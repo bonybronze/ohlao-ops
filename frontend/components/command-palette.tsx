@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
 import { useTheme } from "next-themes"
+import { findZeroResultSuggestions } from "@ai-design-system/effects"
 import {
   AlertTriangle,
   ArrowLeftRight,
@@ -273,8 +274,11 @@ export function CommandPalette() {
       "/channels/key-hub": ["G", "K"],
       "/channels/models": ["G", "M"],
       "/channels": ["G", "C"],
+      "/rates": ["G", "P"],
       "/scheduler": ["G", "D"],
+      "/analysis": ["G", "B"],
       "/ledger": ["G", "L"],
+      "/security": ["G", "X"],
       "/runtime": ["G", "R"],
       "/status": ["G", "S"],
       "/settings": ["G", ","],
@@ -428,6 +432,16 @@ export function CommandPalette() {
     return allCommands.filter((item) => matchesMultiTokenQuery(item, trimmed))
   }, [allCommands, query])
 
+  const zeroResultSuggestions = useMemo(() => {
+    const trimmed = query.trim()
+    if (!trimmed || filtered.length > 0) return []
+    return findZeroResultSuggestions(trimmed, allCommands, {
+      limit: 4,
+      minScore: 0.25,
+      getText: (item) => [item.title, item.subtitle ?? "", item.keywords],
+    })
+  }, [allCommands, filtered.length, query])
+
   const runCommand = useCallback((cmd: PaletteCommand) => {
     const canonicalID = cmd.id.startsWith("recent:") ? cmd.id.slice(7) : cmd.id
     if (!canonicalID.startsWith("ctx:")) {
@@ -511,11 +525,31 @@ export function CommandPalette() {
 
         <div id="ops-command-palette-list" className="max-h-[400px] overflow-y-auto overscroll-contain p-2">
           {grouped.length === 0 ? (
-            <div className="space-y-3 py-8 text-center">
+            <div className="space-y-3 py-6 text-center">
               <div className="space-y-1">
                 <p className="text-sm font-medium text-foreground">未找到匹配的页面、意图或渠道</p>
                 <p className="text-xs text-muted-foreground">试试输入「止损」「低价」「清理」「排障」「对账」或渠道关键词</p>
               </div>
+              {zeroResultSuggestions.length > 0 ? (
+                <div className="mx-auto max-w-md space-y-1 px-2 text-left">
+                  <p className="px-2 text-[0.75rem] font-medium text-muted-foreground">你是不是想找：</p>
+                  {zeroResultSuggestions.map((item) => {
+                    const Icon = item.icon
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => runCommand(item)}
+                        className="flex w-full cursor-pointer items-center gap-2.5 rounded-md border border-border/60 bg-background/70 px-2.5 py-1.5 text-left transition-colors hover:border-brand/40 hover:bg-accent/60"
+                      >
+                        <Icon className="size-3.5 shrink-0 text-brand" />
+                        <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">{item.title}</span>
+                        <span className="shrink-0 text-[0.7rem] text-muted-foreground">{item.group}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              ) : null}
               <div className="flex flex-wrap items-center justify-center gap-2">
                 {query.trim() ? (
                   <button

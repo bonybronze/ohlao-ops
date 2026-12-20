@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/bejix/upstream-ops/backend/config"
+	"github.com/bejix/upstream-ops/backend/connector"
+	"github.com/bejix/upstream-ops/backend/outbound"
 	"github.com/gin-gonic/gin"
 	"github.com/go-resty/resty/v2"
 )
@@ -78,11 +80,11 @@ func testProxy(c *gin.Context, d *Deps) {
 	providers := make([]proxyIPProvider, len(proxyIPProviders))
 	copy(providers, proxyIPProviders)
 
-	client := resty.New().
-		SetTimeout(15*time.Second).
-		SetHeader("Accept", "application/json").
-		SetProxy(proxyURL)
-	defer client.GetClient().CloseIdleConnections()
+	client := resty.NewWithClient(&http.Client{
+		Timeout:       15 * time.Second,
+		Transport:     connector.PooledProxyTransport(proxyURL),
+		CheckRedirect: outbound.SafeRedirectCheck,
+	}).SetHeader("Accept", "application/json")
 
 	for i := range providers {
 		provider := providers[i]

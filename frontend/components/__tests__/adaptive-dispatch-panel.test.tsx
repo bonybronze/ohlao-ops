@@ -163,7 +163,8 @@ describe('AdaptiveDispatchPanel', () => {
     expect(screen.getByText('日账实测 · 0.70x')).toBeInTheDocument()
     expect(screen.getByText('P20 → P300')).toBeInTheDocument()
 
-    // Switch preset to aggressive and verify threshold hint/state changes and save enables
+    // Expand progressive strategy controls, switch preset to aggressive and verify threshold hint/state changes
+    fireEvent.click(screen.getByRole('button', { name: /策略参数/ }))
     fireEvent.click(screen.getByRole('button', { name: '激进' }))
     expect(screen.getByText(/30s 确认/)).toBeInTheDocument()
 

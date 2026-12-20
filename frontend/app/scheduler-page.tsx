@@ -17,6 +17,7 @@ import { Segmented } from "@/components/ui/segmented"
 import { InstanceDataNotice } from "@/components/monitor/instance-data-notice"
 import { Sub2APIRequiredNotice } from "@/components/monitor/sub2api-required-notice"
 import { apiFetch } from "@/lib/api"
+import { toastWithUndo } from "@/lib/undo-stack"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import {
   useOHLaoAdaptiveDispatch,
@@ -238,14 +239,9 @@ export default function SchedulerPage() {
       if (skipUndoToast) {
         toast.success(`已撤销，${label} 已${result.schedulable ? "恢复调度" : "暂停调度"}`)
       } else {
-        toast.success(`${label} 已${result.schedulable ? "恢复调度" : "暂停调度"}`, {
+        toastWithUndo(`${label} 已${result.schedulable ? "恢复调度" : "暂停调度"}`, {
           duration: 5200,
-          action: {
-            label: "撤销",
-            onClick: () => {
-              void toggleAccountSchedulable({ ...account, schedulable: next }, true)
-            },
-          },
+          undo: () => toggleAccountSchedulable({ ...account, schedulable: next }, true),
         })
       }
       void snapshot.refetch()
@@ -276,14 +272,9 @@ export default function SchedulerPage() {
       if (skipUndoToast) {
         toast.success(`已撤销，${label} 已${result.exempt ? "开启" : "取消"}倍率豁免${restored}`)
       } else {
-        toast.success(`${label} 已${result.exempt ? "开启" : "取消"}倍率豁免${restored}`, {
+        toastWithUndo(`${label} 已${result.exempt ? "开启" : "取消"}倍率豁免${restored}`, {
           duration: 5200,
-          action: {
-            label: "撤销",
-            onClick: () => {
-              void toggleRateGuardExemption({ ...account, rate_guard_exempt: next }, true)
-            },
-          },
+          undo: () => toggleRateGuardExemption({ ...account, rate_guard_exempt: next }, true),
         })
       }
       void snapshot.refetch()

@@ -63,7 +63,7 @@ export function KpiMetricCard({
         disabled={disabled}
         onClick={onClick}
         className={cn(
-          "ops-card-motion ops-surface text-card-foreground flex w-full cursor-pointer flex-col rounded-[var(--ui-panel-radius)] border border-border/70 py-0 text-left shadow-none transition-all",
+          "ops-card-motion ops-surface text-card-foreground flex w-full cursor-pointer flex-col rounded-[var(--ui-panel-radius)] border border-border/70 py-0 text-left shadow-none transition-[color,background-color,border-color,transform,box-shadow]",
           "hover:border-brand/45 hover:bg-accent/35 active:scale-[0.99]",
           "focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
           "disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",

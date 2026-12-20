@@ -7,6 +7,7 @@ import { KeyboardNavigationLayer } from '@/components/keyboard-navigation-layer'
 import { NetworkStatusBanner } from '@/components/network-status-banner'
 import { SearchInput } from '@/components/ui/search-input'
 import { usePageCommands } from '@/lib/page-context-actions'
+import { clearUndoStackForTest, registerUndoAction } from '@/lib/undo-stack'
 
 const mockTriggerRefresh = vi.fn()
 
@@ -184,5 +185,43 @@ describe('CommandPalette', () => {
 
     fireEvent.keyDown(searchInput, { key: 'Enter' })
     expect(screen.getByTestId('current-full')).toHaveTextContent('/channels?q=OllamaCloud')
+  })
+
+  it('triggers global Ctrl+Z undo stack and new G+P / G+X / G+B chords while ignoring editable inputs', () => {
+    clearUndoStackForTest()
+    const undoFn = vi.fn()
+    registerUndoAction('撤销测试动作', undoFn, 5000)
+
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <LocationProbe />
+        <KeyboardNavigationLayer />
+        <SearchInput value="" onChange={vi.fn()} placeholder="搜密钥…" />
+      </MemoryRouter>,
+    )
+
+    // Ctrl+Z inside focused input must NOT consume global undo stack
+    const input = screen.getByPlaceholderText('搜密钥…')
+    input.focus()
+    fireEvent.keyDown(input, { key: 'z', ctrlKey: true })
+    expect(undoFn).not.toHaveBeenCalled()
+
+    // Ctrl+Z outside editable inputs consumes latest global undo action
+    input.blur()
+    fireEvent.keyDown(window, { key: 'z', ctrlKey: true })
+    expect(undoFn).toHaveBeenCalledTimes(1)
+
+    // G + P -> /rates, G + X -> /security, G + B -> /analysis
+    fireEvent.keyDown(window, { key: 'g' })
+    fireEvent.keyDown(window, { key: 'p' })
+    expect(screen.getByTestId('current-path')).toHaveTextContent('/rates')
+
+    fireEvent.keyDown(window, { key: 'g' })
+    fireEvent.keyDown(window, { key: 'x' })
+    expect(screen.getByTestId('current-path')).toHaveTextContent('/security')
+
+    fireEvent.keyDown(window, { key: 'g' })
+    fireEvent.keyDown(window, { key: 'b' })
+    expect(screen.getByTestId('current-path')).toHaveTextContent('/analysis')
   })
 })

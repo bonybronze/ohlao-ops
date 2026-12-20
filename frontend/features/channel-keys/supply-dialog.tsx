@@ -3,6 +3,8 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Skeleton } from "@/components/ui/skeleton"
 import { apiFetch, type ApiError } from "@/lib/api"
 import { relativeTime } from "@/lib/format"
 import type { OHLaoGroupEconomicsRow } from "@/lib/api-types"
@@ -165,7 +167,7 @@ function SupplyDetails({ row, refresh, newAPIBase, readOnly, initialSearch }: Pr
   }, [initialSearch])
   const visible = offers?.filter(o => `${o.channel} ${o.host} ${o.upstream} ${boundBadgeText(o, object)} ${o.block ?? ""} ${o.covered?.join(" ")}`.toLowerCase().includes(search.trim().toLowerCase())) ?? []
   return (
-    <DialogContent className="sm:max-w-3xl">
+    <DialogContent className="max-h-[88vh] overflow-y-auto overscroll-contain sm:max-w-3xl">
       <DialogHeader>
         <DialogTitle>{row.group_name} · 准入与货源</DialogTitle>
         <DialogDescription>按模型核对独立上游。专属价低于毛利线的线路需人工复核。</DialogDescription>
@@ -179,11 +181,21 @@ function SupplyDetails({ row, refresh, newAPIBase, readOnly, initialSearch }: Pr
         {pricing?.reason && <p className="text-warning">{pricing.reason}</p>}
         {!newAPIBase && <p className="text-xs text-muted-foreground">近 7 日钱包成交倍率 · {pricing?.samples ? `${pricing.samples} 笔，P10 ${rate(pricing.p10)} / P50 ${rate(pricing.p50)} / P90 ${rate(pricing.p90)}` : pricing?.history_read ? "暂无样本" : "数据待核"}</p>}
         <div className="flex flex-wrap items-end gap-2">
-          {!newAPIBase && <label className="grid gap-1 text-xs">售价依据
-            <select className="h-9 rounded-md border bg-background px-2" value={mode} onChange={e => setMode(e.target.value)}>
-              <option value="minimum">有效用户最低价</option><option value="default">组默认价</option><option value="manual">手工保底价</option>
-            </select>
-          </label>}
+          {!newAPIBase && (
+            <div className="grid gap-1 text-xs">
+              <span>售价依据</span>
+              <Select value={mode} onValueChange={setMode} disabled={readOnly || busy}>
+                <SelectTrigger className="h-9 w-36 text-xs" aria-label="售价依据">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="minimum">有效用户最低价</SelectItem>
+                  <SelectItem value="default">组默认价</SelectItem>
+                  <SelectItem value="manual">手工保底价</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          )}
           {mode === "manual" && <label className="grid w-24 gap-1 text-xs">保底倍率<Input type="number" min="0" step="any" value={manual} onChange={e => setManual(e.target.value)} /></label>}
           <label className="grid min-w-40 flex-1 gap-1 text-xs">必需模型（逗号分隔）<Input value={required} onChange={e => setRequired(e.target.value)} placeholder={newAPIBase ? "留空按在用渠道模型" : "留空按近 7 日请求"} /></label>
           <Button disabled={readOnly || busy || (mode === "manual" && !(Number(manual) > 0))} onClick={() => void run(save)}>保存规则</Button>
@@ -201,9 +213,27 @@ function SupplyDetails({ row, refresh, newAPIBase, readOnly, initialSearch }: Pr
       </div>
       <p className="text-xs text-muted-foreground">扫描仅读取目录和近 24 小时{object}统计，不发付费探测。入池仅授权所选供应商和销售组，正式放量需另行审批。</p>
       {message && <p role="status" className="text-sm">{message}</p>}
+      {busy && !offers ? (
+        <div className="space-y-2" aria-busy="true">
+          <Skeleton className="h-24 rounded-lg" />
+          <Skeleton className="h-24 rounded-lg" />
+        </div>
+      ) : null}
       {offers && <Input aria-label="筛选货源" placeholder="搜索渠道、上游组、模型或状态" value={search} onChange={e => { setSearch(e.target.value); setLimit(20) }} />}
+      {offers && visible.length === 0 ? (
+        <div className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-xs text-muted-foreground">
+          {search.trim() ? `未找到匹配「${search.trim()}」的货源` : "暂无符合条件的候选货源，可调整必需模型后重新扫描。"}
+          {search.trim() ? (
+            <div className="mt-2">
+              <Button type="button" size="sm" variant="outline" onClick={() => setSearch("")}>清空搜索</Button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
       {visible.slice(0, limit).map(o => {
         const withdraw = o.pool?.state === "ready"
+        const capTooLow = !(Number(cap) >= o.cost)
+        const quotaMissing = Boolean(o.needs_quota && !(Number(quota) > 0))
         return <section className="space-y-2 rounded-lg border p-3 text-xs break-words" key={o.source}>
           <div className="flex flex-wrap items-center gap-2"><strong className="mr-auto text-sm">{o.channel} · {o.upstream}</strong><span>{boundBadgeText(o, object)} {o.key_id && `#${o.key_id}`}</span><strong>{o.cost > 0 ? rate(o.cost) : "成本待核"}</strong></div>
           <p>{o.host || "来源待核"} · {o.independent ? "独立来源" : "已有来源"} · {o.billing?.join(" / ") || "计费待核"} · {o.samples > 0 ? `近 24h ${o.samples} 笔，成功率 ${pct(o.success)}，首字 P95 ${o.p95 == null ? "—" : `${Math.round(o.p95)} ms`}${o.last_request_at ? `（最近 ${relativeTime(o.last_request_at)}）` : ""}` : o.telemetry_known ? "近 24h 无请求" : "近期统计未知"}</p>
@@ -219,11 +249,19 @@ function SupplyDetails({ row, refresh, newAPIBase, readOnly, initialSearch }: Pr
                 : <Button size="sm" disabled={busy} onClick={() => { setChallenge(null); setSelected(o.source) }}>审批放量</Button>
             )}
             {readOnly || o.pool?.state === "serving" || o.pool?.state === "promoting" ? null : withdraw ? <Button variant="outline" size="sm" disabled={busy} onClick={() => void run(() => apply(o, "withdraw"))}>撤回备用标记</Button> : !o.block && o.pool?.state !== "withdrawn" && (selected !== o.source ?
-              <Button variant="outline" size="sm" disabled={busy} onClick={() => { setChallenge(null); setSelected(o.source); setCap(""); setQuota("") }}>{o.pool ? "核实结果" : "授权入池"}</Button> :
-              <div className="flex flex-wrap items-center gap-2"><span>{o.pool ? "仅核实，不重复创建" : o.status === "new_key" ? `新建 Key 和备用${object}` : o.status === "link_key" ? `复用 Key 并建备用${object}` : `复用${object} #${o.account_id}`}</span>
-                {o.needs_quota && <Input className="w-36" type="number" min="0" step="any" aria-label="新 Key 额度（美元）" placeholder="新 Key 额度（美元）" value={quota} onChange={e => setQuota(e.target.value)} />}
-                <Input className="w-32" type="number" step="any" aria-label="折后成本上限" placeholder="折后成本上限" value={cap} onChange={e => setCap(e.target.value)} />
-                <Button size="sm" disabled={busy || (o.needs_quota && !(Number(quota) > 0)) || !(Number(cap) >= o.cost)} onClick={() => void run(() => apply(o, "enroll"))}>确认入池</Button>
+              <Button variant="outline" size="sm" disabled={busy} onClick={() => { setChallenge(null); setSelected(o.source); setCap(o.cost > 0 ? o.cost.toFixed(4) : ""); setQuota("") }}>{o.pool ? "核实结果" : "授权入池"}</Button> :
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2"><span>{o.pool ? "仅核实，不重复创建" : o.status === "new_key" ? `新建 Key 和备用${object}` : o.status === "link_key" ? `复用 Key 并建备用${object}` : `复用${object} #${o.account_id}`}</span>
+                  {o.needs_quota && <Input className="w-36" type="number" min="0" step="any" aria-label="新 Key 额度（美元）" placeholder="新 Key 额度（美元）" value={quota} onChange={e => setQuota(e.target.value)} />}
+                  <Input className="w-32" type="number" step="any" aria-label="折后成本上限" placeholder={o.cost > 0 ? `≥ ${o.cost.toFixed(4)}` : "折后成本上限"} value={cap} onChange={e => setCap(e.target.value)} />
+                  <Button size="sm" disabled={busy || quotaMissing || capTooLow} onClick={() => void run(() => apply(o, "enroll"))}>确认入池</Button>
+                </div>
+                {(quotaMissing || capTooLow) ? (
+                  <p className="text-[0.7rem] text-warning">
+                    {quotaMissing ? "请先填写大于 0 的新 Key 美元额度；" : ""}
+                    {capTooLow ? `折后成本上限需 ≥ 当前报价 ${o.cost.toFixed(4)}× 才可确认入池。` : ""}
+                  </p>
+                ) : null}
               </div>)}
           </>)}
         </section>

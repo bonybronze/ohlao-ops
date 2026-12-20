@@ -1168,11 +1168,19 @@ func applyGuardedAutoAIRecommendations(
 					continue
 				}
 			case "adjust_priority":
-				if ruleState.PlannedPriority < account.Priority && (target < ruleState.PlannedPriority || target >= account.Priority) {
-					continue
-				}
-				if ruleState.PlannedPriority > account.Priority && (target > ruleState.PlannedPriority || target <= account.Priority) {
-					continue
+				switch {
+				case ruleState.PlannedPriority < account.Priority:
+					if target < ruleState.PlannedPriority || target >= account.Priority {
+						continue
+					}
+				case ruleState.PlannedPriority > account.Priority:
+					if target < ruleState.PlannedPriority {
+						continue
+					}
+				default:
+					if target <= account.Priority {
+						continue
+					}
 				}
 			default:
 				continue

@@ -48,6 +48,7 @@ import {
 import { apiFetch } from "@/lib/api"
 import { channelTypeLabel, money, relativeTime } from "@/lib/format"
 import { useMonitorLogs, useOHLaoRuntimeSnapshot } from "@/lib/queries"
+import { toastWithUndo } from "@/lib/undo-stack"
 import { cn, safeExternalURL, safeStorageGet, safeStorageSet } from "@/lib/utils"
 import type {
   Channel,
@@ -153,18 +154,33 @@ export function UpstreamActivityCard({
 
   function dismissAnnouncement(item: UpstreamAnnouncement) {
     const id = announcementReadID(item)
+    const prevRead = readAnnouncements
+    const prevDismissed = dismissedAnnouncements
     if (!readAnnouncements.includes(id)) saveRead([...readAnnouncements, id])
     if (!dismissedAnnouncements.includes(id)) saveDismissed([...dismissedAnnouncements, id])
+    toastWithUndo(`已隐藏公告「${item.title || "上游公告"}」`, {
+      undo: () => {
+        saveRead(prevRead)
+        saveDismissed(prevDismissed)
+        toast.success("已恢复显示该公告")
+      },
+    })
   }
 
   function dismissAllRead() {
+    const prevDismissed = dismissedAnnouncements
     const readSet = new Set(readAnnouncements)
     const next = Array.from(new Set([
       ...dismissedAnnouncements,
       ...announcements.filter((item) => readSet.has(announcementReadID(item))).map(announcementReadID),
     ]))
     saveDismissed(next)
-    toast.success("已读公告已关闭")
+    toastWithUndo("已读公告已关闭", {
+      undo: () => {
+        saveDismissed(prevDismissed)
+        toast.success("已恢复已读公告显示")
+      },
+    })
   }
 
   function markAllRead() {

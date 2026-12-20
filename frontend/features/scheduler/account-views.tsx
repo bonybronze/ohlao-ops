@@ -829,7 +829,7 @@ export function SchedulerStat({
         </div>
         {typeof ratioPct === "number" ? (
           <div className="h-1 w-full overflow-hidden rounded-full bg-muted/60">
-            <div className={cn("h-full rounded-full transition-all", barClass)} style={{ width: `${Math.max(0, Math.min(100, ratioPct))}%` }} />
+            <div className={cn("h-full rounded-full transition-[width,opacity]", barClass)} style={{ width: `${Math.max(0, Math.min(100, ratioPct))}%` }} />
           </div>
         ) : null}
       </CardContent>

@@ -146,6 +146,7 @@ func (s *SecurityStore) UpsertEventWithChange(in SecurityEvent) (*SecurityEvent,
 	var resolvedAt *time.Time
 	acked := false
 	var ackAt *time.Time
+	var notifiedAt *time.Time
 	if exists {
 		status = existing.Status
 		if status == "" {
@@ -161,6 +162,7 @@ func (s *SecurityStore) UpsertEventWithChange(in SecurityEvent) (*SecurityEvent,
 		resolvedAt = existing.ResolvedAt
 		acked = existing.Acknowledged
 		ackAt = existing.AcknowledgedAt
+		notifiedAt = existing.NotifiedAt
 		change.SeverityUpgraded = securitySeverityRank(in.Severity) > securitySeverityRank(existing.Severity)
 		change.Reopened = status == "resolved"
 		if change.Reopened {
@@ -168,6 +170,7 @@ func (s *SecurityStore) UpsertEventWithChange(in SecurityEvent) (*SecurityEvent,
 			resolvedAt = nil
 			acked = false
 			ackAt = nil
+			notifiedAt = nil
 		} else if change.SeverityUpgraded && (status == "acknowledged" || acked) {
 			status = "open"
 			acked = false
@@ -199,6 +202,7 @@ func (s *SecurityStore) UpsertEventWithChange(in SecurityEvent) (*SecurityEvent,
 		{Column: clause.Column{Name: "updated_at"}, Value: now},
 		{Column: clause.Column{Name: "acknowledged"}, Value: acked},
 		{Column: clause.Column{Name: "acknowledged_at"}, Value: ackAt},
+		{Column: clause.Column{Name: "notified_at"}, Value: notifiedAt},
 		{Column: clause.Column{Name: "status"}, Value: status},
 		{Column: clause.Column{Name: "resolved_at"}, Value: resolvedAt},
 	}
@@ -220,6 +224,12 @@ func (s *SecurityStore) UpsertEventWithChange(in SecurityEvent) (*SecurityEvent,
 // ResolveMissingEvents 把本轮扫描中不再出现的 open/acknowledged 事件自动关闭。
 // seen 为当前扫描产出的 fingerprint 集合；返回本次被关闭的事件（供恢复通知使用）。
 func (s *SecurityStore) ResolveMissingEvents(seen map[string]struct{}, now time.Time) ([]SecurityEvent, error) {
+	return s.ResolveMissingEventsWithPrefix(seen, "", now)
+}
+
+// ResolveMissingEventsWithPrefix 仅关闭 fingerprint 以 prefix 开头（prefix 为空时匹配全部）的缺失活跃事件。
+// 当 Sub2API 暂时不可达时传入 "ops_"，避免误关 sub2_* 事件并误发恢复通知。
+func (s *SecurityStore) ResolveMissingEventsWithPrefix(seen map[string]struct{}, prefix string, now time.Time) ([]SecurityEvent, error) {
 	if s == nil || s.db == nil {
 		return nil, nil
 	}
@@ -229,6 +239,9 @@ func (s *SecurityStore) ResolveMissingEvents(seen map[string]struct{}, now time.
 	}
 	var resolved []SecurityEvent
 	for i := range active {
+		if prefix != "" && !strings.HasPrefix(active[i].Fingerprint, prefix) {
+			continue
+		}
 		if _, ok := seen[active[i].Fingerprint]; ok {
 			continue
 		}

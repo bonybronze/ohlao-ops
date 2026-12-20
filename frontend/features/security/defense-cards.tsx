@@ -4,6 +4,7 @@ import { memo } from "react"
 import { Link } from "react-router-dom"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
+import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 import type { SecurityCategory, SecurityOverviewResponse } from "@/lib/api-types"
 import {
@@ -15,10 +16,26 @@ import {
 
 export const SecurityHeroSummary = memo(function SecurityHeroSummary({
   data,
+  loading = false,
 }: {
   data?: SecurityOverviewResponse | null
+  loading?: boolean
 }) {
-  const score = data?.score ?? 100
+  if (loading && !data) {
+    return (
+      <Card className="ops-kpi-hero rounded-[var(--ui-panel-radius)] border py-0 shadow-none" aria-busy="true">
+        <CardContent className="flex items-center gap-4 p-3.5">
+          <Skeleton className="size-16 shrink-0 rounded-[var(--ui-panel-radius)]" />
+          <div className="min-w-0 flex-1 space-y-2">
+            <Skeleton className="h-5 w-44" />
+            <Skeleton className="h-5 w-72" />
+          </div>
+        </CardContent>
+      </Card>
+    )
+  }
+  if (!data) return null
+  const score = data.score ?? 100
 
   return (
     <Card className="ops-kpi-hero ops-card-motion rounded-[var(--ui-panel-radius)] border py-0 shadow-none">

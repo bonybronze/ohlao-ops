@@ -107,7 +107,7 @@
   --chart-1: #0e63e5;
   --chart-2: #0ea5e9;
   --chart-3: #10b981;
-  --chart-4: #6366f1;
+  --chart-4: var(--ui-accent);
   --chart-5: #f59e0b;
 }
 
@@ -208,7 +208,7 @@
   --chart-2: #52525b;
   --chart-3: #10b981;
   --chart-4: #f59e0b;
-  --chart-5: #6366f1;
+  --chart-5: var(--ui-accent);
 }
 
 .ui-theme[data-ui-palette='neutral-black'][data-ui-mode='dark'] {
@@ -235,7 +235,7 @@
   --chart-1: #355ae8;
   --chart-2: #38bdf8;
   --chart-3: #10b981;
-  --chart-4: #8b5cf6;
+  --chart-4: var(--ui-accent);
   --chart-5: #f59e0b;
 }
 

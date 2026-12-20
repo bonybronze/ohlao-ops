@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/bejix/upstream-ops/backend/notify"
 	"github.com/bejix/upstream-ops/backend/storage"
@@ -118,14 +119,56 @@ func normalizeSubscriptions(raw string) (string, error) {
 	return string(out), nil
 }
 
+// mergeNotifyConfigJSON merges non-empty incoming config fields over an existing
+// decrypted JSON config so partial edits (with blank secret placeholders) never
+// wipe stored credentials such as bot_token, url, webhook_url, secret, password, or sendkey.
+func mergeNotifyConfigJSON(existingRaw, incomingRaw string, sameType bool) (string, error) {
+	var incoming map[string]any
+	if err := json.Unmarshal([]byte(incomingRaw), &incoming); err != nil {
+		return "", err
+	}
+	if incoming == nil {
+		return "", errors.New("config must be a JSON object")
+	}
+	merged := make(map[string]any, len(incoming))
+	if sameType && strings.TrimSpace(existingRaw) != "" {
+		var existing map[string]any
+		if err := json.Unmarshal([]byte(existingRaw), &existing); err == nil && existing != nil {
+			for k, v := range existing {
+				merged[k] = v
+			}
+		}
+	}
+	for k, v := range incoming {
+		if v == nil {
+			continue
+		}
+		if s, ok := v.(string); ok && strings.TrimSpace(s) == "" {
+			if _, hasExisting := merged[k]; hasExisting {
+				continue
+			}
+		}
+		merged[k] = v
+	}
+	out, err := json.Marshal(merged)
+	if err != nil {
+		return "", err
+	}
+	return string(out), nil
+}
+
 func createNotifyChannel(c *gin.Context, d *Deps) {
 	var in notifyChannelInput
 	if err := c.ShouldBindJSON(&in); err != nil {
 		fail(c, http.StatusBadRequest, err)
 		return
 	}
-	if in.Config == "" {
+	if strings.TrimSpace(in.Config) == "" {
 		fail(c, http.StatusBadRequest, errors.New("config is required"))
+		return
+	}
+	if _, err := notify.Build(&storage.NotificationChannel{Type: in.Type}, in.Config); err != nil {
+		fail(c, http.StatusBadRequest, err)
 		return
 	}
 	subs, err := normalizeSubscriptions(in.Subscriptions)
@@ -174,13 +217,36 @@ func updateNotifyChannel(c *gin.Context, d *Deps) {
 		fail(c, http.StatusBadRequest, err)
 		return
 	}
+	sameType := ch.Type == in.Type
+	existingRaw := ""
+	if ch.ConfigCipher != "" {
+		existingRaw, err = d.Cipher.Decrypt(ch.ConfigCipher)
+		if err != nil && strings.TrimSpace(in.Config) == "" {
+			fail(c, http.StatusInternalServerError, err)
+			return
+		}
+	}
+	var finalConfig string
+	if strings.TrimSpace(in.Config) != "" {
+		finalConfig, err = mergeNotifyConfigJSON(existingRaw, in.Config, sameType)
+		if err != nil {
+			fail(c, http.StatusBadRequest, err)
+			return
+		}
+	} else {
+		finalConfig = existingRaw
+	}
+	if _, err := notify.Build(&storage.NotificationChannel{Type: in.Type}, finalConfig); err != nil {
+		fail(c, http.StatusBadRequest, err)
+		return
+	}
 	ch.Name = in.Name
 	ch.Type = in.Type
 	ch.Enabled = in.Enabled
 	ch.ProxyEnabled = in.ProxyEnabled
 	ch.Subscriptions = subs
-	if in.Config != "" {
-		cipherCfg, err := d.Cipher.Encrypt(in.Config)
+	if strings.TrimSpace(in.Config) != "" {
+		cipherCfg, err := d.Cipher.Encrypt(finalConfig)
 		if err != nil {
 			fail(c, http.StatusInternalServerError, err)
 			return

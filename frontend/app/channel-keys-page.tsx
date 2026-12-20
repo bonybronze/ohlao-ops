@@ -191,13 +191,23 @@ function ChannelKeyWorkspace() {
   const [bulkDeleteRunning, setBulkDeleteRunning] = useState(false)
   const [bulkDeleteProgress, setBulkDeleteProgress] = useState<BulkRunResult | null>(null)
 
+  const workspaceAbortRef = useRef<AbortController | null>(null)
+  const workspaceSeqRef = useRef(0)
+
   const loadWorkspace = useCallback(async (channelID: number, syncRates = false) => {
+    workspaceAbortRef.current?.abort()
+    const controller = new AbortController()
+    workspaceAbortRef.current = controller
+    const seq = ++workspaceSeqRef.current
     if (syncRates) setSyncingRates(true)
     else setLoading(true)
     setError(null)
     try {
       const suffix = syncRates ? "?sync_rates=1" : ""
-      const res = await apiFetch<ChannelKeyWorkspaceResponse>(`/channels/${channelID}/keys-workspace${suffix}`)
+      const res = await apiFetch<ChannelKeyWorkspaceResponse>(`/channels/${channelID}/keys-workspace${suffix}`, {
+        signal: controller.signal,
+      })
+      if (controller.signal.aborted || seq !== workspaceSeqRef.current) return
       setWorkspace(res)
       setSelectedKeyIDs((prev) => prev.filter((id) => res.items.some((item) => item.id === id)))
       if (syncRates) {
@@ -209,11 +219,18 @@ function ChannelKeyWorkspace() {
       }
     } catch (e) {
       const err = e as Error
+      if (err?.name === "AbortError" || controller.signal.aborted || seq !== workspaceSeqRef.current) return
       setError(err.message || "加载渠道密钥失败")
     } finally {
-      setLoading(false)
-      setSyncingRates(false)
+      if (seq === workspaceSeqRef.current) {
+        setLoading(false)
+        setSyncingRates(false)
+      }
     }
+  }, [])
+
+  useEffect(() => () => {
+    workspaceAbortRef.current?.abort()
   }, [])
 
   const manualRefreshTick = useManualRefreshTick()

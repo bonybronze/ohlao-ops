@@ -172,4 +172,32 @@ func TestLoadAppliesNotificationRiskDefaults(t *testing.T) {
 	if cfg.Notifications.BalanceBurnRateEnabled || cfg.Notifications.ActiveGroupBalanceRiskEnabled {
 		t.Fatalf("new paid-channel risk alerts must require explicit enablement: %#v", cfg.Notifications)
 	}
+	if cfg.Notifications.SecurityAlertCooldownMinutes != 15 {
+		t.Fatalf("SecurityAlertCooldownMinutes = %d, want 15", cfg.Notifications.SecurityAlertCooldownMinutes)
+	}
+}
+
+func TestModelPlazaCronDefaultAndExplicitDisable(t *testing.T) {
+	// Unset modelPlazaCron defaults to hourly schedule.
+	cfgDefault, err := LoadFile(filepath.Join(t.TempDir(), "missing.yaml"))
+	if err != nil {
+		t.Fatalf("LoadFile default: %v", err)
+	}
+	if cfgDefault.Scheduler.ModelPlazaCron != "0 41 * * * *" {
+		t.Fatalf("default ModelPlazaCron = %q, want 0 41 * * * *", cfgDefault.Scheduler.ModelPlazaCron)
+	}
+
+	// Explicit empty string disables automatic model plaza sync and survives Save + LoadFile.
+	path := filepath.Join(t.TempDir(), "disabled.yaml")
+	cfgDefault.Scheduler.ModelPlazaCron = ""
+	if err := Save(path, cfgDefault); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	loaded, err := LoadFile(path)
+	if err != nil {
+		t.Fatalf("LoadFile disabled: %v", err)
+	}
+	if loaded.Scheduler.ModelPlazaCron != "" {
+		t.Fatalf("explicit empty ModelPlazaCron was clobbered to %q", loaded.Scheduler.ModelPlazaCron)
+	}
 }

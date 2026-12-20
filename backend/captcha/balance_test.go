@@ -12,10 +12,12 @@ import (
 
 	"github.com/bejix/upstream-ops/backend/config"
 	"github.com/bejix/upstream-ops/backend/crypto"
+	"github.com/bejix/upstream-ops/backend/outbound"
 	"github.com/bejix/upstream-ops/backend/storage"
 )
 
 func TestFetchBalance(t *testing.T) {
+	defer outbound.SetAllowPrivateTargetsForTest(true)()
 	var gotPath string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotPath = r.URL.Path
@@ -39,6 +41,7 @@ func TestFetchBalance(t *testing.T) {
 }
 
 func TestFetchBalanceYesCaptchaUnit(t *testing.T) {
+	defer outbound.SetAllowPrivateTargetsForTest(true)()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"errorId":0,"balance":1071810}`))
 	}))
@@ -57,6 +60,7 @@ func TestFetchBalanceYesCaptchaUnit(t *testing.T) {
 }
 
 func TestFetchBalanceReturnsProviderError(t *testing.T) {
+	defer outbound.SetAllowPrivateTargetsForTest(true)()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"errorId":1,"errorCode":"ERROR_KEY_DOES_NOT_EXIST","errorDescription":"bad key"}`))
 	}))
@@ -72,6 +76,7 @@ func TestFetchBalanceReturnsProviderError(t *testing.T) {
 }
 
 func TestRefreshAllBalancesWithProxySkipsDisabled(t *testing.T) {
+	defer outbound.SetAllowPrivateTargetsForTest(true)()
 	var hits atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		hits.Add(1)
@@ -137,5 +142,27 @@ func TestRefreshAllBalancesWithProxySkipsDisabled(t *testing.T) {
 	}
 	if hits.Load() != 1 || len(results) != 1 || results[0].Config.Name != "enabled-solver" {
 		t.Fatalf("expected only enabled-solver refreshed once, got hits=%d results=%+v", hits.Load(), results)
+	}
+}
+
+func TestCaptchaEndpointBlocksSSRFWhenProxyDisabled(t *testing.T) {
+	defer outbound.SetAllowPrivateTargetsForTest(false)()
+
+	for _, bad := range []string{
+		"http://127.0.0.1:8080",
+		"http://169.254.169.254/latest/meta-data",
+		"http://localhost:9000",
+		"file:///etc/passwd",
+	} {
+		cfg := &storage.CaptchaConfig{
+			Type:     storage.CaptchaTwoCaptcha,
+			Endpoint: bad,
+		}
+		if _, err := BuildWithProxy(cfg, "key", ""); err == nil {
+			t.Fatalf("BuildWithProxy unexpectedly allowed SSRF endpoint %q", bad)
+		}
+		if _, err := FetchBalanceWithProxy(context.Background(), cfg, "key", ""); err == nil {
+			t.Fatalf("FetchBalanceWithProxy unexpectedly allowed SSRF endpoint %q", bad)
+		}
 	}
 }

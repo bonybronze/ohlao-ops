@@ -64,7 +64,7 @@ func registerOHLao(g *gin.RouterGroup, d *Deps) {
 	g.PUT("/ohlao/daily-accounting-closures/:id", func(c *gin.Context) { ohlaoUpdateDailyAccountingClosure(c, d) })
 	g.POST("/ohlao/daily-accounting-closures/:id/raw-snapshot", func(c *gin.Context) { ohlaoSaveDailyAccountingRawSnapshot(c, d) })
 	g.POST("/ohlao/daily-accounting-closures/:id/adopt-raw", func(c *gin.Context) { ohlaoAdoptDailyAccountingRawSnapshot(c, d) })
-	g.PATCH("/ohlao/groups/rate", ohlaoSetGroupRate)
+	g.PATCH("/ohlao/groups/rate", func(c *gin.Context) { ohlaoSetGroupRate(c, d) })
 	g.PATCH("/ohlao/scheduler/accounts/:id/priority", ohlaoSetAccountPriority)
 	g.PATCH("/ohlao/scheduler/accounts/:id/active", ohlaoSetAccountActive)
 	g.POST("/ohlao/scheduler/groups/:id/check-accounts", func(c *gin.Context) { ohlaoCheckSchedulerGroupAccounts(c, d) })

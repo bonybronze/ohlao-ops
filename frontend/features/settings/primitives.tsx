@@ -189,7 +189,7 @@ export function SystemSettingsScopeTabs({
                 title={entry.hint}
                 onClick={() => handleSelectEntry(entry)}
                 className={cn(
-                  "group inline-flex shrink-0 items-center gap-1.5 rounded-[var(--ui-radius)] border px-2.5 py-1.5 text-xs font-medium transition-all",
+                  "group inline-flex shrink-0 items-center gap-1.5 rounded-[var(--ui-radius)] border px-2.5 py-1.5 text-xs font-medium transition-colors",
                   active
                     ? "border-brand/35 bg-brand text-brand-foreground shadow-xs"
                     : "border-transparent bg-transparent text-muted-foreground hover:border-border/70 hover:bg-background/70 hover:text-foreground",
@@ -228,7 +228,7 @@ export function SystemSettingsScopeTabs({
                       type="button"
                       onClick={() => handleSelectEntry(entry)}
                       className={cn(
-                        "group flex w-full items-start gap-2.5 rounded-[var(--ui-radius)] border px-2.5 py-2 text-left transition-all",
+                        "group flex w-full items-start gap-2.5 rounded-[var(--ui-radius)] border px-2.5 py-2 text-left transition-colors",
                         active
                           ? "border-brand/30 bg-brand/10 text-foreground shadow-2xs"
                           : "border-transparent bg-transparent text-muted-foreground hover:border-border/60 hover:bg-background/60 hover:text-foreground",

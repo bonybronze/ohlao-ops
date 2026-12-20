@@ -113,7 +113,7 @@ export function KeyHubPanel({
   newAPI?: boolean
   onSupply?: () => void
   initialSearch?: string
-  onOpenChannel: (channelID: number) => void
+  onOpenChannel: (channelID: number, keyQuery?: string) => void
 }) {
   const [data, setData] = useState<OHLaoKeyHubOverview | null>(null)
   const [loading, setLoading] = useState(true)
@@ -683,7 +683,7 @@ export function KeyHubPanel({
                               size="sm"
                               variant="ghost"
                               className="h-8 gap-1 rounded-[var(--ui-radius)] px-2 text-xs"
-                              onClick={() => onOpenChannel(item.channel_id)}
+                              onClick={() => onOpenChannel(item.channel_id, item.key_name || undefined)}
                             >
                               管理
                               <ArrowUpRight className="size-3.5" />

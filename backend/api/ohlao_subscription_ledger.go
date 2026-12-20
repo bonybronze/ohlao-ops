@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/lib/pq"
 )
 
 // The subscription ledger deliberately has no profit field. A package sale is
@@ -167,14 +168,32 @@ func ohlaoSubscriptionLedger(c *gin.Context, d *Deps) {
 	paymentRows, err := db.QueryContext(ctx, `
 		select
 			to_char(completed_at at time zone 'Asia/Shanghai', 'YYYY-MM-DD') as business_date,
-			coalesce(sum(greatest(amount - coalesce(refund_amount, 0), 0)), 0),
+			coalesce(sum(case
+				when amount > 0 and coalesce(refund_amount, 0) > 0 then
+					round(greatest(coalesce(pay_amount, amount), 0) * greatest(amount - coalesce(refund_amount, 0), 0) / amount, 2)
+				else greatest(coalesce(pay_amount, amount), 0)
+			end), 0),
 			count(*)
 		from payment_orders
-		where upper(status) = 'COMPLETED'
+		where upper(status) in ('COMPLETED', 'PARTIALLY_REFUNDED')
 		  and lower(coalesce(order_type, 'balance')) = 'subscription'
 		  and completed_at >= $1 and completed_at < $2
 		group by 1
 	`, r.Start, r.End)
+	var pgErr *pq.Error
+	if errors.As(err, &pgErr) && pgErr.Code == "42703" {
+		paymentRows, err = db.QueryContext(ctx, `
+			select
+				to_char(completed_at at time zone 'Asia/Shanghai', 'YYYY-MM-DD') as business_date,
+				coalesce(sum(greatest(amount - coalesce(refund_amount, 0), 0)), 0),
+				count(*)
+			from payment_orders
+			where upper(status) in ('COMPLETED', 'PARTIALLY_REFUNDED')
+			  and lower(coalesce(order_type, 'balance')) = 'subscription'
+			  and completed_at >= $1 and completed_at < $2
+			group by 1
+		`, r.Start, r.End)
+	}
 	if err != nil {
 		fail(c, http.StatusBadGateway, err)
 		return
@@ -240,17 +259,42 @@ func ohlaoSubscriptionLedger(c *gin.Context, d *Deps) {
 			po.plan_id,
 			po.subscription_group_id,
 			coalesce(sp.name, ''),
-			po.amount,
-			coalesce(po.refund_amount, 0),
+			greatest(coalesce(po.pay_amount, po.amount), 0),
+			case
+				when po.amount > 0 and coalesce(po.refund_amount, 0) > 0 then
+					round(greatest(coalesce(po.pay_amount, po.amount), 0) - round(greatest(coalesce(po.pay_amount, po.amount), 0) * greatest(po.amount - coalesce(po.refund_amount, 0), 0) / po.amount, 2), 2)
+				else 0
+			end,
 			po.completed_at
 		from payment_orders po
 		left join subscription_plans sp on sp.id = po.plan_id
-		where upper(po.status) = 'COMPLETED'
+		where upper(po.status) in ('COMPLETED', 'PARTIALLY_REFUNDED')
 		  and lower(coalesce(po.order_type, 'balance')) = 'subscription'
 		  and po.completed_at >= $1 and po.completed_at < $2
 		order by po.completed_at desc, po.id desc
 		limit 2000
 	`, r.Start, r.End)
+	var ordersPGErr *pq.Error
+	if errors.As(err, &ordersPGErr) && ordersPGErr.Code == "42703" {
+		ordersRows, err = db.QueryContext(ctx, `
+			select
+				po.id,
+				coalesce(po.user_email, ''),
+				po.plan_id,
+				po.subscription_group_id,
+				coalesce(sp.name, ''),
+				po.amount,
+				coalesce(po.refund_amount, 0),
+				po.completed_at
+			from payment_orders po
+			left join subscription_plans sp on sp.id = po.plan_id
+			where upper(po.status) in ('COMPLETED', 'PARTIALLY_REFUNDED')
+			  and lower(coalesce(po.order_type, 'balance')) = 'subscription'
+			  and po.completed_at >= $1 and po.completed_at < $2
+			order by po.completed_at desc, po.id desc
+			limit 2000
+		`, r.Start, r.End)
+	}
 	if err != nil {
 		fail(c, http.StatusBadGateway, err)
 		return

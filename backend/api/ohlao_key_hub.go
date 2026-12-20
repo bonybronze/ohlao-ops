@@ -902,6 +902,7 @@ func resolveEffectiveRatioForUpstreamGroup(d *Deps, ch storage.Channel, groupNam
 	if localQuotaCNY > 0 {
 		factor = qRate / localQuotaCNY
 	}
+	factor *= connector.RechargeCostFactor(ch.RechargeMultiplier, ch.RechargeMultiplierMode)
 	eff := math.Round(sn.Ratio*factor*10000) / 10000
 	return &eff
 }

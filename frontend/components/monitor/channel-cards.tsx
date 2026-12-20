@@ -65,6 +65,7 @@ import { useChannels, useChannelRates, useOwnedSites, useRateChanges } from "@/l
 import { apiFetch } from "@/lib/api"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import { usePageCommands, type PageContextCommand } from "@/lib/page-context-actions"
+import { toastWithUndo } from "@/lib/undo-stack"
 import { useTriggerRefresh } from "@/lib/refresh-context"
 import { useManualRefresh } from "@/lib/use-manual-refresh"
 import { buildManagedSites } from "@/features/operations/shared"
@@ -733,7 +734,7 @@ function SyncProgressStrip({ state }: { state: ChannelSyncState }) {
         // 入场：上方滑入 + 淡入
         "animate-in fade-in slide-in-from-top-1 duration-300",
         // 出场：和 scheduleHide 里的 500ms 对齐
-        "transition-all duration-500 ease-out",
+        "transition-[width,opacity] duration-500 ease-out",
         state.fading ? "-translate-y-0.5 opacity-0" : "opacity-100",
       )}
     >
@@ -1286,26 +1287,23 @@ export function ChannelCards({
       void apiFetch(`/channels/${channel.id}/${nextAction}`, { method: "POST" })
         .then(() => {
           refresh()
-          toast.success(`已${wasEnabled ? "暂停" : "开启"}渠道「${channel.name}」监控`, {
+          toastWithUndo(`已${wasEnabled ? "暂停" : "开启"}渠道「${channel.name}」监控`, {
             duration: 5200,
-            action: {
-              label: "撤销",
-              onClick: () => {
-                applyOptimisticMonitor(channel.id, wasEnabled)
-                setBusyAction(`toggle-${channel.id}`)
-                void apiFetch(`/channels/${channel.id}/${undoAction}`, { method: "POST" })
-                  .then(() => {
-                    refresh()
-                    toast.success(`已撤销，恢复渠道「${channel.name}」原监控状态`)
-                  })
-                  .catch((err) => {
-                    rollbackOptimisticMonitor(channel.id, nextEnabled)
-                    toast.error(err instanceof Error ? err.message : "撤销失败")
-                  })
-                  .finally(() => {
-                    setBusyAction((cur) => (cur === `toggle-${channel.id}` ? null : cur))
-                  })
-              },
+            undo: () => {
+              applyOptimisticMonitor(channel.id, wasEnabled)
+              setBusyAction(`toggle-${channel.id}`)
+              void apiFetch(`/channels/${channel.id}/${undoAction}`, { method: "POST" })
+                .then(() => {
+                  refresh()
+                  toast.success(`已撤销，恢复渠道「${channel.name}」原监控状态`)
+                })
+                .catch((err) => {
+                  rollbackOptimisticMonitor(channel.id, nextEnabled)
+                  toast.error(err instanceof Error ? err.message : "撤销失败")
+                })
+                .finally(() => {
+                  setBusyAction((cur) => (cur === `toggle-${channel.id}` ? null : cur))
+                })
             },
           })
         })
@@ -2005,47 +2003,6 @@ const ChannelCardItem = memo(function ChannelCardItem({
           />
           {c.monitor_enabled ? "同步" : "手动同步"}
         </Button>
-        {supportsSessionLogin ? (
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-1 text-xs"
-            disabled={syncRunning || anySyncRunning}
-            onClick={() => onSync(c, "test-login")}
-          >
-            <LogIn className="size-3" />
-            {"测试登录"}
-          </Button>
-        ) : null}
-        <Button
-          variant="outline"
-          size="sm"
-          className="gap-1 text-xs"
-          onClick={() => onOpenRechargeHistory(c)}
-        >
-          <History className="size-3" />
-          {"记录"}
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          className="gap-1 text-xs"
-          onClick={() => onOpenRecharge(c)}
-        >
-          <CreditCard className="size-3" />
-          {"打开充值"}
-        </Button>
-        {supportsRedeem ? (
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-1 text-xs"
-            onClick={() => onOpenRedeem(c)}
-          >
-            <Gift className="size-3" />
-            {"兑换"}
-          </Button>
-        ) : null}
         {supportsKeys ? (
           <Button
             variant="outline"
@@ -2057,6 +2014,15 @@ const ChannelCardItem = memo(function ChannelCardItem({
             {"密钥"}
           </Button>
         ) : null}
+        <Button
+          variant="outline"
+          size="sm"
+          className="gap-1 text-xs"
+          onClick={() => onOpenRecharge(c)}
+        >
+          <CreditCard className="size-3" />
+          {"打开充值"}
+        </Button>
       </div>
 
       <SyncProgressStrip state={syncState ?? emptySyncState()} />
@@ -2090,8 +2056,39 @@ const ChannelCardItem = memo(function ChannelCardItem({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-44">
+              {supportsRedeem ? (
+                <DropdownMenuItem
+                  onSelect={(e) => {
+                    e.preventDefault()
+                    onOpenRedeem(c)
+                  }}
+                >
+                  <Gift className="size-3.5" />
+                  {"兑换卡密"}
+                </DropdownMenuItem>
+              ) : null}
+              <DropdownMenuItem
+                onSelect={(e) => {
+                  e.preventDefault()
+                  onOpenRechargeHistory(c)
+                }}
+              >
+                <History className="size-3.5" />
+                {"充值记录"}
+              </DropdownMenuItem>
               {supportsSessionLogin ? (
                 <>
+                  <DropdownMenuItem
+                    disabled={syncRunning || anySyncRunning}
+                    onSelect={(e) => {
+                      e.preventDefault()
+                      onSync(c, "test-login")
+                    }}
+                  >
+                    <LogIn className="size-3.5" />
+                    {"测试登录"}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
                   <DropdownMenuItem
                     disabled={clearLoginBusy}
                     onSelect={(e) => {
@@ -2102,9 +2099,9 @@ const ChannelCardItem = memo(function ChannelCardItem({
                     <XCircle className="size-3.5" />
                     {"清空登录信息"}
                   </DropdownMenuItem>
-                  <DropdownMenuSeparator />
                 </>
               ) : null}
+              <DropdownMenuSeparator />
               <DropdownMenuItem
                 variant="destructive"
                 disabled={deleteBusy}

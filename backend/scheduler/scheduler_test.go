@@ -197,3 +197,34 @@ func TestSchedulerStopCancelsRunningJobContext(t *testing.T) {
 		t.Fatal("scheduler.Stop did not return promptly")
 	}
 }
+
+func TestSchedulerDoesNotArmModelPlazaBootTimerOnStartError(t *testing.T) {
+	s := New(
+		config.SchedulerConfig{
+			ModelPlazaCron: "0 41 * * * *",
+			RateGuardCron:  "not-a-valid-cron",
+		},
+		&monitor.Service{},
+		nil,
+		nil,
+		nil,
+		nil,
+		nil,
+		nil,
+		config.ProxyConfig{},
+		slog.New(slog.NewTextHandler(io.Discard, nil)),
+	)
+	s.ConfigureModelPlazaSync(func(context.Context) error { return nil })
+	s.ConfigureRateGuard(func(context.Context) error { return nil })
+
+	if err := s.Start(); err == nil {
+		t.Fatal("expected Start to fail on invalid RateGuardCron")
+	}
+	s.modelPlazaMu.Lock()
+	timer := s.modelPlazaBootTimer
+	s.modelPlazaMu.Unlock()
+	if timer != nil {
+		timer.Stop()
+		t.Fatal("modelPlazaBootTimer must not be armed when Start fails")
+	}
+}

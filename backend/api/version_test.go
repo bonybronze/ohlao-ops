@@ -100,6 +100,7 @@ func TestVersionEndpointExplainsPrivateRepoToken(t *testing.T) {
 
 func withGitHubReleaseServer(t *testing.T, status int, body string) {
 	t.Helper()
+	t.Cleanup(SetAllowPrivateOutboundForTest(true))
 	resetVersionCache()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -139,6 +140,7 @@ func requestVersion(t *testing.T) versionResponse {
 
 func TestVersionEndpointCachesAndProtectsForce(t *testing.T) {
 	gin.SetMode(gin.TestMode)
+	t.Cleanup(SetAllowPrivateOutboundForTest(true))
 	resetVersionCache()
 
 	var hits atomic.Int32
@@ -203,6 +205,7 @@ func TestVersionEndpointCachesAndProtectsForce(t *testing.T) {
 
 func TestVersionEndpointSingleflightCoalescesConcurrentRequests(t *testing.T) {
 	gin.SetMode(gin.TestMode)
+	t.Cleanup(SetAllowPrivateOutboundForTest(true))
 	resetVersionCache()
 
 	var hits atomic.Int32
@@ -264,6 +267,7 @@ func TestVersionEndpointSingleflightCoalescesConcurrentRequests(t *testing.T) {
 
 func TestVersionEndpointSingleflightLeaderCancelDoesNotPoisonWaitersOrCache(t *testing.T) {
 	gin.SetMode(gin.TestMode)
+	t.Cleanup(SetAllowPrivateOutboundForTest(true))
 	resetVersionCache()
 
 	var hits atomic.Int32

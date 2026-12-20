@@ -7,9 +7,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"strings"
 	"sync"
+	"time"
 
+	"github.com/bejix/upstream-ops/backend/connector"
+	"github.com/bejix/upstream-ops/backend/outbound"
 	"github.com/bejix/upstream-ops/backend/storage"
+	"github.com/go-resty/resty/v2"
 )
 
 // Provider 打码平台抽象。所有实现都返回可作为 Turnstile token 的字符串。
@@ -37,9 +43,44 @@ type Config struct {
 type Factory func(Config) Provider
 
 var (
-	mu       sync.RWMutex
-	registry = map[storage.CaptchaProviderType]Factory{}
+	mu                             sync.RWMutex
+	registry                       = map[storage.CaptchaProviderType]Factory{}
+	captchaDirectSafeTransportOnce sync.Once
+	captchaDirectSafeTransport     *http.Transport
 )
+
+func captchaDirectTransport() *http.Transport {
+	captchaDirectSafeTransportOnce.Do(func() {
+		captchaDirectSafeTransport = outbound.NewSafeTransport(10*time.Second, 10*time.Second, 20*time.Second)
+	})
+	return captchaDirectSafeTransport
+}
+
+func newCaptchaHTTPClient(proxyURL string, timeout time.Duration) *resty.Client {
+	if timeout <= 0 {
+		timeout = 30 * time.Second
+	}
+	transport := captchaDirectTransport()
+	if trimmed := strings.TrimSpace(proxyURL); trimmed != "" {
+		transport = connector.PooledProxyTransport(trimmed)
+	}
+	return resty.NewWithClient(&http.Client{
+		Timeout:       timeout,
+		Transport:     transport,
+		CheckRedirect: outbound.SafeRedirectCheck,
+	})
+}
+
+func setCaptchaClientProxy(client *resty.Client, proxyURL string) {
+	if client == nil {
+		return
+	}
+	if trimmed := strings.TrimSpace(proxyURL); trimmed != "" {
+		client.SetTransport(connector.PooledProxyTransport(trimmed))
+		return
+	}
+	client.SetTransport(captchaDirectTransport())
+}
 
 // Register 在 init() 中注册具体的打码 provider。
 func Register(t storage.CaptchaProviderType, f Factory) {
@@ -57,13 +98,19 @@ func BuildWithProxy(cfg *storage.CaptchaConfig, apiKey string, proxyURL string) 
 	if cfg == nil {
 		return nil, errors.New("captcha config is nil")
 	}
+	endpoint := strings.TrimSpace(cfg.Endpoint)
+	if endpoint != "" {
+		if _, err := outbound.ValidateOutboundURL(endpoint); err != nil {
+			return nil, fmt.Errorf("invalid captcha endpoint: %w", err)
+		}
+	}
 	mu.RLock()
 	defer mu.RUnlock()
 	f, ok := registry[cfg.Type]
 	if !ok {
 		return nil, fmt.Errorf("unknown captcha provider: %s", cfg.Type)
 	}
-	p := f(Config{APIKey: apiKey, Endpoint: cfg.Endpoint, Extra: cfg.Extra, ProxyURL: proxyURL})
+	p := f(Config{APIKey: apiKey, Endpoint: endpoint, Extra: cfg.Extra, ProxyURL: proxyURL})
 	if proxyURL != "" {
 		if setter, ok := p.(ProxySetter); ok {
 			setter.SetProxy(proxyURL)

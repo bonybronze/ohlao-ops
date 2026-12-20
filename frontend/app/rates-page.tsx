@@ -79,7 +79,7 @@ export default function RatesPage() {
       <div className="space-y-4">
         <Sub2APIRequiredNotice
           feature="倍率守护与主站分组比对"
-          description="倍率守护需要对比主站分组倍率与上游渠道实际倍率（支持自动暂停倒挂关系与恢复）。纯上游监控模式下，您可以在「渠道管理」中直接查看各渠道采集倍率。"
+          description="接入 Sub2API 后启用主站倍率比对与倒挂守卫；纯上游模式下可在渠道管理查看倍率。"
         />
       </div>
     )

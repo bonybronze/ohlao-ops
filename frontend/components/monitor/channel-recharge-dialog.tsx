@@ -395,7 +395,7 @@ export function ChannelRechargeDialog({
           is_mobile: info?.alipay_force_qrcode && selectedMethod.type === "alipay" ? false : isMobile,
         }),
       })
-      if (result.mode === "redirect" && result.pay_url) {
+      if ((result.mode === "redirect" || result.mode === "url") && result.pay_url) {
         const safePayURL = safeExternalURL(result.pay_url)
         if (!safePayURL) {
           throw new Error("上游返回的支付跳转链接不安全")
@@ -437,7 +437,7 @@ export function ChannelRechargeDialog({
           is_mobile: isMobile,
         }),
       })
-      if (result.mode === "redirect" && result.pay_url) {
+      if ((result.mode === "redirect" || result.mode === "url") && result.pay_url) {
         const safePayURL = safeExternalURL(result.pay_url)
         if (!safePayURL) {
           throw new Error("上游返回的支付跳转链接不安全")

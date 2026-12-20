@@ -193,15 +193,24 @@ describe("ChannelCards search, quick filters, sort, and true All pagination (#19
     const newapiCard = container.querySelector('[data-channel-card-id="4"]')!
 
     for (const card of [ollamaCard, weixiangCard]) {
-      expect(card.textContent).not.toContain("测试登录")
-      expect(card.textContent).not.toContain("兑换")
       expect(card.textContent).not.toContain("密钥")
       expect(card.textContent).toContain("同步")
+      expect(card.textContent).toContain("打开充值")
+      const moreBtn = card.querySelector('button[aria-haspopup="menu"]')!
+      fireEvent.keyDown(moreBtn, { key: "Enter" })
+      expect(document.body.textContent).not.toContain("测试登录")
+      expect(document.body.textContent).not.toContain("兑换卡密")
+      fireEvent.keyDown(document.activeElement ?? moreBtn, { key: "Escape" })
     }
     for (const card of [sub2Card, newapiCard]) {
-      expect(card.textContent).toContain("测试登录")
-      expect(card.textContent).toContain("兑换")
       expect(card.textContent).toContain("密钥")
+      expect(card.textContent).toContain("同步")
+      expect(card.textContent).toContain("打开充值")
+      const moreBtn = card.querySelector('button[aria-haspopup="menu"]')!
+      fireEvent.keyDown(moreBtn, { key: "Enter" })
+      expect(document.body.textContent).toContain("测试登录")
+      expect(document.body.textContent).toContain("兑换卡密")
+      fireEvent.keyDown(document.activeElement ?? moreBtn, { key: "Escape" })
     }
   })
 })

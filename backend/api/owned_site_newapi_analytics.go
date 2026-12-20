@@ -546,7 +546,7 @@ func (c *newAPIAdminClient) loadAnalysisData(ctx context.Context, dr newAPIAnaly
 func loadNewAPIAnalysisDataFromDB(ctx context.Context, db *sql.DB, dr newAPIAnalyticsDateRange) (rawNewAPIAnalysisData, error) {
 	quotaPerUnit := newAPIQuotaPerUnit
 	var rawUnit string
-	if err := db.QueryRowContext(ctx, `select value from options where key = 'QuotaPerUnit' limit 1`).Scan(&rawUnit); err == nil {
+	if err := db.QueryRowContext(ctx, `select coalesce(value, '') from options where key = 'QuotaPerUnit' limit 1`).Scan(&rawUnit); err == nil {
 		if parsed, parseErr := strconv.ParseFloat(strings.TrimSpace(rawUnit), 64); parseErr == nil && parsed > 0 {
 			quotaPerUnit = parsed
 		} else {
@@ -558,11 +558,11 @@ func loadNewAPIAnalysisDataFromDB(ctx context.Context, db *sql.DB, dr newAPIAnal
 
 	channels := make([]ownedSiteNewAPIChannel, 0, 32)
 	chRows, err := db.QueryContext(ctx, `
-		select id, coalesce(name, ''), coalesce(type, 0), coalesce("group", ''), status,
+		select id, coalesce(name, ''), coalesce(type, 0), coalesce("group", ''), coalesce(status, 0),
 		       coalesce(priority, 0), coalesce(weight, 0), coalesce(balance, 0), coalesce(used_quota, 0),
 		       coalesce(response_time, 0), coalesce(test_time, 0), coalesce(models, ''), coalesce(base_url, '')
 		from channels
-		order by case when status = 1 then 0 else 1 end asc, coalesce(priority, 0) desc, id asc
+		order by case when coalesce(status, 0) = 1 then 0 else 1 end asc, coalesce(priority, 0) desc, id asc
 	`)
 	if err != nil {
 		return rawNewAPIAnalysisData{}, err
@@ -634,15 +634,24 @@ func loadNewAPIAnalysisDataFromDB(ctx context.Context, db *sql.DB, dr newAPIAnal
 		where created_at >= $1 and created_at < $2 and type = 1 and quota > 0
 		group by 1
 	`, startUnix, endUnix)
-	if topErr == nil {
-		for topRows.Next() {
-			var day string
-			var q int64
-			if topRows.Scan(&day, &q) == nil {
-				topupByDate[day] = q
-			}
+	if topErr != nil {
+		return rawNewAPIAnalysisData{}, topErr
+	}
+	for topRows.Next() {
+		var day string
+		var q int64
+		if scanErr := topRows.Scan(&day, &q); scanErr != nil {
+			_ = topRows.Close()
+			return rawNewAPIAnalysisData{}, scanErr
 		}
+		topupByDate[day] = q
+	}
+	if err := topRows.Err(); err != nil {
 		_ = topRows.Close()
+		return rawNewAPIAnalysisData{}, err
+	}
+	if err := topRows.Close(); err != nil {
+		return rawNewAPIAnalysisData{}, err
 	}
 
 	return rawNewAPIAnalysisData{
@@ -786,9 +795,54 @@ func buildOwnedSiteNewAPIAnalysis(
 		chanProfitMap[ch.ID] = cp
 	}
 
-	matchedDailyRecordedUsed := make(map[string]bool)
+	// Sort rows deterministically so proportional recorded-cost allocation across
+	// multiple NewAPI channels sharing the same OPS upstream channel & date is stable.
+	sortedRows := append([]rawNewAPIUsageDayChan(nil), raw.Rows...)
+	sort.Slice(sortedRows, func(i, j int) bool {
+		if sortedRows[i].Date != sortedRows[j].Date {
+			return sortedRows[i].Date < sortedRows[j].Date
+		}
+		if sortedRows[i].ChannelID != sortedRows[j].ChannelID {
+			return sortedRows[i].ChannelID < sortedRows[j].ChannelID
+		}
+		return sortedRows[i].ChannelName < sortedRows[j].ChannelName
+	})
+
+	type opsChanDateKey struct {
+		opsChannelID uint
+		date         string
+	}
+	type opsRecordedAlloc struct {
+		recordedTotal   float64
+		nominalTotalUSD float64
+		rowCount        int
+		seenRows        int
+		allocatedSoFar  float64
+	}
+	recordedAllocByGroup := make(map[opsChanDateKey]*opsRecordedAlloc)
+	for _, r := range sortedRows {
+		matched := matchedOpsByNewAPIChan[r.ChannelID]
+		if matched == nil {
+			continue
+		}
+		recorded, ok := dailyCostByOpsChanDate[matched.ID][r.Date]
+		if !ok || recorded <= 0 {
+			continue
+		}
+		key := opsChanDateKey{opsChannelID: matched.ID, date: r.Date}
+		alloc := recordedAllocByGroup[key]
+		if alloc == nil {
+			alloc = &opsRecordedAlloc{recordedTotal: roundNewAPICurrency(recorded)}
+			recordedAllocByGroup[key] = alloc
+		}
+		custUSD := quotaToCurrencyWithUnit(r.CustomerQuota, raw.QuotaPerUnit)
+		intUSD := quotaToCurrencyWithUnit(r.InternalQuota, raw.QuotaPerUnit)
+		alloc.nominalTotalUSD += roundNewAPICurrency(custUSD + intUSD)
+		alloc.rowCount++
+	}
+
 	anyOPSMatched := false
-	for _, r := range raw.Rows {
+	for _, r := range sortedRows {
 		custUSD := quotaToCurrencyWithUnit(r.CustomerQuota, raw.QuotaPerUnit)
 		intUSD := quotaToCurrencyWithUnit(r.InternalQuota, raw.QuotaPerUnit)
 		totUSD := roundNewAPICurrency(custUSD + intUSD)
@@ -798,10 +852,30 @@ func buildOwnedSiteNewAPIAnalysis(
 		matched := matchedOpsByNewAPIChan[r.ChannelID]
 		if matched != nil {
 			anyOPSMatched = true
-			dedupKey := fmt.Sprintf("%d:%s", matched.ID, r.Date)
-			if recorded, ok := dailyCostByOpsChanDate[matched.ID][r.Date]; ok && recorded > 0 && !matchedDailyRecordedUsed[dedupKey] {
-				matchedDailyRecordedUsed[dedupKey] = true
-				upCost = roundNewAPICurrency(recorded)
+			key := opsChanDateKey{opsChannelID: matched.ID, date: r.Date}
+			if alloc := recordedAllocByGroup[key]; alloc != nil {
+				alloc.seenRows++
+				if alloc.seenRows >= alloc.rowCount {
+					upCost = roundNewAPICurrency(alloc.recordedTotal - alloc.allocatedSoFar)
+					if upCost < 0 {
+						upCost = 0
+					}
+				} else {
+					var share float64
+					if alloc.nominalTotalUSD > 0 {
+						share = roundNewAPICurrency(alloc.recordedTotal * (totUSD / alloc.nominalTotalUSD))
+					} else if alloc.rowCount > 0 {
+						share = roundNewAPICurrency(alloc.recordedTotal / float64(alloc.rowCount))
+					}
+					if remaining := roundNewAPICurrency(alloc.recordedTotal - alloc.allocatedSoFar); share > remaining {
+						share = remaining
+					}
+					if share < 0 {
+						share = 0
+					}
+					upCost = share
+				}
+				alloc.allocatedSoFar = roundNewAPICurrency(alloc.allocatedSoFar + upCost)
 			} else {
 				factor := opsFactorByID[matched.ID]
 				if factor <= 0 {
@@ -1016,22 +1090,32 @@ func getOwnedSiteNewAPIStatus(c *gin.Context, d *Deps) {
 		}
 		channels = snap.Channels
 		qRows, qErr := db.QueryContext(ctx, `
-			select id, created_at, type, coalesce(channel_id, 0), coalesce(channel_name, ''),
+			select id, coalesce(created_at, 0), coalesce(type, 0), coalesce(channel_id, 0), coalesce(channel_name, ''),
 			       coalesce(model_name, ''), coalesce(use_time, 0), coalesce(completion_tokens, 0)
 			from logs
 			where created_at >= $1 and created_at <= $2 and type in (2, 5)
 			order by id desc
 			limit 5000
 		`, startUnix, endUnix)
-		if qErr == nil {
-			for qRows.Next() {
-				var ev newAPIAdminLogRow
-				if qRows.Scan(&ev.ID, &ev.CreatedAt, &ev.Type, &ev.ChannelID, &ev.ChannelName, &ev.ModelName, &ev.UseTime, &ev.CompletionTokens) == nil {
-					logEvents = append(logEvents, ev)
-				}
-			}
-			_ = qRows.Close()
+		if qErr != nil {
+			fail(c, http.StatusServiceUnavailable, qErr)
+			return
 		}
+		for qRows.Next() {
+			var ev newAPIAdminLogRow
+			if scanErr := qRows.Scan(&ev.ID, &ev.CreatedAt, &ev.Type, &ev.ChannelID, &ev.ChannelName, &ev.ModelName, &ev.UseTime, &ev.CompletionTokens); scanErr != nil {
+				_ = qRows.Close()
+				fail(c, http.StatusServiceUnavailable, scanErr)
+				return
+			}
+			logEvents = append(logEvents, ev)
+		}
+		if rowsErr := qRows.Err(); rowsErr != nil {
+			_ = qRows.Close()
+			fail(c, http.StatusServiceUnavailable, rowsErr)
+			return
+		}
+		_ = qRows.Close()
 	}
 
 	type bucketAcc struct {

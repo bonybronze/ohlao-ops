@@ -206,7 +206,7 @@ export function NewAPIStatusWorkspace({ site }: { site: OwnedSite }) {
                               key={i}
                               title={tip}
                               style={{ height: `${heightPct}%` }}
-                              className={cn("flex-1 rounded-[2px] transition-all", bucketBarClass(b))}
+                              className={cn("flex-1 rounded-[2px] transition-colors", bucketBarClass(b))}
                             />
                           )
                         })}

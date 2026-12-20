@@ -147,16 +147,8 @@ func (d *Dispatcher) Send(ctx context.Context, ch *storage.NotificationChannel, 
 // 去抖：balance_low 同渠道在 BalanceLowCooldown 内不重复推送，状态在数据库里持久化。
 // 失败：按 SendMaxAttempts 进行指数退避重试。
 func (d *Dispatcher) Dispatch(ctx context.Context, msg Message) error {
-	if d.suppressedByQuietHours(msg) {
-		if d.log != nil {
-			d.log.Debug("notification suppressed by quiet hours", "event", msg.Event, "severity", EffectiveSeverity(msg))
-		}
-		return nil
-	}
-	if d.suppress(msg) {
-		return nil
-	}
-	return d.fanout(ctx, msg, nil)
+	_, err := d.DispatchWithStats(ctx, msg)
+	return err
 }
 
 // DispatchWithStats 与 Dispatch 相同，但额外返回成功送达的渠道数。
@@ -169,10 +161,22 @@ func (d *Dispatcher) DispatchWithStats(ctx context.Context, msg Message) (int, e
 		}
 		return 0, nil
 	}
-	if d.suppress(msg) {
+	targets, err := d.matchingChannels(msg, nil)
+	if err != nil {
+		return 0, err
+	}
+	if len(targets) == 0 {
 		return 0, nil
 	}
-	return d.fanoutCount(ctx, msg, nil)
+	suppressed, claimed, cooldownKey := d.claimCooldown(msg)
+	if suppressed {
+		return 0, nil
+	}
+	delivered, sendErr := d.sendToChannels(ctx, targets, msg)
+	if delivered == 0 && claimed {
+		d.releaseCooldown(cooldownKey, msg.Event)
+	}
+	return delivered, sendErr
 }
 
 // DispatchRateBatch 把一次扫描收集到的多条 RateChange 按 Policy 合并 / 过滤后推送。
@@ -349,15 +353,14 @@ func subsetForSubscriptions(upstreamID uint, event storage.NotificationEvent, ch
 	return out
 }
 
-// suppress 判断是否要按 cooldown 跳过本次发送。
-func (d *Dispatcher) suppress(msg Message) bool {
+func (d *Dispatcher) cooldownSpec(msg Message) (uint, time.Duration) {
 	policy := d.Policy()
 	cooldownKey := msg.CooldownKey
 	if cooldownKey == 0 {
 		cooldownKey = msg.ChannelID
 	}
 	if cooldownKey == 0 {
-		return false
+		return 0, 0
 	}
 
 	cooldown := time.Duration(0)
@@ -396,10 +399,19 @@ func (d *Dispatcher) suppress(msg Message) bool {
 			cooldown = 15 * time.Minute
 		}
 	default:
-		return false
+		return 0, 0
 	}
 	if cooldown <= 0 {
-		return false
+		return 0, 0
+	}
+	return cooldownKey, cooldown
+}
+
+// claimCooldown 尝试占用发送冷却名额，返回 (suppressed, claimed, cooldownKey)。
+func (d *Dispatcher) claimCooldown(msg Message) (bool, bool, uint) {
+	cooldownKey, cooldown := d.cooldownSpec(msg)
+	if cooldownKey == 0 || cooldown <= 0 || d.cooldown == nil {
+		return false, false, 0
 	}
 	ok, err := d.cooldown.TryClaimCooldown(cooldownKey, msg.Event, cooldown)
 	if err != nil {
@@ -407,34 +419,51 @@ func (d *Dispatcher) suppress(msg Message) bool {
 			d.log.Warn("cooldown lookup failed, sending anyway",
 				"err", err, "channel_id", msg.ChannelID, "event", msg.Event)
 		}
-		return false
+		return false, false, 0
 	}
-	if !ok && d.log != nil {
-		d.log.Debug("notification suppressed by cooldown",
-			"event", msg.Event,
-			"channel_id", msg.ChannelID,
-			"cooldown", cooldown,
-		)
+	if !ok {
+		if d.log != nil {
+			d.log.Debug("notification suppressed by cooldown",
+				"event", msg.Event,
+				"channel_id", msg.ChannelID,
+				"cooldown", cooldown,
+			)
+		}
+		return true, false, cooldownKey
 	}
-	return !ok
+	return false, true, cooldownKey
 }
 
-// fanout 广播给所有启用的通知渠道（仅给 Dispatch 用，DispatchRateBatch 自己控订阅切片）。
-//
-// extraFilter 可选：用于在 ParseSubscriptions / AnyMatch 之后做额外裁剪；
-// 当前没有调用方传入，保留参数位是为以后扩展。
-func (d *Dispatcher) fanout(ctx context.Context, msg Message, extraFilter func(*storage.NotificationChannel) bool) error {
-	_, err := d.fanoutCount(ctx, msg, extraFilter)
-	return err
+func (d *Dispatcher) releaseCooldown(cooldownKey uint, event storage.NotificationEvent) {
+	if cooldownKey == 0 || d.cooldown == nil {
+		return
+	}
+	resetter, ok := d.cooldown.(CooldownResetter)
+	if !ok {
+		return
+	}
+	if err := resetter.ResetCooldown(cooldownKey, event); err != nil && d.log != nil {
+		d.log.Warn("release notification cooldown failed",
+			"err", err, "cooldown_key", cooldownKey, "event", event)
+	}
 }
 
-func (d *Dispatcher) fanoutCount(ctx context.Context, msg Message, extraFilter func(*storage.NotificationChannel) bool) (int, error) {
+// suppress 判断是否要按 cooldown 跳过本次发送。
+func (d *Dispatcher) suppress(msg Message) bool {
+	suppressed, _, _ := d.claimCooldown(msg)
+	return suppressed
+}
+
+func (d *Dispatcher) matchingChannels(msg Message, extraFilter func(*storage.NotificationChannel) bool) ([]storage.NotificationChannel, error) {
+	if d.repo == nil {
+		return nil, nil
+	}
 	channels, err := d.repo.ListEnabledChannels()
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	if len(channels) == 0 {
-		return 0, nil
+		return nil, nil
 	}
 	channelActive := true
 	if msg.ChannelID != 0 {
@@ -448,8 +477,7 @@ func (d *Dispatcher) fanoutCount(ctx context.Context, msg Message, extraFilter f
 			channelActive = true
 		}
 	}
-	var errs []error
-	delivered := 0
+	matched := make([]storage.NotificationChannel, 0, len(channels))
 	for i := range channels {
 		ch := channels[i]
 		subs, _ := ParseSubscriptions(ch.Subscriptions)
@@ -459,6 +487,16 @@ func (d *Dispatcher) fanoutCount(ctx context.Context, msg Message, extraFilter f
 		if extraFilter != nil && !extraFilter(&ch) {
 			continue
 		}
+		matched = append(matched, ch)
+	}
+	return matched, nil
+}
+
+func (d *Dispatcher) sendToChannels(ctx context.Context, targets []storage.NotificationChannel, msg Message) (int, error) {
+	var errs []error
+	delivered := 0
+	for i := range targets {
+		ch := targets[i]
 		if err := d.sendOne(ctx, &ch, msg); err != nil {
 			errs = append(errs, err)
 		} else {
@@ -466,6 +504,23 @@ func (d *Dispatcher) fanoutCount(ctx context.Context, msg Message, extraFilter f
 		}
 	}
 	return delivered, errors.Join(errs...)
+}
+
+// fanout 广播给所有启用的通知渠道（仅给 Dispatch 用，DispatchRateBatch 自己控订阅切片）。
+//
+// extraFilter 可选：用于在 ParseSubscriptions / AnyMatch 之后做额外裁剪；
+// 当前没有调用方传入，保留参数位是为以后扩展。
+func (d *Dispatcher) fanout(ctx context.Context, msg Message, extraFilter func(*storage.NotificationChannel) bool) error {
+	_, err := d.fanoutCount(ctx, msg, extraFilter)
+	return err
+}
+
+func (d *Dispatcher) fanoutCount(ctx context.Context, msg Message, extraFilter func(*storage.NotificationChannel) bool) (int, error) {
+	targets, err := d.matchingChannels(msg, extraFilter)
+	if err != nil || len(targets) == 0 {
+		return 0, err
+	}
+	return d.sendToChannels(ctx, targets, msg)
 }
 
 func (d *Dispatcher) upstreamChannelActive(channelID uint) (bool, error) {

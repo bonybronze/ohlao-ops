@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/bejix/upstream-ops/backend/outbound"
 	"github.com/bejix/upstream-ops/backend/storage"
 )
 
@@ -80,8 +81,8 @@ func buildEmailBody(from string, to []string, subject, body string) string {
 }
 
 func sendSMTP(ctx context.Context, addr, host string, auth smtp.Auth, from string, to []string, body []byte, useTLS bool) error {
-	dialer := &net.Dialer{Timeout: 15 * time.Second}
-	rawConn, err := dialer.DialContext(ctx, "tcp", addr)
+	safeDial := outbound.NewSafeDialContext(&net.Dialer{Timeout: 15 * time.Second}, nil)
+	rawConn, err := safeDial(ctx, "tcp", addr)
 	if err != nil {
 		return fmt.Errorf("smtp dial: %w", err)
 	}

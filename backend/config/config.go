@@ -284,10 +284,8 @@ func (s SchedulerConfig) WithDefaults() SchedulerConfig {
 	if strings.TrimSpace(s.RateGuardCron) == "" {
 		s.RateGuardCron = "45 */1 * * * *"
 	}
-	if strings.TrimSpace(s.ModelPlazaCron) == "" {
-		// 模型广场默认每小时抓一次；置空字符串可关闭自动抓取。
-		s.ModelPlazaCron = "0 41 * * * *"
-	}
+	// 模型广场默认每小时抓一次（由 setDefaults 提供）；显式置空字符串表示关闭自动抓取。
+	s.ModelPlazaCron = strings.TrimSpace(s.ModelPlazaCron)
 	if strings.TrimSpace(s.DailyReconcileCron) == "" {
 		s.DailyReconcileCron = "0 1 3 * * *"
 	}
@@ -508,6 +506,7 @@ type NotificationsConfig struct {
 	SchedulerKeyErrorRateThresholdPct        float64 `mapstructure:"schedulerKeyErrorRateThresholdPct" yaml:"schedulerKeyErrorRateThresholdPct" json:"schedulerKeyErrorRateThresholdPct"`
 	SchedulerKeyErrorMinRequests1m           int     `mapstructure:"schedulerKeyErrorMinRequests1m" yaml:"schedulerKeyErrorMinRequests1m" json:"schedulerKeyErrorMinRequests1m"`
 	SchedulerKeyAlertCooldownMinutes         int     `mapstructure:"schedulerKeyAlertCooldownMinutes" yaml:"schedulerKeyAlertCooldownMinutes" json:"schedulerKeyAlertCooldownMinutes"`
+	SecurityAlertCooldownMinutes             int     `mapstructure:"securityAlertCooldownMinutes" yaml:"securityAlertCooldownMinutes" json:"securityAlertCooldownMinutes"`
 	QuietHoursEnabled                        bool    `mapstructure:"quietHoursEnabled" yaml:"quietHoursEnabled" json:"quietHoursEnabled"`
 	QuietHoursStart                          string  `mapstructure:"quietHoursStart" yaml:"quietHoursStart" json:"quietHoursStart"`
 	QuietHoursEnd                            string  `mapstructure:"quietHoursEnd" yaml:"quietHoursEnd" json:"quietHoursEnd"`
@@ -901,6 +900,7 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("notifications.schedulerKeyErrorRateThresholdPct", 0)
 	v.SetDefault("notifications.schedulerKeyErrorMinRequests1m", 10)
 	v.SetDefault("notifications.schedulerKeyAlertCooldownMinutes", 30)
+	v.SetDefault("notifications.securityAlertCooldownMinutes", 15)
 	v.SetDefault("notifications.quietHoursEnabled", false)
 	v.SetDefault("notifications.quietHoursStart", "23:30")
 	v.SetDefault("notifications.quietHoursEnd", "08:30")

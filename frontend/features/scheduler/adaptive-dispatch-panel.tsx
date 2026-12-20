@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
-import { ChevronDown, History, Layers3, Play, RefreshCw, RotateCcw, Save, ShieldCheck, Undo2 } from "lucide-react"
+import { ChevronDown, History, Layers3, Play, RefreshCw, RotateCcw, Save, ShieldCheck, SlidersHorizontal, Undo2 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/table"
 import { apiFetch } from "@/lib/api"
 import { relativeTime } from "@/lib/format"
+import { toastWithUndo } from "@/lib/undo-stack"
 import { cn } from "@/lib/utils"
 import type {
   AdaptiveDispatchMode,
@@ -95,6 +96,7 @@ export function AdaptiveDispatchPanel({
   onSaved: (snapshot: OHLaoAdaptiveDispatchSnapshot) => void
 }) {
   const [draft, setDraft] = useState<AdaptiveDispatchDraft>(() => adaptiveToDraft(snapshot))
+  const [configExpanded, setConfigExpanded] = useState(false)
   const [saving, setSaving] = useState(false)
   const [running, setRunning] = useState(false)
   const [rollingBack, setRollingBack] = useState(false)
@@ -170,43 +172,45 @@ export function AdaptiveDispatchPanel({
     })
   }
 
+  function draftToPatch(d: AdaptiveDispatchDraft): OHLaoAdaptiveDispatchPatch {
+    return {
+      enabled: d.enabled,
+      mode: d.mode,
+      preset: d.preset,
+      priority_profile: d.priorityProfile,
+      enabled_group_ids: d.enabledGroupIds,
+      auto_priority: d.autoPriority,
+      auto_pause: d.autoPause,
+      auto_recover: d.autoRecover,
+      balance_guard_enabled: d.balanceGuardEnabled,
+      half_open_probe_enabled: d.halfOpenProbeEnabled,
+      min_available_per_group: numericAdaptiveValue(d.minAvailablePerGroup, 2),
+      queue_guard_enabled: d.queueGuardEnabled,
+      queue_depth_threshold: numericAdaptiveValue(d.queueDepthThreshold, 100),
+      interval_seconds: numericAdaptiveValue(d.intervalSeconds, 30),
+      confirmation_seconds: numericAdaptiveValue(d.confirmationSeconds, 60),
+      cooldown_seconds: numericAdaptiveValue(d.cooldownSeconds, 300),
+      observe_priority: numericAdaptiveValue(d.observePriority, 300),
+      degraded_priority: numericAdaptiveValue(d.degradedPriority, 600),
+      open_priority: numericAdaptiveValue(d.openPriority, 999),
+    }
+  }
+
   async function saveAdaptive() {
     if (!snapshot || !dirty) return
-    const activeWriteMode = draft.enabled && (draft.mode === "priority" || draft.mode === "full")
-    if (activeWriteMode) {
+    const previousDraft = current
+    if (draft.enabled && draft.mode === "full") {
       const ok = await confirm({
         title: `切换为${adaptiveModeLabel(draft.mode)}？`,
         description:
-          draft.mode === "full"
-            ? "Full 模式会自动调整优先级，并对达到硬错误阈值的来源执行临时停调（受组内保底数保护）。"
-            : "Priority 模式只自动调整优先级，不会临时停调来源。",
+          "Full 模式会自动调整优先级，并对达到硬错误阈值的来源执行临时停调（受组内保底数保护）。",
         confirmLabel: "保存并启用",
-        destructive: draft.mode === "full",
+        destructive: true,
       })
       if (!ok) return
     }
 
-    const payload: OHLaoAdaptiveDispatchPatch = {
-      enabled: draft.enabled,
-      mode: draft.mode,
-      preset: draft.preset,
-      priority_profile: draft.priorityProfile,
-      enabled_group_ids: draft.enabledGroupIds,
-      auto_priority: draft.autoPriority,
-      auto_pause: draft.autoPause,
-      auto_recover: draft.autoRecover,
-      balance_guard_enabled: draft.balanceGuardEnabled,
-      half_open_probe_enabled: draft.halfOpenProbeEnabled,
-      min_available_per_group: numericAdaptiveValue(draft.minAvailablePerGroup, 2),
-      queue_guard_enabled: draft.queueGuardEnabled,
-      queue_depth_threshold: numericAdaptiveValue(draft.queueDepthThreshold, 100),
-      interval_seconds: numericAdaptiveValue(draft.intervalSeconds, 30),
-      confirmation_seconds: numericAdaptiveValue(draft.confirmationSeconds, 60),
-      cooldown_seconds: numericAdaptiveValue(draft.cooldownSeconds, 300),
-      observe_priority: numericAdaptiveValue(draft.observePriority, 300),
-      degraded_priority: numericAdaptiveValue(draft.degradedPriority, 600),
-      open_priority: numericAdaptiveValue(draft.openPriority, 999),
-    }
+    const payload = draftToPatch(draft)
     setSaving(true)
     try {
       const result = await apiFetch<OHLaoAdaptiveDispatchSnapshot>("/ohlao/scheduler/adaptive", {
@@ -217,7 +221,24 @@ export function AdaptiveDispatchPanel({
       syncedDraftJsonRef.current = JSON.stringify(next)
       setDraft(next)
       onSaved(result)
-      toast.success(`调度策略已保存（${adaptiveModeLabel(result.config.mode)}）`)
+      toastWithUndo(`调度策略已保存（${adaptiveModeLabel(result.config.mode)}）`, {
+        duration: 5500,
+        undo: async () => {
+          try {
+            const reverted = await apiFetch<OHLaoAdaptiveDispatchSnapshot>("/ohlao/scheduler/adaptive", {
+              method: "PATCH",
+              body: JSON.stringify(draftToPatch(previousDraft)),
+            })
+            const revDraft = adaptiveToDraft(reverted)
+            syncedDraftJsonRef.current = JSON.stringify(revDraft)
+            setDraft(revDraft)
+            onSaved(reverted)
+            toast.success(`已撤销，恢复调度策略（${adaptiveModeLabel(reverted.config.mode)}）`)
+          } catch (err) {
+            toast.error(err instanceof Error ? err.message : "撤销策略失败")
+          }
+        },
+      })
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "调度策略保存失败")
     } finally {
@@ -354,6 +375,17 @@ export function AdaptiveDispatchPanel({
             <Undo2 className="size-3.5" />
             {rollingBack ? "回滚中" : `一键回滚人工基线${appliedCount > 0 ? ` (${appliedCount})` : ""}`}
           </Button>
+          <Button
+            type="button"
+            variant={configExpanded || dirty ? "secondary" : "outline"}
+            size="sm"
+            className="gap-1.5"
+            aria-expanded={configExpanded || dirty}
+            onClick={() => setConfigExpanded((prev) => !prev)}
+          >
+            <SlidersHorizontal className="size-3.5" />
+            {configExpanded || dirty ? "收起策略参数" : "策略参数"}
+          </Button>
           <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={resetDraft} disabled={!dirty || busy}>
             <RotateCcw className="size-3.5" />
             恢复当前
@@ -407,6 +439,8 @@ export function AdaptiveDispatchPanel({
           </div>
         ) : null}
 
+        {configExpanded || dirty ? (
+        <div className="space-y-3">
         <div className="grid grid-cols-1 gap-2 lg:grid-cols-3">
           <label className="flex min-h-16 items-center justify-between gap-3 rounded-[var(--ui-radius)] border border-border/60 px-3 py-2.5">
             <div className="min-w-0">
@@ -670,6 +704,8 @@ export function AdaptiveDispatchPanel({
             </div>
           </div>
         </details>
+        </div>
+        ) : null}
 
         {run?.last_error ? (
           <div className="rounded-[var(--ui-radius)] border border-danger/30 bg-danger/5 px-3 py-2 text-xs text-danger">{run.last_error}</div>

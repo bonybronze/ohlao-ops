@@ -167,7 +167,7 @@ export function MonthPickerPopover({
                   setOpen(false)
                 }}
                 className={cn(
-                  "h-8 rounded-[var(--ui-radius)] text-xs font-medium transition-all",
+                  "h-8 rounded-[var(--ui-radius)] text-xs font-medium transition-colors",
                   active
                     ? "bg-brand text-brand-foreground shadow-xs"
                     : disabled
