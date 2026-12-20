@@ -129,8 +129,8 @@ export const UiTactileDumbbell = memo(function UiTactileDumbbell({
 
   return (
     <KineticCard className={cn("h-full", className)}>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/65 px-4 py-3">
-        <div className="flex min-w-0 items-baseline gap-2.5">
+      <div className="flex h-11 shrink-0 flex-nowrap items-center justify-between gap-2 overflow-hidden border-b border-border/65 px-4">
+        <div className="flex min-w-0 flex-1 items-baseline gap-2.5">
           <h3 className="shrink-0 text-[13px] font-medium tracking-[-0.01em] text-foreground">{title}</h3>
           {subtitle ? (
             <span className="hidden truncate text-[11px] text-muted-foreground sm:inline">{subtitle}</span>
@@ -331,32 +331,42 @@ export const UiTactileDumbbell = memo(function UiTactileDumbbell({
 
             <div className="space-y-2">
               {showDetailDrawer ? (
-                activeRow ? (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--ui-radius)] border border-border/65 bg-muted/25 px-3 py-2 text-[11.5px]">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span
-                        className="size-1.5 shrink-0 rounded-full"
-                        style={{ backgroundColor: activeRow.inverted ? "var(--danger)" : "var(--success)" }}
-                      />
-                      <span className="truncate font-medium text-foreground" title={activeRow.name}>
-                        {activeRow.shortName ?? activeRow.name}
-                      </span>
-                      <span className="truncate text-muted-foreground">
-                        {activeRow.detailNote ??
-                          `${primaryLabel} ${formatValue(activeRow.primary)} · ${secondaryLabel} ${formatValue(activeRow.secondary)}`}
-                      </span>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-2 font-mono text-[11px] text-muted-foreground tabular-nums">
-                      {activeRow.detailMeta ? <span>{activeRow.detailMeta}</span> : null}
-                      {activeRow.action}
-                    </div>
-                  </div>
-                ) : (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--ui-radius)] border border-border/55 bg-muted/15 px-3 py-1.5 text-[11px] text-muted-foreground">
-                    <span>悬停或点击任意渠道行可锁焦查看毛利归因</span>
-                    <span className="font-mono">支持 ↑ ↓ 切换</span>
-                  </div>
-                )
+                <div
+                  data-slot="dumbbell-detail-bar"
+                  className={cn(
+                    "flex h-9 flex-nowrap items-center justify-between gap-2 overflow-hidden rounded-[var(--ui-radius)] border px-3 transition-colors",
+                    activeRow
+                      ? "border-border/65 bg-muted/25 text-[11.5px]"
+                      : "border-border/55 bg-muted/15 text-[11px] text-muted-foreground",
+                  )}
+                >
+                  {activeRow ? (
+                    <>
+                      <div className="flex min-w-0 flex-1 items-center gap-2">
+                        <span
+                          className="size-1.5 shrink-0 rounded-full"
+                          style={{ backgroundColor: activeRow.inverted ? "var(--danger)" : "var(--success)" }}
+                        />
+                        <span className="max-w-[136px] shrink-0 truncate font-medium text-foreground" title={activeRow.name}>
+                          {activeRow.shortName ?? activeRow.name}
+                        </span>
+                        <span className="min-w-0 truncate text-muted-foreground">
+                          {activeRow.detailNote ??
+                            `${primaryLabel} ${formatValue(activeRow.primary)} · ${secondaryLabel} ${formatValue(activeRow.secondary)}`}
+                        </span>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2 whitespace-nowrap font-mono text-[11px] text-muted-foreground tabular-nums">
+                        {activeRow.detailMeta ? <span>{activeRow.detailMeta}</span> : null}
+                        {activeRow.action}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <span className="min-w-0 truncate">悬停或点击任意渠道行可锁焦查看毛利归因</span>
+                      <span className="shrink-0 whitespace-nowrap font-mono">支持 ↑ ↓ 切换</span>
+                    </>
+                  )}
+                </div>
               ) : null}
 
               {showFooterTotals ? (

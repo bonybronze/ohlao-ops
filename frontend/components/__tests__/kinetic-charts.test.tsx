@@ -25,9 +25,16 @@ describe("Kinetic visualization component suite", () => {
     expect(path).not.toContain("NaN")
   })
 
-  it("renders accessible RollingNumber text without leaking digit ribbons to queries", () => {
-    render(<RollingNumber value="$215.0000" />)
+  it("renders accessible RollingNumber text with identical fixed box geometry in rolling and instant modes", () => {
+    const { container, rerender } = render(<RollingNumber value="$215.0000" />)
     expect(screen.getByText("$215.0000")).toBeInTheDocument()
+    const rollingRoot = container.firstElementChild as HTMLElement
+    expect(rollingRoot.className).toContain("h-[1.12em]")
+
+    rerender(<RollingNumber value="$215.0000" instant />)
+    expect(screen.getByText("$215.0000")).toBeInTheDocument()
+    const instantRoot = container.firstElementChild as HTMLElement
+    expect(instantRoot.className).toContain("h-[1.12em]")
   })
 
   it("renders UiLiveSpreadChart in both spread and dual-axis modes and supports keyboard scrubbing and toggles", () => {
@@ -90,12 +97,17 @@ describe("Kinetic visualization component suite", () => {
       />,
     )
 
-    // 静息提示态 -> 悬停倒挂渠道 -> 点击锁定盈利渠道
+    // 静息提示态 -> 悬停倒挂渠道 -> 点击锁定盈利渠道（底部归因条固定 h-9 零跳动）
+    const detailBar = document.querySelector('[data-slot="dumbbell-detail-bar"]') as HTMLElement
+    expect(detailBar).toBeInTheDocument()
+    expect(detailBar.className).toContain("h-9")
+    expect(detailBar.className).toContain("flex-nowrap")
     expect(screen.getByText(/悬停或点击任意渠道行/)).toBeInTheDocument()
 
     const sixRow = screen.getByText("SIX Relay").closest('[role="button"]')!
     fireEvent.pointerEnter(sixRow)
     expect(screen.getByText("成本高于计费导致倒挂")).toBeInTheDocument()
+    expect((document.querySelector('[data-slot="dumbbell-detail-bar"]') as HTMLElement).className).toContain("h-9")
 
     const madouRow = screen.getByText("麻豆 Sub2API").closest('[role="button"]')!
     fireEvent.pointerEnter(madouRow)
@@ -159,6 +171,17 @@ describe("Kinetic visualization component suite", () => {
 
     expect(screen.getByRole("img", { name: "现金流递进瀑布桥" })).toBeInTheDocument()
     expect(screen.getByText("-$60.0")).toBeInTheDocument()
+
+    // 底部单步明细微行静息态已常驻固定 h-7，悬停柱体时不增删 DOM 节点（零卡片跳动）
+    const footerSlot = document.querySelector('[data-slot="waterfall-footer"]') as HTMLElement
+    expect(footerSlot).toBeInTheDocument()
+    expect(footerSlot.className).toContain("h-7")
+    expect(screen.getByText("悬停柱体查看分步累计")).toBeInTheDocument()
+
+    const firstBar = document.querySelector(".ops-wf-bar")!.parentElement!
+    fireEvent.pointerEnter(firstBar)
+    expect(document.querySelector('[data-slot="waterfall-footer"]')).toBe(footerSlot)
+    expect(screen.getByText(/\+\$30\.0000 → 累计 \$30\.0000/)).toBeInTheDocument()
 
     rerender(
       <UiWaterfallBridge

@@ -125,10 +125,10 @@ export const KineticCard = forwardRef<HTMLDivElement, KineticCardProps>(function
       surface={resolvedSurface}
       feel={feel}
       className={cn("text-card-foreground", className)}
-      innerClassName="flex flex-col"
+      innerClassName="flex min-h-0 flex-col"
       style={style}
     >
-      <div ref={forwardedRef} className="flex h-full flex-col" {...rest}>
+      <div ref={forwardedRef} className="flex h-full min-h-0 flex-col" {...rest}>
         {children}
       </div>
     </UiCraftCard>
@@ -159,14 +159,20 @@ export function RollingNumber({
 
   if (reduced || instant) {
     return (
-      <span className={cn("font-mono tabular-nums", className)} style={style}>
+      <span
+        className={cn("inline-flex h-[1.12em] items-center align-top font-mono leading-[1.12] tabular-nums", className)}
+        style={style}
+      >
         {value}
       </span>
     )
   }
 
   return (
-    <span className={cn("inline-flex items-baseline font-mono tabular-nums", className)} style={style}>
+    <span
+      className={cn("inline-flex h-[1.12em] items-center align-top font-mono leading-[1.12] tabular-nums", className)}
+      style={style}
+    >
       <span className="sr-only">{value}</span>
       <UiRollingNumber value={value} />
     </span>

@@ -473,7 +473,17 @@ export default function AnalysisPage() {
                   </div>
                 </div>
               )
-            })() : null}
+            })() : costNotice ? (
+              <div className="space-y-2">
+                <div className="flex h-2 w-full overflow-hidden rounded-full bg-muted/55" aria-hidden="true">
+                  <span className="h-full w-full rounded-full bg-amber-500/20" />
+                </div>
+                <div className="flex items-center justify-between font-mono text-[11px] text-muted-foreground tabular-nums">
+                  <span>待全部渠道补采后计算完整成本占比</span>
+                  <span className="text-warning">实时校验中</span>
+                </div>
+              </div>
+            ) : null}
 
             <div className="grid grid-cols-2 divide-x divide-border/55 rounded-[var(--ui-radius)] border border-border/60 bg-muted/20 py-2.5 text-[11px]">
               <div className="px-3">

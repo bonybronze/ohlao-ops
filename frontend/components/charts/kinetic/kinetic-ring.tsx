@@ -307,7 +307,7 @@ export const UiKineticRing = memo(function UiKineticRing({
   return (
     <KineticCard className={cn("h-full", className)}>
       {title ? (
-        <div className="flex items-center justify-between gap-2 border-b border-border/65 px-4 py-3">
+        <div className="flex h-11 shrink-0 flex-nowrap items-center justify-between gap-2 overflow-hidden border-b border-border/65 px-4">
           <h3 className="shrink-0 text-[13px] font-medium tracking-[-0.01em] text-foreground">{title}</h3>
           <div className="flex min-w-0 items-center gap-2">
             {subtitle ? <span className="truncate text-[11px] text-muted-foreground">{subtitle}</span> : null}

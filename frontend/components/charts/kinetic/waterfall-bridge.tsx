@@ -273,20 +273,33 @@ export const UiWaterfallBridge = memo(function UiWaterfallBridge({
         </svg>
       </div>
 
-      {/* 悬停单步明细微行（无浮窗遮挡） */}
-      {hovered ? (
-        <div className="flex items-center justify-between gap-2 rounded-[6px] bg-muted/35 px-2.5 py-1 font-mono text-[11px] tabular-nums">
-          <span className="font-sans text-foreground">
-            {hovered.label}
-            {!hovered.enabled ? <span className="ml-1.5 text-muted-foreground">（当前口径未计入）</span> : null}
-          </span>
-          <span className="text-muted-foreground">
-            {hovered.kind === "total"
-              ? `最终净结余 ${money(hovered.end, { precise: true })}`
-              : `${hovered.effectiveDelta >= 0 ? "+" : ""}${money(hovered.effectiveDelta, { precise: true })} → 累计 ${money(hovered.end, { precise: true })}`}
-          </span>
-        </div>
-      ) : null}
+      {/* 固定高度单步明细微行：静息/悬停严格等高 28px，零卡片跳动、无浮窗遮挡 */}
+      <div
+        data-slot="waterfall-footer"
+        className={cn(
+          "flex h-7 items-center justify-between gap-2 overflow-hidden rounded-[6px] px-2.5 text-[11px] transition-colors",
+          hovered ? "bg-muted/40" : "bg-muted/20 text-muted-foreground",
+        )}
+      >
+        {hovered ? (
+          <>
+            <span className="min-w-0 truncate text-foreground">
+              {hovered.label}
+              {!hovered.enabled ? <span className="ml-1.5 text-muted-foreground">（当前口径未计入）</span> : null}
+            </span>
+            <span className="shrink-0 whitespace-nowrap font-mono text-muted-foreground tabular-nums">
+              {hovered.kind === "total"
+                ? `最终净结余 ${money(hovered.end, { precise: true })}`
+                : `${hovered.effectiveDelta >= 0 ? "+" : ""}${money(hovered.effectiveDelta, { precise: true })} → 累计 ${money(hovered.end, { precise: true })}`}
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="min-w-0 truncate">悬停柱体查看分步累计</span>
+            <span className="shrink-0 whitespace-nowrap font-mono tabular-nums">点击上方口径即时联动</span>
+          </>
+        )}
+      </div>
     </div>
   )
 })

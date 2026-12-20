@@ -646,14 +646,14 @@ export const UiLiveSpreadChart = memo(function UiLiveSpreadChart({
 
   return (
     <KineticCard className={cn("h-full min-h-0", className)}>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/65 px-4 py-2.5">
-        <div className="flex min-w-0 items-baseline gap-2">
+      <div className="flex h-11 shrink-0 flex-nowrap items-center justify-between gap-2 overflow-hidden border-b border-border/65 px-4">
+        <div className="flex min-w-0 flex-1 items-baseline gap-2">
           <h3 className="shrink-0 text-[13px] font-medium tracking-[-0.01em] text-foreground">{title}</h3>
           <span className="hidden truncate text-[11px] text-muted-foreground sm:inline">
             {headerDisplay.pill}
           </span>
         </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+        <div className="flex shrink-0 flex-nowrap items-center gap-1.5">
           {showToggles && points.length > 1 ? (
             <>
               {mode === "spread" ? (
@@ -701,22 +701,24 @@ export const UiLiveSpreadChart = memo(function UiLiveSpreadChart({
 
       <div className="flex min-h-0 flex-1 flex-col justify-between gap-2 px-4 py-3">
         {headerDisplay.stats.length > 0 ? (
-          <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
+          <div className="flex h-[42px] shrink-0 flex-nowrap items-end gap-x-5 overflow-hidden">
             {headerDisplay.stats.map((stat, idx) => (
-              <div key={stat.label} className="min-w-0">
-                <p className="text-[11px] text-muted-foreground">{stat.label}</p>
-                <div className="mt-0.5 flex items-baseline gap-1.5">
+              <div key={stat.label} className={cn("min-w-0", idx === 0 && "shrink-0")}>
+                <p className="truncate whitespace-nowrap text-[11px] leading-[15px] text-muted-foreground">
+                  {stat.label}
+                </p>
+                <div className="mt-1 flex h-[22px] items-center gap-1.5 whitespace-nowrap">
                   <RollingNumber
                     value={stat.value}
                     instant={scrubState.active}
                     className={cn(
-                      "leading-none tracking-[-0.03em]",
+                      "shrink-0 tracking-[-0.03em]",
                       idx === 0 ? "text-[1.15rem] font-semibold" : "text-[1rem] font-medium",
                       toneColorClass(stat.tone),
                     )}
                   />
                   {stat.hint ? (
-                    <span className="truncate font-mono text-[11px] text-muted-foreground tabular-nums">
+                    <span className="max-w-[180px] truncate font-mono text-[11px] leading-none text-muted-foreground tabular-nums">
                       {stat.hint}
                     </span>
                   ) : null}

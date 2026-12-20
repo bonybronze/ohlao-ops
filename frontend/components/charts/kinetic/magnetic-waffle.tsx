@@ -142,8 +142,8 @@ export const UiMagneticWaffle = memo(function UiMagneticWaffle({
       const dx = mx - cx
       const dy = my - cy
       const influence = Math.exp(-(dx * dx + dy * dy) / sigmaSq)
-      const scale = 1 + influence * 0.32
-      const radius = 4.5 + influence * 3.8
+      const scale = 1 + influence * 0.22
+      const radius = 3 + influence * 2.2
       node.style.transform = `scale(${scale.toFixed(3)})`
       node.style.borderRadius = `${radius.toFixed(1)}px`
     }
@@ -154,7 +154,7 @@ export const UiMagneticWaffle = memo(function UiMagneticWaffle({
       const node = cellRefs.current[idx]
       if (!node) continue
       node.style.transform = "scale(1)"
-      node.style.borderRadius = "4.5px"
+      node.style.borderRadius = "3px"
     }
     setHoveredCat(null)
   }, [])
@@ -164,17 +164,17 @@ export const UiMagneticWaffle = memo(function UiMagneticWaffle({
 
   return (
     <KineticCard className={cn("h-full", className)}>
-      <div className="flex items-center justify-between gap-2 border-b border-border/65 px-4 py-3">
-        <div className="min-w-0">
-          <h3 className="text-[13px] font-medium tracking-[-0.01em] text-foreground">{title}</h3>
+      <div className="flex h-[54px] shrink-0 flex-nowrap items-center justify-between gap-2 overflow-hidden border-b border-border/65 px-4">
+        <div className="min-w-0 flex-1">
+          <h3 className="truncate text-[13px] font-medium tracking-[-0.01em] text-foreground">{title}</h3>
           {subtitle ? <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{subtitle}</p> : null}
         </div>
-        <div className="shrink-0 text-right">
-          <p className="text-[11px] text-muted-foreground">{headerLabel}</p>
+        <div className="w-[104px] shrink-0 text-right">
+          <p className="truncate text-[11px] leading-[15px] text-muted-foreground">{headerLabel}</p>
           <RollingNumber
             value={headerVal}
             className={cn(
-              "mt-0.5 text-[1.2rem] font-semibold leading-none tracking-[-0.03em]",
+              "mt-0.5 text-[1.15rem] font-semibold tracking-[-0.03em]",
               !activeCat && highlightTone === "danger"
                 ? "text-danger"
                 : !activeCat && highlightTone === "warning"
