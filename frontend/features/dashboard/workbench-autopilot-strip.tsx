@@ -70,7 +70,7 @@ export const WorkbenchAutopilotStrip = memo(function WorkbenchAutopilotStrip({
   return (
     <section
       aria-label="智能调控与官方状态快览"
-      className="ops-surface grid grid-cols-1 gap-2.5 rounded-[var(--ui-panel-radius)] border px-3.5 py-2.5 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center"
+      className="ops-surface grid grid-cols-1 gap-2.5 rounded-[var(--ui-panel-radius)] border px-4 py-2.5 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center"
     >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
         {/* 官方状态快报 */}
@@ -79,7 +79,7 @@ export const WorkbenchAutopilotStrip = memo(function WorkbenchAutopilotStrip({
           className="group flex flex-wrap items-center gap-2 rounded-[var(--ui-radius)] py-0.5 transition-colors hover:text-foreground"
         >
           <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
-            <Globe2 className="size-3.5 text-brand" />
+            <Globe2 className="size-3.5 text-muted-foreground" />
             官方状态
           </span>
           {vendors.length > 0 ? (
@@ -127,18 +127,22 @@ export const WorkbenchAutopilotStrip = memo(function WorkbenchAutopilotStrip({
         {/* 智能调控与密钥池意图直达态势 */}
         <div className="flex flex-wrap items-center gap-2.5">
           <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
-            <Bot className="size-3.5 text-brand" />
+            <Bot className="size-3.5 text-muted-foreground" />
             智能调控
           </span>
-          <Badge
-            variant="outline"
-            className={cn(
-              "h-5 rounded-[var(--ui-radius)] px-1.5 text-xs",
-              apPolicy?.enabled ? "border-brand/35 bg-brand/8 text-brand" : "text-muted-foreground",
-            )}
-          >
-            {autopilot.loading && !autopilot.data ? "读取中…" : autopilotModeText(apPolicy?.mode, apPolicy?.enabled)}
-          </Badge>
+          {autopilot.loading && !autopilot.data ? (
+            <span className="text-xs text-muted-foreground">读取中…</span>
+          ) : (
+            <Badge
+              variant="outline"
+              className={cn(
+                "h-5 px-1.5 text-xs",
+                apPolicy?.enabled ? "border-brand/30 bg-brand/8 text-brand" : "text-muted-foreground",
+              )}
+            >
+              {autopilotModeText(apPolicy?.mode, apPolicy?.enabled)}
+            </Badge>
+          )}
           <Link
             to={p0Count > 0 ? "/autopilot?tab=pending&severity=p0" : "/autopilot"}
             className="inline-flex items-center gap-1 rounded-[var(--ui-radius)] px-1.5 py-0.5 text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground tabular-nums"
@@ -147,7 +151,7 @@ export const WorkbenchAutopilotStrip = memo(function WorkbenchAutopilotStrip({
             {pendingCount > 0 ? (
               <ShieldAlert className={cn("size-3.5", p0Count > 0 ? "text-danger" : "text-warning")} />
             ) : (
-              <ShieldCheck className="size-3.5 text-success" />
+              <ShieldCheck className="size-3.5 text-muted-foreground/75" />
             )}
             <span>
               待办{" "}
@@ -195,8 +199,8 @@ export const WorkbenchAutopilotStrip = memo(function WorkbenchAutopilotStrip({
         </div>
       </div>
 
-      <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
-        <Button asChild variant="outline" size="sm" className="h-7 gap-1 rounded-[var(--ui-radius)] px-2.5 text-xs">
+      <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
+        <Button asChild variant="ghost" size="sm" className="h-7 gap-1 rounded-[var(--ui-radius)] px-2 text-xs text-muted-foreground hover:text-foreground">
           <Link to="/channels/key-hub">
             <Database className="size-3.5" />
             全网密钥池
@@ -204,9 +208,12 @@ export const WorkbenchAutopilotStrip = memo(function WorkbenchAutopilotStrip({
         </Button>
         <Button
           asChild
-          variant={pendingCount > 0 ? "default" : "outline"}
+          variant={pendingCount > 0 ? "default" : "ghost"}
           size="sm"
-          className="h-7 gap-1 rounded-[var(--ui-radius)] px-2.5 text-xs"
+          className={cn(
+            "h-7 gap-1 rounded-[var(--ui-radius)] px-2.5 text-xs",
+            pendingCount === 0 && "text-foreground hover:bg-muted/75",
+          )}
         >
           <Link to={p0Count > 0 ? "/autopilot?tab=pending&severity=p0" : "/autopilot"}>
             <span>

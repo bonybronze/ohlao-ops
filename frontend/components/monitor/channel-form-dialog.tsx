@@ -1009,7 +1009,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                     !isTokenMode
                       ? "border-border/75 bg-card font-semibold text-foreground shadow-[var(--ops-shadow-control)] dark:border-white/10 dark:bg-popover"
                       : "border-transparent text-muted-foreground hover:text-foreground",
-                    isTokenOnlyType && "cursor-not-allowed opacity-45 hover:text-muted-foreground",
+                    isTokenOnlyType && "cursor-not-allowed text-muted-foreground/75 opacity-60 hover:text-muted-foreground/75",
                   )}
                 >
                   账号密码
@@ -1876,7 +1876,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
             </p>
           ) : null}
 
-          <DialogFooter className="gap-2 border-t border-border/70 pt-3 sm:justify-between">
+          <DialogFooter className="sticky -bottom-4 z-10 -mx-4 mt-2 gap-2 border-t border-border/75 bg-popover/95 px-4 py-3 backdrop-blur-xs sm:-bottom-6 sm:-mx-6 sm:justify-between sm:px-6">
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"

@@ -84,19 +84,29 @@ export const MultiplierChanges = memo(function MultiplierChanges() {
 
   return (
     <>
-      <Card className="ops-surface ops-card-motion flex h-full min-h-0 flex-col overflow-hidden rounded-[var(--ui-panel-radius)] border shadow-none">
-        <CardHeader className="flex shrink-0 flex-row items-center justify-between px-4 pb-2 sm:px-6">
-          <CardTitle className="text-base font-semibold">{"最近倍率变动"}</CardTitle>
-          <div className="flex items-center gap-3">
-            <span className="text-xs text-muted-foreground">{items.length > 0 ? `${items.length} 条` : ""}</span>
-            <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={openDetail}>
+      <Card className="ops-surface ops-card-motion flex h-full min-h-0 flex-col overflow-hidden rounded-[var(--ui-panel-radius)] border py-0">
+        <CardHeader className="flex shrink-0 flex-row items-center justify-between px-5 pb-2.5 pt-4">
+          <CardTitle className="text-[0.875rem] font-semibold tracking-[-0.015em]">{"最近倍率变动"}</CardTitle>
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-muted-foreground tabular-nums">{items.length > 0 ? `${items.length} 条` : ""}</span>
+            <Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground" onClick={openDetail}>
               {"查看更多"}
             </Button>
           </div>
         </CardHeader>
-        <CardContent className="min-h-0 flex-1 overflow-hidden px-0">
+        <CardContent className="min-h-0 flex-1 overflow-hidden px-0 pb-3">
           {summary.loading ? (
-            <p className="px-6 py-6 text-xs text-muted-foreground">{"加载中…"}</p>
+            <div className="space-y-3 px-5 py-3" aria-busy="true">
+              {[0, 1, 2, 3].map((row) => (
+                <div key={row} className="flex items-center justify-between gap-3">
+                  <div className="space-y-1.5 flex-1">
+                    <div className="h-3.5 w-2/5 animate-pulse rounded-sm bg-muted/70" />
+                    <div className="h-3 w-3/5 animate-pulse rounded-sm bg-muted/50" />
+                  </div>
+                  <div className="h-4 w-16 animate-pulse rounded-sm bg-muted/65" />
+                </div>
+              ))}
+            </div>
           ) : items.length === 0 ? (
             <div className="flex h-full min-h-40 flex-col items-center justify-center gap-2 px-6 py-8 text-center text-muted-foreground">
               <span className="flex size-8 items-center justify-center rounded-full bg-muted/60">

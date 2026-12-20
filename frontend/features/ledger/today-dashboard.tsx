@@ -6,7 +6,6 @@ import { RefreshCw } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { KpiMetricCard } from "@/components/ui/kpi-metric-card"
 import { RefreshActionButton } from "@/components/ui/refresh-button"
 import {
   Table,
@@ -511,29 +510,39 @@ export function TodayOperationsDashboard({
   const issueCount = rows.filter((item) => isBusinessCostUnverified(item) || item.actual_cost > item.billed_cost).length
 
   const metrics = [
-    { label: "今日收入", value: money(customerIncome), hint: "外部客户按量扣费，含自建号池", tone: "text-brand" },
-    { label: "渠道扣款", value: money(upstreamDeduction), hint: "渠道余额实时扣减", tone: "text-warning" },
+    { label: "今日收入", value: money(customerIncome), hint: "外部客户按量扣费", danger: false, warn: false },
+    { label: "渠道扣款", value: money(upstreamDeduction), hint: "上游渠道实时扣减", danger: false, warn: false },
     {
       label: "今日预估毛利",
       value: money(profit),
-      hint: costNotice ? `${costNotice}（未扣外购/号池成本）` : profitRate == null ? (customerIncome > 0 ? "未扣外购成本" : "暂无客户收入") : `毛利率 ${formatPercent(profitRate)} · 未扣外购成本`,
-      tone: costNotice ? "text-warning" : businessProfitTextClass(profit),
+      hint: costNotice ? `${costNotice}（未扣外购/号池）` : profitRate == null ? (customerIncome > 0 ? "未扣外购成本" : "暂无客户收入") : `毛利率 ${formatPercent(profitRate)} · 未扣外购`,
+      danger: !costNotice && profit < 0,
+      warn: Boolean(costNotice),
     },
-    { label: "管理员使用", value: money(administratorBilled), hint: "按量与订阅消耗，独立于客户收入", tone: "text-foreground" },
-    { label: "自建号池用量", value: money(ownedPoolBilled), hint: "按主站本地号池标记汇总，含管理员用量", tone: "text-brand" },
+    { label: "管理员使用", value: money(administratorBilled), hint: "独立于客户收入", danger: false, warn: false },
+    { label: "自建号池用量", value: money(ownedPoolBilled), hint: "本地号池标记汇总", danger: false, warn: false },
   ]
 
   return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-3 xl:grid-cols-5">
+    <div className="space-y-3.5">
+      {/* 发丝分割一体指标条：纯炭墨数字体系，消除 5 盒碎卡与红绿灯花哨配色 */}
+      <div className="grid grid-cols-2 divide-x divide-y divide-border/65 overflow-hidden rounded-[var(--ui-panel-radius)] border border-border/80 bg-card lg:grid-cols-3 xl:grid-cols-5 xl:divide-y-0">
         {metrics.map((metric) => (
-          <KpiMetricCard
-            key={metric.label}
-            label={metric.label}
-            value={billing ? metric.value : "—"}
-            hint={billing ? metric.hint : "等待采集结果"}
-            valueClassName={cn(metric.tone, loading && "animate-pulse")}
-          />
+          <div key={metric.label} className="px-4 py-3">
+            <p className="text-[11.5px] text-muted-foreground">{metric.label}</p>
+            <p
+              className={cn(
+                "mt-1 font-mono text-[1.15rem] font-semibold leading-tight tracking-[-0.025em] tabular-nums",
+                metric.danger ? "text-danger" : metric.warn ? "text-warning" : "text-foreground",
+                loading && "animate-pulse",
+              )}
+            >
+              {billing ? metric.value : "—"}
+            </p>
+            <p className="mt-1 truncate text-[11px] text-muted-foreground">
+              {billing ? metric.hint : "等待采集结果"}
+            </p>
+          </div>
         ))}
       </div>
 
@@ -585,16 +594,16 @@ export function TodayOperationsDashboard({
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-[var(--ui-panel-radius)] border border-border/70">
+      <div className="overflow-hidden rounded-[var(--ui-panel-radius)] border border-border/80 bg-card">
         <Table className="min-w-[920px]">
-          <TableHeader className="bg-muted/35">
-            <TableRow className="hover:bg-transparent">
-              <TableHead className="pl-4">渠道</TableHead>
-              <TableHead className="text-right">客户扣费</TableHead>
-              <TableHead className="text-right">渠道扣款</TableHead>
-              <TableHead className="text-right">预估毛利率</TableHead>
-              <TableHead className="text-right">管理员使用</TableHead>
-              <TableHead className="pr-4 text-right">状态</TableHead>
+          <TableHeader className="bg-muted/25">
+            <TableRow className="border-border/65 hover:bg-transparent">
+              <TableHead className="pl-4 text-[11.5px] font-medium text-muted-foreground">渠道</TableHead>
+              <TableHead className="text-right text-[11.5px] font-medium text-muted-foreground">客户扣费</TableHead>
+              <TableHead className="text-right text-[11.5px] font-medium text-muted-foreground">渠道扣款</TableHead>
+              <TableHead className="text-right text-[11.5px] font-medium text-muted-foreground">预估毛利率</TableHead>
+              <TableHead className="text-right text-[11.5px] font-medium text-muted-foreground">管理员使用</TableHead>
+              <TableHead className="pr-4 text-right text-[11.5px] font-medium text-muted-foreground">状态</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -612,20 +621,32 @@ export function TodayOperationsDashboard({
                       ? "倒挂"
                       : "正常"
               return (
-                <TableRow key={`today-${item.channel_id}`} className="border-border/60">
+                <TableRow key={`today-${item.channel_id}`} className="border-border/55">
                   <TableCell className="pl-4">
-                    <p className="font-medium">{item.channel_name}</p>
-                    <p className="mt-0.5 text-[0.75rem] text-muted-foreground">{channelTypeLabel(item.channel_type as ChannelType)}</p>
+                    <p className="text-[13px] font-medium text-foreground">{item.channel_name}</p>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">{channelTypeLabel(item.channel_type as ChannelType)}</p>
                   </TableCell>
-                  <TableCell className="text-right font-mono text-xs tabular-nums">{money(item.billed_cost)}</TableCell>
-                  <TableCell className="text-right font-mono text-xs tabular-nums">{money(item.actual_cost)}</TableCell>
-                  <TableCell className={cn("text-right font-mono text-xs font-semibold tabular-nums", issue ? "text-warning" : businessProfitTextClass(rowProfit))}>{issue || item.billed_cost <= 0 ? "-" : formatPercent(rowProfit / item.billed_cost)}</TableCell>
-                  <TableCell className="text-right font-mono text-xs tabular-nums">{money(item.internal_billed_cost ?? 0)}</TableCell>
+                  <TableCell className="text-right font-mono text-xs text-foreground tabular-nums">{money(item.billed_cost)}</TableCell>
+                  <TableCell className="text-right font-mono text-xs text-muted-foreground tabular-nums">{money(item.actual_cost)}</TableCell>
+                  <TableCell className={cn("text-right font-mono text-xs font-medium tabular-nums", issue ? "text-warning" : inverted ? "text-danger" : "text-foreground")}>{issue || item.billed_cost <= 0 ? "-" : formatPercent(rowProfit / item.billed_cost)}</TableCell>
+                  <TableCell className="text-right font-mono text-xs text-muted-foreground tabular-nums">{money(item.internal_billed_cost ?? 0)}</TableCell>
                   <TableCell className="pr-4 text-right">
                     <div className="flex items-center justify-end gap-2">
-                      <Badge variant="outline" className={inverted ? "border-danger/30 text-danger" : issue ? "border-warning/30 text-warning" : "border-success/30 text-success"}>
+                      <span
+                        className={cn(
+                          "inline-flex items-center gap-1.5 text-xs font-medium",
+                          inverted ? "text-danger" : issue ? "text-warning" : "text-muted-foreground",
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "size-1.5 rounded-full",
+                            inverted ? "bg-danger" : issue ? "bg-warning" : "bg-foreground/55",
+                          )}
+                          aria-hidden="true"
+                        />
                         {status}
-                      </Badge>
+                      </span>
                       {item.cost_coverage_incomplete && item.channel_id > 0 ? (
                         <Button
                           type="button"

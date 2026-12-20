@@ -80,7 +80,7 @@ function MainInstanceHome() {
   )
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <OnboardingGuide />
       <KpiRow />
       <WorkbenchAutopilotStrip enabled={sub2Connected} />

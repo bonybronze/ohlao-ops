@@ -135,9 +135,9 @@ export const BalanceOverview = memo(function BalanceOverview() {
   const activeDot = isMobile ? { r: 4, strokeWidth: 0 } : { r: 5, strokeWidth: 0 }
 
   return (
-    <Card className="ops-surface ops-card-motion flex h-full min-h-0 flex-col rounded-[var(--ui-panel-radius)] border shadow-none">
-      <CardHeader className="flex shrink-0 flex-row items-center justify-between pb-2">
-        <CardTitle className="text-sm font-semibold">资金与成本趋势</CardTitle>
+    <Card className="ops-surface ops-card-motion flex h-full min-h-0 flex-col rounded-[var(--ui-panel-radius)] border py-0">
+      <CardHeader className="flex shrink-0 flex-row items-center justify-between px-5 pb-2.5 pt-4">
+        <CardTitle className="text-[0.875rem] font-semibold tracking-[-0.015em]">资金与成本趋势</CardTitle>
         <Segmented
           ariaLabel="趋势周期"
           value={days}
@@ -148,8 +148,8 @@ export const BalanceOverview = memo(function BalanceOverview() {
           ]}
         />
       </CardHeader>
-      <CardContent className="flex min-h-0 flex-1 flex-col">
-        <div className="mb-2 grid grid-cols-3 overflow-hidden rounded-md border border-border/70">
+      <CardContent className="flex min-h-0 flex-1 flex-col px-5 pb-4">
+        <div className="mb-3 grid grid-cols-3 divide-x divide-border/70 border-y border-border/70 py-2">
           <TrendMetric label="期末余额" value={money(latestBalance)} />
           <TrendMetric label={`${numericDays}天渠道成本`} value={money(periodCost)} />
           <TrendMetric label="日均成本" value={money(averageCost)} hint={balanceDelta == null ? undefined : `余额 ${balanceDelta >= 0 ? "+" : ""}${money(balanceDelta)}`} />
@@ -168,7 +168,18 @@ export const BalanceOverview = memo(function BalanceOverview() {
         </div>
         <div className="h-52 min-h-0 w-full sm:h-56 lg:h-auto lg:flex-1">
           {isLoading ? (
-            <div className="flex h-full items-center justify-center text-xs text-muted-foreground">{"加载中…"}</div>
+            <div className="flex h-full flex-col justify-end gap-2.5 pt-4" aria-busy="true">
+              <div className="flex flex-1 items-end gap-2.5 px-2">
+                <div className="h-[38%] flex-1 animate-pulse rounded-sm bg-muted/65" />
+                <div className="h-[62%] flex-1 animate-pulse rounded-sm bg-muted/65" />
+                <div className="h-[48%] flex-1 animate-pulse rounded-sm bg-muted/65" />
+                <div className="h-[74%] flex-1 animate-pulse rounded-sm bg-muted/65" />
+                <div className="h-[55%] flex-1 animate-pulse rounded-sm bg-muted/65" />
+                <div className="h-[82%] flex-1 animate-pulse rounded-sm bg-muted/65" />
+                <div className="h-[64%] flex-1 animate-pulse rounded-sm bg-muted/65" />
+              </div>
+              <div className="h-px w-full bg-border/60" />
+            </div>
           ) : data.length === 0 ? (
             <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
               {"暂无趋势采样，等待下次扫描或手动刷新"}
@@ -276,11 +287,11 @@ export const BalanceOverview = memo(function BalanceOverview() {
 
 function TrendMetric({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
-    <div className="min-w-0 border-r border-border/70 px-2.5 py-1.5 last:border-r-0">
-      <p className="truncate text-[0.75rem] text-muted-foreground">{label}</p>
-      <p className="mt-0.5 truncate font-mono text-xs font-semibold tabular-nums" title={value}>{value}</p>
+    <div className="min-w-0 px-3 first:pl-0 last:pr-0">
+      <p className="truncate text-[0.6875rem] font-medium text-muted-foreground">{label}</p>
+      <p className="mt-1 truncate font-mono text-[0.9375rem] font-semibold leading-tight tracking-[-0.02em] text-foreground tabular-nums" title={value}>{value}</p>
       {hint ? (
-        <p className="mt-0.5 hidden truncate text-[0.7rem] text-muted-foreground tabular-nums xl:block" title={hint}>
+        <p className="mt-0.5 hidden truncate text-[0.6875rem] text-muted-foreground/85 tabular-nums xl:block" title={hint}>
           {hint}
         </p>
       ) : null}

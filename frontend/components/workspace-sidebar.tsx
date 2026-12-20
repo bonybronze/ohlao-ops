@@ -102,16 +102,16 @@ export function WorkspaceSidebar() {
   }
 
   return (
-    <Sidebar variant="floating" collapsible="icon" className="ops-workspace-sidebar">
-      <SidebarHeader className="shrink-0 flex-row items-center justify-between gap-2 px-3.5 pb-2 pt-3.5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
-        <div className="flex min-w-0 items-center gap-2.5 group-data-[collapsible=icon]:justify-center">
+    <Sidebar variant="sidebar" collapsible="icon" className="ops-workspace-sidebar">
+      <SidebarHeader className="h-12 shrink-0 flex-row items-center justify-between gap-2 border-b border-sidebar-border px-3.5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
+        <div className="flex min-w-0 items-center gap-2 group-data-[collapsible=icon]:justify-center">
           <Link to="/" className="shrink-0" onClick={() => setOpenMobile(false)} aria-label={`${appTitle} 工作台`}>
             <span className="ops-brand-mark" aria-hidden="true">OPS</span>
           </Link>
-          <div className="min-w-0 group-data-[collapsible=icon]:hidden">
+          <div className="flex min-w-0 items-baseline gap-2 group-data-[collapsible=icon]:hidden">
             <Link
               to="/"
-              className="block truncate text-[0.9375rem] font-semibold tracking-[-0.02em] text-foreground hover:text-foreground/90"
+              className="truncate text-[0.875rem] font-semibold tracking-[-0.02em] text-foreground hover:text-foreground/85"
               onClick={() => setOpenMobile(false)}
             >
               {appTitle}
@@ -121,7 +121,7 @@ export function WorkspaceSidebar() {
               onClick={handleCheckVersion}
               disabled={checkingVersion}
               title="点击检测更新"
-              className="mt-1 inline-flex items-center gap-1 rounded-[var(--ops-badge-radius,6px)] border border-border/80 bg-muted/55 px-1.5 py-px font-mono text-[0.6875rem] font-medium text-muted-foreground transition-colors hover:border-border hover:text-foreground disabled:opacity-60"
+              className="cursor-pointer font-mono text-[0.6875rem] font-medium text-muted-foreground/80 transition-colors hover:text-foreground disabled:opacity-60"
             >
               {checkingVersion
                 ? "检测中…"
@@ -222,7 +222,6 @@ export function WorkspaceSidebar() {
                                     aria-current={subActive ? "page" : undefined}
                                     onClick={() => setOpenMobile(false)}
                                   >
-                                    {sub.icon ? <sub.icon className="size-3.5 shrink-0 opacity-80" strokeWidth={1.8} /> : null}
                                     <span>{sub.label}</span>
                                   </Link>
                                 </SidebarMenuSubButton>

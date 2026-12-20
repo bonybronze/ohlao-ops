@@ -1,6 +1,6 @@
 "use client"
 
-import { memo, useId, useMemo, type ReactElement } from "react"
+import { memo, useId, useMemo, useState, type ReactElement } from "react"
 import {
   Area,
   Bar,
@@ -9,14 +9,13 @@ import {
   Cell,
   ComposedChart,
   Line,
-  Pie,
-  PieChart,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts"
+import { computeNiceAxisTicks } from "@ai-design-system/effects"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { money } from "@/lib/format"
@@ -173,7 +172,6 @@ export const FinanceDailyTrendChart = memo(function FinanceDailyTrendChart({
   points: FinanceDailyPoint[]
   emptyText?: string
 }) {
-  const gradId = useId().replace(/:/g, "")
   const chartData = useMemo(
     () =>
       points.map((pt) => {
@@ -205,35 +203,25 @@ export const FinanceDailyTrendChart = memo(function FinanceDailyTrendChart({
         ) : null}
       </CardHeader>
       <CardContent className="flex flex-1 flex-col justify-between px-4 py-3.5">
-        <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.75rem] text-muted-foreground">
+        <div className="mb-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] text-muted-foreground">
           <span className="inline-flex items-center gap-1.5">
-            <span className="size-2 rounded-sm bg-brand/85" />收入
+            <span className="size-2 rounded-[1.5px] bg-foreground" />收入
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="size-2 rounded-sm bg-warning/85" />总成本
+            <span className="size-2 rounded-[1.5px] bg-foreground/28" />总成本
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-0.5 w-3 rounded-full bg-success" />净利润
+            <span className="h-[1.5px] w-3 bg-foreground/75" />净利润
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-0.5 w-3 border-t border-dashed border-chart-3" />毛利率 (%)
+            <span className="h-0 w-3 border-t border-dashed border-muted-foreground" />毛利率 (%)
           </span>
         </div>
 
         {chartData.length > 0 ? (
           <SafeChartBox heightClass="h-64">
-            <ComposedChart data={chartData} margin={{ top: 8, right: 6, left: -4, bottom: 0 }} barGap={3}>
-              <defs>
-                <linearGradient id={`${gradId}-rev`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="var(--brand)" stopOpacity={0.9} />
-                  <stop offset="100%" stopColor="var(--brand)" stopOpacity={0.45} />
-                </linearGradient>
-                <linearGradient id={`${gradId}-cost`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="var(--warning)" stopOpacity={0.85} />
-                  <stop offset="100%" stopColor="var(--warning)" stopOpacity={0.4} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" strokeOpacity={0.45} vertical={false} />
+            <ComposedChart data={chartData} margin={{ top: 8, right: 6, left: -4, bottom: 0 }} barGap={2}>
+              <CartesianGrid strokeDasharray="2 3" stroke="var(--border)" strokeOpacity={0.65} vertical={false} />
               <XAxis
                 dataKey="date"
                 tickLine={false}
@@ -258,60 +246,60 @@ export const FinanceDailyTrendChart = memo(function FinanceDailyTrendChart({
                 tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
                 tickFormatter={(v: number) => `${v}%`}
               />
-              <ReferenceLine yAxisId="amount" y={0} stroke="var(--border)" strokeOpacity={0.8} />
-              <Tooltip content={<DailyTrendTooltip />} cursor={{ fill: "var(--muted)", opacity: 0.25 }} />
+              <ReferenceLine yAxisId="amount" y={0} stroke="var(--border)" strokeOpacity={0.9} />
+              <Tooltip content={<DailyTrendTooltip />} cursor={{ fill: "var(--muted)", opacity: 0.35 }} />
               <Bar
                 yAxisId="amount"
                 dataKey="revenue"
                 name="收入"
-                fill={`url(#${gradId}-rev)`}
-                radius={[4, 4, 0, 0]}
-                maxBarSize={26}
+                fill="var(--foreground)"
+                radius={[1.5, 1.5, 0, 0]}
+                maxBarSize={20}
                 isAnimationActive={false}
               />
               <Bar
                 yAxisId="amount"
                 dataKey="cost"
                 name="总成本"
-                fill={`url(#${gradId}-cost)`}
-                radius={[4, 4, 0, 0]}
-                maxBarSize={26}
+                fill="color-mix(in srgb, var(--foreground) 26%, transparent)"
+                radius={[1.5, 1.5, 0, 0]}
+                maxBarSize={20}
                 isAnimationActive={false}
               />
               <Line
                 yAxisId="amount"
-                type="monotone"
+                type="linear"
                 dataKey="profit"
                 name="净利润"
-                stroke="var(--success)"
-                strokeWidth={2.2}
+                stroke="var(--foreground)"
+                strokeWidth={1.6}
                 isAnimationActive={false}
                 dot={(props) => {
                   const { cx, cy, payload, index } = props
                   if (cx == null || cy == null) return <g key={index} />
                   const isNeg = (payload?.profit ?? 0) < 0
-                  const fill = isNeg ? "var(--danger)" : "var(--success)"
+                  const stroke = payload?.mismatch || isNeg ? "var(--danger)" : "var(--foreground)"
                   return (
                     <circle
                       key={`p-${index}`}
                       cx={cx}
                       cy={cy}
-                      r={payload?.mismatch ? 4.5 : 3.2}
-                      fill="var(--background)"
-                      stroke={payload?.mismatch ? "var(--danger)" : fill}
-                      strokeWidth={2}
+                      r={payload?.mismatch ? 4 : 2.8}
+                      fill="var(--card)"
+                      stroke={stroke}
+                      strokeWidth={1.75}
                     />
                   )
                 }}
               />
               <Line
                 yAxisId="rate"
-                type="monotone"
+                type="linear"
                 dataKey="profitRatePct"
                 name="毛利率"
-                stroke="var(--chart-3)"
-                strokeWidth={1.6}
-                strokeDasharray="4 3"
+                stroke="var(--muted-foreground)"
+                strokeWidth={1.25}
+                strokeDasharray="3 3"
                 connectNulls
                 dot={false}
                 isAnimationActive={false}
@@ -326,22 +314,12 @@ export const FinanceDailyTrendChart = memo(function FinanceDailyTrendChart({
   )
 })
 
-function DonutTooltip({
-  active,
-  payload,
-}: {
-  active?: boolean
-  payload?: Array<{ name?: string; value?: number }>
-}) {
-  const item = payload?.[0]
-  if (!active || !item || item.value == null) return null
-  return (
-    <div className="rounded-[var(--ui-radius)] border border-border/80 bg-popover/96 px-2.5 py-1.5 text-xs shadow-md">
-      <span className="text-muted-foreground">{item.name}：</span>
-      <span className="font-mono font-semibold text-foreground tabular-nums">{money(item.value, { precise: true })}</span>
-    </div>
-  )
-}
+const MONOCHROME_SLICE_FILLS = [
+  "var(--foreground)",
+  "color-mix(in srgb, var(--foreground) 42%, transparent)",
+  "color-mix(in srgb, var(--foreground) 22%, transparent)",
+  "color-mix(in srgb, var(--foreground) 12%, transparent)",
+] as const
 
 export const FinanceBreakdownDonutCard = memo(function FinanceBreakdownDonutCard({
   title,
@@ -362,95 +340,136 @@ export const FinanceBreakdownDonutCard = memo(function FinanceBreakdownDonutCard
   dotMatrix?: Array<"success" | "warning" | "danger" | "idle">
   dotMatrixLabel?: string
 }) {
-  const { validSlices, total } = useMemo(() => {
-    const valid = slices.filter((s) => Number.isFinite(s.value) && s.value > 0)
+  const [hovered, setHovered] = useState<string | null>(null)
+  const { total, rows } = useMemo(() => {
+    const sum = slices.reduce((acc, s) => acc + Math.max(0, Number(s.value) || 0), 0)
     return {
-      validSlices: valid,
-      total: valid.reduce((acc, s) => acc + s.value, 0),
+      total: sum,
+      rows: slices.map((slice, idx) => {
+        const val = Math.max(0, Number(slice.value) || 0)
+        const pct = sum > 0 ? (val / sum) * 100 : 0
+        return {
+          name: slice.name,
+          value: val,
+          pct,
+          hint: slice.hint,
+          fill: MONOCHROME_SLICE_FILLS[idx % MONOCHROME_SLICE_FILLS.length],
+        }
+      }),
     }
   }, [slices])
-  const toneClass = {
-    success: "text-success",
-    warning: "text-warning",
-    danger: "text-danger",
-    brand: "text-brand",
-  }[centerTone]
 
   return (
-    <Card className="ops-surface ops-card-motion flex h-full flex-col gap-0 rounded-[var(--ui-panel-radius)] py-0">
-      <CardHeader className="border-b border-border/70 px-4 py-3">
-        <CardTitle className="text-sm font-semibold">{title}</CardTitle>
-        <p className="mt-0.5 truncate text-xs text-muted-foreground">{subtitle}</p>
+    <Card className="flex h-full flex-col gap-0 rounded-[var(--ui-panel-radius)] border border-border/80 bg-card py-0 shadow-none">
+      <CardHeader className="flex flex-row items-baseline justify-between gap-2 border-b border-border/65 px-4 py-3">
+        <CardTitle className="text-[13.5px] font-semibold tracking-[-0.01em] text-foreground">{title}</CardTitle>
+        <span className="truncate text-[11px] text-muted-foreground">{subtitle}</span>
       </CardHeader>
-      <CardContent className="flex flex-1 flex-col justify-between gap-3 px-4 py-3.5">
-        <div className="relative flex h-44 items-center justify-center">
-          {validSlices.length > 0 ? (
-            <SafeChartBox heightClass="h-44">
-              <PieChart>
-                <Pie
-                  data={validSlices}
-                  dataKey="value"
-                  nameKey="name"
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={50}
-                  outerRadius={72}
-                  paddingAngle={2.5}
-                  cornerRadius={4}
-                  stroke="none"
-                  isAnimationActive={false}
-                >
-                  {validSlices.map((slice) => (
-                    <Cell key={slice.name} fill={slice.color} />
+      <CardContent className="flex flex-1 flex-col justify-between gap-4 px-4 py-4">
+        <div className="space-y-3">
+          <div className="flex items-end justify-between gap-3">
+            <div>
+              <p className="text-[11.5px] text-muted-foreground">{centerLabel}</p>
+              <p
+                className={cn(
+                  "mt-0.5 font-mono text-[1.75rem] font-semibold leading-none tracking-[-0.03em] tabular-nums",
+                  centerTone === "danger" ? "text-danger" : "text-foreground",
+                )}
+              >
+                {centerValue}
+              </p>
+            </div>
+            {total > 0 ? (
+              <div className="text-right">
+                <p className="text-[11px] text-muted-foreground">统计总额</p>
+                <p className="mt-0.5 font-mono text-[13px] font-medium text-foreground tabular-nums">
+                  {money(total, { precise: true })}
+                </p>
+              </div>
+            ) : null}
+          </div>
+
+          {total > 0 ? (
+            <div className="space-y-1.5" onPointerLeave={() => setHovered(null)}>
+              <div
+                className="flex h-2.5 w-full gap-[2px] overflow-hidden rounded-[2px] bg-muted/60"
+                role="img"
+                aria-label={`${title} 比例条`}
+              >
+                {rows
+                  .filter((r) => r.value > 0)
+                  .map((r) => (
+                    <button
+                      key={r.name}
+                      type="button"
+                      className="h-full min-w-[3px] border-0 p-0 transition-opacity duration-150"
+                      style={{
+                        width: `${r.pct}%`,
+                        background: r.fill,
+                        opacity: hovered && hovered !== r.name ? 0.3 : 1,
+                      }}
+                      title={`${r.name}：${money(r.value, { precise: true })}（${r.pct.toFixed(1)}%）`}
+                      aria-label={`${r.name} ${r.pct.toFixed(1)}%`}
+                      onPointerEnter={() => setHovered(r.name)}
+                      onFocus={() => setHovered(r.name)}
+                      onBlur={() => setHovered(null)}
+                    />
                   ))}
-                </Pie>
-                <Tooltip content={<DonutTooltip />} />
-              </PieChart>
-            </SafeChartBox>
+              </div>
+              <div className="flex items-center justify-between font-mono text-[10px] text-muted-foreground/70 tabular-nums" aria-hidden="true">
+                <span>0%</span>
+                <span>25%</span>
+                <span>50%</span>
+                <span>75%</span>
+                <span>100%</span>
+              </div>
+            </div>
           ) : (
-            <div className="flex size-36 items-center justify-center rounded-full border-4 border-dashed border-border/60 text-xs text-muted-foreground">
+            <div className="flex h-10 items-center justify-center rounded-[var(--ui-radius)] border border-dashed border-border/75 text-xs text-muted-foreground">
               暂无构成
             </div>
           )}
-          {validSlices.length > 0 && <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-            <span className="text-[0.75rem] text-muted-foreground">{centerLabel}</span>
-            <span className={cn("font-mono text-base font-bold tabular-nums", toneClass)}>{centerValue}</span>
-          </div>}
-        </div>
 
-        <div className="space-y-1.5 border-t border-border/60 pt-2.5 text-xs">
-          {slices.map((slice) => {
-            const pct = total > 0 && slice.value > 0 ? (slice.value / total) * 100 : 0
-            return (
-              <div key={slice.name} className="flex items-center justify-between gap-2">
-                <span className="inline-flex min-w-0 items-center gap-1.5 text-muted-foreground">
-                  <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: slice.color }} />
-                  <span className="truncate">{slice.name}</span>
+          <ul className="divide-y divide-border/55 border-t border-border/60" onPointerLeave={() => setHovered(null)}>
+            {rows.map((row) => (
+              <li
+                key={row.name}
+                className="grid grid-cols-[8px_minmax(0,1fr)_auto_48px] items-center gap-2.5 py-2 text-[12.5px] transition-opacity duration-150"
+                style={{ opacity: hovered && hovered !== row.name ? 0.38 : 1 }}
+                onPointerEnter={() => setHovered(row.name)}
+              >
+                <span className="size-2 rounded-[1.5px]" style={{ background: row.fill }} aria-hidden="true" />
+                <span className="truncate text-foreground">{row.name}</span>
+                <span className="font-mono text-[12px] font-medium text-foreground tabular-nums">
+                  {money(row.value, { precise: true })}
                 </span>
-                <span className="shrink-0 font-mono font-medium text-foreground tabular-nums">
-                  {money(slice.value, { precise: true })}
-                  {total > 0 ? <span className="ml-1 text-[0.75rem] text-muted-foreground">({pct.toFixed(0)}%)</span> : null}
+                <span className="text-right font-mono text-[11.5px] text-muted-foreground tabular-nums">
+                  {total > 0 ? `${row.pct.toFixed(1)}%` : "—"}
                 </span>
-              </div>
-            )
-          })}
+              </li>
+            ))}
+          </ul>
         </div>
 
         {dotMatrix && dotMatrix.length > 0 ? (
-          <div className="space-y-1 border-t border-border/60 pt-2">
-            {dotMatrixLabel ? <p className="text-[0.75rem] text-muted-foreground">{dotMatrixLabel}</p> : null}
-            <div className="flex items-center gap-1" aria-hidden="true">
+          <div className="space-y-1.5 border-t border-border/60 pt-3">
+            {dotMatrixLabel ? (
+              <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                <span>{dotMatrixLabel}</span>
+              </div>
+            ) : null}
+            <div className="flex items-center gap-[3px]" aria-hidden="true">
               {dotMatrix.map((tone, idx) => (
                 <span
                   key={idx}
                   className={cn(
-                    "h-1.5 flex-1 rounded-full",
+                    "h-1.5 flex-1 rounded-[1px]",
                     tone === "success"
-                      ? "bg-success/80"
+                      ? "bg-foreground/75"
                       : tone === "warning"
-                        ? "bg-warning/80"
+                        ? "bg-warning"
                         : tone === "danger"
-                          ? "bg-danger/85"
+                          ? "bg-danger"
                           : "bg-muted-foreground/20",
                   )}
                 />
@@ -530,98 +549,184 @@ export const ChannelCompareBarChart = memo(function ChannelCompareBarChart({
   secondaryLabel?: string
   emptyText?: string
 }) {
-  const gradId = useId().replace(/:/g, "")
+  const [hoveredRow, setHoveredRow] = useState<string | null>(null)
   const items = useMemo(
     () =>
       data.slice(0, mode === "margin_rank" ? 10 : 8).map((item) => ({
         ...item,
-        shortName: truncateLabel(item.name, mode === "margin_rank" ? 16 : 11),
+        shortName: truncateLabel(item.name, mode === "margin_rank" ? 16 : 16),
       })),
     [data, mode],
   )
 
+  const compareAxis = useMemo(() => {
+    const peak = items.reduce((m, row) => Math.max(m, row.primary, row.secondary), 0)
+    return computeNiceAxisTicks(peak > 0 ? peak : 1, 0, 4)
+  }, [items])
+
   return (
-    <Card className="ops-surface ops-card-motion flex h-full flex-col gap-0 rounded-[var(--ui-panel-radius)] py-0">
-      <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border/70 px-4 py-3">
-        <div className="min-w-0">
-          <CardTitle className="text-sm font-semibold">{title}</CardTitle>
-          <p className="mt-0.5 truncate text-xs text-muted-foreground">{subtitle}</p>
+    <Card className="flex h-full flex-col gap-0 rounded-[var(--ui-panel-radius)] border border-border/80 bg-card py-0 shadow-none">
+      <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border/65 px-4 py-3">
+        <div className="flex min-w-0 items-baseline gap-2.5">
+          <CardTitle className="shrink-0 text-[13.5px] font-semibold tracking-[-0.01em] text-foreground">{title}</CardTitle>
+          <span className="hidden truncate text-[11px] text-muted-foreground sm:inline">{subtitle}</span>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {headerExtra}
           {badgeText ? (
-            <Badge variant="outline" className="shrink-0 text-xs text-muted-foreground">
-              {badgeText}
-            </Badge>
+            <span className="font-mono text-[11px] text-muted-foreground tabular-nums">{badgeText}</span>
           ) : null}
         </div>
       </CardHeader>
       <CardContent className="flex flex-1 flex-col justify-between px-4 py-3.5">
-        <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.75rem] text-muted-foreground">
-          {mode === "income_vs_cost" ? (
-            <>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="size-2 rounded-sm bg-brand/85" />{primaryLabel}
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="size-2 rounded-sm bg-warning/85" />{secondaryLabel}
-              </span>
-            </>
-          ) : (
-            <>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="size-2 rounded-sm bg-success/85" />正毛利渠道
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="size-2 rounded-sm bg-danger/85" />亏损 / 倒挂渠道
-              </span>
-            </>
-          )}
-        </div>
+        {mode === "margin_rank" ? (
+          <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="size-2 rounded-[1.5px] bg-foreground" />正毛利渠道
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="size-2 rounded-[1.5px] bg-danger" />亏损 / 倒挂渠道
+            </span>
+          </div>
+        ) : null}
 
         {items.length > 0 ? (
           mode === "income_vs_cost" ? (
-            <SafeChartBox heightClass="h-56">
-              <BarChart data={items} margin={{ top: 6, right: 8, left: -4, bottom: 0 }} barGap={3}>
-                <defs>
-                  <linearGradient id={`${gradId}-p`} x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="var(--brand)" stopOpacity={0.92} />
-                    <stop offset="100%" stopColor="var(--brand)" stopOpacity={0.48} />
-                  </linearGradient>
-                  <linearGradient id={`${gradId}-s`} x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="var(--warning)" stopOpacity={0.88} />
-                    <stop offset="100%" stopColor="var(--warning)" stopOpacity={0.45} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" strokeOpacity={0.45} vertical={false} />
-                <XAxis
-                  dataKey="shortName"
-                  tickLine={false}
-                  axisLine={false}
-                  interval={0}
-                  tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
-                />
-                <YAxis
-                  tickLine={false}
-                  axisLine={false}
-                  width={50}
-                  tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
-                  tickFormatter={formatAxisMoney}
-                />
-                <Tooltip
-                  content={
-                    <CompareTooltip primaryLabel={primaryLabel} secondaryLabel={secondaryLabel} mode="income_vs_cost" />
-                  }
-                  cursor={{ fill: "var(--muted)", opacity: 0.22 }}
-                />
-                <Bar dataKey="primary" fill={`url(#${gradId}-p)`} radius={[4, 4, 0, 0]} maxBarSize={24} isAnimationActive={false} />
-                <Bar dataKey="secondary" fill={`url(#${gradId}-s)`} radius={[4, 4, 0, 0]} maxBarSize={24} isAnimationActive={false} />
-              </BarChart>
-            </SafeChartBox>
+            <div className="flex flex-1 flex-col justify-between gap-3" onPointerLeave={() => setHoveredRow(null)}>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-muted-foreground">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2 w-2.5 rounded-[1.5px] bg-foreground" />
+                    {primaryLabel}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-1.5 w-2.5 rounded-[1.5px] bg-foreground/28" />
+                    {secondaryLabel}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-1.5 w-2.5 rounded-[1.5px] bg-danger/85" />
+                    成本倒挂
+                  </span>
+                </div>
+                <span className="font-mono text-[10.5px] text-muted-foreground/80 tabular-nums">
+                  刻度上限 {formatAxisMoney(compareAxis.max)}
+                </span>
+              </div>
+
+              <div className="space-y-0">
+                {/* 共享横向金额标尺 */}
+                <div className="grid grid-cols-[minmax(96px,136px)_minmax(0,1fr)_auto] items-end gap-3 border-b border-border/65 pb-1.5 text-[10.5px] text-muted-foreground">
+                  <span>渠道</span>
+                  <div className="relative h-3.5 font-mono tabular-nums">
+                    {compareAxis.ticks.map((tick, idx) => {
+                      const pct = compareAxis.max > 0 ? (tick / compareAxis.max) * 100 : 0
+                      const align =
+                        idx === 0
+                          ? "translate-x-0"
+                          : idx === compareAxis.ticks.length - 1
+                            ? "-translate-x-full"
+                            : "-translate-x-1/2"
+                      return (
+                        <span
+                          key={tick}
+                          className={cn("absolute top-0 whitespace-nowrap text-muted-foreground/75", align)}
+                          style={{ left: `${pct}%` }}
+                        >
+                          {formatAxisMoney(tick)}
+                        </span>
+                      )
+                    })}
+                  </div>
+                  <span className="min-w-[116px] text-right">扣费 / 扣款 / 净差</span>
+                </div>
+
+                {/* 渠道精密对照行（贯通发丝竖线） */}
+                <div className="divide-y divide-border/50">
+                  {items.map((item) => {
+                    const pPct = compareAxis.max > 0 ? Math.min(100, (item.primary / compareAxis.max) * 100) : 0
+                    const sPct = compareAxis.max > 0 ? Math.min(100, (item.secondary / compareAxis.max) * 100) : 0
+                    const inverted = item.secondary > item.primary + 0.0001
+                    const isDim = hoveredRow !== null && hoveredRow !== item.name
+                    return (
+                      <div
+                        key={item.name}
+                        className={cn(
+                          "grid grid-cols-[minmax(96px,136px)_minmax(0,1fr)_auto] items-center gap-3 py-2.5 transition-opacity duration-150",
+                          isDim && "opacity-45",
+                        )}
+                        onPointerEnter={() => setHoveredRow(item.name)}
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-[12.5px] font-medium text-foreground" title={item.name}>
+                            {item.shortName}
+                          </p>
+                          <p className={cn("mt-0.5 font-mono text-[10.5px] tabular-nums", inverted ? "text-danger" : "text-muted-foreground")}>
+                            {inverted
+                              ? "倒挂"
+                              : item.profitRate != null
+                                ? `毛利 ${(item.profitRate * 100).toFixed(1)}%`
+                                : "实时对照"}
+                          </p>
+                        </div>
+
+                        <div className="relative flex flex-col justify-center gap-[4px] py-1">
+                          {/* 贯穿竖向发丝网格线 */}
+                          <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+                            {compareAxis.ticks.slice(1).map((tick) => {
+                              const pct = compareAxis.max > 0 ? (tick / compareAxis.max) * 100 : 0
+                              return (
+                                <span
+                                  key={tick}
+                                  className="absolute inset-y-[-6px] w-px bg-border/55"
+                                  style={{ left: `${pct}%` }}
+                                />
+                              )
+                            })}
+                          </div>
+                          <div
+                            className="relative h-[7px] w-full overflow-hidden rounded-[1.5px] bg-muted/45"
+                            title={`${item.name} · ${primaryLabel}：${money(item.primary, { precise: true })}`}
+                          >
+                            <span
+                              className="block h-full rounded-[1.5px] bg-foreground"
+                              style={{ width: `${Math.max(item.primary > 0 ? 1.5 : 0, pPct)}%` }}
+                            />
+                          </div>
+                          <div
+                            className="relative h-[5px] w-full overflow-hidden rounded-[1.5px] bg-muted/35"
+                            title={`${item.name} · ${secondaryLabel}：${money(item.secondary, { precise: true })}`}
+                          >
+                            <span
+                              className={cn(
+                                "block h-full rounded-[1.5px]",
+                                inverted ? "bg-danger/85" : "bg-foreground/28",
+                              )}
+                              style={{ width: `${Math.max(item.secondary > 0 ? 1.5 : 0, sPct)}%` }}
+                            />
+                          </div>
+                        </div>
+
+                        <div className="min-w-[116px] text-right font-mono tabular-nums">
+                          <p className="text-[12px] font-medium text-foreground">
+                            {money(item.primary)}
+                            <span className="mx-1 text-muted-foreground/50">/</span>
+                            <span className="text-muted-foreground">{money(item.secondary)}</span>
+                          </p>
+                          <p className={cn("mt-0.5 text-[11px] font-medium", item.margin < 0 ? "text-danger" : "text-muted-foreground")}>
+                            {item.margin > 0 ? "+" : ""}
+                            {money(item.margin)}
+                          </p>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            </div>
           ) : (
             <SafeChartBox heightClass={items.length > 6 ? "h-72" : "h-56"}>
               <BarChart data={items} layout="vertical" margin={{ top: 4, right: 16, left: 6, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" strokeOpacity={0.45} horizontal={false} />
+                <CartesianGrid strokeDasharray="2 3" stroke="var(--border)" strokeOpacity={0.55} horizontal={false} />
                 <XAxis
                   type="number"
                   tickLine={false}
@@ -642,14 +747,14 @@ export const ChannelCompareBarChart = memo(function ChannelCompareBarChart({
                   content={
                     <CompareTooltip primaryLabel={primaryLabel} secondaryLabel={secondaryLabel} mode="margin_rank" />
                   }
-                  cursor={{ fill: "var(--muted)", opacity: 0.2 }}
+                  cursor={{ fill: "var(--muted)", opacity: 0.25 }}
                 />
-                <Bar dataKey="margin" radius={[0, 4, 4, 0]} maxBarSize={18} isAnimationActive={false}>
+                <Bar dataKey="margin" radius={[0, 1.5, 1.5, 0]} maxBarSize={14} isAnimationActive={false}>
                   {items.map((entry) => (
                     <Cell
                       key={entry.name}
-                      fill={entry.margin < 0 ? "var(--danger)" : "var(--success)"}
-                      fillOpacity={0.85}
+                      fill={entry.margin < 0 ? "var(--danger)" : "var(--foreground)"}
+                      fillOpacity={entry.margin < 0 ? 0.85 : 0.88}
                     />
                   ))}
                 </Bar>
@@ -657,7 +762,7 @@ export const ChannelCompareBarChart = memo(function ChannelCompareBarChart({
             </SafeChartBox>
           )
         ) : (
-          <div className="flex h-56 items-center justify-center text-xs text-muted-foreground">{emptyText}</div>
+          <div className="flex h-48 items-center justify-center text-xs text-muted-foreground">{emptyText}</div>
         )}
       </CardContent>
     </Card>
@@ -853,16 +958,12 @@ export const SubscriptionDailyChart = memo(function SubscriptionDailyChart({
         <SafeChartBox heightClass="h-60">
           <ComposedChart data={days} margin={{ top: 8, right: 8, left: -4, bottom: 0 }}>
             <defs>
-              <linearGradient id={`${gradId}-sub-rev`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--brand)" stopOpacity={0.9} />
-                <stop offset="100%" stopColor="var(--brand)" stopOpacity={0.45} />
-              </linearGradient>
               <linearGradient id={`${gradId}-sub-use`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--warning)" stopOpacity={0.22} />
-                <stop offset="100%" stopColor="var(--warning)" stopOpacity={0.02} />
+                <stop offset="0%" stopColor="var(--warning)" stopOpacity={0.14} />
+                <stop offset="100%" stopColor="var(--warning)" stopOpacity={0} />
               </linearGradient>
             </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" strokeOpacity={0.45} vertical={false} />
+            <CartesianGrid strokeDasharray="2 3" stroke="var(--border)" strokeOpacity={0.5} vertical={false} />
             <XAxis
               dataKey="date"
               tickLine={false}
@@ -890,9 +991,9 @@ export const SubscriptionDailyChart = memo(function SubscriptionDailyChart({
             <Bar
               yAxisId="money"
               dataKey="revenue"
-              fill={`url(#${gradId}-sub-rev)`}
-              radius={[4, 4, 0, 0]}
-              maxBarSize={26}
+              fill="var(--ui-text, var(--brand))"
+              radius={[2, 2, 0, 0]}
+              maxBarSize={22}
               isAnimationActive={false}
             />
             <Area

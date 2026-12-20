@@ -35,19 +35,19 @@ export const HomeStandaloneSummary = memo(function HomeStandaloneSummary({
           </Link>
         </div>
       </CardHeader>
-      <CardContent className="grid grid-cols-3 gap-2 pt-0">
-        <div className="rounded-[var(--ui-radius)] border border-border/80 bg-background/60 px-3 py-2">
+      <CardContent className="grid grid-cols-3 divide-x divide-border/70 border-t border-border/70 pt-3">
+        <div className="pr-3">
           <p className="text-[0.75rem] text-muted-foreground">已接渠道</p>
-          <p className="mt-0.5 text-sm font-bold tabular-nums">{loading ? "读取中" : total}</p>
+          <p className="mt-1 font-mono text-base font-semibold tabular-nums text-foreground">{loading ? "—" : total}</p>
         </div>
-        <div className="rounded-[var(--ui-radius)] border border-border/80 bg-background/60 px-3 py-2">
+        <div className="px-3">
           <p className="text-[0.75rem] text-muted-foreground">开启监控</p>
-          <p className="mt-0.5 text-sm font-bold tabular-nums text-success">{loading ? "读取中" : enabled}</p>
+          <p className={`mt-1 font-mono text-base font-semibold tabular-nums ${enabled > 0 ? "text-success" : "text-foreground"}`}>{loading ? "—" : enabled}</p>
         </div>
-        <div className="rounded-[var(--ui-radius)] border border-border/80 bg-background/60 px-3 py-2">
+        <div className="pl-3">
           <p className="text-[0.75rem] text-muted-foreground">采集异常</p>
-          <p className={`mt-0.5 text-sm font-bold tabular-nums ${failed > 0 ? "text-danger" : "text-success"}`}>
-            {loading ? "读取中" : failed}
+          <p className={`mt-1 font-mono text-base font-semibold tabular-nums ${failed > 0 ? "text-danger" : "text-foreground"}`}>
+            {loading ? "—" : failed}
           </p>
         </div>
       </CardContent>
@@ -72,67 +72,51 @@ export const HomeHealthSummary = memo(function HomeHealthSummary({
   const metrics = [
     {
       label: "可用账号",
-      value: loading ? "…" : `${healthyCount}/${accounts.length}`,
+      value: loading ? "—" : `${healthyCount}/${accounts.length}`,
       icon: Activity,
-      tone: unavailable.length > 0 ? "text-warning" : "text-success",
+      tone: loading || accounts.length === 0 ? "text-foreground" : unavailable.length > 0 ? "text-warning" : "text-success",
+      iconTone: loading || accounts.length === 0 ? "text-muted-foreground/65" : unavailable.length > 0 ? "text-warning" : "text-success",
     },
     {
       label: "需处理",
-      value: loading ? "…" : String(attention.size),
+      value: loading ? "—" : String(attention.size),
       icon: CircleAlert,
-      tone: attention.size > 0 ? "text-danger" : "text-success",
+      tone: !loading && attention.size > 0 ? "text-danger" : "text-foreground",
+      iconTone: !loading && attention.size > 0 ? "text-danger" : "text-muted-foreground/65",
     },
     {
       label: "1h 错误",
-      value: loading ? "…" : String(requestErrors),
+      value: loading ? "—" : String(requestErrors),
       icon: AlertTriangle,
-      tone: requestErrors > 0 ? "text-warning" : "text-success",
+      tone: !loading && requestErrors > 0 ? "text-warning" : "text-foreground",
+      iconTone: !loading && requestErrors > 0 ? "text-warning" : "text-muted-foreground/65",
     },
     {
       label: "慢源",
-      value: loading ? "…" : String(slow.length),
+      value: loading ? "—" : String(slow.length),
       icon: Clock3,
-      tone: slow.length > 0 ? "text-warning" : "text-success",
+      tone: !loading && slow.length > 0 ? "text-warning" : "text-foreground",
+      iconTone: !loading && slow.length > 0 ? "text-warning" : "text-muted-foreground/65",
     },
   ]
 
-  const dotCount = 12
-  const healthyDots = accounts.length > 0 ? Math.round((healthyCount / accounts.length) * dotCount) : 0
-
   return (
-    <Card className="ops-surface ops-card-motion rounded-[var(--ui-panel-radius)] border py-2.5 shadow-none">
+    <Card className="ops-surface rounded-[var(--ui-panel-radius)] border py-2.5">
       <CardContent className="flex flex-col gap-2.5 px-4 py-0 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold text-foreground">号池运行健康摘要</span>
-              <span className="hidden items-center gap-0.5 sm:inline-flex" aria-hidden="true">
-                {Array.from({ length: dotCount }, (_, idx) => (
-                  <span
-                    key={idx}
-                    className={`size-1.5 rounded-full ${
-                      accounts.length === 0
-                        ? "bg-muted-foreground/25"
-                        : idx < healthyDots
-                          ? "bg-success/80"
-                          : "bg-warning/75"
-                    }`}
-                  />
-                ))}
-              </span>
-            </div>
-          </div>
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="text-xs font-semibold text-foreground">号池运行健康</span>
+          <span className="hidden text-xs text-muted-foreground sm:inline">· 调度节点实时遥测</span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="grid grid-cols-2 divide-border/70 sm:flex sm:items-center sm:divide-x">
             {metrics.map((metric) => (
               <div
                 key={metric.label}
-                className="flex min-w-0 items-center gap-1.5 rounded-md border border-border/75 bg-background/55 px-2.5 py-1.5"
+                className="flex min-w-0 items-center gap-1.5 py-0.5 pr-3 sm:px-3 sm:first:pl-0"
               >
-                <metric.icon className={`size-3.5 shrink-0 ${metric.tone}`} />
-                <span className="truncate text-[0.75rem] text-muted-foreground">{metric.label}</span>
+                <metric.icon className={`size-3.5 shrink-0 ${metric.iconTone}`} />
+                <span className="truncate text-xs text-muted-foreground">{metric.label}</span>
                 <span className={`font-mono text-xs font-semibold tabular-nums ${metric.tone}`}>{metric.value}</span>
               </div>
             ))}
@@ -140,11 +124,11 @@ export const HomeHealthSummary = memo(function HomeHealthSummary({
 
           <Link
             to="/status"
-            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[var(--ui-radius)] border border-border/80 bg-background/60 px-2.5 text-xs font-medium text-foreground transition-colors hover:border-brand/45 hover:bg-brand/5"
+            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-[var(--ui-radius)] px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground"
           >
-            <Server className="size-3.5 text-muted-foreground" />
+            <Server className="size-3.5" />
             状态监控
-            <ArrowRight className="size-3.5" />
+            <ArrowRight className="size-3" />
           </Link>
         </div>
       </CardContent>

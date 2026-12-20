@@ -214,30 +214,30 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
   return (
     <header
       data-scrolled={scrolled ? "true" : undefined}
-      className="ops-workspace-header z-20 mx-2.5 mt-2 flex min-h-13 shrink-0 flex-wrap items-center gap-x-2 gap-y-1.5 rounded-[var(--ui-panel-radius)] border px-3 py-1.5 sm:mx-3.5 sm:h-13 sm:flex-nowrap sm:gap-2 sm:px-3.5 sm:py-0"
+      className="ops-workspace-header z-20 flex min-h-12 shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 px-4 py-1.5 sm:h-12 sm:flex-nowrap sm:gap-2.5 sm:px-5 sm:py-0"
     >
-      <SidebarTrigger className="size-8 shrink-0 rounded-[var(--ui-radius)] border border-border/80 bg-card text-muted-foreground shadow-[var(--ops-shadow-control)] hover:bg-muted/60 hover:text-foreground" />
+      <SidebarTrigger className="size-7.5 shrink-0 rounded-[var(--ui-radius)] text-muted-foreground hover:bg-muted/70 hover:text-foreground" />
       <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none sm:max-w-[230px] xl:max-w-[290px]">
-        <nav aria-label="当前位置" className="flex min-w-0 items-center gap-1.5 text-[0.8125rem]">
-          <span className="hidden shrink-0 text-muted-foreground 2xl:inline">{crumb.group}</span>
-          <span className="hidden shrink-0 text-muted-foreground/60 2xl:inline">›</span>
+        <nav aria-label="当前位置" className="flex min-w-0 items-center gap-1.5 text-[0.875rem]">
+          <span className="hidden shrink-0 text-[0.8125rem] text-muted-foreground 2xl:inline">{crumb.group}</span>
+          <span className="hidden shrink-0 text-muted-foreground/50 2xl:inline">/</span>
           {crumb.sub ? (
             <>
               {crumb.parentPath ? (
                 <Link
                   to={crumb.parentPath}
-                  className="hidden shrink-0 font-medium text-foreground/85 transition-colors hover:text-brand md:inline"
+                  className="hidden shrink-0 text-[0.8125rem] font-medium text-muted-foreground transition-colors hover:text-foreground md:inline"
                 >
                   {crumb.page}
                 </Link>
               ) : (
-                <span className="hidden shrink-0 font-medium text-foreground md:inline">{crumb.page}</span>
+                <span className="hidden shrink-0 text-[0.8125rem] font-medium text-muted-foreground md:inline">{crumb.page}</span>
               )}
-              <span className="hidden shrink-0 text-muted-foreground/60 md:inline">›</span>
-              <h1 className="min-w-0 truncate font-semibold text-foreground sm:font-medium sm:text-brand">{crumb.sub}</h1>
+              <span className="hidden shrink-0 text-muted-foreground/50 md:inline">/</span>
+              <h1 className="min-w-0 truncate font-semibold tracking-[-0.015em] text-foreground">{crumb.sub}</h1>
             </>
           ) : (
-            <h1 className="min-w-0 truncate font-semibold text-foreground">{crumb.page}</h1>
+            <h1 className="min-w-0 truncate font-semibold tracking-[-0.015em] text-foreground">{crumb.page}</h1>
           )}
         </nav>
         {updateAvailable ? (
@@ -267,9 +267,9 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
-                variant="outline"
+                variant="ghost"
                 size="sm"
-                className="h-8 w-full min-w-0 max-w-full shrink justify-between gap-2 rounded-[var(--ui-radius)] px-2.5 text-left sm:w-auto sm:min-w-[180px] sm:max-w-[260px] sm:justify-start sm:px-2.5 xl:max-w-[300px]"
+                className="h-7.5 w-full min-w-0 max-w-full shrink justify-between gap-2 rounded-[var(--ui-radius)] px-2 text-left text-foreground hover:bg-muted/70 sm:w-auto sm:min-w-[160px] sm:max-w-[250px] sm:justify-start xl:max-w-[290px]"
                 disabled={!selectedInstance}
                 aria-label={`选择平台实例：${selectedInstance?.name ?? "读取中"}`}
               >
@@ -314,15 +314,15 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
 
       <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
         <Button
-          variant="outline"
+          variant="ghost"
           size="sm"
-          className="h-8 gap-2 rounded-[var(--ui-radius)] px-2 text-xs text-muted-foreground hover:text-foreground xl:px-2.5"
+          className="h-7.5 gap-2 rounded-[var(--ui-radius)] bg-muted/55 px-2.5 text-xs text-muted-foreground hover:bg-muted/85 hover:text-foreground"
           onClick={openCommandPalette}
           aria-label="打开命令面板"
         >
           <Search className="size-3.5" />
           <span className="hidden lg:inline">快速跳转</span>
-          <kbd className="ops-kbd-key hidden rounded-[4px] border border-border/80 bg-muted/75 px-1.5 py-px font-mono text-[0.6875rem] text-foreground/80 xl:inline-block">
+          <kbd className="hidden font-mono text-[0.6875rem] text-muted-foreground/80 xl:inline-block">
             {isMac ? "⌘K" : "Ctrl K"}
           </kbd>
         </Button>
@@ -345,9 +345,9 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
         <Tooltip delayDuration={200}>
           <TooltipTrigger asChild>
             <Button
-              variant="outline"
+              variant="ghost"
               size="sm"
-              className="h-8 gap-1.5 rounded-[var(--ui-radius)] px-2 text-xs xl:px-2.5"
+              className="h-7.5 gap-1.5 rounded-[var(--ui-radius)] px-2 text-xs text-foreground/85 hover:bg-muted/75 hover:text-foreground"
               onClick={poolPage ? openAddPool : openAddSite}
               aria-label={poolPage ? "新增监控项" : "添加实例"}
             >
@@ -362,13 +362,13 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
         <Tooltip delayDuration={200}>
           <TooltipTrigger asChild>
             <div
-              className="hidden h-8 items-center gap-1.5 rounded-[var(--ui-radius)] border border-border/80 bg-muted/35 px-2.5 text-[0.75rem] font-medium text-muted-foreground xl:inline-flex"
+              className="hidden h-7.5 items-center gap-1.5 px-2 text-[0.75rem] font-medium text-muted-foreground xl:inline-flex"
               aria-label={statusText}
             >
               <span
                 className={cn(
-                  "size-2 shrink-0 rounded-full",
-                  connected ? "bg-success ops-status-live" : "bg-muted-foreground/50",
+                  "size-1.5 shrink-0 rounded-full",
+                  connected ? "bg-success" : "bg-muted-foreground/45",
                 )}
                 aria-hidden="true"
               />
@@ -381,7 +381,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
             {statusText}
           </TooltipContent>
         </Tooltip>
-        <span aria-hidden="true" className="mx-0.5 hidden h-4 w-px bg-border/80 sm:inline-block" />
+        <span aria-hidden="true" className="mx-0.5 hidden h-3.5 w-px bg-border sm:inline-block" />
         <Tooltip delayDuration={200}>
           <TooltipTrigger asChild>
             <Button
@@ -399,7 +399,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
         </Tooltip>
         <Tooltip delayDuration={200}>
           <TooltipTrigger asChild>
-            <Button asChild variant="ghost" size="icon" className="hidden size-8 sm:inline-flex">
+            <Button asChild variant="ghost" size="icon" className="hidden size-7.5 text-muted-foreground/75 hover:text-foreground sm:inline-flex">
               <a
                 href={repoURL}
                 target="_blank"

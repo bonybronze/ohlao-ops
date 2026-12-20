@@ -95,7 +95,7 @@ export function AppShell() {
         <MonitorHeader key={selectedInstanceID} scrolled={scrolled} />
         <NetworkStatusBanner />
         <div ref={contentRef} className="ops-workspace-scroll min-h-0 flex-1 overflow-auto" data-slot="workspace-scroll">
-          <main id="workspace-content" tabIndex={-1} className="@container flex w-full flex-col px-3 pb-[calc(4rem+env(safe-area-inset-bottom,0px))] pt-3 outline-none sm:px-4 sm:pt-3.5">
+          <main id="workspace-content" tabIndex={-1} className="@container flex w-full flex-col px-4 pb-[calc(4rem+env(safe-area-inset-bottom,0px))] pt-4 outline-none sm:px-5 sm:pt-4">
             <div className="flex min-h-0 flex-1 flex-col gap-[var(--ops-shell-gap,1rem)]">
               <WorkspaceErrorBoundary key={`${selectedInstanceID}:${location.pathname}`}>
                 <div key={location.pathname} className="ops-page-transition flex min-h-0 flex-1 flex-col">

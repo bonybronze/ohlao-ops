@@ -148,17 +148,19 @@ export function ChannelSubscriptionUsageMetricTiles({ channel }: { channel: Chan
 
   return (
     <>
-      <div className="col-span-2 flex h-16 min-w-0 flex-col justify-between rounded-md border border-border bg-muted/20 px-2.5 py-2">
-        <div className="flex items-center">
-          <span className="text-[0.75rem] leading-none text-muted-foreground">订阅 / {subscriptionText}</span>
+      <div className="col-span-2 flex h-15 min-w-0 flex-col justify-between rounded-[var(--ui-radius)] bg-muted/45 px-2.5 py-2 dark:bg-muted/25">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[0.6875rem] font-medium leading-none text-muted-foreground">
+            {supported && enabled ? `订阅 · ${subscriptionText}` : "订阅用量"}
+          </span>
         </div>
-        <div className="grid grid-cols-4 gap-1.5">
+        <div className="grid grid-cols-4 items-center gap-1.5">
           {stats.length ? (
             <>
               {stats.map((item) => (
                 <Tooltip key={item.label} delayDuration={150}>
                   <TooltipTrigger asChild>
-                    <span className="truncate rounded bg-background px-1.5 py-1 text-center text-[0.75rem] font-medium text-foreground">
+                    <span className="truncate rounded-[4px] bg-card px-1.5 py-0.5 text-center font-mono text-[0.75rem] font-medium text-foreground">
                       {item.label} {decimal(item.value.remaining_percent, 0)}%
                     </span>
                   </TooltipTrigger>
@@ -171,7 +173,7 @@ export function ChannelSubscriptionUsageMetricTiles({ channel }: { channel: Chan
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-auto min-w-0 px-1 text-[0.75rem]"
+                className="h-6 min-w-0 px-1.5 text-[0.75rem]"
                 disabled={!enabled}
                 onClick={() => setDialogOpen(true)}
               >
@@ -181,13 +183,13 @@ export function ChannelSubscriptionUsageMetricTiles({ channel }: { channel: Chan
           ) : (
             <>
               <span className="col-span-3 truncate text-[0.75rem] text-muted-foreground">
-                {enabled && !loading && !hasSubscriptions ? "未订阅" : enabled ? `订阅用量 ${usageText}` : "订阅用量未启用"}
+                {!supported ? "当前类型不支持订阅用量" : enabled && !loading && !hasSubscriptions ? "未订阅" : enabled ? `剩余 ${usageText}` : "未开启用量采集"}
               </span>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-auto min-w-0 px-1 text-[0.75rem]"
+                className="h-6 min-w-0 px-1.5 text-[0.75rem]"
                 disabled={!enabled}
                 onClick={() => setDialogOpen(true)}
               >
