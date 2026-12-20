@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ArrowDownRight,
   ArrowUpRight,
+  Calculator,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
@@ -274,17 +275,35 @@ function OfferLinkageBadge({
 
 function OfferQuickActions({
   offer,
+  onOpenCalculator,
   sub2Enabled = true,
 }: {
   offer: EnrichedUpstreamModelOffer
+  onOpenCalculator?: (offer: EnrichedUpstreamModelOffer) => void
   sub2Enabled?: boolean
 }) {
   const keysTo = buildChannelKeysLink(offer.ChannelID, offer.GroupName)
   const hubTo = buildKeyHubLink(offer.ChannelName, offer.GroupName)
   const pricingTo = buildChannelPricingLink(offer.ChannelName)
+  const canOpenCalculator =
+    Boolean(onOpenCalculator) &&
+    (offer.Category === "video" || offer.Category === "image" || offer.Category === "audio")
 
   return (
     <div className="flex flex-wrap items-center justify-end gap-1">
+      {canOpenCalculator ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-7 gap-1 rounded-[var(--ui-radius)] px-2 text-xs"
+          title="用该渠道、分组、模型打开媒体计价换算器（视频 / 图片 / 音频）"
+          onClick={() => onOpenCalculator?.(offer)}
+        >
+          <Calculator className="size-3" />
+          计价
+        </Button>
+      ) : null}
       {offer.key_status !== "none" ? (
         <Button asChild variant="outline" size="sm" className="h-7 gap-1 rounded-[var(--ui-radius)] px-1.5 text-xs">
           <RouterSafeLink to={hubTo} title="前往全网密钥池定位该渠道分组的纳管密钥">
@@ -326,12 +345,14 @@ export function AggregatedModelsTable({
   items,
   expandedKeys,
   onToggleExpand,
+  onOpenCalculator,
   isMainInstance = true,
   sub2Enabled = true,
 }: {
   items: AggregatedUpstreamModel[]
   expandedKeys: Set<string>
   onToggleExpand: (modelKey: string) => void
+  onOpenCalculator?: (offer: EnrichedUpstreamModelOffer) => void
   isMainInstance?: boolean
   sub2Enabled?: boolean
 }) {
@@ -686,7 +707,7 @@ export function AggregatedModelsTable({
                                     </TableCell>
 
                                     <TableCell className="text-right align-middle">
-                                      <OfferQuickActions offer={offer} sub2Enabled={sub2Enabled} />
+                                      <OfferQuickActions offer={offer} onOpenCalculator={onOpenCalculator} sub2Enabled={sub2Enabled} />
                                     </TableCell>
                                   </TableRow>
                                 )
@@ -710,10 +731,12 @@ export function AggregatedModelsTable({
 
 export function DetailOffersTable({
   items,
+  onOpenCalculator,
   isMainInstance = true,
   sub2Enabled = true,
 }: {
   items: EnrichedUpstreamModelOffer[]
+  onOpenCalculator?: (offer: EnrichedUpstreamModelOffer) => void
   isMainInstance?: boolean
   sub2Enabled?: boolean
 }) {
@@ -806,7 +829,7 @@ export function DetailOffersTable({
                   <OfferLinkageBadge offer={row} isMainInstance={isMainInstance} />
                 </TableCell>
                 <TableCell className="text-right align-middle">
-                  <OfferQuickActions offer={row} sub2Enabled={sub2Enabled} />
+                  <OfferQuickActions offer={row} onOpenCalculator={onOpenCalculator} sub2Enabled={sub2Enabled} />
                 </TableCell>
               </TableRow>
             )
