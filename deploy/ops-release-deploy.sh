@@ -15,8 +15,9 @@ if [[ ! "$release_tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   exit 2
 fi
 
-if [ "$image" != "ohlao-ops:$release_tag" ]; then
-  echo "image must match release tag" >&2
+image_repo="${OPS_IMAGE_REPO:-ohlao-ops}"
+if [ "$image" != "$image_repo:$release_tag" ]; then
+  echo "image must match local image repository and release tag ($image_repo:$release_tag)" >&2
   exit 2
 fi
 
@@ -36,8 +37,17 @@ else
   compose_file="$app_dir/docker-compose.ohlao.yml"
 fi
 compose_basename="$(basename "$compose_file")"
+override_file=""
+if [ "$compose_basename" = "docker-compose.yml" ] && [ -f "$app_dir/docker-compose.override.yml" ]; then
+  override_file="$app_dir/docker-compose.override.yml"
+fi
+compose_args=(-f "$compose_file")
+if [ -n "$override_file" ]; then
+  compose_args+=(-f "$override_file")
+fi
 backup_root="$app_dir/backups"
-container="ohlao-ops"
+container="${OPS_CONTAINER_NAME:-ohlao-ops}"
+health_port="${OPS_HEALTH_PORT:-8418}"
 env_file="$app_dir/.env"
 
 for required_path in "$compose_file" "$env_file"; do
@@ -117,6 +127,9 @@ case "$db_driver" in
 esac
 
 cp -p "$compose_file" "$backup_dir/$compose_basename"
+if [ -n "$override_file" ]; then
+  cp -p "$override_file" "$backup_dir/docker-compose.override.yml"
+fi
 cp -p "$env_file" "$backup_dir/.env"
 if [ -f "$app_dir/data/config.yaml" ]; then
   cp -p "$app_dir/data/config.yaml" "$backup_dir/config.yaml"
@@ -131,7 +144,8 @@ rollback() {
   set +e
   echo "deployment failed; restoring $backup_dir" >&2
   if cp -p "$backup_dir/$compose_basename" "$compose_file" &&
-    docker compose --project-directory "$app_dir" -f "$compose_file" up -d --no-deps app &&
+    { [ -z "$override_file" ] || cp -p "$backup_dir/docker-compose.override.yml" "$override_file"; } &&
+    docker compose --project-directory "$app_dir" "${compose_args[@]}" up -d --no-deps app &&
     wait_for_health &&
     [ "$(docker inspect -f '{{.Config.Image}}' "$container")" = "$previous_image" ]; then
     echo "rollback=restored" >&2
@@ -144,7 +158,7 @@ wait_for_health() {
   for _ in $(seq 1 30); do
     health="$(docker inspect -f '{{.State.Health.Status}}' "$container" 2>/dev/null || true)"
     if [ "$health" = "healthy" ]; then
-      docker exec "$container" wget -q -O- http://127.0.0.1:8418/healthz >/dev/null
+      docker exec "$container" wget -q -O- "http://127.0.0.1:${health_port}/healthz" >/dev/null
       return $?
     fi
     sleep 2
@@ -163,6 +177,11 @@ trap finish_deploy EXIT
 
 sed -i -E '/^[[:space:]]{2}app:[[:space:]]*$/,/^[[:space:]]{0,2}[A-Za-z0-9_.-]+:[[:space:]]*$/{s#^([[:space:]]{4}image:[[:space:]]*).*#\1'"$image"'#}' "$compose_file"
 grep -Fqx "    image: $image" <(sed -n '/^[[:space:]]\{2\}app:[[:space:]]*$/,/^[[:space:]]\{0,2\}[A-Za-z0-9_.-]\+:[[:space:]]*$/p' "$compose_file")
+if [ -n "$override_file" ]; then
+  if grep -Eq '^[[:space:]]{2}app:[[:space:]]*$' "$override_file"; then
+    sed -i -E '/^[[:space:]]{2}app:[[:space:]]*$/,/^[[:space:]]{0,2}[A-Za-z0-9_.-]+:[[:space:]]*$/{s#^([[:space:]]{4}image:[[:space:]]*).*#\1'"$image"'#}' "$override_file"
+  fi
+fi
 # Existing installations keep their own Compose settings. Add bounded logs when
 # absent; the deployment rollback restores the original Compose file.
 if ! grep -q '^    logging:' "$compose_file"; then
@@ -171,8 +190,8 @@ fi
 if [ "$(id -u)" -eq 0 ] && [ -d "$app_dir/data" ]; then
   chown -R 10001:10001 "$app_dir/data"
 fi
-docker compose --project-directory "$app_dir" -f "$compose_file" config -q
-docker compose --project-directory "$app_dir" -f "$compose_file" up -d --no-deps app
+docker compose --project-directory "$app_dir" "${compose_args[@]}" config -q
+docker compose --project-directory "$app_dir" "${compose_args[@]}" up -d --no-deps app
 
 if ! wait_for_health; then
   echo "container did not become healthy" >&2
@@ -192,7 +211,7 @@ done
 docker images --format '{{.Repository}}:{{.Tag}}' | while IFS= read -r existing_image; do
   case "$existing_image" in
     "$image"|"$previous_image") ;;
-    ohlao-ops:v[0-9]*)
+    "$image_repo":v[0-9]*)
       if ! docker image rm "$existing_image" >/dev/null; then
         echo "warning: could not remove old image $existing_image" >&2
       fi

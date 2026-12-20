@@ -8,6 +8,8 @@ req_file="$data_dir/update-request.json"
 proc_file="$data_dir/update-request.processing.json"
 status_file="$data_dir/update-status.json"
 image_repo="${OPS_GHCR_IMAGE_REPO:-ghcr.io/margetrp-hub/ohlao-ops}"
+local_repo="${OPS_IMAGE_REPO:-ohlao-ops}"
+skip_pull="${OPS_SKIP_PULL:-0}"
 container="${OPS_CONTAINER_NAME:-ohlao-ops}"
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 deploy_script="${OPS_DEPLOY_SCRIPT:-$script_dir/ops-release-deploy.sh}"
@@ -131,22 +133,31 @@ if [ ! -x "$deploy_script" ]; then
 fi
 
 current_image="$(docker inspect -f '{{.Config.Image}}' "$container" 2>/dev/null || true)"
-if [ "$current_image" = "ohlao-ops:$target_tag" ]; then
+local_image="$local_repo:$target_tag"
+if [ "$current_image" = "$local_image" ]; then
   write_status "succeeded" "当前容器已运行目标版本 $target_tag"
   exit 0
 fi
 
-remote_image="$image_repo:$target_tag"
-local_image="ohlao-ops:$target_tag"
-
-write_status "pulling" "正在拉取官方镜像 $remote_image …"
-docker pull "$remote_image" >"$log_file" 2>&1
-docker tag "$remote_image" "$local_image" >>"$log_file" 2>&1
+if [ "$skip_pull" = "1" ]; then
+  write_status "pulling" "正在准备本地镜像 $local_image …"
+  if ! docker image inspect "$local_image" >/dev/null 2>&1; then
+    echo "local image not found: $local_image (OPS_SKIP_PULL=1)" >"$log_file"
+    exit 1
+  fi
+else
+  remote_image="$image_repo:$target_tag"
+  write_status "pulling" "正在拉取官方镜像 $remote_image …"
+  docker pull "$remote_image" >"$log_file" 2>&1
+  if [ "$remote_image" != "$local_image" ]; then
+    docker tag "$remote_image" "$local_image" >>"$log_file" 2>&1
+  fi
+fi
 
 write_status "deploying" "正在备份数据库并切换至 $target_tag …"
 OPS_APP_DIR="$app_dir" "$deploy_script" "$target_tag" "$local_image" >>"$log_file" 2>&1
 
-if [ "$remote_image" != "$local_image" ]; then
+if [ "$skip_pull" != "1" ] && [ "$remote_image" != "$local_image" ]; then
   docker image rm "$remote_image" >/dev/null 2>&1 || true
 fi
 

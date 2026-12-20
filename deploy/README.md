@@ -25,6 +25,26 @@ sudo ./deploy/install-host-updater.sh
 
 安装脚本会注册零常驻开销的 `systemd.path`（`ops-self-update.path` + `ops-self-update.service`），监听 `$OPS_APP_DIR/data/update-request.json` 并在管理员手动点击「一键更新」后拉取官方 GHCR 镜像、执行 `ops-release-deploy.sh` 自动备份与切换，并把进度写回 `update-status.json`。未安装该宿主机守护时，界面会自动降级展示可复制的手动升级命令。
 
+同一台宿主机运行多个 OPS 实例（自定义容器名、端口、本地镜像名或使用已有本地镜像）时，可通过环境变量隔离安装：
+
+```bash
+sudo OPS_APP_DIR=/root/ohlao-canvas \
+  OPS_UPDATER_UNIT=ohlao-canvas-self-update \
+  OPS_CONTAINER_NAME=ohlao-canvas \
+  OPS_IMAGE_REPO=ohlao-canvas \
+  OPS_SKIP_PULL=1 \
+  OPS_HEALTH_PORT=8418 \
+  ./deploy/install-host-updater.sh
+```
+
+- `OPS_UPDATER_UNIT`：systemd 单元名前缀（默认 `ops-self-update`），多实例必须不同；
+- `OPS_CONTAINER_NAME`：目标容器名（默认 `ohlao-ops`）；
+- `OPS_IMAGE_REPO`：宿主机本地镜像仓库名（默认 `ohlao-ops`，目标镜像为 `<repo>:<tag>`）；
+- `OPS_GHCR_IMAGE_REPO`：远端拉取镜像仓库（默认 `ghcr.io/margetrp-hub/ohlao-ops`）；
+- `OPS_SKIP_PULL=1`：跳过远端拉取，直接使用已构建好的本地 `<repo>:<tag>` 镜像；
+- `OPS_HEALTH_PORT`：容器内健康检查端口（默认 `8418`）；
+- `OPS_COMPOSE_FILE`：显式指定 compose 文件；若同目录存在 `docker-compose.override.yml`，部署脚本会一并合并并把两处 `app.image` 同步为目标镜像。
+
 ## 运行模式
 
 - **生产模式（PostgreSQL 18）**：使用 `deploy/docker-compose.ohlao.production.yml`，复用同机共享网络与独立库 `ohlao_ops`，默认绑定回环端口并通过 Nginx/Caddy 反代暴露 `/ops/`。
