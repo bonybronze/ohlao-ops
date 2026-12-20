@@ -555,7 +555,7 @@ export default function DailyAccountingView() {
               <div className="min-w-0 lg:col-span-4">
                 <FinanceBreakdownDonutCard
                   title="账期资金拆解与对账健康"
-                  subtitle="利润、成本构成及近 12 个已结账日两账校验分布"
+                  subtitle="利润、成本与近 12 日两账校验"
                   centerLabel="账期毛利率"
                   centerValue={percent(summary?.profit_rate)}
                   centerTone={(summary?.operating_profit ?? 0) < 0 ? "danger" : mismatchCount > 0 ? "warning" : "success"}

@@ -399,7 +399,9 @@ describe("MonitorHeader top-right migrated actions", () => {
       </MemoryRouter>,
     )
 
+    const breadcrumbNav = screen.getByRole("navigation", { name: "当前位置" })
     expect(screen.getByRole("heading", { level: 1, name: "渠道毛利排行" })).toBeInTheDocument()
+    expect(breadcrumbNav.textContent?.trim()).toBe("渠道毛利排行")
     expect(screen.getByRole("button", { name: /选择平台实例：/ })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "刷新视图" })).toBeInTheDocument()
     expect(screen.getByText("上次采集")).toBeInTheDocument()

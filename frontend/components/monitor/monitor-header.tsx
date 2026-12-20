@@ -217,28 +217,14 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
       className="ops-workspace-header z-20 flex min-h-12 shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 px-4 py-1.5 sm:h-12 sm:flex-nowrap sm:gap-2.5 sm:px-5 sm:py-0"
     >
       <SidebarTrigger className="size-7.5 shrink-0 rounded-[var(--ui-radius)] text-muted-foreground hover:bg-muted/70 hover:text-foreground" />
-      <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none sm:max-w-[230px] xl:max-w-[290px]">
-        <nav aria-label="当前位置" className="flex min-w-0 items-center gap-1.5 text-[0.875rem]">
-          <span className="hidden shrink-0 text-[0.8125rem] text-muted-foreground 2xl:inline">{crumb.group}</span>
-          <span className="hidden shrink-0 text-muted-foreground/50 2xl:inline">/</span>
-          {crumb.sub ? (
-            <>
-              {crumb.parentPath ? (
-                <Link
-                  to={crumb.parentPath}
-                  className="hidden shrink-0 text-[0.8125rem] font-medium text-muted-foreground transition-colors hover:text-foreground md:inline"
-                >
-                  {crumb.page}
-                </Link>
-              ) : (
-                <span className="hidden shrink-0 text-[0.8125rem] font-medium text-muted-foreground md:inline">{crumb.page}</span>
-              )}
-              <span className="hidden shrink-0 text-muted-foreground/50 md:inline">/</span>
-              <h1 className="min-w-0 truncate font-semibold tracking-[-0.015em] text-foreground">{crumb.sub}</h1>
-            </>
-          ) : (
-            <h1 className="min-w-0 truncate font-semibold tracking-[-0.015em] text-foreground">{crumb.page}</h1>
-          )}
+      <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none sm:max-w-[220px] xl:max-w-[260px]">
+        <nav aria-label="当前位置" className="flex min-w-0 items-center text-[0.875rem]">
+          <h1
+            className="min-w-0 truncate font-semibold tracking-[-0.015em] text-foreground"
+            title={crumb.sub ? `${crumb.group} / ${crumb.page} / ${crumb.sub}` : `${crumb.group} / ${crumb.page}`}
+          >
+            {crumb.sub || crumb.page}
+          </h1>
         </nav>
         {updateAvailable ? (
           <div className="hidden shrink-0 items-center gap-1.5 rounded-[var(--ops-badge-radius,6px)] border border-success/30 bg-success/10 px-2 py-0.5 text-[0.75rem] leading-4 text-success xl:flex">
