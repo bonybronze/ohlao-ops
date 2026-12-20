@@ -79,6 +79,7 @@ mkdir -p "$backup_dir"
 # pg_dump/sqlite backup takes a pre-release snapshot; rollback never restores it
 # automatically because that would overwrite writes committed during deployment.
 db_driver="$(docker exec "$container" sh -ec 'printf "%s" "${DATABASE_DRIVER:-postgres}"' | tr '[:upper:]' '[:lower:]')"
+db_driver="${db_driver:-postgres}"
 case "$db_driver" in
   postgres)
     docker exec "$container" sh -ec '
