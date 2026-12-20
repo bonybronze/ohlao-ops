@@ -33,6 +33,8 @@ import (
 	"github.com/gin-gonic/gin"
 
 	// Register connector implementations.
+	_ "github.com/bejix/upstream-ops/backend/connector/apicompat"
+	_ "github.com/bejix/upstream-ops/backend/connector/lingke"
 	_ "github.com/bejix/upstream-ops/backend/connector/newapi"
 	_ "github.com/bejix/upstream-ops/backend/connector/ollama"
 	_ "github.com/bejix/upstream-ops/backend/connector/sub2api"

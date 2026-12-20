@@ -1163,6 +1163,27 @@ func (o channelScopedObserver) Emit(ev progress.Event) {
 //	  data: {"stage":"login","message":"登录上游…","time":"..."}
 //
 // 前端用 fetch + ReadableStream 读取，按 "\n\n" 切片解析。
+func syncAPICompatChannel(ctx context.Context, d *Deps, ch *storage.Channel) error {
+	balErr := d.Monitor.RefreshBalance(ctx, ch)
+	progress.Start(ctx, progress.StageRates, "同步通用协议模型目录…")
+	res, plazaErr := RunOHLaoModelPlazaSync(ctx, d, map[uint]bool{ch.ID: true})
+	if plazaErr == nil && (res == nil || res.OK != 1) {
+		plazaErr = errors.New("模型目录同步未成功，请检查 API Key、协议类型与站点地址")
+	}
+	if balErr == nil || plazaErr == nil {
+		invalidateChannelRelatedCaches(ctx, d, ch.ID)
+	}
+	if balErr != nil || plazaErr != nil {
+		return errors.New(joinErrorMessages(balErr, plazaErr))
+	}
+	if res != nil {
+		progress.OK(ctx, progress.StageDone, fmt.Sprintf("同步完成（已同步 %d 个模型）", res.Saved))
+	} else {
+		progress.OK(ctx, progress.StageDone, "同步完成")
+	}
+	return nil
+}
+
 func syncChannel(c *gin.Context, d *Deps) {
 	id, err := uintParam(c, "id")
 	if err != nil {
@@ -1183,6 +1204,13 @@ func syncChannel(c *gin.Context, d *Deps) {
 		index:       1,
 		total:       1,
 	})
+
+	if ch.Type == storage.ChannelTypeAPICompat {
+		if err := syncAPICompatChannel(ctx, d, ch); err != nil {
+			progress.Fail(ctx, progress.StageError, err.Error())
+		}
+		return
+	}
 
 	// 串行执行：先余额，再订阅告警，再倍率。任一步失败仍尝试下一个，但用 done 表示整体状态。
 	balErr := d.Monitor.RefreshBalance(ctx, ch)
@@ -1242,6 +1270,20 @@ func syncAllChannels(c *gin.Context, d *Deps) {
 			total:       total,
 		}
 		ctx := progress.WithObserver(baseCtx, scoped)
+
+		if ch.Type == storage.ChannelTypeAPICompat {
+			if err := syncAPICompatChannel(ctx, d, &ch); err != nil {
+				failedCount.Add(1)
+				scoped.Emit(progress.Event{
+					Stage:   progress.StageError,
+					Message: fmt.Sprintf("同步失败：%v", err),
+					Time:    time.Now(),
+				})
+				return
+			}
+			successCount.Add(1)
+			return
+		}
 
 		if err := d.Monitor.RefreshBalance(ctx, &ch); err != nil {
 			failedCount.Add(1)

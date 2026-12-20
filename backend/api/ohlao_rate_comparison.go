@@ -164,7 +164,7 @@ func loadOHLaoChannelCostsForBusiness(ctx context.Context, d *Deps, r ohlaoBilli
 			if len(channelIDs) > 0 && !channelIDs[channel.ID] {
 				continue
 			}
-			if channel.Type == storage.ChannelTypeOllama {
+			if channel.Type == storage.ChannelTypeOllama || channel.Type == storage.ChannelTypeAPICompat {
 				continue
 			}
 			current := out[channel.ID]
@@ -199,7 +199,7 @@ func loadOHLaoChannelCostsForBusiness(ctx context.Context, d *Deps, r ohlaoBilli
 			if len(channelIDs) > 0 && !channelIDs[channel.ID] {
 				continue
 			}
-			if channel.Type == storage.ChannelTypeOllama {
+			if channel.Type == storage.ChannelTypeOllama || channel.Type == storage.ChannelTypeAPICompat {
 				continue
 			}
 			if existing, ok := out[channel.ID]; ok && existing.Cost > 0 {
@@ -809,7 +809,7 @@ func buildOHLaoRateMonitorItems(
 		if !channel.MonitorEnabled {
 			continue
 		}
-		if channel.Type == storage.ChannelTypeWeixiang || channel.Type == storage.ChannelTypeOllama {
+		if channel.Type == storage.ChannelTypeWeixiang || channel.Type == storage.ChannelTypeOllama || channel.Type == storage.ChannelTypeAPICompat || channel.Type == storage.ChannelTypeLingke {
 			continue
 		}
 		if len(channelIDs) > 0 && !channelIDs[channel.ID] {
@@ -836,7 +836,7 @@ func buildOHLaoRateMonitorItems(
 		if len(channelIDs) > 0 && !channelIDs[channel.ID] {
 			continue
 		}
-		if channel.Type == storage.ChannelTypeWeixiang || channel.Type == storage.ChannelTypeOllama {
+		if channel.Type == storage.ChannelTypeWeixiang || channel.Type == storage.ChannelTypeOllama || channel.Type == storage.ChannelTypeAPICompat || channel.Type == storage.ChannelTypeLingke {
 			continue
 		}
 

@@ -60,7 +60,7 @@ func (s *Service) saveAssignment(c *storage.Channel) error {
 		return err
 	}
 	if len(c.AssignedKeyIDs) > 0 {
-		if direct != "" || c.Type == storage.ChannelTypeWeixiang || c.Type == storage.ChannelTypeOllama {
+		if direct != "" || c.Type == storage.ChannelTypeWeixiang || c.Type == storage.ChannelTypeOllama || c.Type == storage.ChannelTypeAPICompat || c.Type == storage.ChannelTypeLingke {
 			return fmt.Errorf("%w: 直连时只需填写本站 API Key", ErrInvalidInput)
 		}
 		c.AssignedKeyIDs = slices.Clone(c.AssignedKeyIDs)

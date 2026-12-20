@@ -111,7 +111,7 @@ export function ratioDelta(from: number | null | undefined, to: number) {
   return { direction, pct: `${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%` }
 }
 
-/** 把 ChannelType "newapi"/"sub2api"/"weixiang"/"ollama" 转成显示名。 */
+/** 把 ChannelType "newapi"/"sub2api"/"weixiang"/"ollama"/"api_compat"/"lingke" 转成显示名。 */
 export function channelTypeLabel(t: string) {
   switch (t) {
     case "newapi":
@@ -122,6 +122,10 @@ export function channelTypeLabel(t: string) {
       return "微象 AI"
     case "ollama":
       return "Ollama Cloud"
+    case "api_compat":
+      return "通用协议"
+    case "lingke":
+      return "灵客 AI"
     default:
       return t
   }

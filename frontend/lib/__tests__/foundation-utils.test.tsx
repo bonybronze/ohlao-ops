@@ -118,6 +118,8 @@ describe('form-parsers & date helpers', () => {
     expect(formatChannelDisplayName('麻豆 Sub2API', 'sub2api')).toBe('麻豆 Sub2API')
     expect(formatChannelDisplayName('SIX', 'sub2api')).toBe('SIX · Sub2API')
     expect(formatChannelDisplayName(undefined, 'sub2api', '渠道 #7')).toBe('渠道 #7 · Sub2API')
+    expect(formatChannelDisplayName('Kunzai', 'api_compat')).toBe('Kunzai · 通用协议')
+    expect(formatChannelDisplayName('昆仔 AI', 'lingke')).toBe('昆仔 AI · 灵客 AI')
   })
 })
 

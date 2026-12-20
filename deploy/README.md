@@ -28,10 +28,10 @@ sudo ./deploy/install-host-updater.sh
 同一台宿主机运行多个 OPS 实例（自定义容器名、端口、本地镜像名或使用已有本地镜像）时，可通过环境变量隔离安装：
 
 ```bash
-sudo OPS_APP_DIR=/root/ohlao-canvas \
-  OPS_UPDATER_UNIT=ohlao-canvas-self-update \
-  OPS_CONTAINER_NAME=ohlao-canvas \
-  OPS_IMAGE_REPO=ohlao-canvas \
+sudo OPS_APP_DIR=/opt/ops-staging \
+  OPS_UPDATER_UNIT=ops-staging-self-update \
+  OPS_CONTAINER_NAME=ops-staging \
+  OPS_IMAGE_REPO=ops-staging \
   OPS_SKIP_PULL=1 \
   OPS_HEALTH_PORT=8418 \
   ./deploy/install-host-updater.sh

@@ -230,6 +230,16 @@ func parseTokenCredentialFields(chType storage.ChannelType, rawJSON string) (api
 		if json.Unmarshal([]byte(trimmed), &cred) == nil {
 			return strings.TrimSpace(cred.APIKey), "", ""
 		}
+	case storage.ChannelTypeAPICompat:
+		var cred channel.APICompatTokenCredential
+		if json.Unmarshal([]byte(trimmed), &cred) == nil {
+			return strings.TrimSpace(cred.APIKey), "", ""
+		}
+	case storage.ChannelTypeLingke:
+		var cred channel.LingkeTokenCredential
+		if json.Unmarshal([]byte(trimmed), &cred) == nil {
+			return strings.TrimSpace(cred.APIKey), strings.TrimSpace(cred.ManagementKey), ""
+		}
 	}
 	var generic struct {
 		APIKey      string `json:"api_key"`

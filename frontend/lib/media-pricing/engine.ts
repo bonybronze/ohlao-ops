@@ -87,11 +87,11 @@ export function dimensionsForResolution(
 ): { width: number; height: number } {
   const base = RESOLUTION_PIXELS[resolutionKey] ?? RESOLUTION_PIXELS["720p"]
   const ratio = ASPECT_RATIOS.find((item) => item.key === aspect)?.ratio ?? 16 / 9
-  if (aspect === "16:9" || aspect === "9:16") {
-    return {
-      width: base.width,
-      height: aspect === "16:9" ? base.height : base.width,
-    }
+  if (aspect === "16:9") {
+    return { width: base.width, height: base.height }
+  }
+  if (aspect === "9:16") {
+    return { width: base.height, height: base.width }
   }
   const area = base.width * base.height
   const height = Math.sqrt(area / ratio)
@@ -208,7 +208,7 @@ function currencyRate(inputs: QuoteInputs): number {
 
 export function computeQuote(profile: ModelProfile, rawInputs: QuoteInputs): QuoteResult | null {
   const inputs = defaultInputsForProfile(profile, rawInputs)
-  const discount = finiteness(inputs.discount, 10)
+  const discount = Math.max(0, finiteness(inputs.discount, 10))
   const rate = discount / 10
   const exchangeRate = currencyRate(inputs)
   const override =
@@ -463,8 +463,9 @@ export function computeQuote(profile: ModelProfile, rawInputs: QuoteInputs): Quo
       const inputTokens = Math.max(0, finiteness(inputs.inputTokens, profile.defaultInputTokens))
       const outputTokens = Math.max(0, finiteness(inputs.outputTokensPerImage, profile.defaultOutputTokensPerImage))
       const count = Math.max(0, finiteness(inputs.imageCount, 1))
+      const officialOutput = override ?? profile.outputPricePerMillion
       const inputPrice = profile.inputPricePerMillion * rate
-      const outputPrice = profile.outputPricePerMillion * rate
+      const outputPrice = officialOutput * rate
       const inputCostPerImage = (inputTokens * inputPrice) / 1_000_000
       const outputCostPerImage = (outputTokens * outputPrice) / 1_000_000
       const perImage = inputCostPerImage + outputCostPerImage

@@ -158,6 +158,27 @@ type OllamaTokenCredential struct {
 	APIKey string `json:"api_key,omitempty"`
 }
 
+// APICompatTokenCredential 通用标准协议渠道凭据（支持 OpenAI / Anthropic / Gemini 模型目录 + 可选自定义 JSON 余额接口）。
+type APICompatTokenCredential struct {
+	APIKey            string `json:"api_key,omitempty"`
+	Protocol          string `json:"protocol,omitempty"`
+	ModelsPath        string `json:"models_path,omitempty"`
+	BalancePath       string `json:"balance_path,omitempty"`
+	BalanceMethod     string `json:"balance_method,omitempty"`
+	BalanceJSONPath   string `json:"balance_json_path,omitempty"`
+	BalanceAuthHeader string `json:"balance_auth_header,omitempty"`
+	BalanceCookie     string `json:"balance_cookie,omitempty"`
+	BalanceBody       string `json:"balance_body,omitempty"`
+}
+
+// LingkeTokenCredential 灵客 AI（LingkeAI）Open API 凭据：
+//   - APIKey（必填，sk-...）：查询余额、消费明细、模型目录与完整定价
+//   - ManagementKey（选填，sk-mgmt-...）：管理 /v1/keys 列表、创建、修改与删除
+type LingkeTokenCredential struct {
+	APIKey        string `json:"api_key,omitempty"`
+	ManagementKey string `json:"management_key,omitempty"`
+}
+
 // CreateInput 新建渠道使用的明文输入。
 //
 // CredentialMode 决定字段语义：
@@ -322,7 +343,7 @@ func (s *Service) Update(id uint, in UpdateInput) (*storage.Channel, error) {
 		finalType = *in.Type
 	}
 	switch finalType {
-	case storage.ChannelTypeNewAPI, storage.ChannelTypeSub2API, storage.ChannelTypeWeixiang, storage.ChannelTypeOllama:
+	case storage.ChannelTypeNewAPI, storage.ChannelTypeSub2API, storage.ChannelTypeWeixiang, storage.ChannelTypeOllama, storage.ChannelTypeAPICompat, storage.ChannelTypeLingke:
 	default:
 		return nil, fmt.Errorf("unknown channel type: %s", finalType)
 	}
@@ -700,7 +721,7 @@ func (s *Service) resolveTestCredential(in CreateInput, mode storage.CredentialM
 // 那个交给后续 TestLogin / 第一次同步去发现。
 func validateCredential(channelType storage.ChannelType, mode storage.CredentialMode, raw string) error {
 	if mode != storage.CredentialModeToken {
-		if channelType == storage.ChannelTypeWeixiang || channelType == storage.ChannelTypeOllama {
+		if channelType == storage.ChannelTypeWeixiang || channelType == storage.ChannelTypeOllama || channelType == storage.ChannelTypeAPICompat || channelType == storage.ChannelTypeLingke {
 			return errors.New("该渠道类型仅支持 API Key 免登录模式")
 		}
 		return nil
@@ -760,6 +781,51 @@ func validateCredential(channelType storage.ChannelType, mode storage.Credential
 		if strings.TrimSpace(cred.APIKey) == "" {
 			return errors.New("Ollama Cloud 免登录模式需要官方 API Key")
 		}
+	case storage.ChannelTypeAPICompat:
+		var cred APICompatTokenCredential
+		if err := json.Unmarshal([]byte(raw), &cred); err != nil {
+			return fmt.Errorf("解析通用协议凭据 JSON 失败：%w", err)
+		}
+		if strings.TrimSpace(cred.APIKey) == "" {
+			return errors.New("通用协议模式需要 API Key")
+		}
+		proto := strings.ToLower(strings.TrimSpace(cred.Protocol))
+		switch proto {
+		case "", "auto", "openai", "anthropic", "claude", "gemini", "google":
+		default:
+			return fmt.Errorf("不支持的协议类型：%s（支持 auto / openai / anthropic / gemini）", cred.Protocol)
+		}
+		if mp := strings.TrimSpace(cred.ModelsPath); mp != "" {
+			if !strings.HasPrefix(mp, "/") || strings.Contains(mp, "://") || strings.ContainsAny(mp, " \t\r\n") {
+				return errors.New("自定义模型目录路径必须以 / 开头且不能包含空白字符")
+			}
+		}
+		if bp := strings.TrimSpace(cred.BalancePath); bp != "" {
+			if strings.ContainsAny(bp, " \t\r\n") {
+				return errors.New("自定义余额接口路径不能包含空白字符")
+			}
+			if !strings.HasPrefix(bp, "/") && !strings.HasPrefix(bp, "http://") && !strings.HasPrefix(bp, "https://") {
+				return errors.New("自定义余额接口需以 / 开头，或填写完整 http(s):// 地址")
+			}
+			if strings.TrimSpace(cred.BalanceJSONPath) == "" {
+				return errors.New("填写自定义余额接口时，必须同时指定余额 JSON 字段路径（例如 data.balance）")
+			}
+			method := strings.ToUpper(strings.TrimSpace(cred.BalanceMethod))
+			if method != "" && method != "GET" && method != "POST" {
+				return errors.New("自定义余额接口请求方法仅支持 GET 或 POST")
+			}
+			if strings.ContainsAny(cred.BalanceAuthHeader, "\r\n") || strings.ContainsAny(cred.BalanceCookie, "\r\n") {
+				return errors.New("认证头或 Cookie 不能包含换行符")
+			}
+		}
+	case storage.ChannelTypeLingke:
+		var cred LingkeTokenCredential
+		if err := json.Unmarshal([]byte(raw), &cred); err != nil {
+			return fmt.Errorf("解析灵客 AI 凭据 JSON 失败：%w", err)
+		}
+		if strings.TrimSpace(cred.APIKey) == "" {
+			return errors.New("灵客 AI 免登录模式需要 API Key（sk-...）")
+		}
 	default:
 		return fmt.Errorf("unknown channel type: %s", channelType)
 	}
@@ -812,6 +878,22 @@ func (s *Service) DetectTokenKind(c *storage.Channel) string {
 		}
 	case storage.ChannelTypeOllama:
 		var cred OllamaTokenCredential
+		if json.Unmarshal([]byte(raw), &cred) != nil {
+			return ""
+		}
+		if strings.TrimSpace(cred.APIKey) != "" {
+			return "api_key"
+		}
+	case storage.ChannelTypeAPICompat:
+		var cred APICompatTokenCredential
+		if json.Unmarshal([]byte(raw), &cred) != nil {
+			return ""
+		}
+		if strings.TrimSpace(cred.APIKey) != "" {
+			return "api_key"
+		}
+	case storage.ChannelTypeLingke:
+		var cred LingkeTokenCredential
 		if json.Unmarshal([]byte(raw), &cred) != nil {
 			return ""
 		}
@@ -957,6 +1039,33 @@ func (s *Service) buildSessionFromToken(c *storage.Channel) (*connector.AuthSess
 		return &connector.AuthSession{
 			APIKey:    strings.TrimSpace(cred.APIKey),
 			ExpiresAt: time.Now().Add(tokenSessionTTL),
+		}, nil
+	case storage.ChannelTypeAPICompat:
+		var cred APICompatTokenCredential
+		if err := json.Unmarshal([]byte(raw), &cred); err != nil {
+			return nil, fmt.Errorf("parse api_compat token credential: %w", err)
+		}
+		return &connector.AuthSession{
+			APIKey:            strings.TrimSpace(cred.APIKey),
+			Protocol:          strings.TrimSpace(cred.Protocol),
+			ModelsPath:        strings.TrimSpace(cred.ModelsPath),
+			BalancePath:       strings.TrimSpace(cred.BalancePath),
+			BalanceMethod:     strings.TrimSpace(cred.BalanceMethod),
+			BalanceJSONPath:   strings.TrimSpace(cred.BalanceJSONPath),
+			BalanceAuthHeader: strings.TrimSpace(cred.BalanceAuthHeader),
+			BalanceCookie:     strings.TrimSpace(cred.BalanceCookie),
+			BalanceBody:       strings.TrimSpace(cred.BalanceBody),
+			ExpiresAt:         time.Now().Add(tokenSessionTTL),
+		}, nil
+	case storage.ChannelTypeLingke:
+		var cred LingkeTokenCredential
+		if err := json.Unmarshal([]byte(raw), &cred); err != nil {
+			return nil, fmt.Errorf("parse lingke token credential: %w", err)
+		}
+		return &connector.AuthSession{
+			APIKey:      strings.TrimSpace(cred.APIKey),
+			AccessToken: strings.TrimSpace(cred.ManagementKey),
+			ExpiresAt:   time.Now().Add(tokenSessionTTL),
 		}, nil
 	default:
 		return nil, fmt.Errorf("unknown channel type: %s", c.Type)

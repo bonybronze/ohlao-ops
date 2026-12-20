@@ -23,6 +23,18 @@ if [[ ! "$unit_name" =~ ^[A-Za-z0-9_.@-]+$ ]]; then
   echo "invalid OPS_UPDATER_UNIT: $unit_name" >&2
   exit 2
 fi
+if [[ ! "$container_name" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]]; then
+  echo "invalid OPS_CONTAINER_NAME: $container_name" >&2
+  exit 2
+fi
+if [[ ! "$image_repo" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]*$ ]]; then
+  echo "invalid OPS_IMAGE_REPO: $image_repo" >&2
+  exit 2
+fi
+if [[ ! "$remote_image_repo" =~ ^[A-Za-z0-9][A-Za-z0-9.:_/-]*$ ]]; then
+  echo "invalid OPS_GHCR_IMAGE_REPO: $remote_image_repo" >&2
+  exit 2
+fi
 if [[ ! "$health_port" =~ ^[0-9]+$ ]]; then
   echo "invalid OPS_HEALTH_PORT: $health_port" >&2
   exit 2

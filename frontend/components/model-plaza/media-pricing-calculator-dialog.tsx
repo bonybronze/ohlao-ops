@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { apiFetch } from "@/lib/api"
+import { copyText } from "@/lib/clipboard"
 import { cn } from "@/lib/utils"
 import {
   MEDIA_TYPE_LABELS,
@@ -350,15 +351,15 @@ function sourceHost(url: string): string {
 function confidenceClass(confidence: ModelNameMatch["confidence"] | undefined): string {
   switch (confidence) {
     case "manual":
-      return "border-sky-200 bg-sky-50 text-sky-700"
+      return "border-brand/30 bg-brand/10 text-brand"
     case "high":
-      return "border-emerald-200 bg-emerald-50 text-emerald-700"
+      return "border-success/30 bg-success/10 text-success"
     case "medium":
-      return "border-amber-200 bg-amber-50 text-amber-700"
+      return "border-warning/35 bg-warning/10 text-warning"
     case "low":
-      return "border-orange-200 bg-orange-50 text-orange-700"
+      return "border-warning/50 bg-warning/15 text-warning"
     default:
-      return "border-rose-200 bg-rose-50 text-rose-700"
+      return "border-danger/35 bg-danger/10 text-danger"
   }
 }
 
@@ -999,8 +1000,7 @@ export function MediaPricingCalculatorDialog({
     }
     lines.push(`参考价来源：${activeProfile.sourceUrl}（核验 ${activeProfile.verifiedAt}）`)
     try {
-      await navigator.clipboard.writeText(lines.join("\n"))
-      toast.success("已复制报价")
+      await copyText(lines.join("\n"), "已复制报价")
     } catch {
       toast.error("复制失败，请手动选择文本复制")
     }
@@ -1032,7 +1032,7 @@ export function MediaPricingCalculatorDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[1120px]">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[1120px]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Calculator className="h-5 w-5" />
@@ -1391,7 +1391,7 @@ export function MediaPricingCalculatorDialog({
                     }
                   />
                   <span className="font-normal text-[11px] text-muted-foreground">
-                    10 = 原价；3.5 = 原价 35%；关联行自动取 group_ratio
+                    10 = 原价；3.5 = 原价 35%；关联行带入 group_ratio×10（渠道另有采购折扣可手动调整）
                   </span>
                 </label>
                 <label className="grid gap-1.5 text-xs font-medium text-muted-foreground">

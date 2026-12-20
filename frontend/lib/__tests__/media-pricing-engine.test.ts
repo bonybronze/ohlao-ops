@@ -89,10 +89,26 @@ describe("Seedance Token 转秒价", () => {
     expect(q.total).toBeCloseTo(6.075, 8)
   })
 
-  it("分辨率按宽高比等效换算", () => {
+  it("分辨率按宽高比等效换算（含 9:16 竖屏防宽高校错）", () => {
+    const landscape = dimensionsForResolution("720p", "16:9")
+    const portrait = dimensionsForResolution("720p", "9:16")
+    expect(landscape).toEqual({ width: 1280, height: 720 })
+    expect(portrait).toEqual({ width: 720, height: 1280 })
+    expect(portrait.width * portrait.height).toBe(landscape.width * landscape.height)
+
     const dims = dimensionsForResolution("720p", "1:1")
     expect(dims.width * dims.height).toBeGreaterThan(900000)
     expect(Math.abs(dims.width - dims.height)).toBeLessThanOrEqual(2)
+  })
+
+  it("负折扣自动归零，不产生负成本", () => {
+    const q = quote("volcengine/seedance-2.5", {
+      discount: -5,
+      resolution: "720p",
+      outputSeconds: 5,
+    })
+    expect(q.total).toBe(0)
+    expect(q.headlineValue).toBe(0)
   })
 })
 
@@ -204,7 +220,7 @@ describe("图片", () => {
     expect(min.total).toBeCloseTo(0.014, 8)
   })
 
-  it("通用 Token 图片模板：输入 + 输出 token", () => {
+  it("通用 Token 图片模板：输入 + 输出 token，且支持改价覆盖输出单价", () => {
     const q = quote("custom/token-image", {
       discount: 10,
       inputTokens: 1000,
@@ -214,6 +230,16 @@ describe("图片", () => {
     // 每张：1000×$8/M + 2000×$30/M = 0.008 + 0.06 = 0.068；2 张 0.136
     expect(q.headlineValue).toBeCloseTo(0.068, 8)
     expect(q.total).toBeCloseTo(0.136, 8)
+
+    const overridden = quote("custom/token-image", {
+      discount: 10,
+      priceOverride: 50,
+      inputTokens: 1000,
+      outputTokensPerImage: 2000,
+      imageCount: 1,
+    })
+    // 1000×$8/M + 2000×$50/M = 0.008 + 0.1 = 0.108
+    expect(overridden.total).toBeCloseTo(0.108, 8)
   })
 
   it("GPT Image 2.6 按质量档参考整图价", () => {

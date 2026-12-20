@@ -26,25 +26,33 @@ if args[:2] == ['image', 'inspect']:
         print('{}')
 elif args[:1] == ['inspect']:
     template = args[2] if len(args) > 2 and args[1] == '-f' else ''
+    prev_image = os.environ.get('PREV_IMAGE', 'ohlao-ops:v0.0.1')
     if '.Config.Image' in template:
         print(current.read_text())
     elif '.State.Health.Status' in template:
-        print('unhealthy' if os.environ['FAILURE'] == 'rollback' or (current.read_text() != 'ohlao-ops:v0.0.1' and os.environ['FAILURE'] == 'health') else 'healthy')
+        print('unhealthy' if os.environ['FAILURE'] == 'rollback' or (current.read_text() != prev_image and os.environ['FAILURE'] == 'health') else 'healthy')
     elif '.RestartCount' in template:
         print('0')
     else:
         print('[]')
 elif args[:1] == ['compose'] and 'up' in args:
-    compose = (root / 'docker-compose.ohlao.yml').read_text()
-    target = compose.split('image: ', 1)[1].splitlines()[0]
+    compose_files = [args[i + 1] for i, a in enumerate(args) if a == '-f' and i + 1 < len(args)]
+    target = ''
+    for cf in compose_files:
+        text = Path(cf).read_text()
+        if 'image: ' in text:
+            target = text.split('image: ', 1)[1].splitlines()[0]
     current.write_text(target)
-    if target == 'ohlao-ops:v0.0.2':
+    next_image = os.environ.get('NEXT_IMAGE', 'ohlao-ops:v0.0.2')
+    if target == next_image:
         with (root / 'activity').open('a') as database:
             database.write('during-deploy\n')
-    if target == 'ohlao-ops:v0.0.2' and os.environ['FAILURE'] == 'compose':
+    if target == next_image and os.environ['FAILURE'] == 'compose':
         sys.exit(1)
 elif args[:1] == ['images']:
-    print('ohlao-ops:v0.0.1\nohlao-ops:v0.0.2')
+    prev_image = os.environ.get('PREV_IMAGE', 'ohlao-ops:v0.0.1')
+    next_image = os.environ.get('NEXT_IMAGE', 'ohlao-ops:v0.0.2')
+    print(f'{prev_image}\n{next_image}')
 elif args[:1] == ['exec'] and 'pg_dump' in ' '.join(args):
     if os.environ['FAILURE'] == 'dump':
         sys.exit(1)
@@ -137,6 +145,71 @@ class ReleaseDeployTests(unittest.TestCase):
 
     def test_wrong_revision_stops_before_production_changes(self):
         self.run_deploy('', preflight_error='revision')
+
+    def test_multi_instance_override_and_custom_container_rollback(self):
+        with tempfile.TemporaryDirectory(prefix='ops-deploy-multi-') as temp:
+            root = Path(temp)
+            (root / 'data').mkdir()
+            (root / 'bin').mkdir()
+            (root / 'activity').write_text('before-deploy\n')
+            base_compose = 'services:\n  app:\n    image: ops-staging:v0.0.1\n'
+            override_compose = 'services:\n  app:\n    image: ops-staging:v0.0.1\n    ports:\n      - "127.0.0.1:8420:8420"\n'
+            (root / 'docker-compose.yml').write_text(base_compose)
+            (root / 'docker-compose.override.yml').write_text(override_compose)
+            (root / '.env').write_text('AUTH_ENABLED=true\n')
+            (root / 'current-image').write_text('ops-staging:v0.0.1')
+            for name, source in [('docker', DOCKER), ('sleep', '#!/bin/sh\nexit 0\n')]:
+                path = root / 'bin' / name
+                path.write_text(source)
+                path.chmod(0o755)
+            host_arch = 'arm64' if platform.machine() in ('aarch64', 'arm64') else 'amd64'
+            env = dict(
+                os.environ,
+                OPS_APP_DIR=str(root),
+                OPS_CONTAINER_NAME='ops-staging',
+                OPS_IMAGE_REPO='ops-staging',
+                OPS_HEALTH_PORT='8420',
+                PREV_IMAGE='ops-staging:v0.0.1',
+                NEXT_IMAGE='ops-staging:v0.0.2',
+                FAILURE='',
+                IMAGE_ARCH=host_arch,
+                OPS_RELEASE_SHA='a' * 40,
+                PATH=str(root / 'bin') + os.pathsep + os.environ['PATH'],
+            )
+            script = Path(__file__).resolve().parents[1] / 'deploy/ops-release-deploy.sh'
+            result = subprocess.run(
+                ['bash', str(script), 'v0.0.2', 'ops-staging:v0.0.2'],
+                env=env, capture_output=True, text=True, timeout=15,
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn('image: ops-staging:v0.0.2', (root / 'docker-compose.yml').read_text())
+            self.assertIn('image: ops-staging:v0.0.2', (root / 'docker-compose.override.yml').read_text())
+            calls = [json.loads(line) for line in (root / 'docker-calls.jsonl').read_text().splitlines()]
+            self.assertTrue(any('http://127.0.0.1:8420/healthz' in ' '.join(call) and 'ops-staging' in call for call in calls))
+
+            # Health failure restores BOTH base compose and override file.
+            (root / 'activity').write_text('before-deploy\n')
+            env['FAILURE'] = 'health'
+            env['PREV_IMAGE'] = 'ops-staging:v0.0.2'
+            env['NEXT_IMAGE'] = 'ops-staging:v0.0.3'
+            fail_res = subprocess.run(
+                ['bash', str(script), 'v0.0.3', 'ops-staging:v0.0.3'],
+                env=env, capture_output=True, text=True, timeout=15,
+            )
+            self.assertNotEqual(fail_res.returncode, 0)
+            self.assertIn('rollback=restored', fail_res.stderr)
+            self.assertIn('image: ops-staging:v0.0.2', (root / 'docker-compose.yml').read_text())
+            self.assertIn('image: ops-staging:v0.0.2', (root / 'docker-compose.override.yml').read_text())
+
+    def test_invalid_image_repo_rejected_before_changes(self):
+        script = Path(__file__).resolve().parents[1] / 'deploy/ops-release-deploy.sh'
+        env = dict(os.environ, OPS_IMAGE_REPO='bad#repo')
+        result = subprocess.run(
+            ['bash', str(script), 'v0.0.2', 'bad#repo:v0.0.2'],
+            env=env, capture_output=True, text=True, timeout=15,
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertIn('invalid OPS_IMAGE_REPO', result.stderr)
 
 
 if __name__ == '__main__':

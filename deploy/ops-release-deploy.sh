@@ -16,6 +16,10 @@ if [[ ! "$release_tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
 fi
 
 image_repo="${OPS_IMAGE_REPO:-ohlao-ops}"
+if [[ ! "$image_repo" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]*$ ]]; then
+  echo "invalid OPS_IMAGE_REPO: $image_repo" >&2
+  exit 2
+fi
 if [ "$image" != "$image_repo:$release_tag" ]; then
   echo "image must match local image repository and release tag ($image_repo:$release_tag)" >&2
   exit 2
@@ -48,6 +52,14 @@ fi
 backup_root="$app_dir/backups"
 container="${OPS_CONTAINER_NAME:-ohlao-ops}"
 health_port="${OPS_HEALTH_PORT:-8418}"
+if [[ ! "$container" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]]; then
+  echo "invalid OPS_CONTAINER_NAME: $container" >&2
+  exit 2
+fi
+if [[ ! "$health_port" =~ ^[0-9]+$ ]]; then
+  echo "invalid OPS_HEALTH_PORT: $health_port" >&2
+  exit 2
+fi
 env_file="$app_dir/.env"
 
 for required_path in "$compose_file" "$env_file"; do

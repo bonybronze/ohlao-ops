@@ -183,7 +183,7 @@ export function matchesChannelQuickFilter(channel: Channel, filter: ChannelQuick
     case "paused":
       return !channel.monitor_enabled
     case "unfetched":
-      return channel.monitor_enabled && !channel.last_error && channel.last_balance == null
+      return channel.monitor_enabled && !channel.last_error && channel.last_balance == null && channel.type !== "api_compat"
   }
 }
 
@@ -227,7 +227,7 @@ export function compareChannelsByMode(
 
 function statusOf(c: Channel): Status {
   if (c.last_error) return "failed"
-  if (c.last_balance == null) return "idle"
+  if (c.last_balance == null) return c.type === "api_compat" ? "healthy" : "idle"
   if (c.balance_threshold > 0 && c.last_balance < c.balance_threshold) return "low"
   return "healthy"
 }
@@ -1791,12 +1791,12 @@ const ChannelCardItem = memo(function ChannelCardItem({
   const activeDupWarnings = (c.duplicate_wallet_warnings ?? []).filter((w) => w.monitor_enabled)
   const supportsSessionLogin = c.type === "newapi" || c.type === "sub2api"
   const supportsRedeem = c.type === "newapi" || c.type === "sub2api"
-  const supportsKeys = c.type === "newapi" || c.type === "sub2api"
+  const supportsKeys = c.type === "newapi" || c.type === "sub2api" || c.type === "lingke"
   const isLongError = Boolean(c.last_error && (c.last_error.length > 60 || c.last_error.includes("\n")))
   const typeBadgeClass =
     c.type === "newapi"
       ? "bg-brand/10 text-brand ring-brand/20"
-      : c.type === "weixiang"
+      : c.type === "weixiang" || c.type === "api_compat" || c.type === "lingke"
         ? "bg-info/10 text-info ring-info/25"
         : c.type === "ollama"
           ? "bg-warning/10 text-warning ring-warning/25"
@@ -1916,22 +1916,26 @@ const ChannelCardItem = memo(function ChannelCardItem({
 
       <div className="mt-2.5 grid grid-cols-2 gap-1.5 @min-[500px]/channel-card:grid-cols-3">
         <StatTile label="余额">
-          <Tooltip delayDuration={150}>
-            <TooltipTrigger asChild>
-              <span tabIndex={0} className="block break-all rounded-sm font-mono outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring">{money(c.last_balance)}</span>
-            </TooltipTrigger>
-            <TooltipContent side="top" className="text-xs">
-              {rechargeMultiplierTip(c)}
-            </TooltipContent>
-          </Tooltip>
+          {c.type === "api_compat" && c.last_balance == null ? (
+            <span className="block text-xs font-medium text-muted-foreground">仅模型目录</span>
+          ) : (
+            <Tooltip delayDuration={150}>
+              <TooltipTrigger asChild>
+                <span tabIndex={0} className="block break-all rounded-sm font-mono outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring">{money(c.last_balance)}</span>
+              </TooltipTrigger>
+              <TooltipContent side="top" className="text-xs">
+                {rechargeMultiplierTip(c)}
+              </TooltipContent>
+            </Tooltip>
+          )}
           {c.balance_detail ? (
             <p className="mt-0.5 truncate text-[0.7rem] leading-4 text-muted-foreground" title={formatBalanceDetailSummary(c)}>
               {formatBalanceDetailSummary(c)}
             </p>
           ) : null}
         </StatTile>
-        <StatTile label="今日成本">{c.type === "ollama" && c.today_cost == null ? "不支持" : money(c.today_cost)}</StatTile>
-        <StatTile label="累计成本">{c.type === "ollama" && c.total_cost == null ? "不支持" : money(c.total_cost)}</StatTile>
+        <StatTile label="今日成本">{(c.type === "ollama" || c.type === "api_compat") && c.today_cost == null ? "不支持" : money(c.today_cost)}</StatTile>
+        <StatTile label="累计成本">{(c.type === "ollama" || c.type === "api_compat" || c.type === "lingke") && c.total_cost == null ? "不支持" : money(c.total_cost)}</StatTile>
         <StatTile label="阈值 / 状态">
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             <Tooltip delayDuration={150}>

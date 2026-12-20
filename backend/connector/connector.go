@@ -32,6 +32,10 @@ const (
 	TypeWeixiang ChannelType = "weixiang"
 	// TypeOllama Ollama Cloud 官方云余额接口（GET /api/balance + Bearer API Key）。
 	TypeOllama ChannelType = "ollama"
+	// TypeAPICompat 通用标准协议渠道（OpenAI / Anthropic / Gemini 模型目录 + 可选自定义 JSON 余额接口）。
+	TypeAPICompat ChannelType = "api_compat"
+	// TypeLingke 灵客 AI（LingkeAI 及各类白标代理站）官方 Open API 连接器。
+	TypeLingke ChannelType = "lingke"
 )
 
 // Channel 已解密的渠道连接信息，由 channel 层负责构造。
@@ -107,6 +111,16 @@ type AuthSession struct {
 	Cookie       string
 	CSRFToken    string
 	ExpiresAt    time.Time
+
+	// 以下可选字段仅供 api_compat 通用协议连接器使用（来自加密 TokenCredential，不单独明文落库）。
+	Protocol          string
+	ModelsPath        string
+	BalancePath       string
+	BalanceMethod     string
+	BalanceJSONPath   string
+	BalanceAuthHeader string
+	BalanceCookie     string
+	BalanceBody       string
 }
 
 // BalanceDetail 保存连接器返回的结构化余额拆分（如 Ollama Cloud 的套餐余额、充值包余额与周期剩余百分比）。

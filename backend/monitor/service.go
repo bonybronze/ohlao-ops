@@ -386,6 +386,11 @@ func (s *Service) RefreshBalance(ctx context.Context, c *storage.Channel) error 
 	started := time.Now()
 	res, err := conn.GetBalance(ctx, resolved, session)
 	finished := time.Now()
+	if err != nil && c.Type == storage.ChannelTypeAPICompat && connector.IsUnsupportedError(err) {
+		// 通用协议渠道未配置自定义余额接口时，余额采集按无操作跳过，不制造伪 0 余额或告警噪音。
+		s.clearChannelFailure("balance", c.ID)
+		return nil
+	}
 	_ = s.monitorLogs.Append(&storage.MonitorLog{
 		ChannelID:    c.ID,
 		Job:          storage.MonitorJobBalance,
