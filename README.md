@@ -1,16 +1,28 @@
-# OHLao OPS · API 中转站运维工作台
+# OHLao OPS · API 中转站运维与财务核账工作台
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Release: v1.19.3](https://img.shields.io/badge/Release-v1.19.3-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.19.3)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-0066D6.svg)](https://margetrp-hub.github.io/ohlao-ops/)
 [![Verify OPS](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml)
 [![GHCR](https://img.shields.io/badge/GHCR-amd64%20%7C%20arm64-20856E)](https://github.com/margetrp-hub/ohlao-ops/pkgs/container/ohlao-ops)
 ![QQ 交流群 260789529](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-260789529-12B7F5.svg)
 
-**一个工作台，管理单 NewAPI、单 Sub2API 或两站并行的业务。** 站长可以在这里看各站收入、核对共享上游成本、找到缺少备用线路的模型，并按销售组接入新货源。
+**一个工作台，管好单 NewAPI、单 Sub2API 或双主站并行业务。** 站长可以在这里统一监测多协议上游余额与倍率、按日结与现金流双轨核对利润、通过智能调控守住毛利底线并自动发现更优备用货源。
 
-[快速部署](#快速部署) · [选择主站与号池](#选择主站与号池) · [接入备用货源](#接入备用货源) · [分站核账](#分站核账) · [界面预览](#界面预览) · [文档与版本记录](#文档与版本记录)
+> **🚀 免费在线交互演示（免登录 · 纯静态脱敏数据）**：[**打开 Live Demo →**](https://margetrp-hub.github.io/ohlao-ops/)  
+> 直接体验工作台趋势游标追焦、经营分析瀑布桥、磁力点阵、历史日结、运行监控与多套外观主题（Liquid Glass 液态玻璃 / 黑金奢曜 / 深浅模式即时切换）。
 
-![OPS 工作台](docs/images/theme-liquid-glass.png)
+[核心亮点](#核心亮点) · [选择主站与号池](#选择主站与号池) · [接入备用货源](#接入备用货源) · [分站核账](#分站核账) · [快速部署](#快速部署) · [界面预览](#界面预览) · [文档与版本记录](#文档与版本记录)
+
+![OPS 液态玻璃工作台](docs/images/theme-liquid-glass.png)
+
+## 核心亮点
+
+- **多主站架构与多协议上游接入**：原生支持单 NewAPI、单 Sub2API 或双主站隔离并行；采购侧覆盖 **NewAPI v1.0 / Sub2API / 通用 OpenAI 兼容（`/v1/models`）/ 微象 / 灵客（LingkeAI）/ Ollama Cloud**，并支持自定义爬虫免密保活与折扣率折算。
+- **权责消耗 × 现金收支双轨财务核账**：在同一张发丝账本中对照「按量消耗毛利」与「折后实付现金流」，支持 CDK 兑换 / 管理员手动 / 赠金口径实时联动瀑布桥、00:01 自然日冻结日结与两账差异复核。
+- **智能调控与上游模型广场**：跨渠道聚合模型报价并对照主站官价尺自动标红偏离与 72h 异动；智能调控自动识别成本倒挂、暗涨风险与单点容灾缺口，支持观察模式、安全闸门、爆炸半径熔断与一键回滚。
+- **精密动效与 16 套主题材质体系**：内置 **Liquid Glass 液态玻璃**、**黑金奢曜**、**瑞士精密** 等多套设计语言与自由字号缩放，五类专属语义交互图表（游标差值带、弹性哑铃、发光弧环、磁力点阵、现金流瀑布桥）全程零跳动、零空转。
+- **单容器轻量部署**：Go 单二进制内嵌 React 前端，支持 `linux/amd64` 与 `linux/arm64`，运行期无需 Node.js，内置 SQLite 零依赖试用与独立 PostgreSQL 生产方案，并支持控制台一键升级。
 
 ## 选择主站与号池
 
@@ -61,12 +73,12 @@
 
 | 工作 | 入口及能力 |
 | --- | --- |
-| 上游管理 | `/channels` 维护 NewAPI 系、Sub2API、微象等渠道的登录方式、余额、充值折扣与通知。`/channels/models` 按模型比价并追踪价格变化 |
-| 密钥管理 | `/channels/key-hub` 跨渠道盘点额度和失效情况。`/channels/keys` 按渠道管理密钥。操作范围取决于上游接口和凭据权限 |
-| 实时监控 | `/runtime` 与 `/runtime/alerts` 查看近期请求、异常和延迟。NewAPI 支持渠道启停、测速与刷新余额。`/status` 对照分时健康和官方服务状态 |
-| 号池管理 | `/pools` 维护号池、采集配置和主站关联，核对指定区间的客户扣费 |
-| 调价与调度 | Sub2API 可在 `/rates`、`/rates/auto-pricing`、`/scheduler` 管理倍率守护、调价和调度策略。建议先观察，再按组授权 |
-| 安全与通知 | Sub2API 的 `/security` 汇总异常访问、资金变动与管理操作。`/settings` 配置 Telegram、飞书、钉钉、企业微信、Server酱、邮件或 Webhook |
+| 上游管理 | `/channels` 维护 NewAPI、Sub2API、通用 OpenAI 兼容、微象、灵客与 Ollama Cloud 等上游的凭据、余额、折扣率与公告；`/channels/models` 跨渠道比价、官价偏离标红与 72h 异动追踪 |
+| 密钥管理 | `/channels/key-hub` 跨渠道盘点额度、倒挂与套利机会；`/channels/keys` 按渠道管理密钥与分组绑定，支持批量操作 |
+| 实时监控 | `/runtime` 与 `/runtime/alerts` 监控请求成功率、P50/P90 延迟跨度、资源与守护任务心跳；`/status` 对照 24 时段健康柱与 OpenAI / Anthropic / Google 官方状态 |
+| 经营与财务 | `/analysis` 双轨经营对照、现金流瀑布桥与渠道毛利哑铃；`/ledger` 自然日冻结日结、两账校验与 Excel 导出；`/ledger/recharges` 与 `/ledger/subscriptions` 核对充值与套餐账 |
+| 号池与调度 | `/pools` 管理 CPA / Codex2API / 自建号池与主站核账关联；`/autopilot` 与 `/scheduler` 统一管理智能调控、倍率守护、自动调价与动态调度策略 |
+| 安全与通知 | `/security` 汇总防爆破、异常 Key 探测、资金异动与可信 IP 白名单；`/settings` 配置 Telegram、飞书、钉钉、企微、Server酱、邮件或 Webhook，并支持一键版本更新 |
 
 ## 快速部署
 
@@ -78,7 +90,7 @@ cd ohlao-ops
 cp .env.example .env
 ```
 
-编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/margetrp-hub/ohlao-ops:v1.11.6`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
+编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/margetrp-hub/ohlao-ops:v1.19.3`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
 
 ```sh
 docker compose pull
@@ -93,28 +105,41 @@ curl -fsS http://127.0.0.1:8418/healthz
 
 ## 界面预览
 
+> 所有界面截图均采自脱敏在线演示环境，点击顶部 [**Live Demo**](https://margetrp-hub.github.io/ohlao-ops/) 即可亲自交互体验。
+
+| 双轨经营分析（瀑布桥 × 哑铃 × 磁力点阵） | 历史日结与两账校验（趋势差值带 × 发光弧环） |
+| :---: | :---: |
+| ![双轨经营分析](docs/images/analysis.png) | ![历史日结与两账校验](docs/images/ledger.png) |
+| **实时监控与守护任务心跳** | **黑金奢曜深色主题工作台** |
+| ![实时监控与守护任务心跳](docs/images/runtime.png) | ![黑金奢曜深色主题工作台](docs/images/theme-black-gold.png) |
+| **多协议上游渠道管理** | **上游模型广场与官价对照** |
+| ![多协议上游渠道管理](docs/images/channels.png) | ![上游模型广场与官价对照](docs/images/model-plaza.png) |
+
 <details>
-<summary>工作台、渠道核验、调度和经营分析</summary>
+<summary>展开更多页面截图（安全防护、备用货源准入、倍率核验与调度）</summary>
 
-![上游倍率实扣核验](docs/images/upstream-pricing-cards.png)
-
-| 运行总览 | 分时监控 |
-| --- | --- |
-| ![运行总览](docs/images/theme-black-gold.png) | ![状态监控](docs/images/group-status.png) |
-| **安全防护** | **动态调度** |
-| ![安全防护](docs/images/security-shield.png) | ![动态调度](docs/images/scheduler.png) |
-| **经营分析** | **系统设置** |
-| ![经营分析](docs/images/analysis.png) | ![系统设置](docs/images/settings.png) |
+| 安全防护雷达 | 备用货源准入 |
+| :---: | :---: |
+| ![安全防护](docs/images/security-shield.png) | ![备用货源准入](docs/images/newapi-supply.png) |
+| **上游倍率实扣核验** | **分时健康与动态调度** |
+| ![上游倍率实扣核验](docs/images/upstream-pricing-cards.png) | ![动态调度](docs/images/scheduler.png) |
 
 </details>
 
 ## 文档与版本记录
 
-- **配置与使用**　[快速开始](docs/quickstart.md) · [NewAPI](docs/newapi-integration.md) · [Sub2API](docs/sub2api-integration.md) · [反向代理](docs/reverse-proxy.md)
+- **在线体验与交流**　[免费在线演示](https://margetrp-hub.github.io/ohlao-ops/) · [版本发布](https://github.com/margetrp-hub/ohlao-ops/releases) · [提交问题](https://github.com/margetrp-hub/ohlao-ops/issues) · QQ 群 **260789529**
+- **配置与使用**　[快速开始](docs/quickstart.md) · [NewAPI 接入](docs/newapi-integration.md) · [Sub2API 接入](docs/sub2api-integration.md) · [反向代理](docs/reverse-proxy.md)
 - **开发与运维**　[系统架构](docs/architecture.md) · [模块约定](DESIGN.md) · [部署与回滚](deploy/README.md) · [贡献指南](CONTRIBUTING.md) · [安全报告](SECURITY.md)
-- **更新与交流**　[版本发布](https://github.com/margetrp-hub/ohlao-ops/releases) · [提交问题](https://github.com/margetrp-hub/ohlao-ops/issues) · QQ 群 **260789529**
 
 在已配置 Go、Node.js、pnpm 和 Python 的干净工作区运行 `python scripts/release.py verify`，可执行隐私审计、后端静态检查与测试、前端测试、类型检查和构建。
+
+### 近期重要更新（v1.12.0 ~ v1.19.3）
+
+- **v1.19.0 ~ v1.19.3**　全新 **Liquid Glass 液态玻璃** 材质校准与五类专属语义交互图表（游标差值带、弹性哑铃、发光弧环、10×10 磁力点阵、现金流瀑布桥）；全站实现 0px 悬停零跳动、零回弹平滑折叠、柔光液态玻璃状态胶囊与三处卡片空白区压实；同步接入 GitHub Pages 免费在线交互演示。
+- **v1.17.0 ~ v1.18.x**　全面扩展多协议上游连接器：新增通用 **OpenAI 兼容（`/v1/models`）**、**灵客（LingkeAI）**、**Ollama Cloud** 协议与通用爬虫自动登录保活能力，补齐前端登录页与各页面九大交互标准细调。
+- **v1.14.0 ~ v1.16.x**　全量审查与社区 Issue / PR 收口，上线控制台**一键检测并升级版本**闭环，加固多主站模型覆盖与备用货源同步。
+- **v1.12.0 ~ v1.13.x**　新增上游分组变动提示、增强打码与新上游鉴权兼容、优化高并发采集退避与缓存一致性。
 
 
 <details>

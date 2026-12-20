@@ -230,14 +230,14 @@ export function ResourceRingGaugeCard({
               ? "text-success"
               : "text-foreground",
       )}
-      innerClassName="flex items-center justify-between gap-1.5 px-2.5 py-2"
+      innerClassName="flex items-center justify-between gap-2 px-2.5 py-2"
     >
-      <div className="min-w-0">
-        <p className="inline-flex items-center gap-1 text-[0.75rem] text-muted-foreground">
+      <div className="min-w-0 flex-1">
+        <p className="flex min-w-0 items-center gap-1 text-[0.75rem] text-muted-foreground">
           <Icon className="size-3 shrink-0" />
           <span className="truncate">{label}</span>
         </p>
-        <p className="mt-1 truncate font-mono text-sm font-bold leading-tight tabular-nums">{valueText}</p>
+        <p className="mt-1 whitespace-nowrap font-mono text-[13px] font-bold leading-tight tabular-nums">{valueText}</p>
       </div>
       <UiKineticRing
         feel="fluid"
@@ -246,12 +246,12 @@ export function ResourceRingGaugeCard({
         centerValue={`${Math.round(safePct)}`}
         centerSub=""
         className={cn(
-          "shrink-0 gap-0",
+          "w-9 shrink-0 gap-0",
           "[&_.ui-kring-legend]:hidden",
-          "[&_.ui-kring-visual]:size-11",
+          "[&_.ui-kring-visual]:size-9 [&_.ui-kring-visual]:shrink-0",
           "[&_.ui-kring-center]:p-0",
           "[&_.ui-kring-center>span]:hidden",
-          "[&_.ui-kring-center-val]:mt-0 [&_.ui-kring-center-val]:text-[11px] [&_.ui-kring-center-val]:font-semibold",
+          "[&_.ui-kring-center-val]:mt-0 [&_.ui-kring-center-val]:text-[10px] [&_.ui-kring-center-val]:font-semibold",
         )}
       />
     </UiCraftCard>

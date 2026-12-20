@@ -140,6 +140,11 @@ export async function apiFetch<T = unknown>(
   path: string,
   options: FetchOptions = {},
 ): Promise<T> {
+  if (import.meta.env.VITE_DEMO_MODE === "true") {
+    const { demoApiFetch } = await import("@/lib/demo-mock")
+    return demoApiFetch<T>(path, options)
+  }
+
   const url = resolveApiUrl(path)
 
   const headers = new Headers(options.headers)

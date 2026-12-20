@@ -226,6 +226,15 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
             {crumb.sub || crumb.page}
           </h1>
         </nav>
+        {import.meta.env.VITE_DEMO_MODE === "true" ? (
+          <span
+            className="hidden shrink-0 items-center gap-1.5 rounded-full border border-brand/25 bg-brand/[0.09] px-2 py-[2px] text-[11px] font-medium leading-[1.35] text-brand sm:inline-flex"
+            title="GitHub Pages 在线演示 · 全部为脱敏模拟数据，支持自由切换外观与图表交互"
+          >
+            <span className="size-1.5 rounded-full bg-brand" aria-hidden="true" />
+            在线演示
+          </span>
+        ) : null}
         {updateAvailable ? (
           <div className="hidden shrink-0 items-center gap-1.5 rounded-[var(--ops-badge-radius,6px)] border border-success/30 bg-success/10 px-2 py-0.5 text-[0.75rem] leading-4 text-success xl:flex">
             {updateURL ? (
