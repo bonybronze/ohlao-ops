@@ -14,6 +14,7 @@ import {
   FinanceDailyTrendChart,
   type FinanceDailyPoint,
 } from "@/components/charts/finance-charts"
+import { RollingNumber, UiWaterfallBridge, type WaterfallStepInput } from "@/components/charts/kinetic"
 import { InstanceDataNotice } from "@/components/monitor/instance-data-notice"
 import { Sub2APIRequiredNotice } from "@/components/monitor/sub2api-required-notice"
 import { apiDownload } from "@/lib/api"
@@ -493,9 +494,9 @@ export default function AnalysisPage() {
                     aria-pressed={active}
                     onClick={() => toggleCashflowInclusion(toggle.key)}
                     className={cn(
-                      "rounded-[4px] border px-2 py-0.5 text-[11px] font-medium transition-colors",
+                      "ops-tactile-chip rounded-[var(--ui-radius)] border px-2 py-0.5 text-[11px] font-medium transition-colors",
                       active
-                        ? "border-foreground/35 bg-foreground/[0.06] text-foreground"
+                        ? "border-foreground/40 bg-foreground text-background"
                         : "border-border/75 bg-transparent text-muted-foreground hover:border-foreground/25 hover:text-foreground",
                     )}
                   >
@@ -515,7 +516,7 @@ export default function AnalysisPage() {
             <div className="min-w-0">
               <p className="text-[11.5px] text-muted-foreground">实收现金（含已选入账）</p>
               <p className="mt-1.5 font-mono text-[1.4rem] font-medium leading-none tracking-[-0.03em] text-foreground tabular-nums">
-                {cashflowData ? money(effectiveCashIn, { precise: true }) : "—"}
+                {cashflowData ? <RollingNumber value={money(effectiveCashIn, { precise: true })} /> : "—"}
               </p>
               {cashflowData ? (
                 <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
@@ -527,7 +528,7 @@ export default function AnalysisPage() {
             <div className="min-w-0">
               <p className="text-[11.5px] text-muted-foreground">折后实付支出</p>
               <p className="mt-1.5 font-mono text-[1.4rem] font-medium leading-none tracking-[-0.03em] text-foreground tabular-nums">
-                {cashflowData ? money(totalCashOut, { precise: true }) : "—"}
+                {cashflowData ? <RollingNumber value={money(totalCashOut, { precise: true })} /> : "—"}
               </p>
               {cashflowData ? (
                 <p
@@ -555,10 +556,10 @@ export default function AnalysisPage() {
               <p
                 className={cn(
                   "mt-1.5 font-mono text-[1.4rem] font-medium leading-none tracking-[-0.03em] tabular-nums",
-                  effectiveNetCashflow < 0 ? "text-danger" : "text-foreground",
+                  effectiveNetCashflow < 0 ? "text-danger" : "text-emerald-600 dark:text-emerald-400",
                 )}
               >
-                {cashflowData ? money(effectiveNetCashflow, { precise: true }) : "—"}
+                {cashflowData ? <RollingNumber value={money(effectiveNetCashflow, { precise: true })} /> : "—"}
               </p>
               {cashflowData ? (
                 <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
@@ -570,28 +571,60 @@ export default function AnalysisPage() {
           </div>
 
           {cashflowData ? (
-            <div className="mt-auto space-y-2 border-t border-border/55 pt-3.5">
-              {(effectiveCashIn > 0 || totalCashOut > 0) ? (() => {
-                const scale = Math.max(effectiveCashIn, totalCashOut, 0.01)
-                const inPct = Math.min(100, (effectiveCashIn / scale) * 100)
-                const outPct = Math.min(100, (totalCashOut / scale) * 100)
-                return (
-                  <div className="relative flex h-1.5 w-full overflow-hidden rounded-[1.5px] bg-muted/60" aria-hidden="true">
-                    {effectiveNetCashflow >= 0 ? (
-                      <>
-                        <span className="h-full bg-foreground/26" style={{ width: `${outPct}%` }} />
-                        <span className="ml-[2px] h-full bg-foreground/85" style={{ width: `${Math.max(0, inPct - outPct)}%` }} />
-                      </>
-                    ) : (
-                      <>
-                        <span className="h-full bg-foreground/75" style={{ width: `${inPct}%` }} />
-                        <span className="ml-[2px] h-full bg-danger/80" style={{ width: `${Math.max(0, outPct - inPct)}%` }} />
-                      </>
-                    )}
-                  </div>
-                )
-              })() : null}
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] text-muted-foreground tabular-nums">
+            <div className="mt-auto space-y-2.5 border-t border-border/55 pt-3">
+              {(() => {
+                const waterfallSteps: WaterfallStepInput[] = [
+                  {
+                    id: "online",
+                    label: "在线支付",
+                    delta: onlineRevenue,
+                    kind: "inflow",
+                    active: true,
+                    color: "var(--foreground)",
+                  },
+                  {
+                    id: "cdk",
+                    label: "CDK",
+                    delta: cdkRevenue,
+                    kind: "inflow",
+                    active: cashflowInclusions.includeCDK,
+                    color: "var(--chart-2)",
+                  },
+                  {
+                    id: "manual",
+                    label: "手动入账",
+                    delta: adminManualRevenue,
+                    kind: "inflow",
+                    active: cashflowInclusions.includeAdminManual,
+                    color: "var(--chart-3)",
+                  },
+                  {
+                    id: "bonus",
+                    label: "赠金",
+                    delta: bonusCreditTotal,
+                    kind: "inflow",
+                    active: cashflowInclusions.includeBonus,
+                    color: "var(--chart-4)",
+                  },
+                  {
+                    id: "cashout",
+                    label: "实付支出",
+                    delta: -totalCashOut,
+                    kind: "outflow",
+                    active: true,
+                    color: "var(--danger)",
+                  },
+                  {
+                    id: "net",
+                    label: "净结余",
+                    delta: 0,
+                    kind: "total",
+                    color: effectiveNetCashflow < 0 ? "var(--danger)" : "var(--success)",
+                  },
+                ]
+                return <UiWaterfallBridge steps={waterfallSteps} ariaLabel="现金收支递进瀑布桥" heightClass="h-[146px]" />
+              })()}
+              <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 font-mono text-[11px] text-muted-foreground tabular-nums">
                 <span className="whitespace-nowrap">在线支付 {money(onlineRevenue)}（{onlineOrders} 笔）</span>
                 <span className={cn("whitespace-nowrap", cashflowInclusions.includeCDK ? "text-foreground" : "opacity-55")}>
                   CDK 兑换 {money(cdkRevenue)}（{cdkOrders} 笔）{cashflowInclusions.includeCDK ? "" : "未计入"}
@@ -742,6 +775,11 @@ export default function AnalysisPage() {
                   secondary: safeRound4(ch.channel_cost),
                   margin: safeRound4(ch.channel_margin),
                   profitRate: ch.profit_rate ?? null,
+                  detailNote:
+                    ch.channel_margin < 0
+                      ? `累计倒挂 ${money(Math.abs(ch.channel_margin))}，建议核查倍率与上游折扣`
+                      : `累计贡献正毛利 ${money(ch.channel_margin)}`,
+                  detailMeta: `${ch.days} 天 · ${ch.requests.toLocaleString()} 请求`,
                 }))}
             />
           ) : null}

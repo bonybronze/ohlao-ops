@@ -37,7 +37,8 @@ import {
   type BillingRangeKey,
 } from "@/features/operations/shared"
 import { BusinessFinanceMetric } from "@/features/operations/ui-controls"
-import { ChannelCompareBarChart, FinanceBreakdownDonutCard } from "@/components/charts/finance-charts"
+import { ChannelCompareBarChart } from "@/components/charts/finance-charts"
+import { UiMagneticWaffle } from "@/components/charts/kinetic"
 
 export function OwnedPoolFinancePanel({
   sites,
@@ -555,7 +556,7 @@ export function TodayOperationsDashboard({
         <div className="min-w-0 lg:col-span-7">
           <ChannelCompareBarChart
             title="今日渠道收支对比"
-            subtitle="活跃渠道今日客户扣费与上游扣款对照"
+            subtitle="空心=扣款 · 实心=扣费，点击行可锁焦归因"
             badgeText={rows.length > 0 ? `Top ${Math.min(rows.length, 8)}` : undefined}
             mode="income_vs_cost"
             primaryLabel="客户扣费"
@@ -564,26 +565,54 @@ export function TodayOperationsDashboard({
               const billed = Number.isFinite(item.billed_cost) ? item.billed_cost : 0
               const actual = Number.isFinite(item.actual_cost) ? item.actual_cost : 0
               const margin = billed - actual
+              const issue = isBusinessCostUnverified(item)
+              const inverted = !issue && actual > billed + 0.000001
+              const statusNote = item.cost_coverage_incomplete
+                ? "上游账单采集未齐，建议补采核对"
+                : item.cost_disputed
+                  ? "账目存在偏差，待复核"
+                  : inverted
+                    ? `上游扣款高于客户扣费，倒挂 ${money(Math.abs(margin))}`
+                    : `${channelTypeLabel(item.channel_type as ChannelType)} · 正向毛利运行平稳`
               return {
                 name: item.channel_name || `渠道 #${item.channel_id}`,
                 primary: Number(billed.toFixed(4)),
                 secondary: Number(actual.toFixed(4)),
                 margin: Number(margin.toFixed(4)),
-                profitRate: !isBusinessCostUnverified(item) && billed > 0 ? margin / billed : null,
+                profitRate: !issue && billed > 0 ? margin / billed : null,
+                detailNote: statusNote,
+                detailMeta: `${item.requests.toLocaleString()} 请求`,
+                action:
+                  item.cost_coverage_incomplete && item.channel_id > 0 ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-6 gap-1 px-2 text-[11px]"
+                      disabled={collectingChannelID != null}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        onRecollect(item)
+                      }}
+                    >
+                      <RefreshCw className={cn("size-3", collectingChannelID === item.channel_id && "animate-spin")} />
+                      {collectingChannelID === item.channel_id ? "采集中" : "重新采集"}
+                    </Button>
+                  ) : undefined,
               }
             })}
             emptyText={loading ? "正在采集今日渠道对比数据…" : "今日暂无活跃渠道收支数据"}
           />
         </div>
         <div className="min-w-0 lg:col-span-5">
-          <FinanceBreakdownDonutCard
+          <UiMagneticWaffle
             title="今日用量分布"
             subtitle="客户按量扣费与管理员用量，客户订阅另计"
-            centerLabel="管理员占比"
-            centerValue={usageTotal > 0 ? formatPercent(administratorBilled / usageTotal) : "—"}
-            centerTone="brand"
-            slices={[
-              { name: "客户按量扣费", value: customerIncome, color: "var(--success)" },
+            highlightLabel="管理员占比"
+            highlightValue={usageTotal > 0 ? formatPercent(administratorBilled / usageTotal) : "—"}
+            highlightTone="brand"
+            categories={[
+              { name: "客户按量扣费", value: customerIncome, color: "var(--foreground)" },
               { name: "管理员用量", value: administratorBilled, color: "var(--chart-3)" },
             ]}
             dotMatrixLabel={rows.length > 0 ? `渠道健康：${rows.length - issueCount} 正常 / ${issueCount} 关注` : undefined}

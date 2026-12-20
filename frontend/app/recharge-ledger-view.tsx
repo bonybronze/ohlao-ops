@@ -242,11 +242,18 @@ export function RechargeLedgerView({
       .map((item) => {
         const consumption = item.range_consumption ?? 0
         const recharge = item.range_recharge ?? 0
+        const bal = stageBalance(item)
+        const net = recharge - consumption
         return {
           name: item.channel_name || `渠道 #${item.channel_id}`,
           primary: safeRound4(recharge),
           secondary: safeRound4(consumption),
-          margin: safeRound4(recharge - consumption),
+          margin: safeRound4(net),
+          detailNote:
+            net < 0
+              ? `期间消耗超出充值 ${money(Math.abs(net))}，持续消耗存量余额`
+              : `期间净补仓 ${money(net)}`,
+          detailMeta: bal != null ? `期末余额 ${money(bal)}` : "余额待补采",
         }
       })
   }, [channelRows])

@@ -1,22 +1,20 @@
 "use client"
 
-import { memo, useId, useMemo, type ReactElement } from "react"
+import { memo, useMemo, useState, type ReactElement } from "react"
 import {
   Bar,
   CartesianGrid,
-  Cell,
   ComposedChart,
   Line,
-  Pie,
-  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts"
-import { Activity, AlertTriangle, BarChart3, Clock3, Layers3, PieChart as PieChartIcon } from "lucide-react"
+import { Activity, AlertTriangle, BarChart3, Clock3, Layers3 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { KineticCard, UiKineticRing } from "@/components/charts/kinetic"
 import type { OHLaoErrorFingerprint, OHLaoRuntimeTimelinePoint } from "@/lib/api-types"
 import { relativeTime } from "@/lib/format"
 import { cn } from "@/lib/utils"
@@ -97,6 +95,10 @@ function TrendTooltip({
   )
 }
 
+/**
+ * 实时请求、错误脉冲与首字延迟趋势：
+ * 离散时间桶脉冲 + 错误尖刺 -> 克制保留柱状脉冲 + 延迟折线，做光学发丝化精修。
+ */
 export const RuntimeTrafficTrendChart = memo(function RuntimeTrafficTrendChart({
   timeline,
   windowLabel,
@@ -106,36 +108,36 @@ export const RuntimeTrafficTrendChart = memo(function RuntimeTrafficTrendChart({
 }) {
   const hasAny = timeline.some((pt) => pt.requests > 0 || pt.errors > 0 || pt.raw_errors > 0)
   return (
-    <Card className="ops-surface border">
-      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
-        <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-          <Activity className="size-4 text-brand" />
-          近 {windowLabel} 请求、错误与首字延迟趋势
-        </CardTitle>
-        <div className="flex flex-wrap items-center gap-3 text-[0.75rem] text-muted-foreground">
+    <KineticCard spotlight={false}>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/65 px-4 py-3">
+        <div className="flex items-center gap-2 text-[13px] font-medium tracking-[-0.01em] text-foreground">
+          <Activity className="size-4 text-muted-foreground" />
+          <span>近 {windowLabel} 请求、错误与首字延迟趋势</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
           <span className="inline-flex items-center gap-1.5">
-            <span className="size-2 rounded-sm bg-brand/80" />
+            <span className="size-2 rounded-[1.5px] bg-foreground/75" />
             成功请求
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="size-2 rounded-sm bg-danger/85" />
+            <span className="size-2 rounded-[1.5px] bg-danger/85" />
             有效错误
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-0.5 w-3 rounded bg-warning" />
+            <span className="h-[1.5px] w-3 rounded bg-warning" />
             P90 TTFT
           </span>
         </div>
-      </CardHeader>
-      <CardContent className="pb-3 pt-0">
+      </div>
+      <div className="px-4 py-3.5">
         {!hasAny ? (
-          <div className="flex h-44 items-center justify-center rounded-lg border border-dashed border-border text-xs text-muted-foreground">
+          <div className="flex h-44 items-center justify-center rounded-[var(--ui-radius)] border border-dashed border-border text-xs text-muted-foreground">
             当前 {windowLabel} 窗口暂无时序样本
           </div>
         ) : (
           <SafeChartBox heightClass="h-52">
             <ComposedChart data={timeline} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" strokeOpacity={0.5} />
+              <CartesianGrid strokeDasharray="2 4" vertical={false} stroke="var(--border)" strokeOpacity={0.5} />
               <XAxis
                 dataKey="label"
                 tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
@@ -165,20 +167,19 @@ export const RuntimeTrafficTrendChart = memo(function RuntimeTrafficTrendChart({
                 yAxisId="left"
                 dataKey="requests"
                 name="成功请求"
-                fill="var(--brand)"
-                fillOpacity={0.78}
-                radius={[3, 3, 0, 0]}
-                maxBarSize={18}
+                fill="color-mix(in srgb, var(--foreground) 72%, transparent)"
+                radius={[2, 2, 0, 0]}
+                maxBarSize={16}
                 isAnimationActive={false}
               />
               <Bar
                 yAxisId="left"
                 dataKey="errors"
                 name="有效错误"
-                fill="#ef4444"
+                fill="var(--danger)"
                 fillOpacity={0.85}
-                radius={[3, 3, 0, 0]}
-                maxBarSize={14}
+                radius={[2, 2, 0, 0]}
+                maxBarSize={12}
                 isAnimationActive={false}
               />
               <Line
@@ -187,16 +188,17 @@ export const RuntimeTrafficTrendChart = memo(function RuntimeTrafficTrendChart({
                 dataKey="ttft_p90_ms"
                 name="P90 TTFT"
                 stroke="#f59e0b"
-                strokeWidth={2}
-                dot={{ r: 2, strokeWidth: 0, fill: "#f59e0b" }}
+                strokeWidth={1.8}
+                dot={false}
+                activeDot={{ r: 3.5, fill: "var(--card)", stroke: "#f59e0b", strokeWidth: 2 }}
                 connectNulls
                 isAnimationActive={false}
               />
             </ComposedChart>
           </SafeChartBox>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </KineticCard>
   )
 })
 
@@ -219,6 +221,10 @@ function compactShortCount(value?: number | null) {
   return value.toLocaleString("en-US", { maximumFractionDigits: 0 })
 }
 
+/**
+ * 运维调用构成分布：
+ * 5 类调用健康度构成 -> 采用纤细弹性发光弧环（取代厚重 Recharts 甜甜圈 + 重复进度条）。
+ */
 export const OpsHealthDonutChart = memo(function OpsHealthDonutChart({
   slices,
   centerValue,
@@ -228,93 +234,32 @@ export const OpsHealthDonutChart = memo(function OpsHealthDonutChart({
   centerValue: string
   centerLabel: string
 }) {
-  const uid = useId()
-  const { nonZero, chartData, total } = useMemo(() => {
-    const nz = slices.filter((s) => s.value > 0)
-    return {
-      nonZero: nz,
-      chartData: nz.length > 0 ? nz : [{ name: "暂无流量", value: 1, color: "var(--muted)" }],
-      total: nz.reduce((sum, s) => sum + s.value, 0),
-    }
-  }, [slices])
+  const total = useMemo(
+    () => slices.reduce((sum, s) => sum + Math.max(0, s.value), 0),
+    [slices],
+  )
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-border/75 bg-muted/15 p-3 sm:flex-row sm:items-center">
-      <div className="relative h-32 w-full shrink-0 sm:w-36">
-        <SafeChartBox heightClass="h-32">
-          <PieChart>
-            <Pie
-              data={chartData}
-              dataKey="value"
-              nameKey="name"
-              cx="50%"
-              cy="50%"
-              innerRadius={38}
-              outerRadius={54}
-              paddingAngle={nonZero.length > 1 ? 2 : 0}
-              stroke="none"
-              isAnimationActive={false}
-            >
-              {chartData.map((entry, idx) => (
-                <Cell key={`${uid}-h-${idx}`} fill={entry.color} />
-              ))}
-            </Pie>
-            <Tooltip
-              formatter={(value: number | string) => [compactCount(Number(value)), "次数"]}
-              contentStyle={{
-                borderRadius: "8px",
-                borderColor: "var(--border)",
-                background: "var(--popover)",
-                fontSize: "12px",
-              }}
-            />
-          </PieChart>
-        </SafeChartBox>
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-          <span className="font-mono text-base font-bold text-foreground tabular-nums">{centerValue}</span>
-          <span className="text-[0.75rem] text-muted-foreground">{centerLabel}</span>
-        </div>
-      </div>
-
-      <div className="min-w-0 flex-1 space-y-2">
-        <div className="flex items-center justify-between text-[0.75rem] font-medium text-muted-foreground">
-          <span className="inline-flex items-center gap-1">
-            <PieChartIcon className="size-3.5 text-brand" />
-            调用构成分布
-          </span>
-          <span className="font-mono tabular-nums">总计 {compactCount(total)}</span>
-        </div>
-        <div className="space-y-1.5">
-          {slices.map((s) => {
-            const rawPct = total > 0 ? (s.value / total) * 100 : 0
-            const pct = rawPct.toFixed(1)
-            const barWidth = s.value > 0 ? Math.max(3, Math.min(100, rawPct)) : 0
-            return (
-              <div key={s.name} className="grid grid-cols-[5.75rem_minmax(0,1fr)_5.75rem] items-center gap-2 text-xs">
-                <span className="inline-flex min-w-0 items-center gap-1.5 text-muted-foreground">
-                  <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: s.color }} />
-                  <span className="truncate">{s.name}</span>
-                </span>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted/65" aria-hidden="true">
-                  {barWidth > 0 ? (
-                    <div
-                      className="h-full rounded-full"
-                      style={{ width: `${barWidth}%`, backgroundColor: s.color }}
-                    />
-                  ) : null}
-                </div>
-                <span className="text-right font-mono text-foreground tabular-nums">
-                  {compactCount(s.value)} <span className="text-[0.75rem] text-muted-foreground">({pct}%)</span>
-                </span>
-              </div>
-            )
-          })}
-        </div>
-      </div>
-    </div>
+    <UiKineticRing
+      embedded
+      size="sm"
+      title="调用构成分布"
+      badgeText={`总计 ${compactCount(total)}`}
+      centerLabel={centerLabel}
+      centerValue={centerValue}
+      centerSubValue=""
+      centerTone="success"
+      slices={slices}
+      formatValue={(v) => compactCount(v)}
+      totalLabel="总计"
+    />
   )
 })
 
+/**
+ * 延迟分位对比 (P50 / P90)：
+ * 同一毫秒标尺上的中位到长尾跨度 -> 采用精密弹性哑铃跨度标尺（空心=P50、实心=P90、桥梁=长尾抖动区间）。
+ */
 export const OpsLatencyBarChart = memo(function OpsLatencyBarChart({
   durationP50,
   durationP90,
@@ -328,6 +273,7 @@ export const OpsLatencyBarChart = memo(function OpsLatencyBarChart({
   ttftP90: number
   className?: string
 }) {
+  const [hoveredMetric, setHoveredMetric] = useState<string | null>(null)
   const hasAny = durationP50 > 0 || durationP90 > 0 || ttftP50 > 0 || ttftP90 > 0
   const maxVal = Math.max(durationP90, durationP50, ttftP90, ttftP50, 1)
   const groups = useMemo(
@@ -351,73 +297,127 @@ export const OpsLatencyBarChart = memo(function OpsLatencyBarChart({
   )
 
   return (
-    <div className={cn("flex flex-1 flex-col justify-between rounded-lg border border-border/75 bg-muted/15 p-3", className)}>
-      <div className="mb-2 flex items-center justify-between gap-2 text-xs">
+    <div
+      className={cn(
+        "flex flex-1 flex-col justify-between rounded-[var(--ui-radius)] border border-border/75 bg-muted/15 p-3",
+        className,
+      )}
+      onPointerLeave={() => setHoveredMetric(null)}
+    >
+      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
         <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
-          <Clock3 className="size-3.5 text-brand" />
+          <Clock3 className="size-3.5 text-muted-foreground" />
           延迟分位对比 (P50 / P90)
         </span>
-        <div className="flex items-center gap-3 text-[0.75rem] text-muted-foreground">
-          <span className="inline-flex items-center gap-1">
-            <span className="size-2 rounded-sm bg-brand" />
+        <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="size-2.5 rounded-full border-[1.75px] border-muted-foreground bg-card" />
             P50 中位
           </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="size-2 rounded-sm bg-[var(--chart-2)]" />
+          <span className="inline-flex items-center gap-1.5">
+            <span className="size-2.5 rounded-full bg-warning" />
             P90 长尾
           </span>
         </div>
       </div>
+
       {!hasAny ? (
         <div className="flex flex-1 items-center justify-center py-6 text-xs text-muted-foreground">暂无延迟样本</div>
       ) : (
         <div className="flex flex-1 flex-col justify-between gap-2.5">
-          <div className="space-y-2.5">
+          <div className="divide-y divide-border/55">
             {groups.map((item) => {
-              const p50Width = item.p50 > 0 ? Math.max(2, Math.min(100, (item.p50 / maxVal) * 100)) : 0
-              const p90Width = item.p90 > 0 ? Math.max(2, Math.min(100, (item.p90 / maxVal) * 100)) : 0
+              const p50Pct = item.p50 > 0 ? Math.min(100, (item.p50 / maxVal) * 100) : 0
+              const p90Pct = item.p90 > 0 ? Math.min(100, (item.p90 / maxVal) * 100) : 0
+              const leftPct = Math.min(p50Pct, p90Pct)
+              const widthPct = Math.max(0.8, Math.abs(p90Pct - p50Pct))
               const tailDelta = Math.max(0, item.p90 - item.p50)
-              const ratioText = item.p50 > 0 && item.p90 > 0 ? `×${(item.p90 / item.p50).toFixed(1)}` : "—"
+              const ratio = item.p50 > 0 && item.p90 > 0 ? item.p90 / item.p50 : null
+              const ratioText = ratio != null ? `×${ratio.toFixed(1)}` : "—"
+              const severeTail = ratio != null && ratio >= 5
+              const bridgeColor = severeTail ? "var(--warning)" : "var(--chart-2)"
+              const isDim = hoveredMetric != null && hoveredMetric !== item.metric
+
               return (
-                <div key={item.metric} className="rounded-md border border-border/65 bg-background/65 px-2.5 py-2">
+                <div
+                  key={item.metric}
+                  onPointerEnter={() => setHoveredMetric(item.metric)}
+                  className={cn(
+                    "ops-db-row rounded-[6px] px-1.5 py-2.5 first:pt-1",
+                    isDim && "opacity-45",
+                  )}
+                >
                   <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="font-medium text-foreground">{item.metric}</span>
-                    <div className="flex items-center gap-2 font-mono text-[0.75rem] text-muted-foreground tabular-nums">
+                    <div className="flex items-center gap-2 font-mono text-[11px] text-muted-foreground tabular-nums">
                       <span>尾差 +{formatLatencyValue(tailDelta)}</span>
-                      <span className="rounded border border-border/70 bg-muted/40 px-1.5 py-0 text-[0.75rem] text-foreground">
+                      <span
+                        className={cn(
+                          "rounded-[4px] border px-1.5 py-0 font-mono text-[11px]",
+                          severeTail
+                            ? "border-warning/35 bg-warning/10 text-warning"
+                            : "border-border/70 bg-background/70 text-foreground",
+                        )}
+                      >
                         P90/P50 {ratioText}
                       </span>
                     </div>
                   </div>
-                  <div className="space-y-1.5">
-                    <div className="grid grid-cols-[2.25rem_minmax(0,1fr)_4.5rem] items-center gap-2 text-[0.75rem]">
-                      <span className="font-mono text-muted-foreground">P50</span>
-                      <div className="h-2 w-full overflow-hidden rounded-full bg-muted/65">
-                        {p50Width > 0 ? (
-                          <div className="h-full rounded-full bg-brand" style={{ width: `${p50Width}%` }} />
-                        ) : null}
-                      </div>
-                      <span className="text-right font-mono font-semibold text-foreground tabular-nums">
-                        {formatLatencyValue(item.p50)}
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-[2.25rem_minmax(0,1fr)_4.5rem] items-center gap-2 text-[0.75rem]">
-                      <span className="font-mono text-muted-foreground">P90</span>
-                      <div className="h-2 w-full overflow-hidden rounded-full bg-muted/65">
-                        {p90Width > 0 ? (
-                          <div className="h-full rounded-full bg-[var(--chart-2)]" style={{ width: `${p90Width}%` }} />
-                        ) : null}
-                      </div>
-                      <span className="text-right font-mono font-semibold text-[var(--chart-2)] tabular-nums">
+
+                  {/* 延迟哑铃跨度轨道 */}
+                  <div className="relative my-2 flex h-5 items-center">
+                    <span className="h-px w-full bg-border/70" aria-hidden="true" />
+                    <span
+                      className="ops-db-bridge absolute top-1/2 h-[3.5px] -translate-y-1/2 rounded-full"
+                      style={{
+                        left: `${leftPct}%`,
+                        width: `${widthPct}%`,
+                        backgroundColor: bridgeColor,
+                        color: bridgeColor,
+                      }}
+                    />
+                    <span
+                      className="ops-db-dot absolute top-1/2 size-[9px] rounded-full border-2 border-muted-foreground bg-card"
+                      style={{
+                        left: `${p50Pct}%`,
+                        transform: "translate(-50%, -50%)",
+                      }}
+                      title={`P50 中位：${formatLatencyValue(item.p50)}`}
+                    />
+                    <span
+                      className="ops-db-dot absolute top-1/2 size-[10px] rounded-full"
+                      style={{
+                        left: `${p90Pct}%`,
+                        transform: "translate(-50%, -50%)",
+                        backgroundColor: bridgeColor,
+                        boxShadow: "0 0 0 2px var(--card)",
+                      }}
+                      title={`P90 长尾：${formatLatencyValue(item.p90)}`}
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between font-mono text-[11px] tabular-nums">
+                    <span className="text-muted-foreground">
+                      P50 <strong className="ml-1 font-medium text-foreground">{formatLatencyValue(item.p50)}</strong>
+                    </span>
+                    <span className="text-muted-foreground">
+                      P90{" "}
+                      <strong
+                        className={cn(
+                          "ml-1 font-medium",
+                          severeTail ? "text-warning" : "text-foreground",
+                        )}
+                      >
                         {formatLatencyValue(item.p90)}
-                      </span>
-                    </div>
+                      </strong>
+                    </span>
                   </div>
                 </div>
               )
             })}
           </div>
-          <div className="flex items-center justify-between border-t border-border/55 pt-1.5 font-mono text-[0.75rem] text-muted-foreground tabular-nums">
+
+          <div className="flex items-center justify-between border-t border-border/55 pt-1.5 font-mono text-[10.5px] text-muted-foreground tabular-nums">
             {axisTicks.map((tick, idx) => (
               <span key={idx}>{formatLatencyValue(tick)}</span>
             ))}
@@ -428,7 +428,10 @@ export const OpsLatencyBarChart = memo(function OpsLatencyBarChart({
   )
 })
 
-function CompactDonutTile({
+/**
+ * 极简分段微比例尺（用于 /runtime 次级 2~3 项构成，避免同页堆叠 3 个圆环撞型）。
+ */
+function CompactProportionTile({
   title,
   icon: Icon,
   centerValue,
@@ -443,82 +446,80 @@ function CompactDonutTile({
   slices: OpsPieSlice[]
   badgeText?: string
 }) {
-  const uid = useId()
-  const nonZero = slices.filter((s) => s.value > 0)
-  const chartData = nonZero.length > 0 ? nonZero : [{ name: "暂无数据", value: 1, color: "var(--muted)" }]
-  const total = nonZero.reduce((sum, s) => sum + s.value, 0)
+  const [hovered, setHovered] = useState<string | null>(null)
+  const total = slices.reduce((sum, s) => sum + Math.max(0, s.value), 0)
 
   return (
-    <div className="rounded-lg border border-border/75 bg-muted/15 p-3">
-      <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
+    <div
+      className="flex flex-col justify-between gap-2.5 rounded-[var(--ui-radius)] border border-border/75 bg-muted/15 p-3"
+      onPointerLeave={() => setHovered(null)}
+    >
+      <div className="flex items-center justify-between gap-2 text-xs">
         <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
-          <Icon className="size-3.5 text-brand" />
+          <Icon className="size-3.5 text-muted-foreground" />
           {title}
         </span>
         {badgeText ? (
-          <Badge variant="outline" className="border-border bg-background/70 px-1.5 py-0 font-mono text-[0.75rem]">
-            {badgeText}
-          </Badge>
+          <span className="font-mono text-[11px] text-muted-foreground tabular-nums">{badgeText}</span>
         ) : null}
       </div>
-      <div className="flex items-center gap-2.5">
-        <div className="relative h-24 w-24 shrink-0">
-          <SafeChartBox heightClass="h-24">
-            <PieChart>
-              <Pie
-                data={chartData}
-                dataKey="value"
-                nameKey="name"
-                cx="50%"
-                cy="50%"
-                innerRadius={25}
-                outerRadius={39}
-                paddingAngle={nonZero.length > 1 ? 2 : 0}
-                stroke="none"
-                isAnimationActive={false}
-              >
-                {chartData.map((entry, idx) => (
-                  <Cell key={`${uid}-tile-${idx}`} fill={entry.color} />
-                ))}
-              </Pie>
-              <Tooltip
-                formatter={(value: number | string) => [compactCount(Number(value)), "数量"]}
-                contentStyle={{
-                  borderRadius: "8px",
-                  borderColor: "var(--border)",
-                  background: "var(--popover)",
-                  fontSize: "12px",
-                }}
-              />
-            </PieChart>
-          </SafeChartBox>
-          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-            <span className="font-mono text-xs font-bold text-foreground">{centerValue}</span>
-            <span className="text-[0.6875rem] text-muted-foreground">{centerLabel}</span>
-          </div>
+
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="font-mono text-lg font-semibold leading-none tracking-[-0.03em] text-foreground tabular-nums">
+          {centerValue}
+        </span>
+        <span className="text-[11px] text-muted-foreground">{centerLabel}</span>
+      </div>
+
+      <div className="space-y-2">
+        <div
+          className="flex h-2 w-full gap-[2px] overflow-hidden rounded-[2px] bg-muted/65"
+          role="img"
+          aria-label={`${title} 构成比例条`}
+        >
+          {total > 0
+            ? slices
+                .filter((s) => s.value > 0)
+                .map((s) => {
+                  const pct = (s.value / total) * 100
+                  return (
+                    <span
+                      key={s.name}
+                      className="h-full min-w-[3px] transition-opacity duration-150"
+                      style={{
+                        width: `${pct}%`,
+                        backgroundColor: s.color,
+                        opacity: hovered && hovered !== s.name ? 0.28 : 1,
+                      }}
+                      title={`${s.name}：${compactCount(s.value)}（${pct.toFixed(1)}%）`}
+                      onPointerEnter={() => setHovered(s.name)}
+                    />
+                  )
+                })
+            : null}
         </div>
 
-        <div className="min-w-0 flex-1 space-y-2">
+        <div className="space-y-1">
           {slices.map((s) => {
             const rawPct = total > 0 ? (s.value / total) * 100 : 0
             const pct = rawPct.toFixed(0)
-            const barWidth = s.value > 0 ? Math.max(4, Math.min(100, rawPct)) : 0
             return (
-              <div key={s.name} className="space-y-0.5 text-[0.75rem]" title={`${s.name}: ${compactCount(s.value)} (${pct}%)`}>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex min-w-0 items-center gap-1.5 text-muted-foreground">
-                    <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: s.color }} />
-                    <span className="truncate">{s.name}</span>
-                  </span>
-                  <span className="shrink-0 font-mono text-foreground tabular-nums">
-                    {compactShortCount(s.value)} <span className="text-[0.75rem] text-muted-foreground">({pct}%)</span>
-                  </span>
-                </div>
-                <div className="h-1 w-full overflow-hidden rounded-full bg-muted/65" aria-hidden="true">
-                  {barWidth > 0 ? (
-                    <div className="h-full rounded-full" style={{ width: `${barWidth}%`, backgroundColor: s.color }} />
-                  ) : null}
-                </div>
+              <div
+                key={s.name}
+                onPointerEnter={() => setHovered(s.name)}
+                className={cn(
+                  "flex items-center justify-between gap-2 text-[11.5px] transition-opacity duration-150",
+                  hovered && hovered !== s.name && "opacity-40",
+                )}
+              >
+                <span className="inline-flex min-w-0 items-center gap-1.5 text-muted-foreground">
+                  <span className="size-2 shrink-0 rounded-[2px]" style={{ backgroundColor: s.color }} />
+                  <span className="truncate">{s.name}</span>
+                </span>
+                <span className="shrink-0 font-mono text-foreground tabular-nums">
+                  {compactShortCount(s.value)}{" "}
+                  <span className="text-[11px] text-muted-foreground">({pct}%)</span>
+                </span>
               </div>
             )
           })}
@@ -549,19 +550,19 @@ export const ResourceMixPiePair = memo(function ResourceMixPiePair({
 
   return (
     <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-      <CompactDonutTile
+      <CompactProportionTile
         title="请求类型构成"
         icon={Layers3}
         centerValue={compactCount(mixTotal)}
         centerLabel="总请求"
         badgeText={`Max ${maxQpsText}`}
         slices={[
-          { name: "流式", value: streamCount, color: "var(--brand)" },
+          { name: "流式", value: streamCount, color: "var(--foreground)" },
           { name: "非流式", value: nonStreamCount, color: "#f59e0b" },
           { name: "生图", value: imageCount, color: "#10b981" },
         ]}
       />
-      <CompactDonutTile
+      <CompactProportionTile
         title="缓存命中分布"
         icon={BarChart3}
         centerValue={cacheHitRate}
@@ -630,7 +631,7 @@ export const ErrorFingerprintCard = memo(function ErrorFingerprintCard({
                 <div
                   key={fp.key}
                   className={cn(
-                    "space-y-1.5 rounded-lg border border-border/75 bg-background/70 px-3 py-2",
+                    "space-y-1.5 rounded-[var(--ui-radius)] border border-border/75 bg-background/70 px-3 py-2",
                     fp.ignored && "opacity-65",
                   )}
                 >
@@ -656,10 +657,10 @@ export const ErrorFingerprintCard = memo(function ErrorFingerprintCard({
                       <span className="font-mono font-bold text-foreground">{compactCount(fp.count)}</span>
                     </div>
                   </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted/55">
+                  <div className="h-1.5 w-full overflow-hidden rounded-[2px] bg-muted/55">
                     <div
                       className={cn(
-                        "h-full rounded-full transition-[width,opacity]",
+                        "h-full rounded-[2px] transition-[width,opacity]",
                         fp.ignored ? "bg-muted-foreground/45" : fp.category === "rate_limit" ? "bg-warning/80" : "bg-danger/80",
                       )}
                       style={{ width: `${widthPct}%` }}
