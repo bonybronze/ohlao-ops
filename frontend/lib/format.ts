@@ -126,3 +126,34 @@ export function channelTypeLabel(t: string) {
       return t
   }
 }
+
+function normalizeChannelToken(value: string): string {
+  return value.toLowerCase().replace(/[\s\-_·./()（）【】[\]]+/g, "")
+}
+
+/** 判断渠道名称是否已包含渠道类型标识（如「哈吉米 Sub2API」已含 Sub2API），避免重复拼接后缀。 */
+export function channelNameContainsType(name: string | null | undefined, type: string | null | undefined): boolean {
+  if (!name || !type) return false
+  const normName = normalizeChannelToken(name)
+  if (!normName) return false
+  const normType = normalizeChannelToken(type)
+  const normLabel = normalizeChannelToken(channelTypeLabel(type))
+  return Boolean((normType && normName.includes(normType)) || (normLabel && normName.includes(normLabel)))
+}
+
+/** 格式化「渠道名 · 类型」显示文案；若渠道名已自带类型关键词则不再重复拼接。 */
+export function formatChannelDisplayName(
+  name: string | null | undefined,
+  type: string | null | undefined,
+  fallback = "—",
+): string {
+  const trimmed = name?.trim() ?? ""
+  const label = type ? channelTypeLabel(type) : ""
+  if (!trimmed) {
+    return label ? `${fallback} · ${label}` : fallback
+  }
+  if (!label || channelNameContainsType(trimmed, type)) {
+    return trimmed
+  }
+  return `${trimmed} · ${label}`
+}

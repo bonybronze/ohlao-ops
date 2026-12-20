@@ -38,7 +38,7 @@ import {
 import { useConfirm } from "@/components/ui/confirm-dialog"
 import { apiFetch } from "@/lib/api"
 import { copyText } from "@/lib/clipboard"
-import { channelTypeLabel, dateTime, decimal, formatRatio } from "@/lib/format"
+import { dateTime, decimal, formatChannelDisplayName, formatRatio } from "@/lib/format"
 import {
   localDateTimeToISO,
   optionalFloat,
@@ -445,7 +445,7 @@ export function ChannelAPIKeysDialog({
   }
 
   const description = channel
-    ? `${channel.name} · ${channelTypeLabel(channel.type)}`
+    ? formatChannelDisplayName(channel.name, channel.type)
     : "管理上游 API 密钥。"
 
   return (

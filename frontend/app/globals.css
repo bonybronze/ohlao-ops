@@ -84,20 +84,9 @@
   --chart-5: oklch(0.645 0.246 16.439);
 }
 
-/* ---------- 冰川青蓝（Liquid Glass 默认配色，浅色 & 深色） ---------- */
-.ui-theme[data-ui-palette='glacier'] {
-  --ui-canvas: #eef4fb;
-  --ui-surface: #ffffff;
-  --ui-raised: #f8fbff;
-  --ui-soft: #e6eff9;
-  --ui-text: #0f172a;
-  --ui-muted: #52627a;
-  --ui-border: #d4e0ee;
-  --ui-input-border: #9fb4cc;
-  --ui-accent: #0e63e5;
-  --ui-on-accent: #ffffff;
-  --ui-accent-soft: #e4efff;
-  --ui-frame: rgba(15, 23, 42, 0.09);
+/* ---------- 冰川青蓝与黑金流光（仅补齐 OPS 图表与滚动条联动，底色令牌交由 @ai-design-system/tokens 单一事实源控制） ---------- */
+.ui-theme[data-ui-palette='glacier'],
+.ui-theme[data-ui-palette='ios'] {
   --ops-scrollbar-thumb: rgba(15, 23, 42, 0.15);
   --ops-scrollbar-thumb-hover: rgba(14, 99, 229, 0.34);
   --ops-scrollbar-thumb-active: rgba(14, 99, 229, 0.52);
@@ -111,19 +100,8 @@
   --chart-5: #f59e0b;
 }
 
-.ui-theme[data-ui-palette='glacier'][data-ui-mode='dark'] {
-  --ui-canvas: #070d19;
-  --ui-surface: #0e1729;
-  --ui-raised: #142038;
-  --ui-soft: #16233d;
-  --ui-text: #eaf1fc;
-  --ui-muted: #93a6c4;
-  --ui-border: #1e2f4f;
-  --ui-input-border: #334c78;
-  --ui-accent: #5cb2ff;
-  --ui-on-accent: #071326;
-  --ui-accent-soft: rgba(92, 178, 255, 0.16);
-  --ui-frame: rgba(148, 197, 255, 0.16);
+.ui-theme[data-ui-palette='glacier'][data-ui-mode='dark'],
+.ui-theme[data-ui-palette='ios'][data-ui-mode='dark'] {
   --ops-scrollbar-thumb: rgba(148, 197, 255, 0.20);
   --ops-scrollbar-thumb-hover: rgba(92, 178, 255, 0.40);
   --ops-scrollbar-thumb-active: rgba(92, 178, 255, 0.62);
@@ -137,20 +115,7 @@
   --chart-5: #fbbf24;
 }
 
-/* ---------- 黑金流光（24K 香槟金 × 曜石黑，浅/深双模全量补齐） ---------- */
 .ui-theme[data-ui-palette='black-gold'] {
-  --ui-canvas: #f7f3ea;
-  --ui-surface: #fffdf8;
-  --ui-raised: #ffffff;
-  --ui-soft: #efe8d8;
-  --ui-text: #1c1811;
-  --ui-muted: #6c614c;
-  --ui-border: #e1d7c0;
-  --ui-input-border: #b8a477;
-  --ui-accent: #855f0d;
-  --ui-on-accent: #ffffff;
-  --ui-accent-soft: #f5ebd2;
-  --ui-frame: rgba(133, 95, 13, 0.22);
   --ops-scrollbar-thumb: rgba(133, 95, 13, 0.2);
   --ops-scrollbar-thumb-hover: rgba(133, 95, 13, 0.38);
   --ops-scrollbar-thumb-active: rgba(133, 95, 13, 0.58);
@@ -165,30 +130,12 @@
 }
 
 .ui-theme[data-ui-palette='black-gold'][data-ui-mode='dark'] {
-  --ui-canvas: #080706;
-  --ui-surface: #12100d;
-  --ui-raised: #191612;
-  --ui-soft: #1e1a14;
-  --ui-text: #f7f0df;
-  --ui-muted: #aba087;
-  --ui-border: rgba(226, 190, 104, 0.22);
-  --ui-input-border: rgba(226, 190, 104, 0.36);
-  --ui-accent: #e2be68;
-  --ui-on-accent: #171206;
-  --ui-accent-soft: rgba(226, 190, 104, 0.15);
-  --ui-frame: rgba(226, 190, 104, 0.24);
   --ops-scrollbar-thumb: rgba(226, 190, 104, 0.22);
   --ops-scrollbar-thumb-hover: rgba(226, 190, 104, 0.46);
   --ops-scrollbar-thumb-active: rgba(226, 190, 104, 0.72);
   --ui-scrollbar-thumb: var(--ops-scrollbar-thumb);
   --ui-scrollbar-thumb-hover: var(--ops-scrollbar-thumb-hover);
   --ui-scrollbar-thumb-active: var(--ops-scrollbar-thumb-active);
-  --ui-success: #45c486;
-  --ui-success-soft: rgba(69, 196, 134, 0.15);
-  --ui-warning: #f0b849;
-  --ui-warning-soft: rgba(240, 184, 73, 0.16);
-  --ui-danger: #f06a6a;
-  --ui-danger-soft: rgba(240, 106, 106, 0.16);
   --chart-1: #e2be68;
   --chart-2: #f4d98c;
   --chart-3: #45c486;

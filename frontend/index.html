@@ -1,6 +1,6 @@
 <!-- OPS | Self-hosted API Gateway Operations -->
 <!doctype html>
-<html lang="zh-CN" class="ui-theme" data-ui-design="liquid-glass" data-ui-palette="glacier" data-ui-font="geist" data-ui-font-size="16" data-ui-mode="light">
+<html lang="zh-CN" class="ui-theme" data-ui-design="ios" data-ui-material="liquid" data-ui-palette="ios" data-ui-pack="liquid" data-ui-font="geist" data-ui-font-size="16" data-ui-mode="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -10,10 +10,15 @@
     <script>
       (function () {
         try {
-          var d = localStorage.getItem('ohlao_ops_ui_design_v1') || 'liquid-glass';
-          var p = localStorage.getItem('ohlao_ops_ui_palette_v1') || 'glacier';
+          var designAlias = { 'liquid-glass': 'ios', soft: 'atelier', industrial: 'carbon' };
+          var fontAlias = { editorial: 'noto-serif', mono: 'plex-mono' };
+          var rawD = localStorage.getItem('ohlao_ops_ui_design_v1') || 'ios';
+          var d = designAlias[rawD] || rawD;
+          var p = localStorage.getItem('ohlao_ops_ui_palette_v1') || 'ios';
+          var pk = localStorage.getItem('ohlao_ops_ui_pack_v1') || (d === 'ios' && p === 'ios' ? 'liquid' : '');
           var den = localStorage.getItem('ohlao_ops_ui_density_v1') || 'comfortable';
-          var f = localStorage.getItem('ohlao_ops_ui_font_v1') || 'geist';
+          var rawF = localStorage.getItem('ohlao_ops_ui_font_v1') || 'geist';
+          var f = fontAlias[rawF] || rawF;
           var rawFs = localStorage.getItem('ohlao_ops_ui_font_size_v1');
           var fsMap = { sm: 14, md: 16, lg: 17, xl: 18 };
           var fsNum = rawFs == null || rawFs === ''
@@ -23,7 +28,9 @@
           var dark = m === 'dark' || (m === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
           var root = document.documentElement;
           root.dataset.uiDesign = d;
+          root.dataset.uiMaterial = d === 'ios' ? 'liquid' : (d === 'glass' ? 'glass' : 'solid');
           root.dataset.uiPalette = p;
+          if (pk) root.dataset.uiPack = pk; else delete root.dataset.uiPack;
           root.dataset.uiDensity = den;
           root.dataset.uiFont = f;
           root.dataset.uiFontSize = String(fsNum);

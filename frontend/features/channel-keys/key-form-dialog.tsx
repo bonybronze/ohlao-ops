@@ -29,7 +29,7 @@ import type {
   ChannelKeyUpstreamGroupItem,
   ChannelKeyWorkspaceResponse,
 } from "@/lib/api-types"
-import { channelTypeLabel, formatRatio } from "@/lib/format"
+import { formatChannelDisplayName, formatRatio } from "@/lib/format"
 import {
   defaultForPlatform,
   PLATFORM_OPTIONS,
@@ -80,7 +80,7 @@ export function ChannelKeyFormDialog({
         <DialogHeader>
           <DialogTitle>{mode === "create" ? "新增上游密钥（可联动发送 Sub2API）" : "编辑上游密钥"}</DialogTitle>
           <DialogDescription>
-            {channel ? `${channel.name} · ${channelTypeLabel(channel.type)}` : ""}
+            {channel ? formatChannelDisplayName(channel.name, channel.type) : ""}
           </DialogDescription>
         </DialogHeader>
         <form className="space-y-4" onSubmit={(e) => onSubmit(e)}>

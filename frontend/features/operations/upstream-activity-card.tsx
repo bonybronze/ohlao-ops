@@ -46,7 +46,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { apiFetch } from "@/lib/api"
-import { channelTypeLabel, money, relativeTime } from "@/lib/format"
+import { formatChannelDisplayName, money, relativeTime } from "@/lib/format"
 import { useMonitorLogs, useOHLaoRuntimeSnapshot } from "@/lib/queries"
 import { toastWithUndo } from "@/lib/undo-stack"
 import { cn, safeExternalURL, safeStorageGet, safeStorageSet } from "@/lib/utils"
@@ -204,7 +204,7 @@ export function UpstreamActivityCard({
   function sourceLabel(channelID: number, sourceKey?: string) {
     const channel = channelByID.get(channelID)
     if (!channel) return sourceKey || `渠道 #${channelID}`
-    return `${channel.name} · ${channelTypeLabel(channel.type)}`
+    return formatChannelDisplayName(channel.name, channel.type)
   }
 
   function openAnnouncement(item: UpstreamAnnouncement) {

@@ -864,10 +864,14 @@ export function ModelPlazaPage() {
           label="已接入本站"
           value={linkedModels}
           tone="brand"
-          hint={opportunityModels > 0 ? `${opportunityModels} 个最优未接入` : "全模型已覆盖接入"}
+          hint={opportunityModels > 0 ? `${opportunityModels} 待接入` : "全模型已接入"}
           progressPercent={distinctModels > 0 ? (linkedModels / distinctModels) * 100 : null}
           icon={<CheckCircle2 className="size-3.5 text-success" />}
-          title="点击筛选已接入本站的模型"
+          title={
+            opportunityModels > 0
+              ? `点击筛选已接入本站的模型（另有 ${opportunityModels} 个最优模型未接入）`
+              : "点击筛选已接入本站的模型"
+          }
           active={viewMode !== "changes" && linkageFilter === "linked"}
           onClick={() => {
             const nextLinkage = viewMode !== "changes" && linkageFilter === "linked" ? "" : "linked"
@@ -906,7 +910,7 @@ export function ModelPlazaPage() {
           }
           hint={
             totalActiveChanges > 0
-              ? `涨${activeChangeCounts.price_up} · 降${activeChangeCounts.price_down} · 增${activeChangeCounts.added} · 删${activeChangeCounts.removed}`
+              ? `涨${activeChangeCounts.price_up} 降${activeChangeCounts.price_down} 增${activeChangeCounts.added} 删${activeChangeCounts.removed}`
               : "近期价格与清单稳定"
           }
           icon={
@@ -917,7 +921,11 @@ export function ModelPlazaPage() {
               )}
             />
           }
-          title="点击查看近 14 天新增、涨跌与下架异动流水"
+          title={
+            totalActiveChanges > 0
+              ? `点击查看近 14 天异动流水（涨价 ${activeChangeCounts.price_up} · 降价 ${activeChangeCounts.price_down} · 新增 ${activeChangeCounts.added} · 下架 ${activeChangeCounts.removed}）`
+              : "点击查看近 14 天新增、涨跌与下架异动流水"
+          }
           active={viewMode === "changes"}
           onClick={() => {
             setViewMode((prev) => (prev === "changes" ? "aggregated" : "changes"))

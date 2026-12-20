@@ -14,7 +14,7 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { apiFetch } from "@/lib/api"
 import type { RateChangeLog, RateChangeLogPage } from "@/lib/api-types"
-import { channelTypeLabel, formatRatio, ratioDelta, relativeTime, shortTime } from "@/lib/format"
+import { channelNameContainsType, channelTypeLabel, formatRatio, ratioDelta, relativeTime, shortTime } from "@/lib/format"
 import { useChannels, useDashboardSummary } from "@/lib/queries"
 import { cn } from "@/lib/utils"
 
@@ -179,6 +179,7 @@ const MultiplierChangeRow = memo(function MultiplierChangeRow({
   const delta = ratioDelta(item.old_ratio, item.new_ratio)
   const isUp = delta.direction === "up"
   const chType = ch?.type ?? ""
+  const showTypeSuffix = Boolean(chType) && !channelNameContainsType(ch?.name, chType)
 
   return (
     <li className={cn("flex items-start gap-2.5 sm:gap-3", compact ? "px-4 py-3" : "px-4 py-3.5 sm:px-6")}>
@@ -202,7 +203,7 @@ const MultiplierChangeRow = memo(function MultiplierChangeRow({
             )}
           >
             {ch?.name ?? `#${item.channel_id}`}
-            {chType ? <span className="ml-1 opacity-60">{channelTypeLabel(chType)}</span> : null}
+            {showTypeSuffix ? <span className="ml-1 opacity-60">{channelTypeLabel(chType)}</span> : null}
           </span>
         </div>
         <div className="mt-1.5 flex items-center text-xs">

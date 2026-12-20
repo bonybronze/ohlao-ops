@@ -27,7 +27,7 @@ import {
   useNotificationLogs,
 } from "@/lib/queries"
 import { apiFetch } from "@/lib/api"
-import { channelTypeLabel, dateTime, relativeTime } from "@/lib/format"
+import { dateTime, formatChannelDisplayName, relativeTime } from "@/lib/format"
 import { cn, safeExternalURL } from "@/lib/utils"
 import type { LucideIcon } from "lucide-react"
 import type {
@@ -171,9 +171,7 @@ export const AlertFeed = memo(function AlertFeed() {
                             </span>
                           </div>
                           <p className="truncate text-xs text-muted-foreground">
-                            {a.channel_name
-                              ? `${a.channel_name}${a.channel_type ? ` · ${channelTypeLabel(a.channel_type)}` : ""}`
-                              : `渠道 #${a.channel_id}${a.channel_type ? ` · ${channelTypeLabel(a.channel_type)}` : ""}`}
+                            {formatChannelDisplayName(a.channel_name, a.channel_type, `渠道 #${a.channel_id}`)}
                           </p>
                         </div>
                       </div>
@@ -216,9 +214,7 @@ export const AlertFeed = memo(function AlertFeed() {
                           </span>
                         </div>
                         <p className="mt-1 text-xs text-muted-foreground">
-                          {a.channel_name
-                            ? `${a.channel_name}${a.channel_type ? ` · ${channelTypeLabel(a.channel_type)}` : ""}`
-                            : `渠道 #${a.channel_id}${a.channel_type ? ` · ${channelTypeLabel(a.channel_type)}` : ""}`}
+                          {formatChannelDisplayName(a.channel_name, a.channel_type, `渠道 #${a.channel_id}`)}
                         </p>
                         {a.body ? (
                           <p className="mt-1 text-xs leading-5 text-muted-foreground">
@@ -383,7 +379,7 @@ export const UpstreamAnnouncements = memo(function UpstreamAnnouncements() {
                         </div>
                         <div className="flex min-w-0">
                           <span className="truncate text-xs text-muted-foreground">
-                            {ch ? `${ch.name} · ${channelTypeLabel(ch.type)}` : `渠道 #${item.channel_id}`}
+                            {ch ? formatChannelDisplayName(ch.name, ch.type) : `渠道 #${item.channel_id}`}
                           </span>
                         </div>
                       </button>
@@ -407,7 +403,7 @@ export const UpstreamAnnouncements = memo(function UpstreamAnnouncements() {
               <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 <Badge variant="outline">
                   {activeChannel
-                    ? `${activeChannel.name} · ${channelTypeLabel(activeChannel.type)}`
+                    ? formatChannelDisplayName(activeChannel.name, activeChannel.type)
                     : `渠道 #${active.channel_id}`}
                 </Badge>
                 {active.type ? <Badge variant="outline">{active.type}</Badge> : null}
@@ -474,7 +470,7 @@ export const UpstreamAnnouncements = memo(function UpstreamAnnouncements() {
                       </div>
                       <div className="flex min-w-0">
                         <span className="truncate text-xs text-muted-foreground">
-                          {ch ? `${ch.name} · ${channelTypeLabel(ch.type)}` : `渠道 #${item.channel_id}`}
+                          {ch ? formatChannelDisplayName(ch.name, ch.type) : `渠道 #${item.channel_id}`}
                         </span>
                       </div>
                     </button>

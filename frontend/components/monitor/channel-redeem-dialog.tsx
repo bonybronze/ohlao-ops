@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
 import { apiFetch } from "@/lib/api"
-import { channelTypeLabel } from "@/lib/format"
+import { formatChannelDisplayName } from "@/lib/format"
 import { useTriggerRefresh } from "@/lib/refresh-context"
 import type { Channel, ChannelRedeemResult } from "@/lib/api-types"
 
@@ -83,7 +83,7 @@ export function ChannelRedeemDialog({
         <DialogHeader>
           <DialogTitle>兑换码</DialogTitle>
           <DialogDescription>
-            {channel ? `${channel.name} · ${channelTypeLabel(channel.type)}` : "输入兑换码后立即在线兑换。"}
+            {channel ? formatChannelDisplayName(channel.name, channel.type) : "输入兑换码后立即在线兑换。"}
           </DialogDescription>
         </DialogHeader>
 

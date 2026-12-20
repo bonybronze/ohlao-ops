@@ -81,10 +81,10 @@ export function KpiMetricCard({
             {value}
           </span>
           {hint != null || showProgress ? (
-            <span className="flex items-center justify-between gap-2 text-[0.75rem] text-muted-foreground">
+            <span className="flex items-center justify-between gap-1.5 text-[0.75rem] text-muted-foreground">
               <span className="truncate">{hint}</span>
               {showProgress ? (
-                <span className="h-1 w-14 shrink-0 overflow-hidden rounded-full bg-muted/60" aria-hidden="true">
+                <span className="h-1 w-10 shrink-0 overflow-hidden rounded-full bg-muted/60 xl:w-14" aria-hidden="true">
                   <span
                     className={cn("block h-full rounded-full bg-brand/80 transition-[width] duration-300 ease-out", progressClassName)}
                     style={{ width: `${clampedPercent}%` }}
@@ -112,10 +112,10 @@ export function KpiMetricCard({
           {value}
         </p>
         {hint != null || showProgress ? (
-          <div className="flex items-center justify-between gap-2 text-[0.75rem] text-muted-foreground">
+          <div className="flex items-center justify-between gap-1.5 text-[0.75rem] text-muted-foreground">
             <span className="truncate">{hint}</span>
             {showProgress ? (
-              <span className="h-1 w-14 shrink-0 overflow-hidden rounded-full bg-muted/60" aria-hidden="true">
+              <span className="h-1 w-10 shrink-0 overflow-hidden rounded-full bg-muted/60 xl:w-14" aria-hidden="true">
                 <span
                   className={cn("block h-full rounded-full bg-brand/80 transition-[width] duration-300 ease-out", progressClassName)}
                   style={{ width: `${clampedPercent}%` }}

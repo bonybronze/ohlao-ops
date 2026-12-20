@@ -6,13 +6,9 @@ import { withThemeTransition } from "@/lib/theme-transition"
 import {
   DEFAULT_FONT_SIZE,
   DENSITY_PRESETS,
-  DESIGN_PRESETS,
-  FONT_PRESETS,
   FONT_SIZE_STOPS,
   MAX_FONT_SIZE,
   MIN_FONT_SIZE,
-  PALETTE_PRESETS,
-  THEME_BUNDLES,
   useDesignPreferences,
   type DensityPreset,
   type DesignPreset,
@@ -29,6 +25,7 @@ export default function AppearancePickerPanel() {
   const {
     design,
     palette,
+    pack,
     density,
     font,
     fontSize,
@@ -66,16 +63,16 @@ export default function AppearancePickerPanel() {
       <UiAppearancePicker
         inline
         hideMode
+        adaptivePreview
+        showMoreBundles
+        showReset
         mode={mode}
         design={design}
         palette={palette}
+        pack={pack}
         font={font}
         fontSize={fontSize}
         density={density}
-        bundles={THEME_BUNDLES}
-        designs={DESIGN_PRESETS}
-        palettes={PALETTE_PRESETS}
-        fonts={FONT_PRESETS}
         densities={DENSITY_PRESETS}
         fontSizeStops={FONT_SIZE_STOPS}
         minFontSize={MIN_FONT_SIZE}
@@ -90,6 +87,7 @@ export default function AppearancePickerPanel() {
               applyAppearanceBundle({
                 design: bundle.design as DesignPreset,
                 palette: bundle.palette as PalettePreset,
+                pack: bundle.packId ?? bundle.id,
               })
             } else {
               setDesign(bundle.design as DesignPreset)

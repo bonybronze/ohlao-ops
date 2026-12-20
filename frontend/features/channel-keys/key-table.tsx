@@ -36,7 +36,7 @@ import type {
   ChannelKeyWorkspaceItem,
   ChannelKeyWorkspaceResponse,
 } from "@/lib/api-types"
-import { formatRatio } from "@/lib/format"
+import { channelTypeLabel, formatRatio, money } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { AccountGroupsPopover } from "@/features/channel-keys/account-groups-popover"
 import {
@@ -155,10 +155,19 @@ export function ChannelKeysTableCard({
             value={search}
             onChange={onSearchChange}
             placeholder="搜索密钥、分组或我方账号…"
-            className="w-64 sm:w-72"
+            className="w-56 sm:w-64"
           />
           {workspace ? (
             <span className="text-xs text-muted-foreground tabular-nums">共 {filteredItems.length} 条</span>
+          ) : null}
+          {channel ? (
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {channelTypeLabel(channel.type)}
+              {channel.last_balance != null ? ` · 余额 ${money(channel.last_balance)}` : ""}
+              {workspace
+                ? ` · 已接入 ${workspace.summary.synced_keys}/${workspace.summary.total_keys} · ${workspace.summary.upstream_group_count} 分组`
+                : ""}
+            </span>
           ) : null}
         </div>
         <Segmented

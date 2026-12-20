@@ -18,7 +18,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { apiFetch } from "@/lib/api"
-import { channelTypeLabel, dateTime, decimal } from "@/lib/format"
+import { dateTime, decimal, formatChannelDisplayName } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import type {
   Channel,
@@ -243,7 +243,7 @@ export function ChannelSubscriptionUsageDialog({
 
   const items = usage?.items ?? []
   const description = channel
-    ? `${channel.name} · ${channelTypeLabel(channel.type)}`
+    ? formatChannelDisplayName(channel.name, channel.type)
     : "查看 Sub2API 当前订阅的日、周、月用量。"
 
   return (
