@@ -2,6 +2,7 @@
 package newapi
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -107,6 +108,9 @@ func (c *Client) Login(ctx context.Context, ch *connector.Channel) (*connector.A
 	}
 	if resp.IsError() {
 		return nil, fmt.Errorf("newapi login: %w", connector.HTTPStatusErrorWithHeaders(resp.StatusCode(), resp.Body(), resp.Header()))
+	}
+	if err := rejectWebPage(resp.Body()); err != nil {
+		return nil, err
 	}
 	var wrapped newapiResp
 	if err := json.Unmarshal(resp.Body(), &wrapped); err != nil {
@@ -284,7 +288,7 @@ func (c *Client) CheckAuth(ctx context.Context, ch *connector.Channel, session *
 		return errors.New("missing newapi credential: 需要提供 API Key、Cookie 或系统访问令牌")
 	}
 	if isNewAPIKeyOnly(session) {
-		_, err := c.getRaw(ctx, strings.TrimRight(ch.SiteURL, "/")+"/v1/dashboard/billing/subscription", session)
+		_, err := c.subscriptionLimit(ctx, strings.TrimRight(ch.SiteURL, "/"), session)
 		return err
 	}
 	_, err := c.getJSON(ctx, strings.TrimRight(ch.SiteURL, "/")+"/api/user/self", session)
@@ -336,20 +340,9 @@ func applyNewAPIAuth(req *resty.Request, session *connector.AuthSession) {
 func (c *Client) GetBalance(ctx context.Context, ch *connector.Channel, session *connector.AuthSession) (*connector.BalanceResult, error) {
 	site := strings.TrimRight(ch.SiteURL, "/")
 	if isNewAPIKeyOnly(session) {
-		subBody, err := c.getRaw(ctx, site+"/v1/dashboard/billing/subscription", session)
+		limitUSD, err := c.subscriptionLimit(ctx, site, session)
 		if err != nil {
-			return nil, fmt.Errorf("newapi billing subscription: %w", err)
-		}
-		var sub struct {
-			HardLimitUSD       float64 `json:"hard_limit_usd"`
-			SystemHardLimitUSD float64 `json:"system_hard_limit_usd"`
-		}
-		if err := json.Unmarshal(subBody, &sub); err != nil {
-			return nil, fmt.Errorf("newapi billing subscription decode: %w", err)
-		}
-		limitUSD := sub.HardLimitUSD
-		if limitUSD <= 0 {
-			limitUSD = sub.SystemHardLimitUSD
+			return nil, err
 		}
 		now := time.Now()
 		usedUSD, err := c.fetchNewAPIKeyUsageUSD(ctx, site, session, now.AddDate(0, 0, -90), now.AddDate(0, 0, 1))
@@ -1640,6 +1633,34 @@ func (c *Client) getJSON(ctx context.Context, url string, session *connector.Aut
 	return wrapped.Data, nil
 }
 
+func (c *Client) subscriptionLimit(ctx context.Context, site string, session *connector.AuthSession) (float64, error) {
+	body, err := c.getRaw(ctx, site+"/v1/dashboard/billing/subscription", session)
+	if err != nil {
+		return 0, fmt.Errorf("newapi billing subscription: %w", err)
+	}
+	var sub struct {
+		HardLimitUSD       *float64 `json:"hard_limit_usd"`
+		SystemHardLimitUSD *float64 `json:"system_hard_limit_usd"`
+		Success            *bool    `json:"success"`
+		Error              any      `json:"error"`
+	}
+	if json.Unmarshal(body, &sub) != nil || sub.Error != nil || (sub.Success != nil && !*sub.Success) || (sub.HardLimitUSD == nil && sub.SystemHardLimitUSD == nil) {
+		return 0, errors.New("NewAPI 余额接口未返回有效额度，请检查站点地址、渠道类型及 API Key 权限")
+	}
+	if sub.HardLimitUSD != nil && (*sub.HardLimitUSD > 0 || sub.SystemHardLimitUSD == nil) {
+		return *sub.HardLimitUSD, nil
+	}
+	return *sub.SystemHardLimitUSD, nil
+}
+
+func rejectWebPage(body []byte) error {
+	trimmed := bytes.TrimSpace(bytes.TrimPrefix(body, []byte("\xef\xbb\xbf")))
+	if len(trimmed) > 0 && trimmed[0] == '<' {
+		return errors.New("当前地址返回了网页而非 NewAPI 数据，请检查站点地址、渠道类型或登录跳转")
+	}
+	return nil
+}
+
 func (c *Client) getRaw(ctx context.Context, url string, session *connector.AuthSession) ([]byte, error) {
 	backoffs := []time.Duration{2 * time.Second, 6 * time.Second}
 	transientRetried := false
@@ -1682,6 +1703,9 @@ func (c *Client) getRaw(ctx context.Context, url string, session *connector.Auth
 		}
 		if resp.IsError() {
 			return nil, connector.HTTPStatusErrorWithHeaders(resp.StatusCode(), resp.Body(), resp.Header())
+		}
+		if err := rejectWebPage(resp.Body()); err != nil {
+			return nil, err
 		}
 		return resp.Body(), nil
 	}

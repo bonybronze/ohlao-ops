@@ -12,6 +12,43 @@ import (
 	"github.com/bejix/upstream-ops/backend/connector"
 )
 
+func TestSubscriptionValidation(t *testing.T) {
+	for _, tc := range []struct{ body, want string }{
+		{" \n<!DOCTYPE html><html>private</html>", "网页"},
+		{`{}`, "额度"},
+		{`{"hard_limit_usd":null}`, "额度"},
+		{`{"error":{"message":"private"}}`, "额度"},
+		{`{"hard_limit_usd":0}`, ""},
+		{`{"system_hard_limit_usd":10}`, ""},
+	} {
+		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, req *http.Request) {
+			_, _ = writer.Write([]byte(tc.body))
+		}))
+		client := New()
+		channel := &connector.Channel{SiteURL: server.URL}
+		key := &connector.AuthSession{APIKey: "sk-test"}
+		err := client.CheckAuth(context.Background(), channel, key)
+		if tc.want == "" {
+			if err != nil {
+				t.Errorf("valid subscription: %v", err)
+			}
+		} else {
+			_, balanceErr := client.GetBalance(context.Background(), channel, key)
+			failures := []error{err, balanceErr}
+			if tc.want == "网页" {
+				_, pricingErr := client.getJSON(context.Background(), server.URL+"/api/pricing", nil)
+				failures = append(failures, pricingErr, client.CheckAuth(context.Background(), channel, &connector.AuthSession{AccessToken: "test"}))
+			}
+			for _, failure := range failures {
+				if failure == nil || !strings.Contains(failure.Error(), tc.want) || strings.Contains(failure.Error(), "private") {
+					t.Errorf("expected %s without response content, got %v", tc.want, failure)
+				}
+			}
+		}
+		server.Close()
+	}
+}
+
 func TestSetHTTPConfigAppliesUserAgentAndTimeout(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if got := r.Header.Get("User-Agent"); got != "custom-agent" {
