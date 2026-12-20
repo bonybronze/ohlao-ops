@@ -397,10 +397,10 @@ export default function AnalysisPage() {
         refreshing={topRefreshLoading}
       />
 
-      {/* 双轨一体发丝账本：左右严格同基线对齐，轻字重精密财务排版 */}
+      {/* 双轨一体发丝账本：左右严格同基线对齐，融合 Liquid Glass 晶透层与精密财务排版 */}
       <section
         aria-label="双轨经营对照"
-        className="grid grid-cols-1 divide-y divide-border/75 overflow-hidden rounded-[var(--ui-panel-radius)] border border-border/80 bg-card lg:grid-cols-2 lg:divide-x lg:divide-y-0"
+        className="ops-surface grid grid-cols-1 divide-y divide-border/75 overflow-hidden rounded-[var(--ui-panel-radius)] border lg:grid-cols-2 lg:divide-x lg:divide-y-0"
       >
         <div className="flex flex-col gap-5 p-5">
           <div className="flex min-h-[24px] items-center justify-between gap-2">
@@ -449,30 +449,49 @@ export default function AnalysisPage() {
             </div>
           </div>
 
-          {!costNotice && (accrualRevenue > 0 || accrualCost > 0) ? (() => {
-            const denom = Math.max(accrualRevenue, accrualCost, 0.01)
-            const costPct = Math.min(100, (accrualCost / denom) * 100)
-            const profitPct = accrualProfit > 0 ? Math.max(0, 100 - costPct) : 0
-            return (
-              <div className="mt-auto space-y-2 border-t border-border/55 pt-3.5">
-                <div className="flex h-1.5 w-full gap-[2px] overflow-hidden rounded-[1.5px] bg-muted/60" aria-hidden="true">
-                  <span
-                    className={cn("h-full", accrualProfit < 0 ? "bg-danger/85" : "bg-foreground/26")}
-                    style={{ width: `${costPct}%` }}
-                  />
-                  {profitPct > 0 ? (
-                    <span className="h-full bg-foreground/85" style={{ width: `${profitPct}%` }} />
-                  ) : null}
+          <div className="mt-auto space-y-3 border-t border-border/55 pt-3.5">
+            {!costNotice && (accrualRevenue > 0 || accrualCost > 0) ? (() => {
+              const denom = Math.max(accrualRevenue, accrualCost, 0.01)
+              const costPct = Math.min(100, (accrualCost / denom) * 100)
+              const profitPct = accrualProfit > 0 ? Math.max(0, 100 - costPct) : 0
+              return (
+                <div className="space-y-2">
+                  <div className="flex h-2 w-full gap-[2px] overflow-hidden rounded-full bg-muted/60" aria-hidden="true">
+                    <span
+                      className={cn("h-full rounded-full", accrualProfit < 0 ? "bg-danger/85" : "bg-muted-foreground/45")}
+                      style={{ width: `${costPct}%` }}
+                    />
+                    {profitPct > 0 ? (
+                      <span className="h-full rounded-full bg-emerald-500/85" style={{ width: `${profitPct}%` }} />
+                    ) : null}
+                  </div>
+                  <div className="flex items-center justify-between font-mono text-[11px] text-muted-foreground tabular-nums">
+                    <span>成本占营收 {costPct.toFixed(1)}%</span>
+                    <span className={accrualProfit < 0 ? "text-danger" : "text-emerald-600 dark:text-emerald-400"}>
+                      {accrualProfit >= 0 ? `留存毛利 ${profitPct.toFixed(1)}%` : "成本倒挂"}
+                    </span>
+                  </div>
                 </div>
-                <div className="flex items-center justify-between font-mono text-[11px] text-muted-foreground tabular-nums">
-                  <span>成本占营收 {costPct.toFixed(1)}%</span>
-                  <span className={accrualProfit < 0 ? "text-danger" : "text-foreground"}>
-                    {accrualProfit >= 0 ? `留存毛利 ${profitPct.toFixed(1)}%` : "成本倒挂"}
-                  </span>
-                </div>
+              )
+            })() : null}
+
+            <div className="grid grid-cols-2 divide-x divide-border/55 rounded-[var(--ui-radius)] border border-border/60 bg-muted/20 py-2.5 text-[11px]">
+              <div className="px-3">
+                <p className="text-muted-foreground">核算口径</p>
+                <p className="mt-0.5 font-medium text-foreground">
+                  {analysisRange === "today" ? "实时调用权责估值" : "已冻结自然日结账本"}
+                </p>
               </div>
-            )
-          })() : null}
+              <div className="px-3">
+                <p className="text-muted-foreground">费用覆盖</p>
+                <p className="mt-0.5 font-medium text-foreground">
+                  {analysisRange === "today"
+                    ? "含上游渠道扣款 · 不含外购"
+                    : `渠道 ${money(summary?.channel_cost ?? 0)} + 外购 ${money(summary?.external_cost ?? 0)}`}
+                </p>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div className="flex flex-col gap-5 p-5">
@@ -496,8 +515,8 @@ export default function AnalysisPage() {
                     className={cn(
                       "ops-tactile-chip rounded-[var(--ui-radius)] border px-2 py-0.5 text-[11px] font-medium transition-colors",
                       active
-                        ? "border-foreground/40 bg-foreground text-background"
-                        : "border-border/75 bg-transparent text-muted-foreground hover:border-foreground/25 hover:text-foreground",
+                        ? "border-brand/35 bg-brand/12 text-brand"
+                        : "border-border/75 bg-transparent text-muted-foreground hover:border-brand/25 hover:text-foreground",
                     )}
                   >
                     {toggle.label}
@@ -580,7 +599,7 @@ export default function AnalysisPage() {
                     delta: onlineRevenue,
                     kind: "inflow",
                     active: true,
-                    color: "var(--foreground)",
+                    color: "var(--brand)",
                   },
                   {
                     id: "cdk",

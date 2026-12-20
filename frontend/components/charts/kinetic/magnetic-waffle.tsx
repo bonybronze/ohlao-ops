@@ -89,7 +89,7 @@ export const UiMagneticWaffle = memo(function UiMagneticWaffle({
   highlightValue,
   highlightTone = "default",
   categories,
-  formatValue = (v) => money(v, { precise: true }),
+  formatValue = (v) => money(v),
   dotMatrix,
   dotMatrixLabel,
   emptyText = "暂无构成数据",
@@ -186,19 +186,19 @@ export const UiMagneticWaffle = memo(function UiMagneticWaffle({
         </div>
       </div>
 
-      <div className="flex flex-1 flex-col justify-between gap-3.5 px-4 py-4">
+      <div className="@container flex flex-1 flex-col justify-between gap-3.5 px-4 py-4">
         {total <= 0 || cells.length === 0 ? (
           <div className="flex flex-1 items-center justify-center rounded-[var(--ui-radius)] border border-dashed border-border/75 py-8 text-xs text-muted-foreground">
             {emptyText}
           </div>
         ) : (
-          <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-center">
+          <div className="flex flex-col items-center gap-4 @[340px]:flex-row @[340px]:items-center">
             {/* 10×10 磁力近场点阵（每颗微格 = 1%） */}
             <div
               ref={gridRef}
               onPointerMove={handleGridPointerMove}
               onPointerLeave={handleGridPointerLeave}
-              className="grid w-[176px] shrink-0 grid-cols-10 gap-[4.5px] p-1"
+              className="grid w-[144px] shrink-0 grid-cols-10 gap-[4px] p-0.5"
               role="group"
               aria-label={`${title} 100 格占比矩阵，每格代表 1%`}
             >
@@ -220,16 +220,16 @@ export const UiMagneticWaffle = memo(function UiMagneticWaffle({
                     className="ops-mag-cell aspect-square w-full border-0 p-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                     style={{
                       backgroundColor: cat.color,
-                      opacity: dimmed ? 0.18 : 1,
+                      opacity: dimmed ? 0.18 : 0.88,
                     }}
                   />
                 )
               })}
             </div>
 
-            {/* 分类聚焦控制器 */}
-            <div className="w-full min-w-0 flex-1 space-y-2">
-              <div className="space-y-1.5" onPointerLeave={() => setHoveredCat(null)}>
+            {/* 分类聚焦控制器（双行清晰排版，零盒中套盒、零截断） */}
+            <div className="w-full min-w-0 flex-1 space-y-2.5">
+              <div className="divide-y divide-border/55" onPointerLeave={() => setHoveredCat(null)}>
                 {rows.map((cat) => {
                   const locked = lockedCat === cat.idx
                   const dimmed = activeCatIdx != null && activeCatIdx !== cat.idx
@@ -242,34 +242,37 @@ export const UiMagneticWaffle = memo(function UiMagneticWaffle({
                         if (lockedCat == null) setHoveredCat(cat.idx)
                       }}
                       onClick={() => setLockedCat((cur) => (cur === cat.idx ? null : cat.idx))}
+                      title={`${cat.name}：${money(cat.value, { precise: true })}（${cat.pct.toFixed(1)}%）`}
                       className={cn(
-                        "flex w-full cursor-pointer items-center justify-between gap-2 rounded-[var(--ui-radius)] border px-2.5 py-2 text-left text-[12px] transition-[border-color,background-color,opacity] duration-150",
-                        locked
-                          ? "border-foreground/30 bg-muted/55"
-                          : "border-border/70 bg-background/60 hover:border-foreground/20 hover:bg-muted/35",
+                        "flex w-full cursor-pointer flex-col gap-0.5 rounded-[8px] px-2 py-2 text-left transition-[background-color,opacity] duration-150",
+                        locked ? "bg-muted/60" : "hover:bg-muted/40",
                         dimmed && "opacity-45",
                       )}
                     >
-                      <span className="inline-flex min-w-0 items-center gap-2">
-                        <span
-                          className="size-2.5 shrink-0 rounded-[3px]"
-                          style={{ backgroundColor: cat.color }}
-                          aria-hidden="true"
-                        />
-                        <span className="truncate font-medium text-foreground">{cat.name}</span>
-                      </span>
-                      <span className="shrink-0 font-mono tabular-nums">
-                        <span className="font-medium text-foreground">{formatValue(cat.value)}</span>
-                        <span className="ml-1.5 text-[11px] text-muted-foreground">{cat.pct.toFixed(1)}%</span>
-                      </span>
+                      <div className="flex items-center justify-between gap-2 text-[12.5px]">
+                        <span className="inline-flex min-w-0 items-center gap-2">
+                          <span
+                            className="size-2.5 shrink-0 rounded-[3px]"
+                            style={{ backgroundColor: cat.color }}
+                            aria-hidden="true"
+                          />
+                          <span className="truncate font-medium text-foreground">{cat.name}</span>
+                        </span>
+                        <span className="shrink-0 font-mono text-[12px] font-semibold text-foreground tabular-nums">
+                          {cat.pct.toFixed(1)}%
+                        </span>
+                      </div>
+                      <div className="pl-[18px] font-mono text-[11.5px] text-muted-foreground tabular-nums">
+                        {formatValue(cat.value)}
+                      </div>
                     </button>
                   )
                 })}
               </div>
 
-              <div className="flex items-center justify-between px-0.5 text-[11px] text-muted-foreground">
-                <span>每颗微格代表 1% 真实占比</span>
-                <span className="font-mono tabular-nums">合计 {formatValue(total)}</span>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/55 pt-2 text-[11px] text-muted-foreground">
+                <span className="whitespace-nowrap">每格 = 1% 占比</span>
+                <span className="whitespace-nowrap font-mono tabular-nums">合计 {formatValue(total)}</span>
               </div>
             </div>
           </div>

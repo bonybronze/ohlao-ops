@@ -60,7 +60,7 @@ export const UiKineticRing = memo(function UiKineticRing({
   centerSubValue,
   centerTone = "default",
   slices,
-  formatValue = (v) => money(v, { precise: true }),
+  formatValue = (v) => money(v),
   totalLabel = "统计总额",
   dotMatrix,
   dotMatrixLabel,
@@ -117,13 +117,13 @@ export const UiKineticRing = memo(function UiKineticRing({
     : centerSubValue !== undefined
       ? centerSubValue || undefined
       : total > 0
-        ? `${totalLabel} ${formatValue(total)}`
+        ? formatValue(total)
         : undefined
 
   const body = (
     <div
       className={cn(
-        "flex flex-1 flex-col justify-between gap-3.5",
+        "@container flex flex-1 flex-col justify-between gap-3.5",
         embedded ? "p-3" : "px-4 py-4",
       )}
       onPointerLeave={() => setFocusedIdx(null)}
@@ -140,14 +140,14 @@ export const UiKineticRing = memo(function UiKineticRing({
       <div
         className={cn(
           "flex flex-col items-center gap-4",
-          size === "sm" ? "sm:flex-row sm:items-center" : "sm:flex-row sm:items-center lg:flex-col xl:flex-row",
+          size === "sm" ? "@[330px]:flex-row @[330px]:items-center" : "@[420px]:flex-row @[420px]:items-center",
         )}
       >
         {/* 纤细圆头弹性弧环 */}
         <div
           className={cn(
             "relative flex shrink-0 items-center justify-center",
-            size === "sm" ? "size-[136px]" : "size-[164px]",
+            size === "sm" ? "size-[132px]" : "size-[152px]",
           )}
         >
           <svg
@@ -198,21 +198,24 @@ export const UiKineticRing = memo(function UiKineticRing({
             </g>
           </svg>
 
-          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-4 text-center">
-            <span className="max-w-full truncate text-[10.5px] text-muted-foreground">
+          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
+            <span className="max-w-[96px] truncate text-[10.5px] text-muted-foreground">
               {displayCenterLabel}
             </span>
             <RollingNumber
               value={displayCenterVal}
               className={cn(
                 "mt-0.5 leading-none font-semibold tracking-[-0.03em]",
-                size === "sm" ? "text-[1.15rem]" : "text-[1.35rem]",
+                size === "sm" ? "text-[1.1rem]" : "text-[1.28rem]",
                 activeSlice ? "text-foreground" : centerToneClass(centerTone),
               )}
               style={activeSlice ? { color: activeSlice.color } : undefined}
             />
             {displayCenterSub ? (
-              <span className="mt-1 max-w-full truncate font-mono text-[10.5px] text-muted-foreground tabular-nums">
+              <span
+                className="mt-1 max-w-[96px] truncate font-mono text-[10px] text-muted-foreground tabular-nums"
+                title={`${totalLabel} ${displayCenterSub}`}
+              >
                 {displayCenterSub}
               </span>
             ) : null}
@@ -229,13 +232,14 @@ export const UiKineticRing = memo(function UiKineticRing({
                 <li
                   key={row.name}
                   className={cn(
-                    "flex cursor-pointer items-center justify-between gap-2 rounded-[6px] px-2 py-1.5 text-[12px] transition-[background-color,opacity] duration-150",
+                    "flex cursor-pointer items-center justify-between gap-2 rounded-[6px] px-1.5 py-1.5 text-[12px] transition-[background-color,opacity] duration-150",
                     hot && "bg-muted/55",
-                    dimmed && "opacity-42",
+                    dimmed && "opacity-45",
                   )}
                   onPointerEnter={() => setFocusedIdx(row.idx)}
+                  title={`${row.name}：${money(row.value, { precise: true })}（${row.pct.toFixed(1)}%）`}
                 >
-                  <span className="inline-flex min-w-0 items-center gap-2">
+                  <span className="inline-flex min-w-0 flex-1 items-center gap-2">
                     <span
                       className={cn(
                         "size-2 shrink-0 rounded-full transition-transform duration-200",
@@ -246,7 +250,7 @@ export const UiKineticRing = memo(function UiKineticRing({
                     />
                     <span className="truncate text-foreground">{row.name}</span>
                   </span>
-                  <span className="shrink-0 font-mono tabular-nums">
+                  <span className="shrink-0 whitespace-nowrap font-mono tabular-nums">
                     <span className="font-medium text-foreground">{formatValue(row.value)}</span>
                     <span className="ml-1.5 text-[11px] text-muted-foreground">
                       {total > 0 ? `${row.pct.toFixed(1)}%` : "—"}

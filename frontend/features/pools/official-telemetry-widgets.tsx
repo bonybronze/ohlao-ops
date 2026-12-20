@@ -156,7 +156,7 @@ export const OfficialStatusStrip = memo(function OfficialStatusStrip({
           ))}
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
+        <div className="grid grid-cols-1 divide-y divide-border/65 md:grid-cols-3 md:divide-x md:divide-y-0">
           {list.map((item) => {
             const offTone = officialStatusTone(item.official_status)
             const locTone = localStatusTone(item.local_status)
@@ -171,14 +171,7 @@ export const OfficialStatusStrip = memo(function OfficialStatusStrip({
             return (
               <div
                 key={item.provider}
-                className={cn(
-                  "rounded-[var(--ui-radius)] border bg-background/60 px-3 py-2 space-y-1.5",
-                  item.verdict === "local_degraded"
-                    ? "border-danger/35"
-                    : item.autopilot_guard_active
-                      ? "border-warning/35"
-                      : "border-border/70",
-                )}
+                className="space-y-2 py-2.5 first:pt-0 last:pb-0 md:px-3.5 md:py-0.5 md:first:pl-0 md:last:pr-0"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-1.5">
@@ -203,8 +196,8 @@ export const OfficialStatusStrip = memo(function OfficialStatusStrip({
                   </Badge>
                 </div>
 
-                <div className="grid grid-cols-2 gap-1.5 text-[11px]">
-                  <div className="rounded border border-border/60 bg-muted/20 px-2 py-1">
+                <div className="grid grid-cols-2 divide-x divide-border/60 text-[11px]">
+                  <div className="pr-2.5">
                     <div className="text-muted-foreground">上游官方</div>
                     <div className={cn("mt-0.5 flex items-center gap-1.5 font-medium", textToneClass(offTone))}>
                       <span className={cn("size-1.5 shrink-0 rounded-full", dotClass(offTone))} />
@@ -213,7 +206,7 @@ export const OfficialStatusStrip = memo(function OfficialStatusStrip({
                       </span>
                     </div>
                   </div>
-                  <div className="rounded border border-border/60 bg-muted/20 px-2 py-1">
+                  <div className="pl-2.5">
                     <div className="text-muted-foreground">本站网关</div>
                     <div className={cn("mt-0.5 flex items-center gap-1.5 font-medium tabular-nums", textToneClass(locTone))}>
                       <span className={cn("size-1.5 shrink-0 rounded-full", dotClass(locTone))} />

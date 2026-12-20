@@ -25,8 +25,8 @@ export interface UiWaterfallBridgeProps {
 }
 
 const DEFAULT_VB_W = 500
-const DEFAULT_VB_H = 156
-const PAD = { l: 46, r: 10, t: 22, b: 24 }
+const DEFAULT_VB_H = 160
+const PAD = { l: 46, r: 10, t: 24, b: 30 }
 
 function formatSignedShort(value: number): string {
   if (!Number.isFinite(value) || Math.abs(value) < 0.005) return "$0"
@@ -203,7 +203,12 @@ export const UiWaterfallBridge = memo(function UiWaterfallBridge({
             const h = Math.max(isZeroStep ? 2.5 : 4.5, yBot - yTop)
             const hot = hoveredIdx === idx
             const dimmed = hoveredIdx != null && !hot
-            const valY = item.effectiveDelta >= 0 ? Math.max(12, yTop - 6) : Math.min(svgH - 22, yBot + 13)
+            const valY =
+              item.effectiveDelta >= 0
+                ? Math.max(13, yTop - 6)
+                : yBot + 14 <= svgH - 20
+                  ? yBot + 13
+                  : Math.max(13, yTop - 6)
 
             return (
               <g

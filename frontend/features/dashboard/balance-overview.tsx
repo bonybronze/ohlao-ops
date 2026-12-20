@@ -145,7 +145,7 @@ export const BalanceOverview = memo(function BalanceOverview() {
       mode="dual-axis"
       primaryLabel="渠道余额"
       secondaryLabel="日消费成本"
-      primaryColor="var(--foreground)"
+      primaryColor="var(--brand)"
       secondaryColor="var(--warning)"
       restStats={restStats}
       formatScrubStats={({ primary, secondary }) => {
@@ -177,7 +177,7 @@ export const BalanceOverview = memo(function BalanceOverview() {
         ]
       }}
       emptyText="暂无趋势采样，等待下次扫描或手动刷新"
-      heightClass="h-[192px] lg:h-auto lg:min-h-[188px]"
+      heightClass="h-[196px] lg:h-auto lg:min-h-[196px]"
       className="h-full min-h-0"
     />
   )

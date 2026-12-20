@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
 import { RefreshCw } from "lucide-react"
+import { UiCraftCard, UiStackedDeckCard } from "@ai-design-system/react/core"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -56,6 +57,41 @@ export function OwnedPoolFinancePanel({
   compact?: boolean
 }) {
   const [expanded, setExpanded] = useState(!compact)
+  if (compact && sites.length > 0) {
+    return (
+      <UiStackedDeckCard
+        surface="porcelain"
+        feel="gelatin"
+        title="自建号池分析"
+        subtitle="客户扣费、录入成本与账号备注"
+        badge={`${rangeLabel} / ${sites.length} 个号池`}
+        expandLabel="展开账号成本明细（按需加载）"
+        collapseLabel="收起账号成本明细"
+        open={expanded}
+        onOpenChange={setExpanded}
+        items={sites.map((site) => ({
+          id: String(site.id),
+          title: site.name,
+          meta: ownedPoolKindLabel(site),
+          value: site.collector_enabled ? "已接入" : "未启用",
+          tone: site.collector_enabled ? "success" : "warning",
+        }))}
+      >
+        <div className="space-y-3">
+          {sites.map((site) => (
+            <OwnedPoolFinanceSiteCard
+              key={site.id}
+              site={site}
+              range={range}
+              customStart={customStart}
+              customEnd={customEnd}
+            />
+          ))}
+        </div>
+      </UiStackedDeckCard>
+    )
+  }
+
   return (
     <Card className="rounded-[var(--ui-panel-radius)] border border-border/80 bg-card shadow-none">
       <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border/65 px-4 py-3">
@@ -531,26 +567,28 @@ export function TodayOperationsDashboard({
 
   return (
     <div className="space-y-3.5">
-      {/* 次级经营口径摘要条：低对比底色与紧凑字阶，避免与上方双轨主账本抢占视觉焦点 */}
-      <div className="grid grid-cols-2 divide-x divide-y divide-border/65 overflow-hidden rounded-[var(--ui-panel-radius)] border border-border/75 bg-muted/25 lg:grid-cols-3 xl:grid-cols-5 xl:divide-y-0">
-        {metrics.map((metric) => (
-          <div key={metric.label} className="px-4 py-2.5">
-            <p className="text-[11px] text-muted-foreground">{metric.label}</p>
-            <p
-              className={cn(
-                "mt-1 font-mono text-[15px] font-medium leading-tight tracking-[-0.02em] tabular-nums",
-                metric.danger ? "text-danger" : metric.warn ? "text-warning" : "text-foreground",
-                loading && "animate-pulse",
-              )}
-            >
-              {billing ? metric.value : "—"}
-            </p>
-            <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
-              {billing ? metric.hint : "等待采集结果"}
-            </p>
-          </div>
-        ))}
-      </div>
+      {/* 次级果冻双层经营口径摘要条：采用 OHLao Craft UI v1.28.0 UiCraftCard (gelatin) */}
+      <UiCraftCard surface="gelatin" feel="fluid">
+        <div className="grid grid-cols-2 divide-x divide-y divide-border/65 lg:grid-cols-3 xl:grid-cols-5 xl:divide-y-0">
+          {metrics.map((metric) => (
+            <div key={metric.label} className="px-4 py-2.5">
+              <p className="text-[11px] text-muted-foreground">{metric.label}</p>
+              <p
+                className={cn(
+                  "mt-1 font-mono text-[15px] font-medium leading-tight tracking-[-0.02em] tabular-nums",
+                  metric.danger ? "text-danger" : metric.warn ? "text-warning" : "text-foreground",
+                  loading && "animate-pulse",
+                )}
+              >
+                {billing ? metric.value : "—"}
+              </p>
+              <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                {billing ? metric.hint : "等待采集结果"}
+              </p>
+            </div>
+          ))}
+        </div>
+      </UiCraftCard>
 
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
         <div className="min-w-0 lg:col-span-7">
@@ -567,13 +605,17 @@ export function TodayOperationsDashboard({
               const margin = billed - actual
               const issue = isBusinessCostUnverified(item)
               const inverted = !issue && actual > billed + 0.000001
+              const typeName = channelTypeLabel(item.channel_type as ChannelType)
+              const cleanName = item.channel_name || `渠道 #${item.channel_id}`
               const statusNote = item.cost_coverage_incomplete
                 ? "上游账单采集未齐，建议补采核对"
                 : item.cost_disputed
                   ? "账目存在偏差，待复核"
                   : inverted
                     ? `上游扣款高于客户扣费，倒挂 ${money(Math.abs(margin))}`
-                    : `${channelTypeLabel(item.channel_type as ChannelType)} · 正向毛利运行平稳`
+                    : cleanName.toLowerCase().includes(typeName.toLowerCase())
+                      ? "正向毛利运行平稳"
+                      : `${typeName} · 正向毛利运行平稳`
               return {
                 name: item.channel_name || `渠道 #${item.channel_id}`,
                 primary: Number(billed.toFixed(4)),
@@ -612,7 +654,7 @@ export function TodayOperationsDashboard({
             highlightValue={usageTotal > 0 ? formatPercent(administratorBilled / usageTotal) : "—"}
             highlightTone="brand"
             categories={[
-              { name: "客户按量扣费", value: customerIncome, color: "var(--foreground)" },
+              { name: "客户按量扣费", value: customerIncome, color: "var(--brand)" },
               { name: "管理员用量", value: administratorBilled, color: "var(--chart-3)" },
             ]}
             dotMatrixLabel={rows.length > 0 ? `渠道健康：${rows.length - issueCount} 正常 / ${issueCount} 关注` : undefined}

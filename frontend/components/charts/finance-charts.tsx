@@ -152,7 +152,7 @@ export const FinanceDailyTrendChart = memo(function FinanceDailyTrendChart({
       primaryLabel="客户收入"
       secondaryLabel="总成本"
       spreadLabel="净利润"
-      primaryColor="var(--foreground)"
+      primaryColor="var(--brand)"
       secondaryColor="var(--muted-foreground)"
       emptyText={emptyText}
       heightClass="h-[228px]"
@@ -330,7 +330,7 @@ export const ChannelBalanceBarChart = memo(function ChannelBalanceBarChart({
       <div className="flex flex-1 flex-col justify-between px-4 py-3.5">
         <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
           <span className="inline-flex items-center gap-1.5">
-            <span className="size-2 rounded-[2px] bg-foreground/80" />结余为正
+            <span className="size-2 rounded-[2px] bg-brand/85" />结余为正
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="size-2 rounded-[2px] bg-danger/85" />负余额风险
@@ -357,12 +357,12 @@ export const ChannelBalanceBarChart = memo(function ChannelBalanceBarChart({
               />
               <ReferenceLine y={0} stroke="var(--foreground)" strokeOpacity={0.42} strokeWidth={1.1} />
               <Tooltip content={<BalanceTooltip />} cursor={{ fill: "var(--muted)", opacity: 0.28 }} />
-              <Bar dataKey="balance" radius={[2.5, 2.5, 0, 0]} maxBarSize={24} isAnimationActive={false}>
+              <Bar dataKey="balance" radius={[3, 3, 0, 0]} maxBarSize={24} isAnimationActive={false}>
                 {items.map((entry) => (
                   <Cell
                     key={entry.name}
-                    fill={entry.negative ? "var(--danger)" : "var(--foreground)"}
-                    fillOpacity={entry.negative ? 0.85 : 0.82}
+                    fill={entry.negative ? "var(--danger)" : "var(--brand)"}
+                    fillOpacity={entry.negative ? 0.85 : 0.85}
                   />
                 ))}
               </Bar>
@@ -413,7 +413,7 @@ export const SubscriptionDailyChart = memo(function SubscriptionDailyChart({
       primaryLabel="在线付款收入"
       secondaryLabel="套餐用量折算"
       spreadLabel="套餐盈余"
-      primaryColor="var(--foreground)"
+      primaryColor="var(--brand)"
       secondaryColor="var(--warning)"
       emptyText="当前范围暂无套餐日度趋势。"
       heightClass="h-[224px]"

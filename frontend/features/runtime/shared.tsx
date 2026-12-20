@@ -1,7 +1,7 @@
 "use client"
 
 import type { LucideIcon } from "lucide-react"
-import { AlertTriangle, CheckCircle2, ChevronDown, Cpu, Database, HardDrive, Network } from "lucide-react"
+import { ChevronDown, Cpu, Database, HardDrive, Network } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { CardTitle } from "@/components/ui/card"
@@ -36,24 +36,39 @@ export type GroupMode = "group" | "channel"
 
 export function StatusStrip({ server }: { server?: OHLaoServerStatus }) {
   return (
-    <div className="flex flex-wrap items-center gap-1.5 text-xs">
-      <Pill
-        icon={server?.healthy ? CheckCircle2 : AlertTriangle}
-        tone={server?.healthy ? "success" : "warning"}
-        label={server?.stale ? "采集延迟" : "服务器在线"}
-      />
-      <Pill icon={Cpu} label={`CPU ${decimal(server?.cpu_usage_percent, 1)}%`} />
-      <Pill icon={HardDrive} label={`内存 ${decimal(server?.memory_usage_percent, 1)}%`} />
-      <Pill
-        icon={Database}
-        tone={server?.db_ok ? "success" : "danger"}
-        label={`DB ${server?.db_ok ? "正常" : "异常"}`}
-      />
-      <Pill
-        icon={Network}
-        tone={server?.redis_ok ? "success" : "danger"}
-        label={`Redis ${server?.redis_ok ? "正常" : "异常"}`}
-      />
+    <div className="flex flex-wrap items-center divide-x divide-border/70 text-xs">
+      <span className="inline-flex items-center gap-1.5 pr-3">
+        <span
+          className={cn(
+            "size-1.5 rounded-full",
+            server?.healthy ? "bg-success" : "bg-warning",
+          )}
+          aria-hidden="true"
+        />
+        <span className={cn("font-medium", server?.healthy ? "text-success" : "text-warning")}>
+          {server?.stale ? "采集延迟" : "服务器在线"}
+        </span>
+      </span>
+      <span className="inline-flex items-center gap-1.5 px-3 font-mono text-muted-foreground tabular-nums">
+        <Cpu className="size-3.5 text-muted-foreground/75" />
+        CPU <strong className="font-medium text-foreground">{decimal(server?.cpu_usage_percent, 1)}%</strong>
+      </span>
+      <span className="inline-flex items-center gap-1.5 px-3 font-mono text-muted-foreground tabular-nums">
+        <HardDrive className="size-3.5 text-muted-foreground/75" />
+        内存 <strong className="font-medium text-foreground">{decimal(server?.memory_usage_percent, 1)}%</strong>
+      </span>
+      <span className="inline-flex items-center gap-1.5 px-3">
+        <Database className="size-3.5 text-muted-foreground/75" />
+        <span className={cn("font-medium", server?.db_ok ? "text-success" : "text-danger")}>
+          DB {server?.db_ok ? "正常" : "异常"}
+        </span>
+      </span>
+      <span className="inline-flex items-center gap-1.5 pl-3">
+        <Network className="size-3.5 text-muted-foreground/75" />
+        <span className={cn("font-medium", server?.redis_ok ? "text-success" : "text-danger")}>
+          Redis {server?.redis_ok ? "正常" : "异常"}
+        </span>
+      </span>
     </div>
   )
 }
@@ -105,10 +120,10 @@ export function MetricCard({
   active?: boolean
 }) {
   const toneClass = {
-    brand: "bg-brand/10 text-brand",
-    success: "bg-success/10 text-success",
-    warning: "bg-warning/10 text-warning",
-    danger: "bg-danger/10 text-danger",
+    brand: "text-muted-foreground/80",
+    success: "text-success",
+    warning: "text-warning",
+    danger: "text-danger",
   }[tone]
   return (
     <KpiMetricCard
@@ -119,11 +134,7 @@ export function MetricCard({
       onClick={onClick}
       title={title}
       active={active}
-      icon={
-        <span className={cn("flex size-5 shrink-0 items-center justify-center rounded", toneClass)}>
-          <Icon className="size-3" />
-        </span>
-      }
+      icon={<Icon className={cn("size-3.5 shrink-0", toneClass)} />}
     />
   )
 }

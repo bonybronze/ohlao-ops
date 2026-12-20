@@ -108,7 +108,7 @@ export const UiLiveSpreadChart = memo(function UiLiveSpreadChart({
   primaryLabel = "客户收入",
   secondaryLabel = "总成本",
   spreadLabel = "净毛利",
-  primaryColor = "var(--foreground)",
+  primaryColor = "var(--brand)",
   secondaryColor = "var(--muted-foreground)",
   restStats,
   formatScrubStats,
@@ -570,16 +570,16 @@ export const UiLiveSpreadChart = memo(function UiLiveSpreadChart({
       return {
         pill: `${nearest.label}${nearest.alert ? " · 两账有差" : " · 实时追焦"}`,
         stats: [
-          { label: primaryLabel, value: money(pVal, { precise: true }), tone: "default" as const },
+          { label: primaryLabel, value: money(pVal), tone: "default" as const },
           {
             label: secondaryLabel,
-            value: money(sVal, { precise: true }),
+            value: money(sVal),
             hint: nearest.hint,
             tone: "muted" as const,
           },
           {
             label: spreadLabel,
-            value: `${net >= 0 ? "+" : ""}${money(net, { precise: true })}`,
+            value: `${net >= 0 ? "+" : ""}${money(net)}`,
             hint: marginPct != null ? `毛利率 ${marginPct.toFixed(1)}%` : undefined,
             tone: net < 0 ? ("danger" as const) : ("success" as const),
           },
@@ -601,11 +601,11 @@ export const UiLiveSpreadChart = memo(function UiLiveSpreadChart({
     return {
       pill: points.length > 1 ? `累计 ${points.length} 日 · 划过曲线追焦` : `${points[0].label} 单日快照`,
       stats: [
-        { label: primaryLabel, value: money(totalP, { precise: true }), tone: "default" as const },
-        { label: secondaryLabel, value: money(totalS, { precise: true }), tone: "muted" as const },
+        { label: primaryLabel, value: money(totalP), tone: "default" as const },
+        { label: secondaryLabel, value: money(totalS), tone: "muted" as const },
         {
           label: spreadLabel,
-          value: `${totalNet >= 0 ? "+" : ""}${money(totalNet, { precise: true })}`,
+          value: `${totalNet >= 0 ? "+" : ""}${money(totalNet)}`,
           hint: rate != null ? `毛利率 ${rate.toFixed(1)}%` : undefined,
           tone: totalNet < 0 ? ("danger" as const) : ("success" as const),
         },
@@ -646,14 +646,52 @@ export const UiLiveSpreadChart = memo(function UiLiveSpreadChart({
 
   return (
     <KineticCard className={cn("h-full min-h-0", className)}>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/65 px-4 py-3">
-        <div className="flex min-w-0 items-baseline gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/65 px-4 py-2.5">
+        <div className="flex min-w-0 items-baseline gap-2">
           <h3 className="shrink-0 text-[13px] font-medium tracking-[-0.01em] text-foreground">{title}</h3>
           <span className="hidden truncate text-[11px] text-muted-foreground sm:inline">
             {headerDisplay.pill}
           </span>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+          {showToggles && points.length > 1 ? (
+            <>
+              {mode === "spread" ? (
+                <button
+                  type="button"
+                  aria-pressed={showRibbon}
+                  onClick={() => setShowRibbon((v) => !v)}
+                  className={cn(
+                    "ops-tactile-chip inline-flex items-center gap-1 rounded-[var(--ui-radius)] border px-2 py-0.5 text-[11px] transition-colors",
+                    showRibbon
+                      ? "border-border/80 bg-muted/45 text-foreground"
+                      : "border-border/60 bg-transparent text-muted-foreground opacity-60 hover:opacity-100",
+                  )}
+                >
+                  <span className="size-1.5 rounded-full bg-emerald-500/80" aria-hidden="true" />
+                  差值带
+                </button>
+              ) : null}
+              <button
+                type="button"
+                aria-pressed={showSecondary}
+                onClick={() => setShowSecondary((v) => !v)}
+                className={cn(
+                  "ops-tactile-chip inline-flex items-center gap-1 rounded-[var(--ui-radius)] border px-2 py-0.5 text-[11px] transition-colors",
+                  showSecondary
+                    ? "border-border/80 bg-muted/45 text-foreground"
+                    : "border-border/60 bg-transparent text-muted-foreground opacity-60 hover:opacity-100",
+                )}
+              >
+                <span
+                  className="h-[1.5px] w-2.5 rounded-full"
+                  style={{ background: secondaryColor }}
+                  aria-hidden="true"
+                />
+                {secondaryLabel}
+              </button>
+            </>
+          ) : null}
           {badgeText ? (
             <span className="font-mono text-[11px] text-muted-foreground tabular-nums">{badgeText}</span>
           ) : null}
@@ -661,70 +699,30 @@ export const UiLiveSpreadChart = memo(function UiLiveSpreadChart({
         </div>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col justify-between gap-3 px-4 py-3.5">
+      <div className="flex min-h-0 flex-1 flex-col justify-between gap-2 px-4 py-3">
         {headerDisplay.stats.length > 0 ? (
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1.5">
-              {headerDisplay.stats.map((stat, idx) => (
-                <div key={stat.label} className="min-w-0">
-                  <p className="text-[11px] text-muted-foreground">{stat.label}</p>
-                  <div className="mt-0.5 flex items-baseline gap-2">
-                    <RollingNumber
-                      value={stat.value}
-                      className={cn(
-                        "leading-none tracking-[-0.03em]",
-                        idx === 0 ? "text-[1.25rem] font-semibold" : "text-[1.05rem] font-medium",
-                        toneColorClass(stat.tone),
-                      )}
-                    />
-                    {stat.hint ? (
-                      <span className="truncate font-mono text-[11px] text-muted-foreground tabular-nums">
-                        {stat.hint}
-                      </span>
-                    ) : null}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {showToggles && points.length > 1 ? (
-              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                {mode === "spread" ? (
-                  <button
-                    type="button"
-                    aria-pressed={showRibbon}
-                    onClick={() => setShowRibbon((v) => !v)}
+          <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
+            {headerDisplay.stats.map((stat, idx) => (
+              <div key={stat.label} className="min-w-0">
+                <p className="text-[11px] text-muted-foreground">{stat.label}</p>
+                <div className="mt-0.5 flex items-baseline gap-1.5">
+                  <RollingNumber
+                    value={stat.value}
+                    instant={scrubState.active}
                     className={cn(
-                      "ops-tactile-chip inline-flex items-center gap-1.5 rounded-[var(--ui-radius)] border px-2 py-0.5 transition-colors",
-                      showRibbon
-                        ? "border-border/80 bg-muted/45 text-foreground"
-                        : "border-border/60 bg-transparent text-muted-foreground opacity-60 hover:opacity-100",
+                      "leading-none tracking-[-0.03em]",
+                      idx === 0 ? "text-[1.15rem] font-semibold" : "text-[1rem] font-medium",
+                      toneColorClass(stat.tone),
                     )}
-                  >
-                    <span className="size-2 rounded-full bg-emerald-500/75" aria-hidden="true" />
-                    差值带
-                  </button>
-                ) : null}
-                <button
-                  type="button"
-                  aria-pressed={showSecondary}
-                  onClick={() => setShowSecondary((v) => !v)}
-                  className={cn(
-                    "ops-tactile-chip inline-flex items-center gap-1.5 rounded-[var(--ui-radius)] border px-2 py-0.5 transition-colors",
-                    showSecondary
-                      ? "border-border/80 bg-muted/45 text-foreground"
-                      : "border-border/60 bg-transparent text-muted-foreground opacity-60 hover:opacity-100",
-                  )}
-                >
-                  <span
-                    className="h-[1.5px] w-2.5 rounded-full"
-                    style={{ background: secondaryColor }}
-                    aria-hidden="true"
                   />
-                  {secondaryLabel}
-                </button>
+                  {stat.hint ? (
+                    <span className="truncate font-mono text-[11px] text-muted-foreground tabular-nums">
+                      {stat.hint}
+                    </span>
+                  ) : null}
+                </div>
               </div>
-            ) : null}
+            ))}
           </div>
         ) : null}
 

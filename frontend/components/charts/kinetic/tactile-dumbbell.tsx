@@ -158,7 +158,7 @@ export const UiTactileDumbbell = memo(function UiTactileDumbbell({
                     {secondaryLabel}
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="size-2.5 rounded-full bg-foreground" />
+                    <span className="size-2.5 rounded-full bg-brand" />
                     {primaryLabel}
                   </span>
                   <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
@@ -253,7 +253,7 @@ export const UiTactileDumbbell = memo(function UiTactileDumbbell({
                         onKeyDown={(e) => handleRowKeyDown(e, idx)}
                         className={cn(
                           "ops-db-row grid grid-cols-[minmax(96px,132px)_minmax(0,1fr)_minmax(108px,auto)] items-center gap-3 rounded-[var(--ui-radius)] px-2 py-2 outline-none focus-visible:ring-1 focus-visible:ring-ring",
-                          isDimmed && "opacity-45",
+                          isDimmed && "opacity-55",
                         )}
                       >
                         <div className="min-w-0">
@@ -300,7 +300,7 @@ export const UiTactileDumbbell = memo(function UiTactileDumbbell({
                             style={{
                               left: `${pPct}%`,
                               transform: "translate(-50%, -50%)",
-                              backgroundColor: row.inverted ? "var(--danger)" : "var(--foreground)",
+                              backgroundColor: row.inverted ? "var(--danger)" : "var(--brand)",
                               boxShadow: "0 0 0 2px var(--card)",
                             }}
                           />
