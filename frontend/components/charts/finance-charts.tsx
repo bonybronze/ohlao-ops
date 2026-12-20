@@ -123,33 +123,33 @@ function DailyTrendTooltip({
       <div className="space-y-1 font-mono tabular-nums">
         <div className="flex items-center justify-between gap-4">
           <span className="inline-flex items-center gap-1.5 font-sans text-muted-foreground">
-            <span className="size-1.5 rounded-full bg-brand" />客户收入
+            <span className="size-1.5 rounded-[1px] bg-foreground/80" />客户收入
           </span>
-          <span className="font-semibold text-brand">{money(pt.revenue, { precise: true })}</span>
+          <span className="font-medium text-foreground">{money(pt.revenue, { precise: true })}</span>
         </div>
         <div className="flex items-center justify-between gap-4">
           <span className="inline-flex items-center gap-1.5 font-sans text-muted-foreground">
-            <span className="size-1.5 rounded-full bg-warning" />总成本
+            <span className="size-1.5 rounded-[1px] bg-foreground/28" />总成本
           </span>
-          <span className="font-semibold text-warning">{money(pt.cost, { precise: true })}</span>
+          <span className="font-medium text-foreground">{money(pt.cost, { precise: true })}</span>
         </div>
         {pt.channelCost != null || pt.externalCost != null ? (
-          <p className="pl-3 text-[0.75rem] text-muted-foreground">
-            渠道 {money(pt.channelCost ?? 0)} · 外购 {money(pt.externalCost ?? 0)}
+          <p className="pl-3 text-[11px] text-muted-foreground">
+            渠道 {money(pt.channelCost ?? 0)} / 外购 {money(pt.externalCost ?? 0)}
           </p>
         ) : null}
         <div className="flex items-center justify-between gap-4 border-t border-border/50 pt-1">
           <span className="inline-flex items-center gap-1.5 font-sans text-muted-foreground">
-            <span className={cn("size-1.5 rounded-full", pt.profit < 0 ? "bg-danger" : "bg-success")} />净利润
+            <span className={cn("h-[1.5px] w-2.5", pt.profit < 0 ? "bg-danger" : "bg-foreground")} />净利润
           </span>
-          <span className={cn("font-semibold", pt.profit < 0 ? "text-danger" : "text-success")}>
+          <span className={cn("font-medium", pt.profit < 0 ? "text-danger" : "text-foreground")}>
             {money(pt.profit, { precise: true })}
           </span>
         </div>
         {pt.profitRatePct != null ? (
           <div className="flex items-center justify-between gap-4">
             <span className="font-sans text-muted-foreground">毛利率</span>
-            <span className={cn("font-semibold", pt.profitRatePct < 0 ? "text-danger" : "text-foreground")}>
+            <span className={cn("font-medium", pt.profitRatePct < 0 ? "text-danger" : "text-foreground")}>
               {pt.profitRatePct.toFixed(1)}%
             </span>
           </div>
@@ -190,31 +190,31 @@ export const FinanceDailyTrendChart = memo(function FinanceDailyTrendChart({
   )
 
   return (
-    <Card className="ops-surface ops-card-motion flex h-full flex-col gap-0 rounded-[var(--ui-panel-radius)] py-0">
-      <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border/70 px-4 py-3">
-        <div className="min-w-0">
-          <CardTitle className="text-sm font-semibold">{title}</CardTitle>
-          <p className="mt-0.5 truncate text-xs text-muted-foreground">{subtitle}</p>
+    <Card className="flex h-full flex-col gap-0 rounded-[var(--ui-panel-radius)] border border-border/80 bg-card py-0 shadow-none">
+      <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border/65 px-4 py-3">
+        <div className="flex min-w-0 items-baseline gap-2.5">
+          <CardTitle className="shrink-0 text-[13px] font-medium tracking-[-0.01em] text-foreground">{title}</CardTitle>
+          {subtitle ? <span className="hidden truncate text-[11px] text-muted-foreground sm:inline">{subtitle}</span> : null}
         </div>
         {badgeText ? (
-          <Badge variant="outline" className="shrink-0 text-xs text-muted-foreground">
+          <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">
             {badgeText}
-          </Badge>
+          </span>
         ) : null}
       </CardHeader>
       <CardContent className="flex flex-1 flex-col justify-between px-4 py-3.5">
         <div className="mb-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] text-muted-foreground">
           <span className="inline-flex items-center gap-1.5">
-            <span className="size-2 rounded-[1.5px] bg-foreground" />收入
+            <span className="size-2 rounded-[1.5px] bg-foreground/78" />收入
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="size-2 rounded-[1.5px] bg-foreground/28" />总成本
+            <span className="size-2 rounded-[1.5px] bg-foreground/22" />总成本
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-[1.5px] w-3 bg-foreground/75" />净利润
+            <span className="h-[1.5px] w-3 bg-emerald-600 dark:bg-emerald-400" />净利润
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-0 w-3 border-t border-dashed border-muted-foreground" />毛利率 (%)
+            <span className="h-0 w-3 border-t border-dashed border-muted-foreground/65" />毛利率 (%)
           </span>
         </div>
 
@@ -252,18 +252,18 @@ export const FinanceDailyTrendChart = memo(function FinanceDailyTrendChart({
                 yAxisId="amount"
                 dataKey="revenue"
                 name="收入"
-                fill="var(--foreground)"
+                fill="color-mix(in srgb, var(--foreground) 78%, transparent)"
                 radius={[1.5, 1.5, 0, 0]}
-                maxBarSize={20}
+                maxBarSize={14}
                 isAnimationActive={false}
               />
               <Bar
                 yAxisId="amount"
                 dataKey="cost"
                 name="总成本"
-                fill="color-mix(in srgb, var(--foreground) 26%, transparent)"
+                fill="color-mix(in srgb, var(--foreground) 20%, transparent)"
                 radius={[1.5, 1.5, 0, 0]}
-                maxBarSize={20}
+                maxBarSize={14}
                 isAnimationActive={false}
               />
               <Line
@@ -271,22 +271,23 @@ export const FinanceDailyTrendChart = memo(function FinanceDailyTrendChart({
                 type="linear"
                 dataKey="profit"
                 name="净利润"
-                stroke="var(--foreground)"
-                strokeWidth={1.6}
+                stroke="#059669"
+                strokeWidth={1.75}
                 isAnimationActive={false}
+                activeDot={{ r: 3.5, fill: "var(--card)", stroke: "#059669", strokeWidth: 1.75 }}
                 dot={(props) => {
                   const { cx, cy, payload, index } = props
                   if (cx == null || cy == null) return <g key={index} />
                   const isNeg = (payload?.profit ?? 0) < 0
-                  const stroke = payload?.mismatch || isNeg ? "var(--danger)" : "var(--foreground)"
+                  if (!payload?.mismatch && !isNeg) return <g key={`p-${index}`} />
                   return (
                     <circle
                       key={`p-${index}`}
                       cx={cx}
                       cy={cy}
-                      r={payload?.mismatch ? 4 : 2.8}
+                      r={3.2}
                       fill="var(--card)"
-                      stroke={stroke}
+                      stroke="var(--danger)"
                       strokeWidth={1.75}
                     />
                   )
@@ -298,10 +299,12 @@ export const FinanceDailyTrendChart = memo(function FinanceDailyTrendChart({
                 dataKey="profitRatePct"
                 name="毛利率"
                 stroke="var(--muted-foreground)"
-                strokeWidth={1.25}
+                strokeOpacity={0.45}
+                strokeWidth={1.1}
                 strokeDasharray="3 3"
                 connectNulls
                 dot={false}
+                activeDot={{ r: 2.5, fill: "var(--card)", stroke: "var(--muted-foreground)", strokeWidth: 1.5 }}
                 isAnimationActive={false}
               />
             </ComposedChart>
@@ -315,10 +318,10 @@ export const FinanceDailyTrendChart = memo(function FinanceDailyTrendChart({
 })
 
 const MONOCHROME_SLICE_FILLS = [
-  "var(--foreground)",
-  "color-mix(in srgb, var(--foreground) 42%, transparent)",
-  "color-mix(in srgb, var(--foreground) 22%, transparent)",
-  "color-mix(in srgb, var(--foreground) 12%, transparent)",
+  "color-mix(in srgb, var(--foreground) 85%, transparent)",
+  "color-mix(in srgb, var(--foreground) 38%, transparent)",
+  "color-mix(in srgb, var(--foreground) 20%, transparent)",
+  "color-mix(in srgb, var(--foreground) 11%, transparent)",
 ] as const
 
 export const FinanceBreakdownDonutCard = memo(function FinanceBreakdownDonutCard({
@@ -361,8 +364,8 @@ export const FinanceBreakdownDonutCard = memo(function FinanceBreakdownDonutCard
 
   return (
     <Card className="flex h-full flex-col gap-0 rounded-[var(--ui-panel-radius)] border border-border/80 bg-card py-0 shadow-none">
-      <CardHeader className="flex flex-row items-baseline justify-between gap-2 border-b border-border/65 px-4 py-3">
-        <CardTitle className="text-[13.5px] font-semibold tracking-[-0.01em] text-foreground">{title}</CardTitle>
+      <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border/65 px-4 py-3">
+        <CardTitle className="shrink-0 text-[13px] font-medium tracking-[-0.01em] text-foreground">{title}</CardTitle>
         <span className="truncate text-[11px] text-muted-foreground">{subtitle}</span>
       </CardHeader>
       <CardContent className="flex flex-1 flex-col justify-between gap-4 px-4 py-4">
@@ -372,7 +375,7 @@ export const FinanceBreakdownDonutCard = memo(function FinanceBreakdownDonutCard
               <p className="text-[11.5px] text-muted-foreground">{centerLabel}</p>
               <p
                 className={cn(
-                  "mt-0.5 font-mono text-[1.75rem] font-semibold leading-none tracking-[-0.03em] tabular-nums",
+                  "mt-1 font-mono text-[1.65rem] font-medium leading-none tracking-[-0.03em] tabular-nums",
                   centerTone === "danger" ? "text-danger" : "text-foreground",
                 )}
               >
@@ -452,24 +455,24 @@ export const FinanceBreakdownDonutCard = memo(function FinanceBreakdownDonutCard
         </div>
 
         {dotMatrix && dotMatrix.length > 0 ? (
-          <div className="space-y-1.5 border-t border-border/60 pt-3">
+          <div className="space-y-2 border-t border-border/60 pt-3">
             {dotMatrixLabel ? (
               <div className="flex items-center justify-between text-[11px] text-muted-foreground">
                 <span>{dotMatrixLabel}</span>
               </div>
             ) : null}
-            <div className="flex items-center gap-[3px]" aria-hidden="true">
+            <div className="flex items-center gap-1" aria-hidden="true">
               {dotMatrix.map((tone, idx) => (
                 <span
                   key={idx}
                   className={cn(
-                    "h-1.5 flex-1 rounded-[1px]",
+                    "h-1.5 flex-1 rounded-[1.5px]",
                     tone === "success"
-                      ? "bg-foreground/75"
+                      ? "bg-emerald-500/75"
                       : tone === "warning"
-                        ? "bg-warning"
+                        ? "bg-amber-500/80"
                         : tone === "danger"
-                          ? "bg-danger"
+                          ? "bg-danger/85"
                           : "bg-muted-foreground/20",
                   )}
                 />
@@ -503,22 +506,22 @@ function CompareTooltip({
       <div className="space-y-1 font-mono tabular-nums">
         <div className="flex items-center justify-between gap-4">
           <span className="font-sans text-muted-foreground">{primaryLabel}</span>
-          <span className="font-semibold text-brand">{money(row.primary, { precise: true })}</span>
+          <span className="font-medium text-foreground">{money(row.primary, { precise: true })}</span>
         </div>
         <div className="flex items-center justify-between gap-4">
           <span className="font-sans text-muted-foreground">{secondaryLabel}</span>
-          <span className="font-semibold text-warning">{money(row.secondary, { precise: true })}</span>
+          <span className="font-medium text-foreground">{money(row.secondary, { precise: true })}</span>
         </div>
         <div className="flex items-center justify-between gap-4 border-t border-border/50 pt-1">
           <span className="font-sans text-muted-foreground">{mode === "margin_rank" ? "渠道毛利" : "净差"}</span>
-          <span className={cn("font-semibold", row.margin < 0 ? "text-danger" : "text-success")}>
+          <span className={cn("font-medium", row.margin < 0 ? "text-danger" : "text-foreground")}>
             {money(row.margin, { precise: true })}
           </span>
         </div>
         {row.profitRate != null ? (
           <div className="flex items-center justify-between gap-4">
             <span className="font-sans text-muted-foreground">毛利率</span>
-            <span className={cn("font-semibold", row.profitRate < 0 ? "text-danger" : "text-foreground")}>
+            <span className={cn("font-medium", row.profitRate < 0 ? "text-danger" : "text-foreground")}>
               {(row.profitRate * 100).toFixed(1)}%
             </span>
           </div>
@@ -564,11 +567,24 @@ export const ChannelCompareBarChart = memo(function ChannelCompareBarChart({
     return computeNiceAxisTicks(peak > 0 ? peak : 1, 0, 4)
   }, [items])
 
+  const compareTotals = useMemo(
+    () =>
+      items.reduce(
+        (acc, row) => ({
+          primary: acc.primary + row.primary,
+          secondary: acc.secondary + row.secondary,
+          margin: acc.margin + row.margin,
+        }),
+        { primary: 0, secondary: 0, margin: 0 },
+      ),
+    [items],
+  )
+
   return (
     <Card className="flex h-full flex-col gap-0 rounded-[var(--ui-panel-radius)] border border-border/80 bg-card py-0 shadow-none">
       <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border/65 px-4 py-3">
         <div className="flex min-w-0 items-baseline gap-2.5">
-          <CardTitle className="shrink-0 text-[13.5px] font-semibold tracking-[-0.01em] text-foreground">{title}</CardTitle>
+          <CardTitle className="shrink-0 text-[13px] font-medium tracking-[-0.01em] text-foreground">{title}</CardTitle>
           <span className="hidden truncate text-[11px] text-muted-foreground sm:inline">{subtitle}</span>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -582,10 +598,10 @@ export const ChannelCompareBarChart = memo(function ChannelCompareBarChart({
         {mode === "margin_rank" ? (
           <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] text-muted-foreground">
             <span className="inline-flex items-center gap-1.5">
-              <span className="size-2 rounded-[1.5px] bg-foreground" />正毛利渠道
+              <span className="size-2 rounded-[1.5px] bg-foreground/82" />正毛利渠道
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="size-2 rounded-[1.5px] bg-danger" />亏损 / 倒挂渠道
+              <span className="size-2 rounded-[1.5px] bg-danger/85" />亏损 / 倒挂渠道
             </span>
           </div>
         ) : null}
@@ -593,134 +609,161 @@ export const ChannelCompareBarChart = memo(function ChannelCompareBarChart({
         {items.length > 0 ? (
           mode === "income_vs_cost" ? (
             <div className="flex flex-1 flex-col justify-between gap-3" onPointerLeave={() => setHoveredRow(null)}>
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-muted-foreground">
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2 w-2.5 rounded-[1.5px] bg-foreground" />
-                    {primaryLabel}
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="h-1.5 w-2.5 rounded-[1.5px] bg-foreground/28" />
-                    {secondaryLabel}
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="h-1.5 w-2.5 rounded-[1.5px] bg-danger/85" />
-                    成本倒挂
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-muted-foreground">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-2 w-2.5 rounded-[1.5px] bg-foreground/85" />
+                      {primaryLabel}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-1.5 w-2.5 rounded-[1.5px] bg-foreground/24" />
+                      {secondaryLabel}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-1.5 w-2.5 rounded-[1.5px] bg-danger/85" />
+                      成本倒挂
+                    </span>
+                  </div>
+                  <span className="font-mono text-[10.5px] text-muted-foreground/80 tabular-nums">
+                    刻度上限 {formatAxisMoney(compareAxis.max)}
                   </span>
                 </div>
-                <span className="font-mono text-[10.5px] text-muted-foreground/80 tabular-nums">
-                  刻度上限 {formatAxisMoney(compareAxis.max)}
-                </span>
+
+                <div>
+                  {/* 共享横向金额标尺 */}
+                  <div className="grid grid-cols-[minmax(96px,136px)_minmax(0,1fr)_auto] items-end gap-3 border-b border-border/70 pb-1.5 text-[10.5px] text-muted-foreground">
+                    <span>渠道</span>
+                    <div className="relative h-3.5 font-mono tabular-nums">
+                      {compareAxis.ticks.map((tick, idx) => {
+                        const pct = compareAxis.max > 0 ? (tick / compareAxis.max) * 100 : 0
+                        const align =
+                          idx === 0
+                            ? "translate-x-0"
+                            : idx === compareAxis.ticks.length - 1
+                              ? "-translate-x-full"
+                              : "-translate-x-1/2"
+                        return (
+                          <span
+                            key={tick}
+                            className={cn("absolute top-0 whitespace-nowrap text-muted-foreground/80", align)}
+                            style={{ left: `${pct}%` }}
+                          >
+                            {formatAxisMoney(tick)}
+                          </span>
+                        )
+                      })}
+                    </div>
+                    <span className="min-w-[120px] text-right">扣费 / 扣款 / 净差</span>
+                  </div>
+
+                  {/* 渠道精密对照行 + 贯穿整表的连续竖向发丝标尺线 */}
+                  <div className="relative">
+                    <div className="pointer-events-none absolute inset-0 grid grid-cols-[minmax(96px,136px)_minmax(0,1fr)_auto] gap-3" aria-hidden="true">
+                      <span />
+                      <div className="relative">
+                        {compareAxis.ticks.map((tick, idx) => {
+                          const pct = compareAxis.max > 0 ? (tick / compareAxis.max) * 100 : 0
+                          return (
+                            <span
+                              key={tick}
+                              className={cn(
+                                "absolute inset-y-0 w-px",
+                                idx === 0 ? "bg-border/75" : "bg-border/60",
+                              )}
+                              style={{ left: `${pct}%` }}
+                            />
+                          )
+                        })}
+                      </div>
+                      <span className="min-w-[120px]" />
+                    </div>
+
+                    <div className="relative divide-y divide-border/50">
+                      {items.map((item) => {
+                        const pPct = compareAxis.max > 0 ? Math.min(100, (item.primary / compareAxis.max) * 100) : 0
+                        const sPct = compareAxis.max > 0 ? Math.min(100, (item.secondary / compareAxis.max) * 100) : 0
+                        const inverted = item.secondary > item.primary + 0.0001
+                        const isDim = hoveredRow !== null && hoveredRow !== item.name
+                        return (
+                          <div
+                            key={item.name}
+                            className={cn(
+                              "grid grid-cols-[minmax(96px,136px)_minmax(0,1fr)_auto] items-center gap-3 py-2.5 transition-opacity duration-150",
+                              isDim && "opacity-45",
+                            )}
+                            onPointerEnter={() => setHoveredRow(item.name)}
+                          >
+                            <div className="min-w-0">
+                              <p className="truncate text-[12.5px] font-medium text-foreground" title={item.name}>
+                                {item.shortName}
+                              </p>
+                              <p className={cn("mt-0.5 font-mono text-[10.5px] tabular-nums", inverted ? "text-danger" : "text-muted-foreground")}>
+                                {inverted
+                                  ? "倒挂"
+                                  : item.profitRate != null
+                                    ? `毛利 ${(item.profitRate * 100).toFixed(1)}%`
+                                    : "实时对照"}
+                              </p>
+                            </div>
+
+                            <div className="flex flex-col justify-center gap-[5px] py-0.5">
+                              <div
+                                className="h-[7px] w-full overflow-hidden rounded-[1.5px] bg-muted/40"
+                                title={`${item.name} ${primaryLabel}：${money(item.primary, { precise: true })}`}
+                              >
+                                <span
+                                  className={cn("block h-full rounded-[1.5px] bg-foreground/85", item.primary > 0 && "min-w-[6px]")}
+                                  style={{ width: `${pPct}%` }}
+                                />
+                              </div>
+                              <div
+                                className="h-[5px] w-full overflow-hidden rounded-[1.5px] bg-muted/30"
+                                title={`${item.name} ${secondaryLabel}：${money(item.secondary, { precise: true })}`}
+                              >
+                                <span
+                                  className={cn(
+                                    "block h-full rounded-[1.5px]",
+                                    item.secondary > 0 && "min-w-[6px]",
+                                    inverted ? "bg-danger/85" : "bg-foreground/25",
+                                  )}
+                                  style={{ width: `${sPct}%` }}
+                                />
+                              </div>
+                            </div>
+
+                            <div className="min-w-[120px] text-right font-mono tabular-nums">
+                              <p className="text-[12px] font-medium text-foreground">
+                                {money(item.primary)}
+                                <span className="mx-1 text-muted-foreground/50">/</span>
+                                <span className="text-muted-foreground">{money(item.secondary)}</span>
+                              </p>
+                              <p className={cn("mt-0.5 text-[11px] font-medium", item.margin < 0 ? "text-danger" : "text-muted-foreground")}>
+                                {item.margin > 0 ? "+" : ""}
+                                {money(item.margin)}
+                              </p>
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                </div>
               </div>
 
-              <div className="space-y-0">
-                {/* 共享横向金额标尺 */}
-                <div className="grid grid-cols-[minmax(96px,136px)_minmax(0,1fr)_auto] items-end gap-3 border-b border-border/65 pb-1.5 text-[10.5px] text-muted-foreground">
-                  <span>渠道</span>
-                  <div className="relative h-3.5 font-mono tabular-nums">
-                    {compareAxis.ticks.map((tick, idx) => {
-                      const pct = compareAxis.max > 0 ? (tick / compareAxis.max) * 100 : 0
-                      const align =
-                        idx === 0
-                          ? "translate-x-0"
-                          : idx === compareAxis.ticks.length - 1
-                            ? "-translate-x-full"
-                            : "-translate-x-1/2"
-                      return (
-                        <span
-                          key={tick}
-                          className={cn("absolute top-0 whitespace-nowrap text-muted-foreground/75", align)}
-                          style={{ left: `${pct}%` }}
-                        >
-                          {formatAxisMoney(tick)}
-                        </span>
-                      )
-                    })}
-                  </div>
-                  <span className="min-w-[116px] text-right">扣费 / 扣款 / 净差</span>
-                </div>
-
-                {/* 渠道精密对照行（贯通发丝竖线） */}
-                <div className="divide-y divide-border/50">
-                  {items.map((item) => {
-                    const pPct = compareAxis.max > 0 ? Math.min(100, (item.primary / compareAxis.max) * 100) : 0
-                    const sPct = compareAxis.max > 0 ? Math.min(100, (item.secondary / compareAxis.max) * 100) : 0
-                    const inverted = item.secondary > item.primary + 0.0001
-                    const isDim = hoveredRow !== null && hoveredRow !== item.name
-                    return (
-                      <div
-                        key={item.name}
-                        className={cn(
-                          "grid grid-cols-[minmax(96px,136px)_minmax(0,1fr)_auto] items-center gap-3 py-2.5 transition-opacity duration-150",
-                          isDim && "opacity-45",
-                        )}
-                        onPointerEnter={() => setHoveredRow(item.name)}
-                      >
-                        <div className="min-w-0">
-                          <p className="truncate text-[12.5px] font-medium text-foreground" title={item.name}>
-                            {item.shortName}
-                          </p>
-                          <p className={cn("mt-0.5 font-mono text-[10.5px] tabular-nums", inverted ? "text-danger" : "text-muted-foreground")}>
-                            {inverted
-                              ? "倒挂"
-                              : item.profitRate != null
-                                ? `毛利 ${(item.profitRate * 100).toFixed(1)}%`
-                                : "实时对照"}
-                          </p>
-                        </div>
-
-                        <div className="relative flex flex-col justify-center gap-[4px] py-1">
-                          {/* 贯穿竖向发丝网格线 */}
-                          <div className="pointer-events-none absolute inset-0" aria-hidden="true">
-                            {compareAxis.ticks.slice(1).map((tick) => {
-                              const pct = compareAxis.max > 0 ? (tick / compareAxis.max) * 100 : 0
-                              return (
-                                <span
-                                  key={tick}
-                                  className="absolute inset-y-[-6px] w-px bg-border/55"
-                                  style={{ left: `${pct}%` }}
-                                />
-                              )
-                            })}
-                          </div>
-                          <div
-                            className="relative h-[7px] w-full overflow-hidden rounded-[1.5px] bg-muted/45"
-                            title={`${item.name} · ${primaryLabel}：${money(item.primary, { precise: true })}`}
-                          >
-                            <span
-                              className="block h-full rounded-[1.5px] bg-foreground"
-                              style={{ width: `${Math.max(item.primary > 0 ? 1.5 : 0, pPct)}%` }}
-                            />
-                          </div>
-                          <div
-                            className="relative h-[5px] w-full overflow-hidden rounded-[1.5px] bg-muted/35"
-                            title={`${item.name} · ${secondaryLabel}：${money(item.secondary, { precise: true })}`}
-                          >
-                            <span
-                              className={cn(
-                                "block h-full rounded-[1.5px]",
-                                inverted ? "bg-danger/85" : "bg-foreground/28",
-                              )}
-                              style={{ width: `${Math.max(item.secondary > 0 ? 1.5 : 0, sPct)}%` }}
-                            />
-                          </div>
-                        </div>
-
-                        <div className="min-w-[116px] text-right font-mono tabular-nums">
-                          <p className="text-[12px] font-medium text-foreground">
-                            {money(item.primary)}
-                            <span className="mx-1 text-muted-foreground/50">/</span>
-                            <span className="text-muted-foreground">{money(item.secondary)}</span>
-                          </p>
-                          <p className={cn("mt-0.5 text-[11px] font-medium", item.margin < 0 ? "text-danger" : "text-muted-foreground")}>
-                            {item.margin > 0 ? "+" : ""}
-                            {money(item.margin)}
-                          </p>
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
+              {/* 底部合计脚栏：与右侧卡片底部健康条自然对齐，消除底部空洞 */}
+              <div className="flex items-center justify-between border-t border-border/60 pt-2.5 text-[11px] text-muted-foreground">
+                <span>展示渠道合计（{items.length} 个）</span>
+                <span className="font-mono tabular-nums">
+                  <span className="text-foreground">{money(compareTotals.primary)}</span>
+                  <span className="mx-1.5 text-muted-foreground/50">/</span>
+                  <span>{money(compareTotals.secondary)}</span>
+                  <span className="mx-1.5 text-muted-foreground/50">/</span>
+                  <span className={cn("font-medium", compareTotals.margin < 0 ? "text-danger" : "text-foreground")}>
+                    {compareTotals.margin > 0 ? "+" : ""}
+                    {money(compareTotals.margin)}
+                  </span>
+                </span>
               </div>
             </div>
           ) : (

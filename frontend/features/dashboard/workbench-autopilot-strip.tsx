@@ -47,8 +47,10 @@ function autopilotModeText(mode?: string, enabled?: boolean) {
 
 export const WorkbenchAutopilotStrip = memo(function WorkbenchAutopilotStrip({
   enabled,
+  embedded = false,
 }: {
   enabled: boolean
+  embedded?: boolean
 }) {
   const official = useOHLaoOfficialTelemetry("1h", enabled)
   const autopilot = useOHLaoAutopilotOverview(enabled)
@@ -70,20 +72,23 @@ export const WorkbenchAutopilotStrip = memo(function WorkbenchAutopilotStrip({
   return (
     <section
       aria-label="智能调控与官方状态快览"
-      className="ops-surface grid grid-cols-1 gap-2.5 rounded-[var(--ui-panel-radius)] border px-4 py-2.5 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center"
+      className={cn(
+        "grid grid-cols-1 gap-2 px-4 py-2 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center",
+        !embedded && "ops-surface rounded-[var(--ui-panel-radius)] border py-2.5",
+      )}
     >
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-xs">
         {/* 官方状态快报 */}
         <Link
           to="/status"
-          className="group flex flex-wrap items-center gap-2 rounded-[var(--ui-radius)] py-0.5 transition-colors hover:text-foreground"
+          className="group flex flex-wrap items-center gap-2 py-0.5 transition-colors hover:text-foreground"
         >
-          <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+          <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
             <Globe2 className="size-3.5 text-muted-foreground" />
             官方状态
           </span>
           {vendors.length > 0 ? (
-            <span className="flex flex-wrap items-center gap-2">
+            <span className="flex flex-wrap items-center gap-2.5">
               {vendors.map((v) => (
                 <span
                   key={v.provider}
@@ -116,36 +121,24 @@ export const WorkbenchAutopilotStrip = memo(function WorkbenchAutopilotStrip({
             <span className="text-muted-foreground">{official.loading ? "检测中…" : "暂无官方遥测"}</span>
           )}
           {guardVendors.length > 0 ? (
-            <Badge variant="outline" className="h-5 rounded-[var(--ui-radius)] border-warning/40 bg-warning/10 px-1.5 text-xs text-warning">
-              防误杀保护中
-            </Badge>
+            <span className="font-medium text-warning">· 防误杀保护中</span>
           ) : null}
         </Link>
 
-        <span className="hidden h-4 w-px bg-border/75 sm:inline-block" aria-hidden="true" />
+        <span className="hidden h-3.5 w-px bg-border/80 sm:inline-block" aria-hidden="true" />
 
         {/* 智能调控与密钥池意图直达态势 */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
             <Bot className="size-3.5 text-muted-foreground" />
             智能调控
           </span>
-          {autopilot.loading && !autopilot.data ? (
-            <span className="text-xs text-muted-foreground">读取中…</span>
-          ) : (
-            <Badge
-              variant="outline"
-              className={cn(
-                "h-5 px-1.5 text-xs",
-                apPolicy?.enabled ? "border-brand/30 bg-brand/8 text-brand" : "text-muted-foreground",
-              )}
-            >
-              {autopilotModeText(apPolicy?.mode, apPolicy?.enabled)}
-            </Badge>
-          )}
+          <span className="text-xs font-medium text-muted-foreground">
+            {autopilot.loading && !autopilot.data ? "读取中…" : autopilotModeText(apPolicy?.mode, apPolicy?.enabled)}
+          </span>
           <Link
             to={p0Count > 0 ? "/autopilot?tab=pending&severity=p0" : "/autopilot"}
-            className="inline-flex items-center gap-1 rounded-[var(--ui-radius)] px-1.5 py-0.5 text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground tabular-nums"
+            className="inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground tabular-nums"
             title={p0Count > 0 ? "直达 P0 紧急止损待办" : "前往智能调控变动待办箱"}
           >
             {pendingCount > 0 ? (
@@ -163,23 +156,23 @@ export const WorkbenchAutopilotStrip = memo(function WorkbenchAutopilotStrip({
           </Link>
           <Link
             to="/autopilot?tab=audit"
-            className="rounded-[var(--ui-radius)] px-1.5 py-0.5 text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground tabular-nums"
+            className="text-muted-foreground transition-colors hover:text-foreground tabular-nums"
             title="查看最近 24 小时自动止损审计与一键回滚"
           >
             24h 自动止损 <strong className="font-mono text-foreground">{autoApplied24h}</strong>
           </Link>
           {hubSummary ? (
-            <span className="inline-flex flex-wrap items-center gap-1.5 text-muted-foreground tabular-nums">
+            <span className="inline-flex flex-wrap items-center gap-2 text-muted-foreground tabular-nums">
               <Link
                 to="/channels/key-hub"
-                className="rounded-[var(--ui-radius)] px-1 py-0.5 transition-colors hover:bg-muted/60 hover:text-foreground"
+                className="transition-colors hover:text-foreground"
               >
-                密钥池 {hubSummary.total_keys}
+                密钥池 <strong className="font-mono text-foreground">{hubSummary.total_keys}</strong>
               </Link>
               {invalidKeys > 0 ? (
                 <Link
                   to="/channels/key-hub?filter=invalid"
-                  className="inline-flex items-center rounded-[var(--ui-radius)] bg-danger/10 px-1.5 py-0.5 font-medium text-danger transition-colors hover:bg-danger/18"
+                  className="font-medium text-danger transition-colors hover:underline"
                   title="直达已删/失效密钥清理视图"
                 >
                   失效 {invalidKeys}
@@ -188,7 +181,7 @@ export const WorkbenchAutopilotStrip = memo(function WorkbenchAutopilotStrip({
               {arbitrageKeys > 0 ? (
                 <Link
                   to="/channels/key-hub?filter=arbitrage"
-                  className="inline-flex items-center rounded-[var(--ui-radius)] bg-success/10 px-1.5 py-0.5 font-medium text-success transition-colors hover:bg-success/18"
+                  className="font-medium text-success transition-colors hover:underline"
                   title="直达低价未接入替补机会池"
                 >
                   低价 {arbitrageKeys}
@@ -199,7 +192,7 @@ export const WorkbenchAutopilotStrip = memo(function WorkbenchAutopilotStrip({
         </div>
       </div>
 
-      <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
+      <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
         <Button asChild variant="ghost" size="sm" className="h-7 gap-1 rounded-[var(--ui-radius)] px-2 text-xs text-muted-foreground hover:text-foreground">
           <Link to="/channels/key-hub">
             <Database className="size-3.5" />
@@ -218,9 +211,9 @@ export const WorkbenchAutopilotStrip = memo(function WorkbenchAutopilotStrip({
           <Link to={p0Count > 0 ? "/autopilot?tab=pending&severity=p0" : "/autopilot"}>
             <span>
               {p0Count > 0
-                ? `处理 P0 止损 (${p0Count})`
+                ? "处理 P0 止损"
                 : pendingCount > 0
-                  ? `处理待办 (${pendingCount})`
+                  ? "处理待办"
                   : "智能调控"}
             </span>
             <ArrowRight className="size-3.5" />

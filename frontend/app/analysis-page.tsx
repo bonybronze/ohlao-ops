@@ -342,15 +342,15 @@ export default function AnalysisPage() {
                 className="inline-flex items-center gap-1.5 text-[11.5px] text-muted-foreground"
                 title="实时数据随请求持续变化，不含外购号池/月度分摊成本；正式入账请切换到历史日期或财务核账"
               >
-                <span className="size-1.5 rounded-full bg-warning" aria-hidden="true" />
-                实时估值口径 · 未日结 · 不含外购分摊
+                <span className="size-1.5 rounded-full bg-muted-foreground/65" aria-hidden="true" />
+                实时估值（未含外购分摊）
               </span>
             ) : (
               <span
                 className="inline-flex items-center gap-1.5 text-[11.5px] text-muted-foreground"
                 title="基于已冻结/可复核的日结账本汇总，含渠道采购与外购分摊成本"
               >
-                <span className="size-1.5 rounded-full bg-foreground/70" aria-hidden="true" />
+                <span className="size-1.5 rounded-full bg-foreground/65" aria-hidden="true" />
                 已确认日结账本口径
               </span>
             )}
@@ -396,46 +396,52 @@ export default function AnalysisPage() {
         refreshing={topRefreshLoading}
       />
 
-      {/* 双轨一体发丝账本：合并两张独立盒卡，消除视觉割裂与红绿灯彩色数字 */}
+      {/* 双轨一体发丝账本：左右严格同基线对齐，轻字重精密财务排版 */}
       <section
         aria-label="双轨经营对照"
         className="grid grid-cols-1 divide-y divide-border/75 overflow-hidden rounded-[var(--ui-panel-radius)] border border-border/80 bg-card lg:grid-cols-2 lg:divide-x lg:divide-y-0"
       >
-        <div className="flex flex-col justify-between gap-4 p-4">
-          <div className="flex items-baseline justify-between gap-2">
-            <h3 className="text-[13.5px] font-semibold tracking-[-0.01em] text-foreground">消耗核算口径</h3>
+        <div className="flex flex-col gap-5 p-5">
+          <div className="flex min-h-[24px] items-center justify-between gap-2">
+            <h3 className="text-[13px] font-medium tracking-[-0.01em] text-foreground">消耗核算口径</h3>
             <span className="font-mono text-[11px] text-muted-foreground">
-              {analysisRange === "today" ? "实时估值 · Accrual" : "历史日结 · Accrual"}
+              {analysisRange === "today" ? "实时估值" : "已结账本"}
             </span>
           </div>
 
           <div className="ops-track-metrics">
-            <div>
+            <div className="min-w-0">
               <p className="text-[11.5px] text-muted-foreground">消耗计费收入</p>
-              <p className="mt-1 font-mono text-[1.25rem] font-semibold leading-tight tracking-[-0.025em] text-foreground tabular-nums">
+              <p className="mt-1.5 font-mono text-[1.4rem] font-medium leading-none tracking-[-0.03em] text-foreground tabular-nums">
                 {accrualReady ? money(accrualRevenue, { precise: true }) : "—"}
               </p>
-            </div>
-            <div>
-              <p className="text-[11.5px] text-muted-foreground">消耗对应成本</p>
-              <p className="mt-1 font-mono text-[1.25rem] font-semibold leading-tight tracking-[-0.025em] text-foreground tabular-nums">
-                {accrualReady ? money(accrualCost, { precise: true }) : "—"}
+              <p className="mt-1.5 truncate text-[11px] text-muted-foreground">
+                外部客户按量计费
               </p>
             </div>
-            <div>
+            <div className="min-w-0">
+              <p className="text-[11.5px] text-muted-foreground">消耗对应成本</p>
+              <p className="mt-1.5 font-mono text-[1.4rem] font-medium leading-none tracking-[-0.03em] text-foreground tabular-nums">
+                {accrualReady ? money(accrualCost, { precise: true }) : "—"}
+              </p>
+              <p className="mt-1.5 truncate text-[11px] text-muted-foreground">
+                {analysisRange === "today" ? "上游渠道实时扣减" : "渠道采购与外购合计"}
+              </p>
+            </div>
+            <div className="min-w-0">
               <p className="text-[11.5px] text-muted-foreground">{costNotice ? "预估毛利" : "账面毛利"}</p>
               <p
                 className={cn(
-                  "mt-1 font-mono text-[1.25rem] font-semibold leading-tight tracking-[-0.025em] tabular-nums",
+                  "mt-1.5 font-mono text-[1.4rem] font-medium leading-none tracking-[-0.03em] tabular-nums",
                   costNotice ? "text-warning" : accrualProfit < 0 ? "text-danger" : "text-foreground",
                 )}
               >
                 {accrualReady ? money(accrualProfit, { precise: true }) : "—"}
               </p>
               {costNotice ? (
-                <p className="mt-0.5 text-[11px] text-warning">{costNotice}</p>
+                <p className="mt-1.5 text-[11px] text-warning">{costNotice}</p>
               ) : accrualMarginRate != null ? (
-                <p className="mt-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
+                <p className="mt-1.5 truncate font-mono text-[11px] text-muted-foreground tabular-nums">
                   毛利率 {percentText(accrualMarginRate)}
                 </p>
               ) : null}
@@ -447,14 +453,14 @@ export default function AnalysisPage() {
             const costPct = Math.min(100, (accrualCost / denom) * 100)
             const profitPct = accrualProfit > 0 ? Math.max(0, 100 - costPct) : 0
             return (
-              <div className="space-y-1.5 border-t border-border/55 pt-3">
+              <div className="mt-auto space-y-2 border-t border-border/55 pt-3.5">
                 <div className="flex h-1.5 w-full gap-[2px] overflow-hidden rounded-[1.5px] bg-muted/60" aria-hidden="true">
                   <span
-                    className={cn("h-full", accrualProfit < 0 ? "bg-danger/85" : "bg-foreground/30")}
+                    className={cn("h-full", accrualProfit < 0 ? "bg-danger/85" : "bg-foreground/26")}
                     style={{ width: `${costPct}%` }}
                   />
                   {profitPct > 0 ? (
-                    <span className="h-full bg-foreground" style={{ width: `${profitPct}%` }} />
+                    <span className="h-full bg-foreground/85" style={{ width: `${profitPct}%` }} />
                   ) : null}
                 </div>
                 <div className="flex items-center justify-between font-mono text-[11px] text-muted-foreground tabular-nums">
@@ -468,10 +474,10 @@ export default function AnalysisPage() {
           })() : null}
         </div>
 
-        <div className="flex flex-col justify-between gap-4 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-[13.5px] font-semibold tracking-[-0.01em] text-foreground">现金收支口径</h3>
-            <div className="flex flex-wrap items-center gap-1">
+        <div className="flex flex-col gap-5 p-5">
+          <div className="flex min-h-[24px] flex-wrap items-center justify-between gap-2">
+            <h3 className="text-[13px] font-medium tracking-[-0.01em] text-foreground">现金收支口径</h3>
+            <div className="flex flex-wrap items-center gap-1.5">
               {(
                 [
                   { key: "includeCDK", label: "CDK 兑换" },
@@ -490,96 +496,97 @@ export default function AnalysisPage() {
                       "rounded-[4px] border px-2 py-0.5 text-[11px] font-medium transition-colors",
                       active
                         ? "border-foreground/35 bg-foreground/[0.06] text-foreground"
-                        : "border-transparent bg-transparent text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+                        : "border-border/75 bg-transparent text-muted-foreground hover:border-foreground/25 hover:text-foreground",
                     )}
                   >
                     {toggle.label}
                   </button>
                 )
               })}
-              <span className="ml-1 font-mono text-[11px] text-muted-foreground">
-                {cashflowData == null
-                  ? (cashflow.loading ? "加载中" : "待刷新")
-                  : cashflowData.sub2api_connected
-                    ? "Cashflow"
-                    : "未连 Sub2API"}
-              </span>
+              {cashflowData == null || !cashflowData.sub2api_connected ? (
+                <span className="ml-1 font-mono text-[11px] text-muted-foreground">
+                  {cashflowData == null ? (cashflow.loading ? "加载中" : "待刷新") : "未连 Sub2API"}
+                </span>
+              ) : null}
             </div>
           </div>
 
           <div className="ops-track-metrics">
-            <div>
+            <div className="min-w-0">
               <p className="text-[11.5px] text-muted-foreground">实收现金（含已选入账）</p>
-              <p className="mt-1 font-mono text-[1.25rem] font-semibold leading-tight tracking-[-0.025em] text-foreground tabular-nums">
+              <p className="mt-1.5 font-mono text-[1.4rem] font-medium leading-none tracking-[-0.03em] text-foreground tabular-nums">
                 {cashflowData ? money(effectiveCashIn, { precise: true }) : "—"}
               </p>
               {cashflowData ? (
-                <p className="mt-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
-                  余额 {money(cashflowData.cash_in?.balance_recharge_revenue ?? 0)} · 订阅 {money(cashflowData.cash_in?.subscription_revenue ?? 0)}
+                <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
+                  <span className="whitespace-nowrap">余额 {money(cashflowData.cash_in?.balance_recharge_revenue ?? 0)}</span>
+                  <span className="whitespace-nowrap">订阅 {money(cashflowData.cash_in?.subscription_revenue ?? 0)}</span>
                 </p>
               ) : null}
             </div>
-            <div>
+            <div className="min-w-0">
               <p className="text-[11.5px] text-muted-foreground">折后实付支出</p>
-              <p className="mt-1 font-mono text-[1.25rem] font-semibold leading-tight tracking-[-0.025em] text-foreground tabular-nums">
+              <p className="mt-1.5 font-mono text-[1.4rem] font-medium leading-none tracking-[-0.03em] text-foreground tabular-nums">
                 {cashflowData ? money(totalCashOut, { precise: true }) : "—"}
               </p>
               {cashflowData ? (
                 <p
-                  className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground tabular-nums"
+                  className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] text-muted-foreground tabular-nums"
                   title={
                     cashflowChannels.length > 0
-                      ? cashflowChannels
-                          .map((ch) => `${ch.channel_name} ${money(ch.discounted_paid)}`)
-                          .join(" · ")
+                      ? `${cashflowChannels.map((ch) => `${ch.channel_name} ${money(ch.discounted_paid)}`).join(" / ")}${
+                          (cashflowData.cash_out?.external_purchase_cost ?? 0) > 0.005
+                            ? ` / 手动支出 ${money(cashflowData.cash_out?.external_purchase_cost ?? 0)}`
+                            : ""
+                        }`
                       : "当前区间暂无上游充值变动"
                   }
                 >
-                  上游充值 {money(cashflowData.cash_out?.discounted_channel_recharge ?? 0)}
-                  {discountSavings > 0.005 ? `（省 ${money(discountSavings)}）` : ""}
-                  {" + 手动 "}
-                  {money(cashflowData.cash_out?.external_purchase_cost ?? 0)}
+                  <span className="whitespace-nowrap">充值 {money(cashflowData.cash_out?.discounted_channel_recharge ?? 0)}</span>
+                  {discountSavings > 0.005 ? <span className="whitespace-nowrap">省 {money(discountSavings)}</span> : null}
+                  {(cashflowData.cash_out?.external_purchase_cost ?? 0) > 0.005 ? (
+                    <span className="whitespace-nowrap">手动 {money(cashflowData.cash_out?.external_purchase_cost ?? 0)}</span>
+                  ) : null}
                 </p>
               ) : null}
             </div>
-            <div>
+            <div className="min-w-0">
               <p className="text-[11.5px] text-muted-foreground">净现金流结余</p>
               <p
                 className={cn(
-                  "mt-1 font-mono text-[1.25rem] font-semibold leading-tight tracking-[-0.025em] tabular-nums",
+                  "mt-1.5 font-mono text-[1.4rem] font-medium leading-none tracking-[-0.03em] tabular-nums",
                   effectiveNetCashflow < 0 ? "text-danger" : "text-foreground",
                 )}
               >
                 {cashflowData ? money(effectiveNetCashflow, { precise: true }) : "—"}
               </p>
               {cashflowData ? (
-                <p className="mt-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
-                  入账 {effectiveCashInOrders} 笔 · 充值 {cashflowData.cash_out?.recharge_records ?? 0} 笔
+                <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
+                  <span className="whitespace-nowrap">{effectiveCashInOrders} 笔入账</span>
+                  <span className="whitespace-nowrap">{cashflowData.cash_out?.recharge_records ?? 0} 笔充值</span>
                 </p>
               ) : null}
             </div>
           </div>
 
           {cashflowData ? (
-            <div className="space-y-2 border-t border-border/55 pt-3">
+            <div className="mt-auto space-y-2 border-t border-border/55 pt-3.5">
               {(effectiveCashIn > 0 || totalCashOut > 0) ? (() => {
                 const scale = Math.max(effectiveCashIn, totalCashOut, 0.01)
                 const inPct = Math.min(100, (effectiveCashIn / scale) * 100)
                 const outPct = Math.min(100, (totalCashOut / scale) * 100)
                 return (
                   <div className="relative flex h-1.5 w-full overflow-hidden rounded-[1.5px] bg-muted/60" aria-hidden="true">
-                    <span
-                      className={cn("h-full", effectiveNetCashflow < 0 ? "bg-danger/85" : "bg-foreground/30")}
-                      style={{ width: `${outPct}%` }}
-                    />
-                    {effectiveNetCashflow > 0 ? (
-                      <span className="ml-[2px] h-full bg-foreground" style={{ width: `${Math.max(0, inPct - outPct)}%` }} />
+                    {effectiveNetCashflow >= 0 ? (
+                      <>
+                        <span className="h-full bg-foreground/26" style={{ width: `${outPct}%` }} />
+                        <span className="ml-[2px] h-full bg-foreground/85" style={{ width: `${Math.max(0, inPct - outPct)}%` }} />
+                      </>
                     ) : (
-                      <span
-                        className="absolute inset-y-0 w-[1.5px] bg-foreground"
-                        style={{ left: `${inPct}%` }}
-                        title="实收水位线"
-                      />
+                      <>
+                        <span className="h-full bg-foreground/75" style={{ width: `${inPct}%` }} />
+                        <span className="ml-[2px] h-full bg-danger/80" style={{ width: `${Math.max(0, outPct - inPct)}%` }} />
+                      </>
                     )}
                   </div>
                 )
@@ -587,16 +594,16 @@ export default function AnalysisPage() {
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] text-muted-foreground tabular-nums">
                 <span className="whitespace-nowrap">在线支付 {money(onlineRevenue)}（{onlineOrders} 笔）</span>
                 <span className={cn("whitespace-nowrap", cashflowInclusions.includeCDK ? "text-foreground" : "opacity-55")}>
-                  CDK 兑换 {money(cdkRevenue)}（{cdkOrders} 笔）{cashflowInclusions.includeCDK ? "" : "· 未计入"}
+                  CDK 兑换 {money(cdkRevenue)}（{cdkOrders} 笔）{cashflowInclusions.includeCDK ? "" : "未计入"}
                 </span>
                 <span className={cn("whitespace-nowrap", cashflowInclusions.includeAdminManual ? "text-foreground" : "opacity-55")}>
-                  管理员手动 {money(adminManualRevenue)}（{adminManualOrders} 笔）{cashflowInclusions.includeAdminManual ? "" : "· 未计入"}
+                  管理员手动 {money(adminManualRevenue)}（{adminManualOrders} 笔）{cashflowInclusions.includeAdminManual ? "" : "未计入"}
                 </span>
                 <span
                   className={cn("whitespace-nowrap", cashflowInclusions.includeBonus ? "text-foreground" : "opacity-70")}
                   title={`含返现转入 ${money(cashIn?.affiliate_transfer_amount ?? 0)}、满赠 ${money(cashIn?.order_bonus_amount ?? 0)}、优惠码 ${money(cashIn?.promo_bonus_amount ?? 0)}`}
                 >
-                  赠金 {money(bonusCreditTotal)}（{bonusCreditRecords} 笔）{cashflowInclusions.includeBonus ? "· 已计入" : "· 仅展示"}
+                  赠金 {money(bonusCreditTotal)}（{bonusCreditRecords} 笔）{cashflowInclusions.includeBonus ? "已计入" : "仅展示"}
                 </span>
               </div>
             </div>
@@ -621,7 +628,7 @@ export default function AnalysisPage() {
             </div>
           ) : null}
 
-          <div className="grid grid-cols-2 divide-x divide-y divide-border/65 overflow-hidden rounded-[var(--ui-panel-radius)] border border-border/80 bg-card lg:grid-cols-5 lg:divide-y-0">
+          <div className="grid grid-cols-2 divide-x divide-y divide-border/65 overflow-hidden rounded-[var(--ui-panel-radius)] border border-border/75 bg-muted/25 lg:grid-cols-5 lg:divide-y-0">
             {[
               {
                 label: "已结账天数",
@@ -664,20 +671,20 @@ export default function AnalysisPage() {
                 role={item.onClick ? "button" : undefined}
                 tabIndex={item.onClick ? 0 : undefined}
                 className={cn(
-                  "px-4 py-3",
-                  item.onClick && "cursor-pointer transition-colors hover:bg-muted/35",
+                  "px-4 py-2.5",
+                  item.onClick && "cursor-pointer transition-colors hover:bg-muted/50",
                 )}
               >
-                <p className="text-[11.5px] text-muted-foreground">{item.label}</p>
+                <p className="text-[11px] text-muted-foreground">{item.label}</p>
                 <p
                   className={cn(
-                    "mt-1 font-mono text-[1.15rem] font-semibold leading-tight tracking-[-0.025em] tabular-nums",
+                    "mt-1 font-mono text-[15px] font-medium leading-tight tracking-[-0.02em] tabular-nums",
                     item.danger ? "text-danger" : "text-foreground",
                   )}
                 >
                   {item.value}
                 </p>
-                <p className="mt-1 truncate text-[11px] text-muted-foreground">{item.hint}</p>
+                <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{item.hint}</p>
               </div>
             ))}
           </div>
@@ -686,7 +693,7 @@ export default function AnalysisPage() {
             <div className="min-w-0 lg:col-span-8">
               <FinanceDailyTrendChart
                 title="每日收入、成本与利润趋势"
-                subtitle="口径基于已确认日结账本（柱为收支对照，线为净利润与日毛利率 %）。"
+                subtitle="已确认日结账本"
                 badgeText={`${trendPoints.length} 个交易日`}
                 points={trendPoints}
                 emptyText={historyLoading ? "正在加载趋势数据..." : "所选周期内暂无已确认日结记录。"}

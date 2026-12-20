@@ -85,7 +85,7 @@ export const MultiplierChanges = memo(function MultiplierChanges() {
   return (
     <>
       <Card className="ops-surface ops-card-motion flex h-full min-h-0 flex-col overflow-hidden rounded-[var(--ui-panel-radius)] border py-0">
-        <CardHeader className="flex shrink-0 flex-row items-center justify-between px-5 pb-2.5 pt-4">
+        <CardHeader className="flex min-h-12 shrink-0 flex-row items-center justify-between px-5 pb-2.5 pt-3.5">
           <CardTitle className="text-[0.875rem] font-semibold tracking-[-0.015em]">{"最近倍率变动"}</CardTitle>
           <div className="flex items-center gap-2">
             <span className="text-xs text-muted-foreground tabular-nums">{items.length > 0 ? `${items.length} 条` : ""}</span>
@@ -202,44 +202,30 @@ const MultiplierChangeRow = memo(function MultiplierChangeRow({
       </div>
 
       <div className="min-w-0 flex-1">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <span className="truncate text-sm font-semibold text-foreground">{item.model_name}</span>
-          <span
-            className={cn(
-              "inline-flex items-center rounded-md px-1.5 py-0.5 text-[0.75rem] font-medium ring-1 ring-inset",
-              chType === "newapi"
-                ? "bg-brand/10 text-brand ring-brand/20"
-                : "bg-foreground/5 text-foreground ring-border",
-            )}
-          >
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <span className="truncate text-[0.8125rem] font-semibold text-foreground">{item.model_name}</span>
+          <span className="truncate text-[0.75rem] text-muted-foreground">
             {ch?.name ?? `#${item.channel_id}`}
-            {showTypeSuffix ? <span className="ml-1 opacity-60">{channelTypeLabel(chType)}</span> : null}
+            {showTypeSuffix ? ` · ${channelTypeLabel(chType)}` : ""}
           </span>
         </div>
-        <div className="mt-1.5 flex items-center text-xs">
-          <div>
-            <span className="text-muted-foreground">{"倍率"}</span>
-            <p className="mt-0.5 tabular-nums">
-              <span className="text-muted-foreground">
-                {formatRatio(item.old_ratio)}
-              </span>
-              <span className="mx-1 text-muted-foreground">{"→"}</span>
-              <span className={cn("font-medium", isUp ? "text-danger" : "text-success")}>
-                {formatRatio(item.new_ratio)}
-              </span>
-            </p>
-          </div>
+        <div className="mt-1 flex items-center gap-1.5 text-xs tabular-nums">
+          <span className="text-muted-foreground">{formatRatio(item.old_ratio)}</span>
+          <span className="text-muted-foreground/60">{"→"}</span>
+          <span className={cn("font-mono font-medium", isUp ? "text-danger" : "text-success")}>
+            {formatRatio(item.new_ratio)}
+          </span>
         </div>
       </div>
 
       <div className="shrink-0 pt-0.5">
         <span
           className={cn(
-            "inline-flex items-center gap-0.5 rounded-md px-2 py-1 text-xs font-semibold",
-            isUp ? "bg-danger/10 text-danger" : "bg-success/10 text-success",
+            "inline-flex items-center gap-0.5 font-mono text-xs font-semibold tabular-nums",
+            isUp ? "text-danger" : "text-success",
           )}
         >
-          {isUp ? <ArrowUpRight className="size-3" /> : <ArrowDownRight className="size-3" />}
+          {isUp ? <ArrowUpRight className="size-3.5" /> : <ArrowDownRight className="size-3.5" />}
           {delta.pct}
         </span>
       </div>

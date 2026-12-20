@@ -106,7 +106,13 @@ export function WorkspaceSidebar() {
       <SidebarHeader className="h-12 shrink-0 flex-row items-center justify-between gap-2 border-b border-sidebar-border px-3.5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
         <div className="flex min-w-0 items-center gap-2 group-data-[collapsible=icon]:justify-center">
           <Link to="/" className="shrink-0" onClick={() => setOpenMobile(false)} aria-label={`${appTitle} 工作台`}>
-            <span className="ops-brand-mark" aria-hidden="true">OPS</span>
+            <span className="ops-brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 16 16" fill="none" className="size-3.5" aria-hidden="true">
+                <rect x="2" y="9" width="2.5" height="5" rx="0.75" fill="currentColor" opacity="0.65" />
+                <rect x="6.75" y="5" width="2.5" height="9" rx="0.75" fill="currentColor" />
+                <rect x="11.5" y="2" width="2.5" height="12" rx="0.75" fill="currentColor" opacity="0.85" />
+              </svg>
+            </span>
           </Link>
           <div className="flex min-w-0 items-baseline gap-2 group-data-[collapsible=icon]:hidden">
             <Link

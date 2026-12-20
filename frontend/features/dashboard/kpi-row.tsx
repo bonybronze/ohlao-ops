@@ -199,7 +199,9 @@ export const KpiRow = memo(function KpiRow() {
           {lowest ? (
             <span className="truncate text-muted-foreground">
               最低余额：<span className="font-medium text-foreground">{lowest.name}</span>{" "}
-              <span className="font-mono text-warning tabular-nums">{money(lowest.balance)}</span>
+              <span className={cn("font-mono tabular-nums", (lowest.balance ?? 0) < 0 ? "font-semibold text-danger" : "text-warning")}>
+                {money(lowest.balance)}
+              </span>
             </span>
           ) : (
             <span className="text-muted-foreground">最低余额渠道：暂无告警</span>
@@ -228,20 +230,19 @@ export const KpiRow = memo(function KpiRow() {
               </div>
               <div className="space-y-1.5">
                 {k.dots ? (
-                  <div className="flex items-center gap-1" aria-hidden="true">
-                    {k.dots.map((tone, idx) => (
+                  <div className="flex h-[3px] w-full overflow-hidden rounded-full bg-muted/80" aria-hidden="true">
+                    {active > 0 && total > 0 ? (
                       <span
-                        key={idx}
-                        className={cn(
-                          "h-1 flex-1 rounded-full",
-                          tone === "success"
-                            ? "bg-success/80"
-                            : tone === "danger"
-                              ? "bg-danger/85"
-                              : "bg-muted-foreground/18",
-                        )}
+                        className="h-full bg-success/85 transition-[width] duration-300"
+                        style={{ width: `${Math.min(100, (active / total) * 100)}%` }}
                       />
-                    ))}
+                    ) : null}
+                    {failed > 0 && total > 0 ? (
+                      <span
+                        className="h-full bg-danger/85 transition-[width] duration-300"
+                        style={{ width: `${Math.min(100, (failed / total) * 100)}%` }}
+                      />
+                    ) : null}
                   </div>
                 ) : null}
                 <p className="truncate text-[0.75rem]">{k.footer}</p>

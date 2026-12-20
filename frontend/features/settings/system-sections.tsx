@@ -447,9 +447,9 @@ export function SettingsBasicOverviewSections({
               onClick={() => setSystemScope("backup")}
               className="group flex flex-col justify-between gap-2 rounded-[var(--ui-radius)] border border-border/75 bg-background/60 p-3.5 text-left transition-colors hover:border-brand/45 hover:bg-background/90"
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                  <Archive className="size-3.5 text-muted-foreground" />
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs font-semibold text-foreground">
+                  <Archive className="size-3.5 shrink-0 text-muted-foreground" />
                   OPS 数据备份
                 </span>
                 <Badge variant="outline" className="font-mono text-[0.75rem]">

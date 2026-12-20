@@ -147,9 +147,9 @@
   --ui-muted: #646c7a;
   --ui-border: rgba(15, 23, 42, 0.085);
   --ui-input-border: rgba(15, 23, 42, 0.13);
-  --ui-accent: #175cd3;
+  --ui-accent: #181a20;
   --ui-on-accent: #ffffff;
-  --ui-accent-soft: #eef4ff;
+  --ui-accent-soft: #f0f1f4;
   --sidebar: #f4f5f7;
   --sidebar-border: rgba(15, 23, 42, 0.075);
 }
@@ -163,9 +163,9 @@
   --ui-muted: #8e96a6;
   --ui-border: rgba(255, 255, 255, 0.085);
   --ui-input-border: rgba(255, 255, 255, 0.13);
-  --ui-accent: #5c9cff;
-  --ui-on-accent: #071326;
-  --ui-accent-soft: #16243d;
+  --ui-accent: #f1f3f7;
+  --ui-on-accent: #0f1115;
+  --ui-accent-soft: #1d2029;
   --sidebar: #0d0f14;
   --sidebar-border: rgba(255, 255, 255, 0.075);
 }

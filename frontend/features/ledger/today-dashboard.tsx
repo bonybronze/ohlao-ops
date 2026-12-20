@@ -56,19 +56,17 @@ export function OwnedPoolFinancePanel({
 }) {
   const [expanded, setExpanded] = useState(!compact)
   return (
-    <Card className="rounded-[var(--ui-panel-radius)] border border-border/70 bg-card/95 shadow-none">
-      <CardHeader className="flex flex-col gap-2 pb-3 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <CardTitle className="text-base font-semibold tracking-wide">自建号池分析</CardTitle>
-          <p className="mt-1 text-xs text-muted-foreground">客户扣费、录入成本、账号备注。</p>
+    <Card className="rounded-[var(--ui-panel-radius)] border border-border/80 bg-card shadow-none">
+      <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border/65 px-4 py-3">
+        <div className="flex min-w-0 items-baseline gap-2.5">
+          <CardTitle className="shrink-0 text-[13px] font-medium tracking-[-0.01em] text-foreground">自建号池分析</CardTitle>
+          <span className="hidden truncate text-[11px] text-muted-foreground sm:inline">客户扣费、录入成本与账号备注</span>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="outline" className="w-fit text-muted-foreground">
-            {rangeLabel} · {sites.length} 个号池
-          </Badge>
-        </div>
+        <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">
+          {rangeLabel} / {sites.length} 个号池
+        </span>
       </CardHeader>
-      <CardContent>
+      <CardContent className="p-4">
         {sites.length === 0 ? (
           <div className="rounded-[var(--ui-radius)] border border-dashed border-border px-6 py-8 text-center text-sm text-muted-foreground">
             还没有配置启用的上游号池
@@ -77,14 +75,21 @@ export function OwnedPoolFinancePanel({
           <div className="space-y-3">
             <div className="flex flex-wrap gap-2">
               {sites.map((site) => (
-                <div key={site.id} className="flex min-w-52 flex-1 items-center justify-between gap-3 rounded-[var(--ui-radius)] border border-border/70 bg-muted/15 px-3 py-2.5">
+                <div key={site.id} className="flex min-w-52 flex-1 items-center justify-between gap-3 rounded-[var(--ui-radius)] border border-border/70 bg-muted/20 px-3 py-2.5">
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium">{site.name}</p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">{ownedPoolKindLabel(site)}</p>
+                    <p className="truncate text-[13px] font-medium text-foreground">{site.name}</p>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">{ownedPoolKindLabel(site)}</p>
                   </div>
-                  <Badge variant="outline" className={site.collector_enabled ? "border-success/30 text-success" : "border-warning/30 text-warning"}>
+                  <span className="inline-flex shrink-0 items-center gap-1.5 text-[11.5px] font-medium text-muted-foreground">
+                    <span
+                      className={cn(
+                        "size-1.5 rounded-full",
+                        site.collector_enabled ? "bg-emerald-500/80" : "bg-amber-500/80",
+                      )}
+                      aria-hidden="true"
+                    />
                     {site.collector_enabled ? "已接入" : "未启用"}
-                  </Badge>
+                  </span>
                 </div>
               ))}
             </div>
@@ -515,7 +520,7 @@ export function TodayOperationsDashboard({
     {
       label: "今日预估毛利",
       value: money(profit),
-      hint: costNotice ? `${costNotice}（未扣外购/号池）` : profitRate == null ? (customerIncome > 0 ? "未扣外购成本" : "暂无客户收入") : `毛利率 ${formatPercent(profitRate)} · 未扣外购`,
+      hint: costNotice ? `${costNotice}（未扣外购/号池）` : profitRate == null ? (customerIncome > 0 ? "未扣外购成本" : "暂无客户收入") : `毛利率 ${formatPercent(profitRate)}，未扣外购`,
       danger: !costNotice && profit < 0,
       warn: Boolean(costNotice),
     },
@@ -525,21 +530,21 @@ export function TodayOperationsDashboard({
 
   return (
     <div className="space-y-3.5">
-      {/* 发丝分割一体指标条：纯炭墨数字体系，消除 5 盒碎卡与红绿灯花哨配色 */}
-      <div className="grid grid-cols-2 divide-x divide-y divide-border/65 overflow-hidden rounded-[var(--ui-panel-radius)] border border-border/80 bg-card lg:grid-cols-3 xl:grid-cols-5 xl:divide-y-0">
+      {/* 次级经营口径摘要条：低对比底色与紧凑字阶，避免与上方双轨主账本抢占视觉焦点 */}
+      <div className="grid grid-cols-2 divide-x divide-y divide-border/65 overflow-hidden rounded-[var(--ui-panel-radius)] border border-border/75 bg-muted/25 lg:grid-cols-3 xl:grid-cols-5 xl:divide-y-0">
         {metrics.map((metric) => (
-          <div key={metric.label} className="px-4 py-3">
-            <p className="text-[11.5px] text-muted-foreground">{metric.label}</p>
+          <div key={metric.label} className="px-4 py-2.5">
+            <p className="text-[11px] text-muted-foreground">{metric.label}</p>
             <p
               className={cn(
-                "mt-1 font-mono text-[1.15rem] font-semibold leading-tight tracking-[-0.025em] tabular-nums",
+                "mt-1 font-mono text-[15px] font-medium leading-tight tracking-[-0.02em] tabular-nums",
                 metric.danger ? "text-danger" : metric.warn ? "text-warning" : "text-foreground",
                 loading && "animate-pulse",
               )}
             >
               {billing ? metric.value : "—"}
             </p>
-            <p className="mt-1 truncate text-[11px] text-muted-foreground">
+            <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
               {billing ? metric.hint : "等待采集结果"}
             </p>
           </div>
@@ -581,13 +586,20 @@ export function TodayOperationsDashboard({
               { name: "客户按量扣费", value: customerIncome, color: "var(--success)" },
               { name: "管理员用量", value: administratorBilled, color: "var(--chart-3)" },
             ]}
-            dotMatrixLabel={rows.length > 0 ? `渠道健康分布：${rows.length - issueCount} 正常 · ${issueCount} 关注` : undefined}
+            dotMatrixLabel={rows.length > 0 ? `渠道健康：${rows.length - issueCount} 正常 / ${issueCount} 关注` : undefined}
             dotMatrix={
               rows.length > 0
-                ? Array.from({ length: 12 }, (_, idx) => {
-                    const healthySlots = Math.round(((rows.length - issueCount) / rows.length) * 12)
-                    return idx < healthySlots ? "success" : "warning"
-                  })
+                ? rows
+                    .slice(0, 24)
+                    .map((item): "success" | "warning" | "danger" => {
+                      if (isBusinessCostUnverified(item)) return "warning"
+                      if (item.actual_cost > item.billed_cost + 0.000001) return "danger"
+                      return "success"
+                    })
+                    .sort((a, b) => {
+                      const order = { success: 0, warning: 1, danger: 2 }
+                      return order[a] - order[b]
+                    })
                 : undefined
             }
           />
@@ -621,7 +633,7 @@ export function TodayOperationsDashboard({
                       ? "倒挂"
                       : "正常"
               return (
-                <TableRow key={`today-${item.channel_id}`} className="border-border/55">
+                <TableRow key={`today-${item.channel_id}`} className="border-border/55 transition-colors hover:bg-muted/25">
                   <TableCell className="pl-4">
                     <p className="text-[13px] font-medium text-foreground">{item.channel_name}</p>
                     <p className="mt-0.5 text-[11px] text-muted-foreground">{channelTypeLabel(item.channel_type as ChannelType)}</p>
@@ -641,7 +653,7 @@ export function TodayOperationsDashboard({
                         <span
                           className={cn(
                             "size-1.5 rounded-full",
-                            inverted ? "bg-danger" : issue ? "bg-warning" : "bg-foreground/55",
+                            inverted ? "bg-danger" : issue ? "bg-amber-500" : "bg-emerald-500/80",
                           )}
                           aria-hidden="true"
                         />

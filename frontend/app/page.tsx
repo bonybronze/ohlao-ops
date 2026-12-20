@@ -83,28 +83,32 @@ function MainInstanceHome() {
     <div className="space-y-3">
       <OnboardingGuide />
       <KpiRow />
-      <WorkbenchAutopilotStrip enabled={sub2Connected} />
-      <WorkbenchAlertsCenter
-        sub2Connected={sub2Connected}
-        channels={channelList}
-        schedulerAccounts={schedulerAccounts}
-        schedulerGroups={schedulerGroups}
-        groupStatuses={groupStatusList}
-        rateGuard={rateGuard.data ?? null}
-        captchas={captchaList}
-        securityOverview={securityOverview.data ?? null}
-        loading={channels.loading && channelList.length === 0}
-      />
-      {capabilities.data && !capabilities.data.sub2api_connected ? (
-        <HomeStandaloneSummary
-          total={standaloneStats.total}
-          enabled={standaloneStats.enabled}
-          failed={standaloneStats.failed}
-          loading={channels.loading}
+      <div className="ops-surface divide-y divide-border/70 overflow-hidden rounded-[var(--ui-panel-radius)] border">
+        <WorkbenchAutopilotStrip enabled={sub2Connected} embedded />
+        <WorkbenchAlertsCenter
+          embedded
+          sub2Connected={sub2Connected}
+          channels={channelList}
+          schedulerAccounts={schedulerAccounts}
+          schedulerGroups={schedulerGroups}
+          groupStatuses={groupStatusList}
+          rateGuard={rateGuard.data ?? null}
+          captchas={captchaList}
+          securityOverview={securityOverview.data ?? null}
+          loading={channels.loading && channelList.length === 0}
         />
-      ) : (
-        <HomeHealthSummary accounts={schedulerAccounts} loading={scheduler.loading} />
-      )}
+        {capabilities.data && !capabilities.data.sub2api_connected ? (
+          <HomeStandaloneSummary
+            embedded
+            total={standaloneStats.total}
+            enabled={standaloneStats.enabled}
+            failed={standaloneStats.failed}
+            loading={channels.loading}
+          />
+        ) : (
+          <HomeHealthSummary embedded accounts={schedulerAccounts} loading={scheduler.loading} />
+        )}
+      </div>
       <div className="grid grid-cols-1 items-stretch gap-3 lg:h-[380px] lg:grid-cols-5">
         <div className="flex min-h-0 min-w-0 flex-col lg:col-span-3"><BalanceOverview /></div>
         <div className="flex min-h-0 min-w-0 flex-col lg:col-span-2"><MultiplierChanges /></div>

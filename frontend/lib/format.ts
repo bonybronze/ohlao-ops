@@ -65,20 +65,25 @@ export function dateTime(iso?: string | null): string {
 /** 货币格式：常规展示 2 位小数（极小额保留至多 4 位）；precise 模式保留 4 位小数（极小额至多 6 位），避免 9 位浮点尾数泄漏。 */
 export function money(value: number | null | undefined, opts?: { precise?: boolean }) {
   if (value == null || !Number.isFinite(value)) return "—"
-  const abs = Math.abs(value)
+  const normalized = Object.is(value, -0) || Math.abs(value) < 1e-9 ? 0 : value
+  const sign = normalized < 0 ? "-" : ""
+  const abs = Math.abs(normalized)
   if (opts?.precise) {
-    return "$" + getEnUsNumberFormatter(4, abs > 0 && abs < 0.001 ? 6 : 4).format(value)
+    return `${sign}$${getEnUsNumberFormatter(4, abs > 0 && abs < 0.001 ? 6 : 4).format(abs)}`
   }
   const maxDigits = abs > 0 && abs < 0.01 ? 4 : 2
-  return "$" + getEnUsNumberFormatter(2, maxDigits).format(value)
+  return `${sign}$${getEnUsNumberFormatter(2, maxDigits).format(abs)}`
 }
 
 /** 人民币货币格式：¥X.XX（高精度用于单百万 Token 单价）。 */
 export function cnyMoney(value: number | null | undefined, opts?: { precise?: boolean; digits?: number }) {
   if (value == null || !Number.isFinite(value)) return "—"
+  const normalized = Object.is(value, -0) || Math.abs(value) < 1e-9 ? 0 : value
+  const sign = normalized < 0 ? "-" : ""
+  const abs = Math.abs(normalized)
   const minDigits = opts?.digits ?? (opts?.precise ? 3 : 2)
   const maxDigits = opts?.digits ?? (opts?.precise ? 4 : 2)
-  return "¥" + getEnUsNumberFormatter(minDigits, maxDigits).format(value)
+  return `${sign}¥${getEnUsNumberFormatter(minDigits, maxDigits).format(abs)}`
 }
 
 /** 将相对于官方原价的比例格式化为中转站习惯的折数（如 0.138 -> 1.38 折）。 */

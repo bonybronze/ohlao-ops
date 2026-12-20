@@ -136,7 +136,7 @@ export const BalanceOverview = memo(function BalanceOverview() {
 
   return (
     <Card className="ops-surface ops-card-motion flex h-full min-h-0 flex-col rounded-[var(--ui-panel-radius)] border py-0">
-      <CardHeader className="flex shrink-0 flex-row items-center justify-between px-5 pb-2.5 pt-4">
+      <CardHeader className="flex min-h-12 shrink-0 flex-row items-center justify-between px-5 pb-2.5 pt-3.5">
         <CardTitle className="text-[0.875rem] font-semibold tracking-[-0.015em]">资金与成本趋势</CardTitle>
         <Segmented
           ariaLabel="趋势周期"

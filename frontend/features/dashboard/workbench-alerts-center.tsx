@@ -43,6 +43,7 @@ export const WorkbenchAlertsCenter = memo(function WorkbenchAlertsCenter({
   captchas,
   securityOverview,
   loading,
+  embedded = false,
 }: {
   sub2Connected: boolean
   channels: Channel[]
@@ -53,6 +54,7 @@ export const WorkbenchAlertsCenter = memo(function WorkbenchAlertsCenter({
   captchas: CaptchaConfig[]
   securityOverview?: SecurityOverviewResponse | null
   loading: boolean
+  embedded?: boolean
 }) {
   const alerts = useMemo<WorkbenchAlertItem[]>(() => {
     const items: WorkbenchAlertItem[] = []
@@ -183,7 +185,7 @@ export const WorkbenchAlertsCenter = memo(function WorkbenchAlertsCenter({
         items.push({
           id: "runtime-high-err",
           severity: "critical",
-          category: "运行时错率",
+          category: "高错率告警",
           title: `${highErrAccounts.length} 个来源近 1 小时错误率 >= 10%`,
           detail: `异常来源：${sample}${highErrAccounts.length > 3 ? " 等" : ""}`,
           count: highErrAccounts.length,
@@ -250,144 +252,163 @@ export const WorkbenchAlertsCenter = memo(function WorkbenchAlertsCenter({
     return null
   }
 
-  return (
-    <Card className="ops-surface ops-card-motion rounded-[var(--ui-panel-radius)] border shadow-none">
-      <CardHeader className="flex flex-row items-center justify-between gap-2 py-2.5">
-        {alerts.length > 0 ? (
-          <button
-            type="button"
-            aria-expanded={expanded}
-            onClick={() => setExpanded((prev) => !prev)}
-            className="flex min-w-0 flex-1 items-center justify-between gap-3 rounded-md text-left transition-colors hover:opacity-90"
-          >
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <ShieldAlert className={criticalCount > 0 ? "size-4 shrink-0 text-danger" : "size-4 shrink-0 text-warning"} />
-              <span className="shrink-0 text-sm font-semibold text-foreground">告警与急需处理</span>
-              {criticalCount > 0 ? (
-                <Badge variant="outline" className="shrink-0 whitespace-nowrap border-danger/35 bg-danger/10 text-[0.75rem] text-danger tabular-nums">
-                  急需处理 {criticalCount}
-                </Badge>
-              ) : null}
-              {warningCount > 0 ? (
-                <Badge variant="outline" className="shrink-0 whitespace-nowrap border-warning/35 bg-warning/10 text-[0.75rem] text-warning tabular-nums">
-                  预警 {warningCount}
-                </Badge>
-              ) : null}
-              <Badge variant="outline" className="shrink-0 whitespace-nowrap border-border/75 bg-background/60 text-[0.75rem] text-muted-foreground tabular-nums">
-                共 {alerts.length} 项
-              </Badge>
-              <div className="hidden items-center gap-1.5 lg:flex">
-                {alerts.slice(0, 5).map((item) => (
-                  <span
-                    key={item.id}
-                    className={`inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[0.75rem] tabular-nums ${
-                      item.severity === "critical"
-                        ? "bg-danger/10 text-danger"
-                        : "bg-warning/10 text-warning"
-                    }`}
-                  >
-                    <span>{item.category}</span>
-                    <span className="font-mono font-semibold">{item.count}</span>
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border/75 bg-background/60 px-2 py-1 text-[0.75rem] font-medium text-muted-foreground hover:text-foreground">
-              {expanded ? (
-                <>
-                  收起
-                  <ChevronUp className="size-3.5" />
-                </>
-              ) : (
-                <>
-                  展开全部
-                  <ChevronDown className="size-3.5" />
-                </>
-              )}
+  const headerBody = (
+    <div className={embedded ? "px-4 py-2" : "px-4 py-2.5"}>
+      {alerts.length > 0 ? (
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((prev) => !prev)}
+          className="flex w-full min-w-0 cursor-pointer items-center justify-between gap-3 text-left transition-colors hover:opacity-90"
+        >
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+            <span className="inline-flex shrink-0 items-center gap-1.5 font-semibold text-foreground">
+              <ShieldAlert className={criticalCount > 0 ? "size-3.5 shrink-0 text-danger" : "size-3.5 shrink-0 text-warning"} />
+              告警与急需处理
             </span>
-          </button>
-        ) : (
-          <div className="flex w-full flex-wrap items-center justify-between gap-2">
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <CheckCircle2 className="size-4 shrink-0 text-success" />
-              <span className="shrink-0 whitespace-nowrap text-sm font-semibold text-foreground">告警与急需处理</span>
-              <Badge variant="outline" className="shrink-0 whitespace-nowrap border-success/35 bg-success/10 text-[0.75rem] text-success tabular-nums">
-                0 项待处理 · 运行平稳
-              </Badge>
-            </div>
-            <Link to="/runtime" className="inline-flex shrink-0 items-center gap-1 text-[0.75rem] font-medium text-muted-foreground hover:text-foreground">
-              实时监控
-              <ArrowRight className="size-3" />
-            </Link>
-          </div>
-        )}
-      </CardHeader>
-
-      {expanded && alerts.length > 0 ? (
-        <CardContent className="space-y-2.5 border-t border-border/60 pt-3">
-          <div className="flex flex-wrap items-center justify-end gap-2 text-xs">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Link
-                to="/channels"
-                className="inline-flex items-center gap-1 rounded-md border border-border/75 bg-background/60 px-2 py-1 text-[0.75rem] text-muted-foreground transition-colors hover:border-brand/40 hover:text-foreground"
-              >
-                <Wallet className="size-3" />
-                渠道管理
-              </Link>
-              <Link
-                to="/scheduler"
-                className="inline-flex items-center gap-1 rounded-md border border-border/75 bg-background/60 px-2 py-1 text-[0.75rem] text-muted-foreground transition-colors hover:border-brand/40 hover:text-foreground"
-              >
-                分组运营
-              </Link>
-              <Link
-                to="/runtime/alerts"
-                className="inline-flex items-center gap-1 rounded-md border border-border/75 bg-background/60 px-2 py-1 text-[0.75rem] text-muted-foreground transition-colors hover:border-brand/40 hover:text-foreground"
-              >
-                异常明细
-              </Link>
-            </div>
-          </div>
-
-          <div className="grid max-h-80 grid-cols-1 gap-2 overflow-y-auto pr-1 md:grid-cols-2 xl:grid-cols-3">
-            {alerts.map((item) => (
-              <Link
-                key={item.id}
-                to={item.to}
-                className={`group flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5 transition-colors ${
-                  item.severity === "critical"
-                    ? "border-danger/35 bg-danger/5 hover:border-danger/60 hover:bg-danger/10"
-                    : "border-warning/35 bg-warning/5 hover:border-warning/60 hover:bg-warning/10"
-                }`}
-              >
-                <div className="min-w-0 space-y-0.5">
-                  <div className="flex items-center gap-1.5">
-                    <span
-                      className={`size-2 shrink-0 rounded-full ${
-                        item.severity === "critical" ? "bg-danger" : "bg-warning"
-                      }`}
-                    />
-                    <span className="shrink-0 whitespace-nowrap rounded bg-background/80 px-1.5 py-px text-[0.75rem] font-medium text-muted-foreground">
-                      {item.category}
-                    </span>
-                    <span className="truncate text-xs font-semibold text-foreground" title={item.title}>
-                      {item.title}
-                    </span>
-                  </div>
-                  <p className="truncate pl-3.5 text-[0.75rem] text-muted-foreground" title={item.detail}>
-                    {item.detail}
-                  </p>
-                </div>
-                <span className="inline-flex shrink-0 items-center gap-1 text-[0.75rem] font-medium text-foreground group-hover:text-primary">
-                  {item.cta}
-                  <ArrowRight className="size-3 transition-transform group-hover:translate-x-0.5" />
+            {criticalCount > 0 ? (
+              <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap font-medium text-danger tabular-nums">
+                <span className="size-1.5 rounded-full bg-danger" aria-hidden="true" />
+                急需处理 {criticalCount}
+              </span>
+            ) : null}
+            {warningCount > 0 ? (
+              <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap font-medium text-warning tabular-nums">
+                <span className="size-1.5 rounded-full bg-warning" aria-hidden="true" />
+                预警 {warningCount}
+              </span>
+            ) : null}
+            <span className="shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">
+              共 {alerts.length} 项
+            </span>
+            <span className="hidden h-3 w-px bg-border/80 lg:inline-block" aria-hidden="true" />
+            <div className="hidden min-w-0 items-center gap-x-3 text-muted-foreground lg:flex">
+              {alerts.slice(0, 4).map((item) => (
+                <span
+                  key={item.id}
+                  className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[0.75rem] tabular-nums"
+                >
+                  <span>{item.category}</span>
+                  <span
+                    className={
+                      item.severity === "critical"
+                        ? "font-mono font-semibold text-danger"
+                        : "font-mono font-semibold text-foreground"
+                    }
+                  >
+                    {item.count}
+                  </span>
                 </span>
-              </Link>
-            ))}
+              ))}
+            </div>
           </div>
-        </CardContent>
-      ) : null}
+
+          <span className="inline-flex shrink-0 items-center gap-1 text-[0.75rem] font-medium text-muted-foreground transition-colors hover:text-foreground">
+            {expanded ? (
+              <>
+                收起
+                <ChevronUp className="size-3.5" />
+              </>
+            ) : (
+              <>
+                展开全部
+                <ChevronDown className="size-3.5" />
+              </>
+            )}
+          </span>
+        </button>
+      ) : (
+        <div className="flex w-full flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+            <span className="inline-flex shrink-0 items-center gap-1.5 font-semibold text-foreground">
+              <CheckCircle2 className="size-3.5 shrink-0 text-success" />
+              告警与急需处理
+            </span>
+            <span className="shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">
+              0 项待处理 · 运行平稳
+            </span>
+          </div>
+          <Link to="/runtime" className="inline-flex shrink-0 items-center gap-1 text-[0.75rem] font-medium text-muted-foreground hover:text-foreground">
+            实时监控
+            <ArrowRight className="size-3" />
+          </Link>
+        </div>
+      )}
+    </div>
+  )
+
+  const expandedList = expanded && alerts.length > 0 ? (
+    <div className="space-y-2.5 border-t border-border/70 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-end gap-1.5 text-xs">
+        <Link
+          to="/channels"
+          className="inline-flex items-center gap-1 rounded-[var(--ui-radius)] px-2 py-1 text-[0.75rem] text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground"
+        >
+          <Wallet className="size-3" />
+          渠道管理
+        </Link>
+        <Link
+          to="/scheduler"
+          className="inline-flex items-center gap-1 rounded-[var(--ui-radius)] px-2 py-1 text-[0.75rem] text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground"
+        >
+          分组运营
+        </Link>
+        <Link
+          to="/runtime/alerts"
+          className="inline-flex items-center gap-1 rounded-[var(--ui-radius)] px-2 py-1 text-[0.75rem] text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground"
+        >
+          异常明细
+        </Link>
+      </div>
+
+      <div className="grid max-h-80 grid-cols-1 gap-2 overflow-y-auto pr-1 md:grid-cols-2 xl:grid-cols-3">
+        {alerts.map((item) => (
+          <Link
+            key={item.id}
+            to={item.to}
+            className="group flex items-center justify-between gap-3 rounded-[var(--ui-radius)] border border-border/80 bg-muted/25 px-3 py-2.5 transition-colors hover:border-border hover:bg-muted/50"
+          >
+            <div className="min-w-0 space-y-0.5">
+              <div className="flex items-center gap-1.5">
+                <span
+                  className={`size-1.5 shrink-0 rounded-full ${
+                    item.severity === "critical" ? "bg-danger" : "bg-warning"
+                  }`}
+                />
+                <span className="shrink-0 whitespace-nowrap text-[0.75rem] font-medium text-muted-foreground">
+                  {item.category}
+                </span>
+                <span className="truncate text-xs font-semibold text-foreground" title={item.title}>
+                  {item.title}
+                </span>
+              </div>
+              <p className="truncate pl-3 text-[0.75rem] text-muted-foreground" title={item.detail}>
+                {item.detail}
+              </p>
+            </div>
+            <span className="inline-flex shrink-0 items-center gap-1 text-[0.75rem] font-medium text-muted-foreground group-hover:text-foreground">
+              {item.cta}
+              <ArrowRight className="size-3 transition-transform group-hover:translate-x-0.5" />
+            </span>
+          </Link>
+        ))}
+      </div>
+    </div>
+  ) : null
+
+  if (embedded) {
+    return (
+      <section aria-label="告警与急需处理">
+        {headerBody}
+        {expandedList}
+      </section>
+    )
+  }
+
+  return (
+    <Card className="ops-surface rounded-[var(--ui-panel-radius)] border py-0">
+      {headerBody}
+      {expandedList}
     </Card>
   )
 })
