@@ -2,6 +2,7 @@
 
 import type { LucideIcon } from "lucide-react"
 import { ChevronDown, Cpu, Database, HardDrive, Network } from "lucide-react"
+import { UiCraftCard, UiKineticRing } from "@ai-design-system/react/core"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { CardTitle } from "@/components/ui/card"
@@ -196,20 +197,41 @@ export function ResourceRingGaugeCard({
   tone?: "brand" | "success" | "warning" | "danger"
 }) {
   const safePct = Math.max(0, Math.min(100, Number.isFinite(pct) ? pct : 0))
-  const r = 13
-  const circumference = 2 * Math.PI * r
-  const dashOffset = circumference - (safePct / 100) * circumference
-  const strokeClass =
+  const ringColor =
     tone === "danger"
-      ? "stroke-danger"
+      ? "var(--danger)"
       : tone === "warning"
-        ? "stroke-warning"
+        ? "var(--warning)"
         : tone === "success"
-          ? "stroke-success"
-          : "stroke-brand"
+          ? "var(--success)"
+          : "var(--brand)"
+
+  const ringSlices = [
+    { id: "used", label, value: safePct, color: ringColor },
+    {
+      id: "rest",
+      label: "余量",
+      value: Math.max(0, 100 - safePct),
+      color: "color-mix(in srgb, var(--border) 65%, transparent)",
+    },
+  ]
 
   return (
-    <div className={cn("flex items-center justify-between gap-1.5 rounded-lg border border-border bg-muted/25 px-2.5 py-2", tone === "danger" ? "text-danger" : tone === "warning" ? "text-warning" : tone === "success" ? "text-success" : "text-foreground")}>
+    <UiCraftCard
+      surface="bento"
+      feel="fluid"
+      className={cn(
+        "rounded-lg bg-muted/25",
+        tone === "danger"
+          ? "text-danger"
+          : tone === "warning"
+            ? "text-warning"
+            : tone === "success"
+              ? "text-success"
+              : "text-foreground",
+      )}
+      innerClassName="flex items-center justify-between gap-1.5 px-2.5 py-2"
+    >
       <div className="min-w-0">
         <p className="inline-flex items-center gap-1 text-[0.75rem] text-muted-foreground">
           <Icon className="size-3 shrink-0" />
@@ -217,24 +239,22 @@ export function ResourceRingGaugeCard({
         </p>
         <p className="mt-1 truncate font-mono text-sm font-bold leading-tight tabular-nums">{valueText}</p>
       </div>
-      <div className="relative flex size-8 shrink-0 items-center justify-center">
-        <svg className="size-8 -rotate-90" viewBox="0 0 36 36" aria-hidden="true">
-          <circle cx="18" cy="18" r={r} fill="none" strokeWidth="3.5" className="stroke-muted/50" />
-          <circle
-            cx="18"
-            cy="18"
-            r={r}
-            fill="none"
-            strokeWidth="3.5"
-            strokeLinecap="round"
-            strokeDasharray={circumference}
-            strokeDashoffset={dashOffset}
-            className={cn("transition-[stroke-dashoffset,stroke,opacity]", strokeClass)}
-          />
-        </svg>
-        <span className="absolute font-mono text-[0.6875rem] font-semibold text-foreground">{Math.round(safePct)}</span>
-      </div>
-    </div>
+      <UiKineticRing
+        feel="fluid"
+        slices={ringSlices}
+        centerLabel=""
+        centerValue={`${Math.round(safePct)}`}
+        centerSub=""
+        className={cn(
+          "shrink-0 gap-0",
+          "[&_.ui-kring-legend]:hidden",
+          "[&_.ui-kring-visual]:size-11",
+          "[&_.ui-kring-center]:p-0",
+          "[&_.ui-kring-center>span]:hidden",
+          "[&_.ui-kring-center-val]:mt-0 [&_.ui-kring-center-val]:text-[11px] [&_.ui-kring-center-val]:font-semibold",
+        )}
+      />
+    </UiCraftCard>
   )
 }
 

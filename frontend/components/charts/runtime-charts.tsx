@@ -1,103 +1,30 @@
 "use client"
 
-import { memo, useMemo, useState, type ReactElement } from "react"
+import { memo, useMemo, useState } from "react"
+import type { DumbbellItemInput } from "@ai-design-system/effects"
 import {
-  Bar,
-  CartesianGrid,
-  ComposedChart,
-  Line,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts"
+  UiBulletBar,
+  UiCraftCard,
+  UiTactileDumbbell,
+  UiTrendChart,
+  type TrendSeries,
+} from "@ai-design-system/react/core"
 import { Activity, AlertTriangle, BarChart3, Clock3, Layers3 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { KineticCard, UiKineticRing } from "@/components/charts/kinetic"
+import { RollingNumber, UiKineticRing } from "@/components/charts/kinetic"
 import type { OHLaoErrorFingerprint, OHLaoRuntimeTimelinePoint } from "@/lib/api-types"
 import { relativeTime } from "@/lib/format"
 import { cn } from "@/lib/utils"
-
-function SafeChartBox({
-  heightClass = "h-56",
-  children,
-}: {
-  heightClass?: string
-  children: ReactElement
-}) {
-  if (typeof ResizeObserver === "undefined") {
-    return (
-      <div className={cn("flex w-full items-center justify-center text-xs text-muted-foreground", heightClass)}>
-        图表就绪
-      </div>
-    )
-  }
-  return (
-    <div className={cn("w-full min-w-0", heightClass)}>
-      <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-        {children}
-      </ResponsiveContainer>
-    </div>
-  )
-}
 
 function compactCount(value?: number | null) {
   if (value == null || !Number.isFinite(value)) return "0"
   return value.toLocaleString("en-US", { maximumFractionDigits: 0 })
 }
 
-function TrendTooltip({
-  active,
-  payload,
-  label,
-}: {
-  active?: boolean
-  payload?: Array<{ payload?: OHLaoRuntimeTimelinePoint }>
-  label?: string
-}) {
-  const pt = payload?.[0]?.payload
-  if (!active || !pt) return null
-  return (
-    <div className="min-w-44 rounded-[var(--ui-radius)] border border-border/90 bg-popover/98 px-3 py-2 text-xs shadow-[var(--ops-shadow-overlay)]">
-      <div className="mb-1.5 border-b border-border/60 pb-1 font-medium text-foreground">
-        {label}
-      </div>
-      <div className="space-y-1">
-        <div className="flex items-center justify-between gap-4">
-          <span className="text-muted-foreground">成功请求</span>
-          <span className="font-mono font-semibold text-foreground">{compactCount(pt.requests)}</span>
-        </div>
-        <div className="flex items-center justify-between gap-4">
-          <span className="text-muted-foreground">有效错误</span>
-          <span className={cn("font-mono font-semibold", pt.errors > 0 ? "text-danger" : "text-success")}>
-            {compactCount(pt.errors)}
-          </span>
-        </div>
-        {pt.raw_errors > pt.errors ? (
-          <div className="flex items-center justify-between gap-4">
-            <span className="text-muted-foreground">已过滤噪声</span>
-            <span className="font-mono text-muted-foreground">{compactCount(pt.raw_errors - pt.errors)}</span>
-          </div>
-        ) : null}
-        <div className="flex items-center justify-between gap-4">
-          <span className="text-muted-foreground">有效错误率</span>
-          <span className="font-mono font-semibold text-foreground">{(pt.error_rate * 100).toFixed(1)}%</span>
-        </div>
-        <div className="flex items-center justify-between gap-4 border-t border-border/50 pt-1">
-          <span className="text-muted-foreground">P90 TTFT</span>
-          <span className="font-mono font-semibold text-warning">
-            {pt.ttft_p90_ms != null ? `${Math.round(pt.ttft_p90_ms)}ms` : "-"}
-          </span>
-        </div>
-      </div>
-    </div>
-  )
-}
-
 /**
  * 实时请求、错误脉冲与首字延迟趋势：
- * 离散时间桶脉冲 + 错误尖刺 -> 克制保留柱状脉冲 + 延迟折线，做光学发丝化精修。
+ * 基于 OHLao Craft UI UiTrendChart(curve="smooth") 双轴平滑曲线 + UiCraftCard(porcelain/fluid) 瓷釉卡片。
  */
 export const RuntimeTrafficTrendChart = memo(function RuntimeTrafficTrendChart({
   timeline,
@@ -107,27 +34,52 @@ export const RuntimeTrafficTrendChart = memo(function RuntimeTrafficTrendChart({
   windowLabel: string
 }) {
   const hasAny = timeline.some((pt) => pt.requests > 0 || pt.errors > 0 || pt.raw_errors > 0)
+  const labels = useMemo(() => timeline.map((pt) => pt.label), [timeline])
+  const trendSeries = useMemo<TrendSeries[]>(
+    () => [
+      {
+        id: "requests",
+        label: "成功请求",
+        data: timeline.map((pt) => Math.max(0, pt.requests ?? 0)),
+        tone: "accent",
+        color: "var(--brand)",
+        area: true,
+        yAxis: "left",
+      },
+      {
+        id: "errors",
+        label: "有效错误",
+        data: timeline.map((pt) => Math.max(0, pt.errors ?? 0)),
+        tone: "danger",
+        color: "var(--danger)",
+        yAxis: "left",
+      },
+      {
+        id: "ttft",
+        label: "P90 TTFT",
+        data: timeline.map((pt) =>
+          pt.ttft_p90_ms != null && Number.isFinite(pt.ttft_p90_ms) ? Math.round(pt.ttft_p90_ms) : 0,
+        ),
+        tone: "warning",
+        color: "var(--warning)",
+        dashed: true,
+        yAxis: "right",
+        unit: "ms",
+      },
+    ],
+    [timeline],
+  )
+
   return (
-    <KineticCard spotlight={false}>
+    <UiCraftCard surface="porcelain" feel="fluid" className="text-card-foreground" innerClassName="flex flex-col">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/65 px-4 py-3">
         <div className="flex items-center gap-2 text-[13px] font-medium tracking-[-0.01em] text-foreground">
           <Activity className="size-4 text-muted-foreground" />
           <span>近 {windowLabel} 请求、错误与首字延迟趋势</span>
         </div>
-        <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="size-2 rounded-[1.5px] bg-foreground/75" />
-            成功请求
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="size-2 rounded-[1.5px] bg-danger/85" />
-            有效错误
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-[1.5px] w-3 rounded bg-warning" />
-            P90 TTFT
-          </span>
-        </div>
+        <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+          {timeline.length} 个采样桶 · 划过曲线实时追焦
+        </span>
       </div>
       <div className="px-4 py-3.5">
         {!hasAny ? (
@@ -135,70 +87,19 @@ export const RuntimeTrafficTrendChart = memo(function RuntimeTrafficTrendChart({
             当前 {windowLabel} 窗口暂无时序样本
           </div>
         ) : (
-          <SafeChartBox heightClass="h-52">
-            <ComposedChart data={timeline} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="2 4" vertical={false} stroke="var(--border)" strokeOpacity={0.5} />
-              <XAxis
-                dataKey="label"
-                tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
-                axisLine={false}
-                tickLine={false}
-                minTickGap={22}
-              />
-              <YAxis
-                yAxisId="left"
-                tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
-                axisLine={false}
-                tickLine={false}
-                width={38}
-                allowDecimals={false}
-              />
-              <YAxis
-                yAxisId="right"
-                orientation="right"
-                tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
-                axisLine={false}
-                tickLine={false}
-                width={52}
-                tickFormatter={(val: number) => (val >= 1000 ? `${(val / 1000).toFixed(1)}s` : `${Math.round(val)}ms`)}
-              />
-              <Tooltip content={<TrendTooltip />} cursor={{ stroke: "var(--border)", strokeWidth: 1, strokeDasharray: "3 3" }} />
-              <Bar
-                yAxisId="left"
-                dataKey="requests"
-                name="成功请求"
-                fill="color-mix(in srgb, var(--foreground) 72%, transparent)"
-                radius={[2, 2, 0, 0]}
-                maxBarSize={16}
-                isAnimationActive={false}
-              />
-              <Bar
-                yAxisId="left"
-                dataKey="errors"
-                name="有效错误"
-                fill="var(--danger)"
-                fillOpacity={0.85}
-                radius={[2, 2, 0, 0]}
-                maxBarSize={12}
-                isAnimationActive={false}
-              />
-              <Line
-                yAxisId="right"
-                type="monotone"
-                dataKey="ttft_p90_ms"
-                name="P90 TTFT"
-                stroke="#f59e0b"
-                strokeWidth={1.8}
-                dot={false}
-                activeDot={{ r: 3.5, fill: "var(--card)", stroke: "#f59e0b", strokeWidth: 2 }}
-                connectNulls
-                isAnimationActive={false}
-              />
-            </ComposedChart>
-          </SafeChartBox>
+          <UiTrendChart
+            labels={labels}
+            series={trendSeries}
+            height={212}
+            curve="smooth"
+            showGrid
+            showLegend
+            emptyText={`当前 ${windowLabel} 窗口暂无时序样本`}
+            ariaLabel={`近 ${windowLabel} 请求、错误与首字延迟趋势`}
+          />
         )}
       </div>
-    </KineticCard>
+    </UiCraftCard>
   )
 })
 
@@ -258,7 +159,7 @@ export const OpsHealthDonutChart = memo(function OpsHealthDonutChart({
 
 /**
  * 延迟分位对比 (P50 / P90)：
- * 同一毫秒标尺上的中位到长尾跨度 -> 采用精密弹性哑铃跨度标尺（空心=P50、实心=P90、桥梁=长尾抖动区间）。
+ * 采用 OHLao Craft UI 标准 UiTactileDumbbell(feel="fluid") 弹性哑铃向量对照（空心=P50 中位、实心=P90 长尾）。
  */
 export const OpsLatencyBarChart = memo(function OpsLatencyBarChart({
   durationP50,
@@ -273,27 +174,44 @@ export const OpsLatencyBarChart = memo(function OpsLatencyBarChart({
   ttftP90: number
   className?: string
 }) {
-  const [hoveredMetric, setHoveredMetric] = useState<string | null>(null)
   const hasAny = durationP50 > 0 || durationP90 > 0 || ttftP50 > 0 || ttftP90 > 0
-  const maxVal = Math.max(durationP90, durationP50, ttftP90, ttftP50, 1)
   const groups = useMemo(
     () => [
       {
+        id: "duration",
         metric: "端到端耗时",
+        shortLabel: "端到端",
         p50: Math.max(0, durationP50),
         p90: Math.max(0, durationP90),
       },
       {
+        id: "ttft",
         metric: "首字 TTFT",
+        shortLabel: "首字",
         p50: Math.max(0, ttftP50),
         p90: Math.max(0, ttftP90),
       },
     ],
     [durationP50, durationP90, ttftP50, ttftP90],
   )
-  const axisTicks = useMemo(
-    () => [0, maxVal * 0.25, maxVal * 0.5, maxVal * 0.75, maxVal],
-    [maxVal],
+
+  const dumbbellItems = useMemo<DumbbellItemInput[]>(
+    () =>
+      groups.map((item) => {
+        const tailDelta = Math.max(0, item.p90 - item.p50)
+        const ratio = item.p50 > 0 && item.p90 > 0 ? item.p90 / item.p50 : null
+        const ratioText = ratio != null ? `×${ratio.toFixed(1)}` : "—"
+        return {
+          id: item.id,
+          label: item.metric,
+          sublabel: `P90/P50 ${ratioText}`,
+          detail: `P50 ${formatLatencyValue(item.p50)} → P90 ${formatLatencyValue(item.p90)} · 尾差 +${formatLatencyValue(tailDelta)}`,
+          meta: `P90/P50 ${ratioText}`,
+          actual: item.p90,
+          baseline: item.p50,
+        }
+      }),
+    [groups],
   )
 
   return (
@@ -302,127 +220,47 @@ export const OpsLatencyBarChart = memo(function OpsLatencyBarChart({
         "flex flex-1 flex-col justify-between rounded-[var(--ui-radius)] border border-border/75 bg-muted/15 p-3",
         className,
       )}
-      onPointerLeave={() => setHoveredMetric(null)}
     >
-      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
         <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
           <Clock3 className="size-3.5 text-muted-foreground" />
           延迟分位对比 (P50 / P90)
         </span>
-        <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="size-2.5 rounded-full border-[1.75px] border-muted-foreground bg-card" />
-            P50 中位
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="size-2.5 rounded-full bg-warning" />
-            P90 长尾
-          </span>
-        </div>
+        {hasAny ? (
+          <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-muted-foreground tabular-nums">
+            {groups.map((item) => {
+              const tailDelta = Math.max(0, item.p90 - item.p50)
+              const ratio = item.p50 > 0 && item.p90 > 0 ? item.p90 / item.p50 : null
+              const severeTail = ratio != null && ratio >= 5
+              return (
+                <span key={item.id} className="inline-flex items-center gap-1">
+                  <span className="font-sans text-muted-foreground">{item.shortLabel}</span>
+                  <span className={cn(severeTail ? "text-warning" : "text-foreground")}>
+                    {`尾差 +${formatLatencyValue(tailDelta)}`}
+                  </span>
+                </span>
+              )
+            })}
+          </div>
+        ) : null}
       </div>
 
       {!hasAny ? (
         <div className="flex flex-1 items-center justify-center py-6 text-xs text-muted-foreground">暂无延迟样本</div>
       ) : (
-        <div className="flex flex-1 flex-col justify-between gap-2.5">
-          <div className="divide-y divide-border/55">
-            {groups.map((item) => {
-              const p50Pct = item.p50 > 0 ? Math.min(100, (item.p50 / maxVal) * 100) : 0
-              const p90Pct = item.p90 > 0 ? Math.min(100, (item.p90 / maxVal) * 100) : 0
-              const leftPct = Math.min(p50Pct, p90Pct)
-              const widthPct = Math.max(0.8, Math.abs(p90Pct - p50Pct))
-              const tailDelta = Math.max(0, item.p90 - item.p50)
-              const ratio = item.p50 > 0 && item.p90 > 0 ? item.p90 / item.p50 : null
-              const ratioText = ratio != null ? `×${ratio.toFixed(1)}` : "—"
-              const severeTail = ratio != null && ratio >= 5
-              const bridgeColor = severeTail ? "var(--warning)" : "var(--chart-2)"
-              const isDim = hoveredMetric != null && hoveredMetric !== item.metric
-
-              return (
-                <div
-                  key={item.metric}
-                  onPointerEnter={() => setHoveredMetric(item.metric)}
-                  className={cn(
-                    "ops-db-row rounded-[6px] px-1.5 py-2.5 first:pt-1",
-                    isDim && "opacity-45",
-                  )}
-                >
-                  <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span className="font-medium text-foreground">{item.metric}</span>
-                    <div className="flex items-center gap-2 font-mono text-[11px] text-muted-foreground tabular-nums">
-                      <span>尾差 +{formatLatencyValue(tailDelta)}</span>
-                      <span
-                        className={cn(
-                          "rounded-[4px] border px-1.5 py-0 font-mono text-[11px]",
-                          severeTail
-                            ? "border-warning/35 bg-warning/10 text-warning"
-                            : "border-border/70 bg-background/70 text-foreground",
-                        )}
-                      >
-                        P90/P50 {ratioText}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* 延迟哑铃跨度轨道 */}
-                  <div className="relative my-2 flex h-5 items-center">
-                    <span className="h-px w-full bg-border/70" aria-hidden="true" />
-                    <span
-                      className="ops-db-bridge absolute top-1/2 h-[3.5px] -translate-y-1/2 rounded-full"
-                      style={{
-                        left: `${leftPct}%`,
-                        width: `${widthPct}%`,
-                        backgroundColor: bridgeColor,
-                        color: bridgeColor,
-                      }}
-                    />
-                    <span
-                      className="ops-db-dot absolute top-1/2 size-[9px] rounded-full border-2 border-muted-foreground bg-card"
-                      style={{
-                        left: `${p50Pct}%`,
-                        transform: "translate(-50%, -50%)",
-                      }}
-                      title={`P50 中位：${formatLatencyValue(item.p50)}`}
-                    />
-                    <span
-                      className="ops-db-dot absolute top-1/2 size-[10px] rounded-full"
-                      style={{
-                        left: `${p90Pct}%`,
-                        transform: "translate(-50%, -50%)",
-                        backgroundColor: bridgeColor,
-                        boxShadow: "0 0 0 2px var(--card)",
-                      }}
-                      title={`P90 长尾：${formatLatencyValue(item.p90)}`}
-                    />
-                  </div>
-
-                  <div className="flex items-center justify-between font-mono text-[11px] tabular-nums">
-                    <span className="text-muted-foreground">
-                      P50 <strong className="ml-1 font-medium text-foreground">{formatLatencyValue(item.p50)}</strong>
-                    </span>
-                    <span className="text-muted-foreground">
-                      P90{" "}
-                      <strong
-                        className={cn(
-                          "ml-1 font-medium",
-                          severeTail ? "text-warning" : "text-foreground",
-                        )}
-                      >
-                        {formatLatencyValue(item.p90)}
-                      </strong>
-                    </span>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-
-          <div className="flex items-center justify-between border-t border-border/55 pt-1.5 font-mono text-[10.5px] text-muted-foreground tabular-nums">
-            {axisTicks.map((tick, idx) => (
-              <span key={idx}>{formatLatencyValue(tick)}</span>
-            ))}
-          </div>
-        </div>
+        <UiTactileDumbbell
+          items={dumbbellItems}
+          actualLabel="P90 长尾"
+          baselineLabel="P50 中位"
+          inversionLabel="分位倒挂"
+          columnLabel="延迟指标"
+          rightColumnLabel="P90 / P50 · 尾差"
+          formatValue={formatLatencyValue}
+          formatAxis={formatLatencyValue}
+          showTotals={false}
+          feel="fluid"
+          emptyText="暂无延迟样本"
+        />
       )}
     </div>
   )
@@ -466,14 +304,14 @@ function CompactProportionTile({
 
       <div className="flex items-baseline justify-between gap-2">
         <span className="font-mono text-lg font-semibold leading-none tracking-[-0.03em] text-foreground tabular-nums">
-          {centerValue}
+          <RollingNumber value={centerValue} />
         </span>
         <span className="text-[11px] text-muted-foreground">{centerLabel}</span>
       </div>
 
       <div className="space-y-2">
         <div
-          className="flex h-2 w-full gap-[2px] overflow-hidden rounded-[2px] bg-muted/65"
+          className="flex h-[3px] w-full gap-[1.5px] overflow-hidden rounded-full bg-muted/55"
           role="img"
           aria-label={`${title} 构成比例条`}
         >
@@ -485,7 +323,7 @@ function CompactProportionTile({
                   return (
                     <span
                       key={s.name}
-                      className="h-full min-w-[3px] transition-opacity duration-150"
+                      className="h-full min-w-[3px] rounded-full transition-[width,opacity] duration-200 ease-out"
                       style={{
                         width: `${pct}%`,
                         backgroundColor: s.color,
@@ -558,8 +396,8 @@ export const ResourceMixPiePair = memo(function ResourceMixPiePair({
         badgeText={`Max ${maxQpsText}`}
         slices={[
           { name: "流式", value: streamCount, color: "var(--foreground)" },
-          { name: "非流式", value: nonStreamCount, color: "#f59e0b" },
-          { name: "生图", value: imageCount, color: "#10b981" },
+          { name: "非流式", value: nonStreamCount, color: "var(--warning)" },
+          { name: "生图", value: imageCount, color: "var(--success)" },
         ]}
       />
       <CompactProportionTile
@@ -568,8 +406,8 @@ export const ResourceMixPiePair = memo(function ResourceMixPiePair({
         centerValue={cacheHitRate}
         centerLabel="读取占比"
         slices={[
-          { name: "缓存读取", value: cacheRead, color: "#10b981" },
-          { name: "缓存创建", value: cacheCreate, color: "#f59e0b" },
+          { name: "缓存读取", value: cacheRead, color: "var(--success)" },
+          { name: "缓存创建", value: cacheCreate, color: "var(--warning)" },
         ]}
       />
     </div>
@@ -618,7 +456,6 @@ export const ErrorFingerprintCard = memo(function ErrorFingerprintCard({
           <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
             {safeItems.map((fp) => {
               const meta = categoryMeta(fp.category)
-              const widthPct = Math.max(4, Math.round((fp.count / maxCount) * 100))
               const upstreamCode = fp.upstream_status_code ?? 0
               const statusCode = fp.status_code ?? 0
               const codeText =
@@ -657,15 +494,15 @@ export const ErrorFingerprintCard = memo(function ErrorFingerprintCard({
                       <span className="font-mono font-bold text-foreground">{compactCount(fp.count)}</span>
                     </div>
                   </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-[2px] bg-muted/55">
-                    <div
-                      className={cn(
-                        "h-full rounded-[2px] transition-[width,opacity]",
-                        fp.ignored ? "bg-muted-foreground/45" : fp.category === "rate_limit" ? "bg-warning/80" : "bg-danger/80",
-                      )}
-                      style={{ width: `${widthPct}%` }}
-                    />
-                  </div>
+                  <UiBulletBar
+                    label={`${meta.label} ${codeText}`}
+                    value={Math.max(0, fp.count)}
+                    max={maxCount}
+                    formattedValue=""
+                    tone={fp.ignored ? "muted" : fp.category === "rate_limit" ? "warning" : "danger"}
+                    compact
+                    className="gap-0 [&_.ui-bullet-head]:sr-only [&_.ui-bullet-track]:h-[3px] [&_.ui-bullet-track]:rounded-full [&_.ui-bullet-track]:bg-muted/55 [&_.ui-bullet-track]:shadow-none [&_.ui-bullet-fill]:inset-y-0 [&_.ui-bullet-fill]:rounded-full"
+                  />
                   {fp.sample_message ? (
                     <p className="truncate text-[0.75rem] text-muted-foreground" title={fp.sample_message}>
                       {fp.sample_message}

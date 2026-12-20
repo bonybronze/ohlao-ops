@@ -1,5 +1,7 @@
 "use client"
 
+import { useId } from "react"
+import { monotoneCubicPath } from "@ai-design-system/effects"
 import { ChevronRight } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
@@ -22,6 +24,7 @@ function MiniTrendSparkline({
   points?: number[]
   stroke: string
 }) {
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "")
   const valid = (points ?? []).filter((v) => Number.isFinite(v) && v > 0)
   if (valid.length < 2) {
     return (
@@ -30,24 +33,49 @@ function MiniTrendSparkline({
       </div>
     )
   }
-  const w = 128
+  const w = 132
   const h = 28
-  const pad = 3
+  const padX = 4
+  const padY = 4
   const min = Math.min(...valid)
   const max = Math.max(...valid)
+  const flat = Math.abs(max - min) < 1e-6
   const span = Math.max(max - min, 0.02)
   const coords = valid.map((val, idx) => {
-    const x = pad + (idx / (valid.length - 1)) * (w - pad * 2)
-    const y = h - pad - ((val - min) / span) * (h - pad * 2)
+    const x = padX + (idx / (valid.length - 1)) * (w - padX * 2)
+    const y = flat ? h / 2 : h - padY - ((val - min) / span) * (h - padY * 2)
     return { x, y }
   })
-  const d = coords.map((p, idx) => `${idx === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ")
-  const area = `${d} L${coords[coords.length - 1].x.toFixed(1)},${h} L${coords[0].x.toFixed(1)},${h} Z`
+  const d =
+    coords.length === 2
+      ? `M ${coords[0].x.toFixed(2)} ${coords[0].y.toFixed(2)} L ${coords[1].x.toFixed(2)} ${coords[1].y.toFixed(2)}`
+      : monotoneCubicPath(coords)
+  const first = coords[0]
+  const last = coords[coords.length - 1]
+  const baselineY = h - 1.5
+  const area = `${d} L ${last.x.toFixed(2)} ${baselineY.toFixed(2)} L ${first.x.toFixed(2)} ${baselineY.toFixed(2)} Z`
 
   return (
     <svg viewBox={`0 0 ${w} ${h}`} className="mt-1.5 h-7 w-full overflow-visible" aria-hidden="true">
-      <path d={area} fill={stroke} fillOpacity="0.12" />
-      <path d={d} fill="none" stroke={stroke} strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+      <defs>
+        <linearGradient id={`spark-${uid}`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={stroke} stopOpacity="0.18" />
+          <stop offset="100%" stopColor={stroke} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <line
+        x1={padX}
+        y1={baselineY}
+        x2={w - padX}
+        y2={baselineY}
+        stroke="var(--border)"
+        strokeOpacity="0.55"
+        strokeWidth="0.75"
+        strokeDasharray="2 3"
+      />
+      <path d={area} fill={`url(#spark-${uid})`} />
+      <path d={d} fill="none" stroke={stroke} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx={last.x} cy={last.y} r="2.25" fill={stroke} stroke="var(--card)" strokeWidth="1.25" />
     </svg>
   )
 }

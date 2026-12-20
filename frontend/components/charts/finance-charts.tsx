@@ -1,19 +1,12 @@
 "use client"
 
-import { memo, useMemo, type ReactElement, type ReactNode } from "react"
+import { memo, useMemo, type ReactNode } from "react"
+import type { DumbbellItemInput } from "@ai-design-system/effects"
 import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  ReferenceLine,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts"
+  UiCraftCard,
+  UiTactileDumbbell as CoreUiTactileDumbbell,
+} from "@ai-design-system/react/core"
 import {
-  KineticCard,
   UiKineticRing,
   UiLiveSpreadChart,
   UiTactileDumbbell,
@@ -21,7 +14,6 @@ import {
   type LiveSpreadPoint,
 } from "@/components/charts/kinetic"
 import { money } from "@/lib/format"
-import { cn } from "@/lib/utils"
 
 export interface FinanceDailyPoint {
   date: string
@@ -81,29 +73,6 @@ function formatAxisMoney(value: number) {
 function truncateLabel(text: string, max = 14) {
   if (!text) return "-"
   return text.length > max ? `${text.slice(0, max - 1)}…` : text
-}
-
-function SafeChartBox({
-  heightClass = "h-56",
-  children,
-}: {
-  heightClass?: string
-  children: ReactElement
-}) {
-  if (typeof ResizeObserver === "undefined") {
-    return (
-      <div className={cn("flex w-full items-center justify-center text-xs text-muted-foreground", heightClass)}>
-        图表就绪
-      </div>
-    )
-  }
-  return (
-    <div className={cn("w-full min-w-0", heightClass)}>
-      <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-        {children}
-      </ResponsiveContainer>
-    </div>
-  )
 }
 
 /**
@@ -257,41 +226,10 @@ export const ChannelCompareBarChart = memo(function ChannelCompareBarChart({
   )
 })
 
-function BalanceTooltip({
-  active,
-  payload,
-}: {
-  active?: boolean
-  payload?: Array<{ payload?: ChannelBalanceDatum }>
-}) {
-  const row = payload?.[0]?.payload
-  if (!active || !row) return null
-  return (
-    <div className="min-w-44 rounded-[var(--ui-radius)] border border-border/90 bg-popover/98 px-3 py-2 text-xs shadow-[var(--ops-shadow-overlay)]">
-      <p className="mb-1 border-b border-border/60 pb-1 font-medium text-foreground">{row.name}</p>
-      <div className="space-y-1 font-mono tabular-nums">
-        <div className="flex items-center justify-between gap-4">
-          <span className="font-sans text-muted-foreground">阶段余额</span>
-          <span className={cn("font-semibold", row.negative ? "text-danger" : "text-emerald-600 dark:text-emerald-400")}>
-            {money(row.balance, { precise: true })}
-          </span>
-        </div>
-        <div className="flex items-center justify-between gap-4">
-          <span className="font-sans text-muted-foreground">区间充值</span>
-          <span className="text-foreground">{money(row.recharge, { precise: true })}</span>
-        </div>
-        <div className="flex items-center justify-between gap-4">
-          <span className="font-sans text-muted-foreground">区间消耗</span>
-          <span className="text-muted-foreground">{money(row.consumption, { precise: true })}</span>
-        </div>
-      </div>
-    </div>
-  )
-}
-
 /**
  * 渠道期末余额与风险分布：
- * 带正负号的单值（可用余粮 vs 负余额欠费）-> 克制保留零轴发散柱，不做强行变型。
+ * 基于 OHLao Craft UI UiTactileDumbbell(feel="fluid") 呈现正余额余粮 vs 负余额缺口跨度，
+ * 包裹于 UiCraftCard(surface="porcelain", feel="fluid") 瓷釉卡内。
  */
 export const ChannelBalanceBarChart = memo(function ChannelBalanceBarChart({
   title,
@@ -306,19 +244,39 @@ export const ChannelBalanceBarChart = memo(function ChannelBalanceBarChart({
   data: ChannelBalanceDatum[]
   emptyText?: string
 }) {
-  const items = useMemo(
+  const dumbbellItems = useMemo<DumbbellItemInput[]>(
     () =>
-      data.slice(0, 10).map((item) => ({
-        ...item,
-        shortName: truncateLabel(item.name, 10),
-      })),
+      data.slice(0, 10).map((item, idx) => {
+        const isDeficit = item.balance < 0
+        const positiveVal = item.balance > 0 ? item.balance : 0
+        const deficitVal = isDeficit ? Math.abs(item.balance) : 0
+        const sublabel = item.negative
+          ? "负余额风险"
+          : isDeficit
+            ? "微额负尾差"
+            : "结余为正"
+        return {
+          id: `${item.name}-${idx}`,
+          label: truncateLabel(item.name, 14),
+          sublabel,
+          detail: `${item.name} · 区间充值 ${money(item.recharge, { precise: true })} / 区间消耗 ${money(item.consumption, { precise: true })}`,
+          meta: `阶段余额 ${money(item.balance, { precise: true })}`,
+          actual: positiveVal,
+          baseline: deficitVal,
+        }
+      }),
     [data],
   )
 
   return (
-    <KineticCard className="h-full">
-      <div className="flex items-center justify-between gap-2 border-b border-border/65 px-4 py-3">
-        <div className="flex min-w-0 items-baseline gap-2.5">
+    <UiCraftCard
+      surface="porcelain"
+      feel="fluid"
+      className="h-full text-card-foreground"
+      innerClassName="flex min-h-0 flex-col"
+    >
+      <div className="flex h-11 shrink-0 flex-nowrap items-center justify-between gap-2 overflow-hidden border-b border-border/65 px-4">
+        <div className="flex min-w-0 flex-1 items-baseline gap-2.5">
           <h3 className="shrink-0 text-[13px] font-medium tracking-[-0.01em] text-foreground">{title}</h3>
           <span className="hidden truncate text-[11px] text-muted-foreground sm:inline">{subtitle}</span>
         </div>
@@ -328,51 +286,25 @@ export const ChannelBalanceBarChart = memo(function ChannelBalanceBarChart({
       </div>
 
       <div className="flex flex-1 flex-col justify-between px-4 py-3.5">
-        <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="size-2 rounded-[2px] bg-brand/85" />结余为正
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="size-2 rounded-[2px] bg-danger/85" />负余额风险
-          </span>
-        </div>
-
-        {items.length > 0 ? (
-          <SafeChartBox heightClass="h-56">
-            <BarChart data={items} margin={{ top: 6, right: 8, left: -4, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="2 4" stroke="var(--border)" strokeOpacity={0.5} vertical={false} />
-              <XAxis
-                dataKey="shortName"
-                tickLine={false}
-                axisLine={false}
-                interval={0}
-                tick={{ fill: "var(--muted-foreground)", fontSize: 10.5 }}
-              />
-              <YAxis
-                tickLine={false}
-                axisLine={false}
-                width={50}
-                tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
-                tickFormatter={formatAxisMoney}
-              />
-              <ReferenceLine y={0} stroke="var(--foreground)" strokeOpacity={0.42} strokeWidth={1.1} />
-              <Tooltip content={<BalanceTooltip />} cursor={{ fill: "var(--muted)", opacity: 0.28 }} />
-              <Bar dataKey="balance" radius={[3, 3, 0, 0]} maxBarSize={24} isAnimationActive={false}>
-                {items.map((entry) => (
-                  <Cell
-                    key={entry.name}
-                    fill={entry.negative ? "var(--danger)" : "var(--brand)"}
-                    fillOpacity={entry.negative ? 0.85 : 0.85}
-                  />
-                ))}
-              </Bar>
-            </BarChart>
-          </SafeChartBox>
+        {dumbbellItems.length > 0 ? (
+          <CoreUiTactileDumbbell
+            items={dumbbellItems}
+            actualLabel="结余为正"
+            baselineLabel="负余额缺口"
+            inversionLabel="负余额风险"
+            columnLabel="渠道"
+            rightColumnLabel="余粮 / 缺口 · 净额"
+            formatValue={(v) => money(v)}
+            formatAxis={formatAxisMoney}
+            showTotals
+            feel="fluid"
+            emptyText={emptyText}
+          />
         ) : (
           <div className="flex h-56 items-center justify-center text-xs text-muted-foreground">{emptyText}</div>
         )}
       </div>
-    </KineticCard>
+    </UiCraftCard>
   )
 })
 

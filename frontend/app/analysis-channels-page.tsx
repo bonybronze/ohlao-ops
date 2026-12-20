@@ -340,12 +340,15 @@ export default function AnalysisChannelsPage() {
                     <TableCell className="text-right font-mono text-sm tabular-nums">{money(ch.customer_revenue, { precise: true })}</TableCell>
                     <TableCell className="text-right font-mono text-sm tabular-nums">{money(ch.channel_cost, { precise: true })}</TableCell>
                     <TableCell className={cn("text-right font-mono text-sm font-semibold tabular-nums", ch.channel_margin < 0 ? "text-danger" : "text-success")}>
-                      <div className="flex flex-col items-end gap-1">
+                      <div className="flex flex-col items-end gap-1.5">
                         <span>{money(ch.channel_margin, { precise: true })}</span>
-                        <span className="h-1.5 w-24 overflow-hidden rounded-full bg-muted/60">
+                        <span className="h-[2.5px] w-24 overflow-hidden rounded-full bg-muted/55" aria-hidden="true">
                           <span
-                            className={cn("block h-full rounded-full", ch.channel_margin < 0 ? "bg-danger/70" : "bg-success/75")}
-                            style={{ width: `${Math.max(Math.round((Math.abs(ch.channel_margin) / maxAbsMargin) * 100), 6)}%` }}
+                            className={cn(
+                              "block h-full rounded-full transition-[width] duration-300 ease-out",
+                              ch.channel_margin < 0 ? "bg-danger/80" : "bg-success/80",
+                            )}
+                            style={{ width: `${Math.max(4, Math.min(100, Math.round((Math.abs(ch.channel_margin) / maxAbsMargin) * 100)))}%` }}
                           />
                         </span>
                       </div>

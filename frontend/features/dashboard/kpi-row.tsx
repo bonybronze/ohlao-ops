@@ -2,6 +2,7 @@
 
 import { memo, useMemo, type ReactNode } from "react"
 import { ArrowUpRight, CircleDollarSign, DollarSign, Scale, ShieldCheck } from "lucide-react"
+import { RollingNumber } from "@/components/charts/kinetic"
 import { Card } from "@/components/ui/card"
 import { RouterSafeLink } from "@/components/ui/router-safe-link"
 import { cn } from "@/lib/utils"
@@ -58,7 +59,7 @@ export const KpiRow = memo(function KpiRow() {
       label: "累计渠道成本",
       to: "/ledger",
       title: "前往经营账本核对历史渠道成本与日结",
-      value: <span className="font-mono">{money(totalCost)}</span>,
+      value: <RollingNumber value={money(totalCost)} />,
       icon: DollarSign,
       footer: (
         <span className="text-muted-foreground">
@@ -72,7 +73,7 @@ export const KpiRow = memo(function KpiRow() {
       title: failed > 0 ? "直达异常渠道列表排查报错" : "查看全部上游渠道监控卡片",
       value: (
         <span className="inline-flex items-baseline gap-1 font-mono">
-          <span>{active}</span>
+          <RollingNumber value={String(active)} />
           <span className="text-sm font-normal text-muted-foreground">/ {total}</span>
         </span>
       ),
@@ -97,9 +98,10 @@ export const KpiRow = memo(function KpiRow() {
       to: "/scheduler?tab=rates",
       title: "前往分组运营 · 倍率守卫核对上游倍率变动与倒挂风险",
       value: (
-        <span className={cn("font-mono", todayChangeCount > 0 ? "text-danger" : "text-foreground")}>
-          {todayChangeCount}
-        </span>
+        <RollingNumber
+          value={String(todayChangeCount)}
+          className={cn(todayChangeCount > 0 ? "text-danger" : "text-foreground")}
+        />
       ),
       icon: ArrowUpRight,
       footer: (
@@ -113,17 +115,15 @@ export const KpiRow = memo(function KpiRow() {
       to: billingReady ? "/analysis" : "/channels",
       title: billingReady ? "前往经营总览核对今日营收、成本与毛利" : "管理已接入上游渠道",
       value: billingReady ? (
-        <span
+        <RollingNumber
+          value={todaySpread > 0 ? `+${money(todaySpread)}` : money(todaySpread)}
           className={cn(
-            "font-mono",
             todaySpread < 0 ? "text-danger" : todaySpread > 0 ? "text-success" : "text-foreground",
           )}
-        >
-          {todaySpread > 0 ? `+${money(todaySpread)}` : money(todaySpread)}
-        </span>
+        />
       ) : (
         <span className="inline-flex items-baseline gap-1">
-          <span className="font-mono">{total}</span>
+          <RollingNumber value={String(total)} />
           <span className="font-sans text-sm font-medium text-muted-foreground">个上游</span>
         </span>
       ),
@@ -156,7 +156,7 @@ export const KpiRow = memo(function KpiRow() {
               </span>
             </div>
             <p className="mt-2 font-mono text-[2rem] font-semibold leading-none tracking-[-0.03em] text-foreground tabular-nums">
-              {money(totalBalance)}
+              <RollingNumber value={money(totalBalance)} />
             </p>
           </div>
           <CircleDollarSign className="mt-0.5 size-4 shrink-0 text-muted-foreground/55 transition-colors group-hover:text-foreground/80" />
@@ -171,7 +171,7 @@ export const KpiRow = memo(function KpiRow() {
                 billingReady && todayRevenue > 0 ? "text-success" : "text-foreground",
               )}
             >
-              {billingReady ? money(todayRevenue) : "—"}
+              {billingReady ? <RollingNumber value={money(todayRevenue)} /> : "—"}
             </p>
             <p className="mt-0.5 truncate text-[0.75rem] text-muted-foreground/85">
               {billingReady
@@ -187,7 +187,7 @@ export const KpiRow = memo(function KpiRow() {
                 todayTotalCost > 0 ? "text-warning" : "text-foreground",
               )}
             >
-              {money(todayTotalCost)}
+              <RollingNumber value={money(todayTotalCost)} />
             </p>
             <p className="mt-0.5 truncate text-[0.75rem] text-muted-foreground/85">
               {todayTotalCost > 0 ? "按渠道余额扣减统计" : "今日暂无扣减"}
@@ -230,16 +230,16 @@ export const KpiRow = memo(function KpiRow() {
               </div>
               <div className="space-y-1.5">
                 {k.dots ? (
-                  <div className="flex h-[3px] w-full overflow-hidden rounded-full bg-muted/80" aria-hidden="true">
+                  <div className="flex h-[2.5px] w-full overflow-hidden rounded-full bg-muted/65" aria-hidden="true">
                     {active > 0 && total > 0 ? (
                       <span
-                        className="h-full bg-success/85 transition-[width] duration-300"
+                        className="h-full bg-success/85 transition-[width] duration-300 ease-out"
                         style={{ width: `${Math.min(100, (active / total) * 100)}%` }}
                       />
                     ) : null}
                     {failed > 0 && total > 0 ? (
                       <span
-                        className="h-full bg-danger/85 transition-[width] duration-300"
+                        className="h-full bg-danger/85 transition-[width] duration-300 ease-out"
                         style={{ width: `${Math.min(100, (failed / total) * 100)}%` }}
                       />
                     ) : null}
