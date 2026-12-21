@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -24,12 +25,70 @@ type newAPIKeyVerification struct {
 	Code      string `json:"code,omitempty"`
 }
 
+var openNewAPISupplyDB = openNewAPIInstanceDBForDSN
+
 type newAPISupplySite struct {
-	verification *newAPIKeyVerification
-	challenge    *newAPIKeyVerification
-	client       *newAPIAdminClient
-	channels     []ownedSiteNewAPIChannel
-	stats        map[int64]supplyOffer
+	verification     *newAPIKeyVerification
+	challenge        *newAPIKeyVerification
+	client           *newAPIAdminClient
+	db               *sql.DB
+	channels         []ownedSiteNewAPIChannel
+	groupRatios      map[string]float64
+	groupRatiosKnown bool
+	stats            map[int64]supplyOffer
+}
+
+func formatSupplyRateLabel(v float64) string {
+	return strconv.FormatFloat(v, 'f', -1, 64)
+}
+
+func loadNewAPIGroupRatiosFromAPI(ctx context.Context, client *newAPIAdminClient) (map[string]float64, bool) {
+	out := map[string]float64{}
+	if client == nil {
+		return out, false
+	}
+	_, env, err := client.doJSON(ctx, http.MethodGet, "/api/option/", nil, true)
+	if err != nil || !env.Success {
+		return out, false
+	}
+	var items []struct {
+		Key   string `json:"key"`
+		Value string `json:"value"`
+	}
+	if json.Unmarshal(env.Data, &items) != nil {
+		return out, false
+	}
+	for _, item := range items {
+		if item.Key != "GroupRatio" {
+			continue
+		}
+		trimmed := strings.TrimSpace(item.Value)
+		if trimmed == "" {
+			return out, true
+		}
+		var ratioMap map[string]any
+		if json.Unmarshal([]byte(trimmed), &ratioMap) != nil {
+			return out, false
+		}
+		for name, val := range ratioMap {
+			g := strings.TrimSpace(name)
+			if g == "" || strings.Contains(g, ",") {
+				continue
+			}
+			switch v := val.(type) {
+			case float64:
+				if v > 0 {
+					out[g] = v
+				}
+			case string:
+				if parsed, pErr := strconv.ParseFloat(strings.TrimSpace(v), 64); pErr == nil && parsed > 0 {
+					out[g] = parsed
+				}
+			}
+		}
+		return out, true
+	}
+	return out, true
 }
 
 func splitNewAPIList(value string) []string {
@@ -55,13 +114,20 @@ func (s *newAPISupplySite) groups(ctx context.Context, db *gorm.DB) ([]OHLaoGrou
 	}
 	members := map[string][]ownedSiteNewAPIChannel{}
 	// Empty groups aren't present on any channel. Older compatible APIs may only expose channels.
-	if s.client.cred.Mode == "api" {
+	for name := range s.groupRatios {
+		if name != "" && !strings.Contains(name, ",") {
+			members[name] = nil
+		}
+	}
+	if s.client.cred.HasAPI() {
 		_, env, err := s.client.doJSON(ctx, http.MethodGet, "/api/group/", nil, true)
 		var names []string
 		if err == nil && json.Unmarshal(env.Data, &names) == nil {
 			for _, g := range names {
 				if g != "" && !strings.Contains(g, ",") {
-					members[g] = nil
+					if _, exists := members[g]; !exists {
+						members[g] = nil
+					}
 				}
 			}
 		}
@@ -104,10 +170,19 @@ func (s *newAPISupplySite) groups(ctx context.Context, db *gorm.DB) ([]OHLaoGrou
 		row.UniqueProviders = len(hosts)
 		row.SingleProviderRisk = len(row.Coverage.Missing) > 0 || row.Coverage.Pending
 		// Public pricing reflects the caller's group. Only a confirmed net floor includes private discounts.
+		defaultRate := s.groupRatios[name]
+		if defaultRate <= 0 && name == "default" && s.groupRatiosKnown {
+			defaultRate = 1.0
+		}
+		row.SellRate = defaultRate
 		floor := ct.NetFloor
 		row.Pricing = supplyPricing{Mode: "manual", ManualRate: floor, EffectiveRate: floor, ConservativeRate: floor, selectedNet: floor, conservativeNet: floor}
 		if floor <= 0 {
-			row.Pricing.Reason = "请确认包含用户专属折扣的最低净售价倍率"
+			if defaultRate > 0 {
+				row.Pricing.Reason = fmt.Sprintf("已读取 NewAPI 组默认倍率 %s×；请核对是否含客户专属折扣后点击保存规则", formatSupplyRateLabel(defaultRate))
+			} else {
+				row.Pricing.Reason = "请确认包含用户专属折扣的最低净售价倍率"
+			}
 		}
 		rows = append(rows, row)
 	}
@@ -116,10 +191,44 @@ func (s *newAPISupplySite) groups(ctx context.Context, db *gorm.DB) ([]OHLaoGrou
 }
 
 func (s *newAPISupplySite) telemetry(ctx context.Context) map[int64]supplyOffer {
-	if s.client.cred.Mode != "api" {
+	now := time.Now()
+	if s.db != nil {
+		rows, err := s.db.QueryContext(ctx, `
+			SELECT channel_id,
+			       count(*),
+			       sum(CASE WHEN type = 2 THEN 1 ELSE 0 END),
+			       max(created_at)
+			FROM logs
+			WHERE created_at >= $1 AND created_at <= $2 AND type IN (2, 5) AND channel_id > 0
+			GROUP BY channel_id
+		`, now.Add(-24*time.Hour).Unix(), now.Unix())
+		if err == nil {
+			defer rows.Close()
+			stats := map[int64]supplyOffer{}
+			for rows.Next() {
+				var chID, total, okCount, lastUnix int64
+				if scanErr := rows.Scan(&chID, &total, &okCount, &lastUnix); scanErr != nil || chID <= 0 || total <= 0 {
+					continue
+				}
+				pct := float64(okCount) * 100 / float64(total)
+				offer := supplyOffer{
+					Samples: int(total),
+					Success: &pct,
+				}
+				if lastUnix > 0 {
+					ts := time.Unix(lastUnix, 0)
+					offer.LastRequestAt = &ts
+				}
+				stats[chID] = offer
+			}
+			if rows.Err() == nil {
+				return stats
+			}
+		}
+	}
+	if !s.client.cred.HasAPI() {
 		return nil
 	}
-	now := time.Now()
 	stats := map[int64]supplyOffer{}
 	success := map[int64]int{}
 	for _, typ := range []int{2, 5} {
@@ -293,8 +402,9 @@ func newAPISupply(c *gin.Context, d *Deps, action string) {
 		fail(c, 409, errors.New("请在对应主站操作"))
 		return
 	}
-	write := action != "groups" && action != "preview"
-	if write {
+	remoteWrite := action == "enroll" || action == "promote"
+	localWrite := action == "contract" || action == "withdraw"
+	if remoteWrite || localWrite {
 		supplyMu.Lock()
 		defer supplyMu.Unlock()
 	}
@@ -309,7 +419,7 @@ func newAPISupply(c *gin.Context, d *Deps, action string) {
 		return
 	}
 	writable, reason := canWriteNewAPISite(cred)
-	if write && !writable {
+	if remoteWrite && !writable {
 		fail(c, 403, errors.New(reason))
 		return
 	}
@@ -342,16 +452,41 @@ func newAPISupply(c *gin.Context, d *Deps, action string) {
 		return
 	}
 	s := newAPISupplySite{client: newNewAPIAdminClient(id, cred, nil), verification: in.Verification}
-	if cred.Mode == "api" {
-		s.channels, err = s.client.listChannels(ctx, newAPIQuotaPerUnit)
-	} else {
-		conn, connectErr := openNewAPIInstanceDBForDSN(ctx, cred.DSN)
-		if connectErr != nil {
-			fail(c, 502, errors.New("NewAPI 数据库连接失败"))
-			return
+	sourceMode := cred.Mode
+	if cred.HasDB() {
+		conn, connectErr := openNewAPISupplyDB(ctx, cred.DSN)
+		if connectErr == nil {
+			s.db = conn
+			s.channels, _, err = loadNewAPIChannelsFromDB(ctx, conn)
+			if err == nil {
+				s.groupRatios, s.groupRatiosKnown = loadNewAPIGroupRatiosFromDB(ctx, conn)
+				if cred.HasAPI() {
+					sourceMode = "hybrid"
+				} else {
+					sourceMode = "db"
+				}
+			}
+		} else {
+			err = connectErr
 		}
-		snapshot, readErr := loadOwnedSiteNewAPISnapshot(ctx, conn, id, site.Name)
-		s.channels, err = snapshot.Channels, readErr
+		if err != nil && cred.HasAPI() {
+			s.db = nil
+			s.channels, err = s.client.listChannels(ctx, newAPIQuotaPerUnit)
+			if err == nil {
+				if action == "groups" {
+					s.groupRatios, s.groupRatiosKnown = loadNewAPIGroupRatiosFromAPI(ctx, s.client)
+				}
+				sourceMode = "api"
+			}
+		}
+	} else {
+		s.channels, err = s.client.listChannels(ctx, newAPIQuotaPerUnit)
+		if err == nil {
+			if action == "groups" {
+				s.groupRatios, s.groupRatiosKnown = loadNewAPIGroupRatiosFromAPI(ctx, s.client)
+			}
+			sourceMode = "api"
+		}
 	}
 	if err != nil {
 		fail(c, 502, errors.New("NewAPI 渠道清单读取失败"))
@@ -363,7 +498,13 @@ func newAPISupply(c *gin.Context, d *Deps, action string) {
 		return
 	}
 	if action == "groups" {
-		c.JSON(200, gin.H{"data": gin.H{"groups": rows, "can_write": writable, "reason": reason}})
+		c.JSON(200, gin.H{"data": gin.H{
+			"groups":            rows,
+			"can_write":         writable,
+			"can_save_contract": true,
+			"source_mode":       sourceMode,
+			"reason":            reason,
+		}})
 		return
 	}
 	var target OHLaoGroupEconomicsRow

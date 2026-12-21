@@ -116,6 +116,11 @@ type OwnedSite struct {
 	CollectorSecretCipher     string               `gorm:"size:4096" json:"-"`
 	CollectorEnabled          bool                 `gorm:"default:false" json:"collector_enabled"`
 	CollectorSecretConfigured bool                 `gorm:"-" json:"collector_secret_configured"`
+	CollectorAPIConfigured    bool                 `gorm:"-" json:"collector_api_configured"`
+	CollectorDBConfigured     bool                 `gorm:"-" json:"collector_db_configured"`
+	CollectorAuthKind         string               `gorm:"-" json:"collector_auth_kind,omitempty"`
+	CollectorUserID           string               `gorm:"-" json:"collector_user_id,omitempty"`
+	CollectorUsername         string               `gorm:"-" json:"collector_username,omitempty"`
 	LastStatus                *int                 `json:"last_status,omitempty"`
 	LastLatencyMS             *int64               `json:"last_latency_ms,omitempty"`
 	LastCheckedAt             *time.Time           `json:"last_checked_at,omitempty"`

@@ -1,8 +1,9 @@
-import { ArrowRight, Database, ShieldCheck } from "lucide-react"
+import { ArrowRight, Database, Server, ShieldCheck } from "lucide-react"
 import { Link } from "react-router-dom"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import { openMainInstanceConfigDialog, useOptionalAddOwnedSite } from "@/lib/add-owned-site-context"
 
 export function Sub2APIRequiredNotice({
   feature,
@@ -11,6 +12,7 @@ export function Sub2APIRequiredNotice({
   feature: string
   description?: string
 }) {
+  const addOwnedSite = useOptionalAddOwnedSite()
   return (
     <Card className="ops-surface rounded-[var(--ui-panel-radius)] border py-0">
       <CardContent className="flex flex-col items-center justify-center gap-3 px-6 py-12 text-center">
@@ -20,7 +22,7 @@ export function Sub2APIRequiredNotice({
         <div className="space-y-1">
           <h2 className="text-base font-semibold text-foreground">{`${feature}需接入主站数据源`}</h2>
           <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">
-            {description || "当前为「纯上游监控模式」；接入 Sub2API 主站后解锁全部功能。"}
+            {description || "当前为「纯上游监控模式」；接入 Sub2API 主站或添加 NewAPI 实例后即可解锁对应联动能力。"}
           </p>
         </div>
         <div className="flex flex-wrap items-center justify-center gap-2">
@@ -32,13 +34,37 @@ export function Sub2APIRequiredNotice({
           </Badge>
         </div>
         <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
-          <Button asChild size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs">
-            <Link to="/settings">
-              <Database className="size-3.5" />
-              前往配置主站联动
-              <ArrowRight className="size-3.5" />
-            </Link>
-          </Button>
+          {addOwnedSite ? (
+            <>
+              <Button
+                type="button"
+                size="sm"
+                className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+                onClick={() => openMainInstanceConfigDialog()}
+              >
+                <Database className="size-3.5" />
+                配置 Sub2API 主站
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+                onClick={addOwnedSite.openAddSite}
+              >
+                <Server className="size-3.5" />
+                添加 NewAPI 实例
+              </Button>
+            </>
+          ) : (
+            <Button asChild size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs">
+              <Link to="/settings">
+                <Database className="size-3.5" />
+                前往配置主站联动
+                <ArrowRight className="size-3.5" />
+              </Link>
+            </Button>
+          )}
           <Button
             asChild
             variant="outline"

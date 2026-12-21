@@ -171,6 +171,11 @@ export interface OwnedSite {
   billing_urls?: string
   collector_enabled: boolean
   collector_secret_configured: boolean
+  collector_api_configured?: boolean
+  collector_db_configured?: boolean
+  collector_auth_kind?: "token" | "password" | "" | string
+  collector_user_id?: string
+  collector_username?: string
   last_status?: number | null
   last_latency_ms?: number | null
   last_checked_at?: string | null

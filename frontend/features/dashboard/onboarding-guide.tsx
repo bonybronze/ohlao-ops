@@ -1,11 +1,12 @@
 import { useState } from "react"
-import { ArrowRight, BellRing, CheckCircle2, Database, Plus, Sparkles, Wand2, X } from "lucide-react"
+import { BellRing, CheckCircle2, Database, Plus, Server, Sparkles, Wand2, X } from "lucide-react"
 import { Link } from "react-router-dom"
 import { UiBadge } from "@ai-design-system/react/core"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { QuickBootstrapDialog } from "@/components/monitor/quick-bootstrap-dialog"
 import { useAddChannel } from "@/lib/add-channel-context"
+import { openMainInstanceConfigDialog, useOptionalAddOwnedSite } from "@/lib/add-owned-site-context"
 import { useChannels, useNotificationChannels, useSystemCapabilities } from "@/lib/queries"
 import { safeStorageGet, safeStorageSet } from "@/lib/utils"
 
@@ -17,6 +18,7 @@ function readDismissed() {
 
 export function OnboardingGuide() {
   const { openAdd } = useAddChannel()
+  const addOwnedSite = useOptionalAddOwnedSite()
   const channels = useChannels()
   const notifies = useNotificationChannels()
   const capabilities = useSystemCapabilities()
@@ -71,15 +73,32 @@ export function OnboardingGuide() {
     {
       title: "3. 可选：接入主站联动",
       done: sub2Connected,
-      detail: sub2Connected ? "已连接主站数据库" : "接主站解锁守护、调度与对账。",
+      detail: sub2Connected ? "已连接 Sub2API 主站" : "按你的网关直接接入 Sub2API 或 NewAPI 主站，解锁实时监控、调控与日结。",
       action: (
-        <Button asChild size="sm" variant="outline" className="h-8 gap-1.5 text-xs">
-          <Link to="/settings">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="h-8 gap-1.5 text-xs"
+            onClick={() => openMainInstanceConfigDialog()}
+          >
             <Database className="size-3.5" />
-            {sub2Connected ? "查看设置" : "按需接入"}
-            <ArrowRight className="size-3" />
-          </Link>
-        </Button>
+            {sub2Connected ? "编辑 Sub2API" : "配置 Sub2API"}
+          </Button>
+          {addOwnedSite ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-8 gap-1.5 text-xs"
+              onClick={addOwnedSite.openAddSite}
+            >
+              <Server className="size-3.5" />
+              添加 NewAPI
+            </Button>
+          ) : null}
+        </div>
       ),
     },
   ]

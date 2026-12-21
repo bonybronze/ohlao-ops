@@ -282,7 +282,7 @@ func collectOwnedPool(ctx context.Context, d *Deps, site *storage.OwnedSite) (*o
 		if strings.TrimSpace(secret) != "" {
 			if snap, err := collectNewAPIPool(ctx, site, kind, baseURL, secret); err == nil {
 				return snap, nil
-			} else if cred := parseNewAPISiteCredential(site, secret, baseURL); cred.Mode == "api" {
+			} else if cred := parseNewAPISiteCredential(site, secret, baseURL); cred.HasAPI() {
 				return nil, err
 			}
 		}
@@ -609,7 +609,7 @@ func emptyOwnedPoolSnapshot(site *storage.OwnedSite, errText string) *ownedPoolS
 
 func collectNewAPIPool(ctx context.Context, site *storage.OwnedSite, kind, baseURL, secret string) (*ownedPoolSnapshot, error) {
 	cred := parseNewAPISiteCredential(site, secret, baseURL)
-	if cred.Mode != "api" || cred.BaseURL == "" {
+	if !cred.HasAPI() {
 		return nil, fmt.Errorf("NewAPI pool requires Admin API credentials")
 	}
 	client := newNewAPIAdminClient(site.ID, cred, sharedOutboundClient(15*time.Second))
@@ -701,7 +701,7 @@ func collectNewAPIAccountLedger(
 	gatewayBillingErr error,
 ) (*ownedPoolAccountLedger, error) {
 	cred := parseNewAPISiteCredential(site, secret, baseURL)
-	if cred.Mode != "api" || cred.BaseURL == "" {
+	if !cred.HasAPI() {
 		return nil, fmt.Errorf("NewAPI account ledger requires Admin API credentials")
 	}
 	client := newNewAPIAdminClient(site.ID, cred, sharedOutboundClient(15*time.Second))

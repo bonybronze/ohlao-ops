@@ -3,6 +3,7 @@ package api
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -54,6 +55,8 @@ func TestNewAPISupplyLifecycle(t *testing.T) {
 					respond(gin.H{"scope": in.Scope, "method": in.Method, "proof_token": "single-use-test"})
 				case r.URL.Path == "/api/group/":
 					respond([]string{"retail", "vip", "empty"})
+				case r.URL.Path == "/api/option/":
+					respond([]gin.H{{"key": "GroupRatio", "value": `{"retail":1.2,"vip":0.8}`}})
 				case r.URL.Path == "/api/channel/" && r.Method == "GET":
 					respond(gin.H{"items": channels, "total": len(channels)})
 				case r.URL.Path == "/api/channel/" && r.Method == "POST":
@@ -263,5 +266,117 @@ func TestNewAPISupplyLifecycle(t *testing.T) {
 				t.Fatal("duplicate writes")
 			}
 		})
+	}
+}
+
+func TestNewAPISupplyReadOnlyContractSaveAndGroupRatio(t *testing.T) {
+	t.Setenv("SUB2API_DATABASE_DSN", "")
+	t.Setenv("SUB2API_SCHEDULER_WRITE_DISABLED", "false")
+	d, _, _ := newQuickBootstrapTestDeps(t)
+
+	extDB, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer extDB.Close()
+	for _, stmt := range []string{
+		`CREATE TABLE channels (id INTEGER PRIMARY KEY, name TEXT, type INTEGER, "group" TEXT, status INTEGER, priority INTEGER, base_url TEXT, key TEXT, models TEXT)`,
+		`CREATE TABLE options (key TEXT PRIMARY KEY, value TEXT)`,
+		`CREATE TABLE logs (id INTEGER PRIMARY KEY, created_at INTEGER, type INTEGER, channel_id INTEGER)`,
+		`INSERT INTO channels (id, name, type, "group", status, priority, base_url, key, models) VALUES (10, 'MainGLM', 1, 'default,vip', 1, 5, 'https://up.example', 'sk-secret-1', 'glm-5,qwen-max')`,
+		`INSERT INTO options (key, value) VALUES ('GroupRatio', '{"default":1.0,"vip":1.35}')`,
+		fmt.Sprintf(`INSERT INTO logs (id, created_at, type, channel_id) VALUES (1, %d, 2, 10), (2, %d, 2, 10), (3, %d, 5, 10)`, time.Now().Unix()-60, time.Now().Unix()-30, time.Now().Unix()-10),
+	} {
+		if _, err := extDB.Exec(stmt); err != nil {
+			t.Fatalf("exec %q: %v", stmt, err)
+		}
+	}
+
+	origOpen := openNewAPISupplyDB
+	openNewAPISupplyDB = func(ctx context.Context, dsn string) (*sql.DB, error) { return extDB, nil }
+	defer func() { openNewAPISupplyDB = origOpen }()
+
+	encrypted, err := d.Cipher.Encrypt(`{"mode":"db","dsn":"postgres://ro:pass@127.0.0.1:5432/newapi?sslmode=disable"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	site := storage.OwnedSite{
+		Name:                  "NewAPI-RO",
+		SiteRole:              "site",
+		SiteKind:              "newapi",
+		URL:                   "https://newapi-ro.example",
+		Enabled:               true,
+		CollectorSecretCipher: encrypted,
+	}
+	if err := d.OwnedSites.Create(&site); err != nil {
+		t.Fatal(err)
+	}
+
+	r := gin.New()
+	registerOwnedSites(r.Group("/api"), d)
+
+	// 1. GET groups in PG read-only mode should return GroupRatio sell_rate, can_write=false, can_save_contract=true.
+	req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/owned-sites/%d/newapi/supply/groups", site.ID), nil)
+	req.Header.Set("X-OPS-Instance", ownedInstanceID(site.ID))
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("groups status=%d body=%s", w.Code, w.Body.String())
+	}
+	var groupsResp struct {
+		Data struct {
+			Groups          []OHLaoGroupEconomicsRow `json:"groups"`
+			CanWrite        bool                     `json:"can_write"`
+			CanSaveContract bool                     `json:"can_save_contract"`
+			SourceMode      string                   `json:"source_mode"`
+			Reason          string                   `json:"reason"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &groupsResp); err != nil {
+		t.Fatal(err)
+	}
+	if groupsResp.Data.CanWrite || !groupsResp.Data.CanSaveContract || groupsResp.Data.SourceMode != "db" {
+		t.Fatalf("unexpected read-only flags: %+v", groupsResp.Data)
+	}
+	var vipRow OHLaoGroupEconomicsRow
+	for _, g := range groupsResp.Data.Groups {
+		if g.GroupName == "vip" {
+			vipRow = g
+		}
+	}
+	if vipRow.GroupID == 0 || vipRow.SellRate != 1.35 || !strings.Contains(vipRow.Pricing.Reason, "1.35") {
+		t.Fatalf("expected vip sell_rate 1.35 with hint, got %+v", vipRow)
+	}
+
+	// 2. Local contract save MUST succeed (200) even in PG read-only mode.
+	contractBody, _ := json.Marshal(gin.H{
+		"group_id":         vipRow.GroupID,
+		"group_name":       "vip",
+		"manual_sell_rate": 1.25,
+		"required_models":  []string{"glm-5"},
+	})
+	req = httptest.NewRequest(http.MethodPost, fmt.Sprintf("/api/owned-sites/%d/newapi/supply/contract", site.ID), bytes.NewReader(contractBody))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-OPS-Instance", ownedInstanceID(site.ID))
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("contract save in PG read-only mode failed: status=%d body=%s", w.Code, w.Body.String())
+	}
+
+	// 3. Remote gateway enroll MUST still be blocked (403) in PG read-only mode.
+	enrollBody, _ := json.Marshal(gin.H{
+		"group_id":   vipRow.GroupID,
+		"group_name": "vip",
+		"source":     "7:vip",
+		"channel_id": 7,
+	})
+	req = httptest.NewRequest(http.MethodPost, fmt.Sprintf("/api/owned-sites/%d/newapi/supply/enroll", site.ID), bytes.NewReader(enrollBody))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-OPS-Instance", ownedInstanceID(site.ID))
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 for remote enroll in PG read-only mode, got %d body=%s", w.Code, w.Body.String())
 	}
 }

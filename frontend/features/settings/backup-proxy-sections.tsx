@@ -19,7 +19,9 @@ import type {
   SystemConfig,
 } from "@/lib/api-types";
 import { relativeTime } from "@/lib/format";
-import type { AccountingSourceStatus, QueryState } from "@/lib/queries";
+import { openMainInstanceConfigDialog, useOptionalAddOwnedSite } from "@/lib/add-owned-site-context";
+import { useOptionalOpsWorkspace } from "@/lib/ops-workspace-context";
+import { useSystemCapabilities, type AccountingSourceStatus, type QueryState } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import {
   compactPath,
@@ -74,6 +76,11 @@ export function SettingsBackupProxySections({
   const [preflight, setPreflight] = useState<AccountingSourcePreflightReport | null>(null);
   const [preflightError, setPreflightError] = useState<string | null>(null);
   const internalEmails = form.accounting.internalUserEmails ?? [];
+  const capabilities = useSystemCapabilities();
+  const workspace = useOptionalOpsWorkspace();
+  const addOwnedSite = useOptionalAddOwnedSite();
+  const sub2Active = Boolean(capabilities.data?.sub2api_configured || capabilities.data?.sub2api_connected || accountingSource.data?.connected);
+  const newapiInstances = (workspace?.instances ?? []).filter((item) => item.kind === "newapi");
 
   async function handleRunDBPreflight() {
     setPreflightBusy(true);
@@ -173,31 +180,69 @@ export function SettingsBackupProxySections({
                 <div className="flex items-center gap-2">
                   <Database className="size-4 text-success" />
                   <div>
-                    <p className="text-sm font-medium text-foreground">账务数据源状态</p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">主站 Sub2API 连接在顶部“编辑实例”维护。</p>
+                    <p className="text-sm font-medium text-foreground">
+                      {!sub2Active && newapiInstances.length > 0 ? "主站数据源状态（NewAPI 模式）" : "主站数据源状态"}
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {!sub2Active && newapiInstances.length > 0
+                        ? `当前已接入 ${newapiInstances.length} 个 NewAPI 实例，可在顶部切换实例或直接新增实例。`
+                        : "支持接入 Sub2API 主站或添加独立 NewAPI 实例。"}
+                    </p>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Button
                     type="button"
                     size="sm"
                     variant="outline"
                     className="h-7 gap-1 px-2.5 text-xs"
-                    disabled={preflightBusy}
-                    onClick={() => void handleRunDBPreflight()}
+                    onClick={() => openMainInstanceConfigDialog()}
                   >
-                    <ShieldCheck className={cn("size-3.5", preflightBusy && "animate-pulse")} />
-                    {preflightBusy ? "自检中..." : "只读权限自检"}
+                    <Database className="size-3.5" />
+                    {sub2Active ? "编辑 Sub2API 连接" : "配置 Sub2API"}
                   </Button>
-                  <Badge variant="outline" className={accountingSource.data?.connected ? "border-success/30 text-success" : "border-warning/30 text-warning"}>
-                    {accountingSource.data?.connected ? "已连接" : "未连接"}
-                  </Badge>
+                  {addOwnedSite ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-7 gap-1 px-2.5 text-xs"
+                      onClick={addOwnedSite.openAddSite}
+                    >
+                      <Server className="size-3.5" />
+                      添加 NewAPI 实例
+                    </Button>
+                  ) : null}
+                  {sub2Active ? (
+                    <>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-7 gap-1 px-2.5 text-xs"
+                        disabled={preflightBusy}
+                        onClick={() => void handleRunDBPreflight()}
+                      >
+                        <ShieldCheck className={cn("size-3.5", preflightBusy && "animate-pulse")} />
+                        {preflightBusy ? "自检中..." : "只读权限自检"}
+                      </Button>
+                      <Badge variant="outline" className={accountingSource.data?.connected ? "border-success/30 text-success" : "border-warning/30 text-warning"}>
+                        {accountingSource.data?.connected ? "已连接" : "未连接"}
+                      </Badge>
+                    </>
+                  ) : (
+                    <Badge variant="outline" className={newapiInstances.length > 0 ? "border-success/30 text-success" : "text-muted-foreground"}>
+                      {newapiInstances.length > 0 ? `NewAPI × ${newapiInstances.length}` : "纯上游监控模式"}
+                    </Badge>
+                  )}
                 </div>
               </div>
-              <div className="mt-3 grid gap-2 rounded-md border border-border/60 bg-muted/15 px-3 py-2 text-xs text-muted-foreground sm:grid-cols-2">
-                <span>当前连接：{accountingSource.data?.host ? `${accountingSource.data.host}:${accountingSource.data.port}` : "—"}</span>
-                <span>最新客户用量：{accountingSource.data?.latest_usage_at ? relativeTime(accountingSource.data.latest_usage_at) : "—"}</span>
-              </div>
+              {sub2Active ? (
+                <div className="mt-3 grid gap-2 rounded-md border border-border/60 bg-muted/15 px-3 py-2 text-xs text-muted-foreground sm:grid-cols-2">
+                  <span>当前连接：{accountingSource.data?.host ? `${accountingSource.data.host}:${accountingSource.data.port}` : "—"}</span>
+                  <span>最新客户用量：{accountingSource.data?.latest_usage_at ? relativeTime(accountingSource.data.latest_usage_at) : "—"}</span>
+                </div>
+              ) : null}
               {preflightError ? (
                 <p role="alert" className="mt-2.5 rounded-md border border-danger/30 bg-danger/5 px-3 py-2 text-xs text-danger">
                   {preflightError}

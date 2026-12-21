@@ -276,16 +276,23 @@ func getOwnedSiteNewAPIAnalysis(c *gin.Context, d *Deps) {
 	defer cancel()
 
 	var raw rawNewAPIAnalysisData
-	if cred.Mode == "api" {
+	if cred.HasDB() {
+		db, dbErr := openNewAPIInstanceDBForDSN(ctx, cred.DSN)
+		if dbErr == nil {
+			raw, err = loadNewAPIAnalysisDataFromDB(ctx, db, dr)
+		} else {
+			err = dbErr
+		}
+		if err == nil && cred.HasAPI() {
+			raw.SourceMode = "hybrid"
+		}
+		if err != nil && cred.HasAPI() {
+			client := newNewAPIAdminClient(site.ID, cred, sharedOutboundClient(20*time.Second))
+			raw, err = client.loadAnalysisData(ctx, dr)
+		}
+	} else {
 		client := newNewAPIAdminClient(site.ID, cred, sharedOutboundClient(20*time.Second))
 		raw, err = client.loadAnalysisData(ctx, dr)
-	} else {
-		db, dbErr := openNewAPIInstanceDBForDSN(ctx, cred.DSN)
-		if dbErr != nil {
-			fail(c, http.StatusServiceUnavailable, dbErr)
-			return
-		}
-		raw, err = loadNewAPIAnalysisDataFromDB(ctx, db, dr)
 	}
 	if err != nil {
 		fail(c, http.StatusServiceUnavailable, err)
@@ -1056,8 +1063,66 @@ func getOwnedSiteNewAPIStatus(c *gin.Context, d *Deps) {
 	var logEvents []newAPIAdminLogRow
 	sourceMode := cred.Mode
 	version := ""
+	loadedFromDB := false
 
-	if cred.Mode == "api" {
+	if cred.HasDB() {
+		db, dbErr := openNewAPIInstanceDBForDSN(ctx, cred.DSN)
+		if dbErr == nil {
+			if snap, sErr := loadOwnedSiteNewAPISnapshot(ctx, db, site.ID, site.Name); sErr == nil {
+				qRows, qErr := db.QueryContext(ctx, `
+					select id, coalesce(created_at, 0), coalesce(type, 0), coalesce(channel_id, 0), coalesce(channel_name, ''),
+					       coalesce(model_name, ''), coalesce(use_time, 0), coalesce(completion_tokens, 0)
+					from logs
+					where created_at >= $1 and created_at <= $2 and type in (2, 5)
+					order by id desc
+					limit 5000
+				`, startUnix, endUnix)
+				if qErr == nil {
+					var dbEvents []newAPIAdminLogRow
+					for qRows.Next() {
+						var ev newAPIAdminLogRow
+						if scanErr := qRows.Scan(&ev.ID, &ev.CreatedAt, &ev.Type, &ev.ChannelID, &ev.ChannelName, &ev.ModelName, &ev.UseTime, &ev.CompletionTokens); scanErr != nil {
+							qErr = scanErr
+							break
+						}
+						dbEvents = append(dbEvents, ev)
+					}
+					if qErr == nil {
+						qErr = qRows.Err()
+					}
+					_ = qRows.Close()
+					if qErr == nil {
+						channels = snap.Channels
+						logEvents = dbEvents
+						loadedFromDB = true
+						if cred.HasAPI() {
+							sourceMode = "hybrid"
+						} else {
+							sourceMode = "db"
+						}
+					} else {
+						err = qErr
+					}
+				} else {
+					err = qErr
+				}
+			} else {
+				err = sErr
+			}
+		} else {
+			err = dbErr
+		}
+	}
+
+	if !loadedFromDB {
+		if !cred.HasAPI() {
+			if err == nil {
+				err = errors.New("NewAPI 数据库读取失败")
+			}
+			fail(c, http.StatusServiceUnavailable, err)
+			return
+		}
+		sourceMode = "api"
 		client := newNewAPIAdminClient(site.ID, cred, sharedOutboundClient(15*time.Second))
 		quotaPerUnit, ver := client.fetchStatus(ctx)
 		version = ver
@@ -1077,45 +1142,6 @@ func getOwnedSiteNewAPIStatus(c *gin.Context, d *Deps) {
 			r.Type = 5
 			logEvents = append(logEvents, r)
 		}
-	} else {
-		db, dbErr := openNewAPIInstanceDBForDSN(ctx, cred.DSN)
-		if dbErr != nil {
-			fail(c, http.StatusServiceUnavailable, dbErr)
-			return
-		}
-		snap, sErr := loadOwnedSiteNewAPISnapshot(ctx, db, site.ID, site.Name)
-		if sErr != nil {
-			fail(c, http.StatusServiceUnavailable, sErr)
-			return
-		}
-		channels = snap.Channels
-		qRows, qErr := db.QueryContext(ctx, `
-			select id, coalesce(created_at, 0), coalesce(type, 0), coalesce(channel_id, 0), coalesce(channel_name, ''),
-			       coalesce(model_name, ''), coalesce(use_time, 0), coalesce(completion_tokens, 0)
-			from logs
-			where created_at >= $1 and created_at <= $2 and type in (2, 5)
-			order by id desc
-			limit 5000
-		`, startUnix, endUnix)
-		if qErr != nil {
-			fail(c, http.StatusServiceUnavailable, qErr)
-			return
-		}
-		for qRows.Next() {
-			var ev newAPIAdminLogRow
-			if scanErr := qRows.Scan(&ev.ID, &ev.CreatedAt, &ev.Type, &ev.ChannelID, &ev.ChannelName, &ev.ModelName, &ev.UseTime, &ev.CompletionTokens); scanErr != nil {
-				_ = qRows.Close()
-				fail(c, http.StatusServiceUnavailable, scanErr)
-				return
-			}
-			logEvents = append(logEvents, ev)
-		}
-		if rowsErr := qRows.Err(); rowsErr != nil {
-			_ = qRows.Close()
-			fail(c, http.StatusServiceUnavailable, rowsErr)
-			return
-		}
-		_ = qRows.Close()
 	}
 
 	type bucketAcc struct {

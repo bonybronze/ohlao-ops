@@ -102,7 +102,7 @@ export function NewAPIStatusWorkspace({ site }: { site: OwnedSite }) {
         status={
           data ? (
             <Badge variant="outline" className="border-brand/30 bg-brand/10 text-brand">
-              NewAPI · {data.source_mode === "api" ? "Admin API" : "PG 直连"}
+              NewAPI · {data.source_mode === "hybrid" ? "API + PG 双通道" : data.source_mode === "api" ? "Admin API" : "PG 只读"}
               {data.version ? ` (${data.version})` : ""}
             </Badge>
           ) : null

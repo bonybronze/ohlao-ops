@@ -23,7 +23,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import { relativeTime } from "@/lib/format"
 import { cn } from "@/lib/utils"
-import type { useAccountingSourceStatus } from "@/lib/queries"
+import { useSystemCapabilities, type useAccountingSourceStatus } from "@/lib/queries"
 import type {
   AppVersion,
   CaptchaConfig,
@@ -69,7 +69,10 @@ export function SettingsBasicOverviewSections({
   captchas: CaptchaConfig[]
   backupInfo?: SystemBackupStatus
 }) {
-  const { isDual } = useOpsWorkspace()
+  const { isDual, instances } = useOpsWorkspace()
+  const capabilities = useSystemCapabilities()
+  const sub2Active = Boolean(capabilities.data?.sub2api_configured || capabilities.data?.sub2api_connected || accountingSource?.connected)
+  const newapiCount = (instances ?? []).filter((item) => item.kind === "newapi").length
   const activeUpdateState = versionInfo?.update_status?.state
   const isUpdateRunning = Boolean(
     selfUpdating ||
@@ -407,17 +410,29 @@ export function SettingsBasicOverviewSections({
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
                   <Database className="size-3.5 text-brand" />
-                  Sub2API 账务数据源
+                  {!sub2Active && newapiCount > 0 ? "主站数据源（NewAPI）" : "Sub2API 账务数据源"}
                 </span>
                 <Badge
                   variant="outline"
-                  className={accountingSource?.connected ? "border-success/35 bg-success/10 text-success" : "border-warning/35 bg-warning/10 text-warning"}
+                  className={
+                    accountingSource?.connected || (!sub2Active && newapiCount > 0)
+                      ? "border-success/35 bg-success/10 text-success"
+                      : "border-warning/35 bg-warning/10 text-warning"
+                  }
                 >
-                  {accountingSource?.connected ? "已连接" : "未连接"}
+                  {!sub2Active && newapiCount > 0
+                    ? `已接入 ${newapiCount} 个实例`
+                    : accountingSource?.connected
+                      ? "已连接"
+                      : "未连接"}
                 </Badge>
               </div>
               <p className="truncate font-mono text-xs text-muted-foreground">
-                {accountingSource?.host ? `${accountingSource.host}:${accountingSource.port}` : "待配置主库连接"}
+                {!sub2Active && newapiCount > 0
+                  ? "使用独立 NewAPI 实例数据源，无需配置 Sub2API 主库"
+                  : accountingSource?.host
+                    ? `${accountingSource.host}:${accountingSource.port}`
+                    : "按需接入 Sub2API 或 NewAPI 主站"}
               </p>
             </button>
 
@@ -622,6 +637,8 @@ export function SettingsNotifyPolicySection({
   systemScope: SystemSettingScope
   updateNotifications: (patch: Partial<SystemNotificationsConfig>) => void
 }) {
+  const capabilities = useSystemCapabilities()
+  const showSub2SubscriptionAlerts = !capabilities.data || Boolean(capabilities.data.sub2api_configured || capabilities.data.sub2api_connected)
   return (
     <SectionCard
       icon={<Bell className="size-4 text-warning" />}
@@ -717,6 +734,8 @@ export function SettingsNotifyPolicySection({
             }
           />
         </Field>
+        {showSub2SubscriptionAlerts ? (
+          <>
         <Field
           label="每日剩余提醒百分比"
           description="Sub2API 订阅每日剩余额度低于该百分比时提醒，0 为关闭。"
@@ -830,7 +849,13 @@ export function SettingsNotifyPolicySection({
             }
           />
         </Field>
-        <div className="col-span-full grid gap-3 border-t border-border/60 pt-4 md:grid-cols-3">
+          </>
+        ) : (
+          <p className="col-span-full rounded-md border border-border/60 bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
+            当前未接入 Sub2API 主站，已自动收起 Sub2API 专属订阅额度告警阈值项。
+          </p>
+        )}
+        <div className={cn("col-span-full grid gap-3 border-t border-border/60 pt-4", showSub2SubscriptionAlerts ? "md:grid-cols-3" : "md:grid-cols-2")}>
           <InlineSwitch
             id="balance-low-alert"
             label="余额不足提醒"
@@ -845,13 +870,15 @@ export function SettingsNotifyPolicySection({
             checked={form.notifications.balanceBurnRateEnabled}
             onCheckedChange={(balanceBurnRateEnabled) => updateNotifications({ balanceBurnRateEnabled })}
           />
-          <InlineSwitch
-            id="active-group-balance-alert"
-            label="在用分组额度提醒"
-            description="只检查状态为 active 的 Sub2API 订阅分组。"
-            checked={form.notifications.activeGroupBalanceRiskEnabled}
-            onCheckedChange={(activeGroupBalanceRiskEnabled) => updateNotifications({ activeGroupBalanceRiskEnabled })}
-          />
+          {showSub2SubscriptionAlerts ? (
+            <InlineSwitch
+              id="active-group-balance-alert"
+              label="在用分组额度提醒"
+              description="只检查状态为 active 的 Sub2API 订阅分组。"
+              checked={form.notifications.activeGroupBalanceRiskEnabled}
+              onCheckedChange={(activeGroupBalanceRiskEnabled) => updateNotifications({ activeGroupBalanceRiskEnabled })}
+            />
+          ) : null}
         </div>
         <div className="col-span-full grid gap-3 border-t border-border/60 pt-4 sm:grid-cols-2 xl:grid-cols-4">
           <CompactNumberField

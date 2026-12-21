@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react"
 import { Navigate, useSearchParams } from "react-router-dom"
-import { AlertTriangle, Database, KeyRound, Plus, RefreshCw } from "lucide-react"
+import { AlertTriangle, Database, KeyRound, Plus, RefreshCw, Settings2 } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/ui/page-header"
 import { RouteViewTabs } from "@/components/ui/route-view-tabs"
+import { EmptyState } from "@/components/ui/state-feedback"
 import {
   Select,
   SelectContent,
@@ -34,9 +35,10 @@ import {
   splitLines,
   toDateTimeLocal,
 } from "@/lib/form-parsers"
+import { useOptionalAddOwnedSite } from "@/lib/add-owned-site-context"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import { usePageCommands, type PageContextCommand } from "@/lib/page-context-actions"
-import { useChannels, useSystemCapabilities } from "@/lib/queries"
+import { useChannels, useOwnedSites, useSystemCapabilities } from "@/lib/queries"
 import { useManualRefreshTick } from "@/lib/refresh-context"
 import { useManualRefresh } from "@/lib/use-manual-refresh"
 import { cn } from "@/lib/utils"
@@ -73,11 +75,23 @@ export default function ChannelKeysPage() {
   return <ChannelKeyWorkspace key={selectedInstanceID} />
 }
 
+function channelSupportsKeyManagement(ch?: Channel | null): boolean {
+  if (!ch) return false
+  return ch.type === "newapi" || ch.type === "sub2api" || ch.type === "third_party_relay"
+}
+
 function ChannelKeyWorkspace() {
-  const { isMainInstance } = useOpsWorkspace()
+  const { isMainInstance, selectedInstanceID } = useOpsWorkspace()
+  const addOwnedSite = useOptionalAddOwnedSite()
+  const ownedSites = useOwnedSites()
   const capabilities = useSystemCapabilities()
   const sub2Connected = capabilities.data?.sub2api_connected === true
   const mainSub2Enabled = isMainInstance && sub2Connected
+  const currentNewAPISite = useMemo(() => {
+    if (!selectedInstanceID.startsWith("site:")) return null
+    const id = Number(selectedInstanceID.slice(5))
+    return (ownedSites.data ?? []).find((s) => s.id === id) ?? null
+  }, [ownedSites.data, selectedInstanceID])
   const workspaceEnabled = true
 
   const [searchParams, setSearchParams] = useSearchParams()
@@ -103,8 +117,13 @@ function ChannelKeyWorkspace() {
     if (paramChannelID > 0 && channelList.some((c) => c.id === paramChannelID)) {
       return paramChannelID
     }
-    return channelList[0].id
+    return (channelList.find(channelSupportsKeyManagement) ?? channelList[0]).id
   }, [channelList, paramChannelID])
+  const selectedChannelObj = useMemo(
+    () => channelList.find((c) => c.id === selectedChannelID) ?? null,
+    [channelList, selectedChannelID],
+  )
+  const selectedChannelSupportsKeys = channelSupportsKeyManagement(selectedChannelObj)
 
   const [rawWorkspace, setWorkspace] = useState<ChannelKeyWorkspaceResponse | null>(null)
   const workspace = useMemo(() => {
@@ -242,24 +261,26 @@ function ChannelKeyWorkspace() {
   useEffect(() => {
     setRevealedKeys({})
     setSelectedKeyIDs([])
-    if (workspaceEnabled && selectedChannelID != null) {
+    if (workspaceEnabled && selectedChannelID != null && selectedChannelSupportsKeys) {
       void loadWorkspace(selectedChannelID, false)
     } else {
       setWorkspace(null)
+      setError(null)
+      setLoading(false)
     }
-  }, [loadWorkspace, workspaceEnabled, selectedChannelID])
+  }, [loadWorkspace, workspaceEnabled, selectedChannelID, selectedChannelSupportsKeys])
 
   useEffect(() => {
     if (manualRefreshTick === lastManualTickRef.current) return
     lastManualTickRef.current = manualRefreshTick
-    if (workspaceEnabled && selectedChannelID != null) {
+    if (workspaceEnabled && selectedChannelID != null && selectedChannelSupportsKeys) {
       void loadWorkspace(selectedChannelID, false)
     }
-  }, [manualRefreshTick, loadWorkspace, workspaceEnabled, selectedChannelID])
+  }, [manualRefreshTick, loadWorkspace, workspaceEnabled, selectedChannelID, selectedChannelSupportsKeys])
 
   const { refreshing: manualRefreshing, triggerRefresh } = useManualRefresh({
     onRefresh: async () => {
-      if (selectedChannelID != null && workspaceEnabled) {
+      if (selectedChannelID != null && workspaceEnabled && selectedChannelSupportsKeys) {
         await loadWorkspace(selectedChannelID, false)
       }
     },
@@ -1127,21 +1148,37 @@ function ChannelKeyWorkspace() {
   return (
     <div className="space-y-4">
       {!mainSub2Enabled ? (
-        <div className="rounded-[var(--ui-radius)] border border-brand/25 bg-brand/5 px-3 py-2 text-xs text-muted-foreground">
-          {!isMainInstance ? (
-            <>
-              在此管理上游密钥，支持直接在行尾点击「关联」认领已有 NewAPI 渠道或一键推送新建渠道；如需按销售组批量审批补位，也可前往智能调控选择销售组并核对货源。
-              {workspace?.newapi_source_mode === "db" ? (
-                <span className="ml-1.5 font-medium text-success">已启用 PostgreSQL 只读自动匹配。</span>
-              ) : workspace?.newapi_key_read_blocked ? (
-                <span className="ml-1.5 text-foreground/80">
-                  当前 NewAPI 禁止 Admin API 直读 Key，可在实例设置补充 PostgreSQL 只读 DSN 开启全自动匹配。
-                </span>
-              ) : null}
-            </>
-          ) : (
-            "在此管理上游密钥。接入主站时，请前往智能调控，选择销售组并核对货源。"
-          )}
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--ui-radius)] border border-brand/25 bg-brand/5 px-3 py-2 text-xs text-muted-foreground">
+          <div className="min-w-0 flex-1">
+            {!isMainInstance ? (
+              <>
+                在此管理上游密钥，支持直接在行尾点击「关联」认领已有 NewAPI 渠道或一键推送新建渠道；如需按销售组批量审批补位，也可前往智能调控选择销售组并核对货源。
+                {workspace?.newapi_source_mode === "hybrid" ? (
+                  <span className="ml-1.5 font-medium text-success">已启用 Admin API + PostgreSQL 只读双通道（支持全自动匹配与一键推送）。</span>
+                ) : workspace?.newapi_source_mode === "db" ? (
+                  <span className="ml-1.5 font-medium text-success">已启用 PostgreSQL 只读自动匹配（补充 Admin API 可解锁一键推送新建渠道）。</span>
+                ) : workspace?.newapi_key_read_blocked ? (
+                  <span className="ml-1.5 text-foreground/80">
+                    当前 NewAPI 禁止 Admin API 直读 Key，可在实例设置补充 PostgreSQL 只读 DSN 开启全自动匹配。
+                  </span>
+                ) : null}
+              </>
+            ) : (
+              "在此管理上游密钥。接入主站时，请前往智能调控，选择销售组并核对货源。"
+            )}
+          </div>
+          {!isMainInstance && currentNewAPISite && addOwnedSite && (workspace?.newapi_key_read_blocked || !workspace?.newapi_can_write) ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-7 shrink-0 gap-1 bg-background/85 px-2.5 text-xs"
+              onClick={() => addOwnedSite.openEditSite(currentNewAPISite)}
+            >
+              <Settings2 className="size-3.5" />
+              {workspace?.newapi_key_read_blocked ? "补充 PG 只读 DSN" : "补充 Admin API"}
+            </Button>
+          ) : null}
         </div>
       ) : null}
       <PageHeader
@@ -1175,7 +1212,7 @@ function ChannelKeyWorkspace() {
         }
         onRefresh={() => void triggerRefresh()}
         refreshing={manualRefreshing}
-        refreshDisabled={!selectedChannelID}
+        refreshDisabled={!selectedChannelID || !selectedChannelSupportsKeys}
         actions={
           <>
             <Button
@@ -1183,7 +1220,7 @@ function ChannelKeyWorkspace() {
               variant="outline"
               size="sm"
               className="h-8 shrink-0 gap-1.5 rounded-[var(--ui-radius)] text-xs"
-              disabled={!selectedChannelID || syncingRates || loading}
+              disabled={!selectedChannelID || !selectedChannelSupportsKeys || syncingRates || loading}
               onClick={() => selectedChannelID && void loadWorkspace(selectedChannelID, true)}
             >
               <RefreshCw className={cn("size-3.5", syncingRates && "animate-spin")} />
@@ -1193,7 +1230,7 @@ function ChannelKeyWorkspace() {
               type="button"
               size="sm"
               className="h-8 shrink-0 gap-1.5 rounded-[var(--ui-radius)] text-xs"
-              disabled={!selectedChannelID || !workspace}
+              disabled={!selectedChannelID || !selectedChannelSupportsKeys || !workspace}
               onClick={openCreateDialog}
             >
               <Plus className="size-3.5" />
@@ -1215,6 +1252,28 @@ function ChannelKeyWorkspace() {
         </div>
       ) : null}
 
+      {selectedChannelObj && !selectedChannelSupportsKeys ? (
+        <EmptyState
+          icon={KeyRound}
+          title={`${selectedChannelObj.name} 暂不支持远程密钥管理`}
+          description="当前渠道类型仅提供开放 API 余额或模型目录采集，上游站点未暴露密钥增删查改接口；请选择 Sub2API、NewAPI 或支持管理密钥的第三方中转渠道。"
+          action={
+            channelList.some(channelSupportsKeyManagement) ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  const first = channelList.find(channelSupportsKeyManagement)
+                  if (first) handleSelectChannel(String(first.id))
+                }}
+              >
+                切换到支持密钥管理的渠道
+              </Button>
+            ) : undefined
+          }
+        />
+      ) : (
       <ChannelKeysTableCard
         newAPI={!isMainInstance}
         selectedChannelID={selectedChannelID}
@@ -1256,6 +1315,7 @@ function ChannelKeyWorkspace() {
         onOpenBulkDelete={openBulkDeleteDialog}
         onReloadWorkspace={() => selectedChannelID && void loadWorkspace(selectedChannelID, false)}
       />
+      )}
 
       <ChannelKeyFormDialog
         open={keyDialogOpen}
@@ -1304,6 +1364,11 @@ function ChannelKeyWorkspace() {
         item={newAPILinkKey}
         channel={channel}
         workspace={workspace}
+        onConfigureAccess={
+          currentNewAPISite && addOwnedSite && !(workspace?.newapi_write_disabled_reason || "").includes("SUB2API_SCHEDULER_WRITE_DISABLED")
+            ? () => addOwnedSite.openEditSite(currentNewAPISite)
+            : undefined
+        }
         onClose={() => setNewAPILinkKey(null)}
         onUpdated={() => selectedChannelID ? loadWorkspace(selectedChannelID, false) : undefined}
       />

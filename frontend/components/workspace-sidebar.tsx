@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react"
 import { Link, useLocation } from "react-router-dom"
-import { ChevronRight, Keyboard, X } from "lucide-react"
+import { ChevronRight, Database, Keyboard, Server, X } from "lucide-react"
 import { openShortcutHelp } from "@/components/shortcut-help-dialog"
 import { Button } from "@/components/ui/button"
+import { openMainInstanceConfigDialog, useOptionalAddOwnedSite } from "@/lib/add-owned-site-context"
 import {
   Sidebar,
   SidebarContent,
@@ -50,11 +51,26 @@ function readStoredSidebarGroups(): Record<string, boolean> {
   }
 }
 
+const GATEWAY_REQUIRED_PATHS = new Set([
+  "/autopilot",
+  "/runtime",
+  "/status",
+  "/analysis",
+  "/analysis/channels",
+  "/ledger",
+])
+
 export function WorkspaceSidebar() {
   const location = useLocation()
   const { setOpenMobile, state, isMobile } = useSidebar()
-  const { isMainInstance, showOverview } = useOpsWorkspace()
-  const available = (item: { path: string }) => workspaceRouteAvailable(item.path, isMainInstance, showOverview)
+  const { isMainInstance, selectedInstanceID, showOverview } = useOpsWorkspace()
+  const addOwnedSite = useOptionalAddOwnedSite()
+  const isUnconfigured = selectedInstanceID === "unconfigured"
+  const available = (item: { path: string }) => {
+    if (!workspaceRouteAvailable(item.path, isMainInstance, showOverview)) return false
+    if (isUnconfigured && GATEWAY_REQUIRED_PATHS.has(item.path)) return false
+    return true
+  }
   const isIconCollapsed = state === "collapsed" && !isMobile
   const isMac = useMemo(
     () => typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || ""),
@@ -141,15 +157,31 @@ export function WorkspaceSidebar() {
       </SidebarHeader>
       <SidebarContent className="px-2.5 py-2.5 group-data-[collapsible=icon]:px-0">
         <nav id="ops-navigation" aria-label="主导航" className="space-y-4 group-data-[collapsible=icon]:space-y-2">
-          {workspaceNavigationGroups.map((group) => (
+          {workspaceNavigationGroups.map((group) => {
+            const groupItems = group.items
+              .map((item) => {
+                const visibleChildren = item.children ? item.children.filter(available) : undefined
+                const selfVisible = available(item)
+                if (!selfVisible && (!visibleChildren || visibleChildren.length === 0)) {
+                  return null
+                }
+                return {
+                  ...item,
+                  resolvedPath: selfVisible ? item.path : (visibleChildren?.[0]?.path ?? item.path),
+                  visibleChildren,
+                }
+              })
+              .filter((item): item is NonNullable<typeof item> => item !== null)
+            if (groupItems.length === 0) return null
+            return (
             <div key={group.label}>
               <p className="mb-1.5 px-2.5 text-[0.6875rem] font-semibold tracking-[0.06em] text-muted-foreground/75 group-data-[collapsible=icon]:hidden">{group.label}</p>
               <SidebarMenu className="gap-0.5 group-data-[collapsible=icon]:items-center">
-                {group.items.filter(available).map((item) => {
-                  const hasChildren = Boolean(item.children && item.children.length > 0)
+                {groupItems.map((item) => {
+                  const hasChildren = Boolean(item.visibleChildren && item.visibleChildren.length > 0)
                   const inSection = activeSection === item.path
                   const normalizedPath = workspaceSidebarSubPath(location.pathname)
-                  const matchedChild = item.children?.some((sub) => sub.path === normalizedPath) ?? false
+                  const matchedChild = item.visibleChildren?.some((sub) => sub.path === normalizedPath) ?? false
                   const isOpen = hasChildren && (inSection || Boolean(expandedGroups[item.path]))
                   return (
                     <SidebarMenuItem key={item.path} className="group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:w-full group-data-[collapsible=icon]:justify-center">
@@ -163,7 +195,7 @@ export function WorkspaceSidebar() {
                         )}
                       >
                         <Link
-                          to={item.path}
+                          to={item.resolvedPath}
                           aria-current={inSection && !hasChildren ? "page" : undefined}
                           onClick={() => {
                             if (hasChildren) {
@@ -218,7 +250,7 @@ export function WorkspaceSidebar() {
                       ) : null}
                       {hasChildren && isOpen ? (
                         <SidebarMenuSub className="mx-3.5 mt-0.5 gap-0.5 border-l border-sidebar-border/75 py-0.5 pl-2.5 pr-0">
-                          {item.children!.filter(available).map((sub) => {
+                          {item.visibleChildren!.map((sub) => {
                             const subActive = normalizedPath === sub.path
                             return (
                               <SidebarMenuSubItem key={sub.path}>
@@ -241,7 +273,44 @@ export function WorkspaceSidebar() {
                 })}
               </SidebarMenu>
             </div>
-          ))}
+            )
+          })}
+          {isUnconfigured ? (
+            <div className="mx-1 rounded-lg border border-dashed border-border/80 bg-muted/25 p-2.5 text-[11px] leading-relaxed text-muted-foreground group-data-[collapsible=icon]:hidden">
+              <p className="font-medium text-foreground">纯上游监控模式</p>
+              <p className="mt-0.5">接入 Sub2API 或 NewAPI 主站后自动解锁实时监控、智能调控、经营分析与日结。</p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-6 gap-1 px-2 text-[11px]"
+                  onClick={() => {
+                    setOpenMobile(false)
+                    openMainInstanceConfigDialog()
+                  }}
+                >
+                  <Database className="size-3" />
+                  配 Sub2API
+                </Button>
+                {addOwnedSite ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-6 gap-1 px-2 text-[11px]"
+                    onClick={() => {
+                      setOpenMobile(false)
+                      addOwnedSite.openAddSite()
+                    }}
+                  >
+                    <Server className="size-3" />
+                    加 NewAPI
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
         </nav>
       </SidebarContent>
       <SidebarFooter className="hidden border-t border-sidebar-border/60 px-2.5 pb-2.5 pt-2 group-data-[collapsible=icon]:hidden md:block">

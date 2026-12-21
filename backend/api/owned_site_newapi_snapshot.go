@@ -63,6 +63,49 @@ type newAPISiteCredential struct {
 	DSN         string `json:"dsn,omitempty"`
 }
 
+func (c newAPISiteCredential) HasAPIAuth() bool {
+	return c.AccessToken != "" || (c.Username != "" && c.Password != "")
+}
+
+func (c newAPISiteCredential) HasAPI() bool {
+	return c.BaseURL != "" && c.HasAPIAuth()
+}
+
+func (c newAPISiteCredential) HasDB() bool {
+	return c.DSN != ""
+}
+
+func (c newAPISiteCredential) AuthKind() string {
+	if c.AccessToken != "" {
+		return "token"
+	}
+	if c.Username != "" && c.Password != "" {
+		return "password"
+	}
+	return ""
+}
+
+const newAPIMinimalReadOnlyGrantSQL = `CREATE ROLE ops_readonly WITH LOGIN PASSWORD 'CHANGE_ME_STRONG_PASSWORD';
+GRANT USAGE ON SCHEMA public TO ops_readonly;
+GRANT SELECT ON TABLE channels, options, logs, users, tokens TO ops_readonly;
+ALTER ROLE ops_readonly SET default_transaction_read_only = on;`
+
+type newAPIDBPreflightResult struct {
+	OK              bool     `json:"ok"`
+	CheckedTables   int      `json:"checked_tables"`
+	Issues          []string `json:"issues,omitempty"`
+	MinimalGrantSQL string   `json:"minimal_grant_sql"`
+}
+
+type newAPIConnectionChannelCheck struct {
+	Configured bool     `json:"configured"`
+	OK         bool     `json:"ok"`
+	Error      string   `json:"error,omitempty"`
+	Version    string   `json:"version,omitempty"`
+	TablesOK   int      `json:"tables_ok,omitempty"`
+	Issues     []string `json:"issues,omitempty"`
+}
+
 type ownedSiteNewAPISnapshot struct {
 	GeneratedAt         time.Time                    `json:"generated_at"`
 	Source              ohlaoSourceState             `json:"source"`
@@ -157,48 +200,136 @@ func normalizeNewAPISiteBaseURL(raw string) string {
 	return strings.TrimRight(u.String(), "/")
 }
 
-func parseNewAPISiteCredential(site *storage.OwnedSite, secret string, overrideURL string) newAPISiteCredential {
+func parseRawNewAPISiteCredential(secret string) newAPISiteCredential {
 	trimmed := strings.TrimSpace(secret)
 	cred := newAPISiteCredential{}
-	if trimmed != "" {
-		if strings.HasPrefix(trimmed, "{") {
-			if err := json.Unmarshal([]byte(trimmed), &cred); err == nil {
-				cred.Mode = strings.ToLower(strings.TrimSpace(cred.Mode))
-				cred.BaseURL = normalizeNewAPISiteBaseURL(cred.BaseURL)
-				cred.UserID = strings.TrimSpace(cred.UserID)
-				cred.AccessToken = strings.TrimSpace(cred.AccessToken)
-				cred.Username = strings.TrimSpace(cred.Username)
-				cred.Password = strings.TrimSpace(cred.Password)
-				cred.DSN = strings.TrimSpace(cred.DSN)
-			}
-		} else if isLikelyPostgresDSN(trimmed) {
-			cred.Mode = "db"
-			cred.DSN = trimmed
-		} else {
-			cred.Mode = "api"
-			if idx := strings.Index(trimmed, ":"); idx > 0 {
-				left := strings.TrimSpace(trimmed[:idx])
-				right := strings.TrimSpace(trimmed[idx+1:])
-				if isAllDigits(left) && right != "" {
-					cred.UserID = left
-					cred.AccessToken = right
-				} else {
-					cred.AccessToken = trimmed
-				}
+	if trimmed == "" {
+		return cred
+	}
+	if strings.HasPrefix(trimmed, "{") {
+		if err := json.Unmarshal([]byte(trimmed), &cred); err == nil {
+			cred.Mode = strings.ToLower(strings.TrimSpace(cred.Mode))
+			cred.BaseURL = normalizeNewAPISiteBaseURL(cred.BaseURL)
+			cred.UserID = strings.TrimSpace(cred.UserID)
+			cred.AccessToken = strings.TrimSpace(cred.AccessToken)
+			cred.Username = strings.TrimSpace(cred.Username)
+			cred.Password = strings.TrimSpace(cred.Password)
+			cred.DSN = strings.TrimSpace(cred.DSN)
+		}
+	} else if isLikelyPostgresDSN(trimmed) {
+		cred.Mode = "db"
+		cred.DSN = trimmed
+	} else {
+		cred.Mode = "api"
+		if idx := strings.Index(trimmed, ":"); idx > 0 {
+			left := strings.TrimSpace(trimmed[:idx])
+			right := strings.TrimSpace(trimmed[idx+1:])
+			if isAllDigits(left) && right != "" {
+				cred.UserID = left
+				cred.AccessToken = right
 			} else {
 				cred.AccessToken = trimmed
 			}
+		} else {
+			cred.AccessToken = trimmed
 		}
 	}
+	return normalizeNewAPICredentialMode(cred)
+}
 
-	if cred.Mode == "" {
+func normalizeNewAPICredentialMode(cred newAPISiteCredential) newAPISiteCredential {
+	hasAPI := cred.HasAPIAuth()
+	hasDB := cred.HasDB()
+	switch {
+	case hasAPI && hasDB:
+		cred.Mode = "hybrid"
+	case hasDB:
+		cred.Mode = "db"
+	case hasAPI:
+		cred.Mode = "api"
+	default:
+		cred.Mode = ""
+	}
+	return cred
+}
+
+func mergeNewAPISiteSecret(existingRaw, incomingRaw string, clearAPI, clearDB bool) string {
+	out := parseRawNewAPISiteCredential(existingRaw)
+	if clearAPI {
+		out.UserID = ""
+		out.AccessToken = ""
+		out.Username = ""
+		out.Password = ""
+	}
+	if clearDB {
+		out.DSN = ""
+	}
+	if strings.TrimSpace(incomingRaw) != "" {
+		in := parseRawNewAPISiteCredential(incomingRaw)
+		if in.BaseURL != "" {
+			out.BaseURL = in.BaseURL
+		}
 		switch {
-		case cred.DSN != "":
-			cred.Mode = "db"
-		case cred.AccessToken != "" || (cred.Username != "" && cred.Password != ""):
-			cred.Mode = "api"
+		case in.AccessToken != "":
+			out.AccessToken = in.AccessToken
+			if in.UserID != "" {
+				out.UserID = in.UserID
+			}
+			out.Username = ""
+			out.Password = ""
+		case in.Username != "" && in.Password != "":
+			out.Username = in.Username
+			out.Password = in.Password
+			out.AccessToken = ""
+			out.UserID = ""
+		case in.UserID != "" && out.AccessToken != "":
+			out.UserID = in.UserID
+		case in.Username != "" && out.Password != "":
+			out.Username = in.Username
+		}
+		if in.DSN != "" {
+			out.DSN = in.DSN
 		}
 	}
+	out = normalizeNewAPICredentialMode(out)
+	if out.Mode == "" {
+		return ""
+	}
+	raw, err := json.Marshal(out)
+	if err != nil {
+		return ""
+	}
+	return string(raw)
+}
+
+func populateOwnedSiteCredentialMeta(d *Deps, site *storage.OwnedSite) {
+	if site == nil {
+		return
+	}
+	site.CollectorSecretConfigured = site.CollectorSecretCipher != ""
+	site.CollectorAPIConfigured = false
+	site.CollectorDBConfigured = false
+	site.CollectorAuthKind = ""
+	site.CollectorUserID = ""
+	site.CollectorUsername = ""
+	if !isNewAPIFamilyOwnedSiteKind(site.SiteKind) || site.CollectorSecretCipher == "" || d == nil || d.Cipher == nil {
+		return
+	}
+	decrypted, err := d.Cipher.Decrypt(site.CollectorSecretCipher)
+	if err != nil {
+		return
+	}
+	cred := parseRawNewAPISiteCredential(decrypted)
+	site.CollectorAPIConfigured = cred.HasAPIAuth()
+	site.CollectorDBConfigured = cred.HasDB()
+	site.CollectorAuthKind = cred.AuthKind()
+	site.CollectorUserID = cred.UserID
+	site.CollectorUsername = cred.Username
+}
+
+func parseNewAPISiteCredential(site *storage.OwnedSite, secret string, overrideURL string) newAPISiteCredential {
+	trimmed := strings.TrimSpace(secret)
+	cred := parseRawNewAPISiteCredential(trimmed)
 
 	// Backward compatibility: fallback to process-level NEWAPI_DATABASE_DSN only when per-site secret is empty.
 	if cred.Mode == "" && trimmed == "" {
@@ -269,10 +400,10 @@ func resolveNewAPISiteCredential(d *Deps, site *storage.OwnedSite, overrideURL, 
 	if cred.Mode == "" {
 		return cred, errors.New("未配置该 NewAPI 实例的数据源凭据，请在编辑实例中填写 Admin API 令牌/账密或 PostgreSQL DSN")
 	}
-	if cred.Mode == "api" && cred.BaseURL == "" {
+	if cred.HasAPIAuth() && cred.BaseURL == "" {
 		return cred, errors.New("NewAPI 实例管理地址为空")
 	}
-	if cred.Mode == "db" && cred.DSN == "" {
+	if (cred.Mode == "db" || cred.Mode == "hybrid") && cred.DSN == "" {
 		return cred, errors.New("NewAPI 实例数据库 DSN 为空")
 	}
 	return cred, nil
@@ -280,15 +411,42 @@ func resolveNewAPISiteCredential(d *Deps, site *storage.OwnedSite, overrideURL, 
 
 func canWriteNewAPISite(cred newAPISiteCredential) (bool, string) {
 	if sub2api.WriteDisabled() {
-		return false, "已开启只读保护（SUB2API_SCHEDULER_WRITE_DISABLED），仅允许查看"
+		return false, "已开启只读保护（SUB2API_SCHEDULER_WRITE_DISABLED），仅允许查看与扫描"
 	}
-	if cred.Mode != "api" {
-		return false, "当前为数据库只读直连模式；在编辑实例中配置 NewAPI Admin API 凭据后即可启用渠道启停、测速与余额刷新"
+	if !cred.HasAPIAuth() {
+		return false, "当前仅配置了 PostgreSQL 只读直连；在编辑实例中补充 NewAPI Admin API 凭据后即可启用渠道启停、测速、余额刷新与推送入池"
 	}
-	if cred.AccessToken == "" && (cred.Username == "" || cred.Password == "") {
-		return false, "缺少有效的 NewAPI 管理员凭据"
+	if cred.BaseURL == "" {
+		return false, "NewAPI 实例管理地址为空，无法执行管理写操作"
 	}
 	return true, ""
+}
+
+func runNewAPIDBPreflight(ctx context.Context, db *sql.DB) newAPIDBPreflightResult {
+	res := newAPIDBPreflightResult{
+		MinimalGrantSQL: newAPIMinimalReadOnlyGrantSQL,
+	}
+	checks := []struct {
+		name  string
+		query string
+	}{
+		{name: "channels", query: `SELECT id, name, type, "group", status, base_url, key, models FROM channels WHERE false`},
+		{name: "options", query: `SELECT key, value FROM options WHERE false`},
+		{name: "logs", query: `SELECT id, created_at, type, channel_id, quota, use_time FROM logs WHERE false`},
+		{name: "users", query: `SELECT id, username, status FROM users WHERE false`},
+		{name: "tokens", query: `SELECT id, status FROM tokens WHERE false`},
+	}
+	for _, chk := range checks {
+		rows, err := db.QueryContext(ctx, chk.query)
+		if err != nil {
+			res.Issues = append(res.Issues, fmt.Sprintf("表 %s 不可读：%s", chk.name, err.Error()))
+			continue
+		}
+		_ = rows.Close()
+		res.CheckedTables++
+	}
+	res.OK = len(res.Issues) == 0 && res.CheckedTables == len(checks)
+	return res
 }
 
 func getOwnedSiteNewAPIInstanceSnapshot(c *gin.Context, d *Deps) {
@@ -317,16 +475,23 @@ func getOwnedSiteNewAPIInstanceSnapshot(c *gin.Context, d *Deps) {
 	defer cancel()
 
 	var snapshot ownedSiteNewAPISnapshot
-	if cred.Mode == "api" {
+	if cred.HasDB() {
+		db, dbErr := openNewAPIInstanceDBForDSN(ctx, cred.DSN)
+		if dbErr == nil {
+			snapshot, err = loadOwnedSiteNewAPISnapshot(ctx, db, id, site.Name)
+		} else {
+			err = dbErr
+		}
+		if err == nil && cred.HasAPI() {
+			snapshot.SourceMode = "hybrid"
+		}
+		if err != nil && cred.HasAPI() {
+			client := newNewAPIAdminClient(site.ID, cred, sharedOutboundClient(15*time.Second))
+			snapshot, err = client.loadSnapshot(ctx, site.ID, site.Name)
+		}
+	} else {
 		client := newNewAPIAdminClient(site.ID, cred, sharedOutboundClient(15*time.Second))
 		snapshot, err = client.loadSnapshot(ctx, site.ID, site.Name)
-	} else {
-		db, dbErr := openNewAPIInstanceDBForDSN(ctx, cred.DSN)
-		if dbErr != nil {
-			fail(c, http.StatusServiceUnavailable, dbErr)
-			return
-		}
-		snapshot, err = loadOwnedSiteNewAPISnapshot(ctx, db, id, site.Name)
 	}
 	if err != nil {
 		fail(c, http.StatusServiceUnavailable, err)
@@ -336,6 +501,39 @@ func getOwnedSiteNewAPIInstanceSnapshot(c *gin.Context, d *Deps) {
 	snapshot.CanWrite = canWrite
 	snapshot.WriteDisabledReason = reason
 	c.JSON(http.StatusOK, gin.H{"data": snapshot})
+}
+
+type testNewAPIConnectionInput struct {
+	SiteURL           string `json:"site_url"`
+	CollectorURL      string `json:"collector_url"`
+	CollectorSecret   string `json:"collector_secret"`
+	ClearCollectorAPI bool   `json:"clear_collector_api"`
+	ClearCollectorDB  bool   `json:"clear_collector_db"`
+}
+
+func testUnsavedNewAPIConnection(c *gin.Context, d *Deps) {
+	var in testNewAPIConnectionInput
+	if err := c.ShouldBindJSON(&in); err != nil {
+		fail(c, http.StatusBadRequest, err)
+		return
+	}
+	tempSite := &storage.OwnedSite{
+		Name:         "NewAPI",
+		URL:          strings.TrimSpace(in.SiteURL),
+		SiteKind:     "newapi",
+		CollectorURL: strings.TrimSpace(in.CollectorURL),
+	}
+	merged := mergeNewAPISiteSecret("", in.CollectorSecret, in.ClearCollectorAPI, in.ClearCollectorDB)
+	cred := parseNewAPISiteCredential(tempSite, merged, in.CollectorURL)
+	if cred.Mode == "" {
+		fail(c, http.StatusBadRequest, errors.New("请先填写 Admin API 凭据或 PostgreSQL 只读 DSN"))
+		return
+	}
+	if cred.HasAPIAuth() && cred.BaseURL == "" {
+		fail(c, http.StatusBadRequest, errors.New("请先填写站点域名或管理端地址"))
+		return
+	}
+	executeNewAPIConnectionTest(c, tempSite, cred)
 }
 
 func testOwnedSiteNewAPIConnection(c *gin.Context, d *Deps) {
@@ -353,48 +551,136 @@ func testOwnedSiteNewAPIConnection(c *gin.Context, d *Deps) {
 		fail(c, http.StatusBadRequest, errors.New("selected site is not NewAPI"))
 		return
 	}
-	var in struct {
-		CollectorURL    string `json:"collector_url"`
-		CollectorSecret string `json:"collector_secret"`
-	}
+	var in testNewAPIConnectionInput
 	if c.Request.ContentLength > 0 {
 		_ = c.ShouldBindJSON(&in)
 	}
-	cred, err := resolveNewAPISiteCredential(d, site, in.CollectorURL, in.CollectorSecret)
+	existingSecret := ""
+	if site.CollectorSecretCipher != "" && d != nil && d.Cipher != nil {
+		if decrypted, decErr := d.Cipher.Decrypt(site.CollectorSecretCipher); decErr == nil {
+			existingSecret = decrypted
+		}
+	}
+	mergedSecret := existingSecret
+	if in.ClearCollectorAPI || in.ClearCollectorDB || strings.TrimSpace(in.CollectorSecret) != "" {
+		mergedSecret = mergeNewAPISiteSecret(existingSecret, in.CollectorSecret, in.ClearCollectorAPI, in.ClearCollectorDB)
+	}
+	overrideURL := strings.TrimSpace(in.CollectorURL)
+	if overrideURL == "" && strings.TrimSpace(in.SiteURL) != "" && strings.TrimSpace(site.CollectorURL) == "" {
+		overrideURL = strings.TrimSpace(in.SiteURL)
+	}
+	cred, err := resolveNewAPISiteCredential(d, site, overrideURL, mergedSecret)
 	if err != nil {
 		fail(c, http.StatusBadRequest, err)
 		return
 	}
+	executeNewAPIConnectionTest(c, site, cred)
+}
+
+func executeNewAPIConnectionTest(c *gin.Context, site *storage.OwnedSite, cred newAPISiteCredential) {
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 15*time.Second)
 	defer cancel()
 
-	var snap ownedSiteNewAPISnapshot
-	if cred.Mode == "api" {
+	var (
+		apiSnap  ownedSiteNewAPISnapshot
+		dbSnap   ownedSiteNewAPISnapshot
+		apiCheck = newAPIConnectionChannelCheck{Configured: cred.HasAPI()}
+		dbCheck  = newAPIConnectionChannelCheck{Configured: cred.HasDB()}
+	)
+
+	if cred.HasAPI() {
 		client := newNewAPIAdminClient(site.ID, cred, sharedOutboundClient(15*time.Second))
-		snap, err = client.loadSnapshot(ctx, site.ID, site.Name)
-	} else {
+		snap, apiErr := client.loadSnapshot(ctx, site.ID, site.Name)
+		if apiErr != nil {
+			apiCheck.Error = apiErr.Error()
+		} else {
+			apiCheck.OK = true
+			apiCheck.Version = snap.Version
+			apiSnap = snap
+		}
+	}
+	if cred.HasDB() {
 		db, dbErr := openNewAPIInstanceDBForDSN(ctx, cred.DSN)
 		if dbErr != nil {
-			fail(c, http.StatusBadGateway, dbErr)
-			return
+			dbCheck.Error = dbErr.Error()
+		} else {
+			preflight := runNewAPIDBPreflight(ctx, db)
+			dbCheck.TablesOK = preflight.CheckedTables
+			dbCheck.Issues = preflight.Issues
+			snap, snapErr := loadOwnedSiteNewAPISnapshot(ctx, db, site.ID, site.Name)
+			if snapErr != nil {
+				dbCheck.Error = snapErr.Error()
+			} else {
+				dbCheck.OK = preflight.OK
+				if !preflight.OK && len(preflight.Issues) > 0 {
+					dbCheck.Error = strings.Join(preflight.Issues, "；")
+				}
+				dbSnap = snap
+			}
 		}
-		snap, err = loadOwnedSiteNewAPISnapshot(ctx, db, site.ID, site.Name)
 	}
-	if err != nil {
-		fail(c, http.StatusBadGateway, err)
+
+	var primarySnap ownedSiteNewAPISnapshot
+	switch {
+	case dbCheck.OK && apiCheck.OK:
+		primarySnap = dbSnap
+		primarySnap.SourceMode = "hybrid"
+		if primarySnap.Version == "" {
+			primarySnap.Version = apiSnap.Version
+		}
+	case dbCheck.OK:
+		primarySnap = dbSnap
+		primarySnap.SourceMode = "db"
+	case apiCheck.OK:
+		primarySnap = apiSnap
+		primarySnap.SourceMode = "api"
+	case dbSnap.Summary.Channels > 0 || dbSnap.Summary.Customers > 0:
+		primarySnap = dbSnap
+		primarySnap.SourceMode = "db"
+	default:
+		errMsg := strings.TrimSpace(apiCheck.Error)
+		if dbCheck.Error != "" {
+			if errMsg != "" {
+				errMsg = fmt.Sprintf("Admin API：%s；PostgreSQL：%s", errMsg, dbCheck.Error)
+			} else {
+				errMsg = dbCheck.Error
+			}
+		}
+		if errMsg == "" {
+			errMsg = "NewAPI 连接测试失败"
+		}
+		fail(c, http.StatusBadGateway, errors.New(errMsg))
 		return
 	}
+
 	canWrite, reason := canWriteNewAPISite(cred)
+	if !apiCheck.OK {
+		canWrite = false
+		if apiCheck.Configured && apiCheck.Error != "" {
+			reason = "Admin API 校验未通过：" + apiCheck.Error
+		}
+	}
+	allConfiguredOK := (!apiCheck.Configured || apiCheck.OK) && (!dbCheck.Configured || dbCheck.OK)
+
 	c.JSON(http.StatusOK, gin.H{"data": gin.H{
-		"ok":                    true,
-		"source_mode":           snap.SourceMode,
-		"version":               snap.Version,
-		"channels":              snap.Summary.Channels,
-		"active_channels":       snap.Summary.ActiveChannels,
-		"customers":             snap.Summary.Customers,
-		"tokens":                snap.Summary.Tokens,
+		"ok":                    allConfiguredOK,
+		"source_mode":           primarySnap.SourceMode,
+		"version":               primarySnap.Version,
+		"channels":              primarySnap.Summary.Channels,
+		"active_channels":       primarySnap.Summary.ActiveChannels,
+		"customers":             primarySnap.Summary.Customers,
+		"tokens":                primarySnap.Summary.Tokens,
 		"can_write":             canWrite,
 		"write_disabled_reason": reason,
+		"api_check":             apiCheck,
+		"db_check":              dbCheck,
+		"capabilities": gin.H{
+			"read_snapshot":   apiCheck.OK || dbCheck.OK,
+			"auto_match_keys": dbCheck.OK,
+			"write_channels":  canWrite,
+			"group_ratios":    dbCheck.OK || apiCheck.OK,
+		},
+		"minimal_grant_sql": newAPIMinimalReadOnlyGrantSQL,
 	}})
 }
 

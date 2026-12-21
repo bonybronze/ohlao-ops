@@ -17,6 +17,7 @@ import (
 
 func registerOwnedSites(g *gin.RouterGroup, d *Deps) {
 	g.GET("/instances/overview", func(c *gin.Context) { getInstanceOverview(c, d) })
+	g.POST("/newapi/test-connection", func(c *gin.Context) { testUnsavedNewAPIConnection(c, d) })
 	gp := g.Group("/owned-sites")
 	gp.GET("", func(c *gin.Context) { listOwnedSites(c, d) })
 	gp.POST("", func(c *gin.Context) { createOwnedSite(c, d) })
@@ -66,6 +67,8 @@ type ownedSiteUpdateInput struct {
 	BillingURLs          *string                       `json:"billing_urls"`
 	CollectorSecret      *string                       `json:"collector_secret"`
 	ClearCollectorSecret *bool                         `json:"clear_collector_secret"`
+	ClearCollectorAPI    *bool                         `json:"clear_collector_api"`
+	ClearCollectorDB     *bool                         `json:"clear_collector_db"`
 	CollectorEnabled     *bool                         `json:"collector_enabled"`
 }
 
@@ -74,6 +77,9 @@ func listOwnedSites(c *gin.Context, d *Deps) {
 	if err != nil {
 		fail(c, http.StatusInternalServerError, err)
 		return
+	}
+	for i := range list {
+		populateOwnedSiteCredentialMeta(d, &list[i])
 	}
 	c.JSON(http.StatusOK, gin.H{"data": list})
 }
@@ -139,7 +145,7 @@ func createOwnedSite(c *gin.Context, d *Deps) {
 		fail(c, http.StatusInternalServerError, err)
 		return
 	}
-	site.CollectorSecretConfigured = site.CollectorSecretCipher != ""
+	populateOwnedSiteCredentialMeta(d, site)
 	c.JSON(http.StatusOK, gin.H{"data": site})
 }
 
@@ -210,8 +216,35 @@ func updateOwnedSite(c *gin.Context, d *Deps) {
 	if in.BillingURLs != nil {
 		site.BillingURLs = normalizeOwnedSiteBillingURLs(*in.BillingURLs)
 	}
+	clearAPI := in.ClearCollectorAPI != nil && *in.ClearCollectorAPI
+	clearDB := in.ClearCollectorDB != nil && *in.ClearCollectorDB
 	if in.ClearCollectorSecret != nil && *in.ClearCollectorSecret {
 		site.CollectorSecretCipher = ""
+	} else if isNewAPIFamilyOwnedSiteKind(site.SiteKind) && (clearAPI || clearDB || (in.CollectorSecret != nil && strings.TrimSpace(*in.CollectorSecret) != "")) {
+		if d.Cipher == nil {
+			fail(c, http.StatusInternalServerError, fmt.Errorf("cipher is not configured"))
+			return
+		}
+		existingSecret := ""
+		if site.CollectorSecretCipher != "" {
+			if decrypted, decErr := d.Cipher.Decrypt(site.CollectorSecretCipher); decErr == nil {
+				existingSecret = decrypted
+			}
+		}
+		incomingSecret := ""
+		if in.CollectorSecret != nil {
+			incomingSecret = strings.TrimSpace(*in.CollectorSecret)
+		}
+		mergedSecret := mergeNewAPISiteSecret(existingSecret, incomingSecret, clearAPI, clearDB)
+		if mergedSecret == "" {
+			site.CollectorSecretCipher = ""
+		} else {
+			site.CollectorSecretCipher, err = d.Cipher.Encrypt(mergedSecret)
+			if err != nil {
+				fail(c, http.StatusInternalServerError, err)
+				return
+			}
+		}
 	} else if in.CollectorSecret != nil && strings.TrimSpace(*in.CollectorSecret) != "" {
 		if d.Cipher == nil {
 			fail(c, http.StatusInternalServerError, fmt.Errorf("cipher is not configured"))
@@ -241,7 +274,7 @@ func updateOwnedSite(c *gin.Context, d *Deps) {
 		fail(c, http.StatusInternalServerError, err)
 		return
 	}
-	site.CollectorSecretConfigured = site.CollectorSecretCipher != ""
+	populateOwnedSiteCredentialMeta(d, site)
 	c.JSON(http.StatusOK, gin.H{"data": site})
 }
 
@@ -315,6 +348,7 @@ func checkOwnedSite(c *gin.Context, d *Deps) {
 	site.LastLatencyMS = latency
 	site.LastCheckedAt = &now
 	site.LastError = errText
+	populateOwnedSiteCredentialMeta(d, site)
 	c.JSON(http.StatusOK, gin.H{"data": site})
 }
 

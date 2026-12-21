@@ -1,8 +1,9 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Loader2, PlugZap } from "lucide-react"
+import { CheckCircle2, Copy, Database, KeyRound, Loader2, PlugZap, RotateCcw, ShieldCheck, Trash2, XCircle } from "lucide-react"
 import { toast } from "sonner"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -49,12 +50,14 @@ interface FormState {
   gateway_bindings: PoolGatewayBinding[]
   collector_secret: string
   collector_enabled: boolean
-  newapi_auth_mode: "token" | "password" | "dsn"
+  newapi_auth_mode: "token" | "password"
   newapi_user_id: string
   newapi_access_token: string
   newapi_username: string
   newapi_password: string
   newapi_dsn: string
+  clear_newapi_api: boolean
+  clear_newapi_db: boolean
 }
 
 type SiteKind =
@@ -180,8 +183,38 @@ const siteKindOptions: Record<SiteKind, {
   },
 }
 
+const NEWAPI_MINIMAL_GRANT_SQL = `CREATE ROLE ops_readonly WITH LOGIN PASSWORD 'CHANGE_ME_STRONG_PASSWORD';
+GRANT USAGE ON SCHEMA public TO ops_readonly;
+GRANT SELECT ON TABLE channels, options, logs, users, tokens TO ops_readonly;
+ALTER ROLE ops_readonly SET default_transaction_read_only = on;`
+
+interface NewAPIConnectionTestResult {
+  ok: boolean
+  source_mode: string
+  version?: string
+  channels: number
+  active_channels: number
+  customers: number
+  can_write: boolean
+  write_disabled_reason?: string
+  api_check?: {
+    configured: boolean
+    ok: boolean
+    error?: string
+    version?: string
+  }
+  db_check?: {
+    configured: boolean
+    ok: boolean
+    error?: string
+    tables_ok?: number
+    issues?: string[]
+  }
+  minimal_grant_sql?: string
+}
+
 const emptyForm: FormState = {
-  site_kind: "sub2api",
+  site_kind: "newapi",
   site_role: "site",
   name: "",
   url: "",
@@ -199,6 +232,8 @@ const emptyForm: FormState = {
   newapi_username: "",
   newapi_password: "",
   newapi_dsn: "",
+  clear_newapi_api: false,
+  clear_newapi_db: false,
 }
 
 export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" }: OwnedSiteFormDialogProps) {
@@ -206,12 +241,16 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
   const [form, setForm] = useState<FormState>(emptyForm)
   const [saving, setSaving] = useState(false)
   const [testingConn, setTestingConn] = useState(false)
+  const [testResult, setTestResult] = useState<NewAPIConnectionTestResult | null>(null)
+  const [testError, setTestError] = useState<string | null>(null)
   const isEdit = Boolean(site)
   const isPool = form.site_role === "pool"
   const isNewAPIFamily = form.site_kind === "newapi" || form.site_kind === "oneapi" || form.site_kind === "veloera"
 
   useEffect(() => {
     if (!open) return
+    setTestResult(null)
+    setTestError(null)
     if (!site) {
       setForm(intent === "pool" ? { ...emptyForm, site_role: "pool", site_kind: "codex2api", name: "", collector_enabled: true } : emptyForm)
       return
@@ -229,16 +268,28 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
       gateway_bindings: site.gateway_bindings ?? [],
       collector_secret: "",
       collector_enabled: Boolean(site.collector_enabled),
-      newapi_auth_mode: "token",
-      newapi_user_id: "1",
+      newapi_auth_mode: site.collector_auth_kind === "password" ? "password" : "token",
+      newapi_user_id: site.collector_user_id || "1",
       newapi_access_token: "",
-      newapi_username: "",
+      newapi_username: site.collector_username || "",
       newapi_password: "",
       newapi_dsn: "",
+      clear_newapi_api: false,
+      clear_newapi_db: false,
     })
   }, [open, site, intent])
 
   const selectedKind = siteKindOptions[form.site_kind]
+
+  const hasSavedAPI = Boolean(site?.collector_api_configured) && !form.clear_newapi_api
+  const hasSavedDB = Boolean(site?.collector_db_configured) && !form.clear_newapi_db
+  const hasDraftAPI =
+    form.newapi_auth_mode === "token"
+      ? Boolean(form.newapi_access_token.trim())
+      : Boolean(form.newapi_username.trim() && form.newapi_password)
+  const hasDraftDB = Boolean(form.newapi_dsn.trim())
+  const effectiveAPI = hasSavedAPI || hasDraftAPI
+  const effectiveDB = hasSavedDB || hasDraftDB
 
   function changeKind(site_kind: SiteKind) {
     const option = siteKindOptions[site_kind]
@@ -262,59 +313,73 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
     if (!isNewAPIFamily) {
       return form.collector_secret.trim()
     }
+    const payload: Record<string, string> = {}
     if (form.newapi_auth_mode === "token") {
       const token = form.newapi_access_token.trim()
-      if (!token) return ""
-      return JSON.stringify({
-        mode: "api",
-        user_id: form.newapi_user_id.trim() || "1",
-        access_token: token,
-      })
-    }
-    if (form.newapi_auth_mode === "password") {
+      const uid = form.newapi_user_id.trim()
+      if (token) {
+        payload.user_id = uid || "1"
+        payload.access_token = token
+      } else if (hasSavedAPI && site?.collector_auth_kind === "token" && uid && uid !== (site.collector_user_id || "")) {
+        payload.user_id = uid
+      }
+    } else {
       const username = form.newapi_username.trim()
       const password = form.newapi_password
-      if (!username || !password) return ""
-      return JSON.stringify({
-        mode: "api",
-        username,
-        password,
-      })
+      if (username && password) {
+        payload.username = username
+        payload.password = password
+      } else if (hasSavedAPI && site?.collector_auth_kind === "password" && username && username !== (site.collector_username || "")) {
+        payload.username = username
+      }
     }
     const dsn = form.newapi_dsn.trim()
-    if (!dsn) return ""
-    return JSON.stringify({
-      mode: "db",
-      dsn,
-    })
+    if (dsn) {
+      payload.dsn = dsn
+    }
+    if (Object.keys(payload).length === 0) return ""
+    const hasAPIInPayload = Boolean(payload.access_token || (payload.username && payload.password))
+    const hasDBInPayload = Boolean(payload.dsn)
+    if (hasAPIInPayload && hasDBInPayload) {
+      payload.mode = "hybrid"
+    } else if (hasDBInPayload && !hasSavedAPI) {
+      payload.mode = "db"
+    } else if (hasAPIInPayload && !hasSavedDB) {
+      payload.mode = "api"
+    }
+    return JSON.stringify(payload)
   }
 
   async function testNewAPIConnection() {
-    if (!site) return
     setTestingConn(true)
+    setTestResult(null)
+    setTestError(null)
     try {
       const serialized = buildSerializedCollectorSecret()
-      const res = await apiFetch<{
-        ok: boolean
-        source_mode: string
-        version?: string
-        channels: number
-        active_channels: number
-        customers: number
-        can_write: boolean
-      }>(`/owned-sites/${site.id}/newapi/test-connection`, {
+      const endpoint = site ? `/owned-sites/${site.id}/newapi/test-connection` : "/newapi/test-connection"
+      const res = await apiFetch<NewAPIConnectionTestResult>(endpoint, {
         method: "POST",
         body: JSON.stringify({
+          site_url: form.url.trim(),
           collector_url: form.collector_url.trim(),
           collector_secret: serialized,
+          clear_collector_api: form.clear_newapi_api,
+          clear_collector_db: form.clear_newapi_db,
         }),
       })
-      const modeText = res.source_mode === "api" ? "Admin API" : "PG 直连"
-      toast.success(
-        `连接成功（${modeText}${res.version ? ` ${res.version}` : ""}）：${res.active_channels}/${res.channels} 渠道启用 · ${res.customers} 客户${res.can_write ? " · 支持写操作" : " · 只读"}`,
-      )
+      setTestResult(res)
+      const modeText = res.source_mode === "hybrid" ? "Admin API + PG 双通道" : res.source_mode === "api" ? "Admin API" : "PG 直连"
+      if (res.ok) {
+        toast.success(
+          `连接成功（${modeText}${res.version ? ` ${res.version}` : ""}）：${res.active_channels}/${res.channels} 渠道启用 · ${res.customers} 客户${res.can_write ? " · 支持写操作" : " · 只读"}`,
+        )
+      } else {
+        toast.warning("部分通道校验未通过，请查看下方诊断结果")
+      }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "NewAPI 连接测试失败")
+      const msg = err instanceof Error ? err.message : "NewAPI 连接测试失败"
+      setTestError(msg)
+      toast.error(msg)
     } finally {
       setTestingConn(false)
     }
@@ -342,7 +407,9 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
         billing_urls: form.billing_urls.trim(),
         gateway_bindings: isPool ? form.gateway_bindings : undefined,
         collector_secret: serializedSecret,
-        collector_enabled: form.collector_enabled || (isNewAPIFamily && Boolean(serializedSecret)),
+        clear_collector_api: isNewAPIFamily ? form.clear_newapi_api : undefined,
+        clear_collector_db: isNewAPIFamily ? form.clear_newapi_db : undefined,
+        collector_enabled: form.collector_enabled || (isNewAPIFamily && (effectiveAPI || effectiveDB)),
       }
       if (site) {
         await apiFetch(`/owned-sites/${site.id}`, {
@@ -367,7 +434,7 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-2xl">
+      <DialogContent className="max-h-[90vh] w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{isEdit ? (isPool ? "编辑号池" : "编辑站点") : (isPool ? "新增号池" : "添加站点")}</DialogTitle>
           <DialogDescription>
@@ -454,54 +521,104 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
             <div className="space-y-3 rounded-lg border border-border bg-muted/20 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <Label className="text-sm font-medium">
-                    NewAPI 实例数据源接入{site?.collector_secret_configured ? "（已配置凭据）" : ""}
-                  </Label>
+                  <Label className="text-sm font-medium">NewAPI 双通道数据源接入</Label>
                   <p className="text-xs text-muted-foreground">
-                    推荐免数据库 Admin API 模式（支持渠道启停、测速、刷余额与号池采集），凭据加密存本地。
+                    Admin API 与 PostgreSQL 只读可同时保存、互不覆盖；所有凭据均加密存储在本地。
                   </p>
                 </div>
-                {isEdit ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-7 gap-1 px-2.5 text-xs"
-                    disabled={testingConn}
-                    onClick={() => void testNewAPIConnection()}
-                  >
-                    {testingConn ? <Loader2 className="size-3 animate-spin" /> : <PlugZap className="size-3" />}
-                    测试连接
-                  </Button>
-                ) : null}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 gap-1 px-2.5 text-xs"
+                  disabled={testingConn || (!effectiveAPI && !effectiveDB)}
+                  onClick={() => void testNewAPIConnection()}
+                >
+                  {testingConn ? <Loader2 className="size-3 animate-spin" /> : <PlugZap className="size-3" />}
+                  测试连接
+                </Button>
               </div>
 
-              <div className="grid grid-cols-3 gap-1 rounded-md border border-border bg-background/60 p-1">
-                {(
-                  [
-                    { key: "token", label: "Admin API 令牌" },
-                    { key: "password", label: "管理员账密" },
-                    { key: "dsn", label: "PostgreSQL 只读" },
-                  ] as const
-                ).map((tab) => (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    onClick={() => setForm((next) => ({ ...next, newapi_auth_mode: tab.key }))}
-                    className={`rounded px-2 py-1 text-xs font-medium transition-colors ${
-                      form.newapi_auth_mode === tab.key
-                        ? "bg-brand/15 text-brand"
-                        : "text-muted-foreground hover:text-foreground"
+              <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-border/70 bg-background/70 px-2.5 py-2 text-[11px]">
+                <span className="mr-1 font-medium text-muted-foreground">当前解锁能力：</span>
+                {[
+                  { label: "监控 / 经营日结 / 组倍率", active: effectiveAPI || effectiveDB, hint: "配置任一通道即可" },
+                  { label: "存量 Key 自动匹配", active: effectiveDB, hint: "需补充 PG 只读 DSN（NewAPI v1.0 推荐）" },
+                  { label: "渠道启停 / 测速 / 推送入池", active: effectiveAPI, hint: "需配置 Admin API 令牌或账密" },
+                ].map((cap) => (
+                  <span
+                    key={cap.label}
+                    title={cap.hint}
+                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 ${
+                      cap.active
+                        ? "border-success/35 bg-success/10 text-success"
+                        : "border-border/80 bg-muted/40 text-muted-foreground"
                     }`}
                   >
-                    {tab.label}
-                  </button>
+                    {cap.active ? <CheckCircle2 className="size-3" /> : <XCircle className="size-3 opacity-60" />}
+                    {cap.label}
+                  </span>
                 ))}
               </div>
 
-              {form.newapi_auth_mode !== "dsn" ? (
-                <div className="grid gap-2">
-                  <Label htmlFor="owned-site-collector-url">管理端地址（可选，留空自动复用站点域名）</Label>
+              {/* 通道 A：Admin API */}
+              <div className="space-y-2.5 rounded-md border border-border/80 bg-background/60 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <KeyRound className="size-3.5 text-brand" />
+                    <span className="text-xs font-semibold text-foreground">通道 1 · Admin API（读写与运维控制）</span>
+                    {site?.collector_api_configured ? (
+                      form.clear_newapi_api ? (
+                        <Badge variant="outline" className="border-danger/35 bg-danger/10 text-[11px] text-danger">
+                          保存后将清除
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className="border-success/35 bg-success/10 text-[11px] text-success">
+                          已配置{site.collector_auth_kind === "password" ? `（账密${site.collector_username ? ` · ${site.collector_username}` : ""}）` : `（令牌${site.collector_user_id ? ` · UID ${site.collector_user_id}` : ""}）`}
+                        </Badge>
+                      )
+                    ) : (
+                      <Badge variant="outline" className="text-[11px] text-muted-foreground">未配置</Badge>
+                    )}
+                  </div>
+                  {site?.collector_api_configured ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 gap-1 px-2 text-[11px] text-muted-foreground hover:text-foreground"
+                      onClick={() => setForm((next) => ({ ...next, clear_newapi_api: !next.clear_newapi_api }))}
+                    >
+                      {form.clear_newapi_api ? <RotateCcw className="size-3" /> : <Trash2 className="size-3" />}
+                      {form.clear_newapi_api ? "撤销清除" : "清除 API"}
+                    </Button>
+                  ) : null}
+                </div>
+
+                <div className="grid grid-cols-2 gap-1 rounded-md border border-border bg-muted/25 p-1">
+                  {(
+                    [
+                      { key: "token", label: "Admin API 令牌（推荐）" },
+                      { key: "password", label: "管理员账密" },
+                    ] as const
+                  ).map((tab) => (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => setForm((next) => ({ ...next, newapi_auth_mode: tab.key, clear_newapi_api: false }))}
+                      className={`rounded px-2 py-1 text-xs font-medium transition-colors ${
+                        form.newapi_auth_mode === tab.key
+                          ? "bg-brand/15 text-brand"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="grid gap-1.5">
+                  <Label htmlFor="owned-site-collector-url" className="text-xs">管理端地址（可选，留空自动复用站点域名）</Label>
                   <Input
                     id="owned-site-collector-url"
                     value={form.collector_url}
@@ -509,74 +626,167 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
                     placeholder="https://newapi.example.com"
                   />
                 </div>
-              ) : null}
 
-              {form.newapi_auth_mode === "token" ? (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <div className="grid gap-2">
-                    <Label htmlFor="newapi-user-id">User ID（数字）</Label>
-                    <Input
-                      id="newapi-user-id"
-                      inputMode="numeric"
-                      value={form.newapi_user_id}
-                      onChange={(event) => setForm((next) => ({ ...next, newapi_user_id: event.target.value }))}
-                      placeholder="1"
-                    />
+                {form.newapi_auth_mode === "token" ? (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div className="grid gap-1.5">
+                      <Label htmlFor="newapi-user-id" className="text-xs">User ID（数字）</Label>
+                      <Input
+                        id="newapi-user-id"
+                        inputMode="numeric"
+                        value={form.newapi_user_id}
+                        onChange={(event) => setForm((next) => ({ ...next, newapi_user_id: event.target.value, clear_newapi_api: false }))}
+                        placeholder="1"
+                      />
+                    </div>
+                    <div className="grid gap-1.5 sm:col-span-2">
+                      <Label htmlFor="newapi-access-token" className="text-xs">
+                        Access Token{hasSavedAPI && site?.collector_auth_kind === "token" ? "（留空沿用当前）" : ""}
+                      </Label>
+                      <Input
+                        id="newapi-access-token"
+                        type="password"
+                        value={form.newapi_access_token}
+                        onChange={(event) => setForm((next) => ({ ...next, newapi_access_token: event.target.value, clear_newapi_api: false }))}
+                        placeholder="NewAPI 系统访问令牌 / v1.0 个人访问令牌（nap_...）"
+                      />
+                    </div>
                   </div>
-                  <div className="grid gap-2 sm:col-span-2">
-                    <Label htmlFor="newapi-access-token">
-                      Access Token{site?.collector_secret_configured ? "（留空沿用当前）" : ""}
-                    </Label>
-                    <Input
-                      id="newapi-access-token"
-                      type="password"
-                      value={form.newapi_access_token}
-                      onChange={(event) => setForm((next) => ({ ...next, newapi_access_token: event.target.value }))}
-                      placeholder="NewAPI 系统访问令牌 / v1.0 个人访问令牌"
-                    />
+                ) : (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="grid gap-1.5">
+                      <Label htmlFor="newapi-username" className="text-xs">管理员用户名</Label>
+                      <Input
+                        id="newapi-username"
+                        value={form.newapi_username}
+                        onChange={(event) => setForm((next) => ({ ...next, newapi_username: event.target.value, clear_newapi_api: false }))}
+                        placeholder="root"
+                      />
+                    </div>
+                    <div className="grid gap-1.5">
+                      <Label htmlFor="newapi-password" className="text-xs">
+                        管理员密码{hasSavedAPI && site?.collector_auth_kind === "password" ? "（留空沿用当前）" : ""}
+                      </Label>
+                      <Input
+                        id="newapi-password"
+                        type="password"
+                        value={form.newapi_password}
+                        onChange={(event) => setForm((next) => ({ ...next, newapi_password: event.target.value, clear_newapi_api: false }))}
+                        placeholder="支持 NewAPI v1.0 JWT 自动刷新与 v0.x Cookie"
+                      />
+                    </div>
                   </div>
+                )}
+              </div>
+
+              {/* 通道 B：PostgreSQL 只读增强 */}
+              <div className="space-y-2 rounded-md border border-border/80 bg-background/60 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Database className="size-3.5 text-brand" />
+                    <span className="text-xs font-semibold text-foreground">通道 2 · PostgreSQL 只读 DSN（可选增强）</span>
+                    {site?.collector_db_configured ? (
+                      form.clear_newapi_db ? (
+                        <Badge variant="outline" className="border-danger/35 bg-danger/10 text-[11px] text-danger">
+                          保存后将清除
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className="border-success/35 bg-success/10 text-[11px] text-success">
+                          已配置 PG 只读
+                        </Badge>
+                      )
+                    ) : (
+                      <Badge variant="outline" className="text-[11px] text-muted-foreground">可选</Badge>
+                    )}
+                  </div>
+                  {site?.collector_db_configured ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 gap-1 px-2 text-[11px] text-muted-foreground hover:text-foreground"
+                      onClick={() => setForm((next) => ({ ...next, clear_newapi_db: !next.clear_newapi_db }))}
+                    >
+                      {form.clear_newapi_db ? <RotateCcw className="size-3" /> : <Trash2 className="size-3" />}
+                      {form.clear_newapi_db ? "撤销清除" : "清除 DSN"}
+                    </Button>
+                  ) : null}
                 </div>
-              ) : null}
 
-              {form.newapi_auth_mode === "password" ? (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="grid gap-2">
-                    <Label htmlFor="newapi-username">管理员用户名</Label>
-                    <Input
-                      id="newapi-username"
-                      value={form.newapi_username}
-                      onChange={(event) => setForm((next) => ({ ...next, newapi_username: event.target.value }))}
-                      placeholder="root"
-                    />
-                  </div>
-                  <div className="grid gap-2">
-                    <Label htmlFor="newapi-password">
-                      管理员密码{site?.collector_secret_configured ? "（留空沿用当前）" : ""}
-                    </Label>
-                    <Input
-                      id="newapi-password"
-                      type="password"
-                      value={form.newapi_password}
-                      onChange={(event) => setForm((next) => ({ ...next, newapi_password: event.target.value }))}
-                      placeholder="支持 NewAPI v1.0 JWT 自动刷新与 v0.x Cookie"
-                    />
-                  </div>
-                </div>
-              ) : null}
-
-              {form.newapi_auth_mode === "dsn" ? (
-                <div className="grid gap-2">
-                  <Label htmlFor="newapi-dsn">
-                    PostgreSQL DSN{site?.collector_secret_configured ? "（留空沿用当前）" : ""}
+                <div className="grid gap-1.5">
+                  <Label htmlFor="newapi-dsn" className="text-xs">
+                    PostgreSQL 只读连接串{hasSavedDB ? "（留空沿用当前）" : ""}
                   </Label>
                   <Input
                     id="newapi-dsn"
                     type="password"
                     value={form.newapi_dsn}
-                    onChange={(event) => setForm((next) => ({ ...next, newapi_dsn: event.target.value }))}
-                    placeholder="postgres://user:pass@127.0.0.1:5432/newapi?sslmode=disable"
+                    onChange={(event) => setForm((next) => ({ ...next, newapi_dsn: event.target.value, clear_newapi_db: false }))}
+                    placeholder="postgres://ops_readonly:pass@127.0.0.1:5432/newapi?sslmode=disable"
                   />
-                  <p className="text-xs text-muted-foreground">单站独立 DSN，不会与其他 NewAPI 实例串库；数据库模式仅支持只读监控。</p>
+                  <p className="text-[11px] leading-relaxed text-muted-foreground">
+                    用于 NewAPI v1.0 存量 Key 全自动精确匹配、读取组默认倍率及无采样日结；单站独立隔离，不会与其他实例串库。
+                  </p>
+                </div>
+
+                <details className="rounded border border-border/60 bg-muted/20 px-2.5 py-1.5 text-xs">
+                  <summary className="flex cursor-pointer items-center justify-between gap-2 font-medium text-muted-foreground hover:text-foreground">
+                    <span className="inline-flex items-center gap-1.5">
+                      <ShieldCheck className="size-3.5 text-brand" />
+                      最小只读角色授权 SQL（仅 5 张表 SELECT）
+                    </span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 gap-1 px-2 text-[11px]"
+                      onClick={(event) => {
+                        event.preventDefault()
+                        event.stopPropagation()
+                        void navigator.clipboard?.writeText(testResult?.minimal_grant_sql || NEWAPI_MINIMAL_GRANT_SQL)
+                        toast.success("已复制 NewAPI 最小只读授权 SQL")
+                      }}
+                    >
+                      <Copy className="size-3" />
+                      复制 SQL
+                    </Button>
+                  </summary>
+                  <pre className="mt-2 overflow-x-auto rounded bg-background/80 p-2 font-mono text-[11px] leading-5 text-foreground/90">
+                    {testResult?.minimal_grant_sql || NEWAPI_MINIMAL_GRANT_SQL}
+                  </pre>
+                </details>
+              </div>
+
+              {testError ? (
+                <div role="alert" className="rounded-md border border-danger/35 bg-danger/5 px-3 py-2 text-xs text-danger">
+                  {testError}
+                </div>
+              ) : null}
+
+              {testResult ? (
+                <div className={`space-y-1.5 rounded-md border px-3 py-2.5 text-xs ${testResult.ok ? "border-success/35 bg-success/5" : "border-warning/40 bg-warning/5"}`}>
+                  <div className="flex flex-wrap items-center justify-between gap-2 font-medium text-foreground">
+                    <span>
+                      {testResult.ok ? "连接与权限校验通过" : "已连通部分通道，请留意异常项"}
+                      {testResult.version ? ` · NewAPI ${testResult.version}` : ""}
+                    </span>
+                    <span className="font-mono text-[11px] text-muted-foreground">
+                      渠道 {testResult.active_channels}/{testResult.channels} · 客户 {testResult.customers}
+                    </span>
+                  </div>
+                  {testResult.api_check?.configured ? (
+                    <p className={testResult.api_check.ok ? "text-success" : "text-danger"}>
+                      Admin API：{testResult.api_check.ok ? "已连通（支持渠道启停、测速与推送）" : testResult.api_check.error || "校验失败"}
+                    </p>
+                  ) : null}
+                  {testResult.db_check?.configured ? (
+                    <p className={testResult.db_check.ok ? "text-success" : "text-warning"}>
+                      PostgreSQL 只读：
+                      {testResult.db_check.ok
+                        ? `已通过 ${testResult.db_check.tables_ok ?? 5}/5 张表只读权限核验（支持存量 Key 自动匹配）`
+                        : testResult.db_check.error || "部分表权限不足，请使用上方最小授权 SQL"}
+                    </p>
+                  ) : null}
                 </div>
               ) : null}
 

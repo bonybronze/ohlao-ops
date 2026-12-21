@@ -13,6 +13,7 @@ import {
   Power,
   RefreshCw,
   Server,
+  Settings2,
   Timer,
   Users,
   Zap,
@@ -26,6 +27,7 @@ import { RouterSafeLink } from "@/components/ui/router-safe-link"
 import { InstanceDataNotice } from "@/components/monitor/instance-data-notice"
 import { OpsHealthDonutChart } from "@/components/charts/runtime-charts"
 import { apiFetch } from "@/lib/api"
+import { useOptionalAddOwnedSite } from "@/lib/add-owned-site-context"
 import { money, relativeTime } from "@/lib/format"
 import { useOwnedSiteNewAPIInstanceSnapshot } from "@/lib/queries"
 import { useAutoRefreshInterval } from "@/lib/use-auto-refresh-interval"
@@ -49,6 +51,7 @@ export function NewAPIRuntimeWorkspace({
   view?: "overview" | "alerts"
 }) {
   const snapshot = useOwnedSiteNewAPIInstanceSnapshot(site.id, true)
+  const addOwnedSite = useOptionalAddOwnedSite()
   const data = snapshot.data
   const [autoRefresh, setAutoRefresh] = useState(true)
   const [busyAction, setBusyAction] = useState<string | null>(null)
@@ -160,8 +163,20 @@ export function NewAPIRuntimeWorkspace({
       : recent.length > 0
         ? recent.reduce((acc, item) => acc + Math.max(0, item.duration_ms), 0) / recent.length
         : 0
-  const sourceModeLabel = data.source_mode === "api" ? "Admin API" : data.source_mode === "db" ? "PG 直连" : "NewAPI"
+  const sourceModeLabel =
+    data.source_mode === "hybrid"
+      ? "API + PG 双通道"
+      : data.source_mode === "api"
+        ? "Admin API"
+        : data.source_mode === "db"
+          ? "PG 只读"
+          : "NewAPI"
   const canWrite = Boolean(data.can_write)
+  const canPromptAdminAPI = Boolean(
+    !canWrite &&
+      addOwnedSite &&
+      !(data.write_disabled_reason || "").includes("SUB2API_SCHEDULER_WRITE_DISABLED"),
+  )
 
   if (view === "alerts") {
     return (
@@ -282,7 +297,21 @@ export function NewAPIRuntimeWorkspace({
                 })
               )}
               {!canWrite && data.write_disabled_reason ? (
-                <p className="mt-1 text-[0.75rem] text-muted-foreground">{data.write_disabled_reason}</p>
+                <div className="mt-1 flex flex-wrap items-center justify-between gap-2 rounded-md border border-warning/35 bg-warning/10 px-2.5 py-2 text-xs text-warning">
+                  <span>{data.write_disabled_reason}</span>
+                  {canPromptAdminAPI && addOwnedSite ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-7 shrink-0 gap-1 border-warning/40 bg-background/85 px-2.5 text-xs text-foreground"
+                      onClick={() => addOwnedSite.openEditSite(site)}
+                    >
+                      <Settings2 className="size-3.5" />
+                      补充 Admin API
+                    </Button>
+                  ) : null}
+                </div>
               ) : null}
             </CardContent>
           </Card>
@@ -368,6 +397,24 @@ export function NewAPIRuntimeWorkspace({
         onRefresh={() => void triggerRefresh()}
         refreshing={isBusy}
       />
+
+      {!canWrite && data.write_disabled_reason ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--ui-radius)] border border-warning/35 bg-warning/10 px-3 py-2 text-xs text-warning">
+          <span>{data.write_disabled_reason}</span>
+          {canPromptAdminAPI && addOwnedSite ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-7 shrink-0 gap-1 border-warning/40 bg-background/85 px-2.5 text-xs text-foreground"
+              onClick={() => addOwnedSite.openEditSite(site)}
+            >
+              <Settings2 className="size-3.5" />
+              补充 Admin API
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 @min-[1200px]:grid-cols-8">
         <MetricCard

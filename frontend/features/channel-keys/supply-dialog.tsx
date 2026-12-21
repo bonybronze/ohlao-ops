@@ -43,6 +43,9 @@ type Props = {
   row: OHLaoGroupEconomicsRow
   newAPIBase?: string
   readOnly?: boolean
+  canSaveContract?: boolean
+  readOnlyReason?: string
+  onConfigureAccess?: () => void
   refresh: () => Promise<void>
   autoOpen?: boolean
   initialSearch?: string
@@ -87,13 +90,19 @@ export function SupplyDialog(props: Props) {
   )
 }
 
-function SupplyDetails({ row, refresh, newAPIBase, readOnly, initialSearch }: Props) {
+function SupplyDetails({ row, refresh, newAPIBase, readOnly, canSaveContract, readOnlyReason, onConfigureAccess, initialSearch }: Props) {
   const base = newAPIBase || "/ohlao/autopilot/supply"
   const object = newAPIBase ? "渠道" : "账号"
+  const allowSaveContract = canSaveContract ?? (newAPIBase ? true : !readOnly)
   const [quota, setQuota] = useState("")
   const { pricing, coverage } = row
   const [mode, setMode] = useState<string>(pricing?.mode ?? "minimum")
-  const [manual, setManual] = useState(String(pricing?.manual_rate || ""))
+  const initialManual = pricing?.manual_rate
+    ? String(pricing.manual_rate)
+    : newAPIBase && row.sell_rate > 0
+      ? String(row.sell_rate)
+      : ""
+  const [manual, setManual] = useState(initialManual)
   const [required, setRequired] = useState(coverage?.source === "contract" ? coverage.models?.join(", ") ?? "" : "")
   const [offers, setOffers] = useState<Offer[] | null>(null)
   const [busy, setBusy] = useState(false)
@@ -173,7 +182,12 @@ function SupplyDetails({ row, refresh, newAPIBase, readOnly, initialSearch }: Pr
         <DialogDescription>按模型核对独立上游。专属价低于毛利线的线路需人工复核。</DialogDescription>
       </DialogHeader>
       <section className="space-y-3 rounded-lg border p-3 text-sm">
-        {newAPIBase ? <p>最低净售价应包含所有客户折扣。毛利底线 {pct(row.min_margin_pct)}，新建渠道默认为停用状态。</p> : <div className="flex flex-wrap gap-x-6 gap-y-1 tabular-nums">
+        {newAPIBase ? (
+          <p>
+            {row.sell_rate > 0 ? <>NewAPI 组默认倍率 <strong className="tabular-nums">{rate(row.sell_rate)}</strong> · </> : null}
+            最低净售价应包含所有客户折扣。毛利底线 {pct(row.min_margin_pct)}，新建渠道默认为停用状态。
+          </p>
+        ) : <div className="flex flex-wrap gap-x-6 gap-y-1 tabular-nums">
           <span>默认 {rate(row.sell_rate)} · {pct(row.worst_net_margin_pct)}</span>
           <span>保守 {pricing?.reason ? "待核" : rate(pricing?.conservative_rate)} · {pct(row.conservative_margin_pct)}</span>
           <span>生效专属价 {pricing?.active_overrides ?? "—"} / {pricing?.configured ?? "—"}</span>
@@ -184,7 +198,7 @@ function SupplyDetails({ row, refresh, newAPIBase, readOnly, initialSearch }: Pr
           {!newAPIBase && (
             <div className="grid gap-1 text-xs">
               <span>售价依据</span>
-              <Select value={mode} onValueChange={setMode} disabled={readOnly || busy}>
+              <Select value={mode} onValueChange={setMode} disabled={!allowSaveContract || busy}>
                 <SelectTrigger className="h-9 w-36 text-xs" aria-label="售价依据">
                   <SelectValue />
                 </SelectTrigger>
@@ -196,10 +210,34 @@ function SupplyDetails({ row, refresh, newAPIBase, readOnly, initialSearch }: Pr
               </Select>
             </div>
           )}
-          {mode === "manual" && <label className="grid w-24 gap-1 text-xs">保底倍率<Input type="number" min="0" step="any" value={manual} onChange={e => setManual(e.target.value)} /></label>}
+          {mode === "manual" && (
+            <label className="grid w-28 gap-1 text-xs">
+              保底倍率
+              <Input
+                type="number"
+                min="0"
+                step="any"
+                value={manual}
+                placeholder={row.sell_rate > 0 ? String(row.sell_rate) : "如 1.0"}
+                onChange={e => setManual(e.target.value)}
+              />
+            </label>
+          )}
           <label className="grid min-w-40 flex-1 gap-1 text-xs">必需模型（逗号分隔）<Input value={required} onChange={e => setRequired(e.target.value)} placeholder={newAPIBase ? "留空按在用渠道模型" : "留空按近 7 日请求"} /></label>
-          <Button disabled={readOnly || busy || (mode === "manual" && !(Number(manual) > 0))} onClick={() => void run(save)}>保存规则</Button>
+          <Button disabled={!allowSaveContract || busy || (mode === "manual" && !(Number(manual) > 0))} onClick={() => void run(save)}>保存规则</Button>
         </div>
+        {readOnly ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-warning/35 bg-warning/10 px-3 py-2 text-xs text-warning">
+            <span>
+              {readOnlyReason || `当前实例为只读模式：可正常保存本地准入规则与扫描存量货源；远端${object}入池与放量需补充管理员写权限。`}
+            </span>
+            {onConfigureAccess ? (
+              <Button type="button" size="sm" variant="outline" className="h-7 shrink-0 border-warning/40 bg-background/80 px-2.5 text-xs text-foreground" onClick={onConfigureAccess}>
+                补充 Admin API
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
         <div className="flex flex-wrap gap-2 text-xs">
           {coverage?.pending && <span className="text-warning">覆盖待核</span>}
           {coverage?.models?.map(m => <span className={coverage.missing?.includes(m) ? "text-warning" : "text-muted-foreground"} key={m}>{m} · {coverage.providers[m]}/{row.min_unique_providers} 家</span>)}

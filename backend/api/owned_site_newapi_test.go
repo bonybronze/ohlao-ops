@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -42,6 +43,33 @@ func TestParseNewAPISiteCredentialModes(t *testing.T) {
 	c5 := parseNewAPISiteCredential(site, "1:per-site-token", "")
 	if c5.Mode != "api" || c5.DSN != "" {
 		t.Fatalf("per-site cred should override env DSN: %+v", c5)
+	}
+
+	// Hybrid credential carries both Admin API and PostgreSQL read-only DSN.
+	c6 := parseNewAPISiteCredential(site, `{"mode":"hybrid","user_id":"1","access_token":"tok123","dsn":"postgres://ro:pass@127.0.0.1:5432/newapi?sslmode=disable"}`, "")
+	if c6.Mode != "hybrid" || !c6.HasAPI() || !c6.HasDB() || c6.AuthKind() != "token" {
+		t.Fatalf("hybrid cred = %+v", c6)
+	}
+	if canWrite, reason := canWriteNewAPISite(c6); !canWrite || reason != "" {
+		t.Fatalf("hybrid cred should remain writable, got canWrite=%v reason=%q", canWrite, reason)
+	}
+	if canWrite, _ := canWriteNewAPISite(c3); canWrite {
+		t.Fatalf("pure db cred should not allow remote gateway writes")
+	}
+
+	// Incremental merge: adding DSN preserves existing Admin API; clearing DB reverts to API-only; clearing API reverts to DB-only.
+	merged := mergeNewAPISiteSecret(`{"mode":"api","user_id":"1","access_token":"tok123"}`, `{"dsn":"postgres://ro:pass@127.0.0.1:5432/newapi"}`, false, false)
+	mc := parseNewAPISiteCredential(site, merged, "")
+	if mc.Mode != "hybrid" || mc.AccessToken != "tok123" || mc.UserID != "1" || mc.DSN != "postgres://ro:pass@127.0.0.1:5432/newapi" {
+		t.Fatalf("merged hybrid cred = %+v", mc)
+	}
+	dbOnly := mergeNewAPISiteSecret(merged, "", true, false)
+	if dc := parseNewAPISiteCredential(site, dbOnly, ""); dc.Mode != "db" || dc.HasAPI() || !dc.HasDB() {
+		t.Fatalf("cleared api should leave db-only: %+v", dc)
+	}
+	apiOnly := mergeNewAPISiteSecret(merged, "", false, true)
+	if ac := parseNewAPISiteCredential(site, apiOnly, ""); ac.Mode != "api" || !ac.HasAPI() || ac.HasDB() {
+		t.Fatalf("cleared db should leave api-only: %+v", ac)
 	}
 }
 
@@ -434,5 +462,85 @@ func TestNewAPISmallChargesAcrossHistoricalChannels(t *testing.T) {
 	out := buildOwnedSiteNewAPIAnalysis(context.Background(), nil, &storage.OwnedSite{ID: 1}, newAPIAnalyticsDateRange{DateLabels: []string{day}}, data)
 	if len(out.Daily) != 1 || len(out.Channels) != 2 || out.Channels[0].Status != 0 || out.Summary.TotalUsage != quotaToCurrency(525) || out.Summary.TotalUsage != 0.00105 || out.Summary.CustomerRevenue != 0.00021 || out.Summary.InternalUsage != 0.00084 {
 		t.Fatalf("invalid small-charge summary %+v", out.Summary)
+	}
+}
+
+func TestOwnedSiteHybridCredentialUpdateAndMeta(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	d, _, _ := newQuickBootstrapTestDeps(t)
+	r := gin.New()
+	registerOwnedSites(r.Group("/api"), d)
+
+	// 1. Create NewAPI site with Admin API token only.
+	createPayload, _ := json.Marshal(gin.H{
+		"name":             "Hybrid-NewAPI",
+		"url":              "https://hybrid.example/api/status",
+		"site_kind":        "newapi",
+		"site_role":        "site",
+		"enabled":          true,
+		"collector_secret": `{"mode":"api","user_id":"7","access_token":"secret-token-xyz"}`,
+	})
+	req := httptest.NewRequest(http.MethodPost, "/api/owned-sites", bytes.NewReader(createPayload))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("create status=%d body=%s", w.Code, w.Body.String())
+	}
+	if strings.Contains(w.Body.String(), "secret-token-xyz") {
+		t.Fatalf("secret leaked in create response: %s", w.Body.String())
+	}
+	var createResp struct {
+		Data storage.OwnedSite `json:"data"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &createResp); err != nil {
+		t.Fatal(err)
+	}
+	site := createResp.Data
+	if !site.CollectorAPIConfigured || site.CollectorDBConfigured || site.CollectorAuthKind != "token" || site.CollectorUserID != "7" {
+		t.Fatalf("unexpected initial meta: %+v", site)
+	}
+
+	// 2. Add PG read-only DSN via PUT — must preserve existing Admin API token!
+	addDSNPayload, _ := json.Marshal(gin.H{
+		"collector_secret": `{"dsn":"postgres://ops_ro:supersecret@127.0.0.1:5432/newapi?sslmode=disable"}`,
+	})
+	req = httptest.NewRequest(http.MethodPut, fmt.Sprintf("/api/owned-sites/%d", site.ID), bytes.NewReader(addDSNPayload))
+	req.Header.Set("Content-Type", "application/json")
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("update status=%d body=%s", w.Code, w.Body.String())
+	}
+	if strings.Contains(w.Body.String(), "supersecret") || strings.Contains(w.Body.String(), "secret-token-xyz") {
+		t.Fatalf("secret leaked in update response: %s", w.Body.String())
+	}
+	var updateResp struct {
+		Data storage.OwnedSite `json:"data"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &updateResp); err != nil {
+		t.Fatal(err)
+	}
+	if !updateResp.Data.CollectorAPIConfigured || !updateResp.Data.CollectorDBConfigured || updateResp.Data.CollectorUserID != "7" {
+		t.Fatalf("expected hybrid meta after adding DSN, got %+v", updateResp.Data)
+	}
+
+	// 3. Clear only API credential — DB must remain intact.
+	clearAPIPayload, _ := json.Marshal(gin.H{"clear_collector_api": true})
+	req = httptest.NewRequest(http.MethodPut, fmt.Sprintf("/api/owned-sites/%d", site.ID), bytes.NewReader(clearAPIPayload))
+	req.Header.Set("Content-Type", "application/json")
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("clear api status=%d body=%s", w.Code, w.Body.String())
+	}
+	var clearResp struct {
+		Data storage.OwnedSite `json:"data"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &clearResp); err != nil {
+		t.Fatal(err)
+	}
+	if clearResp.Data.CollectorAPIConfigured || !clearResp.Data.CollectorDBConfigured {
+		t.Fatalf("expected db-only meta after clearing API, got %+v", clearResp.Data)
 	}
 }

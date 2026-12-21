@@ -51,6 +51,7 @@ export interface NewAPILinkDialogProps {
   item: ChannelKeyWorkspaceItem | null
   channel: Channel | null
   workspace: ChannelKeyWorkspaceResponse | null
+  onConfigureAccess?: () => void
   onClose: () => void
   onUpdated: () => Promise<void> | void
 }
@@ -59,6 +60,7 @@ export function NewAPILinkDialog({
   item,
   channel,
   workspace,
+  onConfigureAccess,
   onClose,
   onUpdated,
 }: NewAPILinkDialogProps) {
@@ -437,12 +439,28 @@ export function NewAPILinkDialog({
           ) : (
             <form onSubmit={(e) => void handlePushSubmit(e)} className="space-y-3">
               {!canWrite ? (
-                <div className="flex items-start gap-2 rounded-[var(--ui-radius)] border border-warning/40 bg-warning/10 px-3 py-2.5 text-xs text-warning">
-                  <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-                  <span>
-                    {workspace?.newapi_write_disabled_reason ||
-                      "当前 NewAPI 实例为只读模式，请在实例设置配置 Admin API 凭据后再推送新建渠道。"}
-                  </span>
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--ui-radius)] border border-warning/40 bg-warning/10 px-3 py-2.5 text-xs text-warning">
+                  <div className="flex min-w-0 flex-1 items-start gap-2">
+                    <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+                    <span>
+                      {workspace?.newapi_write_disabled_reason ||
+                        "当前 NewAPI 实例为只读模式，请在实例设置配置 Admin API 凭据后再推送新建渠道。"}
+                    </span>
+                  </div>
+                  {onConfigureAccess ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-7 shrink-0 border-warning/40 bg-background/85 px-2.5 text-xs text-foreground"
+                      onClick={() => {
+                        onClose()
+                        onConfigureAccess()
+                      }}
+                    >
+                      补充 Admin API
+                    </Button>
+                  ) : null}
                 </div>
               ) : null}
 

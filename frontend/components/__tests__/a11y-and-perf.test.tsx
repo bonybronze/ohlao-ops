@@ -49,6 +49,13 @@ vi.mock('@/lib/ops-workspace-context', () => ({
 }))
 
 vi.mock('@/lib/add-owned-site-context', () => ({
+  openMainInstanceConfigDialog: vi.fn(),
+  useOptionalAddOwnedSite: () => ({
+    openAddSite: vi.fn(),
+    openAddPool: vi.fn(),
+    openEditPool: vi.fn(),
+    openEditSite: vi.fn(),
+  }),
   useAddOwnedSite: () => ({
     openAddSite: vi.fn(),
     openAddPool: vi.fn(),

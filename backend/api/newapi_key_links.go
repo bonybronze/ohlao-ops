@@ -195,15 +195,61 @@ func splitNewAPIChannelSecrets(raw string) []string {
 	return out
 }
 
+func loadNewAPIGroupRatiosFromDB(ctx context.Context, db *sql.DB) (map[string]float64, bool) {
+	out := map[string]float64{}
+	var rawRatio string
+	if err := db.QueryRowContext(ctx, `SELECT coalesce(value, '') FROM options WHERE key = 'GroupRatio' LIMIT 1`).Scan(&rawRatio); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return out, true
+		}
+		return out, false
+	}
+	trimmed := strings.TrimSpace(rawRatio)
+	if trimmed == "" {
+		return out, true
+	}
+	var ratioMap map[string]any
+	if json.Unmarshal([]byte(trimmed), &ratioMap) != nil {
+		return out, false
+	}
+	for name, val := range ratioMap {
+		g := strings.TrimSpace(name)
+		if g == "" || strings.Contains(g, ",") {
+			continue
+		}
+		switch v := val.(type) {
+		case float64:
+			if v > 0 {
+				out[g] = v
+			}
+		case string:
+			if parsed, err := strconv.ParseFloat(strings.TrimSpace(v), 64); err == nil && parsed > 0 {
+				out[g] = parsed
+			}
+		}
+	}
+	return out, true
+}
+
 func loadNewAPIChannelsFromDB(ctx context.Context, db *sql.DB) ([]ownedSiteNewAPIChannel, []string, error) {
+	hasPriority := true
 	rows, err := db.QueryContext(ctx, `
 		SELECT id, coalesce(name, ''), coalesce(type, 0), coalesce("group", ''), coalesce(status, 0),
-		       coalesce(base_url, ''), coalesce(key, ''), coalesce(models, '')
+		       coalesce(priority, 0), coalesce(base_url, ''), coalesce(key, ''), coalesce(models, '')
 		FROM channels
 		ORDER BY CASE WHEN coalesce(status, 0) = 1 THEN 0 ELSE 1 END ASC, id ASC
 	`)
 	if err != nil {
-		return nil, nil, err
+		hasPriority = false
+		rows, err = db.QueryContext(ctx, `
+			SELECT id, coalesce(name, ''), coalesce(type, 0), coalesce("group", ''), coalesce(status, 0),
+			       coalesce(base_url, ''), coalesce(key, ''), coalesce(models, '')
+			FROM channels
+			ORDER BY CASE WHEN coalesce(status, 0) = 1 THEN 0 ELSE 1 END ASC, id ASC
+		`)
+		if err != nil {
+			return nil, nil, err
+		}
 	}
 	defer rows.Close()
 
@@ -211,11 +257,20 @@ func loadNewAPIChannelsFromDB(ctx context.Context, db *sql.DB) ([]ownedSiteNewAP
 	groupSet := map[string]bool{}
 	for rows.Next() {
 		var item ownedSiteNewAPIChannel
-		if err := rows.Scan(
-			&item.ID, &item.Name, &item.Type, &item.Group, &item.Status,
-			&item.BaseURL, &item.Key, &item.Models,
-		); err != nil {
-			return nil, nil, err
+		var scanErr error
+		if hasPriority {
+			scanErr = rows.Scan(
+				&item.ID, &item.Name, &item.Type, &item.Group, &item.Status,
+				&item.Priority, &item.BaseURL, &item.Key, &item.Models,
+			)
+		} else {
+			scanErr = rows.Scan(
+				&item.ID, &item.Name, &item.Type, &item.Group, &item.Status,
+				&item.BaseURL, &item.Key, &item.Models,
+			)
+		}
+		if scanErr != nil {
+			return nil, nil, scanErr
 		}
 		item.Name = strings.TrimSpace(item.Name)
 		item.Group = strings.TrimSpace(item.Group)
@@ -232,15 +287,9 @@ func loadNewAPIChannelsFromDB(ctx context.Context, db *sql.DB) ([]ownedSiteNewAP
 	}
 
 	// Best-effort read of defined NewAPI groups (including empty groups) from options.GroupRatio.
-	var rawRatio string
-	if err := db.QueryRowContext(ctx, `SELECT coalesce(value, '') FROM options WHERE key = 'GroupRatio' LIMIT 1`).Scan(&rawRatio); err == nil && strings.TrimSpace(rawRatio) != "" {
-		var ratioMap map[string]any
-		if json.Unmarshal([]byte(rawRatio), &ratioMap) == nil {
-			for name := range ratioMap {
-				if trimmed := strings.TrimSpace(name); trimmed != "" && !strings.Contains(trimmed, ",") {
-					groupSet[trimmed] = true
-				}
-			}
+	if ratios, ok := loadNewAPIGroupRatiosFromDB(ctx, db); ok {
+		for name := range ratios {
+			groupSet[name] = true
 		}
 	}
 
@@ -295,7 +344,11 @@ func loadNewAPILiveChannels(ctx context.Context, d *Deps, owner string, probeTar
 			if qErr == nil {
 				out.Channels = channels
 				out.Groups = groups
-				out.SourceMode = "db"
+				if cred.HasAPI() {
+					out.SourceMode = "hybrid"
+				} else {
+					out.SourceMode = "db"
+				}
 				out.Connected = true
 				return out
 			}

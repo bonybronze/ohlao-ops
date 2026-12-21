@@ -1,7 +1,7 @@
 # OHLao OPS · API 中转站运维与财务核账工作台
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Release: v2.0.0](https://img.shields.io/badge/Release-v2.0.0-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v2.0.0)
+[![Release: v2.0.1](https://img.shields.io/badge/Release-v2.0.1-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v2.0.1)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-0066D6.svg)](https://margetrp-hub.github.io/ohlao-ops/)
 [![Verify OPS](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml)
 [![GHCR](https://img.shields.io/badge/GHCR-amd64%20%7C%20arm64-20856E)](https://github.com/margetrp-hub/ohlao-ops/pkgs/container/ohlao-ops)
@@ -36,7 +36,7 @@
 
 表中的 ✓ 表示可以建立关联并按主站核对客户扣费。号池内部能读到哪些账号、余额和健康指标，取决于采集接口与授权。CPA、Codex2API 等可按对应类型接入。自定义池可以先配置核账关联。
 
-- **单 NewAPI**　在顶栏添加 NewAPI 实例，配置 Admin API 凭据即可管理渠道，无需部署 Sub2API。PostgreSQL 直连可用于只读查看。详见 [NewAPI 接入指南](docs/newapi-integration.md)。
+- **单 NewAPI**　在顶栏添加 NewAPI 实例，支持 **Admin API（读写控制）+ PostgreSQL 只读 DSN（v1.0 存量 Key 全自动匹配、组默认倍率与无采样日结）双通道并存**，内置 5 表最小只读权限自检与授权 SQL，无需部署 Sub2API；单站模式下系统设置自动收起 Sub2API 专属项。详见 [NewAPI 接入指南](docs/newapi-integration.md)。
 - **单 Sub2API**　连接主站 PostgreSQL 读取业务数据，按需配置 Admin API 以执行账号和分组变更。详见 [Sub2API 接入指南](docs/sub2api-integration.md)。
 - **双主站**　在顶栏切换当前主站。临时断线会保留选择。切站时保留两站都支持的功能页，并清除上一站的筛选条件。需要跨站核账时，在「系统设置 → 基础 → 应用信息」启用「显示综合总览」。默认关闭，单站不显示总览页。主站和号池即使同域，也应分别登记用途和凭据。
 - **只监测上游**　暂时没有销售主站时，可以先在「渠道管理」添加上游，查看余额、密钥、模型价格、充值与告警。
@@ -90,7 +90,7 @@ cd ohlao-ops
 cp .env.example .env
 ```
 
-编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/margetrp-hub/ohlao-ops:v2.0.0`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
+编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/margetrp-hub/ohlao-ops:v2.0.1`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
 
 ```sh
 docker compose pull
@@ -134,7 +134,9 @@ curl -fsS http://127.0.0.1:8418/healthz
 
 在已配置 Go、Node.js、pnpm 和 Python 的干净工作区运行 `python scripts/release.py verify`，可执行隐私审计、后端静态检查与测试、前端测试、类型检查和构建。
 
-### 近期重要更新（v1.12.0 ~ v2.0.0）
+### 近期重要更新（v1.12.0 ~ v2.0.1）
+
+- **v2.0.1**　**NewAPI 双通道混合接入与全站开源配置体验升级**：① NewAPI 实例取消 Admin API 与 PostgreSQL 只读互斥三选一，改为双通道并存与增量合并（互不覆盖、支持独立清除与现状回显），新增新建前连接测试、5 张核心表只读权限自检与一键复制最小授权 SQL；② 修复 NewAPI 准入与货源未读 `options.GroupRatio` 组默认倍率、PG 模式无 24h 遥测及本地「保存规则」被远端只读连坐禁用的 3 个缺陷；③ 全站不支持功能按架构分级收口（单 NewAPI 模式自动收起 Sub2API 专属设置与订阅阈值、纯上游模式精简侧栏、非密钥管理协议优雅拦截、只读写操作统一提供「补充 Admin API」直达入口），并打通上手向导与系统设置的直达主站弹窗。
 
 - **v2.0.0**　**2.0 里程碑大版本**：全栈收口 **Liquid Glass 液态玻璃** 材质体系与五类专属语义动效图表（0px 悬停零跳动、零回弹平滑折叠、柔光玻璃徽章与空白区压实）；上线 **NewAPI 主站三层渠道自动匹配**（PostgreSQL 只读多 Key/多销售组精确匹配 + 老版 Admin API 探测 + v1.0 熔断与行内一键认领/推送新建渠道）；合入原生微信推送通道 **PushPlus** 与 **Server酱 Turbo**（PR #41）；全仓文档、页面与后端连接器彻底去厂商名收口为通用「第三方开放协议」；上线从演示账号登录页起跑的 **GitHub Pages 免费全站交互演示**（16/16 路由零报错）。
 

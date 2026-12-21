@@ -1042,5 +1042,11 @@ export function useOHLaoRealModelPricing(
 }
 
 export function useNewAPISupply(siteID: number) {
-  return useApi<{ groups: OHLaoGroupEconomicsRow[]; can_write: boolean; reason: string }>(`/owned-sites/${siteID}/newapi/supply/groups`)
+  return useApi<{
+    groups: OHLaoGroupEconomicsRow[]
+    can_write: boolean
+    can_save_contract?: boolean
+    source_mode?: string
+    reason: string
+  }>(`/owned-sites/${siteID}/newapi/supply/groups`)
 }

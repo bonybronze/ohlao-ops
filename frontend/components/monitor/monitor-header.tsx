@@ -169,18 +169,28 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
     else if (id !== selectedInstanceID && (location.search || location.hash)) navigate(location.pathname, { replace: true })
   }
 
-  function editCurrentInstance() {
-    if (!selectedInstance) return
-    if (selectedInstance.site) {
-      openEditSite(selectedInstance.site)
-      return
-    }
+  function openMainInstanceDialog() {
     setMainInstanceNameDraft(mainInstanceName)
     setMainInstanceURLDraft(mainInstanceConfig.data?.api_base_url ?? "")
     setMainInstanceAdminKeyDraft("")
     setMainInstanceDatabaseHostDraft(mainInstanceConfig.data?.database_host ?? "")
     setMainInstanceDatabasePortDraft(mainInstanceConfig.data?.database_port ? String(mainInstanceConfig.data.database_port) : "")
     setMainInstanceDialogOpen(true)
+  }
+
+  useEffect(() => {
+    const handler = () => openMainInstanceDialog()
+    window.addEventListener("ohlao-ops:open-main-instance-config", handler)
+    return () => window.removeEventListener("ohlao-ops:open-main-instance-config", handler)
+  })
+
+  function editCurrentInstance() {
+    if (!selectedInstance) return
+    if (selectedInstance.site) {
+      openEditSite(selectedInstance.site)
+      return
+    }
+    openMainInstanceDialog()
   }
 
   async function saveMainInstance() {

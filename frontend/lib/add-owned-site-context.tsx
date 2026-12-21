@@ -73,6 +73,16 @@ export function AddOwnedSiteProvider({ children }: { children: ReactNode }) {
   )
 }
 
+export function openMainInstanceConfigDialog() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("ohlao-ops:open-main-instance-config"))
+  }
+}
+
+export function useOptionalAddOwnedSite(): AddOwnedSiteContextValue | null {
+  return useContext(AddOwnedSiteContext)
+}
+
 export function useAddOwnedSite(): AddOwnedSiteContextValue {
   const ctx = useContext(AddOwnedSiteContext)
   if (!ctx) {

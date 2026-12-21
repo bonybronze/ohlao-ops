@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { Activity, AlertTriangle, CircleDollarSign, Clock3, KeyRound, Loader2, Power, Server, Users, Zap } from "lucide-react"
+import { Activity, AlertTriangle, CircleDollarSign, Clock3, KeyRound, Loader2, Power, Server, Settings2, Users, Zap } from "lucide-react"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -11,6 +11,7 @@ import { PageHeader } from "@/components/ui/page-header"
 import { RouterSafeLink } from "@/components/ui/router-safe-link"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { apiFetch } from "@/lib/api"
+import { useOptionalAddOwnedSite } from "@/lib/add-owned-site-context"
 import { money, relativeTime } from "@/lib/format"
 import { useOwnedSiteNewAPIInstanceSnapshot } from "@/lib/queries"
 import { useManualRefresh } from "@/lib/use-manual-refresh"
@@ -28,6 +29,7 @@ function StateCard({ title, detail }: { title: string; detail: string }) {
 export function DetachedInstanceHome({ site, loading }: { site: OwnedSite | null; loading: boolean }) {
   const isNewAPI = Boolean(site && ["newapi", "oneapi", "veloera"].includes(String(site.site_kind || "").toLowerCase()))
   const snapshot = useOwnedSiteNewAPIInstanceSnapshot(site?.id ?? null, isNewAPI)
+  const addOwnedSite = useOptionalAddOwnedSite()
   const [busyAction, setBusyAction] = useState<string | null>(null)
   const { refreshing, triggerRefresh } = useManualRefresh({
     onRefresh: async () => {
@@ -83,7 +85,19 @@ export function DetachedInstanceHome({ site, loading }: { site: OwnedSite | null
 
   const summary = data.summary
   const canWrite = Boolean(data.can_write)
-  const sourceModeLabel = data.source_mode === "api" ? "Admin API" : data.source_mode === "db" ? "PG 直连" : "实时数据"
+  const sourceModeLabel =
+    data.source_mode === "hybrid"
+      ? "API + PG 双通道"
+      : data.source_mode === "api"
+        ? "Admin API"
+        : data.source_mode === "db"
+          ? "PG 只读"
+          : "实时数据"
+  const canPromptAdminAPI = Boolean(
+    !canWrite &&
+      addOwnedSite &&
+      !(data.write_disabled_reason || "").includes("SUB2API_SCHEDULER_WRITE_DISABLED"),
+  )
   const cards = [
     { label: "客户", value: String(summary.customers), hint: `${summary.active_customers} 个启用`, icon: Users },
     { label: "渠道", value: `${summary.active_channels} / ${summary.channels}`, hint: "启用 / 全部", icon: Server },
@@ -108,6 +122,24 @@ export function DetachedInstanceHome({ site, loading }: { site: OwnedSite | null
       />
 
       <DetachedHealthSummary summary={summary} channels={data.channels} />
+
+      {!canWrite && data.write_disabled_reason ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--ui-radius)] border border-warning/35 bg-warning/10 px-3 py-2 text-xs text-warning">
+          <span>{data.write_disabled_reason}</span>
+          {canPromptAdminAPI && addOwnedSite ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-7 shrink-0 gap-1 border-warning/40 bg-background/85 px-2.5 text-xs text-foreground"
+              onClick={() => addOwnedSite.openEditSite(site)}
+            >
+              <Settings2 className="size-3.5" />
+              补充 Admin API
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-5">
         {cards.map((item) => (
