@@ -12,18 +12,23 @@ import { useAppVersion } from "@/lib/queries"
 import { REMEMBERED_USERNAME_KEY, type ApiError } from "@/lib/api"
 import { safeStorageGet } from "@/lib/utils"
 
+const IS_DEMO_MODE = import.meta.env.VITE_DEMO_MODE === "true"
+const DEMO_USERNAME = "demo"
+const DEMO_PASSWORD = "demo123456"
+
 export function LoginPage() {
   const { login } = useAuth()
   const appVersion = useAppVersion()
-  const [username, setUsername] = useState("")
-  const [password, setPassword] = useState("")
-  const [rememberMe, setRememberMe] = useState(false)
+  const [username, setUsername] = useState(IS_DEMO_MODE ? DEMO_USERNAME : "")
+  const [password, setPassword] = useState(IS_DEMO_MODE ? DEMO_PASSWORD : "")
+  const [rememberMe, setRememberMe] = useState(IS_DEMO_MODE)
   const [submitting, setSubmitting] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const appTitle = appVersion.data?.title?.trim() || "OPS"
 
   useEffect(() => {
+    if (IS_DEMO_MODE) return
     const savedUsername = safeStorageGet(REMEMBERED_USERNAME_KEY)
     if (savedUsername !== null) {
       setUsername(savedUsername)
@@ -111,6 +116,34 @@ export function LoginPage() {
             <CardDescription>登录工作台</CardDescription>
           </CardHeader>
           <CardContent>
+            {IS_DEMO_MODE ? (
+              <div className="mb-4 flex items-center justify-between gap-2 rounded-[var(--ui-radius)] border border-brand/25 bg-brand/[0.06] px-3 py-2.5 text-xs">
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-1.5 font-medium text-foreground">
+                    <span className="size-1.5 rounded-full bg-brand" aria-hidden="true" />
+                    <span>在线演示模式（纯静态脱敏数据）</span>
+                  </div>
+                  <p className="text-muted-foreground">
+                    演示账号：<code className="rounded bg-background/80 px-1 py-0.5 font-mono text-foreground">{DEMO_USERNAME}</code>
+                    {" / "}
+                    <code className="rounded bg-background/80 px-1 py-0.5 font-mono text-foreground">{DEMO_PASSWORD}</code>
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 shrink-0 px-2 text-xs text-brand hover:bg-brand/10 hover:text-brand"
+                  onClick={() => {
+                    setUsername(DEMO_USERNAME)
+                    setPassword(DEMO_PASSWORD)
+                    setError(null)
+                  }}
+                >
+                  重置填入
+                </Button>
+              </div>
+            ) : null}
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="username">账号</Label>

@@ -5,8 +5,43 @@
  * 生产构建下由 Vite 静态条件编译完全剔除（0 字节进入生产包）。
  */
 
+import type {
+  OHLaoAIAdvisorConfig,
+  OHLaoAdaptiveDispatchSnapshot,
+  OHLaoAutoPricingOverview,
+  OHLaoRealModelPricingSnapshot,
+  SystemAdaptiveDispatchConfig,
+  SystemBackupStatus,
+  SystemCapabilities,
+  SystemConfigResponse,
+} from "@/lib/api-types"
+import type { AccountingSourceStatus } from "@/lib/queries"
+
+export const DEMO_AUTH_USERNAME = "demo"
+export const DEMO_AUTH_PASSWORD = "demo123456"
+const DEMO_AUTH_TOKEN = "ops-demo-session-v1"
+const DEMO_TOKEN_STORAGE_KEY = "uh_token"
+
 export function isDemoMode(): boolean {
   return import.meta.env?.VITE_DEMO_MODE === "true"
+}
+
+function readDemoSessionToken(): string | null {
+  if (typeof window === "undefined") return null
+  try {
+    return (
+      window.sessionStorage.getItem(DEMO_TOKEN_STORAGE_KEY) ??
+      window.localStorage.getItem(DEMO_TOKEN_STORAGE_KEY)
+    )
+  } catch {
+    return null
+  }
+}
+
+function demoUnauthorizedError(message = "Unauthorized"): Error & { status: number } {
+  const err = new Error(message) as Error & { status: number }
+  err.status = 401
+  return err
 }
 
 function isoDaysAgo(daysAgo: number, hour = 10, minute = 0): string {
@@ -1245,12 +1280,227 @@ function parsePath(rawPath: string): { pathname: string; params: URLSearchParams
   return { pathname: pathname.startsWith("/") ? pathname : `/${pathname}`, params: new URLSearchParams(query) }
 }
 
+const DEMO_ADAPTIVE_CONFIG: SystemAdaptiveDispatchConfig = {
+  enabled: true,
+  cron: "*/30 * * * * *",
+  mode: "observe",
+  preset: "balanced",
+  priorityProfile: "balanced",
+  autoPriority: true,
+  autoPause: true,
+  autoRecover: true,
+  balance_guard_enabled: true,
+  half_open_probe_enabled: true,
+  emergencyManual: false,
+  emergencyAuto: true,
+  rateGuardRecoveryMargin: 0.01,
+  queueGuardEnabled: true,
+  minAvailablePerGroup: 2,
+  queueDepthThreshold: 12,
+  minRequests1m: 6,
+  observeErrors1m: 2,
+  observeErrorRate: 0.15,
+  degradeErrors1m: 4,
+  degradeErrorRate: 0.35,
+  openErrors1m: 6,
+  openErrorRate: 0.6,
+  degradeConsecutive: 2,
+  openConsecutive: 3,
+  probeSuccesses1m: 3,
+  stableSuccesses15m: 12,
+  recoveryErrorRate15m: 0.05,
+  shortSlowMinRequests1m: 6,
+  shortSlowTTFTP90Ms: 6500,
+  longSlowMinRequests15m: 20,
+  longSlowTTFTP90Ms: 5200,
+  confirmationSeconds: 60,
+  cooldownSeconds: 300,
+  observePriority: 120,
+  degradedPriority: 300,
+  openPriority: 999,
+  runTimeoutSeconds: 20,
+}
+
+const DEMO_SYSTEM_CONFIG_RESPONSE: SystemConfigResponse = {
+  config_path: "/data/config.yaml",
+  auth_environment: {},
+  config: {
+    app: {
+      title: "OPS",
+      showInstanceOverview: false,
+      notificationPrefix: "OPS",
+      repoURL: "https://github.com/margetrp-hub/ohlao-ops",
+      latestReleaseURL: "https://github.com/margetrp-hub/ohlao-ops/releases",
+    },
+    accounting: {
+      sub2APIHost: "postgres.demo.internal",
+      sub2APIPort: 5432,
+      internalUserEmails: ["ops-bot@demo.example"],
+      internalUserEmailsConfigured: true,
+      defaultQuotaCNYRate: 7.2,
+      localQuotaCNYRate: 7.2,
+      officialUSDCNYRate: 7.2,
+    },
+    auth: {
+      enabled: true,
+      username: DEMO_AUTH_USERNAME,
+      password: "",
+      passwordConfigured: true,
+      tokenSecret: "",
+      tokenSecretConfigured: true,
+      sessionTTLHours: 720,
+    },
+    scheduler: {
+      balanceCron: "37 */15 * * * *",
+      rateCron: "13 */5 * * * *",
+      rateGuardCron: "45 */1 * * * *",
+      dailyAccountingCron: "0 1 0 * * *",
+      dailyReconcileCron: "0 5 0 * * *",
+      concurrency: 4,
+      priorityPresets: [
+        { label: "保供", priority: 1 },
+        { label: "高优先", priority: 20 },
+        { label: "正常", priority: 100 },
+        { label: "观察", priority: 300 },
+        { label: "备用", priority: 999 },
+      ],
+      cpuGuard: {
+        enabled: true,
+        intervalSeconds: 30,
+        cpuThreshold: 85,
+        loadThreshold: 6,
+        cooldownSeconds: 180,
+        retentionDays: 14,
+      },
+      adaptive: DEMO_ADAPTIVE_CONFIG,
+      retention: {
+        cron: "0 17 3 * * *",
+        monitorLogsDays: 30,
+        balanceSnapshotsDays: 90,
+        notificationLogsDays: 30,
+        announcementsDays: 60,
+        aiAdvisorRunsDays: 30,
+        dispatchEventsDays: 30,
+        captchaSnapshotsDays: 14,
+        usageRecordsCleanupCron: "0 25 4 * * *",
+        usageRecordsDays: 7,
+      },
+    },
+    notifications: {
+      batchRateChanges: true,
+      minChangePct: 5,
+      balanceLowEnabled: true,
+      balanceLowCooldownMinutes: 60,
+      rateMarginInversionCooldownMinutes: 30,
+      balanceBurnRateEnabled: true,
+      balanceBurnRateWindowMinutes: 60,
+      balanceBurnRateMinDrop: 25,
+      balanceBurnRateMaxHours: 12,
+      activeGroupBalanceRiskEnabled: true,
+      activeGroupRemainingThresholdPct: 15,
+      subscriptionDailyRemainingThresholdPct: 15,
+      subscriptionWeeklyRemainingThresholdPct: 15,
+      subscriptionMonthlyRemainingThresholdPct: 15,
+      subscriptionExpiryThresholdHours: 48,
+      subscriptionAlertCooldownMinutes: 120,
+      schedulerKeyErrorRateThresholdPct: 20,
+      schedulerKeyErrorMinRequests1m: 10,
+      schedulerKeyAlertCooldownMinutes: 15,
+      quietHoursEnabled: true,
+      quietHoursStart: "00:00",
+      quietHoursEnd: "08:00",
+      relevanceFilterEnabled: true,
+      autopilotAlertCooldownMinutes: 30,
+      morningDigestCron: "0 0 9 * * *",
+      eveningDigestCron: "0 0 21 * * *",
+      sendMaxAttempts: 3,
+    },
+    proxy: {
+      enabled: false,
+      versionCheckEnabled: false,
+      protocol: "http",
+      host: "",
+      port: 7890,
+      username: "",
+      password: "",
+      passwordConfigured: false,
+    },
+    upstream: {
+      timeoutSeconds: 20,
+      userAgent: "OPS/1.19.4",
+      multiInstanceMonitoringEnabled: true,
+      collectorRequireSecureLink: true,
+    },
+    backup: {
+      objectLine: "ops-main",
+      remote: {
+        enabled: false,
+        provider: "s3",
+        endpoint: "",
+        region: "auto",
+        bucket: "",
+        prefix: "ops-backups/",
+        accessKeyID: "",
+        secretAccessKey: "",
+        secretAccessKeyConfigured: false,
+      },
+    },
+  },
+}
+
 export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}): Promise<T> {
   const method = (options.method ?? "GET").toUpperCase()
   const { pathname, params } = parsePath(rawPath)
 
+  // Auth endpoints (enforces interactive demo login from LoginPage)
+  if (pathname === "/auth/login" && method === "POST") {
+    let parsed: { username?: string; password?: string } = {}
+    if (typeof options.body === "string") {
+      try {
+        parsed = JSON.parse(options.body) as { username?: string; password?: string }
+      } catch {
+        parsed = {}
+      }
+    }
+    const u = (parsed.username ?? "").trim()
+    const p = parsed.password ?? ""
+    if (u !== DEMO_AUTH_USERNAME || p !== DEMO_AUTH_PASSWORD) {
+      throw demoUnauthorizedError("账号或密码错误（演示账号：demo / demo123456）")
+    }
+    return {
+      token: DEMO_AUTH_TOKEN,
+      username: DEMO_AUTH_USERNAME,
+      auth_disabled: false,
+      expires_at: Math.floor(Date.now() / 1000) + 86400 * 30,
+    } as T
+  }
+  if (pathname === "/auth/logout" && method === "POST") {
+    return { ok: true } as T
+  }
+  if (pathname === "/auth/me") {
+    const token = readDemoSessionToken()
+    if (token !== DEMO_AUTH_TOKEN) {
+      throw demoUnauthorizedError("未登录演示账号")
+    }
+    return { username: DEMO_AUTH_USERNAME, auth_disabled: false } as T
+  }
+
   // Write requests succeed gracefully in-memory inside Demo Mode
   if (method !== "GET" && method !== "HEAD") {
+    if (pathname === "/settings/apply") {
+      return {
+        applied_sections: ["scheduler", "notifications"],
+        message: "在线演示模式：已模拟热重载配置",
+      } as T
+    }
+    if (pathname === "/settings/proxy/test") {
+      return {
+        ok: true,
+        latency_ms: 42,
+        ip: "203.0.113.10",
+        provider: "Demo Edge",
+      } as T
+    }
     const dismissMatch = pathname.match(/^\/ohlao\/autopilot\/actions\/(\d+)\/(?:dismiss|apply|rollback)$/)
     if (dismissMatch) {
       dismissedAutopilotIds.add(Number(dismissMatch[1]))
@@ -1269,10 +1519,7 @@ export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}
     } as T
   }
 
-  // Auth & System
-  if (pathname === "/auth/me") {
-    return { username: "demo-admin", auth_disabled: true } as T
-  }
+  // Version & System
   if (pathname === "/version") {
     return {
       name: "ops",
@@ -1287,12 +1534,27 @@ export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}
     } as T
   }
   if (pathname === "/system/capabilities") {
-    return {
+    const caps: SystemCapabilities = {
+      app_title: "OPS",
+      show_instance_overview: false,
+      version: "1.19.4",
+      database_driver: "postgres",
+      auth_enabled: true,
+      sub2api_configured: true,
       sub2api_connected: true,
-      sub2api_admin_enabled: true,
-      show_overview: false,
-      has_owned_sites: true,
-    } as T
+      sub2api_writer_mode: "admin_api",
+      newapi_configured: true,
+      newapi_primary_site_id: 2,
+      newapi_primary_site_name: "NewAPI 分站",
+      redis_hot_state_enabled: true,
+      jobs: [
+        { name: "balance_sync", running: false, last_success_at: isoMinutesAgo(2), last_duration_ms: 412, consecutive_failures: 0 },
+        { name: "rate_sync", running: false, last_success_at: isoMinutesAgo(1), last_duration_ms: 285, consecutive_failures: 0 },
+        { name: "rate_margin_guard", running: false, last_success_at: isoMinutesAgo(1), last_duration_ms: 146, consecutive_failures: 0 },
+        { name: "model_plaza_sync", running: false, last_success_at: isoMinutesAgo(14), last_duration_ms: 688, consecutive_failures: 0 },
+      ],
+    }
+    return caps as T
   }
   if (pathname === "/instances/main/config") {
     return {
@@ -1303,21 +1565,59 @@ export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}
     } as T
   }
   if (pathname === "/settings/config") {
-    return {
-      config: {
-        app: { title: "OPS", notify_prefix: "OPS", show_overview: false },
-        auth: { enabled: false, username: "demo-admin" },
-        scheduler: { balance_interval_minutes: 5, rate_interval_minutes: 15, retention_days: 90 },
-        notifications: { quiet_hours_enabled: true, quiet_hours_start: "00:00", quiet_hours_end: "08:00" },
-      },
-      editable: false,
-    } as T
+    return DEMO_SYSTEM_CONFIG_RESPONSE as T
   }
   if (pathname === "/settings/backup/status") {
-    return { enabled: true, last_backup_at: isoDaysAgo(0, 3, 0), files: [] } as T
+    const latest = {
+      name: `ops-backup-${dateDaysAgo(0)}.sql.gz`,
+      size_bytes: 1_842_910,
+      created_at: isoDaysAgo(0, 3, 0),
+      download_path: "/api/settings/backup/download/demo",
+    }
+    const status: SystemBackupStatus = {
+      config_path: "/data/config.yaml",
+      database_driver: "postgres",
+      backup_dir: "/data/backups",
+      object_line: "ops-main",
+      remote: {
+        enabled: false,
+        provider: "s3",
+        configured: false,
+      },
+      lines: [
+        {
+          key: "ops_db",
+          name: "OPS 业务库",
+          owner: "OPS",
+          source: "postgres",
+          local_path: "/data/backups",
+          mode: "daily_dump",
+          note: "每日凌晨自动快照",
+        },
+      ],
+      backups: [latest],
+      latest_backup: latest,
+      note: "在线演示模式展示备份结构与最近快照记录，不执行真实磁盘读写。",
+    }
+    return status as T
+  }
+  if (pathname === "/settings/accounting-source/preflight") {
+    return {
+      ok: true,
+      checked_at: isoMinutesAgo(0),
+      checked_tables: 8,
+      issues: [],
+    } as T
   }
   if (pathname === "/settings/accounting-source") {
-    return { connected: true, source_type: "sub2api_postgres", healthy: true } as T
+    const src: AccountingSourceStatus = {
+      connected: true,
+      host: "postgres.demo.internal",
+      port: 5432,
+      database: "sub2api_demo",
+      latest_usage_at: isoMinutesAgo(1),
+    }
+    return src as T
   }
 
   // Dashboard
@@ -1820,16 +2120,210 @@ export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}
     } as T
   }
   if (pathname === "/ohlao/real-model-pricing") {
-    return { generated_at: isoMinutesAgo(2), items: [], channels: [], summary: { matched: 128, drifted: 1 } } as T
+    const snap: OHLaoRealModelPricingSnapshot = {
+      range_key: "7d",
+      range_label: "近 7 天",
+      range_start: dateDaysAgo(6),
+      range_end: dateDaysAgo(0),
+      generated_at: isoMinutesAgo(2),
+      sub2api_connected: true,
+      exchange_rates: {
+        default_quota_cny_rate: 7.2,
+        local_quota_cny_rate: 7.2,
+        official_usd_cny_rate: 7.2,
+        using_custom_preview: false,
+      },
+      summary: {
+        total_captured_upstream_quota: 1420.5,
+        total_expected_upstream_quota: 1398.2,
+        total_real_cost_cny: 10227.6,
+        total_expected_cost_cny: 10067.0,
+        total_official_cost_usd: 1812.4,
+        total_customer_billed_quota: 2180.0,
+        total_customer_billed_cny: 15696.0,
+        total_profit_cny: 5468.4,
+        profit_rate: 0.3484,
+        avg_cny_per_official_usd: 5.64,
+        avg_official_discount_ratio: 0.783,
+        real_capture_channels: 4,
+        nominal_fallback_channels: 2,
+        drift_alert_channels: 1,
+        abnormal_channels: 0,
+        fluctuating_channels: 1,
+        healthy_channels: 5,
+      },
+      channels: [
+        {
+          channel_id: 101,
+          channel_name: "Acme Relay",
+          channel_type: "sub2api",
+          site_host: "relay.acme-demo.example",
+          last_balance: 1482.5,
+          base_quota_cny_rate: 7.2,
+          discount_rate: 0.78,
+          effective_quota_cny_rate: 5.616,
+          captured_upstream_quota: 842.0,
+          expected_upstream_quota: 838.5,
+          real_cost_cny: 6062.4,
+          expected_cost_cny: 6037.2,
+          official_cost_usd: 1082.0,
+          customer_billed_quota: 1320.0,
+          customer_billed_cny: 9504.0,
+          profit_cny: 3441.6,
+          profit_rate: 0.3621,
+          nominal_upstream_ratio: 0.78,
+          real_upstream_ratio: 0.783,
+          ratio_drift_pct: 0.4,
+          cny_per_official_usd: 5.6,
+          official_discount_ratio: 0.778,
+          pricing_source: "real_capture",
+          coverage_incomplete: false,
+          health_status: "healthy",
+          requests: 14280,
+          total_tokens: 48_920_000,
+          model_count: 14,
+          group_count: 2,
+          groups: [
+            {
+              group_name: "claude-pro",
+              upstream_ratio: 0.78,
+              real_upstream_ratio: 0.783,
+              ratio_drift_pct: 0.4,
+              captured_upstream_quota: 842.0,
+              official_cost_usd: 1082.0,
+              expected_upstream_quota: 838.5,
+              official_discount_ratio: 0.778,
+              requests: 14280,
+              share_pct: 100,
+            },
+          ],
+        },
+        {
+          channel_id: 103,
+          channel_name: "NovaGate AI",
+          channel_type: "newapi",
+          site_host: "api.novagate-demo.example",
+          last_balance: 742.9,
+          base_quota_cny_rate: 7.2,
+          discount_rate: 0.72,
+          effective_quota_cny_rate: 5.184,
+          captured_upstream_quota: 578.5,
+          expected_upstream_quota: 559.7,
+          real_cost_cny: 4165.2,
+          expected_cost_cny: 4029.8,
+          official_cost_usd: 730.4,
+          customer_billed_quota: 860.0,
+          customer_billed_cny: 6192.0,
+          profit_cny: 2026.8,
+          profit_rate: 0.3273,
+          nominal_upstream_ratio: 0.72,
+          real_upstream_ratio: 0.744,
+          ratio_drift_pct: 3.3,
+          cny_per_official_usd: 5.7,
+          official_discount_ratio: 0.792,
+          pricing_source: "real_capture",
+          coverage_incomplete: false,
+          health_status: "fluctuating",
+          requests: 9120,
+          total_tokens: 31_400_000,
+          model_count: 11,
+          group_count: 2,
+          groups: [
+            {
+              group_name: "claude-tier1",
+              upstream_ratio: 0.72,
+              real_upstream_ratio: 0.744,
+              ratio_drift_pct: 3.3,
+              captured_upstream_quota: 578.5,
+              official_cost_usd: 730.4,
+              expected_upstream_quota: 559.7,
+              official_discount_ratio: 0.792,
+              requests: 9120,
+              share_pct: 100,
+            },
+          ],
+        },
+      ],
+      recent_feeds: [],
+    }
+    return snap as T
   }
   if (pathname === "/ohlao/scheduler/adaptive") {
-    return { enabled: true, mode: "observe", runs: [], events: [], state: { healthy: true } } as T
+    const adaptive: OHLaoAdaptiveDispatchSnapshot = {
+      generated_at: isoMinutesAgo(1),
+      config: DEMO_ADAPTIVE_CONFIG,
+      run: {
+        id: 1,
+        last_run_at: isoMinutesAgo(1),
+        last_success_at: isoMinutesAgo(1),
+        last_result: "ok",
+        mode: "observe",
+        write_enabled: false,
+        accounts: 6,
+        decisions: 6,
+        applied: 0,
+        blocked: 0,
+        planned_changes: 1,
+        duration_ms: 84,
+      },
+      states: [],
+      counts: { healthy: 5, observe: 1, degraded: 0, open: 0 },
+      events: [],
+      applied_count: 0,
+      can_write: false,
+    }
+    return adaptive as T
   }
   if (pathname === "/ohlao/scheduler/ai-advisor") {
-    return { enabled: false, authority: "suggest", recent_runs: [] } as T
+    const advisor: OHLaoAIAdvisorConfig = {
+      enabled: false,
+      auto_schedule: false,
+      base_url: "https://api.demo.example/v1",
+      model: "claude-sonnet-4-5",
+      api_key_configured: false,
+      authority: "advisory",
+      effective_authority: "advisory",
+      automatic_actions_enabled: false,
+      interval_minutes: 30,
+      timeout_seconds: 30,
+      max_output_tokens: 1500,
+      daily_token_budget: 200000,
+      daily_tokens_used: 0,
+      confidence_threshold: 0.85,
+      recent_runs: [],
+    }
+    return advisor as T
   }
   if (pathname === "/ohlao/auto-pricing/overview") {
-    return { enabled: true, groups: [], recent_runs: [] } as T
+    const autoPricing: OHLaoAutoPricingOverview = {
+      generated_at: isoMinutesAgo(1),
+      sub2api_connected: true,
+      can_write: false,
+      policy: {
+        enabled: true,
+        mode: "observe",
+        min_available_accounts: 2,
+        markup_percent: 12,
+        min_margin: 0.05,
+        max_rate_multiplier: 1.5,
+        round_step: 0.01,
+        cooldown_seconds: 600,
+        auto_restore_baseline: true,
+        notify_on_adjust: true,
+        group_rules: [],
+      },
+      summary: {
+        total_groups: 4,
+        needs_raise_count: 0,
+        elevated_groups_count: 0,
+        restore_ready_count: 0,
+        capped_blocked_count: 0,
+        recent_recovered_total: 2,
+      },
+      groups: [],
+      events: [],
+    }
+    return autoPricing as T
   }
   if (pathname === "/notifications/channels") {
     return [
