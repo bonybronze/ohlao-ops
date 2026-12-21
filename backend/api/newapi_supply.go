@@ -489,7 +489,7 @@ func newAPISupply(c *gin.Context, d *Deps, action string) {
 		}
 	}
 	if err != nil {
-		fail(c, 502, errors.New("NewAPI 渠道清单读取失败"))
+		fail(c, http.StatusServiceUnavailable, fmt.Errorf("NewAPI 渠道清单读取失败：%w", err))
 		return
 	}
 	rows, err := s.groups(ctx, db)
@@ -543,7 +543,7 @@ func newAPISupply(c *gin.Context, d *Deps, action string) {
 	}
 	offers, err := scanSupplyCatalog(ctx, d, nil, target, nil, &s)
 	if err != nil {
-		fail(c, 502, err)
+		fail(c, http.StatusServiceUnavailable, err)
 		return
 	}
 	if action == "preview" {

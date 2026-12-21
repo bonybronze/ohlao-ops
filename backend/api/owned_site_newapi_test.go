@@ -544,3 +544,40 @@ func TestOwnedSiteHybridCredentialUpdateAndMeta(t *testing.T) {
 		t.Fatalf("expected db-only meta after clearing API, got %+v", clearResp.Data)
 	}
 }
+
+func TestNewAPICollectorURLPrecedenceAndHead404ProbeFallback(t *testing.T) {
+	// 1. Explicit site.CollectorURL and overrideURL must override stale embedded base_url in old secret JSON.
+	site := &storage.OwnedSite{
+		URL:          "https://old.example/api/status",
+		CollectorURL: "https://fresh-collector.example",
+	}
+	staleSecret := `{"mode":"api","base_url":"https://stale-embedded.example","username":"root","password":"pw"}`
+	c1 := parseNewAPISiteCredential(site, staleSecret, "")
+	if c1.BaseURL != "https://fresh-collector.example" {
+		t.Fatalf("expected site.CollectorURL to override stale embedded base_url, got %q", c1.BaseURL)
+	}
+	c2 := parseNewAPISiteCredential(site, staleSecret, "https://unsaved-test.example/api/status")
+	if c2.BaseURL != "https://unsaved-test.example" {
+		t.Fatalf("expected overrideURL to take highest precedence, got %q", c2.BaseURL)
+	}
+
+	// 2. probeOwnedSite must fall back to GET when HEAD returns 404 (NewAPI v1.0 /api/status behavior).
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodHead {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		if r.Method == http.MethodGet && r.URL.Path == "/api/status" {
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{"success":true}`))
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer srv.Close()
+
+	status, _, err := probeOwnedSite(context.Background(), srv.URL+"/api/status")
+	if err != nil || status == nil || *status != http.StatusOK {
+		t.Fatalf("expected GET fallback to return 200, got status=%v err=%v", status, err)
+	}
+}

@@ -469,7 +469,7 @@ func probeOwnedSite(ctx context.Context, rawURL string) (*int, *int64, error) {
 	client := sharedOutboundClient(10 * time.Second)
 	start := time.Now()
 	status, err := doOwnedSiteProbe(ctx, client, http.MethodHead, rawURL)
-	if err != nil || (status != nil && *status == http.StatusMethodNotAllowed) {
+	if err != nil || (status != nil && (*status == http.StatusNotFound || *status == http.StatusMethodNotAllowed || *status == http.StatusNotImplemented)) {
 		status, err = doOwnedSiteProbe(ctx, client, http.MethodGet, rawURL)
 	}
 	elapsed := time.Since(start).Milliseconds()

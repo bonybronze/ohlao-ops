@@ -1,7 +1,7 @@
 # OHLao OPS · API 中转站运维与财务核账工作台
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Release: v2.0.1](https://img.shields.io/badge/Release-v2.0.1-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v2.0.1)
+[![Release: v2.0.2](https://img.shields.io/badge/Release-v2.0.2-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v2.0.2)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-0066D6.svg)](https://margetrp-hub.github.io/ohlao-ops/)
 [![Verify OPS](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml)
 [![GHCR](https://img.shields.io/badge/GHCR-amd64%20%7C%20arm64-20856E)](https://github.com/margetrp-hub/ohlao-ops/pkgs/container/ohlao-ops)
@@ -90,7 +90,7 @@ cd ohlao-ops
 cp .env.example .env
 ```
 
-编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/margetrp-hub/ohlao-ops:v2.0.1`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
+编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/margetrp-hub/ohlao-ops:v2.0.2`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
 
 ```sh
 docker compose pull
@@ -134,7 +134,9 @@ curl -fsS http://127.0.0.1:8418/healthz
 
 在已配置 Go、Node.js、pnpm 和 Python 的干净工作区运行 `python scripts/release.py verify`，可执行隐私审计、后端静态检查与测试、前端测试、类型检查和构建。
 
-### 近期重要更新（v1.12.0 ~ v2.0.1）
+### 近期重要更新（v1.12.0 ~ v2.0.2）
+
+- **v2.0.2**　修复 NewAPI v1.0 真实生产联调中发现的 3 处边界：① 站点探活遇到 `HEAD /api/status` 返回 `404`/`501` 自动回退 `GET`，兼容 NewAPI v1.0 仅注册 `GET /api/status`；② 修正管理端地址解析优先级（表单临时测试地址 > `collector_url` > 凭据内嵌旧 `base_url` > `url`），避免旧密文残留地址覆盖新配置；③ NewAPI 货源扫描与连接测试上游不可达时改为返回 `503` 并携带完整排障原因，避免被 Cloudflare 改写为无上下文的 `error code: 502`。
 
 - **v2.0.1**　**NewAPI 双通道混合接入与全站开源配置体验升级**：① NewAPI 实例取消 Admin API 与 PostgreSQL 只读互斥三选一，改为双通道并存与增量合并（互不覆盖、支持独立清除与现状回显），新增新建前连接测试、5 张核心表只读权限自检与一键复制最小授权 SQL；② 修复 NewAPI 准入与货源未读 `options.GroupRatio` 组默认倍率、PG 模式无 24h 遥测及本地「保存规则」被远端只读连坐禁用的 3 个缺陷；③ 全站不支持功能按架构分级收口（单 NewAPI 模式自动收起 Sub2API 专属设置与订阅阈值、纯上游模式精简侧栏、非密钥管理协议优雅拦截、只读写操作统一提供「补充 Admin API」直达入口），并打通上手向导与系统设置的直达主站弹窗。
 

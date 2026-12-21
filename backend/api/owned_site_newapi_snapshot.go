@@ -256,6 +256,7 @@ func normalizeNewAPICredentialMode(cred newAPISiteCredential) newAPISiteCredenti
 func mergeNewAPISiteSecret(existingRaw, incomingRaw string, clearAPI, clearDB bool) string {
 	out := parseRawNewAPISiteCredential(existingRaw)
 	if clearAPI {
+		out.BaseURL = ""
 		out.UserID = ""
 		out.AccessToken = ""
 		out.Username = ""
@@ -339,14 +340,16 @@ func parseNewAPISiteCredential(site *storage.OwnedSite, secret string, overrideU
 		}
 	}
 
-	if cred.BaseURL == "" {
-		if strings.TrimSpace(overrideURL) != "" {
-			cred.BaseURL = normalizeNewAPISiteBaseURL(overrideURL)
-		} else if site != nil && strings.TrimSpace(site.CollectorURL) != "" {
-			cred.BaseURL = normalizeNewAPISiteBaseURL(site.CollectorURL)
-		} else if site != nil {
-			cred.BaseURL = normalizeNewAPISiteBaseURL(site.URL)
-		}
+	// Precedence: explicit overrideURL (unsaved test) > site.CollectorURL > embedded secret base_url > site.URL.
+	switch {
+	case strings.TrimSpace(overrideURL) != "":
+		cred.BaseURL = normalizeNewAPISiteBaseURL(overrideURL)
+	case site != nil && strings.TrimSpace(site.CollectorURL) != "":
+		cred.BaseURL = normalizeNewAPISiteBaseURL(site.CollectorURL)
+	case cred.BaseURL != "":
+		cred.BaseURL = normalizeNewAPISiteBaseURL(cred.BaseURL)
+	case site != nil:
+		cred.BaseURL = normalizeNewAPISiteBaseURL(site.URL)
 	}
 	return cred
 }
@@ -649,7 +652,7 @@ func executeNewAPIConnectionTest(c *gin.Context, site *storage.OwnedSite, cred n
 		if errMsg == "" {
 			errMsg = "NewAPI 连接测试失败"
 		}
-		fail(c, http.StatusBadGateway, errors.New(errMsg))
+		fail(c, http.StatusServiceUnavailable, errors.New(errMsg))
 		return
 	}
 
