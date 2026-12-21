@@ -78,7 +78,7 @@
 | 实时监控 | `/runtime` 与 `/runtime/alerts` 监控请求成功率、P50/P90 延迟跨度、资源与守护任务心跳；`/status` 对照 24 时段健康柱与 OpenAI / Anthropic / Google 官方状态 |
 | 经营与财务 | `/analysis` 双轨经营对照、现金流瀑布桥与渠道毛利哑铃；`/ledger` 自然日冻结日结、两账校验与 Excel 导出；`/ledger/recharges` 与 `/ledger/subscriptions` 核对充值与套餐账 |
 | 号池与调度 | `/pools` 管理 CPA / Codex2API / 自建号池与主站核账关联；`/autopilot` 与 `/scheduler` 统一管理智能调控、倍率守护、自动调价与动态调度策略 |
-| 安全与通知 | `/security` 汇总防爆破、异常 Key 探测、资金异动与可信 IP 白名单；`/settings` 配置 Telegram、飞书、钉钉、企微、Server酱、邮件或 Webhook，并支持一键版本更新 |
+| 安全与通知 | `/security` 汇总防爆破、异常 Key 探测、资金异动与可信 IP 白名单；`/settings` 配置 Telegram、飞书、钉钉、企微、Server酱、PushPlus、邮件或 Webhook，并支持一键版本更新 |
 
 ## 快速部署
 

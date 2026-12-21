@@ -288,6 +288,8 @@ export function typeLabel(type: NotificationChannelType) {
     wecom: "企业微信",
     dingtalk: "钉钉",
     feishu: "飞书",
+    pushplus: "PushPlus",
+    serverchan: "Server酱",
   };
   return map[type] ?? type;
 }
@@ -422,6 +424,8 @@ export function notifyIcon(type: NotificationChannelType) {
     wecom: Send,
     dingtalk: Send,
     feishu: Send,
+    pushplus: Send,
+    serverchan: Send,
   };
   return map[type] ?? Send;
 }

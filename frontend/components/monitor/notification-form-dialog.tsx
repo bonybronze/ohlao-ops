@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useId, useMemo, useState, type FormEvent } from "react"
-import { KeyRound, Loader2, Plus, Trash2 } from "lucide-react"
+import { ExternalLink, KeyRound, Loader2, Plus, Trash2 } from "lucide-react"
 import {
   Dialog,
   DialogContent,
@@ -68,6 +68,9 @@ interface ConfigState {
   // wecom / dingtalk / feishu
   webhook_url: string
   secret: string
+  // pushplus / serverchan
+  pushplus_token: string
+  serverchan_sendkey: string
 }
 
 interface SubRow {
@@ -110,6 +113,8 @@ function emptyConfig(): ConfigState {
     use_tls: false,
     webhook_url: "",
     secret: "",
+    pushplus_token: "",
+    serverchan_sendkey: "",
   }
 }
 
@@ -310,6 +315,16 @@ function buildConfigByType(type: NotificationChannelType, cfg: ConfigState, isEd
       if (cfg.secret) body.secret = cfg.secret
       return JSON.stringify(body)
     }
+    case "pushplus": {
+      const body: Record<string, unknown> = {}
+      if (!isEdit || cfg.pushplus_token.trim()) body.token = cfg.pushplus_token.trim()
+      return JSON.stringify(body)
+    }
+    case "serverchan": {
+      const body: Record<string, unknown> = {}
+      if (!isEdit || cfg.serverchan_sendkey.trim()) body.sendkey = cfg.serverchan_sendkey.trim()
+      return JSON.stringify(body)
+    }
     default:
       throw new Error("该通知类型已下线，请改用 Webhook 或其他通知方式")
   }
@@ -475,6 +490,10 @@ export function NotificationFormDialog({
           case "dingtalk":
           case "feishu":
             return !!(form.cfg.webhook_url.trim() || form.cfg.secret)
+          case "pushplus":
+            return !!form.cfg.pushplus_token.trim()
+          case "serverchan":
+            return !!form.cfg.serverchan_sendkey.trim()
           default:
             return !!form.cfg.webhook_url.trim()
         }
@@ -581,6 +600,8 @@ export function NotificationFormDialog({
                       <SelectItem value="wecom">企业微信</SelectItem>
                       <SelectItem value="dingtalk">钉钉</SelectItem>
                       <SelectItem value="feishu">飞书</SelectItem>
+                      <SelectItem value="pushplus">PushPlus（微信）</SelectItem>
+                      <SelectItem value="serverchan">Server酱（微信）</SelectItem>
                     </SelectContent>
                   </Select>
                   {isEdit ? (
@@ -971,6 +992,76 @@ function ConfigFields({ type, cfg, updateCfg, disabled, isEdit }: ConfigFieldsPr
             onCheckedChange={(v) => updateCfg({ use_tls: v })}
             disabled={disabled}
           />
+        </div>
+        {hint}
+      </div>
+    )
+  }
+
+  if (type === "pushplus") {
+    return (
+      <div className="space-y-2 rounded-lg border border-border p-3">
+        <p className="text-xs font-medium text-muted-foreground">PushPlus（微信推送）</p>
+        <div className="space-y-1.5">
+          <Label htmlFor="pp-token">Token</Label>
+          <Input
+            id="pp-token"
+            type="password"
+            placeholder="粘贴 PushPlus 的 Token"
+            value={cfg.pushplus_token}
+            onChange={(e) => updateCfg({ pushplus_token: e.target.value })}
+            required={!isEdit}
+            disabled={disabled}
+            autoComplete="off"
+          />
+          <p className="text-[0.75rem] text-muted-foreground">
+            只需要填写 Token。还没有？{" "}
+            <a
+              href="https://www.pushplus.plus/"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-0.5 font-medium text-primary underline underline-offset-2 hover:opacity-80"
+            >
+              打开 PushPlus 获取 Token
+              <ExternalLink className="size-3" />
+            </a>
+            （微信扫码登录后复制）
+          </p>
+        </div>
+        {hint}
+      </div>
+    )
+  }
+
+  if (type === "serverchan") {
+    return (
+      <div className="space-y-2 rounded-lg border border-border p-3">
+        <p className="text-xs font-medium text-muted-foreground">Server酱（微信推送）</p>
+        <div className="space-y-1.5">
+          <Label htmlFor="sc-sendkey">SendKey</Label>
+          <Input
+            id="sc-sendkey"
+            type="password"
+            placeholder="粘贴 Server酱的 SendKey"
+            value={cfg.serverchan_sendkey}
+            onChange={(e) => updateCfg({ serverchan_sendkey: e.target.value })}
+            required={!isEdit}
+            disabled={disabled}
+            autoComplete="off"
+          />
+          <p className="text-[0.75rem] text-muted-foreground">
+            只需要填写 SendKey。还没有？{" "}
+            <a
+              href="https://sct.ftqq.com/"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-0.5 font-medium text-primary underline underline-offset-2 hover:opacity-80"
+            >
+              打开 Server酱获取 SendKey
+              <ExternalLink className="size-3" />
+            </a>
+            （微信扫码登录后复制）
+          </p>
         </div>
         {hint}
       </div>

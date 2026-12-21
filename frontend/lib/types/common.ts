@@ -21,6 +21,8 @@ export type NotificationChannelType =
   | "wecom"
   | "dingtalk"
   | "feishu"
+  | "pushplus"
+  | "serverchan"
   | "serverchan3"
 
 export type CaptchaProviderType =

@@ -94,7 +94,7 @@ export function SettingsNotificationsTab({
               <SectionCard
                 icon={<Send className="size-4 text-brand" />}
                 title="推送方式"
-                description="配置 TG、飞书、企微、钉钉、邮件与 Webhook。"
+                description="配置 TG、飞书、企微、钉钉、PushPlus、Server酱、邮件与 Webhook。"
                 action={
                   <Button
                     size="sm"

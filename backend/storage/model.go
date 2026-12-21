@@ -690,6 +690,8 @@ const (
 	NotifyWecom       NotificationChannelType = "wecom"
 	NotifyDingTalk    NotificationChannelType = "dingtalk"
 	NotifyFeishu      NotificationChannelType = "feishu"
+	NotifyPushPlus    NotificationChannelType = "pushplus"
+	NotifyServerChan  NotificationChannelType = "serverchan"
 	NotifyServerChan3 NotificationChannelType = "serverchan3"
 )
 
