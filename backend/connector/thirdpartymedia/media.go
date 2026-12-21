@@ -1,16 +1,13 @@
-// Package weixiang 实现「微象 / 未象AI」(weixiangapi.com) 的 connector。
+// Package thirdpartymedia 实现第三方媒体开放 API 连接器。
 //
-// 这个站点不是 NewAPI 也不是 Sub2API：前端是自研的 studio，没有「访问令牌」页面，
-// /api/pricing、/api/user/*、/api/token/* 全部 404，所以用 newapi 类型永远抓不到东西。
-// 它对外只提供一套 Bearer yz_ 密钥的开放 API：
+// 适用于仅提供 Bearer 密钥开放 API 的第三方媒体站：
 //
 //	GET  {base}/me          账号信息（校验密钥是否有效）
 //	GET  {base}/models      型号清单：每个型号自带 unit / unitPriceFen / resolutionUnitPriceFen
-//	GET  {base}/media/jobs  任务列表：wallet.availableFen 就是余额
+//	GET  {base}/media/jobs  任务列表：wallet.availableFen 表示余额
 //
-// 因此 OPS 只从它这里拿三样东西：型号（=模型）、单价、余额。
-// 它没有 NewAPI 那套「分组 × 倍率」，分组名只是站点自带的展示分组（SD2.5组 / Kling 4 等）。
-package weixiang
+// 因此 OPS 只从此类第三方站点采集三项数据：型号（=模型）、单价、余额。
+package thirdpartymedia
 
 import (
 	"context"
@@ -26,7 +23,7 @@ import (
 )
 
 func init() {
-	connector.Register(connector.TypeWeixiang, func() connector.Connector { return New() })
+	connector.Register(connector.TypeThirdPartyMedia, func() connector.Connector { return New() })
 }
 
 type Client struct {
@@ -58,7 +55,7 @@ func (c *Client) SetHTTPConfig(cfg connector.HTTPConfig) {
 	}
 }
 
-// apiBase 返回开放 API 前缀。渠道里填 https://weixiangapi.com 或直接填到 /api/v1/openapi 都能用。
+// apiBase 返回开放 API 前缀。渠道里填站点根地址或直接填到 /api/v1/openapi 都能用。
 func apiBase(ch *connector.Channel) string {
 	base := strings.TrimRight(strings.TrimSpace(ch.SiteURL), "/")
 	if strings.HasSuffix(base, "/api/v1/openapi") {
@@ -76,7 +73,7 @@ func (c *Client) getJSON(ctx context.Context, url string, session *connector.Aut
 		key = strings.TrimSpace(session.APIKey)
 	}
 	if key == "" {
-		return nil, errors.New("微象渠道缺少 API Key（yz_ 开头），请在渠道凭据里重新填写")
+		return nil, errors.New("第三方媒体渠道缺少开放 API Key，请在渠道凭据里重新填写")
 	}
 	backoffs := []time.Duration{2 * time.Second, 6 * time.Second}
 	transientRetried := false
@@ -88,7 +85,6 @@ func (c *Client) getJSON(ctx context.Context, url string, session *connector.Aut
 		resp, err := c.http.R().
 			SetContext(ctx).
 			SetHeader("Authorization", "Bearer "+key).
-			SetHeader("X-Weixiang-Contract", "2").
 			Get(url)
 		release()
 		if err != nil {
@@ -123,21 +119,21 @@ func (c *Client) getJSON(ctx context.Context, url string, session *connector.Aut
 		}
 		return resp.Body(), nil
 	}
-	return nil, errors.New("weixiang request exhausted retries")
+	return nil, errors.New("third_party_media request exhausted retries")
 }
 
 func (c *Client) GetTurnstileSiteKey(context.Context, *connector.Channel) (string, error) {
-	// 微象站点没有 Turnstile，且开放 API 不走浏览器登录。
+	// 第三方媒体开放 API 不走浏览器登录与 Turnstile。
 	return "", nil
 }
 
 func (c *Client) Login(context.Context, *connector.Channel) (*connector.AuthSession, error) {
-	return nil, errors.New("微象站点只支持 API Key（yz_ 开头）免登录模式，请把凭据模式切换为 API Key")
+	return nil, errors.New("第三方媒体渠道仅支持 API Key 免登录模式，请把凭据模式切换为 API Key")
 }
 
 func (c *Client) CheckAuth(ctx context.Context, ch *connector.Channel, session *connector.AuthSession) error {
 	if _, err := c.getJSON(ctx, apiBase(ch)+"/me", session); err != nil {
-		return fmt.Errorf("weixiang me: %w", err)
+		return fmt.Errorf("third_party_media me: %w", err)
 	}
 	return nil
 }
@@ -152,13 +148,13 @@ type wxWallet struct {
 func (c *Client) GetBalance(ctx context.Context, ch *connector.Channel, session *connector.AuthSession) (*connector.BalanceResult, error) {
 	body, err := c.getJSON(ctx, apiBase(ch)+"/media/jobs?limit=1", session)
 	if err != nil {
-		return nil, fmt.Errorf("weixiang wallet: %w", err)
+		return nil, fmt.Errorf("third_party_media wallet: %w", err)
 	}
 	var payload struct {
 		Wallet wxWallet `json:"wallet"`
 	}
 	if err := json.Unmarshal(body, &payload); err != nil {
-		return nil, fmt.Errorf("weixiang wallet decode: %w", err)
+		return nil, fmt.Errorf("third_party_media wallet decode: %w", err)
 	}
 	// 分 → 元
 	balance := payload.Wallet.AvailableFen / 100
@@ -171,7 +167,7 @@ func (c *Client) GetBalance(ctx context.Context, ch *connector.Channel, session 
 func (c *Client) GetCosts(ctx context.Context, ch *connector.Channel, session *connector.AuthSession) (*connector.CostResult, error) {
 	body, err := c.getJSON(ctx, apiBase(ch)+"/media/jobs?limit=200", session)
 	if err != nil {
-		return nil, fmt.Errorf("weixiang costs: %w", err)
+		return nil, fmt.Errorf("third_party_media costs: %w", err)
 	}
 	var payload struct {
 		Wallet wxWallet `json:"wallet"`
@@ -181,7 +177,7 @@ func (c *Client) GetCosts(ctx context.Context, ch *connector.Channel, session *c
 		} `json:"jobs"`
 	}
 	if err := json.Unmarshal(body, &payload); err != nil {
-		return nil, fmt.Errorf("weixiang costs decode: %w", err)
+		return nil, fmt.Errorf("third_party_media costs decode: %w", err)
 	}
 	// 今日消费按任务创建时间（站点返回 UTC）折算到本地日期。
 	now := time.Now()
@@ -206,7 +202,7 @@ func (c *Client) GetCosts(ctx context.Context, ch *connector.Channel, session *c
 }
 
 func (c *Client) GetRates(context.Context, *connector.Channel, *connector.AuthSession) (connector.RateCollection, error) {
-	// 微象没有「分组倍率」，价格就是每个型号的单价，倍率快照留空。
+	// 第三方媒体渠道没有「分组倍率」，价格按每个型号的单价计，倍率快照留空。
 	return connector.RateCollection{Items: nil, Complete: true}, nil
 }
 
@@ -215,7 +211,7 @@ func (c *Client) GetAnnouncements(context.Context, *connector.Channel, *connecto
 }
 
 func unsupported(what string) error {
-	return fmt.Errorf("微象站点暂不支持%s (%w)", what, connector.ErrUnsupported)
+	return fmt.Errorf("第三方媒体渠道暂不支持%s (%w)", what, connector.ErrUnsupported)
 }
 
 func (c *Client) RedeemCode(context.Context, *connector.Channel, *connector.AuthSession, string) (*connector.RedeemResult, error) {

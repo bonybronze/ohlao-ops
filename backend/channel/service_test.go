@@ -594,26 +594,26 @@ func TestCreateChannelAPIKeyAndExternalRechargeURL(t *testing.T) {
 		t.Fatalf("buildSessionFromToken sub2 api_key = %+v, err=%v", sub2Sess, err)
 	}
 
-	// Weixiang token credential & DetectTokenKind + duplicate channel name guard
-	wxCh, err := svc.Create(CreateInput{
-		Name:            "weixiang-main",
-		Type:            storage.ChannelTypeWeixiang,
-		SiteURL:         "https://weixiang.example.com",
+	// Third-party media token credential & DetectTokenKind + duplicate channel name guard
+	mediaCh, err := svc.Create(CreateInput{
+		Name:            "third-party-media-main",
+		Type:            storage.ChannelTypeThirdPartyMedia,
+		SiteURL:         "https://media-vendor.example.com",
 		CredentialMode:  storage.CredentialModeToken,
-		TokenCredential: `{"api_key":"yz_demo_token"}`,
+		TokenCredential: `{"api_key":"demo_media_token"}`,
 	})
 	if err != nil {
-		t.Fatalf("create weixiang channel: %v", err)
+		t.Fatalf("create third_party_media channel: %v", err)
 	}
-	if kind := svc.DetectTokenKind(wxCh); kind != "api_key" {
-		t.Fatalf("weixiang DetectTokenKind = %q, want api_key", kind)
+	if kind := svc.DetectTokenKind(mediaCh); kind != "api_key" {
+		t.Fatalf("third_party_media DetectTokenKind = %q, want api_key", kind)
 	}
 	if _, err := svc.Create(CreateInput{
-		Name:            "weixiang-main",
-		Type:            storage.ChannelTypeWeixiang,
-		SiteURL:         "https://weixiang.example.com",
+		Name:            "third-party-media-main",
+		Type:            storage.ChannelTypeThirdPartyMedia,
+		SiteURL:         "https://media-vendor.example.com",
 		CredentialMode:  storage.CredentialModeToken,
-		TokenCredential: `{"api_key":"yz_demo_token_2"}`,
+		TokenCredential: `{"api_key":"demo_media_token_2"}`,
 	}); !errors.Is(err, ErrDuplicateName) {
 		t.Fatalf("expected ErrDuplicateName, got %v", err)
 	}

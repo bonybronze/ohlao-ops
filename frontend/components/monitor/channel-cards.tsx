@@ -1207,7 +1207,7 @@ export function ChannelCards({
       {
         id: "channels-create",
         title: "新增上游渠道",
-        subtitle: "添加 NewAPI / Sub2API / 微象 / Ollama Cloud 渠道监控",
+        subtitle: "添加 NewAPI / Sub2API / 第三方 / Ollama Cloud 渠道监控",
         keywords: "add create channel 新增 添加 渠道",
         icon: Plus,
         action: () => {
@@ -1791,12 +1791,12 @@ const ChannelCardItem = memo(function ChannelCardItem({
   const activeDupWarnings = (c.duplicate_wallet_warnings ?? []).filter((w) => w.monitor_enabled)
   const supportsSessionLogin = c.type === "newapi" || c.type === "sub2api"
   const supportsRedeem = c.type === "newapi" || c.type === "sub2api"
-  const supportsKeys = c.type === "newapi" || c.type === "sub2api" || c.type === "lingke"
+  const supportsKeys = c.type === "newapi" || c.type === "sub2api" || c.type === "third_party_relay"
   const isLongError = Boolean(c.last_error && (c.last_error.length > 60 || c.last_error.includes("\n")))
   const typeBadgeClass =
     c.type === "newapi"
       ? "bg-brand/10 text-brand ring-brand/20"
-      : c.type === "weixiang" || c.type === "api_compat" || c.type === "lingke"
+      : c.type === "third_party_media" || c.type === "api_compat" || c.type === "third_party_relay"
         ? "bg-info/10 text-info ring-info/25"
         : c.type === "ollama"
           ? "bg-warning/10 text-warning ring-warning/25"
@@ -1935,7 +1935,7 @@ const ChannelCardItem = memo(function ChannelCardItem({
           ) : null}
         </StatTile>
         <StatTile label="今日成本">{(c.type === "ollama" || c.type === "api_compat") && c.today_cost == null ? "不支持" : money(c.today_cost)}</StatTile>
-        <StatTile label="累计成本">{(c.type === "ollama" || c.type === "api_compat" || c.type === "lingke") && c.total_cost == null ? "不支持" : money(c.total_cost)}</StatTile>
+        <StatTile label="累计成本">{(c.type === "ollama" || c.type === "api_compat" || c.type === "third_party_relay") && c.total_cost == null ? "不支持" : money(c.total_cost)}</StatTile>
         <StatTile label="阈值 / 状态">
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             <Tooltip delayDuration={150}>

@@ -34,11 +34,11 @@ import (
 
 	// Register connector implementations.
 	_ "github.com/bejix/upstream-ops/backend/connector/apicompat"
-	_ "github.com/bejix/upstream-ops/backend/connector/lingke"
 	_ "github.com/bejix/upstream-ops/backend/connector/newapi"
 	_ "github.com/bejix/upstream-ops/backend/connector/ollama"
 	_ "github.com/bejix/upstream-ops/backend/connector/sub2api"
-	_ "github.com/bejix/upstream-ops/backend/connector/weixiang"
+	_ "github.com/bejix/upstream-ops/backend/connector/thirdpartymedia"
+	_ "github.com/bejix/upstream-ops/backend/connector/thirdpartyrelay"
 )
 
 type Options struct {

@@ -729,8 +729,8 @@ func enrichUpstreamModelOffer(row storage.UpstreamModel, lctx plazaLinkageContex
 
 	switch {
 	case row.ModelPrice > 0:
-		// 微象直价（人民币）或 NewAPI 固定按次价；ComparablePrice 统一换算为 USD 便于跨币种比价排序
-		if offer.ChannelType == string(storage.ChannelTypeWeixiang) {
+		// 第三方媒体直价（人民币）或 NewAPI 固定按次价；ComparablePrice 统一换算为 USD 便于跨币种比价排序
+		if offer.ChannelType == string(storage.ChannelTypeThirdPartyMedia) {
 			offer.PriceCurrency = "CNY"
 			offer.EffectiveUnitPrice = roundPrice(row.ModelPrice * offer.ChannelDiscountRate)
 			cnyRate := lctx.DefaultCNYPerUSD

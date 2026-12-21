@@ -14,7 +14,7 @@ const maxHTTPErrorSummaryRunes = 300
 
 // ErrUnsupported marks upstream features that are intentionally disabled or
 // unsupported by a given channel (e.g. 404 "Model plaza is not enabled",
-// missing announcements endpoint, or key-only/weixiang token list endpoints).
+// missing announcements endpoint, or key-only/third-party token list endpoints).
 var ErrUnsupported = errors.New("upstream feature not supported or disabled")
 
 // ErrorKind classifies upstream failures for clean retry, alert suppression,

@@ -6,10 +6,14 @@
  */
 
 import type {
+  Channel,
+  ChannelKeyWorkspaceResponse,
   OHLaoAIAdvisorConfig,
   OHLaoAdaptiveDispatchSnapshot,
   OHLaoAutoPricingOverview,
   OHLaoRealModelPricingSnapshot,
+  OHLaoSchedulerSnapshot,
+  OHLaoSubscriptionLedgerSnapshot,
   SystemAdaptiveDispatchConfig,
   SystemBackupStatus,
   SystemCapabilities,
@@ -146,7 +150,7 @@ const DEMO_CHANNELS = [
   {
     id: 104,
     name: "Solaris LLM",
-    type: "weixiang",
+    type: "third_party_media",
     site_url: "https://gateway.solaris-demo.example",
     username: "ops-solaris",
     sort_order: 4,
@@ -334,7 +338,7 @@ const DEMO_BUSINESS_CHANNELS = [
   {
     channel_id: 104,
     channel_name: "Solaris LLM",
-    channel_type: "weixiang",
+    channel_type: "third_party_media",
     account_id: 14,
     account_name: "solaris-deepseek",
     platform: "openai",
@@ -1233,7 +1237,7 @@ const DEMO_MODEL_PLAZA_AGG: Array<Record<string, unknown> & { best_offer?: Recor
       PrevModelRatio: 0.275,
       PrevModelPrice: 0,
       FetchedAt: isoMinutesAgo(2),
-      channel_type: "weixiang",
+      channel_type: "third_party_media",
       channel_balance: 528.4,
       channel_discount_rate: 0.75,
       channel_exchange_factor: 1,
@@ -1700,6 +1704,102 @@ export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}
   if (pathname === "/channels") {
     return DEMO_CHANNELS as T
   }
+  const keysWorkspaceMatch = pathname.match(/^\/channels\/(\d+)\/keys-workspace$/)
+  if (keysWorkspaceMatch) {
+    const chId = Number(keysWorkspaceMatch[1])
+    const ch = (DEMO_CHANNELS.find((c) => c.id === chId) ?? DEMO_CHANNELS[0]) as unknown as Channel
+    const ws: ChannelKeyWorkspaceResponse = {
+      channel: ch,
+      synced_at: isoMinutesAgo(2),
+      sub2api_connected: true,
+      can_write: true,
+      upstream_groups: [
+        { id: 1, name: "claude-pro", description: "Claude 主力分组", ratio: 0.78, rate_verified: true, max_ratio: 1.0, inferred_platform: "anthropic" },
+        { id: 2, name: "openai-vip", description: "OpenAI VIP 分组", ratio: 0.8, rate_verified: true, max_ratio: 1.0, inferred_platform: "openai" },
+      ],
+      sub2api_groups: [
+        { id: 1, name: "Claude-Pro", platform: "anthropic", status: "active", rate_multiplier: 1.0 },
+        { id: 2, name: "OpenAI-Flagship", platform: "openai", status: "active", rate_multiplier: 1.0 },
+      ],
+      platform_defaults: [
+        { platform: "anthropic", base_url: ch.site_url, concurrency: 10, priority: 10 },
+        { platform: "openai", base_url: `${ch.site_url}/v1`, concurrency: 10, priority: 10 },
+      ],
+      items: [
+        {
+          id: 1001,
+          key: "sk-demo****a901",
+          key_masked_view: "sk-demo****a901",
+          name: `${ch.name}-primary`,
+          status: "active",
+          group: "claude-pro",
+          group_name: "claude-pro",
+          group_description: "Claude 主力分组",
+          group_ratio: 0.78,
+          quota: 0,
+          quota_used: 412.8,
+          unlimited_quota: true,
+          expired_time: -1,
+          model_limits_enabled: false,
+          cross_group_retry: true,
+          rate_limit_5h: 0,
+          rate_limit_1d: 0,
+          rate_limit_7d: 0,
+          usage_5h: 34.2,
+          usage_1d: 186.4,
+          usage_7d: 942.0,
+          synced_to_sub2api: true,
+          linked_accounts: [
+            {
+              id: 11,
+              name: `${ch.name} · Claude-Pro`,
+              platform: "anthropic",
+              base_url: ch.site_url,
+              status: "active",
+              schedulable: true,
+              concurrency: 10,
+              priority: 10,
+              rate_multiplier: 0.78,
+              match_source: "精确 key 匹配",
+              groups: [{ id: 1, name: "Claude-Pro", platform: "anthropic", rate_multiplier: 1.0 }],
+            },
+          ],
+        },
+        {
+          id: 1002,
+          key: "sk-demo****b204",
+          key_masked_view: "sk-demo****b204",
+          name: `${ch.name}-standby`,
+          status: "active",
+          group: "openai-vip",
+          group_name: "openai-vip",
+          group_description: "OpenAI VIP 分组",
+          group_ratio: 0.8,
+          quota: 500,
+          quota_used: 24.5,
+          unlimited_quota: false,
+          expired_time: -1,
+          model_limits_enabled: false,
+          cross_group_retry: false,
+          rate_limit_5h: 0,
+          rate_limit_1d: 0,
+          rate_limit_7d: 0,
+          usage_5h: 2.1,
+          usage_1d: 11.8,
+          usage_7d: 24.5,
+          synced_to_sub2api: false,
+          linked_accounts: [],
+        },
+      ],
+      summary: {
+        total_keys: 2,
+        synced_keys: 1,
+        unsynced_keys: 1,
+        upstream_group_count: 2,
+      },
+    }
+    return ws as T
+  }
   if (pathname === "/channels/rates") {
     return [
       { id: 1, channel_id: 101, model_name: "claude-pro", description: "Claude 主力", ratio: 1.0, completion_ratio: 1, first_seen_at: isoDaysAgo(30), last_seen_at: isoMinutesAgo(3) },
@@ -1897,19 +1997,40 @@ export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}
     } as T
   }
   if (pathname === "/ohlao/subscription-ledger") {
-    return {
+    const days = Array.from({ length: 14 }, (_, idx) => ({
+      date: dateDaysAgo(13 - idx),
+      payment_revenue: Number((260 + Math.sin(idx * 0.6) * 55).toFixed(2)),
+      usage_cost: Number((150 + Math.cos(idx * 0.5) * 35).toFixed(2)),
+      usage_requests: 2200 + idx * 90,
+      orders: 4 + (idx % 3),
+    }))
+    const snap: OHLaoSubscriptionLedgerSnapshot = {
+      range_key: "14d",
+      range_label: "近 14 天",
+      range_start: dateDaysAgo(13),
+      range_end: dateDaysAgo(0),
       generated_at: isoMinutesAgo(2),
-      source: { connected: true },
-      summary: { active_subscriptions: 48, total_revenue: 3840, total_usage_cost: 2190, net_margin: 1650 },
-      daily: Array.from({ length: 14 }, (_, idx) => ({
-        date: dateDaysAgo(13 - idx),
-        revenue: Number((260 + Math.sin(idx * 0.6) * 55).toFixed(2)),
-        usage_cost: Number((150 + Math.cos(idx * 0.5) * 35).toFixed(2)),
-        requests: 2200 + idx * 90,
-        orders: 4 + (idx % 3),
-      })),
-      active_items: [],
-    } as T
+      summary: {
+        payment_revenue: Number(days.reduce((s, d) => s + d.payment_revenue, 0).toFixed(2)),
+        usage_cost: Number(days.reduce((s, d) => s + d.usage_cost, 0).toFixed(2)),
+        usage_requests: days.reduce((s, d) => s + d.usage_requests, 0),
+        orders: days.reduce((s, d) => s + d.orders, 0),
+        active_subscriptions: 4,
+      },
+      days,
+      orders: [
+        { id: 801, user_email: "team-alpha@demo.example", plan_name: "Claude Pro 月卡", amount: 99, refund_amount: 0, completed_at: isoDaysAgo(1, 14, 20) },
+        { id: 802, user_email: "studio-beta@demo.example", plan_name: "OpenAI Flagship 季卡", amount: 268, refund_amount: 0, completed_at: isoDaysAgo(2, 9, 45) },
+        { id: 803, user_email: "lab-gamma@demo.example", plan_name: "全模型开发包", amount: 149, refund_amount: 0, completed_at: isoDaysAgo(3, 18, 10) },
+      ],
+      active_subscriptions: [
+        { id: 1, user_email: "team-alpha@demo.example", group_name: "Claude-Pro", status: "active", daily_usage_usd: 4.82, weekly_usage_usd: 26.4, monthly_usage_usd: 68.5, daily_limit_usd: 15, weekly_limit_usd: 80, monthly_limit_usd: 240, starts_at: isoDaysAgo(12), expires_at: isoDaysAgo(-18), notes: "主力研发团队" },
+        { id: 2, user_email: "studio-beta@demo.example", group_name: "OpenAI-Flagship", status: "active", daily_usage_usd: 6.15, weekly_usage_usd: 34.2, monthly_usage_usd: 92.1, daily_limit_usd: 20, weekly_limit_usd: 100, monthly_limit_usd: 300, starts_at: isoDaysAgo(20), expires_at: isoDaysAgo(-70), notes: "季卡客户" },
+        { id: 3, user_email: "lab-gamma@demo.example", group_name: "Gemini-2.5-Pro", status: "active", daily_usage_usd: 2.34, weekly_usage_usd: 14.9, monthly_usage_usd: 41.2, daily_limit_usd: 12, weekly_limit_usd: 60, monthly_limit_usd: 180, starts_at: isoDaysAgo(6), expires_at: isoDaysAgo(-24) },
+        { id: 4, user_email: "dev-delta@demo.example", group_name: "DeepSeek-R1", status: "active", daily_usage_usd: 1.76, weekly_usage_usd: 9.8, monthly_usage_usd: 29.6, daily_limit_usd: 10, weekly_limit_usd: 50, monthly_limit_usd: 150, starts_at: isoDaysAgo(9), expires_at: isoDaysAgo(-21) },
+      ],
+    }
+    return snap as T
   }
   if (pathname === "/ohlao/business-external-costs") {
     return { items: [], total: 0, range_key: "month", range_label: "本月", range_start: dateDaysAgo(29), range_end: dateDaysAgo(0) } as T
@@ -2022,26 +2143,66 @@ export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}
     } as T
   }
   if (pathname === "/ohlao/scheduler/accounts") {
-    return {
-      source: { connected: true },
-      items: DEMO_BUSINESS_CHANNELS.map((c, idx) => ({
+    const groupCatalog = [
+      { id: 1, name: "Claude-Pro", platform: "anthropic", status: "active", rate_multiplier: 1.0, available_balance_usd: 2225.4, balance_channel_count: 2, low_balance_channel_count: 0, priority_min: 10, priority_max: 20, scheduling_mode: "weighted_priority" },
+      { id: 2, name: "OpenAI-Flagship", platform: "openai", status: "active", rate_multiplier: 1.0, available_balance_usd: 1384.6, balance_channel_count: 2, low_balance_channel_count: 0, priority_min: 10, priority_max: 20, scheduling_mode: "weighted_priority" },
+      { id: 3, name: "Gemini-2.5-Pro", platform: "gemini", status: "active", rate_multiplier: 1.0, available_balance_usd: 742.9, balance_channel_count: 1, low_balance_channel_count: 0, priority_min: 10, priority_max: 10, scheduling_mode: "priority" },
+      { id: 4, name: "DeepSeek-R1", platform: "openai", status: "active", rate_multiplier: 1.0, available_balance_usd: 668.4, balance_channel_count: 2, low_balance_channel_count: 1, priority_min: 10, priority_max: 30, scheduling_mode: "priority" },
+    ]
+    const items = DEMO_BUSINESS_CHANNELS.map((c, idx) => {
+      const grp = groupCatalog[idx % groupCatalog.length]
+      const req1h = 320 + idx * 140
+      const err1h = idx === 3 ? 4 : 1
+      return {
         id: c.account_id,
         name: c.account_name,
         platform: c.platform,
-        type: "apikey",
+        base_url: `https://api.demo-upstream-${idx + 1}.example`,
         status: "active",
         schedulable: true,
-        priority: idx + 1,
-        rate_multiplier: 0.78 + idx * 0.04,
-        groups: [idx % 2 === 0 ? "Claude-Pro" : "OpenAI-Flagship"],
-      })),
-      groups: [
-        { id: 1, name: "Claude-Pro", platform: "anthropic", rate_multiplier: 1.0, active_accounts: 3 },
-        { id: 2, name: "OpenAI-Flagship", platform: "openai", rate_multiplier: 1.0, active_accounts: 3 },
-        { id: 3, name: "Gemini-2.5-Pro", platform: "gemini", rate_multiplier: 1.0, active_accounts: 2 },
-        { id: 4, name: "DeepSeek-R1", platform: "openai", rate_multiplier: 1.0, active_accounts: 2 },
-      ],
-    } as T
+        concurrency: 10,
+        priority: (idx + 1) * 10,
+        rate_guard_exempt: false,
+        groups: [grp.name],
+        group_rates: [{ id: grp.id, name: grp.name, rate_multiplier: grp.rate_multiplier, guard_paused: false }],
+        channels: [c.channel_name],
+        requests_1h: req1h,
+        errors_1h: err1h,
+        error_rate_1h: Number((err1h / req1h).toFixed(4)),
+        ttft_p50_ms: 360 + idx * 45,
+        ttft_p90_ms: 820 + idx * 90,
+        stream_requests_1h: Math.round(req1h * 0.85),
+        slow_ttft_1h: idx === 3 ? 3 : 0,
+        updated_at: isoMinutesAgo(1),
+      }
+    })
+    const snapshot: OHLaoSchedulerSnapshot = {
+      generated_at: isoMinutesAgo(1),
+      source: { connected: true },
+      total: items.length,
+      can_write: false,
+      strategy: {
+        advanced_enabled: true,
+        sticky_weighted_enabled: true,
+        subscription_priority_enabled: true,
+        allow_ungrouped_key_scheduling: false,
+        default_concurrency: 10,
+        lb_top_k: 3,
+        weights: [
+          { key: "cost", label: "折后成本", value: 40 },
+          { key: "latency", label: "首字延迟", value: 35 },
+          { key: "error", label: "错误率", value: 25 },
+        ],
+        priority_presets: DEMO_SYSTEM_CONFIG_RESPONSE.config.scheduler.priorityPresets,
+        outbox_backlog: 0,
+        runtime: { sampled_at: isoMinutesAgo(0), concurrency_queue_depth: 0, account_switch_count: 2 },
+        openai_fast_policy: { enabled: false, force_priority: false, rule_count: 0, summary: "默认标准路由", rules: [] },
+        rate_guard_cron: "45 */1 * * * *",
+      },
+      items,
+      groups: groupCatalog,
+    }
+    return snapshot as T
   }
   if (pathname === "/ohlao/rate-guard/status") {
     return {

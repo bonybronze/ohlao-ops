@@ -87,8 +87,8 @@ interface FormState {
   sub2api_api_key: string
   sub2api_access_token: string
   sub2api_refresh_token: string
-  // 微象（未象AI）：只有一把 yz_ 开头的开放 API 密钥，没有访问令牌和分组倍率
-  weixiang_api_key: string
+  // 第三方媒体开放 API：仅需一把开放 API 密钥，无访问令牌和分组倍率
+  third_party_media_api_key: string
   // Ollama Cloud：官方 API Key（Bearer），仅采集 /api/balance
   ollama_api_key: string
   // 通用标准协议（api_compat）：OpenAI / Anthropic / Gemini 模型目录 + 可选自定义 JSON 余额接口
@@ -101,9 +101,9 @@ interface FormState {
   api_compat_balance_auth_header: string
   api_compat_balance_cookie: string
   api_compat_balance_body: string
-  // 灵客 AI（LingkeAI 及白标站）：sk-... 普通密钥 + 选填 sk-mgmt-... 管理密钥
-  lingke_api_key: string
-  lingke_mgmt_key: string
+  // 第三方中转开放 API：sk-... 普通密钥 + 选填 sk-mgmt-... 管理密钥
+  third_party_relay_api_key: string
+  third_party_relay_mgmt_key: string
 
   balance_threshold: string
   recharge_multiplier: string
@@ -155,7 +155,7 @@ function initialState(c?: Channel | null): FormState {
     sub2api_api_key: "",
     sub2api_access_token: "",
     sub2api_refresh_token: "",
-    weixiang_api_key: "",
+    third_party_media_api_key: "",
     ollama_api_key: "",
     api_compat_api_key: "",
     api_compat_protocol: "auto",
@@ -166,8 +166,8 @@ function initialState(c?: Channel | null): FormState {
     api_compat_balance_auth_header: "",
     api_compat_balance_cookie: "",
     api_compat_balance_body: "",
-    lingke_api_key: "",
-    lingke_mgmt_key: "",
+    third_party_relay_api_key: "",
+    third_party_relay_mgmt_key: "",
     balance_threshold: c?.balance_threshold != null ? String(c.balance_threshold) : "0",
     recharge_multiplier: c?.recharge_multiplier != null ? String(c.recharge_multiplier) : "",
     recharge_multiplier_mode: rechargeMultiplierMode,
@@ -190,9 +190,9 @@ import { normalizeSecretInput } from "@/lib/form-parsers"
  * 字段命名与 channel/service.go 里的 NewAPITokenCredential / Sub2APITokenCredential 对齐。
  */
 function buildTokenCredential(form: FormState): string {
-  if (form.type === "weixiang") {
+  if (form.type === "third_party_media") {
     return JSON.stringify({
-      api_key: normalizeSecretInput(form.weixiang_api_key),
+      api_key: normalizeSecretInput(form.third_party_media_api_key),
     })
   }
   if (form.type === "ollama") {
@@ -200,10 +200,10 @@ function buildTokenCredential(form: FormState): string {
       api_key: normalizeSecretInput(form.ollama_api_key),
     })
   }
-  if (form.type === "lingke") {
-    const mgmtKey = normalizeSecretInput(form.lingke_mgmt_key)
+  if (form.type === "third_party_relay") {
+    const mgmtKey = normalizeSecretInput(form.third_party_relay_mgmt_key)
     return JSON.stringify({
-      api_key: normalizeSecretInput(form.lingke_api_key),
+      api_key: normalizeSecretInput(form.third_party_relay_api_key),
       ...(mgmtKey ? { management_key: mgmtKey } : {}),
     })
   }
@@ -311,7 +311,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
   const isEdit = !!channel
   const isTokenMode = form.credential_mode === "token"
   const isTokenOnlyType =
-    form.type === "weixiang" || form.type === "ollama" || form.type === "api_compat" || form.type === "lingke"
+    form.type === "third_party_media" || form.type === "ollama" || form.type === "api_compat" || form.type === "third_party_relay"
   const directKey = isTokenOnlyType || (isTokenMode &&
     (form.type === "newapi" ? form.newapi_token_kind : form.sub2api_token_kind) === "api_key")
   const supportsSubscription = form.type === "sub2api"
@@ -345,11 +345,11 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
 
     let tokenCredential = ""
     if (isTokenMode) {
-      if (form.type === "weixiang") {
-        const apiKey = form.weixiang_api_key.trim()
+      if (form.type === "third_party_media") {
+        const apiKey = form.third_party_media_api_key.trim()
         const shouldSendCredential = !isEdit || modeChanged || typeChanged || !!apiKey
         if (!apiKey && shouldSendCredential) {
-          throw new Error("微象免登录模式必须填写 yz_ 开头的开放 API 密钥")
+          throw new Error("第三方媒体免登录模式必须填写开放 API 密钥")
         }
         if (shouldSendCredential) tokenCredential = buildTokenCredential(form)
       } else if (form.type === "ollama") {
@@ -359,12 +359,12 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
           throw new Error("Ollama Cloud 免登录模式必须填写官方 API Key")
         }
         if (shouldSendCredential) tokenCredential = buildTokenCredential(form)
-      } else if (form.type === "lingke") {
-        const apiKey = form.lingke_api_key.trim()
-        const mgmtKey = form.lingke_mgmt_key.trim()
+      } else if (form.type === "third_party_relay") {
+        const apiKey = form.third_party_relay_api_key.trim()
+        const mgmtKey = form.third_party_relay_mgmt_key.trim()
         const shouldSendCredential = !isEdit || modeChanged || typeChanged || !!apiKey || !!mgmtKey
         if (!apiKey && shouldSendCredential) {
-          throw new Error("灵客 AI 免登录模式必须填写 API Key（sk-...）；修改管理密钥时也需同时填写 API Key")
+          throw new Error("第三方中转免登录模式必须填写 API Key（sk-...）；修改管理密钥时也需同时填写 API Key")
         }
         if (shouldSendCredential) tokenCredential = buildTokenCredential(form)
       } else if (form.type === "api_compat") {
@@ -584,10 +584,10 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
       let tokenCredential = ""
       const externalRechargeURL = validateExternalRechargeURLInput(form.external_recharge_url)
       if (isTokenMode) {
-        if (form.type === "weixiang") {
-          const apiKey = form.weixiang_api_key.trim()
+        if (form.type === "third_party_media") {
+          const apiKey = form.third_party_media_api_key.trim()
           if (!isEdit || modeChanged || typeChanged || apiKey) {
-            if (!apiKey) throw new Error("微象免登录模式必须填写 yz_ 开头的开放 API 密钥")
+            if (!apiKey) throw new Error("第三方媒体免登录模式必须填写开放 API 密钥")
             tokenCredential = buildTokenCredential(form)
           }
         } else if (form.type === "ollama") {
@@ -596,11 +596,11 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
             if (!apiKey) throw new Error("Ollama Cloud 免登录模式必须填写官方 API Key")
             tokenCredential = buildTokenCredential(form)
           }
-        } else if (form.type === "lingke") {
-          const apiKey = form.lingke_api_key.trim()
-          const mgmtKey = form.lingke_mgmt_key.trim()
+        } else if (form.type === "third_party_relay") {
+          const apiKey = form.third_party_relay_api_key.trim()
+          const mgmtKey = form.third_party_relay_mgmt_key.trim()
           if (!isEdit || modeChanged || typeChanged || apiKey || mgmtKey) {
-            if (!apiKey) throw new Error("灵客 AI 免登录模式必须填写 API Key（sk-...）；修改管理密钥时也需同时填写 API Key")
+            if (!apiKey) throw new Error("第三方中转免登录模式必须填写 API Key（sk-...）；修改管理密钥时也需同时填写 API Key")
             tokenCredential = buildTokenCredential(form)
           }
         } else if (form.type === "api_compat") {
@@ -854,17 +854,15 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                     setForm({
                       ...form,
                       type: v as ChannelType,
-                      // 微象、Ollama Cloud、灵客 AI 与通用协议仅支持 API Key 免登录模式
+                      // 第三方协议、Ollama Cloud 与通用协议仅支持 API Key 免登录模式
                       credential_mode:
-                        v === "weixiang" || v === "ollama" || v === "api_compat" || v === "lingke"
+                        v === "third_party_media" || v === "ollama" || v === "api_compat" || v === "third_party_relay"
                           ? "token"
                           : form.credential_mode,
                       site_url:
                         v === "ollama" && !form.site_url.trim()
                           ? "https://ollama.com"
-                          : v === "lingke" && !form.site_url.trim()
-                            ? "https://api.lk888.ai"
-                            : form.site_url,
+                          : form.site_url,
                       usage_stats_path:
                         v === "newapi" && !form.usage_stats_path ? "/api/log/self/stat" : form.usage_stats_path,
                     })
@@ -877,9 +875,9 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                   <SelectContent>
                     <SelectItem value="sub2api">Sub2API</SelectItem>
                     <SelectItem value="newapi">NewAPI</SelectItem>
-                    <SelectItem value="weixiang">微象（未象AI）</SelectItem>
+                    <SelectItem value="third_party_media">第三方（媒体 OpenAPI）</SelectItem>
                     <SelectItem value="ollama">Ollama Cloud（官方云余额）</SelectItem>
-                    <SelectItem value="lingke">灵客 AI（LingkeAI / 白标站）</SelectItem>
+                    <SelectItem value="third_party_relay">第三方（中转 OpenAPI）</SelectItem>
                     <SelectItem value="api_compat">通用协议（OpenAI / Anthropic / Gemini）</SelectItem>
                   </SelectContent>
                 </Select>
@@ -899,8 +897,8 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                   placeholder={
                     form.type === "ollama"
                       ? "https://ollama.com"
-                      : form.type === "lingke"
-                        ? "https://api.lk888.ai"
+                      : form.type === "third_party_relay" || form.type === "third_party_media"
+                        ? "https://api.vendor.example"
                         : form.type === "newapi"
                           ? "https://example.com/newapi-monitor"
                           : "https://example.com"
@@ -995,10 +993,10 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                   title={
                     form.type === "ollama"
                       ? "Ollama Cloud 仅支持官方 API Key（Bearer）免登录监控"
-                      : form.type === "weixiang"
-                        ? "微象站点没有账号密码登录，只能用 yz_ 开放 API 密钥"
-                        : form.type === "lingke"
-                          ? "灵客 AI 仅支持 API Key（Bearer sk-...）免登录接入，无需浏览器登录"
+                      : form.type === "third_party_media"
+                        ? "第三方媒体开放 API 仅支持 API Key 免登录模式"
+                        : form.type === "third_party_relay"
+                          ? "第三方中转开放 API 仅支持 API Key（Bearer sk-...）免登录接入，无需浏览器登录"
                           : form.type === "api_compat"
                             ? "通用协议渠道仅支持 API Key 免登录模式（可选自定义 JSON 余额接口）"
                             : undefined
@@ -1029,14 +1027,14 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                 </button>
               </div>
               <p className="text-[0.75rem] text-muted-foreground">
-                {form.type === "lingke"
-                  ? "支持所有灵客 AI（LingkeAI）官方与白标代理站：用 sk-... 密钥自动获取算力余额、今日消费、模型目录与完整按次/按秒/按 token 定价；选填 sk-mgmt-... 管理密钥后支持在线管理密钥。"
+                {form.type === "third_party_relay"
+                  ? "支持兼容 /v1/skills 与 /v1/keys 开放协议的第三方中转站：用 sk-... 密钥自动获取余额、今日消费、模型目录与按次/按秒/按 token 定价；选填 sk-mgmt-... 管理密钥后支持在线管理密钥。"
                   : form.type === "api_compat"
                   ? "不限域名，支持 OpenAI / Anthropic / Gemini 标准协议同步模型目录；如需同时监控余额，可展开下方「自定义 JSON 余额接口」纯 HTTP 提取。"
                   : form.type === "ollama"
                     ? "Ollama Cloud 官方接口仅需 Bearer API Key，通过 GET /api/balance 监控套餐额度与充值包余额，不虚构消费记录、不把周期重置误记为充值。"
-                    : form.type === "weixiang"
-                      ? "微象（未象AI）自研站没有访问令牌和分组倍率，只需一把 yz_ 开头的开放 API 密钥：用它抓型号清单（含单价）和钱包余额。"
+                    : form.type === "third_party_media"
+                      ? "适用于仅提供 /api/v1/openapi 开放协议的第三方媒体站：填写开放 API 密钥即可同步型号单价与钱包余额。"
                       : isTokenMode
                         ? "支持直接填写 API Key (sk-...)、NewAPI 系统访问令牌或已登录 Cookie/JWT，0 登录会话不触发登录频率限制。"
                         : "提供账号密码，系统自动登录并复用缓存会话；可能需要配合打码 provider。"}
@@ -1260,50 +1258,50 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                       </div>
                     </div>
                   )
-                ) : form.type === "lingke" ? (
+                ) : form.type === "third_party_relay" ? (
                   <div className="space-y-3">
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between">
-                        <Label htmlFor="lingke-api-key">灵客 API Key (sk-...)</Label>
+                        <Label htmlFor="third-party-relay-api-key">第三方 API Key (sk-...)</Label>
                         <span className="text-[0.75rem] text-muted-foreground">
                           用于余额、今日消费与模型完整定价
                         </span>
                       </div>
                       <Input
-                        id="lingke-api-key"
+                        id="third-party-relay-api-key"
                         type="password"
                         autoComplete="off"
                         placeholder={
                           isEdit && !typeChanged && channel?.token_kind === "api_key"
                             ? "已配置 API Key，留空保持原凭据；填写则覆盖"
-                            : "粘贴灵客普通 API Key（sk-...）"
+                            : "粘贴第三方普通 API Key（sk-...）"
                         }
-                        value={form.lingke_api_key}
-                        onChange={(e) => setForm({ ...form, lingke_api_key: e.target.value })}
+                        value={form.third_party_relay_api_key}
+                        onChange={(e) => setForm({ ...form, third_party_relay_api_key: e.target.value })}
                         className="font-mono text-xs"
                         disabled={submitting}
                       />
                     </div>
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between">
-                        <Label htmlFor="lingke-mgmt-key">管理密钥 (sk-mgmt-...，选填)</Label>
+                        <Label htmlFor="third-party-relay-mgmt-key">管理密钥 (sk-mgmt-...，选填)</Label>
                         <span className="text-[0.75rem] text-muted-foreground">
                           仅需要在线列/增/改/删密钥时填写
                         </span>
                       </div>
                       <Input
-                        id="lingke-mgmt-key"
+                        id="third-party-relay-mgmt-key"
                         type="password"
                         autoComplete="off"
                         placeholder="选填 sk-mgmt-... 管理密钥（不可用于模型调用）"
-                        value={form.lingke_mgmt_key}
-                        onChange={(e) => setForm({ ...form, lingke_mgmt_key: e.target.value })}
+                        value={form.third_party_relay_mgmt_key}
+                        onChange={(e) => setForm({ ...form, third_party_relay_mgmt_key: e.target.value })}
                         className="font-mono text-xs"
                         disabled={submitting}
                       />
                     </div>
                     <p className="text-[0.75rem] leading-5 text-muted-foreground">
-                      连接器地址填 API 域名（如 <span className="font-mono">https://api.lk888.ai</span> 或任意白标 API 域名）；若余额单位为「算力」，可在下方「充值倍率 / 换算」设置除数自动折算。
+                      连接器地址填第三方 API 域名（如 <span className="font-mono">https://api.vendor.example</span>）；若余额单位为积分/算力，可在下方「充值倍率 / 换算」设置除数自动折算。
                     </p>
                   </div>
                 ) : form.type === "api_compat" ? (
@@ -1494,30 +1492,29 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                       （填写 <span className="font-mono">/api</span> 或 <span className="font-mono">/v1</span> 后缀也会自动归一化到 <span className="font-mono">/api/balance</span>）。
                     </p>
                   </div>
-                ) : form.type === "weixiang" ? (
+                ) : form.type === "third_party_media" ? (
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between">
-                      <Label htmlFor="weixiang-api-key">微象开放 API 密钥 (yz_...)</Label>
+                      <Label htmlFor="third-party-media-api-key">第三方开放 API 密钥</Label>
                       <span className="text-[0.75rem] text-muted-foreground">
-                        站点「API 接入」页创建，权限需含 read
+                        在第三方站点「API 接入」页创建，权限需含 read
                       </span>
                     </div>
                     <Input
-                      id="weixiang-api-key"
+                      id="third-party-media-api-key"
                       type="password"
                       placeholder={
                         isEdit && channel?.token_kind === "api_key"
                           ? "已配置密钥，留空不修改；填写则覆盖"
-                          : "粘贴 yz_ 开头的密钥（用于抓型号单价 + 钱包余额，免登录）"
+                          : "粘贴开放 API 密钥（用于抓型号单价 + 钱包余额，免登录）"
                       }
-                      value={form.weixiang_api_key}
-                      onChange={(e) => setForm({ ...form, weixiang_api_key: e.target.value })}
+                      value={form.third_party_media_api_key}
+                      onChange={(e) => setForm({ ...form, third_party_media_api_key: e.target.value })}
                       className="font-mono text-xs"
                       disabled={submitting}
                     />
                     <p className="text-[0.75rem] leading-5 text-muted-foreground">
-                      连接器地址填 <span className="font-mono">https://weixiangapi.com</span>
-                      ，系统会自动走 <span className="font-mono">/api/v1/openapi</span>。
+                      连接器地址填站点根地址（如 <span className="font-mono">https://api.vendor.example</span>），系统会自动走 <span className="font-mono">/api/v1/openapi</span>。
                     </p>
                   </div>
                 ) : form.sub2api_token_kind === "api_key" ? (

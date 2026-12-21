@@ -220,8 +220,8 @@ func parseTokenCredentialFields(chType storage.ChannelType, rawJSON string) (api
 		if json.Unmarshal([]byte(trimmed), &cred) == nil {
 			return strings.TrimSpace(cred.APIKey), strings.TrimSpace(cred.AccessToken), ""
 		}
-	case storage.ChannelTypeWeixiang:
-		var cred channel.WeixiangTokenCredential
+	case storage.ChannelTypeThirdPartyMedia:
+		var cred channel.ThirdPartyMediaTokenCredential
 		if json.Unmarshal([]byte(trimmed), &cred) == nil {
 			return strings.TrimSpace(cred.APIKey), "", ""
 		}
@@ -235,8 +235,8 @@ func parseTokenCredentialFields(chType storage.ChannelType, rawJSON string) (api
 		if json.Unmarshal([]byte(trimmed), &cred) == nil {
 			return strings.TrimSpace(cred.APIKey), "", ""
 		}
-	case storage.ChannelTypeLingke:
-		var cred channel.LingkeTokenCredential
+	case storage.ChannelTypeThirdPartyRelay:
+		var cred channel.ThirdPartyRelayTokenCredential
 		if json.Unmarshal([]byte(trimmed), &cred) == nil {
 			return strings.TrimSpace(cred.APIKey), strings.TrimSpace(cred.ManagementKey), ""
 		}

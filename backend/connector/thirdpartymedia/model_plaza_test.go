@@ -1,4 +1,4 @@
-package weixiang
+package thirdpartymedia
 
 import (
 	"context"

@@ -27,15 +27,15 @@ type ChannelType string
 const (
 	TypeNewAPI  ChannelType = "newapi"
 	TypeSub2API ChannelType = "sub2api"
-	// TypeWeixiang 微象/未象AI 自研站（weixiangapi.com）：无访问令牌页、无分组无倍率，
-	// 只有开放 API + Bearer yz_ 密钥，能直接拿到型号清单（含单价）与钱包余额。
-	TypeWeixiang ChannelType = "weixiang"
+	// TypeThirdPartyMedia 第三方媒体 OpenAPI 连接器：提供开放 API + Bearer 密钥，
+	// 支持直接采集型号清单（含单价）与钱包余额。
+	TypeThirdPartyMedia ChannelType = "third_party_media"
 	// TypeOllama Ollama Cloud 官方云余额接口（GET /api/balance + Bearer API Key）。
 	TypeOllama ChannelType = "ollama"
 	// TypeAPICompat 通用标准协议渠道（OpenAI / Anthropic / Gemini 模型目录 + 可选自定义 JSON 余额接口）。
 	TypeAPICompat ChannelType = "api_compat"
-	// TypeLingke 灵客 AI（LingkeAI 及各类白标代理站）官方 Open API 连接器。
-	TypeLingke ChannelType = "lingke"
+	// TypeThirdPartyRelay 第三方中转 OpenAPI（Skills / Keys）连接器。
+	TypeThirdPartyRelay ChannelType = "third_party_relay"
 )
 
 // Channel 已解密的渠道连接信息，由 channel 层负责构造。

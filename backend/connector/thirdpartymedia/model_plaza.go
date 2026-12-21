@@ -1,4 +1,4 @@
-package weixiang
+package thirdpartymedia
 
 import (
 	"context"
@@ -10,8 +10,8 @@ import (
 	"github.com/bejix/upstream-ops/backend/connector"
 )
 
-// wxModel 是 GET /api/v1/openapi/models 里的一个型号。
-// 微象的一个「型号」就是一档可卖的商品：固定分辨率/时长，配一个单价。
+// mediaModel 是 GET /api/v1/openapi/models 里的一个型号。
+// 第三方媒体站的一个「型号」即一档规格：固定分辨率/时长，配一个单价。
 type wxModel struct {
 	ID                  string          `json:"id"`
 	Name                string          `json:"name"`
@@ -100,12 +100,12 @@ func parseFloat(raw string) (float64, error) {
 	return value, err
 }
 
-// GetModelPlaza 抓取微象的型号清单。这里没有 NewAPI 的「分组 × 倍率」，
+// GetModelPlaza 抓取第三方媒体站的型号清单。
 // 一个型号 = 一行，价格优先取 retailSchedule（逐分辨率、含输入侧），unitPriceFen 只作兜底。
 func (c *Client) GetModelPlaza(ctx context.Context, ch *connector.Channel, session *connector.AuthSession) (*connector.ModelPlazaResult, error) {
 	body, err := c.getJSON(ctx, apiBase(ch)+"/models", session)
 	if err != nil {
-		return nil, fmt.Errorf("weixiang models: %w", err)
+		return nil, fmt.Errorf("third_party_media models: %w", err)
 	}
 	var payload struct {
 		Models     []wxModel `json:"models"`
@@ -117,10 +117,10 @@ func (c *Client) GetModelPlaza(ctx context.Context, ch *connector.Channel, sessi
 		Total      int       `json:"total"`
 	}
 	if err := json.Unmarshal(body, &payload); err != nil {
-		return nil, fmt.Errorf("weixiang models decode: %w", err)
+		return nil, fmt.Errorf("third_party_media models decode: %w", err)
 	}
 	if len(payload.Models) == 0 {
-		return nil, fmt.Errorf("weixiang models: 型号列表为空（密钥可能没有 read 权限）")
+		return nil, fmt.Errorf("third_party_media models: 型号列表为空（密钥可能没有 read 权限）")
 	}
 
 	complete := (payload.Complete == nil || *payload.Complete) && !payload.Partial && !payload.HasMore &&
@@ -266,14 +266,14 @@ func (c *Client) GetModelPlaza(ctx context.Context, ch *connector.Channel, sessi
 
 		out.Items = append(out.Items, connector.ModelPlazaModel{
 			GroupName:   group,
-			Platform:    "weixiang",
+			Platform:    "third_party_media",
 			Name:        name,
 			Description: strings.TrimSpace(model.Description),
-			Vendor:      "微象",
+			Vendor:      "第三方",
 			BillingMode: billingMode,
 			Endpoints:   []string{strings.ToLower(strings.TrimSpace(model.Kind))},
 			Groups:      []string{group},
-			// 微象没有倍率，只有单价：元 / 秒、元 / 条、元 / 张（取最低规格档）。
+			// 第三方媒体开放 API 没有倍率，只有单价：元 / 秒、元 / 条、元 / 张（取最低规格档）。
 			ModelPrice: unitPrice,
 			QuotaType:  1,
 			Pricing:    pricing,

@@ -1,4 +1,4 @@
-package lingke
+package thirdpartyrelay
 
 import (
 	"context"
@@ -11,7 +11,7 @@ import (
 	"github.com/bejix/upstream-ops/backend/connector"
 )
 
-func TestLingkeBalanceUsagePricingAndKeys(t *testing.T) {
+func TestThirdPartyRelayBalanceUsagePricingAndKeys(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		auth := r.Header.Get("Authorization")
 		switch r.URL.Path {

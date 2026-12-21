@@ -647,7 +647,7 @@ func isCNYModelPriceRow(row *UpstreamModel) bool {
 	if row == nil {
 		return false
 	}
-	return strings.EqualFold(strings.TrimSpace(row.Platform), "weixiang")
+	return strings.EqualFold(strings.TrimSpace(row.Platform), "third_party_media")
 }
 
 func modelPriceCurrencySymbol(row *UpstreamModel) string {
@@ -681,7 +681,7 @@ func compareUpstreamModelRows(prev, curr *UpstreamModel) (changeType, summary, b
 	currGR := effectiveGroupRatio(curr.GroupRatio)
 	sym := modelPriceCurrencySymbol(curr)
 
-	// 1. 按次/按秒固定单价比较（微象 / NewAPI ModelPrice / Sub2API PerRequestPrice）
+	// 1. 按次/按秒固定单价比较（第三方媒体 / NewAPI ModelPrice / Sub2API PerRequestPrice）
 	if prev.ModelPrice > 0 || curr.ModelPrice > 0 {
 		prevVal := prev.ModelPrice * prevGR
 		currVal := curr.ModelPrice * currGR

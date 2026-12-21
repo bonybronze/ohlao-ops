@@ -116,7 +116,7 @@ export function inferOfferUnitSuffix(row: EnrichedUpstreamModelOffer): string {
   return "次"
 }
 
-function formatWeixiangOrUnit(row: EnrichedUpstreamModelOffer): FormattedStandardPrice {
+function formatFixedUnitPrice(row: EnrichedUpstreamModelOffer): FormattedStandardPrice {
   const meta = parseJSON<PricingMeta>(row.PricingJSON) ?? {}
   const rawUnit = (meta.unit || "").toLowerCase()
   const unit =
@@ -243,9 +243,9 @@ export function formatStandardOfferPrice(row: EnrichedUpstreamModelOffer): Forma
     }
   }
 
-  // 2. 固定单价（微象 / NewAPI 按次）
+  // 2. 固定单价（第三方媒体 / NewAPI 按次）
   if (row.ModelPrice > 0) {
-    const formatted = formatWeixiangOrUnit(row)
+    const formatted = formatFixedUnitPrice(row)
     return {
       ...formatted,
       isMismatch: mismatch,

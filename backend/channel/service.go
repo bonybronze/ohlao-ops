@@ -147,9 +147,8 @@ type Sub2APITokenCredential struct {
 	APIKey       string `json:"api_key,omitempty"`
 }
 
-// WeixiangTokenCredential 微象（未象AI）开放 API 密钥，yz_ 开头。
-// 站点没有 NewAPI 那套访问令牌，只有这把 key。
-type WeixiangTokenCredential struct {
+// ThirdPartyMediaTokenCredential 第三方媒体开放 API 密钥。
+type ThirdPartyMediaTokenCredential struct {
 	APIKey string `json:"api_key,omitempty"`
 }
 
@@ -171,10 +170,10 @@ type APICompatTokenCredential struct {
 	BalanceBody       string `json:"balance_body,omitempty"`
 }
 
-// LingkeTokenCredential 灵客 AI（LingkeAI）Open API 凭据：
+// ThirdPartyRelayTokenCredential 第三方中转 Open API 凭据：
 //   - APIKey（必填，sk-...）：查询余额、消费明细、模型目录与完整定价
 //   - ManagementKey（选填，sk-mgmt-...）：管理 /v1/keys 列表、创建、修改与删除
-type LingkeTokenCredential struct {
+type ThirdPartyRelayTokenCredential struct {
 	APIKey        string `json:"api_key,omitempty"`
 	ManagementKey string `json:"management_key,omitempty"`
 }
@@ -343,7 +342,7 @@ func (s *Service) Update(id uint, in UpdateInput) (*storage.Channel, error) {
 		finalType = *in.Type
 	}
 	switch finalType {
-	case storage.ChannelTypeNewAPI, storage.ChannelTypeSub2API, storage.ChannelTypeWeixiang, storage.ChannelTypeOllama, storage.ChannelTypeAPICompat, storage.ChannelTypeLingke:
+	case storage.ChannelTypeNewAPI, storage.ChannelTypeSub2API, storage.ChannelTypeThirdPartyMedia, storage.ChannelTypeOllama, storage.ChannelTypeAPICompat, storage.ChannelTypeThirdPartyRelay:
 	default:
 		return nil, fmt.Errorf("unknown channel type: %s", finalType)
 	}
@@ -721,7 +720,7 @@ func (s *Service) resolveTestCredential(in CreateInput, mode storage.CredentialM
 // 那个交给后续 TestLogin / 第一次同步去发现。
 func validateCredential(channelType storage.ChannelType, mode storage.CredentialMode, raw string) error {
 	if mode != storage.CredentialModeToken {
-		if channelType == storage.ChannelTypeWeixiang || channelType == storage.ChannelTypeOllama || channelType == storage.ChannelTypeAPICompat || channelType == storage.ChannelTypeLingke {
+		if channelType == storage.ChannelTypeThirdPartyMedia || channelType == storage.ChannelTypeOllama || channelType == storage.ChannelTypeAPICompat || channelType == storage.ChannelTypeThirdPartyRelay {
 			return errors.New("该渠道类型仅支持 API Key 免登录模式")
 		}
 		return nil
@@ -765,13 +764,13 @@ func validateCredential(channelType storage.ChannelType, mode storage.Credential
 		if strings.TrimSpace(cred.AccessToken) != "" && strings.TrimSpace(cred.APIKey) != "" {
 			return errors.New("Sub2API 免登录模式 API Key 与 access_token 只能二选一")
 		}
-	case storage.ChannelTypeWeixiang:
-		var cred WeixiangTokenCredential
+	case storage.ChannelTypeThirdPartyMedia:
+		var cred ThirdPartyMediaTokenCredential
 		if err := json.Unmarshal([]byte(raw), &cred); err != nil {
-			return fmt.Errorf("解析微象凭据 JSON 失败：%w", err)
+			return fmt.Errorf("解析第三方媒体凭据 JSON 失败：%w", err)
 		}
 		if strings.TrimSpace(cred.APIKey) == "" {
-			return errors.New("微象免登录模式需要 API Key（yz_ 开头）")
+			return errors.New("第三方媒体免登录模式需要开放 API Key")
 		}
 	case storage.ChannelTypeOllama:
 		var cred OllamaTokenCredential
@@ -818,13 +817,13 @@ func validateCredential(channelType storage.ChannelType, mode storage.Credential
 				return errors.New("认证头或 Cookie 不能包含换行符")
 			}
 		}
-	case storage.ChannelTypeLingke:
-		var cred LingkeTokenCredential
+	case storage.ChannelTypeThirdPartyRelay:
+		var cred ThirdPartyRelayTokenCredential
 		if err := json.Unmarshal([]byte(raw), &cred); err != nil {
-			return fmt.Errorf("解析灵客 AI 凭据 JSON 失败：%w", err)
+			return fmt.Errorf("解析第三方中转凭据 JSON 失败：%w", err)
 		}
 		if strings.TrimSpace(cred.APIKey) == "" {
-			return errors.New("灵客 AI 免登录模式需要 API Key（sk-...）")
+			return errors.New("第三方中转免登录模式需要 API Key（sk-...）")
 		}
 	default:
 		return fmt.Errorf("unknown channel type: %s", channelType)
@@ -868,8 +867,8 @@ func (s *Service) DetectTokenKind(c *storage.Channel) string {
 		if strings.TrimSpace(cred.AccessToken) != "" {
 			return "access_token"
 		}
-	case storage.ChannelTypeWeixiang:
-		var cred WeixiangTokenCredential
+	case storage.ChannelTypeThirdPartyMedia:
+		var cred ThirdPartyMediaTokenCredential
 		if json.Unmarshal([]byte(raw), &cred) != nil {
 			return ""
 		}
@@ -892,8 +891,8 @@ func (s *Service) DetectTokenKind(c *storage.Channel) string {
 		if strings.TrimSpace(cred.APIKey) != "" {
 			return "api_key"
 		}
-	case storage.ChannelTypeLingke:
-		var cred LingkeTokenCredential
+	case storage.ChannelTypeThirdPartyRelay:
+		var cred ThirdPartyRelayTokenCredential
 		if json.Unmarshal([]byte(raw), &cred) != nil {
 			return ""
 		}
@@ -1022,10 +1021,10 @@ func (s *Service) buildSessionFromToken(c *storage.Channel) (*connector.AuthSess
 			APIKey:       strings.TrimSpace(cred.APIKey),
 			ExpiresAt:    time.Now().Add(tokenSessionTTL),
 		}, nil
-	case storage.ChannelTypeWeixiang:
-		var cred WeixiangTokenCredential
+	case storage.ChannelTypeThirdPartyMedia:
+		var cred ThirdPartyMediaTokenCredential
 		if err := json.Unmarshal([]byte(raw), &cred); err != nil {
-			return nil, fmt.Errorf("parse weixiang token credential: %w", err)
+			return nil, fmt.Errorf("parse third_party_media token credential: %w", err)
 		}
 		return &connector.AuthSession{
 			APIKey:    strings.TrimSpace(cred.APIKey),
@@ -1057,10 +1056,10 @@ func (s *Service) buildSessionFromToken(c *storage.Channel) (*connector.AuthSess
 			BalanceBody:       strings.TrimSpace(cred.BalanceBody),
 			ExpiresAt:         time.Now().Add(tokenSessionTTL),
 		}, nil
-	case storage.ChannelTypeLingke:
-		var cred LingkeTokenCredential
+	case storage.ChannelTypeThirdPartyRelay:
+		var cred ThirdPartyRelayTokenCredential
 		if err := json.Unmarshal([]byte(raw), &cred); err != nil {
-			return nil, fmt.Errorf("parse lingke token credential: %w", err)
+			return nil, fmt.Errorf("parse third_party_relay token credential: %w", err)
 		}
 		return &connector.AuthSession{
 			APIKey:      strings.TrimSpace(cred.APIKey),

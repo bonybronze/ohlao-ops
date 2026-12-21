@@ -1,17 +1,16 @@
-// Package lingke 实现灵客 AI（LingkeAI 及各类白标代理站）官方 Open API 连接器。
+// Package thirdpartyrelay 实现第三方中转站 Open API（/v1/skills + /v1/keys）连接器。
 //
-// 官方文档：https://lingkeai.vip/apidoc（默认基址 https://api.lk888.ai，支持任意白标域名）
 // 认证方式：
 //   - 普通 API Key（sk-...）：Authorization: Bearer <api_key>，用于余额、消费、模型目录与完整定价
 //   - 管理密钥（sk-mgmt-...，选填）：Authorization: Bearer <management_key>，用于 /v1/keys* 密钥管理
 //
 // 对接接口：
-//   - GET  {base}/v1/skills/balance                            账户算力余额与密钥额度
+//   - GET  {base}/v1/skills/balance                            账户余额与密钥额度
 //   - GET  {base}/v1/skills/usage                              今日消费汇总（支持 user/key 作用域回退）
 //   - GET  {base}/v1/skills/models (+ /v1/models 兜底)          全站模型目录
 //   - GET  {base}/v1/skills/models/-/pricing?model=...         按渠道分组提取按次 / 按秒 / 按 token 定价
 //   - GET/POST/DELETE {base}/v1/keys*                          密钥列表、分组、创建、修改、删除（需管理密钥）
-package lingke
+package thirdpartyrelay
 
 import (
 	"bytes"
@@ -33,14 +32,13 @@ import (
 )
 
 const (
-	defaultBaseURL    = "https://api.lk888.ai"
 	maxPricingWorkers = 6
 )
 
 var shanghaiLoc = time.FixedZone("Asia/Shanghai", 8*3600)
 
 func init() {
-	connector.Register(connector.TypeLingke, func() connector.Connector { return New() })
+	connector.Register(connector.TypeThirdPartyRelay, func() connector.Connector { return New() })
 }
 
 type Client struct {
@@ -78,20 +76,20 @@ func apiBase(ch *connector.Channel) (string, error) {
 		raw = strings.TrimRight(strings.TrimSpace(ch.SiteURL), "/")
 	}
 	if raw == "" {
-		return defaultBaseURL, nil
+		return "", errors.New("第三方站点地址不能为空，请填写有效的 http:// 或 https:// API 地址")
 	}
 	parsed, err := url.Parse(raw)
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || strings.TrimSpace(parsed.Host) == "" {
-		return "", errors.New("灵客站点地址必须是有效的 http:// 或 https:// 地址")
+		return "", errors.New("第三方站点地址必须是有效的 http:// 或 https:// 地址")
 	}
-	for _, suffix := range []string{"/v1/skills", "/v1", "/api/wode"} {
+	for _, suffix := range []string{"/v1/skills", "/v1"} {
 		if strings.HasSuffix(strings.ToLower(raw), suffix) {
 			raw = strings.TrimRight(raw[:len(raw)-len(suffix)], "/")
 			break
 		}
 	}
 	if raw == "" {
-		return defaultBaseURL, nil
+		return "", errors.New("第三方站点地址必须是有效的 http:// 或 https:// 地址")
 	}
 	return raw, nil
 }
@@ -99,7 +97,7 @@ func apiBase(ch *connector.Channel) (string, error) {
 func rejectHTML(body []byte) error {
 	trimmed := bytes.TrimSpace(bytes.TrimPrefix(body, []byte("\xef\xbb\xbf")))
 	if len(trimmed) > 0 && trimmed[0] == '<' {
-		return errors.New("当前地址返回了网页而非灵客 Open API 数据，请确认填写 API 地址（例如 https://api.lk888.ai）")
+		return errors.New("当前地址返回了网页而非第三方 Open API 数据，请确认填写 API 接口地址")
 	}
 	return nil
 }
@@ -107,7 +105,7 @@ func rejectHTML(body []byte) error {
 func (c *Client) requestJSON(ctx context.Context, method, endpoint, bearer string, payload any, extraHeaders map[string]string) ([]byte, error) {
 	bearer = strings.TrimSpace(bearer)
 	if bearer == "" {
-		return nil, errors.New("灵客渠道缺少 API Key")
+		return nil, errors.New("第三方中转渠道缺少 API Key")
 	}
 	backoffs := []time.Duration{2 * time.Second, 6 * time.Second}
 	transientRetried := false
@@ -175,7 +173,7 @@ func (c *Client) requestJSON(ctx context.Context, method, endpoint, bearer strin
 		}
 		return resp.Body(), nil
 	}
-	return nil, errors.New("lingke request exhausted retries")
+	return nil, errors.New("third_party_relay request exhausted retries")
 }
 
 func (c *Client) GetTurnstileSiteKey(context.Context, *connector.Channel) (string, error) {
@@ -215,7 +213,7 @@ type lkBalanceResp struct {
 
 func (c *Client) GetBalance(ctx context.Context, ch *connector.Channel, session *connector.AuthSession) (*connector.BalanceResult, error) {
 	if session == nil || strings.TrimSpace(session.APIKey) == "" {
-		return nil, errors.New("灵客渠道缺少 API Key")
+		return nil, errors.New("第三方中转渠道缺少 API Key")
 	}
 	base, err := apiBase(ch)
 	if err != nil {
@@ -223,14 +221,14 @@ func (c *Client) GetBalance(ctx context.Context, ch *connector.Channel, session 
 	}
 	body, err := c.requestJSON(ctx, http.MethodGet, base+"/v1/skills/balance", session.APIKey, nil, nil)
 	if err != nil {
-		return nil, fmt.Errorf("lingke balance: %w", err)
+		return nil, fmt.Errorf("third_party_relay balance: %w", err)
 	}
 	var payload lkBalanceResp
 	if err := json.Unmarshal(body, &payload); err != nil {
-		return nil, fmt.Errorf("lingke balance decode: %w", err)
+		return nil, fmt.Errorf("third_party_relay balance decode: %w", err)
 	}
 	if payload.Error != nil || payload.Balance == nil || math.IsNaN(*payload.Balance) || math.IsInf(*payload.Balance, 0) {
-		return nil, errors.New("灵客余额接口未返回有效 balance 字段")
+		return nil, errors.New("第三方中转余额接口未返回有效 balance 字段")
 	}
 
 	var mult *float64
@@ -276,7 +274,7 @@ type lkUsageResp struct {
 
 func (c *Client) GetCosts(ctx context.Context, ch *connector.Channel, session *connector.AuthSession) (*connector.CostResult, error) {
 	if session == nil || strings.TrimSpace(session.APIKey) == "" {
-		return nil, errors.New("灵客渠道缺少 API Key")
+		return nil, errors.New("第三方中转渠道缺少 API Key")
 	}
 	base, err := apiBase(ch)
 	if err != nil {
@@ -299,7 +297,7 @@ func (c *Client) GetCosts(ctx context.Context, ch *connector.Channel, session *c
 			return nil, decErr
 		}
 		if resp.Error != nil {
-			return nil, errors.New("lingke usage returned error")
+			return nil, errors.New("third_party_relay usage returned error")
 		}
 		return &resp, nil
 	}
@@ -309,7 +307,7 @@ func (c *Client) GetCosts(ctx context.Context, ch *connector.Channel, session *c
 		// 部分受限密钥不支持 user 作用域，回退到 key 作用域。
 		usage, err = fetchScope("key")
 		if err != nil {
-			return nil, fmt.Errorf("lingke usage: %w", err)
+			return nil, fmt.Errorf("third_party_relay usage: %w", err)
 		}
 	}
 	var mult *float64
@@ -365,7 +363,7 @@ type lkPricingResp struct {
 
 func (c *Client) GetModelPlaza(ctx context.Context, ch *connector.Channel, session *connector.AuthSession) (*connector.ModelPlazaResult, error) {
 	if session == nil || strings.TrimSpace(session.APIKey) == "" {
-		return nil, errors.New("灵客渠道缺少 API Key")
+		return nil, errors.New("第三方中转渠道缺少 API Key")
 	}
 	base, err := apiBase(ch)
 	if err != nil {
@@ -376,7 +374,7 @@ func (c *Client) GetModelPlaza(ctx context.Context, ch *connector.Channel, sessi
 		return nil, err
 	}
 	if len(models) == 0 {
-		return nil, errors.New("灵客模型目录为空，已保留原目录")
+		return nil, errors.New("第三方中转模型目录为空，已保留原目录")
 	}
 
 	// 并发拉取各模型活跃渠道分组定价（单模型失败降级保留目录，不中断整批）。
@@ -436,7 +434,7 @@ func (c *Client) GetModelPlaza(ctx context.Context, ch *connector.Channel, sessi
 		}
 		platform := strings.TrimSpace(m.APIFormat)
 		if platform == "" {
-			platform = "lingke"
+			platform = "third_party_relay"
 		}
 		var endpoints []string
 		if ep := strings.TrimSpace(m.APIEndpoint); ep != "" {
@@ -480,7 +478,7 @@ func (c *Client) GetModelPlaza(ctx context.Context, ch *connector.Channel, sessi
 	}
 
 	if len(out.Items) == 0 {
-		return nil, errors.New("灵客模型目录无有效记录，已保留原目录")
+		return nil, errors.New("第三方中转模型目录无有效记录，已保留原目录")
 	}
 	out.Groups = len(groupSet)
 	out.Models = len(out.Items)
@@ -504,9 +502,9 @@ func (c *Client) listSkillModels(ctx context.Context, base, apiKey string) ([]lk
 	fallbackBody, fbErr := c.requestJSON(ctx, http.MethodGet, base+"/v1/models", apiKey, nil, nil)
 	if fbErr != nil {
 		if err != nil {
-			return nil, fmt.Errorf("lingke models: %w", err)
+			return nil, fmt.Errorf("third_party_relay models: %w", err)
 		}
-		return nil, fmt.Errorf("lingke fallback /v1/models: %w", fbErr)
+		return nil, fmt.Errorf("third_party_relay fallback /v1/models: %w", fbErr)
 	}
 	var oai struct {
 		Data []struct {
@@ -516,7 +514,7 @@ func (c *Client) listSkillModels(ctx context.Context, base, apiKey string) ([]lk
 		} `json:"data"`
 	}
 	if decErr := json.Unmarshal(fallbackBody, &oai); decErr != nil {
-		return nil, fmt.Errorf("lingke /v1/models decode: %w", decErr)
+		return nil, fmt.Errorf("third_party_relay /v1/models decode: %w", decErr)
 	}
 	out := make([]lkSkillModel, 0, len(oai.Data))
 	for _, m := range oai.Data {
@@ -733,7 +731,7 @@ func (c *Client) ListAPIKeys(ctx context.Context, ch *connector.Channel, session
 	}
 	body, err := c.requestJSON(ctx, http.MethodGet, base+"/v1/keys?"+q.Encode(), mgmtKey, nil, nil)
 	if err != nil {
-		return nil, fmt.Errorf("lingke list keys: %w", err)
+		return nil, fmt.Errorf("third_party_relay list keys: %w", err)
 	}
 	var resp struct {
 		Keys     []lkKeyItem `json:"keys"`
@@ -743,7 +741,7 @@ func (c *Client) ListAPIKeys(ctx context.Context, ch *connector.Channel, session
 		HasMore  bool        `json:"has_more"`
 	}
 	if err := json.Unmarshal(body, &resp); err != nil {
-		return nil, fmt.Errorf("lingke list keys decode: %w", err)
+		return nil, fmt.Errorf("third_party_relay list keys decode: %w", err)
 	}
 	items := make([]connector.APIKey, 0, len(resp.Keys))
 	for _, k := range resp.Keys {
@@ -779,11 +777,11 @@ func (c *Client) ListAPIKeyGroups(ctx context.Context, ch *connector.Channel, se
 	}
 	body, err := c.requestJSON(ctx, http.MethodGet, base+"/v1/keys/available-groups", mgmtKey, nil, nil)
 	if err != nil {
-		return nil, fmt.Errorf("lingke key groups: %w", err)
+		return nil, fmt.Errorf("third_party_relay key groups: %w", err)
 	}
 	var raw map[string]any
 	if err := json.Unmarshal(body, &raw); err != nil {
-		return nil, fmt.Errorf("lingke key groups decode: %w", err)
+		return nil, fmt.Errorf("third_party_relay key groups decode: %w", err)
 	}
 	seen := map[string]bool{}
 	var out []connector.APIKeyGroup
@@ -859,11 +857,11 @@ func (c *Client) CreateAPIKey(ctx context.Context, ch *connector.Channel, sessio
 	}
 	body, err := c.requestJSON(ctx, http.MethodPost, base+"/v1/keys", mgmtKey, payload, nil)
 	if err != nil {
-		return nil, fmt.Errorf("lingke create key: %w", err)
+		return nil, fmt.Errorf("third_party_relay create key: %w", err)
 	}
 	var item lkKeyItem
 	if err := json.Unmarshal(body, &item); err != nil {
-		return nil, fmt.Errorf("lingke create key decode: %w", err)
+		return nil, fmt.Errorf("third_party_relay create key decode: %w", err)
 	}
 	key := item.toConnectorKey()
 	return &key, nil
@@ -897,11 +895,11 @@ func (c *Client) UpdateAPIKey(ctx context.Context, ch *connector.Channel, sessio
 	}
 	body, err := c.requestJSON(ctx, http.MethodPost, fmt.Sprintf("%s/v1/keys/%d", base, keyID), mgmtKey, payload, nil)
 	if err != nil {
-		return nil, fmt.Errorf("lingke update key: %w", err)
+		return nil, fmt.Errorf("third_party_relay update key: %w", err)
 	}
 	var item lkKeyItem
 	if err := json.Unmarshal(body, &item); err != nil {
-		return nil, fmt.Errorf("lingke update key decode: %w", err)
+		return nil, fmt.Errorf("third_party_relay update key decode: %w", err)
 	}
 	if item.ID == 0 {
 		item.ID = keyID
@@ -920,7 +918,7 @@ func (c *Client) DeleteAPIKey(ctx context.Context, ch *connector.Channel, sessio
 		return err
 	}
 	if _, err := c.requestJSON(ctx, http.MethodDelete, fmt.Sprintf("%s/v1/keys/%d", base, keyID), mgmtKey, nil, nil); err != nil {
-		return fmt.Errorf("lingke delete key: %w", err)
+		return fmt.Errorf("third_party_relay delete key: %w", err)
 	}
 	return nil
 }
@@ -941,7 +939,7 @@ func splitCSV(raw string) []string {
 }
 
 func unsupported(what string) error {
-	return fmt.Errorf("灵客 AI 渠道暂不支持%s (%w)", what, connector.ErrUnsupported)
+	return fmt.Errorf("第三方中转渠道暂不支持%s (%w)", what, connector.ErrUnsupported)
 }
 
 func (c *Client) RedeemCode(context.Context, *connector.Channel, *connector.AuthSession, string) (*connector.RedeemResult, error) {

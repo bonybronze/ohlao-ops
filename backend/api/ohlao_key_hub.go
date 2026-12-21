@@ -106,7 +106,7 @@ func syncUpstreamKeyInventory(ctx context.Context, d *Deps, allowActions bool) (
 	channels := make([]storage.Channel, 0, len(allChannels))
 	latestBalances := make(map[uint]*float64, len(allChannels))
 	for _, ch := range allChannels {
-		if ch.Type == storage.ChannelTypeWeixiang || ch.Type == storage.ChannelTypeOllama || ch.Type == storage.ChannelTypeAPICompat || ch.Type == storage.ChannelTypeLingke {
+		if ch.Type == storage.ChannelTypeThirdPartyMedia || ch.Type == storage.ChannelTypeOllama || ch.Type == storage.ChannelTypeAPICompat || ch.Type == storage.ChannelTypeThirdPartyRelay {
 			continue
 		}
 		channels = append(channels, ch)

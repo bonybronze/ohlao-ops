@@ -57,9 +57,10 @@ describe("v1.13.0 captcha currency & channel labels", () => {
     expect(formatCaptchaSpendSummary([cny, pts, usd], "today_spend")).toBe("$0.5000 / ¥3.200 / 80 点")
   })
 
-  it("maps Ollama Cloud and Weixiang channel types cleanly", () => {
+  it("maps Ollama Cloud and third-party channel types cleanly", () => {
     expect(channelTypeLabel("ollama")).toBe("Ollama Cloud")
-    expect(channelTypeLabel("weixiang")).toBe("微象 AI")
+    expect(channelTypeLabel("third_party_media")).toBe("第三方媒体")
+    expect(channelTypeLabel("third_party_relay")).toBe("第三方中转")
     expect(channelTypeLabel("newapi")).toBe("NewAPI")
     expect(channelTypeLabel("sub2api")).toBe("Sub2API")
   })

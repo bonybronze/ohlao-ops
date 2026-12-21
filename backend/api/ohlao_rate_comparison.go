@@ -809,7 +809,7 @@ func buildOHLaoRateMonitorItems(
 		if !channel.MonitorEnabled {
 			continue
 		}
-		if channel.Type == storage.ChannelTypeWeixiang || channel.Type == storage.ChannelTypeOllama || channel.Type == storage.ChannelTypeAPICompat || channel.Type == storage.ChannelTypeLingke {
+		if channel.Type == storage.ChannelTypeThirdPartyMedia || channel.Type == storage.ChannelTypeOllama || channel.Type == storage.ChannelTypeAPICompat || channel.Type == storage.ChannelTypeThirdPartyRelay {
 			continue
 		}
 		if len(channelIDs) > 0 && !channelIDs[channel.ID] {
@@ -836,7 +836,7 @@ func buildOHLaoRateMonitorItems(
 		if len(channelIDs) > 0 && !channelIDs[channel.ID] {
 			continue
 		}
-		if channel.Type == storage.ChannelTypeWeixiang || channel.Type == storage.ChannelTypeOllama || channel.Type == storage.ChannelTypeAPICompat || channel.Type == storage.ChannelTypeLingke {
+		if channel.Type == storage.ChannelTypeThirdPartyMedia || channel.Type == storage.ChannelTypeOllama || channel.Type == storage.ChannelTypeAPICompat || channel.Type == storage.ChannelTypeThirdPartyRelay {
 			continue
 		}
 
