@@ -1,7 +1,7 @@
 # OHLao OPS · API 中转站运维与财务核账工作台
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Release: v1.19.4](https://img.shields.io/badge/Release-v1.19.4-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v1.19.4)
+[![Release: v2.0.0](https://img.shields.io/badge/Release-v2.0.0-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v2.0.0)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-0066D6.svg)](https://margetrp-hub.github.io/ohlao-ops/)
 [![Verify OPS](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml)
 [![GHCR](https://img.shields.io/badge/GHCR-amd64%20%7C%20arm64-20856E)](https://github.com/margetrp-hub/ohlao-ops/pkgs/container/ohlao-ops)
@@ -90,7 +90,7 @@ cd ohlao-ops
 cp .env.example .env
 ```
 
-编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/margetrp-hub/ohlao-ops:v1.19.4`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
+编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/margetrp-hub/ohlao-ops:v2.0.0`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
 
 ```sh
 docker compose pull
@@ -134,7 +134,9 @@ curl -fsS http://127.0.0.1:8418/healthz
 
 在已配置 Go、Node.js、pnpm 和 Python 的干净工作区运行 `python scripts/release.py verify`，可执行隐私审计、后端静态检查与测试、前端测试、类型检查和构建。
 
-### 近期重要更新（v1.12.0 ~ v1.19.4）
+### 近期重要更新（v1.12.0 ~ v2.0.0）
+
+- **v2.0.0**　**2.0 里程碑大版本**：全栈收口 **Liquid Glass 液态玻璃** 材质体系与五类专属语义动效图表（0px 悬停零跳动、零回弹平滑折叠、柔光玻璃徽章与空白区压实）；上线 **NewAPI 主站三层渠道自动匹配**（PostgreSQL 只读多 Key/多销售组精确匹配 + 老版 Admin API 探测 + v1.0 熔断与行内一键认领/推送新建渠道）；合入原生微信推送通道 **PushPlus** 与 **Server酱 Turbo**（PR #41）；全仓文档、页面与后端连接器彻底去厂商名收口为通用「第三方开放协议」；上线从演示账号登录页起跑的 **GitHub Pages 免费全站交互演示**（16/16 路由零报错）。
 
 - **v1.19.4**　NewAPI 密钥工作台与全网密钥池支持三层渠道自动识别（PostgreSQL 只读直连多 Key/多销售组精确匹配、老版本 Admin API 安全探测与 v1.0 `403` 熔断、同域名一键 `认领 #ID` 建议），并新增行内「关联已有渠道 / 推送新建渠道」弹窗；简化顶栏单级页面标题、升级 OHLao Craft UI `1.28.2`、修复运行监控环图数字截断，并上线 GitHub Pages 免费在线交互演示站与新版文档截图。
 
