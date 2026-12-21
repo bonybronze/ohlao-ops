@@ -321,7 +321,6 @@ export default function SecurityPage() {
       <PageHeader
         icon={<ShieldCheck className="size-4" />}
         title="实时安全防护与威胁响应中心"
-        description="8 维安全雷达、可疑 IP 与资金异动告警"
         filters={
           <Segmented
             ariaLabel="安全监控时间窗口"

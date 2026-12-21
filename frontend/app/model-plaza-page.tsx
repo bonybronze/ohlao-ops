@@ -812,7 +812,6 @@ export function ModelPlazaPage() {
       <PageHeader
         icon={<Boxes className="size-4" />}
         title="上游模型广场"
-        description="展示上游标准价对照基准官价（未单标 = 默认官价，不一致自动标红；支持主站峰谷双档与国模 1:1 校验）及分组倍率与密钥池联动"
         filters={
           sub2Enabled ? (
             <RouteViewTabs

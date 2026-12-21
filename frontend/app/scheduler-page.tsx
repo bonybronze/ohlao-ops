@@ -501,7 +501,6 @@ export default function SchedulerPage() {
       <PageHeader
         icon={<Route className="size-4" />}
         title="分组运营"
-        description="一屏统筹各分组卖价毛利、上游容灾、实时健康与账号优先级；自动化规则统一收口至智能调控"
         filters={
           <Segmented
             ariaLabel="分组运营视图"

@@ -118,7 +118,6 @@ export default function RatesPage() {
       <PageHeader
         icon={<ShieldCheck className="size-4" />}
         title="倍率守护与主站比对"
-        description="上下游实时倍率对照、倒挂告警与自动守卫暂停关系审计"
         filters={
           <RouteViewTabs
             ariaLabel="倍率与调价视图切换"

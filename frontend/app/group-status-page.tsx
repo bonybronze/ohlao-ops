@@ -112,7 +112,6 @@ export default function GroupStatusPage() {
       <PageHeader
         icon={<Server className="size-4" />}
         title="分组状态监控"
-        description="官方状态双轨对照、分组时段健康柱与吐字/首字实时心电图"
         status={
           <>
             {generatedAt ? (

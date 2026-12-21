@@ -383,7 +383,6 @@ export function AutoPricingPage({ embedded = false }: { embedded?: boolean } = {
         <PageHeader
           icon={<TrendingUp className="size-4" />}
           title="自动调价"
-          description="优先展示缺号分组水位与加价试算建议，全局默认参数与审计流置于下方"
           filters={
             <RouteViewTabs
               ariaLabel="倍率与调价视图切换"

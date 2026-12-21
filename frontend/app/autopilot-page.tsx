@@ -43,7 +43,6 @@ export default function AutopilotPage() {
       <PageHeader
         icon={<Sparkles className="size-4" />}
         title="智能调控"
-        description="全站自动化总控：3 档场景预设、4 块独立护栏规则、统一待办建议箱与执行审计回滚"
         actions={
           <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs">
             <Link to="/scheduler">

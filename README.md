@@ -1,7 +1,7 @@
 # OHLao OPS · API 中转站运维与财务核账工作台
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Release: v2.0.2](https://img.shields.io/badge/Release-v2.0.2-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v2.0.2)
+[![Release: v2.0.3](https://img.shields.io/badge/Release-v2.0.3-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v2.0.3)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-0066D6.svg)](https://margetrp-hub.github.io/ohlao-ops/)
 [![Verify OPS](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml)
 [![GHCR](https://img.shields.io/badge/GHCR-amd64%20%7C%20arm64-20856E)](https://github.com/margetrp-hub/ohlao-ops/pkgs/container/ohlao-ops)
@@ -90,7 +90,7 @@ cd ohlao-ops
 cp .env.example .env
 ```
 
-编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/margetrp-hub/ohlao-ops:v2.0.2`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
+编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/margetrp-hub/ohlao-ops:v2.0.3`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
 
 ```sh
 docker compose pull
@@ -134,7 +134,9 @@ curl -fsS http://127.0.0.1:8418/healthz
 
 在已配置 Go、Node.js、pnpm 和 Python 的干净工作区运行 `python scripts/release.py verify`，可执行隐私审计、后端静态检查与测试、前端测试、类型检查和构建。
 
-### 近期重要更新（v1.12.0 ~ v2.0.2）
+### 近期重要更新（v1.12.0 ~ v2.0.3）
+
+- **v2.0.3**　清理全站 20 处页面顶部 `PageHeader` 冗长静态副标题说明文（保留实时状态数字摘要），收紧首屏垂直空间，让所有工作台页面保持一致的清爽单行标题栏。
 
 - **v2.0.2**　修复 NewAPI v1.0 真实生产联调中发现的 3 处边界：① 站点探活遇到 `HEAD /api/status` 返回 `404`/`501` 自动回退 `GET`，兼容 NewAPI v1.0 仅注册 `GET /api/status`；② 修正管理端地址解析优先级（表单临时测试地址 > `collector_url` > 凭据内嵌旧 `base_url` > `url`），避免旧密文残留地址覆盖新配置；③ NewAPI 货源扫描与连接测试上游不可达时改为返回 `503` 并携带完整排障原因，避免被 Cloudflare 改写为无上下文的 `error code: 502`。
 

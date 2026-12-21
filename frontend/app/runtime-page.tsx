@@ -230,7 +230,6 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
       <PageHeader
         icon={<Activity className="size-4" />}
         title={view === "alerts" ? "异常与热态" : "实时监控"}
-        description={view === "alerts" ? "聚焦错误指纹聚类、热态账号追踪与实时错误明细" : "实时请求水位、首字延迟、吞吐趋势与分组并发态势"}
         filters={
           <>
             <RouteViewTabs

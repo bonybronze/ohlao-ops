@@ -84,7 +84,6 @@ export default function SubscriptionLedgerPage() {
       <PageHeader
         icon={<PackageCheck className="size-4" />}
         title="套餐与订阅账本"
-        description="套餐独立核算：在线订单按付款日计收，人工/兑换订阅仅统计消耗用量"
         filters={(
           <>
             <Segmented

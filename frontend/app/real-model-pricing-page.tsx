@@ -259,7 +259,6 @@ export function RealModelPricingPage() {
       <PageHeader
         icon={<Coins className="size-4" />}
         title="实扣成本核验"
-        description="按真实消耗美元与汇率反推上游实扣倍率，识别隐性暗涨、波动与实测毛利（区别于分组运营中的名义倍率守护）"
         filters={
           <div className="flex flex-wrap items-center gap-2">
             <RouteViewTabs

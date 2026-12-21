@@ -759,7 +759,6 @@ export default function SettingsPage() {
       <PageHeader
         icon={<MonitorCog className="size-4" />}
         title="系统设置"
-        description="按运行、告警风控、网络与数据分组配置；支持 Ctrl/⌘+S 快速保存，保存后点击应用生效"
         onRefresh={() => void triggerRefresh()}
         refreshing={manualRefreshing || query.loading}
       />

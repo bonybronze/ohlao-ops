@@ -155,18 +155,15 @@ export function NewAPIAnalysisWorkspace({
       ? {
           icon: <ChartNoAxesCombined className="size-4" />,
           title: `${site.name} · 经营总览`,
-          desc: "NewAPI 客户营收、管理员自用隔离、上游折扣成本与站内充值现金流",
         }
       : mode === "channels"
         ? {
             icon: <TrendingUp className="size-4" />,
             title: `${site.name} · 渠道毛利排行`,
-            desc: "按 NewAPI 渠道核对客户营收、上游折后成本、毛利率与 OPS 渠道折扣映射",
           }
         : {
             icon: <ReceiptText className="size-4" />,
             title: `${site.name} · 历史日结账本`,
-            desc: "按自然日汇总 NewAPI 消耗营收、上游成本、手动外购与站内充值现金流，支持一键导出 CSV",
           }
 
   const sourceBadge = data ? (
@@ -181,7 +178,6 @@ export function NewAPIAnalysisWorkspace({
       <PageHeader
         icon={modeMeta.icon}
         title={modeMeta.title}
-        description={modeMeta.desc}
         filters={
           <div className="flex flex-wrap items-center gap-2">
             <Segmented

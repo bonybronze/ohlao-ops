@@ -348,7 +348,6 @@ export function RechargeLedgerView({
       <PageHeader
         icon={<WalletCards className="size-4" />}
         title="充值台账"
-        description={view === "events" ? "期间新增充值、累计修正与基线变动逐笔明细" : "按渠道汇总期间充值增量与阶段期末余额"}
         filters={(
           <>
             <RouteViewTabs

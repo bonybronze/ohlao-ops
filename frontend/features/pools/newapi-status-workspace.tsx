@@ -74,7 +74,6 @@ export function NewAPIStatusWorkspace({ site }: { site: OwnedSite }) {
       <PageHeader
         icon={<Server className="size-4" />}
         title={`${site.name} · 状态监控`}
-        description="官方状态双轨对照与 NewAPI 渠道 24 时段健康柱、响应延迟及吐字速率监测"
         filters={
           <div className="flex flex-wrap items-center gap-2">
             <Segmented

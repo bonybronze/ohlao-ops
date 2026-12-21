@@ -32,7 +32,6 @@ export default function KeyHubPage() {
       <PageHeader
         icon={<Database className="size-4" />}
         title="全网密钥池"
-        description={isMainInstance ? "盘点本站上游 Key 绑定、失效清理、低价机会与 T1 补位预备池" : "核对 NewAPI 渠道、销售组和备用密钥"}
         filters={
           <RouteViewTabs
             ariaLabel="密钥管理视图切换"

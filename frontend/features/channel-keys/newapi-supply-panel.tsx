@@ -34,7 +34,7 @@ export function NewAPISupplyPanel({ siteID }: { siteID: number }) {
           : null
 
   return <div className="space-y-4">
-    <PageHeader icon={<Sparkles className="size-4" />} title="智能调控" description="按 NewAPI 销售组核对模型覆盖、独立来源和备用渠道"
+    <PageHeader icon={<Sparkles className="size-4" />} title="智能调控"
       onRefresh={() => void matrix.refetch()}
       refreshing={matrix.fetching}
       status={sourceModeLabel ? <Badge variant="outline" className="border-brand/30 bg-brand/10 text-brand">{sourceModeLabel}</Badge> : undefined}

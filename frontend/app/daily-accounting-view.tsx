@@ -464,7 +464,6 @@ export default function DailyAccountingView() {
       <PageHeader
         icon={<Calculator className="size-4" />}
         title="历史日结对账"
-        description="核对已确认日账、冻结原始账与外购成本"
         filters={(
           <>
             <Segmented
