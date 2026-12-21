@@ -63,6 +63,8 @@ func registerChannels(g *gin.RouterGroup, d *Deps) {
 	gp.GET("/:id/keys-workspace", func(c *gin.Context) { getChannelKeysWorkspace(c, d) })
 	gp.POST("/:id/keys-workspace/sync-rates", func(c *gin.Context) { syncChannelKeyRates(c, d) })
 	gp.POST("/:id/keys-workspace/provision", func(c *gin.Context) { provisionChannelKeyToSub2API(c, d) })
+	gp.PUT("/:id/keys-workspace/newapi-link", func(c *gin.Context) { updateChannelKeyNewAPILink(c, d) })
+	gp.POST("/:id/keys-workspace/newapi-push", func(c *gin.Context) { pushChannelKeyToNewAPI(c, d) })
 	gp.PUT("/:id/keys-workspace/accounts/:account_id/groups", func(c *gin.Context) { updateChannelKeySub2APIAccountGroups(c, d) })
 	gp.POST("/:id/api-keys/:key_id/sync-to-sub2api", func(c *gin.Context) { syncExistingChannelKeyToSub2API(c, d) })
 	gp.POST("/:id/api-keys/:key_id/delete", func(c *gin.Context) { deleteChannelKeyWithSub2APISync(c, d) })

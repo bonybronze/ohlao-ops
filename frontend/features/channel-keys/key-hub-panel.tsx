@@ -663,7 +663,32 @@ export function KeyHubPanel({
                         </TableCell>
                         <TableCell className="align-middle text-sm tabular-nums">
                           {newAPI ? (
-                            <span>{item.linked_channel_ids?.map(id => `#${id}`).join("、") || "未接入"} {item.sales_groups?.join("、")}</span>
+                            (item.linked_newapi_channels ?? []).length > 0 ? (
+                              <div className="space-y-0.5">
+                                <div className="truncate font-medium text-foreground">
+                                  {(item.linked_newapi_channels ?? [])
+                                    .map((lc) => (lc.name ? `#${lc.id} ${lc.name}` : `#${lc.id}`))
+                                    .join("、")}
+                                </div>
+                                {(item.sales_groups?.length ?? 0) > 0 ? (
+                                  <div className="flex flex-wrap gap-1">
+                                    {(item.sales_groups ?? []).map((g) => (
+                                      <span
+                                        key={g}
+                                        className="rounded bg-muted/65 px-1.5 py-0.5 text-[0.7rem] text-muted-foreground"
+                                      >
+                                        {g}
+                                      </span>
+                                    ))}
+                                  </div>
+                                ) : null}
+                              </div>
+                            ) : (
+                              <span>
+                                {item.linked_channel_ids?.map((id) => `#${id}`).join("、") || "未接入"}{" "}
+                                {item.sales_groups?.join("、")}
+                              </span>
+                            )
                           ) : (item.linked_account_ids?.length ?? 0) > 0 ? (
                             <div
                               className="truncate font-medium text-foreground"

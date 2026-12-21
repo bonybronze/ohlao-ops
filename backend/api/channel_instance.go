@@ -212,10 +212,12 @@ type upstreamKeyRef struct {
 	key     int64
 }
 type newAPIKeyLink struct {
-	Channels    []int64  `json:"linked_channel_ids,omitempty"`
-	SalesGroups []string `json:"sales_groups,omitempty"`
-	Ready       bool     `json:"standby_ready,omitempty"`
-	groups      []int64
+	Channels         []int64                 `json:"linked_channel_ids,omitempty"`
+	LinkedChannels   []newAPILinkedChannel   `json:"linked_newapi_channels,omitempty"`
+	SuggestedChannel *newAPISuggestedChannel `json:"suggested_newapi_channel,omitempty"`
+	SalesGroups      []string                `json:"sales_groups,omitempty"`
+	Ready            bool                    `json:"standby_ready,omitempty"`
+	groups           []int64
 }
 
 func newAPIKeyLinks(ctx context.Context, d *Deps) (map[upstreamKeyRef]newAPIKeyLink, error) {
@@ -224,21 +226,30 @@ func newAPIKeyLinks(ctx context.Context, d *Deps) (map[upstreamKeyRef]newAPIKeyL
 	if owner == "main" {
 		return links, nil
 	}
-	add := func(ch uint, key, target int64, group int64, name string, ready bool) {
+	add := func(ch uint, key, target int64, group int64, rawGroups string, ready bool, matchSource string, claimed bool) {
 		if ch == 0 || key <= 0 || target <= 0 {
 			return
 		}
 		ref := upstreamKeyRef{ch, key}
 		link := links[ref]
+		parsedGroups := splitNewAPIList(rawGroups)
 		if !slices.Contains(link.Channels, target) {
 			link.Channels = append(link.Channels, target)
 		}
 		if group > 0 && !slices.Contains(link.groups, group) {
 			link.groups = append(link.groups, group)
 		}
-		if name != "" && !slices.Contains(link.SalesGroups, name) {
-			link.SalesGroups = append(link.SalesGroups, name)
+		for _, name := range parsedGroups {
+			if name != "" && !slices.Contains(link.SalesGroups, name) {
+				link.SalesGroups = append(link.SalesGroups, name)
+			}
 		}
+		upsertLinkedNewAPIChannel(&link, newAPILinkedChannel{
+			ID:          target,
+			Groups:      parsedGroups,
+			MatchSource: matchSource,
+			Claimed:     claimed,
+		})
 		link.Ready = link.Ready || ready
 		links[ref] = link
 	}
@@ -251,7 +262,12 @@ func newAPIKeyLinks(ctx context.Context, d *Deps) (map[upstreamKeyRef]newAPIKeyL
 		return nil, err
 	}
 	for _, e := range entries {
-		add(e.ChannelID, e.KeyID, e.AccountID, e.GroupID, e.SalesGroup, e.State == "ready")
+		claimed := strings.HasPrefix(e.Source, newAPIManualClaimPrefix)
+		sourceLabel := "货源接入"
+		if claimed {
+			sourceLabel = "已认领"
+		}
+		add(e.ChannelID, e.KeyID, e.AccountID, e.GroupID, e.SalesGroup, e.State == "ready", sourceLabel, claimed)
 	}
 	sites, err := d.OwnedSites.List()
 	if err != nil {
@@ -263,7 +279,7 @@ func newAPIKeyLinks(ctx context.Context, d *Deps) (map[upstreamKeyRef]newAPIKeyL
 		}
 		for _, b := range sites[i].GatewayBindings {
 			if b.InstanceID == owner {
-				add(b.ChannelID, b.UpstreamKeyID, b.TargetID, 0, "", false)
+				add(b.ChannelID, b.UpstreamKeyID, b.TargetID, 0, "", false, "核账绑定", false)
 			}
 		}
 	}

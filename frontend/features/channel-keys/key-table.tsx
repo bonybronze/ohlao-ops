@@ -5,6 +5,7 @@ import {
   Eye,
   EyeOff,
   Layers,
+  Link2,
   Loader2,
   Pencil,
   Power,
@@ -85,6 +86,9 @@ export interface ChannelKeysTableCardProps {
   onCopyKey: (item: ChannelKeyWorkspaceItem) => Promise<boolean> | boolean | void
   onOpenEdit: (item: ChannelKeyWorkspaceItem) => void
   onOpenSyncExisting: (item: ChannelKeyWorkspaceItem) => void
+  onOpenNewAPILink?: (item: ChannelKeyWorkspaceItem) => void
+  onQuickClaimNewAPI?: (item: ChannelKeyWorkspaceItem, channelID: number) => void
+  claimingNewAPIKeyID?: number | null
   onOpenDelete: (item: ChannelKeyWorkspaceItem) => void
   onOpenBulkGroups: () => void
   onOpenBulkSync: () => void
@@ -127,6 +131,9 @@ export function ChannelKeysTableCard({
   onCopyKey,
   onOpenEdit,
   onOpenSyncExisting,
+  onOpenNewAPILink,
+  onQuickClaimNewAPI,
+  claimingNewAPIKeyID,
   onOpenDelete,
   onOpenBulkGroups,
   onOpenBulkSync,
@@ -154,7 +161,7 @@ export function ChannelKeysTableCard({
           <SearchInput
             value={search}
             onChange={onSearchChange}
-            placeholder="搜索密钥、分组或我方账号…"
+            placeholder={newAPI ? "搜索密钥、分组、NewAPI 渠道或销售组…" : "搜索密钥、分组或我方账号…"}
             className="w-56 sm:w-64"
           />
           {workspace ? (
@@ -439,7 +446,73 @@ export function ChannelKeysTableCard({
                       </TableCell>
 
                       <TableCell className="align-middle">
-                        {newAPI ? (item.linked_channel_ids?.map(id => `#${id}`).join("、") || "未接入") : (item.linked_accounts ?? []).length === 0 ? (
+                        {newAPI ? (
+                          (item.linked_newapi_channels ?? []).length > 0 ? (
+                            <div className="space-y-1">
+                              {(item.linked_newapi_channels ?? []).map((lc) => {
+                                const dotCls =
+                                  lc.status === 1
+                                    ? "bg-success"
+                                    : lc.status === 3
+                                      ? "bg-danger"
+                                      : "bg-muted-foreground/45"
+                                const statusLabel =
+                                  lc.status === 1
+                                    ? "已启用"
+                                    : lc.status === 2
+                                      ? "已停用"
+                                      : lc.status === 3
+                                        ? "自动禁用"
+                                        : "已关联"
+                                return (
+                                  <div
+                                    key={lc.id}
+                                    className="min-w-0"
+                                    title={`#${lc.id}${lc.name ? ` ${lc.name}` : ""} · ${statusLabel}${lc.match_source ? `（${lc.match_source}）` : ""}`}
+                                  >
+                                    <div className="flex items-center gap-1.5">
+                                      <span className={cn("size-2 shrink-0 rounded-full", dotCls)} />
+                                      <span className="shrink-0 font-mono text-[0.8125rem] font-medium text-foreground tabular-nums">
+                                        #{lc.id}
+                                      </span>
+                                      {lc.name ? (
+                                        <span className="truncate text-sm text-foreground">{lc.name}</span>
+                                      ) : null}
+                                    </div>
+                                    {lc.match_source ? (
+                                      <p className="pl-3.5 text-[0.7rem] text-muted-foreground">{lc.match_source}</p>
+                                    ) : null}
+                                  </div>
+                                )
+                              })}
+                            </div>
+                          ) : (item.linked_channel_ids ?? []).length > 0 ? (
+                            <span className="font-mono text-sm text-foreground tabular-nums">
+                              {item.linked_channel_ids?.map((id) => `#${id}`).join("、")}
+                            </span>
+                          ) : item.suggested_newapi_channel ? (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-xs text-muted-foreground">未接入</span>
+                              <button
+                                type="button"
+                                disabled={claimingNewAPIKeyID === item.id}
+                                title={`同域名匹配：#${item.suggested_newapi_channel.id} ${item.suggested_newapi_channel.name}，点击一键认领`}
+                                onClick={() =>
+                                  item.suggested_newapi_channel &&
+                                  onQuickClaimNewAPI?.(item, item.suggested_newapi_channel.id)
+                                }
+                                className="inline-flex items-center gap-1 rounded-full border border-brand/35 bg-brand/10 px-2 py-0.5 text-[0.7rem] font-medium text-brand transition-colors hover:bg-brand/15 disabled:opacity-60"
+                              >
+                                {claimingNewAPIKeyID === item.id ? (
+                                  <Loader2 className="size-2.5 animate-spin" />
+                                ) : null}
+                                认领 #{item.suggested_newapi_channel.id}
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="text-sm text-muted-foreground">未接入</span>
+                          )
+                        ) : (item.linked_accounts ?? []).length === 0 ? (
                           <span className="text-sm text-muted-foreground">未接入</span>
                         ) : (
                           <div className="space-y-1">
@@ -467,7 +540,22 @@ export function ChannelKeysTableCard({
                       </TableCell>
 
                       <TableCell className="whitespace-normal align-middle">
-                        {newAPI ? (item.sales_groups?.join("、") || "—") : (item.linked_accounts ?? []).length === 0 ? (
+                        {newAPI ? (
+                          (item.sales_groups ?? []).length > 0 ? (
+                            <div className="flex flex-wrap items-center gap-1">
+                              {(item.sales_groups ?? []).map((g) => (
+                                <span
+                                  key={g}
+                                  className="inline-flex items-center rounded bg-muted/65 px-2 py-0.5 text-xs text-foreground"
+                                >
+                                  {g}
+                                </span>
+                              ))}
+                            </div>
+                          ) : (
+                            <span className="text-sm text-muted-foreground">—</span>
+                          )
+                        ) : (item.linked_accounts ?? []).length === 0 ? (
                           <span className="text-sm text-muted-foreground">—</span>
                         ) : (
                           <div className="space-y-1">
@@ -502,6 +590,24 @@ export function ChannelKeysTableCard({
 
                       <TableCell className="text-right align-middle">
                         <div className="inline-flex items-center justify-end gap-0.5">
+                          {newAPI && onOpenNewAPILink ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              className={cn(
+                                "h-7 gap-1 px-2 text-xs",
+                                (item.linked_channel_ids?.length ?? 0) === 0
+                                  ? "text-brand hover:bg-brand/10 hover:text-brand"
+                                  : "text-muted-foreground hover:text-foreground",
+                              )}
+                              title="关联已有 NewAPI 渠道或一键推送新建渠道"
+                              onClick={() => onOpenNewAPILink(item)}
+                            >
+                              <Link2 className="size-3.5" />
+                              关联
+                            </Button>
+                          ) : null}
                           {!newAPI && !item.synced_to_sub2api ? (
                             <Button
                               type="button"

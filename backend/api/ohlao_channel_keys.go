@@ -80,9 +80,18 @@ type channelKeyWorkspaceResponse struct {
 	WriteDisabledReason string                        `json:"write_disabled_reason,omitempty"`
 	UpstreamGroups      []channelKeyUpstreamGroupItem `json:"upstream_groups"`
 	Items               []channelKeyWorkspaceItem     `json:"items"`
-	Sub2APIGroups       []ohlaoSchedulerGroup         `json:"sub2api_groups"`
-	PlatformDefaults    []channelKeyPlatformDefault   `json:"platform_defaults"`
-	Summary             channelKeyWorkspaceSummary    `json:"summary"`
+	Sub2APIGroups             []ohlaoSchedulerGroup         `json:"sub2api_groups"`
+	PlatformDefaults          []channelKeyPlatformDefault   `json:"platform_defaults"`
+	NewAPIConnected           bool                          `json:"newapi_connected,omitempty"`
+	NewAPIError               string                        `json:"newapi_error,omitempty"`
+	NewAPISourceMode          string                        `json:"newapi_source_mode,omitempty"`
+	NewAPIKeyReadBlocked      bool                          `json:"newapi_key_read_blocked,omitempty"`
+	NewAPIKeyReadHint         string                        `json:"newapi_key_read_hint,omitempty"`
+	NewAPICanWrite            bool                          `json:"newapi_can_write,omitempty"`
+	NewAPIWriteDisabledReason string                        `json:"newapi_write_disabled_reason,omitempty"`
+	NewAPIChannels            []newAPIChannelOption         `json:"newapi_channels,omitempty"`
+	NewAPIGroups              []string                      `json:"newapi_groups,omitempty"`
+	Summary                   channelKeyWorkspaceSummary    `json:"summary"`
 }
 
 type channelKeyWorkspaceSummary struct {
@@ -326,6 +335,7 @@ func getChannelKeysWorkspace(c *gin.Context, d *Deps) {
 		fail(c, 500, linkErr)
 		return
 	}
+	newAPIMeta := enrichNewAPIWorkspaceLinks(ctx, d, requestOwner(c), *ch, upstreamKeys, keyBySecret, links)
 	items := make([]channelKeyWorkspaceItem, 0, len(upstreamKeys))
 	syncedCount := 0
 	for _, rawKey := range upstreamKeys {
@@ -369,8 +379,17 @@ func getChannelKeysWorkspace(c *gin.Context, d *Deps) {
 		WriteDisabledReason: writeDisabledReason,
 		UpstreamGroups:      upstreamGroups,
 		Items:               items,
-		Sub2APIGroups:       subGroups,
-		PlatformDefaults:    platformDefaults,
+		Sub2APIGroups:             subGroups,
+		PlatformDefaults:          platformDefaults,
+		NewAPIConnected:           newAPIMeta.Connected,
+		NewAPIError:               newAPIMeta.Error,
+		NewAPISourceMode:          newAPIMeta.SourceMode,
+		NewAPIKeyReadBlocked:      newAPIMeta.KeyReadBlocked,
+		NewAPIKeyReadHint:         newAPIMeta.KeyReadHint,
+		NewAPICanWrite:            newAPIMeta.CanWrite,
+		NewAPIWriteDisabledReason: newAPIMeta.WriteDisabledReason,
+		NewAPIChannels:            newAPIMeta.Channels,
+		NewAPIGroups:              newAPIMeta.Groups,
 		Summary: channelKeyWorkspaceSummary{
 			TotalKeys:          len(items),
 			SyncedKeys:         syncedCount,

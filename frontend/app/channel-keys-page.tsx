@@ -47,6 +47,7 @@ import {
   BulkSyncDialog,
 } from "@/features/channel-keys/key-bulk-dialogs"
 import { ChannelKeyFormDialog } from "@/features/channel-keys/key-form-dialog"
+import { NewAPILinkDialog } from "@/features/channel-keys/newapi-link-dialog"
 import {
   SafeDeleteKeyDialog,
   SyncExistingKeyDialog,
@@ -139,6 +140,8 @@ function ChannelKeyWorkspace() {
 
   // 发送已有密钥至 Sub2API 弹窗状态
   const [syncingKey, setSyncingKey] = useState<ChannelKeyWorkspaceItem | null>(null)
+  const [newAPILinkKey, setNewAPILinkKey] = useState<ChannelKeyWorkspaceItem | null>(null)
+  const [claimingNewAPIKeyID, setClaimingNewAPIKeyID] = useState<number | null>(null)
   const [syncSubName, setSyncSubName] = useState("")
   const [syncSubPlatform, setSyncSubPlatform] = useState("openai")
   const [syncSubBaseURL, setSyncSubBaseURL] = useState("")
@@ -285,8 +288,12 @@ function ChannelKeyWorkspace() {
       if (!kw) return true
       const groupName = (item.group_name || item.group || "").toLowerCase()
       const keyMasked = maskDisplayKey(item).toLowerCase()
-      const linkedText = item.linked_accounts
-        .map((a) => `#${a.id} ${a.name} ${a.groups.map((g) => g.name).join(" ")}`)
+      const linkedText = [
+        ...item.linked_accounts.map((a) => `#${a.id} ${a.name} ${a.groups.map((g) => g.name).join(" ")}`),
+        ...(item.linked_newapi_channels ?? []).map((c) => `#${c.id} ${c.name ?? ""} ${(c.groups ?? []).join(" ")}`),
+        ...(item.linked_channel_ids ?? []).map((id) => `#${id}`),
+        ...(item.sales_groups ?? []),
+      ]
         .join(" ")
         .toLowerCase()
       return (
@@ -925,6 +932,27 @@ function ChannelKeyWorkspace() {
     }
   }
 
+  async function handleQuickClaimNewAPI(item: ChannelKeyWorkspaceItem, newAPIChannelID: number) {
+    if (!selectedChannelID) return
+    setClaimingNewAPIKeyID(item.id)
+    try {
+      await apiFetch(`/channels/${selectedChannelID}/keys-workspace/newapi-link`, {
+        method: "PUT",
+        body: JSON.stringify({
+          upstream_key_id: item.id,
+          newapi_channel_id: newAPIChannelID,
+          sales_groups: item.suggested_newapi_channel?.groups ?? [],
+        }),
+      })
+      toast.success(`已将密钥「${item.name}」认领至 NewAPI 渠道 #${newAPIChannelID}`)
+      await loadWorkspace(selectedChannelID, false)
+    } catch (e) {
+      toast.error((e as Error).message || "认领 NewAPI 渠道失败")
+    } finally {
+      setClaimingNewAPIKeyID(null)
+    }
+  }
+
   function openBulkStatusDialog(target: "active" | "disabled") {
     const items = target === "active" ? selectedDisabledItems : selectedActiveItems
     if (items.length === 0) return
@@ -1100,7 +1128,20 @@ function ChannelKeyWorkspace() {
     <div className="space-y-4">
       {!mainSub2Enabled ? (
         <div className="rounded-[var(--ui-radius)] border border-brand/25 bg-brand/5 px-3 py-2 text-xs text-muted-foreground">
-          在此管理上游密钥。接入主站时，请前往智能调控，选择销售组并核对货源。
+          {!isMainInstance ? (
+            <>
+              在此管理上游密钥，支持直接在行尾点击「关联」认领已有 NewAPI 渠道或一键推送新建渠道；如需按销售组批量审批补位，也可前往智能调控选择销售组并核对货源。
+              {workspace?.newapi_source_mode === "db" ? (
+                <span className="ml-1.5 font-medium text-success">已启用 PostgreSQL 只读自动匹配。</span>
+              ) : workspace?.newapi_key_read_blocked ? (
+                <span className="ml-1.5 text-foreground/80">
+                  当前 NewAPI 禁止 Admin API 直读 Key，可在实例设置补充 PostgreSQL 只读 DSN 开启全自动匹配。
+                </span>
+              ) : null}
+            </>
+          ) : (
+            "在此管理上游密钥。接入主站时，请前往智能调控，选择销售组并核对货源。"
+          )}
         </div>
       ) : null}
       <PageHeader
@@ -1205,6 +1246,9 @@ function ChannelKeyWorkspace() {
         onCopyKey={(item) => handleCopyKey(item)}
         onOpenEdit={openEditDialog}
         onOpenSyncExisting={openSyncExistingDialog}
+        onOpenNewAPILink={(item) => setNewAPILinkKey(item)}
+        onQuickClaimNewAPI={(item, cid) => void handleQuickClaimNewAPI(item, cid)}
+        claimingNewAPIKeyID={claimingNewAPIKeyID}
         onOpenDelete={openDeleteDialog}
         onOpenBulkGroups={openBulkGroupsDialog}
         onOpenBulkSync={openBulkSyncDialog}
@@ -1254,6 +1298,14 @@ function ChannelKeyWorkspace() {
         syncSubMixedConflict={syncSubMixedConflict}
         syncSubSubmitting={syncSubSubmitting}
         onSubmit={(confirmMixed) => void submitSyncExisting(confirmMixed)}
+      />
+
+      <NewAPILinkDialog
+        item={newAPILinkKey}
+        channel={channel}
+        workspace={workspace}
+        onClose={() => setNewAPILinkKey(null)}
+        onUpdated={() => selectedChannelID ? loadWorkspace(selectedChannelID, false) : undefined}
       />
 
       <SafeDeleteKeyDialog

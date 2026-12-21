@@ -524,8 +524,39 @@ export interface ChannelKeyUpstreamGroupItem {
   inferred_platform: string
 }
 
+export interface NewAPIChannelOption {
+  id: number
+  name: string
+  type?: number
+  group?: string
+  groups: string[]
+  status: number
+  base_url?: string
+  models?: string
+  same_domain?: boolean
+}
+
+export interface NewAPILinkedChannel {
+  id: number
+  name?: string
+  status?: number
+  base_url?: string
+  groups?: string[]
+  match_source?: string
+  claimed?: boolean
+}
+
+export interface NewAPISuggestedChannel {
+  id: number
+  name: string
+  status: number
+  groups: string[]
+}
+
 export interface ChannelKeyWorkspaceItem extends ChannelAPIKey {
   linked_channel_ids?: number[]
+  linked_newapi_channels?: NewAPILinkedChannel[]
+  suggested_newapi_channel?: NewAPISuggestedChannel | null
   sales_groups?: string[]
   standby_ready?: boolean
   key_masked_view: string
@@ -560,6 +591,15 @@ export interface ChannelKeyWorkspaceResponse {
   items: ChannelKeyWorkspaceItem[]
   sub2api_groups: ChannelKeySub2APIGroupOption[]
   platform_defaults: ChannelKeyPlatformDefault[]
+  newapi_connected?: boolean
+  newapi_error?: string
+  newapi_source_mode?: string
+  newapi_key_read_blocked?: boolean
+  newapi_key_read_hint?: string
+  newapi_can_write?: boolean
+  newapi_write_disabled_reason?: string
+  newapi_channels?: NewAPIChannelOption[]
+  newapi_groups?: string[]
   summary: ChannelKeyWorkspaceSummary
 }
 

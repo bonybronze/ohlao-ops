@@ -2,6 +2,8 @@ import type { OHLaoOfficialProviderStatus } from "./ohlao-runtime"
 
 export type AutopilotMode = "observe" | "stop_loss" | "autopilot"
 
+import type { NewAPILinkedChannel } from "@/lib/types/system"
+
 export interface OHLaoAutopilotPolicy {
   enabled: boolean
   mode: AutopilotMode
@@ -173,6 +175,7 @@ export interface OHLaoAutopilotRunResult {
 
 export interface OHLaoKeyHubItem {
   linked_channel_ids?: number[]
+  linked_newapi_channels?: NewAPILinkedChannel[]
   sales_groups?: string[]
   standby_ready?: boolean
   id: number

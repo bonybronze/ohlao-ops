@@ -926,6 +926,9 @@ func ohlaoGetKeyHubOverview(c *gin.Context, d *Deps) {
 		fail(c, 500, err)
 		return
 	}
+	if requestOwner(c) != "main" {
+		enrichNewAPIKeyHubLinks(ctx, d, requestOwner(c), snaps, links)
+	}
 	healthFilter := strings.ToLower(strings.TrimSpace(c.Query("filter")))
 	platformFilter := strings.ToLower(strings.TrimSpace(c.Query("platform")))
 	search := strings.ToLower(strings.TrimSpace(c.Query("q")))

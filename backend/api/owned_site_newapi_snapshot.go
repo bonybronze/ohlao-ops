@@ -104,6 +104,7 @@ type ownedSiteNewAPIChannel struct {
 	TestTime     int64   `json:"test_time,omitempty"`
 	Models       string  `json:"models"`
 	BaseURL      string  `json:"-"`
+	Key          string  `json:"-"`
 }
 
 type ownedSiteNewAPIRecentUsage struct {
@@ -1119,6 +1120,7 @@ func (c *newAPIAdminClient) listChannels(ctx context.Context, quotaPerUnit float
 		TestTime     int64   `json:"test_time"`
 		Models       string  `json:"models"`
 		BaseURL      string  `json:"base_url"`
+		Key          string  `json:"key"`
 	}
 	const pageSize = 100
 	const maxPages = 20
@@ -1176,6 +1178,7 @@ func (c *newAPIAdminClient) listChannels(ctx context.Context, quotaPerUnit float
 				TestTime:     r.TestTime,
 				Models:       strings.TrimSpace(r.Models),
 				BaseURL:      strings.TrimSpace(r.BaseURL),
+				Key:          strings.TrimSpace(r.Key),
 			})
 		}
 		if newCount == 0 {

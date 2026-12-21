@@ -59,6 +59,160 @@ describe('ChannelKeysPage', () => {
     await waitFor(() => expect(payloads).toEqual([expect.objectContaining({ sync_to_sub2api: false })]))
   })
 
+  it('NewAPI 视角展示自动匹配渠道、一键认领建议以及行内关联与推送弹窗', async () => {
+    mockIsMainInstance = false
+    const mutations: Array<{ url: string; method: string; body?: unknown }> = []
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = String(input)
+      const method = (init?.method ?? 'GET').toUpperCase()
+      if (method !== 'GET') {
+        mutations.push({
+          url: path,
+          method,
+          body: init?.body ? JSON.parse(String(init.body)) : undefined,
+        })
+      }
+      if (path.endsWith('/system/capabilities')) {
+        return Response.json({ data: { sub2api_connected: false, sub2api_configured: false } })
+      }
+      if (path.endsWith('/channels')) {
+        return Response.json({
+          data: [{ id: 1, name: 'XT', type: 'newapi', site_url: 'https://xt.example.com', username: 'admin', monitor_enabled: true }],
+        })
+      }
+      if (path.endsWith('/keys-workspace/newapi-link')) {
+        return Response.json({ data: { channel_id: 23, sales_groups: ['default'] } })
+      }
+      if (path.endsWith('/keys-workspace/newapi-push')) {
+        return Response.json({ data: { channel_id: 25, name: 'XT · spare', group: 'vip', status: 2 } })
+      }
+      if (path.endsWith('/keys-workspace')) {
+        return Response.json({
+          data: {
+            channel: {
+              id: 1,
+              name: 'XT',
+              type: 'newapi',
+              site_url: 'https://xt.example.com',
+              username: 'admin',
+              monitor_enabled: true,
+              last_balance: 188.5,
+              balance_threshold: 10,
+              sort_order: 1,
+            },
+            sub2api_connected: false,
+            can_write: false,
+            newapi_connected: true,
+            newapi_source_mode: 'api',
+            newapi_key_read_blocked: true,
+            newapi_key_read_hint: '当前 NewAPI 实例禁止 Admin API 直接读取渠道 Key',
+            newapi_can_write: true,
+            newapi_groups: ['default', 'vip'],
+            newapi_channels: [
+              { id: 23, name: 'XT-OpenAI', groups: ['default'], status: 1, base_url: 'https://xt.example.com', same_domain: true },
+            ],
+            upstream_groups: [],
+            sub2api_groups: [],
+            platform_defaults: [],
+            summary: { total_keys: 2, synced_keys: 1, unsynced_keys: 1, upstream_group_count: 0 },
+            items: [
+              {
+                id: 11,
+                key: 'sk-auto****1111',
+                key_masked_view: 'sk-auto****1111',
+                name: 'primary',
+                status: 'active',
+                group: 'vip',
+                group_name: 'vip',
+                group_ratio: 0.08,
+                quota: 0,
+                quota_used: 0,
+                unlimited_quota: true,
+                expired_time: -1,
+                model_limits_enabled: false,
+                cross_group_retry: false,
+                rate_limit_5h: 0,
+                rate_limit_1d: 0,
+                rate_limit_7d: 0,
+                usage_5h: 0,
+                usage_1d: 0,
+                usage_7d: 0,
+                linked_channel_ids: [11],
+                linked_newapi_channels: [
+                  { id: 11, name: 'XT-Primary', status: 1, groups: ['default', 'vip'], match_source: '精确 key 匹配' },
+                ],
+                sales_groups: ['default', 'vip'],
+                linked_accounts: [],
+                synced_to_sub2api: false,
+              },
+              {
+                id: 12,
+                key: 'sk-spare****2222',
+                key_masked_view: 'sk-spare****2222',
+                name: 'spare',
+                status: 'active',
+                group: 'default',
+                group_name: 'default',
+                group_ratio: 0.1,
+                quota: 0,
+                quota_used: 0,
+                unlimited_quota: true,
+                expired_time: -1,
+                model_limits_enabled: false,
+                cross_group_retry: false,
+                rate_limit_5h: 0,
+                rate_limit_1d: 0,
+                rate_limit_7d: 0,
+                usage_5h: 0,
+                usage_1d: 0,
+                usage_7d: 0,
+                linked_channel_ids: [],
+                linked_newapi_channels: [],
+                suggested_newapi_channel: { id: 23, name: 'XT-OpenAI', status: 1, groups: ['default'] },
+                sales_groups: [],
+                linked_accounts: [],
+                synced_to_sub2api: false,
+              },
+            ],
+          },
+        })
+      }
+      return Response.json({ data: [] })
+    }))
+
+    render(<MemoryRouter initialEntries={['/channels/keys?channel_id=1']}><ChannelKeysPage /></MemoryRouter>)
+
+    // Auto-matched NewAPI channel & sales groups render directly in the table.
+    expect(await screen.findByText('XT-Primary')).toBeInTheDocument()
+    expect(screen.getByText('精确 key 匹配')).toBeInTheDocument()
+    expect(screen.getByText('认领 #23')).toBeInTheDocument()
+
+    // 1-click claim suggestion calls PUT .../newapi-link.
+    fireEvent.click(screen.getByRole('button', { name: '认领 #23' }))
+    await waitFor(() => {
+      expect(mutations).toContainEqual(expect.objectContaining({
+        method: 'PUT',
+        url: expect.stringContaining('/channels/1/keys-workspace/newapi-link'),
+        body: { upstream_key_id: 12, newapi_channel_id: 23, sales_groups: ['default'] },
+      }))
+    })
+
+    // Open inline NewAPI link dialog and push a new channel.
+    const linkButtons = screen.getAllByRole('button', { name: '关联' })
+    fireEvent.click(linkButtons[1])
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('同域名推荐')).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: '推送新建渠道' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: '推送并关联' }))
+    await waitFor(() => {
+      expect(mutations).toContainEqual(expect.objectContaining({
+        method: 'POST',
+        url: expect.stringContaining('/channels/1/keys-workspace/newapi-push'),
+        body: expect.objectContaining({ upstream_key_id: 12, group: 'default', enabled: false }),
+      }))
+    })
+  })
+
   function buildWorkspacePayload(syncRates = false) {
     return {
       data: {
