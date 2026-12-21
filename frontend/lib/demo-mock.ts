@@ -11,6 +11,7 @@ import type {
   OHLaoAIAdvisorConfig,
   OHLaoAdaptiveDispatchSnapshot,
   OHLaoAutoPricingOverview,
+  OHLaoGroupStatusItem,
   OHLaoRealModelPricingSnapshot,
   OHLaoSchedulerSnapshot,
   OHLaoSubscriptionLedgerSnapshot,
@@ -2051,28 +2052,50 @@ export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}
     } as T
   }
   if (pathname === "/ohlao/admin/group-status") {
-    const groups = ["Claude-Pro", "OpenAI-Flagship", "Gemini-2.5-Pro", "DeepSeek-R1"]
-    return groups.map((name, idx) => ({
-      group_id: idx + 1,
-      group_name: name,
-      platform: idx === 0 ? "anthropic" : idx === 2 ? "gemini" : "openai",
-      status: idx === 3 ? "degraded" : "healthy",
-      requests: 1600 - idx * 320,
-      errors: idx === 3 ? 7 : 2,
-      error_rate: idx === 3 ? 0.021 : 0.002,
-      p90_ttft_ms: 920 + idx * 180,
-      avg_tps: 64 - idx * 6,
-      timeline: Array.from({ length: 24 }, (_, b) => ({
-        bucket_start: isoMinutesAgo((24 - b) * 5),
-        checked_at: isoMinutesAgo((23 - b) * 5),
-        status: idx === 3 && b === 19 ? "warning" : "healthy",
-        requests: 55 + ((b * 13 + idx * 7) % 45),
-        errors: idx === 3 && b === 19 ? 3 : 0,
-        error_rate: idx === 3 && b === 19 ? 0.03 : 0,
-        p90_ttft_ms: 820 + ((b * 37) % 340),
-        avg_tps: 58 + ((b * 5) % 18),
-      })),
-    })) as T
+    const groups = [
+      { name: "Claude-Pro", platform: "anthropic", total: 3, avail: 3, balance: 2225.4 },
+      { name: "OpenAI-Flagship", platform: "openai", total: 3, avail: 3, balance: 1384.6 },
+      { name: "Gemini-2.5-Pro", platform: "gemini", total: 2, avail: 2, balance: 742.9 },
+      { name: "DeepSeek-R1", platform: "openai", total: 2, avail: 2, balance: 668.4 },
+    ]
+    const items: OHLaoGroupStatusItem[] = groups.map((g, idx) => {
+      const reqs = 1600 - idx * 320
+      const errs = idx === 3 ? 7 : 2
+      return {
+        group_id: idx + 1,
+        group_name: g.name,
+        platform: g.platform,
+        rate_multiplier: 1.0,
+        total_accounts: g.total,
+        available_accounts: g.avail,
+        available_balance_usd: g.balance,
+        balance_channel_count: 2,
+        low_balance_channel_count: idx === 3 ? 1 : 0,
+        status: idx === 3 ? "degraded" : "healthy",
+        status_source: "runtime_telemetry",
+        monitor_checked_at: isoMinutesAgo(1),
+        monitor_window_minutes: 360,
+        monitor_requests: reqs,
+        monitor_error_rate: Number(((errs / reqs) * 100).toFixed(2)),
+        p90_ttft_ms: 920 + idx * 180,
+        avg_tps: 64 - idx * 6,
+        window_key: params.get("window") || "6h",
+        bucket_seconds: 900,
+        window_errors: errs,
+        observed_at: isoMinutesAgo(1),
+        timeline: Array.from({ length: 24 }, (_, b) => ({
+          bucket_start: isoMinutesAgo((24 - b) * 15),
+          checked_at: isoMinutesAgo((23 - b) * 15),
+          status: idx === 3 && b === 19 ? "warning" : "healthy",
+          requests: 55 + ((b * 13 + idx * 7) % 45),
+          errors: idx === 3 && b === 19 ? 3 : 0,
+          error_rate: idx === 3 && b === 19 ? 3.0 : 0,
+          p90_ttft_ms: 820 + ((b * 37) % 340),
+          avg_tps: 58 + ((b * 5) % 18),
+        })),
+      }
+    })
+    return items as T
   }
   if (pathname === "/ohlao/telemetry/official-status") {
     return {
