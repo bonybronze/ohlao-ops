@@ -1,7 +1,7 @@
 # OHLao OPS · API 中转站运维与财务核账工作台
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Release: v2.1.0](https://img.shields.io/badge/Release-v2.1.0-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v2.1.0)
+[![Release: v2.2.0](https://img.shields.io/badge/Release-v2.2.0-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v2.2.0)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-0066D6.svg)](https://margetrp-hub.github.io/ohlao-ops/)
 [![Verify OPS](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml)
 [![GHCR](https://img.shields.io/badge/GHCR-amd64%20%7C%20arm64-20856E)](https://github.com/margetrp-hub/ohlao-ops/pkgs/container/ohlao-ops)
