@@ -104,7 +104,7 @@ func defaultOHLaoAutopilotPolicy() OHLaoAutopilotPolicy {
 		RealCostMinSpendUSD:        1.5,
 		RealCostMaxDriftPct:        15.0,
 		AutoDisableInvalidKeys:     true,
-		AutoModelSyncEnabled:       true,
+		AutoModelSyncEnabled:       false,
 		AutoStandbyPromoteEnabled:  false,
 		OfficialOutageGuardEnabled: true,
 		HourlyLossCapUSD:           0,
@@ -117,6 +117,8 @@ func defaultOHLaoAutopilotPolicy() OHLaoAutopilotPolicy {
 func normalizeOHLaoAutopilotPolicy(in OHLaoAutopilotPolicy) OHLaoAutopilotPolicy {
 	def := defaultOHLaoAutopilotPolicy()
 	out := in
+	// Legacy policy field: model mapping changes always require manual selection.
+	out.AutoModelSyncEnabled = false
 	mode := strings.ToLower(strings.TrimSpace(out.Mode))
 	switch mode {
 	case autopilotModeObserve, autopilotModeStopLoss, autopilotModeFull:
@@ -1739,7 +1741,7 @@ func RunOHLaoAutopilotCycle(ctx context.Context, d *Deps, trigger string) (ohlao
 				Severity:          notify.SeverityP1,
 				Status:            autopilotStatusPending,
 				Title:             fmt.Sprintf("空白模型映射风险：%s 有 %d 个账号待同步", row.GroupName, row.EmptyModelMappingCount),
-				Summary:           "空白 model_mapping 会导致不兼容模型穿透上游报 404 并引发冷却风暴，建议一键同步 /v1/models。",
+				Summary:           "检查本组空映射账号的上游模型。填入映射后可能限制可用模型，请核对后选择。",
 				DeepLink:          fmt.Sprintf("/autopilot?group_id=%d", row.GroupID),
 				GroupID:           row.GroupID,
 				GroupName:         row.GroupName,
@@ -2708,17 +2710,9 @@ func ohlaoApplyAutopilotAction(c *gin.Context, d *Deps) {
 		act.CanRollback = true
 
 	case "sync_group_models":
-		if err := beginOperatorAutopilotMutation(ctx, d.DB, &act, nil); err != nil {
-			fail(c, http.StatusInternalServerError, err)
-			return
-		}
-		syncRes, err := syncActiveSub2APIUpstreamModels(ctx, d, act.GroupID, false)
-		if err != nil {
-			fail(c, http.StatusBadGateway, err)
-			return
-		}
-		afterData = map[string]any{"updated": syncRes.Updated, "checked": syncRes.Checked}
-		act.CanRollback = false
+		// Old clients must not bypass the per-account preview and selection.
+		fail(c, http.StatusConflict, errors.New("请在模型同步预览中核对并勾选要补入的模型"))
+		return
 
 	default:
 		// Advisory-only action (e.g., arbitrage_review / single_provider_alert without linked account).

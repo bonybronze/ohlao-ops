@@ -102,5 +102,5 @@ func registerOHLao(g *gin.RouterGroup, d *Deps) {
 	g.GET("/ohlao/key-hub/overview", func(c *gin.Context) { ohlaoGetKeyHubOverview(c, d) })
 	g.POST("/ohlao/key-hub/sync", func(c *gin.Context) { ohlaoSyncKeyHub(c, d) })
 	g.POST("/ohlao/key-hub/keys/:channel_id/:key_id/standby", func(c *gin.Context) { ohlaoSetKeyHubStandby(c, d) })
-	g.POST("/ohlao/key-hub/sync-models", func(c *gin.Context) { ohlaoSyncKeyHubModels(c, d) })
+	g.POST("/ohlao/key-hub/sync-models", ohlaoSyncKeyHubModels)
 }

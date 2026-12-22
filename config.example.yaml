@@ -41,8 +41,6 @@ scheduler:
   balanceCron: "37 */15 * * * *"
   rateCron: "13 */5 * * * *"
   rateGuardCron: "45 */1 * * * *"
-  # 全量同步 Sub2API active 账号 model_mapping；置空字符串可关闭
-  modelSyncCron: "0 23 */6 * * *"
   dailyAccountingCron: "0 1 0 * * *"
   concurrency: 4
   adaptive:

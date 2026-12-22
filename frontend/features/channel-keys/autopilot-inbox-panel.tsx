@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react"
 import { toast } from "sonner"
+import { ModelSyncDialog } from "./model-sync-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
@@ -83,6 +84,7 @@ const ACTION_KIND_LABELS: Record<string, string> = {
   loss_making: "策略成本亏损",
   low_margin: "低毛利预警",
   price_increase: "上游暗涨/涨价",
+  model_drift: "空白模型映射",
   empty_model_mapping: "空白模型映射",
   standby_promote: "备用池补位",
   rate_guard_paused: "倍率守卫移出",
@@ -174,6 +176,7 @@ export function AutopilotInboxPanel({
   initialSupplyQuery?: string
 }) {
   const [overview, setOverview] = useState<OHLaoAutopilotOverview | null>(null)
+  const [modelGroup, setModelGroup] = useState<OHLaoAutopilotAction | null>(null)
   const [policyDraft, setPolicyDraft] = useState<OHLaoAutopilotPolicy | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -1027,7 +1030,11 @@ export function AutopilotInboxPanel({
                           ) : null}
                         </div>
                         <div className="flex shrink-0 items-center gap-1.5">
-                          {isExecutableAutopilotAction(act) ? (
+                          {act.kind === "model_drift" || parseActionOp(act) === "sync_group_models" ? (
+                            <Button size="sm" variant="outline" disabled={!(act.group_id > 0)} onClick={() => setModelGroup(act)}>
+                              检查上游模型
+                            </Button>
+                          ) : isExecutableAutopilotAction(act) ? (
                             <Button
                               type="button"
                               size="sm"
@@ -1453,6 +1460,8 @@ export function AutopilotInboxPanel({
           </CardContent>
         )}
       </Card>
+      {modelGroup && <ModelSyncDialog groupId={modelGroup.group_id} groupName={modelGroup.group_name}
+        onClose={() => setModelGroup(null)} />}
     </div>
   )
 }

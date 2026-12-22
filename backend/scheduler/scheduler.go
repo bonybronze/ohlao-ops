@@ -20,51 +20,49 @@ import (
 )
 
 type Scheduler struct {
-	cfg                 config.SchedulerConfig
-	log                 *slog.Logger
-	cron                *cron.Cron
-	monitor             *monitor.Service
-	monLogs             *storage.MonitorLogs
-	rates               *storage.Rates
-	notifies            *storage.Notifications
-	announcements       *storage.UpstreamAnnouncements
-	captchas            *storage.Captchas
-	cipher              *crypto.Cipher
-	proxy               config.ProxyConfig
-	opsDB               *gorm.DB
-	adaptiveStates      *storage.AdaptiveDispatchStates
-	adaptive            *dispatch.Service
-	adaptiveMu          sync.Mutex
-	adaptiveWriter      sub2api.Writer
-	adaptiveProber      dispatch.AccountProber
-	dispatcher          *notify.Dispatcher
-	rateGuard           func(context.Context) error
-	rateGuardMu         sync.Mutex
-	rateGuardRunning    bool
-	securityGuard       func(context.Context) error
-	securityGuardMu     sync.Mutex
-	securityGuardBusy   bool
+	cfg               config.SchedulerConfig
+	log               *slog.Logger
+	cron              *cron.Cron
+	monitor           *monitor.Service
+	monLogs           *storage.MonitorLogs
+	rates             *storage.Rates
+	notifies          *storage.Notifications
+	announcements     *storage.UpstreamAnnouncements
+	captchas          *storage.Captchas
+	cipher            *crypto.Cipher
+	proxy             config.ProxyConfig
+	opsDB             *gorm.DB
+	adaptiveStates    *storage.AdaptiveDispatchStates
+	adaptive          *dispatch.Service
+	adaptiveMu        sync.Mutex
+	adaptiveWriter    sub2api.Writer
+	adaptiveProber    dispatch.AccountProber
+	dispatcher        *notify.Dispatcher
+	rateGuard         func(context.Context) error
+	rateGuardMu       sync.Mutex
+	rateGuardRunning  bool
+	securityGuard     func(context.Context) error
+	securityGuardMu   sync.Mutex
+	securityGuardBusy bool
 	modelPlazaSync      func(context.Context) error
 	modelPlazaMu        sync.Mutex
 	modelPlazaRunning   bool
 	modelPlazaBootTimer *time.Timer
-	modelSync           func(context.Context) error
-	modelSyncMu         sync.Mutex
-	autopilot           func(context.Context) error
-	autopilotMu         sync.Mutex
-	autopilotBusy       bool
-	ownedSiteProbe      func(context.Context) error
-	ownedSiteProbeMu    sync.Mutex
-	ownedSiteProbeBusy  bool
-	digestFn            func(context.Context, string) error
-	morningDigestCron   string
-	eveningDigestCron   string
-	costLedger          func(context.Context) error
-	dailyAccounting     func(context.Context, time.Time, error) error
-	dailyAccountingMu   sync.Mutex
-	runCtxMu            sync.Mutex
-	runCtx              context.Context
-	runCancel           context.CancelFunc
+	autopilot         func(context.Context) error
+	autopilotMu       sync.Mutex
+	autopilotBusy     bool
+	ownedSiteProbe     func(context.Context) error
+	ownedSiteProbeMu   sync.Mutex
+	ownedSiteProbeBusy bool
+	digestFn          func(context.Context, string) error
+	morningDigestCron string
+	eveningDigestCron string
+	costLedger        func(context.Context) error
+	dailyAccounting   func(context.Context, time.Time, error) error
+	dailyAccountingMu sync.Mutex
+	runCtxMu          sync.Mutex
+	runCtx            context.Context
+	runCancel         context.CancelFunc
 }
 
 func New(
@@ -204,14 +202,6 @@ func (s *Scheduler) ConfigureModelPlazaSync(fn func(context.Context) error) {
 	s.modelPlazaSync = fn
 }
 
-// ConfigureModelMappingSync registers the periodic Sub2API account model_mapping sync.
-func (s *Scheduler) ConfigureModelMappingSync(fn func(context.Context) error) {
-	if s == nil {
-		return
-	}
-	s.modelSync = fn
-}
-
 func (s *Scheduler) Start() error {
 	if s.cfg.BalanceCron != "" {
 		if _, err := s.cron.AddFunc(s.cfg.BalanceCron, s.runBalance); err != nil {
@@ -232,11 +222,6 @@ func (s *Scheduler) Start() error {
 	}
 	if s.rateGuard != nil && s.cfg.RateGuardCron != "" {
 		if _, err := s.cron.AddFunc(s.cfg.RateGuardCron, s.runRateGuard); err != nil {
-			return err
-		}
-	}
-	if s.modelSync != nil && s.cfg.ModelSyncCron != "" {
-		if _, err := s.cron.AddFunc(s.cfg.ModelSyncCron, s.runModelMappingSync); err != nil {
 			return err
 		}
 	}
@@ -301,7 +286,6 @@ func (s *Scheduler) Start() error {
 		"balanceCron", s.cfg.BalanceCron,
 		"rateCron", s.cfg.RateCron,
 		"rateGuardCron", s.cfg.RateGuardCron,
-		"modelSyncCron", s.cfg.ModelSyncCron,
 		"modelPlazaCron", s.cfg.ModelPlazaCron,
 		"dailyAccountingCron", s.cfg.DailyAccountingCron,
 		"retentionCron", s.cfg.Retention.Cron,
@@ -348,21 +332,6 @@ func (s *Scheduler) runAdaptive() {
 	defer cancel()
 	if err := s.adaptive.Run(ctx); err != nil && s.log != nil {
 		s.log.Warn("adaptive scheduler run failed", "err", err)
-	}
-}
-
-func (s *Scheduler) runModelMappingSync() {
-	if s.modelSync == nil {
-		return
-	}
-	if !s.modelSyncMu.TryLock() {
-		return
-	}
-	defer s.modelSyncMu.Unlock()
-	ctx, cancel := s.newJobContext(2 * time.Minute)
-	defer cancel()
-	if err := s.modelSync(ctx); err != nil && s.log != nil {
-		s.log.Warn("scheduled model_mapping sync failed", "err", err)
 	}
 }
 

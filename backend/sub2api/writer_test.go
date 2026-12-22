@@ -149,27 +149,6 @@ func TestAPIWriterHonorsWriteDisabledFlag(t *testing.T) {
 	}
 }
 
-func TestScopedWritePermissionsUnderGlobalLock(t *testing.T) {
-	t.Setenv("SUB2API_SCHEDULER_WRITE_DISABLED", "true")
-	t.Setenv("SUB2API_SCHEDULER_WRITE_SCOPES", " Model_Mapping , group_rates ")
-	if !WriteAllowed(WriteScopeModelMapping) {
-		t.Fatal("model_mapping scope should be allowed")
-	}
-	if !WriteAllowed(WriteScopeGroupRates) {
-		t.Fatal("group_rates scope should be allowed case-insensitively")
-	}
-	if WriteAllowed(WriteScopeAccountState) {
-		t.Fatal("account_state scope should remain blocked")
-	}
-	w := NewWriter(WriterConfig{Mode: "api", AdminURL: "http://127.0.0.1:1", AdminAPIKey: "k"})
-	if err := w.(ExtendedWriter).SetAccountModelMapping(context.Background(), 0, nil, "scope-test"); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("scoped SetAccountModelMapping should pass the lock and fail validation, got %v", err)
-	}
-	if _, err := w.SetAccountSchedulable(context.Background(), 12, false, "scope-test"); !errors.Is(err, ErrWriteDisabled) {
-		t.Fatalf("blocked SetAccountSchedulable err=%v, want ErrWriteDisabled", err)
-	}
-}
-
 func TestIsSchedulerWriteDisabledVariants(t *testing.T) {
 	cases := []struct {
 		raw  string
@@ -469,5 +448,28 @@ func TestWriterOutboxDelegationAndNullPriorityRemoval(t *testing.T) {
 	removed, prevPrio, err := dbW.RemoveAccountFromGroup(context.Background(), 12, 9, "test", nil)
 	if err != nil || !removed || prevPrio != 0 {
 		t.Fatalf("RemoveAccountFromGroup = (%v, %d, %v), want (true, 0, nil)", removed, prevPrio, err)
+	}
+}
+
+func TestManualModelScopeDoesNotUnlockOtherWrites(t *testing.T) {
+	t.Setenv("SUB2API_SCHEDULER_WRITE_DISABLED", "true")
+	for _, v := range []string{"", "*", "account_rate,model_mapping_extra"} {
+		t.Setenv("SUB2API_SCHEDULER_WRITE_SCOPES", v)
+		if ManualModelSyncAllowed() || !errors.Is(AddAccountModels(context.Background(), nil, nil, 1, 0, "v", []string{"new"}), ErrWriteDisabled) {
+			t.Fatalf("unexpected permission %q", v)
+		}
+	}
+	t.Setenv("SUB2API_SCHEDULER_WRITE_SCOPES", "model_mapping")
+	if !ManualModelSyncAllowed() || !WriteDisabled() {
+		t.Fatal("expected additive exception only")
+	}
+	for _, mode := range []string{"db", "api"} {
+		w := NewWriter(WriterConfig{Mode: mode, AdminURL: "https://example.net", AdminAPIKey: "test"})
+		if err := w.(ExtendedWriter).SetAccountModelMapping(context.Background(), 1, map[string]string{"model": "replace"}, "test"); !errors.Is(err, ErrWriteDisabled) {
+			t.Fatalf("%s replacement: %v", mode, err)
+		}
+		if _, err := w.SetAccountSchedulable(context.Background(), 1, false, "test"); !errors.Is(err, ErrWriteDisabled) {
+			t.Fatalf("%s schedule: %v", mode, err)
+		}
 	}
 }

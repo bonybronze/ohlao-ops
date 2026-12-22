@@ -177,28 +177,6 @@ func TestLoadAppliesNotificationRiskDefaults(t *testing.T) {
 	}
 }
 
-func TestModelSyncCronDefaultAndExplicitDisable(t *testing.T) {
-	cfgDefault, err := LoadFile(filepath.Join(t.TempDir(), "missing.yaml"))
-	if err != nil {
-		t.Fatalf("LoadFile default: %v", err)
-	}
-	if cfgDefault.Scheduler.ModelSyncCron != "0 23 */6 * * *" {
-		t.Fatalf("default ModelSyncCron = %q, want 0 23 */6 * * *", cfgDefault.Scheduler.ModelSyncCron)
-	}
-	path := filepath.Join(t.TempDir(), "disabled-model-sync.yaml")
-	cfgDefault.Scheduler.ModelSyncCron = ""
-	if err := Save(path, cfgDefault); err != nil {
-		t.Fatalf("Save: %v", err)
-	}
-	loaded, err := LoadFile(path)
-	if err != nil {
-		t.Fatalf("LoadFile disabled: %v", err)
-	}
-	if loaded.Scheduler.ModelSyncCron != "" {
-		t.Fatalf("explicit empty ModelSyncCron was clobbered to %q", loaded.Scheduler.ModelSyncCron)
-	}
-}
-
 func TestModelPlazaCronDefaultAndExplicitDisable(t *testing.T) {
 	// Unset modelPlazaCron defaults to hourly schedule.
 	cfgDefault, err := LoadFile(filepath.Join(t.TempDir(), "missing.yaml"))
