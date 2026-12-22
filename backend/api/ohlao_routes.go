@@ -68,6 +68,10 @@ func registerOHLao(g *gin.RouterGroup, d *Deps) {
 	g.PATCH("/ohlao/scheduler/accounts/:id/priority", ohlaoSetAccountPriority)
 	g.PATCH("/ohlao/scheduler/accounts/:id/active", ohlaoSetAccountActive)
 	g.POST("/ohlao/scheduler/groups/:id/check-accounts", func(c *gin.Context) { ohlaoCheckSchedulerGroupAccounts(c, d) })
+	g.POST("/ohlao/scheduler/groups/:id/accounts", func(c *gin.Context) { ohlaoAddSchedulerGroupAccounts(c, d) })
+	g.DELETE("/ohlao/scheduler/groups/:id/accounts/:account_id", func(c *gin.Context) { ohlaoRemoveSchedulerGroupAccount(c, d) })
+	g.POST("/ohlao/scheduler/accounts/:id/delete", func(c *gin.Context) { ohlaoDeleteSchedulerAccount(c, d) })
+	g.POST("/ohlao/upstream-status/verify", func(c *gin.Context) { ohlaoVerifyUpstreamStatus(c, d) })
 	g.PATCH("/ohlao/scheduler/accounts/:id/rate-guard-exemption", func(c *gin.Context) {
 		ohlaoSetAccountRateGuardExemption(c, d)
 	})

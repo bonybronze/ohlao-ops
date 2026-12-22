@@ -1,0 +1,226 @@
+"use client"
+
+import { useMemo, useState } from "react"
+import { Loader2, Trash2, UserMinus, UserPlus } from "lucide-react"
+import { toast } from "sonner"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { apiFetch } from "@/lib/api"
+import type { OHLaoSchedulerAccount, OHLaoSchedulerGroup } from "@/lib/api-types"
+
+interface GroupAccountManagerDialogProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  group: OHLaoSchedulerGroup | null
+  accounts: OHLaoSchedulerAccount[]
+  onChanged: () => void | Promise<void>
+}
+
+export function GroupAccountManagerDialog({
+  open,
+  onOpenChange,
+  group,
+  accounts,
+  onChanged,
+}: GroupAccountManagerDialogProps) {
+  const [query, setQuery] = useState("")
+  const [busyKey, setBusyKey] = useState<string | null>(null)
+
+  const inGroup = useMemo(() => {
+    if (!group) return []
+    return accounts.filter(
+      (a) => a.groups?.includes(group.name) || a.group_rates?.some((gr) => gr.id === group.id),
+    )
+  }, [accounts, group])
+
+  const inGroupIDs = useMemo(() => new Set(inGroup.map((a) => a.id)), [inGroup])
+
+  const candidates = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    return accounts
+      .filter((a) => !inGroupIDs.has(a.id))
+      .filter((a) => {
+        if (!q) return true
+        return `${a.id} ${a.name} ${a.platform} ${a.upstream_group || ""} ${a.upstream_channel_name || ""}`.toLowerCase().includes(q)
+      })
+      .slice(0, 80)
+  }, [accounts, inGroupIDs, query])
+
+  async function addAccounts(ids: number[]) {
+    if (!group || ids.length === 0) return
+    setBusyKey(`add:${ids[0]}`)
+    try {
+      const res = await apiFetch<{ added: number; exists: number; failed: number }>(`/ohlao/scheduler/groups/${group.id}/accounts`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ account_ids: ids, priority: 10, reason: "manual add account to group from OPS" }),
+      })
+      if (res.failed > 0) {
+        toast.warning(`已添加 ${res.added} 个，已在组内 ${res.exists} 个，失败 ${res.failed} 个`)
+      } else {
+        toast.success(`已添加 ${res.added} 个账号到「${group.name}」`)
+      }
+      await onChanged()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "添加账号失败")
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  async function removeAccount(account: OHLaoSchedulerAccount) {
+    if (!group) return
+    setBusyKey(`remove:${account.id}`)
+    try {
+      const res = await apiFetch<{ removed: boolean }>(`/ohlao/scheduler/groups/${group.id}/accounts/${account.id}`, {
+        method: "DELETE",
+      })
+      toast.success(res.removed ? `已将「${account.name}」移出本组` : "该账号已不在本组")
+      await onChanged()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "移出账号失败")
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  async function deleteAccount(account: OHLaoSchedulerAccount) {
+    if (!window.confirm(`确认彻底删除 Sub2API 账号「${account.name}」(#${account.id})？删除后不可恢复。`)) return
+    setBusyKey(`delete:${account.id}`)
+    try {
+      await apiFetch(`/ohlao/scheduler/accounts/${account.id}/delete`, { method: "POST" })
+      toast.success(`已删除账号「${account.name}」`)
+      await onChanged()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "删除账号失败")
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[85vh] max-w-3xl overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>管理分组账号 · {group?.name || "—"}</DialogTitle>
+          <DialogDescription>
+            账号可同时属于多个分组。这里可以把已有账号直接添加到本组、从本组移出，或删除 Sub2API 账号。
+          </DialogDescription>
+        </DialogHeader>
+
+        {!group ? null : (
+          <div className="space-y-4">
+            <div>
+              <p className="mb-1.5 text-sm font-medium">本组账号（{inGroup.length}）</p>
+              <div className="space-y-1.5">
+                {inGroup.length === 0 ? (
+                  <p className="rounded-md border border-dashed px-3 py-4 text-center text-xs text-muted-foreground">本组暂无账号</p>
+                ) : (
+                  inGroup.map((account) => (
+                    <div key={account.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="truncate text-sm font-medium">{account.name}</span>
+                          <span className="text-xs text-muted-foreground">#{account.id}</span>
+                          <Badge variant="outline" className={account.status === "active" ? "border-success/30 text-success" : "border-danger/30 text-danger"}>
+                            {account.status === "active" ? "启用" : account.status || "停用"}
+                          </Badge>
+                          {account.upstream_group_status === "removed" ? (
+                            <Badge variant="outline" className="border-danger/30 text-danger">上游分组已删除</Badge>
+                          ) : account.upstream_group_status === "exists" ? (
+                            <Badge variant="outline" className="border-success/30 text-success">上游分组存在</Badge>
+                          ) : null}
+                          {account.recommended_action === "retain_wait_upstream" ? (
+                            <Badge variant="outline" className="border-muted-foreground/30 text-muted-foreground">保留等修复</Badge>
+                          ) : null}
+                        </div>
+                        <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                          {account.platform} · {account.upstream_channel_name || "本地/未匹配上游"} / {account.upstream_group || "—"}
+                          {account.error_title ? ` · ${account.error_title}` : ""}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-7 gap-1 text-xs"
+                          disabled={busyKey !== null}
+                          onClick={() => void removeAccount(account)}
+                        >
+                          {busyKey === `remove:${account.id}` ? <Loader2 className="size-3 animate-spin" /> : <UserMinus className="size-3" />}
+                          移出本组
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-7 gap-1 text-xs text-danger hover:text-danger"
+                          disabled={busyKey !== null}
+                          onClick={() => void deleteAccount(account)}
+                        >
+                          {busyKey === `delete:${account.id}` ? <Loader2 className="size-3 animate-spin" /> : <Trash2 className="size-3" />}
+                          删除账号
+                        </Button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
+            <div>
+              <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-medium">添加已有账号到本组</p>
+                <Input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="搜索账号名 / ID / 上游分组"
+                  className="h-8 w-56 text-xs"
+                />
+              </div>
+              <div className="max-h-64 space-y-1.5 overflow-y-auto">
+                {candidates.length === 0 ? (
+                  <p className="rounded-md border border-dashed px-3 py-4 text-center text-xs text-muted-foreground">没有可添加的账号</p>
+                ) : (
+                  candidates.map((account) => (
+                    <div key={account.id} className="flex items-center justify-between gap-2 rounded-md border px-3 py-1.5">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm">
+                          {account.name} <span className="text-xs text-muted-foreground">#{account.id}</span>
+                        </p>
+                        <p className="truncate text-xs text-muted-foreground">
+                          {account.platform} · 当前分组：{account.groups?.join(" / ") || "未分组"}
+                          {account.upstream_group ? ` · 上游 ${account.upstream_channel_name || ""}/${account.upstream_group}` : ""}
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-7 shrink-0 gap-1 text-xs"
+                        disabled={busyKey !== null}
+                        onClick={() => void addAccounts([account.id])}
+                      >
+                        {busyKey === `add:${account.id}` ? <Loader2 className="size-3 animate-spin" /> : <UserPlus className="size-3" />}
+                        添加
+                      </Button>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  )
+}

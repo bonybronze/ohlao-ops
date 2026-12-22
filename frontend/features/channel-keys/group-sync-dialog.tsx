@@ -53,6 +53,7 @@ const DEFAULT_FORM: ChannelGroupSyncPolicyInput = {
   concurrency: 10,
   key_prefix: "ops",
   confirm_mixed_channel_risk: false,
+  auto_delete_orphan_keys: false,
 }
 
 function formFromPolicy(policy: ChannelGroupSyncPolicy): ChannelGroupSyncPolicyInput {
@@ -67,12 +68,15 @@ function formFromPolicy(policy: ChannelGroupSyncPolicy): ChannelGroupSyncPolicyI
     concurrency: policy.concurrency || 10,
     key_prefix: policy.key_prefix || "ops",
     confirm_mixed_channel_risk: Boolean(policy.confirm_mixed_channel_risk),
+    auto_delete_orphan_keys: Boolean(policy.auto_delete_orphan_keys),
   }
 }
 
 const STATUS_LABEL: Record<string, string> = {
   planned: "待执行",
   provisioned: "已接入",
+  orphan_key: "孤儿密钥",
+  deleted: "已清理",
   skipped: "已跳过",
   failed: "失败",
 }
@@ -338,12 +342,21 @@ export function ChannelGroupSyncDialog({
                 />
                 <span>允许在已有其他上游渠道账号的我方分组内新建账号（混合渠道确认）</span>
               </label>
+              <label className="flex cursor-pointer items-center gap-2 text-xs sm:col-span-2">
+                <Switch
+                  checked={Boolean(form.auto_delete_orphan_keys)}
+                  onCheckedChange={(auto_delete_orphan_keys) =>
+                    setForm((prev) => ({ ...prev, auto_delete_orphan_keys }))
+                  }
+                />
+                <span>自动清理上游已删除分组的孤儿密钥（同时停用并解绑对应 Sub2API 账号）</span>
+              </label>
             </div>
 
             {result ? (
               <div className="space-y-2 rounded-[var(--ui-radius)] border border-border p-3 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-medium">最近结果：扫描 {result.scanned_groups} 个分组，已覆盖 {result.covered_groups}，缺失 {result.new_groups}，成功 {result.provisioned}，失败 {result.failed}，跳过 {result.skipped}</span>
+                  <span className="font-medium">最近结果：扫描 {result.scanned_groups} 个分组，已覆盖 {result.covered_groups}，缺失 {result.new_groups}，成功 {result.provisioned}，失败 {result.failed}，跳过 {result.skipped}，孤儿密钥 {result.orphan_keys ?? 0}，已清理 {result.deleted_keys ?? 0}</span>
                   <span className="text-muted-foreground">{result.dry_run ? "预览" : "已执行"}</span>
                 </div>
                 {result.skipped_reason === "write_disabled" ? (

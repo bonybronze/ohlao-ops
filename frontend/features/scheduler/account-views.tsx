@@ -258,6 +258,63 @@ function AccountRateMarginBadge({ entry }: { entry?: OHLaoRateMonitorEntry }) {
   )
 }
 
+function UpstreamHealthNote({ account }: { account: OHLaoSchedulerAccount }) {
+  const hasUpstream = Boolean(account.upstream_group || account.upstream_channel_name || account.error_title)
+  if (!hasUpstream) return null
+  const groupLabel =
+    account.upstream_group_status === "removed"
+      ? "上游分组已删除"
+      : account.upstream_group_status === "exists"
+        ? "上游分组存在"
+        : account.upstream_group_status === "unknown"
+          ? "上游分组待校验"
+          : ""
+  const groupTone =
+    account.upstream_group_status === "removed"
+      ? "border-danger/30 text-danger"
+      : account.upstream_group_status === "exists"
+        ? "border-success/30 text-success"
+        : "border-warning/30 text-warning"
+  return (
+    <div className="mt-1 space-y-1 rounded-md bg-muted/30 px-2 py-1 text-[0.72rem] leading-4">
+      <div className="flex flex-wrap items-center gap-1">
+        {groupLabel ? (
+          <Badge variant="outline" className={cn("px-1.5 py-0 text-[0.68rem]", groupTone)}>
+            {groupLabel}
+          </Badge>
+        ) : null}
+        {account.error_title ? (
+          <Badge variant="outline" className="border-warning/40 px-1.5 py-0 text-[0.68rem] text-warning" title={account.error_advice}>
+            {account.error_title}
+          </Badge>
+        ) : null}
+        {account.recommended_action === "cleanup" ? (
+          <Badge variant="outline" className="border-danger/30 px-1.5 py-0 text-[0.68rem] text-danger">
+            建议清理
+          </Badge>
+        ) : null}
+        {account.recommended_action === "retain_wait_upstream" ? (
+          <Badge variant="outline" className="border-muted-foreground/30 px-1.5 py-0 text-[0.68rem] text-muted-foreground">
+            保留等修复
+          </Badge>
+        ) : null}
+      </div>
+      {account.upstream_channel_name || account.upstream_group ? (
+        <p className="truncate text-muted-foreground" title={`${account.upstream_channel_name || ""} / ${account.upstream_group || ""}`}>
+          上游：{account.upstream_channel_name || "—"} / {account.upstream_group || "—"}
+          {account.upstream_key_name ? ` · Key：${account.upstream_key_name}` : ""}
+          {account.upstream_verified_at ? ` · 校验 ${relativeTime(account.upstream_verified_at)}` : ""}
+        </p>
+      ) : null}
+      {account.error_advice ? (
+        <p className="line-clamp-2 text-muted-foreground" title={account.error_advice}>
+          {account.error_advice}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
 export const AccountCards = memo(function AccountCards({
   section,
   mode,
@@ -351,6 +408,7 @@ export const AccountCards = memo(function AccountCards({
               {account.latest_error_status ? `${account.latest_error_status} · ` : ""}{account.latest_error_message}
             </p>
           ) : null}
+          <UpstreamHealthNote account={account} />
           <div className="mt-1 flex items-center justify-between">
             <span className="text-[0.75rem] text-muted-foreground">{relativeTime(account.latest_error_at || account.updated_at)}</span>
             <AccountScheduleState account={account} />
@@ -503,6 +561,7 @@ export const AccountTable = memo(function AccountTable({
                   {account.latest_error_at ? (
                     <p className="mt-1 text-muted-foreground">{relativeTime(account.latest_error_at)}</p>
                   ) : null}
+                  <UpstreamHealthNote account={account} />
                 </div>
               </TableCell>
               <TableCell className="pr-4 text-right">
@@ -561,6 +620,7 @@ export const AccountChecklist = memo(function AccountChecklist({
                   {account.latest_error_message}
                 </p>
               ) : null}
+              <UpstreamHealthNote account={account} />
             </div>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 xl:justify-end">

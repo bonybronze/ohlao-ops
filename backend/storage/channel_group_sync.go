@@ -18,6 +18,7 @@ type OHLaoChannelGroupSyncPolicy struct {
 	Concurrency             int        `gorm:"not null;default:10" json:"concurrency"`
 	KeyPrefix               string     `gorm:"size:64" json:"key_prefix"`
 	ConfirmMixedChannelRisk bool       `gorm:"not null;default:false" json:"confirm_mixed_channel_risk"`
+	AutoDeleteOrphanKeys    bool       `gorm:"not null;default:false" json:"auto_delete_orphan_keys"`
 	LastRunAt               *time.Time `json:"last_run_at,omitempty"`
 	LastResultJSON          string     `gorm:"type:text" json:"last_result_json"`
 	UpdatedAt               time.Time  `json:"updated_at"`

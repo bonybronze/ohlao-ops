@@ -7,6 +7,7 @@ import {
   Activity,
   Clock3,
   Layers3,
+  RefreshCw,
   Route,
   ShieldCheck,
   Sparkles,
@@ -79,6 +80,7 @@ import {
   SchedulerStat,
 } from "@/features/scheduler/account-views"
 import { SchedulerGroupSectionsPanel } from "@/features/scheduler/group-sections-panel"
+import { GroupAccountManagerDialog } from "@/features/scheduler/group-account-manager-dialog"
 import { GroupRateMonitorPanel } from "@/features/operations/rate-monitor-panel"
 
 const ChannelAPIKeysDialog = lazy(() =>
@@ -112,6 +114,8 @@ export default function SchedulerPage() {
   const [scheduleSavingID, setScheduleSavingID] = useState<number | null>(null)
   const [rateGuardSavingID, setRateGuardSavingID] = useState<number | null>(null)
   const [busyLockGroupID, setBusyLockGroupID] = useState<number | null>(null)
+  const [manageGroup, setManageGroup] = useState<OHLaoSchedulerGroup | null>(null)
+  const [verifyingUpstream, setVerifyingUpstream] = useState(false)
   const [economicsRows, setEconomicsRows] = useState<OHLaoGroupEconomicsRow[]>([])
   const [guardChannel, setGuardChannel] = useState<Channel | null>(null)
   const [apiKeysChannel, setApiKeysChannel] = useState<Channel | null>(null)
@@ -470,6 +474,26 @@ export default function SchedulerPage() {
     }
   }
 
+  async function handleVerifyUpstreamStatus() {
+    setVerifyingUpstream(true)
+    try {
+      const res = await apiFetch<{ failed: number; channels: Array<{ channel_name: string; group_count: number; error?: string }> }>("/ohlao/upstream-status/verify", {
+        method: "POST",
+      })
+      const failed = res.failed ?? 0
+      if (failed > 0) {
+        toast.warning(`已校验 ${res.channels?.length ?? 0} 个渠道，${failed} 个失败`)
+      } else {
+        toast.success(`已校验 ${res.channels?.length ?? 0} 个渠道的上游分组状态`)
+      }
+      await snapshot.refetch()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "校验上游状态失败")
+    } finally {
+      setVerifyingUpstream(false)
+    }
+  }
+
   function handleTabChange(next: SchedulerTab) {
     setActiveTab(next)
     const params = new URLSearchParams(searchParams)
@@ -534,12 +558,26 @@ export default function SchedulerPage() {
           </>
         }
         actions={
-          <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs">
-            <Link to="/autopilot">
-              <Sparkles className="size-3.5" />
-              智能调控规则
-            </Link>
-          </Button>
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+              disabled={verifyingUpstream || !queriesEnabled}
+              onClick={() => void handleVerifyUpstreamStatus()}
+              title="立即拉取所有上游渠道的分组目录，更新账号的上游分组存在/已删除状态"
+            >
+              <RefreshCw className={verifyingUpstream ? "size-3.5 animate-spin" : "size-3.5"} />
+              {verifyingUpstream ? "校验中..." : "校验上游状态"}
+            </Button>
+            <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs">
+              <Link to="/autopilot">
+                <Sparkles className="size-3.5" />
+                智能调控规则
+              </Link>
+            </Button>
+          </>
         }
         onRefresh={() => void triggerRefresh()}
         refreshing={manualRefreshing || snapshot.loading}
@@ -662,6 +700,7 @@ export default function SchedulerPage() {
             onToggleRateGuardExemption={toggleRateGuardExemption}
             groupCheck={groupCheck}
             onCheckGroupAccounts={(group) => void checkGroupAccounts(group)}
+            onManageGroupAccounts={(group) => setManageGroup(group)}
             rateByKey={rateByKey}
             economicsByGroupID={economicsByGroupID}
             busyLockGroupID={busyLockGroupID}
@@ -674,6 +713,17 @@ export default function SchedulerPage() {
         state={groupCheck}
         onOpenChange={(open) => setGroupCheck((current) => ({ ...current, open }))}
         onRun={(group) => void checkGroupAccounts(group)}
+      />
+      <GroupAccountManagerDialog
+        open={manageGroup !== null}
+        onOpenChange={(open) => {
+          if (!open) setManageGroup(null)
+        }}
+        group={manageGroup}
+        accounts={snapshot.data?.items ?? []}
+        onChanged={async () => {
+          await snapshot.refetch()
+        }}
       />
       {dialog}
     </div>

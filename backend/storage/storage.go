@@ -207,6 +207,7 @@ func AutoMigrate(db *gorm.DB) error {
 		&OHLaoSupplyEntry{},
 		&NewAPISupplyContract{},
 		&OHLaoUpstreamKeySnapshot{},
+		&OHLaoUpstreamGroupSnapshot{},
 		&OHLaoAutopilotAction{},
 		&OHLaoChannelGroupSyncPolicy{},
 	); err != nil {
@@ -295,11 +296,11 @@ func RunRetentionMaintenance(ctx context.Context, db *gorm.DB, now time.Time) (m
 	gdb := db.WithContext(ctx)
 
 	type cleanupTask struct {
-		name      string
-		model     any
-		stringPK  string
-		where     string
-		args      []any
+		name     string
+		model    any
+		stringPK string
+		where    string
+		args     []any
 	}
 	tasks := []cleanupTask{
 		{

@@ -522,6 +522,8 @@ export interface ChannelKeyUpstreamGroupItem {
   rate_verified: boolean
   max_ratio: number
   inferred_platform: string
+  key_count?: number
+  covered?: boolean
 }
 
 export interface NewAPIChannelOption {
@@ -562,6 +564,8 @@ export interface ChannelKeyWorkspaceItem extends ChannelAPIKey {
   key_masked_view: string
   linked_accounts: ChannelKeyLinkedAccount[]
   synced_to_sub2api: boolean
+  upstream_group_status?: "exists" | "removed" | "ungrouped" | string
+  coverage_flag?: "ok" | "orphan_group_key" | "ungrouped_key" | string
 }
 
 export interface ChannelKeyPlatformDefault {
@@ -577,6 +581,9 @@ export interface ChannelKeyWorkspaceSummary {
   synced_keys: number
   unsynced_keys: number
   upstream_group_count: number
+  missing_group_count?: number
+  orphan_group_keys?: number
+  ungrouped_key_count?: number
 }
 
 export interface ChannelKeyWorkspaceResponse {
@@ -615,6 +622,7 @@ export interface ChannelGroupSyncPolicy {
   concurrency: number
   key_prefix: string
   confirm_mixed_channel_risk: boolean
+  auto_delete_orphan_keys?: boolean
   last_run_at?: string | null
   last_result?: ChannelGroupSyncResult | null
   updated_at?: string | null
@@ -631,6 +639,7 @@ export interface ChannelGroupSyncPolicyInput {
   concurrency: number
   key_prefix: string
   confirm_mixed_channel_risk: boolean
+  auto_delete_orphan_keys?: boolean
 }
 
 export interface ChannelGroupSyncItem {
@@ -656,6 +665,8 @@ export interface ChannelGroupSyncResult {
   matched_groups: number
   new_groups: number
   existing_unsynced_groups: number
+  orphan_keys?: number
+  deleted_keys?: number
   provisioned: number
   failed: number
   skipped: number

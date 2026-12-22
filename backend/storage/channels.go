@@ -142,6 +142,7 @@ func (r *Channels) Delete(id uint) error {
 			&ChannelRechargeSnapshot{},
 			&OHLaoAdaptiveAccountCostDaily{},
 			&OHLaoUpstreamKeySnapshot{},
+			&OHLaoUpstreamGroupSnapshot{},
 			&OHLaoAutopilotAction{},
 			&OHLaoChannelProfitReconciliation{},
 			&MonitorLog{},

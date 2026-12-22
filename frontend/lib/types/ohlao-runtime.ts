@@ -296,6 +296,21 @@ export interface OHLaoSchedulerAccount {
   quota_reset_at?: string
   channel_key?: string
   channel_degraded?: boolean
+  upstream_channel_id?: number
+  upstream_channel_name?: string
+  upstream_key_id?: number
+  upstream_key_name?: string
+  upstream_group?: string
+  upstream_group_id?: number
+  upstream_group_status?: "exists" | "removed" | "unknown" | "not_linked" | string
+  upstream_key_status?: "enabled" | "disabled" | "removed" | string
+  upstream_key_health?: string
+  upstream_status_source?: string
+  upstream_verified_at?: string
+  error_class?: string
+  error_title?: string
+  error_advice?: string
+  recommended_action?: string
   updated_at: string
 }
 

@@ -51,17 +51,23 @@ type ohlaoKeyHubItem struct {
 	HealthFlag          string    `json:"health_flag"`
 	MissingStreak       int       `json:"missing_streak"`
 	LastSeenAt          time.Time `json:"last_seen_at"`
+	UpstreamGroupStatus string    `json:"upstream_group_status,omitempty"`
 }
 
 type ohlaoKeyHubSummary struct {
-	TotalKeys       int `json:"total_keys"`
-	LinkedKeys      int `json:"linked_keys"`
-	UnlinkedKeys    int `json:"unlinked_keys"`
-	InvalidKeys     int `json:"invalid_keys"`
-	ArbitrageKeys   int `json:"arbitrage_keys"`
-	InvertedKeys    int `json:"inverted_keys"`
-	StandbyApproved int `json:"standby_approved"`
-	ChannelCount    int `json:"channel_count"`
+	TotalKeys          int `json:"total_keys"`
+	LinkedKeys         int `json:"linked_keys"`
+	UnlinkedKeys       int `json:"unlinked_keys"`
+	InvalidKeys        int `json:"invalid_keys"`
+	ArbitrageKeys      int `json:"arbitrage_keys"`
+	InvertedKeys       int `json:"inverted_keys"`
+	StandbyApproved    int `json:"standby_approved"`
+	ChannelCount       int `json:"channel_count"`
+	UpstreamGroupCount int `json:"upstream_group_count"`
+	CoveredGroupCount  int `json:"covered_group_count"`
+	MissingKeyGroups   int `json:"missing_key_groups"`
+	OrphanGroupKeys    int `json:"orphan_group_keys"`
+	UngroupedKeys      int `json:"ungrouped_key_count"`
 }
 
 type ohlaoKeyHubOverview struct {
@@ -175,6 +181,8 @@ func syncUpstreamKeyInventory(ctx context.Context, d *Deps, allowActions bool) (
 	// Fetch upstream keys concurrently OUTSIDE autopilotMutationMu (20s per channel so 429 backoff has room).
 	type fetchOut struct {
 		keys       []connector.APIKey
+		groups     []connector.APIKeyGroup
+		groupsErr  error
 		costFactor float64
 		err        error
 	}
@@ -184,12 +192,15 @@ func syncUpstreamKeyInventory(ctx context.Context, d *Deps, allowActions bool) (
 		chCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
 		defer cancel()
 		keys, kErr := listAllChannelAPIKeys(chCtx, d, ch.ID)
+		gCtx, gCancel := context.WithTimeout(ctx, 12*time.Second)
+		groups, gErr := d.ChannelSvc.ListAPIKeyGroups(gCtx, ch.ID)
+		gCancel()
 		factor := 1.0
 		if kErr == nil {
 			factor, kErr = channelQuotaCostFactor(chCtx, d, ch)
 		}
 		fetchMu.Lock()
-		fetched[ch.ID] = fetchOut{keys: keys, costFactor: factor, err: kErr}
+		fetched[ch.ID] = fetchOut{keys: keys, groups: groups, groupsErr: gErr, costFactor: factor, err: kErr}
 		fetchMu.Unlock()
 	})
 
@@ -242,6 +253,7 @@ func syncUpstreamKeyInventory(ctx context.Context, d *Deps, allowActions bool) (
 			res.Warnings = append(res.Warnings, ch.Name+": 渠道或 Key 分配已变化，请重新同步")
 			continue
 		}
+		syncChannelGroupCatalogFromKeyHub(ctx, d, ch, out.groups, out.groupsErr)
 		// Load existing snapshots for this channel to preserve standby flags & detect removals.
 		prevList := prevByChannel[ch.ID]
 		prevByKeyID := make(map[int64]storage.OHLaoUpstreamKeySnapshot, len(prevList))
@@ -743,6 +755,8 @@ func ohlaoGetKeyHubOverview(c *gin.Context, d *Deps) {
 		fail(c, http.StatusInternalServerError, err)
 		return
 	}
+	catalogRows, _ := loadUpstreamGroupSnapshots(ctx, d)
+	catalogLookup := buildUpstreamGroupLookup(catalogRows)
 
 	links, err := newAPIKeyLinks(ctx, d)
 	if err != nil {
@@ -836,6 +850,14 @@ func ohlaoGetKeyHubOverview(c *gin.Context, d *Deps) {
 			}
 		}
 
+		upstreamGroupStatus := "unknown"
+		if s.ChannelID > 0 && len(catalogLookup.byChannel[s.ChannelID]) > 0 {
+			if _, exists, _ := catalogLookup.lookup(s.ChannelID, s.UpstreamGroupID, s.UpstreamGroup); exists {
+				upstreamGroupStatus = "exists"
+			} else {
+				upstreamGroupStatus = "removed"
+			}
+		}
 		items = append(items, ohlaoKeyHubItem{
 			newAPIKeyLink:       link,
 			ID:                  s.ID,
@@ -863,9 +885,18 @@ func ohlaoGetKeyHubOverview(c *gin.Context, d *Deps) {
 			HealthFlag:          s.HealthFlag,
 			MissingStreak:       s.MissingStreak,
 			LastSeenAt:          s.LastSeenAt,
+			UpstreamGroupStatus: upstreamGroupStatus,
 		})
 	}
 	summary.ChannelCount = len(channelSet)
+	for channelID := range channelSet {
+		cov := computeUpstreamGroupCoverage(channelID, snaps, catalogRows)
+		summary.UpstreamGroupCount += cov.UpstreamGroupCount
+		summary.CoveredGroupCount += cov.CoveredGroupCount
+		summary.MissingKeyGroups += cov.MissingGroupCount
+		summary.OrphanGroupKeys += cov.OrphanKeyCount
+		summary.UngroupedKeys += cov.UngroupedKeyCount
+	}
 
 	flagRank := func(f string) int {
 		switch f {

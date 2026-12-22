@@ -52,14 +52,18 @@ type channelKeyUpstreamGroupItem struct {
 	RateVerified     bool    `json:"rate_verified"`
 	MaxRatio         float64 `json:"max_ratio"`
 	InferredPlatform string  `json:"inferred_platform"`
+	KeyCount         int     `json:"key_count"`
+	Covered          bool    `json:"covered"`
 }
 
 type channelKeyWorkspaceItem struct {
 	newAPIKeyLink
 	connector.APIKey
-	KeyMaskedView  string                    `json:"key_masked_view"`
-	LinkedAccounts []channelKeyLinkedAccount `json:"linked_accounts"`
-	SyncedToSub2   bool                      `json:"synced_to_sub2api"`
+	KeyMaskedView       string                    `json:"key_masked_view"`
+	LinkedAccounts      []channelKeyLinkedAccount `json:"linked_accounts"`
+	SyncedToSub2        bool                      `json:"synced_to_sub2api"`
+	UpstreamGroupStatus string                    `json:"upstream_group_status,omitempty"`
+	CoverageFlag        string                    `json:"coverage_flag,omitempty"`
 }
 
 type channelKeyPlatformDefault struct {
@@ -71,15 +75,15 @@ type channelKeyPlatformDefault struct {
 }
 
 type channelKeyWorkspaceResponse struct {
-	Channel             storage.Channel               `json:"channel"`
-	SyncedAt            *time.Time                    `json:"synced_at,omitempty"`
-	RateSyncError       string                        `json:"rate_sync_error,omitempty"`
-	Sub2APIConnected    bool                          `json:"sub2api_connected"`
-	Sub2APIError        string                        `json:"sub2api_error,omitempty"`
-	CanWrite            bool                          `json:"can_write"`
-	WriteDisabledReason string                        `json:"write_disabled_reason,omitempty"`
-	UpstreamGroups      []channelKeyUpstreamGroupItem `json:"upstream_groups"`
-	Items               []channelKeyWorkspaceItem     `json:"items"`
+	Channel                   storage.Channel               `json:"channel"`
+	SyncedAt                  *time.Time                    `json:"synced_at,omitempty"`
+	RateSyncError             string                        `json:"rate_sync_error,omitempty"`
+	Sub2APIConnected          bool                          `json:"sub2api_connected"`
+	Sub2APIError              string                        `json:"sub2api_error,omitempty"`
+	CanWrite                  bool                          `json:"can_write"`
+	WriteDisabledReason       string                        `json:"write_disabled_reason,omitempty"`
+	UpstreamGroups            []channelKeyUpstreamGroupItem `json:"upstream_groups"`
+	Items                     []channelKeyWorkspaceItem     `json:"items"`
 	Sub2APIGroups             []ohlaoSchedulerGroup         `json:"sub2api_groups"`
 	PlatformDefaults          []channelKeyPlatformDefault   `json:"platform_defaults"`
 	NewAPIConnected           bool                          `json:"newapi_connected,omitempty"`
@@ -99,6 +103,9 @@ type channelKeyWorkspaceSummary struct {
 	SyncedKeys         int `json:"synced_keys"`
 	UnsyncedKeys       int `json:"unsynced_keys"`
 	UpstreamGroupCount int `json:"upstream_group_count"`
+	MissingGroupCount  int `json:"missing_group_count"`
+	OrphanGroupKeys    int `json:"orphan_group_keys"`
+	UngroupedKeyCount  int `json:"ungrouped_key_count"`
 }
 
 type channelKeySub2APIAccountInput struct {
@@ -338,6 +345,11 @@ func getChannelKeysWorkspace(c *gin.Context, d *Deps) {
 	newAPIMeta := enrichNewAPIWorkspaceLinks(ctx, d, requestOwner(c), *ch, upstreamKeys, keyBySecret, links)
 	items := make([]channelKeyWorkspaceItem, 0, len(upstreamKeys))
 	syncedCount := 0
+	orphanGroupKeys := 0
+	ungroupedKeys := 0
+	groupKeyCounts := map[string]int{}
+	groupKeyCountsByID := map[int64]int{}
+	normalizeGroupName := func(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
 	for _, rawKey := range upstreamKeys {
 		k := rawKey
 		enrichChannelAPIKeyRate(&k, groupByID, groupByName, snapshotByName)
@@ -356,13 +368,62 @@ func getChannelKeysWorkspace(c *gin.Context, d *Deps) {
 		if len(linked) > 0 || len(link.Channels) > 0 {
 			syncedCount++
 		}
+		upGroupName := strings.TrimSpace(k.GroupName)
+		if upGroupName == "" {
+			upGroupName = strings.TrimSpace(k.Group)
+		}
+		groupStatus := "exists"
+		coverageFlag := "ok"
+		if upGroupName == "" && (k.GroupID == nil || *k.GroupID <= 0) {
+			groupStatus = "ungrouped"
+			coverageFlag = "ungrouped_key"
+			ungroupedKeys++
+		} else {
+			matchedGroup := false
+			if k.GroupID != nil && *k.GroupID > 0 {
+				if _, ok := groupByID[*k.GroupID]; ok {
+					matchedGroup = true
+				}
+			}
+			if !matchedGroup && upGroupName != "" {
+				if _, ok := groupByName[normalizeGroupName(upGroupName)]; ok {
+					matchedGroup = true
+				}
+			}
+			if upGroupName != "" {
+				groupKeyCounts[normalizeGroupName(upGroupName)]++
+			}
+			if k.GroupID != nil && *k.GroupID > 0 {
+				groupKeyCountsByID[*k.GroupID]++
+			}
+			if !matchedGroup {
+				groupStatus = "removed"
+				coverageFlag = "orphan_group_key"
+				orphanGroupKeys++
+			}
+		}
 		items = append(items, channelKeyWorkspaceItem{
-			newAPIKeyLink:  link,
-			APIKey:         k,
-			KeyMaskedView:  maskedView,
-			LinkedAccounts: linked,
-			SyncedToSub2:   len(linked) > 0,
+			newAPIKeyLink:       link,
+			APIKey:              k,
+			KeyMaskedView:       maskedView,
+			LinkedAccounts:      linked,
+			SyncedToSub2:        len(linked) > 0,
+			UpstreamGroupStatus: groupStatus,
+			CoverageFlag:        coverageFlag,
 		})
+	}
+	missingGroupCount := 0
+	for i := range upstreamGroups {
+		name := normalizeGroupName(upstreamGroups[i].Name)
+		cnt := groupKeyCounts[name]
+		if upstreamGroups[i].ID != nil && *upstreamGroups[i].ID > 0 && groupKeyCountsByID[*upstreamGroups[i].ID] > cnt {
+			cnt = groupKeyCountsByID[*upstreamGroups[i].ID]
+		}
+		upstreamGroups[i].KeyCount = cnt
+		upstreamGroups[i].Covered = cnt > 0
+		if cnt == 0 {
+			missingGroupCount++
+		}
 	}
 
 	platformDefaults := buildChannelKeyPlatformDefaults(*ch, accountRows, matchedAccountIDs)
@@ -370,15 +431,15 @@ func getChannelKeysWorkspace(c *gin.Context, d *Deps) {
 	safeChannel.PasswordCipher = ""
 
 	c.JSON(http.StatusOK, gin.H{"data": channelKeyWorkspaceResponse{
-		Channel:             safeChannel,
-		SyncedAt:            syncedAt,
-		RateSyncError:       rateSyncErr,
-		Sub2APIConnected:    subConnected,
-		Sub2APIError:        subErrMsg,
-		CanWrite:            canWrite,
-		WriteDisabledReason: writeDisabledReason,
-		UpstreamGroups:      upstreamGroups,
-		Items:               items,
+		Channel:                   safeChannel,
+		SyncedAt:                  syncedAt,
+		RateSyncError:             rateSyncErr,
+		Sub2APIConnected:          subConnected,
+		Sub2APIError:              subErrMsg,
+		CanWrite:                  canWrite,
+		WriteDisabledReason:       writeDisabledReason,
+		UpstreamGroups:            upstreamGroups,
+		Items:                     items,
 		Sub2APIGroups:             subGroups,
 		PlatformDefaults:          platformDefaults,
 		NewAPIConnected:           newAPIMeta.Connected,
@@ -395,6 +456,9 @@ func getChannelKeysWorkspace(c *gin.Context, d *Deps) {
 			SyncedKeys:         syncedCount,
 			UnsyncedKeys:       len(items) - syncedCount,
 			UpstreamGroupCount: len(upstreamGroups),
+			MissingGroupCount:  missingGroupCount,
+			OrphanGroupKeys:    orphanGroupKeys,
+			UngroupedKeyCount:  ungroupedKeys,
 		},
 	}})
 }

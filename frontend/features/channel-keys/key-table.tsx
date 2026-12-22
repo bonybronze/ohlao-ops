@@ -174,6 +174,9 @@ export function ChannelKeysTableCard({
               {workspace
                 ? ` · 已接入 ${workspace.summary.synced_keys}/${workspace.summary.total_keys} · ${workspace.summary.upstream_group_count} 分组`
                 : ""}
+              {workspace
+                ? ` · 缺 Key ${workspace.summary.missing_group_count ?? 0} 组 · 孤儿/未分组 Key ${(workspace.summary.orphan_group_keys ?? 0) + (workspace.summary.ungrouped_key_count ?? 0)}`
+                : ""}
             </span>
           ) : null}
         </div>
@@ -427,6 +430,11 @@ export function ChannelKeysTableCard({
                           <p className="truncate text-sm font-medium text-foreground" title={upGroupName}>
                             {upGroupName}
                           </p>
+                          {item.upstream_group_status === "removed" ? (
+                            <p className="text-xs font-medium text-danger">上游分组已不存在 · 建议清理</p>
+                          ) : item.upstream_group_status === "ungrouped" ? (
+                            <p className="text-xs text-warning">未绑定上游分组</p>
+                          ) : null}
                           {item.group_description ? (
                             <p className="truncate text-xs text-muted-foreground" title={item.group_description}>
                               {item.group_description}
