@@ -190,6 +190,7 @@ func Run(ctx context.Context, opts Options) error {
 				return err
 			})
 			_, err := api.RunOHLaoAutopilotCycle(ctx, apiDeps, "cron")
+			api.RunScheduledUpstreamGroupSync(ctx, apiDeps)
 			return err
 		})
 		sch.ConfigureOwnedSiteProbe(func(ctx context.Context) error {

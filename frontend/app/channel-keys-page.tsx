@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react"
 import { Navigate, useSearchParams } from "react-router-dom"
-import { AlertTriangle, Database, KeyRound, Plus, RefreshCw, Settings2 } from "lucide-react"
+import { AlertTriangle, Database, GitBranch, KeyRound, Plus, RefreshCw, Settings2 } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/ui/page-header"
@@ -49,6 +49,7 @@ import {
   BulkSyncDialog,
 } from "@/features/channel-keys/key-bulk-dialogs"
 import { ChannelKeyFormDialog } from "@/features/channel-keys/key-form-dialog"
+import { ChannelGroupSyncDialog } from "@/features/channel-keys/group-sync-dialog"
 import { NewAPILinkDialog } from "@/features/channel-keys/newapi-link-dialog"
 import {
   SafeDeleteKeyDialog,
@@ -149,6 +150,7 @@ function ChannelKeyWorkspace() {
   const [selectedKeyIDs, setSelectedKeyIDs] = useState<number[]>([])
 
   // 新建/编辑弹窗状态
+  const [groupSyncOpen, setGroupSyncOpen] = useState(false)
   const [keyDialogOpen, setKeyDialogOpen] = useState(false)
   const [keyDialogMode, setKeyDialogMode] = useState<"create" | "edit">("create")
   const [editingKey, setEditingKey] = useState<ChannelKeyWorkspaceItem | null>(null)
@@ -1215,6 +1217,19 @@ function ChannelKeyWorkspace() {
         refreshDisabled={!selectedChannelID || !selectedChannelSupportsKeys}
         actions={
           <>
+            {isMainInstance ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-8 shrink-0 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+                disabled={!selectedChannelID || !selectedChannelSupportsKeys || !workspace}
+                onClick={() => setGroupSyncOpen(true)}
+              >
+                <GitBranch className="size-3.5" />
+                分组自动接入
+              </Button>
+            ) : null}
             <Button
               type="button"
               variant="outline"
@@ -1316,6 +1331,15 @@ function ChannelKeyWorkspace() {
         onReloadWorkspace={() => selectedChannelID && void loadWorkspace(selectedChannelID, false)}
       />
       )}
+
+      <ChannelGroupSyncDialog
+        open={groupSyncOpen}
+        onOpenChange={setGroupSyncOpen}
+        channelID={selectedChannelID}
+        channelName={selectedChannelObj ? formatChannelDisplayName(selectedChannelObj.name, selectedChannelObj.type) : ""}
+        workspace={workspace}
+        onApplied={() => selectedChannelID ? loadWorkspace(selectedChannelID, false) : undefined}
+      />
 
       <ChannelKeyFormDialog
         open={keyDialogOpen}

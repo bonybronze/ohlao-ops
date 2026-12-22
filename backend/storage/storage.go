@@ -208,6 +208,7 @@ func AutoMigrate(db *gorm.DB) error {
 		&NewAPISupplyContract{},
 		&OHLaoUpstreamKeySnapshot{},
 		&OHLaoAutopilotAction{},
+		&OHLaoChannelGroupSyncPolicy{},
 	); err != nil {
 		return err
 	}
