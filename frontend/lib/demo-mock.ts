@@ -12,6 +12,7 @@ import type {
   OHLaoAdaptiveDispatchSnapshot,
   OHLaoAutoPricingOverview,
   OHLaoGroupStatusItem,
+  OHLaoModelSyncSelection,
   OHLaoRealModelPricingSnapshot,
   OHLaoSchedulerSnapshot,
   OHLaoSubscriptionLedgerSnapshot,
@@ -670,7 +671,7 @@ const DEMO_AUTOPILOT_OVERVIEW = {
     real_cost_min_spend_usd: 2,
     real_cost_max_drift_pct: 18,
     auto_disable_invalid_keys: true,
-    auto_model_sync_enabled: true,
+    auto_model_sync_enabled: false,
     auto_standby_promote_enabled: false,
     official_outage_guard_enabled: true,
     hourly_loss_cap_usd: 30,
@@ -1432,7 +1433,7 @@ const DEMO_SYSTEM_CONFIG_RESPONSE: SystemConfigResponse = {
     },
     upstream: {
       timeoutSeconds: 20,
-      userAgent: "OPS/2.0.3",
+      userAgent: "OPS/2.1.0",
       multiInstanceMonitoringEnabled: true,
       collectorRequireSecureLink: true,
     },
@@ -1451,6 +1452,31 @@ const DEMO_SYSTEM_CONFIG_RESPONSE: SystemConfigResponse = {
       },
     },
   },
+}
+
+const demoModelAccounts = [
+  { account_id: 11, account_name: "Acme Relay", platform: "anthropic", count: 4, models: ["claude-sonnet-4-6", "claude-opus-4-6"] },
+  { account_id: 12, account_name: "OpenRoute Hub", platform: "anthropic", count: 2, models: ["claude-sonnet-4-6"] },
+  { account_id: 13, account_name: "NovaGate AI", platform: "openai", count: 0, models: ["gpt-5", "gpt-5-mini"] },
+]
+
+function demoModelSync({ dry_run, group_id, selections = [] }: { dry_run: boolean; group_id?: number; selections?: OHLaoModelSyncSelection[] }) {
+  const items = demoModelAccounts.flatMap(account => {
+    const { account_id, account_name, platform, count, models } = account
+    if (group_id && count) return []
+    const selection = selections.find(s => s.account_id === account_id)
+    if (!dry_run && !selection) return []
+    const added_models = dry_run ? models : models.filter(m => selection?.models.includes(m))
+    if (!dry_run) {
+      account.count += added_models.length
+      account.models = models.filter(m => !added_models.includes(m))
+    }
+    return [{ account_id, account_name, platform, added_models, version: String(count), prev_count: count,
+      next_count: count + added_models.length, status: !added_models.length ? "unchanged" : dry_run ? "pending" : "updated" }]
+  })
+  const changed = items.filter(i => i.added_models.length).length
+  return { dry_run, can_apply: true, checked: items.length, pending: dry_run ? changed : 0, updated: dry_run ? 0 : changed,
+    unchanged: items.length - changed, failed: 0, skipped: 0, synced_at: new Date().toISOString(), items }
 }
 
 export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}): Promise<T> {
@@ -1488,6 +1514,10 @@ export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}
       throw demoUnauthorizedError("未登录演示账号")
     }
     return { username: DEMO_AUTH_USERNAME, auth_disabled: false } as T
+  }
+
+  if (pathname === "/ohlao/key-hub/sync-models" && method === "POST") {
+    return demoModelSync(JSON.parse(String(options.body))) as T
   }
 
   // Write requests succeed gracefully in-memory inside Demo Mode
@@ -1530,8 +1560,8 @@ export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}
       name: "ops",
       title: "OPS",
       author: "ops",
-      version: "2.0.3",
-      latest_version: "2.0.3",
+      version: "2.1.0",
+      latest_version: "2.1.0",
       update_available: false,
       can_self_update: false,
       repo_url: "https://github.com/margetrp-hub/ohlao-ops",
@@ -1542,7 +1572,7 @@ export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}
     const caps: SystemCapabilities = {
       app_title: "OPS",
       show_instance_overview: false,
-      version: "2.0.3",
+      version: "2.1.0",
       database_driver: "postgres",
       auth_enabled: true,
       sub2api_configured: true,

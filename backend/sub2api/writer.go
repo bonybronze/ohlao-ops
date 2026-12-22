@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
 	"strconv"
@@ -152,6 +153,20 @@ func IsSchedulerWriteDisabled() bool {
 // WriteDisabled returns true when Sub2API scheduler writes are disabled via env.
 func WriteDisabled() bool {
 	return IsSchedulerWriteDisabled()
+}
+
+// ManualModelSyncAllowed permits only additive writes from Key Hub under the
+// global lock. Full mapping replacements and all other writes stay locked.
+func ManualModelSyncAllowed() bool {
+	if !WriteDisabled() {
+		return true
+	}
+	for _, scope := range strings.Split(os.Getenv("SUB2API_SCHEDULER_WRITE_SCOPES"), ",") {
+		if strings.EqualFold(strings.TrimSpace(scope), "model_mapping") {
+			return true
+		}
+	}
+	return false
 }
 
 type apiWriter struct {
@@ -1137,6 +1152,52 @@ func (w *dbWriter) SetAccountGroupPriority(ctx context.Context, accountID, group
 	return updateAccountGroupPriorityInDB(ctx, w.openDB, w.outbox, accountID, groupID, priority, reason)
 }
 
+// ModelSyncVersionSQL is shared by the preview query and the conditional UPDATE.
+// Hash only the relevant fields: routine last_used_at updates must not invalidate
+// an operator's selection. The account key and endpoint stay server-side.
+const ModelSyncVersionSQL = `encode(sha256(convert_to(jsonb_build_array(
+    a.id, a.name, a.platform, a.credentials->'base_url', a.credentials->'api_key',
+    a.credentials->'model_mapping')::text, 'UTF8')), 'hex')`
+
+// AddAccountModels uses the same Sub2API database and transactional outbox as
+// SetAccountModelMapping. A stale preview must never replace a newer mapping.
+func AddAccountModels(ctx context.Context, db *sql.DB, outbox OutboxEnqueuer, accountID, groupID int64, version string, models []string) error {
+	if !ManualModelSyncAllowed() {
+		return ErrWriteDisabled
+	}
+	if accountID <= 0 || version == "" || len(models) == 0 {
+		return ErrNotFound
+	}
+	additions := make(map[string]string, len(models))
+	for _, model := range models {
+		if strings.TrimSpace(model) == "" {
+			return errors.New("empty model name")
+		}
+		additions[model] = model
+	}
+	raw, err := json.Marshal(additions)
+	if err != nil {
+		return err
+	}
+	// Keep existing entries on the right of || so even alias collisions cannot overwrite them.
+	const query = `
+		update accounts a
+		set credentials = jsonb_set(credentials, '{model_mapping}',
+			$2::jsonb || coalesce(nullif(credentials->'model_mapping','null'::jsonb),'{}'::jsonb), true),
+		    updated_at = now()
+		where a.id = $1 and ` + ModelSyncVersionSQL + ` = $3 and a.deleted_at is null
+		  and a.status = 'active' and a.schedulable and a.type = 'apikey'
+		  and ($4::bigint = 0 or exists (select 1 from account_groups ag join groups g on g.id=ag.group_id where ag.account_id=a.id and ag.group_id=$4 and g.deleted_at is null))
+		returning a.id`
+	err = writeModelMapping(ctx, db, outbox, query, []any{accountID, string(raw), version, groupID}, map[string]any{
+		"source": "ohlao-ops-key-hub", "model_mapping_sync": true, "added_count": len(additions),
+	})
+	if err == nil && WriteDisabled() {
+		slog.Info("manual model sync committed", "scope", "model_mapping", "account_id", accountID, "added", len(additions))
+	}
+	return err
+}
+
 func updateAccountModelMappingInDB(
 	ctx context.Context,
 	openDB func(context.Context) (*sql.DB, error),
@@ -1166,32 +1227,36 @@ func updateAccountModelMappingInDB(
 	if err != nil {
 		return err
 	}
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-
-	var updatedID int64
-	if err := tx.QueryRowContext(ctx, `
+	const query = `
 		update accounts
 		set credentials = jsonb_set(coalesce(credentials, '{}'::jsonb), '{model_mapping}', $2::jsonb, true),
 		    updated_at = now()
 		where id = $1 and deleted_at is null
 		returning id
-	`, accountID, string(raw)).Scan(&updatedID); err != nil {
+	`
+	return writeModelMapping(ctx, db, outbox, query, []any{accountID, string(raw)}, map[string]any{
+		"source":             "ohlao-ops-autopilot",
+		"model_mapping_sync": true,
+		"model_count":        len(clean),
+		"reason":             reason,
+	})
+}
+
+func writeModelMapping(ctx context.Context, db *sql.DB, outbox OutboxEnqueuer, query string, args []any, payload map[string]any) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var updatedID int64
+	if err := tx.QueryRowContext(ctx, query, args...).Scan(&updatedID); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return fmt.Errorf("%w: account not found", ErrNotFound)
+			return fmt.Errorf("%w: account missing or changed", ErrNotFound)
 		}
 		return err
 	}
 	if outbox != nil {
-		if err := outbox(ctx, tx, updatedID, map[string]any{
-			"source":             "ohlao-ops-autopilot",
-			"model_mapping_sync": true,
-			"model_count":        len(clean),
-			"reason":             reason,
-		}); err != nil {
+		if err := outbox(ctx, tx, updatedID, payload); err != nil {
 			return err
 		}
 	}

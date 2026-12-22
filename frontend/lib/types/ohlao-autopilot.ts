@@ -234,12 +234,35 @@ export interface OHLaoKeyHubSyncResult {
   synced_at: string
 }
 
+export interface OHLaoModelSyncAccount {
+  account_id: number
+  account_name: string
+  platform: string
+  version?: string
+  status: "pending" | "updated" | "unchanged" | "skipped" | "failed"
+  prev_count: number
+  next_count: number
+  added_models?: string[]
+  error?: string
+}
+
+export interface OHLaoModelSyncSelection {
+  account_id: number
+  version: string
+  models: string[]
+}
+
 export interface OHLaoModelSyncResult {
   dry_run: boolean
+  can_apply: boolean
+  items: OHLaoModelSyncAccount[]
+  pending: number
   checked: number
   updated: number
+  drifted?: number
   unchanged: number
   skipped: number
   failed: number
+  skipped_reason?: string
   synced_at: string
 }

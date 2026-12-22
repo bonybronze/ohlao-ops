@@ -126,6 +126,87 @@ describe("KeyHubPanel & AutopilotInboxPanel", () => {
     })
   })
 
+  const preview = {
+    dry_run: true, can_apply: true, pending: 3, checked: 4, failed: 1, skipped: 1, unchanged: 0,
+    items: [
+      { account_id: 11, account_name: "A", status: "pending", version: "a", prev_count: 1, added_models: ["new-one", "other"] },
+      { account_id: 12, account_name: "B", status: "pending", version: "b", prev_count: 2, added_models: ["new-one"] },
+      { account_id: 13, account_name: "C", status: "pending", version: "c", prev_count: 0, added_models: ["new-one"] },
+      { account_id: 14, account_name: "D", status: "failed", error: "上游返回 HTTP 503" },
+    ],
+  }
+  const syncPath = "/ohlao/key-hub/sync-models"
+  const hub = { items: [], summary: {} }
+
+  it("only writes reviewed account/model pairs, excluding empty mappings from bulk selection", async () => {
+    apiFetchMock.mockResolvedValueOnce(hub).mockResolvedValueOnce(preview).mockResolvedValueOnce({
+      dry_run: false, updated: 1, failed: 1, skipped: 0, items: [
+        { account_id: 11, account_name: "A", status: "updated", added_models: ["new-one"] },
+        { account_id: 12, account_name: "B", status: "failed", error: "账号已变更，请重新检查" },
+      ],
+    })
+    render(<KeyHubPanel sub2Enabled onOpenChannel={vi.fn()} />)
+    fireEvent.click(await screen.findByRole("button", { name: "同步上游模型" }))
+    expect(await screen.findByText("上游返回 HTTP 503")).toBeTruthy()
+    expect(apiFetchMock).toHaveBeenLastCalledWith(syncPath, expect.objectContaining({ body: JSON.stringify({ dry_run: true }) }))
+    expect(screen.getByText(/当前映射为空/)).toBeTruthy()
+    expect((screen.getByText("核对所选") as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.change(screen.getByLabelText("搜索模型或账号"), { target: { value: "new-one" } })
+    fireEvent.click(screen.getByText(/全选匹配项/))
+    expect(screen.getByText("已选 2 个账号 · 2 项")).toBeTruthy()
+    fireEvent.change(screen.getByLabelText("搜索模型或账号"), { target: { value: "other" } })
+    fireEvent.click(screen.getByText("核对所选"))
+    expect(screen.getAllByText("new-one")).toHaveLength(2)
+    expect(screen.queryByText("other")).toBeNull()
+    expect(apiFetchMock).toHaveBeenCalledTimes(2)
+    fireEvent.click(screen.getByText("确认补入 2 项"))
+    expect(await screen.findByText("账号已变更，请重新检查")).toBeTruthy()
+    expect(screen.getByText(/已更新 1 个账号/)).toBeTruthy()
+    expect(JSON.parse(apiFetchMock.mock.calls[2][1].body)).toEqual({ dry_run: false, selections: [
+      { account_id: 11, version: "a", models: ["new-one"] }, { account_id: 12, version: "b", models: ["new-one"] },
+    ] })
+    expect(screen.queryByText("核对所选")).toBeNull()
+  })
+
+  it("requires a new preview after a write transport error and respects read-only mode", async () => {
+    apiFetchMock.mockResolvedValueOnce(hub).mockResolvedValueOnce(preview).mockRejectedValueOnce(new Error("timeout"))
+      .mockResolvedValueOnce({ ...preview, can_apply: false })
+    render(<KeyHubPanel sub2Enabled onOpenChannel={vi.fn()} />)
+    fireEvent.click(await screen.findByText("同步上游模型"))
+    fireEvent.click(await screen.findByRole("button", { name: "A #11 other" }))
+    fireEvent.click(screen.getByText("核对所选"))
+    fireEvent.click(screen.getByText("确认补入 1 项"))
+    expect(await screen.findByText(/写入结果未确认/)).toBeTruthy()
+    expect(screen.queryByText("确认补入 1 项")).toBeNull()
+    fireEvent.click(screen.getByText("重新检查"))
+    expect(await screen.findByText(/当前只读/)).toBeTruthy()
+    expect(screen.queryByText("核对所选")).toBeNull()
+    expect(apiFetchMock.mock.calls.map(([,opts]) => opts?.body && JSON.parse(opts.body).dry_run)).toEqual([undefined, true, false, true])
+  })
+
+  it("does not offer Sub2API model sync on New API", async () => {
+    apiFetchMock.mockResolvedValue(hub)
+    render(<KeyHubPanel newAPI sub2Enabled onOpenChannel={vi.fn()} />)
+    expect(await screen.findByText("NewAPI 上游密钥")).toBeTruthy()
+    expect(screen.queryByText("同步上游模型")).toBeNull()
+  })
+
+  it("opens a scoped preview for a model notice rather than applying it directly", async () => {
+    apiFetchMock.mockImplementation(async (path: string) => path === syncPath
+      ? { ...preview, items: [preview.items[2]], pending: 1, checked: 1, failed: 0 }
+      : path === "/ohlao/autopilot/overview" ? {
+      policy: { enabled: false, mode: "observe" }, matrix: [], recent_auto_actions: [], write_disabled: true,
+      summary: { pending_action_count: 1, p0_pending_count: 0, auto_applied_24h: 0, total_groups: 1 },
+      pending_actions: [{ id: 88, kind: "model_drift", group_id: 7, group_name: "test group", title: "补映射", status: "pending",
+        action_payload_json: JSON.stringify({ op: "sync_group_models" }), updated_at: new Date().toISOString() }],
+    } : {})
+    render(<AutopilotInboxPanel />)
+    fireEvent.click(await screen.findByText("检查上游模型"))
+    expect(await screen.findByText(/当前映射为空/)).toBeTruthy()
+    expect(screen.queryByText(/全选匹配项/)).toBeNull()
+    expect(apiFetchMock).toHaveBeenCalledWith(syncPath, expect.objectContaining({ body: JSON.stringify({ dry_run: true, group_id: 7 }) }))
+  })
+
   it("renders Autopilot policy, matrix single-provider alert, and applies pending action", async () => {
     apiFetchMock.mockImplementation((path: string) => {
       if (path === "/ohlao/autopilot/overview") {

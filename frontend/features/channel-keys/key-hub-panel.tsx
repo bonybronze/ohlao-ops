@@ -37,12 +37,12 @@ import type {
   OHLaoKeyHubItem,
   OHLaoKeyHubOverview,
   OHLaoKeyHubSyncResult,
-  OHLaoModelSyncResult,
 } from "@/lib/api-types"
 import { money, relativeTime } from "@/lib/format"
 import { usePageCommands, type PageContextCommand } from "@/lib/page-context-actions"
 import { useManualRefreshTick } from "@/lib/refresh-context"
 import { cn } from "@/lib/utils"
+import { ModelSyncDialog } from "./model-sync-dialog"
 
 export type KeyHubFilter = "all" | "linked" | "invalid" | "arbitrage" | "inverted" | "unlinked" | "standby"
 type HubFilter = KeyHubFilter
@@ -125,7 +125,7 @@ export function KeyHubPanel({
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(15)
   const [syncingHub, setSyncingHub] = useState(false)
-  const [syncingModels, setSyncingModels] = useState(false)
+  const [modelSyncOpen, setModelSyncOpen] = useState(false)
   const [togglingStandbyKey, setTogglingStandbyKey] = useState<string | null>(null)
 
   useEffect(() => {
@@ -183,22 +183,6 @@ export function KeyHubPanel({
       setSyncingHub(false)
     }
   }, [loadHub])
-
-  const handleSyncAllModels = useCallback(async () => {
-    if (!sub2Enabled) return
-    setSyncingModels(true)
-    try {
-      const res = await apiFetch<OHLaoModelSyncResult>("/ohlao/key-hub/sync-models", {
-        method: "POST",
-        body: JSON.stringify({ dry_run: false }),
-      })
-      toast.success(`模型同步完成：检查 ${res.checked} 个号，更新 ${res.updated} 个，跳过免费/别名 ${res.skipped} 个`)
-    } catch (e) {
-      toast.error((e as Error).message || "同步上游模型列表失败")
-    } finally {
-      setSyncingModels(false)
-    }
-  }, [sub2Enabled])
 
   const applyStandbyOptimistic = useCallback((channelID: number, upstreamKeyID: number, next: boolean) => {
     setData((prev) => {
@@ -275,11 +259,11 @@ export function KeyHubPanel({
       },
       {
         id: "key-hub-sync-models",
-        title: "同步全站 /v1/models 模型列表",
-        subtitle: "检查并补齐所有关联账号的上游支持模型",
+        title: "同步上游模型",
+        subtitle: "按 Sub2API 账号预览差异，勾选后补入新模型",
         keywords: "models sync 模型 同步 /v1/models",
         icon: Layers,
-        action: () => void handleSyncAllModels(),
+        action: () => setModelSyncOpen(true),
       },
       {
         id: "key-hub-filter-arbitrage",
@@ -306,9 +290,9 @@ export function KeyHubPanel({
         action: () => setFilter("standby"),
       },
     ],
-    [handleSyncAllModels, handleSyncHub],
+    [handleSyncHub],
   )
-  usePageCommands("key-hub", newAPI ? pageCommands.filter(cmd => ["key-hub-sync", "key-hub-filter-invalid"].includes(cmd.id)) : pageCommands)
+  usePageCommands("key-hub", newAPI ? pageCommands.filter(cmd => ["key-hub-sync", "key-hub-filter-invalid"].includes(cmd.id)) : pageCommands.filter(cmd => sub2Enabled || cmd.id !== "key-hub-sync-models"))
 
   const filteredItems = useMemo(() => {
     const items = data?.items ?? []
@@ -477,11 +461,11 @@ export function KeyHubPanel({
               variant="outline"
               size="sm"
               className="h-8 gap-1.5 rounded-[var(--ui-radius)]"
-              disabled={!sub2Enabled || syncingModels}
-              onClick={() => void handleSyncAllModels()}
+              disabled={!sub2Enabled}
+              onClick={() => setModelSyncOpen(true)}
             >
-              <RefreshCw className={cn("size-3.5", syncingModels && "animate-spin")} />
-              同步全站 /v1/models
+              <Layers className="size-3.5" />
+              同步上游模型
             </Button>}
             <Button
               type="button"
@@ -745,6 +729,7 @@ export function KeyHubPanel({
           )}
         </CardContent>
       </Card>
+      {modelSyncOpen && sub2Enabled && !newAPI && <ModelSyncDialog onClose={() => setModelSyncOpen(false)} />}
     </div>
   )
 }

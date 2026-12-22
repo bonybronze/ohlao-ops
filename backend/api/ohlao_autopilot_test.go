@@ -99,31 +99,11 @@ func TestIsOHLaoRateItemInvertedUsesEffectiveNetMargin(t *testing.T) {
 	}
 }
 
-func TestMergeSafeModelMappingPreservesCustomAliases(t *testing.T) {
-	current := map[string]string{
-		"gpt-5.6-sol":     "gpt-5.6-sol",
-		"deprecated-old":  "deprecated-old",
-		"promo-custom-v1": "deepseek-v4-pro", // custom alias: key != value MUST stay!
-	}
-	upstream := []string{"gpt-5.6-sol", "gpt-6.2-astra", "gpt-6.2-sol"}
-	next, added, removed, changed := mergeSafeModelMapping(current, upstream)
-	if !changed {
-		t.Fatal("expected changed=true")
-	}
-	if len(added) != 2 {
-		t.Fatalf("added=%v, want 2", added)
-	}
-	if removed != 1 {
-		t.Fatalf("removed=%d, want 1", removed)
-	}
-	if next["promo-custom-v1"] != "deepseek-v4-pro" {
-		t.Fatalf("custom alias was lost: %+v", next)
-	}
-	if _, exists := next["deprecated-old"]; exists {
-		t.Fatalf("deprecated 1:1 model should have been removed: %+v", next)
-	}
-	if next["gpt-6.2-astra"] != "gpt-6.2-astra" {
-		t.Fatalf("new upstream model missing: %+v", next)
+func TestMissingUpstreamModelsPreservesCustomAliasesAndExistingEntries(t *testing.T) {
+	current := map[string]string{"gpt-5.6-sol": "gpt-5.6-sol", "deprecated-old": "deprecated-old", "promo-custom-v1": "deepseek-v4-pro"}
+	additions := missingUpstreamModels(current, []string{"gpt-5.6-sol", "promo-custom-v1", "gpt-6.2-astra", "gpt-6.2-sol"})
+	if strings.Join(additions, ",") != "gpt-6.2-astra,gpt-6.2-sol" || len(current) != 3 || current["promo-custom-v1"] != "deepseek-v4-pro" || current["deprecated-old"] != "deprecated-old" {
+		t.Fatalf("expected additions only, got %v, original=%v", additions, current)
 	}
 }
 

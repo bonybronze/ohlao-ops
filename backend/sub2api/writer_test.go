@@ -450,3 +450,26 @@ func TestWriterOutboxDelegationAndNullPriorityRemoval(t *testing.T) {
 		t.Fatalf("RemoveAccountFromGroup = (%v, %d, %v), want (true, 0, nil)", removed, prevPrio, err)
 	}
 }
+
+func TestManualModelScopeDoesNotUnlockOtherWrites(t *testing.T) {
+	t.Setenv("SUB2API_SCHEDULER_WRITE_DISABLED", "true")
+	for _, v := range []string{"", "*", "account_rate,model_mapping_extra"} {
+		t.Setenv("SUB2API_SCHEDULER_WRITE_SCOPES", v)
+		if ManualModelSyncAllowed() || !errors.Is(AddAccountModels(context.Background(), nil, nil, 1, 0, "v", []string{"new"}), ErrWriteDisabled) {
+			t.Fatalf("unexpected permission %q", v)
+		}
+	}
+	t.Setenv("SUB2API_SCHEDULER_WRITE_SCOPES", "model_mapping")
+	if !ManualModelSyncAllowed() || !WriteDisabled() {
+		t.Fatal("expected additive exception only")
+	}
+	for _, mode := range []string{"db", "api"} {
+		w := NewWriter(WriterConfig{Mode: mode, AdminURL: "https://example.net", AdminAPIKey: "test"})
+		if err := w.(ExtendedWriter).SetAccountModelMapping(context.Background(), 1, map[string]string{"model": "replace"}, "test"); !errors.Is(err, ErrWriteDisabled) {
+			t.Fatalf("%s replacement: %v", mode, err)
+		}
+		if _, err := w.SetAccountSchedulable(context.Background(), 1, false, "test"); !errors.Is(err, ErrWriteDisabled) {
+			t.Fatalf("%s schedule: %v", mode, err)
+		}
+	}
+}
