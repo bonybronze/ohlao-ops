@@ -8,9 +8,9 @@ import "time"
 // or account is unhealthy" without calling every upstream on each page load.
 type OHLaoUpstreamGroupSnapshot struct {
 	ID           uint      `gorm:"primaryKey" json:"id"`
-	ChannelID    uint      `gorm:"not null;uniqueIndex:idx_ohlao_upstream_group_ch_gid;index:idx_ohlao_upstream_group_ch" json:"channel_id"`
+	ChannelID    uint      `gorm:"not null;index:idx_ohlao_upstream_group_ch" json:"channel_id"`
 	ChannelName  string    `gorm:"size:191;not null;default:''" json:"channel_name"`
-	GroupID      int64     `gorm:"not null;default:0;uniqueIndex:idx_ohlao_upstream_group_ch_gid" json:"group_id"`
+	GroupID      int64     `gorm:"not null;default:0;index:idx_ohlao_upstream_group_ch" json:"group_id"`
 	Name         string    `gorm:"size:191;not null;default:'';index" json:"name"`
 	Description  string    `gorm:"type:text;not null;default:''" json:"description"`
 	Ratio        float64   `gorm:"not null;default:0" json:"ratio"`

@@ -126,6 +126,10 @@ func refreshChannelUpstreamGroupCatalog(ctx context.Context, d *Deps, ch storage
 		})
 	}
 	return d.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// Older schema versions created a unique index on (channel_id, group_id).
+		// Some upstream connectors return group_id=0 for several named groups, so
+		// drop that legacy unique index before replacing the catalog rows.
+		_ = tx.Exec("DROP INDEX IF EXISTS idx_ohlao_upstream_group_ch_gid").Error
 		var existing []storage.OHLaoUpstreamGroupSnapshot
 		if err := tx.Where("channel_id = ?", ch.ID).Find(&existing).Error; err != nil {
 			return err
