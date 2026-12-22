@@ -656,6 +656,15 @@ export function AutopilotRulesPanel({
                   />
                   <span>客户样本亏损与低毛利提示（仅提醒不自动停号）</span>
                 </label>
+                <label className="flex cursor-pointer items-center gap-2">
+                  <Switch
+                    checked={Boolean(policyDraft.auto_model_sync_enabled)}
+                    onCheckedChange={(auto_model_sync_enabled) =>
+                      setPolicyDraft({ ...policyDraft, auto_model_sync_enabled })
+                    }
+                  />
+                  <span>上游新模型自动同步（每 6 小时对齐 active 账号 model_mapping）</span>
+                </label>
               </div>
             </div>
           </div>

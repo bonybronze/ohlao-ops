@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
 	"strconv"
@@ -154,6 +155,78 @@ func WriteDisabled() bool {
 	return IsSchedulerWriteDisabled()
 }
 
+// WriteScope* are fine-grained capabilities that can stay writable when the
+// global scheduler write lock (SUB2API_SCHEDULER_WRITE_DISABLED=true) is on.
+// Operators opt into only the scopes they need via
+// SUB2API_SCHEDULER_WRITE_SCOPES=model_mapping,group_rates (comma separated).
+const (
+	WriteScopeAccountState        = "account_state"
+	WriteScopeAccountPriority     = "account_priority"
+	WriteScopeGroupRates          = "group_rates"
+	WriteScopeGroupMembership     = "group_membership"
+	WriteScopeRateGuard           = "rate_guard"
+	WriteScopeAccountCost         = "account_cost"
+	WriteScopeAccountProvisioning = "account_provisioning"
+	WriteScopeModelMapping        = "model_mapping"
+	WriteScopeSchedulerSettings   = "scheduler_settings"
+)
+
+// SchedulerWriteScopeList returns the documented scope names in a stable order.
+func SchedulerWriteScopeList() []string {
+	return []string{
+		WriteScopeAccountState,
+		WriteScopeAccountPriority,
+		WriteScopeGroupRates,
+		WriteScopeGroupMembership,
+		WriteScopeRateGuard,
+		WriteScopeAccountCost,
+		WriteScopeAccountProvisioning,
+		WriteScopeModelMapping,
+		WriteScopeSchedulerSettings,
+	}
+}
+
+// SchedulerWriteScopes returns the normalized set of scoped write capabilities
+// explicitly allowed while the global lock is enabled.
+func SchedulerWriteScopes() map[string]bool {
+	out := make(map[string]bool)
+	raw := os.Getenv("SUB2API_SCHEDULER_WRITE_SCOPES")
+	for _, part := range strings.Split(raw, ",") {
+		scope := strings.ToLower(strings.TrimSpace(part))
+		if scope != "" {
+			out[scope] = true
+		}
+	}
+	return out
+}
+
+// WriteAllowed reports whether a write for the given capability is permitted.
+// When the global lock is off every scope is allowed; when it is on only scopes
+// explicitly listed in SUB2API_SCHEDULER_WRITE_SCOPES are allowed.
+func WriteAllowed(scope string) bool {
+	if !IsSchedulerWriteDisabled() {
+		return true
+	}
+	scope = strings.ToLower(strings.TrimSpace(scope))
+	if scope == "" {
+		return false
+	}
+	return SchedulerWriteScopes()[scope]
+}
+
+func checkSchedulerWrite(scope, method string) bool {
+	if !IsSchedulerWriteDisabled() {
+		return true
+	}
+	if !WriteAllowed(scope) {
+		return false
+	}
+	// Scoped writes under the global lock are intentionally rare; log each one
+	// so operators have an auditable trace of what bypassed the global lock.
+	slog.Info("sub2api scoped write allowed while global write lock is enabled", "scope", scope, "method", method)
+	return true
+}
+
 type apiWriter struct {
 	baseURL           string
 	apiKey            string
@@ -166,7 +239,7 @@ type apiWriter struct {
 func (w *apiWriter) Mode() string { return "api" }
 
 func (w *apiWriter) SetAccountSchedulable(ctx context.Context, accountID int64, schedulable bool, reason string) (*AccountSchedulableResult, error) {
-	if WriteDisabled() {
+	if !checkSchedulerWrite(WriteScopeAccountState, "SetAccountSchedulable") {
 		return nil, ErrWriteDisabled
 	}
 	if err := w.doJSON(ctx, http.MethodPost, fmt.Sprintf("/api/v1/admin/accounts/%d/schedulable", accountID), map[string]any{
@@ -179,7 +252,7 @@ func (w *apiWriter) SetAccountSchedulable(ctx context.Context, accountID int64, 
 }
 
 func (w *apiWriter) SetAccountActive(ctx context.Context, accountID int64, active bool, reason string) (*AccountActiveResult, error) {
-	if WriteDisabled() {
+	if !checkSchedulerWrite(WriteScopeAccountState, "SetAccountActive") {
 		return nil, ErrWriteDisabled
 	}
 	status := "inactive"
@@ -215,7 +288,7 @@ func (w *apiWriter) SetAccountActive(ctx context.Context, accountID int64, activ
 }
 
 func (w *apiWriter) SetAccountPriority(ctx context.Context, accountID int64, priority int64, reason string) (*AccountPriorityResult, error) {
-	if WriteDisabled() {
+	if !checkSchedulerWrite(WriteScopeAccountPriority, "SetAccountPriority") {
 		return nil, ErrWriteDisabled
 	}
 	if err := w.doJSON(ctx, http.MethodPut, fmt.Sprintf("/api/v1/admin/accounts/%d", accountID), map[string]any{
@@ -231,7 +304,7 @@ func (w *apiWriter) SetAccountPriority(ctx context.Context, accountID int64, pri
 // temp_unschedulable_until/reason + outbox instead of toggling schedulable=false.
 // When DB access is absent, API mode falls back to SetAccountSchedulable(false, reason).
 func (w *apiWriter) SetAccountTempPause(ctx context.Context, accountID int64, until time.Time, reason string) error {
-	if WriteDisabled() {
+	if !checkSchedulerWrite(WriteScopeAccountState, "SetAccountTempPause") {
 		return ErrWriteDisabled
 	}
 	if w.openDB != nil {
@@ -244,7 +317,7 @@ func (w *apiWriter) SetAccountTempPause(ctx context.Context, accountID int64, un
 // ClearAccountAutoPause clears OPS auto-pause via dbWriter when DB access is available,
 // otherwise restores schedulability via Sub2API Admin API.
 func (w *apiWriter) ClearAccountAutoPause(ctx context.Context, accountID int64, reasonPrefix string) (bool, error) {
-	if WriteDisabled() {
+	if !checkSchedulerWrite(WriteScopeAccountState, "ClearAccountAutoPause") {
 		return false, ErrWriteDisabled
 	}
 	if w.openDB != nil {
@@ -261,7 +334,7 @@ func (w *apiWriter) ClearAccountAutoPause(ctx context.Context, accountID int64, 
 }
 
 func (w *apiWriter) SetGroupRate(ctx context.Context, groupName string, rateMultiplier float64) (*GroupRateResult, error) {
-	if WriteDisabled() {
+	if !checkSchedulerWrite(WriteScopeGroupRates, "SetGroupRate") {
 		return nil, ErrWriteDisabled
 	}
 	groupID, err := w.resolveGroupID(ctx, groupName)
@@ -311,7 +384,7 @@ func (w *apiWriter) resolveGroupID(ctx context.Context, groupName string) (int64
 }
 
 func (w *apiWriter) RemoveAccountFromGroup(ctx context.Context, accountID, groupID int64, reason string, outboxPayload map[string]any) (bool, int, error) {
-	if IsSchedulerWriteDisabled() {
+	if !checkSchedulerWrite(WriteScopeGroupMembership, "RemoveAccountFromGroup") {
 		return false, 0, ErrWriteDisabled
 	}
 	if w.openDB != nil {
@@ -348,7 +421,7 @@ func (w *apiWriter) RemoveAccountFromGroup(ctx context.Context, accountID, group
 }
 
 func (w *apiWriter) RestoreAccountToGroup(ctx context.Context, accountID, groupID int64, priority int, reason string, outboxPayload map[string]any) (bool, error) {
-	if IsSchedulerWriteDisabled() {
+	if !checkSchedulerWrite(WriteScopeGroupMembership, "RestoreAccountToGroup") {
 		return false, ErrWriteDisabled
 	}
 	if w.openDB != nil {
@@ -373,7 +446,7 @@ func (w *apiWriter) RestoreAccountToGroup(ctx context.Context, accountID, groupI
 }
 
 func (w *apiWriter) SetAccountRateMultiplier(ctx context.Context, accountID int64, rateMultiplier float64, reason string) (*AccountRateResult, error) {
-	if WriteDisabled() {
+	if !checkSchedulerWrite(WriteScopeAccountCost, "SetAccountRateMultiplier") {
 		return nil, ErrWriteDisabled
 	}
 	if accountID <= 0 {
@@ -391,7 +464,7 @@ func (w *apiWriter) SetAccountRateMultiplier(ctx context.Context, accountID int6
 }
 
 func (w *apiWriter) SetAccountModelMapping(ctx context.Context, accountID int64, mapping map[string]string, reason string) error {
-	if WriteDisabled() {
+	if !checkSchedulerWrite(WriteScopeModelMapping, "SetAccountModelMapping") {
 		return ErrWriteDisabled
 	}
 	if accountID <= 0 {
@@ -425,7 +498,7 @@ func (w *apiWriter) SetAccountModelMapping(ctx context.Context, accountID int64,
 }
 
 func (w *apiWriter) SetAccountGroupPriority(ctx context.Context, accountID, groupID int64, priority int64, reason string) error {
-	if WriteDisabled() {
+	if !checkSchedulerWrite(WriteScopeAccountPriority, "SetAccountGroupPriority") {
 		return ErrWriteDisabled
 	}
 	if accountID <= 0 || groupID <= 0 {
@@ -438,7 +511,7 @@ func (w *apiWriter) SetAccountGroupPriority(ctx context.Context, accountID, grou
 }
 
 func (w *apiWriter) ClearLegacyRateGuardPause(ctx context.Context, accountID int64, reasonPrefixes []string, invertedGroupIDs []int64, outboxPayload map[string]any) (bool, error) {
-	if IsSchedulerWriteDisabled() {
+	if !checkSchedulerWrite(WriteScopeRateGuard, "ClearLegacyRateGuardPause") {
 		return false, ErrWriteDisabled
 	}
 	var resp struct {
@@ -478,7 +551,7 @@ func (w *apiWriter) ClearLegacyRateGuardPause(ctx context.Context, accountID int
 }
 
 func (w *apiWriter) UpsertSchedulerSettings(ctx context.Context, settings map[string]string, outboxPayload map[string]any) error {
-	if IsSchedulerWriteDisabled() {
+	if !checkSchedulerWrite(WriteScopeSchedulerSettings, "UpsertSchedulerSettings") {
 		return ErrWriteDisabled
 	}
 	return ErrUnsupportedAPIMutation
@@ -557,7 +630,7 @@ type dbWriter struct {
 func (w *dbWriter) Mode() string { return "db" }
 
 func (w *dbWriter) SetAccountSchedulable(ctx context.Context, accountID int64, schedulable bool, reason string) (*AccountSchedulableResult, error) {
-	if WriteDisabled() {
+	if !checkSchedulerWrite(WriteScopeAccountState, "SetAccountSchedulable") {
 		return nil, ErrWriteDisabled
 	}
 	db, err := w.openDB(ctx)
@@ -616,7 +689,7 @@ func (w *dbWriter) SetAccountSchedulable(ctx context.Context, accountID int64, s
 }
 
 func (w *dbWriter) SetAccountActive(ctx context.Context, accountID int64, active bool, reason string) (*AccountActiveResult, error) {
-	if WriteDisabled() {
+	if !checkSchedulerWrite(WriteScopeAccountState, "SetAccountActive") {
 		return nil, ErrWriteDisabled
 	}
 	db, err := w.openDB(ctx)
@@ -669,7 +742,7 @@ func (w *dbWriter) SetAccountActive(ctx context.Context, accountID int64, active
 }
 
 func (w *dbWriter) SetAccountPriority(ctx context.Context, accountID int64, priority int64, reason string) (*AccountPriorityResult, error) {
-	if WriteDisabled() {
+	if !checkSchedulerWrite(WriteScopeAccountPriority, "SetAccountPriority") {
 		return nil, ErrWriteDisabled
 	}
 	db, err := w.openDB(ctx)
@@ -711,7 +784,7 @@ func (w *dbWriter) SetAccountPriority(ctx context.Context, accountID int64, prio
 }
 
 func (w *dbWriter) SetAccountTempPause(ctx context.Context, accountID int64, until time.Time, reason string) error {
-	if WriteDisabled() {
+	if !checkSchedulerWrite(WriteScopeAccountState, "SetAccountTempPause") {
 		return ErrWriteDisabled
 	}
 	db, err := w.openDB(ctx)
@@ -754,7 +827,7 @@ func (w *dbWriter) SetAccountTempPause(ctx context.Context, accountID int64, unt
 }
 
 func (w *dbWriter) ClearAccountAutoPause(ctx context.Context, accountID int64, reasonPrefix string) (bool, error) {
-	if WriteDisabled() {
+	if !checkSchedulerWrite(WriteScopeAccountState, "ClearAccountAutoPause") {
 		return false, ErrWriteDisabled
 	}
 	db, err := w.openDB(ctx)
@@ -803,7 +876,7 @@ func (w *dbWriter) ClearAccountAutoPause(ctx context.Context, accountID int64, r
 }
 
 func (w *dbWriter) SetGroupRate(ctx context.Context, groupName string, rateMultiplier float64) (*GroupRateResult, error) {
-	if IsSchedulerWriteDisabled() {
+	if !checkSchedulerWrite(WriteScopeGroupRates, "SetGroupRate") {
 		return nil, ErrWriteDisabled
 	}
 	db, err := w.openDB(ctx)
@@ -853,7 +926,7 @@ func (w *dbWriter) SetGroupRate(ctx context.Context, groupName string, rateMulti
 }
 
 func (w *dbWriter) RemoveAccountFromGroup(ctx context.Context, accountID, groupID int64, reason string, outboxPayload map[string]any) (bool, int, error) {
-	if IsSchedulerWriteDisabled() {
+	if !checkSchedulerWrite(WriteScopeGroupMembership, "RemoveAccountFromGroup") {
 		return false, 0, ErrWriteDisabled
 	}
 	db, err := w.openDB(ctx)
@@ -920,7 +993,7 @@ func (w *dbWriter) RemoveAccountFromGroup(ctx context.Context, accountID, groupI
 }
 
 func (w *dbWriter) RestoreAccountToGroup(ctx context.Context, accountID, groupID int64, priority int, reason string, outboxPayload map[string]any) (bool, error) {
-	if IsSchedulerWriteDisabled() {
+	if !checkSchedulerWrite(WriteScopeGroupMembership, "RestoreAccountToGroup") {
 		return false, ErrWriteDisabled
 	}
 	db, err := w.openDB(ctx)
@@ -979,7 +1052,7 @@ func (w *dbWriter) RestoreAccountToGroup(ctx context.Context, accountID, groupID
 }
 
 func (w *dbWriter) ClearLegacyRateGuardPause(ctx context.Context, accountID int64, reasonPrefixes []string, invertedGroupIDs []int64, outboxPayload map[string]any) (bool, error) {
-	if IsSchedulerWriteDisabled() {
+	if !checkSchedulerWrite(WriteScopeRateGuard, "ClearLegacyRateGuardPause") {
 		return false, ErrWriteDisabled
 	}
 	db, err := w.openDB(ctx)
@@ -1043,7 +1116,7 @@ func (w *dbWriter) ClearLegacyRateGuardPause(ctx context.Context, accountID int6
 }
 
 func (w *dbWriter) UpsertSchedulerSettings(ctx context.Context, settings map[string]string, outboxPayload map[string]any) error {
-	if IsSchedulerWriteDisabled() {
+	if !checkSchedulerWrite(WriteScopeSchedulerSettings, "UpsertSchedulerSettings") {
 		return ErrWriteDisabled
 	}
 	db, err := w.openDB(ctx)
@@ -1076,7 +1149,7 @@ func (w *dbWriter) UpsertSchedulerSettings(ctx context.Context, settings map[str
 }
 
 func (w *dbWriter) SetAccountRateMultiplier(ctx context.Context, accountID int64, rateMultiplier float64, reason string) (*AccountRateResult, error) {
-	if WriteDisabled() {
+	if !checkSchedulerWrite(WriteScopeAccountCost, "SetAccountRateMultiplier") {
 		return nil, ErrWriteDisabled
 	}
 	if accountID <= 0 {
@@ -1124,14 +1197,14 @@ func (w *dbWriter) SetAccountRateMultiplier(ctx context.Context, accountID int64
 }
 
 func (w *dbWriter) SetAccountModelMapping(ctx context.Context, accountID int64, mapping map[string]string, reason string) error {
-	if WriteDisabled() {
+	if !checkSchedulerWrite(WriteScopeModelMapping, "SetAccountModelMapping") {
 		return ErrWriteDisabled
 	}
 	return updateAccountModelMappingInDB(ctx, w.openDB, w.outbox, accountID, mapping, reason)
 }
 
 func (w *dbWriter) SetAccountGroupPriority(ctx context.Context, accountID, groupID int64, priority int64, reason string) error {
-	if WriteDisabled() {
+	if !checkSchedulerWrite(WriteScopeAccountPriority, "SetAccountGroupPriority") {
 		return ErrWriteDisabled
 	}
 	return updateAccountGroupPriorityInDB(ctx, w.openDB, w.outbox, accountID, groupID, priority, reason)

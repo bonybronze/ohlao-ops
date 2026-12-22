@@ -192,7 +192,9 @@ export function KeyHubPanel({
         method: "POST",
         body: JSON.stringify({ dry_run: false }),
       })
-      toast.success(`模型同步完成：检查 ${res.checked} 个号，更新 ${res.updated} 个，跳过免费/别名 ${res.skipped} 个`)
+      const driftPart = res.drifted ? `（其中 ${res.drifted} 个已有映射发生漂移）` : ""
+      const failedPart = res.failed ? `，失败 ${res.failed} 个` : ""
+      toast.success(`模型同步完成：检查 ${res.checked} 个号，更新 ${res.updated} 个${driftPart}${failedPart}，跳过免费/别名 ${res.skipped} 个`)
     } catch (e) {
       toast.error((e as Error).message || "同步上游模型列表失败")
     } finally {

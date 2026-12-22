@@ -149,6 +149,27 @@ func TestAPIWriterHonorsWriteDisabledFlag(t *testing.T) {
 	}
 }
 
+func TestScopedWritePermissionsUnderGlobalLock(t *testing.T) {
+	t.Setenv("SUB2API_SCHEDULER_WRITE_DISABLED", "true")
+	t.Setenv("SUB2API_SCHEDULER_WRITE_SCOPES", " Model_Mapping , group_rates ")
+	if !WriteAllowed(WriteScopeModelMapping) {
+		t.Fatal("model_mapping scope should be allowed")
+	}
+	if !WriteAllowed(WriteScopeGroupRates) {
+		t.Fatal("group_rates scope should be allowed case-insensitively")
+	}
+	if WriteAllowed(WriteScopeAccountState) {
+		t.Fatal("account_state scope should remain blocked")
+	}
+	w := NewWriter(WriterConfig{Mode: "api", AdminURL: "http://127.0.0.1:1", AdminAPIKey: "k"})
+	if err := w.(ExtendedWriter).SetAccountModelMapping(context.Background(), 0, nil, "scope-test"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("scoped SetAccountModelMapping should pass the lock and fail validation, got %v", err)
+	}
+	if _, err := w.SetAccountSchedulable(context.Background(), 12, false, "scope-test"); !errors.Is(err, ErrWriteDisabled) {
+		t.Fatalf("blocked SetAccountSchedulable err=%v, want ErrWriteDisabled", err)
+	}
+}
+
 func TestIsSchedulerWriteDisabledVariants(t *testing.T) {
 	cases := []struct {
 		raw  string

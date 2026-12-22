@@ -198,6 +198,23 @@ func Run(ctx context.Context, opts Options) error {
 			}
 			return api.RunScheduledOwnedSiteProbes(ctx, apiDeps)
 		})
+		sch.ConfigureModelMappingSync(func(ctx context.Context) error {
+			if apiDeps == nil {
+				return nil
+			}
+			result, err := api.RunScheduledModelMappingSync(ctx, apiDeps)
+			if result.SkippedReason != "" {
+				log.Debug("scheduled model_mapping sync skipped", "reason", result.SkippedReason)
+			} else {
+				log.Info("scheduled model_mapping sync finished",
+					"checked", result.Checked,
+					"updated", result.Updated,
+					"drifted", result.Drifted,
+					"unchanged", result.Unchanged,
+					"failed", result.Failed)
+			}
+			return err
+		})
 		sch.ConfigureModelPlazaSync(func(ctx context.Context) error {
 			if apiDeps == nil {
 				return errors.New("model plaza sync dependencies are not ready")

@@ -605,18 +605,21 @@ type ohlaoModelSyncAccountResult struct {
 	NextCount    int      `json:"next_count"`
 	AddedModels  []string `json:"added_models,omitempty"`
 	RemovedCount int      `json:"removed_count"`
+	Drifted      bool     `json:"drifted,omitempty"` // pre-existing non-empty mapping changed
 	Error        string   `json:"error,omitempty"`
 }
 
 type ohlaoModelSyncResult struct {
-	DryRun    bool                          `json:"dry_run"`
-	Checked   int                           `json:"checked"`
-	Updated   int                           `json:"updated"`
-	Unchanged int                           `json:"unchanged"`
-	Skipped   int                           `json:"skipped"`
-	Failed    int                           `json:"failed"`
-	Items     []ohlaoModelSyncAccountResult `json:"items"`
-	SyncedAt  time.Time                     `json:"synced_at"`
+	DryRun        bool                          `json:"dry_run"`
+	Checked       int                           `json:"checked"`
+	Updated       int                           `json:"updated"`
+	Drifted       int                           `json:"drifted"` // updated accounts that already had a non-empty model_mapping
+	Unchanged     int                           `json:"unchanged"`
+	Skipped       int                           `json:"skipped"`
+	Failed        int                           `json:"failed"`
+	SkippedReason string                        `json:"skipped_reason,omitempty"`
+	Items         []ohlaoModelSyncAccountResult `json:"items"`
+	SyncedAt      time.Time                     `json:"synced_at"`
 }
 
 var (
@@ -737,7 +740,7 @@ func syncActiveSub2APIUpstreamModels(ctx context.Context, d *Deps, filterGroupID
 	if err != nil {
 		return res, err
 	}
-	if !dryRun && sub2api.WriteDisabled() {
+	if !dryRun && !sub2api.WriteAllowed(sub2api.WriteScopeModelMapping) {
 		return res, sub2api.ErrWriteDisabled
 	}
 	writer := newSub2APIWriter()
@@ -819,6 +822,7 @@ func syncActiveSub2APIUpstreamModels(ctx context.Context, d *Deps, filterGroupID
 				item.NextCount = len(nextMap)
 				item.AddedModels = added
 				item.RemovedCount = removed
+				item.Drifted = changed && len(a.Mapping) > 0
 				if !changed {
 					item.Status = "unchanged"
 				} else if dryRun {
@@ -837,6 +841,9 @@ func syncActiveSub2APIUpstreamModels(ctx context.Context, d *Deps, filterGroupID
 			switch item.Status {
 			case "updated":
 				res.Updated++
+				if item.Drifted {
+					res.Drifted++
+				}
 			case "unchanged":
 				res.Unchanged++
 			case "failed":
@@ -851,9 +858,32 @@ func syncActiveSub2APIUpstreamModels(ctx context.Context, d *Deps, filterGroupID
 	return res, nil
 }
 
+// RunScheduledModelMappingSync keeps active Sub2API accounts' model_mapping in
+// sync with each upstream /v1/models list. It honors the global write lock
+// through the model_mapping scope and can be disabled via autopilot policy
+// auto_model_sync_enabled=false.
+func RunScheduledModelMappingSync(ctx context.Context, d *Deps) (ohlaoModelSyncResult, error) {
+	res := ohlaoModelSyncResult{
+		Items:    []ohlaoModelSyncAccountResult{},
+		SyncedAt: time.Now(),
+	}
+	if d != nil && d.DB != nil {
+		policy := loadOHLaoAutopilotPolicy(ctx, d.DB)
+		if !policy.AutoModelSyncEnabled {
+			res.SkippedReason = "auto_model_sync_disabled"
+			return res, nil
+		}
+	}
+	if !sub2api.WriteAllowed(sub2api.WriteScopeModelMapping) {
+		res.SkippedReason = "write_scope_unavailable"
+		return res, nil
+	}
+	return syncActiveSub2APIUpstreamModels(ctx, d, 0, false)
+}
+
 // probeAndFillNewAccountModelMapping best-effort populates model_mapping right after OPS provisions a Sub2API account.
 func probeAndFillNewAccountModelMapping(ctx context.Context, accountID int64, platform, baseURL, plainKey string) int {
-	if accountID <= 0 || sub2api.WriteDisabled() {
+	if accountID <= 0 || !sub2api.WriteAllowed(sub2api.WriteScopeModelMapping) {
 		return 0
 	}
 	probeCtx, cancel := context.WithTimeout(ctx, 5*time.Second)

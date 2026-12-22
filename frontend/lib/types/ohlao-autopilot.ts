@@ -238,8 +238,10 @@ export interface OHLaoModelSyncResult {
   dry_run: boolean
   checked: number
   updated: number
+  drifted?: number
   unchanged: number
   skipped: number
   failed: number
+  skipped_reason?: string
   synced_at: string
 }

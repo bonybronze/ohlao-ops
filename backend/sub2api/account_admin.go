@@ -98,7 +98,7 @@ func NewAccountAdminClient(baseURL, adminAPIKey string, client *http.Client) Acc
 }
 
 func (c *httpAccountAdminClient) CreateAccount(ctx context.Context, req CreateAccountRequest, idempotencyKey string) (*AdminAccount, error) {
-	if WriteDisabled() {
+	if !checkSchedulerWrite(WriteScopeAccountProvisioning, "CreateAccount") {
 		return nil, ErrWriteDisabled
 	}
 	if strings.TrimSpace(req.Name) == "" {
@@ -125,7 +125,7 @@ func (c *httpAccountAdminClient) CreateAccount(ctx context.Context, req CreateAc
 }
 
 func (c *httpAccountAdminClient) UpdateAccountGroups(ctx context.Context, accountID int64, groupIDs []int64, confirmMixedChannel bool) (*AdminAccount, error) {
-	if WriteDisabled() {
+	if !checkSchedulerWrite(WriteScopeGroupMembership, "UpdateAccountGroups") {
 		return nil, ErrWriteDisabled
 	}
 	if accountID <= 0 {
@@ -156,7 +156,7 @@ func (c *httpAccountAdminClient) UpdateAccountGroups(ctx context.Context, accoun
 }
 
 func (c *httpAccountAdminClient) SetAccountStatus(ctx context.Context, accountID int64, status string, groupIDs *[]int64) (*AdminAccount, error) {
-	if WriteDisabled() {
+	if !checkSchedulerWrite(WriteScopeAccountState, "SetAccountStatus") {
 		return nil, ErrWriteDisabled
 	}
 	if accountID <= 0 {
@@ -189,7 +189,7 @@ func (c *httpAccountAdminClient) SetAccountStatus(ctx context.Context, accountID
 }
 
 func (c *httpAccountAdminClient) DeleteAccount(ctx context.Context, accountID int64) error {
-	if WriteDisabled() {
+	if !checkSchedulerWrite(WriteScopeAccountProvisioning, "DeleteAccount") {
 		return ErrWriteDisabled
 	}
 	if accountID <= 0 {
@@ -284,7 +284,7 @@ func extractAdminAPIErrorMessage(status int, raw []byte) string {
 // ImportStandby explicitly opts out of the normal default-group binding.
 // Never retry via CreateAccount: that endpoint can assign live traffic.
 func (c *httpAccountAdminClient) ImportStandby(ctx context.Context, req CreateAccountRequest, id string) error {
-	if WriteDisabled() {
+	if !checkSchedulerWrite(WriteScopeAccountProvisioning, "ImportStandby") {
 		return ErrWriteDisabled
 	}
 	if len(req.GroupIDs) > 0 || id == "" || req.Type != "apikey" {
