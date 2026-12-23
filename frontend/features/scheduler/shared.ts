@@ -205,6 +205,7 @@ export type AccountPriorityChangeHandler = (account: OHLaoSchedulerAccount, prio
 export type AccountActiveToggleHandler = (account: OHLaoSchedulerAccount) => void
 export type AccountScheduleToggleHandler = (account: OHLaoSchedulerAccount) => void
 export type AccountRateGuardToggleHandler = (account: OHLaoSchedulerAccount) => void
+export type AccountDeleteHandler = (account: OHLaoSchedulerAccount) => void
 
 export interface AccountViewProps {
   section: AccountSection
@@ -219,6 +220,8 @@ export interface AccountViewProps {
   onToggleSchedulable: AccountScheduleToggleHandler
   rateGuardSavingID: number | null
   onToggleRateGuardExemption: AccountRateGuardToggleHandler
+  onDeleteAccount?: AccountDeleteHandler
+  deletingAccountID?: number | null
 }
 
 export function groupAccounts(items: OHLaoSchedulerAccount[], mode: GroupMode, groups: OHLaoSchedulerGroup[]): AccountSection[] {

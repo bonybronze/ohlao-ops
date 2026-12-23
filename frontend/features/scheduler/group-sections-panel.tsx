@@ -60,6 +60,8 @@ export interface SchedulerGroupSectionsPanelProps {
   groupCheck: GroupAccountCheckState
   onCheckGroupAccounts: (group: OHLaoSchedulerGroup) => void
   onManageGroupAccounts?: (group: OHLaoSchedulerGroup) => void
+  onDeleteAccount?: (account: OHLaoSchedulerAccount) => void
+  deletingAccountID?: number | null
   rateByKey?: Map<string, OHLaoRateMonitorEntry>
   economicsByGroupID?: Map<number, OHLaoGroupEconomicsRow>
   busyLockGroupID?: number | null
@@ -97,6 +99,8 @@ export function SchedulerGroupSectionsPanel({
   groupCheck,
   onCheckGroupAccounts,
   onManageGroupAccounts,
+  onDeleteAccount,
+  deletingAccountID,
   rateByKey,
   economicsByGroupID,
   busyLockGroupID,
@@ -480,6 +484,8 @@ export function SchedulerGroupSectionsPanel({
                         onToggleSchedulable={onToggleSchedulable}
                         rateGuardSavingID={rateGuardSavingID}
                         onToggleRateGuardExemption={onToggleRateGuardExemption}
+                        onDeleteAccount={onDeleteAccount}
+                        deletingAccountID={deletingAccountID}
                       />
                     ) : null}
                     {viewMode === "list" ? (
@@ -497,6 +503,8 @@ export function SchedulerGroupSectionsPanel({
                         onToggleSchedulable={onToggleSchedulable}
                         rateGuardSavingID={rateGuardSavingID}
                         onToggleRateGuardExemption={onToggleRateGuardExemption}
+                        onDeleteAccount={onDeleteAccount}
+                        deletingAccountID={deletingAccountID}
                       />
                     ) : null}
                     {viewMode === "checklist" ? (
@@ -514,6 +522,8 @@ export function SchedulerGroupSectionsPanel({
                         onToggleSchedulable={onToggleSchedulable}
                         rateGuardSavingID={rateGuardSavingID}
                         onToggleRateGuardExemption={onToggleRateGuardExemption}
+                        onDeleteAccount={onDeleteAccount}
+                        deletingAccountID={deletingAccountID}
                       />
                     ) : null}
                   </div>

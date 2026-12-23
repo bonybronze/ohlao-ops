@@ -116,6 +116,7 @@ export default function SchedulerPage() {
   const [busyLockGroupID, setBusyLockGroupID] = useState<number | null>(null)
   const [manageGroup, setManageGroup] = useState<OHLaoSchedulerGroup | null>(null)
   const [verifyingUpstream, setVerifyingUpstream] = useState(false)
+  const [deletingAccountID, setDeletingAccountID] = useState<number | null>(null)
   const [economicsRows, setEconomicsRows] = useState<OHLaoGroupEconomicsRow[]>([])
   const [guardChannel, setGuardChannel] = useState<Channel | null>(null)
   const [apiKeysChannel, setApiKeysChannel] = useState<Channel | null>(null)
@@ -494,6 +495,26 @@ export default function SchedulerPage() {
     }
   }
 
+  async function handleDeleteAccount(account: OHLaoSchedulerAccount) {
+    if (
+      !window.confirm(
+        `确认删除 Sub2API 账号「${account.name}」(#${account.id})？\n删除后不可恢复，账号将不再参与任何分组调度。`,
+      )
+    ) {
+      return
+    }
+    setDeletingAccountID(account.id)
+    try {
+      await apiFetch(`/ohlao/scheduler/accounts/${account.id}/delete`, { method: "POST" })
+      toast.success(`已删除账号「${account.name}」`)
+      await snapshot.refetch()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "删除账号失败")
+    } finally {
+      setDeletingAccountID(null)
+    }
+  }
+
   function handleTabChange(next: SchedulerTab) {
     setActiveTab(next)
     const params = new URLSearchParams(searchParams)
@@ -701,6 +722,8 @@ export default function SchedulerPage() {
             groupCheck={groupCheck}
             onCheckGroupAccounts={(group) => void checkGroupAccounts(group)}
             onManageGroupAccounts={(group) => setManageGroup(group)}
+            onDeleteAccount={(account) => void handleDeleteAccount(account)}
+            deletingAccountID={deletingAccountID}
             rateByKey={rateByKey}
             economicsByGroupID={economicsByGroupID}
             busyLockGroupID={busyLockGroupID}

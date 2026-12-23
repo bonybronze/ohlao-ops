@@ -43,6 +43,28 @@ export function GroupAccountManagerDialog({
 
   const inGroupIDs = useMemo(() => new Set(inGroup.map((a) => a.id)), [inGroup])
 
+  function formatRate(value?: number | null) {
+    if (value == null || !Number.isFinite(value)) return "—"
+    return `×${Number(value.toFixed(4))}`
+  }
+
+  function accountGroupRate(account: OHLaoSchedulerAccount, target: OHLaoSchedulerGroup) {
+    const own = account.group_rates?.find((gr) => gr.id === target.id || gr.name === target.name)
+    if (own && Number.isFinite(own.rate_multiplier)) return `${formatRate(own.rate_multiplier)}${own.guard_paused ? "（守护暂停）" : ""}`
+    if (target.rate_multiplier != null && Number.isFinite(target.rate_multiplier)) {
+      return `${formatRate(target.rate_multiplier)}（分组倍率）`
+    }
+    return "未设置"
+  }
+
+  function accountRatesSummary(account: OHLaoSchedulerAccount) {
+    const rates = account.group_rates ?? []
+    if (rates.length === 0) return "未单独设置倍率"
+    return rates
+      .map((gr) => `${gr.name} ${formatRate(gr.rate_multiplier)}${gr.guard_paused ? "（暂停）" : ""}`)
+      .join(" · ")
+  }
+
   const candidates = useMemo(() => {
     const q = query.trim().toLowerCase()
     return accounts
@@ -119,7 +141,9 @@ export function GroupAccountManagerDialog({
         {!group ? null : (
           <div className="space-y-4">
             <div>
-              <p className="mb-1.5 text-sm font-medium">本组账号（{inGroup.length}）</p>
+              <p className="mb-1.5 text-sm font-medium">
+                本组账号（{inGroup.length}）· 分组倍率 <span className="font-mono">{formatRate(group.rate_multiplier)}</span>
+              </p>
               <div className="space-y-1.5">
                 {inGroup.length === 0 ? (
                   <p className="rounded-md border border-dashed px-3 py-4 text-center text-xs text-muted-foreground">本组暂无账号</p>
@@ -145,6 +169,9 @@ export function GroupAccountManagerDialog({
                         <p className="mt-0.5 truncate text-xs text-muted-foreground">
                           {account.platform} · {account.upstream_channel_name || "本地/未匹配上游"} / {account.upstream_group || "—"}
                           {account.error_title ? ` · ${account.error_title}` : ""}
+                        </p>
+                        <p className="mt-0.5 truncate text-xs text-muted-foreground" title={`本组 ${accountGroupRate(account, group)} · 全部 ${accountRatesSummary(account)}`}>
+                          倍率：<span className="font-mono text-foreground">{accountGroupRate(account, group)}</span> · {accountRatesSummary(account)}
                         </p>
                       </div>
                       <div className="flex items-center gap-1.5">
@@ -200,6 +227,10 @@ export function GroupAccountManagerDialog({
                         <p className="truncate text-xs text-muted-foreground">
                           {account.platform} · 当前分组：{account.groups?.join(" / ") || "未分组"}
                           {account.upstream_group ? ` · 上游 ${account.upstream_channel_name || ""}/${account.upstream_group}` : ""}
+                        </p>
+                        <p className="truncate text-xs text-muted-foreground" title={accountRatesSummary(account)}>
+                          倍率：<span className="font-mono text-foreground">{accountRatesSummary(account)}</span>
+                          {` · 加入后按本组 ${formatRate(group.rate_multiplier)}`}
                         </p>
                       </div>
                       <Button

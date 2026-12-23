@@ -106,6 +106,7 @@ type channelKeyWorkspaceSummary struct {
 	MissingGroupCount  int `json:"missing_group_count"`
 	OrphanGroupKeys    int `json:"orphan_group_keys"`
 	UngroupedKeyCount  int `json:"ungrouped_key_count"`
+	DuplicateGroupKeys int `json:"duplicate_group_keys"`
 }
 
 type channelKeySub2APIAccountInput struct {
@@ -426,6 +427,20 @@ func getChannelKeysWorkspace(c *gin.Context, d *Deps) {
 		}
 	}
 
+	duplicateGroupKeys := 0
+	seenGroupKeys := map[string]bool{}
+	for _, item := range items {
+		groupKey := channelKeyGroupIdentity(item.APIKey)
+		if groupKey == "" {
+			continue
+		}
+		if seenGroupKeys[groupKey] {
+			duplicateGroupKeys++
+			continue
+		}
+		seenGroupKeys[groupKey] = true
+	}
+
 	platformDefaults := buildChannelKeyPlatformDefaults(*ch, accountRows, matchedAccountIDs)
 	safeChannel := *ch
 	safeChannel.PasswordCipher = ""
@@ -459,6 +474,7 @@ func getChannelKeysWorkspace(c *gin.Context, d *Deps) {
 			MissingGroupCount:  missingGroupCount,
 			OrphanGroupKeys:    orphanGroupKeys,
 			UngroupedKeyCount:  ungroupedKeys,
+			DuplicateGroupKeys: duplicateGroupKeys,
 		},
 	}})
 }

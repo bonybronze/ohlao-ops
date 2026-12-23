@@ -584,6 +584,7 @@ export interface ChannelKeyWorkspaceSummary {
   missing_group_count?: number
   orphan_group_keys?: number
   ungrouped_key_count?: number
+  duplicate_group_keys?: number
 }
 
 export interface ChannelKeyWorkspaceResponse {

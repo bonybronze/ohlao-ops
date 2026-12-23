@@ -1469,6 +1469,15 @@ func (c *Client) DeleteAPIKey(ctx context.Context, ch *connector.Channel, sessio
 		return fmt.Errorf("sub2api delete api key http: %w", err)
 	}
 	if resp.IsError() {
+		// Deleting a key whose upstream group has already been removed should be
+		// idempotent: the key is effectively gone, and OPS still needs to
+		// disable/unlink any local Sub2API account bound to it.
+		if resp.StatusCode() == http.StatusNotFound {
+			lowerBody := strings.ToLower(string(resp.Body()))
+			if strings.Contains(lowerBody, "not found") || strings.Contains(lowerBody, "不存在") {
+				return nil
+			}
+		}
 		return fmt.Errorf("sub2api delete api key: %w", connector.HTTPStatusError(resp.StatusCode(), resp.Body()))
 	}
 	return decodeSub2Write(resp.Body(), "sub2api delete api key")
