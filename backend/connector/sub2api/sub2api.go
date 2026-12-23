@@ -1461,17 +1461,64 @@ func (c *Client) DeleteAPIKey(ctx context.Context, ch *connector.Channel, sessio
 	if id <= 0 {
 		return errors.New("密钥 ID 无效")
 	}
-	resp, err := c.http.R().
-		SetContext(ctx).
-		SetHeader("Authorization", "Bearer "+session.AccessToken).
-		Delete(strings.TrimRight(ch.SiteURL, "/") + "/api/v1/keys/" + strconv.FormatInt(id, 10))
+	url := strings.TrimRight(ch.SiteURL, "/") + "/api/v1/keys/" + strconv.FormatInt(id, 10)
+	doDelete := func() (*resty.Response, error) {
+		return c.http.R().
+			SetContext(ctx).
+			SetHeader("Authorization", "Bearer "+session.AccessToken).
+			Delete(url)
+	}
+	resp, err := doDelete()
 	if err != nil {
 		return fmt.Errorf("sub2api delete api key http: %w", err)
 	}
-	if resp.IsError() {
-		return fmt.Errorf("sub2api delete api key: %w", connector.HTTPStatusError(resp.StatusCode(), resp.Body()))
+	if !resp.IsError() {
+		return decodeSub2Write(resp.Body(), "sub2api delete api key")
 	}
-	return decodeSub2Write(resp.Body(), "sub2api delete api key")
+	lowerBody := strings.ToLower(string(resp.Body()))
+	// Some Sub2API deployments refuse to delete/update a key whose group_id no
+	// longer resolves (orphan key: the upstream group was deleted). The user
+	// endpoint then returns 404 "group not found" even though the key still
+	// exists. Unbind the dead group through the admin endpoint and retry once.
+	// This is NOT idempotent success: swallowing the error would leave the key
+	// alive upstream while the UI reports it deleted.
+	if resp.StatusCode() == http.StatusNotFound && (strings.Contains(lowerBody, "group not found") || strings.Contains(lowerBody, "分组不存在")) {
+		if uErr := c.adminUpdateAPIKeyGroup(ctx, ch, session, id, 0); uErr != nil {
+			if strings.Contains(strings.ToLower(uErr.Error()), "admin access required") || strings.Contains(uErr.Error(), "403") {
+				return errors.New("上游站点拒绝操作：该失效密钥所属分组已删除（GROUP_NOT_FOUND），且 OPS 登录账号在上游不是管理员，无法自动解绑后删除；请由上游管理员在后台清理该密钥")
+			}
+			return fmt.Errorf("sub2api delete api key: %s (自动解绑失效分组失败: %w)", strings.TrimSpace(string(resp.Body())), uErr)
+		}
+		resp2, err2 := doDelete()
+		if err2 != nil {
+			return fmt.Errorf("sub2api delete api key after unbind http: %w", err2)
+		}
+		if !resp2.IsError() {
+			return decodeSub2Write(resp2.Body(), "sub2api delete api key")
+		}
+		return fmt.Errorf("sub2api delete api key after unbind: %w", connector.HTTPStatusError(resp2.StatusCode(), resp2.Body()))
+	}
+	// A missing API key itself is idempotent: there is nothing left to delete.
+	if resp.StatusCode() == http.StatusNotFound && (strings.Contains(lowerBody, "api key not found") || strings.Contains(lowerBody, "key not found") || strings.Contains(lowerBody, "密钥不存在")) {
+		return nil
+	}
+	return fmt.Errorf("sub2api delete api key: %w", connector.HTTPStatusError(resp.StatusCode(), resp.Body()))
+}
+
+func (c *Client) adminUpdateAPIKeyGroup(ctx context.Context, ch *connector.Channel, session *connector.AuthSession, id, groupID int64) error {
+	resp, err := c.http.R().
+		SetContext(ctx).
+		SetHeader("Content-Type", "application/json").
+		SetHeader("Authorization", "Bearer "+session.AccessToken).
+		SetBody(map[string]any{"group_id": groupID}).
+		Put(strings.TrimRight(ch.SiteURL, "/") + "/api/v1/admin/api-keys/" + strconv.FormatInt(id, 10))
+	if err != nil {
+		return fmt.Errorf("sub2api admin update api key group http: %w", err)
+	}
+	if resp.IsError() {
+		return fmt.Errorf("sub2api admin update api key group: %w", connector.HTTPStatusError(resp.StatusCode(), resp.Body()))
+	}
+	return decodeSub2Write(resp.Body(), "sub2api admin update api key group")
 }
 
 func (c *Client) RevealAPIKey(ctx context.Context, ch *connector.Channel, session *connector.AuthSession, id int64) (string, error) {

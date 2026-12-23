@@ -941,6 +941,66 @@ func TestCreateUpdateDeleteRevealAPIKey(t *testing.T) {
 	}
 }
 
+func TestSub2APIDeleteOrphanKeyUnbindsRemovedGroupThenRetries(t *testing.T) {
+	deleteCalls, unbindCalls := 0, 0
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v1/keys/42", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodDelete {
+			t.Fatalf("unexpected method %s", r.Method)
+		}
+		deleteCalls++
+		if deleteCalls == 1 {
+			http.Error(w, `{"code":404,"message":"group not found"}`, http.StatusNotFound)
+			return
+		}
+		_, _ = w.Write([]byte(`{"code":0,"message":"success","data":{"message":"ok"}}`))
+	})
+	mux.HandleFunc("/api/v1/admin/api-keys/42", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPut {
+			t.Fatalf("unexpected method %s", r.Method)
+		}
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Fatalf("decode unbind: %v", err)
+		}
+		if body["group_id"] != float64(0) {
+			t.Fatalf("group_id = %#v, want 0", body["group_id"])
+		}
+		unbindCalls++
+		_, _ = w.Write([]byte(`{"code":0,"message":"success","data":{"api_key":{"id":42,"group_id":null}}}`))
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	c := New()
+	session := &connector.AuthSession{AccessToken: "token"}
+	if err := c.DeleteAPIKey(context.Background(), &connector.Channel{SiteURL: srv.URL}, session, 42); err != nil {
+		t.Fatalf("DeleteAPIKey: %v", err)
+	}
+	if deleteCalls != 2 || unbindCalls != 1 {
+		t.Fatalf("deleteCalls=%d unbindCalls=%d, want 2/1", deleteCalls, unbindCalls)
+	}
+}
+
+func TestSub2APIDeleteOrphanKeyDoesNotSwallowFailedUnbind(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v1/keys/42", func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, `{"code":404,"message":"group not found"}`, http.StatusNotFound)
+	})
+	mux.HandleFunc("/api/v1/admin/api-keys/42", func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, `{"code":403,"message":"forbidden"}`, http.StatusForbidden)
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	c := New()
+	session := &connector.AuthSession{AccessToken: "token"}
+	err := c.DeleteAPIKey(context.Background(), &connector.Channel{SiteURL: srv.URL}, session, 42)
+	if err == nil {
+		t.Fatal("DeleteAPIKey succeeded while upstream key still exists")
+	}
+}
+
 func strPtr(v string) *string {
 	return &v
 }

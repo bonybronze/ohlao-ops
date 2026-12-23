@@ -66,6 +66,7 @@ func ohlaoSchedulerAccounts(c *gin.Context, d *Deps) {
 		items[i].RateGuardExempt = exemptAccounts[items[i].ID]
 	}
 	enrichSchedulerWithQuotaAndStates(ctx, db, opsDB, items, groups, time.Now())
+	enrichSchedulerUpstreamStatus(ctx, d, items)
 	strategy, _ := loadOHLaoSchedulerStrategy(ctx, db)
 	strategy.PriorityPresets = priorityPresets
 	strategy.RateGuardCron = ohlaoSchedulerRateGuardCron(d)
@@ -314,7 +315,6 @@ func ohlaoSetGroupRate(c *gin.Context, d *Deps) {
 	})
 }
 
-
 func ohlaoSetAccountRateGuardExemption(c *gin.Context, d *Deps) {
 	if rejectIfSub2WriteDisabled(c) {
 		return
@@ -380,7 +380,6 @@ func ohlaoSetAccountRateGuardExemption(c *gin.Context, d *Deps) {
 		"restored_groups": restoredGroups,
 	})
 }
-
 
 func loadOHLaoSchedulerAccounts(ctx context.Context, db *sql.DB, q string, limit int) ([]ohlaoSchedulerAccount, int64, error) {
 	args := []any{}
@@ -570,7 +569,6 @@ func loadOHLaoSchedulerGroups(ctx context.Context, db *sql.DB) ([]ohlaoScheduler
 	}
 	return items, rows.Err()
 }
-
 
 func emptyOHLaoSchedulerStrategy() ohlaoSchedulerStrategy {
 	return ohlaoSchedulerStrategy{

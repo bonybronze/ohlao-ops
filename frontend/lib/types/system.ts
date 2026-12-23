@@ -522,6 +522,8 @@ export interface ChannelKeyUpstreamGroupItem {
   rate_verified: boolean
   max_ratio: number
   inferred_platform: string
+  key_count?: number
+  covered?: boolean
 }
 
 export interface NewAPIChannelOption {
@@ -562,6 +564,8 @@ export interface ChannelKeyWorkspaceItem extends ChannelAPIKey {
   key_masked_view: string
   linked_accounts: ChannelKeyLinkedAccount[]
   synced_to_sub2api: boolean
+  upstream_group_status?: "exists" | "removed" | "ungrouped" | string
+  coverage_flag?: "ok" | "orphan_group_key" | "ungrouped_key" | string
 }
 
 export interface ChannelKeyPlatformDefault {
@@ -577,6 +581,10 @@ export interface ChannelKeyWorkspaceSummary {
   synced_keys: number
   unsynced_keys: number
   upstream_group_count: number
+  missing_group_count?: number
+  orphan_group_keys?: number
+  ungrouped_key_count?: number
+  duplicate_group_keys?: number
 }
 
 export interface ChannelKeyWorkspaceResponse {
@@ -601,6 +609,73 @@ export interface ChannelKeyWorkspaceResponse {
   newapi_channels?: NewAPIChannelOption[]
   newapi_groups?: string[]
   summary: ChannelKeyWorkspaceSummary
+}
+
+export interface ChannelGroupSyncPolicy {
+  channel_id: number
+  enabled: boolean
+  mode: "observe" | "apply" | string
+  group_pattern: string
+  platform: string
+  base_url: string
+  group_ids: number[]
+  priority: number
+  concurrency: number
+  key_prefix: string
+  confirm_mixed_channel_risk: boolean
+  auto_delete_orphan_keys?: boolean
+  last_run_at?: string | null
+  last_result?: ChannelGroupSyncResult | null
+  updated_at?: string | null
+}
+
+export interface ChannelGroupSyncPolicyInput {
+  enabled: boolean
+  mode: "observe" | "apply"
+  group_pattern: string
+  platform: string
+  base_url: string
+  group_ids: number[]
+  priority: number
+  concurrency: number
+  key_prefix: string
+  confirm_mixed_channel_risk: boolean
+  auto_delete_orphan_keys?: boolean
+}
+
+export interface ChannelGroupSyncItem {
+  upstream_group_id?: number | null
+  upstream_group_name: string
+  ratio: number
+  platform?: string
+  base_url?: string
+  key_name?: string
+  account_name?: string
+  local_group_ids?: number[]
+  status: "planned" | "provisioned" | "skipped" | "failed" | string
+  reason?: string
+  upstream_key_id?: number
+  sub2api_account_id?: number
+}
+
+export interface ChannelGroupSyncResult {
+  dry_run: boolean
+  channel_id: number
+  scanned_groups: number
+  covered_groups: number
+  matched_groups: number
+  new_groups: number
+  existing_unsynced_groups: number
+  orphan_keys?: number
+  deleted_keys?: number
+  provisioned: number
+  failed: number
+  skipped: number
+  warnings?: string[]
+  items: ChannelGroupSyncItem[]
+  ran_at: string
+  applied: boolean
+  skipped_reason?: string
 }
 
 export interface ChannelKeyProvisionResponse {

@@ -372,7 +372,11 @@ func ohlaoFetchModelPlaza(ctx context.Context, d *Deps, channel *storage.Channel
 		}
 		session = nil
 	}
-	return getter.GetModelPlaza(channelCtx, resolved, session)
+	result, err := getter.GetModelPlaza(channelCtx, resolved, session)
+	if err == nil && channel.Type == storage.ChannelTypeSub2API {
+		augmentSub2ModelPlazaFromKeys(channelCtx, d, channel, result)
+	}
+	return result, err
 }
 
 func completePlazaRows(channel storage.Channel, plaza *connector.ModelPlazaResult) ([]storage.UpstreamModel, error) {

@@ -8,6 +8,7 @@ import {
   Power,
   RefreshCw,
   ShieldCheck,
+  Trash2,
   type LucideIcon,
 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
@@ -59,6 +60,7 @@ import {
   priorityOptions,
   relatedNames,
   type AccountActiveToggleHandler,
+  type AccountDeleteHandler,
   type AccountPriorityChangeHandler,
   type AccountRateGuardToggleHandler,
   type AccountScheduleToggleHandler,
@@ -82,7 +84,7 @@ export function GroupAccountCheckDialog({
 
   return (
     <Dialog open={state.open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] w-[calc(100vw-2rem)] overflow-hidden sm:max-w-4xl">
+      <DialogContent className="max-h-[85vh] w-[calc(100vw-2rem)] overflow-y-auto sm:max-w-4xl">
         <DialogHeader>
           <DialogTitle>{state.group?.name ?? "分组"} · 账号可用性</DialogTitle>
           <DialogDescription>
@@ -112,7 +114,7 @@ export function GroupAccountCheckDialog({
           <div className="rounded-md border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">{state.error}</div>
         ) : null}
 
-        <div className="min-h-48 overflow-auto rounded-lg border border-border">
+        <div className="max-h-[55vh] min-h-48 overflow-auto rounded-lg border border-border">
           <Table className="w-full min-w-[740px] table-fixed" ariaLabel="分组账号连通性检查结果">
             <colgroup>
               <col className="w-[20%]" />
@@ -258,6 +260,104 @@ function AccountRateMarginBadge({ entry }: { entry?: OHLaoRateMonitorEntry }) {
   )
 }
 
+function UpstreamHealthNote({ account }: { account: OHLaoSchedulerAccount }) {
+  const hasUpstream = Boolean(account.upstream_group || account.upstream_channel_name || account.error_title)
+  if (!hasUpstream) return null
+  const groupLabel =
+    account.upstream_group_status === "removed"
+      ? "上游分组已删除"
+      : account.upstream_group_status === "renamed"
+        ? "上游分组已改名"
+        : account.upstream_group_status === "exists"
+          ? "上游分组存在"
+          : account.upstream_group_status === "unknown"
+            ? "上游分组待校验"
+            : ""
+  const groupTone =
+    account.upstream_group_status === "removed"
+      ? "border-danger/30 text-danger"
+      : account.upstream_group_status === "renamed"
+        ? "border-warning/40 text-warning"
+        : account.upstream_group_status === "exists"
+          ? "border-success/30 text-success"
+          : "border-warning/30 text-warning"
+  return (
+    <div className="mt-1 space-y-1 rounded-md bg-muted/30 px-2 py-1 text-[0.72rem] leading-4">
+      <div className="flex flex-wrap items-center gap-1">
+        {groupLabel ? (
+          <Badge variant="outline" className={cn("px-1.5 py-0 text-[0.68rem]", groupTone)}>
+            {groupLabel}
+          </Badge>
+        ) : null}
+        {account.error_title && account.upstream_group_status !== "renamed" ? (
+          <Badge variant="outline" className="border-warning/40 px-1.5 py-0 text-[0.68rem] text-warning" title={account.error_advice}>
+            {account.error_title}
+          </Badge>
+        ) : null}
+        {account.recommended_action === "cleanup" ? (
+          <Badge variant="outline" className="border-danger/30 px-1.5 py-0 text-[0.68rem] text-danger">
+            建议清理
+          </Badge>
+        ) : null}
+        {account.recommended_action === "retain_wait_upstream" ? (
+          <Badge variant="outline" className="border-muted-foreground/30 px-1.5 py-0 text-[0.68rem] text-muted-foreground">
+            保留等修复
+          </Badge>
+        ) : null}
+      </div>
+      {account.upstream_channel_name || account.upstream_group ? (
+        <p className="truncate text-muted-foreground" title={`${account.upstream_channel_name || ""} / ${account.upstream_group || ""}`}>
+          上游：{account.upstream_channel_name || "—"} / {account.upstream_group || "—"}
+          {account.upstream_group_current && account.upstream_group_current !== account.upstream_group
+            ? ` → 现名：${account.upstream_group_current}`
+            : ""}
+          {account.upstream_key_name ? ` · Key：${account.upstream_key_name}` : ""}
+          {account.upstream_verified_at ? ` · 校验 ${relativeTime(account.upstream_verified_at)}` : ""}
+        </p>
+      ) : null}
+      {account.error_advice ? (
+        <p className="line-clamp-2 text-muted-foreground" title={account.error_advice}>
+          {account.error_advice}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
+export function AccountCleanupButton({
+  account,
+  disabled,
+  deleting,
+  compact = false,
+  onDelete,
+}: {
+  account: OHLaoSchedulerAccount
+  disabled: boolean
+  deleting: boolean
+  compact?: boolean
+  onDelete?: (account: OHLaoSchedulerAccount) => void
+}) {
+  const needsCleanup = account.upstream_group_status === "removed" || account.recommended_action === "cleanup"
+  if (!needsCleanup || !onDelete) return null
+  return (
+    <Button
+      type="button"
+      size="sm"
+      variant="outline"
+      disabled={disabled || deleting}
+      title={disabled ? "无写入权限" : "删除该 Sub2API 账号并解除上游分组关联"}
+      className={cn(
+        "h-7 gap-1 border-danger/35 px-2 text-xs text-danger shadow-none hover:bg-danger/10 hover:text-danger",
+        compact && "px-1.5",
+      )}
+      onClick={() => onDelete(account)}
+    >
+      {deleting ? <RefreshCw className="size-3.5 animate-spin motion-reduce:animate-none" /> : <Trash2 className="size-3.5" />}
+      删除账号
+    </Button>
+  )
+}
+
 export const AccountCards = memo(function AccountCards({
   section,
   mode,
@@ -272,6 +372,8 @@ export const AccountCards = memo(function AccountCards({
   onToggleSchedulable,
   rateGuardSavingID,
   onToggleRateGuardExemption,
+  onDeleteAccount,
+  deletingAccountID,
 }: {
   section: AccountSection
   mode: GroupMode
@@ -286,6 +388,8 @@ export const AccountCards = memo(function AccountCards({
   onToggleSchedulable: AccountScheduleToggleHandler
   rateGuardSavingID: number | null
   onToggleRateGuardExemption: AccountRateGuardToggleHandler
+  onDeleteAccount?: AccountDeleteHandler
+  deletingAccountID?: number | null
 }) {
   return (
     <div className="grid grid-cols-1 gap-2 lg:grid-cols-2 xl:grid-cols-3 @min-[1440px]:grid-cols-4">
@@ -343,6 +447,12 @@ export const AccountCards = memo(function AccountCards({
               saving={rateGuardSavingID === account.id}
               onToggle={onToggleRateGuardExemption}
             />
+            <AccountCleanupButton
+              account={account}
+              disabled={!canWrite}
+              deleting={deletingAccountID === account.id}
+              onDelete={onDeleteAccount}
+            />
             {isCoolingAccount(account) ? <Badge variant="outline" className="border-warning/30 text-warning">冷却中</Badge> : null}
             {account.status && account.status !== "active" ? <Badge variant="outline" className="border-danger/30 text-danger">{account.status}</Badge> : null}
           </div>
@@ -351,6 +461,7 @@ export const AccountCards = memo(function AccountCards({
               {account.latest_error_status ? `${account.latest_error_status} · ` : ""}{account.latest_error_message}
             </p>
           ) : null}
+          <UpstreamHealthNote account={account} />
           <div className="mt-1 flex items-center justify-between">
             <span className="text-[0.75rem] text-muted-foreground">{relativeTime(account.latest_error_at || account.updated_at)}</span>
             <AccountScheduleState account={account} />
@@ -376,6 +487,8 @@ export const AccountTable = memo(function AccountTable({
   onToggleSchedulable,
   rateGuardSavingID,
   onToggleRateGuardExemption,
+  onDeleteAccount,
+  deletingAccountID,
 }: {
   section: AccountSection
   mode: GroupMode
@@ -390,6 +503,8 @@ export const AccountTable = memo(function AccountTable({
   onToggleSchedulable: AccountScheduleToggleHandler
   rateGuardSavingID: number | null
   onToggleRateGuardExemption: AccountRateGuardToggleHandler
+  onDeleteAccount?: AccountDeleteHandler
+  deletingAccountID?: number | null
 }) {
   return (
     <div className="overflow-x-auto rounded-lg border border-border">
@@ -467,6 +582,13 @@ export const AccountTable = memo(function AccountTable({
                     onToggle={onToggleRateGuardExemption}
                     compact
                   />
+                  <AccountCleanupButton
+                    account={account}
+                    disabled={!canWrite}
+                    deleting={deletingAccountID === account.id}
+                    compact
+                    onDelete={onDeleteAccount}
+                  />
                   <span className={cn("text-xs", account.status === "active" ? "text-muted-foreground" : "text-danger")}>
                     {account.status || "-"}
                   </span>
@@ -503,6 +625,7 @@ export const AccountTable = memo(function AccountTable({
                   {account.latest_error_at ? (
                     <p className="mt-1 text-muted-foreground">{relativeTime(account.latest_error_at)}</p>
                   ) : null}
+                  <UpstreamHealthNote account={account} />
                 </div>
               </TableCell>
               <TableCell className="pr-4 text-right">
@@ -530,6 +653,8 @@ export const AccountChecklist = memo(function AccountChecklist({
   onToggleSchedulable,
   rateGuardSavingID,
   onToggleRateGuardExemption,
+  onDeleteAccount,
+  deletingAccountID,
 }: {
   section: AccountSection
   mode: GroupMode
@@ -544,6 +669,8 @@ export const AccountChecklist = memo(function AccountChecklist({
   onToggleSchedulable: AccountScheduleToggleHandler
   rateGuardSavingID: number | null
   onToggleRateGuardExemption: AccountRateGuardToggleHandler
+  onDeleteAccount?: AccountDeleteHandler
+  deletingAccountID?: number | null
 }) {
   return (
     <div className="space-y-2">
@@ -561,6 +688,7 @@ export const AccountChecklist = memo(function AccountChecklist({
                   {account.latest_error_message}
                 </p>
               ) : null}
+              <UpstreamHealthNote account={account} />
             </div>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 xl:justify-end">
@@ -598,6 +726,13 @@ export const AccountChecklist = memo(function AccountChecklist({
               saving={rateGuardSavingID === account.id}
               onToggle={onToggleRateGuardExemption}
               compact
+            />
+            <AccountCleanupButton
+              account={account}
+              disabled={!canWrite}
+              deleting={deletingAccountID === account.id}
+              compact
+              onDelete={onDeleteAccount}
             />
           </div>
         </div>

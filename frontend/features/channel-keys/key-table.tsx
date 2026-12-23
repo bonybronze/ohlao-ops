@@ -1,6 +1,7 @@
 "use client"
 
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
+import { toast } from "sonner"
 import {
   Eye,
   EyeOff,
@@ -30,6 +31,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { apiFetch } from "@/lib/api"
 import type {
   Channel,
   ChannelKeyLinkedAccount,
@@ -141,6 +143,58 @@ export function ChannelKeysTableCard({
   onOpenBulkDelete,
   onReloadWorkspace,
 }: ChannelKeysTableCardProps) {
+  const [maintenanceBusy, setMaintenanceBusy] = useState<string | null>(null)
+
+  async function runKeyMaintenance(action: "fill_missing" | "cleanup_orphans" | "dedupe", label: string) {
+    if (!channel || !workspace?.can_write) return
+    setMaintenanceBusy(action)
+    try {
+      type MaintenanceItem = { action: string; key_id?: number; key_name?: string; group?: string; status: string; reason?: string }
+      type MaintenanceResult = {
+        dry_run: boolean
+        duplicate_keys: number
+        orphan_keys: number
+        missing_groups: number
+        deleted: number
+        created: number
+        failed: number
+        items: MaintenanceItem[]
+      }
+      const preview = await apiFetch<MaintenanceResult>(`/channels/${channel.id}/keys-workspace/maintenance`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, dry_run: true }),
+      })
+      const previewItems = preview.items ?? []
+      if (previewItems.length === 0) {
+        toast.success(`${label}：没有需要处理的项`)
+        return
+      }
+      const sample = previewItems
+        .slice(0, 10)
+        .map((item) => `${item.key_id ? `#${item.key_id} ` : ""}${item.key_name || "(新建)"}${item.group ? ` · ${item.group}` : ""}`)
+        .join("\n")
+      const more = previewItems.length > 10 ? `\n…共 ${previewItems.length} 项` : ""
+      const confirmText = `${label}预览：\n${sample}${more}\n\n确认执行？`
+      if (!window.confirm(confirmText)) return
+      const result = await apiFetch<MaintenanceResult>(`/channels/${channel.id}/keys-workspace/maintenance`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, dry_run: false }),
+      })
+      if (result.failed > 0) {
+        toast.warning(`${label}完成：删除 ${result.deleted}，新建 ${result.created}，失败 ${result.failed}`)
+      } else {
+        toast.success(`${label}完成：删除 ${result.deleted}，新建 ${result.created}`)
+      }
+      await onReloadWorkspace()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : `${label}失败`)
+    } finally {
+      setMaintenanceBusy(null)
+    }
+  }
+
   useEffect(() => {
     if (selectedVisibleItems.length === 0) return
     function handleKeyDown(event: KeyboardEvent) {
@@ -174,6 +228,9 @@ export function ChannelKeysTableCard({
               {workspace
                 ? ` · 已接入 ${workspace.summary.synced_keys}/${workspace.summary.total_keys} · ${workspace.summary.upstream_group_count} 分组`
                 : ""}
+              {workspace
+                ? ` · 缺 Key ${workspace.summary.missing_group_count ?? 0} 组 · 孤儿/未分组 Key ${(workspace.summary.orphan_group_keys ?? 0) + (workspace.summary.ungrouped_key_count ?? 0)}`
+                : ""}
             </span>
           ) : null}
         </div>
@@ -184,6 +241,52 @@ export function ChannelKeysTableCard({
           ariaLabel="筛选密钥状态"
         />
       </div>
+
+      {channel && workspace ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-muted/20 px-4 py-2 text-xs">
+          <span className="text-muted-foreground">
+            Key 维护：同组重复 {workspace.summary.duplicate_group_keys ?? 0} · 缺 Key 分组 {workspace.summary.missing_group_count ?? 0} · 失效/孤儿 Key {workspace.summary.orphan_group_keys ?? 0}
+          </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-7 gap-1 rounded-[var(--ui-radius)] px-2.5 text-xs"
+              disabled={!workspace.can_write || maintenanceBusy !== null || (workspace.summary.missing_group_count ?? 0) === 0}
+              title={!workspace.can_write ? workspace.write_disabled_reason || "只读保护" : "为上游有分组但没有 Key 的分组自动补建密钥"}
+              onClick={() => void runKeyMaintenance("fill_missing", "补齐缺 Key 分组")}
+            >
+              {maintenanceBusy === "fill_missing" ? <Loader2 className="size-3 animate-spin" /> : null}
+              补齐缺 Key ({workspace.summary.missing_group_count ?? 0})
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-7 gap-1 rounded-[var(--ui-radius)] px-2.5 text-xs"
+              disabled={!workspace.can_write || maintenanceBusy !== null || (workspace.summary.duplicate_group_keys ?? 0) === 0}
+              title={!workspace.can_write ? workspace.write_disabled_reason || "只读保护" : "同一上游分组只保留一个优先 Key（已接入且启用优先）"}
+              onClick={() => void runKeyMaintenance("dedupe", "同组重复 Key 去重")}
+            >
+              {maintenanceBusy === "dedupe" ? <Loader2 className="size-3 animate-spin" /> : null}
+              重复去重 ({workspace.summary.duplicate_group_keys ?? 0})
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-7 gap-1 rounded-[var(--ui-radius)] border-danger/35 px-2.5 text-xs text-danger hover:bg-danger/10 hover:text-danger"
+              disabled={!workspace.can_write || maintenanceBusy !== null || (workspace.summary.orphan_group_keys ?? 0) === 0}
+              title={!workspace.can_write ? workspace.write_disabled_reason || "只读保护" : "清理上游分组已删除的失效密钥，并停用解绑对应账号"}
+              onClick={() => void runKeyMaintenance("cleanup_orphans", "清理失效/孤儿 Key")}
+            >
+              {maintenanceBusy === "cleanup_orphans" ? <Loader2 className="size-3 animate-spin" /> : null}
+              清理失效 Key ({workspace.summary.orphan_group_keys ?? 0})
+            </Button>
+          </div>
+        </div>
+      ) : null}
 
       {selectedVisibleItems.length > 0 ? (
         <div
@@ -427,6 +530,11 @@ export function ChannelKeysTableCard({
                           <p className="truncate text-sm font-medium text-foreground" title={upGroupName}>
                             {upGroupName}
                           </p>
+                          {item.upstream_group_status === "removed" ? (
+                            <p className="text-xs font-medium text-danger">上游分组已不存在 · 建议清理</p>
+                          ) : item.upstream_group_status === "ungrouped" ? (
+                            <p className="text-xs text-warning">未绑定上游分组</p>
+                          ) : null}
                           {item.group_description ? (
                             <p className="truncate text-xs text-muted-foreground" title={item.group_description}>
                               {item.group_description}

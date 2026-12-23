@@ -370,6 +370,11 @@ export function KeyHubPanel({
     inverted_keys: rawSummary?.inverted_keys ?? 0,
     standby_approved: rawSummary?.standby_approved ?? 0,
     channel_count: rawSummary?.channel_count ?? 0,
+    upstream_group_count: rawSummary?.upstream_group_count ?? 0,
+    covered_group_count: rawSummary?.covered_group_count ?? 0,
+    missing_key_groups: rawSummary?.missing_key_groups ?? 0,
+    orphan_group_keys: rawSummary?.orphan_group_keys ?? 0,
+    ungrouped_key_count: rawSummary?.ungrouped_key_count ?? 0,
   }
 
   const pills: Array<{ id: HubFilter; label: string; count: number; tone?: string }> = [
@@ -387,7 +392,7 @@ export function KeyHubPanel({
         <KpiMetricCard
           label={newAPI ? "本站纳管密钥" : "全网纳管密钥"}
           value={s.total_keys}
-          hint={`${s.channel_count} 个监控渠道`}
+          hint={`${s.channel_count} 个监控渠道 · 上游缺 Key ${s.missing_key_groups ?? 0} 组`}
           icon={<Layers className="size-3.5" />}
           title="点击查看全部纳管密钥"
           active={filter === "all"}

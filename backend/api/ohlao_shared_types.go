@@ -264,6 +264,22 @@ type ohlaoSchedulerAccount struct {
 	QuotaResetAt            *time.Time                `json:"quota_reset_at,omitempty"`
 	ChannelKey              string                    `json:"channel_key,omitempty"`
 	ChannelDegraded         bool                      `json:"channel_degraded,omitempty"`
+	UpstreamChannelID       uint                      `json:"upstream_channel_id,omitempty"`
+	UpstreamChannelName     string                    `json:"upstream_channel_name,omitempty"`
+	UpstreamKeyID           int64                     `json:"upstream_key_id,omitempty"`
+	UpstreamKeyName         string                    `json:"upstream_key_name,omitempty"`
+	UpstreamGroup           string                    `json:"upstream_group,omitempty"`
+	UpstreamGroupCurrent    string                    `json:"upstream_group_current,omitempty"`
+	UpstreamGroupID         int64                     `json:"upstream_group_id,omitempty"`
+	UpstreamGroupStatus     string                    `json:"upstream_group_status,omitempty"`
+	UpstreamKeyStatus       string                    `json:"upstream_key_status,omitempty"`
+	UpstreamKeyHealth       string                    `json:"upstream_key_health,omitempty"`
+	UpstreamStatusSource    string                    `json:"upstream_status_source,omitempty"`
+	UpstreamVerifiedAt      *time.Time                `json:"upstream_verified_at,omitempty"`
+	ErrorClass              string                    `json:"error_class,omitempty"`
+	ErrorTitle              string                    `json:"error_title,omitempty"`
+	ErrorAdvice             string                    `json:"error_advice,omitempty"`
+	RecommendedAction       string                    `json:"recommended_action,omitempty"`
 	UpdatedAt               time.Time                 `json:"updated_at"`
 }
 
@@ -292,24 +308,24 @@ type ohlaoSchedulerGroup struct {
 }
 
 type ohlaoGroupStatus struct {
-	GroupID                int64                     `json:"group_id"`
-	GroupName              string                    `json:"group_name"`
-	Platform               string                    `json:"platform,omitempty"`
-	RateMultiplier         float64                   `json:"rate_multiplier"`
-	TotalAccounts          int64                     `json:"total_accounts"`
-	AvailableAccounts      int64                     `json:"available_accounts"`
-	AvailableBalanceUSD    *float64                  `json:"available_balance_usd,omitempty"`
-	BalanceChannelCount    int                       `json:"balance_channel_count,omitempty"`
-	LowBalanceChannelCount int                       `json:"low_balance_channel_count,omitempty"`
-	QuotaAccountCount      int                       `json:"quota_account_count,omitempty"`
-	AvgQuotaRemainingPct   *float64                  `json:"avg_quota_remaining_pct,omitempty"`
-	Status                 string                    `json:"status"`
-	StatusSource           string                    `json:"status_source"`
-	StatusReason           string                    `json:"status_reason,omitempty"`
-	MonitorCheckedAt       *time.Time                `json:"monitor_checked_at,omitempty"`
-	MonitorWindowMin       int                       `json:"monitor_window_minutes,omitempty"`
-	MonitorRequests        int64                     `json:"monitor_requests,omitempty"`
-	MonitorErrorRate       *float64                  `json:"monitor_error_rate,omitempty"`
+	GroupID                int64                         `json:"group_id"`
+	GroupName              string                        `json:"group_name"`
+	Platform               string                        `json:"platform,omitempty"`
+	RateMultiplier         float64                       `json:"rate_multiplier"`
+	TotalAccounts          int64                         `json:"total_accounts"`
+	AvailableAccounts      int64                         `json:"available_accounts"`
+	AvailableBalanceUSD    *float64                      `json:"available_balance_usd,omitempty"`
+	BalanceChannelCount    int                           `json:"balance_channel_count,omitempty"`
+	LowBalanceChannelCount int                           `json:"low_balance_channel_count,omitempty"`
+	QuotaAccountCount      int                           `json:"quota_account_count,omitempty"`
+	AvgQuotaRemainingPct   *float64                      `json:"avg_quota_remaining_pct,omitempty"`
+	Status                 string                        `json:"status"`
+	StatusSource           string                        `json:"status_source"`
+	StatusReason           string                        `json:"status_reason,omitempty"`
+	MonitorCheckedAt       *time.Time                    `json:"monitor_checked_at,omitempty"`
+	MonitorWindowMin       int                           `json:"monitor_window_minutes,omitempty"`
+	MonitorRequests        int64                         `json:"monitor_requests,omitempty"`
+	MonitorErrorRate       *float64                      `json:"monitor_error_rate,omitempty"`
 	P90TTFTMs              *int64                        `json:"p90_ttft_ms,omitempty"`
 	AvgTPS                 *float64                      `json:"avg_tps,omitempty"`
 	WindowKey              string                        `json:"window_key,omitempty"`

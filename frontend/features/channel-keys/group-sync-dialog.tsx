@@ -1,0 +1,418 @@
+"use client"
+
+import { useEffect, useMemo, useState } from "react"
+import { AlertTriangle, Loader2, Play, RefreshCw, Save } from "lucide-react"
+import { toast } from "sonner"
+import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Switch } from "@/components/ui/switch"
+import { apiFetch } from "@/lib/api"
+import type {
+  ChannelGroupSyncPolicy,
+  ChannelGroupSyncPolicyInput,
+  ChannelGroupSyncResult,
+  ChannelKeyWorkspaceResponse,
+} from "@/lib/api-types"
+import { PLATFORM_OPTIONS } from "@/features/channel-keys/shared"
+import { cn } from "@/lib/utils"
+
+interface GroupSyncDialogProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  channelID: number | null
+  channelName: string
+  workspace: ChannelKeyWorkspaceResponse | null
+  onApplied: () => void | Promise<void>
+}
+
+const DEFAULT_FORM: ChannelGroupSyncPolicyInput = {
+  enabled: false,
+  mode: "observe",
+  group_pattern: "",
+  platform: "auto",
+  base_url: "",
+  group_ids: [],
+  priority: 10,
+  concurrency: 10,
+  key_prefix: "ops",
+  confirm_mixed_channel_risk: false,
+  auto_delete_orphan_keys: false,
+}
+
+function formFromPolicy(policy: ChannelGroupSyncPolicy): ChannelGroupSyncPolicyInput {
+  return {
+    enabled: Boolean(policy.enabled),
+    mode: policy.mode === "apply" ? "apply" : "observe",
+    group_pattern: policy.group_pattern || "",
+    platform: policy.platform || "auto",
+    base_url: policy.base_url || "",
+    group_ids: Array.isArray(policy.group_ids) ? policy.group_ids : [],
+    priority: policy.priority || 10,
+    concurrency: policy.concurrency || 10,
+    key_prefix: policy.key_prefix || "ops",
+    confirm_mixed_channel_risk: Boolean(policy.confirm_mixed_channel_risk),
+    auto_delete_orphan_keys: Boolean(policy.auto_delete_orphan_keys),
+  }
+}
+
+const STATUS_LABEL: Record<string, string> = {
+  planned: "待执行",
+  provisioned: "已接入",
+  orphan_key: "孤儿密钥",
+  deleted: "已清理",
+  skipped: "已跳过",
+  failed: "失败",
+}
+
+export function ChannelGroupSyncDialog({
+  open,
+  onOpenChange,
+  channelID,
+  channelName,
+  workspace,
+  onApplied,
+}: GroupSyncDialogProps) {
+  const [form, setForm] = useState<ChannelGroupSyncPolicyInput>(DEFAULT_FORM)
+  const [loading, setLoading] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [running, setRunning] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [result, setResult] = useState<ChannelGroupSyncResult | null>(null)
+
+  useEffect(() => {
+    if (!open || !channelID) return
+    let cancelled = false
+    setLoading(true)
+    setError(null)
+    setResult(null)
+    void apiFetch<ChannelGroupSyncPolicy>(`/channels/${channelID}/group-sync-policy`)
+      .then((policy) => {
+        if (cancelled) return
+        setForm(formFromPolicy(policy))
+        setResult(policy.last_result ?? null)
+      })
+      .catch((err: Error) => {
+        if (!cancelled) setError(err.message || "加载分组自动接入策略失败")
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [open, channelID])
+
+  const candidateGroups = useMemo(() => {
+    const all = workspace?.sub2api_groups ?? []
+    if (form.platform === "auto") return all
+    return all.filter((g) => g.platform.toLowerCase() === form.platform.toLowerCase())
+  }, [workspace, form.platform])
+
+  async function persistPolicy(silent = false): Promise<boolean> {
+    if (!channelID) return false
+    setSaving(true)
+    setError(null)
+    try {
+      const payload = {
+        ...form,
+        priority: Number(form.priority) || 10,
+        concurrency: Number(form.concurrency) || 10,
+      }
+      const saved = await apiFetch<ChannelGroupSyncPolicy>(`/channels/${channelID}/group-sync-policy`, {
+        method: "PUT",
+        body: JSON.stringify(payload),
+      })
+      setForm(formFromPolicy(saved))
+      if (!silent) toast.success("分组自动接入策略已保存")
+      return true
+    } catch (err) {
+      const msg = (err as Error).message || "保存失败"
+      setError(msg)
+      if (!silent) toast.error(msg)
+      return false
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function runReconcile(apply: boolean) {
+    if (!channelID) return
+    if (apply && !window.confirm(`确认立即在当前渠道「${channelName}」执行缺失分组接入？将为缺少密钥的上游分组创建 Key 并接入 Sub2API。`)) {
+      return
+    }
+    setRunning(true)
+    setError(null)
+    try {
+      if (!(await persistPolicy(true))) return
+      const res = await apiFetch<ChannelGroupSyncResult>(
+        `/channels/${channelID}/group-sync-policy/${apply ? "run" : "preview"}`,
+        { method: "POST" },
+      )
+      setResult(res)
+      if (apply) {
+        if (res.failed > 0) {
+          toast.warning(`分组接入完成：成功 ${res.provisioned}，失败 ${res.failed}`)
+        } else {
+          toast.success(`分组接入完成：新接入 ${res.provisioned} 个分组`)
+        }
+        await onApplied()
+      } else {
+        toast.success(`预览完成：发现 ${res.new_groups} 个缺失分组`)
+      }
+    } catch (err) {
+      const msg = (err as Error).message || "执行失败"
+      setError(msg)
+      toast.error(msg)
+    } finally {
+      setRunning(false)
+    }
+  }
+
+  const busy = loading || saving || running
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>上游分组自动接入</DialogTitle>
+          <DialogDescription>
+            扫描渠道「{channelName}」的上游 API Key 分组，为尚未建立密钥/Sub2API 账号的新分组自动创建密钥并绑定到下方选中的销售分组。
+          </DialogDescription>
+        </DialogHeader>
+
+        {loading ? (
+          <div className="flex items-center justify-center py-8 text-xs text-muted-foreground">
+            <Loader2 className="mr-2 size-4 animate-spin" /> 加载策略…
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {error ? (
+              <div className="flex items-start gap-2 rounded-[var(--ui-radius)] border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+            ) : null}
+
+            <div className="grid gap-3 rounded-[var(--ui-radius)] border border-border bg-muted/20 p-3 sm:grid-cols-2">
+              <label className="flex cursor-pointer items-center gap-2 text-xs">
+                <Switch
+                  checked={form.enabled}
+                  onCheckedChange={(enabled) => setForm((prev) => ({ ...prev, enabled }))}
+                />
+                <span>启用定时巡检（每 10 分钟）</span>
+              </label>
+              <div className="space-y-1">
+                <Label htmlFor="cgs-mode">策略模式</Label>
+                <Select
+                  value={form.mode}
+                  onValueChange={(mode) => setForm((prev) => ({ ...prev, mode: mode as "observe" | "apply" }))}
+                >
+                  <SelectTrigger id="cgs-mode" className="h-8 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="observe">仅观察（预览记录，不写主站）</SelectItem>
+                    <SelectItem value="apply">自动执行（新建 Key 并接入 Sub2API）</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="cgs-pattern">分组正则过滤（可选）</Label>
+                <Input
+                  id="cgs-pattern"
+                  className="h-8 text-xs"
+                  value={form.group_pattern}
+                  onChange={(e) => setForm((prev) => ({ ...prev, group_pattern: e.target.value }))}
+                  placeholder="留空匹配全部，如 ^(gpt|claude)"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="cgs-platform">目标平台</Label>
+                <Select
+                  value={form.platform}
+                  onValueChange={(platform) => setForm((prev) => ({ ...prev, platform, group_ids: [] }))}
+                >
+                  <SelectTrigger id="cgs-platform" className="h-8 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="auto">自动识别（按分组名推断）</SelectItem>
+                    {PLATFORM_OPTIONS.map((p) => (
+                      <SelectItem key={p.value} value={p.value}>
+                        {p.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1 sm:col-span-2">
+                <Label htmlFor="cgs-base-url">上游 Base URL（可选）</Label>
+                <Input
+                  id="cgs-base-url"
+                  className="h-8 text-xs"
+                  value={form.base_url}
+                  onChange={(e) => setForm((prev) => ({ ...prev, base_url: e.target.value }))}
+                  placeholder="留空使用渠道站点地址；OpenAI 自动补 /v1"
+                />
+              </div>
+              <div className="grid grid-cols-3 gap-2 sm:col-span-2">
+                <div className="space-y-1">
+                  <Label htmlFor="cgs-priority">优先级</Label>
+                  <Input
+                    id="cgs-priority"
+                    className="h-8 text-xs"
+                    type="number"
+                    value={form.priority}
+                    onChange={(e) => setForm((prev) => ({ ...prev, priority: Number(e.target.value) || 10 }))}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="cgs-concurrency">并发</Label>
+                  <Input
+                    id="cgs-concurrency"
+                    className="h-8 text-xs"
+                    type="number"
+                    value={form.concurrency}
+                    onChange={(e) => setForm((prev) => ({ ...prev, concurrency: Number(e.target.value) || 10 }))}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="cgs-prefix">Key 名称前缀</Label>
+                  <Input
+                    id="cgs-prefix"
+                    className="h-8 text-xs"
+                    value={form.key_prefix}
+                    onChange={(e) => setForm((prev) => ({ ...prev, key_prefix: e.target.value }))}
+                    placeholder="ops"
+                  />
+                </div>
+              </div>
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label>挂载到我方 Sub2API 分组{form.platform === "auto" ? "（自动识别时展示该平台全部可选组）" : `（${form.platform}）`}</Label>
+                <div className="grid max-h-36 grid-cols-2 gap-1.5 overflow-y-auto rounded-[var(--ui-radius)] border border-border bg-background p-2">
+                  {candidateGroups.length === 0 ? (
+                    <span className="col-span-2 py-2 text-center text-xs text-muted-foreground">暂无可选分组</span>
+                  ) : (
+                    candidateGroups.map((g) => {
+                      const checked = form.group_ids.includes(g.id)
+                      return (
+                        <label key={g.id} className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-xs hover:bg-muted/50">
+                          <Checkbox
+                            checked={checked}
+                            onCheckedChange={(v) =>
+                              setForm((prev) => ({
+                                ...prev,
+                                group_ids: v
+                                  ? [...prev.group_ids, g.id]
+                                  : prev.group_ids.filter((id) => id !== g.id),
+                              }))
+                            }
+                          />
+                          <span className="truncate">{g.name}</span>
+                          <span className="ml-auto shrink-0 text-[10px] text-muted-foreground">{g.platform}</span>
+                        </label>
+                      )
+                    })
+                  )}
+                </div>
+              </div>
+              <label className="flex cursor-pointer items-center gap-2 text-xs sm:col-span-2">
+                <Switch
+                  checked={form.confirm_mixed_channel_risk}
+                  onCheckedChange={(confirm_mixed_channel_risk) =>
+                    setForm((prev) => ({ ...prev, confirm_mixed_channel_risk }))
+                  }
+                />
+                <span>允许在已有其他上游渠道账号的我方分组内新建账号（混合渠道确认）</span>
+              </label>
+              <label className="flex cursor-pointer items-center gap-2 text-xs sm:col-span-2">
+                <Switch
+                  checked={Boolean(form.auto_delete_orphan_keys)}
+                  onCheckedChange={(auto_delete_orphan_keys) =>
+                    setForm((prev) => ({ ...prev, auto_delete_orphan_keys }))
+                  }
+                />
+                <span>自动清理上游已删除分组的孤儿密钥（同时停用并解绑对应 Sub2API 账号）</span>
+              </label>
+            </div>
+
+            {result ? (
+              <div className="space-y-2 rounded-[var(--ui-radius)] border border-border p-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-medium">最近结果：扫描 {result.scanned_groups} 个分组，已覆盖 {result.covered_groups}，缺失 {result.new_groups}，成功 {result.provisioned}，失败 {result.failed}，跳过 {result.skipped}，孤儿密钥 {result.orphan_keys ?? 0}，已清理 {result.deleted_keys ?? 0}</span>
+                  <span className="text-muted-foreground">{result.dry_run ? "预览" : "已执行"}</span>
+                </div>
+                {result.skipped_reason === "write_disabled" ? (
+                  <p className="text-warning">写锁已开启，定时任务已跳过；请解除写锁后执行。</p>
+                ) : null}
+                {result.items.length > 0 ? (
+                  <div className="max-h-48 space-y-1 overflow-y-auto">
+                    {result.items.map((item, idx) => (
+                      <div key={`${item.upstream_group_name}-${idx}`} className="flex items-start gap-2 rounded bg-muted/30 px-2 py-1">
+                        <span className={cn(
+                          "mt-0.5 shrink-0 rounded px-1.5 py-0.5 text-[10px]",
+                          item.status === "provisioned" && "bg-emerald-500/15 text-emerald-600",
+                          item.status === "failed" && "bg-destructive/15 text-destructive",
+                          item.status === "skipped" && "bg-muted text-muted-foreground",
+                          item.status === "planned" && "bg-primary/15 text-primary",
+                        )}>
+                          {STATUS_LABEL[item.status] || item.status}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate font-medium">{item.upstream_group_name}{item.ratio ? ` · 倍率 ${item.ratio}` : ""}</div>
+                          <div className="truncate text-[11px] text-muted-foreground">
+                            {item.status === "failed" || item.status === "skipped"
+                              ? item.reason
+                              : `${item.key_name || ""}${item.sub2api_account_id ? ` → 账号 #${item.sub2api_account_id}` : ""}`}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        )}
+
+        <DialogFooter className="gap-2 sm:gap-2">
+          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void runReconcile(false)}>
+            {running ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
+            预览缺失分组
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() => void persistPolicy(false)}
+          >
+            {saving ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
+            保存策略
+          </Button>
+          <Button type="button" size="sm" disabled={busy} onClick={() => void runReconcile(true)}>
+            {running ? <Loader2 className="size-3.5 animate-spin" /> : <Play className="size-3.5" />}
+            立即执行一次
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}

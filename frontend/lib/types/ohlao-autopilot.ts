@@ -203,6 +203,7 @@ export interface OHLaoKeyHubItem {
   health_flag: "ok" | "removed" | "disabled" | "inverted" | "thin_margin" | "arbitrage" | "drift" | string
   missing_streak: number
   last_seen_at: string
+  upstream_group_status?: "exists" | "removed" | "unknown" | string
 }
 
 export interface OHLaoKeyHubSummary {
@@ -214,6 +215,11 @@ export interface OHLaoKeyHubSummary {
   inverted_keys: number
   standby_approved: number
   channel_count: number
+  upstream_group_count?: number
+  covered_group_count?: number
+  missing_key_groups?: number
+  orphan_group_keys?: number
+  ungrouped_key_count?: number
 }
 
 export interface OHLaoKeyHubOverview {

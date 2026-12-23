@@ -1,6 +1,6 @@
 "use client"
 
-import { Activity, ChevronRight, Layers3, LayoutGrid, List, ListChecks, Lock, Search, Unlock } from "lucide-react"
+import { Activity, ChevronRight, Layers3, LayoutGrid, List, ListChecks, Lock, Search, Unlock, UserPlus } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -59,6 +59,9 @@ export interface SchedulerGroupSectionsPanelProps {
   onToggleRateGuardExemption: (account: OHLaoSchedulerAccount) => void
   groupCheck: GroupAccountCheckState
   onCheckGroupAccounts: (group: OHLaoSchedulerGroup) => void
+  onManageGroupAccounts?: (group: OHLaoSchedulerGroup) => void
+  onDeleteAccount?: (account: OHLaoSchedulerAccount) => void
+  deletingAccountID?: number | null
   rateByKey?: Map<string, OHLaoRateMonitorEntry>
   economicsByGroupID?: Map<number, OHLaoGroupEconomicsRow>
   busyLockGroupID?: number | null
@@ -95,6 +98,9 @@ export function SchedulerGroupSectionsPanel({
   onToggleRateGuardExemption,
   groupCheck,
   onCheckGroupAccounts,
+  onManageGroupAccounts,
+  onDeleteAccount,
+  deletingAccountID,
   rateByKey,
   economicsByGroupID,
   busyLockGroupID,
@@ -300,19 +306,35 @@ export function SchedulerGroupSectionsPanel({
                       </div>
                     ) : null}
                     {groupMode === "group" && section.group ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="h-7 gap-1 px-2 text-[0.75rem]"
-                        disabled={groupCheck.running}
-                        onClick={() => onCheckGroupAccounts(section.group!)}
-                      >
-                        <Activity className={cn("size-3", groupCheck.running && groupCheck.group?.id === section.group.id && "animate-pulse")} />
-                        {groupCheck.running && groupCheck.group?.id === section.group.id
-                          ? `检查中 ${groupCheck.completed}/${groupCheck.total || "-"}`
-                          : "检查账号"}
-                      </Button>
+                      <>
+                        {onManageGroupAccounts ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-7 gap-1 px-2 text-[0.75rem]"
+                            disabled={!canWrite}
+                            onClick={() => onManageGroupAccounts(section.group!)}
+                            title="管理该分组内的账号：添加已有账号到本组、从本组移除、删除账号"
+                          >
+                            <UserPlus className="size-3" />
+                            管理账号
+                          </Button>
+                        ) : null}
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-7 gap-1 px-2 text-[0.75rem]"
+                          disabled={groupCheck.running}
+                          onClick={() => onCheckGroupAccounts(section.group!)}
+                        >
+                          <Activity className={cn("size-3", groupCheck.running && groupCheck.group?.id === section.group.id && "animate-pulse")} />
+                          {groupCheck.running && groupCheck.group?.id === section.group.id
+                            ? `检查中 ${groupCheck.completed}/${groupCheck.total || "-"}`
+                            : "检查账号"}
+                        </Button>
+                      </>
                     ) : null}
                   </div>
                 </div>
@@ -412,19 +434,34 @@ export function SchedulerGroupSectionsPanel({
                       请求 {section.requests}
                     </Badge>
                     {groupMode === "group" && section.group ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="h-7 gap-1.5"
-                        disabled={groupCheck.running}
-                        onClick={() => onCheckGroupAccounts(section.group!)}
-                      >
-                        <Activity className={cn("size-3.5", groupCheck.running && groupCheck.group?.id === section.group.id && "animate-pulse")} />
-                        {groupCheck.running && groupCheck.group?.id === section.group.id
-                          ? `检查中 ${groupCheck.completed}/${groupCheck.total || "-"}`
-                          : "检查账号"}
-                      </Button>
+                      <>
+                        {onManageGroupAccounts ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-7 gap-1.5"
+                            disabled={!canWrite}
+                            onClick={() => onManageGroupAccounts(section.group!)}
+                          >
+                            <UserPlus className="size-3.5" />
+                            管理账号
+                          </Button>
+                        ) : null}
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-7 gap-1.5"
+                          disabled={groupCheck.running}
+                          onClick={() => onCheckGroupAccounts(section.group!)}
+                        >
+                          <Activity className={cn("size-3.5", groupCheck.running && groupCheck.group?.id === section.group.id && "animate-pulse")} />
+                          {groupCheck.running && groupCheck.group?.id === section.group.id
+                            ? `检查中 ${groupCheck.completed}/${groupCheck.total || "-"}`
+                            : "检查账号"}
+                        </Button>
+                      </>
                     ) : null}
                   </div>
                 </div>
@@ -447,6 +484,8 @@ export function SchedulerGroupSectionsPanel({
                         onToggleSchedulable={onToggleSchedulable}
                         rateGuardSavingID={rateGuardSavingID}
                         onToggleRateGuardExemption={onToggleRateGuardExemption}
+                        onDeleteAccount={onDeleteAccount}
+                        deletingAccountID={deletingAccountID}
                       />
                     ) : null}
                     {viewMode === "list" ? (
@@ -464,6 +503,8 @@ export function SchedulerGroupSectionsPanel({
                         onToggleSchedulable={onToggleSchedulable}
                         rateGuardSavingID={rateGuardSavingID}
                         onToggleRateGuardExemption={onToggleRateGuardExemption}
+                        onDeleteAccount={onDeleteAccount}
+                        deletingAccountID={deletingAccountID}
                       />
                     ) : null}
                     {viewMode === "checklist" ? (
@@ -481,6 +522,8 @@ export function SchedulerGroupSectionsPanel({
                         onToggleSchedulable={onToggleSchedulable}
                         rateGuardSavingID={rateGuardSavingID}
                         onToggleRateGuardExemption={onToggleRateGuardExemption}
+                        onDeleteAccount={onDeleteAccount}
+                        deletingAccountID={deletingAccountID}
                       />
                     ) : null}
                   </div>
