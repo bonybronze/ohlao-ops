@@ -36,7 +36,8 @@
 | 公共流程 | 唯一 owner | 接入入口与边界 |
 | --- | --- | --- |
 | 双轨库连接与外接池防护 | `backend/storage/storage.go`、`cmd/server/main.go`、`backend/sub2api/db.go` | 默认推荐 PostgreSQL（注入 30s `statement_timeout` 与 `idle_in_transaction_session_timeout` 并配置 `ConnMaxLifetime`/`ConnMaxIdleTime`）；显式允许 `DATABASE_DRIVER=sqlite`（WAL + busy_timeout）轻量单文件模式；外接 Sub2API/NewAPI 池按 DSN 健康复用并在停机时由 `api.CloseExternalDatabases` 关闭 |
-| Sub2API 调度写适配器 | `backend/sub2api/writer.go` | 支持 `db`（事务 SQL + `scheduler_outbox`）与 `api`（Admin HTTP API）双模式写入，模型增量通过 PostgreSQL 条件更新与 outbox 同事务提交；总写锁下仅 `model_mapping` 可显式放行手动补入，不放开整表替换或其他写入 |
+| Sub2API 调度写适配器 | `backend/sub2api/writer.go` | 支持 `db`（事务 SQL + `scheduler_outbox`）与 `api`（Admin HTTP API）双模式写入。密钥池按账号版本条件更新模型增量并在同一事务通知 outbox；总写锁下 `model_mapping` 仅允许补入上游模型，`model_mapping_edit` 允许手动增删和改映射，均不放开整表替换或其他写入 |
+| 全网密钥池模型编辑 | `backend/api/ohlao_key_hub_models.go`、`frontend/features/channel-keys/model-sync-dialog.tsx` | 单密钥入口按当前实例、渠道、密钥快照和账号凭据摘要限定范围，打开时只读现有配置。手动同步才查上游，批量入口与分组待办共用增量编辑器 |
 | 安全头、登录防爆破与可信代理 | `backend/auth/ratelimit.go`、`backend/api/api.go`、`backend/api/auth.go`、`cmd/server/main.go` | 按客户端 IP 滑动窗口限制登录失败（10 分钟 10 次失败拦截返回 HTTP `429` + `Retry-After`，上限 `4096` 桶防内存膨胀）；`TrustedProxies` 未配置时默认仅信任回环与内网 CIDR 防止公网直连伪造 `X-Forwarded-For`；全局注入 `nosniff`/`SAMEORIGIN`/`Referrer-Policy` 及 10MB 请求体上限 |
 | 安全威胁巡检与概览缓存 | `backend/security/engine.go`、`backend/api/ohlao_security.go` | 只读巡检 8 维威胁并支持多渠道冷却报警；单次批量查询 `information_schema.tables` + 5 分钟连接池级缓存；`/api/ohlao/security/overview` 提供 10s 短缓存与并发合并，并在 `ack`/手动扫描/保存策略时即时失效 |
 | 统一通知策略与运维推送 | `backend/runtimeconfig/runtime.go` (`BuildNotifyPolicy`)、`backend/notify/` | 冷启动与配置热重载共用 `BuildNotifyPolicy`（含 `RateMarginInversionCooldown`、P0/P1/P2 分级、夜间免打扰 Quiet Hours、相关度降噪与 `PublicBaseURL` 深链注入）；Webhook 原生支持 `ops_bot` 与 JSON 转义 `custom_json` 模板 |

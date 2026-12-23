@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/bejix/upstream-ops/backend/connector"
+	"github.com/lib/pq"
 )
 
 var (
@@ -155,14 +156,19 @@ func WriteDisabled() bool {
 	return IsSchedulerWriteDisabled()
 }
 
-// ManualModelSyncAllowed permits only additive writes from Key Hub under the
-// global lock. Full mapping replacements and all other writes stay locked.
+// The original model_mapping exception remains additive only. Neither
+// exception unlocks replacement writes or other scheduler operations.
 func ManualModelSyncAllowed() bool {
-	if !WriteDisabled() {
-		return true
-	}
+	return ManualModelEditAllowed() || hasSchedulerScope("model_mapping")
+}
+
+func ManualModelEditAllowed() bool {
+	return !WriteDisabled() || hasSchedulerScope("model_mapping_edit")
+}
+
+func hasSchedulerScope(name string) bool {
 	for _, scope := range strings.Split(os.Getenv("SUB2API_SCHEDULER_WRITE_SCOPES"), ",") {
-		if strings.EqualFold(strings.TrimSpace(scope), "model_mapping") {
+		if strings.EqualFold(strings.TrimSpace(scope), name) {
 			return true
 		}
 	}
@@ -1159,41 +1165,52 @@ const ModelSyncVersionSQL = `encode(sha256(convert_to(jsonb_build_array(
     a.id, a.name, a.platform, a.credentials->'base_url', a.credentials->'api_key',
     a.credentials->'model_mapping')::text, 'UTF8')), 'hex')`
 
-// AddAccountModels uses the same Sub2API database and transactional outbox as
-// SetAccountModelMapping. A stale preview must never replace a newer mapping.
-func AddAccountModels(ctx context.Context, db *sql.DB, outbox OutboxEnqueuer, accountID, groupID int64, version string, models []string) error {
-	if !ManualModelSyncAllowed() {
+// AccountModelPatch is a delta, never a client-supplied replacement. Only
+// Add is permitted under the original additive write exception.
+type AccountModelPatch struct {
+	Add    []string
+	Map    map[string]string
+	Remove []string
+}
+
+func ApplyAccountModelPatch(ctx context.Context, db *sql.DB, outbox OutboxEnqueuer, accountID, groupID int64, version string, patch AccountModelPatch) error {
+	editing := len(patch.Map)+len(patch.Remove) > 0
+	if !ManualModelSyncAllowed() || (editing && !ManualModelEditAllowed()) {
 		return ErrWriteDisabled
 	}
-	if accountID <= 0 || version == "" || len(models) == 0 {
+	if accountID <= 0 || version == "" || (!editing && len(patch.Add) == 0) {
 		return ErrNotFound
 	}
-	additions := make(map[string]string, len(models))
-	for _, model := range models {
-		if strings.TrimSpace(model) == "" {
-			return errors.New("empty model name")
-		}
-		additions[model] = model
+	set := make(map[string]string, len(patch.Add)+len(patch.Map))
+	for _, model := range patch.Add {
+		set[model] = model
 	}
-	raw, err := json.Marshal(additions)
+	for source, target := range patch.Map {
+		set[source] = target
+	}
+	raw, err := json.Marshal(set)
 	if err != nil {
 		return err
 	}
-	// Keep existing entries on the right of || so even alias collisions cannot overwrite them.
+	// Disallow collisions on ordinary additions even if the caller is wrong.
+	const current = `coalesce(nullif(a.credentials->'model_mapping','null'::jsonb),'{}'::jsonb)`
 	const query = `
-		update accounts a
-		set credentials = jsonb_set(credentials, '{model_mapping}',
-			$2::jsonb || coalesce(nullif(credentials->'model_mapping','null'::jsonb),'{}'::jsonb), true),
-		    updated_at = now()
-		where a.id = $1 and ` + ModelSyncVersionSQL + ` = $3 and a.deleted_at is null
-		  and a.status = 'active' and a.schedulable and a.type = 'apikey'
-		  and ($4::bigint = 0 or exists (select 1 from account_groups ag join groups g on g.id=ag.group_id where ag.account_id=a.id and ag.group_id=$4 and g.deleted_at is null))
-		returning a.id`
-	err = writeModelMapping(ctx, db, outbox, query, []any{accountID, string(raw), version, groupID}, map[string]any{
-		"source": "ohlao-ops-key-hub", "model_mapping_sync": true, "added_count": len(additions),
+        update accounts a
+        set credentials = jsonb_set(credentials, '{model_mapping}',
+            (` + current + ` - $5::text[]) || $2::jsonb, true),
+            updated_at = now()
+        where a.id = $1 and ` + ModelSyncVersionSQL + ` = $3 and a.deleted_at is null
+          and a.status = 'active' and a.schedulable and a.type = 'apikey'
+          and ($4::bigint = 0 or exists (select 1 from account_groups ag join groups g on g.id=ag.group_id where ag.account_id=a.id and ag.group_id=$4 and g.deleted_at is null))
+          and not (` + current + ` ?| $6::text[])
+        returning a.id`
+	args := []any{accountID, string(raw), version, groupID, pq.Array(append([]string{}, patch.Remove...)), pq.Array(append([]string{}, patch.Add...))}
+	err = writeModelMapping(ctx, db, outbox, query, args, map[string]any{
+		"source": "ohlao-ops-key-hub", "model_mapping_sync": true, "added_count": len(patch.Add),
+		"mapped_count": len(patch.Map), "removed_count": len(patch.Remove),
 	})
 	if err == nil && WriteDisabled() {
-		slog.Info("manual model sync committed", "scope", "model_mapping", "account_id", accountID, "added", len(additions))
+		slog.Info("manual model sync committed", "account_id", accountID, "added", len(patch.Add), "mapped", len(patch.Map), "removed", len(patch.Remove))
 	}
 	return err
 }

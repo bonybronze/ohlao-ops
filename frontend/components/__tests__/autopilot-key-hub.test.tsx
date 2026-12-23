@@ -127,68 +127,185 @@ describe("KeyHubPanel & AutopilotInboxPanel", () => {
   })
 
   const preview = {
-    dry_run: true, can_apply: true, pending: 3, checked: 4, failed: 1, skipped: 1, unchanged: 0,
+    dry_run: true, can_apply: true, can_edit: true, pending: 3, checked: 4, failed: 1, skipped: 1, unchanged: 0,
     items: [
-      { account_id: 11, account_name: "A", status: "pending", version: "a", prev_count: 1, added_models: ["new-one", "other"] },
-      { account_id: 12, account_name: "B", status: "pending", version: "b", prev_count: 2, added_models: ["new-one"] },
-      { account_id: 13, account_name: "C", status: "pending", version: "c", prev_count: 0, added_models: ["new-one"] },
+      { account_id: 11, account_name: "A", platform: "openai", status: "pending", version: "a", prev_count: 2, current_mapping: { old: "old", alias: "target" }, upstream_models: ["old", "new-one", "other"], added_models: ["new-one", "other"] },
+      { account_id: 12, account_name: "B", platform: "anthropic", status: "pending", version: "b", prev_count: 1, current_mapping: { second: "second" }, upstream_models: ["new-one", "second"], added_models: ["new-one"] },
+      { account_id: 13, account_name: "C", platform: "openai", status: "pending", version: "c", prev_count: 0, upstream_models: ["new-one"], added_models: ["new-one"] },
       { account_id: 14, account_name: "D", status: "failed", error: "上游返回 HTTP 503" },
     ],
   }
   const syncPath = "/ohlao/key-hub/sync-models"
   const hub = { items: [], summary: {} }
+  const success = { dry_run: false, updated: 1, failed: 0, items: [] }
+  const openEditor = async () => {
+    render(<KeyHubPanel sub2Enabled onOpenChannel={vi.fn()} />)
+    fireEvent.click(await screen.findByRole("button", { name: "同步上游模型" }))
+    await screen.findByText("模型白名单")
+  }
+  const setInput = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
+  const keyPath = "/ohlao/key-hub/keys/7/42/models"
+  const keyHub = (ids: number[]) => ({ summary: { total_keys: 1 }, items: [{ channel_id: 7, upstream_key_id: 42, channel_name: "Relay",
+    key_name: "one-key", key_masked: "sk-***42", linked_account_ids: ids, health_flag: "ok", effective_ratio: 1 }] })
+  const readKey = (n = 1) => ({ ...preview, items: preview.items.slice(0, n).map(a => ({ ...a, status: "unchanged", upstream_models: undefined, added_models: undefined })) })
 
-  it("only writes reviewed account/model pairs, excluding empty mappings from bulk selection", async () => {
+  it("opens a key in one click, discovers only on demand, keeps manual edits and saves without another dialog", async () => {
+    apiFetchMock.mockResolvedValueOnce(keyHub([11])).mockResolvedValueOnce(readKey())
+      .mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({ ...preview, items: [preview.items[0]] }).mockResolvedValueOnce(success)
+    render(<KeyHubPanel sub2Enabled onOpenChannel={vi.fn()} />)
+    fireEvent.click(await screen.findByText("sk-***42"))
+    expect(await screen.findByText("old")).toBeTruthy()
+    expect(screen.queryByLabelText("搜索模型或账号")).toBeNull()
+    expect(screen.queryByText("全选匹配项")).toBeNull()
+    expect(apiFetchMock).toHaveBeenCalledTimes(2)
+    expect(apiFetchMock).toHaveBeenLastCalledWith(keyPath, expect.objectContaining({ body: '{"dry_run":true}' }))
+    setInput("自定义模型名称", "manual")
+    fireEvent.click(screen.getByText("填入"))
+    fireEvent.click(screen.getByText("同步上游支持的模型"))
+    expect(await screen.findByText(/同步失败.*offline/)).toBeTruthy()
+    expect(screen.getByText("manual")).toBeTruthy()
+    fireEvent.click(screen.getByText("同步上游支持的模型"))
+    expect(await screen.findByText("new-one")).toBeTruthy()
+    expect(apiFetchMock).toHaveBeenLastCalledWith(keyPath, expect.objectContaining({ body: '{"dry_run":true,"fetch_upstream":true}' }))
+    fireEvent.click(screen.getByLabelText("移除 other"))
+    fireEvent.click(screen.getByText("模型映射"))
+    fireEvent.click(screen.getByLabelText("删除映射 alias 到 target"))
+    fireEvent.click(screen.getByText("保存"))
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    expect(toastSuccessMock).toHaveBeenCalledWith("模型设置已保存")
+    expect(apiFetchMock.mock.calls.slice(1).every(([path]) => path === keyPath)).toBe(true)
+    expect(JSON.parse(apiFetchMock.mock.calls.at(-1)?.[1].body)).toEqual({ dry_run: false, selections: [
+      { account_id: 11, version: "a", models: ["new-one"], mappings: [{ source: "manual", target: "manual" }], remove_models: ["alias"] },
+    ] })
+  })
+
+  it("discards changes on cancel and only changes matching entries across multiple bindings", async () => {
+    apiFetchMock.mockResolvedValueOnce(keyHub([11, 12])).mockResolvedValueOnce(readKey(2)).mockResolvedValueOnce(readKey(2)).mockResolvedValueOnce(success)
+    render(<KeyHubPanel sub2Enabled onOpenChannel={vi.fn()} />)
+    fireEvent.click(await screen.findByText("one-key"))
+    fireEvent.click(await screen.findByText("清除所有模型"))
+    fireEvent.click(screen.getByText("取消"))
+    expect(apiFetchMock).toHaveBeenCalledTimes(2)
+    fireEvent.click(screen.getByText("one-key"))
+    fireEvent.click(await screen.findByLabelText("移除 second"))
+    fireEvent.click(screen.getByText("保存"))
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    expect(JSON.parse(apiFetchMock.mock.calls.at(-1)?.[1].body)).toEqual({ dry_run: false, selections: [
+      { account_id: 12, version: "b", remove_models: ["second"] },
+    ] })
+  })
+
+  it("does not offer editing on unlinked keys or expose a different binding from a stale overview", async () => {
+    apiFetchMock.mockResolvedValueOnce(keyHub([])).mockResolvedValueOnce(keyHub([12])).mockResolvedValueOnce(readKey())
+    const { unmount } = render(<KeyHubPanel sub2Enabled onOpenChannel={vi.fn()} />)
+    expect(await screen.findByText("one-key")).toBeTruthy()
+    expect(screen.queryByRole("button", { name: /编辑 one-key/ })).toBeNull()
+    unmount()
+    render(<KeyHubPanel sub2Enabled onOpenChannel={vi.fn()} />)
+    fireEvent.click(await screen.findByText("one-key"))
+    expect(await screen.findByText(/密钥绑定已变化/)).toBeTruthy()
+    expect(screen.queryByText("模型白名单")).toBeNull()
+  })
+
+  const save = async (n: number) => {
+    expect(apiFetchMock).toHaveBeenCalledTimes(2)
+    fireEvent.click(screen.getByText(`保存（${n} 个账号）`))
+    await screen.findByText("同步结果")
+    return JSON.parse(apiFetchMock.mock.calls[2][1].body)
+  }
+
+  it("fills each selected account from its own upstream and saves mixed results without selecting blank accounts", async () => {
     apiFetchMock.mockResolvedValueOnce(hub).mockResolvedValueOnce(preview).mockResolvedValueOnce({
       dry_run: false, updated: 1, failed: 1, skipped: 0, items: [
-        { account_id: 11, account_name: "A", status: "updated", added_models: ["new-one"] },
+        { account_id: 11, account_name: "A", status: "updated", added_models: ["new-one", "other"] },
         { account_id: 12, account_name: "B", status: "failed", error: "账号已变更，请重新检查" },
       ],
     })
-    render(<KeyHubPanel sub2Enabled onOpenChannel={vi.fn()} />)
-    fireEvent.click(await screen.findByRole("button", { name: "同步上游模型" }))
-    expect(await screen.findByText("上游返回 HTTP 503")).toBeTruthy()
+    await openEditor()
+    expect(screen.getByText("上游返回 HTTP 503")).toBeTruthy()
     expect(apiFetchMock).toHaveBeenLastCalledWith(syncPath, expect.objectContaining({ body: JSON.stringify({ dry_run: true }) }))
-    expect(screen.getByText(/当前映射为空/)).toBeTruthy()
-    expect((screen.getByText("核对所选") as HTMLButtonElement).disabled).toBe(true)
-    fireEvent.change(screen.getByLabelText("搜索模型或账号"), { target: { value: "new-one" } })
-    fireEvent.click(screen.getByText(/全选匹配项/))
-    expect(screen.getByText("已选 2 个账号 · 2 项")).toBeTruthy()
-    fireEvent.change(screen.getByLabelText("搜索模型或账号"), { target: { value: "other" } })
-    fireEvent.click(screen.getByText("核对所选"))
-    expect(screen.getAllByText("new-one")).toHaveLength(2)
-    expect(screen.queryByText("other")).toBeNull()
-    expect(apiFetchMock).toHaveBeenCalledTimes(2)
-    fireEvent.click(screen.getByText("确认补入 2 项"))
-    expect(await screen.findByText("账号已变更，请重新检查")).toBeTruthy()
-    expect(screen.getByText(/已更新 1 个账号/)).toBeTruthy()
-    expect(JSON.parse(apiFetchMock.mock.calls[2][1].body)).toEqual({ dry_run: false, selections: [
-      { account_id: 11, version: "a", models: ["new-one"] }, { account_id: 12, version: "b", models: ["new-one"] },
+    setInput("搜索模型或账号", "new-one")
+    fireEvent.click(screen.getByText("全选匹配项"))
+    expect(screen.getByText("已选 2 个账号")).toBeTruthy()
+    fireEvent.click(screen.getByText("同步上游支持的模型"))
+    expect(await save(2)).toEqual({ dry_run: false, selections: [
+      { account_id: 11, version: "a", models: ["new-one", "other"] }, { account_id: 12, version: "b", models: ["new-one"] },
     ] })
-    expect(screen.queryByText("核对所选")).toBeNull()
+    expect(screen.getByText("账号已变更，请重新检查")).toBeTruthy()
+    expect(screen.getByText(/已更新 1 个账号/)).toBeTruthy()
   })
 
-  it("requires a new preview after a write transport error and respects read-only mode", async () => {
-    apiFetchMock.mockResolvedValueOnce(hub).mockResolvedValueOnce(preview).mockRejectedValueOnce(new Error("timeout"))
-      .mockResolvedValueOnce({ ...preview, can_apply: false })
-    render(<KeyHubPanel sub2Enabled onOpenChannel={vi.fn()} />)
-    fireEvent.click(await screen.findByText("同步上游模型"))
-    fireEvent.click(await screen.findByRole("button", { name: "A #11 other" }))
-    fireEvent.click(screen.getByText("核对所选"))
-    fireEvent.click(screen.getByText("确认补入 1 项"))
+  it("clears only the whitelist in the draft, without a second confirmation even when it becomes empty", async () => {
+    apiFetchMock.mockResolvedValueOnce(hub).mockResolvedValueOnce(preview).mockResolvedValueOnce(success)
+    await openEditor()
+    fireEvent.click(screen.getByText("全选匹配项"))
+    fireEvent.click(screen.getByText("清除所有模型"))
+    expect(screen.getByText("0 个模型")).toBeTruthy()
+    fireEvent.click(screen.getByText("模型映射"))
+    expect(screen.getByText("alias")).toBeTruthy()
+    expect(await save(2)).toEqual({ dry_run: false, selections: [
+      { account_id: 11, version: "a", remove_models: ["old"] }, { account_id: 12, version: "b", remove_models: ["second"] },
+    ] })
+  })
+
+  it("edits existing and custom entries even with no upstream additions, validates wildcard syntax and supports undo", async () => {
+    apiFetchMock.mockResolvedValueOnce(hub).mockResolvedValueOnce({ ...preview, pending: 0, items: [{ ...preview.items[0], status: "unchanged", added_models: [] }] }).mockResolvedValueOnce(success)
+    await openEditor()
+    fireEvent.click(screen.getByText("同步最新支持模型"))
+    expect(screen.getByLabelText("移除 gpt-5.6-luna")).toBeTruthy()
+    expect(screen.queryByText("new-one")).toBeNull()
+    fireEvent.click(screen.getByText("撤销修改"))
+    fireEvent.click(screen.getByLabelText("移除 old"))
+    setInput("自定义模型名称", " custom ")
+    fireEvent.click(screen.getByText("填入"))
+    fireEvent.click(screen.getByText("模型映射"))
+    fireEvent.click(screen.getByLabelText("编辑映射 alias 到 target"))
+    setInput("实际模型", "new-target")
+    fireEvent.click(screen.getByText("更新映射"))
+    setInput("请求模型", "client-*")
+    setInput("实际模型", "bad*")
+    fireEvent.click(screen.getByText("添加映射"))
+    expect(screen.getByText(/实际模型不能包含通配符/)).toBeTruthy()
+    setInput("实际模型", "private")
+    fireEvent.click(screen.getByText("添加映射"))
+    expect(await save(1)).toEqual({ dry_run: false, selections: [{ account_id: 11, version: "a", remove_models: ["old"], mappings: [
+      { source: "custom", target: "custom" }, { source: "alias", target: "new-target" }, { source: "client-*", target: "private" },
+    ] }] })
+  })
+
+  it("searches available models and deletes an alias without touching other entries", async () => {
+    apiFetchMock.mockResolvedValueOnce(hub).mockResolvedValueOnce(preview).mockResolvedValueOnce(success)
+    await openEditor()
+    fireEvent.click(screen.getByLabelText("选择模型"))
+    setInput("搜索模型", "new-one")
+    fireEvent.click(screen.getByRole("button", { name: "new-one" }))
+    fireEvent.click(screen.getByText("模型映射"))
+    fireEvent.click(screen.getByLabelText("删除映射 alias 到 target"))
+    expect(await save(1)).toEqual({ dry_run: false, selections: [{ account_id: 11, version: "a", remove_models: ["alias"], models: ["new-one"] }] })
+  })
+
+  it("requires a new preview after a write transport error and respects additive and read-only modes", async () => {
+    apiFetchMock.mockResolvedValueOnce(hub).mockResolvedValueOnce({ ...preview, can_edit: false }).mockRejectedValueOnce(new Error("timeout"))
+      .mockResolvedValueOnce({ ...preview, can_apply: false, can_edit: false })
+    await openEditor()
+    expect(screen.queryByText("清除所有模型")).toBeNull()
+    expect(screen.queryByLabelText("移除 old")).toBeNull()
+    fireEvent.click(screen.getByText("同步上游支持的模型"))
+    fireEvent.click(screen.getByText("保存（1 个账号）"))
     expect(await screen.findByText(/写入结果未确认/)).toBeTruthy()
-    expect(screen.queryByText("确认补入 1 项")).toBeNull()
+    expect(screen.queryByText("保存（1 个账号）")).toBeNull()
     fireEvent.click(screen.getByText("重新检查"))
     expect(await screen.findByText(/当前只读/)).toBeTruthy()
-    expect(screen.queryByText("核对所选")).toBeNull()
+    expect(screen.queryByText("保存")).toBeNull()
     expect(apiFetchMock.mock.calls.map(([,opts]) => opts?.body && JSON.parse(opts.body).dry_run)).toEqual([undefined, true, false, true])
   })
 
   it("does not offer Sub2API model sync on New API", async () => {
-    apiFetchMock.mockResolvedValue(hub)
+    apiFetchMock.mockResolvedValue(keyHub([11]))
     render(<KeyHubPanel newAPI sub2Enabled onOpenChannel={vi.fn()} />)
     expect(await screen.findByText("NewAPI 上游密钥")).toBeTruthy()
     expect(screen.queryByText("同步上游模型")).toBeNull()
+    expect(screen.queryByRole("button", { name: /编辑 one-key/ })).toBeNull()
   })
 
   it("opens a scoped preview for a model notice rather than applying it directly", async () => {

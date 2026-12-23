@@ -455,13 +455,22 @@ func TestManualModelScopeDoesNotUnlockOtherWrites(t *testing.T) {
 	t.Setenv("SUB2API_SCHEDULER_WRITE_DISABLED", "true")
 	for _, v := range []string{"", "*", "account_rate,model_mapping_extra"} {
 		t.Setenv("SUB2API_SCHEDULER_WRITE_SCOPES", v)
-		if ManualModelSyncAllowed() || !errors.Is(AddAccountModels(context.Background(), nil, nil, 1, 0, "v", []string{"new"}), ErrWriteDisabled) {
+		if ManualModelSyncAllowed() || !errors.Is(ApplyAccountModelPatch(context.Background(), nil, nil, 1, 0, "v", AccountModelPatch{Add: []string{"new"}}), ErrWriteDisabled) {
 			t.Fatalf("unexpected permission %q", v)
 		}
 	}
 	t.Setenv("SUB2API_SCHEDULER_WRITE_SCOPES", "model_mapping")
-	if !ManualModelSyncAllowed() || !WriteDisabled() {
+	if !ManualModelSyncAllowed() || ManualModelEditAllowed() || !WriteDisabled() {
 		t.Fatal("expected additive exception only")
+	}
+	for _, patch := range []AccountModelPatch{{Remove: []string{"old"}}, {Add: []string{"new"}, Map: map[string]string{"alias": "new"}}} {
+		if !errors.Is(ApplyAccountModelPatch(context.Background(), nil, nil, 1, 0, "v", patch), ErrWriteDisabled) {
+			t.Fatal("additive permission allowed editing")
+		}
+	}
+	t.Setenv("SUB2API_SCHEDULER_WRITE_SCOPES", " model_mapping_edit ")
+	if !ManualModelSyncAllowed() || !ManualModelEditAllowed() || !WriteDisabled() {
+		t.Fatal("expected manual model edits only")
 	}
 	for _, mode := range []string{"db", "api"} {
 		w := NewWriter(WriterConfig{Mode: mode, AdminURL: "https://example.net", AdminAPIKey: "test"})

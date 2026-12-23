@@ -1455,28 +1455,44 @@ const DEMO_SYSTEM_CONFIG_RESPONSE: SystemConfigResponse = {
 }
 
 const demoModelAccounts = [
-  { account_id: 11, account_name: "Acme Relay", platform: "anthropic", count: 4, models: ["claude-sonnet-4-6", "claude-opus-4-6"] },
-  { account_id: 12, account_name: "OpenRoute Hub", platform: "anthropic", count: 2, models: ["claude-sonnet-4-6"] },
-  { account_id: 13, account_name: "NovaGate AI", platform: "openai", count: 0, models: ["gpt-5", "gpt-5-mini"] },
+  { account_id: 11, key: "101/101", account_name: "Acme Relay", platform: "anthropic", revision: 1,
+    mapping: new Map([["sonnet", "claude-sonnet-4-5"], ["claude-sonnet-4-5", "claude-sonnet-4-5"], ["legacy", "claude-3-5-sonnet"], ["haiku-*", "claude-haiku-4-5"]]),
+    models: ["claude-sonnet-4-5", "claude-sonnet-4-6", "claude-opus-4-6", "haiku-4-5"] },
+  { account_id: 16, key: "106/601", account_name: "OpenRoute Hub", platform: "anthropic", revision: 1,
+    mapping: new Map([["sonnet", "claude-sonnet-4-5"], ["claude-sonnet-4-5", "claude-sonnet-4-5"]]),
+    models: ["claude-sonnet-4-5", "claude-sonnet-4-6"] },
+  { account_id: 13, account_name: "NovaGate AI", platform: "openai", revision: 1,
+    mapping: new Map<string, string>(), models: ["gpt-5", "gpt-5-mini"] },
 ]
 
-function demoModelSync({ dry_run, group_id, selections = [] }: { dry_run: boolean; group_id?: number; selections?: OHLaoModelSyncSelection[] }) {
+function demoModelSync({ dry_run, group_id, fetch_upstream, selections = [] }: { dry_run: boolean; group_id?: number; fetch_upstream?: boolean; selections?: OHLaoModelSyncSelection[] }, key?: string) {
   const items = demoModelAccounts.flatMap(account => {
-    const { account_id, account_name, platform, count, models } = account
-    if (group_id && count) return []
+    if (key && account.key !== key) return []
+    const { account_id, account_name, platform, mapping, revision } = account
+    const models = !key || fetch_upstream ? account.models : []
     const selection = selections.find(s => s.account_id === account_id)
-    if (!dry_run && !selection) return []
-    const added_models = dry_run ? models : models.filter(m => selection?.models.includes(m))
-    if (!dry_run) {
-      account.count += added_models.length
-      account.models = models.filter(m => !added_models.includes(m))
+    if ((group_id && mapping.size) || (!dry_run && !selection)) return []
+    const prev_count = mapping.size
+    const missing = models.filter(m => !mapping.has(m) && ![...mapping.keys()].some(k => k.endsWith("*") && m.startsWith(k.slice(0, -1))))
+    const added_models = dry_run ? missing : selection?.models ?? []
+    if (!dry_run && selection) {
+      if (String(revision) !== selection.version) throw new Error("演示数据已变化，请重新检查")
+      const next = new Map(mapping)
+      for (const name of added_models) next.set(name, name)
+      for (const { source, target } of selection.mappings ?? []) next.set(source, target)
+      for (const name of selection.remove_models ?? []) next.delete(name)
+      account.mapping = next
+      account.revision++
     }
-    return [{ account_id, account_name, platform, added_models, version: String(count), prev_count: count,
-      next_count: count + added_models.length, status: !added_models.length ? "unchanged" : dry_run ? "pending" : "updated" }]
+    return [{ account_id, account_name, platform, prev_count, added_models,
+      ...(dry_run ? { version: String(revision), current_mapping: Object.fromEntries(mapping), upstream_models: models }
+        : { mappings: selection?.mappings, removed_models: selection?.remove_models }),
+      next_count: dry_run ? prev_count + missing.length : account.mapping.size,
+      status: dry_run ? (missing.length ? "pending" : "unchanged") : "updated" }]
   })
-  const changed = items.filter(i => i.added_models.length).length
-  return { dry_run, can_apply: true, checked: items.length, pending: dry_run ? changed : 0, updated: dry_run ? 0 : changed,
-    unchanged: items.length - changed, failed: 0, skipped: 0, synced_at: new Date().toISOString(), items }
+  const pending = items.filter(i => i.status === "pending").length
+  return { dry_run, can_apply: true, can_edit: true, checked: items.length, pending, updated: dry_run ? 0 : items.length,
+    unchanged: dry_run ? items.length - pending : 0, failed: 0, skipped: 0, synced_at: new Date().toISOString(), items }
 }
 
 export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}): Promise<T> {
@@ -1516,8 +1532,9 @@ export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}
     return { username: DEMO_AUTH_USERNAME, auth_disabled: false } as T
   }
 
-  if (pathname === "/ohlao/key-hub/sync-models" && method === "POST") {
-    return demoModelSync(JSON.parse(String(options.body))) as T
+  const keyModels = pathname.match(/^\/ohlao\/key-hub\/keys\/(\d+\/\d+)\/models$/)
+  if ((keyModels || pathname === "/ohlao/key-hub/sync-models") && method === "POST") {
+    return demoModelSync(JSON.parse(String(options.body)), keyModels?.[1]) as T
   }
 
   // Write requests succeed gracefully in-memory inside Demo Mode

@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Coins,
   Layers,
+  Pencil,
   RefreshCw,
   ShieldCheck,
   Sparkles,
@@ -125,7 +126,7 @@ export function KeyHubPanel({
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(15)
   const [syncingHub, setSyncingHub] = useState(false)
-  const [modelSyncOpen, setModelSyncOpen] = useState(false)
+  const [modelDialog, setModelDialog] = useState<OHLaoKeyHubItem | "batch" | null>(null)
   const [togglingStandbyKey, setTogglingStandbyKey] = useState<string | null>(null)
 
   useEffect(() => {
@@ -260,10 +261,10 @@ export function KeyHubPanel({
       {
         id: "key-hub-sync-models",
         title: "同步上游模型",
-        subtitle: "按 Sub2API 账号预览差异，勾选后补入新模型",
+        subtitle: "批量新增、删除或调整 Sub2API 模型映射",
         keywords: "models sync 模型 同步 /v1/models",
         icon: Layers,
-        action: () => setModelSyncOpen(true),
+        action: () => setModelDialog("batch"),
       },
       {
         id: "key-hub-filter-arbitrage",
@@ -462,7 +463,7 @@ export function KeyHubPanel({
               size="sm"
               className="h-8 gap-1.5 rounded-[var(--ui-radius)]"
               disabled={!sub2Enabled}
-              onClick={() => setModelSyncOpen(true)}
+              onClick={() => setModelDialog("batch")}
             >
               <Layers className="size-3.5" />
               同步上游模型
@@ -579,7 +580,18 @@ export function KeyHubPanel({
                   {visibleItems.map((item) => {
                     const meta = HEALTH_META[item.health_flag] ?? HEALTH_META.ok
                     const busyKey = `${item.channel_id}:${item.upstream_key_id}`
+                    const keyName = item.key_name || `#${item.upstream_key_id}`
                     const groupTooltip = [item.upstream_group, item.upstream_description].filter(Boolean).join(" · ")
+                    const keyLabel = <>
+                      <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
+                        <span className="truncate" title={keyName}>{keyName}</span>
+                        {sub2Enabled && !newAPI && !!item.linked_account_ids?.length && <Pencil className="size-3 shrink-0" />}
+                      </span>
+                      <span className="mt-0.5 flex gap-2 text-xs text-muted-foreground">
+                        <span className="shrink-0 font-mono">{item.key_masked}</span>
+                        <span className="truncate" title={groupTooltip || undefined}>{item.upstream_group || "—"}</span>
+                      </span>
+                    </>
                     return (
                       <TableRow key={busyKey}>
                         <TableCell className="align-middle">
@@ -591,15 +603,11 @@ export function KeyHubPanel({
                           </div>
                         </TableCell>
                         <TableCell className="align-middle">
-                          <div className="flex min-w-0 items-baseline gap-2">
-                            <span className="truncate text-sm font-medium text-foreground" title={item.key_name || `#${item.upstream_key_id}`}>
-                              {item.key_name || `#${item.upstream_key_id}`}
-                            </span>
-                            <span className="shrink-0 font-mono text-xs text-muted-foreground">{item.key_masked}</span>
-                          </div>
-                          <div className="mt-0.5 truncate text-xs text-muted-foreground" title={groupTooltip || undefined}>
-                            {item.upstream_group || "—"}
-                          </div>
+                          {sub2Enabled && !newAPI && item.linked_account_ids?.length ? (
+                            <button type="button" aria-label={`编辑 ${keyName} 的模型`} aria-haspopup="dialog"
+                              className="block w-full min-w-0 cursor-pointer rounded text-left text-brand hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                              onClick={() => setModelDialog(item)}>{keyLabel}</button>
+                          ) : keyLabel}
                         </TableCell>
                         <TableCell className="whitespace-normal align-middle">
                           <div className="flex flex-wrap items-center gap-1">
@@ -729,7 +737,7 @@ export function KeyHubPanel({
           )}
         </CardContent>
       </Card>
-      {modelSyncOpen && sub2Enabled && !newAPI && <ModelSyncDialog onClose={() => setModelSyncOpen(false)} />}
+      {modelDialog && sub2Enabled && !newAPI && <ModelSyncDialog keyItem={modelDialog === "batch" ? undefined : modelDialog} onClose={() => setModelDialog(null)} />}
     </div>
   )
 }

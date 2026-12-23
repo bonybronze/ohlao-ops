@@ -234,6 +234,11 @@ export interface OHLaoKeyHubSyncResult {
   synced_at: string
 }
 
+export interface OHLaoModelMapping {
+  source: string
+  target: string
+}
+
 export interface OHLaoModelSyncAccount {
   account_id: number
   account_name: string
@@ -243,18 +248,25 @@ export interface OHLaoModelSyncAccount {
   prev_count: number
   next_count: number
   added_models?: string[]
+  current_mapping?: Record<string, string>
+  upstream_models?: string[]
+  mappings?: OHLaoModelMapping[]
+  removed_models?: string[]
   error?: string
 }
 
 export interface OHLaoModelSyncSelection {
   account_id: number
   version: string
-  models: string[]
+  models?: string[]
+  mappings?: OHLaoModelMapping[]
+  remove_models?: string[]
 }
 
 export interface OHLaoModelSyncResult {
   dry_run: boolean
   can_apply: boolean
+  can_edit: boolean
   items: OHLaoModelSyncAccount[]
   pending: number
   checked: number
