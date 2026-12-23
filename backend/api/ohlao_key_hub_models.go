@@ -72,6 +72,10 @@ var errKeyBindingChanged = errors.New("密钥绑定已变化，请先同步全�
 // Only the instance's inventory can establish which accounts belong to a key.
 // Re-read it on every operation, including discovery and save.
 func ohlaoKeyModels(c *gin.Context, d *Deps) {
+	if d == nil || d.DB == nil {
+		fail(c, http.StatusInternalServerError, errors.New("数据库未配置"))
+		return
+	}
 	ch, err := uintParam(c, "channel_id")
 	key, keyErr := int64Param(c, "key_id")
 	if err != nil || keyErr != nil || ch == 0 || key <= 0 {

@@ -308,6 +308,30 @@ describe("KeyHubPanel & AutopilotInboxPanel", () => {
     expect(screen.queryByRole("button", { name: /编辑 one-key/ })).toBeNull()
   })
 
+  it("blocks identical or whitelist-colliding mappings and keeps explicit deletions across upstream discovery", async () => {
+    apiFetchMock.mockResolvedValueOnce(keyHub([11])).mockResolvedValueOnce(readKey())
+      .mockResolvedValueOnce({ ...preview, items: [preview.items[0]] })
+    render(<KeyHubPanel sub2Enabled onOpenChannel={vi.fn()} />)
+    fireEvent.click(await screen.findByText("sk-***42"))
+    expect(await screen.findByText("old")).toBeTruthy()
+    // Explicitly remove existing model "old" before triggering upstream discovery.
+    fireEvent.click(screen.getByLabelText("移除 old"))
+    expect(screen.queryByLabelText("移除 old")).toBeNull()
+    fireEvent.click(screen.getByText("同步上游支持的模型"))
+    expect(await screen.findByText("new-one")).toBeTruthy()
+    // "old" must stay removed instead of being resurrected from upstream_models.
+    expect(screen.queryByLabelText("移除 old")).toBeNull()
+    // Switch to mapping tab and verify validation against same-name & whitelist collision.
+    fireEvent.click(screen.getByText("模型映射"))
+    setInput("请求模型", "new-one")
+    setInput("实际模型", "new-one")
+    fireEvent.click(screen.getByText("添加映射"))
+    expect(screen.getByText(/请在「模型白名单」中添加/)).toBeTruthy()
+    setInput("实际模型", "new-one-alias")
+    fireEvent.click(screen.getByText("添加映射"))
+    expect(screen.getByText(/已在白名单中/)).toBeTruthy()
+  })
+
   it("opens a scoped preview for a model notice rather than applying it directly", async () => {
     apiFetchMock.mockImplementation(async (path: string) => path === syncPath
       ? { ...preview, items: [preview.items[2]], pending: 1, checked: 1, failed: 0 }

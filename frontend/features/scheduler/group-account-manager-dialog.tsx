@@ -1,10 +1,11 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Loader2, Trash2, UserMinus, UserPlus } from "lucide-react"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { useConfirm } from "@/components/ui/confirm-dialog"
 import {
   Dialog,
   DialogContent,
@@ -21,6 +22,7 @@ interface GroupAccountManagerDialogProps {
   onOpenChange: (open: boolean) => void
   group: OHLaoSchedulerGroup | null
   accounts: OHLaoSchedulerAccount[]
+  canWrite?: boolean
   onChanged: () => void | Promise<void>
 }
 
@@ -29,10 +31,16 @@ export function GroupAccountManagerDialog({
   onOpenChange,
   group,
   accounts,
+  canWrite = true,
   onChanged,
 }: GroupAccountManagerDialogProps) {
   const [query, setQuery] = useState("")
   const [busyKey, setBusyKey] = useState<string | null>(null)
+  const { confirm, dialog: confirmDialog } = useConfirm()
+
+  useEffect(() => {
+    setQuery("")
+  }, [group?.id, open])
 
   const inGroup = useMemo(() => {
     if (!group) return []
@@ -67,28 +75,33 @@ export function GroupAccountManagerDialog({
 
   const candidates = useMemo(() => {
     const q = query.trim().toLowerCase()
+    const targetPlatform = (group?.platform || "").trim().toLowerCase()
     return accounts
       .filter((a) => !inGroupIDs.has(a.id))
+      .filter((a) => !targetPlatform || !a.platform || a.platform.trim().toLowerCase() === targetPlatform)
       .filter((a) => {
         if (!q) return true
         return `${a.id} ${a.name} ${a.platform} ${a.upstream_group || ""} ${a.upstream_channel_name || ""}`.toLowerCase().includes(q)
       })
       .slice(0, 80)
-  }, [accounts, inGroupIDs, query])
+  }, [accounts, group?.platform, inGroupIDs, query])
 
   async function addAccounts(ids: number[]) {
-    if (!group || ids.length === 0) return
+    if (!group || !canWrite || ids.length === 0) return
     setBusyKey(`add:${ids[0]}`)
     try {
-      const res = await apiFetch<{ added: number; exists: number; failed: number }>(`/ohlao/scheduler/groups/${group.id}/accounts`, {
+      const res = await apiFetch<{ added?: number; exists?: number; failed?: number }>(`/ohlao/scheduler/groups/${group.id}/accounts`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ account_ids: ids, priority: 10, reason: "manual add account to group from OPS" }),
       })
-      if (res.failed > 0) {
-        toast.warning(`已添加 ${res.added} 个，已在组内 ${res.exists} 个，失败 ${res.failed} 个`)
+      const added = res.added ?? 0
+      const exists = res.exists ?? 0
+      const failed = res.failed ?? 0
+      if (failed > 0) {
+        toast.warning(`已添加 ${added} 个，已在组内 ${exists} 个，失败 ${failed} 个`)
       } else {
-        toast.success(`已添加 ${res.added} 个账号到「${group.name}」`)
+        toast.success(`已添加 ${added} 个账号到「${group.name}」`)
       }
       await onChanged()
     } catch (err) {
@@ -99,10 +112,16 @@ export function GroupAccountManagerDialog({
   }
 
   async function removeAccount(account: OHLaoSchedulerAccount) {
-    if (!group) return
+    if (!group || !canWrite) return
+    const ok = await confirm({
+      title: `将「${account.name}」移出「${group.name}」？`,
+      description: `账号 #${account.id} 将停止承接本组流量，但账号本身与其他分组绑定保持不变。`,
+      confirmLabel: "移出本组",
+    })
+    if (!ok) return
     setBusyKey(`remove:${account.id}`)
     try {
-      const res = await apiFetch<{ removed: boolean }>(`/ohlao/scheduler/groups/${group.id}/accounts/${account.id}`, {
+      const res = await apiFetch<{ removed?: boolean }>(`/ohlao/scheduler/groups/${group.id}/accounts/${account.id}`, {
         method: "DELETE",
       })
       toast.success(res.removed ? `已将「${account.name}」移出本组` : "该账号已不在本组")
@@ -115,7 +134,14 @@ export function GroupAccountManagerDialog({
   }
 
   async function deleteAccount(account: OHLaoSchedulerAccount) {
-    if (!window.confirm(`确认彻底删除 Sub2API 账号「${account.name}」(#${account.id})？删除后不可恢复。`)) return
+    if (!canWrite) return
+    const ok = await confirm({
+      title: `彻底删除 Sub2API 账号「${account.name}」？`,
+      description: `账号 #${account.id} 将被永久删除且不可恢复，不再参与任何分组调度。`,
+      confirmLabel: "彻底删除",
+      destructive: true,
+    })
+    if (!ok) return
     setBusyKey(`delete:${account.id}`)
     try {
       await apiFetch(`/ohlao/scheduler/accounts/${account.id}/delete`, { method: "POST" })
@@ -180,7 +206,7 @@ export function GroupAccountManagerDialog({
                           size="sm"
                           variant="outline"
                           className="h-7 gap-1 text-xs"
-                          disabled={busyKey !== null}
+                          disabled={!canWrite || busyKey !== null}
                           onClick={() => void removeAccount(account)}
                         >
                           {busyKey === `remove:${account.id}` ? <Loader2 className="size-3 animate-spin" /> : <UserMinus className="size-3" />}
@@ -191,7 +217,7 @@ export function GroupAccountManagerDialog({
                           size="sm"
                           variant="outline"
                           className="h-7 gap-1 text-xs text-danger hover:text-danger"
-                          disabled={busyKey !== null}
+                          disabled={!canWrite || busyKey !== null}
                           onClick={() => void deleteAccount(account)}
                         >
                           {busyKey === `delete:${account.id}` ? <Loader2 className="size-3 animate-spin" /> : <Trash2 className="size-3" />}
@@ -238,7 +264,7 @@ export function GroupAccountManagerDialog({
                         size="sm"
                         variant="outline"
                         className="h-7 shrink-0 gap-1 text-xs"
-                        disabled={busyKey !== null}
+                        disabled={!canWrite || busyKey !== null}
                         onClick={() => void addAccounts([account.id])}
                       >
                         {busyKey === `add:${account.id}` ? <Loader2 className="size-3 animate-spin" /> : <UserPlus className="size-3" />}
@@ -252,6 +278,7 @@ export function GroupAccountManagerDialog({
           </div>
         )}
       </DialogContent>
+      {confirmDialog}
     </Dialog>
   )
 }

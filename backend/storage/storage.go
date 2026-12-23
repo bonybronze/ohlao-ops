@@ -220,6 +220,14 @@ func AutoMigrate(db *gorm.DB) error {
 			return err
 		}
 	}
+	// Legacy PR/dev builds created a unique index on (channel_id, group_id) which
+	// breaks upstreams returning group_id=0 for multiple named groups. Drop it once
+	// during startup migration rather than executing DDL inside runtime transactions.
+	if db.Migrator().HasIndex(&OHLaoUpstreamGroupSnapshot{}, "idx_ohlao_upstream_group_ch_gid") {
+		if err := db.Migrator().DropIndex(&OHLaoUpstreamGroupSnapshot{}, "idx_ohlao_upstream_group_ch_gid"); err != nil {
+			return err
+		}
+	}
 	if err := db.Model(&Channel{}).Where("discount_rate IS NULL OR discount_rate <= 0").Update("discount_rate", 1).Error; err != nil {
 		return err
 	}

@@ -100,15 +100,25 @@ func maintainChannelKeys(c *gin.Context, d *Deps) {
 			fail(c, http.StatusForbidden, errors.New("请在主站执行渠道密钥维护"))
 			return
 		}
+		if !allowSub2Target(c, d) {
+			return
+		}
 		if rejectIfSub2WriteDisabled(c) {
 			return
 		}
 	}
 
+	unlock := lockChannelGroupSync(id)
+	defer unlock()
+
 	ctx := c.Request.Context()
 	groupsRaw, err := d.ChannelSvc.ListAPIKeyGroups(ctx, id)
 	if err != nil {
 		fail(c, http.StatusBadRequest, err)
+		return
+	}
+	if len(groupsRaw) == 0 {
+		fail(c, http.StatusBadGateway, errors.New("上游返回空分组列表，已中止维护操作以防止误判孤儿密钥"))
 		return
 	}
 	upstreamKeys, err := listAllChannelAPIKeys(ctx, d, id)
@@ -129,12 +139,28 @@ func maintainChannelKeys(c *gin.Context, d *Deps) {
 	}
 
 	accountRows := []channelKeyAccountRow{}
+	subDBLoaded := false
+	var subDBErr error
 	if openChannelKeysSubDB != nil {
 		if subDB, dbErr := openChannelKeysSubDB(ctx); dbErr == nil {
 			if rows, aErr := loadChannelKeyAccountRows(ctx, subDB); aErr == nil {
 				accountRows = rows
+				subDBLoaded = true
+			} else {
+				subDBErr = aErr
 			}
+		} else {
+			subDBErr = dbErr
 		}
+	}
+	needsSub2LinkCheck := action == "dedupe" || action == "cleanup_orphans" || action == "all"
+	if !in.DryRun && needsSub2LinkCheck && !subDBLoaded {
+		msg := "无法读取 Sub2API 账号关联关系，已中止删除/去重以防止误删线上活跃密钥"
+		if subDBErr != nil {
+			msg += ": " + subDBErr.Error()
+		}
+		fail(c, http.StatusServiceUnavailable, errors.New(msg))
+		return
 	}
 	keyBySecret := make(map[string]connector.APIKey, len(upstreamKeys)*2)
 	for _, k := range upstreamKeys {
@@ -328,15 +354,15 @@ func maintainChannelKeys(c *gin.Context, d *Deps) {
 	}
 	if doFill {
 		prefix := strings.TrimSpace(in.KeyName)
-		if prefix == "" {
-			prefix = "ops"
-		}
 		for _, g := range missingGroups {
 			name := strings.TrimSpace(g.Name)
 			if name == "" && g.ID != nil {
 				name = fmt.Sprintf("group-%d", *g.ID)
 			}
 			keyName := fmt.Sprintf("%s · %s", ch.Name, name)
+			if prefix != "" {
+				keyName = sanitizeChannelGroupKeyName(prefix, name)
+			}
 			if len([]rune(keyName)) > 60 {
 				keyName = string([]rune(keyName)[:60])
 			}

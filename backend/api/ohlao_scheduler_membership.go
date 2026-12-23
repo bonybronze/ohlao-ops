@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/bejix/upstream-ops/backend/sub2api"
 	"github.com/gin-gonic/gin"
 )
 
@@ -77,13 +78,23 @@ func ohlaoAddSchedulerGroupAccounts(c *gin.Context, d *Deps) {
 		return
 	}
 	var groupExists bool
-	if err := db.QueryRowContext(ctx, `select exists(select 1 from groups where id = $1 and deleted_at is null)`, groupID).Scan(&groupExists); err != nil {
+	var groupPlatform string
+	if err := db.QueryRowContext(ctx, `select true, coalesce(platform, '') from groups where id = $1 and deleted_at is null`, groupID).Scan(&groupExists, &groupPlatform); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			fail(c, http.StatusNotFound, errors.New("分组不存在"))
+			return
+		}
 		fail(c, http.StatusInternalServerError, err)
 		return
 	}
 	if !groupExists {
 		fail(c, http.StatusNotFound, errors.New("分组不存在"))
 		return
+	}
+	if in.Priority < 0 {
+		in.Priority = 0
+	} else if in.Priority > 999 {
+		in.Priority = 999
 	}
 	reason := strings.TrimSpace(in.Reason)
 	if reason == "" {
@@ -92,8 +103,32 @@ func ohlaoAddSchedulerGroupAccounts(c *gin.Context, d *Deps) {
 	writer := newSub2APIWriter()
 	results := make([]schedulerGroupAccountResult, 0, len(uniq))
 	added, existed, failed := 0, 0, 0
+	normGroupPlat := strings.ToLower(strings.TrimSpace(groupPlatform))
 	for _, aid := range uniq {
 		item := schedulerGroupAccountResult{AccountID: aid}
+		if normGroupPlat != "" {
+			var accPlat string
+			if err := db.QueryRowContext(ctx, `select coalesce(platform, '') from accounts where id = $1 and deleted_at is null`, aid).Scan(&accPlat); err != nil {
+				if errors.Is(err, sql.ErrNoRows) {
+					item.Status = "failed"
+					item.Error = "账号不存在"
+				} else {
+					item.Status = "failed"
+					item.Error = err.Error()
+				}
+				failed++
+				results = append(results, item)
+				continue
+			}
+			normAccPlat := strings.ToLower(strings.TrimSpace(accPlat))
+			if normAccPlat != "" && normAccPlat != normGroupPlat {
+				item.Status = "failed"
+				item.Error = "账号平台 (" + normAccPlat + ") 与分组平台 (" + normGroupPlat + ") 不匹配"
+				failed++
+				results = append(results, item)
+				continue
+			}
+		}
 		changed, addErr := writer.RestoreAccountToGroup(ctx, aid, groupID, in.Priority, reason, map[string]any{
 			"source":        "ohlao-ops",
 			"group_id":      groupID,
@@ -103,7 +138,7 @@ func ohlaoAddSchedulerGroupAccounts(c *gin.Context, d *Deps) {
 		})
 		switch {
 		case addErr != nil:
-			if errors.Is(addErr, sql.ErrNoRows) {
+			if errors.Is(addErr, sql.ErrNoRows) || errors.Is(addErr, sub2api.ErrNotFound) {
 				item.Status = "failed"
 				item.Error = "账号不存在"
 			} else {

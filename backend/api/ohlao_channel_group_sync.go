@@ -275,13 +275,23 @@ func saveChannelGroupSyncResult(ctx context.Context, d *Deps, channelID uint, re
 	}
 	raw, _ := json.Marshal(res)
 	now := time.Now()
-	_ = d.DB.WithContext(ctx).Model(&storage.OHLaoChannelGroupSyncPolicy{}).
+	tx := d.DB.WithContext(ctx).Model(&storage.OHLaoChannelGroupSyncPolicy{}).
 		Where("channel_id = ?", channelID).
 		Updates(map[string]any{
 			"last_run_at":      now,
 			"last_result_json": string(raw),
 			"updated_at":       now,
-		}).Error
+		})
+	if tx.Error == nil && tx.RowsAffected == 0 {
+		rec := defaultChannelGroupSyncPolicy(channelID)
+		rec.LastRunAt = &now
+		rec.LastResultJSON = string(raw)
+		rec.UpdatedAt = now
+		_ = d.DB.WithContext(ctx).Clauses(clause.OnConflict{
+			Columns:   []clause.Column{{Name: "channel_id"}},
+			DoUpdates: clause.AssignmentColumns([]string{"last_run_at", "last_result_json", "updated_at"}),
+		}).Create(&rec).Error
+	}
 }
 
 func channelGroupSyncPlatform(policyPlatform string, group connector.APIKeyGroup) string {
@@ -384,6 +394,11 @@ func reconcileChannelUpstreamGroups(
 	if err != nil {
 		return res, fmt.Errorf("读取上游分组失败: %w", err)
 	}
+	if len(groupsRaw) == 0 {
+		// Fail-safe: an empty upstream group catalog must never trigger orphan
+		// deletion or wipe the cached snapshot.
+		return res, errors.New("上游返回空分组列表，已中止分组同步与孤儿清理以防止误删")
+	}
 	upstreamKeys, err := listAllChannelAPIKeys(ctx, d, ch.ID)
 	if err != nil {
 		return res, fmt.Errorf("读取上游密钥失败: %w", err)
@@ -391,9 +406,11 @@ func reconcileChannelUpstreamGroups(
 
 	linkedKeyIDs := map[int64]bool{}
 	linkedAccountsByKeyID := map[int64][]int64{}
+	subDBLoaded := false
 	if openChannelKeysSubDB != nil {
 		if subDB, dbErr := openChannelKeysSubDB(ctx); dbErr == nil {
 			if accountRows, aErr := loadChannelKeyAccountRows(ctx, subDB); aErr == nil {
+				subDBLoaded = true
 				keyBySecret := make(map[string]connector.APIKey, len(upstreamKeys)*2)
 				for _, k := range upstreamKeys {
 					indexAPIKeySecret(keyBySecret, k)
@@ -410,6 +427,9 @@ func reconcileChannelUpstreamGroups(
 		} else {
 			res.Warnings = append(res.Warnings, "Sub2API 数据库未连接，无法判断已有密钥是否已接入: "+dbErr.Error())
 		}
+	}
+	if !dryRun && !subDBLoaded {
+		return res, errors.New("无法读取 Sub2API 账号列表，已中止执行模式以防止误删活跃密钥或漏停关联账号")
 	}
 
 	res.ScannedGroups = len(groupsRaw)
@@ -494,6 +514,13 @@ func reconcileChannelUpstreamGroups(
 			res.Items = append(res.Items, item)
 			continue
 		}
+		if len(localGroupIDs) == 0 {
+			item.Status = "skipped"
+			item.Reason = "尚未配置我方 Sub2API 目标分组，已跳过创建"
+			res.Skipped++
+			res.Items = append(res.Items, item)
+			continue
+		}
 		if err := provisionChannelGroupSyncItem(ctx, d, ch, policy, group, &input, keyName, &item); err != nil {
 			item.Status = "failed"
 			item.Reason = err.Error()
@@ -502,6 +529,7 @@ func reconcileChannelUpstreamGroups(
 		} else {
 			item.Status = "provisioned"
 			res.Provisioned++
+			res.Applied = true
 		}
 		res.Items = append(res.Items, item)
 	}
@@ -553,6 +581,7 @@ func reconcileChannelUpstreamGroups(
 			item.Status = "deleted"
 			item.Reason = "已删除上游孤儿密钥，并停用/解绑关联的 Sub2API 账号"
 			res.DeletedKeys++
+			res.Applied = true
 		}
 		res.Items = append(res.Items, item)
 	}
@@ -619,6 +648,7 @@ func provisionChannelGroupSyncItem(
 	if created == nil {
 		return errors.New("上游未返回新建密钥信息")
 	}
+	invalidateChannelAPIKeysCache(ch.ID)
 	plainKey := normalizeChannelAPIKeySecret(ch.Type, created.Key)
 	if created.ID <= 0 || !isPlaintextAPIKey(plainKey) {
 		if resolved, rErr := resolveNewUpstreamKeyAfterCreate(ctx, d, ch.ID, keyName, group.Name, group.ID, created.ID); rErr == nil && resolved != nil {
@@ -764,7 +794,10 @@ func RunScheduledUpstreamGroupSync(ctx context.Context, d *Deps) {
 	}
 	for _, policy := range policies {
 		ch, err := d.Channels.FindByID(policy.ChannelID)
-		if err != nil || ch == nil {
+		if err != nil || ch == nil || ch.ArchivedAt != nil || !ch.MonitorEnabled {
+			continue
+		}
+		if strings.TrimSpace(ch.InstanceID) != "" && strings.TrimSpace(ch.InstanceID) != "main" {
 			continue
 		}
 		dryRun := policy.Mode != channelGroupSyncModeApply

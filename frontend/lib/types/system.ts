@@ -652,10 +652,11 @@ export interface ChannelGroupSyncItem {
   key_name?: string
   account_name?: string
   local_group_ids?: number[]
-  status: "planned" | "provisioned" | "skipped" | "failed" | string
+  status: "planned" | "provisioned" | "orphan_key" | "deleted" | "skipped" | "failed" | string
   reason?: string
   upstream_key_id?: number
   sub2api_account_id?: number
+  linked_account_ids?: number[]
 }
 
 export interface ChannelGroupSyncResult {

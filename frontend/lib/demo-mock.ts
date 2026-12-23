@@ -1433,7 +1433,7 @@ const DEMO_SYSTEM_CONFIG_RESPONSE: SystemConfigResponse = {
     },
     upstream: {
       timeoutSeconds: 20,
-      userAgent: "OPS/2.1.0",
+      userAgent: "OPS/2.2.0",
       multiInstanceMonitoringEnabled: true,
       collectorRequireSecureLink: true,
     },
@@ -1495,6 +1495,26 @@ function demoModelSync({ dry_run, group_id, fetch_upstream, selections = [] }: {
     unchanged: dry_run ? items.length - pending : 0, failed: 0, skipped: 0, synced_at: new Date().toISOString(), items }
 }
 
+const demoGroupSyncPolicies = new Map<number, Record<string, unknown>>()
+
+function getDemoGroupSyncPolicy(channelID: number) {
+  return demoGroupSyncPolicies.get(channelID) ?? {
+    channel_id: channelID,
+    enabled: false,
+    mode: "observe",
+    group_pattern: "",
+    platform: "auto",
+    base_url: "",
+    group_ids: [1],
+    priority: 10,
+    concurrency: 10,
+    key_prefix: "ops",
+    confirm_mixed_channel_risk: false,
+    auto_delete_orphan_keys: false,
+    last_result: null,
+  }
+}
+
 export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}): Promise<T> {
   const method = (options.method ?? "GET").toUpperCase()
   const { pathname, params } = parsePath(rawPath)
@@ -1537,6 +1557,82 @@ export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}
     return demoModelSync(JSON.parse(String(options.body)), keyModels?.[1]) as T
   }
 
+  const groupSyncPolicyMatch = pathname.match(/^\/channels\/(\d+)\/group-sync-policy$/)
+  if (groupSyncPolicyMatch) {
+    const channelID = Number(groupSyncPolicyMatch[1])
+    if (method === "GET") {
+      return getDemoGroupSyncPolicy(channelID) as T
+    }
+    if (method === "PUT") {
+      const body = typeof options.body === "string" ? (JSON.parse(options.body) as Record<string, unknown>) : {}
+      const saved = { ...getDemoGroupSyncPolicy(channelID), ...body, channel_id: channelID, updated_at: new Date().toISOString() }
+      demoGroupSyncPolicies.set(channelID, saved)
+      return saved as T
+    }
+  }
+  const groupSyncRunMatch = pathname.match(/^\/channels\/(\d+)\/group-sync-policy\/(preview|run)$/)
+  if (groupSyncRunMatch && method === "POST") {
+    const channelID = Number(groupSyncRunMatch[1])
+    const dryRun = groupSyncRunMatch[2] === "preview"
+    return {
+      dry_run: dryRun,
+      channel_id: channelID,
+      scanned_groups: 2,
+      covered_groups: 1,
+      matched_groups: 1,
+      new_groups: 0,
+      existing_unsynced_groups: 1,
+      orphan_keys: 0,
+      deleted_keys: 0,
+      provisioned: 0,
+      failed: 0,
+      skipped: 1,
+      warnings: [],
+      items: [
+        {
+          upstream_group_name: "openai-vip",
+          ratio: 0.8,
+          status: "skipped",
+          reason: "上游分组已有密钥但尚未接入 Sub2API（演示模式）",
+        },
+      ],
+      ran_at: new Date().toISOString(),
+      applied: false,
+    } as T
+  }
+  const keyMaintenanceMatch = pathname.match(/^\/channels\/(\d+)\/keys-workspace\/maintenance$/)
+  if (keyMaintenanceMatch && method === "POST") {
+    const body = typeof options.body === "string" ? (JSON.parse(options.body) as { action?: string; dry_run?: boolean }) : {}
+    return {
+      action: body.action || "all",
+      dry_run: Boolean(body.dry_run),
+      duplicate_keys: 0,
+      orphan_keys: 0,
+      missing_groups: 0,
+      deleted: 0,
+      created: 0,
+      failed: 0,
+      items: [],
+    } as T
+  }
+  if (pathname === "/ohlao/upstream-status/verify" && method === "POST") {
+    return {
+      verified_at: new Date().toISOString(),
+      channels: DEMO_CHANNELS.map((c) => ({ channel_id: c.id, channel_name: c.name, group_count: 2, verified_at: new Date().toISOString() })),
+      failed: 0,
+    } as T
+  }
+  const schedulerGroupAccMatch = pathname.match(/^\/ohlao\/scheduler\/groups\/(\d+)\/accounts(?:\/(\d+))?$/)
+  if (schedulerGroupAccMatch && (method === "POST" || method === "DELETE")) {
+    const groupID = Number(schedulerGroupAccMatch[1])
+    if (method === "DELETE") {
+      return { removed: true, group_id: groupID, account_id: Number(schedulerGroupAccMatch[2] ?? 0) } as T
+    }
+    const body = typeof options.body === "string" ? (JSON.parse(options.body) as { account_ids?: number[] }) : {}
+    const count = Array.isArray(body.account_ids) ? body.account_ids.length : 0
+    return { group_id: groupID, added: count, exists: 0, failed: 0, results: [] } as T
+  }
+
   // Write requests succeed gracefully in-memory inside Demo Mode
   if (method !== "GET" && method !== "HEAD") {
     if (pathname === "/settings/apply") {
@@ -1577,8 +1673,8 @@ export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}
       name: "ops",
       title: "OPS",
       author: "ops",
-      version: "2.1.0",
-      latest_version: "2.1.0",
+      version: "2.2.0",
+      latest_version: "2.2.0",
       update_available: false,
       can_self_update: false,
       repo_url: "https://github.com/margetrp-hub/ohlao-ops",
@@ -1589,7 +1685,7 @@ export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}
     const caps: SystemCapabilities = {
       app_title: "OPS",
       show_instance_overview: false,
-      version: "2.1.0",
+      version: "2.2.0",
       database_driver: "postgres",
       auth_enabled: true,
       sub2api_configured: true,

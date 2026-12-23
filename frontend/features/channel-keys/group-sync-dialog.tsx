@@ -5,6 +5,7 @@ import { AlertTriangle, Loader2, Play, RefreshCw, Save } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
+import { useConfirm } from "@/components/ui/confirm-dialog"
 import {
   Dialog,
   DialogContent,
@@ -57,6 +58,11 @@ const DEFAULT_FORM: ChannelGroupSyncPolicyInput = {
 }
 
 function formFromPolicy(policy: ChannelGroupSyncPolicy): ChannelGroupSyncPolicyInput {
+  const priority = typeof policy.priority === "number" && Number.isFinite(policy.priority) ? policy.priority : 10
+  const concurrency =
+    typeof policy.concurrency === "number" && Number.isFinite(policy.concurrency) && policy.concurrency > 0
+      ? policy.concurrency
+      : 10
   return {
     enabled: Boolean(policy.enabled),
     mode: policy.mode === "apply" ? "apply" : "observe",
@@ -64,8 +70,8 @@ function formFromPolicy(policy: ChannelGroupSyncPolicy): ChannelGroupSyncPolicyI
     platform: policy.platform || "auto",
     base_url: policy.base_url || "",
     group_ids: Array.isArray(policy.group_ids) ? policy.group_ids : [],
-    priority: policy.priority || 10,
-    concurrency: policy.concurrency || 10,
+    priority,
+    concurrency,
     key_prefix: policy.key_prefix || "ops",
     confirm_mixed_channel_risk: Boolean(policy.confirm_mixed_channel_risk),
     auto_delete_orphan_keys: Boolean(policy.auto_delete_orphan_keys),
@@ -95,6 +101,8 @@ export function ChannelGroupSyncDialog({
   const [running, setRunning] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<ChannelGroupSyncResult | null>(null)
+  const { confirm, dialog: confirmDialog } = useConfirm()
+  const canWrite = Boolean(workspace?.can_write)
 
   useEffect(() => {
     if (!open || !channelID) return
@@ -130,16 +138,20 @@ export function ChannelGroupSyncDialog({
     setSaving(true)
     setError(null)
     try {
+      const parsedPriority = Number(form.priority)
+      const parsedConcurrency = Number(form.concurrency)
       const payload = {
         ...form,
-        priority: Number(form.priority) || 10,
-        concurrency: Number(form.concurrency) || 10,
+        priority: Number.isFinite(parsedPriority) && parsedPriority >= 0 ? Math.min(1000, Math.floor(parsedPriority)) : 10,
+        concurrency: Number.isFinite(parsedConcurrency) && parsedConcurrency > 0 ? Math.min(200, Math.floor(parsedConcurrency)) : 10,
       }
       const saved = await apiFetch<ChannelGroupSyncPolicy>(`/channels/${channelID}/group-sync-policy`, {
         method: "PUT",
         body: JSON.stringify(payload),
       })
-      setForm(formFromPolicy(saved))
+      if (saved && typeof saved.channel_id === "number") {
+        setForm(formFromPolicy(saved))
+      }
       if (!silent) toast.success("分组自动接入策略已保存")
       return true
     } catch (err) {
@@ -154,8 +166,21 @@ export function ChannelGroupSyncDialog({
 
   async function runReconcile(apply: boolean) {
     if (!channelID) return
-    if (apply && !window.confirm(`确认立即在当前渠道「${channelName}」执行缺失分组接入？将为缺少密钥的上游分组创建 Key 并接入 Sub2API。`)) {
+    if (apply && !canWrite) {
+      toast.error(workspace?.write_disabled_reason || "当前处于只读保护模式，无法执行接入")
       return
+    }
+    if (apply) {
+      const extraWarn = form.auto_delete_orphan_keys
+        ? "当前已开启「自动清理孤儿密钥」，上游分组已删除的旧密钥也会被删除并停用关联 Sub2API 账号。"
+        : ""
+      const ok = await confirm({
+        title: `确认在「${channelName}」立即执行分组自动接入？`,
+        description: `将为缺少密钥的上游分组自动创建 Key 并接入 Sub2API。${extraWarn}`,
+        confirmLabel: "立即执行",
+        destructive: Boolean(form.auto_delete_orphan_keys),
+      })
+      if (!ok) return
     }
     setRunning(true)
     setError(null)
@@ -165,16 +190,31 @@ export function ChannelGroupSyncDialog({
         `/channels/${channelID}/group-sync-policy/${apply ? "run" : "preview"}`,
         { method: "POST" },
       )
-      setResult(res)
+      const normalized: ChannelGroupSyncResult = {
+        ...res,
+        scanned_groups: res.scanned_groups ?? 0,
+        covered_groups: res.covered_groups ?? 0,
+        matched_groups: res.matched_groups ?? 0,
+        new_groups: res.new_groups ?? 0,
+        existing_unsynced_groups: res.existing_unsynced_groups ?? 0,
+        orphan_keys: res.orphan_keys ?? 0,
+        deleted_keys: res.deleted_keys ?? 0,
+        provisioned: res.provisioned ?? 0,
+        failed: res.failed ?? 0,
+        skipped: res.skipped ?? 0,
+        warnings: Array.isArray(res.warnings) ? res.warnings : [],
+        items: Array.isArray(res.items) ? res.items : [],
+      }
+      setResult(normalized)
       if (apply) {
-        if (res.failed > 0) {
-          toast.warning(`分组接入完成：成功 ${res.provisioned}，失败 ${res.failed}`)
+        if (normalized.failed > 0) {
+          toast.warning(`分组接入完成：成功 ${normalized.provisioned}，失败 ${normalized.failed}`)
         } else {
-          toast.success(`分组接入完成：新接入 ${res.provisioned} 个分组`)
+          toast.success(`分组接入完成：新接入 ${normalized.provisioned} 个分组`)
         }
         await onApplied()
       } else {
-        toast.success(`预览完成：发现 ${res.new_groups} 个缺失分组`)
+        toast.success(`预览完成：发现 ${normalized.new_groups} 个缺失分组`)
       }
     } catch (err) {
       const msg = (err as Error).message || "执行失败"
@@ -204,13 +244,13 @@ export function ChannelGroupSyncDialog({
         ) : (
           <div className="space-y-4">
             {error ? (
-              <div className="flex items-start gap-2 rounded-[var(--ui-radius)] border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+              <div className="flex items-start gap-2 rounded-[var(--ui-radius)] border border-danger/35 bg-danger/10 px-3 py-2 text-xs text-danger">
                 <AlertTriangle className="mt-0.5 size-4 shrink-0" />
                 <span>{error}</span>
               </div>
             ) : null}
 
-            <div className="grid gap-3 rounded-[var(--ui-radius)] border border-border bg-muted/20 p-3 sm:grid-cols-2">
+            <fieldset disabled={busy} className="grid gap-3 rounded-[var(--ui-radius)] border border-border bg-muted/20 p-3 sm:grid-cols-2">
               <label className="flex cursor-pointer items-center gap-2 text-xs">
                 <Switch
                   checked={form.enabled}
@@ -279,8 +319,14 @@ export function ChannelGroupSyncDialog({
                     id="cgs-priority"
                     className="h-8 text-xs"
                     type="number"
+                    min={0}
+                    max={1000}
                     value={form.priority}
-                    onChange={(e) => setForm((prev) => ({ ...prev, priority: Number(e.target.value) || 10 }))}
+                    onChange={(e) => {
+                      const raw = e.target.value
+                      const num = raw === "" ? 0 : Number(raw)
+                      setForm((prev) => ({ ...prev, priority: Number.isFinite(num) ? Math.max(0, num) : 0 }))
+                    }}
                   />
                 </div>
                 <div className="space-y-1">
@@ -289,8 +335,14 @@ export function ChannelGroupSyncDialog({
                     id="cgs-concurrency"
                     className="h-8 text-xs"
                     type="number"
+                    min={1}
+                    max={200}
                     value={form.concurrency}
-                    onChange={(e) => setForm((prev) => ({ ...prev, concurrency: Number(e.target.value) || 10 }))}
+                    onChange={(e) => {
+                      const raw = e.target.value
+                      const num = raw === "" ? 1 : Number(raw)
+                      setForm((prev) => ({ ...prev, concurrency: Number.isFinite(num) ? Math.max(1, num) : 1 }))
+                    }}
                   />
                 </div>
                 <div className="space-y-1">
@@ -351,25 +403,34 @@ export function ChannelGroupSyncDialog({
                 />
                 <span>自动清理上游已删除分组的孤儿密钥（同时停用并解绑对应 Sub2API 账号）</span>
               </label>
-            </div>
+            </fieldset>
 
             {result ? (
               <div className="space-y-2 rounded-[var(--ui-radius)] border border-border p-3 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-medium">最近结果：扫描 {result.scanned_groups} 个分组，已覆盖 {result.covered_groups}，缺失 {result.new_groups}，成功 {result.provisioned}，失败 {result.failed}，跳过 {result.skipped}，孤儿密钥 {result.orphan_keys ?? 0}，已清理 {result.deleted_keys ?? 0}</span>
+                  <span className="font-medium">最近结果：扫描 {result.scanned_groups ?? 0} 个分组，已覆盖 {result.covered_groups ?? 0}，缺失 {result.new_groups ?? 0}，成功 {result.provisioned ?? 0}，失败 {result.failed ?? 0}，跳过 {result.skipped ?? 0}，孤儿密钥 {result.orphan_keys ?? 0}，已清理 {result.deleted_keys ?? 0}</span>
                   <span className="text-muted-foreground">{result.dry_run ? "预览" : "已执行"}</span>
                 </div>
                 {result.skipped_reason === "write_disabled" ? (
                   <p className="text-warning">写锁已开启，定时任务已跳过；请解除写锁后执行。</p>
                 ) : null}
-                {result.items.length > 0 ? (
+                {(result.warnings?.length ?? 0) > 0 ? (
+                  <div className="space-y-1 rounded bg-warning/10 px-2.5 py-1.5 text-[11px] text-warning">
+                    {(result.warnings ?? []).map((w, idx) => (
+                      <p key={`warn-${idx}`}>{w}</p>
+                    ))}
+                  </div>
+                ) : null}
+                {(result.items?.length ?? 0) > 0 ? (
                   <div className="max-h-48 space-y-1 overflow-y-auto">
-                    {result.items.map((item, idx) => (
+                    {(result.items ?? []).map((item, idx) => (
                       <div key={`${item.upstream_group_name}-${idx}`} className="flex items-start gap-2 rounded bg-muted/30 px-2 py-1">
                         <span className={cn(
                           "mt-0.5 shrink-0 rounded px-1.5 py-0.5 text-[10px]",
-                          item.status === "provisioned" && "bg-emerald-500/15 text-emerald-600",
-                          item.status === "failed" && "bg-destructive/15 text-destructive",
+                          item.status === "provisioned" && "bg-success/15 text-success",
+                          item.status === "deleted" && "bg-success/15 text-success",
+                          item.status === "orphan_key" && "bg-warning/15 text-warning",
+                          item.status === "failed" && "bg-danger/15 text-danger",
                           item.status === "skipped" && "bg-muted text-muted-foreground",
                           item.status === "planned" && "bg-primary/15 text-primary",
                         )}>
@@ -378,8 +439,8 @@ export function ChannelGroupSyncDialog({
                         <div className="min-w-0 flex-1">
                           <div className="truncate font-medium">{item.upstream_group_name}{item.ratio ? ` · 倍率 ${item.ratio}` : ""}</div>
                           <div className="truncate text-[11px] text-muted-foreground">
-                            {item.status === "failed" || item.status === "skipped"
-                              ? item.reason
+                            {item.status === "failed" || item.status === "skipped" || item.status === "orphan_key" || item.status === "deleted"
+                              ? item.reason || item.key_name || ""
                               : `${item.key_name || ""}${item.sub2api_account_id ? ` → 账号 #${item.sub2api_account_id}` : ""}`}
                           </div>
                         </div>
@@ -407,12 +468,19 @@ export function ChannelGroupSyncDialog({
             {saving ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
             保存策略
           </Button>
-          <Button type="button" size="sm" disabled={busy} onClick={() => void runReconcile(true)}>
+          <Button
+            type="button"
+            size="sm"
+            disabled={busy || !canWrite}
+            title={!canWrite ? workspace?.write_disabled_reason || "当前处于只读保护模式" : undefined}
+            onClick={() => void runReconcile(true)}
+          >
             {running ? <Loader2 className="size-3.5 animate-spin" /> : <Play className="size-3.5" />}
             立即执行一次
           </Button>
         </DialogFooter>
       </DialogContent>
+      {confirmDialog}
     </Dialog>
   )
 }

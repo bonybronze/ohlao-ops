@@ -35,7 +35,7 @@ func augmentSub2ModelPlazaFromKeys(ctx context.Context, d *Deps, ch *storage.Cha
 		return "name:" + strings.ToLower(strings.TrimSpace(g.Name))
 	}
 	modelKey := func(group, name string) string {
-		return group + "\x00" + strings.ToLower(strings.TrimSpace(name))
+		return strings.ToLower(strings.TrimSpace(group)) + "\x00" + strings.ToLower(strings.TrimSpace(name))
 	}
 	existing := map[string]bool{}
 	for _, item := range plaza.Items {
@@ -85,20 +85,48 @@ func augmentSub2ModelPlazaFromKeys(ctx context.Context, d *Deps, ch *storage.Cha
 		return
 	}
 
-	const workers = 6
+	const workers = 3
+	const maxAugmentGroups = 12
+	if len(targets) > maxAugmentGroups {
+		targets = targets[:maxAugmentGroups]
+	}
 	sem := make(chan struct{}, workers)
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 	for _, target := range targets {
+		if ctx.Err() != nil {
+			break
+		}
 		wg.Add(1)
 		go func(tg targetGroup) {
 			defer wg.Done()
-			sem <- struct{}{}
-			defer func() { <-sem }()
-			reqCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+			select {
+			case sem <- struct{}{}:
+				defer func() { <-sem }()
+			case <-ctx.Done():
+				return
+			}
+			reqCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
 			defer cancel()
-			plain, rErr := d.ChannelSvc.RevealAPIKey(reqCtx, ch.ID, tg.key.ID)
-			if rErr != nil || strings.TrimSpace(plain) == "" {
+			plain := normalizeChannelAPIKeySecret(ch.Type, tg.key.Key)
+			if !isPlaintextAPIKey(plain) {
+				if cached, ok := getOHLaoRevealedAPIKeyEntry(ch.ID, tg.key.ID, time.Now()); ok && isPlaintextAPIKey(cached.plain) {
+					plain = cached.plain
+				} else {
+					revealed, rErr := d.ChannelSvc.RevealAPIKey(reqCtx, ch.ID, tg.key.ID)
+					if rErr != nil || strings.TrimSpace(revealed) == "" {
+						return
+					}
+					plain = normalizeChannelAPIKeySecret(ch.Type, revealed)
+					if isPlaintextAPIKey(plain) {
+						setOHLaoRevealedAPIKeyEntry(ch.ID, tg.key.ID, ohlaoRevealedAPIKeyEntry{
+							plain:     plain,
+							expiresAt: time.Now().Add(ohlaoRevealedKeyPositiveTTL),
+						}, time.Now())
+					}
+				}
+			}
+			if !isPlaintextAPIKey(plain) {
 				return
 			}
 			modelIDs, lErr := fetchUpstreamModelsList(reqCtx, tg.plat, ch.SiteURL, plain)
@@ -144,8 +172,14 @@ func augmentSub2ModelPlazaFromKeys(ctx context.Context, d *Deps, ch *storage.Cha
 			}
 			if added > 0 {
 				plaza.Models = len(plaza.Items)
-				if plaza.Groups < len(groups) {
-					plaza.Groups = len(groups)
+				distinctGroups := map[string]struct{}{}
+				for _, it := range plaza.Items {
+					if gn := strings.ToLower(strings.TrimSpace(it.GroupName)); gn != "" {
+						distinctGroups[gn] = struct{}{}
+					}
+				}
+				if len(distinctGroups) > plaza.Groups {
+					plaza.Groups = len(distinctGroups)
 				}
 			}
 			mu.Unlock()

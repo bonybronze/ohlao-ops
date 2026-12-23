@@ -125,11 +125,12 @@ func refreshChannelUpstreamGroupCatalog(ctx context.Context, d *Deps, ch storage
 			UpdatedAt:    now,
 		})
 	}
+	if len(rows) == 0 {
+		// Fail-safe: never wipe the cached upstream group catalog on an empty
+		// upstream response (transient glitch or permission issue).
+		return nil
+	}
 	return d.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		// Older schema versions created a unique index on (channel_id, group_id).
-		// Some upstream connectors return group_id=0 for several named groups, so
-		// drop that legacy unique index before replacing the catalog rows.
-		_ = tx.Exec("DROP INDEX IF EXISTS idx_ohlao_upstream_group_ch_gid").Error
 		var existing []storage.OHLaoUpstreamGroupSnapshot
 		if err := tx.Where("channel_id = ?", ch.ID).Find(&existing).Error; err != nil {
 			return err
@@ -301,11 +302,17 @@ func enrichSchedulerUpstreamStatus(ctx context.Context, d *Deps, items []ohlaoSc
 			if !t.IsZero() {
 				acc.UpstreamVerifiedAt = &t
 			}
-			oldName := strings.TrimSpace(row.PreviousName)
-			if oldName == "" {
+			oldName := ""
+			// Only report "renamed" when the key's recorded group name differs
+			// from the current catalog name, or when the key was created before
+			// the rename and still matches PreviousName. Newly created keys whose
+			// recordedName already equals currentName must report "exists".
+			if recordedName != "" && currentName != "" && !strings.EqualFold(recordedName, currentName) {
 				oldName = recordedName
+			} else if recordedName == "" && strings.TrimSpace(row.PreviousName) != "" && !strings.EqualFold(strings.TrimSpace(row.PreviousName), currentName) {
+				oldName = strings.TrimSpace(row.PreviousName)
 			}
-			if currentName != "" && oldName != "" && currentName != oldName {
+			if currentName != "" && oldName != "" && !strings.EqualFold(currentName, oldName) {
 				// Group ID still resolves, but the upstream group was renamed. The
 				// key/account was originally provisioned for the old name, so
 				// reporting a plain "exists" hides a real drift (renamed groups
@@ -369,7 +376,7 @@ func ohlaoVerifyUpstreamStatus(c *gin.Context, d *Deps) {
 			fail(c, http.StatusBadRequest, errors.New("invalid channel_id"))
 			return
 		}
-		ch, err := d.Channels.FindByID(uint(id))
+		ch, err := d.Channels.ForInstance(contextOwner(ctx)).FindByID(uint(id))
 		if err != nil {
 			fail(c, http.StatusNotFound, err)
 			return
@@ -416,6 +423,8 @@ func ohlaoVerifyUpstreamStatus(c *gin.Context, d *Deps) {
 				cancel()
 				if err != nil {
 					item.Error = err.Error()
+				} else if len(groups) == 0 {
+					item.Error = "上游返回空分组列表，已保留上次分组快照"
 				} else {
 					item.GroupCount = len(groups)
 					if saveErr := refreshChannelUpstreamGroupCatalog(ctx, d, job.ch, groups); saveErr != nil {

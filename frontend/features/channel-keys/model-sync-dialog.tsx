@@ -57,7 +57,13 @@ export function ModelSyncDialog({ onClose, groupId, groupName, keyItem }: Props)
             if (!fresh || fresh.version !== account.version) throw new Error("模型配置已变化，请重新打开密钥")
             if (fresh.error) throw new Error(fresh.error)
             const copy = new Map(draft)
-            fillModels(copy, fresh, (data.can_edit ? fresh.upstream_models : fresh.added_models) ?? [], true)
+            const removedByUser = new Set(
+              Object.keys(account.current_mapping ?? {}).filter(name => !draft.has(name)),
+            )
+            const candidates = ((data.can_edit ? fresh.upstream_models : fresh.added_models) ?? []).filter(
+              name => !removedByUser.has(name),
+            )
+            fillModels(copy, fresh, candidates, true)
             added += copy.size - draft.size
             next.set(account.account_id, copy)
           }
@@ -74,9 +80,16 @@ export function ModelSyncDialog({ onClose, groupId, groupName, keyItem }: Props)
       }
       setResult(data)
     } catch (e) {
-      if (!ctrl.signal.aborted) setError(selections
-        ? `写入结果未确认，请重新检查后再操作。${(e as Error).message}`
-        : `${discover ? "同步失败" : "读取失败"}：${(e as Error).message}`)
+      if (!ctrl.signal.aborted) {
+        const status = (e as { status?: number })?.status
+        const msg = (e as Error).message
+        if (selections) {
+          const deterministicReject = status === 400 || status === 403 || status === 409
+          setError(deterministicReject ? `保存被拒绝：${msg}` : `写入结果未确认，请重新检查后再操作。${msg}`)
+        } else {
+          setError(`${discover ? "同步失败" : "读取失败"}：${msg}`)
+        }
+      }
     } finally {
       if (request.current === ctrl) {
         request.current = null
@@ -147,7 +160,7 @@ export function ModelSyncDialog({ onClose, groupId, groupName, keyItem }: Props)
                     else next.delete(a.account_id)
                     setSelected(next)
                   }} />
-                  <button className="min-w-0 flex-1 cursor-pointer space-y-0.5 text-left" disabled={!a.version} aria-label={label(a)} onClick={() => setSelected(new Set([a.account_id]))}>
+                  <button type="button" className="min-w-0 flex-1 cursor-pointer space-y-0.5 text-left" disabled={!a.version} aria-label={label(a)} onClick={() => setSelected(new Set([a.account_id]))}>
                     <span className="block truncate text-sm font-medium" title={label(a)}>{label(a)}</span>
                     <span className="block text-xs text-muted-foreground">{a.platform} · {a.prev_count} 条{a.added_models?.length ? ` · 可新增 ${a.added_models.length}` : ""}</span>
                     {a.error && <span className="block break-words text-xs text-danger">{a.error}</span>}

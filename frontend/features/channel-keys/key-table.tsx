@@ -18,6 +18,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
+import { useConfirm } from "@/components/ui/confirm-dialog"
 import { CopyButton } from "@/components/ui/copy-button"
 import { SearchInput } from "@/components/ui/search-input"
 import { Segmented } from "@/components/ui/segmented"
@@ -96,7 +97,7 @@ export interface ChannelKeysTableCardProps {
   onOpenBulkSync: () => void
   onOpenBulkStatus: (target: "active" | "disabled") => void
   onOpenBulkDelete: () => void
-  onReloadWorkspace: () => void
+  onReloadWorkspace: () => void | Promise<void>
 }
 
 /**
@@ -144,6 +145,7 @@ export function ChannelKeysTableCard({
   onReloadWorkspace,
 }: ChannelKeysTableCardProps) {
   const [maintenanceBusy, setMaintenanceBusy] = useState<string | null>(null)
+  const { confirm, dialog: confirmDialog } = useConfirm()
 
   async function runKeyMaintenance(action: "fill_missing" | "cleanup_orphans" | "dedupe", label: string) {
     if (!channel || !workspace?.can_write) return
@@ -171,21 +173,26 @@ export function ChannelKeysTableCard({
         return
       }
       const sample = previewItems
-        .slice(0, 10)
+        .slice(0, 8)
         .map((item) => `${item.key_id ? `#${item.key_id} ` : ""}${item.key_name || "(新建)"}${item.group ? ` · ${item.group}` : ""}`)
-        .join("\n")
-      const more = previewItems.length > 10 ? `\n…共 ${previewItems.length} 项` : ""
-      const confirmText = `${label}预览：\n${sample}${more}\n\n确认执行？`
-      if (!window.confirm(confirmText)) return
+        .join("；")
+      const more = previewItems.length > 8 ? `…共 ${previewItems.length} 项` : ""
+      const ok = await confirm({
+        title: `确认执行「${label}」？`,
+        description: `预览共 ${previewItems.length} 项：${sample}${more}`,
+        confirmLabel: "确认执行",
+        destructive: action === "cleanup_orphans" || action === "dedupe",
+      })
+      if (!ok) return
       const result = await apiFetch<MaintenanceResult>(`/channels/${channel.id}/keys-workspace/maintenance`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action, dry_run: false }),
       })
-      if (result.failed > 0) {
-        toast.warning(`${label}完成：删除 ${result.deleted}，新建 ${result.created}，失败 ${result.failed}`)
+      if ((result.failed ?? 0) > 0) {
+        toast.warning(`${label}完成：删除 ${result.deleted ?? 0}，新建 ${result.created ?? 0}，失败 ${result.failed ?? 0}`)
       } else {
-        toast.success(`${label}完成：删除 ${result.deleted}，新建 ${result.created}`)
+        toast.success(`${label}完成：删除 ${result.deleted ?? 0}，新建 ${result.created ?? 0}`)
       }
       await onReloadWorkspace()
     } catch (err) {
@@ -242,7 +249,7 @@ export function ChannelKeysTableCard({
         />
       </div>
 
-      {channel && workspace ? (
+      {!newAPI && channel && workspace ? (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-muted/20 px-4 py-2 text-xs">
           <span className="text-muted-foreground">
             Key 维护：同组重复 {workspace.summary.duplicate_group_keys ?? 0} · 缺 Key 分组 {workspace.summary.missing_group_count ?? 0} · 失效/孤儿 Key {workspace.summary.orphan_group_keys ?? 0}
@@ -769,6 +776,7 @@ export function ChannelKeysTableCard({
           </div>
         )}
       </CardContent>
+      {confirmDialog}
     </Card>
   )
 }

@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useId, useState } from "react"
 import { ArrowRight, Check, ChevronDown, CircleCheck, Pencil, Shuffle, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -26,6 +26,9 @@ export function ModelEditor({ rows, canEdit, canApply, update, onDiscover, disco
   const [target, setTarget] = useState("")
   const [editing, setEditing] = useState<{ source: string; target: string }>()
   const [message, setMessage] = useState("")
+  const customInputId = useId()
+  const targetListId = useId()
+  const aliasSourceSet = new Set(aliases.map(m => m.source))
   const options = new Set(rows.flatMap(({ account }) => modelOptions(account, canEdit)))
   const matches = [...options].filter(name => name.toLowerCase().includes(query.trim().toLowerCase()) && !name.includes("*"))
   const accounts = rows.length
@@ -54,9 +57,11 @@ export function ModelEditor({ rows, canEdit, canApply, update, onDiscover, disco
   function saveMapping() {
     const from = source.trim(), to = target.trim()
     if (!from || !to) return
+    if (from === to) return setMessage("请求模型与实际模型相同时，请在「模型白名单」中添加。")
     if (from.slice(0, -1).includes("*")) return setMessage("请求模型的通配符 * 只能放在末尾。")
     if (to.includes("*")) return setMessage("实际模型不能包含通配符 *。")
     if (from !== editing?.source && aliases.some(m => m.source === from)) return setMessage("该请求模型已有映射，请编辑已有条目。")
+    if (from !== editing?.source && whitelist.has(from)) return setMessage("该模型已在白名单中，请先在白名单移除后再配置映射。")
     update(draft => {
       if (editing && draft.get(editing.source)?.target !== editing.target) return
       if (editing) draft.delete(editing.source)
@@ -95,7 +100,7 @@ export function ModelEditor({ rows, canEdit, canApply, update, onDiscover, disco
           {[...whitelist].map(([name, count]) => <div key={name} className="flex min-w-0 items-center gap-1 rounded bg-muted px-2 text-xs">
             <span className="min-w-0 flex-1 truncate py-1.5" title={name}>{name}</span>{fraction(count)}
             {canApply && (canEdit || rows.some(r => r.draft.get(name)?.upstream)) &&
-              <button className="cursor-pointer p-1 hover:text-danger" aria-label={`移除 ${name}`} onClick={() => canEdit ? remove(name, name) : update(d => { if (d.get(name)?.upstream) d.delete(name) })}><X className="size-3.5" /></button>}
+              <button type="button" className="cursor-pointer p-1 hover:text-danger" aria-label={`移除 ${name}`} onClick={() => canEdit ? remove(name, name) : update(d => { if (d.get(name)?.upstream) d.delete(name) })}><X className="size-3.5" /></button>}
           </div>)}
           {!whitelist.size && <span className="col-span-full py-2 text-center text-xs text-muted-foreground">{aliases.length ? "暂无同名模型，另有模型映射" : "当前映射为空，使用平台默认规则"}</span>}
         </div>
@@ -108,8 +113,10 @@ export function ModelEditor({ rows, canEdit, canApply, update, onDiscover, disco
             {!matches.length && <p className="p-2 text-xs text-muted-foreground">没有匹配的模型</p>}
             {matches.map(name => {
               const checked = whitelist.has(name)
-              return <button key={name} aria-pressed={checked} disabled={!canApply || (!canEdit && checked && !rows.some(r => r.draft.get(name)?.upstream))}
-                className="flex w-full cursor-pointer items-center gap-2 rounded p-1.5 text-left text-xs hover:bg-muted disabled:cursor-default"
+              const hasAlias = aliasSourceSet.has(name)
+              const disabled = hasAlias || !canApply || (!canEdit && checked && !rows.some(r => r.draft.get(name)?.upstream))
+              return <button type="button" key={name} aria-pressed={checked} disabled={disabled}
+                className="flex w-full cursor-pointer items-center gap-2 rounded p-1.5 text-left text-xs hover:bg-muted disabled:cursor-default disabled:opacity-60"
                 onClick={() => update((draft, account) => {
                   if (checked) {
                     const value = draft.get(name)
@@ -120,7 +127,8 @@ export function ModelEditor({ rows, canEdit, canApply, update, onDiscover, disco
                   }
                 })}>
                 <span className={cn("size-4 shrink-0 rounded border", checked && "border-brand text-brand")}>{checked && <Check className="size-3.5" />}</span>
-                <span className="break-all">{name}</span>
+                <span className="min-w-0 flex-1 break-all">{name}</span>
+                {hasAlias && <span className="shrink-0 rounded bg-muted px-1 text-[10px] text-muted-foreground">已映射</span>}
               </button>
             })}
           </div>
@@ -139,9 +147,9 @@ export function ModelEditor({ rows, canEdit, canApply, update, onDiscover, disco
         }}>清除所有模型</Button>}
       </div>}
       {canEdit && <div className="space-y-1.5">
-        <label className="text-sm font-medium" htmlFor="custom-model">自定义模型名称</label>
+        <label className="text-sm font-medium" htmlFor={customInputId}>自定义模型名称</label>
         <div className="flex gap-2">
-          <Input id="custom-model" value={custom} placeholder="输入自定义模型名称" onChange={e => setCustom(e.target.value)}
+          <Input id={customInputId} value={custom} placeholder="输入自定义模型名称" onChange={e => setCustom(e.target.value)}
             onKeyDown={e => { if (e.key === "Enter" && !e.nativeEvent.isComposing) addCustom() }} />
           <Button variant="secondary" disabled={!custom.trim()} onClick={addCustom}>填入</Button>
         </div>
@@ -151,9 +159,9 @@ export function ModelEditor({ rows, canEdit, canApply, update, onDiscover, disco
         <div className="flex items-center gap-1.5">
           <Input aria-label="请求模型" placeholder="请求模型" value={source} onChange={e => setSource(e.target.value)} />
           <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
-          <Input aria-label="实际模型" placeholder="实际模型" value={target} list="model-targets" onChange={e => setTarget(e.target.value)}
+          <Input aria-label="实际模型" placeholder="实际模型" value={target} list={targetListId} onChange={e => setTarget(e.target.value)}
             onKeyDown={e => { if (e.key === "Enter" && !e.nativeEvent.isComposing) saveMapping() }} />
-          <datalist id="model-targets">{[...options].map(m => <option key={m} value={m} />)}</datalist>
+          <datalist id={targetListId}>{[...options].map(m => <option key={m} value={m} />)}</datalist>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <span className="mr-auto text-xs text-muted-foreground">请求模型支持末尾 * 通配符</span>

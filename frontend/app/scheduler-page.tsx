@@ -114,7 +114,7 @@ export default function SchedulerPage() {
   const [scheduleSavingID, setScheduleSavingID] = useState<number | null>(null)
   const [rateGuardSavingID, setRateGuardSavingID] = useState<number | null>(null)
   const [busyLockGroupID, setBusyLockGroupID] = useState<number | null>(null)
-  const [manageGroup, setManageGroup] = useState<OHLaoSchedulerGroup | null>(null)
+  const [manageGroupID, setManageGroupID] = useState<number | null>(null)
   const [verifyingUpstream, setVerifyingUpstream] = useState(false)
   const [deletingAccountID, setDeletingAccountID] = useState<number | null>(null)
   const [economicsRows, setEconomicsRows] = useState<OHLaoGroupEconomicsRow[]>([])
@@ -487,7 +487,8 @@ export default function SchedulerPage() {
       } else {
         toast.success(`已校验 ${res.channels?.length ?? 0} 个渠道的上游分组状态`)
       }
-      await snapshot.refetch()
+      await Promise.all([snapshot.refetch(), loadEconomics()])
+      refreshGlobal()
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "校验上游状态失败")
     } finally {
@@ -496,18 +497,19 @@ export default function SchedulerPage() {
   }
 
   async function handleDeleteAccount(account: OHLaoSchedulerAccount) {
-    if (
-      !window.confirm(
-        `确认删除 Sub2API 账号「${account.name}」(#${account.id})？\n删除后不可恢复，账号将不再参与任何分组调度。`,
-      )
-    ) {
-      return
-    }
+    const ok = await confirm({
+      title: `彻底删除 Sub2API 账号「${account.name}」？`,
+      description: `账号 #${account.id} 删除后不可恢复，将不再参与任何分组调度。`,
+      confirmLabel: "彻底删除",
+      destructive: true,
+    })
+    if (!ok) return
     setDeletingAccountID(account.id)
     try {
       await apiFetch(`/ohlao/scheduler/accounts/${account.id}/delete`, { method: "POST" })
       toast.success(`已删除账号「${account.name}」`)
-      await snapshot.refetch()
+      await Promise.all([snapshot.refetch(), loadEconomics(), rateMonitor.forceRefetchNow()])
+      refreshGlobal()
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "删除账号失败")
     } finally {
@@ -721,7 +723,7 @@ export default function SchedulerPage() {
             onToggleRateGuardExemption={toggleRateGuardExemption}
             groupCheck={groupCheck}
             onCheckGroupAccounts={(group) => void checkGroupAccounts(group)}
-            onManageGroupAccounts={(group) => setManageGroup(group)}
+            onManageGroupAccounts={(group) => setManageGroupID(group.id)}
             onDeleteAccount={(account) => void handleDeleteAccount(account)}
             deletingAccountID={deletingAccountID}
             rateByKey={rateByKey}
@@ -738,14 +740,16 @@ export default function SchedulerPage() {
         onRun={(group) => void checkGroupAccounts(group)}
       />
       <GroupAccountManagerDialog
-        open={manageGroup !== null}
+        open={manageGroupID !== null}
         onOpenChange={(open) => {
-          if (!open) setManageGroup(null)
+          if (!open) setManageGroupID(null)
         }}
-        group={manageGroup}
+        group={manageGroupID !== null ? (snapshot.data?.groups ?? []).find((g) => g.id === manageGroupID) ?? null : null}
         accounts={snapshot.data?.items ?? []}
+        canWrite={canWrite}
         onChanged={async () => {
-          await snapshot.refetch()
+          await Promise.all([snapshot.refetch(), loadEconomics(), rateMonitor.forceRefetchNow()])
+          refreshGlobal()
         }}
       />
       {dialog}

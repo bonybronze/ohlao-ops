@@ -11,7 +11,7 @@ func TestNormalizeChannelGroupSyncPolicy(t *testing.T) {
 		Enabled:      true,
 		Mode:         "invalid",
 		GroupPattern: `(?i)^gpt`,
-		Platform:     " ATO ",
+		Platform:     " AUTO ",
 		BaseURL:      "https://example.com/v1/",
 		GroupIDs:     []int64{7, 7, 0, -1, 3},
 		Priority:     -5,
@@ -24,8 +24,8 @@ func TestNormalizeChannelGroupSyncPolicy(t *testing.T) {
 	if p.ChannelID != 12 || p.Mode != channelGroupSyncModeObserve {
 		t.Fatalf("unexpected identity/mode: %+v", p)
 	}
-	if p.Platform != "auto" && p.Platform != "ato" {
-		t.Fatalf("unexpected platform %q", p.Platform)
+	if p.Platform != "" {
+		t.Fatalf("expected auto platform normalized to empty string, got %q", p.Platform)
 	}
 	if p.BaseURL != "https://example.com/v1" {
 		t.Fatalf("unexpected base url %q", p.BaseURL)

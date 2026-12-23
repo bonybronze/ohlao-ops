@@ -137,6 +137,7 @@ const presets: Record<string, readonly string[]> = {
 }
 
 export function platformModels(platform: string): readonly string[] {
-  const key = platform === "anthropic" ? "claude" : platform === "grok" ? "xai" : platform === "kimi" ? "moonshot" : platform
+  const norm = (platform || "").trim().toLowerCase()
+  const key = norm === "anthropic" ? "claude" : norm === "grok" ? "xai" : norm === "kimi" ? "moonshot" : norm
   return Object.hasOwn(presets, key) ? presets[key] : []
 }

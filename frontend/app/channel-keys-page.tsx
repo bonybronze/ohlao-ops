@@ -1217,7 +1217,7 @@ function ChannelKeyWorkspace() {
         refreshDisabled={!selectedChannelID || !selectedChannelSupportsKeys}
         actions={
           <>
-            {isMainInstance ? (
+            {isMainInstance && workspace?.sub2api_connected ? (
               <Button
                 type="button"
                 variant="outline"
@@ -1328,7 +1328,7 @@ function ChannelKeyWorkspace() {
         onOpenBulkSync={openBulkSyncDialog}
         onOpenBulkStatus={openBulkStatusDialog}
         onOpenBulkDelete={openBulkDeleteDialog}
-        onReloadWorkspace={() => selectedChannelID && void loadWorkspace(selectedChannelID, false)}
+        onReloadWorkspace={() => (selectedChannelID ? loadWorkspace(selectedChannelID, false) : undefined)}
       />
       )}
 
