@@ -430,6 +430,11 @@ func getChannelKeysWorkspace(c *gin.Context, d *Deps) {
 	duplicateGroupKeys := 0
 	seenGroupKeys := map[string]bool{}
 	for _, item := range items {
+		// Orphan/ungrouped keys are tracked by their own counters; do not also
+		// count two orphan keys from the same deleted group as live duplicates.
+		if item.UpstreamGroupStatus == "removed" || item.UpstreamGroupStatus == "ungrouped" {
+			continue
+		}
 		groupKey := channelKeyGroupIdentity(item.APIKey)
 		if groupKey == "" {
 			continue
