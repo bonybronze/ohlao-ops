@@ -1433,7 +1433,7 @@ const DEMO_SYSTEM_CONFIG_RESPONSE: SystemConfigResponse = {
     },
     upstream: {
       timeoutSeconds: 20,
-      userAgent: "OPS/2.2.0",
+      userAgent: "OPS/2.3.0",
       multiInstanceMonitoringEnabled: true,
       collectorRequireSecureLink: true,
     },
@@ -1496,6 +1496,19 @@ function demoModelSync({ dry_run, group_id, fetch_upstream, selections = [] }: {
 }
 
 const demoGroupSyncPolicies = new Map<number, Record<string, unknown>>()
+const demoLocalGroups: Array<{
+  id: number
+  name: string
+  description: string
+  platform: string
+  rate_multiplier: number
+  status: string
+}> = [
+  { id: 1, name: "Claude-Pro", description: "主力 Claude 销售组", platform: "anthropic", rate_multiplier: 1.0, status: "active" },
+  { id: 2, name: "OpenAI-Flagship", description: "主力 OpenAI 销售组", platform: "openai", rate_multiplier: 1.0, status: "active" },
+  { id: 3, name: "Gemini-2.5-Pro", description: "Gemini 销售组", platform: "gemini", rate_multiplier: 0.9, status: "active" },
+]
+let demoLocalGroupNextID = 4
 
 function getDemoGroupSyncPolicy(channelID: number) {
   return demoGroupSyncPolicies.get(channelID) ?? {
@@ -1503,12 +1516,16 @@ function getDemoGroupSyncPolicy(channelID: number) {
     enabled: false,
     mode: "observe",
     group_pattern: "",
+    group_names: [],
+    interval_minutes: 0,
+    auto_rename_keys: false,
+    auto_cleanup_stale_accounts: false,
     platform: "auto",
     base_url: "",
     group_ids: [1],
     priority: 10,
     concurrency: 10,
-    key_prefix: "ops",
+    key_prefix: "",
     confirm_mixed_channel_risk: false,
     auto_delete_orphan_keys: false,
     last_result: null,
@@ -1585,6 +1602,9 @@ export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}
       orphan_keys: 0,
       deleted_keys: 0,
       provisioned: 0,
+      keys_renamed: 0,
+      accounts_renamed: 0,
+      stale_accounts_deleted: 0,
       failed: 0,
       skipped: 1,
       warnings: [],
@@ -1592,8 +1612,8 @@ export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}
         {
           upstream_group_name: "openai-vip",
           ratio: 0.8,
-          status: "skipped",
-          reason: "上游分组已有密钥但尚未接入 Sub2API（演示模式）",
+          status: "planned",
+          reason: "上游分组已有密钥但尚未接入 Sub2API；执行时将直接复用（演示模式）",
         },
       ],
       ran_at: new Date().toISOString(),
@@ -1609,11 +1629,55 @@ export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}
       duplicate_keys: 0,
       orphan_keys: 0,
       missing_groups: 0,
+      renameable_keys: 0,
+      stale_accounts: 0,
       deleted: 0,
       created: 0,
+      renamed: 0,
+      accounts_renamed: 0,
+      deleted_accounts: 0,
       failed: 0,
       items: [],
     } as T
+  }
+  if (pathname === "/ohlao/groups") {
+    if (method === "GET") {
+      return [...demoLocalGroups] as T
+    }
+    if (method === "POST") {
+      const body = typeof options.body === "string" ? (JSON.parse(options.body) as Record<string, unknown>) : {}
+      const created = {
+        id: demoLocalGroupNextID++,
+        name: String(body.name || "New-Group"),
+        description: String(body.description || ""),
+        platform: String(body.platform || "openai"),
+        rate_multiplier: Number(body.rate_multiplier ?? 1),
+        status: String(body.status || "active"),
+      }
+      demoLocalGroups.push(created)
+      return created as T
+    }
+  }
+  const localGroupItemMatch = pathname.match(/^\/ohlao\/groups\/(\d+)$/)
+  if (localGroupItemMatch) {
+    const gid = Number(localGroupItemMatch[1])
+    const idx = demoLocalGroups.findIndex((g) => g.id === gid)
+    if (method === "PUT" && idx >= 0) {
+      const body = typeof options.body === "string" ? (JSON.parse(options.body) as Record<string, unknown>) : {}
+      demoLocalGroups[idx] = {
+        ...demoLocalGroups[idx],
+        name: body.name != null ? String(body.name) : demoLocalGroups[idx].name,
+        description: body.description != null ? String(body.description) : demoLocalGroups[idx].description,
+        platform: body.platform != null ? String(body.platform) : demoLocalGroups[idx].platform,
+        rate_multiplier: body.rate_multiplier != null ? Number(body.rate_multiplier) : demoLocalGroups[idx].rate_multiplier,
+        status: body.status != null ? String(body.status) : demoLocalGroups[idx].status,
+      }
+      return demoLocalGroups[idx] as T
+    }
+    if (method === "DELETE" && idx >= 0) {
+      demoLocalGroups.splice(idx, 1)
+      return { ok: true, id: gid } as T
+    }
   }
   if (pathname === "/ohlao/upstream-status/verify" && method === "POST") {
     return {
@@ -1673,8 +1737,8 @@ export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}
       name: "ops",
       title: "OPS",
       author: "ops",
-      version: "2.2.0",
-      latest_version: "2.2.0",
+      version: "2.3.0",
+      latest_version: "2.3.0",
       update_available: false,
       can_self_update: false,
       repo_url: "https://github.com/margetrp-hub/ohlao-ops",
@@ -1685,7 +1749,7 @@ export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}
     const caps: SystemCapabilities = {
       app_title: "OPS",
       show_instance_overview: false,
-      version: "2.2.0",
+      version: "2.3.0",
       database_driver: "postgres",
       auth_enabled: true,
       sub2api_configured: true,

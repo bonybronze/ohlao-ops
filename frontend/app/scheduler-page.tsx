@@ -81,6 +81,7 @@ import {
 } from "@/features/scheduler/account-views"
 import { SchedulerGroupSectionsPanel } from "@/features/scheduler/group-sections-panel"
 import { GroupAccountManagerDialog } from "@/features/scheduler/group-account-manager-dialog"
+import { LocalGroupManagerDialog } from "@/features/scheduler/local-group-manager-dialog"
 import { GroupRateMonitorPanel } from "@/features/operations/rate-monitor-panel"
 
 const ChannelAPIKeysDialog = lazy(() =>
@@ -115,6 +116,7 @@ export default function SchedulerPage() {
   const [rateGuardSavingID, setRateGuardSavingID] = useState<number | null>(null)
   const [busyLockGroupID, setBusyLockGroupID] = useState<number | null>(null)
   const [manageGroupID, setManageGroupID] = useState<number | null>(null)
+  const [localGroupManagerOpen, setLocalGroupManagerOpen] = useState(false)
   const [verifyingUpstream, setVerifyingUpstream] = useState(false)
   const [deletingAccountID, setDeletingAccountID] = useState<number | null>(null)
   const [economicsRows, setEconomicsRows] = useState<OHLaoGroupEconomicsRow[]>([])
@@ -587,6 +589,18 @@ export default function SchedulerPage() {
               variant="outline"
               size="sm"
               className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+              disabled={!queriesEnabled}
+              onClick={() => setLocalGroupManagerOpen(true)}
+              title="查询、新建、修改名称/倍率/状态或删除本地 Sub2API 销售分组"
+            >
+              <Layers3 className="size-3.5" />
+              本地分组管理
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
               disabled={verifyingUpstream || !queriesEnabled}
               onClick={() => void handleVerifyUpstreamStatus()}
               title="立即拉取所有上游渠道的分组目录，更新账号的上游分组存在/已删除状态"
@@ -747,6 +761,16 @@ export default function SchedulerPage() {
         group={manageGroupID !== null ? (snapshot.data?.groups ?? []).find((g) => g.id === manageGroupID) ?? null : null}
         accounts={snapshot.data?.items ?? []}
         canWrite={canWrite}
+        onChanged={async () => {
+          await Promise.all([snapshot.refetch(), loadEconomics(), rateMonitor.forceRefetchNow()])
+          refreshGlobal()
+        }}
+      />
+      <LocalGroupManagerDialog
+        open={localGroupManagerOpen}
+        onOpenChange={setLocalGroupManagerOpen}
+        canWrite={canWrite}
+        accounts={snapshot.data?.items ?? []}
         onChanged={async () => {
           await Promise.all([snapshot.refetch(), loadEconomics(), rateMonitor.forceRefetchNow()])
           refreshGlobal()

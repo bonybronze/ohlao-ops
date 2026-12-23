@@ -104,6 +104,10 @@ func (a *channelKeysAdminStub) UpdateAccountGroups(_ context.Context, _ int64, g
 	return &sub2api.AdminAccount{ID: 701, Name: "XT · VIP", Platform: "openai", Status: "active", GroupIDs: groupIDs}, nil
 }
 
+func (a *channelKeysAdminStub) RenameAccount(_ context.Context, accountID int64, name string) (*sub2api.AdminAccount, error) {
+	return &sub2api.AdminAccount{ID: accountID, Name: name, Platform: "openai", Status: "active"}, nil
+}
+
 func (a *channelKeysAdminStub) SetAccountStatus(_ context.Context, accountID int64, status string, groupIDs *[]int64) (*sub2api.AdminAccount, error) {
 	a.statusCalls = append(a.statusCalls, struct {
 		accountID int64

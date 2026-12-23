@@ -1,14 +1,22 @@
 package api
 
 import (
+	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"net/http"
+	"regexp"
 	"sort"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/bejix/upstream-ops/backend/connector"
+	"github.com/bejix/upstream-ops/backend/storage"
+	"github.com/bejix/upstream-ops/backend/sub2api"
 	"github.com/gin-gonic/gin"
+	"github.com/lib/pq"
 )
 
 type channelKeyMaintenanceInput struct {
@@ -21,6 +29,7 @@ type channelKeyMaintenanceItem struct {
 	Action     string  `json:"action"`
 	KeyID      int64   `json:"key_id,omitempty"`
 	KeyName    string  `json:"key_name,omitempty"`
+	NewName    string  `json:"new_name,omitempty"`
 	Group      string  `json:"group,omitempty"`
 	Status     string  `json:"status"`
 	Reason     string  `json:"reason,omitempty"`
@@ -28,16 +37,169 @@ type channelKeyMaintenanceItem struct {
 }
 
 type channelKeyMaintenanceResponse struct {
-	Action        string                      `json:"action"`
-	DryRun        bool                        `json:"dry_run"`
-	DuplicateKeys int                         `json:"duplicate_keys"`
-	OrphanKeys    int                         `json:"orphan_keys"`
-	MissingGroups int                         `json:"missing_groups"`
-	Deleted       int                         `json:"deleted"`
-	Created       int                         `json:"created"`
-	Failed        int                         `json:"failed"`
-	Items         []channelKeyMaintenanceItem `json:"items"`
-	Warnings      []string                    `json:"warnings,omitempty"`
+	Action          string                      `json:"action"`
+	DryRun          bool                        `json:"dry_run"`
+	DuplicateKeys   int                         `json:"duplicate_keys"`
+	OrphanKeys      int                         `json:"orphan_keys"`
+	MissingGroups   int                         `json:"missing_groups"`
+	RenameableKeys  int                         `json:"renameable_keys"`
+	StaleAccounts   int                         `json:"stale_accounts"`
+	Deleted         int                         `json:"deleted"`
+	Created         int                         `json:"created"`
+	Renamed         int                         `json:"renamed"`
+	AccountsRenamed int                         `json:"accounts_renamed"`
+	DeletedAccounts int                         `json:"deleted_accounts"`
+	Failed          int                         `json:"failed"`
+	Items           []channelKeyMaintenanceItem `json:"items"`
+	Warnings        []string                    `json:"warnings,omitempty"`
+}
+
+var (
+	opsChannelIDMarkerRe   = regexp.MustCompile(`(?i)\bops_channel_id=(\d+)\b`)
+	opsUpstreamKeyMarkerRe = regexp.MustCompile(`(?i)\bupstream_key_id=(\d+)\b`)
+)
+
+// parseOPSChannelOwnership parses the provenance markers written into Sub2API
+// accounts.notes by buildSub2APICreateAccountRequest.
+func parseOPSChannelOwnership(notes string) (channelID uint, upstreamKeyID int64, ok bool) {
+	m := opsChannelIDMarkerRe.FindStringSubmatch(notes)
+	if len(m) < 2 {
+		return 0, 0, false
+	}
+	cid, err := strconv.ParseUint(m[1], 10, 64)
+	if err != nil || cid == 0 {
+		return 0, 0, false
+	}
+	var kid int64
+	if km := opsUpstreamKeyMarkerRe.FindStringSubmatch(notes); len(km) >= 2 {
+		if parsed, kErr := strconv.ParseInt(km[1], 10, 64); kErr == nil && parsed > 0 {
+			kid = parsed
+		}
+	}
+	return uint(cid), kid, true
+}
+
+func loadChannelAccountNotes(ctx context.Context, db *sql.DB, accountIDs []int64) (map[int64]string, error) {
+	out := make(map[int64]string, len(accountIDs))
+	if db == nil || len(accountIDs) == 0 {
+		return out, nil
+	}
+	rows, err := db.QueryContext(
+		ctx,
+		`select id, coalesce(notes, '') from accounts where deleted_at is null and id = any($1)`,
+		pq.Array(accountIDs),
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		var notes string
+		if err := rows.Scan(&id, &notes); err != nil {
+			return nil, err
+		}
+		out[id] = notes
+	}
+	return out, rows.Err()
+}
+
+// findStaleChannelAccounts identifies Sub2API accounts whose upstream API key
+// has been deleted. It is strictly fail-closed:
+//  1. Requires a non-empty upstreamKeys slice (never flags stale on empty list).
+//  2. Requires explicit `ops_channel_id=<ch.ID>` ownership in Sub2API accounts.notes
+//     so manual, OAuth, or cross-channel accounts on the same host are never touched.
+//  3. Verifies neither upstream_key_id nor cached revealed plaintext secret matches
+//     any currently live upstream key on this channel.
+func findStaleChannelAccounts(
+	ctx context.Context,
+	subDB *sql.DB,
+	ch storage.Channel,
+	upstreamKeys []connector.APIKey,
+	accountRows []channelKeyAccountRow,
+	matchedAccountIDs map[int64]bool,
+) []channelKeyAccountRow {
+	if subDB == nil || ch.ID == 0 || len(upstreamKeys) == 0 || len(accountRows) == 0 {
+		return nil
+	}
+	unmatched := make([]channelKeyAccountRow, 0)
+	unmatchedIDs := make([]int64, 0)
+	for _, row := range accountRows {
+		if row.Baseline.ID <= 0 || matchedAccountIDs[row.Baseline.ID] {
+			continue
+		}
+		unmatched = append(unmatched, row)
+		unmatchedIDs = append(unmatchedIDs, row.Baseline.ID)
+	}
+	if len(unmatchedIDs) == 0 {
+		return nil
+	}
+	notesByID, err := loadChannelAccountNotes(ctx, subDB, unmatchedIDs)
+	if err != nil {
+		// Fail-closed: if we cannot read provenance notes, never flag accounts for deletion.
+		return nil
+	}
+	return filterStaleChannelAccountsWithNotes(ch, upstreamKeys, unmatched, notesByID, time.Now())
+}
+
+func filterStaleChannelAccountsWithNotes(
+	ch storage.Channel,
+	upstreamKeys []connector.APIKey,
+	unmatched []channelKeyAccountRow,
+	notesByID map[int64]string,
+	now time.Time,
+) []channelKeyAccountRow {
+	if ch.ID == 0 || len(upstreamKeys) == 0 || len(unmatched) == 0 {
+		return nil
+	}
+	liveKeyIDs := make(map[int64]bool, len(upstreamKeys))
+	liveSecrets := make(map[string]bool, len(upstreamKeys)*2)
+	for _, k := range upstreamKeys {
+		if k.ID > 0 {
+			liveKeyIDs[k.ID] = true
+			if cached, ok := getOHLaoRevealedAPIKeyEntry(ch.ID, k.ID, now); ok && strings.TrimSpace(cached.plain) != "" {
+				liveSecrets[strings.TrimSpace(cached.plain)] = true
+			}
+		}
+		if raw := normalizeChannelAPIKeySecret(ch.Type, k.Key); isPlaintextAPIKey(raw) {
+			liveSecrets[raw] = true
+		}
+	}
+	stale := make([]channelKeyAccountRow, 0)
+	for _, row := range unmatched {
+		ownerChannelID, ownerKeyID, ok := parseOPSChannelOwnership(notesByID[row.Baseline.ID])
+		if !ok || ownerChannelID != ch.ID {
+			continue
+		}
+		if ownerKeyID > 0 && liveKeyIDs[ownerKeyID] {
+			// Upstream key ID still exists (e.g. masked in list response).
+			continue
+		}
+		if secret := strings.TrimSpace(row.Baseline.APIKey); secret != "" && liveSecrets[secret] {
+			continue
+		}
+		stale = append(stale, row)
+	}
+	return stale
+}
+
+func resolveLiveGroupNameForKey(
+	k connector.APIKey,
+	groupByID map[int64]connector.APIKeyGroup,
+	groupByName map[string]connector.APIKeyGroup,
+) string {
+	if k.GroupID != nil && *k.GroupID > 0 {
+		if g, ok := groupByID[*k.GroupID]; ok {
+			return strings.TrimSpace(g.Name)
+		}
+		return ""
+	}
+	if name := channelKeyDisplayGroup(k); name != "" {
+		if g, ok := groupByName[strings.ToLower(name)]; ok {
+			return strings.TrimSpace(g.Name)
+		}
+	}
+	return ""
 }
 
 func channelKeyGroupIdentity(k connector.APIKey) string {
@@ -66,8 +228,10 @@ func channelKeyDisplayGroup(k connector.APIKey) string {
 
 // maintainChannelKeys performs idempotent maintenance actions on one channel's
 // upstream API keys: remove orphan keys whose upstream group disappeared,
-// deduplicate keys sharing one upstream group, and create keys for upstream
-// groups that currently have no key. dry_run=true always previews the plan.
+// deduplicate keys sharing one upstream group, create keys for upstream
+// groups that currently have no key, synchronize key/account display names,
+// and delete strictly verified OPS-owned stale local Sub2API accounts.
+// dry_run=true always previews the plan.
 func maintainChannelKeys(c *gin.Context, d *Deps) {
 	id, err := uintParam(c, "id")
 	if err != nil {
@@ -90,9 +254,9 @@ func maintainChannelKeys(c *gin.Context, d *Deps) {
 	}
 	action := strings.ToLower(strings.TrimSpace(in.Action))
 	switch action {
-	case "dedupe", "cleanup_orphans", "fill_missing", "all":
+	case "dedupe", "cleanup_orphans", "fill_missing", "sync_key_names", "cleanup_deleted_accounts", "all":
 	default:
-		fail(c, http.StatusBadRequest, errors.New("action 必须为 dedupe / cleanup_orphans / fill_missing / all"))
+		fail(c, http.StatusBadRequest, errors.New("action 必须为 dedupe / cleanup_orphans / fill_missing / sync_key_names / cleanup_deleted_accounts / all"))
 		return
 	}
 	if !in.DryRun {
@@ -118,7 +282,7 @@ func maintainChannelKeys(c *gin.Context, d *Deps) {
 		return
 	}
 	if len(groupsRaw) == 0 {
-		fail(c, http.StatusBadGateway, errors.New("上游返回空分组列表，已中止维护操作以防止误判孤儿密钥"))
+		fail(c, http.StatusServiceUnavailable, errors.New("上游返回空分组列表，已中止维护操作以防止误判孤儿密钥"))
 		return
 	}
 	upstreamKeys, err := listAllChannelAPIKeys(ctx, d, id)
@@ -140,9 +304,11 @@ func maintainChannelKeys(c *gin.Context, d *Deps) {
 
 	accountRows := []channelKeyAccountRow{}
 	subDBLoaded := false
+	var subDBRef *sql.DB
 	var subDBErr error
 	if openChannelKeysSubDB != nil {
 		if subDB, dbErr := openChannelKeysSubDB(ctx); dbErr == nil {
+			subDBRef = subDB
 			if rows, aErr := loadChannelKeyAccountRows(ctx, subDB); aErr == nil {
 				accountRows = rows
 				subDBLoaded = true
@@ -153,7 +319,7 @@ func maintainChannelKeys(c *gin.Context, d *Deps) {
 			subDBErr = dbErr
 		}
 	}
-	needsSub2LinkCheck := action == "dedupe" || action == "cleanup_orphans" || action == "all"
+	needsSub2LinkCheck := action == "dedupe" || action == "cleanup_orphans" || action == "cleanup_deleted_accounts" || action == "all"
 	if !in.DryRun && needsSub2LinkCheck && !subDBLoaded {
 		msg := "无法读取 Sub2API 账号关联关系，已中止删除/去重以防止误删线上活跃密钥"
 		if subDBErr != nil {
@@ -162,16 +328,23 @@ func maintainChannelKeys(c *gin.Context, d *Deps) {
 		fail(c, http.StatusServiceUnavailable, errors.New(msg))
 		return
 	}
+	if action == "cleanup_deleted_accounts" && len(upstreamKeys) == 0 {
+		fail(c, http.StatusServiceUnavailable, errors.New("上游返回空密钥列表，已中止清理失效本地账号以防止误删"))
+		return
+	}
+
 	keyBySecret := make(map[string]connector.APIKey, len(upstreamKeys)*2)
 	for _, k := range upstreamKeys {
 		indexAPIKeySecret(keyBySecret, k)
 	}
 	linkedByKeyID := make(map[int64][]channelKeyLinkedAccount)
+	matchedAccountIDs := make(map[int64]bool)
 	for _, row := range accountRows {
 		matchedKey, ok, _ := matchUpstreamAPIKey(row.Baseline, upstreamKeys, keyBySecret)
 		if !ok || matchedKey.ID <= 0 {
 			continue
 		}
+		matchedAccountIDs[row.Baseline.ID] = true
 		linkedByKeyID[matchedKey.ID] = append(linkedByKeyID[matchedKey.ID], channelKeyLinkedAccount{
 			ID:     row.Baseline.ID,
 			Name:   row.Baseline.Name,
@@ -245,9 +418,6 @@ func maintainChannelKeys(c *gin.Context, d *Deps) {
 	// 2) Duplicate group keys: one upstream group should have at most one key.
 	keysByGroup := map[string][]connector.APIKey{}
 	for _, k := range upstreamKeys {
-		// Orphan keys are handled exclusively by cleanup_orphans: their group
-		// id is not live, so treating them as same-group duplicates makes
-		// dedupe fail on them and double-count deletions in action=all.
 		if isUngrouped(k) || !keyMatchesAnyLiveGroup(k) {
 			continue
 		}
@@ -308,9 +478,49 @@ func maintainChannelKeys(c *gin.Context, d *Deps) {
 	}
 	resp.MissingGroups = len(missingGroups)
 
+	// 4) Rename plan: sync upstream key name + linked Sub2API account display name.
+	type renamePlanItem struct {
+		key        connector.APIKey
+		targetName string
+		keyDiff    bool
+		accountIDs []int64
+	}
+	renamePlan := []renamePlanItem{}
+	for _, k := range upstreamKeys {
+		target := resolveLiveGroupNameForKey(k, groupByID, groupByName)
+		if target == "" {
+			continue
+		}
+		keyDiff := strings.TrimSpace(k.Name) != target
+		accountIDs := []int64{}
+		expectedName := channelGroupSyncAccountName(*ch, target)
+		for _, acc := range linkedByKeyID[k.ID] {
+			if strings.TrimSpace(acc.Name) != expectedName {
+				accountIDs = append(accountIDs, acc.ID)
+			}
+		}
+		if !keyDiff && len(accountIDs) == 0 {
+			continue
+		}
+		renamePlan = append(renamePlan, renamePlanItem{
+			key:        k,
+			targetName: target,
+			keyDiff:    keyDiff,
+			accountIDs: accountIDs,
+		})
+		resp.RenameableKeys++
+	}
+
+	// 5) Strictly verified OPS-owned stale local Sub2API accounts.
+	staleAccounts := findStaleChannelAccounts(ctx, subDBRef, *ch, upstreamKeys, accountRows, matchedAccountIDs)
+	resp.StaleAccounts = len(staleAccounts)
+
 	doCleanup := action == "cleanup_orphans" || action == "all"
 	doDedupe := action == "dedupe" || action == "all"
 	doFill := action == "fill_missing" || action == "all"
+	doSyncNames := action == "sync_key_names" || action == "all"
+	// Destructive hard-deletion of stale local Sub2API accounts must be triggered explicitly, never bundled into action="all".
+	doCleanupAccounts := action == "cleanup_deleted_accounts"
 
 	runDelete := func(itemAction string, k connector.APIKey, reason string) {
 		accountIDs := linkedAccountIDs(k.ID)
@@ -359,7 +569,7 @@ func maintainChannelKeys(c *gin.Context, d *Deps) {
 			if name == "" && g.ID != nil {
 				name = fmt.Sprintf("group-%d", *g.ID)
 			}
-			keyName := fmt.Sprintf("%s · %s", ch.Name, name)
+			keyName := name
 			if prefix != "" {
 				keyName = sanitizeChannelGroupKeyName(prefix, name)
 			}
@@ -395,6 +605,102 @@ func maintainChannelKeys(c *gin.Context, d *Deps) {
 			}
 			item.Status = "created"
 			resp.Created++
+			resp.Items = append(resp.Items, item)
+		}
+	}
+
+	if doSyncNames && len(renamePlan) > 0 {
+		var adminClient sub2api.AccountAdminClient
+		if !in.DryRun {
+			var admErr error
+			adminClient, _, admErr = resolveChannelKeysAdminClient(ctx, d)
+			if admErr != nil {
+				fail(c, http.StatusServiceUnavailable, fmt.Errorf("无法连接 Sub2API 同步账号名: %w", admErr))
+				return
+			}
+		}
+		for _, plan := range renamePlan {
+			item := channelKeyMaintenanceItem{
+				Action:     "sync_key_names",
+				KeyID:      plan.key.ID,
+				KeyName:    plan.key.Name,
+				NewName:    plan.targetName,
+				Group:      plan.targetName,
+				AccountIDs: plan.accountIDs,
+				Reason:     "将 Key 名称同步为当前上游分组名称，并同步本地账号显示名",
+			}
+			if in.DryRun {
+				item.Status = "planned"
+				resp.Items = append(resp.Items, item)
+				continue
+			}
+			if plan.keyDiff {
+				newName := plan.targetName
+				if _, uErr := d.ChannelSvc.UpdateAPIKey(ctx, ch.ID, plan.key.ID, connector.APIKeyUpdateRequest{Name: &newName}); uErr != nil {
+					item.Status = "failed"
+					item.Reason = fmt.Sprintf("上游 Key 改名失败: %v", uErr)
+					resp.Failed++
+					resp.Items = append(resp.Items, item)
+					continue
+				}
+				resp.Renamed++
+			}
+			localName := channelGroupSyncAccountName(*ch, plan.targetName)
+			accountRenamed := 0
+			failReason := ""
+			for _, aid := range plan.accountIDs {
+				if _, rErr := adminClient.RenameAccount(ctx, aid, localName); rErr != nil {
+					if errors.Is(rErr, sub2api.ErrNotFound) {
+						continue
+					}
+					failReason = fmt.Sprintf("本地账号 #%d 改名失败: %v", aid, rErr)
+					break
+				}
+				accountRenamed++
+			}
+			resp.AccountsRenamed += accountRenamed
+			if failReason != "" {
+				item.Status = "failed"
+				item.Reason = failReason
+				resp.Failed++
+			} else {
+				item.Status = "renamed"
+			}
+			resp.Items = append(resp.Items, item)
+		}
+	}
+
+	if doCleanupAccounts && len(staleAccounts) > 0 {
+		var adminClient sub2api.AccountAdminClient
+		if !in.DryRun {
+			var admErr error
+			adminClient, _, admErr = resolveChannelKeysAdminClient(ctx, d)
+			if admErr != nil {
+				fail(c, http.StatusServiceUnavailable, fmt.Errorf("无法连接 Sub2API 清理失效账号: %w", admErr))
+				return
+			}
+		}
+		for _, row := range staleAccounts {
+			item := channelKeyMaintenanceItem{
+				Action:     "cleanup_deleted_accounts",
+				KeyName:    row.Baseline.Name,
+				AccountIDs: []int64{row.Baseline.ID},
+				Reason:     "该 OPS 归属账号对应的上游 Key 已不存在，从 Sub2API 删除失效账号",
+			}
+			if in.DryRun {
+				item.Status = "planned"
+				resp.Items = append(resp.Items, item)
+				continue
+			}
+			if err := adminClient.DeleteAccount(ctx, row.Baseline.ID); err != nil && !errors.Is(err, sub2api.ErrNotFound) {
+				item.Status = "failed"
+				item.Reason = err.Error()
+				resp.Failed++
+				resp.Items = append(resp.Items, item)
+				continue
+			}
+			item.Status = "deleted"
+			resp.DeletedAccounts++
 			resp.Items = append(resp.Items, item)
 		}
 	}

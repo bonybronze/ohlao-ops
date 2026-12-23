@@ -107,6 +107,8 @@ type channelKeyWorkspaceSummary struct {
 	OrphanGroupKeys    int `json:"orphan_group_keys"`
 	UngroupedKeyCount  int `json:"ungrouped_key_count"`
 	DuplicateGroupKeys int `json:"duplicate_group_keys"`
+	RenameableKeys     int `json:"renameable_keys"`
+	StaleAccounts      int `json:"stale_accounts"`
 }
 
 type channelKeySub2APIAccountInput struct {
@@ -284,11 +286,13 @@ func getChannelKeysWorkspace(c *gin.Context, d *Deps) {
 	subErrMsg := ""
 	subGroups := []ohlaoSchedulerGroup{}
 	accountRows := []channelKeyAccountRow{}
+	var subDBRef *sql.DB
 	if target := c.GetHeader("X-OPS-Instance"); openChannelKeysSubDB != nil && (target == "" || target == "main") {
 		subDB, dbErr := openChannelKeysSubDB(ctx)
 		if dbErr != nil {
 			subErrMsg = dbErr.Error()
 		} else {
+			subDBRef = subDB
 			subConnected = true
 			if loadedGroups, lErr := loadOHLaoSchedulerGroups(ctx, subDB); lErr == nil {
 				subGroups = loadedGroups
@@ -351,8 +355,23 @@ func getChannelKeysWorkspace(c *gin.Context, d *Deps) {
 	groupKeyCounts := map[string]int{}
 	groupKeyCountsByID := map[int64]int{}
 	normalizeGroupName := func(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
+	renameableKeys := 0
 	for _, rawKey := range upstreamKeys {
 		k := rawKey
+		if targetName := resolveLiveGroupNameForKey(k, groupByID, groupByName); targetName != "" {
+			keyDiff := strings.TrimSpace(k.Name) != targetName
+			accDiff := false
+			expectedName := channelGroupSyncAccountName(*ch, targetName)
+			for _, acc := range linkedByKeyID[k.ID] {
+				if strings.TrimSpace(acc.Name) != expectedName {
+					accDiff = true
+					break
+				}
+			}
+			if keyDiff || accDiff {
+				renameableKeys++
+			}
+		}
 		enrichChannelAPIKeyRate(&k, groupByID, groupByName, snapshotByName)
 		maskedView := maskChannelAPIKeyForDisplay(k)
 		k.KeyMasked = maskedView
@@ -446,6 +465,8 @@ func getChannelKeysWorkspace(c *gin.Context, d *Deps) {
 		seenGroupKeys[groupKey] = true
 	}
 
+	staleAccounts := findStaleChannelAccounts(ctx, subDBRef, *ch, upstreamKeys, accountRows, matchedAccountIDs)
+
 	platformDefaults := buildChannelKeyPlatformDefaults(*ch, accountRows, matchedAccountIDs)
 	safeChannel := *ch
 	safeChannel.PasswordCipher = ""
@@ -480,6 +501,8 @@ func getChannelKeysWorkspace(c *gin.Context, d *Deps) {
 			OrphanGroupKeys:    orphanGroupKeys,
 			UngroupedKeyCount:  ungroupedKeys,
 			DuplicateGroupKeys: duplicateGroupKeys,
+			RenameableKeys:     renameableKeys,
+			StaleAccounts:      len(staleAccounts),
 		},
 	}})
 }
@@ -1344,13 +1367,11 @@ func buildChannelKeyPlatformDefaults(ch storage.Channel, rows []channelKeyAccoun
 	bestScore := make(map[string]int, len(platforms))
 
 	for _, p := range platforms {
-		base := siteBase
-		if p == "openai" && base != "" && !strings.HasSuffix(base, "/v1") {
-			base = base + "/v1"
-		}
+		// Sub2API automatically appends /v1/responses and /v1/chat/completions
+		// for OpenAI accounts; keep the channel root URL verbatim by default.
 		defaults[p] = channelKeyPlatformDefault{
 			Platform:    p,
-			BaseURL:     base,
+			BaseURL:     siteBase,
 			Concurrency: 10,
 			Priority:    10,
 		}

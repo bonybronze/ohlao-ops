@@ -47,14 +47,32 @@ const DEFAULT_FORM: ChannelGroupSyncPolicyInput = {
   enabled: false,
   mode: "observe",
   group_pattern: "",
+  group_names: [],
+  interval_minutes: 0,
+  auto_rename_keys: false,
+  auto_cleanup_stale_accounts: false,
   platform: "auto",
   base_url: "",
   group_ids: [],
   priority: 10,
   concurrency: 10,
-  key_prefix: "ops",
+  key_prefix: "",
   confirm_mixed_channel_risk: false,
   auto_delete_orphan_keys: false,
+}
+
+function parseGroupNamesInput(raw: string): string[] {
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const part of raw.split(/[,，]/)) {
+    const trimmed = part.trim()
+    if (!trimmed) continue
+    const key = trimmed.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push(trimmed)
+  }
+  return out
 }
 
 function formFromPolicy(policy: ChannelGroupSyncPolicy): ChannelGroupSyncPolicyInput {
@@ -63,18 +81,26 @@ function formFromPolicy(policy: ChannelGroupSyncPolicy): ChannelGroupSyncPolicyI
     typeof policy.concurrency === "number" && Number.isFinite(policy.concurrency) && policy.concurrency > 0
       ? policy.concurrency
       : 10
+  const intervalMinutes =
+    typeof policy.interval_minutes === "number" && Number.isFinite(policy.interval_minutes) && policy.interval_minutes >= 0
+      ? Math.min(1440, Math.floor(policy.interval_minutes))
+      : 0
   return {
     enabled: Boolean(policy.enabled),
     mode: policy.mode === "apply" ? "apply" : "observe",
     group_pattern: policy.group_pattern || "",
+    group_names: Array.isArray(policy.group_names) ? policy.group_names : [],
+    interval_minutes: intervalMinutes,
+    auto_rename_keys: Boolean(policy.auto_rename_keys),
+    auto_cleanup_stale_accounts: Boolean(policy.auto_cleanup_stale_accounts),
     platform: policy.platform || "auto",
     base_url: policy.base_url || "",
     group_ids: Array.isArray(policy.group_ids) ? policy.group_ids : [],
     priority,
     concurrency,
-    key_prefix: policy.key_prefix || "ops",
+    key_prefix: policy.key_prefix ?? "",
     confirm_mixed_channel_risk: Boolean(policy.confirm_mixed_channel_risk),
-    auto_delete_orphan_keys: Boolean(policy.auto_delete_orphan_keys),
+    auto_delete_orphan_keys: false,
   }
 }
 
@@ -96,6 +122,7 @@ export function ChannelGroupSyncDialog({
   onApplied,
 }: GroupSyncDialogProps) {
   const [form, setForm] = useState<ChannelGroupSyncPolicyInput>(DEFAULT_FORM)
+  const [groupNamesText, setGroupNamesText] = useState("")
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [running, setRunning] = useState(false)
@@ -113,7 +140,9 @@ export function ChannelGroupSyncDialog({
     void apiFetch<ChannelGroupSyncPolicy>(`/channels/${channelID}/group-sync-policy`)
       .then((policy) => {
         if (cancelled) return
-        setForm(formFromPolicy(policy))
+        const nextForm = formFromPolicy(policy)
+        setForm(nextForm)
+        setGroupNamesText((nextForm.group_names ?? []).join(", "))
         setResult(policy.last_result ?? null)
       })
       .catch((err: Error) => {
@@ -133,24 +162,34 @@ export function ChannelGroupSyncDialog({
     return all.filter((g) => g.platform.toLowerCase() === form.platform.toLowerCase())
   }, [workspace, form.platform])
 
+  function buildPayload(): ChannelGroupSyncPolicyInput {
+    const parsedPriority = Number(form.priority)
+    const parsedConcurrency = Number(form.concurrency)
+    const parsedInterval = Number(form.interval_minutes ?? 0)
+    return {
+      ...form,
+      group_names: parseGroupNamesInput(groupNamesText),
+      interval_minutes: Number.isFinite(parsedInterval) && parsedInterval >= 0 ? Math.min(1440, Math.floor(parsedInterval)) : 0,
+      priority: Number.isFinite(parsedPriority) && parsedPriority >= 0 ? Math.min(1000, Math.floor(parsedPriority)) : 10,
+      concurrency: Number.isFinite(parsedConcurrency) && parsedConcurrency > 0 ? Math.min(200, Math.floor(parsedConcurrency)) : 10,
+      auto_delete_orphan_keys: false,
+    }
+  }
+
   async function persistPolicy(silent = false): Promise<boolean> {
     if (!channelID) return false
     setSaving(true)
     setError(null)
     try {
-      const parsedPriority = Number(form.priority)
-      const parsedConcurrency = Number(form.concurrency)
-      const payload = {
-        ...form,
-        priority: Number.isFinite(parsedPriority) && parsedPriority >= 0 ? Math.min(1000, Math.floor(parsedPriority)) : 10,
-        concurrency: Number.isFinite(parsedConcurrency) && parsedConcurrency > 0 ? Math.min(200, Math.floor(parsedConcurrency)) : 10,
-      }
+      const payload = buildPayload()
       const saved = await apiFetch<ChannelGroupSyncPolicy>(`/channels/${channelID}/group-sync-policy`, {
         method: "PUT",
         body: JSON.stringify(payload),
       })
       if (saved && typeof saved.channel_id === "number") {
-        setForm(formFromPolicy(saved))
+        const nextForm = formFromPolicy(saved)
+        setForm(nextForm)
+        setGroupNamesText((nextForm.group_names ?? []).join(", "))
       }
       if (!silent) toast.success("分组自动接入策略已保存")
       return true
@@ -171,25 +210,34 @@ export function ChannelGroupSyncDialog({
       return
     }
     if (apply) {
-      const extraWarn = form.auto_delete_orphan_keys
-        ? "当前已开启「自动清理孤儿密钥」，上游分组已删除的旧密钥也会被删除并停用关联 Sub2API 账号。"
-        : ""
+      const extras: string[] = []
+      if (form.auto_rename_keys) extras.push("同步上游 Key 名及本地账号显示名")
+      if (form.auto_cleanup_stale_accounts) extras.push("从 Sub2API 删除上游 Key 已不存在的 OPS 归属失效账号")
+      const extraDesc = extras.length > 0 ? `同时将执行：${extras.join("；")}。` : ""
       const ok = await confirm({
         title: `确认在「${channelName}」立即执行分组自动接入？`,
-        description: `将为缺少密钥的上游分组自动创建 Key 并接入 Sub2API。${extraWarn}`,
+        description: `将为缺少密钥的新分组创建 Key（已有未接入 Key 直接复用）并推送到选中的 Sub2API 销售分组。${extraDesc}`,
         confirmLabel: "立即执行",
-        destructive: Boolean(form.auto_delete_orphan_keys),
+        destructive: Boolean(form.auto_cleanup_stale_accounts),
       })
       if (!ok) return
     }
     setRunning(true)
     setError(null)
     try {
-      if (!(await persistPolicy(true))) return
-      const res = await apiFetch<ChannelGroupSyncResult>(
-        `/channels/${channelID}/group-sync-policy/${apply ? "run" : "preview"}`,
-        { method: "POST" },
-      )
+      let res: ChannelGroupSyncResult
+      if (apply) {
+        if (!(await persistPolicy(true))) return
+        res = await apiFetch<ChannelGroupSyncResult>(`/channels/${channelID}/group-sync-policy/run`, {
+          method: "POST",
+        })
+      } else {
+        // Preview passes current unsaved form draft directly without mutating stored DB policy.
+        res = await apiFetch<ChannelGroupSyncResult>(`/channels/${channelID}/group-sync-policy/preview`, {
+          method: "POST",
+          body: JSON.stringify(buildPayload()),
+        })
+      }
       const normalized: ChannelGroupSyncResult = {
         ...res,
         scanned_groups: res.scanned_groups ?? 0,
@@ -200,6 +248,9 @@ export function ChannelGroupSyncDialog({
         orphan_keys: res.orphan_keys ?? 0,
         deleted_keys: res.deleted_keys ?? 0,
         provisioned: res.provisioned ?? 0,
+        keys_renamed: res.keys_renamed ?? 0,
+        accounts_renamed: res.accounts_renamed ?? 0,
+        stale_accounts_deleted: res.stale_accounts_deleted ?? 0,
         failed: res.failed ?? 0,
         skipped: res.skipped ?? 0,
         warnings: Array.isArray(res.warnings) ? res.warnings : [],
@@ -214,7 +265,7 @@ export function ChannelGroupSyncDialog({
         }
         await onApplied()
       } else {
-        toast.success(`预览完成：发现 ${normalized.new_groups} 个缺失分组`)
+        toast.success(`预览完成：缺失分组 ${normalized.new_groups} 个，已有 Key 待接入 ${normalized.existing_unsynced_groups} 个`)
       }
     } catch (err) {
       const msg = (err as Error).message || "执行失败"
@@ -233,7 +284,7 @@ export function ChannelGroupSyncDialog({
         <DialogHeader>
           <DialogTitle>上游分组自动接入</DialogTitle>
           <DialogDescription>
-            扫描渠道「{channelName}」的上游 API Key 分组，为尚未建立密钥/Sub2API 账号的新分组自动创建密钥并绑定到下方选中的销售分组。
+            扫描渠道「{channelName}」的上游 API Key 分组，为新分组自动创建密钥（已有未接入密钥直接复用）并推送到选中的 Sub2API 销售分组。
           </DialogDescription>
         </DialogHeader>
 
@@ -256,8 +307,28 @@ export function ChannelGroupSyncDialog({
                   checked={form.enabled}
                   onCheckedChange={(enabled) => setForm((prev) => ({ ...prev, enabled }))}
                 />
-                <span>启用定时巡检（每 10 分钟）</span>
+                <span>启用定时巡检（0 分钟 = 每个调度周期）</span>
               </label>
+              <div className="space-y-1">
+                <Label htmlFor="cgs-interval">巡检间隔（分钟，可选）</Label>
+                <Input
+                  id="cgs-interval"
+                  className="h-8 text-xs"
+                  type="number"
+                  min={0}
+                  max={1440}
+                  value={form.interval_minutes ?? 0}
+                  onChange={(e) => {
+                    const raw = e.target.value
+                    const num = raw === "" ? 0 : Number(raw)
+                    setForm((prev) => ({
+                      ...prev,
+                      interval_minutes: Number.isFinite(num) ? Math.min(1440, Math.max(0, Math.floor(num))) : 0,
+                    }))
+                  }}
+                  placeholder="0 = 每个周期；如 30 / 60"
+                />
+              </div>
               <div className="space-y-1">
                 <Label htmlFor="cgs-mode">策略模式</Label>
                 <Select
@@ -269,7 +340,7 @@ export function ChannelGroupSyncDialog({
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="observe">仅观察（预览记录，不写主站）</SelectItem>
-                    <SelectItem value="apply">自动执行（新建 Key 并接入 Sub2API）</SelectItem>
+                    <SelectItem value="apply">自动执行（新建/复用 Key 并推送 Sub2API）</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -281,6 +352,16 @@ export function ChannelGroupSyncDialog({
                   value={form.group_pattern}
                   onChange={(e) => setForm((prev) => ({ ...prev, group_pattern: e.target.value }))}
                   placeholder="留空匹配全部，如 ^(gpt|claude)"
+                />
+              </div>
+              <div className="space-y-1 sm:col-span-2">
+                <Label htmlFor="cgs-names">仅选定指定上游分组（可选，逗号分隔分组名）</Label>
+                <Input
+                  id="cgs-names"
+                  className="h-8 text-xs"
+                  value={groupNamesText}
+                  onChange={(e) => setGroupNamesText(e.target.value)}
+                  placeholder="留空匹配全部；例如 openai-vip, claude-pro"
                 />
               </div>
               <div className="space-y-1">
@@ -309,7 +390,7 @@ export function ChannelGroupSyncDialog({
                   className="h-8 text-xs"
                   value={form.base_url}
                   onChange={(e) => setForm((prev) => ({ ...prev, base_url: e.target.value }))}
-                  placeholder="留空使用渠道站点地址；OpenAI 自动补 /v1"
+                  placeholder="留空使用渠道站点地址，按原样写入（Sub2API 自动补齐 /v1）"
                 />
               </div>
               <div className="grid grid-cols-3 gap-2 sm:col-span-2">
@@ -325,7 +406,7 @@ export function ChannelGroupSyncDialog({
                     onChange={(e) => {
                       const raw = e.target.value
                       const num = raw === "" ? 0 : Number(raw)
-                      setForm((prev) => ({ ...prev, priority: Number.isFinite(num) ? Math.max(0, num) : 0 }))
+                      setForm((prev) => ({ ...prev, priority: Number.isFinite(num) ? Math.min(1000, Math.max(0, num)) : 0 }))
                     }}
                   />
                 </div>
@@ -341,7 +422,7 @@ export function ChannelGroupSyncDialog({
                     onChange={(e) => {
                       const raw = e.target.value
                       const num = raw === "" ? 1 : Number(raw)
-                      setForm((prev) => ({ ...prev, concurrency: Number.isFinite(num) ? Math.max(1, num) : 1 }))
+                      setForm((prev) => ({ ...prev, concurrency: Number.isFinite(num) ? Math.min(200, Math.max(1, num)) : 1 }))
                     }}
                   />
                 </div>
@@ -352,12 +433,12 @@ export function ChannelGroupSyncDialog({
                     className="h-8 text-xs"
                     value={form.key_prefix}
                     onChange={(e) => setForm((prev) => ({ ...prev, key_prefix: e.target.value }))}
-                    placeholder="ops"
+                    placeholder="留空 = 直接使用分组名"
                   />
                 </div>
               </div>
               <div className="space-y-1.5 sm:col-span-2">
-                <Label>挂载到我方 Sub2API 分组{form.platform === "auto" ? "（自动识别时展示该平台全部可选组）" : `（${form.platform}）`}</Label>
+                <Label>挂载到我方 Sub2API 分组{form.platform === "auto" ? "（自动识别时展示全部可选组）" : `（${form.platform}）`}</Label>
                 <div className="grid max-h-36 grid-cols-2 gap-1.5 overflow-y-auto rounded-[var(--ui-radius)] border border-border bg-background p-2">
                   {candidateGroups.length === 0 ? (
                     <span className="col-span-2 py-2 text-center text-xs text-muted-foreground">暂无可选分组</span>
@@ -396,19 +477,33 @@ export function ChannelGroupSyncDialog({
               </label>
               <label className="flex cursor-pointer items-center gap-2 text-xs sm:col-span-2">
                 <Switch
-                  checked={Boolean(form.auto_delete_orphan_keys)}
-                  onCheckedChange={(auto_delete_orphan_keys) =>
-                    setForm((prev) => ({ ...prev, auto_delete_orphan_keys }))
+                  checked={Boolean(form.auto_rename_keys)}
+                  onCheckedChange={(auto_rename_keys) =>
+                    setForm((prev) => ({ ...prev, auto_rename_keys }))
                   }
                 />
-                <span>自动清理上游已删除分组的孤儿密钥（同时停用并解绑对应 Sub2API 账号）</span>
+                <span>可选自动同步：上游 Key 名称与本地账号显示名跟随当前分组名</span>
               </label>
+              <label className="flex cursor-pointer items-center gap-2 text-xs sm:col-span-2">
+                <Switch
+                  checked={Boolean(form.auto_cleanup_stale_accounts)}
+                  onCheckedChange={(auto_cleanup_stale_accounts) =>
+                    setForm((prev) => ({ ...prev, auto_cleanup_stale_accounts }))
+                  }
+                />
+                <span>可选自动清理：从 Sub2API 删除上游 Key 已不存在的 OPS 归属失效账号</span>
+              </label>
+              <p className="text-[11px] text-muted-foreground sm:col-span-2">
+                孤儿密钥（上游分组已删除的旧 Key）仅在结果中提示报警，自动同步不会强删；失效账号清理仅作用于带本渠道 ops_channel_id 归属标记的账号。
+              </p>
             </fieldset>
 
             {result ? (
               <div className="space-y-2 rounded-[var(--ui-radius)] border border-border p-3 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-medium">最近结果：扫描 {result.scanned_groups ?? 0} 个分组，已覆盖 {result.covered_groups ?? 0}，缺失 {result.new_groups ?? 0}，成功 {result.provisioned ?? 0}，失败 {result.failed ?? 0}，跳过 {result.skipped ?? 0}，孤儿密钥 {result.orphan_keys ?? 0}，已清理 {result.deleted_keys ?? 0}</span>
+                  <span className="font-medium">
+                    最近结果：扫描 {result.scanned_groups ?? 0} 组，已覆盖 {result.covered_groups ?? 0}，缺失 {result.new_groups ?? 0}，已有待接入 {result.existing_unsynced_groups ?? 0}，成功 {result.provisioned ?? 0}，改名 Key {result.keys_renamed ?? 0}/账号 {result.accounts_renamed ?? 0}，删失效账号 {result.stale_accounts_deleted ?? 0}，失败 {result.failed ?? 0}，孤儿 {result.orphan_keys ?? 0}
+                  </span>
                   <span className="text-muted-foreground">{result.dry_run ? "预览" : "已执行"}</span>
                 </div>
                 {result.skipped_reason === "write_disabled" ? (
@@ -441,7 +536,7 @@ export function ChannelGroupSyncDialog({
                           <div className="truncate text-[11px] text-muted-foreground">
                             {item.status === "failed" || item.status === "skipped" || item.status === "orphan_key" || item.status === "deleted"
                               ? item.reason || item.key_name || ""
-                              : `${item.key_name || ""}${item.sub2api_account_id ? ` → 账号 #${item.sub2api_account_id}` : ""}`}
+                              : `${item.key_name || ""}${item.sub2api_account_id ? ` → 账号 #${item.sub2api_account_id}` : ""}${item.reason ? ` · ${item.reason}` : ""}`}
                           </div>
                         </div>
                       </div>

@@ -1,7 +1,7 @@
 # OHLao OPS · API 中转站运维与财务核账工作台
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Release: v2.2.0](https://img.shields.io/badge/Release-v2.2.0-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v2.2.0)
+[![Release: v2.3.0](https://img.shields.io/badge/Release-v2.3.0-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v2.3.0)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-0066D6.svg)](https://margetrp-hub.github.io/ohlao-ops/)
 [![Verify OPS](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml)
 [![GHCR](https://img.shields.io/badge/GHCR-amd64%20%7C%20arm64-20856E)](https://github.com/margetrp-hub/ohlao-ops/pkgs/container/ohlao-ops)
@@ -96,7 +96,7 @@ cd ohlao-ops
 cp .env.example .env
 ```
 
-编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/margetrp-hub/ohlao-ops:v2.2.0`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
+编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/margetrp-hub/ohlao-ops:v2.3.0`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
 
 ```sh
 docker compose pull
@@ -140,8 +140,9 @@ curl -fsS http://127.0.0.1:8418/healthz
 
 在已配置 Go、Node.js、pnpm 和 Python 的干净工作区运行 `python scripts/release.py verify`，可执行隐私审计、后端静态检查与测试、前端测试、类型检查和构建。
 
-### 近期重要更新（v1.12.0 ~ v2.2.0）
+### 近期重要更新（v1.12.0 ~ v2.3.0）
 
+- **v2.3.0**　**本地分组管理 + 上游分组自动复用与严格归属失效账号清理**：① 分组运营页新增「本地分组管理」弹窗（支持查询、新建、编辑名称/倍率/平台/状态及删除 Sub2API 销售分组，删除前校验组内无挂靠账号并受实例写隔离与 `SUB2API_SCHEDULER_WRITE_DISABLED` 保护）；② 上游分组自动接入支持可选巡检间隔、指定上游分组名过滤、自动复用已有未接入 Key（不重复建 Key）、草稿无副作用预览、可选同步上游 Key 名与本地账号显示名；③ 统一 OpenAI 上游 `base_url` 不再强制追加 `/v1`（由 Sub2API 自动补齐）；④ 孤儿密钥改仅报警提示，新增「清理失效账号」严格限定仅删除带本渠道 `ops_channel_id` 归属标记且确认上游非空失配的 OPS 账号（带 `AlertDialog` 预览确认，不纳入 `action=all`）。
 - **v2.2.0**　**单密钥模型白名单/映射编辑 + 上游分组自动接入与密钥运维闭环**：① 全网密钥池支持点击单条密钥直接编辑模型白名单与别名映射（支持 `SUB2API_SCHEDULER_WRITE_SCOPES=model_mapping_edit` 细粒度写权限、按需拉取上游模型不回滚本地手动删除、防同名/白名单冲突）；② 单渠道密钥页新增「上游分组自动接入」策略（观察/执行模式、正则过滤、孤儿密钥清理、10 分钟周期巡检）与「Key 维护」（缺 Key 补齐、同组重复去重、失效/孤儿 Key 清理），并在空分组响应与 Sub2API 断库时强制 fail-closed 防误删；③ 分组运营页新增上游分组健康快照、改名/删除识别与分组账号管理弹窗（支持按平台过滤加组、移组与删除账号，全站统一 `AlertDialog` 确认）；④ Sub2API 模型广场支持缓存复用与有界并发按 Key 补全缺失模型列表。
 - **v2.1.0**　全网密钥池支持手动同步上游模型。逐账号预览差异，按模型跨账号勾选，确认后仅追加所选模型，保留已有别名和通配规则。空映射账号需单独选择。
 - **v2.0.3**　清理全站 20 处页面顶部 `PageHeader` 冗长静态副标题说明文（保留实时状态数字摘要），收紧首屏垂直空间，让所有工作台页面保持一致的清爽单行标题栏。
