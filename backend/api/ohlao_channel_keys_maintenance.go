@@ -219,7 +219,10 @@ func maintainChannelKeys(c *gin.Context, d *Deps) {
 	// 2) Duplicate group keys: one upstream group should have at most one key.
 	keysByGroup := map[string][]connector.APIKey{}
 	for _, k := range upstreamKeys {
-		if isUngrouped(k) {
+		// Orphan keys are handled exclusively by cleanup_orphans: their group
+		// id is not live, so treating them as same-group duplicates makes
+		// dedupe fail on them and double-count deletions in action=all.
+		if isUngrouped(k) || !keyMatchesAnyLiveGroup(k) {
 			continue
 		}
 		groupKey := canonicalGroup(k)

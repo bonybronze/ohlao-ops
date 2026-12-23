@@ -269,6 +269,7 @@ type ohlaoSchedulerAccount struct {
 	UpstreamKeyID           int64                     `json:"upstream_key_id,omitempty"`
 	UpstreamKeyName         string                    `json:"upstream_key_name,omitempty"`
 	UpstreamGroup           string                    `json:"upstream_group,omitempty"`
+	UpstreamGroupCurrent    string                    `json:"upstream_group_current,omitempty"`
 	UpstreamGroupID         int64                     `json:"upstream_group_id,omitempty"`
 	UpstreamGroupStatus     string                    `json:"upstream_group_status,omitempty"`
 	UpstreamKeyStatus       string                    `json:"upstream_key_status,omitempty"`

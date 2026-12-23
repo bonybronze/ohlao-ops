@@ -301,8 +301,9 @@ export interface OHLaoSchedulerAccount {
   upstream_key_id?: number
   upstream_key_name?: string
   upstream_group?: string
+  upstream_group_current?: string
   upstream_group_id?: number
-  upstream_group_status?: "exists" | "removed" | "unknown" | "not_linked" | string
+  upstream_group_status?: "exists" | "removed" | "renamed" | "unknown" | "not_linked" | string
   upstream_key_status?: "enabled" | "disabled" | "removed" | string
   upstream_key_health?: string
   upstream_status_source?: string

@@ -12,6 +12,9 @@ type OHLaoUpstreamGroupSnapshot struct {
 	ChannelName  string    `gorm:"size:191;not null;default:''" json:"channel_name"`
 	GroupID      int64     `gorm:"not null;default:0;index:idx_ohlao_upstream_group_ch" json:"group_id"`
 	Name         string    `gorm:"size:191;not null;default:'';index" json:"name"`
+	// PreviousName keeps the last known upstream label when the provider
+	// renames a group while keeping the same group ID.
+	PreviousName string    `gorm:"size:191;not null;default:''" json:"previous_name"`
 	Description  string    `gorm:"type:text;not null;default:''" json:"description"`
 	Ratio        float64   `gorm:"not null;default:0" json:"ratio"`
 	RateVerified bool      `gorm:"not null;default:false" json:"rate_verified"`

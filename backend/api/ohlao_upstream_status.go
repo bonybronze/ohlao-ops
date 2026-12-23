@@ -135,8 +135,18 @@ func refreshChannelUpstreamGroupCatalog(ctx context.Context, d *Deps, ch storage
 			return err
 		}
 		firstSeen := map[string]time.Time{}
+		oldNameByGroup := map[int64]string{}
+		prevNameByGroup := map[int64]string{}
 		for _, row := range existing {
 			firstSeen[upstreamGroupSnapshotKey(row.GroupID, row.Name)] = row.FirstSeenAt
+			if row.GroupID > 0 {
+				if row.Name != "" {
+					oldNameByGroup[row.GroupID] = row.Name
+				}
+				if row.PreviousName != "" {
+					prevNameByGroup[row.GroupID] = row.PreviousName
+				}
+			}
 		}
 		if err := tx.Where("channel_id = ?", ch.ID).Delete(&storage.OHLaoUpstreamGroupSnapshot{}).Error; err != nil {
 			return err
@@ -147,6 +157,15 @@ func refreshChannelUpstreamGroupCatalog(ctx context.Context, d *Deps, ch storage
 		for i := range rows {
 			if t, ok := firstSeen[upstreamGroupSnapshotKey(rows[i].GroupID, rows[i].Name)]; ok && !t.IsZero() {
 				rows[i].FirstSeenAt = t
+			}
+			if rows[i].GroupID > 0 {
+				if oldName := oldNameByGroup[rows[i].GroupID]; oldName != "" {
+					if oldName != rows[i].Name {
+						rows[i].PreviousName = oldName
+					} else {
+						rows[i].PreviousName = prevNameByGroup[rows[i].GroupID]
+					}
+				}
 			}
 		}
 		return tx.Create(&rows).Error
@@ -272,14 +291,43 @@ func enrichSchedulerUpstreamStatus(ctx context.Context, d *Deps, items []ohlaoSc
 			acc.UpstreamGroupStatus = "unknown"
 			acc.UpstreamStatusSource = "尚未校验上游分组"
 		} else if exists {
-			acc.UpstreamGroupStatus = "exists"
-			acc.UpstreamStatusSource = "上游分组目录"
+			currentName := strings.TrimSpace(row.Name)
+			recordedName := strings.TrimSpace(snap.UpstreamGroup)
+			acc.UpstreamGroupCurrent = currentName
 			t := row.VerifiedAt
 			if t.IsZero() {
 				t = row.UpdatedAt
 			}
 			if !t.IsZero() {
 				acc.UpstreamVerifiedAt = &t
+			}
+			oldName := strings.TrimSpace(row.PreviousName)
+			if oldName == "" {
+				oldName = recordedName
+			}
+			if currentName != "" && oldName != "" && currentName != oldName {
+				// Group ID still resolves, but the upstream group was renamed. The
+				// key/account was originally provisioned for the old name, so
+				// reporting a plain "exists" hides a real drift (renamed groups
+				// often also changed their models/ratio).
+				acc.UpstreamGroup = oldName
+				acc.UpstreamGroupStatus = "renamed"
+				acc.UpstreamStatusSource = "上游分组目录（已改名）"
+				note := fmt.Sprintf("上游分组 #%d 已从「%s」改名为「%s」", snap.UpstreamGroupID, oldName, currentName)
+				if acc.ErrorAdvice == "" {
+					acc.ErrorAdvice = note + "，请核对本地账号与密钥是否仍匹配新分组。"
+				} else {
+					acc.ErrorAdvice += "；" + note
+				}
+				if acc.ErrorClass == "" {
+					acc.RecommendedAction = "manual_check"
+					acc.ErrorClass = "upstream_group_renamed"
+					acc.ErrorTitle = "上游分组已改名"
+				}
+			} else {
+				acc.UpstreamGroupStatus = "exists"
+				acc.UpstreamStatusSource = "上游分组目录"
+				// Key name is kept separately in upstream_key_name for display.
 			}
 		} else {
 			acc.UpstreamGroupStatus = "removed"

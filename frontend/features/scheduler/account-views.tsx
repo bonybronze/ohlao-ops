@@ -266,17 +266,21 @@ function UpstreamHealthNote({ account }: { account: OHLaoSchedulerAccount }) {
   const groupLabel =
     account.upstream_group_status === "removed"
       ? "上游分组已删除"
-      : account.upstream_group_status === "exists"
-        ? "上游分组存在"
-        : account.upstream_group_status === "unknown"
-          ? "上游分组待校验"
-          : ""
+      : account.upstream_group_status === "renamed"
+        ? "上游分组已改名"
+        : account.upstream_group_status === "exists"
+          ? "上游分组存在"
+          : account.upstream_group_status === "unknown"
+            ? "上游分组待校验"
+            : ""
   const groupTone =
     account.upstream_group_status === "removed"
       ? "border-danger/30 text-danger"
-      : account.upstream_group_status === "exists"
-        ? "border-success/30 text-success"
-        : "border-warning/30 text-warning"
+      : account.upstream_group_status === "renamed"
+        ? "border-warning/40 text-warning"
+        : account.upstream_group_status === "exists"
+          ? "border-success/30 text-success"
+          : "border-warning/30 text-warning"
   return (
     <div className="mt-1 space-y-1 rounded-md bg-muted/30 px-2 py-1 text-[0.72rem] leading-4">
       <div className="flex flex-wrap items-center gap-1">
@@ -285,7 +289,7 @@ function UpstreamHealthNote({ account }: { account: OHLaoSchedulerAccount }) {
             {groupLabel}
           </Badge>
         ) : null}
-        {account.error_title ? (
+        {account.error_title && account.upstream_group_status !== "renamed" ? (
           <Badge variant="outline" className="border-warning/40 px-1.5 py-0 text-[0.68rem] text-warning" title={account.error_advice}>
             {account.error_title}
           </Badge>
@@ -304,6 +308,9 @@ function UpstreamHealthNote({ account }: { account: OHLaoSchedulerAccount }) {
       {account.upstream_channel_name || account.upstream_group ? (
         <p className="truncate text-muted-foreground" title={`${account.upstream_channel_name || ""} / ${account.upstream_group || ""}`}>
           上游：{account.upstream_channel_name || "—"} / {account.upstream_group || "—"}
+          {account.upstream_group_current && account.upstream_group_current !== account.upstream_group
+            ? ` → 现名：${account.upstream_group_current}`
+            : ""}
           {account.upstream_key_name ? ` · Key：${account.upstream_key_name}` : ""}
           {account.upstream_verified_at ? ` · 校验 ${relativeTime(account.upstream_verified_at)}` : ""}
         </p>
