@@ -5,6 +5,7 @@ import { Loader2, Trash2, UserMinus, UserPlus } from "lucide-react"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { useConfirm } from "@/components/ui/confirm-dialog"
 import {
   Dialog,
@@ -36,10 +37,12 @@ export function GroupAccountManagerDialog({
 }: GroupAccountManagerDialogProps) {
   const [query, setQuery] = useState("")
   const [busyKey, setBusyKey] = useState<string | null>(null)
+  const [selectedCandidateIDs, setSelectedCandidateIDs] = useState<number[]>([])
   const { confirm, dialog: confirmDialog } = useConfirm()
 
   useEffect(() => {
     setQuery("")
+    setSelectedCandidateIDs([])
   }, [group?.id, open])
 
   const inGroup = useMemo(() => {
@@ -88,7 +91,7 @@ export function GroupAccountManagerDialog({
 
   async function addAccounts(ids: number[]) {
     if (!group || !canWrite || ids.length === 0) return
-    setBusyKey(`add:${ids[0]}`)
+    setBusyKey(ids.length > 1 ? "add:batch" : `add:${ids[0]}`)
     try {
       const res = await apiFetch<{ added?: number; exists?: number; failed?: number }>(`/ohlao/scheduler/groups/${group.id}/accounts`, {
         method: "POST",
@@ -103,6 +106,7 @@ export function GroupAccountManagerDialog({
       } else {
         toast.success(`已添加 ${added} 个账号到「${group.name}」`)
       }
+      setSelectedCandidateIDs((prev) => prev.filter((id) => !ids.includes(id)))
       await onChanged()
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "添加账号失败")
@@ -232,7 +236,39 @@ export function GroupAccountManagerDialog({
 
             <div>
               <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm font-medium">添加已有账号到本组</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-sm font-medium">添加已有账号到本组</p>
+                  {canWrite && candidates.length > 0 ? (
+                    <>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-2 text-xs"
+                        disabled={busyKey !== null}
+                        onClick={() => {
+                          const visibleIDs = candidates.map((c) => c.id)
+                          const allSelected = visibleIDs.every((id) => selectedCandidateIDs.includes(id))
+                          setSelectedCandidateIDs(allSelected ? [] : visibleIDs)
+                        }}
+                      >
+                        {candidates.every((c) => selectedCandidateIDs.includes(c.id)) ? "取消全选" : `全选 (${candidates.length})`}
+                      </Button>
+                      {selectedCandidateIDs.length > 0 ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          className="h-7 gap-1 text-xs"
+                          disabled={busyKey !== null}
+                          onClick={() => void addAccounts(selectedCandidateIDs)}
+                        >
+                          {busyKey === "add:batch" ? <Loader2 className="size-3 animate-spin" /> : <UserPlus className="size-3" />}
+                          批量添加到本组 ({selectedCandidateIDs.length})
+                        </Button>
+                      ) : null}
+                    </>
+                  ) : null}
+                </div>
                 <Input
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
@@ -244,34 +280,56 @@ export function GroupAccountManagerDialog({
                 {candidates.length === 0 ? (
                   <p className="rounded-md border border-dashed px-3 py-4 text-center text-xs text-muted-foreground">没有可添加的账号</p>
                 ) : (
-                  candidates.map((account) => (
-                    <div key={account.id} className="flex items-center justify-between gap-2 rounded-md border px-3 py-1.5">
-                      <div className="min-w-0">
-                        <p className="truncate text-sm">
-                          {account.name} <span className="text-xs text-muted-foreground">#{account.id}</span>
-                        </p>
-                        <p className="truncate text-xs text-muted-foreground">
-                          {account.platform} · 当前分组：{account.groups?.join(" / ") || "未分组"}
-                          {account.upstream_group ? ` · 上游 ${account.upstream_channel_name || ""}/${account.upstream_group}` : ""}
-                        </p>
-                        <p className="truncate text-xs text-muted-foreground" title={accountRatesSummary(account)}>
-                          倍率：<span className="font-mono text-foreground">{accountRatesSummary(account)}</span>
-                          {` · 加入后按本组 ${formatRate(group.rate_multiplier)}`}
-                        </p>
+                  candidates.map((account) => {
+                    const checked = selectedCandidateIDs.includes(account.id)
+                    return (
+                      <div key={account.id} className="flex items-center justify-between gap-2 rounded-md border px-3 py-1.5">
+                        <div className="flex min-w-0 items-start gap-2.5">
+                          {canWrite ? (
+                            <Checkbox
+                              checked={checked}
+                              disabled={busyKey !== null}
+                              className="mt-1"
+                              aria-label={`选择账号 ${account.name}`}
+                              onCheckedChange={(v) =>
+                                setSelectedCandidateIDs((prev) =>
+                                  v === true
+                                    ? prev.includes(account.id)
+                                      ? prev
+                                      : [...prev, account.id]
+                                    : prev.filter((id) => id !== account.id),
+                                )
+                              }
+                            />
+                          ) : null}
+                          <div className="min-w-0">
+                            <p className="truncate text-sm">
+                              {account.name} <span className="text-xs text-muted-foreground">#{account.id}</span>
+                            </p>
+                            <p className="truncate text-xs text-muted-foreground">
+                              {account.platform} · 当前分组：{account.groups?.join(" / ") || "未分组"}
+                              {account.upstream_group ? ` · 上游 ${account.upstream_channel_name || ""}/${account.upstream_group}` : ""}
+                            </p>
+                            <p className="truncate text-xs text-muted-foreground" title={accountRatesSummary(account)}>
+                              倍率：<span className="font-mono text-foreground">{accountRatesSummary(account)}</span>
+                              {` · 加入后按本组 ${formatRate(group.rate_multiplier)}`}
+                            </p>
+                          </div>
+                        </div>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-7 shrink-0 gap-1 text-xs"
+                          disabled={!canWrite || busyKey !== null}
+                          onClick={() => void addAccounts([account.id])}
+                        >
+                          {busyKey === `add:${account.id}` ? <Loader2 className="size-3 animate-spin" /> : <UserPlus className="size-3" />}
+                          添加
+                        </Button>
                       </div>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        className="h-7 shrink-0 gap-1 text-xs"
-                        disabled={!canWrite || busyKey !== null}
-                        onClick={() => void addAccounts([account.id])}
-                      >
-                        {busyKey === `add:${account.id}` ? <Loader2 className="size-3 animate-spin" /> : <UserPlus className="size-3" />}
-                        添加
-                      </Button>
-                    </div>
-                  ))
+                    )
+                  })
                 )}
               </div>
             </div>

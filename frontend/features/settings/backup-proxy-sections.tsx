@@ -441,49 +441,6 @@ export function SettingsBackupProxySections({
                 </Field>
               </div>
             </div>
-            <div className="mb-4 grid gap-4 md:grid-cols-2">
-              <InlineSwitch
-                id="multi-instance-monitoring"
-                label="启用多实例监控"
-                description="开启后顶部实例选择会显示副站；未接入 collector 的副站会提示先部署副站采集服务。"
-                checked={Boolean(form.upstream.multiInstanceMonitoringEnabled)}
-                onCheckedChange={(checked) =>
-                  setForm((prev) =>
-                    prev
-                      ? {
-                          ...prev,
-                          upstream: {
-                            ...prev.upstream,
-                            multiInstanceMonitoringEnabled: checked,
-                          },
-                        }
-                      : prev,
-                  )
-                }
-              />
-              <InlineSwitch
-                id="collector-secure-link"
-                label="要求安全链路"
-                description="副站 collector 必须走 HTTPS、内网隧道或 WireGuard，并使用独立密钥鉴权。"
-                checked={form.upstream.collectorRequireSecureLink !== false}
-                onCheckedChange={(checked) =>
-                  setForm((prev) =>
-                    prev
-                      ? {
-                          ...prev,
-                          upstream: {
-                            ...prev.upstream,
-                            collectorRequireSecureLink: checked,
-                          },
-                        }
-                      : prev,
-                  )
-                }
-              />
-              <NoteBox title="副站接入">
-                开启后需在副站部署 collector 并配置密钥，未接入不会混用主站数据。
-              </NoteBox>
-            </div>
             <div className="grid gap-4 md:grid-cols-2">
               <Field label="超时时间（秒）" description="小于等于 0 时使用默认 30 秒。">
                 <Input
@@ -681,7 +638,7 @@ export function SettingsBackupProxySections({
           <SectionCard
             icon={<Archive className="size-4 text-muted-foreground" />}
             title="OPS 数据备份"
-            description="备份 OPS 自身的 SQLite 数据、配置文件和元信息，用于回滚设置、迁移监控数据或上线前留档。"
+            description={`备份 OPS 自身的 ${(backupInfo?.database_driver ?? "").toLowerCase() === "postgres" ? "PostgreSQL" : (backupInfo?.database_driver ?? "").toLowerCase() === "sqlite" ? "SQLite" : "数据库"} 数据、配置文件和元信息，用于回滚设置、迁移监控数据或上线前留档。`}
             className={systemScope !== "backup" ? "hidden" : undefined}
             action={
               <Button
@@ -743,7 +700,9 @@ export function SettingsBackupProxySections({
 
                 <NoteBox title="边界说明">{backupInfo.note}</NoteBox>
                 <div className="grid gap-3 xl:grid-cols-2">
-                  {(backupInfo.lines ?? []).map((line) => (
+                  {(backupInfo.lines ?? [])
+                    .filter((line) => sub2Active || line.key !== "sub2api")
+                    .map((line) => (
                     <div
                       key={line.key}
                       className="rounded-lg border border-border bg-background/80 p-4"
@@ -846,179 +805,185 @@ export function SettingsBackupProxySections({
                         )
                       }
                     />
-                    <Field label="存储类型" description="Cloudflare R2 使用 S3 兼容协议。">
-                      <Select
-                        value={form.backup.remote.provider || "r2"}
-                        onValueChange={(value) =>
-                          setForm((prev) =>
-                            prev
-                              ? {
-                                  ...prev,
-                                  backup: {
-                                    ...prev.backup,
-                                    remote: {
-                                      ...prev.backup.remote,
-                                      provider: value,
-                                    },
-                                  },
-                                }
-                              : prev,
-                          )
-                        }
-                      >
-                        <SelectTrigger className="w-full">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="r2">Cloudflare R2</SelectItem>
-                          <SelectItem value="s3">S3 兼容</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </Field>
-                    <Field label="Region" description="R2 通常使用 auto。">
-                      <Input
-                        value={form.backup.remote.region}
-                        placeholder="auto"
-                        onChange={(e) =>
-                          setForm((prev) =>
-                            prev
-                              ? {
-                                  ...prev,
-                                  backup: {
-                                    ...prev.backup,
-                                    remote: {
-                                      ...prev.backup.remote,
-                                      region: e.target.value,
-                                    },
-                                  },
-                                }
-                              : prev,
-                          )
-                        }
-                      />
-                    </Field>
-                    <Field label="S3 API Endpoint" description="例如 Cloudflare R2 的 account endpoint。">
-                      <Input
-                        value={form.backup.remote.endpoint}
-                        placeholder="https://xxxx.r2.cloudflarestorage.com"
-                        onChange={(e) =>
-                          setForm((prev) =>
-                            prev
-                              ? {
-                                  ...prev,
-                                  backup: {
-                                    ...prev.backup,
-                                    remote: {
-                                      ...prev.backup.remote,
-                                      endpoint: e.target.value,
-                                    },
-                                  },
-                                }
-                              : prev,
-                          )
-                        }
-                      />
-                    </Field>
-                    <Field label="Bucket" description="R2 桶名称。">
-                      <Input
-                        value={form.backup.remote.bucket}
-                        onChange={(e) =>
-                          setForm((prev) =>
-                            prev
-                              ? {
-                                  ...prev,
-                                  backup: {
-                                    ...prev.backup,
-                                    remote: {
-                                      ...prev.backup.remote,
-                                      bucket: e.target.value,
-                                    },
-                                  },
-                                }
-                              : prev,
-                          )
-                        }
-                      />
-                    </Field>
-                    <Field label="OPS 远端前缀" description="建议固定为 backups/ops-self，和 Sub2API 的 backups/ 根线分开。">
-                      <Input
-                        value={form.backup.remote.prefix}
-                        placeholder="backups/ops-self"
-                        onChange={(e) =>
-                          setForm((prev) =>
-                            prev
-                              ? {
-                                  ...prev,
-                                  backup: {
-                                    ...prev.backup,
-                                    remote: {
-                                      ...prev.backup.remote,
-                                      prefix: e.target.value,
-                                    },
-                                  },
-                                }
-                              : prev,
-                          )
-                        }
-                      />
-                    </Field>
-                    <Field label="Access Key ID" description="仅用于 OPS 自身备份上传。">
-                      <Input
-                        value={form.backup.remote.accessKeyID}
-                        onChange={(e) =>
-                          setForm((prev) =>
-                            prev
-                              ? {
-                                  ...prev,
-                                  backup: {
-                                    ...prev.backup,
-                                    remote: {
-                                      ...prev.backup.remote,
-                                      accessKeyID: e.target.value,
-                                    },
-                                  },
-                                }
-                              : prev,
-                          )
-                        }
-                      />
-                    </Field>
-                    <Field label="Secret Access Key" description="保存到 OPS 配置文件，页面不把它当 Sub2API 密钥使用。">
-                      <Input
-                        type="password"
-                        value={form.backup.remote.secretAccessKey}
-                        placeholder={form.backup.remote.secretAccessKeyConfigured ? "已配置（留空不改）" : undefined}
-                        onChange={(e) =>
-                          setForm((prev) =>
-                            prev
-                              ? {
-                                  ...prev,
-                                  backup: {
-                                    ...prev.backup,
-                                    remote: {
-                                      ...prev.backup.remote,
-                                      secretAccessKey: e.target.value,
-                                    },
-                                  },
-                                }
-                              : prev,
-                          )
-                        }
-                      />
-                    </Field>
+                    {form.backup.remote.enabled ? (
+                      <>
+                        <Field label="存储类型" description="Cloudflare R2 使用 S3 兼容协议。">
+                          <Select
+                            value={form.backup.remote.provider || "r2"}
+                            onValueChange={(value) =>
+                              setForm((prev) =>
+                                prev
+                                  ? {
+                                      ...prev,
+                                      backup: {
+                                        ...prev.backup,
+                                        remote: {
+                                          ...prev.backup.remote,
+                                          provider: value,
+                                        },
+                                      },
+                                    }
+                                  : prev,
+                              )
+                            }
+                          >
+                            <SelectTrigger className="w-full">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="r2">Cloudflare R2</SelectItem>
+                              <SelectItem value="s3">S3 兼容</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </Field>
+                        <Field label="Region" description="R2 通常使用 auto。">
+                          <Input
+                            value={form.backup.remote.region}
+                            placeholder="auto"
+                            onChange={(e) =>
+                              setForm((prev) =>
+                                prev
+                                  ? {
+                                      ...prev,
+                                      backup: {
+                                        ...prev.backup,
+                                        remote: {
+                                          ...prev.backup.remote,
+                                          region: e.target.value,
+                                        },
+                                      },
+                                    }
+                                  : prev,
+                              )
+                            }
+                          />
+                        </Field>
+                        <Field label="S3 API Endpoint" description="例如 Cloudflare R2 的 account endpoint。">
+                          <Input
+                            value={form.backup.remote.endpoint}
+                            placeholder="https://xxxx.r2.cloudflarestorage.com"
+                            onChange={(e) =>
+                              setForm((prev) =>
+                                prev
+                                  ? {
+                                      ...prev,
+                                      backup: {
+                                        ...prev.backup,
+                                        remote: {
+                                          ...prev.backup.remote,
+                                          endpoint: e.target.value,
+                                        },
+                                      },
+                                    }
+                                  : prev,
+                              )
+                            }
+                          />
+                        </Field>
+                        <Field label="Bucket" description="R2 桶名称。">
+                          <Input
+                            value={form.backup.remote.bucket}
+                            onChange={(e) =>
+                              setForm((prev) =>
+                                prev
+                                  ? {
+                                      ...prev,
+                                      backup: {
+                                        ...prev.backup,
+                                        remote: {
+                                          ...prev.backup.remote,
+                                          bucket: e.target.value,
+                                        },
+                                      },
+                                    }
+                                  : prev,
+                              )
+                            }
+                          />
+                        </Field>
+                        <Field label="OPS 远端前缀" description="建议固定为 backups/ops-self，和 Sub2API 的 backups/ 根线分开。">
+                          <Input
+                            value={form.backup.remote.prefix}
+                            placeholder="backups/ops-self"
+                            onChange={(e) =>
+                              setForm((prev) =>
+                                prev
+                                  ? {
+                                      ...prev,
+                                      backup: {
+                                        ...prev.backup,
+                                        remote: {
+                                          ...prev.backup.remote,
+                                          prefix: e.target.value,
+                                        },
+                                      },
+                                    }
+                                  : prev,
+                              )
+                            }
+                          />
+                        </Field>
+                        <Field label="Access Key ID" description="仅用于 OPS 自身备份上传。">
+                          <Input
+                            value={form.backup.remote.accessKeyID}
+                            onChange={(e) =>
+                              setForm((prev) =>
+                                prev
+                                  ? {
+                                      ...prev,
+                                      backup: {
+                                        ...prev.backup,
+                                        remote: {
+                                          ...prev.backup.remote,
+                                          accessKeyID: e.target.value,
+                                        },
+                                      },
+                                    }
+                                  : prev,
+                              )
+                            }
+                          />
+                        </Field>
+                        <Field label="Secret Access Key" description="保存到 OPS 配置文件，页面不把它当 Sub2API 密钥使用。">
+                          <Input
+                            type="password"
+                            value={form.backup.remote.secretAccessKey}
+                            placeholder={form.backup.remote.secretAccessKeyConfigured ? "已配置（留空不改）" : undefined}
+                            onChange={(e) =>
+                              setForm((prev) =>
+                                prev
+                                  ? {
+                                      ...prev,
+                                      backup: {
+                                        ...prev.backup,
+                                        remote: {
+                                          ...prev.backup.remote,
+                                          secretAccessKey: e.target.value,
+                                        },
+                                      },
+                                    }
+                                  : prev,
+                              )
+                            }
+                          />
+                        </Field>
+                      </>
+                    ) : null}
                   </div>
-                  <div className="mt-4 grid gap-3 lg:grid-cols-2">
-                    <StatusBox
-                      title="当前远端对象线"
-                      value={form.backup.objectLine || "ops-self"}
-                      hint="只代表 OPS 自身备份线；Sub2API 主库由 Sub2API 备份任务负责。"
-                    />
-                    <StatusBox
-                      title="R2 对象路径预览"
-                      value={compactPath(previewBackupObjectPath(form))}
-                      hint={previewBackupObjectPath(form)}
-                    />
-                  </div>
+                  {form.backup.remote.enabled ? (
+                    <div className="mt-4 grid gap-3 lg:grid-cols-2">
+                      <StatusBox
+                        title="当前远端对象线"
+                        value={form.backup.objectLine || "ops-self"}
+                        hint="只代表 OPS 自身备份线；Sub2API 主库由 Sub2API 备份任务负责。"
+                      />
+                      <StatusBox
+                        title="R2 对象路径预览"
+                        value={compactPath(previewBackupObjectPath(form))}
+                        hint={previewBackupObjectPath(form)}
+                      />
+                    </div>
+                  ) : null}
                 </div>
 
                 <div className="grid gap-3 lg:grid-cols-2">

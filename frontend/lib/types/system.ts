@@ -182,10 +182,28 @@ export interface SystemAccountingConfig {
 }
 
 export interface MainInstanceConfig {
+  display_name?: string
   api_base_url: string
   admin_api_key_configured: boolean
   database_host: string
   database_port: number
+  database_dsn_configured?: boolean
+  database_dsn_from_env?: boolean
+  write_disabled?: boolean
+}
+
+export interface MainInstanceTestResult {
+  ok: boolean
+  db_configured: boolean
+  db_ok: boolean
+  db_error?: string
+  db_tables_ok?: boolean
+  missing_tables?: string[]
+  api_configured: boolean
+  api_ok: boolean
+  api_error?: string
+  group_count?: number
+  write_disabled?: boolean
 }
 
 export interface SystemBackupRemoteConfig {
@@ -306,7 +324,9 @@ export interface AppVersion {
 }
 
 export interface ApplyConfigResult {
-  applied_sections: string[]
+  applied?: boolean
+  applied_sections?: string[]
+  apply_error?: string
   message: string
 }
 

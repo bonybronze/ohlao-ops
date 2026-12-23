@@ -475,9 +475,11 @@ export function CaptchaSpendMetric({
 export function EmptyPanel({
   title,
   description,
+  action,
 }: {
   title: string;
   description: string;
+  action?: ReactNode;
 }) {
-  return <EmptyState compact title={title} description={description} className="items-start text-left" />;
+  return <EmptyState compact title={title} description={description} action={action} className="items-start text-left" />;
 }

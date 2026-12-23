@@ -27,12 +27,15 @@ import type {
   ChannelKeySub2APIGroupOption,
   ChannelKeyWorkspaceItem,
   ChannelKeyWorkspaceResponse,
+  LocalSub2APIGroup,
 } from "@/lib/api-types"
 import { formatRatio } from "@/lib/format"
 import { cn } from "@/lib/utils"
+import { InlineLocalGroupCreator } from "@/features/channel-keys/inline-local-group-creator"
 import {
   defaultForPlatform,
   PLATFORM_OPTIONS,
+  singlePlatformGroupIDs,
   type BulkGroupConflictItem,
   type BulkGroupMode,
   type BulkRunResult,
@@ -56,6 +59,8 @@ export interface BulkGroupsDialogProps {
   progress: BulkRunResult | null
   conflicts: BulkGroupConflictItem[]
   onRun: (onlyConflicts: boolean) => void
+  canWrite?: boolean
+  onGroupCreated?: (group: LocalSub2APIGroup) => void | Promise<void>
 }
 
 /**
@@ -77,6 +82,8 @@ export function BulkGroupsDialog({
   progress,
   conflicts,
   onRun,
+  canWrite = true,
+  onGroupCreated,
 }: BulkGroupsDialogProps) {
   return (
     <Dialog open={open} onOpenChange={(next) => !running && onOpenChange(next)}>
@@ -114,11 +121,26 @@ export function BulkGroupsDialog({
             </div>
           ) : null}
 
-          <SearchInput
-            value={search}
-            onChange={setSearch}
-            placeholder="筛选我方分组..."
-          />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              <SearchInput
+                value={search}
+                onChange={setSearch}
+                placeholder="筛选我方分组..."
+              />
+            </div>
+            <InlineLocalGroupCreator
+              defaultPlatform={platforms.size === 1 ? Array.from(platforms)[0] : "openai"}
+              canWrite={canWrite}
+              disabled={running}
+              onCreated={async (created) => {
+                await onGroupCreated?.(created)
+                if (created.id > 0) {
+                  setGroupIDs((prev) => (prev.includes(created.id) ? prev : [...prev, created.id]))
+                }
+              }}
+            />
+          </div>
 
           <div className="max-h-56 space-y-1 overflow-y-auto rounded-[var(--ui-radius)] border border-border p-2">
             {candidates.length === 0 ? (
@@ -232,6 +254,7 @@ export interface BulkSyncDialogProps {
   progress: BulkRunResult | null
   conflicts: BulkSyncConflictItem[]
   onRun: (onlyConflicts: boolean) => void
+  onGroupCreated?: (group: LocalSub2APIGroup) => void | Promise<void>
 }
 
 /**
@@ -262,6 +285,7 @@ export function BulkSyncDialog({
   progress,
   conflicts,
   onRun,
+  onGroupCreated,
 }: BulkSyncDialogProps) {
   return (
     <Dialog open={open} onOpenChange={(next) => !running && onOpenChange(next)}>
@@ -273,65 +297,52 @@ export function BulkSyncDialog({
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3 text-xs">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="space-y-1">
-              <Label htmlFor="bsync-plat">目标平台策略</Label>
-              <Select
-                value={platform}
-                onValueChange={(v) => {
-                  setPlatform(v)
-                  setGroupIDs(() => [])
-                  if (v !== "auto") {
-                    const def = defaultForPlatform(workspace, v)
-                    setConcurrency(String(def.concurrency || 10))
-                    setPriority(String(def.priority || 10))
-                  }
-                }}
-              >
-                <SelectTrigger id="bsync-plat">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="auto">按上游分组自动识别</SelectItem>
-                  {PLATFORM_OPTIONS.map((p) => (
-                    <SelectItem key={p.value} value={p.value}>
-                      统一指定为 {p.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="bsync-url">覆盖 Base URL（可选）</Label>
-              <Input
-                id="bsync-url"
-                value={baseURL}
-                onChange={(e) => setBaseURL(e.target.value)}
-                placeholder="留空按各平台自动继承"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 gap-2">
-            <div className="space-y-1">
-              <Label htmlFor="bsync-conc">默认并发</Label>
-              <Input id="bsync-conc" value={concurrency} onChange={(e) => setConcurrency(e.target.value)} />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="bsync-prio">默认优先级</Label>
-              <Input id="bsync-prio" value={priority} onChange={(e) => setPriority(e.target.value)} />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="bsync-rate">计费倍率</Label>
-              <Input id="bsync-rate" value={rateMult} onChange={(e) => setRateMult(e.target.value)} placeholder="留空默认" />
-            </div>
+          <div className="space-y-1">
+            <Label htmlFor="bsync-plat">目标平台策略</Label>
+            <Select
+              value={platform}
+              onValueChange={(v) => {
+                setPlatform(v)
+                setGroupIDs(() => (v === "auto" ? [] : singlePlatformGroupIDs(workspace, v)))
+                if (v !== "auto") {
+                  const def = defaultForPlatform(workspace, v)
+                  setConcurrency(String(def.concurrency || 10))
+                  setPriority(String(def.priority || 10))
+                }
+              }}
+            >
+              <SelectTrigger id="bsync-plat">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="auto">按上游分组自动识别</SelectItem>
+                {PLATFORM_OPTIONS.map((p) => (
+                  <SelectItem key={p.value} value={p.value}>
+                    统一指定为 {p.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           <div className="space-y-1.5">
-            <Label>默认挂载我方分组（按各账号平台自动匹配）</Label>
+            <div className="flex items-center justify-between gap-2">
+              <Label>默认挂载我方分组（按各账号平台自动匹配）</Label>
+              <InlineLocalGroupCreator
+                defaultPlatform={platform === "auto" ? (platforms.size === 1 ? Array.from(platforms)[0] : "openai") : platform}
+                canWrite={Boolean(workspace?.can_write)}
+                disabled={running}
+                onCreated={async (created) => {
+                  await onGroupCreated?.(created)
+                  if (created.id > 0) {
+                    setGroupIDs((prev) => (prev.includes(created.id) ? prev : [...prev, created.id]))
+                  }
+                }}
+              />
+            </div>
             <div className="grid max-h-36 grid-cols-2 gap-1.5 overflow-y-auto rounded-[var(--ui-radius)] border border-border p-2">
               {candidates.length === 0 ? (
-                <span className="col-span-2 py-2 text-center text-muted-foreground">暂无可用同平台分组</span>
+                <span className="col-span-2 py-2 text-center text-muted-foreground">暂无可用同平台分组，可点上方「新建本地分组」</span>
               ) : (
                 candidates.map((g) => (
                   <label key={g.id} className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 hover:bg-muted/50">
@@ -352,6 +363,37 @@ export function BulkSyncDialog({
               )}
             </div>
           </div>
+
+          <details className="rounded-[var(--ui-radius)] border border-border/75 bg-muted/15 px-3 py-2 text-xs">
+            <summary className="cursor-pointer select-none font-medium text-muted-foreground hover:text-foreground">
+              高级参数：并发 {concurrency || "10"} · 优先级 {priority || "10"} · {baseURL.trim() ? `Base URL ${baseURL.trim()}` : "Base URL 自动继承"}
+            </summary>
+            <div className="mt-2.5 space-y-2.5 border-t border-border/60 pt-2.5">
+              <div className="space-y-1">
+                <Label htmlFor="bsync-url">覆盖 Base URL（可选）</Label>
+                <Input
+                  id="bsync-url"
+                  value={baseURL}
+                  onChange={(e) => setBaseURL(e.target.value)}
+                  placeholder="留空按各平台自动继承"
+                />
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <div className="space-y-1">
+                  <Label htmlFor="bsync-conc">默认并发</Label>
+                  <Input id="bsync-conc" value={concurrency} onChange={(e) => setConcurrency(e.target.value)} />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="bsync-prio">默认优先级</Label>
+                  <Input id="bsync-prio" value={priority} onChange={(e) => setPriority(e.target.value)} />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="bsync-rate">计费倍率</Label>
+                  <Input id="bsync-rate" value={rateMult} onChange={(e) => setRateMult(e.target.value)} placeholder="留空默认" />
+                </div>
+              </div>
+            </div>
+          </details>
 
           <label className="flex cursor-pointer items-center gap-2">
             <Checkbox checked={confirmMixed} onCheckedChange={(v) => setConfirmMixed(v === true)} />

@@ -21,8 +21,15 @@ import (
 
 var sub2APIEndpointOverride struct {
 	sync.RWMutex
+	dsn  string
 	host string
 	port int
+}
+
+var sub2APIAdminOverride struct {
+	sync.RWMutex
+	baseURL     string
+	adminAPIKey string
 }
 
 var internalUserEmailsOverride struct {
@@ -129,11 +136,34 @@ func configureSub2APIEndpoint(host string, port int) {
 	sub2APIEndpointOverride.Unlock()
 }
 
+func configureSub2APIDSN(dsn string) {
+	sub2APIEndpointOverride.Lock()
+	sub2APIEndpointOverride.dsn = strings.TrimSpace(dsn)
+	sub2APIEndpointOverride.Unlock()
+}
+
+func configureSub2APIAdminCredentials(baseURL, adminAPIKey string) {
+	sub2APIAdminOverride.Lock()
+	sub2APIAdminOverride.baseURL = strings.TrimRight(strings.TrimSpace(baseURL), "/")
+	sub2APIAdminOverride.adminAPIKey = strings.TrimSpace(adminAPIKey)
+	sub2APIAdminOverride.Unlock()
+}
+
+func currentSub2APIAdminCredentials() (baseURL, adminAPIKey string) {
+	sub2APIAdminOverride.RLock()
+	baseURL, adminAPIKey = sub2APIAdminOverride.baseURL, sub2APIAdminOverride.adminAPIKey
+	sub2APIAdminOverride.RUnlock()
+	return baseURL, adminAPIKey
+}
+
 func effectiveSub2APIDSN() string {
-	dsn := strings.TrimSpace(os.Getenv("SUB2API_DATABASE_DSN"))
 	sub2APIEndpointOverride.RLock()
-	host, port := sub2APIEndpointOverride.host, sub2APIEndpointOverride.port
+	uiDSN, host, port := sub2APIEndpointOverride.dsn, sub2APIEndpointOverride.host, sub2APIEndpointOverride.port
 	sub2APIEndpointOverride.RUnlock()
+	dsn := uiDSN
+	if dsn == "" {
+		dsn = strings.TrimSpace(os.Getenv("SUB2API_DATABASE_DSN"))
+	}
 	if dsn == "" || host == "" || port <= 0 {
 		return dsn
 	}

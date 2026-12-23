@@ -30,6 +30,24 @@ export function OnboardingGuide() {
   const channelCount = channels.data?.length ?? 0
   const notifyCount = notifies.data?.length ?? 0
   const sub2Connected = capabilities.data?.sub2api_connected ?? false
+  const newapiConnected = Boolean(capabilities.data?.newapi_configured)
+  const mainGatewayConnected = sub2Connected || newapiConnected
+  const modeBadgeLabel =
+    sub2Connected && newapiConnected
+      ? "双主站联动模式"
+      : sub2Connected
+        ? "完整主站联动模式"
+        : newapiConnected
+          ? "NewAPI 主站联动模式"
+          : "纯上游监控模式"
+  const gatewayStepDetail =
+    sub2Connected && newapiConnected
+      ? `已连接 Sub2API 主站 + NewAPI（${capabilities.data?.newapi_primary_site_name || "已配置"}）`
+      : sub2Connected
+        ? "已连接 Sub2API 主站"
+        : newapiConnected
+          ? `已连接 NewAPI 主站（${capabilities.data?.newapi_primary_site_name || "已配置"}）`
+          : "按你的网关直接接入 Sub2API 或 NewAPI 主站，解锁实时监控、调控与日结。"
 
   // When core upstream channels & notifications are already set up, hide automatically.
   if (channelCount > 0 && notifyCount > 0) return null
@@ -72,8 +90,8 @@ export function OnboardingGuide() {
     },
     {
       title: "3. 可选：接入主站联动",
-      done: sub2Connected,
-      detail: sub2Connected ? "已连接 Sub2API 主站" : "按你的网关直接接入 Sub2API 或 NewAPI 主站，解锁实时监控、调控与日结。",
+      done: mainGatewayConnected,
+      detail: gatewayStepDetail,
       action: (
         <div className="flex flex-wrap items-center gap-2">
           <Button
@@ -110,8 +128,8 @@ export function OnboardingGuide() {
           <div className="flex flex-wrap items-center gap-2">
             <Sparkles className="size-4 text-brand" />
             <CardTitle className="text-sm font-semibold">站长快速上手向导</CardTitle>
-            <UiBadge tone={sub2Connected ? "success" : "info"}>
-              {sub2Connected ? "完整主站联动模式" : "纯上游监控模式"}
+            <UiBadge tone={mainGatewayConnected ? "success" : "info"}>
+              {modeBadgeLabel}
             </UiBadge>
             {capabilities.data?.database_driver === "sqlite" ? (
               <UiBadge tone="warning">SQLite 轻量模式</UiBadge>

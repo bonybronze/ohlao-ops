@@ -115,7 +115,9 @@ func Register(r *gin.Engine, d *Deps) {
 	if d != nil && d.Runtime != nil {
 		if cfg, err := config.LoadFile(d.Runtime.ConfigPath()); err == nil {
 			accounting := effectiveMainAccountingSourceConfig(*cfg)
+			configureSub2APIDSN(cfg.Instances.Main.DatabaseDSN)
 			configureSub2APIEndpoint(accounting.Sub2APIHost, accounting.Sub2APIPort)
+			configureSub2APIAdminCredentials(cfg.Instances.Main.APIBaseURL, cfg.Instances.Main.AdminAPIKey)
 			configureInternalUserEmails(accounting.InternalUserEmails, accounting.InternalUserEmailsConfigured)
 			configureQuotaExchangeRates(accounting.DefaultQuotaCNYRate, accounting.LocalQuotaCNYRate, accounting.OfficialUSDCNYRate)
 		}

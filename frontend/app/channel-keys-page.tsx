@@ -62,6 +62,7 @@ import {
   emptyKeyForm,
   maskDisplayKey,
   resolveKeyPlatform,
+  singlePlatformGroupIDs,
   type BulkGroupConflictItem,
   type BulkGroupMode,
   type BulkRunResult,
@@ -438,7 +439,7 @@ function ChannelKeyWorkspace() {
       sub2_base_url: def.base_url,
       sub2_concurrency: String(def.concurrency || 10),
       sub2_priority: String(def.priority || 10),
-      sub2_group_ids: [],
+      sub2_group_ids: singlePlatformGroupIDs(workspace, plat),
     }
   }
 
@@ -631,7 +632,7 @@ function ChannelKeyWorkspace() {
     setSyncSubName(`${chPrefix}${groupName || item.name}`)
     setSyncSubPlatform(plat)
     setSyncSubBaseURL(def.base_url)
-    setSyncSubGroupIDs([])
+    setSyncSubGroupIDs(singlePlatformGroupIDs(workspace, plat))
     setSyncSubConcurrency(String(def.concurrency || 10))
     setSyncSubPriority(String(def.priority || 10))
     setSyncSubRateMult("")
@@ -1357,6 +1358,7 @@ function ChannelKeyWorkspace() {
         mixedConflict={formMixedConflict}
         onApplyUpstreamGroup={applyUpstreamGroupToCreateForm}
         onSubmit={(e, confirmMixedOverride) => void submitKeyDialog(e, confirmMixedOverride)}
+        onGroupCreated={() => (selectedChannelID ? loadWorkspace(selectedChannelID, false) : undefined)}
       />
 
       <SyncExistingKeyDialog
@@ -1382,6 +1384,7 @@ function ChannelKeyWorkspace() {
         syncSubMixedConflict={syncSubMixedConflict}
         syncSubSubmitting={syncSubSubmitting}
         onSubmit={(confirmMixed) => void submitSyncExisting(confirmMixed)}
+        onGroupCreated={() => (selectedChannelID ? loadWorkspace(selectedChannelID, false) : undefined)}
       />
 
       <NewAPILinkDialog
@@ -1422,6 +1425,8 @@ function ChannelKeyWorkspace() {
         progress={bulkGroupProgress}
         conflicts={bulkGroupConflicts}
         onRun={(onlyConflicts) => void runBulkGroupUpdate(onlyConflicts)}
+        canWrite={Boolean(workspace?.can_write)}
+        onGroupCreated={() => (selectedChannelID ? loadWorkspace(selectedChannelID, false) : undefined)}
       />
 
       <BulkSyncDialog
@@ -1449,6 +1454,7 @@ function ChannelKeyWorkspace() {
         progress={bulkSyncProgress}
         conflicts={bulkSyncConflicts}
         onRun={(onlyConflicts) => void runBulkSync(onlyConflicts)}
+        onGroupCreated={() => (selectedChannelID ? loadWorkspace(selectedChannelID, false) : undefined)}
       />
 
       <BulkStatusDialog

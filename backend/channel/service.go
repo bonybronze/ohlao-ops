@@ -422,6 +422,22 @@ func (s *Service) Update(id uint, in UpdateInput) (*storage.Channel, error) {
 
 	credentialChanged := rawCred != ""
 	if credentialChanged {
+		// Preserve stored API key on partial api_compat edits (e.g. changing protocol or balance_path
+		// without re-pasting the secret).
+		if finalType == storage.ChannelTypeAPICompat && finalMode == storage.CredentialModeToken && !typeChanged && !modeChanged && c.PasswordCipher != "" {
+			var incoming APICompatTokenCredential
+			if err := json.Unmarshal([]byte(rawCred), &incoming); err == nil && strings.TrimSpace(incoming.APIKey) == "" {
+				if existingPlain, decErr := s.Cipher.Decrypt(c.PasswordCipher); decErr == nil {
+					var existing APICompatTokenCredential
+					if json.Unmarshal([]byte(existingPlain), &existing) == nil && strings.TrimSpace(existing.APIKey) != "" {
+						incoming.APIKey = existing.APIKey
+						if mergedRaw, mErr := json.Marshal(incoming); mErr == nil {
+							rawCred = string(mergedRaw)
+						}
+					}
+				}
+			}
+		}
 		if err := validateCredential(finalType, finalMode, rawCred); err != nil {
 			return nil, err
 		}

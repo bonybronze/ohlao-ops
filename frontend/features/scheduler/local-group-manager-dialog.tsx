@@ -69,8 +69,21 @@ export function LocalGroupManagerDialog({
   const [saving, setSaving] = useState(false)
   const [deletingID, setDeletingID] = useState<number | null>(null)
   const [draft, setDraft] = useState<GroupDraft>(EMPTY_DRAFT)
+  const [searchQuery, setSearchQuery] = useState("")
+  const [platformFilter, setPlatformFilter] = useState("all")
   const mountedRef = useRef(true)
   const { confirm, dialog: confirmDialog } = useConfirm()
+
+  const filteredGroups = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    return groups.filter((g) => {
+      if (platformFilter !== "all" && (g.platform || "").toLowerCase() !== platformFilter) {
+        return false
+      }
+      if (!q) return true
+      return `${g.id} ${g.name} ${g.platform || ""} ${g.description || ""}`.toLowerCase().includes(q)
+    })
+  }, [groups, platformFilter, searchQuery])
 
   useEffect(() => {
     mountedRef.current = true
@@ -129,6 +142,8 @@ export function LocalGroupManagerDialog({
       void loadGroups()
     } else {
       setDraft(EMPTY_DRAFT)
+      setSearchQuery("")
+      setPlatformFilter("all")
     }
   }, [open])
 
@@ -303,28 +318,55 @@ export function LocalGroupManagerDialog({
                 取消编辑
               </Button>
             ) : null}
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="ml-auto gap-1.5"
-              disabled={loading}
-              onClick={() => void loadGroups()}
-            >
-              <RefreshCw className={loading ? "size-3.5 animate-spin" : "size-3.5"} />
-              刷新
-            </Button>
           </div>
         </fieldset>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Input
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="搜索分组名 / ID / 描述…"
+            className="h-8 min-w-[160px] flex-1 text-xs"
+          />
+          <Select value={platformFilter} onValueChange={setPlatformFilter}>
+            <SelectTrigger className="h-8 w-32 text-xs" aria-label="按平台筛选本地分组">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">全部平台</SelectItem>
+              {PLATFORM_OPTIONS.map((opt) => (
+                <SelectItem key={opt.value} value={opt.value}>
+                  {opt.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <span className="text-xs text-muted-foreground tabular-nums">
+            {filteredGroups.length}/{groups.length}
+          </span>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="h-8 gap-1.5 text-xs"
+            disabled={loading}
+            onClick={() => void loadGroups()}
+          >
+            <RefreshCw className={loading ? "size-3.5 animate-spin" : "size-3.5"} />
+            刷新
+          </Button>
+        </div>
 
         <div className="max-h-72 overflow-y-auto rounded-[var(--ui-radius)] border border-border">
           {loading ? (
             <div className="p-4 text-center text-xs text-muted-foreground">加载本地分组…</div>
-          ) : groups.length === 0 ? (
-            <div className="p-4 text-center text-xs text-muted-foreground">暂无本地分组</div>
+          ) : filteredGroups.length === 0 ? (
+            <div className="p-4 text-center text-xs text-muted-foreground">
+              {groups.length === 0 ? "暂无本地分组" : "没有匹配当前筛选条件的本地分组"}
+            </div>
           ) : (
             <div className="divide-y divide-border">
-              {groups.map((g) => {
+              {filteredGroups.map((g) => {
                 const boundCount = accountCountByGroupID.get(g.id) ?? 0
                 return (
                   <div key={g.id} className="flex items-center gap-2 px-3 py-2 text-xs">

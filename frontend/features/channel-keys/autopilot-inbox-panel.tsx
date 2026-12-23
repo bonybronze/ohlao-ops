@@ -269,24 +269,38 @@ export function AutopilotInboxPanel({
     void loadOverview()
   }, [manualRefreshTick, loadOverview])
 
-  const handleSavePolicy = useCallback(async () => {
-    if (!policyDraft) return
-    setSavingPolicy(true)
-    try {
-      const saved = await apiFetch<OHLaoAutopilotPolicy>("/ohlao/autopilot/policy", {
-        method: "PUT",
-        body: JSON.stringify(policyDraft),
-      })
-      setPolicyDraft(saved)
-      setOverview((prev) => (prev ? { ...prev, policy: saved } : prev))
-      toast.success(`智能调控策略已保存（模式：${MODE_LABELS[saved.mode] ?? saved.mode}）`)
-      await loadOverview(true)
-    } catch (e) {
-      toast.error((e as Error).message || "保存智能调控策略失败")
-    } finally {
-      setSavingPolicy(false)
-    }
-  }, [loadOverview, policyDraft])
+  const handleSavePolicy = useCallback(
+    async (overridePolicy?: OHLaoAutopilotPolicy, label?: string) => {
+      const target = overridePolicy ?? policyDraft
+      if (!target) return
+      const prevPolicy = overview?.policy ?? policyDraft
+      if (overridePolicy) {
+        setPolicyDraft(overridePolicy)
+      }
+      setSavingPolicy(true)
+      try {
+        const saved = await apiFetch<OHLaoAutopilotPolicy>("/ohlao/autopilot/policy", {
+          method: "PUT",
+          body: JSON.stringify(target),
+        })
+        const effectiveSaved = saved && typeof saved === "object" && "mode" in saved ? saved : target
+        setPolicyDraft(effectiveSaved)
+        setOverview((prev) => (prev ? { ...prev, policy: effectiveSaved } : prev))
+        toast.success(
+          label || `智能调控策略已保存（模式：${MODE_LABELS[effectiveSaved.mode] ?? effectiveSaved.mode}）`,
+        )
+        await loadOverview(true)
+      } catch (e) {
+        if (overridePolicy && prevPolicy) {
+          setPolicyDraft(prevPolicy)
+        }
+        toast.error((e as Error).message || "保存智能调控策略失败")
+      } finally {
+        setSavingPolicy(false)
+      }
+    },
+    [loadOverview, overview?.policy, policyDraft],
+  )
 
   const handleRunNow = useCallback(async () => {
     setRunningCycle(true)
@@ -799,7 +813,7 @@ export function AutopilotInboxPanel({
           setPolicyDraft={setPolicyDraft}
           policyDirty={policyDirty}
           savingPolicy={savingPolicy}
-          onSavePolicy={() => void handleSavePolicy()}
+          onSavePolicy={(next, label) => void handleSavePolicy(next, label)}
           onResetPolicy={() => overview?.policy && setPolicyDraft(overview.policy)}
           blastRadiusTripped={Boolean(overview?.blast_radius_tripped)}
           writeDisabled={Boolean(overview?.write_disabled)}

@@ -23,6 +23,7 @@ services:
     image: ${OPS_IMAGE:-ohlao-ops:local}
     container_name: ohlao-ops
     restart: unless-stopped
+    command: ["-config", "/app/data/config.yaml"]
     depends_on:
       postgres:
         condition: service_healthy
@@ -49,6 +50,8 @@ services:
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?请先在 .env 中设置 ADMIN_PASSWORD}
       SUB2API_DATABASE_DSN: ${SUB2API_DATABASE_DSN:-}
+      NEWAPI_DATABASE_DSN: ${NEWAPI_DATABASE_DSN:-}
+      OHLAO_INTERNAL_USER_EMAILS: ${OHLAO_INTERNAL_USER_EMAILS:-}
       SUB2API_WRITE_MODE: ${SUB2API_WRITE_MODE:-}
       SUB2API_ADMIN_URL: ${SUB2API_ADMIN_URL:-}
       SUB2API_ADMIN_API_KEY: ${SUB2API_ADMIN_API_KEY:-}
@@ -57,6 +60,7 @@ services:
       SUB2API_REDIS_ADDR: ${SUB2API_REDIS_ADDR:-}
       SUB2API_REDIS_PASSWORD: ${SUB2API_REDIS_PASSWORD:-}
       OPS_REDIS_HOT_STATE_ENABLED: ${OPS_REDIS_HOT_STATE_ENABLED:-false}
+      OPS_AFFILIATE_TOKEN: ${OPS_AFFILIATE_TOKEN:-}
       OPS_GITHUB_TOKEN: ${OPS_GITHUB_TOKEN:-}
     ports:
       - "${OPS_PORT:-8418}:8418"

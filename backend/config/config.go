@@ -547,8 +547,10 @@ type InstancesConfig struct {
 }
 
 type InstanceConfig struct {
+	DisplayName  string `mapstructure:"displayName" yaml:"displayName,omitempty" json:"-"`
 	APIBaseURL   string `mapstructure:"apiBaseURL" yaml:"apiBaseURL" json:"-"`
 	AdminAPIKey  string `mapstructure:"adminAPIKey" yaml:"adminAPIKey" json:"-"`
+	DatabaseDSN  string `mapstructure:"databaseDSN" yaml:"databaseDSN,omitempty" json:"-"`
 	DatabaseHost string `mapstructure:"databaseHost" yaml:"databaseHost" json:"-"`
 	DatabasePort int    `mapstructure:"databasePort" yaml:"databasePort" json:"-"`
 }

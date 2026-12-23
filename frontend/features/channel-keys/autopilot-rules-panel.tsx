@@ -145,7 +145,7 @@ export interface AutopilotRulesPanelProps {
   setPolicyDraft: (next: OHLaoAutopilotPolicy) => void
   policyDirty: boolean
   savingPolicy: boolean
-  onSavePolicy: () => void
+  onSavePolicy: (overridePolicy?: OHLaoAutopilotPolicy, label?: string) => void
   onResetPolicy: () => void
   blastRadiusTripped: boolean
   writeDisabled: boolean
@@ -180,6 +180,7 @@ export function AutopilotRulesPanel({
   const [aiAdvisorOpen, setAiAdvisorOpen] = useState(initialFocus === "ai")
   const [savingAdaptiveMode, setSavingAdaptiveMode] = useState(false)
   const [savingAutoPricingSwitch, setSavingAutoPricingSwitch] = useState(false)
+  const [savingEmergency, setSavingEmergency] = useState(false)
 
   useEffect(() => {
     if (initialFocus === "auto-pricing") setAutoPricingOpen(true)
@@ -202,52 +203,89 @@ export function AutopilotRulesPanel({
       }
     : policyModeExplanation(policyDraft)
 
+  function commitPolicyPatch(patch: Partial<OHLaoAutopilotPolicy>, label?: string) {
+    const next: OHLaoAutopilotPolicy = { ...policyDraft, ...patch }
+    onSavePolicy(next, label)
+  }
+
   function applyScenePreset(preset: Exclude<AutopilotPresetId, "custom">) {
     if (preset === "observe") {
-      setPolicyDraft({
-        ...policyDraft,
-        enabled: false,
-        mode: "observe",
-        rate_guard_enabled: false,
-        auto_rebalance_priority: false,
-        sync_account_cost_enabled: false,
-        auto_disable_invalid_keys: false,
-        auto_standby_promote_enabled: false,
-      })
-      toast.info("已套用「仅观测」草稿，点击「保存策略」生效")
+      commitPolicyPatch(
+        {
+          enabled: false,
+          mode: "observe",
+          rate_guard_enabled: false,
+          auto_rebalance_priority: false,
+          sync_account_cost_enabled: false,
+          auto_disable_invalid_keys: false,
+          auto_standby_promote_enabled: false,
+        },
+        "已切换为「仅观测」模式并生效",
+      )
       return
     }
     if (preset === "safe_stop_loss") {
-      setPolicyDraft({
-        ...policyDraft,
-        enabled: true,
-        mode: "stop_loss",
-        rate_guard_enabled: true,
-        min_net_margin_pct: 0,
-        recovery_margin_pct: 0,
-        seller_discount_factor_pct: 0,
-        sync_account_cost_enabled: false,
-        auto_rebalance_priority: false,
-        auto_disable_invalid_keys: false,
-        auto_standby_promote_enabled: false,
-        official_outage_guard_enabled: true,
-        real_cost_breaker_enabled: true,
-      })
-      toast.info("已套用「稳健止损」草稿（仅开经典倒挂移出，不动倍率与优先级），点击「保存策略」生效")
+      commitPolicyPatch(
+        {
+          enabled: true,
+          mode: "stop_loss",
+          rate_guard_enabled: true,
+          min_net_margin_pct: 0,
+          recovery_margin_pct: 0,
+          seller_discount_factor_pct: 0,
+          sync_account_cost_enabled: false,
+          auto_rebalance_priority: false,
+          auto_disable_invalid_keys: false,
+          auto_standby_promote_enabled: false,
+          official_outage_guard_enabled: true,
+          real_cost_breaker_enabled: true,
+        },
+        "已切换为「稳健止损 · 推荐」模式并生效",
+      )
       return
     }
-    setPolicyDraft({
-      ...policyDraft,
-      enabled: true,
-      mode: "autopilot",
-      rate_guard_enabled: true,
-      auto_rebalance_priority: true,
-      auto_disable_invalid_keys: true,
-      auto_standby_promote_enabled: true,
-      official_outage_guard_enabled: true,
-      real_cost_breaker_enabled: true,
-    })
-    toast.info("已套用「全自动运营」草稿，请核对参数后点击「保存策略」生效")
+    commitPolicyPatch(
+      {
+        enabled: true,
+        mode: "autopilot",
+        rate_guard_enabled: true,
+        auto_rebalance_priority: true,
+        auto_disable_invalid_keys: true,
+        auto_standby_promote_enabled: true,
+        official_outage_guard_enabled: true,
+        real_cost_breaker_enabled: true,
+      },
+      "已切换为「全自动运营」模式并生效",
+    )
+  }
+
+  async function handleQuickEmergency(patch: { emergency_auto?: boolean; emergency_manual?: boolean }) {
+    if (writeDisabled) {
+      toast.error("全局只读保护已开启，无法修改应急保供放行开关")
+      return
+    }
+    setSavingEmergency(true)
+    try {
+      const next = await apiFetch<OHLaoAdaptiveDispatchSnapshot>("/ohlao/scheduler/adaptive", {
+        method: "PATCH",
+        body: JSON.stringify(patch),
+      })
+      adaptive.setData(next)
+      refreshGlobal()
+      toast.success(
+        patch.emergency_manual !== undefined
+          ? patch.emergency_manual
+            ? "已开启应急手动放行（暂停倒挂移出以优先保供）"
+            : "已关闭应急手动放行，恢复常规倒挂拦截"
+          : patch.emergency_auto
+            ? "已开启缺号自动兜底放行"
+            : "已关闭缺号自动兜底放行",
+      )
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "更新应急保供开关失败")
+    } finally {
+      setSavingEmergency(false)
+    }
   }
 
   async function handleQuickAdaptiveMode(nextMode: AdaptiveDispatchMode) {
@@ -305,6 +343,8 @@ export function AutopilotRulesPanel({
   const apSummary = autoPricing.data?.summary
   const adaptiveCfg = adaptive.data?.config
   const adaptiveMode: AdaptiveDispatchMode = adaptiveCfg?.mode ?? "observe"
+  const emergencyAuto = Boolean(adaptiveCfg?.emergencyAuto)
+  const emergencyManual = Boolean(adaptiveCfg?.emergencyManual)
 
   return (
     <div className="space-y-3">
@@ -317,7 +357,13 @@ export function AutopilotRulesPanel({
             <div className="flex items-center gap-2">
               <Switch
                 checked={Boolean(policyDraft.enabled)}
-                onCheckedChange={(enabled) => setPolicyDraft({ ...policyDraft, enabled })}
+                disabled={savingPolicy}
+                onCheckedChange={(enabled) =>
+                  commitPolicyPatch(
+                    { enabled },
+                    enabled ? "已开启无人值守止损护栏" : "已暂停无人值守止损护栏",
+                  )
+                }
                 aria-label="启用智能调控止损"
               />
               <CardTitle className="text-sm font-semibold">无人值守止损护栏</CardTitle>
@@ -353,7 +399,12 @@ export function AutopilotRulesPanel({
             </div>
             <Segmented
               value={policyDraft.mode}
-              onValueChange={(mode) => setPolicyDraft({ ...policyDraft, mode })}
+              onValueChange={(mode) =>
+                commitPolicyPatch(
+                  { mode, enabled: mode === "observe" ? policyDraft.enabled : true },
+                  `已切换调控模式为「${MODE_OPTIONS.find((o) => o.value === mode)?.label ?? mode}」`,
+                )
+              }
               options={MODE_OPTIONS}
               ariaLabel="智能调控模式"
             />
@@ -425,7 +476,7 @@ export function AutopilotRulesPanel({
               variant={policyDirty ? "default" : "outline"}
               className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
               disabled={savingPolicy}
-              onClick={onSavePolicy}
+              onClick={() => onSavePolicy()}
             >
               <Save className="size-3.5" />
               {policyDirty ? "保存策略 *" : "保存策略"}
@@ -446,10 +497,10 @@ export function AutopilotRulesPanel({
         >
           <span>{explain.text}</span>
           {policyDirty ? (
-            <span className="shrink-0 font-medium text-brand">有未保存更改，点击「保存策略」后生效</span>
+            <span className="shrink-0 font-medium text-brand">数值护栏参数已修改，点击「保存参数」生效（开关类即点即存）</span>
           ) : (
             <span className="shrink-0 text-muted-foreground">
-              裁决优先级：人工锁定分组 ＞ ①倒挂止损 ＞ ②故障避险 ＞ ③成本提权 ＞ ④容灾补位
+              开关切换即时生效 · 裁决优先级：人工锁定分组 ＞ ①倒挂止损 ＞ ②故障避险 ＞ ③成本提权 ＞ ④容灾补位
             </span>
           )}
         </div>
@@ -484,8 +535,12 @@ export function AutopilotRulesPanel({
                   <label className="flex cursor-pointer items-center gap-2">
                     <Switch
                       checked={rgEnabled}
+                      disabled={savingPolicy}
                       onCheckedChange={(checked) =>
-                        setPolicyDraft({ ...policyDraft, rate_guard_enabled: checked })
+                        commitPolicyPatch(
+                          { rate_guard_enabled: checked },
+                          checked ? "已开启倍率守卫自动移出" : "已关闭倍率守卫自动移出",
+                        )
                       }
                       aria-label="倍率守卫自动移出"
                     />
@@ -538,6 +593,31 @@ export function AutopilotRulesPanel({
                     </Button>
                   </div>
                 </div>
+                <div className={cn(
+                  "flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-[var(--ui-radius)] border px-2.5 py-1.5 text-[0.75rem]",
+                  emergencyManual ? "border-danger/40 bg-danger/5" : "border-border/60 bg-muted/20",
+                )}>
+                  <label className="flex cursor-pointer items-center gap-1.5">
+                    <Switch
+                      checked={emergencyAuto}
+                      disabled={savingEmergency || writeDisabled}
+                      onCheckedChange={(checked) => void handleQuickEmergency({ emergency_auto: checked })}
+                      aria-label="缺号自动兜底放行"
+                    />
+                    <span>缺号自动兜底放行</span>
+                  </label>
+                  <label className="flex cursor-pointer items-center gap-1.5">
+                    <Switch
+                      checked={emergencyManual}
+                      disabled={savingEmergency || writeDisabled}
+                      onCheckedChange={(checked) => void handleQuickEmergency({ emergency_manual: checked })}
+                      aria-label="手动应急放行"
+                    />
+                    <span className={emergencyManual ? "font-medium text-danger" : undefined}>
+                      {emergencyManual ? "应急手动放行中" : "手动应急放行"}
+                    </span>
+                  </label>
+                </div>
               </div>
             </div>
             {rateGuard.data ? (
@@ -589,8 +669,12 @@ export function AutopilotRulesPanel({
                 <label className="flex cursor-pointer items-center gap-2">
                   <Switch
                     checked={policyDraft.official_outage_guard_enabled ?? true}
+                    disabled={savingPolicy}
                     onCheckedChange={(official_outage_guard_enabled) =>
-                      setPolicyDraft({ ...policyDraft, official_outage_guard_enabled })
+                      commitPolicyPatch(
+                        { official_outage_guard_enabled },
+                        official_outage_guard_enabled ? "已开启官方状态异常防误杀" : "已关闭官方状态异常防误杀",
+                      )
                     }
                   />
                   <span>官方状态异常防误杀</span>
@@ -598,8 +682,12 @@ export function AutopilotRulesPanel({
                 <label className="flex cursor-pointer items-center gap-2">
                   <Switch
                     checked={Boolean(policyDraft.auto_disable_invalid_keys)}
+                    disabled={savingPolicy}
                     onCheckedChange={(auto_disable_invalid_keys) =>
-                      setPolicyDraft({ ...policyDraft, auto_disable_invalid_keys })
+                      commitPolicyPatch(
+                        { auto_disable_invalid_keys },
+                        auto_disable_invalid_keys ? "已开启失效上游 Key 自动临停" : "已关闭失效上游 Key 自动临停",
+                      )
                     }
                   />
                   <span>失效上游 Key 自动临停</span>
@@ -632,8 +720,12 @@ export function AutopilotRulesPanel({
                 <label className="flex cursor-pointer items-center gap-2">
                   <Switch
                     checked={Boolean(policyDraft.auto_rebalance_priority)}
+                    disabled={savingPolicy}
                     onCheckedChange={(auto_rebalance_priority) =>
-                      setPolicyDraft({ ...policyDraft, auto_rebalance_priority })
+                      commitPolicyPatch(
+                        { auto_rebalance_priority },
+                        auto_rebalance_priority ? "已开启组内便宜号自动提权" : "已关闭组内便宜号自动提权",
+                      )
                     }
                   />
                   <span>组内便宜号自动提权</span>
@@ -641,8 +733,12 @@ export function AutopilotRulesPanel({
                 <label className="flex cursor-pointer items-center gap-2">
                   <Switch
                     checked={Boolean(policyDraft.sync_account_cost_enabled)}
+                    disabled={savingPolicy}
                     onCheckedChange={(sync_account_cost_enabled) =>
-                      setPolicyDraft({ ...policyDraft, sync_account_cost_enabled })
+                      commitPolicyPatch(
+                        { sync_account_cost_enabled },
+                        sync_account_cost_enabled ? "已开启自动回写折后成本至 Sub2API" : "已关闭自动回写折后成本",
+                      )
                     }
                   />
                   <span>自动回写折后成本至 Sub2API（写入账号倍率）</span>
@@ -650,8 +746,12 @@ export function AutopilotRulesPanel({
                 <label className="flex cursor-pointer items-center gap-2">
                   <Switch
                     checked={Boolean(policyDraft.real_cost_breaker_enabled)}
+                    disabled={savingPolicy}
                     onCheckedChange={(real_cost_breaker_enabled) =>
-                      setPolicyDraft({ ...policyDraft, real_cost_breaker_enabled })
+                      commitPolicyPatch(
+                        { real_cost_breaker_enabled },
+                        real_cost_breaker_enabled ? "已开启客户样本亏损与低毛利提示" : "已关闭客户样本亏损提示",
+                      )
                     }
                   />
                   <span>客户样本亏损与低毛利提示（仅提醒不自动停号）</span>
@@ -679,8 +779,12 @@ export function AutopilotRulesPanel({
                 <label className="flex cursor-pointer items-center gap-2">
                   <Switch
                     checked={Boolean(policyDraft.auto_standby_promote_enabled)}
+                    disabled={savingPolicy}
                     onCheckedChange={(auto_standby_promote_enabled) =>
-                      setPolicyDraft({ ...policyDraft, auto_standby_promote_enabled })
+                      commitPolicyPatch(
+                        { auto_standby_promote_enabled },
+                        auto_standby_promote_enabled ? "已开启 T1 单点风险自动补位" : "已关闭 T1 单点风险自动补位",
+                      )
                     }
                   />
                   <span>T1 单点风险自动从预备池补位</span>

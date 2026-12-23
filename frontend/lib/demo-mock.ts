@@ -1433,7 +1433,7 @@ const DEMO_SYSTEM_CONFIG_RESPONSE: SystemConfigResponse = {
     },
     upstream: {
       timeoutSeconds: 20,
-      userAgent: "OPS/2.3.0",
+      userAgent: "OPS/2.4.0",
       multiInstanceMonitoringEnabled: true,
       collectorRequireSecureLink: true,
     },
@@ -1699,10 +1699,36 @@ export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}
 
   // Write requests succeed gracefully in-memory inside Demo Mode
   if (method !== "GET" && method !== "HEAD") {
+    if (pathname === "/settings/config") {
+      return {
+        applied: true,
+        applied_sections: ["scheduler", "notifications", "proxy", "upstream"],
+        message: "在线演示模式：配置已保存并立即生效",
+      } as T
+    }
     if (pathname === "/settings/apply") {
       return {
+        applied: true,
         applied_sections: ["scheduler", "notifications"],
         message: "在线演示模式：已模拟热重载配置",
+      } as T
+    }
+    if (pathname === "/instances/main/test-connection") {
+      return {
+        ok: true,
+        db_configured: true,
+        db_ok: true,
+        db_tables_ok: true,
+        api_configured: true,
+        api_ok: true,
+        group_count: 6,
+        write_disabled: false,
+      } as T
+    }
+    if (pathname === "/notifications/channels/test-draft") {
+      return {
+        ok: true,
+        message: "在线演示模式：测试消息已发送",
       } as T
     }
     if (pathname === "/settings/proxy/test") {
@@ -1737,8 +1763,8 @@ export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}
       name: "ops",
       title: "OPS",
       author: "ops",
-      version: "2.3.0",
-      latest_version: "2.3.0",
+      version: "2.4.0",
+      latest_version: "2.4.0",
       update_available: false,
       can_self_update: false,
       repo_url: "https://github.com/margetrp-hub/ohlao-ops",
@@ -1749,7 +1775,7 @@ export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}
     const caps: SystemCapabilities = {
       app_title: "OPS",
       show_instance_overview: false,
-      version: "2.3.0",
+      version: "2.4.0",
       database_driver: "postgres",
       auth_enabled: true,
       sub2api_configured: true,
@@ -1770,10 +1796,14 @@ export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}
   }
   if (pathname === "/instances/main/config") {
     return {
+      display_name: "Sub2API 主站",
       api_base_url: "https://gateway.demo.example",
       database_host: "postgres.demo.internal",
       database_port: 5432,
       admin_api_key_configured: true,
+      database_dsn_configured: true,
+      database_dsn_from_env: false,
+      write_disabled: false,
     } as T
   }
   if (pathname === "/settings/config") {

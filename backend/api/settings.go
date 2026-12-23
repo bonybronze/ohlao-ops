@@ -259,10 +259,33 @@ func saveSettingsConfig(c *gin.Context, d *Deps) {
 	}
 	invalidateChannelRelatedCaches(c.Request.Context(), d, 0)
 
+	autoApply := !strings.EqualFold(strings.TrimSpace(c.Query("apply")), "false")
+	applied := false
+	var appliedSections []string
+	applyErrMsg := ""
+	if autoApply && d != nil && d.Runtime != nil {
+		if result, applyErr := d.Runtime.ApplyFromFile(); applyErr != nil {
+			applyErrMsg = applyErr.Error()
+		} else if result != nil {
+			applied = true
+			appliedSections = result.AppliedSections
+		}
+	}
+
+	msg := "配置已保存并立即生效"
+	if !applied && applyErrMsg != "" {
+		msg = "配置已写入文件，但热生效失败：" + applyErrMsg
+	} else if !applied {
+		msg = "已写入配置文件"
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"data": gin.H{
-			"config_path": path,
-			"message":     "已写入配置文件",
+			"config_path":      path,
+			"applied":          applied,
+			"applied_sections": appliedSections,
+			"apply_error":      applyErrMsg,
+			"message":          msg,
 		},
 	})
 }
@@ -270,7 +293,9 @@ func saveSettingsConfig(c *gin.Context, d *Deps) {
 func applySettingsConfig(c *gin.Context, d *Deps) {
 	if cfg, err := config.LoadFile(d.Runtime.ConfigPath()); err == nil {
 		accounting := effectiveMainAccountingSourceConfig(*cfg)
+		configureSub2APIDSN(cfg.Instances.Main.DatabaseDSN)
 		configureSub2APIEndpoint(accounting.Sub2APIHost, accounting.Sub2APIPort)
+		configureSub2APIAdminCredentials(cfg.Instances.Main.APIBaseURL, cfg.Instances.Main.AdminAPIKey)
 		configureInternalUserEmails(accounting.InternalUserEmails, accounting.InternalUserEmailsConfigured)
 		configureQuotaExchangeRates(accounting.DefaultQuotaCNYRate, accounting.LocalQuotaCNYRate, accounting.OfficialUSDCNYRate)
 		invalidateChannelRelatedCaches(c.Request.Context(), d, 0)

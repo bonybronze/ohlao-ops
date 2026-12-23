@@ -141,16 +141,16 @@ export default function SettingsPage() {
     () => [
       {
         id: "settings-save",
-        title: "保存当前系统设置",
-        subtitle: "将当前表单改动写入配置文件（Ctrl/⌘+S）",
-        keywords: "save settings 保存 设置 配置",
+        title: "保存并应用系统设置",
+        subtitle: "将当前表单改动写入配置并立即热重载生效（Ctrl/⌘+S）",
+        keywords: "save apply settings 保存 应用 设置 配置 生效",
         icon: Save,
         action: () => void settingsActionsRef.current.save(),
       },
       {
         id: "settings-apply",
-        title: "立即应用已保存配置",
-        subtitle: "热重载调度、通知与监控策略使其生效",
+        title: "重新热重载配置",
+        subtitle: "手动触发配置文件热重载以刷新调度与通知策略",
         keywords: "apply reload 应用 热重载 生效",
         icon: CheckCircle2,
         action: () => void settingsActionsRef.current.apply(),
@@ -412,14 +412,21 @@ export default function SettingsPage() {
     }
     setSaving(true)
     try {
-      await apiFetch("/settings/config", {
+      const result = await apiFetch<ApplyConfigResult>("/settings/config", {
         method: "PUT",
         body: JSON.stringify(form),
       })
       const savedSnapshot = JSON.parse(JSON.stringify(form)) as SystemConfig
       setInitialForm(savedSnapshot)
-      setConfigSavedPendingApply(true)
-      toast.success("已写入配置文件，请点击「应用生效」使其生效")
+      if (result.apply_error || result.applied === false) {
+        setConfigSavedPendingApply(true)
+        toast.warning("配置已写入文件，但热重载未完成", {
+          description: result.apply_error || "可点击「重新应用」重试",
+        })
+      } else {
+        setConfigSavedPendingApply(false)
+        toast.success(result.message || "配置已保存并立即生效")
+      }
       void query.refetch()
       refreshGlobal()
     } catch (err) {
@@ -880,8 +887,8 @@ export default function SettingsPage() {
                     {isDirty
                       ? `“${activeScope?.label ?? "当前"}”有未保存修改`
                       : configSavedPendingApply
-                        ? "已写入文件，点击“应用生效”使其生效"
-                        : "已与配置同步"}
+                        ? "已写入文件，但热重载未完成，可点击“重新应用”"
+                        : "已保存并生效"}
                   </span>
                 </div>
 
@@ -904,19 +911,21 @@ export default function SettingsPage() {
                     className="gap-1.5"
                     onClick={() => void handleSave()}
                     disabled={saving || applying || !isDirty}
-                    title="快捷键 Ctrl+S / ⌘+S"
+                    title="快捷键 Ctrl+S / ⌘+S（保存并立即热重载生效）"
                   >
                     {isDirty ? <span className="size-1.5 rounded-full bg-warning" aria-hidden="true" /> : null}
-                    {saving ? "保存中..." : "保存"}
+                    {saving ? "保存并生效中..." : "保存并生效"}
                   </Button>
-                  <Button
-                    size="sm"
-                    variant={!isDirty && configSavedPendingApply ? "default" : "outline"}
-                    onClick={() => void handleApply()}
-                    disabled={saving || applying}
-                  >
-                    {applying ? "应用中..." : !isDirty && configSavedPendingApply ? "应用生效" : "应用"}
-                  </Button>
+                  {configSavedPendingApply ? (
+                    <Button
+                      size="sm"
+                      variant="default"
+                      onClick={() => void handleApply()}
+                      disabled={saving || applying}
+                    >
+                      {applying ? "应用中..." : "重新应用"}
+                    </Button>
+                  ) : null}
                 </div>
               </div>
             </>

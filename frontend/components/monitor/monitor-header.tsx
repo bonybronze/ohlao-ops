@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react"
 import { Link, useLocation, useNavigate } from "react-router-dom"
-import { Check, ChevronDown, ExternalLink, LogOut, Moon, MoreHorizontal, Palette, Pencil, Plus, RefreshCw, Search, Settings, Sun } from "lucide-react"
+import { Check, ChevronDown, ExternalLink, Loader2, LogOut, Moon, MoreHorizontal, Palette, Pencil, Plus, RefreshCw, Search, Settings, Sun, Wifi } from "lucide-react"
 import { useTheme } from "next-themes"
 import { openCommandPalette } from "@/components/command-palette"
 import { withThemeTransition } from "@/lib/theme-transition"
@@ -44,7 +44,7 @@ import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import { useTriggerRefresh } from "@/lib/refresh-context"
 import { useManualRefresh } from "@/lib/use-manual-refresh"
 import { useAppVersion, useChannels, useMainInstanceConfig, useOwnedSites, useSystemCapabilities } from "@/lib/queries"
-import type { ChannelType, OwnedSite } from "@/lib/api-types"
+import type { ChannelType, MainInstanceTestResult, OwnedSite } from "@/lib/api-types"
 import { channelTypeLabel, relativeTime } from "@/lib/format"
 import { workspaceInstances } from "@/lib/instance-scope"
 import { toast } from "sonner"
@@ -101,10 +101,23 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
   const [mainInstanceNameDraft, setMainInstanceNameDraft] = useState("")
   const [mainInstanceURLDraft, setMainInstanceURLDraft] = useState("")
   const [mainInstanceAdminKeyDraft, setMainInstanceAdminKeyDraft] = useState("")
+  const [clearMainInstanceAdminKey, setClearMainInstanceAdminKey] = useState(false)
+  const [mainInstanceDSNDraft, setMainInstanceDSNDraft] = useState("")
+  const [clearMainInstanceDSN, setClearMainInstanceDSN] = useState(false)
   const [mainInstanceDatabaseHostDraft, setMainInstanceDatabaseHostDraft] = useState("")
   const [mainInstanceDatabasePortDraft, setMainInstanceDatabasePortDraft] = useState("")
   const [savingMainInstance, setSavingMainInstance] = useState(false)
+  const [testingMainInstance, setTestingMainInstance] = useState(false)
+  const [mainInstanceTestResult, setMainInstanceTestResult] = useState<MainInstanceTestResult | null>(null)
   const [mainInstanceDialogOpen, setMainInstanceDialogOpen] = useState(false)
+
+  useEffect(() => {
+    const serverName = mainInstanceConfig.data?.display_name?.trim()
+    if (serverName && serverName !== mainInstanceName) {
+      setMainInstanceName(serverName)
+      safeStorageSet(MAIN_INSTANCE_NAME_KEY, serverName)
+    }
+  }, [mainInstanceConfig.data?.display_name, mainInstanceName])
 
   const appTitle = appVersion.data?.title?.trim() || "OPS"
   const latestVersion = appVersion.data?.latest_version?.trim()
@@ -170,11 +183,15 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
   }
 
   function openMainInstanceDialog() {
-    setMainInstanceNameDraft(mainInstanceName)
+    setMainInstanceNameDraft(mainInstanceConfig.data?.display_name?.trim() || mainInstanceName)
     setMainInstanceURLDraft(mainInstanceConfig.data?.api_base_url ?? "")
     setMainInstanceAdminKeyDraft("")
+    setClearMainInstanceAdminKey(false)
+    setMainInstanceDSNDraft("")
+    setClearMainInstanceDSN(false)
     setMainInstanceDatabaseHostDraft(mainInstanceConfig.data?.database_host ?? "")
     setMainInstanceDatabasePortDraft(mainInstanceConfig.data?.database_port ? String(mainInstanceConfig.data.database_port) : "")
+    setMainInstanceTestResult(null)
     setMainInstanceDialogOpen(true)
   }
 
@@ -193,24 +210,55 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
     openMainInstanceDialog()
   }
 
+  function buildMainInstancePayload() {
+    return {
+      display_name: mainInstanceNameDraft.trim() || DEFAULT_MAIN_INSTANCE_NAME,
+      api_base_url: mainInstanceURLDraft.trim(),
+      admin_api_key: mainInstanceAdminKeyDraft.replace(/[\u200B-\u200D\uFEFF]/g, "").trim().replace(/^Bearer\s+/i, "").trim(),
+      clear_admin_api_key: clearMainInstanceAdminKey,
+      database_dsn: mainInstanceDSNDraft.trim(),
+      clear_database_dsn: clearMainInstanceDSN,
+      database_host: mainInstanceDatabaseHostDraft.trim(),
+      database_port: Number(mainInstanceDatabasePortDraft || 0),
+    }
+  }
+
+  async function testMainInstance() {
+    setTestingMainInstance(true)
+    setMainInstanceTestResult(null)
+    try {
+      const res = await apiFetch<MainInstanceTestResult>("/instances/main/test-connection", {
+        method: "POST",
+        body: JSON.stringify(buildMainInstancePayload()),
+      })
+      setMainInstanceTestResult(res)
+      if (res.ok) {
+        toast.success("Sub2API 连接测试通过")
+      } else {
+        toast.warning("连接测试存在异常，请查看弹窗内详情")
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "连接测试失败")
+    } finally {
+      setTestingMainInstance(false)
+    }
+  }
+
   async function saveMainInstance() {
     const nextName = mainInstanceNameDraft.trim() || DEFAULT_MAIN_INSTANCE_NAME
     setSavingMainInstance(true)
     try {
       await apiFetch("/instances/main/config", {
         method: "PUT",
-        body: JSON.stringify({
-          api_base_url: mainInstanceURLDraft.trim(),
-          admin_api_key: mainInstanceAdminKeyDraft.replace(/[\u200B-\u200D\uFEFF]/g, "").trim().replace(/^Bearer\s+/i, "").trim(),
-          database_host: mainInstanceDatabaseHostDraft.trim(),
-          database_port: Number(mainInstanceDatabasePortDraft || 0),
-        }),
+        body: JSON.stringify(buildMainInstancePayload()),
       })
       setMainInstanceName(nextName)
       safeStorageSet(MAIN_INSTANCE_NAME_KEY, nextName)
-      mainInstanceConfig.refetch()
+      void mainInstanceConfig.refetch?.()
+      void capabilities.refetch?.()
+      refresh()
       setMainInstanceDialogOpen(false)
-      toast.success("主实例配置已保存")
+      toast.success("主实例配置已保存并生效")
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "保存主实例配置失败")
     } finally {
@@ -523,60 +571,40 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
         </DropdownMenu>
       </div>
       <Dialog open={mainInstanceDialogOpen} onOpenChange={setMainInstanceDialogOpen}>
-        <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-2xl">
+        <DialogContent className="max-h-[88vh] w-[calc(100vw-2rem)] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>编辑主实例</DialogTitle>
             <DialogDescription>
-              主实例的 Sub2API 地址、管理 Key 和账务数据库连接统一在这里维护。
+              直接填写 Sub2API 地址、Admin API Key 与只读 PostgreSQL 连接串即可生效，无需重启容器。
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-2">
-            <Label htmlFor="main-instance-name">实例名称</Label>
-            <Input
-              id="main-instance-name"
-              value={mainInstanceNameDraft}
-              onChange={(event) => setMainInstanceNameDraft(event.target.value)}
-              placeholder={DEFAULT_MAIN_INSTANCE_NAME}
-            />
-            <div className="grid gap-2">
-              <Label htmlFor="main-instance-api-base-url">Sub2API API 地址</Label>
-              <Input
-                id="main-instance-api-base-url"
-                value={mainInstanceURLDraft}
-                onChange={(event) => setMainInstanceURLDraft(event.target.value)}
-                placeholder="https://sub2api.example.com"
-                autoComplete="url"
-              />
-            </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="grid gap-2">
-                <Label htmlFor="main-instance-database-host">Sub2API 数据库主机</Label>
+                <Label htmlFor="main-instance-name">实例名称</Label>
                 <Input
-                  id="main-instance-database-host"
-                  value={mainInstanceDatabaseHostDraft}
-                  onChange={(event) => setMainInstanceDatabaseHostDraft(event.target.value)}
-                  placeholder="127.0.0.1 或内网地址"
-                  autoComplete="off"
+                  id="main-instance-name"
+                  value={mainInstanceNameDraft}
+                  onChange={(event) => setMainInstanceNameDraft(event.target.value)}
+                  placeholder={DEFAULT_MAIN_INSTANCE_NAME}
                 />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="main-instance-database-port">数据库端口</Label>
+                <Label htmlFor="main-instance-api-base-url">Sub2API 管理地址</Label>
                 <Input
-                  id="main-instance-database-port"
-                  type="number"
-                  min={1}
-                  max={65535}
-                  value={mainInstanceDatabasePortDraft}
-                  onChange={(event) => setMainInstanceDatabasePortDraft(event.target.value)}
-                  placeholder="15432"
-                  autoComplete="off"
+                  id="main-instance-api-base-url"
+                  value={mainInstanceURLDraft}
+                  onChange={(event) => setMainInstanceURLDraft(event.target.value)}
+                  placeholder="https://sub2api.example.com"
+                  autoComplete="url"
                 />
               </div>
             </div>
+
             <div className="grid gap-2">
               <div className="flex items-center justify-between gap-3">
-                <Label htmlFor="main-instance-admin-key">Sub2API Admin API Key</Label>
-                <Badge variant="outline" className={mainInstanceConfig.data?.admin_api_key_configured ? "border-success/30 text-success" : "text-warning"}>
+                <Label htmlFor="main-instance-admin-key">Sub2API Admin API Key（写通道 · 推送 Key / 分组管理）</Label>
+                <Badge variant="outline" className={mainInstanceConfig.data?.admin_api_key_configured ? "border-success/30 text-success" : "text-muted-foreground"}>
                   {mainInstanceConfig.data?.admin_api_key_configured ? "已配置" : "未配置"}
                 </Badge>
               </div>
@@ -584,22 +612,169 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
                 id="main-instance-admin-key"
                 type="password"
                 value={mainInstanceAdminKeyDraft}
-                onChange={(event) => setMainInstanceAdminKeyDraft(event.target.value)}
-                placeholder={mainInstanceConfig.data?.admin_api_key_configured ? "留空保持当前 Key" : "请输入 Admin API Key"}
+                onChange={(event) => {
+                  setMainInstanceAdminKeyDraft(event.target.value)
+                  if (event.target.value.trim()) setClearMainInstanceAdminKey(false)
+                }}
+                placeholder={mainInstanceConfig.data?.admin_api_key_configured ? "留空保持当前 Key；输入新 Key 覆盖" : "粘贴 Sub2API 管理员 API Key"}
                 autoComplete="new-password"
               />
-              <p className="text-xs leading-5 text-muted-foreground">
-                已保存的 Key 不会回显；输入新 Key 后保存即可替换。
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                <span>用于自动推送上游 Key、分组运营与调权；保存后不回显明文。</span>
+                {mainInstanceConfig.data?.admin_api_key_configured ? (
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 text-foreground/80">
+                    <input
+                      type="checkbox"
+                      checked={clearMainInstanceAdminKey}
+                      onChange={(e) => setClearMainInstanceAdminKey(e.target.checked)}
+                    />
+                    清空已保存 Key
+                  </label>
+                ) : null}
+              </div>
             </div>
+
+            <div className="grid gap-2">
+              <div className="flex items-center justify-between gap-3">
+                <Label htmlFor="main-instance-dsn">PostgreSQL 只读连接串（读通道 · 实时监控 / 日结账务）</Label>
+                <Badge
+                  variant="outline"
+                  className={
+                    mainInstanceConfig.data?.database_dsn_configured
+                      ? "border-success/30 text-success"
+                      : mainInstanceConfig.data?.database_dsn_from_env
+                        ? "border-brand/30 text-brand"
+                        : "text-muted-foreground"
+                  }
+                >
+                  {mainInstanceConfig.data?.database_dsn_configured
+                    ? "已通过页面配置"
+                    : mainInstanceConfig.data?.database_dsn_from_env
+                      ? "使用环境变量"
+                      : "未配置"}
+                </Badge>
+              </div>
+              <Input
+                id="main-instance-dsn"
+                type="password"
+                value={mainInstanceDSNDraft}
+                onChange={(event) => {
+                  setMainInstanceDSNDraft(event.target.value)
+                  if (event.target.value.trim()) setClearMainInstanceDSN(false)
+                }}
+                placeholder={
+                  mainInstanceConfig.data?.database_dsn_configured || mainInstanceConfig.data?.database_dsn_from_env
+                    ? "留空保持当前连接串；输入新 DSN 覆盖（如 postgres://readonly:pass@host:5432/sub2api?sslmode=disable）"
+                    : "postgres://readonly:password@127.0.0.1:5432/sub2api?sslmode=disable"
+                }
+                autoComplete="new-password"
+                className="font-mono text-xs"
+              />
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                <span>推荐使用只读账号；保存后自动写入持久化配置并立即热切换，不回显密码。</span>
+                {mainInstanceConfig.data?.database_dsn_configured ? (
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 text-foreground/80">
+                    <input
+                      type="checkbox"
+                      checked={clearMainInstanceDSN}
+                      onChange={(e) => setClearMainInstanceDSN(e.target.checked)}
+                    />
+                    清除页面覆盖（回退环境变量）
+                  </label>
+                ) : null}
+              </div>
+            </div>
+
+            <details className="rounded-lg border border-border/75 bg-muted/20 px-3 py-2 text-xs">
+              <summary className="cursor-pointer select-none font-medium text-muted-foreground hover:text-foreground">
+                高级：仅覆盖数据库主机 / 端口（沿用环境变量 DSN 账号密码时使用）
+              </summary>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <div className="grid gap-1.5">
+                  <Label htmlFor="main-instance-database-host" className="text-xs">数据库主机</Label>
+                  <Input
+                    id="main-instance-database-host"
+                    value={mainInstanceDatabaseHostDraft}
+                    onChange={(event) => setMainInstanceDatabaseHostDraft(event.target.value)}
+                    placeholder="127.0.0.1 或内网地址"
+                    autoComplete="off"
+                  />
+                </div>
+                <div className="grid gap-1.5">
+                  <Label htmlFor="main-instance-database-port" className="text-xs">数据库端口</Label>
+                  <Input
+                    id="main-instance-database-port"
+                    type="number"
+                    min={1}
+                    max={65535}
+                    value={mainInstanceDatabasePortDraft}
+                    onChange={(event) => setMainInstanceDatabasePortDraft(event.target.value)}
+                    placeholder="5432"
+                    autoComplete="off"
+                  />
+                </div>
+              </div>
+            </details>
+
+            {mainInstanceTestResult ? (
+              <div
+                className={cn(
+                  "space-y-1.5 rounded-lg border px-3 py-2.5 text-xs",
+                  mainInstanceTestResult.ok
+                    ? "border-success/35 bg-success/8 text-foreground"
+                    : "border-warning/40 bg-warning/8 text-foreground",
+                )}
+              >
+                <div className="font-medium">
+                  {mainInstanceTestResult.ok ? "连接测试通过" : "连接测试发现问题"}
+                </div>
+                {mainInstanceTestResult.db_configured ? (
+                  <p className={mainInstanceTestResult.db_ok && mainInstanceTestResult.db_tables_ok !== false ? "text-success" : "text-destructive"}>
+                    PostgreSQL 读通道：
+                    {mainInstanceTestResult.db_ok
+                      ? mainInstanceTestResult.db_tables_ok === false
+                        ? "数据库已连通，但核心表缺失或无权限"
+                        : "已连通，4 张核心只读表核验通过"
+                      : mainInstanceTestResult.db_error || "连接失败"}
+                    {mainInstanceTestResult.missing_tables && mainInstanceTestResult.missing_tables.length > 0
+                      ? `（缺少：${mainInstanceTestResult.missing_tables.join("、")}）`
+                      : ""}
+                  </p>
+                ) : (
+                  <p className="text-muted-foreground">PostgreSQL 读通道：未填写连接串（已跳过）</p>
+                )}
+                {mainInstanceTestResult.api_configured ? (
+                  <p className={mainInstanceTestResult.api_ok ? "text-success" : "text-destructive"}>
+                    Admin API 写通道：
+                    {mainInstanceTestResult.api_ok
+                      ? `鉴权通过（读取到 ${mainInstanceTestResult.group_count ?? 0} 个本地分组）`
+                      : mainInstanceTestResult.api_error || "鉴权失败"}
+                  </p>
+                ) : (
+                  <p className="text-muted-foreground">Admin API 写通道：未填写地址或 Key（已跳过）</p>
+                )}
+              </div>
+            ) : null}
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setMainInstanceDialogOpen(false)} disabled={savingMainInstance}>
-              取消
+          <DialogFooter className="gap-2 sm:justify-between">
+            <Button
+              type="button"
+              variant="outline"
+              className="gap-1.5"
+              onClick={() => void testMainInstance()}
+              disabled={savingMainInstance || testingMainInstance}
+            >
+              {testingMainInstance ? <Loader2 className="size-3.5 animate-spin" /> : <Wifi className="size-3.5" />}
+              {testingMainInstance ? "测试中..." : "测试连接"}
             </Button>
-            <Button onClick={saveMainInstance} disabled={savingMainInstance}>
-              {savingMainInstance ? "保存中..." : "保存"}
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button variant="outline" onClick={() => setMainInstanceDialogOpen(false)} disabled={savingMainInstance || testingMainInstance}>
+                取消
+              </Button>
+              <Button onClick={saveMainInstance} disabled={savingMainInstance || testingMainInstance}>
+                {savingMainInstance ? "保存中..." : "保存并生效"}
+              </Button>
+            </div>
           </DialogFooter>
         </DialogContent>
       </Dialog>

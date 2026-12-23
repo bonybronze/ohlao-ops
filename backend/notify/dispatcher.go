@@ -139,6 +139,20 @@ func (d *Dispatcher) Send(ctx context.Context, ch *storage.NotificationChannel, 
 	return err
 }
 
+// SendRaw sends a one-shot test message using an unsaved plaintext config JSON
+// without writing a delivery log row (used by the pre-save "测试发送" button).
+func (d *Dispatcher) SendRaw(ctx context.Context, ch *storage.NotificationChannel, cfgJSON string, msg Message) error {
+	msg = d.withNotificationPrefix(msg)
+	n, err := Build(ch, cfgJSON)
+	if err != nil {
+		return err
+	}
+	if err := d.applyProxy(ch, n); err != nil {
+		return err
+	}
+	return n.Send(ctx, msg)
+}
+
 // Dispatch 按事件类型广播到所有启用的通知渠道，返回累计错误（部分失败也会写日志）。
 //
 // 订阅过滤：渠道配置 Subscriptions 非空时，必须有任意一条订阅命中 msg 才发送；

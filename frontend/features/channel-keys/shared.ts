@@ -180,9 +180,15 @@ export function defaultForPlatform(ws: ChannelKeyWorkspaceResponse | null, platf
   const siteBase = (ws?.channel?.site_url ?? "").replace(/\/+$/, "")
   return {
     platform: p || "openai",
-    base_url: p === "openai" && siteBase && !siteBase.endsWith("/v1") ? `${siteBase}/v1` : siteBase,
+    base_url: siteBase,
     proxy_id: null,
     concurrency: 10,
     priority: 10,
   }
+}
+
+export function singlePlatformGroupIDs(ws: ChannelKeyWorkspaceResponse | null, platform: string): number[] {
+  const p = platform.trim().toLowerCase()
+  const matched = (ws?.sub2api_groups ?? []).filter((g) => !p || p === "auto" || g.platform.toLowerCase() === p)
+  return matched.length === 1 ? [matched[0].id] : []
 }

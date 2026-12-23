@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 import {
   Eye,
@@ -15,15 +15,34 @@ import {
   Trash2,
   X,
 } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import { useConfirm } from "@/components/ui/confirm-dialog"
 import { CopyButton } from "@/components/ui/copy-button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { SearchInput } from "@/components/ui/search-input"
 import { Segmented } from "@/components/ui/segmented"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { EmptyState, ErrorAlert } from "@/components/ui/state-feedback"
+import { Switch } from "@/components/ui/switch"
 import {
   Table,
   TableBody,
@@ -44,9 +63,11 @@ import type {
 import { channelTypeLabel, formatRatio, money } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { AccountGroupsPopover } from "@/features/channel-keys/account-groups-popover"
+import { InlineLocalGroupCreator } from "@/features/channel-keys/inline-local-group-creator"
 import {
   formatQuotaAndExpiry,
   maskDisplayKey,
+  PLATFORM_OPTIONS,
   statusDotMeta,
   type SyncFilter,
 } from "@/features/channel-keys/shared"
@@ -146,8 +167,104 @@ export function ChannelKeysTableCard({
   onReloadWorkspace,
 }: ChannelKeysTableCardProps) {
   const [maintenanceBusy, setMaintenanceBusy] = useState<string | null>(null)
+  const [fillDialogOpen, setFillDialogOpen] = useState(false)
+  const [fillPreviewGroups, setFillPreviewGroups] = useState<string[]>([])
+  const [fillPushSub2, setFillPushSub2] = useState(true)
+  const [fillPlatform, setFillPlatform] = useState("auto")
+  const [fillGroupIDs, setFillGroupIDs] = useState<number[]>([])
+  const [fillBaseURL, setFillBaseURL] = useState("")
+  const [fillPriority, setFillPriority] = useState("10")
+  const [fillConcurrency, setFillConcurrency] = useState("10")
+  const [fillConfirmMixed, setFillConfirmMixed] = useState(false)
+  const [fillSubmitting, setFillSubmitting] = useState(false)
   const { confirm, dialog: confirmDialog } = useConfirm()
   const refreshGlobal = useTriggerRefresh()
+
+  const fillCandidateGroups = useMemo(() => {
+    if (fillPlatform === "auto") return sub2Groups
+    return sub2Groups.filter((g) => g.platform.toLowerCase() === fillPlatform.toLowerCase())
+  }, [sub2Groups, fillPlatform])
+
+  async function openFillMissingDialog() {
+    if (!channel || !workspace?.can_write) return
+    setMaintenanceBusy("fill_missing")
+    try {
+      const preview = await apiFetch<{ items?: Array<{ group?: string; key_name?: string }> }>(
+        `/channels/${channel.id}/keys-workspace/maintenance`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "fill_missing", dry_run: true }),
+        },
+      )
+      const groups = (preview.items ?? []).map((item) => item.group || item.key_name || "").filter(Boolean)
+      if (groups.length === 0) {
+        toast.success("补齐缺 Key 分组：没有需要处理的项")
+        return
+      }
+      setFillPreviewGroups(groups)
+      setFillPushSub2(sub2Groups.length > 0)
+      setFillPlatform("auto")
+      setFillGroupIDs(sub2Groups.length === 1 ? [sub2Groups[0].id] : [])
+      setFillBaseURL("")
+      setFillPriority("10")
+      setFillConcurrency("10")
+      setFillConfirmMixed(false)
+      setFillDialogOpen(true)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "预览缺 Key 分组失败")
+    } finally {
+      setMaintenanceBusy(null)
+    }
+  }
+
+  async function submitFillMissing() {
+    if (!channel || !workspace?.can_write) return
+    setFillSubmitting(true)
+    try {
+      type FillResult = {
+        created?: number
+        provisioned?: number
+        failed?: number
+      }
+      const body: Record<string, unknown> = {
+        action: "fill_missing",
+        dry_run: false,
+        push_to_sub2api: fillPushSub2,
+      }
+      if (fillPushSub2) {
+        body.sub2api = {
+          platform: fillPlatform || "auto",
+          base_url: fillBaseURL.trim(),
+          group_ids: fillGroupIDs,
+          priority: Math.max(0, Math.min(1000, Number(fillPriority) || 10)),
+          concurrency: Math.max(1, Math.min(200, Number(fillConcurrency) || 10)),
+          confirm_mixed_channel_risk: fillConfirmMixed,
+        }
+      }
+      const result = await apiFetch<FillResult>(`/channels/${channel.id}/keys-workspace/maintenance`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      })
+      const parts = [
+        result.created ? `补建 Key ${result.created}` : "",
+        result.provisioned ? `推送 Sub2API ${result.provisioned}` : "",
+      ].filter(Boolean)
+      if ((result.failed ?? 0) > 0) {
+        toast.warning(`补齐缺 Key 完成：${parts.join("，") || "无变更"}，失败 ${result.failed ?? 0}`)
+      } else {
+        toast.success(`补齐缺 Key 完成：${parts.join("，") || "无变更"}`)
+      }
+      setFillDialogOpen(false)
+      await onReloadWorkspace()
+      refreshGlobal()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "补齐缺 Key 失败")
+    } finally {
+      setFillSubmitting(false)
+    }
+  }
 
   async function runKeyMaintenance(
     action: "fill_missing" | "cleanup_orphans" | "dedupe" | "sync_key_names" | "cleanup_deleted_accounts",
@@ -305,8 +422,8 @@ export function ChannelKeysTableCard({
               variant="outline"
               className="h-7 gap-1 rounded-[var(--ui-radius)] px-2.5 text-xs"
               disabled={!workspace.can_write || maintenanceBusy !== null || (workspace.summary.missing_group_count ?? 0) === 0}
-              title={!workspace.can_write ? workspace.write_disabled_reason || "只读保护" : "为上游有分组但没有 Key 的分组自动补建密钥"}
-              onClick={() => void runKeyMaintenance("fill_missing", "补齐缺 Key 分组")}
+              title={!workspace.can_write ? workspace.write_disabled_reason || "只读保护" : "为上游有分组但没有 Key 的分组自动补建密钥，并可选一步推送到 Sub2API"}
+              onClick={() => void openFillMissingDialog()}
             >
               {maintenanceBusy === "fill_missing" ? <Loader2 className="size-3 animate-spin" /> : null}
               补齐缺 Key ({workspace.summary.missing_group_count ?? 0})
@@ -845,6 +962,163 @@ export function ChannelKeysTableCard({
         )}
       </CardContent>
       {confirmDialog}
+
+      <Dialog open={fillDialogOpen} onOpenChange={(next) => !fillSubmitting && setFillDialogOpen(next)}>
+        <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>补齐缺 Key 分组（{fillPreviewGroups.length} 组）</DialogTitle>
+            <DialogDescription>
+              为以下上游新分组自动创建密钥，并可一步推送到我方 Sub2API 销售分组。
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 text-xs">
+            <div className="flex flex-wrap gap-1.5 rounded-[var(--ui-radius)] border border-border bg-muted/20 p-2.5">
+              {fillPreviewGroups.map((g) => (
+                <Badge key={g} variant="outline" className="bg-background font-normal">
+                  {g}
+                </Badge>
+              ))}
+            </div>
+
+            <div className="flex items-center justify-between rounded-[var(--ui-radius)] border border-border px-3 py-2">
+              <div>
+                <p className="font-medium text-foreground">补建后同时推送到 Sub2API</p>
+                <p className="text-[11px] text-muted-foreground">
+                  自动读取新 Key 明文写入我方 Sub2API 并挂载所选分组
+                </p>
+              </div>
+              <Switch checked={fillPushSub2} onCheckedChange={setFillPushSub2} disabled={fillSubmitting} />
+            </div>
+
+            {fillPushSub2 ? (
+              <div className="space-y-3 rounded-[var(--ui-radius)] border border-border bg-muted/15 p-3">
+                <div className="space-y-1">
+                  <Label htmlFor="fill-sub2-platform">目标平台</Label>
+                  <Select
+                    value={fillPlatform}
+                    onValueChange={(v) => {
+                      setFillPlatform(v)
+                      setFillGroupIDs([])
+                    }}
+                    disabled={fillSubmitting}
+                  >
+                    <SelectTrigger id="fill-sub2-platform" className="h-8 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="auto">按上游分组自动识别</SelectItem>
+                      {PLATFORM_OPTIONS.map((p) => (
+                        <SelectItem key={p.value} value={p.value}>
+                          {p.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <Label>挂载我方 Sub2API 分组</Label>
+                    <InlineLocalGroupCreator
+                      defaultPlatform={fillPlatform}
+                      canWrite={Boolean(workspace?.can_write)}
+                      disabled={fillSubmitting}
+                      onCreated={async (created) => {
+                        await onReloadWorkspace()
+                        if (created.id > 0) {
+                          setFillGroupIDs((prev) => (prev.includes(created.id) ? prev : [...prev, created.id]))
+                        }
+                      }}
+                    />
+                  </div>
+                  <div className="grid max-h-36 grid-cols-2 gap-1.5 overflow-y-auto rounded-[var(--ui-radius)] border border-border bg-background p-2">
+                    {fillCandidateGroups.length === 0 ? (
+                      <span className="col-span-2 py-2 text-center text-muted-foreground">
+                        暂无可选分组，可点上方「新建本地分组」
+                      </span>
+                    ) : (
+                      fillCandidateGroups.map((g) => (
+                        <label key={g.id} className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 hover:bg-muted/50">
+                          <Checkbox
+                            checked={fillGroupIDs.includes(g.id)}
+                            onCheckedChange={(v) =>
+                              setFillGroupIDs((prev) =>
+                                v === true ? (prev.includes(g.id) ? prev : [...prev, g.id]) : prev.filter((id) => id !== g.id),
+                              )
+                            }
+                          />
+                          <span className="truncate">{g.name}</span>
+                          {fillPlatform === "auto" ? (
+                            <span className="ml-auto text-[10px] text-muted-foreground">{g.platform}</span>
+                          ) : null}
+                        </label>
+                      ))
+                    )}
+                  </div>
+                </div>
+
+                <details className="rounded-[var(--ui-radius)] border border-border/75 bg-background/60 px-2.5 py-2">
+                  <summary className="cursor-pointer select-none text-[11px] font-medium text-muted-foreground hover:text-foreground">
+                    高级参数：并发 {fillConcurrency} · 优先级 {fillPriority} · {fillBaseURL.trim() ? `Base URL ${fillBaseURL.trim()}` : "Base URL 自动继承"}
+                  </summary>
+                  <div className="mt-2.5 space-y-2.5 border-t border-border/60 pt-2.5">
+                    <div className="space-y-1">
+                      <Label htmlFor="fill-sub2-url">上游 Base URL（留空自动继承）</Label>
+                      <Input
+                        id="fill-sub2-url"
+                        className="h-8 text-xs"
+                        value={fillBaseURL}
+                        onChange={(e) => setFillBaseURL(e.target.value)}
+                        placeholder="留空按渠道站点根地址原样写入"
+                        disabled={fillSubmitting}
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="space-y-1">
+                        <Label htmlFor="fill-sub2-conc">并发</Label>
+                        <Input
+                          id="fill-sub2-conc"
+                          className="h-8 text-xs"
+                          value={fillConcurrency}
+                          onChange={(e) => setFillConcurrency(e.target.value)}
+                          disabled={fillSubmitting}
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="fill-sub2-prio">优先级</Label>
+                        <Input
+                          id="fill-sub2-prio"
+                          className="h-8 text-xs"
+                          value={fillPriority}
+                          onChange={(e) => setFillPriority(e.target.value)}
+                          disabled={fillSubmitting}
+                        />
+                      </div>
+                    </div>
+                    <label className="flex cursor-pointer items-center gap-2 text-[11px] text-muted-foreground">
+                      <Checkbox
+                        checked={fillConfirmMixed}
+                        onCheckedChange={(v) => setFillConfirmMixed(v === true)}
+                        disabled={fillSubmitting}
+                      />
+                      <span>允许在已有其他上游渠道的分组内新建账号（混合渠道确认）</span>
+                    </label>
+                  </div>
+                </details>
+              </div>
+            ) : null}
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" disabled={fillSubmitting} onClick={() => setFillDialogOpen(false)}>
+              取消
+            </Button>
+            <Button type="button" disabled={fillSubmitting} onClick={() => void submitFillMissing()}>
+              {fillSubmitting ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : <Send className="mr-1.5 size-3.5" />}
+              {fillPushSub2 ? "补建 Key 并推送 Sub2API" : "仅在上游补建 Key"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Card>
   )
 }

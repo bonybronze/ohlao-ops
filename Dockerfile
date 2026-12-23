@@ -66,3 +66,4 @@ COPY --from=go-builder /out/upstream-ops /usr/local/bin/upstream-ops
 USER 10001:10001
 EXPOSE 8418
 ENTRYPOINT ["upstream-ops"]
+CMD ["-config", "/app/data/config.yaml"]

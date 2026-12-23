@@ -22,6 +22,7 @@ func registerNotifications(g *gin.RouterGroup, d *Deps) {
 		c.JSON(http.StatusOK, gin.H{"data": list})
 	})
 	gpc.POST("", func(c *gin.Context) { createNotifyChannel(c, d) })
+	gpc.POST("/test-draft", func(c *gin.Context) { testDraftNotify(c, d) })
 	gpc.PUT("/:id", func(c *gin.Context) { updateNotifyChannel(c, d) })
 	gpc.DELETE("/:id", func(c *gin.Context) {
 		id, err := uintParam(c, "id")
@@ -277,6 +278,55 @@ func testNotify(c *gin.Context, d *Deps) {
 	}
 	if err := d.Dispatcher.Send(c.Request.Context(), ch, msg); err != nil {
 		fail(c, http.StatusBadGateway, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true})
+}
+
+func testDraftNotify(c *gin.Context, d *Deps) {
+	var in struct {
+		ID           uint                            `json:"id"`
+		Name         string                          `json:"name"`
+		Type         storage.NotificationChannelType `json:"type" binding:"required"`
+		Config       string                          `json:"config"`
+		ProxyEnabled bool                            `json:"proxy_enabled"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		fail(c, http.StatusBadRequest, err)
+		return
+	}
+	finalConfig := strings.TrimSpace(in.Config)
+	if in.ID > 0 && d.Notifies != nil {
+		existing, err := d.Notifies.FindChannel(in.ID)
+		if err == nil && existing != nil && existing.ConfigCipher != "" {
+			if existingRaw, decErr := d.Cipher.Decrypt(existing.ConfigCipher); decErr == nil {
+				if finalConfig == "" {
+					finalConfig = existingRaw
+				} else if merged, mErr := mergeNotifyConfigJSON(existingRaw, finalConfig, existing.Type == in.Type); mErr == nil {
+					finalConfig = merged
+				}
+			}
+		}
+	}
+	if finalConfig == "" {
+		fail(c, http.StatusBadRequest, errors.New("请先填写通知配置后再测试"))
+		return
+	}
+	tempCh := &storage.NotificationChannel{
+		Name:         strings.TrimSpace(in.Name),
+		Type:         in.Type,
+		ProxyEnabled: in.ProxyEnabled,
+	}
+	if _, err := notify.Build(tempCh, finalConfig); err != nil {
+		fail(c, http.StatusBadRequest, err)
+		return
+	}
+	msg := notify.Message{
+		Subject: "测试通知",
+		Body:    "这是一条来自 OPS 的保存前测试消息，说明当前通知配置可正常送达。",
+	}
+	if err := d.Dispatcher.SendRaw(c.Request.Context(), tempCh, finalConfig, msg); err != nil {
+		fail(c, http.StatusServiceUnavailable, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true})

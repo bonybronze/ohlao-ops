@@ -166,9 +166,12 @@ func (m *Manager) ApplyFromFile() (*ApplyResult, error) {
 		channelSvc.UpdateUpstreamConfig(cfg.Upstream)
 	}
 
-	newScheduler := factory(cfg.Scheduler, cfg.Proxy)
-	if err := newScheduler.Start(); err != nil {
-		return nil, err
+	var newScheduler *scheduler.Scheduler
+	if factory != nil {
+		newScheduler = factory(cfg.Scheduler, cfg.Proxy)
+		if err := newScheduler.Start(); err != nil {
+			return nil, err
+		}
 	}
 	if cpuGuard != nil {
 		guard := cfg.Scheduler.CPUGuard
@@ -180,19 +183,23 @@ func (m *Manager) ApplyFromFile() (*ApplyResult, error) {
 			CooldownSeconds: guard.CooldownSeconds,
 			RetentionDays:   guard.RetentionDays,
 		}); err != nil {
-			newScheduler.Stop()
+			if newScheduler != nil {
+				newScheduler.Stop()
+			}
 			return nil, err
 		}
 	}
 
 	m.mu.Lock()
 	m.auth = authSvc
-	m.scheduler = newScheduler
+	if newScheduler != nil {
+		m.scheduler = newScheduler
+	}
 	m.proxyConfig = cfg.Proxy
 	m.upstreamConfig = cfg.Upstream.WithDefaults()
 	m.mu.Unlock()
 
-	if oldScheduler != nil {
+	if newScheduler != nil && oldScheduler != nil {
 		oldScheduler.Stop()
 	}
 

@@ -11,7 +11,12 @@ vi.mock("@/lib/api", () => ({
 
 describe("SupplyDialog NewAPI PG read-only mode", () => {
   it("prefills GroupRatio sell_rate and allows saving local contract while showing read-only hint with shortcut", async () => {
-    mockApiFetch.mockResolvedValueOnce(true)
+    mockApiFetch.mockImplementation(async (path: string) => {
+      if (path.endsWith("/preview")) {
+        return { offers: [], removed: [], total: 0 }
+      }
+      return true
+    })
     const refresh = vi.fn(async () => {})
     const onConfigureAccess = vi.fn()
 

@@ -20,9 +20,18 @@ import (
 )
 
 type channelKeyMaintenanceInput struct {
-	Action  string `json:"action"`
-	DryRun  bool   `json:"dry_run"`
-	KeyName string `json:"key_name"`
+	Action        string `json:"action"`
+	DryRun        bool   `json:"dry_run"`
+	KeyName       string `json:"key_name"`
+	PushToSub2API bool   `json:"push_to_sub2api"`
+	Sub2API       *struct {
+		Platform                string  `json:"platform"`
+		BaseURL                 string  `json:"base_url"`
+		GroupIDs                []int64 `json:"group_ids"`
+		Priority                int     `json:"priority"`
+		Concurrency             int     `json:"concurrency"`
+		ConfirmMixedChannelRisk bool    `json:"confirm_mixed_channel_risk"`
+	} `json:"sub2api"`
 }
 
 type channelKeyMaintenanceItem struct {
@@ -46,6 +55,7 @@ type channelKeyMaintenanceResponse struct {
 	StaleAccounts   int                         `json:"stale_accounts"`
 	Deleted         int                         `json:"deleted"`
 	Created         int                         `json:"created"`
+	Provisioned     int                         `json:"provisioned,omitempty"`
 	Renamed         int                         `json:"renamed"`
 	AccountsRenamed int                         `json:"accounts_renamed"`
 	DeletedAccounts int                         `json:"deleted_accounts"`
@@ -564,6 +574,35 @@ func maintainChannelKeys(c *gin.Context, d *Deps) {
 	}
 	if doFill {
 		prefix := strings.TrimSpace(in.KeyName)
+		pushToSub2 := in.PushToSub2API && in.Sub2API != nil && len(in.Sub2API.GroupIDs) > 0
+		var subPolicy storage.OHLaoChannelGroupSyncPolicy
+		var subGroupIDs []int64
+		if pushToSub2 {
+			seenG := map[int64]bool{}
+			for _, gid := range in.Sub2API.GroupIDs {
+				if gid > 0 && !seenG[gid] {
+					seenG[gid] = true
+					subGroupIDs = append(subGroupIDs, gid)
+				}
+			}
+			pushToSub2 = len(subGroupIDs) > 0
+			subPolicy = defaultChannelGroupSyncPolicy(ch.ID)
+			subPolicy.Platform = strings.TrimSpace(in.Sub2API.Platform)
+			subPolicy.BaseURL = strings.TrimSpace(in.Sub2API.BaseURL)
+			subPolicy.Priority = in.Sub2API.Priority
+			if subPolicy.Priority < 0 {
+				subPolicy.Priority = 0
+			} else if subPolicy.Priority > 1000 {
+				subPolicy.Priority = 1000
+			}
+			subPolicy.Concurrency = in.Sub2API.Concurrency
+			if subPolicy.Concurrency <= 0 {
+				subPolicy.Concurrency = 10
+			} else if subPolicy.Concurrency > 200 {
+				subPolicy.Concurrency = 200
+			}
+			subPolicy.ConfirmMixedChannelRisk = in.Sub2API.ConfirmMixedChannelRisk
+		}
 		for _, g := range missingGroups {
 			name := strings.TrimSpace(g.Name)
 			if name == "" && g.ID != nil {
@@ -582,8 +621,48 @@ func maintainChannelKeys(c *gin.Context, d *Deps) {
 				Group:   name,
 				Reason:  "上游分组没有可用密钥，按分组自动补建",
 			}
+			if pushToSub2 {
+				item.Reason = "补建上游密钥并直接推送到 Sub2API 指定销售组"
+			}
 			if in.DryRun {
 				item.Status = "planned"
+				resp.Items = append(resp.Items, item)
+				continue
+			}
+			if pushToSub2 {
+				plat := channelGroupSyncPlatform(subPolicy.Platform, g)
+				base := channelGroupSyncBaseURL(subPolicy.BaseURL, ch.SiteURL, plat)
+				subInput := channelKeySub2APIAccountInput{
+					Name:                    channelGroupSyncAccountName(*ch, name),
+					Platform:                plat,
+					BaseURL:                 base,
+					GroupIDs:                subGroupIDs,
+					Priority:                subPolicy.Priority,
+					Concurrency:             subPolicy.Concurrency,
+					ConfirmMixedChannelRisk: subPolicy.ConfirmMixedChannelRisk,
+				}
+				if vErr := validateChannelKeySub2Input(&subInput); vErr != nil {
+					item.Status = "failed"
+					item.Reason = vErr.Error()
+					resp.Failed++
+					resp.Items = append(resp.Items, item)
+					continue
+				}
+				syncItem := channelGroupSyncItem{}
+				if pErr := provisionChannelGroupSyncItem(ctx, d, *ch, subPolicy, g, &subInput, keyName, &syncItem); pErr != nil {
+					item.Status = "failed"
+					item.Reason = pErr.Error()
+					resp.Failed++
+					resp.Items = append(resp.Items, item)
+					continue
+				}
+				item.KeyID = syncItem.UpstreamKeyID
+				if syncItem.Sub2APIAccountID > 0 {
+					item.AccountIDs = []int64{syncItem.Sub2APIAccountID}
+					resp.Provisioned++
+				}
+				item.Status = "created"
+				resp.Created++
 				resp.Items = append(resp.Items, item)
 				continue
 			}

@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { apiFetch, type ApiError } from "@/lib/api"
 import { relativeTime } from "@/lib/format"
 import type { OHLaoGroupEconomicsRow } from "@/lib/api-types"
+import { cn } from "@/lib/utils"
 
 const states = { bound: "已绑定", reuse: "可复用账号", link_key: "已有 Key 待关联", new_key: "需新建 Key", catalog: "仅目录可见", unknown: "无法确认" }
 interface Offer {
@@ -106,6 +107,7 @@ function SupplyDetails({ row, refresh, newAPIBase, readOnly, canSaveContract, re
   const [required, setRequired] = useState(coverage?.source === "contract" ? coverage.models?.join(", ") ?? "" : "")
   const [offers, setOffers] = useState<Offer[] | null>(null)
   const [busy, setBusy] = useState(false)
+  const [scanning, setScanning] = useState(false)
   const [message, setMessage] = useState("")
   const [challenge, setChallenge] = useState<Challenge | null>(null)
   const [selected, setSelected] = useState("")
@@ -131,15 +133,25 @@ function SupplyDetails({ row, refresh, newAPIBase, readOnly, canSaveContract, re
     toast.success("已保存准入规则")
   }
   async function scan(delta: boolean) {
-    const previous = delta ? offers ?? [] : []
-    const known = Object.fromEntries(previous.map(o => [o.source, o.revision]))
-    const data = await apiFetch<Preview>(`${base}/preview`, { method: "POST", body: JSON.stringify({ group_id, group_name: row.group_name, known }) })
-    const removed = new Set([...data.removed, ...data.offers.map(o => o.source)])
-    const next = [...data.offers, ...previous.filter(o => !removed.has(o.source))]
-    setOffers(next)
-    setSelected("")
-    setMessage(`共 ${data.total} 条，本次更新 ${data.offers.length} 条，移除 ${data.removed.length} 条`)
-    return next
+    setScanning(true)
+    try {
+      const previous = delta ? offers ?? [] : []
+      const known = Object.fromEntries(previous.map(o => [o.source, o.revision]))
+      const data = await apiFetch<Preview>(`${base}/preview`, { method: "POST", body: JSON.stringify({ group_id, group_name: row.group_name, known }) })
+      const nextOffers = Array.isArray(data?.offers) ? data.offers : []
+      const nextRemoved = Array.isArray(data?.removed) ? data.removed : []
+      const removed = new Set([...nextRemoved, ...nextOffers.map(o => o.source)])
+      const next = [...nextOffers, ...previous.filter(o => !removed.has(o.source))]
+      setOffers(next)
+      setSelected("")
+      setMessage(`共 ${data?.total ?? next.length} 条，本次更新 ${nextOffers.length} 条，移除 ${nextRemoved.length} 条`)
+      return next
+    } catch (e) {
+      setMessage((e as Error).message || "货源扫描未完成，请重试")
+      return offers ?? []
+    } finally {
+      setScanning(false)
+    }
   }
   async function apply(o: Offer, action: "withdraw" | "enroll" | "promote", verification?: Verification & { code: string }) {
     try {
@@ -169,11 +181,21 @@ function SupplyDetails({ row, refresh, newAPIBase, readOnly, canSaveContract, re
     if (action === "promote") await refresh()
   }
   useEffect(() => {
-    if (initialSearch && !autoScannedRef.current) {
+    if (!autoScannedRef.current) {
       autoScannedRef.current = true
-      void run(() => scan(false))
+      void scan(false)
     }
-  }, [initialSearch])
+  }, [])
+
+  const requiredModelList = required.split(/[,，\n]/).map(m => m.trim()).filter(Boolean)
+  const requiredModelSet = new Set(requiredModelList.map(m => m.toLowerCase()))
+  function toggleRequiredModel(model: string) {
+    const key = model.toLowerCase()
+    const next = requiredModelSet.has(key)
+      ? requiredModelList.filter(m => m.toLowerCase() !== key)
+      : [...requiredModelList, model]
+    setRequired(next.join(", "))
+  }
   const visible = offers?.filter(o => `${o.channel} ${o.host} ${o.upstream} ${boundBadgeText(o, object)} ${o.block ?? ""} ${o.covered?.join(" ")}`.toLowerCase().includes(search.trim().toLowerCase())) ?? []
   return (
     <DialogContent className="max-h-[88vh] overflow-y-auto overscroll-contain sm:max-w-3xl">
@@ -238,20 +260,43 @@ function SupplyDetails({ row, refresh, newAPIBase, readOnly, canSaveContract, re
             ) : null}
           </div>
         ) : null}
-        <div className="flex flex-wrap gap-2 text-xs">
+        <div className="flex flex-wrap gap-1.5 text-xs">
           {coverage?.pending && <span className="text-warning">覆盖待核</span>}
-          {coverage?.models?.map(m => <span className={coverage.missing?.includes(m) ? "text-warning" : "text-muted-foreground"} key={m}>{m} · {coverage.providers[m]}/{row.min_unique_providers} 家</span>)}
+          {coverage?.models?.map(m => {
+            const picked = requiredModelSet.has(m.toLowerCase())
+            const isMissing = coverage.missing?.includes(m)
+            return (
+              <button
+                key={m}
+                type="button"
+                disabled={!allowSaveContract || busy}
+                onClick={() => toggleRequiredModel(m)}
+                title={picked ? "点击移出必需模型" : "点击加入必需模型"}
+                className={cn(
+                  "inline-flex cursor-pointer items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] transition-colors",
+                  picked
+                    ? "border-brand bg-brand/12 font-medium text-brand"
+                    : isMissing
+                      ? "border-warning/40 bg-warning/8 text-warning hover:border-warning"
+                      : "border-border/80 bg-muted/25 text-muted-foreground hover:border-brand/40 hover:text-foreground",
+                )}
+              >
+                <span>{m}</span>
+                <span className="opacity-75">· {coverage.providers[m]}/{row.min_unique_providers} 家</span>
+              </button>
+            )
+          })}
         </div>
         {[...row.standby_candidates ?? [], ...row.review_candidates ?? []].map(c => <p key={`${c.channel_id}-${c.upstream_key_id}`} className="text-xs">{c.channel_name} · {c.upstream_group}　默认 {pct(c.default_margin_pct)} / 保守 {pct(c.conservative_margin_pct)}　{c.review || "可候选"}</p>)}
       </section>
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="mr-auto text-sm font-semibold">存量货源</h3>
-        <Button size="sm" variant="outline" disabled={busy} onClick={() => void run(() => scan(false))}>全量扫描</Button>
-        <Button size="sm" variant="outline" disabled={busy || !offers} onClick={() => void run(() => scan(true))}>增量更新</Button>
+        <Button size="sm" variant="outline" disabled={busy || scanning} onClick={() => void scan(false)}>{scanning ? "扫描中…" : "全量扫描"}</Button>
+        <Button size="sm" variant="outline" disabled={busy || scanning || !offers} onClick={() => void scan(true)}>增量更新</Button>
       </div>
       <p className="text-xs text-muted-foreground">扫描仅读取目录和近 24 小时{object}统计，不发付费探测。入池仅授权所选供应商和销售组，正式放量需另行审批。</p>
       {message && <p role="status" className="text-sm">{message}</p>}
-      {busy && !offers ? (
+      {(busy || scanning) && !offers ? (
         <div className="space-y-2" aria-busy="true">
           <Skeleton className="h-24 rounded-lg" />
           <Skeleton className="h-24 rounded-lg" />
@@ -287,7 +332,7 @@ function SupplyDetails({ row, refresh, newAPIBase, readOnly, canSaveContract, re
                 : <Button size="sm" disabled={busy} onClick={() => { setChallenge(null); setSelected(o.source) }}>审批放量</Button>
             )}
             {readOnly || o.pool?.state === "serving" || o.pool?.state === "promoting" ? null : withdraw ? <Button variant="outline" size="sm" disabled={busy} onClick={() => void run(() => apply(o, "withdraw"))}>撤回备用标记</Button> : !o.block && o.pool?.state !== "withdrawn" && (selected !== o.source ?
-              <Button variant="outline" size="sm" disabled={busy} onClick={() => { setChallenge(null); setSelected(o.source); setCap(o.cost > 0 ? o.cost.toFixed(4) : ""); setQuota("") }}>{o.pool ? "核实结果" : "授权入池"}</Button> :
+              <Button variant="outline" size="sm" disabled={busy} onClick={() => { setChallenge(null); setSelected(o.source); setCap(o.cost > 0 ? (Math.ceil(o.cost * 10000) / 10000).toFixed(4) : ""); setQuota("") }}>{o.pool ? "核实结果" : "授权入池"}</Button> :
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2"><span>{o.pool ? "仅核实，不重复创建" : o.status === "new_key" ? `新建 Key 和备用${object}` : o.status === "link_key" ? `复用 Key 并建备用${object}` : `复用${object} #${o.account_id}`}</span>
                   {o.needs_quota && <Input className="w-36" type="number" min="0" step="any" aria-label="新 Key 额度（美元）" placeholder="新 Key 额度（美元）" value={quota} onChange={e => setQuota(e.target.value)} />}

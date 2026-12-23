@@ -28,11 +28,14 @@ import type {
   ChannelKeySub2APIGroupOption,
   ChannelKeyUpstreamGroupItem,
   ChannelKeyWorkspaceResponse,
+  LocalSub2APIGroup,
 } from "@/lib/api-types"
 import { formatChannelDisplayName, formatRatio } from "@/lib/format"
+import { InlineLocalGroupCreator } from "@/features/channel-keys/inline-local-group-creator"
 import {
   defaultForPlatform,
   PLATFORM_OPTIONS,
+  singlePlatformGroupIDs,
   type KeyFormState,
 } from "@/features/channel-keys/shared"
 
@@ -52,6 +55,7 @@ export interface ChannelKeyFormDialogProps {
   mixedConflict: boolean
   onApplyUpstreamGroup: (group: ChannelKeyUpstreamGroupItem | undefined, prev: KeyFormState) => KeyFormState
   onSubmit: (e: FormEvent, confirmMixedOverride?: boolean) => void
+  onGroupCreated?: (group: LocalSub2APIGroup) => void | Promise<void>
 }
 
 /**
@@ -73,6 +77,7 @@ export function ChannelKeyFormDialog({
   mixedConflict,
   onApplyUpstreamGroup,
   onSubmit,
+  onGroupCreated,
 }: ChannelKeyFormDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -256,7 +261,7 @@ export function ChannelKeyFormDialog({
                             ...prev,
                             sub2_platform: plat,
                             sub2_base_url: def.base_url,
-                            sub2_group_ids: [],
+                            sub2_group_ids: singlePlatformGroupIDs(workspace, plat),
                             sub2_concurrency: String(def.concurrency || 10),
                             sub2_priority: String(def.priority || 10),
                           }))
@@ -275,47 +280,29 @@ export function ChannelKeyFormDialog({
                       </Select>
                     </div>
                   </div>
-                  <div className="space-y-1">
-                    <Label htmlFor="ck-sub2-url">上游 Base URL</Label>
-                    <Input
-                      id="ck-sub2-url"
-                      value={form.sub2_base_url}
-                      onChange={(e) => setForm((prev) => ({ ...prev, sub2_base_url: e.target.value }))}
-                      placeholder="https://example.com/v1"
-                    />
-                  </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    <div className="space-y-1">
-                      <Label htmlFor="ck-sub2-conc">并发</Label>
-                      <Input
-                        id="ck-sub2-conc"
-                        value={form.sub2_concurrency}
-                        onChange={(e) => setForm((prev) => ({ ...prev, sub2_concurrency: e.target.value }))}
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <Label htmlFor="ck-sub2-prio">优先级</Label>
-                      <Input
-                        id="ck-sub2-prio"
-                        value={form.sub2_priority}
-                        onChange={(e) => setForm((prev) => ({ ...prev, sub2_priority: e.target.value }))}
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <Label htmlFor="ck-sub2-rate">计费倍率（可选）</Label>
-                      <Input
-                        id="ck-sub2-rate"
-                        value={form.sub2_rate_multiplier}
-                        onChange={(e) => setForm((prev) => ({ ...prev, sub2_rate_multiplier: e.target.value }))}
-                        placeholder="留空默认"
-                      />
-                    </div>
-                  </div>
                   <div className="space-y-1.5">
-                    <Label>挂载我方 Sub2API 分组（{form.sub2_platform}）</Label>
+                    <div className="flex items-center justify-between gap-2">
+                      <Label>挂载我方 Sub2API 分组（{form.sub2_platform}）</Label>
+                      <InlineLocalGroupCreator
+                        defaultPlatform={form.sub2_platform}
+                        canWrite={Boolean(workspace?.can_write)}
+                        disabled={submitting}
+                        onCreated={async (created) => {
+                          await onGroupCreated?.(created)
+                          if (created.id > 0) {
+                            setForm((prev) => ({
+                              ...prev,
+                              sub2_group_ids: prev.sub2_group_ids.includes(created.id)
+                                ? prev.sub2_group_ids
+                                : [...prev.sub2_group_ids, created.id],
+                            }))
+                          }
+                        }}
+                      />
+                    </div>
                     <div className="grid max-h-36 grid-cols-2 gap-1.5 overflow-y-auto rounded-[var(--ui-radius)] border border-border bg-background p-2">
                       {sub2GroupsForCreate.length === 0 ? (
-                        <span className="col-span-2 py-2 text-center text-xs text-muted-foreground">该平台暂无可选分组</span>
+                        <span className="col-span-2 py-2 text-center text-xs text-muted-foreground">该平台暂无可选分组，可点上方「新建本地分组」</span>
                       ) : (
                         sub2GroupsForCreate.map((g) => {
                           const checked = form.sub2_group_ids.includes(g.id)
@@ -339,16 +326,59 @@ export function ChannelKeyFormDialog({
                       )}
                     </div>
                   </div>
-                  <div className="space-y-1">
-                    <Label htmlFor="ck-sub2-notes">备注（可选）</Label>
-                    <Textarea
-                      id="ck-sub2-notes"
-                      rows={2}
-                      value={form.sub2_notes}
-                      onChange={(e) => setForm((prev) => ({ ...prev, sub2_notes: e.target.value }))}
-                      placeholder="留空将自动写入 ops_channel_id 与 upstream_key_id 溯源标记"
-                    />
-                  </div>
+                  <details className="rounded-[var(--ui-radius)] border border-border/75 bg-background/60 px-3 py-2 text-xs">
+                    <summary className="cursor-pointer select-none font-medium text-muted-foreground hover:text-foreground">
+                      高级参数：并发 {form.sub2_concurrency || "10"} · 优先级 {form.sub2_priority || "10"} · {form.sub2_base_url ? `Base URL ${form.sub2_base_url}` : "Base URL 自动继承"}
+                    </summary>
+                    <div className="mt-2.5 space-y-2.5 border-t border-border/60 pt-2.5">
+                      <div className="space-y-1">
+                        <Label htmlFor="ck-sub2-url">上游 Base URL</Label>
+                        <Input
+                          id="ck-sub2-url"
+                          value={form.sub2_base_url}
+                          onChange={(e) => setForm((prev) => ({ ...prev, sub2_base_url: e.target.value }))}
+                          placeholder="https://example.com"
+                        />
+                      </div>
+                      <div className="grid grid-cols-3 gap-2">
+                        <div className="space-y-1">
+                          <Label htmlFor="ck-sub2-conc">并发</Label>
+                          <Input
+                            id="ck-sub2-conc"
+                            value={form.sub2_concurrency}
+                            onChange={(e) => setForm((prev) => ({ ...prev, sub2_concurrency: e.target.value }))}
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label htmlFor="ck-sub2-prio">优先级</Label>
+                          <Input
+                            id="ck-sub2-prio"
+                            value={form.sub2_priority}
+                            onChange={(e) => setForm((prev) => ({ ...prev, sub2_priority: e.target.value }))}
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label htmlFor="ck-sub2-rate">计费倍率（可选）</Label>
+                          <Input
+                            id="ck-sub2-rate"
+                            value={form.sub2_rate_multiplier}
+                            onChange={(e) => setForm((prev) => ({ ...prev, sub2_rate_multiplier: e.target.value }))}
+                            placeholder="留空默认"
+                          />
+                        </div>
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="ck-sub2-notes">备注（可选）</Label>
+                        <Textarea
+                          id="ck-sub2-notes"
+                          rows={2}
+                          value={form.sub2_notes}
+                          onChange={(e) => setForm((prev) => ({ ...prev, sub2_notes: e.target.value }))}
+                          placeholder="留空将自动写入 ops_channel_id 与 upstream_key_id 溯源标记"
+                        />
+                      </div>
+                    </div>
+                  </details>
                 </div>
               ) : null}
             </div>

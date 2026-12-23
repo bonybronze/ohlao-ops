@@ -17,9 +17,14 @@ import (
 func preserveSub2APIEndpoint(t *testing.T) {
 	t.Helper()
 	sub2APIEndpointOverride.RLock()
-	host, port := sub2APIEndpointOverride.host, sub2APIEndpointOverride.port
+	dsn, host, port := sub2APIEndpointOverride.dsn, sub2APIEndpointOverride.host, sub2APIEndpointOverride.port
 	sub2APIEndpointOverride.RUnlock()
-	t.Cleanup(func() { configureSub2APIEndpoint(host, port) })
+	adminURL, adminKey := currentSub2APIAdminCredentials()
+	t.Cleanup(func() {
+		configureSub2APIDSN(dsn)
+		configureSub2APIEndpoint(host, port)
+		configureSub2APIAdminCredentials(adminURL, adminKey)
+	})
 }
 
 func TestMainInstanceConfigDoesNotReturnAdminKey(t *testing.T) {
@@ -201,5 +206,106 @@ func TestEffectiveMainAccountingSourceConfigPrefersInstance(t *testing.T) {
 	got := effectiveMainAccountingSourceConfig(cfg)
 	if got.Sub2APIHost != "instance-host" || got.Sub2APIPort != 25432 {
 		t.Fatalf("effective main accounting source = %#v", got)
+	}
+}
+
+func TestMainInstanceConfigPersistsAndHotReloadsDSNAndAdminCredentials(t *testing.T) {
+	preserveSub2APIEndpoint(t)
+	gin.SetMode(gin.TestMode)
+	t.Setenv("SUB2API_ADMIN_BASE_URL", "")
+	t.Setenv("SUB2API_ADMIN_API_KEY", "")
+	t.Setenv("SUB2API_DATABASE_DSN", "postgres://envuser:envpass@env-db:5432/sub2api?sslmode=disable")
+
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := config.Save(path, &config.Config{}); err != nil {
+		t.Fatalf("save config: %v", err)
+	}
+	r := gin.New()
+	registerInstanceConfig(r.Group("/api"), &Deps{
+		Runtime: runtimeconfig.New(path, "", nil, nil, nil, nil, nil, nil, config.ProxyConfig{}, config.UpstreamConfig{}, nil),
+	})
+
+	secretDSN := "postgres://uiuser:supersecretpass@ui-db:5433/sub2api?sslmode=disable"
+	put := httptest.NewRequest(http.MethodPut, "/api/instances/main/config", strings.NewReader(`{
+		"display_name":"主网关 · SG",
+		"api_base_url":"https://ui-sub2.example.com/",
+		"admin_api_key":"ui-admin-secret",
+		"database_dsn":"`+secretDSN+`"
+	}`))
+	put.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, put)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("PUT status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	if strings.Contains(rec.Body.String(), "supersecretpass") || strings.Contains(rec.Body.String(), "ui-admin-secret") {
+		t.Fatalf("PUT response leaked secret: %s", rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), `"database_dsn_configured":true`) || !strings.Contains(rec.Body.String(), `"display_name":"主网关 · SG"`) {
+		t.Fatalf("PUT response missing expected metadata: %s", rec.Body.String())
+	}
+
+	if gotDSN := effectiveSub2APIDSN(); gotDSN != secretDSN {
+		t.Fatalf("effectiveSub2APIDSN() = %q, want UI DSN", gotDSN)
+	}
+	if gotURL, gotKey := currentSub2APIAdminCredentials(); gotURL != "https://ui-sub2.example.com" || gotKey != "ui-admin-secret" {
+		t.Fatalf("currentSub2APIAdminCredentials() = (%q, %q)", gotURL, gotKey)
+	}
+
+	// Clearing UI DSN and Admin key falls back cleanly without leaking secrets.
+	clearReq := httptest.NewRequest(http.MethodPut, "/api/instances/main/config", strings.NewReader(`{
+		"api_base_url":"https://ui-sub2.example.com",
+		"clear_database_dsn":true,
+		"clear_admin_api_key":true
+	}`))
+	clearReq.Header.Set("Content-Type", "application/json")
+	clearRec := httptest.NewRecorder()
+	r.ServeHTTP(clearRec, clearReq)
+	if clearRec.Code != http.StatusOK {
+		t.Fatalf("clear PUT status = %d, body = %s", clearRec.Code, clearRec.Body.String())
+	}
+	if gotDSN := effectiveSub2APIDSN(); !strings.Contains(gotDSN, "env-db:5432") {
+		t.Fatalf("expected fallback to env DSN, got %q", gotDSN)
+	}
+	if _, gotKey := currentSub2APIAdminCredentials(); gotKey != "" {
+		t.Fatalf("expected cleared admin key, got %q", gotKey)
+	}
+}
+
+func TestMainInstanceTestConnectionValidatesEmptyAndInvalidDraft(t *testing.T) {
+	preserveSub2APIEndpoint(t)
+	gin.SetMode(gin.TestMode)
+	t.Setenv("SUB2API_ADMIN_BASE_URL", "")
+	t.Setenv("SUB2API_ADMIN_API_KEY", "")
+	t.Setenv("SUB2API_DATABASE_DSN", "")
+
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := config.Save(path, &config.Config{}); err != nil {
+		t.Fatalf("save config: %v", err)
+	}
+	r := gin.New()
+	registerInstanceConfig(r.Group("/api"), &Deps{
+		Runtime: runtimeconfig.New(path, "", nil, nil, nil, nil, nil, nil, config.ProxyConfig{}, config.UpstreamConfig{}, nil),
+	})
+
+	// Empty draft returns 200 with ok=false and both channels unconfigured.
+	emptyReq := httptest.NewRequest(http.MethodPost, "/api/instances/main/test-connection", strings.NewReader(`{}`))
+	emptyReq.Header.Set("Content-Type", "application/json")
+	emptyRec := httptest.NewRecorder()
+	r.ServeHTTP(emptyRec, emptyReq)
+	if emptyRec.Code != http.StatusOK {
+		t.Fatalf("empty test-connection status = %d, body = %s", emptyRec.Code, emptyRec.Body.String())
+	}
+	if !strings.Contains(emptyRec.Body.String(), `"ok":false`) || !strings.Contains(emptyRec.Body.String(), `"db_configured":false`) || !strings.Contains(emptyRec.Body.String(), `"api_configured":false`) {
+		t.Fatalf("unexpected empty test-connection body: %s", emptyRec.Body.String())
+	}
+
+	// Invalid DSN scheme returns 400.
+	badReq := httptest.NewRequest(http.MethodPost, "/api/instances/main/test-connection", strings.NewReader(`{"database_dsn":"mysql://user:pass@host/db"}`))
+	badReq.Header.Set("Content-Type", "application/json")
+	badRec := httptest.NewRecorder()
+	r.ServeHTTP(badRec, badReq)
+	if badRec.Code != http.StatusBadRequest {
+		t.Fatalf("invalid DSN test-connection status = %d, body = %s", badRec.Code, badRec.Body.String())
 	}
 }

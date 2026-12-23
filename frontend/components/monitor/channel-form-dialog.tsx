@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/popover"
 import type { Channel, ChannelType, ChannelWalletDupWarning, CredentialMode, RechargeMultiplierMode } from "@/lib/api-types"
 import { apiFetch } from "@/lib/api"
+import { withAppBase } from "@/lib/base-path"
 import { useTriggerRefresh } from "@/lib/refresh-context"
 import { useCaptchaConfigs } from "@/lib/queries"
 import { testUnsavedLoginStream } from "@/lib/sync-stream"
@@ -145,7 +146,7 @@ function initialState(c?: Channel | null): FormState {
     sort_order: c?.sort_order != null ? String(c.sort_order) : "1",
     password: "",
     login_extra_params: c?.login_extra_params ?? "",
-    credential_mode: c?.credential_mode ?? "password",
+    credential_mode: c?.credential_mode ?? "token",
     newapi_token_kind: detectedNewAPIKind,
     newapi_api_key: "",
     newapi_cookie: "",
@@ -614,7 +615,9 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
             form.api_compat_protocol !== "auto",
           )
           if (!isEdit || modeChanged || typeChanged || apiKey || hasCustomFields) {
-            if (!apiKey) throw new Error("通用协议模式必须填写 API Key（编辑时修改协议或自定义余额配置需同时重新填写 API Key）")
+            if (!apiKey && (!isEdit || modeChanged || typeChanged)) {
+              throw new Error("通用协议模式必须填写 API Key")
+            }
             if (form.api_compat_balance_path.trim() && !form.api_compat_balance_json_path.trim()) {
               throw new Error("填写自定义余额接口时，必须指定余额 JSON 字段路径（例如 data.balance）")
             }
@@ -819,31 +822,18 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          {/* 区块一：基础信息与连接地址（按行对齐网格） */}
+          {/* 区块一：基础信息与连接地址（高频核心字段） */}
           <div className="space-y-3">
             <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_96px]">
-                <div className="space-y-1.5">
-                  <Label htmlFor="name">渠道名</Label>
-                  <Input
-                    id="name"
-                    value={form.name}
-                    onChange={(e) => setForm({ ...form, name: e.target.value })}
-                    required
-                    disabled={submitting}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="sort-order">排序</Label>
-                  <Input
-                    id="sort-order"
-                    type="number"
-                    step="1"
-                    value={form.sort_order}
-                    onChange={(e) => setForm({ ...form, sort_order: e.target.value })}
-                    disabled={submitting}
-                  />
-                </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="name">渠道名</Label>
+                <Input
+                  id="name"
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  required
+                  disabled={submitting}
+                />
               </div>
 
               <div className="space-y-1.5">
@@ -889,97 +879,28 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
               </div>
             </div>
 
-            <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="site_url">连接器地址</Label>
-                <Input
-                  id="site_url"
-                  placeholder={
-                    form.type === "ollama"
-                      ? "https://ollama.com"
-                      : form.type === "third_party_relay" || form.type === "third_party_media"
-                        ? "https://api.vendor.example"
-                        : form.type === "newapi"
-                          ? "https://example.com/newapi-monitor"
-                          : "https://example.com"
-                  }
-                  value={form.site_url}
-                  onChange={(e) => setForm({ ...form, site_url: e.target.value })}
-                  required
-                  disabled={submitting}
-                />
-                <p className="text-[0.75rem] leading-5 text-muted-foreground">
-                  与“站点管理”同域名和路径时会自动归属到对应站点视图。
-                </p>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="external_recharge_url">外部充值 / 买卡密地址（选填）</Label>
-                <Input
-                  id="external_recharge_url"
-                  type="url"
-                  placeholder="https://shop.example.com/cards"
-                  value={form.external_recharge_url}
-                  onChange={(e) => setForm({ ...form, external_recharge_url: e.target.value })}
-                  disabled={submitting}
-                />
-                <p className="text-[0.75rem] leading-5 text-muted-foreground">
-                  填写后可在渠道「打开充值」弹窗内一键前往外部收银台或发卡网。
-                </p>
-              </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="site_url">连接器地址</Label>
+              <Input
+                id="site_url"
+                placeholder={
+                  form.type === "ollama"
+                    ? "https://ollama.com"
+                    : form.type === "third_party_relay" || form.type === "third_party_media"
+                      ? "https://api.vendor.example"
+                      : form.type === "newapi"
+                        ? "https://example.com/newapi-monitor"
+                        : "https://example.com"
+                }
+                value={form.site_url}
+                onChange={(e) => setForm({ ...form, site_url: e.target.value })}
+                required
+                disabled={submitting}
+              />
+              <p className="text-[0.75rem] leading-5 text-muted-foreground">
+                填写上游站点根地址；与“站点管理”同域名和路径时会自动归属到对应站点视图。
+              </p>
             </div>
-
-            {form.type === "newapi" ? (
-              <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="usage_stats_path">历史成本采集路径</Label>
-                  <Input
-                    id="usage_stats_path"
-                    className="font-mono text-xs"
-                    placeholder="/api/log/self/stat"
-                    value={form.usage_stats_path}
-                    onChange={(e) => setForm({ ...form, usage_stats_path: e.target.value })}
-                    required
-                    disabled={submitting}
-                  />
-                  <p className="text-[0.75rem] leading-5 text-muted-foreground">
-                    NewAPI 站点统计消费记录的接口路径，默认 /api/log/self/stat。
-                  </p>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="url_aliases">关联 URL（选填）</Label>
-                  <Textarea
-                    id="url_aliases"
-                    placeholder={"一行一个额外入口，例如：\nhttps://api.example.com"}
-                    value={form.url_aliases}
-                    onChange={(e) => setForm({ ...form, url_aliases: e.target.value })}
-                    rows={2}
-                    className="field-sizing-fixed text-xs font-mono"
-                    disabled={submitting}
-                  />
-                  <p className="text-[0.75rem] leading-5 text-muted-foreground">
-                    同一渠道有多个 API 域名时填在这里，经营核算和倍率监控会自动合并。
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-1.5">
-                <Label htmlFor="url_aliases">关联 URL（选填）</Label>
-                <Textarea
-                  id="url_aliases"
-                  placeholder={"一行一个额外入口，例如：\nhttps://api.example.com"}
-                  value={form.url_aliases}
-                  onChange={(e) => setForm({ ...form, url_aliases: e.target.value })}
-                  rows={2}
-                  className="field-sizing-fixed text-xs font-mono"
-                  disabled={submitting}
-                />
-                <p className="text-[0.75rem] leading-5 text-muted-foreground">
-                  同一渠道有多个 API 域名时填在这里，经营核算和倍率监控会自动合并。
-                </p>
-              </div>
-            )}
           </div>
 
           {/* 区块二：凭据认证方式（全宽清晰分区） */}
@@ -1042,40 +963,27 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
             </div>
 
             {!isTokenMode ? (
-              <div className="space-y-3">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="username">账号 / 邮箱</Label>
-                    <Input
-                      id="username"
-                      value={form.username}
-                      onChange={(e) => setForm({ ...form, username: e.target.value })}
-                      required
-                      disabled={submitting}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="password">
-                      {isEdit ? "新密码 (留空不变)" : "密码"}
-                    </Label>
-                    <Input
-                      id="password"
-                      type="password"
-                      value={form.password}
-                      onChange={(e) => setForm({ ...form, password: e.target.value })}
-                      required={!isEdit || modeChanged || typeChanged}
-                      disabled={submitting}
-                    />
-                  </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="username">账号 / 邮箱</Label>
+                  <Input
+                    id="username"
+                    value={form.username}
+                    onChange={(e) => setForm({ ...form, username: e.target.value })}
+                    required
+                    disabled={submitting}
+                  />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="login-extra-params">附加表单参数（选填，非标准魔改版登录字段）</Label>
+                  <Label htmlFor="password">
+                    {isEdit ? "新密码 (留空不变)" : "密码"}
+                  </Label>
                   <Input
-                    id="login-extra-params"
-                    placeholder='{"device_id":"xxx"}（常规渠道留空）'
-                    value={form.login_extra_params}
-                    onChange={(e) => setForm({ ...form, login_extra_params: e.target.value })}
-                    className="font-mono text-xs"
+                    id="password"
+                    type="password"
+                    value={form.password}
+                    onChange={(e) => setForm({ ...form, password: e.target.value })}
+                    required={!isEdit || modeChanged || typeChanged}
                     disabled={submitting}
                   />
                 </div>
@@ -1584,24 +1492,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
             )}
           </div>
 
-          {!directKey && (
-            <div className="space-y-1.5">
-              <Label htmlFor="assigned-key-ids">本站管理的 Key ID（选填）</Label>
-              <Input
-                id="assigned-key-ids"
-                value={form.assigned_key_ids}
-                placeholder="例如 12, 35"
-                onChange={(e) => setForm({ ...form, assigned_key_ids: e.target.value })}
-                disabled={submitting}
-                aria-describedby="assigned-key-help"
-              />
-              <p id="assigned-key-help" className="text-xs text-muted-foreground">
-                共用上游账号时，两站分别填写不同的数字 ID。留空管理整个账号的 Key。钱包和账号限额仍共享。
-              </p>
-            </div>
-          )}
-
-          {/* 区块三：计费参数与监控开关（桌面端双栏对齐） */}
+          {/* 区块三：核心计费参数与常用开关 */}
           <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
             <div className="space-y-3">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -1631,37 +1522,6 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                     onChange={(e) => setForm({ ...form, discount_rate: e.target.value })}
                     disabled={submitting}
                   />
-                </div>
-                <div className="flex flex-col justify-end gap-1.5">
-                  <Label htmlFor="recharge-multiplier" className="leading-5">充值倍率</Label>
-                  <Input
-                    id="recharge-multiplier"
-                    type="number"
-                    step="0.0001"
-                    min="0"
-                    placeholder="留空 = 跟随上游"
-                    value={form.recharge_multiplier}
-                    onChange={(e) => setForm({ ...form, recharge_multiplier: e.target.value })}
-                    disabled={submitting}
-                  />
-                </div>
-                <div className="flex flex-col justify-end gap-1.5">
-                  <Label htmlFor="recharge-multiplier-mode" className="leading-5">换算方式</Label>
-                  <Select
-                    value={form.recharge_multiplier_mode}
-                    onValueChange={(v) =>
-                      setForm({ ...form, recharge_multiplier_mode: v as RechargeMultiplierMode })
-                    }
-                    disabled={submitting}
-                  >
-                    <SelectTrigger id="recharge-multiplier-mode" className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="divide">余额 / 倍率</SelectItem>
-                      <SelectItem value="multiply">余额 × 倍率</SelectItem>
-                    </SelectContent>
-                  </Select>
                 </div>
               </div>
 
@@ -1706,47 +1566,6 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
 
               <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
                 <div>
-                  <Label htmlFor="channel-non-beijing-reset" className="text-sm font-medium">上游不按北京时间零点归零</Label>
-                  <p className="text-xs text-muted-foreground">开启后使用余额与充值账本采集当天渠道成本</p>
-                </div>
-                <Switch
-                  id="channel-non-beijing-reset"
-                  checked={form.non_beijing_day_reset}
-                  onCheckedChange={(v) => setForm({ ...form, non_beijing_day_reset: v })}
-                  disabled={submitting}
-                />
-              </div>
-
-              <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
-                <div>
-                  <Label htmlFor="channel-ignore-announcements" className="text-sm font-medium">忽略公告</Label>
-                  <p className="text-xs text-muted-foreground">开启后不会拉取该渠道公告</p>
-                </div>
-                <Switch
-                  id="channel-ignore-announcements"
-                  checked={form.ignore_announcements}
-                  onCheckedChange={(v) => setForm({ ...form, ignore_announcements: v })}
-                  disabled={submitting}
-                />
-              </div>
-
-              {supportsSubscription ? (
-                <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
-                  <div>
-                    <Label htmlFor="channel-subscription-enabled" className="text-sm font-medium">启用订阅购买</Label>
-                    <p className="text-xs text-muted-foreground">开启后充值弹窗显示订阅购买</p>
-                  </div>
-                  <Switch
-                    id="channel-subscription-enabled"
-                    checked={form.subscription_enabled}
-                    onCheckedChange={(v) => setForm({ ...form, subscription_enabled: v })}
-                    disabled={submitting}
-                  />
-                </div>
-              ) : null}
-
-              <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
-                <div>
                   <Label htmlFor="channel-proxy-enabled" className="text-sm font-medium">启用代理 IP</Label>
                   <p className="text-xs text-muted-foreground">全局代理启用后，该渠道上游请求走系统代理配置</p>
                 </div>
@@ -1775,7 +1594,17 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
 
                   {form.turnstile_enabled ? (
                     <div className="space-y-1.5 rounded-lg border border-border/80 bg-muted/20 p-2.5">
-                      <Label htmlFor="captcha-config">打码 provider</Label>
+                      <div className="flex items-center justify-between gap-2">
+                        <Label htmlFor="captcha-config">打码服务</Label>
+                        {(captchas.data ?? []).filter((c) => c.enabled).length === 0 ? (
+                          <a
+                            href={withAppBase("/settings?tab=captcha")}
+                            className="text-[0.75rem] font-medium text-brand hover:underline"
+                          >
+                            去系统设置新增 →
+                          </a>
+                        ) : null}
+                      </div>
                       <Select
                         value={form.captcha_config_id}
                         onValueChange={(v) => setForm({ ...form, captcha_config_id: v })}
@@ -1784,9 +1613,9 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                         <SelectTrigger id="captcha-config" className="w-full">
                           <SelectValue
                             placeholder={
-                              captchas.data && captchas.data.length > 0
-                                ? "选择 provider"
-                                : "先到底部 [验证码服务] 卡片新增"
+                              (captchas.data ?? []).filter((c) => c.enabled).length > 0
+                                ? "选择打码服务"
+                                : "暂无已启用的打码服务，请先前往系统设置新增"
                             }
                           />
                         </SelectTrigger>
@@ -1809,6 +1638,169 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
               ) : null}
             </div>
           </div>
+
+          {/* 区块四：低频高级选项（默认折叠，编辑有自定义值时仍可随时展开） */}
+          <details className="rounded-[var(--ui-panel-radius)] border border-border/75 bg-muted/15 px-3.5 py-2.5">
+            <summary className="cursor-pointer select-none text-xs font-medium text-muted-foreground hover:text-foreground">
+              高级选项（排序、关联域名、外部充值、换算倍率、分配 Key ID 与特殊开关）
+            </summary>
+            <div className="mt-3 space-y-3 border-t border-border/60 pt-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="sort-order">排序</Label>
+                  <Input
+                    id="sort-order"
+                    type="number"
+                    step="1"
+                    value={form.sort_order}
+                    onChange={(e) => setForm({ ...form, sort_order: e.target.value })}
+                    disabled={submitting}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="recharge-multiplier">充值倍率</Label>
+                  <Input
+                    id="recharge-multiplier"
+                    type="number"
+                    step="0.0001"
+                    min="0"
+                    placeholder="留空 = 跟随上游"
+                    value={form.recharge_multiplier}
+                    onChange={(e) => setForm({ ...form, recharge_multiplier: e.target.value })}
+                    disabled={submitting}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="recharge-multiplier-mode">换算方式</Label>
+                  <Select
+                    value={form.recharge_multiplier_mode}
+                    onValueChange={(v) =>
+                      setForm({ ...form, recharge_multiplier_mode: v as RechargeMultiplierMode })
+                    }
+                    disabled={submitting}
+                  >
+                    <SelectTrigger id="recharge-multiplier-mode" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="divide">余额 / 倍率</SelectItem>
+                      <SelectItem value="multiply">余额 × 倍率</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="external_recharge_url">外部充值 / 买卡密地址（选填）</Label>
+                  <Input
+                    id="external_recharge_url"
+                    type="url"
+                    placeholder="https://shop.example.com/cards"
+                    value={form.external_recharge_url}
+                    onChange={(e) => setForm({ ...form, external_recharge_url: e.target.value })}
+                    disabled={submitting}
+                  />
+                </div>
+                {form.type === "newapi" ? (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="usage_stats_path">历史成本采集路径</Label>
+                    <Input
+                      id="usage_stats_path"
+                      className="font-mono text-xs"
+                      placeholder="/api/log/self/stat"
+                      value={form.usage_stats_path}
+                      onChange={(e) => setForm({ ...form, usage_stats_path: e.target.value })}
+                      disabled={submitting}
+                    />
+                  </div>
+                ) : null}
+                {!directKey ? (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="assigned-key-ids">本站管理的 Key ID（选填）</Label>
+                    <Input
+                      id="assigned-key-ids"
+                      value={form.assigned_key_ids}
+                      placeholder="例如 12, 35（共用上游账号时按 ID 分治）"
+                      onChange={(e) => setForm({ ...form, assigned_key_ids: e.target.value })}
+                      disabled={submitting}
+                    />
+                  </div>
+                ) : null}
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="url_aliases">关联 URL（选填）</Label>
+                  <Textarea
+                    id="url_aliases"
+                    placeholder={"一行一个额外入口，例如：\nhttps://api.example.com"}
+                    value={form.url_aliases}
+                    onChange={(e) => setForm({ ...form, url_aliases: e.target.value })}
+                    rows={2}
+                    className="field-sizing-fixed text-xs font-mono"
+                    disabled={submitting}
+                  />
+                </div>
+                {!isTokenMode ? (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="login-extra-params">附加登录表单参数 JSON（选填）</Label>
+                    <Input
+                      id="login-extra-params"
+                      placeholder='{"device_id":"xxx"}（常规渠道留空）'
+                      value={form.login_extra_params}
+                      onChange={(e) => setForm({ ...form, login_extra_params: e.target.value })}
+                      className="font-mono text-xs"
+                      disabled={submitting}
+                    />
+                  </div>
+                ) : null}
+              </div>
+
+              <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+                <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
+                  <div>
+                    <Label htmlFor="channel-non-beijing-reset" className="text-sm font-medium">上游不按北京时间零点归零</Label>
+                    <p className="text-xs text-muted-foreground">使用余额与充值账本采集当天渠道成本</p>
+                  </div>
+                  <Switch
+                    id="channel-non-beijing-reset"
+                    checked={form.non_beijing_day_reset}
+                    onCheckedChange={(v) => setForm({ ...form, non_beijing_day_reset: v })}
+                    disabled={submitting}
+                  />
+                </div>
+
+                <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
+                  <div>
+                    <Label htmlFor="channel-ignore-announcements" className="text-sm font-medium">忽略公告</Label>
+                    <p className="text-xs text-muted-foreground">开启后不会拉取该渠道公告</p>
+                  </div>
+                  <Switch
+                    id="channel-ignore-announcements"
+                    checked={form.ignore_announcements}
+                    onCheckedChange={(v) => setForm({ ...form, ignore_announcements: v })}
+                    disabled={submitting}
+                  />
+                </div>
+
+                {supportsSubscription ? (
+                  <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
+                    <div>
+                      <Label htmlFor="channel-subscription-enabled" className="text-sm font-medium">启用订阅购买</Label>
+                      <p className="text-xs text-muted-foreground">开启后充值弹窗显示订阅购买</p>
+                    </div>
+                    <Switch
+                      id="channel-subscription-enabled"
+                      checked={form.subscription_enabled}
+                      onCheckedChange={(v) => setForm({ ...form, subscription_enabled: v })}
+                      disabled={submitting}
+                    />
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          </details>
 
           {dupWarnings.length > 0 ? (
             <div role="alert" className="space-y-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-xs">

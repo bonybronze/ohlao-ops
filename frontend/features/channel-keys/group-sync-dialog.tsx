@@ -31,6 +31,8 @@ import type {
   ChannelGroupSyncResult,
   ChannelKeyWorkspaceResponse,
 } from "@/lib/api-types"
+import { formatRatio } from "@/lib/format"
+import { InlineLocalGroupCreator } from "@/features/channel-keys/inline-local-group-creator"
 import { PLATFORM_OPTIONS } from "@/features/channel-keys/shared"
 import { cn } from "@/lib/utils"
 
@@ -161,6 +163,31 @@ export function ChannelGroupSyncDialog({
     if (form.platform === "auto") return all
     return all.filter((g) => g.platform.toLowerCase() === form.platform.toLowerCase())
   }, [workspace, form.platform])
+
+  const upstreamGroups = useMemo(() => workspace?.upstream_groups ?? [], [workspace])
+  const selectedUpstreamNames = useMemo(() => parseGroupNamesInput(groupNamesText), [groupNamesText])
+  const selectedUpstreamSet = useMemo(
+    () => new Set(selectedUpstreamNames.map((n) => n.toLowerCase())),
+    [selectedUpstreamNames],
+  )
+  const extraSelectedUpstreamNames = useMemo(() => {
+    const known = new Set(upstreamGroups.map((g) => g.name.toLowerCase()))
+    return selectedUpstreamNames.filter((n) => !known.has(n.toLowerCase()))
+  }, [selectedUpstreamNames, upstreamGroups])
+
+  function setSelectedUpstreamList(names: string[]) {
+    const deduped = parseGroupNamesInput(names.join(","))
+    setGroupNamesText(deduped.join(", "))
+  }
+
+  function toggleUpstreamGroupName(name: string) {
+    const key = name.toLowerCase()
+    if (selectedUpstreamSet.has(key)) {
+      setSelectedUpstreamList(selectedUpstreamNames.filter((n) => n.toLowerCase() !== key))
+    } else {
+      setSelectedUpstreamList([...selectedUpstreamNames, name])
+    }
+  }
 
   function buildPayload(): ChannelGroupSyncPolicyInput {
     const parsedPriority = Number(form.priority)
@@ -344,27 +371,106 @@ export function ChannelGroupSyncDialog({
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-1">
-                <Label htmlFor="cgs-pattern">分组正则过滤（可选）</Label>
-                <Input
-                  id="cgs-pattern"
-                  className="h-8 text-xs"
-                  value={form.group_pattern}
-                  onChange={(e) => setForm((prev) => ({ ...prev, group_pattern: e.target.value }))}
-                  placeholder="留空匹配全部，如 ^(gpt|claude)"
-                />
+              <div className="space-y-1.5 sm:col-span-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Label>
+                    指定上游分组（{selectedUpstreamNames.length > 0 ? `已选 ${selectedUpstreamNames.length} 组` : "未指定 = 匹配全部"}）
+                  </Label>
+                  {upstreamGroups.length > 0 ? (
+                    <div className="flex flex-wrap items-center gap-1">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="h-6 px-2 text-[11px]"
+                        onClick={() =>
+                          setSelectedUpstreamList(upstreamGroups.filter((g) => !g.covered).map((g) => g.name))
+                        }
+                      >
+                        选缺失/待接入
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="h-6 px-2 text-[11px]"
+                        onClick={() => setSelectedUpstreamList(upstreamGroups.map((g) => g.name))}
+                      >
+                        全选
+                      </Button>
+                      {selectedUpstreamNames.length > 0 ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          className="h-6 px-2 text-[11px] text-muted-foreground"
+                          onClick={() => setGroupNamesText("")}
+                        >
+                          清空
+                        </Button>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+                {upstreamGroups.length > 0 ? (
+                  <div className="flex max-h-32 flex-wrap gap-1.5 overflow-y-auto rounded-[var(--ui-radius)] border border-border bg-background p-2">
+                    {upstreamGroups.map((g) => {
+                      const active = selectedUpstreamSet.has(g.name.toLowerCase())
+                      const statusTag = g.covered ? "已覆盖" : (g.key_count ?? 0) > 0 ? "待接入" : "缺 Key"
+                      return (
+                        <button
+                          key={g.name}
+                          type="button"
+                          onClick={() => toggleUpstreamGroupName(g.name)}
+                          className={cn(
+                            "inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition-colors",
+                            active
+                              ? "border-brand bg-brand/12 font-medium text-brand"
+                              : "border-border/80 bg-muted/25 text-foreground/85 hover:border-brand/40 hover:bg-muted/50",
+                          )}
+                        >
+                          <span>{g.name}</span>
+                          <span className="font-mono text-[10px] opacity-75">×{formatRatio(g.ratio)}</span>
+                          <span
+                            className={cn(
+                              "rounded px-1 text-[10px]",
+                              g.covered
+                                ? "bg-success/12 text-success"
+                                : (g.key_count ?? 0) > 0
+                                  ? "bg-brand/12 text-brand"
+                                  : "bg-warning/15 text-warning",
+                            )}
+                          >
+                            {statusTag}
+                          </span>
+                        </button>
+                      )
+                    })}
+                    {extraSelectedUpstreamNames.map((name) => (
+                      <button
+                        key={`extra-${name}`}
+                        type="button"
+                        onClick={() => toggleUpstreamGroupName(name)}
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-brand bg-brand/12 px-2.5 py-1 text-[11px] font-medium text-brand"
+                        title="点击移除该已保存分组名"
+                      >
+                        <span>{name}</span>
+                        <span className="text-[10px] opacity-70">×</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <Input
+                    id="cgs-names"
+                    className="h-8 text-xs"
+                    value={groupNamesText}
+                    onChange={(e) => setGroupNamesText(e.target.value)}
+                    placeholder="留空匹配全部；例如 openai-vip, claude-pro"
+                  />
+                )}
               </div>
+
               <div className="space-y-1 sm:col-span-2">
-                <Label htmlFor="cgs-names">仅选定指定上游分组（可选，逗号分隔分组名）</Label>
-                <Input
-                  id="cgs-names"
-                  className="h-8 text-xs"
-                  value={groupNamesText}
-                  onChange={(e) => setGroupNamesText(e.target.value)}
-                  placeholder="留空匹配全部；例如 openai-vip, claude-pro"
-                />
-              </div>
-              <div className="space-y-1">
                 <Label htmlFor="cgs-platform">目标平台</Label>
                 <Select
                   value={form.platform}
@@ -383,65 +489,30 @@ export function ChannelGroupSyncDialog({
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-1 sm:col-span-2">
-                <Label htmlFor="cgs-base-url">上游 Base URL（可选）</Label>
-                <Input
-                  id="cgs-base-url"
-                  className="h-8 text-xs"
-                  value={form.base_url}
-                  onChange={(e) => setForm((prev) => ({ ...prev, base_url: e.target.value }))}
-                  placeholder="留空使用渠道站点地址，按原样写入（Sub2API 自动补齐 /v1）"
-                />
-              </div>
-              <div className="grid grid-cols-3 gap-2 sm:col-span-2">
-                <div className="space-y-1">
-                  <Label htmlFor="cgs-priority">优先级</Label>
-                  <Input
-                    id="cgs-priority"
-                    className="h-8 text-xs"
-                    type="number"
-                    min={0}
-                    max={1000}
-                    value={form.priority}
-                    onChange={(e) => {
-                      const raw = e.target.value
-                      const num = raw === "" ? 0 : Number(raw)
-                      setForm((prev) => ({ ...prev, priority: Number.isFinite(num) ? Math.min(1000, Math.max(0, num)) : 0 }))
-                    }}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="cgs-concurrency">并发</Label>
-                  <Input
-                    id="cgs-concurrency"
-                    className="h-8 text-xs"
-                    type="number"
-                    min={1}
-                    max={200}
-                    value={form.concurrency}
-                    onChange={(e) => {
-                      const raw = e.target.value
-                      const num = raw === "" ? 1 : Number(raw)
-                      setForm((prev) => ({ ...prev, concurrency: Number.isFinite(num) ? Math.min(200, Math.max(1, num)) : 1 }))
-                    }}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="cgs-prefix">Key 名称前缀</Label>
-                  <Input
-                    id="cgs-prefix"
-                    className="h-8 text-xs"
-                    value={form.key_prefix}
-                    onChange={(e) => setForm((prev) => ({ ...prev, key_prefix: e.target.value }))}
-                    placeholder="留空 = 直接使用分组名"
-                  />
-                </div>
-              </div>
+
               <div className="space-y-1.5 sm:col-span-2">
-                <Label>挂载到我方 Sub2API 分组{form.platform === "auto" ? "（自动识别时展示全部可选组）" : `（${form.platform}）`}</Label>
+                <div className="flex items-center justify-between gap-2">
+                  <Label>挂载到我方 Sub2API 分组{form.platform === "auto" ? "（自动识别时展示全部可选组）" : `（${form.platform}）`}</Label>
+                  <InlineLocalGroupCreator
+                    defaultPlatform={form.platform}
+                    canWrite={canWrite}
+                    disabled={busy}
+                    onCreated={async (created) => {
+                      await onApplied()
+                      if (created.id > 0) {
+                        setForm((prev) => ({
+                          ...prev,
+                          group_ids: prev.group_ids.includes(created.id)
+                            ? prev.group_ids
+                            : [...prev.group_ids, created.id],
+                        }))
+                      }
+                    }}
+                  />
+                </div>
                 <div className="grid max-h-36 grid-cols-2 gap-1.5 overflow-y-auto rounded-[var(--ui-radius)] border border-border bg-background p-2">
                   {candidateGroups.length === 0 ? (
-                    <span className="col-span-2 py-2 text-center text-xs text-muted-foreground">暂无可选分组</span>
+                    <span className="col-span-2 py-2 text-center text-xs text-muted-foreground">暂无可选分组，可点上方「新建本地分组」</span>
                   ) : (
                     candidateGroups.map((g) => {
                       const checked = form.group_ids.includes(g.id)
@@ -466,6 +537,78 @@ export function ChannelGroupSyncDialog({
                   )}
                 </div>
               </div>
+
+              <details className="rounded-[var(--ui-radius)] border border-border/75 bg-background/60 px-3 py-2 text-xs sm:col-span-2">
+                <summary className="cursor-pointer select-none font-medium text-muted-foreground hover:text-foreground">
+                  高级过滤与接入参数（正则过滤、Base URL、并发 {form.concurrency}、优先级 {form.priority}、Key 前缀）
+                </summary>
+                <div className="mt-2.5 grid gap-3 border-t border-border/60 pt-2.5 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <Label htmlFor="cgs-pattern">分组正则过滤（可选）</Label>
+                    <Input
+                      id="cgs-pattern"
+                      className="h-8 text-xs"
+                      value={form.group_pattern}
+                      onChange={(e) => setForm((prev) => ({ ...prev, group_pattern: e.target.value }))}
+                      placeholder="留空匹配全部，如 ^(gpt|claude)"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="cgs-base-url">上游 Base URL（可选）</Label>
+                    <Input
+                      id="cgs-base-url"
+                      className="h-8 text-xs"
+                      value={form.base_url}
+                      onChange={(e) => setForm((prev) => ({ ...prev, base_url: e.target.value }))}
+                      placeholder="留空按站点地址原样写入（Sub2API 自动补齐 /v1）"
+                    />
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 sm:col-span-2">
+                    <div className="space-y-1">
+                      <Label htmlFor="cgs-priority">优先级</Label>
+                      <Input
+                        id="cgs-priority"
+                        className="h-8 text-xs"
+                        type="number"
+                        min={0}
+                        max={1000}
+                        value={form.priority}
+                        onChange={(e) => {
+                          const raw = e.target.value
+                          const num = raw === "" ? 0 : Number(raw)
+                          setForm((prev) => ({ ...prev, priority: Number.isFinite(num) ? Math.min(1000, Math.max(0, num)) : 0 }))
+                        }}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="cgs-concurrency">并发</Label>
+                      <Input
+                        id="cgs-concurrency"
+                        className="h-8 text-xs"
+                        type="number"
+                        min={1}
+                        max={200}
+                        value={form.concurrency}
+                        onChange={(e) => {
+                          const raw = e.target.value
+                          const num = raw === "" ? 1 : Number(raw)
+                          setForm((prev) => ({ ...prev, concurrency: Number.isFinite(num) ? Math.min(200, Math.max(1, num)) : 1 }))
+                        }}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="cgs-prefix">Key 名称前缀</Label>
+                      <Input
+                        id="cgs-prefix"
+                        className="h-8 text-xs"
+                        value={form.key_prefix}
+                        onChange={(e) => setForm((prev) => ({ ...prev, key_prefix: e.target.value }))}
+                        placeholder="留空 = 直接使用分组名"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </details>
               <label className="flex cursor-pointer items-center gap-2 text-xs sm:col-span-2">
                 <Switch
                   checked={form.confirm_mixed_channel_risk}

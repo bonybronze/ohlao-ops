@@ -25,11 +25,14 @@ import type {
   ChannelKeySub2APIGroupOption,
   ChannelKeyWorkspaceItem,
   ChannelKeyWorkspaceResponse,
+  LocalSub2APIGroup,
 } from "@/lib/api-types"
+import { InlineLocalGroupCreator } from "@/features/channel-keys/inline-local-group-creator"
 import {
   defaultForPlatform,
   maskDisplayKey,
   PLATFORM_OPTIONS,
+  singlePlatformGroupIDs,
   type DeleteLinkAction,
 } from "@/features/channel-keys/shared"
 
@@ -56,6 +59,7 @@ export interface SyncExistingKeyDialogProps {
   syncSubMixedConflict: boolean
   syncSubSubmitting: boolean
   onSubmit: (confirmMixed: boolean) => void
+  onGroupCreated?: (group: LocalSub2APIGroup) => void | Promise<void>
 }
 
 /**
@@ -84,6 +88,7 @@ export function SyncExistingKeyDialog({
   syncSubMixedConflict,
   syncSubSubmitting,
   onSubmit,
+  onGroupCreated,
 }: SyncExistingKeyDialogProps) {
   return (
     <Dialog open={syncingKey != null} onOpenChange={(open) => !open && onClose()}>
@@ -110,7 +115,7 @@ export function SyncExistingKeyDialog({
                   setSyncSubBaseURL(def.base_url)
                   setSyncSubConcurrency(String(def.concurrency || 10))
                   setSyncSubPriority(String(def.priority || 10))
-                  setSyncSubGroupIDs(() => [])
+                  setSyncSubGroupIDs(() => singlePlatformGroupIDs(workspace, plat))
                 }}
               >
                 <SelectTrigger id="sync-acc-plat">
@@ -126,29 +131,24 @@ export function SyncExistingKeyDialog({
               </Select>
             </div>
           </div>
-          <div className="space-y-1">
-            <Label htmlFor="sync-acc-url">上游 Base URL</Label>
-            <Input id="sync-acc-url" value={syncSubBaseURL} onChange={(e) => setSyncSubBaseURL(e.target.value)} />
-          </div>
-          <div className="grid grid-cols-3 gap-2">
-            <div className="space-y-1">
-              <Label htmlFor="sync-acc-conc">并发</Label>
-              <Input id="sync-acc-conc" value={syncSubConcurrency} onChange={(e) => setSyncSubConcurrency(e.target.value)} />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="sync-acc-prio">优先级</Label>
-              <Input id="sync-acc-prio" value={syncSubPriority} onChange={(e) => setSyncSubPriority(e.target.value)} />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="sync-acc-rate">计费倍率</Label>
-              <Input id="sync-acc-rate" value={syncSubRateMult} onChange={(e) => setSyncSubRateMult(e.target.value)} placeholder="留空默认" />
-            </div>
-          </div>
           <div className="space-y-1.5">
-            <Label>挂载我方分组</Label>
+            <div className="flex items-center justify-between gap-2">
+              <Label>挂载我方分组</Label>
+              <InlineLocalGroupCreator
+                defaultPlatform={syncSubPlatform}
+                canWrite={Boolean(workspace?.can_write)}
+                disabled={syncSubSubmitting}
+                onCreated={async (created) => {
+                  await onGroupCreated?.(created)
+                  if (created.id > 0) {
+                    setSyncSubGroupIDs((prev) => (prev.includes(created.id) ? prev : [...prev, created.id]))
+                  }
+                }}
+              />
+            </div>
             <div className="grid max-h-36 grid-cols-2 gap-1.5 overflow-y-auto rounded-[var(--ui-radius)] border border-border p-2">
               {sub2GroupsForSync.length === 0 ? (
-                <span className="col-span-2 py-2 text-center text-xs text-muted-foreground">该平台暂无可选分组</span>
+                <span className="col-span-2 py-2 text-center text-xs text-muted-foreground">该平台暂无可选分组，可点上方「新建本地分组」</span>
               ) : (
                 sub2GroupsForSync.map((g) => (
                   <label key={g.id} className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-xs hover:bg-muted/50">
@@ -164,6 +164,31 @@ export function SyncExistingKeyDialog({
               )}
             </div>
           </div>
+          <details className="rounded-[var(--ui-radius)] border border-border/75 bg-muted/15 px-3 py-2 text-xs">
+            <summary className="cursor-pointer select-none font-medium text-muted-foreground hover:text-foreground">
+              高级参数：并发 {syncSubConcurrency || "10"} · 优先级 {syncSubPriority || "10"} · {syncSubBaseURL ? `Base URL ${syncSubBaseURL}` : "Base URL 自动继承"}
+            </summary>
+            <div className="mt-2.5 space-y-2.5 border-t border-border/60 pt-2.5">
+              <div className="space-y-1">
+                <Label htmlFor="sync-acc-url">上游 Base URL</Label>
+                <Input id="sync-acc-url" value={syncSubBaseURL} onChange={(e) => setSyncSubBaseURL(e.target.value)} />
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <div className="space-y-1">
+                  <Label htmlFor="sync-acc-conc">并发</Label>
+                  <Input id="sync-acc-conc" value={syncSubConcurrency} onChange={(e) => setSyncSubConcurrency(e.target.value)} />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="sync-acc-prio">优先级</Label>
+                  <Input id="sync-acc-prio" value={syncSubPriority} onChange={(e) => setSyncSubPriority(e.target.value)} />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="sync-acc-rate">计费倍率</Label>
+                  <Input id="sync-acc-rate" value={syncSubRateMult} onChange={(e) => setSyncSubRateMult(e.target.value)} placeholder="留空默认" />
+                </div>
+              </div>
+            </div>
+          </details>
           {syncSubError ? (
             <div className="space-y-2 rounded-[var(--ui-radius)] border border-danger/40 bg-danger/10 p-2.5 text-xs text-danger">
               <p>{syncSubError}</p>

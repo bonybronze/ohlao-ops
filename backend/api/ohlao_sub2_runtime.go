@@ -67,6 +67,13 @@ func newSub2APIWriter() sub2api.Writer {
 	cfg := sub2api.WriterConfigFromEnv(openSub2DB, func(ctx context.Context, tx *sql.Tx, accountID int64, payload any) error {
 		return enqueueOHLaoSchedulerAccountChanged(ctx, tx, accountID, payload)
 	})
+	uiURL, uiKey := currentSub2APIAdminCredentials()
+	if cfg.AdminURL == "" && uiURL != "" {
+		cfg.AdminURL = uiURL
+	}
+	if cfg.AdminAPIKey == "" && uiKey != "" {
+		cfg.AdminAPIKey = uiKey
+	}
 	cfg.FullRebuildOutbox = func(ctx context.Context, tx *sql.Tx, payload any) error {
 		return enqueueOHLaoSchedulerFullRebuild(ctx, tx, payload)
 	}

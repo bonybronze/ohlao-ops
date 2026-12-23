@@ -1,7 +1,8 @@
 "use client"
 
 import { useEffect, useId, useMemo, useState, type FormEvent } from "react"
-import { ExternalLink, KeyRound, Loader2, Plus, Trash2 } from "lucide-react"
+import { ExternalLink, KeyRound, Loader2, Plus, Send, Trash2 } from "lucide-react"
+import { toast } from "sonner"
 import {
   Dialog,
   DialogContent,
@@ -239,7 +240,7 @@ function initialState(c?: NotificationChannel | null): FormState {
   return {
     name: c?.name ?? "",
     type: c?.type ?? "telegram",
-    enabled: c?.enabled ?? false,
+    enabled: c?.enabled ?? true,
     proxy_enabled: c?.proxy_enabled ?? false,
     cfg: emptyConfig(),
     subs,
@@ -402,6 +403,7 @@ export function NotificationFormDialog({
 }: NotificationFormDialogProps) {
   const [form, setForm] = useState<FormState>(() => initialState(channel))
   const [submitting, setSubmitting] = useState(false)
+  const [testing, setTesting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const refresh = useTriggerRefresh()
   const channels = useChannels()
@@ -442,6 +444,84 @@ export function NotificationFormDialog({
     setForm((f) => ({ ...f, subs: f.subs.filter((_, i) => i !== idx) }))
   }
 
+  function buildDeliveryConfigJSON(): string {
+    const requireConfig = showDelivery && !isEdit
+    const hasConfigInput = (() => {
+      if (!showDelivery) return false
+      switch (form.type) {
+        case "telegram":
+          return !!(form.cfg.bot_token.trim() || form.cfg.chat_id.trim())
+        case "webhook":
+          return !!(
+            form.cfg.url.trim() ||
+            (form.cfg.method && form.cfg.method !== "POST") ||
+            form.cfg.headers.trim() ||
+            form.cfg.payload_format !== "default" ||
+            form.cfg.source.trim() ||
+            form.cfg.bot_mode !== "direct" ||
+            form.cfg.bot_channel.trim() ||
+            form.cfg.bot_target.trim() ||
+            form.cfg.body_template.trim()
+          )
+        case "email":
+          return !!(
+            form.cfg.host.trim() ||
+            form.cfg.port.trim() ||
+            form.cfg.username.trim() ||
+            form.cfg.password ||
+            form.cfg.from.trim() ||
+            form.cfg.to.trim() ||
+            form.cfg.use_tls
+          )
+        case "dingtalk":
+        case "feishu":
+          return !!(form.cfg.webhook_url.trim() || form.cfg.secret)
+        case "pushplus":
+          return !!form.cfg.pushplus_token.trim()
+        case "serverchan":
+          return !!form.cfg.serverchan_sendkey.trim()
+        default:
+          return !!form.cfg.webhook_url.trim()
+      }
+    })()
+
+    if (requireConfig || hasConfigInput) {
+      return buildConfigByType(form.type, form.cfg, isEdit)
+    }
+    return ""
+  }
+
+  async function handleTestDraft() {
+    setError(null)
+    setTesting(true)
+    try {
+      const configJSON = buildDeliveryConfigJSON()
+      const res = await apiFetch<{ ok: boolean; error?: string }>("/notifications/channels/test-draft", {
+        method: "POST",
+        body: JSON.stringify({
+          id: channel?.id ?? 0,
+          name: form.name.trim() || "测试通道",
+          type: form.type,
+          proxy_enabled: form.proxy_enabled,
+          config: configJSON,
+        }),
+      })
+      if (res.ok) {
+        toast.success("测试消息已发送，请查收确认")
+      } else {
+        const msg = res.error || "测试发送失败"
+        setError(msg)
+        toast.error(msg)
+      }
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "测试发送失败"
+      setError(msg)
+      toast.error(msg)
+    } finally {
+      setTesting(false)
+    }
+  }
+
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setError(null)
@@ -458,50 +538,7 @@ export function NotificationFormDialog({
         }
       }
 
-      let configJSON = ""
-      const requireConfig = showDelivery && !isEdit
-      const hasConfigInput = (() => {
-        if (!showDelivery) return false
-        switch (form.type) {
-          case "telegram":
-            return !!(form.cfg.bot_token.trim() || form.cfg.chat_id.trim())
-          case "webhook":
-            return !!(
-              form.cfg.url.trim() ||
-              (form.cfg.method && form.cfg.method !== "POST") ||
-              form.cfg.headers.trim() ||
-              form.cfg.payload_format !== "default" ||
-              form.cfg.source.trim() ||
-              form.cfg.bot_mode !== "direct" ||
-              form.cfg.bot_channel.trim() ||
-              form.cfg.bot_target.trim() ||
-              form.cfg.body_template.trim()
-            )
-          case "email":
-            return !!(
-              form.cfg.host.trim() ||
-              form.cfg.port.trim() ||
-              form.cfg.username.trim() ||
-              form.cfg.password ||
-              form.cfg.from.trim() ||
-              form.cfg.to.trim() ||
-              form.cfg.use_tls
-            )
-          case "dingtalk":
-          case "feishu":
-            return !!(form.cfg.webhook_url.trim() || form.cfg.secret)
-          case "pushplus":
-            return !!form.cfg.pushplus_token.trim()
-          case "serverchan":
-            return !!form.cfg.serverchan_sendkey.trim()
-          default:
-            return !!form.cfg.webhook_url.trim()
-        }
-      })()
-
-      if (requireConfig || hasConfigInput) {
-        configJSON = buildConfigByType(form.type, form.cfg, isEdit)
-      }
+      const configJSON = buildDeliveryConfigJSON()
 
       const subscriptions = JSON.stringify(
         form.subs.map((s) => {
@@ -561,7 +598,7 @@ export function NotificationFormDialog({
           <DialogDescription>
             {showSubscriptions
               ? "只选择哪些上游、事件和分组会推送到这个方式；Bot、Webhook 和代理在推送方式里配置。"
-              : "配置 Telegram、飞书、Webhook 等发送出口。新增方式默认先关闭，测通后再配置消息订阅。"}
+              : "配置 Telegram、飞书、Webhook 等发送出口；可先点击「测试发送」验通，保存后默认立即启用。"}
           </DialogDescription>
         </DialogHeader>
 
@@ -706,18 +743,32 @@ export function NotificationFormDialog({
             </p>
           ) : null}
 
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-              disabled={submitting}
-            >
-              取消
-            </Button>
-            <Button type="submit" disabled={submitting}>
-              {submitting ? "保存中…" : "保存"}
-            </Button>
+          <DialogFooter className="gap-2 sm:justify-between">
+            {showDelivery ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="gap-1.5"
+                onClick={() => void handleTestDraft()}
+                disabled={submitting || testing}
+              >
+                {testing ? <Loader2 className="size-3.5 animate-spin" /> : <Send className="size-3.5" />}
+                {testing ? "发送中…" : "测试发送"}
+              </Button>
+            ) : <span />}
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => onOpenChange(false)}
+                disabled={submitting || testing}
+              >
+                取消
+              </Button>
+              <Button type="submit" disabled={submitting || testing}>
+                {submitting ? "保存中…" : "保存"}
+              </Button>
+            </div>
           </DialogFooter>
         </form>
       </DialogContent>
