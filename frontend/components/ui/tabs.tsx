@@ -43,7 +43,7 @@ function TabsList({
       ref={setMergedRef}
       data-slot="tabs-list"
       className={cn(
-        'ops-spring-track bg-foreground/[0.045] dark:bg-white/[0.06] text-muted-foreground inline-flex h-9 w-fit max-w-full items-center justify-start overflow-x-auto rounded-[calc(var(--ops-radius-control)+3px)] border-0 p-[3px] ops-shadow-track transition-colors duration-[var(--ops-dur-normal)]',
+        'ops-spring-track bg-white/55 dark:bg-white/[0.06] text-muted-foreground inline-flex h-9 w-fit max-w-full items-center justify-start overflow-x-auto rounded-[calc(var(--ops-radius-control)+3px)] border-0 p-[3px] ops-shadow-track transition-colors duration-[var(--ops-dur-normal)]',
         "[&[data-indicator-ready='true']_[data-slot='tabs-trigger'][data-state='active']]:border-transparent [&[data-indicator-ready='true']_[data-slot='tabs-trigger'][data-state='active']]:bg-transparent [&[data-indicator-ready='true']_[data-slot='tabs-trigger'][data-state='active']]:shadow-none",
         className,
       )}
@@ -51,7 +51,7 @@ function TabsList({
     >
       <span
         aria-hidden="true"
-        className="ops-spring-indicator rounded-[var(--ops-radius-control)] border-0 bg-card shadow-[inset_0_1px_0_rgba(255,255,255,0.65),0_1px_3px_rgba(15,23,42,0.10),0_5px_12px_-5px_rgba(15,23,42,0.16)] dark:bg-popover dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.09),0_1px_3px_rgba(0,0,0,0.45),0_6px_14px_-5px_rgba(0,0,0,0.55)]"
+        className="ops-spring-indicator rounded-[var(--ops-radius-control)] border-0 bg-white shadow-[inset_0_1px_0_rgba(255,255,255,0.65),0_1px_3px_rgba(15,23,42,0.10),0_5px_12px_-5px_rgba(15,23,42,0.16)] dark:bg-popover dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.09),0_1px_3px_rgba(0,0,0,0.45),0_6px_14px_-5px_rgba(0,0,0,0.55)]"
         style={{
           top: 'var(--ui-tab-indicator-y, 3px)',
           height: 'var(--ui-tab-indicator-h, calc(100% - 6px))',

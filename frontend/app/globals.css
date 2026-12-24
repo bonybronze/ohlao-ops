@@ -51,8 +51,7 @@
     0 1px 2px rgba(15, 23, 42, 0.14);
   --ops-shadow-inset:
     inset 0 1px 1.5px rgba(15, 23, 42, 0.035);
-  --ops-shadow-track:
-    inset 0 1px 1.5px rgba(15, 23, 42, 0.045);
+  --ops-shadow-track: inset 0 0 0 1px rgba(0,0,0,0.03);
   --ops-shadow-overlay:
     0 0 0 1px rgba(15, 23, 42, 0.06),
     0 6px 16px -4px rgba(15, 23, 42, 0.09),
@@ -3535,3 +3534,11 @@ html.ui-theme .ops-shell [data-slot='button'][data-variant='destructive']{
   font-weight:600;border:0;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.30),inset 0 -1px 2px rgba(15,23,42,.20),
     0 4px 14px -5px color-mix(in srgb,var(--destructive) 55%,transparent),var(--ops-style-button-shadow)}
+
+/* 残留圆角收尾（2026-12-24 用户截图：顶栏左端/条内按钮仍混搭）：
+   .ops-radius 396 处旧走 --ui-radius，与控件阶梯脱节；顶栏内嵌钮/侧栏开关被胶囊规则写死。
+   全部收回单源阶梯，主题整套跟随。 */
+html.ui-theme .ops-shell .ops-radius{border-radius:var(--ops-radius-control)}
+html.ui-theme .ops-shell :is(button,a,[role='button'],[data-slot='button'],[data-slot='sidebar-trigger'],[data-slot='input'],[data-slot='select-trigger']){border-radius:var(--ops-radius-control)}
+html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header{border-radius:var(--ops-style-topbar-radius,var(--ops-radius-track))}
+html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header :is(button,a,[data-slot='button']){border-radius:var(--ops-radius-control)}
