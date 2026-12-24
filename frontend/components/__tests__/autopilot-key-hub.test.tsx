@@ -500,7 +500,7 @@ describe("KeyHubPanel & AutopilotInboxPanel", () => {
 
     // 1. highlightGroupID=174 仅在矩阵中存在，自动切至「分组体检矩阵」定位高亮；护栏参数默认折叠且显示自解释边界提示
     expect(await screen.findByText("ChatGPT 官Key")).toBeTruthy()
-    expect(screen.getByText(/T0 自动止损生效中/)).toBeTruthy()
+    expect(screen.getByText(/T0 止损中/)).toBeTruthy()
     expect(screen.getByText("1 / 2 家 (1号)")).toBeTruthy()
     expect(screen.getByText("通知定位")).toBeTruthy()
     expect(screen.queryByText("低毛利提示线 (%)")).toBeNull()
@@ -743,7 +743,7 @@ describe("KeyHubPanel & AutopilotInboxPanel", () => {
     })
 
     render(<AutopilotInboxPanel />)
-    expect(await screen.findByText(/裁决优先级：人工锁定分组/)).toBeTruthy()
+    expect(await screen.findByText(/人工锁 ＞ ①止损/)).toBeTruthy()
     expect(screen.getByText(/① 倒挂止损与自动调价/)).toBeTruthy()
     expect(screen.getByText(/倍率守卫自动移出（独立开关）/)).toBeTruthy()
 

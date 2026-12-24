@@ -330,7 +330,7 @@ describe('DialogContent overflow guard and NewAPI runtime dashboard', () => {
       </MemoryRouter>,
     )
 
-    expect(screen.getByText(/Sub2API/)).toBeInTheDocument()
+    expect(screen.getByText(/需接入主站数据源/)).toBeInTheDocument()
 
     mockSub2apiConnected = true
     expect(() => {

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { Link, useLocation } from "react-router-dom"
-import { ChevronRight, Database, Keyboard, PanelLeftClose, Server, X } from "lucide-react"
+import { ChevronRight, Database, Keyboard, Search, Server, X } from "lucide-react"
+import { openCommandPalette } from "@/components/command-palette"
 import { openShortcutHelp } from "@/components/shortcut-help-dialog"
 import { Button } from "@/components/ui/button"
 import { openMainInstanceConfigDialog, useOptionalAddOwnedSite } from "@/lib/add-owned-site-context"
@@ -57,7 +58,7 @@ const GATEWAY_REQUIRED_PATHS = new Set([
 
 export function WorkspaceSidebar() {
   const location = useLocation()
-  const { setOpenMobile, toggleSidebar, state, isMobile } = useSidebar()
+  const { setOpenMobile, state, isMobile } = useSidebar()
   const { isMainInstance, selectedInstanceID, showOverview } = useOpsWorkspace()
   const addOwnedSite = useOptionalAddOwnedSite()
   const isUnconfigured = selectedInstanceID === "unconfigured"
@@ -334,32 +335,36 @@ export function WorkspaceSidebar() {
           ) : null}
         </nav>
       </SidebarContent>
-      <SidebarFooter className="hidden border-t border-sidebar-border/60 p-2 group-data-[collapsible=icon]:hidden md:block">
-        <div className="ops-sidebar-dock flex items-center justify-between gap-2 rounded-[min(var(--ui-radius),8px)] border border-sidebar-border/75 bg-muted/40 px-2 py-1.5 text-[0.72rem] text-muted-foreground">
+      <SidebarFooter className="hidden border-t border-sidebar-border/60 p-2 md:block group-data-[collapsible=icon]:px-1.5">
+        <div className="ops-sidebar-dock flex items-center justify-between gap-1.5 rounded-[min(var(--ui-radius),8px)] border border-sidebar-border/75 bg-muted/40 px-2 py-1.5 text-[0.72rem] text-muted-foreground group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:p-0">
           <button
             type="button"
-            onClick={toggleSidebar}
-            className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-muted-foreground transition-colors hover:text-foreground"
-            title="折叠侧边栏"
+            onClick={() => {
+              setOpenMobile(false)
+              openCommandPalette()
+            }}
+            className="inline-flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-1.5 font-medium text-muted-foreground transition-colors hover:text-foreground group-data-[collapsible=icon]:size-[34px] group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:rounded-[var(--ui-radius)] group-data-[collapsible=icon]:hover:bg-[var(--ops-state-hover)]"
+            aria-label="打开命令面板"
+            title={`快速跳转 (${isMac ? "⌘K" : "Ctrl+K"})`}
           >
-            <PanelLeftClose className="size-3.5 shrink-0" aria-hidden="true" />
-            <span>收起侧栏</span>
-          </button>
-          <div className="flex items-center gap-1">
-            <kbd className="ops-kbd-key rounded border border-border/80 bg-card px-1.5 py-0.5 font-mono text-[0.65rem] leading-none text-muted-foreground">
-              {isMac ? "⌘B" : "Ctrl+B"}
+            <span className="inline-flex min-w-0 items-center gap-1.5">
+              <Search className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate group-data-[collapsible=icon]:hidden">快速跳转</span>
+            </span>
+            <kbd className="ops-kbd-key shrink-0 rounded border border-border/80 bg-card px-1.5 py-0.5 font-mono text-[0.65rem] leading-none text-muted-foreground group-data-[collapsible=icon]:hidden">
+              {isMac ? "⌘K" : "Ctrl K"}
             </kbd>
-            <button
-              type="button"
-              onClick={openShortcutHelp}
-              title="查看键盘快捷键 (?)"
-              aria-label="查看键盘快捷键"
-              className="inline-flex cursor-pointer items-center gap-1 rounded border border-border/80 bg-card px-1.5 py-0.5 text-[0.65rem] leading-none text-muted-foreground transition-colors hover:border-[var(--ops-state-hover-border)] hover:text-foreground"
-            >
-              <Keyboard className="size-3" aria-hidden="true" />
-              <kbd className="font-mono">?</kbd>
-            </button>
-          </div>
+          </button>
+          <button
+            type="button"
+            onClick={openShortcutHelp}
+            title="查看键盘快捷键 (?)"
+            aria-label="查看键盘快捷键"
+            className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded border border-border/80 bg-card px-1.5 py-0.5 text-[0.65rem] leading-none text-muted-foreground transition-colors hover:border-[var(--ops-state-hover-border)] hover:text-foreground group-data-[collapsible=icon]:hidden"
+          >
+            <Keyboard className="size-3" aria-hidden="true" />
+            <kbd className="font-mono">?</kbd>
+          </button>
         </div>
       </SidebarFooter>
     </Sidebar>

@@ -212,10 +212,15 @@ describe('Accessibility, safe dialogs, and error resilience', () => {
       expect(await screen.findByRole('alertdialog')).toBeInTheDocument()
       expect(screen.getByText(/删除号池入口「CPA 号池甲」/)).toBeInTheDocument()
 
-      fireEvent.click(screen.getByRole('button', { name: '删除' }))
-      await waitFor(() => {
+      vi.useFakeTimers()
+      try {
+        fireEvent.click(screen.getByRole('button', { name: '删除' }))
+        expect(mockApiFetch).not.toHaveBeenCalled()
+        await vi.advanceTimersByTimeAsync(6100)
         expect(mockApiFetch).toHaveBeenCalledWith('/owned-sites/11', { method: 'DELETE' })
-      })
+      } finally {
+        vi.useRealTimers()
+      }
     } finally {
       confirmSpy.mockRestore()
     }

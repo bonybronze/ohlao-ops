@@ -2228,12 +2228,6 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
 }
 .ops-shell table, .ops-shell [data-slot='table'] { font-variant-numeric: tabular-nums; }
 
-.ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) .ops-shell {
-  background:
-    radial-gradient(1100px 520px at 85% -10%, color-mix(in srgb, var(--ui-accent) 7%, transparent), transparent 62%),
-    radial-gradient(900px 480px at -10% 110%, color-mix(in srgb, var(--ui-accent) 5%, transparent), transparent 60%),
-    var(--background);
-}
 @media (min-width: 768px) {
   .ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) [data-slot='sidebar-container'] {
     padding: 0.625rem 0 0.625rem 0.625rem;

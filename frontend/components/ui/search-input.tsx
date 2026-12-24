@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useId, useMemo, useRef, useState } from "react"
 import { Clock3, Search, X } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
@@ -57,6 +57,7 @@ export function SearchInput({
   historyKey,
 }: SearchInputProps) {
   const inputRef = useRef<HTMLInputElement>(null)
+  const listboxId = useId()
   const [focused, setFocused] = useState(false)
   const [history, setHistory] = useState<string[]>([])
   const [activeIdx, setActiveIdx] = useState(-1)
@@ -105,6 +106,7 @@ export function SearchInput({
         type="text"
         role="combobox"
         aria-expanded={open}
+        aria-controls={open ? listboxId : undefined}
         aria-autocomplete="list"
         value={value}
         onChange={(event) => {
@@ -170,6 +172,7 @@ export function SearchInput({
       ) : null}
       {open ? (
         <ul
+          id={listboxId}
           role="listbox"
           aria-label="搜索联想"
           className="absolute inset-x-0 top-full z-50 mt-1 overflow-hidden rounded-[calc(var(--ops-radius-control)+4px)] border border-border bg-popover p-1 shadow-lg"

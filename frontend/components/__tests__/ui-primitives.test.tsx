@@ -112,7 +112,7 @@ describe('Wave 1 shared UI primitives', () => {
     const onChange = vi.fn()
     render(<SearchInput value="openai" onChange={onChange} placeholder="搜索渠道名…" />)
 
-    const input = screen.getByRole('textbox', { name: '搜索渠道名…' })
+    const input = screen.getByRole('combobox', { name: '搜索渠道名…' })
     expect(input.className).toContain('pl-8')
     expect(input.className).toContain('h-8')
 

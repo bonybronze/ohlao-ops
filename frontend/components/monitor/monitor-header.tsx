@@ -1,8 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react"
 import { Link, useLocation, useNavigate } from "react-router-dom"
-import { Check, ChevronDown, ExternalLink, Loader2, LogOut, Moon, MoreHorizontal, Palette, Pencil, Plus, RefreshCw, Search, Settings, Sun, Wifi } from "lucide-react"
+import { Check, ChevronDown, ExternalLink, Loader2, LogOut, Moon, MoreHorizontal, Palette, Pencil, Plus, RefreshCw, Settings, Sun, Wifi } from "lucide-react"
 import { useTheme } from "next-themes"
-import { openCommandPalette } from "@/components/command-palette"
 import { withThemeTransition } from "@/lib/theme-transition"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { workspaceBreadcrumb, workspaceSection, workspaceTitle } from "@/lib/ops-navigation"
@@ -274,7 +273,10 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
       data-scrolled={scrolled ? "true" : undefined}
       className="ops-workspace-header z-20 flex min-h-12 shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 px-4 py-1.5 sm:h-12 sm:flex-nowrap sm:gap-2 sm:px-4 sm:py-0 md:gap-2.5 md:px-5"
     >
-      <SidebarTrigger className="size-7.5 shrink-0 ops-radius text-muted-foreground hover:bg-[var(--ops-state-hover)] hover:text-foreground" />
+      <SidebarTrigger
+        title={`切换侧边栏 (${isMac ? "⌘B" : "Ctrl+B"})`}
+        className="size-7.5 shrink-0 ops-radius text-muted-foreground hover:bg-[var(--ops-state-hover)] hover:text-foreground"
+      />
       <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none sm:max-w-[220px] xl:max-w-[260px]">
         <nav aria-label="当前位置" className="flex min-w-0 items-center text-[0.875rem]">
           <h1
@@ -366,19 +368,6 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
       )}
 
       <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-7.5 gap-2 ops-radius bg-muted/55 px-2.5 text-xs text-muted-foreground hover:bg-[var(--ops-state-hover)] hover:text-foreground xl:mr-[8vw]"
-          onClick={openCommandPalette}
-          aria-label="打开命令面板"
-        >
-          <Search className="size-3.5" />
-          <span className="hidden lg:inline">快速跳转</span>
-          <kbd className="hidden font-mono ops-text-2xs text-muted-foreground/80 xl:inline-block">
-            {isMac ? "⌘K" : "Ctrl K"}
-          </kbd>
-        </Button>
         {!globalPage ? (
           <span className="hidden shrink-0 items-center gap-1 text-xs text-muted-foreground 2xl:inline-flex">
             <span>上次采集</span>

@@ -204,7 +204,7 @@ describe('SecurityPage', () => {
     expect(screen.getByText('实时安全防护与威胁响应中心')).toBeInTheDocument()
     expect(lastRequestedWindow).toBe('24h')
     expect(screen.getByRole('button', { name: '7 天' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '30 天' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '更多选项' })).toBeInTheDocument()
     expect(screen.getByText('目标: admin@sub2api.local (不存在 ×120)')).toBeInTheDocument()
     expect(screen.getByText('接口: /api/v1/auth/login')).toBeInTheDocument()
     expect(screen.getByText('客户端: Go-http-client/2.0')).toBeInTheDocument()
