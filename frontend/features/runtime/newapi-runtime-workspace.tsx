@@ -263,7 +263,7 @@ export function NewAPIRuntimeWorkspace({
         </div>
 
         <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-2">
-          <Card className="ops-surface flex h-full flex-col rounded-[var(--ui-panel-radius)] border shadow-none">
+          <Card className="ops-surface flex h-full flex-col ops-panel-radius border shadow-none">
             <CardHeader className="flex flex-row items-center justify-between gap-3 pb-2">
               <PanelTitle icon={Server} title="异常与停用渠道" badge={`${disabledChannels.length} 个`} />
             </CardHeader>
@@ -289,7 +289,7 @@ export function NewAPIRuntimeWorkspace({
                           </Badge>
                           {ch.group ? <span className="text-[0.7rem] text-muted-foreground">{ch.group}</span> : null}
                         </div>
-                        <p className="mt-0.5 text-[0.75rem] text-muted-foreground tabular-nums">
+                        <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
                           余额 {money(ch.balance)} · 已用 {money(ch.used_quota)} · 响应 {ch.response_time > 0 ? ms(ch.response_time) : "-"}
                         </p>
                       </div>
@@ -342,7 +342,7 @@ export function NewAPIRuntimeWorkspace({
             </CardContent>
           </Card>
 
-          <Card className="ops-surface flex h-full flex-col rounded-[var(--ui-panel-radius)] border shadow-none">
+          <Card className="ops-surface flex h-full flex-col ops-panel-radius border shadow-none">
             <CardHeader className="flex flex-row items-center justify-between gap-3 pb-2">
               <PanelTitle icon={AlertTriangle} title="近期错误明细" badge={`${recentErrors.length} 条`} />
             </CardHeader>
@@ -367,7 +367,7 @@ export function NewAPIRuntimeWorkspace({
                           : "—"}
                       </span>
                     </div>
-                    <p className="mt-1 break-words text-[0.75rem] leading-5 text-danger/90">
+                    <p className="mt-1 break-words text-xs leading-5 text-danger/90">
                       {errItem.content || "上游返回异常"}
                     </p>
                     {errItem.username ? (
@@ -425,7 +425,7 @@ export function NewAPIRuntimeWorkspace({
       />
 
       {!canWrite && data.write_disabled_reason ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--ui-radius)] border border-warning/35 bg-warning/10 px-3 py-2 text-xs text-warning">
+        <div className="flex flex-wrap items-center justify-between gap-2 ops-radius border border-warning/35 bg-warning/10 px-3 py-2 text-xs text-warning">
           <span>{data.write_disabled_reason}</span>
           {canPromptAdminAPI && addOwnedSite ? (
             <Button
@@ -495,7 +495,7 @@ export function NewAPIRuntimeWorkspace({
       </div>
 
       <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-2">
-        <Card className="ops-surface flex h-full flex-col rounded-[var(--ui-panel-radius)] border shadow-none">
+        <Card className="ops-surface flex h-full flex-col ops-panel-radius border shadow-none">
           <CardHeader className="flex flex-row items-center justify-between gap-3 pb-2">
             <PanelTitle icon={Gauge} title="NewAPI 运维监控数据" badge="今日实时" />
           </CardHeader>
@@ -531,7 +531,7 @@ export function NewAPIRuntimeWorkspace({
                         <p className="truncate font-medium text-foreground">
                           {item.username || "-"} · {item.model || "-"}
                         </p>
-                        <p className="truncate text-[0.75rem] text-muted-foreground">
+                        <p className="truncate text-xs text-muted-foreground">
                           {item.channel_name || "-"} ·{" "}
                           {Number.isFinite(item.created_at) && item.created_at > 0
                             ? relativeTime(new Date(item.created_at * 1000).toISOString())
@@ -540,7 +540,7 @@ export function NewAPIRuntimeWorkspace({
                       </div>
                       <div className="shrink-0 text-right tabular-nums">
                         <p className="font-medium text-foreground">{money(item.amount)}</p>
-                        <p className="text-[0.75rem] text-muted-foreground">
+                        <p className="text-xs text-muted-foreground">
                           {item.duration_ms > 0 ? ms(item.duration_ms) : "-"} · {item.stream ? "流式" : "非流"}
                         </p>
                       </div>
@@ -552,7 +552,7 @@ export function NewAPIRuntimeWorkspace({
           </CardContent>
         </Card>
 
-        <Card className="ops-surface flex h-full flex-col rounded-[var(--ui-panel-radius)] border shadow-none">
+        <Card className="ops-surface flex h-full flex-col ops-panel-radius border shadow-none">
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
             <PanelTitle icon={Server} title="NewAPI 渠道运行状态" badge={`${summary.active_channels}/${summary.channels} 启用`} />
             {canWrite && channels.length > 0 ? (
@@ -584,7 +584,7 @@ export function NewAPIRuntimeWorkspace({
           </CardHeader>
           <CardContent className="flex flex-1 flex-col gap-3">
             {!canWrite && data.write_disabled_reason ? (
-              <div className="rounded-md border border-border/70 bg-muted/25 px-2.5 py-1.5 text-[0.75rem] text-muted-foreground">
+              <div className="rounded-md border border-border/70 bg-muted/25 px-2.5 py-1.5 text-xs text-muted-foreground">
                 {data.write_disabled_reason}
               </div>
             ) : null}
@@ -618,14 +618,14 @@ export function NewAPIRuntimeWorkspace({
                         <Badge
                           variant="outline"
                           className={cn(
-                            "shrink-0 px-1.5 py-0 text-[0.75rem]",
+                            "shrink-0 px-1.5 py-0 text-xs",
                             enabled ? "border-success/30 text-success" : "border-danger/30 text-danger",
                           )}
                         >
                           {enabled ? "启用" : ch.status === 3 ? "自动禁用" : "停用"}
                         </Badge>
                       </div>
-                      <div className="flex items-center justify-between gap-2 text-[0.75rem] text-muted-foreground tabular-nums">
+                      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground tabular-nums">
                         <span className="min-w-0 truncate">余额 {money(ch.balance)}{ch.group ? ` · ${ch.group}` : ""}</span>
                         <span className="shrink-0 whitespace-nowrap">
                           {ch.response_time > 0 ? ms(ch.response_time) : "-"}

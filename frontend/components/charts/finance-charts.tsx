@@ -278,10 +278,10 @@ export const ChannelBalanceBarChart = memo(function ChannelBalanceBarChart({
       <div className="flex h-11 shrink-0 flex-nowrap items-center justify-between gap-2 overflow-hidden border-b border-border/65 px-4">
         <div className="flex min-w-0 flex-1 items-baseline gap-2.5">
           <h3 className="shrink-0 text-[13px] font-medium tracking-[-0.01em] text-foreground">{title}</h3>
-          <span className="hidden truncate text-[11px] text-muted-foreground sm:inline">{subtitle}</span>
+          <span className="hidden truncate ops-text-2xs text-muted-foreground sm:inline">{subtitle}</span>
         </div>
         {badgeText ? (
-          <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">{badgeText}</span>
+          <span className="shrink-0 font-mono ops-text-2xs text-muted-foreground tabular-nums">{badgeText}</span>
         ) : null}
       </div>
 

@@ -132,7 +132,7 @@ export const UiKineticRing = memo(function UiKineticRing({
         <div className="flex items-center justify-between gap-2 text-xs">
           <span className="font-medium text-foreground">{title}</span>
           {badgeText ? (
-            <span className="font-mono text-[11px] text-muted-foreground tabular-nums">{badgeText}</span>
+            <span className="font-mono ops-text-2xs text-muted-foreground tabular-nums">{badgeText}</span>
           ) : null}
         </div>
       ) : null}
@@ -232,7 +232,7 @@ export const UiKineticRing = memo(function UiKineticRing({
                 <li
                   key={row.name}
                   className={cn(
-                    "cursor-pointer space-y-1.5 rounded-[6px] px-1.5 py-2 text-[12px] transition-[background-color,opacity] duration-150",
+                    "cursor-pointer space-y-1.5 rounded-[6px] px-1.5 py-2 text-[12px] transition-[background-color,opacity] duration-[var(--ops-dur-fast)]",
                     hot && "bg-muted/55",
                     dimmed && "opacity-45",
                   )}
@@ -243,7 +243,7 @@ export const UiKineticRing = memo(function UiKineticRing({
                     <span className="inline-flex min-w-0 flex-1 items-center gap-2">
                       <span
                         className={cn(
-                          "size-2 shrink-0 rounded-full transition-transform duration-200",
+                          "size-2 shrink-0 rounded-full transition-transform duration-[var(--ops-dur-normal)]",
                           hot && "scale-125",
                         )}
                         style={{ backgroundColor: row.color }}
@@ -253,14 +253,14 @@ export const UiKineticRing = memo(function UiKineticRing({
                     </span>
                     <span className="shrink-0 whitespace-nowrap font-mono tabular-nums">
                       <span className="font-medium text-foreground">{formatValue(row.value)}</span>
-                      <span className="ml-1.5 text-[11px] text-muted-foreground">
+                      <span className="ml-1.5 ops-text-2xs text-muted-foreground">
                         {total > 0 ? `${row.pct.toFixed(1)}%` : "—"}
                       </span>
                     </span>
                   </div>
                   <div className="h-[2.5px] w-full overflow-hidden rounded-full bg-muted/55" aria-hidden="true">
                     <span
-                      className="block h-full rounded-full transition-opacity duration-150"
+                      className="block h-full rounded-full transition-opacity duration-[var(--ops-dur-fast)]"
                       style={{
                         width: `${Math.max(row.value > 0 ? 2 : 0, Math.min(100, row.pct))}%`,
                         backgroundColor: row.color,
@@ -273,7 +273,7 @@ export const UiKineticRing = memo(function UiKineticRing({
             })}
           </ul>
         ) : (
-          <div className="flex flex-1 items-center justify-center rounded-[var(--ui-radius)] border border-dashed border-border/75 py-6 text-xs text-muted-foreground">
+          <div className="flex flex-1 items-center justify-center ops-radius border border-dashed border-border/75 py-6 text-xs text-muted-foreground">
             {emptyText}
           </div>
         )}
@@ -282,7 +282,7 @@ export const UiKineticRing = memo(function UiKineticRing({
       {dotMatrix && dotMatrix.length > 0 ? (
         <div className="space-y-1.5 border-t border-border/60 pt-2.5">
           {dotMatrixLabel ? (
-            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+            <div className="flex items-center justify-between ops-text-2xs text-muted-foreground">
               <span>{dotMatrixLabel}</span>
             </div>
           ) : null}
@@ -310,7 +310,7 @@ export const UiKineticRing = memo(function UiKineticRing({
 
   if (embedded) {
     return (
-      <div className={cn("rounded-[var(--ui-radius)] border border-border/75 bg-muted/15", className)}>
+      <div className={cn("ops-radius border border-border/75 bg-muted/15", className)}>
         {body}
       </div>
     )
@@ -322,9 +322,9 @@ export const UiKineticRing = memo(function UiKineticRing({
         <div className="flex h-11 shrink-0 flex-nowrap items-center justify-between gap-2 overflow-hidden border-b border-border/65 px-4">
           <h3 className="shrink-0 text-[13px] font-medium tracking-[-0.01em] text-foreground">{title}</h3>
           <div className="flex min-w-0 items-center gap-2">
-            {subtitle ? <span className="truncate text-[11px] text-muted-foreground">{subtitle}</span> : null}
+            {subtitle ? <span className="truncate ops-text-2xs text-muted-foreground">{subtitle}</span> : null}
             {badgeText ? (
-              <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">{badgeText}</span>
+              <span className="shrink-0 font-mono ops-text-2xs text-muted-foreground tabular-nums">{badgeText}</span>
             ) : null}
             {headerExtra}
           </div>

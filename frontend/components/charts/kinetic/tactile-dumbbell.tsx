@@ -133,13 +133,13 @@ export const UiTactileDumbbell = memo(function UiTactileDumbbell({
         <div className="flex min-w-0 flex-1 items-baseline gap-2.5">
           <h3 className="shrink-0 text-[13px] font-medium tracking-[-0.01em] text-foreground">{title}</h3>
           {subtitle ? (
-            <span className="hidden truncate text-[11px] text-muted-foreground sm:inline">{subtitle}</span>
+            <span className="hidden truncate ops-text-2xs text-muted-foreground sm:inline">{subtitle}</span>
           ) : null}
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {headerExtra}
           {badgeText ? (
-            <span className="font-mono text-[11px] text-muted-foreground tabular-nums">{badgeText}</span>
+            <span className="font-mono ops-text-2xs text-muted-foreground tabular-nums">{badgeText}</span>
           ) : null}
         </div>
       </div>
@@ -151,7 +151,7 @@ export const UiTactileDumbbell = memo(function UiTactileDumbbell({
           <>
             <div className="space-y-2.5" onPointerLeave={() => setHoveredId(null)}>
               {/* 顶部紧凑图例 */}
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+              <div className="flex flex-wrap items-center justify-between gap-2 ops-text-2xs text-muted-foreground">
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                   <span className="inline-flex items-center gap-1.5">
                     <span className="size-2.5 rounded-full border-[1.75px] border-muted-foreground bg-card" />
@@ -252,7 +252,7 @@ export const UiTactileDumbbell = memo(function UiTactileDumbbell({
                         onClick={() => setPinnedId((cur) => (cur === row.id ? null : row.id))}
                         onKeyDown={(e) => handleRowKeyDown(e, idx)}
                         className={cn(
-                          "ops-db-row grid grid-cols-[minmax(96px,132px)_minmax(0,1fr)_minmax(108px,auto)] items-center gap-3 rounded-[var(--ui-radius)] px-2 py-2 outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                          "ops-db-row grid grid-cols-[minmax(96px,132px)_minmax(0,1fr)_minmax(108px,auto)] items-center gap-3 ops-radius px-2 py-2 outline-none focus-visible:ring-1 focus-visible:ring-ring",
                           isDimmed && "opacity-55",
                         )}
                       >
@@ -310,7 +310,7 @@ export const UiTactileDumbbell = memo(function UiTactileDumbbell({
                           <p className="text-[12px] font-medium text-foreground">{formatValue(row.primary)}</p>
                           <p
                             className={cn(
-                              "mt-0.5 text-[11px] font-medium",
+                              "mt-0.5 ops-text-2xs font-medium",
                               row.margin < 0
                                 ? "text-danger"
                                 : row.margin > 0
@@ -334,10 +334,10 @@ export const UiTactileDumbbell = memo(function UiTactileDumbbell({
                 <div
                   data-slot="dumbbell-detail-bar"
                   className={cn(
-                    "flex h-9 flex-nowrap items-center justify-between gap-2 overflow-hidden rounded-[var(--ui-radius)] border px-3 transition-colors",
+                    "flex h-9 flex-nowrap items-center justify-between gap-2 overflow-hidden ops-radius border px-3 transition-colors",
                     activeRow
                       ? "border-border/65 bg-muted/25 text-[11.5px]"
-                      : "border-border/55 bg-muted/15 text-[11px] text-muted-foreground",
+                      : "border-border/55 bg-muted/15 ops-text-2xs text-muted-foreground",
                   )}
                 >
                   {activeRow ? (
@@ -355,7 +355,7 @@ export const UiTactileDumbbell = memo(function UiTactileDumbbell({
                             `${primaryLabel} ${formatValue(activeRow.primary)} · ${secondaryLabel} ${formatValue(activeRow.secondary)}`}
                         </span>
                       </div>
-                      <div className="flex shrink-0 items-center gap-2 whitespace-nowrap font-mono text-[11px] text-muted-foreground tabular-nums">
+                      <div className="flex shrink-0 items-center gap-2 whitespace-nowrap font-mono ops-text-2xs text-muted-foreground tabular-nums">
                         {activeRow.detailMeta ? <span>{activeRow.detailMeta}</span> : null}
                         {activeRow.action}
                       </div>
@@ -370,7 +370,7 @@ export const UiTactileDumbbell = memo(function UiTactileDumbbell({
               ) : null}
 
               {showFooterTotals ? (
-                <div className="flex items-center justify-between border-t border-border/60 pt-2 text-[11px] text-muted-foreground">
+                <div className="flex items-center justify-between border-t border-border/60 pt-2 ops-text-2xs text-muted-foreground">
                   <span>展示渠道合计（{normalizedRows.length} 个）</span>
                   <span className="font-mono tabular-nums">
                     <span className="text-foreground">{formatValue(totals.primary)}</span>

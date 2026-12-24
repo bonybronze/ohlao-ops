@@ -547,7 +547,7 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
                 </Button>
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-border/70 bg-background/70 px-2.5 py-2 text-[11px]">
+              <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-border/70 bg-background/70 px-2.5 py-2 ops-text-2xs">
                 <span className="mr-1 font-medium text-muted-foreground">当前解锁能力：</span>
                 {[
                   { label: "监控 / 经营日结 / 组倍率", active: effectiveAPI || effectiveDB, hint: "配置任一通道即可" },
@@ -577,16 +577,16 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
                     <span className="text-xs font-semibold text-foreground">通道 1 · Admin API（读写与运维控制）</span>
                     {site?.collector_api_configured ? (
                       form.clear_newapi_api ? (
-                        <Badge variant="outline" className="border-danger/35 bg-danger/10 text-[11px] text-danger">
+                        <Badge variant="outline" className="border-danger/35 bg-danger/10 ops-text-2xs text-danger">
                           保存后将清除
                         </Badge>
                       ) : (
-                        <Badge variant="outline" className="border-success/35 bg-success/10 text-[11px] text-success">
+                        <Badge variant="outline" className="border-success/35 bg-success/10 ops-text-2xs text-success">
                           已配置{site.collector_auth_kind === "password" ? `（账密${site.collector_username ? ` · ${site.collector_username}` : ""}）` : `（令牌${site.collector_user_id ? ` · UID ${site.collector_user_id}` : ""}）`}
                         </Badge>
                       )
                     ) : (
-                      <Badge variant="outline" className="text-[11px] text-muted-foreground">未配置</Badge>
+                      <Badge variant="outline" className="ops-text-2xs text-muted-foreground">未配置</Badge>
                     )}
                   </div>
                   {site?.collector_api_configured ? (
@@ -594,7 +594,7 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
                       type="button"
                       variant="ghost"
                       size="sm"
-                      className="h-6 gap-1 px-2 text-[11px] text-muted-foreground hover:text-foreground"
+                      className="h-6 gap-1 px-2 ops-text-2xs text-muted-foreground hover:text-foreground"
                       onClick={() => setForm((next) => ({ ...next, clear_newapi_api: !next.clear_newapi_api }))}
                     >
                       {form.clear_newapi_api ? <RotateCcw className="size-3" /> : <Trash2 className="size-3" />}
@@ -695,16 +695,16 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
                     <span className="text-xs font-semibold text-foreground">通道 2 · 数据库只读 DSN（支持 PostgreSQL / MySQL）</span>
                     {site?.collector_db_configured ? (
                       form.clear_newapi_db ? (
-                        <Badge variant="outline" className="border-danger/35 bg-danger/10 text-[11px] text-danger">
+                        <Badge variant="outline" className="border-danger/35 bg-danger/10 ops-text-2xs text-danger">
                           保存后将清除
                         </Badge>
                       ) : (
-                        <Badge variant="outline" className="border-success/35 bg-success/10 text-[11px] text-success">
+                        <Badge variant="outline" className="border-success/35 bg-success/10 ops-text-2xs text-success">
                           已配置只读库
                         </Badge>
                       )
                     ) : (
-                      <Badge variant="outline" className="text-[11px] text-muted-foreground">可选</Badge>
+                      <Badge variant="outline" className="ops-text-2xs text-muted-foreground">可选</Badge>
                     )}
                   </div>
                   {site?.collector_db_configured ? (
@@ -712,7 +712,7 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
                       type="button"
                       variant="ghost"
                       size="sm"
-                      className="h-6 gap-1 px-2 text-[11px] text-muted-foreground hover:text-foreground"
+                      className="h-6 gap-1 px-2 ops-text-2xs text-muted-foreground hover:text-foreground"
                       onClick={() => setForm((next) => ({ ...next, clear_newapi_db: !next.clear_newapi_db }))}
                     >
                       {form.clear_newapi_db ? <RotateCcw className="size-3" /> : <Trash2 className="size-3" />}
@@ -732,7 +732,7 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
                     onChange={(event) => setForm((next) => ({ ...next, newapi_dsn: event.target.value, clear_newapi_db: false }))}
                     placeholder="postgres://readonly:pass@host:5432/newapi?sslmode=disable 或 mysql://readonly:pass@host:3306/newapi"
                   />
-                  <p className="text-[11px] leading-relaxed text-muted-foreground">
+                  <p className="ops-text-2xs leading-relaxed text-muted-foreground">
                     同时兼容 PostgreSQL 与 MySQL（支持 mysql:// 与 user:pass@tcp(host:3306)/db）；用于 NewAPI v1.0 存量 Key 精确匹配、组倍率读取与无采样日结。
                   </p>
                 </div>
@@ -748,7 +748,7 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
                         type="button"
                         variant="ghost"
                         size="sm"
-                        className="h-6 gap-1 px-2 text-[11px]"
+                        className="h-6 gap-1 px-2 ops-text-2xs"
                         onClick={(event) => {
                           event.preventDefault()
                           event.stopPropagation()
@@ -763,7 +763,7 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
                         type="button"
                         variant="ghost"
                         size="sm"
-                        className="h-6 gap-1 px-2 text-[11px]"
+                        className="h-6 gap-1 px-2 ops-text-2xs"
                         onClick={(event) => {
                           event.preventDefault()
                           event.stopPropagation()
@@ -777,7 +777,7 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
                     </div>
                   </summary>
                   <div className="mt-2 space-y-2">
-                    <pre className="overflow-x-auto rounded bg-background/80 p-2 font-mono text-[11px] leading-5 text-foreground/90">
+                    <pre className="overflow-x-auto rounded bg-background/80 p-2 font-mono ops-text-2xs leading-5 text-foreground/90">
                       {testResult?.minimal_grant_sql || (form.newapi_dsn.toLowerCase().includes("mysql") || form.newapi_dsn.includes("@tcp(") ? NEWAPI_MINIMAL_MYSQL_GRANT_SQL : NEWAPI_MINIMAL_GRANT_SQL)}
                     </pre>
                   </div>
@@ -797,7 +797,7 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
                       {testResult.ok ? "连接与权限校验通过" : "已连通部分通道，请留意异常项"}
                       {testResult.version ? ` · NewAPI ${testResult.version}` : ""}
                     </span>
-                    <span className="font-mono text-[11px] text-muted-foreground">
+                    <span className="font-mono ops-text-2xs text-muted-foreground">
                       渠道 {testResult.active_channels}/{testResult.channels} · 客户 {testResult.customers}
                     </span>
                   </div>

@@ -193,7 +193,7 @@ export function CaptchaFormDialog({ open, onOpenChange, config }: CaptchaFormDia
               required={!isEdit}
               disabled={submitting}
             />
-            <p className="text-[0.75rem] text-muted-foreground">{"从打码平台后台获取，加密存储后不会回显。"}</p>
+            <p className="text-xs text-muted-foreground">{"从打码平台后台获取，加密存储后不会回显。"}</p>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -213,7 +213,7 @@ export function CaptchaFormDialog({ open, onOpenChange, config }: CaptchaFormDia
                   <SelectItem value="points">{"点数（Points，如 YesCaptcha）"}</SelectItem>
                 </SelectContent>
               </Select>
-              <p className="text-[0.75rem] text-muted-foreground">{"修正币种会同步更正历史快照单位，不改变历史余额数值。"}</p>
+              <p className="text-xs text-muted-foreground">{"修正币种会同步更正历史快照单位，不改变历史余额数值。"}</p>
             </div>
 
             <div className="space-y-1.5">

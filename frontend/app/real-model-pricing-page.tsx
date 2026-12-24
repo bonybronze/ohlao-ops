@@ -269,10 +269,10 @@ export function RealModelPricingPage() {
                 { to: "/channels/pricing", label: "实扣成本核验", icon: Coins },
               ]}
             />
-            <Badge variant="outline" className="font-mono text-[0.75rem] tabular-nums">
+            <Badge variant="outline" className="font-mono text-xs tabular-nums">
               最新倍率 · 每组近 {sampleLimit} 次
             </Badge>
-            <Badge variant="outline" className="font-mono text-[0.75rem]">
+            <Badge variant="outline" className="font-mono text-xs">
               {`默认 1 刀 = ¥${decimal(exchangeRates?.default_quota_cny_rate ?? 1, 2)}`}
             </Badge>
             {isPreviewActive ? (
@@ -291,7 +291,7 @@ export function RealModelPricingPage() {
               className="w-44"
             />
 
-            <label className="flex h-8 cursor-pointer items-center gap-1.5 rounded-[var(--ui-radius)] border bg-background px-2.5 text-xs">
+            <label className="flex h-8 cursor-pointer items-center gap-1.5 ops-radius border bg-background px-2.5 text-xs">
               <Switch id="only-abnormal-channels" checked={onlyAbnormal} onCheckedChange={setOnlyAbnormal} />
               <span>仅看异常</span>
             </label>
@@ -300,7 +300,7 @@ export function RealModelPricingPage() {
               type="button"
               variant={showRatesConfig ? "secondary" : "outline"}
               size="sm"
-              className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+              className="h-8 gap-1.5 ops-radius text-xs"
               onClick={() => setShowRatesConfig((v) => !v)}
             >
               <SlidersHorizontal className="size-3.5" />
@@ -331,7 +331,7 @@ export function RealModelPricingPage() {
       ) : null}
 
       {snapshot && !snapshot.sub2api_connected && snapshot.sub2api_error && !snapshot.sub2api_error.includes("not configured") ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--ui-radius)] border border-warning/40 bg-warning/10 px-3.5 py-2 text-xs text-warning">
+        <div className="flex flex-wrap items-center justify-between gap-2 ops-radius border border-warning/40 bg-warning/10 px-3.5 py-2 text-xs text-warning">
           <span>主站样本读取未完成（{snapshot.sub2api_error}），可点击右上角「重新抽样」重试。</span>
         </div>
       ) : null}
@@ -352,11 +352,11 @@ export function RealModelPricingPage() {
           title={onlyAbnormal ? "点击取消「仅看异常」，查看全部上游" : "点击仅看异常与波动上游"}
           onClick={() => setOnlyAbnormal((prev) => !prev)}
           className={cn(
-            "ops-surface flex flex-col justify-between gap-1 rounded-[var(--ui-panel-radius)] border px-3 py-2.5 text-left transition-colors hover:border-brand/45 hover:bg-muted/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40",
+            "ops-surface flex flex-col justify-between gap-1 ops-panel-radius border px-3 py-2.5 text-left transition-colors hover:border-brand/45 hover:bg-muted/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40",
             onlyAbnormal ? "border-danger/60 ring-1 ring-danger/35" : "border-border/70",
           )}
         >
-          <div className="flex w-full items-center justify-between gap-2 text-[0.75rem] text-muted-foreground">
+          <div className="flex w-full items-center justify-between gap-2 text-xs text-muted-foreground">
             <span>异常 / 波动上游</span>
             <AlertTriangle className={cn("size-3.5", (summary?.abnormal_channels ?? 0) > 0 ? "text-danger" : "text-muted-foreground")} />
           </div>
@@ -431,11 +431,11 @@ export function RealModelPricingPage() {
 
       {/* 小卡片网格 */}
       {pricingQuery.loading && !snapshot ? (
-        <Card className="ops-surface rounded-[var(--ui-panel-radius)] border py-0 shadow-none">
+        <Card className="ops-surface ops-panel-radius border py-0 shadow-none">
           <CardContent className="p-8 text-center text-xs text-muted-foreground">正在按各分组最新倍率抽取近 50 次样本...</CardContent>
         </Card>
       ) : filteredChannels.length === 0 ? (
-        <Card className="ops-surface rounded-[var(--ui-panel-radius)] border py-0 shadow-none">
+        <Card className="ops-surface ops-panel-radius border py-0 shadow-none">
           <CardContent className="flex flex-col items-center justify-center gap-2.5 p-8 text-center text-xs text-muted-foreground">
             <span>{onlyAbnormal ? "当前未检测到异常或波动上游。" : "暂无匹配的上游渠道。"}</span>
             {onlyAbnormal || searchTerm.trim() ? (
@@ -472,7 +472,7 @@ export function RealModelPricingPage() {
               setPage(1)
             }}
             itemLabel="个渠道"
-            className="ops-surface rounded-[var(--ui-panel-radius)] border px-3 py-2"
+            className="ops-surface ops-panel-radius border px-3 py-2"
           />
         </div>
       )}

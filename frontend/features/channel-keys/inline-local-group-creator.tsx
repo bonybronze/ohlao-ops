@@ -88,7 +88,7 @@ export function InlineLocalGroupCreator({
         type="button"
         size="sm"
         variant="ghost"
-        className="h-6 gap-1 px-2 text-[11px] text-brand hover:bg-brand/10 hover:text-brand"
+        className="h-6 gap-1 px-2 ops-text-2xs text-brand hover:bg-brand/10 hover:text-brand"
         disabled={disabled}
         onClick={() => setOpen(true)}
       >
@@ -99,7 +99,7 @@ export function InlineLocalGroupCreator({
   }
 
   return (
-    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 rounded-[var(--ui-radius)] border border-brand/30 bg-brand/5 p-2 text-xs">
+    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 ops-radius border border-brand/30 bg-brand/5 p-2 text-xs">
       <Input
         value={name}
         onChange={(e) => setName(e.target.value)}

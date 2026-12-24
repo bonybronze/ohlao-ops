@@ -361,7 +361,7 @@ export function AutoPricingPage({ embedded = false }: { embedded?: boolean } = {
               type="button"
               variant="outline"
               size="sm"
-              className="h-7 rounded-[var(--ui-radius)] px-2.5 text-xs"
+              className="h-7 ops-radius px-2.5 text-xs"
               disabled={scanningRefresh}
               onClick={() => void triggerScanRefresh()}
             >
@@ -370,7 +370,7 @@ export function AutoPricingPage({ embedded = false }: { embedded?: boolean } = {
             <Button
               type="button"
               size="sm"
-              className="h-7 gap-1.5 rounded-[var(--ui-radius)] px-2.5 text-xs"
+              className="h-7 gap-1.5 ops-radius px-2.5 text-xs"
               disabled={!canWrite || runningApply || actionableCount === 0}
               onClick={() => void handleRun(true, 0, true)}
             >
@@ -404,7 +404,7 @@ export function AutoPricingPage({ embedded = false }: { embedded?: boolean } = {
             <Button
               type="button"
               size="sm"
-              className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+              className="h-8 gap-1.5 ops-radius text-xs"
               disabled={!canWrite || runningApply || actionableCount === 0}
               onClick={() => void handleRun(true, 0, true)}
             >
@@ -417,16 +417,16 @@ export function AutoPricingPage({ embedded = false }: { embedded?: boolean } = {
 
       {/* 顶部 4 指标概览 */}
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
-        <Card className="ops-surface rounded-[var(--ui-panel-radius)] border py-0 shadow-none">
+        <Card className="ops-surface ops-panel-radius border py-0 shadow-none">
           <CardContent className="flex items-center justify-between gap-2.5 px-3 py-2.5">
             <div className="min-w-0 space-y-0.5">
-              <p className="text-[0.75rem] text-muted-foreground">自动调价保供</p>
+              <p className="text-xs text-muted-foreground">自动调价保供</p>
               <div className="flex items-center gap-2">
                 <span className="truncate text-sm font-semibold text-foreground">
                   {draft.enabled ? (draft.mode === "apply" ? "自动生效 (Apply)" : "仅试算 (Observe)") : "已关闭"}
                 </span>
               </div>
-              <p className="truncate text-[0.75rem] text-muted-foreground">随每分钟倍率守护巡检</p>
+              <p className="truncate text-xs text-muted-foreground">随每分钟倍率守护巡检</p>
             </div>
             <div className="flex shrink-0 flex-col items-end gap-1.5">
               <Switch
@@ -443,7 +443,7 @@ export function AutoPricingPage({ embedded = false }: { embedded?: boolean } = {
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-6 rounded-[var(--ui-radius)] px-2 text-[0.75rem]"
+                className="h-6 ops-radius px-2 text-xs"
                 disabled={savingPolicy || !draft.enabled}
                 onClick={() => {
                   const nextMode: "observe" | "apply" = draft.mode === "apply" ? "observe" : "apply"
@@ -881,7 +881,7 @@ export function AutoPricingPage({ embedded = false }: { embedded?: boolean } = {
           </DialogHeader>
           {editingRule ? (
             <div className="space-y-3 text-xs">
-              <div className="flex items-center justify-between rounded-[var(--ui-radius)] border border-border px-3 py-2.5">
+              <div className="flex items-center justify-between ops-radius border border-border px-3 py-2.5">
                 <span className="font-medium text-foreground">启用该分组自动调价</span>
                 <Switch
                   checked={editingRule.enabled}

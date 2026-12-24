@@ -277,7 +277,7 @@ export const UiWaterfallBridge = memo(function UiWaterfallBridge({
       <div
         data-slot="waterfall-footer"
         className={cn(
-          "flex h-7 items-center justify-between gap-2 overflow-hidden rounded-[6px] px-2.5 text-[11px] transition-colors",
+          "flex h-7 items-center justify-between gap-2 overflow-hidden rounded-[6px] px-2.5 ops-text-2xs transition-colors",
           hovered ? "bg-muted/40" : "bg-muted/20 text-muted-foreground",
         )}
       >

@@ -19,7 +19,7 @@ describe('Wave 1 shared UI primitives', () => {
     const idleBtn = screen.getByRole('button', { name: '刷新' })
     expect(idleBtn).toBeEnabled()
     expect(idleBtn).toHaveAttribute('aria-busy', 'false')
-    expect(idleBtn.className).toContain('rounded-[var(--ui-radius)]')
+    expect(idleBtn.className).toContain('ops-radius')
     fireEvent.click(idleBtn)
     expect(onClick).toHaveBeenCalledTimes(1)
 
@@ -172,7 +172,7 @@ describe('Wave 1 shared UI primitives', () => {
 
     const card = container.querySelector('[data-slot="card"]') as HTMLElement
     expect(card.className).toContain('py-0')
-    expect(card.className).toContain('rounded-[var(--ui-panel-radius)]')
+    expect(card.className).toContain('ops-panel-radius')
     expect(screen.getByText('12 / 15').className).toContain('tabular-nums')
   })
 

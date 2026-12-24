@@ -98,13 +98,13 @@ export function ChannelRedeemDialog({
               required
               disabled={submitting}
             />
-            <p className="text-[0.75rem] text-muted-foreground">区分大小写，提交后会直接调用上游在线兑换接口。</p>
+            <p className="text-xs text-muted-foreground">区分大小写，提交后会直接调用上游在线兑换接口。</p>
           </div>
 
           {error ? (
             <div
               role="alert"
-              className="space-y-2.5 rounded-[var(--ui-radius)] border border-destructive/35 bg-destructive/10 px-3.5 py-3 text-destructive"
+              className="space-y-2.5 ops-radius border border-destructive/35 bg-destructive/10 px-3.5 py-3 text-destructive"
             >
               <div className="flex items-start gap-2">
                 <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
@@ -116,7 +116,7 @@ export function ChannelRedeemDialog({
                     type="button"
                     size="sm"
                     variant="outline"
-                    className="h-7 gap-1.5 rounded-[var(--ui-radius)] border-destructive/35 bg-background/85 px-2.5 text-xs text-foreground hover:bg-background"
+                    className="h-7 gap-1.5 ops-radius border-destructive/35 bg-background/85 px-2.5 text-xs text-foreground hover:bg-background"
                     onClick={() => {
                       onOpenChange(false)
                       onEditChannel(channel)

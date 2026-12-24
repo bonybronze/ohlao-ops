@@ -84,7 +84,7 @@ export const MultiplierChanges = memo(function MultiplierChanges() {
 
   return (
     <>
-      <Card className="ops-surface ops-card-motion flex h-full min-h-0 flex-col overflow-hidden rounded-[var(--ui-panel-radius)] border py-0">
+      <Card className="ops-surface ops-card-motion flex h-full min-h-0 flex-col overflow-hidden ops-panel-radius border py-0">
         <CardHeader className="flex min-h-12 shrink-0 flex-row items-center justify-between px-5 pb-2.5 pt-3.5">
           <CardTitle className="text-[0.875rem] font-semibold tracking-[-0.015em]">{"最近倍率变动"}</CardTitle>
           <div className="flex items-center gap-2">
@@ -196,7 +196,7 @@ const MultiplierChangeRow = memo(function MultiplierChangeRow({
       <div className="flex flex-col items-center gap-0.5 pt-1">
         <span className={cn("size-2 rounded-full", isUp ? "bg-danger" : "bg-success")} />
       </div>
-      <div className="shrink-0 text-[0.75rem] leading-relaxed text-muted-foreground sm:text-xs">
+      <div className="shrink-0 text-xs leading-relaxed text-muted-foreground sm:text-xs">
         <p>{relativeTime(item.changed_at)}</p>
         <p>{shortTime(item.changed_at)}</p>
       </div>
@@ -204,7 +204,7 @@ const MultiplierChangeRow = memo(function MultiplierChangeRow({
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
           <span className="truncate text-[0.8125rem] font-semibold text-foreground">{item.model_name}</span>
-          <span className="truncate text-[0.75rem] text-muted-foreground">
+          <span className="truncate text-xs text-muted-foreground">
             {ch?.name ?? `#${item.channel_id}`}
             {showTypeSuffix ? ` · ${channelTypeLabel(chType)}` : ""}
           </span>

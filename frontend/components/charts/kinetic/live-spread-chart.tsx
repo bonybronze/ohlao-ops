@@ -652,7 +652,7 @@ export const UiLiveSpreadChart = memo(function UiLiveSpreadChart({
       <div className="flex h-11 shrink-0 flex-nowrap items-center justify-between gap-2 overflow-hidden border-b border-border/65 px-4">
         <div className="flex min-w-0 flex-1 items-baseline gap-2">
           <h3 className="shrink-0 text-[13px] font-medium tracking-[-0.01em] text-foreground">{title}</h3>
-          <span className="hidden truncate text-[11px] text-muted-foreground sm:inline">
+          <span className="hidden truncate ops-text-2xs text-muted-foreground sm:inline">
             {headerDisplay.pill}
           </span>
         </div>
@@ -665,7 +665,7 @@ export const UiLiveSpreadChart = memo(function UiLiveSpreadChart({
                   aria-pressed={showRibbon}
                   onClick={() => setShowRibbon((v) => !v)}
                   className={cn(
-                    "ops-tactile-chip inline-flex items-center gap-1 rounded-[var(--ui-radius)] border px-2 py-0.5 text-[11px] transition-colors",
+                    "ops-tactile-chip inline-flex items-center gap-1 ops-radius border px-2 py-0.5 ops-text-2xs transition-colors",
                     showRibbon
                       ? "border-border/80 bg-muted/45 text-foreground"
                       : "border-border/60 bg-transparent text-muted-foreground opacity-60 hover:opacity-100",
@@ -680,7 +680,7 @@ export const UiLiveSpreadChart = memo(function UiLiveSpreadChart({
                 aria-pressed={showSecondary}
                 onClick={() => setShowSecondary((v) => !v)}
                 className={cn(
-                  "ops-tactile-chip inline-flex items-center gap-1 rounded-[var(--ui-radius)] border px-2 py-0.5 text-[11px] transition-colors",
+                  "ops-tactile-chip inline-flex items-center gap-1 ops-radius border px-2 py-0.5 ops-text-2xs transition-colors",
                   showSecondary
                     ? "border-border/80 bg-muted/45 text-foreground"
                     : "border-border/60 bg-transparent text-muted-foreground opacity-60 hover:opacity-100",
@@ -696,7 +696,7 @@ export const UiLiveSpreadChart = memo(function UiLiveSpreadChart({
             </>
           ) : null}
           {badgeText ? (
-            <span className="font-mono text-[11px] text-muted-foreground tabular-nums">{badgeText}</span>
+            <span className="font-mono ops-text-2xs text-muted-foreground tabular-nums">{badgeText}</span>
           ) : null}
           {headerExtra}
         </div>
@@ -707,7 +707,7 @@ export const UiLiveSpreadChart = memo(function UiLiveSpreadChart({
           <div className="flex h-[42px] shrink-0 flex-nowrap items-end gap-x-5 overflow-hidden">
             {headerDisplay.stats.map((stat, idx) => (
               <div key={stat.label} className={cn("min-w-0", idx === 0 && "shrink-0")}>
-                <p className="truncate whitespace-nowrap text-[11px] leading-[15px] text-muted-foreground">
+                <p className="truncate whitespace-nowrap ops-text-2xs leading-[15px] text-muted-foreground">
                   {stat.label}
                 </p>
                 <div className="mt-1 flex h-[22px] items-center gap-1.5 whitespace-nowrap">
@@ -721,7 +721,7 @@ export const UiLiveSpreadChart = memo(function UiLiveSpreadChart({
                     )}
                   />
                   {stat.hint ? (
-                    <span className="max-w-[180px] truncate font-mono text-[11px] leading-none text-muted-foreground tabular-nums">
+                    <span className="max-w-[180px] truncate font-mono ops-text-2xs leading-none text-muted-foreground tabular-nums">
                       {stat.hint}
                     </span>
                   ) : null}

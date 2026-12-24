@@ -3,6 +3,7 @@
 import {
   forwardRef,
   useEffect,
+  useRef,
   useState,
   type CSSProperties,
   type HTMLAttributes,
@@ -152,15 +153,31 @@ export function RollingNumber({
   style?: CSSProperties
 }) {
   const [reduced, setReduced] = useState(false)
+  const [flash, setFlash] = useState<"up" | "down" | null>(null)
+  const prevRef = useRef<string | null>(null)
 
   useEffect(() => {
     setReduced(prefersReducedMotion())
   }, [])
 
+  // 增量方向闪烁：数值变化时短暂染方向色（涨 success / 跌 danger），克制 700ms
+  useEffect(() => {
+    const prev = prevRef.current
+    prevRef.current = value
+    if (prev === null || prev === value || instant) return
+    const num = (v: string) => Number(v.replace(/[^0-9.\-]/g, ""))
+    const a = num(prev)
+    const b = num(value)
+    if (!Number.isFinite(a) || !Number.isFinite(b) || a === b) return
+    setFlash(b > a ? "up" : "down")
+    const t = setTimeout(() => setFlash(null), 700)
+    return () => clearTimeout(t)
+  }, [value, instant])
+
   if (reduced || instant) {
     return (
       <span
-        className={cn("inline-flex h-[1.12em] items-center align-top font-mono leading-[1.12] tabular-nums", className)}
+        className={cn("ops-rolling-number inline-flex h-[1.12em] items-center align-top font-mono leading-[1.12] tabular-nums transition-colors duration-[var(--ops-dur-slower)]", flash === "up" && "text-success", flash === "down" && "text-danger", className)}
         style={style}
       >
         {value}
@@ -170,7 +187,7 @@ export function RollingNumber({
 
   return (
     <span
-      className={cn("inline-flex h-[1.12em] items-center align-top font-mono leading-[1.12] tabular-nums", className)}
+      className={cn("ops-rolling-number inline-flex h-[1.12em] items-center align-top font-mono leading-[1.12] tabular-nums transition-colors duration-[var(--ops-dur-slower)]", flash === "up" && "text-success", flash === "down" && "text-danger", className)}
       style={style}
     >
       <span className="sr-only">{value}</span>

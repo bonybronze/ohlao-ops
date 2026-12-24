@@ -138,9 +138,9 @@ export function DailyAccountingDraftDialog({
                       <span className="flex items-center gap-2">
                         渠道明细（{draft.channelDetails.length}）
                         {pendingChannelCount > 0 ? (
-                          <Badge variant="outline" className="h-5 border-warning/30 px-1.5 text-[0.75rem] text-warning">待核对 {pendingChannelCount}</Badge>
+                          <Badge variant="outline" className="h-5 border-warning/30 px-1.5 text-xs text-warning">待核对 {pendingChannelCount}</Badge>
                         ) : (
-                          <Badge variant="outline" className="h-5 border-success/30 px-1.5 text-[0.75rem] text-success">已核对</Badge>
+                          <Badge variant="outline" className="h-5 border-success/30 px-1.5 text-xs text-success">已核对</Badge>
                         )}
                       </span>
                       {detailsOpen ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
@@ -190,7 +190,7 @@ export function DailyAccountingDraftDialog({
                                 <div className="flex items-center gap-1.5">
                                   <p className="font-medium">{item.channel_name}</p>
                                   {item.image_requests ? (
-                                    <Badge variant="outline" className="h-5 border-brand/30 px-1.5 text-[0.75rem] text-brand">
+                                    <Badge variant="outline" className="h-5 border-brand/30 px-1.5 text-xs text-brand">
                                       生图 {item.images ?? item.image_requests}
                                     </Badge>
                                   ) : null}
@@ -221,13 +221,13 @@ export function DailyAccountingDraftDialog({
                                     onChange={(event) => onEditingChannelCostChange(event.target.value)}
                                     disabled={collectingChannelID != null}
                                     aria-label={`${item.channel_name} 渠道成本`}
-                                    className="h-8 w-28 rounded-[var(--ui-radius)] border border-input bg-background px-2 text-right font-mono text-sm"
+                                    className="h-8 w-28 ops-radius border border-input bg-background px-2 text-right font-mono text-sm"
                                   />
                                 ) : (
                                   <div>
                                     <p>{money(item.channel_cost, { precise: true })}</p>
                                     {hasRawDiff && rawCost != null ? (
-                                      <p className="text-[0.75rem] font-medium text-danger">
+                                      <p className="text-xs font-medium text-danger">
                                         原始 {money(rawCost, { precise: true })}（较原始 {diff > 0 ? "+" : ""}{money(diff, { precise: true })}）
                                       </p>
                                     ) : null}
@@ -299,7 +299,7 @@ export function DailyAccountingDraftDialog({
                     onChange={(event) => onDraftChange({ ...draft, note: event.target.value })}
                     disabled={inputDisabled}
                     placeholder="记录人工补正或核对依据"
-                    className="min-h-16 resize-y rounded-[var(--ui-radius)] border border-input bg-background px-2 py-2 text-sm disabled:opacity-70"
+                    className="min-h-16 resize-y ops-radius border border-input bg-background px-2 py-2 text-sm disabled:opacity-70"
                   />
                 </label>
 
@@ -354,7 +354,7 @@ function AmountField({
         onWheel={(event) => event.currentTarget.blur()}
         onChange={(event) => onChange(event.target.value)}
         disabled={disabled}
-        className="h-9 rounded-[var(--ui-radius)] border border-input bg-background px-2 font-mono text-sm text-foreground disabled:opacity-70"
+        className="h-9 ops-radius border border-input bg-background px-2 font-mono text-sm text-foreground disabled:opacity-70"
       />
     </label>
   )

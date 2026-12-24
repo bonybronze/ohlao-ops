@@ -40,7 +40,7 @@ export function BusinessFinanceMetric({
   const compactValue = value.length >= 10
   return (
     <div className="min-w-0 rounded-lg border border-border/60 bg-card/85 px-3 py-2.5 shadow-sm shadow-black/5 dark:bg-muted/20">
-      <p className="truncate text-[0.75rem] text-muted-foreground">{label}</p>
+      <p className="truncate text-xs text-muted-foreground">{label}</p>
       <p
         className={cn(
           "mt-1 whitespace-nowrap font-mono font-semibold leading-5 tabular-nums tracking-tight",
@@ -51,7 +51,7 @@ export function BusinessFinanceMetric({
       >
         {value}
       </p>
-      {hint ? <p className="mt-1 truncate text-[0.75rem] text-muted-foreground" title={hint}>{hint}</p> : null}
+      {hint ? <p className="mt-1 truncate text-xs text-muted-foreground" title={hint}>{hint}</p> : null}
     </div>
   )
 }
@@ -121,7 +121,7 @@ export function PanelRefreshControl({
       {!manualOnly && control.nextRefreshAt != null ? (
         <TargetCountdown
           targetMs={control.nextRefreshAt}
-          className="min-w-8 px-1 text-[0.75rem] tabular-nums text-muted-foreground"
+          className="min-w-8 px-1 text-xs tabular-nums text-muted-foreground"
         />
       ) : null}
     </div>
@@ -163,7 +163,7 @@ export function Segmented({
 export function Metric({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-md border border-border/50 bg-muted/30 px-2.5 py-2 dark:bg-muted/20">
-      <p className="text-[0.75rem] text-muted-foreground">{label}</p>
+      <p className="text-xs text-muted-foreground">{label}</p>
       <p className="mt-1 truncate font-mono text-xs font-semibold">{value}</p>
     </div>
   )

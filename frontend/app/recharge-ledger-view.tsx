@@ -386,7 +386,7 @@ export function RechargeLedgerView({
           view === "summary" ? (
             <Button
               size="sm"
-              className="h-8 min-w-32 gap-1.5 rounded-[var(--ui-radius)]"
+              className="h-8 min-w-32 gap-1.5 ops-radius"
               onClick={syncLedger}
               disabled={syncing || !selectionReady || selectedChannelIDs.size === 0}
               aria-busy={syncing}
@@ -400,14 +400,14 @@ export function RechargeLedgerView({
         refreshing={refreshing}
       />
 
-      <div className="ops-surface flex flex-wrap items-center justify-between gap-2 rounded-[var(--ui-panel-radius)] border px-3 py-2">
+      <div className="ops-surface flex flex-wrap items-center justify-between gap-2 ops-panel-radius border px-3 py-2">
         <span className="text-xs text-muted-foreground tabular-nums">
           {view === "summary"
             ? `展示 ${filteredChannelRows.length} / ${channelRows.length} 个渠道${includeArchived ? "（含已归档）" : "（仅活跃渠道）"}`
             : `期间变动 ${filteredEventItems.length} / ${changeItems.length} 条记录`}
         </span>
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <label className="flex items-center gap-1.5 rounded-[var(--ui-radius)] border border-border/70 bg-background px-2.5 py-1 text-xs text-muted-foreground">
+          <label className="flex items-center gap-1.5 ops-radius border border-border/70 bg-background px-2.5 py-1 text-xs text-muted-foreground">
             <span>显示已归档</span>
             <Switch
               checked={includeArchived}
@@ -420,7 +420,7 @@ export function RechargeLedgerView({
           </label>
           {view === "summary" ? (
             <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as StatusFilter)}>
-              <SelectTrigger size="sm" className="h-8 min-w-32 rounded-[var(--ui-radius)] bg-background"><SelectValue /></SelectTrigger>
+              <SelectTrigger size="sm" className="h-8 min-w-32 ops-radius bg-background"><SelectValue /></SelectTrigger>
               <SelectContent align="end">
                 <SelectItem value="all">全部状态</SelectItem>
                 <SelectItem value="attention">待处理</SelectItem>
@@ -430,7 +430,7 @@ export function RechargeLedgerView({
             </Select>
           ) : (
             <Select value={eventKindFilter} onValueChange={(value) => setEventKindFilter(value as EventKindFilter)}>
-              <SelectTrigger size="sm" className="h-8 min-w-32 rounded-[var(--ui-radius)] bg-background"><SelectValue /></SelectTrigger>
+              <SelectTrigger size="sm" className="h-8 min-w-32 ops-radius bg-background"><SelectValue /></SelectTrigger>
               <SelectContent align="end">
                 <SelectItem value="all">全部类型</SelectItem>
                 <SelectItem value="recharge">新增充值</SelectItem>
@@ -447,7 +447,7 @@ export function RechargeLedgerView({
             className="w-48"
           />
           <Select value={channelID} onValueChange={setChannelID}>
-            <SelectTrigger size="sm" className="h-8 min-w-40 rounded-[var(--ui-radius)] bg-background"><SelectValue placeholder="全部渠道" /></SelectTrigger>
+            <SelectTrigger size="sm" className="h-8 min-w-40 ops-radius bg-background"><SelectValue placeholder="全部渠道" /></SelectTrigger>
             <SelectContent align="end">
               <SelectItem value="all">全部渠道</SelectItem>
               {channelOptions.map((channel) => <SelectItem key={channel.id} value={String(channel.id)}>{channel.name}</SelectItem>)}
@@ -457,7 +457,7 @@ export function RechargeLedgerView({
       </div>
 
       {ledger.error ? (
-        <div role="alert" className="rounded-[var(--ui-radius)] border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">
+        <div role="alert" className="ops-radius border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">
           {ledger.error}
         </div>
       ) : null}
@@ -528,7 +528,7 @@ export function RechargeLedgerView({
             </div>
           ) : null}
 
-          <Card className="gap-0 rounded-[var(--ui-panel-radius)] border-border/70 py-0 shadow-none">
+          <Card className="gap-0 ops-panel-radius border-border/70 py-0 shadow-none">
             <CardHeader className="flex flex-row items-start justify-between gap-3 px-4 py-3">
               <div>
                 <CardTitle className="text-sm font-semibold">渠道期间资金核对</CardTitle>
@@ -668,7 +668,7 @@ export function RechargeLedgerView({
           </Card>
         </>
       ) : (
-        <Card className="gap-0 rounded-[var(--ui-panel-radius)] border-border/70 py-0 shadow-none">
+        <Card className="gap-0 ops-panel-radius border-border/70 py-0 shadow-none">
           <CardHeader className="flex flex-row items-start justify-between gap-3 px-4 py-3">
             <div>
               <CardTitle className="text-sm font-semibold">期间充值变化</CardTitle>

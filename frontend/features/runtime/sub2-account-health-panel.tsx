@@ -143,7 +143,7 @@ export function Sub2AccountHealthPanel({ canWrite = true }: { canWrite?: boolean
   const doctorChecks = doctor?.report?.checks ?? doctor?.report?.items ?? []
 
   return (
-    <Card className="ops-surface rounded-[var(--ui-panel-radius)] border shadow-none">
+    <Card className="ops-surface ops-panel-radius border shadow-none">
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 px-4 py-3">
         <div className="flex items-center gap-2">
           <ShieldCheck className="size-4 text-brand" />
@@ -206,7 +206,7 @@ export function Sub2AccountHealthPanel({ canWrite = true }: { canWrite?: boolean
               const score = item.score ?? item.health_score
               const isIsolated = Boolean(item.isolated) || (item.state ?? item.status ?? "").toLowerCase() === "isolated"
               return (
-                <div key={id || idx} className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--ui-radius)] border border-border/75 bg-background/60 px-3 py-2">
+                <div key={id || idx} className="flex flex-wrap items-center justify-between gap-2 ops-radius border border-border/75 bg-background/60 px-3 py-2">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="truncate font-medium text-foreground">{name}</span>
@@ -220,7 +220,7 @@ export function Sub2AccountHealthPanel({ canWrite = true }: { canWrite?: boolean
                       {isIsolated ? <Badge variant="outline" className="h-4 border-danger/35 px-1 text-[10px] text-danger">已隔离</Badge> : null}
                     </div>
                     {item.reason || item.last_error ? (
-                      <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{item.reason || item.last_error}</p>
+                      <p className="mt-0.5 truncate ops-text-2xs text-muted-foreground">{item.reason || item.last_error}</p>
                     ) : null}
                   </div>
                   {id > 0 ? (
@@ -269,7 +269,7 @@ export function Sub2AccountHealthPanel({ canWrite = true }: { canWrite?: boolean
         )}
 
         {doctor?.available && doctor.report ? (
-          <div className="space-y-1.5 rounded-[var(--ui-radius)] border border-border/80 bg-muted/20 p-2.5">
+          <div className="space-y-1.5 ops-radius border border-border/80 bg-muted/20 p-2.5">
             <div className="flex items-center justify-between gap-2">
               <span className="flex items-center gap-1.5 font-medium text-foreground">
                 <ShieldAlert className="size-3.5 text-brand" />
@@ -288,7 +288,7 @@ export function Sub2AccountHealthPanel({ canWrite = true }: { canWrite?: boolean
                       <p className={cn("font-medium", warn ? "text-warning" : "text-foreground")}>
                         {chk.title || chk.name || `检查项 #${idx + 1}`}
                       </p>
-                      <p className="text-[11px] text-muted-foreground">{chk.message || chk.detail || chk.suggestion || "正常"}</p>
+                      <p className="ops-text-2xs text-muted-foreground">{chk.message || chk.detail || chk.suggestion || "正常"}</p>
                     </div>
                   )
                 })}

@@ -532,7 +532,7 @@ export function CommandPalette() {
               </div>
               {zeroResultSuggestions.length > 0 ? (
                 <div className="mx-auto max-w-md space-y-1 px-2 text-left">
-                  <p className="px-2 text-[0.75rem] font-medium text-muted-foreground">你是不是想找：</p>
+                  <p className="px-2 text-xs font-medium text-muted-foreground">你是不是想找：</p>
                   {zeroResultSuggestions.map((item) => {
                     const Icon = item.icon
                     return (
@@ -596,7 +596,7 @@ export function CommandPalette() {
                           onMouseEnter={() => setActiveIndex(index)}
                           onClick={() => runCommand(item)}
                           className={cn(
-                            "flex w-full cursor-pointer items-center gap-3 rounded-[var(--ui-radius)] px-2.5 py-2 text-left transition-colors",
+                            "flex w-full cursor-pointer items-center gap-3 ops-radius px-2.5 py-2 text-left transition-colors",
                             active
                               ? "bg-muted/85 text-foreground shadow-[inset_0_0_0_1px_var(--ops-surface-border)]"
                               : "hover:bg-muted/55",

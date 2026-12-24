@@ -2633,3 +2633,38 @@ html,body,#root{background:var(--background)}
 .ops-shell .recharts-tooltip-wrapper .recharts-default-tooltip{background:color-mix(in srgb,var(--card) 82%,transparent)!important;backdrop-filter:blur(14px) saturate(1.5);border:1px solid color-mix(in srgb,var(--foreground) 10%,transparent)!important;border-radius:10px;box-shadow:0 10px 28px -10px rgba(15,23,42,.22)}
 .ops-shell .recharts-cartesian-axis-tick text{font-size:10.5px;fill:var(--muted-foreground)}
 .ops-shell .recharts-cartesian-grid line{stroke:color-mix(in srgb,var(--foreground) 7%,transparent)}
+
+/* ===== 统一 tokens 工具类（硬编码收口，2026-12-24） ===== */
+:root{--ops-text-2xs:11px;--ops-text-xs2:.7rem;--ops-dur-instant:100ms;--ops-dur-fast:150ms;--ops-dur-normal:200ms;--ops-dur-slow:300ms;--ops-dur-slower:500ms;--ops-ease:cubic-bezier(.25,.8,.35,1);--ops-icon-sm:14px;--ops-icon-md:16px;--ops-icon-lg:20px}
+.ops-text-2xs{font-size:var(--ops-text-2xs);line-height:1.35}
+.ops-radius{border-radius:var(--ui-radius)}
+.ops-panel-radius{border-radius:var(--ui-panel-radius)}
+.ops-badge-radius{border-radius:var(--ops-badge-radius,6px)}
+.ops-shadow-control{box-shadow:var(--ops-shadow-control)}
+.ops-shadow-track{box-shadow:var(--ops-shadow-track)}
+.ops-shadow-overlay{box-shadow:var(--ops-shadow-overlay)}
+/* 大数字滚动：入场一次轻升，增量方向闪烁由组件染 success/danger */
+@keyframes ops-number-in{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+.ops-rolling-number{animation:ops-number-in .45s var(--ops-ease) both}
+@media (prefers-reduced-motion:reduce){.ops-rolling-number{animation:none}}
+:root{--ops-tooltip-bg:#141720;--ops-tooltip-fg:#f4f6fa;--ops-tooltip-shadow:0 8px 24px -6px rgba(0,0,0,.38)}
+.dark{--ops-tooltip-bg:#1a1f2b;--ops-tooltip-fg:#f1f3f7}
+.ops-tooltip{background:var(--ops-tooltip-bg);color:var(--ops-tooltip-fg);box-shadow:var(--ops-tooltip-shadow)}
+.ops-tooltip-arrow{background:var(--ops-tooltip-bg);fill:var(--ops-tooltip-bg)}
+
+/* ===== 布局 v2（2026-12-24，单独 commit 可回退） ===== */
+/* 1 工作台三层：今日钱最大、告警次之、趋势背景化 */
+.ops-shell main .ops-kpi-hero .ops-rolling-number{font-size:1.15em}
+.ops-shell main section[aria-label="告警与急需处理"]{font-size:13px}
+/* 3 侧栏子项缩进+细线引导 */
+.ops-navigation-sublink{position:relative;margin-left:1.05rem;padding-left:.85rem!important}
+.ops-navigation-sublink::after{content:"";position:absolute;left:0;top:50%;width:.55rem;height:1px;background:color-mix(in srgb,var(--foreground) 18%,transparent)}
+.ops-navigation-sublink::before{content:"";position:absolute;left:0;top:-.35rem;bottom:50%;width:1px;background:color-mix(in srgb,var(--foreground) 12%,transparent)}
+/* 5 间距组内紧组间松 */
+.ops-shell main .space-y-3>*+*{margin-top:1rem}
+.ops-shell main .gap-3{gap:.85rem}
+/* 7 移动端：KPI 两列、表格横滚转卡片感、底部导航留白 */
+@media (max-width:640px){
+ .ops-shell main{padding-bottom:4.5rem}
+ .ops-shell table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch}
+}

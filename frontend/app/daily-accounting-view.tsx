@@ -499,7 +499,7 @@ export default function DailyAccountingView() {
             type="button"
             variant="outline"
             size="sm"
-            className="h-8 gap-1.5 rounded-[var(--ui-radius)]"
+            className="h-8 gap-1.5 ops-radius"
             onClick={() => setExternalCostsOpen(true)}
           >
             <ReceiptText className="size-3.5" />外购成本流水
@@ -512,7 +512,7 @@ export default function DailyAccountingView() {
       />
 
       {closuresError ? (
-        <div role="alert" className="rounded-[var(--ui-radius)] border border-danger/30 bg-danger/5 px-3 py-2 text-xs text-danger">
+        <div role="alert" className="ops-radius border border-danger/30 bg-danger/5 px-3 py-2 text-xs text-danger">
           {closuresError}
         </div>
       ) : null}

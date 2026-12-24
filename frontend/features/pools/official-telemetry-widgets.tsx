@@ -122,20 +122,20 @@ export const OfficialStatusStrip = memo(function OfficialStatusStrip({
   const hasGuard = guardActiveVendors.length > 0 || list.some((i) => i.autopilot_guard_active)
 
   return (
-    <div className="ops-surface rounded-[var(--ui-panel-radius)] border p-3 space-y-2.5">
+    <div className="ops-surface ops-panel-radius border p-3 space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
             <Globe2 className="size-3.5 text-brand" />
             官方状态
           </span>
-          <span className="text-[0.75rem] text-muted-foreground">
+          <span className="text-xs text-muted-foreground">
             上游官方状态页 vs 本站网关双轨对照（每 60s 同步）
           </span>
           {hasGuard ? (
             <Badge
               variant="outline"
-              className="gap-1 border-warning/40 bg-warning/10 px-2 py-0 text-[0.75rem] text-warning"
+              className="gap-1 border-warning/40 bg-warning/10 px-2 py-0 text-xs text-warning"
             >
               <ShieldCheck className="size-3" />
               官方故障防误杀保护已启用
@@ -143,7 +143,7 @@ export const OfficialStatusStrip = memo(function OfficialStatusStrip({
           ) : null}
         </div>
         {loading && list.length === 0 ? (
-          <span className="text-[0.75rem] text-muted-foreground">正在同步官方状态…</span>
+          <span className="text-xs text-muted-foreground">正在同步官方状态…</span>
         ) : null}
       </div>
 
@@ -152,7 +152,7 @@ export const OfficialStatusStrip = memo(function OfficialStatusStrip({
           {["OpenAI", "Anthropic", "Google (Gemini)"].map((name) => (
             <div
               key={name}
-              className="h-[74px] animate-pulse rounded-[var(--ui-radius)] border border-border/60 bg-muted/20"
+              className="h-[74px] animate-pulse ops-radius border border-border/60 bg-muted/20"
             />
           ))}
         </div>
@@ -193,13 +193,13 @@ export const OfficialStatusStrip = memo(function OfficialStatusStrip({
                   </div>
                   <Badge
                     variant="outline"
-                    className={cn("shrink-0 px-1.5 py-0 text-[11px]", verdictBadgeClass(item.verdict))}
+                    className={cn("shrink-0 px-1.5 py-0 ops-text-2xs", verdictBadgeClass(item.verdict))}
                   >
                     {item.verdict_label}
                   </Badge>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px]">
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 ops-text-2xs">
                   <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
                     <span className="inline-flex items-center gap-1 text-muted-foreground">
                       官方
@@ -286,7 +286,7 @@ export const FingerprintBadge = memo(function FingerprintBadge({
     <Badge
       variant="outline"
       className={cn(
-        "inline-flex shrink-0 items-center gap-1 rounded-[var(--ops-badge-radius,6px)] px-1.5 py-0 text-[11px] font-medium tabular-nums",
+        "inline-flex shrink-0 items-center gap-1 ops-badge-radius px-1.5 py-0 ops-text-2xs font-medium tabular-nums",
         meta.cls,
       )}
       title={tipParts.join("\n")}
@@ -425,7 +425,7 @@ export const GroupHeartbeatChart = memo(function GroupHeartbeatChart({
             <circle cx={geometry.last.x} cy={geometry.last.y} r="2.8" fill={strokeColor} />
           </svg>
         ) : (
-          <div className="flex h-full items-center justify-center text-[11px] text-muted-foreground">
+          <div className="flex h-full items-center justify-center ops-text-2xs text-muted-foreground">
             当前时段暂无心电采样
           </div>
         )}
@@ -446,7 +446,7 @@ export const GroupHeartbeatChart = memo(function GroupHeartbeatChart({
         ) : null}
       </div>
 
-      <div className="flex h-4 items-center justify-between text-[0.75rem] text-muted-foreground">
+      <div className="flex h-4 items-center justify-between text-xs text-muted-foreground">
         {hovered ? (
           <span className="truncate font-mono text-foreground tabular-nums">
             {formatISOHHMMShort(hovered.pt.bucket_start)}-{formatISOHHMMShort(hovered.pt.checked_at)} ·{" "}

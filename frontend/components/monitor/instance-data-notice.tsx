@@ -6,9 +6,9 @@ import { Card, CardContent } from "@/components/ui/card"
 
 export function InstanceDataNotice({ title, detail }: { title: string; detail: string }) {
   return (
-    <Card className="ops-surface rounded-[var(--ui-panel-radius)] border py-0">
+    <Card className="ops-surface ops-panel-radius border py-0">
       <CardContent className="flex flex-col items-center justify-center gap-3 px-6 py-12 text-center">
-        <span className="flex size-10 items-center justify-center rounded-[var(--ui-radius)] border border-brand/20 bg-brand/10 text-brand">
+        <span className="flex size-10 items-center justify-center ops-radius border border-brand/20 bg-brand/10 text-brand">
           <Layers3 className="size-5" aria-hidden="true" />
         </span>
         <div className="space-y-1">
@@ -28,7 +28,7 @@ export function InstanceDataNotice({ title, detail }: { title: string; detail: s
             asChild
             variant="outline"
             size="sm"
-            className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+            className="h-8 gap-1.5 ops-radius text-xs"
           >
             <Link to="/">
               <ArrowLeft className="size-3.5" />

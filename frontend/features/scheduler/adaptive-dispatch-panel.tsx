@@ -402,7 +402,7 @@ export function AdaptiveDispatchPanel({
       </CardHeader>
 
       <CardContent className="space-y-3">
-        <div className="grid overflow-hidden rounded-[var(--ui-radius)] border border-border/70 sm:grid-cols-2 xl:grid-cols-5">
+        <div className="grid overflow-hidden ops-radius border border-border/70 sm:grid-cols-2 xl:grid-cols-5">
           <AdaptiveMetric label="扫描账号" value={`${run?.accounts ?? 0}`} />
           <AdaptiveMetric label="评估决策" value={`${run?.decisions ?? 0}`} />
           <AdaptiveMetric label="已执行写回" value={`${run?.applied ?? 0}`} tone={(run?.applied ?? 0) > 0 ? "warning" : "muted"} />
@@ -411,8 +411,8 @@ export function AdaptiveDispatchPanel({
         </div>
 
         {poolTotal > 0 ? (
-          <div className="space-y-1.5 rounded-[var(--ui-radius)] border border-border/60 bg-background/50 px-3 py-2">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[0.75rem]">
+          <div className="space-y-1.5 ops-radius border border-border/60 bg-background/50 px-3 py-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="font-medium text-foreground">五态健康池分布（共 {poolTotal} 个账号）</span>
               <div className="flex flex-wrap items-center gap-3">
                 {poolItems.map((item) => (
@@ -442,10 +442,10 @@ export function AdaptiveDispatchPanel({
         {configExpanded || dirty ? (
         <div className="space-y-3">
         <div className="grid grid-cols-1 gap-2 lg:grid-cols-3">
-          <label className="flex min-h-16 items-center justify-between gap-3 rounded-[var(--ui-radius)] border border-border/60 px-3 py-2.5">
+          <label className="flex min-h-16 items-center justify-between gap-3 ops-radius border border-border/60 px-3 py-2.5">
             <div className="min-w-0">
               <p className="text-xs font-medium text-foreground">运行模式</p>
-              <p className="mt-0.5 text-[0.75rem] text-muted-foreground">Observe 只预览不写 Sub2API</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">Observe 只预览不写 Sub2API</p>
             </div>
             <Select value={draft.mode} disabled={busy} onValueChange={(value) => setDraft((prev) => ({ ...prev, mode: value as AdaptiveDispatchMode }))}>
               <SelectTrigger className="h-8 w-36 text-xs" aria-label="运行模式"><SelectValue /></SelectTrigger>
@@ -457,10 +457,10 @@ export function AdaptiveDispatchPanel({
             </Select>
           </label>
 
-          <label className="flex min-h-16 items-center justify-between gap-3 rounded-[var(--ui-radius)] border border-border/60 px-3 py-2.5">
+          <label className="flex min-h-16 items-center justify-between gap-3 ops-radius border border-border/60 px-3 py-2.5">
             <div className="min-w-0">
               <p className="text-xs font-medium text-foreground">评估周期</p>
-              <p className="mt-0.5 text-[0.75rem] text-muted-foreground">短窗实时同步采集周期</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">短窗实时同步采集周期</p>
             </div>
             <Select value={draft.intervalSeconds} disabled={busy} onValueChange={(intervalSeconds) => setDraft((prev) => ({ ...prev, intervalSeconds }))}>
               <SelectTrigger className="h-8 w-28 text-xs" aria-label="评估周期"><SelectValue /></SelectTrigger>
@@ -477,14 +477,14 @@ export function AdaptiveDispatchPanel({
             </Select>
           </label>
 
-          <section className="flex min-h-16 items-center justify-between gap-3 rounded-[var(--ui-radius)] border border-border/60 px-3 py-2.5">
+          <section className="flex min-h-16 items-center justify-between gap-3 ops-radius border border-border/60 px-3 py-2.5">
             <div className="min-w-0">
               <p className="text-xs font-medium text-foreground">策略预设</p>
-              <p className="mt-0.5 text-[0.75rem] text-muted-foreground">
+              <p className="mt-0.5 text-xs text-muted-foreground">
                 {draft.preset === "custom" ? "当前已定制高级阈值" : ADAPTIVE_PRESETS.find((item) => item.id === draft.preset)?.hint}
               </p>
             </div>
-            <div className="grid shrink-0 grid-cols-3 overflow-hidden rounded-[var(--ui-radius)] border border-border/70 bg-muted/30 p-0.5 text-xs">
+            <div className="grid shrink-0 grid-cols-3 overflow-hidden ops-radius border border-border/70 bg-muted/30 p-0.5 text-xs">
               {ADAPTIVE_PRESETS.map((preset) => (
                 <button
                   key={preset.id}
@@ -492,7 +492,7 @@ export function AdaptiveDispatchPanel({
                   disabled={busy}
                   onClick={() => applyPreset(preset.id)}
                   className={cn(
-                    "h-7 rounded-sm px-2.5 transition-colors duration-200",
+                    "h-7 rounded-sm px-2.5 transition-colors duration-[var(--ops-dur-normal)]",
                     draft.preset === preset.id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
                   )}
                 >
@@ -519,17 +519,17 @@ export function AdaptiveDispatchPanel({
         </div>
 
         <div className="grid gap-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
-          <section className="flex min-h-16 items-center justify-between gap-3 rounded-[var(--ui-radius)] border border-border/60 px-3 py-2.5">
+          <section className="flex min-h-16 items-center justify-between gap-3 ops-radius border border-border/60 px-3 py-2.5">
             <div className="min-w-0">
               <p className="text-xs font-medium text-foreground">常规优先目标</p>
-              <p className="mt-0.5 text-[0.75rem] text-muted-foreground">
+              <p className="mt-0.5 text-xs text-muted-foreground">
                 {draft.priorityProfile === "profit" ? "稳定达标后优先考量毛利率与单位成本" : "保持健康阈值与延迟优先排序"}
               </p>
             </div>
-            <div className="grid shrink-0 grid-cols-3 overflow-hidden rounded-[var(--ui-radius)] border border-border/70 bg-muted/30 p-0.5 text-xs">
+            <div className="grid shrink-0 grid-cols-3 overflow-hidden ops-radius border border-border/70 bg-muted/30 p-0.5 text-xs">
               <button
                 type="button"
-                className={cn("h-7 rounded-sm px-2.5 transition-colors duration-200", draft.priorityProfile === "balanced" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
+                className={cn("h-7 rounded-sm px-2.5 transition-colors duration-[var(--ops-dur-normal)]", draft.priorityProfile === "balanced" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
                 disabled={busy}
                 onClick={() => setDraft((prev) => ({ ...prev, priorityProfile: "balanced" }))}
               >
@@ -537,7 +537,7 @@ export function AdaptiveDispatchPanel({
               </button>
               <button
                 type="button"
-                className={cn("h-7 rounded-sm px-2.5 transition-colors duration-200", draft.priorityProfile === "performance" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
+                className={cn("h-7 rounded-sm px-2.5 transition-colors duration-[var(--ops-dur-normal)]", draft.priorityProfile === "performance" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
                 disabled={busy}
                 onClick={() => setDraft((prev) => ({ ...prev, priorityProfile: "performance" }))}
               >
@@ -545,7 +545,7 @@ export function AdaptiveDispatchPanel({
               </button>
               <button
                 type="button"
-                className={cn("h-7 rounded-sm px-2.5 transition-colors duration-200", draft.priorityProfile === "profit" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
+                className={cn("h-7 rounded-sm px-2.5 transition-colors duration-[var(--ops-dur-normal)]", draft.priorityProfile === "profit" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
                 disabled={busy}
                 onClick={() => setDraft((prev) => ({ ...prev, priorityProfile: "profit" }))}
               >
@@ -554,12 +554,12 @@ export function AdaptiveDispatchPanel({
             </div>
           </section>
 
-          <section className="rounded-[var(--ui-radius)] border border-border/60 px-3 py-2.5">
+          <section className="ops-radius border border-border/60 px-3 py-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
                 <Layers3 className="size-3.5 text-muted-foreground" />
                 <span>灰度生效分组</span>
-                <span className="font-normal text-[0.75rem] text-muted-foreground">
+                <span className="font-normal text-xs text-muted-foreground">
                   {draft.enabledGroupIds.length === 0 ? "当前对全部分组生效" : `仅对已选 ${draft.enabledGroupIds.length} 个分组生效`}
                 </span>
               </div>
@@ -568,7 +568,7 @@ export function AdaptiveDispatchPanel({
                   type="button"
                   disabled={busy}
                   onClick={() => setDraft((prev) => ({ ...prev, enabledGroupIds: [] }))}
-                  className="text-[0.75rem] text-primary hover:underline"
+                  className="text-xs text-primary hover:underline"
                 >
                   清空（全量生效）
                 </button>
@@ -585,7 +585,7 @@ export function AdaptiveDispatchPanel({
                       disabled={busy}
                       onClick={() => toggleGroupID(group.id)}
                       className={cn(
-                        "rounded-[var(--ui-radius)] border px-2 py-0.5 text-[0.75rem] transition-colors",
+                        "ops-radius border px-2 py-0.5 text-xs transition-colors",
                         selected
                           ? "border-primary bg-primary/10 font-medium text-primary"
                           : "border-border/70 bg-background/70 text-muted-foreground hover:text-foreground",
@@ -597,21 +597,21 @@ export function AdaptiveDispatchPanel({
                 })}
               </div>
             ) : (
-              <p className="mt-1.5 text-[0.75rem] text-muted-foreground">
+              <p className="mt-1.5 text-xs text-muted-foreground">
                 未加载到分组列表；留空即代表全量分组均参与自动调度。
               </p>
             )}
           </section>
         </div>
 
-        <details className="rounded-[var(--ui-radius)] border border-border/60 bg-background/50 px-3 py-2">
+        <details className="ops-radius border border-border/60 bg-background/50 px-3 py-2">
           <summary className="flex cursor-pointer list-none items-center justify-between text-xs font-medium text-foreground">
             <span>高级安全与优先级阈值</span>
             <ChevronDown className="size-3.5 text-muted-foreground" />
           </summary>
           <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
             <label className="space-y-1">
-              <span className="block text-[0.75rem] text-muted-foreground">确认防抖 (秒)</span>
+              <span className="block text-xs text-muted-foreground">确认防抖 (秒)</span>
               <Input
                 type="number"
                 min={30}
@@ -623,7 +623,7 @@ export function AdaptiveDispatchPanel({
               />
             </label>
             <label className="space-y-1">
-              <span className="block text-[0.75rem] text-muted-foreground">熔断冷却 (秒)</span>
+              <span className="block text-xs text-muted-foreground">熔断冷却 (秒)</span>
               <Input
                 type="number"
                 min={30}
@@ -635,7 +635,7 @@ export function AdaptiveDispatchPanel({
               />
             </label>
             <label className="space-y-1">
-              <span className="block text-[0.75rem] text-muted-foreground">每组最少保底可用数</span>
+              <span className="block text-xs text-muted-foreground">每组最少保底可用数</span>
               <Input
                 type="number"
                 min={1}
@@ -647,7 +647,7 @@ export function AdaptiveDispatchPanel({
               />
             </label>
             <label className="space-y-1">
-              <span className="block text-[0.75rem] text-muted-foreground">队列深度降噪阈值</span>
+              <span className="block text-xs text-muted-foreground">队列深度降噪阈值</span>
               <Input
                 type="number"
                 min={1}
@@ -658,7 +658,7 @@ export function AdaptiveDispatchPanel({
               />
             </label>
             <label className="space-y-1">
-              <span className="block text-[0.75rem] text-muted-foreground">Observe 目标优先级</span>
+              <span className="block text-xs text-muted-foreground">Observe 目标优先级</span>
               <Input
                 type="number"
                 min={1}
@@ -670,7 +670,7 @@ export function AdaptiveDispatchPanel({
               />
             </label>
             <label className="space-y-1">
-              <span className="block text-[0.75rem] text-muted-foreground">Degraded 目标优先级</span>
+              <span className="block text-xs text-muted-foreground">Degraded 目标优先级</span>
               <Input
                 type="number"
                 min={1}
@@ -682,7 +682,7 @@ export function AdaptiveDispatchPanel({
               />
             </label>
             <label className="space-y-1">
-              <span className="block text-[0.75rem] text-muted-foreground">Open 目标优先级</span>
+              <span className="block text-xs text-muted-foreground">Open 目标优先级</span>
               <Input
                 type="number"
                 min={1}
@@ -693,8 +693,8 @@ export function AdaptiveDispatchPanel({
                 onChange={(e) => setDraft((prev) => ({ ...prev, preset: "custom", openPriority: e.target.value }))}
               />
             </label>
-            <div className="flex items-center justify-between gap-2 rounded-[var(--ui-radius)] border border-border/60 px-2.5 py-1.5">
-              <span className="text-[0.75rem] text-foreground">队列深时放宽延迟降级</span>
+            <div className="flex items-center justify-between gap-2 ops-radius border border-border/60 px-2.5 py-1.5">
+              <span className="text-xs text-foreground">队列深时放宽延迟降级</span>
               <Switch
                 checked={draft.queueGuardEnabled}
                 disabled={busy}
@@ -708,11 +708,11 @@ export function AdaptiveDispatchPanel({
         ) : null}
 
         {run?.last_error ? (
-          <div className="rounded-[var(--ui-radius)] border border-danger/30 bg-danger/5 px-3 py-2 text-xs text-danger">{run.last_error}</div>
+          <div className="ops-radius border border-danger/30 bg-danger/5 px-3 py-2 text-xs text-danger">{run.last_error}</div>
         ) : null}
 
         {snapshot && attention.length > 0 ? (
-          <div className="rounded-[var(--ui-radius)] border border-border/70">
+          <div className="ops-radius border border-border/70">
             <Table className="w-full min-w-[1120px] table-fixed" ariaLabel="自适应调度关注来源列表">
               <colgroup>
                 <col className="w-[15%]" />
@@ -823,13 +823,13 @@ export function AdaptiveDispatchPanel({
           </div>
         ) : null}
 
-        <div className="rounded-[var(--ui-radius)] border border-border/70">
+        <div className="ops-radius border border-border/70">
           <div className="flex items-center justify-between gap-2 border-b border-border/70 bg-background/60 px-3 py-2">
             <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
               <History className="size-3.5 text-muted-foreground" />
               <span>近期自动变更审计流水</span>
             </div>
-            <span className="text-[0.75rem] text-muted-foreground">保留最近 30 条写回 / 回滚 / AI 采纳记录</span>
+            <span className="text-xs text-muted-foreground">保留最近 30 条写回 / 回滚 / AI 采纳记录</span>
           </div>
           {events.length > 0 ? (
             <div className="max-h-60 overflow-auto">
@@ -880,7 +880,7 @@ export function AdaptiveDispatchPanel({
 export function AdaptiveMetric({ label, value, tone = "muted" }: { label: string; value: string; tone?: "muted" | "warning" | "danger" }) {
   return (
     <div className="border-b border-border/70 px-3 py-2.5 last:border-b-0 sm:border-r xl:border-b-0 xl:last:border-r-0">
-      <p className="text-[0.75rem] text-muted-foreground">{label}</p>
+      <p className="text-xs text-muted-foreground">{label}</p>
       <p className={cn("mt-1 font-mono text-base font-semibold", tone === "warning" && "text-warning", tone === "danger" && "text-danger")}>{value}</p>
     </div>
   )
@@ -888,10 +888,10 @@ export function AdaptiveMetric({ label, value, tone = "muted" }: { label: string
 
 export function AdaptiveToggle({ label, hint, checked, disabled, onCheckedChange }: { label: string; hint?: string; checked: boolean; disabled: boolean; onCheckedChange: (checked: boolean) => void }) {
   return (
-    <div className="flex min-h-14 items-center justify-between gap-3 rounded-[var(--ui-radius)] border border-border/60 px-3 py-2">
+    <div className="flex min-h-14 items-center justify-between gap-3 ops-radius border border-border/60 px-3 py-2">
       <div className="min-w-0">
         <span className="text-xs font-medium text-foreground">{label}</span>
-        {hint ? <p className="mt-0.5 text-[0.75rem] leading-snug text-muted-foreground">{hint}</p> : null}
+        {hint ? <p className="mt-0.5 text-xs leading-snug text-muted-foreground">{hint}</p> : null}
       </div>
       <Switch checked={checked} disabled={disabled} onCheckedChange={onCheckedChange} aria-label={label} />
     </div>

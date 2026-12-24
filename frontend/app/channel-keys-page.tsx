@@ -1151,7 +1151,7 @@ function ChannelKeyWorkspace() {
   return (
     <div className="space-y-4">
       {!mainSub2Enabled ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--ui-radius)] border border-brand/25 bg-brand/5 px-3 py-2 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-2 ops-radius border border-brand/25 bg-brand/5 px-3 py-2 text-xs text-muted-foreground">
           <div className="min-w-0 flex-1">
             {!isMainInstance ? (
               <>
@@ -1223,7 +1223,7 @@ function ChannelKeyWorkspace() {
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-8 shrink-0 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+                className="h-8 shrink-0 gap-1.5 ops-radius text-xs"
                 disabled={!selectedChannelID || !selectedChannelSupportsKeys || !workspace}
                 onClick={() => setGroupSyncOpen(true)}
               >
@@ -1235,7 +1235,7 @@ function ChannelKeyWorkspace() {
               type="button"
               variant="outline"
               size="sm"
-              className="h-8 shrink-0 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+              className="h-8 shrink-0 gap-1.5 ops-radius text-xs"
               disabled={!selectedChannelID || !selectedChannelSupportsKeys || syncingRates || loading}
               onClick={() => selectedChannelID && void loadWorkspace(selectedChannelID, true)}
             >
@@ -1245,7 +1245,7 @@ function ChannelKeyWorkspace() {
             <Button
               type="button"
               size="sm"
-              className="h-8 shrink-0 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+              className="h-8 shrink-0 gap-1.5 ops-radius text-xs"
               disabled={!selectedChannelID || !selectedChannelSupportsKeys || !workspace}
               onClick={openCreateDialog}
             >
@@ -1257,12 +1257,12 @@ function ChannelKeyWorkspace() {
       />
 
       {isMainInstance && workspace && !workspace.sub2api_connected ? (
-        <div className="flex items-center gap-2 rounded-[var(--ui-radius)] border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning">
+        <div className="flex items-center gap-2 ops-radius border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning">
           <AlertTriangle className="size-4 shrink-0" />
           <span>当前未连接 Sub2API 数据库，仅展示上游密钥与倍率；配置主站数据库连接后即可自动关联我方账号与分组。</span>
         </div>
       ) : isMainInstance && workspace && !workspace.can_write && workspace.write_disabled_reason ? (
-        <div className="flex items-center gap-2 rounded-[var(--ui-radius)] border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning">
+        <div className="flex items-center gap-2 ops-radius border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning">
           <AlertTriangle className="size-4 shrink-0" />
           <span>只读提示：{workspace.write_disabled_reason}</span>
         </div>

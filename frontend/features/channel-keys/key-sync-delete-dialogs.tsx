@@ -146,7 +146,7 @@ export function SyncExistingKeyDialog({
                 }}
               />
             </div>
-            <div className="grid max-h-36 grid-cols-2 gap-1.5 overflow-y-auto rounded-[var(--ui-radius)] border border-border p-2">
+            <div className="grid max-h-36 grid-cols-2 gap-1.5 overflow-y-auto ops-radius border border-border p-2">
               {sub2GroupsForSync.length === 0 ? (
                 <span className="col-span-2 py-2 text-center text-xs text-muted-foreground">该平台暂无可选分组，可点上方「新建本地分组」</span>
               ) : (
@@ -164,7 +164,7 @@ export function SyncExistingKeyDialog({
               )}
             </div>
           </div>
-          <details className="rounded-[var(--ui-radius)] border border-border/75 bg-muted/15 px-3 py-2 text-xs">
+          <details className="ops-radius border border-border/75 bg-muted/15 px-3 py-2 text-xs">
             <summary className="cursor-pointer select-none font-medium text-muted-foreground hover:text-foreground">
               高级参数：并发 {syncSubConcurrency || "10"} · 优先级 {syncSubPriority || "10"} · {syncSubBaseURL ? `Base URL ${syncSubBaseURL}` : "Base URL 自动继承"}
             </summary>
@@ -190,7 +190,7 @@ export function SyncExistingKeyDialog({
             </div>
           </details>
           {syncSubError ? (
-            <div className="space-y-2 rounded-[var(--ui-radius)] border border-danger/40 bg-danger/10 p-2.5 text-xs text-danger">
+            <div className="space-y-2 ops-radius border border-danger/40 bg-danger/10 p-2.5 text-xs text-danger">
               <p>{syncSubError}</p>
               {syncSubMixedConflict ? (
                 <Button type="button" size="sm" variant="outline" disabled={syncSubSubmitting} onClick={() => onSubmit(true)}>
@@ -245,7 +245,7 @@ export function SafeDeleteKeyDialog({
         </DialogHeader>
         {deletingKey && deletingKey.linked_accounts.length > 0 ? (
           <div className="space-y-3 text-xs">
-            <div className="rounded-[var(--ui-radius)] border border-warning/40 bg-warning/10 p-2.5 text-warning">
+            <div className="ops-radius border border-warning/40 bg-warning/10 p-2.5 text-warning">
               检测到此密钥已绑定 {deletingKey.linked_accounts.length} 个我方 Sub2API 账号（
               {deletingKey.linked_accounts.map((a) => `#${a.id} ${a.name}`).join("、")}），直接删上游密钥会导致线上流量报错 401。
             </div>
@@ -254,21 +254,21 @@ export function SafeDeleteKeyDialog({
               onValueChange={(v) => setDeleteLinkAction(v as DeleteLinkAction)}
               className="space-y-2"
             >
-              <label className="flex cursor-pointer items-start gap-2 rounded-[var(--ui-radius)] border border-border p-2.5">
+              <label className="flex cursor-pointer items-start gap-2 ops-radius border border-border p-2.5">
                 <RadioGroupItem value="disable_and_unbind" id="del-act-disable" className="mt-0.5" />
                 <div>
                   <p className="font-medium text-foreground">停用我方账号并移出分组 + 删除上游密钥（推荐）</p>
                   <p className="text-muted-foreground">零 401 报错且保留历史账单与日志</p>
                 </div>
               </label>
-              <label className="flex cursor-pointer items-start gap-2 rounded-[var(--ui-radius)] border border-border p-2.5">
+              <label className="flex cursor-pointer items-start gap-2 ops-radius border border-border p-2.5">
                 <RadioGroupItem value="delete_account" id="del-act-delete" className="mt-0.5" />
                 <div>
                   <p className="font-medium text-foreground">同时删除我方 Sub2API 账号 + 删除上游密钥</p>
                   <p className="text-muted-foreground">彻底清理两端账号与密钥记录</p>
                 </div>
               </label>
-              <label className="flex cursor-pointer items-start gap-2 rounded-[var(--ui-radius)] border border-border p-2.5">
+              <label className="flex cursor-pointer items-start gap-2 ops-radius border border-border p-2.5">
                 <RadioGroupItem value="none" id="del-act-none" className="mt-0.5" />
                 <div>
                   <p className="font-medium text-foreground">仅删除上游密钥</p>

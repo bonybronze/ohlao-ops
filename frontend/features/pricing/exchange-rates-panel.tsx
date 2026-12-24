@@ -37,7 +37,7 @@ export function ExchangeRatesPanel({
   onSaveGlobalRates,
 }: ExchangeRatesPanelProps) {
   return (
-    <Card className="ops-surface rounded-[var(--ui-panel-radius)] border py-0 shadow-none">
+    <Card className="ops-surface ops-panel-radius border py-0 shadow-none">
       <CardContent className="flex flex-wrap items-end justify-between gap-3 p-3.5">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="space-y-1">
@@ -82,12 +82,12 @@ export function ExchangeRatesPanel({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="outline" size="sm" className="h-8 gap-1 rounded-[var(--ui-radius)] text-xs" onClick={onApplyPreview}>
+          <Button type="button" variant="outline" size="sm" className="h-8 gap-1 ops-radius text-xs" onClick={onApplyPreview}>
             <Calculator className="size-3.5" />
             仅试算
           </Button>
           {isPreviewActive ? (
-            <Button type="button" variant="ghost" size="sm" className="h-8 gap-1 rounded-[var(--ui-radius)] text-xs" onClick={onResetPreview}>
+            <Button type="button" variant="ghost" size="sm" className="h-8 gap-1 ops-radius text-xs" onClick={onResetPreview}>
               <RotateCcw className="size-3.5" />
               重置
             </Button>
@@ -95,7 +95,7 @@ export function ExchangeRatesPanel({
           <Button
             type="button"
             size="sm"
-            className="h-8 gap-1 rounded-[var(--ui-radius)] text-xs"
+            className="h-8 gap-1 ops-radius text-xs"
             disabled={savingGlobalRates}
             onClick={onSaveGlobalRates}
           >

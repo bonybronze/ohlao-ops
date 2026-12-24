@@ -288,7 +288,7 @@ export function NewAPIAnalysisWorkspace({
 
       {data ? (
         <>
-          <div className="rounded-[var(--ui-radius)] border border-border/75 bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
+          <div className="ops-radius border border-border/75 bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
             <span>{data.cost_basis_note}</span>
             {data.sampled ? (
               <span className="ml-2 font-medium text-warning">
@@ -360,7 +360,7 @@ export function NewAPIAnalysisWorkspace({
           )}
 
           {mode === "channels" ? (
-            <Card className="ops-surface rounded-[var(--ui-panel-radius)] border shadow-none">
+            <Card className="ops-surface ops-panel-radius border shadow-none">
               <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
                 <CardTitle className="text-sm">NewAPI 渠道毛利排行</CardTitle>
                 <SearchInput
@@ -455,7 +455,7 @@ export function NewAPIAnalysisWorkspace({
           ) : null}
 
           {mode === "ledger" ? (
-            <Card className="ops-surface rounded-[var(--ui-panel-radius)] border shadow-none">
+            <Card className="ops-surface ops-panel-radius border shadow-none">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm">NewAPI 自然日经营日结明细</CardTitle>
               </CardHeader>

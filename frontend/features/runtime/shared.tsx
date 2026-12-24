@@ -233,7 +233,7 @@ export function ResourceRingGaugeCard({
       innerClassName="flex items-center justify-between gap-2 px-2.5 py-2"
     >
       <div className="min-w-0 flex-1">
-        <p className="flex min-w-0 items-center gap-1 text-[0.75rem] text-muted-foreground">
+        <p className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
           <Icon className="size-3 shrink-0" />
           <span className="truncate">{label}</span>
         </p>
@@ -274,12 +274,12 @@ export function MiniStat({
   const textClass = tone === "brand" ? "text-brand" : toneText(tone)
   return (
     <div className={cn("flex flex-col justify-center rounded-lg border border-border bg-muted/25 px-2.5 py-2", textClass)}>
-      <p className="inline-flex items-center gap-1 text-[0.75rem] text-muted-foreground">
+      <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
         {Icon ? <Icon className="size-3 shrink-0" /> : null}
         <span className="truncate">{label}</span>
       </p>
       <p className="mt-1 truncate font-mono text-sm font-bold leading-tight tabular-nums">{value}</p>
-      {hint ? <p className="mt-0.5 truncate text-[0.75rem] text-muted-foreground">{hint}</p> : null}
+      {hint ? <p className="mt-0.5 truncate text-xs text-muted-foreground">{hint}</p> : null}
     </div>
   )
 }

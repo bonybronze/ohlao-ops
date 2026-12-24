@@ -130,7 +130,7 @@ export function ExternalCostsDrawer({
             </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={handleCreate} className="grid gap-2.5 rounded-[var(--ui-radius)] border border-border/70 bg-muted/20 p-3 sm:grid-cols-2 lg:grid-cols-[auto_1fr_130px_1fr_auto]">
+          <form onSubmit={handleCreate} className="grid gap-2.5 ops-radius border border-border/70 bg-muted/20 p-3 sm:grid-cols-2 lg:grid-cols-[auto_1fr_130px_1fr_auto]">
             <SingleDatePickerPopover
               ariaLabel="成本日期"
               value={costDate}
@@ -176,7 +176,7 @@ export function ExternalCostsDrawer({
             <span>合计：<strong className="font-mono text-sm text-foreground">{money(total, { precise: true })}</strong></span>
           </div>
 
-          <div className="max-h-[48vh] overflow-auto rounded-[var(--ui-radius)] border border-border/70">
+          <div className="max-h-[48vh] overflow-auto ops-radius border border-border/70">
             <Table>
               <TableHeader className="bg-muted/35">
                 <TableRow>

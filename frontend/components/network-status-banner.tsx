@@ -53,7 +53,7 @@ export function NetworkStatusBanner() {
         type="button"
         variant="outline"
         size="sm"
-        className="h-7 gap-1 rounded-[var(--ui-radius)] border-warning/40 bg-background/80 px-2.5 text-xs text-warning hover:bg-warning/15 hover:text-warning"
+        className="h-7 gap-1 ops-radius border-warning/40 bg-background/80 px-2.5 text-xs text-warning hover:bg-warning/15 hover:text-warning"
         onClick={() => {
           if (typeof navigator !== "undefined" && navigator.onLine) {
             setOffline(false)

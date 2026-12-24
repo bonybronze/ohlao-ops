@@ -64,7 +64,7 @@ export function PricingDetailDialog({
                 <div>
                   <DialogTitle className="flex items-center gap-2">
                     <span>{detailChannel.channel_name}</span>
-                    <Badge variant="outline" className={cn("text-[0.75rem]", statusMeta(detailChannel.health_status).badge)}>
+                    <Badge variant="outline" className={cn("text-xs", statusMeta(detailChannel.health_status).badge)}>
                       {statusMeta(detailChannel.health_status).label}
                     </Badge>
                   </DialogTitle>
@@ -76,7 +76,7 @@ export function PricingDetailDialog({
                   {(() => {
                     const safeRechargeURL = safeExternalURL(detailChannel.external_recharge_url)
                     return safeRechargeURL ? (
-                      <Button variant="outline" size="sm" asChild className="h-8 gap-1 rounded-[var(--ui-radius)] text-xs">
+                      <Button variant="outline" size="sm" asChild className="h-8 gap-1 ops-radius text-xs">
                         <a href={safeRechargeURL} target="_blank" rel="noopener noreferrer">
                           <ExternalLink className="size-3.5" />
                           外部充值
@@ -88,7 +88,7 @@ export function PricingDetailDialog({
                     <Button
                       variant="outline"
                       size="sm"
-                      className="h-8 gap-1 rounded-[var(--ui-radius)] text-xs"
+                      className="h-8 gap-1 ops-radius text-xs"
                       onClick={() => {
                         const target = channelsMap.get(detailChannel.channel_id) ?? null
                         onClose()
@@ -105,29 +105,29 @@ export function PricingDetailDialog({
 
             <div className="min-w-0 space-y-4">
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                <div className="rounded-[var(--ui-radius)] border border-border/70 bg-muted/25 p-2.5">
-                  <p className="text-[0.75rem] text-muted-foreground">加权标称倍率</p>
+                <div className="ops-radius border border-border/70 bg-muted/25 p-2.5">
+                  <p className="text-xs text-muted-foreground">加权标称倍率</p>
                   <p className="mt-0.5 font-mono text-sm font-semibold tabular-nums">
                     {detailChannel.nominal_upstream_ratio != null ? `×${formatRatio(detailChannel.nominal_upstream_ratio)}` : "—"}
                   </p>
                 </div>
-                <div className="rounded-[var(--ui-radius)] border border-border/70 bg-muted/25 p-2.5">
-                  <p className="text-[0.75rem] text-muted-foreground">近50次实测倍率</p>
+                <div className="ops-radius border border-border/70 bg-muted/25 p-2.5">
+                  <p className="text-xs text-muted-foreground">近50次实测倍率</p>
                   <p className="mt-0.5 font-mono text-sm font-semibold tabular-nums">
                     {detailChannel.real_upstream_ratio != null ? `×${formatRatio(detailChannel.real_upstream_ratio)}` : "—"}
                   </p>
                   {detailChannel.ratio_drift_pct != null ? (
-                    <p className="font-mono text-[0.75rem] text-muted-foreground">偏差 {formatDriftPct(detailChannel.ratio_drift_pct)}</p>
+                    <p className="font-mono text-xs text-muted-foreground">偏差 {formatDriftPct(detailChannel.ratio_drift_pct)}</p>
                   ) : null}
                 </div>
-                <div className="rounded-[var(--ui-radius)] border border-border/70 bg-muted/25 p-2.5">
-                  <p className="text-[0.75rem] text-muted-foreground">折合官价</p>
+                <div className="ops-radius border border-border/70 bg-muted/25 p-2.5">
+                  <p className="text-xs text-muted-foreground">折合官价</p>
                   <p className="mt-0.5 font-mono text-sm font-semibold text-success">
                     {officialDiscountLabel(detailChannel.official_discount_ratio)}
                   </p>
                 </div>
-                <div className="rounded-[var(--ui-radius)] border border-border/70 bg-muted/25 p-2.5">
-                  <p className="text-[0.75rem] text-muted-foreground">样本毛利率</p>
+                <div className="ops-radius border border-border/70 bg-muted/25 p-2.5">
+                  <p className="text-xs text-muted-foreground">样本毛利率</p>
                   <p
                     className={cn(
                       "mt-0.5 font-mono text-sm font-semibold tabular-nums",
@@ -136,13 +136,13 @@ export function PricingDetailDialog({
                   >
                     {detailChannel.profit_rate != null ? percentText(detailChannel.profit_rate) : cnyMoney(detailChannel.profit_cny)}
                   </p>
-                  <p className="font-mono text-[0.75rem] text-muted-foreground">
+                  <p className="font-mono text-xs text-muted-foreground">
                     样本净利 {cnyMoney(detailChannel.profit_cny)}
                   </p>
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-end justify-between gap-2 rounded-[var(--ui-radius)] border border-border/70 bg-background/60 p-3">
+              <div className="flex flex-wrap items-end justify-between gap-2 ops-radius border border-border/70 bg-background/60 p-3">
                 <div className="space-y-1">
                   <Label htmlFor={`channel-quota-cny-${detailChannel.channel_id}`} className="text-xs">
                     {detailChannel.channel_name} 专属 1 刀汇率 (¥)
@@ -160,7 +160,7 @@ export function PricingDetailDialog({
                     <Button
                       type="button"
                       size="sm"
-                      className="h-8 gap-1 rounded-[var(--ui-radius)] text-xs"
+                      className="h-8 gap-1 ops-radius text-xs"
                       disabled={savingChannelRate}
                       onClick={() => onSaveChannelRate(detailChannel)}
                     >
@@ -169,12 +169,12 @@ export function PricingDetailDialog({
                     </Button>
                   </div>
                 </div>
-                <p className="font-mono text-[0.75rem] text-muted-foreground">
+                <p className="font-mono text-xs text-muted-foreground">
                   采购折扣 ×{decimal(detailChannel.discount_rate, 3)}
                 </p>
               </div>
 
-              <div className="overflow-x-auto rounded-[var(--ui-radius)] border border-border/70">
+              <div className="overflow-x-auto ops-radius border border-border/70">
                 <Table>
                   <TableHeader className="bg-muted/35">
                     <TableRow>

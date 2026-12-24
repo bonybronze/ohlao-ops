@@ -71,7 +71,7 @@ export function OwnedPoolFinancePanel({
     return (
       <section
         aria-label="自建号池分析"
-        className="ops-surface overflow-hidden rounded-[var(--ui-panel-radius)] border"
+        className="ops-surface overflow-hidden ops-panel-radius border"
       >
         <button
           type="button"
@@ -82,7 +82,7 @@ export function OwnedPoolFinancePanel({
           <div className="min-w-0 flex-1 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-[13.5px] font-medium tracking-[-0.01em] text-foreground">自建号池分析</span>
-              <span className="rounded-full border border-border/75 bg-muted/35 px-2 py-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
+              <span className="rounded-full border border-border/75 bg-muted/35 px-2 py-0.5 font-mono ops-text-2xs text-muted-foreground tabular-nums">
                 {rangeLabel} / {sites.length} 个号池
               </span>
               <span className="hidden text-[11.5px] text-muted-foreground md:inline">
@@ -100,10 +100,10 @@ export function OwnedPoolFinancePanel({
                     aria-hidden="true"
                   />
                   <span className="font-medium text-foreground">{site.name}</span>
-                  <span className="text-[11px]">{ownedPoolKindLabel(site)}</span>
+                  <span className="ops-text-2xs">{ownedPoolKindLabel(site)}</span>
                   <span
                     className={cn(
-                      "font-mono text-[11px]",
+                      "font-mono ops-text-2xs",
                       site.collector_enabled ? "text-success " : "text-warning",
                     )}
                   >
@@ -121,14 +121,14 @@ export function OwnedPoolFinancePanel({
               aria-hidden="true"
             >
               <ChevronDown
-                className={cn("size-3.5 transition-transform duration-200 ease-out", expanded && "rotate-180")}
+                className={cn("size-3.5 transition-transform duration-[var(--ops-dur-normal)] ease-out", expanded && "rotate-180")}
               />
             </span>
           </span>
         </button>
 
         <div
-          className="grid transition-[grid-template-rows,opacity] duration-200 ease-out"
+          className="grid transition-[grid-template-rows,opacity] duration-[var(--ops-dur-normal)] ease-out"
           style={{
             gridTemplateRows: expanded ? "1fr" : "0fr",
             opacity: expanded ? 1 : 0,
@@ -156,29 +156,29 @@ export function OwnedPoolFinancePanel({
   }
 
   return (
-    <Card className="rounded-[var(--ui-panel-radius)] border border-border/80 bg-card shadow-none">
+    <Card className="ops-panel-radius border border-border/80 bg-card shadow-none">
       <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border/65 px-4 py-3">
         <div className="flex min-w-0 items-baseline gap-2.5">
           <CardTitle className="shrink-0 text-[13px] font-medium tracking-[-0.01em] text-foreground">自建号池分析</CardTitle>
-          <span className="hidden truncate text-[11px] text-muted-foreground sm:inline">客户扣费、录入成本与账号备注</span>
+          <span className="hidden truncate ops-text-2xs text-muted-foreground sm:inline">客户扣费、录入成本与账号备注</span>
         </div>
-        <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">
+        <span className="shrink-0 font-mono ops-text-2xs text-muted-foreground tabular-nums">
           {rangeLabel} / {sites.length} 个号池
         </span>
       </CardHeader>
       <CardContent className="p-4">
         {sites.length === 0 ? (
-          <div className="rounded-[var(--ui-radius)] border border-dashed border-border px-6 py-8 text-center text-sm text-muted-foreground">
+          <div className="ops-radius border border-dashed border-border px-6 py-8 text-center text-sm text-muted-foreground">
             还没有配置启用的上游号池
           </div>
         ) : compact ? (
           <div className="space-y-3">
             <div className="flex flex-wrap gap-2">
               {sites.map((site) => (
-                <div key={site.id} className="flex min-w-52 flex-1 items-center justify-between gap-3 rounded-[var(--ui-radius)] border border-border/70 bg-muted/20 px-3 py-2.5">
+                <div key={site.id} className="flex min-w-52 flex-1 items-center justify-between gap-3 ops-radius border border-border/70 bg-muted/20 px-3 py-2.5">
                   <div className="min-w-0">
                     <p className="truncate text-[13px] font-medium text-foreground">{site.name}</p>
-                    <p className="mt-0.5 text-[11px] text-muted-foreground">{ownedPoolKindLabel(site)}</p>
+                    <p className="mt-0.5 ops-text-2xs text-muted-foreground">{ownedPoolKindLabel(site)}</p>
                   </div>
                   <span className="inline-flex shrink-0 items-center gap-1.5 text-[11.5px] font-medium text-muted-foreground">
                     <span
@@ -193,7 +193,7 @@ export function OwnedPoolFinancePanel({
                 </div>
               ))}
             </div>
-            <div className="rounded-[var(--ui-radius)] border border-border/70 bg-background/50 px-3 py-2">
+            <div className="ops-radius border border-border/70 bg-background/50 px-3 py-2">
               <button
                 type="button"
                 aria-expanded={expanded}
@@ -276,7 +276,7 @@ export function OwnedPoolFinanceSiteCard({
 
   if (!site.collector_enabled) {
     return (
-      <div className="rounded-[var(--ui-panel-radius)] border border-warning/30 bg-warning/5 p-4">
+      <div className="ops-panel-radius border border-warning/30 bg-warning/5 p-4">
         <div className="flex items-center justify-between gap-3">
           <div>
             <p className="text-sm font-semibold">{site.name}</p>
@@ -290,7 +290,7 @@ export function OwnedPoolFinanceSiteCard({
 
   if (ledger.error) {
     return (
-      <div className="rounded-[var(--ui-panel-radius)] border border-danger/30 bg-danger/5 p-4">
+      <div className="ops-panel-radius border border-danger/30 bg-danger/5 p-4">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-sm font-semibold">{site.name}</p>
@@ -335,12 +335,12 @@ export function OwnedPoolFinanceSiteCard({
         : "muted"
 
   return (
-    <section className="rounded-[var(--ui-panel-radius)] border border-border bg-background p-3 shadow-sm">
+    <section className="ops-panel-radius border border-border bg-background p-3 shadow-sm">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <p className="truncate text-sm font-semibold text-foreground">{site.name}</p>
-            <Badge variant="outline" className="border-border bg-muted/30 text-[0.75rem] text-muted-foreground">
+            <Badge variant="outline" className="border-border bg-muted/30 text-xs text-muted-foreground">
               {ownedPoolKindLabel(site)}
             </Badge>
             <Badge variant="outline" className={data?.source?.connected ? "border-success/30 text-success" : "border-warning/30 text-warning"}>
@@ -491,7 +491,7 @@ export function OwnedPoolFinanceAccountRow({
   return (
     <TableRow className={cn("border-border/60 hover:bg-muted/20", item.deleted ? "opacity-60" : item.disabled ? "bg-warning/5" : "")}>
       <TableCell className="pl-3 align-top">
-        <Badge variant="outline" className={cn("px-1.5 py-0 text-[0.75rem]", statusClass)}>
+        <Badge variant="outline" className={cn("px-1.5 py-0 text-xs", statusClass)}>
           {status}
         </Badge>
       </TableCell>
@@ -499,28 +499,28 @@ export function OwnedPoolFinanceAccountRow({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
             <p className="max-w-[240px] truncate text-sm font-medium" title={item.display_name || item.name}>{item.display_name || item.name}</p>
-            <Badge variant="outline" className="border-border bg-muted/30 px-1.5 py-0 text-[0.75rem] text-muted-foreground">
+            <Badge variant="outline" className="border-border bg-muted/30 px-1.5 py-0 text-xs text-muted-foreground">
               {item.account_kind || "oauth"}
             </Badge>
             {item.provider ? (
-              <Badge variant="outline" className="border-border bg-muted/30 px-1.5 py-0 text-[0.75rem] text-muted-foreground">
+              <Badge variant="outline" className="border-border bg-muted/30 px-1.5 py-0 text-xs text-muted-foreground">
                 {item.provider}
               </Badge>
             ) : null}
             {item.plan_type ? (
-              <Badge variant="outline" className="border-brand/20 bg-brand/5 px-1.5 py-0 text-[0.75rem] text-brand">
+              <Badge variant="outline" className="border-brand/20 bg-brand/5 px-1.5 py-0 text-xs text-brand">
                 {item.plan_type}
               </Badge>
             ) : null}
           </div>
-          <p className="mt-1 max-w-[320px] truncate text-[0.75rem] text-muted-foreground" title={item.file_name || item.id}>
+          <p className="mt-1 max-w-[320px] truncate text-xs text-muted-foreground" title={item.file_name || item.id}>
             {item.file_name || item.id}
           </p>
         </div>
       </TableCell>
       <TableCell className="whitespace-nowrap text-right align-top font-mono text-xs font-semibold tabular-nums text-brand">
         {item.gateway_billing_allocated ? money(item.gateway_billed_cost, { precise: true }) : "—"}
-        {item.gateway_billing_allocated ? <p className="mt-0.5 text-[0.75rem] font-normal text-muted-foreground">估算 · {item.gateway_billing_basis || "分摊"}</p> : null}
+        {item.gateway_billing_allocated ? <p className="mt-0.5 text-xs font-normal text-muted-foreground">估算 · {item.gateway_billing_basis || "分摊"}</p> : null}
       </TableCell>
       <TableCell className={cn("whitespace-nowrap text-right align-top font-mono text-xs font-semibold tabular-nums", profit == null ? "text-muted-foreground" : businessProfitTextClass(profit))}>
         {profit == null ? "—" : money(profit, { precise: true })}
@@ -529,13 +529,13 @@ export function OwnedPoolFinanceAccountRow({
         {formatCompactNumber(item.success_requests)} / {formatCompactNumber(item.failure_requests)}
       </TableCell>
       <TableCell className="align-top">
-        <div className="grid grid-cols-4 gap-1 text-[0.75rem]">
+        <div className="grid grid-cols-4 gap-1 text-xs">
           <LedgerTokenStat label="总" value={item.total_tokens} />
           <LedgerTokenStat label="入" value={item.input_tokens} />
           <LedgerTokenStat label="出" value={item.output_tokens} />
           <LedgerTokenStat label="缓存" value={item.cached_tokens} />
         </div>
-        {item.reasoning_tokens > 0 ? <p className="mt-1 text-[0.75rem] text-muted-foreground">推理 {formatCompactNumber(item.reasoning_tokens)}</p> : null}
+        {item.reasoning_tokens > 0 ? <p className="mt-1 text-xs text-muted-foreground">推理 {formatCompactNumber(item.reasoning_tokens)}</p> : null}
       </TableCell>
       <TableCell className="align-top text-xs text-muted-foreground">
         <p title={item.last_used_at}>末次 {relativeTime(item.last_used_at)}</p>
@@ -635,7 +635,7 @@ export function TodayOperationsDashboard({
         <div className="grid grid-cols-2 divide-x divide-y divide-border/65 lg:grid-cols-3 xl:grid-cols-5 xl:divide-y-0">
           {metrics.map((metric) => (
             <div key={metric.label} className="px-4 py-2.5">
-              <p className="text-[11px] text-muted-foreground">{metric.label}</p>
+              <p className="ops-text-2xs text-muted-foreground">{metric.label}</p>
               <p
                 className={cn(
                   "mt-1 font-mono text-[15px] font-medium leading-tight tracking-[-0.02em] tabular-nums",
@@ -645,7 +645,7 @@ export function TodayOperationsDashboard({
               >
                 {billing ? metric.value : "—"}
               </p>
-              <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+              <p className="mt-0.5 truncate ops-text-2xs text-muted-foreground">
                 {billing ? metric.hint : "等待采集结果"}
               </p>
             </div>
@@ -693,7 +693,7 @@ export function TodayOperationsDashboard({
                       type="button"
                       size="sm"
                       variant="outline"
-                      className="h-6 gap-1 px-2 text-[11px]"
+                      className="h-6 gap-1 px-2 ops-text-2xs"
                       disabled={collectingChannelID != null}
                       onClick={(e) => {
                         e.stopPropagation()
@@ -740,7 +740,7 @@ export function TodayOperationsDashboard({
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-[var(--ui-panel-radius)] border border-border/80 bg-card">
+      <div className="overflow-hidden ops-panel-radius border border-border/80 bg-card">
         <Table className="min-w-[920px]">
           <TableHeader className="bg-muted/25">
             <TableRow className="border-border/65 hover:bg-transparent">
@@ -770,7 +770,7 @@ export function TodayOperationsDashboard({
                 <TableRow key={`today-${item.channel_id}`} className="border-border/55 transition-colors hover:bg-muted/25">
                   <TableCell className="pl-4">
                     <p className="text-[13px] font-medium text-foreground">{item.channel_name}</p>
-                    <p className="mt-0.5 text-[11px] text-muted-foreground">{channelTypeLabel(item.channel_type as ChannelType)}</p>
+                    <p className="mt-0.5 ops-text-2xs text-muted-foreground">{channelTypeLabel(item.channel_type as ChannelType)}</p>
                   </TableCell>
                   <TableCell className="text-right font-mono text-xs text-foreground tabular-nums">{money(item.billed_cost)}</TableCell>
                   <TableCell className="text-right font-mono text-xs text-muted-foreground tabular-nums">{money(item.actual_cost)}</TableCell>

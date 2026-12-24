@@ -209,7 +209,7 @@ export function PoolMiniStat({
   }[tone]
   return (
     <div className="min-w-0 rounded-md border border-border/60 bg-card/60 px-2 py-1.5">
-      <p className="truncate text-[0.75rem] text-muted-foreground">{label}</p>
+      <p className="truncate text-xs text-muted-foreground">{label}</p>
       <p className={cn("mt-0.5 truncate font-mono text-sm font-semibold tabular-nums", toneClass)}>{value}</p>
     </div>
   )
@@ -232,7 +232,7 @@ function AccountRateMarginBadge({ entry }: { entry?: OHLaoRateMonitorEntry }) {
   if (!entry) return null
   if (entry.rate_guard_exempt) {
     return (
-      <Badge variant="outline" className="border-border bg-muted/40 px-1.5 py-0 font-mono text-[0.75rem] text-muted-foreground">
+      <Badge variant="outline" className="border-border bg-muted/40 px-1.5 py-0 font-mono text-xs text-muted-foreground">
         已豁免
       </Badge>
     )
@@ -246,7 +246,7 @@ function AccountRateMarginBadge({ entry }: { entry?: OHLaoRateMonitorEntry }) {
     <Badge
       variant="outline"
       className={cn(
-        "px-1.5 py-0 font-mono text-[0.75rem] tabular-nums",
+        "px-1.5 py-0 font-mono text-xs tabular-nums",
         inverted
           ? "border-danger/45 bg-danger/10 text-danger"
           : margin >= 0.01
@@ -396,11 +396,11 @@ export const AccountCards = memo(function AccountCards({
       {section.accounts.map((account) => {
         const rateEntry = lookupAccountRate(rateByKey, account.id, section.group?.name ?? section.name)
         return (
-        <div key={account.id} className={cn("rounded-md border p-2 transition-colors duration-200", accountCardClass(account))}>
+        <div key={account.id} className={cn("rounded-md border p-2 transition-colors duration-[var(--ops-dur-normal)]", accountCardClass(account))}>
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold">{account.name}</p>
-              <p className="mt-0.5 text-[0.75rem] text-muted-foreground">
+              <p className="mt-0.5 text-xs text-muted-foreground">
                 #{account.id} · {account.platform || "unknown"} · 并发 {account.concurrency}
               </p>
             </div>
@@ -410,7 +410,7 @@ export const AccountCards = memo(function AccountCards({
             </div>
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-1">
-            <span className="truncate text-[0.75rem] text-muted-foreground" title={relatedNames(account, mode).join(" / ")}>
+            <span className="truncate text-xs text-muted-foreground" title={relatedNames(account, mode).join(" / ")}>
               {relatedNames(account, mode).slice(0, 3).join(" / ") || "未归类"}
             </span>
             <AccountRateMarginBadge entry={rateEntry} />
@@ -457,13 +457,13 @@ export const AccountCards = memo(function AccountCards({
             {account.status && account.status !== "active" ? <Badge variant="outline" className="border-danger/30 text-danger">{account.status}</Badge> : null}
           </div>
           {account.latest_error_message ? (
-            <p className="mt-1 truncate rounded-md bg-danger/5 px-2 py-1 text-[0.75rem] leading-4 text-muted-foreground" title={account.latest_error_message}>
+            <p className="mt-1 truncate rounded-md bg-danger/5 px-2 py-1 text-xs leading-4 text-muted-foreground" title={account.latest_error_message}>
               {account.latest_error_status ? `${account.latest_error_status} · ` : ""}{account.latest_error_message}
             </p>
           ) : null}
           <UpstreamHealthNote account={account} />
           <div className="mt-1 flex items-center justify-between">
-            <span className="text-[0.75rem] text-muted-foreground">{relativeTime(account.latest_error_at || account.updated_at)}</span>
+            <span className="text-xs text-muted-foreground">{relativeTime(account.latest_error_at || account.updated_at)}</span>
             <AccountScheduleState account={account} />
           </div>
         </div>
@@ -913,17 +913,17 @@ export function AccountScheduleToggle({
 
 export function AccountPoolBadge({ account }: { account: OHLaoSchedulerAccount }) {
   if (isMainCandidate(account)) {
-    return <Badge variant="outline" className="border-success/30 text-success transition-colors duration-200">主池</Badge>
+    return <Badge variant="outline" className="border-success/30 text-success transition-colors duration-[var(--ops-dur-normal)]">主池</Badge>
   }
   if (isReserveCandidate(account)) {
-    return <Badge variant="outline" className="border-warning/30 text-warning transition-colors duration-200">观察保底</Badge>
+    return <Badge variant="outline" className="border-warning/30 text-warning transition-colors duration-[var(--ops-dur-normal)]">观察保底</Badge>
   }
-  return <Badge variant="outline" className="border-muted-foreground/30 text-muted-foreground transition-colors duration-200">暂停冷却</Badge>
+  return <Badge variant="outline" className="border-muted-foreground/30 text-muted-foreground transition-colors duration-[var(--ops-dur-normal)]">暂停冷却</Badge>
 }
 
 export function SlowSourceBadge({ account }: { account: OHLaoSchedulerAccount }) {
   return (
-    <Badge variant="outline" className="border-danger/30 text-danger transition-colors duration-200">
+    <Badge variant="outline" className="border-danger/30 text-danger transition-colors duration-[var(--ops-dur-normal)]">
       慢源 · {ms(account.ttft_p90_ms)}
     </Badge>
   )
@@ -947,9 +947,9 @@ export function StrategyMetric({
   }[tone]
   return (
     <div className="min-w-0 rounded-lg border border-border/60 bg-card/80 px-3 py-2.5">
-      <p className="truncate text-[0.75rem] text-muted-foreground">{label}</p>
+      <p className="truncate text-xs text-muted-foreground">{label}</p>
       <p className={cn("mt-1 truncate font-mono text-sm font-semibold tabular-nums", toneClass)}>{value}</p>
-      <p className="mt-1 truncate text-[0.75rem] text-muted-foreground" title={hint}>{hint}</p>
+      <p className="mt-1 truncate text-xs text-muted-foreground" title={hint}>{hint}</p>
     </div>
   )
 }
@@ -1010,13 +1010,13 @@ export function SchedulerStat({
     danger: "bg-danger/80",
   }[tone]
   return (
-    <Card className="ops-surface rounded-[var(--ui-panel-radius)] border py-0 shadow-none last:col-span-2 xl:last:col-span-1">
+    <Card className="ops-surface ops-panel-radius border py-0 shadow-none last:col-span-2 xl:last:col-span-1">
       <CardContent className="space-y-2 p-2.5 sm:p-3">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <p className="text-[0.75rem] text-muted-foreground sm:text-xs">{label}</p>
+            <p className="text-xs text-muted-foreground sm:text-xs">{label}</p>
             <p className="mt-0.5 font-mono text-xl font-bold tracking-tight sm:text-2xl">{value}</p>
-            <p className="mt-0.5 truncate text-[0.75rem] text-muted-foreground sm:text-xs">{hint}</p>
+            <p className="mt-0.5 truncate text-xs text-muted-foreground sm:text-xs">{hint}</p>
           </div>
           <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-md sm:size-9", toneClass)}>
             <Icon className="size-4" />
@@ -1063,8 +1063,8 @@ export function Segmented({
 export function Metric({ label, value, danger = false }: { label: string; value: string; danger?: boolean }) {
   return (
     <div className="rounded-md bg-muted/40 px-1.5 py-1">
-      <p className="text-[0.75rem] text-muted-foreground">{label}</p>
-      <p className={cn("mt-0.5 truncate font-mono text-xs font-semibold transition-colors duration-200", danger && "text-danger")}>{value}</p>
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className={cn("mt-0.5 truncate font-mono text-xs font-semibold transition-colors duration-[var(--ops-dur-normal)]", danger && "text-danger")}>{value}</p>
     </div>
   )
 }

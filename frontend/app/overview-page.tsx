@@ -76,13 +76,13 @@ export default function OverviewPage() {
       {query.loading && !data && (
         <div className="space-y-4" aria-busy="true" aria-label="正在加载综合总览">
           <div className="grid gap-3 sm:grid-cols-3">
-            <Skeleton className="h-24 rounded-[var(--ui-panel-radius)]" />
-            <Skeleton className="h-24 rounded-[var(--ui-panel-radius)]" />
-            <Skeleton className="h-24 rounded-[var(--ui-panel-radius)]" />
+            <Skeleton className="h-24 ops-panel-radius" />
+            <Skeleton className="h-24 ops-panel-radius" />
+            <Skeleton className="h-24 ops-panel-radius" />
           </div>
           <div className="grid gap-3 lg:grid-cols-2">
-            <Skeleton className="h-44 rounded-[var(--ui-panel-radius)]" />
-            <Skeleton className="h-44 rounded-[var(--ui-panel-radius)]" />
+            <Skeleton className="h-44 ops-panel-radius" />
+            <Skeleton className="h-44 ops-panel-radius" />
           </div>
         </div>
       )}
@@ -104,7 +104,7 @@ export default function OverviewPage() {
               key={row.id}
               type="button"
               onClick={() => openInstanceWorkspace(row.id)}
-              className="group block w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-[var(--ui-panel-radius)]"
+              className="group block w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ops-panel-radius"
             >
               <Card className="min-w-0 shadow-none transition-colors group-hover:border-brand/45">
                 <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
@@ -142,17 +142,17 @@ export default function OverviewPage() {
                   <div className="min-w-0 flex-1 space-y-0.5">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="font-medium text-foreground">{item.channel_name}</span>
-                      <span className="font-mono text-[11px] text-muted-foreground">{item.host}</span>
+                      <span className="font-mono ops-text-2xs text-muted-foreground">{item.host}</span>
                       {item.dual_shared ? (
                         <Badge variant="outline" className="h-4 border-warning/40 px-1.5 text-[10px] text-warning">
                           双主站共用
                         </Badge>
                       ) : null}
                       {item.last_balance != null ? (
-                        <span className="text-[11px] text-muted-foreground tabular-nums">余额 {money(item.last_balance)}</span>
+                        <span className="ops-text-2xs text-muted-foreground tabular-nums">余额 {money(item.last_balance)}</span>
                       ) : null}
                     </div>
-                    <p className="text-[11px] text-muted-foreground">
+                    <p className="ops-text-2xs text-muted-foreground">
                       {item.sub2_account_count > 0 ? `Sub2API ${item.sub2_account_count} 账号（${item.sub2_groups.join(" / ") || "未分组"}）` : "Sub2API 未挂载"}
                       {" · "}
                       {item.newapi_channel_count > 0 ? `NewAPI ${item.newapi_channel_count} 渠道（${item.newapi_groups.join(" / ") || "未分组"}）` : "NewAPI 未挂载"}

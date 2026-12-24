@@ -117,7 +117,7 @@ export function MonthPickerPopover({
           size="sm"
           aria-label={ariaLabel}
           className={cn(
-            "h-9 gap-2 rounded-[var(--ui-radius)] border-border/80 bg-card px-3 text-xs font-medium hover:bg-muted/55",
+            "h-9 gap-2 ops-radius border-border/80 bg-card px-3 text-xs font-medium hover:bg-muted/55",
             className,
           )}
         >
@@ -126,7 +126,7 @@ export function MonthPickerPopover({
           <ChevronDown className="size-3.5 text-muted-foreground" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-[272px] rounded-[var(--ui-panel-radius)] p-3">
+      <PopoverContent align="start" className="w-[272px] ops-panel-radius p-3">
         <div className="mb-2.5 flex items-center justify-between">
           <Button
             type="button"
@@ -167,7 +167,7 @@ export function MonthPickerPopover({
                   setOpen(false)
                 }}
                 className={cn(
-                  "h-8 rounded-[var(--ui-radius)] text-xs font-medium transition-colors",
+                  "h-8 ops-radius text-xs font-medium transition-colors",
                   active
                     ? "bg-brand text-brand-foreground shadow-xs"
                     : disabled
@@ -186,7 +186,7 @@ export function MonthPickerPopover({
             type="button"
             variant="ghost"
             size="sm"
-            className="h-7 flex-1 rounded-lg text-[0.75rem]"
+            className="h-7 flex-1 rounded-lg text-xs"
             disabled={Boolean(maxMonth && lastMonth > maxMonth)}
             onClick={() => {
               onChange(lastMonth)
@@ -199,7 +199,7 @@ export function MonthPickerPopover({
             type="button"
             variant="ghost"
             size="sm"
-            className="h-7 flex-1 rounded-lg text-[0.75rem]"
+            className="h-7 flex-1 rounded-lg text-xs"
             disabled={Boolean(maxMonth && thisMonth > maxMonth)}
             onClick={() => {
               onChange(thisMonth)
@@ -317,7 +317,7 @@ export function DateRangePickerPopover({
           size="sm"
           aria-label={ariaLabel}
           className={cn(
-            "h-9 gap-2 rounded-[var(--ui-radius)] border-border/80 bg-card px-3 text-xs font-medium hover:bg-muted/55",
+            "h-9 gap-2 ops-radius border-border/80 bg-card px-3 text-xs font-medium hover:bg-muted/55",
             className,
           )}
         >
@@ -326,13 +326,13 @@ export function DateRangePickerPopover({
           <span className="text-muted-foreground">~</span>
           <span className="font-mono tabular-nums">{end}</span>
           {totalDays > 0 ? (
-            <Badge variant="outline" className="ml-0.5 h-5 rounded-md border-border/70 bg-muted/50 px-1.5 font-mono text-[0.75rem] font-normal text-muted-foreground">
+            <Badge variant="outline" className="ml-0.5 h-5 rounded-md border-border/70 bg-muted/50 px-1.5 font-mono text-xs font-normal text-muted-foreground">
               {totalDays}天
             </Badge>
           ) : null}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-[332px] rounded-[var(--ui-panel-radius)] p-3.5">
+      <PopoverContent align="start" className="w-[332px] ops-panel-radius p-3.5">
         {presetList.length > 0 ? (
           <div className="mb-3 flex flex-wrap gap-1 border-b border-border/60 pb-2.5">
             {presetList.map((preset) => {
@@ -347,7 +347,7 @@ export function DateRangePickerPopover({
                     setOpen(false)
                   }}
                   className={cn(
-                    "rounded-lg border px-2 py-1 text-[0.75rem] font-medium transition-colors",
+                    "rounded-lg border px-2 py-1 text-xs font-medium transition-colors",
                     matched
                       ? "border-brand/40 bg-brand text-brand-foreground"
                       : "border-border/70 bg-background/60 text-muted-foreground hover:bg-muted/70 hover:text-foreground",
@@ -386,7 +386,7 @@ export function DateRangePickerPopover({
           </Button>
         </div>
 
-        <div className="mb-1 grid grid-cols-7 text-center text-[0.75rem] font-medium text-muted-foreground">
+        <div className="mb-1 grid grid-cols-7 text-center text-xs font-medium text-muted-foreground">
           {WEEKDAYS_CN.map((w) => (
             <span key={w} className="py-1">{w}</span>
           ))}
@@ -427,7 +427,7 @@ export function DateRangePickerPopover({
           })}
         </div>
 
-        <div className="mt-2.5 flex items-center justify-between border-t border-border/60 pt-2 text-[0.75rem] text-muted-foreground">
+        <div className="mt-2.5 flex items-center justify-between border-t border-border/60 pt-2 text-xs text-muted-foreground">
           <span>
             {pickingStart
               ? `已选起点 ${pickingStart}，请点击结束日期`
@@ -496,7 +496,7 @@ export function SingleDatePickerPopover({
           size="sm"
           aria-label={ariaLabel}
           className={cn(
-            "h-8 gap-1.5 rounded-[var(--ui-radius)] border-border/80 bg-card px-2.5 text-xs font-medium hover:bg-muted/55",
+            "h-8 gap-1.5 ops-radius border-border/80 bg-card px-2.5 text-xs font-medium hover:bg-muted/55",
             className,
           )}
         >
@@ -504,7 +504,7 @@ export function SingleDatePickerPopover({
           <span className="font-mono tabular-nums">{value}</span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[292px] rounded-[var(--ui-panel-radius)] p-3">
+      <PopoverContent align="end" className="w-[292px] ops-panel-radius p-3">
         <div className="mb-2 flex items-center justify-between">
           <Button
             type="button"
@@ -531,7 +531,7 @@ export function SingleDatePickerPopover({
           </Button>
         </div>
 
-        <div className="mb-1 grid grid-cols-7 text-center text-[0.75rem] font-medium text-muted-foreground">
+        <div className="mb-1 grid grid-cols-7 text-center text-xs font-medium text-muted-foreground">
           {WEEKDAYS_CN.map((w) => (
             <span key={w} className="py-1">{w}</span>
           ))}

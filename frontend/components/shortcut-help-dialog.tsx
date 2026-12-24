@@ -114,7 +114,7 @@ export function ShortcutHelpDialog() {
           {shortcutGroups.map((group) => (
             <div key={group.title} className="space-y-2">
               <p className="text-xs font-medium text-muted-foreground">{group.title}</p>
-              <div className="divide-y divide-border/70 rounded-[var(--ui-radius)] border border-border/70 bg-muted/15">
+              <div className="divide-y divide-border/70 ops-radius border border-border/70 bg-muted/15">
                 {group.items.map((item) => (
                   <div
                     key={item.label}

@@ -60,7 +60,7 @@ export function LoginPage() {
 
   return (
     <div className="ops-shell ops-workspace-scroll flex min-h-screen items-center justify-center bg-background px-4 py-8">
-      <div className="grid w-full max-w-4xl overflow-hidden rounded-[var(--ui-panel-radius)] border border-border bg-card shadow-[var(--ops-shadow-overlay)] lg:grid-cols-12">
+      <div className="grid w-full max-w-4xl overflow-hidden ops-panel-radius border border-border bg-card ops-shadow-overlay lg:grid-cols-12">
         <div
           className="relative hidden flex-col justify-between overflow-hidden border-r border-border bg-muted/25 p-8 lg:col-span-6 lg:flex"
           style={{
@@ -85,19 +85,19 @@ export function LoginPage() {
           </div>
 
           <div className="space-y-2.5 pt-6">
-            <div className="flex items-start gap-3 rounded-[var(--ui-radius)] border border-border/80 bg-card/90 p-3 shadow-[var(--ops-shadow-control)]">
+            <div className="flex items-start gap-3 ops-radius border border-border/80 bg-card/90 p-3 ops-shadow-control">
               <ShieldCheck className="mt-0.5 size-4 shrink-0 text-brand" />
               <div>
                 <p className="text-xs font-medium text-foreground">倍率守护与自动保供</p>
               </div>
             </div>
-            <div className="flex items-start gap-3 rounded-[var(--ui-radius)] border border-border/80 bg-card/90 p-3 shadow-[var(--ops-shadow-control)]">
+            <div className="flex items-start gap-3 ops-radius border border-border/80 bg-card/90 p-3 ops-shadow-control">
               <Activity className="mt-0.5 size-4 shrink-0 text-success" />
               <div>
                 <p className="text-xs font-medium text-foreground">号池与调度健康观测</p>
               </div>
             </div>
-            <div className="flex items-start gap-3 rounded-[var(--ui-radius)] border border-border/80 bg-card/90 p-3 shadow-[var(--ops-shadow-control)]">
+            <div className="flex items-start gap-3 ops-radius border border-border/80 bg-card/90 p-3 ops-shadow-control">
               <ReceiptText className="mt-0.5 size-4 shrink-0 text-warning" />
               <div>
                 <p className="text-xs font-medium text-foreground">消耗与现金双轨核账</p>
@@ -110,14 +110,14 @@ export function LoginPage() {
           <CardHeader className="space-y-1.5">
             <div className="flex items-center gap-2.5 lg:hidden">
               <span className="ops-brand-mark" aria-hidden="true">OPS</span>
-              <span className="font-mono text-[0.75rem] tracking-[0.14em] text-muted-foreground">WORKSPACE</span>
+              <span className="font-mono text-xs tracking-[0.14em] text-muted-foreground">WORKSPACE</span>
             </div>
             <CardTitle className="text-2xl">{appTitle}</CardTitle>
             <CardDescription>登录工作台</CardDescription>
           </CardHeader>
           <CardContent>
             {IS_DEMO_MODE ? (
-              <div className="mb-4 flex items-center justify-between gap-2 rounded-[var(--ui-radius)] border border-brand/25 bg-brand/[0.06] px-3 py-2.5 text-xs">
+              <div className="mb-4 flex items-center justify-between gap-2 ops-radius border border-brand/25 bg-brand/[0.06] px-3 py-2.5 text-xs">
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-1.5 font-medium text-foreground">
                     <span className="size-1.5 rounded-full bg-brand" aria-hidden="true" />
@@ -204,7 +204,7 @@ export function LoginPage() {
               {error ? (
                 <div
                   role="alert"
-                  className="flex items-center gap-2 rounded-[var(--ui-radius)] border border-destructive/35 bg-destructive/10 px-3 py-2 text-xs text-destructive animate-in fade-in-0 slide-in-from-top-1 duration-150"
+                  className="flex items-center gap-2 ops-radius border border-destructive/35 bg-destructive/10 px-3 py-2 text-xs text-destructive animate-in fade-in-0 slide-in-from-top-1 duration-[var(--ops-dur-fast)]"
                 >
                   <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
                   <span>{error}</span>

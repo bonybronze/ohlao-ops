@@ -96,7 +96,7 @@ export function RateGuardStatus({
   }
 
   return (
-    <section aria-label="主实例倍率守护" className="min-w-0 rounded-[var(--ui-panel-radius)] border border-border bg-card text-xs">
+    <section aria-label="主实例倍率守护" className="min-w-0 ops-panel-radius border border-border bg-card text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
           <h3 className="inline-flex items-center gap-2 font-semibold"><ShieldCheck className="size-4 text-muted-foreground" />主实例倍率守护</h3>
@@ -115,10 +115,10 @@ export function RateGuardStatus({
           ) : null}
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)] px-2.5 text-xs" aria-expanded={expanded} aria-controls="rate-guard-details" onClick={() => setExpanded(!expanded)}>
+          <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 ops-radius px-2.5 text-xs" aria-expanded={expanded} aria-controls="rate-guard-details" onClick={() => setExpanded(!expanded)}>
             {expanded ? "收起详情" : "详情与处理"}<ChevronDown className={cn("size-3.5 transition-transform motion-reduce:transition-none", expanded && "rotate-180")} />
           </Button>
-          <Button type="button" variant="outline" size="icon" className="size-8 rounded-[var(--ui-radius)]" title="刷新守护状态" aria-label="刷新守护状态" aria-busy={query.fetching} onClick={query.refetch} disabled={query.fetching}>
+          <Button type="button" variant="outline" size="icon" className="size-8 ops-radius" title="刷新守护状态" aria-label="刷新守护状态" aria-busy={query.fetching} onClick={query.refetch} disabled={query.fetching}>
             <RefreshCw className={cn("size-3.5", query.fetching && "animate-spin motion-reduce:animate-none")} />
           </Button>
         </div>
@@ -207,7 +207,7 @@ export function RateGuardStatus({
               {breakdownItems.length > 0 ? (
                 <div className="flex flex-wrap gap-1.5">
                   {breakdownItems.map((item) => (
-                    <span key={item.key} className="inline-flex items-center gap-1 rounded-[var(--ui-radius)] border border-border bg-muted/40 px-2 py-0.5 text-[0.75rem] text-foreground">
+                    <span key={item.key} className="inline-flex items-center gap-1 ops-radius border border-border bg-muted/40 px-2 py-0.5 text-xs text-foreground">
                       <span className="text-muted-foreground">{item.label}</span>
                       <span className="font-mono tabular-nums font-medium">{item.count}</span>
                     </span>
@@ -215,17 +215,17 @@ export function RateGuardStatus({
                 </div>
               ) : null}
               {showUnknownSamples && unknownSamples.length > 0 ? (
-                <ul className="max-h-56 divide-y divide-border overflow-y-auto rounded-[var(--ui-radius)] border border-border bg-background/60 px-3">
+                <ul className="max-h-56 divide-y divide-border overflow-y-auto ops-radius border border-border bg-background/60 px-3">
                   {unknownSamples.map((sample) => {
                     const editable = sample.channel_id ? channels.find((item) => item.id === sample.channel_id) : undefined
                     return (
-                      <li key={`${sample.account_id}-${sample.group_id}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-[0.75rem]">
+                      <li key={`${sample.account_id}-${sample.group_id}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
                         <div className="min-w-0 flex-1 space-y-0.5">
                           <div className="flex flex-wrap items-center gap-1.5 font-medium">
                             <span className="break-all">{sample.account_name || `#${sample.account_id}`}</span>
                             <span className="text-muted-foreground">/</span>
                             <span className="break-all">{sample.group_name || `#${sample.group_id}`}</span>
-                            <span className="rounded border border-border px-1.5 py-0 text-[0.75rem] text-warning">
+                            <span className="rounded border border-border px-1.5 py-0 text-xs text-warning">
                               {unknownReasonLabels[sample.reason] ?? sample.reason}
                             </span>
                           </div>
@@ -236,12 +236,12 @@ export function RateGuardStatus({
                         </div>
                         <div className="flex shrink-0 items-center gap-1.5">
                           {sample.reason === "unmapped_key" && editable && onManageKeys ? (
-                            <Button type="button" variant="outline" size="sm" className="h-6 shrink-0 gap-1 px-2 text-[0.75rem]" onClick={() => onManageKeys(editable)}>
+                            <Button type="button" variant="outline" size="sm" className="h-6 shrink-0 gap-1 px-2 text-xs" onClick={() => onManageKeys(editable)}>
                               <KeyRound className="size-2.5" />管理渠道 Key
                             </Button>
                           ) : null}
                           {editable ? (
-                            <Button type="button" variant="outline" size="sm" className="h-6 shrink-0 gap-1 px-2 text-[0.75rem]" onClick={() => onEditChannel(editable)}>
+                            <Button type="button" variant="outline" size="sm" className="h-6 shrink-0 gap-1 px-2 text-xs" onClick={() => onEditChannel(editable)}>
                               <Pencil className="size-2.5" />检查渠道
                             </Button>
                           ) : null}
@@ -253,15 +253,15 @@ export function RateGuardStatus({
               ) : null}
             </div>
           ) : null}
-          <div className={cn("flex flex-wrap items-center justify-between gap-3 rounded-[var(--ui-radius)] border px-3 py-2", emergencyManual ? "border-danger/40 bg-danger/5" : "border-border/70 bg-background/60")}>
+          <div className={cn("flex flex-wrap items-center justify-between gap-3 ops-radius border px-3 py-2", emergencyManual ? "border-danger/40 bg-danger/5" : "border-border/70 bg-background/60")}>
             <div className="min-w-0">
               <p className="font-medium text-foreground">应急放行倒挂来源</p>
-              <p className="mt-0.5 text-[0.75rem] text-muted-foreground">
+              <p className="mt-0.5 text-xs text-muted-foreground">
                 {emergencyManual ? "已手动放行倒挂关系以优先保供；建议问题恢复后及时关闭。" : emergencyAuto ? "分组无可用正常来源时自动临时兜底放行。" : "默认拦截倒挂来源，可按需开启应急兜底。"}
               </p>
             </div>
             <div className="flex shrink-0 flex-wrap items-center gap-4">
-              <label className="flex items-center gap-1.5 text-[0.75rem] text-muted-foreground">
+              <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <span>自动兜底</span>
                 <Switch
                   checked={emergencyAuto}
@@ -270,7 +270,7 @@ export function RateGuardStatus({
                   aria-label="自动应急放行"
                 />
               </label>
-              <label className="flex items-center gap-1.5 text-[0.75rem] text-muted-foreground">
+              <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <span>手动放行</span>
                 <Switch
                   checked={emergencyManual}

@@ -151,7 +151,7 @@ export function KeyboardNavigationLayer() {
       role="status"
       aria-live="polite"
       aria-label="快捷导航弦键提示"
-      className="ops-surface fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 flex-wrap items-center gap-2 rounded-[var(--ui-panel-radius)] border border-brand/35 bg-card/95 px-3.5 py-2 text-xs shadow-lg backdrop-blur-xs animate-in fade-in-0 slide-in-from-bottom-2 duration-150"
+      className="ops-surface fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 flex-wrap items-center gap-2 ops-panel-radius border border-brand/35 bg-card/95 px-3.5 py-2 text-xs shadow-lg backdrop-blur-xs animate-in fade-in-0 slide-in-from-bottom-2 duration-[var(--ops-dur-fast)]"
     >
       <span className="font-medium text-brand">前往</span>
       <span className="h-3.5 w-px bg-border" aria-hidden="true" />

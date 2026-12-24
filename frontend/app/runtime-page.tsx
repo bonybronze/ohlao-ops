@@ -263,7 +263,7 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
         }
         status={
           <>
-            <div className="flex items-center gap-1 rounded-[var(--ui-radius)] border border-border/70 bg-muted/25 px-1.5 py-0.5">
+            <div className="flex items-center gap-1 ops-radius border border-border/70 bg-muted/25 px-1.5 py-0.5">
               <Clock3 className="size-3 text-muted-foreground" />
               <Select value={refreshIntervalKey} onValueChange={(value) => setRefreshIntervalKey(value as RefreshIntervalKey)}>
                 <SelectTrigger size="sm" className="h-6 w-[68px] border-0 bg-transparent px-1 text-xs shadow-none">
@@ -288,7 +288,7 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
       />
 
       <div className="space-y-2">
-        <div className="ops-surface flex flex-wrap items-center justify-between gap-2 rounded-[var(--ui-panel-radius)] border px-3 py-2">
+        <div className="ops-surface flex flex-wrap items-center justify-between gap-2 ops-panel-radius border px-3 py-2">
           <StatusStrip server={server} />
           <ErrorIgnoreChips
             selected={ignoredErrors}

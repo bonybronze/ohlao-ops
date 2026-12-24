@@ -642,7 +642,7 @@ export function AccountDispatchSwitch({
         onCheckedChange={(checked) => onToggle(entry, checked)}
         aria-label={`${entry.account_name} 调度开关`}
       />
-      <span className={cn("text-[0.75rem]", isRateMonitorEntryActive(entry) ? "text-success" : "text-warning")}>
+      <span className={cn("text-xs", isRateMonitorEntryActive(entry) ? "text-success" : "text-warning")}>
         {entry.rate_guard_exempt ? "豁免" : entry.channel_monitor_enabled === false ? "渠道停" : entry.schedulable ? "开" : "关"}
       </span>
     </div>
@@ -696,7 +696,7 @@ export const RateGroupTile = memo(function RateGroupTile({
       type="button"
       onClick={() => onSelect(group)}
       className={cn(
-        "group flex h-full min-h-[112px] w-full flex-col justify-between rounded-[var(--ui-panel-radius)] border bg-card/95 p-3.5 text-left transition-[color,background-color,border-color,box-shadow] duration-150 hover:border-brand/45 hover:shadow-sm",
+        "group flex h-full min-h-[112px] w-full flex-col justify-between ops-panel-radius border bg-card/95 p-3.5 text-left transition-[color,background-color,border-color,box-shadow] duration-[var(--ops-dur-fast)] hover:border-brand/45 hover:shadow-sm",
         hasDanger
           ? "border-danger/45 bg-danger/[0.03] hover:border-danger/70 ops-card-breathe-danger"
           : hasWarning
@@ -727,7 +727,7 @@ export const RateGroupTile = memo(function RateGroupTile({
         </div>
         <span
           className={cn(
-            "shrink-0 rounded-md px-2 py-0.5 font-mono text-[0.75rem] font-semibold tabular-nums",
+            "shrink-0 rounded-md px-2 py-0.5 font-mono text-xs font-semibold tabular-nums",
             hasDanger
               ? marginToneClass(group.min_margin)
               : group.inactive_inverted_count > 0
@@ -739,7 +739,7 @@ export const RateGroupTile = memo(function RateGroupTile({
         </span>
       </div>
 
-      <div className="mt-3 flex w-full items-center justify-between gap-2 border-t border-border/55 pt-2 text-[0.75rem] text-muted-foreground">
+      <div className="mt-3 flex w-full items-center justify-between gap-2 border-t border-border/55 pt-2 text-xs text-muted-foreground">
         <span className="min-w-0 truncate font-mono tabular-nums" title={`上游倍率 ${formatRatioRange(group.upstream_ratios)}`}>
           上游 {formatRatioRange(group.upstream_ratios)}
         </span>
@@ -764,34 +764,34 @@ export const RateGroupTile = memo(function RateGroupTile({
 function RateGroupPrimaryStatusChip({ group }: { group: GroupRateMonitorCard }) {
   if (group.inverted_count > 0) {
     return (
-      <Badge variant="outline" className="border-danger/35 bg-danger/10 px-1.5 py-0 text-[0.75rem] font-medium text-danger">
+      <Badge variant="outline" className="border-danger/35 bg-danger/10 px-1.5 py-0 text-xs font-medium text-danger">
         {group.inverted_count} 启用倒挂
       </Badge>
     )
   }
   if (group.unmatched_count > 0) {
     return (
-      <Badge variant="outline" className="border-warning/40 bg-warning/10 px-1.5 py-0 text-[0.75rem] font-medium text-warning">
+      <Badge variant="outline" className="border-warning/40 bg-warning/10 px-1.5 py-0 text-xs font-medium text-warning">
         {group.unmatched_count} 未匹配
       </Badge>
     )
   }
   if (group.inactive_inverted_count > 0) {
     return (
-      <Badge variant="outline" className="border-border bg-muted/60 px-1.5 py-0 text-[0.75rem] font-medium text-muted-foreground">
+      <Badge variant="outline" className="border-border bg-muted/60 px-1.5 py-0 text-xs font-medium text-muted-foreground">
         {group.inactive_inverted_count} 暂停倒挂
       </Badge>
     )
   }
   if (group.exempt_inverted_count > 0) {
     return (
-      <Badge variant="outline" className="border-border bg-muted/60 px-1.5 py-0 text-[0.75rem] font-medium text-muted-foreground">
+      <Badge variant="outline" className="border-border bg-muted/60 px-1.5 py-0 text-xs font-medium text-muted-foreground">
         {group.exempt_inverted_count} 已豁免
       </Badge>
     )
   }
   return (
-    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-success/10 px-2 py-0.5 text-[0.75rem] font-medium text-success">
+    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-success/10 px-2 py-0.5 text-xs font-medium text-success">
       <span className="size-1.5 rounded-full bg-success" aria-hidden="true" />
       正常
     </span>
@@ -802,35 +802,35 @@ function GroupRateStatusBadge({ group }: { group: GroupRateMonitorCard }) {
   const badges: ReactNode[] = []
   if (group.inverted_count > 0) {
     badges.push(
-      <Badge key="inverted" variant="outline" className="border-danger/30 px-1.5 py-0 text-[0.75rem] text-danger">
+      <Badge key="inverted" variant="outline" className="border-danger/30 px-1.5 py-0 text-xs text-danger">
         {group.inverted_count} 启用倒挂
       </Badge>,
     )
   }
   if (group.inactive_inverted_count > 0) {
     badges.push(
-      <Badge key="inactive-inverted" variant="outline" className="border-border px-1.5 py-0 text-[0.75rem] text-muted-foreground">
+      <Badge key="inactive-inverted" variant="outline" className="border-border px-1.5 py-0 text-xs text-muted-foreground">
         {group.inactive_inverted_count} 暂停倒挂
       </Badge>,
     )
   }
   if (group.exempt_inverted_count > 0) {
     badges.push(
-      <Badge key="exempt-inverted" variant="outline" className="border-border px-1.5 py-0 text-[0.75rem] text-muted-foreground">
+      <Badge key="exempt-inverted" variant="outline" className="border-border px-1.5 py-0 text-xs text-muted-foreground">
         {group.exempt_inverted_count} 已豁免
       </Badge>,
     )
   }
   if (group.unmatched_count > 0) {
     badges.push(
-      <Badge key="unmatched" variant="outline" className="border-warning/30 px-1.5 py-0 text-[0.75rem] text-warning">
+      <Badge key="unmatched" variant="outline" className="border-warning/30 px-1.5 py-0 text-xs text-warning">
         {group.unmatched_count} 未匹配
       </Badge>,
     )
   }
   if (badges.length === 0) {
     badges.push(
-      <Badge key="safe" variant="outline" className="border-success/30 px-1.5 py-0 text-[0.75rem] text-success">
+      <Badge key="safe" variant="outline" className="border-success/30 px-1.5 py-0 text-xs text-success">
         正常
       </Badge>,
     )

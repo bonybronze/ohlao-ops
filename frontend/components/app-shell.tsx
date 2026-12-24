@@ -113,7 +113,7 @@ export function AppShell() {
             onClick={scrollToTop}
             aria-label="回到顶部"
             title="回到顶部"
-            className="ops-surface fixed right-2.5 bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] z-20 size-8 rounded-full border-border/80 bg-card/85 opacity-80 shadow-md backdrop-blur-xs transition-opacity hover:opacity-100 animate-in fade-in-0 zoom-in-95 duration-150"
+            className="ops-surface fixed right-2.5 bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] z-20 size-8 rounded-full border-border/80 bg-card/85 opacity-80 shadow-md backdrop-blur-xs transition-opacity hover:opacity-100 animate-in fade-in-0 zoom-in-95 duration-[var(--ops-dur-fast)]"
           >
             <ArrowUp className="size-4 text-brand" aria-hidden="true" />
           </Button>

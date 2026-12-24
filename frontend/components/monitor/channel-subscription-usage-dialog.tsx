@@ -148,7 +148,7 @@ export function ChannelSubscriptionUsageMetricTiles({ channel }: { channel: Chan
 
   return (
     <>
-      <div className="col-span-2 flex h-15 min-w-0 flex-col justify-between rounded-[var(--ui-radius)] bg-muted/45 px-2.5 py-2 dark:bg-muted/25">
+      <div className="col-span-2 flex h-15 min-w-0 flex-col justify-between ops-radius bg-muted/45 px-2.5 py-2 dark:bg-muted/25">
         <div className="flex items-center justify-between gap-2">
           <span className="text-[0.6875rem] font-medium leading-none text-muted-foreground">
             {supported && enabled ? `订阅 · ${subscriptionText}` : "订阅用量"}
@@ -160,7 +160,7 @@ export function ChannelSubscriptionUsageMetricTiles({ channel }: { channel: Chan
               {stats.map((item) => (
                 <Tooltip key={item.label} delayDuration={150}>
                   <TooltipTrigger asChild>
-                    <span className="truncate rounded-[4px] bg-card px-1.5 py-0.5 text-center font-mono text-[0.75rem] font-medium text-foreground">
+                    <span className="truncate rounded-[4px] bg-card px-1.5 py-0.5 text-center font-mono text-xs font-medium text-foreground">
                       {item.label} {decimal(item.value.remaining_percent, 0)}%
                     </span>
                   </TooltipTrigger>
@@ -173,7 +173,7 @@ export function ChannelSubscriptionUsageMetricTiles({ channel }: { channel: Chan
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-6 min-w-0 px-1.5 text-[0.75rem]"
+                className="h-6 min-w-0 px-1.5 text-xs"
                 disabled={!enabled}
                 onClick={() => setDialogOpen(true)}
               >
@@ -182,14 +182,14 @@ export function ChannelSubscriptionUsageMetricTiles({ channel }: { channel: Chan
             </>
           ) : (
             <>
-              <span className="col-span-3 truncate text-[0.75rem] text-muted-foreground">
+              <span className="col-span-3 truncate text-xs text-muted-foreground">
                 {!supported ? "当前类型不支持订阅用量" : enabled && !loading && !hasSubscriptions ? "未订阅" : enabled ? `剩余 ${usageText}` : "未开启用量采集"}
               </span>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-6 min-w-0 px-1.5 text-[0.75rem]"
+                className="h-6 min-w-0 px-1.5 text-xs"
                 disabled={!enabled}
                 onClick={() => setDialogOpen(true)}
               >
@@ -309,7 +309,7 @@ export function ChannelSubscriptionUsageDialog({
                             </span>
                           </div>
                           <Progress value={value.used_percent} className="h-1.5" />
-                          <div className="mt-2 space-y-1 text-[0.75rem] text-muted-foreground">
+                          <div className="mt-2 space-y-1 text-xs text-muted-foreground">
                             <p>
                               已用 ${decimal(value.used_usd, 2)} / 限制 ${decimal(value.limit_usd, 2)}
                             </p>

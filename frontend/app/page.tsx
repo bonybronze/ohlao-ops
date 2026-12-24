@@ -83,8 +83,10 @@ function MainInstanceHome() {
     <div className="space-y-3">
       <OnboardingGuide />
       <KpiRow />
-      <div className="ops-surface divide-y divide-border/70 overflow-hidden rounded-[var(--ui-panel-radius)] border">
+      <div className="ops-surface overflow-hidden ops-panel-radius border">
         <WorkbenchAutopilotStrip enabled={sub2Connected} embedded />
+      </div>
+      <div className="ops-surface divide-y divide-border/60 overflow-hidden ops-panel-radius border">
         <WorkbenchAlertsCenter
           embedded
           sub2Connected={sub2Connected}
@@ -113,11 +115,11 @@ function MainInstanceHome() {
         <div className="flex min-h-0 min-w-0 flex-col lg:col-span-3"><BalanceOverview /></div>
         <div className="flex min-h-0 min-w-0 flex-col lg:col-span-2"><MultiplierChanges /></div>
       </div>
-      <details className="ops-surface group rounded-[var(--ui-panel-radius)] border">
+      <details className="ops-surface group ops-panel-radius border">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-2.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground [&::-webkit-details-marker]:hidden">
           <span>最近告警推送流水与上游公告动态</span>
-          <span className="text-[11px] text-muted-foreground group-open:hidden">点击展开</span>
-          <span className="hidden text-[11px] text-muted-foreground group-open:inline">点击收起</span>
+          <span className="ops-text-2xs text-muted-foreground group-open:hidden">点击展开</span>
+          <span className="hidden ops-text-2xs text-muted-foreground group-open:inline">点击收起</span>
         </summary>
         <div className="border-t border-border/60 p-3">
           <BottomPanels />

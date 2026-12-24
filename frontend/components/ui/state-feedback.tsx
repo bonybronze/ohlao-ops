@@ -34,19 +34,19 @@ export function PageLoading({ className, immediate = false }: { className?: stri
   return (
     <div role="status" aria-live="polite" className={cn("space-y-3", className)}>
       <span className="sr-only">加载页面中...</span>
-      <div className="ops-surface flex items-center justify-between gap-3 rounded-[var(--ui-panel-radius)] border px-3 py-2.5">
-        <Skeleton className="h-4 w-40 rounded-[var(--ui-radius)]" />
-        <Skeleton className="h-7 w-28 rounded-[var(--ui-radius)]" />
+      <div className="ops-surface flex items-center justify-between gap-3 ops-panel-radius border px-3 py-2.5">
+        <Skeleton className="h-4 w-40 ops-radius" />
+        <Skeleton className="h-7 w-28 ops-radius" />
       </div>
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-        <Skeleton className="h-20 rounded-[var(--ui-panel-radius)]" />
-        <Skeleton className="h-20 rounded-[var(--ui-panel-radius)]" />
-        <Skeleton className="h-20 rounded-[var(--ui-panel-radius)]" />
-        <Skeleton className="h-20 rounded-[var(--ui-panel-radius)]" />
+        <Skeleton className="h-20 ops-panel-radius" />
+        <Skeleton className="h-20 ops-panel-radius" />
+        <Skeleton className="h-20 ops-panel-radius" />
+        <Skeleton className="h-20 ops-panel-radius" />
       </div>
       <div className="grid gap-3 xl:grid-cols-2">
-        <Skeleton className="h-56 rounded-[var(--ui-panel-radius)]" />
-        <Skeleton className="h-56 rounded-[var(--ui-panel-radius)]" />
+        <Skeleton className="h-56 ops-panel-radius" />
+        <Skeleton className="h-56 ops-panel-radius" />
       </div>
     </div>
   )
@@ -73,12 +73,12 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center rounded-[var(--ui-panel-radius)] border border-dashed border-border bg-background/65 text-center",
+        "flex flex-col items-center justify-center ops-panel-radius border border-dashed border-border bg-background/65 text-center",
         compact ? "px-4 py-6" : "px-6 py-10",
         className,
       )}
     >
-      <span className="mb-2.5 inline-flex size-9 items-center justify-center rounded-[var(--ui-radius)] border border-border/70 bg-muted/40 text-muted-foreground">
+      <span className="mb-2.5 inline-flex size-9 items-center justify-center ops-radius border border-border/70 bg-muted/40 text-muted-foreground">
         <Icon className="size-4.5" aria-hidden="true" />
       </span>
       <p className="text-sm font-medium text-foreground">{title}</p>
@@ -108,7 +108,7 @@ export function ErrorAlert({
     <div
       role="alert"
       className={cn(
-        "flex flex-wrap items-center justify-between gap-2 rounded-[var(--ui-radius)] border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive",
+        "flex flex-wrap items-center justify-between gap-2 ops-radius border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive",
         className,
       )}
     >
@@ -136,7 +136,7 @@ export function ErrorAlert({
             size="sm"
             disabled={retrying}
             onClick={onRetry}
-            className="h-7 shrink-0 gap-1 rounded-[var(--ui-radius)] border-destructive/30 bg-background/80 px-2.5 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
+            className="h-7 shrink-0 gap-1 ops-radius border-destructive/30 bg-background/80 px-2.5 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
           >
             <RefreshCw className={cn("size-3", retrying && "animate-spin")} aria-hidden="true" />
             重试

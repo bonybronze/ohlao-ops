@@ -274,7 +274,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
       data-scrolled={scrolled ? "true" : undefined}
       className="ops-workspace-header z-20 flex min-h-12 shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 px-4 py-1.5 sm:h-12 sm:flex-nowrap sm:gap-2 sm:px-4 sm:py-0 md:gap-2.5 md:px-5"
     >
-      <SidebarTrigger className="size-7.5 shrink-0 rounded-[var(--ui-radius)] text-muted-foreground hover:bg-muted/70 hover:text-foreground" />
+      <SidebarTrigger className="size-7.5 shrink-0 ops-radius text-muted-foreground hover:bg-muted/70 hover:text-foreground" />
       <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none sm:max-w-[220px] xl:max-w-[260px]">
         <nav aria-label="当前位置" className="flex min-w-0 items-center text-[0.875rem]">
           <h1
@@ -286,7 +286,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
         </nav>
         {import.meta.env.VITE_DEMO_MODE === "true" ? (
           <span
-            className="hidden shrink-0 items-center gap-1.5 rounded-[var(--ops-badge-radius,6px)] border border-brand/25 bg-brand/[0.09] px-2 py-[2px] text-[11px] font-medium leading-[1.35] text-brand md:inline-flex"
+            className="hidden shrink-0 items-center gap-1.5 ops-badge-radius border border-brand/25 bg-brand/[0.09] px-2 py-[2px] ops-text-2xs font-medium leading-[1.35] text-brand md:inline-flex"
             title="GitHub Pages 在线演示 · 全部为脱敏模拟数据，支持自由切换外观与图表交互"
           >
             <span className="size-1.5 rounded-full bg-brand" aria-hidden="true" />
@@ -294,7 +294,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
           </span>
         ) : null}
         {updateAvailable ? (
-          <div className="hidden shrink-0 items-center gap-1.5 rounded-[var(--ops-badge-radius,6px)] border border-success/30 bg-success/10 px-2 py-0.5 text-[0.75rem] leading-4 text-success xl:flex">
+          <div className="hidden shrink-0 items-center gap-1.5 ops-badge-radius border border-success/30 bg-success/10 px-2 py-0.5 text-xs leading-4 text-success xl:flex">
             {updateURL ? (
               <a href={updateURL} target="_blank" rel="noopener noreferrer" className="hover:underline">
                 新版本 {latestVersion}
@@ -322,18 +322,18 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-7.5 w-full min-w-0 max-w-full shrink justify-between gap-1.5 rounded-[var(--ui-radius)] px-2 text-left text-foreground hover:bg-muted/70 sm:w-auto sm:min-w-0 sm:max-w-[250px] sm:justify-start xl:max-w-[290px]"
+                className="h-7.5 w-full min-w-0 max-w-full shrink justify-between gap-1.5 ops-radius px-2 text-left text-foreground hover:bg-muted/70 sm:w-auto sm:min-w-0 sm:max-w-[250px] sm:justify-start xl:max-w-[290px]"
                 disabled={!selectedInstance}
                 aria-label={`选择平台实例：${selectedInstance?.name ?? "读取中"}`}
               >
                 <span className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-                  <span className="hidden shrink-0 text-[0.75rem] font-normal text-muted-foreground 2xl:inline">实例</span>
+                  <span className="hidden shrink-0 text-xs font-normal text-muted-foreground 2xl:inline">实例</span>
                   {selectedInstance ? (
                     <>
                       <span className={cn("size-1.5 shrink-0 rounded-full", instanceDotClass(selectedInstance))} />
                       <span className="min-w-0 truncate text-xs font-medium">{selectedInstance.name}</span>
-                      <span className="hidden shrink-0 text-[0.75rem] text-muted-foreground 2xl:inline">{instanceTypeLabel(selectedInstance.type)}</span>
-                      <span className="shrink-0 font-mono text-[0.75rem] text-muted-foreground sm:hidden md:inline">{channels.data ? channels.data.length : "—"}</span>
+                      <span className="hidden shrink-0 text-xs text-muted-foreground 2xl:inline">{instanceTypeLabel(selectedInstance.type)}</span>
+                      <span className="shrink-0 font-mono text-xs text-muted-foreground sm:hidden md:inline">{channels.data ? channels.data.length : "—"}</span>
                     </>
                   ) : <span className="text-xs text-muted-foreground">实例</span>}
                 </span>
@@ -365,11 +365,11 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
         </div>
       )}
 
-      <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+      <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
         <Button
           variant="ghost"
           size="sm"
-          className="h-7.5 gap-2 rounded-[var(--ui-radius)] bg-muted/55 px-2.5 text-xs text-muted-foreground hover:bg-muted/85 hover:text-foreground"
+          className="h-7.5 gap-2 ops-radius bg-muted/55 px-2.5 text-xs text-muted-foreground hover:bg-muted/85 hover:text-foreground xl:mr-[8vw]"
           onClick={openCommandPalette}
           aria-label="打开命令面板"
         >
@@ -380,14 +380,14 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
           </kbd>
         </Button>
         {!globalPage ? (
-          <span className="hidden shrink-0 items-center gap-1 text-[0.75rem] text-muted-foreground 2xl:inline-flex">
+          <span className="hidden shrink-0 items-center gap-1 text-xs text-muted-foreground 2xl:inline-flex">
             <span>上次采集</span>
             <span className="text-foreground">{relativeTime(lastCollectedAt)}</span>
           </span>
         ) : null}
         <Tooltip delayDuration={200}>
           <TooltipTrigger asChild>
-            <Button variant="ghost" size="icon" className="size-8 rounded-[var(--ui-radius)]" onClick={() => void handleRefresh()} disabled={syncing} aria-label="刷新视图">
+            <Button variant="ghost" size="icon" className="size-8 ops-radius" onClick={() => void handleRefresh()} disabled={syncing} aria-label="刷新视图">
               <RefreshCw className={cn("size-3.5", syncing && "animate-spin")} />
             </Button>
           </TooltipTrigger>
@@ -400,7 +400,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
             <Button
               variant="ghost"
               size="sm"
-              className="h-7.5 gap-1.5 rounded-[var(--ui-radius)] px-2 text-xs text-foreground/85 hover:bg-muted/75 hover:text-foreground"
+              className="h-7.5 gap-1.5 ops-radius bg-brand px-2.5 text-xs font-medium text-white shadow-sm hover:bg-brand/90"
               onClick={poolPage ? openAddPool : openAddSite}
               aria-label={poolPage ? "新增监控项" : "添加实例"}
             >
@@ -415,7 +415,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
         <Tooltip delayDuration={200}>
           <TooltipTrigger asChild>
             <div
-              className="hidden h-7.5 items-center gap-1.5 px-2 text-[0.75rem] font-medium text-muted-foreground xl:inline-flex"
+              className="hidden h-7.5 items-center gap-1.5 px-2 text-xs font-medium text-muted-foreground xl:inline-flex"
               aria-label={statusText}
             >
               <span
@@ -471,7 +471,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
               type="button"
               variant="ghost"
               size="icon"
-              className="ops-theme-toggle size-8 rounded-[var(--ui-radius)]"
+              className="ops-theme-toggle size-8 ops-radius"
               onClick={() => withThemeTransition(() => setTheme(isDarkTheme ? "light" : "dark"))}
               aria-label={isDarkTheme ? "切换浅色模式" : "切换深色模式"}
             >
@@ -509,7 +509,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
             >
               <Suspense
                 fallback={
-                  <div className="ops-panel flex h-44 w-[min(376px,calc(100vw-16px))] items-center justify-center rounded-[var(--ui-panel-radius)] text-xs text-muted-foreground">
+                  <div className="ops-panel flex h-44 w-[min(376px,calc(100vw-16px))] items-center justify-center ops-panel-radius text-xs text-muted-foreground">
                     加载外观设置…
                   </div>
                 }
@@ -752,7 +752,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
                         : mainInstanceTestResult.api_error || "鉴权失败"}
                     </p>
                     {mainInstanceTestResult.capabilities ? (
-                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[11px]">
+                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5 ops-text-2xs">
                         <Badge variant="outline" className="h-5 px-1.5 text-[10px]">
                           {mainInstanceTestResult.capabilities.scoped_key ? "受限 Scope Key" : "全局 Admin Key"}
                         </Badge>
@@ -775,7 +775,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
                           健康分/防封体检 {mainInstanceTestResult.capabilities.account_health_read ? "✓" : "受限/未开启"}
                         </Badge>
                         {mainInstanceTestResult.capabilities.summary ? (
-                          <p className="w-full text-[11px] text-muted-foreground">{mainInstanceTestResult.capabilities.summary}</p>
+                          <p className="w-full ops-text-2xs text-muted-foreground">{mainInstanceTestResult.capabilities.summary}</p>
                         ) : null}
                       </div>
                     ) : null}

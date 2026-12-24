@@ -721,7 +721,7 @@ export function AutopilotInboxPanel({
   return (
     <div className="space-y-4">
       {(overview?.guard_active_vendors?.length ?? 0) > 0 ? (
-        <div className="flex flex-wrap items-center gap-2 rounded-[var(--ui-panel-radius)] border border-warning/35 bg-warning/10 px-3.5 py-2 text-xs text-warning">
+        <div className="flex flex-wrap items-center gap-2 ops-panel-radius border border-warning/35 bg-warning/10 px-3.5 py-2 text-xs text-warning">
           <ShieldCheck className="size-4 shrink-0" />
           <span>
             官方状态异常保护生效中：{overview!.guard_active_vendors!.map((v) => v.toUpperCase()).join(" / ")}（已暂停非确凿波动类误杀，仅保留成本倒挂与上游确凿失效止损）
@@ -826,7 +826,7 @@ export function AutopilotInboxPanel({
       ) : null}
 
       {/* 聚焦三页签主工作区：彻底收拢长页面，一屏掌控待办、体检矩阵与审计回滚 */}
-      <Card className="ops-surface gap-0 rounded-[var(--ui-panel-radius)] border py-0 shadow-none">
+      <Card className="ops-surface gap-0 ops-panel-radius border py-0 shadow-none">
         <CardHeader className="flex flex-col gap-3 border-b border-border/70 px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
           <Segmented
             ariaLabel="智能调控主工作区"
@@ -872,7 +872,7 @@ export function AutopilotInboxPanel({
                 className="w-44"
               />
               <Select value={pendingKind} onValueChange={(v) => setPendingKind(v as PendingKindFilter)}>
-                <SelectTrigger size="sm" className="h-8 min-w-28 rounded-[var(--ui-radius)] bg-background text-xs" aria-label="按建议类型筛选">
+                <SelectTrigger size="sm" className="h-8 min-w-28 ops-radius bg-background text-xs" aria-label="按建议类型筛选">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent align="end">
@@ -902,7 +902,7 @@ export function AutopilotInboxPanel({
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs text-danger hover:text-danger"
+                className="h-8 gap-1.5 ops-radius text-xs text-danger hover:text-danger"
                 disabled={clearingPending || pendingActions.length === 0}
                 title="清理当前全部待办建议；24 小时内不重复生成，不修改上游"
                 onClick={() => void handleClearPending()}
@@ -986,7 +986,7 @@ export function AutopilotInboxPanel({
                           <div className="flex flex-wrap items-center gap-2">
                             <span
                               className={cn(
-                                "inline-flex rounded-[var(--ui-radius)] border px-2 py-0.5 text-xs font-semibold uppercase",
+                                "inline-flex ops-radius border px-2 py-0.5 text-xs font-semibold uppercase",
                                 SEVERITY_BADGE[act.severity] ?? SEVERITY_BADGE.p2,
                               )}
                             >
@@ -994,7 +994,7 @@ export function AutopilotInboxPanel({
                             </span>
                             <span className="text-sm font-medium text-foreground">{act.kind === "real_cost_surge" ? `旧口径成本记录 · ${act.account_name || act.group_name}` : act.title}</span>
                             {isHighlighted ? (
-                              <Badge variant="outline" className="rounded-[var(--ui-radius)] border-brand/45 bg-brand/12 px-2 py-0.5 text-xs text-brand">
+                              <Badge variant="outline" className="ops-radius border-brand/45 bg-brand/12 px-2 py-0.5 text-xs text-brand">
                                 通知定位
                               </Badge>
                             ) : null}
@@ -1019,7 +1019,7 @@ export function AutopilotInboxPanel({
                             {act.kind === "real_cost_surge" ? "该记录由旧版成本偏移规则生成，不能代表当前亏损或上游涨价。新巡检取得对应客户样本后会重新分类并结案。" : act.summary}
                           </p>
                           {expanded ? (
-                            <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-[var(--ui-radius)] border border-border/60 bg-muted/25 px-3 py-2 text-xs text-muted-foreground">
+                            <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 ops-radius border border-border/60 bg-muted/25 px-3 py-2 text-xs text-muted-foreground">
                               {act.group_name ? (
                                 <span>
                                   目标分组：<strong className="font-medium text-foreground">{act.group_name}</strong>
@@ -1052,7 +1052,7 @@ export function AutopilotInboxPanel({
                             <Button
                               type="button"
                               size="sm"
-                              className="h-8 gap-1.5 rounded-[var(--ui-radius)] px-3 text-xs"
+                              className="h-8 gap-1.5 ops-radius px-3 text-xs"
                               disabled={busyActionID === act.id || overview?.write_disabled}
                               title={overview?.write_disabled ? "当前已开启 Sub2API 只读保护，暂不可执行写回" : "采纳该建议"}
                               onClick={() => void handleAction(act, "apply")}
@@ -1069,7 +1069,7 @@ export function AutopilotInboxPanel({
                                   type="button"
                                   size="sm"
                                   variant="outline"
-                                  className="h-8 gap-1.5 rounded-[var(--ui-radius)] px-3 text-xs"
+                                  className="h-8 gap-1.5 ops-radius px-3 text-xs"
                                   onClick={() => {
                                     setSupplyInitialQuery(parseActionUpstreamGroup(act))
                                     setSupplyAutoOpenGroupID(act.group_id)
@@ -1086,7 +1086,7 @@ export function AutopilotInboxPanel({
                                 asChild
                                 size="sm"
                                 variant="outline"
-                                className="h-8 gap-1.5 rounded-[var(--ui-radius)] px-3 text-xs"
+                                className="h-8 gap-1.5 ops-radius px-3 text-xs"
                               >
                                 <RouterSafeLink to={dest.to}>
                                   <ExternalLink className="size-3.5" />
@@ -1100,7 +1100,7 @@ export function AutopilotInboxPanel({
                               type="button"
                               size="sm"
                               variant="outline"
-                              className="h-8 gap-1 rounded-[var(--ui-radius)] px-2.5 text-xs text-muted-foreground hover:text-foreground"
+                              className="h-8 gap-1 ops-radius px-2.5 text-xs text-muted-foreground hover:text-foreground"
                               disabled={busyLockGroupID === act.group_id}
                               title="尊重当前手工优先级顺序，锁定后巡检不再提醒该组优先级倒挂"
                               onClick={() => {
@@ -1121,7 +1121,7 @@ export function AutopilotInboxPanel({
                             type="button"
                             size="sm"
                             variant="ghost"
-                            className="h-8 rounded-[var(--ui-radius)] px-2 text-xs text-muted-foreground"
+                            className="h-8 ops-radius px-2 text-xs text-muted-foreground"
                             disabled={busyActionID === act.id}
                             onClick={() => void handleAction(act, "dismiss")}
                             aria-label="关闭该待办"
@@ -1191,11 +1191,11 @@ export function AutopilotInboxPanel({
                             <TableCell className="whitespace-normal pl-4 align-middle">
                               <div className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-foreground">
                                 <span className="truncate" title={row.group_name}>{row.group_name}</span>
-                                <Badge variant="outline" className="rounded-[var(--ui-radius)] px-2 py-0.5 text-xs font-normal">
+                                <Badge variant="outline" className="ops-radius px-2 py-0.5 text-xs font-normal">
                                   #{row.group_id} · {row.platform}
                                 </Badge>
                                 {isHighlighted ? (
-                                  <Badge variant="outline" className="rounded-[var(--ui-radius)] border-brand/45 bg-brand/12 px-2 py-0.5 text-xs text-brand">
+                                  <Badge variant="outline" className="ops-radius border-brand/45 bg-brand/12 px-2 py-0.5 text-xs text-brand">
                                     通知定位
                                   </Badge>
                                 ) : null}
@@ -1205,7 +1205,7 @@ export function AutopilotInboxPanel({
                                     disabled={busyLockGroupID === row.group_id}
                                     onClick={() => void handleTogglePriorityLock(row.group_id, row.group_name, row.platform, false)}
                                     title="当前已锁定手工优先级顺序，点击解锁恢复倒挂检测"
-                                    className="inline-flex cursor-pointer items-center gap-1 rounded-[var(--ui-radius)] border border-border/80 bg-muted/50 px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:border-brand/45 hover:text-foreground"
+                                    className="inline-flex cursor-pointer items-center gap-1 ops-radius border border-border/80 bg-muted/50 px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:border-brand/45 hover:text-foreground"
                                   >
                                     <Lock className="size-3" />
                                     编排已锁定
@@ -1250,7 +1250,7 @@ export function AutopilotInboxPanel({
                             <TableCell className="text-center align-middle tabular-nums">
                               <span
                                 className={cn(
-                                  "inline-flex rounded-[var(--ui-radius)] border px-2.5 py-0.5 text-xs font-semibold",
+                                  "inline-flex ops-radius border px-2.5 py-0.5 text-xs font-semibold",
                                   row.single_provider_risk
                                     ? "border-danger/40 bg-danger/10 text-danger"
                                     : "border-success/40 bg-success/10 text-success",
@@ -1299,7 +1299,7 @@ export function AutopilotInboxPanel({
                                         type="button"
                                         size="sm"
                                         variant="outline"
-                                        className="h-6 gap-1 rounded-[var(--ui-radius)] px-2 text-xs text-muted-foreground hover:text-foreground"
+                                        className="h-6 gap-1 ops-radius px-2 text-xs text-muted-foreground hover:text-foreground"
                                         disabled={busyLockGroupID === row.group_id}
                                         onClick={() => void handleTogglePriorityLock(row.group_id, row.group_name, row.platform, true)}
                                       >
@@ -1362,13 +1362,13 @@ export function AutopilotInboxPanel({
                     <div key={ev.id} className="flex flex-col gap-1 px-4 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between">
                       <div className="min-w-0 space-y-0.5">
                         <div className="flex flex-wrap items-center gap-2">
-                          <Badge variant="outline" className="px-1.5 py-0 text-[0.75rem]">故障避险 · {ev.action}</Badge>
+                          <Badge variant="outline" className="px-1.5 py-0 text-xs">故障避险 · {ev.action}</Badge>
                           <span className="font-medium text-foreground">{ev.account_name || `#${ev.account_id}`}</span>
                           <span className="text-muted-foreground">{relativeTime(ev.created_at)}</span>
                         </div>
                         <p className="text-muted-foreground">{ev.reason || `优先级 ${ev.previous_priority} → ${ev.target_priority}`}</p>
                       </div>
-                      <Badge variant="outline" className="shrink-0 text-[0.75rem]">{ev.mode === "observe" ? "演练" : "已生效"}</Badge>
+                      <Badge variant="outline" className="shrink-0 text-xs">{ev.mode === "observe" ? "演练" : "已生效"}</Badge>
                     </div>
                   ))}
                 </div>
@@ -1384,7 +1384,7 @@ export function AutopilotInboxPanel({
                     <div key={ev.id} className="flex flex-col gap-1 px-4 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between">
                       <div className="min-w-0 space-y-0.5">
                         <div className="flex flex-wrap items-center gap-2">
-                          <Badge variant="outline" className="px-1.5 py-0 text-[0.75rem]">自动调价 · {ev.action}</Badge>
+                          <Badge variant="outline" className="px-1.5 py-0 text-xs">自动调价 · {ev.action}</Badge>
                           <span className="font-medium text-foreground">{ev.group_name || `分组 #${ev.group_id}`}</span>
                           <span className="font-mono tabular-nums text-muted-foreground">{ev.previous_rate}× → {ev.new_rate}×</span>
                           <span className="text-muted-foreground">{relativeTime(ev.created_at)}</span>
@@ -1410,7 +1410,7 @@ export function AutopilotInboxPanel({
                     <div key={act.id} className="flex flex-col gap-2.5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <Badge variant="outline" className="rounded-[var(--ui-radius)] px-2 py-0.5 text-xs">
+                          <Badge variant="outline" className="ops-radius px-2 py-0.5 text-xs">
                             {act.status === "resolved"
                               ? "已自动结案"
                               : act.status === "applying"
@@ -1446,7 +1446,7 @@ export function AutopilotInboxPanel({
                           type="button"
                           size="sm"
                           variant="outline"
-                          className="h-8 shrink-0 gap-1.5 rounded-[var(--ui-radius)] px-2.5 text-xs"
+                          className="h-8 shrink-0 gap-1.5 ops-radius px-2.5 text-xs"
                           disabled={busyActionID === act.id || overview?.write_disabled}
                           onClick={() => void handleAction(act, "rollback")}
                         >
