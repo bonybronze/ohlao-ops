@@ -114,21 +114,21 @@ export function WorkspaceSidebar() {
 
   return (
     <Sidebar variant="sidebar" collapsible="icon" className="ops-workspace-sidebar">
-      <SidebarHeader className="h-12 shrink-0 flex-row items-center justify-between gap-2 border-b border-sidebar-border px-3.5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
-        <div className="flex min-w-0 items-center gap-2 group-data-[collapsible=icon]:justify-center">
+      <SidebarHeader className="h-14 shrink-0 flex-row items-center justify-between gap-2 border-b border-sidebar-border px-3.5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
+        <div className="flex min-w-0 items-center gap-2.5 group-data-[collapsible=icon]:justify-center">
           <Link to="/" className="shrink-0" onClick={() => setOpenMobile(false)} aria-label={`${appTitle} 工作台`}>
-            <span className="ops-brand-mark" aria-hidden="true">
-              <svg viewBox="0 0 16 16" fill="none" className="size-3.5" aria-hidden="true">
+            <span className="ops-brand-mark ops-brand-mark-lg" aria-hidden="true">
+              <svg viewBox="0 0 16 16" fill="none" className="size-[18px]" aria-hidden="true">
                 <rect x="2" y="9" width="2.5" height="5" rx="0.75" fill="currentColor" opacity="0.65" />
                 <rect x="6.75" y="5" width="2.5" height="9" rx="0.75" fill="currentColor" />
                 <rect x="11.5" y="2" width="2.5" height="12" rx="0.75" fill="currentColor" opacity="0.85" />
               </svg>
             </span>
           </Link>
-          <div className="flex min-w-0 items-center gap-2 group-data-[collapsible=icon]:hidden">
+          <div className="flex min-w-0 flex-col items-start justify-center gap-0.5 group-data-[collapsible=icon]:hidden">
             <Link
               to="/"
-              className="truncate text-[0.875rem] font-semibold tracking-[-0.02em] text-foreground hover:text-foreground/85"
+              className="truncate text-[1.0625rem] font-bold leading-none tracking-[-0.02em] text-foreground hover:text-foreground/85"
               onClick={() => setOpenMobile(false)}
             >
               {appTitle}
@@ -138,7 +138,7 @@ export function WorkspaceSidebar() {
               onClick={handleCheckVersion}
               disabled={checkingVersion}
               title="点击检测更新"
-              className="inline-flex cursor-pointer items-center gap-1 ops-badge-radius border border-border/75 bg-muted/55 px-1.5 py-0.5 font-mono text-[0.65rem] font-medium leading-none text-muted-foreground transition-colors hover:border-[var(--ops-state-hover-border)] hover:text-foreground disabled:opacity-60"
+              className="inline-flex cursor-pointer items-center gap-1 font-mono text-[0.65rem] font-medium leading-none text-muted-foreground transition-colors hover:text-foreground disabled:opacity-60"
             >
               <span className="size-1.5 shrink-0 rounded-full bg-success" aria-hidden="true" />
               <span>

@@ -869,6 +869,13 @@
     box-shadow: none;
   }
 
+  /* 侧栏品牌区大号 LOGO（登录页保持原尺寸） */
+  .ops-brand-mark-lg {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+  }
+
   .ops-navigation-link {
     position: relative;
     min-height: 2.0625rem;
