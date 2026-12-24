@@ -44,6 +44,12 @@ describe('visual weight token ladder', () => {
     expect(globalsCss).not.toContain('rgba(255,205,170')
   })
 
+  it('prevents chalk-white wireframe borders in dark mode across ios/glass designs', () => {
+    expect(globalsCss).toContain("html.ui-theme.dark[data-ui-design='ios']")
+    expect(globalsCss).toContain('--ops-style-border:rgba(255,255,255,.075)')
+    expect(globalsCss).toContain('0 0 0 1px rgba(0,0,0,.45)')
+  })
+
   it('keeps solid status pills on solid tokens (white text contrast)', () => {
     expect(globalsCss).toContain('.ops-status-solid-danger { background: var(--ops-status-danger-solid); color: #ffffff; }')
     expect(globalsCss).not.toContain('--danger:#d92d20')

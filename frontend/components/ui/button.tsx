@@ -13,9 +13,9 @@ const buttonVariants = cva(
         destructive:
           'bg-destructive text-white hover:bg-destructive/92 focus-visible:ring-destructive/25 dark:focus-visible:ring-destructive/40 dark:bg-destructive/85',
         outline:
-          'border border-[color-mix(in_srgb,var(--ops-text-default)_24%,transparent)] bg-[var(--ops-surface-raised)] font-semibold text-[var(--ops-text-strong)] shadow-[var(--ops-shadow-control)] hover:border-[color-mix(in_srgb,var(--ops-text-default)_36%,transparent)] hover:bg-[color-mix(in_srgb,var(--ops-surface-raised)_86%,var(--ui-accent)_14%)]',
+          'border border-[color-mix(in_srgb,var(--ops-text-default)_20%,transparent)] bg-[var(--ops-surface-raised)] font-semibold text-[var(--ops-text-strong)] shadow-[var(--ops-shadow-control)] hover:border-[color-mix(in_srgb,var(--ops-text-default)_32%,transparent)] hover:bg-[color-mix(in_srgb,var(--ops-surface-raised)_86%,var(--ui-accent)_14%)] dark:border-white/[0.09] dark:bg-white/[0.05] dark:hover:border-white/[0.15] dark:hover:bg-white/[0.09]',
         secondary:
-          'border border-[color-mix(in_srgb,var(--ops-text-default)_20%,transparent)] bg-[var(--ops-surface-raised)] font-semibold text-[var(--ops-text-strong)] shadow-[var(--ops-shadow-control)] hover:bg-[color-mix(in_srgb,var(--ops-surface-raised)_86%,var(--ui-accent)_14%)]',
+          'border border-[color-mix(in_srgb,var(--ops-text-default)_16%,transparent)] bg-[var(--ops-surface-raised)] font-semibold text-[var(--ops-text-strong)] shadow-[var(--ops-shadow-control)] hover:bg-[color-mix(in_srgb,var(--ops-surface-raised)_86%,var(--ui-accent)_14%)] dark:border-white/[0.08] dark:bg-white/[0.05] dark:hover:border-white/[0.14] dark:hover:bg-white/[0.09]',
         ghost:
           'hover:bg-[var(--ops-state-hover)] hover:text-foreground dark:hover:bg-[var(--ops-state-hover)]',
         link: 'text-primary underline-offset-4 hover:underline',
