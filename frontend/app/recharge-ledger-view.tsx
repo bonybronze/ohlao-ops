@@ -362,6 +362,7 @@ export function RechargeLedgerView({
               value={range}
               onValueChange={setRange}
               options={RANGE_OPTIONS}
+              primaryValues={["today", "7d", "30d"]}
               ariaLabel="充值账时间范围"
             />
             {range === "custom" ? (
