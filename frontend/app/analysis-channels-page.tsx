@@ -271,6 +271,7 @@ export default function AnalysisChannelsPage() {
               onChange={setSearchQuery}
               placeholder="搜索渠道名…"
               ariaLabel="搜索渠道名"
+              suggestions={allRows.map((item) => item.channel_name).filter(Boolean)}
               className="w-44"
             />
             <label className="flex items-center gap-1.5 ops-radius border border-border/70 bg-background px-2.5 py-1 text-xs text-muted-foreground">

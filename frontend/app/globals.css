@@ -2172,6 +2172,32 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
     min-height: 44px;
     margin: auto;
   }
+  /* 触控扩区铺开：粗指针下所有按钮/可点行最小 40px 高，导航菜单 44px */
+  button:not(.ops-share-seg),
+  [role="button"],
+  [role="menuitem"],
+  [role="tab"],
+  input[type="checkbox"],
+  input[type="radio"] {
+    min-height: 40px;
+  }
+  nav button,
+  nav a,
+  [role="menuitem"] {
+    min-height: 44px;
+  }
+  /* 表格内小钮不撑高行：用扩区伪元素补足点按面 */
+  td button,
+  th button {
+    position: relative;
+    min-height: 32px;
+  }
+  td button::after,
+  th button::after {
+    content: "";
+    position: absolute;
+    inset: -6px -4px;
+  }
 }
 
 /* ============================================================

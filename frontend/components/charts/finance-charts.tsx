@@ -14,6 +14,7 @@ import {
   type LiveSpreadPoint,
 } from "@/components/charts/kinetic"
 import { money } from "@/lib/format"
+import { setChartHighlight, useChartHighlight } from "@/lib/chart-highlight"
 
 export interface FinanceDailyPoint {
   date: string
@@ -182,6 +183,7 @@ export const ChannelCompareBarChart = memo(function ChannelCompareBarChart({
 }) {
   const [expanded, setExpanded] = useState(false)
   const [active, setActive] = useState<number | null>(null)
+  const highlighted = useChartHighlight()
   const limit = 6
   const visible = expanded ? data : data.slice(0, limit)
   const max = Math.max(1, ...data.map((d) => Math.max(d.primary, d.secondary)))
@@ -215,8 +217,12 @@ export const ChannelCompareBarChart = memo(function ChannelCompareBarChart({
               const marginL = Math.min(barW, tickL)
               const marginW = Math.abs(barW - tickL)
               return (
-                <li key={`${d.name}-${i}`}>
+                <li key={`${d.name}-${i}`} style={{ opacity: highlighted && highlighted !== d.name ? 0.38 : 1 }} className="transition-opacity">
                   <button type="button" onClick={() => setActive(active === i ? null : i)}
+                    onPointerEnter={() => setChartHighlight(d.name)}
+                    onPointerLeave={() => setChartHighlight(null)}
+                    onFocus={() => setChartHighlight(d.name)}
+                    onBlur={() => setChartHighlight(null)}
                     className="grid w-full grid-cols-[minmax(96px,150px)_1fr_auto] items-center gap-3 py-2 text-left">
                     <span className="min-w-0">
                       <span className="block truncate text-xs font-medium text-foreground">{d.name}</span>

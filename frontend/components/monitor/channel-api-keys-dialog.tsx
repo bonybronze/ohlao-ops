@@ -1,5 +1,6 @@
 "use client"
 
+import { deferredDelete } from "@/lib/undo-stack"
 import { useEffect, useId, useState, type FormEvent } from "react"
 import { Loader2, Pencil, Plus, Trash2 } from "lucide-react"
 import { toast } from "sonner"
@@ -434,14 +435,11 @@ export function ChannelAPIKeysDialog({
       destructive: true,
     })
     if (!ok) return
-    try {
-      await apiFetch(`/channels/${channel.id}/api-keys/${key.id}`, { method: "DELETE" })
-      toast.success("密钥已删除")
-      reload()
-    } catch (e) {
-      const err = e as Error
-      toast.error(err.message || "删除密钥失败")
-    }
+    deferredDelete({
+      label: "密钥已删除",
+      execute: async () => { await apiFetch(`/channels/${channel.id}/api-keys/${key.id}`, { method: "DELETE" }) },
+      onDone: () => reload(),
+    })
   }
 
   const description = channel

@@ -1,3 +1,4 @@
+import { deferredDelete } from "@/lib/undo-stack"
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { toast } from "sonner"
@@ -327,19 +328,11 @@ export default function SettingsPage() {
       destructive: true,
     })
     if (!ok) return
-    setBusyNotificationID(channel.id)
-    try {
-      await apiFetch(`/notifications/channels/${channel.id}`, {
-        method: "DELETE",
-      })
-      toast.success(`已删除 ${channel.name}`)
-      refreshGlobal()
-      void notifications.refetch()
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "删除失败")
-    } finally {
-      setBusyNotificationID(null)
-    }
+    deferredDelete({
+      label: `已删除 ${channel.name}`,
+      execute: async () => { await apiFetch(`/notifications/channels/${channel.id}`, { method: "DELETE" }) },
+      onDone: () => { refreshGlobal(); void notifications.refetch() },
+    })
   }
 
   async function handleTestNotification(channel: NotificationChannel) {
@@ -373,17 +366,11 @@ export default function SettingsPage() {
       destructive: true,
     })
     if (!ok) return
-    setBusyCaptchaID(item.id)
-    try {
-      await apiFetch(`/captcha-configs/${item.id}`, { method: "DELETE" })
-      toast.success(`已删除 ${item.name}`)
-      refreshGlobal()
-      void captchas.refetch()
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "删除失败")
-    } finally {
-      setBusyCaptchaID(null)
-    }
+    deferredDelete({
+      label: `已删除 ${item.name}`,
+      execute: async () => { await apiFetch(`/captcha-configs/${item.id}`, { method: "DELETE" }) },
+      onDone: () => { refreshGlobal(); void captchas.refetch() },
+    })
   }
 
   async function handleRefreshCaptchaBalance(item: CaptchaConfig) {

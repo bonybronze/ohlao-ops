@@ -1,5 +1,6 @@
 "use client"
 
+import { deferredDelete } from "@/lib/undo-stack"
 import { useState, type FormEvent } from "react"
 import { Plus, ReceiptText, Trash2 } from "lucide-react"
 import { toast } from "sonner"
@@ -102,17 +103,11 @@ export function ExternalCostsDrawer({
       destructive: true,
     })
     if (!ok) return
-    setDeletingID(item.id)
-    try {
-      await apiFetch(`/ohlao/business-external-costs/${item.id}`, { method: "DELETE" })
-      query.refetch()
-      onChanged?.()
-      toast.success("已删除该笔外购成本")
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "删除失败")
-    } finally {
-      setDeletingID(null)
-    }
+    deferredDelete({
+      label: "已删除该笔外购成本",
+      execute: async () => { await apiFetch(`/ohlao/business-external-costs/${item.id}`, { method: "DELETE" }) },
+      onDone: () => { query.refetch(); onChanged?.() },
+    })
   }
 
   return (

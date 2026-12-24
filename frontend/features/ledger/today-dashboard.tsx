@@ -40,6 +40,8 @@ import {
 import { BusinessFinanceMetric } from "@/features/operations/ui-controls"
 import { ChannelCompareBarChart } from "@/components/charts/finance-charts"
 import { UiShareBar } from "@/components/charts/kinetic"
+import { setChartHighlight, useChartHighlight } from "@/lib/chart-highlight"
+import { useColumnWidths } from "@/lib/use-column-widths"
 
 export function OwnedPoolFinancePanel({
   sites,
@@ -613,6 +615,14 @@ export function TodayOperationsDashboard({
   const profit = billing?.today_profit ?? (customerIncome - upstreamDeduction)
   const { costNotice, profitRate } = todayMargin(billing, businessChannels)
   const issueCount = rows.filter((item) => isBusinessCostUnverified(item) || item.actual_cost > item.billed_cost).length
+  const highlightedChannel = useChartHighlight()
+  const { widths: colWidths, startResize, resetWidths } = useColumnWidths("today-channels", {
+    channel: 240, billed: 140, actual: 140, rate: 130, admin: 140, status: 170,
+  })
+  const [metricOrder, setMetricOrder] = useState<string[]>(() => {
+    try { return JSON.parse(localStorage.getItem("ohlao-ops:today-metric-order") ?? "[]") as string[] } catch { return [] }
+  })
+  const [dragMetric, setDragMetric] = useState<string | null>(null)
 
   const metrics = [
     { label: "今日收入", value: money(customerIncome), hint: "外部客户按量扣费", danger: false, warn: false },
@@ -633,8 +643,26 @@ export function TodayOperationsDashboard({
       {/* 次级果冻双层经营口径摘要条：采用 OHLao Craft UI v1.28.0 UiCraftCard (gelatin) */}
       <UiCraftCard surface="gelatin" feel="fluid">
         <div className="grid grid-cols-2 divide-x divide-y divide-border/65 lg:grid-cols-3 xl:grid-cols-5 xl:divide-y-0">
-          {metrics.map((metric) => (
-            <div key={metric.label} className="px-4 py-2.5">
+          {[...metrics].sort((a, b) => {
+            const ia = metricOrder.indexOf(a.label); const ib = metricOrder.indexOf(b.label)
+            return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib)
+          }).map((metric) => (
+            <div key={metric.label} draggable title="拖拽排序"
+              onDragStart={() => setDragMetric(metric.label)}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={() => {
+                if (!dragMetric || dragMetric === metric.label) return
+                const labels = [...metrics].sort((a, b) => {
+                  const ia = metricOrder.indexOf(a.label); const ib = metricOrder.indexOf(b.label)
+                  return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib)
+                }).map((m) => m.label)
+                const from = labels.indexOf(dragMetric); const to = labels.indexOf(metric.label)
+                labels.splice(to, 0, labels.splice(from, 1)[0])
+                setMetricOrder(labels)
+                try { localStorage.setItem("ohlao-ops:today-metric-order", JSON.stringify(labels)) } catch { /* ignore */ }
+                setDragMetric(null)
+              }}
+              className={cn("cursor-grab px-4 py-2.5 active:cursor-grabbing", dragMetric === metric.label && "opacity-40")}>
               <p className="ops-text-2xs text-muted-foreground">{metric.label}</p>
               <p
                 className={cn(
@@ -741,15 +769,26 @@ export function TodayOperationsDashboard({
       </div>
 
       <div className="overflow-hidden ops-panel-radius border border-border/80 bg-card">
-        <Table className="min-w-[920px]">
+        <Table className="min-w-[920px] table-fixed">
+          <colgroup>
+            <col style={{ width: colWidths.channel }} /><col style={{ width: colWidths.billed }} />
+            <col style={{ width: colWidths.actual }} /><col style={{ width: colWidths.rate }} />
+            <col style={{ width: colWidths.admin }} /><col style={{ width: colWidths.status }} />
+          </colgroup>
           <TableHeader className="bg-muted/25">
             <TableRow className="border-border/65 hover:bg-transparent">
-              <TableHead className="pl-4 text-[11.5px] font-medium text-muted-foreground">渠道</TableHead>
-              <TableHead className="text-right text-[11.5px] font-medium text-muted-foreground">客户扣费</TableHead>
-              <TableHead className="text-right text-[11.5px] font-medium text-muted-foreground">渠道扣款</TableHead>
-              <TableHead className="text-right text-[11.5px] font-medium text-muted-foreground">预估毛利率</TableHead>
-              <TableHead className="text-right text-[11.5px] font-medium text-muted-foreground">管理员使用</TableHead>
-              <TableHead className="pr-4 text-right text-[11.5px] font-medium text-muted-foreground">状态</TableHead>
+              {([
+                ["channel", "渠道", "pl-4 text-left"], ["billed", "客户扣费", "text-right"],
+                ["actual", "渠道扣款", "text-right"], ["rate", "预估毛利率", "text-right"],
+                ["admin", "管理员使用", "text-right"], ["status", "状态", "pr-4 text-right"],
+              ] as const).map(([colKey, label, align]) => (
+                <TableHead key={colKey} className={cn("relative text-[11.5px] font-medium text-muted-foreground", align)}>
+                  {label}
+                  <span role="separator" aria-label={`拖拽调整${label}列宽，双击重置`} title="拖拽调整列宽 · 双击重置"
+                    onPointerDown={(e) => startResize(colKey, e)} onDoubleClick={resetWidths}
+                    className="absolute inset-y-0 right-0 w-2 cursor-col-resize touch-none hover:bg-[var(--ops-state-hover)]" />
+                </TableHead>
+              ))}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -767,7 +806,12 @@ export function TodayOperationsDashboard({
                       ? "倒挂"
                       : "正常"
               return (
-                <TableRow key={`today-${item.channel_id}`} className="border-border/55 transition-colors hover:bg-[var(--ops-state-hover)]">
+                <TableRow key={`today-${item.channel_id}`}
+                  onPointerEnter={() => setChartHighlight(item.channel_name)}
+                  onPointerLeave={() => setChartHighlight(null)}
+                  className={cn("border-border/55 transition-[background-color,opacity] hover:bg-[var(--ops-state-hover)]",
+                    highlightedChannel === item.channel_name && "bg-[var(--ops-state-hover)]",
+                    highlightedChannel && highlightedChannel !== item.channel_name && "opacity-45")}>
                   <TableCell className="pl-4">
                     <p className="text-[13px] font-medium text-foreground">{item.channel_name}</p>
                     <p className="mt-0.5 ops-text-2xs text-muted-foreground">{channelTypeLabel(item.channel_type as ChannelType)}</p>

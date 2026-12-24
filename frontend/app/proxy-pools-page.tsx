@@ -1,5 +1,6 @@
 "use client"
 
+import { deferredDelete } from "@/lib/undo-stack"
 import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 import { Pencil, Plus, RefreshCw, Router, Trash2, Wifi } from "lucide-react"
@@ -73,17 +74,11 @@ export default function ProxyPoolsPage({ embedded = false }: { embedded?: boolea
       destructive: true,
     })
     if (!ok) return
-    setDeletingID(`pool:${pool.id}`)
-    try {
-      await apiFetch(`/proxy-pools/${pool.id}`, { method: "DELETE" })
-      toast.success("代理池已删除")
-      if (activePoolID === pool.id) setActivePoolID(null)
-      void pools.refetch()
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "删除失败")
-    } finally {
-      setDeletingID(null)
-    }
+    deferredDelete({
+      label: "代理池已删除",
+      execute: async () => { await apiFetch(`/proxy-pools/${pool.id}`, { method: "DELETE" }) },
+      onDone: () => { if (activePoolID === pool.id) setActivePoolID(null); void pools.refetch() },
+    })
   }
 
   async function deleteOutlet(outlet: ProxyOutlet) {
@@ -94,16 +89,11 @@ export default function ProxyPoolsPage({ embedded = false }: { embedded?: boolea
       destructive: true,
     })
     if (!ok) return
-    setDeletingID(`outlet:${outlet.id}`)
-    try {
-      await apiFetch(`/proxy-outlets/${outlet.id}`, { method: "DELETE" })
-      toast.success("出口已删除")
-      void pools.refetch()
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "删除失败")
-    } finally {
-      setDeletingID(null)
-    }
+    deferredDelete({
+      label: "出口已删除",
+      execute: async () => { await apiFetch(`/proxy-outlets/${outlet.id}`, { method: "DELETE" }) },
+      onDone: () => void pools.refetch(),
+    })
   }
 
   const totalOutlets = list.reduce((acc, p) => acc + (p.outlets?.length ?? 0), 0)

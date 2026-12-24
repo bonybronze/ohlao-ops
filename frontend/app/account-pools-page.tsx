@@ -1,5 +1,6 @@
 ﻿"use client"
 
+import { deferredDelete } from "@/lib/undo-stack"
 import { useCallback, useMemo, useState } from "react"
 import { toast } from "sonner"
 import { CheckCircle2, Database, Layers3, Plus, SlidersHorizontal } from "lucide-react"
@@ -97,16 +98,11 @@ export default function AccountPoolsPage() {
       destructive: true,
     })
     if (!ok) return
-    setDeleting(site.id)
-    try {
-      await apiFetch(`/owned-sites/${site.id}`, { method: "DELETE" })
-      toast.success("号池入口已删除")
-      void refreshLocalData()
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "删除失败")
-    } finally {
-      setDeleting(null)
-    }
+    deferredDelete({
+      label: "号池入口已删除",
+      execute: async () => { await apiFetch(`/owned-sites/${site.id}`, { method: "DELETE" }) },
+      onDone: () => void refreshLocalData(),
+    })
   }
 
   const isBusy = manualRefreshing || runtime.loading || scheduler.loading || ownedSites.loading
