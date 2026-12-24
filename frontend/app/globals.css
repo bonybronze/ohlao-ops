@@ -3201,3 +3201,46 @@ html.ui-theme.dark[data-ops-base] .ops-shell .ui-craft-card-inner{
   background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.012) 42%,transparent),var(--ops-panel);
   border:1px solid var(--ops-base-border);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 18px 38px -22px rgba(0,0,0,.72)}
+
+/* 顶栏跟随主题（2026-12-24 用户复测仍不跟随，深查根因）：
+   1) ios/glass/liquid-glass 设计下 --ops-glass-bg 带 !important 压过
+      氛围胶囊规则，顶栏/侧栏实际吃的是玻璃变量不是胶囊渐变；
+   2) --card/--ops-panel 被氛围定版写死（#fffefb/#20232c），
+      切设计/调色主题时 --ui-surface 变了、顶栏颜色不变。
+   修法：面板/底色/玻璃变量全部由主题 token（--ui-surface/--ui-canvas/
+   --ui-accent）派生，只掺一层氛围暖调；浅深与各设计/调色整套一起换。 */
+html.ui-theme[data-ops-base='ambient']{
+  --ops-panel:color-mix(in srgb,var(--ui-surface) 90%,#fff3df);
+  --ops-panel-side:color-mix(in srgb,var(--ui-surface) 94%,#f3ead9);
+  --ops-base:color-mix(in srgb,var(--ui-canvas) 60%,#f2efe9);
+  --background:var(--ops-base); --card:var(--ops-panel); --sidebar:var(--ops-panel-side);
+  --ops-glass-bg:linear-gradient(180deg,
+    color-mix(in srgb,var(--ops-panel) 74%,transparent),
+    color-mix(in srgb,var(--ops-panel) 54%,transparent));
+  --ops-glass-edge:color-mix(in srgb,var(--ops-panel) 55%,var(--foreground) 14%)}
+html.ui-theme.dark[data-ops-base='ambient']{
+  --ops-panel:color-mix(in srgb,var(--ui-surface) 93%,#ffffff 7%);
+  --ops-panel-side:color-mix(in srgb,var(--ui-surface) 96%,#ffffff 4%);
+  --ops-base:color-mix(in srgb,var(--ui-canvas) 76%,#12141a);
+  --background:var(--ops-base); --card:var(--ops-panel); --sidebar:var(--ops-panel-side);
+  --ops-glass-bg:linear-gradient(180deg,
+    color-mix(in srgb,var(--ops-panel) 84%,transparent),
+    color-mix(in srgb,var(--ops-panel) 70%,transparent));
+  --ops-glass-edge:color-mix(in srgb,var(--ops-panel) 62%,#ffffff 20%)}
+/* 氛围光晕改由主题 accent 派生，换调色时底色一起换，不再写死蓝/桃/薄荷 */
+html.ui-theme[data-ops-base='ambient'] .ops-shell{
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E"),
+    radial-gradient(52rem 30rem at 88% -8%, color-mix(in srgb,var(--ui-accent) 30%,transparent), transparent 62%),
+    radial-gradient(46rem 28rem at -6% 6%, rgba(255,205,170,.42), transparent 60%),
+    radial-gradient(50rem 32rem at 55% 112%, color-mix(in srgb,var(--ui-accent) 20%,transparent), transparent 62%),
+    radial-gradient(34rem 22rem at 96% 78%, color-mix(in srgb,var(--ui-accent) 16%,transparent), transparent 60%),
+    linear-gradient(180deg,color-mix(in srgb,var(--ops-base) 88%,#ffffff),var(--ops-base))}
+html.ui-theme.dark[data-ops-base='ambient'] .ops-shell{
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E"),
+    radial-gradient(54rem 30rem at 86% -10%, color-mix(in srgb,var(--ui-accent) 30%,transparent), transparent 62%),
+    radial-gradient(44rem 26rem at -4% 0%, rgba(214,140,84,.16), transparent 60%),
+    radial-gradient(48rem 30rem at 58% 114%, color-mix(in srgb,var(--ui-accent) 18%,transparent), transparent 62%),
+    radial-gradient(32rem 20rem at 98% 72%, color-mix(in srgb,var(--ui-accent) 14%,transparent), transparent 60%),
+    linear-gradient(180deg,color-mix(in srgb,var(--ops-base) 86%,#ffffff 6%),var(--ops-base))}
