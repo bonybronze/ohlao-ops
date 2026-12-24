@@ -260,7 +260,7 @@ export function SettingsSchedulerSection({
                     </Badge>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    为消除双头配置冲突，倍率守卫、自动调价、故障避险（自适应健康阈值）与成本提权均已统一收口至「智能调控」实时生效。
+                    相关开关已统一到「智能调控」。
                   </p>
                 </div>
                 <Button asChild variant="outline" size="sm" className="h-8 shrink-0 gap-1.5 text-xs">

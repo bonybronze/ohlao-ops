@@ -112,7 +112,7 @@ export default function ProxyPoolsPage({ embedded = false }: { embedded?: boolea
               出站代理池管理
             </h3>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              统一管理 Resin 与自定义出站代理池，执行连通测速与节点占用观测
+              代理池测速与占用观测。
             </p>
           </div>
           <div className="flex items-center gap-2">

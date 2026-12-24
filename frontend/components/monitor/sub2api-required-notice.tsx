@@ -22,7 +22,7 @@ export function Sub2APIRequiredNotice({
         <div className="space-y-1">
           <h2 className="text-base font-semibold text-foreground">{`${feature}需接入主站数据源`}</h2>
           <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">
-            {description || "当前为「纯上游监控模式」；接入 Sub2API 主站或添加 NewAPI 实例后即可解锁对应联动能力。"}
+            {description || "纯上游模式，接入主站解锁联动。"}
           </p>
         </div>
         <div className="flex flex-wrap items-center justify-center gap-2">

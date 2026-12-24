@@ -121,7 +121,7 @@ export function ExternalCostsDrawer({
               <Badge variant="outline" className="ml-1 text-xs">{rangeLabel || range}</Badge>
             </DialogTitle>
             <DialogDescription>
-              记录号池买号费、代理 IP、服务器或人工分摊等外购成本，并在历史日结时自动带入核减参考。
+              买号/代理/服务器等外购成本，日结自动带入。
             </DialogDescription>
           </DialogHeader>
 

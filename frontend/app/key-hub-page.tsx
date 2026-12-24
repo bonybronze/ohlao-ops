@@ -26,7 +26,7 @@ export default function KeyHubPage() {
     <div className="space-y-4">
       {!isMainInstance || !sub2Connected ? (
         <div className="ops-radius border border-brand/25 bg-brand/5 px-3 py-2 text-xs text-muted-foreground">
-          {selectedInstanceID?.startsWith("site:") ? "只展示本站上游密钥。进入智能调控，按 NewAPI 销售组复用 Key、接入备用渠道或审批放量。" : "当前可盘点上游密钥、额度与失效状态。"}
+          {selectedInstanceID?.startsWith("site:") ? "仅本站密钥；复用/接入/放量去智能调控。" : "当前可盘点上游密钥、额度与失效状态。"}
         </div>
       ) : null}
       <PageHeader

@@ -1157,12 +1157,12 @@ function ChannelKeyWorkspace() {
               <>
                 在此管理上游密钥，支持直接在行尾点击「关联」认领已有 NewAPI 渠道或一键推送新建渠道；如需按销售组批量审批补位，也可前往智能调控选择销售组并核对货源。
                 {workspace?.newapi_source_mode === "hybrid" ? (
-                  <span className="ml-1.5 font-medium text-success">已启用 Admin API + PostgreSQL 只读双通道（支持全自动匹配与一键推送）。</span>
+                  <span className="ml-1.5 font-medium text-success">双通道已开：自动匹配 + 一键推送。</span>
                 ) : workspace?.newapi_source_mode === "db" ? (
-                  <span className="ml-1.5 font-medium text-success">已启用 PostgreSQL 只读自动匹配（补充 Admin API 可解锁一键推送新建渠道）。</span>
+                  <span className="ml-1.5 font-medium text-success">PG 自动匹配已开；补 Admin API 可一键推送。</span>
                 ) : workspace?.newapi_key_read_blocked ? (
                   <span className="ml-1.5 text-foreground/80">
-                    当前 NewAPI 禁止 Admin API 直读 Key，可在实例设置补充 PostgreSQL 只读 DSN 开启全自动匹配。
+                    补 PG 只读 DSN 可开启全自动匹配。
                   </span>
                 ) : null}
               </>
@@ -1259,7 +1259,7 @@ function ChannelKeyWorkspace() {
       {isMainInstance && workspace && !workspace.sub2api_connected ? (
         <div className="flex items-center gap-2 ops-radius border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning">
           <AlertTriangle className="size-4 shrink-0" />
-          <span>当前未连接 Sub2API 数据库，仅展示上游密钥与倍率；配置主站数据库连接后即可自动关联我方账号与分组。</span>
+          <span>未连主站库，仅展示密钥与倍率。</span>
         </div>
       ) : isMainInstance && workspace && !workspace.can_write && workspace.write_disabled_reason ? (
         <div className="flex items-center gap-2 ops-radius border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning">
@@ -1272,7 +1272,7 @@ function ChannelKeyWorkspace() {
         <EmptyState
           icon={KeyRound}
           title={`${selectedChannelObj.name} 暂不支持远程密钥管理`}
-          description="当前渠道类型仅提供开放 API 余额或模型目录采集，上游站点未暴露密钥增删查改接口；请选择 Sub2API、NewAPI 或支持管理密钥的第三方中转渠道。"
+          description="该渠道无密钥管理接口，换 Sub2API/NewAPI/支持管理密钥的渠道。"
           action={
             channelList.some(channelSupportsKeyManagement) ? (
               <Button

@@ -89,7 +89,7 @@ export function DailyAccountingDraftDialog({
             {draft?.mode === "create" ? "确认每日账目" : draft?.mode === "edit" ? "修改已结账日账" : "查看已结账日账"}
           </DialogTitle>
           <DialogDescription className="sr-only">
-            核对并确认单日客户收入、渠道成本、外购成本、管理员成本和渠道明细。
+            确认当日收入、成本与明细。
           </DialogDescription>
         </DialogHeader>
         {draft ? (

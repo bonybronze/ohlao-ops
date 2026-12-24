@@ -164,7 +164,7 @@ export default function OverviewPage() {
             </CardContent>
           </Card>
         ) : null}
-        <p className="rounded-lg border bg-muted/20 p-3 text-xs leading-5 text-muted-foreground">上游成本优先采用渠道日账，缺少日账时采用已采集流水。共享渠道按明确关联的 Key 归属，重复关联或账目不符的金额留待核对。未采集的成本、号池手工成本和外购支出未计入。</p>
+        <p className="rounded-lg border bg-muted/20 p-3 text-xs leading-5 text-muted-foreground">成本取日账/流水；未采集与外购未计入，异常待核对。</p>
       </>}
     </section>
   )

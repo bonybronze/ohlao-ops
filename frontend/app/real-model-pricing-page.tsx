@@ -219,7 +219,7 @@ export function RealModelPricingPage() {
       <div className="space-y-4">
         <InstanceDataNotice
           title="实扣成本核验仅作用于 Sub2API 主站"
-          detail="实扣成本核验需要关联 Sub2API 主站请求日志与上游消耗抽样，当前副站实例视图已隔离。请切回「Sub2API 主站」查看。"
+          detail="副站视图已隔离，切回主站查看。"
         />
       </div>
     )
@@ -230,7 +230,7 @@ export function RealModelPricingPage() {
       <div className="space-y-4">
         <Sub2APIRequiredNotice
           feature="实扣成本核验"
-          description="实扣成本核验需要关联 Sub2API 主站请求日志与上游消耗抽样，请先配置并连接 Sub2API 主站。"
+          description="需先连接 Sub2API 主站。"
         />
       </div>
     )

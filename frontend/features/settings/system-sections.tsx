@@ -531,7 +531,7 @@ export function SettingsAuthSection({
       >
         {form.auth.enabled
           ? "内置登录鉴权已开启；公网入口仍建议保留反代访问控制。"
-          : "内置登录鉴权当前关闭；仅适合 127.0.0.1、内网或已有 Nginx/Basic Auth 保护的入口，不能直接暴露公网。"}
+          : "登录鉴权已关闭，勿直接暴露公网。"}
       </div>
       <div className="mt-4 grid gap-4 md:grid-cols-2">
         <Field
@@ -852,7 +852,7 @@ export function SettingsNotifyPolicySection({
           </>
         ) : (
           <p className="col-span-full rounded-md border border-border/60 bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
-            当前未接入 Sub2API 主站，已自动收起 Sub2API 专属订阅额度告警阈值项。
+            未接主站，专属告警项已收起。
           </p>
         )}
         <div className={cn("col-span-full grid gap-3 border-t border-border/60 pt-4", showSub2SubscriptionAlerts ? "md:grid-cols-3" : "md:grid-cols-2")}>
@@ -933,14 +933,14 @@ export function SettingsNotifyPolicySection({
             onChange={(schedulerKeyAlertCooldownMinutes) => updateNotifications({ schedulerKeyAlertCooldownMinutes })}
           />
           <p className="self-end text-xs leading-5 text-muted-foreground">
-            三类资金提醒还需在消息订阅中分别勾选。预计耗尽小时数设为 0 时不限制耗尽时间；调度 Key 错误率设为 0 时关闭对应预警。
+            资金提醒需在订阅中勾选；阈值设 0 关闭对应预警。
           </p>
         </div>
         <div className="col-span-full grid gap-3 border-t border-border/60 pt-4 md:grid-cols-2">
           <InlineSwitch
             id="quiet-hours-enabled"
             label="夜间免打扰（P0 紧急止损仍穿透）"
-            description="免打扰时段内仅放行 P0 断流/暗涨熔断与定时简报，P1/P2 自动汇总进早间晨报。"
+            description="免打扰仅放行 P0 与简报，其余汇总晨报。"
             checked={Boolean(form.notifications.quietHoursEnabled)}
             onCheckedChange={(quietHoursEnabled) => updateNotifications({ quietHoursEnabled })}
           />

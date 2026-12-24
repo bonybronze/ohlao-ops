@@ -47,7 +47,7 @@ export function OnboardingGuide() {
         ? "已连接 Sub2API 主站"
         : newapiConnected
           ? `已连接 NewAPI 主站（${capabilities.data?.newapi_primary_site_name || "已配置"}）`
-          : "按你的网关直接接入 Sub2API 或 NewAPI 主站，解锁实时监控、调控与日结。"
+          : "接入主站解锁监控、调控与日结。"
 
   // When core upstream channels & notifications are already set up, hide automatically.
   if (channelCount > 0 && notifyCount > 0) return null

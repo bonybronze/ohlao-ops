@@ -72,7 +72,7 @@ export function SettingsNotificationsTab({
                 ) : visibleNotifications.length === 0 ? (
                   <EmptyPanel
                     title="还没有推送方式"
-                    description="先新增一个 TG、飞书、企微或 Webhook 出口，默认即会接收全部告警，之后可按需细化订阅范围。"
+                    description="新增出口默认接收全部告警，可再细化。"
                     action={
                       <Button size="sm" onClick={onOpenNewDelivery} className="gap-1.5">
                         <Plus className="size-3.5" />
@@ -125,7 +125,7 @@ export function SettingsNotificationsTab({
                 ) : visibleNotifications.length === 0 ? (
                   <EmptyPanel
                     title="还没有推送方式"
-                    description="新增一个 TG、飞书、企微或 Webhook 出口；支持弹窗内先测试发送，验通即启用。"
+                    description="新增出口，可先测试再启用。"
                     action={
                       <Button size="sm" onClick={onOpenNewDelivery} className="gap-1.5">
                         <Plus className="size-3.5" />
