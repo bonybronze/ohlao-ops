@@ -4,9 +4,8 @@ import { createScrollRestoration } from "@ai-design-system/effects"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import { workspaceRouteAvailable } from "@/lib/ops-navigation"
 import { Navigate, Outlet, useLocation } from "react-router-dom"
-import { Suspense, lazy, useEffect, useRef, useState, type CSSProperties } from "react"
+import { useEffect, useRef, useState, type CSSProperties } from "react"
 import { ArrowUp } from "lucide-react"
-import { useLiquidGlassEnabled } from "@/lib/liquid-glass-preference"
 import { WorkspaceErrorBoundary } from "@/components/error-boundary"
 import { MonitorHeader } from "@/components/monitor/monitor-header"
 import { CommandPalette } from "@/components/command-palette"
@@ -17,13 +16,6 @@ import { Button } from "@/components/ui/button"
 import { SidebarProvider } from "@/components/ui/sidebar"
 import { WorkspaceSidebar } from "@/components/workspace-sidebar"
 
-const LazyLiquidMobileTabBar = lazy(() =>
-  import("@/components/liquid-glass-pilot").then((m) => ({ default: m.LiquidMobileTabBar })),
-)
-const LazyLiquidBackToTopButton = lazy(() =>
-  import("@/components/liquid-glass-pilot").then((m) => ({ default: m.LiquidBackToTopButton })),
-)
-
 export function AppShell() {
   const location = useLocation()
   const { selectedInstanceID, isMainInstance, showOverview } = useOpsWorkspace()
@@ -33,7 +25,6 @@ export function AppShell() {
   const prevPathRef = useRef(location.pathname)
   const [scrolled, setScrolled] = useState(false)
   const [showBackToTop, setShowBackToTop] = useState(false)
-  const liquidGlass = useLiquidGlassEnabled()
 
   if (!scrollRestorerRef.current) {
     scrollRestorerRef.current = createScrollRestoration({ storageKey: "ohlao-ops:scroll:v1" })
@@ -114,26 +105,10 @@ export function AppShell() {
             </div>
           </main>
         </div>
-        {liquidGlass ? (
-          <Suspense fallback={null}>
-            <LazyLiquidMobileTabBar />
-          </Suspense>
-        ) : null}
         {showBackToTop ? (
           /* 锚定内容区右下：absolute 相对内容列（relative），不用 fixed——
              Button/GlassButton 基类带 relative，会覆盖 fixed 使按钮留在流内贴侧栏。 */
-          <div
-            className={
-              liquidGlass
-                ? "absolute right-5 bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] z-30 md:bottom-[calc(1.25rem+env(safe-area-inset-bottom,0px))]"
-                : "absolute right-5 bottom-[calc(1.25rem+env(safe-area-inset-bottom,0px))] z-30"
-            }
-          >
-            {liquidGlass ? (
-              <Suspense fallback={null}>
-                <LazyLiquidBackToTopButton onClick={scrollToTop} />
-              </Suspense>
-            ) : (
+          <div className="absolute right-5 bottom-[calc(1.25rem+env(safe-area-inset-bottom,0px))] z-30">
               <Button
                 type="button"
                 variant="outline"
@@ -145,7 +120,6 @@ export function AppShell() {
               >
                 <ArrowUp className="size-4.5" aria-hidden="true" />
               </Button>
-            )}
           </div>
         ) : null}
       </div>

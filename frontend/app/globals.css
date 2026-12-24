@@ -2924,25 +2924,13 @@ html,body,#root{background:var(--background)}
 [aria-label='全局命令面板'] [role='option']:hover{
   background:color-mix(in srgb,var(--foreground) 5%,transparent)}
 
-/* ===== 底色三版 + 玻璃胶囊顶栏（2026-12-24 用户批准对比）=====
-   A 中性暖灰 / B 冷灰去蓝 / C 氛围渐变（CSS mesh+噪点，Paper Shaders
-   可选试点未引入）。纪律：玻璃只上控件（顶栏胶囊/工具圆钮），
-   面板（卡片/侧栏/弹窗）不透明中性底，只留边缘高光。 */
-html.ui-theme[data-ops-base='warm']{
-  --ops-base:#f4f1ec; --ops-panel:#fffefa; --ops-panel-side:#faf7f1;
-  --ops-base-border:rgba(84,66,40,.11); --background:#f4f1ec; --card:#fffefa; --sidebar:#faf7f1}
-html.ui-theme[data-ops-base='cool']{
-  --ops-base:#eef0f3; --ops-panel:#ffffff; --ops-panel-side:#f7f8fa;
-  --ops-base-border:rgba(20,24,32,.09); --background:#eef0f3; --card:#ffffff; --sidebar:#f7f8fa}
+/* ===== 氛围底色 + 玻璃胶囊顶栏（2026-12-24 定版）=====
+   氛围渐变（CSS mesh+噪点）为唯一底色。纪律：玻璃只上控件
+   （顶栏胶囊/工具圆钮），面板（卡片/侧栏/弹窗）不透明中性底，
+   只留边缘高光。 */
 html.ui-theme[data-ops-base='ambient']{
   --ops-base:#f2efe9; --ops-panel:#fffefb; --ops-panel-side:#fbfaf6;
   --ops-base-border:rgba(60,54,44,.10); --background:#f2efe9; --card:#fffefb; --sidebar:#fbfaf6}
-html.ui-theme.dark[data-ops-base='warm']{
-  --ops-base:#171512; --ops-panel:#201d19; --ops-panel-side:#1c1915;
-  --ops-base-border:rgba(255,244,224,.10); --background:#171512; --card:#201d19; --sidebar:#1c1915}
-html.ui-theme.dark[data-ops-base='cool']{
-  --ops-base:#121317; --ops-panel:#1a1b20; --ops-panel-side:#16171c;
-  --ops-base-border:rgba(255,255,255,.09); --background:#121317; --card:#1a1b20; --sidebar:#16171c}
 html.ui-theme.dark[data-ops-base='ambient']{
   --ops-base:#101114; --ops-panel:#1a1b20; --ops-panel-side:#17181d;
   --ops-base-border:rgba(255,255,255,.10); --background:#101114; --card:#1a1b20; --sidebar:#17181d}
@@ -3025,15 +3013,6 @@ html.ui-theme.dark[data-ops-base] .ops-shell header.ops-workspace-header [data-s
   html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header{
     background:var(--ops-panel);backdrop-filter:none;-webkit-backdrop-filter:none}
 }
-/* 外观面板三版色卡 */
-.ops-base-swatch-warm{background:linear-gradient(140deg,#faf7f1,#efe9df);color:#4a4234}
-.ops-base-swatch-cool{background:linear-gradient(140deg,#f7f8fa,#e8ebef);color:#33383f}
-.ops-base-swatch-ambient{background:
-  radial-gradient(6rem 3rem at 90% 0%,rgba(148,197,255,.55),transparent 65%),
-  radial-gradient(6rem 3rem at 0% 20%,rgba(255,205,170,.6),transparent 65%),
-  radial-gradient(6rem 3rem at 55% 115%,rgba(168,230,205,.55),transparent 65%),
-  #f4f1ea;color:#403b31}
-
 /* ===== 图表统一语言（2026-12-24 终审）：趋势/哑铃/瀑布/环/子弹/占比条 =====
    一套 tokens：轴标签 10.5px 等宽弱化、网格发丝、直接标签优先、
    玻璃明细条（.ops-chart-detail 已有）、入场生长 .9s 柔缓动、去空白密度。 */
@@ -3071,12 +3050,6 @@ html.ui-theme.dark[data-ops-base] .ops-shell header.ops-workspace-header [data-s
    顶栏胶囊沉底、主按钮发白、次要文字过暗。
    修法：底色抬一档、面板再抬一档并带顶部微光渐变、边框提亮、
    氛围光减噪提纯、玻璃控件加深底衬保边缘、文字对比拉满。 */
-html.ui-theme.dark[data-ops-base='warm']{
-  --ops-base:#1b1814; --ops-panel:#26221d; --ops-panel-side:#211e19;
-  --ops-base-border:rgba(255,240,214,.14); --background:#1b1814; --card:#26221d; --sidebar:#211e19}
-html.ui-theme.dark[data-ops-base='cool']{
-  --ops-base:#14161c; --ops-panel:#1f222a; --ops-panel-side:#1a1d24;
-  --ops-base-border:rgba(255,255,255,.13); --background:#14161c; --card:#1f222a; --sidebar:#1a1d24}
 html.ui-theme.dark[data-ops-base='ambient']{
   --ops-base:#12141a; --ops-panel:#20232c; --ops-panel-side:#1b1e26;
   --ops-base-border:rgba(255,255,255,.14); --background:#12141a; --card:#20232c; --sidebar:#1b1e26}
@@ -3171,7 +3144,7 @@ html.ui-theme.dark[data-ops-base] .ops-shell :is(.text-xs,.text-\[11px\],.ops-te
 
 /* 主题一致性（2026-12-24 用户：切主题后暖底+冷顶栏混搭）：
    顶栏胶囊/工具钮/回顶钮/描边钮全部由 --ops-panel 派生，
-   不写死白/冷灰，底色三版与浅深切换整套一起换。 */
+   不写死白/冷灰，浅深切换整套一起换。 */
 html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header{
   border-color:color-mix(in srgb,var(--ops-panel) 55%,var(--foreground) 14%);
   background:linear-gradient(180deg,

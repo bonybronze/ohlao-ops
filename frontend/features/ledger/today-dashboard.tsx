@@ -653,8 +653,8 @@ export function TodayOperationsDashboard({
         </div>
       </UiCraftCard>
 
-      <div className="ops-analysis-charts grid grid-cols-1 items-start gap-3 lg:grid-cols-12">
-        <div className="ops-channel-compare min-w-0 lg:col-span-7">
+      <div className="ops-analysis-charts grid grid-cols-1 items-stretch gap-3 lg:grid-cols-12">
+        <div className="ops-channel-compare flex min-w-0 lg:col-span-7 [&>*]:h-full [&>*]:w-full">
           <ChannelCompareBarChart
             title="今日渠道收支对比"
             subtitle="条=扣费 · 刻度=扣款 · 尾段=毛利"
@@ -709,7 +709,7 @@ export function TodayOperationsDashboard({
             emptyText={loading ? "正在采集今日渠道对比数据…" : "今日暂无活跃渠道收支数据"}
           />
         </div>
-        <div className="ops-usage-share min-w-0 self-start lg:sticky lg:top-24 lg:col-span-5">
+        <div className="ops-usage-share flex min-w-0 lg:col-span-5 [&>*]:h-full [&>*]:w-full">
           <UiShareBar
             title="今日用量分布"
             subtitle="客户按量扣费与管理员用量，客户订阅另计"

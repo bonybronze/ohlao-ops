@@ -96,7 +96,7 @@ export const UiShareBar = memo(function UiShareBar({
           <>
             {/* 堆叠占比条：段内直接标签，窄段标签落到下方行 */}
             <div
-              className="flex h-16 w-full shrink-0 gap-[3px]"
+              className="flex min-h-16 w-full flex-1 gap-[3px]"
               role="group"
               aria-label={`${title} 占比条`}
               onPointerLeave={() => setHovered(null)}
@@ -145,7 +145,7 @@ export const UiShareBar = memo(function UiShareBar({
                     }}
                     onClick={() => setLocked((cur) => (cur === cat.idx ? null : cat.idx))}
                     className={cn(
-                      "flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-2.5 text-left transition-[background-color,opacity] duration-[var(--ops-dur-fast)]",
+                      "flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-3.5 text-left transition-[background-color,opacity] duration-[var(--ops-dur-fast)]",
                       locked === cat.idx ? "bg-muted/60" : "hover:bg-[var(--ops-state-hover)]",
                       dimmed && "opacity-45",
                     )}
