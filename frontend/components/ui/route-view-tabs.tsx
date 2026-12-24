@@ -25,7 +25,7 @@ export function RouteViewTabs({ items, activePath, ariaLabel = "子视图切换"
     <nav
       aria-label={ariaLabel}
       className={cn(
-        "inline-flex w-fit max-w-full flex-nowrap items-center gap-0.5 overflow-x-auto rounded-[calc(var(--ops-radius-control)+3px)] border-0 bg-white/55 dark:bg-white/[0.06] p-[3px] dark:bg-white/[0.06] ops-shadow-track [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+        "inline-flex w-fit max-w-full flex-nowrap items-center gap-0.5 overflow-x-auto rounded-[calc(var(--ops-radius-control)+3px)] border-0 bg-transparent dark:bg-white/[0.04] p-[3px] dark:bg-white/[0.06] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
         className,
       )}
     >

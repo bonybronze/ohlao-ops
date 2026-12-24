@@ -43,7 +43,7 @@ function TabsList({
       ref={setMergedRef}
       data-slot="tabs-list"
       className={cn(
-        'ops-spring-track bg-white/55 dark:bg-white/[0.06] text-muted-foreground inline-flex h-9 w-fit max-w-full items-center justify-start overflow-x-auto rounded-[calc(var(--ops-radius-control)+3px)] border-0 p-[3px] ops-shadow-track transition-colors duration-[var(--ops-dur-normal)]',
+        'ops-spring-track bg-transparent dark:bg-white/[0.04] text-muted-foreground inline-flex h-9 w-fit max-w-full items-center justify-start overflow-x-auto rounded-[calc(var(--ops-radius-control)+3px)] border-0 p-[3px] transition-colors duration-[var(--ops-dur-normal)]',
         "[&[data-indicator-ready='true']_[data-slot='tabs-trigger'][data-state='active']]:border-transparent [&[data-indicator-ready='true']_[data-slot='tabs-trigger'][data-state='active']]:bg-transparent [&[data-indicator-ready='true']_[data-slot='tabs-trigger'][data-state='active']]:shadow-none",
         className,
       )}
