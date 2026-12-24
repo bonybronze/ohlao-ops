@@ -501,7 +501,7 @@ export const ErrorFingerprintCard = memo(function ErrorFingerprintCard({
                     formattedValue=""
                     tone={fp.ignored ? "muted" : fp.category === "rate_limit" ? "warning" : "danger"}
                     compact
-                    className="gap-0 [&_.ui-bullet-head]:sr-only [&_.ui-bullet-track]:h-[3px] [&_.ui-bullet-track]:rounded-full [&_.ui-bullet-track]:bg-muted/55 [&_.ui-bullet-track]:shadow-none [&_.ui-bullet-fill]:inset-y-0 [&_.ui-bullet-fill]:rounded-full"
+                    className="gap-0 [&_.ui-bullet-head]:sr-only [&_.ui-bullet-track]:h-1.5 [&_.ui-bullet-track]:rounded-full [&_.ui-bullet-track]:bg-muted/55 [&_.ui-bullet-track]:shadow-none [&_.ui-bullet-fill]:inset-y-0 [&_.ui-bullet-fill]:rounded-full"
                   />
                   {fp.sample_message ? (
                     <p className="truncate text-xs text-muted-foreground" title={fp.sample_message}>

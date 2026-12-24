@@ -39,7 +39,7 @@ import {
 } from "@/features/operations/shared"
 import { BusinessFinanceMetric } from "@/features/operations/ui-controls"
 import { ChannelCompareBarChart } from "@/components/charts/finance-charts"
-import { UiMagneticWaffle } from "@/components/charts/kinetic"
+import { UiShareBar } from "@/components/charts/kinetic"
 
 export function OwnedPoolFinancePanel({
   sites,
@@ -709,8 +709,8 @@ export function TodayOperationsDashboard({
             emptyText={loading ? "正在采集今日渠道对比数据…" : "今日暂无活跃渠道收支数据"}
           />
         </div>
-        <div className="ops-usage-waffle min-w-0 lg:col-span-5">
-          <UiMagneticWaffle
+        <div className="ops-usage-share min-w-0 lg:col-span-5">
+          <UiShareBar
             title="今日用量分布"
             subtitle="客户按量扣费与管理员用量，客户订阅另计"
             highlightLabel="管理员占比"

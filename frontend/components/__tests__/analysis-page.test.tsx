@@ -275,7 +275,7 @@ describe('AnalysisPage', () => {
     expect(screen.getByText('今日用量分布')).toBeTruthy()
     expect(screen.getByText('管理员占比')).toBeTruthy()
     expect(screen.getAllByText('75.0%').length).toBeGreaterThanOrEqual(1)
-    expect(screen.getByText('25.0%')).toBeTruthy()
+    expect(screen.getAllByText('25.0%').length).toBeGreaterThanOrEqual(1)
     expect(screen.getByText('$300.0000')).toBeTruthy()
     expect(screen.getByText('$85.0000')).toBeTruthy()
     expect(screen.getByText('$215.0000')).toBeTruthy()

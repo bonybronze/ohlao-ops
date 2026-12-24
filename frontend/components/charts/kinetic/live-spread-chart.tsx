@@ -893,6 +893,8 @@ export const UiLiveSpreadChart = memo(function UiLiveSpreadChart({
                   />
 
                   <path
+                    className="ops-trend-line"
+                    pathLength={1}
                     d={geometry.primaryPath}
                     fill="none"
                     stroke={primaryColor}
