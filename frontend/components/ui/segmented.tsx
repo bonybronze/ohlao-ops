@@ -1,5 +1,12 @@
 import { useRef, type KeyboardEvent, type ReactNode } from "react"
+import { Check, ChevronDown } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { useDualSpringIndicator } from "@/lib/ui-motion"
 import { cn } from "@/lib/utils"
 
@@ -20,6 +27,8 @@ export interface SegmentedProps<T extends string = string> {
   options: ReadonlyArray<SegmentedOption<T>>
   ariaLabel?: string
   className?: string
+  /** 常用档外露，其余收进「更多」下拉；不传且选项 >5 时默认外露前 4 项 */
+  primaryValues?: ReadonlyArray<T>
 }
 
 /**
@@ -31,20 +40,29 @@ export function Segmented<T extends string = string>({
   options,
   ariaLabel,
   className,
+  primaryValues,
 }: SegmentedProps<T>) {
   const trackRef = useRef<HTMLDivElement>(null)
   const optionsSignature = options
     .map((item) => `${item.value}:${typeof item.label === "string" || typeof item.label === "number" ? String(item.label) : ""}`)
     .join("|")
+  const primarySet = primaryValues ? new Set(primaryValues) : null
+  const visibleOptions = primarySet
+    ? options.filter((item) => primarySet.has(item.value))
+    : options.length > 5
+      ? options.slice(0, 4)
+      : options
+  const overflowOptions = options.filter((item) => !visibleOptions.includes(item))
+  const overflowActive = overflowOptions.find((item) => item.value === value)
   useDualSpringIndicator(trackRef, {
     selector: '[aria-pressed="true"]',
     syncKey: `${value}::${optionsSignature}`,
   })
 
-  const enabledIndices = options
+  const enabledIndices = visibleOptions
     .map((item, idx) => (!item.disabled ? idx : -1))
     .filter((idx) => idx >= 0)
-  const currentIdx = options.findIndex((item) => item.value === value)
+  const currentIdx = visibleOptions.findIndex((item) => item.value === value)
   const fallbackTabIdx = enabledIndices[0] ?? 0
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -66,7 +84,7 @@ export function Segmented<T extends string = string>({
     }
 
     if (nextOptionIdx === null) return
-    const targetOption = options[nextOptionIdx]
+    const targetOption = visibleOptions[nextOptionIdx]
     if (!targetOption) return
     event.preventDefault()
     onValueChange(targetOption.value)
@@ -96,7 +114,7 @@ export function Segmented<T extends string = string>({
           height: "var(--ui-tab-indicator-h, calc(100% - 6px))",
         }}
       />
-      {options.map((option, idx) => {
+      {visibleOptions.map((option, idx) => {
         const active = value === option.value
         const isTabStop = active || (currentIdx < 0 && idx === fallbackTabIdx)
         return (
@@ -136,6 +154,47 @@ export function Segmented<T extends string = string>({
           </Button>
         )
       })}
+      {overflowOptions.length > 0 ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              aria-pressed={Boolean(overflowActive)}
+              aria-label={overflowActive ? `更多选项，当前 ${typeof overflowActive.label === "string" ? overflowActive.label : ""}` : "更多选项"}
+              className={cn(
+                "min-h-7 h-auto w-auto max-w-none shrink-0 gap-1 whitespace-nowrap rounded-[var(--ops-radius-control)] border-0 px-2.5 py-1 text-xs shadow-none transition-[color,background-color,transform] duration-[var(--ops-dur-fast)] active:scale-[0.97]",
+                overflowActive
+                  ? "bg-white font-semibold text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.65),0_1px_3px_rgba(15,23,42,0.10),0_5px_12px_-5px_rgba(15,23,42,0.16)] hover:bg-white dark:bg-popover dark:hover:bg-popover"
+                  : "text-muted-foreground hover:bg-white/70 hover:text-foreground dark:hover:bg-white/[0.05]",
+              )}
+            >
+              <span>{overflowActive ? overflowActive.label : "更多"}</span>
+              <ChevronDown className="size-3.5 shrink-0 opacity-70" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="min-w-36">
+            {overflowOptions.map((option) => (
+              <DropdownMenuItem
+                key={option.value}
+                disabled={option.disabled}
+                onSelect={() => onValueChange(option.value)}
+                className="text-xs"
+              >
+                <span className="flex w-4 shrink-0 items-center">
+                  {value === option.value ? <Check className="size-3.5" /> : null}
+                </span>
+                {option.icon ? <span className="flex shrink-0 items-center">{option.icon}</span> : null}
+                <span className="flex-1">{option.label}</span>
+                {option.count !== undefined ? (
+                  <span className="text-[11px] tabular-nums text-muted-foreground">{option.count}</span>
+                ) : null}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
     </div>
   )
 

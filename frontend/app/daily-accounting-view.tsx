@@ -470,6 +470,7 @@ export default function DailyAccountingView() {
               value={range}
               onValueChange={setRange}
               options={RANGE_OPTIONS}
+              primaryValues={["7d", "month", "30d"]}
               ariaLabel="历史账本时间范围"
             />
             {range === "month" ? (
