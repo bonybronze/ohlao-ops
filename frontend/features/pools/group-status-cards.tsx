@@ -465,10 +465,10 @@ export function GroupStatusCards({
             value={statusFilter}
             onValueChange={setStatusFilter}
             options={[
-              { value: "all", label: `全部 ${cards.length}` },
-              { value: "attention", label: `异常/波动 ${dangerCount + warningCount}` },
-              { value: "healthy", label: `正常 ${healthyCount}` },
-              { value: "paused", label: `待命/无号 ${idleCount}` },
+              { value: "all", label: "全部", count: cards.length },
+              { value: "attention", label: "异常/波动", count: dangerCount + warningCount, alert: true },
+              { value: "healthy", label: "正常", count: healthyCount },
+              { value: "paused", label: "待命/无号", count: idleCount },
             ]}
           />
 

@@ -8,6 +8,10 @@ export interface SegmentedOption<T extends string = string> {
   label: ReactNode
   icon?: ReactNode
   disabled?: boolean
+  /** 计数徽章；0 时整项弱化 */
+  count?: number
+  /** 异常提示红点（count>0 时显示） */
+  alert?: boolean
 }
 
 export interface SegmentedProps<T extends string = string> {
@@ -77,7 +81,7 @@ export function Segmented<T extends string = string>({
       aria-label={ariaLabel}
       onKeyDown={handleKeyDown}
       className={cn(
-        "ops-spring-track inline-flex w-fit max-w-full flex-nowrap items-center gap-0.5 overflow-x-auto rounded-[min(var(--ui-radius),8px)] border border-border/75 bg-muted/65 p-0.5 ops-shadow-track [scrollbar-width:none] [&::-webkit-scrollbar]:hidden dark:bg-muted/35",
+        "ops-spring-track inline-flex w-fit max-w-full flex-nowrap items-center gap-0.5 overflow-x-auto rounded-[calc(var(--ops-radius-control)+3px)] border-0 bg-foreground/[0.045] p-[3px] ops-shadow-track [scrollbar-width:none] [&::-webkit-scrollbar]:hidden dark:bg-white/[0.06]",
         "[&[data-indicator-ready='true']>button[aria-pressed='true']]:border-transparent [&[data-indicator-ready='true']>button[aria-pressed='true']]:bg-transparent [&[data-indicator-ready='true']>button[aria-pressed='true']]:shadow-none [&[data-indicator-ready='true']>button[aria-pressed='true']]:hover:bg-transparent",
         className,
       )}
@@ -85,11 +89,11 @@ export function Segmented<T extends string = string>({
       <span
         aria-hidden="true"
         className={cn(
-          "ops-spring-indicator rounded-[max(0px,calc(min(var(--ui-radius),8px)-2px))] border border-border/75 bg-card shadow-[0_1px_2px_rgba(15,23,42,0.08)] dark:border-white/12 dark:bg-popover dark:shadow-[0_1px_2px_rgba(0,0,0,0.4)]",
+          "ops-spring-indicator rounded-[var(--ops-radius-control)] border-0 bg-card shadow-[inset_0_1px_0_rgba(255,255,255,0.65),0_1px_3px_rgba(15,23,42,0.10),0_5px_12px_-5px_rgba(15,23,42,0.16)] dark:bg-popover dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.09),0_1px_3px_rgba(0,0,0,0.45),0_6px_14px_-5px_rgba(0,0,0,0.55)]",
         )}
         style={{
-          top: "var(--ui-tab-indicator-y, 2px)",
-          height: "var(--ui-tab-indicator-h, calc(100% - 4px))",
+          top: "var(--ui-tab-indicator-y, 3px)",
+          height: "var(--ui-tab-indicator-h, calc(100% - 6px))",
         }}
       />
       {options.map((option, idx) => {
@@ -106,14 +110,29 @@ export function Segmented<T extends string = string>({
             aria-pressed={active}
             onClick={() => onValueChange(option.value)}
             className={cn(
-              "min-h-7 h-auto w-auto max-w-none shrink-0 gap-1.5 whitespace-nowrap rounded-[max(0px,calc(min(var(--ui-radius),8px)-2px))] border border-transparent px-2.5 py-1 text-xs transition-[color,transform] duration-[var(--ops-dur-fast)] active:scale-[0.97]",
+              "min-h-7 h-auto w-auto max-w-none shrink-0 gap-1.5 whitespace-nowrap rounded-[var(--ops-radius-control)] border-0 px-2.5 py-1 text-xs shadow-none transition-[color,background-color,transform] duration-[var(--ops-dur-fast)] active:scale-[0.97]",
               active
-                ? "border-border/75 bg-card font-semibold text-foreground ops-shadow-control hover:bg-card dark:border-white/10 dark:bg-popover dark:hover:bg-popover"
-                : "text-muted-foreground hover:bg-transparent hover:text-foreground",
+                ? "bg-card font-semibold text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.65),0_1px_3px_rgba(15,23,42,0.10),0_5px_12px_-5px_rgba(15,23,42,0.16)] hover:bg-card dark:bg-popover dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.09),0_1px_3px_rgba(0,0,0,0.45),0_6px_14px_-5px_rgba(0,0,0,0.55)] dark:hover:bg-popover"
+                : "text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground dark:hover:bg-white/[0.05]",
+              option.count === 0 && !active && "opacity-55",
             )}
           >
+            {option.alert && (option.count ?? 0) > 0 ? (
+              <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-red-500 shadow-[0_0_0_2px_rgba(239,68,68,0.16)]" />
+            ) : null}
             {option.icon ? <span className="flex shrink-0 items-center">{option.icon}</span> : null}
             <span>{option.label}</span>
+            {option.count !== undefined ? (
+              <span
+                className={cn(
+                  "rounded-[var(--ops-badge-radius,999px)] px-1.5 py-px text-[10px] leading-4 font-medium tabular-nums",
+                  active ? "bg-foreground/[0.07] text-foreground/70" : "bg-foreground/[0.055] text-muted-foreground",
+                  option.count === 0 && "opacity-60",
+                )}
+              >
+                {option.count}
+              </span>
+            ) : null}
           </Button>
         )
       })}

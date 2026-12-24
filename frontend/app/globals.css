@@ -3315,7 +3315,7 @@ html.ui-theme{--ops-style-ink:#16181d;--ops-style-card-py:1rem;--ops-style-topba
 html.ui-theme.dark{--ops-style-ink:#f2f3f6}
 html.ui-theme[data-ui-design='base']{--ui-radius:6px;--ui-panel-radius:12px;--ui-badge-radius:5px;--ops-badge-radius:5px;
   --ops-style-border-width:1px;--ops-style-border:var(--ops-base-border);--ops-style-card-shadow:none;
-  --ops-style-button-shadow:none;--ops-style-control-radius:6px;--ops-style-topbar-radius:12px;--ops-style-nav-radius:6px;
+  --ops-style-button-shadow:0 0 0 transparent;--ops-style-control-radius:6px;--ops-style-topbar-radius:12px;--ops-style-nav-radius:6px;
   --ops-style-heading-weight:600;--ops-style-heading-tracking:-.015em;--ops-style-topbar-blur:none}
 html.ui-theme[data-ui-design='ios']{--ui-radius:12px;--ui-panel-radius:20px;--ui-badge-radius:999px;--ops-badge-radius:999px;
   --ops-style-border-width:1px;--ops-style-border:color-mix(in srgb,#fff 60%,var(--ops-base-border));
@@ -3332,16 +3332,16 @@ html.ui-theme[data-ui-design='glass']{--ui-radius:14px;--ui-panel-radius:22px;--
 html.ui-theme[data-ui-design='material']{--ui-radius:12px;--ui-panel-radius:20px;--ui-badge-radius:999px;--ops-badge-radius:999px;
   --ops-style-border-width:1px;--ops-style-border:transparent;
   --ops-style-card-shadow:0 1px 2px rgba(0,0,0,.08),0 2px 6px 2px rgba(0,0,0,.05);
-  --ops-style-button-shadow:none;--ops-style-control-radius:999px;--ops-style-topbar-radius:24px;--ops-style-nav-radius:999px;
+  --ops-style-button-shadow:0 0 0 transparent;--ops-style-control-radius:999px;--ops-style-topbar-radius:24px;--ops-style-nav-radius:999px;
   --ops-style-heading-weight:550;--ops-style-heading-tracking:-.01em;--ops-style-topbar-blur:none}
 html.ui-theme[data-ui-design='geist']{--ui-radius:6px;--ui-panel-radius:4px;--ui-badge-radius:4px;--ops-badge-radius:4px;
   --ops-style-border-width:1px;--ops-style-border:color-mix(in srgb,var(--foreground) 26%,transparent);
-  --ops-style-card-shadow:none;--ops-style-button-shadow:none;
+  --ops-style-card-shadow:none;--ops-style-button-shadow:0 0 0 transparent;
   --ops-style-control-radius:6px;--ops-style-topbar-radius:4px;--ops-style-nav-radius:4px;
   --ops-style-heading-weight:600;--ops-style-heading-tracking:-.03em;--ops-style-topbar-blur:none;--ops-style-card-py:.875rem}
 html.ui-theme[data-ui-design='carbon']{--ui-radius:0px;--ui-panel-radius:0px;--ui-badge-radius:0px;--ops-badge-radius:0px;
   --ops-style-border-width:1px;--ops-style-border:color-mix(in srgb,var(--foreground) 32%,transparent);
-  --ops-style-card-shadow:none;--ops-style-button-shadow:none;
+  --ops-style-card-shadow:none;--ops-style-button-shadow:0 0 0 transparent;
   --ops-style-control-radius:0px;--ops-style-topbar-radius:0px;--ops-style-nav-radius:0px;
   --ops-style-heading-weight:500;--ops-style-heading-tracking:.01em;--ops-style-topbar-blur:none;--ops-style-card-py:.75rem}
 html.ui-theme[data-ui-design='atelier']{--ui-radius:10px;--ui-panel-radius:18px;--ui-badge-radius:999px;--ops-badge-radius:999px;
@@ -3508,3 +3508,30 @@ html.ui-theme.dark[data-ops-base]{
 /* craft 卡外层去双影/异圆角：阴影与圆角只由内层表面承担，与下方条一致 */
 html.ui-theme[data-ops-base] .ops-shell .ui-craft-card{
   background:transparent;border:0;border-radius:var(--ui-panel-radius);box-shadow:none}
+
+/* ===== 控件圆角阶梯 + 主按钮质感（2026-12-24）=====
+   圆角单源阶梯：control（按钮/输入/选择/分段项/开关/导航）→ track=control+3（分段轨道）
+   → badge（主题徽章）→ panel（卡片）。material 胶囊、carbon 方角都是整套跟随，不再一圆一方。 */
+html.ui-theme{
+  --ops-radius-control:var(--ops-style-control-radius,var(--ui-radius));
+  --ops-radius-track:calc(var(--ops-radius-control) + 3px);
+  --ops-radius-badge:var(--ops-badge-radius,999px);
+  --ops-radius-panel:var(--ui-panel-radius,var(--ui-radius))}
+html.ui-theme .ops-shell :is(.ops-navigation-link,.ops-navigation-sublink){
+  border-radius:var(--ops-style-nav-radius,var(--ops-radius-control))}
+/* 主按钮：主题色深渐变 + 内高光 + 同色柔影，叠加主题 buttonFeel 阴影（波普硬影保留） */
+html.ui-theme .ops-shell [data-slot='button'][data-variant='default']{
+  background:linear-gradient(180deg,color-mix(in srgb,var(--primary) 86%,#fff),color-mix(in srgb,var(--primary) 92%,#000));
+  color:var(--primary-foreground);font-weight:600;border:0;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.32),inset 0 -1px 2px rgba(15,23,42,.20),
+    0 4px 14px -5px color-mix(in srgb,var(--primary) 58%,transparent),var(--ops-style-button-shadow);
+  transition:filter .45s cubic-bezier(.25,.8,.35,1),transform .45s cubic-bezier(.25,.8,.35,1),box-shadow .45s cubic-bezier(.25,.8,.35,1)}
+html.ui-theme .ops-shell [data-slot='button'][data-variant='default']:hover:not(:disabled){
+  filter:brightness(1.06);transform:translateY(-.5px)}
+html.ui-theme .ops-shell [data-slot='button'][data-variant='default']:active:not(:disabled){
+  filter:brightness(.97);transform:translateY(0) scale(.985)}
+html.ui-theme .ops-shell [data-slot='button'][data-variant='destructive']{
+  background:linear-gradient(180deg,color-mix(in srgb,var(--destructive) 86%,#fff),color-mix(in srgb,var(--destructive) 92%,#000));
+  font-weight:600;border:0;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.30),inset 0 -1px 2px rgba(15,23,42,.20),
+    0 4px 14px -5px color-mix(in srgb,var(--destructive) 55%,transparent),var(--ops-style-button-shadow)}

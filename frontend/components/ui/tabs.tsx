@@ -43,7 +43,7 @@ function TabsList({
       ref={setMergedRef}
       data-slot="tabs-list"
       className={cn(
-        'ops-spring-track bg-muted/65 dark:bg-muted/35 text-muted-foreground inline-flex h-9 w-fit max-w-full items-center justify-start overflow-x-auto ops-radius border border-border/75 p-[3px] ops-shadow-track transition-colors duration-[var(--ops-dur-normal)]',
+        'ops-spring-track bg-foreground/[0.045] dark:bg-white/[0.06] text-muted-foreground inline-flex h-9 w-fit max-w-full items-center justify-start overflow-x-auto rounded-[calc(var(--ops-radius-control)+3px)] border-0 p-[3px] ops-shadow-track transition-colors duration-[var(--ops-dur-normal)]',
         "[&[data-indicator-ready='true']_[data-slot='tabs-trigger'][data-state='active']]:border-transparent [&[data-indicator-ready='true']_[data-slot='tabs-trigger'][data-state='active']]:bg-transparent [&[data-indicator-ready='true']_[data-slot='tabs-trigger'][data-state='active']]:shadow-none",
         className,
       )}
@@ -51,7 +51,7 @@ function TabsList({
     >
       <span
         aria-hidden="true"
-        className="ops-spring-indicator rounded-[max(0px,calc(var(--ui-radius)-2px))] border border-border/75 bg-card ops-shadow-control dark:border-white/10 dark:bg-popover"
+        className="ops-spring-indicator rounded-[var(--ops-radius-control)] border-0 bg-card shadow-[inset_0_1px_0_rgba(255,255,255,0.65),0_1px_3px_rgba(15,23,42,0.10),0_5px_12px_-5px_rgba(15,23,42,0.16)] dark:bg-popover dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.09),0_1px_3px_rgba(0,0,0,0.45),0_6px_14px_-5px_rgba(0,0,0,0.55)]"
         style={{
           top: 'var(--ui-tab-indicator-y, 3px)',
           height: 'var(--ui-tab-indicator-h, calc(100% - 6px))',
@@ -70,7 +70,7 @@ function TabsTrigger({
     <TabsPrimitive.Trigger
       data-slot="tabs-trigger"
       className={cn(
-        "data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:font-semibold data-[state=active]:border-border/75 dark:data-[state=active]:border-white/10 dark:data-[state=active]:bg-popover focus-visible:border-ring focus-visible:ring-[var(--ops-state-focus)] focus-visible:outline-ring text-muted-foreground hover:text-foreground inline-flex h-[calc(100%-1px)] min-w-max flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[max(0px,calc(var(--ui-radius)-2px))] border border-transparent px-2.5 py-1 text-sm font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,transform] focus-visible:ring-[3px] focus-visible:outline-1 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:ops-shadow-control [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:font-semibold dark:data-[state=active]:bg-popover focus-visible:border-ring focus-visible:ring-[var(--ops-state-focus)] focus-visible:outline-ring text-muted-foreground hover:text-foreground inline-flex h-[calc(100%-1px)] min-w-max flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[var(--ops-radius-control)] border-0 px-2.5 py-1 text-sm font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,transform] focus-visible:ring-[3px] focus-visible:outline-1 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:shadow-[inset_0_1px_0_rgba(255,255,255,0.65),0_1px_3px_rgba(15,23,42,0.10),0_5px_12px_-5px_rgba(15,23,42,0.16)] dark:data-[state=active]:shadow-[inset_0_1px_0_rgba(255,255,255,0.09),0_1px_3px_rgba(0,0,0,0.45),0_6px_14px_-5px_rgba(0,0,0,0.55)] [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className,
       )}
       {...props}

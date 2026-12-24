@@ -96,10 +96,10 @@ export function GroupedStatusTable({
             value={statusFilter}
             onValueChange={setStatusFilter}
             options={[
-              { value: "all", label: `全部 ${groups.length}` },
-              { value: "attention", label: `异常/关注 ${dangerCount + warningCount}` },
-              { value: "healthy", label: `正常 ${healthyCount}` },
-              { value: "paused", label: `无调用/暂停 ${pausedCount}` },
+              { value: "all", label: "全部", count: groups.length },
+              { value: "attention", label: "异常/关注", count: dangerCount + warningCount, alert: true },
+              { value: "healthy", label: "正常", count: healthyCount },
+              { value: "paused", label: "无调用/暂停", count: pausedCount },
             ]}
           />
           <SearchInput
