@@ -1,7 +1,7 @@
 "use client"
 
-import { memo, useMemo, useState } from "react"
-import type { DumbbellItemInput } from "@ai-design-system/effects"
+import { memo, useEffect, useMemo, useRef, useState } from "react"
+import { type DumbbellItemInput } from "@ai-design-system/effects"
 import {
   UiBulletBar,
   UiCraftCard,
@@ -22,7 +22,7 @@ function compactCount(value?: number | null) {
 
 /**
  * 实时请求、错误脉冲与首字延迟趋势：
- * 基于 OHLao Craft UI UiTrendChart(curve="smooth") 双轴平滑曲线 + UiCraftCard(porcelain/fluid) 瓷釉卡片。
+ * 柱线组合（请求柱/错误柱/TTFT 虚线），容器实测宽 1:1 重排、高度恒定（issue #51 防等比放大）。
  */
 export const RuntimeTrafficTrendChart = memo(function RuntimeTrafficTrendChart({
   timeline,
@@ -32,11 +32,25 @@ export const RuntimeTrafficTrendChart = memo(function RuntimeTrafficTrendChart({
   windowLabel: string
 }) {
   const [hover, setHover] = useState<number | null>(null)
+  const stageRef = useRef<HTMLDivElement | null>(null)
+  const [stageWidth, setStageWidth] = useState(720)
+  useEffect(() => {
+    const el = stageRef.current
+    if (!el || typeof ResizeObserver === "undefined") return
+    const sync = () => {
+      const w = Math.round(el.clientWidth)
+      if (w > 0) setStageWidth((prev) => (prev === Math.max(240, w) ? prev : Math.max(240, w)))
+    }
+    sync()
+    const ro = new ResizeObserver(sync)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
   const hasAny = timeline.some((pt) => pt.requests > 0 || pt.errors > 0 || pt.raw_errors > 0)
   const maxReq = Math.max(1, ...timeline.map((pt) => pt.requests ?? 0))
   const maxTtft = Math.max(1, ...timeline.map((pt) => pt.ttft_p90_ms ?? 0))
   const last = timeline[timeline.length - 1]
-  const W = 720, H = 148, PL = 34, PR = 40, PT = 10, PB = 20
+  const W = stageWidth, H = 148, PL = 34, PR = 40, PT = 10, PB = 20
   const iw = W - PL - PR, ih = H - PT - PB
   const step = timeline.length ? iw / timeline.length : iw
   const barW = Math.max(3, Math.min(18, step * 0.55))
@@ -62,13 +76,13 @@ export const RuntimeTrafficTrendChart = memo(function RuntimeTrafficTrendChart({
           <span className="font-mono text-muted-foreground">{active?.label ?? ""}</span>
         </div>
       </div>
-      <div className="px-3 py-2">
+      <div ref={stageRef} className="min-w-0 px-3 py-2">
         {!hasAny ? (
           <div className="flex h-28 items-center justify-center ops-radius border border-dashed border-border text-xs text-muted-foreground">
             当前 {windowLabel} 窗口暂无时序样本
           </div>
         ) : (
-          <svg viewBox={`0 0 ${W} ${H}`} className="block w-full" role="img" aria-label={`近 ${windowLabel} 请求柱、错误柱与 P90 首字延迟线`} onPointerLeave={() => setHover(null)}>
+          <svg viewBox={`0 0 ${W} ${H}`} className="ui-trend-svg block w-full" style={{ height: H }} onPointerMove={(event) => { if (!timeline.length) return; const rect = event.currentTarget.getBoundingClientRect(); if (!rect.width) return; const relX = ((event.clientX - rect.left) / rect.width) * W; setHover(Math.max(0, Math.min(timeline.length - 1, Math.floor((relX - PL) / step)))) }} role="img" aria-label={`近 ${windowLabel} 请求柱、错误柱与 P90 首字延迟线`} onPointerLeave={() => setHover(null)}>
             {ticks.map((t) => (
               <g key={t}>
                 <line x1={PL} x2={W - PR} y1={PT + ih * (1 - t)} y2={PT + ih * (1 - t)} stroke="var(--border)" strokeDasharray="3 4" opacity={0.7} />

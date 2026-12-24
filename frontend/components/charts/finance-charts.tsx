@@ -41,6 +41,13 @@ export interface ChannelCompareDatum {
   secondary: number
   margin: number
   profitRate?: number | null
+  /**
+   * 成本待核定（如 cost_coverage_incomplete / cost_disputed / profit_comparable=false，
+   * issue #46）：仍展示已采集的 primary/secondary，但不判盈亏——状态显示
+   * unverifiedLabel、尾段不标红/绿、净差不展示、合计净差不计入。
+   */
+  unverified?: boolean
+  unverifiedLabel?: string
   detailNote?: string
   detailMeta?: string
   action?: ReactNode
@@ -188,6 +195,10 @@ export const ChannelCompareBarChart = memo(function ChannelCompareBarChart({
   const visible = expanded ? data : data.slice(0, limit)
   const max = Math.max(1, ...data.map((d) => Math.max(d.primary, d.secondary)))
   const totals = data.reduce((a, d) => ({ p: a.p + d.primary, s: a.s + d.secondary }), { p: 0, s: 0 })
+  // 合计净差只判已核定渠道；待核定渠道的已采集金额仍计入 p/s 合计（issue #46）
+  const verified = data.filter((d) => !d.unverified)
+  const unverifiedCount = data.length - verified.length
+  const verifiedNet = verified.reduce((sum, d) => sum + d.primary - d.secondary, 0)
   return (
     <UiCraftCard surface="porcelain" feel="fluid" className="text-card-foreground" innerClassName="flex flex-col">
       <div className="flex h-11 shrink-0 flex-nowrap items-center justify-between gap-2 overflow-hidden border-b border-border/65 px-4">
@@ -202,8 +213,15 @@ export const ChannelCompareBarChart = memo(function ChannelCompareBarChart({
         <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 ops-text-2xs text-muted-foreground">
           <span className="inline-flex items-center gap-1.5"><span className="h-2 w-4 rounded-full bg-[var(--brand)]" />{primaryLabel}</span>
           <span className="inline-flex items-center gap-1.5"><span className="h-3 w-0.5 bg-foreground/70" />{secondaryLabel}刻度</span>
-          <span className="inline-flex items-center gap-1.5"><span className="h-2 w-4 rounded-full bg-[var(--success)]" />正向毛利</span>
-          <span className="inline-flex items-center gap-1.5"><span className="h-2 w-4 rounded-full bg-[var(--danger)]" />{mode === "margin_rank" ? "亏损倒挂" : "成本倒挂"}</span>
+          {verified.length > 0 ? (
+            <>
+              <span className="inline-flex items-center gap-1.5"><span className="h-2 w-4 rounded-full bg-[var(--success)]" />正向毛利</span>
+              <span className="inline-flex items-center gap-1.5"><span className="h-2 w-4 rounded-full bg-[var(--danger)]" />{mode === "margin_rank" ? "亏损倒挂" : "成本倒挂"}</span>
+            </>
+          ) : null}
+          {unverifiedCount > 0 ? (
+            <span className="inline-flex items-center gap-1.5"><span className="h-2 w-4 rounded-full bg-[var(--warning)]/60" />待核定（不判盈亏）</span>
+          ) : null}
           <span className="ml-auto font-mono tabular-nums">刻度上限 {formatAxisMoney(max)}</span>
         </div>
         {visible.length === 0 ? (
@@ -211,7 +229,8 @@ export const ChannelCompareBarChart = memo(function ChannelCompareBarChart({
         ) : (
           <ul className="divide-y divide-border/45">
             {visible.map((d, i) => {
-              const inverted = d.secondary > d.primary + 0.000001
+              const unverified = Boolean(d.unverified)
+              const inverted = !unverified && d.secondary > d.primary + 0.000001
               const barW = Math.max(1.5, (d.primary / max) * 100)
               const tickL = Math.min(100, (d.secondary / max) * 100)
               const marginL = Math.min(barW, tickL)
@@ -226,18 +245,26 @@ export const ChannelCompareBarChart = memo(function ChannelCompareBarChart({
                     className="grid w-full grid-cols-[minmax(96px,150px)_1fr_auto] items-center gap-3 py-2 text-left">
                     <span className="min-w-0">
                       <span className="block truncate text-xs font-medium text-foreground">{d.name}</span>
-                      <span className={`block ops-text-2xs ${inverted ? "text-danger" : "text-muted-foreground"}`}>
-                        {d.profitRate == null ? (inverted ? "成本倒挂" : "毛利待核") : `毛利 ${(d.profitRate * 100).toFixed(1)}%`}
+                      <span className={`block ops-text-2xs ${inverted ? "text-danger" : unverified ? "text-warning" : "text-muted-foreground"}`}>
+                        {unverified
+                          ? (d.unverifiedLabel ?? "待核定")
+                          : d.profitRate == null
+                            ? (inverted ? "成本倒挂" : "毛利待核")
+                            : `毛利 ${(d.profitRate * 100).toFixed(1)}%`}
                       </span>
                     </span>
                     <span className="relative block h-2.5 rounded-full bg-muted/60">
                       <span className="absolute inset-y-0 left-0 rounded-full bg-[var(--brand)]/85 transition-[width] duration-700" style={{ width: `${barW}%` }} />
-                      {marginW > 0.4 ? <span className={`absolute inset-y-0 rounded-full ${inverted ? "bg-[var(--danger)]" : "bg-[var(--success)]"}`} style={{ left: `${marginL}%`, width: `${marginW}%` }} /> : null}
+                      {marginW > 0.4 ? <span className={`absolute inset-y-0 rounded-full ${unverified ? "bg-[var(--warning)]/60" : inverted ? "bg-[var(--danger)]" : "bg-[var(--success)]"}`} style={{ left: `${marginL}%`, width: `${marginW}%` }} /> : null}
                       <span className="absolute -inset-y-0.5 w-0.5 rounded bg-foreground/75" style={{ left: `calc(${tickL}% - 1px)` }} />
                     </span>
                     <span className="text-right font-mono text-xs tabular-nums">
                       <span className="block text-foreground">{money(d.primary)}</span>
-                      <span className={`block ops-text-2xs ${d.margin < 0 ? "text-danger" : "text-success"}`}>{d.margin >= 0 ? "+" : ""}{money(d.margin)}</span>
+                      {unverified ? (
+                        <span className="block ops-text-2xs text-warning">{secondaryLabel} {money(d.secondary)} · 待核</span>
+                      ) : (
+                        <span className={`block ops-text-2xs ${d.margin < 0 ? "text-danger" : "text-success"}`}>{d.margin >= 0 ? "+" : ""}{money(d.margin)}</span>
+                      )}
                     </span>
                   </button>
                   {active === i && (d.detailNote || d.action) ? (
@@ -251,7 +278,16 @@ export const ChannelCompareBarChart = memo(function ChannelCompareBarChart({
           </ul>
         )}
         <div className="mt-2 flex items-center justify-between border-t border-border/55 pt-2 ops-text-2xs text-muted-foreground">
-          <span>合计（{data.length} 个） <span className="font-mono tabular-nums text-foreground">{money(totals.p)} / {money(totals.s)} / {totals.p - totals.s >= 0 ? "+" : ""}{money(totals.p - totals.s)}</span></span>
+          <span>
+            合计（{data.length} 个）{" "}
+            <span className="font-mono tabular-nums text-foreground">
+              {money(totals.p)} / {money(totals.s)} /{" "}
+              {verified.length > 0 ? `${verifiedNet >= 0 ? "+" : ""}${money(verifiedNet)}` : "净差待核定"}
+            </span>
+            {unverifiedCount > 0 ? (
+              <span className="text-warning">（待核定 {unverifiedCount} 个未计入净差）</span>
+            ) : null}
+          </span>
           {data.length > limit ? (
             <button type="button" onClick={() => setExpanded(!expanded)} className="font-medium text-foreground">
               {expanded ? "收起" : `展开全部 ${data.length} 个`}
