@@ -2250,3 +2250,18 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
 @media (max-width: 767px) {
   .ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) .ops-shell [data-slot='card'] { border-radius: 0.875rem; }
 }
+
+/* 对比度纪律（2026-12-24 用户截图反馈）：明暗统一跟随主题，
+   次要文字/图表轴标签在浅色下压深、深色下提亮，不许单卡反色。 */
+.ui-theme[data-ui-mode='light'] .ops-shell .text-muted-foreground {
+  color: color-mix(in srgb, var(--foreground) 66%, transparent);
+}
+.ui-theme[data-ui-mode='dark'] .ops-shell .text-muted-foreground {
+  color: color-mix(in srgb, var(--foreground) 72%, transparent);
+}
+.ops-shell .recharts-text,
+.ops-shell .recharts-cartesian-axis-tick text {
+  fill: color-mix(in srgb, var(--foreground) 62%, transparent);
+  font-size: 11px;
+}
+.ops-shell .recharts-legend-item-text { color: color-mix(in srgb, var(--foreground) 78%, transparent) !important; }
