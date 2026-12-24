@@ -4,6 +4,7 @@ import { Activity, ChevronRight, Layers3, LayoutGrid, List, ListChecks, Lock, Se
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { PlatformBadge } from "@/components/ui/platform-badge"
 import { SearchInput } from "@/components/ui/search-input"
 import { Segmented } from "@/components/ui/segmented"
 import { cn } from "@/lib/utils"
@@ -68,6 +69,14 @@ export interface SchedulerGroupSectionsPanelProps {
   onTogglePriorityLock?: (groupID: number, groupName: string, platform: string, lock: boolean) => void
   riskFilter?: GroupRiskFilter
   onRiskFilterChange?: (filter: GroupRiskFilter) => void
+  groupSummary?: {
+    filtered?: boolean
+    matchedGroups?: number
+    totalGroups: number
+    emptyGroups: number
+    ungroupedAccounts: number
+    totalAccounts: number
+  }
 }
 
 export function SchedulerGroupSectionsPanel({
@@ -107,6 +116,7 @@ export function SchedulerGroupSectionsPanel({
   onTogglePriorityLock,
   riskFilter = "all",
   onRiskFilterChange,
+  groupSummary,
 }: SchedulerGroupSectionsPanelProps) {
   function countInvertedInSection(section: AccountSection): number {
     if (!rateByKey || rateByKey.size === 0) return 0
@@ -136,6 +146,22 @@ export function SchedulerGroupSectionsPanel({
         <div className="flex flex-wrap items-center gap-2">
           <div>
             <CardTitle className="text-base font-semibold">分组调度与毛利总览</CardTitle>
+            {groupMode === "group" && groupSummary ? (
+              <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                {groupSummary.filtered ? (
+                  <>
+                    筛选命中 {groupSummary.matchedGroups ?? sections.length} 个分组 · {groupSummary.totalAccounts} 个账号
+                  </>
+                ) : (
+                  <>
+                    共 {groupSummary.totalGroups} 个分组
+                    {groupSummary.emptyGroups > 0 ? `（含 ${groupSummary.emptyGroups} 个暂无账号）` : ""}
+                    {" · "}{groupSummary.totalAccounts} 个账号
+                    {groupSummary.ungroupedAccounts > 0 ? ` · 未分组 ${groupSummary.ungroupedAccounts}` : ""}
+                  </>
+                )}
+              </p>
+            ) : null}
           </div>
           <Segmented
             ariaLabel="分组维度"
@@ -233,11 +259,14 @@ export function SchedulerGroupSectionsPanel({
                     className="flex w-full flex-col gap-2.5 text-left"
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-2">
+                      <div className="flex min-w-0 items-center gap-1.5">
                         <span className={cn("size-2 shrink-0 rounded-full", statusDotClass)} />
                         <p className="truncate text-sm font-semibold text-foreground" title={section.name}>
                           {section.name}
                         </p>
+                        {groupMode === "group" && section.group?.platform ? (
+                          <PlatformBadge platform={section.group.platform} compact />
+                        ) : null}
                       </div>
                       <Badge
                         variant="outline"
@@ -315,10 +344,10 @@ export function SchedulerGroupSectionsPanel({
                             className="h-7 gap-1 px-2 text-[0.75rem]"
                             disabled={!canWrite}
                             onClick={() => onManageGroupAccounts(section.group!)}
-                            title="管理该分组内的账号：添加已有账号到本组、从本组移除、删除账号"
+                            title={section.group.id === 0 ? "处理未分组账号：移入同平台分组、测活或删除账号" : "管理该分组内的账号：添加已有账号到本组、从本组移除、删除账号"}
                           >
                             <UserPlus className="size-3" />
-                            管理账号
+                            {section.group.id === 0 ? "处理账号" : "管理账号"}
                           </Button>
                         ) : null}
                         <Button
@@ -359,6 +388,9 @@ export function SchedulerGroupSectionsPanel({
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="truncate text-sm font-semibold">{section.name}</p>
+                        {groupMode === "group" && section.group?.platform ? (
+                          <PlatformBadge platform={section.group.platform} compact />
+                        ) : null}
                         {econ ? (
                           <Badge variant="outline" className="px-1.5 py-0 font-mono text-[0.75rem] tabular-nums text-foreground">
                             卖价 {Number(econ.sell_rate.toFixed(4))}× · 成本 {Number(econ.min_cost.toFixed(3))}~{Number(econ.max_cost.toFixed(3))}×
@@ -443,9 +475,10 @@ export function SchedulerGroupSectionsPanel({
                             className="h-7 gap-1.5"
                             disabled={!canWrite}
                             onClick={() => onManageGroupAccounts(section.group!)}
+                            title={section.group.id === 0 ? "处理未分组账号：移入同平台分组、测活或删除账号" : "管理该分组内的账号：添加已有账号到本组、从本组移除、删除账号"}
                           >
                             <UserPlus className="size-3.5" />
-                            管理账号
+                            {section.group.id === 0 ? "处理账号" : "管理账号"}
                           </Button>
                         ) : null}
                         <Button

@@ -107,3 +107,16 @@ func TestSub2APIAccountCheckSkipsHTTPWhenModelEmpty(t *testing.T) {
 		t.Fatalf("unexpected result: %#v", result)
 	}
 }
+
+func TestSplitGroupRatesParsesIDAndLegacyFormat(t *testing.T) {
+	got := splitGroupRates("136\t Kimi \t0.15\nLegacyGroup\t0.4\n")
+	if len(got) != 2 {
+		t.Fatalf("len = %d, want 2: %#v", len(got), got)
+	}
+	if got[0].ID != 136 || got[0].Name != "Kimi" || got[0].RateMultiplier != 0.15 {
+		t.Fatalf("first = %#v, want ID=136 Name=Kimi Rate=0.15", got[0])
+	}
+	if got[1].ID != 0 || got[1].Name != "LegacyGroup" || got[1].RateMultiplier != 0.4 {
+		t.Fatalf("second = %#v, want ID=0 Name=LegacyGroup Rate=0.4", got[1])
+	}
+}

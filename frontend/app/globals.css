@@ -869,14 +869,18 @@
   .ops-navigation-link {
     position: relative;
     min-height: 2.0625rem;
-    padding-inline: 0.625rem;
+    padding-inline: 0.5625rem;
     border: 1px solid transparent;
-    border-radius: var(--ui-radius);
+    border-radius: min(var(--ui-radius), 8px);
     color: color-mix(in srgb, var(--foreground) 68%, transparent);
     font-size: 0.8125rem;
     font-weight: 500;
     line-height: 1.35;
-    transition: color var(--ui-fast) var(--ui-ease), background-color var(--ui-fast) var(--ui-ease);
+    transition:
+      color var(--ui-fast) var(--ui-ease),
+      background-color var(--ui-fast) var(--ui-ease),
+      border-color var(--ui-fast) var(--ui-ease),
+      box-shadow var(--ui-fast) var(--ui-ease);
   }
 
   .ops-navigation-link:hover {
@@ -889,19 +893,34 @@
   }
 
   .ops-navigation-link[data-active="true"] {
-    border-color: transparent;
-    background: rgba(15, 23, 42, 0.065);
+    border-color: var(--ops-surface-border);
+    background: var(--card);
     color: var(--foreground);
     font-weight: 600;
-    box-shadow: none;
+    box-shadow:
+      inset 0 1px 0 var(--ops-surface-highlight),
+      var(--ops-shadow-control);
+  }
+
+  .ops-navigation-link[data-active="true"]::before {
+    content: "";
+    position: absolute;
+    left: 2px;
+    top: 50%;
+    height: 14px;
+    width: 2.5px;
+    transform: translateY(-50%);
+    border-radius: 9999px;
+    background: var(--brand);
   }
 
   .dark .ops-navigation-link[data-active="true"] {
-    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.10);
+    background: rgba(255, 255, 255, 0.075);
   }
 
   .ops-navigation-link[data-active="true"] svg {
-    color: var(--foreground);
+    color: var(--brand);
   }
 
   .ops-navigation-sublink {
@@ -909,12 +928,18 @@
     min-height: 1.875rem;
     height: auto;
     padding: 0.25rem 0.625rem;
-    border-radius: var(--ui-radius);
+    border: 1px solid transparent;
+    border-radius: min(var(--ui-radius), 8px);
     color: color-mix(in srgb, var(--foreground) 64%, transparent);
-    font-size: 0.8125rem;
+    font-size: 0.8rem;
     font-weight: 500;
     line-height: 1.35;
-    transition: color var(--ui-fast) var(--ui-ease), background-color var(--ui-fast) var(--ui-ease);
+    overflow: visible;
+    transition:
+      color var(--ui-fast) var(--ui-ease),
+      background-color var(--ui-fast) var(--ui-ease),
+      border-color var(--ui-fast) var(--ui-ease),
+      box-shadow var(--ui-fast) var(--ui-ease);
   }
 
   .ops-navigation-sublink:hover {
@@ -927,13 +952,35 @@
   }
 
   .ops-navigation-sublink[data-active="true"] {
-    background: rgba(15, 23, 42, 0.055);
+    border-color: var(--ops-surface-border);
+    background: var(--card);
     color: var(--foreground);
     font-weight: 600;
+    box-shadow:
+      inset 0 1px 0 var(--ops-surface-highlight),
+      var(--ops-shadow-control);
+  }
+
+  .ops-navigation-sublink[data-active="true"]::before {
+    content: "";
+    position: absolute;
+    left: -11.5px;
+    top: 50%;
+    height: 16px;
+    width: 2.5px;
+    transform: translateY(-50%);
+    border-radius: 9999px;
+    background: var(--brand);
+    box-shadow: 0 0 8px color-mix(in srgb, var(--brand) 45%, transparent);
   }
 
   .dark .ops-navigation-sublink[data-active="true"] {
+    border-color: rgba(255, 255, 255, 0.10);
     background: rgba(255, 255, 255, 0.075);
+  }
+
+  [data-collapsible="icon"] .ops-navigation-link[data-active="true"]::before {
+    left: -3px;
   }
 
   [data-collapsible="icon"] .ops-workspace-sidebar .ops-navigation-link,
@@ -1411,7 +1458,22 @@
     transform: translateY(0.5px) scale(0.99);
   }
 
-  /* 侧栏、弹层与表格采用更克制的悬停显现微细滑条，静止时不抢视觉注意力 */
+  /* 侧栏、弹层与表格采用无箭头微细隐形滑条，静止完全隐藏、悬停柔和显现 */
+  *::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
+  [data-sidebar="content"] {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+
+  [data-sidebar="content"]:hover {
+    scrollbar-color: var(--ops-scrollbar-thumb) transparent;
+  }
+
   [data-sidebar="content"]::-webkit-scrollbar,
   [data-slot="dialog-content"]::-webkit-scrollbar,
   [data-slot="dropdown-menu-content"]::-webkit-scrollbar,
@@ -1419,6 +1481,19 @@
   [data-slot="popover-content"]::-webkit-scrollbar {
     width: 4px;
     height: 4px;
+  }
+
+  [data-sidebar="content"]::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  [data-sidebar="content"]::-webkit-scrollbar-thumb {
+    background: transparent;
+    border-radius: 9999px;
+  }
+
+  [data-sidebar="content"]:hover::-webkit-scrollbar-thumb {
+    background: var(--ops-scrollbar-thumb);
   }
 
   [data-slot="table-container"]::-webkit-scrollbar {

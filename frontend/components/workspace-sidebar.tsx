@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { Link, useLocation } from "react-router-dom"
-import { ChevronRight, Database, Keyboard, Server, X } from "lucide-react"
+import { ChevronRight, Database, Keyboard, PanelLeftClose, Server, X } from "lucide-react"
 import { openShortcutHelp } from "@/components/shortcut-help-dialog"
 import { Button } from "@/components/ui/button"
 import { openMainInstanceConfigDialog, useOptionalAddOwnedSite } from "@/lib/add-owned-site-context"
@@ -26,13 +26,8 @@ import { useAppVersion, useOHLaoAutopilotOverview, useSystemCapabilities } from 
 import { workspaceRouteAvailable, workspaceNavigationGroups, workspaceSection, workspaceSidebarSubPath } from "@/lib/ops-navigation"
 import { cn, safeStorageGet, safeStorageSet } from "@/lib/utils"
 
-const SIDEBAR_GROUPS_STORAGE_KEY = "ohlao_ops_sidebar_groups_v1"
-const DEFAULT_EXPANDED_GROUPS: Record<string, boolean> = {
-  "/runtime": true,
-  "/channels": true,
-  "/analysis": true,
-  "/ledger": true,
-}
+const SIDEBAR_GROUPS_STORAGE_KEY = "ohlao_ops_sidebar_groups_v2"
+const DEFAULT_EXPANDED_GROUPS: Record<string, boolean> = {}
 
 function readStoredSidebarGroups(): Record<string, boolean> {
   try {
@@ -62,7 +57,7 @@ const GATEWAY_REQUIRED_PATHS = new Set([
 
 export function WorkspaceSidebar() {
   const location = useLocation()
-  const { setOpenMobile, state, isMobile } = useSidebar()
+  const { setOpenMobile, toggleSidebar, state, isMobile } = useSidebar()
   const { isMainInstance, selectedInstanceID, showOverview } = useOpsWorkspace()
   const addOwnedSite = useOptionalAddOwnedSite()
   const isUnconfigured = selectedInstanceID === "unconfigured"
@@ -130,7 +125,7 @@ export function WorkspaceSidebar() {
               </svg>
             </span>
           </Link>
-          <div className="flex min-w-0 items-baseline gap-2 group-data-[collapsible=icon]:hidden">
+          <div className="flex min-w-0 items-center gap-2 group-data-[collapsible=icon]:hidden">
             <Link
               to="/"
               className="truncate text-[0.875rem] font-semibold tracking-[-0.02em] text-foreground hover:text-foreground/85"
@@ -143,11 +138,14 @@ export function WorkspaceSidebar() {
               onClick={handleCheckVersion}
               disabled={checkingVersion}
               title="点击检测更新"
-              className="cursor-pointer font-mono text-[0.6875rem] font-medium text-muted-foreground/80 transition-colors hover:text-foreground disabled:opacity-60"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-[var(--ops-badge-radius,6px)] border border-border/75 bg-muted/55 px-1.5 py-0.5 font-mono text-[0.65rem] font-medium leading-none text-muted-foreground transition-colors hover:border-border hover:text-foreground disabled:opacity-60"
             >
-              {checkingVersion
-                ? "检测中…"
-                : `${appVersionText ? `v${appVersionText}` : "OPS"}${appAuthor ? ` · ${appAuthor}` : ""}`}
+              <span className="size-1.5 shrink-0 rounded-full bg-success" aria-hidden="true" />
+              <span>
+                {checkingVersion
+                  ? "检测中…"
+                  : `${appVersionText ? `v${appVersionText}` : "OPS"}${appAuthor ? ` · ${appAuthor}` : ""}`}
+              </span>
             </button>
           </div>
         </div>
@@ -155,9 +153,9 @@ export function WorkspaceSidebar() {
           <X className="size-4" />
         </Button>
       </SidebarHeader>
-      <SidebarContent className="px-2.5 py-2.5 group-data-[collapsible=icon]:px-0">
-        <nav id="ops-navigation" aria-label="主导航" className="space-y-4 group-data-[collapsible=icon]:space-y-2">
-          {workspaceNavigationGroups.map((group) => {
+      <SidebarContent className="px-2.5 py-3 group-data-[collapsible=icon]:px-0">
+        <nav id="ops-navigation" aria-label="主导航" className="space-y-3 group-data-[collapsible=icon]:space-y-2">
+          {workspaceNavigationGroups.map((group, groupIndex) => {
             const groupItems = group.items
               .map((item) => {
                 const visibleChildren = item.children ? item.children.filter(available) : undefined
@@ -174,8 +172,13 @@ export function WorkspaceSidebar() {
               .filter((item): item is NonNullable<typeof item> => item !== null)
             if (groupItems.length === 0) return null
             return (
-            <div key={group.label}>
-              <p className="mb-1.5 px-2.5 text-[0.6875rem] font-semibold tracking-[0.06em] text-muted-foreground/75 group-data-[collapsible=icon]:hidden">{group.label}</p>
+            <div
+              key={group.label}
+              className={cn(
+                groupIndex > 0 && "border-t border-sidebar-border/60 pt-3 group-data-[collapsible=icon]:border-t-0 group-data-[collapsible=icon]:pt-0",
+              )}
+            >
+              <p className="mb-1.5 px-2.5 text-[0.65rem] font-semibold tracking-[0.08em] text-muted-foreground/70 group-data-[collapsible=icon]:hidden">{group.label}</p>
               <SidebarMenu className="gap-0.5 group-data-[collapsible=icon]:items-center">
                 {groupItems.map((item) => {
                   const hasChildren = Boolean(item.visibleChildren && item.visibleChildren.length > 0)
@@ -188,10 +191,11 @@ export function WorkspaceSidebar() {
                       <SidebarMenuButton
                         asChild
                         isActive={inSection && (isIconCollapsed || !matchedChild)}
+                        data-parent-active={matchedChild ? "true" : undefined}
                         tooltip={item.label}
                         className={cn(
                           "ops-navigation-link group-data-[collapsible=icon]:size-[34px]! group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:gap-0 group-data-[collapsible=icon]:justify-center",
-                          matchedChild && "text-foreground",
+                          matchedChild && "font-medium text-foreground",
                         )}
                       >
                         <Link
@@ -204,8 +208,20 @@ export function WorkspaceSidebar() {
                             setOpenMobile(false)
                           }}
                         >
-                          <item.icon strokeWidth={1.8} />
+                          <span
+                            className={cn(
+                              "flex size-5 shrink-0 items-center justify-center rounded-[5px] transition-colors",
+                              matchedChild && "bg-brand/12 text-brand",
+                            )}
+                          >
+                            <item.icon className="size-3.5" strokeWidth={matchedChild ? 2 : 1.8} />
+                          </span>
                           <span className="flex-1 truncate group-data-[collapsible=icon]:hidden">{item.label}</span>
+                          {hasChildren && !isOpen ? (
+                            <span className="mr-4 font-mono text-[10px] text-muted-foreground/65 tabular-nums group-data-[collapsible=icon]:hidden">
+                              {item.visibleChildren!.length}
+                            </span>
+                          ) : null}
                           {item.path === "/autopilot" && pendingAutopilotCount > 0 ? (
                             <>
                               <span
@@ -249,7 +265,7 @@ export function WorkspaceSidebar() {
                         </SidebarMenuAction>
                       ) : null}
                       {hasChildren && isOpen ? (
-                        <SidebarMenuSub className="mx-3.5 mt-0.5 gap-0.5 border-l border-sidebar-border/75 py-0.5 pl-2.5 pr-0">
+                        <SidebarMenuSub className="mx-3.5 mt-1 gap-0.5 border-l border-sidebar-border/75 py-0.5 pl-2.5 pr-0">
                           {item.visibleChildren!.map((sub) => {
                             const subActive = normalizedPath === sub.path
                             return (
@@ -313,24 +329,32 @@ export function WorkspaceSidebar() {
           ) : null}
         </nav>
       </SidebarContent>
-      <SidebarFooter className="hidden border-t border-sidebar-border/60 px-2.5 pb-2.5 pt-2 group-data-[collapsible=icon]:hidden md:block">
-        <div className="flex items-center justify-between gap-2 px-1 text-[0.75rem] text-muted-foreground">
-          <span className="inline-flex items-center gap-1.5">
-            <span>折叠侧栏</span>
-            <kbd className="ops-kbd-key rounded-[4px] border border-border/80 bg-muted/75 px-1.5 py-px font-mono text-[0.6875rem] text-foreground/80">
-              {isMac ? "⌘B" : "Ctrl+B"}
-            </kbd>
-          </span>
+      <SidebarFooter className="hidden border-t border-sidebar-border/60 p-2 group-data-[collapsible=icon]:hidden md:block">
+        <div className="ops-sidebar-dock flex items-center justify-between gap-2 rounded-[min(var(--ui-radius),8px)] border border-sidebar-border/75 bg-muted/40 px-2 py-1.5 text-[0.72rem] text-muted-foreground">
           <button
             type="button"
-            onClick={openShortcutHelp}
-            title="查看键盘快捷键 (?)"
-            aria-label="查看键盘快捷键"
-            className="inline-flex cursor-pointer items-center gap-1 rounded-[4px] px-1.5 py-0.5 text-[0.75rem] text-muted-foreground transition-colors hover:bg-muted/75 hover:text-foreground"
+            onClick={toggleSidebar}
+            className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-muted-foreground transition-colors hover:text-foreground"
+            title="折叠侧边栏"
           >
-            <Keyboard className="size-3" aria-hidden="true" />
-            <kbd className="font-mono text-[0.6875rem]">?</kbd>
+            <PanelLeftClose className="size-3.5 shrink-0" aria-hidden="true" />
+            <span>收起侧栏</span>
           </button>
+          <div className="flex items-center gap-1">
+            <kbd className="ops-kbd-key rounded-[4px] border border-border/80 bg-card px-1.5 py-0.5 font-mono text-[0.65rem] leading-none text-muted-foreground">
+              {isMac ? "⌘B" : "Ctrl+B"}
+            </kbd>
+            <button
+              type="button"
+              onClick={openShortcutHelp}
+              title="查看键盘快捷键 (?)"
+              aria-label="查看键盘快捷键"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-[4px] border border-border/80 bg-card px-1.5 py-0.5 text-[0.65rem] leading-none text-muted-foreground transition-colors hover:border-brand/40 hover:text-foreground"
+            >
+              <Keyboard className="size-3" aria-hidden="true" />
+              <kbd className="font-mono">?</kbd>
+            </button>
+          </div>
         </div>
       </SidebarFooter>
     </Sidebar>

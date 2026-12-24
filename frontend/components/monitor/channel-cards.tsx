@@ -1473,7 +1473,7 @@ export function ChannelCards({
         </div>
       ) : (
         <div className="flex flex-1 flex-col gap-3">
-          <div className="flex flex-col gap-2 rounded-[var(--ui-panel-radius)] border border-border/80 bg-muted/10 px-3 py-2.5 2xl:flex-row 2xl:items-center 2xl:justify-between">
+          <div className="ops-surface flex flex-col gap-2 rounded-[var(--ui-panel-radius)] border px-3 py-2.5 2xl:flex-row 2xl:items-center 2xl:justify-between">
             <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="渠道状态筛选">
               {([
                 { key: "all", label: "全部" },
@@ -1495,7 +1495,7 @@ export function ChannelCards({
                       setPage(1)
                     }}
                     className={cn(
-                      "inline-flex cursor-pointer items-center gap-1 rounded-[var(--ui-radius)] border px-2 py-1 text-xs font-medium transition-colors",
+                      "inline-flex cursor-pointer items-center gap-1 rounded-[var(--ops-badge-radius,6px)] border px-2 py-1 text-xs font-medium transition-colors",
                       active
                         ? "border-brand/50 bg-brand/12 text-brand"
                         : "border-border/80 bg-background text-muted-foreground hover:border-border hover:text-foreground",
@@ -1641,7 +1641,7 @@ export function ChannelCards({
                   onPageChange={setPage}
                   onPageSizeChange={changePageSize}
                   itemLabel="个渠道"
-                  className="rounded-[var(--ui-panel-radius)] border border-border bg-muted/10 px-3 py-2"
+                  className="ops-surface rounded-[var(--ui-panel-radius)] border px-3 py-2"
                 />
               </div>
             </>

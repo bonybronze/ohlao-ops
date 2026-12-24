@@ -4,6 +4,7 @@ import { memo, useCallback, useEffect, useMemo, useState } from "react"
 import { Activity, ChevronRight, Layers } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
+import { PlatformBadge } from "@/components/ui/platform-badge"
 import {
   Dialog,
   DialogContent,
@@ -394,12 +395,21 @@ export function GroupStatusCards({
     ? cards.find((c) => c.name === selectedGroupName) ?? null
     : null
 
+  const totalGroupsCount = cards.length
+  const pctBadge = (count: number, cls: string) => (
+    <span className={cn("rounded-[var(--ops-badge-radius,6px)] px-1.5 py-px font-mono text-[10.5px] font-medium tabular-nums", cls)}>
+      {totalGroupsCount > 0 ? `${Math.round((count / totalGroupsCount) * 100)}%` : "0%"}
+    </span>
+  )
+  const availPct = totalAcc > 0 ? Math.round((totalAvail / totalAcc) * 100) : 0
+
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
+      <div className="grid grid-cols-2 gap-2.5 md:grid-cols-5">
         <StatusOverviewMetric
           label="异常分组"
           value={String(dangerCount)}
+          badge={pctBadge(dangerCount, dangerCount > 0 ? "bg-danger/12 text-danger" : "bg-success/12 text-success")}
           tone={dangerCount > 0 ? "danger" : "success"}
           active={statusFilter === "attention"}
           title="点击筛选异常/波动分组"
@@ -408,6 +418,7 @@ export function GroupStatusCards({
         <StatusOverviewMetric
           label="需观察/波动"
           value={String(warningCount)}
+          badge={pctBadge(warningCount, warningCount > 0 ? "bg-warning/12 text-warning" : "bg-success/12 text-success")}
           tone={warningCount > 0 ? "warning" : "success"}
           active={statusFilter === "attention"}
           title="点击筛选异常/波动分组"
@@ -416,6 +427,7 @@ export function GroupStatusCards({
         <StatusOverviewMetric
           label="正常分组"
           value={String(healthyCount)}
+          badge={pctBadge(healthyCount, "bg-success/12 text-success")}
           tone="success"
           active={statusFilter === "healthy"}
           title="点击筛选正常分组"
@@ -424,6 +436,11 @@ export function GroupStatusCards({
         <StatusOverviewMetric
           label="分组可用实例合计"
           value={`${totalAvail}/${totalAcc}`}
+          badge={
+            <span className="rounded-[var(--ops-badge-radius,6px)] bg-muted/65 px-1.5 py-px font-mono text-[10.5px] font-medium text-muted-foreground tabular-nums">
+              {availPct}%
+            </span>
+          }
           tone={totalAvail > 0 ? "brand" : "warning"}
           active={statusFilter === "all"}
           title="点击查看全部分组"
@@ -432,6 +449,11 @@ export function GroupStatusCards({
         <StatusOverviewMetric
           label={`近 ${windowMeta.label}错误率`}
           value={formatPercent(overallErrRate)}
+          badge={
+            <span className="rounded-[var(--ops-badge-radius,6px)] bg-muted/65 px-1.5 py-px font-mono text-[10.5px] font-medium text-muted-foreground">
+              {windowMeta.label}
+            </span>
+          }
           tone={overallErrRate >= 10 ? "danger" : overallErrRate > 1 ? "warning" : "success"}
         />
       </div>
@@ -768,19 +790,19 @@ const GroupHealthMiniCard = memo(function GroupHealthMiniCard({
                 {card.name}
               </p>
             </div>
-            <div className="mt-1 flex flex-wrap items-center gap-1.5 pl-3.5 text-[0.75rem] text-muted-foreground">
-              <span className="rounded bg-muted/60 px-1.5 py-0.5 font-medium">{platformLabel(card.platform)}</span>
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[0.72rem] text-muted-foreground">
+              <PlatformBadge platform={card.platform || platformLabel(card.platform)} compact />
               {card.rateMultiplier != null && card.rateMultiplier > 0 ? (
-                <span className="rounded bg-muted/60 px-1.5 py-0.5 font-mono">x{formatRateMultiplier(card.rateMultiplier)}</span>
+                <span className="rounded-[var(--ops-badge-radius,6px)] border border-border/65 bg-muted/45 px-1.5 py-px font-mono">×{formatRateMultiplier(card.rateMultiplier)}</span>
               ) : null}
-              <span className="inline-flex items-center gap-0.5 tabular-nums">
+              <span className="inline-flex items-center gap-0.5 rounded-[var(--ops-badge-radius,6px)] border border-border/65 bg-muted/45 px-1.5 py-px font-mono tabular-nums">
                 <Layers className="size-2.5" />
                 {card.availableAccounts}/{card.totalAccounts}
               </span>
               {card.availableBalanceUSD != null ? (
                 <span
                   className={cn(
-                    "rounded px-1.5 py-0.5 font-mono font-medium tabular-nums",
+                    "rounded-[var(--ops-badge-radius,6px)] px-1.5 py-px font-mono font-medium tabular-nums",
                     (card.lowBalanceChannelCount ?? 0) > 0
                       ? "bg-warning/15 text-warning"
                       : "bg-success/12 text-success",
@@ -791,7 +813,7 @@ const GroupHealthMiniCard = memo(function GroupHealthMiniCard({
                 </span>
               ) : null}
               {card.avgQuotaRemainingPct != null ? (
-                <span className="rounded bg-brand/12 px-1.5 py-0.5 font-mono font-medium text-brand tabular-nums">
+                <span className="rounded-[var(--ops-badge-radius,6px)] bg-brand/12 px-1.5 py-px font-mono font-medium text-brand tabular-nums">
                   余量 {card.avgQuotaRemainingPct.toFixed(0)}%
                 </span>
               ) : null}
@@ -802,14 +824,14 @@ const GroupHealthMiniCard = memo(function GroupHealthMiniCard({
             {card.fingerprint && card.fingerprint.sample_count > 0 ? (
               <FingerprintBadge fingerprint={card.fingerprint} compact />
             ) : null}
-            <Badge variant="outline" className={cn("px-1.5 py-0 text-[0.75rem]", toneBadgeClass(card.tone))}>
+            <Badge variant="outline" className={cn("px-1.5 py-0 text-[11px]", toneBadgeClass(card.tone))}>
               {card.statusLabel}
             </Badge>
             <ChevronRight className="size-3.5 text-muted-foreground opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100" />
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-1.5 rounded-md border border-border/60 bg-muted/20 px-2 py-1.5 text-[0.75rem]">
+        <div className="grid grid-cols-3 gap-2 border-y border-border/65 py-2 text-[0.75rem]">
           <div>
             <p className="text-[0.75rem] text-muted-foreground">请求 / 错</p>
             <p className="font-mono font-semibold text-foreground">

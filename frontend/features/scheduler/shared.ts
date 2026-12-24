@@ -224,11 +224,34 @@ export interface AccountViewProps {
   deletingAccountID?: number | null
 }
 
-export function groupAccounts(items: OHLaoSchedulerAccount[], mode: GroupMode, groups: OHLaoSchedulerGroup[]): AccountSection[] {
+export function groupAccounts(
+  items: OHLaoSchedulerAccount[],
+  mode: GroupMode,
+  groups: OHLaoSchedulerGroup[],
+  searchQuery = "",
+): AccountSection[] {
   const map = new Map<string, OHLaoSchedulerAccount[]>()
-  const groupsByName = new Map((groups ?? []).map((group) => [group.name, group]))
+  const groupsByName = new Map<string, OHLaoSchedulerGroup>()
+  const normalizedGroupName = (name?: string) => (name ?? "").trim()
+  const normalizedQuery = searchQuery.trim().toLowerCase()
+
+  if (mode === "group") {
+    for (const group of groups ?? []) {
+      const key = normalizedGroupName(group.name)
+      if (!key) continue
+      groupsByName.set(key, group)
+      const matchesQuery =
+        !normalizedQuery
+        || key.toLowerCase().includes(normalizedQuery)
+        || (group.platform || "").toLowerCase().includes(normalizedQuery)
+      if (matchesQuery && !map.has(key)) {
+        map.set(key, [])
+      }
+    }
+  }
+
   for (const item of items ?? []) {
-    const itemGroups = item.groups ?? []
+    const itemGroups = (item.groups ?? []).map(normalizedGroupName).filter(Boolean)
     const itemChannels = item.channels ?? []
     const keys = mode === "group"
       ? (itemGroups.length > 0 ? itemGroups : ["未分组"])
@@ -239,9 +262,21 @@ export function groupAccounts(items: OHLaoSchedulerAccount[], mode: GroupMode, g
       map.set(key, list)
     }
   }
+
   return Array.from(map.entries())
-    .map(([name, accounts]) => buildAccountSection(name, accounts, mode === "group" ? groupsByName.get(name) : undefined))
-    .sort((a, b) => sectionToneRank(b) - sectionToneRank(a) || b.errors - a.errors || b.requests - a.requests)
+    .map(([name, accounts]) => {
+      const group = mode === "group"
+        ? (groupsByName.get(name) ?? (name === "未分组" ? {
+            id: 0,
+            name: "未分组",
+            platform: "",
+            status: "",
+            rate_multiplier: 0,
+          } : undefined))
+        : undefined
+      return buildAccountSection(name, accounts, group)
+    })
+    .sort((a, b) => sectionToneRank(b) - sectionToneRank(a) || b.errors - a.errors || b.requests - a.requests || a.name.localeCompare(b.name))
 }
 
 export function relatedNames(account: OHLaoSchedulerAccount, mode: GroupMode) {

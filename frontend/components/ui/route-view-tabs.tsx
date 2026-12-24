@@ -25,7 +25,7 @@ export function RouteViewTabs({ items, activePath, ariaLabel = "子视图切换"
     <nav
       aria-label={ariaLabel}
       className={cn(
-        "inline-flex w-fit max-w-full flex-nowrap items-center gap-0.5 overflow-x-auto rounded-[var(--ui-radius)] border border-border/75 bg-muted/65 p-0.5 shadow-[var(--ops-shadow-track)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden dark:bg-muted/35",
+        "inline-flex w-fit max-w-full flex-nowrap items-center gap-0.5 overflow-x-auto rounded-[min(var(--ui-radius),8px)] border border-border/75 bg-muted/65 p-0.5 shadow-[var(--ops-shadow-track)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden dark:bg-muted/35",
         className,
       )}
     >
@@ -38,7 +38,7 @@ export function RouteViewTabs({ items, activePath, ariaLabel = "子视图切换"
             to={item.to}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "inline-flex h-7 items-center gap-1.5 rounded-[max(0px,calc(var(--ui-radius)-2px))] border px-2.5 text-xs font-medium transition-all whitespace-nowrap",
+              "inline-flex h-7 items-center gap-1.5 rounded-[max(0px,calc(min(var(--ui-radius),8px)-2px))] border px-2.5 text-xs font-medium transition-all whitespace-nowrap",
               active
                 ? "border-border/75 bg-card font-semibold text-foreground shadow-[var(--ops-shadow-control)] dark:border-white/10 dark:bg-popover"
                 : "border-transparent text-muted-foreground hover:text-foreground",

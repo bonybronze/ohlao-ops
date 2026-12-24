@@ -1,7 +1,7 @@
 # OHLao OPS · API 中转站运维与财务核账工作台
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Release: v2.5.1](https://img.shields.io/badge/Release-v2.5.1-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v2.5.1)
+[![Release: v2.5.2](https://img.shields.io/badge/Release-v2.5.2-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v2.5.2)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-0066D6.svg)](https://margetrp-hub.github.io/ohlao-ops/)
 [![Verify OPS](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml)
 [![GHCR](https://img.shields.io/badge/GHCR-amd64%20%7C%20arm64-20856E)](https://github.com/margetrp-hub/ohlao-ops/pkgs/container/ohlao-ops)
@@ -96,7 +96,7 @@ cd ohlao-ops
 cp .env.example .env
 ```
 
-编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/margetrp-hub/ohlao-ops:v2.5.1`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
+编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/margetrp-hub/ohlao-ops:v2.5.2`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
 
 ```sh
 docker compose pull
@@ -140,8 +140,9 @@ curl -fsS http://127.0.0.1:8418/healthz
 
 在已配置 Go、Node.js、pnpm 和 Python 的干净工作区运行 `python scripts/release.py verify`，可执行隐私审计、后端静态检查与测试、前端测试、类型检查和构建。
 
-### 近期重要更新（v1.12.0 ~ v2.5.1）
+### 近期重要更新（v1.12.0 ~ v2.5.2）
 
+- **v2.5.2**　**精密仪器风侧边栏 + 全站统一画风 + 分组运营空分组/未分组治理与平台品牌图标（合入 #45）**：① 左侧导航栏升级为精密仪器风（浮起高光选卡 + 2.5px 品牌指示条 + 二级树线联动高亮 + 默认按当前模块展开 + 隐形无箭头微细滚动条 + 底座功能坞）；② 清理全站硬编码材质与圆角差异（移除 KPI 卡 `bg-muted/10` 灰框覆盖、消除 `Badge` 与 `ErrorIgnoreChips` 的 `rounded-full` 混穿、统一官方状态三列卡片与分组健康卡片层次）；③ 合入并增强 PR #45：分组运营展示空本地分组与未分组统计/处理/测活，统一激活分组口径，并引入 OpenAI / Anthropic / Gemini / Antigravity / DeepSeek / xAI 平台品牌图标徽章与同平台防误操作移入校验。
 - **v2.5.1**　**全站页头与窄屏响应式收口**：① `PageHeader` 改为清晰的双层结构（主行固定标题与右侧状态/操作/刷新，筛选条独立成紧贴下方的紧凑行），彻底消除窄屏/分屏下标题右侧大片留白与控制栏孤立换行；② `Segmented` 与 `RouteViewTabs` 禁用折行并支持单行隐形横向滚动，消除 9 项监控时间窗口将「自定义」折成两行的问题；③ 修复 720px 窄屏顶栏右侧「退出登录」溢出裁切与 1280px 下 NewAPI 渠道卡片操作栏/延迟模型数折字。
 - **v2.5.0**　**Sub2API 账号健康自愈 + NewAPI MySQL 只读与智能调控闭环 + 双主站联合视图**：① Sub2API 对接单账号测活、清错、解限流、一键恢复状态、账号健康分与防封体检面板，并在「编辑主实例 → 测试连接」支持受限 Scope Key（`adm_sc_`）权限分级探测与降级说明；② NewAPI 只读直连新增 **MySQL** 支持（`mysql://` 与 `user:pass@tcp(host:3306)/db`），统一 5 处只读查询为 PostgreSQL / MySQL 双 SQL 方言兼容并支持双库最小只读授权 SQL 一键复制；③ NewAPI 独立实例新增渠道局部编辑（分组/优先级/权重/模型白名单与映射，保护原 Key 不覆盖 + 一键拉取上游模型增量补齐）、启用渠道批量测速/刷余额及销售组倍率（`GroupRatio`）在线校准；④ 新增独立隔离的 NewAPI 智能调控巡检待办箱（成本倒挂移出/停用、24h 高报错降权/停用、停用渠道测速恢复）及执行审计与一键回滚；⑤ 双主站单渠道密钥页同屏展示对端主站绑定与并发叠加警告，综合总览新增「跨主站上游影响面」联合视图。
 - **v2.4.0**　**全站配置与日常运营流程全面简化**：① Docker 默认持久化 `-config /app/data/config.yaml` 并补齐 Compose 环境变量透传，主实例弹窗支持直接填写/热切换 Sub2API 只读 PostgreSQL DSN 与 Admin API Key 及保存前「测试连接」；② 系统设置合并为「保存并生效」一步热重载，移除无效多实例开关、按需折叠 R2 远端配置；③ 通知渠道支持默认启用、弹窗内「测试发送」草稿验通与空态一键新建；④ 渠道表单默认免登录 Token 模式、低频项折叠、`api_compat` 编辑不再强制重贴 Key，上手向导准确识别 NewAPI 主站；⑤ 单渠道密钥支持「补齐缺 Key 并一步推送 Sub2API」、弹窗内就地「+ 新建本地分组」、自动预选单匹配目标组与对齐 OpenAI 根地址；⑥ 上游分组自动接入改为可点击上游分组标签（正则收入高级区），本地分组管理修复只读模式刷新并新增搜索/平台筛选，分组账号支持多选批量加入，货源弹窗自动扫描、可点选必需模型并修复上限四舍五入；⑦ 智能调控面板统一开关即点即保存语义，并在卡片 ① 外露应急保供放行开关。

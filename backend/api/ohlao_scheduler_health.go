@@ -63,7 +63,7 @@ type sub2APIAccountTestEvent struct {
 
 func ohlaoCheckSchedulerGroupAccounts(c *gin.Context, d *Deps) {
 	groupID, err := strconv.ParseInt(c.Param("id"), 10, 64)
-	if err != nil || groupID <= 0 {
+	if err != nil || groupID < 0 {
 		fail(c, http.StatusBadRequest, errors.New("invalid group id"))
 		return
 	}
@@ -183,6 +183,38 @@ func ohlaoCheckSchedulerGroupAccounts(c *gin.Context, d *Deps) {
 }
 
 func loadOHLaoSchedulerGroupHealthTargets(ctx context.Context, db *sql.DB, groupID int64) (ohlaoSchedulerGroup, []ohlaoSchedulerGroupHealthAccount, error) {
+	accounts := []ohlaoSchedulerGroupHealthAccount{}
+	if groupID == 0 {
+		group := ohlaoSchedulerGroup{ID: 0, Name: "未分组"}
+		rows, err := db.QueryContext(ctx, `
+			select a.id, coalesce(a.name, ''), coalesce(a.platform, ''),
+			       coalesce(a.schedulable, false), coalesce(a.priority, 0),
+			       coalesce(a.credentials::text, '')
+			from accounts a
+			where a.deleted_at is null
+			  and a.status = 'active'
+			  and not exists (
+				select 1
+				from account_groups ag
+				join groups g on g.id = ag.group_id and g.deleted_at is null and g.status = 'active'
+				where ag.account_id = a.id
+			  )
+			order by coalesce(a.priority, 0) asc, a.id asc
+		`)
+		if err != nil {
+			return ohlaoSchedulerGroup{}, nil, err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var account ohlaoSchedulerGroupHealthAccount
+			if err := rows.Scan(&account.ID, &account.Name, &account.Platform, &account.Schedulable, &account.Priority, &account.Credentials); err != nil {
+				return ohlaoSchedulerGroup{}, nil, err
+			}
+			accounts = append(accounts, account)
+		}
+		return group, accounts, rows.Err()
+	}
+
 	var group ohlaoSchedulerGroup
 	err := db.QueryRowContext(ctx, `
 		select id, coalesce(name, ''), coalesce(platform, ''), coalesce(status, ''),
@@ -213,7 +245,6 @@ func loadOHLaoSchedulerGroupHealthTargets(ctx context.Context, db *sql.DB, group
 	}
 	defer rows.Close()
 
-	accounts := []ohlaoSchedulerGroupHealthAccount{}
 	for rows.Next() {
 		var account ohlaoSchedulerGroupHealthAccount
 		if err := rows.Scan(&account.ID, &account.Name, &account.Platform, &account.Schedulable, &account.Priority, &account.Credentials); err != nil {

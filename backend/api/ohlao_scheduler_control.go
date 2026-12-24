@@ -430,11 +430,11 @@ func loadOHLaoSchedulerAccounts(ctx context.Context, db *sql.DB, q string, limit
 			select
 				a.id,
 				string_agg(distinct g.name, ', ' order by g.name) groups,
-				string_agg(distinct concat_ws(E'\t', g.name, coalesce(g.rate_multiplier::text, '')), E'\n') group_rates,
+				string_agg(distinct concat_ws(E'\t', g.id::text, g.name, coalesce(g.rate_multiplier::text, '')), E'\n') group_rates,
 				string_agg(distinct c.name, ', ' order by c.name) channels
 			from accounts a
 			left join account_groups ag on ag.account_id = a.id
-			left join groups g on g.id = ag.group_id and g.deleted_at is null
+			left join groups g on g.id = ag.group_id and g.deleted_at is null and g.status = 'active'
 			left join channel_groups cg on cg.group_id = g.id
 			left join channels c on c.id = cg.channel_id
 			where ` + where + `

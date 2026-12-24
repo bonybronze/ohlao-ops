@@ -3,6 +3,7 @@
 import { memo, useMemo, useState } from "react"
 import { Activity, ExternalLink, Fingerprint, Globe2, ShieldCheck } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
+import { PlatformIcon } from "@/components/ui/platform-badge"
 import { cn } from "@/lib/utils"
 import type {
   OHLaoGroupStatusTimelinePoint,
@@ -156,7 +157,7 @@ export const OfficialStatusStrip = memo(function OfficialStatusStrip({
           ))}
         </div>
       ) : (
-        <div className="grid grid-cols-1 divide-y divide-border/65 md:grid-cols-3 md:divide-x md:divide-y-0">
+        <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3">
           {list.map((item) => {
             const offTone = officialStatusTone(item.official_status)
             const locTone = localStatusTone(item.local_status)
@@ -171,10 +172,12 @@ export const OfficialStatusStrip = memo(function OfficialStatusStrip({
             return (
               <div
                 key={item.provider}
-                className="space-y-2 py-2.5 first:pt-0 last:pb-0 md:px-3.5 md:py-0.5 md:first:pl-0 md:last:pr-0"
+                title={item.verdict_detail || item.official_description}
+                className="space-y-1.5 rounded-[min(var(--ui-radius),8px)] border border-border/65 bg-muted/20 px-3 py-2.5"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-1.5">
+                    <PlatformIcon platform={item.provider} className="size-3.5" />
                     <span className="truncate text-xs font-semibold text-foreground">{item.display_name}</span>
                     {item.official_page_url ? (
                       <a
@@ -196,37 +199,29 @@ export const OfficialStatusStrip = memo(function OfficialStatusStrip({
                   </Badge>
                 </div>
 
-                <div className="grid grid-cols-2 divide-x divide-border/60 text-[11px]">
-                  <div className="pr-2.5">
-                    <div className="text-muted-foreground">上游官方</div>
-                    <div className={cn("mt-0.5 flex items-center gap-1.5 font-medium", textToneClass(offTone))}>
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px]">
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+                    <span className="inline-flex items-center gap-1 text-muted-foreground">
+                      官方
                       <span className={cn("size-1.5 shrink-0 rounded-full", dotClass(offTone))} />
-                      <span className="truncate" title={item.official_description}>
+                      <strong className={cn("font-medium", textToneClass(offTone))}>
                         {officialStatusText(item.official_status)}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="pl-2.5">
-                    <div className="text-muted-foreground">本站网关</div>
-                    <div className={cn("mt-0.5 flex items-center gap-1.5 font-medium tabular-nums", textToneClass(locTone))}>
-                      <span className={cn("size-1.5 shrink-0 rounded-full", dotClass(locTone))} />
-                      <span className="truncate">
-                        {localStatusText(item.local_status, item.local_success_rate, item.sample_count)}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {!compact ? (
-                  <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
-                    <span className="truncate" title={item.verdict_detail || item.official_description}>
-                      {item.verdict_detail || item.official_description}
+                      </strong>
                     </span>
-                    <span className="shrink-0 font-mono tabular-nums">
+                    <span className="inline-flex items-center gap-1 text-muted-foreground tabular-nums">
+                      本站
+                      <span className={cn("size-1.5 shrink-0 rounded-full", dotClass(locTone))} />
+                      <strong className={cn("font-medium", textToneClass(locTone))}>
+                        {localStatusText(item.local_status, item.local_success_rate, item.sample_count)}
+                      </strong>
+                    </span>
+                  </div>
+                  {!compact ? (
+                    <span className="shrink-0 font-mono text-muted-foreground tabular-nums">
                       {ttftLabel} · {tpsLabel}
                     </span>
-                  </div>
-                ) : null}
+                  ) : null}
+                </div>
               </div>
             )
           })}
@@ -291,7 +286,7 @@ export const FingerprintBadge = memo(function FingerprintBadge({
     <Badge
       variant="outline"
       className={cn(
-        "inline-flex shrink-0 items-center gap-1 rounded-[var(--ui-radius)] px-1.5 py-0 text-[11px] font-medium tabular-nums",
+        "inline-flex shrink-0 items-center gap-1 rounded-[var(--ops-badge-radius,6px)] px-1.5 py-0 text-[11px] font-medium tabular-nums",
         meta.cls,
       )}
       title={tipParts.join("\n")}

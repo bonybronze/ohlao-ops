@@ -1454,7 +1454,7 @@ const DEMO_SYSTEM_CONFIG_RESPONSE: SystemConfigResponse = {
     },
     upstream: {
       timeoutSeconds: 20,
-      userAgent: "OPS/2.5.1",
+      userAgent: "OPS/2.5.2",
       multiInstanceMonitoringEnabled: true,
       collectorRequireSecureLink: true,
     },
@@ -1828,8 +1828,8 @@ export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}
       name: "ops",
       title: "OPS",
       author: "ops",
-      version: "2.5.1",
-      latest_version: "2.5.1",
+      version: "2.5.2",
+      latest_version: "2.5.2",
       update_available: false,
       can_self_update: false,
       repo_url: "https://github.com/margetrp-hub/ohlao-ops",
@@ -1840,7 +1840,7 @@ export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}
     const caps: SystemCapabilities = {
       app_title: "OPS",
       show_instance_overview: true,
-      version: "2.5.1",
+      version: "2.5.2",
       database_driver: "postgres",
       auth_enabled: true,
       sub2api_configured: true,
@@ -2473,34 +2473,58 @@ export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}
       { id: 2, name: "OpenAI-Flagship", platform: "openai", status: "active", rate_multiplier: 1.0, available_balance_usd: 1384.6, balance_channel_count: 2, low_balance_channel_count: 0, priority_min: 10, priority_max: 20, scheduling_mode: "weighted_priority" },
       { id: 3, name: "Gemini-2.5-Pro", platform: "gemini", status: "active", rate_multiplier: 1.0, available_balance_usd: 742.9, balance_channel_count: 1, low_balance_channel_count: 0, priority_min: 10, priority_max: 10, scheduling_mode: "priority" },
       { id: 4, name: "DeepSeek-R1", platform: "openai", status: "active", rate_multiplier: 1.0, available_balance_usd: 668.4, balance_channel_count: 2, low_balance_channel_count: 1, priority_min: 10, priority_max: 30, scheduling_mode: "priority" },
+      { id: 5, name: "Antigravity-Reserve", platform: "antigravity", status: "active", rate_multiplier: 0.85 },
     ]
-    const items = DEMO_BUSINESS_CHANNELS.map((c, idx) => {
-      const grp = groupCatalog[idx % groupCatalog.length]
-      const req1h = 320 + idx * 140
-      const err1h = idx === 3 ? 4 : 1
-      return {
-        id: c.account_id,
-        name: c.account_name,
-        platform: c.platform,
-        base_url: `https://api.demo-upstream-${idx + 1}.example`,
+    const assignedCatalog = groupCatalog.slice(0, 4)
+    const items = [
+      ...DEMO_BUSINESS_CHANNELS.map((c, idx) => {
+        const grp = assignedCatalog[idx % assignedCatalog.length]
+        const req1h = 320 + idx * 140
+        const err1h = idx === 3 ? 4 : 1
+        return {
+          id: c.account_id,
+          name: c.account_name,
+          platform: c.platform,
+          base_url: `https://api.demo-upstream-${idx + 1}.example`,
+          status: "active",
+          schedulable: true,
+          concurrency: 10,
+          priority: (idx + 1) * 10,
+          rate_guard_exempt: false,
+          groups: [grp.name],
+          group_rates: [{ id: grp.id, name: grp.name, rate_multiplier: grp.rate_multiplier, guard_paused: false }],
+          channels: [c.channel_name],
+          requests_1h: req1h,
+          errors_1h: err1h,
+          error_rate_1h: Number((err1h / req1h).toFixed(4)),
+          ttft_p50_ms: 360 + idx * 45,
+          ttft_p90_ms: 820 + idx * 90,
+          stream_requests_1h: Math.round(req1h * 0.85),
+          slow_ttft_1h: idx === 3 ? 3 : 0,
+          updated_at: isoMinutesAgo(1),
+        }
+      }),
+      {
+        id: 19,
+        name: "standby-openai-ungrouped",
+        platform: "openai",
+        base_url: "https://api.demo-standby.example",
         status: "active",
-        schedulable: true,
-        concurrency: 10,
-        priority: (idx + 1) * 10,
+        schedulable: false,
+        concurrency: 5,
+        priority: 100,
         rate_guard_exempt: false,
-        groups: [grp.name],
-        group_rates: [{ id: grp.id, name: grp.name, rate_multiplier: grp.rate_multiplier, guard_paused: false }],
-        channels: [c.channel_name],
-        requests_1h: req1h,
-        errors_1h: err1h,
-        error_rate_1h: Number((err1h / req1h).toFixed(4)),
-        ttft_p50_ms: 360 + idx * 45,
-        ttft_p90_ms: 820 + idx * 90,
-        stream_requests_1h: Math.round(req1h * 0.85),
-        slow_ttft_1h: idx === 3 ? 3 : 0,
-        updated_at: isoMinutesAgo(1),
-      }
-    })
+        groups: [],
+        group_rates: [],
+        channels: ["NovaGate AI"],
+        requests_1h: 0,
+        errors_1h: 0,
+        error_rate_1h: 0,
+        stream_requests_1h: 0,
+        slow_ttft_1h: 0,
+        updated_at: isoMinutesAgo(8),
+      },
+    ]
     const snapshot: OHLaoSchedulerSnapshot = {
       generated_at: isoMinutesAgo(1),
       source: { connected: true },

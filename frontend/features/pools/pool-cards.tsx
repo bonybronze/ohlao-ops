@@ -1,6 +1,6 @@
 ﻿"use client"
 
-import { useMemo, useState } from "react"
+import { useMemo, useState, type ReactNode } from "react"
 import { ChevronDown, Pencil, RefreshCw, Trash2 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -139,6 +139,8 @@ export function GroupedStatusTable({
 export function StatusOverviewMetric({
   label,
   value,
+  hint,
+  badge,
   tone = "brand",
   onClick,
   active,
@@ -146,6 +148,8 @@ export function StatusOverviewMetric({
 }: {
   label: string
   value: string
+  hint?: string
+  badge?: ReactNode
   tone?: "brand" | "success" | "warning" | "danger"
   onClick?: () => void
   active?: boolean
@@ -155,8 +159,9 @@ export function StatusOverviewMetric({
     <KpiMetricCard
       label={label}
       value={value}
+      hint={hint}
+      icon={badge}
       valueClassName={ledgerToneClass(tone)}
-      className="bg-muted/10"
       onClick={onClick}
       active={active}
       title={title}

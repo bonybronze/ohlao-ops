@@ -18,13 +18,13 @@ const badgeVariants = cva(
         outline:
           'border-border/80 bg-card/80 text-foreground/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] [a&]:hover:bg-muted/70 [a&]:hover:text-foreground',
         success:
-          'rounded-full border-emerald-500/25 bg-emerald-500/[0.09] text-emerald-700 shadow-[inset_0_1px_0_rgba(255,255,255,0.75),0_1px_2px_rgba(16,185,129,0.07)] dark:border-emerald-400/28 dark:bg-emerald-400/[0.14] dark:text-emerald-300 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]',
+          'border-emerald-500/25 bg-emerald-500/[0.09] text-emerald-700 shadow-[inset_0_1px_0_rgba(255,255,255,0.75),0_1px_2px_rgba(16,185,129,0.07)] dark:border-emerald-400/28 dark:bg-emerald-400/[0.14] dark:text-emerald-300 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]',
         warning:
-          'rounded-full border-amber-500/28 bg-amber-500/[0.10] text-amber-800 shadow-[inset_0_1px_0_rgba(255,255,255,0.72),0_1px_2px_rgba(245,158,11,0.07)] dark:border-amber-400/30 dark:bg-amber-400/[0.15] dark:text-amber-300 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]',
+          'border-amber-500/28 bg-amber-500/[0.10] text-amber-800 shadow-[inset_0_1px_0_rgba(255,255,255,0.72),0_1px_2px_rgba(245,158,11,0.07)] dark:border-amber-400/30 dark:bg-amber-400/[0.15] dark:text-amber-300 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]',
         danger:
-          'rounded-full border-danger/28 bg-danger/[0.09] text-danger shadow-[inset_0_1px_0_rgba(255,255,255,0.68),0_1px_2px_rgba(220,38,38,0.07)] dark:border-danger/35 dark:bg-danger/[0.16] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]',
+          'border-danger/28 bg-danger/[0.09] text-danger shadow-[inset_0_1px_0_rgba(255,255,255,0.68),0_1px_2px_rgba(220,38,38,0.07)] dark:border-danger/35 dark:bg-danger/[0.16] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]',
         info:
-          'rounded-full border-brand/25 bg-brand/[0.09] text-brand shadow-[inset_0_1px_0_rgba(255,255,255,0.72),0_1px_2px_rgba(0,102,214,0.07)] dark:border-brand/32 dark:bg-brand/[0.16] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]',
+          'border-brand/25 bg-brand/[0.09] text-brand shadow-[inset_0_1px_0_rgba(255,255,255,0.72),0_1px_2px_rgba(0,102,214,0.07)] dark:border-brand/32 dark:bg-brand/[0.16] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]',
       },
     },
     defaultVariants: {
