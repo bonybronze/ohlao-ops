@@ -221,7 +221,7 @@ export function ClosedClosuresTableCard({
                         <span
                           className={cn(
                             "size-1.5 shrink-0 rounded-full",
-                            frozenRaw ? "bg-amber-500 shadow-[0_0_0_2.5px_rgba(245,158,11,0.20)]" : "bg-muted-foreground/55",
+                            frozenRaw ? "bg-warning shadow-[0_0_0_2.5px_rgba(245,158,11,0.20)]" : "bg-muted-foreground/55",
                           )}
                           aria-hidden="true"
                         />
@@ -239,7 +239,7 @@ export function ClosedClosuresTableCard({
                         title={usingLatestBaseline ? "首采部分失败，已按最新完整重采结果核对一致" : undefined}
                       >
                         <span
-                          className="size-1.5 shrink-0 rounded-full bg-emerald-500 shadow-[0_0_0_2.5px_rgba(16,185,129,0.22)] dark:bg-emerald-400"
+                          className="size-1.5 shrink-0 rounded-full bg-success shadow-[0_0_0_2.5px_rgba(16,185,129,0.22)] dark:bg-success"
                           aria-hidden="true"
                         />
                         {usingLatestBaseline ? "补采已一致" : "两账一致"}

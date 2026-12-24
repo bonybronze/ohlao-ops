@@ -95,7 +95,7 @@ export function OwnedPoolFinancePanel({
                   <span
                     className={cn(
                       "size-1.5 shrink-0 rounded-full",
-                      site.collector_enabled ? "bg-emerald-500/85" : "bg-amber-500/85",
+                      site.collector_enabled ? "bg-success/85" : "bg-warning/85",
                     )}
                     aria-hidden="true"
                   />
@@ -104,7 +104,7 @@ export function OwnedPoolFinancePanel({
                   <span
                     className={cn(
                       "font-mono text-[11px]",
-                      site.collector_enabled ? "text-emerald-600 dark:text-emerald-400" : "text-warning",
+                      site.collector_enabled ? "text-success " : "text-warning",
                     )}
                   >
                     {site.collector_enabled ? "已接入" : "未启用"}
@@ -184,7 +184,7 @@ export function OwnedPoolFinancePanel({
                     <span
                       className={cn(
                         "size-1.5 rounded-full",
-                        site.collector_enabled ? "bg-emerald-500/80" : "bg-amber-500/80",
+                        site.collector_enabled ? "bg-success/80" : "bg-warning/80",
                       )}
                       aria-hidden="true"
                     />
@@ -653,8 +653,8 @@ export function TodayOperationsDashboard({
         </div>
       </UiCraftCard>
 
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
-        <div className="min-w-0 lg:col-span-7">
+      <div className="ops-analysis-charts grid grid-cols-1 items-stretch gap-3 lg:grid-cols-12">
+        <div className="ops-channel-compare min-w-0 lg:col-span-7">
           <ChannelCompareBarChart
             title="今日渠道收支对比"
             subtitle="空心=扣款 · 实心=扣费，点击行可锁焦归因"
@@ -709,7 +709,7 @@ export function TodayOperationsDashboard({
             emptyText={loading ? "正在采集今日渠道对比数据…" : "今日暂无活跃渠道收支数据"}
           />
         </div>
-        <div className="min-w-0 lg:col-span-5">
+        <div className="ops-usage-waffle min-w-0 lg:col-span-5">
           <UiMagneticWaffle
             title="今日用量分布"
             subtitle="客户按量扣费与管理员用量，客户订阅另计"
@@ -787,7 +787,7 @@ export function TodayOperationsDashboard({
                         <span
                           className={cn(
                             "size-1.5 rounded-full",
-                            inverted ? "bg-danger" : issue ? "bg-amber-500" : "bg-emerald-500/80",
+                            inverted ? "bg-danger" : issue ? "bg-warning" : "bg-success/80",
                           )}
                           aria-hidden="true"
                         />

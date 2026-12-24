@@ -389,7 +389,7 @@ export function HeartbeatMatrixPanel({
                   "size-1.5 shrink-0 rounded-full",
                   failedCount > 0
                     ? "bg-danger shadow-[0_0_0_2px_color-mix(in_srgb,var(--danger)_22%,transparent)]"
-                    : "bg-emerald-500 shadow-[0_0_0_2px_rgba(16,185,129,0.22)] dark:bg-emerald-400",
+                    : "bg-success shadow-[0_0_0_2px_rgba(16,185,129,0.22)] dark:bg-success",
                 )}
                 aria-hidden="true"
               />
@@ -432,7 +432,7 @@ export function HeartbeatMatrixPanel({
                         "size-1.5 shrink-0 rounded-full",
                         failed
                           ? "bg-danger shadow-[0_0_0_2.5px_color-mix(in_srgb,var(--danger)_20%,transparent)]"
-                          : "bg-emerald-500 shadow-[0_0_0_2.5px_rgba(16,185,129,0.20)]",
+                          : "bg-success shadow-[0_0_0_2.5px_rgba(16,185,129,0.20)]",
                       )}
                     />
                     <span className="truncate text-xs font-medium text-foreground">{jobName(item.job_name)}</span>
@@ -440,7 +440,7 @@ export function HeartbeatMatrixPanel({
                   <span
                     className={cn(
                       "shrink-0 font-mono text-[10.5px] tabular-nums",
-                      failed ? "text-danger" : "text-emerald-600 dark:text-emerald-400",
+                      failed ? "text-danger" : "text-success ",
                     )}
                   >
                     {failed ? "异常" : ms(item.last_duration_ms)}
@@ -471,7 +471,7 @@ export function HeartbeatMatrixPanel({
                     className={cn(
                       "size-1.5 shrink-0 rounded-full",
                       dbHealthy
-                        ? "bg-emerald-500 shadow-[0_0_0_2.5px_rgba(16,185,129,0.20)]"
+                        ? "bg-success shadow-[0_0_0_2.5px_rgba(16,185,129,0.20)]"
                         : "bg-danger shadow-[0_0_0_2.5px_color-mix(in_srgb,var(--danger)_20%,transparent)]",
                     )}
                   />
@@ -480,7 +480,7 @@ export function HeartbeatMatrixPanel({
                 <span
                   className={cn(
                     "shrink-0 font-mono text-[10.5px] tabular-nums",
-                    dbHealthy ? "text-emerald-600 dark:text-emerald-400" : "text-danger",
+                    dbHealthy ? "text-success " : "text-danger",
                   )}
                 >
                   {dbHealthy ? "健康" : "异常"}

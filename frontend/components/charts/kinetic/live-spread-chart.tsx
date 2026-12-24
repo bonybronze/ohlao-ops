@@ -86,7 +86,7 @@ const DUAL_PAD_R = 50
 function toneColorClass(tone?: LiveSpreadSummaryStat["tone"]) {
   switch (tone) {
     case "success":
-      return "text-emerald-600 dark:text-emerald-400"
+      return "text-success "
     case "danger":
       return "text-danger"
     case "warning":
@@ -671,7 +671,7 @@ export const UiLiveSpreadChart = memo(function UiLiveSpreadChart({
                       : "border-border/60 bg-transparent text-muted-foreground opacity-60 hover:opacity-100",
                   )}
                 >
-                  <span className="size-1.5 rounded-full bg-emerald-500/80" aria-hidden="true" />
+                  <span className="size-1.5 rounded-full bg-success/80" aria-hidden="true" />
                   差值带
                 </button>
               ) : null}

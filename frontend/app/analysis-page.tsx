@@ -667,7 +667,7 @@ export default function AnalysisPage() {
               <p
                 className={cn(
                   "mt-1.5 font-mono text-[1.4rem] font-medium leading-none tracking-[-0.03em] tabular-nums",
-                  effectiveNetCashflow < 0 ? "text-danger" : "text-emerald-600 dark:text-emerald-400",
+                  effectiveNetCashflow < 0 ? "text-danger" : "text-success ",
                 )}
               >
                 {cashflowData ? <RollingNumber value={money(effectiveNetCashflow, { precise: true })} /> : "—"}

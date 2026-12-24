@@ -27,24 +27,24 @@ export function getPlatformVisualMeta(platform?: string | null): PlatformVisualM
         key,
         label: "OpenAI",
         badgeClass:
-          "border-emerald-500/25 bg-emerald-500/[0.08] text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-400/10 dark:text-emerald-300",
-        iconClass: "text-emerald-600 dark:text-emerald-400",
+          "border-success/25 bg-success/[0.08] text-success dark:border-success/30 dark:bg-success/10 ",
+        iconClass: "text-success ",
       }
     case "anthropic":
       return {
         key,
         label: "Anthropic",
         badgeClass:
-          "border-amber-600/25 bg-amber-500/[0.08] text-amber-800 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-300",
-        iconClass: "text-amber-700 dark:text-amber-400",
+          "border-warning/25 bg-warning/[0.08] text-warning dark:border-warning/30 dark:bg-warning/10 ",
+        iconClass: "text-warning ",
       }
     case "gemini":
       return {
         key,
         label: "Gemini",
         badgeClass:
-          "border-sky-500/25 bg-sky-500/[0.08] text-sky-700 dark:border-sky-400/30 dark:bg-sky-400/10 dark:text-sky-300",
-        iconClass: "text-sky-600 dark:text-sky-400",
+          "border-brand/25 bg-brand/[0.08] text-brand dark:border-brand/30 dark:bg-brand/10 ",
+        iconClass: "text-brand ",
       }
     case "antigravity":
       return {
@@ -59,8 +59,8 @@ export function getPlatformVisualMeta(platform?: string | null): PlatformVisualM
         key,
         label: "DeepSeek",
         badgeClass:
-          "border-blue-500/25 bg-blue-500/[0.08] text-blue-700 dark:border-blue-400/30 dark:bg-blue-400/10 dark:text-blue-300",
-        iconClass: "text-blue-600 dark:text-blue-400",
+          "border-brand/25 bg-brand/[0.08] text-brand dark:border-brand/30 dark:bg-brand/10 ",
+        iconClass: "text-brand ",
       }
     case "xai":
       return {

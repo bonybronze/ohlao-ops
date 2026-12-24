@@ -44,7 +44,7 @@ function centerToneClass(tone: UiKineticRingProps["centerTone"]) {
     case "warning":
       return "text-warning"
     case "success":
-      return "text-emerald-600 dark:text-emerald-400"
+      return "text-success "
     default:
       return "text-foreground"
   }
@@ -293,9 +293,9 @@ export const UiKineticRing = memo(function UiKineticRing({
                 className={cn(
                   "h-1.5 flex-1 rounded-[1.5px]",
                   tone === "success"
-                    ? "bg-emerald-500/75"
+                    ? "bg-success/75"
                     : tone === "warning"
-                      ? "bg-amber-500/80"
+                      ? "bg-warning/80"
                       : tone === "danger"
                         ? "bg-danger/85"
                         : "bg-muted-foreground/20",

@@ -18,9 +18,9 @@ const badgeVariants = cva(
         outline:
           'border-border/80 bg-card/80 text-foreground/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] [a&]:hover:bg-muted/70 [a&]:hover:text-foreground',
         success:
-          'border-emerald-500/25 bg-emerald-500/[0.09] text-emerald-700 shadow-[inset_0_1px_0_rgba(255,255,255,0.75),0_1px_2px_rgba(16,185,129,0.07)] dark:border-emerald-400/28 dark:bg-emerald-400/[0.14] dark:text-emerald-300 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]',
+          'border-success/25 bg-success/[0.09] text-success shadow-[inset_0_1px_0_rgba(255,255,255,0.75),0_1px_2px_rgba(16,185,129,0.07)] dark:border-success/28 dark:bg-success/[0.14]  dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]',
         warning:
-          'border-amber-500/28 bg-amber-500/[0.10] text-amber-800 shadow-[inset_0_1px_0_rgba(255,255,255,0.72),0_1px_2px_rgba(245,158,11,0.07)] dark:border-amber-400/30 dark:bg-amber-400/[0.15] dark:text-amber-300 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]',
+          'border-warning/28 bg-warning/[0.10] text-warning shadow-[inset_0_1px_0_rgba(255,255,255,0.72),0_1px_2px_rgba(245,158,11,0.07)] dark:border-warning/30 dark:bg-warning/[0.15]  dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]',
         danger:
           'border-danger/28 bg-danger/[0.09] text-danger shadow-[inset_0_1px_0_rgba(255,255,255,0.68),0_1px_2px_rgba(220,38,38,0.07)] dark:border-danger/35 dark:bg-danger/[0.16] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]',
         info:

@@ -292,9 +292,9 @@ export const UiMagneticWaffle = memo(function UiMagneticWaffle({
                   className={cn(
                     "h-1.5 flex-1 rounded-[1.5px]",
                     tone === "success"
-                      ? "bg-emerald-500/75"
+                      ? "bg-success/75"
                       : tone === "warning"
-                        ? "bg-amber-500/80"
+                        ? "bg-warning/80"
                         : tone === "danger"
                           ? "bg-danger/85"
                           : "bg-muted-foreground/20",

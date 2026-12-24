@@ -161,8 +161,8 @@ export const UiTactileDumbbell = memo(function UiTactileDumbbell({
                     <span className="size-2.5 rounded-full bg-brand" />
                     {primaryLabel}
                   </span>
-                  <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
-                    <span className="h-[3px] w-3 rounded-full bg-emerald-500" />
+                  <span className="inline-flex items-center gap-1.5 text-success ">
+                    <span className="h-[3px] w-3 rounded-full bg-success" />
                     正向毛利
                   </span>
                   <span className="inline-flex items-center gap-1.5 text-danger">
@@ -314,7 +314,7 @@ export const UiTactileDumbbell = memo(function UiTactileDumbbell({
                               row.margin < 0
                                 ? "text-danger"
                                 : row.margin > 0
-                                  ? "text-emerald-600 dark:text-emerald-400"
+                                  ? "text-success "
                                   : "text-muted-foreground",
                             )}
                           >
@@ -383,7 +383,7 @@ export const UiTactileDumbbell = memo(function UiTactileDumbbell({
                         totals.margin < 0
                           ? "text-danger"
                           : totals.margin > 0
-                            ? "text-emerald-600 dark:text-emerald-400"
+                            ? "text-success "
                             : "text-foreground",
                       )}
                     >

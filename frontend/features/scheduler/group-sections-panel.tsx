@@ -374,11 +374,11 @@ export function SchedulerGroupSectionsPanel({
               <div
                 key={section.name}
                 className={cn(
-                  "overflow-hidden rounded-[var(--ui-panel-radius)] border border-border bg-background/50",
+                  "ops-group-section overflow-hidden rounded-[var(--ui-panel-radius)] border border-border bg-background/50",
                   viewMode === "cards" && !isCollapsed && "md:col-span-2 xl:col-span-3",
                 )}
               >
-                <div className="flex flex-col gap-2 border-b border-border bg-muted/30 px-3 py-2.5 sm:flex-row sm:items-center">
+                <div className="ops-group-row flex flex-col gap-2 border-b border-border px-3 py-2.5 sm:flex-row sm:items-center">
                   <button
                     type="button"
                     onClick={() => onToggleSection(section.name)}
@@ -386,8 +386,8 @@ export function SchedulerGroupSectionsPanel({
                   >
                     <ChevronRight className={cn("size-4 shrink-0 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none", !isCollapsed && "rotate-90")} />
                     <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="truncate text-sm font-semibold">{section.name}</p>
+                      <div className="ops-group-badges flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                        <p className="ops-group-name truncate text-sm font-semibold">{section.name}</p>
                         {groupMode === "group" && section.group?.platform ? (
                           <PlatformBadge platform={section.group.platform} compact />
                         ) : null}

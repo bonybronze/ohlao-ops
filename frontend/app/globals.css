@@ -2591,3 +2591,38 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
   -webkit-backdrop-filter: blur(16px) saturate(1.5);
   box-shadow: var(--ops-glass-specular), 0 10px 28px -16px rgba(15,23,42,.14) !important;
 }
+
+/* 分组运营行：中性卡片材质，蓝色只留链接/状态点 */
+.ops-shell .ops-group-section{background:color-mix(in srgb,var(--card) 72%,transparent)}
+.ops-shell .ops-group-row{background:transparent;transition:background .18s ease}
+.ops-shell .ops-group-row:hover{background:color-mix(in srgb,var(--foreground) 3.5%,transparent)}
+.ops-shell .ops-group-section:has(> .ops-group-row button[aria-expanded="true"]),
+.ops-shell .ops-group-row[data-selected="true"]{background:color-mix(in srgb,var(--ui-accent) 7%,transparent);box-shadow:inset 2px 0 0 var(--ui-accent)}
+.ops-shell .ops-group-name{color:var(--foreground);margin-right:.25rem}
+.ops-shell .ops-group-badges [data-slot="badge"]{border-color:color-mix(in srgb,var(--foreground) 12%,transparent);background:color-mix(in srgb,var(--foreground) 3%,transparent);font-weight:500}
+.ops-shell .ops-group-badges .text-success{color:var(--success)}
+.ops-shell .ops-group-badges .text-warning{color:var(--warning)}
+.ops-shell .ops-group-badges .text-danger{color:var(--danger)}
+
+/* 经营分析图表密度：等高对齐消空白，行距收紧，柱体圆角标签精修 */
+.ops-shell .ops-analysis-charts>*{display:flex}
+.ops-shell .ops-analysis-charts>*>*{flex:1;min-width:0}
+.ops-shell .ops-usage-waffle>*>div:last-child{justify-content:flex-start}
+.ops-shell .ops-channel-compare .space-y-2\.5{row-gap:.45rem}
+.ops-shell .ops-channel-compare [class*="py-3.5"]{padding-top:.7rem;padding-bottom:.7rem}
+.ops-shell [aria-label="现金收支递进瀑布桥"] rect,.ops-shell [aria-label="现金收支递进瀑布桥"] [class*="rounded"]{border-radius:6px}
+.ops-shell [aria-label="现金收支递进瀑布桥"] text{font-size:10.5px;fill:var(--muted-foreground)}
+/* 表格纪律：数字右对齐等宽、表头弱化、行悬停轻底衬、分隔发丝线 */
+.ops-shell table th{font-weight:500;color:var(--muted-foreground)}
+.ops-shell table td{font-variant-numeric:tabular-nums}
+.ops-shell table tbody tr{transition:background .15s ease}
+.ops-shell table tbody tr:hover{background:color-mix(in srgb,var(--foreground) 3%,transparent)}
+/* 全站底色统一：浮岛外一色，氛围渐变只在壳内且不露边 */
+html,body,#root{background:var(--background)}
+.ops-shell{background:var(--background)}
+/* 选中态只用底衬，去黑点/菱形标记 */
+.ops-navigation-link[data-active="true"]::before,.ops-navigation-sublink[data-active="true"]::before,[data-collapsible="icon"] .ops-navigation-link[data-active="true"]::before{content:none!important;display:none!important}
+/* 可点卡片明确反馈，不可点不装可点 */
+.ops-shell [data-slot="card"][data-interactive="true"]{cursor:pointer;position:relative}
+.ops-shell [data-slot="card"][data-interactive="true"]:hover{border-color:color-mix(in srgb,var(--ui-accent) 45%,transparent);box-shadow:0 6px 18px -8px color-mix(in srgb,var(--ui-accent) 35%,transparent)}
+.ops-shell [data-slot="card"]:not([data-interactive="true"]){cursor:default}
