@@ -3,6 +3,8 @@ import { useTheme } from "next-themes"
 import { toast } from "sonner"
 import { UiAppearancePicker } from "@ai-design-system/react/core"
 import { withThemeTransition } from "@/lib/theme-transition"
+import { setLiquidGlassEnabled, useLiquidGlassEnabled } from "@/lib/liquid-glass-preference"
+import { Switch } from "@/components/ui/switch"
 import {
   DEFAULT_FONT_SIZE,
   DENSITY_PRESETS,
@@ -38,6 +40,7 @@ export default function AppearancePickerPanel() {
     resetAppearance,
   } = useDesignPreferences()
   const [mounted, setMounted] = useState(false)
+  const liquidGlass = useLiquidGlassEnabled()
   const containerRef = useRef<HTMLDivElement | null>(null)
   const mode: "light" | "dark" = mounted && resolvedTheme === "dark" ? "dark" : "light"
 
@@ -131,6 +134,19 @@ export default function AppearancePickerPanel() {
           })
         }}
       />
+      <div className="mt-2 flex items-center justify-between gap-3 rounded-[min(var(--ui-radius),12px)] border border-border/70 bg-card/85 px-3.5 py-3 shadow-[var(--ui-overlay-shadow)] backdrop-blur-md">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold text-foreground">液态玻璃（试点）</p>
+          <p className="mt-0.5 text-[0.6875rem] leading-relaxed text-muted-foreground">
+            分段选择、移动端底栏与回到顶部改用真折射玻璃；默认关，CSS 玻璃不变。
+          </p>
+        </div>
+        <Switch
+          checked={liquidGlass}
+          onCheckedChange={(checked) => setLiquidGlassEnabled(Boolean(checked))}
+          aria-label="液态玻璃试点开关"
+        />
+      </div>
     </div>
   )
 }

@@ -1,7 +1,12 @@
-import { useRef, type KeyboardEvent, type ReactNode } from "react"
+import { Suspense, lazy, useRef, type KeyboardEvent, type ReactNode } from "react"
 import { Button } from "@/components/ui/button"
+import { useLiquidGlassEnabled } from "@/lib/liquid-glass-preference"
 import { useDualSpringIndicator } from "@/lib/ui-motion"
 import { cn } from "@/lib/utils"
+
+const LazyLiquidSegmented = lazy(() =>
+  import("@/components/liquid-glass-pilot").then((m) => ({ default: m.LiquidSegmented })),
+)
 
 export interface SegmentedOption<T extends string = string> {
   value: T
@@ -28,6 +33,7 @@ export function Segmented<T extends string = string>({
   ariaLabel,
   className,
 }: SegmentedProps<T>) {
+  const liquidGlass = useLiquidGlassEnabled()
   const trackRef = useRef<HTMLDivElement>(null)
   const optionsSignature = options
     .map((item) => `${item.value}:${typeof item.label === "string" || typeof item.label === "number" ? String(item.label) : ""}`)
@@ -70,7 +76,7 @@ export function Segmented<T extends string = string>({
     buttons?.[nextOptionIdx]?.focus()
   }
 
-  return (
+  const cssTrack = (
     <div
       ref={trackRef}
       role="group"
@@ -119,4 +125,20 @@ export function Segmented<T extends string = string>({
       })}
     </div>
   )
+
+  // 液态玻璃试点：开启且无禁用项时用 GlassTabs 透镜，CSS 版作加载兜底。
+  if (liquidGlass && !options.some((option) => option.disabled)) {
+    return (
+      <Suspense fallback={cssTrack}>
+        <LazyLiquidSegmented
+          value={value}
+          onValueChange={(next) => onValueChange(next as T)}
+          options={options}
+          ariaLabel={ariaLabel}
+          className={className}
+        />
+      </Suspense>
+    )
+  }
+  return cssTrack
 }

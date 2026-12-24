@@ -4,8 +4,9 @@ import { createScrollRestoration } from "@ai-design-system/effects"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
 import { workspaceRouteAvailable } from "@/lib/ops-navigation"
 import { Navigate, Outlet, useLocation } from "react-router-dom"
-import { useEffect, useRef, useState, type CSSProperties } from "react"
+import { Suspense, lazy, useEffect, useRef, useState, type CSSProperties } from "react"
 import { ArrowUp } from "lucide-react"
+import { useLiquidGlassEnabled } from "@/lib/liquid-glass-preference"
 import { WorkspaceErrorBoundary } from "@/components/error-boundary"
 import { MonitorHeader } from "@/components/monitor/monitor-header"
 import { CommandPalette } from "@/components/command-palette"
@@ -16,6 +17,13 @@ import { Button } from "@/components/ui/button"
 import { SidebarProvider } from "@/components/ui/sidebar"
 import { WorkspaceSidebar } from "@/components/workspace-sidebar"
 
+const LazyLiquidMobileTabBar = lazy(() =>
+  import("@/components/liquid-glass-pilot").then((m) => ({ default: m.LiquidMobileTabBar })),
+)
+const LazyLiquidBackToTopButton = lazy(() =>
+  import("@/components/liquid-glass-pilot").then((m) => ({ default: m.LiquidBackToTopButton })),
+)
+
 export function AppShell() {
   const location = useLocation()
   const { selectedInstanceID, isMainInstance, showOverview } = useOpsWorkspace()
@@ -25,6 +33,7 @@ export function AppShell() {
   const prevPathRef = useRef(location.pathname)
   const [scrolled, setScrolled] = useState(false)
   const [showBackToTop, setShowBackToTop] = useState(false)
+  const liquidGlass = useLiquidGlassEnabled()
 
   if (!scrollRestorerRef.current) {
     scrollRestorerRef.current = createScrollRestoration({ storageKey: "ohlao-ops:scroll:v1" })
@@ -105,7 +114,16 @@ export function AppShell() {
             </div>
           </main>
         </div>
-        {showBackToTop ? (
+        {liquidGlass ? (
+          <Suspense fallback={null}>
+            <LazyLiquidMobileTabBar />
+          </Suspense>
+        ) : null}
+        {showBackToTop && liquidGlass ? (
+          <Suspense fallback={null}>
+            <LazyLiquidBackToTopButton onClick={scrollToTop} />
+          </Suspense>
+        ) : showBackToTop ? (
           <Button
             type="button"
             variant="outline"
