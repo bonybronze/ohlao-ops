@@ -276,6 +276,11 @@ export function WorkspaceSidebar() {
                                     aria-current={subActive ? "page" : undefined}
                                     onClick={() => setOpenMobile(false)}
                                   >
+                                    {sub.icon ? (
+                                      <span className="flex size-5 shrink-0 items-center justify-center rounded-[5px] transition-colors">
+                                        <sub.icon className="size-3.5" strokeWidth={subActive ? 2 : 1.8} />
+                                      </span>
+                                    ) : null}
                                     <span>{sub.label}</span>
                                   </Link>
                                 </SidebarMenuSubButton>

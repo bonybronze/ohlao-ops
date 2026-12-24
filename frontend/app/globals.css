@@ -2217,10 +2217,33 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
     padding-left: 1.125rem; padding-right: 1.125rem;
   }
 }
-.ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) .ops-shell header {
-  background: color-mix(in srgb, var(--background) 72%, transparent);
-  backdrop-filter: blur(16px) saturate(1.3);
-  -webkit-backdrop-filter: blur(16px) saturate(1.3);
+/* 顶栏浮岛玻璃（2026-12-24 用户反馈：整条实色横条不对）：
+   与侧栏浮岛同语言——留隙、圆角、半透明毛玻璃、柔影，不贴边。 */
+.ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) .ops-shell header.ops-workspace-header {
+  margin: 0.625rem 1.125rem 0;
+  border: 1px solid var(--ops-surface-border);
+  border-radius: 1rem;
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--card) 68%, transparent),
+    color-mix(in srgb, var(--card) 52%, transparent));
+  backdrop-filter: blur(20px) saturate(1.5);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  box-shadow: inset 0 1px 0 var(--ops-surface-highlight),
+    inset 0 -1px 0 color-mix(in srgb, var(--foreground) 4%, transparent),
+    0 12px 32px -14px rgba(15,23,42,.18), 0 2px 6px -2px rgba(15,23,42,.06);
+}
+.ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) .ops-shell header.ops-workspace-header[data-scrolled='true'] {
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--card) 80%, transparent),
+    color-mix(in srgb, var(--card) 66%, transparent));
+  box-shadow: inset 0 1px 0 var(--ops-surface-highlight),
+    0 16px 36px -14px rgba(15,23,42,.24), 0 2px 6px -2px rgba(15,23,42,.08);
+}
+@media (max-width: 767px) {
+  .ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) .ops-shell header.ops-workspace-header {
+    margin: 0.5rem 0.75rem 0;
+    border-radius: 0.875rem;
+  }
 }
 .ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) .ops-shell [data-slot='card'] {
   border-radius: 1rem;
@@ -2285,31 +2308,122 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
   color: var(--ui-accent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-accent) 22%, transparent), inset 0 1px 0 var(--ops-surface-highlight);
 }
-.ops-navigation-link svg { transform-origin: 50% 50%; }
-@keyframes ops-icon-swing { 0%{transform:rotate(0)} 35%{transform:rotate(-9deg)} 70%{transform:rotate(5deg)} 100%{transform:rotate(0)} }
-@keyframes ops-icon-bounce { 0%{transform:translateY(0)} 40%{transform:translateY(-2.5px)} 70%{transform:translateY(.5px)} 100%{transform:translateY(0)} }
-@keyframes ops-icon-twinkle { 0%{transform:rotate(0) scale(1)} 45%{transform:rotate(14deg) scale(1.14)} 100%{transform:rotate(0) scale(1)} }
-@keyframes ops-icon-pulse-x { 0%{transform:translateX(0)} 40%{transform:translateX(2px)} 100%{transform:translateX(0)} }
-@keyframes ops-icon-shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-1.2px)} 55%{transform:translateX(1.2px)} 80%{transform:translateX(-.6px)} }
-@keyframes ops-icon-flip { 0%{transform:rotateY(0)} 100%{transform:rotateY(360deg)} }
-@keyframes ops-icon-turn { 0%{transform:rotate(0)} 100%{transform:rotate(-32deg)} }
-@keyframes ops-icon-rise { 0%{transform:translateY(1px) scale(.94)} 100%{transform:translateY(0) scale(1.06)} }
-@keyframes ops-icon-draw { from{stroke-dashoffset:26} to{stroke-dashoffset:0} }
+/* 部件级语义动画（2026-12-24 用户标准：像 Muse 资源库翻面、
+   任务打钩描出——部件翻转/描边/位移组合，有立体感与时序，
+   不是整体跳动）。每图标按语义设计，400-600ms，克制幅度。 */
+.ops-navigation-link > span:first-child,
+.ops-navigation-sublink > span:first-child { perspective: 240px; }
+.ops-navigation-link svg, .ops-navigation-sublink svg {
+  transform-origin: 50% 50%;
+  transform-style: preserve-3d;
+}
+.ops-navigation-link svg :is(path, circle, rect, line, polyline, polygon),
+.ops-navigation-sublink svg :is(path, circle, rect, line, polyline, polygon) {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+@keyframes ops-part-draw { from { stroke-dashoffset: var(--ops-draw-len, 40); } to { stroke-dashoffset: 0; } }
+@keyframes ops-part-pop { 0% { transform: scale(.4) rotate(-14deg); opacity: .25; } 55% { transform: scale(1.22) rotate(6deg); opacity: 1; } 100% { transform: scale(1) rotate(0); opacity: 1; } }
+@keyframes ops-part-flip-y { 0% { transform: rotateY(0); } 45% { transform: rotateY(88deg) scale(.94); } 100% { transform: rotateY(360deg); } }
+@keyframes ops-part-flip-x { 0% { transform: rotateX(0); } 45% { transform: rotateX(-72deg) scale(.96); } 100% { transform: rotateX(0); } }
+@keyframes ops-needle-sweep { 0% { transform: rotate(0); } 38% { transform: rotate(-52deg); } 72% { transform: rotate(26deg); } 100% { transform: rotate(0); } }
+@keyframes ops-bar-rise { 0% { transform: scaleY(.25); } 60% { transform: scaleY(1.12); } 100% { transform: scaleY(1); } }
+@keyframes ops-eye-blink { 0%, 100% { transform: scaleY(1); } 45% { transform: scaleY(.12); } }
+@keyframes ops-dot-blink { 0%, 100% { opacity: 1; } 40% { opacity: .15; } }
+@keyframes ops-slide-x { 0% { transform: translateX(0); } 45% { transform: translateX(1.6px); } 100% { transform: translateX(0); } }
+@keyframes ops-slide-x-rev { 0% { transform: translateX(0); } 45% { transform: translateX(-1.6px); } 100% { transform: translateX(0); } }
+@keyframes ops-fan-up { 0% { transform: translateY(0); } 50% { transform: translateY(-2px); } 100% { transform: translateY(0); } }
+@keyframes ops-fan-down { 0% { transform: translateY(0); } 50% { transform: translateY(1.4px); } 100% { transform: translateY(0); } }
+@keyframes ops-gear-turn { from { transform: rotate(0); } to { transform: rotate(72deg); } }
+@keyframes ops-bell-swing { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(13deg); } 62% { transform: rotate(-10deg); } 84% { transform: rotate(4deg); } }
+@keyframes ops-key-turn { 0% { transform: rotate(0); } 55% { transform: rotate(-30deg); } 100% { transform: rotate(0); } }
+@keyframes ops-shield-guard { 0% { transform: translateY(0) scale(1); } 40% { transform: translateY(-1.2px) scale(1.07); } 100% { transform: translateY(0) scale(1); } }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .ops-navigation-link:hover svg { animation: ops-icon-bounce .45s ease; }
-  .ops-navigation-link:hover svg.lucide-gauge { animation: ops-icon-swing .55s ease; }
-  .ops-navigation-link:hover svg.lucide-chart-no-axes-combined { animation: ops-icon-rise .4s ease forwards; }
-  .ops-navigation-link:hover svg.lucide-sparkles { animation: ops-icon-twinkle .55s ease; }
-  .ops-navigation-link:hover svg.lucide-activity { animation: ops-icon-pulse-x .45s ease; }
-  .ops-navigation-link:hover svg.lucide-activity path { stroke-dasharray: 26; animation: ops-icon-draw .6s ease; }
-  .ops-navigation-link:hover svg.lucide-bot { animation: ops-icon-bounce .5s ease; }
-  .ops-navigation-link:hover svg.lucide-shield-alert { animation: ops-icon-shake .45s ease; }
-  .ops-navigation-link:hover svg.lucide-server { animation: ops-icon-pulse-x .45s ease; }
-  .ops-navigation-link:hover svg.lucide-receipt-text { animation: ops-icon-rise .4s ease forwards; }
-  .ops-navigation-link:hover svg.lucide-key-round { animation: ops-icon-turn .45s ease; }
-  .ops-navigation-link:hover svg.lucide-coins { animation: ops-icon-flip .55s ease; }
-  .ops-navigation-link:hover svg.lucide-layers { animation: ops-icon-bounce .45s ease; }
-  .ops-sidebar-dock button:hover svg { animation: ops-icon-bounce .4s ease; }
+  /* 工作台 gauge：指针扫过表盘后回稳 */
+  .ops-navigation-link:hover svg.lucide-gauge > path:first-child {
+    transform-origin: 8% 92%;
+    animation: ops-needle-sweep .58s cubic-bezier(.34,1.3,.5,1);
+  }
+  /* 综合总览/经营分析 chart：柱条依次升起，轴线描出 */
+  .ops-navigation-link:hover svg.lucide-chart-no-axes-combined > :is(path, line) { transform-origin: 50% 100%; animation: ops-bar-rise .5s cubic-bezier(.3,1.4,.5,1) both; }
+  .ops-navigation-link:hover svg.lucide-chart-no-axes-combined > :nth-child(2) { animation-delay: .06s; }
+  .ops-navigation-link:hover svg.lucide-chart-no-axes-combined > :nth-child(3) { animation-delay: .12s; }
+  .ops-navigation-link:hover svg.lucide-chart-no-axes-combined > :nth-child(4) { animation-delay: .18s; }
+  /* 智能调控 sparkles：主星翻面，星点依次闪 */
+  .ops-navigation-link:hover svg.lucide-sparkles > path:first-child { animation: ops-part-flip-y .55s cubic-bezier(.3,.7,.4,1); }
+  .ops-navigation-link:hover svg.lucide-sparkles > path:not(:first-child) { animation: ops-part-pop .5s cubic-bezier(.3,1.5,.5,1) both; }
+  .ops-navigation-link:hover svg.lucide-sparkles > path:nth-child(2) { animation-delay: .08s; }
+  .ops-navigation-link:hover svg.lucide-sparkles > path:nth-child(3) { animation-delay: .16s; }
+  .ops-navigation-link:hover svg.lucide-sparkles > path:nth-child(4) { animation-delay: .24s; }
+  /* 实时监控 activity：波形描出 */
+  .ops-navigation-link:hover svg.lucide-activity > path {
+    --ops-draw-len: 52; stroke-dasharray: 52;
+    animation: ops-part-draw .6s cubic-bezier(.4,0,.2,1);
+  }
+  /* 分组运营 bot：天线弹、眼睛眨、机身微倾 */
+  .ops-navigation-link:hover svg.lucide-bot { animation: ops-shield-guard .5s ease; }
+  .ops-navigation-link:hover svg.lucide-bot > circle { animation: ops-eye-blink .5s ease .12s both; }
+  .ops-navigation-link:hover svg.lucide-bot > path:first-child { transform-origin: 50% 100%; animation: ops-bell-swing .55s ease; }
+  /* 安全防护 shield-alert：盾面描出后护持上浮，感叹号落点闪 */
+  .ops-navigation-link:hover svg.lucide-shield-alert > path:first-child {
+    --ops-draw-len: 64; stroke-dasharray: 64;
+    animation: ops-part-draw .55s cubic-bezier(.4,0,.2,1), ops-shield-guard .55s ease;
+  }
+  .ops-navigation-link:hover svg.lucide-shield-alert > :is(line, path):not(:first-child) { animation: ops-part-pop .45s ease .22s both; }
+  .ops-navigation-link:hover svg.lucide-shield-check > path:first-child {
+    --ops-draw-len: 64; stroke-dasharray: 64;
+    animation: ops-part-draw .5s cubic-bezier(.4,0,.2,1);
+  }
+  .ops-navigation-link:hover svg.lucide-shield-check > path:last-child {
+    --ops-draw-len: 14; stroke-dasharray: 14;
+    animation: ops-part-draw .4s cubic-bezier(.4,0,.2,1) .2s both;
+  }
+  /* 渠道管理 server：两层机柜交错滑移，指示灯闪 */
+  .ops-navigation-link:hover svg.lucide-server > rect:first-of-type { animation: ops-slide-x .5s cubic-bezier(.3,1.3,.5,1); }
+  .ops-navigation-link:hover svg.lucide-server > rect:last-of-type { animation: ops-slide-x-rev .5s cubic-bezier(.3,1.3,.5,1) .07s both; }
+  .ops-navigation-link:hover svg.lucide-server > line { animation: ops-dot-blink .5s ease .1s; }
+  /* 财务核账 receipt：纸面翻起，账行依次描出 */
+  .ops-navigation-link:hover svg.lucide-receipt-text { animation: ops-part-flip-x .55s cubic-bezier(.3,.7,.4,1); }
+  .ops-navigation-link:hover svg.lucide-receipt-text > path:not(:first-child) {
+    --ops-draw-len: 12; stroke-dasharray: 12;
+    animation: ops-part-draw .38s ease both;
+  }
+  .ops-navigation-link:hover svg.lucide-receipt-text > path:nth-child(3) { animation-delay: .14s; }
+  .ops-navigation-link:hover svg.lucide-receipt-text > path:nth-child(4) { animation-delay: .24s; }
+  /* 密钥管理 key-round：绕钥匙环转动开锁，环脉冲 */
+  .ops-navigation-link:hover svg.lucide-key-round,
+  .ops-navigation-sublink:hover svg.lucide-key-round { transform-origin: 32% 68%; animation: ops-key-turn .55s cubic-bezier(.3,1.3,.5,1); }
+  /* 实扣核验 coins：金币 3D 翻面 */
+  .ops-navigation-link:hover svg.lucide-coins,
+  .ops-navigation-sublink:hover svg.lucide-coins { animation: ops-part-flip-y .6s cubic-bezier(.3,.7,.4,1); }
+  /* 自有号池 layers：三层扇开合拢 */
+  .ops-navigation-sublink:hover svg.lucide-layers > path:first-child { animation: ops-fan-up .5s cubic-bezier(.3,1.3,.5,1); }
+  .ops-navigation-sublink:hover svg.lucide-layers > path:last-child { animation: ops-fan-down .5s cubic-bezier(.3,1.3,.5,1) .06s both; }
+  /* 上游模型广场 boxes：箱体翻面，部件错落弹入 */
+  .ops-navigation-sublink:hover svg.lucide-boxes { animation: ops-part-flip-y .55s cubic-bezier(.3,.7,.4,1); }
+  /* 渠道毛利 trending-up：折线描出，箭头落点 */
+  .ops-navigation-sublink:hover svg.lucide-trending-up > polyline,
+  .ops-navigation-sublink:hover svg.lucide-trending-up > path:first-child {
+    --ops-draw-len: 34; stroke-dasharray: 34;
+    animation: ops-part-draw .5s cubic-bezier(.4,0,.2,1);
+  }
+  .ops-navigation-sublink:hover svg.lucide-trending-up > :last-child { animation: ops-part-pop .4s ease .3s both; }
+  /* 套餐账 package-check：箱体微沉，勾描出 */
+  .ops-navigation-sublink:hover svg.lucide-package-check > path:last-child {
+    --ops-draw-len: 12; stroke-dasharray: 12;
+    animation: ops-part-draw .42s cubic-bezier(.4,0,.2,1) .16s both;
+  }
+  .ops-navigation-sublink:hover svg.lucide-package-check > :not(:last-child) { animation: ops-fan-down .5s ease; }
+  /* 充值台账 wallet-cards：卡片扇开 */
+  .ops-navigation-sublink:hover svg.lucide-wallet-cards > path:first-child { transform-origin: 12% 88%; animation: ops-bell-swing .55s ease; }
+  /* 通用语义件：任务打钩描出 / 齿轮转 / 铃铛摆 */
+  :is(.ops-navigation-link, .ops-navigation-sublink, .ops-sidebar-dock button):hover svg.lucide-list-checks > path {
+    --ops-draw-len: 12; stroke-dasharray: 12;
+    animation: ops-part-draw .42s cubic-bezier(.4,0,.2,1) both;
+  }
+  :is(.ops-navigation-link, .ops-sidebar-dock button):hover svg.lucide-settings { animation: ops-gear-turn .55s cubic-bezier(.3,.8,.4,1); }
+  :is(.ops-navigation-link, .ops-sidebar-dock button):hover svg.lucide-bell { transform-origin: 50% 8%; animation: ops-bell-swing .6s ease; }
+  .ops-sidebar-dock button:hover svg.lucide-panel-left-close > path { animation: ops-slide-x-rev .45s ease; }
 }
 /* tooltip 标签（折叠侧栏悬停）：玻璃底衬，与质感层一致 */
 .ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) [data-slot='tooltip-content'] {
@@ -2320,4 +2434,87 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
   backdrop-filter: blur(14px) saturate(1.3);
   -webkit-backdrop-filter: blur(14px) saturate(1.3);
   box-shadow: 0 8px 24px -10px rgba(15,23,42,.22);
+}
+
+/* Apple Liquid Glass 材质（2026-12-24 用户标准）：边缘高光描边、
+   折射感（saturate+brightness）、内高光、随背景透色、柔和投影、
+   连续曲率大圆角。顶栏/侧栏/弹层/Dock 统一，浅深双模式。 */
+.ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) {
+  --ops-glass-blur: blur(24px) saturate(1.8) brightness(1.07);
+  --ops-glass-bg: linear-gradient(155deg,
+    color-mix(in srgb, var(--card) 58%, transparent) 0%,
+    color-mix(in srgb, var(--card) 38%, transparent) 46%,
+    color-mix(in srgb, var(--ui-accent) 9%, transparent) 130%);
+  --ops-glass-edge: color-mix(in srgb, #ffffff 52%, transparent);
+  --ops-glass-specular:
+    inset 0 1px 0 color-mix(in srgb, #ffffff 78%, transparent),
+    inset 1px 0 0 color-mix(in srgb, #ffffff 34%, transparent),
+    inset -1px 0 0 color-mix(in srgb, #ffffff 18%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, var(--foreground) 7%, transparent),
+    inset 0 10px 18px -12px color-mix(in srgb, #ffffff 55%, transparent);
+  --ops-glass-shadow:
+    0 18px 40px -16px rgba(15,23,42,.22),
+    0 4px 12px -4px rgba(15,23,42,.10),
+    0 1px 3px rgba(15,23,42,.06);
+}
+.ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass'])[data-ui-mode='dark'] {
+  --ops-glass-blur: blur(24px) saturate(1.7) brightness(1.16);
+  --ops-glass-bg: linear-gradient(155deg,
+    color-mix(in srgb, var(--card) 52%, transparent) 0%,
+    color-mix(in srgb, var(--card) 34%, transparent) 48%,
+    color-mix(in srgb, var(--ui-accent) 13%, transparent) 130%);
+  --ops-glass-edge: color-mix(in srgb, #ffffff 20%, transparent);
+  --ops-glass-specular:
+    inset 0 1px 0 color-mix(in srgb, #ffffff 34%, transparent),
+    inset 1px 0 0 color-mix(in srgb, #ffffff 15%, transparent),
+    inset -1px 0 0 color-mix(in srgb, #ffffff 8%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, #000000 34%, transparent),
+    inset 0 10px 18px -12px color-mix(in srgb, #ffffff 20%, transparent);
+  --ops-glass-shadow:
+    0 20px 44px -16px rgba(0,0,0,.58),
+    0 4px 12px -4px rgba(0,0,0,.38),
+    0 1px 3px rgba(0,0,0,.30);
+}
+@media (min-width: 768px) {
+  .ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) [data-slot='sidebar-inner'] {
+    border-radius: 1.375rem;
+    border: 1px solid var(--ops-glass-edge);
+    background: var(--ops-glass-bg);
+    backdrop-filter: blur(24px) saturate(1.8) brightness(1.07);
+    -webkit-backdrop-filter: blur(24px) saturate(1.8) brightness(1.07);
+    box-shadow: var(--ops-glass-specular), var(--ops-glass-shadow);
+  }
+}
+.ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) .ops-shell header.ops-workspace-header {
+  border-radius: 1.25rem;
+  border: 1px solid var(--ops-glass-edge);
+  background: var(--ops-glass-bg);
+  backdrop-filter: blur(24px) saturate(1.8) brightness(1.07);
+  -webkit-backdrop-filter: blur(24px) saturate(1.8) brightness(1.07);
+  box-shadow: var(--ops-glass-specular), var(--ops-glass-shadow);
+}
+.ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) .ops-sidebar-dock {
+  border-radius: 0.875rem;
+  border: 1px solid var(--ops-glass-edge);
+  background: var(--ops-glass-bg);
+  backdrop-filter: blur(18px) saturate(1.7) brightness(1.06);
+  -webkit-backdrop-filter: blur(18px) saturate(1.7) brightness(1.06);
+  box-shadow: var(--ops-glass-specular), 0 8px 20px -10px rgba(15,23,42,.20);
+}
+.ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) :is(
+  [data-slot='dropdown-menu-content'],
+  [data-slot='popover-content'],
+  [data-slot='dialog-content'],
+  [data-slot='tooltip-content'],
+  [data-slot='select-content']
+) {
+  border-radius: 1.125rem;
+  border: 1px solid var(--ops-glass-edge);
+  background: linear-gradient(155deg,
+    color-mix(in srgb, var(--popover) 72%, transparent),
+    color-mix(in srgb, var(--popover) 54%, transparent) 55%,
+    color-mix(in srgb, var(--ui-accent) 8%, transparent) 135%);
+  backdrop-filter: blur(24px) saturate(1.8) brightness(1.07);
+  -webkit-backdrop-filter: blur(24px) saturate(1.8) brightness(1.07);
+  box-shadow: var(--ops-glass-specular), var(--ops-glass-shadow);
 }
