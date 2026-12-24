@@ -265,7 +265,7 @@ export function WorkspaceSidebar() {
                         </SidebarMenuAction>
                       ) : null}
                       {hasChildren && isOpen ? (
-                        <SidebarMenuSub className="mx-3.5 mt-1 gap-0.5 border-l border-sidebar-border/75 py-0.5 pl-2.5 pr-0">
+                        <SidebarMenuSub className="ml-2 mr-0 mt-1 gap-0.5 border-l border-sidebar-border/75 py-0.5 pl-1.5 pr-0">
                           {item.visibleChildren!.map((sub) => {
                             const subActive = normalizedPath === sub.path
                             return (

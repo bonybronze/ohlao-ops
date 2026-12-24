@@ -927,7 +927,7 @@
     position: relative;
     min-height: 1.875rem;
     height: auto;
-    padding: 0.25rem 0.625rem;
+    padding: 0.25rem 0.5625rem;
     border: 1px solid transparent;
     border-radius: min(var(--ui-radius), 8px);
     color: color-mix(in srgb, var(--foreground) 64%, transparent);
@@ -964,7 +964,7 @@
   .ops-navigation-sublink[data-active="true"]::before {
     content: "";
     position: absolute;
-    left: -11.5px;
+    left: -7.5px;
     top: 50%;
     height: 16px;
     width: 2.5px;
@@ -2868,3 +2868,58 @@ html,body,#root{background:var(--background)}
 .dark .ops-shell .ops-group-row:hover{background:linear-gradient(100deg,color-mix(in srgb,#fff 8%,transparent),color-mix(in srgb,#fff 3%,transparent) 55%,transparent);box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 14%,transparent)}
 .ops-shell .ops-group-row[data-selected="true"]{background:linear-gradient(100deg,color-mix(in srgb,#fff 34%,transparent),color-mix(in srgb,var(--brand) 6%,transparent));box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 58%,transparent),inset 2px 0 0 var(--brand)}
 .ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) .ops-shell .ops-login-form.ops-surface{background:transparent!important;box-shadow:none!important;border:0!important;backdrop-filter:none;-webkit-backdrop-filter:none}
+
+/* ===== 弹窗可读性（2026-12-24 用户截图）：命令面板糊、冰川蓝染色 =====
+   浮层回归中性不透明底，玻璃只留边缘高光；遮罩加深；次要文字对比拉满。
+   全局弹窗/菜单/选择器/tooltip 同理，不再透出背景色。 */
+.ops-navigation-sublink{margin-left:0}
+.ui-theme :is([data-slot='dialog-overlay'],[data-slot='alert-dialog-overlay'],[data-slot='sheet-overlay']){
+  background:rgba(9,11,16,.62)!important;
+  backdrop-filter:blur(3px) saturate(.92)!important;
+  -webkit-backdrop-filter:blur(3px) saturate(.92)!important}
+.ui-theme[data-ui-mode='dark'] :is([data-slot='dialog-overlay'],[data-slot='alert-dialog-overlay'],[data-slot='sheet-overlay']){
+  background:rgba(4,5,8,.74)!important}
+.ui-theme :is(
+  [data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],
+  [data-slot='dropdown-menu-content'],[data-slot='dropdown-menu-sub-content'],
+  [data-slot='select-content'],[data-slot='popover-content']:not(.ops-appearance-popover),
+  [data-slot='tooltip-content'],.ui-ap-panel){
+  background:color-mix(in srgb,var(--popover) 32%,#fcfcfd)!important;
+  color:var(--foreground)!important;
+  border:1px solid color-mix(in srgb,var(--foreground) 13%,transparent)!important;
+  backdrop-filter:blur(6px) saturate(1.02)!important;
+  -webkit-backdrop-filter:blur(6px) saturate(1.02)!important;
+  box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 65%,transparent),
+    0 24px 56px -18px rgba(9,11,16,.38),0 8px 20px -8px rgba(9,11,16,.24)!important}
+.ui-theme[data-ui-mode='dark'] :is(
+  [data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],
+  [data-slot='dropdown-menu-content'],[data-slot='dropdown-menu-sub-content'],
+  [data-slot='select-content'],[data-slot='popover-content']:not(.ops-appearance-popover),
+  [data-slot='tooltip-content'],.ui-ap-panel){
+  background:color-mix(in srgb,var(--popover) 38%,#17181d)!important;
+  border-color:color-mix(in srgb,#fff 14%,transparent)!important;
+  box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 12%,transparent),
+    0 24px 56px -18px rgba(0,0,0,.72),0 8px 20px -8px rgba(0,0,0,.55)!important}
+/* 浮层内次要文字：不再用淡 muted，压到可读对比 */
+.ui-theme :is([data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],
+  [data-slot='dropdown-menu-content'],[data-slot='select-content'],[data-slot='popover-content']) .text-muted-foreground,
+.ui-theme :is([data-slot='dialog-content'],[data-slot='dropdown-menu-content'],[data-slot='popover-content']) [class*='text-muted-foreground/']{
+  color:color-mix(in srgb,var(--foreground) 74%,transparent)!important}
+.ui-theme[data-ui-mode='dark'] :is([data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],
+  [data-slot='dropdown-menu-content'],[data-slot='select-content'],[data-slot='popover-content']) .text-muted-foreground{
+  color:color-mix(in srgb,var(--foreground) 80%,transparent)!important}
+.ui-theme :is([data-slot='dialog-content'],[data-slot='popover-content']) input::placeholder{
+  color:color-mix(in srgb,var(--foreground) 58%,transparent)!important;opacity:1}
+/* 命令面板：去冰川蓝（图标/高亮/徽章中性化），选中行中性底衬 */
+[aria-label='全局命令面板'] .text-brand{color:color-mix(in srgb,var(--foreground) 78%,transparent)!important}
+[aria-label='全局命令面板'] mark{
+  background:color-mix(in srgb,var(--foreground) 14%,transparent)!important;
+  color:var(--foreground)!important}
+[aria-label='全局命令面板'] [role='option'][aria-selected='true']{
+  background:color-mix(in srgb,var(--foreground) 8%,transparent)!important;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--foreground) 14%,transparent)!important}
+.dark [aria-label='全局命令面板'] [role='option'][aria-selected='true']{
+  background:color-mix(in srgb,#fff 11%,transparent)!important;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,#fff 16%,transparent)!important}
+[aria-label='全局命令面板'] [role='option']:hover{
+  background:color-mix(in srgb,var(--foreground) 5%,transparent)}
