@@ -128,7 +128,7 @@ export function ShortcutHelpDialog() {
                       {item.keys.map((keyLabel) => (
                         <kbd
                           key={keyLabel}
-                          className="inline-flex h-6 min-w-6 items-center justify-center rounded-[max(0px,calc(var(--ui-radius)-4px))] border border-border bg-background px-1.5 font-mono text-[0.6875rem] font-medium text-foreground shadow-2xs"
+                          className="inline-flex h-6 min-w-6 items-center justify-center rounded-[max(0px,calc(var(--ui-radius)-4px))] border border-border bg-background px-1.5 font-mono ops-text-2xs font-medium text-foreground shadow-2xs"
                         >
                           {keyLabel}
                         </kbd>

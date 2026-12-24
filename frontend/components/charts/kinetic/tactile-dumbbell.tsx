@@ -307,7 +307,7 @@ export const UiTactileDumbbell = memo(function UiTactileDumbbell({
                         </div>
 
                         <div className="text-right font-mono tabular-nums">
-                          <p className="text-[12px] font-medium text-foreground">{formatValue(row.primary)}</p>
+                          <p className="text-xs font-medium text-foreground">{formatValue(row.primary)}</p>
                           <p
                             className={cn(
                               "mt-0.5 ops-text-2xs font-medium",

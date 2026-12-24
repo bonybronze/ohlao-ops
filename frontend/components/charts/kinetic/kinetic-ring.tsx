@@ -232,7 +232,7 @@ export const UiKineticRing = memo(function UiKineticRing({
                 <li
                   key={row.name}
                   className={cn(
-                    "cursor-pointer space-y-1.5 rounded-[6px] px-1.5 py-2 text-[12px] transition-[background-color,opacity] duration-[var(--ops-dur-fast)]",
+                    "cursor-pointer space-y-1.5 rounded-md px-1.5 py-2 text-xs transition-[background-color,opacity] duration-[var(--ops-dur-fast)]",
                     hot && "bg-muted/55",
                     dimmed && "opacity-45",
                   )}

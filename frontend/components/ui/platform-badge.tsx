@@ -160,7 +160,7 @@ export function PlatformBadge({
       title={`平台：${meta.label}`}
       className={cn(
         "inline-flex shrink-0 items-center gap-1 ops-badge-radius border font-medium whitespace-nowrap",
-        compact ? "px-1.5 py-px text-[0.6875rem] leading-4" : "px-2 py-0.5 text-[0.72rem] leading-4",
+        compact ? "px-1.5 py-px ops-text-2xs leading-4" : "px-2 py-0.5 text-[0.72rem] leading-4",
         meta.badgeClass,
         className,
       )}

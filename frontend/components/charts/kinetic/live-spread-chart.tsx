@@ -716,7 +716,7 @@ export const UiLiveSpreadChart = memo(function UiLiveSpreadChart({
                     instant={scrubState.active}
                     className={cn(
                       "shrink-0 tracking-[-0.03em]",
-                      idx === 0 ? "text-[1.15rem] font-semibold" : "text-[1rem] font-medium",
+                      idx === 0 ? "text-[1.15rem] font-semibold" : "text-base font-medium",
                       toneColorClass(stat.tone),
                     )}
                   />
@@ -745,7 +745,7 @@ export const UiLiveSpreadChart = memo(function UiLiveSpreadChart({
             onPointerLeave={handlePointerLeave}
             onKeyDown={handleKeyDown}
             className={cn(
-              "relative w-full min-h-0 flex-1 select-none touch-none cursor-crosshair focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ops-state-focus)] rounded-[6px]",
+              "relative w-full min-h-0 flex-1 select-none touch-none cursor-crosshair focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ops-state-focus)] rounded-md",
               heightClass,
             )}
           >

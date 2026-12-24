@@ -150,7 +150,7 @@ export function ChannelSubscriptionUsageMetricTiles({ channel }: { channel: Chan
     <>
       <div className="col-span-2 flex h-15 min-w-0 flex-col justify-between ops-radius bg-muted/45 px-2.5 py-2 dark:bg-muted/25">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[0.6875rem] font-medium leading-none text-muted-foreground">
+          <span className="ops-text-2xs font-medium leading-none text-muted-foreground">
             {supported && enabled ? `订阅 · ${subscriptionText}` : "订阅用量"}
           </span>
         </div>
@@ -160,7 +160,7 @@ export function ChannelSubscriptionUsageMetricTiles({ channel }: { channel: Chan
               {stats.map((item) => (
                 <Tooltip key={item.label} delayDuration={150}>
                   <TooltipTrigger asChild>
-                    <span className="truncate rounded-[4px] bg-card px-1.5 py-0.5 text-center font-mono text-xs font-medium text-foreground">
+                    <span className="truncate rounded bg-card px-1.5 py-0.5 text-center font-mono text-xs font-medium text-foreground">
                       {item.label} {decimal(item.value.remaining_percent, 0)}%
                     </span>
                   </TooltipTrigger>

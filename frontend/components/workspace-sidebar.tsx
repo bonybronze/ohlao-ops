@@ -228,8 +228,8 @@ export function WorkspaceSidebar() {
                                 className={cn(
                                   "ml-auto inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center ops-badge-radius px-1 font-mono text-[10px] font-semibold tabular-nums group-data-[collapsible=icon]:hidden",
                                   p0AutopilotCount > 0
-                                    ? "bg-danger/12 text-danger ring-1 ring-danger/30"
-                                    : "bg-warning/12 text-warning ring-1 ring-warning/30",
+                                    ? "bg-danger text-white ring-1 ring-danger/40"
+                                    : "bg-warning text-white ring-1 ring-warning/40",
                                 )}
                                 title={
                                   p0AutopilotCount > 0
@@ -346,7 +346,7 @@ export function WorkspaceSidebar() {
             <span>收起侧栏</span>
           </button>
           <div className="flex items-center gap-1">
-            <kbd className="ops-kbd-key rounded-[4px] border border-border/80 bg-card px-1.5 py-0.5 font-mono text-[0.65rem] leading-none text-muted-foreground">
+            <kbd className="ops-kbd-key rounded border border-border/80 bg-card px-1.5 py-0.5 font-mono text-[0.65rem] leading-none text-muted-foreground">
               {isMac ? "⌘B" : "Ctrl+B"}
             </kbd>
             <button
@@ -354,7 +354,7 @@ export function WorkspaceSidebar() {
               onClick={openShortcutHelp}
               title="查看键盘快捷键 (?)"
               aria-label="查看键盘快捷键"
-              className="inline-flex cursor-pointer items-center gap-1 rounded-[4px] border border-border/80 bg-card px-1.5 py-0.5 text-[0.65rem] leading-none text-muted-foreground transition-colors hover:border-[var(--ops-state-hover-border)] hover:text-foreground"
+              className="inline-flex cursor-pointer items-center gap-1 rounded border border-border/80 bg-card px-1.5 py-0.5 text-[0.65rem] leading-none text-muted-foreground transition-colors hover:border-[var(--ops-state-hover-border)] hover:text-foreground"
             >
               <Keyboard className="size-3" aria-hidden="true" />
               <kbd className="font-mono">?</kbd>

@@ -244,7 +244,7 @@ export const UiMagneticWaffle = memo(function UiMagneticWaffle({
                       onClick={() => setLockedCat((cur) => (cur === cat.idx ? null : cat.idx))}
                       title={`${cat.name}：${money(cat.value, { precise: true })}（${cat.pct.toFixed(1)}%）`}
                       className={cn(
-                        "flex w-full cursor-pointer flex-col gap-0.5 rounded-[8px] px-2 py-2 text-left transition-[background-color,opacity] duration-[var(--ops-dur-fast)]",
+                        "flex w-full cursor-pointer flex-col gap-0.5 rounded-lg px-2 py-2 text-left transition-[background-color,opacity] duration-[var(--ops-dur-fast)]",
                         locked ? "bg-muted/60" : "hover:bg-[var(--ops-state-hover)]",
                         dimmed && "opacity-45",
                       )}
@@ -258,7 +258,7 @@ export const UiMagneticWaffle = memo(function UiMagneticWaffle({
                           />
                           <span className="truncate font-medium text-foreground">{cat.name}</span>
                         </span>
-                        <span className="shrink-0 font-mono text-[12px] font-semibold text-foreground tabular-nums">
+                        <span className="shrink-0 font-mono text-xs font-semibold text-foreground tabular-nums">
                           {cat.pct.toFixed(1)}%
                         </span>
                       </div>

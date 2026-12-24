@@ -315,7 +315,7 @@ const statusMap: Record<Status, { label: string; cls: string }> = {
 function StatTile({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex min-h-15 min-w-0 flex-col justify-between gap-1.5 ops-radius bg-muted/45 px-2.5 py-2 dark:bg-muted/25">
-      <span className="text-[0.6875rem] font-medium leading-none text-muted-foreground">{label}</span>
+      <span className="ops-text-2xs font-medium leading-none text-muted-foreground">{label}</span>
       <div className="min-w-0 break-all text-[0.8125rem] font-semibold leading-tight tabular-nums text-foreground">
         {children}
       </div>
@@ -1951,7 +1951,7 @@ const ChannelCardItem = memo(function ChannelCardItem({
               </TooltipContent>
             </Tooltip>
             <span className="text-xs text-muted-foreground">/</span>
-            <span className={cn("inline-flex shrink-0 items-center rounded-[4px] px-1.5 py-0.5 text-[0.6875rem] font-medium ring-1 ring-inset", meta.cls)}>
+            <span className={cn("inline-flex shrink-0 items-center rounded px-1.5 py-0.5 ops-text-2xs font-medium ring-1 ring-inset", meta.cls)}>
               {meta.label}
             </span>
           </div>

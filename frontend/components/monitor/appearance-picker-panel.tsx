@@ -136,10 +136,10 @@ export default function AppearancePickerPanel() {
           })
         }}
       />
-      <div className="mt-2 flex items-center justify-between gap-3 rounded-[min(var(--ui-radius),12px)] border border-border/70 bg-card/85 px-3.5 py-3 shadow-[var(--ui-overlay-shadow)] backdrop-blur-md">
+      <div className="mt-2 flex items-center justify-between gap-3 rounded-[min(var(--ui-radius),12px)] border border-border/70 bg-card px-3.5 py-3 shadow-[var(--ui-overlay-shadow)]">
         <div className="min-w-0">
           <p className="text-xs font-semibold text-foreground">液态玻璃（试点）</p>
-          <p className="mt-0.5 text-[0.6875rem] leading-relaxed text-muted-foreground">
+          <p className="mt-0.5 ops-text-2xs leading-relaxed text-muted-foreground">
             分段选择、移动端底栏与回到顶部改用真折射玻璃；默认关，CSS 玻璃不变。
           </p>
         </div>
@@ -149,9 +149,9 @@ export default function AppearancePickerPanel() {
           aria-label="液态玻璃试点开关"
         />
       </div>
-      <div className="mt-2 rounded-[min(var(--ui-radius),12px)] border border-border/70 bg-card/85 px-3.5 py-3 shadow-[var(--ui-overlay-shadow)] backdrop-blur-md">
+      <div className="mt-2 rounded-[min(var(--ui-radius),12px)] border border-border/70 bg-card px-3.5 py-3 shadow-[var(--ui-overlay-shadow)]">
         <p className="text-xs font-semibold text-foreground">底色三版</p>
-        <p className="mt-0.5 text-[0.6875rem] leading-relaxed text-muted-foreground">
+        <p className="mt-0.5 ops-text-2xs leading-relaxed text-muted-foreground">
           顶栏玻璃胶囊浮起、面板不透明；C 为 CSS mesh+噪点（Paper Shaders 可选试点，未引入）。
         </p>
         <div className="mt-2.5 grid grid-cols-3 gap-1.5" role="group" aria-label="底色三版切换">
@@ -162,7 +162,7 @@ export default function AppearancePickerPanel() {
               aria-pressed={baseSurface === opt.id}
               title={opt.hint}
               onClick={() => setBaseSurface(opt.id)}
-              className={`ops-base-swatch ops-base-swatch-${opt.id} rounded-lg border px-2 py-2 text-left text-[0.6875rem] font-medium leading-tight transition ${
+              className={`ops-base-swatch ops-base-swatch-${opt.id} rounded-lg border px-2 py-2 text-left ops-text-2xs font-medium leading-tight transition ${
                 baseSurface === opt.id
                   ? "border-foreground/35 text-foreground shadow-sm"
                   : "border-border/60 text-muted-foreground hover:text-foreground"

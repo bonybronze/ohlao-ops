@@ -1865,7 +1865,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
             </p>
           ) : null}
 
-          <DialogFooter className="sticky -bottom-4 z-10 -mx-4 mt-2 gap-2 border-t border-border/75 bg-popover/95 px-4 py-3 backdrop-blur-xs sm:-bottom-6 sm:-mx-6 sm:justify-between sm:px-6">
+          <DialogFooter className="sticky -bottom-4 z-10 -mx-4 mt-2 gap-2 border-t border-border/75 bg-popover px-4 py-3 sm:-bottom-6 sm:-mx-6 sm:justify-between sm:px-6">
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"

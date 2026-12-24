@@ -53,7 +53,7 @@ export function PageHeader({
             </span>
           ) : null}
           <div className="min-w-0">
-            <h2 className="truncate text-[1rem] font-semibold tracking-[-0.02em] text-foreground">{title}</h2>
+            <h2 className="truncate text-base font-semibold tracking-[-0.02em] text-foreground">{title}</h2>
             {description ? (
               <p className="mt-0.5 truncate text-xs text-muted-foreground">{description}</p>
             ) : null}

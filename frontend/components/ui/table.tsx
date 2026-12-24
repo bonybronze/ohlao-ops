@@ -41,7 +41,7 @@ function TableHeader({
       data-slot="table-header"
       className={cn(
         'bg-muted/40 dark:bg-muted/20 [&_tr]:border-b [&_tr]:border-border/80 [&_tr:hover]:bg-transparent',
-        sticky && 'sticky top-0 z-10 bg-card/95 backdrop-blur-xs',
+        sticky && 'sticky top-0 z-10 bg-card',
         className,
       )}
       {...props}

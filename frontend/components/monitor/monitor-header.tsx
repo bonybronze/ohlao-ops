@@ -304,7 +304,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
               <button
                 type="button"
                 onClick={() => navigate("/settings?tab=system&scope=basic")}
-                className="rounded-[4px] bg-success/18 px-1.5 py-0.5 text-[0.6875rem] font-medium text-success transition-colors hover:bg-success/28"
+                className="rounded bg-success/18 px-1.5 py-0.5 ops-text-2xs font-medium text-success transition-colors hover:bg-success/28"
               >
                 去更新
               </button>
@@ -375,7 +375,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
         >
           <Search className="size-3.5" />
           <span className="hidden lg:inline">快速跳转</span>
-          <kbd className="hidden font-mono text-[0.6875rem] text-muted-foreground/80 xl:inline-block">
+          <kbd className="hidden font-mono ops-text-2xs text-muted-foreground/80 xl:inline-block">
             {isMac ? "⌘K" : "Ctrl K"}
           </kbd>
         </Button>

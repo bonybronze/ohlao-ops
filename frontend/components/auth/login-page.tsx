@@ -69,7 +69,7 @@ export function LoginPage() {
               <span className="ops-brand-mark" aria-hidden="true">OPS</span>
               <div>
                 <p className="text-sm font-semibold tracking-[-0.015em] text-foreground">{appTitle}</p>
-                <p className="font-mono text-[0.6875rem] tracking-[0.16em] text-muted-foreground">OPERATIONS COMMAND</p>
+                <p className="font-mono ops-text-2xs tracking-[0.16em] text-muted-foreground">OPERATIONS COMMAND</p>
               </div>
             </div>
             <div className="space-y-2 pt-2">
