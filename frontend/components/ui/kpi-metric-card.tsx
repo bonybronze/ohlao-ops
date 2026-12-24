@@ -100,8 +100,8 @@ export function KpiMetricCard({
         onClick={onClick}
         className={cn(
           "ops-card-motion ops-surface text-card-foreground flex w-full cursor-pointer flex-col ops-panel-radius border py-0 text-left transition-[color,background-color,border-color,box-shadow]",
-          "hover:border-brand/45 hover:shadow-xs",
-          "focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
+          "hover:border-[var(--ops-state-hover-border)] hover:shadow-xs",
+          "focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ops-state-focus)]",
           "disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
           TONE_CLASS[tone],
           active && "border-brand/60 bg-brand/[0.045] ring-1 ring-brand/20",

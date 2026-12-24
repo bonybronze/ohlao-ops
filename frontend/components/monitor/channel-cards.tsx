@@ -382,7 +382,7 @@ const InlineRates = memo(function InlineRates({ channelID }: { channelID: number
               <button
                 type="button"
                 aria-expanded={popoverOpen}
-                className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+                className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-[var(--ops-state-hover)] hover:text-foreground"
               >
                 {popoverOpen ? "收起" : "全部"}
                 <ChevronDown
@@ -442,7 +442,7 @@ const InlineRates = memo(function InlineRates({ channelID }: { channelID: number
                   : `${r.model_name} · 更新于 ${relativeTime(r.last_seen_at)}`
               }
               className={cn(
-                "inline-flex cursor-default items-center gap-1 rounded px-1.5 py-0.5 text-xs ring-1 ring-inset transition-colors hover:bg-muted/60",
+                "inline-flex cursor-default items-center gap-1 rounded px-1.5 py-0.5 text-xs ring-1 ring-inset transition-colors hover:bg-[var(--ops-state-hover)]",
                 ratioTone(r.ratio),
               )}
             >
@@ -1498,7 +1498,7 @@ export function ChannelCards({
                       "inline-flex cursor-pointer items-center gap-1 ops-badge-radius border px-2 py-1 text-xs font-medium transition-colors",
                       active
                         ? "border-brand/50 bg-brand/12 text-brand"
-                        : "border-border/80 bg-background text-muted-foreground hover:border-border hover:text-foreground",
+                        : "border-border/80 bg-background text-muted-foreground hover:border-[var(--ops-state-hover-border)] hover:text-foreground",
                     )}
                   >
                     <span>{item.label}</span>

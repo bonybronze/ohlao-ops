@@ -729,7 +729,7 @@ export function ChannelRechargeDialog({
                       "w-full rounded-lg border px-3 py-2 text-left transition-colors",
                       subscriptionPlanID === plan.id
                         ? "border-foreground bg-foreground text-background"
-                        : "border-border hover:bg-muted/50",
+                        : "border-border hover:bg-[var(--ops-state-hover)]",
                     )}
                   >
                     <span className="flex items-start justify-between gap-3">

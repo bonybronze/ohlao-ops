@@ -274,7 +274,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
       data-scrolled={scrolled ? "true" : undefined}
       className="ops-workspace-header z-20 flex min-h-12 shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 px-4 py-1.5 sm:h-12 sm:flex-nowrap sm:gap-2 sm:px-4 sm:py-0 md:gap-2.5 md:px-5"
     >
-      <SidebarTrigger className="size-7.5 shrink-0 ops-radius text-muted-foreground hover:bg-muted/70 hover:text-foreground" />
+      <SidebarTrigger className="size-7.5 shrink-0 ops-radius text-muted-foreground hover:bg-[var(--ops-state-hover)] hover:text-foreground" />
       <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none sm:max-w-[220px] xl:max-w-[260px]">
         <nav aria-label="当前位置" className="flex min-w-0 items-center text-[0.875rem]">
           <h1
@@ -322,7 +322,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-7.5 w-full min-w-0 max-w-full shrink justify-between gap-1.5 ops-radius px-2 text-left text-foreground hover:bg-muted/70 sm:w-auto sm:min-w-0 sm:max-w-[250px] sm:justify-start xl:max-w-[290px]"
+                className="h-7.5 w-full min-w-0 max-w-full shrink justify-between gap-1.5 ops-radius px-2 text-left text-foreground hover:bg-[var(--ops-state-hover)] sm:w-auto sm:min-w-0 sm:max-w-[250px] sm:justify-start xl:max-w-[290px]"
                 disabled={!selectedInstance}
                 aria-label={`选择平台实例：${selectedInstance?.name ?? "读取中"}`}
               >
@@ -369,7 +369,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
         <Button
           variant="ghost"
           size="sm"
-          className="h-7.5 gap-2 ops-radius bg-muted/55 px-2.5 text-xs text-muted-foreground hover:bg-muted/85 hover:text-foreground xl:mr-[8vw]"
+          className="h-7.5 gap-2 ops-radius bg-muted/55 px-2.5 text-xs text-muted-foreground hover:bg-[var(--ops-state-hover)] hover:text-foreground xl:mr-[8vw]"
           onClick={openCommandPalette}
           aria-label="打开命令面板"
         >

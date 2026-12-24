@@ -287,7 +287,7 @@ export function SecurityDetailTabs({
                         aria-label={`移除白名单 ${tip}`}
                         disabled={updatingTrustedIP === tip}
                         onClick={() => onRemoveTrustedIP(tip)}
-                        className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-danger disabled:opacity-50"
+                        className="rounded p-0.5 text-muted-foreground hover:bg-[var(--ops-state-hover)] hover:text-danger disabled:opacity-50"
                       >
                         <X className="size-3" />
                       </button>

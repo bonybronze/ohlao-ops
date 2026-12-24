@@ -252,7 +252,7 @@ export const UiTactileDumbbell = memo(function UiTactileDumbbell({
                         onClick={() => setPinnedId((cur) => (cur === row.id ? null : row.id))}
                         onKeyDown={(e) => handleRowKeyDown(e, idx)}
                         className={cn(
-                          "ops-db-row grid grid-cols-[minmax(96px,132px)_minmax(0,1fr)_minmax(108px,auto)] items-center gap-3 ops-radius px-2 py-2 outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                          "ops-db-row grid grid-cols-[minmax(96px,132px)_minmax(0,1fr)_minmax(108px,auto)] items-center gap-3 ops-radius px-2 py-2 outline-none focus-visible:ring-1 focus-visible:ring-[var(--ops-state-focus)]",
                           isDimmed && "opacity-55",
                         )}
                       >
@@ -334,10 +334,8 @@ export const UiTactileDumbbell = memo(function UiTactileDumbbell({
                 <div
                   data-slot="dumbbell-detail-bar"
                   className={cn(
-                    "flex h-9 flex-nowrap items-center justify-between gap-2 overflow-hidden ops-radius border px-3 transition-colors",
-                    activeRow
-                      ? "border-border/65 bg-muted/25 text-[11.5px]"
-                      : "border-border/55 bg-muted/15 ops-text-2xs text-muted-foreground",
+                    "ops-chart-detail flex h-11 flex-nowrap items-center justify-between gap-3 overflow-hidden px-3.5",
+                    activeRow ? "ops-chart-detail-active text-[11.5px]" : "ops-text-2xs text-muted-foreground",
                   )}
                 >
                   {activeRow ? (
@@ -347,16 +345,16 @@ export const UiTactileDumbbell = memo(function UiTactileDumbbell({
                           className="size-1.5 shrink-0 rounded-full"
                           style={{ backgroundColor: activeRow.inverted ? "var(--danger)" : "var(--success)" }}
                         />
-                        <span className="max-w-[136px] shrink-0 truncate font-medium text-foreground" title={activeRow.name}>
+                        <span className="max-w-[136px] shrink-0 truncate text-[12.5px] font-semibold tracking-[-0.01em] text-foreground" title={activeRow.name}>
                           {activeRow.shortName ?? activeRow.name}
                         </span>
-                        <span className="min-w-0 truncate text-muted-foreground">
+                        <span className="min-w-0 truncate font-mono tabular-nums text-muted-foreground">
                           {activeRow.detailNote ??
                             `${primaryLabel} ${formatValue(activeRow.primary)} · ${secondaryLabel} ${formatValue(activeRow.secondary)}`}
                         </span>
                       </div>
                       <div className="flex shrink-0 items-center gap-2 whitespace-nowrap font-mono ops-text-2xs text-muted-foreground tabular-nums">
-                        {activeRow.detailMeta ? <span>{activeRow.detailMeta}</span> : null}
+                        {activeRow.detailMeta ? <span className="ops-chart-detail-meta">{activeRow.detailMeta}</span> : null}
                         {activeRow.action}
                       </div>
                     </>

@@ -151,7 +151,7 @@ export function SyncExistingKeyDialog({
                 <span className="col-span-2 py-2 text-center text-xs text-muted-foreground">该平台暂无可选分组，可点上方「新建本地分组」</span>
               ) : (
                 sub2GroupsForSync.map((g) => (
-                  <label key={g.id} className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-xs hover:bg-muted/50">
+                  <label key={g.id} className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-xs hover:bg-[var(--ops-state-hover)]">
                     <Checkbox
                       checked={syncSubGroupIDs.includes(g.id)}
                       onCheckedChange={(v) =>

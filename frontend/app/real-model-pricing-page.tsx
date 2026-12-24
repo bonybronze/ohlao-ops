@@ -352,7 +352,7 @@ export function RealModelPricingPage() {
           title={onlyAbnormal ? "点击取消「仅看异常」，查看全部上游" : "点击仅看异常与波动上游"}
           onClick={() => setOnlyAbnormal((prev) => !prev)}
           className={cn(
-            "ops-surface flex flex-col justify-between gap-1 ops-panel-radius border px-3 py-2.5 text-left transition-colors hover:border-brand/45 hover:bg-muted/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40",
+            "ops-surface flex flex-col justify-between gap-1 ops-panel-radius border px-3 py-2.5 text-left transition-colors hover:border-[var(--ops-state-hover-border)] hover:bg-[var(--ops-state-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40",
             onlyAbnormal ? "border-danger/60 ring-1 ring-danger/35" : "border-border/70",
           )}
         >

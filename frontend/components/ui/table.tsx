@@ -18,7 +18,7 @@ function Table({
       aria-label={ariaLabel}
       tabIndex={0}
       className={cn(
-        'relative w-full overflow-x-auto overscroll-x-contain outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+        'relative w-full overflow-x-auto overscroll-x-contain outline-none focus-visible:ring-2 focus-visible:ring-[var(--ops-state-focus)]',
         containerClassName,
       )}
     >
@@ -77,7 +77,7 @@ function TableRow({ className, ...props }: React.ComponentProps<'tr'>) {
     <tr
       data-slot="table-row"
       className={cn(
-        'hover:bg-muted/35 dark:hover:bg-muted/25 data-[state=selected]:bg-brand/[0.06] dark:data-[state=selected]:bg-brand/[0.12] border-b border-border/55 transition-colors',
+        'hover:bg-[var(--ops-state-hover)] dark:hover:bg-[var(--ops-state-hover)] data-[state=selected]:bg-brand/[0.06] dark:data-[state=selected]:bg-brand/[0.12] border-b border-border/55 transition-colors',
         className,
       )}
       {...props}

@@ -139,7 +139,7 @@ export function AccountGroupsPopover({
                     key={g.id}
                     className={cn(
                       "flex cursor-pointer items-center justify-between gap-2 ops-radius border px-2 py-1.5 text-xs transition-colors",
-                      checked ? "border-brand/40 bg-brand/8" : "border-transparent hover:bg-muted/60",
+                      checked ? "border-brand/40 bg-brand/8" : "border-transparent hover:bg-[var(--ops-state-hover)]",
                     )}
                   >
                     <span className="flex min-w-0 items-center gap-2">

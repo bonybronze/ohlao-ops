@@ -40,7 +40,7 @@ export const HomeStandaloneSummary = memo(function HomeStandaloneSummary({
         </div>
         <Link
           to="/channels"
-          className="inline-flex h-7 items-center gap-1 ops-radius px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground"
+          className="inline-flex h-7 items-center gap-1 ops-radius px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-[var(--ops-state-hover)] hover:text-foreground"
         >
           管理渠道
           <ArrowRight className="size-3" />
@@ -128,7 +128,7 @@ export const HomeHealthSummary = memo(function HomeHealthSummary({
 
         <Link
           to="/status"
-          className="inline-flex h-7 shrink-0 items-center gap-1 ops-radius px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground"
+          className="inline-flex h-7 shrink-0 items-center gap-1 ops-radius px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-[var(--ops-state-hover)] hover:text-foreground"
         >
           <Server className="size-3.5" />
           状态监控

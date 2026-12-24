@@ -139,7 +139,7 @@ function barColorClass(status: string) {
     case "unavailable":
       return "bg-danger/85 hover:bg-danger"
     default:
-      return "bg-muted-foreground/20 hover:bg-muted-foreground/35"
+      return "bg-muted-foreground/20 hover:bg-[var(--ops-state-hover)]-foreground/35"
   }
 }
 
@@ -772,7 +772,7 @@ const GroupHealthMiniCard = memo(function GroupHealthMiniCard({
   return (
     <Card
       className={cn(
-        "ops-surface ops-card-motion ops-cv-card group h-full cursor-pointer ops-panel-radius border py-0 transition-colors hover:border-brand/45",
+        "ops-surface ops-card-motion ops-cv-card group h-full cursor-pointer ops-panel-radius border py-0 transition-colors hover:border-[var(--ops-state-hover-border)]",
         card.tone === "danger"
           ? "border-danger/35"
           : card.tone === "warning"

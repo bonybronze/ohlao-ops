@@ -500,7 +500,7 @@ export function KeyHubPanel({
                       "inline-flex cursor-pointer items-center gap-1.5 ops-radius border px-2.5 py-1 text-xs transition-colors",
                       active
                         ? "border-brand/50 bg-brand/10 font-medium text-foreground"
-                        : "border-border/70 bg-background/60 text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+                        : "border-border/70 bg-background/60 text-muted-foreground hover:bg-[var(--ops-state-hover)] hover:text-foreground",
                     )}
                   >
                     <span>{pill.label}</span>
@@ -610,7 +610,7 @@ export function KeyHubPanel({
                         <TableCell className="align-middle">
                           {sub2Enabled && !newAPI && item.linked_account_ids?.length ? (
                             <button type="button" aria-label={`编辑 ${keyName} 的模型`} aria-haspopup="dialog"
-                              className="block w-full min-w-0 cursor-pointer rounded text-left text-brand hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                              className="block w-full min-w-0 cursor-pointer rounded text-left text-brand hover:underline focus-visible:ring-2 focus-visible:ring-[var(--ops-state-focus)]"
                               onClick={() => setModelDialog(item)}>{keyLabel}</button>
                           ) : keyLabel}
                         </TableCell>
@@ -651,7 +651,7 @@ export function KeyHubPanel({
                             title={meta.hint}
                             aria-label={`${meta.label}：${meta.hint}`}
                             className={cn(
-                              "inline-flex cursor-help ops-radius border px-2.5 py-0.5 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
+                              "inline-flex cursor-help ops-radius border px-2.5 py-0.5 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-[var(--ops-state-focus)]",
                               meta.cls,
                             )}
                           >

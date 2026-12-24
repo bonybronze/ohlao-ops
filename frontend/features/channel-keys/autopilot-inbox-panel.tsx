@@ -978,7 +978,7 @@ export function AutopilotInboxPanel({
                       <div
                         key={act.id}
                         className={cn(
-                          "flex flex-col gap-2.5 px-4 py-3 transition-colors hover:bg-muted/20 sm:flex-row sm:items-center sm:justify-between",
+                          "flex flex-col gap-2.5 px-4 py-3 transition-colors hover:bg-[var(--ops-state-hover)] sm:flex-row sm:items-center sm:justify-between",
                           isHighlighted && "bg-brand/6 ring-1 ring-inset ring-brand/35",
                         )}
                       >
@@ -1008,7 +1008,7 @@ export function AutopilotInboxPanel({
                                 onClick={() =>
                                   setExpandedActionIDs((prev) => ({ ...prev, [act.id]: !prev[act.id] }))
                                 }
-                                className="inline-flex cursor-pointer items-center gap-0.5 rounded px-1.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+                                className="inline-flex cursor-pointer items-center gap-0.5 rounded px-1.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-[var(--ops-state-hover)] hover:text-foreground"
                               >
                                 <span>{expanded ? "收起详情" : "详情"}</span>
                                 {expanded ? <ChevronUp className="size-3" /> : <ChevronDown className="size-3" />}
@@ -1205,7 +1205,7 @@ export function AutopilotInboxPanel({
                                     disabled={busyLockGroupID === row.group_id}
                                     onClick={() => void handleTogglePriorityLock(row.group_id, row.group_name, row.platform, false)}
                                     title="当前已锁定手工优先级顺序，点击解锁恢复倒挂检测"
-                                    className="inline-flex cursor-pointer items-center gap-1 ops-radius border border-border/80 bg-muted/50 px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:border-brand/45 hover:text-foreground"
+                                    className="inline-flex cursor-pointer items-center gap-1 ops-radius border border-border/80 bg-muted/50 px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:border-[var(--ops-state-hover-border)] hover:text-foreground"
                                   >
                                     <Lock className="size-3" />
                                     编排已锁定

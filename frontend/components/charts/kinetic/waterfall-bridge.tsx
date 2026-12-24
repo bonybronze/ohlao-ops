@@ -277,13 +277,13 @@ export const UiWaterfallBridge = memo(function UiWaterfallBridge({
       <div
         data-slot="waterfall-footer"
         className={cn(
-          "flex h-7 items-center justify-between gap-2 overflow-hidden rounded-[6px] px-2.5 ops-text-2xs transition-colors",
-          hovered ? "bg-muted/40" : "bg-muted/20 text-muted-foreground",
+          "ops-chart-detail flex h-10 items-center justify-between gap-3 overflow-hidden px-3.5 ops-text-2xs",
+          hovered ? "ops-chart-detail-active" : "text-muted-foreground",
         )}
       >
         {hovered ? (
           <>
-            <span className="min-w-0 truncate text-foreground">
+            <span className="min-w-0 truncate text-[12.5px] font-semibold tracking-[-0.01em] text-foreground">
               {hovered.label}
               {!hovered.enabled ? <span className="ml-1.5 text-muted-foreground">（当前口径未计入）</span> : null}
             </span>

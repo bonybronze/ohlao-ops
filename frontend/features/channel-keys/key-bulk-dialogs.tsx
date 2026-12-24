@@ -153,7 +153,7 @@ export function BulkGroupsDialog({
                     key={g.id}
                     className={cn(
                       "flex cursor-pointer items-center justify-between gap-2 rounded px-2 py-1.5 transition-colors",
-                      checked ? "bg-brand/8 text-foreground" : "hover:bg-muted/60",
+                      checked ? "bg-brand/8 text-foreground" : "hover:bg-[var(--ops-state-hover)]",
                     )}
                   >
                     <span className="flex min-w-0 items-center gap-2">
@@ -345,7 +345,7 @@ export function BulkSyncDialog({
                 <span className="col-span-2 py-2 text-center text-muted-foreground">暂无可用同平台分组，可点上方「新建本地分组」</span>
               ) : (
                 candidates.map((g) => (
-                  <label key={g.id} className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 hover:bg-muted/50">
+                  <label key={g.id} className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 hover:bg-[var(--ops-state-hover)]">
                     <Checkbox
                       checked={groupIDs.includes(g.id)}
                       onCheckedChange={(v) =>

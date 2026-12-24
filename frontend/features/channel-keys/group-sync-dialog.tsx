@@ -426,7 +426,7 @@ export function ChannelGroupSyncDialog({
                             "inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 ops-text-2xs transition-colors",
                             active
                               ? "border-brand bg-brand/12 font-medium text-brand"
-                              : "border-border/80 bg-muted/25 text-foreground/85 hover:border-brand/40 hover:bg-muted/50",
+                              : "border-border/80 bg-muted/25 text-foreground/85 hover:border-[var(--ops-state-hover-border)] hover:bg-[var(--ops-state-hover)]",
                           )}
                         >
                           <span>{g.name}</span>
@@ -517,7 +517,7 @@ export function ChannelGroupSyncDialog({
                     candidateGroups.map((g) => {
                       const checked = form.group_ids.includes(g.id)
                       return (
-                        <label key={g.id} className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-xs hover:bg-muted/50">
+                        <label key={g.id} className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-xs hover:bg-[var(--ops-state-hover)]">
                           <Checkbox
                             checked={checked}
                             onCheckedChange={(v) =>

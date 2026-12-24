@@ -834,7 +834,7 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
                       value={form.billing_urls}
                       onChange={(event) => setForm((next) => ({ ...next, billing_urls: event.target.value }))}
                       placeholder={"https://newapi.example.com/v1"}
-                      className="min-h-[60px] w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm outline-none ring-offset-background transition focus-visible:ring-2 focus-visible:ring-ring"
+                      className="min-h-[60px] w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm outline-none ring-offset-background transition focus-visible:ring-2 focus-visible:ring-[var(--ops-state-focus)]"
                     />
                   </div>
                 </div>
@@ -883,7 +883,7 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
                   value={form.billing_urls}
                   onChange={(event) => setForm((next) => ({ ...next, billing_urls: event.target.value }))}
                   placeholder={"http://cli-proxy-api:8317/v1\nhttp://10.77.20.2:18088"}
-                  className="min-h-[72px] w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm outline-none ring-offset-background transition focus-visible:ring-2 focus-visible:ring-ring"
+                  className="min-h-[72px] w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm outline-none ring-offset-background transition focus-visible:ring-2 focus-visible:ring-[var(--ops-state-focus)]"
                 />
                 <p className="text-xs leading-5 text-muted-foreground">
                   未指定编号时按主站入口唯一匹配，每行一个。

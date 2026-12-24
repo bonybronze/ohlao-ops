@@ -44,7 +44,7 @@ export function ErrorIgnoreChips({
               "inline-flex h-6 items-center gap-1 ops-badge-radius border px-2 text-xs font-medium transition-colors",
               active
                 ? "border-brand/40 bg-brand/10 text-brand"
-                : "border-dashed border-border bg-transparent text-muted-foreground hover:border-border hover:text-foreground",
+                : "border-dashed border-border bg-transparent text-muted-foreground hover:border-[var(--ops-state-hover-border)] hover:text-foreground",
             )}
           >
             <Check className={cn("size-3", active ? "opacity-100" : "opacity-25")} />
@@ -62,7 +62,7 @@ export function ErrorIgnoreChips({
           type="button"
           onClick={onReset}
           title="恢复默认忽略项（客户端 4xx + 模型 404）"
-          className="inline-flex h-6 items-center gap-1 ops-badge-radius px-1.5 text-xs text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+          className="inline-flex h-6 items-center gap-1 ops-badge-radius px-1.5 text-xs text-muted-foreground hover:bg-[var(--ops-state-hover)] hover:text-foreground"
         >
           <RotateCcw className="size-3" />
           默认

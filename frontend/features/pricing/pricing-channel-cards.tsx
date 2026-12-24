@@ -123,7 +123,7 @@ export function PricingChannelCardsGrid({
               }
             }}
             className={cn(
-              "ops-surface ops-card-motion ops-cv-card group flex cursor-pointer flex-col justify-between ops-panel-radius border py-0 shadow-none transition-colors hover:border-brand/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/45",
+              "ops-surface ops-card-motion ops-cv-card group flex cursor-pointer flex-col justify-between ops-panel-radius border py-0 shadow-none transition-colors hover:border-[var(--ops-state-hover-border)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/45",
               meta.cardBorder,
               ch.health_status === "abnormal"
                 ? "ops-card-breathe-danger"

@@ -413,7 +413,7 @@ export function AggregatedModelsTable({
                           e.stopPropagation()
                           onToggleExpand(item.model_key)
                         }}
-                        className="inline-flex size-5 shrink-0 items-center justify-center rounded-[max(0px,calc(var(--ui-radius)-4px))] text-muted-foreground hover:bg-muted hover:text-foreground"
+                        className="inline-flex size-5 shrink-0 items-center justify-center rounded-[max(0px,calc(var(--ui-radius)-4px))] text-muted-foreground hover:bg-[var(--ops-state-hover)] hover:text-foreground"
                       >
                         {expanded ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
                       </button>
@@ -608,7 +608,7 @@ export function AggregatedModelsTable({
                 </TableRow>
 
                 {expanded ? (
-                  <TableRow className="bg-muted/20 hover:bg-muted/20">
+                  <TableRow className="bg-muted/20 hover:bg-[var(--ops-state-hover)]">
                     <TableCell colSpan={6} className="p-0 whitespace-normal">
                       <div className="border-t border-border/60 bg-background/60 px-4 py-3">
                         <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">

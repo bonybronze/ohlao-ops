@@ -205,7 +205,7 @@ export const WorkbenchAutopilotStrip = memo(function WorkbenchAutopilotStrip({
           size="sm"
           className={cn(
             "h-7 gap-1 ops-radius px-2.5 text-xs",
-            pendingCount === 0 && "text-foreground hover:bg-muted/75",
+            pendingCount === 0 && "text-foreground hover:bg-[var(--ops-state-hover)]",
           )}
         >
           <Link to={p0Count > 0 ? "/autopilot?tab=pending&severity=p0" : "/autopilot"}>

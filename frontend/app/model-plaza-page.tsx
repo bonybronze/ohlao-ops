@@ -694,7 +694,7 @@ export function ModelPlazaPage() {
           <PopoverTrigger asChild>
             <button
               type="button"
-              className="inline-flex cursor-pointer items-center gap-1 ops-radius border border-border/70 bg-muted/40 px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="inline-flex cursor-pointer items-center gap-1 ops-radius border border-border/70 bg-muted/40 px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-[var(--ops-state-hover)] hover:text-foreground"
             >
               已跳过 {autoSync.notEnabledChannels.length} 个未开启广场
             </button>
@@ -1037,7 +1037,7 @@ export function ModelPlazaPage() {
                     "inline-flex cursor-pointer items-center gap-1.5 ops-radius border px-2.5 py-1 text-xs transition-colors",
                     active
                       ? "border-brand/50 bg-brand/10 font-medium text-foreground"
-                      : "border-border/70 bg-background/60 text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+                      : "border-border/70 bg-background/60 text-muted-foreground hover:bg-[var(--ops-state-hover)] hover:text-foreground",
                   )}
                 >
                   <span>{pill.label}</span>
@@ -1056,7 +1056,7 @@ export function ModelPlazaPage() {
                   "inline-flex cursor-pointer items-center gap-1.5 ops-radius border px-2.5 py-1 text-xs transition-colors",
                   priceCheckFilter === "mismatch"
                     ? "border-danger/50 bg-danger/12 font-medium text-danger"
-                    : "border-border/70 bg-background/60 text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+                    : "border-border/70 bg-background/60 text-muted-foreground hover:bg-[var(--ops-state-hover)] hover:text-foreground",
                 )}
               >
                 <AlertTriangle className="size-3 text-danger" />
@@ -1077,7 +1077,7 @@ export function ModelPlazaPage() {
                   "inline-flex cursor-pointer items-center gap-1.5 ops-radius border px-2.5 py-1 text-xs transition-colors",
                   linkageFilter === "opportunity"
                     ? "border-brand/50 bg-brand/12 font-medium text-brand"
-                    : "border-border/70 bg-background/60 text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+                    : "border-border/70 bg-background/60 text-muted-foreground hover:bg-[var(--ops-state-hover)] hover:text-foreground",
                 )}
               >
                 <Sparkles className="size-3 text-brand" />

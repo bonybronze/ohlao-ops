@@ -310,7 +310,7 @@ function DetachedHealthSummary({
           <RouterSafeLink
             key={metric.label}
             to={metric.href}
-            className="flex min-w-0 items-center gap-2 ops-radius border border-border/80 bg-background/60 px-3 py-2 transition-colors hover:border-brand/40 hover:bg-muted/25"
+            className="flex min-w-0 items-center gap-2 ops-radius border border-border/80 bg-background/60 px-3 py-2 transition-colors hover:border-[var(--ops-state-hover-border)] hover:bg-[var(--ops-state-hover)]"
           >
             <metric.icon className={`size-4 shrink-0 ${metric.tone}`} />
             <div className="min-w-0">

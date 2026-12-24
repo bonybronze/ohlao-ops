@@ -217,7 +217,7 @@ export const UiMagneticWaffle = memo(function UiMagneticWaffle({
                     }}
                     onClick={() => setLockedCat((cur) => (cur === catIdx ? null : catIdx))}
                     aria-label={`格 ${i + 1}：${cat.name}`}
-                    className="ops-mag-cell aspect-square w-full border-0 p-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    className="ops-mag-cell aspect-square w-full border-0 p-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ops-state-focus)]"
                     style={{
                       backgroundColor: cat.color,
                       opacity: dimmed ? 0.18 : 0.88,
@@ -245,7 +245,7 @@ export const UiMagneticWaffle = memo(function UiMagneticWaffle({
                       title={`${cat.name}：${money(cat.value, { precise: true })}（${cat.pct.toFixed(1)}%）`}
                       className={cn(
                         "flex w-full cursor-pointer flex-col gap-0.5 rounded-[8px] px-2 py-2 text-left transition-[background-color,opacity] duration-[var(--ops-dur-fast)]",
-                        locked ? "bg-muted/60" : "hover:bg-muted/40",
+                        locked ? "bg-muted/60" : "hover:bg-[var(--ops-state-hover)]",
                         dimmed && "opacity-45",
                       )}
                     >

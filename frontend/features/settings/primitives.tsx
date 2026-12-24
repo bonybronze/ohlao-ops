@@ -192,7 +192,7 @@ export function SystemSettingsScopeTabs({
                   "group inline-flex shrink-0 items-center gap-1.5 ops-radius border px-2.5 py-1.5 text-xs font-medium transition-colors",
                   active
                     ? "border-brand/35 bg-brand text-brand-foreground shadow-xs"
-                    : "border-transparent bg-transparent text-muted-foreground hover:border-border/70 hover:bg-background/70 hover:text-foreground",
+                    : "border-transparent bg-transparent text-muted-foreground hover:border-[var(--ops-state-hover-border)]/70 hover:bg-background/70 hover:text-foreground",
                 )}
               >
                 <Icon className="size-3.5 shrink-0" />
@@ -231,7 +231,7 @@ export function SystemSettingsScopeTabs({
                         "group flex w-full items-start gap-2.5 ops-radius border px-2.5 py-2 text-left transition-colors",
                         active
                           ? "border-brand/30 bg-brand/10 text-foreground shadow-2xs"
-                          : "border-transparent bg-transparent text-muted-foreground hover:border-border/60 hover:bg-background/60 hover:text-foreground",
+                          : "border-transparent bg-transparent text-muted-foreground hover:border-[var(--ops-state-hover-border)]/60 hover:bg-background/60 hover:text-foreground",
                       )}
                     >
                       <Icon

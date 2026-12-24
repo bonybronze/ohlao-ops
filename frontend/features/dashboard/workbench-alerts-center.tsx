@@ -289,7 +289,7 @@ export const WorkbenchAlertsCenter = memo(function WorkbenchAlertsCenter({
                   key={item.id}
                   to={item.to}
                   title={item.title}
-                  className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-border/70 bg-card px-2 py-0.5 text-xs text-muted-foreground tabular-nums transition-colors hover:border-border hover:bg-muted/50 hover:text-foreground"
+                  className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-border/70 bg-card px-2 py-0.5 text-xs text-muted-foreground tabular-nums transition-colors hover:border-[var(--ops-state-hover-border)] hover:bg-[var(--ops-state-hover)] hover:text-foreground"
                 >
                   <span>{item.category}</span>
                   <span
@@ -310,7 +310,7 @@ export const WorkbenchAlertsCenter = memo(function WorkbenchAlertsCenter({
             type="button"
             aria-expanded={expanded}
             onClick={() => setExpanded((prev) => !prev)}
-            className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-border/70 bg-card px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
+            className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-border/70 bg-card px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-[var(--ops-state-hover)] hover:text-foreground"
           >
             {expanded ? (
               <>
@@ -350,20 +350,20 @@ export const WorkbenchAlertsCenter = memo(function WorkbenchAlertsCenter({
       <div className="flex flex-wrap items-center justify-end gap-1.5 text-xs">
         <Link
           to="/channels"
-          className="inline-flex items-center gap-1 ops-radius px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground"
+          className="inline-flex items-center gap-1 ops-radius px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-[var(--ops-state-hover)] hover:text-foreground"
         >
           <Wallet className="size-3" />
           渠道管理
         </Link>
         <Link
           to="/scheduler"
-          className="inline-flex items-center gap-1 ops-radius px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground"
+          className="inline-flex items-center gap-1 ops-radius px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-[var(--ops-state-hover)] hover:text-foreground"
         >
           分组运营
         </Link>
         <Link
           to="/runtime/alerts"
-          className="inline-flex items-center gap-1 ops-radius px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground"
+          className="inline-flex items-center gap-1 ops-radius px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-[var(--ops-state-hover)] hover:text-foreground"
         >
           异常明细
         </Link>
@@ -374,7 +374,7 @@ export const WorkbenchAlertsCenter = memo(function WorkbenchAlertsCenter({
           <Link
             key={item.id}
             to={item.to}
-            className="group flex items-center justify-between gap-3 ops-radius border border-border/80 bg-muted/25 px-3 py-2.5 transition-colors hover:border-border hover:bg-muted/50"
+            className="group flex items-center justify-between gap-3 ops-radius border border-border/80 bg-muted/25 px-3 py-2.5 transition-colors hover:border-[var(--ops-state-hover-border)] hover:bg-[var(--ops-state-hover)]"
           >
             <div className="min-w-0 space-y-0.5">
               <div className="flex items-center gap-1.5">

@@ -307,7 +307,7 @@ export function ChannelKeyFormDialog({
                         sub2GroupsForCreate.map((g) => {
                           const checked = form.sub2_group_ids.includes(g.id)
                           return (
-                            <label key={g.id} className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-xs hover:bg-muted/50">
+                            <label key={g.id} className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-xs hover:bg-[var(--ops-state-hover)]">
                               <Checkbox
                                 checked={checked}
                                 onCheckedChange={(v) =>

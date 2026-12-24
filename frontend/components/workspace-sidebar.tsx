@@ -138,7 +138,7 @@ export function WorkspaceSidebar() {
               onClick={handleCheckVersion}
               disabled={checkingVersion}
               title="点击检测更新"
-              className="inline-flex cursor-pointer items-center gap-1 ops-badge-radius border border-border/75 bg-muted/55 px-1.5 py-0.5 font-mono text-[0.65rem] font-medium leading-none text-muted-foreground transition-colors hover:border-border hover:text-foreground disabled:opacity-60"
+              className="inline-flex cursor-pointer items-center gap-1 ops-badge-radius border border-border/75 bg-muted/55 px-1.5 py-0.5 font-mono text-[0.65rem] font-medium leading-none text-muted-foreground transition-colors hover:border-[var(--ops-state-hover-border)] hover:text-foreground disabled:opacity-60"
             >
               <span className="size-1.5 shrink-0 rounded-full bg-success" aria-hidden="true" />
               <span>
@@ -354,7 +354,7 @@ export function WorkspaceSidebar() {
               onClick={openShortcutHelp}
               title="查看键盘快捷键 (?)"
               aria-label="查看键盘快捷键"
-              className="inline-flex cursor-pointer items-center gap-1 rounded-[4px] border border-border/80 bg-card px-1.5 py-0.5 text-[0.65rem] leading-none text-muted-foreground transition-colors hover:border-brand/40 hover:text-foreground"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-[4px] border border-border/80 bg-card px-1.5 py-0.5 text-[0.65rem] leading-none text-muted-foreground transition-colors hover:border-[var(--ops-state-hover-border)] hover:text-foreground"
             >
               <Keyboard className="size-3" aria-hidden="true" />
               <kbd className="font-mono">?</kbd>

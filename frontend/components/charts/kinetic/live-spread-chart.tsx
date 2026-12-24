@@ -745,7 +745,7 @@ export const UiLiveSpreadChart = memo(function UiLiveSpreadChart({
             onPointerLeave={handlePointerLeave}
             onKeyDown={handleKeyDown}
             className={cn(
-              "relative w-full min-h-0 flex-1 select-none touch-none cursor-crosshair focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring rounded-[6px]",
+              "relative w-full min-h-0 flex-1 select-none touch-none cursor-crosshair focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ops-state-focus)] rounded-[6px]",
               heightClass,
             )}
           >

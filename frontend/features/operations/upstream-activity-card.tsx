@@ -218,7 +218,7 @@ export function UpstreamActivityCard({
       <div
         key={item.id}
         className={cn(
-          "group rounded-lg border px-2.5 py-2 transition-colors hover:bg-muted/40",
+          "group rounded-lg border px-2.5 py-2 transition-colors hover:bg-[var(--ops-state-hover)]",
           read ? "border-border bg-background" : "border-brand/30 bg-brand/5",
         )}
       >

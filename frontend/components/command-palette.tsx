@@ -540,7 +540,7 @@ export function CommandPalette() {
                         key={item.id}
                         type="button"
                         onClick={() => runCommand(item)}
-                        className="flex w-full cursor-pointer items-center gap-2.5 rounded-md border border-border/60 bg-background/70 px-2.5 py-1.5 text-left transition-colors hover:border-brand/40 hover:bg-accent/60"
+                        className="flex w-full cursor-pointer items-center gap-2.5 rounded-md border border-border/60 bg-background/70 px-2.5 py-1.5 text-left transition-colors hover:border-[var(--ops-state-hover-border)] hover:bg-[var(--ops-state-hover)]"
                       >
                         <Icon className="size-3.5 shrink-0 text-brand" />
                         <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">{item.title}</span>
@@ -563,7 +563,7 @@ export function CommandPalette() {
                 <button
                   type="button"
                   onClick={() => goTo("/channels")}
-                  className="inline-flex min-h-8 items-center rounded-md border border-border bg-background px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                  className="inline-flex min-h-8 items-center rounded-md border border-border bg-background px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-[var(--ops-state-hover)] hover:text-foreground"
                 >
                   前往渠道中心
                 </button>
@@ -599,7 +599,7 @@ export function CommandPalette() {
                             "flex w-full cursor-pointer items-center gap-3 ops-radius px-2.5 py-2 text-left transition-colors",
                             active
                               ? "bg-muted/85 text-foreground shadow-[inset_0_0_0_1px_var(--ops-surface-border)]"
-                              : "hover:bg-muted/55",
+                              : "hover:bg-[var(--ops-state-hover)]",
                           )}
                         >
                           <Icon className={cn("size-4 shrink-0", active || section.label === "当前页面" || section.label === "意图直达" ? "text-brand" : "text-muted-foreground")} />

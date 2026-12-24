@@ -117,7 +117,7 @@ export function MonthPickerPopover({
           size="sm"
           aria-label={ariaLabel}
           className={cn(
-            "h-9 gap-2 ops-radius border-border/80 bg-card px-3 text-xs font-medium hover:bg-muted/55",
+            "h-9 gap-2 ops-radius border-border/80 bg-card px-3 text-xs font-medium hover:bg-[var(--ops-state-hover)]",
             className,
           )}
         >
@@ -172,7 +172,7 @@ export function MonthPickerPopover({
                     ? "bg-brand text-brand-foreground shadow-xs"
                     : disabled
                       ? "cursor-not-allowed text-muted-foreground/35"
-                      : "text-foreground hover:bg-muted/70",
+                      : "text-foreground hover:bg-[var(--ops-state-hover)]",
                 )}
               >
                 {label}
@@ -317,7 +317,7 @@ export function DateRangePickerPopover({
           size="sm"
           aria-label={ariaLabel}
           className={cn(
-            "h-9 gap-2 ops-radius border-border/80 bg-card px-3 text-xs font-medium hover:bg-muted/55",
+            "h-9 gap-2 ops-radius border-border/80 bg-card px-3 text-xs font-medium hover:bg-[var(--ops-state-hover)]",
             className,
           )}
         >
@@ -350,7 +350,7 @@ export function DateRangePickerPopover({
                     "rounded-lg border px-2 py-1 text-xs font-medium transition-colors",
                     matched
                       ? "border-brand/40 bg-brand text-brand-foreground"
-                      : "border-border/70 bg-background/60 text-muted-foreground hover:bg-muted/70 hover:text-foreground",
+                      : "border-border/70 bg-background/60 text-muted-foreground hover:bg-[var(--ops-state-hover)] hover:text-foreground",
                   )}
                 >
                   {preset.label}
@@ -417,8 +417,8 @@ export function DateRangePickerPopover({
                       : inRange
                         ? "bg-brand/12 text-foreground hover:bg-brand/20"
                         : cell.inMonth
-                          ? "rounded-lg text-foreground hover:bg-muted/75"
-                          : "rounded-lg text-muted-foreground/55 hover:bg-muted/50",
+                          ? "rounded-lg text-foreground hover:bg-[var(--ops-state-hover)]"
+                          : "rounded-lg text-muted-foreground/55 hover:bg-[var(--ops-state-hover)]",
                 )}
               >
                 {cell.day}
@@ -496,7 +496,7 @@ export function SingleDatePickerPopover({
           size="sm"
           aria-label={ariaLabel}
           className={cn(
-            "h-8 gap-1.5 ops-radius border-border/80 bg-card px-2.5 text-xs font-medium hover:bg-muted/55",
+            "h-8 gap-1.5 ops-radius border-border/80 bg-card px-2.5 text-xs font-medium hover:bg-[var(--ops-state-hover)]",
             className,
           )}
         >
@@ -558,8 +558,8 @@ export function SingleDatePickerPopover({
                     : active
                       ? "bg-brand font-semibold text-brand-foreground shadow-xs"
                       : cell.inMonth
-                        ? "text-foreground hover:bg-muted/75"
-                        : "text-muted-foreground/55 hover:bg-muted/50",
+                        ? "text-foreground hover:bg-[var(--ops-state-hover)]"
+                        : "text-muted-foreground/55 hover:bg-[var(--ops-state-hover)]",
                 )}
               >
                 {cell.day}

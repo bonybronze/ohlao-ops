@@ -69,7 +69,7 @@ export function SearchInput({
             onChange("")
             inputRef.current?.focus()
           }}
-          className="absolute top-1/2 right-1.5 flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[max(0px,calc(var(--ui-radius)-4px))] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          className="absolute top-1/2 right-1.5 flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[max(0px,calc(var(--ui-radius)-4px))] text-muted-foreground transition-colors hover:bg-[var(--ops-state-hover)] hover:text-foreground"
         >
           <X className="size-3" aria-hidden="true" />
         </button>

@@ -947,7 +947,7 @@ function ConfigFields({ type, cfg, updateCfg, disabled, isEdit }: ConfigFieldsPr
               value={cfg.body_template}
               onChange={(e) => updateCfg({ body_template: e.target.value })}
               disabled={disabled}
-              className="w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-xs outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              className="w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-xs outline-none focus-visible:ring-1 focus-visible:ring-[var(--ops-state-focus)]"
             />
             <p className="text-xs text-muted-foreground">
               支持占位符：<code className="font-mono">{"{{event}}"}</code>、<code className="font-mono">{"{{severity}}"}</code>、<code className="font-mono">{"{{title}}"}</code>、<code className="font-mono">{"{{body}}"}</code>、<code className="font-mono">{"{{source}}"}</code>（已自动 JSON 转义）。
@@ -1405,7 +1405,7 @@ function SubRowEditor({
                     <label
                       key={c.id}
                       htmlFor={id}
-                      className="flex min-w-0 cursor-pointer items-start gap-2 rounded px-2 py-1.5 text-xs hover:bg-accent"
+                      className="flex min-w-0 cursor-pointer items-start gap-2 rounded px-2 py-1.5 text-xs hover:bg-[var(--ops-state-hover)]"
                     >
                       <Checkbox
                         id={id}
@@ -1581,7 +1581,7 @@ function SubRowEditor({
                             <label
                               key={name}
                               htmlFor={id}
-                              className="flex cursor-pointer items-center gap-1.5 rounded px-1 py-0.5 text-xs hover:bg-accent/50"
+                              className="flex cursor-pointer items-center gap-1.5 rounded px-1 py-0.5 text-xs hover:bg-[var(--ops-state-hover)]"
                             >
                               <Checkbox
                                 id={id}

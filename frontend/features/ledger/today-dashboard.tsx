@@ -77,7 +77,7 @@ export function OwnedPoolFinancePanel({
           type="button"
           aria-expanded={expanded}
           onClick={handleToggleExpanded}
-          className="flex w-full cursor-pointer flex-wrap items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/25 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          className="flex w-full cursor-pointer flex-wrap items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--ops-state-hover)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ops-state-focus)]"
         >
           <div className="min-w-0 flex-1 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -489,7 +489,7 @@ export function OwnedPoolFinanceAccountRow({
   const profit = canCompare && item.gateway_billing_allocated && item.manual_cost > 0 ? item.gateway_billed_cost - item.manual_cost : null
 
   return (
-    <TableRow className={cn("border-border/60 hover:bg-muted/20", item.deleted ? "opacity-60" : item.disabled ? "bg-warning/5" : "")}>
+    <TableRow className={cn("border-border/60 hover:bg-[var(--ops-state-hover)]", item.deleted ? "opacity-60" : item.disabled ? "bg-warning/5" : "")}>
       <TableCell className="pl-3 align-top">
         <Badge variant="outline" className={cn("px-1.5 py-0 text-xs", statusClass)}>
           {status}
@@ -548,7 +548,7 @@ export function OwnedPoolFinanceAccountRow({
           value={costText}
           inputMode="decimal"
           placeholder="$0"
-          className="h-8 w-full rounded-md border border-input bg-background px-2 text-sm outline-none ring-offset-background transition focus-visible:ring-2 focus-visible:ring-ring"
+          className="h-8 w-full rounded-md border border-input bg-background px-2 text-sm outline-none ring-offset-background transition focus-visible:ring-2 focus-visible:ring-[var(--ops-state-focus)]"
           onChange={(event) => setCostText(event.target.value)}
         />
       </TableCell>
@@ -556,7 +556,7 @@ export function OwnedPoolFinanceAccountRow({
         <input
           value={note}
           placeholder="批次 / 采购来源 / 有效期"
-          className="h-8 w-full rounded-md border border-input bg-background px-2 text-sm outline-none ring-offset-background transition focus-visible:ring-2 focus-visible:ring-ring"
+          className="h-8 w-full rounded-md border border-input bg-background px-2 text-sm outline-none ring-offset-background transition focus-visible:ring-2 focus-visible:ring-[var(--ops-state-focus)]"
           onChange={(event) => setNote(event.target.value)}
         />
       </TableCell>
@@ -767,7 +767,7 @@ export function TodayOperationsDashboard({
                       ? "倒挂"
                       : "正常"
               return (
-                <TableRow key={`today-${item.channel_id}`} className="border-border/55 transition-colors hover:bg-muted/25">
+                <TableRow key={`today-${item.channel_id}`} className="border-border/55 transition-colors hover:bg-[var(--ops-state-hover)]">
                   <TableCell className="pl-4">
                     <p className="text-[13px] font-medium text-foreground">{item.channel_name}</p>
                     <p className="mt-0.5 ops-text-2xs text-muted-foreground">{channelTypeLabel(item.channel_type as ChannelType)}</p>

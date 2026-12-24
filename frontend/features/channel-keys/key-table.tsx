@@ -1054,7 +1054,7 @@ export function ChannelKeysTableCard({
                       </span>
                     ) : (
                       fillCandidateGroups.map((g) => (
-                        <label key={g.id} className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 hover:bg-muted/50">
+                        <label key={g.id} className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 hover:bg-[var(--ops-state-hover)]">
                           <Checkbox
                             checked={fillGroupIDs.includes(g.id)}
                             onCheckedChange={(v) =>

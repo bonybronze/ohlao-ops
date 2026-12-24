@@ -568,7 +568,7 @@ export const GroupTable = memo(function GroupTable({
                           ? "border-danger/30 bg-danger/[0.04]"
                           : noSample
                             ? "border-border/65 bg-muted/15 opacity-80"
-                            : "border-border/75 bg-background/70 hover:border-brand/40",
+                            : "border-border/75 bg-background/70 hover:border-[var(--ops-state-hover-border)]",
                       )}
                     >
                       <div className="flex items-start justify-between gap-2">
@@ -742,7 +742,7 @@ export const ErrorTable = memo(function ErrorTable({
                 <button
                   key={e.id}
                   type="button"
-                  className="grid w-full grid-cols-1 gap-2 rounded-lg border border-border bg-muted/15 px-3 py-2 text-left transition-colors hover:bg-muted/35 lg:grid-cols-[minmax(150px,0.9fr)_minmax(120px,0.75fr)_90px_110px_minmax(220px,1.6fr)_86px] lg:items-center"
+                  className="grid w-full grid-cols-1 gap-2 rounded-lg border border-border bg-muted/15 px-3 py-2 text-left transition-colors hover:bg-[var(--ops-state-hover)] lg:grid-cols-[minmax(150px,0.9fr)_minmax(120px,0.75fr)_90px_110px_minmax(220px,1.6fr)_86px] lg:items-center"
                   onClick={() => onOpen(e)}
                 >
                   <span className="min-w-0 truncate text-sm font-medium">{e.account_name || `#${e.account_id ?? "-"}`}</span>

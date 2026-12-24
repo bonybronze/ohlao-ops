@@ -363,7 +363,7 @@ export const UpstreamAnnouncements = memo(function UpstreamAnnouncements() {
                     <li key={item.id}>
                       <button
                         type="button"
-                        className="block w-full px-4 py-2.5 text-left transition-colors hover:bg-muted/40"
+                        className="block w-full px-4 py-2.5 text-left transition-colors hover:bg-[var(--ops-state-hover)]"
                         onClick={() => setActive(item)}
                       >
                         <div className="mb-1.5 flex min-w-0 items-start justify-between gap-3">
@@ -450,7 +450,7 @@ export const UpstreamAnnouncements = memo(function UpstreamAnnouncements() {
                   <li key={item.id}>
                     <button
                       type="button"
-                      className="block w-full px-4 py-2.5 text-left transition-colors hover:bg-muted/40"
+                      className="block w-full px-4 py-2.5 text-left transition-colors hover:bg-[var(--ops-state-hover)]"
                       onClick={() => setActive(item)}
                     >
                       <div className="mb-1.5 flex min-w-0 items-start justify-between gap-3">

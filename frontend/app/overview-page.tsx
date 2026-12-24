@@ -104,9 +104,9 @@ export default function OverviewPage() {
               key={row.id}
               type="button"
               onClick={() => openInstanceWorkspace(row.id)}
-              className="group block w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ops-panel-radius"
+              className="group block w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ops-state-focus)] ops-panel-radius"
             >
-              <Card className="min-w-0 shadow-none transition-colors group-hover:border-brand/45">
+              <Card className="min-w-0 shadow-none transition-colors group-hover:border-[var(--ops-state-hover-border)]">
                 <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
                   <CardTitle className="truncate text-base">{row.name}</CardTitle>
                   <Badge variant="outline">{row.id === "main" ? "Sub2API" : "NewAPI"} · {row.revenue == null ? "收入待核" : "收入已核"}</Badge>

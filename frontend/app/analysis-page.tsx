@@ -608,7 +608,7 @@ export default function AnalysisPage() {
                       "ops-tactile-chip ops-radius border px-2 py-0.5 ops-text-2xs font-medium transition-colors",
                       active
                         ? "border-brand/35 bg-brand/12 text-brand"
-                        : "border-border/75 bg-transparent text-muted-foreground hover:border-brand/25 hover:text-foreground",
+                        : "border-border/75 bg-transparent text-muted-foreground hover:border-[var(--ops-state-hover-border)] hover:text-foreground",
                     )}
                   >
                     {toggle.label}
@@ -816,7 +816,7 @@ export default function AnalysisPage() {
                 tabIndex={item.onClick ? 0 : undefined}
                 className={cn(
                   "px-4 py-2.5",
-                  item.onClick && "cursor-pointer transition-colors hover:bg-muted/50",
+                  item.onClick && "cursor-pointer transition-colors hover:bg-[var(--ops-state-hover)]",
                 )}
               >
                 <p className="ops-text-2xs text-muted-foreground">{item.label}</p>

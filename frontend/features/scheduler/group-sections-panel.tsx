@@ -251,7 +251,7 @@ export function SchedulerGroupSectionsPanel({
               return (
                 <div
                   key={section.name}
-                  className="ops-surface ops-card-motion group flex flex-col justify-between gap-2.5 ops-panel-radius border p-3 text-left transition-colors hover:border-brand/45"
+                  className="ops-surface ops-card-motion group flex flex-col justify-between gap-2.5 ops-panel-radius border p-3 text-left transition-colors hover:border-[var(--ops-state-hover-border)]"
                 >
                   <button
                     type="button"

@@ -342,7 +342,7 @@ export function SettingsBasicOverviewSections({
             <button
               type="button"
               onClick={() => setSystemScope("auth")}
-              className="group flex flex-col justify-between gap-2 ops-radius border border-border/75 bg-background/60 p-3.5 text-left transition-colors hover:border-brand/45 hover:bg-background/90"
+              className="group flex flex-col justify-between gap-2 ops-radius border border-border/75 bg-background/60 p-3.5 text-left transition-colors hover:border-[var(--ops-state-hover-border)] hover:bg-background/90"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
@@ -364,7 +364,7 @@ export function SettingsBasicOverviewSections({
             <button
               type="button"
               onClick={() => setSystemScope("scheduler")}
-              className="group flex flex-col justify-between gap-2 ops-radius border border-border/75 bg-background/60 p-3.5 text-left transition-colors hover:border-brand/45 hover:bg-background/90"
+              className="group flex flex-col justify-between gap-2 ops-radius border border-border/75 bg-background/60 p-3.5 text-left transition-colors hover:border-[var(--ops-state-hover-border)] hover:bg-background/90"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
@@ -383,7 +383,7 @@ export function SettingsBasicOverviewSections({
             <button
               type="button"
               onClick={() => changeSettingsTab("notifications")}
-              className="group flex flex-col justify-between gap-2 ops-radius border border-border/75 bg-background/60 p-3.5 text-left transition-colors hover:border-brand/45 hover:bg-background/90"
+              className="group flex flex-col justify-between gap-2 ops-radius border border-border/75 bg-background/60 p-3.5 text-left transition-colors hover:border-[var(--ops-state-hover-border)] hover:bg-background/90"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs font-semibold text-foreground">
@@ -405,7 +405,7 @@ export function SettingsBasicOverviewSections({
             <button
               type="button"
               onClick={() => setSystemScope("upstream")}
-              className="group flex flex-col justify-between gap-2 ops-radius border border-border/75 bg-background/60 p-3.5 text-left transition-colors hover:border-brand/45 hover:bg-background/90"
+              className="group flex flex-col justify-between gap-2 ops-radius border border-border/75 bg-background/60 p-3.5 text-left transition-colors hover:border-[var(--ops-state-hover-border)] hover:bg-background/90"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
@@ -439,7 +439,7 @@ export function SettingsBasicOverviewSections({
             <button
               type="button"
               onClick={() => changeSettingsTab("captcha")}
-              className="group flex flex-col justify-between gap-2 ops-radius border border-border/75 bg-background/60 p-3.5 text-left transition-colors hover:border-brand/45 hover:bg-background/90"
+              className="group flex flex-col justify-between gap-2 ops-radius border border-border/75 bg-background/60 p-3.5 text-left transition-colors hover:border-[var(--ops-state-hover-border)] hover:bg-background/90"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
@@ -460,7 +460,7 @@ export function SettingsBasicOverviewSections({
             <button
               type="button"
               onClick={() => setSystemScope("backup")}
-              className="group flex flex-col justify-between gap-2 ops-radius border border-border/75 bg-background/60 p-3.5 text-left transition-colors hover:border-brand/45 hover:bg-background/90"
+              className="group flex flex-col justify-between gap-2 ops-radius border border-border/75 bg-background/60 p-3.5 text-left transition-colors hover:border-[var(--ops-state-hover-border)] hover:bg-background/90"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs font-semibold text-foreground">
