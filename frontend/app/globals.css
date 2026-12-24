@@ -2626,3 +2626,10 @@ html,body,#root{background:var(--background)}
 .ops-shell [data-slot="card"][data-interactive="true"]{cursor:pointer;position:relative}
 .ops-shell [data-slot="card"][data-interactive="true"]:hover{border-color:color-mix(in srgb,var(--ui-accent) 45%,transparent);box-shadow:0 6px 18px -8px color-mix(in srgb,var(--ui-accent) 35%,transparent)}
 .ops-shell [data-slot="card"]:not([data-interactive="true"]){cursor:default}
+/* 图表精修：入场淡入、标签弱化、tooltip 玻璃化、密度统一 */
+@keyframes ops-chart-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.ops-shell .ops-analysis-charts,.ops-shell [aria-label="现金收支递进瀑布桥"]{animation:ops-chart-in .45s ease both}
+@media (prefers-reduced-motion:reduce){.ops-shell .ops-analysis-charts{animation:none}}
+.ops-shell .recharts-tooltip-wrapper .recharts-default-tooltip{background:color-mix(in srgb,var(--card) 82%,transparent)!important;backdrop-filter:blur(14px) saturate(1.5);border:1px solid color-mix(in srgb,var(--foreground) 10%,transparent)!important;border-radius:10px;box-shadow:0 10px 28px -10px rgba(15,23,42,.22)}
+.ops-shell .recharts-cartesian-axis-tick text{font-size:10.5px;fill:var(--muted-foreground)}
+.ops-shell .recharts-cartesian-grid line{stroke:color-mix(in srgb,var(--foreground) 7%,transparent)}
