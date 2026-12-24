@@ -9,7 +9,6 @@ import { cn } from "@/lib/utils"
 import type { SecurityCategory, SecurityOverviewResponse } from "@/lib/api-types"
 import {
   cardIcon,
-  scoreColorClass,
   severityBadgeClass,
   statusBorderClass,
 } from "@/features/security/shared"
@@ -37,53 +36,104 @@ export const SecurityHeroSummary = memo(function SecurityHeroSummary({
   if (!data) return null
   const score = data.score ?? 100
 
+  const scoreOnInverse =
+    score < 60
+      ? "text-[var(--ops-status-danger-on-inverse)]"
+      : score < 85
+        ? "text-[var(--ops-status-warning-on-inverse)]"
+        : "text-[var(--ops-status-success-on-inverse)]"
+  const overallBadgeTone =
+    data?.overall_status === "critical"
+      ? "border-red-400/35 bg-red-500/20 text-[var(--ops-status-danger-on-inverse)]"
+      : data?.overall_status === "attention"
+        ? "border-amber-400/35 bg-amber-500/20 text-[var(--ops-status-warning-on-inverse)]"
+        : "border-emerald-400/30 bg-emerald-500/18 text-[var(--ops-status-success-on-inverse)]"
+  const overallDotTone =
+    data?.overall_status === "critical"
+      ? "bg-red-400"
+      : data?.overall_status === "attention"
+        ? "bg-amber-400"
+        : "bg-emerald-400"
+  const criticalCount = data?.critical_count ?? 0
+  const highCount = data?.high_count ?? 0
+  const warningCount = data?.warning_count ?? 0
+
   return (
     <Card className="ops-kpi-hero ops-card-motion ops-panel-radius border py-0 shadow-none">
-      <CardContent className="flex flex-col gap-3 p-3.5 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex min-w-0 flex-1 items-start gap-4">
-          <div className="flex size-16 shrink-0 flex-col items-center justify-center ops-panel-radius border border-border/80 bg-background/70">
-            <span className={cn("font-mono text-2xl font-bold leading-none tabular-nums", scoreColorClass(score))}>
+      <CardContent className="flex flex-col gap-4 p-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex min-w-0 flex-1 items-center gap-4">
+          <div className="flex size-16 shrink-0 flex-col items-center justify-center rounded-[14px] border border-white/14 bg-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]">
+            <span className={cn("font-mono text-2xl font-bold leading-none tabular-nums", scoreOnInverse)}>
               {score}
             </span>
-            <span className="mt-1 text-xs text-muted-foreground">安全分</span>
+            <span className="mt-1 text-[11px] font-medium text-[var(--ops-on-inverse-muted)]">安全分</span>
           </div>
-          <div className="min-w-0 space-y-1.5">
+          <div className="min-w-0 space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge
-                variant="outline"
+              <span
                 className={cn(
-                  "shrink-0 whitespace-nowrap text-xs",
-                  data?.overall_status === "critical"
-                    ? "border-danger/40 bg-danger/10 text-danger"
-                    : data?.overall_status === "attention"
-                      ? "border-warning/40 bg-warning/10 text-warning"
-                      : "border-success/40 bg-success/10 text-success",
+                  "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium",
+                  overallBadgeTone,
                 )}
               >
+                <span className={cn("size-1.5 rounded-full", overallDotTone)} aria-hidden="true" />
                 {data?.overall_status === "critical"
                   ? "发现严重威胁"
                   : data?.overall_status === "attention"
                     ? "存在需关注告警"
                     : "防线运行平稳"}
-              </Badge>
-              <Badge variant="outline" className="border-border/70 bg-background/60 text-xs text-muted-foreground">
+              </span>
+              <span className="inline-flex items-center rounded-full border border-white/14 bg-white/[0.07] px-2.5 py-0.5 text-xs font-medium text-[var(--ops-on-inverse)]">
                 {data?.capabilities?.sub2api_connected ? "Sub2API 只读遥测" : "纯上游防线模式"}
-              </Badge>
+              </span>
             </div>
-            <div className="flex flex-wrap items-center gap-2 pt-0.5 text-xs">
-              <span className="inline-flex items-center gap-1 rounded border border-danger/30 bg-danger/10 px-2 py-0.5 font-medium text-danger tabular-nums">
-                严重 {data?.critical_count ?? 0}
-              </span>
-              <span className="inline-flex items-center gap-1 rounded border border-danger/25 bg-danger/10 px-2 py-0.5 font-medium text-danger tabular-nums">
-                高危 {data?.high_count ?? 0}
-              </span>
-              <span className="inline-flex items-center gap-1 rounded border border-warning/30 bg-warning/10 px-2 py-0.5 font-medium text-warning tabular-nums">
-                预警 {data?.warning_count ?? 0}
-              </span>
-              <Link to="/settings?tab=notifications" className="text-muted-foreground underline underline-offset-2 hover:text-foreground">
+            <div className="flex flex-wrap items-center gap-3 text-xs">
+              <Link
+                to="/settings?tab=notifications"
+                className="text-[var(--ops-on-inverse-muted)] underline decoration-white/30 underline-offset-4 transition-colors hover:text-[var(--ops-on-inverse)]"
+              >
                 去配置 TG / 飞书安全通知出口
               </Link>
             </div>
+          </div>
+        </div>
+
+        <div className="grid shrink-0 grid-cols-3 gap-2 sm:gap-2.5">
+          <div className="flex min-w-[78px] flex-col justify-between rounded-[10px] border border-white/10 bg-white/[0.06] px-3 py-2">
+            <span className="text-[11px] text-[var(--ops-on-inverse-muted)]">严重</span>
+            <span
+              className={cn(
+                "mt-1 font-mono text-lg font-semibold leading-none tabular-nums",
+                criticalCount > 0 ? "text-[var(--ops-status-danger-on-inverse)]" : "text-[var(--ops-on-inverse)]",
+              )}
+            >
+              <span className="sr-only">严重 </span>
+              {criticalCount}
+            </span>
+          </div>
+          <div className="flex min-w-[78px] flex-col justify-between rounded-[10px] border border-white/10 bg-white/[0.06] px-3 py-2">
+            <span className="text-[11px] text-[var(--ops-on-inverse-muted)]">高危</span>
+            <span
+              className={cn(
+                "mt-1 font-mono text-lg font-semibold leading-none tabular-nums",
+                highCount > 0 ? "text-[var(--ops-status-danger-on-inverse)]" : "text-[var(--ops-on-inverse)]",
+              )}
+            >
+              <span className="sr-only">高危 </span>
+              {highCount}
+            </span>
+          </div>
+          <div className="flex min-w-[78px] flex-col justify-between rounded-[10px] border border-white/10 bg-white/[0.06] px-3 py-2">
+            <span className="text-[11px] text-[var(--ops-on-inverse-muted)]">预警</span>
+            <span
+              className={cn(
+                "mt-1 font-mono text-lg font-semibold leading-none tabular-nums",
+                warningCount > 0 ? "text-[var(--ops-status-warning-on-inverse)]" : "text-[var(--ops-on-inverse)]",
+              )}
+            >
+              <span className="sr-only">预警 </span>
+              {warningCount}
+            </span>
           </div>
         </div>
       </CardContent>

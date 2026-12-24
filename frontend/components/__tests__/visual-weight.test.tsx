@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 const globalsCss = fs.readFileSync(path.resolve(__dirname, '../../app/globals.css'), 'utf8')
 const kpiRow = fs.readFileSync(path.resolve(__dirname, '../../features/dashboard/kpi-row.tsx'), 'utf8')
+const securityHero = fs.readFileSync(path.resolve(__dirname, '../../features/security/defense-cards.tsx'), 'utf8')
 
 describe('visual weight token ladder', () => {
   it('defines surface/emphasis/number/status tokens derived from theme --ui-*', () => {
@@ -52,15 +53,26 @@ describe('visual weight token ladder', () => {
     expect(globalsCss).toContain('0 0 0 1px rgba(0,0,0,.45)')
   })
 
+  it('prevents subpixel blur on primary button hover, ghost pill shadows, and glossy plastic status badges', () => {
+    expect(globalsCss).not.toContain('translateY(-.5px)')
+    expect(globalsCss).not.toContain('translateY(0.5px)')
+    expect(globalsCss).not.toContain('filter:brightness(1.06)')
+    expect(globalsCss).not.toContain('inset 0 1px 0 rgba(255, 255, 255, 0.72)')
+    expect(globalsCss).toContain("[data-slot='button']:not([data-variant='ghost']):not([data-variant='link'])")
+  })
+
   it('keeps solid status pills on solid tokens (white text contrast)', () => {
     expect(globalsCss).toContain('.ops-status-solid-danger { background: var(--ops-status-danger-solid); color: #ffffff; }')
     expect(globalsCss).not.toContain('--danger:#d92d20')
   })
 
-  it('workbench hero uses inverse text and number-weight classes', () => {
+  it('workbench hero and security hero both use inverse text tokens on dark anchor cards', () => {
     expect(kpiRow).toContain('ops-num-hero')
     expect(kpiRow).toContain('text-[var(--ops-on-inverse)]')
     expect(kpiRow).toContain('text-[var(--ops-status-success-on-inverse)]')
     expect(kpiRow).toContain('ops-num-primary')
+    expect(securityHero).toContain('text-[var(--ops-on-inverse)]')
+    expect(securityHero).toContain('text-[var(--ops-on-inverse-muted)]')
+    expect(securityHero).toContain('text-[var(--ops-status-success-on-inverse)]')
   })
 })

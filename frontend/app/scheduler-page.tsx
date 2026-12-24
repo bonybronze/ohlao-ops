@@ -587,13 +587,15 @@ export default function SchedulerPage() {
         }
         status={
           <>
-            <Badge
-              variant="outline"
-              className={snapshot.data?.source?.connected ? "border-success/30 text-success" : "border-danger/30 text-danger"}
-              title={`高级调度：${strategy?.advanced_enabled ? "已开启" : "未开启"} · sticky：${strategy?.sticky_weighted_enabled ? "开" : "关"} · TopK ${formatOptionalNumber(strategy?.lb_top_k)}`}
-            >
-              {snapshot.data?.source?.connected ? "Sub2API 已连接" : "数据源未连接"}
-            </Badge>
+            {!snapshot.data?.source?.connected ? (
+              <Badge
+                variant="outline"
+                className="border-danger/30 text-danger"
+                title={`高级调度：${strategy?.advanced_enabled ? "已开启" : "未开启"} · sticky：${strategy?.sticky_weighted_enabled ? "开" : "关"} · TopK ${formatOptionalNumber(strategy?.lb_top_k)}`}
+              >
+                数据源未连接
+              </Badge>
+            ) : null}
             <Badge
               variant="outline"
               className={rgActive ? "border-success/30 text-success" : "border-warning/35 text-warning"}
@@ -618,7 +620,7 @@ export default function SchedulerPage() {
               title="查询、新建、修改名称/倍率/状态或删除本地 Sub2API 销售分组"
             >
               <Layers3 className="size-3.5" />
-              本地分组管理
+              分组管理
             </Button>
             <Button
               type="button"
@@ -630,12 +632,12 @@ export default function SchedulerPage() {
               title="立即拉取所有上游渠道的分组目录，更新账号的上游分组存在/已删除状态"
             >
               <RefreshCw className={verifyingUpstream ? "size-3.5 animate-spin" : "size-3.5"} />
-              {verifyingUpstream ? "校验中..." : "校验上游状态"}
+              {verifyingUpstream ? "校验中..." : "校验上游"}
             </Button>
             <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 ops-radius text-xs">
               <Link to="/autopilot">
                 <Sparkles className="size-3.5" />
-                智能调控规则
+                调控规则
               </Link>
             </Button>
           </>

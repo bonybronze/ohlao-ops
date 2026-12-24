@@ -93,7 +93,7 @@ export function PricingChannelCardsGrid({
   onSelectChannel,
 }: PricingChannelCardsGridProps) {
   return (
-    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 @min-[1440px]:grid-cols-4">
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
       {channels.map((ch) => {
         const meta = statusMeta(ch.health_status)
         const mono = channelMonogram(ch.channel_name)
@@ -179,7 +179,7 @@ export function PricingChannelCardsGrid({
                 </p>
               ) : null}
 
-              <div className="grid grid-cols-2 divide-x divide-border/70 ops-radius border border-border/60 bg-muted/30 p-3">
+              <div className="grid grid-cols-2 divide-x divide-border/70 rounded-[8px] border border-border/60 bg-muted/35 p-3 dark:border-white/[0.06] dark:bg-white/[0.03]">
                 <div className="min-w-0 pr-3">
                   <p className="text-xs text-muted-foreground">
                     {ch.ratio_drift_pct != null ? "样本偏差 (vs 标称)" : "标称折合官价"}

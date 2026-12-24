@@ -380,12 +380,12 @@ export function RealModelPricingPage() {
           label="样本实扣 vs 理论应扣"
           icon={<Coins className="size-3.5 text-muted-foreground" />}
           value={
-            <>
-              {cnyMoney(summary?.total_real_cost_cny, { precise: true })}
-              <span className="ml-2 font-sans text-xs font-normal text-muted-foreground">
+            <span className="inline-flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <span>{cnyMoney(summary?.total_real_cost_cny, { precise: true })}</span>
+              <span className="whitespace-nowrap font-sans text-xs font-normal text-muted-foreground">
                 / 应扣 {cnyMoney(summary?.total_expected_cost_cny, { precise: true })}
               </span>
-            </>
+            </span>
           }
         />
 

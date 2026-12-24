@@ -613,7 +613,7 @@ export function RechargeLedgerView({
                                 {negative ? <><AlertTriangle className="size-3" />余额倒挂</> : pending ? <><AlertTriangle className="size-3" />待同步</> : pendingConsumption ? <><AlertTriangle className="size-3" />消耗待核对</> : <><CheckCircle2 className="size-3" />正常</>}
                               </Badge>
                             </div>
-                            <p className="mt-1 text-xs text-muted-foreground tabular-nums">累计充值 {money(item.total_amount, { precise: true })} · {item.completed_orders} 笔上游订单</p>
+                            <p className="mt-1 text-xs text-muted-foreground tabular-nums">累计充值 {money(item.total_amount, { precise: true })} · {item.completed_orders ?? 0} 笔上游订单</p>
                           </TableCell>
                           <TableCell className="text-right font-mono text-sm tabular-nums">{item.range_recharge > 0 ? money(item.range_recharge, { precise: true }) : "-"}</TableCell>
                           <TableCell className={cn("text-right font-mono text-sm tabular-nums", pendingConsumption ? "text-warning" : "text-foreground")}>

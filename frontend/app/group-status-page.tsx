@@ -115,19 +115,19 @@ export default function GroupStatusPage() {
         status={
           <>
             {generatedAt ? (
-              <span title={formatShanghaiTime(generatedAt)}>
+              <span className="hidden whitespace-nowrap xl:inline" title={formatShanghaiTime(generatedAt)}>
                 采集于 {relativeTime(generatedAt)}
               </span>
             ) : null}
             {groupStatuses.error ? (
-              <Badge variant="outline" className="border-warning/40 bg-warning/10 text-warning" title={groupStatuses.error}>
+              <Badge variant="outline" className="whitespace-nowrap border-warning/40 bg-warning/10 text-warning" title={groupStatuses.error}>
                 时段条暂不可用
               </Badge>
             ) : null}
-            <Badge variant="outline" className={sourceOK ? "border-success/30 text-success" : "border-danger/30 text-danger"}>
+            <Badge variant="outline" className={`whitespace-nowrap ${sourceOK ? "border-success/30 text-success" : "border-danger/30 text-danger"}`}>
               {sourceOK ? "数据源正常" : "数据源异常"}
             </Badge>
-            <Badge variant="outline" className="border-border bg-muted/20 text-xs tabular-nums text-muted-foreground">
+            <Badge variant="outline" className="whitespace-nowrap border-border bg-muted/20 text-xs tabular-nums text-muted-foreground">
               <AutoRefreshCountdown
                 intervalSeconds={15}
                 resetKey={countdownResetKey}

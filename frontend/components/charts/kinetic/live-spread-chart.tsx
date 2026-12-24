@@ -630,18 +630,22 @@ export const UiLiveSpreadChart = memo(function UiLiveSpreadChart({
     if (points.length === 1) {
       return [{ x: PAD.l + plotW / 2, label: points[0].label }]
     }
-    const maxLabels = 8
+    const minSlotPx = 88
+    const maxLabels = Math.max(2, Math.min(8, Math.floor(plotW / minSlotPx) + 1))
     const step = Math.max(1, Math.ceil((points.length - 1) / (maxLabels - 1)))
-    const minTailGap = Math.max(1, Math.ceil(step * 0.65))
+    const lastX = PAD.l + plotW
     const items: Array<{ x: number; label: string }> = []
     for (let i = 0; i < points.length; i += 1) {
+      const x = PAD.l + (i / (points.length - 1)) * plotW
       const isLast = i === points.length - 1
-      const isRegular = i % step === 0 && (points.length - 1 - i) >= minTailGap
-      if (isRegular || isLast) {
-        items.push({
-          x: PAD.l + (i / (points.length - 1)) * plotW,
-          label: points[i].label,
-        })
+      const prevX = items.length > 0 ? items[items.length - 1].x : -Infinity
+      if (isLast) {
+        if (items.length > 1 && lastX - prevX < minSlotPx * 0.85) {
+          items.pop()
+        }
+        items.push({ x, label: points[i].label })
+      } else if (i % step === 0 && x - prevX >= minSlotPx * 0.85) {
+        items.push({ x, label: points[i].label })
       }
     }
     return items

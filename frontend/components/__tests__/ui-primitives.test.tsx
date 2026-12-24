@@ -7,6 +7,7 @@ import { CopyButton } from '@/components/ui/copy-button'
 import { DataPagination } from '@/components/ui/data-pagination'
 import { KpiMetricCard } from '@/components/ui/kpi-metric-card'
 import { PageHeader } from '@/components/ui/page-header'
+import { TopbarPageSlotProvider, useTopbarPageSlot } from '@/lib/topbar-page-slot-context'
 import { RefreshActionButton } from '@/components/ui/refresh-button'
 import { SearchInput } from '@/components/ui/search-input'
 import { Segmented } from '@/components/ui/segmented'
@@ -70,6 +71,56 @@ describe('Wave 1 shared UI primitives', () => {
     expect(row).toHaveTextContent('主站上游 · 显示 1–6 / 共 6 个渠道')
     expect(row).toHaveTextContent('新增')
     expect(container.querySelectorAll('p')).toHaveLength(1)
+  })
+
+  it('lifts right-only PageHeader into desktop topbar slot so sparse pages do not waste a full empty row', () => {
+    const origMatchMedia = window.matchMedia
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query.includes('1024px'),
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }))
+
+    function Harness() {
+      const slot = useTopbarPageSlot()
+      return (
+        <div>
+          <header data-testid="fake-topbar">
+            <div ref={slot?.setSlotEl} data-testid="topbar-slot" />
+            <span data-testid="lifted-flag">{slot?.liftedMeta?.hasRefresh ? 'lifted' : 'none'}</span>
+          </header>
+          <main data-testid="fake-main">
+            <PageHeader
+              title="分组状态监控"
+              status={<span>数据源正常</span>}
+              onRefresh={vi.fn()}
+            />
+          </main>
+        </div>
+      )
+    }
+
+    try {
+      render(
+        <TopbarPageSlotProvider>
+          <Harness />
+        </TopbarPageSlotProvider>,
+      )
+
+      const slotEl = screen.getByTestId('topbar-slot')
+      const mainEl = screen.getByTestId('fake-main')
+      expect(screen.getByTestId('lifted-flag')).toHaveTextContent('lifted')
+      expect(slotEl).toHaveTextContent('数据源正常')
+      expect(slotEl).toHaveTextContent('刷新')
+      expect(mainEl.querySelector('[data-slot="page-header-row"]')).toBeNull()
+    } finally {
+      window.matchMedia = origMatchMedia
+    }
   })
 
   it('renders Segmented on a single non-wrapping scrollable track and triggers onValueChange', () => {
