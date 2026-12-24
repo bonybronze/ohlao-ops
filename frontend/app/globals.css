@@ -2339,89 +2339,89 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
 @keyframes ops-key-turn { 0% { transform: rotate(0); } 55% { transform: rotate(-30deg); } 100% { transform: rotate(0); } }
 @keyframes ops-shield-guard { 0% { transform: translateY(0) scale(1); } 40% { transform: translateY(-1.2px) scale(1.07); } 100% { transform: translateY(0) scale(1); } }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  /* 统一语言：全部 .55s 同一缓动；主项/子项同规则，无一遗漏 */
+  /* 统一语言：全部 .9s 同一柔缓动（用户反馈调慢）；主项/子项同规则，无一遗漏 */
   /* 工作台 gauge：指针扫过表盘后回稳 */
   :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-gauge > path:first-child {
     transform-origin: 8% 92%;
-    animation: ops-needle-sweep .55s cubic-bezier(.3,1.25,.45,1) both;
+    animation: ops-needle-sweep .9s cubic-bezier(.25,.8,.35,1) both;
   }
   /* 综合总览/经营分析 chart：柱条依次升起，轴线描出 */
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-chart-no-axes-combined > :is(path, line) { transform-origin: 50% 100%; animation: ops-bar-rise .55s cubic-bezier(.3,1.25,.45,1) both; }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-chart-no-axes-combined > :nth-child(2) { animation-delay: .06s; }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-chart-no-axes-combined > :nth-child(3) { animation-delay: .12s; }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-chart-no-axes-combined > :nth-child(4) { animation-delay: .18s; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-chart-no-axes-combined > :is(path, line) { transform-origin: 50% 100%; animation: ops-bar-rise .9s cubic-bezier(.25,.8,.35,1) both; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-chart-no-axes-combined > :nth-child(2) { animation-delay: .10s; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-chart-no-axes-combined > :nth-child(3) { animation-delay: .20s; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-chart-no-axes-combined > :nth-child(4) { animation-delay: .30s; }
   /* 智能调控 sparkles：主星翻面，星点依次闪 */
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-sparkles > path:first-child { animation: ops-part-flip-y .55s cubic-bezier(.3,1.25,.45,1) both; }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-sparkles > path:not(:first-child) { animation: ops-part-pop .55s cubic-bezier(.3,1.25,.45,1) both; }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-sparkles > path:nth-child(2) { animation-delay: .08s; }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-sparkles > path:nth-child(3) { animation-delay: .16s; }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-sparkles > :nth-child(4) { animation-delay: .24s; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-sparkles > path:first-child { animation: ops-part-flip-y .9s cubic-bezier(.25,.8,.35,1) both; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-sparkles > path:not(:first-child) { animation: ops-part-pop .9s cubic-bezier(.25,.8,.35,1) both; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-sparkles > path:nth-child(2) { animation-delay: .14s; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-sparkles > path:nth-child(3) { animation-delay: .26s; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-sparkles > :nth-child(4) { animation-delay: .38s; }
   /* 实时监控 activity：波形描出 */
   :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-activity > path {
     --ops-draw-len: 52; stroke-dasharray: 52;
-    animation: ops-part-draw .55s cubic-bezier(.3,1.25,.45,1) both;
+    animation: ops-part-draw .9s cubic-bezier(.25,.8,.35,1) both;
   }
   /* 分组运营 bot：天线弹、眼睛眨、机身微倾 */
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-bot { animation: ops-shield-guard .55s cubic-bezier(.3,1.25,.45,1) both; }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-bot > path:nth-child(5), :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-bot > path:nth-child(6) { animation: ops-eye-blink .55s cubic-bezier(.3,1.25,.45,1) both; }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-bot > path:first-child { transform-origin: 50% 100%; animation: ops-bell-swing .55s cubic-bezier(.3,1.25,.45,1) both; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-bot { animation: ops-shield-guard .9s cubic-bezier(.25,.8,.35,1) both; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-bot > path:nth-child(5), :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-bot > path:nth-child(6) { animation: ops-eye-blink .9s cubic-bezier(.25,.8,.35,1) both; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-bot > path:first-child { transform-origin: 50% 100%; animation: ops-bell-swing .9s cubic-bezier(.25,.8,.35,1) both; }
   /* 安全防护 shield-alert：盾面描出后护持上浮，感叹号落点闪 */
   :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-shield-alert > path:first-child {
     --ops-draw-len: 64; stroke-dasharray: 64;
-    animation: ops-part-draw .55s cubic-bezier(.3,1.25,.45,1) both;
+    animation: ops-part-draw .9s cubic-bezier(.25,.8,.35,1) both;
   }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-shield-alert > :is(line, path):not(:first-child) { animation: ops-part-pop .55s cubic-bezier(.3,1.25,.45,1) both; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-shield-alert > :is(line, path):not(:first-child) { animation: ops-part-pop .9s cubic-bezier(.25,.8,.35,1) both; }
   :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-shield-check > path:first-child {
     --ops-draw-len: 64; stroke-dasharray: 64;
-    animation: ops-part-draw .55s cubic-bezier(.3,1.25,.45,1) both;
+    animation: ops-part-draw .9s cubic-bezier(.25,.8,.35,1) both;
   }
   :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-shield-check > path:last-child {
     --ops-draw-len: 14; stroke-dasharray: 14;
-    animation: ops-part-draw .55s cubic-bezier(.3,1.25,.45,1) both;
+    animation: ops-part-draw .9s cubic-bezier(.25,.8,.35,1) both;
   }
   /* 渠道管理 server：两层机柜交错滑移，指示灯闪 */
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-server > rect:first-of-type { animation: ops-slide-x .55s cubic-bezier(.3,1.25,.45,1) both; }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-server > rect:last-of-type { animation: ops-slide-x-rev .55s cubic-bezier(.3,1.25,.45,1) both; }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-server > line { animation: ops-dot-blink .55s cubic-bezier(.3,1.25,.45,1) both; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-server > rect:first-of-type { animation: ops-slide-x .9s cubic-bezier(.25,.8,.35,1) both; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-server > rect:last-of-type { animation: ops-slide-x-rev .9s cubic-bezier(.25,.8,.35,1) both; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-server > line { animation: ops-dot-blink .9s cubic-bezier(.25,.8,.35,1) both; }
   /* 财务核账 receipt：纸面翻起，账行依次描出 */
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-receipt-text { animation: ops-part-flip-x .55s cubic-bezier(.3,1.25,.45,1) both; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-receipt-text { animation: ops-part-flip-x .9s cubic-bezier(.25,.8,.35,1) both; }
   :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-receipt-text > path:not(:last-child) {
     --ops-draw-len: 12; stroke-dasharray: 12;
-    animation: ops-part-draw .55s cubic-bezier(.3,1.25,.45,1) both;
+    animation: ops-part-draw .9s cubic-bezier(.25,.8,.35,1) both;
   }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-receipt-text > path:nth-child(2) { animation-delay: .14s; }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-receipt-text > path:nth-child(3) { animation-delay: .24s; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-receipt-text > path:nth-child(2) { animation-delay: .22s; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-receipt-text > path:nth-child(3) { animation-delay: .38s; }
   /* 密钥管理 key-round：绕钥匙环转动开锁，环脉冲 */
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-key-round { transform-origin: 32% 68%; animation: ops-key-turn .55s cubic-bezier(.3,1.25,.45,1) both; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-key-round { transform-origin: 32% 68%; animation: ops-key-turn .9s cubic-bezier(.25,.8,.35,1) both; }
   /* 实扣核验 coins：金币 3D 翻面 */
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-coins { animation: ops-part-flip-y .55s cubic-bezier(.3,1.25,.45,1) both; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-coins { animation: ops-part-flip-y .9s cubic-bezier(.25,.8,.35,1) both; }
   /* 自有号池 layers：三层扇开合拢 */
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-layers > path:first-child { animation: ops-fan-up .55s cubic-bezier(.3,1.25,.45,1) both; }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-layers > path:last-child { animation: ops-fan-down .55s cubic-bezier(.3,1.25,.45,1) both; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-layers > path:first-child { animation: ops-fan-up .9s cubic-bezier(.25,.8,.35,1) both; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-layers > path:last-child { animation: ops-fan-down .9s cubic-bezier(.25,.8,.35,1) both; }
   /* 上游模型广场 boxes：箱体翻面，部件错落弹入 */
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-boxes { animation: ops-part-flip-y .55s cubic-bezier(.3,1.25,.45,1) both; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-boxes { animation: ops-part-flip-y .9s cubic-bezier(.25,.8,.35,1) both; }
   /* 渠道毛利 trending-up：折线描出，箭头落点 */
   :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-trending-up > path:last-child {
     --ops-draw-len: 34; stroke-dasharray: 34;
-    animation: ops-part-draw .55s cubic-bezier(.3,1.25,.45,1) both;
+    animation: ops-part-draw .9s cubic-bezier(.25,.8,.35,1) both;
   }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-trending-up > :first-child { animation: ops-part-pop .55s cubic-bezier(.3,1.25,.45,1) both; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-trending-up > :first-child { animation: ops-part-pop .9s cubic-bezier(.25,.8,.35,1) both; }
   /* 套餐账 package-check：箱体微沉，勾描出 */
   :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-package-check > path:first-child {
     --ops-draw-len: 12; stroke-dasharray: 12;
-    animation: ops-part-draw .55s cubic-bezier(.3,1.25,.45,1) both;
+    animation: ops-part-draw .9s cubic-bezier(.25,.8,.35,1) both;
   }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-package-check > :not(:first-child) { animation: ops-fan-down .55s cubic-bezier(.3,1.25,.45,1) both; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-package-check > :not(:first-child) { animation: ops-fan-down .9s cubic-bezier(.25,.8,.35,1) both; }
   /* 充值台账 wallet-cards：卡片扇开 */
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-wallet-cards > rect:first-child { transform-origin: 12% 88%; animation: ops-bell-swing .55s cubic-bezier(.3,1.25,.45,1) both; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-wallet-cards > rect:first-child { transform-origin: 12% 88%; animation: ops-bell-swing .9s cubic-bezier(.25,.8,.35,1) both; }
   /* 通用语义件：任务打钩描出 / 齿轮转 / 铃铛摆 */
   :is(.ops-navigation-link, .ops-navigation-sublink, .ops-sidebar-dock button):hover svg.lucide-list-checks > path {
     --ops-draw-len: 12; stroke-dasharray: 12;
-    animation: ops-part-draw .55s cubic-bezier(.3,1.25,.45,1) both;
+    animation: ops-part-draw .9s cubic-bezier(.25,.8,.35,1) both;
   }
-  :is(.ops-navigation-link, .ops-sidebar-dock button):hover svg.lucide-settings { animation: ops-gear-turn .55s cubic-bezier(.3,1.25,.45,1) both; }
-  :is(.ops-navigation-link, .ops-sidebar-dock button):hover svg.lucide-bell { transform-origin: 50% 8%; animation: ops-bell-swing .55s cubic-bezier(.3,1.25,.45,1) both; }
-  .ops-sidebar-dock button:hover svg.lucide-panel-left-close > path { animation: ops-slide-x-rev .55s cubic-bezier(.3,1.25,.45,1) both; }
+  :is(.ops-navigation-link, .ops-sidebar-dock button):hover svg.lucide-settings { animation: ops-gear-turn .9s cubic-bezier(.25,.8,.35,1) both; }
+  :is(.ops-navigation-link, .ops-sidebar-dock button):hover svg.lucide-bell { transform-origin: 50% 8%; animation: ops-bell-swing .9s cubic-bezier(.25,.8,.35,1) both; }
+  .ops-sidebar-dock button:hover svg.lucide-panel-left-close > path { animation: ops-slide-x-rev .9s cubic-bezier(.25,.8,.35,1) both; }
 }
 /* tooltip 标签（折叠侧栏悬停）：玻璃底衬，与质感层一致 */
 .ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) [data-slot='tooltip-content'] {
