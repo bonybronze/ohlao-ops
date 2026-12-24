@@ -1,6 +1,6 @@
 "use client"
 
-import { memo, useMemo, type ReactNode } from "react"
+import { memo, useMemo, useState, type ReactNode } from "react"
 import type { DumbbellItemInput } from "@ai-design-system/effects"
 import {
   UiCraftCard,
@@ -168,61 +168,92 @@ export const FinanceBreakdownDonutCard = memo(function FinanceBreakdownDonutCard
 })
 
 /**
- * 渠道收支对照 & 累计毛利分布：
- * 同一金额标尺上的两点跨度 + 盈亏/倒挂方向 -> 采用弹性哑铃向量 + 点击锁行归因。
+ * 渠道收支对照：紧凑子弹排行条（不用哑铃，渠道多不拉长）。
+ * 条=客户扣费，刻度=渠道扣款，尾段=毛利（绿）/倒挂（红）；Top 6 + 展开。
  */
 export const ChannelCompareBarChart = memo(function ChannelCompareBarChart({
-  title,
-  subtitle,
-  badgeText,
-  headerExtra,
-  data,
-  mode,
-  primaryLabel = "客户扣费",
-  secondaryLabel = "渠道扣款",
+  title, subtitle, badgeText, headerExtra, data, mode,
+  primaryLabel = "客户扣费", secondaryLabel = "渠道扣款",
   emptyText = "当前范围暂无渠道对比数据。",
 }: {
-  title: string
-  subtitle: string
-  badgeText?: string
-  headerExtra?: ReactNode
-  data: ChannelCompareDatum[]
-  mode: "income_vs_cost" | "margin_rank"
-  primaryLabel?: string
-  secondaryLabel?: string
-  emptyText?: string
+  title: string; subtitle: string; badgeText?: string; headerExtra?: ReactNode
+  data: ChannelCompareDatum[]; mode: "income_vs_cost" | "margin_rank"
+  primaryLabel?: string; secondaryLabel?: string; emptyText?: string
 }) {
-  const rows = useMemo<DumbbellRowDatum[]>(
-    () =>
-      data.slice(0, mode === "margin_rank" ? 10 : 8).map((item, idx) => ({
-        id: `${item.name}-${idx}`,
-        name: item.name,
-        shortName: truncateLabel(item.name, 16),
-        primary: item.primary,
-        secondary: item.secondary,
-        margin: item.margin,
-        profitRate: item.profitRate,
-        detailNote: item.detailNote,
-        detailMeta: item.detailMeta,
-        action: item.action,
-      })),
-    [data, mode],
-  )
-
+  const [expanded, setExpanded] = useState(false)
+  const [active, setActive] = useState<number | null>(null)
+  const limit = 6
+  const visible = expanded ? data : data.slice(0, limit)
+  const max = Math.max(1, ...data.map((d) => Math.max(d.primary, d.secondary)))
+  const totals = data.reduce((a, d) => ({ p: a.p + d.primary, s: a.s + d.secondary }), { p: 0, s: 0 })
   return (
-    <UiTactileDumbbell
-      title={title}
-      subtitle={subtitle}
-      badgeText={badgeText}
-      headerExtra={headerExtra}
-      rows={rows}
-      primaryLabel={primaryLabel}
-      secondaryLabel={secondaryLabel}
-      invertedLabel={mode === "margin_rank" ? "亏损倒挂" : "成本倒挂"}
-      emptyText={emptyText}
-      showFooterTotals
-      showDetailDrawer
-    />
+    <UiCraftCard surface="porcelain" feel="fluid" className="text-card-foreground" innerClassName="flex flex-col">
+      <div className="flex h-11 shrink-0 flex-nowrap items-center justify-between gap-2 overflow-hidden border-b border-border/65 px-4">
+        <div className="flex min-w-0 flex-1 items-baseline gap-2.5">
+          <h3 className="shrink-0 text-[13px] font-medium tracking-[-0.01em] text-foreground">{title}</h3>
+          <span className="hidden truncate ops-text-2xs text-muted-foreground sm:inline">{subtitle}</span>
+        </div>
+        {headerExtra}
+        {badgeText ? <span className="shrink-0 font-mono ops-text-2xs text-muted-foreground tabular-nums">{badgeText}</span> : null}
+      </div>
+      <div className="px-4 py-3">
+        <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 ops-text-2xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5"><span className="h-2 w-4 rounded-full bg-[var(--brand)]" />{primaryLabel}</span>
+          <span className="inline-flex items-center gap-1.5"><span className="h-3 w-0.5 bg-foreground/70" />{secondaryLabel}刻度</span>
+          <span className="inline-flex items-center gap-1.5"><span className="h-2 w-4 rounded-full bg-[var(--success)]" />正向毛利</span>
+          <span className="inline-flex items-center gap-1.5"><span className="h-2 w-4 rounded-full bg-[var(--danger)]" />{mode === "margin_rank" ? "亏损倒挂" : "成本倒挂"}</span>
+          <span className="ml-auto font-mono tabular-nums">刻度上限 {formatAxisMoney(max)}</span>
+        </div>
+        {visible.length === 0 ? (
+          <div className="flex h-32 items-center justify-center text-xs text-muted-foreground">{emptyText}</div>
+        ) : (
+          <ul className="divide-y divide-border/45">
+            {visible.map((d, i) => {
+              const inverted = d.secondary > d.primary + 0.000001
+              const barW = Math.max(1.5, (d.primary / max) * 100)
+              const tickL = Math.min(100, (d.secondary / max) * 100)
+              const marginL = Math.min(barW, tickL)
+              const marginW = Math.abs(barW - tickL)
+              return (
+                <li key={`${d.name}-${i}`}>
+                  <button type="button" onClick={() => setActive(active === i ? null : i)}
+                    className="grid w-full grid-cols-[minmax(96px,150px)_1fr_auto] items-center gap-3 py-2 text-left">
+                    <span className="min-w-0">
+                      <span className="block truncate text-xs font-medium text-foreground">{d.name}</span>
+                      <span className={`block ops-text-2xs ${inverted ? "text-danger" : "text-muted-foreground"}`}>
+                        {d.profitRate == null ? (inverted ? "成本倒挂" : "毛利待核") : `毛利 ${(d.profitRate * 100).toFixed(1)}%`}
+                      </span>
+                    </span>
+                    <span className="relative block h-2.5 rounded-full bg-muted/60">
+                      <span className="absolute inset-y-0 left-0 rounded-full bg-[var(--brand)]/85 transition-[width] duration-700" style={{ width: `${barW}%` }} />
+                      {marginW > 0.4 ? <span className={`absolute inset-y-0 rounded-full ${inverted ? "bg-[var(--danger)]" : "bg-[var(--success)]"}`} style={{ left: `${marginL}%`, width: `${marginW}%` }} /> : null}
+                      <span className="absolute -inset-y-0.5 w-0.5 rounded bg-foreground/75" style={{ left: `calc(${tickL}% - 1px)` }} />
+                    </span>
+                    <span className="text-right font-mono text-xs tabular-nums">
+                      <span className="block text-foreground">{money(d.primary)}</span>
+                      <span className={`block ops-text-2xs ${d.margin < 0 ? "text-danger" : "text-success"}`}>{d.margin >= 0 ? "+" : ""}{money(d.margin)}</span>
+                    </span>
+                  </button>
+                  {active === i && (d.detailNote || d.action) ? (
+                    <div className="flex items-center gap-2 pb-2 pl-1 ops-text-2xs text-muted-foreground">
+                      <span className="min-w-0 flex-1 truncate">{d.detailNote}{d.detailMeta ? ` · ${d.detailMeta}` : ""}</span>{d.action}
+                    </div>
+                  ) : null}
+                </li>
+              )
+            })}
+          </ul>
+        )}
+        <div className="mt-2 flex items-center justify-between border-t border-border/55 pt-2 ops-text-2xs text-muted-foreground">
+          <span>合计（{data.length} 个） <span className="font-mono tabular-nums text-foreground">{money(totals.p)} / {money(totals.s)} / {totals.p - totals.s >= 0 ? "+" : ""}{money(totals.p - totals.s)}</span></span>
+          {data.length > limit ? (
+            <button type="button" onClick={() => setExpanded(!expanded)} className="font-medium text-foreground">
+              {expanded ? "收起" : `展开全部 ${data.length} 个`}
+            </button>
+          ) : null}
+        </div>
+      </div>
+    </UiCraftCard>
   )
 })
 

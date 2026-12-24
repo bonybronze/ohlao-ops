@@ -653,16 +653,16 @@ export function TodayOperationsDashboard({
         </div>
       </UiCraftCard>
 
-      <div className="ops-analysis-charts grid grid-cols-1 items-stretch gap-3 lg:grid-cols-12">
+      <div className="ops-analysis-charts grid grid-cols-1 items-start gap-3 lg:grid-cols-12">
         <div className="ops-channel-compare min-w-0 lg:col-span-7">
           <ChannelCompareBarChart
             title="今日渠道收支对比"
-            subtitle="空心=扣款 · 实心=扣费，点击行可锁焦归因"
-            badgeText={rows.length > 0 ? `Top ${Math.min(rows.length, 8)}` : undefined}
+            subtitle="条=扣费 · 刻度=扣款 · 尾段=毛利"
+            badgeText={rows.length > 0 ? `Top ${Math.min(rows.length, 6)}` : undefined}
             mode="income_vs_cost"
             primaryLabel="客户扣费"
             secondaryLabel="渠道扣款"
-            data={rows.slice(0, 8).map((item) => {
+            data={rows.map((item) => {
               const billed = Number.isFinite(item.billed_cost) ? item.billed_cost : 0
               const actual = Number.isFinite(item.actual_cost) ? item.actual_cost : 0
               const margin = billed - actual
@@ -709,7 +709,7 @@ export function TodayOperationsDashboard({
             emptyText={loading ? "正在采集今日渠道对比数据…" : "今日暂无活跃渠道收支数据"}
           />
         </div>
-        <div className="ops-usage-share min-w-0 lg:col-span-5">
+        <div className="ops-usage-share min-w-0 self-start lg:sticky lg:top-24 lg:col-span-5">
           <UiShareBar
             title="今日用量分布"
             subtitle="客户按量扣费与管理员用量，客户订阅另计"
