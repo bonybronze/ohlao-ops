@@ -3060,7 +3060,8 @@ html.ui-theme.dark[data-ops-base]{
   --ops-surface-border:rgba(255,255,255,.13);
   --ops-surface-border-hover:rgba(255,255,255,.22);
   --ops-surface-highlight:rgba(255,255,255,.10)}
-html.ui-theme.dark[data-ops-base]:not([data-ui-palette='black-gold']){
+/* 深色主色跟随主题调色（原写死蓝覆盖所有主题点缀色，仅蓝系保留提亮） */
+html.ui-theme.dark[data-ops-base]:is([data-ui-palette='ios'],[data-ui-palette='glacier']){
   --brand:#2f7cf6; --brand-foreground:#ffffff; --primary:#2f7cf6; --primary-foreground:#ffffff}
 /* 氛围层深色版：减噪、提纯、光从顶部来，不在底部积泥 */
 html.ui-theme.dark[data-ops-base='ambient'] .ops-shell{
@@ -3244,3 +3245,185 @@ html.ui-theme.dark[data-ops-base='ambient'] .ops-shell{
     radial-gradient(48rem 30rem at 58% 114%, color-mix(in srgb,var(--ui-accent) 18%,transparent), transparent 62%),
     radial-gradient(32rem 20rem at 98% 72%, color-mix(in srgb,var(--ui-accent) 14%,transparent), transparent 60%),
     linear-gradient(180deg,color-mix(in srgb,var(--ops-base) 86%,#ffffff 6%),var(--ops-base))}
+
+/* ===== 主题风格层（2026-12-24 审计修复：切主题风格丢失）=====
+   根因：设计库主题 token 在 @layer base，ops 氛围层 unlayered 且
+   对所有设计统一面板边框/阴影/顶栏胶囊，brutal/base 甚至无覆盖，
+   切波普只换 accent 色，圆角/边框/阴影/按钮全是原样。
+   修法：本层置于文件末尾，按 data-ui-design 给全套风格变量
+   （圆角/边框宽色/卡片与按钮阴影/顶栏形态/标题字重/卡片密度），
+   再由通用规则落到卡片/侧栏/顶栏/按钮/输入框/徽章/导航。
+   字体由主题包派生（data-ui-font / data-ui-heading-font），
+   装饰由 data-ui-decoration 决定底纹，动效性格由 data-ui-motion。 */
+
+/* --- 字体栈：主题包字体全覆盖（自托管 Geist/Manrope/Plex，
+       其余走系统衬线/无衬线栈，风格可辨、零网络请求）--- */
+html.ui-theme[data-ui-font='system']{--ui-font-sans:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei UI','Microsoft YaHei','Noto Sans CJK SC',sans-serif}
+html.ui-theme[data-ui-font='geist']{--ui-font-sans:'Geist Variable','PingFang SC','Hiragino Sans GB','Microsoft YaHei UI','Microsoft YaHei','Noto Sans CJK SC',sans-serif}
+html.ui-theme[data-ui-font='manrope']{--ui-font-sans:'Manrope Variable','PingFang SC','Hiragino Sans GB','Microsoft YaHei UI','Microsoft YaHei','Noto Sans CJK SC',sans-serif}
+html.ui-theme[data-ui-font='noto-sans']{--ui-font-sans:'Noto Sans SC','Source Han Sans SC','PingFang SC','Microsoft YaHei UI','Microsoft YaHei',sans-serif}
+html.ui-theme[data-ui-font='noto-serif']{--ui-font-sans:'Noto Serif SC','Source Han Serif SC','Songti SC','STZhongsong','SimSun',serif}
+html.ui-theme[data-ui-font='wenkai']{--ui-font-sans:'LXGW WenKai','Kaiti SC','KaiTi','Noto Serif SC','Songti SC',serif}
+html.ui-theme[data-ui-font='space-grotesk']{--ui-font-sans:'Space Grotesk','Geist Variable','PingFang SC','Microsoft YaHei UI','Microsoft YaHei',sans-serif}
+html.ui-theme[data-ui-font='fraunces']{--ui-font-sans:'Fraunces','Georgia','Noto Serif SC','Songti SC',serif}
+html.ui-theme[data-ui-font='plex-mono']{--ui-font-sans:'IBM Plex Mono','Geist Mono Variable','PingFang SC','Microsoft YaHei UI',monospace}
+html.ui-theme[data-ui-heading-font='system']{--ui-font-heading:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei UI','Microsoft YaHei',sans-serif}
+html.ui-theme[data-ui-heading-font='geist']{--ui-font-heading:'Geist Variable','PingFang SC','Microsoft YaHei UI','Microsoft YaHei',sans-serif}
+html.ui-theme[data-ui-heading-font='manrope']{--ui-font-heading:'Manrope Variable','PingFang SC','Microsoft YaHei UI','Microsoft YaHei',sans-serif}
+html.ui-theme[data-ui-heading-font='noto-sans']{--ui-font-heading:'Noto Sans SC','Source Han Sans SC','PingFang SC','Microsoft YaHei',sans-serif}
+html.ui-theme[data-ui-heading-font='noto-serif']{--ui-font-heading:'Noto Serif SC','Source Han Serif SC','Songti SC','STZhongsong','SimSun',serif}
+html.ui-theme[data-ui-heading-font='wenkai']{--ui-font-heading:'LXGW WenKai','Kaiti SC','KaiTi','Noto Serif SC',serif}
+html.ui-theme[data-ui-heading-font='space-grotesk']{--ui-font-heading:'Space Grotesk','Geist Variable','PingFang SC','Microsoft YaHei',sans-serif}
+html.ui-theme[data-ui-heading-font='fraunces']{--ui-font-heading:'Fraunces','Georgia','Noto Serif SC','Songti SC',serif}
+html.ui-theme[data-ui-heading-font='plex-mono']{--ui-font-heading:'IBM Plex Mono','Geist Mono Variable','PingFang SC',monospace}
+html.ui-theme{--font-sans:var(--ui-font-sans);--font-heading:var(--ui-font-heading,var(--ui-font-sans))}
+html.ui-theme body{font-family:var(--ui-font-sans)}
+html.ui-theme .ops-shell :is(h1,h2,h3,[data-slot='card-title']){font-family:var(--ui-font-heading,var(--ui-font-sans))}
+
+/* --- 动效性格：crisp 快而利落，soft 慢而柔（用户 .9s 标准为 soft 基准）--- */
+html.ui-theme[data-ui-motion='crisp']{--ops-dur-fast:110ms;--ops-dur-normal:150ms;--ops-dur-slow:220ms;--ops-chart-in-dur:.55s}
+html.ui-theme[data-ui-motion='soft']{--ops-dur-fast:180ms;--ops-dur-normal:260ms;--ops-dur-slow:420ms;--ops-chart-in-dur:.9s}
+
+/* --- 各设计风格变量 --- */
+html.ui-theme{--ops-style-ink:#16181d;--ops-style-card-py:1rem;--ops-style-topbar-blur:blur(18px) saturate(1.7)}
+html.ui-theme.dark{--ops-style-ink:#f2f3f6}
+html.ui-theme[data-ui-design='base']{--ui-radius:6px;--ui-panel-radius:12px;--ui-badge-radius:5px;--ops-badge-radius:5px;
+  --ops-style-border-width:1px;--ops-style-border:var(--ops-base-border);--ops-style-card-shadow:none;
+  --ops-style-button-shadow:none;--ops-style-control-radius:6px;--ops-style-topbar-radius:12px;--ops-style-nav-radius:6px;
+  --ops-style-heading-weight:600;--ops-style-heading-tracking:-.015em;--ops-style-topbar-blur:none}
+html.ui-theme[data-ui-design='ios']{--ui-radius:12px;--ui-panel-radius:20px;--ui-badge-radius:999px;--ops-badge-radius:999px;
+  --ops-style-border-width:1px;--ops-style-border:color-mix(in srgb,#fff 60%,var(--ops-base-border));
+  --ops-style-card-shadow:inset 0 1px 0 color-mix(in srgb,#fff 70%,transparent),0 2px 6px rgba(15,23,42,.04),0 14px 34px -12px rgba(15,35,75,.16);
+  --ops-style-button-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 2px 8px -2px rgba(15,35,75,.22);
+  --ops-style-control-radius:999px;--ops-style-topbar-radius:999px;--ops-style-nav-radius:12px;
+  --ops-style-heading-weight:650;--ops-style-heading-tracking:-.025em}
+html.ui-theme[data-ui-design='glass']{--ui-radius:14px;--ui-panel-radius:22px;--ui-badge-radius:999px;--ops-badge-radius:999px;
+  --ops-style-border-width:1px;--ops-style-border:color-mix(in srgb,#fff 55%,var(--ops-base-border));
+  --ops-style-card-shadow:inset 0 1px 0 color-mix(in srgb,#fff 65%,transparent),inset 0 -1px 0 color-mix(in srgb,var(--foreground) 6%,transparent),0 12px 32px -12px rgba(14,30,54,.18);
+  --ops-style-button-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 2px 8px -2px rgba(14,30,54,.2);
+  --ops-style-control-radius:999px;--ops-style-topbar-radius:999px;--ops-style-nav-radius:14px;
+  --ops-style-heading-weight:600;--ops-style-heading-tracking:-.02em}
+html.ui-theme[data-ui-design='material']{--ui-radius:12px;--ui-panel-radius:20px;--ui-badge-radius:999px;--ops-badge-radius:999px;
+  --ops-style-border-width:1px;--ops-style-border:transparent;
+  --ops-style-card-shadow:0 1px 2px rgba(0,0,0,.08),0 2px 6px 2px rgba(0,0,0,.05);
+  --ops-style-button-shadow:none;--ops-style-control-radius:999px;--ops-style-topbar-radius:24px;--ops-style-nav-radius:999px;
+  --ops-style-heading-weight:550;--ops-style-heading-tracking:-.01em;--ops-style-topbar-blur:none}
+html.ui-theme[data-ui-design='geist']{--ui-radius:6px;--ui-panel-radius:4px;--ui-badge-radius:4px;--ops-badge-radius:4px;
+  --ops-style-border-width:1px;--ops-style-border:color-mix(in srgb,var(--foreground) 26%,transparent);
+  --ops-style-card-shadow:none;--ops-style-button-shadow:none;
+  --ops-style-control-radius:6px;--ops-style-topbar-radius:4px;--ops-style-nav-radius:4px;
+  --ops-style-heading-weight:600;--ops-style-heading-tracking:-.03em;--ops-style-topbar-blur:none;--ops-style-card-py:.875rem}
+html.ui-theme[data-ui-design='carbon']{--ui-radius:0px;--ui-panel-radius:0px;--ui-badge-radius:0px;--ops-badge-radius:0px;
+  --ops-style-border-width:1px;--ops-style-border:color-mix(in srgb,var(--foreground) 32%,transparent);
+  --ops-style-card-shadow:none;--ops-style-button-shadow:none;
+  --ops-style-control-radius:0px;--ops-style-topbar-radius:0px;--ops-style-nav-radius:0px;
+  --ops-style-heading-weight:500;--ops-style-heading-tracking:.01em;--ops-style-topbar-blur:none;--ops-style-card-py:.75rem}
+html.ui-theme[data-ui-design='atelier']{--ui-radius:10px;--ui-panel-radius:18px;--ui-badge-radius:999px;--ops-badge-radius:999px;
+  --ops-style-border-width:1px;--ops-style-border:var(--ops-base-border);
+  --ops-style-card-shadow:0 3px 8px rgba(0,55,112,.04),0 16px 40px -12px rgba(0,55,112,.12);
+  --ops-style-button-shadow:0 2px 6px -1px rgba(0,55,112,.14);
+  --ops-style-control-radius:10px;--ops-style-topbar-radius:18px;--ops-style-nav-radius:10px;
+  --ops-style-heading-weight:600;--ops-style-heading-tracking:-.01em;--ops-style-card-py:1.25rem}
+html.ui-theme[data-ui-design='astryx']{--ui-radius:10px;--ui-panel-radius:16px;--ui-badge-radius:6px;--ops-badge-radius:6px;
+  --ops-style-border-width:1px;--ops-style-border:color-mix(in srgb,var(--ui-accent) 18%,var(--ops-base-border));
+  --ops-style-card-shadow:inset 0 1px 0 color-mix(in srgb,#fff 45%,transparent),0 1px 3px rgba(39,31,26,.06),0 10px 26px -16px rgba(39,31,26,.18);
+  --ops-style-button-shadow:2px 2px 0 color-mix(in srgb,var(--ui-accent) 55%,transparent);
+  --ops-style-control-radius:8px;--ops-style-topbar-radius:16px;--ops-style-nav-radius:8px;
+  --ops-style-heading-weight:700;--ops-style-heading-tracking:.01em;--ops-style-topbar-blur:none;--ops-style-card-py:1.125rem}
+html.ui-theme[data-ui-design='brutal']{--ui-radius:4px;--ui-panel-radius:8px;--ui-badge-radius:4px;--ops-badge-radius:4px;
+  --ops-style-border-width:2px;--ops-style-border:var(--ops-style-ink);
+  --ops-style-card-shadow:4px 4px 0 var(--ops-style-ink);
+  --ops-style-button-shadow:3px 3px 0 var(--ops-style-ink);
+  --ops-style-control-radius:4px;--ops-style-topbar-radius:8px;--ops-style-nav-radius:4px;
+  --ops-style-heading-weight:800;--ops-style-heading-tracking:-.01em;--ops-style-topbar-blur:none}
+html.ui-theme[data-ui-design='nexus']{--ui-radius:6px;--ui-panel-radius:10px;--ui-badge-radius:5px;--ops-badge-radius:5px;
+  --ops-style-border-width:1px;--ops-style-border:var(--ops-base-border);
+  --ops-style-card-shadow:0 1px 2px rgba(32,35,44,.05),0 4px 16px -6px rgba(32,35,44,.08);
+  --ops-style-button-shadow:inset 0 1px 0 rgba(255,255,255,.16);
+  --ops-style-control-radius:6px;--ops-style-topbar-radius:10px;--ops-style-nav-radius:6px;
+  --ops-style-heading-weight:650;--ops-style-heading-tracking:-.015em;--ops-style-topbar-blur:none;--ops-style-card-py:.75rem}
+html.ui-theme[data-ui-design='bento']{--ui-radius:14px;--ui-panel-radius:22px;--ui-badge-radius:999px;--ops-badge-radius:999px;
+  --ops-style-border-width:1px;--ops-style-border:transparent;
+  --ops-style-card-shadow:0 2px 6px rgba(28,25,23,.04),0 14px 30px -10px rgba(28,25,23,.12);
+  --ops-style-button-shadow:0 1px 3px rgba(28,25,23,.1);
+  --ops-style-control-radius:12px;--ops-style-topbar-radius:22px;--ops-style-nav-radius:12px;
+  --ops-style-heading-weight:650;--ops-style-heading-tracking:-.02em;--ops-style-topbar-blur:none;--ops-style-card-py:1.125rem}
+html.ui-theme[data-ui-design='obsidian']{--ui-radius:10px;--ui-panel-radius:16px;--ui-badge-radius:6px;--ops-badge-radius:6px;
+  --ops-style-border-width:1px;--ops-style-border:color-mix(in srgb,var(--ui-accent) 34%,var(--ops-base-border));
+  --ops-style-card-shadow:inset 0 1px 0 color-mix(in srgb,var(--ui-accent) 16%,transparent),0 10px 30px -12px rgba(0,0,0,.4);
+  --ops-style-button-shadow:0 0 0 1px color-mix(in srgb,var(--ui-accent) 26%,transparent);
+  --ops-style-control-radius:8px;--ops-style-topbar-radius:16px;--ops-style-nav-radius:8px;
+  --ops-style-heading-weight:650;--ops-style-heading-tracking:-.01em}
+
+/* --- 通用落点：风格变量进组件（压过氛围统一层）--- */
+html.ui-theme[data-ops-base] .ops-shell [data-slot='card'],
+html.ui-theme.dark[data-ops-base] .ops-shell [data-slot='card']{
+  border:var(--ops-style-border-width) solid var(--ops-style-border);
+  border-radius:var(--ui-panel-radius);box-shadow:var(--ops-style-card-shadow)}
+html.ui-theme:not([data-ui-density='compact']) .ops-shell [data-slot='card']{
+  padding-top:var(--ops-style-card-py);padding-bottom:var(--ops-style-card-py)}
+html.ui-theme[data-ops-base] .ops-workspace-sidebar [data-slot='sidebar-inner'],
+html.ui-theme.dark[data-ops-base] .ops-workspace-sidebar [data-slot='sidebar-inner']{
+  border:var(--ops-style-border-width) solid var(--ops-style-border);
+  border-radius:var(--ui-panel-radius);box-shadow:var(--ops-style-card-shadow)}
+html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header{
+  border-radius:var(--ops-style-topbar-radius);
+  border:var(--ops-style-border-width) solid var(--ops-style-border);
+  backdrop-filter:var(--ops-style-topbar-blur);-webkit-backdrop-filter:var(--ops-style-topbar-blur)}
+html.ui-theme[data-ui-design='brutal'] .ops-shell header.ops-workspace-header,
+html.ui-theme[data-ui-design='geist'] .ops-shell header.ops-workspace-header,
+html.ui-theme[data-ui-design='carbon'] .ops-shell header.ops-workspace-header,
+html.ui-theme[data-ui-design='base'] .ops-shell header.ops-workspace-header{
+  background:var(--ops-panel);box-shadow:var(--ops-style-card-shadow)}
+html.ui-theme .ops-shell [data-slot='button']{
+  border-radius:var(--ops-style-control-radius);box-shadow:var(--ops-style-button-shadow)}
+html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header [data-slot='button']{
+  border-radius:var(--ops-style-control-radius)}
+html.ui-theme[data-ui-button-feel='stamp'] .ops-shell [data-slot='button']:active:not(:disabled){
+  transform:translate(2px,2px);box-shadow:none}
+html.ui-theme[data-ui-button-feel='flat'] .ops-shell [data-slot='button']{box-shadow:none}
+html.ui-theme .ops-shell :is([data-slot='input'],[data-slot='textarea'],[data-slot='select-trigger']){
+  border-radius:var(--ops-style-control-radius);
+  border-width:var(--ops-style-border-width);border-color:var(--ops-style-border)}
+html.ui-theme[data-ui-design='carbon'] .ops-shell :is([data-slot='input'],[data-slot='textarea'],[data-slot='select-trigger']){
+  border-top-color:transparent;border-left-color:transparent;border-right-color:transparent}
+html.ui-theme .ops-shell [data-slot='badge']{border-radius:var(--ops-badge-radius)}
+html.ui-theme .ops-shell :is(.ops-navigation-link,.ops-navigation-sublink){
+  border-radius:var(--ops-style-nav-radius)}
+html.ui-theme .ops-shell :is(h1,h2,[data-slot='card-title']){
+  font-weight:var(--ops-style-heading-weight);letter-spacing:var(--ops-style-heading-tracking)}
+html.ui-theme[data-ui-design='brutal'] .ops-shell .ops-navigation-link[data-active='true']{
+  background:var(--ui-accent-soft);box-shadow:inset 0 0 0 2px var(--ops-style-ink)}
+html.ui-theme[data-ui-design='carbon'] .ops-shell :is(h1,h2){text-transform:uppercase}
+
+/* --- 装饰底纹：扁平系去氛围光晕，网格/网点按装饰层 --- */
+html.ui-theme[data-ui-design='brutal'][data-ops-base='ambient'] .ops-shell,
+html.ui-theme[data-ui-design='geist'][data-ops-base='ambient'] .ops-shell,
+html.ui-theme[data-ui-design='carbon'][data-ops-base='ambient'] .ops-shell,
+html.ui-theme[data-ui-design='base'][data-ops-base='ambient'] .ops-shell,
+html.ui-theme[data-ui-design='nexus'][data-ops-base='ambient'] .ops-shell{
+  background:var(--ops-base)}
+html.ui-theme[data-ui-decoration='grid'][data-ops-base='ambient'] .ops-shell{
+  background:
+    linear-gradient(color-mix(in srgb,var(--foreground) 5%,transparent) 1px,transparent 1px),
+    linear-gradient(90deg,color-mix(in srgb,var(--foreground) 5%,transparent) 1px,transparent 1px),
+    var(--ops-base);
+  background-size:80px 80px,80px 80px,auto}
+html.ui-theme[data-ui-decoration='halftone'][data-ops-base='ambient'] .ops-shell{
+  background:
+    radial-gradient(color-mix(in srgb,var(--foreground) 14%,transparent) 1.2px,transparent 1.3px),
+    var(--ops-base);
+  background-size:14px 14px,auto}
+/* 旧卡片规则特异性高（:root:not()×4），不与之拼选择器：
+   把其消费的变量改指风格变量，全站旧落点自动跟随主题。 */
+html.ui-theme[data-ui-design],
+html.ui-theme.dark[data-ui-design][data-ops-base]{
+  --ops-surface-border:var(--ops-style-border);
+  --ops-surface-border-hover:var(--ops-style-border);
+  --ops-shadow-surface:var(--ops-style-card-shadow);
+  --ops-shadow-surface-hover:var(--ops-style-card-shadow);
+  --ops-shadow-control:var(--ops-style-button-shadow)}
+html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header [data-slot='button']:not(.bg-brand),
+html.ui-theme.dark[data-ops-base] .ops-shell header.ops-workspace-header [data-slot='button']:not(.bg-brand){
+  border:var(--ops-style-border-width) solid var(--ops-style-border);
+  box-shadow:var(--ops-style-button-shadow)}

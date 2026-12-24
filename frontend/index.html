@@ -1,6 +1,6 @@
 <!-- OPS | Self-hosted API Gateway Operations -->
 <!doctype html>
-<html lang="zh-CN" class="ui-theme" data-ui-design="ios" data-ui-material="liquid" data-ui-palette="ios" data-ui-pack="liquid" data-ui-font="geist" data-ui-font-size="16" data-ui-mode="light">
+<html lang="zh-CN" class="ui-theme" data-ui-design="ios" data-ui-material="liquid" data-ui-palette="ios" data-ui-pack="liquid" data-ui-font="system" data-ui-heading-font="system" data-ui-font-size="16" data-ui-mode="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -17,8 +17,10 @@
           var p = localStorage.getItem('ohlao_ops_ui_palette_v1') || 'ios';
           var pk = localStorage.getItem('ohlao_ops_ui_pack_v1') || (d === 'ios' && p === 'ios' ? 'liquid' : '');
           var den = localStorage.getItem('ohlao_ops_ui_density_v1') || 'comfortable';
-          var rawF = localStorage.getItem('ohlao_ops_ui_font_v1') || 'geist';
+          var rawF = localStorage.getItem('ohlao_ops_ui_font_v1') || 'system';
           var f = fontAlias[rawF] || rawF;
+          var rawHf = localStorage.getItem('ohlao_ops_ui_heading_font_v1') || rawF;
+          var hf = fontAlias[rawHf] || rawHf;
           var rawFs = localStorage.getItem('ohlao_ops_ui_font_size_v1');
           var fsMap = { sm: 14, md: 16, lg: 17, xl: 18 };
           var fsNum = rawFs == null || rawFs === ''
@@ -33,6 +35,7 @@
           if (pk) root.dataset.uiPack = pk; else delete root.dataset.uiPack;
           root.dataset.uiDensity = den;
           root.dataset.uiFont = f;
+          root.dataset.uiHeadingFont = hf;
           root.dataset.uiFontSize = String(fsNum);
           root.style.setProperty('--ops-root-font-size', fsNum + 'px');
           root.dataset.uiMode = dark ? 'dark' : 'light';
