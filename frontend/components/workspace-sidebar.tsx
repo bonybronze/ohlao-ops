@@ -299,7 +299,7 @@ export function WorkspaceSidebar() {
           {isUnconfigured ? (
             <div className="mx-1 rounded-lg border border-dashed border-border/80 bg-muted/25 p-2.5 ops-text-2xs leading-relaxed text-muted-foreground group-data-[collapsible=icon]:hidden">
               <p className="font-medium text-foreground">纯上游监控模式</p>
-              <p className="mt-0.5">接入 Sub2API 或 NewAPI 主站后自动解锁实时监控、智能调控、经营分析与日结。</p>
+              <p className="mt-0.5">接入主站解锁监控、调控、分析与日结。</p>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 <Button
                   type="button"

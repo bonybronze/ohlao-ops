@@ -353,7 +353,7 @@ export default function AnalysisPage() {
             {analysisRange === "today" ? (
               <span
                 className="inline-flex items-center gap-1.5 text-[11.5px] text-muted-foreground"
-                title="实时数据随请求持续变化，不含外购号池/月度分摊成本；正式入账请切换到历史日期或财务核账"
+                title="实时口径，不含外购/分摊；入账看历史/核账。"
               >
                 <span className="size-1.5 rounded-full bg-muted-foreground/65" aria-hidden="true" />
                 实时估值（未含外购分摊）

@@ -94,7 +94,7 @@ export function ChangeBadge({
 }
 
 const CN_MODEL_1TO1_HINT =
-  "国产大模型默认按人民币面值 1:1 计入平台额度核验（例如 ¥2/¥8 直接记为 2/8），不按外汇牌价折算美元"
+  "国产模型按人民币面值 1:1 核验，不折美元。"
 
 function StandardPriceBlock({ offer }: { offer: EnrichedUpstreamModelOffer }) {
   const std = formatStandardOfferPrice(offer)
@@ -613,7 +613,7 @@ export function AggregatedModelsTable({
                       <div className="border-t border-border/60 bg-background/60 px-4 py-3">
                         <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                           <span>
-                            <strong className="font-mono text-foreground">{item.model_name}</strong> 上游标准价对照与分组倍率对比（未单标 = 默认官价，偏离官价自动标红）
+                            <strong className="font-mono text-foreground">{item.model_name}</strong> 标准价与倍率对比，偏离官价标红。
                           </span>
                           {refSummary.hasRef ? (
                             <span className="font-mono text-foreground">

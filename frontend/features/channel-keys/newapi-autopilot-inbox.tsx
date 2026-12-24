@@ -140,7 +140,7 @@ export function NewAPIAutopilotInbox({
 
         {pending.length === 0 ? (
           <p className="text-muted-foreground">
-            暂无待处理的倒挂、高报错率或停用恢复建议。点击「立即巡检」扫描全部 NewAPI 渠道。
+            暂无待办，点「立即巡检」扫描。
           </p>
         ) : (
           <div className="space-y-1.5">

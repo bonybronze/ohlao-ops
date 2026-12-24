@@ -99,32 +99,32 @@ export function policyModeExplanation(policy: OHLaoAutopilotPolicy): { tone: "mu
   if (!policy.enabled && !rg) {
     return {
       tone: "muted",
-      text: "全站自动写入已关闭：仅周期扫描并生成待办建议，绝不会自动修改任何 Sub2API 账号、优先级或分组。",
+      text: "自动写入已关闭，仅生成待办建议。",
     }
   }
   if (!policy.enabled && rg) {
     return {
       tone: "brand",
-      text: "仅「倍率守卫倒挂止损」独立生效中：发生确认倒挂时自动将亏损账号移出对应分组，恢复后自动回组；其余调控规则仅生成待办建议。",
+      text: "仅倍率守卫止损生效，其余仅建议。",
     }
   }
   if (policy.mode === "observe") {
     return {
       tone: rg ? "brand" : "muted",
       text: rg
-        ? "倍率守卫独立止损生效中；其余智能调控处于演练建议模式，仅生成亏损、低毛利、上游涨价与单点风险提示。"
-        : "演练建议模式，仅生成亏损、低毛利、上游涨价与单点风险提示，未自动执行变更。",
+        ? "倍率守卫止损中；其余仅提示。"
+        : "演练模式，仅提示不执行。",
     }
   }
   if (policy.mode === "stop_loss") {
     return {
       tone: "brand",
-      text: `T0 自动止损生效中，${rg ? "倍率守卫自动移出已开启，" : "倍率守卫自动移出已关闭，"}上游失效与策略成本亏损按已开启规则处理，10 分钟上限 ${policy.blast_radius_max_per_10m} 次。客户样本亏损、低毛利与涨价当前仅提示。`,
+      text: `T0 止损中（倍率守卫${rg ? "开" : "关"}），10m 上限 ${policy.blast_radius_max_per_10m} 次；样本亏损/涨价仅提示。`,
     }
   }
   return {
     tone: "warning",
-    text: `T1 自动止损 + 补位生效中，亏损或失效源按已开启规则处理，独立上游不足 ${policy.min_unique_providers} 家时从已核准预备池补位，10 分钟上限 ${policy.blast_radius_max_per_10m} 次。客户样本毛利与涨价当前仅提示。`,
+    text: `T1 止损+补位中（厂商≥${policy.min_unique_providers}，10m 上限 ${policy.blast_radius_max_per_10m} 次）；样本毛利/涨价仅提示。`,
   }
 }
 
@@ -199,7 +199,7 @@ export function AutopilotRulesPanel({
   const explain = blastRadiusTripped
     ? {
         tone: "warning" as const,
-        text: "自动写入已冻结：存在结果待核对的操作，或已达到 10 分钟操作上限。请查看执行审计；未核对前不会继续自动调控。",
+        text: "自动写入已冻结，核对审计后恢复。",
       }
     : policyModeExplanation(policyDraft)
 
@@ -497,10 +497,10 @@ export function AutopilotRulesPanel({
         >
           <span>{explain.text}</span>
           {policyDirty ? (
-            <span className="shrink-0 font-medium text-brand">数值护栏参数已修改，点击「保存参数」生效（开关类即点即存）</span>
+            <span className="shrink-0 font-medium text-brand">参数已改，保存后生效</span>
           ) : (
             <span className="shrink-0 text-muted-foreground">
-              开关切换即时生效 · 裁决优先级：人工锁定分组 ＞ ①倒挂止损 ＞ ②故障避险 ＞ ③成本提权 ＞ ④容灾补位
+              即时生效 · 人工锁 ＞ ①止损 ＞ ②避险 ＞ ③提权 ＞ ④补位
             </span>
           )}
         </div>
@@ -528,7 +528,7 @@ export function AutopilotRulesPanel({
                 </Badge>
               </div>
               <p className="text-xs text-muted-foreground">
-                上游成本高于我方卖价时，自动移出亏损账号，或在缺号时按上限自动加价保供。
+                倒挂移出亏损号；缺号加价保供。
               </p>
               <div className="space-y-2 pt-0.5 text-xs">
                 <div className="flex items-center justify-between gap-2">
@@ -644,7 +644,7 @@ export function AutopilotRulesPanel({
                 </Badge>
               </div>
               <p className="text-xs text-muted-foreground">
-                按近 1m/15m 报错率与慢首字自动降权或临停故障源，恢复后自动回池（优先级高于成本提权）。
+                报错/慢首字自动降权临停，恢复回池。
               </p>
               <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                 <Segmented
@@ -714,7 +714,7 @@ export function AutopilotRulesPanel({
                 </Badge>
               </div>
               <p className="text-xs text-muted-foreground">
-                按折后成本将便宜号排到前面（尊重分组人工锁），并监控真实客户请求毛利偏差。
+                便宜号优先（尊重人工锁），监控毛利。
               </p>
               <div className="space-y-1.5 pt-0.5 text-xs">
                 <label className="flex cursor-pointer items-center gap-2">
@@ -773,7 +773,7 @@ export function AutopilotRulesPanel({
                 </Badge>
               </div>
               <p className="text-xs text-muted-foreground">
-                防止分组只剩单一上游供应商断流；限制 10 分钟内最大自动写入次数以控制爆炸半径。
+                防单点断流；限制自动写入频次。
               </p>
               <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-xs">
                 <label className="flex cursor-pointer items-center gap-2">

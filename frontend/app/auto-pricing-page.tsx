@@ -320,7 +320,7 @@ export function AutoPricingPage({ embedded = false }: { embedded?: boolean } = {
       <div className="space-y-4">
         <InstanceDataNotice
           title="自动调价保供仅作用于 Sub2API 主站"
-          detail="当前处于副站实例视图，为防止跨实例误修改主站分组倍率与调价策略，已隔离主站自动调价。请切回「Sub2API 主站」查看。"
+          detail="副站视图已隔离，切回主站查看。"
         />
       </div>
     )

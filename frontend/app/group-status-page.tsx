@@ -96,7 +96,7 @@ export default function GroupStatusPage() {
       <div className="space-y-4">
         <Sub2APIRequiredNotice
           feature="分组状态监控"
-          description="分组状态与时段健康柱依赖 Sub2API 主站遥测与账号调度数据，接入主站后即可查看各分组实时运行态势。"
+          description="接入主站后查看分组实时态势。"
         />
       </div>
     )

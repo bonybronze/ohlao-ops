@@ -532,7 +532,7 @@ export function RechargeLedgerView({
             <CardHeader className="flex flex-row items-start justify-between gap-3 px-4 py-3">
               <div>
                 <CardTitle className="text-sm font-semibold">渠道期间资金核对</CardTitle>
-                <p className="mt-1 text-xs text-muted-foreground">按「区间充值 - 区间消耗」看资金流；默认仅列活跃渠道（余额 &lt; -$0.50 才记为倒挂）。</p>
+                <p className="mt-1 text-xs text-muted-foreground">区间充值−消耗；默认仅活跃渠道。</p>
               </div>
               <Badge variant="outline" className={attentionRows.length > 0 ? "shrink-0 border-warning/30 text-warning" : "shrink-0 border-success/30 text-success"}>
                 {attentionRows.length > 0 ? `待处理 ${attentionRows.length}` : "全部正常"}
