@@ -85,8 +85,8 @@ export const MultiplierChanges = memo(function MultiplierChanges() {
   return (
     <>
       <Card className="ops-surface ops-card-motion flex h-full min-h-0 flex-col overflow-hidden ops-panel-radius border py-0">
-        <CardHeader className="flex min-h-12 shrink-0 flex-row items-center justify-between px-5 pb-2.5 pt-3.5">
-          <CardTitle className="text-[0.875rem] font-semibold tracking-[-0.015em]">{"最近倍率变动"}</CardTitle>
+        <CardHeader className="flex min-h-10 shrink-0 flex-row items-center justify-between px-5 pb-2 pt-1">
+          <CardTitle className="text-[0.9375rem] font-semibold tracking-[-0.015em]">{"最近倍率变动"}</CardTitle>
           <div className="flex items-center gap-2">
             <span className="text-xs text-muted-foreground tabular-nums">{items.length > 0 ? `${items.length} 条` : ""}</span>
             <Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground" onClick={openDetail}>
@@ -192,7 +192,7 @@ const MultiplierChangeRow = memo(function MultiplierChangeRow({
   const showTypeSuffix = Boolean(chType) && !channelNameContainsType(ch?.name, chType)
 
   return (
-    <li className={cn("flex items-start gap-2.5 sm:gap-3", compact ? "px-4 py-3" : "px-4 py-3.5 sm:px-6")}>
+    <li className={cn("flex items-start gap-2.5 sm:gap-3", compact ? "px-4 py-2.5" : "px-4 py-2.5 sm:px-5")}>
       <div className="flex flex-col items-center gap-0.5 pt-1">
         <span className={cn("size-2 rounded-full", isUp ? "bg-danger" : "bg-success")} />
       </div>

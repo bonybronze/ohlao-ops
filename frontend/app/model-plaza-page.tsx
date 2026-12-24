@@ -1217,7 +1217,7 @@ export function ModelPlazaPage() {
                       {secondaryFilterCount > 0 ? (
                         <Badge
                           variant="default"
-                          className="h-4 min-w-4 rounded-full px-1 text-[0.65rem] leading-none"
+                          className="h-4 min-w-4 ops-badge-radius px-1 ops-text-2xs leading-none"
                         >
                           {secondaryFilterCount}
                         </Badge>

@@ -84,7 +84,7 @@ export function OwnedPoolFinancePanel({
           <div className="min-w-0 flex-1 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-[13.5px] font-medium tracking-[-0.01em] text-foreground">自建号池分析</span>
-              <span className="rounded-full border border-border/75 bg-muted/35 px-2 py-0.5 font-mono ops-text-2xs text-muted-foreground tabular-nums">
+              <span className="ops-badge-radius border border-border/75 bg-muted/35 px-2 py-0.5 font-mono ops-text-2xs text-muted-foreground tabular-nums">
                 {rangeLabel} / {sites.length} 个号池
               </span>
               <span className="hidden text-[11.5px] text-muted-foreground md:inline">

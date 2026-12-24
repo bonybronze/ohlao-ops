@@ -1260,7 +1260,7 @@ export function MediaPricingCalculatorDialog({
                     key={candidate.id}
                     type="button"
                     className={cn(
-                      "rounded-full border px-2 py-0.5 transition-colors",
+                      "ops-radius border px-2 py-0.5 transition-colors",
                       candidate.id === activeProfile?.id
                         ? "border-primary bg-primary/10 font-medium text-primary"
                         : "border-border text-muted-foreground hover:border-primary/60 hover:text-foreground",

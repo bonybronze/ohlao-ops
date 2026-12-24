@@ -59,6 +59,12 @@ describe('visual weight token ladder', () => {
     expect(globalsCss).not.toContain('filter:brightness(1.06)')
     expect(globalsCss).not.toContain('inset 0 1px 0 rgba(255, 255, 255, 0.72)')
     expect(globalsCss).toContain("[data-slot='button']:not([data-variant='ghost']):not([data-variant='link'])")
+    expect(globalsCss).toContain('--text-xs: 0.8125rem;')
+    expect(globalsCss).toContain('--text-sm: 0.9375rem;')
+    expect(globalsCss).toContain('--ops-radius-inner:max(0px,calc(var(--ops-radius-panel) - 6px))')
+    expect(globalsCss).toContain('--ops-style-control-radius:8px;--ops-style-topbar-radius:16px;--ops-style-nav-radius:8px')
+    expect(globalsCss).not.toContain('--ops-style-control-radius:999px')
+    expect(globalsCss).not.toContain('min(var(--ops-radius-control),8px)')
   })
 
   it('keeps solid status pills on solid tokens (white text contrast)', () => {

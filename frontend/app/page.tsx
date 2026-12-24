@@ -111,7 +111,7 @@ function MainInstanceHome() {
           <HomeHealthSummary embedded accounts={schedulerAccounts} loading={scheduler.loading} />
         )}
       </div>
-      <div className="grid grid-cols-1 items-stretch gap-3 lg:h-[404px] lg:grid-cols-5">
+      <div className="grid grid-cols-1 items-stretch gap-3 lg:h-[448px] lg:grid-cols-5">
         <div className="flex min-h-0 min-w-0 flex-col lg:col-span-3"><BalanceOverview /></div>
         <div className="flex min-h-0 min-w-0 flex-col lg:col-span-2"><MultiplierChanges /></div>
       </div>

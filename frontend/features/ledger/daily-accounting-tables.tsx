@@ -216,7 +216,7 @@ export function ClosedClosuresTableCard({
                     {!raw ? (
                       <Badge
                         variant={frozenRaw ? "warning" : "outline"}
-                        className="mt-1.5 rounded-full px-2 py-[2px]"
+                        className="mt-1.5 ops-badge-radius px-2 py-[2px]"
                       >
                         <span
                           className={cn(

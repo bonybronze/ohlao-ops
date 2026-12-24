@@ -490,7 +490,7 @@ export function ChannelKeysTableCard({
           className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-2 border-b border-brand/25 bg-brand/[0.06] px-4 py-2 backdrop-blur-xs animate-in fade-in-0 slide-in-from-top-1 duration-[var(--ops-dur-fast)] dark:bg-brand/[0.12]"
         >
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="inline-flex items-center rounded-full bg-brand/15 px-2 py-0.5 font-medium text-brand tabular-nums">
+            <span className="inline-flex items-center ops-badge-radius bg-brand/15 px-2 py-0.5 font-medium text-brand tabular-nums">
               已选 {selectedVisibleItems.length} 项
             </span>
             <span className="text-muted-foreground tabular-nums">
@@ -817,7 +817,7 @@ export function ChannelKeysTableCard({
                                   item.suggested_newapi_channel &&
                                   onQuickClaimNewAPI?.(item, item.suggested_newapi_channel.id)
                                 }
-                                className="inline-flex items-center gap-1 rounded-full border border-brand/35 bg-brand/10 px-2 py-0.5 text-[0.7rem] font-medium text-brand transition-colors hover:bg-brand/15 disabled:opacity-60"
+                                className="inline-flex items-center gap-1 ops-badge-radius border border-brand/35 bg-brand/10 px-2 py-0.5 text-xs font-medium text-brand transition-colors hover:bg-brand/15 disabled:opacity-60"
                               >
                                 {claimingNewAPIKeyID === item.id ? (
                                   <Loader2 className="size-2.5 animate-spin" />

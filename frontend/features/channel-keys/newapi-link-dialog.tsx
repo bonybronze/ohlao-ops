@@ -367,7 +367,7 @@ export function NewAPILinkDialog({
                                 <span className="font-mono font-semibold text-foreground tabular-nums">#{ch.id}</span>
                                 <span className="truncate font-medium text-foreground">{ch.name || `渠道 #${ch.id}`}</span>
                                 {ch.same_domain ? (
-                                  <span className="rounded-full bg-brand/15 px-1.5 py-0.5 text-[0.65rem] font-medium text-brand">
+                                  <span className="ops-badge-radius bg-brand/15 px-1.5 py-0.5 ops-text-2xs font-medium text-brand">
                                     同域名推荐
                                   </span>
                                 ) : null}
@@ -497,7 +497,7 @@ export function NewAPILinkDialog({
                           disabled={!canWrite || busyAction != null}
                           onClick={() => togglePushGroup(g)}
                           className={cn(
-                            "rounded-full border px-2 py-0.5 text-[0.72rem] transition-colors",
+                            "ops-radius border px-2 py-0.5 ops-text-2xs transition-colors",
                             active
                               ? "border-brand/50 bg-brand/15 font-medium text-brand"
                               : "border-border/70 bg-muted/40 text-muted-foreground hover:text-foreground",

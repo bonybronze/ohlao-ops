@@ -630,21 +630,29 @@ export const UiLiveSpreadChart = memo(function UiLiveSpreadChart({
     if (points.length === 1) {
       return [{ x: PAD.l + plotW / 2, label: points[0].label }]
     }
-    const minSlotPx = 88
-    const maxLabels = Math.max(2, Math.min(8, Math.floor(plotW / minSlotPx) + 1))
+    const minMidGap = 92
+    const minEdgeGap = 118
+    const maxLabels = Math.max(2, Math.min(7, Math.floor(plotW / minMidGap) + 1))
     const step = Math.max(1, Math.ceil((points.length - 1) / (maxLabels - 1)))
     const lastX = PAD.l + plotW
     const items: Array<{ x: number; label: string }> = []
     for (let i = 0; i < points.length; i += 1) {
       const x = PAD.l + (i / (points.length - 1)) * plotW
       const isLast = i === points.length - 1
-      const prevX = items.length > 0 ? items[items.length - 1].x : -Infinity
+      if (i === 0) {
+        items.push({ x, label: points[i].label })
+        continue
+      }
       if (isLast) {
-        if (items.length > 1 && lastX - prevX < minSlotPx * 0.85) {
+        while (items.length > 1 && lastX - items[items.length - 1].x < minEdgeGap) {
           items.pop()
         }
         items.push({ x, label: points[i].label })
-      } else if (i % step === 0 && x - prevX >= minSlotPx * 0.85) {
+        continue
+      }
+      const prevX = items[items.length - 1].x
+      const requiredPrevGap = items.length === 1 ? minEdgeGap : minMidGap
+      if (i % step === 0 && x - prevX >= requiredPrevGap && lastX - x >= minEdgeGap) {
         items.push({ x, label: points[i].label })
       }
     }
@@ -800,7 +808,7 @@ export const UiLiveSpreadChart = memo(function UiLiveSpreadChart({
                       x={0}
                       y={y + 3.5}
                       textAnchor="start"
-                      fontSize="11"
+                      fontSize="12"
                       fontFamily="var(--font-mono, monospace)"
                       fill="var(--muted-foreground)"
                     >
@@ -820,7 +828,7 @@ export const UiLiveSpreadChart = memo(function UiLiveSpreadChart({
                         x={svgW}
                         y={y + 3.5}
                         textAnchor="end"
-                        fontSize="10.5"
+                        fontSize="12"
                         fontFamily="var(--font-mono, monospace)"
                         fill="var(--muted-foreground)"
                         opacity="0.8"
@@ -984,7 +992,7 @@ export const UiLiveSpreadChart = memo(function UiLiveSpreadChart({
                         ? "end"
                         : "middle"
                   }
-                  fontSize="11"
+                  fontSize="12"
                   fontFamily="var(--font-mono, monospace)"
                   fill="var(--muted-foreground)"
                 >

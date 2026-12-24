@@ -854,7 +854,7 @@ export function AccountRateGuardControl({
   return (
     <label
       className={cn(
-        "flex h-7 items-center gap-1.5 rounded-md border border-border/70 bg-background/70 px-2 text-xs",
+        "flex h-7 items-center gap-1.5 ops-radius border border-border/70 bg-background/70 px-2.5 text-xs",
         compact && "px-1.5",
         account.rate_guard_exempt ? "border-primary/30 text-primary" : "text-muted-foreground",
         (disabled || saving) && "opacity-60",

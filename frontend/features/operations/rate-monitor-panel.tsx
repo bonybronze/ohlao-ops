@@ -564,7 +564,7 @@ export function GroupRateMonitorPanel({
                           ) : null}
                         </TableCell>
                         <TableCell className="whitespace-normal">
-                          <span className={cn("inline-block rounded-full px-2 py-0.5 font-mono text-xs", rateEntryMarginToneClass(entry))}>
+                          <span className={cn("inline-block ops-badge-radius px-2 py-0.5 font-mono text-xs", rateEntryMarginToneClass(entry))}>
                             {formatMargin(entry.margin)}
                           </span>
                           {entry.channel_discount_rate != null && Math.abs(entry.channel_discount_rate - 1) > 0.0001 && entry.effective_margin != null ? (
@@ -789,7 +789,7 @@ function RateGroupPrimaryStatusChip({ group }: { group: GroupRateMonitorCard }) 
     )
   }
   return (
-    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-success/10 px-2 py-0.5 text-xs font-medium text-success">
+    <span className="inline-flex shrink-0 items-center gap-1 ops-badge-radius bg-success/10 px-2 py-0.5 text-xs font-medium text-success">
       <span className="size-1.5 rounded-full bg-success" aria-hidden="true" />
       正常
     </span>

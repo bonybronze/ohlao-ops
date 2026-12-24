@@ -221,7 +221,7 @@ export function ResourceRingGaugeCard({
       surface="bento"
       feel="fluid"
       className={cn(
-        "rounded-lg bg-muted/25",
+        "ops-inner-radius bg-muted/25",
         tone === "danger"
           ? "text-danger"
           : tone === "warning"
@@ -232,12 +232,12 @@ export function ResourceRingGaugeCard({
       )}
       innerClassName="flex items-center justify-between gap-2 px-2.5 py-2"
     >
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1" title={`${label} ${valueText}（剩余 ${(100 - safePct).toFixed(1)}%）`}>
         <p className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
-          <Icon className="size-3 shrink-0" />
+          <Icon className="size-3.5 shrink-0" />
           <span className="truncate">{label}</span>
         </p>
-        <p className="mt-1 whitespace-nowrap font-mono text-[13px] font-bold leading-tight tabular-nums">{valueText}</p>
+        <p className="mt-1 whitespace-nowrap font-mono text-sm font-bold leading-tight tabular-nums">{valueText}</p>
       </div>
       <UiKineticRing
         feel="fluid"
@@ -246,12 +246,12 @@ export function ResourceRingGaugeCard({
         centerValue={`${Math.round(safePct)}`}
         centerSub=""
         className={cn(
-          "w-9 shrink-0 gap-0",
+          "pointer-events-none w-10 shrink-0 gap-0 select-none",
           "[&_.ui-kring-legend]:hidden",
-          "[&_.ui-kring-visual]:size-9 [&_.ui-kring-visual]:shrink-0",
+          "[&_.ui-kring-visual]:size-10 [&_.ui-kring-visual]:shrink-0",
           "[&_.ui-kring-center]:p-0",
           "[&_.ui-kring-center>span]:hidden",
-          "[&_.ui-kring-center-val]:mt-0 [&_.ui-kring-center-val]:text-[11px] [&_.ui-kring-center-val]:font-semibold",
+          "[&_.ui-kring-center-val]:mt-0 [&_.ui-kring-center-val]:text-xs [&_.ui-kring-center-val]:font-semibold [&_.ui-kring-center-val]:text-foreground",
         )}
       />
     </UiCraftCard>
@@ -306,7 +306,7 @@ export function Pill({
   tone?: "default" | "success" | "warning" | "danger"
 }) {
   return (
-    <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1", tonePill(tone))}>
+    <span className={cn("inline-flex items-center gap-1.5 ops-badge-radius border px-2.5 py-1", tonePill(tone))}>
       <Icon className="size-3.5" />
       {label}
     </span>

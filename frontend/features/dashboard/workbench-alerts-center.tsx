@@ -269,13 +269,13 @@ export const WorkbenchAlertsCenter = memo(function WorkbenchAlertsCenter({
               告警与急需处理
             </span>
             {criticalCount > 0 ? (
-              <span className="ops-status-solid-danger inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 font-semibold tabular-nums shadow-sm">
+              <span className="ops-status-solid-danger inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap ops-badge-radius px-2 py-0.5 font-semibold tabular-nums shadow-sm">
                 <span className="size-1.5 rounded-full bg-white" aria-hidden="true" />
                 急需处理 {criticalCount}
               </span>
             ) : null}
             {warningCount > 0 ? (
-              <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--ops-status-warning-border)] bg-[var(--ops-status-warning-bg)] px-2 py-0.5 font-semibold text-[var(--ops-status-warning-fg)] tabular-nums">
+              <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap ops-badge-radius border border-[var(--ops-status-warning-border)] bg-[var(--ops-status-warning-bg)] px-2 py-0.5 font-semibold text-[var(--ops-status-warning-fg)] tabular-nums">
                 <span className="size-1.5 rounded-full bg-[var(--ops-status-warning-solid)]" aria-hidden="true" />
                 预警 {warningCount}
               </span>
@@ -289,7 +289,7 @@ export const WorkbenchAlertsCenter = memo(function WorkbenchAlertsCenter({
                   key={item.id}
                   to={item.to}
                   title={item.title}
-                  className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-border/70 bg-card px-2 py-0.5 text-xs text-muted-foreground tabular-nums transition-colors hover:border-[var(--ops-state-hover-border)] hover:bg-[var(--ops-state-hover)] hover:text-foreground"
+                  className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap ops-badge-radius border border-border/70 bg-card px-2 py-0.5 text-xs text-muted-foreground tabular-nums transition-colors hover:border-[var(--ops-state-hover-border)] hover:bg-[var(--ops-state-hover)] hover:text-foreground"
                 >
                   <span>{item.category}</span>
                   <span
@@ -310,7 +310,7 @@ export const WorkbenchAlertsCenter = memo(function WorkbenchAlertsCenter({
             type="button"
             aria-expanded={expanded}
             onClick={() => setExpanded((prev) => !prev)}
-            className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-border/70 bg-card px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-[var(--ops-state-hover)] hover:text-foreground"
+            className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 ops-radius border border-border/70 bg-card px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-[var(--ops-state-hover)] hover:text-foreground"
           >
             {expanded ? (
               <>

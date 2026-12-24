@@ -93,7 +93,7 @@ export function PricingChannelCardsGrid({
   onSelectChannel,
 }: PricingChannelCardsGridProps) {
   return (
-    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+    <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 2xl:grid-cols-3">
       {channels.map((ch) => {
         const meta = statusMeta(ch.health_status)
         const mono = channelMonogram(ch.channel_name)
@@ -179,7 +179,7 @@ export function PricingChannelCardsGrid({
                 </p>
               ) : null}
 
-              <div className="grid grid-cols-2 divide-x divide-border/70 rounded-[8px] border border-border/60 bg-muted/35 p-3 dark:border-white/[0.06] dark:bg-white/[0.03]">
+              <div className="grid grid-cols-2 divide-x divide-border/70 ops-inner-radius border border-border/60 bg-muted/35 p-3 dark:border-white/[0.06] dark:bg-white/[0.03]">
                 <div className="min-w-0 pr-3">
                   <p className="text-xs text-muted-foreground">
                     {ch.ratio_drift_pct != null ? "样本偏差 (vs 标称)" : "标称折合官价"}
@@ -249,7 +249,7 @@ export function PricingChannelCardsGrid({
                         <span
                           key={`${ch.channel_id}-${g.group_name}-${g.upstream_ratio}`}
                           className={cn(
-                            "inline-flex items-center gap-1 ops-radius border px-1.5 py-0.5 font-mono text-xs tabular-nums",
+                            "inline-flex items-center gap-1 ops-badge-radius border px-2 py-0.5 font-mono text-xs tabular-nums",
                             groupAbnormal
                               ? "border-danger/50 bg-danger/10 text-danger"
                               : g.requests > 0
@@ -257,7 +257,7 @@ export function PricingChannelCardsGrid({
                                 : "border-border/70 bg-background/60 text-muted-foreground",
                           )}
                         >
-                          <span className="max-w-20 truncate">{g.group_name}</span>
+                          <span className="max-w-40 truncate">{g.group_name}</span>
                           <span className="font-semibold">×{formatRatio(g.upstream_ratio)}</span>
                         </span>
                       )

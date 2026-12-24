@@ -559,7 +559,7 @@ export function KeyHubPanel({
               }
             />
           ) : (
-            <div className="ops-radius border border-border/70">
+            <div className="ops-inner-radius overflow-hidden border border-border/70">
               <Table className="w-full min-w-[900px] table-fixed" ariaLabel="全网上游密钥统一资产池列表">
                 <colgroup>
                   <col className="w-[14%]" />

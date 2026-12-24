@@ -62,17 +62,17 @@ export const SecurityHeroSummary = memo(function SecurityHeroSummary({
     <Card className="ops-kpi-hero ops-card-motion ops-panel-radius border py-0 shadow-none">
       <CardContent className="flex flex-col gap-4 p-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex min-w-0 flex-1 items-center gap-4">
-          <div className="flex size-16 shrink-0 flex-col items-center justify-center rounded-[14px] border border-white/14 bg-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]">
+          <div className="flex size-16 shrink-0 flex-col items-center justify-center ops-inner-radius border border-white/14 bg-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]">
             <span className={cn("font-mono text-2xl font-bold leading-none tabular-nums", scoreOnInverse)}>
               {score}
             </span>
-            <span className="mt-1 text-[11px] font-medium text-[var(--ops-on-inverse-muted)]">安全分</span>
+            <span className="mt-1 text-xs font-medium text-[var(--ops-on-inverse-muted)]">安全分</span>
           </div>
           <div className="min-w-0 space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <span
                 className={cn(
-                  "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium",
+                  "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap ops-badge-radius border px-2.5 py-0.5 text-xs font-medium",
                   overallBadgeTone,
                 )}
               >
@@ -83,7 +83,7 @@ export const SecurityHeroSummary = memo(function SecurityHeroSummary({
                     ? "存在需关注告警"
                     : "防线运行平稳"}
               </span>
-              <span className="inline-flex items-center rounded-full border border-white/14 bg-white/[0.07] px-2.5 py-0.5 text-xs font-medium text-[var(--ops-on-inverse)]">
+              <span className="inline-flex items-center ops-badge-radius border border-white/14 bg-white/[0.07] px-2.5 py-0.5 text-xs font-medium text-[var(--ops-on-inverse)]">
                 {data?.capabilities?.sub2api_connected ? "Sub2API 只读遥测" : "纯上游防线模式"}
               </span>
             </div>
@@ -99,8 +99,8 @@ export const SecurityHeroSummary = memo(function SecurityHeroSummary({
         </div>
 
         <div className="grid shrink-0 grid-cols-3 gap-2 sm:gap-2.5">
-          <div className="flex min-w-[78px] flex-col justify-between rounded-[10px] border border-white/10 bg-white/[0.06] px-3 py-2">
-            <span className="text-[11px] text-[var(--ops-on-inverse-muted)]">严重</span>
+          <div className="flex min-w-[78px] flex-col justify-between ops-inner-radius border border-white/10 bg-white/[0.06] px-3 py-2">
+            <span className="text-xs text-[var(--ops-on-inverse-muted)]">严重</span>
             <span
               className={cn(
                 "mt-1 font-mono text-lg font-semibold leading-none tabular-nums",
@@ -111,8 +111,8 @@ export const SecurityHeroSummary = memo(function SecurityHeroSummary({
               {criticalCount}
             </span>
           </div>
-          <div className="flex min-w-[78px] flex-col justify-between rounded-[10px] border border-white/10 bg-white/[0.06] px-3 py-2">
-            <span className="text-[11px] text-[var(--ops-on-inverse-muted)]">高危</span>
+          <div className="flex min-w-[78px] flex-col justify-between ops-inner-radius border border-white/10 bg-white/[0.06] px-3 py-2">
+            <span className="text-xs text-[var(--ops-on-inverse-muted)]">高危</span>
             <span
               className={cn(
                 "mt-1 font-mono text-lg font-semibold leading-none tabular-nums",
@@ -123,8 +123,8 @@ export const SecurityHeroSummary = memo(function SecurityHeroSummary({
               {highCount}
             </span>
           </div>
-          <div className="flex min-w-[78px] flex-col justify-between rounded-[10px] border border-white/10 bg-white/[0.06] px-3 py-2">
-            <span className="text-[11px] text-[var(--ops-on-inverse-muted)]">预警</span>
+          <div className="flex min-w-[78px] flex-col justify-between ops-inner-radius border border-white/10 bg-white/[0.06] px-3 py-2">
+            <span className="text-xs text-[var(--ops-on-inverse-muted)]">预警</span>
             <span
               className={cn(
                 "mt-1 font-mono text-lg font-semibold leading-none tabular-nums",

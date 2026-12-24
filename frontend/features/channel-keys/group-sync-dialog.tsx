@@ -423,7 +423,7 @@ export function ChannelGroupSyncDialog({
                           type="button"
                           onClick={() => toggleUpstreamGroupName(g.name)}
                           className={cn(
-                            "inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 ops-text-2xs transition-colors",
+                            "inline-flex cursor-pointer items-center gap-1.5 ops-radius border px-2.5 py-1 ops-text-2xs transition-colors",
                             active
                               ? "border-brand bg-brand/12 font-medium text-brand"
                               : "border-border/80 bg-muted/25 text-foreground/85 hover:border-[var(--ops-state-hover-border)] hover:bg-[var(--ops-state-hover)]",
@@ -451,7 +451,7 @@ export function ChannelGroupSyncDialog({
                         key={`extra-${name}`}
                         type="button"
                         onClick={() => toggleUpstreamGroupName(name)}
-                        className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-brand bg-brand/12 px-2.5 py-1 ops-text-2xs font-medium text-brand"
+                        className="inline-flex cursor-pointer items-center gap-1 ops-radius border border-brand bg-brand/12 px-2.5 py-1 ops-text-2xs font-medium text-brand"
                         title="点击移除该已保存分组名"
                       >
                         <span>{name}</span>

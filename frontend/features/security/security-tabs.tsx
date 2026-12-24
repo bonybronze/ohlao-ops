@@ -604,7 +604,7 @@ export function SecurityDetailTabs({
                   type="button"
                   onClick={() => onGlossaryCategoryChange("all")}
                   className={cn(
-                    "rounded-full border px-2.5 py-0.5 text-xs transition-colors",
+                    "ops-radius border px-2.5 py-0.5 text-xs transition-colors",
                     glossaryCategory === "all"
                       ? "border-primary bg-primary text-primary-foreground"
                       : "border-border bg-muted/25 text-muted-foreground hover:text-foreground",
@@ -618,7 +618,7 @@ export function SecurityDetailTabs({
                     type="button"
                     onClick={() => onGlossaryCategoryChange((prev) => (prev === cat ? "all" : cat))}
                     className={cn(
-                      "rounded-full border px-2.5 py-0.5 text-xs transition-colors",
+                      "ops-radius border px-2.5 py-0.5 text-xs transition-colors",
                       glossaryCategory === cat
                         ? "border-primary bg-primary text-primary-foreground"
                         : "border-border bg-muted/25 text-muted-foreground hover:text-foreground",

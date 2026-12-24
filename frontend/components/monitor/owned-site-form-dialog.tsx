@@ -557,7 +557,7 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
                   <span
                     key={cap.label}
                     title={cap.hint}
-                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 ${
+                    className={`inline-flex items-center gap-1 ops-badge-radius border px-2 py-0.5 ${
                       cap.active
                         ? "border-success/35 bg-success/10 text-success"
                         : "border-border/80 bg-muted/40 text-muted-foreground"
