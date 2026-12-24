@@ -6,8 +6,6 @@ import {
   UiBulletBar,
   UiCraftCard,
   UiTactileDumbbell,
-  UiTrendChart,
-  type TrendSeries,
 } from "@ai-design-system/react/core"
 import { Activity, AlertTriangle, BarChart3, Clock3, Layers3 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
@@ -33,70 +31,62 @@ export const RuntimeTrafficTrendChart = memo(function RuntimeTrafficTrendChart({
   timeline: OHLaoRuntimeTimelinePoint[]
   windowLabel: string
 }) {
+  const [hover, setHover] = useState<number | null>(null)
   const hasAny = timeline.some((pt) => pt.requests > 0 || pt.errors > 0 || pt.raw_errors > 0)
-  const labels = useMemo(() => timeline.map((pt) => pt.label), [timeline])
-  const trendSeries = useMemo<TrendSeries[]>(
-    () => [
-      {
-        id: "requests",
-        label: "成功请求",
-        data: timeline.map((pt) => Math.max(0, pt.requests ?? 0)),
-        tone: "accent",
-        color: "var(--brand)",
-        area: true,
-        yAxis: "left",
-      },
-      {
-        id: "errors",
-        label: "有效错误",
-        data: timeline.map((pt) => Math.max(0, pt.errors ?? 0)),
-        tone: "danger",
-        color: "var(--danger)",
-        yAxis: "left",
-      },
-      {
-        id: "ttft",
-        label: "P90 TTFT",
-        data: timeline.map((pt) =>
-          pt.ttft_p90_ms != null && Number.isFinite(pt.ttft_p90_ms) ? Math.round(pt.ttft_p90_ms) : 0,
-        ),
-        tone: "warning",
-        color: "var(--warning)",
-        dashed: true,
-        yAxis: "right",
-        unit: "ms",
-      },
-    ],
-    [timeline],
-  )
+  const maxReq = Math.max(1, ...timeline.map((pt) => pt.requests ?? 0))
+  const maxTtft = Math.max(1, ...timeline.map((pt) => pt.ttft_p90_ms ?? 0))
+  const last = timeline[timeline.length - 1]
+  const W = 720, H = 148, PL = 34, PR = 40, PT = 10, PB = 20
+  const iw = W - PL - PR, ih = H - PT - PB
+  const step = timeline.length ? iw / timeline.length : iw
+  const barW = Math.max(3, Math.min(18, step * 0.55))
+  const x = (i: number) => PL + step * i + step / 2
+  const yReq = (v: number) => PT + ih - (v / maxReq) * ih
+  const yTtft = (v: number) => PT + ih - (v / maxTtft) * ih
+  const ttftPts = timeline.map((pt, i) => `${x(i)},${yTtft(pt.ttft_p90_ms ?? 0)}`).join(" ")
+  const active = hover != null ? timeline[hover] : last
+  const ticks = [0, 0.5, 1]
+  const labelIdx = timeline.length > 1 ? [0, Math.floor((timeline.length - 1) / 2), timeline.length - 1] : [0]
 
   return (
     <UiCraftCard surface="porcelain" feel="fluid" className="text-card-foreground" innerClassName="flex flex-col">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/65 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/65 px-4 py-2.5">
         <div className="flex items-center gap-2 text-[13px] font-medium tracking-[-0.01em] text-foreground">
           <Activity className="size-4 text-muted-foreground" />
-          <span>近 {windowLabel} 请求、错误与首字延迟趋势</span>
+          <span>近 {windowLabel} 请求、错误与首字延迟</span>
         </div>
-        <span className="font-mono ops-text-2xs text-muted-foreground tabular-nums">
-          {timeline.length} 个采样桶 · 划过曲线实时追焦
-        </span>
+        <div className="flex items-center gap-3 text-xs tabular-nums">
+          <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-[2px] bg-[var(--brand)]" />成功请求 <b className="font-mono">{compactCount(active?.requests)}</b></span>
+          <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-[2px] bg-[var(--danger)]" />有效错误 <b className="font-mono">{compactCount(active?.errors)}</b></span>
+          <span className="inline-flex items-center gap-1.5"><span className="h-0 w-4 border-t-2 border-dashed border-[var(--warning)]" />P90 TTFT <b className="font-mono">{active?.ttft_p90_ms != null ? `${Math.round(active.ttft_p90_ms)}ms` : "-"}</b></span>
+          <span className="font-mono text-muted-foreground">{active?.label ?? ""}</span>
+        </div>
       </div>
-      <div className="px-4 py-3.5">
+      <div className="px-3 py-2">
         {!hasAny ? (
-          <div className="flex h-44 items-center justify-center ops-radius border border-dashed border-border text-xs text-muted-foreground">
+          <div className="flex h-28 items-center justify-center ops-radius border border-dashed border-border text-xs text-muted-foreground">
             当前 {windowLabel} 窗口暂无时序样本
           </div>
         ) : (
-          <UiTrendChart
-            labels={labels}
-            series={trendSeries}
-            height={212}
-            curve="smooth"
-            showGrid
-            showLegend
-            emptyText={`当前 ${windowLabel} 窗口暂无时序样本`}
-            ariaLabel={`近 ${windowLabel} 请求、错误与首字延迟趋势`}
-          />
+          <svg viewBox={`0 0 ${W} ${H}`} className="block w-full" role="img" aria-label={`近 ${windowLabel} 请求柱、错误柱与 P90 首字延迟线`} onPointerLeave={() => setHover(null)}>
+            {ticks.map((t) => (
+              <g key={t}>
+                <line x1={PL} x2={W - PR} y1={PT + ih * (1 - t)} y2={PT + ih * (1 - t)} stroke="var(--border)" strokeDasharray="3 4" opacity={0.7} />
+                <text x={PL - 5} y={PT + ih * (1 - t) + 4} textAnchor="end" fontSize="11" fill="var(--muted-foreground)">{compactCount(Math.round(maxReq * t))}</text>
+                <text x={W - PR + 5} y={PT + ih * (1 - t) + 4} fontSize="11" fill="var(--muted-foreground)">{compactCount(Math.round(maxTtft * t))}</text>
+              </g>
+            ))}
+            {timeline.map((pt, i) => (
+              <g key={i} onPointerEnter={() => setHover(i)}>
+                <rect x={PL + step * i} y={PT} width={step} height={ih} fill="transparent" />
+                <rect x={x(i) - barW / 2} y={yReq(pt.requests ?? 0)} width={barW} height={Math.max(1, PT + ih - yReq(pt.requests ?? 0))} rx={2} fill="var(--brand)" opacity={hover == null || hover === i ? 0.82 : 0.35} />
+                {(pt.errors ?? 0) > 0 ? <rect x={x(i) - barW / 2} y={yReq(pt.errors ?? 0)} width={barW} height={Math.max(2, PT + ih - yReq(pt.errors ?? 0))} rx={2} fill="var(--danger)" /> : null}
+              </g>
+            ))}
+            <polyline points={ttftPts} fill="none" stroke="var(--warning)" strokeWidth={2} strokeDasharray="5 4" strokeLinejoin="round" />
+            {hover != null ? <circle cx={x(hover)} cy={yTtft(timeline[hover]?.ttft_p90_ms ?? 0)} r={3.5} fill="var(--warning)" stroke="var(--card)" strokeWidth={1.5} /> : null}
+            {labelIdx.map((i) => timeline[i] ? <text key={i} x={x(i)} y={H - 4} textAnchor="middle" fontSize="11" fill="var(--muted-foreground)">{timeline[i].label}</text> : null)}
+          </svg>
         )}
       </div>
     </UiCraftCard>

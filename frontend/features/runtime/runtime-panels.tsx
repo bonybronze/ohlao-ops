@@ -439,7 +439,7 @@ export function HeartbeatMatrixPanel({
                   </span>
                   <span
                     className={cn(
-                      "shrink-0 font-mono text-[10.5px] tabular-nums",
+                      "shrink-0 font-mono text-[11.5px] tabular-nums",
                       failed ? "text-danger" : "text-success ",
                     )}
                   >
@@ -479,7 +479,7 @@ export function HeartbeatMatrixPanel({
                 </span>
                 <span
                   className={cn(
-                    "shrink-0 font-mono text-[10.5px] tabular-nums",
+                    "shrink-0 font-mono text-[11.5px] tabular-nums",
                     dbHealthy ? "text-success " : "text-danger",
                   )}
                 >

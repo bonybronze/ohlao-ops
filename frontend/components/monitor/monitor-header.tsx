@@ -753,13 +753,13 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
                     </p>
                     {mainInstanceTestResult.capabilities ? (
                       <div className="flex flex-wrap items-center gap-1.5 pt-0.5 ops-text-2xs">
-                        <Badge variant="outline" className="h-5 px-1.5 text-[10px]">
+                        <Badge variant="outline" className="h-5 px-1.5 text-[11px]">
                           {mainInstanceTestResult.capabilities.scoped_key ? "受限 Scope Key" : "全局 Admin Key"}
                         </Badge>
                         <Badge
                           variant="outline"
                           className={cn(
-                            "h-5 px-1.5 text-[10px]",
+                            "h-5 px-1.5 text-[11px]",
                             mainInstanceTestResult.capabilities.accounts_read ? "border-success/35 text-success" : "text-muted-foreground",
                           )}
                         >
@@ -768,7 +768,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
                         <Badge
                           variant="outline"
                           className={cn(
-                            "h-5 px-1.5 text-[10px]",
+                            "h-5 px-1.5 text-[11px]",
                             mainInstanceTestResult.capabilities.account_health_read ? "border-success/35 text-success" : "border-warning/35 text-warning",
                           )}
                         >

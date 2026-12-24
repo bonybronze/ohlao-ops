@@ -430,10 +430,10 @@ export function ChannelGroupSyncDialog({
                           )}
                         >
                           <span>{g.name}</span>
-                          <span className="font-mono text-[10px] opacity-75">×{formatRatio(g.ratio)}</span>
+                          <span className="font-mono text-[11px] opacity-75">×{formatRatio(g.ratio)}</span>
                           <span
                             className={cn(
-                              "rounded px-1 text-[10px]",
+                              "rounded px-1 text-[11px]",
                               g.covered
                                 ? "bg-success/12 text-success"
                                 : (g.key_count ?? 0) > 0
@@ -455,7 +455,7 @@ export function ChannelGroupSyncDialog({
                         title="点击移除该已保存分组名"
                       >
                         <span>{name}</span>
-                        <span className="text-[10px] opacity-70">×</span>
+                        <span className="text-[11px] opacity-70">×</span>
                       </button>
                     ))}
                   </div>
@@ -530,7 +530,7 @@ export function ChannelGroupSyncDialog({
                             }
                           />
                           <span className="truncate">{g.name}</span>
-                          <span className="ml-auto shrink-0 text-[10px] text-muted-foreground">{g.platform}</span>
+                          <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">{g.platform}</span>
                         </label>
                       )
                     })
@@ -664,7 +664,7 @@ export function ChannelGroupSyncDialog({
                     {(result.items ?? []).map((item, idx) => (
                       <div key={`${item.upstream_group_name}-${idx}`} className="flex items-start gap-2 rounded bg-muted/30 px-2 py-1">
                         <span className={cn(
-                          "mt-0.5 shrink-0 rounded px-1.5 py-0.5 text-[10px]",
+                          "mt-0.5 shrink-0 rounded px-1.5 py-0.5 text-[11px]",
                           item.status === "provisioned" && "bg-success/15 text-success",
                           item.status === "deleted" && "bg-success/15 text-success",
                           item.status === "orphan_key" && "bg-warning/15 text-warning",

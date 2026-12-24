@@ -376,7 +376,7 @@ export function LocalGroupManagerDialog({
                         <span className="truncate">{g.name}</span>
                         <span className="text-muted-foreground">#{g.id}</span>
                         <PlatformBadge platform={g.platform} compact />
-                        <Badge variant="outline" className="h-4 px-1.5 text-[10px] font-normal">
+                        <Badge variant="outline" className="h-4 px-1.5 text-[11px] font-normal">
                           {boundCount} 账号
                         </Badge>
                       </div>

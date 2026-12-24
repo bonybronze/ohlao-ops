@@ -199,7 +199,7 @@ export const UiKineticRing = memo(function UiKineticRing({
           </svg>
 
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
-            <span className="max-w-[96px] truncate text-[10.5px] text-muted-foreground">
+            <span className="max-w-[96px] truncate text-[11.5px] text-muted-foreground">
               {displayCenterLabel}
             </span>
             <RollingNumber
@@ -213,7 +213,7 @@ export const UiKineticRing = memo(function UiKineticRing({
             />
             {displayCenterSub ? (
               <span
-                className="mt-1 max-w-[96px] truncate font-mono text-[10px] text-muted-foreground tabular-nums"
+                className="mt-1 max-w-[96px] truncate font-mono text-[11px] text-muted-foreground tabular-nums"
                 title={`${totalLabel} ${displayCenterSub}`}
               >
                 {displayCenterSub}

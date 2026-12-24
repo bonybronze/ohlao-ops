@@ -1239,7 +1239,7 @@ export function MediaPricingCalculatorDialog({
                       <span className="truncate">
                         {activeProfile.vendorLabel} · {activeProfile.modelLabel}
                       </span>
-                      <Badge variant="outline" className="ml-auto shrink-0 px-1.5 py-0 text-[10px]">
+                      <Badge variant="outline" className="ml-auto shrink-0 px-1.5 py-0 text-[11px]">
                         {PRICING_KIND_LABELS[activeProfile.pricingKind]}
                       </Badge>
                     </>
@@ -1966,7 +1966,7 @@ export function MediaPricingCalculatorDialog({
                         >
                           {cell}
                           {index === 0 && row.selected ? (
-                            <Badge variant="secondary" className="ml-1.5 px-1.5 py-0 text-[10px]">
+                            <Badge variant="secondary" className="ml-1.5 px-1.5 py-0 text-[11px]">
                               当前
                             </Badge>
                           ) : null}
