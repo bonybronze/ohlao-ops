@@ -1,7 +1,7 @@
 # OHLao OPS · API 中转站运维与财务核账工作台
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Release: v2.5.6](https://img.shields.io/badge/Release-v2.5.6-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v2.5.6)
+[![Release: v2.5.8](https://img.shields.io/badge/Release-v2.5.8-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v2.5.8)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-0066D6.svg)](https://margetrp-hub.github.io/ohlao-ops/)
 [![Verify OPS](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml)
 [![GHCR](https://img.shields.io/badge/GHCR-amd64%20%7C%20arm64-20856E)](https://github.com/margetrp-hub/ohlao-ops/pkgs/container/ohlao-ops)
@@ -96,7 +96,7 @@ cd ohlao-ops
 cp .env.example .env
 ```
 
-编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/margetrp-hub/ohlao-ops:v2.5.6`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
+编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/margetrp-hub/ohlao-ops:v2.5.8`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
 
 ```sh
 docker compose pull
@@ -140,8 +140,9 @@ curl -fsS http://127.0.0.1:8418/healthz
 
 在已配置 Go、Node.js、pnpm 和 Python 的干净工作区运行 `python scripts/release.py verify`，可执行隐私审计、后端静态检查与测试、前端测试、类型检查和构建。
 
-### 近期重要更新（v1.12.0 ~ v2.5.6）
+### 近期重要更新（v1.12.0 ~ v2.5.8）
 
+- **v2.5.8**　**全站 18 页视觉深度巡检收口（顶栏孤儿收口 + 分段器/标签/按钮去塑料化 + 安全页深色锚点卡修复 + 设计系统 v1.34.0）**：为仅含右侧状态/操作/刷新按钮的页面（状态监控、智能调控、系统设置、自有号池、出站代理池等）新增桌面端顶栏 Portal 槽位并去重全局刷新/连接态；修复 `variant="ghost"` 与 `Segmented`/`RouteViewTabs` 误吃立体胶囊阴影导致的塑料药丸与选中双圈，升级为苹果/Linear 式扁平凹槽 + 单滑块；移除主按钮 `translateY(-.5px)` 与 `filter:brightness` 悬停文字发糊；全站状态徽章改哑光薄透，渠道平台改中性色点芯片，分组倍率芯片升级为单层精密键值条；修复安全防护深色锚点卡暗底暗字不可读问题，并顺手收口趋势图 X 轴日期防重叠、分组运营顶栏单行不折行与实扣核验 3 列卡片排版。
 - **v2.5.6**　**浅色去水泥灰 + 7 处精密视觉细节收口**：重调浅色 `--muted`（去除 18% 掺黑水泥感）与左侧栏霜白轻磨砂底色；收紧 `ios`/`glass` 顶栏圆角至 `16px` 避免深色 KPI 卡片滚动露角；内缩「告警与急需处理」左侧提示条；对齐「资金与成本趋势」左右双 Y 轴刻度的垂直对齐线并消除裁切；清理「30秒」与「每行」双层嵌套胶囊；合并无筛选页 `PageHeader` 说明文与按钮为单行，消除空白行；精修「渠道管理」指标格与「分组运行态」4 格数据条圆角与发丝边。
 - **v2.5.5**　**深色模式去塑料白框精修（阳极氧化暗度阶梯 + 顶部单边微光）**：修复 `ios` / `glass` / `liquid-glass` 设计在深色模式下沿用浅色 60% 纯白描边导致的塑料线框感；落地 7.5% 发丝边 + 顶部 8.5% 单边微光 + 外圈 1px 深黑贴边折射（Apple/Linear 双边质感），拉开深色画布→侧栏→卡片→控件四级暗度阶梯，并消除次按钮与侧栏选中态的亮白轮廓。
 - **v2.5.4**　**视觉重量体系 + 丝绸钛灰与纯净顶部天光材质精修（合入并升级 #62）**：① 引入 `oklch` 视觉重量表面阶梯（4.5% 微主题调性丝绸灰画布 → 8.5% 阳极氧化定向光侧栏 → 纯瓷高光棱线内容卡 → 深色锚点主 KPI 英雄卡），彻底取代 sRGB 掺黑水泥死灰；② 移除发脏粗噪点与异色光斑，改用单源纯净顶部天光（Top Skylight）与高透清亮顶栏胶囊；③ 统一数字权重阶梯（750/680/560）与高对比四档语义状态色。

@@ -305,16 +305,16 @@ function compareChannels(a: Channel, b: Channel, changes: Map<number, number>) {
   return a.sort_order - b.sort_order || a.name.localeCompare(b.name, "zh-CN")
 }
 
-const statusMap: Record<Status, { label: string; cls: string }> = {
-  healthy: { label: "正常", cls: "text-success bg-success/10" },
-  low: { label: "低余额", cls: "text-warning bg-warning/10" },
-  failed: { label: "异常", cls: "text-danger bg-danger/10" },
-  idle: { label: "尚未采集", cls: "text-muted-foreground bg-muted/40" },
+const statusMap: Record<Status, { label: string; cls: string; dot: string }> = {
+  healthy: { label: "正常", cls: "text-success bg-success/[0.08] ring-success/15", dot: "bg-success" },
+  low: { label: "低余额", cls: "text-warning bg-warning/[0.09] ring-warning/18", dot: "bg-warning" },
+  failed: { label: "异常", cls: "text-danger bg-danger/[0.09] ring-danger/18", dot: "bg-danger" },
+  idle: { label: "尚未采集", cls: "text-muted-foreground bg-foreground/[0.045] ring-foreground/[0.07]", dot: "bg-muted-foreground/60" },
 }
 
 function StatTile({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex min-h-15 min-w-0 flex-col justify-between gap-1.5 rounded-lg border border-border/55 bg-muted/45 px-2.5 py-2 dark:border-white/[0.06] dark:bg-white/[0.03]">
+    <div className="flex min-h-15 min-w-0 flex-col justify-between gap-1.5 rounded-[8px] border border-border/55 bg-muted/45 px-2.5 py-2 dark:border-white/[0.06] dark:bg-white/[0.03]">
       <span className="ops-text-2xs font-medium leading-none text-muted-foreground">{label}</span>
       <div className="min-w-0 break-all text-[0.8125rem] font-semibold leading-tight tabular-nums text-foreground">
         {children}
@@ -331,12 +331,12 @@ function rechargeMultiplierTip(c: Channel) {
   return `充值倍率：跟随上游（${mode}）`
 }
 
-/** ratioTone 按倍率给 chip 上色，与 ChannelRatesPanel 共用同一套规则。 */
-function ratioTone(r: number): string {
-  if (r <= 0.8) return "bg-success/10 text-success ring-success/20"
-  if (r > 2) return "bg-danger/10 text-danger ring-danger/20"
-  if (r > 1.2) return "bg-warning/10 text-warning ring-warning/20"
-  return "bg-muted text-foreground ring-border"
+/** ratioDotAndValue 按倍率输出克制色点与等宽数值色（单一中性芯片，避免绿框套蓝框的塑料贴纸感）。 */
+function ratioToneParts(r: number): { dot: string; value: string } {
+  if (r <= 0.8) return { dot: "bg-success", value: "text-success" }
+  if (r > 2) return { dot: "bg-danger", value: "text-danger" }
+  if (r > 1.2) return { dot: "bg-warning", value: "text-warning" }
+  return { dot: "bg-muted-foreground/55", value: "text-foreground" }
 }
 
 const INLINE_RATE_PREVIEW_LIMIT = 12
@@ -401,8 +401,10 @@ const InlineRates = memo(function InlineRates({ channelID }: { channelID: number
                 <span className="text-xs text-muted-foreground">按倍率升序</span>
               </div>
               <div className="max-h-64 overflow-y-auto overscroll-contain pr-1">
-                <div className="flex flex-wrap gap-1">
-                  {rates.map((r) => (
+                <div className="flex flex-wrap gap-1.5">
+                  {rates.map((r) => {
+                    const tone = ratioToneParts(r.ratio)
+                    return (
                       <span
                         key={r.id}
                         title={
@@ -410,17 +412,17 @@ const InlineRates = memo(function InlineRates({ channelID }: { channelID: number
                             ? `${r.model_name} · ${r.description} · 更新于 ${relativeTime(r.last_seen_at)}`
                             : `${r.model_name} · 更新于 ${relativeTime(r.last_seen_at)}`
                         }
-                        className={cn(
-                          "inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs ring-1 ring-inset",
-                          ratioTone(r.ratio),
-                        )}
+                        className="inline-flex max-w-full items-center gap-1.5 rounded-[6px] border border-border/65 bg-background/85 px-2 py-0.5 text-[11px] leading-[1.4] dark:border-white/[0.08] dark:bg-white/[0.03]"
                       >
-                        <span className="font-medium">{r.model_name}</span>
-                        <span className="rounded bg-primary/10 px-1 font-semibold tabular-nums text-primary ring-1 ring-inset ring-primary/15">
+                        <span className={cn("size-1.5 shrink-0 rounded-full", tone.dot)} aria-hidden="true" />
+                        <span className="truncate font-medium text-foreground/85">{r.model_name}</span>
+                        <span className="h-2.5 w-px shrink-0 bg-border/75 dark:bg-white/[0.08]" aria-hidden="true" />
+                        <span className={cn("shrink-0 font-mono font-semibold tabular-nums", tone.value)}>
                           {formatRatio(r.ratio)}
                         </span>
                       </span>
-                    ))}
+                    )
+                  })}
                 </div>
               </div>
             </PopoverContent>
@@ -431,27 +433,29 @@ const InlineRates = memo(function InlineRates({ channelID }: { channelID: number
       <div className="relative min-h-12">
         <div
           ref={chipBoxRef}
-          className="flex max-h-12 flex-wrap gap-1 overflow-hidden"
+          className="flex max-h-[3.25rem] flex-wrap gap-1.5 overflow-hidden"
         >
-          {previewRates.map((r) => (
-            <span
-              key={r.id}
-              title={
-                r.description
-                  ? `${r.model_name} · ${r.description} · 更新于 ${relativeTime(r.last_seen_at)}`
-                  : `${r.model_name} · 更新于 ${relativeTime(r.last_seen_at)}`
-              }
-              className={cn(
-                "inline-flex cursor-default items-center gap-1 rounded px-1.5 py-0.5 text-xs ring-1 ring-inset transition-colors hover:bg-[var(--ops-state-hover)]",
-                ratioTone(r.ratio),
-              )}
-            >
-              <span className="font-medium">{r.model_name}</span>
-              <span className="rounded bg-primary/10 px-1 font-semibold tabular-nums text-primary ring-1 ring-inset ring-primary/15">
-                {formatRatio(r.ratio)}
+          {previewRates.map((r) => {
+            const tone = ratioToneParts(r.ratio)
+            return (
+              <span
+                key={r.id}
+                title={
+                  r.description
+                    ? `${r.model_name} · ${r.description} · 更新于 ${relativeTime(r.last_seen_at)}`
+                    : `${r.model_name} · 更新于 ${relativeTime(r.last_seen_at)}`
+                }
+                className="inline-flex max-w-full cursor-default items-center gap-1.5 rounded-[6px] border border-border/65 bg-background/85 px-2 py-0.5 text-[11px] leading-[1.4] transition-colors hover:border-border dark:border-white/[0.08] dark:bg-white/[0.03]"
+              >
+                <span className={cn("size-1.5 shrink-0 rounded-full", tone.dot)} aria-hidden="true" />
+                <span className="truncate font-medium text-foreground/85">{r.model_name}</span>
+                <span className="h-2.5 w-px shrink-0 bg-border/75 dark:bg-white/[0.08]" aria-hidden="true" />
+                <span className={cn("shrink-0 font-mono font-semibold tabular-nums", tone.value)}>
+                  {formatRatio(r.ratio)}
+                </span>
               </span>
-            </span>
-          ))}
+            )
+          })}
         </div>
         {/* 固定 2 行预览底部淡出提示 */}
         {hasOverflow ? (
@@ -634,14 +638,14 @@ function ChannelGroupsDialog({
                   <TableRow key={key}>
                     <TableCell className="truncate font-medium text-foreground" title={channel.name}>{channel.name}</TableCell>
                     <TableCell>
-                      <span
-                        className={cn(
-                          "inline-flex items-center rounded px-2 py-0.5 text-xs font-normal ring-1 ring-inset",
-                          channel.type === "newapi"
-                            ? "bg-brand/10 text-brand ring-brand/20"
-                            : "bg-success/10 text-success ring-success/25",
-                        )}
-                      >
+                      <span className="inline-flex items-center gap-1.5 rounded-[6px] bg-foreground/[0.045] px-1.5 py-0.5 text-[11px] font-medium text-foreground/80 ring-1 ring-inset ring-foreground/[0.07] dark:bg-white/[0.06] dark:text-foreground/85 dark:ring-white/[0.08]">
+                        <span
+                          className={cn(
+                            "size-1.5 shrink-0 rounded-full",
+                            channel.type === "newapi" ? "bg-brand" : "bg-success",
+                          )}
+                          aria-hidden="true"
+                        />
                         {channelTypeLabel(channel.type)}
                       </span>
                     </TableCell>
@@ -654,7 +658,8 @@ function ChannelGroupsDialog({
                       ) : null}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
-                      <span className={cn("rounded px-2 py-0.5 font-mono text-sm ring-1 ring-inset", ratioTone(rate.ratio))}>
+                      <span className={cn("inline-flex items-center gap-1.5 rounded-[6px] border border-border/65 bg-background/85 px-2 py-0.5 font-mono text-xs font-semibold tabular-nums dark:border-white/[0.08] dark:bg-white/[0.03]", ratioToneParts(rate.ratio).value)}>
+                        <span className={cn("size-1.5 shrink-0 rounded-full", ratioToneParts(rate.ratio).dot)} aria-hidden="true" />
                         {formatRatio(rate.ratio)}
                       </span>
                     </TableCell>
@@ -1793,14 +1798,14 @@ const ChannelCardItem = memo(function ChannelCardItem({
   const supportsRedeem = c.type === "newapi" || c.type === "sub2api"
   const supportsKeys = c.type === "newapi" || c.type === "sub2api" || c.type === "third_party_relay"
   const isLongError = Boolean(c.last_error && (c.last_error.length > 60 || c.last_error.includes("\n")))
-  const typeBadgeClass =
+  const typeDotClass =
     c.type === "newapi"
-      ? "bg-brand/10 text-brand ring-brand/20"
+      ? "bg-brand"
       : c.type === "third_party_media" || c.type === "api_compat" || c.type === "third_party_relay"
-        ? "bg-info/10 text-info ring-info/25"
+        ? "bg-info"
         : c.type === "ollama"
-          ? "bg-warning/10 text-warning ring-warning/25"
-          : "bg-success/10 text-success ring-success/25"
+          ? "bg-warning"
+          : "bg-success"
 
   return (
     <Card
@@ -1820,34 +1825,36 @@ const ChannelCardItem = memo(function ChannelCardItem({
     >
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1.5">
         <span className="break-words text-sm font-semibold text-foreground">{c.name}</span>
-        <div className="col-span-2 row-start-2 flex min-w-0 flex-wrap items-center gap-1">
+        <div className="col-span-2 row-start-2 flex min-w-0 flex-wrap items-center gap-1.5">
           <span
-            className={cn(
-              "inline-flex items-center rounded px-1.5 py-0.5 text-xs font-medium ring-1 ring-inset",
-              typeBadgeClass,
-            )}
+            className="inline-flex items-center gap-1.5 rounded-[6px] bg-foreground/[0.045] px-1.5 py-0.5 text-[11px] font-medium text-foreground/80 ring-1 ring-inset ring-foreground/[0.07] dark:bg-white/[0.06] dark:text-foreground/85 dark:ring-white/[0.08]"
           >
+            <span className={cn("size-1.5 shrink-0 rounded-full", typeDotClass)} aria-hidden="true" />
             {channelTypeLabel(c.type)}
           </span>
           {!c.monitor_enabled ? (
-            <span className="inline-flex items-center rounded bg-warning/10 px-1.5 py-0.5 text-xs font-medium text-warning ring-1 ring-inset ring-warning/20">
+            <span className="inline-flex items-center gap-1 rounded-[6px] bg-warning/[0.09] px-1.5 py-0.5 text-[11px] font-medium text-warning ring-1 ring-inset ring-warning/15">
+              <span className="size-1.5 shrink-0 rounded-full bg-warning" aria-hidden="true" />
               {"已暂停"}
             </span>
           ) : null}
           {isLowBalance(c) ? (
-            <span className="inline-flex items-center rounded bg-warning/10 px-1.5 py-0.5 text-xs font-medium text-warning ring-1 ring-inset ring-warning/20">
+            <span className="inline-flex items-center gap-1 rounded-[6px] bg-warning/[0.09] px-1.5 py-0.5 text-[11px] font-medium text-warning ring-1 ring-inset ring-warning/15">
+              <span className="size-1.5 shrink-0 rounded-full bg-warning" aria-hidden="true" />
               余额不足
             </span>
           ) : null}
           {changedToday && c.monitor_enabled && !c.last_error ? (
-            <span className="inline-flex items-center rounded bg-brand/10 px-1.5 py-0.5 text-xs font-medium text-brand ring-1 ring-inset ring-brand/20">
+            <span className="inline-flex items-center gap-1 rounded-[6px] bg-brand/[0.08] px-1.5 py-0.5 text-[11px] font-medium text-brand ring-1 ring-inset ring-brand/15">
+              <span className="size-1.5 shrink-0 rounded-full bg-brand" aria-hidden="true" />
               今日变价
             </span>
           ) : null}
           {c.monitor_enabled && activeDupWarnings.length > 0 ? (
             <Tooltip delayDuration={150}>
               <TooltipTrigger asChild>
-                <span className="inline-flex items-center rounded bg-warning/15 px-1.5 py-0.5 text-xs font-medium text-warning ring-1 ring-inset ring-warning/30">
+                <span className="inline-flex items-center gap-1 rounded-[6px] bg-warning/[0.11] px-1.5 py-0.5 text-[11px] font-medium text-warning ring-1 ring-inset ring-warning/20">
+                  <span className="size-1.5 shrink-0 rounded-full bg-warning" aria-hidden="true" />
                   {activeDupWarnings.some((w) => w.level === "confirmed") ? "重复钱包监控" : "可能同钱包"}
                 </span>
               </TooltipTrigger>
@@ -1951,7 +1958,8 @@ const ChannelCardItem = memo(function ChannelCardItem({
               </TooltipContent>
             </Tooltip>
             <span className="text-xs text-muted-foreground">/</span>
-            <span className={cn("inline-flex shrink-0 items-center rounded px-1.5 py-0.5 ops-text-2xs font-medium ring-1 ring-inset", meta.cls)}>
+            <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-[6px] px-1.5 py-0.5 ops-text-2xs font-medium ring-1 ring-inset", meta.cls)}>
+              <span className={cn("size-1.5 shrink-0 rounded-full", meta.dot)} aria-hidden="true" />
               {meta.label}
             </span>
           </div>

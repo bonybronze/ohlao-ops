@@ -5,31 +5,31 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
-  '@ai-design-system/effects': file:vendor/ai-design-system-effects-1.28.2.tgz
-  '@ai-design-system/react': file:vendor/ai-design-system-react-1.28.2.tgz
-  '@ai-design-system/stream': file:vendor/ai-design-system-stream-1.28.2.tgz
-  '@ai-design-system/styles': file:vendor/ai-design-system-styles-1.28.2.tgz
-  '@ai-design-system/tokens': file:vendor/ai-design-system-tokens-1.28.2.tgz
+  '@ai-design-system/effects': file:vendor/ai-design-system-effects-1.34.0.tgz
+  '@ai-design-system/react': file:vendor/ai-design-system-react-1.34.0.tgz
+  '@ai-design-system/stream': file:vendor/ai-design-system-stream-1.34.0.tgz
+  '@ai-design-system/styles': file:vendor/ai-design-system-styles-1.34.0.tgz
+  '@ai-design-system/tokens': file:vendor/ai-design-system-tokens-1.34.0.tgz
 
 importers:
 
   .:
     dependencies:
       '@ai-design-system/effects':
-        specifier: file:vendor/ai-design-system-effects-1.28.2.tgz
-        version: file:vendor/ai-design-system-effects-1.28.2.tgz
+        specifier: file:vendor/ai-design-system-effects-1.34.0.tgz
+        version: file:vendor/ai-design-system-effects-1.34.0.tgz
       '@ai-design-system/react':
-        specifier: file:vendor/ai-design-system-react-1.28.2.tgz
-        version: file:vendor/ai-design-system-react-1.28.2.tgz(@types/react@19.2.15)(react@19.2.6)
+        specifier: file:vendor/ai-design-system-react-1.34.0.tgz
+        version: file:vendor/ai-design-system-react-1.34.0.tgz(@types/react@19.2.15)(react@19.2.6)
       '@ai-design-system/stream':
-        specifier: file:vendor/ai-design-system-stream-1.28.2.tgz
-        version: file:vendor/ai-design-system-stream-1.28.2.tgz
+        specifier: file:vendor/ai-design-system-stream-1.34.0.tgz
+        version: file:vendor/ai-design-system-stream-1.34.0.tgz
       '@ai-design-system/styles':
-        specifier: file:vendor/ai-design-system-styles-1.28.2.tgz
-        version: file:vendor/ai-design-system-styles-1.28.2.tgz
+        specifier: file:vendor/ai-design-system-styles-1.34.0.tgz
+        version: file:vendor/ai-design-system-styles-1.34.0.tgz
       '@ai-design-system/tokens':
-        specifier: file:vendor/ai-design-system-tokens-1.28.2.tgz
-        version: file:vendor/ai-design-system-tokens-1.28.2.tgz
+        specifier: file:vendor/ai-design-system-tokens-1.34.0.tgz
+        version: file:vendor/ai-design-system-tokens-1.34.0.tgz
       '@fontsource-variable/geist':
         specifier: ^5.1.0
         version: 5.2.9
@@ -172,27 +172,27 @@ packages:
   '@adobe/css-tools@4.5.0':
     resolution: {integrity: sha512-6OzddxPio9UiWTCemp4N8cYLV2ZN1ncRnV1cVGtve7dhPOtRkleRyx32GQCYSwDYgaHU3USMm84tNsvKzRCa1Q==}
 
-  '@ai-design-system/effects@file:vendor/ai-design-system-effects-1.28.2.tgz':
-    resolution: {integrity: sha512-QViHMRhif0x10kn1zVbiB763bSIszXwcnZwXx0JrZ0Q9LHkQIvFWNzSXi+VjVAJ6QjIrAXrpfYKL/BIdlN5HPQ==, tarball: file:vendor/ai-design-system-effects-1.28.2.tgz}
-    version: 1.28.2
+  '@ai-design-system/effects@file:vendor/ai-design-system-effects-1.34.0.tgz':
+    resolution: {integrity: sha512-tkkFUvOz4xo2loMAK8In5F1RmD5LQCuYqe0jZDCZQQPfAYZOjAfkYwQCjitpln9i62ia+5WXEINCift0S+joSw==, tarball: file:vendor/ai-design-system-effects-1.34.0.tgz}
+    version: 1.34.0
 
-  '@ai-design-system/react@file:vendor/ai-design-system-react-1.28.2.tgz':
-    resolution: {integrity: sha512-1y8ciDLxqutFgWQkd798i6pqYy21UiIZKMogaHJyzJiXAX+tPww5qKbWSoo5MBWofSRsAn6LhsxZXdKqcDOnbQ==, tarball: file:vendor/ai-design-system-react-1.28.2.tgz}
-    version: 1.28.2
+  '@ai-design-system/react@file:vendor/ai-design-system-react-1.34.0.tgz':
+    resolution: {integrity: sha512-pNUr+xLN5hChzzByYrbkix7GgyrxT+Te2e5ymOxnesidDtqSiQHRj+UAk03Zo42l5067D4oOSEweCq+iJdt01g==, tarball: file:vendor/ai-design-system-react-1.34.0.tgz}
+    version: 1.34.0
     peerDependencies:
       react: ^18.3.0 || ^19.0.0
 
-  '@ai-design-system/stream@file:vendor/ai-design-system-stream-1.28.2.tgz':
-    resolution: {integrity: sha512-ZvdhjjtAewXpsOMjjamYh3pJRlh6tKP8XB9f+d0xEpvIcj3fkZQAnTgl7dmCHNdV7ZeAV4sZNs4AV6y+ZEpU9g==, tarball: file:vendor/ai-design-system-stream-1.28.2.tgz}
-    version: 1.28.2
+  '@ai-design-system/stream@file:vendor/ai-design-system-stream-1.34.0.tgz':
+    resolution: {integrity: sha512-aDKnELoZy6rmJ71buQi7SWVaTFjBsKse2U0wQbr+R9BxUCHFoqwaFcB6dsSDWze4w8OgXp1U89YE5wKLQmhkSQ==, tarball: file:vendor/ai-design-system-stream-1.34.0.tgz}
+    version: 1.34.0
 
-  '@ai-design-system/styles@file:vendor/ai-design-system-styles-1.28.2.tgz':
-    resolution: {integrity: sha512-uz5uGH9iC0xKlpSdC0vJseZg3ZNsNkmH0OhLAHxDlGEBAoXj/tctIvywaVHquWUPcQ+GeeGEvocVUpdc8ZgaxA==, tarball: file:vendor/ai-design-system-styles-1.28.2.tgz}
-    version: 1.28.2
+  '@ai-design-system/styles@file:vendor/ai-design-system-styles-1.34.0.tgz':
+    resolution: {integrity: sha512-Q5aXtUx6/LUSCytzUhEk3B7g8Vqf4CPSA+cQ2M3F9+rlXUuev9Hg86WN+E1ZleOIFXgtaofClwOfBcoHDugKMQ==, tarball: file:vendor/ai-design-system-styles-1.34.0.tgz}
+    version: 1.34.0
 
-  '@ai-design-system/tokens@file:vendor/ai-design-system-tokens-1.28.2.tgz':
-    resolution: {integrity: sha512-2W5Lzzrgqlt2X63wLIChhAqa9PM6a7sQla91X6wVhHhAilojmsP2AN0baPGMuZQPj/BVsYg/MgRHlEKcVesM6Q==, tarball: file:vendor/ai-design-system-tokens-1.28.2.tgz}
-    version: 1.28.2
+  '@ai-design-system/tokens@file:vendor/ai-design-system-tokens-1.34.0.tgz':
+    resolution: {integrity: sha512-Grpq8UWWnu6DG4IYKBrPX59iRzQPTyMGO7i9vF2Zcl0t9X65htCGNicKrc+HrBlhAzkVRlUhPowSbdq1ZRuHQQ==, tarball: file:vendor/ai-design-system-tokens-1.34.0.tgz}
+    version: 1.34.0
 
   '@asamuzakjp/css-color@3.2.0':
     resolution: {integrity: sha512-K1A6z8tS3XsmCMM86xoWdn7Fkdn9m6RSVtocUrJYIwZnFVkng/PvkEoWtOWmP+Scc6saYWHWZYbndEEXxl24jw==}
@@ -489,8 +489,17 @@ packages:
   '@fontsource-variable/geist@5.2.9':
     resolution: {integrity: sha512-TP+QSBG3wxKGPE33CbMy/L0Nu3qvJ6Fy81Yc4LnQ95xH+i+cfEp8fyU8/kfV14YwszxIFPhnoMTbjL71waVpyQ==}
 
+  '@fontsource-variable/manrope@5.3.0':
+    resolution: {integrity: sha512-6D5dgokHsWDDMtmXHznKa0hK229NN+1a4BLPmUCLqcO1Pw5EEhWY5RFt0AcXnVRAljFFPfRtLkJePQj6LSsV6g==}
+
   '@fontsource-variable/manrope@5.3.2':
     resolution: {integrity: sha512-j5bkPIJfdCdwLbeqxTn+/eCWEA5MYDC47nQTQI55OaXT6JfjjeHZpSkFpVsEVHaZC9DU63RITWnw0UDoro6raw==}
+
+  '@fontsource-variable/noto-sans-sc@5.3.1':
+    resolution: {integrity: sha512-UB96JJ17HyD5ehEU7Em0hDdh7fvTMB4B4Hzmq5c4QaNwwSLqTrdM2S+coySeBqCkXwh0DxqXT0b0wMrmzorFpQ==}
+
+  '@fontsource/ibm-plex-mono@5.3.0':
+    resolution: {integrity: sha512-eTgnZjZEGk1QtD3ZstF+Vclo2HLAni8YMy34/DxllwZvyz1lR/1RF/xTiAquOBO7MvqBx8D2Ig2WCPMVfdZu7Q==}
 
   '@fontsource/ibm-plex-mono@5.3.2':
     resolution: {integrity: sha512-FTiS2Eikv25AeMo5qslJhEAV4VWzREQE37VzgXCd3ekccNCGaegEhJdj+rPTvAIxNbshImF1GzOcLFQR9d6T/w==}
@@ -1052,66 +1061,79 @@ packages:
     resolution: {integrity: sha512-EIPRXTVQpHyF8WOo219AD2yEltPehLTcTMz2fn6JsatLYSzQf00hj3rulF+yauOlF9/FtM2WpkT/hJh/KJFGhA==}
     cpu: [arm]
     os: [linux]
+    libc: [glibc]
 
   '@rollup/rollup-linux-arm-musleabihf@4.60.4':
     resolution: {integrity: sha512-J3Yh9PzzF1Ovah2At+lHiGQdsYgArxBbXv/zHfSyaiFQEqvNv7DcW98pCrmdjCZBrqBiKrKKe2V+aaSGWuBe/w==}
     cpu: [arm]
     os: [linux]
+    libc: [musl]
 
   '@rollup/rollup-linux-arm64-gnu@4.60.4':
     resolution: {integrity: sha512-BFDEZMYfUvLn37ONE1yMBojPxnMlTFsdyNoqncT0qFq1mAfllL+ATMMJd8TeuVMiX84s1KbcxcZbXInmcO2mRg==}
     cpu: [arm64]
     os: [linux]
+    libc: [glibc]
 
   '@rollup/rollup-linux-arm64-musl@4.60.4':
     resolution: {integrity: sha512-pc9EYOSlOgdQ2uPl1o9PF6/kLSgaUosia7gOuS8mB69IxJvlclko1MECXysjs5ryez1/5zjYqx3+xYU0TU6R1A==}
     cpu: [arm64]
     os: [linux]
+    libc: [musl]
 
   '@rollup/rollup-linux-loong64-gnu@4.60.4':
     resolution: {integrity: sha512-NxnomyxYerDh5n4iLrNa+sH+Z+U4BMEE46V2PgQ/hoB909i8gV1M5wPojWg9fk1jWpO3IQnOs20K4wyZuFLEFQ==}
     cpu: [loong64]
     os: [linux]
+    libc: [glibc]
 
   '@rollup/rollup-linux-loong64-musl@4.60.4':
     resolution: {integrity: sha512-nbJnQ8a3z1mtmrwImCYhc6BGpThAyYVRQxw9uKSKG4wR6aAYno9sVjJ0zaZcW9BPJX1GbrDPf+SvdWjgTuDmnw==}
     cpu: [loong64]
     os: [linux]
+    libc: [musl]
 
   '@rollup/rollup-linux-ppc64-gnu@4.60.4':
     resolution: {integrity: sha512-2EU6acNrQLd8tYvo/LXW535wupT3m6fo7HKo6lr7ktQoItxTyOL1ZCR/GfGCuXl2vR+zmfI6eRXkSemafv+iVg==}
     cpu: [ppc64]
     os: [linux]
+    libc: [glibc]
 
   '@rollup/rollup-linux-ppc64-musl@4.60.4':
     resolution: {integrity: sha512-WeBtoMuaMxiiIrO2IYP3xs6GMWkJP2C0EoT8beTLkUPmzV1i/UcOSVw1d5r9KBODtHKilG5yFxsGRnBbK3wJ4A==}
     cpu: [ppc64]
     os: [linux]
+    libc: [musl]
 
   '@rollup/rollup-linux-riscv64-gnu@4.60.4':
     resolution: {integrity: sha512-FJHFfqpKUI3A10WrWKiFbBZ7yVbGT4q4B5o1qKFFojqpaYoh9LrQgqWCmmcxQzVSXYtyB5bzkXrYzlHTs21MYA==}
     cpu: [riscv64]
     os: [linux]
+    libc: [glibc]
 
   '@rollup/rollup-linux-riscv64-musl@4.60.4':
     resolution: {integrity: sha512-mcEl6CUT5IAUmQf1m9FYSmVqCJlpQ8r8eyftFUHG8i9OhY7BkBXSUdnLH5DOf0wCOjcP9v/QO93zpmF1SptCCw==}
     cpu: [riscv64]
     os: [linux]
+    libc: [musl]
 
   '@rollup/rollup-linux-s390x-gnu@4.60.4':
     resolution: {integrity: sha512-ynt3JxVd2w2buzoKDWIyiV1pJW93xlQic1THVLXilz429oijRpSHivZAgp65KBu+cMcgf1eVVjdnTLvPxgCuoQ==}
     cpu: [s390x]
     os: [linux]
+    libc: [glibc]
 
   '@rollup/rollup-linux-x64-gnu@4.60.4':
     resolution: {integrity: sha512-Boiz5+MsaROEWDf+GGEwF8VMHGhlUoQMtIPjOgA5fv4osupqTVnJteQNKJwUcnUog2G55jYXH7KZFFiJe0TEzQ==}
     cpu: [x64]
     os: [linux]
+    libc: [glibc]
 
   '@rollup/rollup-linux-x64-musl@4.60.4':
     resolution: {integrity: sha512-+qfSY27qIrFfI/Hom04KYFw3GKZSGU4lXus51wsb5EuySfFlWRwjkKWoE9emgRw/ukoT4Udsj4W/+xxG8VbPKg==}
     cpu: [x64]
     os: [linux]
+    libc: [musl]
 
   '@rollup/rollup-openbsd-x64@4.60.4':
     resolution: {integrity: sha512-VpTfOPHgVXEBeeR8hZ2O0F3aSso+JDWqTWmTmzcQKted54IAdUVbxE+j/MVxUsKa8L20HJhv3vUezVPoquqWjA==}
@@ -1181,24 +1203,28 @@ packages:
     engines: {node: '>= 20'}
     cpu: [arm64]
     os: [linux]
+    libc: [glibc]
 
   '@tailwindcss/oxide-linux-arm64-musl@4.3.0':
     resolution: {integrity: sha512-Z6sukiQsngnWO+l39X4pPbiWT81IC+PLKF+PHxIlyZbGNb9MODfYlXEVlFvej5BOZInWX01kVyzeLvHsXhfczQ==}
     engines: {node: '>= 20'}
     cpu: [arm64]
     os: [linux]
+    libc: [musl]
 
   '@tailwindcss/oxide-linux-x64-gnu@4.3.0':
     resolution: {integrity: sha512-DRNdQRpSGzRGfARVuVkxvM8Q12nh19l4BF/G7zGA1oe+9wcC6saFBHTISrpIcKzhiXtSrlSrluCfvMuledoCTQ==}
     engines: {node: '>= 20'}
     cpu: [x64]
     os: [linux]
+    libc: [glibc]
 
   '@tailwindcss/oxide-linux-x64-musl@4.3.0':
     resolution: {integrity: sha512-Z0IADbDo8bh6I7h2IQMx601AdXBLfFpEdUotft86evd/8ZPflZe9COPO8Q1vw+pfLWIUo9zN/JGZvwuAJqduqg==}
     engines: {node: '>= 20'}
     cpu: [x64]
     os: [linux]
+    libc: [musl]
 
   '@tailwindcss/oxide-wasm32-wasi@4.3.0':
     resolution: {integrity: sha512-HNZGOUxEmElksYR7S6sC5jTeNGpobAsy9u7Gu0AskJ8/20FR9GqebUyB+HBcU/ax6BHuiuJi+Oda4B+YX6H1yA==}
@@ -1714,24 +1740,28 @@ packages:
     engines: {node: '>= 12.0.0'}
     cpu: [arm64]
     os: [linux]
+    libc: [glibc]
 
   lightningcss-linux-arm64-musl@1.32.0:
     resolution: {integrity: sha512-UpQkoenr4UJEzgVIYpI80lDFvRmPVg6oqboNHfoH4CQIfNA+HOrZ7Mo7KZP02dC6LjghPQJeBsvXhJod/wnIBg==}
     engines: {node: '>= 12.0.0'}
     cpu: [arm64]
     os: [linux]
+    libc: [musl]
 
   lightningcss-linux-x64-gnu@1.32.0:
     resolution: {integrity: sha512-V7Qr52IhZmdKPVr+Vtw8o+WLsQJYCTd8loIfpDaMRWGUZfBOYEJeyJIkqGIDMZPwPx24pUMfwSxxI8phr/MbOA==}
     engines: {node: '>= 12.0.0'}
     cpu: [x64]
     os: [linux]
+    libc: [glibc]
 
   lightningcss-linux-x64-musl@1.32.0:
     resolution: {integrity: sha512-bYcLp+Vb0awsiXg/80uCRezCYHNg1/l3mt0gzHnWV9XP1W5sKa5/TCdGWaR/zBM2PeF/HbsQv/j2URNOiVuxWg==}
     engines: {node: '>= 12.0.0'}
     cpu: [x64]
     os: [linux]
+    libc: [musl]
 
   lightningcss-win32-arm64-msvc@1.32.0:
     resolution: {integrity: sha512-8SbC8BR40pS6baCM8sbtYDSwEVQd4JlFTOlaD3gWGHfThTcABnNDBda6eTZeqbofalIJhFx0qKzgHJmcPTnGdw==}
@@ -2271,26 +2301,29 @@ snapshots:
 
   '@adobe/css-tools@4.5.0': {}
 
-  '@ai-design-system/effects@file:vendor/ai-design-system-effects-1.28.2.tgz': {}
+  '@ai-design-system/effects@file:vendor/ai-design-system-effects-1.34.0.tgz': {}
 
-  '@ai-design-system/react@file:vendor/ai-design-system-react-1.28.2.tgz(@types/react@19.2.15)(react@19.2.6)':
+  '@ai-design-system/react@file:vendor/ai-design-system-react-1.34.0.tgz(@types/react@19.2.15)(react@19.2.6)':
     dependencies:
-      '@ai-design-system/effects': file:vendor/ai-design-system-effects-1.28.2.tgz
-      '@ai-design-system/stream': file:vendor/ai-design-system-stream-1.28.2.tgz
-      '@ai-design-system/styles': file:vendor/ai-design-system-styles-1.28.2.tgz
-      '@ai-design-system/tokens': file:vendor/ai-design-system-tokens-1.28.2.tgz
+      '@ai-design-system/effects': file:vendor/ai-design-system-effects-1.34.0.tgz
+      '@ai-design-system/stream': file:vendor/ai-design-system-stream-1.34.0.tgz
+      '@ai-design-system/styles': file:vendor/ai-design-system-styles-1.34.0.tgz
+      '@ai-design-system/tokens': file:vendor/ai-design-system-tokens-1.34.0.tgz
       '@radix-ui/react-slot': 1.2.4(@types/react@19.2.15)(react@19.2.6)
       react: 19.2.6
     transitivePeerDependencies:
       - '@types/react'
 
-  '@ai-design-system/stream@file:vendor/ai-design-system-stream-1.28.2.tgz': {}
+  '@ai-design-system/stream@file:vendor/ai-design-system-stream-1.34.0.tgz': {}
 
-  '@ai-design-system/styles@file:vendor/ai-design-system-styles-1.28.2.tgz':
+  '@ai-design-system/styles@file:vendor/ai-design-system-styles-1.34.0.tgz':
     dependencies:
-      '@ai-design-system/tokens': file:vendor/ai-design-system-tokens-1.28.2.tgz
+      '@ai-design-system/tokens': file:vendor/ai-design-system-tokens-1.34.0.tgz
+      '@fontsource-variable/manrope': 5.3.0
+      '@fontsource-variable/noto-sans-sc': 5.3.1
+      '@fontsource/ibm-plex-mono': 5.3.0
 
-  '@ai-design-system/tokens@file:vendor/ai-design-system-tokens-1.28.2.tgz': {}
+  '@ai-design-system/tokens@file:vendor/ai-design-system-tokens-1.34.0.tgz': {}
 
   '@asamuzakjp/css-color@3.2.0':
     dependencies:
@@ -2533,7 +2566,13 @@ snapshots:
 
   '@fontsource-variable/geist@5.2.9': {}
 
+  '@fontsource-variable/manrope@5.3.0': {}
+
   '@fontsource-variable/manrope@5.3.2': {}
+
+  '@fontsource-variable/noto-sans-sc@5.3.1': {}
+
+  '@fontsource/ibm-plex-mono@5.3.0': {}
 
   '@fontsource/ibm-plex-mono@5.3.2': {}
 

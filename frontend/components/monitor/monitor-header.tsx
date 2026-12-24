@@ -40,6 +40,7 @@ import { useAuth } from "@/lib/auth-context"
 import { apiFetch } from "@/lib/api"
 import { useAddOwnedSite } from "@/lib/add-owned-site-context"
 import { useOpsWorkspace } from "@/lib/ops-workspace-context"
+import { useTopbarPageSlot } from "@/lib/topbar-page-slot-context"
 import { useTriggerRefresh } from "@/lib/refresh-context"
 import { useManualRefresh } from "@/lib/use-manual-refresh"
 import { useAppVersion, useChannels, useMainInstanceConfig, useOwnedSites, useSystemCapabilities } from "@/lib/queries"
@@ -87,6 +88,8 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
   const { username, authDisabled, logout } = useAuth()
   const { openAddSite, openAddPool, openEditSite } = useAddOwnedSite()
   const { selectedInstanceID, selectInstance: setSelectedInstanceID } = useOpsWorkspace()
+  const topbarPageSlot = useTopbarPageSlot()
+  const liftedMeta = topbarPageSlot?.isDesktop ? topbarPageSlot.liftedMeta : null
   const refresh = useTriggerRefresh()
   const channels = useChannels()
   const ownedSites = useOwnedSites()
@@ -368,61 +371,80 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
       )}
 
       <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
-        {!globalPage ? (
+        {topbarPageSlot ? (
+          <div
+            ref={topbarPageSlot.setSlotEl}
+            data-slot="topbar-page-slot"
+            className={cn(
+              "hidden min-w-0 items-center justify-end gap-1.5 lg:flex",
+              !liftedMeta && "lg:hidden",
+            )}
+          />
+        ) : null}
+        {liftedMeta ? (
+          <span aria-hidden="true" className="mx-0.5 hidden h-3.5 w-px bg-border lg:inline-block" />
+        ) : null}
+        {!globalPage && !(liftedMeta?.hasRefresh || liftedMeta?.hasStatus) ? (
           <span className="hidden shrink-0 items-center gap-1 text-xs text-muted-foreground 2xl:inline-flex">
             <span>上次采集</span>
             <span className="text-foreground">{relativeTime(lastCollectedAt)}</span>
           </span>
         ) : null}
-        <Tooltip delayDuration={200}>
-          <TooltipTrigger asChild>
-            <Button variant="ghost" size="icon" className="size-8 ops-radius" onClick={() => void handleRefresh()} disabled={syncing} aria-label="刷新视图">
-              <RefreshCw className={cn("size-3.5", syncing && "animate-spin")} />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="bottom" className="max-w-xs text-xs">
-            读取最新快照；立即采集请在对应渠道点击“同步”。
-          </TooltipContent>
-        </Tooltip>
-        <Tooltip delayDuration={200}>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7.5 gap-1.5 ops-radius bg-brand px-2.5 text-xs font-medium text-brand-foreground shadow-sm hover:bg-brand/90"
-              onClick={poolPage ? openAddPool : openAddSite}
-              aria-label={poolPage ? "新增监控项" : "添加实例"}
-            >
-              <Plus className="size-3.5" />
-              <span className="hidden xl:inline">{poolPage ? "新增监控项" : "添加实例"}</span>
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="bottom" className="text-xs xl:hidden">
-            {poolPage ? "新增监控项" : "添加实例"}
-          </TooltipContent>
-        </Tooltip>
-        <Tooltip delayDuration={200}>
-          <TooltipTrigger asChild>
-            <div
-              className="hidden h-7.5 items-center gap-1.5 px-2 text-xs font-medium text-muted-foreground xl:inline-flex"
-              aria-label={statusText}
-            >
-              <span
-                className={cn(
-                  "size-1.5 shrink-0 rounded-full",
-                  connected ? "bg-success" : "bg-muted-foreground/45",
-                )}
-                aria-hidden="true"
-              />
-              <span className="whitespace-nowrap">
-                {statusText}
-              </span>
-            </div>
-          </TooltipTrigger>
-          <TooltipContent side="bottom" className="text-xs">
-            {statusText}
-          </TooltipContent>
-        </Tooltip>
+        {!(liftedMeta?.hasRefresh || liftedMeta?.hasStatus) ? (
+          <Tooltip delayDuration={200}>
+            <TooltipTrigger asChild>
+              <Button variant="ghost" size="icon" className="size-8 ops-radius" onClick={() => void handleRefresh()} disabled={syncing} aria-label="刷新视图">
+                <RefreshCw className={cn("size-3.5", syncing && "animate-spin")} />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom" className="max-w-xs text-xs">
+              读取最新快照；立即采集请在对应渠道点击“同步”。
+            </TooltipContent>
+          </Tooltip>
+        ) : null}
+        {!(poolPage && liftedMeta?.hasActions) ? (
+          <Tooltip delayDuration={200}>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7.5 gap-1.5 ops-radius bg-brand px-2.5 text-xs font-medium text-brand-foreground shadow-sm hover:bg-brand/90"
+                onClick={poolPage ? openAddPool : openAddSite}
+                aria-label={poolPage ? "新增监控项" : "添加实例"}
+              >
+                <Plus className="size-3.5" />
+                <span className="hidden xl:inline">{poolPage ? "新增监控项" : "添加实例"}</span>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom" className="text-xs xl:hidden">
+              {poolPage ? "新增监控项" : "添加实例"}
+            </TooltipContent>
+          </Tooltip>
+        ) : null}
+        {!liftedMeta?.hasStatus ? (
+          <Tooltip delayDuration={200}>
+            <TooltipTrigger asChild>
+              <div
+                className="hidden h-7.5 items-center gap-1.5 px-2 text-xs font-medium text-muted-foreground xl:inline-flex"
+                aria-label={statusText}
+              >
+                <span
+                  className={cn(
+                    "size-1.5 shrink-0 rounded-full",
+                    connected ? "bg-success" : "bg-muted-foreground/45",
+                  )}
+                  aria-hidden="true"
+                />
+                <span className="whitespace-nowrap">
+                  {statusText}
+                </span>
+              </div>
+            </TooltipTrigger>
+            <TooltipContent side="bottom" className="text-xs">
+              {statusText}
+            </TooltipContent>
+          </Tooltip>
+        ) : null}
         <span aria-hidden="true" className="mx-0.5 hidden h-3.5 w-px bg-border sm:inline-block" />
         <Tooltip delayDuration={200}>
           <TooltipTrigger asChild>

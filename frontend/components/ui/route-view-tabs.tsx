@@ -25,7 +25,7 @@ export function RouteViewTabs({ items, activePath, ariaLabel = "子视图切换"
     <nav
       aria-label={ariaLabel}
       className={cn(
-        "inline-flex w-fit max-w-full flex-nowrap items-center gap-0.5 overflow-x-auto rounded-[calc(var(--ops-radius-control)+3px)] border-0 bg-transparent dark:bg-white/[0.04] p-[3px] dark:bg-white/[0.06] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+        "ops-spring-track inline-flex w-fit max-w-full flex-nowrap items-center gap-0.5 overflow-x-auto rounded-[11px] border-0 bg-foreground/[0.055] p-[3px] ring-1 ring-inset ring-foreground/[0.05] dark:bg-white/[0.055] dark:ring-white/[0.06] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
         className,
       )}
     >
@@ -38,10 +38,10 @@ export function RouteViewTabs({ items, activePath, ariaLabel = "子视图切换"
             to={item.to}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "inline-flex h-7 items-center gap-1.5 rounded-[var(--ops-radius-control)] border-0 px-2.5 text-xs font-medium transition-all whitespace-nowrap",
+              "inline-flex h-7 items-center gap-1.5 rounded-[8px] border-0 px-2.5 text-xs font-medium transition-[color,background-color] whitespace-nowrap",
               active
-                ? "bg-white font-semibold text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.65),0_1px_3px_rgba(15,23,42,0.10),0_5px_12px_-5px_rgba(15,23,42,0.16)] dark:bg-popover dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.09),0_1px_3px_rgba(0,0,0,0.45),0_6px_14px_-5px_rgba(0,0,0,0.55)]"
-                : "text-muted-foreground hover:bg-white/70 hover:text-foreground dark:hover:bg-white/[0.05]",
+                ? "bg-[var(--ops-surface-panel)] font-semibold text-[var(--ops-text-strong)] shadow-[0_1px_2px_rgba(15,23,42,0.08),0_0_0_0.5px_rgba(15,23,42,0.06)] dark:bg-white/[0.11] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.09),0_1px_3px_rgba(0,0,0,0.45)]"
+                : "text-muted-foreground hover:bg-foreground/[0.04] hover:text-[var(--ops-text-strong)] dark:hover:bg-white/[0.05]",
             )}
           >
             {Icon ? <Icon className="size-3.5 shrink-0" aria-hidden="true" /> : null}

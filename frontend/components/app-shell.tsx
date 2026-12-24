@@ -15,6 +15,7 @@ import { ShortcutHelpDialog } from "@/components/shortcut-help-dialog"
 import { Button } from "@/components/ui/button"
 import { SidebarProvider } from "@/components/ui/sidebar"
 import { WorkspaceSidebar } from "@/components/workspace-sidebar"
+import { TopbarPageSlotProvider } from "@/lib/topbar-page-slot-context"
 
 export function AppShell() {
   const location = useLocation()
@@ -92,19 +93,21 @@ export function AppShell() {
       <KeyboardNavigationLayer />
       <ShortcutHelpDialog />
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-        <MonitorHeader key={selectedInstanceID} scrolled={scrolled} />
-        <NetworkStatusBanner />
-        <div ref={contentRef} className="ops-workspace-scroll min-h-0 flex-1 overflow-auto" data-slot="workspace-scroll">
-          <main id="workspace-content" tabIndex={-1} className="@container flex w-full flex-col px-4 pb-[calc(4rem+env(safe-area-inset-bottom,0px))] pt-4 outline-none sm:px-5 sm:pt-4">
-            <div className="flex min-h-0 flex-1 flex-col gap-[var(--ops-shell-gap,1rem)]">
-              <WorkspaceErrorBoundary key={`${selectedInstanceID}:${location.pathname}`}>
-                <div key={location.pathname} className="ops-page-transition flex min-h-0 flex-1 flex-col">
-                  {selectedInstanceID === "pending" ? <p role="status">正在读取主站配置…</p> : available ? <Outlet /> : <Navigate to="/" replace />}
-                </div>
-              </WorkspaceErrorBoundary>
-            </div>
-          </main>
-        </div>
+        <TopbarPageSlotProvider>
+          <MonitorHeader key={selectedInstanceID} scrolled={scrolled} />
+          <NetworkStatusBanner />
+          <div ref={contentRef} className="ops-workspace-scroll min-h-0 flex-1 overflow-auto" data-slot="workspace-scroll">
+            <main id="workspace-content" tabIndex={-1} className="@container flex w-full flex-col px-4 pb-[calc(4rem+env(safe-area-inset-bottom,0px))] pt-4 outline-none sm:px-5 sm:pt-4">
+              <div className="flex min-h-0 flex-1 flex-col gap-[var(--ops-shell-gap,1rem)]">
+                <WorkspaceErrorBoundary key={`${selectedInstanceID}:${location.pathname}`}>
+                  <div key={location.pathname} className="ops-page-transition flex min-h-0 flex-1 flex-col">
+                    {selectedInstanceID === "pending" ? <p role="status">正在读取主站配置…</p> : available ? <Outlet /> : <Navigate to="/" replace />}
+                  </div>
+                </WorkspaceErrorBoundary>
+              </div>
+            </main>
+          </div>
+        </TopbarPageSlotProvider>
         {showBackToTop ? (
           /* 锚定内容区右下：absolute 相对内容列（relative），不用 fixed——
              Button/GlassButton 基类带 relative，会覆盖 fixed 使按钮留在流内贴侧栏。 */
