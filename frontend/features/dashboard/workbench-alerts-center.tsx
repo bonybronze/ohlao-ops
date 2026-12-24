@@ -254,10 +254,10 @@ export const WorkbenchAlertsCenter = memo(function WorkbenchAlertsCenter({
 
   const statusTone = criticalCount > 0 ? "danger" : warningCount > 0 ? "warning" : "success"
   const headerBody = (
-    <div className={`relative ${embedded ? "px-4 py-2.5 pl-5" : "px-4 py-3 pl-5"}`}>
+    <div className={`relative ${embedded ? "px-4 py-2.5 pl-6" : "px-4 py-3 pl-6"}`}>
       <span
         aria-hidden="true"
-        className={`absolute inset-y-2 left-0 w-[4px] rounded-full ${
+        className={`absolute inset-y-2.5 left-2.5 w-[3px] rounded-full ${
           statusTone === "danger" ? "bg-[var(--ops-status-danger-solid)]" : statusTone === "warning" ? "bg-[var(--ops-status-warning-solid)]" : "bg-[var(--ops-status-success-solid)]"
         }`}
       />

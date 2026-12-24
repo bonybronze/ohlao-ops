@@ -55,6 +55,23 @@ describe('Wave 1 shared UI primitives', () => {
     expect(onRefresh).toHaveBeenCalledTimes(1)
   })
 
+  it('places description and actions on one single toolbar row when filters are absent', () => {
+    const { container } = render(
+      <PageHeader
+        title="渠道管理"
+        description="主站上游 · 显示 1–6 / 共 6 个渠道"
+        actions={<button type="button">新增</button>}
+        onRefresh={vi.fn()}
+      />,
+    )
+
+    const row = container.querySelector('[data-slot="page-header-row"]') as HTMLElement
+    expect(row).toBeInTheDocument()
+    expect(row).toHaveTextContent('主站上游 · 显示 1–6 / 共 6 个渠道')
+    expect(row).toHaveTextContent('新增')
+    expect(container.querySelectorAll('p')).toHaveLength(1)
+  })
+
   it('renders Segmented on a single non-wrapping scrollable track and triggers onValueChange', () => {
     const onValueChange = vi.fn()
     render(

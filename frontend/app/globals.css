@@ -15,12 +15,12 @@
   --ops-motion-fast: var(--ui-fast);
   --ops-motion-medium: var(--ui-normal);
   --ops-motion-page: var(--ui-enter);
-  /* ===== 视觉重量阶梯（2026-12-24 丝绸钛灰 oklch 精修版）=====
-     surface: canvas（4.5% 微冷/微暖主题调性丝绸灰）→ canvas-deep（8.5% 阳极氧化侧栏重心边）
+  /* ===== 视觉重量阶梯（2026-12-24 丝绸霜白 oklch 精修版）=====
+     surface: canvas（3% 极浅冷/暖丝绸底）→ canvas-deep（8% 霜白轻磨砂侧栏，彻底告别水泥灰）
      → panel（纯瓷内容面）→ raised（微浮起面）→ inverse（深色锚点）→ inverse-raised（锚点内浮起）。
-     全部在 oklch 空间由主题 --ui-* 派生，彻底告别 sRGB 掺黑水泥死灰，12 套主题包自动跟随。 */
-  --ops-surface-canvas: color-mix(in oklch, var(--ui-canvas) 95.5%, color-mix(in oklch, var(--ui-text) 72%, var(--ui-accent) 28%) 4.5%);
-  --ops-surface-canvas-deep: color-mix(in oklch, var(--ui-canvas) 91.5%, color-mix(in oklch, var(--ui-text) 74%, var(--ui-accent) 26%) 8.5%);
+     全部在 oklch 空间由主题 --ui-* 派生，12 套主题包自动跟随。 */
+  --ops-surface-canvas: color-mix(in oklch, var(--ui-canvas) 97%, color-mix(in oklch, var(--ui-text) 55%, var(--ui-accent) 45%) 3%);
+  --ops-surface-canvas-deep: color-mix(in oklch, var(--ui-surface) 92%, color-mix(in oklch, var(--ui-canvas) 70%, var(--ui-accent) 30%) 8%);
   --ops-surface-panel: var(--ui-surface);
   --ops-surface-raised: color-mix(in oklch, var(--ui-raised) 94%, var(--ui-accent) 6%);
   --ops-surface-inverse: color-mix(in oklch, var(--ui-text) 86%, var(--ui-accent) 14%);
@@ -74,7 +74,7 @@
   --primary-foreground: var(--ui-on-accent);
   --secondary: var(--ops-surface-raised);
   --secondary-foreground: var(--ops-text-strong);
-  --muted: color-mix(in srgb, var(--ui-soft) 82%, var(--ui-text) 18%);
+  --muted: color-mix(in oklch, var(--ui-soft) 96%, color-mix(in oklch, var(--ui-text) 50%, var(--ui-accent) 50%) 4%);
   --muted-foreground: var(--ops-text-muted);
   --accent: var(--ui-accent-soft);
   --accent-foreground: var(--ui-text);
@@ -162,7 +162,7 @@
     0 18px 40px -18px rgba(0, 0, 0, 0.82);
   --ops-text-strong: color-mix(in srgb, var(--ui-text) 94%, #ffffff 6%);
   --ops-text-muted: color-mix(in srgb, var(--ui-muted) 90%, var(--ui-text) 10%);
-  --muted: color-mix(in srgb, var(--ui-soft) 88%, #ffffff 12%);
+  --muted: color-mix(in oklch, var(--ui-soft) 92%, #ffffff 8%);
   /* 深色状态：fg 提亮保小字对比，bg 饱和底衬，solid 压深配白字 */
   --ops-status-success-fg: color-mix(in srgb, var(--ui-success) 90%, #ffffff 10%);
   --ops-status-success-bg: color-mix(in srgb, var(--ui-success) 22%, var(--ops-surface-panel) 78%);
@@ -3118,7 +3118,7 @@ html.ui-theme.dark[data-ops-base] .ops-workspace-sidebar [data-slot='sidebar-inn
 
 /* 顶栏玻璃胶囊浮起（Apple 式：透出底下内容、边缘折射高光） */
 html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header{
-  margin:.625rem 1.125rem 0;border-radius:999px;
+  margin:.625rem 1.125rem 0;border-radius:16px;
   border:1px solid color-mix(in srgb,#fff 58%,transparent);
   background:linear-gradient(180deg,color-mix(in srgb,#fff 54%,transparent),color-mix(in srgb,#fff 32%,transparent));
   backdrop-filter:blur(18px) saturate(1.7);-webkit-backdrop-filter:blur(18px) saturate(1.7);
@@ -3434,13 +3434,13 @@ html.ui-theme[data-ui-design='ios']{--ui-radius:12px;--ui-panel-radius:20px;--ui
   --ops-style-border-width:1px;--ops-style-border:color-mix(in srgb,#fff 60%,var(--ops-base-border));
   --ops-style-card-shadow:inset 0 1px 0 color-mix(in srgb,#fff 70%,transparent),0 2px 6px rgba(15,23,42,.04),0 14px 34px -12px rgba(15,35,75,.16);
   --ops-style-button-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 2px 8px -2px rgba(15,35,75,.22);
-  --ops-style-control-radius:999px;--ops-style-topbar-radius:999px;--ops-style-nav-radius:12px;
+  --ops-style-control-radius:999px;--ops-style-topbar-radius:16px;--ops-style-nav-radius:12px;
   --ops-style-heading-weight:650;--ops-style-heading-tracking:-.025em}
 html.ui-theme[data-ui-design='glass']{--ui-radius:14px;--ui-panel-radius:22px;--ui-badge-radius:999px;--ops-badge-radius:999px;
   --ops-style-border-width:1px;--ops-style-border:color-mix(in srgb,#fff 55%,var(--ops-base-border));
   --ops-style-card-shadow:inset 0 1px 0 color-mix(in srgb,#fff 65%,transparent),inset 0 -1px 0 color-mix(in srgb,var(--foreground) 6%,transparent),0 12px 32px -12px rgba(14,30,54,.18);
   --ops-style-button-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 2px 8px -2px rgba(14,30,54,.2);
-  --ops-style-control-radius:999px;--ops-style-topbar-radius:999px;--ops-style-nav-radius:14px;
+  --ops-style-control-radius:999px;--ops-style-topbar-radius:16px;--ops-style-nav-radius:14px;
   --ops-style-heading-weight:600;--ops-style-heading-tracking:-.02em}
 html.ui-theme[data-ui-design='material']{--ui-radius:12px;--ui-panel-radius:20px;--ui-badge-radius:999px;--ops-badge-radius:999px;
   --ops-style-border-width:1px;--ops-style-border:transparent;

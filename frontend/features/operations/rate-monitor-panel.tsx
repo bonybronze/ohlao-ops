@@ -405,26 +405,24 @@ export function GroupRateMonitorPanel({
                 ) : null}
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <div className="flex h-9 items-center gap-2 rounded-md border border-border bg-background px-2">
-                  <span className="text-xs text-muted-foreground">每行</span>
-                  <Select
-                    value={gridColumns}
-                    onValueChange={(value) => {
-                      if (isRateGridColumnCount(value)) setGridColumns(value)
-                    }}
-                  >
-                    <SelectTrigger className="h-7 w-[78px] border-0 bg-transparent px-1 text-xs shadow-none focus:ring-0">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {RATE_GRID_COLUMN_OPTIONS.map((option) => (
-                        <SelectItem key={option.value} value={option.value}>
-                          {option.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+                <Select
+                  value={gridColumns}
+                  onValueChange={(value) => {
+                    if (isRateGridColumnCount(value)) setGridColumns(value)
+                  }}
+                >
+                  <SelectTrigger size="sm" className="h-8 w-auto min-w-[100px] gap-1.5 px-2.5 text-xs">
+                    <span className="text-muted-foreground">每行</span>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {RATE_GRID_COLUMN_OPTIONS.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
                 <PanelRefreshControl label="同步" loading={loading} control={refreshControl} manualOnly />
               </div>
             </div>

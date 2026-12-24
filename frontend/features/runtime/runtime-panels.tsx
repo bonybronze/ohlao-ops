@@ -603,7 +603,7 @@ export const GroupTable = memo(function GroupTable({
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-4 gap-1 rounded-md bg-muted/35 px-2 py-1 font-mono text-xs tabular-nums">
+                      <div className="grid grid-cols-4 gap-1 rounded-lg border border-border/55 bg-muted/40 px-2.5 py-1.5 font-mono text-xs tabular-nums dark:border-white/[0.06] dark:bg-white/[0.03]">
                         <div className="min-w-0">
                           <p className="text-[0.6875rem] text-muted-foreground">TTFT</p>
                           <p className="truncate font-semibold text-foreground">{ms(g.ttft_p50_ms)}</p>

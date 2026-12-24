@@ -314,7 +314,7 @@ const statusMap: Record<Status, { label: string; cls: string }> = {
 
 function StatTile({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex min-h-15 min-w-0 flex-col justify-between gap-1.5 ops-radius bg-muted/45 px-2.5 py-2 dark:bg-muted/25">
+    <div className="flex min-h-15 min-w-0 flex-col justify-between gap-1.5 rounded-lg border border-border/55 bg-muted/45 px-2.5 py-2 dark:border-white/[0.06] dark:bg-white/[0.03]">
       <span className="ops-text-2xs font-medium leading-none text-muted-foreground">{label}</span>
       <div className="min-w-0 break-all text-[0.8125rem] font-semibold leading-tight tabular-nums text-foreground">
         {children}

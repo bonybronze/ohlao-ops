@@ -80,8 +80,8 @@ export interface UiLiveSpreadChartProps {
 const SAMPLE_N = 28
 const DEFAULT_VB_W = 720
 const DEFAULT_VB_H = 216
-const PAD = { l: 50, r: 16, t: 16, b: 28 }
-const DUAL_PAD_R = 50
+const PAD = { l: 48, r: 12, t: 16, b: 28 }
+const DUAL_PAD_R = 48
 
 function toneColorClass(tone?: LiveSpreadSummaryStat["tone"]) {
   switch (tone) {
@@ -649,7 +649,7 @@ export const UiLiveSpreadChart = memo(function UiLiveSpreadChart({
 
   return (
     <KineticCard className={cn("h-full min-h-0", className)}>
-      <div className="flex h-11 shrink-0 flex-nowrap items-center justify-between gap-2 overflow-hidden border-b border-border/65 px-4">
+      <div className="flex h-11 shrink-0 flex-nowrap items-center justify-between gap-2 overflow-hidden border-b border-border/65 px-5">
         <div className="flex min-w-0 flex-1 items-baseline gap-2">
           <h3 className="shrink-0 text-[13px] font-medium tracking-[-0.01em] text-foreground">{title}</h3>
           <span className="hidden truncate ops-text-2xs text-muted-foreground sm:inline">
@@ -702,7 +702,7 @@ export const UiLiveSpreadChart = memo(function UiLiveSpreadChart({
         </div>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col justify-between gap-2 px-4 py-3">
+      <div className="flex min-h-0 flex-1 flex-col justify-between gap-2 px-5 py-3">
         {headerDisplay.stats.length > 0 ? (
           <div className="flex h-[42px] shrink-0 flex-nowrap items-end gap-x-5 overflow-hidden">
             {headerDisplay.stats.map((stat, idx) => (
@@ -793,9 +793,9 @@ export const UiLiveSpreadChart = memo(function UiLiveSpreadChart({
                       strokeDasharray={tick === 0 ? undefined : "2 4"}
                     />
                     <text
-                      x={PAD.l - 8}
+                      x={0}
                       y={y + 3.5}
-                      textAnchor="end"
+                      textAnchor="start"
                       fontSize="11"
                       fontFamily="var(--font-mono, monospace)"
                       fill="var(--muted-foreground)"
@@ -813,9 +813,9 @@ export const UiLiveSpreadChart = memo(function UiLiveSpreadChart({
                     return (
                       <text
                         key={`sy-${tick}`}
-                        x={svgW - padR + 8}
+                        x={svgW}
                         y={y + 3.5}
-                        textAnchor="start"
+                        textAnchor="end"
                         fontSize="10.5"
                         fontFamily="var(--font-mono, monospace)"
                         fill="var(--muted-foreground)"

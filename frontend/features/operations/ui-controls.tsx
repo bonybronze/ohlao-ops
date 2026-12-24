@@ -101,13 +101,13 @@ export function PanelRefreshControl({
 }) {
   const refreshing = loading || control.refreshing
   return (
-    <div className={cn("flex flex-wrap items-center gap-1.5 rounded-lg border border-border bg-background p-1 transition-colors", refreshing ? "border-brand/40 bg-brand/5" : "")}>
-      <Button variant="outline" size="sm" className="h-7 min-w-[76px] justify-center gap-1.5 px-2 text-xs" onClick={() => void control.runRefresh()} disabled={refreshing} aria-busy={refreshing}>
+    <div className={cn("flex flex-wrap items-center gap-1.5 transition-colors", refreshing ? "text-brand" : "")}>
+      <Button variant="outline" size="sm" className="h-7 min-w-[76px] justify-center gap-1.5 px-2.5 text-xs" onClick={() => void control.runRefresh()} disabled={refreshing} aria-busy={refreshing}>
         <RefreshCw className={cn("size-3.5", refreshing ? "animate-spin" : "")} />
         {refreshing ? "刷新中" : label}
       </Button>
       {!manualOnly ? <Select value={control.intervalKey} onValueChange={(value) => control.setIntervalKey(value as PanelRefreshIntervalKey)}>
-        <SelectTrigger size="sm" className="h-7 w-[84px] border-0 bg-muted/40 px-2 text-xs shadow-none">
+        <SelectTrigger size="sm" className="h-7 w-[84px] px-2.5 text-xs">
           <SelectValue />
         </SelectTrigger>
         <SelectContent align="end">

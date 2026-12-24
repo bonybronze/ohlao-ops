@@ -29,9 +29,11 @@ describe('visual weight token ladder', () => {
     ]) {
       expect(globalsCss).toContain(token)
     }
-    // 派生自主题 token（oklch 微调丝绸钛灰），12 套主题包自动跟随
-    expect(globalsCss).toContain('--ops-surface-canvas: color-mix(in oklch, var(--ui-canvas) 95.5%')
-    expect(globalsCss).toContain('--ops-surface-canvas-deep: color-mix(in oklch, var(--ui-canvas) 91.5%')
+    // 派生自主题 token（oklch 丝绸霜白阶梯，拒绝水泥灰），12 套主题包自动跟随
+    expect(globalsCss).toContain('--ops-surface-canvas: color-mix(in oklch, var(--ui-canvas) 97%')
+    expect(globalsCss).toContain('--ops-surface-canvas-deep: color-mix(in oklch, var(--ui-surface) 92%')
+    expect(globalsCss).toContain('--muted: color-mix(in oklch, var(--ui-soft) 96%')
+    expect(globalsCss).not.toContain('var(--ui-soft) 82%, var(--ui-text) 18%')
     expect(globalsCss).toContain('--ops-surface-inverse: color-mix(in oklch, var(--ui-text) 86%, var(--ui-accent) 14%)')
   })
 

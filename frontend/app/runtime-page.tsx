@@ -264,21 +264,19 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
         }
         status={
           <>
-            <div className="flex items-center gap-1 ops-radius border border-border/70 bg-muted/25 px-1.5 py-0.5">
-              <Clock3 className="size-3 text-muted-foreground" />
-              <Select value={refreshIntervalKey} onValueChange={(value) => setRefreshIntervalKey(value as RefreshIntervalKey)}>
-                <SelectTrigger size="sm" className="h-6 w-[68px] border-0 bg-transparent px-1 text-xs shadow-none">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent align="end">
-                  {REFRESH_INTERVALS.map((item) => (
-                    <SelectItem key={item.key} value={item.key}>
-                      {item.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            <Select value={refreshIntervalKey} onValueChange={(value) => setRefreshIntervalKey(value as RefreshIntervalKey)}>
+              <SelectTrigger size="sm" className="h-7 w-auto min-w-[82px] gap-1.5 px-2.5 text-xs">
+                <Clock3 className="size-3 shrink-0 text-muted-foreground" />
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent align="end">
+                {REFRESH_INTERVALS.map((item) => (
+                  <SelectItem key={item.key} value={item.key}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <span className="tabular-nums">{timeOnly(lastRefreshTime)}</span>
             <TargetCountdown targetMs={refreshInterval.ms > 0 ? nextRefreshAt : null} idleLabel="自动关" />
             <SourceBadge connected={data?.source?.connected} error={data?.source?.error} />

@@ -50,16 +50,21 @@ export function PageHeader({
       )}
     >
       <h2 className="sr-only">{title}</h2>
-      {description ? (
+      {filters && description ? (
         <p className="min-w-0 truncate text-xs text-muted-foreground">{description}</p>
       ) : null}
 
-      {filters || hasRight ? (
-        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+      {filters || hasRight || (!filters && description) ? (
+        <div
+          data-slot="page-header-row"
+          className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2"
+        >
           {filters ? (
             <div data-slot="page-header-filters" className="flex min-w-0 flex-wrap items-center gap-2">
               {filters}
             </div>
+          ) : description ? (
+            <p className="min-w-0 truncate text-xs text-muted-foreground">{description}</p>
           ) : null}
 
           {hasRight ? (
