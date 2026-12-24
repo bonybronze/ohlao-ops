@@ -1,9 +1,12 @@
+/* 层叠规范（大厂前端）：reset<theme<base<components<languages<effects<tokens<utilities<app（tokens 在设计库 base 之后，保 ops 令牌覆盖库令牌）。 app 为 ops 应用层（原 unlayered 补丁带），优先级等价迁移，禁止新增 unlayered 规则与 !important（lint 门禁 scripts/check-css-layers.mjs）。 */
+@layer reset, theme, base, components, languages, effects, tokens, utilities, app;
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import '@ai-design-system/react/layered.css';
 
 @custom-variant dark (&:is(.dark *));
 
+@layer tokens {
 :root {
   --ops-shell-gap: 0.75rem;
   --ops-table-py: 0.5rem;
@@ -51,8 +54,7 @@
     0 1px 2px rgba(15, 23, 42, 0.14);
   --ops-shadow-inset:
     inset 0 1px 1.5px rgba(15, 23, 42, 0.035);
-  --ops-shadow-track:
-    inset 0 1px 1.5px rgba(15, 23, 42, 0.045);
+  --ops-shadow-track: inset 0 0 0 1px rgba(0,0,0,0.03);
   --ops-shadow-overlay:
     0 0 0 1px rgba(15, 23, 42, 0.06),
     0 6px 16px -4px rgba(15, 23, 42, 0.09),
@@ -455,6 +457,7 @@
   transition: none !important;
 }
 
+}
 @theme inline {
   --font-sans: var(--ui-font-sans, 'Geist Variable'), 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif;
   --font-mono: var(--ui-font-mono, 'Geist Mono Variable'), 'JetBrains Mono', 'Cascadia Code', 'SF Mono', Consolas, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Noto Sans CJK SC', monospace;
@@ -1576,6 +1579,7 @@
   }
 }
 
+@layer app {
 /* ---------- 全站字体大小（独立于信息密度，支持 13px~19px 连续滑块实时缩放 rem 基准） ---------- */
 html[data-ui-font-size] {
   font-size: var(--ops-root-font-size, 16px);
@@ -2585,37 +2589,37 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
 /* 去侧栏与主区竖线、rail 线；浮岛无硬边框 */
 .ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) :is(
   [data-slot='sidebar-container'],[data-slot='sidebar-inner'],[data-slot='sidebar-rail']
-) { border: 0 !important; }
+) { border: 0; }
 .ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) :is(
   [data-slot='sidebar-inner'], header.ops-workspace-header, .ops-sidebar-dock
 ) {
-  background: var(--ops-glass-bg) !important;
-  backdrop-filter: blur(26px) saturate(1.9) brightness(1.08) !important;
-  -webkit-backdrop-filter: blur(26px) saturate(1.9) brightness(1.08) !important;
-  box-shadow: var(--ops-glass-specular), var(--ops-glass-shadow) !important;
+  background: var(--ops-glass-bg);
+  backdrop-filter: blur(26px) saturate(1.9) brightness(1.08);
+  -webkit-backdrop-filter: blur(26px) saturate(1.9) brightness(1.08);
+  box-shadow: var(--ops-glass-specular), var(--ops-glass-shadow);
 }
 .ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass'])[data-ui-mode='dark'] :is(
   [data-slot='sidebar-inner'], header.ops-workspace-header, .ops-sidebar-dock
 ) {
-  backdrop-filter: blur(26px) saturate(1.8) brightness(1.18) !important;
-  -webkit-backdrop-filter: blur(26px) saturate(1.8) brightness(1.18) !important;
+  backdrop-filter: blur(26px) saturate(1.8) brightness(1.18);
+  -webkit-backdrop-filter: blur(26px) saturate(1.8) brightness(1.18);
 }
 /* 选中项去白边，只留 accent 底衬+柔影 */
 .ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) .ops-workspace-sidebar [data-sidebar='menu-button'][data-active='true'],
 .ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) :is(.ops-navigation-link,.ops-navigation-sublink)[data-active='true'] {
-  border-color: transparent !important;
-  box-shadow: 0 2px 10px -4px color-mix(in srgb, var(--ui-accent) 34%, transparent) !important;
+  border-color: transparent;
+  box-shadow: 0 2px 10px -4px color-mix(in srgb, var(--ui-accent) 34%, transparent);
 }
 .ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) :is(.ops-navigation-link,.ops-navigation-sublink)[data-active='true'] > span:first-child {
-  box-shadow: none !important;
+  box-shadow: none;
 }
 /* 折叠条/面板与卡片同材质，明暗跟随主题，禁实色反色条 */
 .ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) .ops-shell :is(details.ops-surface,.ops-panel,.ops-surface) {
-  background: color-mix(in srgb, var(--card) 72%, transparent) !important;
-  border-color: var(--ops-surface-border) !important;
+  background: color-mix(in srgb, var(--card) 72%, transparent);
+  border-color: var(--ops-surface-border);
   backdrop-filter: blur(16px) saturate(1.5);
   -webkit-backdrop-filter: blur(16px) saturate(1.5);
-  box-shadow: var(--ops-glass-specular), 0 10px 28px -16px rgba(15,23,42,.14) !important;
+  box-shadow: var(--ops-glass-specular), 0 10px 28px -16px rgba(15,23,42,.14);
 }
 
 /* 分组运营行：中性卡片材质，蓝色只留链接/状态点 */
@@ -2647,7 +2651,7 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
 html,body,#root{background:var(--background)}
 .ops-shell{background:var(--background)}
 /* 选中态只用底衬，去黑点/菱形标记 */
-.ops-navigation-link[data-active="true"]::before,.ops-navigation-sublink[data-active="true"]::before,[data-collapsible="icon"] .ops-navigation-link[data-active="true"]::before{content:none!important;display:none!important}
+.ops-navigation-link[data-active="true"]::before,.ops-navigation-sublink[data-active="true"]::before,[data-collapsible="icon"] .ops-navigation-link[data-active="true"]::before{content:none;display:none}
 /* 可点卡片明确反馈，不可点不装可点 */
 .ops-shell [data-slot="card"][data-interactive="true"]{cursor:pointer;position:relative}
 .ops-shell [data-slot="card"][data-interactive="true"]:hover{border-color:color-mix(in srgb,var(--ui-accent) 45%,transparent);box-shadow:0 6px 18px -8px color-mix(in srgb,var(--ui-accent) 35%,transparent)}
@@ -2656,7 +2660,7 @@ html,body,#root{background:var(--background)}
 @keyframes ops-chart-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 .ops-shell .ops-analysis-charts,.ops-shell [aria-label="现金收支递进瀑布桥"]{animation:ops-chart-in .45s ease both}
 @media (prefers-reduced-motion:reduce){.ops-shell .ops-analysis-charts{animation:none}}
-.ops-shell .recharts-tooltip-wrapper .recharts-default-tooltip{background:color-mix(in srgb,var(--card) 82%,transparent)!important;backdrop-filter:blur(14px) saturate(1.5);border:1px solid color-mix(in srgb,var(--foreground) 10%,transparent)!important;border-radius:10px;box-shadow:0 10px 28px -10px rgba(15,23,42,.22)}
+.ops-shell .recharts-tooltip-wrapper .recharts-default-tooltip{background:color-mix(in srgb,var(--card) 82%,transparent);backdrop-filter:blur(14px) saturate(1.5);border:1px solid color-mix(in srgb,var(--foreground) 10%,transparent);border-radius:10px;box-shadow:0 10px 28px -10px rgba(15,23,42,.22)}
 .ops-shell .recharts-cartesian-axis-tick text{font-size:10.5px;fill:var(--muted-foreground)}
 .ops-shell .recharts-cartesian-grid line{stroke:color-mix(in srgb,var(--foreground) 7%,transparent)}
 
@@ -2726,15 +2730,15 @@ html,body,#root{background:var(--background)}
 .dark .ops-login-feature{border-color:color-mix(in srgb,#fff 12%,transparent)}
 .ops-login-feature-icon{display:grid;place-items:center;width:2.15rem;height:2.15rem;flex-shrink:0;border-radius:11px;
   background:color-mix(in srgb,currentColor 11%,transparent);box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 45%,transparent)}
-.ops-login-input{border-radius:13px!important;background:color-mix(in srgb,var(--card) 68%,transparent)!important;
-  border-color:color-mix(in srgb,var(--foreground) 13%,transparent)!important;
+.ops-login-input{border-radius:13px;background:color-mix(in srgb,var(--card) 68%,transparent);
+  border-color:color-mix(in srgb,var(--foreground) 13%,transparent);
   transition:border-color .25s,box-shadow .25s,background-color .25s,transform .25s}
-.ops-login-input:hover{border-color:color-mix(in srgb,var(--foreground) 22%,transparent)!important}
-.ops-login-input:focus-visible{background:color-mix(in srgb,var(--card) 92%,transparent)!important;
-  border-color:color-mix(in srgb,var(--brand) 62%,transparent)!important;
-  box-shadow:0 0 0 4px color-mix(in srgb,var(--brand) 15%,transparent),0 8px 20px -12px color-mix(in srgb,var(--brand) 45%,transparent)!important}
-.ops-login-submit{border-radius:13px!important;font-weight:600;
-  background:linear-gradient(160deg,color-mix(in srgb,var(--brand) 88%,#fff),var(--brand) 55%,color-mix(in srgb,var(--brand) 86%,#000))!important;
+.ops-login-input:hover{border-color:color-mix(in srgb,var(--foreground) 22%,transparent)}
+.ops-login-input:focus-visible{background:color-mix(in srgb,var(--card) 92%,transparent);
+  border-color:color-mix(in srgb,var(--brand) 62%,transparent);
+  box-shadow:0 0 0 4px color-mix(in srgb,var(--brand) 15%,transparent),0 8px 20px -12px color-mix(in srgb,var(--brand) 45%,transparent)}
+.ops-login-submit{border-radius:13px;font-weight:600;
+  background:linear-gradient(160deg,color-mix(in srgb,var(--brand) 88%,#fff),var(--brand) 55%,color-mix(in srgb,var(--brand) 86%,#000));
   box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 42%,transparent),0 12px 26px -12px color-mix(in srgb,var(--brand) 68%,transparent);
   transition:transform .25s cubic-bezier(.25,.8,.35,1),box-shadow .25s,filter .25s}
 .ops-login-submit:hover:not(:disabled){transform:translateY(-1px);filter:brightness(1.05);
@@ -2742,7 +2746,7 @@ html,body,#root{background:var(--background)}
 .ops-login-submit:active:not(:disabled){transform:translateY(0) scale(.992)}
 .ops-login-submit .ops-login-arrow{transition:transform .3s cubic-bezier(.25,.8,.35,1)}
 .ops-login-submit:hover:not(:disabled) .ops-login-arrow{transform:translateX(3px)}
-.ops-login-submit[data-state='success']{background:linear-gradient(160deg,color-mix(in srgb,var(--success) 86%,#fff),var(--success))!important;opacity:1!important}
+.ops-login-submit[data-state='success']{background:linear-gradient(160deg,color-mix(in srgb,var(--success) 86%,#fff),var(--success));opacity:1}
 .ops-login-check{animation:ops-login-check .45s cubic-bezier(.25,.8,.35,1) both}
 @keyframes ops-login-check{from{transform:scale(.4);opacity:0}60%{transform:scale(1.18)}to{transform:scale(1);opacity:1}}
 @keyframes ops-login-shake{0%,100%{transform:none}20%{transform:translateX(-5px)}40%{transform:translateX(5px)}60%{transform:translateX(-3px)}80%{transform:translateX(3px)}}
@@ -2887,66 +2891,66 @@ html,body,#root{background:var(--background)}
 /* 选中：玻璃底+brand 细边+高光，非整行浅蓝 */
 :is([aria-selected='true'],[data-state='checked'],.ops-navigation-link[data-active='true'],.ops-navigation-sublink[data-active='true']){
   box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 55%,transparent),inset 0 0 0 1px var(--ops-state-selected-border)}
-.ops-login-form{background:transparent!important;box-shadow:none!important;border:0!important}
-.ops-login-submit{color:#fff!important}
-.ui-theme .ops-shell .ops-login-form.ops-surface{background:transparent!important;box-shadow:none!important;border:0!important;backdrop-filter:none}
+.ops-login-form{background:transparent;box-shadow:none;border:0}
+.ops-login-submit{color:#fff}
+.ui-theme .ops-shell .ops-login-form.ops-surface{background:transparent;box-shadow:none;border:0;backdrop-filter:none}
 .ops-shell .ops-group-row:hover{background:linear-gradient(100deg,color-mix(in srgb,#fff 38%,transparent),color-mix(in srgb,#fff 12%,transparent) 55%,transparent);box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 58%,transparent)}
 .dark .ops-shell .ops-group-row:hover{background:linear-gradient(100deg,color-mix(in srgb,#fff 8%,transparent),color-mix(in srgb,#fff 3%,transparent) 55%,transparent);box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 14%,transparent)}
 .ops-shell .ops-group-row[data-selected="true"]{background:linear-gradient(100deg,color-mix(in srgb,#fff 34%,transparent),color-mix(in srgb,var(--brand) 6%,transparent));box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 58%,transparent),inset 2px 0 0 var(--brand)}
-.ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) .ops-shell .ops-login-form.ops-surface{background:transparent!important;box-shadow:none!important;border:0!important;backdrop-filter:none;-webkit-backdrop-filter:none}
+.ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) .ops-shell .ops-login-form.ops-surface{background:transparent;box-shadow:none;border:0;backdrop-filter:none;-webkit-backdrop-filter:none}
 
 /* ===== 弹窗可读性（2026-12-24 用户截图）：命令面板糊、冰川蓝染色 =====
    浮层回归中性不透明底，玻璃只留边缘高光；遮罩加深；次要文字对比拉满。
    全局弹窗/菜单/选择器/tooltip 同理，不再透出背景色。 */
 .ops-navigation-sublink{margin-left:0}
 .ui-theme :is([data-slot='dialog-overlay'],[data-slot='alert-dialog-overlay'],[data-slot='sheet-overlay']){
-  background:rgba(9,11,16,.62)!important;
-  backdrop-filter:blur(3px) saturate(.92)!important;
-  -webkit-backdrop-filter:blur(3px) saturate(.92)!important}
+  background:rgba(9,11,16,.62);
+  backdrop-filter:blur(3px) saturate(.92);
+  -webkit-backdrop-filter:blur(3px) saturate(.92)}
 .ui-theme[data-ui-mode='dark'] :is([data-slot='dialog-overlay'],[data-slot='alert-dialog-overlay'],[data-slot='sheet-overlay']){
-  background:rgba(4,5,8,.74)!important}
+  background:rgba(4,5,8,.74)}
 .ui-theme :is(
   [data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],
   [data-slot='dropdown-menu-content'],[data-slot='dropdown-menu-sub-content'],
   [data-slot='select-content'],[data-slot='popover-content']:not(.ops-appearance-popover),
   [data-slot='tooltip-content'],.ui-ap-panel){
-  background:color-mix(in srgb,var(--popover) 32%,#fcfcfd)!important;
-  color:var(--foreground)!important;
-  border:1px solid color-mix(in srgb,var(--foreground) 13%,transparent)!important;
-  backdrop-filter:blur(6px) saturate(1.02)!important;
-  -webkit-backdrop-filter:blur(6px) saturate(1.02)!important;
+  background:color-mix(in srgb,var(--popover) 32%,#fcfcfd);
+  color:var(--foreground);
+  border:1px solid color-mix(in srgb,var(--foreground) 13%,transparent);
+  backdrop-filter:blur(6px) saturate(1.02);
+  -webkit-backdrop-filter:blur(6px) saturate(1.02);
   box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 65%,transparent),
-    0 24px 56px -18px rgba(9,11,16,.38),0 8px 20px -8px rgba(9,11,16,.24)!important}
+    0 24px 56px -18px rgba(9,11,16,.38),0 8px 20px -8px rgba(9,11,16,.24)}
 .ui-theme[data-ui-mode='dark'] :is(
   [data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],
   [data-slot='dropdown-menu-content'],[data-slot='dropdown-menu-sub-content'],
   [data-slot='select-content'],[data-slot='popover-content']:not(.ops-appearance-popover),
   [data-slot='tooltip-content'],.ui-ap-panel){
-  background:color-mix(in srgb,var(--popover) 38%,#17181d)!important;
-  border-color:color-mix(in srgb,#fff 14%,transparent)!important;
+  background:color-mix(in srgb,var(--popover) 38%,#17181d);
+  border-color:color-mix(in srgb,#fff 14%,transparent);
   box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 12%,transparent),
-    0 24px 56px -18px rgba(0,0,0,.72),0 8px 20px -8px rgba(0,0,0,.55)!important}
+    0 24px 56px -18px rgba(0,0,0,.72),0 8px 20px -8px rgba(0,0,0,.55)}
 /* 浮层内次要文字：不再用淡 muted，压到可读对比 */
 .ui-theme :is([data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],
   [data-slot='dropdown-menu-content'],[data-slot='select-content'],[data-slot='popover-content']) .text-muted-foreground,
 .ui-theme :is([data-slot='dialog-content'],[data-slot='dropdown-menu-content'],[data-slot='popover-content']) [class*='text-muted-foreground/']{
-  color:color-mix(in srgb,var(--foreground) 74%,transparent)!important}
+  color:color-mix(in srgb,var(--foreground) 74%,transparent)}
 .ui-theme[data-ui-mode='dark'] :is([data-slot='dialog-content'],[data-slot='alert-dialog-content'],[data-slot='sheet-content'],
   [data-slot='dropdown-menu-content'],[data-slot='select-content'],[data-slot='popover-content']) .text-muted-foreground{
-  color:color-mix(in srgb,var(--foreground) 80%,transparent)!important}
+  color:color-mix(in srgb,var(--foreground) 80%,transparent)}
 .ui-theme :is([data-slot='dialog-content'],[data-slot='popover-content']) input::placeholder{
-  color:color-mix(in srgb,var(--foreground) 58%,transparent)!important;opacity:1}
+  color:color-mix(in srgb,var(--foreground) 58%,transparent);opacity:1}
 /* 命令面板：去冰川蓝（图标/高亮/徽章中性化），选中行中性底衬 */
-[aria-label='全局命令面板'] .text-brand{color:color-mix(in srgb,var(--foreground) 78%,transparent)!important}
+[aria-label='全局命令面板'] .text-brand{color:color-mix(in srgb,var(--foreground) 78%,transparent)}
 [aria-label='全局命令面板'] mark{
-  background:color-mix(in srgb,var(--foreground) 14%,transparent)!important;
-  color:var(--foreground)!important}
+  background:color-mix(in srgb,var(--foreground) 14%,transparent);
+  color:var(--foreground)}
 [aria-label='全局命令面板'] [role='option'][aria-selected='true']{
-  background:color-mix(in srgb,var(--foreground) 8%,transparent)!important;
-  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--foreground) 14%,transparent)!important}
+  background:color-mix(in srgb,var(--foreground) 8%,transparent);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--foreground) 14%,transparent)}
 .dark [aria-label='全局命令面板'] [role='option'][aria-selected='true']{
-  background:color-mix(in srgb,#fff 11%,transparent)!important;
-  box-shadow:inset 0 0 0 1px color-mix(in srgb,#fff 16%,transparent)!important}
+  background:color-mix(in srgb,#fff 11%,transparent);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,#fff 16%,transparent)}
 [aria-label='全局命令面板'] [role='option']:hover{
   background:color-mix(in srgb,var(--foreground) 5%,transparent)}
 
@@ -3230,7 +3234,7 @@ html.ui-theme.dark[data-ops-base] .ops-shell .ui-craft-card-inner{
   box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 18px 38px -22px rgba(0,0,0,.72)}
 
 /* 顶栏跟随主题（2026-12-24 用户复测仍不跟随，深查根因）：
-   1) ios/glass/liquid-glass 设计下 --ops-glass-bg 带 !important 压过
+   1) ios/glass/liquid-glass 设计下 --ops-glass-bg 带 压过
       氛围胶囊规则，顶栏/侧栏实际吃的是玻璃变量不是胶囊渐变；
    2) --card/--ops-panel 被氛围定版写死（#fffefb/#20232c），
       切设计/调色主题时 --ui-surface 变了、顶栏颜色不变。
@@ -3315,7 +3319,7 @@ html.ui-theme{--ops-style-ink:#16181d;--ops-style-card-py:1rem;--ops-style-topba
 html.ui-theme.dark{--ops-style-ink:#f2f3f6}
 html.ui-theme[data-ui-design='base']{--ui-radius:6px;--ui-panel-radius:12px;--ui-badge-radius:5px;--ops-badge-radius:5px;
   --ops-style-border-width:1px;--ops-style-border:var(--ops-base-border);--ops-style-card-shadow:none;
-  --ops-style-button-shadow:none;--ops-style-control-radius:6px;--ops-style-topbar-radius:12px;--ops-style-nav-radius:6px;
+  --ops-style-button-shadow:0 0 0 transparent;--ops-style-control-radius:6px;--ops-style-topbar-radius:12px;--ops-style-nav-radius:6px;
   --ops-style-heading-weight:600;--ops-style-heading-tracking:-.015em;--ops-style-topbar-blur:none}
 html.ui-theme[data-ui-design='ios']{--ui-radius:12px;--ui-panel-radius:20px;--ui-badge-radius:999px;--ops-badge-radius:999px;
   --ops-style-border-width:1px;--ops-style-border:color-mix(in srgb,#fff 60%,var(--ops-base-border));
@@ -3332,16 +3336,16 @@ html.ui-theme[data-ui-design='glass']{--ui-radius:14px;--ui-panel-radius:22px;--
 html.ui-theme[data-ui-design='material']{--ui-radius:12px;--ui-panel-radius:20px;--ui-badge-radius:999px;--ops-badge-radius:999px;
   --ops-style-border-width:1px;--ops-style-border:transparent;
   --ops-style-card-shadow:0 1px 2px rgba(0,0,0,.08),0 2px 6px 2px rgba(0,0,0,.05);
-  --ops-style-button-shadow:none;--ops-style-control-radius:999px;--ops-style-topbar-radius:24px;--ops-style-nav-radius:999px;
+  --ops-style-button-shadow:0 0 0 transparent;--ops-style-control-radius:999px;--ops-style-topbar-radius:24px;--ops-style-nav-radius:999px;
   --ops-style-heading-weight:550;--ops-style-heading-tracking:-.01em;--ops-style-topbar-blur:none}
 html.ui-theme[data-ui-design='geist']{--ui-radius:6px;--ui-panel-radius:4px;--ui-badge-radius:4px;--ops-badge-radius:4px;
   --ops-style-border-width:1px;--ops-style-border:color-mix(in srgb,var(--foreground) 26%,transparent);
-  --ops-style-card-shadow:none;--ops-style-button-shadow:none;
+  --ops-style-card-shadow:none;--ops-style-button-shadow:0 0 0 transparent;
   --ops-style-control-radius:6px;--ops-style-topbar-radius:4px;--ops-style-nav-radius:4px;
   --ops-style-heading-weight:600;--ops-style-heading-tracking:-.03em;--ops-style-topbar-blur:none;--ops-style-card-py:.875rem}
 html.ui-theme[data-ui-design='carbon']{--ui-radius:0px;--ui-panel-radius:0px;--ui-badge-radius:0px;--ops-badge-radius:0px;
   --ops-style-border-width:1px;--ops-style-border:color-mix(in srgb,var(--foreground) 32%,transparent);
-  --ops-style-card-shadow:none;--ops-style-button-shadow:none;
+  --ops-style-card-shadow:none;--ops-style-button-shadow:0 0 0 transparent;
   --ops-style-control-radius:0px;--ops-style-topbar-radius:0px;--ops-style-nav-radius:0px;
   --ops-style-heading-weight:500;--ops-style-heading-tracking:.01em;--ops-style-topbar-blur:none;--ops-style-card-py:.75rem}
 html.ui-theme[data-ui-design='atelier']{--ui-radius:10px;--ui-panel-radius:18px;--ui-badge-radius:999px;--ops-badge-radius:999px;
@@ -3508,3 +3512,45 @@ html.ui-theme.dark[data-ops-base]{
 /* craft 卡外层去双影/异圆角：阴影与圆角只由内层表面承担，与下方条一致 */
 html.ui-theme[data-ops-base] .ops-shell .ui-craft-card{
   background:transparent;border:0;border-radius:var(--ui-panel-radius);box-shadow:none}
+
+/* ===== 控件圆角阶梯 + 主按钮质感（2026-12-24）=====
+   圆角单源阶梯：control（按钮/输入/选择/分段项/开关/导航）→ track=control+3（分段轨道）
+   → badge（主题徽章）→ panel（卡片）。material 胶囊、carbon 方角都是整套跟随，不再一圆一方。 */
+html.ui-theme{
+  --ops-radius-control:min(var(--ops-style-control-radius,var(--ui-radius)),18px);
+  --ops-radius-track:calc(var(--ops-radius-control) + 3px);
+  --ops-radius-badge:var(--ops-badge-radius,999px);
+  --ops-radius-panel:min(var(--ui-panel-radius,var(--ui-radius)),22px)}
+html.ui-theme .ops-shell :is(.ops-navigation-link,.ops-navigation-sublink){
+  border-radius:min(var(--ops-style-nav-radius,var(--ops-radius-control)),18px)}
+/* 主按钮：主题色深渐变 + 内高光 + 同色柔影，叠加主题 buttonFeel 阴影（波普硬影保留） */
+html.ui-theme .ops-shell [data-slot='button'][data-variant='default']{
+  background:linear-gradient(180deg,color-mix(in srgb,var(--primary) 86%,#fff),color-mix(in srgb,var(--primary) 92%,#000));
+  color:var(--primary-foreground);font-weight:600;border:0;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.32),inset 0 -1px 2px rgba(15,23,42,.20),
+    0 4px 14px -5px color-mix(in srgb,var(--primary) 58%,transparent),var(--ops-style-button-shadow);
+  transition:filter .45s cubic-bezier(.25,.8,.35,1),transform .45s cubic-bezier(.25,.8,.35,1),box-shadow .45s cubic-bezier(.25,.8,.35,1)}
+html.ui-theme .ops-shell [data-slot='button'][data-variant='default']:hover:not(:disabled){
+  filter:brightness(1.06);transform:translateY(-.5px)}
+html.ui-theme .ops-shell [data-slot='button'][data-variant='default']:active:not(:disabled){
+  filter:brightness(.97);transform:translateY(0) scale(.985)}
+html.ui-theme .ops-shell [data-slot='button'][data-variant='destructive']{
+  background:linear-gradient(180deg,color-mix(in srgb,var(--destructive) 86%,#fff),color-mix(in srgb,var(--destructive) 92%,#000));
+  font-weight:600;border:0;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.30),inset 0 -1px 2px rgba(15,23,42,.20),
+    0 4px 14px -5px color-mix(in srgb,var(--destructive) 55%,transparent),var(--ops-style-button-shadow)}
+
+/* 残留圆角收尾（2026-12-24 用户截图：顶栏左端/条内按钮仍混搭）：
+   .ops-radius 396 处旧走 --ui-radius，与控件阶梯脱节；顶栏内嵌钮/侧栏开关被胶囊规则写死。
+   全部收回单源阶梯，主题整套跟随。 */
+html.ui-theme .ops-shell .ops-radius{border-radius:var(--ops-radius-control)}
+html.ui-theme .ops-shell :is(button,a,[role='button'],[data-slot='button'],[data-slot='sidebar-trigger'],[data-slot='input'],[data-slot='select-trigger']){border-radius:var(--ops-radius-control)}
+html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header{border-radius:var(--ops-style-topbar-radius,var(--ops-radius-track))}
+html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header :is(button,a,[data-slot='button']){border-radius:var(--ops-radius-control)}
+
+/* 圆角封顶（2026-12-24 智能调控卡片变椭圆）：ios/glass/material 控件圆角 999px
+   被 .ops-radius 大容器继承成椭圆。control 封顶 18px（36px 高按钮仍是胶囊），
+   panel 封顶 22px；顶栏胶囊保留。 */
+html.ui-theme .ops-shell .ops-panel-radius{border-radius:var(--ops-radius-panel)}
+
+}

@@ -156,14 +156,14 @@ export function SearchInput({
             onChange("")
             inputRef.current?.focus()
           }}
-          className="absolute top-1/2 right-1.5 z-10 flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[max(0px,calc(var(--ui-radius)-4px))] text-muted-foreground transition-colors hover:bg-[var(--ops-state-hover)] hover:text-foreground"
+          className="absolute top-1/2 right-1.5 z-10 flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[max(0px,calc(var(--ops-radius-control)-4px))] text-muted-foreground transition-colors hover:bg-[var(--ops-state-hover)] hover:text-foreground"
         >
           <X className="size-3" aria-hidden="true" />
         </button>
       ) : showSlash ? (
         <kbd
           aria-hidden="true"
-          className="ops-kbd-key pointer-events-none absolute top-1/2 right-2 hidden h-4.5 min-w-4.5 -translate-y-1/2 items-center justify-center rounded-[max(0px,calc(var(--ui-radius)-4px))] border border-border/80 bg-muted/75 px-1 font-mono ops-text-2xs text-muted-foreground transition-opacity duration-[var(--ops-dur-fast)] group-focus-within:opacity-0 sm:inline-flex"
+          className="ops-kbd-key pointer-events-none absolute top-1/2 right-2 hidden h-4.5 min-w-4.5 -translate-y-1/2 items-center justify-center rounded-[max(0px,calc(var(--ops-radius-control)-4px))] border border-border/80 bg-muted/75 px-1 font-mono ops-text-2xs text-muted-foreground transition-opacity duration-[var(--ops-dur-fast)] group-focus-within:opacity-0 sm:inline-flex"
         >
           /
         </kbd>
@@ -172,7 +172,7 @@ export function SearchInput({
         <ul
           role="listbox"
           aria-label="搜索联想"
-          className="absolute inset-x-0 top-full z-50 mt-1 overflow-hidden rounded-xl border border-border bg-popover p-1 shadow-lg"
+          className="absolute inset-x-0 top-full z-50 mt-1 overflow-hidden rounded-[calc(var(--ops-radius-control)+4px)] border border-border bg-popover p-1 shadow-lg"
         >
           {options.map((option, idx) => (
             <li key={option.term}>
@@ -186,7 +186,7 @@ export function SearchInput({
                 }}
                 onMouseEnter={() => setActiveIdx(idx)}
                 className={cn(
-                  "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-foreground",
+                  "flex w-full items-center gap-2 rounded-[var(--ops-radius-control)] px-2 py-1.5 text-left text-xs text-foreground",
                   idx === activeIdx && "bg-[var(--ops-state-hover)]",
                 )}
               >
