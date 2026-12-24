@@ -83,6 +83,31 @@ describe('Wave 1 shared UI primitives', () => {
     expect(onValueChange).toHaveBeenCalledWith('7d')
   })
 
+  it('collapses overflow Segmented options into a More dropdown showing the active overflow label', () => {
+    const onValueChange = vi.fn()
+    render(
+      <Segmented
+        ariaLabel="监控时间窗口"
+        value="15m"
+        onValueChange={onValueChange}
+        primaryValues={['5m', '1h', '24h']}
+        options={[
+          { value: '1m', label: '1分钟' },
+          { value: '5m', label: '5分钟' },
+          { value: '15m', label: '15分钟' },
+          { value: '1h', label: '1小时' },
+          { value: '24h', label: '24小时' },
+          { value: 'custom', label: '自定义' },
+        ]}
+      />,
+    )
+    expect(screen.getByRole('button', { name: '5分钟' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '1分钟' })).not.toBeInTheDocument()
+    const more = screen.getByRole('button', { name: /更多选项，当前 15分钟/ })
+    expect(more).toHaveAttribute('aria-pressed', 'true')
+    expect(more).toHaveTextContent('15分钟')
+  })
+
   it('renders SearchInput clear button and supports Escape key clear', () => {
     const onChange = vi.fn()
     render(<SearchInput value="openai" onChange={onChange} placeholder="搜索渠道名…" />)

@@ -597,8 +597,8 @@ export function NotificationFormDialog({
           </DialogTitle>
           <DialogDescription>
             {showSubscriptions
-              ? "只选择哪些上游、事件和分组会推送到这个方式；Bot、Webhook 和代理在推送方式里配置。"
-              : "配置 Telegram、飞书、Webhook 等发送出口；可先点击「测试发送」验通，保存后默认立即启用。"}
+              ? "只选推送范围；通道在推送方式里配。"
+              : "配置发送出口，保存即启用。"}
           </DialogDescription>
         </DialogHeader>
 

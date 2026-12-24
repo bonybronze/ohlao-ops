@@ -90,6 +90,7 @@ export default function SubscriptionLedgerPage() {
               value={range}
               onValueChange={setRange}
               options={RANGE_OPTIONS}
+              primaryValues={["today", "7d", "month"]}
               ariaLabel="套餐账时间范围"
             />
             {range === "custom" ? (

@@ -326,7 +326,7 @@ export function ChannelKeysTableCard({
         action === "cleanup_deleted_accounts"
           ? "确认后将直接从 Sub2API 删除以上 OPS 归属失效账号且不可恢复。"
           : action === "fill_missing"
-            ? "仅在上游补建密钥；如需建 Key 并自动推送到 Sub2API 指定销售组，可使用右上角「分组自动接入」。"
+            ? "仅补建密钥；推送销售组用「分组自动接入」。"
             : ""
       const ok = await confirm({
         title: `确认执行「${label}」？`,

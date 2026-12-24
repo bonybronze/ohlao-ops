@@ -32,7 +32,7 @@ export default function AutopilotPage() {
       <div className="space-y-4">
         <Sub2APIRequiredNotice
           feature="智能调控与无人值守止损"
-          description="智能调控依赖 Sub2API 主站分组、账号与实测日志，统一管理倒挂止损、自动调价、故障避险、成本提权与容灾补位。"
+          description="需接入 Sub2API 主站。"
         />
       </div>
     )

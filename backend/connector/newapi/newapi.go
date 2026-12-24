@@ -391,8 +391,8 @@ func (c *Client) GetBalance(ctx context.Context, ch *connector.Channel, session 
 func (c *Client) GetCosts(ctx context.Context, ch *connector.Channel, session *connector.AuthSession) (*connector.CostResult, error) {
 	site := strings.TrimRight(ch.SiteURL, "/")
 	if isNewAPIKeyOnly(session) {
-		now := time.Now()
-		todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+		// "Today" follows the Beijing business day, not the process timezone.
+		todayStart := connector.BillingDayStart(time.Now())
 		tomorrow := todayStart.AddDate(0, 0, 1)
 		todayCost, err := c.fetchNewAPIKeyUsageUSD(ctx, site, session, todayStart, tomorrow)
 		if err != nil {
@@ -423,7 +423,7 @@ func (c *Client) GetCosts(ctx context.Context, ch *connector.Channel, session *c
 	}
 
 	now := time.Now()
-	start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()).Unix()
+	start := connector.BillingDayStart(now).Unix()
 	end := now.Unix()
 	logBody, err := c.getJSON(ctx, site+newAPIUsageStatsPath(ch)+"?type=0&token_name=&model_name=&start_timestamp="+strconv.FormatInt(start, 10)+"&end_timestamp="+strconv.FormatInt(end, 10)+"&group=", session)
 	if err != nil {

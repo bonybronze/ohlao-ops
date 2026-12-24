@@ -131,7 +131,7 @@ export function PoolDialog({
       <DialogContent className="max-h-[85vh] w-[calc(100vw-2rem)] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{pool ? "编辑代理池" : "新增代理池"}</DialogTitle>
-          <DialogDescription>代理池是出口节点的分组，例如一套 Resin、JF 订阅或自定义代理服务。</DialogDescription>
+          <DialogDescription>出口节点分组（Resin/JF/自定义）。</DialogDescription>
         </DialogHeader>
         <div className="space-y-4 py-2">
           <Field label="代理池名称">

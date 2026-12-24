@@ -68,7 +68,7 @@ export default function RatesPage() {
       <div className="space-y-4">
         <InstanceDataNotice
           title="倍率守护与主站分组比对仅作用于 Sub2API 主站"
-          detail="当前处于副站实例视图，为防止跨实例混淆或误操作主站倍率守护，已隔离主站数据。请切回「Sub2API 主站」查看。"
+          detail="副站视图已隔离，切回主站查看。"
         />
       </div>
     )
@@ -79,7 +79,7 @@ export default function RatesPage() {
       <div className="space-y-4">
         <Sub2APIRequiredNotice
           feature="倍率守护与主站分组比对"
-          description="接入 Sub2API 后启用主站倍率比对与倒挂守卫；纯上游模式下可在渠道管理查看倍率。"
+          description="接入后启用倍率比对与守卫。"
         />
       </div>
     )

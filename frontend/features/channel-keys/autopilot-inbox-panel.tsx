@@ -1400,7 +1400,7 @@ export function AutopilotInboxPanel({
                 <EmptyState
                   compact
                   title="暂无自动处置或自动结案记录"
-                  description="倍率守卫、自动调价、故障避险与智能调控的所有自动执行和人工采纳记录都会汇总到这里。"
+                  description="自动执行与人工采纳记录汇总于此。"
                 />
               </div>
             ) : (

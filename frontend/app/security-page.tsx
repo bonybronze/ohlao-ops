@@ -327,6 +327,7 @@ export default function SecurityPage() {
             value={windowKey}
             onValueChange={setWindowKey}
             options={WINDOW_OPTIONS.map((opt) => ({ value: opt.value, label: opt.label }))}
+            primaryValues={["1h", "24h", "7d"]}
           />
         }
         status={

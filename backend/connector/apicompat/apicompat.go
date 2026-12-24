@@ -231,9 +231,11 @@ func (c *Client) CheckAuth(ctx context.Context, ch *connector.Channel, session *
 		return err
 	}
 	if session != nil && strings.TrimSpace(session.BalancePath) != "" {
-		if _, err := c.GetBalance(ctx, ch, session); err != nil {
+		res, err := c.GetBalance(ctx, ch, session)
+		if err != nil {
 			return fmt.Errorf("模型目录校验通过，但自定义余额接口失败：%w", err)
 		}
+		session.VerifiedBalance = res
 	}
 	return nil
 }

@@ -1376,7 +1376,7 @@ export function ModelPlazaPage() {
                 title={totalOffers === 0 ? "尚未抓取上游模型广场" : "当前筛选条件下无匹配模型"}
                 description={
                   totalOffers === 0
-                    ? "点击右上角「抓取上游广场」，OPS 会并发拉取各上游模型标准价与分组倍率，自动对照基准官价并关联密钥池。"
+                    ? "抓取后对照官价并关联密钥池。"
                     : "可切换上方胶囊、放宽官价核验或接入状态筛选条件查看完整列表。"
                 }
                 action={
@@ -1460,7 +1460,7 @@ export function ModelPlazaPage() {
               description={
                 hasActiveFilters
                   ? "尝试清空关键词或切换其他异动类型与渠道条件。"
-                  : "每当上游新增模型、调整标准价/分组倍率或下架分组模型，这里会以红/绿/蓝语义色标记录完整前后对照。"
+                  : "上游价格/模型变动在此对照记录。"
               }
               action={
                 hasActiveFilters ? (

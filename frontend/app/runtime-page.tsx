@@ -246,6 +246,7 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
               value={windowKey}
               onValueChange={setWindowKey}
               options={WINDOWS.map((item) => ({ value: item.key, label: item.label }))}
+              primaryValues={["5m", "1h", "24h"]}
             />
             {windowKey === "custom" ? (
               <DateRangePickerPopover

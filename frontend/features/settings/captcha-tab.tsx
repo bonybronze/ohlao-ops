@@ -81,7 +81,7 @@ export function SettingsCaptchaTab({
             ) : items.length === 0 ? (
               <EmptyPanel
                 title="还没有验证码服务"
-                description="如果某些渠道登录需要 Turnstile 验证，在这里接入 CapSolver、2Captcha 等服务。"
+                description="渠道需 Turnstile 时接入打码服务。"
               />
             ) : (
               <div className="space-y-3">
