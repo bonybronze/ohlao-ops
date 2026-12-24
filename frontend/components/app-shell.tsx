@@ -119,22 +119,34 @@ export function AppShell() {
             <LazyLiquidMobileTabBar />
           </Suspense>
         ) : null}
-        {showBackToTop && liquidGlass ? (
-          <Suspense fallback={null}>
-            <LazyLiquidBackToTopButton onClick={scrollToTop} />
-          </Suspense>
-        ) : showBackToTop ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            onClick={scrollToTop}
-            aria-label="回到顶部"
-            title="回到顶部"
-            className="ops-surface fixed right-2.5 bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] z-20 size-8 rounded-full border-border/80 bg-card/85 opacity-80 shadow-md backdrop-blur-xs transition-opacity hover:opacity-100 animate-in fade-in-0 zoom-in-95 duration-[var(--ops-dur-fast)]"
+        {showBackToTop ? (
+          /* 锚定内容区右下：absolute 相对内容列（relative），不用 fixed——
+             Button/GlassButton 基类带 relative，会覆盖 fixed 使按钮留在流内贴侧栏。 */
+          <div
+            className={
+              liquidGlass
+                ? "absolute right-5 bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] z-30 md:bottom-[calc(1.25rem+env(safe-area-inset-bottom,0px))]"
+                : "absolute right-5 bottom-[calc(1.25rem+env(safe-area-inset-bottom,0px))] z-30"
+            }
           >
-            <ArrowUp className="size-4 text-brand" aria-hidden="true" />
-          </Button>
+            {liquidGlass ? (
+              <Suspense fallback={null}>
+                <LazyLiquidBackToTopButton onClick={scrollToTop} />
+              </Suspense>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={scrollToTop}
+                aria-label="回到顶部"
+                title="回到顶部"
+                className="ops-surface ops-back-to-top size-10 rounded-full shadow-lg backdrop-blur-md animate-in fade-in-0 zoom-in-95 duration-[var(--ops-dur-fast)]"
+              >
+                <ArrowUp className="size-4.5" aria-hidden="true" />
+              </Button>
+            )}
+          </div>
         ) : null}
       </div>
     </SidebarProvider>

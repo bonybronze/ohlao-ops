@@ -3065,3 +3065,166 @@ html.ui-theme.dark[data-ops-base] .ops-shell header.ops-workspace-header [data-s
   .ops-shell .ops-wf-bar,.ops-shell .ops-db-bridge,.ops-shell .ops-ring-arc,.ops-shell .ops-trend-line{animation:none}
   .ops-shell .ops-share-seg,.ops-shell .ui-bullet-fill{transition:none}
 }
+
+/* ===== 深色质感修复（2026-12-24 用户：深色下质感有问题）=====
+   问题：底太黑、卡片与底同色分不开、边框发丝看不见、氛围光泥、
+   顶栏胶囊沉底、主按钮发白、次要文字过暗。
+   修法：底色抬一档、面板再抬一档并带顶部微光渐变、边框提亮、
+   氛围光减噪提纯、玻璃控件加深底衬保边缘、文字对比拉满。 */
+html.ui-theme.dark[data-ops-base='warm']{
+  --ops-base:#1b1814; --ops-panel:#26221d; --ops-panel-side:#211e19;
+  --ops-base-border:rgba(255,240,214,.14); --background:#1b1814; --card:#26221d; --sidebar:#211e19}
+html.ui-theme.dark[data-ops-base='cool']{
+  --ops-base:#14161c; --ops-panel:#1f222a; --ops-panel-side:#1a1d24;
+  --ops-base-border:rgba(255,255,255,.13); --background:#14161c; --card:#1f222a; --sidebar:#1a1d24}
+html.ui-theme.dark[data-ops-base='ambient']{
+  --ops-base:#12141a; --ops-panel:#20232c; --ops-panel-side:#1b1e26;
+  --ops-base-border:rgba(255,255,255,.14); --background:#12141a; --card:#20232c; --sidebar:#1b1e26}
+html.ui-theme.dark[data-ops-base]{
+  --foreground:#f2f3f6; --card-foreground:#f2f3f6; --popover-foreground:#f2f3f6;
+  --sidebar-foreground:#eceef2; --muted-foreground:#a9b0bc;
+  --popover:#262a34; --border:rgba(255,255,255,.13);
+  --ops-surface-border:rgba(255,255,255,.13);
+  --ops-surface-border-hover:rgba(255,255,255,.22);
+  --ops-surface-highlight:rgba(255,255,255,.10)}
+html.ui-theme.dark[data-ops-base]:not([data-ui-palette='black-gold']){
+  --brand:#2f7cf6; --brand-foreground:#ffffff; --primary:#2f7cf6; --primary-foreground:#ffffff}
+/* 氛围层深色版：减噪、提纯、光从顶部来，不在底部积泥 */
+html.ui-theme.dark[data-ops-base='ambient'] .ops-shell{
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E"),
+    radial-gradient(54rem 30rem at 86% -10%, rgba(64,130,220,.34), transparent 62%),
+    radial-gradient(44rem 26rem at -4% 0%, rgba(214,140,84,.20), transparent 60%),
+    radial-gradient(48rem 30rem at 58% 114%, rgba(52,168,138,.20), transparent 62%),
+    radial-gradient(32rem 20rem at 98% 72%, rgba(138,110,220,.16), transparent 60%),
+    linear-gradient(180deg,#171922,#101218)}
+/* 面板分层：顶部微光 + 实边 + 落影，卡片从底色里浮出来 */
+html.ui-theme.dark[data-ops-base] .ops-shell [data-slot='card']{
+  background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.012) 42%,transparent),var(--ops-panel);
+  border:1px solid var(--ops-base-border);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.10),inset 0 -1px 0 rgba(0,0,0,.28),
+    0 2px 6px -2px rgba(0,0,0,.45),0 18px 38px -22px rgba(0,0,0,.72)}
+html.ui-theme.dark[data-ops-base] .ops-shell :is(.ops-surface,.ops-panel){
+  background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.01)),color-mix(in srgb,var(--ops-panel) 88%,transparent);
+  border-color:rgba(255,255,255,.12)}
+html.ui-theme.dark[data-ops-base] .ops-workspace-sidebar [data-slot='sidebar-inner']{
+  background:linear-gradient(180deg,rgba(255,255,255,.035),transparent 30%),var(--ops-panel-side);
+  border:1px solid var(--ops-base-border);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 18px 40px -20px rgba(0,0,0,.7)}
+html.ui-theme.dark[data-ops-base] .ops-navigation-link:hover{background:rgba(255,255,255,.06)}
+html.ui-theme.dark[data-ops-base] .ops-navigation-link[data-active='true']{
+  background:linear-gradient(180deg,rgba(255,255,255,.11),rgba(255,255,255,.07));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 0 0 1px rgba(255,255,255,.08)}
+html.ui-theme.dark[data-ops-base] .ops-navigation-sublink[data-active='true']{background:rgba(255,255,255,.08)}
+/* 顶栏玻璃胶囊深色：加深底衬，边缘高光立得住 */
+html.ui-theme.dark[data-ops-base] .ops-shell header.ops-workspace-header{
+  border-color:rgba(255,255,255,.19);
+  background:linear-gradient(180deg,rgba(52,58,72,.66),rgba(34,38,48,.56));
+  backdrop-filter:blur(20px) saturate(1.6);-webkit-backdrop-filter:blur(20px) saturate(1.6);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -1px 0 rgba(0,0,0,.32),
+    inset 1px 0 0 rgba(255,255,255,.10),inset -1px 0 0 rgba(255,255,255,.10),
+    0 18px 42px -16px rgba(0,0,0,.72),0 3px 8px -2px rgba(0,0,0,.45)}
+html.ui-theme.dark[data-ops-base] .ops-shell header.ops-workspace-header[data-scrolled='true']{
+  background:linear-gradient(180deg,rgba(58,64,80,.78),rgba(38,42,54,.68))}
+/* 控件深色：描边按钮/输入框有底衬，不再黑上黑 */
+html.ui-theme.dark[data-ops-base] .ops-shell [data-slot='button'][data-variant='outline']{
+  background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.03));
+  border-color:rgba(255,255,255,.16);color:var(--foreground);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 2px 6px -2px rgba(0,0,0,.45)}
+html.ui-theme.dark[data-ops-base] .ops-shell [data-slot='button'][data-variant='outline']:hover:not(:disabled){
+  background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.06));border-color:rgba(255,255,255,.24)}
+html.ui-theme.dark[data-ops-base] .ops-shell :is([data-slot='input'],[data-slot='textarea'],[data-slot='select-trigger']){
+  background:rgba(0,0,0,.28);border-color:rgba(255,255,255,.15);color:var(--foreground);
+  box-shadow:inset 0 1px 3px rgba(0,0,0,.35)}
+html.ui-theme.dark[data-ops-base] .ops-shell :is([data-slot='input'],[data-slot='textarea'])::placeholder{color:#8b93a1}
+/* 表格深色：表头分层、行线可见、悬停玻璃扫光 */
+html.ui-theme.dark[data-ops-base] .ops-shell thead th{background:rgba(255,255,255,.045);color:#c3c9d4}
+html.ui-theme.dark[data-ops-base] .ops-shell tbody tr{border-color:rgba(255,255,255,.08)}
+/* 回到顶部圆钮：玻璃控件，深色下边缘清晰 */
+.ops-back-to-top{color:var(--foreground)}
+html.ui-theme.dark[data-ops-base] .ops-back-to-top{
+  background:linear-gradient(180deg,rgba(64,70,86,.82),rgba(42,46,58,.78));
+  border:1px solid rgba(255,255,255,.22);color:#fff;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.30),0 14px 30px -10px rgba(0,0,0,.72)}
+html.ui-theme:not(.dark)[data-ops-base] .ops-back-to-top{
+  background:linear-gradient(180deg,rgba(255,255,255,.88),rgba(255,255,255,.68));
+  border:1px solid rgba(20,24,32,.10);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 14px 30px -12px rgba(20,24,32,.32)}
+
+/* 深色字糊修复：antialiased 在深底把笔画削细、透明混色文字对比不足。
+   深色改 subpixel 渲染 + 字重抬半档 + 次要文字去透明化提亮。 */
+html.dark body{
+  -webkit-font-smoothing:subpixel-antialiased;
+  -moz-osx-font-smoothing:auto;
+  text-rendering:optimizeLegibility;
+  font-synthesis:none}
+html.ui-theme.dark[data-ops-base] .ops-shell{font-weight:450;letter-spacing:.005em}
+html.ui-theme.dark[data-ops-base] .ops-shell .text-muted-foreground{
+  color:#b4bbc7}
+html.ui-theme.dark[data-ops-base] .ops-navigation-sublink{
+  color:#c6ccd6;font-weight:450}
+html.ui-theme.dark[data-ops-base] .ops-navigation-link{color:#d6dae1}
+html.ui-theme.dark[data-ops-base] .ops-shell :is(.recharts-text,.recharts-cartesian-axis-tick text){
+  fill:#9aa3b1}
+html.ui-theme.dark[data-ops-base] .ops-shell table th{color:#b4bbc7;font-weight:550}
+html.ui-theme.dark[data-ops-base] .ops-shell :is(.text-xs,.text-\[11px\],.ops-text-2xs){font-weight:500}
+
+/* 主题一致性（2026-12-24 用户：切主题后暖底+冷顶栏混搭）：
+   顶栏胶囊/工具钮/回顶钮/描边钮全部由 --ops-panel 派生，
+   不写死白/冷灰，底色三版与浅深切换整套一起换。 */
+html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header{
+  border-color:color-mix(in srgb,var(--ops-panel) 55%,var(--foreground) 14%);
+  background:linear-gradient(180deg,
+    color-mix(in srgb,var(--ops-panel) 68%,transparent),
+    color-mix(in srgb,var(--ops-panel) 48%,transparent));
+  box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 55%,transparent),
+    inset 0 -1px 0 color-mix(in srgb,var(--foreground) 6%,transparent),
+    inset 1px 0 0 color-mix(in srgb,#fff 22%,transparent),
+    inset -1px 0 0 color-mix(in srgb,#fff 22%,transparent),
+    0 16px 38px -16px color-mix(in srgb,var(--foreground) 34%,transparent),
+    0 3px 8px -2px color-mix(in srgb,var(--foreground) 14%,transparent)}
+html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header[data-scrolled='true']{
+  background:linear-gradient(180deg,
+    color-mix(in srgb,var(--ops-panel) 82%,transparent),
+    color-mix(in srgb,var(--ops-panel) 64%,transparent))}
+html.ui-theme.dark[data-ops-base] .ops-shell header.ops-workspace-header{
+  border-color:color-mix(in srgb,var(--ops-panel) 62%,#fff 20%);
+  background:linear-gradient(180deg,
+    color-mix(in srgb,var(--ops-panel) 78%,#fff 7%),
+    color-mix(in srgb,var(--ops-panel) 66%,transparent));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.26),inset 0 -1px 0 rgba(0,0,0,.32),
+    inset 1px 0 0 rgba(255,255,255,.09),inset -1px 0 0 rgba(255,255,255,.09),
+    0 18px 42px -16px rgba(0,0,0,.72),0 3px 8px -2px rgba(0,0,0,.45)}
+html.ui-theme.dark[data-ops-base] .ops-shell header.ops-workspace-header[data-scrolled='true']{
+  background:linear-gradient(180deg,
+    color-mix(in srgb,var(--ops-panel) 90%,#fff 8%),
+    color-mix(in srgb,var(--ops-panel) 80%,transparent))}
+html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header [data-slot='button']:not(.bg-brand){
+  background:linear-gradient(180deg,
+    color-mix(in srgb,var(--ops-panel) 72%,transparent),
+    color-mix(in srgb,var(--ops-panel) 50%,transparent));
+  border-color:color-mix(in srgb,var(--ops-panel) 50%,var(--foreground) 16%)}
+html.ui-theme.dark[data-ops-base] .ops-shell header.ops-workspace-header [data-slot='button']:not(.bg-brand){
+  background:linear-gradient(180deg,
+    color-mix(in srgb,var(--ops-panel) 84%,#fff 9%),
+    color-mix(in srgb,var(--ops-panel) 72%,transparent));
+  border-color:color-mix(in srgb,var(--ops-panel) 60%,#fff 22%)}
+html.ui-theme.dark[data-ops-base] .ops-back-to-top{
+  background:linear-gradient(180deg,
+    color-mix(in srgb,var(--ops-panel) 88%,#fff 12%),
+    color-mix(in srgb,var(--ops-panel) 92%,transparent));
+  border-color:color-mix(in srgb,var(--ops-panel) 58%,#fff 26%)}
+html.ui-theme:not(.dark)[data-ops-base] .ops-back-to-top{
+  background:linear-gradient(180deg,
+    color-mix(in srgb,var(--ops-panel) 92%,transparent),
+    color-mix(in srgb,var(--ops-panel) 76%,transparent));
+  border-color:var(--ops-base-border)}
+/* craft 卡内层跟随底色（原 --ui-section-fill 深色写死蓝灰，暖版混搭） */
+html.ui-theme[data-ops-base] .ops-shell .ui-craft-card{background:transparent}
+html.ui-theme[data-ops-base] .ops-shell .ui-craft-card-inner{
+  background:linear-gradient(180deg,rgba(255,255,255,.35),transparent 42%),var(--ops-panel);
+  border:1px solid var(--ops-base-border)}
+html.ui-theme.dark[data-ops-base] .ops-shell .ui-craft-card-inner{
+  background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.012) 42%,transparent),var(--ops-panel);
+  border:1px solid var(--ops-base-border);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 18px 38px -22px rgba(0,0,0,.72)}

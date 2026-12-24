@@ -97,7 +97,7 @@ export function LiquidBackToTopButton({ onClick }: { onClick: () => void }) {
       onClick={onClick}
       aria-label="回到顶部"
       title="回到顶部"
-      className="fixed right-2.5 bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] z-20 h-9 w-9 px-0 md:bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))]"
+      className="h-10 w-10 px-0 shadow-lg"
     >
       <ArrowUp className="size-4" aria-hidden="true" />
     </GlassButton>
