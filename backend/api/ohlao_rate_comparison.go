@@ -38,6 +38,12 @@ type ohlaoChannelCostResult struct {
 	CoverageStart      *time.Time
 	CoverageEnd        *time.Time
 	CoverageIncomplete bool
+	// DailyBillSyncedAt is set only for an explicit same-day upstream
+	// usage-stats bill (channel_cost_daily source upstream_usage_stats).
+	// Such a bill synced at or after the latest cost snapshot is newer,
+	// day-bounded evidence and must not be overridden by snapshot sums
+	// whose cross-midnight delta may include pre-midnight spend (#47).
+	DailyBillSyncedAt *time.Time
 }
 
 func loadOHLaoChannelCostsForBusiness(ctx context.Context, d *Deps, r ohlaoBillingRange, channels []storage.Channel, channelIDs map[uint]bool) (map[uint]ohlaoChannelCostResult, error) {
@@ -116,12 +122,28 @@ func loadOHLaoChannelCostsForBusiness(ctx context.Context, d *Deps, r ohlaoBilli
 		}
 	}
 
+	nonBeijingResetByChannel := map[uint]bool{}
+	for _, channel := range channels {
+		if channel.NonBeijingDayReset {
+			nonBeijingResetByChannel[channel.ID] = true
+		}
+	}
 	for channelID, rows := range samples {
 		existing, hasExisting := out[channelID]
 		if hasExisting && !existing.CoverageIncomplete && r.Key != "today" {
 			continue
 		}
+		if hasExisting && r.Key == "today" && ohlaoExplicitDailyBillIsNewer(existing, rows, r.Start, r.End) {
+			continue
+		}
 		coverageStart, coverageEnd, coverageIncomplete := ohlaoChannelCostCoverage(rows, r.Start, r.End)
+		if r.Key == "today" && ohlaoCrossMidnightTodayDeltaAmbiguous(rows, r.Start, r.End, nonBeijingResetByChannel[channelID]) {
+			// The first in-range increment spans Beijing midnight with no
+			// sample at the boundary, so part of it may be pre-midnight
+			// spend. Keep the estimate but mark it pending reconciliation
+			// instead of presenting it as a confirmed today cost (#47).
+			coverageIncomplete = true
+		}
 		result := ohlaoChannelCostResult{
 			Source:             "channel_snapshot",
 			CoverageStart:      coverageStart,
@@ -168,7 +190,7 @@ func loadOHLaoChannelCostsForBusiness(ctx context.Context, d *Deps, r ohlaoBilli
 				continue
 			}
 			current := out[channel.ID]
-			if channel.NonBeijingDayReset {
+			if channel.NonBeijingDayReset && !ohlaoExplicitDailyBillIsNewer(current, samples[channel.ID], r.Start, r.End) {
 				if resolved, ok := resolveOHLaoNonBeijingTodayCost(
 					samples[channel.ID],
 					r,
@@ -228,12 +250,111 @@ func resolveOHLaoNonBeijingTodayCost(
 	if total, ok := sumOHLaoTotalCostIncrements(rows, r.Start, r.End); ok {
 		snapshotResult.Cost = total
 		snapshotResult.Source = "channel_total_cost_delta"
+		if ohlaoCrossMidnightTotalDeltaAmbiguous(rows, r.Start, r.End) {
+			// The cumulative delta starts from a pre-midnight baseline, so
+			// the segment crossing Beijing midnight cannot be attributed
+			// to today without an explicit daily bill (#47).
+			snapshotResult.CoverageIncomplete = true
+		}
 		return snapshotResult, true
 	}
 	if balanceResult.Source != "" {
 		return balanceResult, true
 	}
 	return ohlaoChannelCostResult{}, false
+}
+
+// ohlaoExplicitDailyBillIsNewer reports whether existing is an explicit
+// same-day upstream usage-stats bill synced at or after the latest in-range
+// cost snapshot. Such a bill is day-bounded evidence; snapshot sums must not
+// override it with a cross-midnight delta that may include yesterday (#47).
+func ohlaoExplicitDailyBillIsNewer(existing ohlaoChannelCostResult, rows []ohlaoChannelCostSample, start, end time.Time) bool {
+	if existing.DailyBillSyncedAt == nil || existing.CoverageIncomplete {
+		return false
+	}
+	var latest time.Time
+	for _, row := range rows {
+		if row.SampledAt.Before(start) || !row.SampledAt.Before(end) {
+			continue
+		}
+		if row.SampledAt.After(latest) {
+			latest = row.SampledAt
+		}
+	}
+	return latest.IsZero() || !existing.DailyBillSyncedAt.Before(latest)
+}
+
+// ohlaoCrossMidnightBaseline returns the last sample before the Beijing day
+// boundary and the first sample inside the range when the segment between
+// them is long enough that its delta cannot be attributed to today. A
+// baseline within the same one-hour tolerance the coverage check uses is
+// treated as a boundary baseline. Returns ok=false when there is no
+// cross-boundary segment to judge.
+func ohlaoCrossMidnightBaseline(rows []ohlaoChannelCostSample, start, end time.Time) (baseline, first ohlaoChannelCostSample, ok bool) {
+	if start.Hour() != 0 || start.Minute() != 0 || start.Second() != 0 || start.Nanosecond() != 0 {
+		return baseline, first, false
+	}
+	sorted := make([]ohlaoChannelCostSample, len(rows))
+	copy(sorted, rows)
+	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].SampledAt.Before(sorted[j].SampledAt) })
+	hasBaseline, hasFirst := false, false
+	for _, row := range sorted {
+		if row.SampledAt.Before(start) {
+			baseline, hasBaseline = row, true
+			continue
+		}
+		if row.SampledAt.Before(end) {
+			first, hasFirst = row, true
+			break
+		}
+	}
+	if !hasBaseline || !hasFirst {
+		return baseline, first, false
+	}
+	if baseline.SampledAt.After(start.Add(-time.Hour)) {
+		return baseline, first, false
+	}
+	return baseline, first, true
+}
+
+// ohlaoCrossMidnightTodayDeltaAmbiguous reports whether the amount the
+// "today" counter attributes to today across Beijing midnight may include
+// pre-midnight spend (#47). A counter drop, or a reset segment that provably
+// started after a non-zero baseline, is reset evidence for channels whose
+// counter resets at Beijing midnight; a baseline already at zero means the
+// segment started before midnight (e.g. a 23:00 reset), so the whole first
+// in-range value is unattributable. Non-Beijing-reset channels get no such
+// exemption because their reset is not at the business-day boundary.
+func ohlaoCrossMidnightTodayDeltaAmbiguous(rows []ohlaoChannelCostSample, start, end time.Time, nonBeijingReset bool) bool {
+	baseline, first, ok := ohlaoCrossMidnightBaseline(rows, start, end)
+	if !ok {
+		return false
+	}
+	const epsilon = 0.0000001
+	if !nonBeijingReset {
+		if first.TodayCost < baseline.TodayCost-epsilon {
+			return false
+		}
+		if baseline.TodayCost > epsilon && ohlaoTodayCostStartsNewSegment(baseline, first) {
+			return false
+		}
+	}
+	attributed := first.TodayCost - baseline.TodayCost
+	if baseline.TodayCost <= epsilon || first.TodayCost < baseline.TodayCost-epsilon {
+		attributed = first.TodayCost
+	}
+	return attributed > epsilon
+}
+
+// ohlaoCrossMidnightTotalDeltaAmbiguous is the cumulative-counter variant:
+// a positive total-cost delta from a pre-midnight baseline to the first
+// in-range sample spans the boundary and cannot be split by day (#47).
+func ohlaoCrossMidnightTotalDeltaAmbiguous(rows []ohlaoChannelCostSample, start, end time.Time) bool {
+	baseline, first, ok := ohlaoCrossMidnightBaseline(rows, start, end)
+	if !ok || baseline.TotalCost == nil || first.TotalCost == nil {
+		return false
+	}
+	return *first.TotalCost-*baseline.TotalCost > 0.0000001
 }
 
 func loadOHLaoTodayBalanceCosts(ctx context.Context, d *Deps, r ohlaoBillingRange, channelIDs map[uint]bool) (map[uint]ohlaoChannelCostResult, error) {
@@ -392,6 +513,7 @@ func loadOHLaoChannelDailyCosts(ctx context.Context, d *Deps, r ohlaoBillingRang
 		Select("channel_id, coalesce(sum(cost), 0) as cost, count(*) as days, coalesce(sum(case when source = 'pending_reconciliation' then 1 else 0 end), 0) as pending_days, coalesce(sum(case when cost <= 0 and source not in ('frozen_upstream', 'balance_reconciled') then 1 else 0 end), 0) as unverified_zero_days, coalesce(sum(case when source = 'usage_records_local' then 1 else 0 end), 0) as usage_record_days, coalesce(sum(case when source = 'balance_reconciled' then 1 else 0 end), 0) as balance_days, min(cost_date) as first_date, max(cost_date) as last_date").
 		Where("cost_date >= ? and cost_date <= ?", r.StartLabel, r.EndLabel).
 		Group("channel_id")
+	var scopedIDs []uint
 	if channels != nil {
 		ids := make([]uint, 0, len(channels))
 		for _, channel := range channels {
@@ -402,12 +524,14 @@ func loadOHLaoChannelDailyCosts(ctx context.Context, d *Deps, r ohlaoBillingRang
 		if len(ids) == 0 {
 			return out, nil
 		}
+		scopedIDs = ids
 		query = query.Where("channel_id in ?", ids)
 	} else if len(channelIDs) > 0 {
 		ids := make([]uint, 0, len(channelIDs))
 		for id := range channelIDs {
 			ids = append(ids, id)
 		}
+		scopedIDs = ids
 		query = query.Where("channel_id in ?", ids)
 	}
 	var rows []row
@@ -444,6 +568,32 @@ func loadOHLaoChannelDailyCosts(ctx context.Context, d *Deps, r ohlaoBillingRang
 			CoverageStart:      &coverageStart,
 			CoverageEnd:        &coverageEnd,
 			CoverageIncomplete: coverageIncomplete,
+		}
+	}
+	if r.Key == "today" && len(out) > 0 {
+		// Record when today's explicit upstream usage-stats bill was synced
+		// so a newer bill wins over cross-midnight snapshot sums (#47).
+		type billRow struct {
+			ChannelID uint
+			SyncedAt  time.Time
+		}
+		billQuery := d.DB.WithContext(ctx).
+			Table("channel_cost_daily").
+			Select("channel_id, synced_at").
+			Where("cost_date = ? and source = ?", r.StartLabel, storage.ChannelCostSourceUpstreamUsageStats)
+		if len(scopedIDs) > 0 {
+			billQuery = billQuery.Where("channel_id in ?", scopedIDs)
+		}
+		var bills []billRow
+		if err := billQuery.Scan(&bills).Error; err != nil {
+			return nil, err
+		}
+		for _, bill := range bills {
+			if entry, ok := out[bill.ChannelID]; ok && !bill.SyncedAt.IsZero() {
+				syncedAt := bill.SyncedAt
+				entry.DailyBillSyncedAt = &syncedAt
+				out[bill.ChannelID] = entry
+			}
 		}
 	}
 	return out, nil

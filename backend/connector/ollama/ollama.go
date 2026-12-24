@@ -182,7 +182,12 @@ func (c *Client) Login(context.Context, *connector.Channel) (*connector.AuthSess
 }
 
 func (c *Client) CheckAuth(ctx context.Context, ch *connector.Channel, session *connector.AuthSession) error {
-	_, err := c.GetBalance(ctx, ch, session)
+	res, err := c.GetBalance(ctx, ch, session)
+	if err == nil && session != nil {
+		// Keep the balance so RefreshBalance reuses it instead of querying
+		// /api/balance a second time (issue #49).
+		session.VerifiedBalance = res
+	}
 	return err
 }
 

@@ -121,6 +121,26 @@ type AuthSession struct {
 	BalanceAuthHeader string
 	BalanceCookie     string
 	BalanceBody       string
+
+	// VerifiedBalance is a transient, never-persisted balance fetched by a
+	// CheckAuth implementation that validates credentials through GetBalance
+	// (Ollama, api_compat with a custom balance path, third-party relay).
+	// The balance collector consumes it once via TakeVerifiedBalance instead
+	// of querying the same endpoint again, so a rate limit on a duplicate
+	// request cannot discard the first success. It is only set during the
+	// EnsureSession call that produced this session object.
+	VerifiedBalance *BalanceResult
+}
+
+// TakeVerifiedBalance returns and clears the balance captured during
+// CheckAuth, so a reused session object can never serve a stale balance twice.
+func (s *AuthSession) TakeVerifiedBalance() *BalanceResult {
+	if s == nil {
+		return nil
+	}
+	res := s.VerifiedBalance
+	s.VerifiedBalance = nil
+	return res
 }
 
 // BalanceDetail 保存连接器返回的结构化余额拆分（如 Ollama Cloud 的套餐余额、充值包余额与周期剩余百分比）。
@@ -134,6 +154,27 @@ type BalanceDetail struct {
 	SessionResetsAt     string   `json:"session_resets_at,omitempty"`
 	WeeklyRemainingPct  *float64 `json:"weekly_remaining_pct,omitempty"`
 	WeeklyResetsAt      string   `json:"weekly_resets_at,omitempty"`
+}
+
+// BillingLocation is the business-day timezone shared with the operating
+// page (ohlaoBillingLocation in backend/api). It lives in the connector
+// package because api imports connector, so connectors cannot reference the
+// api helper without an import cycle. Asia/Shanghai has no DST, so the
+// fixed-zone fallback is equivalent for day-boundary purposes.
+func BillingLocation() *time.Location {
+	loc, err := time.LoadLocation("Asia/Shanghai")
+	if err == nil {
+		return loc
+	}
+	return time.FixedZone("Asia/Shanghai", 8*60*60)
+}
+
+// BillingDayStart returns Beijing midnight at the start of the business day
+// containing now, regardless of the process timezone (TZ).
+func BillingDayStart(now time.Time) time.Time {
+	loc := BillingLocation()
+	inLoc := now.In(loc)
+	return time.Date(inLoc.Year(), inLoc.Month(), inLoc.Day(), 0, 0, 0, 0, loc)
 }
 
 // BalanceResult 一次余额采集结果。Balance 已经换算成显示单位（一般是 USD 等值）。

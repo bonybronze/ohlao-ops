@@ -185,7 +185,8 @@ func (c *Client) Login(context.Context, *connector.Channel) (*connector.AuthSess
 }
 
 func (c *Client) CheckAuth(ctx context.Context, ch *connector.Channel, session *connector.AuthSession) error {
-	if _, err := c.GetBalance(ctx, ch, session); err != nil {
+	balance, err := c.GetBalance(ctx, ch, session)
+	if err != nil {
 		return err
 	}
 	if session != nil && strings.TrimSpace(session.AccessToken) != "" {
@@ -196,6 +197,9 @@ func (c *Client) CheckAuth(ctx context.Context, ch *connector.Channel, session *
 		if _, err := c.requestJSON(ctx, http.MethodGet, base+"/v1/keys?page=1&page_size=1", session.AccessToken, nil, nil); err != nil {
 			return fmt.Errorf("API Key 校验通过，但管理密钥（sk-mgmt）无效：%w", err)
 		}
+	}
+	if session != nil {
+		session.VerifiedBalance = balance
 	}
 	return nil
 }

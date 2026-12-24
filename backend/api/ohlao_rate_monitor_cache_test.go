@@ -945,3 +945,105 @@ func TestOHLaoOwnedPoolAccountIncludesOAuth(t *testing.T) {
 		t.Fatal("public API-key endpoint should not be classified as an owned pool account")
 	}
 }
+
+// Regression for issue #47: the upstream "today" counter resets at 23:00
+// Beijing time, so the 0.50 sampled just after midnight was actually spent
+// before midnight. An explicit same-day upstream usage-stats bill synced
+// after the last snapshot (0.75) must win over both the snapshot sum and the
+// non-Beijing-reset cumulative delta, which both report 1.25.
+func TestOHLaoChannelCostPrefersNewerExplicitDailyBillOverCrossMidnightSnapshots(t *testing.T) {
+	loc := ohlaoBillingLocation()
+	start := time.Date(2026, 6, 1, 0, 0, 0, 0, loc)
+	r := ohlaoBillingRange{
+		Key:        "today",
+		Start:      start,
+		End:        start.Add(70 * time.Minute),
+		StartLabel: "2026-06-01",
+		EndLabel:   "2026-06-01",
+	}
+
+	for _, tc := range []struct {
+		name            string
+		nonBeijingReset bool
+		withSnapshots   bool
+		withDailyBill   bool
+		wantCost        float64
+		wantSource      string
+		wantIncomplete  bool
+	}{
+		{name: "snapshots, reset switch off", withSnapshots: true, withDailyBill: true, wantCost: 0.75, wantSource: "channel_history"},
+		{name: "snapshots, reset switch on", nonBeijingReset: true, withSnapshots: true, withDailyBill: true, wantCost: 0.75, wantSource: "channel_history"},
+		{name: "no snapshots, reset switch off", withDailyBill: true, wantCost: 0.75, wantSource: "channel_history"},
+		// Without an explicit daily bill the cross-midnight delta cannot be
+		// attributed to today, so the snapshot estimate stays pending.
+		{name: "no daily bill, reset switch off", withSnapshots: true, wantCost: 1.25, wantSource: "channel_snapshot", wantIncomplete: true},
+		{name: "no daily bill, reset switch on", nonBeijingReset: true, withSnapshots: true, wantCost: 1.25, wantSource: "channel_total_cost_delta", wantIncomplete: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			db := openTestDB(t)
+			if tc.withSnapshots {
+				totalBefore, totalAfterMidnight, totalLatest := 100.0, 100.50, 101.25
+				snapshots := []storage.CostSnapshot{
+					{ChannelID: 7, TodayCost: 0, TotalCost: &totalBefore, SampledAt: start.Add(-time.Hour)},
+					{ChannelID: 7, TodayCost: 0.50, TotalCost: &totalAfterMidnight, SampledAt: start.Add(30 * time.Second)},
+					{ChannelID: 7, TodayCost: 1.25, TotalCost: &totalLatest, SampledAt: start.Add(time.Hour)},
+				}
+				if err := db.Create(&snapshots).Error; err != nil {
+					t.Fatalf("create snapshots: %v", err)
+				}
+			}
+			if tc.withDailyBill {
+				if err := db.Create(&storage.ChannelCostDaily{
+					ChannelID: 7,
+					CostDate:  "2026-06-01",
+					Cost:      0.75,
+					Source:    storage.ChannelCostSourceUpstreamUsageStats,
+					SyncedAt:  start.Add(time.Hour + time.Second),
+				}).Error; err != nil {
+					t.Fatalf("create daily bill: %v", err)
+				}
+			}
+			channels := []storage.Channel{{
+				ID: 7, Name: "Sub2API upstream", Type: storage.ChannelTypeSub2API,
+				MonitorEnabled: true, NonBeijingDayReset: tc.nonBeijingReset,
+			}}
+			got, err := loadOHLaoChannelCostsForBusiness(context.Background(), &Deps{DB: db}, r, channels, nil)
+			if err != nil {
+				t.Fatalf("load costs: %v", err)
+			}
+			cost, ok := got[7]
+			if !ok {
+				t.Fatal("channel cost missing")
+			}
+			if diff := cost.Cost - tc.wantCost; diff < -0.0000001 || diff > 0.0000001 {
+				t.Fatalf("cost = %.4f, want %.4f", cost.Cost, tc.wantCost)
+			}
+			if cost.Source != tc.wantSource {
+				t.Fatalf("source = %q, want %q", cost.Source, tc.wantSource)
+			}
+			if cost.CoverageIncomplete != tc.wantIncomplete {
+				t.Fatalf("coverage incomplete = %v, want %v", cost.CoverageIncomplete, tc.wantIncomplete)
+			}
+
+			if tc.withSnapshots && tc.withDailyBill && !tc.nonBeijingReset {
+				// Billed 1.00 through 01:05 against the explicit 0.75 bill is
+				// a profit, not the -0.25 loss the 1.25 snapshot sum produced.
+				lastUsedAt := start.Add(65 * time.Minute)
+				items := []ohlaoBusinessAnalysis{{
+					ChannelID: 7, ChannelName: "Sub2API upstream", Requests: 1,
+					BilledCost: 1, LastUsedAt: &lastUsedAt,
+				}}
+				rows := buildOHLaoBusinessChannelAnalysis(items, got, channels, nil)
+				if len(rows) != 1 {
+					t.Fatalf("analysis rows = %d, want 1", len(rows))
+				}
+				if diff := rows[0].Profit - 0.25; diff < -0.0000001 || diff > 0.0000001 {
+					t.Fatalf("profit = %.4f, want 0.25", rows[0].Profit)
+				}
+				if rows[0].CostCoverageIncomplete {
+					t.Fatal("explicit daily bill must not be marked incomplete")
+				}
+			}
+		})
+	}
+}

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -825,4 +826,77 @@ func TestNewAPIRechargeLedgerUsageStatsAndUsageRecords(t *testing.T) {
 	if len(collected) != 2 || collected[0].ActualCost != 2.5 || collected[1].ActualCost != 5.0 {
 		t.Fatalf("collected = %#v", collected)
 	}
+}
+
+// Regression for issue #48: GetCosts must start "today" at Beijing midnight
+// (the business-page billing day) even when the process runs with TZ=UTC,
+// for both the session and the API-key branches.
+func TestGetCostsUsesBeijingDayStartRegardlessOfProcessTimezone(t *testing.T) {
+	origLocal := time.Local
+	time.Local = time.UTC
+	defer func() { time.Local = origLocal }()
+
+	beijing := time.FixedZone("Asia/Shanghai", 8*3600)
+
+	t.Run("session branch", func(t *testing.T) {
+		var startTimestamps []int64
+		mux := http.NewServeMux()
+		mux.HandleFunc("/api/status", func(w http.ResponseWriter, r *http.Request) {
+			_, _ = w.Write([]byte(`{"success":true,"message":"","data":{"quota_per_unit":500000}}`))
+		})
+		mux.HandleFunc("/api/log/self/stat", func(w http.ResponseWriter, r *http.Request) {
+			stamp, err := strconv.ParseInt(r.URL.Query().Get("start_timestamp"), 10, 64)
+			if err != nil {
+				t.Errorf("parse start_timestamp: %v", err)
+				return
+			}
+			startTimestamps = append(startTimestamps, stamp)
+			_, _ = w.Write([]byte(`{"success":true,"message":"","data":{"quota":1000000}}`))
+		})
+		mux.HandleFunc("/api/user/self", func(w http.ResponseWriter, r *http.Request) {
+			_, _ = w.Write([]byte(`{"success":true,"message":"","data":{"quota":1,"used_quota":500000}}`))
+		})
+		srv := httptest.NewServer(mux)
+		defer srv.Close()
+
+		before := time.Now().In(beijing).Format("2006-01-02")
+		if _, err := New().GetCosts(context.Background(), &connector.Channel{SiteURL: srv.URL}, &connector.AuthSession{Cookie: "session=1", UserID: "7"}); err != nil {
+			t.Fatalf("GetCosts session: %v", err)
+		}
+		after := time.Now().In(beijing).Format("2006-01-02")
+		if len(startTimestamps) != 1 {
+			t.Fatalf("stat requests = %d, want 1", len(startTimestamps))
+		}
+		got := time.Unix(startTimestamps[0], 0).In(beijing)
+		if got.Format("15:04:05") != "00:00:00" {
+			t.Fatalf("start_timestamp in Beijing = %s, want 00:00:00", got.Format("2006-01-02 15:04:05"))
+		}
+		if got.Format("2006-01-02") != before && got.Format("2006-01-02") != after {
+			t.Fatalf("start date in Beijing = %s, want %s", got.Format("2006-01-02"), before)
+		}
+	})
+
+	t.Run("api key branch", func(t *testing.T) {
+		var startDates []string
+		mux := http.NewServeMux()
+		mux.HandleFunc("/v1/dashboard/billing/usage", func(w http.ResponseWriter, r *http.Request) {
+			startDates = append(startDates, r.URL.Query().Get("start_date"))
+			_, _ = w.Write([]byte(`{"total_usage":100}`))
+		})
+		srv := httptest.NewServer(mux)
+		defer srv.Close()
+
+		before := time.Now().In(beijing).Format("2006-01-02")
+		if _, err := New().GetCosts(context.Background(), &connector.Channel{SiteURL: srv.URL}, &connector.AuthSession{APIKey: "sk-test"}); err != nil {
+			t.Fatalf("GetCosts api key: %v", err)
+		}
+		after := time.Now().In(beijing).Format("2006-01-02")
+		if len(startDates) == 0 {
+			t.Fatalf("billing usage requests = 0, want at least 1")
+		}
+		// First call is today's usage; it must start on the Beijing date.
+		if startDates[0] != before && startDates[0] != after {
+			t.Fatalf("today start_date = %s, want Beijing date %s", startDates[0], before)
+		}
+	})
 }
