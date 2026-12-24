@@ -36,3 +36,4 @@ export {
   type UiWaterfallBridgeProps,
   type WaterfallStepInput,
 } from "./waterfall-bridge"
+export { UiShareBar, type UiShareBarProps } from "./share-bar"

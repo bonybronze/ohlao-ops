@@ -275,7 +275,7 @@ export function NewAPILinkDialog({
           />
 
           {error ? (
-            <div className="flex items-start gap-2 rounded-[var(--ui-radius)] border border-danger/35 bg-danger/10 px-3 py-2 text-xs text-danger">
+            <div className="flex items-start gap-2 ops-radius border border-danger/35 bg-danger/10 px-3 py-2 text-xs text-danger">
               <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
               <span>{error}</span>
             </div>
@@ -284,7 +284,7 @@ export function NewAPILinkDialog({
           {tab === "bind" ? (
             <div className="space-y-3">
               {linkedChannels.length > 0 ? (
-                <div className="space-y-1.5 rounded-[var(--ui-radius)] border border-border/70 bg-muted/25 p-2.5">
+                <div className="space-y-1.5 ops-radius border border-border/70 bg-muted/25 p-2.5">
                   <p className="text-xs font-medium text-muted-foreground">当前已关联的 NewAPI 渠道</p>
                   <div className="space-y-1.5">
                     {linkedChannels.map((lc) => {
@@ -292,7 +292,7 @@ export function NewAPILinkDialog({
                       return (
                         <div
                           key={lc.id}
-                          className="flex items-center justify-between gap-2 rounded-[var(--ui-radius)] border border-border/60 bg-background/80 px-2.5 py-1.5 text-xs"
+                          className="flex items-center justify-between gap-2 ops-radius border border-border/60 bg-background/80 px-2.5 py-1.5 text-xs"
                         >
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5">
@@ -355,7 +355,7 @@ export function NewAPILinkDialog({
                           <div
                             key={ch.id}
                             className={cn(
-                              "flex items-center justify-between gap-3 rounded-[var(--ui-radius)] border px-3 py-2 text-xs transition-colors",
+                              "flex items-center justify-between gap-3 ops-radius border px-3 py-2 text-xs transition-colors",
                               ch.same_domain
                                 ? "border-brand/30 bg-brand/[0.04]"
                                 : "border-border/70 bg-background/60",
@@ -410,7 +410,7 @@ export function NewAPILinkDialog({
                   </div>
                 </>
               ) : (
-                <form onSubmit={(e) => void handleSubmitManualID(e)} className="space-y-2.5 rounded-[var(--ui-radius)] border border-border/70 p-3">
+                <form onSubmit={(e) => void handleSubmitManualID(e)} className="space-y-2.5 ops-radius border border-border/70 p-3">
                   <p className="text-xs text-muted-foreground">
                     {workspace?.newapi_error
                       ? `暂未读取到 NewAPI 渠道列表（${workspace.newapi_error}），可直接输入 NewAPI 渠道 ID 完成关联：`
@@ -431,7 +431,7 @@ export function NewAPILinkDialog({
               )}
 
               {workspace?.newapi_key_read_blocked && workspace.newapi_key_read_hint ? (
-                <p className="rounded-[var(--ui-radius)] border border-border/60 bg-muted/30 px-2.5 py-2 text-[0.72rem] leading-relaxed text-muted-foreground">
+                <p className="ops-radius border border-border/60 bg-muted/30 px-2.5 py-2 text-[0.72rem] leading-relaxed text-muted-foreground">
                   {workspace.newapi_key_read_hint}
                 </p>
               ) : null}
@@ -439,7 +439,7 @@ export function NewAPILinkDialog({
           ) : (
             <form onSubmit={(e) => void handlePushSubmit(e)} className="space-y-3">
               {!canWrite ? (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--ui-radius)] border border-warning/40 bg-warning/10 px-3 py-2.5 text-xs text-warning">
+                <div className="flex flex-wrap items-center justify-between gap-2 ops-radius border border-warning/40 bg-warning/10 px-3 py-2.5 text-xs text-warning">
                   <div className="flex min-w-0 flex-1 items-start gap-2">
                     <AlertTriangle className="mt-0.5 size-4 shrink-0" />
                     <span>

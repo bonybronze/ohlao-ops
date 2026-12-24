@@ -91,7 +91,7 @@ export function SecurityDetailTabs({
   return (
     <Tabs value={activeTab} onValueChange={onTabChange} className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <TabsList className="ops-surface h-auto flex-wrap justify-start rounded-[var(--ui-panel-radius)] border p-1 shadow-none">
+        <TabsList className="ops-surface h-auto flex-wrap justify-start ops-panel-radius border p-1 shadow-none">
           <TabsTrigger value="threats" className="gap-1.5 px-3 py-1.5 text-xs">
             <ShieldAlert className="size-3.5" />
             实时威胁与止血 ({filteredAlerts.length})
@@ -123,7 +123,7 @@ export function SecurityDetailTabs({
 
       {/* 1. 实时威胁与止血 */}
       <TabsContent value="threats" className="space-y-2.5">
-        <div className="flex items-center justify-between rounded-[var(--ui-panel-radius)] border border-border/70 bg-background/50 px-3 py-2 text-xs">
+        <div className="flex items-center justify-between ops-panel-radius border border-border/70 bg-background/50 px-3 py-2 text-xs">
           <span className="text-muted-foreground">
             统计周期：{data?.window_label ?? "近 1 小时"} · 每 2 分钟后台静默巡检并按规则冷却推送
           </span>
@@ -134,7 +134,7 @@ export function SecurityDetailTabs({
         </div>
 
         {filteredAlerts.length === 0 ? (
-          <Card className="ops-surface rounded-[var(--ui-panel-radius)] border shadow-none">
+          <Card className="ops-surface ops-panel-radius border shadow-none">
             <CardContent className="flex items-center gap-3 py-8 text-sm text-muted-foreground">
               <CheckCircle2 className="size-5 text-success" />
               <span>当前筛选范围下暂无未处理的风险告警，防线状态健康。</span>
@@ -146,7 +146,7 @@ export function SecurityDetailTabs({
               <Card
                 key={item.fingerprint}
                 className={cn(
-                  "ops-surface rounded-[var(--ui-panel-radius)] border py-0 shadow-none",
+                  "ops-surface ops-panel-radius border py-0 shadow-none",
                   item.acknowledged && "opacity-65",
                 )}
               >
@@ -154,15 +154,15 @@ export function SecurityDetailTabs({
                   <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-start">
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <Badge variant="outline" className={cn("shrink-0 whitespace-nowrap text-[0.75rem]", severityBadgeClass(item.severity))}>
+                        <Badge variant="outline" className={cn("shrink-0 whitespace-nowrap text-xs", severityBadgeClass(item.severity))}>
                           {severityLabel(item.severity)}
                         </Badge>
-                        <Badge variant="outline" className="shrink-0 whitespace-nowrap border-border bg-background/70 text-[0.75rem]">
+                        <Badge variant="outline" className="shrink-0 whitespace-nowrap border-border bg-background/70 text-xs">
                           {item.category_label}
                         </Badge>
                         <h3 className="text-sm font-semibold text-foreground">{item.title}</h3>
                         {item.acknowledged ? (
-                          <Badge variant="outline" className="border-success/30 bg-success/10 text-[0.75rem] text-success">
+                          <Badge variant="outline" className="border-success/30 bg-success/10 text-xs text-success">
                             已处理
                           </Badge>
                         ) : null}
@@ -170,7 +170,7 @@ export function SecurityDetailTabs({
                       <p className="text-xs text-muted-foreground">{item.summary}</p>
                     </div>
                     <div className="flex shrink-0 flex-wrap items-center gap-2">
-                      <span className="text-[0.75rem] text-muted-foreground tabular-nums">
+                      <span className="text-xs text-muted-foreground tabular-nums">
                         更新 {item.occurrence_count} 次 · {relativeTime(item.last_seen_at)}
                       </span>
                       {item.nginx_deny_snippet ? (
@@ -200,7 +200,7 @@ export function SecurityDetailTabs({
                   </div>
 
                   {(item.target_accounts?.length || item.sample_path || item.sample_user_agent || item.source_ips?.length) ? (
-                    <div className="flex flex-wrap items-center gap-1.5 text-[0.75rem]">
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs">
                       {(item.target_accounts ?? []).map((acc) => {
                         const isMuted = acc.includes("不存在") || acc.includes("已禁用") || acc.includes("已删除")
                         const isKnownClientAlert = item.fingerprint.startsWith("sub2_known_client_key_burst:")
@@ -209,7 +209,7 @@ export function SecurityDetailTabs({
                             key={acc}
                             variant="outline"
                             className={cn(
-                              "font-mono text-[0.75rem]",
+                              "font-mono text-xs",
                               isMuted
                                 ? "border-border bg-muted/40 text-muted-foreground"
                                 : isKnownClientAlert
@@ -222,17 +222,17 @@ export function SecurityDetailTabs({
                         )
                       })}
                       {item.sample_path ? (
-                        <Badge variant="outline" className="border-border bg-background/70 font-mono text-[0.75rem] text-muted-foreground">
+                        <Badge variant="outline" className="border-border bg-background/70 font-mono text-xs text-muted-foreground">
                           接口: {item.sample_path}
                         </Badge>
                       ) : null}
                       {item.sample_user_agent ? (
-                        <Badge variant="outline" className="border-border bg-background/70 font-mono text-[0.75rem] text-muted-foreground">
+                        <Badge variant="outline" className="border-border bg-background/70 font-mono text-xs text-muted-foreground">
                           客户端: {item.sample_user_agent}
                         </Badge>
                       ) : null}
                       {(item.source_ips ?? []).slice(0, 4).map((sip) => (
-                        <Badge key={sip} variant="outline" className="border-border/70 bg-muted/25 font-mono text-[0.75rem] text-muted-foreground">
+                        <Badge key={sip} variant="outline" className="border-border/70 bg-muted/25 font-mono text-xs text-muted-foreground">
                           IP: {sip}
                         </Badge>
                       ))}
@@ -252,12 +252,12 @@ export function SecurityDetailTabs({
 
       {/* 2. 可疑攻击 IP 榜 */}
       <TabsContent value="ips">
-        <Card className="ops-surface rounded-[var(--ui-panel-radius)] border shadow-none">
+        <Card className="ops-surface ops-panel-radius border shadow-none">
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
             <div className="flex flex-wrap items-center gap-2">
               <CardTitle className="text-sm font-semibold">可疑来源 IP（点击复制 Nginx 封禁）</CardTitle>
               {(data?.policy?.trusted_ips ?? []).length > 0 ? (
-                <Badge variant="outline" className="border-success/35 bg-success/10 text-[0.75rem] text-success">
+                <Badge variant="outline" className="border-success/35 bg-success/10 text-xs text-success">
                   白名单 {(data?.policy?.trusted_ips ?? []).length} 项
                 </Badge>
               ) : null}
@@ -279,7 +279,7 @@ export function SecurityDetailTabs({
                     <Badge
                       key={tip}
                       variant="outline"
-                      className="gap-1 border-success/30 bg-background/80 pr-1 font-mono text-[0.75rem] text-foreground"
+                      className="gap-1 border-success/30 bg-background/80 pr-1 font-mono text-xs text-foreground"
                     >
                       <span>{tip}</span>
                       <button
@@ -287,7 +287,7 @@ export function SecurityDetailTabs({
                         aria-label={`移除白名单 ${tip}`}
                         disabled={updatingTrustedIP === tip}
                         onClick={() => onRemoveTrustedIP(tip)}
-                        className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-danger disabled:opacity-50"
+                        className="rounded p-0.5 text-muted-foreground hover:bg-[var(--ops-state-hover)] hover:text-danger disabled:opacity-50"
                       >
                         <X className="size-3" />
                       </button>
@@ -307,33 +307,33 @@ export function SecurityDetailTabs({
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono text-sm font-semibold text-foreground">{ip.client_ip}</span>
-                      <Badge variant="outline" className={cn("text-[0.75rem]", severityBadgeClass(ip.risk_level))}>
+                      <Badge variant="outline" className={cn("text-xs", severityBadgeClass(ip.risk_level))}>
                         {severityLabel(ip.risk_level)}
                       </Badge>
                       {ip.status_label ? (
-                        <Badge variant="outline" className="border-brand/40 bg-brand/10 text-[0.75rem] text-brand">
+                        <Badge variant="outline" className="border-brand/40 bg-brand/10 text-xs text-brand">
                           {ip.status_label}
                         </Badge>
                       ) : null}
                       {ip.ops_blocked ? (
-                        <Badge variant="outline" className="border-danger/40 bg-danger/10 text-[0.75rem] text-danger">
+                        <Badge variant="outline" className="border-danger/40 bg-danger/10 text-xs text-danger">
                           OPS 已 429 封锁
                         </Badge>
                       ) : null}
                       {(ip.reasons ?? []).map((r) => (
-                        <Badge key={r} variant="outline" className="border-border bg-muted/30 text-[0.75rem]">
+                        <Badge key={r} variant="outline" className="border-border bg-muted/30 text-xs">
                           {r}
                         </Badge>
                       ))}
                     </div>
                     <p className="text-xs text-muted-foreground">{ip.plain_hint}</p>
                     {(ip.known_audit_users?.length || ip.target_accounts?.length || ip.sample_path || ip.sample_user_agent) ? (
-                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[0.75rem]">
+                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-xs">
                         {(ip.known_audit_users ?? []).map((ku) => (
                           <Badge
                             key={`known-${ku}`}
                             variant="outline"
-                            className="border-success/35 bg-success/10 font-mono text-[0.75rem] text-success"
+                            className="border-success/35 bg-success/10 font-mono text-xs text-success"
                           >
                             关联活跃用户: {ku}
                           </Badge>
@@ -343,7 +343,7 @@ export function SecurityDetailTabs({
                             key={acc}
                             variant="outline"
                             className={cn(
-                              "font-mono text-[0.75rem]",
+                              "font-mono text-xs",
                               acc.includes("不存在") || acc.includes("已禁用") || acc.includes("已删除")
                                 ? "border-border bg-muted/35 text-muted-foreground"
                                 : "border-danger/35 bg-danger/10 text-danger",
@@ -353,18 +353,18 @@ export function SecurityDetailTabs({
                           </Badge>
                         ))}
                         {ip.sample_path ? (
-                          <Badge variant="outline" className="border-border bg-background/70 font-mono text-[0.75rem] text-muted-foreground">
+                          <Badge variant="outline" className="border-border bg-background/70 font-mono text-xs text-muted-foreground">
                             接口: {ip.sample_path}
                           </Badge>
                         ) : null}
                         {ip.sample_user_agent ? (
-                          <Badge variant="outline" className="border-border bg-background/70 font-mono text-[0.75rem] text-muted-foreground">
+                          <Badge variant="outline" className="border-border bg-background/70 font-mono text-xs text-muted-foreground">
                             UA: {ip.sample_user_agent}
                           </Badge>
                         ) : null}
                       </div>
                     ) : null}
-                    <p className="font-mono text-[0.75rem] text-muted-foreground tabular-nums">
+                    <p className="font-mono text-xs text-muted-foreground tabular-nums">
                       总命中 {ip.total_hits} · 网关拒绝 {ip.reject_hits} · 登录401 {ip.auth_401_hits}
                       {(ip.login_success_hits ?? 0) > 0 ? `（成功 ${ip.login_success_hits}）` : ""}
                       {" · "}无效 Key {ip.invalid_key_hits}
@@ -410,7 +410,7 @@ export function SecurityDetailTabs({
 
       {/* 3. 资金与支付异动 */}
       <TabsContent value="finance" className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-        <Card className="ops-surface rounded-[var(--ui-panel-radius)] border shadow-none">
+        <Card className="ops-surface ops-panel-radius border shadow-none">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-semibold">资金与额度异动（调账 / 兑换 / 高耗 / 渠道耗尽）</CardTitle>
           </CardHeader>
@@ -430,14 +430,14 @@ export function SecurityDetailTabs({
                     <span className="font-mono font-semibold text-foreground tabular-nums">{money(item.amount_usd)}</span>
                   </div>
                   <p className="mt-1 text-muted-foreground">{item.detail}</p>
-                  <p className="mt-1 text-[0.75rem] text-muted-foreground">{item.plain_explain}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{item.plain_explain}</p>
                 </div>
               ))
             )}
           </CardContent>
         </Card>
 
-        <Card className="ops-surface rounded-[var(--ui-panel-radius)] border shadow-none">
+        <Card className="ops-surface ops-panel-radius border shadow-none">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-semibold">支付回调、退款与高频取消刷单</CardTitle>
           </CardHeader>
@@ -460,7 +460,7 @@ export function SecurityDetailTabs({
                     ) : null}
                   </div>
                   {item.detail ? <p className="mt-1 text-muted-foreground">{item.detail}</p> : null}
-                  <p className="mt-1 text-[0.75rem] text-muted-foreground">{item.plain_explain}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{item.plain_explain}</p>
                 </div>
               ))
             )}
@@ -470,7 +470,7 @@ export function SecurityDetailTabs({
 
       {/* 4. 批量注册、Key盗刷与后台审计 */}
       <TabsContent value="register" className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-        <Card className="ops-surface rounded-[var(--ui-panel-radius)] border shadow-none">
+        <Card className="ops-surface ops-panel-radius border shadow-none">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-semibold">恶意批量注册 & Key 多 IP 并发盗刷</CardTitle>
           </CardHeader>
@@ -485,7 +485,7 @@ export function SecurityDetailTabs({
                 </div>
                 <p className="mt-1 text-muted-foreground">{cl.plain_explain}</p>
                 {cl.sample_emails && cl.sample_emails.length > 0 ? (
-                  <p className="mt-1 font-mono text-[0.75rem] text-muted-foreground">样本（已脱敏）：{cl.sample_emails.join(" · ")}</p>
+                  <p className="mt-1 font-mono text-xs text-muted-foreground">样本（已脱敏）：{cl.sample_emails.join(" · ")}</p>
                 ) : null}
               </div>
             ))}
@@ -512,7 +512,7 @@ export function SecurityDetailTabs({
           </CardContent>
         </Card>
 
-        <Card className="ops-surface rounded-[var(--ui-panel-radius)] border shadow-none">
+        <Card className="ops-surface ops-panel-radius border shadow-none">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-semibold">Sub2API 近期高危管理操作与删 Key 审计</CardTitle>
           </CardHeader>
@@ -528,16 +528,16 @@ export function SecurityDetailTabs({
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
                       <span className="font-medium text-foreground">{au.plain_label}</span>
-                      <span className="font-mono text-[0.75rem] text-muted-foreground">{au.actor_masked || "system"}</span>
+                      <span className="font-mono text-xs text-muted-foreground">{au.actor_masked || "system"}</span>
                     </div>
                     <p
-                      className="truncate font-mono text-[0.75rem] text-muted-foreground"
+                      className="truncate font-mono text-xs text-muted-foreground"
                       title={`${au.action} · ${au.client_ip} · HTTP ${au.status_code}`}
                     >
                       {au.action} · {au.client_ip} · HTTP {au.status_code}
                     </p>
                   </div>
-                  <span className="shrink-0 text-[0.75rem] text-muted-foreground">{relativeTime(au.created_at)}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">{relativeTime(au.created_at)}</span>
                 </div>
               ))
             )}
@@ -547,7 +547,7 @@ export function SecurityDetailTabs({
 
       {/* 5. 新手体检与 Sub2API 白话百科 */}
       <TabsContent value="beginner" className="space-y-3">
-        <Card className="ops-surface rounded-[var(--ui-panel-radius)] border shadow-none">
+        <Card className="ops-surface ops-panel-radius border shadow-none">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-semibold">新手站长 5 项安全配置自检清单</CardTitle>
           </CardHeader>
@@ -559,7 +559,7 @@ export function SecurityDetailTabs({
                   <Badge
                     variant="outline"
                     className={cn(
-                      "text-[0.75rem]",
+                      "text-xs",
                       chk.status === "pass"
                         ? "border-success/40 bg-success/10 text-success"
                         : chk.status === "warn"
@@ -571,18 +571,18 @@ export function SecurityDetailTabs({
                   </Badge>
                 </div>
                 <p className="mt-1 text-foreground/90">{chk.summary}</p>
-                <p className="mt-1 text-[0.75rem] text-muted-foreground">操作指引：{chk.beginner_tip}</p>
+                <p className="mt-1 text-xs text-muted-foreground">操作指引：{chk.beginner_tip}</p>
               </div>
             ))}
           </CardContent>
         </Card>
 
-        <Card className="ops-surface rounded-[var(--ui-panel-radius)] border shadow-none">
+        <Card className="ops-surface ops-panel-radius border shadow-none">
           <CardHeader className="space-y-2.5 pb-2">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <CardTitle className="flex items-center gap-2 text-sm font-semibold">
                 <span>Sub2API 与常见报错术语百科</span>
-                <Badge variant="outline" className="text-[0.75rem] font-normal text-muted-foreground">
+                <Badge variant="outline" className="text-xs font-normal text-muted-foreground">
                   {filteredGlossary.length === allGlossary.length
                     ? `共 ${allGlossary.length} 条`
                     : `命中 ${filteredGlossary.length} / ${allGlossary.length} 条`}
@@ -604,7 +604,7 @@ export function SecurityDetailTabs({
                   type="button"
                   onClick={() => onGlossaryCategoryChange("all")}
                   className={cn(
-                    "rounded-full border px-2.5 py-0.5 text-[0.75rem] transition-colors",
+                    "rounded-full border px-2.5 py-0.5 text-xs transition-colors",
                     glossaryCategory === "all"
                       ? "border-primary bg-primary text-primary-foreground"
                       : "border-border bg-muted/25 text-muted-foreground hover:text-foreground",
@@ -618,7 +618,7 @@ export function SecurityDetailTabs({
                     type="button"
                     onClick={() => onGlossaryCategoryChange((prev) => (prev === cat ? "all" : cat))}
                     className={cn(
-                      "rounded-full border px-2.5 py-0.5 text-[0.75rem] transition-colors",
+                      "rounded-full border px-2.5 py-0.5 text-xs transition-colors",
                       glossaryCategory === cat
                         ? "border-primary bg-primary text-primary-foreground"
                         : "border-border bg-muted/25 text-muted-foreground hover:text-foreground",
@@ -638,14 +638,14 @@ export function SecurityDetailTabs({
                     <div>
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-mono font-semibold text-foreground">{g.term}</span>
-                        <Badge variant="outline" className="border-border bg-muted/30 text-[0.75rem]">
+                        <Badge variant="outline" className="border-border bg-muted/30 text-xs">
                           {g.category}
                         </Badge>
                       </div>
                       <p className="mt-1 font-medium text-foreground">{g.plain_title}</p>
                       <p className="mt-1 leading-5 text-muted-foreground">{g.explanation}</p>
                     </div>
-                    <p className="mt-2 border-t border-border/50 pt-1.5 text-[0.75rem] text-brand">
+                    <p className="mt-2 border-t border-border/50 pt-1.5 text-xs text-brand">
                       处置建议：{g.action_tip}
                     </p>
                   </div>

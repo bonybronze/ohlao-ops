@@ -143,14 +143,14 @@ export const KpiRow = memo(function KpiRow() {
       <RouterSafeLink
         to="/channels"
         title="点击前往渠道列表查看余额分布与低余额告警"
-        className="group block rounded-[var(--ui-panel-radius)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:col-span-5"
+        className="group block ops-panel-radius focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:col-span-5"
       >
-        <Card className="ops-kpi-hero ops-card-motion flex h-full min-w-0 flex-col justify-between gap-4 rounded-[var(--ui-panel-radius)] border p-5 transition-colors">
+        <Card className="ops-kpi-hero ops-card-motion flex h-full min-w-0 flex-col justify-between gap-4 ops-panel-radius border p-5 transition-colors">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="text-xs font-medium text-muted-foreground">当前总余额</span>
-              <span className="inline-flex items-center gap-1.5 text-[0.75rem] text-muted-foreground/85">
+              <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground/85">
                 <span className={cn("size-1.5 rounded-full", failed > 0 ? "bg-warning" : total > 0 ? "bg-success" : "bg-muted-foreground/40")} />
                 {total} 渠道快照
               </span>
@@ -164,7 +164,7 @@ export const KpiRow = memo(function KpiRow() {
 
         <div className="grid grid-cols-2 divide-x divide-border/70 border-t border-border/70 pt-3">
           <div className="min-w-0 pr-3">
-            <span className="text-[0.75rem] text-muted-foreground">今日客户收入</span>
+            <span className="text-xs text-muted-foreground">今日客户收入</span>
             <p
               className={cn(
                 "mt-1 font-mono text-base font-semibold tracking-[-0.015em] tabular-nums",
@@ -173,14 +173,14 @@ export const KpiRow = memo(function KpiRow() {
             >
               {billingReady ? <RollingNumber value={money(todayRevenue)} /> : "—"}
             </p>
-            <p className="mt-0.5 truncate text-[0.75rem] text-muted-foreground/85">
+            <p className="mt-0.5 truncate text-xs text-muted-foreground/85">
               {billingReady
                 ? `${billing.data?.today_requests ?? 0} 次请求 · 排除内部号`
                 : billing.loading ? "读取中…" : "未接入主站账本"}
             </p>
           </div>
           <div className="min-w-0 pl-3.5">
-            <span className="text-[0.75rem] text-muted-foreground">今日渠道成本</span>
+            <span className="text-xs text-muted-foreground">今日渠道成本</span>
             <p
               className={cn(
                 "mt-1 font-mono text-base font-semibold tracking-[-0.015em] tabular-nums",
@@ -189,7 +189,7 @@ export const KpiRow = memo(function KpiRow() {
             >
               <RollingNumber value={money(todayTotalCost)} />
             </p>
-            <p className="mt-0.5 truncate text-[0.75rem] text-muted-foreground/85">
+            <p className="mt-0.5 truncate text-xs text-muted-foreground/85">
               {todayTotalCost > 0 ? "按渠道余额扣减统计" : "今日暂无扣减"}
             </p>
           </div>
@@ -210,15 +210,15 @@ export const KpiRow = memo(function KpiRow() {
       </Card>
       </RouterSafeLink>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:col-span-7">
+      <div className="grid grid-cols-2 gap-3 lg:col-span-7">
         {secondaryKpis.map((k) => (
           <RouterSafeLink
             key={k.label}
             to={k.to}
             title={k.title}
-            className="group block rounded-[var(--ui-panel-radius)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="group block ops-panel-radius focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            <Card className="ops-surface ops-card-motion relative flex h-full min-w-0 flex-col justify-between gap-3 rounded-[var(--ui-panel-radius)] border p-4 transition-colors">
+            <Card className="ops-surface ops-card-motion relative flex h-full min-w-0 flex-col justify-between gap-3 ops-panel-radius border p-4 transition-colors">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <span className="text-xs font-medium text-muted-foreground">{k.label}</span>
@@ -233,19 +233,19 @@ export const KpiRow = memo(function KpiRow() {
                   <div className="flex h-[2.5px] w-full overflow-hidden rounded-full bg-muted/65" aria-hidden="true">
                     {active > 0 && total > 0 ? (
                       <span
-                        className="h-full bg-success/85 transition-[width] duration-300 ease-out"
+                        className="h-full bg-success/85 transition-[width] duration-[var(--ops-dur-slow)] ease-out"
                         style={{ width: `${Math.min(100, (active / total) * 100)}%` }}
                       />
                     ) : null}
                     {failed > 0 && total > 0 ? (
                       <span
-                        className="h-full bg-danger/85 transition-[width] duration-300 ease-out"
+                        className="h-full bg-danger/85 transition-[width] duration-[var(--ops-dur-slow)] ease-out"
                         style={{ width: `${Math.min(100, (failed / total) * 100)}%` }}
                       />
                     ) : null}
                   </div>
                 ) : null}
-                <p className="truncate text-[0.75rem]">{k.footer}</p>
+                <p className="truncate text-xs">{k.footer}</p>
               </div>
             </Card>
           </RouterSafeLink>

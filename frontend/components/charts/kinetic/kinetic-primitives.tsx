@@ -3,6 +3,7 @@
 import {
   forwardRef,
   useEffect,
+  useRef,
   useState,
   type CSSProperties,
   type HTMLAttributes,
@@ -152,29 +153,55 @@ export function RollingNumber({
   style?: CSSProperties
 }) {
   const [reduced, setReduced] = useState(false)
+  const [flash, setFlash] = useState<"up" | "down" | null>(null)
+  const prevRef = useRef<string | null>(null)
 
   useEffect(() => {
     setReduced(prefersReducedMotion())
   }, [])
 
+  // 增量方向提示：数字本体保持前景色，只闪小箭头徽章（涨 success / 跌 danger），克制 900ms
+  useEffect(() => {
+    const prev = prevRef.current
+    prevRef.current = value
+    if (prev === null || prev === value || instant) return
+    const num = (v: string) => Number(v.replace(/[^0-9.\-]/g, ""))
+    const a = num(prev)
+    const b = num(value)
+    if (!Number.isFinite(a) || !Number.isFinite(b) || a === b) return
+    setFlash(b > a ? "up" : "down")
+    const t = setTimeout(() => setFlash(null), 900)
+    return () => clearTimeout(t)
+  }, [value, instant])
+
   if (reduced || instant) {
     return (
       <span
-        className={cn("inline-flex h-[1.12em] items-center align-top font-mono leading-[1.12] tabular-nums", className)}
+        className={cn("ops-rolling-number relative inline-flex h-[1.12em] items-center align-top font-mono leading-[1.12] tabular-nums", className)}
         style={style}
       >
         {value}
+        {flash ? (
+        <span aria-hidden="true" className={cn("ops-delta-badge", flash === "up" ? "ops-delta-up" : "ops-delta-down")}>
+          {flash === "up" ? "↑" : "↓"}
+        </span>
+      ) : null}
       </span>
     )
   }
 
   return (
     <span
-      className={cn("inline-flex h-[1.12em] items-center align-top font-mono leading-[1.12] tabular-nums", className)}
+      className={cn("ops-rolling-number relative inline-flex h-[1.12em] items-center align-top font-mono leading-[1.12] tabular-nums", className)}
       style={style}
     >
       <span className="sr-only">{value}</span>
       <UiRollingNumber value={value} />
+      {flash ? (
+        <span aria-hidden="true" className={cn("ops-delta-badge", flash === "up" ? "ops-delta-up" : "ops-delta-down")}>
+          {flash === "up" ? "↑" : "↓"}
+        </span>
+      ) : null}
     </span>
   )
 }

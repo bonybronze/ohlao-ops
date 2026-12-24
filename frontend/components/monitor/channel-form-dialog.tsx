@@ -872,7 +872,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                   </SelectContent>
                 </Select>
                 {typeChanged ? (
-                  <p className="text-[0.75rem] text-warning">
+                  <p className="text-xs text-warning">
                     切换平台后必须重新填写当前凭据；保存会清除旧会话，渠道历史不会删除。
                   </p>
                 ) : null}
@@ -897,17 +897,17 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                 required
                 disabled={submitting}
               />
-              <p className="text-[0.75rem] leading-5 text-muted-foreground">
+              <p className="text-xs leading-5 text-muted-foreground">
                 填写上游站点根地址；与“站点管理”同域名和路径时会自动归属到对应站点视图。
               </p>
             </div>
           </div>
 
           {/* 区块二：凭据认证方式（全宽清晰分区） */}
-          <div className="space-y-3 rounded-[var(--ui-panel-radius)] border border-border/80 bg-muted/25 p-3.5">
+          <div className="space-y-3 ops-panel-radius border border-border/80 bg-muted/25 p-3.5">
             <div className="space-y-1.5">
               <Label>凭据类型</Label>
-              <div className="grid grid-cols-1 gap-1 rounded-[var(--ui-radius)] border border-border/75 bg-muted/65 p-0.5 shadow-[var(--ops-shadow-track)] dark:bg-muted/35 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-1 ops-radius border border-border/75 bg-muted/65 p-0.5 ops-shadow-track dark:bg-muted/35 sm:grid-cols-2">
                 <button
                   type="button"
                   disabled={submitting || isTokenOnlyType}
@@ -926,7 +926,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                   className={cn(
                     "cursor-pointer rounded-[max(0px,calc(var(--ui-radius)-2px))] border px-3 py-1.5 text-xs font-medium transition-all",
                     !isTokenMode
-                      ? "border-border/75 bg-card font-semibold text-foreground shadow-[var(--ops-shadow-control)] dark:border-white/10 dark:bg-popover"
+                      ? "border-border/75 bg-card font-semibold text-foreground ops-shadow-control dark:border-white/10 dark:bg-popover"
                       : "border-transparent text-muted-foreground hover:text-foreground",
                     isTokenOnlyType && "cursor-not-allowed text-muted-foreground/75 opacity-60 hover:text-muted-foreground/75",
                   )}
@@ -940,14 +940,14 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                   className={cn(
                     "cursor-pointer rounded-[max(0px,calc(var(--ui-radius)-2px))] border px-3 py-1.5 text-xs font-medium transition-all",
                     isTokenMode
-                      ? "border-border/75 bg-card font-semibold text-foreground shadow-[var(--ops-shadow-control)] dark:border-white/10 dark:bg-popover"
+                      ? "border-border/75 bg-card font-semibold text-foreground ops-shadow-control dark:border-white/10 dark:bg-popover"
                       : "border-transparent text-muted-foreground hover:text-foreground",
                   )}
                 >
                   API Key / Token (免登录 · 推荐)
                 </button>
               </div>
-              <p className="text-[0.75rem] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 {form.type === "third_party_relay"
                   ? "支持兼容 /v1/skills 与 /v1/keys 开放协议的第三方中转站：用 sk-... 密钥自动获取余额、今日消费、模型目录与按次/按秒/按 token 定价；选填 sk-mgmt-... 管理密钥后支持在线管理密钥。"
                   : form.type === "api_compat"
@@ -1005,7 +1005,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                   {form.type === "newapi" ? (
                     <div className="space-y-1.5">
                       <Label>免登录鉴权方式</Label>
-                      <div className="grid grid-cols-3 gap-0.5 rounded-[var(--ui-radius)] border border-border/75 bg-muted/65 p-0.5 shadow-[var(--ops-shadow-track)] dark:bg-muted/35">
+                      <div className="grid grid-cols-3 gap-0.5 ops-radius border border-border/75 bg-muted/65 p-0.5 ops-shadow-track dark:bg-muted/35">
                         <button
                           type="button"
                           disabled={submitting}
@@ -1013,7 +1013,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                           className={cn(
                             "cursor-pointer rounded-[max(0px,calc(var(--ui-radius)-2px))] border px-2 py-1.5 text-xs font-medium transition-all",
                             form.newapi_token_kind === "api_key"
-                              ? "border-border/75 bg-card font-semibold text-foreground shadow-[var(--ops-shadow-control)] dark:border-white/10 dark:bg-popover"
+                              ? "border-border/75 bg-card font-semibold text-foreground ops-shadow-control dark:border-white/10 dark:bg-popover"
                               : "border-transparent text-muted-foreground hover:text-foreground",
                           )}
                         >
@@ -1026,7 +1026,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                           className={cn(
                             "cursor-pointer rounded-[max(0px,calc(var(--ui-radius)-2px))] border px-2 py-1.5 text-xs font-medium transition-all",
                             form.newapi_token_kind === "access_token"
-                              ? "border-border/75 bg-card font-semibold text-foreground shadow-[var(--ops-shadow-control)] dark:border-white/10 dark:bg-popover"
+                              ? "border-border/75 bg-card font-semibold text-foreground ops-shadow-control dark:border-white/10 dark:bg-popover"
                               : "border-transparent text-muted-foreground hover:text-foreground",
                           )}
                         >
@@ -1039,7 +1039,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                           className={cn(
                             "cursor-pointer rounded-[max(0px,calc(var(--ui-radius)-2px))] border px-2 py-1.5 text-xs font-medium transition-all",
                             form.newapi_token_kind === "cookie"
-                              ? "border-border/75 bg-card font-semibold text-foreground shadow-[var(--ops-shadow-control)] dark:border-white/10 dark:bg-popover"
+                              ? "border-border/75 bg-card font-semibold text-foreground ops-shadow-control dark:border-white/10 dark:bg-popover"
                               : "border-transparent text-muted-foreground hover:text-foreground",
                           )}
                         >
@@ -1050,7 +1050,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                   ) : isTokenOnlyType ? null : (
                     <div className="space-y-1.5">
                       <Label>免登录鉴权方式</Label>
-                      <div className="grid grid-cols-2 gap-0.5 rounded-[var(--ui-radius)] border border-border/75 bg-muted/65 p-0.5 shadow-[var(--ops-shadow-track)] dark:bg-muted/35">
+                      <div className="grid grid-cols-2 gap-0.5 ops-radius border border-border/75 bg-muted/65 p-0.5 ops-shadow-track dark:bg-muted/35">
                         <button
                           type="button"
                           disabled={submitting}
@@ -1058,7 +1058,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                           className={cn(
                             "cursor-pointer rounded-[max(0px,calc(var(--ui-radius)-2px))] border px-2.5 py-1.5 text-xs font-medium transition-all",
                             form.sub2api_token_kind === "api_key"
-                              ? "border-border/75 bg-card font-semibold text-foreground shadow-[var(--ops-shadow-control)] dark:border-white/10 dark:bg-popover"
+                              ? "border-border/75 bg-card font-semibold text-foreground ops-shadow-control dark:border-white/10 dark:bg-popover"
                               : "border-transparent text-muted-foreground hover:text-foreground",
                           )}
                         >
@@ -1071,7 +1071,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                           className={cn(
                             "cursor-pointer rounded-[max(0px,calc(var(--ui-radius)-2px))] border px-2.5 py-1.5 text-xs font-medium transition-all",
                             form.sub2api_token_kind === "access_token"
-                              ? "border-border/75 bg-card font-semibold text-foreground shadow-[var(--ops-shadow-control)] dark:border-white/10 dark:bg-popover"
+                              ? "border-border/75 bg-card font-semibold text-foreground ops-shadow-control dark:border-white/10 dark:bg-popover"
                               : "border-transparent text-muted-foreground hover:text-foreground",
                           )}
                         >
@@ -1171,7 +1171,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between">
                         <Label htmlFor="third-party-relay-api-key">第三方 API Key (sk-...)</Label>
-                        <span className="text-[0.75rem] text-muted-foreground">
+                        <span className="text-xs text-muted-foreground">
                           用于余额、今日消费与模型完整定价
                         </span>
                       </div>
@@ -1193,7 +1193,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between">
                         <Label htmlFor="third-party-relay-mgmt-key">管理密钥 (sk-mgmt-...，选填)</Label>
-                        <span className="text-[0.75rem] text-muted-foreground">
+                        <span className="text-xs text-muted-foreground">
                           仅需要在线列/增/改/删密钥时填写
                         </span>
                       </div>
@@ -1208,7 +1208,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                         disabled={submitting}
                       />
                     </div>
-                    <p className="text-[0.75rem] leading-5 text-muted-foreground">
+                    <p className="text-xs leading-5 text-muted-foreground">
                       连接器地址填第三方 API 域名（如 <span className="font-mono">https://api.vendor.example</span>）；若余额单位为积分/算力，可在下方「充值倍率 / 换算」设置除数自动折算。
                     </p>
                   </div>
@@ -1254,7 +1254,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between">
                         <Label htmlFor="api-compat-key">上游 API Key</Label>
-                        <span className="text-[0.75rem] text-muted-foreground">
+                        <span className="text-xs text-muted-foreground">
                           不限域名，兼容标准中转站与官方接口
                         </span>
                       </div>
@@ -1274,7 +1274,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                       />
                     </div>
 
-                    <details className="rounded-[var(--ui-radius)] border border-border/80 bg-card/75 p-2.5">
+                    <details className="ops-radius border border-border/80 bg-card/75 p-2.5">
                       <summary className="cursor-pointer select-none text-xs font-medium text-foreground">
                         高级可选：自定义 JSON 余额接口（纯 HTTP，无需浏览器）
                       </summary>
@@ -1368,7 +1368,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                             />
                           </div>
                         ) : null}
-                        <p className="text-[0.75rem] leading-5 text-muted-foreground">
+                        <p className="text-xs leading-5 text-muted-foreground">
                           若返回值为人民币或内部额度，可在下方「充值倍率 / 换算」设置除数（如 7.2）自动折算为展示余额。
                         </p>
                       </div>
@@ -1378,7 +1378,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between">
                       <Label htmlFor="ollama-api-key">Ollama Cloud API Key</Label>
-                      <span className="text-[0.75rem] text-muted-foreground">
+                      <span className="text-xs text-muted-foreground">
                         ollama.com/settings/keys 创建
                       </span>
                     </div>
@@ -1395,7 +1395,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                       className="font-mono text-xs"
                       disabled={submitting}
                     />
-                    <p className="text-[0.75rem] leading-5 text-muted-foreground">
+                    <p className="text-xs leading-5 text-muted-foreground">
                       连接器地址默认填 <span className="font-mono">https://ollama.com</span>
                       （填写 <span className="font-mono">/api</span> 或 <span className="font-mono">/v1</span> 后缀也会自动归一化到 <span className="font-mono">/api/balance</span>）。
                     </p>
@@ -1404,7 +1404,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between">
                       <Label htmlFor="third-party-media-api-key">第三方开放 API 密钥</Label>
-                      <span className="text-[0.75rem] text-muted-foreground">
+                      <span className="text-xs text-muted-foreground">
                         在第三方站点「API 接入」页创建，权限需含 read
                       </span>
                     </div>
@@ -1421,7 +1421,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                       className="font-mono text-xs"
                       disabled={submitting}
                     />
-                    <p className="text-[0.75rem] leading-5 text-muted-foreground">
+                    <p className="text-xs leading-5 text-muted-foreground">
                       连接器地址填站点根地址（如 <span className="font-mono">https://api.vendor.example</span>），系统会自动走 <span className="font-mono">/api/v1/openapi</span>。
                     </p>
                   </div>
@@ -1538,7 +1538,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                   onChange={(e) => setForm({ ...form, quota_cny_rate: e.target.value })}
                   disabled={submitting}
                 />
-                <p className="text-[0.75rem] leading-5 text-muted-foreground">
+                <p className="text-xs leading-5 text-muted-foreground">
                   {(() => {
                     const base = Number(form.quota_cny_rate.trim())
                     const baseRate = Number.isFinite(base) && base > 0 ? base : 1
@@ -1599,7 +1599,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                         {(captchas.data ?? []).filter((c) => c.enabled).length === 0 ? (
                           <a
                             href={withAppBase("/settings?tab=captcha")}
-                            className="text-[0.75rem] font-medium text-brand hover:underline"
+                            className="text-xs font-medium text-brand hover:underline"
                           >
                             去系统设置新增 →
                           </a>
@@ -1629,7 +1629,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
                             ))}
                         </SelectContent>
                       </Select>
-                      <p className="text-[0.75rem] text-muted-foreground">
+                      <p className="text-xs text-muted-foreground">
                         {"siteKey 会自动从上游公开接口拉取，无需在此填写。"}
                       </p>
                     </div>
@@ -1640,7 +1640,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
           </div>
 
           {/* 区块四：低频高级选项（默认折叠，编辑有自定义值时仍可随时展开） */}
-          <details className="rounded-[var(--ui-panel-radius)] border border-border/75 bg-muted/15 px-3.5 py-2.5">
+          <details className="ops-panel-radius border border-border/75 bg-muted/15 px-3.5 py-2.5">
             <summary className="cursor-pointer select-none text-xs font-medium text-muted-foreground hover:text-foreground">
               高级选项（排序、关联域名、外部充值、换算倍率、分配 Key ID 与特殊开关）
             </summary>
@@ -1865,7 +1865,7 @@ export function ChannelFormDialog({ open, onOpenChange, channel, onCreated }: Ch
             </p>
           ) : null}
 
-          <DialogFooter className="sticky -bottom-4 z-10 -mx-4 mt-2 gap-2 border-t border-border/75 bg-popover/95 px-4 py-3 backdrop-blur-xs sm:-bottom-6 sm:-mx-6 sm:justify-between sm:px-6">
+          <DialogFooter className="sticky -bottom-4 z-10 -mx-4 mt-2 gap-2 border-t border-border/75 bg-popover px-4 py-3 sm:-bottom-6 sm:-mx-6 sm:justify-between sm:px-6">
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"
@@ -1912,7 +1912,7 @@ function NewAPITokenHelp({ kind = "cookie" }: { kind?: "api_key" | "cookie" | "a
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="inline-flex items-center gap-1 text-[0.75rem] text-muted-foreground hover:text-foreground"
+          className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
         >
           <HelpCircle className="size-3" />
           如何获取？
@@ -1964,7 +1964,7 @@ function Sub2APITokenHelp({ kind = "api_key" }: { kind?: "api_key" | "access_tok
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="inline-flex items-center gap-1 text-[0.75rem] text-muted-foreground hover:text-foreground"
+          className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
         >
           <HelpCircle className="size-3" />
           如何获取？

@@ -1,5 +1,6 @@
 "use client"
 
+import { deferredDelete } from "@/lib/undo-stack"
 import { useEffect, useId, useState, type FormEvent } from "react"
 import { Loader2, Pencil, Plus, Trash2 } from "lucide-react"
 import { toast } from "sonner"
@@ -434,14 +435,11 @@ export function ChannelAPIKeysDialog({
       destructive: true,
     })
     if (!ok) return
-    try {
-      await apiFetch(`/channels/${channel.id}/api-keys/${key.id}`, { method: "DELETE" })
-      toast.success("密钥已删除")
-      reload()
-    } catch (e) {
-      const err = e as Error
-      toast.error(err.message || "删除密钥失败")
-    }
+    deferredDelete({
+      label: "密钥已删除",
+      execute: async () => { await apiFetch(`/channels/${channel.id}/api-keys/${key.id}`, { method: "DELETE" }) },
+      onDone: () => reload(),
+    })
   }
 
   const description = channel
@@ -495,7 +493,7 @@ export function ChannelAPIKeysDialog({
                 </Button>
               </div>
 
-              <div className="overflow-hidden rounded-[var(--ui-radius)] border border-border">
+              <div className="overflow-hidden ops-radius border border-border">
                 <Table>
                   <TableHeader className="bg-muted/35">
                     <TableRow>
@@ -548,11 +546,11 @@ export function ChannelAPIKeysDialog({
                           <TableCell>
                             <div className="max-w-64 whitespace-normal">
                               <p className="break-words text-xs font-medium">{groupDisplayName(item)}</p>
-                              <p className="break-words text-[0.75rem] leading-4 text-muted-foreground">
+                              <p className="break-words text-xs leading-4 text-muted-foreground">
                                 {item.group_description || "无描述"}
                               </p>
                               {item.group_ratio > 0 ? (
-                                <p className="text-[0.75rem] text-muted-foreground">倍率 {formatRatio(item.group_ratio)}</p>
+                                <p className="text-xs text-muted-foreground">倍率 {formatRatio(item.group_ratio)}</p>
                               ) : null}
                             </div>
                           </TableCell>
@@ -781,7 +779,7 @@ function NewAPIFields({
                 <SelectItem key={group.name} value={group.name}>
                   <span className="flex flex-col items-start">
                     <span>{group.name} · {formatRatio(group.ratio)}</span>
-                    <span className="max-w-96 whitespace-normal break-words text-[0.75rem] text-muted-foreground">
+                    <span className="max-w-96 whitespace-normal break-words text-xs text-muted-foreground">
                       {group.description || "无描述"}
                     </span>
                   </span>
@@ -855,7 +853,7 @@ function Sub2APIFields({
                   <SelectItem key={group.id} value={String(group.id)}>
                     <span className="flex flex-col items-start">
                       <span>{group.name} · {formatRatio(group.ratio)}</span>
-                      <span className="max-w-96 whitespace-normal break-words text-[0.75rem] text-muted-foreground">
+                      <span className="max-w-96 whitespace-normal break-words text-xs text-muted-foreground">
                         {group.description || "无描述"}
                       </span>
                     </span>
@@ -910,7 +908,7 @@ function Sub2APIFields({
 function GroupHint({ group }: { group?: ChannelAPIKeyGroup }) {
   if (!group) return null
   return (
-    <p className="whitespace-normal break-words text-[0.75rem] leading-4 text-muted-foreground">
+    <p className="whitespace-normal break-words text-xs leading-4 text-muted-foreground">
       {group.description || "无描述"} · 倍率 {formatRatio(group.ratio)}
     </p>
   )

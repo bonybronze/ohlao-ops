@@ -24,12 +24,12 @@ export function NotificationRouteCard({
   const Icon = notifyIcon(channel.type);
   const labels = subscriptionEventLabels(channel.subscriptions);
   return (
-    <div className="rounded-[var(--ui-panel-radius)] border border-border bg-background/80 p-4 shadow-sm shadow-black/5">
+    <div className="ops-panel-radius border border-border bg-background/80 p-4 shadow-sm shadow-black/5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 items-start gap-3">
           <div
             className={cn(
-              "mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-[var(--ui-radius)] border",
+              "mt-0.5 flex size-9 shrink-0 items-center justify-center ops-radius border",
               channel.enabled
                 ? "border-warning/30 bg-warning/10 text-warning"
                 : "border-border bg-muted/40 text-muted-foreground",
@@ -58,7 +58,7 @@ export function NotificationRouteCard({
             <p className="text-xs text-muted-foreground">{subscriptionScopeText(channel.subscriptions)}</p>
             <div className="flex flex-wrap gap-1.5">
               {labels.map((label) => (
-                <Badge key={label} variant="outline" className="border-border bg-muted/30 text-[0.75rem]">
+                <Badge key={label} variant="outline" className="border-border bg-muted/30 text-xs">
                   {label}
                 </Badge>
               ))}
@@ -88,12 +88,12 @@ export function NotificationDeliveryCard({
 }) {
   const Icon = notifyIcon(channel.type);
   return (
-    <div className="rounded-[var(--ui-panel-radius)] border border-border bg-background/80 p-4 shadow-sm shadow-black/5">
+    <div className="ops-panel-radius border border-border bg-background/80 p-4 shadow-sm shadow-black/5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 items-start gap-3">
           <div
             className={cn(
-              "mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-[var(--ui-radius)] border",
+              "mt-0.5 flex size-9 shrink-0 items-center justify-center ops-radius border",
               channel.enabled
                 ? "border-brand/30 bg-brand/10 text-brand"
                 : "border-border bg-muted/40 text-muted-foreground",

@@ -139,7 +139,7 @@ function barColorClass(status: string) {
     case "unavailable":
       return "bg-danger/85 hover:bg-danger"
     default:
-      return "bg-muted-foreground/20 hover:bg-muted-foreground/35"
+      return "bg-muted-foreground/20 hover:bg-[var(--ops-state-hover)]-foreground/35"
   }
 }
 
@@ -397,7 +397,7 @@ export function GroupStatusCards({
 
   const totalGroupsCount = cards.length
   const pctBadge = (count: number, cls: string) => (
-    <span className={cn("rounded-[var(--ops-badge-radius,6px)] px-1.5 py-px font-mono text-[10.5px] font-medium tabular-nums", cls)}>
+    <span className={cn("ops-badge-radius px-1.5 py-px font-mono text-[10.5px] font-medium tabular-nums", cls)}>
       {totalGroupsCount > 0 ? `${Math.round((count / totalGroupsCount) * 100)}%` : "0%"}
     </span>
   )
@@ -437,7 +437,7 @@ export function GroupStatusCards({
           label="分组可用实例合计"
           value={`${totalAvail}/${totalAcc}`}
           badge={
-            <span className="rounded-[var(--ops-badge-radius,6px)] bg-muted/65 px-1.5 py-px font-mono text-[10.5px] font-medium text-muted-foreground tabular-nums">
+            <span className="ops-badge-radius bg-muted/65 px-1.5 py-px font-mono text-[10.5px] font-medium text-muted-foreground tabular-nums">
               {availPct}%
             </span>
           }
@@ -450,7 +450,7 @@ export function GroupStatusCards({
           label={`近 ${windowMeta.label}错误率`}
           value={formatPercent(overallErrRate)}
           badge={
-            <span className="rounded-[var(--ops-badge-radius,6px)] bg-muted/65 px-1.5 py-px font-mono text-[10.5px] font-medium text-muted-foreground">
+            <span className="ops-badge-radius bg-muted/65 px-1.5 py-px font-mono text-[10.5px] font-medium text-muted-foreground">
               {windowMeta.label}
             </span>
           }
@@ -458,7 +458,7 @@ export function GroupStatusCards({
         />
       </div>
 
-      <div className="ops-surface flex flex-col gap-2 rounded-[var(--ui-panel-radius)] border p-2.5 xl:flex-row xl:items-center xl:justify-between">
+      <div className="ops-surface flex flex-col gap-2 ops-panel-radius border p-2.5 xl:flex-row xl:items-center xl:justify-between">
         <div className="flex flex-wrap items-center gap-2">
           <Segmented
             ariaLabel="分组健康状态筛选"
@@ -516,7 +516,7 @@ export function GroupStatusCards({
             onToggle={onToggleIgnoredError}
             onReset={onResetIgnoredErrors}
           />
-          <span className="text-[0.75rem] text-muted-foreground">
+          <span className="text-xs text-muted-foreground">
             可用率与 24 根健康柱实时按过滤口径计算
           </span>
         </div>
@@ -572,16 +572,16 @@ export function GroupStatusCards({
           {selectedCard ? (
             <div className="max-h-[62vh] space-y-3 overflow-y-auto pr-1">
               {selectedCard.fingerprint && selectedCard.fingerprint.sample_count > 0 ? (
-                <div className="rounded-[var(--ui-radius)] border border-border/70 bg-muted/20 p-3 space-y-2">
+                <div className="ops-radius border border-border/70 bg-muted/20 p-3 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="font-semibold text-foreground">协议硬特征被动核验（近 {windowMeta.label} · 零额外探针消耗）</span>
-                    <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                    <span className="font-mono ops-text-2xs text-muted-foreground tabular-nums">
                       样本 {formatCompactNumber(selectedCard.fingerprint.sample_count)} 笔
                     </span>
                   </div>
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 text-xs">
                     <div className="rounded border border-border/60 bg-background/70 px-2.5 py-1.5">
-                      <div className="text-[11px] text-muted-foreground">模型一致率</div>
+                      <div className="ops-text-2xs text-muted-foreground">模型一致率</div>
                       <div className={cn("mt-0.5 font-mono font-semibold tabular-nums", selectedCard.fingerprint.verified ? "text-success" : "text-danger")}>
                         {selectedCard.fingerprint.checked_count > 0
                           ? `${selectedCard.fingerprint.model_match_rate.toFixed(1)}%`
@@ -589,19 +589,19 @@ export function GroupStatusCards({
                       </div>
                     </div>
                     <div className="rounded border border-border/60 bg-background/70 px-2.5 py-1.5">
-                      <div className="text-[11px] text-muted-foreground">Prompt Cache 命中</div>
+                      <div className="ops-text-2xs text-muted-foreground">Prompt Cache 命中</div>
                       <div className="mt-0.5 font-mono font-semibold text-foreground tabular-nums">
                         {selectedCard.fingerprint.cache_hit_rate.toFixed(1)}%
                       </div>
                     </div>
                     <div className="rounded border border-border/60 bg-background/70 px-2.5 py-1.5">
-                      <div className="text-[11px] text-muted-foreground">平均吐字速率</div>
+                      <div className="ops-text-2xs text-muted-foreground">平均吐字速率</div>
                       <div className="mt-0.5 font-mono font-semibold text-foreground tabular-nums">
                         {selectedCard.fingerprint.avg_tps > 0 ? `${selectedCard.fingerprint.avg_tps.toFixed(1)} tok/s` : "-"}
                       </div>
                     </div>
                     <div className="rounded border border-border/60 bg-background/70 px-2.5 py-1.5">
-                      <div className="text-[11px] text-muted-foreground">流式完整 / UltraFast</div>
+                      <div className="ops-text-2xs text-muted-foreground">流式完整 / UltraFast</div>
                       <div className="mt-0.5 font-mono font-semibold text-foreground tabular-nums">
                         {selectedCard.fingerprint.stream_complete_rate.toFixed(1)}%
                         {selectedCard.fingerprint.ultrafast_rate > 0 ? ` · ${selectedCard.fingerprint.ultrafast_rate.toFixed(0)}%` : ""}
@@ -633,7 +633,7 @@ export function GroupStatusCards({
               {selectedCard.detailGroup && selectedCard.detailGroup.rows.length > 0 ? (
                 <div className="overflow-x-auto rounded-md border border-border">
                   <div className="min-w-[680px]">
-                    <div className="grid grid-cols-[minmax(190px,2fr)_78px_minmax(130px,1.2fr)_76px_64px_72px_80px] items-center gap-2 border-b border-border bg-muted/30 px-3 py-1.5 text-[0.75rem] font-medium text-muted-foreground">
+                    <div className="grid grid-cols-[minmax(190px,2fr)_78px_minmax(130px,1.2fr)_76px_64px_72px_80px] items-center gap-2 border-b border-border bg-muted/30 px-3 py-1.5 text-xs font-medium text-muted-foreground">
                       <span>账号 / Key</span>
                       <span>状态</span>
                       <span>渠道</span>
@@ -650,7 +650,7 @@ export function GroupStatusCards({
                         <div className="min-w-0">
                           <p className="truncate font-medium text-foreground">{row.name}</p>
                           <p
-                            className={cn("mt-0.5 truncate text-[0.75rem]", row.errorText ? toneTextClass(row.tone) : "text-muted-foreground")}
+                            className={cn("mt-0.5 truncate text-xs", row.errorText ? toneTextClass(row.tone) : "text-muted-foreground")}
                             title={row.errorText || row.subline}
                           >
                             {row.errorText || row.subline}
@@ -658,7 +658,7 @@ export function GroupStatusCards({
                         </div>
                         <Badge
                           variant="outline"
-                          className={cn("w-fit px-1.5 py-0 text-[0.75rem]", toneBadgeClass(hasMonitorStatusSample(row) ? row.tone : "idle"))}
+                          className={cn("w-fit px-1.5 py-0 text-xs", toneBadgeClass(hasMonitorStatusSample(row) ? row.tone : "idle"))}
                         >
                           {hasMonitorStatusSample(row) ? row.statusLabel : isMonitorStatusRowEnabled(row) ? "无调用" : "已暂停"}
                         </Badge>
@@ -723,7 +723,7 @@ const GroupTimelineBars = memo(function GroupTimelineBars({
                 title={tip}
                 onMouseEnter={() => setHoveredIdx(idx)}
                 className={cn(
-                  "flex-1 rounded-[2px] transition-transform duration-100",
+                  "flex-1 rounded-[2px] transition-transform duration-[var(--ops-dur-instant)]",
                   barColorClass(pt.status),
                   hoveredIdx === idx && "scale-y-110 ring-1 ring-foreground/40",
                 )}
@@ -736,7 +736,7 @@ const GroupTimelineBars = memo(function GroupTimelineBars({
           ))
         )}
       </div>
-      <div className="flex h-4 items-center justify-between text-[0.75rem] text-muted-foreground">
+      <div className="flex h-4 items-center justify-between text-xs text-muted-foreground">
         {hoveredPoint ? (
           <span className="truncate font-mono text-foreground">
             {formatBucketRange(hoveredPoint)} · {hoveredPoint.requests ?? 0} req / {hoveredPoint.errors ?? 0} err
@@ -772,7 +772,7 @@ const GroupHealthMiniCard = memo(function GroupHealthMiniCard({
   return (
     <Card
       className={cn(
-        "ops-surface ops-card-motion ops-cv-card group h-full cursor-pointer rounded-[var(--ui-panel-radius)] border py-0 transition-colors hover:border-brand/45",
+        "ops-surface ops-card-motion ops-cv-card group h-full cursor-pointer ops-panel-radius border py-0 transition-colors hover:border-[var(--ops-state-hover-border)]",
         card.tone === "danger"
           ? "border-danger/35"
           : card.tone === "warning"
@@ -793,16 +793,16 @@ const GroupHealthMiniCard = memo(function GroupHealthMiniCard({
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[0.72rem] text-muted-foreground">
               <PlatformBadge platform={card.platform || platformLabel(card.platform)} compact />
               {card.rateMultiplier != null && card.rateMultiplier > 0 ? (
-                <span className="rounded-[var(--ops-badge-radius,6px)] border border-border/65 bg-muted/45 px-1.5 py-px font-mono">×{formatRateMultiplier(card.rateMultiplier)}</span>
+                <span className="ops-badge-radius border border-border/65 bg-muted/45 px-1.5 py-px font-mono">×{formatRateMultiplier(card.rateMultiplier)}</span>
               ) : null}
-              <span className="inline-flex items-center gap-0.5 rounded-[var(--ops-badge-radius,6px)] border border-border/65 bg-muted/45 px-1.5 py-px font-mono tabular-nums">
+              <span className="inline-flex items-center gap-0.5 ops-badge-radius border border-border/65 bg-muted/45 px-1.5 py-px font-mono tabular-nums">
                 <Layers className="size-2.5" />
                 {card.availableAccounts}/{card.totalAccounts}
               </span>
               {card.availableBalanceUSD != null ? (
                 <span
                   className={cn(
-                    "rounded-[var(--ops-badge-radius,6px)] px-1.5 py-px font-mono font-medium tabular-nums",
+                    "ops-badge-radius px-1.5 py-px font-mono font-medium tabular-nums",
                     (card.lowBalanceChannelCount ?? 0) > 0
                       ? "bg-warning/15 text-warning"
                       : "bg-success/12 text-success",
@@ -813,7 +813,7 @@ const GroupHealthMiniCard = memo(function GroupHealthMiniCard({
                 </span>
               ) : null}
               {card.avgQuotaRemainingPct != null ? (
-                <span className="rounded-[var(--ops-badge-radius,6px)] bg-brand/12 px-1.5 py-px font-mono font-medium text-brand tabular-nums">
+                <span className="ops-badge-radius bg-brand/12 px-1.5 py-px font-mono font-medium text-brand tabular-nums">
                   余量 {card.avgQuotaRemainingPct.toFixed(0)}%
                 </span>
               ) : null}
@@ -824,16 +824,16 @@ const GroupHealthMiniCard = memo(function GroupHealthMiniCard({
             {card.fingerprint && card.fingerprint.sample_count > 0 ? (
               <FingerprintBadge fingerprint={card.fingerprint} compact />
             ) : null}
-            <Badge variant="outline" className={cn("px-1.5 py-0 text-[11px]", toneBadgeClass(card.tone))}>
+            <Badge variant="outline" className={cn("px-1.5 py-0 ops-text-2xs", toneBadgeClass(card.tone))}>
               {card.statusLabel}
             </Badge>
             <ChevronRight className="size-3.5 text-muted-foreground opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100" />
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-2 border-y border-border/65 py-2 text-[0.75rem]">
+        <div className="grid grid-cols-3 gap-2 border-y border-border/65 py-2 text-xs">
           <div>
-            <p className="text-[0.75rem] text-muted-foreground">请求 / 错</p>
+            <p className="text-xs text-muted-foreground">请求 / 错</p>
             <p className="font-mono font-semibold text-foreground">
               {formatCompactNumber(card.requests)}
               <span className="text-muted-foreground">/</span>
@@ -843,7 +843,7 @@ const GroupHealthMiniCard = memo(function GroupHealthMiniCard({
             </p>
           </div>
           <div>
-            <p className="text-[0.75rem] text-muted-foreground">可用率</p>
+            <p className="text-xs text-muted-foreground">可用率</p>
             <p
               className={cn(
                 "font-mono font-semibold",
@@ -860,7 +860,7 @@ const GroupHealthMiniCard = memo(function GroupHealthMiniCard({
             </p>
           </div>
           <div>
-            <p className="text-[0.75rem] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               {timelineMode === "tps" ? "均速 / 首字" : "P90 TTFT / 均速"}
             </p>
             <p
@@ -878,11 +878,11 @@ const GroupHealthMiniCard = memo(function GroupHealthMiniCard({
                 ? `${card.avgTPS != null && card.avgTPS > 0 ? `${card.avgTPS.toFixed(0)}t/s` : "-"}`
                 : formatMs(card.p90TTFTMs)}
               {timelineMode === "tps" && card.p90TTFTMs != null ? (
-                <span className="ml-1 text-[11px] font-normal text-muted-foreground">
+                <span className="ml-1 ops-text-2xs font-normal text-muted-foreground">
                   {formatMs(card.p90TTFTMs)}
                 </span>
               ) : timelineMode !== "tps" && card.avgTPS != null && card.avgTPS > 0 ? (
-                <span className="ml-1 text-[11px] font-normal text-muted-foreground">
+                <span className="ml-1 ops-text-2xs font-normal text-muted-foreground">
                   {card.avgTPS.toFixed(0)}t/s
                 </span>
               ) : null}

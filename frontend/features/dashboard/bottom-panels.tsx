@@ -132,7 +132,7 @@ export const AlertFeed = memo(function AlertFeed() {
 
   return (
     <>
-      <Card className="ops-surface ops-card-motion rounded-[var(--ui-panel-radius)] border shadow-none lg:h-100">
+      <Card className="ops-surface ops-card-motion ops-panel-radius border shadow-none lg:h-100">
         <CardHeader className="flex shrink-0 flex-row items-center justify-between gap-2 px-4 pb-2">
           <CardTitle className="text-base font-semibold">{"告警动态"}</CardTitle>
           <div className="flex items-center gap-3">
@@ -328,7 +328,7 @@ export const UpstreamAnnouncements = memo(function UpstreamAnnouncements() {
 
   return (
     <>
-      <Card className="ops-surface ops-card-motion flex flex-col rounded-[var(--ui-panel-radius)] border shadow-none lg:h-100">
+      <Card className="ops-surface ops-card-motion flex flex-col ops-panel-radius border shadow-none lg:h-100">
         <CardHeader className="flex shrink-0 flex-row items-center justify-between gap-2 px-4 pb-2">
           <CardTitle className="text-base font-semibold">{"上游公告"}</CardTitle>
           <div className="flex items-center gap-3">
@@ -363,14 +363,14 @@ export const UpstreamAnnouncements = memo(function UpstreamAnnouncements() {
                     <li key={item.id}>
                       <button
                         type="button"
-                        className="block w-full px-4 py-2.5 text-left transition-colors hover:bg-muted/40"
+                        className="block w-full px-4 py-2.5 text-left transition-colors hover:bg-[var(--ops-state-hover)]"
                         onClick={() => setActive(item)}
                       >
                         <div className="mb-1.5 flex min-w-0 items-start justify-between gap-3">
                           <div className="flex min-w-0 flex-1 items-start gap-2">
                             <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{title}</span>
                             {item.type ? (
-                              <Badge variant="outline" className="h-5 shrink-0 px-1.5 text-[0.75rem]">
+                              <Badge variant="outline" className="h-5 shrink-0 px-1.5 text-xs">
                                 {item.type}
                               </Badge>
                             ) : null}
@@ -450,7 +450,7 @@ export const UpstreamAnnouncements = memo(function UpstreamAnnouncements() {
                   <li key={item.id}>
                     <button
                       type="button"
-                      className="block w-full px-4 py-2.5 text-left transition-colors hover:bg-muted/40"
+                      className="block w-full px-4 py-2.5 text-left transition-colors hover:bg-[var(--ops-state-hover)]"
                       onClick={() => setActive(item)}
                     >
                       <div className="mb-1.5 flex min-w-0 items-start justify-between gap-3">
@@ -459,7 +459,7 @@ export const UpstreamAnnouncements = memo(function UpstreamAnnouncements() {
                             {announcementTitle(item)}
                           </span>
                           {item.type ? (
-                            <Badge variant="outline" className="h-5 shrink-0 px-1.5 text-[0.75rem]">
+                            <Badge variant="outline" className="h-5 shrink-0 px-1.5 text-xs">
                               {item.type}
                             </Badge>
                           ) : null}

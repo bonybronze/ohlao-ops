@@ -99,9 +99,9 @@ export function KpiMetricCard({
         disabled={disabled}
         onClick={onClick}
         className={cn(
-          "ops-card-motion ops-surface text-card-foreground flex w-full cursor-pointer flex-col rounded-[var(--ui-panel-radius)] border py-0 text-left transition-[color,background-color,border-color,box-shadow]",
-          "hover:border-brand/45 hover:shadow-xs",
-          "focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
+          "ops-card-motion ops-surface text-card-foreground flex w-full cursor-pointer flex-col ops-panel-radius border py-0 text-left transition-[color,background-color,border-color,box-shadow]",
+          "hover:border-[var(--ops-state-hover-border)] hover:shadow-xs",
+          "focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ops-state-focus)]",
           "disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
           TONE_CLASS[tone],
           active && "border-brand/60 bg-brand/[0.045] ring-1 ring-brand/20",
@@ -109,7 +109,7 @@ export function KpiMetricCard({
         )}
       >
         <span data-slot="card-content" className="block w-full space-y-1 px-3.5 py-2.5">
-          <span className="flex items-center justify-between gap-2 text-[0.75rem] font-medium tracking-[0.01em] text-muted-foreground">
+          <span className="flex items-center justify-between gap-2 text-xs font-medium tracking-[0.01em] text-muted-foreground">
             <span className="truncate">{label}</span>
             {icon ? <span className="flex shrink-0 items-center text-muted-foreground/85">{icon}</span> : null}
           </span>
@@ -117,12 +117,12 @@ export function KpiMetricCard({
             {renderedValue}
           </span>
           {hint != null || showProgress ? (
-            <span className="flex items-center justify-between gap-1.5 text-[0.75rem] text-muted-foreground">
+            <span className="flex items-center justify-between gap-1.5 text-xs text-muted-foreground">
               <span className="truncate">{hint}</span>
               {showProgress ? (
                 <span className="h-[2.5px] w-12 shrink-0 overflow-hidden rounded-full bg-muted/65 xl:w-16" aria-hidden="true">
                   <span
-                    className={cn("block h-full rounded-full bg-brand/85 transition-[width] duration-300 ease-out", progressClassName)}
+                    className={cn("block h-full rounded-full bg-brand/85 transition-[width] duration-[var(--ops-dur-slow)] ease-out", progressClassName)}
                     style={{ width: `${clampedPercent}%` }}
                   />
                 </span>
@@ -137,10 +137,10 @@ export function KpiMetricCard({
   return (
     <Card
       title={title}
-      className={cn("rounded-[var(--ui-panel-radius)] py-0", TONE_CLASS[tone], className)}
+      className={cn("ops-panel-radius py-0", TONE_CLASS[tone], className)}
     >
       <CardContent className="space-y-1 px-3.5 py-2.5">
-        <div className="flex items-center justify-between gap-2 text-[0.75rem] font-medium tracking-[0.01em] text-muted-foreground">
+        <div className="flex items-center justify-between gap-2 text-xs font-medium tracking-[0.01em] text-muted-foreground">
           <span className="truncate">{label}</span>
           {icon ? <span className="flex shrink-0 items-center text-muted-foreground/85">{icon}</span> : null}
         </div>
@@ -148,12 +148,12 @@ export function KpiMetricCard({
           {renderedValue}
         </p>
         {hint != null || showProgress ? (
-          <div className="flex items-center justify-between gap-1.5 text-[0.75rem] text-muted-foreground">
+          <div className="flex items-center justify-between gap-1.5 text-xs text-muted-foreground">
             <span className="truncate">{hint}</span>
             {showProgress ? (
               <span className="h-[2.5px] w-12 shrink-0 overflow-hidden rounded-full bg-muted/65 xl:w-16" aria-hidden="true">
                 <span
-                  className={cn("block h-full rounded-full bg-brand/85 transition-[width] duration-300 ease-out", progressClassName)}
+                  className={cn("block h-full rounded-full bg-brand/85 transition-[width] duration-[var(--ops-dur-slow)] ease-out", progressClassName)}
                   style={{ width: `${clampedPercent}%` }}
                 />
               </span>

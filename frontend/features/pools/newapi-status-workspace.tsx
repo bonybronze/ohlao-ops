@@ -43,7 +43,7 @@ function bucketBarClass(bucket: OwnedSiteNewAPIStatusBucket) {
     case "down":
       return "bg-danger/85 hover:bg-danger"
     default:
-      return "bg-muted-foreground/20 hover:bg-muted-foreground/35"
+      return "bg-muted-foreground/20 hover:bg-[var(--ops-state-hover)]-foreground/35"
   }
 }
 
@@ -163,7 +163,7 @@ export function NewAPIStatusWorkspace({ site }: { site: OwnedSite }) {
                 const maxTPS = Math.max(...ch.buckets.map((b) => b.avg_tps), 1)
 
                 return (
-                  <Card key={ch.id} className="ops-surface rounded-[var(--ui-panel-radius)] border shadow-none">
+                  <Card key={ch.id} className="ops-surface ops-panel-radius border shadow-none">
                     <CardHeader className="pb-2">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">

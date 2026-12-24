@@ -37,7 +37,7 @@ export function RefreshActionButton({
       title={title}
       onClick={onClick}
       className={cn(
-        "h-8 min-w-[5.25rem] justify-center gap-1.5 rounded-[var(--ui-radius)] px-2.5 text-xs",
+        "h-8 min-w-[5.25rem] justify-center gap-1.5 ops-radius px-2.5 text-xs",
         className,
       )}
     >

@@ -5,7 +5,7 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 
 const buttonVariants = cva(
-  "ops-button-motion inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium tracking-[-0.005em] transition-[color,background-color,border-color,box-shadow,opacity,transform] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/25 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive",
+  "ops-button-motion inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium tracking-[-0.005em] transition-[color,background-color,border-color,box-shadow,opacity,transform] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-[var(--ops-state-focus)] focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive",
   {
     variants: {
       variant: {
@@ -13,11 +13,11 @@ const buttonVariants = cva(
         destructive:
           'bg-destructive text-white hover:bg-destructive/92 focus-visible:ring-destructive/25 dark:focus-visible:ring-destructive/40 dark:bg-destructive/85',
         outline:
-          'border border-border bg-card text-foreground hover:bg-muted/55 hover:text-foreground dark:bg-card/85 dark:border-border dark:hover:bg-muted/55',
+          'border border-border bg-card text-foreground hover:bg-[var(--ops-state-hover)] hover:text-foreground dark:bg-card/85 dark:border-border dark:hover:bg-[var(--ops-state-hover)]',
         secondary:
-          'border border-border/65 bg-secondary/90 text-secondary-foreground hover:bg-secondary',
+          'border border-border/65 bg-secondary/90 text-secondary-foreground hover:bg-[var(--ops-state-hover)]',
         ghost:
-          'hover:bg-muted/75 hover:text-foreground dark:hover:bg-muted/55',
+          'hover:bg-[var(--ops-state-hover)] hover:text-foreground dark:hover:bg-[var(--ops-state-hover)]',
         link: 'text-primary underline-offset-4 hover:underline',
       },
       size: {

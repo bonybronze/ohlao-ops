@@ -59,7 +59,7 @@ export function NewAPISupplyPanel({ siteID }: { siteID: number }) {
       />
     ) : null}
     {matrix.data?.reason ? (
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--ui-radius)] border border-warning/35 bg-warning/10 px-3 py-2 text-xs text-warning">
+      <div className="flex flex-wrap items-center justify-between gap-2 ops-radius border border-warning/35 bg-warning/10 px-3 py-2 text-xs text-warning">
         <span>{matrix.data.reason}（本地准入规则保存与货源扫描仍可正常使用）</span>
         {canConfigureAccess && currentSite && addOwnedSite ? (
           <Button

@@ -694,7 +694,7 @@ export function ModelPlazaPage() {
           <PopoverTrigger asChild>
             <button
               type="button"
-              className="inline-flex cursor-pointer items-center gap-1 rounded-[var(--ui-radius)] border border-border/70 bg-muted/40 px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="inline-flex cursor-pointer items-center gap-1 ops-radius border border-border/70 bg-muted/40 px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-[var(--ops-state-hover)] hover:text-foreground"
             >
               已跳过 {autoSync.notEnabledChannels.length} 个未开启广场
             </button>
@@ -704,7 +704,7 @@ export function ModelPlazaPage() {
             <p className="text-muted-foreground">以下上游未暴露模型广场接口，巡检时自动跳过且不计入失败：</p>
             <div className="flex flex-wrap gap-1">
               {autoSync.notEnabledChannels.map((name) => (
-                <Badge key={name} variant="secondary" className="rounded-[var(--ui-radius)] text-[0.7rem] font-normal">
+                <Badge key={name} variant="secondary" className="ops-radius text-[0.7rem] font-normal">
                   {name}
                 </Badge>
               ))}
@@ -717,7 +717,7 @@ export function ModelPlazaPage() {
           <PopoverTrigger asChild>
             <button
               type="button"
-              className="inline-flex cursor-pointer items-center gap-1 rounded-[var(--ui-radius)] border border-warning/40 bg-warning/10 px-2 py-0.5 text-xs font-medium text-warning transition-colors hover:bg-warning/15"
+              className="inline-flex cursor-pointer items-center gap-1 ops-radius border border-warning/40 bg-warning/10 px-2 py-0.5 text-xs font-medium text-warning transition-colors hover:bg-warning/15"
             >
               <AlertTriangle className="size-3 shrink-0" />
               部分失败（{failedErrorEntries.length}）· 查看详情
@@ -732,7 +732,7 @@ export function ModelPlazaPage() {
               {failedErrorEntries.map((entry, idx) => (
                 <li
                   key={`${idx}-${entry.slice(0, 24)}`}
-                  className="rounded-[var(--ui-radius)] border border-warning/30 bg-warning/5 px-2 py-1.5 break-all text-foreground/90"
+                  className="ops-radius border border-warning/30 bg-warning/5 px-2 py-1.5 break-all text-foreground/90"
                 >
                   {entry}
                 </li>
@@ -743,7 +743,7 @@ export function ModelPlazaPage() {
                 <Button
                   type="button"
                   size="sm"
-                  className="h-7 gap-1 rounded-[var(--ui-radius)] px-2.5 text-xs"
+                  className="h-7 gap-1 ops-radius px-2.5 text-xs"
                   disabled={syncing}
                   onClick={() => void sync(failedChannelIDs)}
                 >
@@ -755,7 +755,7 @@ export function ModelPlazaPage() {
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-7 rounded-[var(--ui-radius)] px-2.5 text-xs"
+                className="h-7 ops-radius px-2.5 text-xs"
                 disabled={syncing}
                 onClick={() => void sync()}
               >
@@ -833,7 +833,7 @@ export function ModelPlazaPage() {
               type="button"
               variant="outline"
               size="sm"
-              className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+              className="h-8 gap-1.5 ops-radius text-xs"
               onClick={() => openCalculator()}
             >
               <Calculator className="size-3.5" />
@@ -842,7 +842,7 @@ export function ModelPlazaPage() {
             <Button
               type="button"
               size="sm"
-              className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+              className="h-8 gap-1.5 ops-radius text-xs"
               onClick={() => void sync()}
               disabled={syncing}
             >
@@ -854,7 +854,7 @@ export function ModelPlazaPage() {
       />
 
       {!isMainInstance ? (
-        <div className="rounded-[var(--ui-radius)] border border-brand/25 bg-brand/5 px-3 py-2 text-xs text-muted-foreground">
+        <div className="ops-radius border border-brand/25 bg-brand/5 px-3 py-2 text-xs text-muted-foreground">
           仅统计当前主站的上游报价、价格异动与密钥关联。
         </div>
       ) : null}
@@ -990,7 +990,7 @@ export function ModelPlazaPage() {
         />
       ) : null}
 
-      <Card className="ops-surface gap-0 rounded-[var(--ui-panel-radius)] border py-0 shadow-none">
+      <Card className="ops-surface gap-0 ops-panel-radius border py-0 shadow-none">
         <CardHeader className="flex flex-col gap-2.5 border-b border-border/60 px-4 py-3 2xl:flex-row 2xl:items-center 2xl:justify-between">
           <div className="flex shrink-0 items-center gap-3">
             <CardTitle className="sr-only">上游模型标准价对照与异动视图</CardTitle>
@@ -1034,10 +1034,10 @@ export function ModelPlazaPage() {
                     setPage(1)
                   }}
                   className={cn(
-                    "inline-flex cursor-pointer items-center gap-1.5 rounded-[var(--ui-radius)] border px-2.5 py-1 text-xs transition-colors",
+                    "inline-flex cursor-pointer items-center gap-1.5 ops-radius border px-2.5 py-1 text-xs transition-colors",
                     active
                       ? "border-brand/50 bg-brand/10 font-medium text-foreground"
-                      : "border-border/70 bg-background/60 text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+                      : "border-border/70 bg-background/60 text-muted-foreground hover:bg-[var(--ops-state-hover)] hover:text-foreground",
                   )}
                 >
                   <span>{pill.label}</span>
@@ -1053,10 +1053,10 @@ export function ModelPlazaPage() {
                   setPage(1)
                 }}
                 className={cn(
-                  "inline-flex cursor-pointer items-center gap-1.5 rounded-[var(--ui-radius)] border px-2.5 py-1 text-xs transition-colors",
+                  "inline-flex cursor-pointer items-center gap-1.5 ops-radius border px-2.5 py-1 text-xs transition-colors",
                   priceCheckFilter === "mismatch"
                     ? "border-danger/50 bg-danger/12 font-medium text-danger"
-                    : "border-border/70 bg-background/60 text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+                    : "border-border/70 bg-background/60 text-muted-foreground hover:bg-[var(--ops-state-hover)] hover:text-foreground",
                 )}
               >
                 <AlertTriangle className="size-3 text-danger" />
@@ -1074,10 +1074,10 @@ export function ModelPlazaPage() {
                   setPage(1)
                 }}
                 className={cn(
-                  "inline-flex cursor-pointer items-center gap-1.5 rounded-[var(--ui-radius)] border px-2.5 py-1 text-xs transition-colors",
+                  "inline-flex cursor-pointer items-center gap-1.5 ops-radius border px-2.5 py-1 text-xs transition-colors",
                   linkageFilter === "opportunity"
                     ? "border-brand/50 bg-brand/12 font-medium text-brand"
-                    : "border-border/70 bg-background/60 text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+                    : "border-border/70 bg-background/60 text-muted-foreground hover:bg-[var(--ops-state-hover)] hover:text-foreground",
                 )}
               >
                 <Sparkles className="size-3 text-brand" />
@@ -1098,7 +1098,7 @@ export function ModelPlazaPage() {
                 setPage(1)
               }}
             >
-              <SelectTrigger size="sm" className="h-8 min-w-[104px] rounded-[var(--ui-radius)] bg-background text-xs" aria-label="按上游渠道筛选">
+              <SelectTrigger size="sm" className="h-8 min-w-[104px] ops-radius bg-background text-xs" aria-label="按上游渠道筛选">
                 <SelectValue placeholder="全部渠道" />
               </SelectTrigger>
               <SelectContent>
@@ -1120,7 +1120,7 @@ export function ModelPlazaPage() {
                     setPage(1)
                   }}
                 >
-                  <SelectTrigger size="sm" className="h-8 max-w-[168px] min-w-[108px] rounded-[var(--ui-radius)] bg-background text-xs" aria-label="按上游分组筛选">
+                  <SelectTrigger size="sm" className="h-8 max-w-[168px] min-w-[108px] ops-radius bg-background text-xs" aria-label="按上游分组筛选">
                     <SelectValue placeholder="全部分组" />
                   </SelectTrigger>
                   <SelectContent>
@@ -1142,7 +1142,7 @@ export function ModelPlazaPage() {
                     setPage(1)
                   }}
                 >
-                  <SelectTrigger size="sm" className="h-8 min-w-[98px] rounded-[var(--ui-radius)] bg-background text-xs" aria-label="按厂商筛选">
+                  <SelectTrigger size="sm" className="h-8 min-w-[98px] ops-radius bg-background text-xs" aria-label="按厂商筛选">
                     <SelectValue placeholder="全部厂商" />
                   </SelectTrigger>
                   <SelectContent>
@@ -1162,7 +1162,7 @@ export function ModelPlazaPage() {
                     setPage(1)
                   }}
                 >
-                  <SelectTrigger size="sm" className="h-8 min-w-[108px] rounded-[var(--ui-radius)] bg-background text-xs" aria-label="按官价核验状态筛选">
+                  <SelectTrigger size="sm" className="h-8 min-w-[108px] ops-radius bg-background text-xs" aria-label="按官价核验状态筛选">
                     <SelectValue placeholder="全部官价态" />
                   </SelectTrigger>
                   <SelectContent>
@@ -1180,7 +1180,7 @@ export function ModelPlazaPage() {
                     setPage(1)
                   }}
                 >
-                  <SelectTrigger size="sm" className="h-8 min-w-[126px] rounded-[var(--ui-radius)] bg-background text-xs" aria-label="排序方式">
+                  <SelectTrigger size="sm" className="h-8 min-w-[126px] ops-radius bg-background text-xs" aria-label="排序方式">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent align="end">
@@ -1210,7 +1210,7 @@ export function ModelPlazaPage() {
                       type="button"
                       variant={secondaryFilterCount > 0 ? "secondary" : "outline"}
                       size="sm"
-                      className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+                      className="h-8 gap-1.5 ops-radius text-xs"
                     >
                       <SlidersHorizontal className="size-3.5" />
                       更多筛选
@@ -1252,7 +1252,7 @@ export function ModelPlazaPage() {
                             setPage(1)
                           }}
                         >
-                          <SelectTrigger size="sm" className="h-8 w-full rounded-[var(--ui-radius)] bg-background text-xs" aria-label="按模型分类筛选">
+                          <SelectTrigger size="sm" className="h-8 w-full ops-radius bg-background text-xs" aria-label="按模型分类筛选">
                             <SelectValue placeholder="全部分类" />
                           </SelectTrigger>
                           <SelectContent>
@@ -1274,7 +1274,7 @@ export function ModelPlazaPage() {
                             setPage(1)
                           }}
                         >
-                          <SelectTrigger size="sm" className="h-8 w-full rounded-[var(--ui-radius)] bg-background text-xs" aria-label="按计费方式筛选">
+                          <SelectTrigger size="sm" className="h-8 w-full ops-radius bg-background text-xs" aria-label="按计费方式筛选">
                             <SelectValue placeholder="全部计费" />
                           </SelectTrigger>
                           <SelectContent>
@@ -1296,7 +1296,7 @@ export function ModelPlazaPage() {
                             setPage(1)
                           }}
                         >
-                          <SelectTrigger size="sm" className="h-8 w-full rounded-[var(--ui-radius)] bg-background text-xs" aria-label="按本站接入态筛选">
+                          <SelectTrigger size="sm" className="h-8 w-full ops-radius bg-background text-xs" aria-label="按本站接入态筛选">
                             <SelectValue placeholder="全部接入态" />
                           </SelectTrigger>
                           <SelectContent>
@@ -1336,7 +1336,7 @@ export function ModelPlazaPage() {
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="h-8 gap-1 rounded-[var(--ui-radius)] px-2.5 text-xs text-muted-foreground hover:text-foreground"
+                className="h-8 gap-1 ops-radius px-2.5 text-xs text-muted-foreground hover:text-foreground"
                 onClick={resetFilters}
               >
                 <RotateCcw className="size-3.5" />
@@ -1350,7 +1350,7 @@ export function ModelPlazaPage() {
               {activeFilterChips.map((chip) => (
                 <span
                   key={chip.id}
-                  className="inline-flex items-center gap-1 rounded-[var(--ui-radius)] border border-brand/30 bg-brand/8 px-2 py-0.5 text-xs text-foreground"
+                  className="inline-flex items-center gap-1 ops-radius border border-brand/30 bg-brand/8 px-2 py-0.5 text-xs text-foreground"
                 >
                   <span>{chip.label}</span>
                   <button
@@ -1392,7 +1392,7 @@ export function ModelPlazaPage() {
                 }
               />
             ) : (
-              <div className={cn("transition-opacity duration-150", isRevalidating && "pointer-events-none opacity-60")}>
+              <div className={cn("transition-opacity duration-[var(--ops-dur-fast)]", isRevalidating && "pointer-events-none opacity-60")}>
                 <AggregatedModelsTable
                   items={aggRows}
                   expandedKeys={expandedKeys}
@@ -1431,7 +1431,7 @@ export function ModelPlazaPage() {
                 }
               />
             ) : (
-              <div className={cn("transition-opacity duration-150", isRevalidating && "pointer-events-none opacity-60")}>
+              <div className={cn("transition-opacity duration-[var(--ops-dur-fast)]", isRevalidating && "pointer-events-none opacity-60")}>
                 <DetailOffersTable
                   items={detailRows}
                   onOpenCalculator={openCalculator}
@@ -1475,7 +1475,7 @@ export function ModelPlazaPage() {
               }
             />
           ) : (
-            <div className={cn("transition-opacity duration-150", isRevalidating && "pointer-events-none opacity-60")}>
+            <div className={cn("transition-opacity duration-[var(--ops-dur-fast)]", isRevalidating && "pointer-events-none opacity-60")}>
               <RecentChangesTable items={changeRows} onInspectModel={inspectModelFromChange} />
               <DataPagination
                 page={page}

@@ -1,5 +1,6 @@
 "use client"
 
+import { deferredDelete } from "@/lib/undo-stack"
 import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 import { Pencil, Plus, RefreshCw, Router, Trash2, Wifi } from "lucide-react"
@@ -73,17 +74,11 @@ export default function ProxyPoolsPage({ embedded = false }: { embedded?: boolea
       destructive: true,
     })
     if (!ok) return
-    setDeletingID(`pool:${pool.id}`)
-    try {
-      await apiFetch(`/proxy-pools/${pool.id}`, { method: "DELETE" })
-      toast.success("代理池已删除")
-      if (activePoolID === pool.id) setActivePoolID(null)
-      void pools.refetch()
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "删除失败")
-    } finally {
-      setDeletingID(null)
-    }
+    deferredDelete({
+      label: "代理池已删除",
+      execute: async () => { await apiFetch(`/proxy-pools/${pool.id}`, { method: "DELETE" }) },
+      onDone: () => { if (activePoolID === pool.id) setActivePoolID(null); void pools.refetch() },
+    })
   }
 
   async function deleteOutlet(outlet: ProxyOutlet) {
@@ -94,16 +89,11 @@ export default function ProxyPoolsPage({ embedded = false }: { embedded?: boolea
       destructive: true,
     })
     if (!ok) return
-    setDeletingID(`outlet:${outlet.id}`)
-    try {
-      await apiFetch(`/proxy-outlets/${outlet.id}`, { method: "DELETE" })
-      toast.success("出口已删除")
-      void pools.refetch()
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "删除失败")
-    } finally {
-      setDeletingID(null)
-    }
+    deferredDelete({
+      label: "出口已删除",
+      execute: async () => { await apiFetch(`/proxy-outlets/${outlet.id}`, { method: "DELETE" }) },
+      onDone: () => void pools.refetch(),
+    })
   }
 
   const totalOutlets = list.reduce((acc, p) => acc + (p.outlets?.length ?? 0), 0)
@@ -115,7 +105,7 @@ export default function ProxyPoolsPage({ embedded = false }: { embedded?: boolea
   return (
     <div className="space-y-4">
       {embedded ? (
-        <div className="ops-surface flex flex-wrap items-center justify-between gap-2 rounded-[var(--ui-panel-radius)] border px-4 py-3">
+        <div className="ops-surface flex flex-wrap items-center justify-between gap-2 ops-panel-radius border px-4 py-3">
           <div className="min-w-0">
             <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
               <Router className="size-4 text-brand" />
@@ -130,7 +120,7 @@ export default function ProxyPoolsPage({ embedded = false }: { embedded?: boolea
               type="button"
               variant="outline"
               size="sm"
-              className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+              className="h-8 gap-1.5 ops-radius text-xs"
               disabled={manualRefreshing}
               onClick={() => void triggerRefresh()}
             >
@@ -139,7 +129,7 @@ export default function ProxyPoolsPage({ embedded = false }: { embedded?: boolea
             </Button>
             <Button
               size="sm"
-              className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+              className="h-8 gap-1.5 ops-radius text-xs"
               onClick={() => setPoolDialog({ open: true, pool: null })}
             >
               <Plus className="size-3.5" />
@@ -154,7 +144,7 @@ export default function ProxyPoolsPage({ embedded = false }: { embedded?: boolea
           actions={
             <Button
               size="sm"
-              className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+              className="h-8 gap-1.5 ops-radius text-xs"
               onClick={() => setPoolDialog({ open: true, pool: null })}
             >
               <Plus className="size-3.5" />
@@ -194,7 +184,7 @@ export default function ProxyPoolsPage({ embedded = false }: { embedded?: boolea
       </div>
 
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-[340px_minmax(0,1fr)]">
-        <Card className="ops-surface rounded-[var(--ui-panel-radius)] border shadow-none">
+        <Card className="ops-surface ops-panel-radius border shadow-none">
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-base font-semibold">
               <Router className="size-4" />
@@ -203,7 +193,7 @@ export default function ProxyPoolsPage({ embedded = false }: { embedded?: boolea
           </CardHeader>
           <CardContent className="space-y-2">
             {list.length === 0 ? (
-              <div className="flex flex-col items-center justify-center rounded-[var(--ui-radius)] border border-dashed border-border px-4 py-8 text-center">
+              <div className="flex flex-col items-center justify-center ops-radius border border-dashed border-border px-4 py-8 text-center">
                 <span className="mb-2 flex size-9 items-center justify-center rounded-full bg-muted/60 text-muted-foreground">
                   <Router className="size-4" aria-hidden="true" />
                 </span>
@@ -232,7 +222,7 @@ export default function ProxyPoolsPage({ embedded = false }: { embedded?: boolea
           </CardContent>
         </Card>
 
-        <Card className="ops-surface rounded-[var(--ui-panel-radius)] border shadow-none">
+        <Card className="ops-surface ops-panel-radius border shadow-none">
           <CardHeader className="flex flex-col gap-3 pb-3 lg:flex-row lg:items-center lg:justify-between">
             <div>
               <CardTitle className="flex items-center gap-2 text-base font-semibold">
@@ -245,7 +235,7 @@ export default function ProxyPoolsPage({ embedded = false }: { embedded?: boolea
             </div>
             <Button
               size="sm"
-              className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+              className="h-8 gap-1.5 ops-radius text-xs"
               disabled={!activePool}
               onClick={() => setOutletDialog({ open: true, outlet: null })}
             >
@@ -311,7 +301,7 @@ function PoolCard({
   return (
     <div
       className={cn(
-        "w-full rounded-[var(--ui-radius)] border bg-background p-3 text-left transition-colors hover:border-foreground/30",
+        "w-full ops-radius border bg-background p-3 text-left transition-colors hover:border-foreground/30",
         active ? "border-foreground shadow-sm" : "border-border",
       )}
     >
@@ -413,12 +403,12 @@ function OutletCard({
   onDelete: () => void
 }) {
   return (
-    <div className="rounded-[var(--ui-radius)] border border-border bg-background p-3">
+    <div className="ops-radius border border-border bg-background p-3">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-foreground" title={outlet.name}>{outlet.name}</p>
           <p
-            className="mt-0.5 truncate font-mono text-[0.75rem] text-muted-foreground"
+            className="mt-0.5 truncate font-mono text-xs text-muted-foreground"
             title={`${outlet.protocol}://${outlet.username ? `${outlet.username}@` : ""}${outlet.host}:${outlet.port}`}
           >
             {outlet.protocol}://{outlet.username ? `${outlet.username}@` : ""}{outlet.host}:{outlet.port}
@@ -437,19 +427,19 @@ function OutletCard({
 
       <div className="mt-2.5 rounded-lg border border-border bg-muted/20 p-2">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[0.75rem] text-muted-foreground">出口 IP</span>
+          <span className="text-xs text-muted-foreground">出口 IP</span>
           <span className="truncate font-mono text-xs font-medium text-foreground" title={outlet.last_ip || "未检测"}>
             {outlet.last_ip || "未检测"}
           </span>
         </div>
         <div className="mt-1 flex items-center justify-between gap-2">
-          <span className="text-[0.75rem] text-muted-foreground">延迟</span>
+          <span className="text-xs text-muted-foreground">延迟</span>
           <span className={cn("text-xs font-semibold tabular-nums", latencyTone(outlet.last_latency_ms))}>
             {outlet.last_latency_ms == null ? "—" : `${outlet.last_latency_ms}ms`}
           </span>
         </div>
         <div className="mt-1 flex items-center justify-between gap-2">
-          <span className="text-[0.75rem] text-muted-foreground">刷新</span>
+          <span className="text-xs text-muted-foreground">刷新</span>
           <span className="text-xs text-muted-foreground">{relativeTime(outlet.last_checked_at)}</span>
         </div>
       </div>
@@ -457,7 +447,7 @@ function OutletCard({
       {outlet.tags ? (
         <div className="mt-2 flex flex-wrap gap-1">
           {outlet.tags.split(/[,，\s]+/).filter(Boolean).slice(0, 6).map((tag) => (
-            <span key={tag} className="rounded bg-muted px-1.5 py-0.5 text-[0.75rem] text-muted-foreground">{tag}</span>
+            <span key={tag} className="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">{tag}</span>
           ))}
         </div>
       ) : null}
@@ -495,7 +485,7 @@ function MiniMetric({ label, value, tone = "default" }: { label: string; value: 
   }[tone]
   return (
     <div className="rounded-md bg-muted/30 px-2.5 py-2">
-      <p className="text-[0.75rem] text-muted-foreground">{label}</p>
+      <p className="text-xs text-muted-foreground">{label}</p>
       <p className={cn("mt-1 text-sm font-bold tabular-nums", toneClass)}>{value}</p>
     </div>
   )

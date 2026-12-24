@@ -122,7 +122,7 @@ export function OnboardingGuide() {
   ]
 
   return (
-    <Card className="ops-surface rounded-[var(--ui-panel-radius)] border shadow-none">
+    <Card className="ops-surface ops-panel-radius border shadow-none">
       <CardHeader className="flex flex-row items-start justify-between gap-3 pb-2">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -144,7 +144,7 @@ export function OnboardingGuide() {
         {steps.map((step) => (
           <div
             key={step.title}
-            className="flex flex-col justify-between gap-3 rounded-[var(--ui-radius)] border border-border/80 bg-background/60 p-3"
+            className="flex flex-col justify-between gap-3 ops-radius border border-border/80 bg-background/60 p-3"
           >
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">

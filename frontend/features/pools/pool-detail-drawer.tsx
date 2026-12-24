@@ -69,7 +69,7 @@ export function AccountPoolPanel({
           {source && <Badge variant="outline" className={sourceOK ? "border-success/30 text-success" : "border-danger/30 text-danger"}>
             {sourceOK ? "数据源正常" : "数据源异常"}
           </Badge>}
-          <Badge variant="outline" className="border-border bg-muted/20 text-[0.75rem] tabular-nums text-muted-foreground">
+          <Badge variant="outline" className="border-border bg-muted/20 text-xs tabular-nums text-muted-foreground">
             <AutoRefreshCountdown
               intervalSeconds={15}
               resetKey={countdownResetKey}
@@ -230,7 +230,7 @@ export function AccountLedgerSiteSection({ site }: { site: OwnedSite }) {
         <div className="min-w-0">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <p className="truncate text-sm font-semibold text-foreground">{site.name}</p>
-            <Badge variant="outline" className="border-border bg-muted/30 text-[0.75rem] text-muted-foreground">
+            <Badge variant="outline" className="border-border bg-muted/30 text-xs text-muted-foreground">
               {accountPoolTypeLabel(site)}
             </Badge>
             <Badge variant="outline" className={data?.source?.connected ? "border-success/30 text-success" : "border-warning/30 text-warning"}>
@@ -363,21 +363,21 @@ export function LedgerAccountCard({
         <div className="min-w-0">
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             <p className="max-w-[22rem] truncate text-sm font-semibold text-foreground" title={item.name}>{item.name}</p>
-            <Badge variant="outline" className="border-border bg-background px-1.5 py-0 text-[0.75rem] text-muted-foreground">
+            <Badge variant="outline" className="border-border bg-background px-1.5 py-0 text-xs text-muted-foreground">
               {item.account_kind || "oauth"}
             </Badge>
             {item.plan_type ? (
-              <Badge variant="outline" className="border-brand/25 bg-brand/10 px-1.5 py-0 text-[0.75rem] text-brand">
+              <Badge variant="outline" className="border-brand/25 bg-brand/10 px-1.5 py-0 text-xs text-brand">
                 {item.plan_type}
               </Badge>
             ) : null}
             {item.disabled || item.deleted ? (
-              <Badge variant="outline" className="border-warning/30 bg-warning/10 px-1.5 py-0 text-[0.75rem] text-warning">
+              <Badge variant="outline" className="border-warning/30 bg-warning/10 px-1.5 py-0 text-xs text-warning">
                 {item.deleted ? "已删除" : "已关闭"}
               </Badge>
             ) : null}
           </div>
-          <p className="mt-1 truncate text-[0.75rem] text-muted-foreground" title={item.file_name || item.id}>
+          <p className="mt-1 truncate text-xs text-muted-foreground" title={item.file_name || item.id}>
             {item.file_name || item.id}
           </p>
         </div>
@@ -396,7 +396,7 @@ export function LedgerAccountCard({
         <LedgerMiniMetric label="缓存" value={formatCompactNumber(item.cached_tokens)} />
       </div>
 
-      <div className="mt-2 flex flex-wrap gap-1.5 text-[0.75rem] text-muted-foreground">
+      <div className="mt-2 flex flex-wrap gap-1.5 text-xs text-muted-foreground">
         {item.gateway_billing_allocated ? (
           <span className="rounded bg-background px-1.5 py-0.5">扣费按{item.gateway_billing_basis || "用量"}估算</span>
         ) : null}
@@ -418,7 +418,7 @@ export function LedgerMetric({
   const compactValue = value.length >= 10
   return (
     <div className="rounded-lg border border-border bg-muted/15 px-3 py-2">
-      <p className="text-[0.75rem] text-muted-foreground">{label}</p>
+      <p className="text-xs text-muted-foreground">{label}</p>
       <p
         className={cn(
           "mt-1 whitespace-nowrap font-bold tabular-nums tracking-tight",
@@ -444,7 +444,7 @@ export function LedgerMiniMetric({
 }) {
   return (
     <div className="min-w-0 rounded-md border border-border bg-background px-2 py-1.5">
-      <p className="truncate text-[0.75rem] text-muted-foreground">{label}</p>
+      <p className="truncate text-xs text-muted-foreground">{label}</p>
       <p className={cn("mt-0.5 truncate text-sm font-bold tabular-nums", ledgerToneClass(tone))}>{value}</p>
     </div>
   )

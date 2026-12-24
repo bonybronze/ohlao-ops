@@ -16,7 +16,7 @@ function ScrollArea({
     >
       <ScrollAreaPrimitive.Viewport
         data-slot="scroll-area-viewport"
-        className="focus-visible:ring-ring/50 size-full rounded-[inherit] transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:outline-1"
+        className="focus-visible:ring-[var(--ops-state-focus)] size-full rounded-[inherit] transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:outline-1"
       >
         {children}
       </ScrollAreaPrimitive.Viewport>
@@ -36,7 +36,7 @@ function ScrollBar({
       data-slot="scroll-area-scrollbar"
       orientation={orientation}
       className={cn(
-        'flex touch-none p-[1.5px] transition-opacity duration-150 select-none',
+        'flex touch-none p-[1.5px] transition-opacity duration-[var(--ops-dur-fast)] select-none',
         orientation === 'vertical' &&
           'h-full w-2 border-l border-l-transparent',
         orientation === 'horizontal' &&
@@ -47,7 +47,7 @@ function ScrollBar({
     >
       <ScrollAreaPrimitive.ScrollAreaThumb
         data-slot="scroll-area-thumb"
-        className="relative flex-1 rounded-full bg-[var(--ops-scrollbar-thumb)] transition-colors duration-150 hover:bg-[var(--ops-scrollbar-thumb-hover)] active:bg-[var(--ops-scrollbar-thumb-active)]"
+        className="relative flex-1 rounded-full bg-[var(--ops-scrollbar-thumb)] transition-colors duration-[var(--ops-dur-fast)] hover:bg-[var(--ops-scrollbar-thumb-hover)] active:bg-[var(--ops-scrollbar-thumb-active)]"
       />
     </ScrollAreaPrimitive.ScrollAreaScrollbar>
   )

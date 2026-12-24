@@ -81,3 +81,41 @@ export function toastWithUndo(
     onAutoClose: () => unregister(),
   })
 }
+
+/**
+ * 删除撤销（延迟执行）：确认后不立即调删除接口，6 秒窗口内点撤销/⌘Z 取消，
+ * 窗口过后才真正执行。无需后端恢复接口，撤销即未删。
+ */
+export function deferredDelete(options: {
+  label: string
+  execute: () => Promise<void>
+  onDone?: () => void
+  onError?: (error: unknown) => void
+  duration?: number
+}) {
+  const duration = options.duration ?? 6000
+  let cancelled = false
+  let executed = false
+  const timer = setTimeout(() => {
+    if (cancelled || executed) return
+    executed = true
+    options
+      .execute()
+      .then(() => {
+        toast.success(options.label)
+        options.onDone?.()
+      })
+      .catch((error) => {
+        if (options.onError) options.onError(error)
+        else toast.error(error instanceof Error ? error.message : "删除失败")
+      })
+  }, duration)
+  toastWithUndo(`${options.label}（${Math.round(duration / 1000)} 秒后生效）`, {
+    duration,
+    undo: () => {
+      cancelled = true
+      clearTimeout(timer)
+      toast.success("已撤销删除")
+    },
+  })
+}

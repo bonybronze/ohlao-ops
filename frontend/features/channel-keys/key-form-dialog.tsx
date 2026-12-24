@@ -161,7 +161,7 @@ export function ChannelKeyFormDialog({
           </div>
 
           {selectedUpstreamGroupInfo ? (
-            <div className="rounded-[var(--ui-radius)] border border-border bg-muted/30 px-3 py-2 text-xs">
+            <div className="ops-radius border border-border bg-muted/30 px-3 py-2 text-xs">
               <span className="font-medium text-foreground">当前上游分组：{selectedUpstreamGroupInfo.name}</span>
               <span className="ml-2 font-mono text-brand">上游倍率 {formatRatio(selectedUpstreamGroupInfo.ratio)}</span>
               {selectedUpstreamGroupInfo.description ? (
@@ -199,7 +199,7 @@ export function ChannelKeyFormDialog({
 
           {channel?.type === "newapi" ? (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="flex items-center justify-between rounded-[var(--ui-radius)] border border-border px-3 py-2">
+              <div className="flex items-center justify-between ops-radius border border-border px-3 py-2">
                 <Label htmlFor="ck-unlim" className="text-xs">无限额度</Label>
                 <Switch
                   id="ck-unlim"
@@ -223,7 +223,7 @@ export function ChannelKeyFormDialog({
           ) : null}
 
           {mode === "create" ? (
-            <div className="space-y-3 rounded-[var(--ui-radius)] border border-border bg-muted/15 p-3">
+            <div className="space-y-3 ops-radius border border-border bg-muted/15 p-3">
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <p className="text-xs font-semibold text-foreground">同时发送到我方 Sub2API 账号池</p>
@@ -300,14 +300,14 @@ export function ChannelKeyFormDialog({
                         }}
                       />
                     </div>
-                    <div className="grid max-h-36 grid-cols-2 gap-1.5 overflow-y-auto rounded-[var(--ui-radius)] border border-border bg-background p-2">
+                    <div className="grid max-h-36 grid-cols-2 gap-1.5 overflow-y-auto ops-radius border border-border bg-background p-2">
                       {sub2GroupsForCreate.length === 0 ? (
                         <span className="col-span-2 py-2 text-center text-xs text-muted-foreground">该平台暂无可选分组，可点上方「新建本地分组」</span>
                       ) : (
                         sub2GroupsForCreate.map((g) => {
                           const checked = form.sub2_group_ids.includes(g.id)
                           return (
-                            <label key={g.id} className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-xs hover:bg-muted/50">
+                            <label key={g.id} className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-xs hover:bg-[var(--ops-state-hover)]">
                               <Checkbox
                                 checked={checked}
                                 onCheckedChange={(v) =>
@@ -326,7 +326,7 @@ export function ChannelKeyFormDialog({
                       )}
                     </div>
                   </div>
-                  <details className="rounded-[var(--ui-radius)] border border-border/75 bg-background/60 px-3 py-2 text-xs">
+                  <details className="ops-radius border border-border/75 bg-background/60 px-3 py-2 text-xs">
                     <summary className="cursor-pointer select-none font-medium text-muted-foreground hover:text-foreground">
                       高级参数：并发 {form.sub2_concurrency || "10"} · 优先级 {form.sub2_priority || "10"} · {form.sub2_base_url ? `Base URL ${form.sub2_base_url}` : "Base URL 自动继承"}
                     </summary>
@@ -385,7 +385,7 @@ export function ChannelKeyFormDialog({
           ) : null}
 
           {error ? (
-            <div className="space-y-2 rounded-[var(--ui-radius)] border border-danger/40 bg-danger/10 p-2.5 text-xs text-danger">
+            <div className="space-y-2 ops-radius border border-danger/40 bg-danger/10 p-2.5 text-xs text-danger">
               <p>{error}</p>
               {mixedConflict ? (
                 <Button

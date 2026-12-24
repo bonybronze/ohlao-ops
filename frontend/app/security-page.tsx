@@ -342,7 +342,7 @@ export default function SecurityPage() {
             <Button
               variant="outline"
               size="sm"
-              className="h-8 shrink-0 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+              className="h-8 shrink-0 gap-1.5 ops-radius text-xs"
               onClick={() => setPolicyOpen(true)}
               disabled={!data}
             >
@@ -352,7 +352,7 @@ export default function SecurityPage() {
             <Button
               variant="outline"
               size="sm"
-              className="h-8 shrink-0 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+              className="h-8 shrink-0 gap-1.5 ops-radius text-xs"
               onClick={() => void triggerScan(false)}
               disabled={scanning}
             >
@@ -361,7 +361,7 @@ export default function SecurityPage() {
             </Button>
             <Button
               size="sm"
-              className="h-8 shrink-0 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+              className="h-8 shrink-0 gap-1.5 ops-radius text-xs"
               onClick={() => void triggerScan(true)}
               disabled={scanning}
             >
@@ -385,7 +385,7 @@ export default function SecurityPage() {
       <SecurityHeroSummary data={data} loading={overview.loading} />
 
       {data && !data.capabilities?.sub2api_connected ? (
-        <div className="flex flex-col justify-between gap-2 rounded-[var(--ui-panel-radius)] border border-warning/35 bg-warning/8 px-3.5 py-2 text-xs sm:flex-row sm:items-center">
+        <div className="flex flex-col justify-between gap-2 ops-panel-radius border border-warning/35 bg-warning/8 px-3.5 py-2 text-xs sm:flex-row sm:items-center">
           <div>
             <span className="font-semibold text-foreground">未连接 Sub2API 数据库：</span>
             <span className="text-muted-foreground">仅监测 OPS 防爆破与上游余额；接入后解锁全 8 维巡检。</span>
@@ -400,7 +400,7 @@ export default function SecurityPage() {
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
         {overview.loading && !data
           ? Array.from({ length: 8 }).map((_, idx) => (
-              <Skeleton key={idx} className="h-28 rounded-[var(--ui-panel-radius)]" />
+              <Skeleton key={idx} className="h-28 ops-panel-radius" />
             ))
           : (data?.defense_cards ?? []).map((card) => (
               <DefenseCardTile

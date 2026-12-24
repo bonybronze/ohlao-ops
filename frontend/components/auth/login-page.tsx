@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState, type FormEvent } from "react"
-import { Activity, AlertCircle, Eye, EyeOff, Loader2, ReceiptText, ShieldCheck } from "lucide-react"
+import { Activity, AlertCircle, ArrowRight, Check, Eye, EyeOff, Loader2, ReceiptText, ShieldCheck } from "lucide-react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -23,6 +23,7 @@ export function LoginPage() {
   const [password, setPassword] = useState(IS_DEMO_MODE ? DEMO_PASSWORD : "")
   const [rememberMe, setRememberMe] = useState(IS_DEMO_MODE)
   const [submitting, setSubmitting] = useState(false)
+  const [succeeded, setSucceeded] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const appTitle = appVersion.data?.title?.trim() || "OPS"
@@ -46,6 +47,7 @@ export function LoginPage() {
     setSubmitting(true)
     try {
       await login(username.trim(), password, rememberMe)
+      setSucceeded(true)
     } catch (err) {
       const e = err as ApiError
       if (e.status === 401) {
@@ -59,46 +61,42 @@ export function LoginPage() {
   }
 
   return (
-    <div className="ops-shell ops-workspace-scroll flex min-h-screen items-center justify-center bg-background px-4 py-8">
-      <div className="grid w-full max-w-4xl overflow-hidden rounded-[var(--ui-panel-radius)] border border-border bg-card shadow-[var(--ops-shadow-overlay)] lg:grid-cols-12">
-        <div
-          className="relative hidden flex-col justify-between overflow-hidden border-r border-border bg-muted/25 p-8 lg:col-span-6 lg:flex"
-          style={{
-            backgroundImage:
-              "radial-gradient(circle at 12% 8%, color-mix(in srgb, var(--brand) 11%, transparent) 0%, transparent 56%), linear-gradient(to right, color-mix(in srgb, var(--border) 42%, transparent) 1px, transparent 1px), linear-gradient(to bottom, color-mix(in srgb, var(--border) 42%, transparent) 1px, transparent 1px)",
-            backgroundSize: "100% 100%, 28px 28px, 28px 28px",
-          }}
-        >
+    <div className="ops-shell ops-login ops-workspace-scroll relative flex min-h-dvh items-center justify-center overflow-hidden px-4 py-8 sm:px-6">
+      <div className="ops-login-card relative z-10 grid w-full max-w-4xl overflow-hidden lg:grid-cols-12">
+        <div className="ops-login-brand relative hidden flex-col justify-between overflow-hidden p-9 lg:col-span-6 lg:flex">
           <div className="space-y-4">
             <div className="flex items-center gap-3">
               <span className="ops-brand-mark" aria-hidden="true">OPS</span>
               <div>
                 <p className="text-sm font-semibold tracking-[-0.015em] text-foreground">{appTitle}</p>
-                <p className="font-mono text-[0.6875rem] tracking-[0.16em] text-muted-foreground">OPERATIONS COMMAND</p>
+                <p className="font-mono ops-text-2xs tracking-[0.16em] text-muted-foreground">OPERATIONS COMMAND</p>
               </div>
             </div>
             <div className="space-y-2 pt-2">
-              <h2 className="text-2xl font-semibold tracking-[-0.025em] text-foreground">
-                API 运维与经营核账工作台
+              <h2 className="text-[1.7rem] leading-tight font-semibold tracking-[-0.03em] text-foreground">
+                API 运维与<br />经营核账工作台
               </h2>
+              <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">
+                倍率、号池、双轨账，一处看清。登录后继续今天的运营。
+              </p>
             </div>
           </div>
 
           <div className="space-y-2.5 pt-6">
-            <div className="flex items-start gap-3 rounded-[var(--ui-radius)] border border-border/80 bg-card/90 p-3 shadow-[var(--ops-shadow-control)]">
-              <ShieldCheck className="mt-0.5 size-4 shrink-0 text-brand" />
+            <div className="ops-login-feature flex items-center gap-3 p-3">
+              <span className="ops-login-feature-icon text-brand"><ShieldCheck className="size-4" /></span>
               <div>
                 <p className="text-xs font-medium text-foreground">倍率守护与自动保供</p>
               </div>
             </div>
-            <div className="flex items-start gap-3 rounded-[var(--ui-radius)] border border-border/80 bg-card/90 p-3 shadow-[var(--ops-shadow-control)]">
-              <Activity className="mt-0.5 size-4 shrink-0 text-success" />
+            <div className="ops-login-feature flex items-center gap-3 p-3">
+              <span className="ops-login-feature-icon text-success"><Activity className="size-4" /></span>
               <div>
                 <p className="text-xs font-medium text-foreground">号池与调度健康观测</p>
               </div>
             </div>
-            <div className="flex items-start gap-3 rounded-[var(--ui-radius)] border border-border/80 bg-card/90 p-3 shadow-[var(--ops-shadow-control)]">
-              <ReceiptText className="mt-0.5 size-4 shrink-0 text-warning" />
+            <div className="ops-login-feature flex items-center gap-3 p-3">
+              <span className="ops-login-feature-icon text-warning"><ReceiptText className="size-4" /></span>
               <div>
                 <p className="text-xs font-medium text-foreground">消耗与现金双轨核账</p>
               </div>
@@ -106,18 +104,18 @@ export function LoginPage() {
           </div>
         </div>
 
-        <Card className="border-0 shadow-none lg:col-span-6 lg:p-4">
+        <Card className="ops-login-form border-0 bg-transparent shadow-none lg:col-span-6 lg:p-5">
           <CardHeader className="space-y-1.5">
             <div className="flex items-center gap-2.5 lg:hidden">
               <span className="ops-brand-mark" aria-hidden="true">OPS</span>
-              <span className="font-mono text-[0.75rem] tracking-[0.14em] text-muted-foreground">WORKSPACE</span>
+              <span className="font-mono text-xs tracking-[0.14em] text-muted-foreground">WORKSPACE</span>
             </div>
-            <CardTitle className="text-2xl">{appTitle}</CardTitle>
+            <CardTitle className="text-[1.65rem] tracking-[-0.03em]">{appTitle}</CardTitle>
             <CardDescription>登录工作台</CardDescription>
           </CardHeader>
           <CardContent>
             {IS_DEMO_MODE ? (
-              <div className="mb-4 flex items-center justify-between gap-2 rounded-[var(--ui-radius)] border border-brand/25 bg-brand/[0.06] px-3 py-2.5 text-xs">
+              <div className="mb-4 flex items-center justify-between gap-2 ops-radius border border-brand/25 bg-brand/[0.06] px-3 py-2.5 text-xs">
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-1.5 font-medium text-foreground">
                     <span className="size-1.5 rounded-full bg-brand" aria-hidden="true" />
@@ -144,7 +142,7 @@ export function LoginPage() {
                 </Button>
               </div>
             ) : null}
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} className={`space-y-4 ${error ? "ops-login-shake" : ""}`}>
               <div className="space-y-2">
                 <Label htmlFor="username">账号</Label>
                 <Input
@@ -156,6 +154,8 @@ export function LoginPage() {
                   aria-invalid={Boolean(error)}
                   required
                   disabled={submitting}
+                  placeholder="输入账号"
+                  className="ops-login-input h-11"
                 />
               </div>
               <div className="space-y-2">
@@ -168,7 +168,7 @@ export function LoginPage() {
                     autoComplete="current-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="pr-9"
+                    className="ops-login-input h-11 pr-10" placeholder="输入密码"
                     aria-invalid={Boolean(error)}
                     required
                     disabled={submitting}
@@ -178,7 +178,7 @@ export function LoginPage() {
                     aria-label={showPassword ? "隐藏密码" : "显示密码"}
                     aria-pressed={showPassword}
                     onClick={() => setShowPassword((prev) => !prev)}
-                    className="absolute inset-y-0 right-0 flex w-9 cursor-pointer items-center justify-center rounded-r-md text-muted-foreground transition-colors hover:text-foreground"
+                    className="absolute inset-y-0 right-0 flex w-10 cursor-pointer items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
                   >
                     {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                   </button>
@@ -204,20 +204,28 @@ export function LoginPage() {
               {error ? (
                 <div
                   role="alert"
-                  className="flex items-center gap-2 rounded-[var(--ui-radius)] border border-destructive/35 bg-destructive/10 px-3 py-2 text-xs text-destructive animate-in fade-in-0 slide-in-from-top-1 duration-150"
+                  className="flex items-center gap-2 ops-radius border border-destructive/35 bg-destructive/10 px-3 py-2 text-xs text-destructive animate-in fade-in-0 slide-in-from-top-1 duration-[var(--ops-dur-fast)]"
                 >
                   <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
                   <span>{error}</span>
                 </div>
               ) : null}
-              <Button type="submit" className="w-full" disabled={submitting}>
-                {submitting ? (
+              <Button type="submit" className="ops-login-submit h-11 w-full text-[0.95rem]" disabled={submitting || succeeded} data-state={succeeded ? "success" : submitting ? "submitting" : "idle"}>
+                {succeeded ? (
+                  <>
+                    <Check className="size-4 ops-login-check" aria-hidden="true" />
+                    <span>登录成功</span>
+                  </>
+                ) : submitting ? (
                   <>
                     <Loader2 className="size-4 animate-spin" aria-hidden="true" />
                     <span>登录中…</span>
                   </>
                 ) : (
-                  "登录"
+                  <>
+                    <span>登录</span>
+                    <ArrowRight className="size-4 ops-login-arrow" aria-hidden="true" />
+                  </>
                 )}
               </Button>
             </form>

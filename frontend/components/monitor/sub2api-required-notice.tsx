@@ -14,9 +14,9 @@ export function Sub2APIRequiredNotice({
 }) {
   const addOwnedSite = useOptionalAddOwnedSite()
   return (
-    <Card className="ops-surface rounded-[var(--ui-panel-radius)] border py-0">
+    <Card className="ops-surface ops-panel-radius border py-0">
       <CardContent className="flex flex-col items-center justify-center gap-3 px-6 py-12 text-center">
-        <span className="flex size-10 items-center justify-center rounded-[var(--ui-radius)] border border-brand/20 bg-brand/10 text-brand">
+        <span className="flex size-10 items-center justify-center ops-radius border border-brand/20 bg-brand/10 text-brand">
           <Database className="size-5" aria-hidden="true" />
         </span>
         <div className="space-y-1">
@@ -39,7 +39,7 @@ export function Sub2APIRequiredNotice({
               <Button
                 type="button"
                 size="sm"
-                className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+                className="h-8 gap-1.5 ops-radius text-xs"
                 onClick={() => openMainInstanceConfigDialog()}
               >
                 <Database className="size-3.5" />
@@ -49,7 +49,7 @@ export function Sub2APIRequiredNotice({
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+                className="h-8 gap-1.5 ops-radius text-xs"
                 onClick={addOwnedSite.openAddSite}
               >
                 <Server className="size-3.5" />
@@ -57,7 +57,7 @@ export function Sub2APIRequiredNotice({
               </Button>
             </>
           ) : (
-            <Button asChild size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs">
+            <Button asChild size="sm" className="h-8 gap-1.5 ops-radius text-xs">
               <Link to="/settings">
                 <Database className="size-3.5" />
                 前往配置主站联动
@@ -69,7 +69,7 @@ export function Sub2APIRequiredNotice({
             asChild
             variant="outline"
             size="sm"
-            className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+            className="h-8 gap-1.5 ops-radius text-xs"
           >
             <Link to="/channels">
               <ShieldCheck className="size-3.5" />

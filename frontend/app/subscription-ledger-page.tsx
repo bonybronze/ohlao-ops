@@ -155,7 +155,7 @@ export default function SubscriptionLedgerPage() {
       </div>
 
       {ledger.error ? (
-        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--ui-radius)] border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 ops-radius border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">
           <span>{ledger.data ? "刷新失败，保留上次结果。" : "套餐账读取失败。"}{ledger.error}</span>
           <Button variant="outline" size="sm" onClick={() => void ledger.forceRefetch()} disabled={ledger.fetching}>重试</Button>
         </div>
@@ -179,7 +179,7 @@ export default function SubscriptionLedgerPage() {
         />
       ) : null}
 
-      <Card className="ops-surface gap-0 rounded-[var(--ui-panel-radius)] py-0 shadow-none">
+      <Card className="ops-surface gap-0 ops-panel-radius py-0 shadow-none">
         <CardHeader className="flex flex-col gap-2.5 border-b border-border/70 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2">
             <CardTitle className="flex items-center gap-2 text-sm">
@@ -190,7 +190,7 @@ export default function SubscriptionLedgerPage() {
                   ? "按日套餐汇总"
                   : "在线成功付款明细"}
             </CardTitle>
-            <Badge variant="outline" className="font-mono text-[11px] tabular-nums">
+            <Badge variant="outline" className="font-mono ops-text-2xs tabular-nums">
               {tableView === "active"
                 ? `${activeSubscriptionCount} 个生效`
                 : tableView === "days"
@@ -208,7 +208,7 @@ export default function SubscriptionLedgerPage() {
                 label: (
                   <span className="inline-flex items-center gap-1.5">
                     <span>活跃订阅</span>
-                    <span className="font-mono text-[11px] opacity-80 tabular-nums">{activeSubscriptionCount}</span>
+                    <span className="font-mono ops-text-2xs opacity-80 tabular-nums">{activeSubscriptionCount}</span>
                   </span>
                 ),
               },
@@ -217,7 +217,7 @@ export default function SubscriptionLedgerPage() {
                 label: (
                   <span className="inline-flex items-center gap-1.5">
                     <span>按日汇总</span>
-                    <span className="font-mono text-[11px] opacity-80 tabular-nums">{ledger.data?.days?.length ?? 0}</span>
+                    <span className="font-mono ops-text-2xs opacity-80 tabular-nums">{ledger.data?.days?.length ?? 0}</span>
                   </span>
                 ),
               },
@@ -226,7 +226,7 @@ export default function SubscriptionLedgerPage() {
                 label: (
                   <span className="inline-flex items-center gap-1.5">
                     <span>付款明细</span>
-                    <span className="font-mono text-[11px] opacity-80 tabular-nums">{orderCount}</span>
+                    <span className="font-mono ops-text-2xs opacity-80 tabular-nums">{orderCount}</span>
                   </span>
                 ),
               },

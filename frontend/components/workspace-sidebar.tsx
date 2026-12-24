@@ -138,7 +138,7 @@ export function WorkspaceSidebar() {
               onClick={handleCheckVersion}
               disabled={checkingVersion}
               title="点击检测更新"
-              className="inline-flex cursor-pointer items-center gap-1 rounded-[var(--ops-badge-radius,6px)] border border-border/75 bg-muted/55 px-1.5 py-0.5 font-mono text-[0.65rem] font-medium leading-none text-muted-foreground transition-colors hover:border-border hover:text-foreground disabled:opacity-60"
+              className="inline-flex cursor-pointer items-center gap-1 ops-badge-radius border border-border/75 bg-muted/55 px-1.5 py-0.5 font-mono text-[0.65rem] font-medium leading-none text-muted-foreground transition-colors hover:border-[var(--ops-state-hover-border)] hover:text-foreground disabled:opacity-60"
             >
               <span className="size-1.5 shrink-0 rounded-full bg-success" aria-hidden="true" />
               <span>
@@ -149,7 +149,7 @@ export function WorkspaceSidebar() {
             </button>
           </div>
         </div>
-        <Button variant="ghost" size="icon" className="ml-auto size-8 shrink-0 rounded-[var(--ui-radius)] md:hidden" aria-label="关闭导航" onClick={() => setOpenMobile(false)}>
+        <Button variant="ghost" size="icon" className="ml-auto size-8 shrink-0 ops-radius md:hidden" aria-label="关闭导航" onClick={() => setOpenMobile(false)}>
           <X className="size-4" />
         </Button>
       </SidebarHeader>
@@ -226,10 +226,10 @@ export function WorkspaceSidebar() {
                             <>
                               <span
                                 className={cn(
-                                  "ml-auto inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-[var(--ops-badge-radius,6px)] px-1 font-mono text-[10px] font-semibold tabular-nums group-data-[collapsible=icon]:hidden",
+                                  "ml-auto inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center ops-badge-radius px-1 font-mono text-[10px] font-semibold tabular-nums group-data-[collapsible=icon]:hidden",
                                   p0AutopilotCount > 0
-                                    ? "bg-danger/12 text-danger ring-1 ring-danger/30"
-                                    : "bg-warning/12 text-warning ring-1 ring-warning/30",
+                                    ? "bg-danger text-white ring-1 ring-danger/40"
+                                    : "bg-warning text-white ring-1 ring-warning/40",
                                 )}
                                 title={
                                   p0AutopilotCount > 0
@@ -261,11 +261,11 @@ export function WorkspaceSidebar() {
                             toggleGroupExpanded(item.path)
                           }}
                         >
-                          <ChevronRight className={cn("size-3.5 transition-transform duration-150", isOpen && "rotate-90")} />
+                          <ChevronRight className={cn("size-3.5 transition-transform duration-[var(--ops-dur-fast)]", isOpen && "rotate-90")} />
                         </SidebarMenuAction>
                       ) : null}
                       {hasChildren && isOpen ? (
-                        <SidebarMenuSub className="mx-3.5 mt-1 gap-0.5 border-l border-sidebar-border/75 py-0.5 pl-2.5 pr-0">
+                        <SidebarMenuSub className="ml-2 mr-0 mt-1 gap-0.5 border-l border-sidebar-border/75 py-0.5 pl-1.5 pr-0">
                           {item.visibleChildren!.map((sub) => {
                             const subActive = normalizedPath === sub.path
                             return (
@@ -276,6 +276,11 @@ export function WorkspaceSidebar() {
                                     aria-current={subActive ? "page" : undefined}
                                     onClick={() => setOpenMobile(false)}
                                   >
+                                    {sub.icon ? (
+                                      <span className="flex size-5 shrink-0 items-center justify-center rounded-[5px] transition-colors">
+                                        <sub.icon className="size-3.5" strokeWidth={subActive ? 2 : 1.8} />
+                                      </span>
+                                    ) : null}
                                     <span>{sub.label}</span>
                                   </Link>
                                 </SidebarMenuSubButton>
@@ -292,7 +297,7 @@ export function WorkspaceSidebar() {
             )
           })}
           {isUnconfigured ? (
-            <div className="mx-1 rounded-lg border border-dashed border-border/80 bg-muted/25 p-2.5 text-[11px] leading-relaxed text-muted-foreground group-data-[collapsible=icon]:hidden">
+            <div className="mx-1 rounded-lg border border-dashed border-border/80 bg-muted/25 p-2.5 ops-text-2xs leading-relaxed text-muted-foreground group-data-[collapsible=icon]:hidden">
               <p className="font-medium text-foreground">纯上游监控模式</p>
               <p className="mt-0.5">接入 Sub2API 或 NewAPI 主站后自动解锁实时监控、智能调控、经营分析与日结。</p>
               <div className="mt-2 flex flex-wrap gap-1.5">
@@ -300,7 +305,7 @@ export function WorkspaceSidebar() {
                   type="button"
                   size="sm"
                   variant="outline"
-                  className="h-6 gap-1 px-2 text-[11px]"
+                  className="h-6 gap-1 px-2 ops-text-2xs"
                   onClick={() => {
                     setOpenMobile(false)
                     openMainInstanceConfigDialog()
@@ -314,7 +319,7 @@ export function WorkspaceSidebar() {
                     type="button"
                     size="sm"
                     variant="outline"
-                    className="h-6 gap-1 px-2 text-[11px]"
+                    className="h-6 gap-1 px-2 ops-text-2xs"
                     onClick={() => {
                       setOpenMobile(false)
                       addOwnedSite.openAddSite()
@@ -341,7 +346,7 @@ export function WorkspaceSidebar() {
             <span>收起侧栏</span>
           </button>
           <div className="flex items-center gap-1">
-            <kbd className="ops-kbd-key rounded-[4px] border border-border/80 bg-card px-1.5 py-0.5 font-mono text-[0.65rem] leading-none text-muted-foreground">
+            <kbd className="ops-kbd-key rounded border border-border/80 bg-card px-1.5 py-0.5 font-mono text-[0.65rem] leading-none text-muted-foreground">
               {isMac ? "⌘B" : "Ctrl+B"}
             </kbd>
             <button
@@ -349,7 +354,7 @@ export function WorkspaceSidebar() {
               onClick={openShortcutHelp}
               title="查看键盘快捷键 (?)"
               aria-label="查看键盘快捷键"
-              className="inline-flex cursor-pointer items-center gap-1 rounded-[4px] border border-border/80 bg-card px-1.5 py-0.5 text-[0.65rem] leading-none text-muted-foreground transition-colors hover:border-brand/40 hover:text-foreground"
+              className="inline-flex cursor-pointer items-center gap-1 rounded border border-border/80 bg-card px-1.5 py-0.5 text-[0.65rem] leading-none text-muted-foreground transition-colors hover:border-[var(--ops-state-hover-border)] hover:text-foreground"
             >
               <Keyboard className="size-3" aria-hidden="true" />
               <kbd className="font-mono">?</kbd>

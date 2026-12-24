@@ -612,7 +612,7 @@ export default function SchedulerPage() {
               type="button"
               variant="outline"
               size="sm"
-              className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+              className="h-8 gap-1.5 ops-radius text-xs"
               disabled={!queriesEnabled}
               onClick={() => setLocalGroupManagerOpen(true)}
               title="查询、新建、修改名称/倍率/状态或删除本地 Sub2API 销售分组"
@@ -624,7 +624,7 @@ export default function SchedulerPage() {
               type="button"
               variant="outline"
               size="sm"
-              className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+              className="h-8 gap-1.5 ops-radius text-xs"
               disabled={verifyingUpstream || !queriesEnabled}
               onClick={() => void handleVerifyUpstreamStatus()}
               title="立即拉取所有上游渠道的分组目录，更新账号的上游分组存在/已删除状态"
@@ -632,7 +632,7 @@ export default function SchedulerPage() {
               <RefreshCw className={verifyingUpstream ? "size-3.5 animate-spin" : "size-3.5"} />
               {verifyingUpstream ? "校验中..." : "校验上游状态"}
             </Button>
-            <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs">
+            <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 ops-radius text-xs">
               <Link to="/autopilot">
                 <Sparkles className="size-3.5" />
                 智能调控规则

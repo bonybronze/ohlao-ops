@@ -518,7 +518,7 @@ export function CommandPalette() {
             aria-label="搜索工作台命令"
             className="h-8 border-0 bg-transparent px-0 text-sm shadow-none focus-visible:ring-0"
           />
-          <kbd className="ops-kbd-key hidden shrink-0 rounded-[4px] border border-border/80 bg-muted/75 px-1.5 py-0.5 font-mono text-[0.6875rem] text-muted-foreground sm:inline-block">
+          <kbd className="ops-kbd-key hidden shrink-0 rounded border border-border/80 bg-muted/75 px-1.5 py-0.5 font-mono ops-text-2xs text-muted-foreground sm:inline-block">
             ESC
           </kbd>
         </div>
@@ -532,7 +532,7 @@ export function CommandPalette() {
               </div>
               {zeroResultSuggestions.length > 0 ? (
                 <div className="mx-auto max-w-md space-y-1 px-2 text-left">
-                  <p className="px-2 text-[0.75rem] font-medium text-muted-foreground">你是不是想找：</p>
+                  <p className="px-2 text-xs font-medium text-muted-foreground">你是不是想找：</p>
                   {zeroResultSuggestions.map((item) => {
                     const Icon = item.icon
                     return (
@@ -540,7 +540,7 @@ export function CommandPalette() {
                         key={item.id}
                         type="button"
                         onClick={() => runCommand(item)}
-                        className="flex w-full cursor-pointer items-center gap-2.5 rounded-md border border-border/60 bg-background/70 px-2.5 py-1.5 text-left transition-colors hover:border-brand/40 hover:bg-accent/60"
+                        className="flex w-full cursor-pointer items-center gap-2.5 rounded-md border border-border/60 bg-background/70 px-2.5 py-1.5 text-left transition-colors hover:border-[var(--ops-state-hover-border)] hover:bg-[var(--ops-state-hover)]"
                       >
                         <Icon className="size-3.5 shrink-0 text-brand" />
                         <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">{item.title}</span>
@@ -563,7 +563,7 @@ export function CommandPalette() {
                 <button
                   type="button"
                   onClick={() => goTo("/channels")}
-                  className="inline-flex min-h-8 items-center rounded-md border border-border bg-background px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                  className="inline-flex min-h-8 items-center rounded-md border border-border bg-background px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-[var(--ops-state-hover)] hover:text-foreground"
                 >
                   前往渠道中心
                 </button>
@@ -573,10 +573,10 @@ export function CommandPalette() {
             <div className="space-y-3">
               {grouped.map((section) => (
                 <div key={section.label} className="space-y-1">
-                  <p className="flex items-center gap-1.5 px-2.5 text-[0.6875rem] font-semibold tracking-[0.05em] text-muted-foreground/80">
+                  <p className="flex items-center gap-1.5 px-2.5 ops-text-2xs font-semibold tracking-[0.05em] text-muted-foreground/80">
                     <span>{section.label}</span>
                     {section.label === "当前页面" ? (
-                      <span className="rounded-[4px] border border-brand/20 bg-brand/10 px-1.5 py-px text-[0.6875rem] font-medium text-brand">上下文</span>
+                      <span className="rounded border border-brand/20 bg-brand/10 px-1.5 py-px ops-text-2xs font-medium text-brand">上下文</span>
                     ) : null}
                   </p>
                   <div className="space-y-0.5" role="listbox">
@@ -596,10 +596,10 @@ export function CommandPalette() {
                           onMouseEnter={() => setActiveIndex(index)}
                           onClick={() => runCommand(item)}
                           className={cn(
-                            "flex w-full cursor-pointer items-center gap-3 rounded-[var(--ui-radius)] px-2.5 py-2 text-left transition-colors",
+                            "flex w-full cursor-pointer items-center gap-3 ops-radius px-2.5 py-2 text-left transition-colors",
                             active
                               ? "bg-muted/85 text-foreground shadow-[inset_0_0_0_1px_var(--ops-surface-border)]"
-                              : "hover:bg-muted/55",
+                              : "hover:bg-[var(--ops-state-hover)]",
                           )}
                         >
                           <Icon className={cn("size-4 shrink-0", active || section.label === "当前页面" || section.label === "意图直达" ? "text-brand" : "text-muted-foreground")} />
@@ -618,7 +618,7 @@ export function CommandPalette() {
                               {item.shortcut.map((keyLabel) => (
                                 <kbd
                                   key={keyLabel}
-                                  className="ops-kbd-key inline-flex h-5 min-w-5 items-center justify-center rounded-[4px] border border-border/80 bg-card px-1 font-mono text-[0.6875rem] text-muted-foreground"
+                                  className="ops-kbd-key inline-flex h-5 min-w-5 items-center justify-center rounded border border-border/80 bg-card px-1 font-mono ops-text-2xs text-muted-foreground"
                                 >
                                   {keyLabel}
                                 </kbd>
@@ -639,15 +639,15 @@ export function CommandPalette() {
         <div className="flex items-center justify-between border-t border-border/75 bg-muted/25 px-3.5 py-2 text-xs text-muted-foreground">
           <div className="flex items-center gap-3">
             <span className="inline-flex items-center gap-1">
-              <kbd className="ops-kbd-key rounded-[4px] border border-border/80 bg-card px-1 font-mono text-[0.6875rem]">↑↓</kbd>
+              <kbd className="ops-kbd-key rounded border border-border/80 bg-card px-1 font-mono ops-text-2xs">↑↓</kbd>
               <span>选择</span>
             </span>
             <span className="inline-flex items-center gap-1">
-              <kbd className="ops-kbd-key rounded-[4px] border border-border/80 bg-card px-1 font-mono text-[0.6875rem]">↵</kbd>
+              <kbd className="ops-kbd-key rounded border border-border/80 bg-card px-1 font-mono ops-text-2xs">↵</kbd>
               <span>执行</span>
             </span>
             <span className="inline-flex items-center gap-1">
-              <kbd className="ops-kbd-key rounded-[4px] border border-border/80 bg-card px-1 font-mono text-[0.6875rem]">ESC</kbd>
+              <kbd className="ops-kbd-key rounded border border-border/80 bg-card px-1 font-mono ops-text-2xs">ESC</kbd>
               <span>关闭</span>
             </span>
           </div>

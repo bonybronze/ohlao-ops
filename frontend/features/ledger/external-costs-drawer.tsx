@@ -1,5 +1,6 @@
 "use client"
 
+import { deferredDelete } from "@/lib/undo-stack"
 import { useState, type FormEvent } from "react"
 import { Plus, ReceiptText, Trash2 } from "lucide-react"
 import { toast } from "sonner"
@@ -102,17 +103,11 @@ export function ExternalCostsDrawer({
       destructive: true,
     })
     if (!ok) return
-    setDeletingID(item.id)
-    try {
-      await apiFetch(`/ohlao/business-external-costs/${item.id}`, { method: "DELETE" })
-      query.refetch()
-      onChanged?.()
-      toast.success("已删除该笔外购成本")
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "删除失败")
-    } finally {
-      setDeletingID(null)
-    }
+    deferredDelete({
+      label: "已删除该笔外购成本",
+      execute: async () => { await apiFetch(`/ohlao/business-external-costs/${item.id}`, { method: "DELETE" }) },
+      onDone: () => { query.refetch(); onChanged?.() },
+    })
   }
 
   return (
@@ -130,7 +125,7 @@ export function ExternalCostsDrawer({
             </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={handleCreate} className="grid gap-2.5 rounded-[var(--ui-radius)] border border-border/70 bg-muted/20 p-3 sm:grid-cols-2 lg:grid-cols-[auto_1fr_130px_1fr_auto]">
+          <form onSubmit={handleCreate} className="grid gap-2.5 ops-radius border border-border/70 bg-muted/20 p-3 sm:grid-cols-2 lg:grid-cols-[auto_1fr_130px_1fr_auto]">
             <SingleDatePickerPopover
               ariaLabel="成本日期"
               value={costDate}
@@ -176,7 +171,7 @@ export function ExternalCostsDrawer({
             <span>合计：<strong className="font-mono text-sm text-foreground">{money(total, { precise: true })}</strong></span>
           </div>
 
-          <div className="max-h-[48vh] overflow-auto rounded-[var(--ui-radius)] border border-border/70">
+          <div className="max-h-[48vh] overflow-auto ops-radius border border-border/70">
             <Table>
               <TableHeader className="bg-muted/35">
                 <TableRow>

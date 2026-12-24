@@ -40,7 +40,7 @@ export const HomeStandaloneSummary = memo(function HomeStandaloneSummary({
         </div>
         <Link
           to="/channels"
-          className="inline-flex h-7 items-center gap-1 rounded-[var(--ui-radius)] px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground"
+          className="inline-flex h-7 items-center gap-1 ops-radius px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-[var(--ops-state-hover)] hover:text-foreground"
         >
           管理渠道
           <ArrowRight className="size-3" />
@@ -52,7 +52,7 @@ export const HomeStandaloneSummary = memo(function HomeStandaloneSummary({
   if (embedded) return body
 
   return (
-    <Card className="ops-surface rounded-[var(--ui-panel-radius)] border py-0">
+    <Card className="ops-surface ops-panel-radius border py-0">
       {body}
     </Card>
   )
@@ -106,7 +106,7 @@ export const HomeHealthSummary = memo(function HomeHealthSummary({
   ]
 
   const body = (
-    <div className="flex flex-col gap-2 px-4 py-2 lg:flex-row lg:items-center lg:justify-between">
+    <div className="flex flex-col gap-2 px-4 py-2.5 pl-5 lg:flex-row lg:items-center lg:justify-between">
       <div className="flex min-w-0 items-center gap-2">
         <span className="text-xs font-semibold text-foreground">号池运行健康</span>
         <span className="hidden text-xs text-muted-foreground sm:inline">· 调度节点实时遥测</span>
@@ -128,7 +128,7 @@ export const HomeHealthSummary = memo(function HomeHealthSummary({
 
         <Link
           to="/status"
-          className="inline-flex h-7 shrink-0 items-center gap-1 rounded-[var(--ui-radius)] px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground"
+          className="inline-flex h-7 shrink-0 items-center gap-1 ops-radius px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-[var(--ops-state-hover)] hover:text-foreground"
         >
           <Server className="size-3.5" />
           状态监控
@@ -141,7 +141,7 @@ export const HomeHealthSummary = memo(function HomeHealthSummary({
   if (embedded) return body
 
   return (
-    <Card className="ops-surface rounded-[var(--ui-panel-radius)] border py-0">
+    <Card className="ops-surface ops-panel-radius border py-0">
       {body}
     </Card>
   )

@@ -39,7 +39,9 @@ import {
 } from "@/features/operations/shared"
 import { BusinessFinanceMetric } from "@/features/operations/ui-controls"
 import { ChannelCompareBarChart } from "@/components/charts/finance-charts"
-import { UiMagneticWaffle } from "@/components/charts/kinetic"
+import { UiShareBar } from "@/components/charts/kinetic"
+import { setChartHighlight, useChartHighlight } from "@/lib/chart-highlight"
+import { useColumnWidths } from "@/lib/use-column-widths"
 
 export function OwnedPoolFinancePanel({
   sites,
@@ -71,18 +73,18 @@ export function OwnedPoolFinancePanel({
     return (
       <section
         aria-label="自建号池分析"
-        className="ops-surface overflow-hidden rounded-[var(--ui-panel-radius)] border"
+        className="ops-surface overflow-hidden ops-panel-radius border"
       >
         <button
           type="button"
           aria-expanded={expanded}
           onClick={handleToggleExpanded}
-          className="flex w-full cursor-pointer flex-wrap items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/25 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          className="flex w-full cursor-pointer flex-wrap items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--ops-state-hover)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ops-state-focus)]"
         >
           <div className="min-w-0 flex-1 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-[13.5px] font-medium tracking-[-0.01em] text-foreground">自建号池分析</span>
-              <span className="rounded-full border border-border/75 bg-muted/35 px-2 py-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
+              <span className="rounded-full border border-border/75 bg-muted/35 px-2 py-0.5 font-mono ops-text-2xs text-muted-foreground tabular-nums">
                 {rangeLabel} / {sites.length} 个号池
               </span>
               <span className="hidden text-[11.5px] text-muted-foreground md:inline">
@@ -95,16 +97,16 @@ export function OwnedPoolFinancePanel({
                   <span
                     className={cn(
                       "size-1.5 shrink-0 rounded-full",
-                      site.collector_enabled ? "bg-emerald-500/85" : "bg-amber-500/85",
+                      site.collector_enabled ? "bg-success/85" : "bg-warning/85",
                     )}
                     aria-hidden="true"
                   />
                   <span className="font-medium text-foreground">{site.name}</span>
-                  <span className="text-[11px]">{ownedPoolKindLabel(site)}</span>
+                  <span className="ops-text-2xs">{ownedPoolKindLabel(site)}</span>
                   <span
                     className={cn(
-                      "font-mono text-[11px]",
-                      site.collector_enabled ? "text-emerald-600 dark:text-emerald-400" : "text-warning",
+                      "font-mono ops-text-2xs",
+                      site.collector_enabled ? "text-success " : "text-warning",
                     )}
                   >
                     {site.collector_enabled ? "已接入" : "未启用"}
@@ -121,14 +123,14 @@ export function OwnedPoolFinancePanel({
               aria-hidden="true"
             >
               <ChevronDown
-                className={cn("size-3.5 transition-transform duration-200 ease-out", expanded && "rotate-180")}
+                className={cn("size-3.5 transition-transform duration-[var(--ops-dur-normal)] ease-out", expanded && "rotate-180")}
               />
             </span>
           </span>
         </button>
 
         <div
-          className="grid transition-[grid-template-rows,opacity] duration-200 ease-out"
+          className="grid transition-[grid-template-rows,opacity] duration-[var(--ops-dur-normal)] ease-out"
           style={{
             gridTemplateRows: expanded ? "1fr" : "0fr",
             opacity: expanded ? 1 : 0,
@@ -156,35 +158,35 @@ export function OwnedPoolFinancePanel({
   }
 
   return (
-    <Card className="rounded-[var(--ui-panel-radius)] border border-border/80 bg-card shadow-none">
+    <Card className="ops-panel-radius border border-border/80 bg-card shadow-none">
       <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border/65 px-4 py-3">
         <div className="flex min-w-0 items-baseline gap-2.5">
           <CardTitle className="shrink-0 text-[13px] font-medium tracking-[-0.01em] text-foreground">自建号池分析</CardTitle>
-          <span className="hidden truncate text-[11px] text-muted-foreground sm:inline">客户扣费、录入成本与账号备注</span>
+          <span className="hidden truncate ops-text-2xs text-muted-foreground sm:inline">客户扣费、录入成本与账号备注</span>
         </div>
-        <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">
+        <span className="shrink-0 font-mono ops-text-2xs text-muted-foreground tabular-nums">
           {rangeLabel} / {sites.length} 个号池
         </span>
       </CardHeader>
       <CardContent className="p-4">
         {sites.length === 0 ? (
-          <div className="rounded-[var(--ui-radius)] border border-dashed border-border px-6 py-8 text-center text-sm text-muted-foreground">
+          <div className="ops-radius border border-dashed border-border px-6 py-8 text-center text-sm text-muted-foreground">
             还没有配置启用的上游号池
           </div>
         ) : compact ? (
           <div className="space-y-3">
             <div className="flex flex-wrap gap-2">
               {sites.map((site) => (
-                <div key={site.id} className="flex min-w-52 flex-1 items-center justify-between gap-3 rounded-[var(--ui-radius)] border border-border/70 bg-muted/20 px-3 py-2.5">
+                <div key={site.id} className="flex min-w-52 flex-1 items-center justify-between gap-3 ops-radius border border-border/70 bg-muted/20 px-3 py-2.5">
                   <div className="min-w-0">
                     <p className="truncate text-[13px] font-medium text-foreground">{site.name}</p>
-                    <p className="mt-0.5 text-[11px] text-muted-foreground">{ownedPoolKindLabel(site)}</p>
+                    <p className="mt-0.5 ops-text-2xs text-muted-foreground">{ownedPoolKindLabel(site)}</p>
                   </div>
                   <span className="inline-flex shrink-0 items-center gap-1.5 text-[11.5px] font-medium text-muted-foreground">
                     <span
                       className={cn(
                         "size-1.5 rounded-full",
-                        site.collector_enabled ? "bg-emerald-500/80" : "bg-amber-500/80",
+                        site.collector_enabled ? "bg-success/80" : "bg-warning/80",
                       )}
                       aria-hidden="true"
                     />
@@ -193,7 +195,7 @@ export function OwnedPoolFinancePanel({
                 </div>
               ))}
             </div>
-            <div className="rounded-[var(--ui-radius)] border border-border/70 bg-background/50 px-3 py-2">
+            <div className="ops-radius border border-border/70 bg-background/50 px-3 py-2">
               <button
                 type="button"
                 aria-expanded={expanded}
@@ -276,7 +278,7 @@ export function OwnedPoolFinanceSiteCard({
 
   if (!site.collector_enabled) {
     return (
-      <div className="rounded-[var(--ui-panel-radius)] border border-warning/30 bg-warning/5 p-4">
+      <div className="ops-panel-radius border border-warning/30 bg-warning/5 p-4">
         <div className="flex items-center justify-between gap-3">
           <div>
             <p className="text-sm font-semibold">{site.name}</p>
@@ -290,7 +292,7 @@ export function OwnedPoolFinanceSiteCard({
 
   if (ledger.error) {
     return (
-      <div className="rounded-[var(--ui-panel-radius)] border border-danger/30 bg-danger/5 p-4">
+      <div className="ops-panel-radius border border-danger/30 bg-danger/5 p-4">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-sm font-semibold">{site.name}</p>
@@ -335,12 +337,12 @@ export function OwnedPoolFinanceSiteCard({
         : "muted"
 
   return (
-    <section className="rounded-[var(--ui-panel-radius)] border border-border bg-background p-3 shadow-sm">
+    <section className="ops-panel-radius border border-border bg-background p-3 shadow-sm">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <p className="truncate text-sm font-semibold text-foreground">{site.name}</p>
-            <Badge variant="outline" className="border-border bg-muted/30 text-[0.75rem] text-muted-foreground">
+            <Badge variant="outline" className="border-border bg-muted/30 text-xs text-muted-foreground">
               {ownedPoolKindLabel(site)}
             </Badge>
             <Badge variant="outline" className={data?.source?.connected ? "border-success/30 text-success" : "border-warning/30 text-warning"}>
@@ -489,9 +491,9 @@ export function OwnedPoolFinanceAccountRow({
   const profit = canCompare && item.gateway_billing_allocated && item.manual_cost > 0 ? item.gateway_billed_cost - item.manual_cost : null
 
   return (
-    <TableRow className={cn("border-border/60 hover:bg-muted/20", item.deleted ? "opacity-60" : item.disabled ? "bg-warning/5" : "")}>
+    <TableRow className={cn("border-border/60 hover:bg-[var(--ops-state-hover)]", item.deleted ? "opacity-60" : item.disabled ? "bg-warning/5" : "")}>
       <TableCell className="pl-3 align-top">
-        <Badge variant="outline" className={cn("px-1.5 py-0 text-[0.75rem]", statusClass)}>
+        <Badge variant="outline" className={cn("px-1.5 py-0 text-xs", statusClass)}>
           {status}
         </Badge>
       </TableCell>
@@ -499,28 +501,28 @@ export function OwnedPoolFinanceAccountRow({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
             <p className="max-w-[240px] truncate text-sm font-medium" title={item.display_name || item.name}>{item.display_name || item.name}</p>
-            <Badge variant="outline" className="border-border bg-muted/30 px-1.5 py-0 text-[0.75rem] text-muted-foreground">
+            <Badge variant="outline" className="border-border bg-muted/30 px-1.5 py-0 text-xs text-muted-foreground">
               {item.account_kind || "oauth"}
             </Badge>
             {item.provider ? (
-              <Badge variant="outline" className="border-border bg-muted/30 px-1.5 py-0 text-[0.75rem] text-muted-foreground">
+              <Badge variant="outline" className="border-border bg-muted/30 px-1.5 py-0 text-xs text-muted-foreground">
                 {item.provider}
               </Badge>
             ) : null}
             {item.plan_type ? (
-              <Badge variant="outline" className="border-brand/20 bg-brand/5 px-1.5 py-0 text-[0.75rem] text-brand">
+              <Badge variant="outline" className="border-brand/20 bg-brand/5 px-1.5 py-0 text-xs text-brand">
                 {item.plan_type}
               </Badge>
             ) : null}
           </div>
-          <p className="mt-1 max-w-[320px] truncate text-[0.75rem] text-muted-foreground" title={item.file_name || item.id}>
+          <p className="mt-1 max-w-[320px] truncate text-xs text-muted-foreground" title={item.file_name || item.id}>
             {item.file_name || item.id}
           </p>
         </div>
       </TableCell>
       <TableCell className="whitespace-nowrap text-right align-top font-mono text-xs font-semibold tabular-nums text-brand">
         {item.gateway_billing_allocated ? money(item.gateway_billed_cost, { precise: true }) : "—"}
-        {item.gateway_billing_allocated ? <p className="mt-0.5 text-[0.75rem] font-normal text-muted-foreground">估算 · {item.gateway_billing_basis || "分摊"}</p> : null}
+        {item.gateway_billing_allocated ? <p className="mt-0.5 text-xs font-normal text-muted-foreground">估算 · {item.gateway_billing_basis || "分摊"}</p> : null}
       </TableCell>
       <TableCell className={cn("whitespace-nowrap text-right align-top font-mono text-xs font-semibold tabular-nums", profit == null ? "text-muted-foreground" : businessProfitTextClass(profit))}>
         {profit == null ? "—" : money(profit, { precise: true })}
@@ -529,13 +531,13 @@ export function OwnedPoolFinanceAccountRow({
         {formatCompactNumber(item.success_requests)} / {formatCompactNumber(item.failure_requests)}
       </TableCell>
       <TableCell className="align-top">
-        <div className="grid grid-cols-4 gap-1 text-[0.75rem]">
+        <div className="grid grid-cols-4 gap-1 text-xs">
           <LedgerTokenStat label="总" value={item.total_tokens} />
           <LedgerTokenStat label="入" value={item.input_tokens} />
           <LedgerTokenStat label="出" value={item.output_tokens} />
           <LedgerTokenStat label="缓存" value={item.cached_tokens} />
         </div>
-        {item.reasoning_tokens > 0 ? <p className="mt-1 text-[0.75rem] text-muted-foreground">推理 {formatCompactNumber(item.reasoning_tokens)}</p> : null}
+        {item.reasoning_tokens > 0 ? <p className="mt-1 text-xs text-muted-foreground">推理 {formatCompactNumber(item.reasoning_tokens)}</p> : null}
       </TableCell>
       <TableCell className="align-top text-xs text-muted-foreground">
         <p title={item.last_used_at}>末次 {relativeTime(item.last_used_at)}</p>
@@ -548,7 +550,7 @@ export function OwnedPoolFinanceAccountRow({
           value={costText}
           inputMode="decimal"
           placeholder="$0"
-          className="h-8 w-full rounded-md border border-input bg-background px-2 text-sm outline-none ring-offset-background transition focus-visible:ring-2 focus-visible:ring-ring"
+          className="h-8 w-full rounded-md border border-input bg-background px-2 text-sm outline-none ring-offset-background transition focus-visible:ring-2 focus-visible:ring-[var(--ops-state-focus)]"
           onChange={(event) => setCostText(event.target.value)}
         />
       </TableCell>
@@ -556,7 +558,7 @@ export function OwnedPoolFinanceAccountRow({
         <input
           value={note}
           placeholder="批次 / 采购来源 / 有效期"
-          className="h-8 w-full rounded-md border border-input bg-background px-2 text-sm outline-none ring-offset-background transition focus-visible:ring-2 focus-visible:ring-ring"
+          className="h-8 w-full rounded-md border border-input bg-background px-2 text-sm outline-none ring-offset-background transition focus-visible:ring-2 focus-visible:ring-[var(--ops-state-focus)]"
           onChange={(event) => setNote(event.target.value)}
         />
       </TableCell>
@@ -613,6 +615,14 @@ export function TodayOperationsDashboard({
   const profit = billing?.today_profit ?? (customerIncome - upstreamDeduction)
   const { costNotice, profitRate } = todayMargin(billing, businessChannels)
   const issueCount = rows.filter((item) => isBusinessCostUnverified(item) || item.actual_cost > item.billed_cost).length
+  const highlightedChannel = useChartHighlight()
+  const { widths: colWidths, startResize, resetWidths } = useColumnWidths("today-channels", {
+    channel: 240, billed: 140, actual: 140, rate: 130, admin: 140, status: 170,
+  })
+  const [metricOrder, setMetricOrder] = useState<string[]>(() => {
+    try { return JSON.parse(localStorage.getItem("ohlao-ops:today-metric-order") ?? "[]") as string[] } catch { return [] }
+  })
+  const [dragMetric, setDragMetric] = useState<string | null>(null)
 
   const metrics = [
     { label: "今日收入", value: money(customerIncome), hint: "外部客户按量扣费", danger: false, warn: false },
@@ -633,9 +643,27 @@ export function TodayOperationsDashboard({
       {/* 次级果冻双层经营口径摘要条：采用 OHLao Craft UI v1.28.0 UiCraftCard (gelatin) */}
       <UiCraftCard surface="gelatin" feel="fluid">
         <div className="grid grid-cols-2 divide-x divide-y divide-border/65 lg:grid-cols-3 xl:grid-cols-5 xl:divide-y-0">
-          {metrics.map((metric) => (
-            <div key={metric.label} className="px-4 py-2.5">
-              <p className="text-[11px] text-muted-foreground">{metric.label}</p>
+          {[...metrics].sort((a, b) => {
+            const ia = metricOrder.indexOf(a.label); const ib = metricOrder.indexOf(b.label)
+            return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib)
+          }).map((metric) => (
+            <div key={metric.label} draggable title="拖拽排序"
+              onDragStart={() => setDragMetric(metric.label)}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={() => {
+                if (!dragMetric || dragMetric === metric.label) return
+                const labels = [...metrics].sort((a, b) => {
+                  const ia = metricOrder.indexOf(a.label); const ib = metricOrder.indexOf(b.label)
+                  return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib)
+                }).map((m) => m.label)
+                const from = labels.indexOf(dragMetric); const to = labels.indexOf(metric.label)
+                labels.splice(to, 0, labels.splice(from, 1)[0])
+                setMetricOrder(labels)
+                try { localStorage.setItem("ohlao-ops:today-metric-order", JSON.stringify(labels)) } catch { /* ignore */ }
+                setDragMetric(null)
+              }}
+              className={cn("cursor-grab px-4 py-2.5 active:cursor-grabbing", dragMetric === metric.label && "opacity-40")}>
+              <p className="ops-text-2xs text-muted-foreground">{metric.label}</p>
               <p
                 className={cn(
                   "mt-1 font-mono text-[15px] font-medium leading-tight tracking-[-0.02em] tabular-nums",
@@ -645,7 +673,7 @@ export function TodayOperationsDashboard({
               >
                 {billing ? metric.value : "—"}
               </p>
-              <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+              <p className="mt-0.5 truncate ops-text-2xs text-muted-foreground">
                 {billing ? metric.hint : "等待采集结果"}
               </p>
             </div>
@@ -653,16 +681,16 @@ export function TodayOperationsDashboard({
         </div>
       </UiCraftCard>
 
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
-        <div className="min-w-0 lg:col-span-7">
+      <div className="ops-analysis-charts grid grid-cols-1 items-stretch gap-3 lg:grid-cols-12">
+        <div className="ops-channel-compare flex min-w-0 lg:col-span-7 [&>*]:h-full [&>*]:w-full">
           <ChannelCompareBarChart
             title="今日渠道收支对比"
-            subtitle="空心=扣款 · 实心=扣费，点击行可锁焦归因"
-            badgeText={rows.length > 0 ? `Top ${Math.min(rows.length, 8)}` : undefined}
+            subtitle="条=扣费 · 刻度=扣款 · 尾段=毛利"
+            badgeText={rows.length > 0 ? `Top ${Math.min(rows.length, 6)}` : undefined}
             mode="income_vs_cost"
             primaryLabel="客户扣费"
             secondaryLabel="渠道扣款"
-            data={rows.slice(0, 8).map((item) => {
+            data={rows.map((item) => {
               const billed = Number.isFinite(item.billed_cost) ? item.billed_cost : 0
               const actual = Number.isFinite(item.actual_cost) ? item.actual_cost : 0
               const margin = billed - actual
@@ -693,7 +721,7 @@ export function TodayOperationsDashboard({
                       type="button"
                       size="sm"
                       variant="outline"
-                      className="h-6 gap-1 px-2 text-[11px]"
+                      className="h-6 gap-1 px-2 ops-text-2xs"
                       disabled={collectingChannelID != null}
                       onClick={(e) => {
                         e.stopPropagation()
@@ -709,8 +737,8 @@ export function TodayOperationsDashboard({
             emptyText={loading ? "正在采集今日渠道对比数据…" : "今日暂无活跃渠道收支数据"}
           />
         </div>
-        <div className="min-w-0 lg:col-span-5">
-          <UiMagneticWaffle
+        <div className="ops-usage-share flex min-w-0 lg:col-span-5 [&>*]:h-full [&>*]:w-full">
+          <UiShareBar
             title="今日用量分布"
             subtitle="客户按量扣费与管理员用量，客户订阅另计"
             highlightLabel="管理员占比"
@@ -740,16 +768,27 @@ export function TodayOperationsDashboard({
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-[var(--ui-panel-radius)] border border-border/80 bg-card">
-        <Table className="min-w-[920px]">
+      <div className="overflow-hidden ops-panel-radius border border-border/80 bg-card">
+        <Table className="min-w-[920px] table-fixed">
+          <colgroup>
+            <col style={{ width: colWidths.channel }} /><col style={{ width: colWidths.billed }} />
+            <col style={{ width: colWidths.actual }} /><col style={{ width: colWidths.rate }} />
+            <col style={{ width: colWidths.admin }} /><col style={{ width: colWidths.status }} />
+          </colgroup>
           <TableHeader className="bg-muted/25">
             <TableRow className="border-border/65 hover:bg-transparent">
-              <TableHead className="pl-4 text-[11.5px] font-medium text-muted-foreground">渠道</TableHead>
-              <TableHead className="text-right text-[11.5px] font-medium text-muted-foreground">客户扣费</TableHead>
-              <TableHead className="text-right text-[11.5px] font-medium text-muted-foreground">渠道扣款</TableHead>
-              <TableHead className="text-right text-[11.5px] font-medium text-muted-foreground">预估毛利率</TableHead>
-              <TableHead className="text-right text-[11.5px] font-medium text-muted-foreground">管理员使用</TableHead>
-              <TableHead className="pr-4 text-right text-[11.5px] font-medium text-muted-foreground">状态</TableHead>
+              {([
+                ["channel", "渠道", "pl-4 text-left"], ["billed", "客户扣费", "text-right"],
+                ["actual", "渠道扣款", "text-right"], ["rate", "预估毛利率", "text-right"],
+                ["admin", "管理员使用", "text-right"], ["status", "状态", "pr-4 text-right"],
+              ] as const).map(([colKey, label, align]) => (
+                <TableHead key={colKey} className={cn("relative text-[11.5px] font-medium text-muted-foreground", align)}>
+                  {label}
+                  <span role="separator" aria-label={`拖拽调整${label}列宽，双击重置`} title="拖拽调整列宽 · 双击重置"
+                    onPointerDown={(e) => startResize(colKey, e)} onDoubleClick={resetWidths}
+                    className="absolute inset-y-0 right-0 w-2 cursor-col-resize touch-none hover:bg-[var(--ops-state-hover)]" />
+                </TableHead>
+              ))}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -767,10 +806,15 @@ export function TodayOperationsDashboard({
                       ? "倒挂"
                       : "正常"
               return (
-                <TableRow key={`today-${item.channel_id}`} className="border-border/55 transition-colors hover:bg-muted/25">
+                <TableRow key={`today-${item.channel_id}`}
+                  onPointerEnter={() => setChartHighlight(item.channel_name)}
+                  onPointerLeave={() => setChartHighlight(null)}
+                  className={cn("border-border/55 transition-[background-color,opacity] hover:bg-[var(--ops-state-hover)]",
+                    highlightedChannel === item.channel_name && "bg-[var(--ops-state-hover)]",
+                    highlightedChannel && highlightedChannel !== item.channel_name && "opacity-45")}>
                   <TableCell className="pl-4">
                     <p className="text-[13px] font-medium text-foreground">{item.channel_name}</p>
-                    <p className="mt-0.5 text-[11px] text-muted-foreground">{channelTypeLabel(item.channel_type as ChannelType)}</p>
+                    <p className="mt-0.5 ops-text-2xs text-muted-foreground">{channelTypeLabel(item.channel_type as ChannelType)}</p>
                   </TableCell>
                   <TableCell className="text-right font-mono text-xs text-foreground tabular-nums">{money(item.billed_cost)}</TableCell>
                   <TableCell className="text-right font-mono text-xs text-muted-foreground tabular-nums">{money(item.actual_cost)}</TableCell>
@@ -787,7 +831,7 @@ export function TodayOperationsDashboard({
                         <span
                           className={cn(
                             "size-1.5 rounded-full",
-                            inverted ? "bg-danger" : issue ? "bg-amber-500" : "bg-emerald-500/80",
+                            inverted ? "bg-danger" : issue ? "bg-warning" : "bg-success/80",
                           )}
                           aria-hidden="true"
                         />

@@ -114,7 +114,7 @@ export function ShortcutHelpDialog() {
           {shortcutGroups.map((group) => (
             <div key={group.title} className="space-y-2">
               <p className="text-xs font-medium text-muted-foreground">{group.title}</p>
-              <div className="divide-y divide-border/70 rounded-[var(--ui-radius)] border border-border/70 bg-muted/15">
+              <div className="divide-y divide-border/70 ops-radius border border-border/70 bg-muted/15">
                 {group.items.map((item) => (
                   <div
                     key={item.label}
@@ -128,7 +128,7 @@ export function ShortcutHelpDialog() {
                       {item.keys.map((keyLabel) => (
                         <kbd
                           key={keyLabel}
-                          className="inline-flex h-6 min-w-6 items-center justify-center rounded-[max(0px,calc(var(--ui-radius)-4px))] border border-border bg-background px-1.5 font-mono text-[0.6875rem] font-medium text-foreground shadow-2xs"
+                          className="inline-flex h-6 min-w-6 items-center justify-center rounded-[max(0px,calc(var(--ui-radius)-4px))] border border-border bg-background px-1.5 font-mono ops-text-2xs font-medium text-foreground shadow-2xs"
                         >
                           {keyLabel}
                         </kbd>

@@ -216,7 +216,7 @@ export function SettingsBasicOverviewSections({
         (isUpdateRunning || versionInfo.update_status.state === "failed") ? (
           <div
             className={cn(
-              "mb-4 rounded-[var(--ui-radius)] border px-3 py-2 text-xs",
+              "mb-4 ops-radius border px-3 py-2 text-xs",
               versionInfo.update_status.state === "failed"
                 ? "border-destructive/40 bg-destructive/5 text-destructive"
                 : "border-brand/35 bg-brand/5 text-foreground",
@@ -342,7 +342,7 @@ export function SettingsBasicOverviewSections({
             <button
               type="button"
               onClick={() => setSystemScope("auth")}
-              className="group flex flex-col justify-between gap-2 rounded-[var(--ui-radius)] border border-border/75 bg-background/60 p-3.5 text-left transition-colors hover:border-brand/45 hover:bg-background/90"
+              className="group flex flex-col justify-between gap-2 ops-radius border border-border/75 bg-background/60 p-3.5 text-left transition-colors hover:border-[var(--ops-state-hover-border)] hover:bg-background/90"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
@@ -364,14 +364,14 @@ export function SettingsBasicOverviewSections({
             <button
               type="button"
               onClick={() => setSystemScope("scheduler")}
-              className="group flex flex-col justify-between gap-2 rounded-[var(--ui-radius)] border border-border/75 bg-background/60 p-3.5 text-left transition-colors hover:border-brand/45 hover:bg-background/90"
+              className="group flex flex-col justify-between gap-2 ops-radius border border-border/75 bg-background/60 p-3.5 text-left transition-colors hover:border-[var(--ops-state-hover-border)] hover:bg-background/90"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
                   <Clock3 className="size-3.5 text-brand" />
                   采集与网关调度
                 </span>
-                <Badge variant="outline" className="font-mono text-[0.75rem]">
+                <Badge variant="outline" className="font-mono text-xs">
                   {form.scheduler.adaptive.enabled ? form.scheduler.adaptive.mode : "已关闭"}
                 </Badge>
               </div>
@@ -383,7 +383,7 @@ export function SettingsBasicOverviewSections({
             <button
               type="button"
               onClick={() => changeSettingsTab("notifications")}
-              className="group flex flex-col justify-between gap-2 rounded-[var(--ui-radius)] border border-border/75 bg-background/60 p-3.5 text-left transition-colors hover:border-brand/45 hover:bg-background/90"
+              className="group flex flex-col justify-between gap-2 ops-radius border border-border/75 bg-background/60 p-3.5 text-left transition-colors hover:border-[var(--ops-state-hover-border)] hover:bg-background/90"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs font-semibold text-foreground">
@@ -405,7 +405,7 @@ export function SettingsBasicOverviewSections({
             <button
               type="button"
               onClick={() => setSystemScope("upstream")}
-              className="group flex flex-col justify-between gap-2 rounded-[var(--ui-radius)] border border-border/75 bg-background/60 p-3.5 text-left transition-colors hover:border-brand/45 hover:bg-background/90"
+              className="group flex flex-col justify-between gap-2 ops-radius border border-border/75 bg-background/60 p-3.5 text-left transition-colors hover:border-[var(--ops-state-hover-border)] hover:bg-background/90"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
@@ -439,14 +439,14 @@ export function SettingsBasicOverviewSections({
             <button
               type="button"
               onClick={() => changeSettingsTab("captcha")}
-              className="group flex flex-col justify-between gap-2 rounded-[var(--ui-radius)] border border-border/75 bg-background/60 p-3.5 text-left transition-colors hover:border-brand/45 hover:bg-background/90"
+              className="group flex flex-col justify-between gap-2 ops-radius border border-border/75 bg-background/60 p-3.5 text-left transition-colors hover:border-[var(--ops-state-hover-border)] hover:bg-background/90"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
                   <Network className="size-3.5 text-brand" />
                   验证码与代理池
                 </span>
-                <Badge variant="outline" className="text-[0.75rem]">
+                <Badge variant="outline" className="text-xs">
                   {captchas.length} 个打码服务
                 </Badge>
               </div>
@@ -460,14 +460,14 @@ export function SettingsBasicOverviewSections({
             <button
               type="button"
               onClick={() => setSystemScope("backup")}
-              className="group flex flex-col justify-between gap-2 rounded-[var(--ui-radius)] border border-border/75 bg-background/60 p-3.5 text-left transition-colors hover:border-brand/45 hover:bg-background/90"
+              className="group flex flex-col justify-between gap-2 ops-radius border border-border/75 bg-background/60 p-3.5 text-left transition-colors hover:border-[var(--ops-state-hover-border)] hover:bg-background/90"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs font-semibold text-foreground">
                   <Archive className="size-3.5 shrink-0 text-muted-foreground" />
                   OPS 数据备份
                 </span>
-                <Badge variant="outline" className="font-mono text-[0.75rem]">
+                <Badge variant="outline" className="font-mono text-xs">
                   {backupInfo?.database_driver ? backupInfo.database_driver.toUpperCase() : "DB"} · {backupInfo?.backups?.length ?? 0} 份
                 </Badge>
               </div>

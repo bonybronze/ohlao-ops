@@ -23,8 +23,6 @@ vi.mock('@/components/theme-provider', () => ({
     design: 'base',
     palette: 'neutral-black',
     density: 'comfortable',
-    setDesign: vi.fn(),
-    setPalette: vi.fn(),
     setDensity: vi.fn(),
   }),
 }))

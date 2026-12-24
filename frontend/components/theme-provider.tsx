@@ -7,15 +7,28 @@ import {
 import {
   ALL_FONTS,
   ALL_PALETTES,
-  DEFAULT_BUNDLES,
   DEFAULT_DESIGNS,
-  DEFAULT_FONTS,
-  DEFAULT_PALETTES,
-  type AppearanceBundleOption,
+  resolveThemePack,
 } from '@ai-design-system/tokens/appearance-presets'
 import { withThemeTransition } from '@/lib/theme-transition'
 import { safeStorageGet, safeStorageSet } from '@/lib/utils'
 
+/**
+ * 主题系统层级（2026-12-24 审计后定版，见 docs/theme-system-audit.md）：
+ *
+ * 用户层（外观面板只暴露这些）：
+ *   1. 主题包 pack —— 唯一风格入口，一次选定整套风格
+ *   2. 浅/深 mode —— next-themes 独立开关
+ *   3. 字号 / 密度 —— 可读性开关，不属于风格
+ *
+ * 内部层（全部由主题包派生，不再单独可选）：
+ *   design（几何/材质）· palette（配色含点缀色）· font / headingFont
+ *   · material · decoration · buttonFeel · motion
+ *
+ * 旧版把 design/palette/font 也做成独立开关，与主题包互相覆盖
+ * （选了波普包再改点缀色、字体不跟包走等），现已删除这些入口；
+ * 旧存储若与已选主题包冲突，以主题包为准迁移。
+ */
 export type DesignPreset =
   | 'base'
   | 'ios'
@@ -42,6 +55,7 @@ export type FontPreset =
   | 'noto-serif'
   | 'wenkai'
   | 'space-grotesk'
+  | 'fraunces'
   | 'plex-mono'
   | 'editorial'
   | 'mono'
@@ -51,10 +65,13 @@ export const MIN_FONT_SIZE = 13
 export const MAX_FONT_SIZE = 19
 export const DEFAULT_FONT_SIZE = 16
 
-export const DEFAULT_DESIGN_PRESET: DesignPreset = 'ios'
-export const DEFAULT_PALETTE_PRESET: PalettePreset = 'ios'
 export const DEFAULT_PACK_PRESET = 'liquid'
-export const DEFAULT_FONT_PRESET: FontPreset = 'geist'
+const DEFAULT_PACK = resolveThemePack(DEFAULT_PACK_PRESET)
+export const DEFAULT_DESIGN_PRESET: DesignPreset = (DEFAULT_PACK?.design as DesignPreset) ?? 'ios'
+export const DEFAULT_PALETTE_PRESET: PalettePreset = DEFAULT_PACK?.palette ?? 'ios'
+export const DEFAULT_FONT_PRESET: FontPreset = (DEFAULT_PACK?.font as FontPreset) ?? 'system'
+export const DEFAULT_HEADING_FONT_PRESET: FontPreset =
+  (DEFAULT_PACK?.headingFont as FontPreset) ?? DEFAULT_FONT_PRESET
 export const DEFAULT_FONT_SIZE_PRESET: FontSizePreset = DEFAULT_FONT_SIZE
 
 const LEGACY_DESIGN_ALIASES: Readonly<Record<string, DesignPreset>> = {
@@ -91,21 +108,6 @@ export function normalizeFontPreset(raw: string | null | undefined): FontPreset 
   return DEFAULT_FONT_PRESET
 }
 
-export type ThemeBundle = AppearanceBundleOption
-
-export const THEME_BUNDLES: readonly AppearanceBundleOption[] = DEFAULT_BUNDLES
-
-export const DESIGN_PRESETS: Array<{ value: DesignPreset; label: string; description: string }> =
-  DEFAULT_DESIGNS.map((item) => ({
-    value: item.value as DesignPreset,
-    label: item.label.split('·')[0].trim().slice(0, 4),
-    description: item.description ?? '',
-  }))
-
-export const FONT_PRESETS = DEFAULT_FONTS
-
-export const PALETTE_PRESETS = DEFAULT_PALETTES
-
 export const DENSITY_PRESETS: Array<{ value: DensityPreset; label: string }> = [
   { value: 'comfortable', label: '舒适（默认）' },
   { value: 'compact', label: '紧凑（高密度）' },
@@ -116,19 +118,6 @@ export const FONT_SIZE_STOPS: Array<{ value: number; label: string }> = [
   { value: 16, label: '标准' },
   { value: 17, label: '偏大' },
   { value: 18, label: '大号' },
-]
-
-export const FONT_SIZE_PRESETS: Array<{
-  value: FontSizePreset
-  label: string
-  shortLabel: string
-  px: number
-  description: string
-}> = [
-  { value: 14, label: '较小', shortLabel: '小 · 14px', px: 14, description: '更紧凑小号字，单屏容纳更多行' },
-  { value: 16, label: '标准（默认）', shortLabel: '标准 · 16px', px: 16, description: '均衡清晰的默认工作台字号' },
-  { value: 17, label: '偏大', shortLabel: '偏大 · 17px', px: 17, description: '日常阅读更轻松护眼' },
-  { value: 18, label: '大号', shortLabel: '大号 · 18px', px: 18, description: '高可读性与大屏舒适字号' },
 ]
 
 function normalizeFontSize(input: unknown): number {
@@ -153,65 +142,115 @@ const PALETTE_STORAGE_KEY = 'ohlao_ops_ui_palette_v1'
 const PACK_STORAGE_KEY = 'ohlao_ops_ui_pack_v1'
 const DENSITY_STORAGE_KEY = 'ohlao_ops_ui_density_v1'
 const FONT_STORAGE_KEY = 'ohlao_ops_ui_font_v1'
+const HEADING_FONT_STORAGE_KEY = 'ohlao_ops_ui_heading_font_v1'
 const FONT_SIZE_STORAGE_KEY = 'ohlao_ops_ui_font_size_v1'
 
-interface DesignContextValue {
+/** 主题包派生的整套风格（内部层），由 applyAppearanceBundle 一次写入。 */
+export interface AppearanceStyle {
   design: DesignPreset
   palette: PalettePreset
   pack?: string
-  density: DensityPreset
   font: FontPreset
+  headingFont: FontPreset
+  material: string
+  decoration: string
+  buttonFeel: string
+  motion: string
+}
+
+export interface AppearanceBundleInput {
+  design: DesignPreset
+  palette: PalettePreset
+  pack?: string
+  font?: string
+  headingFont?: string
+  material?: string
+  decoration?: string
+  buttonFeel?: string
+  motion?: string
+}
+
+interface DesignContextValue extends AppearanceStyle {
+  density: DensityPreset
   fontSize: FontSizePreset
-  setDesign: (next: DesignPreset) => void
-  setPalette: (next: PalettePreset) => void
   setDensity: (next: DensityPreset) => void
-  setFont: (next: FontPreset) => void
   setFontSize: (next: FontSizePreset) => void
-  applyAppearanceBundle: (bundle: { design: DesignPreset; palette: PalettePreset; pack?: string }) => void
+  applyAppearanceBundle: (bundle: AppearanceBundleInput) => void
   resetAppearance: () => void
 }
 
-const DesignPreferencesContext = React.createContext<DesignContextValue>({
+function styleFromPack(packId: string): AppearanceStyle | undefined {
+  const pack = resolveThemePack(packId)
+  if (!pack) return undefined
+  return {
+    design: normalizeDesignPreset(pack.design),
+    palette: normalizePalettePreset(pack.palette),
+    pack: pack.id,
+    font: normalizeFontPreset(pack.font),
+    headingFont: normalizeFontPreset(pack.headingFont ?? pack.font),
+    material: pack.material ?? 'solid',
+    decoration: pack.decoration ?? 'none',
+    buttonFeel: pack.buttonFeel ?? 'standard',
+    motion: pack.motion ?? 'standard',
+  }
+}
+
+const DEFAULT_STYLE: AppearanceStyle = styleFromPack(DEFAULT_PACK_PRESET) ?? {
   design: DEFAULT_DESIGN_PRESET,
   palette: DEFAULT_PALETTE_PRESET,
   pack: DEFAULT_PACK_PRESET,
-  density: 'comfortable',
   font: DEFAULT_FONT_PRESET,
+  headingFont: DEFAULT_HEADING_FONT_PRESET,
+  material: 'liquid',
+  decoration: 'gradient',
+  buttonFeel: 'standard',
+  motion: 'soft',
+}
+
+const DesignPreferencesContext = React.createContext<DesignContextValue>({
+  ...DEFAULT_STYLE,
+  density: 'comfortable',
   fontSize: DEFAULT_FONT_SIZE_PRESET,
-  setDesign: () => {},
-  setPalette: () => {},
   setDensity: () => {},
-  setFont: () => {},
   setFontSize: () => {},
   applyAppearanceBundle: () => {},
   resetAppearance: () => {},
 })
 
-function readStoredDesign(): DesignPreset {
-  return normalizeDesignPreset(safeStorageGet(DESIGN_STORAGE_KEY))
-}
-
-function readStoredPalette(): PalettePreset {
-  return normalizePalettePreset(safeStorageGet(PALETTE_STORAGE_KEY))
-}
-
-function readStoredPack(): string | undefined {
-  const raw = safeStorageGet(PACK_STORAGE_KEY)
-  if (raw && raw.trim() !== '') return raw.trim()
+function readStoredStyle(): AppearanceStyle {
+  const storedPack = safeStorageGet(PACK_STORAGE_KEY)
   const storedDesign = safeStorageGet(DESIGN_STORAGE_KEY)
   const storedPalette = safeStorageGet(PALETTE_STORAGE_KEY)
-  if (!storedDesign && !storedPalette) return DEFAULT_PACK_PRESET
-  return undefined
+  // 已选主题包时整套风格以包为准：旧版独立改过的点缀色/字体/设计
+  // 与包冲突的部分在此迁移丢弃，不再混搭。
+  if (storedPack && storedPack.trim() !== '') {
+    const fromPack = styleFromPack(storedPack.trim())
+    if (fromPack) return fromPack
+  }
+  if (!storedDesign && !storedPalette) return DEFAULT_STYLE
+  // 无主题包的旧存储（只选过设计/调色）：保留其 design/palette/font，
+  // 其余风格维度按默认包补齐，下次选主题包即整套切换。
+  const design = normalizeDesignPreset(storedDesign)
+  return {
+    ...DEFAULT_STYLE,
+    design,
+    palette: normalizePalettePreset(storedPalette),
+    pack: undefined,
+    font: normalizeFontPreset(safeStorageGet(FONT_STORAGE_KEY)),
+    headingFont: normalizeFontPreset(
+      safeStorageGet(HEADING_FONT_STORAGE_KEY) ?? safeStorageGet(FONT_STORAGE_KEY),
+    ),
+    material: design === 'ios' ? 'liquid' : design === 'glass' ? 'glass' : 'solid',
+    decoration: 'none',
+    buttonFeel: 'standard',
+    motion: 'standard',
+  }
 }
 
 function readStoredDensity(): DensityPreset {
   const raw = safeStorageGet(DENSITY_STORAGE_KEY)
   if (raw === 'comfortable' || raw === 'compact') return raw
   return 'comfortable'
-}
-
-function readStoredFont(): FontPreset {
-  return normalizeFontPreset(safeStorageGet(FONT_STORAGE_KEY))
 }
 
 function readStoredFontSize(): FontSizePreset {
@@ -223,39 +262,22 @@ function readStoredFontSize(): FontSizePreset {
   return DEFAULT_FONT_SIZE_PRESET
 }
 
+function persistStyle(style: AppearanceStyle) {
+  safeStorageSet(DESIGN_STORAGE_KEY, style.design)
+  safeStorageSet(PALETTE_STORAGE_KEY, style.palette)
+  safeStorageSet(PACK_STORAGE_KEY, style.pack ?? '')
+  safeStorageSet(FONT_STORAGE_KEY, style.font)
+  safeStorageSet(HEADING_FONT_STORAGE_KEY, style.headingFont)
+}
+
 export function ThemeProvider({ children, ...props }: ThemeProviderProps) {
-  const [design, setDesignState] = React.useState<DesignPreset>(readStoredDesign)
-  const [palette, setPaletteState] = React.useState<PalettePreset>(readStoredPalette)
-  const [pack, setPackState] = React.useState<string | undefined>(readStoredPack)
+  const [style, setStyleState] = React.useState<AppearanceStyle>(readStoredStyle)
   const [density, setDensityState] = React.useState<DensityPreset>(readStoredDensity)
-  const [font, setFontState] = React.useState<FontPreset>(readStoredFont)
   const [fontSize, setFontSizeState] = React.useState<FontSizePreset>(readStoredFontSize)
-
-  const setDesign = React.useCallback((next: DesignPreset) => {
-    const normalized = normalizeDesignPreset(next)
-    withThemeTransition(() => {
-      setDesignState(normalized)
-      setPackState(undefined)
-    })
-    safeStorageSet(DESIGN_STORAGE_KEY, normalized)
-    safeStorageSet(PACK_STORAGE_KEY, '')
-  }, [])
-
-  const setPalette = React.useCallback((next: PalettePreset) => {
-    const normalized = normalizePalettePreset(next)
-    withThemeTransition(() => setPaletteState(normalized))
-    safeStorageSet(PALETTE_STORAGE_KEY, normalized)
-  }, [])
 
   const setDensity = React.useCallback((next: DensityPreset) => {
     withThemeTransition(() => setDensityState(next))
     safeStorageSet(DENSITY_STORAGE_KEY, next)
-  }, [])
-
-  const setFont = React.useCallback((next: FontPreset) => {
-    const normalized = normalizeFontPreset(next)
-    withThemeTransition(() => setFontState(normalized))
-    safeStorageSet(FONT_STORAGE_KEY, normalized)
   }, [])
 
   const setFontSize = React.useCallback((next: FontSizePreset) => {
@@ -264,47 +286,45 @@ export function ThemeProvider({ children, ...props }: ThemeProviderProps) {
     safeStorageSet(FONT_SIZE_STORAGE_KEY, String(safe))
   }, [])
 
-  const applyAppearanceBundle = React.useCallback(
-    (bundle: { design: DesignPreset; palette: PalettePreset; pack?: string }) => {
-      const normalizedDesign = normalizeDesignPreset(bundle.design)
-      const normalizedPalette = normalizePalettePreset(bundle.palette)
-      const nextPack = bundle.pack ?? ''
-      setDesignState(normalizedDesign)
-      setPaletteState(normalizedPalette)
-      setPackState(nextPack || undefined)
-      safeStorageSet(DESIGN_STORAGE_KEY, normalizedDesign)
-      safeStorageSet(PALETTE_STORAGE_KEY, normalizedPalette)
-      safeStorageSet(PACK_STORAGE_KEY, nextPack)
-    },
-    [],
-  )
+  const applyAppearanceBundle = React.useCallback((bundle: AppearanceBundleInput) => {
+    // 主题包是唯一风格入口：能解析出包时整套以包为准，
+    // 解析不出（旧调用只给 design/palette）时用入参字段补齐。
+    const fromPack = bundle.pack ? styleFromPack(bundle.pack) : undefined
+    const next: AppearanceStyle = fromPack ?? {
+      design: normalizeDesignPreset(bundle.design),
+      palette: normalizePalettePreset(bundle.palette),
+      pack: bundle.pack || undefined,
+      font: normalizeFontPreset(bundle.font),
+      headingFont: normalizeFontPreset(bundle.headingFont ?? bundle.font),
+      material: bundle.material ?? 'solid',
+      decoration: bundle.decoration ?? 'none',
+      buttonFeel: bundle.buttonFeel ?? 'standard',
+      motion: bundle.motion ?? 'standard',
+    }
+    setStyleState(next)
+    persistStyle(next)
+  }, [])
 
   const resetAppearance = React.useCallback(() => {
     withThemeTransition(() => {
-      setDesignState(DEFAULT_DESIGN_PRESET)
-      setPaletteState(DEFAULT_PALETTE_PRESET)
-      setPackState(DEFAULT_PACK_PRESET)
+      setStyleState(DEFAULT_STYLE)
       setDensityState('comfortable')
-      setFontState(DEFAULT_FONT_PRESET)
       setFontSizeState(DEFAULT_FONT_SIZE_PRESET)
     })
-    safeStorageSet(DESIGN_STORAGE_KEY, DEFAULT_DESIGN_PRESET)
-    safeStorageSet(PALETTE_STORAGE_KEY, DEFAULT_PALETTE_PRESET)
-    safeStorageSet(PACK_STORAGE_KEY, DEFAULT_PACK_PRESET)
+    persistStyle(DEFAULT_STYLE)
     safeStorageSet(DENSITY_STORAGE_KEY, 'comfortable')
-    safeStorageSet(FONT_STORAGE_KEY, DEFAULT_FONT_PRESET)
     safeStorageSet(FONT_SIZE_STORAGE_KEY, String(DEFAULT_FONT_SIZE_PRESET))
   }, [])
 
   const value = React.useMemo(
-    () => ({ design, palette, pack, density, font, fontSize, setDesign, setPalette, setDensity, setFont, setFontSize, applyAppearanceBundle, resetAppearance }),
-    [design, palette, pack, density, font, fontSize, setDesign, setPalette, setDensity, setFont, setFontSize, applyAppearanceBundle, resetAppearance],
+    () => ({ ...style, density, fontSize, setDensity, setFontSize, applyAppearanceBundle, resetAppearance }),
+    [style, density, fontSize, setDensity, setFontSize, applyAppearanceBundle, resetAppearance],
   )
 
   return (
     <NextThemesProvider {...props}>
       <DesignPreferencesContext.Provider value={value}>
-        <ThemeTokens design={design} palette={palette} pack={pack} density={density} font={font} fontSize={fontSize} />
+        <ThemeTokens style={style} density={density} fontSize={fontSize} />
         {children}
       </DesignPreferencesContext.Provider>
     </NextThemesProvider>
@@ -316,18 +336,12 @@ export function useDesignPreferences() {
 }
 
 function ThemeTokens({
-  design,
-  palette,
-  pack,
+  style,
   density,
-  font,
   fontSize,
 }: {
-  design: DesignPreset
-  palette: PalettePreset
-  pack?: string
+  style: AppearanceStyle
   density: DensityPreset
-  font: FontPreset
   fontSize: FontSizePreset
 }) {
   const { resolvedTheme } = useTheme()
@@ -335,19 +349,23 @@ function ThemeTokens({
     const root = document.documentElement
     root.classList.add('ui-theme')
     root.dataset.uiMode = resolvedTheme === 'dark' ? 'dark' : 'light'
-    root.dataset.uiDesign = design
-    root.dataset.uiMaterial = design === 'ios' ? 'liquid' : design === 'glass' ? 'glass' : 'solid'
-    root.dataset.uiPalette = palette
-    if (pack) {
-      root.dataset.uiPack = pack
+    root.dataset.uiDesign = style.design
+    root.dataset.uiMaterial = style.material
+    root.dataset.uiPalette = style.palette
+    if (style.pack) {
+      root.dataset.uiPack = style.pack
     } else {
       delete root.dataset.uiPack
     }
-    root.dataset.uiFont = font
+    root.dataset.uiFont = style.font
+    root.dataset.uiHeadingFont = style.headingFont
+    root.dataset.uiDecoration = style.decoration
+    root.dataset.uiButtonFeel = style.buttonFeel
+    root.dataset.uiMotion = style.motion
     root.dataset.uiFontSize = String(fontSize)
     root.style.setProperty('--ops-root-font-size', `${fontSize}px`)
     root.dataset.uiDensity = density
-  }, [resolvedTheme, design, palette, pack, density, font, fontSize])
+  }, [resolvedTheme, style, density, fontSize])
 
   React.useEffect(() => {
     const root = document.documentElement

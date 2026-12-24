@@ -100,14 +100,14 @@ describe("Kinetic visualization component suite", () => {
     // 静息提示态 -> 悬停倒挂渠道 -> 点击锁定盈利渠道（底部归因条固定 h-9 零跳动）
     const detailBar = document.querySelector('[data-slot="dumbbell-detail-bar"]') as HTMLElement
     expect(detailBar).toBeInTheDocument()
-    expect(detailBar.className).toContain("h-9")
+    expect(detailBar.className).toContain("h-11")
     expect(detailBar.className).toContain("flex-nowrap")
     expect(screen.getByText(/悬停或点击任意渠道行/)).toBeInTheDocument()
 
     const sixRow = screen.getByText("SIX Relay").closest('[role="button"]')!
     fireEvent.pointerEnter(sixRow)
     expect(screen.getByText("成本高于计费导致倒挂")).toBeInTheDocument()
-    expect((document.querySelector('[data-slot="dumbbell-detail-bar"]') as HTMLElement).className).toContain("h-9")
+    expect((document.querySelector('[data-slot="dumbbell-detail-bar"]') as HTMLElement).className).toContain("h-11")
 
     const madouRow = screen.getByText("麻豆 Sub2API").closest('[role="button"]')!
     fireEvent.pointerEnter(madouRow)
@@ -175,7 +175,7 @@ describe("Kinetic visualization component suite", () => {
     // 底部单步明细微行静息态已常驻固定 h-7，悬停柱体时不增删 DOM 节点（零卡片跳动）
     const footerSlot = document.querySelector('[data-slot="waterfall-footer"]') as HTMLElement
     expect(footerSlot).toBeInTheDocument()
-    expect(footerSlot.className).toContain("h-7")
+    expect(footerSlot.className).toContain("h-10")
     expect(screen.getByText("悬停柱体查看分步累计")).toBeInTheDocument()
 
     const firstBar = document.querySelector(".ops-wf-bar")!.parentElement!

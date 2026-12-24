@@ -77,13 +77,13 @@ export const RuntimeTrafficTrendChart = memo(function RuntimeTrafficTrendChart({
           <Activity className="size-4 text-muted-foreground" />
           <span>近 {windowLabel} 请求、错误与首字延迟趋势</span>
         </div>
-        <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+        <span className="font-mono ops-text-2xs text-muted-foreground tabular-nums">
           {timeline.length} 个采样桶 · 划过曲线实时追焦
         </span>
       </div>
       <div className="px-4 py-3.5">
         {!hasAny ? (
-          <div className="flex h-44 items-center justify-center rounded-[var(--ui-radius)] border border-dashed border-border text-xs text-muted-foreground">
+          <div className="flex h-44 items-center justify-center ops-radius border border-dashed border-border text-xs text-muted-foreground">
             当前 {windowLabel} 窗口暂无时序样本
           </div>
         ) : (
@@ -217,7 +217,7 @@ export const OpsLatencyBarChart = memo(function OpsLatencyBarChart({
   return (
     <div
       className={cn(
-        "flex flex-1 flex-col justify-between rounded-[var(--ui-radius)] border border-border/75 bg-muted/15 p-3",
+        "flex flex-1 flex-col justify-between ops-radius border border-border/75 bg-muted/15 p-3",
         className,
       )}
     >
@@ -227,7 +227,7 @@ export const OpsLatencyBarChart = memo(function OpsLatencyBarChart({
           延迟分位对比 (P50 / P90)
         </span>
         {hasAny ? (
-          <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-muted-foreground tabular-nums">
+          <div className="flex flex-wrap items-center gap-2 font-mono ops-text-2xs text-muted-foreground tabular-nums">
             {groups.map((item) => {
               const tailDelta = Math.max(0, item.p90 - item.p50)
               const ratio = item.p50 > 0 && item.p90 > 0 ? item.p90 / item.p50 : null
@@ -289,7 +289,7 @@ function CompactProportionTile({
 
   return (
     <div
-      className="flex flex-col justify-between gap-2.5 rounded-[var(--ui-radius)] border border-border/75 bg-muted/15 p-3"
+      className="flex flex-col justify-between gap-2.5 ops-radius border border-border/75 bg-muted/15 p-3"
       onPointerLeave={() => setHovered(null)}
     >
       <div className="flex items-center justify-between gap-2 text-xs">
@@ -298,7 +298,7 @@ function CompactProportionTile({
           {title}
         </span>
         {badgeText ? (
-          <span className="font-mono text-[11px] text-muted-foreground tabular-nums">{badgeText}</span>
+          <span className="font-mono ops-text-2xs text-muted-foreground tabular-nums">{badgeText}</span>
         ) : null}
       </div>
 
@@ -306,7 +306,7 @@ function CompactProportionTile({
         <span className="font-mono text-lg font-semibold leading-none tracking-[-0.03em] text-foreground tabular-nums">
           <RollingNumber value={centerValue} />
         </span>
-        <span className="text-[11px] text-muted-foreground">{centerLabel}</span>
+        <span className="ops-text-2xs text-muted-foreground">{centerLabel}</span>
       </div>
 
       <div className="space-y-2">
@@ -323,7 +323,7 @@ function CompactProportionTile({
                   return (
                     <span
                       key={s.name}
-                      className="h-full min-w-[3px] rounded-full transition-[width,opacity] duration-200 ease-out"
+                      className="h-full min-w-[3px] rounded-full transition-[width,opacity] duration-[var(--ops-dur-normal)] ease-out"
                       style={{
                         width: `${pct}%`,
                         backgroundColor: s.color,
@@ -346,7 +346,7 @@ function CompactProportionTile({
                 key={s.name}
                 onPointerEnter={() => setHovered(s.name)}
                 className={cn(
-                  "flex items-center justify-between gap-2 text-[11.5px] transition-opacity duration-150",
+                  "flex items-center justify-between gap-2 text-[11.5px] transition-opacity duration-[var(--ops-dur-fast)]",
                   hovered && hovered !== s.name && "opacity-40",
                 )}
               >
@@ -356,7 +356,7 @@ function CompactProportionTile({
                 </span>
                 <span className="shrink-0 font-mono text-foreground tabular-nums">
                   {compactShortCount(s.value)}{" "}
-                  <span className="text-[11px] text-muted-foreground">({pct}%)</span>
+                  <span className="ops-text-2xs text-muted-foreground">({pct}%)</span>
                 </span>
               </div>
             )
@@ -445,7 +445,7 @@ export const ErrorFingerprintCard = memo(function ErrorFingerprintCard({
           <AlertTriangle className="size-4 text-warning" />
           近 {windowLabel} Top 错误指纹聚类
         </CardTitle>
-        <span className="text-[0.75rem] text-muted-foreground">按归属 / 类型 / 状态码聚合 · 区分真实上游与已忽略噪声</span>
+        <span className="text-xs text-muted-foreground">按归属 / 类型 / 状态码聚合 · 区分真实上游与已忽略噪声</span>
       </CardHeader>
       <CardContent className="pt-0">
         {safeItems.length === 0 ? (
@@ -468,27 +468,27 @@ export const ErrorFingerprintCard = memo(function ErrorFingerprintCard({
                 <div
                   key={fp.key}
                   className={cn(
-                    "space-y-1.5 rounded-[var(--ui-radius)] border border-border/75 bg-background/70 px-3 py-2",
+                    "space-y-1.5 ops-radius border border-border/75 bg-background/70 px-3 py-2",
                     fp.ignored && "opacity-65",
                   )}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <Badge variant="outline" className={cn("px-1.5 py-0 text-[0.75rem]", meta.cls)}>
+                      <Badge variant="outline" className={cn("px-1.5 py-0 text-xs", meta.cls)}>
                         {meta.label}
                       </Badge>
                       <span className="font-mono text-xs font-semibold text-foreground">{codeText}</span>
                       {fp.error_type ? (
-                        <span className="text-[0.75rem] text-muted-foreground">{fp.error_type}</span>
+                        <span className="text-xs text-muted-foreground">{fp.error_type}</span>
                       ) : null}
                       {fp.ignored ? (
-                        <Badge variant="outline" className="border-dashed px-1.5 py-0 text-[0.75rem] text-muted-foreground">
+                        <Badge variant="outline" className="border-dashed px-1.5 py-0 text-xs text-muted-foreground">
                           已忽略
                         </Badge>
                       ) : null}
                     </div>
                     <div className="flex items-center gap-2 text-xs">
-                      <span className="text-[0.75rem] text-muted-foreground">
+                      <span className="text-xs text-muted-foreground">
                         {fp.affected_accounts > 0 ? `${fp.affected_accounts} 号` : "网关"} · {relativeTime(fp.latest_at)}
                       </span>
                       <span className="font-mono font-bold text-foreground">{compactCount(fp.count)}</span>
@@ -501,10 +501,10 @@ export const ErrorFingerprintCard = memo(function ErrorFingerprintCard({
                     formattedValue=""
                     tone={fp.ignored ? "muted" : fp.category === "rate_limit" ? "warning" : "danger"}
                     compact
-                    className="gap-0 [&_.ui-bullet-head]:sr-only [&_.ui-bullet-track]:h-[3px] [&_.ui-bullet-track]:rounded-full [&_.ui-bullet-track]:bg-muted/55 [&_.ui-bullet-track]:shadow-none [&_.ui-bullet-fill]:inset-y-0 [&_.ui-bullet-fill]:rounded-full"
+                    className="gap-0 [&_.ui-bullet-head]:sr-only [&_.ui-bullet-track]:h-1.5 [&_.ui-bullet-track]:rounded-full [&_.ui-bullet-track]:bg-muted/55 [&_.ui-bullet-track]:shadow-none [&_.ui-bullet-fill]:inset-y-0 [&_.ui-bullet-fill]:rounded-full"
                   />
                   {fp.sample_message ? (
-                    <p className="truncate text-[0.75rem] text-muted-foreground" title={fp.sample_message}>
+                    <p className="truncate text-xs text-muted-foreground" title={fp.sample_message}>
                       {fp.sample_message}
                     </p>
                   ) : null}

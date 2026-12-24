@@ -65,7 +65,7 @@ export function SecurityPolicyDialog({
               <div className="flex items-center justify-between rounded-lg border border-border p-3">
                 <div>
                   <p className="font-medium text-foreground">启用定时安全巡检</p>
-                  <p className="text-[0.75rem] text-muted-foreground">每 2 分钟只读检查全部风险维度</p>
+                  <p className="text-xs text-muted-foreground">每 2 分钟只读检查全部风险维度</p>
                 </div>
                 <Switch
                   checked={draft.enabled}
@@ -75,7 +75,7 @@ export function SecurityPolicyDialog({
               <div className="flex items-center justify-between rounded-lg border border-border p-3">
                 <div>
                   <p className="font-medium text-foreground">自动多渠道推送报警</p>
-                  <p className="text-[0.75rem] text-muted-foreground">发现高危风险主动向手机发通知</p>
+                  <p className="text-xs text-muted-foreground">发现高危风险主动向手机发通知</p>
                 </div>
                 <Switch
                   checked={draft.auto_notify}
@@ -181,7 +181,7 @@ export function SecurityPolicyDialog({
                 placeholder={"例如：\n198.51.100.10\n10.0.0.0/8"}
                 className="font-mono text-xs"
               />
-              <p className="text-[0.75rem] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 命中白名单或本机环回地址的流量将自动跳过登录 401 爆破、入口拒绝与单 IP 突发检测。
               </p>
             </div>

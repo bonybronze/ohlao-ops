@@ -238,14 +238,14 @@ export function LocalGroupManagerDialog({
         </DialogHeader>
 
         {!canWrite ? (
-          <p className="rounded-[var(--ui-radius)] border border-warning/35 bg-warning/10 px-3 py-2 text-xs text-warning">
+          <p className="ops-radius border border-warning/35 bg-warning/10 px-3 py-2 text-xs text-warning">
             当前处于只读保护模式，仅支持查看分组列表。
           </p>
         ) : null}
 
         <fieldset
           disabled={!canWrite || saving}
-          className="grid gap-3 rounded-[var(--ui-radius)] border border-border bg-muted/20 p-3 sm:grid-cols-2"
+          className="grid gap-3 ops-radius border border-border bg-muted/20 p-3 sm:grid-cols-2"
         >
           <div className="space-y-1">
             <Label htmlFor="lg-name">分组名称</Label>
@@ -358,7 +358,7 @@ export function LocalGroupManagerDialog({
           </Button>
         </div>
 
-        <div className="max-h-72 overflow-y-auto rounded-[var(--ui-radius)] border border-border">
+        <div className="max-h-72 overflow-y-auto ops-radius border border-border">
           {loading ? (
             <div className="p-4 text-center text-xs text-muted-foreground">加载本地分组…</div>
           ) : filteredGroups.length === 0 ? (
@@ -380,7 +380,7 @@ export function LocalGroupManagerDialog({
                           {boundCount} 账号
                         </Badge>
                       </div>
-                      <div className="truncate text-[11px] text-muted-foreground">
+                      <div className="truncate ops-text-2xs text-muted-foreground">
                         {g.platform || "-"} · ×{g.rate_multiplier} · {g.status || "-"}
                         {g.description ? ` · ${g.description}` : ""}
                       </div>

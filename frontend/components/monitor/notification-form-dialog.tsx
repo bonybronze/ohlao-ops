@@ -642,7 +642,7 @@ export function NotificationFormDialog({
                     </SelectContent>
                   </Select>
                   {isEdit ? (
-                    <p className="text-[0.75rem] text-muted-foreground">推送方式创建后不可修改</p>
+                    <p className="text-xs text-muted-foreground">推送方式创建后不可修改</p>
                   ) : null}
                 </div>
               </div>
@@ -697,7 +697,7 @@ export function NotificationFormDialog({
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium">订阅规则</p>
-                <p className="text-[0.75rem] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   留空 = 收到所有上游的所有事件；添加规则后只收命中的
                 </p>
               </div>
@@ -786,7 +786,7 @@ interface ConfigFieldsProps {
 
 function ConfigFields({ type, cfg, updateCfg, disabled, isEdit }: ConfigFieldsProps) {
   const hint = isEdit ? (
-    <p className="text-[0.75rem] text-muted-foreground">编辑模式下留空保留原值</p>
+    <p className="text-xs text-muted-foreground">编辑模式下留空保留原值</p>
   ) : null
 
   if (type === "telegram") {
@@ -947,9 +947,9 @@ function ConfigFields({ type, cfg, updateCfg, disabled, isEdit }: ConfigFieldsPr
               value={cfg.body_template}
               onChange={(e) => updateCfg({ body_template: e.target.value })}
               disabled={disabled}
-              className="w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-xs outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              className="w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-xs outline-none focus-visible:ring-1 focus-visible:ring-[var(--ops-state-focus)]"
             />
-            <p className="text-[0.75rem] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               支持占位符：<code className="font-mono">{"{{event}}"}</code>、<code className="font-mono">{"{{severity}}"}</code>、<code className="font-mono">{"{{title}}"}</code>、<code className="font-mono">{"{{body}}"}</code>、<code className="font-mono">{"{{source}}"}</code>（已自动 JSON 转义）。
             </p>
           </div>
@@ -1065,7 +1065,7 @@ function ConfigFields({ type, cfg, updateCfg, disabled, isEdit }: ConfigFieldsPr
             disabled={disabled}
             autoComplete="off"
           />
-          <p className="text-[0.75rem] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             只需要填写 Token。还没有？{" "}
             <a
               href="https://www.pushplus.plus/"
@@ -1100,7 +1100,7 @@ function ConfigFields({ type, cfg, updateCfg, disabled, isEdit }: ConfigFieldsPr
             disabled={disabled}
             autoComplete="off"
           />
-          <p className="text-[0.75rem] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             只需要填写 SendKey。还没有？{" "}
             <a
               href="https://sct.ftqq.com/"
@@ -1284,7 +1284,7 @@ function SubRowEditor({
         <div className="flex items-center justify-between gap-2 text-xs">
           <span className="font-medium">选择渠道</span>
           <div className="flex items-center gap-1">
-            <span className="text-[0.75rem] text-muted-foreground">
+            <span className="text-xs text-muted-foreground">
               已选 {selectedChannelCount}/{channels.length}
               {row.active_only ? ` · 使用中 ${selectedActiveCount}` : ""}
             </span>
@@ -1304,7 +1304,7 @@ function SubRowEditor({
         <div className="flex items-center justify-between gap-3 rounded-md border border-border bg-muted/10 px-2.5 py-2">
           <div className="min-w-0">
             <Label htmlFor={activeOnlySwitchId} className="text-xs font-medium text-foreground">仅通知使用中渠道</Label>
-            <p className="mt-0.5 text-[0.75rem] text-muted-foreground">
+            <p className="mt-0.5 text-xs text-muted-foreground">
               使用中以渠道的“监控”开关为准；关闭后不再推送
             </p>
           </div>
@@ -1316,7 +1316,7 @@ function SubRowEditor({
           />
         </div>
         {channels.length === 0 ? (
-          <p className="text-[0.75rem] text-muted-foreground">暂无可选上游渠道</p>
+          <p className="text-xs text-muted-foreground">暂无可选上游渠道</p>
         ) : (
           <div className="min-h-0 overflow-hidden rounded-md border border-border bg-muted/20">
             <div className="grid gap-2 border-b border-border p-2 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
@@ -1375,7 +1375,7 @@ function SubRowEditor({
                 </Button>
               </div>
             </div>
-            <div className="flex items-center justify-between gap-2 px-2 py-1.5 text-[0.75rem] text-muted-foreground">
+            <div className="flex items-center justify-between gap-2 px-2 py-1.5 text-xs text-muted-foreground">
               <span>显示 {filteredChannels.length}/{channels.length}</span>
               <span>
                 监控开 {activeChannelIDs.length}
@@ -1405,7 +1405,7 @@ function SubRowEditor({
                     <label
                       key={c.id}
                       htmlFor={id}
-                      className="flex min-w-0 cursor-pointer items-start gap-2 rounded px-2 py-1.5 text-xs hover:bg-accent"
+                      className="flex min-w-0 cursor-pointer items-start gap-2 rounded px-2 py-1.5 text-xs hover:bg-[var(--ops-state-hover)]"
                     >
                       <Checkbox
                         id={id}
@@ -1416,7 +1416,7 @@ function SubRowEditor({
                       />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium text-foreground">{c.name}</span>
-                        <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[0.75rem] text-muted-foreground">
+                        <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
                           <span className="shrink-0">#{c.id}</span>
                           <span className="shrink-0">{c.type}</span>
                           <span className={isActive ? "shrink-0 text-success" : "shrink-0 text-warning"}>
@@ -1486,7 +1486,7 @@ function SubRowEditor({
               />
               <span>全选事件</span>
             </label>
-            <span className="text-[0.75rem] text-muted-foreground">
+            <span className="text-xs text-muted-foreground">
               已选 {selectedEventCount}/{notificationEventOptions.length}
             </span>
           </div>
@@ -1544,11 +1544,11 @@ function SubRowEditor({
       {showRateGroupFilter && row.mode === "groups" ? (
         <div className="space-y-1.5">
           {row.channel_ids.length === 0 ? (
-            <p className="text-[0.75rem] text-muted-foreground">请先选择上游</p>
+            <p className="text-xs text-muted-foreground">请先选择上游</p>
           ) : rates.loading ? (
-            <p className="text-[0.75rem] text-muted-foreground">加载分组…</p>
+            <p className="text-xs text-muted-foreground">加载分组…</p>
           ) : groupNames.length === 0 ? (
-            <p className="text-[0.75rem] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               所选上游暂未采集到分组数据，先去渠道页"手动刷新倍率"
             </p>
           ) : (
@@ -1562,7 +1562,7 @@ function SubRowEditor({
                   />
                   <span>全选</span>
                 </label>
-                <span className="text-[0.75rem] text-muted-foreground">
+                <span className="text-xs text-muted-foreground">
                   已选 {selectedGroupCount}/{groupNames.length}
                 </span>
               </div>
@@ -1570,7 +1570,7 @@ function SubRowEditor({
                 <div className="space-y-2 p-2">
                   {groupsByChannel.map(({ channelId, channelName, groups }) => (
                     <div key={channelId} className="space-y-1">
-                      <p className="text-[0.75rem] font-medium text-muted-foreground px-1">
+                      <p className="text-xs font-medium text-muted-foreground px-1">
                         {channelName}
                       </p>
                       <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
@@ -1581,7 +1581,7 @@ function SubRowEditor({
                             <label
                               key={name}
                               htmlFor={id}
-                              className="flex cursor-pointer items-center gap-1.5 rounded px-1 py-0.5 text-xs hover:bg-accent/50"
+                              className="flex cursor-pointer items-center gap-1.5 rounded px-1 py-0.5 text-xs hover:bg-[var(--ops-state-hover)]"
                             >
                               <Checkbox
                                 id={id}
@@ -1601,7 +1601,7 @@ function SubRowEditor({
             </div>
           )}
           {row.mode === "groups" && row.groups.length === 0 && row.channel_ids.length > 0 ? (
-            <p className="text-[0.75rem] text-warning">未勾选任何分组，倍率类事件不会命中</p>
+            <p className="text-xs text-warning">未勾选任何分组，倍率类事件不会命中</p>
           ) : null}
         </div>
       ) : null}

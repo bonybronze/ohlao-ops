@@ -377,7 +377,7 @@ export function ChannelKeysTableCard({
   }, [onClearSelection, selectedVisibleItems.length])
 
   return (
-    <Card className="overflow-hidden rounded-[var(--ui-panel-radius)] border-border/70 py-0 shadow-none">
+    <Card className="overflow-hidden ops-panel-radius border-border/70 py-0 shadow-none">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-2.5">
           <SearchInput
@@ -423,7 +423,7 @@ export function ChannelKeysTableCard({
               type="button"
               size="sm"
               variant="outline"
-              className="h-7 gap-1 rounded-[var(--ui-radius)] px-2.5 text-xs"
+              className="h-7 gap-1 ops-radius px-2.5 text-xs"
               disabled={!workspace.can_write || maintenanceBusy !== null || (workspace.summary.missing_group_count ?? 0) === 0}
               title={!workspace.can_write ? workspace.write_disabled_reason || "只读保护" : "为上游有分组但没有 Key 的分组自动补建密钥，并可选一步推送到 Sub2API"}
               onClick={() => void openFillMissingDialog()}
@@ -435,7 +435,7 @@ export function ChannelKeysTableCard({
               type="button"
               size="sm"
               variant="outline"
-              className="h-7 gap-1 rounded-[var(--ui-radius)] px-2.5 text-xs"
+              className="h-7 gap-1 ops-radius px-2.5 text-xs"
               disabled={!workspace.can_write || maintenanceBusy !== null || (workspace.summary.duplicate_group_keys ?? 0) === 0}
               title={!workspace.can_write ? workspace.write_disabled_reason || "只读保护" : "同一上游分组只保留一个优先 Key（已接入且启用优先）"}
               onClick={() => void runKeyMaintenance("dedupe", "同组重复 Key 去重")}
@@ -447,7 +447,7 @@ export function ChannelKeysTableCard({
               type="button"
               size="sm"
               variant="outline"
-              className="h-7 gap-1 rounded-[var(--ui-radius)] border-danger/35 px-2.5 text-xs text-danger hover:bg-danger/10 hover:text-danger"
+              className="h-7 gap-1 ops-radius border-danger/35 px-2.5 text-xs text-danger hover:bg-danger/10 hover:text-danger"
               disabled={!workspace.can_write || maintenanceBusy !== null || (workspace.summary.orphan_group_keys ?? 0) === 0}
               title={!workspace.can_write ? workspace.write_disabled_reason || "只读保护" : "清理上游分组已删除的失效密钥，并停用解绑对应账号"}
               onClick={() => void runKeyMaintenance("cleanup_orphans", "清理失效/孤儿 Key")}
@@ -459,7 +459,7 @@ export function ChannelKeysTableCard({
               type="button"
               size="sm"
               variant="outline"
-              className="h-7 gap-1 rounded-[var(--ui-radius)] px-2.5 text-xs"
+              className="h-7 gap-1 ops-radius px-2.5 text-xs"
               disabled={!workspace.can_write || maintenanceBusy !== null || (workspace.summary.renameable_keys ?? 0) === 0}
               title={!workspace.can_write ? workspace.write_disabled_reason || "只读保护" : "将上游 Key 名称同步为当前分组名，并同步本地账号显示名"}
               onClick={() => void runKeyMaintenance("sync_key_names", "同步 Key 名称")}
@@ -471,7 +471,7 @@ export function ChannelKeysTableCard({
               type="button"
               size="sm"
               variant="outline"
-              className="h-7 gap-1 rounded-[var(--ui-radius)] border-danger/35 px-2.5 text-xs text-danger hover:bg-danger/10 hover:text-danger"
+              className="h-7 gap-1 ops-radius border-danger/35 px-2.5 text-xs text-danger hover:bg-danger/10 hover:text-danger"
               disabled={!workspace.can_write || maintenanceBusy !== null || (workspace.summary.stale_accounts ?? 0) === 0}
               title={!workspace.can_write ? workspace.write_disabled_reason || "只读保护" : "确认后直接从 Sub2API 删除上游 Key 已不存在的 OPS 归属失效账号"}
               onClick={() => void runKeyMaintenance("cleanup_deleted_accounts", "清理失效本地账号")}
@@ -487,7 +487,7 @@ export function ChannelKeysTableCard({
         <div
           role="region"
           aria-label="批量密钥操作栏"
-          className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-2 border-b border-brand/25 bg-brand/[0.06] px-4 py-2 backdrop-blur-xs animate-in fade-in-0 slide-in-from-top-1 duration-150 dark:bg-brand/[0.12]"
+          className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-2 border-b border-brand/25 bg-brand/[0.06] px-4 py-2 backdrop-blur-xs animate-in fade-in-0 slide-in-from-top-1 duration-[var(--ops-dur-fast)] dark:bg-brand/[0.12]"
         >
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="inline-flex items-center rounded-full bg-brand/15 px-2 py-0.5 font-medium text-brand tabular-nums">
@@ -514,7 +514,7 @@ export function ChannelKeysTableCard({
               type="button"
               size="sm"
               variant="outline"
-              className="h-7 gap-1 rounded-[var(--ui-radius)] px-2.5 text-xs"
+              className="h-7 gap-1 ops-radius px-2.5 text-xs"
               disabled={selectedLinkedAccounts.length === 0 || !workspace?.can_write}
               title={
                 !workspace?.can_write
@@ -532,7 +532,7 @@ export function ChannelKeysTableCard({
               type="button"
               size="sm"
               variant="outline"
-              className="h-7 gap-1 rounded-[var(--ui-radius)] border-brand/40 px-2.5 text-xs text-brand hover:bg-brand/10 hover:text-brand"
+              className="h-7 gap-1 ops-radius border-brand/40 px-2.5 text-xs text-brand hover:bg-brand/10 hover:text-brand"
               disabled={selectedUnsyncedItems.length === 0 || !workspace?.can_write}
               title={
                 !workspace?.can_write
@@ -551,7 +551,7 @@ export function ChannelKeysTableCard({
               type="button"
               size="sm"
               variant="outline"
-              className="h-7 gap-1 rounded-[var(--ui-radius)] px-2.5 text-xs"
+              className="h-7 gap-1 ops-radius px-2.5 text-xs"
               disabled={selectedDisabledItems.length === 0}
               onClick={() => onOpenBulkStatus("active")}
             >
@@ -562,7 +562,7 @@ export function ChannelKeysTableCard({
               type="button"
               size="sm"
               variant="outline"
-              className="h-7 gap-1 rounded-[var(--ui-radius)] px-2.5 text-xs"
+              className="h-7 gap-1 ops-radius px-2.5 text-xs"
               disabled={selectedActiveItems.length === 0}
               onClick={() => onOpenBulkStatus("disabled")}
             >
@@ -573,7 +573,7 @@ export function ChannelKeysTableCard({
               type="button"
               size="sm"
               variant="outline"
-              className="h-7 gap-1 rounded-[var(--ui-radius)] border-danger/35 px-2.5 text-xs text-danger hover:bg-danger/10 hover:text-danger"
+              className="h-7 gap-1 ops-radius border-danger/35 px-2.5 text-xs text-danger hover:bg-danger/10 hover:text-danger"
               onClick={onOpenBulkDelete}
             >
               <Trash2 className="size-3" />
@@ -602,7 +602,7 @@ export function ChannelKeysTableCard({
                 </div>
                 <Skeleton className="hidden h-3.5 w-36 sm:block" />
                 <Skeleton className="hidden h-3.5 w-24 md:block" />
-                <Skeleton className="h-6 w-20 rounded-[var(--ui-radius)]" />
+                <Skeleton className="h-6 w-20 ops-radius" />
               </div>
             ))}
           </div>
@@ -699,15 +699,15 @@ export function ChannelKeysTableCard({
                             {formatQuotaAndExpiry(item)}
                           </p>
                           {item.dual_gateway_shared ? (
-                            <p className="truncate text-[11px] font-medium text-warning" title="该 Key 同时挂载到了 Sub2API 和 NewAPI 两个主站，请注意并发限流与额度叠加消耗">
+                            <p className="truncate ops-text-2xs font-medium text-warning" title="该 Key 同时挂载到了 Sub2API 和 NewAPI 两个主站，请注意并发限流与额度叠加消耗">
                               双主站共用 · 注意并发叠加
                             </p>
                           ) : !newAPI && (item.linked_channel_ids?.length ?? 0) > 0 ? (
-                            <p className="truncate text-[11px] text-muted-foreground">
+                            <p className="truncate ops-text-2xs text-muted-foreground">
                               另关联 NewAPI 渠道 {item.linked_channel_ids!.map((id) => `#${id}`).join("/")}
                             </p>
                           ) : newAPI && (item.linked_accounts?.length ?? 0) > 0 ? (
-                            <p className="truncate text-[11px] text-muted-foreground">
+                            <p className="truncate ops-text-2xs text-muted-foreground">
                               另关联 Sub2API 账号 {item.linked_accounts.map((a) => `#${a.id}`).join("/")}
                             </p>
                           ) : null}
@@ -988,7 +988,7 @@ export function ChannelKeysTableCard({
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 text-xs">
-            <div className="flex flex-wrap gap-1.5 rounded-[var(--ui-radius)] border border-border bg-muted/20 p-2.5">
+            <div className="flex flex-wrap gap-1.5 ops-radius border border-border bg-muted/20 p-2.5">
               {fillPreviewGroups.map((g) => (
                 <Badge key={g} variant="outline" className="bg-background font-normal">
                   {g}
@@ -996,10 +996,10 @@ export function ChannelKeysTableCard({
               ))}
             </div>
 
-            <div className="flex items-center justify-between rounded-[var(--ui-radius)] border border-border px-3 py-2">
+            <div className="flex items-center justify-between ops-radius border border-border px-3 py-2">
               <div>
                 <p className="font-medium text-foreground">补建后同时推送到 Sub2API</p>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="ops-text-2xs text-muted-foreground">
                   自动读取新 Key 明文写入我方 Sub2API 并挂载所选分组
                 </p>
               </div>
@@ -1007,7 +1007,7 @@ export function ChannelKeysTableCard({
             </div>
 
             {fillPushSub2 ? (
-              <div className="space-y-3 rounded-[var(--ui-radius)] border border-border bg-muted/15 p-3">
+              <div className="space-y-3 ops-radius border border-border bg-muted/15 p-3">
                 <div className="space-y-1">
                   <Label htmlFor="fill-sub2-platform">目标平台</Label>
                   <Select
@@ -1047,14 +1047,14 @@ export function ChannelKeysTableCard({
                       }}
                     />
                   </div>
-                  <div className="grid max-h-36 grid-cols-2 gap-1.5 overflow-y-auto rounded-[var(--ui-radius)] border border-border bg-background p-2">
+                  <div className="grid max-h-36 grid-cols-2 gap-1.5 overflow-y-auto ops-radius border border-border bg-background p-2">
                     {fillCandidateGroups.length === 0 ? (
                       <span className="col-span-2 py-2 text-center text-muted-foreground">
                         暂无可选分组，可点上方「新建本地分组」
                       </span>
                     ) : (
                       fillCandidateGroups.map((g) => (
-                        <label key={g.id} className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 hover:bg-muted/50">
+                        <label key={g.id} className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 hover:bg-[var(--ops-state-hover)]">
                           <Checkbox
                             checked={fillGroupIDs.includes(g.id)}
                             onCheckedChange={(v) =>
@@ -1073,8 +1073,8 @@ export function ChannelKeysTableCard({
                   </div>
                 </div>
 
-                <details className="rounded-[var(--ui-radius)] border border-border/75 bg-background/60 px-2.5 py-2">
-                  <summary className="cursor-pointer select-none text-[11px] font-medium text-muted-foreground hover:text-foreground">
+                <details className="ops-radius border border-border/75 bg-background/60 px-2.5 py-2">
+                  <summary className="cursor-pointer select-none ops-text-2xs font-medium text-muted-foreground hover:text-foreground">
                     高级参数：并发 {fillConcurrency} · 优先级 {fillPriority} · {fillBaseURL.trim() ? `Base URL ${fillBaseURL.trim()}` : "Base URL 自动继承"}
                   </summary>
                   <div className="mt-2.5 space-y-2.5 border-t border-border/60 pt-2.5">
@@ -1111,7 +1111,7 @@ export function ChannelKeysTableCard({
                         />
                       </div>
                     </div>
-                    <label className="flex cursor-pointer items-center gap-2 text-[11px] text-muted-foreground">
+                    <label className="flex cursor-pointer items-center gap-2 ops-text-2xs text-muted-foreground">
                       <Checkbox
                         checked={fillConfirmMixed}
                         onCheckedChange={(v) => setFillConfirmMixed(v === true)}

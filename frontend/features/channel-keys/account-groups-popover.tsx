@@ -101,7 +101,7 @@ export function AccountGroupsPopover({
           type="button"
           size="sm"
           variant="outline"
-          className="h-7 gap-1 rounded-[var(--ui-radius)] px-2 text-xs"
+          className="h-7 gap-1 ops-radius px-2 text-xs"
           aria-label="管理分组"
           disabled={!canWrite}
           title={canWrite ? "快速勾选或取消我方 Sub2API 分组" : writeDisabledReason || "当前只读模式"}
@@ -138,8 +138,8 @@ export function AccountGroupsPopover({
                   <label
                     key={g.id}
                     className={cn(
-                      "flex cursor-pointer items-center justify-between gap-2 rounded-[var(--ui-radius)] border px-2 py-1.5 text-xs transition-colors",
-                      checked ? "border-brand/40 bg-brand/8" : "border-transparent hover:bg-muted/60",
+                      "flex cursor-pointer items-center justify-between gap-2 ops-radius border px-2 py-1.5 text-xs transition-colors",
+                      checked ? "border-brand/40 bg-brand/8" : "border-transparent hover:bg-[var(--ops-state-hover)]",
                     )}
                   >
                     <span className="flex min-w-0 items-center gap-2">
@@ -164,7 +164,7 @@ export function AccountGroupsPopover({
             </p>
           ) : null}
           {mixedConflictMsg ? (
-            <div className="space-y-1.5 rounded-[var(--ui-radius)] border border-warning/40 bg-warning/10 p-2 text-xs text-warning">
+            <div className="space-y-1.5 ops-radius border border-warning/40 bg-warning/10 p-2 text-xs text-warning">
               <p className="font-medium">{mixedConflictMsg}</p>
               <Button
                 type="button"

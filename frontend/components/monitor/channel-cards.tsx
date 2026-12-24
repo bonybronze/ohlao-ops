@@ -314,8 +314,8 @@ const statusMap: Record<Status, { label: string; cls: string }> = {
 
 function StatTile({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex min-h-15 min-w-0 flex-col justify-between gap-1.5 rounded-[var(--ui-radius)] bg-muted/45 px-2.5 py-2 dark:bg-muted/25">
-      <span className="text-[0.6875rem] font-medium leading-none text-muted-foreground">{label}</span>
+    <div className="flex min-h-15 min-w-0 flex-col justify-between gap-1.5 ops-radius bg-muted/45 px-2.5 py-2 dark:bg-muted/25">
+      <span className="ops-text-2xs font-medium leading-none text-muted-foreground">{label}</span>
       <div className="min-w-0 break-all text-[0.8125rem] font-semibold leading-tight tabular-nums text-foreground">
         {children}
       </div>
@@ -373,7 +373,7 @@ const InlineRates = memo(function InlineRates({ channelID }: { channelID: number
   return (
     <div className="mt-3 border-t border-border pt-2.5">
       <div className="mb-1.5 flex items-center justify-between gap-2">
-        <p className="text-[0.75rem] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           {rates.length} 个分组
         </p>
         {hasOverflow ? (
@@ -382,12 +382,12 @@ const InlineRates = memo(function InlineRates({ channelID }: { channelID: number
               <button
                 type="button"
                 aria-expanded={popoverOpen}
-                className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[0.75rem] text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+                className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-[var(--ops-state-hover)] hover:text-foreground"
               >
                 {popoverOpen ? "收起" : "全部"}
                 <ChevronDown
                   className={cn(
-                    "size-3 transition-transform duration-200",
+                    "size-3 transition-transform duration-[var(--ops-dur-normal)]",
                     popoverOpen && "rotate-180",
                   )}
                 />
@@ -398,7 +398,7 @@ const InlineRates = memo(function InlineRates({ channelID }: { channelID: number
                 <span className="text-xs font-semibold text-foreground">
                   分组倍率列表（共 {rates.length} 个）
                 </span>
-                <span className="text-[0.75rem] text-muted-foreground">按倍率升序</span>
+                <span className="text-xs text-muted-foreground">按倍率升序</span>
               </div>
               <div className="max-h-64 overflow-y-auto overscroll-contain pr-1">
                 <div className="flex flex-wrap gap-1">
@@ -411,7 +411,7 @@ const InlineRates = memo(function InlineRates({ channelID }: { channelID: number
                             : `${r.model_name} · 更新于 ${relativeTime(r.last_seen_at)}`
                         }
                         className={cn(
-                          "inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[0.75rem] ring-1 ring-inset",
+                          "inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs ring-1 ring-inset",
                           ratioTone(r.ratio),
                         )}
                       >
@@ -442,7 +442,7 @@ const InlineRates = memo(function InlineRates({ channelID }: { channelID: number
                   : `${r.model_name} · 更新于 ${relativeTime(r.last_seen_at)}`
               }
               className={cn(
-                "inline-flex cursor-default items-center gap-1 rounded px-1.5 py-0.5 text-[0.75rem] ring-1 ring-inset transition-colors hover:bg-muted/60",
+                "inline-flex cursor-default items-center gap-1 rounded px-1.5 py-0.5 text-xs ring-1 ring-inset transition-colors hover:bg-[var(--ops-state-hover)]",
                 ratioTone(r.ratio),
               )}
             >
@@ -732,9 +732,9 @@ function SyncProgressStrip({ state }: { state: ChannelSyncState }) {
       className={cn(
         "mt-3 rounded-lg border border-border bg-muted/30 px-3 py-2.5",
         // 入场：上方滑入 + 淡入
-        "animate-in fade-in slide-in-from-top-1 duration-300",
+        "animate-in fade-in slide-in-from-top-1 duration-[var(--ops-dur-slow)]",
         // 出场：和 scheduleHide 里的 500ms 对齐
-        "transition-[width,opacity] duration-500 ease-out",
+        "transition-[width,opacity] duration-[var(--ops-dur-slower)] ease-out",
         state.fading ? "-translate-y-0.5 opacity-0" : "opacity-100",
       )}
     >
@@ -755,12 +755,12 @@ function SyncProgressStrip({ state }: { state: ChannelSyncState }) {
             return (
               <li
                 key={ev.stage}
-                className="flex items-start gap-2 text-xs animate-in fade-in duration-200"
+                className="flex items-start gap-2 text-xs animate-in fade-in duration-[var(--ops-dur-normal)]"
               >
                 <Icon
                   className={cn("size-3.5 shrink-0", tone, running && "animate-spin")}
                 />
-                <span className="w-9 shrink-0 text-[0.75rem] text-muted-foreground">
+                <span className="w-9 shrink-0 text-xs text-muted-foreground">
                   {stageLabel[ev.stage]}
                 </span>
                 <div className="min-w-0 flex-1 overflow-x-auto">
@@ -970,7 +970,7 @@ export function ChannelCards({
   const rangeEnd = showAll ? filteredTotal : Math.min(filteredTotal, currentPage * pageSize)
   const hasActiveFilter = Boolean(searchQuery.trim()) || quickFilter !== "all"
 
-  // 成功后自动消失需要的两段定时器：先 5s 显示，再 500ms 过渡（与 strip 的 transition-opacity duration-500 对齐）。
+  // 成功后自动消失需要的两段定时器：先 5s 显示，再 500ms 过渡（与 strip 的 transition-opacity duration-[var(--ops-dur-slower)] 对齐）。
   const hideTimers = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map())
 
   useEffect(() => {
@@ -1389,7 +1389,7 @@ export function ChannelCards({
             <Button
               variant="outline"
               size="sm"
-              className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+              className="h-8 gap-1.5 ops-radius text-xs"
               disabled={anySyncRunning || !(channels ?? []).some((channel) => channel.monitor_enabled)}
               onClick={() => void startBulkSync()}
             >
@@ -1399,7 +1399,7 @@ export function ChannelCards({
             <Button
               variant="outline"
               size="sm"
-              className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+              className="h-8 gap-1.5 ops-radius text-xs"
               disabled={channelsLoading || totalChannels === 0}
               onClick={() => setGroupsOpen(true)}
             >
@@ -1409,7 +1409,7 @@ export function ChannelCards({
             <Button
               variant="outline"
               size="sm"
-              className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+              className="h-8 gap-1.5 ops-radius text-xs"
               onClick={() => setQuickBootstrapOpen(true)}
             >
               <Wand2 className="size-3.5" />
@@ -1417,7 +1417,7 @@ export function ChannelCards({
             </Button>
             <Button
               size="sm"
-              className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+              className="h-8 gap-1.5 ops-radius text-xs"
               onClick={() => {
                 setEditing(null)
                 setCreating(true)
@@ -1430,14 +1430,14 @@ export function ChannelCards({
         }
       />
 
-      {channelsError ? <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--ui-radius)] border border-danger/30 bg-danger/5 px-3 py-2 text-xs text-danger"><span>{channels ? "刷新失败，保留上次渠道数据。" : "渠道读取失败。"}{channelsError}</span><Button variant="outline" size="sm" onClick={() => void triggerLocalRefresh()} disabled={manualRefreshing}>重试</Button></div> : null}
+      {channelsError ? <div role="alert" className="flex flex-wrap items-center justify-between gap-2 ops-radius border border-danger/30 bg-danger/5 px-3 py-2 text-xs text-danger"><span>{channels ? "刷新失败，保留上次渠道数据。" : "渠道读取失败。"}{channelsError}</span><Button variant="outline" size="sm" onClick={() => void triggerLocalRefresh()} disabled={manualRefreshing}>重试</Button></div> : null}
       {channelsLoading && !channels ? (
         <div aria-busy="true" className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] gap-3">
           <span className="sr-only">正在读取渠道</span>
           {[0, 1].map((item) => <Card key={item} className="gap-3 p-3"><Skeleton className="h-5 w-1/2" /><div className="grid grid-cols-2 gap-2">{[0, 1, 2, 3].map((tile) => <Skeleton key={tile} className="h-16" />)}</div><Skeleton className="h-16" /><Skeleton className="h-8" /></Card>)}
         </div>
       ) : !channels ? null : totalChannels === 0 ? (
-        <div className="rounded-[var(--ui-panel-radius)] border border-dashed border-border px-4 py-10 text-center">
+        <div className="ops-panel-radius border border-dashed border-border px-4 py-10 text-center">
           <p className="text-sm text-muted-foreground">
             {effectiveIsMainScope
               ? "还没有任何渠道。"
@@ -1451,7 +1451,7 @@ export function ChannelCards({
           <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
             <Button
               size="sm"
-              className="gap-1.5 rounded-[var(--ui-radius)]"
+              className="gap-1.5 ops-radius"
               onClick={() => setQuickBootstrapOpen(true)}
             >
               <Wand2 className="size-3.5" />
@@ -1460,7 +1460,7 @@ export function ChannelCards({
             <Button
               size="sm"
               variant="outline"
-              className="gap-1.5 rounded-[var(--ui-radius)]"
+              className="gap-1.5 ops-radius"
               onClick={() => {
                 setEditing(null)
                 setCreating(true)
@@ -1473,7 +1473,7 @@ export function ChannelCards({
         </div>
       ) : (
         <div className="flex flex-1 flex-col gap-3">
-          <div className="ops-surface flex flex-col gap-2 rounded-[var(--ui-panel-radius)] border px-3 py-2.5 2xl:flex-row 2xl:items-center 2xl:justify-between">
+          <div className="ops-surface flex flex-col gap-2 ops-panel-radius border px-3 py-2.5 2xl:flex-row 2xl:items-center 2xl:justify-between">
             <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="渠道状态筛选">
               {([
                 { key: "all", label: "全部" },
@@ -1495,10 +1495,10 @@ export function ChannelCards({
                       setPage(1)
                     }}
                     className={cn(
-                      "inline-flex cursor-pointer items-center gap-1 rounded-[var(--ops-badge-radius,6px)] border px-2 py-1 text-xs font-medium transition-colors",
+                      "inline-flex cursor-pointer items-center gap-1 ops-badge-radius border px-2 py-1 text-xs font-medium transition-colors",
                       active
                         ? "border-brand/50 bg-brand/12 text-brand"
-                        : "border-border/80 bg-background text-muted-foreground hover:border-border hover:text-foreground",
+                        : "border-border/80 bg-background text-muted-foreground hover:border-[var(--ops-state-hover-border)] hover:text-foreground",
                     )}
                   >
                     <span>{item.label}</span>
@@ -1519,7 +1519,7 @@ export function ChannelCards({
                 className="w-full min-w-[180px] flex-1 sm:w-52 sm:flex-none"
               />
               <Select value={sortMode} onValueChange={(v) => changeSortMode(v as ChannelSortMode)}>
-                <SelectTrigger size="sm" aria-label="渠道排序方式" className="h-8 min-w-36 shrink-0 rounded-[var(--ui-radius)] bg-background text-xs">
+                <SelectTrigger size="sm" aria-label="渠道排序方式" className="h-8 min-w-36 shrink-0 ops-radius bg-background text-xs">
                   <ArrowUpDown className="mr-1 size-3.5 text-muted-foreground" />
                   <SelectValue />
                 </SelectTrigger>
@@ -1552,7 +1552,7 @@ export function ChannelCards({
           </div>
 
           {hiddenCreatedNotice ? (
-            <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--ui-radius)] border border-brand/35 bg-brand/5 px-3 py-2 text-xs">
+            <div role="status" className="flex flex-wrap items-center justify-between gap-2 ops-radius border border-brand/35 bg-brand/5 px-3 py-2 text-xs">
               <span>
                 已新增渠道「<strong className="font-medium text-foreground">{hiddenCreatedNotice.name}</strong>」，因当前{hiddenCreatedNotice.reason}暂未显示。
               </span>
@@ -1586,7 +1586,7 @@ export function ChannelCards({
           ) : null}
 
           {filteredTotal === 0 ? (
-            <div className="rounded-[var(--ui-panel-radius)] border border-dashed border-border px-4 py-10 text-center">
+            <div className="ops-panel-radius border border-dashed border-border px-4 py-10 text-center">
               <p className="text-sm text-muted-foreground">当前筛选条件下没有匹配的渠道。</p>
               <Button
                 type="button"
@@ -1641,7 +1641,7 @@ export function ChannelCards({
                   onPageChange={setPage}
                   onPageSizeChange={changePageSize}
                   itemLabel="个渠道"
-                  className="ops-surface rounded-[var(--ui-panel-radius)] border px-3 py-2"
+                  className="ops-surface ops-panel-radius border px-3 py-2"
                 />
               </div>
             </>
@@ -1823,31 +1823,31 @@ const ChannelCardItem = memo(function ChannelCardItem({
         <div className="col-span-2 row-start-2 flex min-w-0 flex-wrap items-center gap-1">
           <span
             className={cn(
-              "inline-flex items-center rounded px-1.5 py-0.5 text-[0.75rem] font-medium ring-1 ring-inset",
+              "inline-flex items-center rounded px-1.5 py-0.5 text-xs font-medium ring-1 ring-inset",
               typeBadgeClass,
             )}
           >
             {channelTypeLabel(c.type)}
           </span>
           {!c.monitor_enabled ? (
-            <span className="inline-flex items-center rounded bg-warning/10 px-1.5 py-0.5 text-[0.75rem] font-medium text-warning ring-1 ring-inset ring-warning/20">
+            <span className="inline-flex items-center rounded bg-warning/10 px-1.5 py-0.5 text-xs font-medium text-warning ring-1 ring-inset ring-warning/20">
               {"已暂停"}
             </span>
           ) : null}
           {isLowBalance(c) ? (
-            <span className="inline-flex items-center rounded bg-warning/10 px-1.5 py-0.5 text-[0.75rem] font-medium text-warning ring-1 ring-inset ring-warning/20">
+            <span className="inline-flex items-center rounded bg-warning/10 px-1.5 py-0.5 text-xs font-medium text-warning ring-1 ring-inset ring-warning/20">
               余额不足
             </span>
           ) : null}
           {changedToday && c.monitor_enabled && !c.last_error ? (
-            <span className="inline-flex items-center rounded bg-brand/10 px-1.5 py-0.5 text-[0.75rem] font-medium text-brand ring-1 ring-inset ring-brand/20">
+            <span className="inline-flex items-center rounded bg-brand/10 px-1.5 py-0.5 text-xs font-medium text-brand ring-1 ring-inset ring-brand/20">
               今日变价
             </span>
           ) : null}
           {c.monitor_enabled && activeDupWarnings.length > 0 ? (
             <Tooltip delayDuration={150}>
               <TooltipTrigger asChild>
-                <span className="inline-flex items-center rounded bg-warning/15 px-1.5 py-0.5 text-[0.75rem] font-medium text-warning ring-1 ring-inset ring-warning/30">
+                <span className="inline-flex items-center rounded bg-warning/15 px-1.5 py-0.5 text-xs font-medium text-warning ring-1 ring-inset ring-warning/30">
                   {activeDupWarnings.some((w) => w.level === "confirmed") ? "重复钱包监控" : "可能同钱包"}
                 </span>
               </TooltipTrigger>
@@ -1858,7 +1858,7 @@ const ChannelCardItem = memo(function ChannelCardItem({
           ) : null}
         </div>
         <div className="col-start-2 row-start-1 flex shrink-0 items-center gap-1.5">
-          <div className="text-right text-[0.75rem] leading-4 text-muted-foreground">
+          <div className="text-right text-xs leading-4 text-muted-foreground">
             <p>{relativeTime(c.last_balance_at ?? c.updated_at)}</p>
           </div>
           <Tooltip delayDuration={150}>
@@ -1940,7 +1940,7 @@ const ChannelCardItem = memo(function ChannelCardItem({
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             <Tooltip delayDuration={150}>
               <TooltipTrigger asChild>
-                <span tabIndex={0} className="break-all rounded-sm text-[0.75rem] font-medium text-foreground outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring">
+                <span tabIndex={0} className="break-all rounded-sm text-xs font-medium text-foreground outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring">
                   {c.balance_threshold > 0 ? money(c.balance_threshold) : "未设置"}
                 </span>
               </TooltipTrigger>
@@ -1950,8 +1950,8 @@ const ChannelCardItem = memo(function ChannelCardItem({
                   : "未开启低余额通知"}
               </TooltipContent>
             </Tooltip>
-            <span className="text-[0.75rem] text-muted-foreground">/</span>
-            <span className={cn("inline-flex shrink-0 items-center rounded-[4px] px-1.5 py-0.5 text-[0.6875rem] font-medium ring-1 ring-inset", meta.cls)}>
+            <span className="text-xs text-muted-foreground">/</span>
+            <span className={cn("inline-flex shrink-0 items-center rounded px-1.5 py-0.5 ops-text-2xs font-medium ring-1 ring-inset", meta.cls)}>
               {meta.label}
             </span>
           </div>
@@ -1962,7 +1962,7 @@ const ChannelCardItem = memo(function ChannelCardItem({
             <div className="flex items-start justify-between gap-1.5">
               <p
                 className={cn(
-                  "min-w-0 flex-1 break-words text-[0.75rem] leading-4 text-danger",
+                  "min-w-0 flex-1 break-words text-xs leading-4 text-danger",
                   errorExpanded ? "max-h-28 overflow-y-auto whitespace-pre-wrap pr-1" : "line-clamp-1",
                 )}
                 title={c.last_error}

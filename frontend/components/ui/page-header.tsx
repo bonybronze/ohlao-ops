@@ -48,12 +48,12 @@ export function PageHeader({
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="flex min-w-0 items-center gap-2.5">
           {icon ? (
-            <span className="flex size-7.5 shrink-0 items-center justify-center rounded-[min(var(--ui-radius),8px)] border border-border/80 bg-card text-brand shadow-[var(--ops-shadow-control)]">
+            <span className="flex size-7.5 shrink-0 items-center justify-center rounded-[min(var(--ui-radius),8px)] border border-border/80 bg-card text-brand ops-shadow-control">
               {icon}
             </span>
           ) : null}
           <div className="min-w-0">
-            <h2 className="truncate text-[1rem] font-semibold tracking-[-0.02em] text-foreground">{title}</h2>
+            <h2 className="truncate text-base font-semibold tracking-[-0.02em] text-foreground">{title}</h2>
             {description ? (
               <p className="mt-0.5 truncate text-xs text-muted-foreground">{description}</p>
             ) : null}

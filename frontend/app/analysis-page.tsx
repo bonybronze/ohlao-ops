@@ -328,7 +328,7 @@ export default function AnalysisPage() {
           type="button"
           variant="outline"
           size="sm"
-          className="h-7 rounded-[var(--ui-radius)] px-2 text-xs"
+          className="h-7 ops-radius px-2 text-xs"
           onClick={rateMonitor.forceRefetch}
           disabled={rateMonitor.refreshing}
         >
@@ -389,7 +389,7 @@ export default function AnalysisPage() {
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-8 gap-1.5 rounded-[var(--ui-radius)]"
+                className="h-8 gap-1.5 ops-radius"
                 onClick={() => void exportHistoryExcel()}
                 disabled={(historySnapshot?.items?.length ?? 0) === 0 || historyLoading}
               >
@@ -397,7 +397,7 @@ export default function AnalysisPage() {
                 导出 Excel
               </Button>
             ) : null}
-            <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)]">
+            <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 ops-radius">
               <Link to="/ledger">
                 <ReceiptText className="size-3.5" />
                 前往财务核账
@@ -412,12 +412,12 @@ export default function AnalysisPage() {
       {/* 双轨一体发丝账本：左右严格同基线对齐，融合 Liquid Glass 晶透层与精密财务排版 */}
       <section
         aria-label="双轨经营对照"
-        className="ops-surface grid grid-cols-1 divide-y divide-border/75 overflow-hidden rounded-[var(--ui-panel-radius)] border lg:grid-cols-2 lg:divide-x lg:divide-y-0"
+        className="ops-surface grid grid-cols-1 divide-y divide-border/75 overflow-hidden ops-panel-radius border lg:grid-cols-2 lg:divide-x lg:divide-y-0"
       >
         <div className="flex flex-col gap-5 p-5">
           <div className="flex min-h-[24px] items-center justify-between gap-2">
             <h3 className="text-[13px] font-medium tracking-[-0.01em] text-foreground">消耗核算口径</h3>
-            <span className="font-mono text-[11px] text-muted-foreground">
+            <span className="font-mono ops-text-2xs text-muted-foreground">
               {analysisRange === "today" ? "实时估值" : "已结账本"}
             </span>
           </div>
@@ -428,7 +428,7 @@ export default function AnalysisPage() {
               <p className="mt-1.5 font-mono text-[1.4rem] font-medium leading-none tracking-[-0.03em] text-foreground tabular-nums">
                 {accrualReady ? <RollingNumber value={money(accrualRevenue, { precise: true })} /> : "—"}
               </p>
-              <p className="mt-1.5 truncate text-[11px] text-muted-foreground">
+              <p className="mt-1.5 truncate ops-text-2xs text-muted-foreground">
                 外部客户按量计费
               </p>
             </div>
@@ -437,7 +437,7 @@ export default function AnalysisPage() {
               <p className="mt-1.5 font-mono text-[1.4rem] font-medium leading-none tracking-[-0.03em] text-foreground tabular-nums">
                 {accrualReady ? <RollingNumber value={money(accrualCost, { precise: true })} /> : "—"}
               </p>
-              <p className="mt-1.5 truncate text-[11px] text-muted-foreground">
+              <p className="mt-1.5 truncate ops-text-2xs text-muted-foreground">
                 {analysisRange === "today" ? "上游渠道实时扣减" : "渠道采购与外购合计"}
               </p>
             </div>
@@ -452,9 +452,9 @@ export default function AnalysisPage() {
                 {accrualReady ? <RollingNumber value={money(accrualProfit, { precise: true })} /> : "—"}
               </p>
               {costNotice ? (
-                <p className="mt-1.5 text-[11px] text-warning">{costNotice}</p>
+                <p className="mt-1.5 ops-text-2xs text-warning">{costNotice}</p>
               ) : accrualMarginRate != null ? (
-                <p className="mt-1.5 truncate font-mono text-[11px] text-muted-foreground tabular-nums">
+                <p className="mt-1.5 truncate font-mono ops-text-2xs text-muted-foreground tabular-nums">
                   毛利率 {percentText(accrualMarginRate)}
                 </p>
               ) : null}
@@ -475,19 +475,19 @@ export default function AnalysisPage() {
                   >
                     <span
                       className={cn(
-                        "h-full rounded-full transition-[width] duration-300 ease-out",
+                        "h-full rounded-full transition-[width] duration-[var(--ops-dur-slow)] ease-out",
                         accrualProfit < 0 ? "bg-danger/85" : "bg-muted-foreground/45",
                       )}
                       style={{ width: `${costPct}%` }}
                     />
                     {profitPct > 0 ? (
                       <span
-                        className="h-full rounded-full bg-success/85 transition-[width] duration-300 ease-out"
+                        className="h-full rounded-full bg-success/85 transition-[width] duration-[var(--ops-dur-slow)] ease-out"
                         style={{ width: `${profitPct}%` }}
                       />
                     ) : null}
                   </div>
-                  <div className="flex items-center justify-between font-mono text-[11px] text-muted-foreground tabular-nums">
+                  <div className="flex items-center justify-between font-mono ops-text-2xs text-muted-foreground tabular-nums">
                     <span className="inline-flex items-baseline gap-1">
                       <span>成本占营收</span>
                       <RollingNumber value={`${costPct.toFixed(1)}%`} className="text-foreground" />
@@ -510,7 +510,7 @@ export default function AnalysisPage() {
                 <div className="flex h-[3px] w-full overflow-hidden rounded-full bg-muted/55" aria-hidden="true">
                   <span className="h-full w-full rounded-full bg-warning/35" />
                 </div>
-                <div className="flex items-center justify-between font-mono text-[11px] text-muted-foreground tabular-nums">
+                <div className="flex items-center justify-between font-mono ops-text-2xs text-muted-foreground tabular-nums">
                   <span>待全部渠道补采后计算完整成本占比</span>
                   <span className="text-warning">实时校验中</span>
                 </div>
@@ -518,7 +518,7 @@ export default function AnalysisPage() {
             ) : accrualReady ? (
               <div className="space-y-2">
                 <div className="flex h-[3px] w-full overflow-hidden rounded-full bg-muted/55" aria-hidden="true" />
-                <div className="flex items-center justify-between font-mono text-[11px] text-muted-foreground tabular-nums">
+                <div className="flex items-center justify-between font-mono ops-text-2xs text-muted-foreground tabular-nums">
                   <span>当前时段暂无客户按量扣费</span>
                   <span>等待请求产生</span>
                 </div>
@@ -531,7 +531,7 @@ export default function AnalysisPage() {
                   <dt className="text-muted-foreground">上游渠道扣减</dt>
                   <dd className="flex items-baseline gap-2 font-mono tabular-nums">
                     <span className="font-medium text-foreground">{money(accrualChannelCost)}</span>
-                    <span className="text-[11px] text-muted-foreground">
+                    <span className="ops-text-2xs text-muted-foreground">
                       {!costNotice && accrualRevenue > 0
                         ? `占营收 ${((accrualChannelCost / accrualRevenue) * 100).toFixed(1)}%`
                         : analysisRange === "today"
@@ -546,7 +546,7 @@ export default function AnalysisPage() {
                     <span className={cn("font-medium", accrualExternalCost == null ? "text-muted-foreground" : "text-foreground")}>
                       {accrualExternalCost == null ? "实时口径不含" : money(accrualExternalCost)}
                     </span>
-                    <span className="text-[11px] text-muted-foreground">
+                    <span className="ops-text-2xs text-muted-foreground">
                       {accrualExternalCost == null
                         ? "日结账本计入"
                         : accrualRevenue > 0
@@ -559,7 +559,7 @@ export default function AnalysisPage() {
                   <dt className="text-muted-foreground">管理员内部用量</dt>
                   <dd className="flex items-baseline gap-2 font-mono tabular-nums">
                     <span className="font-medium text-foreground">{money(accrualAdminUsage)}</span>
-                    <span className="text-[11px] text-muted-foreground">
+                    <span className="ops-text-2xs text-muted-foreground">
                       {accrualRequests > 0 ? `${accrualRequests.toLocaleString()} 次客户请求` : "独立于客户收入"}
                     </span>
                   </dd>
@@ -567,7 +567,7 @@ export default function AnalysisPage() {
               </dl>
             ) : null}
 
-            <div className="mt-auto grid grid-cols-2 divide-x divide-border/55 rounded-[var(--ui-radius)] border border-border/60 bg-muted/20 py-2.5 text-[11px]">
+            <div className="mt-auto grid grid-cols-2 divide-x divide-border/55 ops-radius border border-border/60 bg-muted/20 py-2.5 ops-text-2xs">
               <div className="px-3">
                 <p className="text-muted-foreground">核算口径</p>
                 <p className="mt-0.5 font-medium text-foreground">
@@ -605,10 +605,10 @@ export default function AnalysisPage() {
                     aria-pressed={active}
                     onClick={() => toggleCashflowInclusion(toggle.key)}
                     className={cn(
-                      "ops-tactile-chip rounded-[var(--ui-radius)] border px-2 py-0.5 text-[11px] font-medium transition-colors",
+                      "ops-tactile-chip ops-radius border px-2 py-0.5 ops-text-2xs font-medium transition-colors",
                       active
                         ? "border-brand/35 bg-brand/12 text-brand"
-                        : "border-border/75 bg-transparent text-muted-foreground hover:border-brand/25 hover:text-foreground",
+                        : "border-border/75 bg-transparent text-muted-foreground hover:border-[var(--ops-state-hover-border)] hover:text-foreground",
                     )}
                   >
                     {toggle.label}
@@ -616,7 +616,7 @@ export default function AnalysisPage() {
                 )
               })}
               {cashflowData == null || !cashflowData.sub2api_connected ? (
-                <span className="ml-1 font-mono text-[11px] text-muted-foreground">
+                <span className="ml-1 font-mono ops-text-2xs text-muted-foreground">
                   {cashflowData == null ? (cashflow.loading ? "加载中" : "待刷新") : "未连 Sub2API"}
                 </span>
               ) : null}
@@ -630,7 +630,7 @@ export default function AnalysisPage() {
                 {cashflowData ? <RollingNumber value={money(effectiveCashIn, { precise: true })} /> : "—"}
               </p>
               {cashflowData ? (
-                <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
+                <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono ops-text-2xs text-muted-foreground tabular-nums">
                   <span className="whitespace-nowrap">余额 {money(cashflowData.cash_in?.balance_recharge_revenue ?? 0)}</span>
                   <span className="whitespace-nowrap">订阅 {money(cashflowData.cash_in?.subscription_revenue ?? 0)}</span>
                 </p>
@@ -643,7 +643,7 @@ export default function AnalysisPage() {
               </p>
               {cashflowData ? (
                 <p
-                  className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] text-muted-foreground tabular-nums"
+                  className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono ops-text-2xs text-muted-foreground tabular-nums"
                   title={
                     cashflowChannels.length > 0
                       ? `${cashflowChannels.map((ch) => `${ch.channel_name} ${money(ch.discounted_paid)}`).join(" / ")}${
@@ -667,13 +667,13 @@ export default function AnalysisPage() {
               <p
                 className={cn(
                   "mt-1.5 font-mono text-[1.4rem] font-medium leading-none tracking-[-0.03em] tabular-nums",
-                  effectiveNetCashflow < 0 ? "text-danger" : "text-emerald-600 dark:text-emerald-400",
+                  effectiveNetCashflow < 0 ? "text-danger" : "text-success ",
                 )}
               >
                 {cashflowData ? <RollingNumber value={money(effectiveNetCashflow, { precise: true })} /> : "—"}
               </p>
               {cashflowData ? (
-                <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
+                <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono ops-text-2xs text-muted-foreground tabular-nums">
                   <span className="whitespace-nowrap">{effectiveCashInOrders} 笔入账</span>
                   <span className="whitespace-nowrap">{cashflowData.cash_out?.recharge_records ?? 0} 笔充值</span>
                 </p>
@@ -735,7 +735,7 @@ export default function AnalysisPage() {
                 ]
                 return <UiWaterfallBridge steps={waterfallSteps} ariaLabel="现金收支递进瀑布桥" heightClass="h-[146px]" />
               })()}
-              <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 font-mono text-[11px] text-muted-foreground tabular-nums">
+              <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 font-mono ops-text-2xs text-muted-foreground tabular-nums">
                 <span className="whitespace-nowrap">在线支付 {money(onlineRevenue)}（{onlineOrders} 笔）</span>
                 <span className={cn("whitespace-nowrap", cashflowInclusions.includeCDK ? "text-foreground" : "opacity-55")}>
                   CDK 兑换 {money(cdkRevenue)}（{cdkOrders} 笔）{cashflowInclusions.includeCDK ? "" : "未计入"}
@@ -767,12 +767,12 @@ export default function AnalysisPage() {
       ) : (
         <div className="space-y-4">
           {historyError ? (
-            <div role="alert" className="rounded-[var(--ui-radius)] border border-danger/30 bg-danger/5 px-3 py-2 text-xs text-danger">
+            <div role="alert" className="ops-radius border border-danger/30 bg-danger/5 px-3 py-2 text-xs text-danger">
               {historyError}
             </div>
           ) : null}
 
-          <div className="grid grid-cols-2 divide-x divide-y divide-border/65 overflow-hidden rounded-[var(--ui-panel-radius)] border border-border/75 bg-muted/25 lg:grid-cols-5 lg:divide-y-0">
+          <div className="grid grid-cols-2 divide-x divide-y divide-border/65 overflow-hidden ops-panel-radius border border-border/75 bg-muted/25 lg:grid-cols-5 lg:divide-y-0">
             {[
               {
                 label: "已结账天数",
@@ -816,10 +816,10 @@ export default function AnalysisPage() {
                 tabIndex={item.onClick ? 0 : undefined}
                 className={cn(
                   "px-4 py-2.5",
-                  item.onClick && "cursor-pointer transition-colors hover:bg-muted/50",
+                  item.onClick && "cursor-pointer transition-colors hover:bg-[var(--ops-state-hover)]",
                 )}
               >
-                <p className="text-[11px] text-muted-foreground">{item.label}</p>
+                <p className="ops-text-2xs text-muted-foreground">{item.label}</p>
                 <p
                   className={cn(
                     "mt-1 font-mono text-[15px] font-medium leading-tight tracking-[-0.02em] tabular-nums",
@@ -828,7 +828,7 @@ export default function AnalysisPage() {
                 >
                   {item.value}
                 </p>
-                <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{item.hint}</p>
+                <p className="mt-0.5 truncate ops-text-2xs text-muted-foreground">{item.hint}</p>
               </div>
             ))}
           </div>

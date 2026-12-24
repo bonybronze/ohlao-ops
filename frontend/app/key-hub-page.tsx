@@ -25,7 +25,7 @@ export default function KeyHubPage() {
   return (
     <div className="space-y-4">
       {!isMainInstance || !sub2Connected ? (
-        <div className="rounded-[var(--ui-radius)] border border-brand/25 bg-brand/5 px-3 py-2 text-xs text-muted-foreground">
+        <div className="ops-radius border border-brand/25 bg-brand/5 px-3 py-2 text-xs text-muted-foreground">
           {selectedInstanceID?.startsWith("site:") ? "只展示本站上游密钥。进入智能调控，按 NewAPI 销售组复用 Key、接入备用渠道或审批放量。" : "当前可盘点上游密钥、额度与失效状态。"}
         </div>
       ) : null}
@@ -44,7 +44,7 @@ export default function KeyHubPage() {
         }
         actions={
           selectedInstanceID?.startsWith("site:") || (isMainInstance && sub2Connected) ? (
-            <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs">
+            <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 ops-radius text-xs">
               <Link to="/autopilot">
                 <Sparkles className="size-3.5" />
                 智能调控

@@ -252,28 +252,30 @@ export const WorkbenchAlertsCenter = memo(function WorkbenchAlertsCenter({
     return null
   }
 
+  const statusTone = criticalCount > 0 ? "danger" : warningCount > 0 ? "warning" : "success"
   const headerBody = (
-    <div className={embedded ? "px-4 py-2" : "px-4 py-2.5"}>
+    <div className={`relative ${embedded ? "px-4 py-2.5 pl-5" : "px-4 py-3 pl-5"}`}>
+      <span
+        aria-hidden="true"
+        className={`absolute inset-y-2 left-0 w-[3px] rounded-full ${
+          statusTone === "danger" ? "bg-danger" : statusTone === "warning" ? "bg-warning" : "bg-success"
+        }`}
+      />
       {alerts.length > 0 ? (
-        <button
-          type="button"
-          aria-expanded={expanded}
-          onClick={() => setExpanded((prev) => !prev)}
-          className="flex w-full min-w-0 cursor-pointer items-center justify-between gap-3 text-left transition-colors hover:opacity-90"
-        >
-          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+        <div className="flex w-full min-w-0 items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs">
             <span className="inline-flex shrink-0 items-center gap-1.5 font-semibold text-foreground">
               <ShieldAlert className={criticalCount > 0 ? "size-3.5 shrink-0 text-danger" : "size-3.5 shrink-0 text-warning"} />
               告警与急需处理
             </span>
             {criticalCount > 0 ? (
-              <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap font-medium text-danger tabular-nums">
-                <span className="size-1.5 rounded-full bg-danger" aria-hidden="true" />
+              <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-danger px-2 py-0.5 font-semibold text-white tabular-nums shadow-sm">
+                <span className="size-1.5 rounded-full bg-white" aria-hidden="true" />
                 急需处理 {criticalCount}
               </span>
             ) : null}
             {warningCount > 0 ? (
-              <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap font-medium text-warning tabular-nums">
+              <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-warning/15 px-2 py-0.5 font-medium text-warning tabular-nums">
                 <span className="size-1.5 rounded-full bg-warning" aria-hidden="true" />
                 预警 {warningCount}
               </span>
@@ -281,12 +283,13 @@ export const WorkbenchAlertsCenter = memo(function WorkbenchAlertsCenter({
             <span className="shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">
               共 {alerts.length} 项
             </span>
-            <span className="hidden h-3 w-px bg-border/80 lg:inline-block" aria-hidden="true" />
-            <div className="hidden min-w-0 items-center gap-x-3 text-muted-foreground lg:flex">
+            <div className="hidden min-w-0 flex-wrap items-center gap-1.5 lg:flex">
               {alerts.slice(0, 4).map((item) => (
-                <span
+                <Link
                   key={item.id}
-                  className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[0.75rem] tabular-nums"
+                  to={item.to}
+                  title={item.title}
+                  className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-border/70 bg-card px-2 py-0.5 text-xs text-muted-foreground tabular-nums transition-colors hover:border-[var(--ops-state-hover-border)] hover:bg-[var(--ops-state-hover)] hover:text-foreground"
                 >
                   <span>{item.category}</span>
                   <span
@@ -298,12 +301,17 @@ export const WorkbenchAlertsCenter = memo(function WorkbenchAlertsCenter({
                   >
                     {item.count}
                   </span>
-                </span>
+                </Link>
               ))}
             </div>
           </div>
 
-          <span className="inline-flex shrink-0 items-center gap-1 text-[0.75rem] font-medium text-muted-foreground transition-colors hover:text-foreground">
+          <button
+            type="button"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((prev) => !prev)}
+            className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-border/70 bg-card px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-[var(--ops-state-hover)] hover:text-foreground"
+          >
             {expanded ? (
               <>
                 收起
@@ -315,8 +323,8 @@ export const WorkbenchAlertsCenter = memo(function WorkbenchAlertsCenter({
                 <ChevronDown className="size-3.5" />
               </>
             )}
-          </span>
-        </button>
+          </button>
+        </div>
       ) : (
         <div className="flex w-full flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex min-w-0 flex-wrap items-center gap-2.5">
@@ -328,7 +336,7 @@ export const WorkbenchAlertsCenter = memo(function WorkbenchAlertsCenter({
               0 项待处理 · 运行平稳
             </span>
           </div>
-          <Link to="/runtime" className="inline-flex shrink-0 items-center gap-1 text-[0.75rem] font-medium text-muted-foreground hover:text-foreground">
+          <Link to="/runtime" className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground">
             实时监控
             <ArrowRight className="size-3" />
           </Link>
@@ -342,20 +350,20 @@ export const WorkbenchAlertsCenter = memo(function WorkbenchAlertsCenter({
       <div className="flex flex-wrap items-center justify-end gap-1.5 text-xs">
         <Link
           to="/channels"
-          className="inline-flex items-center gap-1 rounded-[var(--ui-radius)] px-2 py-1 text-[0.75rem] text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground"
+          className="inline-flex items-center gap-1 ops-radius px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-[var(--ops-state-hover)] hover:text-foreground"
         >
           <Wallet className="size-3" />
           渠道管理
         </Link>
         <Link
           to="/scheduler"
-          className="inline-flex items-center gap-1 rounded-[var(--ui-radius)] px-2 py-1 text-[0.75rem] text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground"
+          className="inline-flex items-center gap-1 ops-radius px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-[var(--ops-state-hover)] hover:text-foreground"
         >
           分组运营
         </Link>
         <Link
           to="/runtime/alerts"
-          className="inline-flex items-center gap-1 rounded-[var(--ui-radius)] px-2 py-1 text-[0.75rem] text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground"
+          className="inline-flex items-center gap-1 ops-radius px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-[var(--ops-state-hover)] hover:text-foreground"
         >
           异常明细
         </Link>
@@ -366,7 +374,7 @@ export const WorkbenchAlertsCenter = memo(function WorkbenchAlertsCenter({
           <Link
             key={item.id}
             to={item.to}
-            className="group flex items-center justify-between gap-3 rounded-[var(--ui-radius)] border border-border/80 bg-muted/25 px-3 py-2.5 transition-colors hover:border-border hover:bg-muted/50"
+            className="group flex items-center justify-between gap-3 ops-radius border border-border/80 bg-muted/25 px-3 py-2.5 transition-colors hover:border-[var(--ops-state-hover-border)] hover:bg-[var(--ops-state-hover)]"
           >
             <div className="min-w-0 space-y-0.5">
               <div className="flex items-center gap-1.5">
@@ -375,18 +383,18 @@ export const WorkbenchAlertsCenter = memo(function WorkbenchAlertsCenter({
                     item.severity === "critical" ? "bg-danger" : "bg-warning"
                   }`}
                 />
-                <span className="shrink-0 whitespace-nowrap text-[0.75rem] font-medium text-muted-foreground">
+                <span className="shrink-0 whitespace-nowrap text-xs font-medium text-muted-foreground">
                   {item.category}
                 </span>
                 <span className="truncate text-xs font-semibold text-foreground" title={item.title}>
                   {item.title}
                 </span>
               </div>
-              <p className="truncate pl-3 text-[0.75rem] text-muted-foreground" title={item.detail}>
+              <p className="truncate pl-3 text-xs text-muted-foreground" title={item.detail}>
                 {item.detail}
               </p>
             </div>
-            <span className="inline-flex shrink-0 items-center gap-1 text-[0.75rem] font-medium text-muted-foreground group-hover:text-foreground">
+            <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground group-hover:text-foreground">
               {item.cta}
               <ArrowRight className="size-3 transition-transform group-hover:translate-x-0.5" />
             </span>
@@ -406,7 +414,7 @@ export const WorkbenchAlertsCenter = memo(function WorkbenchAlertsCenter({
   }
 
   return (
-    <Card className="ops-surface rounded-[var(--ui-panel-radius)] border py-0">
+    <Card className="ops-surface ops-panel-radius border py-0">
       {headerBody}
       {expandedList}
     </Card>

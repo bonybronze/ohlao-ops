@@ -55,7 +55,7 @@ export function PendingDatesCard({
 }: PendingDatesCardProps) {
   if (pendingDates.length === 0) return null
   return (
-    <Card className="gap-0 rounded-[var(--ui-panel-radius)] border-warning/40 bg-warning/[0.03] py-0 shadow-none">
+    <Card className="gap-0 ops-panel-radius border-warning/40 bg-warning/[0.03] py-0 shadow-none">
       <CardHeader className="flex flex-row items-center justify-between border-b border-warning/20 px-4 py-2.5">
         <div className="flex items-center gap-2">
           <AlertTriangle className="size-4 text-warning" />
@@ -147,7 +147,7 @@ export function ClosedClosuresTableCard({
   onExport,
 }: ClosedClosuresTableCardProps) {
   return (
-    <Card className="gap-0 rounded-[var(--ui-panel-radius)] py-0 shadow-none">
+    <Card className="gap-0 ops-panel-radius py-0 shadow-none">
       <CardHeader className="flex flex-col gap-2 border-b border-border/70 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-2">
           <CardTitle className="text-sm">已结账日账（{items.length} 天）</CardTitle>
@@ -167,10 +167,10 @@ export function ClosedClosuresTableCard({
             maxDate={shanghaiDate(-1)}
             onChange={onManualDateChange}
           />
-          <Button variant="outline" size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)]" onClick={() => onCollectDay(manualDate)} disabled={collecting}>
+          <Button variant="outline" size="sm" className="h-8 gap-1.5 ops-radius" onClick={() => onCollectDay(manualDate)} disabled={collecting}>
             <Calculator className="size-3.5" />核对日期
           </Button>
-          <Button variant="outline" size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)]" onClick={onExport} disabled={items.length === 0 || loading}>
+          <Button variant="outline" size="sm" className="h-8 gap-1.5 ops-radius" onClick={onExport} disabled={items.length === 0 || loading}>
             <Download className="size-3.5" />导出 Excel
           </Button>
         </div>
@@ -221,7 +221,7 @@ export function ClosedClosuresTableCard({
                         <span
                           className={cn(
                             "size-1.5 shrink-0 rounded-full",
-                            frozenRaw ? "bg-amber-500 shadow-[0_0_0_2.5px_rgba(245,158,11,0.20)]" : "bg-muted-foreground/55",
+                            frozenRaw ? "bg-warning shadow-[0_0_0_2.5px_rgba(245,158,11,0.20)]" : "bg-muted-foreground/55",
                           )}
                           aria-hidden="true"
                         />
@@ -239,14 +239,14 @@ export function ClosedClosuresTableCard({
                         title={usingLatestBaseline ? "首采部分失败，已按最新完整重采结果核对一致" : undefined}
                       >
                         <span
-                          className="size-1.5 shrink-0 rounded-full bg-emerald-500 shadow-[0_0_0_2.5px_rgba(16,185,129,0.22)] dark:bg-emerald-400"
+                          className="size-1.5 shrink-0 rounded-full bg-success shadow-[0_0_0_2.5px_rgba(16,185,129,0.22)] dark:bg-success"
                           aria-hidden="true"
                         />
                         {usingLatestBaseline ? "补采已一致" : "两账一致"}
                       </Badge>
                     )}
                     {frozenRaw ? (
-                      <p className="mt-1 whitespace-normal text-[0.75rem] text-muted-foreground" title={frozenRaw.collection_error}>
+                      <p className="mt-1 whitespace-normal text-xs text-muted-foreground" title={frozenRaw.collection_error}>
                         首采 {formatShanghaiTime(frozenRaw.collected_at, { month: "2-digit", day: "2-digit" })}
                         {frozenRaw.collection_status === "partial" ? " · 部分失败" : null}
                       </p>
@@ -259,7 +259,7 @@ export function ClosedClosuresTableCard({
                   <AccountingComparisonCell confirmed={item.operating_profit} raw={raw?.operating_profit} tone={item.operating_profit < 0 ? "danger" : "success"} strong />
                   <TableCell className="px-2.5 text-right align-top font-mono">
                     <p>{percent(item.profit_rate)}</p>
-                    {raw ? <p className="mt-1 text-[0.75rem] text-muted-foreground">原始 {percent(raw.profit_rate)}</p> : <p className="mt-1 text-[0.75rem] text-muted-foreground">原始 -</p>}
+                    {raw ? <p className="mt-1 text-xs text-muted-foreground">原始 {percent(raw.profit_rate)}</p> : <p className="mt-1 text-xs text-muted-foreground">原始 -</p>}
                   </TableCell>
                   <TableCell className="whitespace-normal px-2.5 pr-3.5 text-right align-top">
                     <div className="flex flex-wrap justify-end gap-1">
@@ -381,13 +381,13 @@ function AccountingComparisonCell({
       <p className={cn(strong && "font-semibold", tone === "brand" && "text-brand", tone === "success" && "text-success", tone === "danger" && "text-danger")}>
         {money(confirmed, { precise: true })}
       </p>
-      <p className="mt-1 text-[0.75rem] text-muted-foreground">原始 {raw == null ? "-" : money(raw, { precise: true })}</p>
+      <p className="mt-1 text-xs text-muted-foreground">原始 {raw == null ? "-" : money(raw, { precise: true })}</p>
       {differs ? (
-        <p className="text-[0.75rem] font-semibold text-danger">
+        <p className="text-xs font-semibold text-danger">
           较原始 {difference > 0 ? "+" : ""}{money(difference, { precise: true })}
         </p>
       ) : raw != null ? (
-        <p className="text-[0.75rem] text-success">一致</p>
+        <p className="text-xs text-success">一致</p>
       ) : null}
     </TableCell>
   )

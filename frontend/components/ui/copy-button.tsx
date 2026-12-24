@@ -85,7 +85,7 @@ export function CopyButton({
       data-copied={copied ? "true" : "false"}
       onClick={() => void handleClick()}
       className={cn(
-        "transition-colors duration-150",
+        "transition-colors duration-[var(--ops-dur-fast)]",
         copied
           ? "text-success hover:bg-success/10 hover:text-success"
           : "text-muted-foreground hover:text-foreground",

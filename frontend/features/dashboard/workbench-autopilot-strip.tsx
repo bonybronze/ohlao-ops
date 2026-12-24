@@ -74,7 +74,7 @@ export const WorkbenchAutopilotStrip = memo(function WorkbenchAutopilotStrip({
       aria-label="智能调控与官方状态快览"
       className={cn(
         "grid grid-cols-1 gap-2 px-4 py-2 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center",
-        !embedded && "ops-surface rounded-[var(--ui-panel-radius)] border py-2.5",
+        !embedded && "ops-surface ops-panel-radius border py-2.5",
       )}
     >
       <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-xs">
@@ -92,7 +92,7 @@ export const WorkbenchAutopilotStrip = memo(function WorkbenchAutopilotStrip({
               {vendors.map((v) => (
                 <span
                   key={v.provider}
-                  className="inline-flex items-center gap-1 text-[0.75rem] text-muted-foreground"
+                  className="inline-flex items-center gap-1 text-xs text-muted-foreground"
                   title={v.verdict_detail || v.official_description || v.display_name}
                 >
                   <span
@@ -193,7 +193,7 @@ export const WorkbenchAutopilotStrip = memo(function WorkbenchAutopilotStrip({
       </div>
 
       <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
-        <Button asChild variant="ghost" size="sm" className="h-7 gap-1 rounded-[var(--ui-radius)] px-2 text-xs text-muted-foreground hover:text-foreground">
+        <Button asChild variant="ghost" size="sm" className="h-7 gap-1 ops-radius px-2 text-xs text-muted-foreground hover:text-foreground">
           <Link to="/channels/key-hub">
             <Database className="size-3.5" />
             全网密钥池
@@ -204,8 +204,8 @@ export const WorkbenchAutopilotStrip = memo(function WorkbenchAutopilotStrip({
           variant={pendingCount > 0 ? "default" : "ghost"}
           size="sm"
           className={cn(
-            "h-7 gap-1 rounded-[var(--ui-radius)] px-2.5 text-xs",
-            pendingCount === 0 && "text-foreground hover:bg-muted/75",
+            "h-7 gap-1 ops-radius px-2.5 text-xs",
+            pendingCount === 0 && "text-foreground hover:bg-[var(--ops-state-hover)]",
           )}
         >
           <Link to={p0Count > 0 ? "/autopilot?tab=pending&severity=p0" : "/autopilot"}>

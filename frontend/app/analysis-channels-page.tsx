@@ -186,7 +186,7 @@ export default function AnalysisChannelsPage() {
         )}
         actions={(
           <>
-            <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)]">
+            <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 ops-radius">
               <Link to="/analysis">
                 <ArrowLeft className="size-3.5" />
                 返回经营总览
@@ -196,7 +196,7 @@ export default function AnalysisChannelsPage() {
               type="button"
               variant="outline"
               size="sm"
-              className="h-8 gap-1.5 rounded-[var(--ui-radius)]"
+              className="h-8 gap-1.5 ops-radius"
               onClick={() => void exportExcel()}
               disabled={(snapshot?.items?.length ?? 0) === 0 || loading}
             >
@@ -211,7 +211,7 @@ export default function AnalysisChannelsPage() {
       />
 
       {error ? (
-        <div role="alert" className="rounded-[var(--ui-radius)] border border-danger/30 bg-danger/5 px-3 py-2 text-xs text-danger">
+        <div role="alert" className="ops-radius border border-danger/30 bg-danger/5 px-3 py-2 text-xs text-danger">
           {error}
         </div>
       ) : null}
@@ -260,7 +260,7 @@ export default function AnalysisChannelsPage() {
         />
       </div>
 
-      <Card className="rounded-[var(--ui-panel-radius)] border-border/70 py-0 shadow-none">
+      <Card className="ops-panel-radius border-border/70 py-0 shadow-none">
         <CardHeader className="flex flex-col gap-3 border-b border-border/70 px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <CardTitle className="text-sm font-semibold">渠道累计毛利排行</CardTitle>
@@ -271,14 +271,15 @@ export default function AnalysisChannelsPage() {
               onChange={setSearchQuery}
               placeholder="搜索渠道名…"
               ariaLabel="搜索渠道名"
+              suggestions={allRows.map((item) => item.channel_name).filter(Boolean)}
               className="w-44"
             />
-            <label className="flex items-center gap-1.5 rounded-[var(--ui-radius)] border border-border/70 bg-background px-2.5 py-1 text-xs text-muted-foreground">
+            <label className="flex items-center gap-1.5 ops-radius border border-border/70 bg-background px-2.5 py-1 text-xs text-muted-foreground">
               <span>仅看活跃渠道</span>
               <Switch checked={activeOnly} onCheckedChange={setActiveOnly} aria-label="仅看活跃渠道" />
             </label>
             <Select value={profitFilter} onValueChange={(v) => setProfitFilter(v as ProfitFilter)}>
-              <SelectTrigger size="sm" className="h-8 min-w-24 rounded-[var(--ui-radius)] bg-background"><SelectValue /></SelectTrigger>
+              <SelectTrigger size="sm" className="h-8 min-w-24 ops-radius bg-background"><SelectValue /></SelectTrigger>
               <SelectContent align="end">
                 <SelectItem value="all">全部盈亏</SelectItem>
                 <SelectItem value="positive">盈利渠道</SelectItem>
@@ -286,7 +287,7 @@ export default function AnalysisChannelsPage() {
               </SelectContent>
             </Select>
             <Select value={sortBy} onValueChange={(v) => setSortBy(v as SortField)}>
-              <SelectTrigger size="sm" className="h-8 min-w-28 rounded-[var(--ui-radius)] bg-background"><SelectValue /></SelectTrigger>
+              <SelectTrigger size="sm" className="h-8 min-w-28 ops-radius bg-background"><SelectValue /></SelectTrigger>
               <SelectContent align="end">
                 <SelectItem value="margin">按渠道毛利</SelectItem>
                 <SelectItem value="revenue">按客户收入</SelectItem>
@@ -344,7 +345,7 @@ export default function AnalysisChannelsPage() {
                         <span className="h-[2.5px] w-24 overflow-hidden rounded-full bg-muted/55" aria-hidden="true">
                           <span
                             className={cn(
-                              "block h-full rounded-full transition-[width] duration-300 ease-out",
+                              "block h-full rounded-full transition-[width] duration-[var(--ops-dur-slow)] ease-out",
                               ch.channel_margin < 0 ? "bg-danger/80" : "bg-success/80",
                             )}
                             style={{ width: `${Math.max(4, Math.min(100, Math.round((Math.abs(ch.channel_margin) / maxAbsMargin) * 100)))}%` }}

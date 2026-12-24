@@ -1,5 +1,6 @@
 ﻿"use client"
 
+import { deferredDelete } from "@/lib/undo-stack"
 import { useCallback, useMemo, useState } from "react"
 import { toast } from "sonner"
 import { CheckCircle2, Database, Layers3, Plus, SlidersHorizontal } from "lucide-react"
@@ -97,16 +98,11 @@ export default function AccountPoolsPage() {
       destructive: true,
     })
     if (!ok) return
-    setDeleting(site.id)
-    try {
-      await apiFetch(`/owned-sites/${site.id}`, { method: "DELETE" })
-      toast.success("号池入口已删除")
-      void refreshLocalData()
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "删除失败")
-    } finally {
-      setDeleting(null)
-    }
+    deferredDelete({
+      label: "号池入口已删除",
+      execute: async () => { await apiFetch(`/owned-sites/${site.id}`, { method: "DELETE" }) },
+      onDone: () => void refreshLocalData(),
+    })
   }
 
   const isBusy = manualRefreshing || runtime.loading || scheduler.loading || ownedSites.loading
@@ -117,7 +113,7 @@ export default function AccountPoolsPage() {
         icon={<Layers3 className="size-4" />}
         title="自有号池"
         actions={
-          <Button size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs" onClick={openAddPool}>
+          <Button size="sm" className="h-8 gap-1.5 ops-radius text-xs" onClick={openAddPool}>
             <Plus className="size-3.5" />
             新增号池
           </Button>
@@ -177,9 +173,9 @@ export default function AccountPoolsPage() {
           progressPercent={accountPoolSites.length > 0 ? (healthyPools / accountPoolSites.length) * 100 : null}
           progressClassName={failedPools > 0 ? "bg-warning/80" : "bg-success/80"}
         />
-        <Card className="ops-surface rounded-[var(--ui-panel-radius)] border py-0 shadow-none">
+        <Card className="ops-surface ops-panel-radius border py-0 shadow-none">
           <CardContent className="space-y-1.5 px-3 py-2.5">
-            <div className="flex items-center justify-between text-[0.75rem] text-muted-foreground">
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
               <span>按号池协议筛选</span>
               <SlidersHorizontal className="size-3.5 text-muted-foreground" />
             </div>
@@ -187,7 +183,7 @@ export default function AccountPoolsPage() {
               <button
                 type="button"
                 aria-pressed={kindFilter === "all"}
-                className={cn(badgeVariants({ variant: kindFilter === "all" ? "default" : "outline" }), "cursor-pointer text-[0.75rem]")}
+                className={cn(badgeVariants({ variant: kindFilter === "all" ? "default" : "outline" }), "cursor-pointer text-xs")}
                 onClick={() => setKindFilter("all")}
               >
                 全部 ({accountPoolSites.length})
@@ -197,7 +193,7 @@ export default function AccountPoolsPage() {
                   key={label}
                   type="button"
                   aria-pressed={kindFilter === label}
-                  className={cn(badgeVariants({ variant: kindFilter === label ? "default" : "outline" }), "cursor-pointer text-[0.75rem]")}
+                  className={cn(badgeVariants({ variant: kindFilter === label ? "default" : "outline" }), "cursor-pointer text-xs")}
                   onClick={() => setKindFilter((prev) => (prev === label ? "all" : label))}
                 >
                   {label} {cnt}

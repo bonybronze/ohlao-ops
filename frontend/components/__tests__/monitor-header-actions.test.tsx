@@ -18,8 +18,6 @@ vi.mock("next-themes", () => ({
 }))
 
 const mockSetFontSize = vi.fn()
-const mockSetDesign = vi.fn()
-const mockSetPalette = vi.fn()
 const mockApplyAppearanceBundle = vi.fn()
 const mockResetAppearance = vi.fn()
 
@@ -27,44 +25,15 @@ vi.mock("@/components/theme-provider", () => ({
   MIN_FONT_SIZE: 13,
   MAX_FONT_SIZE: 19,
   DEFAULT_FONT_SIZE: 16,
-  DESIGN_PRESETS: [
-    { value: "liquid-glass", label: "液态玻璃", description: "通透磨砂折射" },
-    { value: "industrial", label: "硬朗仪表", description: "0px 锐角控制台" },
-  ],
-  PALETTE_PRESETS: [
-    { value: "glacier", label: "冰川青蓝（默认）", swatch: "#0E63E5" },
-    { value: "black-gold", label: "黑金流光", swatch: "#D4AF37" },
-  ],
   DENSITY_PRESETS: [
     { value: "comfortable", label: "舒适（默认）" },
     { value: "compact", label: "紧凑（高密度）" },
-  ],
-  FONT_PRESETS: [
-    { value: "geist", label: "极简现代", sample: "Aa", family: "sans-serif" },
   ],
   FONT_SIZE_STOPS: [
     { value: 14, label: "较小" },
     { value: 16, label: "标准" },
     { value: 17, label: "偏大" },
     { value: 18, label: "大号" },
-  ],
-  FONT_SIZE_PRESETS: [
-    { value: 14, label: "较小", shortLabel: "小 · 14px", px: 14, description: "小号" },
-    { value: 16, label: "标准（默认）", shortLabel: "标准 · 16px", px: 16, description: "默认" },
-    { value: 17, label: "偏大", shortLabel: "偏大 · 17px", px: 17, description: "偏大" },
-    { value: 18, label: "大号", shortLabel: "大号 · 18px", px: 18, description: "大号" },
-  ],
-  THEME_BUNDLES: [
-    {
-      id: "liquid-black-gold",
-      label: "黑金流光 · 液态玻璃",
-      badge: "黑金融合",
-      description: "曜石玻璃搭配 24K 香槟金",
-      design: "liquid-glass",
-      palette: "black-gold",
-      mode: "dark",
-      swatches: ["#0B0A08", "#E2BE68"],
-    },
   ],
   useDesignPreferences: () => ({
     design: "ios",
@@ -73,10 +42,12 @@ vi.mock("@/components/theme-provider", () => ({
     density: "comfortable",
     font: "geist",
     fontSize: 16,
-    setDesign: mockSetDesign,
-    setPalette: mockSetPalette,
+    headingFont: "geist",
+    material: "glass",
+    decoration: "brushed",
+    buttonFeel: "standard",
+    motion: "soft",
     setDensity: vi.fn(),
-    setFont: vi.fn(),
     setFontSize: mockSetFontSize,
     applyAppearanceBundle: mockApplyAppearanceBundle,
     resetAppearance: mockResetAppearance,
@@ -230,10 +201,8 @@ describe("MonitorHeader top-right migrated actions", () => {
     expect(screen.queryByRole("button", { name: "安全退出桌面端" })).not.toBeInTheDocument()
   })
 
-  it("opens visual theme cards picker on click and updates font size and palette via compact controls", async () => {
+  it("opens visual theme cards picker on click and updates font size via compact controls (no accent-color selector)", async () => {
     mockSetFontSize.mockClear()
-    mockSetDesign.mockClear()
-    mockSetPalette.mockClear()
     mockUseSystemCapabilities.mockReturnValue({
       data: {
         sub2api_connected: true,
@@ -261,15 +230,15 @@ describe("MonitorHeader top-right migrated actions", () => {
     const dialog = await screen.findByRole("dialog", { name: "外观设置" })
     expect(dialog).toBeInTheDocument()
     const largeFontButton = await screen.findByRole("button", { name: "大号" }, { timeout: 5000 })
-    expect(screen.getByRole("button", { name: "鎏金" })).toBeInTheDocument()
+    // 点缀色/字体已并入主题包，面板不再单独提供选择
+    expect(screen.queryByRole("group", { name: "点缀色" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "鎏金" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "晴空蓝" })).not.toBeInTheDocument()
     // 深浅模式切换保持在顶栏独立小图标，不在面板内重复渲染
     expect(dialog.querySelector(".ui-ap-mode-icons")).toBeNull()
 
     fireEvent.click(largeFontButton)
     expect(mockSetFontSize).toHaveBeenCalledWith(18)
-
-    fireEvent.click(screen.getByRole("button", { name: "晴空蓝" }))
-    expect(mockSetPalette).toHaveBeenCalledWith("ios")
   })
 
   it("applies the full curated combination preset while keeping mode toggle outside the panel", async () => {
@@ -298,11 +267,15 @@ describe("MonitorHeader top-right migrated actions", () => {
     const bundleButton = await screen.findByRole("button", { name: /黑金奢曜/ }, { timeout: 5000 })
     fireEvent.click(bundleButton)
 
-    expect(mockApplyAppearanceBundle).toHaveBeenCalledWith({
-      design: "glass",
-      palette: "black-gold",
-      pack: "frost-gold",
-    })
+    expect(mockApplyAppearanceBundle).toHaveBeenCalledWith(
+      expect.objectContaining({
+        design: "glass",
+        palette: "black-gold",
+        pack: "frost-gold",
+        font: "geist",
+        headingFont: "geist",
+      }),
+    )
     expect(mockSetTheme).toHaveBeenCalledWith("dark")
   })
 

@@ -70,14 +70,14 @@ export function Segmented<T extends string = string>({
     buttons?.[nextOptionIdx]?.focus()
   }
 
-  return (
+  const cssTrack = (
     <div
       ref={trackRef}
       role="group"
       aria-label={ariaLabel}
       onKeyDown={handleKeyDown}
       className={cn(
-        "ops-spring-track inline-flex w-fit max-w-full flex-nowrap items-center gap-0.5 overflow-x-auto rounded-[min(var(--ui-radius),8px)] border border-border/75 bg-muted/65 p-0.5 shadow-[var(--ops-shadow-track)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden dark:bg-muted/35",
+        "ops-spring-track inline-flex w-fit max-w-full flex-nowrap items-center gap-0.5 overflow-x-auto rounded-[min(var(--ui-radius),8px)] border border-border/75 bg-muted/65 p-0.5 ops-shadow-track [scrollbar-width:none] [&::-webkit-scrollbar]:hidden dark:bg-muted/35",
         "[&[data-indicator-ready='true']>button[aria-pressed='true']]:border-transparent [&[data-indicator-ready='true']>button[aria-pressed='true']]:bg-transparent [&[data-indicator-ready='true']>button[aria-pressed='true']]:shadow-none [&[data-indicator-ready='true']>button[aria-pressed='true']]:hover:bg-transparent",
         className,
       )}
@@ -106,9 +106,9 @@ export function Segmented<T extends string = string>({
             aria-pressed={active}
             onClick={() => onValueChange(option.value)}
             className={cn(
-              "min-h-7 h-auto w-auto max-w-none shrink-0 gap-1.5 whitespace-nowrap rounded-[max(0px,calc(min(var(--ui-radius),8px)-2px))] border border-transparent px-2.5 py-1 text-xs transition-[color,transform] duration-150 active:scale-[0.97]",
+              "min-h-7 h-auto w-auto max-w-none shrink-0 gap-1.5 whitespace-nowrap rounded-[max(0px,calc(min(var(--ui-radius),8px)-2px))] border border-transparent px-2.5 py-1 text-xs transition-[color,transform] duration-[var(--ops-dur-fast)] active:scale-[0.97]",
               active
-                ? "border-border/75 bg-card font-semibold text-foreground shadow-[var(--ops-shadow-control)] hover:bg-card dark:border-white/10 dark:bg-popover dark:hover:bg-popover"
+                ? "border-border/75 bg-card font-semibold text-foreground ops-shadow-control hover:bg-card dark:border-white/10 dark:bg-popover dark:hover:bg-popover"
                 : "text-muted-foreground hover:bg-transparent hover:text-foreground",
             )}
           >
@@ -119,4 +119,6 @@ export function Segmented<T extends string = string>({
       })}
     </div>
   )
+
+  return cssTrack
 }

@@ -12,7 +12,6 @@ import {
   useDesignPreferences,
   type DensityPreset,
   type DesignPreset,
-  type FontPreset,
   type PalettePreset,
 } from "@/components/theme-provider"
 
@@ -29,10 +28,7 @@ export default function AppearancePickerPanel() {
     density,
     font,
     fontSize,
-    setDesign,
-    setPalette,
     setDensity,
-    setFont,
     setFontSize,
     applyAppearanceBundle,
     resetAppearance,
@@ -74,6 +70,8 @@ export default function AppearancePickerPanel() {
         fontSize={fontSize}
         density={density}
         densities={DENSITY_PRESETS}
+        palettes={[]}
+        fonts={[]}
         fontSizeStops={FONT_SIZE_STOPS}
         minFontSize={MIN_FONT_SIZE}
         maxFontSize={MAX_FONT_SIZE}
@@ -83,28 +81,29 @@ export default function AppearancePickerPanel() {
         className="ops-appearance-picker max-h-[min(84vh,620px)] w-[min(376px,calc(100vw-16px))] shadow-[var(--ui-overlay-shadow)]"
         onBundleSelect={(bundle) => {
           withThemeTransition(() => {
-            if (applyAppearanceBundle) {
-              applyAppearanceBundle({
-                design: bundle.design as DesignPreset,
-                palette: bundle.palette as PalettePreset,
-                pack: bundle.packId ?? bundle.id,
-              })
-            } else {
-              setDesign(bundle.design as DesignPreset)
-              setPalette(bundle.palette as PalettePreset)
-            }
+            // 主题包是唯一风格入口：设计/配色（含点缀色）/字体/材质/
+            // 装饰/按钮手感/动效整套由包派生，不再单独选择。
+            applyAppearanceBundle({
+              design: bundle.design as DesignPreset,
+              palette: bundle.palette as PalettePreset,
+              pack: bundle.packId ?? bundle.id,
+              font: bundle.font,
+              headingFont: bundle.headingFont,
+              material: bundle.material,
+              decoration: bundle.decoration,
+              buttonFeel: bundle.buttonFeel,
+              motion: bundle.motion,
+            })
             setTheme(bundle.mode)
           })
         }}
-        onDesignChange={(next) => setDesign(next as DesignPreset)}
-        onPaletteChange={(next) => setPalette(next as PalettePreset)}
-        onFontChange={(next) => setFont(next as FontPreset)}
         onFontSizeChange={(next) => setFontSize(next)}
         onDensityChange={(next) => setDensity(next as DensityPreset)}
         onReset={() => {
           const prev = {
             design,
             palette,
+            pack,
             font,
             fontSize,
             density,
@@ -116,13 +115,12 @@ export default function AppearancePickerPanel() {
               label: "撤销",
               onClick: () => {
                 withThemeTransition(() => {
-                  if (applyAppearanceBundle) {
-                    applyAppearanceBundle({ design: prev.design, palette: prev.palette })
-                  } else {
-                    setDesign(prev.design)
-                    setPalette(prev.palette)
-                  }
-                  setFont(prev.font)
+                  applyAppearanceBundle({
+                    design: prev.design,
+                    palette: prev.palette,
+                    pack: prev.pack,
+                    font: prev.font,
+                  })
                   setFontSize(prev.fontSize)
                   setDensity(prev.density)
                 })

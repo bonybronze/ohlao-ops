@@ -49,7 +49,7 @@ export function DataPagination({
       <div className="flex items-center gap-2">
         {onPageSizeChange ? (
           <>
-            <Badge variant="outline" className="text-[0.75rem] font-normal">
+            <Badge variant="outline" className="text-xs font-normal">
               每页
             </Badge>
             <Select
@@ -68,7 +68,7 @@ export function DataPagination({
               <SelectTrigger
                 size="sm"
                 aria-label="每页显示条数"
-                className="h-7 w-20 rounded-[var(--ui-radius)] bg-background text-xs"
+                className="h-7 w-20 ops-radius bg-background text-xs"
               >
                 <SelectValue />
               </SelectTrigger>
@@ -89,7 +89,7 @@ export function DataPagination({
           type="button"
           variant="outline"
           size="sm"
-          className="h-7 rounded-[var(--ui-radius)] px-2.5 text-xs"
+          className="h-7 ops-radius px-2.5 text-xs"
           disabled={currentPage <= 1}
           onClick={() => onPageChange(Math.max(1, currentPage - 1))}
         >
@@ -99,7 +99,7 @@ export function DataPagination({
           type="button"
           variant="outline"
           size="sm"
-          className="h-7 rounded-[var(--ui-radius)] px-2.5 text-xs"
+          className="h-7 ops-radius px-2.5 text-xs"
           disabled={currentPage >= totalPages}
           onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))}
         >

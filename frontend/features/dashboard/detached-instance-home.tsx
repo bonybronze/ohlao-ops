@@ -19,7 +19,7 @@ import type { OwnedSite, OwnedSiteNewAPIInstanceSnapshot } from "@/lib/api-types
 
 function StateCard({ title, detail }: { title: string; detail: string }) {
   return (
-    <Card className="ops-surface rounded-[var(--ui-panel-radius)] border p-8 text-center shadow-none">
+    <Card className="ops-surface ops-panel-radius border p-8 text-center shadow-none">
       <p className="font-medium text-foreground">{title}</p>
       {detail ? <p className="mt-2 text-sm text-muted-foreground">{detail}</p> : null}
     </Card>
@@ -124,7 +124,7 @@ export function DetachedInstanceHome({ site, loading }: { site: OwnedSite | null
       <DetachedHealthSummary summary={summary} channels={data.channels} />
 
       {!canWrite && data.write_disabled_reason ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--ui-radius)] border border-warning/35 bg-warning/10 px-3 py-2 text-xs text-warning">
+        <div className="flex flex-wrap items-center justify-between gap-2 ops-radius border border-warning/35 bg-warning/10 px-3 py-2 text-xs text-warning">
           <span>{data.write_disabled_reason}</span>
           {canPromptAdminAPI && addOwnedSite ? (
             <Button
@@ -158,7 +158,7 @@ export function DetachedInstanceHome({ site, loading }: { site: OwnedSite | null
       </div>
 
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-        <Card className="ops-surface rounded-[var(--ui-panel-radius)] border shadow-none">
+        <Card className="ops-surface ops-panel-radius border shadow-none">
           <CardHeader><CardTitle className="text-sm">NewAPI 渠道</CardTitle></CardHeader>
           <CardContent className="px-0">
             <Table>
@@ -228,7 +228,7 @@ export function DetachedInstanceHome({ site, loading }: { site: OwnedSite | null
             </Table>
           </CardContent>
         </Card>
-        <Card className="ops-surface rounded-[var(--ui-panel-radius)] border shadow-none">
+        <Card className="ops-surface ops-panel-radius border shadow-none">
           <CardHeader><CardTitle className="text-sm">最近调用</CardTitle></CardHeader>
           <CardContent className="px-0">
             <Table>
@@ -300,7 +300,7 @@ function DetachedHealthSummary({
   ]
 
   return (
-    <Card className="ops-surface rounded-[var(--ui-panel-radius)] border shadow-none">
+    <Card className="ops-surface ops-panel-radius border shadow-none">
       <CardHeader className="pb-2">
         <CardTitle className="text-sm font-semibold">本站运行摘要</CardTitle>
         <p className="mt-1 text-xs text-muted-foreground">只展示当前 NewAPI 实例结论，渠道明细保留在下方。</p>
@@ -310,13 +310,13 @@ function DetachedHealthSummary({
           <RouterSafeLink
             key={metric.label}
             to={metric.href}
-            className="flex min-w-0 items-center gap-2 rounded-[var(--ui-radius)] border border-border/80 bg-background/60 px-3 py-2 transition-colors hover:border-brand/40 hover:bg-muted/25"
+            className="flex min-w-0 items-center gap-2 ops-radius border border-border/80 bg-background/60 px-3 py-2 transition-colors hover:border-[var(--ops-state-hover-border)] hover:bg-[var(--ops-state-hover)]"
           >
             <metric.icon className={`size-4 shrink-0 ${metric.tone}`} />
             <div className="min-w-0">
-              <p className="truncate text-[0.75rem] text-muted-foreground">{metric.label}</p>
+              <p className="truncate text-xs text-muted-foreground">{metric.label}</p>
               <p className={`mt-0.5 truncate text-sm font-bold tabular-nums ${metric.tone}`}>{metric.value}</p>
-              <p className="truncate text-[0.75rem] text-muted-foreground">{metric.hint}</p>
+              <p className="truncate text-xs text-muted-foreground">{metric.hint}</p>
             </div>
           </RouterSafeLink>
         ))}

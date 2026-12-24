@@ -101,22 +101,22 @@ export function BulkGroupsDialog({
             onValueChange={(v) => setMode(v as BulkGroupMode)}
             className="grid grid-cols-3 gap-2"
           >
-            <label className="flex cursor-pointer items-center gap-2 rounded-[var(--ui-radius)] border border-border px-2.5 py-2">
+            <label className="flex cursor-pointer items-center gap-2 ops-radius border border-border px-2.5 py-2">
               <RadioGroupItem value="add" id="bg-mode-add" />
               <span className="font-medium">追加绑定</span>
             </label>
-            <label className="flex cursor-pointer items-center gap-2 rounded-[var(--ui-radius)] border border-border px-2.5 py-2">
+            <label className="flex cursor-pointer items-center gap-2 ops-radius border border-border px-2.5 py-2">
               <RadioGroupItem value="remove" id="bg-mode-remove" />
               <span className="font-medium">移出分组</span>
             </label>
-            <label className="flex cursor-pointer items-center gap-2 rounded-[var(--ui-radius)] border border-border px-2.5 py-2">
+            <label className="flex cursor-pointer items-center gap-2 ops-radius border border-border px-2.5 py-2">
               <RadioGroupItem value="replace" id="bg-mode-replace" />
               <span className="font-medium">覆盖替换</span>
             </label>
           </RadioGroup>
 
           {mode === "replace" && groupIDs.length === 0 ? (
-            <div className="rounded-[var(--ui-radius)] border border-warning/40 bg-warning/10 px-2.5 py-1.5 text-warning">
+            <div className="ops-radius border border-warning/40 bg-warning/10 px-2.5 py-1.5 text-warning">
               注意：覆盖替换模式下未勾选任何分组时，将清空所选账号的全部已绑分组。
             </div>
           ) : null}
@@ -142,7 +142,7 @@ export function BulkGroupsDialog({
             />
           </div>
 
-          <div className="max-h-56 space-y-1 overflow-y-auto rounded-[var(--ui-radius)] border border-border p-2">
+          <div className="max-h-56 space-y-1 overflow-y-auto ops-radius border border-border p-2">
             {candidates.length === 0 ? (
               <p className="py-4 text-center text-muted-foreground">暂无同平台可用分组</p>
             ) : (
@@ -153,7 +153,7 @@ export function BulkGroupsDialog({
                     key={g.id}
                     className={cn(
                       "flex cursor-pointer items-center justify-between gap-2 rounded px-2 py-1.5 transition-colors",
-                      checked ? "bg-brand/8 text-foreground" : "hover:bg-muted/60",
+                      checked ? "bg-brand/8 text-foreground" : "hover:bg-[var(--ops-state-hover)]",
                     )}
                   >
                     <span className="flex min-w-0 items-center gap-2">
@@ -171,7 +171,7 @@ export function BulkGroupsDialog({
                         <span className="rounded bg-muted px-1 py-0.2 text-[10px] text-muted-foreground">{g.platform}</span>
                       ) : null}
                     </span>
-                    <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">
+                    <span className="shrink-0 font-mono ops-text-2xs text-muted-foreground tabular-nums">
                       ×{formatRatio(g.rate_multiplier)}
                     </span>
                   </label>
@@ -181,7 +181,7 @@ export function BulkGroupsDialog({
           </div>
 
           {progress ? (
-            <div className="space-y-1.5 rounded-[var(--ui-radius)] border border-border bg-muted/25 p-2.5">
+            <div className="space-y-1.5 ops-radius border border-border bg-muted/25 p-2.5">
               <p className="font-medium tabular-nums">
                 执行进度：{progress.done} / {progress.total}（成功 {progress.success}，失败 {progress.failed.length}，混合风险待确认 {conflicts.length}）
               </p>
@@ -340,12 +340,12 @@ export function BulkSyncDialog({
                 }}
               />
             </div>
-            <div className="grid max-h-36 grid-cols-2 gap-1.5 overflow-y-auto rounded-[var(--ui-radius)] border border-border p-2">
+            <div className="grid max-h-36 grid-cols-2 gap-1.5 overflow-y-auto ops-radius border border-border p-2">
               {candidates.length === 0 ? (
                 <span className="col-span-2 py-2 text-center text-muted-foreground">暂无可用同平台分组，可点上方「新建本地分组」</span>
               ) : (
                 candidates.map((g) => (
-                  <label key={g.id} className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 hover:bg-muted/50">
+                  <label key={g.id} className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 hover:bg-[var(--ops-state-hover)]">
                     <Checkbox
                       checked={groupIDs.includes(g.id)}
                       onCheckedChange={(v) =>
@@ -364,7 +364,7 @@ export function BulkSyncDialog({
             </div>
           </div>
 
-          <details className="rounded-[var(--ui-radius)] border border-border/75 bg-muted/15 px-3 py-2 text-xs">
+          <details className="ops-radius border border-border/75 bg-muted/15 px-3 py-2 text-xs">
             <summary className="cursor-pointer select-none font-medium text-muted-foreground hover:text-foreground">
               高级参数：并发 {concurrency || "10"} · 优先级 {priority || "10"} · {baseURL.trim() ? `Base URL ${baseURL.trim()}` : "Base URL 自动继承"}
             </summary>
@@ -401,7 +401,7 @@ export function BulkSyncDialog({
           </label>
 
           {progress ? (
-            <div className="space-y-1.5 rounded-[var(--ui-radius)] border border-border bg-muted/25 p-2.5">
+            <div className="space-y-1.5 ops-radius border border-border bg-muted/25 p-2.5">
               <p className="font-medium tabular-nums">
                 执行进度：{progress.done} / {progress.total}（成功 {progress.success}，失败 {progress.failed.length}，混合风险待确认 {conflicts.length}）
               </p>
@@ -469,12 +469,12 @@ export function BulkStatusDialog({
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-2.5 text-xs">
-          <div className="rounded-[var(--ui-radius)] border border-border bg-muted/20 p-2.5 text-muted-foreground">
+          <div className="ops-radius border border-border bg-muted/20 p-2.5 text-muted-foreground">
             涉及密钥：{items.slice(0, 5).map((i) => i.name).join("、")}
             {items.length > 5 ? ` 等 ${items.length} 把` : ""}
           </div>
           {progress ? (
-            <div className="space-y-1 rounded-[var(--ui-radius)] border border-border bg-muted/25 p-2.5">
+            <div className="space-y-1 ops-radius border border-border bg-muted/25 p-2.5">
               <p className="font-medium tabular-nums">
                 执行进度：{progress.done} / {progress.total}（成功 {progress.success}，失败 {progress.failed.length}）
               </p>
@@ -535,7 +535,7 @@ export function BulkDeleteDialog({
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3 text-xs">
-          <div className="rounded-[var(--ui-radius)] border border-border bg-muted/20 p-2.5 text-muted-foreground">
+          <div className="ops-radius border border-border bg-muted/20 p-2.5 text-muted-foreground">
             涉及密钥：{items.slice(0, 5).map((i) => `${i.name} (#${i.id})`).join("、")}
             {items.length > 5 ? ` 等 ${items.length} 把` : ""}
           </div>
@@ -545,21 +545,21 @@ export function BulkDeleteDialog({
               onValueChange={(v) => setAction(v as DeleteLinkAction)}
               className="space-y-2"
             >
-              <label className="flex cursor-pointer items-start gap-2 rounded-[var(--ui-radius)] border border-border p-2.5">
+              <label className="flex cursor-pointer items-start gap-2 ops-radius border border-border p-2.5">
                 <RadioGroupItem value="disable_and_unbind" id="bdel-act-disable" className="mt-0.5" />
                 <div>
                   <p className="font-medium text-foreground">停用我方账号并移出分组 + 删除上游密钥（推荐）</p>
                   <p className="text-muted-foreground">零 401 报错且保留历史账单与日志</p>
                 </div>
               </label>
-              <label className="flex cursor-pointer items-start gap-2 rounded-[var(--ui-radius)] border border-border p-2.5">
+              <label className="flex cursor-pointer items-start gap-2 ops-radius border border-border p-2.5">
                 <RadioGroupItem value="delete_account" id="bdel-act-delete" className="mt-0.5" />
                 <div>
                   <p className="font-medium text-foreground">同时删除我方 Sub2API 账号 + 删除上游密钥</p>
                   <p className="text-muted-foreground">彻底清理两端账号与密钥记录</p>
                 </div>
               </label>
-              <label className="flex cursor-pointer items-start gap-2 rounded-[var(--ui-radius)] border border-border p-2.5">
+              <label className="flex cursor-pointer items-start gap-2 ops-radius border border-border p-2.5">
                 <RadioGroupItem value="none" id="bdel-act-none" className="mt-0.5" />
                 <div>
                   <p className="font-medium text-foreground">仅删除上游密钥</p>
@@ -571,7 +571,7 @@ export function BulkDeleteDialog({
             <p className="text-muted-foreground">所选密钥均未关联我方 Sub2API 账号，删除后不可恢复。</p>
           )}
           {progress ? (
-            <div className="space-y-1 rounded-[var(--ui-radius)] border border-border bg-muted/25 p-2.5">
+            <div className="space-y-1 ops-radius border border-border bg-muted/25 p-2.5">
               <p className="font-medium tabular-nums">
                 执行进度：{progress.done} / {progress.total}（成功 {progress.success}，失败 {progress.failed.length}）
               </p>

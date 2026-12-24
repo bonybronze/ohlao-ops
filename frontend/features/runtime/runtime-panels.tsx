@@ -112,7 +112,7 @@ export const OpsPanel = memo(function OpsPanel({
   )
 
   return (
-    <Card className={cn("ops-surface flex flex-col rounded-[var(--ui-panel-radius)] border shadow-none", collapsed ? "self-start" : "h-full")}>
+    <Card className={cn("ops-surface flex flex-col ops-panel-radius border shadow-none", collapsed ? "self-start" : "h-full")}>
       <CardHeader className="flex flex-row items-center justify-between gap-3 pb-2">
         <PanelTitle icon={Gauge} title={`${platformLabel} 运维监控数据`} badge={`近 ${windowLabel}`} />
         <CollapseButton collapsed={collapsed} onClick={() => onCollapsedChange(!collapsed)} />
@@ -172,7 +172,7 @@ export const RuntimeHotStatePanel = memo(function RuntimeHotStatePanel({
   }
 
   return (
-    <Card className="ops-surface rounded-[var(--ui-panel-radius)] border shadow-none">
+    <Card className="ops-surface ops-panel-radius border shadow-none">
       <CardHeader className="flex flex-row items-center justify-between gap-3 pb-2">
         <PanelTitle icon={Database} title="Redis 热态快照" badge={`近 ${windowLabel}`} />
         <div className="flex shrink-0 items-center gap-2">
@@ -307,7 +307,7 @@ export const RuntimeCompactPanel = memo(function RuntimeCompactPanel({
   const cacheRead = Math.max(0, traffic?.cache_read_tokens ?? 0)
 
   return (
-    <Card className={cn("ops-surface flex flex-col rounded-[var(--ui-panel-radius)] border shadow-none", collapsed ? "self-start" : "h-full")}>
+    <Card className={cn("ops-surface flex flex-col ops-panel-radius border shadow-none", collapsed ? "self-start" : "h-full")}>
       <CardHeader className="flex flex-row items-center justify-between gap-3 pb-2">
         <PanelTitle icon={Server} title="运行资源" badge={`近 ${windowLabel}`} />
         <CollapseButton collapsed={collapsed} onClick={() => onCollapsedChange(!collapsed)} />
@@ -377,7 +377,7 @@ export function HeartbeatMatrixPanel({
   const dbHealthy = server ? server.db_ok !== false : true
 
   return (
-    <div className="flex flex-1 flex-col gap-3 rounded-[var(--ui-radius)] border border-border/75 bg-muted/15 p-3">
+    <div className="flex flex-1 flex-col gap-3 ops-radius border border-border/75 bg-muted/15 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
           <Bot className="size-3.5 text-brand" />
@@ -389,7 +389,7 @@ export function HeartbeatMatrixPanel({
                   "size-1.5 shrink-0 rounded-full",
                   failedCount > 0
                     ? "bg-danger shadow-[0_0_0_2px_color-mix(in_srgb,var(--danger)_22%,transparent)]"
-                    : "bg-emerald-500 shadow-[0_0_0_2px_rgba(16,185,129,0.22)] dark:bg-emerald-400",
+                    : "bg-success shadow-[0_0_0_2px_rgba(16,185,129,0.22)] dark:bg-success",
                 )}
                 aria-hidden="true"
               />
@@ -398,7 +398,7 @@ export function HeartbeatMatrixPanel({
           ) : null}
         </span>
         {server ? (
-          <span className="font-mono text-[0.75rem] text-muted-foreground tabular-nums">
+          <span className="font-mono text-xs text-muted-foreground tabular-nums">
             DB 连接 {compact(dbActive)}/{compact(dbTotal)}
           </span>
         ) : null}
@@ -421,7 +421,7 @@ export function HeartbeatMatrixPanel({
                 key={item.job_name}
                 title={item.last_error || item.last_result || jobName(item.job_name)}
                 className={cn(
-                  "flex min-w-0 flex-col justify-between gap-1.5 rounded-[var(--ui-radius)] border px-3 py-2.5",
+                  "flex min-w-0 flex-col justify-between gap-1.5 ops-radius border px-3 py-2.5",
                   failed ? "border-danger/35 bg-danger/5" : "border-border/70 bg-background/70",
                 )}
               >
@@ -432,7 +432,7 @@ export function HeartbeatMatrixPanel({
                         "size-1.5 shrink-0 rounded-full",
                         failed
                           ? "bg-danger shadow-[0_0_0_2.5px_color-mix(in_srgb,var(--danger)_20%,transparent)]"
-                          : "bg-emerald-500 shadow-[0_0_0_2.5px_rgba(16,185,129,0.20)]",
+                          : "bg-success shadow-[0_0_0_2.5px_rgba(16,185,129,0.20)]",
                       )}
                     />
                     <span className="truncate text-xs font-medium text-foreground">{jobName(item.job_name)}</span>
@@ -440,7 +440,7 @@ export function HeartbeatMatrixPanel({
                   <span
                     className={cn(
                       "shrink-0 font-mono text-[10.5px] tabular-nums",
-                      failed ? "text-danger" : "text-emerald-600 dark:text-emerald-400",
+                      failed ? "text-danger" : "text-success ",
                     )}
                   >
                     {failed ? "异常" : ms(item.last_duration_ms)}
@@ -448,7 +448,7 @@ export function HeartbeatMatrixPanel({
                 </div>
                 <p
                   className={cn(
-                    "truncate font-mono text-[11px] tabular-nums",
+                    "truncate font-mono ops-text-2xs tabular-nums",
                     failed ? "text-danger" : "text-muted-foreground",
                   )}
                 >
@@ -461,7 +461,7 @@ export function HeartbeatMatrixPanel({
           {server ? (
             <div
               className={cn(
-                "flex min-w-0 flex-col justify-between gap-1.5 rounded-[var(--ui-radius)] border px-3 py-2.5",
+                "flex min-w-0 flex-col justify-between gap-1.5 ops-radius border px-3 py-2.5",
                 dbHealthy ? "border-border/70 bg-background/70" : "border-danger/35 bg-danger/5",
               )}
             >
@@ -471,7 +471,7 @@ export function HeartbeatMatrixPanel({
                     className={cn(
                       "size-1.5 shrink-0 rounded-full",
                       dbHealthy
-                        ? "bg-emerald-500 shadow-[0_0_0_2.5px_rgba(16,185,129,0.20)]"
+                        ? "bg-success shadow-[0_0_0_2.5px_rgba(16,185,129,0.20)]"
                         : "bg-danger shadow-[0_0_0_2.5px_color-mix(in_srgb,var(--danger)_20%,transparent)]",
                     )}
                   />
@@ -480,7 +480,7 @@ export function HeartbeatMatrixPanel({
                 <span
                   className={cn(
                     "shrink-0 font-mono text-[10.5px] tabular-nums",
-                    dbHealthy ? "text-emerald-600 dark:text-emerald-400" : "text-danger",
+                    dbHealthy ? "text-success " : "text-danger",
                   )}
                 >
                   {dbHealthy ? "健康" : "异常"}
@@ -488,7 +488,7 @@ export function HeartbeatMatrixPanel({
               </div>
               <p
                 className={cn(
-                  "truncate font-mono text-[11px] tabular-nums",
+                  "truncate font-mono ops-text-2xs tabular-nums",
                   dbHealthy ? "text-muted-foreground" : "text-danger",
                 )}
               >
@@ -527,7 +527,7 @@ export const GroupTable = memo(function GroupTable({
   )
 
   return (
-    <Card className="ops-surface h-full rounded-[var(--ui-panel-radius)] border shadow-none">
+    <Card className="ops-surface h-full ops-panel-radius border shadow-none">
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
         <PanelTitle icon={Layers3} title="分组运行态" badge={`${safeGroups.length}组 · ${activeCount}活跃`} />
         <div className="flex items-center gap-1.5">
@@ -568,7 +568,7 @@ export const GroupTable = memo(function GroupTable({
                           ? "border-danger/30 bg-danger/[0.04]"
                           : noSample
                             ? "border-border/65 bg-muted/15 opacity-80"
-                            : "border-border/75 bg-background/70 hover:border-brand/40",
+                            : "border-border/75 bg-background/70 hover:border-[var(--ops-state-hover-border)]",
                       )}
                     >
                       <div className="flex items-start justify-between gap-2">
@@ -584,7 +584,7 @@ export const GroupTable = memo(function GroupTable({
                               {g.group_name}
                             </span>
                           </div>
-                          <p className="mt-0.5 truncate pl-3 text-[0.75rem] text-muted-foreground">
+                          <p className="mt-0.5 truncate pl-3 text-xs text-muted-foreground">
                             {g.platform || "未标注平台"}
                           </p>
                         </div>
@@ -594,7 +594,7 @@ export const GroupTable = memo(function GroupTable({
                           </span>
                           <span
                             className={cn(
-                              "text-[0.75rem] font-medium",
+                              "text-xs font-medium",
                               noSample ? "text-muted-foreground" : hasErr ? "text-danger" : "text-success",
                             )}
                           >
@@ -603,7 +603,7 @@ export const GroupTable = memo(function GroupTable({
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-4 gap-1 rounded-md bg-muted/35 px-2 py-1 font-mono text-[0.75rem] tabular-nums">
+                      <div className="grid grid-cols-4 gap-1 rounded-md bg-muted/35 px-2 py-1 font-mono text-xs tabular-nums">
                         <div className="min-w-0">
                           <p className="text-[0.6875rem] text-muted-foreground">TTFT</p>
                           <p className="truncate font-semibold text-foreground">{ms(g.ttft_p50_ms)}</p>
@@ -625,7 +625,7 @@ export const GroupTable = memo(function GroupTable({
                       <div className="h-[3px] w-full overflow-hidden rounded-full bg-muted/55" aria-hidden="true">
                         {sharePct > 0 ? (
                           <div
-                            className={cn("h-full rounded-full transition-[width] duration-300 ease-out", hasErr ? "bg-danger/80" : "bg-brand/80")}
+                            className={cn("h-full rounded-full transition-[width] duration-[var(--ops-dur-slow)] ease-out", hasErr ? "bg-danger/80" : "bg-brand/80")}
                             style={{ width: `${sharePct}%` }}
                           />
                         ) : null}
@@ -727,7 +727,7 @@ export const ErrorTable = memo(function ErrorTable({
 }) {
   const safeItems = Array.isArray(items) ? items : []
   return (
-    <Card className="ops-surface rounded-[var(--ui-panel-radius)] border shadow-none">
+    <Card className="ops-surface ops-panel-radius border shadow-none">
       <CardHeader className="flex flex-row items-center justify-between gap-3 pb-2">
         <PanelTitle title={title} badge={`${safeItems.length}条`} />
         <CollapseButton collapsed={collapsed} onClick={() => onCollapsedChange(!collapsed)} />
@@ -742,7 +742,7 @@ export const ErrorTable = memo(function ErrorTable({
                 <button
                   key={e.id}
                   type="button"
-                  className="grid w-full grid-cols-1 gap-2 rounded-lg border border-border bg-muted/15 px-3 py-2 text-left transition-colors hover:bg-muted/35 lg:grid-cols-[minmax(150px,0.9fr)_minmax(120px,0.75fr)_90px_110px_minmax(220px,1.6fr)_86px] lg:items-center"
+                  className="grid w-full grid-cols-1 gap-2 rounded-lg border border-border bg-muted/15 px-3 py-2 text-left transition-colors hover:bg-[var(--ops-state-hover)] lg:grid-cols-[minmax(150px,0.9fr)_minmax(120px,0.75fr)_90px_110px_minmax(220px,1.6fr)_86px] lg:items-center"
                   onClick={() => onOpen(e)}
                 >
                   <span className="min-w-0 truncate text-sm font-medium">{e.account_name || `#${e.account_id ?? "-"}`}</span>
@@ -798,7 +798,7 @@ export const HotAccountPanel = memo(function HotAccountPanel({
   }
 
   return (
-    <Card className="ops-surface rounded-[var(--ui-panel-radius)] border shadow-none">
+    <Card className="ops-surface ops-panel-radius border shadow-none">
       <CardHeader className="flex flex-col gap-3 pb-2 sm:flex-row sm:items-center sm:justify-between">
         <PanelTitle title="高频/异常账号" badge={`${safeItems.length}个`} />
         <div className="flex items-center gap-2">
@@ -902,10 +902,10 @@ function HotAccountError({ account }: { account: OHLaoHotAccount }) {
   const message = compactErrorMessage(account.latest_error)
   return (
     <div className="mt-1.5 flex min-w-0 items-center gap-2 rounded-md border border-danger/20 bg-danger/5 px-2 py-1.5">
-      <Badge variant="outline" className="shrink-0 border-danger/30 bg-background/60 px-1.5 py-0 text-[0.75rem] text-danger">
+      <Badge variant="outline" className="shrink-0 border-danger/30 bg-background/60 px-1.5 py-0 text-xs text-danger">
         {code ? `HTTP ${code}` : "最近错误"}
       </Badge>
-      <span className="shrink-0 text-[0.75rem] text-muted-foreground">
+      <span className="shrink-0 text-xs text-muted-foreground">
         {relativeTime(account.latest_error_at)}
       </span>
       <span className="min-w-0 truncate text-xs text-foreground/90" title={account.latest_error}>
@@ -950,7 +950,7 @@ export function ErrorDetailDialog({ error, onOpenChange }: { error: OHLaoErrorLo
 function Detail({ label, value, wide, danger }: { label: string; value: string | number; wide?: boolean; danger?: boolean }) {
   return (
     <div className={cn("rounded-lg border border-border bg-background/50 px-3 py-2", wide && "col-span-2")}>
-      <p className="text-[0.75rem] text-muted-foreground">{label}</p>
+      <p className="text-xs text-muted-foreground">{label}</p>
       <p className={cn("mt-0.5 truncate text-sm font-medium", danger && "text-danger")} title={String(value)}>
         {value}
       </p>

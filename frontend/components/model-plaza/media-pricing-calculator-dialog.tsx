@@ -1184,7 +1184,7 @@ export function MediaPricingCalculatorDialog({
                 ))}
               </select>
               {activeProfile ? (
-                <span className="font-normal text-[11px] text-muted-foreground">
+                <span className="font-normal ops-text-2xs text-muted-foreground">
                   {activeProfile.id} · 参考价核验 {activeProfile.verifiedAt}
                 </span>
               ) : null}
@@ -1198,22 +1198,22 @@ export function MediaPricingCalculatorDialog({
               <Badge
                 variant="secondary"
                 className={cn(
-                  "px-1.5 py-0 text-[11px] font-medium",
+                  "px-1.5 py-0 ops-text-2xs font-medium",
                   confidenceClass(matchBadgeConfidence),
                 )}
               >
                 {match ? CONFIDENCE_LABELS[match.confidence] : "未填写原始模型名"}
               </Badge>
               {match ? (
-                <span className="text-[11px] text-muted-foreground">{match.rule}</span>
+                <span className="ops-text-2xs text-muted-foreground">{match.rule}</span>
               ) : mode === "preset" ? (
-                <span className="text-[11px] text-muted-foreground">
+                <span className="ops-text-2xs text-muted-foreground">
                   上方直接选官方预设；也可以在下面粘贴一个上游模型名试试识别
                 </span>
               ) : null}
               <button
                 type="button"
-                className="ml-auto inline-flex items-center gap-1 text-[11px] font-medium text-primary underline-offset-2 hover:underline"
+                className="ml-auto inline-flex items-center gap-1 ops-text-2xs font-medium text-primary underline-offset-2 hover:underline"
                 onClick={() => setCorrectorOpen((prev) => !prev)}
               >
                 <ShieldQuestion className="h-3 w-3" />
@@ -1253,7 +1253,7 @@ export function MediaPricingCalculatorDialog({
             </div>
 
             {candidateList.length > 1 && !manualProfileId ? (
-              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <div className="flex flex-wrap items-center gap-1.5 ops-text-2xs">
                 <span className="text-muted-foreground">候选：</span>
                 {candidateList.map((candidate) => (
                   <button
@@ -1276,7 +1276,7 @@ export function MediaPricingCalculatorDialog({
             {correctorOpen || !activeProfile ? (
               <div className="space-y-2 rounded-md border border-dashed bg-muted/20 p-2">
                 <div className="grid gap-2 md:grid-cols-3">
-                  <label className="grid gap-1 text-[11px] font-medium text-muted-foreground">
+                  <label className="grid gap-1 ops-text-2xs font-medium text-muted-foreground">
                     厂商
                     <select
                       className="h-8 w-full rounded-md border bg-background px-2 text-xs font-normal text-foreground"
@@ -1294,7 +1294,7 @@ export function MediaPricingCalculatorDialog({
                       ))}
                     </select>
                   </label>
-                  <label className="grid gap-1 text-[11px] font-medium text-muted-foreground">
+                  <label className="grid gap-1 ops-text-2xs font-medium text-muted-foreground">
                     系列
                     <select
                       className="h-8 w-full rounded-md border bg-background px-2 text-xs font-normal text-foreground"
@@ -1315,7 +1315,7 @@ export function MediaPricingCalculatorDialog({
                       ))}
                     </select>
                   </label>
-                  <label className="grid gap-1 text-[11px] font-medium text-muted-foreground">
+                  <label className="grid gap-1 ops-text-2xs font-medium text-muted-foreground">
                     指定模型
                     <select
                       className="h-8 w-full rounded-md border bg-background px-2 text-xs font-normal text-foreground"
@@ -1334,7 +1334,7 @@ export function MediaPricingCalculatorDialog({
                     </select>
                   </label>
                 </div>
-                <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                <div className="flex flex-wrap items-center gap-2 ops-text-2xs">
                   <label className="inline-flex items-center gap-1.5 text-muted-foreground">
                     <input
                       type="checkbox"
@@ -1350,7 +1350,7 @@ export function MediaPricingCalculatorDialog({
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="h-6 px-2 text-[11px]"
+                      className="h-6 px-2 ops-text-2xs"
                       onClick={forgetMapping}
                     >
                       清除已记住映射
@@ -1361,7 +1361,7 @@ export function MediaPricingCalculatorDialog({
                       type="button"
                       variant="ghost"
                       size="sm"
-                      className="h-6 px-2 text-[11px]"
+                      className="h-6 px-2 ops-text-2xs"
                       onClick={resetAutoMatch}
                     >
                       恢复自动识别
@@ -1390,7 +1390,7 @@ export function MediaPricingCalculatorDialog({
                       setForm((prev) => ({ ...prev, discount: event.target.value }))
                     }
                   />
-                  <span className="font-normal text-[11px] text-muted-foreground">
+                  <span className="font-normal ops-text-2xs text-muted-foreground">
                     10 = 原价；3.5 = 原价 35%；关联行带入 group_ratio×10（渠道另有采购折扣可手动调整）
                   </span>
                 </label>
@@ -1404,7 +1404,7 @@ export function MediaPricingCalculatorDialog({
                       setForm((prev) => ({ ...prev, priceOverride: event.target.value }))
                     }
                   />
-                  <span className="font-normal text-[11px] text-muted-foreground">
+                  <span className="font-normal ops-text-2xs text-muted-foreground">
                     填了就用这个基准价（不含折扣）；留空用官方表
                   </span>
                 </label>
@@ -1417,7 +1417,7 @@ export function MediaPricingCalculatorDialog({
                       setForm((prev) => ({ ...prev, exchangeRate: event.target.value }))
                     }
                   />
-                  <span className="font-normal text-[11px] text-muted-foreground">
+                  <span className="font-normal ops-text-2xs text-muted-foreground">
                     仅用于把美元价格折算成人民币展示
                   </span>
                 </label>
@@ -1492,7 +1492,7 @@ export function MediaPricingCalculatorDialog({
                             含输入视频
                           </button>
                         </div>
-                        <span className="font-normal text-[11px] text-muted-foreground">
+                        <span className="font-normal ops-text-2xs text-muted-foreground">
                           {hasWithVideo
                             ? "含参考视频时官方单价通常更低，但会多算输入 token"
                             : "当前分辨率未配置含输入视频的官方价"}
@@ -1548,7 +1548,7 @@ export function MediaPricingCalculatorDialog({
                               setForm((prev) => ({ ...prev, height: event.target.value }))
                             }
                           />
-                          <span className="font-normal text-[11px] text-muted-foreground">
+                          <span className="font-normal ops-text-2xs text-muted-foreground">
                             16:9 / 9:16 为标准像素；其他比例按面积折算，可手动改
                           </span>
                         </label>
@@ -1564,7 +1564,7 @@ export function MediaPricingCalculatorDialog({
                             setForm((prev) => ({ ...prev, inputSeconds: event.target.value }))
                           }
                         />
-                        <span className="font-normal text-[11px] text-muted-foreground">
+                        <span className="font-normal ops-text-2xs text-muted-foreground">
                           仅「含输入视频」时参与 token 总量
                         </span>
                       </label>
@@ -1601,7 +1601,7 @@ export function MediaPricingCalculatorDialog({
                           无声
                         </button>
                       </div>
-                      <span className="font-normal text-[11px] text-muted-foreground">
+                      <span className="font-normal ops-text-2xs text-muted-foreground">
                         官方按输出是否带音轨分档；当前分辨率如无无声价会继续用含音频价
                       </span>
                     </div>
@@ -1627,7 +1627,7 @@ export function MediaPricingCalculatorDialog({
                           </option>
                         ))}
                       </select>
-                      <span className="font-normal text-[11px] text-muted-foreground">
+                      <span className="font-normal ops-text-2xs text-muted-foreground">
                         {activeProfile.tiers.find((tier) => tier.id === form.tierId)?.note ?? ""}
                       </span>
                     </label>
@@ -1668,7 +1668,7 @@ export function MediaPricingCalculatorDialog({
                         setForm((prev) => ({ ...prev, megapixels: event.target.value }))
                       }
                     />
-                    <span className="font-normal text-[11px] text-muted-foreground">
+                    <span className="font-normal ops-text-2xs text-muted-foreground">
                       如 1024×1024 ≈ 1.05 MP；不足 {activeProfile.minMegapixels ?? 1} MP 按保底计
                     </span>
                   </label>
@@ -1710,7 +1710,7 @@ export function MediaPricingCalculatorDialog({
                           }))
                         }
                       />
-                      <span className="font-normal text-[11px] text-muted-foreground">
+                      <span className="font-normal ops-text-2xs text-muted-foreground">
                         默认输入 $8/M、输出 $30/M（占位），按你的上游实际改
                       </span>
                     </label>
@@ -1751,7 +1751,7 @@ export function MediaPricingCalculatorDialog({
                       }
                     />
                     {activeProfile.pricingKind === "token_tts" ? (
-                      <span className="font-normal text-[11px] text-muted-foreground">
+                      <span className="font-normal ops-text-2xs text-muted-foreground">
                         换算：{formatCount(activeProfile.tokensPer10kChars, 0)} token / 万字符
                       </span>
                     ) : null}
@@ -1816,7 +1816,7 @@ export function MediaPricingCalculatorDialog({
                       setForm((prev) => ({ ...prev, generationCount: event.target.value }))
                     }
                   />
-                  <span className="font-normal text-[11px] text-muted-foreground">
+                  <span className="font-normal ops-text-2xs text-muted-foreground">
                     每次预计产出 {activeProfile.outputsPerGeneration} 个
                   </span>
                 </label>
@@ -1839,7 +1839,7 @@ export function MediaPricingCalculatorDialog({
                       </span>
                     </div>
                     {quote.currency === "USD" ? (
-                      <div className="mt-1 text-[11px] text-muted-foreground">
+                      <div className="mt-1 ops-text-2xs text-muted-foreground">
                         按汇率 {quoteInputs.exchangeRate} 折算：约{" "}
                         {formatMoney(quote.cnyTotal, "CNY", 4)}
                       </div>
@@ -1875,7 +1875,7 @@ export function MediaPricingCalculatorDialog({
               ) : null}
 
               {quote && quote.breakdown.length ? (
-                <div className="grid gap-1.5 rounded-md border bg-muted/10 p-3 text-[11px] text-muted-foreground">
+                <div className="grid gap-1.5 rounded-md border bg-muted/10 p-3 ops-text-2xs text-muted-foreground">
                   {quote.breakdown.map((row, index) => (
                     <div key={`${row.label}-${index}`} className="flex justify-between gap-3">
                       <span className="shrink-0">{row.label}</span>
@@ -1886,7 +1886,7 @@ export function MediaPricingCalculatorDialog({
               ) : null}
 
               {activeProfile ? (
-                <div className="space-y-1 text-[11px] leading-4 text-muted-foreground">
+                <div className="space-y-1 ops-text-2xs leading-4 text-muted-foreground">
                   {quote?.note ? <p>{quote.note}</p> : null}
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <a
@@ -1934,7 +1934,7 @@ export function MediaPricingCalculatorDialog({
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <div className="text-xs font-semibold text-foreground">各档位速查</div>
-              <div className="text-[11px] text-muted-foreground">{quickTable.hint}</div>
+              <div className="ops-text-2xs text-muted-foreground">{quickTable.hint}</div>
             </div>
             <div className="overflow-x-auto rounded-md border">
               <table className="w-full min-w-[720px] text-left text-xs">
@@ -1980,7 +1980,7 @@ export function MediaPricingCalculatorDialog({
           </div>
         ) : null}
 
-        <div className="space-y-1 text-[11px] leading-4 text-muted-foreground">
+        <div className="space-y-1 ops-text-2xs leading-4 text-muted-foreground">
           <p>
             计价口径：视频按秒/按 token 换算；图片按张、像素或 token；音频按字符、token、时长或按次。官方参考价为 2026-12-20
             核实，第三方渠道价会波动，可直接用「折扣」或「改价」校正；识别错误时可手动指定并记住映射（保存在本机浏览器）。

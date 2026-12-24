@@ -273,12 +273,12 @@ function SupplyDetails({ row, refresh, newAPIBase, readOnly, canSaveContract, re
                 onClick={() => toggleRequiredModel(m)}
                 title={picked ? "点击移出必需模型" : "点击加入必需模型"}
                 className={cn(
-                  "inline-flex cursor-pointer items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] transition-colors",
+                  "inline-flex cursor-pointer items-center gap-1 rounded-full border px-2 py-0.5 ops-text-2xs transition-colors",
                   picked
                     ? "border-brand bg-brand/12 font-medium text-brand"
                     : isMissing
                       ? "border-warning/40 bg-warning/8 text-warning hover:border-warning"
-                      : "border-border/80 bg-muted/25 text-muted-foreground hover:border-brand/40 hover:text-foreground",
+                      : "border-border/80 bg-muted/25 text-muted-foreground hover:border-[var(--ops-state-hover-border)] hover:text-foreground",
                 )}
               >
                 <span>{m}</span>

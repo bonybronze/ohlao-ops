@@ -44,7 +44,7 @@ export default function AutopilotPage() {
         icon={<Sparkles className="size-4" />}
         title="智能调控"
         actions={
-          <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs">
+          <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 ops-radius text-xs">
             <Link to="/scheduler">
               <Route className="size-3.5" />
               分组运营

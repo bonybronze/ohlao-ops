@@ -141,7 +141,7 @@ export function SchedulerGroupSectionsPanel({
   })
 
   return (
-    <Card className="ops-surface rounded-[var(--ui-panel-radius)] border shadow-none">
+    <Card className="ops-surface ops-panel-radius border shadow-none">
       <CardHeader className="flex flex-col gap-3 pb-3 2xl:flex-row 2xl:items-center 2xl:justify-between">
         <div className="flex flex-wrap items-center gap-2">
           <div>
@@ -211,14 +211,14 @@ export function SchedulerGroupSectionsPanel({
             className="min-w-0 flex-1"
             placeholder="搜索账号、平台、状态"
           />
-          <Button type="submit" variant="outline" size="sm" className="h-8 rounded-[var(--ui-radius)] text-xs">
+          <Button type="submit" variant="outline" size="sm" className="h-8 ops-radius text-xs">
             搜索
           </Button>
         </form>
       </CardHeader>
       <CardContent className="px-4 pb-4">
         {sourceError ? (
-          <div className="mb-3 rounded-[var(--ui-radius)] border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">
+          <div className="mb-3 ops-radius border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">
             {sourceError}
           </div>
         ) : null}
@@ -251,7 +251,7 @@ export function SchedulerGroupSectionsPanel({
               return (
                 <div
                   key={section.name}
-                  className="ops-surface ops-card-motion group flex flex-col justify-between gap-2.5 rounded-[var(--ui-panel-radius)] border p-3 text-left transition-colors hover:border-brand/45"
+                  className="ops-surface ops-card-motion group flex flex-col justify-between gap-2.5 ops-panel-radius border p-3 text-left transition-colors hover:border-[var(--ops-state-hover-border)]"
                 >
                   <button
                     type="button"
@@ -271,7 +271,7 @@ export function SchedulerGroupSectionsPanel({
                       <Badge
                         variant="outline"
                         className={cn(
-                          "shrink-0 px-1.5 py-0 text-[0.75rem] tabular-nums",
+                          "shrink-0 px-1.5 py-0 text-xs tabular-nums",
                           section.errors > 0 ? "border-danger/30 text-danger" : "border-success/30 text-success",
                         )}
                       >
@@ -281,21 +281,21 @@ export function SchedulerGroupSectionsPanel({
 
                     <div className="grid grid-cols-4 gap-1.5 rounded-md border border-border/70 bg-background/55 px-2 py-1.5 text-center">
                       <div>
-                        <p className="text-[0.75rem] text-muted-foreground">可调度</p>
+                        <p className="text-xs text-muted-foreground">可调度</p>
                         <p className="font-mono text-xs font-semibold text-success tabular-nums">{section.schedulable}</p>
                       </div>
                       <div>
-                        <p className="text-[0.75rem] text-muted-foreground">已暂停</p>
+                        <p className="text-xs text-muted-foreground">已暂停</p>
                         <p className="font-mono text-xs font-semibold text-muted-foreground tabular-nums">{section.paused}</p>
                       </div>
                       <div>
-                        <p className="text-[0.75rem] text-muted-foreground">错误</p>
+                        <p className="text-xs text-muted-foreground">错误</p>
                         <p className={cn("font-mono text-xs font-semibold tabular-nums", section.errors > 0 ? "text-danger" : "text-foreground")}>
                           {section.errors}
                         </p>
                       </div>
                       <div>
-                        <p className="text-[0.75rem] text-muted-foreground">慢源</p>
+                        <p className="text-xs text-muted-foreground">慢源</p>
                         <p className={cn("font-mono text-xs font-semibold tabular-nums", slowCount > 0 ? "text-warning" : "text-foreground")}>
                           {slowCount}
                         </p>
@@ -317,7 +317,7 @@ export function SchedulerGroupSectionsPanel({
                         {section.group.available_balance_usd != null ? (
                           <span
                             className={cn(
-                              "rounded border px-1.5 py-px font-mono text-[0.75rem] font-medium tabular-nums",
+                              "rounded border px-1.5 py-px font-mono text-xs font-medium tabular-nums",
                               (section.group.low_balance_channel_count ?? 0) > 0
                                 ? "border-warning/35 bg-warning/10 text-warning"
                                 : "border-success/30 bg-success/10 text-success",
@@ -328,7 +328,7 @@ export function SchedulerGroupSectionsPanel({
                           </span>
                         ) : null}
                         {section.group.avg_quota_remaining_pct != null ? (
-                          <span className="rounded border border-brand/30 bg-brand/10 px-1.5 py-px font-mono text-[0.75rem] font-medium text-brand tabular-nums">
+                          <span className="rounded border border-brand/30 bg-brand/10 px-1.5 py-px font-mono text-xs font-medium text-brand tabular-nums">
                             配额余量 {section.group.avg_quota_remaining_pct.toFixed(0)}%
                           </span>
                         ) : null}
@@ -341,7 +341,7 @@ export function SchedulerGroupSectionsPanel({
                             type="button"
                             variant="outline"
                             size="sm"
-                            className="h-7 gap-1 px-2 text-[0.75rem]"
+                            className="h-7 gap-1 px-2 text-xs"
                             disabled={!canWrite}
                             onClick={() => onManageGroupAccounts(section.group!)}
                             title={section.group.id === 0 ? "处理未分组账号：移入同平台分组、测活或删除账号" : "管理该分组内的账号：添加已有账号到本组、从本组移除、删除账号"}
@@ -354,7 +354,7 @@ export function SchedulerGroupSectionsPanel({
                           type="button"
                           variant="outline"
                           size="sm"
-                          className="h-7 gap-1 px-2 text-[0.75rem]"
+                          className="h-7 gap-1 px-2 text-xs"
                           disabled={groupCheck.running}
                           onClick={() => onCheckGroupAccounts(section.group!)}
                         >
@@ -374,30 +374,30 @@ export function SchedulerGroupSectionsPanel({
               <div
                 key={section.name}
                 className={cn(
-                  "overflow-hidden rounded-[var(--ui-panel-radius)] border border-border bg-background/50",
+                  "ops-group-section overflow-hidden ops-panel-radius border border-border bg-background/50",
                   viewMode === "cards" && !isCollapsed && "md:col-span-2 xl:col-span-3",
                 )}
               >
-                <div className="flex flex-col gap-2 border-b border-border bg-muted/30 px-3 py-2.5 sm:flex-row sm:items-center">
+                <div className="ops-group-row flex flex-col gap-2 border-b border-border px-3 py-2.5 sm:flex-row sm:items-center">
                   <button
                     type="button"
                     onClick={() => onToggleSection(section.name)}
-                    className="flex min-w-0 flex-1 items-center gap-2 rounded px-1 py-0.5 text-left transition-colors duration-200 hover:text-primary"
+                    className="flex min-w-0 flex-1 items-center gap-2 rounded px-1 py-0.5 text-left transition-colors duration-[var(--ops-dur-normal)] hover:text-primary"
                   >
-                    <ChevronRight className={cn("size-4 shrink-0 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none", !isCollapsed && "rotate-90")} />
+                    <ChevronRight className={cn("size-4 shrink-0 text-muted-foreground transition-transform duration-[var(--ops-dur-normal)] motion-reduce:transition-none", !isCollapsed && "rotate-90")} />
                     <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="truncate text-sm font-semibold">{section.name}</p>
+                      <div className="ops-group-badges flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                        <p className="ops-group-name truncate text-sm font-semibold">{section.name}</p>
                         {groupMode === "group" && section.group?.platform ? (
                           <PlatformBadge platform={section.group.platform} compact />
                         ) : null}
                         {econ ? (
-                          <Badge variant="outline" className="px-1.5 py-0 font-mono text-[0.75rem] tabular-nums text-foreground">
+                          <Badge variant="outline" className="px-1.5 py-0 font-mono text-xs tabular-nums text-foreground">
                             卖价 {Number(econ.sell_rate.toFixed(4))}× · 成本 {Number(econ.min_cost.toFixed(3))}~{Number(econ.max_cost.toFixed(3))}×
                           </Badge>
                         ) : null}
                         {invertedCount > 0 ? (
-                          <Badge variant="outline" className="border-danger/40 bg-danger/10 px-1.5 py-0 text-[0.75rem] text-danger">
+                          <Badge variant="outline" className="border-danger/40 bg-danger/10 px-1.5 py-0 text-xs text-danger">
                             倒挂 {invertedCount}
                           </Badge>
                         ) : null}
@@ -405,7 +405,7 @@ export function SchedulerGroupSectionsPanel({
                           <Badge
                             variant="outline"
                             className={cn(
-                              "px-1.5 py-0 font-mono text-[0.75rem] tabular-nums",
+                              "px-1.5 py-0 font-mono text-xs tabular-nums",
                               econ.single_provider_risk
                                 ? "border-warning/40 bg-warning/10 text-warning"
                                 : "border-success/30 text-success",
@@ -418,7 +418,7 @@ export function SchedulerGroupSectionsPanel({
                           <Badge
                             variant="outline"
                             className={cn(
-                              "px-1.5 py-0 font-mono text-[0.75rem] tabular-nums",
+                              "px-1.5 py-0 font-mono text-xs tabular-nums",
                               (section.group.low_balance_channel_count ?? 0) > 0
                                 ? "border-warning/35 bg-warning/10 text-warning"
                                 : "border-success/30 bg-success/10 text-success",
@@ -428,12 +428,12 @@ export function SchedulerGroupSectionsPanel({
                           </Badge>
                         ) : null}
                         {groupMode === "group" && section.group?.avg_quota_remaining_pct != null ? (
-                          <Badge variant="outline" className="border-brand/30 bg-brand/10 px-1.5 py-0 font-mono text-[0.75rem] text-brand tabular-nums">
+                          <Badge variant="outline" className="border-brand/30 bg-brand/10 px-1.5 py-0 font-mono text-xs text-brand tabular-nums">
                             OAuth 余量 {section.group.avg_quota_remaining_pct.toFixed(0)}%
                           </Badge>
                         ) : null}
                         {groupMode === "group" && section.group?.priority_min != null && section.group?.priority_max != null ? (
-                          <span className="rounded bg-muted px-1.5 py-px font-mono text-[0.75rem] text-muted-foreground tabular-nums">
+                          <span className="rounded bg-muted px-1.5 py-px font-mono text-xs text-muted-foreground tabular-nums">
                             P{section.group.priority_min}–P{section.group.priority_max}
                             {section.group.scheduling_mode === "weighted_lb" ? " · 加权LB" : ""}
                           </span>

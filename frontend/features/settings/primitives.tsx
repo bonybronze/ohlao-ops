@@ -26,7 +26,7 @@ export function Field({
       <div className="space-y-1">
         <Label className="text-xs font-medium text-foreground">{label}</Label>
         {description ? (
-          <p className="text-[0.75rem] leading-5 text-muted-foreground break-words">
+          <p className="text-xs leading-5 text-muted-foreground break-words">
             {description}
           </p>
         ) : null}
@@ -175,7 +175,7 @@ export function SystemSettingsScopeTabs({
       {/* 移动端与平板：横向分组胶囊导航 */}
       <nav
         aria-label="系统设置分类"
-        className="ops-surface flex flex-col gap-2 rounded-[var(--ui-panel-radius)] border p-2 lg:hidden"
+        className="ops-surface flex flex-col gap-2 ops-panel-radius border p-2 lg:hidden"
       >
         <div className="flex flex-wrap items-center gap-1">
           {flatItems.map((entry) => {
@@ -189,10 +189,10 @@ export function SystemSettingsScopeTabs({
                 title={entry.hint}
                 onClick={() => handleSelectEntry(entry)}
                 className={cn(
-                  "group inline-flex shrink-0 items-center gap-1.5 rounded-[var(--ui-radius)] border px-2.5 py-1.5 text-xs font-medium transition-colors",
+                  "group inline-flex shrink-0 items-center gap-1.5 ops-radius border px-2.5 py-1.5 text-xs font-medium transition-colors",
                   active
                     ? "border-brand/35 bg-brand text-brand-foreground shadow-xs"
-                    : "border-transparent bg-transparent text-muted-foreground hover:border-border/70 hover:bg-background/70 hover:text-foreground",
+                    : "border-transparent bg-transparent text-muted-foreground hover:border-[var(--ops-state-hover-border)]/70 hover:bg-background/70 hover:text-foreground",
                 )}
               >
                 <Icon className="size-3.5 shrink-0" />
@@ -209,12 +209,12 @@ export function SystemSettingsScopeTabs({
       {/* 桌面端：左侧清晰分组 Rail */}
       <aside
         aria-label="系统设置分组导航"
-        className="ops-surface hidden w-[232px] shrink-0 flex-col justify-between gap-3 rounded-[var(--ui-panel-radius)] border p-2.5 lg:sticky lg:top-3 lg:flex lg:self-start"
+        className="ops-surface hidden w-[232px] shrink-0 flex-col justify-between gap-3 ops-panel-radius border p-2.5 lg:sticky lg:top-3 lg:flex lg:self-start"
       >
         <div className="space-y-3.5">
           {navGroups.map((group) => (
             <div key={group.title} className="space-y-1">
-              <p className="px-2.5 text-[11px] font-semibold tracking-wide text-muted-foreground/85">
+              <p className="px-2.5 ops-text-2xs font-semibold tracking-wide text-muted-foreground/85">
                 {group.title}
               </p>
               <div className="space-y-0.5">
@@ -228,10 +228,10 @@ export function SystemSettingsScopeTabs({
                       type="button"
                       onClick={() => handleSelectEntry(entry)}
                       className={cn(
-                        "group flex w-full items-start gap-2.5 rounded-[var(--ui-radius)] border px-2.5 py-2 text-left transition-colors",
+                        "group flex w-full items-start gap-2.5 ops-radius border px-2.5 py-2 text-left transition-colors",
                         active
                           ? "border-brand/30 bg-brand/10 text-foreground shadow-2xs"
-                          : "border-transparent bg-transparent text-muted-foreground hover:border-border/60 hover:bg-background/60 hover:text-foreground",
+                          : "border-transparent bg-transparent text-muted-foreground hover:border-[var(--ops-state-hover-border)]/60 hover:bg-background/60 hover:text-foreground",
                       )}
                     >
                       <Icon
@@ -247,7 +247,7 @@ export function SystemSettingsScopeTabs({
                             <span className="size-1.5 shrink-0 rounded-full bg-warning" title="本节有未保存修改" />
                           ) : null}
                         </span>
-                        <span className="mt-0.5 block truncate text-[11px] text-muted-foreground/90">
+                        <span className="mt-0.5 block truncate ops-text-2xs text-muted-foreground/90">
                           {entry.hint}
                         </span>
                       </span>
@@ -260,8 +260,8 @@ export function SystemSettingsScopeTabs({
         </div>
 
         {(adaptiveStatusText || configStatusText) ? (
-          <div className="border-t border-border/65 pt-2.5 text-[11px]">
-            <div className="space-y-1.5 rounded-[var(--ui-radius)] border border-border/60 bg-muted/25 px-2.5 py-2">
+          <div className="border-t border-border/65 pt-2.5 ops-text-2xs">
+            <div className="space-y-1.5 ops-radius border border-border/60 bg-muted/25 px-2.5 py-2">
               {adaptiveStatusText ? (
                 <div className="flex items-center justify-between gap-2 text-muted-foreground">
                   <span>健康调度</span>
@@ -305,7 +305,7 @@ export function SectionCard({
   children: React.ReactNode;
 }) {
   return (
-    <section className={cn("ops-surface rounded-[var(--ui-panel-radius)] border p-3 shadow-none sm:p-4", className)}>
+    <section className={cn("ops-surface ops-panel-radius border p-3 shadow-none sm:p-4", className)}>
       <div className="mb-3.5 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-1">
           <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
@@ -344,7 +344,7 @@ export function InlineSwitch({
         <Label htmlFor={id} className="text-sm font-medium text-foreground">
           {label}
         </Label>
-        <p className="text-[0.75rem] leading-5 text-muted-foreground">
+        <p className="text-xs leading-5 text-muted-foreground">
           {description}
         </p>
       </div>
@@ -361,7 +361,7 @@ export function NoteBox({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-[var(--ui-radius)] border border-border/75 bg-background/60 px-4 py-3 text-sm text-muted-foreground">
+    <div className="ops-radius border border-border/75 bg-background/60 px-4 py-3 text-sm text-muted-foreground">
       <p className="text-xs font-semibold text-foreground">
         {title}
       </p>
@@ -382,8 +382,8 @@ export function StatusBox({
   danger?: boolean;
 }) {
   return (
-    <div className="rounded-[var(--ui-radius)] border border-border bg-background px-3 py-2.5">
-      <p className="text-[0.75rem] text-muted-foreground">{title}</p>
+    <div className="ops-radius border border-border bg-background px-3 py-2.5">
+      <p className="text-xs text-muted-foreground">{title}</p>
       <p
         className={cn(
           "mt-1 text-sm font-semibold",
@@ -392,7 +392,7 @@ export function StatusBox({
       >
         {value}
       </p>
-      <p className="mt-1 text-[0.75rem] text-muted-foreground">{hint}</p>
+      <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
     </div>
   );
 }
@@ -422,8 +422,8 @@ export function MiniMetric({
             ? "text-brand"
             : "text-foreground";
   return (
-    <div className="rounded-[var(--ui-radius)] border border-border/75 bg-background/60 px-3.5 py-2.5">
-      <p className="text-[0.75rem] text-muted-foreground">{title}</p>
+    <div className="ops-radius border border-border/75 bg-background/60 px-3.5 py-2.5">
+      <p className="text-xs text-muted-foreground">{title}</p>
       <p
         className={cn(
           "mt-1 font-mono text-sm font-semibold tabular-nums",
@@ -433,7 +433,7 @@ export function MiniMetric({
         {value}
       </p>
       {hint ? (
-        <p className="mt-1 text-[0.75rem] text-muted-foreground">{hint}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
       ) : null}
     </div>
   );
@@ -451,8 +451,8 @@ export function CaptchaSpendMetric({
   tone?: "default" | "danger" | "muted";
 }) {
   return (
-    <div className="rounded-[var(--ui-radius)] border border-border bg-muted/20 px-3 py-2">
-      <p className="text-[0.75rem] text-muted-foreground">{label}</p>
+    <div className="ops-radius border border-border bg-muted/20 px-3 py-2">
+      <p className="text-xs text-muted-foreground">{label}</p>
       <p
         className={cn(
           "mt-1 truncate text-xs font-semibold",
@@ -466,7 +466,7 @@ export function CaptchaSpendMetric({
         {value}
       </p>
       {hint ? (
-        <p className="mt-0.5 truncate text-[0.75rem] text-muted-foreground">{hint}</p>
+        <p className="mt-0.5 truncate text-xs text-muted-foreground">{hint}</p>
       ) : null}
     </div>
   );

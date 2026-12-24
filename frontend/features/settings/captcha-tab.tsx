@@ -95,7 +95,7 @@ export function SettingsCaptchaTab({
                   return (
                   <div
                     key={item.id}
-                    className="rounded-[var(--ui-panel-radius)] border border-border bg-background/80 p-4"
+                    className="ops-panel-radius border border-border bg-background/80 p-4"
                   >
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                       <div className="min-w-0 flex-1 space-y-2">
@@ -143,7 +143,7 @@ export function SettingsCaptchaTab({
                         <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
                           <div
                             className={cn(
-                              "rounded-[var(--ui-radius)] border px-3 py-2",
+                              "ops-radius border px-3 py-2",
                               item.balance_error
                                 ? "border-destructive/40 bg-destructive/5"
                                 : isLowBalance
@@ -151,7 +151,7 @@ export function SettingsCaptchaTab({
                                   : "border-success/35 bg-success/5",
                             )}
                           >
-                            <p className="inline-flex items-center gap-1 text-[0.75rem] text-muted-foreground">
+                            <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                               <Wallet className="size-3" />
                               当前余额
                             </p>
@@ -169,7 +169,7 @@ export function SettingsCaptchaTab({
                             </p>
                             <p
                               className={cn(
-                                "mt-0.5 truncate text-[0.75rem]",
+                                "mt-0.5 truncate text-xs",
                                 item.balance_error ? "text-destructive" : "text-muted-foreground",
                               )}
                               title={item.balance_error || undefined}

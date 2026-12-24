@@ -351,7 +351,7 @@ export function AutopilotRulesPanel({
       {confirmDialog}
 
       {/* 顶部总控与 3 档白话场景预设 */}
-      <Card className="ops-surface rounded-[var(--ui-panel-radius)] border shadow-none">
+      <Card className="ops-surface ops-panel-radius border shadow-none">
         <CardHeader className="flex flex-col gap-3 px-4 py-3 xl:flex-row xl:items-center xl:justify-between">
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-2">
@@ -373,7 +373,7 @@ export function AutopilotRulesPanel({
                 type="button"
                 size="sm"
                 variant={activePreset === "observe" ? "default" : "outline"}
-                className="h-7 rounded-[var(--ui-radius)] px-2.5 text-xs"
+                className="h-7 ops-radius px-2.5 text-xs"
                 onClick={() => applyScenePreset("observe")}
               >
                 仅观测
@@ -382,7 +382,7 @@ export function AutopilotRulesPanel({
                 type="button"
                 size="sm"
                 variant={activePreset === "safe_stop_loss" ? "default" : "outline"}
-                className="h-7 rounded-[var(--ui-radius)] px-2.5 text-xs"
+                className="h-7 ops-radius px-2.5 text-xs"
                 onClick={() => applyScenePreset("safe_stop_loss")}
               >
                 稳健止损 · 推荐
@@ -391,7 +391,7 @@ export function AutopilotRulesPanel({
                 type="button"
                 size="sm"
                 variant={activePreset === "full_auto" ? "default" : "outline"}
-                className="h-7 rounded-[var(--ui-radius)] px-2.5 text-xs"
+                className="h-7 ops-radius px-2.5 text-xs"
                 onClick={() => applyScenePreset("full_auto")}
               >
                 全自动运营
@@ -415,7 +415,7 @@ export function AutopilotRulesPanel({
               type="button"
               variant="outline"
               size="sm"
-              className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+              className="h-8 gap-1.5 ops-radius text-xs"
               onClick={() => setParamsExpanded((prev) => !prev)}
               aria-expanded={paramsExpanded}
             >
@@ -429,7 +429,7 @@ export function AutopilotRulesPanel({
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+                  className="h-8 gap-1.5 ops-radius text-xs"
                   disabled={sendingDigest !== null}
                 >
                   <Mail className="size-3.5" />
@@ -452,7 +452,7 @@ export function AutopilotRulesPanel({
               type="button"
               variant="outline"
               size="sm"
-              className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+              className="h-8 gap-1.5 ops-radius text-xs"
               disabled={runningCycle}
               onClick={onRunNow}
             >
@@ -464,7 +464,7 @@ export function AutopilotRulesPanel({
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="h-8 rounded-[var(--ui-radius)] px-2.5 text-xs text-muted-foreground hover:text-foreground"
+                className="h-8 ops-radius px-2.5 text-xs text-muted-foreground hover:text-foreground"
                 onClick={onResetPolicy}
               >
                 放弃修改
@@ -474,7 +474,7 @@ export function AutopilotRulesPanel({
               type="button"
               size="sm"
               variant={policyDirty ? "default" : "outline"}
-              className="h-8 gap-1.5 rounded-[var(--ui-radius)] text-xs"
+              className="h-8 gap-1.5 ops-radius text-xs"
               disabled={savingPolicy}
               onClick={() => onSavePolicy()}
             >
@@ -508,7 +508,7 @@ export function AutopilotRulesPanel({
         {/* 4 块平级独立护栏开关卡片（一眼看懂谁开谁关，互不暗锁） */}
         <CardContent className="grid gap-3 border-t border-border/60 px-4 py-3 md:grid-cols-2">
           {/* ① 倒挂止损与自动调价 */}
-          <div className="flex flex-col justify-between gap-2.5 rounded-[var(--ui-radius)] border border-border/75 bg-background/60 p-3">
+          <div className="flex flex-col justify-between gap-2.5 ops-radius border border-border/75 bg-background/60 p-3">
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
@@ -518,7 +518,7 @@ export function AutopilotRulesPanel({
                 <Badge
                   variant="outline"
                   className={cn(
-                    "px-1.5 py-0 text-[0.75rem]",
+                    "px-1.5 py-0 text-xs",
                     rgEnabled && !writeDisabled
                       ? "border-success/35 text-success"
                       : "text-muted-foreground",
@@ -569,7 +569,7 @@ export function AutopilotRulesPanel({
                         type="button"
                         size="sm"
                         variant="outline"
-                        className="h-6 px-2 text-[0.75rem]"
+                        className="h-6 px-2 text-xs"
                         disabled={savingAutoPricingSwitch}
                         onClick={() =>
                           void handleQuickAutoPricingToggle({
@@ -584,7 +584,7 @@ export function AutopilotRulesPanel({
                       type="button"
                       size="sm"
                       variant="ghost"
-                      className="h-6 gap-1 px-2 text-[0.75rem] text-muted-foreground hover:text-foreground"
+                      className="h-6 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
                       onClick={() => setAutoPricingOpen((prev) => !prev)}
                       aria-expanded={autoPricingOpen}
                     >
@@ -594,7 +594,7 @@ export function AutopilotRulesPanel({
                   </div>
                 </div>
                 <div className={cn(
-                  "flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-[var(--ui-radius)] border px-2.5 py-1.5 text-[0.75rem]",
+                  "flex flex-wrap items-center gap-x-4 gap-y-1.5 ops-radius border px-2.5 py-1.5 text-xs",
                   emergencyManual ? "border-danger/40 bg-danger/5" : "border-border/60 bg-muted/20",
                 )}>
                   <label className="flex cursor-pointer items-center gap-1.5">
@@ -621,7 +621,7 @@ export function AutopilotRulesPanel({
               </div>
             </div>
             {rateGuard.data ? (
-              <div className="flex flex-wrap items-center gap-2 border-t border-border/50 pt-2 text-[0.75rem] text-muted-foreground tabular-nums">
+              <div className="flex flex-wrap items-center gap-2 border-t border-border/50 pt-2 text-xs text-muted-foreground tabular-nums">
                 <span>覆盖 {rateGuard.data.covered_relations}/{rateGuard.data.total_relations}</span>
                 <span>·</span>
                 <span>倒挂 {rateGuard.data.inverted_accounts ?? 0}</span>
@@ -632,14 +632,14 @@ export function AutopilotRulesPanel({
           </div>
 
           {/* ② 故障避险（自适应健康调度） */}
-          <div className="flex flex-col justify-between gap-2.5 rounded-[var(--ui-radius)] border border-border/75 bg-background/60 p-3">
+          <div className="flex flex-col justify-between gap-2.5 ops-radius border border-border/75 bg-background/60 p-3">
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
                   <Activity className="size-4 text-brand" />
                   <span className="text-xs font-semibold text-foreground">② 故障避险（健康调度）</span>
                 </div>
-                <Badge variant="outline" className={cn("px-1.5 py-0 text-[0.75rem]", adaptiveModeTone(adaptiveMode))}>
+                <Badge variant="outline" className={cn("px-1.5 py-0 text-xs", adaptiveModeTone(adaptiveMode))}>
                   {adaptiveModeLabel(adaptiveMode)}
                 </Badge>
               </div>
@@ -657,7 +657,7 @@ export function AutopilotRulesPanel({
                   type="button"
                   size="sm"
                   variant="ghost"
-                  className="h-6 gap-1 px-2 text-[0.75rem] text-muted-foreground hover:text-foreground"
+                  className="h-6 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
                   disabled={savingAdaptiveMode}
                   onClick={() => setAdaptiveOpen((prev) => !prev)}
                   aria-expanded={adaptiveOpen}
@@ -694,7 +694,7 @@ export function AutopilotRulesPanel({
                 </label>
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2 border-t border-border/50 pt-2 text-[0.75rem] text-muted-foreground tabular-nums">
+            <div className="flex flex-wrap items-center gap-2 border-t border-border/50 pt-2 text-xs text-muted-foreground tabular-nums">
               <span>当前已接管 {adaptive.data?.applied_count ?? 0} 个账号</span>
               <span>·</span>
               <span>最近事件 {adaptive.data?.events?.length ?? 0} 条</span>
@@ -702,14 +702,14 @@ export function AutopilotRulesPanel({
           </div>
 
           {/* ③ 成本提权与样本监测 */}
-          <div className="flex flex-col justify-between gap-2.5 rounded-[var(--ui-radius)] border border-border/75 bg-background/60 p-3">
+          <div className="flex flex-col justify-between gap-2.5 ops-radius border border-border/75 bg-background/60 p-3">
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
                   <Coins className="size-4 text-brand" />
                   <span className="text-xs font-semibold text-foreground">③ 成本提权与样本监测</span>
                 </div>
-                <Badge variant="outline" className="px-1.5 py-0 text-[0.75rem] text-muted-foreground">
+                <Badge variant="outline" className="px-1.5 py-0 text-xs text-muted-foreground">
                   {policyDraft.auto_rebalance_priority ? "自动重排已开" : "仅进待办箱"}
                 </Badge>
               </div>
@@ -761,14 +761,14 @@ export function AutopilotRulesPanel({
           </div>
 
           {/* ④ 容灾补位与安全护栏 */}
-          <div className="flex flex-col justify-between gap-2.5 rounded-[var(--ui-radius)] border border-border/75 bg-background/60 p-3">
+          <div className="flex flex-col justify-between gap-2.5 ops-radius border border-border/75 bg-background/60 p-3">
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
                   <Sparkles className="size-4 text-brand" />
                   <span className="text-xs font-semibold text-foreground">④ 容灾补位与按需 AI 诊断</span>
                 </div>
-                <Badge variant="outline" className="px-1.5 py-0 text-[0.75rem] tabular-nums text-muted-foreground">
+                <Badge variant="outline" className="px-1.5 py-0 text-xs tabular-nums text-muted-foreground">
                   厂商≥{policyDraft.min_unique_providers} · 10m熔断≤{policyDraft.blast_radius_max_per_10m}
                 </Badge>
               </div>
@@ -793,7 +793,7 @@ export function AutopilotRulesPanel({
                   type="button"
                   size="sm"
                   variant="outline"
-                  className="h-6 gap-1 rounded-[var(--ui-radius)] px-2 text-[0.75rem]"
+                  className="h-6 gap-1 ops-radius px-2 text-xs"
                   onClick={() => setAiAdvisorOpen((prev) => !prev)}
                   aria-expanded={aiAdvisorOpen}
                 >
@@ -802,7 +802,7 @@ export function AutopilotRulesPanel({
                 </Button>
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2 border-t border-border/50 pt-2 text-[0.75rem] text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-2 border-t border-border/50 pt-2 text-xs text-muted-foreground">
               <span>低毛利提示线 {policyDraft.min_net_margin_pct}%</span>
               <span>·</span>
               <span>卖方折损预留 {policyDraft.seller_discount_factor_pct}%</span>
@@ -877,7 +877,7 @@ export function AutopilotRulesPanel({
 
       {/* 按需展开的 3 个深度配置抽屉（平时完全收起，不干扰首屏） */}
       {autoPricingOpen ? (
-        <Card className="ops-surface rounded-[var(--ui-panel-radius)] border shadow-none">
+        <Card className="ops-surface ops-panel-radius border shadow-none">
           <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border/60 px-4 py-2.5">
             <CardTitle className="flex items-center gap-2 text-sm font-semibold">
               <TrendingUp className="size-4 text-brand" />

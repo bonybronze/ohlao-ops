@@ -16,6 +16,27 @@ import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { getRouterBasename } from '@/lib/base-path'
 import '@/app/globals.css'
+import { initBaseSurface } from '@/lib/base-surface-preference'
+
+initBaseSurface()
+
+// 液态玻璃高光跟随：委托 pointermove 写 --ops-mx/--ops-my（rAF 节流，粗指针/减动效跳过）
+if (typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').matches) {
+  let raf = 0
+  window.addEventListener('pointermove', (e) => {
+    if (raf) return
+    raf = requestAnimationFrame(() => {
+      raf = 0
+      const el = (e.target as HTMLElement | null)?.closest?.(
+        ".ops-login-card,.ops-login-feature,.ops-chart-detail,[data-slot='sidebar-inner'],.ops-workspace-header,.ops-sidebar-dock,[data-slot='button']",
+      ) as HTMLElement | null
+      if (!el) return
+      const r = el.getBoundingClientRect()
+      el.style.setProperty('--ops-mx', `${((e.clientX - r.left) / r.width) * 100}%`)
+      el.style.setProperty('--ops-my', `${((e.clientY - r.top) / r.height) * 100}%`)
+    })
+  }, { passive: true })
+}
 
 const DashboardPage = lazy(() => import('@/app/page'))
 const AutopilotPage = lazy(() => import('@/app/autopilot-page'))

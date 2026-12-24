@@ -1,5 +1,5 @@
-import { useRef } from "react"
-import { Search, X } from "lucide-react"
+import { useEffect, useMemo, useRef, useState } from "react"
+import { Clock3, Search, X } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
 
@@ -11,12 +11,38 @@ export interface SearchInputProps {
   inputClassName?: string
   ariaLabel?: string
   disabled?: boolean
-  /** 是否在空态未聚焦时展示 `/` 键盘直达徽章，默认开启 */
   showShortcutHint?: boolean
+  /** 联想候选（渠道名/模型名等）；与历史词合并展示 */
+  suggestions?: string[]
+  /** 历史词存储键，默认按 placeholder 区分 */
+  historyKey?: string
+}
+
+const MAX_HISTORY = 8
+
+function loadHistory(key: string): string[] {
+  try {
+    const raw = localStorage.getItem(`ohlao-ops:search-history:${key}`)
+    const parsed = raw ? (JSON.parse(raw) as unknown) : []
+    return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === "string") : []
+  } catch {
+    return []
+  }
+}
+
+function saveHistory(key: string, term: string) {
+  const trimmed = term.trim()
+  if (!trimmed) return
+  const next = [trimmed, ...loadHistory(key).filter((v) => v !== trimmed)].slice(0, MAX_HISTORY)
+  try {
+    localStorage.setItem(`ohlao-ops:search-history:${key}`, JSON.stringify(next))
+  } catch {
+    /* ignore */
+  }
 }
 
 /**
- * 全站标准搜索框：统一 h-8 高度、令牌圆角、聚焦放大镜高亮、`/` 键盘直达提示及一键清空交互（支持 Escape 清空）。
+ * 全站标准搜索框：联想下拉（历史词 + 候选）、方向键选择、Enter 记历史、Esc 清空/关闭。
  */
 export function SearchInput({
   value,
@@ -27,35 +53,96 @@ export function SearchInput({
   ariaLabel,
   disabled = false,
   showShortcutHint = true,
+  suggestions,
+  historyKey,
 }: SearchInputProps) {
   const inputRef = useRef<HTMLInputElement>(null)
+  const [focused, setFocused] = useState(false)
+  const [history, setHistory] = useState<string[]>([])
+  const [activeIdx, setActiveIdx] = useState(-1)
+  const key = historyKey ?? ariaLabel ?? placeholder
   const showClear = value.length > 0 && !disabled
   const showSlash = showShortcutHint && !showClear && !disabled
+
+  useEffect(() => {
+    if (focused) setHistory(loadHistory(key))
+  }, [focused, key])
+
+  const options = useMemo(() => {
+    const query = value.trim().toLowerCase()
+    const pool = [...history, ...(suggestions ?? [])]
+    const seen = new Set<string>()
+    const result: Array<{ term: string; fromHistory: boolean }> = []
+    for (const term of pool) {
+      if (!term || seen.has(term) || term === value) continue
+      if (query && !term.toLowerCase().includes(query)) continue
+      seen.add(term)
+      result.push({ term, fromHistory: history.includes(term) })
+      if (result.length >= 8) break
+    }
+    return result
+  }, [history, suggestions, value])
+
+  const open = focused && !disabled && options.length > 0
+
+  const pick = (term: string) => {
+    onChange(term)
+    saveHistory(key, term)
+    setHistory(loadHistory(key))
+    setActiveIdx(-1)
+    inputRef.current?.focus()
+  }
 
   return (
     <div className={cn("group relative", className)}>
       <Search
-        className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground transition-colors duration-150 group-focus-within:text-brand"
+        className="pointer-events-none absolute top-1/2 left-2.5 z-10 size-3.5 -translate-y-1/2 text-muted-foreground transition-colors duration-[var(--ops-dur-fast)] group-focus-within:text-brand"
         aria-hidden="true"
       />
       <Input
         ref={inputRef}
         data-ops-search-input="true"
         type="text"
+        role="combobox"
+        aria-expanded={open}
+        aria-autocomplete="list"
         value={value}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={(event) => {
+          onChange(event.target.value)
+          setActiveIdx(-1)
+        }}
+        onFocus={() => setFocused(true)}
+        onBlur={() => {
+          saveHistory(key, value)
+          window.setTimeout(() => setFocused(false), 120)
+        }}
         onKeyDown={(event) => {
-          if (event.key === "Escape" && value.length > 0 && !disabled) {
+          if (event.key === "ArrowDown" && open) {
+            event.preventDefault()
+            setActiveIdx((i) => Math.min(options.length - 1, i + 1))
+          } else if (event.key === "ArrowUp" && open) {
+            event.preventDefault()
+            setActiveIdx((i) => Math.max(-1, i - 1))
+          } else if (event.key === "Enter") {
+            if (open && activeIdx >= 0) {
+              event.preventDefault()
+              pick(options[activeIdx].term)
+            } else {
+              saveHistory(key, value)
+              setHistory(loadHistory(key))
+            }
+          } else if (event.key === "Escape" && !disabled) {
             event.preventDefault()
             event.stopPropagation()
-            onChange("")
+            if (open) setFocused(false)
+            else if (value.length > 0) onChange("")
           }
         }}
         placeholder={placeholder}
         aria-label={ariaLabel ?? placeholder}
         disabled={disabled}
         className={cn(
-          "h-8 rounded-[var(--ui-radius)] bg-card pl-8 text-xs text-ellipsis transition-colors",
+          "h-8 ops-radius bg-card pl-8 text-xs text-ellipsis transition-colors",
           (showClear || showSlash) && "pr-9",
           inputClassName,
         )}
@@ -69,17 +156,50 @@ export function SearchInput({
             onChange("")
             inputRef.current?.focus()
           }}
-          className="absolute top-1/2 right-1.5 flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[max(0px,calc(var(--ui-radius)-4px))] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          className="absolute top-1/2 right-1.5 z-10 flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[max(0px,calc(var(--ui-radius)-4px))] text-muted-foreground transition-colors hover:bg-[var(--ops-state-hover)] hover:text-foreground"
         >
           <X className="size-3" aria-hidden="true" />
         </button>
       ) : showSlash ? (
         <kbd
           aria-hidden="true"
-          className="ops-kbd-key pointer-events-none absolute top-1/2 right-2 hidden h-4.5 min-w-4.5 -translate-y-1/2 items-center justify-center rounded-[max(0px,calc(var(--ui-radius)-4px))] border border-border/80 bg-muted/75 px-1 font-mono text-[0.6875rem] text-muted-foreground transition-opacity duration-150 group-focus-within:opacity-0 sm:inline-flex"
+          className="ops-kbd-key pointer-events-none absolute top-1/2 right-2 hidden h-4.5 min-w-4.5 -translate-y-1/2 items-center justify-center rounded-[max(0px,calc(var(--ui-radius)-4px))] border border-border/80 bg-muted/75 px-1 font-mono ops-text-2xs text-muted-foreground transition-opacity duration-[var(--ops-dur-fast)] group-focus-within:opacity-0 sm:inline-flex"
         >
           /
         </kbd>
+      ) : null}
+      {open ? (
+        <ul
+          role="listbox"
+          aria-label="搜索联想"
+          className="absolute inset-x-0 top-full z-50 mt-1 overflow-hidden rounded-xl border border-border bg-popover p-1 shadow-lg"
+        >
+          {options.map((option, idx) => (
+            <li key={option.term}>
+              <button
+                type="button"
+                role="option"
+                aria-selected={idx === activeIdx}
+                onMouseDown={(event) => {
+                  event.preventDefault()
+                  pick(option.term)
+                }}
+                onMouseEnter={() => setActiveIdx(idx)}
+                className={cn(
+                  "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-foreground",
+                  idx === activeIdx && "bg-[var(--ops-state-hover)]",
+                )}
+              >
+                {option.fromHistory ? (
+                  <Clock3 className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
+                ) : (
+                  <Search className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
+                )}
+                <span className="min-w-0 flex-1 truncate">{option.term}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
       ) : null}
     </div>
   )

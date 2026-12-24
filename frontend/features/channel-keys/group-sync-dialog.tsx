@@ -322,13 +322,13 @@ export function ChannelGroupSyncDialog({
         ) : (
           <div className="space-y-4">
             {error ? (
-              <div className="flex items-start gap-2 rounded-[var(--ui-radius)] border border-danger/35 bg-danger/10 px-3 py-2 text-xs text-danger">
+              <div className="flex items-start gap-2 ops-radius border border-danger/35 bg-danger/10 px-3 py-2 text-xs text-danger">
                 <AlertTriangle className="mt-0.5 size-4 shrink-0" />
                 <span>{error}</span>
               </div>
             ) : null}
 
-            <fieldset disabled={busy} className="grid gap-3 rounded-[var(--ui-radius)] border border-border bg-muted/20 p-3 sm:grid-cols-2">
+            <fieldset disabled={busy} className="grid gap-3 ops-radius border border-border bg-muted/20 p-3 sm:grid-cols-2">
               <label className="flex cursor-pointer items-center gap-2 text-xs">
                 <Switch
                   checked={form.enabled}
@@ -382,7 +382,7 @@ export function ChannelGroupSyncDialog({
                         type="button"
                         size="sm"
                         variant="ghost"
-                        className="h-6 px-2 text-[11px]"
+                        className="h-6 px-2 ops-text-2xs"
                         onClick={() =>
                           setSelectedUpstreamList(upstreamGroups.filter((g) => !g.covered).map((g) => g.name))
                         }
@@ -393,7 +393,7 @@ export function ChannelGroupSyncDialog({
                         type="button"
                         size="sm"
                         variant="ghost"
-                        className="h-6 px-2 text-[11px]"
+                        className="h-6 px-2 ops-text-2xs"
                         onClick={() => setSelectedUpstreamList(upstreamGroups.map((g) => g.name))}
                       >
                         全选
@@ -403,7 +403,7 @@ export function ChannelGroupSyncDialog({
                           type="button"
                           size="sm"
                           variant="ghost"
-                          className="h-6 px-2 text-[11px] text-muted-foreground"
+                          className="h-6 px-2 ops-text-2xs text-muted-foreground"
                           onClick={() => setGroupNamesText("")}
                         >
                           清空
@@ -413,7 +413,7 @@ export function ChannelGroupSyncDialog({
                   ) : null}
                 </div>
                 {upstreamGroups.length > 0 ? (
-                  <div className="flex max-h-32 flex-wrap gap-1.5 overflow-y-auto rounded-[var(--ui-radius)] border border-border bg-background p-2">
+                  <div className="flex max-h-32 flex-wrap gap-1.5 overflow-y-auto ops-radius border border-border bg-background p-2">
                     {upstreamGroups.map((g) => {
                       const active = selectedUpstreamSet.has(g.name.toLowerCase())
                       const statusTag = g.covered ? "已覆盖" : (g.key_count ?? 0) > 0 ? "待接入" : "缺 Key"
@@ -423,10 +423,10 @@ export function ChannelGroupSyncDialog({
                           type="button"
                           onClick={() => toggleUpstreamGroupName(g.name)}
                           className={cn(
-                            "inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition-colors",
+                            "inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 ops-text-2xs transition-colors",
                             active
                               ? "border-brand bg-brand/12 font-medium text-brand"
-                              : "border-border/80 bg-muted/25 text-foreground/85 hover:border-brand/40 hover:bg-muted/50",
+                              : "border-border/80 bg-muted/25 text-foreground/85 hover:border-[var(--ops-state-hover-border)] hover:bg-[var(--ops-state-hover)]",
                           )}
                         >
                           <span>{g.name}</span>
@@ -451,7 +451,7 @@ export function ChannelGroupSyncDialog({
                         key={`extra-${name}`}
                         type="button"
                         onClick={() => toggleUpstreamGroupName(name)}
-                        className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-brand bg-brand/12 px-2.5 py-1 text-[11px] font-medium text-brand"
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-brand bg-brand/12 px-2.5 py-1 ops-text-2xs font-medium text-brand"
                         title="点击移除该已保存分组名"
                       >
                         <span>{name}</span>
@@ -510,14 +510,14 @@ export function ChannelGroupSyncDialog({
                     }}
                   />
                 </div>
-                <div className="grid max-h-36 grid-cols-2 gap-1.5 overflow-y-auto rounded-[var(--ui-radius)] border border-border bg-background p-2">
+                <div className="grid max-h-36 grid-cols-2 gap-1.5 overflow-y-auto ops-radius border border-border bg-background p-2">
                   {candidateGroups.length === 0 ? (
                     <span className="col-span-2 py-2 text-center text-xs text-muted-foreground">暂无可选分组，可点上方「新建本地分组」</span>
                   ) : (
                     candidateGroups.map((g) => {
                       const checked = form.group_ids.includes(g.id)
                       return (
-                        <label key={g.id} className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-xs hover:bg-muted/50">
+                        <label key={g.id} className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-xs hover:bg-[var(--ops-state-hover)]">
                           <Checkbox
                             checked={checked}
                             onCheckedChange={(v) =>
@@ -538,7 +538,7 @@ export function ChannelGroupSyncDialog({
                 </div>
               </div>
 
-              <details className="rounded-[var(--ui-radius)] border border-border/75 bg-background/60 px-3 py-2 text-xs sm:col-span-2">
+              <details className="ops-radius border border-border/75 bg-background/60 px-3 py-2 text-xs sm:col-span-2">
                 <summary className="cursor-pointer select-none font-medium text-muted-foreground hover:text-foreground">
                   高级过滤与接入参数（正则过滤、Base URL、并发 {form.concurrency}、优先级 {form.priority}、Key 前缀）
                 </summary>
@@ -636,13 +636,13 @@ export function ChannelGroupSyncDialog({
                 />
                 <span>可选自动清理：从 Sub2API 删除上游 Key 已不存在的 OPS 归属失效账号</span>
               </label>
-              <p className="text-[11px] text-muted-foreground sm:col-span-2">
+              <p className="ops-text-2xs text-muted-foreground sm:col-span-2">
                 孤儿密钥（上游分组已删除的旧 Key）仅在结果中提示报警，自动同步不会强删；失效账号清理仅作用于带本渠道 ops_channel_id 归属标记的账号。
               </p>
             </fieldset>
 
             {result ? (
-              <div className="space-y-2 rounded-[var(--ui-radius)] border border-border p-3 text-xs">
+              <div className="space-y-2 ops-radius border border-border p-3 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-medium">
                     最近结果：扫描 {result.scanned_groups ?? 0} 组，已覆盖 {result.covered_groups ?? 0}，缺失 {result.new_groups ?? 0}，已有待接入 {result.existing_unsynced_groups ?? 0}，成功 {result.provisioned ?? 0}，改名 Key {result.keys_renamed ?? 0}/账号 {result.accounts_renamed ?? 0}，删失效账号 {result.stale_accounts_deleted ?? 0}，失败 {result.failed ?? 0}，孤儿 {result.orphan_keys ?? 0}
@@ -653,7 +653,7 @@ export function ChannelGroupSyncDialog({
                   <p className="text-warning">写锁已开启，定时任务已跳过；请解除写锁后执行。</p>
                 ) : null}
                 {(result.warnings?.length ?? 0) > 0 ? (
-                  <div className="space-y-1 rounded bg-warning/10 px-2.5 py-1.5 text-[11px] text-warning">
+                  <div className="space-y-1 rounded bg-warning/10 px-2.5 py-1.5 ops-text-2xs text-warning">
                     {(result.warnings ?? []).map((w, idx) => (
                       <p key={`warn-${idx}`}>{w}</p>
                     ))}
@@ -676,7 +676,7 @@ export function ChannelGroupSyncDialog({
                         </span>
                         <div className="min-w-0 flex-1">
                           <div className="truncate font-medium">{item.upstream_group_name}{item.ratio ? ` · 倍率 ${item.ratio}` : ""}</div>
-                          <div className="truncate text-[11px] text-muted-foreground">
+                          <div className="truncate ops-text-2xs text-muted-foreground">
                             {item.status === "failed" || item.status === "skipped" || item.status === "orphan_key" || item.status === "deleted"
                               ? item.reason || item.key_name || ""
                               : `${item.key_name || ""}${item.sub2api_account_id ? ` → 账号 #${item.sub2api_account_id}` : ""}${item.reason ? ` · ${item.reason}` : ""}`}

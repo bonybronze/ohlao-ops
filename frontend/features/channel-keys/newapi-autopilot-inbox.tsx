@@ -112,7 +112,7 @@ export function NewAPIAutopilotInbox({
   const canWrite = Boolean(data?.can_write)
 
   return (
-    <Card className="ops-surface rounded-[var(--ui-panel-radius)] border shadow-none">
+    <Card className="ops-surface ops-panel-radius border shadow-none">
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 px-4 py-3">
         <div className="flex flex-wrap items-center gap-2">
           <ShieldAlert className="size-4 text-brand" />
@@ -145,7 +145,7 @@ export function NewAPIAutopilotInbox({
         ) : (
           <div className="space-y-1.5">
             {pending.map((item) => (
-              <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--ui-radius)] border border-border/75 bg-background/60 px-3 py-2">
+              <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 ops-radius border border-border/75 bg-background/60 px-3 py-2">
                 <div className="min-w-0 flex-1 space-y-0.5">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <Badge
@@ -163,7 +163,7 @@ export function NewAPIAutopilotInbox({
                     </Badge>
                     <span className="font-medium text-foreground">{item.title}</span>
                   </div>
-                  <p className="text-[11px] text-muted-foreground">{item.summary}</p>
+                  <p className="ops-text-2xs text-muted-foreground">{item.summary}</p>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <Button
@@ -194,7 +194,7 @@ export function NewAPIAutopilotInbox({
         )}
 
         {recent.length > 0 ? (
-          <details className="rounded-[var(--ui-radius)] border border-border/60 bg-muted/15 px-3 py-2">
+          <details className="ops-radius border border-border/60 bg-muted/15 px-3 py-2">
             <summary className="cursor-pointer select-none font-medium text-muted-foreground hover:text-foreground">
               最近执行审计与回滚（{recent.length} 条）
             </summary>
@@ -207,7 +207,7 @@ export function NewAPIAutopilotInbox({
                         {item.status === "rolled_back" ? "已回滚" : "已执行"}
                       </Badge>
                       <span className="truncate font-medium text-foreground">{item.title}</span>
-                      <span className="text-[11px] text-muted-foreground">{relativeTime(item.applied_at || item.updated_at)}</span>
+                      <span className="ops-text-2xs text-muted-foreground">{relativeTime(item.applied_at || item.updated_at)}</span>
                     </div>
                   </div>
                   {item.status === "applied" && item.can_rollback ? (
@@ -215,7 +215,7 @@ export function NewAPIAutopilotInbox({
                       type="button"
                       size="sm"
                       variant="outline"
-                      className="h-6 gap-1 px-2 text-[11px]"
+                      className="h-6 gap-1 px-2 ops-text-2xs"
                       disabled={!canWrite || busyID !== null}
                       onClick={() => void handleAction(item.id, "rollback")}
                     >

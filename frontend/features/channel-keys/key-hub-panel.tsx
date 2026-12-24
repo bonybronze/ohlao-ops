@@ -451,7 +451,7 @@ export function KeyHubPanel({
         />
       </div>
 
-      <Card className="ops-surface rounded-[var(--ui-panel-radius)] border shadow-none">
+      <Card className="ops-surface ops-panel-radius border shadow-none">
         <CardHeader className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-0.5">
             <CardTitle className="text-sm font-semibold">{newAPI ? "NewAPI 上游密钥" : "全网上游密钥统一资产池"}</CardTitle>
@@ -466,7 +466,7 @@ export function KeyHubPanel({
               type="button"
               variant="outline"
               size="sm"
-              className="h-8 gap-1.5 rounded-[var(--ui-radius)]"
+              className="h-8 gap-1.5 ops-radius"
               disabled={!sub2Enabled}
               onClick={() => setModelDialog("batch")}
             >
@@ -476,7 +476,7 @@ export function KeyHubPanel({
             <Button
               type="button"
               size="sm"
-              className="h-8 gap-1.5 rounded-[var(--ui-radius)]"
+              className="h-8 gap-1.5 ops-radius"
               disabled={syncingHub}
               onClick={() => void handleSyncHub()}
             >
@@ -497,10 +497,10 @@ export function KeyHubPanel({
                     type="button"
                     onClick={() => setFilter(pill.id)}
                     className={cn(
-                      "inline-flex cursor-pointer items-center gap-1.5 rounded-[var(--ui-radius)] border px-2.5 py-1 text-xs transition-colors",
+                      "inline-flex cursor-pointer items-center gap-1.5 ops-radius border px-2.5 py-1 text-xs transition-colors",
                       active
                         ? "border-brand/50 bg-brand/10 font-medium text-foreground"
-                        : "border-border/70 bg-background/60 text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+                        : "border-border/70 bg-background/60 text-muted-foreground hover:bg-[var(--ops-state-hover)] hover:text-foreground",
                     )}
                   >
                     <span>{pill.label}</span>
@@ -511,7 +511,7 @@ export function KeyHubPanel({
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Select value={sortBy} onValueChange={(v) => setSortBy(v as HubSort)}>
-                <SelectTrigger size="sm" className="h-8 min-w-32 rounded-[var(--ui-radius)] bg-background text-xs" aria-label="排序方式">
+                <SelectTrigger size="sm" className="h-8 min-w-32 ops-radius bg-background text-xs" aria-label="排序方式">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent align="end">
@@ -559,7 +559,7 @@ export function KeyHubPanel({
               }
             />
           ) : (
-            <div className="rounded-[var(--ui-radius)] border border-border/70">
+            <div className="ops-radius border border-border/70">
               <Table className="w-full min-w-[900px] table-fixed" ariaLabel="全网上游密钥统一资产池列表">
                 <colgroup>
                   <col className="w-[14%]" />
@@ -610,26 +610,26 @@ export function KeyHubPanel({
                         <TableCell className="align-middle">
                           {sub2Enabled && !newAPI && item.linked_account_ids?.length ? (
                             <button type="button" aria-label={`编辑 ${keyName} 的模型`} aria-haspopup="dialog"
-                              className="block w-full min-w-0 cursor-pointer rounded text-left text-brand hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                              className="block w-full min-w-0 cursor-pointer rounded text-left text-brand hover:underline focus-visible:ring-2 focus-visible:ring-[var(--ops-state-focus)]"
                               onClick={() => setModelDialog(item)}>{keyLabel}</button>
                           ) : keyLabel}
                         </TableCell>
                         <TableCell className="whitespace-normal align-middle">
                           <div className="flex flex-wrap items-center gap-1">
                             {item.inferred_platform ? (
-                              <Badge variant="outline" className="max-w-full truncate rounded-[var(--ui-radius)] px-1.5 py-0 text-[0.7rem] font-normal">
+                              <Badge variant="outline" className="max-w-full truncate ops-radius px-1.5 py-0 text-[0.7rem] font-normal">
                                 {item.inferred_platform}
                               </Badge>
                             ) : null}
                             {(item.capability_tags ?? []).slice(0, 2).map((tag) => (
-                              <Badge key={tag} variant="secondary" className="max-w-full truncate rounded-[var(--ui-radius)] px-1.5 py-0 text-[0.7rem] font-normal">
+                              <Badge key={tag} variant="secondary" className="max-w-full truncate ops-radius px-1.5 py-0 text-[0.7rem] font-normal">
                                 {tag}
                               </Badge>
                             ))}
                             {(item.capability_tags?.length ?? 0) > 2 ? (
                               <Badge
                                 variant="outline"
-                                className="rounded-[var(--ui-radius)] px-1.5 py-0 text-[0.68rem] font-normal text-muted-foreground"
+                                className="ops-radius px-1.5 py-0 text-[0.68rem] font-normal text-muted-foreground"
                                 title={`全部能力标签：${(item.capability_tags ?? []).join("、")}`}
                               >
                                 +{(item.capability_tags?.length ?? 0) - 2}
@@ -651,7 +651,7 @@ export function KeyHubPanel({
                             title={meta.hint}
                             aria-label={`${meta.label}：${meta.hint}`}
                             className={cn(
-                              "inline-flex cursor-help rounded-[var(--ui-radius)] border px-2.5 py-0.5 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
+                              "inline-flex cursor-help ops-radius border px-2.5 py-0.5 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-[var(--ops-state-focus)]",
                               meta.cls,
                             )}
                           >
@@ -703,7 +703,7 @@ export function KeyHubPanel({
                               type="button"
                               size="sm"
                               variant={item.standby_approved ? "default" : "outline"}
-                              className="h-8 rounded-[var(--ui-radius)] px-2.5 text-xs"
+                              className="h-8 ops-radius px-2.5 text-xs"
                               disabled={!sub2Enabled || togglingStandbyKey === busyKey}
                               onClick={() => void handleToggleStandby(item)}
                             >
@@ -713,7 +713,7 @@ export function KeyHubPanel({
                               type="button"
                               size="sm"
                               variant="ghost"
-                              className="h-8 gap-1 rounded-[var(--ui-radius)] px-2 text-xs"
+                              className="h-8 gap-1 ops-radius px-2 text-xs"
                               onClick={() => onOpenChannel(item.channel_id, item.key_name || undefined)}
                             >
                               管理

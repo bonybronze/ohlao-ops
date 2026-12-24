@@ -167,10 +167,10 @@ export const UiMagneticWaffle = memo(function UiMagneticWaffle({
       <div className="flex h-[54px] shrink-0 flex-nowrap items-center justify-between gap-2 overflow-hidden border-b border-border/65 px-4">
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-[13px] font-medium tracking-[-0.01em] text-foreground">{title}</h3>
-          {subtitle ? <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{subtitle}</p> : null}
+          {subtitle ? <p className="mt-0.5 truncate ops-text-2xs text-muted-foreground">{subtitle}</p> : null}
         </div>
         <div className="w-[104px] shrink-0 text-right">
-          <p className="truncate text-[11px] leading-[15px] text-muted-foreground">{headerLabel}</p>
+          <p className="truncate ops-text-2xs leading-[15px] text-muted-foreground">{headerLabel}</p>
           <RollingNumber
             value={headerVal}
             className={cn(
@@ -188,7 +188,7 @@ export const UiMagneticWaffle = memo(function UiMagneticWaffle({
 
       <div className="@container flex flex-1 flex-col justify-between gap-3.5 px-4 py-4">
         {total <= 0 || cells.length === 0 ? (
-          <div className="flex flex-1 items-center justify-center rounded-[var(--ui-radius)] border border-dashed border-border/75 py-8 text-xs text-muted-foreground">
+          <div className="flex flex-1 items-center justify-center ops-radius border border-dashed border-border/75 py-8 text-xs text-muted-foreground">
             {emptyText}
           </div>
         ) : (
@@ -217,7 +217,7 @@ export const UiMagneticWaffle = memo(function UiMagneticWaffle({
                     }}
                     onClick={() => setLockedCat((cur) => (cur === catIdx ? null : catIdx))}
                     aria-label={`格 ${i + 1}：${cat.name}`}
-                    className="ops-mag-cell aspect-square w-full border-0 p-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    className="ops-mag-cell aspect-square w-full border-0 p-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ops-state-focus)]"
                     style={{
                       backgroundColor: cat.color,
                       opacity: dimmed ? 0.18 : 0.88,
@@ -244,8 +244,8 @@ export const UiMagneticWaffle = memo(function UiMagneticWaffle({
                       onClick={() => setLockedCat((cur) => (cur === cat.idx ? null : cat.idx))}
                       title={`${cat.name}：${money(cat.value, { precise: true })}（${cat.pct.toFixed(1)}%）`}
                       className={cn(
-                        "flex w-full cursor-pointer flex-col gap-0.5 rounded-[8px] px-2 py-2 text-left transition-[background-color,opacity] duration-150",
-                        locked ? "bg-muted/60" : "hover:bg-muted/40",
+                        "flex w-full cursor-pointer flex-col gap-0.5 rounded-lg px-2 py-2 text-left transition-[background-color,opacity] duration-[var(--ops-dur-fast)]",
+                        locked ? "bg-muted/60" : "hover:bg-[var(--ops-state-hover)]",
                         dimmed && "opacity-45",
                       )}
                     >
@@ -258,7 +258,7 @@ export const UiMagneticWaffle = memo(function UiMagneticWaffle({
                           />
                           <span className="truncate font-medium text-foreground">{cat.name}</span>
                         </span>
-                        <span className="shrink-0 font-mono text-[12px] font-semibold text-foreground tabular-nums">
+                        <span className="shrink-0 font-mono text-xs font-semibold text-foreground tabular-nums">
                           {cat.pct.toFixed(1)}%
                         </span>
                       </div>
@@ -270,7 +270,7 @@ export const UiMagneticWaffle = memo(function UiMagneticWaffle({
                 })}
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/55 pt-2 text-[11px] text-muted-foreground">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/55 pt-2 ops-text-2xs text-muted-foreground">
                 <span className="whitespace-nowrap">每格 = 1% 占比</span>
                 <span className="whitespace-nowrap font-mono tabular-nums">合计 {formatValue(total)}</span>
               </div>
@@ -281,7 +281,7 @@ export const UiMagneticWaffle = memo(function UiMagneticWaffle({
         {dotMatrix && dotMatrix.length > 0 ? (
           <div className="space-y-1.5 border-t border-border/60 pt-2.5">
             {dotMatrixLabel ? (
-              <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+              <div className="flex items-center justify-between ops-text-2xs text-muted-foreground">
                 <span>{dotMatrixLabel}</span>
               </div>
             ) : null}
@@ -292,9 +292,9 @@ export const UiMagneticWaffle = memo(function UiMagneticWaffle({
                   className={cn(
                     "h-1.5 flex-1 rounded-[1.5px]",
                     tone === "success"
-                      ? "bg-emerald-500/75"
+                      ? "bg-success/75"
                       : tone === "warning"
-                        ? "bg-amber-500/80"
+                        ? "bg-warning/80"
                         : tone === "danger"
                           ? "bg-danger/85"
                           : "bg-muted-foreground/20",
