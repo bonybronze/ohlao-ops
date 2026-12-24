@@ -3453,3 +3453,58 @@ html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header [data-slot='
 html.ui-theme.dark[data-ops-base] .ops-shell header.ops-workspace-header [data-slot='button']:not(.bg-brand){
   border:var(--ops-style-border-width) solid var(--ops-style-border);
   box-shadow:var(--ops-style-button-shadow)}
+
+/* ===== 全主题×全页面审查统一层（2026-12-24）=====
+   审查 12 主题包×17 页浅色 + 深色关键页（252 截图）发现混搭：
+   1) 面板掺 #fff3df 暖调洗色：冷色主题顶栏/卡片仍暖白，与侧栏/底色不一致；
+   2) ops-surface 条（告警条/下方 details）与趋势 craft 卡不吃风格边框宽/深色边框，
+      与 KPI 卡、侧栏同页不同边（波普 1px vs 2px、深色白 .12 vs 风格边）；
+   3) 左上角 brand 块恒黑方块，不跟主题；
+   4) 深色主按钮白字压浅 accent（墨界/玄枢近白底白字）、导航徽章白字压浅粉。
+   修法：面板/侧栏/底色纯由主题 token 派生；所有表面同边框/圆角/阴影/底色；
+   brand 跟 accent；深色前景按调色给深字、状态色压深保白字对比。 */
+html.ui-theme[data-ops-base='ambient']{
+  --ops-panel:var(--ui-surface);
+  --ops-panel-side:color-mix(in srgb,var(--ui-surface) 68%,var(--ui-canvas));
+  --ops-base:var(--ui-canvas);
+  --background:var(--ops-base); --card:var(--ops-panel); --sidebar:var(--ops-panel-side)}
+html.ui-theme.dark[data-ops-base='ambient']{
+  --ops-panel:color-mix(in srgb,var(--ui-surface) 94%,#ffffff 6%);
+  --ops-panel-side:color-mix(in srgb,var(--ui-surface) 82%,var(--ui-canvas));
+  --ops-base:var(--ui-canvas);
+  --background:var(--ops-base); --card:var(--ops-panel); --sidebar:var(--ops-panel-side)}
+/* 所有表面同源：KPI 卡 / 趋势 craft 卡 / 告警条 / 下方条 / 表格容器 */
+html.ui-theme[data-ops-base] .ops-shell :is([data-slot='card'],.ops-surface,.ops-panel,.ui-craft-card-inner),
+html.ui-theme.dark[data-ops-base] .ops-shell :is([data-slot='card'],.ops-surface,.ops-panel,.ui-craft-card-inner){
+  background:var(--ops-panel);
+  border:var(--ops-style-border-width) solid var(--ops-style-border);
+  border-radius:var(--ui-panel-radius);
+  box-shadow:var(--ops-style-card-shadow)}
+html.ui-theme[data-ops-base] .ops-workspace-sidebar [data-slot='sidebar-inner'],
+html.ui-theme.dark[data-ops-base] .ops-workspace-sidebar [data-slot='sidebar-inner']{
+  background:var(--ops-panel-side);
+  border:var(--ops-style-border-width) solid var(--ops-style-border);
+  border-radius:var(--ui-panel-radius);
+  box-shadow:var(--ops-style-card-shadow)}
+html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header,
+html.ui-theme.dark[data-ops-base] .ops-shell header.ops-workspace-header{
+  border:var(--ops-style-border-width) solid var(--ops-style-border)}
+/* brand 块跟主题 accent 与控件圆角，不再恒黑 */
+html.ui-theme .ops-shell .ops-brand-mark,
+html.ui-theme.dark .ops-shell .ops-brand-mark{
+  background:var(--brand);color:var(--brand-foreground);
+  border:var(--ops-style-border-width) solid var(--ops-style-border);
+  border-radius:min(var(--ops-style-control-radius),9px);
+  box-shadow:var(--ops-style-button-shadow)}
+/* 深色主按钮前景：浅 accent 配深字（蓝系保留白字并压深底） */
+html.ui-theme.dark[data-ops-base]:not([data-ui-palette='ios']):not([data-ui-palette='glacier']){
+  --brand-foreground:#14171f; --primary-foreground:#14171f; --sidebar-primary-foreground:#14171f}
+html.ui-theme.dark[data-ops-base]:is([data-ui-palette='ios'],[data-ui-palette='glacier']){
+  --brand:color-mix(in srgb,#2f7cf6 86%,#000); --primary:color-mix(in srgb,#2f7cf6 86%,#000);
+  --brand-foreground:#ffffff; --primary-foreground:#ffffff}
+/* 深色状态徽章：状态色压深，白字对比达标（原浅粉底白字 1.79） */
+html.ui-theme.dark[data-ops-base]{
+  --danger:#d92d20; --warning:#b54708; --destructive:#d92d20}
+/* craft 卡外层去双影/异圆角：阴影与圆角只由内层表面承担，与下方条一致 */
+html.ui-theme[data-ops-base] .ops-shell .ui-craft-card{
+  background:transparent;border:0;border-radius:var(--ui-panel-radius);box-shadow:none}
