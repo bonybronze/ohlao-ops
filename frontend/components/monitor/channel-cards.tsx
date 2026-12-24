@@ -1369,8 +1369,8 @@ export function ChannelCards({
     <section className="flex h-full min-h-0 flex-col space-y-3">
       <PageHeader
         title="渠道管理"
-        filters={
-          <span className="text-xs text-muted-foreground tabular-nums">
+        description={
+          <span className="tabular-nums">
             {effectiveScopeLabel ? `${effectiveScopeLabel} · ` : ""}
             {channels
               ? hasActiveFilter

@@ -1454,7 +1454,7 @@ const DEMO_SYSTEM_CONFIG_RESPONSE: SystemConfigResponse = {
     },
     upstream: {
       timeoutSeconds: 20,
-      userAgent: "OPS/2.5.0",
+      userAgent: "OPS/2.5.1",
       multiInstanceMonitoringEnabled: true,
       collectorRequireSecureLink: true,
     },
@@ -1828,8 +1828,8 @@ export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}
       name: "ops",
       title: "OPS",
       author: "ops",
-      version: "2.5.0",
-      latest_version: "2.5.0",
+      version: "2.5.1",
+      latest_version: "2.5.1",
       update_available: false,
       can_self_update: false,
       repo_url: "https://github.com/margetrp-hub/ohlao-ops",
@@ -1840,7 +1840,7 @@ export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}
     const caps: SystemCapabilities = {
       app_title: "OPS",
       show_instance_overview: true,
-      version: "2.5.0",
+      version: "2.5.1",
       database_driver: "postgres",
       auth_enabled: true,
       sub2api_configured: true,

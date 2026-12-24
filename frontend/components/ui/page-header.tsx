@@ -18,7 +18,9 @@ export interface PageHeaderProps {
 }
 
 /**
- * 全站标准数据页页头：裸画布横排 + 底部分隔线；左侧标题与主筛选，右侧状态副条 + 辅助操作 + 标准刷新按钮。
+ * 全站标准数据页页头：裸画布双层结构 + 底部分隔线；
+ * 主行固定左侧标题、右侧状态副条/辅助操作/刷新按钮，避免筛选条变宽时把右侧控制区挤到末行产生大片留白；
+ * 传入 filters 时在主行下方渲染紧凑独立的筛选行。
  */
 export function PageHeader({
   icon,
@@ -39,11 +41,11 @@ export function PageHeader({
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 border-b border-border/75 pb-3.5",
+        "flex flex-col gap-2.5 border-b border-border/75 pb-3",
         className,
       )}
     >
-      <div className="flex min-w-0 flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="flex min-w-0 items-center gap-2.5">
           {icon ? (
             <span className="flex size-7.5 shrink-0 items-center justify-center rounded-[var(--ui-radius)] border border-border/80 bg-card text-brand shadow-[var(--ops-shadow-control)]">
@@ -57,29 +59,34 @@ export function PageHeader({
             ) : null}
           </div>
         </div>
-        {filters ? <div className="flex flex-wrap items-center gap-2">{filters}</div> : null}
+
+        {hasRight ? (
+          <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
+            {status ? (
+              <div
+                role="status"
+                className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1 text-xs text-muted-foreground"
+              >
+                {status}
+              </div>
+            ) : null}
+            {actions}
+            {onRefresh ? (
+              <RefreshActionButton
+                refreshing={refreshing}
+                onClick={onRefresh}
+                label={refreshLabel}
+                loadingLabel={refreshLoadingLabel}
+                disabled={refreshDisabled}
+              />
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
-      {hasRight ? (
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          {status ? (
-            <div
-              role="status"
-              className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
-            >
-              {status}
-            </div>
-          ) : null}
-          {actions}
-          {onRefresh ? (
-            <RefreshActionButton
-              refreshing={refreshing}
-              onClick={onRefresh}
-              label={refreshLabel}
-              loadingLabel={refreshLoadingLabel}
-              disabled={refreshDisabled}
-            />
-          ) : null}
+      {filters ? (
+        <div data-slot="page-header-filters" className="flex min-w-0 flex-wrap items-center gap-2">
+          {filters}
         </div>
       ) : null}
     </div>

@@ -626,14 +626,14 @@ export function NewAPIRuntimeWorkspace({
                         </Badge>
                       </div>
                       <div className="flex items-center justify-between gap-2 text-[0.75rem] text-muted-foreground tabular-nums">
-                        <span>余额 {money(ch.balance)}{ch.group ? ` · ${ch.group}` : ""}</span>
-                        <span>
+                        <span className="min-w-0 truncate">余额 {money(ch.balance)}{ch.group ? ` · ${ch.group}` : ""}</span>
+                        <span className="shrink-0 whitespace-nowrap">
                           {ch.response_time > 0 ? ms(ch.response_time) : "-"}
                           {modelCount > 0 ? ` · ${modelCount} 模型` : ""}
                         </span>
                       </div>
                       {canWrite ? (
-                        <div className="mt-1 flex items-center justify-end gap-1 border-t border-border/50 pt-1.5">
+                        <div className="mt-1 flex flex-wrap items-center justify-end gap-1 border-t border-border/50 pt-1.5">
                           <Button
                             type="button"
                             variant="ghost"

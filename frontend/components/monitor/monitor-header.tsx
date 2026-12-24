@@ -272,7 +272,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
   return (
     <header
       data-scrolled={scrolled ? "true" : undefined}
-      className="ops-workspace-header z-20 flex min-h-12 shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 px-4 py-1.5 sm:h-12 sm:flex-nowrap sm:gap-2.5 sm:px-5 sm:py-0"
+      className="ops-workspace-header z-20 flex min-h-12 shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 px-4 py-1.5 sm:h-12 sm:flex-nowrap sm:gap-2 sm:px-4 sm:py-0 md:gap-2.5 md:px-5"
     >
       <SidebarTrigger className="size-7.5 shrink-0 rounded-[var(--ui-radius)] text-muted-foreground hover:bg-muted/70 hover:text-foreground" />
       <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none sm:max-w-[220px] xl:max-w-[260px]">
@@ -286,7 +286,7 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
         </nav>
         {import.meta.env.VITE_DEMO_MODE === "true" ? (
           <span
-            className="hidden shrink-0 items-center gap-1.5 rounded-full border border-brand/25 bg-brand/[0.09] px-2 py-[2px] text-[11px] font-medium leading-[1.35] text-brand sm:inline-flex"
+            className="hidden shrink-0 items-center gap-1.5 rounded-full border border-brand/25 bg-brand/[0.09] px-2 py-[2px] text-[11px] font-medium leading-[1.35] text-brand md:inline-flex"
             title="GitHub Pages 在线演示 · 全部为脱敏模拟数据，支持自由切换外观与图表交互"
           >
             <span className="size-1.5 rounded-full bg-brand" aria-hidden="true" />
@@ -316,13 +316,13 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
       {globalPage ? (
         <div className="hidden sm:block sm:flex-1" />
       ) : (
-        <div className="order-last flex w-full items-center border-t border-border/45 pt-1.5 sm:order-none sm:w-auto sm:min-w-[196px] sm:flex-1 sm:overflow-hidden sm:border-t-0 sm:pt-0 sm:pl-1">
+        <div className="order-last flex w-full items-center border-t border-border/45 pt-1.5 sm:order-none sm:w-auto sm:min-w-0 sm:flex-1 sm:overflow-hidden sm:border-t-0 sm:pt-0 sm:pl-1">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-7.5 w-full min-w-0 max-w-full shrink justify-between gap-2 rounded-[var(--ui-radius)] px-2 text-left text-foreground hover:bg-muted/70 sm:w-auto sm:min-w-[160px] sm:max-w-[250px] sm:justify-start xl:max-w-[290px]"
+                className="h-7.5 w-full min-w-0 max-w-full shrink justify-between gap-1.5 rounded-[var(--ui-radius)] px-2 text-left text-foreground hover:bg-muted/70 sm:w-auto sm:min-w-0 sm:max-w-[250px] sm:justify-start xl:max-w-[290px]"
                 disabled={!selectedInstance}
                 aria-label={`选择平台实例：${selectedInstance?.name ?? "读取中"}`}
               >

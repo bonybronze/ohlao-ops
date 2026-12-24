@@ -48,11 +48,14 @@ describe('Wave 1 shared UI primitives', () => {
     expect(screen.getByRole('heading', { level: 2, name: '渠道经营分析' })).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('数据采集于 刚刚')
     expect(screen.getByRole('button', { name: '导出' })).toBeInTheDocument()
+    const filtersRow = container.querySelector('[data-slot="page-header-filters"]') as HTMLElement
+    expect(filtersRow).toBeInTheDocument()
+    expect(filtersRow).toHaveTextContent('筛选区')
     fireEvent.click(screen.getByRole('button', { name: '刷新' }))
     expect(onRefresh).toHaveBeenCalledTimes(1)
   })
 
-  it('renders Segmented and triggers onValueChange', () => {
+  it('renders Segmented on a single non-wrapping scrollable track and triggers onValueChange', () => {
     const onValueChange = vi.fn()
     render(
       <Segmented
@@ -65,6 +68,11 @@ describe('Wave 1 shared UI primitives', () => {
         ]}
       />,
     )
+
+    const group = screen.getByRole('group', { name: '时间范围' })
+    expect(group.className).toContain('flex-nowrap')
+    expect(group.className).toContain('overflow-x-auto')
+    expect(group.className).not.toContain('flex-wrap')
 
     const todayBtn = screen.getByRole('button', { name: '今日实时' })
     const weekBtn = screen.getByRole('button', { name: '近7天' })
