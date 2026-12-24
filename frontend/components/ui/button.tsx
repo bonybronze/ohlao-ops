@@ -13,9 +13,9 @@ const buttonVariants = cva(
         destructive:
           'bg-destructive text-white hover:bg-destructive/92 focus-visible:ring-destructive/25 dark:focus-visible:ring-destructive/40 dark:bg-destructive/85',
         outline:
-          'border border-border bg-card text-foreground hover:bg-[var(--ops-state-hover)] hover:text-foreground dark:bg-card/85 dark:border-border dark:hover:bg-[var(--ops-state-hover)]',
+          'border border-[color-mix(in_srgb,var(--ops-text-default)_24%,transparent)] bg-[var(--ops-surface-raised)] font-semibold text-[var(--ops-text-strong)] shadow-[var(--ops-shadow-control)] hover:border-[color-mix(in_srgb,var(--ops-text-default)_36%,transparent)] hover:bg-[color-mix(in_srgb,var(--ops-surface-raised)_86%,var(--ui-accent)_14%)]',
         secondary:
-          'border border-border/65 bg-secondary/90 text-secondary-foreground hover:bg-[var(--ops-state-hover)]',
+          'border border-[color-mix(in_srgb,var(--ops-text-default)_20%,transparent)] bg-[var(--ops-surface-raised)] font-semibold text-[var(--ops-text-strong)] shadow-[var(--ops-shadow-control)] hover:bg-[color-mix(in_srgb,var(--ops-surface-raised)_86%,var(--ui-accent)_14%)]',
         ghost:
           'hover:bg-[var(--ops-state-hover)] hover:text-foreground dark:hover:bg-[var(--ops-state-hover)]',
         link: 'text-primary underline-offset-4 hover:underline',

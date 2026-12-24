@@ -257,8 +257,8 @@ export const WorkbenchAlertsCenter = memo(function WorkbenchAlertsCenter({
     <div className={`relative ${embedded ? "px-4 py-2.5 pl-5" : "px-4 py-3 pl-5"}`}>
       <span
         aria-hidden="true"
-        className={`absolute inset-y-2 left-0 w-[3px] rounded-full ${
-          statusTone === "danger" ? "bg-danger" : statusTone === "warning" ? "bg-warning" : "bg-success"
+        className={`absolute inset-y-2 left-0 w-[4px] rounded-full ${
+          statusTone === "danger" ? "bg-[var(--ops-status-danger-solid)]" : statusTone === "warning" ? "bg-[var(--ops-status-warning-solid)]" : "bg-[var(--ops-status-success-solid)]"
         }`}
       />
       {alerts.length > 0 ? (
@@ -269,14 +269,14 @@ export const WorkbenchAlertsCenter = memo(function WorkbenchAlertsCenter({
               告警与急需处理
             </span>
             {criticalCount > 0 ? (
-              <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-danger px-2 py-0.5 font-semibold text-white tabular-nums shadow-sm">
+              <span className="ops-status-solid-danger inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 font-semibold tabular-nums shadow-sm">
                 <span className="size-1.5 rounded-full bg-white" aria-hidden="true" />
                 急需处理 {criticalCount}
               </span>
             ) : null}
             {warningCount > 0 ? (
-              <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-warning/15 px-2 py-0.5 font-medium text-warning tabular-nums">
-                <span className="size-1.5 rounded-full bg-warning" aria-hidden="true" />
+              <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--ops-status-warning-border)] bg-[var(--ops-status-warning-bg)] px-2 py-0.5 font-semibold text-[var(--ops-status-warning-fg)] tabular-nums">
+                <span className="size-1.5 rounded-full bg-[var(--ops-status-warning-solid)]" aria-hidden="true" />
                 预警 {warningCount}
               </span>
             ) : null}
@@ -406,7 +406,7 @@ export const WorkbenchAlertsCenter = memo(function WorkbenchAlertsCenter({
 
   if (embedded) {
     return (
-      <section aria-label="告警与急需处理">
+      <section aria-label="告警与急需处理" className="ops-alert-bar" data-tone={statusTone}>
         {headerBody}
         {expandedList}
       </section>
@@ -414,7 +414,7 @@ export const WorkbenchAlertsCenter = memo(function WorkbenchAlertsCenter({
   }
 
   return (
-    <Card className="ops-surface ops-panel-radius border py-0">
+    <Card className="ops-alert-bar ops-surface ops-panel-radius border py-0" data-tone={statusTone}>
       {headerBody}
       {expandedList}
     </Card>

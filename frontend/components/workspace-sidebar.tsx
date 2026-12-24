@@ -229,8 +229,8 @@ export function WorkspaceSidebar() {
                                 className={cn(
                                   "ml-auto inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center ops-badge-radius px-1 font-mono text-[11px] font-semibold tabular-nums group-data-[collapsible=icon]:hidden",
                                   p0AutopilotCount > 0
-                                    ? "bg-danger text-white ring-1 ring-danger/40"
-                                    : "bg-warning text-white ring-1 ring-warning/40",
+                                    ? "ops-status-solid-danger ring-1 ring-[var(--ops-status-danger-border)]"
+                                    : "ops-status-solid-warning ring-1 ring-[var(--ops-status-warning-border)]",
                                 )}
                                 title={
                                   p0AutopilotCount > 0

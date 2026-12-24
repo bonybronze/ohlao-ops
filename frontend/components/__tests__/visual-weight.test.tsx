@@ -1,0 +1,58 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { describe, expect, it } from 'vitest'
+
+const globalsCss = fs.readFileSync(path.resolve(__dirname, '../../app/globals.css'), 'utf8')
+const kpiRow = fs.readFileSync(path.resolve(__dirname, '../../features/dashboard/kpi-row.tsx'), 'utf8')
+
+describe('visual weight token ladder', () => {
+  it('defines surface/emphasis/number/status tokens derived from theme --ui-*', () => {
+    for (const token of [
+      '--ops-surface-canvas:',
+      '--ops-surface-canvas-deep:',
+      '--ops-surface-panel:',
+      '--ops-surface-raised:',
+      '--ops-surface-inverse:',
+      '--ops-surface-inverse-raised:',
+      '--ops-on-inverse:',
+      '--ops-on-inverse-muted:',
+      '--ops-text-strong:',
+      '--ops-text-default:',
+      '--ops-text-muted:',
+      '--ops-num-weight-hero:',
+      '--ops-num-weight-primary:',
+      '--ops-num-weight-secondary:',
+      '--ops-status-success-fg:',
+      '--ops-status-warning-bg:',
+      '--ops-status-danger-solid:',
+      '--ops-status-info-on-inverse:',
+    ]) {
+      expect(globalsCss).toContain(token)
+    }
+    // 派生自主题 token（oklch 微调丝绸钛灰），12 套主题包自动跟随
+    expect(globalsCss).toContain('--ops-surface-canvas: color-mix(in oklch, var(--ui-canvas) 95.5%')
+    expect(globalsCss).toContain('--ops-surface-canvas-deep: color-mix(in oklch, var(--ui-canvas) 91.5%')
+    expect(globalsCss).toContain('--ops-surface-inverse: color-mix(in oklch, var(--ui-text) 86%, var(--ui-accent) 14%)')
+  })
+
+  it('anchors sidebar/topbar/hero on the ladder without muddy noise or patch layer', () => {
+    expect(globalsCss).toContain('--ops-panel-side:var(--ops-surface-canvas-deep)')
+    expect(globalsCss).toContain('--ops-base:var(--ops-surface-canvas)')
+    expect(globalsCss).toContain(":is([data-slot='card'],.ops-surface,.ops-panel,.ui-craft-card-inner):not(.ops-kpi-hero)")
+    expect(globalsCss).toMatch(/\.ops-kpi-hero\{[^}]*--ops-surface-inverse/s)
+    expect(globalsCss).toContain('color-mix(in oklch,var(--ops-surface-panel) 95%,transparent)')
+    expect(globalsCss).not.toContain('rgba(255,205,170')
+  })
+
+  it('keeps solid status pills on solid tokens (white text contrast)', () => {
+    expect(globalsCss).toContain('.ops-status-solid-danger { background: var(--ops-status-danger-solid); color: #ffffff; }')
+    expect(globalsCss).not.toContain('--danger:#d92d20')
+  })
+
+  it('workbench hero uses inverse text and number-weight classes', () => {
+    expect(kpiRow).toContain('ops-num-hero')
+    expect(kpiRow).toContain('text-[var(--ops-on-inverse)]')
+    expect(kpiRow).toContain('text-[var(--ops-status-success-on-inverse)]')
+    expect(kpiRow).toContain('ops-num-primary')
+  })
+})

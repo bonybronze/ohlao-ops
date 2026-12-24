@@ -113,7 +113,7 @@ export function KpiMetricCard({
             <span className="truncate">{label}</span>
             {icon ? <span className="flex shrink-0 items-center text-muted-foreground/85">{icon}</span> : null}
           </span>
-          <span className={cn("block font-mono text-[1.25rem] font-semibold tracking-[-0.025em] leading-tight tabular-nums text-foreground", valueClassName)}>
+          <span className={cn("ops-num-primary tabular-nums block font-mono text-[1.25rem] leading-tight text-[var(--ops-text-strong)]", valueClassName)}>
             {renderedValue}
           </span>
           {hint != null || showProgress ? (
@@ -144,7 +144,7 @@ export function KpiMetricCard({
           <span className="truncate">{label}</span>
           {icon ? <span className="flex shrink-0 items-center text-muted-foreground/85">{icon}</span> : null}
         </div>
-        <p className={cn("font-mono text-[1.25rem] font-semibold tracking-[-0.025em] leading-tight tabular-nums text-foreground", valueClassName)}>
+        <p className={cn("ops-num-primary tabular-nums font-mono text-[1.25rem] leading-tight text-[var(--ops-text-strong)]", valueClassName)}>
           {renderedValue}
         </p>
         {hint != null || showProgress ? (

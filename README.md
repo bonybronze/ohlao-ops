@@ -1,7 +1,7 @@
 # OHLao OPS · API 中转站运维与财务核账工作台
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Release: v2.5.3](https://img.shields.io/badge/Release-v2.5.3-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v2.5.3)
+[![Release: v2.5.4](https://img.shields.io/badge/Release-v2.5.4-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v2.5.4)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-0066D6.svg)](https://margetrp-hub.github.io/ohlao-ops/)
 [![Verify OPS](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml)
 [![GHCR](https://img.shields.io/badge/GHCR-amd64%20%7C%20arm64-20856E)](https://github.com/margetrp-hub/ohlao-ops/pkgs/container/ohlao-ops)
@@ -96,7 +96,7 @@ cd ohlao-ops
 cp .env.example .env
 ```
 
-编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/margetrp-hub/ohlao-ops:v2.5.3`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
+编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/margetrp-hub/ohlao-ops:v2.5.4`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
 
 ```sh
 docker compose pull
@@ -140,8 +140,9 @@ curl -fsS http://127.0.0.1:8418/healthz
 
 在已配置 Go、Node.js、pnpm 和 Python 的干净工作区运行 `python scripts/release.py verify`，可执行隐私审计、后端静态检查与测试、前端测试、类型检查和构建。
 
-### 近期重要更新（v1.12.0 ~ v2.5.3）
+### 近期重要更新（v1.12.0 ~ v2.5.4）
 
+- **v2.5.4**　**视觉重量体系 + 丝绸钛灰与纯净顶部天光材质精修（合入并升级 #62）**：① 引入 `oklch` 视觉重量表面阶梯（4.5% 微主题调性丝绸灰画布 → 8.5% 阳极氧化定向光侧栏 → 纯瓷高光棱线内容卡 → 深色锚点主 KPI 英雄卡），彻底取代 sRGB 掺黑水泥死灰；② 移除发脏粗噪点与异色光斑，改用单源纯净顶部天光（Top Skylight）与高透清亮顶栏胶囊；③ 统一数字权重阶梯（750/680/560）与高对比四档语义状态色。
 - **v2.5.3**　**UI 质感统一 + 图表密度 + 导航去重 + 五条 Issue 修复（合入 #50–#61）**：侧栏品牌区放大并将「快速跳转 Ctrl+K」下移至侧栏底部功能坞，消除顶栏与侧栏重复折叠按钮；趋势图换柱线组合并按容器实测宽重排防等比放大（#51），待核定渠道不判成本倒挂（#46）；时间窗常用档外露其余收更多下拉；全站说明文精简；后端修 Ollama 重复请求（#49）、NewAPI 北京时间账期（#48）、Sub2API 跨零点成本归属（#47），补齐全部单测与版本同步。
 - **v2.5.2**　**精密仪器风侧边栏 + 全站统一画风 + 分组运营空分组/未分组治理与平台品牌图标（合入 #45）**：① 左侧导航栏升级为精密仪器风（浮起高光选卡 + 2.5px 品牌指示条 + 二级树线联动高亮 + 默认按当前模块展开 + 隐形无箭头微细滚动条 + 底座功能坞）；② 清理全站硬编码材质与圆角差异（移除 KPI 卡 `bg-muted/10` 灰框覆盖、消除 `Badge` 与 `ErrorIgnoreChips` 的 `rounded-full` 混穿、统一官方状态三列卡片与分组健康卡片层次）；③ 合入并增强 PR #45：分组运营展示空本地分组与未分组统计/处理/测活，统一激活分组口径，并引入 OpenAI / Anthropic / Gemini / Antigravity / DeepSeek / xAI 平台品牌图标徽章与同平台防误操作移入校验。
 - **v2.5.1**　**全站页头与窄屏响应式收口**：① `PageHeader` 改为清晰的双层结构（主行固定标题与右侧状态/操作/刷新，筛选条独立成紧贴下方的紧凑行），彻底消除窄屏/分屏下标题右侧大片留白与控制栏孤立换行；② `Segmented` 与 `RouteViewTabs` 禁用折行并支持单行隐形横向滚动，消除 9 项监控时间窗口将「自定义」折成两行的问题；③ 修复 720px 窄屏顶栏右侧「退出登录」溢出裁切与 1280px 下 NewAPI 渠道卡片操作栏/延迟模型数折字。

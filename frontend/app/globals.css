@@ -15,18 +15,67 @@
   --ops-motion-fast: var(--ui-fast);
   --ops-motion-medium: var(--ui-normal);
   --ops-motion-page: var(--ui-enter);
-  --background: var(--ui-canvas);
-  --foreground: var(--ui-text);
-  --card: var(--ui-surface);
-  --card-foreground: var(--ui-text);
-  --popover: var(--ui-raised);
-  --popover-foreground: var(--ui-text);
+  /* ===== 视觉重量阶梯（2026-12-24 丝绸钛灰 oklch 精修版）=====
+     surface: canvas（4.5% 微冷/微暖主题调性丝绸灰）→ canvas-deep（8.5% 阳极氧化侧栏重心边）
+     → panel（纯瓷内容面）→ raised（微浮起面）→ inverse（深色锚点）→ inverse-raised（锚点内浮起）。
+     全部在 oklch 空间由主题 --ui-* 派生，彻底告别 sRGB 掺黑水泥死灰，12 套主题包自动跟随。 */
+  --ops-surface-canvas: color-mix(in oklch, var(--ui-canvas) 95.5%, color-mix(in oklch, var(--ui-text) 72%, var(--ui-accent) 28%) 4.5%);
+  --ops-surface-canvas-deep: color-mix(in oklch, var(--ui-canvas) 91.5%, color-mix(in oklch, var(--ui-text) 74%, var(--ui-accent) 26%) 8.5%);
+  --ops-surface-panel: var(--ui-surface);
+  --ops-surface-raised: color-mix(in oklch, var(--ui-raised) 94%, var(--ui-accent) 6%);
+  --ops-surface-inverse: color-mix(in oklch, var(--ui-text) 86%, var(--ui-accent) 14%);
+  --ops-surface-inverse-raised: color-mix(in oklch, var(--ops-surface-inverse) 82%, #ffffff 18%);
+  --ops-on-inverse: #ffffff;
+  --ops-on-inverse-muted: color-mix(in srgb, #ffffff 68%, var(--ops-surface-inverse) 32%);
+  --ops-inverse-border: color-mix(in srgb, #ffffff 20%, var(--ops-surface-inverse) 80%);
+  --ops-shadow-inverse:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 2px 6px -2px color-mix(in srgb, var(--ops-surface-inverse) 55%, transparent),
+    0 18px 38px -18px color-mix(in srgb, var(--ops-surface-inverse) 72%, transparent);
+  /* emphasis 文字阶梯：strong 标题/主数字，default 正文，muted 次要（压深保对比） */
+  --ops-text-strong: color-mix(in srgb, var(--ui-text) 92%, #000000 8%);
+  --ops-text-default: var(--ui-text);
+  --ops-text-muted: color-mix(in srgb, var(--ui-muted) 88%, var(--ui-text) 12%);
+  /* 数字权重：主数字加字重收字距，次要数字降阶，全站 tabular 对齐 */
+  --ops-num-weight-hero: 750;
+  --ops-num-weight-primary: 680;
+  --ops-num-weight-secondary: 560;
+  --ops-num-tracking-hero: -0.035em;
+  --ops-num-tracking-primary: -0.025em;
+  --ops-num-tracking-secondary: -0.01em;
+  /* 状态色立住：fg 压深（小字对比 ≥6.4）、bg 底衬饱和度提升、solid 实心配白字、on-inverse 锚点上提亮 */
+  --ops-status-success-fg: color-mix(in srgb, var(--ui-success) 82%, #000000 18%);
+  --ops-status-success-bg: color-mix(in srgb, var(--ui-success) 16%, var(--ops-surface-panel) 84%);
+  --ops-status-success-border: color-mix(in srgb, var(--ops-status-success-fg) 42%, transparent);
+  --ops-status-success-solid: color-mix(in srgb, var(--ui-success) 88%, #000000 12%);
+  --ops-status-success-on-inverse: color-mix(in srgb, var(--ui-success) 42%, #ffffff 58%);
+  --ops-status-warning-fg: color-mix(in srgb, var(--ui-warning) 82%, #000000 18%);
+  --ops-status-warning-bg: color-mix(in srgb, var(--ui-warning) 18%, var(--ops-surface-panel) 82%);
+  --ops-status-warning-border: color-mix(in srgb, var(--ops-status-warning-fg) 44%, transparent);
+  --ops-status-warning-solid: color-mix(in srgb, var(--ui-warning) 88%, #000000 12%);
+  --ops-status-warning-on-inverse: color-mix(in srgb, var(--ui-warning) 38%, #ffffff 62%);
+  --ops-status-danger-fg: color-mix(in srgb, var(--ui-danger) 82%, #000000 18%);
+  --ops-status-danger-bg: color-mix(in srgb, var(--ui-danger) 15%, var(--ops-surface-panel) 85%);
+  --ops-status-danger-border: color-mix(in srgb, var(--ops-status-danger-fg) 42%, transparent);
+  --ops-status-danger-solid: color-mix(in srgb, var(--ui-danger) 88%, #000000 12%);
+  --ops-status-danger-on-inverse: color-mix(in srgb, var(--ui-danger) 40%, #ffffff 60%);
+  --ops-status-info-fg: color-mix(in srgb, var(--ui-info) 82%, #000000 18%);
+  --ops-status-info-bg: color-mix(in srgb, var(--ui-info) 15%, var(--ops-surface-panel) 85%);
+  --ops-status-info-border: color-mix(in srgb, var(--ops-status-info-fg) 42%, transparent);
+  --ops-status-info-solid: color-mix(in srgb, var(--ui-info) 88%, #000000 12%);
+  --ops-status-info-on-inverse: color-mix(in srgb, var(--ui-info) 40%, #ffffff 60%);
+  --background: var(--ops-surface-canvas);
+  --foreground: var(--ops-text-default);
+  --card: var(--ops-surface-panel);
+  --card-foreground: var(--ops-text-default);
+  --popover: var(--ops-surface-raised);
+  --popover-foreground: var(--ops-text-default);
   --primary: var(--ui-accent);
   --primary-foreground: var(--ui-on-accent);
-  --secondary: var(--ui-soft);
-  --secondary-foreground: var(--ui-text);
-  --muted: var(--ui-soft);
-  --muted-foreground: var(--ui-muted);
+  --secondary: var(--ops-surface-raised);
+  --secondary-foreground: var(--ops-text-strong);
+  --muted: color-mix(in srgb, var(--ui-soft) 82%, var(--ui-text) 18%);
+  --muted-foreground: var(--ops-text-muted);
   --accent: var(--ui-accent-soft);
   --accent-foreground: var(--ui-text);
   --destructive: oklch(0.577 0.245 27.325);
@@ -65,23 +114,25 @@
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.769 0.188 70.08);
   --radius: var(--ui-radius);
-  --sidebar: var(--ui-surface);
-  --sidebar-foreground: var(--ui-text);
+  --sidebar: var(--ops-surface-canvas-deep);
+  --sidebar-foreground: var(--ops-text-default);
   --sidebar-primary: var(--ui-accent);
   --sidebar-primary-foreground: var(--ui-on-accent);
-  --sidebar-accent: var(--ui-soft);
-  --sidebar-accent-foreground: var(--ui-text);
+  --sidebar-accent: var(--ops-surface-raised);
+  --sidebar-accent-foreground: var(--ops-text-strong);
   --sidebar-border: var(--ui-border);
   --sidebar-ring: var(--ui-accent);
-  --success: var(--ui-success);
-  --success-foreground: var(--ui-success-soft);
-  --warning: var(--ui-warning);
-  --warning-foreground: var(--ui-warning-soft);
-  --danger: var(--ui-danger);
-  --danger-foreground: var(--ui-danger-soft);
-  --ops-breathe-danger: #ef4444;
-  --ops-breathe-warning: #f59e0b;
-  --ops-breathe-success: #10b981;
+  --success: var(--ops-status-success-fg);
+  --success-foreground: var(--ops-status-success-bg);
+  --warning: var(--ops-status-warning-fg);
+  --warning-foreground: var(--ops-status-warning-bg);
+  --danger: var(--ops-status-danger-fg);
+  --danger-foreground: var(--ops-status-danger-bg);
+  --info: var(--ops-status-info-fg);
+  --info-foreground: var(--ops-status-info-bg);
+  --ops-breathe-danger: var(--ops-status-danger-solid);
+  --ops-breathe-warning: var(--ops-status-warning-solid);
+  --ops-breathe-success: var(--ops-status-success-solid);
   --brand: var(--ui-accent);
   --brand-foreground: var(--ui-on-accent);
   --ops-scrollbar-thumb: rgba(15, 23, 42, 0.16);
@@ -95,6 +146,40 @@
 }
 
 .dark {
+  /* 深色重量阶梯：oklch 通透压深、侧栏微带主题色光、panel 清晰浮起、
+     inverse 锚点深邃带微光棱线 */
+  --ops-surface-canvas: color-mix(in oklch, var(--ui-canvas) 94%, #000000 6%);
+  --ops-surface-canvas-deep: color-mix(in oklch, color-mix(in oklch, var(--ui-canvas) 84%, #000000 16%) 94%, var(--ui-accent) 6%);
+  --ops-surface-panel: color-mix(in oklch, var(--ui-surface) 93%, #ffffff 7%);
+  --ops-surface-raised: color-mix(in oklch, var(--ui-raised) 88%, #ffffff 12%);
+  --ops-surface-inverse: color-mix(in oklch, color-mix(in oklch, var(--ui-canvas) 45%, #000000 55%) 90%, var(--ui-accent) 10%);
+  --ops-surface-inverse-raised: color-mix(in oklch, var(--ops-surface-inverse) 84%, #ffffff 16%);
+  --ops-on-inverse-muted: color-mix(in srgb, #ffffff 70%, var(--ops-surface-inverse) 30%);
+  --ops-inverse-border: color-mix(in srgb, var(--ui-accent) 34%, #ffffff 14%);
+  --ops-shadow-inverse:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 0 0 1px color-mix(in srgb, var(--ui-accent) 18%, transparent),
+    0 18px 40px -18px rgba(0, 0, 0, 0.82);
+  --ops-text-strong: color-mix(in srgb, var(--ui-text) 94%, #ffffff 6%);
+  --ops-text-muted: color-mix(in srgb, var(--ui-muted) 90%, var(--ui-text) 10%);
+  --muted: color-mix(in srgb, var(--ui-soft) 88%, #ffffff 12%);
+  /* 深色状态：fg 提亮保小字对比，bg 饱和底衬，solid 压深配白字 */
+  --ops-status-success-fg: color-mix(in srgb, var(--ui-success) 90%, #ffffff 10%);
+  --ops-status-success-bg: color-mix(in srgb, var(--ui-success) 22%, var(--ops-surface-panel) 78%);
+  --ops-status-success-solid: #067647;
+  --ops-status-success-on-inverse: var(--ops-status-success-fg);
+  --ops-status-warning-fg: color-mix(in srgb, var(--ui-warning) 90%, #ffffff 10%);
+  --ops-status-warning-bg: color-mix(in srgb, var(--ui-warning) 24%, var(--ops-surface-panel) 76%);
+  --ops-status-warning-solid: #b54708;
+  --ops-status-warning-on-inverse: var(--ops-status-warning-fg);
+  --ops-status-danger-fg: color-mix(in srgb, var(--ui-danger) 90%, #ffffff 10%);
+  --ops-status-danger-bg: color-mix(in srgb, var(--ui-danger) 22%, var(--ops-surface-panel) 78%);
+  --ops-status-danger-solid: #d92d20;
+  --ops-status-danger-on-inverse: var(--ops-status-danger-fg);
+  --ops-status-info-fg: color-mix(in srgb, var(--ui-info) 90%, #ffffff 10%);
+  --ops-status-info-bg: color-mix(in srgb, var(--ui-info) 22%, var(--ops-surface-panel) 78%);
+  --ops-status-info-solid: #175cd3;
+  --ops-status-info-on-inverse: var(--ops-status-info-fg);
   --input: rgba(255, 255, 255, 0.12);
   --ops-surface-border: rgba(255, 255, 255, 0.085);
   --ops-surface-border-hover: rgba(255, 255, 255, 0.16);
@@ -122,9 +207,9 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.085),
     0 8px 24px -4px rgba(0, 0, 0, 0.55),
     0 24px 56px -12px rgba(0, 0, 0, 0.72);
-  --ops-breathe-danger: #f87171;
-  --ops-breathe-warning: #fbbf24;
-  --ops-breathe-success: #34d399;
+  --ops-breathe-danger: var(--ops-status-danger-fg);
+  --ops-breathe-warning: var(--ops-status-warning-fg);
+  --ops-breathe-success: var(--ops-status-success-fg);
   --ops-scrollbar-thumb: rgba(255, 255, 255, 0.16);
   --ops-scrollbar-thumb-hover: rgba(255, 255, 255, 0.32);
   --ops-scrollbar-thumb-active: rgba(255, 255, 255, 0.48);
@@ -491,6 +576,8 @@
   --color-warning-foreground: var(--warning-foreground);
   --color-danger: var(--danger);
   --color-danger-foreground: var(--danger-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
   --radius-sm: max(0px, calc(var(--ui-radius) - 2px));
@@ -795,18 +882,48 @@
     box-shadow: none;
   }
 
+  /* 工作台主 KPI = inverse 深色锚点卡（全页重心，白字大数字）；
+     app 层统一表面规则对 hero 的最终落点见「全主题统一层」同名规则 */
   .ops-kpi-hero {
     position: relative;
     border-radius: var(--ui-panel-radius);
-    border: 1px solid var(--ops-surface-border);
-    background: var(--card);
-    box-shadow: var(--ops-shadow-surface);
+    border: 1px solid var(--ops-inverse-border);
+    background: linear-gradient(155deg, var(--ops-surface-inverse-raised) 0%, var(--ops-surface-inverse) 58%);
+    color: var(--ops-on-inverse);
+    box-shadow: var(--ops-shadow-inverse);
   }
 
-  .dark .ops-kpi-hero {
-    background: var(--card);
-    box-shadow: var(--ops-shadow-surface);
+  /* 数字权重工具类（token 化字重/字距/tabular） */
+  .ops-num-hero {
+    font-weight: var(--ops-num-weight-hero);
+    letter-spacing: var(--ops-num-tracking-hero);
+    font-variant-numeric: tabular-nums;
   }
+  .ops-num-primary {
+    font-weight: var(--ops-num-weight-primary);
+    letter-spacing: var(--ops-num-tracking-primary);
+    font-variant-numeric: tabular-nums;
+  }
+  .ops-num-secondary {
+    font-weight: var(--ops-num-weight-secondary);
+    letter-spacing: var(--ops-num-tracking-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 告警条：urgent 底衬按状态饱和度立住，实心 pill 白字对比达标 */
+  .ops-alert-bar[data-tone='danger'] {
+    background: linear-gradient(90deg, var(--ops-status-danger-bg) 0%, transparent 78%);
+  }
+  .ops-alert-bar[data-tone='warning'] {
+    background: linear-gradient(90deg, var(--ops-status-warning-bg) 0%, transparent 78%);
+  }
+  .ops-alert-bar[data-tone='success'] {
+    background: linear-gradient(90deg, var(--ops-status-success-bg) 0%, transparent 78%);
+  }
+  .ops-status-solid-danger { background: var(--ops-status-danger-solid); color: #ffffff; }
+  .ops-status-solid-warning { background: var(--ops-status-warning-solid); color: #ffffff; }
+  .ops-status-solid-success { background: var(--ops-status-success-solid); color: #ffffff; }
+  .ops-status-solid-info { background: var(--ops-status-info-solid); color: #ffffff; }
 
   .ops-dual-track-card {
     container-type: inline-size;
@@ -882,7 +999,7 @@
     padding-inline: 0.5625rem;
     border: 1px solid transparent;
     border-radius: min(var(--ui-radius), 8px);
-    color: color-mix(in srgb, var(--foreground) 68%, transparent);
+    color: color-mix(in srgb, var(--ops-text-default) 84%, transparent);
     font-size: 0.8125rem;
     font-weight: 500;
     line-height: 1.35;
@@ -940,7 +1057,7 @@
     padding: 0.25rem 0.5625rem;
     border: 1px solid transparent;
     border-radius: min(var(--ui-radius), 8px);
-    color: color-mix(in srgb, var(--foreground) 64%, transparent);
+    color: color-mix(in srgb, var(--ops-text-default) 80%, transparent);
     font-size: 0.8rem;
     font-weight: 500;
     line-height: 1.35;
@@ -1061,24 +1178,28 @@
   /* 全站语义状态徽章精细化：柔光液态玻璃底色 + 顶部微高光棱线，告别生硬线框感（硬朗工业主题保持锐角） */
   :root:not([data-ui-design='carbon']):not([data-ui-design='industrial']) [data-slot="badge"][class*="border-success/"] {
     border-radius: 9999px;
-    border-color: color-mix(in srgb, var(--success) 26%, transparent);
-    background: color-mix(in srgb, var(--success) 9%, var(--card));
-    color: color-mix(in srgb, var(--success) 86%, var(--foreground));
+    border-color: var(--ops-status-success-border);
+    background: var(--ops-status-success-bg);
+    color: var(--ops-status-success-fg);
+    font-weight: 600;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72), 0 1px 2px color-mix(in srgb, var(--success) 8%, transparent);
   }
 
   :root:not([data-ui-design='carbon']):not([data-ui-design='industrial']) [data-slot="badge"][class*="border-danger/"] {
     border-radius: 9999px;
-    border-color: color-mix(in srgb, var(--danger) 28%, transparent);
-    background: color-mix(in srgb, var(--danger) 9%, var(--card));
+    border-color: var(--ops-status-danger-border);
+    background: var(--ops-status-danger-bg);
+    color: var(--ops-status-danger-fg);
+    font-weight: 600;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.68), 0 1px 2px color-mix(in srgb, var(--danger) 8%, transparent);
   }
 
   :root:not([data-ui-design='carbon']):not([data-ui-design='industrial']) [data-slot="badge"][class*="border-warning/"] {
     border-radius: 9999px;
-    border-color: color-mix(in srgb, var(--warning) 30%, transparent);
-    background: color-mix(in srgb, var(--warning) 10%, var(--card));
-    color: color-mix(in srgb, var(--warning) 84%, var(--foreground));
+    border-color: var(--ops-status-warning-border);
+    background: var(--ops-status-warning-bg);
+    color: var(--ops-status-warning-fg);
+    font-weight: 600;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.68), 0 1px 2px color-mix(in srgb, var(--warning) 8%, transparent);
   }
 
@@ -1158,23 +1279,31 @@
     box-shadow: var(--ops-shadow-destructive);
   }
 
-  [data-slot="button"][data-variant="outline"] {
-    border-color: var(--ops-surface-border);
-    background-color: var(--card);
+  /* 次按钮与主按钮同族：raised 底衬（带主题色相）+ 强边 + strong 字，不白飘 */
+  [data-slot="button"][data-variant="outline"],
+  [data-slot="button"][data-variant="secondary"] {
+    border-color: color-mix(in srgb, var(--ops-text-default) 22%, transparent);
+    background-color: var(--ops-surface-raised);
+    color: var(--ops-text-strong);
+    font-weight: 600;
     box-shadow: var(--ops-shadow-control);
   }
 
-  [data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
-    border-color: var(--ops-surface-border-hover);
-    background-color: color-mix(in srgb, var(--card) 92%, var(--muted));
+  [data-slot="button"][data-variant="outline"]:hover:not(:disabled),
+  [data-slot="button"][data-variant="secondary"]:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--ops-text-default) 34%, transparent);
+    background-color: color-mix(in srgb, var(--ops-surface-raised) 86%, var(--ui-accent) 14%);
   }
 
-  .dark [data-slot="button"][data-variant="outline"] {
-    background-color: color-mix(in srgb, var(--card) 82%, var(--ui-raised));
+  .dark [data-slot="button"][data-variant="outline"],
+  .dark [data-slot="button"][data-variant="secondary"] {
+    border-color: color-mix(in srgb, #ffffff 20%, transparent);
+    background-color: var(--ops-surface-raised);
   }
 
-  .dark [data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
-    background-color: var(--ui-raised);
+  .dark [data-slot="button"][data-variant="outline"]:hover:not(:disabled),
+  .dark [data-slot="button"][data-variant="secondary"]:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--ops-surface-raised) 88%, #ffffff 12%);
   }
 
   [data-slot="input"],
@@ -1686,14 +1815,14 @@ html[data-ui-font-size] {
 
 /* ---------- 穿透局部历史 shadow-none 残留，保障全站精密卡片与悬浮层材质统一 ---------- */
 :root:not([data-ui-design='geist']):not([data-ui-design='carbon']):not([data-ui-design='industrial']):not([data-ui-palette='black-gold'][data-ui-mode='dark'])
-  :is([data-slot="card"].ops-surface, [data-slot="card"].ops-kpi-hero):not(.border-0):not(.ops-card-breathe-danger):not(.ops-card-breathe-warning):not(.ops-card-breathe-success) {
+  :is([data-slot="card"].ops-surface):not(.border-0):not(.ops-card-breathe-danger):not(.ops-card-breathe-warning):not(.ops-card-breathe-success) {
   border-color: var(--ops-surface-border);
   box-shadow: var(--ops-shadow-surface);
 }
 
 @media (hover: hover) and (pointer: fine) {
   :root:not([data-ui-design='geist']):not([data-ui-design='carbon']):not([data-ui-design='industrial']):not([data-ui-palette='black-gold'][data-ui-mode='dark'])
-    :is([data-slot="card"].ops-surface.ops-card-motion, [data-slot="card"].ops-kpi-hero.ops-card-motion):not(.border-0):not(.ops-card-breathe-danger):not(.ops-card-breathe-warning):not(.ops-card-breathe-success):hover {
+    :is([data-slot="card"].ops-surface.ops-card-motion):not(.border-0):not(.ops-card-breathe-danger):not(.ops-card-breathe-warning):not(.ops-card-breathe-success):hover {
     border-color: var(--ops-surface-border-hover);
     box-shadow: var(--ops-shadow-surface-hover);
   }
@@ -2311,10 +2440,10 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
 /* 对比度纪律（2026-12-24 用户截图反馈）：明暗统一跟随主题，
    次要文字/图表轴标签在浅色下压深、深色下提亮，不许单卡反色。 */
 .ui-theme[data-ui-mode='light'] .ops-shell .text-muted-foreground {
-  color: color-mix(in srgb, var(--foreground) 66%, transparent);
+  color: color-mix(in srgb, var(--foreground) 74%, transparent);
 }
 .ui-theme[data-ui-mode='dark'] .ops-shell .text-muted-foreground {
-  color: color-mix(in srgb, var(--foreground) 72%, transparent);
+  color: var(--ops-text-muted);
 }
 .ops-shell .recharts-text,
 .ops-shell .recharts-cartesian-axis-tick text {
@@ -2644,7 +2773,7 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
 .ops-shell [aria-label="现金收支递进瀑布桥"] rect,.ops-shell [aria-label="现金收支递进瀑布桥"] [class*="rounded"]{border-radius:6px}
 .ops-shell [aria-label="现金收支递进瀑布桥"] text{font-size:10.5px;fill:var(--muted-foreground)}
 /* 表格纪律：数字右对齐等宽、表头弱化、行悬停轻底衬、分隔发丝线 */
-.ops-shell table th{font-weight:500;color:var(--muted-foreground)}
+.ops-shell table th{font-weight:600;color:var(--ops-text-muted);background:color-mix(in srgb,var(--ops-surface-canvas) 55%,transparent)}
 .ops-shell table td{font-variant-numeric:tabular-nums}
 .ops-shell table tbody tr{transition:background .15s ease}
 .ops-shell table tbody tr:hover{background:color-mix(in srgb,var(--foreground) 3%,transparent)}
@@ -2767,8 +2896,8 @@ html,body,#root{background:var(--background)}
   display:grid;place-items:center;width:1.05em;height:1.05em;border-radius:999px;
   font-size:.52em;font-weight:700;line-height:1;transform:translateY(-50%);
   animation:ops-delta-pop .9s cubic-bezier(.25,.8,.35,1) both}
-.ops-delta-up{color:var(--success);background:color-mix(in srgb,var(--success) 14%,transparent)}
-.ops-delta-down{color:var(--danger,var(--destructive));background:color-mix(in srgb,var(--destructive) 13%,transparent)}
+.ops-delta-up{color:var(--ops-status-success-fg);background:var(--ops-status-success-bg);font-weight:600}
+.ops-delta-down{color:var(--ops-status-danger-fg);background:var(--ops-status-danger-bg);font-weight:600}
 @keyframes ops-delta-pop{0%{opacity:0;transform:translateY(-28%) scale(.6)}22%{opacity:1;transform:translateY(-50%) scale(1.08)}38%{transform:translateY(-50%) scale(1)}78%{opacity:1}100%{opacity:0;transform:translateY(-62%) scale(.94)}}
 @media (prefers-reduced-motion:reduce){.ops-delta-badge{animation:none}}
 
@@ -2829,19 +2958,19 @@ html,body,#root{background:var(--background)}
    所有组件共用，禁止再写 hover:bg-muted/xx 等硬编码底衬（语义色 danger/
    warning/success 提示除外）。时长缓动统一 --ops-state-dur/ease。 */
 :root{
-  --ops-state-hover:color-mix(in srgb,#fff 34%,transparent);
-  --ops-state-hover-strong:color-mix(in srgb,#fff 48%,transparent);
-  --ops-state-selected:color-mix(in srgb,var(--brand) 7%,transparent);
-  --ops-state-selected-border:color-mix(in srgb,var(--brand) 30%,transparent);
+  --ops-state-hover:color-mix(in srgb,var(--foreground) 6%,transparent);
+  --ops-state-hover-strong:color-mix(in srgb,var(--foreground) 10%,transparent);
+  --ops-state-selected:color-mix(in srgb,var(--brand) 15%,var(--ops-surface-panel) 85%);
+  --ops-state-selected-border:color-mix(in srgb,var(--brand) 42%,transparent);
   --ops-state-hover-border:color-mix(in srgb,var(--brand) 38%,transparent);
   --ops-state-focus:color-mix(in srgb,var(--brand) 26%,transparent);
   --ops-state-dur:.22s;
   --ops-state-ease:cubic-bezier(.25,.8,.35,1);
 }
 .dark{
-  --ops-state-hover:color-mix(in srgb,#fff 6%,transparent);
-  --ops-state-hover-strong:color-mix(in srgb,#fff 9%,transparent);
-  --ops-state-selected:color-mix(in srgb,var(--brand) 13%,transparent);
+  --ops-state-hover:color-mix(in srgb,#fff 8%,transparent);
+  --ops-state-hover-strong:color-mix(in srgb,#fff 12%,transparent);
+  --ops-state-selected:color-mix(in srgb,var(--brand) 20%,var(--ops-surface-panel) 80%);
 }
 /* 菜单/列表项：悬停与键盘聚焦同底衬，选中 brand 淡底（实例菜单等全站一致） */
 :is([data-slot='dropdown-menu-item'],[data-slot='dropdown-menu-checkbox-item'],
@@ -2859,7 +2988,7 @@ html,body,#root{background:var(--background)}
 .ops-navigation-link,.ops-navigation-sublink{
   transition:background-color var(--ops-state-dur) var(--ops-state-ease),color var(--ops-state-dur) var(--ops-state-ease)}
 .ops-navigation-link:hover,.ops-navigation-sublink:hover{background:var(--ops-state-hover)}
-.ops-navigation-link[data-active='true'],.ops-navigation-sublink[data-active='true']{background:var(--ops-state-selected)}
+.ops-navigation-link[data-active='true'],.ops-navigation-sublink[data-active='true']{background:var(--ops-state-selected);color:var(--ops-text-strong);font-weight:650}
 /* 页签/分段：选中统一 */
 :is([data-slot='tabs-trigger'],[data-slot='segmented-item'])[data-state='active']{
   background:var(--ops-state-selected);color:var(--foreground)}
@@ -2968,22 +3097,6 @@ html.ui-theme.dark[data-ops-base='ambient']{
 
 html.ui-theme[data-ops-base] body{background:var(--ops-base)}
 html.ui-theme[data-ops-base] .ops-shell{background:var(--ops-base)}
-html.ui-theme[data-ops-base='ambient'] .ops-shell{
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E"),
-    radial-gradient(52rem 30rem at 88% -8%, rgba(148,197,255,.42), transparent 62%),
-    radial-gradient(46rem 28rem at -6% 6%, rgba(255,205,170,.50), transparent 60%),
-    radial-gradient(50rem 32rem at 55% 112%, rgba(168,230,205,.42), transparent 62%),
-    radial-gradient(34rem 22rem at 96% 78%, rgba(216,196,255,.34), transparent 60%),
-    linear-gradient(180deg,#f6f3ec,#efece5)}
-html.ui-theme.dark[data-ops-base='ambient'] .ops-shell{
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.06'/%3E%3C/svg%3E"),
-    radial-gradient(52rem 30rem at 88% -8%, rgba(56,110,190,.30), transparent 62%),
-    radial-gradient(46rem 28rem at -6% 6%, rgba(190,120,70,.24), transparent 60%),
-    radial-gradient(50rem 32rem at 55% 112%, rgba(40,140,115,.26), transparent 62%),
-    radial-gradient(34rem 22rem at 96% 78%, rgba(120,90,200,.22), transparent 60%),
-    linear-gradient(180deg,#131418,#0f1013)}
 /* 内容滚动区透明，底色/氛围在空白处透出（侧栏底部与内容下方不再是死灰） */
 html.ui-theme[data-ops-base] .ops-workspace-scroll{background:transparent}
 html.ui-theme[data-ops-base] .ops-shell main#workspace-content{background:transparent}
@@ -3165,50 +3278,48 @@ html.dark body{
   font-synthesis:none}
 html.ui-theme.dark[data-ops-base] .ops-shell{font-weight:450;letter-spacing:.005em}
 html.ui-theme.dark[data-ops-base] .ops-shell .text-muted-foreground{
-  color:#b4bbc7}
+  color:var(--ops-text-muted)}
 html.ui-theme.dark[data-ops-base] .ops-navigation-sublink{
-  color:#c6ccd6;font-weight:450}
-html.ui-theme.dark[data-ops-base] .ops-navigation-link{color:#d6dae1}
+  color:color-mix(in srgb,var(--ops-text-default) 86%,transparent);font-weight:450}
+html.ui-theme.dark[data-ops-base] .ops-navigation-link{color:color-mix(in srgb,var(--ops-text-default) 92%,transparent)}
 html.ui-theme.dark[data-ops-base] .ops-shell :is(.recharts-text,.recharts-cartesian-axis-tick text){
   fill:#9aa3b1}
-html.ui-theme.dark[data-ops-base] .ops-shell table th{color:#b4bbc7;font-weight:550}
+html.ui-theme.dark[data-ops-base] .ops-shell table th{color:var(--ops-text-muted);font-weight:600}
 html.ui-theme[data-ops-base] .ops-shell :is(.text-xs,.text-\[11px\],.ops-text-2xs){font-weight:500}
 
 /* 主题一致性（2026-12-24 用户：切主题后暖底+冷顶栏混搭）：
    顶栏胶囊/工具钮/回顶钮/描边钮全部由 --ops-panel 派生，
    不写死白/冷灰，浅深切换整套一起换。 */
 html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header{
-  border-color:color-mix(in srgb,var(--ops-panel) 55%,var(--foreground) 14%);
+  border-color:color-mix(in oklch,var(--foreground) 11%,transparent);
   background:linear-gradient(180deg,
-    color-mix(in srgb,var(--ops-panel) 68%,transparent),
-    color-mix(in srgb,var(--ops-panel) 48%,transparent));
-  box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 55%,transparent),
-    inset 0 -1px 0 color-mix(in srgb,var(--foreground) 6%,transparent),
-    inset 1px 0 0 color-mix(in srgb,#fff 22%,transparent),
-    inset -1px 0 0 color-mix(in srgb,#fff 22%,transparent),
-    0 16px 38px -16px color-mix(in srgb,var(--foreground) 34%,transparent),
-    0 3px 8px -2px color-mix(in srgb,var(--foreground) 14%,transparent)}
+    color-mix(in oklch,var(--ops-surface-panel) 95%,transparent),
+    color-mix(in oklch,var(--ops-surface-raised) 86%,transparent));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.88),
+    inset 0 -1px 0 color-mix(in oklch,var(--foreground) 4%,transparent),
+    0 12px 28px -16px color-mix(in oklch,var(--foreground) 18%,transparent),
+    0 2px 6px -2px color-mix(in oklch,var(--foreground) 8%,transparent)}
 html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header[data-scrolled='true']{
   background:linear-gradient(180deg,
-    color-mix(in srgb,var(--ops-panel) 82%,transparent),
-    color-mix(in srgb,var(--ops-panel) 64%,transparent))}
+    color-mix(in oklch,var(--ops-surface-panel) 98%,transparent),
+    color-mix(in oklch,var(--ops-surface-raised) 93%,transparent))}
 html.ui-theme.dark[data-ops-base] .ops-shell header.ops-workspace-header{
-  border-color:color-mix(in srgb,var(--ops-panel) 62%,#fff 20%);
+  border-color:rgba(255,255,255,.14);
   background:linear-gradient(180deg,
-    color-mix(in srgb,var(--ops-panel) 78%,#fff 7%),
-    color-mix(in srgb,var(--ops-panel) 66%,transparent));
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.26),inset 0 -1px 0 rgba(0,0,0,.32),
-    inset 1px 0 0 rgba(255,255,255,.09),inset -1px 0 0 rgba(255,255,255,.09),
-    0 18px 42px -16px rgba(0,0,0,.72),0 3px 8px -2px rgba(0,0,0,.45)}
+    color-mix(in oklch,var(--ops-surface-raised) 92%,transparent),
+    color-mix(in oklch,var(--ops-surface-panel) 84%,transparent));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16),inset 0 -1px 0 rgba(0,0,0,.32),
+    0 16px 36px -16px rgba(0,0,0,.68),0 2px 8px -2px rgba(0,0,0,.40)}
 html.ui-theme.dark[data-ops-base] .ops-shell header.ops-workspace-header[data-scrolled='true']{
   background:linear-gradient(180deg,
-    color-mix(in srgb,var(--ops-panel) 90%,#fff 8%),
-    color-mix(in srgb,var(--ops-panel) 80%,transparent))}
+    color-mix(in oklch,var(--ops-surface-raised) 97%,transparent),
+    color-mix(in oklch,var(--ops-surface-panel) 92%,transparent))}
 html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header [data-slot='button']:not(.bg-brand){
   background:linear-gradient(180deg,
-    color-mix(in srgb,var(--ops-panel) 72%,transparent),
-    color-mix(in srgb,var(--ops-panel) 50%,transparent));
-  border-color:color-mix(in srgb,var(--ops-panel) 50%,var(--foreground) 16%)}
+    color-mix(in srgb,var(--ops-surface-panel) 92%,transparent),
+    color-mix(in srgb,var(--ops-surface-raised) 78%,transparent));
+  border-color:color-mix(in srgb,var(--foreground) 22%,transparent);
+  color:var(--ops-text-strong);font-weight:600}
 html.ui-theme.dark[data-ops-base] .ops-shell header.ops-workspace-header [data-slot='button']:not(.bg-brand){
   background:linear-gradient(180deg,
     color-mix(in srgb,var(--ops-panel) 84%,#fff 9%),
@@ -3259,23 +3370,17 @@ html.ui-theme.dark[data-ops-base='ambient']{
     color-mix(in srgb,var(--ops-panel) 84%,transparent),
     color-mix(in srgb,var(--ops-panel) 70%,transparent));
   --ops-glass-edge:color-mix(in srgb,var(--ops-panel) 62%,#ffffff 20%)}
-/* 氛围光晕改由主题 accent 派生，换调色时底色一起换，不再写死蓝/桃/薄荷 */
+/* 纯净顶部天光（Top Skylight）：去掉发脏粗噪点与暖桃异色斑，仅留柔和单源主题天光与丝绸底渐变 */
 html.ui-theme[data-ops-base='ambient'] .ops-shell{
   background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E"),
-    radial-gradient(52rem 30rem at 88% -8%, color-mix(in srgb,var(--ui-accent) 30%,transparent), transparent 62%),
-    radial-gradient(46rem 28rem at -6% 6%, rgba(255,205,170,.42), transparent 60%),
-    radial-gradient(50rem 32rem at 55% 112%, color-mix(in srgb,var(--ui-accent) 20%,transparent), transparent 62%),
-    radial-gradient(34rem 22rem at 96% 78%, color-mix(in srgb,var(--ui-accent) 16%,transparent), transparent 60%),
-    linear-gradient(180deg,color-mix(in srgb,var(--ops-base) 88%,#ffffff),var(--ops-base))}
+    radial-gradient(64rem 26rem at 52% -14%, color-mix(in oklch,var(--ui-accent) 9%,transparent), transparent 68%),
+    radial-gradient(40rem 22rem at 94% 4%, color-mix(in oklch,var(--ui-accent) 5%,transparent), transparent 64%),
+    linear-gradient(180deg,color-mix(in oklch,var(--ops-surface-canvas) 96%,#ffffff) 0%,var(--ops-surface-canvas) 58%,color-mix(in oklch,var(--ops-surface-canvas) 96%,var(--ops-surface-canvas-deep)) 100%)}
 html.ui-theme.dark[data-ops-base='ambient'] .ops-shell{
   background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E"),
-    radial-gradient(54rem 30rem at 86% -10%, color-mix(in srgb,var(--ui-accent) 30%,transparent), transparent 62%),
-    radial-gradient(44rem 26rem at -4% 0%, rgba(214,140,84,.16), transparent 60%),
-    radial-gradient(48rem 30rem at 58% 114%, color-mix(in srgb,var(--ui-accent) 18%,transparent), transparent 62%),
-    radial-gradient(32rem 20rem at 98% 72%, color-mix(in srgb,var(--ui-accent) 14%,transparent), transparent 60%),
-    linear-gradient(180deg,color-mix(in srgb,var(--ops-base) 86%,#ffffff 6%),var(--ops-base))}
+    radial-gradient(60rem 26rem at 52% -14%, color-mix(in oklch,var(--ui-accent) 13%,transparent), transparent 68%),
+    radial-gradient(38rem 22rem at 92% 6%, color-mix(in oklch,var(--ui-accent) 7%,transparent), transparent 64%),
+    linear-gradient(180deg,color-mix(in oklch,var(--ops-surface-canvas) 96%,#ffffff 4%),var(--ops-surface-canvas))}
 
 /* ===== 主题风格层（2026-12-24 审计修复：切主题风格丢失）=====
    根因：设计库主题 token 在 @layer base，ops 氛围层 unlayered 且
@@ -3422,7 +3527,7 @@ html.ui-theme .ops-shell [data-slot='badge']{border-radius:var(--ops-badge-radiu
 html.ui-theme .ops-shell :is(.ops-navigation-link,.ops-navigation-sublink){
   border-radius:var(--ops-style-nav-radius)}
 html.ui-theme .ops-shell :is(h1,h2,[data-slot='card-title']){
-  font-weight:var(--ops-style-heading-weight);letter-spacing:var(--ops-style-heading-tracking)}
+  font-weight:var(--ops-style-heading-weight);letter-spacing:var(--ops-style-heading-tracking);color:var(--ops-text-strong)}
 html.ui-theme[data-ui-design='brutal'] .ops-shell .ops-navigation-link[data-active='true']{
   background:var(--ui-accent-soft);box-shadow:inset 0 0 0 2px var(--ops-style-ink)}
 html.ui-theme[data-ui-design='carbon'] .ops-shell :is(h1,h2){text-transform:uppercase}
@@ -3468,29 +3573,39 @@ html.ui-theme.dark[data-ops-base] .ops-shell header.ops-workspace-header [data-s
    4) 深色主按钮白字压浅 accent（墨界/玄枢近白底白字）、导航徽章白字压浅粉。
    修法：面板/侧栏/底色纯由主题 token 派生；所有表面同边框/圆角/阴影/底色；
    brand 跟 accent；深色前景按调色给深字、状态色压深保白字对比。 */
+/* 视觉重量落地：底色/面板/侧栏全部指向重量阶梯 token（见 @layer tokens），
+   canvas 压深退后、侧栏 canvas-deep 形成重心边、panel 浮起，不再全是白 */
 html.ui-theme[data-ops-base='ambient']{
-  --ops-panel:var(--ui-surface);
-  --ops-panel-side:color-mix(in srgb,var(--ui-surface) 68%,var(--ui-canvas));
-  --ops-base:var(--ui-canvas);
+  --ops-panel:var(--ops-surface-panel);
+  --ops-panel-side:var(--ops-surface-canvas-deep);
+  --ops-base:var(--ops-surface-canvas);
   --background:var(--ops-base); --card:var(--ops-panel); --sidebar:var(--ops-panel-side)}
 html.ui-theme.dark[data-ops-base='ambient']{
-  --ops-panel:color-mix(in srgb,var(--ui-surface) 94%,#ffffff 6%);
-  --ops-panel-side:color-mix(in srgb,var(--ui-surface) 82%,var(--ui-canvas));
-  --ops-base:var(--ui-canvas);
+  --ops-panel:var(--ops-surface-panel);
+  --ops-panel-side:var(--ops-surface-canvas-deep);
+  --ops-base:var(--ops-surface-canvas);
   --background:var(--ops-base); --card:var(--ops-panel); --sidebar:var(--ops-panel-side)}
-/* 所有表面同源：KPI 卡 / 趋势 craft 卡 / 告警条 / 下方条 / 表格容器 */
-html.ui-theme[data-ops-base] .ops-shell :is([data-slot='card'],.ops-surface,.ops-panel,.ui-craft-card-inner),
-html.ui-theme.dark[data-ops-base] .ops-shell :is([data-slot='card'],.ops-surface,.ops-panel,.ui-craft-card-inner){
+/* 所有表面同源：瓷片微高光棱线 + 主题卡影，清晰托起内容面（主 KPI hero 保持深色锚点） */
+html.ui-theme[data-ops-base] .ops-shell :is([data-slot='card'],.ops-surface,.ops-panel,.ui-craft-card-inner):not(.ops-kpi-hero),
+html.ui-theme.dark[data-ops-base] .ops-shell :is([data-slot='card'],.ops-surface,.ops-panel,.ui-craft-card-inner):not(.ops-kpi-hero){
   background:var(--ops-panel);
   border:var(--ops-style-border-width) solid var(--ops-style-border);
   border-radius:var(--ui-panel-radius);
-  box-shadow:var(--ops-style-card-shadow)}
+  box-shadow:inset 0 1px 0 var(--ops-surface-highlight),var(--ops-style-card-shadow)}
+/* 主 KPI inverse 锚点：深色面 + 白字 + 主题边宽/圆角，叠加主题卡影（波普硬影保留） */
+html.ui-theme[data-ops-base] .ops-shell .ops-kpi-hero,
+html.ui-theme.dark[data-ops-base] .ops-shell .ops-kpi-hero{
+  background:linear-gradient(155deg,var(--ops-surface-inverse-raised) 0%,var(--ops-surface-inverse) 58%);
+  border:var(--ops-style-border-width) solid var(--ops-inverse-border);
+  border-radius:var(--ui-panel-radius);
+  color:var(--ops-on-inverse);
+  box-shadow:var(--ops-shadow-inverse),var(--ops-style-card-shadow)}
 html.ui-theme[data-ops-base] .ops-workspace-sidebar [data-slot='sidebar-inner'],
 html.ui-theme.dark[data-ops-base] .ops-workspace-sidebar [data-slot='sidebar-inner']{
-  background:var(--ops-panel-side);
+  background:linear-gradient(180deg,color-mix(in oklch,var(--ops-panel-side) 96%,#ffffff 4%) 0%,var(--ops-panel-side) 100%);
   border:var(--ops-style-border-width) solid var(--ops-style-border);
   border-radius:var(--ui-panel-radius);
-  box-shadow:var(--ops-style-card-shadow)}
+  box-shadow:inset 0 1px 0 var(--ops-surface-highlight),var(--ops-style-card-shadow)}
 html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header,
 html.ui-theme.dark[data-ops-base] .ops-shell header.ops-workspace-header{
   border:var(--ops-style-border-width) solid var(--ops-style-border)}
@@ -3507,9 +3622,10 @@ html.ui-theme.dark[data-ops-base]:not([data-ui-palette='ios']):not([data-ui-pale
 html.ui-theme.dark[data-ops-base]:is([data-ui-palette='ios'],[data-ui-palette='glacier']){
   --brand:color-mix(in srgb,#2f7cf6 86%,#000); --primary:color-mix(in srgb,#2f7cf6 86%,#000);
   --brand-foreground:#ffffff; --primary-foreground:#ffffff}
-/* 深色状态徽章：状态色压深，白字对比达标（原浅粉底白字 1.79） */
+/* 深色状态：fg/bg/solid 已拆 token（见 @layer tokens .dark），
+   实心白字走 --ops-status-*-solid，不再把 --danger 压深牺牲小字对比 */
 html.ui-theme.dark[data-ops-base]{
-  --danger:#d92d20; --warning:#b54708; --destructive:#d92d20}
+  --destructive:var(--ops-status-danger-solid)}
 /* craft 卡外层去双影/异圆角：阴影与圆角只由内层表面承担，与下方条一致 */
 html.ui-theme[data-ops-base] .ops-shell .ui-craft-card{
   background:transparent;border:0;border-radius:var(--ui-panel-radius);box-shadow:none}
@@ -3526,7 +3642,7 @@ html.ui-theme .ops-shell :is(.ops-navigation-link,.ops-navigation-sublink){
   border-radius:min(var(--ops-style-nav-radius,var(--ops-radius-control)),18px)}
 /* 主按钮：主题色深渐变 + 内高光 + 同色柔影，叠加主题 buttonFeel 阴影（波普硬影保留） */
 html.ui-theme .ops-shell [data-slot='button'][data-variant='default']{
-  background:linear-gradient(180deg,color-mix(in srgb,var(--primary) 86%,#fff),color-mix(in srgb,var(--primary) 92%,#000));
+  background:linear-gradient(180deg,color-mix(in srgb,var(--primary) 88%,#fff),color-mix(in srgb,var(--primary) 84%,#000));
   color:var(--primary-foreground);font-weight:600;border:0;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.32),inset 0 -1px 2px rgba(15,23,42,.20),
     0 4px 14px -5px color-mix(in srgb,var(--primary) 58%,transparent),var(--ops-style-button-shadow);

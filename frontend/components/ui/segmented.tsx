@@ -99,7 +99,7 @@ export function Segmented<T extends string = string>({
       aria-label={ariaLabel}
       onKeyDown={handleKeyDown}
       className={cn(
-        "ops-spring-track inline-flex w-fit max-w-full flex-nowrap items-center gap-0.5 overflow-x-auto rounded-[calc(var(--ops-radius-control)+3px)] border-0 bg-transparent dark:bg-white/[0.04] p-[3px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden dark:bg-white/[0.06]",
+        "ops-spring-track inline-flex w-fit max-w-full flex-nowrap items-center gap-0.5 overflow-x-auto rounded-[calc(var(--ops-radius-control)+3px)] border-0 bg-[color-mix(in_srgb,var(--ops-surface-canvas-deep)_52%,transparent)] p-[3px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ",
         "[&[data-indicator-ready='true']>button[aria-pressed='true']]:border-transparent [&[data-indicator-ready='true']>button[aria-pressed='true']]:bg-transparent [&[data-indicator-ready='true']>button[aria-pressed='true']]:shadow-none [&[data-indicator-ready='true']>button[aria-pressed='true']]:hover:bg-transparent",
         className,
       )}
@@ -107,7 +107,7 @@ export function Segmented<T extends string = string>({
       <span
         aria-hidden="true"
         className={cn(
-          "ops-spring-indicator rounded-[var(--ops-radius-control)] border-0 bg-white shadow-[inset_0_1px_0_rgba(255,255,255,0.65),0_1px_3px_rgba(15,23,42,0.10),0_5px_12px_-5px_rgba(15,23,42,0.16)] dark:bg-popover dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.09),0_1px_3px_rgba(0,0,0,0.45),0_6px_14px_-5px_rgba(0,0,0,0.55)]",
+          "ops-spring-indicator rounded-[var(--ops-radius-control)] border border-[color-mix(in_srgb,var(--ops-text-default)_18%,transparent)] bg-[var(--ops-surface-panel)] shadow-[inset_0_1px_0_rgba(255,255,255,0.65),0_1px_3px_rgba(15,23,42,0.10),0_5px_12px_-5px_rgba(15,23,42,0.16)] dark:bg-[var(--ops-surface-raised)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.09),0_1px_3px_rgba(0,0,0,0.45),0_6px_14px_-5px_rgba(0,0,0,0.55)]",
         )}
         style={{
           top: "var(--ui-tab-indicator-y, 3px)",
@@ -130,8 +130,8 @@ export function Segmented<T extends string = string>({
             className={cn(
               "min-h-7 h-auto w-auto max-w-none shrink-0 gap-1.5 whitespace-nowrap rounded-[var(--ops-radius-control)] border-0 px-2.5 py-1 text-xs shadow-none transition-[color,background-color,transform] duration-[var(--ops-dur-fast)] active:scale-[0.97]",
               active
-                ? "bg-white font-semibold text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.65),0_1px_3px_rgba(15,23,42,0.10),0_5px_12px_-5px_rgba(15,23,42,0.16)] hover:bg-white dark:bg-popover dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.09),0_1px_3px_rgba(0,0,0,0.45),0_6px_14px_-5px_rgba(0,0,0,0.55)] dark:hover:bg-popover"
-                : "text-muted-foreground hover:bg-white/70 hover:text-foreground dark:hover:bg-white/[0.05]",
+                ? "bg-[var(--ops-surface-panel)] font-semibold text-[var(--ops-text-strong)] shadow-[inset_0_1px_0_rgba(255,255,255,0.65),0_1px_3px_rgba(15,23,42,0.10),0_5px_12px_-5px_rgba(15,23,42,0.16)] hover:bg-[var(--ops-surface-panel)] dark:bg-[var(--ops-surface-raised)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.09),0_1px_3px_rgba(0,0,0,0.45),0_6px_14px_-5px_rgba(0,0,0,0.55)] dark:hover:bg-[var(--ops-surface-raised)]"
+                : "text-muted-foreground hover:bg-[color-mix(in_srgb,var(--ops-surface-panel)_65%,transparent)] hover:text-[var(--ops-text-strong)]",
               option.count === 0 && !active && "opacity-55",
             )}
           >

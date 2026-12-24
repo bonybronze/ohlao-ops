@@ -149,62 +149,62 @@ export const KpiRow = memo(function KpiRow() {
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-medium text-muted-foreground">当前总余额</span>
-              <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground/85">
+              <span className="text-xs font-semibold text-[var(--ops-on-inverse-muted)]">当前总余额</span>
+              <span className="inline-flex items-center gap-1.5 text-xs text-[var(--ops-on-inverse-muted)]">
                 <span className={cn("size-1.5 rounded-full", failed > 0 ? "bg-warning" : total > 0 ? "bg-success" : "bg-muted-foreground/40")} />
                 {total} 渠道快照
               </span>
             </div>
-            <p className="mt-2 font-mono text-[2rem] font-semibold leading-none tracking-[-0.03em] text-foreground tabular-nums">
+            <p className="ops-num-hero tabular-nums mt-2 font-mono text-[2.125rem] leading-none text-[var(--ops-on-inverse)]">
               <RollingNumber value={money(totalBalance)} />
             </p>
           </div>
-          <CircleDollarSign className="mt-0.5 size-4 shrink-0 text-muted-foreground/55 transition-colors group-hover:text-foreground/80" />
+          <CircleDollarSign className="mt-0.5 size-4 shrink-0 text-[var(--ops-on-inverse-muted)] transition-colors group-hover:text-[var(--ops-on-inverse)]" />
         </div>
 
-        <div className="grid grid-cols-2 divide-x divide-border/70 border-t border-border/70 pt-3">
+        <div className="grid grid-cols-2 divide-x divide-[var(--ops-inverse-border)] border-t border-[var(--ops-inverse-border)] pt-3">
           <div className="min-w-0 pr-3">
-            <span className="text-xs text-muted-foreground">今日客户收入</span>
+            <span className="text-xs font-medium text-[var(--ops-on-inverse-muted)]">今日客户收入</span>
             <p
               className={cn(
-                "mt-1 font-mono text-base font-semibold tracking-[-0.015em] tabular-nums",
-                billingReady && todayRevenue > 0 ? "text-success" : "text-foreground",
+                "ops-num-primary mt-1 font-mono text-base",
+                billingReady && todayRevenue > 0 ? "text-[var(--ops-status-success-on-inverse)]" : "text-[var(--ops-on-inverse)]",
               )}
             >
               {billingReady ? <RollingNumber value={money(todayRevenue)} /> : "—"}
             </p>
-            <p className="mt-0.5 truncate text-xs text-muted-foreground/85">
+            <p className="mt-0.5 truncate text-xs text-[var(--ops-on-inverse-muted)]">
               {billingReady
                 ? `${billing.data?.today_requests ?? 0} 次请求 · 排除内部号`
                 : billing.loading ? "读取中…" : "未接入主站账本"}
             </p>
           </div>
           <div className="min-w-0 pl-3.5">
-            <span className="text-xs text-muted-foreground">今日渠道成本</span>
+            <span className="text-xs font-medium text-[var(--ops-on-inverse-muted)]">今日渠道成本</span>
             <p
               className={cn(
-                "mt-1 font-mono text-base font-semibold tracking-[-0.015em] tabular-nums",
-                todayTotalCost > 0 ? "text-warning" : "text-foreground",
+                "ops-num-primary mt-1 font-mono text-base",
+                todayTotalCost > 0 ? "text-[var(--ops-status-warning-on-inverse)]" : "text-[var(--ops-on-inverse)]",
               )}
             >
               <RollingNumber value={money(todayTotalCost)} />
             </p>
-            <p className="mt-0.5 truncate text-xs text-muted-foreground/85">
+            <p className="mt-0.5 truncate text-xs text-[var(--ops-on-inverse-muted)]">
               {todayTotalCost > 0 ? "按渠道余额扣减统计" : "今日暂无扣减"}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center justify-between gap-2 border-t border-border/70 pt-2.5 text-xs">
+        <div className="flex items-center justify-between gap-2 border-t border-[var(--ops-inverse-border)] pt-2.5 text-xs">
           {lowest ? (
-            <span className="truncate text-muted-foreground">
-              最低余额：<span className="font-medium text-foreground">{lowest.name}</span>{" "}
-              <span className={cn("font-mono tabular-nums", (lowest.balance ?? 0) < 0 ? "font-semibold text-danger" : "text-warning")}>
+            <span className="truncate text-[var(--ops-on-inverse-muted)]">
+              最低余额：<span className="font-semibold text-[var(--ops-on-inverse)]">{lowest.name}</span>{" "}
+              <span className={cn("ops-num-secondary tabular-nums font-mono", (lowest.balance ?? 0) < 0 ? "text-[var(--ops-status-danger-on-inverse)]" : "text-[var(--ops-status-warning-on-inverse)]")}>
                 {money(lowest.balance)}
               </span>
             </span>
           ) : (
-            <span className="text-muted-foreground">最低余额渠道：暂无告警</span>
+            <span className="text-[var(--ops-on-inverse-muted)]">最低余额渠道：暂无告警</span>
           )}
         </div>
       </Card>
@@ -222,7 +222,7 @@ export const KpiRow = memo(function KpiRow() {
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <span className="text-xs font-medium text-muted-foreground">{k.label}</span>
-                  <p className="mt-1.5 text-[1.375rem] font-semibold leading-tight tracking-[-0.025em] text-foreground tabular-nums">
+                  <p className="ops-num-primary tabular-nums mt-1.5 text-[1.375rem] leading-tight text-[var(--ops-text-strong)]">
                     {k.value}
                   </p>
                 </div>
