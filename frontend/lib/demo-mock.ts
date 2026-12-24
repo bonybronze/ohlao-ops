@@ -271,6 +271,27 @@ const DEMO_OWNED_SITES = [
     created_at: isoDaysAgo(45),
     updated_at: isoMinutesAgo(3),
   },
+  {
+    id: 3,
+    name: "NewAPI 分站",
+    url: "https://newapi.demo.example/api/status",
+    site_kind: "newapi",
+    site_role: "site",
+    expected_status: 200,
+    enabled: true,
+    sort_order: 3,
+    collector_url: "https://newapi.demo.example",
+    collector_enabled: true,
+    collector_secret_configured: true,
+    collector_api_configured: true,
+    collector_db_configured: true,
+    collector_auth_kind: "token",
+    last_status: 200,
+    last_latency_ms: 68,
+    last_checked_at: isoMinutesAgo(1),
+    created_at: isoDaysAgo(30),
+    updated_at: isoMinutesAgo(1),
+  },
 ]
 
 const DEMO_BUSINESS_CHANNELS = [
@@ -1818,7 +1839,7 @@ export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}
   if (pathname === "/system/capabilities") {
     const caps: SystemCapabilities = {
       app_title: "OPS",
-      show_instance_overview: false,
+      show_instance_overview: true,
       version: "2.5.0",
       database_driver: "postgres",
       auth_enabled: true,
@@ -1826,7 +1847,7 @@ export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}
       sub2api_connected: true,
       sub2api_writer_mode: "admin_api",
       newapi_configured: true,
-      newapi_primary_site_id: 2,
+      newapi_primary_site_id: 3,
       newapi_primary_site_name: "NewAPI 分站",
       redis_hot_state_enabled: true,
       jobs: [
@@ -2557,6 +2578,22 @@ export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}
       },
     } as T
   }
+  if (pathname === "/instances/overview") {
+    return {
+      start_date: dateDaysAgo(0),
+      end_date: dateDaysAgo(0),
+      instances: [
+        { id: "main", name: "Sub2API 主站", revenue: 1642.8, requests: 48210, assigned_cost: 984.2 },
+        { id: "site:3", name: "NewAPI 分站", revenue: 628.4, requests: 18420, assigned_cost: 376.5 },
+      ],
+      costs: {
+        recorded: 1360.7,
+        pending: 0,
+        evidence_days: 1,
+        pending_days: 0,
+      },
+    } as T
+  }
   if (pathname === "/instances/cross-impact") {
     return {
       dual_shared_count: 2,
@@ -2586,6 +2623,98 @@ export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}
           newapi_sites: ["NewAPI 分站"],
           newapi_groups: ["default"],
           dual_shared: true,
+        },
+      ],
+    } as T
+  }
+  if (/^\/owned-sites\/\d+\/newapi-snapshot$/.test(pathname)) {
+    return {
+      generated_at: isoMinutesAgo(0),
+      source: { connected: true },
+      source_mode: "hybrid",
+      version: "v1.0.2",
+      site_id: 3,
+      site_name: "NewAPI 分站",
+      can_write: true,
+      summary: {
+        customers: 312,
+        active_customers: 284,
+        channels: 4,
+        active_channels: 3,
+        tokens: 468,
+        today_requests: 18420,
+        today_revenue: 628.4,
+        today_errors: 42,
+        today_active_customers: 96,
+      },
+      channels: [
+        { id: 1, name: "Acme Relay · NewAPI", type: 1, group: "default,vip", status: 1, priority: 10, weight: 5, balance: 1482.5, used_quota: 412.8, response_time: 640, test_time: Math.floor(Date.now() / 1000) - 180, models: "gpt-4o,gpt-4o-mini,claude-sonnet-4-5", base_url: "https://acme-relay.example" },
+        { id: 2, name: "CloudPeak API", type: 1, group: "default", status: 1, priority: 8, weight: 3, balance: 920.4, used_quota: 218.2, response_time: 820, test_time: Math.floor(Date.now() / 1000) - 240, models: "gpt-4o,o3-mini", base_url: "https://cloudpeak.example" },
+        { id: 3, name: "NovaGate Claude", type: 14, group: "vip", status: 1, priority: 9, weight: 4, balance: 742.9, used_quota: 164.0, response_time: 540, test_time: Math.floor(Date.now() / 1000) - 300, models: "claude-sonnet-4-5,claude-opus-4-1", base_url: "https://novagate.example" },
+        { id: 4, name: "OpenRoute Backup", type: 1, group: "vip", status: 2, priority: 1, weight: 1, balance: 140.0, used_quota: 59.5, response_time: 1450, test_time: Math.floor(Date.now() / 1000) - 900, models: "claude-sonnet-4-5", base_url: "https://openroute.example" },
+      ],
+      recent_usage: [
+        { id: 901, created_at: Math.floor(Date.now() / 1000) - 45, username: "demo_pro", model: "claude-sonnet-4-5", channel_name: "Acme Relay · NewAPI", amount: 0.042, duration_ms: 1420, stream: true },
+        { id: 902, created_at: Math.floor(Date.now() / 1000) - 90, username: "team_ai", model: "gpt-4o", channel_name: "CloudPeak API", amount: 0.018, duration_ms: 980, stream: true },
+      ],
+      recent_errors: [],
+    } as T
+  }
+  if (/^\/owned-sites\/\d+\/newapi\/supply\/groups$/.test(pathname)) {
+    return {
+      source_mode: "hybrid",
+      can_write: true,
+      can_save_contract: true,
+      groups: [
+        {
+          group_id: 1,
+          group_name: "vip",
+          platform: "newapi",
+          sell_rate: 0.85,
+          net_sell_rate: 0.85,
+          min_cost: 0.72,
+          max_cost: 1.04,
+          worst_spread: -0.19,
+          min_unique_providers: 2,
+          min_margin_pct: 5,
+          active_accounts: 2,
+          unique_providers: 2,
+          single_provider_risk: false,
+          priority_inverted: false,
+          empty_model_mapping_count: 0,
+          health_level: "warning",
+          issues: [],
+          capability_tags: ["claude", "openai"],
+          worst_net_margin_pct: 15.3,
+          accounts: [],
+          standby_candidates: [],
+          pricing: { mode: "manual", manual_rate: 0.85, effective_rate: 0.85, conservative_rate: 0.85, active_overrides: 0, configured: 1, samples: 0, p10: 0, p50: 0, p90: 0, history_read: false },
+          coverage: { models: ["claude-sonnet-4-5", "gpt-4o"], providers: { "claude-sonnet-4-5": 2, "gpt-4o": 1 }, missing: ["gpt-4o"], pending: false, source: "channels" },
+        },
+        {
+          group_id: 2,
+          group_name: "default",
+          platform: "newapi",
+          sell_rate: 1.0,
+          net_sell_rate: 1.0,
+          min_cost: 0.78,
+          max_cost: 0.82,
+          worst_spread: 0.18,
+          min_unique_providers: 2,
+          min_margin_pct: 5,
+          active_accounts: 2,
+          unique_providers: 2,
+          single_provider_risk: false,
+          priority_inverted: false,
+          empty_model_mapping_count: 0,
+          health_level: "healthy",
+          issues: [],
+          capability_tags: ["openai"],
+          worst_net_margin_pct: 18.0,
+          accounts: [],
+          standby_candidates: [],
+          pricing: { mode: "manual", manual_rate: 1.0, effective_rate: 1.0, conservative_rate: 1.0, active_overrides: 0, configured: 1, samples: 0, p10: 0, p50: 0, p90: 0, history_read: false },
+          coverage: { models: ["gpt-4o", "gpt-4o-mini"], providers: { "gpt-4o": 2, "gpt-4o-mini": 2 }, missing: [], pending: false, source: "channels" },
         },
       ],
     } as T
