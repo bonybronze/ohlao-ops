@@ -2173,3 +2173,80 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
     margin: auto;
   }
 }
+
+/* ============================================================
+   质感层（2026-12-24 ui-texture）：只改观感，不改功能/路由/字段。
+   浮岛外壳 + 液态玻璃 + 中性底 + 低饱和 + Manrope/思源/Plex Mono。
+   6 视觉语言 / 6 配色 / 4 字体 / 双密度 / 明暗保留；本层仅在
+   liquid-glass 家族（liquid-glass/ios/glass）下增强外壳与卡片。
+   ============================================================ */
+.ui-theme[data-ui-font='geist'] {
+  --ui-font-sans: 'Manrope Variable', 'Noto Sans SC', 'Source Han Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
+  --ui-font-heading: var(--ui-font-sans);
+  --ui-font-body: var(--ui-font-sans);
+  --font-sans: var(--ui-font-sans);
+}
+.ui-theme {
+  --ui-font-mono: 'IBM Plex Mono', 'Geist Mono Variable', 'JetBrains Mono', 'Cascadia Code', 'SF Mono', Consolas, 'PingFang SC', 'Microsoft YaHei UI', 'Noto Sans CJK SC', monospace;
+}
+.ops-shell table, .ops-shell [data-slot='table'] { font-variant-numeric: tabular-nums; }
+
+.ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) .ops-shell {
+  background:
+    radial-gradient(1100px 520px at 85% -10%, color-mix(in srgb, var(--ui-accent) 7%, transparent), transparent 62%),
+    radial-gradient(900px 480px at -10% 110%, color-mix(in srgb, var(--ui-accent) 5%, transparent), transparent 60%),
+    var(--background);
+}
+@media (min-width: 768px) {
+  .ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) [data-slot='sidebar-container'] {
+    padding: 0.625rem 0 0.625rem 0.625rem;
+  }
+  .ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) [data-slot='sidebar-inner'] {
+    border-radius: 1.125rem;
+    border: 1px solid var(--ops-surface-border);
+    background: color-mix(in srgb, var(--sidebar) 78%, transparent);
+    backdrop-filter: blur(18px) saturate(1.35);
+    -webkit-backdrop-filter: blur(18px) saturate(1.35);
+    box-shadow: inset 0 1px 0 var(--ops-surface-highlight), 0 12px 32px -12px rgba(15,23,42,.14), 0 2px 6px -2px rgba(15,23,42,.06);
+    overflow: hidden;
+  }
+  .ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) .ops-shell main#workspace-content {
+    padding-left: 1.125rem; padding-right: 1.125rem;
+  }
+}
+.ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) .ops-shell header {
+  background: color-mix(in srgb, var(--background) 72%, transparent);
+  backdrop-filter: blur(16px) saturate(1.3);
+  -webkit-backdrop-filter: blur(16px) saturate(1.3);
+}
+.ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) .ops-shell [data-slot='card'] {
+  border-radius: 1rem;
+  border-color: var(--ops-surface-border);
+  box-shadow: inset 0 1px 0 var(--ops-surface-highlight), 0 1px 2px rgba(15,23,42,.04), 0 10px 28px -16px rgba(15,23,42,.12);
+}
+.ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) .ops-workspace-sidebar [data-sidebar='menu-button'][data-active='true'] {
+  background: color-mix(in srgb, var(--ui-accent) 10%, var(--card));
+  box-shadow: inset 0 1px 0 var(--ops-surface-highlight), 0 1px 3px rgba(15,23,42,.06);
+}
+.ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) .ops-sidebar-dock {
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--card) 66%, transparent);
+  backdrop-filter: blur(12px) saturate(1.25);
+  -webkit-backdrop-filter: blur(12px) saturate(1.25);
+  box-shadow: inset 0 1px 0 var(--ops-surface-highlight);
+}
+.ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) [data-slot='dropdown-menu-content'],
+.ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) [data-slot='popover-content'],
+.ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) [data-slot='dialog-content'] {
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--popover) 88%, transparent);
+  backdrop-filter: blur(20px) saturate(1.35);
+  -webkit-backdrop-filter: blur(20px) saturate(1.35);
+  box-shadow: var(--ops-shadow-overlay);
+}
+.ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) .ops-shell [data-slot='button'][data-variant='default'] {
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 4px 14px -6px color-mix(in srgb, var(--ui-accent) 55%, transparent);
+}
+@media (max-width: 767px) {
+  .ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) .ops-shell [data-slot='card'] { border-radius: 0.875rem; }
+}
