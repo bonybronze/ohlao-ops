@@ -16,6 +16,9 @@ import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { getRouterBasename } from '@/lib/base-path'
 import '@/app/globals.css'
+import { initBaseSurface } from '@/lib/base-surface-preference'
+
+initBaseSurface()
 
 // 液态玻璃高光跟随：委托 pointermove 写 --ops-mx/--ops-my（rAF 节流，粗指针/减动效跳过）
 if (typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').matches) {

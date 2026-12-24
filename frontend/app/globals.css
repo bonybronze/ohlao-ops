@@ -2923,3 +2923,113 @@ html,body,#root{background:var(--background)}
   box-shadow:inset 0 0 0 1px color-mix(in srgb,#fff 16%,transparent)!important}
 [aria-label='全局命令面板'] [role='option']:hover{
   background:color-mix(in srgb,var(--foreground) 5%,transparent)}
+
+/* ===== 底色三版 + 玻璃胶囊顶栏（2026-12-24 用户批准对比）=====
+   A 中性暖灰 / B 冷灰去蓝 / C 氛围渐变（CSS mesh+噪点，Paper Shaders
+   可选试点未引入）。纪律：玻璃只上控件（顶栏胶囊/工具圆钮），
+   面板（卡片/侧栏/弹窗）不透明中性底，只留边缘高光。 */
+html.ui-theme[data-ops-base='warm']{
+  --ops-base:#f4f1ec; --ops-panel:#fffefa; --ops-panel-side:#faf7f1;
+  --ops-base-border:rgba(84,66,40,.11); --background:#f4f1ec; --card:#fffefa; --sidebar:#faf7f1}
+html.ui-theme[data-ops-base='cool']{
+  --ops-base:#eef0f3; --ops-panel:#ffffff; --ops-panel-side:#f7f8fa;
+  --ops-base-border:rgba(20,24,32,.09); --background:#eef0f3; --card:#ffffff; --sidebar:#f7f8fa}
+html.ui-theme[data-ops-base='ambient']{
+  --ops-base:#f2efe9; --ops-panel:#fffefb; --ops-panel-side:#fbfaf6;
+  --ops-base-border:rgba(60,54,44,.10); --background:#f2efe9; --card:#fffefb; --sidebar:#fbfaf6}
+html.ui-theme.dark[data-ops-base='warm']{
+  --ops-base:#171512; --ops-panel:#201d19; --ops-panel-side:#1c1915;
+  --ops-base-border:rgba(255,244,224,.10); --background:#171512; --card:#201d19; --sidebar:#1c1915}
+html.ui-theme.dark[data-ops-base='cool']{
+  --ops-base:#121317; --ops-panel:#1a1b20; --ops-panel-side:#16171c;
+  --ops-base-border:rgba(255,255,255,.09); --background:#121317; --card:#1a1b20; --sidebar:#16171c}
+html.ui-theme.dark[data-ops-base='ambient']{
+  --ops-base:#101114; --ops-panel:#1a1b20; --ops-panel-side:#17181d;
+  --ops-base-border:rgba(255,255,255,.10); --background:#101114; --card:#1a1b20; --sidebar:#17181d}
+
+html.ui-theme[data-ops-base] body{background:var(--ops-base)}
+html.ui-theme[data-ops-base] .ops-shell{background:var(--ops-base)}
+html.ui-theme[data-ops-base='ambient'] .ops-shell{
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E"),
+    radial-gradient(52rem 30rem at 88% -8%, rgba(148,197,255,.42), transparent 62%),
+    radial-gradient(46rem 28rem at -6% 6%, rgba(255,205,170,.50), transparent 60%),
+    radial-gradient(50rem 32rem at 55% 112%, rgba(168,230,205,.42), transparent 62%),
+    radial-gradient(34rem 22rem at 96% 78%, rgba(216,196,255,.34), transparent 60%),
+    linear-gradient(180deg,#f6f3ec,#efece5)}
+html.ui-theme.dark[data-ops-base='ambient'] .ops-shell{
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.06'/%3E%3C/svg%3E"),
+    radial-gradient(52rem 30rem at 88% -8%, rgba(56,110,190,.30), transparent 62%),
+    radial-gradient(46rem 28rem at -6% 6%, rgba(190,120,70,.24), transparent 60%),
+    radial-gradient(50rem 32rem at 55% 112%, rgba(40,140,115,.26), transparent 62%),
+    radial-gradient(34rem 22rem at 96% 78%, rgba(120,90,200,.22), transparent 60%),
+    linear-gradient(180deg,#131418,#0f1013)}
+/* 内容滚动区透明，底色/氛围在空白处透出（侧栏底部与内容下方不再是死灰） */
+html.ui-theme[data-ops-base] .ops-workspace-scroll{background:transparent}
+html.ui-theme[data-ops-base] .ops-shell main#workspace-content{background:transparent}
+
+/* 面板不透明：卡片/侧栏实底 + 细边 + 边缘高光，不糊不染色 */
+html.ui-theme[data-ops-base] .ops-shell [data-slot='card']{
+  background:var(--ops-panel);border:1px solid var(--ops-base-border);
+  box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 55%,transparent),0 1px 2px rgba(20,20,20,.04),0 12px 30px -20px rgba(20,20,20,.18)}
+html.ui-theme.dark[data-ops-base] .ops-shell [data-slot='card']{
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 1px 2px rgba(0,0,0,.4),0 14px 32px -20px rgba(0,0,0,.6)}
+html.ui-theme[data-ops-base] .ops-workspace-sidebar [data-slot='sidebar-inner']{
+  background:var(--ops-panel-side);border:1px solid var(--ops-base-border);
+  backdrop-filter:none;-webkit-backdrop-filter:none;
+  box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 50%,transparent),0 12px 32px -18px rgba(20,20,20,.16)}
+html.ui-theme.dark[data-ops-base] .ops-workspace-sidebar [data-slot='sidebar-inner']{
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 14px 34px -18px rgba(0,0,0,.62)}
+
+/* 顶栏玻璃胶囊浮起（Apple 式：透出底下内容、边缘折射高光） */
+html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header{
+  margin:.625rem 1.125rem 0;border-radius:999px;
+  border:1px solid color-mix(in srgb,#fff 58%,transparent);
+  background:linear-gradient(180deg,color-mix(in srgb,#fff 54%,transparent),color-mix(in srgb,#fff 32%,transparent));
+  backdrop-filter:blur(18px) saturate(1.7);-webkit-backdrop-filter:blur(18px) saturate(1.7);
+  box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 78%,transparent),
+    inset 0 -1px 0 color-mix(in srgb,var(--foreground) 5%,transparent),
+    inset 1px 0 0 color-mix(in srgb,#fff 30%,transparent),
+    inset -1px 0 0 color-mix(in srgb,#fff 30%,transparent),
+    0 14px 34px -16px rgba(20,24,32,.28),0 2px 6px -2px rgba(20,24,32,.08)}
+html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header[data-scrolled='true']{
+  background:linear-gradient(180deg,color-mix(in srgb,#fff 66%,transparent),color-mix(in srgb,#fff 46%,transparent));
+  box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 85%,transparent),
+    0 18px 40px -16px rgba(20,24,32,.34),0 2px 6px -2px rgba(20,24,32,.10)}
+html.ui-theme.dark[data-ops-base] .ops-shell header.ops-workspace-header{
+  border-color:rgba(255,255,255,.16);
+  background:linear-gradient(180deg,rgba(255,255,255,.11),rgba(255,255,255,.055));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 -1px 0 rgba(0,0,0,.25),
+    0 16px 38px -16px rgba(0,0,0,.66),0 2px 6px -2px rgba(0,0,0,.4)}
+html.ui-theme.dark[data-ops-base] .ops-shell header.ops-workspace-header[data-scrolled='true']{
+  background:linear-gradient(180deg,rgba(255,255,255,.15),rgba(255,255,255,.09))}
+/* 工具按钮独立成圆/胶囊玻璃，主按钮保持品牌实色胶囊 */
+html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header [data-slot='button']{border-radius:999px}
+html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header [data-slot='button']:not(.bg-brand){
+  background:linear-gradient(180deg,color-mix(in srgb,#fff 42%,transparent),color-mix(in srgb,#fff 20%,transparent));
+  border:1px solid color-mix(in srgb,#fff 45%,transparent);
+  box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 65%,transparent),0 4px 12px -8px rgba(20,24,32,.30)}
+html.ui-theme.dark[data-ops-base] .ops-shell header.ops-workspace-header [data-slot='button']:not(.bg-brand){
+  background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,.045));
+  border-color:rgba(255,255,255,.14);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 4px 12px -8px rgba(0,0,0,.55)}
+html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header [data-slot='button']:not(.bg-brand):hover{
+  background:linear-gradient(180deg,color-mix(in srgb,#fff 62%,transparent),color-mix(in srgb,#fff 34%,transparent))}
+html.ui-theme.dark[data-ops-base] .ops-shell header.ops-workspace-header [data-slot='button']:not(.bg-brand):hover{
+  background:linear-gradient(180deg,rgba(255,255,255,.17),rgba(255,255,255,.09))}
+@media (max-width:767px){
+  html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header{margin:.5rem .75rem 0;border-radius:26px}
+}
+@media (prefers-reduced-transparency:reduce){
+  html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header{
+    background:var(--ops-panel);backdrop-filter:none;-webkit-backdrop-filter:none}
+}
+/* 外观面板三版色卡 */
+.ops-base-swatch-warm{background:linear-gradient(140deg,#faf7f1,#efe9df);color:#4a4234}
+.ops-base-swatch-cool{background:linear-gradient(140deg,#f7f8fa,#e8ebef);color:#33383f}
+.ops-base-swatch-ambient{background:
+  radial-gradient(6rem 3rem at 90% 0%,rgba(148,197,255,.55),transparent 65%),
+  radial-gradient(6rem 3rem at 0% 20%,rgba(255,205,170,.6),transparent 65%),
+  radial-gradient(6rem 3rem at 55% 115%,rgba(168,230,205,.55),transparent 65%),
+  #f4f1ea;color:#403b31}
