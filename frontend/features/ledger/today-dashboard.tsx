@@ -713,6 +713,13 @@ export function TodayOperationsDashboard({
                 secondary: Number(actual.toFixed(4)),
                 margin: Number(margin.toFixed(4)),
                 profitRate: !issue && billed > 0 ? margin / billed : null,
+                // 待核定状态传到底层图表（issue #46），标签与下方表格状态一致
+                unverified: issue,
+                unverifiedLabel: item.cost_coverage_incomplete
+                  ? "待采完整"
+                  : item.cost_disputed
+                    ? "成本待核对"
+                    : "待归因",
                 detailNote: statusNote,
                 detailMeta: `${item.requests.toLocaleString()} 请求`,
                 action:
