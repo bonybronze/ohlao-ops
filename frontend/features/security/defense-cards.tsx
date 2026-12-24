@@ -44,16 +44,16 @@ export const SecurityHeroSummary = memo(function SecurityHeroSummary({
         : "text-[var(--ops-status-success-on-inverse)]"
   const overallBadgeTone =
     data?.overall_status === "critical"
-      ? "border-red-400/35 bg-red-500/20 text-[var(--ops-status-danger-on-inverse)]"
+      ? "border-[color-mix(in_srgb,var(--ops-status-danger-on-inverse)_38%,transparent)] bg-[color-mix(in_srgb,var(--ops-status-danger-solid)_24%,transparent)] text-[var(--ops-status-danger-on-inverse)]"
       : data?.overall_status === "attention"
-        ? "border-amber-400/35 bg-amber-500/20 text-[var(--ops-status-warning-on-inverse)]"
-        : "border-emerald-400/30 bg-emerald-500/18 text-[var(--ops-status-success-on-inverse)]"
+        ? "border-[color-mix(in_srgb,var(--ops-status-warning-on-inverse)_38%,transparent)] bg-[color-mix(in_srgb,var(--ops-status-warning-solid)_24%,transparent)] text-[var(--ops-status-warning-on-inverse)]"
+        : "border-[color-mix(in_srgb,var(--ops-status-success-on-inverse)_34%,transparent)] bg-[color-mix(in_srgb,var(--ops-status-success-solid)_20%,transparent)] text-[var(--ops-status-success-on-inverse)]"
   const overallDotTone =
     data?.overall_status === "critical"
-      ? "bg-red-400"
+      ? "bg-[var(--ops-status-danger-on-inverse)]"
       : data?.overall_status === "attention"
-        ? "bg-amber-400"
-        : "bg-emerald-400"
+        ? "bg-[var(--ops-status-warning-on-inverse)]"
+        : "bg-[var(--ops-status-success-on-inverse)]"
   const criticalCount = data?.critical_count ?? 0
   const highCount = data?.high_count ?? 0
   const warningCount = data?.warning_count ?? 0
@@ -62,7 +62,7 @@ export const SecurityHeroSummary = memo(function SecurityHeroSummary({
     <Card className="ops-kpi-hero ops-card-motion ops-panel-radius border py-0 shadow-none">
       <CardContent className="flex flex-col gap-4 p-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex min-w-0 flex-1 items-center gap-4">
-          <div className="flex size-16 shrink-0 flex-col items-center justify-center ops-inner-radius border border-white/14 bg-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]">
+          <div className="flex size-16 shrink-0 flex-col items-center justify-center ops-inner-radius border border-[var(--ops-inverse-border)] bg-[var(--ops-surface-inverse-raised)] shadow-[var(--ui-rim-top)]">
             <span className={cn("font-mono text-2xl font-bold leading-none tabular-nums", scoreOnInverse)}>
               {score}
             </span>

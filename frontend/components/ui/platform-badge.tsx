@@ -51,8 +51,8 @@ export function getPlatformVisualMeta(platform?: string | null): PlatformVisualM
         key,
         label: "Antigravity",
         badgeClass:
-          "border-violet-500/25 bg-violet-500/[0.08] text-violet-700 dark:border-violet-400/30 dark:bg-violet-400/10 dark:text-violet-300",
-        iconClass: "text-violet-600 dark:text-violet-400",
+          "border-[color-mix(in_srgb,var(--ui-category-violet-ink)_28%,transparent)] bg-[var(--ui-category-violet-soft)] text-[var(--ui-category-violet-ink)]",
+        iconClass: "text-[var(--ui-category-violet-ink)]",
       }
     case "deepseek":
       return {

@@ -107,7 +107,7 @@ export function Segmented<T extends string = string>({
       <span
         aria-hidden="true"
         className={cn(
-          "ops-spring-indicator rounded-[var(--ops-radius-control)] border-0 bg-[var(--ops-surface-panel)] shadow-[0_1px_2px_rgba(15,23,42,0.08),0_0_0_0.5px_rgba(15,23,42,0.06)] dark:bg-white/[0.11] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.09),0_1px_3px_rgba(0,0,0,0.45)]",
+          "ops-spring-indicator rounded-[var(--ops-radius-control)] border-0 bg-[var(--ops-surface-panel)] shadow-[var(--ui-control-thumb-shadow)] dark:bg-white/[0.11]",
         )}
         style={{
           top: "var(--ui-tab-indicator-y, 3px)",
@@ -130,13 +130,13 @@ export function Segmented<T extends string = string>({
             className={cn(
               "min-h-7 h-auto w-auto max-w-none shrink-0 gap-1.5 whitespace-nowrap rounded-[var(--ops-radius-control)] border-0 px-2.5 py-1 text-xs shadow-none transition-[color,background-color] duration-[var(--ops-dur-fast)]",
               active
-                ? "bg-[var(--ops-surface-panel)] font-semibold text-[var(--ops-text-strong)] shadow-[0_1px_2px_rgba(15,23,42,0.08),0_0_0_0.5px_rgba(15,23,42,0.06)] hover:bg-[var(--ops-surface-panel)] dark:bg-white/[0.11] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.09),0_1px_3px_rgba(0,0,0,0.45)] dark:hover:bg-white/[0.11]"
+                ? "bg-[var(--ops-surface-panel)] font-semibold text-[var(--ops-text-strong)] shadow-[var(--ui-control-thumb-shadow)] hover:bg-[var(--ops-surface-panel)] dark:bg-white/[0.11] dark:hover:bg-white/[0.11]"
                 : "text-muted-foreground hover:bg-foreground/[0.04] hover:text-[var(--ops-text-strong)] dark:hover:bg-white/[0.05]",
               option.count === 0 && !active && "opacity-55",
             )}
           >
             {option.alert && (option.count ?? 0) > 0 ? (
-              <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-red-500 shadow-[0_0_0_2px_rgba(239,68,68,0.16)]" />
+              <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-[var(--ops-status-danger-solid)] shadow-[var(--ui-shadow-danger)]" />
             ) : null}
             {option.icon ? <span className="flex shrink-0 items-center">{option.icon}</span> : null}
             <span>{option.label}</span>

@@ -1142,7 +1142,7 @@
     background: var(--ui-section-fill);
     border-color: var(--ops-surface-border);
     box-shadow: var(--ops-shadow-surface);
-    backdrop-filter: blur(18px) saturate(1.45);
+    backdrop-filter: blur(var(--ui-blur-lg)) saturate(1.45);
   }
 
   [data-ui-design='ios'] .ops-kinetic-card:hover,
@@ -1466,8 +1466,8 @@
   [data-ui-design='liquid-glass'] [data-slot="dropdown-menu-sub-content"],
   [data-ui-design='liquid-glass'] [data-slot="popover-content"]:not(.ops-appearance-popover) {
     background: color-mix(in srgb, var(--popover) 96%, transparent);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(var(--ui-blur-sm));
+    -webkit-backdrop-filter: blur(var(--ui-blur-sm));
     border-color: var(--ops-surface-border);
     box-shadow: var(--ops-shadow-overlay);
   }
@@ -1748,8 +1748,8 @@ html[data-ui-font-size] {
 [data-ui-design='liquid-glass'] .ui-ap-panel {
   background: color-mix(in srgb, var(--popover) 95%, transparent);
   border-color: var(--ops-surface-border);
-  backdrop-filter: blur(14px) saturate(140%);
-  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(var(--ui-blur-md)) saturate(140%);
+  -webkit-backdrop-filter: blur(var(--ui-blur-md)) saturate(140%);
   box-shadow: var(--ops-shadow-overlay);
 }
 
@@ -2052,8 +2052,8 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
   overflow: hidden;
   box-shadow: var(--ops-shadow-surface);
   transition:
-    border-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1);
+    border-color 220ms var(--ui-ease-out-soft),
+    box-shadow 260ms var(--ui-ease-out-soft);
 }
 
 .ops-kinetic-card:hover {
@@ -2371,8 +2371,8 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
     border-radius: 1.125rem;
     border: 1px solid var(--ops-surface-border);
     background: color-mix(in srgb, var(--sidebar) 78%, transparent);
-    backdrop-filter: blur(18px) saturate(1.35);
-    -webkit-backdrop-filter: blur(18px) saturate(1.35);
+    backdrop-filter: blur(var(--ui-blur-lg)) saturate(1.35);
+    -webkit-backdrop-filter: blur(var(--ui-blur-lg)) saturate(1.35);
     box-shadow: inset 0 1px 0 var(--ops-surface-highlight), 0 12px 32px -12px rgba(15,23,42,.14), 0 2px 6px -2px rgba(15,23,42,.06);
     overflow: hidden;
   }
@@ -2392,8 +2392,8 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
   background: linear-gradient(180deg,
     color-mix(in srgb, var(--card) 68%, transparent),
     color-mix(in srgb, var(--card) 52%, transparent));
-  backdrop-filter: blur(20px) saturate(1.5);
-  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  backdrop-filter: blur(var(--ui-blur-lg)) saturate(1.5);
+  -webkit-backdrop-filter: blur(var(--ui-blur-lg)) saturate(1.5);
   box-shadow: inset 0 1px 0 var(--ops-surface-highlight),
     inset 0 -1px 0 color-mix(in srgb, var(--foreground) 4%, transparent),
     0 12px 32px -14px rgba(15,23,42,.18), 0 2px 6px -2px rgba(15,23,42,.06);
@@ -2423,8 +2423,8 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
 .ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) .ops-sidebar-dock {
   border-radius: 0.75rem;
   background: color-mix(in srgb, var(--card) 66%, transparent);
-  backdrop-filter: blur(12px) saturate(1.25);
-  -webkit-backdrop-filter: blur(12px) saturate(1.25);
+  backdrop-filter: blur(var(--ui-blur-md)) saturate(1.25);
+  -webkit-backdrop-filter: blur(var(--ui-blur-md)) saturate(1.25);
   box-shadow: inset 0 1px 0 var(--ops-surface-highlight);
 }
 .ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) [data-slot='dropdown-menu-content'],
@@ -2432,8 +2432,8 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
 .ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) [data-slot='dialog-content'] {
   border-radius: 1rem;
   background: color-mix(in srgb, var(--popover) 88%, transparent);
-  backdrop-filter: blur(20px) saturate(1.35);
-  -webkit-backdrop-filter: blur(20px) saturate(1.35);
+  backdrop-filter: blur(var(--ui-blur-lg)) saturate(1.35);
+  -webkit-backdrop-filter: blur(var(--ui-blur-lg)) saturate(1.35);
   box-shadow: var(--ops-shadow-overlay);
 }
 .ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) .ops-shell [data-slot='button'][data-variant='default'] {
@@ -2595,8 +2595,8 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
   background: color-mix(in srgb, var(--popover) 86%, transparent);
   color: var(--popover-foreground);
   border: 1px solid var(--ops-surface-border);
-  backdrop-filter: blur(14px) saturate(1.3);
-  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  backdrop-filter: blur(var(--ui-blur-md)) saturate(1.3);
+  -webkit-backdrop-filter: blur(var(--ui-blur-md)) saturate(1.3);
   box-shadow: 0 8px 24px -10px rgba(15,23,42,.22);
 }
 
@@ -2644,8 +2644,8 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
     border-radius: 1.375rem;
     border: 1px solid var(--ops-glass-edge);
     background: var(--ops-glass-bg);
-    backdrop-filter: blur(24px) saturate(1.8) brightness(1.07);
-    -webkit-backdrop-filter: blur(24px) saturate(1.8) brightness(1.07);
+    backdrop-filter: blur(var(--ui-blur-xl)) saturate(1.8) brightness(1.07);
+    -webkit-backdrop-filter: blur(var(--ui-blur-xl)) saturate(1.8) brightness(1.07);
     box-shadow: var(--ops-glass-specular), var(--ops-glass-shadow);
   }
 }
@@ -2653,16 +2653,16 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
   border-radius: 1.25rem;
   border: 1px solid var(--ops-glass-edge);
   background: var(--ops-glass-bg);
-  backdrop-filter: blur(24px) saturate(1.8) brightness(1.07);
-  -webkit-backdrop-filter: blur(24px) saturate(1.8) brightness(1.07);
+  backdrop-filter: blur(var(--ui-blur-xl)) saturate(1.8) brightness(1.07);
+  -webkit-backdrop-filter: blur(var(--ui-blur-xl)) saturate(1.8) brightness(1.07);
   box-shadow: var(--ops-glass-specular), var(--ops-glass-shadow);
 }
 .ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) .ops-sidebar-dock {
   border-radius: 0.875rem;
   border: 1px solid var(--ops-glass-edge);
   background: var(--ops-glass-bg);
-  backdrop-filter: blur(18px) saturate(1.7) brightness(1.06);
-  -webkit-backdrop-filter: blur(18px) saturate(1.7) brightness(1.06);
+  backdrop-filter: blur(var(--ui-blur-lg)) saturate(1.7) brightness(1.06);
+  -webkit-backdrop-filter: blur(var(--ui-blur-lg)) saturate(1.7) brightness(1.06);
   box-shadow: var(--ops-glass-specular), 0 8px 20px -10px rgba(15,23,42,.20);
 }
 .ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) :is(
@@ -2678,8 +2678,8 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
     color-mix(in srgb, var(--popover) 72%, transparent),
     color-mix(in srgb, var(--popover) 54%, transparent) 55%,
     color-mix(in srgb, var(--ui-accent) 8%, transparent) 135%);
-  backdrop-filter: blur(24px) saturate(1.8) brightness(1.07);
-  -webkit-backdrop-filter: blur(24px) saturate(1.8) brightness(1.07);
+  backdrop-filter: blur(var(--ui-blur-xl)) saturate(1.8) brightness(1.07);
+  -webkit-backdrop-filter: blur(var(--ui-blur-xl)) saturate(1.8) brightness(1.07);
   box-shadow: var(--ops-glass-specular), var(--ops-glass-shadow);
 }
 
@@ -2730,15 +2730,15 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
   [data-slot='sidebar-inner'], header.ops-workspace-header, .ops-sidebar-dock
 ) {
   background: var(--ops-glass-bg);
-  backdrop-filter: blur(26px) saturate(1.9) brightness(1.08);
-  -webkit-backdrop-filter: blur(26px) saturate(1.9) brightness(1.08);
+  backdrop-filter: blur(var(--ui-blur-xl)) saturate(1.9) brightness(1.08);
+  -webkit-backdrop-filter: blur(var(--ui-blur-xl)) saturate(1.9) brightness(1.08);
   box-shadow: var(--ops-glass-specular), var(--ops-glass-shadow);
 }
 .ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass'])[data-ui-mode='dark'] :is(
   [data-slot='sidebar-inner'], header.ops-workspace-header, .ops-sidebar-dock
 ) {
-  backdrop-filter: blur(26px) saturate(1.8) brightness(1.18);
-  -webkit-backdrop-filter: blur(26px) saturate(1.8) brightness(1.18);
+  backdrop-filter: blur(var(--ui-blur-xl)) saturate(1.8) brightness(1.18);
+  -webkit-backdrop-filter: blur(var(--ui-blur-xl)) saturate(1.8) brightness(1.18);
 }
 /* 选中项去白边，只留 accent 底衬+柔影 */
 .ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) .ops-workspace-sidebar [data-sidebar='menu-button'][data-active='true'],
@@ -2753,8 +2753,8 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
 .ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) .ops-shell :is(details.ops-surface,.ops-panel,.ops-surface) {
   background: color-mix(in srgb, var(--card) 72%, transparent);
   border-color: var(--ops-surface-border);
-  backdrop-filter: blur(16px) saturate(1.5);
-  -webkit-backdrop-filter: blur(16px) saturate(1.5);
+  backdrop-filter: blur(var(--ui-blur-lg)) saturate(1.5);
+  -webkit-backdrop-filter: blur(var(--ui-blur-lg)) saturate(1.5);
   box-shadow: var(--ops-glass-specular), 0 10px 28px -16px rgba(15,23,42,.14);
 }
 
@@ -2796,7 +2796,7 @@ html,body,#root{background:var(--background)}
 @keyframes ops-chart-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 .ops-shell .ops-analysis-charts,.ops-shell [aria-label="现金收支递进瀑布桥"]{animation:ops-chart-in .45s ease both}
 @media (prefers-reduced-motion:reduce){.ops-shell .ops-analysis-charts{animation:none}}
-.ops-shell .recharts-tooltip-wrapper .recharts-default-tooltip{background:color-mix(in srgb,var(--card) 82%,transparent);backdrop-filter:blur(14px) saturate(1.5);border:1px solid color-mix(in srgb,var(--foreground) 10%,transparent);border-radius:10px;box-shadow:0 10px 28px -10px rgba(15,23,42,.22)}
+.ops-shell .recharts-tooltip-wrapper .recharts-default-tooltip{background:color-mix(in srgb,var(--card) 82%,transparent);backdrop-filter:blur(var(--ui-blur-md)) saturate(1.5);border:1px solid color-mix(in srgb,var(--foreground) 10%,transparent);border-radius:10px;box-shadow:0 10px 28px -10px rgba(15,23,42,.22)}
 .ops-shell .recharts-cartesian-axis-tick text{font-size:10.5px;fill:var(--muted-foreground)}
 .ops-shell .recharts-cartesian-grid line{stroke:color-mix(in srgb,var(--foreground) 7%,transparent)}
 
@@ -2848,7 +2848,7 @@ html,body,#root{background:var(--background)}
   -webkit-mask-image:radial-gradient(70% 62% at 50% 42%,#000 30%,transparent 100%);mask-image:radial-gradient(70% 62% at 50% 42%,#000 30%,transparent 100%)}
 .ops-login-card{border-radius:26px;
   background:linear-gradient(155deg,color-mix(in srgb,var(--card) 72%,transparent),color-mix(in srgb,var(--card) 52%,transparent) 55%,color-mix(in srgb,var(--brand) 6%,transparent) 130%);
-  backdrop-filter:blur(26px) saturate(1.8) brightness(1.06);-webkit-backdrop-filter:blur(26px) saturate(1.8) brightness(1.06);
+  backdrop-filter:blur(var(--ui-blur-xl)) saturate(1.8) brightness(1.06);-webkit-backdrop-filter:blur(var(--ui-blur-xl)) saturate(1.8) brightness(1.06);
   border:1px solid color-mix(in srgb,#fff 46%,transparent);
   box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 72%,transparent),inset 1px 0 0 color-mix(in srgb,#fff 26%,transparent),inset -1px 0 0 color-mix(in srgb,#fff 14%,transparent),0 30px 70px -24px rgba(15,23,42,.30),0 10px 28px -12px rgba(15,23,42,.16);
   animation:ops-login-in .6s cubic-bezier(.25,.8,.35,1) both}
@@ -2860,7 +2860,7 @@ html,body,#root{background:var(--background)}
   linear-gradient(165deg,color-mix(in srgb,var(--brand) 7%,transparent),transparent 58%)}
 .ops-login-feature{border-radius:16px;border:1px solid color-mix(in srgb,#fff 40%,transparent);
   background:linear-gradient(150deg,color-mix(in srgb,var(--card) 66%,transparent),color-mix(in srgb,var(--card) 42%,transparent));
-  backdrop-filter:blur(16px) saturate(1.6);-webkit-backdrop-filter:blur(16px) saturate(1.6);
+  backdrop-filter:blur(var(--ui-blur-lg)) saturate(1.6);-webkit-backdrop-filter:blur(var(--ui-blur-lg)) saturate(1.6);
   box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 60%,transparent),0 8px 22px -12px rgba(15,23,42,.20);
   transition:transform .35s cubic-bezier(.25,.8,.35,1),box-shadow .35s}
 .ops-login-feature:hover{transform:translateY(-2px);box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 70%,transparent),0 14px 30px -14px rgba(15,23,42,.26)}
@@ -2901,7 +2901,7 @@ html,body,#root{background:var(--background)}
 }
 
 /* 数字增量徽章：本体不染色，只闪小箭头 */
-.ops-delta-badge{position:absolute;left:calc(100% + .3rem);top:50%;z-index:10;pointer-events:none;
+.ops-delta-badge{position:absolute;left:calc(100% + .3rem);top:50%;z-index: var(--ui-z-sticky);pointer-events:none;
   display:grid;place-items:center;width:1.05em;height:1.05em;border-radius:999px;
   font-size:.52em;font-weight:700;line-height:1;transform:translateY(-50%);
   animation:ops-delta-pop .9s cubic-bezier(.25,.8,.35,1) both}
@@ -2913,7 +2913,7 @@ html,body,#root{background:var(--background)}
 /* 图表悬停详情：玻璃小卡（替灰底长条），信息分层、数字等宽 */
 .ops-chart-detail{border-radius:14px;border:1px solid color-mix(in srgb,#fff 38%,transparent);
   background:linear-gradient(150deg,color-mix(in srgb,var(--card) 62%,transparent),color-mix(in srgb,var(--card) 40%,transparent));
-  backdrop-filter:blur(16px) saturate(1.6);-webkit-backdrop-filter:blur(16px) saturate(1.6);
+  backdrop-filter:blur(var(--ui-blur-lg)) saturate(1.6);-webkit-backdrop-filter:blur(var(--ui-blur-lg)) saturate(1.6);
   box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 55%,transparent),0 8px 22px -14px rgba(15,23,42,.22);
   transition:border-color .3s,box-shadow .3s}
 .ops-chart-detail-active{border-color:color-mix(in srgb,var(--brand) 26%,transparent);
@@ -3044,8 +3044,8 @@ html,body,#root{background:var(--background)}
 .ops-navigation-sublink{margin-left:0}
 .ui-theme :is([data-slot='dialog-overlay'],[data-slot='alert-dialog-overlay'],[data-slot='sheet-overlay']){
   background:rgba(9,11,16,.62);
-  backdrop-filter:blur(3px) saturate(.92);
-  -webkit-backdrop-filter:blur(3px) saturate(.92)}
+  backdrop-filter:blur(var(--ui-blur-xs)) saturate(.92);
+  -webkit-backdrop-filter:blur(var(--ui-blur-xs)) saturate(.92)}
 .ui-theme[data-ui-mode='dark'] :is([data-slot='dialog-overlay'],[data-slot='alert-dialog-overlay'],[data-slot='sheet-overlay']){
   background:rgba(4,5,8,.74)}
 .ui-theme :is(
@@ -3056,8 +3056,8 @@ html,body,#root{background:var(--background)}
   background:color-mix(in srgb,var(--popover) 32%,#fcfcfd);
   color:var(--foreground);
   border:1px solid color-mix(in srgb,var(--foreground) 13%,transparent);
-  backdrop-filter:blur(6px) saturate(1.02);
-  -webkit-backdrop-filter:blur(6px) saturate(1.02);
+  backdrop-filter:blur(var(--ui-blur-sm)) saturate(1.02);
+  -webkit-backdrop-filter:blur(var(--ui-blur-sm)) saturate(1.02);
   box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 65%,transparent),
     0 24px 56px -18px rgba(9,11,16,.38),0 8px 20px -8px rgba(9,11,16,.24)}
 .ui-theme[data-ui-mode='dark'] :is(
@@ -3128,7 +3128,7 @@ html.ui-theme[data-ops-base] .ops-shell header.ops-workspace-header{
   margin:.625rem 1.125rem 0;border-radius:16px;
   border:1px solid color-mix(in srgb,#fff 58%,transparent);
   background:linear-gradient(180deg,color-mix(in srgb,#fff 54%,transparent),color-mix(in srgb,#fff 32%,transparent));
-  backdrop-filter:blur(18px) saturate(1.7);-webkit-backdrop-filter:blur(18px) saturate(1.7);
+  backdrop-filter:blur(var(--ui-blur-lg)) saturate(1.7);-webkit-backdrop-filter:blur(var(--ui-blur-lg)) saturate(1.7);
   box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 78%,transparent),
     inset 0 -1px 0 color-mix(in srgb,var(--foreground) 5%,transparent),
     inset 1px 0 0 color-mix(in srgb,#fff 30%,transparent),
@@ -3247,7 +3247,7 @@ html.ui-theme.dark[data-ops-base] .ops-navigation-sublink[data-active='true']{ba
 html.ui-theme.dark[data-ops-base] .ops-shell header.ops-workspace-header{
   border-color:rgba(255,255,255,.19);
   background:linear-gradient(180deg,rgba(52,58,72,.66),rgba(34,38,48,.56));
-  backdrop-filter:blur(20px) saturate(1.6);-webkit-backdrop-filter:blur(20px) saturate(1.6);
+  backdrop-filter:blur(var(--ui-blur-lg)) saturate(1.6);-webkit-backdrop-filter:blur(var(--ui-blur-lg)) saturate(1.6);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -1px 0 rgba(0,0,0,.32),
     inset 1px 0 0 rgba(255,255,255,.10),inset -1px 0 0 rgba(255,255,255,.10),
     0 18px 42px -16px rgba(0,0,0,.72),0 3px 8px -2px rgba(0,0,0,.45)}
@@ -3431,7 +3431,7 @@ html.ui-theme[data-ui-motion='crisp']{--ops-dur-fast:110ms;--ops-dur-normal:150m
 html.ui-theme[data-ui-motion='soft']{--ops-dur-fast:180ms;--ops-dur-normal:260ms;--ops-dur-slow:420ms;--ops-chart-in-dur:.9s}
 
 /* --- 各设计风格变量 --- */
-html.ui-theme{--ops-style-ink:#16181d;--ops-style-card-py:1rem;--ops-style-topbar-blur:blur(18px) saturate(1.7)}
+html.ui-theme{--ops-style-ink:#16181d;--ops-style-card-py:1rem;--ops-style-topbar-blur:blur(var(--ui-blur-lg)) saturate(1.7)}
 html.ui-theme.dark{--ops-style-ink:#f2f3f6}
 html.ui-theme[data-ui-design='base']{--ui-radius:6px;--ui-panel-radius:12px;--ui-badge-radius:5px;--ops-badge-radius:5px;
   --ops-style-border-width:1px;--ops-style-border:var(--ops-base-border);--ops-style-card-shadow:none;
