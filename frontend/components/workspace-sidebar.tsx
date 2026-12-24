@@ -218,7 +218,7 @@ export function WorkspaceSidebar() {
                           </span>
                           <span className="flex-1 truncate group-data-[collapsible=icon]:hidden">{item.label}</span>
                           {hasChildren && !isOpen ? (
-                            <span className="mr-4 font-mono text-[10px] text-muted-foreground/65 tabular-nums group-data-[collapsible=icon]:hidden">
+                            <span className="mr-4 font-mono text-[11px] text-muted-foreground/65 tabular-nums group-data-[collapsible=icon]:hidden">
                               {item.visibleChildren!.length}
                             </span>
                           ) : null}
@@ -226,7 +226,7 @@ export function WorkspaceSidebar() {
                             <>
                               <span
                                 className={cn(
-                                  "ml-auto inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center ops-badge-radius px-1 font-mono text-[10px] font-semibold tabular-nums group-data-[collapsible=icon]:hidden",
+                                  "ml-auto inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center ops-badge-radius px-1 font-mono text-[11px] font-semibold tabular-nums group-data-[collapsible=icon]:hidden",
                                   p0AutopilotCount > 0
                                     ? "bg-danger text-white ring-1 ring-danger/40"
                                     : "bg-warning text-white ring-1 ring-warning/40",

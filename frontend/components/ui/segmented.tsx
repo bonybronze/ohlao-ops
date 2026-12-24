@@ -125,7 +125,7 @@ export function Segmented<T extends string = string>({
             {option.count !== undefined ? (
               <span
                 className={cn(
-                  "rounded-[var(--ops-badge-radius,999px)] px-1.5 py-px text-[10px] leading-4 font-medium tabular-nums",
+                  "rounded-[var(--ops-badge-radius,999px)] px-1.5 py-px text-[11px] leading-4 font-medium tabular-nums",
                   active ? "bg-foreground/[0.07] text-foreground/70" : "bg-foreground/[0.055] text-muted-foreground",
                   option.count === 0 && "opacity-60",
                 )}

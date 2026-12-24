@@ -170,13 +170,13 @@ export const UiTactileDumbbell = memo(function UiTactileDumbbell({
                     {invertedLabel}
                   </span>
                 </div>
-                <span className="font-mono text-[10.5px] text-muted-foreground/80 tabular-nums">
+                <span className="font-mono text-[11.5px] text-muted-foreground/80 tabular-nums">
                   刻度上限 {formatAxisTick(axis.max)}
                 </span>
               </div>
 
               {/* 共享金额标尺头 */}
-              <div className="grid grid-cols-[minmax(96px,132px)_minmax(0,1fr)_minmax(108px,auto)] items-end gap-3 border-b border-border/70 px-2 pb-1.5 text-[10.5px] text-muted-foreground">
+              <div className="grid grid-cols-[minmax(96px,132px)_minmax(0,1fr)_minmax(108px,auto)] items-end gap-3 border-b border-border/70 px-2 pb-1.5 text-[11.5px] text-muted-foreground">
                 <span>渠道</span>
                 <div className="relative h-3.5 font-mono tabular-nums">
                   {axis.ticks.map((tick, idx) => {
@@ -262,7 +262,7 @@ export const UiTactileDumbbell = memo(function UiTactileDumbbell({
                           </p>
                           <p
                             className={cn(
-                              "mt-0.5 truncate font-mono text-[10.5px] tabular-nums",
+                              "mt-0.5 truncate font-mono text-[11.5px] tabular-nums",
                               row.inverted ? "text-danger" : "text-muted-foreground",
                             )}
                           >

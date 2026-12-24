@@ -168,7 +168,7 @@ export function BulkGroupsDialog({
                       />
                       <span className="truncate font-medium">{g.name}</span>
                       {platforms.size > 1 ? (
-                        <span className="rounded bg-muted px-1 py-0.2 text-[10px] text-muted-foreground">{g.platform}</span>
+                        <span className="rounded bg-muted px-1 py-0.2 text-[11px] text-muted-foreground">{g.platform}</span>
                       ) : null}
                     </span>
                     <span className="shrink-0 font-mono ops-text-2xs text-muted-foreground tabular-nums">
@@ -356,7 +356,7 @@ export function BulkSyncDialog({
                     />
                     <span className="truncate">{g.name}</span>
                     {platforms.size > 1 ? (
-                      <span className="ml-auto text-[10px] text-muted-foreground">{g.platform}</span>
+                      <span className="ml-auto text-[11px] text-muted-foreground">{g.platform}</span>
                     ) : null}
                   </label>
                 ))

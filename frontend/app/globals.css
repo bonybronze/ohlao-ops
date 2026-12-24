@@ -2665,7 +2665,7 @@ html,body,#root{background:var(--background)}
 .ops-shell .recharts-cartesian-grid line{stroke:color-mix(in srgb,var(--foreground) 7%,transparent)}
 
 /* ===== 统一 tokens 工具类（硬编码收口，2026-12-24） ===== */
-:root{--ops-text-2xs:11px;--ops-text-xs2:.7rem;--ops-dur-instant:100ms;--ops-dur-fast:150ms;--ops-dur-normal:200ms;--ops-dur-slow:300ms;--ops-dur-slower:500ms;--ops-ease:cubic-bezier(.25,.8,.35,1);--ops-icon-sm:14px;--ops-icon-md:16px;--ops-icon-lg:20px}
+:root{--ops-text-2xs:12px;--ops-text-xs2:.75rem;--ops-dur-instant:100ms;--ops-dur-fast:150ms;--ops-dur-normal:200ms;--ops-dur-slow:300ms;--ops-dur-slower:500ms;--ops-ease:cubic-bezier(.25,.8,.35,1);--ops-icon-sm:14px;--ops-icon-md:16px;--ops-icon-lg:20px}
 .ops-text-2xs{font-size:var(--ops-text-2xs);line-height:1.35}
 .ops-radius{border-radius:var(--ui-radius)}
 .ops-panel-radius{border-radius:var(--ui-panel-radius)}
@@ -3171,7 +3171,7 @@ html.ui-theme.dark[data-ops-base] .ops-navigation-link{color:#d6dae1}
 html.ui-theme.dark[data-ops-base] .ops-shell :is(.recharts-text,.recharts-cartesian-axis-tick text){
   fill:#9aa3b1}
 html.ui-theme.dark[data-ops-base] .ops-shell table th{color:#b4bbc7;font-weight:550}
-html.ui-theme.dark[data-ops-base] .ops-shell :is(.text-xs,.text-\[11px\],.ops-text-2xs){font-weight:500}
+html.ui-theme[data-ops-base] .ops-shell :is(.text-xs,.text-\[11px\],.ops-text-2xs){font-weight:500}
 
 /* 主题一致性（2026-12-24 用户：切主题后暖底+冷顶栏混搭）：
    顶栏胶囊/工具钮/回顶钮/描边钮全部由 --ops-panel 派生，

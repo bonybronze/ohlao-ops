@@ -397,7 +397,7 @@ export function GroupStatusCards({
 
   const totalGroupsCount = cards.length
   const pctBadge = (count: number, cls: string) => (
-    <span className={cn("ops-badge-radius px-1.5 py-px font-mono text-[10.5px] font-medium tabular-nums", cls)}>
+    <span className={cn("ops-badge-radius px-1.5 py-px font-mono text-[11.5px] font-medium tabular-nums", cls)}>
       {totalGroupsCount > 0 ? `${Math.round((count / totalGroupsCount) * 100)}%` : "0%"}
     </span>
   )
@@ -437,7 +437,7 @@ export function GroupStatusCards({
           label="分组可用实例合计"
           value={`${totalAvail}/${totalAcc}`}
           badge={
-            <span className="ops-badge-radius bg-muted/65 px-1.5 py-px font-mono text-[10.5px] font-medium text-muted-foreground tabular-nums">
+            <span className="ops-badge-radius bg-muted/65 px-1.5 py-px font-mono text-[11.5px] font-medium text-muted-foreground tabular-nums">
               {availPct}%
             </span>
           }
@@ -450,7 +450,7 @@ export function GroupStatusCards({
           label={`近 ${windowMeta.label}错误率`}
           value={formatPercent(overallErrRate)}
           badge={
-            <span className="ops-badge-radius bg-muted/65 px-1.5 py-px font-mono text-[10.5px] font-medium text-muted-foreground">
+            <span className="ops-badge-radius bg-muted/65 px-1.5 py-px font-mono text-[11.5px] font-medium text-muted-foreground">
               {windowMeta.label}
             </span>
           }

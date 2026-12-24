@@ -145,7 +145,7 @@ export default function OverviewPage() {
                       <span className="font-medium text-foreground">{item.channel_name}</span>
                       <span className="font-mono ops-text-2xs text-muted-foreground">{item.host}</span>
                       {item.dual_shared ? (
-                        <Badge variant="outline" className="h-4 border-warning/40 px-1.5 text-[10px] text-warning">
+                        <Badge variant="outline" className="h-4 border-warning/40 px-1.5 text-[11px] text-warning">
                           双主站共用
                         </Badge>
                       ) : null}

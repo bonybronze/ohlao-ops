@@ -177,7 +177,7 @@ export const BalanceOverview = memo(function BalanceOverview() {
         ]
       }}
       emptyText="暂无趋势采样，等待下次扫描或手动刷新"
-      heightClass="h-[196px] lg:h-auto lg:min-h-[196px]"
+      heightClass="h-[164px] lg:h-auto lg:min-h-[164px]"
       className="h-full min-h-0"
     />
   )

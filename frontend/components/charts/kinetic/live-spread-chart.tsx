@@ -114,7 +114,7 @@ export const UiLiveSpreadChart = memo(function UiLiveSpreadChart({
   formatScrubStats,
   showToggles = true,
   emptyText = "所选周期内暂无趋势数据。",
-  heightClass = "h-[218px]",
+  heightClass = "h-[168px]",
   className,
 }: UiLiveSpreadChartProps) {
   const uid = useId().replace(/:/g, "")

@@ -125,7 +125,7 @@ export const FinanceDailyTrendChart = memo(function FinanceDailyTrendChart({
       primaryColor="var(--brand)"
       secondaryColor="var(--muted-foreground)"
       emptyText={emptyText}
-      heightClass="h-[228px]"
+      heightClass="h-[172px]"
     />
   )
 })
@@ -385,7 +385,7 @@ export const SubscriptionDailyChart = memo(function SubscriptionDailyChart({
       primaryColor="var(--brand)"
       secondaryColor="var(--warning)"
       emptyText="当前范围暂无套餐日度趋势。"
-      heightClass="h-[224px]"
+      heightClass="h-[168px]"
     />
   )
 })

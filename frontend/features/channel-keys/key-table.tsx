@@ -1065,7 +1065,7 @@ export function ChannelKeysTableCard({
                           />
                           <span className="truncate">{g.name}</span>
                           {fillPlatform === "auto" ? (
-                            <span className="ml-auto text-[10px] text-muted-foreground">{g.platform}</span>
+                            <span className="ml-auto text-[11px] text-muted-foreground">{g.platform}</span>
                           ) : null}
                         </label>
                       ))

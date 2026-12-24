@@ -151,7 +151,7 @@ export function NewAPIAutopilotInbox({
                     <Badge
                       variant="outline"
                       className={cn(
-                        "h-4 px-1.5 text-[10px] uppercase",
+                        "h-4 px-1.5 text-[11px] uppercase",
                         item.severity === "p0"
                           ? "border-danger/40 text-danger"
                           : item.severity === "p1"
@@ -203,7 +203,7 @@ export function NewAPIAutopilotInbox({
                 <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded border border-border/60 bg-background/70 px-2.5 py-1.5">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <Badge variant="outline" className={cn("h-4 px-1.5 text-[10px]", item.status === "rolled_back" ? "text-muted-foreground" : "border-success/35 text-success")}>
+                      <Badge variant="outline" className={cn("h-4 px-1.5 text-[11px]", item.status === "rolled_back" ? "text-muted-foreground" : "border-success/35 text-success")}>
                         {item.status === "rolled_back" ? "已回滚" : "已执行"}
                       </Badge>
                       <span className="truncate font-medium text-foreground">{item.title}</span>

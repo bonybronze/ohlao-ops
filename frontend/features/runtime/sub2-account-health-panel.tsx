@@ -211,13 +211,13 @@ export function Sub2AccountHealthPanel({ canWrite = true }: { canWrite?: boolean
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="truncate font-medium text-foreground">{name}</span>
                       {id > 0 ? <span className="text-muted-foreground">#{id}</span> : null}
-                      {item.platform ? <Badge variant="outline" className="h-4 px-1 text-[10px]">{item.platform}</Badge> : null}
+                      {item.platform ? <Badge variant="outline" className="h-4 px-1 text-[11px]">{item.platform}</Badge> : null}
                       {score != null ? (
-                        <Badge variant="outline" className={cn("h-4 px-1.5 text-[10px]", score < 60 ? "border-danger/35 text-danger" : "border-warning/35 text-warning")}>
+                        <Badge variant="outline" className={cn("h-4 px-1.5 text-[11px]", score < 60 ? "border-danger/35 text-danger" : "border-warning/35 text-warning")}>
                           健康分 {Math.round(score)}
                         </Badge>
                       ) : null}
-                      {isIsolated ? <Badge variant="outline" className="h-4 border-danger/35 px-1 text-[10px] text-danger">已隔离</Badge> : null}
+                      {isIsolated ? <Badge variant="outline" className="h-4 border-danger/35 px-1 text-[11px] text-danger">已隔离</Badge> : null}
                     </div>
                     {item.reason || item.last_error ? (
                       <p className="mt-0.5 truncate ops-text-2xs text-muted-foreground">{item.reason || item.last_error}</p>

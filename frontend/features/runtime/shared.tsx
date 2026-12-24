@@ -251,7 +251,7 @@ export function ResourceRingGaugeCard({
           "[&_.ui-kring-visual]:size-9 [&_.ui-kring-visual]:shrink-0",
           "[&_.ui-kring-center]:p-0",
           "[&_.ui-kring-center>span]:hidden",
-          "[&_.ui-kring-center-val]:mt-0 [&_.ui-kring-center-val]:text-[10px] [&_.ui-kring-center-val]:font-semibold",
+          "[&_.ui-kring-center-val]:mt-0 [&_.ui-kring-center-val]:text-[11px] [&_.ui-kring-center-val]:font-semibold",
         )}
       />
     </UiCraftCard>

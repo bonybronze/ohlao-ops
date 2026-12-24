@@ -128,7 +128,7 @@ export function ModelEditor({ rows, canEdit, canApply, update, onDiscover, disco
                 })}>
                 <span className={cn("size-4 shrink-0 rounded border", checked && "border-brand text-brand")}>{checked && <Check className="size-3.5" />}</span>
                 <span className="min-w-0 flex-1 break-all">{name}</span>
-                {hasAlias && <span className="shrink-0 rounded bg-muted px-1 text-[10px] text-muted-foreground">已映射</span>}
+                {hasAlias && <span className="shrink-0 rounded bg-muted px-1 text-[11px] text-muted-foreground">已映射</span>}
               </button>
             })}
           </div>
