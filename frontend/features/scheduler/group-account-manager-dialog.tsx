@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
-import { Loader2, Trash2, UserMinus, UserPlus } from "lucide-react"
+import { Activity, Loader2, RotateCcw, Trash2, UserMinus, UserPlus } from "lucide-react"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -115,6 +115,42 @@ export function GroupAccountManagerDialog({
     }
   }
 
+  async function testAccount(account: OHLaoSchedulerAccount) {
+    setBusyKey(`test:${account.id}`)
+    try {
+      const res = await apiFetch<{ ok: boolean; latency_ms?: number; model_id?: string; error?: string }>(
+        `/ohlao/scheduler/accounts/${account.id}/test`,
+        { method: "POST", body: JSON.stringify({}) },
+      )
+      if (res.ok) {
+        toast.success(`「${account.name}」测活通过 · ${res.latency_ms ?? 0}ms${res.model_id ? ` (${res.model_id})` : ""}`)
+        await onChanged()
+      } else {
+        toast.error(`「${account.name}」测活失败：${res.error || "未知错误"}`)
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "账号测活失败")
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  async function recoverAccount(account: OHLaoSchedulerAccount) {
+    if (!canWrite) return
+    setBusyKey(`recover:${account.id}`)
+    try {
+      const res = await apiFetch<{ message?: string }>(`/ohlao/scheduler/accounts/${account.id}/recover-state`, {
+        method: "POST",
+      })
+      toast.success(res.message || `「${account.name}」已一键清错并解除限流/临停`)
+      await onChanged()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "账号恢复失败")
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
   async function removeAccount(account: OHLaoSchedulerAccount) {
     if (!group || !canWrite) return
     const ok = await confirm({
@@ -204,7 +240,31 @@ export function GroupAccountManagerDialog({
                           倍率：<span className="font-mono text-foreground">{accountGroupRate(account, group)}</span> · {accountRatesSummary(account)}
                         </p>
                       </div>
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-7 gap-1 text-xs"
+                          disabled={busyKey !== null}
+                          title="直接探测该 Sub2API 账号连通性"
+                          onClick={() => void testAccount(account)}
+                        >
+                          {busyKey === `test:${account.id}` ? <Loader2 className="size-3 animate-spin" /> : <Activity className="size-3" />}
+                          测活
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-7 gap-1 text-xs"
+                          disabled={!canWrite || busyKey !== null}
+                          title="清错 + 解除限流冷却与临时不可调度状态"
+                          onClick={() => void recoverAccount(account)}
+                        >
+                          {busyKey === `recover:${account.id}` ? <Loader2 className="size-3 animate-spin" /> : <RotateCcw className="size-3" />}
+                          恢复
+                        </Button>
                         <Button
                           type="button"
                           size="sm"

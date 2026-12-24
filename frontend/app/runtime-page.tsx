@@ -50,6 +50,7 @@ import type {
   OHLaoRuntimeTimelinePoint,
 } from "@/lib/api-types"
 import { NewAPIRuntimeWorkspace } from "@/features/runtime/newapi-runtime-workspace"
+import { Sub2AccountHealthPanel } from "@/features/runtime/sub2-account-health-panel"
 import { resolveActiveNewAPISite } from "@/features/ledger/newapi-analysis-workspace"
 import {
   ErrorDetailDialog,
@@ -402,6 +403,8 @@ export function RuntimeWorkspace({ view = "overview" }: { view?: "overview" | "a
         />
       ) : (
         <>
+          <Sub2AccountHealthPanel />
+
           <RuntimeHotStatePanel
             snapshot={hotState.data}
             loading={hotState.loading}

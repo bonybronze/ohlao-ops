@@ -8,6 +8,8 @@ import { PageHeader } from "@/components/ui/page-header"
 import { EmptyState, ErrorAlert, PageLoading } from "@/components/ui/state-feedback"
 import { useOptionalAddOwnedSite } from "@/lib/add-owned-site-context"
 import { SupplyDialog } from "./supply-dialog"
+import { NewAPIGroupRatioDialog } from "./newapi-group-ratio-dialog"
+import { NewAPIAutopilotInbox } from "./newapi-autopilot-inbox"
 
 export function NewAPISupplyPanel({ siteID }: { siteID: number }) {
   const base = `/owned-sites/${siteID}/newapi/supply`
@@ -39,9 +41,13 @@ export function NewAPISupplyPanel({ siteID }: { siteID: number }) {
       refreshing={matrix.fetching}
       status={sourceModeLabel ? <Badge variant="outline" className="border-brand/30 bg-brand/10 text-brand">{sourceModeLabel}</Badge> : undefined}
       actions={<Button asChild size="sm" variant="outline"><Link to="/channels/key-hub"><Database className="size-4" />全网密钥池</Link></Button>} />
+    <NewAPIAutopilotInbox siteID={siteID} onMutated={() => matrix.refetch()} />
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h2 className="text-base font-semibold">销售组与货源</h2>
-      <Button size="sm" variant="outline" disabled={matrix.fetching} onClick={() => void matrix.refetch()}>刷新分组</Button>
+      <div className="flex items-center gap-2">
+        <NewAPIGroupRatioDialog siteID={siteID} onSaved={() => matrix.refetch()} />
+        <Button size="sm" variant="outline" disabled={matrix.fetching} onClick={() => void matrix.refetch()}>刷新分组</Button>
+      </div>
     </div>
     {matrix.loading && !matrix.data ? <PageLoading /> : null}
     {matrix.error ? (

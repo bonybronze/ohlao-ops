@@ -206,6 +206,7 @@ func AutoMigrate(db *gorm.DB) error {
 		&OHLaoGroupSupplyContract{},
 		&OHLaoSupplyEntry{},
 		&NewAPISupplyContract{},
+		&NewAPIAutopilotAction{},
 		&OHLaoUpstreamKeySnapshot{},
 		&OHLaoUpstreamGroupSnapshot{},
 		&OHLaoAutopilotAction{},

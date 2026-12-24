@@ -10,6 +10,7 @@ import {
   Gauge,
   KeyRound,
   Loader2,
+  Pencil,
   Power,
   RefreshCw,
   Server,
@@ -42,6 +43,7 @@ import {
   SourceBadge,
   timeOnly,
 } from "@/features/runtime/shared"
+import { NewAPIChannelEditDialog } from "@/features/runtime/newapi-channel-edit-dialog"
 
 export function NewAPIRuntimeWorkspace({
   site,
@@ -55,6 +57,7 @@ export function NewAPIRuntimeWorkspace({
   const data = snapshot.data
   const [autoRefresh, setAutoRefresh] = useState(true)
   const [busyAction, setBusyAction] = useState<string | null>(null)
+  const [editingChannel, setEditingChannel] = useState<{ id: number; name: string } | null>(null)
 
   useAutoRefreshInterval({
     enabled: autoRefresh && Boolean(data),
@@ -101,6 +104,29 @@ export function NewAPIRuntimeWorkspace({
       await snapshot.refetch()
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "渠道测速失败")
+    } finally {
+      setBusyAction(null)
+    }
+  }
+
+  async function runBatchChannels(action: "test" | "refresh_balance", label: string) {
+    setBusyAction(`batch:${action}`)
+    try {
+      const res = await apiFetch<{ total: number; succeeded: number; failed: number }>(
+        `/owned-sites/${site.id}/newapi/channels/batch`,
+        {
+          method: "POST",
+          body: JSON.stringify({ action }),
+        },
+      )
+      if ((res.failed ?? 0) > 0) {
+        toast.warning(`${label}完成：成功 ${res.succeeded}/${res.total}，失败 ${res.failed}`)
+      } else {
+        toast.success(`${label}完成：${res.succeeded}/${res.total} 个启用渠道已更新`)
+      }
+      await snapshot.refetch()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : `${label}失败`)
     } finally {
       setBusyAction(null)
     }
@@ -527,8 +553,34 @@ export function NewAPIRuntimeWorkspace({
         </Card>
 
         <Card className="ops-surface flex h-full flex-col rounded-[var(--ui-panel-radius)] border shadow-none">
-          <CardHeader className="flex flex-row items-center justify-between gap-3 pb-2">
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
             <PanelTitle icon={Server} title="NewAPI 渠道运行状态" badge={`${summary.active_channels}/${summary.channels} 启用`} />
+            {canWrite && channels.length > 0 ? (
+              <div className="flex items-center gap-1.5">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 gap-1 px-2 text-xs"
+                  disabled={busyAction !== null}
+                  onClick={() => void runBatchChannels("test", "批量测速")}
+                >
+                  {busyAction === "batch:test" ? <Loader2 className="size-3 animate-spin" /> : <Zap className="size-3" />}
+                  批量测速
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 gap-1 px-2 text-xs"
+                  disabled={busyAction !== null}
+                  onClick={() => void runBatchChannels("refresh_balance", "批量刷余额")}
+                >
+                  {busyAction === "batch:refresh_balance" ? <Loader2 className="size-3 animate-spin" /> : <RefreshCw className="size-3" />}
+                  批量刷余额
+                </Button>
+              </div>
+            ) : null}
           </CardHeader>
           <CardContent className="flex flex-1 flex-col gap-3">
             {!canWrite && data.write_disabled_reason ? (
@@ -588,6 +640,18 @@ export function NewAPIRuntimeWorkspace({
                             size="sm"
                             className="h-6 gap-1 px-1.5 text-[0.72rem]"
                             disabled={busyAction !== null}
+                            onClick={() => setEditingChannel({ id: ch.id, name: ch.name })}
+                            title="编辑渠道模型、映射、分组与优先级"
+                          >
+                            <Pencil className="size-3" />
+                            编辑
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-6 gap-1 px-1.5 text-[0.72rem]"
+                            disabled={busyAction !== null}
                             onClick={() => void testChannel(ch.id, ch.name)}
                             title="测试渠道延迟"
                           >
@@ -631,6 +695,15 @@ export function NewAPIRuntimeWorkspace({
           </CardContent>
         </Card>
       </div>
+      <NewAPIChannelEditDialog
+        open={editingChannel != null}
+        onOpenChange={(open) => !open && setEditingChannel(null)}
+        siteID={site.id}
+        channelID={editingChannel?.id ?? null}
+        channelName={editingChannel?.name ?? ""}
+        canWrite={canWrite}
+        onSaved={() => snapshot.refetch()}
+      />
     </div>
   )
 }

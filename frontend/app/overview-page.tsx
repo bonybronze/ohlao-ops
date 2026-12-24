@@ -20,6 +20,25 @@ interface InstanceOverview {
   end_date: string
 }
 
+interface CrossImpactItem {
+  channel_id: number
+  channel_name: string
+  host: string
+  last_balance?: number | null
+  monitor_enabled: boolean
+  sub2_account_count: number
+  sub2_groups: string[]
+  newapi_channel_count: number
+  newapi_sites: string[]
+  newapi_groups: string[]
+  dual_shared: boolean
+}
+
+interface CrossImpactResponse {
+  items: CrossImpactItem[]
+  dual_shared_count: number
+}
+
 const ranges = [ ["today", "今日"], ["yesterday", "昨日"], ["month", "本月"], ["last_month", "上月"] ] as const
 
 export default function OverviewPage() {
@@ -27,6 +46,7 @@ export default function OverviewPage() {
   const workspace = useOptionalOpsWorkspace()
   const [range, setRange] = useState("today")
   const query = useQuery<InstanceOverview>(`/instances/overview?range=${range}`)
+  const crossImpact = useQuery<CrossImpactResponse>("/instances/cross-impact")
   const { data } = query
   const rows = data?.instances ?? []
   const costs = data?.costs?.evidence_days ? data.costs : null
@@ -108,6 +128,41 @@ export default function OverviewPage() {
             </button>
           ))}
         </div>
+        {(crossImpact.data?.items?.length ?? 0) > 0 ? (
+          <Card className="shadow-none">
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
+              <CardTitle className="text-sm font-semibold">跨主站上游影响面（联合止损视图）</CardTitle>
+              <Badge variant="outline" className={(crossImpact.data?.dual_shared_count ?? 0) > 0 ? "border-warning/35 text-warning" : ""}>
+                双主站共用上游 {crossImpact.data?.dual_shared_count ?? 0} 家
+              </Badge>
+            </CardHeader>
+            <CardContent className="space-y-2 text-xs">
+              {crossImpact.data!.items.slice(0, 12).map((item) => (
+                <div key={item.channel_id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/75 bg-background/60 px-3 py-2">
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-medium text-foreground">{item.channel_name}</span>
+                      <span className="font-mono text-[11px] text-muted-foreground">{item.host}</span>
+                      {item.dual_shared ? (
+                        <Badge variant="outline" className="h-4 border-warning/40 px-1.5 text-[10px] text-warning">
+                          双主站共用
+                        </Badge>
+                      ) : null}
+                      {item.last_balance != null ? (
+                        <span className="text-[11px] text-muted-foreground tabular-nums">余额 {money(item.last_balance)}</span>
+                      ) : null}
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      {item.sub2_account_count > 0 ? `Sub2API ${item.sub2_account_count} 账号（${item.sub2_groups.join(" / ") || "未分组"}）` : "Sub2API 未挂载"}
+                      {" · "}
+                      {item.newapi_channel_count > 0 ? `NewAPI ${item.newapi_channel_count} 渠道（${item.newapi_groups.join(" / ") || "未分组"}）` : "NewAPI 未挂载"}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        ) : null}
         <p className="rounded-lg border bg-muted/20 p-3 text-xs leading-5 text-muted-foreground">上游成本优先采用渠道日账，缺少日账时采用已采集流水。共享渠道按明确关联的 Key 归属，重复关联或账目不符的金额留待核对。未采集的成本、号池手工成本和外购支出未计入。</p>
       </>}
     </section>

@@ -198,7 +198,8 @@ func splitNewAPIChannelSecrets(raw string) []string {
 func loadNewAPIGroupRatiosFromDB(ctx context.Context, db *sql.DB) (map[string]float64, bool) {
 	out := map[string]float64{}
 	var rawRatio string
-	if err := db.QueryRowContext(ctx, `SELECT coalesce(value, '') FROM options WHERE key = 'GroupRatio' LIMIT 1`).Scan(&rawRatio); err != nil {
+	keyCol := newAPIQuoteIdent(db, "key")
+	if err := db.QueryRowContext(ctx, fmt.Sprintf(`SELECT coalesce(value, '') FROM options WHERE %s = 'GroupRatio' LIMIT 1`, keyCol)).Scan(&rawRatio); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return out, true
 		}
@@ -232,21 +233,23 @@ func loadNewAPIGroupRatiosFromDB(ctx context.Context, db *sql.DB) (map[string]fl
 }
 
 func loadNewAPIChannelsFromDB(ctx context.Context, db *sql.DB) ([]ownedSiteNewAPIChannel, []string, error) {
+	grpCol := newAPIQuoteIdent(db, "group")
+	keyCol := newAPIQuoteIdent(db, "key")
 	hasPriority := true
-	rows, err := db.QueryContext(ctx, `
-		SELECT id, coalesce(name, ''), coalesce(type, 0), coalesce("group", ''), coalesce(status, 0),
-		       coalesce(priority, 0), coalesce(base_url, ''), coalesce(key, ''), coalesce(models, '')
+	rows, err := db.QueryContext(ctx, fmt.Sprintf(`
+		SELECT id, coalesce(name, ''), coalesce(type, 0), coalesce(%s, ''), coalesce(status, 0),
+		       coalesce(priority, 0), coalesce(base_url, ''), coalesce(%s, ''), coalesce(models, '')
 		FROM channels
 		ORDER BY CASE WHEN coalesce(status, 0) = 1 THEN 0 ELSE 1 END ASC, id ASC
-	`)
+	`, grpCol, keyCol))
 	if err != nil {
 		hasPriority = false
-		rows, err = db.QueryContext(ctx, `
-			SELECT id, coalesce(name, ''), coalesce(type, 0), coalesce("group", ''), coalesce(status, 0),
-			       coalesce(base_url, ''), coalesce(key, ''), coalesce(models, '')
+		rows, err = db.QueryContext(ctx, fmt.Sprintf(`
+			SELECT id, coalesce(name, ''), coalesce(type, 0), coalesce(%s, ''), coalesce(status, 0),
+			       coalesce(base_url, ''), coalesce(%s, ''), coalesce(models, '')
 			FROM channels
 			ORDER BY CASE WHEN coalesce(status, 0) = 1 THEN 0 ELSE 1 END ASC, id ASC
-		`)
+		`, grpCol, keyCol))
 		if err != nil {
 			return nil, nil, err
 		}

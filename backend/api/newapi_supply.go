@@ -193,15 +193,16 @@ func (s *newAPISupplySite) groups(ctx context.Context, db *gorm.DB) ([]OHLaoGrou
 func (s *newAPISupplySite) telemetry(ctx context.Context) map[int64]supplyOffer {
 	now := time.Now()
 	if s.db != nil {
-		rows, err := s.db.QueryContext(ctx, `
+		p1, p2 := newAPIPlaceholder(s.db, 1), newAPIPlaceholder(s.db, 2)
+		rows, err := s.db.QueryContext(ctx, fmt.Sprintf(`
 			SELECT channel_id,
 			       count(*),
 			       sum(CASE WHEN type = 2 THEN 1 ELSE 0 END),
 			       max(created_at)
 			FROM logs
-			WHERE created_at >= $1 AND created_at <= $2 AND type IN (2, 5) AND channel_id > 0
+			WHERE created_at >= %s AND created_at <= %s AND type IN (2, 5) AND channel_id > 0
 			GROUP BY channel_id
-		`, now.Add(-24*time.Hour).Unix(), now.Unix())
+		`, p1, p2), now.Add(-24*time.Hour).Unix(), now.Unix())
 		if err == nil {
 			defer rows.Close()
 			stats := map[int64]supplyOffer{}

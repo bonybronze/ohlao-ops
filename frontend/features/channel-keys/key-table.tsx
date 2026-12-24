@@ -399,6 +399,9 @@ export function ChannelKeysTableCard({
               {workspace
                 ? ` · 缺 Key ${workspace.summary.missing_group_count ?? 0} 组 · 孤儿/未分组 Key ${(workspace.summary.orphan_group_keys ?? 0) + (workspace.summary.ungrouped_key_count ?? 0)}`
                 : ""}
+              {(workspace?.summary.dual_shared_keys ?? 0) > 0
+                ? ` · 双主站共用 ${workspace?.summary.dual_shared_keys} 把（注意并发叠加）`
+                : ""}
             </span>
           ) : null}
         </div>
@@ -695,6 +698,19 @@ export function ChannelKeysTableCard({
                           <p className="truncate text-xs text-muted-foreground tabular-nums">
                             {formatQuotaAndExpiry(item)}
                           </p>
+                          {item.dual_gateway_shared ? (
+                            <p className="truncate text-[11px] font-medium text-warning" title="该 Key 同时挂载到了 Sub2API 和 NewAPI 两个主站，请注意并发限流与额度叠加消耗">
+                              双主站共用 · 注意并发叠加
+                            </p>
+                          ) : !newAPI && (item.linked_channel_ids?.length ?? 0) > 0 ? (
+                            <p className="truncate text-[11px] text-muted-foreground">
+                              另关联 NewAPI 渠道 {item.linked_channel_ids!.map((id) => `#${id}`).join("/")}
+                            </p>
+                          ) : newAPI && (item.linked_accounts?.length ?? 0) > 0 ? (
+                            <p className="truncate text-[11px] text-muted-foreground">
+                              另关联 Sub2API 账号 {item.linked_accounts.map((a) => `#${a.id}`).join("/")}
+                            </p>
+                          ) : null}
                         </div>
                       </TableCell>
 

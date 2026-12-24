@@ -551,9 +551,15 @@ func (c *newAPIAdminClient) loadAnalysisData(ctx context.Context, dr newAPIAnaly
 }
 
 func loadNewAPIAnalysisDataFromDB(ctx context.Context, db *sql.DB, dr newAPIAnalyticsDateRange) (rawNewAPIAnalysisData, error) {
+	keyCol := newAPIQuoteIdent(db, "key")
+	grpCol := newAPIQuoteIdent(db, "group")
+	p1, p2 := newAPIPlaceholder(db, 1), newAPIPlaceholder(db, 2)
+	dayExprL := newAPIDayKeyExpr(db, "l.created_at")
+	dayExpr := newAPIDayKeyExpr(db, "created_at")
+
 	quotaPerUnit := newAPIQuotaPerUnit
 	var rawUnit string
-	if err := db.QueryRowContext(ctx, `select coalesce(value, '') from options where key = 'QuotaPerUnit' limit 1`).Scan(&rawUnit); err == nil {
+	if err := db.QueryRowContext(ctx, fmt.Sprintf(`select coalesce(value, '') from options where %s = 'QuotaPerUnit' limit 1`, keyCol)).Scan(&rawUnit); err == nil {
 		if parsed, parseErr := strconv.ParseFloat(strings.TrimSpace(rawUnit), 64); parseErr == nil && parsed > 0 {
 			quotaPerUnit = parsed
 		} else {
@@ -564,13 +570,13 @@ func loadNewAPIAnalysisDataFromDB(ctx context.Context, db *sql.DB, dr newAPIAnal
 	}
 
 	channels := make([]ownedSiteNewAPIChannel, 0, 32)
-	chRows, err := db.QueryContext(ctx, `
-		select id, coalesce(name, ''), coalesce(type, 0), coalesce("group", ''), coalesce(status, 0),
+	chRows, err := db.QueryContext(ctx, fmt.Sprintf(`
+		select id, coalesce(name, ''), coalesce(type, 0), coalesce(%s, ''), coalesce(status, 0),
 		       coalesce(priority, 0), coalesce(weight, 0), coalesce(balance, 0), coalesce(used_quota, 0),
 		       coalesce(response_time, 0), coalesce(test_time, 0), coalesce(models, ''), coalesce(base_url, '')
 		from channels
 		order by case when coalesce(status, 0) = 1 then 0 else 1 end asc, coalesce(priority, 0) desc, id asc
-	`)
+	`, grpCol))
 	if err != nil {
 		return rawNewAPIAnalysisData{}, err
 	}
@@ -599,21 +605,21 @@ func loadNewAPIAnalysisDataFromDB(ctx context.Context, db *sql.DB, dr newAPIAnal
 	endUnix := dr.EndTime.Unix()
 
 	rows := make([]rawNewAPIUsageDayChan, 0, 64)
-	logRows, err := db.QueryContext(ctx, `
+	logRows, err := db.QueryContext(ctx, fmt.Sprintf(`
 		select
-			to_char(to_timestamp(l.created_at) at time zone 'Asia/Shanghai', 'YYYY-MM-DD') as day_key,
+			%s as day_key,
 			coalesce(l.channel_id, 0) as channel_id,
 			max(coalesce(l.channel_name, '')) as channel_name,
-			coalesce(sum(l.quota) filter (where l.type = 2 and coalesce(u.role, 1) < 100), 0) as customer_quota,
-			coalesce(sum(l.quota) filter (where l.type = 2 and coalesce(u.role, 1) >= 100), 0) as internal_quota,
-			count(*) filter (where l.type = 2 and coalesce(u.role, 1) < 100) as customer_reqs,
-            count(*) filter (where l.type = 2) as reqs,
-			count(*) filter (where l.type = 5) as errs
+			coalesce(sum(case when l.type = 2 and coalesce(u.role, 1) < 100 then l.quota else 0 end), 0) as customer_quota,
+			coalesce(sum(case when l.type = 2 and coalesce(u.role, 1) >= 100 then l.quota else 0 end), 0) as internal_quota,
+			coalesce(sum(case when l.type = 2 and coalesce(u.role, 1) < 100 then 1 else 0 end), 0) as customer_reqs,
+			coalesce(sum(case when l.type = 2 then 1 else 0 end), 0) as reqs,
+			coalesce(sum(case when l.type = 5 then 1 else 0 end), 0) as errs
 		from logs l
 		left join users u on u.id = l.user_id
-		where l.created_at >= $1 and l.created_at < $2 and l.type in (2, 5)
+		where l.created_at >= %s and l.created_at < %s and l.type in (2, 5)
 		group by 1, 2
-	`, startUnix, endUnix)
+	`, dayExprL, p1, p2), startUnix, endUnix)
 	if err != nil {
 		return rawNewAPIAnalysisData{}, err
 	}
@@ -633,14 +639,14 @@ func loadNewAPIAnalysisDataFromDB(ctx context.Context, db *sql.DB, dr newAPIAnal
 	}
 
 	topupByDate := make(map[string]int64)
-	topRows, topErr := db.QueryContext(ctx, `
+	topRows, topErr := db.QueryContext(ctx, fmt.Sprintf(`
 		select
-			to_char(to_timestamp(created_at) at time zone 'Asia/Shanghai', 'YYYY-MM-DD') as day_key,
+			%s as day_key,
 			coalesce(sum(quota), 0)
 		from logs
-		where created_at >= $1 and created_at < $2 and type = 1 and quota > 0
+		where created_at >= %s and created_at < %s and type = 1 and quota > 0
 		group by 1
-	`, startUnix, endUnix)
+	`, dayExpr, p1, p2), startUnix, endUnix)
 	if topErr != nil {
 		return rawNewAPIAnalysisData{}, topErr
 	}
@@ -1069,14 +1075,15 @@ func getOwnedSiteNewAPIStatus(c *gin.Context, d *Deps) {
 		db, dbErr := openNewAPIInstanceDBForDSN(ctx, cred.DSN)
 		if dbErr == nil {
 			if snap, sErr := loadOwnedSiteNewAPISnapshot(ctx, db, site.ID, site.Name); sErr == nil {
-				qRows, qErr := db.QueryContext(ctx, `
+				p1, p2 := newAPIPlaceholder(db, 1), newAPIPlaceholder(db, 2)
+				qRows, qErr := db.QueryContext(ctx, fmt.Sprintf(`
 					select id, coalesce(created_at, 0), coalesce(type, 0), coalesce(channel_id, 0), coalesce(channel_name, ''),
 					       coalesce(model_name, ''), coalesce(use_time, 0), coalesce(completion_tokens, 0)
 					from logs
-					where created_at >= $1 and created_at <= $2 and type in (2, 5)
+					where created_at >= %s and created_at <= %s and type in (2, 5)
 					order by id desc
 					limit 5000
-				`, startUnix, endUnix)
+				`, p1, p2), startUnix, endUnix)
 				if qErr == nil {
 					var dbEvents []newAPIAdminLogRow
 					for qRows.Next() {

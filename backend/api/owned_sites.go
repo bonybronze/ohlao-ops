@@ -17,6 +17,7 @@ import (
 
 func registerOwnedSites(g *gin.RouterGroup, d *Deps) {
 	g.GET("/instances/overview", func(c *gin.Context) { getInstanceOverview(c, d) })
+	g.GET("/instances/cross-impact", func(c *gin.Context) { getInstancesCrossImpact(c, d) })
 	g.POST("/newapi/test-connection", func(c *gin.Context) { testUnsavedNewAPIConnection(c, d) })
 	gp := g.Group("/owned-sites")
 	gp.GET("", func(c *gin.Context) { listOwnedSites(c, d) })
@@ -36,6 +37,17 @@ func registerOwnedSites(g *gin.RouterGroup, d *Deps) {
 	gp.POST("/:id/newapi/channels/:channelId/status", func(c *gin.Context) { toggleOwnedSiteNewAPIChannelStatus(c, d) })
 	gp.POST("/:id/newapi/channels/:channelId/test", func(c *gin.Context) { testOwnedSiteNewAPIChannel(c, d) })
 	gp.POST("/:id/newapi/channels/:channelId/balance", func(c *gin.Context) { refreshOwnedSiteNewAPIChannelBalance(c, d) })
+	gp.GET("/:id/newapi/channels/:channelId", func(c *gin.Context) { getOwnedSiteNewAPIChannelDetail(c, d) })
+	gp.PUT("/:id/newapi/channels/:channelId", func(c *gin.Context) { updateOwnedSiteNewAPIChannel(c, d) })
+	gp.POST("/:id/newapi/channels/:channelId/fetch-models", func(c *gin.Context) { fetchOwnedSiteNewAPIChannelModels(c, d) })
+	gp.POST("/:id/newapi/channels/batch", func(c *gin.Context) { batchActionOwnedSiteNewAPIChannels(c, d) })
+	gp.GET("/:id/newapi/group-ratios", func(c *gin.Context) { getOwnedSiteNewAPIGroupRatios(c, d) })
+	gp.PUT("/:id/newapi/group-ratios", func(c *gin.Context) { updateOwnedSiteNewAPIGroupRatios(c, d) })
+	gp.GET("/:id/newapi/autopilot/overview", func(c *gin.Context) { getOwnedSiteNewAPIAutopilotOverview(c, d) })
+	gp.POST("/:id/newapi/autopilot/run", func(c *gin.Context) { runOwnedSiteNewAPIAutopilotPatrol(c, d) })
+	gp.POST("/:id/newapi/autopilot/actions/:actionId/apply", func(c *gin.Context) { applyOwnedSiteNewAPIAutopilotAction(c, d) })
+	gp.POST("/:id/newapi/autopilot/actions/:actionId/rollback", func(c *gin.Context) { rollbackOwnedSiteNewAPIAutopilotAction(c, d) })
+	gp.POST("/:id/newapi/autopilot/actions/:actionId/dismiss", func(c *gin.Context) { dismissOwnedSiteNewAPIAutopilotAction(c, d) })
 	gp.PATCH("/:id/account-ledger-cost", func(c *gin.Context) { updateOwnedSiteAccountLedgerCost(c, d) })
 }
 

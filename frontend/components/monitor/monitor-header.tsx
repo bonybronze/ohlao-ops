@@ -744,12 +744,42 @@ export function MonitorHeader({ scrolled = false }: { scrolled?: boolean } = {})
                   <p className="text-muted-foreground">PostgreSQL 读通道：未填写连接串（已跳过）</p>
                 )}
                 {mainInstanceTestResult.api_configured ? (
-                  <p className={mainInstanceTestResult.api_ok ? "text-success" : "text-destructive"}>
-                    Admin API 写通道：
-                    {mainInstanceTestResult.api_ok
-                      ? `鉴权通过（读取到 ${mainInstanceTestResult.group_count ?? 0} 个本地分组）`
-                      : mainInstanceTestResult.api_error || "鉴权失败"}
-                  </p>
+                  <div className="space-y-1">
+                    <p className={mainInstanceTestResult.api_ok ? "text-success" : "text-destructive"}>
+                      Admin API 写通道：
+                      {mainInstanceTestResult.api_ok
+                        ? `鉴权通过（读取到 ${mainInstanceTestResult.group_count ?? 0} 个本地分组）`
+                        : mainInstanceTestResult.api_error || "鉴权失败"}
+                    </p>
+                    {mainInstanceTestResult.capabilities ? (
+                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[11px]">
+                        <Badge variant="outline" className="h-5 px-1.5 text-[10px]">
+                          {mainInstanceTestResult.capabilities.scoped_key ? "受限 Scope Key" : "全局 Admin Key"}
+                        </Badge>
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            "h-5 px-1.5 text-[10px]",
+                            mainInstanceTestResult.capabilities.accounts_read ? "border-success/35 text-success" : "text-muted-foreground",
+                          )}
+                        >
+                          账号读写 {mainInstanceTestResult.capabilities.accounts_read ? "✓" : "—"}
+                        </Badge>
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            "h-5 px-1.5 text-[10px]",
+                            mainInstanceTestResult.capabilities.account_health_read ? "border-success/35 text-success" : "border-warning/35 text-warning",
+                          )}
+                        >
+                          健康分/防封体检 {mainInstanceTestResult.capabilities.account_health_read ? "✓" : "受限/未开启"}
+                        </Badge>
+                        {mainInstanceTestResult.capabilities.summary ? (
+                          <p className="w-full text-[11px] text-muted-foreground">{mainInstanceTestResult.capabilities.summary}</p>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </div>
                 ) : (
                   <p className="text-muted-foreground">Admin API 写通道：未填写地址或 Key（已跳过）</p>
                 )}

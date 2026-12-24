@@ -188,6 +188,14 @@ GRANT USAGE ON SCHEMA public TO ops_readonly;
 GRANT SELECT ON TABLE channels, options, logs, users, tokens TO ops_readonly;
 ALTER ROLE ops_readonly SET default_transaction_read_only = on;`
 
+const NEWAPI_MINIMAL_MYSQL_GRANT_SQL = `CREATE USER 'ops_readonly'@'%' IDENTIFIED BY 'CHANGE_ME_STRONG_PASSWORD';
+GRANT SELECT ON newapi.channels TO 'ops_readonly'@'%';
+GRANT SELECT ON newapi.options TO 'ops_readonly'@'%';
+GRANT SELECT ON newapi.logs TO 'ops_readonly'@'%';
+GRANT SELECT ON newapi.users TO 'ops_readonly'@'%';
+GRANT SELECT ON newapi.tokens TO 'ops_readonly'@'%';
+FLUSH PRIVILEGES;`
+
 interface NewAPIConnectionTestResult {
   ok: boolean
   source_mode: string
@@ -679,12 +687,12 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
                 )}
               </div>
 
-              {/* 通道 B：PostgreSQL 只读增强 */}
+              {/* 通道 B：PostgreSQL / MySQL 只读增强 */}
               <div className="space-y-2 rounded-md border border-border/80 bg-background/60 p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <Database className="size-3.5 text-brand" />
-                    <span className="text-xs font-semibold text-foreground">通道 2 · PostgreSQL 只读 DSN（可选增强）</span>
+                    <span className="text-xs font-semibold text-foreground">通道 2 · 数据库只读 DSN（支持 PostgreSQL / MySQL）</span>
                     {site?.collector_db_configured ? (
                       form.clear_newapi_db ? (
                         <Badge variant="outline" className="border-danger/35 bg-danger/10 text-[11px] text-danger">
@@ -692,7 +700,7 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
                         </Badge>
                       ) : (
                         <Badge variant="outline" className="border-success/35 bg-success/10 text-[11px] text-success">
-                          已配置 PG 只读
+                          已配置只读库
                         </Badge>
                       )
                     ) : (
@@ -715,17 +723,17 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
 
                 <div className="grid gap-1.5">
                   <Label htmlFor="newapi-dsn" className="text-xs">
-                    PostgreSQL 只读连接串{hasSavedDB ? "（留空沿用当前）" : ""}
+                    只读数据库连接串{hasSavedDB ? "（留空沿用当前）" : ""}
                   </Label>
                   <Input
                     id="newapi-dsn"
                     type="password"
                     value={form.newapi_dsn}
                     onChange={(event) => setForm((next) => ({ ...next, newapi_dsn: event.target.value, clear_newapi_db: false }))}
-                    placeholder="postgres://ops_readonly:pass@127.0.0.1:5432/newapi?sslmode=disable"
+                    placeholder="postgres://readonly:pass@host:5432/newapi?sslmode=disable 或 mysql://readonly:pass@host:3306/newapi"
                   />
                   <p className="text-[11px] leading-relaxed text-muted-foreground">
-                    用于 NewAPI v1.0 存量 Key 全自动精确匹配、读取组默认倍率及无采样日结；单站独立隔离，不会与其他实例串库。
+                    同时兼容 PostgreSQL 与 MySQL（支持 mysql:// 与 user:pass@tcp(host:3306)/db）；用于 NewAPI v1.0 存量 Key 精确匹配、组倍率读取与无采样日结。
                   </p>
                 </div>
 
@@ -733,27 +741,46 @@ export function OwnedSiteFormDialog({ open, onOpenChange, site, intent = "site" 
                   <summary className="flex cursor-pointer items-center justify-between gap-2 font-medium text-muted-foreground hover:text-foreground">
                     <span className="inline-flex items-center gap-1.5">
                       <ShieldCheck className="size-3.5 text-brand" />
-                      最小只读角色授权 SQL（仅 5 张表 SELECT）
+                      最小只读角色授权 SQL（PostgreSQL / MySQL · 仅 5 张表 SELECT）
                     </span>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-6 gap-1 px-2 text-[11px]"
-                      onClick={(event) => {
-                        event.preventDefault()
-                        event.stopPropagation()
-                        void navigator.clipboard?.writeText(testResult?.minimal_grant_sql || NEWAPI_MINIMAL_GRANT_SQL)
-                        toast.success("已复制 NewAPI 最小只读授权 SQL")
-                      }}
-                    >
-                      <Copy className="size-3" />
-                      复制 SQL
-                    </Button>
+                    <div className="flex items-center gap-1">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-6 gap-1 px-2 text-[11px]"
+                        onClick={(event) => {
+                          event.preventDefault()
+                          event.stopPropagation()
+                          void navigator.clipboard?.writeText(NEWAPI_MINIMAL_GRANT_SQL)
+                          toast.success("已复制 PostgreSQL 最小只读授权 SQL")
+                        }}
+                      >
+                        <Copy className="size-3" />
+                        复制 PG
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-6 gap-1 px-2 text-[11px]"
+                        onClick={(event) => {
+                          event.preventDefault()
+                          event.stopPropagation()
+                          void navigator.clipboard?.writeText(NEWAPI_MINIMAL_MYSQL_GRANT_SQL)
+                          toast.success("已复制 MySQL 最小只读授权 SQL")
+                        }}
+                      >
+                        <Copy className="size-3" />
+                        复制 MySQL
+                      </Button>
+                    </div>
                   </summary>
-                  <pre className="mt-2 overflow-x-auto rounded bg-background/80 p-2 font-mono text-[11px] leading-5 text-foreground/90">
-                    {testResult?.minimal_grant_sql || NEWAPI_MINIMAL_GRANT_SQL}
-                  </pre>
+                  <div className="mt-2 space-y-2">
+                    <pre className="overflow-x-auto rounded bg-background/80 p-2 font-mono text-[11px] leading-5 text-foreground/90">
+                      {testResult?.minimal_grant_sql || (form.newapi_dsn.toLowerCase().includes("mysql") || form.newapi_dsn.includes("@tcp(") ? NEWAPI_MINIMAL_MYSQL_GRANT_SQL : NEWAPI_MINIMAL_GRANT_SQL)}
+                    </pre>
+                  </div>
                 </details>
               </div>
 

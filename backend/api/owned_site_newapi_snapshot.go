@@ -216,7 +216,7 @@ func parseRawNewAPISiteCredential(secret string) newAPISiteCredential {
 			cred.Password = strings.TrimSpace(cred.Password)
 			cred.DSN = strings.TrimSpace(cred.DSN)
 		}
-	} else if isLikelyPostgresDSN(trimmed) {
+	} else if isLikelyNewAPIDatabaseDSN(trimmed) {
 		cred.Mode = "db"
 		cred.DSN = trimmed
 	} else {
@@ -426,18 +426,24 @@ func canWriteNewAPISite(cred newAPISiteCredential) (bool, string) {
 }
 
 func runNewAPIDBPreflight(ctx context.Context, db *sql.DB) newAPIDBPreflightResult {
-	res := newAPIDBPreflightResult{
-		MinimalGrantSQL: newAPIMinimalReadOnlyGrantSQL,
+	grantSQL := newAPIMinimalReadOnlyGrantSQL
+	if newAPIDBIsMySQL(db) {
+		grantSQL = newAPIMinimalMySQLReadOnlyGrantSQL
 	}
+	res := newAPIDBPreflightResult{
+		MinimalGrantSQL: grantSQL,
+	}
+	grpCol := newAPIQuoteIdent(db, "group")
+	keyCol := newAPIQuoteIdent(db, "key")
 	checks := []struct {
 		name  string
 		query string
 	}{
-		{name: "channels", query: `SELECT id, name, type, "group", status, base_url, key, models FROM channels WHERE false`},
-		{name: "options", query: `SELECT key, value FROM options WHERE false`},
-		{name: "logs", query: `SELECT id, created_at, type, channel_id, quota, use_time FROM logs WHERE false`},
-		{name: "users", query: `SELECT id, username, status FROM users WHERE false`},
-		{name: "tokens", query: `SELECT id, status FROM tokens WHERE false`},
+		{name: "channels", query: fmt.Sprintf(`SELECT id, name, type, %s, status, base_url, %s, models FROM channels WHERE 1 = 0`, grpCol, keyCol)},
+		{name: "options", query: fmt.Sprintf(`SELECT %s, value FROM options WHERE 1 = 0`, keyCol)},
+		{name: "logs", query: `SELECT id, created_at, type, channel_id, quota, use_time FROM logs WHERE 1 = 0`},
+		{name: "users", query: `SELECT id, username, status FROM users WHERE 1 = 0`},
+		{name: "tokens", query: `SELECT id, status FROM tokens WHERE 1 = 0`},
 	}
 	for _, chk := range checks {
 		rows, err := db.QueryContext(ctx, chk.query)
@@ -823,14 +829,19 @@ func openNewAPIInstanceDBForDSN(ctx context.Context, dsn string) (*sql.DB, error
 	if dsn == "" {
 		return nil, errors.New("NewAPI instance data source is not configured")
 	}
+	driver, normalizedDSN, ok := parseNewAPIDatabaseDSN(dsn)
+	if !ok {
+		return nil, errors.New("不支持的 NewAPI 数据库连接串格式（仅支持 PostgreSQL postgres:// 或 MySQL mysql:// / user:pass@tcp(host:3306)/db）")
+	}
+	cacheKey := driver + "|" + normalizedDSN
 	newAPIDBCache.Lock()
-	if existing, ok := newAPIDBCache.pools[dsn]; ok && existing != nil {
+	if existing, ok := newAPIDBCache.pools[cacheKey]; ok && existing != nil {
 		newAPIDBCache.Unlock()
 		return existing, nil
 	}
 	newAPIDBCache.Unlock()
 
-	db, err := sql.Open("postgres", dsn)
+	db, err := sql.Open(driver, normalizedDSN)
 	if err != nil {
 		return nil, err
 	}
@@ -842,22 +853,25 @@ func openNewAPIInstanceDBForDSN(ctx context.Context, dsn string) (*sql.DB, error
 		_ = db.Close()
 		return nil, err
 	}
+	registerNewAPIDBDialect(db, driver)
 
 	newAPIDBCache.Lock()
 	defer newAPIDBCache.Unlock()
-	if existing, ok := newAPIDBCache.pools[dsn]; ok && existing != nil {
+	if existing, ok := newAPIDBCache.pools[cacheKey]; ok && existing != nil {
+		unregisterNewAPIDBDialect(db)
 		_ = db.Close()
 		return existing, nil
 	}
 	// Cap total cached pools to avoid unbounded leaks if DSNs are edited repeatedly.
 	if len(newAPIDBCache.pools) >= 16 {
 		for k, old := range newAPIDBCache.pools {
+			unregisterNewAPIDBDialect(old)
 			_ = old.Close()
 			delete(newAPIDBCache.pools, k)
 			break
 		}
 	}
-	newAPIDBCache.pools[dsn] = db
+	newAPIDBCache.pools[cacheKey] = db
 	return db, nil
 }
 
@@ -873,9 +887,13 @@ func loadOwnedSiteNewAPISnapshot(ctx context.Context, db *sql.DB, siteID uint, s
 		RecentErrors: []ownedSiteNewAPIRecentError{},
 	}
 
+	keyCol := newAPIQuoteIdent(db, "key")
+	grpCol := newAPIQuoteIdent(db, "group")
+	p1 := newAPIPlaceholder(db, 1)
+
 	quotaPerUnit := newAPIQuotaPerUnit
 	var rawUnit string
-	if err := db.QueryRowContext(ctx, `select coalesce(value, '') from options where key = 'QuotaPerUnit' limit 1`).Scan(&rawUnit); err == nil {
+	if err := db.QueryRowContext(ctx, fmt.Sprintf(`select coalesce(value, '') from options where %s = 'QuotaPerUnit' limit 1`, keyCol)).Scan(&rawUnit); err == nil {
 		if parsed, parseErr := strconv.ParseFloat(strings.TrimSpace(rawUnit), 64); parseErr == nil && parsed > 0 {
 			quotaPerUnit = parsed
 		}
@@ -884,14 +902,14 @@ func loadOwnedSiteNewAPISnapshot(ctx context.Context, db *sql.DB, siteID uint, s
 	start := startOfShanghaiDay(time.Now()).Unix()
 	if err := db.QueryRowContext(ctx, `
 		select
-			count(*) filter (where coalesce(role, 0) <> 100 and deleted_at is null),
-			count(*) filter (where coalesce(role, 0) <> 100 and deleted_at is null and coalesce(status, 0) = 1)
+			coalesce(sum(case when coalesce(role, 0) <> 100 and deleted_at is null then 1 else 0 end), 0),
+			coalesce(sum(case when coalesce(role, 0) <> 100 and deleted_at is null and coalesce(status, 0) = 1 then 1 else 0 end), 0)
 		from users
 	`).Scan(&out.Summary.Customers, &out.Summary.ActiveCustomers); err != nil {
 		return out, err
 	}
 	if err := db.QueryRowContext(ctx, `
-		select count(*), count(*) filter (where coalesce(status, 0) = 1) from channels
+		select count(*), coalesce(sum(case when coalesce(status, 0) = 1 then 1 else 0 end), 0) from channels
 	`).Scan(&out.Summary.Channels, &out.Summary.ActiveChannels); err != nil {
 		return out, err
 	}
@@ -901,25 +919,25 @@ func loadOwnedSiteNewAPISnapshot(ctx context.Context, db *sql.DB, siteID uint, s
 		return out, err
 	}
 	var todayQuota int64
-	if err := db.QueryRowContext(ctx, `
+	if err := db.QueryRowContext(ctx, fmt.Sprintf(`
 		select
-			count(*) filter (where type = 2),
-			coalesce(sum(quota) filter (where type = 2), 0),
-			count(*) filter (where type = 5),
-			count(distinct user_id) filter (where type = 2)
-		from logs where created_at >= $1
-	`, start).Scan(&out.Summary.TodayRequests, &todayQuota, &out.Summary.TodayErrors, &out.Summary.TodayActiveCustomers); err != nil {
+			coalesce(sum(case when type = 2 then 1 else 0 end), 0),
+			coalesce(sum(case when type = 2 then quota else 0 end), 0),
+			coalesce(sum(case when type = 5 then 1 else 0 end), 0),
+			count(distinct case when type = 2 then user_id else null end)
+		from logs where created_at >= %s
+	`, p1), start).Scan(&out.Summary.TodayRequests, &todayQuota, &out.Summary.TodayErrors, &out.Summary.TodayActiveCustomers); err != nil {
 		return out, err
 	}
 	out.Summary.TodayRevenue = quotaToCurrencyWithUnit(todayQuota, quotaPerUnit)
 
-	rows, err := db.QueryContext(ctx, `
-		select id, coalesce(name, ''), coalesce(type, 0), coalesce("group", ''), coalesce(status, 0),
+	rows, err := db.QueryContext(ctx, fmt.Sprintf(`
+		select id, coalesce(name, ''), coalesce(type, 0), coalesce(%s, ''), coalesce(status, 0),
 		       coalesce(priority, 0), coalesce(weight, 0), coalesce(balance, 0), coalesce(used_quota, 0),
 		       coalesce(response_time, 0), coalesce(test_time, 0), coalesce(models, ''), coalesce(base_url, '')
 		from channels
 		order by case when coalesce(status, 0) = 1 then 0 else 1 end asc, coalesce(priority, 0) desc, id asc
-	`)
+	`, grpCol))
 	if err != nil {
 		return out, err
 	}

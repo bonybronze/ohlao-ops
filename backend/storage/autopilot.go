@@ -134,3 +134,31 @@ type NewAPISupplyContract struct {
 	NetFloor           float64
 	UpdatedAt          time.Time
 }
+
+// NewAPIAutopilotAction stores per-site pending stop-loss/health suggestions
+// and executed audit records with full rollback snapshots for NewAPI instances.
+type NewAPIAutopilotAction struct {
+	ID           uint       `gorm:"primaryKey" json:"id"`
+	SiteID       uint       `gorm:"not null;index;index:idx_newapi_ap_site_status" json:"site_id"`
+	DedupKey     string     `gorm:"size:255;not null;index" json:"dedup_key"`
+	Kind         string     `gorm:"size:64;not null;index" json:"kind"`                       // cost_inversion | high_error_rate | disabled_recovery
+	Severity     string     `gorm:"size:16;not null;default:'p1'" json:"severity"`            // p0 | p1 | p2
+	Status       string     `gorm:"size:32;not null;default:'pending';index:idx_newapi_ap_site_status" json:"status"` // pending | applied | rolled_back | dismissed
+	ActionType   string     `gorm:"size:48;not null" json:"action_type"`                      // disable_channel | enable_channel | remove_from_group | lower_priority
+	Title        string     `gorm:"size:255;not null" json:"title"`
+	Summary      string     `gorm:"type:text;not null;default:''" json:"summary"`
+	ChannelID    int64      `gorm:"not null;default:0;index" json:"channel_id"`
+	ChannelName  string     `gorm:"size:191;not null;default:''" json:"channel_name"`
+	GroupName    string     `gorm:"size:191;not null;default:''" json:"group_name"`
+	PayloadJSON  string     `gorm:"type:text;not null;default:'{}'" json:"payload_json"`
+	BeforeJSON   string     `gorm:"type:text;not null;default:'{}'" json:"before_json"`
+	AfterJSON    string     `gorm:"type:text;not null;default:'{}'" json:"after_json"`
+	CanRollback  bool       `gorm:"not null;default:false" json:"can_rollback"`
+	ErrorMessage string     `gorm:"type:text;not null;default:''" json:"error_message"`
+	AppliedAt    *time.Time `json:"applied_at,omitempty"`
+	RolledBackAt *time.Time `json:"rolled_back_at,omitempty"`
+	CreatedAt    time.Time  `gorm:"not null;index" json:"created_at"`
+	UpdatedAt    time.Time  `gorm:"not null;index" json:"updated_at"`
+}
+
+func (NewAPIAutopilotAction) TableName() string { return "newapi_autopilot_actions" }

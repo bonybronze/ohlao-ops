@@ -40,17 +40,18 @@ type mainInstanceConfigInput struct {
 }
 
 type mainInstanceTestResult struct {
-	OK            bool     `json:"ok"`
-	DBConfigured  bool     `json:"db_configured"`
-	DBOK          bool     `json:"db_ok"`
-	DBError       string   `json:"db_error,omitempty"`
-	DBTablesOK    bool     `json:"db_tables_ok"`
-	MissingTables []string `json:"missing_tables,omitempty"`
-	APIConfigured bool     `json:"api_configured"`
-	APIOK         bool     `json:"api_ok"`
-	APIError      string   `json:"api_error,omitempty"`
-	GroupCount    int      `json:"group_count,omitempty"`
-	WriteDisabled bool     `json:"write_disabled"`
+	OK            bool                          `json:"ok"`
+	DBConfigured  bool                          `json:"db_configured"`
+	DBOK          bool                          `json:"db_ok"`
+	DBError       string                        `json:"db_error,omitempty"`
+	DBTablesOK    bool                          `json:"db_tables_ok"`
+	MissingTables []string                      `json:"missing_tables,omitempty"`
+	APIConfigured bool                          `json:"api_configured"`
+	APIOK         bool                          `json:"api_ok"`
+	APIError      string                        `json:"api_error,omitempty"`
+	GroupCount    int                           `json:"group_count,omitempty"`
+	WriteDisabled bool                          `json:"write_disabled"`
+	Capabilities  *sub2api.AdminKeyCapabilities `json:"capabilities,omitempty"`
 }
 
 func registerInstanceConfig(g *gin.RouterGroup, d *Deps) {
@@ -344,6 +345,9 @@ func testMainInstanceConnection(c *gin.Context, d *Deps) {
 			} else {
 				res.APIOK = true
 				res.GroupCount = len(groups)
+				opsClient := sub2api.NewAccountOpsClientWithConfig(baseURL, adminKey, nil)
+				caps := opsClient.ProbeAdminKeyCapabilities(ctx, true)
+				res.Capabilities = &caps
 			}
 		}
 	}

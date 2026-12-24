@@ -192,6 +192,14 @@ export interface MainInstanceConfig {
   write_disabled?: boolean
 }
 
+export interface MainInstanceKeyCapabilities {
+  scoped_key: boolean
+  groups_read: boolean
+  accounts_read: boolean
+  account_health_read: boolean
+  summary?: string
+}
+
 export interface MainInstanceTestResult {
   ok: boolean
   db_configured: boolean
@@ -204,6 +212,7 @@ export interface MainInstanceTestResult {
   api_error?: string
   group_count?: number
   write_disabled?: boolean
+  capabilities?: MainInstanceKeyCapabilities
 }
 
 export interface SystemBackupRemoteConfig {
@@ -584,6 +593,7 @@ export interface ChannelKeyWorkspaceItem extends ChannelAPIKey {
   key_masked_view: string
   linked_accounts: ChannelKeyLinkedAccount[]
   synced_to_sub2api: boolean
+  dual_gateway_shared?: boolean
   upstream_group_status?: "exists" | "removed" | "ungrouped" | string
   coverage_flag?: "ok" | "orphan_group_key" | "ungrouped_key" | string
 }
@@ -607,6 +617,7 @@ export interface ChannelKeyWorkspaceSummary {
   duplicate_group_keys?: number
   renameable_keys?: number
   stale_accounts?: number
+  dual_shared_keys?: number
 }
 
 export interface LocalSub2APIGroup {

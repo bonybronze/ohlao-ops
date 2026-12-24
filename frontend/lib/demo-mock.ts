@@ -1433,7 +1433,7 @@ const DEMO_SYSTEM_CONFIG_RESPONSE: SystemConfigResponse = {
     },
     upstream: {
       timeoutSeconds: 20,
-      userAgent: "OPS/2.4.0",
+      userAgent: "OPS/2.5.0",
       multiInstanceMonitoringEnabled: true,
       collectorRequireSecureLink: true,
     },
@@ -1723,6 +1723,50 @@ export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}
         api_ok: true,
         group_count: 6,
         write_disabled: false,
+        capabilities: {
+          scoped_key: false,
+          groups_read: true,
+          accounts_read: true,
+          account_health_read: true,
+          summary: "全功能权限就绪（含分组管理、账号自愈与健康分体检）",
+        },
+      } as T
+    }
+    if (/^\/ohlao\/scheduler\/accounts\/\d+\/test$/.test(pathname)) {
+      return {
+        ok: true,
+        latency_ms: 268,
+        model_id: "gpt-4o-mini",
+        status: "ok",
+      } as T
+    }
+    if (/^\/ohlao\/scheduler\/accounts\/\d+\/(?:recover-state|clear-error|clear-rate-limit)$/.test(pathname)) {
+      return {
+        ok: true,
+        message: "在线演示模式：已完成账号状态一键恢复",
+      } as T
+    }
+    if (/^\/owned-sites\/\d+\/newapi\/channels\/batch$/.test(pathname)) {
+      return {
+        action: "test",
+        total: 4,
+        succeeded: 4,
+        failed: 0,
+        results: [],
+      } as T
+    }
+    if (/^\/owned-sites\/\d+\/newapi\/channels\/\d+\/fetch-models$/.test(pathname)) {
+      return {
+        models: ["gpt-4o", "gpt-4o-mini", "claude-sonnet-4-5", "gemini-2.5-pro"],
+        count: 4,
+      } as T
+    }
+    if (/^\/owned-sites\/\d+\/newapi\/autopilot\/run$/.test(pathname)) {
+      return {
+        scanned_channels: 4,
+        created: 1,
+        cleared: 0,
+        active_pending: 1,
       } as T
     }
     if (pathname === "/notifications/channels/test-draft") {
@@ -1763,8 +1807,8 @@ export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}
       name: "ops",
       title: "OPS",
       author: "ops",
-      version: "2.4.0",
-      latest_version: "2.4.0",
+      version: "2.5.0",
+      latest_version: "2.5.0",
       update_available: false,
       can_self_update: false,
       repo_url: "https://github.com/margetrp-hub/ohlao-ops",
@@ -1775,7 +1819,7 @@ export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}
     const caps: SystemCapabilities = {
       app_title: "OPS",
       show_instance_overview: false,
-      version: "2.4.0",
+      version: "2.5.0",
       database_driver: "postgres",
       auth_enabled: true,
       sub2api_configured: true,
@@ -2468,10 +2512,130 @@ export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}
     return {
       enabled: true,
       checked_at: isoMinutesAgo(2),
+      total_relations: 6,
+      covered_relations: 5,
+      inverted_accounts: 1,
       inverted_count: 1,
       healthy_count: 5,
       unknown_count: 0,
       items: [],
+    } as T
+  }
+  if (pathname === "/ohlao/account-health") {
+    return {
+      available: true,
+      snapshot: {
+        enabled: true,
+        total_accounts: 6,
+        healthy_count: 5,
+        degraded_count: 1,
+        isolated_count: 0,
+        accounts: [
+          {
+            account_id: 16,
+            account_name: "OpenRoute-Backup-01",
+            platform: "anthropic",
+            score: 68,
+            state: "degraded",
+            isolated: false,
+            reason: "近 15 分钟上游 429 波动偏高",
+          },
+        ],
+      },
+    } as T
+  }
+  if (pathname === "/ohlao/account-health/anti-ban-doctor") {
+    return {
+      available: true,
+      report: {
+        score: 94,
+        summary: "主站防封配置整体良好，建议关注 1 个高频波动账号",
+        checks: [
+          { id: "tls", title: "TLS 指纹模板覆盖", status: "ok", message: "全部 OAuth 账号已绑定独立指纹" },
+          { id: "rate", title: "429 冷却回避策略", status: "ok", message: "自动回避与临时不可调度已开启" },
+        ],
+      },
+    } as T
+  }
+  if (pathname === "/instances/cross-impact") {
+    return {
+      dual_shared_count: 2,
+      items: [
+        {
+          channel_id: 101,
+          channel_name: "Acme Relay",
+          host: "acme-relay.example",
+          last_balance: 1482.5,
+          monitor_enabled: true,
+          sub2_account_count: 2,
+          sub2_groups: ["Claude-Pro"],
+          newapi_channel_count: 1,
+          newapi_sites: ["NewAPI 分站"],
+          newapi_groups: ["vip"],
+          dual_shared: true,
+        },
+        {
+          channel_id: 102,
+          channel_name: "CloudPeak API",
+          host: "cloudpeak.example",
+          last_balance: 920.4,
+          monitor_enabled: true,
+          sub2_account_count: 1,
+          sub2_groups: ["OpenAI-VIP"],
+          newapi_channel_count: 1,
+          newapi_sites: ["NewAPI 分站"],
+          newapi_groups: ["default"],
+          dual_shared: true,
+        },
+      ],
+    } as T
+  }
+  if (/^\/owned-sites\/\d+\/newapi\/group-ratios$/.test(pathname)) {
+    return {
+      site_id: 2,
+      ratios: { default: 1, vip: 0.85, enterprise: 0.75 },
+      can_write: true,
+    } as T
+  }
+  if (/^\/owned-sites\/\d+\/newapi\/channels\/\d+$/.test(pathname)) {
+    return {
+      id: 1,
+      name: "Acme Relay · NewAPI",
+      type: 1,
+      group: "default,vip",
+      status: 1,
+      priority: 10,
+      weight: 5,
+      models: "gpt-4o,gpt-4o-mini,claude-sonnet-4-5",
+      model_mapping: "",
+      base_url: "https://acme-relay.example",
+      response_time: 640,
+    } as T
+  }
+  if (/^\/owned-sites\/\d+\/newapi\/autopilot\/overview$/.test(pathname)) {
+    return {
+      site_id: 2,
+      source_mode: "hybrid",
+      can_write: true,
+      pending_actions: [
+        {
+          id: 1,
+          site_id: 2,
+          kind: "cost_inversion",
+          severity: "p0",
+          status: "pending",
+          action_type: "remove_from_group",
+          title: "渠道「OpenRoute Backup」在销售组 vip 存在成本倒挂",
+          summary: "匹配上游折后最低成本 1.0400× 高于销售组 vip 卖价 0.8500×；建议将该渠道移出此亏损销售组。",
+          channel_id: 4,
+          channel_name: "OpenRoute Backup",
+          group_name: "vip",
+          can_rollback: false,
+          updated_at: isoMinutesAgo(5),
+        },
+      ],
+      recent_actions: [],
+      summary: { pending_count: 1, p0_count: 1, applied_count: 0 },
     } as T
   }
   if (pathname === "/ohlao/autopilot/overview") {

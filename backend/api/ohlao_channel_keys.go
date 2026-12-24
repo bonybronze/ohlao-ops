@@ -62,6 +62,7 @@ type channelKeyWorkspaceItem struct {
 	KeyMaskedView       string                    `json:"key_masked_view"`
 	LinkedAccounts      []channelKeyLinkedAccount `json:"linked_accounts"`
 	SyncedToSub2        bool                      `json:"synced_to_sub2api"`
+	DualGatewayShared   bool                      `json:"dual_gateway_shared,omitempty"`
 	UpstreamGroupStatus string                    `json:"upstream_group_status,omitempty"`
 	CoverageFlag        string                    `json:"coverage_flag,omitempty"`
 }
@@ -109,6 +110,7 @@ type channelKeyWorkspaceSummary struct {
 	DuplicateGroupKeys int `json:"duplicate_group_keys"`
 	RenameableKeys     int `json:"renameable_keys"`
 	StaleAccounts      int `json:"stale_accounts"`
+	DualSharedKeys     int `json:"dual_shared_keys,omitempty"`
 }
 
 type channelKeySub2APIAccountInput struct {
@@ -356,6 +358,7 @@ func getChannelKeysWorkspace(c *gin.Context, d *Deps) {
 	groupKeyCountsByID := map[int64]int{}
 	normalizeGroupName := func(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
 	renameableKeys := 0
+	dualSharedKeys := 0
 	for _, rawKey := range upstreamKeys {
 		k := rawKey
 		if targetName := resolveLiveGroupNameForKey(k, groupByID, groupByName); targetName != "" {
@@ -422,12 +425,18 @@ func getChannelKeysWorkspace(c *gin.Context, d *Deps) {
 				orphanGroupKeys++
 			}
 		}
+		hasNewAPIBinding := len(link.Channels) > 0 || len(link.LinkedChannels) > 0
+		dualShared := len(linked) > 0 && hasNewAPIBinding
+		if dualShared {
+			dualSharedKeys++
+		}
 		items = append(items, channelKeyWorkspaceItem{
 			newAPIKeyLink:       link,
 			APIKey:              k,
 			KeyMaskedView:       maskedView,
 			LinkedAccounts:      linked,
 			SyncedToSub2:        len(linked) > 0,
+			DualGatewayShared:   dualShared,
 			UpstreamGroupStatus: groupStatus,
 			CoverageFlag:        coverageFlag,
 		})
@@ -503,6 +512,7 @@ func getChannelKeysWorkspace(c *gin.Context, d *Deps) {
 			DuplicateGroupKeys: duplicateGroupKeys,
 			RenameableKeys:     renameableKeys,
 			StaleAccounts:      len(staleAccounts),
+			DualSharedKeys:     dualSharedKeys,
 		},
 	}})
 }
