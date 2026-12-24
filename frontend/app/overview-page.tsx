@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
-import { ArrowRight, ChartNoAxesCombined } from "lucide-react"
+import { ArrowRight } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -61,9 +61,10 @@ export default function OverviewPage() {
   return (
     <section className="space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="flex items-center gap-2 text-lg font-semibold"><ChartNoAxesCombined className="size-5 text-brand" />综合总览<Badge variant="outline">只读</Badge></h1>
-          <p className="mt-1 text-xs text-muted-foreground">{data && `${data.start_date} 至 ${data.end_date} · `}上海时间 · USD</p>
+        <div className="flex items-center gap-2">
+          <h2 className="sr-only">综合总览</h2>
+          <Badge variant="outline">只读</Badge>
+          <p className="text-xs text-muted-foreground">{data && `${data.start_date} 至 ${data.end_date} · `}上海时间 · USD</p>
         </div>
         <div className="flex flex-wrap items-center gap-1">
           {ranges.map(([key, label]) => (

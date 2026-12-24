@@ -29,7 +29,7 @@ describe('Wave 1 shared UI primitives', () => {
     expect(busyBtn).toHaveAttribute('aria-busy', 'true')
   })
 
-  it('renders PageHeader with naked border-b row, filters, status, actions, and refresh button', () => {
+  it('renders PageHeader tool row without visible duplicate title, with filters, status, actions, and refresh button', () => {
     const onRefresh = vi.fn()
     const { container } = render(
       <PageHeader
@@ -45,7 +45,7 @@ describe('Wave 1 shared UI primitives', () => {
 
     const root = container.firstElementChild as HTMLElement
     expect(root.className).toContain('border-b')
-    expect(screen.getByRole('heading', { level: 2, name: '渠道经营分析' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: '渠道经营分析' })).toHaveClass('sr-only')
     expect(screen.getByRole('status')).toHaveTextContent('数据采集于 刚刚')
     expect(screen.getByRole('button', { name: '导出' })).toBeInTheDocument()
     const filtersRow = container.querySelector('[data-slot="page-header-filters"]') as HTMLElement
