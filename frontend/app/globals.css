@@ -425,48 +425,49 @@
 
 /* ---------- Liquid Glass 液态玻璃与各设计语言几何材质校准（保留晶透光泽与高光棱线，收敛 999px 防裁切） ---------- */
 .ui-theme[data-ui-design='ios'] {
-  --ops-ios-gm: 1;
-  --ops-ios-gf: 0%;
-  --ops-ios-blur: 14px;
-  --ops-ios-sat: 1.75;
-  --ops-ios-bri: 1.03;
-  --ops-ios-gt: clamp(14%, max(calc(var(--ui-glass-tint, 44%) * var(--ops-ios-gm, 1)), var(--ops-ios-gf, 0%)), 94%);
-  --ops-ios-sheen: linear-gradient(155deg, rgba(255, 255, 255, 0.56) 0%, rgba(255, 255, 255, 0.08) 44%, rgba(255, 255, 255, 0.24) 100%);
-  --ops-ios-card-fill: color-mix(in srgb, #ffffff clamp(16%, calc(var(--ops-ios-gt) + 6%), 95%), transparent);
-  --ops-ios-chrome-fill: color-mix(in srgb, #ffffff clamp(22%, calc(var(--ops-ios-gt) + 12%), 96%), transparent);
+  --ops-ios-blur: 1.5px;
+  --ops-ios-sat: 2.02;
+  --ops-ios-bri: 1.07;
+  --ops-ios-base: #ffffff;
+  --ops-ios-gt: clamp(8%, calc(8% + var(--ui-glass-tint, 14%) * 0.80), 88%);
+  --ops-ios-sheen: linear-gradient(155deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.05) 44%, rgba(255, 255, 255, 0.18) 100%);
+  --ops-ios-card-fill: color-mix(in srgb, var(--ops-ios-base) clamp(10%, calc(var(--ops-ios-gt) + 4%), 92%), transparent);
+  --ops-ios-chrome-fill: color-mix(in srgb, var(--ops-ios-base) clamp(16%, calc(var(--ops-ios-gt) + 10%), 95%), transparent);
   --ui-section-fill: var(--ops-ios-sheen), var(--ops-ios-card-fill);
 }
 
 .ui-theme[data-ui-design='ios'][data-ui-glass='clear'] {
-  --ops-ios-gm: 0.48;
-  --ops-ios-gf: 0%;
-  --ops-ios-blur: 4px;
-  --ops-ios-sat: 2;
+  --ops-ios-blur: 1.5px;
+  --ops-ios-sat: 2.02;
   --ops-ios-bri: 1.07;
 }
 
 .ui-theme[data-ui-design='ios'][data-ui-glass='regular'] {
-  --ops-ios-gm: 0.88;
-  --ops-ios-gf: 0%;
   --ops-ios-blur: 14px;
-  --ops-ios-sat: 1.75;
+  --ops-ios-sat: 1.72;
   --ops-ios-bri: 1.03;
 }
 
 .ui-theme[data-ui-design='ios'][data-ui-glass='tinted'] {
-  --ops-ios-gm: 1;
-  --ops-ios-gf: 76%;
-  --ops-ios-blur: 16px;
-  --ops-ios-sat: 1.3;
+  --ops-ios-base: #e6f4ff;
+  --ops-ios-blur: 20px;
+  --ops-ios-sat: 1.32;
   --ops-ios-bri: 1.01;
+  --ops-surface-border: rgba(125, 211, 252, 0.56);
 }
 
 .ui-theme[data-ui-design='ios'][data-ui-mode='dark'] {
-  --ops-ios-gt: clamp(18%, max(calc(var(--ui-glass-tint, 44%) * var(--ops-ios-gm, 1) + 12%), var(--ops-ios-gf, 0%)), 94%);
+  --ops-ios-base: #10192b;
+  --ops-ios-gt: clamp(16%, calc(16% + var(--ui-glass-tint, 14%) * 0.76), 92%);
   --ops-ios-sheen: linear-gradient(155deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.02) 44%, rgba(255, 255, 255, 0.05) 100%);
-  --ops-ios-card-fill: color-mix(in srgb, #10192b clamp(20%, calc(var(--ops-ios-gt) + 6%), 95%), transparent);
-  --ops-ios-chrome-fill: color-mix(in srgb, #131e33 clamp(26%, calc(var(--ops-ios-gt) + 12%), 96%), transparent);
+  --ops-ios-card-fill: color-mix(in srgb, var(--ops-ios-base) clamp(18%, calc(var(--ops-ios-gt) + 4%), 94%), transparent);
+  --ops-ios-chrome-fill: color-mix(in srgb, #131e33 clamp(24%, calc(var(--ops-ios-gt) + 10%), 96%), transparent);
   --ui-section-fill: var(--ops-ios-sheen), var(--ops-ios-card-fill);
+}
+
+.ui-theme[data-ui-design='ios'][data-ui-mode='dark'][data-ui-glass='tinted'] {
+  --ops-ios-base: #0d1f36;
+  --ops-surface-border: rgba(125, 211, 252, 0.28);
 }
 
 .ui-theme[data-ui-design='ios'],

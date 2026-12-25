@@ -155,8 +155,8 @@ function normalizeGlassVariant(raw: string | null | undefined): GlassVariantPres
 
 function normalizeTransparency(raw: unknown): number {
   const n = Number(raw)
-  if (!Number.isFinite(n)) return 56
-  return Math.max(20, Math.min(85, Math.round(n)))
+  if (!Number.isFinite(n)) return 86
+  return Math.max(0, Math.min(100, Math.round(n)))
 }
 
 /** 主题包派生的整套风格（内部层），由 applyAppearanceBundle 一次写入。 */
@@ -232,7 +232,7 @@ const DesignPreferencesContext = React.createContext<DesignContextValue>({
   density: 'comfortable',
   fontSize: DEFAULT_FONT_SIZE_PRESET,
   glassVariant: 'clear',
-  transparency: 56,
+  transparency: 86,
   setDensity: () => {},
   setFontSize: () => {},
   setGlassVariant: () => {},
@@ -302,7 +302,7 @@ export function ThemeProvider({ children, ...props }: ThemeProviderProps) {
     normalizeGlassVariant(safeStorageGet(GLASS_VARIANT_STORAGE_KEY)),
   )
   const [transparency, setTransparencyState] = React.useState<number>(() =>
-    normalizeTransparency(safeStorageGet(TRANSPARENCY_STORAGE_KEY) ?? 56),
+    normalizeTransparency(safeStorageGet(TRANSPARENCY_STORAGE_KEY) ?? 86),
   )
 
   const setDensity = React.useCallback((next: DensityPreset) => {
@@ -363,13 +363,13 @@ export function ThemeProvider({ children, ...props }: ThemeProviderProps) {
       setDensityState('comfortable')
       setFontSizeState(DEFAULT_FONT_SIZE_PRESET)
       setGlassVariantState('clear')
-      setTransparencyState(56)
+      setTransparencyState(86)
     })
     persistStyle(DEFAULT_STYLE)
     safeStorageSet(DENSITY_STORAGE_KEY, 'comfortable')
     safeStorageSet(FONT_SIZE_STORAGE_KEY, String(DEFAULT_FONT_SIZE_PRESET))
     safeStorageSet(GLASS_VARIANT_STORAGE_KEY, 'clear')
-    safeStorageSet(TRANSPARENCY_STORAGE_KEY, '56')
+    safeStorageSet(TRANSPARENCY_STORAGE_KEY, '86')
   }, [])
 
   const value = React.useMemo(
