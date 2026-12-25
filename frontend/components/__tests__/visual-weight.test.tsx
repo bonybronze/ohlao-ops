@@ -51,6 +51,13 @@ describe('visual weight token ladder', () => {
     expect(globalsCss).toContain("html.ui-theme.dark[data-ui-design='ios']")
     expect(globalsCss).toContain('--ops-style-border:rgba(255,255,255,.075)')
     expect(globalsCss).toContain('0 0 0 1px rgba(0,0,0,.45)')
+    expect(globalsCss).toContain('@keyframes ops-aurora-breathe')
+    expect(globalsCss).toContain('--ops-surface-panel: color-mix(in oklch, color-mix(in oklch, var(--ui-canvas) 90.5%, #ffffff 9.5%) 94.5%, var(--ui-accent) 5.5%)')
+    expect(globalsCss).toContain('--ops-glass-glow-color:')
+    expect(globalsCss).not.toContain('--ops-glass-hover-highlight:radial-gradient')
+    expect(globalsCss).not.toContain('--ops-glass-hover-lift:-1.5px')
+    expect(globalsCss).not.toContain('rgba(214,140,84')
+    expect(globalsCss).not.toContain('90%,#fff3df')
   })
 
   it('prevents subpixel blur on primary button hover, ghost pill shadows, and glossy plastic status badges', () => {
