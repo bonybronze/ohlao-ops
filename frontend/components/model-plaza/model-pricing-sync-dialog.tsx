@@ -372,7 +372,7 @@ export function ModelPricingSyncDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[88vh] max-w-4xl flex-col gap-3 overflow-hidden p-5">
+      <DialogContent className="flex max-h-[88vh] w-[calc(100vw-2rem)] flex-col gap-3 overflow-hidden p-5 sm:max-w-4xl">
         <DialogHeader className="space-y-1">
           <DialogTitle className="flex items-center gap-2 text-base">
             <SlidersHorizontal className="size-4 text-brand" />
