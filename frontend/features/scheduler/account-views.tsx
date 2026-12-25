@@ -396,7 +396,7 @@ export const AccountCards = memo(function AccountCards({
       {section.accounts.map((account) => {
         const rateEntry = lookupAccountRate(rateByKey, account.id, section.group?.name ?? section.name)
         return (
-        <div key={account.id} className={cn("rounded-md border p-2 transition-colors duration-[var(--ops-dur-normal)]", accountCardClass(account))}>
+        <div key={account.id} className={cn("ops-cv-card ops-inner-radius border p-2 transition-colors duration-[var(--ops-dur-normal)]", accountCardClass(account))}>
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold">{account.name}</p>
@@ -850,19 +850,21 @@ export function AccountRateGuardControl({
   onToggle: AccountRateGuardToggleHandler
   compact?: boolean
 }) {
-  const label = account.rate_guard_exempt ? "倍率豁免已开启" : "倍率守卫生效"
+  const label = account.rate_guard_exempt
+    ? "已开启倍率守卫豁免：倍率倒挂时不自动移出分组"
+    : "未开启豁免（受倍率守卫保护）：打开后倒挂时不自动移出分组"
   return (
     <label
       className={cn(
         "flex h-7 items-center gap-1.5 ops-radius border border-border/70 bg-background/70 px-2.5 text-xs",
         compact && "px-1.5",
-        account.rate_guard_exempt ? "border-primary/30 text-primary" : "text-muted-foreground",
+        account.rate_guard_exempt ? "border-primary/35 text-primary" : "text-muted-foreground",
         (disabled || saving) && "opacity-60",
       )}
-      title={`${label}；只影响倍率倒挂自动移组，不影响健康检查、优先级或手动暂停`}
+      title={`${label}；不影响健康检查、优先级或手动暂停`}
     >
       <ShieldCheck className={cn("size-3.5", saving && "animate-pulse motion-reduce:animate-none")} />
-      {compact ? null : <span>{account.rate_guard_exempt ? "倍率豁免" : "倍率守卫"}</span>}
+      {compact ? null : <span>倍率守卫豁免</span>}
       <Switch
         checked={account.rate_guard_exempt}
         disabled={disabled || saving}

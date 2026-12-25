@@ -52,20 +52,51 @@ export function AppShell() {
     const el = contentRef.current
     if (!el) return
     let rafId = 0
+    let saveTimer = 0
+    let scrollingTimer = 0
+    let prevScrolled = false
+    let prevBackToTop = false
+
     const syncScroll = () => {
       rafId = 0
       const top = el.scrollTop || 0
-      setScrolled(top > 8)
-      setShowBackToTop(top > 560)
-      scrollRestorerRef.current?.save(prevPathRef.current, el)
+      const nextScrolled = top > 8
+      const nextBackToTop = top > 560
+      if (nextScrolled !== prevScrolled) {
+        prevScrolled = nextScrolled
+        setScrolled(nextScrolled)
+      }
+      if (nextBackToTop !== prevBackToTop) {
+        prevBackToTop = nextBackToTop
+        setShowBackToTop(nextBackToTop)
+      }
     }
+
     const onScroll = () => {
+      if (document.documentElement.dataset.opsScrolling !== "true") {
+        document.documentElement.dataset.opsScrolling = "true"
+      }
+      if (scrollingTimer) window.clearTimeout(scrollingTimer)
+      scrollingTimer = window.setTimeout(() => {
+        scrollingTimer = 0
+        delete document.documentElement.dataset.opsScrolling
+      }, 160)
+      if (saveTimer) window.clearTimeout(saveTimer)
+      saveTimer = window.setTimeout(() => {
+        saveTimer = 0
+        scrollRestorerRef.current?.save(prevPathRef.current, el)
+      }, 180)
       if (!rafId) rafId = requestAnimationFrame(syncScroll)
     }
+
     syncScroll()
     el.addEventListener("scroll", onScroll, { passive: true })
     return () => {
       if (rafId) cancelAnimationFrame(rafId)
+      if (saveTimer) window.clearTimeout(saveTimer)
+      if (scrollingTimer) window.clearTimeout(scrollingTimer)
+      delete document.documentElement.dataset.opsScrolling
+      scrollRestorerRef.current?.save(prevPathRef.current, el)
       el.removeEventListener("scroll", onScroll)
     }
   }, [])

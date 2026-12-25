@@ -52,6 +52,8 @@ describe('visual weight token ladder', () => {
     expect(globalsCss).toContain('--ops-style-border:rgba(255,255,255,.075)')
     expect(globalsCss).toContain('0 0 0 1px rgba(0,0,0,.45)')
     expect(globalsCss).toContain('@keyframes ops-aurora-breathe')
+    expect(globalsCss).toContain('html[data-ops-scrolling="true"] .ops-shell::before{animation-play-state:paused}')
+    expect(globalsCss).not.toContain('backdrop-filter: blur(var(--ui-blur-lg)) saturate(1.45);')
     expect(globalsCss).toContain('--ops-surface-panel: color-mix(in oklch, color-mix(in oklch, var(--ui-canvas) 90.5%, #ffffff 9.5%) 94.5%, var(--ui-accent) 5.5%)')
     expect(globalsCss).toContain('--ops-glass-glow-color:')
     expect(globalsCss).not.toContain('--ops-glass-hover-highlight:radial-gradient')

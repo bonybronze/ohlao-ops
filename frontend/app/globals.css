@@ -1162,7 +1162,6 @@
     background: var(--ui-section-fill);
     border-color: var(--ops-surface-border);
     box-shadow: var(--ops-shadow-surface);
-    backdrop-filter: blur(var(--ui-blur-lg)) saturate(1.45);
   }
 
   [data-ui-design='ios'] .ops-kinetic-card:hover,
@@ -3373,16 +3372,16 @@ html.ui-theme.dark[data-ops-base='ambient']{
     color-mix(in oklch,var(--ops-surface-panel) 86%,transparent),
     color-mix(in oklch,var(--ops-surface-panel) 74%,transparent));
   --ops-glass-edge:var(--ops-surface-border)}
-/* 谷歌极光呼吸底（全令牌驱动 --ops-aurora-1..4，纯 GPU transform/opacity 16s 缓呼吸） */
+/* 谷歌极光呼吸底（全令牌驱动 --ops-aurora-1..4，纯 opacity 缓呼吸且滚动时自动暂停，零掉帧） */
 @keyframes ops-aurora-breathe{
-  0%,100%{opacity:.78;transform:translate3d(0,0,0) scale(1)}
-  50%{opacity:1;transform:translate3d(1.6%,-1.2%,0) scale(1.045)}
+  0%,100%{opacity:.76}
+  50%{opacity:1}
 }
 html.ui-theme[data-ops-base='ambient'] .ops-shell{
   position:relative;isolation:isolate;
   background:linear-gradient(180deg,color-mix(in oklch,var(--ops-surface-canvas) 96%,#ffffff) 0%,var(--ops-surface-canvas) 58%,color-mix(in oklch,var(--ops-surface-canvas) 96%,var(--ops-surface-canvas-deep)) 100%)}
 html.ui-theme[data-ops-base='ambient'] .ops-shell::before{
-  content:"";position:absolute;inset:-14%;z-index:-1;pointer-events:none;will-change:transform,opacity;
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;contain:strict;transform:translateZ(0);will-change:opacity;
   background:
     radial-gradient(50rem 28rem at 20% 6%, var(--ops-aurora-1), transparent 64%),
     radial-gradient(44rem 26rem at 80% 8%, var(--ops-aurora-2), transparent 64%),
@@ -3393,16 +3392,18 @@ html.ui-theme.dark[data-ops-base='ambient'] .ops-shell{
   position:relative;isolation:isolate;
   background:linear-gradient(180deg,color-mix(in oklch,var(--ops-surface-canvas) 97%,#ffffff 3%) 0%,var(--ops-surface-canvas) 100%)}
 html.ui-theme.dark[data-ops-base='ambient'] .ops-shell::before{
-  content:"";position:absolute;inset:-14%;z-index:-1;pointer-events:none;will-change:transform,opacity;
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;contain:strict;transform:translateZ(0);will-change:opacity;
   background:
     radial-gradient(50rem 32rem at 18% 8%, var(--ops-aurora-1), transparent 64%),
     radial-gradient(46rem 30rem at 82% 10%, var(--ops-aurora-2), transparent 64%),
     radial-gradient(48rem 28rem at 64% 94%, var(--ops-aurora-3), transparent 66%),
     radial-gradient(36rem 24rem at 28% 88%, var(--ops-aurora-4), transparent 64%);
   animation:ops-aurora-breathe 16s ease-in-out infinite}
+html[data-ops-scrolling="true"] .ops-shell::before{animation-play-state:paused}
+html[data-ops-scrolling="true"] .ops-shell [data-slot='button']::after{opacity:0}
 @media (prefers-reduced-motion:reduce){
   html.ui-theme[data-ops-base='ambient'] .ops-shell::before,
-  html.ui-theme.dark[data-ops-base='ambient'] .ops-shell::before{animation:none;opacity:.9;transform:none}
+  html.ui-theme.dark[data-ops-base='ambient'] .ops-shell::before{animation:none;opacity:.9}
 }
 
 /* ===== 主题风格层（2026-12-24 审计修复：切主题风格丢失）=====

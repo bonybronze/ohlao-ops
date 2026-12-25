@@ -20,21 +20,21 @@ import { initBaseSurface } from '@/lib/base-surface-preference'
 
 initBaseSurface()
 
-// 液态玻璃高光跟随：全局委托 pointermove 写 --ops-mx/--ops-my 到所有命中祖先（rAF 取最新坐标，粗指针/减动效跳过）
+// 液态玻璃高光跟随：全局委托 pointermove 写 --ops-mx/--ops-my 到命中的发光层（rAF 取最新坐标，滚动中自动跳过防重排）
 if (typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').matches) {
   const GLOW_SELECTOR =
-    ".ops-login-card,.ops-login-feature,.ops-chart-detail,[data-slot='sidebar-inner'],.ops-workspace-header,.ops-sidebar-dock,[data-slot='card'],.ops-surface,.ops-panel,[data-slot='button']"
+    ".ops-login-card,.ops-login-feature,.ops-chart-detail,[data-slot='sidebar-inner'],.ops-workspace-header,.ops-sidebar-dock,[data-slot='button']"
   let raf = 0
   let latestEvent: PointerEvent | null = null
   const flushGlow = () => {
     raf = 0
     const ev = latestEvent
     latestEvent = null
-    if (!ev) return
+    if (!ev || document.documentElement.dataset.opsScrolling === 'true') return
     let node: Element | null =
       ev.target instanceof Element ? ev.target : (ev.target as Node | null)?.parentElement ?? null
     let depth = 0
-    while (node && depth < 4) {
+    while (node && depth < 3) {
       const hit: HTMLElement | null = node.closest(GLOW_SELECTOR)
       if (!hit) break
       const r = hit.getBoundingClientRect()
@@ -49,6 +49,7 @@ if (typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (pref
   window.addEventListener(
     'pointermove',
     (e) => {
+      if (document.documentElement.dataset.opsScrolling === 'true') return
       latestEvent = e
       if (!raf) raf = requestAnimationFrame(flushGlow)
     },
