@@ -145,7 +145,7 @@ export const KpiRow = memo(function KpiRow() {
         title="点击前往渠道列表查看余额分布与低余额告警"
         className="group block ops-panel-radius focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:col-span-5"
       >
-        <Card className="ops-kpi-hero ops-card-motion flex h-full min-w-0 flex-col justify-between gap-4 ops-panel-radius border p-5 transition-colors">
+        <Card data-interactive="true" className="ops-kpi-hero ops-card-motion flex h-full min-w-0 flex-col justify-between gap-4 ops-panel-radius border p-5 transition-colors">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
@@ -218,7 +218,7 @@ export const KpiRow = memo(function KpiRow() {
             title={k.title}
             className="group block ops-panel-radius focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            <Card className="ops-surface ops-card-motion relative flex h-full min-w-0 flex-col justify-between gap-3 ops-panel-radius border p-4 transition-colors">
+            <Card data-interactive="true" className="ops-surface ops-card-motion relative flex h-full min-w-0 flex-col justify-between gap-3 ops-panel-radius border p-4 transition-colors">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <span className="text-xs font-medium text-muted-foreground">{k.label}</span>

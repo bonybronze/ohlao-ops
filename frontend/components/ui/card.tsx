@@ -6,6 +6,7 @@ function Card({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="card"
+      data-interactive={props.onClick ? 'true' : undefined}
       className={cn(
         'ops-card-motion ops-surface text-card-foreground flex flex-col gap-4 ops-panel-radius border py-4',
         className,

@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState, type ReactNode } from "react"
+import { ArrowUpRight } from "lucide-react"
 import { UiRollingNumber } from "@ai-design-system/react/core"
 import { prefersReducedMotion } from "@/components/charts/kinetic"
 import { Card, CardContent } from "@/components/ui/card"
@@ -99,8 +100,7 @@ export function KpiMetricCard({
         disabled={disabled}
         onClick={onClick}
         className={cn(
-          "ops-card-motion ops-surface text-card-foreground flex w-full cursor-pointer flex-col ops-panel-radius border py-0 text-left transition-[color,background-color,border-color,box-shadow]",
-          "hover:border-[var(--ops-state-hover-border)] hover:shadow-xs",
+          "ops-card-motion ops-surface group text-card-foreground flex w-full cursor-pointer flex-col ops-panel-radius border py-0 text-left transition-[color,background-color,border-color,box-shadow]",
           "focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ops-state-focus)]",
           "disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
           TONE_CLASS[tone],
@@ -111,7 +111,22 @@ export function KpiMetricCard({
         <span data-slot="card-content" className="block w-full space-y-1 px-3.5 py-2.5">
           <span className="flex items-center justify-between gap-2 text-xs font-medium tracking-[0.01em] text-muted-foreground">
             <span className="truncate">{label}</span>
-            {icon ? <span className="flex shrink-0 items-center text-muted-foreground/85">{icon}</span> : null}
+            <span className="flex shrink-0 items-center gap-1 text-muted-foreground/85">
+              {icon ? (
+                <span className="flex items-center transition-transform duration-200 ease-out group-hover:scale-[1.08]">
+                  {icon}
+                </span>
+              ) : null}
+              {hint == null && !showProgress ? (
+                <ArrowUpRight
+                  className={cn(
+                    "ops-kpi-cue size-3 shrink-0 transition-[opacity,transform,color] duration-200 ease-out",
+                    active ? "text-brand opacity-90" : "opacity-45 group-hover:text-brand group-hover:opacity-100",
+                  )}
+                  aria-hidden="true"
+                />
+              ) : null}
+            </span>
           </span>
           <span className={cn("ops-num-primary tabular-nums block font-mono text-[1.25rem] leading-tight text-[var(--ops-text-strong)]", valueClassName)}>
             {renderedValue}
@@ -119,14 +134,23 @@ export function KpiMetricCard({
           {hint != null || showProgress ? (
             <span className="flex items-center justify-between gap-1.5 text-xs text-muted-foreground">
               <span className="truncate">{hint}</span>
-              {showProgress ? (
-                <span className="h-[2.5px] w-12 shrink-0 overflow-hidden rounded-full bg-muted/65 xl:w-16" aria-hidden="true">
-                  <span
-                    className={cn("block h-full rounded-full bg-brand/85 transition-[width] duration-[var(--ops-dur-slow)] ease-out", progressClassName)}
-                    style={{ width: `${clampedPercent}%` }}
-                  />
-                </span>
-              ) : null}
+              <span className="flex shrink-0 items-center gap-1.5">
+                {showProgress ? (
+                  <span className="h-[2.5px] w-12 shrink-0 overflow-hidden rounded-full bg-muted/65 xl:w-16" aria-hidden="true">
+                    <span
+                      className={cn("block h-full rounded-full bg-brand/85 transition-[width] duration-[var(--ops-dur-slow)] ease-out", progressClassName)}
+                      style={{ width: `${clampedPercent}%` }}
+                    />
+                  </span>
+                ) : null}
+                <ArrowUpRight
+                  className={cn(
+                    "ops-kpi-cue size-3 shrink-0 transition-[opacity,transform,color] duration-200 ease-out",
+                    active ? "text-brand opacity-90" : "opacity-45 group-hover:text-brand group-hover:opacity-100",
+                  )}
+                  aria-hidden="true"
+                />
+              </span>
             </span>
           ) : null}
         </span>

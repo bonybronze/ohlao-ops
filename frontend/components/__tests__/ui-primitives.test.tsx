@@ -266,10 +266,12 @@ describe('Wave 1 shared UI primitives', () => {
     const card = container.querySelector('[data-slot="card"]') as HTMLElement
     expect(card.className).toContain('py-0')
     expect(card.className).toContain('ops-panel-radius')
+    expect(card.getAttribute('data-interactive')).toBeNull()
+    expect(card.querySelector('.ops-kpi-cue')).toBeNull()
     expect(screen.getByText('12 / 15').className).toContain('tabular-nums')
   })
 
-  it('renders interactive KpiMetricCard as a button with aria-pressed and invokes onClick', () => {
+  it('renders interactive KpiMetricCard as a button with aria-pressed, subtle cue, and invokes onClick', () => {
     const onClick = vi.fn()
     render(
       <KpiMetricCard
@@ -283,9 +285,11 @@ describe('Wave 1 shared UI primitives', () => {
 
     const button = screen.getByRole('button', { name: /偏离官价/ })
     expect(button.getAttribute('data-slot')).toBe('card')
+    expect(button.getAttribute('data-interactive')).toBe('true')
     expect(button.getAttribute('aria-pressed')).toBe('true')
     expect(button.className).toContain('cursor-pointer')
     expect(button.className).toContain('py-0')
+    expect(button.querySelector('.ops-kpi-cue')).not.toBeNull()
     fireEvent.click(button)
     expect(onClick).toHaveBeenCalledTimes(1)
   })

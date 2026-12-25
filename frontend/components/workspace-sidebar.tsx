@@ -262,7 +262,7 @@ export function WorkspaceSidebar() {
                             toggleGroupExpanded(item.path)
                           }}
                         >
-                          <ChevronRight className={cn("size-3.5 transition-transform duration-[var(--ops-dur-fast)]", isOpen && "rotate-90")} />
+                          <ChevronRight className={cn("size-3.5 transition-transform duration-200 ease-out", isOpen && "rotate-90")} />
                         </SidebarMenuAction>
                       ) : null}
                       {hasChildren && isOpen ? (

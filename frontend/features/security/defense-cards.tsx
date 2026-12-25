@@ -162,6 +162,9 @@ export const DefenseCardTile = memo(function DefenseCardTile({
   return (
     <button
       type="button"
+      data-slot="card"
+      data-interactive="true"
+      data-active={active ? "true" : undefined}
       aria-pressed={active}
       onClick={() => onToggle(card.category)}
       className={cn(

@@ -23,7 +23,7 @@ initBaseSurface()
 // 液态玻璃高光跟随：全局委托 pointermove 写 --ops-mx/--ops-my 到命中的发光层（rAF 取最新坐标，滚动中自动跳过防重排）
 if (typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').matches) {
   const GLOW_SELECTOR =
-    ".ops-login-card,.ops-login-feature,.ops-chart-detail,[data-slot='sidebar-inner'],.ops-workspace-header,.ops-sidebar-dock"
+    ".ops-navigation-link,.ops-navigation-sublink,.ops-workspace-header,.ops-sidebar-dock,.ops-login-card,.ops-login-feature,.ops-chart-detail,[data-slot='card']"
   let raf = 0
   let latestEvent: PointerEvent | null = null
   const flushGlow = () => {
