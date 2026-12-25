@@ -14,6 +14,7 @@ import { NetworkStatusBanner } from "@/components/network-status-banner"
 import { ShortcutHelpDialog } from "@/components/shortcut-help-dialog"
 import { Button } from "@/components/ui/button"
 import { SidebarProvider } from "@/components/ui/sidebar"
+import { MobileKineticBottomNav } from "@/components/mobile-bottom-nav"
 import { WorkspaceSidebar } from "@/components/workspace-sidebar"
 import { TopbarPageSlotProvider } from "@/lib/topbar-page-slot-context"
 
@@ -128,7 +129,7 @@ export function AppShell() {
           <MonitorHeader key={selectedInstanceID} scrolled={scrolled} />
           <NetworkStatusBanner />
           <div ref={contentRef} className="ops-workspace-scroll min-h-0 flex-1 overflow-auto" data-slot="workspace-scroll">
-            <main id="workspace-content" tabIndex={-1} className="@container flex w-full flex-col px-4 pb-[calc(4rem+env(safe-area-inset-bottom,0px))] pt-4 outline-none sm:px-5 sm:pt-4">
+            <main id="workspace-content" tabIndex={-1} className="@container flex w-full flex-col px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] pt-4 outline-none sm:px-5 sm:pt-4 md:pb-[calc(4rem+env(safe-area-inset-bottom,0px))]">
               <div className="flex min-h-0 flex-1 flex-col gap-[var(--ops-shell-gap,1rem)]">
                 <WorkspaceErrorBoundary key={`${selectedInstanceID}:${location.pathname}`}>
                   <div key={location.pathname} className="ops-page-transition flex min-h-0 flex-1 flex-col">
@@ -142,7 +143,7 @@ export function AppShell() {
         {showBackToTop ? (
           /* 锚定内容区右下：absolute 相对内容列（relative），不用 fixed——
              Button/GlassButton 基类带 relative，会覆盖 fixed 使按钮留在流内贴侧栏。 */
-          <div className="absolute right-5 bottom-[calc(1.25rem+env(safe-area-inset-bottom,0px))] z-30">
+          <div className="absolute right-5 bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] z-30 md:bottom-[calc(1.25rem+env(safe-area-inset-bottom,0px))]">
               <Button
                 type="button"
                 variant="outline"
@@ -156,6 +157,7 @@ export function AppShell() {
               </Button>
           </div>
         ) : null}
+        <MobileKineticBottomNav />
       </div>
     </SidebarProvider>
   )
