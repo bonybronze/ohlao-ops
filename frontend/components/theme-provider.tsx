@@ -47,6 +47,7 @@ export type DesignPreset =
   | 'industrial'
 export type PalettePreset = string
 export type DensityPreset = 'comfortable' | 'compact'
+export type GlassVariantPreset = 'clear' | 'regular' | 'tinted'
 export type FontPreset =
   | 'geist'
   | 'system'
@@ -144,6 +145,19 @@ const DENSITY_STORAGE_KEY = 'ohlao_ops_ui_density_v1'
 const FONT_STORAGE_KEY = 'ohlao_ops_ui_font_v1'
 const HEADING_FONT_STORAGE_KEY = 'ohlao_ops_ui_heading_font_v1'
 const FONT_SIZE_STORAGE_KEY = 'ohlao_ops_ui_font_size_v1'
+const GLASS_VARIANT_STORAGE_KEY = 'ohlao_ops_ui_glass_variant_v1'
+const TRANSPARENCY_STORAGE_KEY = 'ohlao_ops_ui_transparency_v1'
+
+function normalizeGlassVariant(raw: string | null | undefined): GlassVariantPreset {
+  if (raw === 'clear' || raw === 'regular' || raw === 'tinted') return raw
+  return 'clear'
+}
+
+function normalizeTransparency(raw: unknown): number {
+  const n = Number(raw)
+  if (!Number.isFinite(n)) return 56
+  return Math.max(20, Math.min(85, Math.round(n)))
+}
 
 /** 主题包派生的整套风格（内部层），由 applyAppearanceBundle 一次写入。 */
 export interface AppearanceStyle {
@@ -165,6 +179,8 @@ export interface AppearanceBundleInput {
   font?: string
   headingFont?: string
   material?: string
+  glassVariant?: GlassVariantPreset
+  transparency?: number
   decoration?: string
   buttonFeel?: string
   motion?: string
@@ -173,8 +189,12 @@ export interface AppearanceBundleInput {
 interface DesignContextValue extends AppearanceStyle {
   density: DensityPreset
   fontSize: FontSizePreset
+  glassVariant: GlassVariantPreset
+  transparency: number
   setDensity: (next: DensityPreset) => void
   setFontSize: (next: FontSizePreset) => void
+  setGlassVariant: (next: GlassVariantPreset) => void
+  setTransparency: (next: number) => void
   applyAppearanceBundle: (bundle: AppearanceBundleInput) => void
   resetAppearance: () => void
 }
@@ -211,8 +231,12 @@ const DesignPreferencesContext = React.createContext<DesignContextValue>({
   ...DEFAULT_STYLE,
   density: 'comfortable',
   fontSize: DEFAULT_FONT_SIZE_PRESET,
+  glassVariant: 'clear',
+  transparency: 56,
   setDensity: () => {},
   setFontSize: () => {},
+  setGlassVariant: () => {},
+  setTransparency: () => {},
   applyAppearanceBundle: () => {},
   resetAppearance: () => {},
 })
@@ -274,6 +298,12 @@ export function ThemeProvider({ children, ...props }: ThemeProviderProps) {
   const [style, setStyleState] = React.useState<AppearanceStyle>(readStoredStyle)
   const [density, setDensityState] = React.useState<DensityPreset>(readStoredDensity)
   const [fontSize, setFontSizeState] = React.useState<FontSizePreset>(readStoredFontSize)
+  const [glassVariant, setGlassVariantState] = React.useState<GlassVariantPreset>(() =>
+    normalizeGlassVariant(safeStorageGet(GLASS_VARIANT_STORAGE_KEY)),
+  )
+  const [transparency, setTransparencyState] = React.useState<number>(() =>
+    normalizeTransparency(safeStorageGet(TRANSPARENCY_STORAGE_KEY) ?? 56),
+  )
 
   const setDensity = React.useCallback((next: DensityPreset) => {
     withThemeTransition(() => setDensityState(next))
@@ -284,6 +314,18 @@ export function ThemeProvider({ children, ...props }: ThemeProviderProps) {
     const safe = normalizeFontSize(next)
     setFontSizeState(safe)
     safeStorageSet(FONT_SIZE_STORAGE_KEY, String(safe))
+  }, [])
+
+  const setGlassVariant = React.useCallback((next: GlassVariantPreset) => {
+    const safe = normalizeGlassVariant(next)
+    setGlassVariantState(safe)
+    safeStorageSet(GLASS_VARIANT_STORAGE_KEY, safe)
+  }, [])
+
+  const setTransparency = React.useCallback((next: number) => {
+    const safe = normalizeTransparency(next)
+    setTransparencyState(safe)
+    safeStorageSet(TRANSPARENCY_STORAGE_KEY, String(safe))
   }, [])
 
   const applyAppearanceBundle = React.useCallback((bundle: AppearanceBundleInput) => {
@@ -303,6 +345,16 @@ export function ThemeProvider({ children, ...props }: ThemeProviderProps) {
     }
     setStyleState(next)
     persistStyle(next)
+    if (bundle.glassVariant) {
+      const gv = normalizeGlassVariant(bundle.glassVariant)
+      setGlassVariantState(gv)
+      safeStorageSet(GLASS_VARIANT_STORAGE_KEY, gv)
+    }
+    if (bundle.transparency !== undefined && Number.isFinite(bundle.transparency)) {
+      const tr = normalizeTransparency(bundle.transparency)
+      setTransparencyState(tr)
+      safeStorageSet(TRANSPARENCY_STORAGE_KEY, String(tr))
+    }
   }, [])
 
   const resetAppearance = React.useCallback(() => {
@@ -310,21 +362,49 @@ export function ThemeProvider({ children, ...props }: ThemeProviderProps) {
       setStyleState(DEFAULT_STYLE)
       setDensityState('comfortable')
       setFontSizeState(DEFAULT_FONT_SIZE_PRESET)
+      setGlassVariantState('clear')
+      setTransparencyState(56)
     })
     persistStyle(DEFAULT_STYLE)
     safeStorageSet(DENSITY_STORAGE_KEY, 'comfortable')
     safeStorageSet(FONT_SIZE_STORAGE_KEY, String(DEFAULT_FONT_SIZE_PRESET))
+    safeStorageSet(GLASS_VARIANT_STORAGE_KEY, 'clear')
+    safeStorageSet(TRANSPARENCY_STORAGE_KEY, '56')
   }, [])
 
   const value = React.useMemo(
-    () => ({ ...style, density, fontSize, setDensity, setFontSize, applyAppearanceBundle, resetAppearance }),
-    [style, density, fontSize, setDensity, setFontSize, applyAppearanceBundle, resetAppearance],
+    () => ({
+      ...style,
+      density,
+      fontSize,
+      glassVariant,
+      transparency,
+      setDensity,
+      setFontSize,
+      setGlassVariant,
+      setTransparency,
+      applyAppearanceBundle,
+      resetAppearance,
+    }),
+    [
+      style,
+      density,
+      fontSize,
+      glassVariant,
+      transparency,
+      setDensity,
+      setFontSize,
+      setGlassVariant,
+      setTransparency,
+      applyAppearanceBundle,
+      resetAppearance,
+    ],
   )
 
   return (
     <NextThemesProvider {...props}>
       <DesignPreferencesContext.Provider value={value}>
-        <ThemeTokens style={style} density={density} fontSize={fontSize} />
+        <ThemeTokens style={style} density={density} fontSize={fontSize} glassVariant={glassVariant} transparency={transparency} />
         {children}
       </DesignPreferencesContext.Provider>
     </NextThemesProvider>
@@ -339,10 +419,14 @@ function ThemeTokens({
   style,
   density,
   fontSize,
+  glassVariant,
+  transparency,
 }: {
   style: AppearanceStyle
   density: DensityPreset
   fontSize: FontSizePreset
+  glassVariant: GlassVariantPreset
+  transparency: number
 }) {
   const { resolvedTheme } = useTheme()
   React.useLayoutEffect(() => {
@@ -351,6 +435,9 @@ function ThemeTokens({
     root.dataset.uiMode = resolvedTheme === 'dark' ? 'dark' : 'light'
     root.dataset.uiDesign = style.design
     root.dataset.uiMaterial = style.material
+    root.dataset.uiGlass = glassVariant
+    root.dataset.uiGlassVariant = glassVariant
+    root.style.setProperty('--ui-glass-tint', `${100 - transparency}%`)
     root.dataset.uiPalette = style.palette
     if (style.pack) {
       root.dataset.uiPack = style.pack
@@ -365,7 +452,7 @@ function ThemeTokens({
     root.dataset.uiFontSize = String(fontSize)
     root.style.setProperty('--ops-root-font-size', `${fontSize}px`)
     root.dataset.uiDensity = density
-  }, [resolvedTheme, style, density, fontSize])
+  }, [resolvedTheme, style, density, fontSize, glassVariant, transparency])
 
   React.useEffect(() => {
     const root = document.documentElement

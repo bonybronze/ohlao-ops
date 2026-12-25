@@ -28,8 +28,12 @@ export default function AppearancePickerPanel() {
     density,
     font,
     fontSize,
+    glassVariant,
+    transparency,
     setDensity,
     setFontSize,
+    setGlassVariant,
+    setTransparency,
     applyAppearanceBundle,
     resetAppearance,
   } = useDesignPreferences()
@@ -66,6 +70,8 @@ export default function AppearancePickerPanel() {
         design={design}
         palette={palette}
         pack={pack}
+        glassVariant={glassVariant}
+        transparency={transparency}
         font={font}
         fontSize={fontSize}
         density={density}
@@ -79,6 +85,8 @@ export default function AppearancePickerPanel() {
         title="外观设置"
         label="外观与主题"
         className="ops-appearance-picker max-h-[min(84vh,620px)] w-[min(376px,calc(100vw-16px))] shadow-[var(--ui-overlay-shadow)]"
+        onGlassVariantChange={(next) => setGlassVariant(next)}
+        onTransparencyChange={(next) => setTransparency(next)}
         onBundleSelect={(bundle) => {
           withThemeTransition(() => {
             // 主题包是唯一风格入口：设计/配色（含点缀色）/字体/材质/
@@ -90,6 +98,8 @@ export default function AppearancePickerPanel() {
               font: bundle.font,
               headingFont: bundle.headingFont,
               material: bundle.material,
+              glassVariant: bundle.glassVariant,
+              transparency: bundle.transparency,
               decoration: bundle.decoration,
               buttonFeel: bundle.buttonFeel,
               motion: bundle.motion,
