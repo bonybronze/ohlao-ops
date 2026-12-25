@@ -946,16 +946,6 @@
   }
   .ops-status-solid-danger { background: var(--ops-status-danger-solid); color: #ffffff; }
   .ops-status-solid-warning { background: var(--ops-status-warning-solid); color: #ffffff; }
-  .ops-status-solid-success { background: var(--ops-status-success-solid); color: #ffffff; }
-  .ops-status-solid-info { background: var(--ops-status-info-solid); color: #ffffff; }
-
-  .ops-dual-track-card {
-    container-type: inline-size;
-    border-radius: var(--ui-panel-radius);
-    border: 1px solid var(--ops-surface-border);
-    background: var(--card);
-    box-shadow: var(--ops-shadow-surface);
-  }
 
   .ops-track-metrics {
     display: grid;
@@ -1155,20 +1145,10 @@
 
   [data-ui-design='ios'] .ops-surface,
   [data-ui-design='glass'] .ops-surface,
-  [data-ui-design='liquid-glass'] .ops-surface,
-  [data-ui-design='ios'] .ops-kinetic-card,
-  [data-ui-design='glass'] .ops-kinetic-card,
-  [data-ui-design='liquid-glass'] .ops-kinetic-card {
+  [data-ui-design='liquid-glass'] .ops-surface {
     background: var(--ui-section-fill);
     border-color: var(--ops-surface-border);
     box-shadow: var(--ops-shadow-surface);
-  }
-
-  [data-ui-design='ios'] .ops-kinetic-card:hover,
-  [data-ui-design='glass'] .ops-kinetic-card:hover,
-  [data-ui-design='liquid-glass'] .ops-kinetic-card:hover {
-    border-color: var(--ops-surface-border-hover);
-    box-shadow: var(--ops-shadow-surface-hover);
   }
 
   /* 禁止所有卡片容器在悬停或点击时位移或缩放（防止布局视觉跳动与展开收起抖动），仅保留微光棱线与阴影反馈 */
@@ -1372,10 +1352,6 @@
     box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.45);
   }
 
-  .ops-status-live {
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--success) 22%, transparent);
-  }
-
   .ops-page-transition {
     animation: ops-page-in var(--ops-motion-page) var(--ops-ease-emphasized) both;
   }
@@ -1443,10 +1419,7 @@
 
   [data-ui-design='ios'] [data-slot="card"],
   [data-ui-design='glass'] [data-slot="card"],
-  [data-ui-design='liquid-glass'] [data-slot="card"],
-  [data-ui-design='ios'] .ops-dual-track-card,
-  [data-ui-design='glass'] .ops-dual-track-card,
-  [data-ui-design='liquid-glass'] .ops-dual-track-card {
+  [data-ui-design='liquid-glass'] [data-slot="card"] {
     background: var(--card);
     border-color: var(--ops-surface-border);
     box-shadow: var(--ops-shadow-surface);
@@ -1454,10 +1427,7 @@
 
   [data-ui-design='ios'][data-ui-mode='dark'] [data-slot="card"],
   [data-ui-design='glass'][data-ui-mode='dark'] [data-slot="card"],
-  [data-ui-design='liquid-glass'][data-ui-mode='dark'] [data-slot="card"],
-  [data-ui-design='ios'][data-ui-mode='dark'] .ops-dual-track-card,
-  [data-ui-design='glass'][data-ui-mode='dark'] .ops-dual-track-card,
-  [data-ui-design='liquid-glass'][data-ui-mode='dark'] .ops-dual-track-card {
+  [data-ui-design='liquid-glass'][data-ui-mode='dark'] [data-slot="card"] {
     background: var(--card);
     border-color: var(--ops-surface-border);
     box-shadow: var(--ops-shadow-surface);
@@ -2065,86 +2035,6 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
   transform: scale(1.65);
 }
 
-/* ---------- 灵动数据组件物理动效与表面质感（仅作用于焦点图表，不碰侧栏/顶栏/滚动主容器） ---------- */
-.ops-kinetic-card {
-  position: relative;
-  overflow: hidden;
-  box-shadow: var(--ops-shadow-surface);
-  transition:
-    border-color 220ms var(--ui-ease-out-soft),
-    box-shadow 260ms var(--ui-ease-out-soft);
-}
-
-.ops-kinetic-card:hover {
-  border-color: var(--ops-surface-border-hover);
-  box-shadow: var(--ops-shadow-surface-hover);
-}
-
-.ops-kinetic-spotlight::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 280ms ease;
-  background: radial-gradient(
-    420px circle at var(--mx, 50%) var(--my, 50%),
-    color-mix(in srgb, var(--brand) 6%, transparent),
-    transparent 68%
-  );
-}
-
-.dark .ops-kinetic-spotlight::before {
-  background: radial-gradient(
-    420px circle at var(--mx, 50%) var(--my, 50%),
-    color-mix(in srgb, var(--brand) 9%, transparent),
-    transparent 68%
-  );
-}
-
-.ops-kinetic-spotlight:hover::before {
-  opacity: 1;
-}
-
-.ops-kinetic-card > * {
-  position: relative;
-  z-index: 1;
-}
-
-/* NumberFlow 风格垂直数字滚轮 */
-.ops-odometer {
-  display: inline-flex;
-  align-items: baseline;
-  overflow: hidden;
-  line-height: 1.1;
-}
-
-.ops-odo-slot {
-  display: inline-block;
-  height: 1.1em;
-  overflow: hidden;
-  position: relative;
-}
-
-.ops-odo-ribbon {
-  display: flex;
-  flex-direction: column;
-  transition: transform var(--ui-dur-slow) var(--ui-ease-spring);
-  will-change: transform;
-}
-
-.ops-odo-ribbon > span {
-  height: 1.1em;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.ops-odo-static {
-  display: inline-block;
-  line-height: 1.1;
-}
-
 /* 弹性哑铃向量对照行 */
 .ops-db-row {
   transition:
@@ -2308,7 +2198,6 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
     animation: none !important;
   }
 
-  .ops-odo-ribbon,
   .ops-db-row,
   .ops-db-bridge,
   .ops-db-dot,
@@ -2792,7 +2681,6 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
 /* 经营分析图表密度：等高对齐消空白，行距收紧，柱体圆角标签精修 */
 .ops-shell .ops-analysis-charts>*{display:flex}
 .ops-shell .ops-analysis-charts>*>*{flex:1;min-width:0}
-.ops-shell .ops-usage-waffle>*>div:last-child{justify-content:flex-start}
 .ops-shell .ops-channel-compare .space-y-2\.5{row-gap:.45rem}
 .ops-shell .ops-channel-compare [class*="py-3.5"]{padding-top:.7rem;padding-bottom:.7rem}
 .ops-shell [aria-label="现金收支递进瀑布桥"] rect,.ops-shell [aria-label="现金收支递进瀑布桥"] [class*="rounded"]{border-radius:6px}
