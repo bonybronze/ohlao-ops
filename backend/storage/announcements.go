@@ -18,17 +18,6 @@ func NewUpstreamAnnouncements(db *gorm.DB) *UpstreamAnnouncements {
 	return &UpstreamAnnouncements{db: db}
 }
 
-func (r *UpstreamAnnouncements) ListLatest(limit int) ([]UpstreamAnnouncement, error) {
-	if limit <= 0 {
-		limit = 20
-	}
-	var list []UpstreamAnnouncement
-	if err := r.db.Order(upstreamAnnouncementOrder).Limit(limit).Find(&list).Error; err != nil {
-		return nil, err
-	}
-	return list, nil
-}
-
 func (r *UpstreamAnnouncements) ListPage(page, pageSize int) ([]UpstreamAnnouncement, int64, error) {
 	if page < 1 {
 		page = 1
@@ -88,11 +77,6 @@ func (r *UpstreamAnnouncements) Sync(channelID uint, list []UpstreamAnnouncement
 		return nil, err
 	}
 	return newItems, nil
-}
-
-func (r *UpstreamAnnouncements) DeleteByChannel(channelID uint) (int64, error) {
-	res := r.db.Where("channel_id = ?", channelID).Delete(&UpstreamAnnouncement{})
-	return res.RowsAffected, res.Error
 }
 
 func (r *UpstreamAnnouncements) DeleteBefore(cutoff time.Time) (int64, error) {

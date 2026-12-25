@@ -1,6 +1,6 @@
-import { relativeTime } from "@/lib/format"
-import { cn } from "@/lib/utils"
-import type { OHLaoSchedulerAccount, OHLaoSchedulerGroup, OwnedPoolAccountLedgerItem, OwnedSite } from "@/lib/api-types"
+import { isFutureTime } from "@/lib/date"
+import { formatCompactNumber, formatMs, relativeTime } from "@/lib/format"
+import type { OHLaoSchedulerAccount, OHLaoSchedulerGroup, OwnedSite } from "@/lib/api-types"
 
 export type StatusTone = "success" | "warning" | "danger" | "idle"
 export type StatusFilter = "all" | "attention" | "healthy" | "paused"
@@ -350,10 +350,7 @@ export function isStaleStatus(value?: string | null) {
   return Date.now() - time > 30 * 60 * 1000
 }
 
-export function isFutureTime(value?: string | null) {
-  const time = parseTimeMs(value)
-  return time != null && time > Date.now()
-}
+export { formatCompactNumber, formatMs, isFutureTime }
 
 export function isRecentTime(value?: string | null, maxAgeMs = 60 * 60 * 1000) {
   const time = parseTimeMs(value)
@@ -423,22 +420,11 @@ export function accountRecentErrorText(account: OHLaoSchedulerAccount) {
   return account.latest_error_message
 }
 
-export function formatMs(value?: number | null) {
-  if (value == null || !Number.isFinite(value)) return "-"
-  return `${Math.round(value)}ms`
-}
-
 const RATE_MULTIPLIER_FORMATTER = new Intl.NumberFormat("en-US", { maximumFractionDigits: 3 })
-const COMPACT_NUMBER_FORMATTER = new Intl.NumberFormat("zh-CN", { notation: "compact", maximumFractionDigits: 1 })
 
 export function formatRateMultiplier(value: number) {
   if (!Number.isFinite(value)) return "-"
   return RATE_MULTIPLIER_FORMATTER.format(value)
-}
-
-export function formatCompactNumber(value?: number | null) {
-  if (value == null || !Number.isFinite(value)) return "0"
-  return COMPACT_NUMBER_FORMATTER.format(value)
 }
 
 export const OPEN_SOURCE_POOL_KINDS = [

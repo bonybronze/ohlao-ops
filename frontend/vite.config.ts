@@ -39,13 +39,6 @@ export default defineConfig(({ command }) => ({
           ) {
             return 'vendor-react'
           }
-          if (
-            normalized.includes('/.pnpm/recharts@') ||
-            normalized.includes('/.pnpm/victory-vendor@') ||
-            normalized.includes('/.pnpm/d3-')
-          ) {
-            return 'vendor-charts'
-          }
           if (normalized.includes('/.pnpm/@radix-ui+')) return 'vendor-radix'
           if (normalized.includes('/.pnpm/lucide-react@')) return 'vendor-icons'
           return undefined

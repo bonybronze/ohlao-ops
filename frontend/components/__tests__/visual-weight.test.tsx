@@ -74,6 +74,10 @@ describe('visual weight token ladder', () => {
     expect(globalsCss).toContain('--ops-style-control-radius:8px;--ops-style-topbar-radius:16px;--ops-style-nav-radius:8px')
     expect(globalsCss).not.toContain('--ops-style-control-radius:999px')
     expect(globalsCss).not.toContain('min(var(--ops-radius-control),8px)')
+    // 防止全局未限定 [data-state='checked'] 污染 Checkbox / Switch 顶缘白边，且禁止主按钮多层渐变+黑框叠影
+    expect(globalsCss).not.toContain(":is([aria-selected='true'],[data-state='checked']")
+    expect(globalsCss).not.toContain("background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.11)")
+    expect(globalsCss).toContain("[data-slot='dialog-content']")
   })
 
   it('keeps solid status pills on solid tokens (white text contrast)', () => {

@@ -1,11 +1,5 @@
 import type {
-  CaptchaProviderType,
   Channel,
-  CredentialMode,
-  NotificationChannelType,
-  NotificationEvent,
-  RechargeMultiplierMode,
-  ChannelType,
   NotificationLog,
   OHLaoSourceState,
   UpstreamAnnouncement,
@@ -167,8 +161,6 @@ export interface SystemProxyConfig {
 export interface SystemUpstreamConfig {
   timeoutSeconds: number
   userAgent: string
-  multiInstanceMonitoringEnabled: boolean
-  collectorRequireSecureLink: boolean
 }
 
 export interface SystemAccountingConfig {

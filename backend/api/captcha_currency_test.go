@@ -69,10 +69,11 @@ func TestCaptchaCurrencyCreateAndReassignPreservesHistoryNumbers(t *testing.T) {
 		t.Fatalf("update captcha status = %d, body = %s", rec.Code, rec.Body.String())
 	}
 
-	stats, err := captchas.SpendStats(created.Data.ID, now)
+	statsMap, err := captchas.SpendStatsBatch([]uint{created.Data.ID}, now)
 	if err != nil {
 		t.Fatal(err)
 	}
+	stats := statsMap[created.Data.ID]
 	if stats.SpendUnit != "cny" || stats.TotalSpend != 11.5 || stats.Samples != 2 {
 		t.Fatalf("unexpected spend stats after currency fix: %+v", stats)
 	}

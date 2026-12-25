@@ -1646,8 +1646,6 @@ func loadOHLaoGroupStatuses(ctx context.Context, db *sql.DB, observedAt time.Tim
 				intervalSeconds = monitorIntervalSeconds.Int64
 			}
 			item.Status, item.StatusSource, item.StatusReason = resolveOHLaoGroupStatus(
-				item.TotalAccounts,
-				item.AvailableAccounts,
 				monitorStatus.String,
 				checkedAt,
 				intervalSeconds,
@@ -1859,7 +1857,6 @@ func timePtr(value time.Time) *time.Time {
 }
 
 func resolveOHLaoGroupStatus(
-	totalAccounts, availableAccounts int64,
 	monitorStatus string,
 	monitorCheckedAt *time.Time,
 	monitorIntervalSeconds int64,

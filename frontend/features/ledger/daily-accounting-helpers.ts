@@ -1,4 +1,3 @@
-import { shanghaiDate, shanghaiMonth } from "@/lib/date"
 import type {
   OHLaoDailyAccountingChannelDetail,
   OHLaoDailyAccountingClosure,
@@ -25,8 +24,6 @@ export interface AccountingDraft {
   sourceGeneratedAt?: string
   note: string
 }
-
-export { shanghaiDate, shanghaiMonth }
 
 export function rangeQuery(range: RangeKey, customStart: string, customEnd: string, selectedMonth: string) {
   const params = new URLSearchParams({ range })

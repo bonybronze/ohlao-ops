@@ -168,17 +168,6 @@ func isRateEvent(event storage.NotificationEvent) bool {
 		event == storage.EventRateRemoved
 }
 
-// AnyMatch 任意一条订阅命中即视为该通知渠道关心此消息。
-// 调用方应在 len(subs) > 0 时才调；空切片由调用方按"订阅一切"处理。
-func AnyMatch(subs []Subscription, msg Message) bool {
-	for i := range subs {
-		if subs[i].Matches(msg) {
-			return true
-		}
-	}
-	return false
-}
-
 func AnyMatchWithChannelActive(subs []Subscription, msg Message, channelActive bool) bool {
 	for i := range subs {
 		if subs[i].MatchesWithChannelActive(msg, channelActive) {

@@ -507,7 +507,7 @@ func enrichCodex2APIAccountUsage(ctx context.Context, baseURL, secret string, it
 	if len(items) == 0 {
 		return
 	}
-	workers := minInt(4, len(items))
+	workers := min(4, len(items))
 	jobs := make(chan int)
 	var wg sync.WaitGroup
 	for i := 0; i < workers; i++ {
@@ -811,7 +811,7 @@ func applyCodexOverviewSummary(summary *ownedPoolSummary, overview map[string]an
 	if v := firstInt64(overview, "available_accounts", "availableAccounts"); v > 0 {
 		summary.Available = v
 		summary.Active = v
-		summary.Unavailable = maxInt64(summary.Total-v, 0)
+		summary.Unavailable = max(summary.Total-v, 0)
 	}
 	traffic, _ := overview["traffic"].(map[string]any)
 	if traffic == nil {
@@ -829,7 +829,7 @@ func applyCodexHealthSummary(summary *ownedPoolSummary, health map[string]any) {
 	if v := firstInt64(health, "available", "available_accounts", "availableAccounts"); v > 0 {
 		summary.Available = v
 		summary.Active = v
-		summary.Unavailable = maxInt64(summary.Total-v, 0)
+		summary.Unavailable = max(summary.Total-v, 0)
 	}
 }
 
@@ -974,18 +974,4 @@ func trimBodyForError(body []byte) string {
 		text = text[:240] + "..."
 	}
 	return text
-}
-
-func maxInt64(a, b int64) int64 {
-	if a > b {
-		return a
-	}
-	return b
-}
-
-func minInt(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
 }

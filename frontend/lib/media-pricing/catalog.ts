@@ -128,7 +128,6 @@ const VERIFIED = "2026-12-20"
 const ARK_DOC = "https://docs.volcengine.com/docs/ark/model-pricing?lang=zh"
 const GOOGLE_DOC = "https://ai.google.dev/gemini-api/docs/pricing"
 const AICOST_VIDEO = "https://aicost.tools/calculator/video-generation/"
-const AICOST_IMAGE = "https://aicost.tools/calculator/image-generation/"
 const MINIMAX_DOC = "https://platform.minimaxi.com/docs/guides/pricing-paygo"
 
 const SEEDANCE_COMMON_NOTE = "公式：tokens =（输入视频秒数 + 输出视频秒数）× 宽 × 高 × fps ÷ 1024；最终以 usage.completion_tokens 为准。"

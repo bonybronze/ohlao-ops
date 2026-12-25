@@ -460,7 +460,7 @@ func TestNewAPISmallChargesAcrossHistoricalChannels(t *testing.T) {
 		{Date: day, ChannelID: 7, Requests: 1, CustomerQuota: 105},
 	}}
 	out := buildOwnedSiteNewAPIAnalysis(context.Background(), nil, &storage.OwnedSite{ID: 1}, newAPIAnalyticsDateRange{DateLabels: []string{day}}, data)
-	if len(out.Daily) != 1 || len(out.Channels) != 2 || out.Channels[0].Status != 0 || out.Summary.TotalUsage != quotaToCurrency(525) || out.Summary.TotalUsage != 0.00105 || out.Summary.CustomerRevenue != 0.00021 || out.Summary.InternalUsage != 0.00084 {
+	if len(out.Daily) != 1 || len(out.Channels) != 2 || out.Channels[0].Status != 0 || out.Summary.TotalUsage != quotaToCurrencyWithUnit(525, 0) || out.Summary.TotalUsage != 0.00105 || out.Summary.CustomerRevenue != 0.00021 || out.Summary.InternalUsage != 0.00084 {
 		t.Fatalf("invalid small-charge summary %+v", out.Summary)
 	}
 }

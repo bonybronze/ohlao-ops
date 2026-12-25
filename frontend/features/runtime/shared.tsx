@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { CardTitle } from "@/components/ui/card"
 import { KpiMetricCard } from "@/components/ui/kpi-metric-card"
 import { formatShanghaiTime } from "@/lib/date"
+import { formatMs as ms } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import type { OHLaoHotAccount, OHLaoServerStatus } from "@/lib/api-types"
 
@@ -296,23 +297,6 @@ export function SplitRow({ icon: Icon, label, value }: { icon?: LucideIcon; labe
   )
 }
 
-export function Pill({
-  icon: Icon,
-  label,
-  tone = "default",
-}: {
-  icon: LucideIcon
-  label: string
-  tone?: "default" | "success" | "warning" | "danger"
-}) {
-  return (
-    <span className={cn("inline-flex items-center gap-1.5 ops-badge-radius border px-2.5 py-1", tonePill(tone))}>
-      <Icon className="size-3.5" />
-      {label}
-    </span>
-  )
-}
-
 export function groupAccounts(items: OHLaoHotAccount[] | null | undefined, mode: GroupMode) {
   const safeItems = Array.isArray(items) ? items : []
   const map = new Map<string, OHLaoHotAccount[]>()
@@ -431,10 +415,7 @@ export function percent(value?: number | null) {
   return `${(value * 100).toFixed(value > 0 && value < 0.01 ? 2 : 1)}%`
 }
 
-export function ms(value?: number | null) {
-  if (value == null || !Number.isFinite(value)) return "-"
-  return `${Math.round(value)}ms`
-}
+export { ms }
 
 export function tps(value?: number | null) {
   if (value == null || !Number.isFinite(value)) return "-"

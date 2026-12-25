@@ -613,23 +613,6 @@ export interface OHLaoDailyAccountingSnapshot {
   items: OHLaoDailyAccountingClosure[]
 }
 
-export interface OHLaoChannelProfitReconciliation {
-  id: number
-  channel_id: number
-  channel_name: string
-  range_key: string
-  range_start: string
-  range_end: string
-  confirmed_cost: number
-  recorded_upstream_cost: number
-  recorded_external_billed_cost: number
-  recorded_internal_billed_cost: number
-  currency: string
-  note?: string
-  created_at: string
-  updated_at: string
-}
-
 export interface OHLaoRateGuardUnknownBreakdown {
   channel_disabled: number
   channel_fetch_error: number
@@ -854,15 +837,6 @@ export interface OHLaoRealModelPricingSnapshot {
   summary: OHLaoRealPricingSummary
   channels: OHLaoRealChannelPricingSummary[]
   recent_feeds?: OHLaoChannelLatestFeed[]
-}
-
-export interface QuickBootstrapInput {
-  site_url: string
-  platform?: "auto" | "sub2api" | "newapi"
-  username?: string
-  password?: string
-  access_token?: string
-  quota_cny_rate?: number
 }
 
 export interface QuickBootstrapCreatedChannel {

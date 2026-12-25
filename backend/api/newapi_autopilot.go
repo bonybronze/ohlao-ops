@@ -27,7 +27,7 @@ type newAPIAutopilotRollbackSnapshot struct {
 }
 
 func getOwnedSiteNewAPIAutopilotOverview(c *gin.Context, d *Deps) {
-	site, cred, ok := requireOwnedSiteNewAPIAccess(c, d, false)
+	site, cred, ok := requireOwnedSiteNewAPIAccess(c, d)
 	if !ok {
 		return
 	}
@@ -77,7 +77,7 @@ func getOwnedSiteNewAPIAutopilotOverview(c *gin.Context, d *Deps) {
 }
 
 func runOwnedSiteNewAPIAutopilotPatrol(c *gin.Context, d *Deps) {
-	site, cred, ok := requireOwnedSiteNewAPIAccess(c, d, false)
+	site, cred, ok := requireOwnedSiteNewAPIAccess(c, d)
 	if !ok {
 		return
 	}
@@ -486,7 +486,7 @@ func rollbackOwnedSiteNewAPIAutopilotAction(c *gin.Context, d *Deps) {
 }
 
 func dismissOwnedSiteNewAPIAutopilotAction(c *gin.Context, d *Deps) {
-	site, _, ok := requireOwnedSiteNewAPIAccess(c, d, false)
+	site, _, ok := requireOwnedSiteNewAPIAccess(c, d)
 	if !ok {
 		return
 	}

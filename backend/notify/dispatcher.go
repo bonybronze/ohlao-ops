@@ -462,12 +462,6 @@ func (d *Dispatcher) releaseCooldown(cooldownKey uint, event storage.Notificatio
 	}
 }
 
-// suppress 判断是否要按 cooldown 跳过本次发送。
-func (d *Dispatcher) suppress(msg Message) bool {
-	suppressed, _, _ := d.claimCooldown(msg)
-	return suppressed
-}
-
 func (d *Dispatcher) matchingChannels(msg Message, extraFilter func(*storage.NotificationChannel) bool) ([]storage.NotificationChannel, error) {
 	if d.repo == nil {
 		return nil, nil
@@ -518,23 +512,6 @@ func (d *Dispatcher) sendToChannels(ctx context.Context, targets []storage.Notif
 		}
 	}
 	return delivered, errors.Join(errs...)
-}
-
-// fanout 广播给所有启用的通知渠道（仅给 Dispatch 用，DispatchRateBatch 自己控订阅切片）。
-//
-// extraFilter 可选：用于在 ParseSubscriptions / AnyMatch 之后做额外裁剪；
-// 当前没有调用方传入，保留参数位是为以后扩展。
-func (d *Dispatcher) fanout(ctx context.Context, msg Message, extraFilter func(*storage.NotificationChannel) bool) error {
-	_, err := d.fanoutCount(ctx, msg, extraFilter)
-	return err
-}
-
-func (d *Dispatcher) fanoutCount(ctx context.Context, msg Message, extraFilter func(*storage.NotificationChannel) bool) (int, error) {
-	targets, err := d.matchingChannels(msg, extraFilter)
-	if err != nil || len(targets) == 0 {
-		return 0, err
-	}
-	return d.sendToChannels(ctx, targets, msg)
 }
 
 func (d *Dispatcher) upstreamChannelActive(channelID uint) (bool, error) {

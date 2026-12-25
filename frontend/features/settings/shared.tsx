@@ -1,19 +1,13 @@
 import {
   Bell,
   Clock3,
-  Database,
-  Globe2,
-  Mail,
-  MessageSquare,
   MonitorCog,
   Network,
   Archive,
   Send,
   Server,
   ShieldCheck,
-  Webhook,
 } from "lucide-react"
-import type { LucideIcon } from "lucide-react"
 import { cnyMoney, decimal, money } from "@/lib/format"
 import type {
   CaptchaConfig,
@@ -52,61 +46,6 @@ export type SystemSettingScope = (typeof SYSTEM_SETTING_SCOPES)[number]["value"]
 export type AdaptiveNumberKey = {
   [K in keyof SystemAdaptiveDispatchConfig]-?: SystemAdaptiveDispatchConfig[K] extends number ? K : never
 }[keyof SystemAdaptiveDispatchConfig];
-
-export const ADAPTIVE_SETTING_GROUPS: Array<{
-  title: string;
-  fields: Array<{
-    key: AdaptiveNumberKey;
-    label: string;
-    min?: number;
-    max?: number;
-    step?: number;
-  }>;
-}> = [
-  {
-    title: "错误阶梯",
-    fields: [
-      { key: "minRequests1m", label: "1分钟最少请求", min: 1 },
-      { key: "observeErrors1m", label: "观察错误数", min: 1 },
-      { key: "observeErrorRate", label: "观察错误率", min: 0.01, max: 1, step: 0.01 },
-      { key: "degradeErrors1m", label: "降级错误数", min: 1 },
-      { key: "degradeErrorRate", label: "降级错误率", min: 0.01, max: 1, step: 0.01 },
-      { key: "openErrors1m", label: "临停错误数", min: 1 },
-      { key: "openErrorRate", label: "临停错误率", min: 0.01, max: 1, step: 0.01 },
-      { key: "degradeConsecutive", label: "连续降级次数", min: 1 },
-      { key: "openConsecutive", label: "连续临停次数", min: 1 },
-    ],
-  },
-  {
-    title: "速度与恢复",
-    fields: [
-      { key: "shortSlowMinRequests1m", label: "短慢最少请求", min: 1 },
-      { key: "shortSlowTTFTP90Ms", label: "短慢 P90 (ms)", min: 1 },
-      { key: "longSlowMinRequests15m", label: "长慢最少请求", min: 1 },
-      { key: "longSlowTTFTP90Ms", label: "长慢 P90 (ms)", min: 1 },
-      { key: "probeSuccesses1m", label: "探测成功数", min: 1 },
-      { key: "stableSuccesses15m", label: "稳定成功数", min: 1 },
-      { key: "recoveryErrorRate15m", label: "恢复错误率", min: 0.01, max: 1, step: 0.01 },
-      { key: "confirmationSeconds", label: "确认窗口 (秒)", min: 1 },
-      { key: "cooldownSeconds", label: "冷却秒数", min: 1 },
-    ],
-  },
-  {
-    title: "倍率守卫",
-    fields: [
-      { key: "rateGuardRecoveryMargin", label: "恢复差额阈值", min: 0.001, max: 100, step: 0.001 },
-    ],
-  },
-  {
-    title: "调度档位",
-    fields: [
-      { key: "observePriority", label: "观察优先级", min: 1, max: 999 },
-      { key: "degradedPriority", label: "降级优先级", min: 1, max: 999 },
-      { key: "openPriority", label: "临停优先级", min: 1, max: 999 },
-      { key: "runTimeoutSeconds", label: "单轮超时秒数", min: 1 },
-    ],
-  },
-];
 
 export const DEFAULT_PRIORITY_PRESETS: SchedulerPriorityPreset[] = [
   { label: "保供", priority: 1 },

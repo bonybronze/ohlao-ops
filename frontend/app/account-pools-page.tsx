@@ -37,7 +37,6 @@ export default function AccountPoolsPage() {
   const { openAddPool, openEditPool } = useAddOwnedSite()
   const { confirm, dialog: confirmDialog } = useConfirm()
   const [checking, setChecking] = useState<number | null>(null)
-  const [deleting, setDeleting] = useState<number | null>(null)
   const [kindFilter, setKindFilter] = useState<string>("all")
   const [countdownResetKey, setCountdownResetKey] = useState(0)
 
@@ -215,7 +214,7 @@ export default function AccountPoolsPage() {
         }}
         loading={runtime.loading || scheduler.loading || ownedSites.loading}
         checking={checking}
-        deleting={deleting}
+        deleting={null}
         onEdit={openEditPool}
         onCheck={checkOwnedSite}
         onDelete={deleteOwnedSite}

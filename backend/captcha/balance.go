@@ -33,10 +33,6 @@ type balanceResp struct {
 	Currency         string   `json:"currency"`
 }
 
-func FetchBalance(ctx context.Context, cfg *storage.CaptchaConfig, apiKey string) (*BalanceResult, error) {
-	return FetchBalanceWithProxy(ctx, cfg, apiKey, "")
-}
-
 func FetchBalanceWithProxy(ctx context.Context, cfg *storage.CaptchaConfig, apiKey string, proxyURL string) (*BalanceResult, error) {
 	if cfg == nil {
 		return nil, errors.New("captcha config is nil")
@@ -151,11 +147,4 @@ func balanceEndpoint(cfg *storage.CaptchaConfig) (string, string, error) {
 	default:
 		return "", "", fmt.Errorf("unknown captcha provider: %s", cfg.Type)
 	}
-}
-
-func balanceUnit(t storage.CaptchaProviderType) string {
-	if t == storage.CaptchaYesCaptcha {
-		return "points"
-	}
-	return "usd"
 }

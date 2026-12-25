@@ -251,7 +251,7 @@ func (p Policy) Evaluate(current State, lastTransition time.Time, metrics Metric
 			}
 			return Evaluation{State: StateHealthy, Reason: "stable traffic recovered"}
 		}
-		idleWindow := time.Duration(maxInt64(int64(p.cfg.CooldownSeconds), 300)) * time.Second
+		idleWindow := time.Duration(max(int64(p.cfg.CooldownSeconds), 300)) * time.Second
 		if current == StateObserve {
 			idleWindow *= 2
 		}
@@ -305,7 +305,7 @@ func (p Policy) shouldOpen(metrics Metrics) bool {
 func (p Policy) effectiveMinRequests1m(metrics Metrics) int64 {
 	minReq := p.cfg.MinRequests1m
 	if metrics.ChannelDegraded && minReq > 3 {
-		return maxInt64(3, minReq/2)
+		return max(3, minReq/2)
 	}
 	return minReq
 }
@@ -333,7 +333,7 @@ func (p Policy) shouldDegrade(metrics Metrics) bool {
 		rate(metrics.RateLimitErrors1m, metrics.Attempts1m) >= degradeRate {
 		return true
 	}
-	sustainedRateLimit := maxInt64(10, int64(p.cfg.DegradeErrors1m)*3)
+	sustainedRateLimit := max(10, int64(p.cfg.DegradeErrors1m)*3)
 	if metrics.RateLimitErrors1m > 0 && metrics.RateLimitErrors15m >= sustainedRateLimit {
 		return true
 	}
@@ -376,11 +376,11 @@ func (p Policy) PriorityForState(baseline int64, state State) int64 {
 	target := baseline
 	switch normalizeState(state) {
 	case StateObserve:
-		target = maxInt64(target, p.cfg.ObservePriority)
+		target = max(target, p.cfg.ObservePriority)
 	case StateDegraded, StateHalfOpen:
-		target = maxInt64(target, p.cfg.DegradedPriority)
+		target = max(target, p.cfg.DegradedPriority)
 	case StateOpen:
-		target = maxInt64(target, p.cfg.OpenPriority)
+		target = max(target, p.cfg.OpenPriority)
 	}
 	if target < 0 {
 		return 0
@@ -399,7 +399,7 @@ func (p Policy) PriorityForStateInGroup(baseline int64, state State, metrics Met
 	if !metrics.GroupWeightedLB || metrics.GroupMaxPriority <= 0 || (norm != StateObserve && norm != StateDegraded) {
 		return target
 	}
-	capped := maxInt64(baseline+30, metrics.GroupMaxPriority+35)
+	capped := max(baseline+30, metrics.GroupMaxPriority+35)
 	if capped > 999 {
 		capped = 999
 	}
@@ -422,7 +422,7 @@ func (p Policy) PriorityForObjective(baseline int64, state State, metrics Metric
 		return baseline, ""
 	}
 	if metrics.ProfitMargin1h < 0.12 {
-		softCap := maxInt64(baseline, p.cfg.ObservePriority-20)
+		softCap := max(baseline, p.cfg.ObservePriority-20)
 		if baseline >= softCap {
 			return baseline, ""
 		}
@@ -537,10 +537,6 @@ func costSourceLabel(source string) string {
 	}
 }
 
-func PauseProtectionReason(groupIDs []int64, availableByGroup map[int64]int) string {
-	return PauseProtectionReasonWithMinimum(groupIDs, availableByGroup, 1)
-}
-
 func PauseProtectionReasonWithMinimum(groupIDs []int64, availableByGroup map[int64]int, minimum int) string {
 	if len(groupIDs) == 0 {
 		return "ungrouped account is protected"
@@ -571,13 +567,6 @@ func rate(numerator, denominator int64) float64 {
 		return 0
 	}
 	return float64(numerator) / float64(denominator)
-}
-
-func maxInt64(a, b int64) int64 {
-	if a > b {
-		return a
-	}
-	return b
 }
 
 func clampFloat(value, min, max float64) float64 {

@@ -106,6 +106,21 @@ export function formatRatio(value: number | null | undefined) {
   return getEnUsNumberFormatter(2, 6).format(value)
 }
 
+const COMPACT_NUMBER_FORMATTER = new Intl.NumberFormat("zh-CN", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+})
+
+export function formatCompactNumber(value?: number | null) {
+  if (value == null || !Number.isFinite(value)) return "0"
+  return COMPACT_NUMBER_FORMATTER.format(value)
+}
+
+export function formatMs(value?: number | null) {
+  if (value == null || !Number.isFinite(value)) return "-"
+  return `${Math.round(value)}ms`
+}
+
 /** 计算变化方向 / 百分比文案，比如 "+25.0%"。 */
 export function ratioDelta(from: number | null | undefined, to: number) {
   if (from == null || from === 0) {

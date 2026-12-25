@@ -1,7 +1,8 @@
+import { formatCompactNumber } from "@/lib/format"
+import { isAccountPoolSite } from "@/features/pools/shared"
 import type {
   Channel,
   ChannelType,
-  MonitorLog,
   OHLaoBusinessAnalysisItem,
   OHLaoRateMonitorBilling,
   OHLaoRateMonitorEntry,
@@ -9,12 +10,11 @@ import type {
   UpstreamAnnouncement,
 } from "@/lib/api-types"
 
-export type LoginBucketKey = "normal" | "abnormal" | "paused"
-export type CollapsedBuckets = Record<LoginBucketKey, boolean>
+export { formatCompactNumber }
+
 export type ManagedSiteKind = "main" | "owned"
 export type ManagedSiteType = ChannelType | "mixed"
 export type BillingRangeKey = "today" | "yesterday" | "month" | "last_month" | "total" | "7d" | "30d" | "custom"
-export type HealthTone = "normal" | "degraded" | "down" | "idle"
 export type RateGridColumnCount = "2" | "3" | "4" | "5" | "6"
 
 export interface ManagedSiteView {
@@ -71,67 +71,6 @@ export function isRateGridColumnCount(value: string | null): value is RateGridCo
   return value === "2" || value === "3" || value === "4" || value === "5" || value === "6"
 }
 
-export interface LoginBucket {
-  key: LoginBucketKey
-  title: string
-  description: string
-  badgeClass: string
-  dotClass: string
-  channels: Channel[]
-}
-
-export const loginBucketMeta: Record<LoginBucketKey, Omit<LoginBucket, "key" | "channels">> = {
-  normal: {
-    title: "正常",
-    description: "正在采集，余额、成本和倍率可正常读取",
-    badgeClass: "border-success/30 text-success",
-    dotClass: "bg-success",
-  },
-  abnormal: {
-    title: "异常",
-    description: "需要重试、跳码、重新登录或检查账号密码",
-    badgeClass: "border-danger/30 text-danger",
-    dotClass: "bg-danger",
-  },
-  paused: {
-    title: "已暂停监控",
-    description: "不再自动采集，默认排列在最后",
-    badgeClass: "border-warning/30 text-warning",
-    dotClass: "bg-warning",
-  },
-}
-
-export function loginBucketOf(channel: Channel): LoginBucketKey {
-  if (!channel.monitor_enabled) return "paused"
-  if (channel.last_error) return "abnormal"
-  return "normal"
-}
-
-export function channelIssueLabel(channel: Channel) {
-  const error = (channel.last_error || "").toLowerCase()
-  if (error.includes("turnstile") || error.includes("captcha") || error.includes("challenge") || error.includes("verification")) {
-    return "需要跳码"
-  }
-  if (error.includes("invalid email") || error.includes("invalid password") || error.includes("401") || error.includes("unauthorized")) {
-    return "账号密码"
-  }
-  if (!channel.monitor_enabled) return "已暂停"
-  if (channel.last_error) return "异常"
-  return "未采集"
-}
-
-export function channelStatusClass(channel: Channel) {
-  if (channel.last_error) return "border-danger/30 text-danger"
-  if (channel.monitor_enabled) return "border-success/30 text-success"
-  return "border-warning/30 text-warning"
-}
-
-export function isLowBalanceChannel(channel: Channel) {
-  if (!channel.monitor_enabled || channel.last_balance == null) return false
-  if (channel.balance_threshold > 0) return channel.last_balance < channel.balance_threshold
-  return channel.last_balance < 0
-}
-
 export function announcementReadID(item: UpstreamAnnouncement) {
   return `${item.channel_id}:${item.id}`
 }
@@ -139,22 +78,6 @@ export function announcementReadID(item: UpstreamAnnouncement) {
 export function isPriceAnnouncement(item: UpstreamAnnouncement) {
   const text = `${item.title || ""}\n${item.content || ""}`.toLowerCase()
   return ["价格", "倍率", "分组", "限时", "上新", "price", "rate", "ratio"].some((keyword) => text.includes(keyword))
-}
-
-export function buildLoginBuckets(channels: Channel[]): LoginBucket[] {
-  const grouped: Record<LoginBucketKey, Channel[]> = {
-    normal: [],
-    abnormal: [],
-    paused: [],
-  }
-  for (const channel of channels) grouped[loginBucketOf(channel)].push(channel)
-  return (["normal", "abnormal", "paused"] as LoginBucketKey[])
-    .map((key) => ({
-      key,
-      ...loginBucketMeta[key],
-      channels: grouped[key],
-    }))
-    .filter((bucket) => bucket.channels.length > 0)
 }
 
 export function buildManagedSites(sites: OwnedSite[], channels: Channel[]): ManagedSiteView[] {
@@ -222,8 +145,6 @@ export function inferSiteType(site: OwnedSite, channels: Channel[]): ManagedSite
   return "mixed"
 }
 
-import { isAccountPoolSite } from "@/features/pools/shared"
-
 export function isPlatformSite(site: OwnedSite) {
   if (isAccountPoolSite(site)) return false
   const role = String(site.site_role || "").toLowerCase()
@@ -255,24 +176,6 @@ export function channelBelongsToSite(channel: Channel, site: OwnedSite) {
   return channel.instance_id === `site:${site.id}`
 }
 
-export function safeURL(raw: string) {
-  try {
-    return new URL(raw)
-  } catch {
-    return null
-  }
-}
-
-export function normalizedSitePath(pathname: string) {
-  let path = pathname.replace(/\/+$/, "")
-  for (const suffix of ["/api/status", "/api/health", "/healthz", "/health"]) {
-    if (path.endsWith(suffix)) path = path.slice(0, -suffix.length)
-  }
-  if (path === "/codex2api-health") return "/codex2api"
-  return path
-}
-
-
 export function isBusinessCostUnverified(item: OHLaoBusinessAnalysisItem) {
   return item.profit_comparable === false || Boolean(item.cost_disputed) || Boolean(item.cost_coverage_incomplete)
 }
@@ -285,58 +188,10 @@ export function todayMargin(billing: OHLaoRateMonitorBilling | undefined, channe
   return { costNotice, profitRate: costNotice ? null : billing?.today_profit_rate ?? null }
 }
 
-export function p50(values: number[]) {
-  const sorted = values.filter((v) => Number.isFinite(v) && v > 0).sort((a, b) => a - b)
-  if (sorted.length === 0) return null
-  return sorted[Math.floor((sorted.length - 1) / 2)]
-}
-
-export function formatMsNumber(value: number | null | undefined) {
-  if (value == null || !Number.isFinite(value)) return "-"
-  return `${Math.round(value)}ms`
-}
-
-export function formatTokensPerSecond(value: number | null | undefined) {
-  if (value == null || !Number.isFinite(value)) return "-"
-  const digits = value >= 100 ? 0 : 1
-  return `${value.toFixed(digits)}/s`
-}
-
-export function formatPercentNumber(value: number | null | undefined) {
-  if (value == null || !Number.isFinite(value)) return "-"
-  return `${value.toFixed(2)}%`
-}
-
-const COMPACT_NUMBER_FORMATTER = new Intl.NumberFormat("zh-CN", { notation: "compact", maximumFractionDigits: 1 })
-
-export function formatCompactNumber(value: number | null | undefined) {
-  if (value == null || !Number.isFinite(value)) return "0"
-  return COMPACT_NUMBER_FORMATTER.format(value)
-}
-
 export function businessProfitTextClass(value: number) {
   if (value < -0.000001) return "text-danger"
   if (value > 0.000001) return "text-success"
   return "text-muted-foreground"
-}
-
-export function modelHintForChannel(channel: Channel, logs: MonitorLog[]) {
-  const jobs = Array.from(new Set(logs.map((log) => log.job).filter(Boolean))).slice(0, 2)
-  if (jobs.length > 0) return jobs.map(jobLabel).join(" / ")
-  return channel.type === "sub2api" ? "API / 分组采集" : "站点 / 余额采集"
-}
-
-export function jobLabel(job: string) {
-  switch (job) {
-    case "login":
-      return "登录"
-    case "balance":
-      return "余额"
-    case "rates":
-      return "倍率"
-    default:
-      return job
-  }
 }
 
 export function formatRatio(value: number | null | undefined) {

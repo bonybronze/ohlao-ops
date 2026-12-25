@@ -1,24 +1,8 @@
 "use client"
 
-import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { memo, useEffect, useMemo, useState, type ReactNode } from "react"
 import { toast } from "sonner"
-import {
-  Bell,
-  CheckCheck,
-  CheckCircle2,
-  ChevronDown,
-  ChevronRight,
-  ExternalLink,
-  Globe2,
-  PauseCircle,
-  Pencil,
-  PlayCircle,
-  Plus,
-  RefreshCw,
-  Signal,
-  Trash2,
-  X,
-} from "lucide-react"
+import { ChevronRight } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -48,57 +32,26 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { apiFetch } from "@/lib/api"
-import { channelTypeLabel, money, relativeTime } from "@/lib/format"
-import { useMonitorLogs, useOHLaoRuntimeSnapshot } from "@/lib/queries"
 import { toastWithUndo } from "@/lib/undo-stack"
 import { cn, safeStorageGet, safeStorageSet } from "@/lib/utils"
-import type {
-  Channel,
-  MonitorLog,
-  OHLaoRateMonitorEntry,
-  OHLaoRateMonitorError,
-  OwnedSite,
-  RateChangeLog,
-  UpstreamAnnouncement,
-} from "@/lib/api-types"
+import type { OHLaoRateMonitorEntry } from "@/lib/api-types"
 import {
-  ANNOUNCEMENT_DISMISSED_KEY,
-  ANNOUNCEMENT_READ_KEY,
-  announcementReadID,
-  buildLoginBuckets,
-  channelIssueLabel,
-  channelStatusClass,
-  formatCompactNumber,
   formatMargin,
-  formatMsNumber,
-  formatPercent,
-  formatPercentNumber,
   formatRatio,
   formatRatioRange,
-  formatTokensPerSecond,
-  isLowBalanceChannel,
-  isPriceAnnouncement,
   isRateGridColumnCount,
   isRateMonitorEntryActive,
   isRateMonitorEntryInverted,
-  jobLabel,
-  loginBucketMeta,
-  loginBucketOf,
   marginToneClass,
-  modelHintForChannel,
-  p50,
   RATE_GRID_CLASS,
   RATE_GRID_COLUMN_OPTIONS,
   RATE_GRID_COLUMNS_KEY,
   rateEntryMarginToneClass,
-  type CollapsedBuckets,
   type GroupRateMonitorCard,
   type GroupRateMonitorEntry,
-  type HealthTone,
-  type LoginBucketKey,
   type RateGridColumnCount,
 } from "@/features/operations/shared"
-import { Metric, PanelRefreshControl, usePanelAutoRefresh } from "@/features/operations/ui-controls"
+import { PanelRefreshControl, usePanelAutoRefresh } from "@/features/operations/ui-controls"
 
 
 export function buildGroupRateMonitor(entries: OHLaoRateMonitorEntry[]): GroupRateMonitorCard[] {

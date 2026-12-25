@@ -1,19 +1,13 @@
 package sub2api
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
-	"os"
-	"strconv"
 	"strings"
 	"time"
-
-	"github.com/bejix/upstream-ops/backend/connector"
 )
 
 var (
@@ -35,97 +29,24 @@ type AdminKeyCapabilities struct {
 // AccountOpsClient calls Sub2API Admin API endpoints for account recovery,
 // health snapshots, anti-ban doctor checks, and key capability probing.
 type AccountOpsClient struct {
-	baseURL string
-	apiKey  string
-	client  *http.Client
+	adminHTTPClient
 }
 
 func NewAccountOpsClient() *AccountOpsClient {
-	baseURL := strings.TrimSpace(os.Getenv("SUB2API_ADMIN_URL"))
-	if baseURL == "" {
-		baseURL = strings.TrimSpace(os.Getenv("SUB2API_ADMIN_BASE_URL"))
-	}
-	return NewAccountOpsClientWithConfig(baseURL, os.Getenv("SUB2API_ADMIN_API_KEY"), nil)
+	return NewAccountOpsClientWithConfig(envAdminBaseURL(), envAdminAPIKey(), nil)
 }
 
 func NewAccountOpsClientWithConfig(baseURL, apiKey string, client *http.Client) *AccountOpsClient {
-	if client == nil {
-		client = &http.Client{
-			Timeout:   20 * time.Second,
-			Transport: connector.PooledTransport(),
-		}
-	}
-	trimmed := strings.TrimRight(strings.TrimSpace(baseURL), "/")
-	for _, suffix := range []string{"/api/v1", "/v1"} {
-		if strings.HasSuffix(trimmed, suffix) {
-			trimmed = strings.TrimSuffix(trimmed, suffix)
-			break
-		}
-	}
 	return &AccountOpsClient{
-		baseURL: trimmed,
-		apiKey:  strings.TrimSpace(apiKey),
-		client:  client,
+		adminHTTPClient: newAdminHTTPClient(baseURL, apiKey, client, 20*time.Second, 4<<20, ""),
 	}
-}
-
-func (c *AccountOpsClient) doRaw(ctx context.Context, method, path string, body any) (int, []byte, error) {
-	if c == nil || c.baseURL == "" || c.apiKey == "" {
-		return 0, nil, errors.New("Sub2API Admin API 端点或密钥未配置")
-	}
-	var reader io.Reader
-	if body != nil {
-		raw, err := json.Marshal(body)
-		if err != nil {
-			return 0, nil, err
-		}
-		reader = bytes.NewReader(raw)
-	}
-	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, reader)
-	if err != nil {
-		return 0, nil, err
-	}
-	req.Header.Set("X-API-Key", c.apiKey)
-	req.Header.Set("Authorization", "Bearer "+c.apiKey)
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	resp, err := c.client.Do(req)
-	if err != nil {
-		return 0, nil, fmt.Errorf("sub2api admin api %s %s: %w", method, path, err)
-	}
-	defer resp.Body.Close()
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
-	if err != nil {
-		return resp.StatusCode, nil, fmt.Errorf("read sub2api response: %w", err)
-	}
-	return resp.StatusCode, raw, nil
 }
 
 func (c *AccountOpsClient) doJSON(ctx context.Context, method, path string, body any, out any) error {
-	status, raw, err := c.doRaw(ctx, method, path, body)
-	if err != nil {
-		return err
+	if c == nil {
+		return errors.New("Sub2API Admin API 端点或密钥未配置")
 	}
-	if status == http.StatusNotFound {
-		return fmt.Errorf("%w: %s", ErrNotFound, strings.TrimSpace(string(raw)))
-	}
-	if status == http.StatusForbidden {
-		return fmt.Errorf("%w: %s", ErrForbidden, extractAdminAPIErrorMessage(status, raw))
-	}
-	if status < 200 || status >= 300 {
-		msg := extractAdminAPIErrorMessage(status, raw)
-		if msg == "" {
-			msg = strconv.Itoa(status)
-		}
-		return fmt.Errorf("sub2api admin api HTTP %d: %s", status, msg)
-	}
-	if out != nil && len(raw) > 0 {
-		if err := json.Unmarshal(raw, out); err != nil {
-			return fmt.Errorf("decode sub2api response: %w", err)
-		}
-	}
-	return nil
+	return c.adminHTTPClient.doJSON(ctx, method, path, body, nil, out)
 }
 
 func (c *AccountOpsClient) ClearAccountError(ctx context.Context, accountID int64) (json.RawMessage, error) {
@@ -233,10 +154,10 @@ func (c *AccountOpsClient) ProbeAdminKeyCapabilities(ctx context.Context, groups
 		ScopedKey:  strings.HasPrefix(c.apiKey, "adm_sc_"),
 		GroupsRead: groupsReadOK,
 	}
-	if status, _, err := c.doRaw(ctx, http.MethodGet, "/api/v1/admin/accounts?page=1&page_size=1", nil); err == nil && status >= 200 && status < 300 {
+	if status, _, err := c.doRaw(ctx, http.MethodGet, "/api/v1/admin/accounts?page=1&page_size=1", nil, nil); err == nil && status >= 200 && status < 300 {
 		caps.AccountsRead = true
 	}
-	if status, _, err := c.doRaw(ctx, http.MethodGet, "/api/v1/admin/account-health", nil); err == nil && status >= 200 && status < 300 {
+	if status, _, err := c.doRaw(ctx, http.MethodGet, "/api/v1/admin/account-health", nil, nil); err == nil && status >= 200 && status < 300 {
 		caps.AccountHealthRead = true
 	}
 	switch {

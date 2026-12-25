@@ -6,8 +6,8 @@ import (
 )
 
 func TestQuotaToCurrency(t *testing.T) {
-	if got := quotaToCurrency(750000); got != 1.5 {
-		t.Fatalf("quotaToCurrency = %v, want 1.5", got)
+	if got := quotaToCurrencyWithUnit(750000, 0); got != 1.5 {
+		t.Fatalf("quotaToCurrencyWithUnit = %v, want 1.5", got)
 	}
 }
 

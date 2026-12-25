@@ -1462,7 +1462,7 @@ func (e *Engine) collectSub2Risks(
 					summary := fmt.Sprintf(
 						"%s内共 %d 个来源 IP 对 %s 发起 %d 次失败登录，所撞账号均不存在于本站（成功 0 次）%s；Top 目标：%s；客户端：%s。",
 						resp.WindowLabel, len(nonExistIPFails), nonExistPath, nonExistTotalFails, statusNote,
-						strings.Join(topAccs[:minInt(len(topAccs), 3)], "、"), uaSummary,
+						strings.Join(topAccs[:min(len(topAccs), 3)], "、"), uaSummary,
 					)
 					appendAlert(ThreatAlert{
 						Fingerprint:      "sub2_auth_nonexistent_spray",
@@ -1517,7 +1517,7 @@ func (e *Engine) collectSub2Risks(
 						}
 						return ipSt.targetDetails[i].loginFails > ipSt.targetDetails[j].loginFails
 					})
-					accTags := make([]string, 0, minInt(len(ipSt.targetDetails), 5))
+					accTags := make([]string, 0, min(len(ipSt.targetDetails), 5))
 					for idx, td := range ipSt.targetDetails {
 						if idx >= 5 {
 							break
@@ -1714,17 +1714,17 @@ func (e *Engine) collectSub2Risks(
 				prefixThresh := policy.BulkRegisterPrefixThreshold
 				switch {
 				case dur > 7*24*time.Hour:
-					commonDomainThresh = maxInt64(commonDomainThresh*20, 200)
-					customDomainThresh = maxInt64(customDomainThresh*5, 25)
-					prefixThresh = maxInt64(prefixThresh*3, 12)
+					commonDomainThresh = max(commonDomainThresh*20, 200)
+					customDomainThresh = max(customDomainThresh*5, 25)
+					prefixThresh = max(prefixThresh*3, 12)
 				case dur > 24*time.Hour:
-					commonDomainThresh = maxInt64(commonDomainThresh*8, 80)
-					customDomainThresh = maxInt64(customDomainThresh*3, 15)
-					prefixThresh = maxInt64(prefixThresh*2, 8)
+					commonDomainThresh = max(commonDomainThresh*8, 80)
+					customDomainThresh = max(customDomainThresh*3, 15)
+					prefixThresh = max(prefixThresh*2, 8)
 				case dur > 6*time.Hour:
-					commonDomainThresh = maxInt64(commonDomainThresh*3, 30)
-					customDomainThresh = maxInt64(customDomainThresh+3, 8)
-					prefixThresh = maxInt64(prefixThresh+2, 6)
+					commonDomainThresh = max(commonDomainThresh*3, 30)
+					customDomainThresh = max(customDomainThresh+3, 8)
+					prefixThresh = max(prefixThresh+2, 6)
 				}
 				for domain, members := range domainGroups {
 					effectiveThresh := customDomainThresh
@@ -1839,7 +1839,7 @@ func (e *Engine) collectSub2Risks(
 			}
 			rowsErr := rows.Err()
 			rows.Close()
-			adminCountThresh := int64(20)
+			var adminCountThresh int64
 			switch {
 			case dur <= 15*time.Minute:
 				adminCountThresh = 3
@@ -2953,20 +2953,6 @@ type ipKeyErrorEvidence struct {
 	sampleUA            string
 }
 
-func minInt(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
-}
-
-func maxInt64(a, b int64) int64 {
-	if a > b {
-		return a
-	}
-	return b
-}
-
 func isLikelyBrowserUA(ua string) bool {
 	low := strings.ToLower(strings.TrimSpace(ua))
 	if low == "" {
@@ -3643,10 +3629,6 @@ func isBenignRegularClientReject(totalRejects, peakPerMin, distinctKeys, windowU
 		return false
 	}
 	return true
-}
-
-func classifySuspiciousIPRisk(item *SuspiciousIPItem, policy SecurityPolicy) string {
-	return classifySuspiciousIPRiskForWindow(item, policy, time.Hour)
 }
 
 func classifySuspiciousIPRiskForWindow(item *SuspiciousIPItem, policy SecurityPolicy, dur time.Duration) string {

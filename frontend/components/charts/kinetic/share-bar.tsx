@@ -4,7 +4,13 @@ import { memo, useEffect, useMemo, useState } from "react"
 import { money } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { KineticCard, RollingNumber } from "./kinetic-primitives"
-import type { MagneticWaffleCategory } from "./magnetic-waffle"
+
+export interface MagneticWaffleCategory {
+  name: string
+  value: number
+  color: string
+  hint?: string
+}
 
 export interface UiShareBarProps {
   title: string

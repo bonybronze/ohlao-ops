@@ -258,26 +258,6 @@ func channelGroupSyncPolicyFromInput(in channelGroupSyncPolicyInput, channelID u
 	return p, nil
 }
 
-func channelGroupSyncPolicyToInput(p storage.OHLaoChannelGroupSyncPolicy) channelGroupSyncPolicyInput {
-	return channelGroupSyncPolicyInput{
-		Enabled:                  p.Enabled,
-		Mode:                     p.Mode,
-		GroupPattern:             p.GroupPattern,
-		GroupNames:               decodeChannelGroupSyncGroupNames(p.GroupNamesJSON),
-		IntervalMinutes:          p.IntervalMinutes,
-		AutoRenameKeys:           p.AutoRenameKeys,
-		AutoCleanupStaleAccounts: p.AutoCleanupStaleAccounts,
-		Platform:                 p.Platform,
-		BaseURL:                  p.BaseURL,
-		GroupIDs:                 decodeChannelGroupSyncGroupIDs(p.GroupIDsJSON),
-		Priority:                 p.Priority,
-		Concurrency:              p.Concurrency,
-		KeyPrefix:                p.KeyPrefix,
-		ConfirmMixedChannelRisk:  p.ConfirmMixedChannelRisk,
-		AutoDeleteOrphanKeys:     false,
-	}
-}
-
 func channelGroupSyncPolicyViewOf(p storage.OHLaoChannelGroupSyncPolicy) channelGroupSyncPolicyView {
 	view := channelGroupSyncPolicyView{
 		ChannelID:                p.ChannelID,

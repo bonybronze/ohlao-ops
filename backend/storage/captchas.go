@@ -111,17 +111,6 @@ func (r *Captchas) ReassignSnapshotUnits(id uint, unit string) error {
 		Update("unit", normalizedUnit).Error
 }
 
-func (r *Captchas) SpendStats(id uint, now time.Time) (*CaptchaSpendStats, error) {
-	var snapshots []CaptchaBalanceSnapshot
-	if err := r.db.
-		Where("captcha_config_id = ?", id).
-		Order("sampled_at ASC").
-		Find(&snapshots).Error; err != nil {
-		return nil, err
-	}
-	return computeCaptchaSpendStats(snapshots, now), nil
-}
-
 // SpendStatsBatch computes spend statistics for multiple captcha configs in a
 // single query, avoiding N+1 queries on list endpoints.
 func (r *Captchas) SpendStatsBatch(ids []uint, now time.Time) (map[uint]*CaptchaSpendStats, error) {

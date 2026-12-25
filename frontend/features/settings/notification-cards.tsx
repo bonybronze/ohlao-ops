@@ -1,11 +1,9 @@
 "use client"
 
-import { PencilLine, RefreshCw, Send, Trash2 } from "lucide-react"
+import { PencilLine, Trash2 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Switch } from "@/components/ui/switch"
-import type { NotificationChannel, NotificationLog } from "@/lib/api-types"
-import { relativeTime } from "@/lib/format"
+import type { NotificationChannel } from "@/lib/api-types"
 import { cn } from "@/lib/utils"
 import {
   notifyIcon,

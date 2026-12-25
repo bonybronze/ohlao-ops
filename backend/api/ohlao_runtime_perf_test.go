@@ -59,14 +59,6 @@ func (r *mockSQLRecorder) queryCount() int {
 	return len(r.queries)
 }
 
-func (r *mockSQLRecorder) queryList() []string {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	out := make([]string, len(r.queries))
-	copy(out, r.queries)
-	return out
-}
-
 var (
 	mockSQLDriversOnce sync.Once
 	mockSQLRegistryMu  sync.Mutex

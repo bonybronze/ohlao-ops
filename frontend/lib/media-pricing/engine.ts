@@ -72,10 +72,6 @@ const RESOLUTION_PIXELS: Record<string, { width: number; height: number; label: 
   "4k": { width: 3840, height: 2160, label: "4K" },
 }
 
-export function resolutionLabel(key: string): string {
-  return RESOLUTION_PIXELS[key]?.label ?? key.toUpperCase()
-}
-
 function roundToEven(value: number): number {
   const rounded = Math.max(2, Math.round(value))
   return rounded % 2 === 0 ? rounded : rounded + 1

@@ -40,16 +40,8 @@ func localGroupStatusValid(status string, allowEmpty bool) bool {
 }
 
 func resolveLocalGroupAdminClient(ctx context.Context, d *Deps) (*sub2api.LocalGroupAdminClient, error) {
-	if openChannelKeysSubDB != nil {
-		if subDB, err := openChannelKeysSubDB(ctx); err == nil {
-			configPath := ""
-			if d != nil && d.Runtime != nil {
-				configPath = d.Runtime.ConfigPath()
-			}
-			if baseURL, adminKey, cfgErr := loadSub2APIAdminTestConfig(ctx, subDB, configPath); cfgErr == nil {
-				return sub2api.NewLocalGroupAdminClientWithConfig(baseURL, adminKey, nil), nil
-			}
-		}
+	if baseURL, adminKey, ok := resolveSub2APIAdminCredentials(ctx, d); ok {
+		return sub2api.NewLocalGroupAdminClientWithConfig(baseURL, adminKey, nil), nil
 	}
 	return sub2api.NewLocalGroupAdminClient(), nil
 }

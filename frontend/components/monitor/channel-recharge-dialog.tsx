@@ -20,6 +20,11 @@ import { apiFetch } from "@/lib/api"
 import { dateTime, decimal, formatChannelDisplayName } from "@/lib/format"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { cn, safeExternalFormAction, safeExternalURL } from "@/lib/utils"
+import {
+  normalizeSubscriptionUsageInfo,
+  subscriptionStatusLabel,
+  usageWindowItems,
+} from "./subscription-usage-helpers"
 import type {
   Channel,
   ChannelRechargeInfo,
@@ -28,9 +33,7 @@ import type {
   ChannelSubscriptionLaunch,
   ChannelSubscriptionMethod,
   ChannelSubscriptionPlan,
-  ChannelSubscriptionUsage,
   ChannelSubscriptionUsageInfo,
-  ChannelSubscriptionUsageWindow,
   RechargePaymentMethod,
   SubscriptionPaymentMethod,
 } from "@/lib/api-types"
@@ -140,72 +143,9 @@ function normalizeSubscriptionInfo(value: unknown): ChannelSubscriptionInfo {
   }
 }
 
-function normalizeSubscriptionUsageInfo(value: unknown): ChannelSubscriptionUsageInfo {
-  const wrapped = value && typeof value === "object" && "data" in value
-    ? (value as { data?: unknown }).data
-    : value
-  const root = wrapped && typeof wrapped === "object" ? wrapped as Record<string, unknown> : {}
-  const items = Array.isArray(root.items) ? root.items : []
-  return {
-    items: items.map((item) => {
-      const raw = item && typeof item === "object" ? item as Record<string, unknown> : {}
-      return {
-        id: Number(raw.id) || 0,
-        group_id: Number(raw.group_id) || 0,
-        group_name: String(raw.group_name ?? ""),
-        status: String(raw.status ?? ""),
-        starts_at: raw.starts_at == null ? null : String(raw.starts_at),
-        expires_at: raw.expires_at == null ? null : String(raw.expires_at),
-        expires_in_days: Number(raw.expires_in_days) || 0,
-        daily: normalizeUsageWindow(raw.daily),
-        weekly: normalizeUsageWindow(raw.weekly),
-        monthly: normalizeUsageWindow(raw.monthly),
-      }
-    }).filter((item) => item.id > 0),
-  }
-}
-
-function normalizeUsageWindow(value: unknown): ChannelSubscriptionUsageWindow | null {
-  if (!value || typeof value !== "object") return null
-  const raw = value as Record<string, unknown>
-  const limit = Number(raw.limit_usd)
-  if (!Number.isFinite(limit) || limit <= 0) return null
-  const used = Number(raw.used_usd) || 0
-  const remaining = Number(raw.remaining_usd) || 0
-  const usedPct = Math.max(0, Math.min(100, Number(raw.used_percent) || 0))
-  const remainingPct = Math.max(0, Math.min(100, Number(raw.remaining_percent) || (100 - usedPct)))
-  return {
-    limit_usd: limit,
-    used_usd: used,
-    remaining_usd: remaining,
-    remaining_percent: remainingPct,
-    used_percent: usedPct,
-    window_start: raw.window_start == null ? null : String(raw.window_start),
-    resets_at: raw.resets_at == null ? null : String(raw.resets_at),
-    resets_in_seconds: Number(raw.resets_in_seconds) || 0,
-  }
-}
-
 function formatPlanPrice(plan: ChannelSubscriptionPlan) {
   const price = decimal(plan.price)
   return plan.currency ? `${plan.currency} ${price}` : price
-}
-
-function usageWindowItems(item: ChannelSubscriptionUsage) {
-  return [
-    { label: "今日", value: item.daily },
-    { label: "本周", value: item.weekly },
-    { label: "本月", value: item.monthly },
-  ].filter((entry): entry is { label: string; value: ChannelSubscriptionUsageWindow } => !!entry.value && entry.value.limit_usd > 0)
-}
-
-function subscriptionStatusLabel(status: string) {
-  const map: Record<string, string> = {
-    active: "生效中",
-    expired: "已过期",
-    revoked: "已撤销",
-  }
-  return map[status] ?? (status || "未知")
 }
 
 function planLimitItems(plan: ChannelSubscriptionPlan) {

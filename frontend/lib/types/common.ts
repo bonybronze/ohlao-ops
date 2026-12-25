@@ -223,17 +223,6 @@ export interface OwnedPoolAccount {
   latest_error?: string
 }
 
-export interface OwnedPoolSnapshot {
-  generated_at: string
-  source: OHLaoSourceState
-  site_id: number
-  site_name: string
-  kind: string
-  summary: OwnedPoolSummary
-  accounts: OwnedPoolAccount[]
-  metrics?: Record<string, unknown>
-}
-
 export interface OwnedPoolAccountLedgerSummary {
   total_accounts: number
   active_accounts: number
@@ -337,14 +326,6 @@ export interface ProxyPool {
   updated_at: string
 }
 
-export interface ChannelPage {
-  items: Channel[]
-  total: number
-  page: number
-  page_size: number
-  pages: number
-}
-
 export interface CaptchaConfig {
   id: number
   name: string
@@ -416,14 +397,6 @@ export interface CostSnapshot {
   today_cost: number
   total_cost?: number | null
   sampled_at: string
-}
-
-export interface NotificationSubscription {
-  channel_ids: number[]
-  active_only?: boolean
-  mode: "all" | "groups"
-  groups?: string[]
-  events?: NotificationEvent[]
 }
 
 export interface NotificationChannel {

@@ -55,6 +55,48 @@ var proxyIPProviders = []proxyIPProvider{
 	},
 }
 
+// probeProxyURL 通过统一的安全重定向校验探活代理出口并返回出口 IP、命中源和耗时。
+func probeProxyURL(ctx context.Context, proxyURL string) (ip string, providerName string, latencyMS int64, err error) {
+	providers := make([]proxyIPProvider, len(proxyIPProviders))
+	copy(providers, proxyIPProviders)
+
+	client := resty.NewWithClient(&http.Client{
+		Timeout:       15 * time.Second,
+		Transport:     connector.PooledProxyTransport(proxyURL),
+		CheckRedirect: outbound.SafeRedirectCheck,
+	}).SetHeader("Accept", "application/json")
+
+	for i := range providers {
+		provider := providers[i]
+		started := time.Now()
+		reqCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+		resp, reqErr := client.R().SetContext(reqCtx).Get(provider.url)
+		cancel()
+		latency := time.Since(started).Milliseconds()
+		if reqErr != nil {
+			providers[i].lastErr = reqErr
+			continue
+		}
+		if resp.IsError() {
+			providers[i].lastErr = fmt.Errorf("HTTP %d", resp.StatusCode())
+			continue
+		}
+		parsedIP := provider.parseIP(resp.Body())
+		if parsedIP == "" {
+			providers[i].lastErr = fmt.Errorf("%s 未返回 IP", provider.name)
+			continue
+		}
+		return parsedIP, provider.name, latency, nil
+	}
+
+	for i := len(providers) - 1; i >= 0; i-- {
+		if providers[i].lastErr != nil {
+			return "", "", 0, fmt.Errorf("%s: %w", providers[i].name, providers[i].lastErr)
+		}
+	}
+	return "", "", 0, fmt.Errorf("代理检测失败")
+}
+
 func testProxy(c *gin.Context, d *Deps) {
 	var in config.ProxyConfig
 	if err := c.ShouldBindJSON(&in); err != nil {
@@ -77,50 +119,15 @@ func testProxy(c *gin.Context, d *Deps) {
 		return
 	}
 
-	providers := make([]proxyIPProvider, len(proxyIPProviders))
-	copy(providers, proxyIPProviders)
-
-	client := resty.NewWithClient(&http.Client{
-		Timeout:       15 * time.Second,
-		Transport:     connector.PooledProxyTransport(proxyURL),
-		CheckRedirect: outbound.SafeRedirectCheck,
-	}).SetHeader("Accept", "application/json")
-
-	for i := range providers {
-		provider := providers[i]
-		started := time.Now()
-		ctx, cancel := context.WithTimeout(c.Request.Context(), 15*time.Second)
-		resp, err := client.R().SetContext(ctx).Get(provider.url)
-		cancel()
-		latency := time.Since(started).Milliseconds()
-		if err != nil {
-			providers[i].lastErr = err
-			continue
-		}
-		if resp.IsError() {
-			providers[i].lastErr = fmt.Errorf("HTTP %d", resp.StatusCode())
-			continue
-		}
-		ip := provider.parseIP(resp.Body())
-		if ip == "" {
-			providers[i].lastErr = fmt.Errorf("%s 未返回 IP", provider.name)
-			continue
-		}
-		c.JSON(http.StatusOK, gin.H{"data": proxyTestResult{
-			OK:        true,
-			LatencyMS: latency,
-			IP:        ip,
-			Provider:  provider.name,
-		}})
+	ip, provider, latency, err := probeProxyURL(c.Request.Context(), proxyURL)
+	if err != nil {
+		c.JSON(http.StatusOK, gin.H{"data": proxyTestResult{OK: false, Error: err.Error()}})
 		return
 	}
-
-	msg := "代理测试失败"
-	for i := len(providers) - 1; i >= 0; i-- {
-		if providers[i].lastErr != nil {
-			msg = fmt.Sprintf("%s: %v", providers[i].name, providers[i].lastErr)
-			break
-		}
-	}
-	c.JSON(http.StatusOK, gin.H{"data": proxyTestResult{OK: false, Error: msg}})
+	c.JSON(http.StatusOK, gin.H{"data": proxyTestResult{
+		OK:        true,
+		LatencyMS: latency,
+		IP:        ip,
+		Provider:  provider,
+	}})
 }

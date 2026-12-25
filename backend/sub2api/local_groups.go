@@ -1,19 +1,12 @@
 package sub2api
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
-	"os"
-	"strconv"
-	"strings"
 	"time"
-
-	"github.com/bejix/upstream-ops/backend/connector"
 )
 
 // GroupModelPricing mirrors Sub2API's ChannelModelPricing JSON payload stored on groups.
@@ -57,79 +50,24 @@ type LocalGroup struct {
 
 // LocalGroupAdminClient performs local Sub2API group CRUD over the Admin API.
 type LocalGroupAdminClient struct {
-	baseURL string
-	apiKey  string
-	client  *http.Client
+	adminHTTPClient
 }
 
 func NewLocalGroupAdminClient() *LocalGroupAdminClient {
-	baseURL := strings.TrimSpace(os.Getenv("SUB2API_ADMIN_URL"))
-	if baseURL == "" {
-		baseURL = strings.TrimSpace(os.Getenv("SUB2API_ADMIN_BASE_URL"))
-	}
-	return NewLocalGroupAdminClientWithConfig(baseURL, os.Getenv("SUB2API_ADMIN_API_KEY"), nil)
+	return NewLocalGroupAdminClientWithConfig(envAdminBaseURL(), envAdminAPIKey(), nil)
 }
 
 func NewLocalGroupAdminClientWithConfig(baseURL, apiKey string, client *http.Client) *LocalGroupAdminClient {
-	if client == nil {
-		client = &http.Client{
-			Timeout:   15 * time.Second,
-			Transport: connector.PooledTransport(),
-		}
-	}
 	return &LocalGroupAdminClient{
-		baseURL: strings.TrimRight(strings.TrimSpace(baseURL), "/"),
-		apiKey:  strings.TrimSpace(apiKey),
-		client:  client,
+		adminHTTPClient: newAdminHTTPClient(baseURL, apiKey, client, 15*time.Second, 2<<20, ""),
 	}
 }
 
 func (c *LocalGroupAdminClient) doJSON(ctx context.Context, method, path string, body any, out any) error {
-	if c == nil || c.baseURL == "" || c.apiKey == "" {
+	if c == nil {
 		return errors.New("Sub2API Admin API 端点或密钥未配置")
 	}
-	var reader io.Reader
-	if body != nil {
-		raw, err := json.Marshal(body)
-		if err != nil {
-			return err
-		}
-		reader = bytes.NewReader(raw)
-	}
-	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, reader)
-	if err != nil {
-		return err
-	}
-	req.Header.Set("X-API-Key", c.apiKey)
-	req.Header.Set("Authorization", "Bearer "+c.apiKey)
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	resp, err := c.client.Do(req)
-	if err != nil {
-		return fmt.Errorf("sub2api admin api %s %s: %w", method, path, err)
-	}
-	defer resp.Body.Close()
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
-	if err != nil {
-		return fmt.Errorf("read sub2api response: %w", err)
-	}
-	if resp.StatusCode == http.StatusNotFound {
-		return fmt.Errorf("%w: %s", ErrNotFound, strings.TrimSpace(string(raw)))
-	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		msg := strings.TrimSpace(string(raw))
-		if msg == "" {
-			msg = strconv.Itoa(resp.StatusCode)
-		}
-		return fmt.Errorf("sub2api admin api HTTP %d: %s", resp.StatusCode, msg)
-	}
-	if out != nil && len(raw) > 0 {
-		if err := json.Unmarshal(raw, out); err != nil {
-			return fmt.Errorf("decode sub2api response: %w", err)
-		}
-	}
-	return nil
+	return c.adminHTTPClient.doJSON(ctx, method, path, body, nil, out)
 }
 
 func (c *LocalGroupAdminClient) ListLocalGroups(ctx context.Context) ([]LocalGroup, error) {

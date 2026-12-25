@@ -11,7 +11,6 @@ import { Switch } from "@/components/ui/switch"
 import { apiFetch } from "@/lib/api"
 import { relativeTime } from "@/lib/format"
 import type {
-  OHLaoSchedulerSnapshot,
   OHLaoSchedulerStrategy,
   OHLaoSchedulerStrategyPayload,
   OHLaoSchedulerStrategyUpdate,

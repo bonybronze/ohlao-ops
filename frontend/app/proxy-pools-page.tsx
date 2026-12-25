@@ -32,7 +32,6 @@ export default function ProxyPoolsPage({ embedded = false }: { embedded?: boolea
   const [poolDialog, setPoolDialog] = useState<{ open: boolean; pool: ProxyPool | null }>({ open: false, pool: null })
   const [outletDialog, setOutletDialog] = useState<{ open: boolean; outlet: ProxyOutlet | null }>({ open: false, outlet: null })
   const [checkingOutletID, setCheckingOutletID] = useState<number | null>(null)
-  const [deletingID, setDeletingID] = useState<string | null>(null)
 
   const list = pools.data ?? []
   const activePool = useMemo(
@@ -212,7 +211,7 @@ export default function ProxyPoolsPage({ embedded = false }: { embedded?: boolea
                   key={pool.id}
                   pool={pool}
                   active={activePool?.id === pool.id}
-                  deleting={deletingID === `pool:${pool.id}`}
+                  deleting={false}
                   onSelect={() => setActivePoolID(pool.id)}
                   onEdit={() => setPoolDialog({ open: true, pool })}
                   onDelete={() => deletePool(pool)}
@@ -248,7 +247,7 @@ export default function ProxyPoolsPage({ embedded = false }: { embedded?: boolea
               <OutletGrid
                 outlets={activePool.outlets ?? []}
                 checkingOutletID={checkingOutletID}
-                deletingID={deletingID}
+                deletingID={null}
                 onCheck={checkOutlet}
                 onEdit={(outlet) => setOutletDialog({ open: true, outlet })}
                 onDelete={deleteOutlet}

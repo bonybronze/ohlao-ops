@@ -8,10 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bejix/upstream-ops/backend/connector"
 	"github.com/bejix/upstream-ops/backend/storage"
 	"github.com/gin-gonic/gin"
-	"github.com/go-resty/resty/v2"
 )
 
 func registerProxyPools(g *gin.RouterGroup, d *Deps) {
@@ -272,7 +270,7 @@ func buildProxyOutlet(poolID uint, in proxyOutletInput, d *Deps) (*storage.Proxy
 		Tags:             strings.TrimSpace(in.Tags),
 		QualityScore:     clampScore(in.QualityScore),
 		FraudScore:       clampScore(in.FraudScore),
-		UsedAccountCount: maxInt(in.UsedAccountCount, 0),
+		UsedAccountCount: max(in.UsedAccountCount, 0),
 		Enabled:          in.Enabled,
 	}
 	if outlet.Name == "" {
@@ -328,7 +326,7 @@ func applyProxyOutletUpdate(outlet *storage.ProxyOutlet, in proxyOutletUpdateInp
 		outlet.FraudScore = clampScore(*in.FraudScore)
 	}
 	if in.UsedAccountCount != nil {
-		outlet.UsedAccountCount = maxInt(*in.UsedAccountCount, 0)
+		outlet.UsedAccountCount = max(*in.UsedAccountCount, 0)
 	}
 	if in.Enabled != nil {
 		outlet.Enabled = *in.Enabled
@@ -347,41 +345,11 @@ func probeProxyOutlet(ctx context.Context, outlet *storage.ProxyOutlet, d *Deps)
 	if err != nil {
 		return "", nil, err
 	}
-	client := resty.NewWithClient(&http.Client{
-		Timeout:   15 * time.Second,
-		Transport: connector.PooledProxyTransport(proxyURL),
-	}).SetHeader("Accept", "application/json")
-
-	providers := make([]proxyIPProvider, len(proxyIPProviders))
-	copy(providers, proxyIPProviders)
-	for i := range providers {
-		provider := providers[i]
-		started := time.Now()
-		reqCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
-		resp, err := client.R().SetContext(reqCtx).Get(provider.url)
-		cancel()
-		latency := time.Since(started).Milliseconds()
-		if err != nil {
-			providers[i].lastErr = err
-			continue
-		}
-		if resp.IsError() {
-			providers[i].lastErr = fmt.Errorf("HTTP %d", resp.StatusCode())
-			continue
-		}
-		ip := provider.parseIP(resp.Body())
-		if ip == "" {
-			providers[i].lastErr = fmt.Errorf("%s 未返回 IP", provider.name)
-			continue
-		}
-		return ip, &latency, nil
+	ip, _, latency, err := probeProxyURL(ctx, proxyURL)
+	if err != nil {
+		return "", nil, err
 	}
-	for i := len(providers) - 1; i >= 0; i-- {
-		if providers[i].lastErr != nil {
-			return "", nil, providers[i].lastErr
-		}
-	}
-	return "", nil, fmt.Errorf("代理检测失败")
+	return ip, &latency, nil
 }
 
 func proxyOutletURL(outlet *storage.ProxyOutlet, d *Deps) (string, error) {
@@ -432,11 +400,4 @@ func clampScore(v int) int {
 		return 100
 	}
 	return v
-}
-
-func maxInt(a, b int) int {
-	if a > b {
-		return a
-	}
-	return b
 }

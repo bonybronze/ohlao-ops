@@ -99,12 +99,6 @@ func (rc RateChange) ChangePctAbove(minPct float64) bool {
 	return pct >= minPct
 }
 
-// BuildBatchMessage 把多条 RateChange 合并成一条 notify.Message。
-// 当只有 1 条时仍走这个路径，但 Subject / Body 自然退化成单条提醒。
-func BuildBatchMessage(channel *storage.Channel, changes []RateChange) Message {
-	return BuildRateBatchMessage(channel, storage.EventRateChanged, changes)
-}
-
 func BuildRateBatchMessage(channel *storage.Channel, event storage.NotificationEvent, changes []RateChange) Message {
 	if len(changes) == 0 {
 		return Message{}

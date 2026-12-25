@@ -10,7 +10,6 @@ import {
   Mail,
   Play,
   RotateCcw,
-  Save,
   ShieldAlert,
   ShieldCheck,
   Trash2,

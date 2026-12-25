@@ -56,7 +56,6 @@ export function SettingsSchedulerSection({
   resetPriorityPresets,
   confirm,
 }: SettingsSchedulerSectionProps) {
-  const priorityPresets = priorityPresetRows(form.scheduler.priorityPresets);
   const [gatewayOpen, setGatewayOpen] = useState(false);
   const capabilities = useSystemCapabilities();
   const sub2Connected = capabilities.data ? capabilities.data.sub2api_connected : false;

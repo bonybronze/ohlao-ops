@@ -16,8 +16,6 @@ export function shanghaiToday(offsetDays = 0) {
   return shanghaiDate(offsetDays)
 }
 
-export { shanghaiMonth }
-
 function parseYMD(value: string): { year: number; month: number; day: number } | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim())
   if (!m) return null

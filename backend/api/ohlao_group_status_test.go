@@ -29,7 +29,7 @@ func TestOHLaoGroupAvailabilityStatus(t *testing.T) {
 func TestResolveOHLaoGroupStatusUsesFreshProbe(t *testing.T) {
 	now := time.Date(2026, 8, 18, 14, 0, 0, 0, time.UTC)
 	fresh := now.Add(-30 * time.Second)
-	status, source, reason := resolveOHLaoGroupStatus(5, 3, "degraded", &fresh, 60, now)
+	status, source, reason := resolveOHLaoGroupStatus("degraded", &fresh, 60, now)
 	if status != "degraded" || source != "active_probe" || reason != "probe_degraded" {
 		t.Fatalf("fresh probe = %q, %q, %q", status, source, reason)
 	}
@@ -38,7 +38,7 @@ func TestResolveOHLaoGroupStatusUsesFreshProbe(t *testing.T) {
 func TestResolveOHLaoGroupStatusFailsClosedWhenProbeStale(t *testing.T) {
 	now := time.Date(2026, 8, 18, 14, 0, 0, 0, time.UTC)
 	stale := now.Add(-16 * time.Minute)
-	status, source, reason := resolveOHLaoGroupStatus(5, 3, "operational", &stale, 60, now)
+	status, source, reason := resolveOHLaoGroupStatus("operational", &stale, 60, now)
 	if status != "observing" || source != "active_probe" || reason != "probe_stale" {
 		t.Fatalf("stale probe = %q, %q, %q", status, source, reason)
 	}
@@ -47,7 +47,7 @@ func TestResolveOHLaoGroupStatusFailsClosedWhenProbeStale(t *testing.T) {
 func TestResolveOHLaoGroupStatusMapsProbeFailureToUnavailable(t *testing.T) {
 	now := time.Date(2026, 8, 18, 14, 0, 0, 0, time.UTC)
 	fresh := now.Add(-30 * time.Second)
-	status, source, reason := resolveOHLaoGroupStatus(5, 3, "failed", &fresh, 600, now)
+	status, source, reason := resolveOHLaoGroupStatus("failed", &fresh, 600, now)
 	if status != "unavailable" || source != "active_probe" || reason != "probe_failed" {
 		t.Fatalf("failed probe = %q, %q, %q", status, source, reason)
 	}

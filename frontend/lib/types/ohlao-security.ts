@@ -229,8 +229,3 @@ export interface SecurityOverviewResponse {
   posture_checks: SecurityPostureCheck[]
   glossary: SecurityGlossaryEntry[]
 }
-
-export interface SecurityEventPage {
-  items: SecurityThreatAlert[]
-  total: number
-}

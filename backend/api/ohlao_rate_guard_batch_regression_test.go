@@ -195,7 +195,7 @@ func TestRateGuardPostgresLegacyPrefiltersHealthyAccounts(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	started := time.Now()
-	if err := migrateOHLaoLegacyRateGuardPauses(ctx, delayedDB, delayedWriter, states); err != nil {
+	if _, err := migrateOHLaoLegacyRateGuardPausesBatch(ctx, delayedDB, delayedWriter, states, 0); err != nil {
 		t.Fatal(err)
 	}
 	elapsed := time.Since(started)
@@ -208,7 +208,7 @@ func TestRateGuardPostgresLegacyPrefiltersHealthyAccounts(t *testing.T) {
 	}
 	assertRateGuardLedger(t, db, opsDB, 999950, 0, 0, 1)
 	before := trips.Load()
-	if err := migrateOHLaoLegacyRateGuardPauses(ctx, delayedDB, delayedWriter, states); err != nil {
+	if _, err := migrateOHLaoLegacyRateGuardPausesBatch(ctx, delayedDB, delayedWriter, states, 0); err != nil {
 		t.Fatal(err)
 	}
 	if trips.Load()-before != 1 {
@@ -248,7 +248,7 @@ func TestRateGuardPostgresLegacySafetyAndAtomicRecovery(t *testing.T) {
 				rateGuardExec(t, db, "alter table scheduler_outbox add constraint reject_test_outbox check(false)")
 			}
 			states := map[ohlaoRateGuardGroupKey]*ohlaoRateGuardGroupState{{AccountID: accountID, GroupID: groupID}: state}
-			err := migrateOHLaoLegacyRateGuardPauses(context.Background(), db, writer, states)
+			_, err := migrateOHLaoLegacyRateGuardPausesBatch(context.Background(), db, writer, states, 0)
 			if (err != nil) != (mode == "outbox_failure") {
 				t.Fatalf("legacy migration mode=%s err=%v", mode, err)
 			}
@@ -270,7 +270,7 @@ func TestRateGuardPostgresLegacySafetyAndAtomicRecovery(t *testing.T) {
 			}
 			if mode == "outbox_failure" {
 				rateGuardExec(t, db, "alter table scheduler_outbox drop constraint reject_test_outbox")
-				if err := migrateOHLaoLegacyRateGuardPauses(context.Background(), db, writer, states); err != nil {
+				if _, err := migrateOHLaoLegacyRateGuardPausesBatch(context.Background(), db, writer, states, 0); err != nil {
 					t.Fatal(err)
 				}
 				assertRateGuardLedger(t, db, opsDB, accountID, 1, 0, 1)
@@ -278,7 +278,7 @@ func TestRateGuardPostgresLegacySafetyAndAtomicRecovery(t *testing.T) {
 					t.Fatalf("legacy retry did not restore scheduling: enabled=%v err=%v", enabled, err)
 				}
 			}
-			if err := migrateOHLaoLegacyRateGuardPauses(context.Background(), db, writer, states); err != nil && mode != "outbox_failure" {
+			if _, err := migrateOHLaoLegacyRateGuardPausesBatch(context.Background(), db, writer, states, 0); err != nil && mode != "outbox_failure" {
 				t.Fatal(err)
 			}
 			if mode == "inverted_removed" {

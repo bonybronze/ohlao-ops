@@ -3,8 +3,7 @@
 import { memo, useMemo, useState } from "react"
 import { ArrowRight, CheckCircle2, ChevronDown, ChevronUp, ShieldAlert, Wallet } from "lucide-react"
 import { Link } from "react-router-dom"
-import { Badge } from "@/components/ui/badge"
-import { Card, CardContent, CardHeader } from "@/components/ui/card"
+import { Card } from "@/components/ui/card"
 import { money } from "@/lib/format"
 import type {
   CaptchaConfig,

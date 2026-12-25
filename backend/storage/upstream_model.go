@@ -137,13 +137,6 @@ func (s *UpstreamModels) ForInstance(id string) *UpstreamModels {
 }
 func NewUpstreamModels(db *gorm.DB) *UpstreamModels { return &UpstreamModels{db: db} }
 
-// ReplaceChannel 用一次抓取结果整体替换某个渠道的模型清单，并自动计算与上一轮快照的变更。
-// 注意：rate_snapshots 由倍率监控（分组倍率）维护，模型广场不再往里投影，避免两张口径互相覆盖。
-func (s *UpstreamModels) ReplaceChannel(channelID uint, rows []UpstreamModel) error {
-	_, err := s.ReplaceChannelWithDiff(channelID, rows)
-	return err
-}
-
 // ReplaceChannelWithDiff 以增量方式同步指定渠道模型清单并返回本次抓取识别到的新增/涨价/降价/变更/下架统计。
 // 保护策略：若库内已有基线而本次传入为空（上游临时空返回），保留原库存避免清空基线；
 // 正常同步时仅增/改/删差异行，大幅降低 SQLite WAL 与 PostgreSQL dead tuples 写放大。
@@ -971,32 +964,6 @@ func (s *UpstreamModels) BackfillClassification() (int64, error) {
 	return updated, err
 }
 
-// DeleteChangesBefore 全局分批清理超期模型异动流水（覆盖已停用或同步失败的渠道）。
-func (s *UpstreamModels) DeleteChangesBefore(cutoff time.Time) (int64, error) {
-	var total int64
-	for {
-		var ids []uint
-		if err := s.db.Model(&UpstreamModelChange{}).
-			Where("detected_at < ?", cutoff).
-			Order("id asc").
-			Limit(2000).
-			Pluck("id", &ids).Error; err != nil {
-			return total, err
-		}
-		if len(ids) == 0 {
-			return total, nil
-		}
-		res := s.db.Where("id IN ?", ids).Delete(&UpstreamModelChange{})
-		if res.Error != nil {
-			return total, res.Error
-		}
-		total += res.RowsAffected
-		if len(ids) < 2000 {
-			return total, nil
-		}
-	}
-}
-
 // UpstreamModelFilter 列表与聚合查询条件。
 type UpstreamModelFilter struct {
 	ChannelID    uint
@@ -1270,17 +1237,6 @@ func (s *UpstreamModels) VendorSummary(channelID uint) ([]map[string]any, error)
 		})
 	}
 	return out, nil
-}
-
-// DistinctGroups 返回渠道下出现过的分组名。
-func (s *UpstreamModels) DistinctGroups(channelID uint) ([]string, error) {
-	query := s.db.Model(&UpstreamModel{}).Distinct("group_name").Where("group_name <> ''")
-	if channelID > 0 {
-		query = query.Where("channel_id = ?", channelID)
-	}
-	var rows []string
-	err := query.Order("group_name asc").Pluck("group_name", &rows).Error
-	return rows, err
 }
 
 // LastFetchedAt 返回渠道（channelID=0 时为全部渠道）最近一次抓取时间。

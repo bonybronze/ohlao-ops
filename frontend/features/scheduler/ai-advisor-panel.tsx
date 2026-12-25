@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { toast } from "sonner"
-import { BrainCircuit, KeyRound, Play, RefreshCw, RotateCcw, Save } from "lucide-react"
+import { BrainCircuit, KeyRound, Play, RotateCcw, Save } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"

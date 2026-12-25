@@ -292,7 +292,7 @@ func TestBuildIPSuspicionVerdictEvidenceBased(t *testing.T) {
 		if kind != "old_client_retry" || !strings.Contains(label, "老客户端") || !strings.Contains(hint, "近 30 天正常调用 1200 次") {
 			t.Fatalf("unexpected verdict: kind=%s label=%s hint=%s", kind, label, hint)
 		}
-		if risk := classifySuspiciousIPRisk(item, policy); risk != SeverityWarning {
+		if risk := classifySuspiciousIPRiskForWindow(item, policy, time.Hour); risk != SeverityWarning {
 			t.Fatalf("expected warning risk for old client retry, got %s", risk)
 		}
 	})
@@ -311,7 +311,7 @@ func TestBuildIPSuspicionVerdictEvidenceBased(t *testing.T) {
 		if kind != "steady_script_retry" || !strings.Contains(label, "匀速重试") || !strings.Contains(hint, "峰值 3 次/分") || strings.Contains(hint, "多为旧客户端") {
 			t.Fatalf("unexpected verdict: kind=%s label=%s hint=%s", kind, label, hint)
 		}
-		if risk := classifySuspiciousIPRisk(item, policy); risk != SeverityWarning {
+		if risk := classifySuspiciousIPRiskForWindow(item, policy, time.Hour); risk != SeverityWarning {
 			t.Fatalf("expected warning risk for steady low-rate retry, got %s", risk)
 		}
 	})
@@ -330,7 +330,7 @@ func TestBuildIPSuspicionVerdictEvidenceBased(t *testing.T) {
 		if kind != "key_brute_force" || !strings.Contains(label, "爆破") || !strings.Contains(hint, "峰值 55 次/分") {
 			t.Fatalf("unexpected verdict: kind=%s label=%s hint=%s", kind, label, hint)
 		}
-		if risk := classifySuspiciousIPRisk(item, policy); risk != SeverityCritical {
+		if risk := classifySuspiciousIPRiskForWindow(item, policy, time.Hour); risk != SeverityCritical {
 			t.Fatalf("expected critical risk for high-rate brute force, got %s", risk)
 		}
 	})

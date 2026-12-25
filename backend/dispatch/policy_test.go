@@ -178,13 +178,13 @@ func TestConfirmationWindowHoldsNonCriticalTransitions(t *testing.T) {
 
 func TestPauseProtection(t *testing.T) {
 	available := map[int64]int{1: 2, 2: 1}
-	if reason := PauseProtectionReason([]int64{1}, available); reason != "" {
+	if reason := PauseProtectionReasonWithMinimum([]int64{1}, available, 1); reason != "" {
 		t.Fatalf("unexpected protection: %s", reason)
 	}
-	if reason := PauseProtectionReason([]int64{1, 2}, available); reason == "" {
+	if reason := PauseProtectionReasonWithMinimum([]int64{1, 2}, available, 1); reason == "" {
 		t.Fatal("expected last-source protection")
 	}
-	if reason := PauseProtectionReason(nil, available); reason == "" {
+	if reason := PauseProtectionReasonWithMinimum(nil, available, 1); reason == "" {
 		t.Fatal("expected ungrouped protection")
 	}
 }
@@ -406,8 +406,6 @@ func TestPolicyRateLimitDegradesWithoutOpeningAndSmoothBalancedGradient(t *testi
 }
 
 func ptrTime(value time.Time) *time.Time { return &value }
-
-func ptrFloat(value float64) *float64 { return &value }
 
 func TestPolicySub2APIGentleEnhancements(t *testing.T) {
 	cfg := config.AdaptiveDispatchConfig{}.WithDefaults()

@@ -108,11 +108,6 @@ func securitySeverityRank(sev string) int {
 	}
 }
 
-func (s *SecurityStore) UpsertEvent(in SecurityEvent) (*SecurityEvent, error) {
-	saved, _, err := s.UpsertEventWithChange(in)
-	return saved, err
-}
-
 // UpsertEventWithChange 幂等更新事件，并返回本次是否新建 / 升级 / 复发。
 //
 // 旧逻辑会在较高危事件确认后的 30 分钟再次强制「未确认」，导致同一个持续状态
@@ -219,12 +214,6 @@ func (s *SecurityStore) UpsertEventWithChange(in SecurityEvent) (*SecurityEvent,
 		return nil, SecurityEventChange{}, err
 	}
 	return &saved, change, nil
-}
-
-// ResolveMissingEvents 把本轮扫描中不再出现的 open/acknowledged 事件自动关闭。
-// seen 为当前扫描产出的 fingerprint 集合；返回本次被关闭的事件（供恢复通知使用）。
-func (s *SecurityStore) ResolveMissingEvents(seen map[string]struct{}, now time.Time) ([]SecurityEvent, error) {
-	return s.ResolveMissingEventsWithPrefix(seen, "", now)
 }
 
 // ResolveMissingEventsWithPrefix 仅关闭 fingerprint 以 prefix 开头（prefix 为空时匹配全部）的缺失活跃事件。

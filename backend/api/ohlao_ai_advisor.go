@@ -1081,7 +1081,7 @@ func loadAIAdvisorChannelDiscounts(ctx context.Context, db *gorm.DB) (map[string
 
 func normalizeAIAdvisorURLHost(raw string) string {
 	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" {
+	if trimmed == "" || trimmed == "<nil>" {
 		return ""
 	}
 	if !strings.Contains(trimmed, "://") {

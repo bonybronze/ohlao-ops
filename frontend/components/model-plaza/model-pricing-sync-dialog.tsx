@@ -540,17 +540,10 @@ export function ModelPricingSyncDialog({
               description="请确认已选择目标 Sub2API 分组与包含报价的上游渠道分组。"
             />
           ) : (
-            <Table className="w-full table-fixed" ariaLabel="单模型基准价同步预览表">
-              <colgroup>
-                <col className="w-[40px]" />
-                <col className="w-[34%]" />
-                <col className="w-[15%]" />
-                <col className="w-[23%]" />
-                <col className="w-[24%]" />
-              </colgroup>
+            <Table className="w-full" ariaLabel="单模型基准价同步预览表">
               <TableHeader className="bg-muted/35">
                 <TableRow>
-                  <TableHead className="text-center">
+                  <TableHead className="w-11 px-2 first:pl-3 text-center [&:has([role=checkbox])]:pr-2">
                     <Checkbox
                       checked={allActionableSelected}
                       onCheckedChange={(v) => toggleAllActionable(Boolean(v))}
@@ -558,10 +551,10 @@ export function ModelPricingSyncDialog({
                       aria-label="全选可同步模型"
                     />
                   </TableHead>
-                  <TableHead>模型</TableHead>
-                  <TableHead>变更状态</TableHead>
-                  <TableHead>本站分组当前价</TableHead>
-                  <TableHead>将写入基准价（每百万 / 按次）</TableHead>
+                  <TableHead className="min-w-[180px]">模型</TableHead>
+                  <TableHead className="w-[88px]">变更状态</TableHead>
+                  <TableHead className="min-w-[140px]">本站分组当前价</TableHead>
+                  <TableHead className="min-w-[175px]">将写入基准价（每百万/按次）</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -579,7 +572,7 @@ export function ModelPricingSyncDialog({
                         item.mismatch_or_missing && canSelect && "bg-danger/[0.03]",
                       )}
                     >
-                      <TableCell className="text-center align-middle">
+                      <TableCell className="w-11 px-2 first:pl-3 text-center align-middle [&:has([role=checkbox])]:pr-2">
                         <Checkbox
                           checked={isChecked}
                           disabled={!canSelect}
@@ -587,7 +580,7 @@ export function ModelPricingSyncDialog({
                           aria-label={`选择 ${item.model_name}`}
                         />
                       </TableCell>
-                      <TableCell className="align-middle">
+                      <TableCell className="max-w-[260px] align-middle">
                         <div className="truncate font-mono text-xs font-semibold text-foreground" title={item.model_name}>
                           {item.model_name}
                         </div>

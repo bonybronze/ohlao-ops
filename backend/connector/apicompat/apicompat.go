@@ -9,7 +9,6 @@
 package apicompat
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -97,11 +96,7 @@ func normalizeBaseURL(raw string) (string, error) {
 }
 
 func rejectHTML(body []byte) error {
-	trimmed := bytes.TrimSpace(bytes.TrimPrefix(body, []byte("\xef\xbb\xbf")))
-	if len(trimmed) > 0 && trimmed[0] == '<' {
-		return errors.New("目标地址返回了网页而非 JSON 接口，请检查站点地址、协议类型或接口路径")
-	}
-	return nil
+	return connector.RejectHTML(body, "目标地址返回了网页而非 JSON 接口，请检查站点地址、协议类型或接口路径")
 }
 
 func buildModelsEndpoint(base, protocol, customPath string) (string, error) {

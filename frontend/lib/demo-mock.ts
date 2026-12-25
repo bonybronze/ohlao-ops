@@ -28,10 +28,6 @@ export const DEMO_AUTH_PASSWORD = "demo123456"
 const DEMO_AUTH_TOKEN = "ops-demo-session-v1"
 const DEMO_TOKEN_STORAGE_KEY = "uh_token"
 
-export function isDemoMode(): boolean {
-  return import.meta.env?.VITE_DEMO_MODE === "true"
-}
-
 function readDemoSessionToken(): string | null {
   if (typeof window === "undefined") return null
   try {
@@ -1454,9 +1450,7 @@ const DEMO_SYSTEM_CONFIG_RESPONSE: SystemConfigResponse = {
     },
     upstream: {
       timeoutSeconds: 20,
-      userAgent: "OPS/2.6.0",
-      multiInstanceMonitoringEnabled: true,
-      collectorRequireSecureLink: true,
+      userAgent: "OPS/2.6.1",
     },
     backup: {
       objectLine: "ops-main",
@@ -1923,8 +1917,8 @@ export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}
       name: "ops",
       title: "OPS",
       author: "ops",
-      version: "2.6.0",
-      latest_version: "2.6.0",
+      version: "2.6.1",
+      latest_version: "2.6.1",
       update_available: false,
       can_self_update: false,
       repo_url: "https://github.com/margetrp-hub/ohlao-ops",
@@ -1935,7 +1929,7 @@ export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}
     const caps: SystemCapabilities = {
       app_title: "OPS",
       show_instance_overview: true,
-      version: "2.6.0",
+      version: "2.6.1",
       database_driver: "postgres",
       auth_enabled: true,
       sub2api_configured: true,

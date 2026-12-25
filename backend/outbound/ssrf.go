@@ -24,11 +24,6 @@ func SetAllowPrivateTargetsForTest(allow bool) func() {
 	}
 }
 
-// AllowPrivateTargetsEnabled reports whether the test-only SSRF bypass hook is active.
-func AllowPrivateTargetsEnabled() bool {
-	return allowPrivateTargetsForTest.Load()
-}
-
 var metadataIP = net.ParseIP("169.254.169.254")
 
 // ValidateTargetIP rejects loopback, private, link-local, multicast, unspecified,

@@ -9,7 +9,6 @@ import (
 func registerOHLao(g *gin.RouterGroup, d *Deps) {
 	registerUpstreamModels(g, d)
 	g.GET("/ohlao/runtime", ohlaoRuntime)
-	g.GET("/ohlao/accounting-source/preflight", func(c *gin.Context) { ohlaoAccountingSourcePreflight(c, d) })
 	g.GET("/ohlao/runtime-hot-state", ohlaoRuntimeHotState)
 	g.GET("/ohlao/system/cpu-guard", func(c *gin.Context) {
 		if d == nil || d.CPUGuard == nil {

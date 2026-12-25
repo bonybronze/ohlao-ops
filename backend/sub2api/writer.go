@@ -1,21 +1,17 @@
 package sub2api
 
 import (
-	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"net/http"
 	"os"
-	"strconv"
 	"strings"
 	"time"
 
-	"github.com/bejix/upstream-ops/backend/connector"
 	"github.com/lib/pq"
 )
 
@@ -107,8 +103,8 @@ type WriterConfig struct {
 func WriterConfigFromEnv(openDB func(context.Context) (*sql.DB, error), outbox OutboxEnqueuer) WriterConfig {
 	return WriterConfig{
 		Mode:        strings.TrimSpace(os.Getenv("SUB2API_WRITE_MODE")),
-		AdminURL:    strings.TrimRight(strings.TrimSpace(os.Getenv("SUB2API_ADMIN_URL")), "/"),
-		AdminAPIKey: strings.TrimSpace(os.Getenv("SUB2API_ADMIN_API_KEY")),
+		AdminURL:    normalizeAdminBaseURL(envAdminBaseURL()),
+		AdminAPIKey: envAdminAPIKey(),
 		OpenDB:      openDB,
 		Outbox:      outbox,
 	}
@@ -121,17 +117,15 @@ func WriterConfigFromEnv(openDB func(context.Context) (*sql.DB, error), outbox O
 func NewWriter(cfg WriterConfig) Writer {
 	mode := strings.ToLower(strings.TrimSpace(cfg.Mode))
 	if mode == "api" || (mode == "" && cfg.AdminURL != "" && cfg.AdminAPIKey != "") {
-		client := cfg.HTTPClient
-		if client == nil {
-			client = &http.Client{
-				Timeout:   8 * time.Second,
-				Transport: connector.PooledTransport(),
-			}
-		}
 		return &apiWriter{
-			baseURL:           strings.TrimRight(cfg.AdminURL, "/"),
-			apiKey:            cfg.AdminAPIKey,
-			client:            client,
+			adminHTTPClient: newAdminHTTPClient(
+				cfg.AdminURL,
+				cfg.AdminAPIKey,
+				cfg.HTTPClient,
+				8*time.Second,
+				1<<20,
+				"SUB2API_ADMIN_URL and SUB2API_ADMIN_API_KEY are required for api write mode",
+			),
 			openDB:            cfg.OpenDB,
 			outbox:            cfg.Outbox,
 			fullRebuildOutbox: cfg.FullRebuildOutbox,
@@ -176,9 +170,7 @@ func hasSchedulerScope(name string) bool {
 }
 
 type apiWriter struct {
-	baseURL           string
-	apiKey            string
-	client            *http.Client
+	adminHTTPClient
 	openDB            func(context.Context) (*sql.DB, error)
 	outbox            OutboxEnqueuer
 	fullRebuildOutbox FullRebuildOutboxEnqueuer
@@ -521,52 +513,7 @@ func (w *apiWriter) fetchAccountGroupIDs(ctx context.Context, accountID int64) (
 }
 
 func (w *apiWriter) doJSON(ctx context.Context, method, path string, body any, out any) error {
-	if w.baseURL == "" || w.apiKey == "" {
-		return errors.New("SUB2API_ADMIN_URL and SUB2API_ADMIN_API_KEY are required for api write mode")
-	}
-	var reader io.Reader
-	if body != nil {
-		raw, err := json.Marshal(body)
-		if err != nil {
-			return err
-		}
-		reader = bytes.NewReader(raw)
-	}
-	req, err := http.NewRequestWithContext(ctx, method, w.baseURL+path, reader)
-	if err != nil {
-		return err
-	}
-	req.Header.Set("X-API-Key", w.apiKey)
-	req.Header.Set("Authorization", "Bearer "+w.apiKey)
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	resp, err := w.client.Do(req)
-	if err != nil {
-		return fmt.Errorf("sub2api admin api %s %s: %w", method, path, err)
-	}
-	defer resp.Body.Close()
-
-	respBytes, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-	if err != nil {
-		return fmt.Errorf("read sub2api response: %w", err)
-	}
-	if resp.StatusCode == http.StatusNotFound {
-		return fmt.Errorf("%w: %s", ErrNotFound, strings.TrimSpace(string(respBytes)))
-	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		msg := strings.TrimSpace(string(respBytes))
-		if msg == "" {
-			msg = strconv.Itoa(resp.StatusCode)
-		}
-		return fmt.Errorf("sub2api admin api HTTP %d: %s", resp.StatusCode, msg)
-	}
-	if out != nil && len(respBytes) > 0 {
-		if err := json.Unmarshal(respBytes, out); err != nil {
-			return fmt.Errorf("decode sub2api response: %w", err)
-		}
-	}
-	return nil
+	return w.adminHTTPClient.doJSON(ctx, method, path, body, nil, out)
 }
 
 type dbWriter struct {

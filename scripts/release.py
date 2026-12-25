@@ -247,7 +247,6 @@ def main() -> int:
     p_plan.add_argument("--tag", required=True, help="Release tag such as v0.2.0")
     p_plan.add_argument("--app-dir", default="/opt/ohlao-ops", help="Target host app directory")
     p_plan.add_argument("--host", default="your-ops-host", help="Target host label")
-    p_plan.add_argument("--base-path", default="/", help="Deprecated build flag (runtime OPS_BASE_PATH now controls subpaths)")
     p_plan.set_defaults(func=cmd_plan)
 
     args = parser.parse_args()

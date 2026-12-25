@@ -725,10 +725,10 @@ func enrichUpstreamModelOffer(row storage.UpstreamModel, lctx plazaLinkageContex
 		}
 		if json.Unmarshal([]byte(offRaw), &off) == nil {
 			if off.InputPrice > 0 {
-				offer.OfficialInputPer1M = roundPrice(off.InputPrice * 1_000_000)
+				offer.OfficialInputPer1M = roundPricing6(off.InputPrice * 1_000_000)
 			}
 			if off.OutputPrice > 0 {
-				offer.OfficialOutputPer1M = roundPrice(off.OutputPrice * 1_000_000)
+				offer.OfficialOutputPer1M = roundPricing6(off.OutputPrice * 1_000_000)
 			}
 		}
 	}
@@ -738,47 +738,47 @@ func enrichUpstreamModelOffer(row storage.UpstreamModel, lctx plazaLinkageContex
 		// 第三方媒体直价（人民币）或 NewAPI 固定按次价；ComparablePrice 统一换算为 USD 便于跨币种比价排序
 		if offer.ChannelType == string(storage.ChannelTypeThirdPartyMedia) {
 			offer.PriceCurrency = "CNY"
-			offer.EffectiveUnitPrice = roundPrice(row.ModelPrice * offer.ChannelDiscountRate)
+			offer.EffectiveUnitPrice = roundPricing6(row.ModelPrice * offer.ChannelDiscountRate)
 			cnyRate := lctx.DefaultCNYPerUSD
 			if cnyRate <= 0 {
 				cnyRate = 7.2
 			}
-			offer.ComparablePrice = roundPrice(offer.EffectiveUnitPrice / cnyRate)
+			offer.ComparablePrice = roundPricing6(offer.EffectiveUnitPrice / cnyRate)
 		} else {
 			offer.PriceCurrency = "USD"
-			offer.EffectiveUnitPrice = roundPrice(row.ModelPrice * gr * factor)
+			offer.EffectiveUnitPrice = roundPricing6(row.ModelPrice * gr * factor)
 			offer.ComparablePrice = offer.EffectiveUnitPrice
 		}
-		offer.EffectiveMultiplier = roundPrice(gr * factor)
+		offer.EffectiveMultiplier = roundPricing6(gr * factor)
 	case row.PerRequestPrice > 0:
 		offer.PriceCurrency = "USD"
-		offer.EffectiveMultiplier = roundPrice(gr * factor)
-		offer.EffectiveUnitPrice = roundPrice(row.PerRequestPrice * gr * factor)
+		offer.EffectiveMultiplier = roundPricing6(gr * factor)
+		offer.EffectiveUnitPrice = roundPricing6(row.PerRequestPrice * gr * factor)
 		offer.ComparablePrice = offer.EffectiveUnitPrice
 	case row.InputPrice > 0 || row.OutputPrice > 0:
 		offer.PriceCurrency = "USD"
-		offer.StandardInputPer1M = roundPrice(row.InputPrice * 1_000_000)
-		offer.StandardOutputPer1M = roundPrice(row.OutputPrice * 1_000_000)
-		offer.EffectiveMultiplier = roundPrice(gr * factor)
-		offer.EffectiveInputPer1M = roundPrice(offer.StandardInputPer1M * gr * factor)
-		offer.EffectiveOutputPer1M = roundPrice(offer.StandardOutputPer1M * gr * factor)
-		offer.ComparablePrice = roundPrice(offer.EffectiveInputPer1M + offer.EffectiveOutputPer1M)
+		offer.StandardInputPer1M = roundPricing6(row.InputPrice * 1_000_000)
+		offer.StandardOutputPer1M = roundPricing6(row.OutputPrice * 1_000_000)
+		offer.EffectiveMultiplier = roundPricing6(gr * factor)
+		offer.EffectiveInputPer1M = roundPricing6(offer.StandardInputPer1M * gr * factor)
+		offer.EffectiveOutputPer1M = roundPricing6(offer.StandardOutputPer1M * gr * factor)
+		offer.ComparablePrice = roundPricing6(offer.EffectiveInputPer1M + offer.EffectiveOutputPer1M)
 	case row.ModelRatio > 0:
 		offer.PriceCurrency = "USD"
-		offer.StandardInputPer1M = roundPrice(row.ModelRatio * 2)
+		offer.StandardInputPer1M = roundPricing6(row.ModelRatio * 2)
 		if row.CompletionRatio > 0 {
-			offer.StandardOutputPer1M = roundPrice(offer.StandardInputPer1M * row.CompletionRatio)
+			offer.StandardOutputPer1M = roundPricing6(offer.StandardInputPer1M * row.CompletionRatio)
 		}
-		offer.EffectiveMultiplier = roundPrice(row.ModelRatio * gr * factor)
-		offer.EffectiveInputPer1M = roundPrice(offer.StandardInputPer1M * gr * factor)
-		offer.EffectiveOutputPer1M = roundPrice(offer.StandardOutputPer1M * gr * factor)
-		offer.ComparablePrice = roundPrice(offer.EffectiveInputPer1M + offer.EffectiveOutputPer1M)
+		offer.EffectiveMultiplier = roundPricing6(row.ModelRatio * gr * factor)
+		offer.EffectiveInputPer1M = roundPricing6(offer.StandardInputPer1M * gr * factor)
+		offer.EffectiveOutputPer1M = roundPricing6(offer.StandardOutputPer1M * gr * factor)
+		offer.ComparablePrice = roundPricing6(offer.EffectiveInputPer1M + offer.EffectiveOutputPer1M)
 	default:
 		if strings.TrimSpace(row.BillingExpr) == "" && !isFreeModelName(row.ModelName) {
 			offer.IsDefaultOfficial = true
 		}
 		if row.GroupRatio > 0 {
-			offer.EffectiveMultiplier = roundPrice(row.GroupRatio * factor)
+			offer.EffectiveMultiplier = roundPricing6(row.GroupRatio * factor)
 		}
 	}
 	return offer
@@ -800,13 +800,6 @@ func enrichAndEvaluateOffers(rows []storage.UpstreamModel, lctx plazaLinkageCont
 		}
 	}
 	return enriched, refs
-}
-
-func roundPrice(v float64) float64 {
-	if math.IsNaN(v) || math.IsInf(v, 0) {
-		return 0
-	}
-	return math.Round(v*1_000_000) / 1_000_000
 }
 
 func changePriority(status string) int {

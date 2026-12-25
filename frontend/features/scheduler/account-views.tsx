@@ -1,10 +1,8 @@
 "use client"
 
-import { memo, type ReactNode } from "react"
+import { memo } from "react"
 import {
-  ChevronRight,
   Pause,
-  Play,
   Power,
   RefreshCw,
   ShieldCheck,
@@ -14,7 +12,6 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import { Segmented as BaseSegmented } from "@/components/ui/segmented"
 import {
   Dialog,
   DialogContent,
@@ -38,7 +35,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { money, relativeTime } from "@/lib/format"
+import { relativeTime } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import type {
   OHLaoRateMonitorEntry,
@@ -65,7 +62,6 @@ import {
   type AccountRateGuardToggleHandler,
   type AccountScheduleToggleHandler,
   type AccountSection,
-  type AccountViewProps,
   type GroupAccountCheckState,
   type GroupMode,
 } from "@/features/scheduler/shared"
@@ -1031,34 +1027,6 @@ export function SchedulerStat({
         ) : null}
       </CardContent>
     </Card>
-  )
-}
-
-export function Segmented({
-  value,
-  items,
-  onChange,
-  ariaLabel,
-}: {
-  value: string
-  items: Array<{ value: string; label: string; icon?: LucideIcon }>
-  onChange: (value: string) => void
-  ariaLabel?: string
-}) {
-  return (
-    <BaseSegmented
-      ariaLabel={ariaLabel}
-      value={value}
-      onValueChange={onChange}
-      options={items.map((item) => {
-        const Icon = item.icon
-        return {
-          value: item.value,
-          label: item.label,
-          icon: Icon ? <Icon className="size-3.5" /> : undefined,
-        }
-      })}
-    />
   )
 }
 

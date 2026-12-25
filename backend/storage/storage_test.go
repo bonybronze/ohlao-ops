@@ -180,10 +180,11 @@ func TestCaptchaSpendStatsIgnoresRecharge(t *testing.T) {
 		}
 	}
 
-	stats, err := captchas.SpendStats(cfg.ID, now)
+	statsMap, err := captchas.SpendStatsBatch([]uint{cfg.ID}, now)
 	if err != nil {
 		t.Fatalf("spend stats: %v", err)
 	}
+	stats := statsMap[cfg.ID]
 	if stats.Samples != len(snapshots) {
 		t.Fatalf("samples = %d, want %d", stats.Samples, len(snapshots))
 	}
@@ -585,9 +586,9 @@ func TestUpstreamAnnouncementsListLatest(t *testing.T) {
 		}
 	}
 
-	list, err := announcements.ListLatest(2)
+	list, _, err := announcements.ListPage(1, 2)
 	if err != nil {
-		t.Fatalf("list latest: %v", err)
+		t.Fatalf("list page: %v", err)
 	}
 	if len(list) != 2 {
 		t.Fatalf("list len = %d, want 2", len(list))
@@ -597,7 +598,7 @@ func TestUpstreamAnnouncementsListLatest(t *testing.T) {
 	}
 }
 
-func TestUpstreamAnnouncementsDeleteByChannel(t *testing.T) {
+func TestUpstreamAnnouncementsCountByChannel(t *testing.T) {
 	db := openTestDB(t)
 	announcements := NewUpstreamAnnouncements(db)
 
@@ -617,19 +618,19 @@ func TestUpstreamAnnouncementsDeleteByChannel(t *testing.T) {
 		t.Fatalf("sync announcements: %v", err)
 	}
 
-	rows, err := announcements.DeleteByChannel(1)
+	n, err := announcements.CountByChannel(1)
 	if err != nil {
-		t.Fatalf("delete by channel: %v", err)
+		t.Fatalf("count by channel: %v", err)
 	}
-	if rows != 1 {
-		t.Fatalf("rows = %d, want 1", rows)
+	if n != 1 {
+		t.Fatalf("count = %d, want 1", n)
 	}
 	list, total, err := announcements.ListPage(1, 10)
 	if err != nil {
 		t.Fatalf("list page: %v", err)
 	}
-	if total != 1 || len(list) != 1 || list[0].ChannelID != 2 {
-		t.Fatalf("unexpected remaining announcements: total=%d list=%#v", total, list)
+	if total != 2 || len(list) != 2 {
+		t.Fatalf("unexpected announcements: total=%d list=%#v", total, list)
 	}
 }
 
@@ -1036,7 +1037,7 @@ func TestAtomicUpsertsConcurrency(t *testing.T) {
 		wg.Add(1)
 		go func(idx int) {
 			defer wg.Done()
-			if _, err := secStore.UpsertEvent(SecurityEvent{
+			if _, _, err := secStore.UpsertEventWithChange(SecurityEvent{
 				Fingerprint: "fp-concurrent",
 				Category:    "brute_force",
 				Severity:    "high",
@@ -1097,7 +1098,7 @@ func TestAtomicUpsertsConcurrency(t *testing.T) {
 	if err := db.Model(&ev).Updates(map[string]any{"acknowledged": true, "acknowledged_at": &ackAt}).Error; err != nil {
 		t.Fatalf("acknowledge security event: %v", err)
 	}
-	still, err := secStore.UpsertEvent(SecurityEvent{
+	still, _, err := secStore.UpsertEventWithChange(SecurityEvent{
 		Fingerprint: "fp-concurrent",
 		Category:    "brute_force",
 		Severity:    "high",
@@ -1110,7 +1111,7 @@ func TestAtomicUpsertsConcurrency(t *testing.T) {
 		t.Fatalf("expected acknowledged event to stay acknowledged at same severity, got ack=%v count=%d", still.Acknowledged, still.OccurrenceCount)
 	}
 	// A severity upgrade re-opens the acknowledged event.
-	reopened, err := secStore.UpsertEvent(SecurityEvent{
+	reopened, _, err := secStore.UpsertEventWithChange(SecurityEvent{
 		Fingerprint: "fp-concurrent",
 		Category:    "brute_force",
 		Severity:    "critical",
@@ -1144,12 +1145,8 @@ func TestCaptchaSpendStatsBatch(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SpendStatsBatch: %v", err)
 	}
-	single1, err := captchas.SpendStats(1, now)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if batch[1] == nil || math.Abs(batch[1].TotalSpend-single1.TotalSpend) > 1e-9 || batch[1].Samples != 2 {
-		t.Fatalf("batch[1] = %+v, want %+v", batch[1], single1)
+	if batch[1] == nil || math.Abs(batch[1].TotalSpend-2.5) > 1e-9 || batch[1].Samples != 2 {
+		t.Fatalf("batch[1] = %+v, want totalSpend=2.5 samples=2", batch[1])
 	}
 	if batch[2] == nil || batch[2].Samples != 1 || batch[3] == nil || batch[3].Samples != 0 {
 		t.Fatalf("unexpected batch stats: %+v", batch)

@@ -1,6 +1,6 @@
 {
   "name": "ops-web",
-  "version": "2.6.0",
+  "version": "2.6.1",
   "author": "ops",
   "homepage": "https://github.com/margetrp-hub/ohlao-ops",
   "private": true,
@@ -15,11 +15,11 @@
     "lint": "tsc --noEmit --incremental false"
   },
   "dependencies": {
-    "@ai-design-system/effects": "file:vendor/ai-design-system-effects-1.38.0.tgz",
-    "@ai-design-system/react": "file:vendor/ai-design-system-react-1.38.0.tgz",
-    "@ai-design-system/stream": "file:vendor/ai-design-system-stream-1.38.0.tgz",
-    "@ai-design-system/styles": "file:vendor/ai-design-system-styles-1.38.0.tgz",
-    "@ai-design-system/tokens": "file:vendor/ai-design-system-tokens-1.38.0.tgz",
+    "@ai-design-system/effects": "file:vendor/ai-design-system-effects-1.38.1.tgz",
+    "@ai-design-system/react": "file:vendor/ai-design-system-react-1.38.1.tgz",
+    "@ai-design-system/stream": "file:vendor/ai-design-system-stream-1.38.1.tgz",
+    "@ai-design-system/styles": "file:vendor/ai-design-system-styles-1.38.1.tgz",
+    "@ai-design-system/tokens": "file:vendor/ai-design-system-tokens-1.38.1.tgz",
     "@fontsource-variable/geist": "^5.1.0",
     "@fontsource-variable/geist-mono": "^5.1.0",
     "@fontsource-variable/manrope": "^5.3.2",
@@ -35,7 +35,6 @@
     "@radix-ui/react-radio-group": "1.3.8",
     "@radix-ui/react-scroll-area": "1.2.10",
     "@radix-ui/react-select": "2.2.6",
-    "@radix-ui/react-separator": "1.1.8",
     "@radix-ui/react-slot": "1.2.4",
     "@radix-ui/react-switch": "1.2.6",
     "@radix-ui/react-tabs": "1.1.13",
@@ -48,7 +47,6 @@
     "react": "^19",
     "react-dom": "^19",
     "react-router-dom": "^7.16.0",
-    "recharts": "2.15.0",
     "sonner": "^1.7.1",
     "tailwind-merge": "^3.3.1"
   },
@@ -70,11 +68,11 @@
   },
   "pnpm": {
     "overrides": {
-      "@ai-design-system/effects": "file:vendor/ai-design-system-effects-1.38.0.tgz",
-      "@ai-design-system/react": "file:vendor/ai-design-system-react-1.38.0.tgz",
-      "@ai-design-system/stream": "file:vendor/ai-design-system-stream-1.38.0.tgz",
-      "@ai-design-system/styles": "file:vendor/ai-design-system-styles-1.38.0.tgz",
-      "@ai-design-system/tokens": "file:vendor/ai-design-system-tokens-1.38.0.tgz"
+      "@ai-design-system/effects": "file:vendor/ai-design-system-effects-1.38.1.tgz",
+      "@ai-design-system/react": "file:vendor/ai-design-system-react-1.38.1.tgz",
+      "@ai-design-system/stream": "file:vendor/ai-design-system-stream-1.38.1.tgz",
+      "@ai-design-system/styles": "file:vendor/ai-design-system-styles-1.38.1.tgz",
+      "@ai-design-system/tokens": "file:vendor/ai-design-system-tokens-1.38.1.tgz"
     }
   }
 }

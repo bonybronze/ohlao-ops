@@ -73,9 +73,3 @@ export function statusBorderClass(status: string, active: boolean) {
   if (status === "warning") return cn("border-warning/45 bg-warning/5", ring)
   return cn("border-border/75", ring)
 }
-
-export function scoreColorClass(score: number) {
-  if (score >= 85) return "text-success"
-  if (score >= 60) return "text-warning"
-  return "text-danger"
-}

@@ -1,18 +1,12 @@
 package sub2api
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
-
-	"github.com/bejix/upstream-ops/backend/connector"
 )
 
 // CreateAccountRequest maps directly to Sub2API POST /api/v1/admin/accounts payload.
@@ -78,23 +72,13 @@ type AccountAdminClient interface {
 }
 
 type httpAccountAdminClient struct {
-	baseURL string
-	apiKey  string
-	client  *http.Client
+	adminHTTPClient
 }
 
 // NewAccountAdminClient builds a Sub2API HTTP Admin API client for account lifecycle writes.
 func NewAccountAdminClient(baseURL, adminAPIKey string, client *http.Client) AccountAdminClient {
-	if client == nil {
-		client = &http.Client{
-			Timeout:   12 * time.Second,
-			Transport: connector.PooledTransport(),
-		}
-	}
 	return &httpAccountAdminClient{
-		baseURL: strings.TrimRight(strings.TrimSpace(baseURL), "/"),
-		apiKey:  strings.TrimSpace(adminAPIKey),
-		client:  client,
+		adminHTTPClient: newAdminHTTPClient(baseURL, adminAPIKey, client, 12*time.Second, 1<<20, ""),
 	}
 }
 
@@ -220,89 +204,6 @@ func (c *httpAccountAdminClient) DeleteAccount(ctx context.Context, accountID in
 		return errors.New("账号 ID 无效")
 	}
 	return c.doJSON(ctx, http.MethodDelete, fmt.Sprintf("/api/v1/admin/accounts/%d", accountID), nil, nil, nil)
-}
-
-func (c *httpAccountAdminClient) doJSON(ctx context.Context, method, path string, body any, headers map[string]string, out any) error {
-	if c.baseURL == "" || c.apiKey == "" {
-		return errors.New("Sub2API Admin API 端点或密钥未配置")
-	}
-	var reader io.Reader
-	if body != nil {
-		raw, err := json.Marshal(body)
-		if err != nil {
-			return err
-		}
-		reader = bytes.NewReader(raw)
-	}
-	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, reader)
-	if err != nil {
-		return err
-	}
-	req.Header.Set("X-API-Key", c.apiKey)
-	req.Header.Set("Authorization", "Bearer "+c.apiKey)
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	for k, v := range headers {
-		if strings.TrimSpace(k) != "" && strings.TrimSpace(v) != "" {
-			req.Header.Set(k, v)
-		}
-	}
-
-	resp, err := c.client.Do(req)
-	if err != nil {
-		return fmt.Errorf("sub2api admin api %s %s: %w", method, path, err)
-	}
-	defer resp.Body.Close()
-
-	respBytes, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-	if err != nil {
-		return fmt.Errorf("read sub2api response: %w", err)
-	}
-	if resp.StatusCode == http.StatusNotFound {
-		return fmt.Errorf("%w: %s", ErrNotFound, extractAdminAPIErrorMessage(resp.StatusCode, respBytes))
-	}
-	if resp.StatusCode == http.StatusConflict {
-		var conflict struct {
-			Error   string `json:"error"`
-			Message string `json:"message"`
-		}
-		if json.Unmarshal(respBytes, &conflict) == nil && (strings.Contains(conflict.Error, "mixed_channel") || strings.Contains(conflict.Message, "mixed_channel")) {
-			return &MixedChannelConflictError{
-				Code:    conflict.Error,
-				Message: conflict.Message,
-			}
-		}
-	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return fmt.Errorf("sub2api admin api HTTP %d: %s", resp.StatusCode, extractAdminAPIErrorMessage(resp.StatusCode, respBytes))
-	}
-	if out != nil && len(respBytes) > 0 {
-		if err := json.Unmarshal(respBytes, out); err != nil {
-			return fmt.Errorf("decode sub2api response: %w", err)
-		}
-	}
-	return nil
-}
-
-func extractAdminAPIErrorMessage(status int, raw []byte) string {
-	var parsed struct {
-		Message string `json:"message"`
-		Error   string `json:"error"`
-	}
-	if json.Unmarshal(raw, &parsed) == nil {
-		if strings.TrimSpace(parsed.Message) != "" {
-			return strings.TrimSpace(parsed.Message)
-		}
-		if strings.TrimSpace(parsed.Error) != "" {
-			return strings.TrimSpace(parsed.Error)
-		}
-	}
-	trimmed := strings.TrimSpace(string(raw))
-	if trimmed != "" {
-		return trimmed
-	}
-	return strconv.Itoa(status)
 }
 
 // ImportStandby explicitly opts out of the normal default-group binding.

@@ -1,4 +1,4 @@
-import type { ChannelType, OHLaoSourceState } from "@/lib/types/common"
+import type { OHLaoSourceState } from "@/lib/types/common"
 import type {
   AdaptiveDispatchMode,
   AdaptiveDispatchPreset,

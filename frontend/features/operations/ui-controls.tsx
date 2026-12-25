@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { RefreshCw, type LucideIcon } from "lucide-react"
+import { RefreshCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { TargetCountdown } from "@/components/ui/countdown-timer"
 import {
@@ -124,47 +124,6 @@ export function PanelRefreshControl({
           className="min-w-8 px-1 text-xs tabular-nums text-muted-foreground"
         />
       ) : null}
-    </div>
-  )
-}
-
-export function Segmented({
-  value,
-  items,
-  onChange,
-}: {
-  value: string
-  items: Array<{ value: string; label: string; icon?: LucideIcon }>
-  onChange: (value: string) => void
-}) {
-  return (
-    <div className="flex rounded-lg border border-border bg-muted/30 p-1">
-      {items.map((item) => {
-        const Icon = item.icon
-        const active = value === item.value
-        return (
-          <Button
-            key={item.value}
-            type="button"
-            size="sm"
-            variant={active ? "default" : "ghost"}
-            className="h-7 gap-1.5 px-2 text-xs"
-            onClick={() => onChange(item.value)}
-          >
-            {Icon ? <Icon className="size-3.5" /> : null}
-            {item.label}
-          </Button>
-        )
-      })}
-    </div>
-  )
-}
-
-export function Metric({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-md border border-border/50 bg-muted/30 px-2.5 py-2 dark:bg-muted/20">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="mt-1 truncate font-mono text-xs font-semibold">{value}</p>
     </div>
   )
 }

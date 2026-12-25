@@ -1,16 +1,13 @@
-import { apiFetch } from "@/lib/api"
+import { isFutureTime } from "@/lib/date"
+import { formatMs as ms } from "@/lib/format"
 import type { useConfirm } from "@/components/ui/confirm-dialog"
 import type {
   AdaptiveDispatchMode,
   AdaptiveDispatchPreset,
   AIAdvisorAuthority,
-  OHLaoRateGuardExemptionUpdate,
   OHLaoSchedulerAccount,
-  OHLaoSchedulerActiveUpdate,
   OHLaoSchedulerGroup,
   OHLaoSchedulerGroupAccountCheckResult,
-  OHLaoSchedulerPriorityUpdate,
-  OHLaoSchedulerScheduleUpdate,
   OHLaoSchedulerSnapshot,
   SchedulerPriorityPreset,
 } from "@/lib/api-types"
@@ -206,23 +203,6 @@ export type AccountActiveToggleHandler = (account: OHLaoSchedulerAccount) => voi
 export type AccountScheduleToggleHandler = (account: OHLaoSchedulerAccount) => void
 export type AccountRateGuardToggleHandler = (account: OHLaoSchedulerAccount) => void
 export type AccountDeleteHandler = (account: OHLaoSchedulerAccount) => void
-
-export interface AccountViewProps {
-  section: AccountSection
-  mode: GroupMode
-  canWrite: boolean
-  priorityPresets: SchedulerPriorityPreset[]
-  savingPriorityID: number | null
-  activeSavingID: number | null
-  scheduleSavingID: number | null
-  onPriorityChange: AccountPriorityChangeHandler
-  onToggleActive: AccountActiveToggleHandler
-  onToggleSchedulable: AccountScheduleToggleHandler
-  rateGuardSavingID: number | null
-  onToggleRateGuardExemption: AccountRateGuardToggleHandler
-  onDeleteAccount?: AccountDeleteHandler
-  deletingAccountID?: number | null
-}
 
 export function groupAccounts(
   items: OHLaoSchedulerAccount[],
@@ -439,11 +419,7 @@ export function isSlowAccount(account: OHLaoSchedulerAccount) {
   return p90 >= 12_000
 }
 
-export function isFutureTime(value?: string | null) {
-  if (!value) return false
-  const time = new Date(value).getTime()
-  return Number.isFinite(time) && time > Date.now()
-}
+export { isFutureTime, ms }
 
 export function accountCardClass(account: OHLaoSchedulerAccount) {
   if (isMainCandidate(account)) return "border-success/25 bg-success/[0.03]"
@@ -468,11 +444,6 @@ export function rate(part: number, total: number) {
 export function percent(value: number) {
   if (!Number.isFinite(value)) return "-"
   return `${(value * 100).toFixed(value > 0 && value < 0.01 ? 2 : 1)}%`
-}
-
-export function ms(value?: number | null) {
-  if (value == null || !Number.isFinite(value)) return "-"
-  return `${Math.round(value)}ms`
 }
 
 export function formatOptionalNumber(value?: number | null) {

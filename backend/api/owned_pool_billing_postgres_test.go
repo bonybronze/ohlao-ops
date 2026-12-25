@@ -2,7 +2,9 @@ package api
 
 import (
 	"context"
+	"crypto/rand"
 	"database/sql"
+	"encoding/hex"
 	"net/url"
 	"os"
 	"reflect"
@@ -11,7 +13,6 @@ import (
 	"time"
 
 	"github.com/bejix/upstream-ops/backend/storage"
-	"github.com/google/uuid"
 )
 
 func TestOwnedPoolBillingPostgres(t *testing.T) {
@@ -28,7 +29,11 @@ func TestOwnedPoolBillingPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = admin.Close() })
-	schema := "pool_billing_" + strings.ReplaceAll(uuid.NewString(), "-", "")
+	var randSuffix [16]byte
+	if _, err := rand.Read(randSuffix[:]); err != nil {
+		t.Fatal(err)
+	}
+	schema := "pool_billing_" + hex.EncodeToString(randSuffix[:])
 	if _, err = admin.Exec("create schema " + schema); err != nil {
 		t.Fatal(err)
 	}

@@ -212,7 +212,6 @@ function matchSeedFamily(
   const versions = Array.from(new Set(pool.map((profile) => profile.matchVersion).filter(Boolean))) as string[]
   const version = findVersion(compact, versions)
   const variants = variantsIn(compact)
-  const familyLabel = family === "seedance" ? "Seedance" : "Seedream"
 
   if (version) {
     const versionPool = pool.filter((profile) => profile.matchVersion === version)

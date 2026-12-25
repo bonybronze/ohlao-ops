@@ -25,10 +25,10 @@ func TestFetchBalance(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	res, err := FetchBalance(context.Background(), &storage.CaptchaConfig{
+	res, err := FetchBalanceWithProxy(context.Background(), &storage.CaptchaConfig{
 		Type:     storage.CaptchaTwoCaptcha,
 		Endpoint: srv.URL,
-	}, "key")
+	}, "key", "")
 	if err != nil {
 		t.Fatalf("fetch balance: %v", err)
 	}
@@ -47,10 +47,10 @@ func TestFetchBalanceYesCaptchaUnit(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	res, err := FetchBalance(context.Background(), &storage.CaptchaConfig{
+	res, err := FetchBalanceWithProxy(context.Background(), &storage.CaptchaConfig{
 		Type:     storage.CaptchaYesCaptcha,
 		Endpoint: srv.URL,
-	}, "key")
+	}, "key", "")
 	if err != nil {
 		t.Fatalf("fetch balance: %v", err)
 	}
@@ -66,10 +66,10 @@ func TestFetchBalanceReturnsProviderError(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	_, err := FetchBalance(context.Background(), &storage.CaptchaConfig{
+	_, err := FetchBalanceWithProxy(context.Background(), &storage.CaptchaConfig{
 		Type:     storage.CaptchaAntiCaptcha,
 		Endpoint: srv.URL,
-	}, "key")
+	}, "key", "")
 	if err == nil {
 		t.Fatal("expected error")
 	}

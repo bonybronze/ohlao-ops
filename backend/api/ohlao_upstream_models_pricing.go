@@ -265,13 +265,13 @@ func parseSub2PlazaReferenceJSON(body []byte) (map[string]modelStandardReference
 			}
 			var in1M, out1M, perReq, offIn1M, offOut1M float64
 			if m.Pricing != nil {
-				in1M = roundPrice(m.Pricing.InputPrice * 1_000_000)
-				out1M = roundPrice(m.Pricing.OutputPrice * 1_000_000)
-				perReq = roundPrice(m.Pricing.PerRequestPrice)
+				in1M = roundPricing6(m.Pricing.InputPrice * 1_000_000)
+				out1M = roundPricing6(m.Pricing.OutputPrice * 1_000_000)
+				perReq = roundPricing6(m.Pricing.PerRequestPrice)
 			}
 			if m.OfficialPricing != nil {
-				offIn1M = roundPrice(m.OfficialPricing.InputPrice * 1_000_000)
-				offOut1M = roundPrice(m.OfficialPricing.OutputPrice * 1_000_000)
+				offIn1M = roundPricing6(m.OfficialPricing.InputPrice * 1_000_000)
+				offOut1M = roundPricing6(m.OfficialPricing.OutputPrice * 1_000_000)
 			}
 			if in1M <= 0 && out1M <= 0 && perReq <= 0 {
 				continue
@@ -451,9 +451,8 @@ func buildModelReferenceMap(offers []EnrichedUpstreamModelOffer, localRefs map[s
 		stdVotes       map[pricePairKey]int
 		stdChannels    map[pricePairKey]map[uint]bool
 		stdSample      map[pricePairKey][2]float64
-		offVotes       map[pricePairKey]int
-		offSample      map[pricePairKey][2]float64
-		hasOfficialUSD bool
+		offVotes    map[pricePairKey]int
+		offSample   map[pricePairKey][2]float64
 	}
 
 	votesByModel := make(map[string]*modelVotes)
@@ -691,7 +690,7 @@ func evaluateOfferAgainstReference(off *EnrichedUpstreamModelOffer, ref *modelSt
 				off.CNConversionMode = CNConversion1To1
 			}
 		}
-		off.EffectiveOfficialRatio = roundRatio4(gr * factor)
+		off.EffectiveOfficialRatio = roundAutoPricingFloat(gr * factor)
 		return
 	}
 
@@ -702,11 +701,11 @@ func evaluateOfferAgainstReference(off *EnrichedUpstreamModelOffer, ref *modelSt
 			unitPrice = off.ModelPrice
 		}
 		if off.PriceCurrency == "USD" && ref != nil && ref.PerRequest > 0 && unitPrice > 0 {
-			mult := roundRatio4(unitPrice / ref.PerRequest)
+			mult := roundAutoPricingFloat(unitPrice / ref.PerRequest)
 			deltaPct := math.Round((mult-1)*1000) / 10
 			off.StandardPriceMultiplier = mult
 			off.PriceVsOfficialDeltaPct = deltaPct
-			off.EffectiveOfficialRatio = roundRatio4(gr * factor * mult)
+			off.EffectiveOfficialRatio = roundAutoPricingFloat(gr * factor * mult)
 			if math.Abs(mult-1) <= 0.015 {
 				off.PriceVsOfficialStatus = PriceVsOfficialMatch
 				off.PriceVsOfficialNote = "按次价与官价一致"
@@ -747,7 +746,7 @@ func evaluateOfferAgainstReference(off *EnrichedUpstreamModelOffer, ref *modelSt
 		if off.IsCNModel {
 			off.CNConversionMode = CNConversion1To1
 		}
-		off.EffectiveOfficialRatio = roundRatio4(gr * factor)
+		off.EffectiveOfficialRatio = roundAutoPricingFloat(gr * factor)
 		return
 	}
 
@@ -756,7 +755,7 @@ func evaluateOfferAgainstReference(off *EnrichedUpstreamModelOffer, ref *modelSt
 	missingOut := refOut > 0 && stdOut <= 0 && stdIn > 0 && refIn > 0
 	missingIn := refIn > 0 && stdIn <= 0 && stdOut > 0 && refOut > 0
 	if missingOut || missingIn {
-		sideRatio := 1.0
+		var sideRatio float64
 		missingLabel := "缺失输出价，按输入价核验"
 		if missingOut {
 			sideRatio = stdIn / refIn
@@ -764,10 +763,10 @@ func evaluateOfferAgainstReference(off *EnrichedUpstreamModelOffer, ref *modelSt
 			sideRatio = stdOut / refOut
 			missingLabel = "缺失输入价，按输出价核验"
 		}
-		mult := roundRatio4(sideRatio)
+		mult := roundAutoPricingFloat(sideRatio)
 		off.StandardPriceMultiplier = mult
 		off.PriceVsOfficialDeltaPct = math.Round((mult-1)*1000) / 10
-		off.EffectiveOfficialRatio = roundRatio4(gr * factor * mult)
+		off.EffectiveOfficialRatio = roundAutoPricingFloat(gr * factor * mult)
 		if math.Abs(mult-1) <= 0.015 {
 			off.PriceVsOfficialStatus = PriceVsOfficialUnknown
 			off.PriceVsOfficialNote = missingLabel
@@ -789,7 +788,7 @@ func evaluateOfferAgainstReference(off *EnrichedUpstreamModelOffer, ref *modelSt
 		off.PriceVsOfficialNote = "国模 1:1 人民币直标"
 		off.StandardPriceMultiplier = 1
 		off.PriceVsOfficialDeltaPct = 0
-		off.EffectiveOfficialRatio = roundRatio4(gr * factor)
+		off.EffectiveOfficialRatio = roundAutoPricingFloat(gr * factor)
 		return
 	}
 
@@ -802,11 +801,11 @@ func evaluateOfferAgainstReference(off *EnrichedUpstreamModelOffer, ref *modelSt
 	if refOut > 0 {
 		outRatio = stdOut / refOut
 	}
-	mult := roundRatio4(stdSum / refSum)
+	mult := roundAutoPricingFloat(stdSum / refSum)
 	deltaPct := math.Round((mult-1)*1000) / 10
 	off.StandardPriceMultiplier = mult
 	off.PriceVsOfficialDeltaPct = deltaPct
-	off.EffectiveOfficialRatio = roundRatio4(gr * factor * mult)
+	off.EffectiveOfficialRatio = roundAutoPricingFloat(gr * factor * mult)
 
 	// 特殊保护 3：命中主站合法多档基准（如 DeepSeek 峰谷双价 1/4 vs 2/8、GLM 官Key 美元档 1.4/4.4）或上游峰谷 0.5×/2× 档位
 	if ref != nil && len(ref.AltTiers) > 0 {
@@ -927,11 +926,4 @@ func evaluateOfferAgainstReference(off *EnrichedUpstreamModelOffer, ref *modelSt
 
 func isOfferPriceMismatch(status string) bool {
 	return status == PriceVsOfficialHigh || status == PriceVsOfficialLow || status == PriceVsOfficialMixed
-}
-
-func roundRatio4(v float64) float64 {
-	if math.IsNaN(v) || math.IsInf(v, 0) {
-		return 0
-	}
-	return math.Round(v*10000) / 10000
 }

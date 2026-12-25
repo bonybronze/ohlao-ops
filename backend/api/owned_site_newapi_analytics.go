@@ -1266,7 +1266,7 @@ func getOwnedSiteNewAPIStatus(c *gin.Context, d *Deps) {
 			avgTPS = math.Round((float64(acc.total.compTokens)/(float64(acc.total.durMSSum)/1000.0))*10) / 10
 		}
 
-		health := "healthy"
+		var health string
 		switch {
 		case acc.ch.Status != 1:
 			health = "down"

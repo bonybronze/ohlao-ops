@@ -113,10 +113,10 @@ func roundTokenPrice12(v float64) float64 {
 }
 
 func roundPer1M6(v float64) float64 {
-	if math.IsNaN(v) || math.IsInf(v, 0) || v <= 0 {
+	if v <= 0 {
 		return 0
 	}
-	return math.Round(v*1e6) / 1e6
+	return roundPricing6(v)
 }
 
 func float64PtrIfPos(v float64) *float64 {
@@ -144,15 +144,6 @@ func approxEqualPrice(a, b float64) bool {
 	diff := math.Abs(a - b)
 	scale := math.Max(math.Abs(a), math.Abs(b))
 	return diff <= 1e-11 || diff/scale <= 0.001 // <= 0.1%
-}
-
-func isOfferPriceMismatchStatus(status string) bool {
-	switch status {
-	case PriceVsOfficialHigh, PriceVsOfficialLow, PriceVsOfficialMixed:
-		return true
-	default:
-		return false
-	}
 }
 
 func existingGroupPricingForModel(entries []sub2api.GroupModelPricing, modelName string) *sub2api.GroupModelPricing {
@@ -462,7 +453,7 @@ func buildModelPricingSyncPreview(ctx context.Context, d *Deps, in modelPricingS
 		curView := groupPricingToView(existing)
 		propEntry, propView, skipReason := buildProposedGroupModelPricing(off, targetGroup.Platform, priceMode, lctx.DefaultCNYPerUSD)
 
-		isMismatch := isOfferPriceMismatchStatus(off.PriceVsOfficialStatus)
+		isMismatch := isOfferPriceMismatch(off.PriceVsOfficialStatus)
 		isMissingRef := off.ReferenceSource != RefSourceLocalSub2 && existing == nil
 		mismatchOrMissing := isMismatch || isMissingRef
 

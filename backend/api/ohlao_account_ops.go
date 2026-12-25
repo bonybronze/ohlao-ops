@@ -14,7 +14,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-func resolveSub2APIAccountOpsClient(ctx context.Context, d *Deps) (*sub2api.AccountOpsClient, error) {
+func resolveSub2APIAdminCredentials(ctx context.Context, d *Deps) (string, string, bool) {
 	configPath := ""
 	if d != nil && d.Runtime != nil {
 		configPath = d.Runtime.ConfigPath()
@@ -22,13 +22,20 @@ func resolveSub2APIAccountOpsClient(ctx context.Context, d *Deps) (*sub2api.Acco
 	if openChannelKeysSubDB != nil {
 		if subDB, err := openChannelKeysSubDB(ctx); err == nil {
 			if baseURL, adminKey, cfgErr := loadSub2APIAdminTestConfig(ctx, subDB, configPath); cfgErr == nil {
-				return sub2api.NewAccountOpsClientWithConfig(baseURL, adminKey, nil), nil
+				return baseURL, adminKey, true
 			}
 		}
 	}
 	uiURL, uiKey := currentSub2APIAdminCredentials()
 	if uiURL != "" && uiKey != "" {
-		return sub2api.NewAccountOpsClientWithConfig(uiURL, uiKey, nil), nil
+		return uiURL, uiKey, true
+	}
+	return "", "", false
+}
+
+func resolveSub2APIAccountOpsClient(ctx context.Context, d *Deps) (*sub2api.AccountOpsClient, error) {
+	if baseURL, adminKey, ok := resolveSub2APIAdminCredentials(ctx, d); ok {
+		return sub2api.NewAccountOpsClientWithConfig(baseURL, adminKey, nil), nil
 	}
 	return sub2api.NewAccountOpsClient(), nil
 }

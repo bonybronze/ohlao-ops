@@ -1,4 +1,4 @@
-import { dateTime, relativeTime, shortTime } from "@/lib/format"
+import { dateTime, relativeTime } from "@/lib/format"
 
 export const SHANGHAI_TIME_ZONE = "Asia/Shanghai"
 
@@ -17,7 +17,13 @@ const SHANGHAI_DEFAULT_TIME_FORMATTER = new Intl.DateTimeFormat("zh-CN", {
   hour12: false,
 })
 
-export { dateTime, relativeTime, shortTime }
+export { dateTime, relativeTime }
+
+export function isFutureTime(value?: string | null): boolean {
+  if (!value) return false
+  const time = new Date(value).getTime()
+  return Number.isFinite(time) && time > Date.now()
+}
 
 /** 返回上海时区（Asia/Shanghai）的 YYYY-MM-DD 日期字符串。 */
 export function shanghaiDate(offsetDays = 0, baseDate: Date = new Date()): string {

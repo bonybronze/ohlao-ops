@@ -1771,18 +1771,6 @@ func RunOHLaoAutopilotCycle(ctx context.Context, d *Deps, trigger string) (ohlao
 	return res, nil
 }
 
-// runRealCostSurgeBreaker retains its legacy entry point for the sample-hint scanner.
-func runRealCostSurgeBreaker(
-	ctx context.Context,
-	d *Deps,
-	subDB *sql.DB,
-	w sub2api.Writer,
-	policy OHLaoAutopilotPolicy,
-	canWrite bool,
-) (trippedCount int, pendingCount int) {
-	return runRealCostSurgeBreakerWithPrefetch(ctx, d, subDB, w, policy, canWrite, nil, nil)
-}
-
 func runRealCostSurgeBreakerWithPrefetch(
 	ctx context.Context,
 	d *Deps,

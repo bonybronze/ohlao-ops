@@ -4,8 +4,6 @@ package newapi
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -753,8 +751,8 @@ func (c *Client) GetAnnouncements(ctx context.Context, ch *connector.Channel, se
 		}
 		if err := json.Unmarshal(body, &status); err == nil {
 			for _, a := range status.Announcements {
-				publishedAt := parseAnnouncementTime(a.PublishDate, a.PublishedAt, a.CreatedAt)
-				updatedAt := parseAnnouncementTime(a.SourceUpdatedAt, a.UpdatedAt)
+				publishedAt := connector.ParseAnnouncementTime(a.PublishDate, a.PublishedAt, a.CreatedAt)
+				updatedAt := connector.ParseAnnouncementTime(a.SourceUpdatedAt, a.UpdatedAt)
 				items = append(items, connector.AnnouncementResult{
 					SourceKey:       newAPIAnnouncementSourceKey(a.ID, a.Title, a.Content, a.Type, a.PublishDate, a.PublishedAt, a.CreatedAt, a.UpdatedAt),
 					Title:           strings.TrimSpace(a.Title),
@@ -774,7 +772,7 @@ func (c *Client) GetAnnouncements(ctx context.Context, ch *connector.Channel, se
 			text := strings.TrimSpace(newAPIStringFromRaw(wrapped.Data))
 			if text != "" {
 				items = append(items, connector.AnnouncementResult{
-					SourceKey: hashAnnouncementKey("notice", text),
+					SourceKey: connector.HashAnnouncementKey("notice", text),
 					Title:     "公告",
 					Content:   text,
 					Type:      "notice",
@@ -1080,7 +1078,7 @@ func (c *Client) GetRechargeLedger(ctx context.Context, ch *connector.Channel, s
 
 	totalUSD := connector.ApplyRechargeMultiplier(c.quotaToUSD(totalQuota, quotaPerUnit), multiplier, ch.RechargeMultiplierMode)
 	return &connector.RechargeLedgerResult{
-		TotalCompletedAmount: round4(totalUSD),
+		TotalCompletedAmount: connector.Round4(totalUSD),
 		CompletedOrders:      completedOrders,
 		ObservedItems:        observedItems,
 		Source:               "newapi_topup_logs",
@@ -1130,8 +1128,8 @@ func (c *Client) GetUsagePageStatsForRange(ctx context.Context, ch *connector.Ch
 		}
 	}
 	return &connector.UsagePageStatsResult{
-		ActualCost: round4(actualUSD),
-		Cost:       round4(cost),
+		ActualCost: connector.Round4(actualUSD),
+		Cost:       connector.Round4(cost),
 		Requests:   requests,
 		SampledAt:  time.Now(),
 		SourceURL:  site + "/log",
@@ -1270,7 +1268,7 @@ func (c *Client) ListAPIKeys(ctx context.Context, ch *connector.Channel, session
 	if isNewAPIKeyOnly(session) {
 		return nil, fmt.Errorf("newapi key-only 模式不支持密钥列表 (%w)", connector.ErrUnsupported)
 	}
-	page, pageSize := normalizeAPIKeyPage(query.Page, query.PageSize)
+	page, pageSize := connector.NormalizeAPIKeyPage(query.Page, query.PageSize)
 	site := strings.TrimRight(ch.SiteURL, "/")
 	params := url.Values{}
 	params.Set("p", strconv.Itoa(page))
@@ -1339,7 +1337,7 @@ func (c *Client) ListAPIKeys(ctx context.Context, ch *connector.Channel, session
 		total = int64(len(items))
 	}
 	if raw.Pages <= 0 {
-		raw.Pages = pagesFromTotal(total, raw.PageSize)
+		raw.Pages = connector.PagesFromTotal(total, raw.PageSize)
 	}
 	return &connector.APIKeyPage{
 		Items:    items,
@@ -1406,7 +1404,7 @@ func (c *Client) CreateAPIKey(ctx context.Context, ch *connector.Channel, sessio
 		Name:               req.Name,
 		Status:             "active",
 		Group:              req.Group,
-		Quota:              round4(quotaUSD),
+		Quota:              connector.Round4(quotaUSD),
 		UnlimitedQuota:     valueOr(req.UnlimitedQuota, false),
 		ExpiredTime:        valueOr(req.ExpiredTime, int64(-1)),
 		ModelLimitsEnabled: valueOr(req.ModelLimitsEnabled, false),
@@ -1609,15 +1607,6 @@ func newAPIStringFromRaw(raw json.RawMessage) string {
 	return strings.TrimSpace(string(raw))
 }
 
-func firstNonEmpty(values ...string) string {
-	for _, value := range values {
-		if trimmed := strings.TrimSpace(value); trimmed != "" {
-			return trimmed
-		}
-	}
-	return ""
-}
-
 func (c *Client) getJSON(ctx context.Context, url string, session *connector.AuthSession) ([]byte, error) {
 	body, err := c.getRaw(ctx, url, session)
 	if err != nil {
@@ -1713,7 +1702,7 @@ func (c *Client) getRaw(ctx context.Context, url string, session *connector.Auth
 }
 
 func (c *Client) quotaToUSD(quota float64, quotaPerUnit float64) float64 {
-	return round4(quota / quotaPerUnit)
+	return connector.Round4(quota / quotaPerUnit)
 }
 
 func newAPIRechargeMultiplier(ch *connector.Channel, price float64) *float64 {
@@ -1747,10 +1736,6 @@ func (c *Client) QuotaCostFactor(ctx context.Context, ch *connector.Channel, ses
 	return connector.RechargeCostFactor(newAPIRechargeMultiplier(ch, *raw.Price), ch.RechargeMultiplierMode), nil
 }
 
-func round4(v float64) float64 {
-	return math.Round(v*10000) / 10000
-}
-
 func joinCookies(cookies []*http.Cookie) string {
 	if len(cookies) == 0 {
 		return ""
@@ -1760,45 +1745,6 @@ func joinCookies(cookies []*http.Cookie) string {
 		parts = append(parts, c.Name+"="+c.Value)
 	}
 	return strings.Join(parts, "; ")
-}
-
-func parseAnnouncementTime(values ...string) *time.Time {
-	for _, raw := range values {
-		raw = strings.TrimSpace(raw)
-		if raw == "" || raw == "0" {
-			continue
-		}
-		if t, ok := parseFlexibleTime(raw); ok {
-			return &t
-		}
-	}
-	return nil
-}
-
-func parseFlexibleTime(raw string) (time.Time, bool) {
-	if raw == "" {
-		return time.Time{}, false
-	}
-	layouts := []string{
-		time.RFC3339,
-		time.RFC3339Nano,
-		"2006-01-02 15:04:05",
-		"2006-01-02 15:04",
-	}
-	for _, layout := range layouts {
-		if t, err := time.Parse(layout, raw); err == nil {
-			return t, true
-		}
-	}
-	if n, err := strconv.ParseInt(raw, 10, 64); err == nil {
-		switch {
-		case n > 1e12:
-			return time.UnixMilli(n), true
-		case n > 1e9:
-			return time.Unix(n, 0), true
-		}
-	}
-	return time.Time{}, false
 }
 
 func newAPIAnnouncementSourceKey(id any, parts ...string) string {
@@ -1819,16 +1765,7 @@ func newAPIAnnouncementSourceKey(id any, parts ...string) string {
 			}
 		}
 	}
-	return hashAnnouncementKey(parts...)
-}
-
-func hashAnnouncementKey(parts ...string) string {
-	h := sha256.New()
-	for _, p := range parts {
-		h.Write([]byte(strings.TrimSpace(p)))
-		h.Write([]byte{0})
-	}
-	return "hash:" + hex.EncodeToString(h.Sum(nil))
+	return connector.HashAnnouncementKey(parts...)
 }
 
 func dedupeAnnouncements(items []connector.AnnouncementResult) []connector.AnnouncementResult {
@@ -1840,7 +1777,7 @@ func dedupeAnnouncements(items []connector.AnnouncementResult) []connector.Annou
 	for _, item := range items {
 		key := strings.TrimSpace(item.SourceKey)
 		if key == "" {
-			key = hashAnnouncementKey(item.Title, item.Content, item.Type, item.Link)
+			key = connector.HashAnnouncementKey(item.Title, item.Content, item.Type, item.Link)
 		}
 		if _, ok := seen[key]; ok {
 			continue
@@ -1934,10 +1871,6 @@ func normalizeNewAPIMaskedKey(raw string) (masked string, prefix string) {
 	return s, prefix
 }
 
-func (t newAPIToken) toConnector() connector.APIKey {
-	return t.toConnectorWithUnit(500000)
-}
-
 func (t newAPIToken) toConnectorWithUnit(quotaPerUnit float64) connector.APIKey {
 	if quotaPerUnit <= 0 {
 		quotaPerUnit = 500000
@@ -1970,9 +1903,9 @@ func (t newAPIToken) toConnectorWithUnit(quotaPerUnit float64) connector.APIKey 
 	// 统一转换为与 Sub2API 对齐的 USD 总额/已用口径：
 	// NewAPI remain_quota 为剩余额度、used_quota 为已用额度（原始单位为 quota_per_unit，默认 500000=$1）。
 	// 总额 = (remain + used) / unit，已用 = used / unit，从而 Remain = Quota - QuotaUsed = remain / unit。
-	remainUSD := float64(maxInt64(t.RemainQuota, 0)) / quotaPerUnit
-	usedUSD := float64(maxInt64(t.UsedQuota, 0)) / quotaPerUnit
-	totalUSD := round4(remainUSD + usedUSD)
+	remainUSD := float64(max(t.RemainQuota, 0)) / quotaPerUnit
+	usedUSD := float64(max(t.UsedQuota, 0)) / quotaPerUnit
+	totalUSD := connector.Round4(remainUSD + usedUSD)
 	if t.UnlimitedQuota {
 		totalUSD = 0
 	}
@@ -1985,7 +1918,7 @@ func (t newAPIToken) toConnectorWithUnit(quotaPerUnit float64) connector.APIKey 
 		Status:             newAPITokenStatusToString(t.Status),
 		Group:              t.Group,
 		Quota:              totalUSD,
-		QuotaUsed:          round4(usedUSD),
+		QuotaUsed:          connector.Round4(usedUSD),
 		UnlimitedQuota:     t.UnlimitedQuota,
 		ExpiredTime:        t.ExpiredTime,
 		CreatedAt:          createdAt,
@@ -1995,13 +1928,6 @@ func (t newAPIToken) toConnectorWithUnit(quotaPerUnit float64) connector.APIKey 
 		ModelLimits:        t.ModelLimits,
 		CrossGroupRetry:    t.CrossGroupRetry,
 	}
-}
-
-func maxInt64(a, b int64) int64 {
-	if a > b {
-		return a
-	}
-	return b
 }
 
 func buildNewAPICreateTokenWithUnit(req connector.APIKeyCreateRequest, quotaPerUnit float64) map[string]any {
@@ -2156,30 +2082,6 @@ func newAPITokenStatusFromString(status string) int {
 	}
 }
 
-func normalizeAPIKeyPage(page, pageSize int) (int, int) {
-	if page < 1 {
-		page = 1
-	}
-	if pageSize < 1 {
-		pageSize = 20
-	}
-	if pageSize > 100 {
-		pageSize = 100
-	}
-	return page, pageSize
-}
-
-func pagesFromTotal(total int64, pageSize int) int {
-	if pageSize <= 0 {
-		pageSize = 20
-	}
-	pages := int(math.Ceil(float64(total) / float64(pageSize)))
-	if pages < 1 {
-		return 1
-	}
-	return pages
-}
-
 func (c *Client) fetchNewAPIKeyUsageUSD(ctx context.Context, site string, session *connector.AuthSession, start, end time.Time) (float64, error) {
 	u := site + "/v1/dashboard/billing/usage?start_date=" + start.Format("2006-01-02") + "&end_date=" + end.Format("2006-01-02")
 	body, err := c.getRaw(ctx, u, session)
@@ -2193,7 +2095,7 @@ func (c *Client) fetchNewAPIKeyUsageUSD(ctx context.Context, site string, sessio
 		return 0, fmt.Errorf("newapi billing usage decode: %w", err)
 	}
 	// NewAPI OpenAI-compatible billing usage returns total_usage in US cents.
-	return round4(payload.TotalUsage / 100.0), nil
+	return connector.Round4(payload.TotalUsage / 100.0), nil
 }
 
 func valueOr[T any](ptr *T, fallback T) T {

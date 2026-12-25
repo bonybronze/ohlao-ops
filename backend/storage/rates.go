@@ -312,56 +312,6 @@ func (r *Rates) AppendCost(s *CostSnapshot) error {
 	return r.db.Create(s).Error
 }
 
-// TotalCostDelta returns the positive cumulative-cost increments inside a
-// local business-day window. It is independent of the upstream's own
-// "today" reset timezone.
-func (r *Rates) TotalCostDelta(channelID uint, start, end time.Time) (float64, bool, error) {
-	if r == nil || r.db == nil || channelID == 0 || !end.After(start) {
-		return 0, false, nil
-	}
-
-	var baseline CostSnapshot
-	err := r.db.
-		Where("channel_id = ? AND sampled_at < ? AND total_cost IS NOT NULL", channelID, start).
-		Order("sampled_at DESC, id DESC").
-		First(&baseline).Error
-	if err == gorm.ErrRecordNotFound {
-		return 0, false, nil
-	}
-	if err != nil {
-		return 0, false, err
-	}
-	if baseline.TotalCost == nil {
-		return 0, false, nil
-	}
-
-	var rows []CostSnapshot
-	if err := r.db.
-		Where("channel_id = ? AND sampled_at >= ? AND sampled_at < ? AND total_cost IS NOT NULL", channelID, start, end).
-		Order("sampled_at ASC, id ASC").
-		Find(&rows).Error; err != nil {
-		return 0, false, err
-	}
-	if len(rows) == 0 {
-		return 0, false, nil
-	}
-
-	const epsilon = 0.0000001
-	previous := *baseline.TotalCost
-	total := 0.0
-	for _, row := range rows {
-		if row.TotalCost == nil {
-			continue
-		}
-		current := *row.TotalCost
-		if delta := current - previous; delta > epsilon {
-			total += delta
-		}
-		previous = current
-	}
-	return total, true, nil
-}
-
 // TodayCostDelta sums every positive segment of the upstream day counter.
 // Recharge and upstream reset events may move the counter backwards; the next
 // positive segment still belongs to the same local business day.

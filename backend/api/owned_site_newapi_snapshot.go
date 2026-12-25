@@ -1029,10 +1029,6 @@ func startOfShanghaiDay(now time.Time) time.Time {
 	return time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, loc)
 }
 
-func quotaToCurrency(quota int64) float64 {
-	return quotaToCurrencyWithUnit(quota, newAPIQuotaPerUnit)
-}
-
 func quotaToCurrencyWithUnit(quota int64, quotaPerUnit float64) float64 {
 	if quotaPerUnit <= 0 {
 		quotaPerUnit = newAPIQuotaPerUnit

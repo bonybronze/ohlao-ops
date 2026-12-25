@@ -534,10 +534,8 @@ const (
 )
 
 type UpstreamConfig struct {
-	TimeoutSeconds                 int    `mapstructure:"timeoutSeconds" yaml:"timeoutSeconds" json:"timeoutSeconds"`
-	UserAgent                      string `mapstructure:"userAgent" yaml:"userAgent" json:"userAgent"`
-	MultiInstanceMonitoringEnabled bool   `mapstructure:"multiInstanceMonitoringEnabled" yaml:"multiInstanceMonitoringEnabled" json:"multiInstanceMonitoringEnabled"`
-	CollectorRequireSecureLink     bool   `mapstructure:"collectorRequireSecureLink" yaml:"collectorRequireSecureLink" json:"collectorRequireSecureLink"`
+	TimeoutSeconds int    `mapstructure:"timeoutSeconds" yaml:"timeoutSeconds" json:"timeoutSeconds"`
+	UserAgent      string `mapstructure:"userAgent" yaml:"userAgent" json:"userAgent"`
 }
 
 // InstancesConfig stores credentials that belong to a platform instance rather
@@ -919,8 +917,6 @@ func setDefaults(v *viper.Viper) {
 
 	v.SetDefault("upstream.timeoutSeconds", DefaultUpstreamTimeoutSeconds)
 	v.SetDefault("upstream.userAgent", DefaultUpstreamUserAgent)
-	v.SetDefault("upstream.multiInstanceMonitoringEnabled", false)
-	v.SetDefault("upstream.collectorRequireSecureLink", true)
 
 	v.SetDefault("backup.objectLine", DefaultBackupObjectLine)
 	v.SetDefault("backup.remote.enabled", false)

@@ -12,7 +12,6 @@ package connector
 import (
 	"context"
 	"fmt"
-	"math"
 	"net"
 	"net/http"
 	"net/url"
@@ -75,9 +74,9 @@ func ApplyRechargeMultiplier(value float64, multiplier *float64, mode string) fl
 		return value
 	}
 	if NormalizeRechargeMultiplierMode(mode) == RechargeMultiplierModeMultiply {
-		return round4(value * *multiplier)
+		return Round4(value * *multiplier)
 	}
-	return round4(value / *multiplier)
+	return Round4(value / *multiplier)
 }
 
 // QuotaCostFactorProvider uses the same conversion as balance/usage collection.
@@ -94,10 +93,6 @@ func RechargeCostFactor(multiplier *float64, mode string) float64 {
 		return *multiplier
 	}
 	return 1 / *multiplier
-}
-
-func round4(value float64) float64 {
-	return math.Round(value*10000) / 10000
 }
 
 // AuthSession 登录后产生的会话凭据。明文，由 channel 层负责加密落库。
@@ -529,12 +524,6 @@ type CostRangeGetter interface {
 	GetCostForRange(ctx context.Context, channel *Channel, session *AuthSession, start, end time.Time) (*CostRangeResult, error)
 }
 
-// UsageRecordGetter exposes the raw usage-record page for immutable daily
-// capture and read-only reconciliation.
-type UsageRecordGetter interface {
-	GetUsageRecordsForRange(ctx context.Context, channel *Channel, session *AuthSession, start, end time.Time) (*UsageRecordResult, error)
-}
-
 // UsageRecordCollector delivers validated pages for durable, idempotent capture.
 type UsageRecordCollector interface {
 	CollectUsageRecordsForRange(context.Context, *Channel, *AuthSession, time.Time, time.Time, func([]UsageRecord) error) error
@@ -625,7 +614,7 @@ var (
 )
 
 // PooledTransport returns the shared connection-pooled Transport for upstream connectors.
-// Callers that mutate per-client fields (such as Proxy) must use ClonePooledTransport.
+// Callers needing per-proxy routing should use PooledProxyTransport.
 func PooledTransport() *http.Transport {
 	pooledTransportOnce.Do(func() {
 		var t *http.Transport
@@ -649,11 +638,6 @@ func PooledTransport() *http.Transport {
 		pooledTransport = t
 	})
 	return pooledTransport
-}
-
-// ClonePooledTransport returns a fresh transport copy safe for per-instance proxy configuration.
-func ClonePooledTransport() *http.Transport {
-	return PooledTransport().Clone()
 }
 
 type cachedProxyTransport struct {

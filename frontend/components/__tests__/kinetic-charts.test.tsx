@@ -4,8 +4,6 @@ import {
   RollingNumber,
   UiKineticRing,
   UiLiveSpreadChart,
-  UiMagneticWaffle,
-  UiTactileDumbbell,
   UiWaterfallBridge,
   monotoneBezierPath,
 } from "@/components/charts/kinetic"
@@ -70,52 +68,6 @@ describe("Kinetic visualization component suite", () => {
     expect(screen.getByText("资金与成本趋势")).toBeInTheDocument()
   })
 
-  it("renders UiTactileDumbbell with inverted highlighting and click-to-pin attribution", () => {
-    render(
-      <UiTactileDumbbell
-        title="今日渠道收支对比"
-        rows={[
-          {
-            id: "madou",
-            name: "麻豆 Sub2API",
-            primary: 65,
-            secondary: 45,
-            profitRate: 20 / 65,
-            detailNote: "主力盈利通道",
-            detailMeta: "1,200 请求",
-          },
-          {
-            id: "six",
-            name: "SIX Relay",
-            primary: 35,
-            secondary: 42,
-            profitRate: -7 / 35,
-            detailNote: "成本高于计费导致倒挂",
-            detailMeta: "800 请求",
-          },
-        ]}
-      />,
-    )
-
-    // 静息提示态 -> 悬停倒挂渠道 -> 点击锁定盈利渠道（底部归因条固定 h-9 零跳动）
-    const detailBar = document.querySelector('[data-slot="dumbbell-detail-bar"]') as HTMLElement
-    expect(detailBar).toBeInTheDocument()
-    expect(detailBar.className).toContain("h-11")
-    expect(detailBar.className).toContain("flex-nowrap")
-    expect(screen.getByText(/悬停或点击任意渠道行/)).toBeInTheDocument()
-
-    const sixRow = screen.getByText("SIX Relay").closest('[role="button"]')!
-    fireEvent.pointerEnter(sixRow)
-    expect(screen.getByText("成本高于计费导致倒挂")).toBeInTheDocument()
-    expect((document.querySelector('[data-slot="dumbbell-detail-bar"]') as HTMLElement).className).toContain("h-11")
-
-    const madouRow = screen.getByText("麻豆 Sub2API").closest('[role="button"]')!
-    fireEvent.pointerEnter(madouRow)
-    fireEvent.click(madouRow)
-    expect(madouRow).toHaveAttribute("data-pinned", "true")
-    expect(screen.getByText("主力盈利通道")).toBeInTheDocument()
-  })
-
   it("renders UiKineticRing and switches center readout on legend hover", () => {
     render(
       <UiKineticRing
@@ -134,27 +86,6 @@ describe("Kinetic visualization component suite", () => {
 
     fireEvent.pointerEnter(screen.getByText("渠道采购成本").closest("li")!)
     expect(screen.getAllByText("75.0%").length).toBeGreaterThanOrEqual(1)
-  })
-
-  it("renders UiMagneticWaffle with exact 100 cells and supports click category lock", () => {
-    render(
-      <UiMagneticWaffle
-        title="今日用量分布"
-        highlightLabel="管理员占比"
-        highlightValue="14.0%"
-        categories={[
-          { name: "客户按量扣费", value: 86, color: "var(--foreground)" },
-          { name: "管理员用量", value: 14, color: "var(--chart-3)" },
-        ]}
-      />,
-    )
-
-    const grid = screen.getByRole("group", { name: /100 格占比矩阵/ })
-    expect(grid.querySelectorAll("button")).toHaveLength(100)
-
-    const adminBtn = screen.getByRole("button", { name: /管理员用量.*14\.0%/ })
-    fireEvent.click(adminBtn)
-    expect(adminBtn).toHaveAttribute("aria-pressed", "true")
   })
 
   it("renders UiWaterfallBridge across $0 waterline cleanly when toggling active steps", () => {

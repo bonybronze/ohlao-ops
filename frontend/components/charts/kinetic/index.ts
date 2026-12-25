@@ -17,23 +17,17 @@ export {
   type UiLiveSpreadChartProps,
 } from "./live-spread-chart"
 export {
-  UiTactileDumbbell,
-  type DumbbellRowDatum,
-  type UiTactileDumbbellProps,
-} from "./tactile-dumbbell"
-export {
   UiKineticRing,
   type KineticRingSlice,
   type UiKineticRingProps,
 } from "./kinetic-ring"
 export {
-  UiMagneticWaffle,
-  type MagneticWaffleCategory,
-  type UiMagneticWaffleProps,
-} from "./magnetic-waffle"
-export {
   UiWaterfallBridge,
   type UiWaterfallBridgeProps,
   type WaterfallStepInput,
 } from "./waterfall-bridge"
-export { UiShareBar, type UiShareBarProps } from "./share-bar"
+export {
+  UiShareBar,
+  type MagneticWaffleCategory,
+  type UiShareBarProps,
+} from "./share-bar"

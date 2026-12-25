@@ -3,7 +3,7 @@
 import { memo } from "react"
 import { Activity, AlertTriangle, ArrowRight, CircleAlert, Clock3, Server } from "lucide-react"
 import { Link } from "react-router-dom"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card } from "@/components/ui/card"
 import type { OHLaoSchedulerAccount } from "@/lib/api-types"
 import { accountErrorRatePercent } from "@/features/dashboard/workbench-alerts-center"
 

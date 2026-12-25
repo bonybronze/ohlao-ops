@@ -3,8 +3,6 @@ import { shanghaiDate, shanghaiMonth } from "@/lib/date"
 export type AnalysisRangeKey = "today" | "7d" | "month" | "last_month" | "custom"
 export type HistoryAnalysisRangeKey = Exclude<AnalysisRangeKey, "today">
 
-export { shanghaiDate, shanghaiMonth }
-
 export function buildClosureQuery(range: HistoryAnalysisRangeKey, customStart: string, customEnd: string) {
   const params = new URLSearchParams({ include_details: "false" })
   if (range === "7d") {

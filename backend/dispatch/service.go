@@ -627,7 +627,7 @@ func confirmEvaluation(cfg config.AdaptiveDispatchConfig, row *storage.AdaptiveD
 	}
 	if now.Before(row.CandidateSince.Add(time.Duration(cfg.ConfirmationSeconds) * time.Second)) {
 		remaining := int(row.CandidateSince.Add(time.Duration(cfg.ConfirmationSeconds) * time.Second).Sub(now).Round(time.Second).Seconds())
-		return Evaluation{State: current, Reason: fmt.Sprintf("candidate %s; %ds remaining", next.State, maxInt(remaining, 0))}
+		return Evaluation{State: current, Reason: fmt.Sprintf("candidate %s; %ds remaining", next.State, max(remaining, 0))}
 	}
 	row.CandidateState = ""
 	row.CandidateSince = nil
@@ -1147,7 +1147,7 @@ func loadMetrics(ctx context.Context, conn *sql.Conn, accounts []accountSnapshot
 	if err != nil {
 		return nil, err
 	}
-	errorLookbackSec := maxInt(900, shortWindowSec)
+	errorLookbackSec := max(900, shortWindowSec)
 	errorsByAccount, err := loadErrorMetrics(ctx, conn, ids, errorLookbackSec)
 	if err != nil {
 		return nil, err
@@ -1640,13 +1640,6 @@ func valueTime(t *time.Time) time.Time {
 		return time.Time{}
 	}
 	return *t
-}
-
-func maxInt(a, b int) int {
-	if a > b {
-		return a
-	}
-	return b
 }
 
 func loadOpenAIWeightedLBEnabled(ctx context.Context, conn *sql.Conn) bool {

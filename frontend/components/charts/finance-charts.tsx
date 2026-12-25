@@ -9,8 +9,6 @@ import {
 import {
   UiKineticRing,
   UiLiveSpreadChart,
-  UiTactileDumbbell,
-  type DumbbellRowDatum,
   type LiveSpreadPoint,
 } from "@/components/charts/kinetic"
 import { money } from "@/lib/format"

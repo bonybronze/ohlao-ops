@@ -13,7 +13,6 @@
 package thirdpartyrelay
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -95,11 +94,7 @@ func apiBase(ch *connector.Channel) (string, error) {
 }
 
 func rejectHTML(body []byte) error {
-	trimmed := bytes.TrimSpace(bytes.TrimPrefix(body, []byte("\xef\xbb\xbf")))
-	if len(trimmed) > 0 && trimmed[0] == '<' {
-		return errors.New("当前地址返回了网页而非第三方 Open API 数据，请确认填写 API 接口地址")
-	}
-	return nil
+	return connector.RejectHTML(body, "当前地址返回了网页而非第三方 Open API 数据，请确认填写 API 接口地址")
 }
 
 func (c *Client) requestJSON(ctx context.Context, method, endpoint, bearer string, payload any, extraHeaders map[string]string) ([]byte, error) {
@@ -547,7 +542,7 @@ func buildModelFromPricingGroup(
 	}
 
 	method := strings.TrimSpace(g.BillingMethod)
-	billingMode := "per_request"
+	var billingMode string
 	billingExpr := ""
 	var inputPrice, outputPrice, perReqPrice, modelPrice float64
 

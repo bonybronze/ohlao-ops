@@ -208,7 +208,7 @@ func (c *newAPIAdminClient) saveGroupRatiosOption(ctx context.Context, ratios ma
 }
 
 func getOwnedSiteNewAPIChannelDetail(c *gin.Context, d *Deps) {
-	site, cred, ok := requireOwnedSiteNewAPIAccess(c, d, false)
+	site, cred, ok := requireOwnedSiteNewAPIAccess(c, d)
 	if !ok {
 		return
 	}
@@ -427,7 +427,7 @@ func batchActionOwnedSiteNewAPIChannels(c *gin.Context, d *Deps) {
 }
 
 func getOwnedSiteNewAPIGroupRatios(c *gin.Context, d *Deps) {
-	site, cred, ok := requireOwnedSiteNewAPIAccess(c, d, false)
+	site, cred, ok := requireOwnedSiteNewAPIAccess(c, d)
 	if !ok {
 		return
 	}
@@ -448,7 +448,6 @@ func getOwnedSiteNewAPIGroupRatios(c *gin.Context, d *Deps) {
 		client := newNewAPIAdminClient(site.ID, cred, sharedOutboundClient(15*time.Second))
 		if m, okAPI := loadNewAPIGroupRatiosFromAPI(ctx, client); okAPI {
 			ratios = m
-			loaded = true
 		}
 	}
 	if ratios == nil {
@@ -503,10 +502,7 @@ func updateOwnedSiteNewAPIGroupRatios(c *gin.Context, d *Deps) {
 	}})
 }
 
-func requireOwnedSiteNewAPIAccess(c *gin.Context, d *Deps, writeRequired bool) (*storage.OwnedSite, newAPISiteCredential, bool) {
-	if writeRequired {
-		return requireWritableNewAPISite(c, d)
-	}
+func requireOwnedSiteNewAPIAccess(c *gin.Context, d *Deps) (*storage.OwnedSite, newAPISiteCredential, bool) {
 	id, err := parseUintParam(c, "id")
 	if err != nil {
 		fail(c, http.StatusBadRequest, err)

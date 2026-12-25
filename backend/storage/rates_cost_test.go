@@ -26,49 +26,6 @@ func openRatesCostTestDB(t *testing.T) *Rates {
 	return NewRates(db)
 }
 
-func TestTotalCostDeltaUsesBeijingDayInsteadOfUpstreamReset(t *testing.T) {
-	rates := openRatesCostTestDB(t)
-	loc := time.FixedZone("Asia/Shanghai", 8*60*60)
-	start := time.Date(2026, 7, 15, 0, 0, 0, 0, loc)
-	end := start.AddDate(0, 0, 1)
-
-	appendCost := func(at time.Time, today, total float64) {
-		t.Helper()
-		if err := rates.AppendCost(&CostSnapshot{ChannelID: 2, TodayCost: today, TotalCost: &total, SampledAt: at}); err != nil {
-			t.Fatalf("append cost: %v", err)
-		}
-	}
-	appendCost(start.Add(-15*time.Minute), 14.9, 455.0)
-	appendCost(start.Add(15*time.Minute), 14.95, 455.05)
-	appendCost(start.Add(5*time.Hour+45*time.Minute), 15.0, 455.10)
-	appendCost(start.Add(6*time.Hour), 0, 455.12)
-	appendCost(start.Add(12*time.Hour), 2.8, 457.90)
-
-	got, ok, err := rates.TotalCostDelta(2, start, end)
-	if err != nil {
-		t.Fatalf("total cost delta: %v", err)
-	}
-	if !ok {
-		t.Fatal("expected a complete cumulative-cost window")
-	}
-	if got < 2.899999 || got > 2.900001 {
-		t.Fatalf("cost = %.6f, want 2.9", got)
-	}
-}
-
-func TestTotalCostDeltaRequiresBaseline(t *testing.T) {
-	rates := openRatesCostTestDB(t)
-	loc := time.FixedZone("Asia/Shanghai", 8*60*60)
-	start := time.Date(2026, 7, 15, 0, 0, 0, 0, loc)
-	total := 10.0
-	if err := rates.AppendCost(&CostSnapshot{ChannelID: 3, TodayCost: 10, TotalCost: &total, SampledAt: start.Add(time.Hour)}); err != nil {
-		t.Fatalf("append cost: %v", err)
-	}
-	if _, ok, err := rates.TotalCostDelta(3, start, start.AddDate(0, 0, 1)); err != nil || ok {
-		t.Fatalf("missing baseline result: ok=%v err=%v", ok, err)
-	}
-}
-
 func TestTodayCostDeltaSumsSegmentsAcrossRechargeReset(t *testing.T) {
 	rates := openRatesCostTestDB(t)
 	loc := time.FixedZone("Asia/Shanghai", 8*60*60)

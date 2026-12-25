@@ -817,7 +817,7 @@ describe('RefreshProvider context splitting, scroll throttling, and GPU composit
     expect(globalsCss).toMatch(/\.ops-shell\s*\{[^}]*background-image:\s*none;/s)
     expect(globalsCss).not.toMatch(/^\s*\.ops-shell\s*\{[^}]*radial-gradient/m)
     expect(globalsCss).not.toMatch(/^\s*\.ops-workspace-scroll\s*\{[^}]*background:\s*transparent/m)
-    expect(globalsCss).toMatch(/\[data-ui-design='liquid-glass'\]\s+\.ops-workspace-sidebar\s+\[data-slot="sidebar-inner"\][^}]*(?!backdrop-filter)[^}]*\}/s)
+    expect(globalsCss).toMatch(/\[data-ui-design='glass'\]\s+\.ops-workspace-sidebar\s+\[data-slot="sidebar-inner"\][^}]*(?!backdrop-filter)[^}]*\}/s)
     expect(globalsCss).not.toMatch(/^\s*\.ops-workspace-sidebar\s+\[data-slot="sidebar-inner"\]\s*\{[^}]*backdrop-filter/m)
     expect(globalsCss).not.toMatch(/^\s*\.ops-workspace-header\s*\{[^}]*backdrop-filter/m)
     expect(globalsCss).toMatch(/\.ops-cv-card\s*\{[^}]*content-visibility:\s*auto;/s)

@@ -1034,14 +1034,6 @@ func decideOHLaoRateGuardAction(assignmentExists bool, guardPaused bool, state *
 	return ohlaoRateGuardActionNone
 }
 
-// Legacy versions globally paused accounts. Convert only fully observed guard
-// pauses after their group-level records have been reconciled; manual pauses
-// and partially unknown accounts remain untouched.
-func migrateOHLaoLegacyRateGuardPauses(ctx context.Context, db *sql.DB, writer sub2api.Writer, states map[ohlaoRateGuardGroupKey]*ohlaoRateGuardGroupState) error {
-	_, err := migrateOHLaoLegacyRateGuardPausesBatch(ctx, db, writer, states, 0)
-	return err
-}
-
 type ohlaoRateGuardLegacyBatchResult struct {
 	Candidate int
 	Attempted int

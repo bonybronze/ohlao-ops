@@ -54,7 +54,6 @@ export function ExternalCostsDrawer({
   const [amount, setAmount] = useState("")
   const [note, setNote] = useState("")
   const [submitting, setSubmitting] = useState(false)
-  const [deletingID, setDeletingID] = useState<number | null>(null)
 
   const items = query.data?.items ?? []
   const total = query.data?.total ?? 0
@@ -199,7 +198,6 @@ export function ExternalCostsDrawer({
                         variant="ghost"
                         size="icon"
                         className="size-7 text-muted-foreground hover:text-danger"
-                        disabled={deletingID != null}
                         aria-label={`删除 ${item.label || item.cost_date}`}
                         onClick={() => void handleDelete(item)}
                       >

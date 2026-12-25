@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"math"
-	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -249,13 +248,13 @@ func computeOHLaoGroupQuotaSummaries(
 	channelIDByHost := map[string]uint{}
 	for _, ch := range channels {
 		channelByID[ch.ID] = ch
-		if h := normalizeQuotaURLHost(ch.SiteURL); h != "" {
+		if h := normalizeAIAdvisorURLHost(ch.SiteURL); h != "" {
 			if _, exists := channelIDByHost[h]; !exists {
 				channelIDByHost[h] = ch.ID
 			}
 		}
 		for _, alias := range storage.DecodeChannelURLAliases(ch.URLAliasesJSON) {
-			if h := normalizeQuotaURLHost(alias); h != "" {
+			if h := normalizeAIAdvisorURLHost(alias); h != "" {
 				if _, exists := channelIDByHost[h]; !exists {
 					channelIDByHost[h] = ch.ID
 				}
@@ -383,7 +382,7 @@ func matchAccountChannelID(
 					}
 				}
 				if siteRaw, has := binding["site_url"]; has {
-					if h := normalizeQuotaURLHost(toString(siteRaw)); h != "" {
+					if h := normalizeAIAdvisorURLHost(toString(siteRaw)); h != "" {
 						if cid, ok := channelIDByHost[h]; ok {
 							return cid
 						}
@@ -399,27 +398,12 @@ func matchAccountChannelID(
 			}
 		}
 	}
-	if h := normalizeQuotaURLHost(acc.BaseURL); h != "" {
+	if h := normalizeAIAdvisorURLHost(acc.BaseURL); h != "" {
 		if cid, ok := channelIDByHost[h]; ok {
 			return cid
 		}
 	}
 	return 0
-}
-
-func normalizeQuotaURLHost(raw string) string {
-	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" || trimmed == "<nil>" {
-		return ""
-	}
-	if !strings.Contains(trimmed, "://") {
-		trimmed = "https://" + trimmed
-	}
-	u, err := url.Parse(trimmed)
-	if err != nil {
-		return ""
-	}
-	return strings.ToLower(strings.TrimSpace(u.Host))
 }
 
 func toString(v any) string {

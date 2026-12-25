@@ -13,6 +13,8 @@ web/dist/*
 data/
 output/
 test-results/
+cpu-guard/
+.playwright-cli/
 .env
 .env.*
 !.env.example
