@@ -75,7 +75,7 @@ func guardInstanceWrites(d *Deps) gin.HandlerFunc {
 			return
 		}
 		path := c.FullPath()
-		for _, part := range []string{"/ohlao/scheduler/", "/ohlao/auto-pricing/", "/ohlao/groups/", "/ohlao/autopilot/", "/ohlao/key-hub/keys/", "/ohlao/key-hub/sync-models", "/ohlao/security/", "/ohlao/daily-accounting", "/ohlao/business-", "/ohlao/channel-profit-reconciliations"} {
+		for _, part := range []string{"/ohlao/scheduler/", "/ohlao/auto-pricing/", "/ohlao/groups/", "/ohlao/autopilot/", "/ohlao/key-hub/keys/", "/ohlao/key-hub/sync-models", "/ohlao/upstream-models/pricing-sync/", "/ohlao/security/", "/ohlao/daily-accounting", "/ohlao/business-", "/ohlao/channel-profit-reconciliations"} {
 			if strings.Contains(path, part) || strings.HasSuffix(path, "/ohlao/groups") {
 				if !allowSub2Target(c, d) {
 					c.Abort()

@@ -26,6 +26,8 @@ func registerUpstreamModels(g *gin.RouterGroup, d *Deps) {
 	g.GET("/ohlao/upstream-models/aggregated", func(c *gin.Context) { ohlaoListAggregatedUpstreamModels(c, d) })
 	g.GET("/ohlao/upstream-models/changes", func(c *gin.Context) { ohlaoListUpstreamModelChanges(c, d) })
 	g.GET("/ohlao/upstream-models/groups", func(c *gin.Context) { ohlaoUpstreamModelGroups(c, d) })
+	g.POST("/ohlao/upstream-models/pricing-sync/preview", func(c *gin.Context) { ohlaoPreviewModelPricingSync(c, d) })
+	g.POST("/ohlao/upstream-models/pricing-sync/apply", func(c *gin.Context) { ohlaoApplyModelPricingSync(c, d) })
 }
 
 type upstreamModelSyncItem struct {

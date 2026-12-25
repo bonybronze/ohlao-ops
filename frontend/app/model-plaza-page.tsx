@@ -41,10 +41,16 @@ import {
 } from "@/components/ui/select"
 import { EmptyState, ErrorAlert, PageLoading } from "@/components/ui/state-feedback"
 import type { MediaPricingSource } from "@/components/model-plaza/media-pricing-calculator-dialog"
+import type { ModelPricingSyncSource } from "@/components/model-plaza/model-pricing-sync-dialog"
 
 const MediaPricingCalculatorDialog = lazy(() =>
   import("@/components/model-plaza/media-pricing-calculator-dialog").then((m) => ({
     default: m.MediaPricingCalculatorDialog,
+  })),
+)
+const ModelPricingSyncDialog = lazy(() =>
+  import("@/components/model-plaza/model-pricing-sync-dialog").then((m) => ({
+    default: m.ModelPricingSyncDialog,
   })),
 )
 import {
@@ -194,6 +200,26 @@ export function ModelPlazaPage() {
     setCalculatorRow(offer ?? null)
     setCalculatorOpen(true)
   }, [])
+  const [pricingSyncOpen, setPricingSyncOpen] = useState(false)
+  const [pricingSyncSource, setPricingSyncSource] = useState<ModelPricingSyncSource | null>(null)
+  const openPricingSync = useCallback(
+    (offer?: EnrichedUpstreamModelOffer) => {
+      if (offer) {
+        setPricingSyncSource({
+          channelId: offer.ChannelID,
+          upstreamGroup: offer.GroupName,
+          modelName: offer.ModelName,
+        })
+      } else {
+        setPricingSyncSource({
+          channelId: channelID || undefined,
+          upstreamGroup: group || undefined,
+        })
+      }
+      setPricingSyncOpen(true)
+    },
+    [channelID, group],
+  )
 
   const loadGroups = useCallback(async () => {
     groupsAbortRef.current?.abort()
@@ -829,6 +855,19 @@ export function ModelPlazaPage() {
         refreshing={loading}
         actions={
           <>
+            {sub2Enabled ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-8 gap-1.5 ops-radius text-xs"
+                onClick={() => openPricingSync()}
+                disabled={groups.length === 0}
+              >
+                <SlidersHorizontal className="size-3.5" />
+                同步基准价
+              </Button>
+            ) : null}
             <Button
               type="button"
               variant="outline"
@@ -1398,6 +1437,7 @@ export function ModelPlazaPage() {
                   expandedKeys={expandedKeys}
                   onToggleExpand={toggleExpand}
                   onOpenCalculator={openCalculator}
+                  onOpenPricingSync={openPricingSync}
                   isMainInstance={isMainInstance}
                   sub2Enabled={sub2Enabled}
                 />
@@ -1435,6 +1475,7 @@ export function ModelPlazaPage() {
                 <DetailOffersTable
                   items={detailRows}
                   onOpenCalculator={openCalculator}
+                  onOpenPricingSync={openPricingSync}
                   isMainInstance={isMainInstance}
                   sub2Enabled={sub2Enabled}
                 />
@@ -1502,6 +1543,17 @@ export function ModelPlazaPage() {
             initialChannelId={channelID}
             initialGroup={group}
             initialKeyword={keyword}
+          />
+        </Suspense>
+      ) : null}
+      {pricingSyncOpen ? (
+        <Suspense fallback={null}>
+          <ModelPricingSyncDialog
+            open={pricingSyncOpen}
+            onOpenChange={setPricingSyncOpen}
+            groups={groups}
+            source={pricingSyncSource}
+            onApplied={() => void handleRefreshAll()}
           />
         </Suspense>
       ) : null}

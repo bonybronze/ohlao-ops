@@ -1454,7 +1454,7 @@ const DEMO_SYSTEM_CONFIG_RESPONSE: SystemConfigResponse = {
     },
     upstream: {
       timeoutSeconds: 20,
-      userAgent: "OPS/2.5.14",
+      userAgent: "OPS/2.6.0",
       multiInstanceMonitoringEnabled: true,
       collectorRequireSecureLink: true,
     },
@@ -1700,6 +1700,101 @@ export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}
       return { ok: true, id: gid } as T
     }
   }
+  if (pathname === "/ohlao/upstream-models/pricing-sync/preview" && method === "POST") {
+    const body = typeof options.body === "string" ? (JSON.parse(options.body) as Record<string, unknown>) : {}
+    const gid = Number(body.target_group_id || demoLocalGroups[0]?.id || 1)
+    const chId = Number(body.channel_id || 101)
+    const upGroup = String(body.upstream_group || "")
+    const priceMode = body.price_mode === "effective" ? "effective" : "standard"
+    const onlyMismatch = Boolean(body.only_mismatch_or_missing)
+    const filterModels = Array.isArray(body.models) ? new Set(body.models.map((m) => String(m).toLowerCase())) : null
+    const target = demoLocalGroups.find((g) => g.id === gid) ?? demoLocalGroups[0]
+    const offers = DEMO_MODEL_PLAZA_AGG.flatMap((m) => m.offers).filter((o) => {
+      if (Number(o.ChannelID) !== chId) return false
+      if (upGroup && String(o.GroupName || "") !== upGroup) return false
+      if (filterModels && !filterModels.has(String(o.ModelName || "").toLowerCase())) return false
+      return true
+    })
+    const items = offers.map((o, idx) => {
+      const stdIn = Number(o.standard_input_per_1m || 0)
+      const stdOut = Number(o.standard_output_per_1m || 0)
+      const effIn = Number(o.effective_input_per_1m || stdIn)
+      const effOut = Number(o.effective_output_per_1m || stdOut)
+      const in1m = priceMode === "effective" ? effIn : stdIn
+      const out1m = priceMode === "effective" ? effOut : stdOut
+      const mismatch = ["mismatch_high", "mismatch_low", "mismatch_mixed"].includes(String(o.price_vs_official_status || "")) || idx === 0
+      const hasCurrent = idx === 0
+      const status = in1m <= 0 && out1m <= 0 ? "skipped" : hasCurrent ? "update" : "add"
+      const selected = (status === "add" || status === "update") && (!onlyMismatch || mismatch)
+      return {
+        model_name: String(o.ModelName),
+        channel_id: chId,
+        channel_name: String(o.ChannelName || "Demo Channel"),
+        upstream_group: String(o.GroupName || upGroup || "default"),
+        platform: String(o.Platform || target?.platform || "openai"),
+        category: String(o.Category || "text"),
+        status,
+        price_vs_official_status: mismatch ? "mismatch_high" : "match",
+        reference_source: hasCurrent ? "local_sub2api" : "official",
+        mismatch_or_missing: mismatch || !hasCurrent,
+        selected,
+        current: hasCurrent ? { billing_mode: "token", input_per_1m: Number((in1m * 0.9).toFixed(4)), output_per_1m: Number((out1m * 0.9).toFixed(4)) } : null,
+        proposed: in1m > 0 || out1m > 0 ? { billing_mode: "token", input_per_1m: in1m, output_per_1m: out1m } : null,
+      }
+    })
+    const add = items.filter((i) => i.status === "add").length
+    const update = items.filter((i) => i.status === "update").length
+    const unchanged = items.filter((i) => i.status === "unchanged").length
+    const skipped = items.filter((i) => i.status === "skipped").length
+    const mismatchCount = items.filter((i) => i.mismatch_or_missing).length
+    const selectedCount = items.filter((i) => i.selected).length
+    const warnings =
+      priceMode === "effective" && target && Math.abs(target.rate_multiplier - 1) > 0.001
+        ? [`目标分组「${target.name}」当前倍率为 ${target.rate_multiplier}×，写入「上游折后实价」后用户结算会再乘以 ${target.rate_multiplier}×`]
+        : []
+    return {
+      target_group: {
+        id: target?.id ?? gid,
+        name: target?.name ?? "Claude-Pro",
+        platform: target?.platform ?? "anthropic",
+        rate_multiplier: target?.rate_multiplier ?? 1,
+        existing_pricing_count: 2,
+      },
+      price_mode: priceMode,
+      only_mismatch_or_missing: onlyMismatch,
+      warnings,
+      summary: {
+        total: items.length,
+        add,
+        update,
+        unchanged,
+        skipped,
+        mismatch_or_missing: mismatchCount,
+        selected_count: selectedCount,
+        preserved_existing: 1,
+      },
+      items,
+    } as T
+  }
+  if (pathname === "/ohlao/upstream-models/pricing-sync/apply" && method === "POST") {
+    const body = typeof options.body === "string" ? (JSON.parse(options.body) as Record<string, unknown>) : {}
+    const gid = Number(body.target_group_id || demoLocalGroups[0]?.id || 1)
+    const target = demoLocalGroups.find((g) => g.id === gid) ?? demoLocalGroups[0]
+    const models = Array.isArray(body.models) ? body.models.map((m) => String(m)) : []
+    return {
+      target_group: {
+        id: target?.id ?? gid,
+        name: target?.name ?? "Claude-Pro",
+        rate_multiplier: target?.rate_multiplier ?? 1,
+      },
+      price_mode: body.price_mode === "effective" ? "effective" : "standard",
+      applied_models: models,
+      added_count: Math.max(0, models.length - 1),
+      updated_count: models.length > 0 ? 1 : 0,
+      skipped_count: 0,
+      total_group_entries: models.length + 1,
+    } as T
+  }
   if (pathname === "/ohlao/upstream-status/verify" && method === "POST") {
     return {
       verified_at: new Date().toISOString(),
@@ -1828,8 +1923,8 @@ export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}
       name: "ops",
       title: "OPS",
       author: "ops",
-      version: "2.5.14",
-      latest_version: "2.5.14",
+      version: "2.6.0",
+      latest_version: "2.6.0",
       update_available: false,
       can_self_update: false,
       repo_url: "https://github.com/margetrp-hub/ohlao-ops",
@@ -1840,7 +1935,7 @@ export async function demoApiFetch<T>(rawPath: string, options: RequestInit = {}
     const caps: SystemCapabilities = {
       app_title: "OPS",
       show_instance_overview: true,
-      version: "2.5.14",
+      version: "2.6.0",
       database_driver: "postgres",
       auth_enabled: true,
       sub2api_configured: true,

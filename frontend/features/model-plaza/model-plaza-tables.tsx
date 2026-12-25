@@ -12,6 +12,7 @@ import {
   KeyRound,
   PlusCircle,
   Search,
+  SlidersHorizontal,
   Sparkles,
   Trash2,
 } from "lucide-react"
@@ -276,10 +277,12 @@ function OfferLinkageBadge({
 function OfferQuickActions({
   offer,
   onOpenCalculator,
+  onOpenPricingSync,
   sub2Enabled = true,
 }: {
   offer: EnrichedUpstreamModelOffer
   onOpenCalculator?: (offer: EnrichedUpstreamModelOffer) => void
+  onOpenPricingSync?: (offer: EnrichedUpstreamModelOffer) => void
   sub2Enabled?: boolean
 }) {
   const keysTo = buildChannelKeysLink(offer.ChannelID, offer.GroupName)
@@ -288,9 +291,23 @@ function OfferQuickActions({
   const canOpenCalculator =
     Boolean(onOpenCalculator) &&
     (offer.Category === "video" || offer.Category === "image" || offer.Category === "audio")
+  const canSyncPrice = Boolean(sub2Enabled && onOpenPricingSync && !offer.is_default_official)
 
   return (
     <div className="flex flex-wrap items-center justify-end gap-1">
+      {canSyncPrice ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-7 gap-1 ops-radius px-1.5 text-xs"
+          title={`同步「${offer.ModelName}」单模型基准价到本站 Sub2API 分组`}
+          onClick={() => onOpenPricingSync?.(offer)}
+        >
+          <SlidersHorizontal className="size-3" />
+          同步价
+        </Button>
+      ) : null}
       {canOpenCalculator ? (
         <Button
           type="button"
@@ -346,6 +363,7 @@ export function AggregatedModelsTable({
   expandedKeys,
   onToggleExpand,
   onOpenCalculator,
+  onOpenPricingSync,
   isMainInstance = true,
   sub2Enabled = true,
 }: {
@@ -353,6 +371,7 @@ export function AggregatedModelsTable({
   expandedKeys: Set<string>
   onToggleExpand: (modelKey: string) => void
   onOpenCalculator?: (offer: EnrichedUpstreamModelOffer) => void
+  onOpenPricingSync?: (offer: EnrichedUpstreamModelOffer) => void
   isMainInstance?: boolean
   sub2Enabled?: boolean
 }) {
@@ -707,7 +726,12 @@ export function AggregatedModelsTable({
                                     </TableCell>
 
                                     <TableCell className="text-right align-middle">
-                                      <OfferQuickActions offer={offer} onOpenCalculator={onOpenCalculator} sub2Enabled={sub2Enabled} />
+                                      <OfferQuickActions
+                                        offer={offer}
+                                        onOpenCalculator={onOpenCalculator}
+                                        onOpenPricingSync={onOpenPricingSync}
+                                        sub2Enabled={sub2Enabled}
+                                      />
                                     </TableCell>
                                   </TableRow>
                                 )
@@ -732,11 +756,13 @@ export function AggregatedModelsTable({
 export function DetailOffersTable({
   items,
   onOpenCalculator,
+  onOpenPricingSync,
   isMainInstance = true,
   sub2Enabled = true,
 }: {
   items: EnrichedUpstreamModelOffer[]
   onOpenCalculator?: (offer: EnrichedUpstreamModelOffer) => void
+  onOpenPricingSync?: (offer: EnrichedUpstreamModelOffer) => void
   isMainInstance?: boolean
   sub2Enabled?: boolean
 }) {
@@ -829,7 +855,12 @@ export function DetailOffersTable({
                   <OfferLinkageBadge offer={row} isMainInstance={isMainInstance} />
                 </TableCell>
                 <TableCell className="text-right align-middle">
-                  <OfferQuickActions offer={row} onOpenCalculator={onOpenCalculator} sub2Enabled={sub2Enabled} />
+                  <OfferQuickActions
+                    offer={row}
+                    onOpenCalculator={onOpenCalculator}
+                    onOpenPricingSync={onOpenPricingSync}
+                    sub2Enabled={sub2Enabled}
+                  />
                 </TableCell>
               </TableRow>
             )

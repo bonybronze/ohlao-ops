@@ -16,16 +16,43 @@ import (
 	"github.com/bejix/upstream-ops/backend/connector"
 )
 
+// GroupModelPricing mirrors Sub2API's ChannelModelPricing JSON payload stored on groups.
+// Advanced nested fields (intervals / time_pricing) are kept as raw JSON so untouched
+// entries survive incremental merges without losing custom tiered or time-based rules.
+type GroupModelPricing struct {
+	ID                         int64              `json:"id,omitempty"`
+	ChannelID                  int64              `json:"channel_id,omitempty"`
+	Platform                   string             `json:"platform,omitempty"`
+	Models                     []string           `json:"models"`
+	BillingMode                string             `json:"billing_mode,omitempty"`
+	InputPrice                 *float64           `json:"input_price,omitempty"`
+	OutputPrice                *float64           `json:"output_price,omitempty"`
+	CacheWritePrice            *float64           `json:"cache_write_price,omitempty"`
+	CacheWrite1hPrice          *float64           `json:"cache_write_1h_price,omitempty"`
+	CacheWrite12hPrice         *float64           `json:"cache_write_12h_price,omitempty"`
+	CacheReadPrice             *float64           `json:"cache_read_price,omitempty"`
+	FastMultiplier             *float64           `json:"fast_multiplier,omitempty"`
+	FlexMultiplier             *float64           `json:"flex_multiplier,omitempty"`
+	UltrafastMultiplier        *float64           `json:"ultrafast_multiplier,omitempty"`
+	ReasoningEffortMultipliers map[string]float64 `json:"reasoning_effort_multipliers,omitempty"`
+	ImageInputPrice            *float64           `json:"image_input_price,omitempty"`
+	ImageOutputPrice           *float64           `json:"image_output_price,omitempty"`
+	PerRequestPrice            *float64           `json:"per_request_price,omitempty"`
+	Intervals                  json.RawMessage    `json:"intervals,omitempty"`
+	TimePricing                json.RawMessage    `json:"time_pricing,omitempty"`
+}
+
 // LocalGroup summarizes one local Sub2API sales group managed from OPS.
 type LocalGroup struct {
-	ID               int64   `json:"id"`
-	Name             string  `json:"name"`
-	Description      string  `json:"description,omitempty"`
-	Platform         string  `json:"platform,omitempty"`
-	RateMultiplier   float64 `json:"rate_multiplier"`
-	IsExclusive      bool    `json:"is_exclusive,omitempty"`
-	Status           string  `json:"status,omitempty"`
-	SubscriptionType string  `json:"subscription_type,omitempty"`
+	ID               int64               `json:"id"`
+	Name             string              `json:"name"`
+	Description      string              `json:"description,omitempty"`
+	Platform         string              `json:"platform,omitempty"`
+	RateMultiplier   float64             `json:"rate_multiplier"`
+	IsExclusive      bool                `json:"is_exclusive,omitempty"`
+	Status           string              `json:"status,omitempty"`
+	SubscriptionType string              `json:"subscription_type,omitempty"`
+	ModelPricing     []GroupModelPricing `json:"model_pricing,omitempty"`
 }
 
 // LocalGroupAdminClient performs local Sub2API group CRUD over the Admin API.
@@ -116,6 +143,34 @@ func (c *LocalGroupAdminClient) ListLocalGroups(ctx context.Context) ([]LocalGro
 		return []LocalGroup{}, nil
 	}
 	return resp.Data, nil
+}
+
+func (c *LocalGroupAdminClient) GetLocalGroup(ctx context.Context, id int64) (*LocalGroup, error) {
+	if id <= 0 {
+		return nil, errors.New("invalid local group id")
+	}
+	var resp struct {
+		Data LocalGroup `json:"data"`
+	}
+	if err := c.doJSON(ctx, http.MethodGet, fmt.Sprintf("/api/v1/admin/groups/%d", id), nil, &resp); err != nil {
+		return nil, err
+	}
+	return &resp.Data, nil
+}
+
+func (c *LocalGroupAdminClient) UpdateLocalGroupModelPricing(ctx context.Context, id int64, pricing []GroupModelPricing) (*LocalGroup, error) {
+	if WriteDisabled() {
+		return nil, ErrWriteDisabled
+	}
+	if id <= 0 {
+		return nil, errors.New("invalid local group id")
+	}
+	if pricing == nil {
+		pricing = []GroupModelPricing{}
+	}
+	return c.UpdateLocalGroup(ctx, id, map[string]any{
+		"model_pricing": pricing,
+	})
 }
 
 func (c *LocalGroupAdminClient) CreateLocalGroup(ctx context.Context, payload map[string]any) (*LocalGroup, error) {

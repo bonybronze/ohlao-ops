@@ -1,7 +1,7 @@
 # OHLao OPS · API 中转站运维与财务核账工作台
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Release: v2.5.14](https://img.shields.io/badge/Release-v2.5.14-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v2.5.14)
+[![Release: v2.6.0](https://img.shields.io/badge/Release-v2.6.0-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v2.6.0)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-0066D6.svg)](https://margetrp-hub.github.io/ohlao-ops/)
 [![Verify OPS](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml)
 [![GHCR](https://img.shields.io/badge/GHCR-amd64%20%7C%20arm64-20856E)](https://github.com/margetrp-hub/ohlao-ops/pkgs/container/ohlao-ops)
@@ -96,7 +96,7 @@ cd ohlao-ops
 cp .env.example .env
 ```
 
-编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/margetrp-hub/ohlao-ops:v2.5.14`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
+编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/margetrp-hub/ohlao-ops:v2.6.0`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
 
 ```sh
 docker compose pull
@@ -140,8 +140,9 @@ curl -fsS http://127.0.0.1:8418/healthz
 
 在已配置 Go、Node.js、pnpm 和 Python 的干净工作区运行 `python scripts/release.py verify`，可执行隐私审计、后端静态检查与测试、前端测试、类型检查和构建。
 
-### 近期重要更新（v1.12.0 ~ v2.5.14）
+### 近期重要更新（v1.12.0 ~ v2.6.0）
 
+- **v2.6.0**　**上游单模型基准价安全同步到 Sub2API 分组 (`group.model_pricing`) + OHLao Craft UI `v1.38.0`**：① 上游模型广场新增「同步基准价」弹窗与单行「同步价」入口，支持选择目标 Sub2API 分组、来源渠道与上游分组，实时切换「上游标准价（推荐）/ 上游折后实价」（选折后实价且目标组倍率 ≠ 1× 时自动预警），并可一键勾选「仅同步偏离官价或缺失的模型」；② Dry-Run 差异预览逐项展示 `新增 / 更新 / 一致 / 跳过`，写回时增量合并保留分组内其他模型的既有自定义价与分段/分时定价，并自动拆分多模型组合条目防止冲突；③ 同步升级 `@ai-design-system/*` 至 `v1.38.0`（冷曜石深色阶梯、抗塑料发丝描边、极光呼吸令牌与滚动暂停原语）。
 - **v2.5.14**　**彻底解决页面滚动卡顿 + 分组运营「倍率守卫豁免」开关正名**：移除滚动区内 `.ops-surface`/`.ops-kinetic-card` 的实时毛玻璃重绘，优化极光背景为纯 `opacity` 并在滚动期间自动暂停；将 `AppShell` 滚动记忆写入防抖 180ms（告别每帧同步 `sessionStorage` 阻塞），滚动时跳过指针微光测量并为分组运营长账号卡列表加上 `content-visibility: auto`；同时将账号卡片的开关标签明确统一为「倍率守卫豁免」（开=豁免、关=受倍率守卫保护），消除“关着像守卫已关”的歧义。
 - **v2.5.13**　**深色冷曜石同色统一 + 谷歌极光呼吸背景 + 指针微光真正跟随 + 全站令牌去硬编码**：将深色画布/侧栏/卡片/浮起层全部统一到左侧栏同源冷曜石蓝灰阶梯，并清掉 `globals.css` 内 3 处遗留硬编码十六进制旧块；新增全令牌驱动的 16s 纯 GPU 谷歌多色极光呼吸背景；修复顶栏/侧栏/卡片微光因 CSS 变量在 `:root` 提前求值导致卡死在 `50% 50%` 的根因（现按像素坐标实时跟随鼠标并穿透嵌套按钮）；移除全局残余 `-1.5px` 悬停位移防字糊；重做全令牌驱动的 `36×20px` 整数像素哑光精密开关，并沉淀 `.ops-inset-tile` 统一内嵌数据格。
 - **v2.5.12**　**状态监控渠道卡标签纯文字+状态点去胶囊（PR #63）+ OHLao Craft UI v1.37.1**：合并 PR #63，`PlatformBadge` / `FingerprintBadge` 新增无边框无底衬 `plain` 形态，状态监控卡片元信息行改为「平台 · ×倍率 · 账号数 · 余额 · 余量」纯文本分隔与状态点；同步纳入 OHLao Craft UI `v1.37.1` 语义动效/模糊令牌收口。
