@@ -2110,7 +2110,7 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
 .ops-odo-ribbon {
   display: flex;
   flex-direction: column;
-  transition: transform 380ms cubic-bezier(0.16, 1.18, 0.3, 1);
+  transition: transform var(--ui-dur-slow) var(--ui-ease-spring);
   will-change: transform;
 }
 
@@ -2129,9 +2129,9 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
 /* 弹性哑铃向量对照行 */
 .ops-db-row {
   transition:
-    background-color 200ms ease,
-    transform 280ms cubic-bezier(0.22, 1.35, 0.36, 1),
-    opacity 200ms ease;
+    background-color var(--ui-dur-base) ease,
+    transform var(--ui-dur-medium) var(--ui-ease-spring),
+    opacity var(--ui-dur-base) ease;
   cursor: pointer;
 }
 
@@ -2150,9 +2150,9 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
 
 .ops-db-bridge {
   transition:
-    height 280ms cubic-bezier(0.22, 1.5, 0.36, 1),
-    filter 220ms ease,
-    opacity 200ms ease;
+    height var(--ui-dur-medium) var(--ui-ease-spring-soft),
+    filter var(--ui-dur-base) ease,
+    opacity var(--ui-dur-base) ease;
 }
 
 .ops-db-row:hover .ops-db-bridge,
@@ -2163,8 +2163,8 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
 
 .ops-db-dot {
   transition:
-    transform 320ms cubic-bezier(0.22, 1.6, 0.36, 1),
-    box-shadow 220ms ease;
+    transform var(--ui-dur-medium) var(--ui-ease-spring-soft),
+    box-shadow var(--ui-dur-base) ease;
 }
 
 .ops-db-row:hover .ops-db-dot,
@@ -2176,40 +2176,40 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
 .ops-ring-arc {
   cursor: pointer;
   transition:
-    stroke-width 320ms cubic-bezier(0.22, 1.55, 0.36, 1),
-    opacity 200ms ease,
-    filter 220ms ease,
-    transform 320ms cubic-bezier(0.22, 1.45, 0.36, 1);
+    stroke-width var(--ui-dur-medium) var(--ui-ease-spring-soft),
+    opacity var(--ui-dur-base) ease,
+    filter var(--ui-dur-base) ease,
+    transform var(--ui-dur-medium) var(--ui-ease-spring-soft);
 }
 
 /* 近场磁力 10×10 点阵 */
 .ops-mag-cell {
-  border-radius: 3px;
+  border-radius: var(--ui-radius-xs);
   cursor: pointer;
   will-change: transform, opacity;
   transition:
-    transform 220ms cubic-bezier(0.22, 1.45, 0.36, 1),
-    opacity 200ms ease,
-    border-radius 220ms ease;
+    transform var(--ui-dur-base) var(--ui-ease-spring-soft),
+    opacity var(--ui-dur-base) ease,
+    border-radius var(--ui-dur-base) ease;
 }
 
 /* 弹性现金流瀑布桥 */
 .ops-wf-bar {
   transition:
-    y 480ms cubic-bezier(0.22, 1.25, 0.36, 1),
-    height 480ms cubic-bezier(0.22, 1.25, 0.36, 1),
-    fill-opacity 200ms ease,
-    filter 200ms ease;
+    y var(--ui-dur-deliberate) var(--ui-ease-spring),
+    height var(--ui-dur-deliberate) var(--ui-ease-spring),
+    fill-opacity var(--ui-dur-base) ease,
+    filter var(--ui-dur-base) ease;
 }
 
 /* 触感口径芯片 */
 .ops-tactile-chip {
   transition:
-    transform 200ms cubic-bezier(0.22, 1.4, 0.36, 1),
-    background-color 180ms ease,
-    border-color 180ms ease,
-    color 180ms ease,
-    opacity 180ms ease;
+    transform var(--ui-dur-base) var(--ui-ease-spring),
+    background-color var(--ui-dur-base) ease,
+    border-color var(--ui-dur-base) ease,
+    color var(--ui-dur-base) ease,
+    opacity var(--ui-dur-base) ease;
 }
 
 .ops-tactile-chip:active {
@@ -2509,85 +2509,85 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
   /* 工作台 gauge：指针扫过表盘后回稳 */
   :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-gauge > path:first-child {
     transform-origin: 8% 92%;
-    animation: ops-needle-sweep .9s cubic-bezier(.25,.8,.35,1) both;
+    animation: ops-needle-sweep var(--ui-motion-premium) var(--ui-ease-premium) both;
   }
   /* 综合总览/经营分析 chart：柱条依次升起，轴线描出 */
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-chart-no-axes-combined > :is(path, line) { transform-origin: 50% 100%; animation: ops-bar-rise .9s cubic-bezier(.25,.8,.35,1) both; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-chart-no-axes-combined > :is(path, line) { transform-origin: 50% 100%; animation: ops-bar-rise var(--ui-motion-premium) var(--ui-ease-premium) both; }
   :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-chart-no-axes-combined > :nth-child(2) { animation-delay: .10s; }
   :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-chart-no-axes-combined > :nth-child(3) { animation-delay: .20s; }
   :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-chart-no-axes-combined > :nth-child(4) { animation-delay: .30s; }
   /* 智能调控 sparkles：主星翻面，星点依次闪 */
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-sparkles > path:first-child { animation: ops-part-flip-y .9s cubic-bezier(.25,.8,.35,1) both; }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-sparkles > path:not(:first-child) { animation: ops-part-pop .9s cubic-bezier(.25,.8,.35,1) both; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-sparkles > path:first-child { animation: ops-part-flip-y var(--ui-motion-premium) var(--ui-ease-premium) both; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-sparkles > path:not(:first-child) { animation: ops-part-pop var(--ui-motion-premium) var(--ui-ease-premium) both; }
   :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-sparkles > path:nth-child(2) { animation-delay: .14s; }
   :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-sparkles > path:nth-child(3) { animation-delay: .26s; }
   :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-sparkles > :nth-child(4) { animation-delay: .38s; }
   /* 实时监控 activity：波形描出 */
   :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-activity > path {
     --ops-draw-len: 52; stroke-dasharray: 52;
-    animation: ops-part-draw .9s cubic-bezier(.25,.8,.35,1) both;
+    animation: ops-part-draw var(--ui-motion-premium) var(--ui-ease-premium) both;
   }
   /* 分组运营 bot：天线弹、眼睛眨、机身微倾 */
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-bot { animation: ops-shield-guard .9s cubic-bezier(.25,.8,.35,1) both; }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-bot > path:nth-child(5), :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-bot > path:nth-child(6) { animation: ops-eye-blink .9s cubic-bezier(.25,.8,.35,1) both; }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-bot > path:first-child { transform-origin: 50% 100%; animation: ops-bell-swing .9s cubic-bezier(.25,.8,.35,1) both; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-bot { animation: ops-shield-guard var(--ui-motion-premium) var(--ui-ease-premium) both; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-bot > path:nth-child(5), :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-bot > path:nth-child(6) { animation: ops-eye-blink var(--ui-motion-premium) var(--ui-ease-premium) both; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-bot > path:first-child { transform-origin: 50% 100%; animation: ops-bell-swing var(--ui-motion-premium) var(--ui-ease-premium) both; }
   /* 安全防护 shield-alert：盾面描出后护持上浮，感叹号落点闪 */
   :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-shield-alert > path:first-child {
     --ops-draw-len: 64; stroke-dasharray: 64;
-    animation: ops-part-draw .9s cubic-bezier(.25,.8,.35,1) both;
+    animation: ops-part-draw var(--ui-motion-premium) var(--ui-ease-premium) both;
   }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-shield-alert > :is(line, path):not(:first-child) { animation: ops-part-pop .9s cubic-bezier(.25,.8,.35,1) both; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-shield-alert > :is(line, path):not(:first-child) { animation: ops-part-pop var(--ui-motion-premium) var(--ui-ease-premium) both; }
   :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-shield-check > path:first-child {
     --ops-draw-len: 64; stroke-dasharray: 64;
-    animation: ops-part-draw .9s cubic-bezier(.25,.8,.35,1) both;
+    animation: ops-part-draw var(--ui-motion-premium) var(--ui-ease-premium) both;
   }
   :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-shield-check > path:last-child {
     --ops-draw-len: 14; stroke-dasharray: 14;
-    animation: ops-part-draw .9s cubic-bezier(.25,.8,.35,1) both;
+    animation: ops-part-draw var(--ui-motion-premium) var(--ui-ease-premium) both;
   }
   /* 渠道管理 server：两层机柜交错滑移，指示灯闪 */
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-server > rect:first-of-type { animation: ops-slide-x .9s cubic-bezier(.25,.8,.35,1) both; }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-server > rect:last-of-type { animation: ops-slide-x-rev .9s cubic-bezier(.25,.8,.35,1) both; }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-server > line { animation: ops-dot-blink .9s cubic-bezier(.25,.8,.35,1) both; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-server > rect:first-of-type { animation: ops-slide-x var(--ui-motion-premium) var(--ui-ease-premium) both; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-server > rect:last-of-type { animation: ops-slide-x-rev var(--ui-motion-premium) var(--ui-ease-premium) both; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-server > line { animation: ops-dot-blink var(--ui-motion-premium) var(--ui-ease-premium) both; }
   /* 财务核账 receipt：纸面翻起，账行依次描出 */
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-receipt-text { animation: ops-part-flip-x .9s cubic-bezier(.25,.8,.35,1) both; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-receipt-text { animation: ops-part-flip-x var(--ui-motion-premium) var(--ui-ease-premium) both; }
   :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-receipt-text > path:not(:last-child) {
     --ops-draw-len: 12; stroke-dasharray: 12;
-    animation: ops-part-draw .9s cubic-bezier(.25,.8,.35,1) both;
+    animation: ops-part-draw var(--ui-motion-premium) var(--ui-ease-premium) both;
   }
   :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-receipt-text > path:nth-child(2) { animation-delay: .22s; }
   :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-receipt-text > path:nth-child(3) { animation-delay: .38s; }
   /* 密钥管理 key-round：绕钥匙环转动开锁，环脉冲 */
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-key-round { transform-origin: 32% 68%; animation: ops-key-turn .9s cubic-bezier(.25,.8,.35,1) both; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-key-round { transform-origin: 32% 68%; animation: ops-key-turn var(--ui-motion-premium) var(--ui-ease-premium) both; }
   /* 实扣核验 coins：金币 3D 翻面 */
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-coins { animation: ops-part-flip-y .9s cubic-bezier(.25,.8,.35,1) both; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-coins { animation: ops-part-flip-y var(--ui-motion-premium) var(--ui-ease-premium) both; }
   /* 自有号池 layers：三层扇开合拢 */
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-layers > path:first-child { animation: ops-fan-up .9s cubic-bezier(.25,.8,.35,1) both; }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-layers > path:last-child { animation: ops-fan-down .9s cubic-bezier(.25,.8,.35,1) both; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-layers > path:first-child { animation: ops-fan-up var(--ui-motion-premium) var(--ui-ease-premium) both; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-layers > path:last-child { animation: ops-fan-down var(--ui-motion-premium) var(--ui-ease-premium) both; }
   /* 上游模型广场 boxes：箱体翻面，部件错落弹入 */
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-boxes { animation: ops-part-flip-y .9s cubic-bezier(.25,.8,.35,1) both; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-boxes { animation: ops-part-flip-y var(--ui-motion-premium) var(--ui-ease-premium) both; }
   /* 渠道毛利 trending-up：折线描出，箭头落点 */
   :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-trending-up > path:last-child {
     --ops-draw-len: 34; stroke-dasharray: 34;
-    animation: ops-part-draw .9s cubic-bezier(.25,.8,.35,1) both;
+    animation: ops-part-draw var(--ui-motion-premium) var(--ui-ease-premium) both;
   }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-trending-up > :first-child { animation: ops-part-pop .9s cubic-bezier(.25,.8,.35,1) both; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-trending-up > :first-child { animation: ops-part-pop var(--ui-motion-premium) var(--ui-ease-premium) both; }
   /* 套餐账 package-check：箱体微沉，勾描出 */
   :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-package-check > path:first-child {
     --ops-draw-len: 12; stroke-dasharray: 12;
-    animation: ops-part-draw .9s cubic-bezier(.25,.8,.35,1) both;
+    animation: ops-part-draw var(--ui-motion-premium) var(--ui-ease-premium) both;
   }
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-package-check > :not(:first-child) { animation: ops-fan-down .9s cubic-bezier(.25,.8,.35,1) both; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-package-check > :not(:first-child) { animation: ops-fan-down var(--ui-motion-premium) var(--ui-ease-premium) both; }
   /* 充值台账 wallet-cards：卡片扇开 */
-  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-wallet-cards > rect:first-child { transform-origin: 12% 88%; animation: ops-bell-swing .9s cubic-bezier(.25,.8,.35,1) both; }
+  :is(.ops-navigation-link,.ops-navigation-sublink):hover svg.lucide-wallet-cards > rect:first-child { transform-origin: 12% 88%; animation: ops-bell-swing var(--ui-motion-premium) var(--ui-ease-premium) both; }
   /* 通用语义件：任务打钩描出 / 齿轮转 / 铃铛摆 */
   :is(.ops-navigation-link, .ops-navigation-sublink, .ops-sidebar-dock button):hover svg.lucide-list-checks > path {
     --ops-draw-len: 12; stroke-dasharray: 12;
-    animation: ops-part-draw .9s cubic-bezier(.25,.8,.35,1) both;
+    animation: ops-part-draw var(--ui-motion-premium) var(--ui-ease-premium) both;
   }
-  :is(.ops-navigation-link, .ops-sidebar-dock button):hover svg.lucide-settings { animation: ops-gear-turn .9s cubic-bezier(.25,.8,.35,1) both; }
-  :is(.ops-navigation-link, .ops-sidebar-dock button):hover svg.lucide-bell { transform-origin: 50% 8%; animation: ops-bell-swing .9s cubic-bezier(.25,.8,.35,1) both; }
-  .ops-sidebar-dock button:hover svg.lucide-panel-left-close > path { animation: ops-slide-x-rev .9s cubic-bezier(.25,.8,.35,1) both; }
+  :is(.ops-navigation-link, .ops-sidebar-dock button):hover svg.lucide-settings { animation: ops-gear-turn var(--ui-motion-premium) var(--ui-ease-premium) both; }
+  :is(.ops-navigation-link, .ops-sidebar-dock button):hover svg.lucide-bell { transform-origin: 50% 8%; animation: ops-bell-swing var(--ui-motion-premium) var(--ui-ease-premium) both; }
+  .ops-sidebar-dock button:hover svg.lucide-panel-left-close > path { animation: ops-slide-x-rev var(--ui-motion-premium) var(--ui-ease-premium) both; }
 }
 /* tooltip 标签（折叠侧栏悬停）：玻璃底衬，与质感层一致 */
 .ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) [data-slot='tooltip-content'] {
@@ -2604,7 +2604,7 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
    折射感（saturate+brightness）、内高光、随背景透色、柔和投影、
    连续曲率大圆角。顶栏/侧栏/弹层/Dock 统一，浅深双模式。 */
 .ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass']) {
-  --ops-glass-blur: blur(24px) saturate(1.8) brightness(1.07);
+  --ops-glass-blur: blur(var(--ui-blur-xl)) saturate(1.8) brightness(1.07);
   --ops-glass-bg: linear-gradient(155deg,
     color-mix(in srgb, var(--card) 58%, transparent) 0%,
     color-mix(in srgb, var(--card) 38%, transparent) 46%,
@@ -2622,7 +2622,7 @@ html[data-ui-scrollbar-autohide="true"] *::-webkit-scrollbar-thumb:active {
     0 1px 3px rgba(15,23,42,.06);
 }
 .ui-theme:is([data-ui-design='liquid-glass'],[data-ui-design='ios'],[data-ui-design='glass'])[data-ui-mode='dark'] {
-  --ops-glass-blur: blur(24px) saturate(1.7) brightness(1.16);
+  --ops-glass-blur: blur(var(--ui-blur-xl)) saturate(1.7) brightness(1.16);
   --ops-glass-bg: linear-gradient(155deg,
     color-mix(in srgb, var(--card) 52%, transparent) 0%,
     color-mix(in srgb, var(--card) 34%, transparent) 48%,
@@ -2904,7 +2904,7 @@ html,body,#root{background:var(--background)}
 .ops-delta-badge{position:absolute;left:calc(100% + .3rem);top:50%;z-index: var(--ui-z-sticky);pointer-events:none;
   display:grid;place-items:center;width:1.05em;height:1.05em;border-radius:999px;
   font-size:.52em;font-weight:700;line-height:1;transform:translateY(-50%);
-  animation:ops-delta-pop .9s cubic-bezier(.25,.8,.35,1) both}
+  animation:ops-delta-pop var(--ui-motion-premium) var(--ui-ease-premium) both}
 .ops-delta-up{color:var(--ops-status-success-fg);background:var(--ops-status-success-bg);font-weight:600}
 .ops-delta-down{color:var(--ops-status-danger-fg);background:var(--ops-status-danger-bg);font-weight:600}
 @keyframes ops-delta-pop{0%{opacity:0;transform:translateY(-28%) scale(.6)}22%{opacity:1;transform:translateY(-50%) scale(1.08)}38%{transform:translateY(-50%) scale(1)}78%{opacity:1}100%{opacity:0;transform:translateY(-62%) scale(.94)}}

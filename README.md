@@ -1,7 +1,7 @@
 # OHLao OPS · API 中转站运维与财务核账工作台
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Release: v2.5.10](https://img.shields.io/badge/Release-v2.5.10-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v2.5.10)
+[![Release: v2.5.11](https://img.shields.io/badge/Release-v2.5.11-059669.svg)](https://github.com/margetrp-hub/ohlao-ops/releases/tag/v2.5.11)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-0066D6.svg)](https://margetrp-hub.github.io/ohlao-ops/)
 [![Verify OPS](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/margetrp-hub/ohlao-ops/actions/workflows/ci.yml)
 [![GHCR](https://img.shields.io/badge/GHCR-amd64%20%7C%20arm64-20856E)](https://github.com/margetrp-hub/ohlao-ops/pkgs/container/ohlao-ops)
@@ -96,7 +96,7 @@ cd ohlao-ops
 cp .env.example .env
 ```
 
-编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/margetrp-hub/ohlao-ops:v2.5.10`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
+编辑 `.env`，将 `APP_SECRET`、`ADMIN_PASSWORD` 和 `OPS_DATABASE_PASSWORD` 换成各自独立的随机值。取消 `OPS_IMAGE` 的注释并指定 `ghcr.io/margetrp-hub/ohlao-ops:v2.5.11`。本机试用或通过反向代理访问时，建议设置 `OPS_PORT=127.0.0.1:8418`。
 
 ```sh
 docker compose pull
@@ -140,8 +140,9 @@ curl -fsS http://127.0.0.1:8418/healthz
 
 在已配置 Go、Node.js、pnpm 和 Python 的干净工作区运行 `python scripts/release.py verify`，可执行隐私审计、后端静态检查与测试、前端测试、类型检查和构建。
 
-### 近期重要更新（v1.12.0 ~ v2.5.10）
+### 近期重要更新（v1.12.0 ~ v2.5.11）
 
+- **v2.5.11**　**状态监控渠道卡标签纯文字+状态点去胶囊（PR #63）+ OHLao Craft UI v1.37.0**：合并 PR #63，`PlatformBadge` / `FingerprintBadge` 新增无边框无底衬 `plain` 形态，状态监控卡片元信息行改为「平台 · ×倍率 · 账号数 · 余额 · 余量」纯文本分隔与状态点；同步纳入 OHLao Craft UI `v1.37.0` 语义动效/模糊令牌收口。
 - **v2.5.10**　**全站 8px 精密同心圆角收口 + 字号可读性抬升 + 硬编码胶囊清零（设计系统 v1.35.0）**：将 `ios`/`glass` 全站控件圆角从 `999px` 统一收敛为精密 `8px`（外卡/顶栏/侧栏 `16px` → 内嵌盒/表格 `10px` → 按钮/下拉/分段器/导航 `8px` → 分段轨道 `11px` → 状态/倍率标签 `6px`），清零全站 `globals.css` 及 14 个组件中的硬编码 `999px`/`rounded-full` 胶囊与方角混搭；抬升全站 `text-xs`（`12→13px`）、`text-sm`（`14→15px`）及 10–11px 中文小字下限至 `12.5px`，渠道卡标题 `16px`、金额 `15px`；修复 CPU/内存微环悬停淡灰不可读、趋势图 30 天末两日期碰撞、工作台最近倍率变动第 4 行裁切与实扣核验 2 列宽幅排版。
 - **v2.5.8**　**全站 18 页视觉深度巡检收口（顶栏孤儿收口 + 分段器/标签/按钮去塑料化 + 安全页深色锚点卡修复 + 设计系统 v1.34.0）**：为仅含右侧状态/操作/刷新按钮的页面（状态监控、智能调控、系统设置、自有号池、出站代理池等）新增桌面端顶栏 Portal 槽位并去重全局刷新/连接态；修复 `variant="ghost"` 与 `Segmented`/`RouteViewTabs` 误吃立体胶囊阴影导致的塑料药丸与选中双圈，升级为苹果/Linear 式扁平凹槽 + 单滑块；移除主按钮 `translateY(-.5px)` 与 `filter:brightness` 悬停文字发糊；全站状态徽章改哑光薄透，渠道平台改中性色点芯片，分组倍率芯片升级为单层精密键值条；修复安全防护深色锚点卡暗底暗字不可读问题，并顺手收口趋势图 X 轴日期防重叠、分组运营顶栏单行不折行与实扣核验 3 列卡片排版。
 - **v2.5.6**　**浅色去水泥灰 + 7 处精密视觉细节收口**：重调浅色 `--muted`（去除 18% 掺黑水泥感）与左侧栏霜白轻磨砂底色；收紧 `ios`/`glass` 顶栏圆角至 `16px` 避免深色 KPI 卡片滚动露角；内缩「告警与急需处理」左侧提示条；对齐「资金与成本趋势」左右双 Y 轴刻度的垂直对齐线并消除裁切；清理「30秒」与「每行」双层嵌套胶囊；合并无筛选页 `PageHeader` 说明文与按钮为单行，消除空白行；精修「渠道管理」指标格与「分组运行态」4 格数据条圆角与发丝边。
